@@ -153,7 +153,7 @@ final class WorldSession : NetSession, ReusesOutput, BoundedOutput, Kickable
     package void awaitReturns(ushort oldOwner)
     {
         returnsFrom = oldOwner;
-        returnsBy = context.clock() + returnsWait;
+        returnsBy = env.now() + returnsWait;
     }
 
     /// Home: the old owner the client's packets wait for (`awaitReturns`), if it has been waited for until `now`.
@@ -285,6 +285,9 @@ final class WorldSession : NetSession, ReusesOutput, BoundedOutput, Kickable
     package
     {
         WorldContext context;
+        /// What the session runs on (docs/ARCHITECTURE.md, "Dependencies"): its character-screen handlers read the
+        /// data, settings, time and database through it.
+        imported!"dmangos.world.worldenvironment".WorldEnvironment env;
         string remoteAddress;
         WorldState state_ = WorldState.awaitingAuth;
         bool finishing;
@@ -332,6 +335,7 @@ final class WorldSession : NetSession, ReusesOutput, BoundedOutput, Kickable
     in (context !is null)
     {
         this.context = context;
+        this.env = context;
         this.remoteAddress = remoteAddress;
         serverSeed = littleEndianToNative!uint(secureRandom!4);
         send(ServerAuthChallenge(serverSeed));
@@ -347,6 +351,7 @@ final class WorldSession : NetSession, ReusesOutput, BoundedOutput, Kickable
         import std.conv : to;
 
         this.context = context;
+        this.env = context;
         this.remoteAddress = "client on node " ~ home.to!string;
         this.account = account;
         homeNode = home;
@@ -425,7 +430,7 @@ final class WorldSession : NetSession, ReusesOutput, BoundedOutput, Kickable
             return false;
         build = clientBuild;
         gatewayCharacter = guid;
-        const now = context.clock();
+        const now = env.now();
         recoveryReadyBy = now + 15.seconds;
         return pollGatewayRecovery(now);
     }
@@ -438,13 +443,13 @@ final class WorldSession : NetSession, ReusesOutput, BoundedOutput, Kickable
             return true;
         try
         {
-            auto loaded = context.database.loadCharacter(gatewayCharacter);
+            auto loaded = env.worldDatabase.loadCharacter(gatewayCharacter);
             if (loaded.isNull || loaded.get.account != account.id || !loaded.get.position.isFinite
-                || context.data.createInfo(loaded.get.race, loaded.get.classId) is null)
+                || env.worldData.createInfo(loaded.get.race, loaded.get.classId) is null)
                 return false;
-            const ongoing = context.database.loadPlayerSummons(gatewayCharacter);
-            const offer = context.database.loadPartySummonOffer(gatewayCharacter);
-            const gm = context.database.loadGmSession(gatewayCharacter);
+            const ongoing = env.worldDatabase.loadPlayerSummons(gatewayCharacter);
+            const offer = env.worldDatabase.loadPartySummonOffer(gatewayCharacter);
+            const gm = env.worldDatabase.loadGmSession(gatewayCharacter);
             recoveryCheckpoints = GatewayRecoveryCheckpoints(ongoing, offer, gm);
             recovery = loaded.get;
         }
@@ -653,7 +658,7 @@ final class WorldSession : NetSession, ReusesOutput, BoundedOutput, Kickable
     private void frame(Opcode opcode, scope const(ubyte)[] body_)
     {
         appendPacket(output, opcode, body_, crypt);
-        if (context.config.packetLog.length && account.username.length)
+        if (env.settings.packetLog.length && account.username.length)
             logPacket(opcode, body_);
     }
 
@@ -668,7 +673,7 @@ final class WorldSession : NetSession, ReusesOutput, BoundedOutput, Kickable
         try
         {
             if (!packetLog.isOpen)
-                packetLog = File(buildPath(context.config.packetLog, format!"%s-%s.log"(account.username,
+                packetLog = File(buildPath(env.settings.packetLog, format!"%s-%s.log"(account.username,
                     Clock.currTime.toUnixTime)), "w");
             const name = () { try return opcode.to!string; catch (Exception) return format!"0x%03X"(cast(uint) opcode); }();
             packetLog.writefln!"%s %s %(%02x%)"(Clock.currStdTime / 10_000, name, body_);
@@ -738,7 +743,7 @@ package:
     void handle(Opcode opcode, ref ByteReader reader)
     {
         // Name lookups can be answered at the gateway even while the owner is changing.
-        const gatewayNameQuery = state_ == WorldState.elsewhere && context.config.cluster.gateway
+        const gatewayNameQuery = state_ == WorldState.elsewhere && env.settings.cluster.gateway
             && opcode == Opcode.CMSG_NAME_QUERY;
         if (state_ == WorldState.elsewhere && !gatewayPaused && !gatewayNameQuery)
             return context.relayToOwner(ownerNode, account.id, cast(ushort) opcode, reader.readBytes(reader.remaining));
@@ -836,7 +841,7 @@ package:
         if (request.guid >> 48 != 0) // only player GUIDs use this query
             return;
         const origin = cast(uint)(request.guid >> 32);
-        if (origin && origin != context.config.realmId)
+        if (origin && origin != env.settings.realmId)
         {
             if (state_ == WorldState.elsewhere && !gatewayPaused)
             {
@@ -865,7 +870,7 @@ package:
             const c = remote.entry;
             return send(ServerNameQueryResponse(request.guid, c.name, "", c.race, c.gender, c.classId));
         }
-        const found = context.database.nameInfo(lowGuid(request.guid));
+        const found = env.worldDatabase.nameInfo(lowGuid(request.guid));
         if (!found.isNull)
             send(ServerNameQueryResponse(request.guid, found.get.name, "", found.get.race, found.get.gender,
                 found.get.classId));
@@ -875,10 +880,10 @@ package:
     void handleAuthSession(const ClientAuthSession request)
     {
         build = request.build;
-        if (!context.config.allowedBuilds.canFind(request.build))
+        if (!env.settings.allowedBuilds.canFind(request.build))
             return refuse(AuthResponse.AUTH_VERSION_MISMATCH, "unsupported client build");
 
-        auto found = context.database.findAccount(request.account);
+        auto found = env.worldDatabase.findAccount(request.account);
         if (found.isNull)
             return refuse(AuthResponse.AUTH_UNKNOWN_ACCOUNT, "no account named '" ~ request.account ~ "'");
         const candidate = found.get;
@@ -886,7 +891,7 @@ package:
             return refuse(AuthResponse.AUTH_FAILED, "account is locked to " ~ candidate.lockedIp);
         if (!candidate.hasSessionKey)
             return refuse(AuthResponse.AUTH_FAILED, "no valid session key; log in through the login server first");
-        if (context.database.isBanned(candidate.id, remoteAddress))
+        if (env.worldDatabase.isBanned(candidate.id, remoteAddress))
             return refuse(AuthResponse.AUTH_BANNED, "account or address is banned");
 
         const ubyte[4] zero = 0;
@@ -908,9 +913,9 @@ package:
         }
         const addons = parseAddons(request.addonData); // a malformed list disconnects
 
-        context.database.recordLogon(candidate.id, remoteAddress);
+        env.worldDatabase.recordLogon(candidate.id, remoteAddress);
         account = candidate;
-        tutorialRowMissing = !context.database.hasTutorialData(account.id);
+        tutorialRowMissing = !env.worldDatabase.hasTutorialData(account.id);
         crypt.initialize(account.sessionKey);
         send(ServerAddonInfo(buildAddonInfo(addons)));
         send(ServerAuthSuccess());
@@ -926,15 +931,15 @@ package:
     {
         import dmangos.world.gmaccess : readGmAccess;
 
-        const now = context.clock();
+        const now = env.now();
         if (pinged)
         {
             if (now - lastPing < minimumPingInterval)
             {
                 ++overspeedPings;
-                const limit = context.config.maxOverspeedPings;
+                const limit = env.settings.maxOverspeedPings;
                 if (limit && overspeedPings > limit && !(playing is null
-                    ? readGmAccess(context.database, account.id).allows("staff.access") : playing.isStaff))
+                    ? readGmAccess(env.worldDatabase, account.id).allows("staff.access") : playing.isStaff))
                 {
                     warning!"%s: '%s' kicked for over-speed pings"(remoteAddress, account.username);
                     return disconnect();

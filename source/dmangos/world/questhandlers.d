@@ -136,7 +136,7 @@ private:
                 q.changed = false;
             }
         if (changed.length)
-            context.database.saveQuestStatus(player.data.guid, changed);
+            env.worldDatabase.saveQuestStatus(player.data.guid, changed);
     }
 
     // -----------------------------------------------------------------------
@@ -178,7 +178,7 @@ private:
         foreach (prev; quest.prevQuests)
         {
             const prevId = prev < 0 ? -prev : prev;
-            const prevQuest = context.data.quests.quest(prevId);
+            const prevQuest = env.worldData.quests.quest(prevId);
             if (prevQuest is null)
                 continue;
             const met = prev > 0 ? questRewarded(prevId) : questIsCurrent(prevId);
@@ -189,7 +189,7 @@ private:
             const leadsTo = prev > 0 ? quest.prevQuestId : (quest.prevQuestId < 0 ? -quest.prevQuestId : quest.prevQuestId);
             if (quest.prevQuestId != 0 && prevQuest.nextQuestId != leadsTo)
                 return true; // a branch the group does not hold back
-            foreach (other; context.data.quests.exclusiveGroups.get(prevQuest.exclusiveGroup, null))
+            foreach (other; env.worldData.quests.exclusiveGroups.get(prevQuest.exclusiveGroup, null))
                 if (other != prevId && !(prev > 0 ? questRewarded(other) : questIsCurrent(other)))
                     return false;
             return true;
@@ -202,11 +202,11 @@ private:
     {
         if (quest.exclusiveGroup <= 0)
             return true;
-        foreach (other; context.data.quests.exclusiveGroups.get(quest.exclusiveGroup, null))
+        foreach (other; env.worldData.quests.exclusiveGroups.get(quest.exclusiveGroup, null))
         {
             if (other == quest.id)
                 continue;
-            const otherQuest = context.data.quests.quest(other);
+            const otherQuest = env.worldData.quests.quest(other);
             if (otherQuest is null)
                 continue;
             if (questState(other) != QuestState.none || (!otherQuest.repeatable && questRewarded(other)))
@@ -240,7 +240,7 @@ private:
     /// A quest of game events (`game_event_quest`) is given only while one of them is on.
     bool questInSeason(const ref Quest quest)
     {
-        const events = quest.id in context.data.questGameEvents;
+        const events = quest.id in env.worldData.questGameEvents;
         if (events is null)
             return true;
         foreach (e; *events)
@@ -263,7 +263,7 @@ private:
     /// Timed quests: one whose time is up fails.
     package void updateTimedQuests()
     {
-        const now = context.unixTime;
+        const now = env.unixTime;
         uint[] due;
         foreach (ref q; player.questStatus)
             if (q.timer && q.status == QuestState.incomplete && q.timer <= now)
@@ -284,7 +284,7 @@ private:
     /// Whether `quest` is complete: taken, and every objective met (kills, items, money).
     package bool canCompleteQuest(uint id, const(QuestStatus)* proposed = null)
     {
-        const quest = context.data.quests.quest(id);
+        const quest = env.worldData.quests.quest(id);
         if (quest is null)
             return false;
         const status = proposed is null ? questState(id) : proposed.status;
@@ -359,8 +359,8 @@ private:
     package QuestGiver giverOf(Npc npc)
     {
         const entry = npc.npcTemplate.entry;
-        return QuestGiver(npc.guid, context.data.quests.creatureStarts.get(entry, null),
-            context.data.quests.creatureEnds.get(entry, null));
+        return QuestGiver(npc.guid, env.worldData.quests.creatureStarts.get(entry, null),
+            env.worldData.quests.creatureEnds.get(entry, null));
     }
 
     /**
@@ -381,7 +381,7 @@ private:
         // An item in the bags that begins a quest.
         if (auto item = trading.itemByGuid(guid))
         {
-            const proto = item.entry in context.data.items;
+            const proto = item.entry in env.worldData.items;
             if (proto is null || !proto.details.startQuest)
                 return false;
             giver = QuestGiver(guid, [proto.details.startQuest], null, item.entry);
@@ -391,8 +391,8 @@ private:
         if (go is null || transferring || player.deathState != DeathState.alive || !withinInteraction(go, 2))
             return false;
         const entry = go.template_.entry;
-        giver = QuestGiver(go.guid, context.data.quests.gameObjectStarts.get(entry, null),
-            context.data.quests.gameObjectEnds.get(entry, null));
+        giver = QuestGiver(go.guid, env.worldData.quests.gameObjectStarts.get(entry, null),
+            env.worldData.quests.gameObjectEnds.get(entry, null));
         return true;
     }
 
@@ -402,7 +402,7 @@ private:
         DialogStatus result = DialogStatus.none;
         foreach (id; giver.ends)
         {
-            const quest = context.data.quests.quest(id);
+            const quest = env.worldData.quests.quest(id);
             if (quest is null)
                 continue;
             const status = questState(id);
@@ -418,7 +418,7 @@ private:
         }
         foreach (id; giver.starts)
         {
-            const quest = context.data.quests.quest(id);
+            const quest = env.worldData.quests.quest(id);
             if (quest is null || questState(id) != QuestState.none || !canSeeStartQuest(*quest))
                 continue;
             if (!satisfyStatus(*quest))
@@ -454,8 +454,8 @@ private:
         if (auto npc = context.npcFor(map.findObject(request.guid)))
             giver = giverOf(npc);
         else if (auto go = cast(GameObject) map.findObject(request.guid))
-            giver = QuestGiver(go.guid, context.data.quests.gameObjectStarts.get(go.template_.entry, null),
-                context.data.quests.gameObjectEnds.get(go.template_.entry, null));
+            giver = QuestGiver(go.guid, env.worldData.quests.gameObjectStarts.get(go.template_.entry, null),
+                env.worldData.quests.gameObjectEnds.get(go.template_.entry, null));
         else
             return;
         deliver(questgiverStatus(request.guid, cast(uint) dialogStatus(giver)));
@@ -474,7 +474,7 @@ private:
         questMenu = null;
         foreach (id; giver.ends)
         {
-            const quest = context.data.quests.quest(id);
+            const quest = env.worldData.quests.quest(id);
             if (quest is null)
                 continue;
             const status = questState(id);
@@ -485,7 +485,7 @@ private:
         }
         foreach (id; giver.starts)
         {
-            const quest = context.data.quests.quest(id);
+            const quest = env.worldData.quests.quest(id);
             if (quest is null || !canTakeQuest(*quest))
                 continue;
             questMenu ~= GossipQuestItem(id, quest.autoComplete ? DialogStatus.rewardRep : DialogStatus.available,
@@ -501,12 +501,12 @@ private:
         if (questMenu.length == 0)
             return;
         // `questgiver_greeting`: a list of several quests is headed by the giver's own words.
-        const greeting = context.data.quests.greetingOf(cast(uint)((giver.guid >> 24) & 0xFF_FFFF),
+        const greeting = env.worldData.quests.greetingOf(cast(uint)((giver.guid >> 24) & 0xFF_FFFF),
             highGuidOf(giver.guid) == HighGuid.gameObject);
         if (questMenu.length == 1)
         {
             const item = questMenu[0];
-            const quest = context.data.quests.quest(item.quest);
+            const quest = env.worldData.quests.quest(item.quest);
             if (item.icon == DialogStatus.rewardRep && !questRewarded(item.quest))
                 return sendRequestItems(*quest, giver.guid, canRewardQuest(*quest), true);
             if (item.icon == DialogStatus.incomplete)
@@ -528,7 +528,7 @@ private:
     /// An item's display id, for the quest packets' item lists (0 if unknown).
     private uint itemDisplay(uint id)
     {
-        const proto = id in context.data.items;
+        const proto = id in env.worldData.items;
         return proto is null ? 0u : proto.displayId;
     }
 
@@ -559,7 +559,7 @@ private:
         const guid = reader.read!ulong, id = reader.read!uint;
         QuestGiver giver;
         const near = questGiverNear(guid, 0, giver);
-        const quest = context.data.quests.quest(id);
+        const quest = env.worldData.quests.quest(id);
         if (!near || quest is null || !involves(giver, id, true, true))
             return deliver(Opcode.SMSG_GOSSIP_COMPLETE, null);
         sendQuestDetails(*quest, guid, true);
@@ -570,7 +570,7 @@ private:
     void handleQuestQuery(ref ByteReader reader)
     {
         const id = reader.read!uint;
-        const quest = context.data.quests.quest(id);
+        const quest = env.worldData.quests.quest(id);
         if (quest is null)
             return;
         deliver(questQueryResponse(*quest));
@@ -598,7 +598,7 @@ private:
         bool near = fromParty || questGiverNear(guid, 0x2, giver);
         if (fromParty)
             giver = QuestGiver(guid, [id], null);
-        const quest = context.data.quests.quest(id);
+        const quest = env.worldData.quests.quest(id);
         deliver(Opcode.SMSG_GOSSIP_COMPLETE, null);
         if (!near || quest is null || !involves(giver, id, true, false))
             return;
@@ -650,7 +650,7 @@ private:
         if (canCompleteQuest(id))
             completeQuest(id);
         if (quest.srcSpell)
-            if (const spell = context.data.spells.spell(quest.srcSpell))
+            if (const spell = env.worldData.spells.spell(quest.srcSpell))
                 castSpell(spell, SpellTargets(TargetFlags.self, player.guid), true, 0);
         flushPlayerChanges();
     }
@@ -669,7 +669,7 @@ private:
         // A timed quest: its end, in the log and saved.
         q.timer = 0;
         if (quest.specialFlags & specialTimed)
-            q.timer = sharedDeadline ? sharedDeadline : context.unixTime + quest.limitTime;
+            q.timer = sharedDeadline ? sharedDeadline : env.unixTime + quest.limitTime;
         setQuestSlot(slot, quest.id, cast(uint) q.timer);
         if (quest.srcItemId && player.inventory.count(quest.srcItemId) == 0)
             giveItem(quest.srcItemId, quest.srcItemCount ? quest.srcItemCount : 1, true, false); // "You receive"
@@ -694,7 +694,7 @@ private:
             setQuestSlotState(slot, 1, true);
         deliver(questUpdateComplete(id));
         // A flag quest (`QUEST_FLAGS_AUTO_REWARDED`) is turned in as soon as it is complete (CMaNGOS `CompleteQuest`).
-        if (const quest = context.data.quests.quest(id))
+        if (const quest = env.worldData.quests.quest(id))
             if (quest.questFlags & questFlagAutoRewarded)
                 rewardQuest(*quest, 0);
     }
@@ -761,7 +761,7 @@ private:
         const slot = questSlot(id);
         if (slot < maxQuestLogSize)
             setQuestSlotState(slot, 2, true); // failed
-        const quest = context.data.quests.quest(id);
+        const quest = env.worldData.quests.quest(id);
         const timed = quest !is null && (quest.specialFlags & specialTimed);
         if (timed)
             q.timer = 0; // its time is gone
@@ -778,7 +778,7 @@ private:
         uint[] failing;
         foreach (id, ref q; player.questStatus)
             if (q.status == QuestState.incomplete)
-                if (const quest = context.data.quests.quest(id))
+                if (const quest = env.worldData.quests.quest(id))
                     if ((quest.questFlags & questFlagStayAlive) && !quest.autoComplete)
                         failing ~= id;
         foreach (id; failing)
@@ -804,7 +804,7 @@ private:
         const guid = reader.read!ulong, id = reader.read!uint;
         QuestGiver giver;
         const near = questGiverNear(guid, 0x2, giver);
-        const quest = context.data.quests.quest(id);
+        const quest = env.worldData.quests.quest(id);
         if (!near || quest is null || !involves(giver, id, false, true))
             return;
         sendRequestItems(*quest, guid, canRewardQuest(*quest), false);
@@ -817,7 +817,7 @@ private:
         const guid = reader.read!ulong, id = reader.read!uint;
         QuestGiver giver;
         const near = questGiverNear(guid, 0x2, giver);
-        const quest = context.data.quests.quest(id);
+        const quest = env.worldData.quests.quest(id);
         if (!near || quest is null || !involves(giver, id, false, true))
             return;
         if (canCompleteQuest(id))
@@ -836,7 +836,7 @@ private:
             return;
         QuestGiver giver;
         const near = questGiverNear(guid, 0x2, giver);
-        const quest = context.data.quests.quest(id);
+        const quest = env.worldData.quests.quest(id);
         if (!near || quest is null || !involves(giver, id, false, true))
             return;
         if (!canRewardQuest(*quest) || !roomForRewards(*quest, reward))
@@ -864,7 +864,7 @@ private:
             context.objectScripts.gameObjectQuestRewarded(go, map, EntityRef(player.guid), id);
         }
         if (quest.nextQuestInChain)
-            if (const next = context.data.quests.quest(quest.nextQuestInChain))
+            if (const next = env.worldData.quests.quest(quest.nextQuestInChain))
                 if (involves(giver, next.id, true, false) && canTakeQuest(*next))
                     sendQuestDetails(*next, guid, true);
     }
@@ -906,17 +906,17 @@ private:
         m.sender = cast(uint)((ender >> 24) & 0xFF_FFFF); // the ender's entry
         m.receiver = player.data.guid;
         m.templateId = quest.rewMailTemplateId;
-        if (const template_ = context.data.loot.mail[quest.rewMailTemplateId])
+        if (const template_ = env.worldData.loot.mail[quest.rewMailTemplateId])
         {
             auto loot = new Loot(0, null);
             loot.owners[player.guid] = true;
-            loot.fill(template_, context.data.loot, context.data.items, map.random, (uint c) => conditionMet(c), null);
+            loot.fill(template_, env.worldData.loot, env.worldData.items, map.random, (uint c) => conditionMet(c), null);
             foreach (lootItem; loot.items)
                 if (auto item = player.inventory.create(lootItem.itemId, lootItem.count, lootItem.randomPropertyId > 0
                         ? lootItem.randomPropertyId : 0))
                 {
                     const record = item.record;
-                    context.database.saveLooseItem(record, player.data.guid);
+                    env.worldDatabase.saveLooseItem(record, player.data.guid);
                     m.itemGuid = record.guid;
                     m.itemEntry = record.entry;
                     break; // a letter holds one item
@@ -952,7 +952,7 @@ private:
             setQuestSlot(slot, 0);
         const xp = questXp(quest, player.data.level);
         uint maxLevelMoney;
-        if (player.data.level < context.config.maxPlayerLevel)
+        if (player.data.level < env.settings.maxPlayerLevel)
             explorer.giveXP(xp);
         else
             maxLevelMoney = quest.rewMoneyMaxLevel;
@@ -969,12 +969,12 @@ private:
         q.status = quest.repeatable ? QuestState.none : QuestState.complete;
         q.rewarded = true;
         q.changed = true;
-        deliver(questComplete(quest.id, player.data.level < context.config.maxPlayerLevel ? xp : 0u,
+        deliver(questComplete(quest.id, player.data.level < env.settings.maxPlayerLevel ? xp : 0u,
             cast(uint)(quest.rewOrReqMoney + maxLevelMoney), quest.rewItemId[], quest.rewItemCount[]));
         // `RewSpellCast` is cast on the player; else `RewSpell`.
         const spellId = quest.rewSpellCast ? quest.rewSpellCast : quest.rewSpell;
         if (spellId)
-            if (const spell = context.data.spells.spell(spellId))
+            if (const spell = env.worldData.spells.spell(spellId))
                 castSpell(spell, SpellTargets(TargetFlags.self, player.guid), true, 0);
         flushInventory(true);
         saveQuests();
@@ -1023,9 +1023,9 @@ private:
     {
         auto group = context.groups.of(player.guid);
         if (group is null || group.id != message.group || context.groups.of(message.sharer) !is group
-            || context.groups.of(message.member) !is group || (message.deadline && message.deadline <= context.unixTime))
+            || context.groups.of(message.member) !is group || (message.deadline && message.deadline <= env.unixTime))
             return;
-        const quest = context.data.quests.quest(message.quest);
+        const quest = env.worldData.quests.quest(message.quest);
         if (quest is null)
             return;
         final switch (message.action)
@@ -1086,7 +1086,7 @@ private:
     void handleQuestConfirmAccept(ref ByteReader reader)
     {
         const id = reader.read!uint;
-        const quest = id in context.data.quests.quests;
+        const quest = id in env.worldData.quests.quests;
         if (quest is null || !(quest.questFlags & questFlagPartyAccept) || !pendingQuest.sharer
             || pendingQuest.action != PartyQuest.Action.escort || pendingQuest.quest != id)
             return;
@@ -1095,7 +1095,7 @@ private:
             return;
         const deadline = pendingQuest.deadline;
         pendingQuest = PartyQuest.init;
-        if ((!deadline || deadline > context.unixTime) && canTakeQuest(*quest))
+        if ((!deadline || deadline > env.unixTime) && canTakeQuest(*quest))
         {
             addQuest(*quest, deadline);
             flushInventory(true); // its source item
@@ -1120,7 +1120,7 @@ private:
     /// Whether the player may share quest `id`: a sharable quest under way.
     package bool canShareQuest(uint id)
     {
-        const quest = context.data.quests.quest(id);
+        const quest = env.worldData.quests.quest(id);
         if (quest is null || !(quest.questFlags & questFlagSharable))
             return false;
         const q = id in player.questStatus;
@@ -1140,7 +1140,7 @@ private:
     {
         const id = reader.read!uint;
         if (canShareQuest(id))
-            offerToParty(*context.data.quests.quest(id), PartyQuest.Action.offer);
+            offerToParty(*env.worldData.quests.quest(id), PartyQuest.Action.offer);
     }
 
     @Handles(Opcode.MSG_QUEST_PUSH_RESULT, WorldState.inWorld)
@@ -1187,7 +1187,7 @@ private:
         if (id)
         {
             // The item the quest gave to start it (`SrcItemId`) is taken back (CMaNGOS `TakeQuestSourceItem`).
-            if (const quest = context.data.quests.quest(id))
+            if (const quest = env.worldData.quests.quest(id))
                 if (quest.srcItemId)
                 {
                     player.inventory.destroyCount(quest.srcItemId, quest.srcItemCount ? quest.srcItemCount : 1, true);
@@ -1306,7 +1306,7 @@ private:
             const id = player.values[PLAYER_QUEST_LOG_1_1 + 3 * slot];
             if (id == 0)
                 continue;
-            const quest = context.data.quests.quest(id);
+            const quest = env.worldData.quests.quest(id);
             auto q = id in player.questStatus;
             QuestStatus preview;
             if (proposed !is null && q !is null)
@@ -1360,7 +1360,7 @@ private:
         questObjectsStale = false;
         if (map.questSpawnPhases.length)
             map.refreshVisibility(this);
-        foreach (o; map.objectsNear(player.position, context.config.visibilityDistance))
+        foreach (o; map.objectsNear(player.position, env.settings.visibilityDistance))
             if (auto go = cast(GameObject) o)
                 if (go.activatesFor !is null)
                     map.refreshViewer(player.guid, go);
@@ -1369,7 +1369,7 @@ private:
     /// Whether the player is on a battleground's map.
     @property bool inBattlegroundMap()
     {
-        const entry = map is null ? null : context.client.maps.lookup(map.id);
+        const entry = map is null ? null : env.clientData.maps.lookup(map.id);
         return entry !is null && entry.isBattleground;
     }
 
@@ -1380,7 +1380,7 @@ private:
         {
             if (q.status != QuestState.incomplete)
                 continue;
-            if (const quest = context.data.quests.quest(id))
+            if (const quest = env.worldData.quests.quest(id))
             {
                 if (target < 0 && !questAllowedHere(*quest))
                     continue; // a quest object of a non-raid quest is shut in a raid group
@@ -1406,7 +1406,7 @@ private:
             const id = player.values[PLAYER_QUEST_LOG_1_1 + 3 * slot];
             if (id == 0)
                 continue;
-            const quest = context.data.quests.quest(id);
+            const quest = env.worldData.quests.quest(id);
             auto q = id in player.questStatus;
             if (quest is null || q is null || !quest.deliver)
                 continue;
@@ -1448,7 +1448,7 @@ private:
             const id = player.values[PLAYER_QUEST_LOG_1_1 + 3 * slot];
             if (id == 0)
                 continue;
-            const quest = context.data.quests.quest(id);
+            const quest = env.worldData.quests.quest(id);
             auto q = id in player.questStatus;
             if (quest is null || q is null || q.status != QuestState.incomplete)
                 continue;

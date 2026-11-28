@@ -133,23 +133,23 @@ mixin template PetAuraRules()
                 if (aura.spell.id == id && aura.caster == pet.guid)
                     pet.auras.remove(aura, pet.values);
         state.passives = null;
-        uint[] spells = familyPassives(context.client, pet.template_.family, (uint id) {
-            const s = context.data.spells.spell(id);
+        uint[] spells = familyPassives(env.clientData, pet.template_.family, (uint id) {
+            const s = env.worldData.spells.spell(id);
             return s !is null && s.isPassive;
         });
         foreach (s; state.spells)
-            if (const info = context.data.spells.spell(s.spell))
+            if (const info = env.worldData.spells.spell(s.spell))
                 if (info.isPassive && info.hasEffect(SpellEffect.applyAura))
                     spells ~= s.spell;
         foreach (aura; player.auras.list) // the owner's talents' (`spell_pet_auras`)
             if (aura.caster == player.guid)
-                if (const given = context.data.pets.petAuraOf(aura.spell.id, pet.template_.entry))
+                if (const given = env.worldData.pets.petAuraOf(aura.spell.id, pet.template_.entry))
                     spells ~= given;
         const level = pet.values.get!UNIT_FIELD_LEVEL;
         petOutdoorsWas = petOutdoors(pet);
         foreach (id; spells)
         {
-            const spell = context.data.spells.spell(id);
+            const spell = env.worldData.spells.spell(id);
             if (spell is null || pet.auras.find(id) !is null)
                 continue;
             castOnPet(pet, spell, level);
@@ -169,7 +169,7 @@ mixin template PetAuraRules()
             if (spell.effect[j] == SpellEffect.applyAura || spell.effect[j] == SpellEffect.applyAreaAuraParty
                     || spell.effect[j] == SpellEffect.applyAreaAuraPet)
                 values[j] = petEffectMod(spell, j, effectValue(*spell, j, level, uniform01(map.random)), pet);
-        const ms = duration(*spell, context.client, level);
+        const ms = duration(*spell, env.clientData, level);
         bool isNew;
         auto aura = pet.auras.apply(makeAura(spell, pet.guid, level, ms, true, values), pet.values, isNew);
         if (map.findObject(pet.guid) is pet) // (not while it is being made)
@@ -184,7 +184,7 @@ mixin template PetAuraRules()
         if (pet is null || pet.petData is null || !pet.alive)
             return;
         if (aura.has(AuraType.addFlatModifier) || aura.has(AuraType.addPctModifier)
-                || aura.spell.id in context.data.pets.petAuras)
+                || aura.spell.id in env.worldData.pets.petAuras)
             refreshPetPassives(pet);
     }
 
@@ -205,7 +205,7 @@ mixin template PetAuraRules()
 
         foreach (i; 0 .. 3)
             if (spell.effect[i] == SpellEffect.applyAreaAuraPet)
-                return radius(*spell, i, context.client);
+                return radius(*spell, i, env.clientData);
         return 0;
     }
 
@@ -333,10 +333,10 @@ mixin template PetAuraRules()
         auto pet = ownPet;
         if (pet is null || pet.guid != target || !pet.alive || pet is charmed_)
             return false;
-        const id = context.data.pets.petAuraOf(spell.id, pet.template_.entry);
+        const id = env.worldData.pets.petAuraOf(spell.id, pet.template_.entry);
         if (!id)
             return false;
-        if (const aura = context.data.spells.spell(id))
+        if (const aura = env.worldData.spells.spell(id))
         {
             if (auto had = pet.auras.find(id))
                 pet.auras.remove(had, pet.values);

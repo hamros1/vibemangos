@@ -281,7 +281,7 @@ mixin template GameObjectHandlers()
             }
             // A quest objective: only while the quest it is for is under way.
             const questId = t.data[1];
-            if (questId > 0 && context.data.quests.quest(questId) !is null
+            if (questId > 0 && env.worldData.quests.quest(questId) !is null
                 && questState(questId) != QuestState.incomplete)
                 return;
             rewardAtCast(go);
@@ -318,7 +318,7 @@ mixin template GameObjectHandlers()
         }
         // The spell it casts on its user.
         if (spellId)
-            if (const spell = context.data.spells.spell(spellId))
+            if (const spell = env.worldData.spells.spell(spellId))
                 castSpell(spell, SpellTargets(TargetFlags.unit, player.guid), true, 0);
     }
 
@@ -377,7 +377,7 @@ mixin template GameObjectHandlers()
 
         if (!lockId)
             return SpellCastResult.ok;
-        const lock = context.client.locks.lookup(lockId);
+        const lock = env.clientData.locks.lookup(lockId);
         if (lock is null)
             return SpellCastResult.badTargets;
         bool needsKey;
@@ -520,7 +520,7 @@ mixin template GameObjectHandlers()
         import dmangos.world.npcdata : GossipOption;
         import dmangos.world.packets : GossipMessageItem, ServerGossipMessage;
 
-        const npcs = context.data.npcs;
+        const npcs = env.worldData.npcs;
         gossipMenuId = menuId;
         gossipItems = null;
         scriptGossipShown = false;
@@ -605,7 +605,7 @@ mixin template GameObjectHandlers()
         case GameObjectType.goober: trapEntry = go.template_.data[12]; break;
         default: return;
         }
-        const trapTemplate = trapEntry ? trapEntry in context.data.gameObjectTemplates : null;
+        const trapTemplate = trapEntry ? trapEntry in env.worldData.gameObjectTemplates : null;
         if (trapTemplate is null || trapTemplate.type != GameObjectType.trap)
             return;
         GameObject trap;
@@ -638,7 +638,7 @@ mixin template GameObjectHandlers()
         bindChestLoot(context, map, go, loot);
         setLootRights(loot, go.position, (ulong) => false);
         if (const id = go.lootId)
-            if (const template_ = context.data.loot.gameObject[id])
+            if (const template_ = env.worldData.loot.gameObject[id])
             {
                 bool meets(uint condition)
                 {
@@ -653,7 +653,7 @@ mixin template GameObjectHandlers()
                     return item.condition == 0 || (owner !is null && owner.conditionMet(item.condition));
                 }
 
-                loot.fill(template_, context.data.loot, context.data.items, map.random, &meets, &allowed);
+                loot.fill(template_, env.worldData.loot, env.worldData.items, map.random, &meets, &allowed);
             }
         go.despawnTimer = 5 * 60 * 1000; // gone 5 minutes after opening even if not emptied
         return loot;
@@ -716,7 +716,7 @@ mixin template GameObjectHandlers()
         {
         case GameObjectType.chest:
             if (const id = go.lootId)
-                if (const template_ = context.data.loot.gameObject[id])
+                if (const template_ = env.worldData.loot.gameObject[id])
                     foreach (item; questItems(template_))
                         if (hasQuestForItem(item))
                             return true;

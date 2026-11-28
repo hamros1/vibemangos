@@ -112,7 +112,7 @@ private void equip(ref TestClient who, uint entry)
     // Its weapon skills at a level 60's best (a new character's are 1: glancing blows, few crits; a rogue knows no sword).
     foreach (skill; [43u, 44, 54, 55, 160, 172, 173, 229, 45, 46, 226, 162, 95])
         me.player.setSkill(skill, 300, 300);
-    me.player.refreshChances(me.context.data);
+    me.player.refreshChances(me.env.worldData);
     me.storeLoot(entry, 1, 0, false);
     foreach (ubyte s; 23 .. 39)
         if (const item = me.player.inventory[inventorySlotBag0, s])

@@ -260,7 +260,7 @@ private:
         auto item = player.inventory[bag, slot];
         if (item is null)
             return sendEquipError(InventoryResult.itemNotFound);
-        const proto = item.entry in context.data.items;
+        const proto = item.entry in env.worldData.items;
         if (proto is null)
             return sendEquipError(InventoryResult.itemNotFound);
         if (proto.requiredLevel > player.data.level)
@@ -268,7 +268,7 @@ private:
         // A lock that needs picking (a `Lock.dbc` skill) stays shut.
         if (proto.details.lockId && !(item.values[ITEM_FIELD_FLAGS] & itemDynFlagUnlocked))
         {
-            const lock = context.client.locks.lookup(proto.details.lockId);
+            const lock = env.clientData.locks.lookup(proto.details.lockId);
             if (lock is null || lock.skill[0] || lock.skill[1])
                 return sendEquipError(EquipError(InventoryResult.itemLocked, item));
         }
@@ -279,18 +279,18 @@ private:
             if (item.values[ITEM_FIELD_FLAGS] & itemDynFlagWrapped)
             {
                 uint entry, flags;
-                const inside = context.database.loadGift(item.guid, entry, flags) ? entry in context.data.items : null;
+                const inside = env.worldDatabase.loadGift(item.guid, entry, flags) ? entry in env.worldData.items : null;
                 if (inside is null)
                 {
                     player.inventory.destroy(item.bagSlot, item.slot); // nothing known inside
-                    context.database.deleteGift(item.guid);
+                    env.worldDatabase.deleteGift(item.guid);
                     return flushInventory();
                 }
                 item.changeEntry(inside);
                 item.values.set!ITEM_FIELD_GIFTCREATOR(0UL);
                 item.values.set!ITEM_FIELD_FLAGS(flags);
                 player.inventory.setState(item, ItemState.changed);
-                context.database.deleteGift(item.guid);
+                env.worldDatabase.deleteGift(item.guid);
                 return flushInventory();
             }
         }
@@ -319,13 +319,13 @@ private:
         {
             auto self = this;
             loot = new Loot(guid, (ulong who) => who == self.player.guid ? cast(Looter) self : null);
-            loot.clock = () => context.unixTime;
+            loot.clock = () => env.unixTime;
             loot.clientType = ClientLootType.pickpocketing;
             loot.owners[player.guid] = true;
             loot.currentLooter = player.guid;
             loot.rule = LootRule.notGroup;
-            const lootTemplate = disenchanting ? context.data.loot.disenchant[proto.details.disenchantId]
-                : context.data.loot.item[item.entry];
+            const lootTemplate = disenchanting ? env.worldData.loot.disenchant[proto.details.disenchantId]
+                : env.worldData.loot.item[item.entry];
             if (const template_ = lootTemplate)
             {
                 bool meets(uint condition)
@@ -340,7 +340,7 @@ private:
                     return it.condition == 0 || conditionMet(it.condition);
                 }
 
-                loot.fill(template_, context.data.loot, context.data.items, map.random, &meets, &allowed);
+                loot.fill(template_, env.worldData.loot, env.worldData.items, map.random, &meets, &allowed);
             }
             if (disenchanting)
                 loot.beforeRelease = (Looter looter) {
@@ -560,7 +560,7 @@ private:
         import dmangos.serialization : serialize;
 
         RemoteLootHandoff snapshot;
-        const now = context.unixTime;
+        const now = env.unixTime;
         foreach (ref offer; remoteLootOffers)
             if (offer.expires >= now && offer.message.map == map.id)
                 snapshot.offers ~= offer;
@@ -572,7 +572,7 @@ private:
         import dmangos.serialization : deserialize;
 
         const snapshot = deserialize!RemoteLootHandoff(reader);
-        const now = context.unixTime;
+        const now = env.unixTime;
         foreach (ref offer; snapshot.offers)
             if (offer.expires >= now && offer.node && offer.message.roll && offer.message.map == map.id
                 && offer.message.player == player.guid && offer.message.slot < maxLootItems)
@@ -585,7 +585,7 @@ private:
         import dmangos.world.replication : Replica;
 
         if (auto replica = cast(Replica) map.findObject(target))
-            if (replica.owner != context.nodeId && (replica.fields.type == TypeId.unit
+            if (replica.owner != env.node && (replica.fields.type == TypeId.unit
                 || replica.fields.type == TypeId.gameObject))
                 return replica.owner;
         return 0;
@@ -608,7 +608,7 @@ private:
     {
         if (!remoteLootOffers.length)
             return;
-        const now = context.unixTime;
+        const now = env.unixTime;
         RemoteLootKey[] expired;
         foreach (key, ref offer; remoteLootOffers)
         {
@@ -628,7 +628,7 @@ private:
 
     void voteOnRemoteLoot(ref RemoteLootOffer offer, RollVote vote)
     {
-        if (offer.voted || offer.expires < context.unixTime)
+        if (offer.voted || offer.expires < env.unixTime)
             return;
         if (offer.message.condition && !conditionMet(offer.message.condition))
             vote = RollVote.notValid;
@@ -644,7 +644,7 @@ private:
     package void offerRemoteLoot(ushort node, const ref GroupLootRoll message)
     {
         foreach (key; remoteLootOffers.keys)
-            if (remoteLootOffers[key].expires < context.unixTime)
+            if (remoteLootOffers[key].expires < env.unixTime)
                 remoteLootOffers.remove(key);
         const key = RemoteLootKey(message.loot, message.slot);
         if (auto previous = key in remoteLootOffers)
@@ -663,7 +663,7 @@ private:
             if (previous.node == node && previous.message.roll > message.roll)
                 return;
         }
-        remoteLootOffers[key] = RemoteLootOffer(message, node, context.unixTime + lootRollSeconds + 30);
+        remoteLootOffers[key] = RemoteLootOffer(message, node, env.unixTime + lootRollSeconds + 30);
         if ((message.condition && !conditionMet(message.condition))
             || (message.needBeforeGreed && !canUseItem(message.item)))
             voteOnRemoteLoot(remoteLootOffers[key], RollVote.pass);
@@ -676,7 +676,7 @@ private:
     {
         auto offer = RemoteLootKey(message.loot, message.slot) in remoteLootOffers;
         // After a crash the original prompt can be gone. A current owner can finish its award.
-        if (offer is null || offer.expires < context.unixTime)
+        if (offer is null || offer.expires < env.unixTime)
             return localDrop || remoteLootOwner(message.loot) == node;
         if ((offer.node != node && remoteLootOwner(message.loot) != node && !localDrop)
             || offer.message.roll != message.roll || !offer.voted
@@ -938,7 +938,7 @@ private:
     {
         if (map !is there || transferring)
             return false;
-        if (const entry = context.client.maps.lookup(map.id))
+        if (const entry = env.clientData.maps.lookup(map.id))
             if (entry.isDungeon)
                 return true;
         const a = player.position;
@@ -1125,7 +1125,7 @@ private:
     package bool conditionMet(uint condition)
     {
         const subject = conditionSubject(null);
-        return context.data.npcs.conditions.satisfied(condition, subject, context.client);
+        return env.worldData.npcs.conditions.satisfied(condition, subject, env.clientData);
     }
 
     // -----------------------------------------------------------------------
@@ -1192,7 +1192,7 @@ private:
 
         // Need before greed's "can't use": the item's own requirements, and its weapon or armor skill (a mage
         // and mail; docs/FORMULAS.md "Group loot").
-        const proto = entry in context.data.items;
+        const proto = entry in env.worldData.items;
         if (proto is null || player.inventory.canUse(proto) != InventoryResult.ok)
             return false;
         const skill = proto.itemClass == ItemClass.weapon && proto.subClass == itemSubclassWeaponFist

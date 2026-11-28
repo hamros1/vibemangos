@@ -164,7 +164,7 @@ private void equip(ref TestClient who, uint entry)
     auto me = who.session.inWorld;
     foreach (skill; [45u, 46, 226]) // bows, guns, crossbows
         me.player.setSkill(skill, 300, 300);
-    me.player.refreshChances(me.context.data);
+    me.player.refreshChances(me.env.worldData);
     me.storeLoot(entry, 1, 0, false);
     foreach (ubyte s; 23 .. 39)
         if (const item = me.player.inventory[inventorySlotBag0, s])

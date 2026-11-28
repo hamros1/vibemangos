@@ -409,7 +409,7 @@ private:
             return false;
         refreshGmAccess();
         const canOpen = gmAccess.grants.length != 0;
-        if (!canOpen && !context.config.allowPlayerCommands)
+        if (!canOpen && !env.settings.allowPlayerCommands)
             return false;
         trace!"%s: '%s' (%s) typed %s"(remoteAddress, player.data.name, account.username, text);
 

@@ -61,7 +61,7 @@ package:
         if (name.length == 0 || !checkChannelName(name, request.password))
             return;
         // The GM client channel (`gm_client_channel`): only accounts with permissions may join it.
-        const gmChannel = me.context.config.gmClientChannel;
+        const gmChannel = me.env.settings.gmClientChannel;
         if (gmChannel.length && sicmp(gmChannel, name) == 0 && !me.isStaff)
             return;
         channelCommand(ChannelOp.join, name, request.password);

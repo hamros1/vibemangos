@@ -151,6 +151,9 @@ final class Character : OnlinePlayer, Looter
     package
     {
         WorldContext context;
+        /// What the player runs on (docs/ARCHITECTURE.md, "Dependencies"): its handlers read the data, settings,
+        /// time and database through it, not through the whole `context`.
+        imported!"dmangos.world.worldenvironment".WorldEnvironment env;
         MonoTime migratedAt;     // when the player last moved between nodes
         Player player;           // while in the world
         MonoTime enteredWorld;
@@ -197,6 +200,7 @@ final class Character : OnlinePlayer, Looter
     {
         this.connection = connection;
         this.context = context;
+        this.env = context;
         taxi = new Taxi(this, context, &context.npcFor);
         durability = new Durability(this);
         rituals = new Rituals(this);
@@ -657,7 +661,7 @@ final class Character : OnlinePlayer, Looter
         if (horizontal > 0)
         {
             const airtime = 1 + max(0.0f, 2 * vertical / jumpGravity);
-            spellPull = SpellPullMotion(p, x, y, horizontal, horizontal * airtime, context.clock(), moveOrderCounter);
+            spellPull = SpellPullMotion(p, x, y, horizontal, horizontal * airtime, env.now(), moveOrderCounter);
         }
         else
             spellPull = typeof(spellPull).init;
@@ -679,7 +683,7 @@ final class Character : OnlinePlayer, Looter
             return;
         const time = distance / speed;
         const rise = (caster.z - start.z) / time + jumpGravity * time / 2;
-        spellPull = SpellPullMotion(start, dx / apart, dy / apart, speed, distance, context.clock(), moveOrderCounter);
+        spellPull = SpellPullMotion(start, dx / apart, dy / apart, speed, distance, env.now(), moveOrderCounter);
         launchKnockback(spellPull.directionX, spellPull.directionY, speed, rise);
     }
 
@@ -862,7 +866,7 @@ final class Character : OnlinePlayer, Looter
         foreach (seen; map.seenBy(this))
             deliverUpdate(this, seen.character.groupView(viewOf(seen),
                 context.groupViewerFaction(seen.character.guid, seen.character.values, player)));
-        if (context.config.allowTwoSideInteractionGroup)
+        if (env.settings.allowTwoSideInteractionGroup)
             map.refreshReplicaGroupFactions(this);
     }
 
@@ -936,13 +940,13 @@ private:
     /// Milliseconds on the server's clock, as movement packets carry them.
     uint serverTime()
     {
-        return context.serverTime();
+        return env.serverTime();
     }
 
     /// Seconds since the character entered the world.
     package uint secondsInWorld()
     {
-        return cast(uint)(context.clock() - enteredWorld).total!"seconds";
+        return cast(uint)(env.now() - enteredWorld).total!"seconds";
     }
 
     void sendSystemMessage(string text)
@@ -970,7 +974,7 @@ private:
 
     private void refreshGmAccess()
     {
-        gmAccess = readGmAccess(context.database, account.id);
+        gmAccess = readGmAccess(env.worldDatabase, account.id);
     }
 
     mixin ChatCommands;

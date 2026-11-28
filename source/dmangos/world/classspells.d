@@ -357,7 +357,7 @@ mixin template ClassSpells()
     /// ditto, by id, at a unit (0: itself).
     package SpellCastResult castCustom(uint spellId, ulong target, CustomValues custom = CustomValues.init)
     {
-        const spell = context.data.spells.spell(spellId);
+        const spell = env.worldData.spells.spell(spellId);
         if (spell is null || player is null)
             return SpellCastResult.unknown;
         return castCustom(spell, SpellTargets(TargetFlags.unit, target ? target : player.guid), custom);
@@ -427,7 +427,7 @@ mixin template ClassSpells()
     /// Whether `unit` is one this player may attack (an enemy, not a friend).
     private bool hostileTo(UnitRef unit)
     {
-        return unit && unit.combatGuid != player.guid && canAttack(relatingNow(), unit.relating(), context.client);
+        return unit && unit.combatGuid != player.guid && canAttack(relatingNow(), unit.relating(), env.clientData);
     }
 
     /// The effect index of `spell`'s first effect that applies an aura of `type`; 3 if none.
@@ -637,7 +637,7 @@ mixin template ClassSpells()
                 import core.time : msecs;
                 import dmangos.world.spellcast : duration;
 
-                enterCombatFor(duration(*spell, context.client, player.data.level).msecs);
+                enterCombatFor(duration(*spell, env.clientData, player.data.level).msecs);
                 return true;
             }
             return false;
@@ -764,12 +764,12 @@ mixin template ClassSpells()
         enum uint bearForms = 1u << (5 - 1) | 1u << (8 - 1);
         static immutable uint[] predatoryStrikes = [16972, 16974, 16975];
         FormPassive[] passives;
-        if (const pack = context.data.spells.spell(packAura))
+        if (const pack = env.worldData.spells.spell(packAura))
             passives ~= FormPassive(packAura, player.knowsSpell(leaderOfThePack), [pack.simpleValue(0), 0, 0]);
         int share;
         foreach (rank; predatoryStrikes)
             if (player.knowsSpell(rank))
-                if (const talent = context.data.spells.spell(rank))
+                if (const talent = env.worldData.spells.spell(rank))
                     share = talent.simpleValue(0);
         passives ~= FormPassive(predatoryStrikesAttackPower, share != 0,
             [cast(int)(player.data.level * share / 100), 0, 0]);
@@ -780,20 +780,20 @@ mixin template ClassSpells()
         int heart;
         foreach (rank; heartOfTheWild)
             if (player.knowsSpell(rank))
-                if (const talent = context.data.spells.spell(rank))
+                if (const talent = env.worldData.spells.spell(rank))
                     heart = talent.simpleValue(0);
         passives ~= FormPassive(heartBear, heart != 0, [heart, 0, 0]);
         passives ~= FormPassive(heartCat, heart != 0, [heart, 0, 0]);
         // Travel Form's speed (5419, of no `Stances`): Travel Form's.
         enum uint travelSpeed = 5419;
-        if (const travel = context.data.spells.spell(travelSpeed))
+        if (const travel = env.worldData.spells.spell(travelSpeed))
             passives ~= FormPassive(travelSpeed, player.knowsSpell(travelSpeed), [travel.simpleValue(0), 0, 0], 1u << (3 - 1));
         // Moonkin Aura (24907: the party's 3% spell crit), which a druid learns with its Balance skill, not passive.
         enum uint moonkinAura = 24907;
-        if (const aura = context.data.spells.spell(moonkinAura))
+        if (const aura = env.worldData.spells.spell(moonkinAura))
             passives ~= FormPassive(moonkinAura, player.knowsSpell(moonkinAura), [aura.simpleValue(0), 0, 0]);
         // Bear Form (Passive2)'s 30% more threat, of no `Stances`: the bear forms' (Feral Instinct adds to it).
-        if (const threat = context.data.spells.spell(bearThreat))
+        if (const threat = env.worldData.spells.spell(bearThreat))
             passives ~= FormPassive(bearThreat, player.knowsSpell(bearThreat), [effectMod(threat, 0, threat.simpleValue(0)),
                 0, 0], bearForms);
         return passives;
@@ -843,7 +843,7 @@ mixin template ClassSpells()
         uint ended;
         foreach (id; cooling.keys)
         {
-            const spell = context.data.spells.spell(id);
+            const spell = env.worldData.spells.spell(id);
             if (spell is null || id == except || spell.casting.spellFamilyName != family)
                 continue;
             if (schoolMask && !(schoolMask & (1u << spell.casting.school)))
@@ -939,7 +939,7 @@ mixin template ClassSpells()
         foreach (c; casts)
             if (remote.replica !is null && c.target == remote.combatGuid)
             {
-                if (const trigger = context.data.spells.spell(c.spell))
+                if (const trigger = env.worldData.spells.spell(c.spell))
                     castProcAtReplica(trigger, remote.replica, c.custom);
             }
             else
@@ -1071,7 +1071,7 @@ mixin template ClassSpells()
     /// The first rank of `id`'s chain (itself if it is the first); 0 if it is in none.
     private uint chainFirstRank(uint id)
     {
-        if (const node = id in context.data.spells.chains)
+        if (const node = id in env.worldData.spells.chains)
             return node.first ? node.first : id;
         return 0;
     }
@@ -1089,7 +1089,7 @@ mixin template ClassSpells()
         enum uint curseOfDoom = 603, doomEffect = 18662;
         if (aura.spell.id != curseOfDoom || player is null || !player.alive || uniform!"[]"(0, 100, map.random) <= 95)
             return;
-        const effect = context.data.spells.spell(doomEffect);
+        const effect = env.worldData.spells.spell(doomEffect);
         if (effect is null || effect.effect[0] != SpellEffect.summonDemon || !effect.miscValue[0])
             return;
         auto at = target.position;
@@ -1143,7 +1143,7 @@ mixin template ClassSpells()
                 return value;
             const i = effectOfAura(shortest.spell, AuraType.periodicHeal);
             const period = shortest.spell.casting.amplitude[i];
-            const ticks = period ? duration(*shortest.spell, context.client, shortest.casterLevel) / period : 0;
+            const ticks = period ? duration(*shortest.spell, env.clientData, shortest.casterLevel) / period : 0;
             value += shortest.amount[i] * ticks;
             takeAuraFrom(target, shortest);
             return value;
@@ -1163,7 +1163,7 @@ mixin template ClassSpells()
                 {
                     import dmangos.world.spellcast : bonusCoefficient;
 
-                    value += cast(int)(aura.amount[which] * bonusCoefficient(*spell, 0, context.client, player.data.level));
+                    value += cast(int)(aura.amount[which] * bonusCoefficient(*spell, 0, env.clientData, player.data.level));
                 }
             }
             else if (aura.spell.id == healingWay && ofFamily(spell, SpellFamily.shaman, 0x40)) // by its stacks (3 at most)
@@ -1221,7 +1221,7 @@ mixin template ClassSpells()
     {
         if (replica is null)
             castCustom(spellId, target);
-        else if (const spell = context.data.spells.spell(spellId))
+        else if (const spell = env.worldData.spells.spell(spellId))
             castProcAtReplica(spell, replica, CustomValues.init);
     }
 
@@ -1259,7 +1259,7 @@ mixin template ClassSpells()
         int chance;
         foreach (id; ranks)
             if (player.knowsSpell(id))
-                if (const talent = context.data.spells.spell(id))
+                if (const talent = env.worldData.spells.spell(id))
                     foreach (i; 0 .. 3)
                         if (talent.effect[i] == SpellEffect.dummy)
                             chance = effectValue(*talent, i, player.data.level, 0);
@@ -1334,7 +1334,7 @@ mixin template ClassSpells()
         import dmangos.world.spellcast : duration;
 
         const entry = cast(uint) spell.miscValue[i];
-        const ms = modDuration(spell, duration(*spell, context.client, player.data.level));
+        const ms = modDuration(spell, duration(*spell, env.clientData, player.data.level));
         if (!entry || ms <= 0)
             return;
         auto at = player.position;
@@ -1418,12 +1418,12 @@ mixin template ClassSpells()
         // Its ticks: of its own area (Rain of Fire), of Hellfire's channel (its Hellfire Effect is instant), none.
         int ticks = 1;
         const(SpellInfo)* periodic = ofFamily(spell, SpellFamily.warlock, 0x20) ? spell
-            : castTime(*spell, context.client, player.data.level) == 0 ? context.data.spells.spell(hellfire) : null;
+            : castTime(*spell, env.clientData, player.data.level) == 0 ? env.worldData.spells.spell(hellfire) : null;
         if (periodic !is null)
             foreach (i; 0 .. 3)
                 if (periodic.casting.amplitude[i] > 0)
                 {
-                    ticks = duration(*periodic, context.client, player.data.level) / periodic.casting.amplitude[i];
+                    ticks = duration(*periodic, env.clientData, player.data.level) / periodic.casting.amplitude[i];
                     break;
                 }
         foreach (aura; player.auras.list)
@@ -1552,9 +1552,9 @@ mixin template ClassSpells()
             // The share over its 12 seconds: each of its ticks (every 3 seconds) a part.
             import dmangos.world.spellcast : duration;
 
-            const bleed = context.data.spells.spell(deepWound);
+            const bleed = env.worldData.spells.spell(deepWound);
             const ticks = bleed is null || bleed.casting.amplitude[0] <= 0 ? 4
-                : duration(*bleed, context.client, player.data.level) / bleed.casting.amplitude[0];
+                : duration(*bleed, env.clientData, player.data.level) / bleed.casting.amplitude[0];
             c = procs.ProcCast(deepWound, other.combatGuid,
                 CustomValues.first(cast(int)((offHand ? offAverage : average) * share / 100 / ticks)));
             return true;
@@ -1606,9 +1606,9 @@ mixin template ClassSpells()
     {
         foreach (ref row; holyShockHeal)
             if (row[1] == heal.id)
-                return context.data.spells.spell(row[0]);
+                return env.worldData.spells.spell(row[0]);
         if (effectCustom.has(1) && effectCustom.values[1] > 0)
-            return context.data.spells.spell(cast(uint) effectCustom.values[1]);
+            return env.worldData.spells.spell(cast(uint) effectCustom.values[1]);
         return heal;
     }
 
@@ -1901,7 +1901,7 @@ mixin template ClassSpells()
             if (creature is null || creature.ai is null || !creature.alive)
                 return ActionResult.notHere;
             creature.ai.bind(map);
-            return creature.ai.castSpell(context.data.spells.spell(spellId), target.guid, castTriggered,
+            return creature.ai.castSpell(env.worldData.spells.spell(spellId), target.guid, castTriggered,
                 CustomValues(values, which)) ? ActionResult.ok : ActionResult.notAllowed;
         }
         const result = castCustom(spellId, target.guid, CustomValues(values, which));
@@ -1939,7 +1939,7 @@ mixin template ClassSpells()
         ubyte bestRank;
         foreach (id; player.spells)
         {
-            const node = id in context.data.spells.chains;
+            const node = id in env.worldData.spells.chains;
             if ((id == firstRank || (node !is null && node.first == firstRank)) && (node is null ? 1 : node.rank) >= bestRank)
             {
                 best = id;
