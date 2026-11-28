@@ -44,7 +44,7 @@ import dmangos.world.spellhandlers : SpellHandlers;
 import dmangos.world.aurahandlers : AuraHandlers;
 import dmangos.world.classspells : ClassSpells;
 import dmangos.world.physicalclasses : PhysicalClassRules;
-import dmangos.world.procs : ProcHandlers;
+import dmangos.world.procs : Procs;
 import dmangos.world.effecthandlers : EffectHandlers;
 import dmangos.world.tradehandlers : Trading;
 import dmangos.world.duelhandlers : Dueling;
@@ -115,9 +115,10 @@ final class Character : OnlinePlayer, Looter
     /// The connection its client talks through (here, or relaying to its home node).
     WorldSession connection;
 
-    mixin PacketDispatch!(Handles, "taxi", "mailbox", "auctioneer", "reputations", "talents", "trading", "dueling", "channels", "contacts", "enchanting", "professions", "homebind", "guardians", "crowdControl", "mounting", "pvp", "rituals", "durability", "grouping", "explorer", "itemUse");
+    mixin PacketDispatch!(Handles, "taxi", "mailbox", "auctioneer", "reputations", "talents", "trading", "dueling", "channels", "contacts", "enchanting", "professions", "homebind", "guardians", "crowdControl", "mounting", "pvp", "rituals", "durability", "grouping", "explorer", "itemUse", "procs");
 
     Taxi taxi; /// flight masters and the flight under way (`dmangos.world.taxihandlers`)
+    Procs procs; /// what the player's auras proc on: a swing, a spell, a hit taken
     ItemUse itemUse; /// using items: their spells, cooldowns, wear
     Explorer explorer; /// zones and areas: exploration XP, the zone's weather, PvP and channels as the player moves
     Grouping grouping; /// the group packets: invites, leaders, loot methods, raids, ready checks
@@ -212,6 +213,7 @@ final class Character : OnlinePlayer, Looter
         reputations = new Reputations(this, context);
         auctioneer = new Auctioneer(this, context, context.postOffice, context, &context.nextMailId);
         mailbox = new Mailbox(this, context, context.postOffice, &context.nextMailId);
+        procs = new Procs(this, context);
         itemUse = new ItemUse(this, context);
         explorer = new Explorer(this, context);
         grouping = new Grouping(this);
@@ -980,7 +982,6 @@ private:
     mixin LootHandlers;
     mixin SpellHandlers;
     mixin AuraHandlers;
-    mixin ProcHandlers;
     mixin ClassSpells;
     mixin PhysicalClassRules;
     mixin EffectHandlers;

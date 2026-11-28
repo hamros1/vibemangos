@@ -55,7 +55,6 @@ world/npchandlers.d 41
 world/objectscripts.d 2
 world/petauras.d 10
 world/pethandlers.d 102
-world/procs.d 5
 world/questhandlers.d 76
 world/rituals.d 35
 world/servicecheckpoint.d 11

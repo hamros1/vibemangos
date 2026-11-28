@@ -330,13 +330,13 @@ unittest
     assert(shield !is null && shield.charges == 3);
     auto attacker = w.context.map(0).unit(kobold);
     const swing = ProcHit(null, ProcEx.normalHit, 5);
-    me.runProcs(ProcFlag.takeMeleeSwing, attacker, swing);
+    me.procs.runProcs(ProcFlag.takeMeleeSwing, attacker, swing);
     assert(shield.charges == 2, "a ball fired");
     w.now += 3200.msecs;
-    me.runProcs(ProcFlag.takeMeleeSwing, attacker, swing);
+    me.procs.runProcs(ProcFlag.takeMeleeSwing, attacker, swing);
     assert(shield.charges == 2, "3.2 s on: none (Blizzard's 3.5 s)");
     w.now += 400.msecs;
-    me.runProcs(ProcFlag.takeMeleeSwing, attacker, swing);
+    me.procs.runProcs(ProcFlag.takeMeleeSwing, attacker, swing);
     assert(shield.charges == 1, "3.6 s on: the next");
 }
 

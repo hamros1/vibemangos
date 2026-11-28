@@ -22,6 +22,7 @@ static immutable uint[] trapActivationProcs = [19184, 19387, 19388, 19389, 19390
 /// See the module documentation.
 mixin template PhysicalClassRules()
 {
+    import dmangos.world.physicalclasses : procOnTrapActivation;
     import dmangos.world.auras : Aura, AuraType;
     import dmangos.world.classspells : CustomValues, SpellFamily;
     import dmangos.world.creature : Creature;
@@ -51,7 +52,7 @@ mixin template PhysicalClassRules()
      * theirs, `casts` then whether `c` is still cast. Improved Sap's "return to stealth mode": the highest Stealth
      * known, its cooldown over (its trigger, 14093, is no stealth).
      */
-    package bool physicalClassProcTrigger(Aura aura, ref ProcCast c, out bool casts)
+    package bool physicalClassProcTrigger(Aura aura, ref procs.ProcCast c, out bool casts)
     {
         import dmangos.script.api : EntityRef;
 

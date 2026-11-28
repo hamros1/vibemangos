@@ -426,7 +426,7 @@ struct Caster
             if (!victim.alive)
                 return;
             if (periodic)
-                character.tickProcs(victim, spell, damage);
+                character.procs.tickProcs(victim, spell, damage);
             else
                 character.spellHitProcs(spell, victim, crit, damage);
             return;
