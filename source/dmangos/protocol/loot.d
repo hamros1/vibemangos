@@ -1,0 +1,149 @@
+/**
+ * The loot packets of the 1.12 client (docs/PROTOCOL.md): the loot window, its errors, the slots and coins taken,
+ * the master looter's list, and group loot's rolls.
+ */
+module dmangos.protocol.loot;
+
+import dmangos.bytes : ByteWriter;
+import dmangos.protocol.packet : Packet;
+import dmangos.world.loot : ClientLootType, LootError, LootSlotType, lootRollSeconds, RollVote;
+import dmangos.world.opcodes : Opcode;
+
+/// An item a looter sees in the loot window (`lootResponse`).
+struct LootShown
+{
+    ubyte slot;
+    uint itemId;
+    uint count;
+    uint displayId;
+    int randomPropertyId;
+    LootSlotType type;
+}
+
+/// `SMSG_LOOT_RESPONSE`: the window on `target`'s loot, its coins (`gold`) and the items this looter sees.
+Packet lootResponse(ulong target, ClientLootType type, uint gold, const(LootShown)[] items)
+{
+    ByteWriter w;
+    w.put(target);
+    w.put(cast(ubyte) type);
+    w.put(gold);
+    w.put(cast(ubyte) items.length);
+    foreach (ref item; items)
+    {
+        w.put(item.slot);
+        w.put(item.itemId);
+        w.put(item.count);
+        w.put(item.displayId);
+        w.put(0u); // random suffix
+        w.put(item.randomPropertyId);
+        w.put(cast(ubyte) item.type);
+    }
+    return Packet(Opcode.SMSG_LOOT_RESPONSE, w.data);
+}
+
+/// `SMSG_LOOT_RESPONSE` with an error.
+Packet lootError(ulong target, LootError error)
+{
+    ByteWriter w;
+    w.put(target);
+    w.put(ubyte(0));
+    w.put(cast(ubyte) error);
+    return Packet(Opcode.SMSG_LOOT_RESPONSE, w.data);
+}
+
+/// `SMSG_LOOT_RELEASE_RESPONSE`: the window on `target`'s loot closes.
+Packet lootReleaseResponse(ulong target)
+{
+    ByteWriter w;
+    w.put(target);
+    w.put(ubyte(1));
+    return Packet(Opcode.SMSG_LOOT_RELEASE_RESPONSE, w.data);
+}
+
+/// `SMSG_LOOT_REMOVED`: the window's `slot` empties.
+Packet lootRemoved(ubyte slot)
+{
+    return Packet(Opcode.SMSG_LOOT_REMOVED, [slot]);
+}
+
+/// `SMSG_LOOT_CLEAR_MONEY`: the window's coins are taken.
+Packet lootClearMoney()
+{
+    return Packet(Opcode.SMSG_LOOT_CLEAR_MONEY, null);
+}
+
+/// `SMSG_LOOT_MONEY_NOTIFY`: the looter's share of the coins.
+Packet lootMoneyNotify(uint copper)
+{
+    ByteWriter w;
+    w.put(copper);
+    return Packet(Opcode.SMSG_LOOT_MONEY_NOTIFY, w.data);
+}
+
+/// `SMSG_LOOT_MASTER_LIST`: those the master looter may give an item to.
+Packet lootMasterList(const(ulong)[] players)
+{
+    ByteWriter w;
+    w.put(cast(ubyte) players.length);
+    foreach (guid; players)
+        w.put(guid);
+    return Packet(Opcode.SMSG_LOOT_MASTER_LIST, w.data);
+}
+
+/// `SMSG_LOOT_START_ROLL`: a roll on `target`'s loot's `slot` (the item `item`) begins, for `ms`.
+Packet lootStartRoll(ulong target, ubyte slot, uint item, int randomProperty, uint ms = lootRollSeconds * 1000)
+{
+    ByteWriter w;
+    w.put(target);
+    w.put(uint(slot));
+    w.put(item);
+    w.put(0u); // random suffix
+    w.put(randomProperty);
+    w.put(ms);
+    w.put(ubyte(0x0F));
+    return Packet(Opcode.SMSG_LOOT_START_ROLL, w.data);
+}
+
+/// `SMSG_LOOT_ROLL`: `player` rolled `number` (or passed: `type`) for the item in `target`'s `slot`.
+Packet lootRoll(ulong target, ubyte slot, ulong player, uint item, int randomProperty, uint number, uint type,
+    bool autoPass)
+{
+    ByteWriter w;
+    w.put(target);
+    w.put(uint(slot));
+    w.put(player);
+    w.put(item);
+    w.put(0u); // random suffix
+    w.put(randomProperty);
+    w.put(cast(ubyte) number);
+    w.put(cast(ubyte) type);
+    w.put(ubyte(autoPass));
+    return Packet(Opcode.SMSG_LOOT_ROLL, w.data);
+}
+
+/// `SMSG_LOOT_ALL_PASSED`: nobody wanted the item in `target`'s `slot`.
+Packet lootAllPassed(ulong target, ubyte slot, uint item, int randomProperty)
+{
+    ByteWriter w;
+    w.put(target);
+    w.put(uint(slot));
+    w.put(item);
+    w.put(0u); // random suffix
+    w.put(randomProperty);
+    return Packet(Opcode.SMSG_LOOT_ALL_PASSED, w.data);
+}
+
+/// `SMSG_LOOT_ROLL_WON`: `winner` won the item in `target`'s `slot` with `number` (its `vote`).
+Packet lootRollWon(ulong target, ubyte slot, uint item, int randomProperty, ulong winner, ubyte number, RollVote vote)
+{
+    ByteWriter w;
+    w.put(target);
+    w.put(uint(slot));
+    w.put(item);
+    w.put(0u); // random suffix
+    w.put(randomProperty);
+    w.put(winner);
+    w.put(number);
+    w.put(cast(ubyte) vote);
+    return Packet(Opcode.SMSG_LOOT_ROLL_WON, w.data);
+}

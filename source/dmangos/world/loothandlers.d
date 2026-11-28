@@ -201,6 +201,7 @@ package void bindCreatureLoot(WorldContext context, Map map, Creature creature, 
 /// See the module documentation.
 mixin template LootHandlers()
 {
+    import dmangos.protocol.loot : lootError, lootReleaseResponse, lootStartRoll;
     import dmangos.protocol.combat : partyKillLog;
     import dmangos.world.money : Copper;
     import std.algorithm.comparison : max;
@@ -370,7 +371,7 @@ private:
     /// `SMSG_LOOT_RESPONSE` with an error: the window does not open.
     void sendLootError(ulong guid, LootError error)
     {
-        deliver(Opcode.SMSG_LOOT_RESPONSE, lootErrorPacket(guid, error));
+        deliver(lootError(guid, error));
     }
 
     /// The client loots: the window opens on a corpse in reach, if there is something for this player.
@@ -389,10 +390,7 @@ private:
                 return sendLootError(request.guid, LootError.tooFar);
             if (bones.loot is null)
             {
-                ByteWriter w;
-                w.put(request.guid);
-                w.put(ubyte(1));
-                return deliver(Opcode.SMSG_LOOT_RELEASE_RESPONSE, w.data);
+                return deliver(lootReleaseResponse(request.guid));
             }
             if (lootTarget && lootTarget != request.guid)
                 if (auto other = lootOf(lootTarget))
@@ -413,10 +411,7 @@ private:
             return sendLootError(request.guid, LootError.tooFar);
         if (creature.alive || creature.loot is null)
         {
-            ByteWriter w;
-            w.put(request.guid);
-            w.put(ubyte(1));
-            return deliver(Opcode.SMSG_LOOT_RELEASE_RESPONSE, w.data);
+            return deliver(lootReleaseResponse(request.guid));
         }
         if (lootTarget && lootTarget != request.guid)
             if (auto other = lootOf(lootTarget))
@@ -673,7 +668,7 @@ private:
             || (message.needBeforeGreed && !canUseItem(message.item)))
             voteOnRemoteLoot(remoteLootOffers[key], RollVote.pass);
         else
-            deliver(Opcode.SMSG_LOOT_START_ROLL, startRollPacket(message.loot, message.slot, message.item,
+            deliver(lootStartRoll(message.loot, message.slot, message.item,
                 message.randomProperty));
     }
 
@@ -2279,7 +2274,8 @@ unittest
     import dmangos.world.grid : cellKeyAt;
     import dmangos.world.group : LootMethod;
     import dmangos.world.inventory : ItemRecord;
-    import dmangos.world.loot : LootError, LootSlotType, lootErrorPacket;
+    import dmangos.world.loot : LootError, LootSlotType;
+    import dmangos.protocol.loot : lootError;
     import dmangos.world.packets : ClientDestroyItem;
     import dmangos.world.replication : encodePlayerState;
 
@@ -2372,7 +2368,7 @@ unittest
             assert(!results[0].stored && jaina.session.character.inventory.count(itemJerky) == 0);
             assert(item.slotTypeFor(7, loot) == LootSlotType.master, "a failed award leaves the item assignable");
             const error = scenario == Case.full ? LootError.masterInvFull : LootError.masterOther;
-            assert(bodyOf(anduin.read(), Opcode.SMSG_LOOT_RESPONSE) == lootErrorPacket(victim.guid, error));
+            assert(bodyOf(anduin.read(), Opcode.SMSG_LOOT_RESPONSE) == lootError(victim.guid, error).body_);
             if (scenario == Case.full)
             {
                 jaina.write(Opcode.CMSG_DESTROYITEM, ClientDestroyItem(inventorySlotBag0, inventorySlotItemStart,
