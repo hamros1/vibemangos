@@ -566,9 +566,9 @@ void dealDamage(UnitRef attacker, UnitRef victim, uint damage, const Blow blow)
     if (damage)
     {
         if (attacker.kind == UnitKind.player && attacker != victim)
-            attacker.session.wearOnHit();
+            attacker.session.itemUse.wearOnHit();
         if (victim.kind == UnitKind.player)
-            victim.session.wearOnHit();
+            victim.session.itemUse.wearOnHit();
     }
     // What a dodge, a parry or a block lets its victim and its striker do (Revenge, Overpower).
     if (blow.kind == BlowKind.melee)

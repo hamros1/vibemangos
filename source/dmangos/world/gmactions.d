@@ -193,7 +193,7 @@ private:
         saveHonor();
         saveBattleground();
         enchanting.saveEnchantmentTimes();
-        saveItemDurations();
+        itemUse.saveItemDurations();
     }
 
     /// A system message to everyone in the world.

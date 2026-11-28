@@ -371,7 +371,7 @@ mixin template CharacterLogin()
         readSaved(() => loadHonor());
         readSaved(() => enchanting.loadEnchantmentTimers());
         // Timed items that run in real time lose the time logged out.
-        readSaved(() => loadItemDurations(player.data.logoutTime > 0 ? context.unixTime - player.data.logoutTime : 0));
+        readSaved(() => itemUse.loadItemDurations(player.data.logoutTime > 0 ? context.unixTime - player.data.logoutTime : 0));
         talents.applyPassiveSpells();
         petsOnArrival(); // the saved current pet comes back
         taxi.resumeSavedFlight(); // logged out in flight: it flies on
