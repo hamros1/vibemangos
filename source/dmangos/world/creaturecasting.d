@@ -93,9 +93,8 @@ mixin template CreatureCasting()
     import dmangos.world.opcodes : ChatType, Language, Opcode;
     import dmangos.protocol.chat : monsterChatPacket;
     import dmangos.world.relations : canAttack;
-    import dmangos.world.spellcast : castTime, duration, effectValue, healLog, spellMissLog, isNextMeleeSwingSpell, nonMeleeDamageLog,
-        powerCost, radius, range, spellGoPacket, spellStartPacket, SpellMissInfo, SpellTargets,
-        TargetFlags, TargetResult, preventionPacify, preventionSilence;
+    import dmangos.world.spellcast : castTime, duration, effectValue, isNextMeleeSwingSpell, powerCost, radius, range, SpellMissInfo, SpellTargets, TargetFlags, TargetResult, preventionPacify, preventionSilence;
+    import dmangos.protocol.spell : healLog, spellMissLog, nonMeleeDamageLog, spellGoPacket, spellStartPacket;
     import dmangos.world.spells : SpellInfo;
     import dmangos.world.unit : combatRelations;
     import dmangos.world.updatefields;
@@ -389,7 +388,8 @@ mixin template CreatureCasting()
     {
         import dmangos.cluster.protocol : AreaDamage;
         import dmangos.world.context : WorldContext;
-        import dmangos.world.spellcast : spellFailurePacket, SpellCastResult;
+        import dmangos.world.spellcast : SpellCastResult;
+        import dmangos.protocol.spell : spellFailurePacket;
 
         auto spell = channelSpell;
         if (spell is null)
@@ -430,8 +430,7 @@ mixin template CreatureCasting()
                             AreaDamage(caster: me.guid, target: guid, spell: spell.id, map: map_.id,
                                 instance: map_.instanceId, creatureCast: true, namedCreature: true,
                                 channelled: true, channelUpdate: true, channelToken: channelToken));
-            world_.sendToObservers(me.guid, Opcode.SMSG_SPELL_FAILURE,
-                spellFailurePacket(me.guid, spell.id, SpellCastResult.interrupted));
+            world_.sendToObservers(me.guid, spellFailurePacket(me.guid, spell.id, SpellCastResult.interrupted));
         }
         world_.flushCreature(me);
         if (!cancelled && channelToken)
@@ -769,7 +768,7 @@ mixin template CreatureCasting()
         if (!me.spline.finalized)
             stopMoving(me, world_);
         auto targets = targetsOf(target);
-        world_.sendToObservers(me.guid, Opcode.SMSG_SPELL_START, spellStartPacket(me.guid, spell.id, time, targets));
+        world_.sendToObservers(me.guid, spellStartPacket(me.guid, spell.id, time, targets));
         return true;
     }
 
@@ -846,7 +845,8 @@ mixin template CreatureCasting()
     /// The cast stops (`SMSG_SPELL_FAILURE` around); an interrupt locks its school for `lockMs`.
     void interruptCast(int lockMs = 0)
     {
-        import dmangos.world.spellcast : spellFailurePacket, SpellCastResult;
+        import dmangos.world.spellcast : SpellCastResult;
+        import dmangos.protocol.spell : spellFailurePacket;
 
         auto current = casting_ is null ? channelSpell : casting_;
         if (current is null)
@@ -856,8 +856,7 @@ mixin template CreatureCasting()
         if (channelSpell !is null)
             return finishCreatureChannel(true);
         if (world_ !is null)
-            world_.sendToObservers(me.guid, Opcode.SMSG_SPELL_FAILURE,
-                spellFailurePacket(me.guid, casting_.id, SpellCastResult.interrupted));
+            world_.sendToObservers(me.guid, spellFailurePacket(me.guid, casting_.id, SpellCastResult.interrupted));
         casting_ = null;
     }
 
@@ -1168,7 +1167,8 @@ mixin template CreatureCasting()
     {
         import dmangos.script.api : CreatureCastFinished;
         import dmangos.world.context : WorldContext;
-        import dmangos.world.spellcast : spellFailurePacket, SpellCastResult;
+        import dmangos.world.spellcast : SpellCastResult;
+        import dmangos.protocol.spell : spellFailurePacket;
         import dmangos.world.spelldamage : creatureTargetInRange, databaseSpellEffect, namedCreatureShape;
         import dmangos.world.spellselection : namedCreatureCenter, spellCone, namedCreatureRadius,
             namedCreatureEntry, namedCreaturesInArea, nearestNamedCreature;
@@ -1197,8 +1197,7 @@ mixin template CreatureCasting()
                 channelTarget = spellTarget(target);
                 if (!validChannelTarget(spell, channelEffect, channelTarget, context))
                 {
-                    world_.sendToObservers(me.guid, Opcode.SMSG_SPELL_FAILURE,
-                        spellFailurePacket(me.guid, spell.id, SpellCastResult.badTargets));
+                    world_.sendToObservers(me.guid, spellFailurePacket(me.guid, spell.id, SpellCastResult.badTargets));
                     return;
                 }
             }
@@ -1238,8 +1237,7 @@ mixin template CreatureCasting()
                 if (!sentTarget && !sentArea)
                 {
                     if (takeMana)
-                        world_.sendToObservers(me.guid, Opcode.SMSG_SPELL_FAILURE,
-                            spellFailurePacket(me.guid, spell.id, SpellCastResult.outOfRange));
+                        world_.sendToObservers(me.guid, spellFailurePacket(me.guid, spell.id, SpellCastResult.outOfRange));
                     return;
                 }
             }
@@ -1411,11 +1409,11 @@ mixin template CreatureCasting()
             auto displayed = results;
             foreach (guid; remoteNamed)
                 displayed ~= TargetResult(guid, SpellMissInfo.none);
-            world_.sendToObservers(me.guid, Opcode.SMSG_SPELL_GO, spellGoPacket(me.guid, spell.id, displayed, targets));
+            world_.sendToObservers(me.guid, spellGoPacket(me.guid, spell.id, displayed, targets));
         }
         foreach (r; results) // the combat log's line for each miss, as for a player's spell
             if (r.miss != SpellMissInfo.none)
-                world_.sendToObservers(me.guid, Opcode.SMSG_SPELLLOGMISS, spellMissLog(spell.id, me.guid, r.guid, r.miss));
+                world_.sendToObservers(me.guid, spellMissLog(spell.id, me.guid, r.guid, r.miss));
         // Creatures hit by a creature's spell hear of it, `SpellHit`, as they do of
         // a player's; Whitemane's Scarlet Resurrection raising Mograine waits on it. Not the caster itself.
         foreach (r; results)

@@ -2388,6 +2388,12 @@ final class Map : MotionWorld
     }
 
     /// See `MotionWorld.sendToObservers`: the object's viewers, and the peers holding a replica of it.
+    void sendToObservers(ulong guid, const imported!"dmangos.protocol.packet".Packet packet)
+    {
+        sendToObservers(guid, packet.opcode, packet.body_);
+    }
+
+    /// ditto
     void sendToObservers(ulong guid, Opcode opcode, const(ubyte)[] body_)
     {
         const slot = slotFor(guid);

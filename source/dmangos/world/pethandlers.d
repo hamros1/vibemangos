@@ -153,7 +153,8 @@ mixin template PetHandlers()
     import dmangos.world.pet;
     import dmangos.world.petai : isAutocastable;
     import dmangos.world.pethandlers;
-    import dmangos.world.spellcast : castResultPacket, SpellCastResult, SpellTargets, TargetFlags;
+    import dmangos.world.spellcast : SpellCastResult, SpellTargets, TargetFlags;
+    import dmangos.protocol.spell : castResultPacket;
     import dmangos.world.spells : SpellEffect, SpellInfo;
     import dmangos.world.updatefields;
 
@@ -1983,7 +1984,7 @@ mixin template PetHandlers()
             deliver(Opcode.SMSG_AI_REACTION, w.data);
         }
         else // why not, to the owner (`Spell::SendCastResult` of a pet's cast)
-            deliver(Opcode.SMSG_CAST_RESULT, castResultPacket(spell, pet.ai.castRefusal, info));
+            deliver(castResultPacket(spell, pet.ai.castRefusal, info));
     }
 
     /// The client casts a spell from the pet's spellbook.

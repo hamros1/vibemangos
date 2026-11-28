@@ -1263,10 +1263,10 @@ private:
                 return dealDamage(attacker, unit, damage, Blow.periodic());
             }
             // A creature's drain: the periodic damage log (as CMaNGOS's leech sends), and its health back.
-            import dmangos.world.spellcast : nonMeleeDamageLog;
+            import dmangos.protocol.spell : nonMeleeDamageLog;
 
             const school = aura.spell.casting.school;
-            tellAround(player.guid, Opcode.SMSG_SPELLNONMELEEDAMAGELOG, nonMeleeDamageLog(player.guid, aura.caster,
+            tellAround(player.guid, nonMeleeDamageLog(player.guid, aura.caster,
                 aura.spell.id, damage, school, absorbed, 0, true, 0, false));
             const dealt = damage < v.get!UNIT_FIELD_HEALTH ? damage : v.get!UNIT_FIELD_HEALTH;
             dealDamage(attacker, unit, damage, Blow.periodic(school));
@@ -1347,6 +1347,12 @@ private:
     }
 
     /// A log about `target` (this player or another unit) for everyone who sees it, and for this player.
+    package void tellAround(ulong target, const imported!"dmangos.protocol.packet".Packet packet)
+    {
+        tellAround(target, packet.opcode, packet.body_);
+    }
+
+    /// ditto
     package void tellAround(ulong target, Opcode opcode, const(ubyte)[] body_)
     {
         if (target == player.guid)

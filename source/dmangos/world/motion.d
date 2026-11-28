@@ -170,6 +170,9 @@ interface MotionWorld
     /// Sends a packet to the players whose clients have the object `guid`.
     void sendToObservers(ulong guid, Opcode opcode, const(ubyte)[] body_);
 
+    /// ditto, a packet of `dmangos.protocol`
+    void sendToObservers(ulong guid, const imported!"dmangos.protocol.packet".Packet packet);
+
     /// Sends changes in a creature's public fields to those who can see it.
     void flushCreature(Creature creature);
 
@@ -1322,6 +1325,7 @@ version (unittest)
             return true;
         }
         void sendToObservers(ulong, Opcode opcode, const(ubyte)[] body_) { sent ~= opcode; bodies ~= body_; }
+        void sendToObservers(ulong guid, const imported!"dmangos.protocol.packet".Packet packet) { sendToObservers(guid, packet.opcode, packet.body_); }
         void flushCreature(Creature creature) {}
         ref Random random() { return rng; }
         uint[] scripts;

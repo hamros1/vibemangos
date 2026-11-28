@@ -297,7 +297,7 @@ mixin template PetAuraRules()
      */
     package uint splitDamagePct(uint school, ref uint damage)
     {
-        import dmangos.world.spellcast : nonMeleeDamageLog;
+        import dmangos.protocol.spell : nonMeleeDamageLog;
         import dmangos.world.unit : Blow, dealDamage;
 
         uint split;
@@ -315,7 +315,7 @@ mixin template PetAuraRules()
                     continue;
                 damage -= take;
                 split += take;
-                tellAround(aura.caster, Opcode.SMSG_SPELLNONMELEEDAMAGELOG, nonMeleeDamageLog(aura.caster,
+                tellAround(aura.caster, nonMeleeDamageLog(aura.caster,
                     player.guid, aura.spell.id, take, school, 0, 0, false, 0, false));
                 dealDamage(UnitRef.init, caster, take, Blow.spell(school));
             }

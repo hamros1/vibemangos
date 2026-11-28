@@ -803,7 +803,8 @@ bool handleCastSpellCommand(Character gm, Rest args = Rest.init)
 /// layout).
 bool handleCastSpellPreviewCommand(Character gm, Rest args = Rest.init)
 {
-    import dmangos.world.spellcast : spellGoPacket, spellStartPacket, SpellMissInfo, TargetResult;
+    import dmangos.world.spellcast : SpellMissInfo, TargetResult;
+    import dmangos.protocol.spell : spellGoPacket, spellStartPacket;
 
     auto target = gm.castTarget();
     if (target is null)
@@ -815,8 +816,8 @@ bool handleCastSpellPreviewCommand(Character gm, Rest args = Rest.init)
     gm.blueSystemMessage(format!"Casting spell %d on target."(id));
     const guid = gm.guidOf(target);
     const targets = SpellTargets(TargetFlags.unit, guid);
-    gm.deliver(Opcode.SMSG_SPELL_START, spellStartPacket(gm.player.guid, id, 0, targets));
-    gm.deliver(Opcode.SMSG_SPELL_GO, spellGoPacket(gm.player.guid, id, [TargetResult(guid, SpellMissInfo.none)],
+    gm.deliver(spellStartPacket(gm.player.guid, id, 0, targets));
+    gm.deliver(spellGoPacket(gm.player.guid, id, [TargetResult(guid, SpellMissInfo.none)],
         targets));
     gm.logCast("casted spell", id, target, target is gm);
     return true;

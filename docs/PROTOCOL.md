@@ -34,4 +34,9 @@ commit that changes no bytes: the tests and chaos scenarios, which read the 1.12
 when no game module names its opcodes. Once all are done, `check.sh` enforces the rule (as it enforces that no
 engine module imports a script module).
 
-Done so far: chat (`dmangos.protocol.chat`).
+Done so far:
+
+- chat (`dmangos.protocol.chat`: `SMSG_MESSAGECHAT`);
+- spells (`dmangos.protocol.spell`: `SMSG_CAST_RESULT`, `SMSG_SPELL_START`, `SMSG_SPELL_GO`, `SMSG_SPELL_FAILURE`,
+  and the combat log's `SMSG_SPELLNONMELEEDAMAGELOG`, `SMSG_SPELLHEALLOG`, `SMSG_SPELLENERGIZELOG`,
+  `SMSG_SPELLLOGEXECUTE`, `SMSG_SPELLLOGMISS`).

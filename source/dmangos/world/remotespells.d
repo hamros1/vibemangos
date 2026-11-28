@@ -847,8 +847,8 @@ final class RemoteSpells
         import dmangos.bytes : ByteWriter;
         import dmangos.world.combat : MeleeHitOutcome;
         import dmangos.world.objects : highGuidOf;
-        import dmangos.world.spellcast : nonMeleeDamageLog, spellGoPacket, spellMissLog, SpellMissInfo, SpellTargets,
-            TargetFlags, TargetResult;
+        import dmangos.world.spellcast : SpellMissInfo, SpellTargets, TargetFlags, TargetResult;
+        import dmangos.protocol.spell : nonMeleeDamageLog, spellGoPacket, spellMissLog;
         import dmangos.world.unit : Blow;
 
         if (reply.destination != peer || reply.sequence <= lastCreatureSwingReply.get(peer, 0)
@@ -874,15 +874,12 @@ final class RemoteSpells
             const miss = cast(SpellMissInfo) reply.spellMiss;
             const targets = SpellTargets(TargetFlags.unit, reply.target);
             if (!reply.secondary)
-                map_.sendToObservers(reply.attacker, Opcode.SMSG_SPELL_GO,
-                    spellGoPacket(reply.attacker, reply.spell, [TargetResult(reply.target, miss)], targets));
+                map_.sendToObservers(reply.attacker, spellGoPacket(reply.attacker, reply.spell, [TargetResult(reply.target, miss)], targets));
             if (miss)
-                map_.sendToObservers(reply.attacker, Opcode.SMSG_SPELLLOGMISS,
-                    spellMissLog(reply.spell, reply.attacker, reply.target, miss));
+                map_.sendToObservers(reply.attacker, spellMissLog(reply.spell, reply.attacker, reply.target, miss));
             else
             {
-                map_.sendToObservers(reply.attacker, Opcode.SMSG_SPELLNONMELEEDAMAGELOG,
-                    nonMeleeDamageLog(reply.target, reply.attacker, reply.spell, reply.damage, 0, reply.absorbed,
+                map_.sendToObservers(reply.attacker, nonMeleeDamageLog(reply.target, reply.attacker, reply.spell, reply.damage, 0, reply.absorbed,
                         0, false, 0, false));
                 if (target)
                     attacker.ai.remoteWeaponSpellFinished(spell, target, cast(MeleeHitOutcome) reply.outcome,
@@ -896,8 +893,7 @@ final class RemoteSpells
                 || (hit.spell && reply.outcome != MeleeHitOutcome.block))
                 continue;
             if (hit.spell)
-                map_.sendToObservers(reply.attacker, Opcode.SMSG_SPELLNONMELEEDAMAGELOG,
-                    nonMeleeDamageLog(reply.attacker, reply.target, hit.spell, hit.damage, hit.school,
+                map_.sendToObservers(reply.attacker, nonMeleeDamageLog(reply.attacker, reply.target, hit.spell, hit.damage, hit.school,
                         0, 0, false, 0, false));
             else
             {
@@ -1620,7 +1616,8 @@ final class RemoteSpells
         import dmangos.world.honor : HonorVictim;
         import dmangos.world.procs : ProcEx, ProcHit, spellProcFlags;
         import dmangos.world.replication : Replica;
-        import dmangos.world.spellcast : healLog, nonMeleeDamageLog, spellMissLog, SpellMissInfo;
+        import dmangos.world.spellcast : SpellMissInfo;
+        import dmangos.protocol.spell : healLog, nonMeleeDamageLog, spellMissLog;
         import dmangos.world.spellids : SpellEffect;
         import dmangos.world.spelldamage : databaseSpellEffect;
         import dmangos.world.unit : UnitRef;
@@ -1665,8 +1662,7 @@ final class RemoteSpells
                 return;
             if (message.miss && caster.channelActiveAt(spell, message.target))
             {
-                map_.sendToWatchers(caster, Opcode.SMSG_SPELLLOGMISS,
-                    spellMissLog(message.spell, message.caster, message.target, cast(SpellMissInfo) message.miss), true);
+                map_.sendToWatchers(caster, spellMissLog(message.spell, message.caster, message.target, cast(SpellMissInfo) message.miss), true);
                 caster.endChannel(true);
             }
             else if (message.namedCreature && !message.miss)
@@ -1682,11 +1678,9 @@ final class RemoteSpells
         if (!message.miss && (message.triggered || message.namedCreature || message.playerProjectile)
             && message.effect < spell.effect.length
             && spell.effect[message.effect] == SpellEffect.heal)
-            return map_.sendToWatchers(caster, Opcode.SMSG_SPELLHEALLOG,
-                healLog(message.target, message.caster, message.spell, message.damage, message.critical), true);
+            return map_.sendToWatchers(caster, healLog(message.target, message.caster, message.spell, message.damage, message.critical), true);
         if (message.miss)
-            return map_.sendToWatchers(caster, Opcode.SMSG_SPELLLOGMISS,
-                spellMissLog(message.spell, message.caster, message.target, cast(SpellMissInfo) message.miss), true);
+            return map_.sendToWatchers(caster, spellMissLog(message.spell, message.caster, message.target, cast(SpellMissInfo) message.miss), true);
         if (message.playerProjectile && message.effect < spell.effect.length
             && spell.effect[message.effect] == SpellEffect.applyAura)
             return;
@@ -1704,8 +1698,7 @@ final class RemoteSpells
         else if (peer && !message.triggered && !message.suppressProcs && message.killed
             && message.targetLevel > grayLevel(caster.player.data.level))
             caster.procAuras(ProcFlag.kill, UnitRef.init);
-        map_.sendToWatchers(caster, Opcode.SMSG_SPELLNONMELEEDAMAGELOG,
-            nonMeleeDamageLog(message.target, message.caster, message.spell, message.damage, spell.casting.school,
+        map_.sendToWatchers(caster, nonMeleeDamageLog(message.target, message.caster, message.spell, message.damage, spell.casting.school,
                 message.absorbed, message.resisted, false, 0, message.critical), true);
         if (message.groundTick)
         {
@@ -1748,8 +1741,8 @@ final class RemoteSpells
 
     package void creatureProcLanded(ushort peer, const ref AreaDamage message)
     {
-        import dmangos.world.spellcast : healLog, nonMeleeDamageLog, spellGoPacket, spellMissLog, SpellMissInfo,
-            SpellTargets, TargetFlags, TargetResult;
+        import dmangos.world.spellcast : SpellMissInfo, SpellTargets, TargetFlags, TargetResult;
+        import dmangos.protocol.spell : healLog, nonMeleeDamageLog, spellGoPacket, spellMissLog;
         import dmangos.world.spellids : SpellEffect;
 
         auto map_ = world.existingMap(message.map, message.instance);
@@ -1770,20 +1763,18 @@ final class RemoteSpells
         if (message.creatureCast && !message.creatureArea && !message.namedCreature)
         {
             const targets = SpellTargets(TargetFlags.unit, message.target);
-            map_.sendToObservers(message.caster, Opcode.SMSG_SPELL_GO, spellGoPacket(message.caster, message.spell,
+            map_.sendToObservers(message.caster, spellGoPacket(message.caster, message.spell,
                 [TargetResult(message.target, cast(SpellMissInfo) message.miss)], targets));
         }
         if (message.namedCreature && !message.miss && caster.ai !is null)
             caster.ai.remoteNamedSpellHit(message.target, spell);
         if (message.miss)
-            map_.sendToObservers(message.caster, Opcode.SMSG_SPELLLOGMISS,
-                spellMissLog(message.spell, message.caster, message.target, cast(SpellMissInfo) message.miss));
+            map_.sendToObservers(message.caster, spellMissLog(message.spell, message.caster, message.target, cast(SpellMissInfo) message.miss));
         else if (spell.effect[message.effect] == SpellEffect.heal)
-            map_.sendToObservers(message.caster, Opcode.SMSG_SPELLHEALLOG,
-                healLog(message.target, message.caster, message.spell, message.damage, message.critical));
+            map_.sendToObservers(message.caster, healLog(message.target, message.caster, message.spell, message.damage, message.critical));
         else if (spell.effect[message.effect] == SpellEffect.schoolDamage || message.groundTick)
         {
-            map_.sendToObservers(message.caster, Opcode.SMSG_SPELLNONMELEEDAMAGELOG, nonMeleeDamageLog(message.target,
+            map_.sendToObservers(message.caster, nonMeleeDamageLog(message.target,
                 message.caster, message.spell, message.damage, spell.casting.school, message.absorbed,
                 message.resisted, false, 0, message.critical));
             if ((message.creatureCast || message.groundTick) && caster.alive && caster.ai !is null)
@@ -1958,7 +1949,7 @@ final class RemoteSpells
     {
         import dmangos.world.procs : ProcEx, ProcHit, spellProcFlags;
         import dmangos.world.replication : Replica;
-        import dmangos.world.spellcast : healLog;
+        import dmangos.protocol.spell : healLog;
         import dmangos.world.unit : UnitRef;
 
         if (message.sequence <= lastPartyHealReply.get(peer, 0))
@@ -1972,8 +1963,7 @@ final class RemoteSpells
         if (message.causedThreat && caster.player.alive)
             caster.enterCombatFor(Character.combatLinger);
         caster.flushPlayerChanges();
-        caster.currentMap.sendToWatchers(caster, Opcode.SMSG_SPELLHEALLOG,
-            healLog(message.target, message.caster, message.spell, message.amount, message.critical), true);
+        caster.currentMap.sendToWatchers(caster, healLog(message.target, message.caster, message.spell, message.amount, message.critical), true);
         if (message.suppressProcs)
             return;
         if (const spell = world.data.spells.spell(message.spell))

@@ -89,8 +89,8 @@ mixin template EffectHandlers()
     import dmangos.world.gameobject : GameObject;
     import dmangos.world.movement : Position;
     import dmangos.world.opcodes : Opcode;
-    import dmangos.world.spellcast : executeLog, executeTarget, healLog, energizeLog, SpellCastResult,
-        SpellTargets, TargetFlags;
+    import dmangos.world.spellcast : executeTarget, SpellCastResult, SpellTargets, TargetFlags;
+    import dmangos.protocol.spell : executeLog, healLog, energizeLog;
     import dmangos.world.spellids;
     import dmangos.world.spells : SpellInfo;
     import dmangos.world.unit : UnitKind, UnitRef;
@@ -413,7 +413,7 @@ mixin template EffectHandlers()
     {
         import std.random : uniform01;
         import dmangos.world.aurahandlers : ProcFlag;
-        import dmangos.world.spellcast : nonMeleeDamageLog;
+        import dmangos.protocol.spell : nonMeleeDamageLog;
         import dmangos.world.unit : Blow, dealDamage;
 
         import dmangos.world.classspells : ofFamily, SpellFamily;
@@ -445,7 +445,7 @@ mixin template EffectHandlers()
                 }
                 else
                 {
-                    tellAround(attacker.combatGuid, Opcode.SMSG_SPELLNONMELEEDAMAGELOG, nonMeleeDamageLog(
+                    tellAround(attacker.combatGuid, nonMeleeDamageLog(
                         attacker.combatGuid, player.guid, aura.spell.id, damage, school, 0, 0, false, 0, false));
                     dealDamage(unit, attacker, damage, blow);
                 }
@@ -464,7 +464,7 @@ mixin template EffectHandlers()
      */
     package uint splitDamage(uint school, ref uint damage)
     {
-        import dmangos.world.spellcast : nonMeleeDamageLog;
+        import dmangos.protocol.spell : nonMeleeDamageLog;
         import dmangos.world.unit : Blow, dealDamage;
 
         uint split;
@@ -480,7 +480,7 @@ mixin template EffectHandlers()
                 const take = damage < cast(uint) aura.amount[i] ? damage : cast(uint) aura.amount[i];
                 damage -= take;
                 split += take;
-                tellAround(caster.player.guid, Opcode.SMSG_SPELLNONMELEEDAMAGELOG, nonMeleeDamageLog(caster.player.guid,
+                tellAround(caster.player.guid, nonMeleeDamageLog(caster.player.guid,
                     player.guid, aura.spell.id, take, school, 0, 0, false, 0, false));
                 dealDamage(UnitRef.init, caster.unit, take, Blow.spell(school));
             }
