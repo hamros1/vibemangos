@@ -25,7 +25,7 @@ private:
     package void applyLevel(uint level)
     {
         const changed = level != player.data.level;
-        const info = player.changeLevel(level, context.data, context.client);
+        const info = player.changeLevel(level, env.worldData, env.clientData);
         if (changed)
             player.restartLevelTime(secondsInWorld()); // the time played at this level starts again
         send(info);
@@ -46,8 +46,8 @@ private:
     void levelRewardLetter(uint level)
     {
         const raceMask = 1u << (player.data.race - 1);
-        foreach (const ref reward; context.data.levelRewardMails.get(level, null))
-            if ((reward.raceMask & raceMask) && context.client.mailTemplates.lookup(reward.mailTemplate) !is null)
+        foreach (const ref reward; env.worldData.levelRewardMails.get(level, null))
+            if ((reward.raceMask & raceMask) && env.clientData.mailTemplates.lookup(reward.mailTemplate) !is null)
             {
                 context.templateLetter(reward.mailTemplate, reward.sender, player.data.guid);
                 break; // one letter a level (`GetMailLevelReward`)
@@ -88,11 +88,11 @@ private:
     /// A spell learned by a GM's command: the spellbook, `SMSG_LEARNED_SPELL`, and `character_spell`.
     package bool learn(uint spell)
     {
-        if (player.knowsSpell(spell) || context.data.spells.spell(spell) is null)
+        if (player.knowsSpell(spell) || env.worldData.spells.spell(spell) is null)
             return false;
         player.spells ~= spell;
         send(ServerLearnedSpell(spell));
-        context.database.saveSpell(player.data.guid, spell, true, false);
+        env.worldDatabase.saveSpell(player.data.guid, spell, true, false);
         player.recordSpellRow(NewSpell(spell, true, false));
         // A primary profession takes one of the free slots, while there is one (`Player::learnSpell`).
         const free = player.values.get!PLAYER_CHARACTER_POINTS2;
@@ -110,7 +110,7 @@ private:
             return false;
         player.spells = player.spells.remove!(id => id == spell);
         send(ServerRemovedSpell(cast(ushort) spell));
-        context.database.deleteSpell(player.data.guid, spell);
+        env.worldDatabase.deleteSpell(player.data.guid, spell);
         player.forgetSpellRow(spell);
         // A primary profession forgotten gives its slot back, up to the most (`Player::removeSpell`).
         if (isPrimaryProfessionFirstRank(spell))
@@ -130,7 +130,7 @@ private:
         if (!player.setSkill(skill, value, maximum))
             return false;
         flushPlayerChanges();
-        context.database.saveSkill(player.data.guid, skill, value, maximum);
+        env.worldDatabase.saveSkill(player.data.guid, skill, value, maximum);
         player.recordSkillRow(NewSkill(skill, value, maximum));
         return true;
     }
@@ -172,9 +172,9 @@ private:
     package void savePlayer()
     {
         const progress = player.progress(secondsInWorld());
-        context.database.saveProgress(progress);
+        env.worldDatabase.saveProgress(progress);
         savePlayerDetails();
-        if (context.config.cluster.enabled)
+        if (env.settings.cluster.enabled)
             checkpointPet();
         checkpointSummons();
         saveTimer.reset();

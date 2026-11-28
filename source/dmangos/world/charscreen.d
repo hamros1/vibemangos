@@ -52,7 +52,7 @@ private:
             return;
         }
         ServerCharEnum list;
-        foreach (ref record; context.database.characters(account.id))
+        foreach (ref record; env.worldDatabase.characters(account.id))
         {
             if (list.characters.length == maxCharactersPerRealm)
             {
@@ -60,7 +60,7 @@ private:
                     maxCharactersPerRealm, maxCharactersPerRealm);
                 break;
             }
-            auto entry = buildCharacterEntry(record, context.data);
+            auto entry = buildCharacterEntry(record, env.worldData);
             if (entry.isNull)
             {
                 error!"character %s ('%s') has an invalid race/class pair (%s/%s); not listed"(record.guid,
@@ -84,14 +84,14 @@ private:
     {
         import dmangos.world.gmaccess : readGmAccess;
 
-        return readGmAccess(context.database, account.id).rank();
+        return readGmAccess(env.worldDatabase, account.id).rank();
     }
 
     /// Creates a character as the client asked; returns the result code for `SMSG_CHAR_CREATE`.
     ubyte createCharacter(const ref ClientCharCreate request)
     {
         alias R = CharacterResponse;
-        const config = context.config;
+        const config = env.settings;
         if (!admitted) // in a cluster, the account may still be in the world on another node
             return R.CHAR_CREATE_ERROR;
         const rank = accountRankForCharacterScreen();
@@ -99,18 +99,18 @@ private:
 
         if (isPlayer && config.charactersCreatingDisabled)
         {
-            const team = context.client.teamForRace(request.race);
+            const team = env.clientData.teamForRace(request.race);
             if ((team == Team.alliance && (config.charactersCreatingDisabled & 1))
                 || (team == Team.horde && (config.charactersCreatingDisabled & 2)))
                 return R.CHAR_CREATE_DISABLED;
         }
-        if (context.client.classes.lookup(request.classId) is null || context.client.races.lookup(request.race) is null)
+        if (env.clientData.classes.lookup(request.classId) is null || env.clientData.races.lookup(request.race) is null)
         {
             error!"account %s tried to create a character of invalid class %s or race %s"(account.id, request.classId,
                 request.race);
             return R.CHAR_CREATE_FAILED;
         }
-        if (!validateAppearance(context.client, request.race, request.gender, request.hairStyle, request.hairColor,
+        if (!validateAppearance(env.clientData, request.race, request.gender, request.hairStyle, request.hairColor,
             request.face, request.facialHair, request.skin))
         {
             error!"account %s tried to create a character with an invalid appearance"(account.id);
@@ -123,13 +123,13 @@ private:
         const nameResult = checkPlayerName(name, config.minPlayerName, config.strictPlayerNames, config.realmZone);
         if (nameResult != CharNameResult.CHAR_NAME_SUCCESS)
             return nameResult;
-        if (isPlayer && (toLowerName(name) in context.data.reservedNames) !is null)
+        if (isPlayer && (toLowerName(name) in env.worldData.reservedNames) !is null)
             return CharNameResult.CHAR_NAME_RESERVED;
-        if (context.database.nameTaken(name))
+        if (env.worldDatabase.nameTaken(name))
             return R.CHAR_CREATE_NAME_IN_USE;
-        if (context.database.accountCharacterTotal(account.id) >= config.charactersPerAccount)
+        if (env.worldDatabase.accountCharacterTotal(account.id) >= config.charactersPerAccount)
             return R.CHAR_CREATE_ACCOUNT_LIMIT;
-        const realmCount = context.database.realmCharacterCount(account.id);
+        const realmCount = env.worldDatabase.realmCharacterCount(account.id);
         if (realmCount >= config.charactersPerRealm)
             return R.CHAR_CREATE_SERVER_LIMIT;
 
@@ -139,11 +139,11 @@ private:
         bool haveSameRace;
         if (!allowTwoSide || config.skipCinematics == 1)
         {
-            const races = context.database.characterRaces(account.id);
+            const races = env.worldDatabase.characterRaces(account.id);
             if (races.length)
             {
                 if (!allowTwoSide && (races[0] == 0
-                    || context.client.teamForRace(races[0]) != context.client.teamForRace(request.race)))
+                    || env.clientData.teamForRace(races[0]) != env.clientData.teamForRace(request.race)))
                     return R.CHAR_CREATE_PVP_TEAMS_VIOLATION;
                 // The first row is only used for the faction check above.
                 haveSameRace = config.skipCinematics == 1 && races[1 .. $].canFind(request.race);
@@ -153,7 +153,7 @@ private:
         const create = CreateRequest(name, request.race, request.classId, request.gender, request.skin, request.face,
             request.hairStyle, request.hairColor, request.facialHair, request.outfitId);
         const skipCinematic = (haveSameRace && config.skipCinematics == 1) || config.skipCinematics == 2;
-        auto builder = new CharacterBuilder(context.data, context.client, context.creationSettings,
+        auto builder = new CharacterBuilder(env.worldData, env.clientData, context.creationSettings,
             &context.nextItemGuid);
         NewCharacter character;
         uint characterGuid;
@@ -162,9 +162,9 @@ private:
         if (!builder.create(characterGuid, account.id, rank, create, skipCinematic, character))
             return R.CHAR_CREATE_ERROR;
 
-        context.database.saveNewCharacter(character, tutorialRowMissing);
+        env.worldDatabase.saveNewCharacter(character, tutorialRowMissing);
         tutorialRowMissing = false;
-        context.database.setRealmCharacterCount(account.id, context.config.realmId, realmCount + 1);
+        env.worldDatabase.setRealmCharacterCount(account.id, env.settings.realmId, realmCount + 1);
         info!"%s: account %s created character '%s' (guid %s, %s items, %s skills, %s spells)"(remoteAddress,
             account.id, name, character.guid, character.items.length, character.skills.length,
             character.spells.length);
@@ -198,22 +198,22 @@ private:
         const guid = lowGuid(fullGuid);
         if (fullGuid != context.playerGuid(guid))
             return answer(cast(ubyte) CharacterResponse.CHAR_CREATE_ERROR);
-        const owner = context.database.characterOwner(guid);
+        const owner = env.worldDatabase.characterOwner(guid);
         if (!admitted || owner.isNull || owner.get.account != account.id)
             return answer(CharNameResult.CHAR_NAME_FAILURE);
-        const config = context.config;
+        const config = env.settings;
         if (!normalizePlayerName(name))
             return answer(CharNameResult.CHAR_NAME_NO_NAME);
         const nameResult = checkPlayerName(name, config.minPlayerName, config.strictPlayerNames, config.realmZone);
         if (nameResult != CharNameResult.CHAR_NAME_SUCCESS)
             return answer(nameResult);
-        if (accountRankForCharacterScreen() == AccountLevel.player && (toLowerName(name) in context.data.reservedNames) !is null)
+        if (accountRankForCharacterScreen() == AccountLevel.player && (toLowerName(name) in env.worldData.reservedNames) !is null)
             return answer(CharNameResult.CHAR_NAME_RESERVED);
-        if (context.database.nameTaken(name))
+        if (env.worldDatabase.nameTaken(name))
             return answer(cast(ubyte) CharacterResponse.CHAR_CREATE_NAME_IN_USE);
         info!"%s: account %s renamed character '%s' (guid %s) to '%s'"(remoteAddress, account.id, owner.get.name, guid,
             name);
-        context.database.renameCharacter(guid, name);
+        env.worldDatabase.renameCharacter(guid, name);
         answer(CharNameResult.CHAR_NAME_SUCCESS);
     }
 
@@ -225,10 +225,10 @@ private:
             return send(ServerCharDelete(CharacterResponse.CHAR_DELETE_FAILED));
         if (!admitted) // in a cluster, the character may be in the world on another node
             return send(ServerCharDelete(CharacterResponse.CHAR_DELETE_FAILED));
-        if (context.database.isGuildLeader(guid))
+        if (env.worldDatabase.isGuildLeader(guid))
             return send(ServerCharDelete(CharacterResponse.CHAR_DELETE_FAILED_GUILD_LEADER));
 
-        const owner = context.database.characterOwner(guid);
+        const owner = env.worldDatabase.characterOwner(guid);
         if (owner.isNull || owner.get.account != account.id)
         {
             warning!"%s: account %s tried to delete character %s, which is not theirs"(remoteAddress, account.id, guid);
@@ -236,9 +236,9 @@ private:
         }
 
         info!"%s: account %s deleted character '%s' (guid %s)"(remoteAddress, account.id, owner.get.name, guid);
-        context.database.deleteCharacter(guid, account.id, context.deleteOptions, &context.nextMailId);
-        context.database.setRealmCharacterCount(account.id, context.config.realmId,
-            context.database.realmCharacterCount(account.id));
+        env.worldDatabase.deleteCharacter(guid, account.id, context.deleteOptions, &context.nextMailId);
+        env.worldDatabase.setRealmCharacterCount(account.id, env.settings.realmId,
+            env.worldDatabase.realmCharacterCount(account.id));
         send(ServerCharDelete(CharacterResponse.CHAR_DELETE_SUCCESS));
     }
 
@@ -259,14 +259,14 @@ private:
             return send(ServerCharacterLoginFailed(CharacterLoginFailure.CHAR_LOGIN_FAILED));
         }
         const guid = lowGuid(request.guid);
-        auto loaded = context.database.loadCharacter(guid);
+        auto loaded = env.worldDatabase.loadCharacter(guid);
         if (loaded.isNull || loaded.get.account != account.id)
         {
             warning!"%s: account %s tried to log in character %s, which is not theirs"(remoteAddress, account.id, guid);
             return send(ServerCharacterLoginFailed(CharacterLoginFailure.CHAR_LOGIN_NO_CHARACTER));
         }
         auto character = loaded.get;
-        const createInfo = context.data.createInfo(character.race, character.classId);
+        const createInfo = env.worldData.createInfo(character.race, character.classId);
         if (createInfo is null)
         {
             error!"character %s has an invalid race/class pair (%s/%s); not logged in"(guid, character.race,
@@ -279,7 +279,7 @@ private:
         {
             character.homeBind = HomeBind(createInfo.map, createInfo.zone, createInfo.x, createInfo.y, createInfo.z);
             character.hasHomeBind = true;
-            context.database.insertHomeBind(guid, character.homeBind);
+            env.worldDatabase.insertHomeBind(guid, character.homeBind);
         }
         // A position that is not a real number would hang the client's loading screen.
         if (!character.position.isFinite)
@@ -348,14 +348,14 @@ mixin template CharacterLogin()
         readSaved(() => contacts.loadSocial());
         saveTimer = IntervalTimer(sessionSaveInterval());
         regenTimer.reset();
-        enteredWorld = context.clock();
+        enteredWorld = env.now();
         state_ = WorldState.inWorld;
         connection.playing = this; // in the world from here on
         instanceId_ = context.dungeons.instanceFor(player.guid, player.data.map); // a dungeon: its group's copy, or its own
         readSaved(() => loadBattleground()); // the initial map packets need the copy's current world states
         sendLoginPackets(recovered);
         context.enterWorld(this, true); // after the player's own create block: now others see it, and it sees them
-        context.database.setOnline(guid, account.id, true, context.config.realmId);
+        env.worldDatabase.setOnline(guid, account.id, true, env.settings.realmId);
         resetMovementCheck();
         surroundings.startFallAt(player.position.z);
 
@@ -371,7 +371,7 @@ mixin template CharacterLogin()
         readSaved(() => loadHonor());
         readSaved(() => enchanting.loadEnchantmentTimers());
         // Timed items that run in real time lose the time logged out.
-        readSaved(() => itemUse.loadItemDurations(player.data.logoutTime > 0 ? context.unixTime - player.data.logoutTime : 0));
+        readSaved(() => itemUse.loadItemDurations(player.data.logoutTime > 0 ? env.unixTime - player.data.logoutTime : 0));
         talents.applyPassiveSpells();
         petsOnArrival(); // the saved current pet comes back
         taxi.resumeSavedFlight(); // logged out in flight: it flies on
@@ -403,7 +403,7 @@ mixin template CharacterLogin()
     {
         import std.algorithm.comparison : min;
 
-        const configured = context.config.playerSaveInterval;
+        const configured = env.settings.playerSaveInterval;
         return (connection.gatewayHome.node ? min(configured, 15u) : configured).seconds;
     }
 
@@ -415,21 +415,21 @@ mixin template CharacterLogin()
     Player makePlayer(ref CharacterData character, bool offlineRest)
     {
         KnownAbilities abilities;
-        auto builder = new CharacterBuilder(context.data, context.client, context.creationSettings,
+        auto builder = new CharacterBuilder(env.worldData, env.clientData, context.creationSettings,
             &context.nextItemGuid);
         builder.loadAbilities(character.race, character.classId, character.level, security, character.skills,
             character.spells, abilities);
-        auto made = new Player(character, abilities, context.data, context.client, &context.nextItemGuid,
+        auto made = new Player(character, abilities, env.worldData, env.clientData, &context.nextItemGuid,
             context.playerGuid(character.guid));
         if (allowsStaff("staff.support"))
             made.learnGmLanguages();
-        const offline = offlineRest && character.logoutTime > 0 ? context.unixTime - character.logoutTime : 0;
-        const rate = character.logoutResting ? context.config.rateRestOfflineInTavernOrCity
-            : context.config.rateRestOfflineInWilderness / 4;
+        const offline = offlineRest && character.logoutTime > 0 ? env.unixTime - character.logoutTime : 0;
+        const rate = character.logoutResting ? env.settings.rateRestOfflineInTavernOrCity
+            : env.settings.rateRestOfflineInWilderness / 4;
         made.setRestBonus(character.restBonus + (offline > 0 ? made.computeRest(offline, rate) : 0),
-            context.config.maxPlayerLevel);
-        made.setDrunkAfter(character.drunk, character.logoutTime > 0 ? context.unixTime - character.logoutTime : 0);
-        made.loadQuestLog(context.data.quests);
+            env.settings.maxPlayerLevel);
+        made.setDrunkAfter(character.drunk, character.logoutTime > 0 ? env.unixTime - character.logoutTime : 0);
+        made.loadQuestLog(env.worldData.quests);
         made.reputation = reputations.loadedReputation(character.guid, character.race, character.classId);
         made.clearChanges();
         return made;
@@ -445,11 +445,11 @@ mixin template CharacterLogin()
                 player.movement.position.z, player.movement.position.orientation));
             send(ServerAccountDataTimes());
             send(ServerExpectedSpamRecords());
-            foreach (line; motdLines(context.config.motd))
+            foreach (line; motdLines(env.settings.motd))
                 sendSystemMessage(line);
         }
         // GMs, and with `send_stats_on_join` everyone, are told the population (a GM system message).
-        if (context.config.sendStatsOnJoin || allowsStaff("staff.game_master"))
+        if (env.settings.sendStatsOnJoin || allowsStaff("staff.game_master"))
         {
             import dmangos.world.chatstyle : ChatColor, colored;
             import std.conv : to;
@@ -469,7 +469,7 @@ mixin template CharacterLogin()
         {
             player.data.cinematic = 1;
             if (!allowsStaff("staff.game_master"))
-                if (const race = context.client.races.lookup(c.race))
+                if (const race = env.clientData.races.lookup(c.race))
                     if (race.cinematicSequence)
                         send(ServerTriggerCinematic(race.cinematicSequence));
         }

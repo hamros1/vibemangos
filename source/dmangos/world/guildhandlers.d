@@ -100,8 +100,8 @@ mixin template GuildHandlers()
     /// An event for the guild's log (`LogGuildEvent`), saved; the other nodes read it with the guild.
     private void logGuildEvent(Guild g, GuildEventLogType type, uint player1, uint player2 = 0, uint newRank = 0)
     {
-        const e = g.logEvent(type, player1, player2, cast(ubyte) newRank, context.unixTime);
-        context.database.saveGuildEvent(g.id, e);
+        const e = g.logEvent(type, player1, player2, cast(ubyte) newRank, env.unixTime);
+        env.worldDatabase.saveGuildEvent(g.id, e);
     }
 
     /// A guild changed: saved, its members' fields here brought up to date, the other nodes told.
@@ -217,7 +217,7 @@ mixin template GuildHandlers()
             w.put(classId);
             w.put(zone);
             if (!online)
-                w.put(cast(float)((context.unixTime - m.logoutTime) / 86_400.0));
+                w.put(cast(float)((env.unixTime - m.logoutTime) / 86_400.0));
             w.putCString(m.publicNote);
             w.putCString(seesOfficerNotes ? m.officerNote : "");
         }
@@ -236,16 +236,16 @@ mixin template GuildHandlers()
         if (context.guilds.named(name) !is null)
             return null;
         GuildRecord r;
-        r.id = context.database.nextGuildId();
+        r.id = env.worldDatabase.nextGuildId();
         if (!r.id)
             throw new DatabaseException("guild ID reservation was fenced");
         r.name = name;
         r.leader = player.data.guid;
         r.motd = "No message set.";
-        r.created = context.unixTime;
+        r.created = env.unixTime;
         r.ranks = Guild.defaultRanks();
-        context.database.saveGuild(r);
-        context.database.saveGuildRanks(r.id, r.ranks);
+        env.worldDatabase.saveGuild(r);
+        env.worldDatabase.saveGuildRanks(r.id, r.ranks);
         auto g = new Guild(r);
         context.guilds.put(g);
         addGuildMember(g, player.data.guid, GuildRank.master);
@@ -269,18 +269,18 @@ mixin template GuildHandlers()
         }
         else
         {
-            const info = context.database.nameInfo(member);
+            const info = env.worldDatabase.nameInfo(member);
             if (!info.isNull)
             {
                 m.name = info.get.name;
                 m.classId = info.get.classId;
             }
         }
-        m.logoutTime = context.unixTime;
+        m.logoutTime = env.unixTime;
         g.members ~= m;
         context.guilds.memberJoined(g, member);
-        context.database.saveGuildMember(g.id, member, rank, "", "");
-        context.database.deletePetitionsOf(member);
+        env.worldDatabase.saveGuildMember(g.id, member, rank, "", "");
+        env.worldDatabase.deletePetitionsOf(member);
         guildChanged(g);
     }
 
@@ -335,7 +335,7 @@ mixin template GuildHandlers()
 
         if (name.length < 2 || name.length > 24 || normalizedName(name) is null && name.length < 2)
             return guildResult(GuildCommand.create, name, GuildError.nameInvalid);
-        if (guildCharter !in context.data.items)
+        if (guildCharter !in env.worldData.items)
             return;
         if (!player.canAfford(Copper(guildCharterCost)))
             return;
@@ -347,7 +347,7 @@ mixin template GuildHandlers()
             return;
         player.pay(Copper(guildCharterCost));
         charter.values.set!ITEM_FIELD_ENCHANTMENT(charter.guid); // the guild (its id is the charter's)
-        context.database.createPetition(player.data.guid, charter.guid, name);
+        env.worldDatabase.createPetition(player.data.guid, charter.guid, name);
         flushInventory();
         flushPlayerChanges();
     }
@@ -375,7 +375,7 @@ mixin template GuildHandlers()
     {
         import dmangos.world.objects : HighGuid, lowGuid, makeGuid;
 
-        const p = context.database.loadPetition(lowGuid(request.guid));
+        const p = env.worldDatabase.loadPetition(lowGuid(request.guid));
         if (p.isNull)
             return;
         deliver(Opcode.SMSG_PETITION_SHOW_SIGNATURES, signaturesPacket(request.guid,
@@ -390,7 +390,7 @@ mixin template GuildHandlers()
 
         reader.read!uint; // the guild: the charter's low guid
         const charter = reader.read!ulong;
-        const p = context.database.loadPetition(lowGuid(charter));
+        const p = env.worldDatabase.loadPetition(lowGuid(charter));
         if (p.isNull)
             return;
         ByteWriter w;
@@ -416,15 +416,15 @@ mixin template GuildHandlers()
         import dmangos.world.objects : HighGuid, lowGuid, makeGuid;
 
         const charter = reader.read!ulong;
-        const p = context.database.loadPetition(lowGuid(charter));
+        const p = env.worldDatabase.loadPetition(lowGuid(charter));
         if (p.isNull)
             return;
         const owner = context.playerGuid(p.get.owner);
         if (owner == player.guid)
             return;
-        const ownerInfo = context.database.nameInfo(p.get.owner);
-        if (!context.config.allowTwoSideInteractionGuild && !ownerInfo.isNull
-            && context.client.teamForRace(ownerInfo.get.race) != context.client.teamForRace(player.data.race))
+        const ownerInfo = env.worldDatabase.nameInfo(p.get.owner);
+        if (!env.settings.allowTwoSideInteractionGuild && !ownerInfo.isNull
+            && env.clientData.teamForRace(ownerInfo.get.race) != env.clientData.teamForRace(player.data.race))
             return guildResult(GuildCommand.create, "", GuildError.notAllied);
         if (ownGuild() !is null)
             return guildResult(GuildCommand.invite, player.data.name, GuildError.alreadyInGuildS);
@@ -435,9 +435,9 @@ mixin template GuildHandlers()
         ByteWriter w;
         w.put(charter);
         w.put(player.guid);
-        const already = context.database.accountSignedPetition(account.id, lowGuid(charter));
+        const already = env.worldDatabase.accountSignedPetition(account.id, lowGuid(charter));
         if (!already)
-            context.database.signPetition(p.get.owner, lowGuid(charter), player.data.guid, account.id);
+            env.worldDatabase.signPetition(p.get.owner, lowGuid(charter), player.data.guid, account.id);
         w.put(already ? petitionSignAlreadySigned : petitionSignOk);
         deliver(Opcode.SMSG_PETITION_SIGN_RESULTS, w.data);
         if (auto ownerSession = context.onlinePlayer(owner))
@@ -450,7 +450,7 @@ mixin template GuildHandlers()
     {
         import dmangos.world.objects : HighGuid, lowGuid, makeGuid;
 
-        const p = context.database.loadPetition(lowGuid(request.guid));
+        const p = env.worldDatabase.loadPetition(lowGuid(request.guid));
         if (p.isNull)
             return;
         ByteWriter w;
@@ -469,12 +469,12 @@ mixin template GuildHandlers()
         auto other = context.onlinePlayer(target);
         if (other is null)
             return;
-        if (!context.config.allowTwoSideInteractionGuild
-            && context.client.teamForRace(other.character.data.race) != context.client.teamForRace(player.data.race))
+        if (!env.settings.allowTwoSideInteractionGuild
+            && env.clientData.teamForRace(other.character.data.race) != env.clientData.teamForRace(player.data.race))
             return guildResult(GuildCommand.create, "", GuildError.notAllied);
         if (context.guilds.of(cast(uint) target) !is null)
             return guildResult(GuildCommand.invite, player.data.name, GuildError.alreadyInGuildS);
-        const p = context.database.loadPetition(lowGuid(charter));
+        const p = env.worldDatabase.loadPetition(lowGuid(charter));
         if (p.isNull || p.get.owner != player.data.guid)
             return;
         other.deliver(Opcode.SMSG_PETITION_SHOW_SIGNATURES, signaturesPacket(charter, player.guid, p.get.signers));
@@ -493,7 +493,7 @@ mixin template GuildHandlers()
             deliver(Opcode.SMSG_TURN_IN_PETITION_RESULTS, w.data);
         }
 
-        const p = context.database.loadPetition(lowGuid(request.guid));
+        const p = env.worldDatabase.loadPetition(lowGuid(request.guid));
         if (p.isNull)
             return;
         if (ownGuild() !is null)
@@ -514,7 +514,7 @@ mixin template GuildHandlers()
             return;
         foreach (signer; p.get.signers)
             addGuildMember(g, signer, g.lowestRank);
-        context.database.deletePetition(lowGuid(request.guid));
+        env.worldDatabase.deletePetition(lowGuid(request.guid));
         turnResult(petitionTurnOk);
     }
 
@@ -538,10 +538,10 @@ mixin template GuildHandlers()
         auto g = ownGuild();
         if (g is null)
             return guildResult(GuildCommand.create, "", GuildError.notInGuild);
-        if (context.database.isIgnoring(low, player.data.guid))
+        if (env.worldDatabase.isIgnoring(low, player.data.guid))
             return;
-        if (!context.config.allowTwoSideInteractionGuild
-            && context.client.teamForRace(race) != context.client.teamForRace(player.data.race))
+        if (!env.settings.allowTwoSideInteractionGuild
+            && env.clientData.teamForRace(race) != env.clientData.teamForRace(player.data.race))
             return guildResult(GuildCommand.invite, name, GuildError.notAllied);
         if (context.guilds.of(low) !is null)
             return guildResult(GuildCommand.invite, realName, GuildError.alreadyInGuildS);
@@ -625,14 +625,14 @@ mixin template GuildHandlers()
                 const oldName = g.member(member).name;
                 g.leader = best.guid;
                 best.rank = GuildRank.master;
-                context.database.saveGuild(g.record);
-                context.database.saveGuildMember(g.id, best.guid, best.rank, best.publicNote, best.officerNote);
+                env.worldDatabase.saveGuild(g.record);
+                env.worldDatabase.saveGuildMember(g.id, best.guid, best.rank, best.publicNote, best.officerNote);
                 guildEvent(g, GuildEvent.leaderChanged, [oldName, best.name]);
             }
         }
         g.members = g.members.filter!(m => m.guid != member).array;
         context.guilds.memberLeft(member);
-        context.database.deleteGuildMember(member);
+        env.worldDatabase.deleteGuildMember(member);
         guildChanged(g);
     }
 
@@ -643,10 +643,10 @@ mixin template GuildHandlers()
         foreach (m; g.members.dup)
         {
             context.guilds.memberLeft(m.guid);
-            context.database.deleteGuildMember(m.guid);
+            env.worldDatabase.deleteGuildMember(m.guid);
         }
         context.guilds.remove(g.id);
-        context.database.deleteGuild(g.id);
+        env.worldDatabase.deleteGuild(g.id);
         info!"%s: guild %s '%s' disbanded"(remoteAddress, g.id, g.name);
         guildChanged(g);
     }
@@ -721,7 +721,7 @@ mixin template GuildHandlers()
         if (!promote && m.rank >= g.lowestRank)
             return guildResult(GuildCommand.invite, name, GuildError.rankTooLowS);
         m.rank = promote ? m.rank - 1 : m.rank + 1;
-        context.database.saveGuildMember(g.id, m.guid, m.rank, m.publicNote, m.officerNote);
+        env.worldDatabase.saveGuildMember(g.id, m.guid, m.rank, m.publicNote, m.officerNote);
         logGuildEvent(g, promote ? GuildEventLogType.promotePlayer : GuildEventLogType.demotePlayer, player.data.guid,
             m.guid, m.rank);
         guildEvent(g, promote ? GuildEvent.promotion : GuildEvent.demotion, [player.data.name, m.name,
@@ -757,9 +757,9 @@ mixin template GuildHandlers()
         g.leader = next.guid;
         next.rank = GuildRank.master;
         self.rank = GuildRank.officer;
-        context.database.saveGuild(g.record);
-        context.database.saveGuildMember(g.id, next.guid, next.rank, next.publicNote, next.officerNote);
-        context.database.saveGuildMember(g.id, self.guid, self.rank, self.publicNote, self.officerNote);
+        env.worldDatabase.saveGuild(g.record);
+        env.worldDatabase.saveGuildMember(g.id, next.guid, next.rank, next.publicNote, next.officerNote);
+        env.worldDatabase.saveGuildMember(g.id, self.guid, self.rank, self.publicNote, self.officerNote);
         guildEvent(g, GuildEvent.leaderChanged, [player.data.name, next.name]);
         guildChanged(g);
     }
@@ -817,7 +817,7 @@ mixin template GuildHandlers()
 
     private void rankListChanged(Guild g)
     {
-        context.database.saveGuildRanks(g.id, g.ranks);
+        env.worldDatabase.saveGuildRanks(g.id, g.ranks);
         deliver(Opcode.SMSG_GUILD_QUERY_RESPONSE, g.queryResponse());
         guildBroadcast(g, Opcode.SMSG_GUILD_QUERY_RESPONSE, g.queryResponse());
         guildChanged(g);
@@ -837,7 +837,7 @@ mixin template GuildHandlers()
         if (!g.hasRight(ownRank(), GuildRight.setMotd))
             return guildResult(GuildCommand.invite, "", GuildError.permissions);
         g.motd = motd;
-        context.database.saveGuild(g.record);
+        env.worldDatabase.saveGuild(g.record);
         guildEvent(g, GuildEvent.motd, [motd]);
         guildChanged(g);
     }
@@ -852,7 +852,7 @@ mixin template GuildHandlers()
         if (!g.hasRight(ownRank(), GuildRight.modifyInfo))
             return guildResult(GuildCommand.create, "", GuildError.permissions);
         g.info = text;
-        context.database.saveGuild(g.record);
+        env.worldDatabase.saveGuild(g.record);
         guildChanged(g);
     }
 
@@ -871,7 +871,7 @@ mixin template GuildHandlers()
             m.officerNote = note;
         else
             m.publicNote = note;
-        context.database.saveGuildMember(g.id, m.guid, m.rank, m.publicNote, m.officerNote);
+        env.worldDatabase.saveGuildMember(g.id, m.guid, m.rank, m.publicNote, m.officerNote);
         deliver(Opcode.SMSG_GUILD_ROSTER, rosterOf(g));
         guildChanged(g);
     }
@@ -931,7 +931,7 @@ mixin template GuildHandlers()
         player.pay(Copper(tabardCost));
         flushInventory(true);
         g.emblem = emblem;
-        context.database.saveGuild(g.record);
+        env.worldDatabase.saveGuild(g.record);
         emblemResult(success);
         deliver(Opcode.SMSG_GUILD_QUERY_RESPONSE, g.queryResponse());
         guildChanged(g);
@@ -976,7 +976,7 @@ mixin template GuildHandlers()
         {
             m.level = cast(ubyte) player.data.level;
             m.zone = player.data.zone;
-            m.logoutTime = context.unixTime;
+            m.logoutTime = env.unixTime;
         }
         guildEvent(g, GuildEvent.signedOff, [player.data.name], player.guid);
     }

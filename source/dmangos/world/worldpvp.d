@@ -1152,7 +1152,7 @@ mixin template WorldPvpHandlers()
     {
         import dmangos.world.clientdata : Team;
 
-        return context.client.teamForRace(player.data.race) == Team.horde ? PvpTeam.horde : PvpTeam.alliance;
+        return env.clientData.teamForRace(player.data.race) == Team.horde ? PvpTeam.horde : PvpTeam.alliance;
     }
 
     /// World PvP's world states for this player in `zone` (`SMSG_INIT_WORLD_STATES`).
@@ -1356,6 +1356,6 @@ mixin template WorldPvpHandlers()
     {
         if (area != areaFungalVale || context.worldPvp.state.towers[Tower.crownGuard].holder != holderOf(worldPvpTeam))
             return null;
-        return context.client.worldSafeLocs.lookup(crownGuardGraveyard);
+        return env.clientData.worldSafeLocs.lookup(crownGuardGraveyard);
     }
 }

@@ -126,7 +126,7 @@ private:
 
         const expiresIn = cast(int)(renewal.deadline - context.fleet.transportNow());
         if (expiresIn <= 0 || expiresIn > PartyAreaAura.lifetime + 500 || renewal.radius <= 0
-            || !isFinite(renewal.radius) || !context.client.isValidMapCoord(renewal.map, renewal.x, renewal.y, renewal.z)
+            || !isFinite(renewal.radius) || !env.clientData.isValidMapCoord(renewal.map, renewal.x, renewal.y, renewal.z)
             || !inPartyAuraRange(player.position, Position(renewal.x, renewal.y, renewal.z), renewal.radius)
             || dueling.duelingWith(renewal.controller))
             return;
@@ -182,7 +182,7 @@ private:
             {
                 import dmangos.world.spellmods : SpellModOp;
 
-                return spellMod(SpellModOp.radius, spell, radius(*spell, i, context.client));
+                return spellMod(SpellModOp.radius, spell, radius(*spell, i, env.clientData));
             }
         return 0;
     }
@@ -423,7 +423,7 @@ private:
         if (isNew)
             auraEffects(applied, true);
         else if (changesStats(applied)) // one more stack (Blessing of the Claw's health): the stats of its amounts again
-            player.refreshEquipmentStats(context.data);
+            player.refreshEquipmentStats(env.worldData);
         checkpointEncounterAura(applied);
         sendAuraDuration(applied);
         flushPlayerChanges();
@@ -497,14 +497,14 @@ private:
         import dmangos.world.diminishing : drCategory;
 
         uint level;
-        return diminishing.apply(drCategory(*spell), ms, context.clock(), level);
+        return diminishing.apply(drCategory(*spell), ms, env.now(), level);
     }
 
     /// The aura ends (`expired`: its time ran out): its slot empties, its effects end.
     package void removeAura(Aura aura, bool expired = false)
     {
         if (!aura.positive) // a diminished one's 15 seconds count from its end, broken early or not
-            diminishing.ended(imported!"dmangos.world.diminishing".drCategory(*aura.spell), context.clock());
+            diminishing.ended(imported!"dmangos.world.diminishing".drCategory(*aura.spell), env.now());
         player.auras.remove(aura, player.values);
         auraEffects(aura, false);
         if (aura.caster == player.guid)
@@ -624,7 +624,7 @@ private:
                     aura.amount[i] = 0;
                     if (const misc = aura.misc(i))
                     {
-                        const t = cast(uint) misc in context.data.creatureTemplates;
+                        const t = cast(uint) misc in env.worldData.creatureTemplates;
                         aura.amount[i] = t is null ? pinkPig : cast(int) chooseDisplay(*t, map.random);
                     }
                     if (aura.amount[i] > 0 && player.deathState == DeathState.alive)
@@ -637,7 +637,7 @@ private:
                 speeds = true; // mounted, the mount's speed counts instead of the speed on foot
                 uint display;
                 if (apply)
-                    if (const t = cast(uint) aura.misc(i) in context.data.creatureTemplates)
+                    if (const t = cast(uint) aura.misc(i) in env.worldData.creatureTemplates)
                         display = t.modelId1;
                 player.values.set!UNIT_FIELD_MOUNTDISPLAYID(display);
                 interruptAuras(apply ? AuraInterrupt.mounting : AuraInterrupt.dismount, aura);
@@ -788,7 +788,7 @@ private:
                 granted += aura.amount[i];
         const healthBefore = cast(int) player.values.get!UNIT_FIELD_HEALTH;
         if (stats)
-            player.refreshEquipmentStats(context.data);
+            player.refreshEquipmentStats(env.worldData);
         if (granted && player.alive)
         {
             const max = cast(int) player.values.get!UNIT_FIELD_MAXHEALTH;
@@ -946,7 +946,7 @@ private:
             if (!aura.passive && aura.duration != 0 && (!partyAreaAura(aura.spell) || aura.caster == player.guid))
                 rows ~= AuraRecord(aura.caster, aura.spell.id, aura.stacks, aura.amount, aura.periodTimer,
                     aura.maxDuration, aura.duration, aura.savedEffectMask, aura.charges);
-        context.database.saveAuras(player.data.guid, rows);
+        env.worldDatabase.saveAuras(player.data.guid, rows);
     }
 
     private bool loadingSavedAuras;
@@ -991,7 +991,7 @@ private:
         scope (exit) loadingSavedAuras = false;
         while (!state.empty)
         {
-            auto aura = Aura.loadState(state, (uint id) => context.data.spells.spell(id));
+            auto aura = Aura.loadState(state, (uint id) => env.worldData.spells.spell(id));
             if (aura.spell is null || !recoverableEncounterAura(aura.spell.id))
                 continue;
             // Sapphiron's freeze waits with his air phase, which a crash pauses, and Kel'Thuzad's Frost Blast and Detonate
@@ -1019,9 +1019,9 @@ private:
 
         loadingSavedAuras = true;
         scope (exit) loadingSavedAuras = false;
-        foreach (ref row; context.database.loadAuras(player.data.guid))
+        foreach (ref row; env.worldDatabase.loadAuras(player.data.guid))
         {
-            const spell = context.data.spells.spell(row.spell);
+            const spell = env.worldData.spells.spell(row.spell);
             if (spell is null || row.remaining == 0 || (partyAreaAura(spell) && row.caster != player.guid))
                 continue;
             if (recovered && row.caster == player.guid && recoverableChannelAura(*spell))
@@ -1205,7 +1205,7 @@ private:
                 return;
             if (aura.caster != player.guid && creatureAuraTickScript(aura, i)) // Kel'Thuzad's Detonate Mana
                 return;
-            if (const spell = context.data.spells.spell(aura.spell.triggerSpell[i]))
+            if (const spell = env.worldData.spells.spell(aura.spell.triggerSpell[i]))
             {
                 // A channel's ticks (Arcane Missiles' missiles) go at what it is channelled at.
                 const channelled = aura.caster == player.guid ? channelledAt(aura.spell) : 0;

@@ -163,7 +163,7 @@ mixin template EffectHandlers()
             if (auto creature = livingCreature(guid))
                 creature.ai.forget(player.guid, map);
         threatenedBy = null;
-        combatUntil = context.clock();
+        combatUntil = env.now();
         const flags = player.values.get!UNIT_FIELD_FLAGS;
         if (flags & UnitFlags.inCombat)
         {
@@ -187,12 +187,12 @@ mixin template EffectHandlers()
         const me = relatingNow();
         foreach (creature; map.creaturesNear(player.position, reach))
             if (creature.alive && creature.ai !is null && creature.ai.castingAt(player.guid)
-                    && canAttack(me, creature.ai.relatingOf, context.client))
+                    && canAttack(me, creature.ai.relatingOf, env.clientData))
                 creature.ai.interruptCast();
         foreach (u; map.playersNear(player.position, reach))
         {
             auto other = u.session;
-            if (other is null || other is this || other.player is null || !canAttack(me, other.relatingNow(), context.client))
+            if (other is null || other is this || other.player is null || !canAttack(me, other.relatingNow(), env.clientData))
                 continue;
             if (other.generic.active && other.generic.targets.unit == player.guid)
                 other.interruptCast(SpellCastResult.interrupted);
@@ -524,7 +524,7 @@ mixin template EffectHandlers()
         if (victim.kind == UnitKind.creature)
             attack(victim.creature);
         else if (auto other = playerHere(target))
-            if (canAttack(relatingNow(), other.relatingNow(), context.client))
+            if (canAttack(relatingNow(), other.relatingNow(), env.clientData))
                 attackPlayer(other);
     }
 
@@ -533,7 +533,7 @@ mixin template EffectHandlers()
     {
         player.movement.position = at;
         checkpoint = at;
-        checkpointTime = context.clock();
+        checkpointTime = env.now();
         map.relocated(this);
     }
 
@@ -547,7 +547,7 @@ mixin template EffectHandlers()
         import dmangos.world.spellcast : radius;
         import dmangos.world.spellmoves : blinkEnd;
 
-        const distance = spellMod(SpellModOp.radius, spell, radius(*spell, i, context.client));
+        const distance = spellMod(SpellModOp.radius, spell, radius(*spell, i, env.clientData));
         commandTeleport(player.data.map, blinkEnd(map, player.position, distance));
     }
 
@@ -565,7 +565,7 @@ mixin template EffectHandlers()
         if (player.deathState == DeathState.ghost)
             return repopAtGraveyard();
         if (spellIsReady(hearthstoneSpell) && player.inventory.count(hearthstoneItem) > 0)
-            if (const hearth = context.data.spells.spell(hearthstoneSpell))
+            if (const hearth = env.worldData.spells.spell(hearthstoneSpell))
             {
                 castSpell(hearth, SpellTargets(TargetFlags.self, player.guid), true, 0);
                 return;
@@ -700,10 +700,10 @@ mixin template EffectHandlers()
             if (slot >= trapSlots.length || trapSlots[slot] || left <= elapsed)
                 continue;
             const spawn = deserialize!GameObjectSpawn(object);
-            const proto = spawn.entry in context.data.gameObjectTemplates;
+            const proto = spawn.entry in env.worldData.gameObjectTemplates;
             if (proto is null || proto.type != GameObjectType.trap || spawn.guid < temporaryCounterStart
                 || spawn.guid > 0xFF_FFFF || spawn.map != map.id
-                || !context.client.isValidMapCoord(spawn.map, spawn.x, spawn.y, spawn.z, spawn.orientation))
+                || !env.clientData.isValidMapCoord(spawn.map, spawn.x, spawn.y, spawn.z, spawn.orientation))
                 continue;
             auto trap = new GameObject(spawn, proto);
             trap.owner = player.guid;
@@ -728,14 +728,14 @@ mixin template EffectHandlers()
 
         const slot = cast(size_t)(spell.effect[i] - SpellEffect.summonObjectSlot1);
         const entry = cast(uint) spell.miscValue[i];
-        const t = entry in context.data.gameObjectTemplates;
+        const t = entry in env.worldData.gameObjectTemplates;
         if (slot >= trapSlots.length || t is null)
             return;
         removeTrap(slot);
         auto at = player.position;
         if (targets.mask & TargetFlags.destLocation)
             at = Position(targets.dest[0], targets.dest[1], targets.dest[2], at.orientation);
-        else if (const r = radius(*spell, i, context.client))
+        else if (const r = radius(*spell, i, env.clientData))
         {
             at.x += r * cos(at.orientation);
             at.y += r * sin(at.orientation);
@@ -752,7 +752,7 @@ mixin template EffectHandlers()
         ByteWriter w;
         w.put(go.guid);
         map.sendToObservers(go.guid, Opcode.SMSG_GAMEOBJECT_SPAWN_ANIM_OBSOLETE, w.data);
-        const ms = modDuration(spell, duration(*spell, context.client, player.data.level));
+        const ms = modDuration(spell, duration(*spell, env.clientData, player.data.level));
         trapSlots[slot] = go.guid;
         trapTimes[slot] = ms > 0 ? ms : int.max;
         checkpointSummons(true);
@@ -796,14 +796,14 @@ mixin template EffectHandlers()
             }
             const radius = go.trapRadius;
             const spellId = cast(uint) go.template_.data[3];
-            if (radius <= 0 || spellId == 0 || context.unixTime < go.trapReadyAt || go.lootState != GoLootState.ready)
+            if (radius <= 0 || spellId == 0 || env.unixTime < go.trapReadyAt || go.lootState != GoLootState.ready)
                 continue;
             const victim = trapVictim(go.position, radius);
             if (!victim)
                 continue;
             const oldReady = go.trapReadyAt;
             const oldUses = go.trapUses;
-            go.trapReadyAt = context.unixTime + (go.template_.data[5] > 0 ? go.template_.data[5] : 4);
+            go.trapReadyAt = env.unixTime + (go.template_.data[5] > 0 ? go.template_.data[5] : 4);
             const charges = go.template_.data[4];
             const spent = charges > 0 && ++go.trapUses >= charges;
             if (!checkpointSummons(true, spent ? guid : 0))
@@ -835,7 +835,7 @@ mixin template EffectHandlers()
     /// The trap's spell, cast by its owner at `victim` from the trap's place.
     private void springTrap(GameObject go, uint spellId, ulong victim)
     {
-        const spell = context.data.spells.spell(spellId);
+        const spell = env.worldData.spells.spell(spellId);
         if (spell is null)
             return;
         auto targets = SpellTargets(cast(ushort)(TargetFlags.unit | TargetFlags.sourceLocation | TargetFlags.destLocation),

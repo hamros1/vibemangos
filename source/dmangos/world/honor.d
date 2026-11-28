@@ -404,7 +404,7 @@ mixin template HonorHandlers()
     /// Loads the honor rows and the honor columns, at login or arrival.
     package void loadHonor()
     {
-        const loaded = context.database.loadHonor(player.data.guid);
+        const loaded = env.worldDatabase.loadHonor(player.data.guid);
         honorStored = loaded.columns;
         honorPoints = null;
         foreach (ref p; loaded.points)
@@ -422,7 +422,7 @@ mixin template HonorHandlers()
                 added ~= p.record;
                 p.saved = true;
             }
-        context.database.saveHonor(player.data.guid, honorStored, added);
+        env.worldDatabase.saveHonor(player.data.guid, honorStored, added);
     }
 
     /**
@@ -487,7 +487,7 @@ mixin template HonorHandlers()
     private void rewardHonorForPlayer(const HonorVictim victim, uint groupSize)
     {
         if (victim.honorless || victim.guid == player.guid
-            || context.client.teamForRace(victim.race) == context.client.teamForRace(player.data.race))
+            || env.clientData.teamForRace(victim.race) == env.clientData.teamForRace(player.data.race))
             return;
         if (isGray(player.data.level, victim.level))
             return;
@@ -507,7 +507,7 @@ mixin template HonorHandlers()
         if (victim.auras.find(spellHonorlessTarget) !is null)
             return;
         const flagged = (victim.values.get!UNIT_FIELD_FLAGS & UnitFlags.pvp) != 0;
-        if (victim.template_.civilian && flagged && isEnemy(victim.ai.relatingOf(), relatingNow(), context.client))
+        if (victim.template_.civilian && flagged && isEnemy(victim.ai.relatingOf(), relatingNow(), env.clientData))
             addHonorPoints(dishonorableKillPoints(player.data.level), HonorType.dishonorable, 3,
                 victim.template_.entry, victim.guid, 0);
         else if (victim.template_.racialLeader)
@@ -557,7 +557,7 @@ mixin template HonorHandlers()
     void updateHonor()
     {
         const today = honorDay(honorToday());
-        const weekBegin = lastMaintenanceDay(honorToday(), context.config.honorMaintenanceDay);
+        const weekBegin = lastMaintenanceDay(honorToday(), env.settings.honorMaintenanceDay);
         const t = tallyHonor(honorPoints, today, weekBegin, cast(uint) honorStored.storedHonorableKills,
             cast(uint) honorStored.storedDishonorableKills);
         const rp = rankPoints;
@@ -677,7 +677,7 @@ mixin template HonorHandlers()
         const p = player.position, q = other.player.position;
         if ((p.x - q.x) ^^ 2 + (p.y - q.y) ^^ 2 > 28.0f ^^ 2)
             return;
-        if (other !is this && canAttack(relatingNow(), other.relatingNow(), context.client))
+        if (other !is this && canAttack(relatingNow(), other.relatingNow(), env.clientData))
             return;
         ref const v = other.player.values;
         ByteWriter w;

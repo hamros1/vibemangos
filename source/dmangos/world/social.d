@@ -102,7 +102,7 @@ final class Contacts
         import dmangos.world.objects : HighGuid, makeGuid;
 
         social = null;
-        foreach (row; me.context.database.loadSocial(me.player.data.guid))
+        foreach (row; me.env.worldDatabase.loadSocial(me.player.data.guid))
             social[me.context.playerGuid(row.other)] |= row.flags; // rows of older servers may split them
     }
 
@@ -196,7 +196,7 @@ final class Contacts
         import dmangos.world.names : normalizedName;
 
         const name = normalizedName(reader.readCString());
-        const low = name.length ? me.context.database.characterGuid(name) : 0;
+        const low = name.length ? me.env.worldDatabase.characterGuid(name) : 0;
         if (low == 0)
             return me.deliver(Opcode.SMSG_FRIEND_STATUS, friendStatusPacket(FriendsResult.notFound, 0));
         const guid = me.context.playerGuid(low);
@@ -204,9 +204,9 @@ final class Contacts
             return me.deliver(Opcode.SMSG_FRIEND_STATUS, friendStatusPacket(FriendsResult.self, guid));
         if (befriends(guid))
             return me.deliver(Opcode.SMSG_FRIEND_STATUS, friendStatusPacket(FriendsResult.already, guid));
-        const info = me.context.database.nameInfo(low);
-        if (!me.isStaff && !me.context.config.allowTwoSideAddFriend && !info.isNull
-            && me.context.client.teamForRace(info.get.race) != me.context.client.teamForRace(me.player.data.race))
+        const info = me.env.worldDatabase.nameInfo(low);
+        if (!me.isStaff && !me.env.settings.allowTwoSideAddFriend && !info.isNull
+            && me.env.clientData.teamForRace(info.get.race) != me.env.clientData.teamForRace(me.player.data.race))
             return me.deliver(Opcode.SMSG_FRIEND_STATUS, friendStatusPacket(FriendsResult.enemy, guid));
         if (countWith(SocialFlag.friend) >= friendLimit)
             return me.deliver(Opcode.SMSG_FRIEND_STATUS, friendStatusPacket(FriendsResult.listFull, guid));
@@ -233,7 +233,7 @@ final class Contacts
         import dmangos.world.names : normalizedName;
 
         const name = normalizedName(reader.readCString());
-        const low = name.length ? me.context.database.characterGuid(name) : 0;
+        const low = name.length ? me.env.worldDatabase.characterGuid(name) : 0;
         if (low == 0)
             return me.deliver(Opcode.SMSG_FRIEND_STATUS, friendStatusPacket(FriendsResult.ignoreNotFound, 0));
         const guid = me.context.playerGuid(low);
@@ -306,7 +306,7 @@ final class Contacts
             social[guid] = flags;
         else
             social.remove(guid);
-        me.context.database.saveSocial(me.player.data.guid, cast(uint) guid, flags);
+        me.env.worldDatabase.saveSocial(me.player.data.guid, cast(uint) guid, flags);
     }
 }
 

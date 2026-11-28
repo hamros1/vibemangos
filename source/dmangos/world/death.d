@@ -233,7 +233,7 @@ private:
         player.values.set!UNIT_DYNAMIC_FLAGS(0u);
         player.values.setByte!PLAYER_FIELD_BYTES(0, player.values.getByte!PLAYER_FIELD_BYTES(0) | releaseTimer);
         deathTimer = autoReleaseMs;
-        player.data.deathExpireTime = nextDeathExpireTime(player.data.deathExpireTime, context.unixTime);
+        player.data.deathExpireTime = nextDeathExpireTime(player.data.deathExpireTime, env.unixTime);
         flushPlayerChanges();
         if (auto group = context.groups.of(player.guid))
             group.updatePlayerOutOfRange(this, GroupUpdate.status | GroupUpdate.currentHealth);
@@ -258,7 +258,7 @@ private:
         deathTimer = 0;
         player.deathState = DeathState.ghost;
         setGhost(true);
-        corpse = new Corpse(player, CorpseType.resurrectablePve, context.unixTime);
+        corpse = new Corpse(player, CorpseType.resurrectablePve, env.unixTime);
         corpse.instanceId = instanceId_;
         // In a battleground the body's insignia may be taken (`removedInsignia`), from the corpse now.
         if (player.values.get!UNIT_FIELD_FLAGS & UnitFlags.skinnable)
@@ -272,7 +272,7 @@ private:
         map.addObject(corpse);
         auto record = CorpseRecord(player.data.guid, corpse.at.x, corpse.at.y, corpse.at.z, corpse.at.orientation,
             corpse.map, corpse.ghostTime, cast(ubyte) corpse.type);
-        context.database.saveCorpse(record);
+        env.worldDatabase.saveCorpse(record);
         player.values.set!UNIT_FIELD_HEALTH(1u);
         sendMovementOrder!(Opcode.SMSG_FORCE_MOVE_UNROOT)();
         sendReclaimDelay();
@@ -285,7 +285,7 @@ private:
     {
         if (corpse is null)
             return;
-        const now = context.unixTime;
+        const now = env.unixTime;
         const ready = corpse.ghostTime + corpseReclaimDelay(player.data.deathExpireTime, corpse.ghostTime);
         if (now >= ready)
             return;
@@ -302,7 +302,7 @@ private:
         explorer.serverZoneAndArea(zoneAndArea);
         auto grave = worldPvpGraveyard(zoneAndArea[1]);
         if (grave is null)
-            grave = closestGraveyard(context.data, context.client, player.data.map, at, teamId,
+            grave = closestGraveyard(env.worldData, env.clientData, player.data.map, at, teamId,
                 zoneAndArea[0], zoneAndArea[1], battlegroundGraveyards());
         deathTimer = 0;
         if (grave !is null)
@@ -314,7 +314,7 @@ private:
     /// The player's team as `game_graveyard_zone` knows it.
     @property uint teamId()
     {
-        return context.client.teamForRace(player.data.race) == imported!"dmangos.world.clientdata".Team.horde ? teamHorde : teamAlliance;
+        return env.clientData.teamForRace(player.data.race) == imported!"dmangos.world.clientdata".Team.horde ? teamHorde : teamAlliance;
     }
 
     /**
@@ -346,7 +346,7 @@ private:
     {
         if (player.deathState != DeathState.ghost || corpse is null)
             return;
-        const now = context.unixTime;
+        const now = env.unixTime;
         if (corpse.ghostTime + corpseReclaimDelay(player.data.deathExpireTime, corpse.ghostTime) > now)
             return;
         if (corpse.map != player.data.map || corpse.instanceId != instanceId_)
@@ -374,8 +374,8 @@ private:
         const(WorldSafeLocsEntry)* corpseGrave, ghostGrave;
         if (corpse !is null)
         {
-            corpseGrave = closestGraveyard(context.data, context.client, corpse.map, corpse.at, teamId, 0, 0);
-            ghostGrave = closestGraveyard(context.data, context.client, player.data.map, player.position, teamId, 0, 0,
+            corpseGrave = closestGraveyard(env.worldData, env.clientData, corpse.map, corpse.at, teamId, 0, 0);
+            ghostGrave = closestGraveyard(env.worldData, env.clientData, player.data.map, player.position, teamId, 0, 0,
                 battlegroundGraveyards());
         }
         spawnCorpseBones();
@@ -393,11 +393,11 @@ private:
         import dmangos.world.spellcast : SpellTargets, TargetFlags;
 
         enum uint resurrectionSickness = 15007;
-        const start = cast(int) context.config.deathSicknessLevel;
+        const start = cast(int) env.settings.deathSicknessLevel;
         const level = cast(int) player.data.level;
         if (level < start)
             return;
-        const spell = context.data.spells.spell(resurrectionSickness);
+        const spell = env.worldData.spells.spell(resurrectionSickness);
         if (spell is null)
             return;
         castSpell(spell, SpellTargets(TargetFlags.self, player.guid), true, 0);
@@ -422,7 +422,7 @@ private:
         int mapId = corpse.map;
         float x = corpse.at.x, y = corpse.at.y, z = corpse.at.z;
         if (corpse.map != player.data.map)
-            if (const entrance = corpse.map in context.data.ghostEntrances)
+            if (const entrance = corpse.map in env.worldData.ghostEntrances)
                 if (entrance.map >= 0)
                 {
                     mapId = entrance.map;
@@ -484,7 +484,7 @@ private:
         if (!id || player.deathState == DeathState.alive)
             return;
         player.values.set!PLAYER_SELF_RES_SPELL(0u);
-        const spell = context.data.spells.spell(id);
+        const spell = env.worldData.spells.spell(id);
         if (spell is null)
             return;
         foreach (i, reagent; spell.reagents)
@@ -664,11 +664,11 @@ private:
         if (auto there = context.existingMap(corpse.map, corpse.instanceId))
         {
             there.removeObject(corpse.guid);
-            bones = new Corpse(corpse, makeGuid(HighGuid.corpse, context.nextTemporaryCounter()), context.unixTime);
+            bones = new Corpse(corpse, makeGuid(HighGuid.corpse, context.nextTemporaryCounter()), env.unixTime);
             there.addObject(bones);
             context.bonesLeft(there, bones);
         }
-        context.database.deleteCorpse(player.data.guid);
+        env.worldDatabase.deleteCorpse(player.data.guid);
         corpse = null;
         savePlayer();
         return bones;
@@ -712,13 +712,13 @@ private:
             return;
         bones.values.set!CORPSE_FIELD_DYNAMIC_FLAGS(corpseDynLootable);
         auto loot = new Loot(bones.guid, (ulong guid) => guid == looter.player.guid ? cast(Looter) looter : null);
-        loot.clock = () => context.unixTime;
+        loot.clock = () => env.unixTime;
         loot.owners[looter.player.guid] = true;
         loot.currentLooter = looter.player.guid;
-        if (const t = copy.type in context.data.battlegroundTemplates)
+        if (const t = copy.type in env.worldData.battlegroundTemplates)
             if (t.skinLoot)
-                if (const template_ = context.data.loot.reference[t.skinLoot])
-                    loot.fill(template_, context.data.loot, context.data.items, looter.map.random, (uint) => true,
+                if (const template_ = env.worldData.loot.reference[t.skinLoot])
+                    loot.fill(template_, env.worldData.loot, env.worldData.items, looter.map.random, (uint) => true,
                         (ulong, item) => true);
         // "lvl10: ~6copper, lvl70: ~9silver"
         loot.gold = cast(uint)(uniform(50, 151) * 0.016f * ((cast(float) player.data.level) / 5.76f) ^^ 2.5f);
@@ -750,7 +750,7 @@ private:
     {
         if (!(player.data.playerFlags & PlayerFlags.ghost))
             return;
-        const saved = context.database.loadCorpse(player.data.guid);
+        const saved = env.worldDatabase.loadCorpse(player.data.guid);
         if (saved.isNull)
         {
             // No corpse: nothing to come back to, so rather than a ghost without one, back to life.
@@ -780,7 +780,7 @@ private:
         const at = player.position;
         uint[2] zoneAndArea = [player.data.zone, player.area];
         explorer.serverZoneAndArea(zoneAndArea);
-        if (const grave = closestGraveyard(context.data, context.client, player.data.map, at, teamId,
+        if (const grave = closestGraveyard(env.worldData, env.clientData, player.data.map, at, teamId,
                 zoneAndArea[0], zoneAndArea[1], battlegroundGraveyards()))
         {
             // No teleport while leaving: the save puts the ghost at its graveyard.

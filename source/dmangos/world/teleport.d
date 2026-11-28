@@ -102,7 +102,7 @@ private:
     package bool teleportTo(uint mapId, Position destination, const(AreaTriggerTeleport)* trigger = null,
         uint toInstance = uint.max, bool checked = false, bool requiresLiveBattleground = false)
     {
-        const client = context.client;
+        const client = env.clientData;
         if (!client.isValidMapCoord(mapId, destination.x, destination.y, destination.z, destination.orientation))
         {
             warning!"%s: '%s' cannot be teleported to map %s (%.1f, %.1f, %.1f): not a valid position"(remoteAddress,
@@ -126,7 +126,7 @@ private:
             leaveBattleground(false);
 
         if (player.data.map != mapId && trigger is null && !checked)
-            trigger = context.data.mapEntranceTrigger(mapId, client);
+            trigger = env.worldData.mapEntranceTrigger(mapId, client);
         if (trigger !is null)
         {
             uint requirement;
@@ -167,9 +167,9 @@ private:
                 return false;
             }
             // The host decides (a lockout, a full copy): asked first, the player only moves to go in.
-            if (dungeonEntryAsked != MonoTime.init && context.clock() - dungeonEntryAsked < 5.seconds)
+            if (dungeonEntryAsked != MonoTime.init && env.now() - dungeonEntryAsked < 5.seconds)
                 return false; // one question at a time
-            dungeonEntryAsked = context.clock();
+            dungeonEntryAsked = env.now();
             const asked = player.guid;
             context.dungeons.askDungeonEntry(host, player.guid, mapId, toInstance, allowsStaff("staff.game_master"),
                 (ubyte abort) {
@@ -206,7 +206,7 @@ private:
             import dmangos.world.inworld : ArrivalAction;
 
             const owner = context.regionOwnerAround(mapId, destination, 0);
-            if (owner && owner != context.nodeId)
+            if (owner && owner != env.node)
             {
                 ArrivalAction action;
                 action.teleportMap = mapId;
@@ -239,7 +239,7 @@ private:
         if (context.dungeons.instanceable(mapId))
             known = instance != uint.max ? instance : context.dungeons.boundInstance(player.guid, mapId);
         if (known && (player.data.map != mapId || known != instanceId_) && !allowsStaff("staff.game_master"))
-            if (const most = mapId in context.data.instanceMaxPlayers)
+            if (const most = mapId in env.worldData.instanceMaxPlayers)
                 if (auto there = context.existingMap(mapId, known))
                     if (there.population >= *most)
                     {
@@ -359,12 +359,12 @@ private:
             return AreaLockStatus.unknownError;
         if (triggerpassCheat) // only `.cheat triggerpass` skips the requirements
             return AreaLockStatus.ok;
-        if (player.data.level < trigger.requiredLevel && !context.config.instanceIgnoreLevel)
+        if (player.data.level < trigger.requiredLevel && !env.settings.instanceIgnoreLevel)
         {
             requirement = trigger.requiredLevel;
             return AreaLockStatus.tooLowLevel;
         }
-        if (mapEntry.isRaid && !context.config.instanceIgnoreRaid)
+        if (mapEntry.isRaid && !env.settings.instanceIgnoreRaid)
         {
             auto group = context.groups.of(player.guid);
             if (group is null || !group.isRaid)
@@ -410,7 +410,7 @@ private:
             send(ServerAreaTriggerMessage(format!"You must be at least level %s to enter."(requirement)));
             break;
         case AreaLockStatus.missingItem:
-            const item = requirement in context.data.items;
+            const item = requirement in env.worldData.items;
             send(ServerAreaTriggerMessage(format!"You must be at least level %s and have item %s to enter."(
                 trigger.requiredLevel, item is null ? "?" : item.details.name)));
             break;
@@ -471,7 +471,7 @@ private:
     /// In a raid copy: welcomed with the time to its reset as it arrives.
     private void raidArrived()
     {
-        const left = context.dungeons.instanceResetAt(instanceId) - context.unixTime;
+        const left = context.dungeons.instanceResetAt(instanceId) - env.unixTime;
         if (instanceId == 0 || context.dungeons.instanceResetAt(instanceId) == 0)
             return;
         raidWarnedIn = instanceId;
@@ -495,7 +495,7 @@ private:
             raidWarnedIn = instanceId;
             raidWarned = uint.max;
         }
-        const left = at - context.unixTime;
+        const left = at - env.unixTime;
         if (left <= 0)
         {
             const home = player.data.homeBind;
@@ -531,7 +531,7 @@ private:
     {
         if (teleporting != Teleport.none)
             return;
-        const entry = context.client.areaTriggers.lookup(request.id);
+        const entry = env.clientData.areaTriggers.lookup(request.id);
         if (entry is null)
             return trace!"%s: unknown area trigger %s"(remoteAddress, request.id);
         enum float delta = 5; // the safe radius
@@ -556,21 +556,21 @@ private:
         }
 
         // The place a quest under way asks for.
-        if (const quest = request.id in context.data.quests.triggerQuests)
+        if (const quest = request.id in env.worldData.quests.triggerQuests)
             if (player.deathState == DeathState.alive && questState(*quest) == QuestState.incomplete)
                 areaExploredOrEventHappens(*quest);
 
         // An inn: rested XP while inside (a city's rest wins). Area trigger scripts are not handled yet.
-        if (request.id in context.data.taverns)
+        if (request.id in env.worldData.taverns)
         {
             if (player.restType != RestType.city)
             {
-                player.setRestType(RestType.tavern, context.unixTime, request.id);
+                player.setRestType(RestType.tavern, env.unixTime, request.id);
                 flushPlayerChanges();
             }
             return;
         }
-        const trigger = request.id in context.data.areaTriggers;
+        const trigger = request.id in env.worldData.areaTriggers;
         if (trigger is null)
             return;
         if (trigger.conditionId && !triggerpassCheat && !conditionMet(trigger.conditionId))

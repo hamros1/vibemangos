@@ -55,7 +55,7 @@ private:
         uint requiredLevel;
         if (levelError)
         {
-            const proto = error.item !is null ? error.item.proto : error.itemId in context.data.items;
+            const proto = error.item !is null ? error.item.proto : error.itemId in env.worldData.items;
             requiredLevel = proto is null ? 0 : proto.requiredLevel;
         }
         send(inventoryChangeFailure(error.result, levelError, requiredLevel,
@@ -104,7 +104,7 @@ private:
         {
             talents.refreshEquipSpells(); // their equip spells on or off
             talents.refreshEquipBoundPassives(); // the talents bound to a weapon or a shield
-            player.refreshEquipmentStats(context.data);
+            player.refreshEquipmentStats(env.worldData);
         }
         if (inventory.justEquipped.length)
             itemUse.applyEquipCooldowns();
@@ -121,17 +121,17 @@ private:
         const changes = inventory.takeChanges();
         flushPlayerChanges(false);
         if (chest.spawn)
-            context.database.saveChestAward(player.data.guid, player.money.amount, player.values[PLAYER_BYTES_2], changes, chest);
+            env.worldDatabase.saveChestAward(player.data.guid, player.money.amount, player.values[PLAYER_BYTES_2], changes, chest);
         else if (corpse.spawn)
-            context.database.saveCorpseAward(player.data.guid, player.money.amount, player.values[PLAYER_BYTES_2], changes, corpse);
+            env.worldDatabase.saveCorpseAward(player.data.guid, player.money.amount, player.values[PLAYER_BYTES_2], changes, corpse);
         else if (pocket.spawn)
-            context.database.savePickpocketAward(player.data.guid, player.money.amount, player.values[PLAYER_BYTES_2], changes,
+            env.worldDatabase.savePickpocketAward(player.data.guid, player.money.amount, player.values[PLAYER_BYTES_2], changes,
                 pocket);
         else if (award.token)
-            context.database.saveLootAward(award, 0, context.unixTime, player.money.amount, player.values[PLAYER_BYTES_2],
+            env.worldDatabase.saveLootAward(award, 0, env.unixTime, player.money.amount, player.values[PLAYER_BYTES_2],
                 changes);
         else if (!alreadySaved && (changes.length || moneyChanged))
-            context.database.saveInventory(player.data.guid, player.money.amount, player.values[PLAYER_BYTES_2], changes);
+            env.worldDatabase.saveInventory(player.data.guid, player.money.amount, player.values[PLAYER_BYTES_2], changes);
         mailItemsAway();
     }
 
@@ -152,12 +152,12 @@ private:
         inventory.toMail = null;
         foreach (record; pending)
         {
-            context.database.saveLooseItem(record, player.data.guid);
+            env.worldDatabase.saveLooseItem(record, player.data.guid);
             MailRecord mail;
             mail.stationery = stationeryGm;
             mail.sender = player.data.guid;
             mail.receiver = player.data.guid;
-            mail.subject = context.data.serverStrings.get(stringNotEquipped, "");
+            mail.subject = env.worldData.serverStrings.get(stringNotEquipped, "");
             mail.checked = mailCopied;
             mail.itemGuid = record.guid;
             mail.itemEntry = record.entry;
@@ -232,10 +232,10 @@ private:
         case 21830: wrapped = 21831; break;
         default: break;
         }
-        const to = wrapped in context.data.items;
+        const to = wrapped in env.worldData.items;
         if (to is null)
             return sendEquipError(InventoryResult.itemNotFound);
-        context.database.saveGift(player.data.guid, item.guid, item.entry, item.values[ITEM_FIELD_FLAGS]);
+        env.worldDatabase.saveGift(player.data.guid, item.guid, item.entry, item.values[ITEM_FIELD_FLAGS]);
         item.changeEntry(to);
         item.values.set!ITEM_FIELD_GIFTCREATOR(player.guid);
         item.values.set!ITEM_FIELD_FLAGS(itemDynFlagWrapped);
@@ -456,7 +456,7 @@ private:
                 return sendEquipError(EquipError(result, null, null, 0, request.item));
             player.values.set!PLAYER_AMMO_ID(request.item);
         }
-        player.refreshEquipmentStats(context.data); // the ammunition's damage in the ranged damage
+        player.refreshEquipmentStats(env.worldData); // the ammunition's damage in the ranged damage
         flushPlayerChanges();
     }
 
@@ -470,7 +470,7 @@ private:
         const slot = inventory.bankBagSlots + 1;
         if (slot > bankBagSlotEnd - bankBagSlotStart)
             return;
-        const price = context.client.bankBagSlotPrices.lookup(slot);
+        const price = env.clientData.bankBagSlotPrices.lookup(slot);
         if (price is null)
             return send(ServerBuyBankSlotResult(bankSlotFailedTooMany));
         if (!player.canAfford(Copper(price.price)))
@@ -508,7 +508,7 @@ private:
         if (item.proto.details.sellPrice == 0)
             return sendSellError(SellResult.cantSellItem, vendor, request.item);
 
-        const money = item.sellPrice(baseRepairCost(item, context.client)) * count;
+        const money = item.sellPrice(baseRepairCost(item, env.clientData)) * count;
         if (count < item.count)
         {
             auto sold = inventory.cloneOf(item, count);
@@ -609,7 +609,7 @@ private:
             count = 1;
         if (player is null || !player.alive)
             return;
-        const proto = entry in context.data.items;
+        const proto = entry in env.worldData.items;
         if (proto is null)
             return sendBuyError(BuyResult.cantFindItem, null, 0);
         auto vendor = interactableNpc(vendorGuid, NpcFlag.vendor);
@@ -626,7 +626,7 @@ private:
             return sendBuyError(BuyResult.cantFindItem, vendor, vendorSlot);
 
         const totalCount = proto.buyCount * count;
-        const now = context.unixTime;
+        const now = env.unixTime;
         auto standIn = cast(NpcStandIn) vendor;
         if (ware.maxCount != 0 && standIn !is null && context.reserveStock !is null && !reserved.held)
         {
@@ -737,7 +737,7 @@ private:
         const wasBroken = item.durability == 0;
         if (cost)
         {
-            const price = repairCost(item, context.client, discount);
+            const price = repairCost(item, env.clientData, discount);
             if (price > 0)
             {
                 if (!player.canAfford(Copper(price)))

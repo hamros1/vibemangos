@@ -44,9 +44,9 @@ mixin template CombatHandlers()
     {
         ref const v = player.values;
         if (crowdControl.npcCharmer)
-            return Relating(v.get!UNIT_FIELD_FLAGS, context.client.factionTemplates.lookup(v.get!UNIT_FIELD_FACTIONTEMPLATE), false, 0, 0, player.alive);
+            return Relating(v.get!UNIT_FIELD_FLAGS, env.clientData.factionTemplates.lookup(v.get!UNIT_FIELD_FACTIONTEMPLATE), false, 0, 0, player.alive);
         Relating r = Relating(v.get!UNIT_FIELD_FLAGS,
-            context.client.factionTemplates.lookup(v.get!UNIT_FIELD_FACTIONTEMPLATE), true, 1u << (player.data.race - 1),
+            env.clientData.factionTemplates.lookup(v.get!UNIT_FIELD_FACTIONTEMPLATE), true, 1u << (player.data.race - 1),
             1u << (player.data.classId - 1), v.get!UNIT_FIELD_HEALTH > 0, v.get!PLAYER_DUEL_ARBITER,
             v.get!PLAYER_DUEL_TEAM, player.reputation, v.get!PLAYER_FLAGS);
         r.controller = player.guid;
@@ -105,7 +105,7 @@ mixin template CombatHandlers()
         if (swing && attacker.kind == UnitKind.creature)
             updateCombatSkills(attacker.creature.template_.creatureType, AttackType.mainHand, true);
         else if (swing && attacker.replica !is null)
-            if (const template_ = attacker.replica.fields.get!OBJECT_FIELD_ENTRY in context.data.creatureTemplates)
+            if (const template_ = attacker.replica.fields.get!OBJECT_FIELD_ENTRY in env.worldData.creatureTemplates)
                 updateCombatSkills(template_.creatureType, AttackType.mainHand, true);
         if (damage)
             interruptAuras(0x2 | 0x01000000); // AURA_INTERRUPT_FLAG_DAMAGE, _NON_PERIODIC_DAMAGE
@@ -169,7 +169,7 @@ private:
     /// In combat (`UNIT_FLAG_IN_COMBAT`) at least for `linger` more.
     package void enterCombatFor(Duration linger)
     {
-        const until = context.clock() + linger;
+        const until = env.now() + linger;
         if (until > combatUntil)
             combatUntil = until;
         if (!(player.values.get!UNIT_FIELD_FLAGS & UnitFlags.inCombat))
@@ -207,7 +207,7 @@ private:
             auto other = playerOnMap(request.guid);
             if (other !is null && other !is this)
             {
-                if (!canAttackNow(relatingNow, other.relatingNow, context.client,
+                if (!canAttackNow(relatingNow, other.relatingNow, env.clientData,
                     context.groups.sameGroup(player.guid, other.player.guid)))
                     return map.sendToWatchers(this, attackStopPacket(player.guid, other.player.guid,
                         false), true);
@@ -219,7 +219,7 @@ private:
             actAtReplica(request.guid, ArrivalAction(request.guid));
             return;
         }
-        if (!canAttackNow(relatingNow, relatingOf(enemy), context.client))
+        if (!canAttackNow(relatingNow, relatingOf(enemy), env.clientData))
         {
             // Stop the attack state at the client.
             map.sendToWatchers(this, attackStopPacket(player.guid, enemy.guid, false), true);
@@ -260,7 +260,7 @@ private:
         if (creature.ai !is null)
             return creature.ai.relatingOf();
         Relating r = Relating(creature.values.get!UNIT_FIELD_FLAGS,
-            context.client.factionTemplates.lookup(creature.values.get!UNIT_FIELD_FACTIONTEMPLATE), false, 0, 0,
+            env.clientData.factionTemplates.lookup(creature.values.get!UNIT_FIELD_FACTIONTEMPLATE), false, 0, 0,
             creature.alive);
         r.playerOwned = creature.petOwner != 0 || creature.guardianOwner != 0;
         r.controller = creature.petOwner ? creature.petOwner : creature.guardianOwner;
@@ -423,7 +423,7 @@ private:
         if (meleeAttacking && !(player.values.get!UNIT_FIELD_FLAGS & cannotSwing))
             updateMeleeAttackingState();
         if (player.values.get!UNIT_FIELD_FLAGS & UnitFlags.inCombat && threatenedBy.length == 0
-            && context.clock() >= combatUntil)
+            && env.now() >= combatUntil)
         {
             player.values.set!UNIT_FIELD_FLAGS(player.values.get!UNIT_FIELD_FLAGS & ~UnitFlags.inCombat);
             pvp.pvpLeftCombat();
@@ -451,7 +451,7 @@ private:
             error = SwingError.badFacing;
         else if (!target.alive)
             error = SwingError.targetNotAlive;
-        else if (!canAttack(relatingNow, other.relatingNow, context.client,
+        else if (!canAttack(relatingNow, other.relatingNow, env.clientData,
             context.groups.sameGroup(player.guid, other.player.guid)))
             return stopAttack(false); // the duel is over
         else
@@ -516,7 +516,7 @@ private:
             error = SwingError.badFacing;
         else if (!victim.alive)
             error = SwingError.targetNotAlive;
-        else if (!canAttack(relatingNow, relatingOf(victim), context.client))
+        else if (!canAttack(relatingNow, relatingOf(victim), env.clientData))
             error = SwingError.cantAttack;
         else
         {
@@ -574,7 +574,7 @@ private:
     void swingExtraAttacks(Creature victim)
     {
         const self = player.fighter, target = victim.fighter;
-        if (!canReachWithMelee(self, target) || !victim.alive || !canAttack(relatingNow, relatingOf(victim), context.client))
+        if (!canReachWithMelee(self, target) || !victim.alive || !canAttack(relatingNow, relatingOf(victim), env.clientData))
             return;
         extraAttacksExecuting = true;
         scope (exit)
@@ -664,7 +664,7 @@ private:
             {
                 if (s.id == 0 || s.trigger != chanceOnHit)
                     continue;
-                const spell = context.data.spells.spell(s.id);
+                const spell = env.worldData.spells.spell(s.id);
                 if (spell is null)
                     continue;
                 const speed = player.values.get!UNIT_FIELD_BASEATTACKTIME(type == AttackType.offHand ? 1 : 0);
@@ -678,16 +678,16 @@ private:
 
             foreach (e; 0 .. enchantmentSlots)
             {
-                const effects = item.enchantment(e) in context.data.enchantmentEffects;
+                const effects = item.enchantment(e) in env.worldData.enchantmentEffects;
                 if (effects is null)
                     continue;
                 foreach (ref effect; *effects)
                 {
-                    if (effect.type != EnchantmentType.combatSpell || context.data.spells.spell(effect.arg) is null)
+                    if (effect.type != EnchantmentType.combatSpell || env.worldData.spells.spell(effect.arg) is null)
                         continue;
                     const speed = item.proto.details.delay;
                     float chance;
-                    if (const ppm = effect.arg in context.data.enchantProcRates)
+                    if (const ppm = effect.arg in env.worldData.enchantProcRates)
                         chance = speed * *ppm / 600.0f;
                     else if (effect.amount)
                         chance = effect.amount;
@@ -695,7 +695,7 @@ private:
                         chance = speed * (type == AttackType.offHand ? 1.6f : 1.8f) / 1000.0f;
                     // Its spell's chance modifiers (`SPELLMOD_CHANCE_OF_SUCCESS`: Improved Poisons' "increases the
                     // chance to apply poisons to your target by 10%").
-                    chance = spellMod(imported!"dmangos.world.spellmods".SpellModOp.chanceOfSuccess, context.data.spells.spell(effect.arg), chance);
+                    chance = spellMod(imported!"dmangos.world.spellmods".SpellModOp.chanceOfSuccess, env.worldData.spells.spell(effect.arg), chance);
                     if (uniform01(map.random) * 100 < chance)
                         procs ~= effect.arg;
                 }
@@ -739,8 +739,8 @@ private:
         const raised = cast(ushort) min(skill + 1, cap);
         player.setSkill(skillId, raised, cap);
         player.recordSkillRow(NewSkill(skillId, raised, cap));
-        context.database.saveSkill(player.data.guid, skillId, raised, cap);
-        player.refreshChances(context.data);
+        env.worldDatabase.saveSkill(player.data.guid, skillId, raised, cap);
+        player.refreshChances(env.worldData);
         flushPlayerChanges();
     }
 
@@ -768,7 +768,7 @@ private:
                 owner.ownPetDied();
             return;
         }
-        victim.die(map, context.unixTime);
+        victim.die(map, env.unixTime);
         map.creatureDeaths.put(victim); // its dungeon's script and its respawn: the tick's deaths phase
         rewardKill(victim);
         // The creature's death script (`dbscripts_on_creature_death`, by entry): the creature the source, the killer the target.

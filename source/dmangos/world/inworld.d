@@ -111,13 +111,13 @@ private:
         taxi.onLeave();
         const progress = player.progress(secondsInWorld());
         if (saveProgressOnLeave)
-            context.database.saveProgress(progress);
+            env.worldDatabase.saveProgress(progress);
         if (connection.gatewayHome.node)
         {
-            context.database.deletePartySummonOffer(player.data.guid);
-            context.database.saveGmSession(player.data.guid, null);
+            env.worldDatabase.deletePartySummonOffer(player.data.guid);
+            env.worldDatabase.saveGmSession(player.data.guid, null);
         }
-        context.database.setOnline(player.data.guid, account.id, false, context.config.realmId);
+        env.worldDatabase.setOnline(player.data.guid, account.id, false, env.settings.realmId);
         if (!saveProgressOnLeave)
             warning!"%s: '%s' left the world (%s); progress remains at the last durable save"(
                 remoteAddress, account.username, why);
@@ -180,22 +180,22 @@ private:
             if (homeNode == 0)
                 return 0;
             const next = context.regionOwnerAround(player.data.map, player.position, 0);
-            return next == context.nodeId ? 0 : next;
+            return next == env.node ? 0 : next;
         }
         // The whole match moves together. Combat and recent player moves cannot keep it on the former map host.
         if (battleground_.instance && instanceId_ == battleground_.instance && battlegroundOfMap(player.data.map))
             if (const owner = context.dungeons.dungeonHost(player.data.map))
-                return owner == context.nodeId ? 0 : owner;
-        if (migratedAt != MonoTime.init && context.clock() - migratedAt < 10.seconds)
+                return owner == env.node ? 0 : owner;
+        if (migratedAt != MonoTime.init && env.now() - migratedAt < 10.seconds)
             return 0;
         // Combat and control of another unit stay with that unit's simulation. Ordinary balancing
         // lets a taxi flight finish on its current node.
         if (inCombat || taxi.flying || dueling.duel !is null || trading.tradeSide !is null || charmed !is null || crowdControl.npcCharmer)
             return 0;
         // A gateway owns no ground, including the edge between two world nodes.
-        const margin = context.config.cluster.gateway ? 0 : migrationMargin;
+        const margin = env.settings.cluster.gateway ? 0 : migrationMargin;
         const owner = context.regionOwnerAround(player.data.map, player.position, margin);
-        if (owner == 0 || owner == context.nodeId)
+        if (owner == 0 || owner == env.node)
             return 0;
         return owner;
     }
@@ -229,7 +229,7 @@ private:
                 if (creature.ai !is null && creature.ai.mayNotice)
                     creature.ai.moveInLineOfSight(unit, map);
         if (action.spell)
-            if (const spell = context.data.spells.spell(action.spell))
+            if (const spell = env.worldData.spells.spell(action.spell))
                 if (player.knowsSpell(action.spell))
                 {
                     if (action.namedCreature)
@@ -247,7 +247,7 @@ private:
         if (action.useObject)
             handleGameObjectUse(ClientGuid(action.useObject));
         if (action.spell && action.castObject)
-            if (const spell = context.data.spells.spell(action.spell))
+            if (const spell = env.worldData.spells.spell(action.spell))
                 if (player.knowsSpell(action.spell))
                 {
                     SpellTargets t;
@@ -267,7 +267,7 @@ private:
             return true;
         if (!pendingArrival.spell || !pendingArrival.spellTarget || pendingArrival.spellTarget > uint.max)
             return false;
-        const spell = context.data.spells.spell(pendingArrival.spell);
+        const spell = env.worldData.spells.spell(pendingArrival.spell);
         return spell !is null && (isPlayerHandoffSpell(*spell) || isMindVision(spell.id));
     }
 
@@ -296,7 +296,7 @@ private:
 
     private bool actAtOwner(ushort owner, ulong target, ArrivalAction action)
     {
-        if (!owner || owner == context.nodeId || context.playerRelay is null || !context.canWrite())
+        if (!owner || owner == env.node || context.playerRelay is null || !context.canWrite())
             return false;
         if (teleporting != Teleport.none || loggingOut || transferring || dueling.duel !is null || trading.tradeSide !is null)
             return false;
@@ -329,7 +329,7 @@ private:
         const petControl = preparePetHandoff(action.teleportMap == uint.max);
         flushPlayerChanges();
         const progress = player.progress(secondsInWorld());
-        context.database.saveProgress(progress);
+        env.worldDatabase.saveProgress(progress);
         if (channelSpell !is null && !petControl.guid && !carriesChannelOnHandoff())
             endChannel(true);
         crowdControl.releaseNpcCharm();
@@ -443,7 +443,7 @@ private:
         context.leaveWorldForMigration(this, target);
         connection.gatewayCharacter = player.data.guid;
         player = null;
-        migratedAt = context.clock();
+        migratedAt = env.now();
         if (homeNode == 0)
         {
             // The client's session: from now on it relays (set before the state goes, which may arrive at once).
@@ -542,7 +542,7 @@ private:
         import std.typecons : Nullable;
 
         Nullable!CharacterData loaded;
-        if (!readSaved(() { loaded = context.database.loadCharacter(guid); }))
+        if (!readSaved(() { loaded = env.worldDatabase.loadCharacter(guid); }))
             return false; // the database is away: the account is let go (`left`), not held by a half-made session
         if (loaded.isNull || loaded.get.account != account.id)
             return false;
@@ -562,8 +562,8 @@ private:
         readDeathHandoff(r);
         pvp.readPvPHandoff(r);
         saveTimer = IntervalTimer(sessionSaveInterval());
-        enteredWorld = context.clock();
-        migratedAt = context.clock();
+        enteredWorld = env.now();
+        migratedAt = env.now();
         ownerNode = 0;
         state_ = WorldState.inWorld;
         connection.playing = this; // in the world from here on
@@ -801,7 +801,7 @@ private:
         }
         if (!context.canWrite())
             return;
-        context.database.saveGmSession(player.data.guid, state);
+        env.worldDatabase.saveGmSession(player.data.guid, state);
         gmSessionWritten = state;
         gmTogglesWritten = toggles;
         gmSessionKnown = true;
@@ -839,13 +839,13 @@ private:
     void handleLogoutRequest()
     {
         const cantLogout = player.movement.has(MovementFlags.jumping) || player.movement.has(MovementFlags.fallingFar);
-        const instant = player.hasFlag(PlayerFlags.resting) || isStaff || context.config.logoutDelay == 0;
+        const instant = player.hasFlag(PlayerFlags.resting) || isStaff || env.settings.logoutDelay == 0;
         send(ServerLogoutResponse(cantLogout ? 1 : 0, instant && !cantLogout ? 1 : 0));
         if (cantLogout)
             return;
         if (instant)
             return completeLogout();
-        logoutRequestedAt = context.clock();
+        logoutRequestedAt = env.now();
         loggingOut = true;
         player.setLogoutStun(true);
         send(ServerMovementOrder!(Opcode.SMSG_FORCE_MOVE_ROOT)(player.guid, moveOrderCounter++));
@@ -880,11 +880,11 @@ private:
     {
         import core.time : seconds;
 
-        if (loggingOut && context.clock() - logoutRequestedAt >= context.config.logoutDelay.seconds)
+        if (loggingOut && env.now() - logoutRequestedAt >= env.settings.logoutDelay.seconds)
             return completeLogout();
         if (transferring)
             return;
-        const config = context.config;
+        const config = env.settings;
 
         if (pendingArrival != ArrivalAction.init)
             performArrivalAction(pendingArrival);
@@ -940,11 +940,11 @@ private:
 
         if (restTimer.update(elapsed) && restTimer.consume())
         {
-            const now = context.unixTime;
+            const now = env.unixTime;
             // Leaving the inn ends the rest.
             if (player.restType == RestType.tavern)
             {
-                const inn = context.client.areaTriggers.lookup(player.innTrigger);
+                const inn = env.clientData.areaTriggers.lookup(player.innTrigger);
                 const p = player.position;
                 if (inn is null || !inn.contains(player.data.map, p.x, p.y, p.z, 0))
                 {
@@ -1017,7 +1017,7 @@ private:
             return false;
         // A position the client cannot be at.
         const p = movement.position;
-        if (!context.client.isValidMapCoord(player.data.map, p.x, p.y, p.z, p.orientation))
+        if (!env.clientData.isValidMapCoord(player.data.map, p.x, p.y, p.z, p.orientation))
         {
             warning!"%s: '%s' sent an invalid position; disconnecting"(remoteAddress, player.data.name);
             disconnect();
@@ -1032,7 +1032,7 @@ private:
             surroundings.landed(movement);
         // On a ship or an elevator the player moves with it: not checked, and checked afresh once off.
         if (movement.has(MovementFlags.onTransport))
-            checkpoint = p, checkpointTime = context.clock();
+            checkpoint = p, checkpointTime = env.now();
         else if (!followsSpellPull(movement, opcode) && !passesSpeedCheck(p))
             return false;
         alignedElevator = 0; // a fresh client position or offset must be checked before following it
@@ -1058,7 +1058,7 @@ private:
 
         if (spellPull.speed == 0)
             return false;
-        const now = context.clock();
+        const now = env.now();
         const elapsed = (now - spellPull.sentAt).total!"msecs" / 1000.0f;
         enum float networkSlackSeconds = 0.5f, positionSlack = 1;
         if (elapsed > spellPull.distance / spellPull.speed + networkSlackSeconds)
@@ -1091,7 +1091,7 @@ private:
         if (creature is null || !creature.alive)
             return;
         const p = movement.position;
-        if (!context.client.isValidMapCoord(player.data.map, p.x, p.y, p.z, p.orientation))
+        if (!env.clientData.isValidMapCoord(player.data.map, p.x, p.y, p.z, p.orientation))
             return;
         creature.movement.position = p;
         creature.movement.flags = movement.flags;
@@ -1148,7 +1148,7 @@ private:
         }
         passengerPosition(elevator.x, elevator.y, elevator.z, elevator.orientation,
             offset.x, offset.y, offset.z, offset.orientation, current.x, current.y, current.z, current.orientation);
-        if (!context.client.isValidMapCoord(player.data.map, current.x, current.y, current.z, current.orientation))
+        if (!env.clientData.isValidMapCoord(player.data.map, current.x, current.y, current.z, current.orientation))
             return;
 
         if (alignedElevator != move.transportGuid)
@@ -1165,7 +1165,7 @@ private:
 
         move.position = current;
         checkpoint = current;
-        const now = context.clock();
+        const now = env.now();
         checkpointTime = now;
         if (now - lastElevatorMotion >= 250.msecs)
         {
@@ -1185,7 +1185,7 @@ private:
             return; // a replica noticed the player and the new node owns it
 
         // Group members who do not see the player follow it on their map.
-        if (distance2d(groupPositionAt, p) >= context.config.visibilityRelocationLimit)
+        if (distance2d(groupPositionAt, p) >= env.settings.visibilityRelocationLimit)
             if (auto group = context.groups.of(player.guid))
             {
                 groupPositionAt = p;
@@ -1207,13 +1207,13 @@ private:
         import std.algorithm.comparison : max;
 
         // Accounts with permissions skip the speed check.
-        if (!context.config.movementSpeedCheck || isStaff)
+        if (!env.settings.movementSpeedCheck || isStaff)
             return true;
-        const now = context.clock();
+        const now = env.now();
         const elapsed = (now - checkpointTime).total!"msecs" / 1000.0;
         // This window can include movement before entering or leaving water.
         const fastest = max(player.speeds[MoveType.run], player.speeds[MoveType.swim]);
-        const allowed = fastest * context.config.movementSpeedTolerance * elapsed + context.config.movementSpeedSlack;
+        const allowed = fastest * env.settings.movementSpeedTolerance * elapsed + env.settings.movementSpeedSlack;
         const moved = distance2d(checkpoint, position);
         if (moved > allowed)
         {
@@ -1234,7 +1234,7 @@ private:
     package void resetMovementCheck()
     {
         checkpoint = player.position;
-        checkpointTime = context.clock();
+        checkpointTime = env.now();
         groupPositionAt = player.position;
     }
 
@@ -1260,7 +1260,7 @@ private:
                 break;
             ByteWriter w;
             w.put(page);
-            if (const p = page in context.data.pageTexts)
+            if (const p = page in env.worldData.pageTexts)
             {
                 w.putCString(p.text);
                 w.put(p.next);
@@ -1294,28 +1294,28 @@ private:
     @Handles(Opcode.CMSG_ITEM_QUERY_SINGLE, WorldState.inWorld)
     void handleItemQuery(const ClientItemQuerySingle request)
     {
-        send(ServerItemQueryResponse(itemQueryResponse(request.entry, request.entry in context.data.items,
-            context.data.spells)));
+        send(ServerItemQueryResponse(itemQueryResponse(request.entry, request.entry in env.worldData.items,
+            env.worldData.spells)));
     }
 
     @Handles(Opcode.CMSG_CREATURE_QUERY, WorldState.inWorld)
     void handleCreatureQuery(const ClientObjectQuery request)
     {
         send(ServerCreatureQueryResponse(creatureQueryResponse(request.entry,
-            request.entry in context.data.creatureTemplates)));
+            request.entry in env.worldData.creatureTemplates)));
     }
 
     @Handles(Opcode.CMSG_GAMEOBJECT_QUERY, WorldState.inWorld)
     void handleGameObjectQuery(const ClientObjectQuery request)
     {
         send(ServerGameObjectQueryResponse(gameObjectQueryResponse(request.entry,
-            request.entry in context.data.gameObjectTemplates)));
+            request.entry in env.worldData.gameObjectTemplates)));
     }
 
     @Handles(Opcode.CMSG_QUERY_TIME, WorldState.inWorld)
     void handleQueryTime()
     {
-        send(ServerQueryTimeResponse(cast(uint) context.unixTime));
+        send(ServerQueryTimeResponse(cast(uint) env.unixTime));
     }
 
     @Handles(Opcode.CMSG_PLAYED_TIME, WorldState.inWorld)
@@ -1363,7 +1363,7 @@ private:
     {
         import dmangos.world.channelservice : ChannelOp;
 
-        const channel = context.config.gmClientChannel;
+        const channel = env.settings.gmClientChannel;
         if (channel.length == 0)
             return;
         if (toAll)
@@ -1376,7 +1376,7 @@ private:
     /// The player's open ticket, if any.
     package bool openTicket(uint playerLow, out TicketRecord ticket)
     {
-        foreach (t; context.database.tickets(false))
+        foreach (t; env.worldDatabase.tickets(false))
             if (t.player == playerLow)
             {
                 ticket = t;
@@ -1411,12 +1411,12 @@ private:
         t.text = reader.readCString();
         TicketRecord pending;
         if (openTicket(cast(uint) player.guid, pending))
-            context.database.closeTicket(pending.id);
+            env.worldDatabase.closeTicket(pending.id);
         t.player = cast(uint) player.guid;
         t.name = player.data.name;
         t.level = player.data.level;
-        t.created = context.unixTime;
-        t.id = context.database.addTicket(t);
+        t.created = env.unixTime;
+        t.id = env.worldDatabase.addTicket(t);
         if (!t.id)
             return;
         ticketResult(Opcode.SMSG_GMTICKET_CREATE, createSuccess);
@@ -1434,7 +1434,7 @@ private:
         TicketRecord t;
         if (!openTicket(cast(uint) player.guid, t))
             return ticketResult(Opcode.SMSG_GMTICKET_UPDATETEXT, updateError);
-        context.database.updateTicketText(t.id, text, context.unixTime);
+        env.worldDatabase.updateTicketText(t.id, text, env.unixTime);
         ticketResult(Opcode.SMSG_GMTICKET_UPDATETEXT, updateSuccess);
         ticketChannelSay(format!"GmTicket:7:%s"(t.id), true);
     }
@@ -1449,7 +1449,7 @@ private:
         TicketRecord t;
         const had = openTicket(cast(uint) player.guid, t);
         if (had)
-            context.database.closeTicket(t.id);
+            env.worldDatabase.closeTicket(t.id);
         ticketResult(Opcode.SMSG_GMTICKET_DELETETICKET, ticketDeleted);
         if (had)
             ticketChannelSay(format!"GmTicket:6:%s"(t.id), true);
@@ -1463,7 +1463,7 @@ private:
         TicketRecord t;
         if (!openTicket(cast(uint) player.guid, t))
             return ticketResult(Opcode.SMSG_GMTICKET_GETTICKET, noTicket);
-        const days = (context.unixTime - t.created) / 86_400.0f;
+        const days = (env.unixTime - t.created) / 86_400.0f;
         ByteWriter w;
         w.put(hasText);
         w.putCString(t.text);
@@ -1512,7 +1512,7 @@ private:
             while (data.length && data[$ - 1] == 0)
                 data = data[0 .. $ - 1];
         }
-        context.database.saveAccountData(perCharacter, owner, type, context.unixTime, data);
+        env.worldDatabase.saveAccountData(perCharacter, owner, type, env.unixTime, data);
     }
 
     /// The client asks for its settings of a type: `SMSG_UPDATE_ACCOUNT_DATA`, compressed.
@@ -1525,7 +1525,7 @@ private:
         if (type >= 8)
             return;
         const perCharacter = perCharacterData(type);
-        const data = context.database.accountData(perCharacter, perCharacter ? cast(uint) player.guid : account.id, type);
+        const data = env.worldDatabase.accountData(perCharacter, perCharacter ? cast(uint) player.guid : account.id, type);
         ByteWriter w;
         w.put(type);
         w.put(cast(uint) data.length);
@@ -1539,7 +1539,7 @@ private:
     void handleItemNameQuery(ref ByteReader reader)
     {
         const entry = reader.read!uint;
-        const item = entry in context.data.items;
+        const item = entry in env.worldData.items;
         if (item is null)
             return;
         ByteWriter w;
@@ -1580,7 +1580,7 @@ private:
         reader.read!uint;
         const type = reader.readCString();
         info!"%s: '%s' %s (%s)"(remoteAddress, player.data.name, suggestion ? "made a suggestion" : "reported a bug", type);
-        context.database.saveBugReport(type, content);
+        env.worldDatabase.saveBugReport(type, content);
     }
 
     /// The client hides or shows the player's helm, or its cloak.
@@ -1632,8 +1632,8 @@ private:
         const a = player.position, b = other.player.position;
         if ((a.x - b.x) ^^ 2 + (a.y - b.y) ^^ 2 + (a.z - b.z) ^^ 2 > 28.0f ^^ 2)
             return;
-        if (context.client.teamForRace(player.data.race) != context.client.teamForRace(other.player.data.race)
-            || (other !is this && canAttack(relatingNow(), other.relatingNow(), context.client)))
+        if (env.clientData.teamForRace(player.data.race) != env.clientData.teamForRace(other.player.data.race)
+            || (other !is this && canAttack(relatingNow(), other.relatingNow(), env.clientData)))
             return;
         ByteWriter w;
         w.put(guid);
@@ -1653,17 +1653,17 @@ private:
             return;
         const raceMask = 1u << (player.data.race - 1), classMask = 1u << (player.data.classId - 1);
         bool may;
-        foreach (ref info; context.client.skillRaceClassInfos.rows)
+        foreach (ref info; env.clientData.skillRaceClassInfos.rows)
             if (info.skillId == skill && (info.raceMask == 0 || (info.raceMask & raceMask))
                     && (info.classMask == 0 || (info.classMask & classMask)) && (info.flags & canUnlearn))
                 may = true;
         if (!may)
             return;
         player.setSkill(skill, 0, 0);
-        context.database.saveSkill(player.data.guid, skill, 0, 0);
+        env.worldDatabase.saveSkill(player.data.guid, skill, 0, 0);
         // Every spell of the skill goes, however it was learned (`UpdateSkillTrainedSpells` removing the skill): the
         // profession's own rank spells too, which gives a primary profession's slot back (`unlearn`).
-        foreach (ability; context.client.abilitiesForSkill(skill))
+        foreach (ability; env.clientData.abilitiesForSkill(skill))
             unlearn(ability.spellId);
         flushPlayerChanges();
     }
@@ -1689,14 +1689,14 @@ private:
             return;
         const action = request.packed & 0x00FF_FFFF;
         const type = cast(ubyte)(request.packed >> 24);
-        if (request.packed != 0 && !context.data.isActionButtonDataValid(CreateAction(request.button, action, type)))
+        if (request.packed != 0 && !env.worldData.isActionButtonDataValid(CreateAction(request.button, action, type)))
         {
             warning!"%s: '%s' tried to put invalid action %s (type %s) on button %s"(remoteAddress,
                 player.data.name, action, type, request.button);
             return;
         }
         player.actionButtons[request.button] = request.packed;
-        context.database.setActionButton(player.data.guid, request.button, action, type);
+        env.worldDatabase.setActionButton(player.data.guid, request.button, action, type);
     }
 
     @Handles(Opcode.CMSG_SET_ACTIONBAR_TOGGLES, WorldState.inWorld)
@@ -1712,7 +1712,7 @@ private:
         if (request.flag >= 32 * player.data.tutorials.length)
             return;
         player.data.tutorials[request.flag / 32] |= 1u << (request.flag % 32);
-        context.database.saveTutorials(account.id, player.data.tutorials);
+        env.worldDatabase.saveTutorials(account.id, player.data.tutorials);
     }
 
     /// Marks every tutorial as seen.
@@ -1720,7 +1720,7 @@ private:
     void handleTutorialClear()
     {
         player.data.tutorials[] = uint.max;
-        context.database.saveTutorials(account.id, player.data.tutorials);
+        env.worldDatabase.saveTutorials(account.id, player.data.tutorials);
     }
 
     /// Shows every tutorial again.
@@ -1728,7 +1728,7 @@ private:
     void handleTutorialReset()
     {
         player.data.tutorials[] = 0;
-        context.database.saveTutorials(account.id, player.data.tutorials);
+        env.worldDatabase.saveTutorials(account.id, player.data.tutorials);
     }
 
     @Handles(Opcode.CMSG_SET_SELECTION, WorldState.inWorld)
@@ -1758,8 +1758,8 @@ private:
     {
         if (chat.language == Language.LANG_ADDON)
             return; // addon messages are ignored
-        const config = context.config;
-        const now = context.unixTime;
+        const config = env.settings;
+        const now = env.unixTime;
         if (!isStaff && config.floodLines && config.floodSeconds)
         {
             if (now >= floodTime)
@@ -1875,7 +1875,7 @@ private:
                         return systemMessage("You have not learned that language.");
                 }
                 if (language == Language.LANG_UNIVERSAL)
-                    language = context.client.teamForRace(player.data.race) == Team.horde
+                    language = env.clientData.teamForRace(player.data.race) == Team.horde
                         ? Language.LANG_ORCISH : Language.LANG_COMMON;
             }
             context.channelCommand(this, ChannelOp.say, chat.channel, chat.text, language);
@@ -1905,19 +1905,19 @@ private:
         {
             const p = who.character;
             candidates ~= WhoEntry(p.data.name, "", p.data.level, p.data.classId, p.data.race, p.data.zone,
-                cast(uint) context.client.teamForRace(p.data.race), who.security);
+                cast(uint) env.clientData.teamForRace(p.data.race), who.security);
         }
         foreach (ref r; context.remotePlayers)
             candidates ~= WhoEntry(r.entry.name, "", r.entry.level, r.entry.classId, r.entry.race, r.entry.zone,
-                cast(uint) context.client.teamForRace(r.entry.race), r.entry.security);
-        const config = context.config;
+                cast(uint) env.clientData.teamForRace(r.entry.race), r.entry.security);
+        const config = env.settings;
         string areaName(uint zone)
         {
-            if (const area = context.client.areas.lookup(zone))
+            if (const area = env.clientData.areas.lookup(zone))
                 return area.name[0];
             return "";
         }
-        deliver(Opcode.SMSG_WHO, whoList(request, candidates, cast(uint) context.client.teamForRace(player.data.race),
+        deliver(Opcode.SMSG_WHO, whoList(request, candidates, cast(uint) env.clientData.teamForRace(player.data.race),
             security, config.allowTwoSideWhoList, config.gmLevelInWhoList, config.maxWhoListReturns, &areaName));
     }
 
@@ -1957,9 +1957,9 @@ private:
             if (auto copy = currentBattleground())
                 target = copy.alliedWhisperTarget(player.guid, to);
         if (target !is null)
-            return deliverWhisper(target, from, text, context.config.allowTwoSideInteractionChat,
+            return deliverWhisper(target, from, text, env.settings.allowTwoSideInteractionChat,
                 (ulong sender) => grouping.sessionOf(target).allowsWhispersFrom(sender),
-                (ubyte race) => cast(uint) context.client.teamForRace(race), (Opcode op, const(ubyte)[] b) => deliver(op, b));
+                (ubyte race) => cast(uint) env.clientData.teamForRace(race), (Opcode op, const(ubyte)[] b) => deliver(op, b));
         // Another node's player: its node checks and delivers, and answers this one.
         const remote = context.remotePlayer(to);
         if (remote is null || context.whisperRemote is null)
@@ -2007,7 +2007,7 @@ private:
         if (teleporting == Teleport.far)
             return;
         enum : uint { oneshotNone = 0, stateSleep = 12, stateSit = 13, stateKneel = 68 }
-        const textEntry = context.client.emotesText.lookup(request.textEmote);
+        const textEntry = env.clientData.emotesText.lookup(request.textEmote);
         if (textEntry is null)
             return;
 
@@ -2016,7 +2016,7 @@ private:
         if (emote != oneshotNone && emote != stateSleep && emote != stateSit && emote != stateKneel)
             interruptAuras(AuraInterrupt.animCancels);
         if (emote != oneshotNone && emote != stateSleep && emote != stateSit && emote != stateKneel)
-            if (const entry = context.client.emotes.lookup(emote))
+            if (const entry = env.clientData.emotes.lookup(emote))
             {
                 if (entry.emoteType)
                 {
@@ -2040,7 +2040,7 @@ private:
             if (creature.ai !is null && creature.alive)
                 creature.ai.receivedEmote(player.guid, request.textEmote, map);
         }
-        const range = context.config.listenRangeTextEmote;
+        const range = env.settings.listenRangeTextEmote;
         const basePacket = packetBody(ServerTextEmote(player.guid, request.textEmote, request.emoteNum,
             cast(uint) targetName.length + 1, targetName));
         if (!crossRealm)
@@ -2075,10 +2075,10 @@ private:
         string patternFor(size_t index)
         {
             if (player.data.gender != 0)
-                if (const female = context.client.emotesTextData.lookup(entry.text[index + femaleOffset]))
+                if (const female = env.clientData.emotesTextData.lookup(entry.text[index + femaleOffset]))
                     if (const text = female.text)
                         return text;
-            if (const row = context.client.emotesTextData.lookup(entry.text[index]))
+            if (const row = env.clientData.emotesTextData.lookup(entry.text[index]))
                 return row.text;
             return null;
         }

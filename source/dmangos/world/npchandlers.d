@@ -170,7 +170,7 @@ private:
     bool conditionMet(uint conditionId, Npc source)
     {
         const subject = conditionSubject(source);
-        return context.data.npcs.conditions.satisfied(conditionId, subject, context.client);
+        return env.worldData.npcs.conditions.satisfied(conditionId, subject, env.clientData);
     }
 
     static bool isFemale(Npc creature)
@@ -265,7 +265,7 @@ private:
     /// Prepares menu `menuId` of `creature`: the options whose conditions are met and whose services exist.
     void prepareGossipMenu(Npc creature, uint menuId)
     {
-        const npcs = context.data.npcs;
+        const npcs = env.worldData.npcs;
         gossipMenuId = menuId;
         gossipItems = null;
         const(GossipMenuOption)[] options = npcs.options.get(menuId, null);
@@ -342,7 +342,7 @@ private:
         ServerGossipMessage message;
         message.guid = creature.guid;
         message.textId = gossipMenuId ? gossipTextId(gossipMenuId, creature)
-            : context.data.npcs.npcGossip.get(creature.spawnId, defaultGossipMessage);
+            : env.worldData.npcs.npcGossip.get(creature.spawnId, defaultGossipMessage);
         foreach (i, ref item; gossipItems)
             message.items ~= GossipMessageItem(cast(uint) i, cast(ubyte) item.icon, item.coded, item.message);
         message.quests = questMenu.dup;
@@ -376,7 +376,7 @@ private:
         message.guid = creature.guid;
         message.textId = textId ? textId : creature.npcTemplate.gossipMenuId
             ? gossipTextId(creature.npcTemplate.gossipMenuId, creature)
-            : context.data.npcs.npcGossip.get(creature.spawnId, defaultGossipMessage);
+            : env.worldData.npcs.npcGossip.get(creature.spawnId, defaultGossipMessage);
         foreach (i, ref item; gossipItems)
             message.items ~= GossipMessageItem(cast(uint) i, cast(ubyte) item.icon, item.coded, item.message);
         message.quests = questMenu.dup;
@@ -393,7 +393,7 @@ private:
         import dmangos.world.dbscripts : DbScriptType, ScriptUnique;
 
         uint textId = defaultGossipMessage, lastCondition, scriptId;
-        foreach (ref text; context.data.npcs.menus.get(menuId, null))
+        foreach (ref text; env.worldData.npcs.menus.get(menuId, null))
             if ((!text.conditionId && !lastCondition)
                 || (text.conditionId > lastCondition && conditionMet(text.conditionId, creature)))
             {
@@ -530,7 +530,7 @@ private:
     /// Marks point of interest `id` (`points_of_interest`) on the player's map.
     void sendPointOfInterest(uint id)
     {
-        const poi = id in context.data.npcs.pointsOfInterest;
+        const poi = id in env.worldData.npcs.pointsOfInterest;
         if (poi is null)
         {
             warning!"points_of_interest %s does not exist"(id);
@@ -545,7 +545,7 @@ private:
     {
         ServerNpcTextUpdate update;
         update.textId = request.textId;
-        const npcs = context.data.npcs;
+        const npcs = env.worldData.npcs;
         if (const text = request.textId in npcs.texts)
             foreach (i, ref option; text.options)
             {
@@ -583,14 +583,14 @@ private:
         auto innkeeper = interactableNpc(request.guid, NpcFlag.innkeeper);
         if (innkeeper is null)
             return;
-        const mapEntry = context.client.maps.lookup(player.data.map);
+        const mapEntry = env.clientData.maps.lookup(player.data.map);
         if (mapEntry is null || mapEntry.isDungeon || mapEntry.isBattleground)
             return;
         // What the Bind spell's effect does. Without map data, the zone stands for the area.
         const at = player.position;
         const bind = HomeBind(player.data.map, player.data.zone, at.x, at.y, at.z);
         player.data.homeBind = bind;
-        context.database.updateHomeBind(player.data.guid, bind);
+        env.worldDatabase.updateHomeBind(player.data.guid, bind);
         send(ServerBindPointUpdate(bind.x, bind.y, bind.z, bind.map, bind.zone));
         send(ServerPlayerBound(innkeeper.guid, bind.zone));
         send(ServerTrainerBuySucceeded(innkeeper.guid, bindSpell));
@@ -617,7 +617,7 @@ private:
     /// A trainer's spells: its own (`npc_trainer`), then its template's.
     package const(TrainerSpell)[] trainerSpells(Npc trainer)
     {
-        const npcs = context.data.npcs;
+        const npcs = env.worldData.npcs;
         return npcs.trainers.get(trainer.npcTemplate.entry, null)
             ~ npcs.trainerTemplates.get(trainer.npcTemplate.trainerTemplateId, null);
     }
@@ -679,7 +679,7 @@ private:
     bool spellFitsClassAndRace(uint spell, out uint requiredLevel)
     {
         const raceMask = 1u << (player.data.race - 1), classMask = 1u << (player.data.classId - 1);
-        const abilities = context.client.abilitiesForSpell(spell);
+        const abilities = env.clientData.abilitiesForSpell(spell);
         if (abilities.length == 0)
             return true;
         foreach (ability; abilities)
@@ -687,7 +687,7 @@ private:
             if ((ability.raceMask && !(ability.raceMask & raceMask))
                 || (ability.classMask && !(ability.classMask & classMask)))
                 continue;
-            foreach (entry; context.client.raceClassInfo(ability.skillId))
+            foreach (entry; env.clientData.raceClassInfo(ability.skillId))
                 if ((entry.raceMask & raceMask) && (entry.classMask & classMask))
                 {
                     enum uint skillFlagNotTrainable = 0x100;
@@ -708,11 +708,11 @@ private:
     bool isProfessionSpell(uint id, bool primaryOnly)
     {
         enum uint skillFishing = 356, skillCooking = 185, skillFirstAid = 129;
-        const spell = context.data.spells.spell(id);
+        const spell = env.worldData.spells.spell(id);
         if (spell is null || spell.effect[1] != SpellEffect.skill)
             return false;
         const skill = cast(uint) spell.miscValue[1];
-        const line = context.client.skillLines.lookup(skill);
+        const line = env.clientData.skillLines.lookup(skill);
         const primary = line !is null && line.categoryId == SkillCategory.profession;
         return primary || (!primaryOnly && (skill == skillFishing || skill == skillCooking || skill == skillFirstAid));
     }
@@ -720,7 +720,7 @@ private:
     /// Whether the spell is the first rank of a primary profession.
     bool isPrimaryProfessionFirstRank(uint id)
     {
-        return isProfessionSpell(id, true) && context.data.spells.rank(id) == 1;
+        return isProfessionSpell(id, true) && env.worldData.spells.rank(id) == 1;
     }
 
     /// How a trainer's spell shows for the player: known (gray), learnable (green), or not yet (red).
@@ -734,7 +734,7 @@ private:
         uint ignored;
         if (!spellFitsClassAndRace(learned, ignored) || player.data.level < requiredLevel)
             return TrainerSpellState.red;
-        if (const chain = learned in context.data.spells.chains)
+        if (const chain = learned in env.worldData.spells.chains)
             if ((chain.prev && !player.hasSpell(chain.prev)) || (chain.req && !player.hasSpell(chain.req)))
                 return TrainerSpellState.red;
         if (trainerSpell.reqSkill && player.skillValue(trainerSpell.reqSkill)[0] < trainerSpell.reqSkillValue)
@@ -764,7 +764,7 @@ private:
         ServerTrainerList list;
         list.trainer = guid;
         const discount = reputations.reputationPriceDiscount(trainer.npcValues.get!UNIT_FIELD_FACTIONTEMPLATE);
-        const spells = context.data.spells;
+        const spells = env.worldData.spells;
         foreach (ref trainerSpell; trainerSpells(trainer))
         {
             uint fitLevel;
@@ -794,7 +794,7 @@ private:
             if (isProfessionSpell(trainerSpell.learnedSpell, false))
                 list.trainerType = TrainerType.tradeskills; // a list teaching professions shows as one
         }
-        list.greeting = context.data.npcs.trainerGreetings.get(trainer.npcTemplate.entry,
+        list.greeting = env.worldData.npcs.trainerGreetings.get(trainer.npcTemplate.entry,
             "Hello! Ready for some training?");
         send(list);
     }
@@ -840,7 +840,7 @@ private:
         foreach (skill; player.skillList)
             currentSkills ~= NewSkill(skill[0], skill[1], skill[2]);
         KnownAbilities loaded;
-        auto builder = new CharacterBuilder(context.data, context.client, context.creationSettings,
+        auto builder = new CharacterBuilder(env.worldData, env.clientData, context.creationSettings,
             &context.nextItemGuid);
         if (!builder.loadAbilities(player.data.race, player.data.classId, player.data.level, security,
             currentSkills, player.data.spells, loaded))
@@ -860,20 +860,20 @@ private:
         const guid = player.data.guid;
         foreach (row; result.savedSpells)
         {
-            context.database.saveSpell(guid, row.spell, row.active, row.disabled);
+            env.worldDatabase.saveSpell(guid, row.spell, row.active, row.disabled);
             player.recordSpellRow(row);
         }
         foreach (id; result.removedSpells)
         {
-            context.database.deleteSpell(guid, id);
+            env.worldDatabase.deleteSpell(guid, id);
             player.forgetSpellRow(id);
         }
         foreach (row; result.savedSkills)
         {
-            context.database.saveSkill(guid, row.skill, row.value, row.max);
+            env.worldDatabase.saveSkill(guid, row.skill, row.value, row.max);
             player.recordSkillRow(row);
         }
-        if (player.applyAbilities(result.abilities, context.data, context.client))
+        if (player.applyAbilities(result.abilities, env.worldData, env.clientData))
         {
             send(ServerSetProficiency(2, player.proficiency[0])); // ITEM_CLASS_WEAPON
             send(ServerSetProficiency(4, player.proficiency[1])); // ITEM_CLASS_ARMOR
@@ -890,7 +890,7 @@ private:
     /// A vendor's items: its own (`npc_vendor`), then its template's, as the slots number them.
     const(VendorItem)[] vendorItems(Npc vendor)
     {
-        const npcs = context.data.npcs;
+        const npcs = env.worldData.npcs;
         return npcs.vendors.get(vendor.npcTemplate.entry, null)
             ~ npcs.vendorTemplates.get(vendor.npcTemplate.vendorTemplateId, null);
     }
@@ -941,7 +941,7 @@ private:
         const discount = reputations.reputationPriceDiscount(vendor.npcValues.get!UNIT_FIELD_FACTIONTEMPLATE);
         foreach (i, ref vendorItem; vendorItems(vendor))
         {
-            const proto = vendorItem.item in context.data.items;
+            const proto = vendorItem.item in env.worldData.items;
             if (proto is null || !canSeeVendorItem(vendor, vendorItem, *proto))
                 continue;
             uint available = uint.max;
@@ -954,7 +954,7 @@ private:
                 }
                 else
                     available = vendor.vendorItemCount(vendorItem.item, vendorItem.maxCount, vendorItem.incrTime,
-                        proto.buyCount, context.unixTime);
+                        proto.buyCount, env.unixTime);
             }
             list.items ~= VendorListItem(cast(uint) i + 1, vendorItem.item, proto.displayId, available,
                 cast(uint) floor(proto.details.buyPrice * discount), proto.maxDurability, proto.buyCount);

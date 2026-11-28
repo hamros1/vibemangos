@@ -384,12 +384,12 @@ mixin template SessionScripting()
         if (player is null)
             return;
         unlearn(spell);
-        foreach (ref item; context.data.items)
+        foreach (ref item; env.worldData.items)
         {
             if (item.requiredSpell != spell)
                 continue;
             foreach (ref use; item.details.spells)
-                if (const teaching = use.id ? context.data.spells.spell(use.id) : null)
+                if (const teaching = use.id ? env.worldData.spells.spell(use.id) : null)
                     foreach (i; 0 .. 3)
                         if (teaching.effect[i] == SpellEffect.learnSpell && teaching.triggerSpell[i])
                             unlearn(teaching.triggerSpell[i]);
@@ -444,7 +444,7 @@ mixin template SessionScripting()
     {
         import dmangos.world.spellcast : SpellCastResult, SpellTargets, TargetFlags;
 
-        const spell = context.data.spells.spell(spellId);
+        const spell = env.worldData.spells.spell(spellId);
         if (spell is null)
             return ActionResult.failed;
         if (caster.guid == player.guid)
