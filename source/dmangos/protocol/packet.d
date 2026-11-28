@@ -12,3 +12,14 @@ struct Packet
     Opcode opcode;
     const(ubyte)[] body_;
 }
+
+/// A typed server packet (a struct of `dmangos.world.packets` with its `ServerPacket` opcode) as a `Packet`.
+Packet packet(T)(auto ref const T message) if (is(typeof(T.opcode) == Opcode))
+{
+    import dmangos.bytes : ByteWriter;
+    import dmangos.serialization : serialize;
+
+    ByteWriter w;
+    serialize(w, message);
+    return Packet(T.opcode, w.data);
+}

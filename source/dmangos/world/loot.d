@@ -16,6 +16,9 @@
  */
 module dmangos.world.loot;
 
+import dmangos.protocol.loot : LootShown, lootAllPassed, lootClearMoney, lootError, lootMasterList, lootMoneyNotify,
+    lootReleaseResponse, lootRemoved, lootResponse, lootRoll, lootRollWon, lootStartRoll;
+import dmangos.protocol.packet : Packet;
 import dmangos.world.enchantments : RandomEnchantment;
 import dmangos.frozen : StaticMap;
 import std.random : Random, uniform, uniform01;
@@ -228,16 +231,6 @@ enum LootError : ubyte
     masterOther = 14,
 }
 
-/// `SMSG_LOOT_RESPONSE` with an error.
-const(ubyte)[] lootErrorPacket(ulong target, LootError error)
-{
-    ByteWriter w;
-    w.put(target);
-    w.put(ubyte(0));
-    w.put(cast(ubyte) error);
-    return w.data;
-}
-
 /// `RollVote`
 enum RollVote : ubyte
 {
@@ -272,6 +265,9 @@ interface Looter
 
     /// Sends it a packet.
     void deliver(Opcode opcode, const(ubyte)[] body_);
+
+    /// ditto, a packet of `dmangos.protocol`
+    void deliver(const imported!"dmangos.protocol.packet".Packet packet);
 
     /**
      * Stores `count` of `item` in its bags with the push result, or (with `sendError`) shows why not;
@@ -795,7 +791,7 @@ final class Loot
             if (auto looter = find(guid))
             {
                 if (canLoot(guid))
-                    looter.deliver(Opcode.SMSG_LOOT_RESPONSE, contentFor(guid));
+                    looter.deliver(contentFor(guid));
                 else
                     sendReleaseFor(looter);
             }
@@ -1085,44 +1081,26 @@ final class Loot
             groupCheck();
         looking[guid] = true;
         looter.lootWindow(target, true);
-        looter.deliver(Opcode.SMSG_LOOT_RESPONSE, contentFor(guid));
+        looter.deliver(contentFor(guid));
     }
 
     /// `SMSG_LOOT_RESPONSE`'s body for `player`.
-    ubyte[] contentFor(ulong player) const
+    Packet contentFor(ulong player) const
     {
-        ByteWriter w;
-        w.put(target);
-        w.put(cast(ubyte) clientType);
-        w.put(player in owners ? gold : 0u);
-        ubyte shown;
-        ByteWriter list;
+        LootShown[] shown;
         foreach (item; items)
         {
             const type = item.slotTypeFor(player, this);
-            if (type == LootSlotType.none)
-                continue;
-            list.put(item.slot);
-            list.put(item.itemId);
-            list.put(item.count);
-            list.put(item.displayId);
-            list.put(0u); // random suffix
-            list.put(item.randomPropertyId);
-            list.put(cast(ubyte) type);
-            ++shown;
+            if (type != LootSlotType.none)
+                shown ~= LootShown(item.slot, item.itemId, item.count, item.displayId, item.randomPropertyId, type);
         }
-        w.put(shown);
-        w.putBytes(list.data);
-        return w.data.dup;
+        return lootResponse(target, clientType, player in owners ? gold : 0u, shown);
     }
 
     /// Closes `looter`'s window.
     void sendReleaseFor(Looter looter)
     {
-        ByteWriter w;
-        w.put(target);
-        w.put(ubyte(1));
-        looter.deliver(Opcode.SMSG_LOOT_RELEASE_RESPONSE, w.data);
+        looter.deliver(lootReleaseResponse(target));
         looking.remove(looter.looterGuid);
         looter.lootWindow(target, false);
     }
@@ -1140,12 +1118,12 @@ final class Loot
     /// The slot empties in the windows open on it (only `looter`'s for a free-for-all item).
     private void notifyItemRemoved(const LootItem item, Looter looter)
     {
-        const body_ = [item.slot];
+        const removed = lootRemoved(item.slot);
         if (item.freeForAll)
-            return looter.deliver(Opcode.SMSG_LOOT_REMOVED, body_);
+            return looter.deliver(removed);
         foreach (guid; looking.keys)
             if (auto other = find(guid))
-                other.deliver(Opcode.SMSG_LOOT_REMOVED, body_);
+                other.deliver(removed);
             else
                 looking.remove(guid);
     }
@@ -1278,7 +1256,7 @@ final class Loot
             {
                 const error = result == InventoryResult.inventoryFull ? LootError.masterInvFull
                     : result == InventoryResult.cantCarryMoreOfThis ? LootError.masterUniqueItem : LootError.masterOther;
-                master.deliver(Opcode.SMSG_LOOT_RESPONSE, lootErrorPacket(target, error));
+                master.deliver(lootError(target, error));
             }
     }
 
@@ -1336,7 +1314,7 @@ final class Loot
         gold = 0;
         foreach (guid; looking.keys)
             if (auto other = find(guid))
-                other.deliver(Opcode.SMSG_LOOT_CLEAR_MONEY, null);
+                other.deliver(lootClearMoney());
         if (pendingCoins.token)
         {
             if (notifyCoinRecipients !is null)
@@ -1448,7 +1426,7 @@ final class Loot
                 const vote = guid in roll.votes;
                 const remaining = roll.endTime - nowSeconds();
                 if (roll.started && remaining > 0 && vote !is null && vote.vote == RollVote.notEmittedYet)
-                    looter.deliver(Opcode.SMSG_LOOT_START_ROLL, startRollPacket(target, roll.item.slot,
+                    looter.deliver(lootStartRoll(target, roll.item.slot,
                         roll.item.itemId, roll.item.randomPropertyId, cast(uint) remaining * 1000));
             }
     }
@@ -1470,11 +1448,7 @@ final class Loot
             foreach (guid, _; remoteMembers)
                 if (guid !in owners || find(guid) is null)
                     present ~= guid;
-        ByteWriter w;
-        w.put(cast(ubyte) present.length);
-        foreach (guid; present)
-            w.put(guid);
-        master.deliver(Opcode.SMSG_LOOT_MASTER_LIST, w.data);
+        master.deliver(lootMasterList(present));
     }
 
     /// The clock rolls time out by (Unix seconds); replaceable for tests.
@@ -1632,21 +1606,10 @@ final class LootRoll
                 sendRoll(guid, 128, 128, true);
     }
 
-    private void head(ref ByteWriter w)
+    private void toVoters(const Packet packet)
     {
-        w.put(loot.target);
-        w.put(uint(item.slot));
-    }
-
-    private void itemPart(ref ByteWriter w)
-    {
-        w.put(item.itemId);
-        w.put(0u); // random suffix
-        w.put(item.randomPropertyId);
-    }
-
-    private void toVoters(Opcode opcode, const(ubyte)[] body_)
-    {
+        const opcode = packet.opcode;
+        const body_ = packet.body_;
         foreach (guid, v; votes)
             if (v.vote != RollVote.notValid)
             {
@@ -1666,7 +1629,7 @@ final class LootRoll
             if (v.vote != RollVote.notEmittedYet)
                 continue;
             if (auto looter = loot.find(guid))
-                looter.deliver(Opcode.SMSG_LOOT_START_ROLL, startRollPacket(loot.target, item.slot, item.itemId,
+                looter.deliver(lootStartRoll(loot.target, item.slot, item.itemId,
                     item.randomPropertyId));
             else if (const node = guid in loot.remoteMembers)
             {
@@ -1699,14 +1662,7 @@ final class LootRoll
     /// `SMSG_LOOT_ROLL`: what one player chose (and rolled), or was passed for (`autoPass`).
     private void sendRoll(ulong player, uint number, uint type, bool autoPass = false)
     {
-        ByteWriter w;
-        head(w);
-        w.put(player);
-        itemPart(w);
-        w.put(cast(ubyte) number);
-        w.put(cast(ubyte) type);
-        w.put(ubyte(autoPass)); // auto pass
-        toVoters(Opcode.SMSG_LOOT_ROLL, w.data);
+        toVoters(lootRoll(loot.target, item.slot, player, item.itemId, item.randomPropertyId, number, type, autoPass));
     }
 
     /// `player` chose need, greed or pass; the group sees it. False if it may not vote.
@@ -1804,10 +1760,7 @@ final class LootRoll
         item.blocked = false;
         if (!any)
         {
-            ByteWriter w;
-            head(w);
-            itemPart(w);
-            toVoters(Opcode.SMSG_LOOT_ALL_PASSED, w.data);
+            toVoters(lootAllPassed(loot.target, item.slot, item.itemId, item.randomPropertyId));
             item.released = true;
         }
         else
@@ -1830,13 +1783,8 @@ final class LootRoll
                     sendRoll(guid, v.number, v.vote);
                     break;
                 }
-            ByteWriter w;
-            head(w);
-            itemPart(w);
-            w.put(winner);
-            w.put(won.number);
-            w.put(cast(ubyte) won.vote);
-            toVoters(Opcode.SMSG_LOOT_ROLL_WON, w.data);
+            toVoters(lootRollWon(loot.target, item.slot, item.itemId, item.randomPropertyId, winner, won.number,
+                won.vote));
             item.winner = winner;
             item.allowed = null;
             item.allowed[winner] = true;
@@ -1866,20 +1814,6 @@ final class LootRoll
     }
 }
 
-/// The same roll prompt is sent to local and remote clients.
-ubyte[] startRollPacket(ulong target, ubyte slot, uint item, int randomProperty, uint ms = lootRollSeconds * 1000)
-{
-    ByteWriter w;
-    w.put(target);
-    w.put(uint(slot));
-    w.put(item);
-    w.put(0u); // random suffix
-    w.put(randomProperty);
-    w.put(ms);
-    w.put(ubyte(0x0F));
-    return w.data.dup;
-}
-
 /// Group recipients see the same coin notification whether they are local or remote.
 void grantLootCoinShare(Looter looter, uint copper)
 {
@@ -1890,9 +1824,7 @@ void grantLootCoinShare(Looter looter, uint copper)
 
 package void tellLootCoinShare(Looter looter, uint copper)
 {
-    ByteWriter w;
-    w.put(copper);
-    looter.deliver(Opcode.SMSG_LOOT_MONEY_NOTIFY, w.data);
+    looter.deliver(lootMoneyNotify(copper));
 }
 
 // ---------------------------------------------------------------------------
@@ -1961,6 +1893,8 @@ version (unittest)
             got ~= opcode;
             bodies ~= body_.dup;
         }
+
+        void deliver(const Packet packet) { deliver(packet.opcode, packet.body_); }
 
         uint storeLoot(uint item, uint count, int randomPropertyId, bool sendError)
         {

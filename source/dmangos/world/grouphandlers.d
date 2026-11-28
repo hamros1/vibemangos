@@ -107,12 +107,12 @@ private:
     {
         if (request.minimum > request.maximum || request.maximum > 10_000)
             return;
-        const result = packetBody(ServerRandomRoll(request.minimum, request.maximum,
+        const result = imported!"dmangos.protocol.packet".packet(ServerRandomRoll(request.minimum, request.maximum,
             uniform!"[]"(request.minimum, request.maximum), player.guid));
         if (auto group = context.groups.of(player.guid))
-            group.broadcast(Opcode.MSG_RANDOM_ROLL, result);
+            group.broadcast(result);
         else
-            deliver(Opcode.MSG_RANDOM_ROLL, result);
+            deliver(result);
     }
 
     /// The icon list (`0xFF`), or an icon put on a target by the leader or an assistant.

@@ -2815,11 +2815,8 @@ private:
         {
             if (context.unixTime < creature.pocketsRestockAt)
             {
-                ByteWriter w;
-                w.put(creature.guid);
-                w.put(ubyte(0));
-                w.put(lootErrorAlreadyPickpocketed);
-                return deliver(Opcode.SMSG_LOOT_RESPONSE, w.data);
+                return deliver(imported!"dmangos.protocol.loot".lootError(creature.guid,
+                    cast(imported!"dmangos.world.loot".LootError) lootErrorAlreadyPickpocketed));
             }
             creature.loot = null;
             creature.pocketsEmptied = false;
