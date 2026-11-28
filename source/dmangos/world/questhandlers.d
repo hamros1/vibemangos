@@ -103,7 +103,7 @@ private:
 
         if (helper == player.guid || !EntityRef(helper).isPlayer)
             return;
-        foreach (rule; context.scripts.questRules)
+        foreach (rule; scripts.questRules)
         {
             if (!rule.aidWatcher || questState(rule.quest) != QuestState.incomplete)
                 continue;
@@ -586,7 +586,7 @@ private:
         {
             auto confirm = pendingQuest;
             confirm.action = PartyQuest.Action.confirm;
-            context.groupRelay.routePartyQuest(confirm);
+            groupRelay.routePartyQuest(confirm);
             return;
         }
         acceptQuestFrom(guid, id);
@@ -1003,7 +1003,7 @@ private:
 
     private void offerToParty(const ref Quest quest, PartyQuest.Action action = PartyQuest.Action.escort)
     {
-        auto group = context.groups.of(player.guid);
+        auto group = groups.of(player.guid);
         if (group is null)
             return;
         auto status = quest.id in player.questStatus;
@@ -1015,15 +1015,15 @@ private:
             {
                 auto offer = PartyQuest(action, player.guid, slot.guid, group.id, quest.id, map.id, instanceId_,
                     at.x, at.y, at.z, status.timer);
-                context.groupRelay.routePartyQuest(offer);
+                groupRelay.routePartyQuest(offer);
             }
     }
 
     package void receivePartyQuest(const ref PartyQuest message)
     {
-        auto group = context.groups.of(player.guid);
-        if (group is null || group.id != message.group || context.groups.of(message.sharer) !is group
-            || context.groups.of(message.member) !is group || (message.deadline && message.deadline <= env.unixTime))
+        auto group = groups.of(player.guid);
+        if (group is null || group.id != message.group || groups.of(message.sharer) !is group
+            || groups.of(message.member) !is group || (message.deadline && message.deadline <= env.unixTime))
             return;
         const quest = env.worldData.quests.quest(message.quest);
         if (quest is null)
@@ -1036,7 +1036,7 @@ private:
                 PartyQuest grant = message;
                 grant.action = PartyQuest.Action.grant;
                 grant.deadline = player.questStatus[quest.id].timer;
-                context.groupRelay.routePartyQuest(grant);
+                groupRelay.routePartyQuest(grant);
             }
             return;
         case PartyQuest.Action.grant:
@@ -1090,8 +1090,8 @@ private:
         if (quest is null || !(quest.questFlags & questFlagPartyAccept) || !pendingQuest.sharer
             || pendingQuest.action != PartyQuest.Action.escort || pendingQuest.quest != id)
             return;
-        auto group = context.groups.of(player.guid);
-        if (group is null || pendingQuest.group != group.id || context.groups.of(pendingQuest.sharer) !is group)
+        auto group = groups.of(player.guid);
+        if (group is null || pendingQuest.group != group.id || groups.of(pendingQuest.sharer) !is group)
             return;
         const deadline = pendingQuest.deadline;
         pendingQuest = PartyQuest.init;
@@ -1225,7 +1225,7 @@ private:
         enum uint questTypeRaid = 62;
         if (quest.type == questTypeRaid)
             return true;
-        auto group = context.groups.of(player.guid);
+        auto group = groups.of(player.guid);
         return group is null || !group.isRaid;
     }
 
@@ -1284,7 +1284,7 @@ private:
         }
         else
             return;
-        auto group = context.groups.of(player.guid);
+        auto group = groups.of(player.guid);
         if (group is null)
             return creditCreatureOrGo(target, spell, guid);
         foreach (ref slot; group.members)

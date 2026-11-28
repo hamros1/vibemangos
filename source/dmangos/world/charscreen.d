@@ -351,7 +351,7 @@ mixin template CharacterLogin()
         enteredWorld = env.now();
         state_ = WorldState.inWorld;
         connection.playing = this; // in the world from here on
-        instanceId_ = context.dungeons.instanceFor(player.guid, player.data.map); // a dungeon: its group's copy, or its own
+        instanceId_ = dungeons.instanceFor(player.guid, player.data.map); // a dungeon: its group's copy, or its own
         readSaved(() => loadBattleground()); // the initial map packets need the copy's current world states
         sendLoginPackets(recovered);
         context.enterWorld(this, true); // after the player's own create block: now others see it, and it sees them
@@ -360,7 +360,7 @@ mixin template CharacterLogin()
         surroundings.startFallAt(player.position.z);
 
         // The group, which the character may have been in while offline.
-        if (auto group = context.groups.of(player.guid))
+        if (auto group = groups.of(player.guid))
         {
             group.sendUpdateTo(player.guid);
             group.updatePlayerOnlineStatus(this, true);
@@ -391,7 +391,7 @@ mixin template CharacterLogin()
             return;
         // Group coins credited while the character was offline: nothing else pays them on a node that does
         // not poll for credits.
-        context.groupRelay.redeemLootCoinShare(guid);
+        groupRelay.redeemLootCoinShare(guid);
         if (recovered && !transferring)
             refreshBattlegroundQueue();
         // Another node's ground (a dungeon it hosts, say): there at once, not after the first look.

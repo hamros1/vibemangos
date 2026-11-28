@@ -134,7 +134,7 @@ private:
             context.channelCommand(this, ChannelOp.leaveAll, null);
         contacts.announceToFriends(false);
         guildLogout();
-        auto group = context.groups.of(player.guid);
+        auto group = groups.of(player.guid);
         context.leaveWorld(this, leaving);
         // The others see the player offline; a party it left tells them itself (in a cluster, the
         // group here is a mirror that has not heard yet).
@@ -184,7 +184,7 @@ private:
         }
         // The whole match moves together. Combat and recent player moves cannot keep it on the former map host.
         if (battleground_.instance && instanceId_ == battleground_.instance && battlegroundOfMap(player.data.map))
-            if (const owner = context.dungeons.dungeonHost(player.data.map))
+            if (const owner = dungeons.dungeonHost(player.data.map))
                 return owner == env.node ? 0 : owner;
         if (migratedAt != MonoTime.init && env.now() - migratedAt < 10.seconds)
             return 0;
@@ -419,7 +419,7 @@ private:
         writeSessionHandoff(w);
         writeDeathHandoff(w);
         pvp.writePvPHandoff(w);
-        context.remoteSpells.writeReplicaImpacts(player.guid, w);
+        remoteSpells.writeReplicaImpacts(player.guid, w);
         writeChannelAndGroundHandoff(w);
         serialize(w, camera);
         w.put(cast(uint) fishing.length);
@@ -550,10 +550,10 @@ private:
         character.position = movement.position;
         // In a dungeon this node hosts: its copy, if this node knows it (its last host saved it);
         // else the one the player is bound to, or a new one (it logged in there on another node).
-        if (!context.dungeons.instanceable(character.map))
+        if (!dungeons.instanceable(character.map))
             instanceId_ = 0; // not a dungeon: no copy, whatever came along
         else if (context.instanceState(instanceId_) is null)
-            instanceId_ = context.dungeons.instanceFor(guid, character.map);
+            instanceId_ = dungeons.instanceFor(guid, character.map);
         refreshGmAccess();
         player = makePlayer(character, false);
         player.movement = movement;
@@ -569,7 +569,7 @@ private:
         connection.playing = this; // in the world from here on
         context.enterWorldMigrated(this, known);
         corpseArrivingFromHandoff();
-        context.remoteSpells.readReplicaImpacts(player.guid, map.id, map.instanceId, r);
+        remoteSpells.readReplicaImpacts(player.guid, map.id, map.instanceId, r);
         readChannelAndGroundHandoff(r);
         restoreCameraHandoff(r);
         restoreFishingHandoff(r);
@@ -933,7 +933,7 @@ private:
                     inCombat))
             {
                 flushPlayerChanges();
-                if (auto group = context.groups.of(player.guid))
+                if (auto group = groups.of(player.guid))
                     group.updatePlayerOutOfRange(this, GroupUpdate.currentHealth | GroupUpdate.currentPower);
             }
         }
@@ -1141,7 +1141,7 @@ private:
         Position elevator, current;
         float maxSpeed;
         if (!offset.isFinite || abs(offset.x) > 100 || abs(offset.y) > 100 || abs(offset.z) > 100
-            || !context.fleet.elevatorPose(map, move.transportGuid, elevator, maxSpeed))
+            || !fleet.elevatorPose(map, move.transportGuid, elevator, maxSpeed))
         {
             alignedElevator = 0;
             return;
@@ -1186,7 +1186,7 @@ private:
 
         // Group members who do not see the player follow it on their map.
         if (distance2d(groupPositionAt, p) >= env.settings.visibilityRelocationLimit)
-            if (auto group = context.groups.of(player.guid))
+            if (auto group = groups.of(player.guid))
             {
                 groupPositionAt = p;
                 group.updatePlayerOutOfRange(this, GroupUpdate.position);
@@ -1337,7 +1337,7 @@ private:
     void handleResetInstances()
     {
         uint[] reset, busy;
-        context.dungeons.resetDungeonsOf(player.guid, reset, busy);
+        dungeons.resetDungeonsOf(player.guid, reset, busy);
         foreach (mapId; reset)
         {
             ByteWriter w;
@@ -1836,13 +1836,13 @@ private:
             whisper(chat.target, chat.text);
             break;
         case ChatType.CHAT_MSG_PARTY:
-            if (auto group = context.groups.of(player.guid))
+            if (auto group = groups.of(player.guid))
                 group.broadcast(chatPacket(chat.type, language, player.guid, chat.text,
                     player.chatTag), group.subGroupOf(player.guid));
             break;
         case ChatType.CHAT_MSG_RAID:
         case ChatType.CHAT_MSG_RAID_LEADER:
-            auto raid = context.groups.of(player.guid);
+            auto raid = groups.of(player.guid);
             if (raid is null || !raid.isRaid
                 || chat.type == ChatType.CHAT_MSG_RAID_LEADER && !raid.isLeader(player.guid))
                 break;
@@ -1850,7 +1850,7 @@ private:
                 player.chatTag));
             break;
         case ChatType.CHAT_MSG_RAID_WARNING:
-            auto group = context.groups.of(player.guid);
+            auto group = groups.of(player.guid);
             if (group is null)
                 break;
             if (group.isRaid ? !group.isLeader(player.guid) && !group.isAssistant(player.guid)
@@ -1996,7 +1996,7 @@ private:
             player.setFlag(flag, true);
         }
         flushPlayerChanges();
-        if (auto group = context.groups.of(player.guid))
+        if (auto group = groups.of(player.guid))
             group.updatePlayerOutOfRange(this, GroupUpdate.status);
     }
 

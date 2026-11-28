@@ -108,7 +108,7 @@ package:
     @Handles(Opcode.MSG_MINIMAP_PING, WorldState.inWorld)
     void handleMinimapPing(const ClientMinimapPing request)
     {
-        if (auto group = me.context.groups.of(me.player.guid))
+        if (auto group = me.groups.of(me.player.guid))
             group.broadcast(Opcode.MSG_MINIMAP_PING, packetBody(ServerMinimapPing(me.player.guid, request.x, request.y)),
                 -1, me.player.guid);
     }
@@ -120,7 +120,7 @@ package:
             return;
         const result = imported!"dmangos.protocol.packet".packet(ServerRandomRoll(request.minimum, request.maximum,
             uniform!"[]"(request.minimum, request.maximum), me.player.guid));
-        if (auto group = me.context.groups.of(me.player.guid))
+        if (auto group = me.groups.of(me.player.guid))
             group.broadcast(result);
         else
             me.deliver(result);
@@ -130,7 +130,7 @@ package:
     @Handles(Opcode.MSG_RAID_TARGET_UPDATE, WorldState.inWorld)
     void handleRaidTargetUpdate(ref ByteReader reader)
     {
-        auto group = me.context.groups.of(me.player.guid);
+        auto group = me.groups.of(me.player.guid);
         if (group is null)
             return;
         const icon = reader.read!ubyte;
@@ -167,7 +167,7 @@ package:
     @Handles(Opcode.MSG_RAID_READY_CHECK, WorldState.inWorld)
     void handleRaidReadyCheck(ref ByteReader reader)
     {
-        auto group = me.context.groups.of(me.player.guid);
+        auto group = me.groups.of(me.player.guid);
         if (group is null)
             return;
         if (reader.empty)

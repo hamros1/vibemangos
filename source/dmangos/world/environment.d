@@ -563,7 +563,7 @@ final class Surroundings
         ByteWriter state;
         state.put(me.map.id);
         state.put(me.map.instanceId);
-        state.put(me.context.fleet.transportNow());
+        state.put(me.fleet.transportNow());
         writeEnvironmentHandoff(state);
         state.put(fallingAtCheckpoint);
         return state.data;
@@ -576,7 +576,7 @@ final class Surroundings
 
         if (state.empty || state.read!uint != me.map.id || state.read!uint != me.map.instanceId)
             return;
-        const elapsed = cast(uint) max(0, cast(int)(me.context.fleet.transportNow() - state.read!uint));
+        const elapsed = cast(uint) max(0, cast(int)(me.fleet.transportNow() - state.read!uint));
         auto snapshot = deserialize!EnvironmentHandoff(state);
         foreach (ref timer; snapshot.timers)
         {
@@ -913,7 +913,7 @@ final class Surroundings
         const died = damage >= health;
         me.player.values.set!UNIT_FIELD_HEALTH(died ? 0 : health - damage);
         me.flushPlayerChanges();
-        if (auto group = me.context.groups.of(me.player.guid))
+        if (auto group = me.groups.of(me.player.guid))
             group.updatePlayerOutOfRange(me, GroupUpdate.currentHealth);
         if (died)
         {

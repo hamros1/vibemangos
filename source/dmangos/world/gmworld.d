@@ -688,7 +688,7 @@ bool handleKillCommand(Character gm)
         return true;
     }
     gm.gmLog(format!"used kill command on CREATURE %u [%s], sqlid %u%s"(creature.spawn.entry, creature.template_.name,
-        creature.spawn.guid, gm.context.groups.of(gm.player.guid) !is null ? ", in group" : ""));
+        creature.spawn.guid, gm.groups.of(gm.player.guid) !is null ? ", in group" : ""));
     const spell = gm.env.worldData.spells.spell(deathTouch);
     if (spell is null)
         return false;

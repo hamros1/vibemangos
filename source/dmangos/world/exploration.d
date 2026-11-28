@@ -174,7 +174,7 @@ package:
         if (changed)
             me.pvp.pvpAreaChanged(area);
         if (changed)
-            if (auto group = me.context.groups.of(me.player.guid))
+            if (auto group = me.groups.of(me.player.guid))
                 group.updatePlayerOutOfRange(me, GroupUpdate.zone);
     }
 

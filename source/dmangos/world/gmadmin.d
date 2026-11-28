@@ -171,10 +171,10 @@ bool handleScourgeCommand(Character gm, string action = "status")
     {
     case "status":
         gm.systemMessage(format!"Scourge Invasion %s. Zones defended: %s."(
-            gm.context.invasionHere.invasion.running ? "active" : "inactive", gm.context.invasionHere.invasion.victories));
+            gm.invasionHere.invasion.running ? "active" : "inactive", gm.invasionHere.invasion.victories));
         return true;
     case "start", "stop":
-        gm.context.services.call!(InvasionHost.control)(InvasionControl(action == "start"));
+        gm.services.call!(InvasionHost.control)(InvasionControl(action == "start"));
         return true;
     default:
         return false;

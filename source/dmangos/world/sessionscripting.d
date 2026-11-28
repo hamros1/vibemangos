@@ -31,7 +31,7 @@ mixin template SessionScripting()
         scope (exit)
             scriptSpell = outer;
         auto c = SpellContext(scriptHost);
-        context.scripts.raise(handle, c, EffectHit(EntityRef(player.guid), EntityRef(target), cast(ubyte) i, value));
+        scripts.raise(handle, c, EffectHit(EntityRef(player.guid), EntityRef(target), cast(ubyte) i, value));
         return c.consumed;
     }
 
@@ -48,7 +48,7 @@ mixin template SessionScripting()
         scope (exit)
             scriptSpell = outer;
         auto c = SpellContext(scriptHost);
-        context.scripts.raise(handle, c, AuraApplied(EntityRef(player.guid), EntityRef(target), cast(ubyte) i, amount));
+        scripts.raise(handle, c, AuraApplied(EntityRef(player.guid), EntityRef(target), cast(ubyte) i, amount));
     }
 
     /// A periodic effect `i` of this player's aura ticks on `target`: what the tick does, as the
@@ -65,7 +65,7 @@ mixin template SessionScripting()
         scope (exit)
             scriptSpell = outer;
         auto c = SpellContext(scriptHost);
-        context.scripts.raise(handle, c, AuraTicked(EntityRef(player.guid), EntityRef(target), cast(ubyte) i, tick,
+        scripts.raise(handle, c, AuraTicked(EntityRef(player.guid), EntityRef(target), cast(ubyte) i, tick,
             ticks, amount));
         return c.amountChanged ? c.amount : amount;
     }
@@ -88,7 +88,7 @@ mixin template SessionScripting()
         auto c = SpellContext(scriptHost);
         const ticks = aura.maxDuration > 0 ? aura.maxDuration / aura.period[i] : 0;
         const tick = aura.maxDuration > 0 ? (aura.maxDuration - aura.duration) / aura.period[i] : 0;
-        context.scripts.raise(handle, c, AuraTicked(EntityRef(aura.caster), EntityRef(player.guid), cast(ubyte) i,
+        scripts.raise(handle, c, AuraTicked(EntityRef(aura.caster), EntityRef(player.guid), cast(ubyte) i,
             tick, ticks, aura.amount[i]));
         return c.consumed;
     }
@@ -107,7 +107,7 @@ mixin template SessionScripting()
         scope (exit)
             scriptSpell = outer;
         auto c = SpellContext(scriptHost);
-        context.scripts.raise(handle, c, event);
+        scripts.raise(handle, c, event);
         refusal = c.refusal;
         return c.refused;
     }
@@ -124,7 +124,7 @@ mixin template SessionScripting()
     package bool eventScript(ScriptHandle handle, uint event, ulong source, ulong target)
     {
         auto c = EventContext(scriptHost);
-        context.scripts.raise(handle, c, EventStarted(event, EntityRef(source), EntityRef(target)));
+        scripts.raise(handle, c, EventStarted(event, EntityRef(source), EntityRef(target)));
         return c.consumed;
     }
 
@@ -135,7 +135,7 @@ mixin template SessionScripting()
         if (!handle)
             return false;
         auto c = AreaTriggerContext(scriptHost);
-        context.scripts.raise(handle, c, TriggerEntered(EntityRef(player.guid), id, at));
+        scripts.raise(handle, c, TriggerEntered(EntityRef(player.guid), id, at));
         return c.consumed;
     }
 
@@ -216,7 +216,7 @@ mixin template SessionScripting()
 
             if (map is null)
                 return ActionResult.notHere;
-            return context.remoteSpells.placeFusedTrap(map, entry, Position(at.x, at.y, at.z, at.orientation), seconds, fuseMs)
+            return remoteSpells.placeFusedTrap(map, entry, Position(at.x, at.y, at.z, at.orientation), seconds, fuseMs)
                 ? ActionResult.ok : ActionResult.failed;
         }
         ActionResult hostSignalCreature(EntityRef to, uint id, int value) { return this.outer.hostSignalCreature(to, id, value); }
@@ -408,7 +408,7 @@ mixin template SessionScripting()
         if (!handle)
             return false;
         auto c = ItemContext(scriptHost);
-        context.scripts.raise(handle, c, ItemUsed(EntityRef(player.guid), entry, EntityRef(target)));
+        scripts.raise(handle, c, ItemUsed(EntityRef(player.guid), entry, EntityRef(target)));
         return c.consumed;
     }
 

@@ -202,7 +202,7 @@ private:
 
     void corpseArrivingFromHandoff()
     {
-        if (corpse !is null && (!corpse.instanceId || context.dungeons.hostsDungeon(corpse.map)))
+        if (corpse !is null && (!corpse.instanceId || dungeons.hostsDungeon(corpse.map)))
             context.map(corpse.map, corpse.instanceId).addObject(corpse);
     }
 
@@ -235,7 +235,7 @@ private:
         deathTimer = autoReleaseMs;
         player.data.deathExpireTime = nextDeathExpireTime(player.data.deathExpireTime, env.unixTime);
         flushPlayerChanges();
-        if (auto group = context.groups.of(player.guid))
+        if (auto group = groups.of(player.guid))
             group.updatePlayerOutOfRange(this, GroupUpdate.status | GroupUpdate.currentHealth);
     }
 
@@ -645,7 +645,7 @@ private:
         flushPlayerChanges();
         map.refreshVisibility(this); // the spirit healers go
         petsOnArrival();
-        if (auto group = context.groups.of(player.guid))
+        if (auto group = groups.of(player.guid))
             group.updatePlayerOutOfRange(this, GroupUpdate.status | GroupUpdate.currentHealth | GroupUpdate.currentPower);
         info!"%s: '%s' came back to life"(remoteAddress, player.data.name);
     }

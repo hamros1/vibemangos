@@ -533,7 +533,7 @@ mixin template HonorHandlers()
     {
         import dmangos.world.experience : groupXpDistance;
 
-        auto group = context.groups.of(player.guid);
+        auto group = groups.of(player.guid);
         if (group is null)
             return rewardHonorForPlayer(victim, 1);
         typeof(this)[] near;

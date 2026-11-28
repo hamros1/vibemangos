@@ -2247,7 +2247,7 @@ mixin template BattlegroundHandlers()
     {
         if (battleground_.instance == 0 || battlegroundOfMap(player.data.map) == BattlegroundType.none)
             return null;
-        return context.battlegrounds.find(battleground_.instance);
+        return battlegrounds.find(battleground_.instance);
     }
 
     /// Whether the player may join a battleground: no Deserter.
@@ -2267,7 +2267,7 @@ mixin template BattlegroundHandlers()
     /// The battlemaster's list of copies (by the queue, which knows them).
     package void sendBattlegroundList(ulong battlemaster, BattlegroundType type)
     {
-        context.services.call!(BattlegroundQueueHost.list)(BattlegroundList(player.guid, env.node, battlemaster,
+        services.call!(BattlegroundQueueHost.list)(BattlegroundList(player.guid, env.node, battlemaster,
             type, cast(ubyte) player.data.level));
     }
 
@@ -2303,14 +2303,14 @@ mixin template BattlegroundHandlers()
         if (battleground_.instance == 0)
             return;
         bool deserted;
-        if (auto copy = context.battlegrounds.find(battleground_.instance))
+        if (auto copy = battlegrounds.find(battleground_.instance))
         {
             deserted = copy.deserting && !allowsStaff("staff.game_master") && env.settings.battlegroundCastDeserter;
             leaveTeamRaid(copy, battleground_.team);
             copy.removed(player.guid);
         }
         else // its copy runs elsewhere, or is gone: the queue frees the slot all the same
-            context.services.call!(BattlegroundQueueHost.left)(BattlegroundLeft(battleground_.instance, player.guid,
+            services.call!(BattlegroundQueueHost.left)(BattlegroundLeft(battleground_.instance, player.guid,
                 battleground_.team));
         const back = battleground_;
         battleground_ = BattlegroundData.init;
@@ -2353,10 +2353,10 @@ mixin template BattlegroundHandlers()
         // Already in another copy: out of it first (no teleport, no deserter).
         if (battleground_.instance && battleground_.instance != e.instance)
         {
-            if (auto copy = context.battlegrounds.find(battleground_.instance))
+            if (auto copy = battlegrounds.find(battleground_.instance))
                 copy.removed(player.guid);
             else
-                context.services.call!(BattlegroundQueueHost.left)(BattlegroundLeft(battleground_.instance,
+                services.call!(BattlegroundQueueHost.left)(BattlegroundLeft(battleground_.instance,
                     player.guid, battleground_.team));
         }
         BattlegroundData d;
@@ -2399,7 +2399,7 @@ mixin template BattlegroundHandlers()
     {
         if (battleground_.instance != instance)
             return;
-        context.services.call!(BattlegroundQueueHost.left)(BattlegroundLeft(instance, player.guid, battleground_.team));
+        services.call!(BattlegroundQueueHost.left)(BattlegroundLeft(instance, player.guid, battleground_.team));
         battleground_ = BattlegroundData.init;
         saveBattleground();
     }
@@ -2409,9 +2409,9 @@ mixin template BattlegroundHandlers()
     {
         if (battlegroundOfMap(player.data.map) == BattlegroundType.none || battleground_.instance != instanceId_)
             return;
-        if (auto copy = context.battlegrounds.find(battleground_.instance))
+        if (auto copy = battlegrounds.find(battleground_.instance))
         {
-            if (context.battlegrounds.durable)
+            if (battlegrounds.durable)
             {
                 const progress = player.progress(secondsInWorld());
                 env.worldDatabase.saveProgress(progress);
@@ -2432,7 +2432,7 @@ mixin template BattlegroundHandlers()
     {
         import dmangos.world.groupservice : GroupOp;
 
-        if (context.groups.of(player.guid) !is null || player.guid in copy.inTeamRaid)
+        if (groups.of(player.guid) !is null || player.guid in copy.inTeamRaid)
             return;
         const team = battleground_.team;
         const leaderGuid = copy.raidLeaderOf.get(team, 0);
@@ -2469,7 +2469,7 @@ mixin template BattlegroundHandlers()
         if (context.battlegroup !is null || player.guid !in copy.inTeamRaid)
             return;
         copy.inTeamRaid.remove(player.guid);
-        auto group = context.groups.of(player.guid);
+        auto group = groups.of(player.guid);
         if (copy.raidLeaderOf.get(team, 0) == player.guid)
         {
             copy.raidLeaderOf.remove(team);
@@ -2492,7 +2492,7 @@ mixin template BattlegroundHandlers()
      */
     package void battlegroundOnLogin(bool migrated = false)
     {
-        if (battlegroundOfMap(player.data.map) == BattlegroundType.none || !context.dungeons.hostsDungeon(player.data.map))
+        if (battlegroundOfMap(player.data.map) == BattlegroundType.none || !dungeons.hostsDungeon(player.data.map))
             return;
         auto copy = currentBattleground();
         if (copy !is null && (migrated || copy.status != BattlegroundStatus.waitLeave || copy.canRejoinFinalScore()))
@@ -2526,10 +2526,10 @@ mixin template BattlegroundHandlers()
             copy.removed(player.guid);
         }
         else if (back.instance)
-            context.services.call!(BattlegroundQueueHost.left)(BattlegroundLeft(back.instance, player.guid, back.team));
+            services.call!(BattlegroundQueueHost.left)(BattlegroundLeft(back.instance, player.guid, back.team));
         battleground_ = BattlegroundData.init;
         saveBattleground();
-        context.services.call!(BattlegroundQueueHost.status)(BattlegroundPlayer(player.guid, env.node));
+        services.call!(BattlegroundQueueHost.status)(BattlegroundPlayer(player.guid, env.node));
         returnFromBattleground(back);
     }
 
@@ -2773,7 +2773,7 @@ mixin template BattlegroundHandlers()
     {
         if (auto copy = currentBattleground())
             return copy.graveyardTeams;
-        return context.worldPvp.graveyardTeams;
+        return worldPvp.graveyardTeams;
     }
 
     /// `SMSG_AREA_SPIRIT_HEALER_TIME`: when spirit guide `guide`'s next pulse is.
@@ -2824,7 +2824,7 @@ mixin template BattlegroundHandlers()
         if (copy is null)
         {
             auto states = context.warEffortHere.warEffortWorldStates(zone) ~ worldPvpStates(zone);
-            if (context.invasionHere.invasion.running) states ~= context.invasionHere.invasion.worldStates();
+            if (invasionHere.invasion.running) states ~= invasionHere.invasion.worldStates();
             w.put(cast(ushort) states.length);
             foreach (s; states)
             {
@@ -2855,7 +2855,7 @@ mixin template BattlegroundHandlers()
     {
         import dmangos.world.clientdata : Team;
 
-        auto group = context.groups.of(player.guid);
+        auto group = groups.of(player.guid);
         if (group is null)
             return;
         const t = type in env.worldData.battlegroundTemplates;
@@ -2902,7 +2902,7 @@ mixin template BattlegroundHandlers()
             guids ~= slot.guid;
             nodes ~= node;
         }
-        context.services.call!(BattlegroundQueueHost.joinGroup)(BattlegroundGroupJoin(guids, nodes, battlegroundTeam(),
+        services.call!(BattlegroundQueueHost.joinGroup)(BattlegroundGroupJoin(guids, nodes, battlegroundTeam(),
             cast(ubyte) player.data.level, type, desired), (BattlegroundJoinResult r) {
                 enum ubyte alreadyQueued = 6, noSlot = 8;
                 if (player is null)
@@ -2917,7 +2917,7 @@ mixin template BattlegroundHandlers()
     /// Logging out: the queues left, a copy it is in keeps it a while.
     package void battlegroundLoggedOut()
     {
-        context.services.call!(BattlegroundQueueHost.logout)(BattlegroundPlayer(player.guid, env.node));
+        services.call!(BattlegroundQueueHost.logout)(BattlegroundPlayer(player.guid, env.node));
         if (auto copy = currentBattleground())
             copy.loggedOut(player.guid);
     }
@@ -2963,7 +2963,7 @@ private:
             return joinBattlegroundAsGroup(type, desired);
         if (!mayJoinBattleground())
             return sendGroupJoinedBattleground(joinedDeserter);
-        context.services.call!(BattlegroundQueueHost.join)(BattlegroundJoin(player.guid, env.node,
+        services.call!(BattlegroundQueueHost.join)(BattlegroundJoin(player.guid, env.node,
             battlegroundTeam(), cast(ubyte) player.data.level, type, desired));
     }
 
@@ -2982,7 +2982,7 @@ private:
             enter = false;
         }
         const asked = player.guid;
-        context.services.call!(BattlegroundQueueHost.port)(BattlegroundPort(player.guid, env.node, type, enter),
+        services.call!(BattlegroundQueueHost.port)(BattlegroundPort(player.guid, env.node, type, enter),
             (BattlegroundEntry e) {
                 if (player is null || player.guid != asked || state_ != WorldState.inWorld || !e.enter)
                     return;
@@ -3001,7 +3001,7 @@ package:
     /// Rebind the queue's delivery route after the gateway reloads this character.
     void refreshBattlegroundQueue()
     {
-        context.services.call!(BattlegroundQueueHost.status)(BattlegroundPlayer(player.guid, env.node));
+        services.call!(BattlegroundQueueHost.status)(BattlegroundPlayer(player.guid, env.node));
     }
 
 private:

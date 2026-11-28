@@ -33,7 +33,7 @@ private:
             levelRewardLetter(level);
         flushPlayerChanges();
         petOwnerLevelChanged();
-        if (auto group = context.groups.of(player.guid))
+        if (auto group = groups.of(player.guid))
             group.updatePlayerOutOfRange(this, GroupUpdate.level | GroupUpdate.currentHealth | GroupUpdate.maxHealth
                 | GroupUpdate.powerType);
     }

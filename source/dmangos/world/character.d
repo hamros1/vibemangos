@@ -154,6 +154,17 @@ final class Character : OnlinePlayer, Looter
         /// What the player runs on (docs/ARCHITECTURE.md, "Dependencies"): its handlers read the data, settings,
         /// time and database through it, not through the whole `context`.
         imported!"dmangos.world.worldenvironment".WorldEnvironment env;
+        imported!"dmangos.world.group".Groups groups; /// the world context's, given at construction
+        imported!"dmangos.world.remotespells".RemoteSpells remoteSpells; /// the world context's, given at construction
+        imported!"dmangos.world.dungeons".Dungeons dungeons; /// the world context's, given at construction
+        imported!"dmangos.cluster.services".ServiceHost services; /// the world context's, given at construction
+        imported!"dmangos.world.ships".Ships fleet; /// the world context's, given at construction
+        imported!"dmangos.world.battleground".Battlegrounds battlegrounds; /// the world context's, given at construction
+        imported!"dmangos.world.creaturedeath".DeadCreatures deadCreatures; /// the world context's, given at construction
+        imported!"dmangos.world.grouprelay".GroupRelay groupRelay; /// the world context's, given at construction
+        imported!"dmangos.script.registry".ScriptRuntime scripts; /// the world context's, given at construction
+        imported!"dmangos.world.worldpvp".WorldPvpFollower worldPvp; /// the world context's, given at construction
+        imported!"dmangos.world.scourge".InvasionFollower invasionHere; /// the world context's, given at construction
         MonoTime migratedAt;     // when the player last moved between nodes
         Player player;           // while in the world
         MonoTime enteredWorld;
@@ -201,14 +212,25 @@ final class Character : OnlinePlayer, Looter
         this.connection = connection;
         this.context = context;
         this.env = context;
+        this.groups = context.groups;
+        this.remoteSpells = context.remoteSpells;
+        this.dungeons = context.dungeons;
+        this.services = context.services;
+        this.fleet = context.fleet;
+        this.battlegrounds = context.battlegrounds;
+        this.deadCreatures = context.deadCreatures;
+        this.groupRelay = context.groupRelay;
+        this.scripts = context.scripts;
+        this.worldPvp = context.worldPvp;
+        this.invasionHere = context.invasionHere;
         taxi = new Taxi(this, context, &context.npcFor);
         durability = new Durability(this);
         rituals = new Rituals(this);
-        pvp = new PvP(this, context, context.groups);
+        pvp = new PvP(this, context, groups);
         mounting = new Mounting(this, context);
         crowdControl = new CrowdControl(this, context);
         guardians = new Guardians(this, context, &context.summonCreature, &context.setCreatureLevel);
-        homebind = new Homebind(this, context, context.groups, context.dungeons);
+        homebind = new Homebind(this, context, groups, dungeons);
         professions = new Professions(this, context);
         enchanting = new Enchanting(this, context);
         contacts = new Contacts(this);
@@ -360,7 +382,7 @@ final class Character : OnlinePlayer, Looter
     /// 0 for a stranger, 1 for a group member, or the substituted faction plus 2.
     uint appearanceKind(const Inhabitant viewer) const
     {
-        if (!context.groups.sameGroup(player.guid, viewer.character.guid))
+        if (!groups.sameGroup(player.guid, viewer.character.guid))
             return 0;
         const faction = context.groupViewerFaction(player.guid, player.values, viewer.character);
         return faction ? faction + 2 : 1;
@@ -858,7 +880,7 @@ final class Character : OnlinePlayer, Looter
         // Each way only where the client has the other (a ghost may see the living that do not see it).
         Viewer viewOf(const Inhabitant other)
         {
-            return context.groups.sameGroup(player.guid, other.character.guid) ? Viewer.groupMate : Viewer.stranger;
+            return groups.sameGroup(player.guid, other.character.guid) ? Viewer.groupMate : Viewer.stranger;
         }
         foreach (watcher; map.watchers(this))
             deliverUpdate(watcher, player.groupView(viewOf(watcher),
@@ -885,7 +907,7 @@ private:
     /// The group leader flag, set if the player leads its group.
     void updateLeaderFlag()
     {
-        auto group = context.groups.of(player.guid);
+        auto group = groups.of(player.guid);
         player.setFlag(PlayerFlags.groupLeader, group !is null && group.isLeader(player.guid));
         flushPlayerChanges();
     }
@@ -907,7 +929,7 @@ private:
         bool[Viewer.max + 1] isBuilt;
         if (!transferring)
             map.forEachWatcher(this, (Inhabitant watcher) {
-            const view = context.groups.sameGroup(player.guid, watcher.character.guid) ? Viewer.groupMate
+            const view = groups.sameGroup(player.guid, watcher.character.guid) ? Viewer.groupMate
                 : Viewer.stranger;
             if (!isBuilt[view])
             {

@@ -1590,7 +1590,7 @@ mixin template PetHandlers()
         ByteWriter state;
         state.put(map.id);
         state.put(map.instanceId);
-        state.put(context.fleet.transportNow());
+        state.put(fleet.transportNow());
         const now = env.now();
         const countAt = state.length;
         state.put(0u);
@@ -1671,7 +1671,7 @@ mixin template PetHandlers()
         const ground = player.alive && persistentAreas.length ? groundRecoveryState() : null;
         const environmentState = player.alive ? surroundings.environmentRecoveryState() : null;
         const encounterAuras = player.alive ? encounterAuraRecoveryState() : null;
-        const casting = player.alive && (generic.active || pendingHits.length || context.remoteSpells.replicaImpactCount(player.guid)
+        const casting = player.alive && (generic.active || pendingHits.length || remoteSpells.replicaImpactCount(player.guid)
             || activeRecoveryChannelAura() !is null || rituals.ritualChannelOwner || cameraChannel())
             ? castRecoveryState() : null;
         const active = summons.length || fishing.length || ground.length || casting.length || environmentState.length
@@ -1794,7 +1794,7 @@ mixin template PetHandlers()
 
         if (state.empty || state.read!uint != map.id || state.read!uint != map.instanceId)
             return;
-        const elapsed = cast(int)(context.fleet.transportNow() - state.read!uint);
+        const elapsed = cast(int)(fleet.transportNow() - state.read!uint);
         const now = env.now();
         const then = now - (elapsed > 0 ? elapsed : 0).msecs;
         foreach (_; 0 .. state.read!uint)
@@ -2259,7 +2259,7 @@ mixin template PetHandlers()
         const enchantment = cast(uint) spell.miscValue[effect];
         if (near(player.position))
             enchanting.enchantWeaponFromTotem(enchantment, ms);
-        auto group = context.groups.of(player.guid);
+        auto group = groups.of(player.guid);
         if (group is null)
             return;
         foreach (ref member; group.members)
@@ -2277,7 +2277,7 @@ mixin template PetHandlers()
                     if (near(mirror.position))
                     {
                         const pulse = TotemWeaponEnchant(totem.guid, player.guid, member.guid,
-                            group.id, aura, map.id, map.instanceId, context.fleet.transportNow() + ms,
+                            group.id, aura, map.id, map.instanceId, fleet.transportNow() + ms,
                             cast(ubyte) auraEffect, cast(ubyte) effect);
                         context.sendTotemWeaponEnchant(mirror.owner, pulse);
                     }
