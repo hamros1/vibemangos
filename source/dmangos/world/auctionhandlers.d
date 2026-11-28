@@ -19,12 +19,26 @@ final class Auctioneer
     import dmangos.world.character : Character;
     import dmangos.world.session : Handles, WorldState;
 
+    import dmangos.world.worldenvironment : WorldEnvironment;
+
     private Character me;
 
+    private WorldEnvironment env;
+
+    private imported!"dmangos.world.postoffice".PostOffice postOffice;
+
+    private imported!"dmangos.world.group".GroupDirectory directory;
+
+    private uint delegate() nextMailId;
+
     ///
-    this(Character me)
+    this(Character me, WorldEnvironment env, imported!"dmangos.world.postoffice".PostOffice postOffice, imported!"dmangos.world.group".GroupDirectory directory, uint delegate() nextMailId)
     {
         this.me = me;
+        this.env = env;
+        this.postOffice = postOffice;
+        this.directory = directory;
+        this.nextMailId = nextMailId;
     }
 
     import dmangos.world.money : Copper;
@@ -46,12 +60,12 @@ final class Auctioneer
             return null;
         const factionTemplate = npc.npcValues.get!UNIT_FIELD_FACTIONTEMPLATE;
         uint houseId = 1;
-        if (!me.context.config.allowTwoSideInteractionAuction)
+        if (!env.settings.allowTwoSideInteractionAuction)
         {
-            const t = me.context.client.factionTemplates.lookup(factionTemplate);
+            const t = env.clientData.factionTemplates.lookup(factionTemplate);
             houseId = auctionHouseFor(factionTemplate, t is null ? 0 : t.groupMask);
         }
-        return me.context.postOffice.auctionHouse(houseId);
+        return postOffice.auctionHouse(houseId);
     }
 
     /// Tells the client how an auction command went (`SMSG_AUCTION_COMMAND_RESULT`).
@@ -117,11 +131,11 @@ final class Auctioneer
         auto item = me.trading.itemByGuid(itemGuid);
         if (item is null || !me.trading.canBeTraded(item))
             return sendAuctionResult(0, AuctionAction.started, AuctionError.inventory, InventoryResult.itemNotFound);
-        const proto = item.entry in me.context.data.items;
+        const proto = item.entry in env.worldData.items;
         if (proto is null || (proto.flags & itemFlagConjured) || item.values[ITEM_FIELD_DURATION])
             return sendAuctionResult(0, AuctionAction.started, AuctionError.inventory, InventoryResult.itemNotFound);
         const deposit = Copper(auctionDeposit(*house, seconds, proto.details.sellPrice, item.count,
-            me.context.config.auctionRates));
+            env.settings.auctionRates));
         if (!me.player.canAfford(deposit))
             return sendAuctionResult(0, AuctionAction.started, AuctionError.notEnoughMoney);
 
@@ -129,7 +143,7 @@ final class Auctioneer
         me.player.pay(deposit);
         auto record = item.record;
         AuctionRecord a;
-        a.id = me.context.nextMailId();
+        a.id = nextMailId();
         a.houseId = house.houseId;
         a.itemGuid = record.guid;
         a.itemEntry = record.entry;
@@ -138,13 +152,13 @@ final class Auctioneer
         a.owner = me.player.data.guid;
         a.startBid = bid;
         a.buyout = buyout;
-        a.expireTime = me.context.unixTime + auctionDuration(seconds, me.context.config.auctionRates);
+        a.expireTime = env.unixTime + auctionDuration(seconds, env.settings.auctionRates);
         a.deposit = deposit.amount; // the row keeps the plain number
         me.player.inventory.destroy(item.bagSlot, item.slot);
         me.flushInventory(true);
         record.bag = 0;
-        me.context.database.saveLooseItem(record, me.player.data.guid);
-        me.context.database.insertAuction(a);
+        env.worldDatabase.saveLooseItem(record, me.player.data.guid);
+        env.worldDatabase.insertAuction(a);
         sendAuctionResult(a.id, AuctionAction.started, AuctionError.ok);
         info!"%s: '%s' put up %s x%s for auction %s (%s to %s, deposit %s)"(me.remoteAddress, me.player.data.name,
             a.itemEntry, a.itemCount, a.id, bid, buyout, deposit);
@@ -161,12 +175,12 @@ final class Auctioneer
         const house = auctionHouseOf(auctioneer);
         if (house is null)
             return;
-        auto found = me.context.database.auctionById(id);
+        auto found = env.worldDatabase.auctionById(id);
         if (found.isNull || found.get.houseId != house.houseId || found.get.owner == me.player.data.guid)
             return sendAuctionResult(0, AuctionAction.bidPlaced, AuctionError.bidOwn);
         const a = found.get;
         // Not on an auction of another character of this account.
-        if (me.context.database.characterRaceAccount(a.owner)[1] == me.account.id)
+        if (env.worldDatabase.characterRaceAccount(a.owner)[1] == me.account.id)
             return sendAuctionResult(0, AuctionAction.bidPlaced, AuctionError.bidOwn);
         if (price <= a.bid)
             return sendAuctionResult(a.id, AuctionAction.bidPlaced, AuctionError.higherBid, 0, &a);
@@ -183,11 +197,11 @@ final class Auctioneer
             return;
         const buyout = a.buyout && price >= a.buyout;
         // The table decides: the bid is placed only if the auction is still as it was seen.
-        const placed = buyout ? me.context.database.deleteAuction(a.id, a.bid)
-            : me.context.database.bidOnAuction(a.id, a.bidder, a.bid, me.player.data.guid, price);
+        const placed = buyout ? env.worldDatabase.deleteAuction(a.id, a.bid)
+            : env.worldDatabase.bidOnAuction(a.id, a.bidder, a.bid, me.player.data.guid, price);
         if (!placed)
         {
-            auto now = me.context.database.auctionById(id);
+            auto now = env.worldDatabase.auctionById(id);
             if (now.isNull)
                 return sendAuctionResult(0, AuctionAction.bidPlaced, AuctionError.database);
             return sendAuctionResult(id, AuctionAction.bidPlaced, AuctionError.higherBid, 0, &now.get());
@@ -195,18 +209,18 @@ final class Auctioneer
         me.player.pay(pays);
         me.flushPlayerChanges();
         if (a.bidder && !ownBid)
-            me.context.postOffice.auctionOutbid(a); // the old bidder's money back
+            postOffice.auctionOutbid(a); // the old bidder's money back
         AuctionRecord after = a;
         after.bidder = me.player.data.guid;
         after.bid = price;
         sendAuctionResult(a.id, AuctionAction.bidPlaced, AuctionError.ok, 0, &after);
         if (buyout)
         {
-            me.context.postOffice.auctionSold(after);
+            postOffice.auctionSold(after);
             info!"%s: '%s' bought out auction %s for %s"(me.remoteAddress, me.player.data.name, a.id, price);
         }
         else
-            me.context.deliverTo(a.owner, Opcode.SMSG_AUCTION_OWNER_NOTIFICATION, ownerNotification(after, false));
+            directory.deliverTo(a.owner, Opcode.SMSG_AUCTION_OWNER_NOTIFICATION, ownerNotification(after, false));
     }
 
     /// The seller takes an auction back; the item comes by mail.
@@ -217,24 +231,24 @@ final class Auctioneer
         const house = auctionHouseOf(auctioneer);
         if (house is null)
             return;
-        auto found = me.context.database.auctionById(id);
+        auto found = env.worldDatabase.auctionById(id);
         if (found.isNull || found.get.owner != me.player.data.guid)
             return sendAuctionResult(0, AuctionAction.removed, AuctionError.database);
         const a = found.get;
-        const cut = Copper(a.bid ? a.cut(*house, me.context.config.rateAuctionCut) : 0);
+        const cut = Copper(a.bid ? a.cut(*house, env.settings.rateAuctionCut) : 0);
         if (!me.player.canAfford(cut))
             return;
-        if (!me.context.database.deleteAuction(a.id, a.bid))
+        if (!env.worldDatabase.deleteAuction(a.id, a.bid))
             return sendAuctionResult(0, AuctionAction.removed, AuctionError.database); // bid on meanwhile
         if (a.bidder)
         {
             // The bidder is told, and gets the bid back by mail.
-            me.context.deliverTo(a.bidder, Opcode.SMSG_AUCTION_REMOVED_NOTIFICATION, removedNotification(a));
-            me.context.postOffice.auctionMail(a.bidder, a, AuctionMail.cancelledToBidder, a.bid, false);
+            directory.deliverTo(a.bidder, Opcode.SMSG_AUCTION_REMOVED_NOTIFICATION, removedNotification(a));
+            postOffice.auctionMail(a.bidder, a, AuctionMail.cancelledToBidder, a.bid, false);
         }
         me.player.pay(cut);
         me.flushPlayerChanges();
-        me.context.postOffice.auctionMail(me.player.data.guid, a, AuctionMail.cancelled, 0, true);
+        postOffice.auctionMail(me.player.data.guid, a, AuctionMail.cancelled, 0, true);
         sendAuctionResult(a.id, AuctionAction.removed, AuctionError.ok);
     }
 
@@ -243,7 +257,7 @@ final class Auctioneer
     {
         ByteWriter lines;
         uint count;
-        const now = me.context.unixTime;
+        const now = env.unixTime;
         foreach (i, ref a; auctions)
             if (i >= listFrom && count < auctionPageSize)
             {
@@ -266,7 +280,7 @@ final class Auctioneer
         if (house is null)
             return;
         AuctionRecord[] mine;
-        foreach (ref a; me.context.database.loadAuctions(house.houseId))
+        foreach (ref a; env.worldDatabase.loadAuctions(house.houseId))
             if (a.owner == me.player.data.guid)
                 mine ~= a;
         sendAuctionList(Opcode.SMSG_AUCTION_OWNER_LIST_RESULT, mine, listFrom);
@@ -289,7 +303,7 @@ final class Auctioneer
         if (house is null)
             return;
         AuctionRecord[] wanted, mine;
-        foreach (ref a; me.context.database.loadAuctions(house.houseId))
+        foreach (ref a; env.worldDatabase.loadAuctions(house.houseId))
         {
             if (outbid.canFind(a.id))
                 wanted ~= a;
@@ -299,7 +313,7 @@ final class Auctioneer
         // After the outbid ones: all of those are shown, then the page of bids.
         ByteWriter lines;
         uint count;
-        const now = me.context.unixTime;
+        const now = env.unixTime;
         foreach (ref a; wanted)
         {
             a.write(lines, now);
@@ -337,9 +351,9 @@ final class Auctioneer
         if (house is null)
             return;
         AuctionRecord[] found;
-        foreach (ref a; me.context.database.loadAuctions(house.houseId))
+        foreach (ref a; env.worldDatabase.loadAuctions(house.houseId))
         {
-            const proto = a.itemEntry in me.context.data.items;
+            const proto = a.itemEntry in env.worldData.items;
             if (proto is null)
                 continue;
             if (itemClass != any && proto.itemClass != itemClass)

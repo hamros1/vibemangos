@@ -20,6 +20,9 @@
  */
 module dmangos.world.guardians;
 
+import dmangos.world.creature : Creature, TempSpawnType;
+import dmangos.world.map : Map;
+import dmangos.world.movement : Position;
 /// `UNIT_BYTE2_FLAG_SUPPORTABLE | UNIT_BYTE2_FLAG_UNK5`: a guardian's misc flags (healable, its debuffs as a pet's).
 enum ubyte guardianMiscFlags = 0x08 | 0x20;
 
@@ -63,17 +66,32 @@ unittest
 }
 
 /// See the module documentation.
+/// A creature summoned for its summoner (`WorldContext.summonCreature`), and one's level set (`setCreatureLevel`).
+private alias Summoner = Creature delegate(Map, uint, Position, TempSpawnType, uint, ulong);
+private alias LevelSetter = void delegate(Creature, uint); /// ditto
+
 final class Guardians
 {
     import dmangos.world.character : Character;
     import dmangos.world.session : Handles, WorldState;
 
+    import dmangos.world.worldenvironment : WorldEnvironment;
+
     private Character me;
 
+    private WorldEnvironment env;
+
+    private Summoner summonCreature;
+
+    private LevelSetter setCreatureLevel;
+
     ///
-    this(Character me)
+    this(Character me, WorldEnvironment env, Summoner summonCreature, LevelSetter setCreatureLevel)
     {
         this.me = me;
+        this.env = env;
+        this.summonCreature = summonCreature;
+        this.setCreatureLevel = setCreatureLevel;
     }
 
     import std.math : cos, sin, sqrt;
@@ -111,7 +129,7 @@ final class Guardians
         import dmangos.world.defines : InventoryType;
 
         const entry = cast(uint) spell.miscValue[i];
-        const t = entry in me.context.data.creatureTemplates;
+        const t = entry in env.worldData.creatureTemplates;
         if (t is null || (summonOne && me.ownPet !is null))
             return;
         // Cast again: the ones of its entry go, and unless it may summon anew, that is all.
@@ -131,15 +149,15 @@ final class Guardians
         if (!summonOne)
         {
             enum uint skillEngineering = 202;
-            const item = castItemEntry ? castItemEntry in me.context.data.items : null;
+            const item = castItemEntry ? castItemEntry in env.worldData.items : null;
             const trinket = item !is null && item.requiredSkill == skillEngineering
                 && item.inventoryType == InventoryType.trinket;
             level = guardianLevel(me.player.data.level, t.minLevel, t.maxLevel, trinket,
                 trinket ? me.player.skillRank(skillEngineering) : 0);
         }
-        const ms = me.modDuration(spell, duration(*spell, me.context.client, me.player.data.level));
+        const ms = me.modDuration(spell, duration(*spell, env.clientData, me.player.data.level));
         const count = summonOne ? 1 : value > 0 ? value : 1;
-        const spread = radius(*spell, i, me.context.client);
+        const spread = radius(*spell, i, env.clientData);
         foreach (n; 0 .. count)
             makeGuardian(spell, entry, guardianSpot(targets, n, spread), level, ms);
         me.checkpointSummons(true);
@@ -188,16 +206,16 @@ final class Guardians
     /// One guardian of `entry` at `at`, for `ms` (0: until it dies).
     private bool makeGuardian(const(SpellInfo)* spell, uint entry, Position at, uint level, int ms)
     {
-        auto g = me.context.summonCreature(me.map, entry, at, ms > 0 ? TempSpawnType.timedOrCorpse : TempSpawnType.corpse,
+        auto g = summonCreature(me.map, entry, at, ms > 0 ? TempSpawnType.timedOrCorpse : TempSpawnType.corpse,
             ms > 0 ? ms : 0, me.player.guid);
         if (g is null)
             return false;
         if (level != g.values.get!UNIT_FIELD_LEVEL)
-            me.context.setCreatureLevel(g, level);
+            setCreatureLevel(g, level);
         ref v = g.values;
         const faction = me.player.values.get!UNIT_FIELD_FACTIONTEMPLATE;
         v.set!UNIT_FIELD_FACTIONTEMPLATE(faction);
-        g.factionTemplate = me.context.client.factionTemplates.lookup(faction);
+        g.factionTemplate = env.clientData.factionTemplates.lookup(faction);
         enum uint copied = UnitFlags.playerControlled | UnitFlags.pvp | UnitFlags.immuneToPlayer | UnitFlags.immuneToNpc;
         v.set!UNIT_FIELD_FLAGS(g.template_.unitFlags | (me.player.values.get!UNIT_FIELD_FLAGS & copied));
         v.set!UNIT_NPC_FLAGS(g.template_.npcFlags);
@@ -252,7 +270,7 @@ final class Guardians
                 continue;
             auto foe = g.ai.combatTarget(me.map, enemy);
             if (foe.alive && (foe.replica is null
-                || canAttack(g.ai.relatingOf, foe.combatRelations(me.context.client), me.context.client)))
+                || canAttack(g.ai.relatingOf, foe.combatRelations(env.clientData), env.clientData)))
                 g.ai.attackedBy(foe, me.map); // out of a fight: it starts one (`AttackStart`)
         }
     }

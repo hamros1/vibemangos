@@ -2,14 +2,13 @@
 world/alterac.d 6
 world/alteracair.d 11
 world/alteracassaults.d 6
-world/auctionhandlers.d 30
 world/aurahandlers.d 30
 world/battleground.d 190
 world/bgqueue.d 9
 world/caster.d 1
 world/channelhandlers.d 2
 world/channelservice.d 16
-world/character.d 26
+world/character.d 31
 world/charscreen.d 74
 world/classspells.d 30
 world/clusterbridge.d 79
@@ -44,7 +43,6 @@ world/gmwaypoint.d 9
 world/gmworld.d 35
 world/grouphandlers.d 13
 world/groupservice.d 50
-world/guardians.d 9
 world/guildhandlers.d 89
 world/honor.d 10
 world/honorweek.d 6
@@ -71,7 +69,6 @@ world/spelldamage.d 1
 world/spelleffects.d 23
 world/spellhandlers.d 199
 world/spellsummons.d 16
-world/taxihandlers.d 21
 world/teleport.d 46
 world/unit.d 1
 world/wareffort.d 1

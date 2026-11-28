@@ -191,13 +191,13 @@ final class Character : OnlinePlayer, Looter
     {
         this.connection = connection;
         this.context = context;
-        taxi = new Taxi(this);
+        taxi = new Taxi(this, context, &context.npcFor);
         durability = new Durability(this);
         rituals = new Rituals(this);
         pvp = new PvP(this, context, context.groups);
         mounting = new Mounting(this, context);
         crowdControl = new CrowdControl(this, context);
-        guardians = new Guardians(this);
+        guardians = new Guardians(this, context, &context.summonCreature, &context.setCreatureLevel);
         homebind = new Homebind(this, context, context.groups, context.dungeons);
         professions = new Professions(this, context);
         enchanting = new Enchanting(this, context);
@@ -207,7 +207,7 @@ final class Character : OnlinePlayer, Looter
         trading = new Trading(this, context, context);
         talents = new Talents(this, context);
         reputations = new Reputations(this, context);
-        auctioneer = new Auctioneer(this);
+        auctioneer = new Auctioneer(this, context, context.postOffice, context, &context.nextMailId);
         mailbox = new Mailbox(this, context, context.postOffice, &context.nextMailId);
     }
 
