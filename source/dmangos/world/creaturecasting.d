@@ -2193,7 +2193,7 @@ mixin template CreatureCasting()
     /// victim it already has would not start it again.
     void scriptMelee(bool on)
     {
-        import dmangos.world.combat : attackStart;
+        import dmangos.protocol.combat : attackStartPacket;
         import dmangos.world.opcodes : Opcode;
 
         meleeEnabled = on;
@@ -2202,7 +2202,7 @@ mixin template CreatureCasting()
         else if (inCombat_ && victim && !meleeAttacking && world_ !is null)
         {
             meleeAttacking = true;
-            world_.sendToObservers(me.guid, Opcode.SMSG_ATTACKSTART, attackStart(me.guid, victim));
+            world_.sendToObservers(me.guid, attackStartPacket(me.guid, victim));
         }
     }
 

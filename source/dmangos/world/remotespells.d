@@ -6,6 +6,7 @@
  */
 module dmangos.world.remotespells;
 
+import dmangos.protocol.combat : attackerStateUpdate, damageShieldLog;
 import dmangos.bytes : ByteReader, ByteWriter;
 import core.time : Duration, minutes, MonoTime, msecs, seconds;
 import dmangos.world.creature : Creature, CreatureParts, CreatureSpawn, CreatureTemplate, Npc, NpcStandIn, TempSpawn, TempSpawnType, VirtualItem;
@@ -704,8 +705,8 @@ final class RemoteSpells
     void creatureSwingArrived(ushort peer, const ref CreatureSwing request)
     {
         import std.math : isFinite;
-        import dmangos.world.combat : attackerStateUpdate, AttackType, calculateMeleeDamage, creatureSwingInReach,
-            HitInfo;
+        import dmangos.world.combat : AttackType, calculateMeleeDamage, creatureSwingInReach, HitInfo;
+        import dmangos.protocol.combat : attackerStateUpdate;
         import dmangos.world.creaturecasting : creatureWeaponSpellDamage, nextWeaponSwingEffect, weaponSpellMiss;
         import dmangos.world.defines : UnitFlags;
         import dmangos.world.honor : HonorVictim;
@@ -787,9 +788,9 @@ final class RemoteSpells
                 hit.hitInfo |= HitInfo.absorb;
             const packet = attackerStateUpdate(hit);
             if (victim.kind == UnitKind.player)
-                map_.sendToWatchers(victim.session, Opcode.SMSG_ATTACKERSTATEUPDATE, packet, true);
+                map_.sendToWatchers(victim.session, packet, true);
             else
-                map_.sendToObservers(request.target, Opcode.SMSG_ATTACKERSTATEUPDATE, packet);
+                map_.sendToObservers(request.target, packet);
             blow = Blow.swing(hit);
             blow.retaliate = (uint damage, uint school, uint procSpell, float threatFactor) {
                 retaliation ~= SwingRetaliation(damage, school, procSpell, threatFactor);
@@ -896,14 +897,7 @@ final class RemoteSpells
                 map_.sendToObservers(reply.attacker, nonMeleeDamageLog(reply.attacker, reply.target, hit.spell, hit.damage, hit.school,
                         0, 0, false, 0, false));
             else
-            {
-                ByteWriter log;
-                log.put(reply.target);
-                log.put(reply.attacker);
-                log.put(hit.damage);
-                log.put(hit.school);
-                map_.sendToObservers(reply.attacker, Opcode.SMSG_SPELLDAMAGESHIELD, log.data);
-            }
+                map_.sendToObservers(reply.attacker, damageShieldLog(reply.target, reply.attacker, hit.damage, hit.school));
             auto blow = Blow.spell(hit.spell ? hit.school : 0); // Thorns uses the same damage path as on one node.
             if (highGuidOf(reply.target) == HighGuid.player)
                 blow.remotePlayer = reply.target;

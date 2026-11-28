@@ -9,6 +9,7 @@
  */
 module dmangos.world.creatureai;
 
+import dmangos.protocol.combat : attackStartPacket, attackStopPacket, attackerStateUpdate;
 import dmangos.world.map : Map;
 
 /// What a creature's linked creatures react to (`Map.linked`).
@@ -17,7 +18,6 @@ enum LinkEvent : ubyte { aggro, evade, despawn }
 import std.math : atan2, cos, sin, sqrt;
 
 import dmangos.world.combat;
-alias attackStartPacket = dmangos.world.combat.attackStart;
 import dmangos.world.creature : Creature, VirtualItem;
 import dmangos.world.gameobject : GameObject;
 import dmangos.world.defines : UnitFlags;
@@ -401,7 +401,7 @@ final class CreatureAI : Scripted, CreatureHost, ScourgeCampHost
         remoteThreat = null;
         // Its swing stops, as everyone watching is told (CMaNGOS's `CombatStop` for the dead).
         if (meleeAttacking && world !is null)
-            world.sendToObservers(me.guid, Opcode.SMSG_ATTACKSTOP, attackStop(me.guid, victim, true));
+            world.sendToObservers(me.guid, attackStopPacket(me.guid, victim, true));
         victim = 0;
         meleeAttacking = false;
         inCombat_ = evadingHome = false;
@@ -769,7 +769,7 @@ private:
         if (!meleeAttacking)
         {
             meleeAttacking = true;
-            world.sendToObservers(me.guid, Opcode.SMSG_ATTACKSTART, attackStartPacket(me.guid, guid));
+            world.sendToObservers(me.guid, attackStartPacket(me.guid, guid));
         }
         import dmangos.bytes : ByteWriter;
 
@@ -971,7 +971,7 @@ private:
         if (meleeAttacking)
         {
             meleeAttacking = false;
-            world.sendToObservers(me.guid, Opcode.SMSG_ATTACKSTOP, attackStop(me.guid, victim, !me.alive));
+            world.sendToObservers(me.guid, attackStopPacket(me.guid, victim, !me.alive));
         }
     }
 
@@ -1528,7 +1528,7 @@ private:
         auto d = calculateMeleeDamage(self, other, hand, world.random);
         if ((d.absorbed = target.absorb(d.school, d.damage)) != 0)
             d.hitInfo |= HitInfo.absorb;
-        world.sendToObservers(me.guid, Opcode.SMSG_ATTACKERSTATEUPDATE, attackerStateUpdate(d));
+        world.sendToObservers(me.guid, attackerStateUpdate(d));
         if (d.damage)
             triggerCombatTimer(); // direct damage either way
         target.meleeHitBy(me.guid, d);

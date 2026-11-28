@@ -9,6 +9,7 @@
  */
 module dmangos.world.combat;
 
+import dmangos.protocol.combat : attackerStateUpdate;
 import std.math : atan2, PI, round;
 import std.random : Random, uniform;
 
@@ -1012,46 +1013,6 @@ uint rageReward(uint level, uint damage, bool dealt) pure nothrow @nogc @safe
 // Packets
 // ---------------------------------------------------------------------------
 
-/// `SMSG_ATTACKERSTATEUPDATE`: one damage line, no debug block.
-const(ubyte)[] attackerStateUpdate(const ref MeleeDamage d)
-{
-    ByteWriter w;
-    w.put(d.hitInfo);
-    w.putPackedGuid(d.attacker);
-    w.putPackedGuid(d.target);
-    w.put(d.damage);
-    w.put(ubyte(1));
-    w.put(d.school);
-    w.put(float(d.damage));
-    w.put(d.damage);
-    w.put(d.absorbed);
-    w.put(int(0));  // resisted
-    w.put(cast(uint) d.targetState);
-    w.put(uint(0));
-    w.put(uint(0)); // spell id
-    w.put(d.blocked);
-    return w.data;
-}
-
-/// `SMSG_ATTACKSTART`: `attacker` starts swinging at `victim`.
-const(ubyte)[] attackStart(ulong attacker, ulong victim)
-{
-    ByteWriter w;
-    w.put(attacker);
-    w.put(victim);
-    return w.data;
-}
-
-/// `SMSG_ATTACKSTOP`: `victim` 0 for none; `dead` says the attacker died.
-const(ubyte)[] attackStop(ulong attacker, ulong victim, bool dead)
-{
-    ByteWriter w;
-    w.putPackedGuid(attacker);
-    w.putPackedGuid(victim);
-    w.put(uint(victim && dead ? 1 : 0));
-    return w.data;
-}
-
 // ---------------------------------------------------------------------------
 // Tests
 // ---------------------------------------------------------------------------
@@ -1271,22 +1232,6 @@ unittest
 }
 
 /// The packets.
-unittest
-{
-    MeleeDamage d;
-    d.attacker = 1;
-    d.target = 0xF130_0000_0000_0001;
-    d.hitInfo = HitInfo.normalSwing2 | HitInfo.criticalHit;
-    d.damage = 42;
-    d.targetState = VictimState.normal;
-    const update = attackerStateUpdate(d);
-    // hit info, packed guids (mask and 1 byte; mask and 3), total, one line (school, float, whole, absorb, resist),
-    // state, two zeros, blocked
-    assert(update.length == 4 + 2 + 4 + 4 + 1 + 20 + 4 + 4 + 4 + 4);
-    assert(update[0 .. 4] == [0x82, 0, 0, 0] && update[10] == 42);
-    assert(attackStart(1, 2).length == 16);
-    assert(attackStop(1, 0, true)[$ - 4 .. $] == [0, 0, 0, 0], "no victim: no death flag");
-}
 
 /**
  * The partial resist distribution, precalculated: for each

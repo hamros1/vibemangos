@@ -13,6 +13,7 @@ module dmangos.world.combathandlers;
 /// See the module documentation.
 mixin template CombatHandlers()
 {
+    import dmangos.protocol.combat : attackStartPacket, attackStopPacket, attackSwingBadFacing, attackSwingCantAttack, attackSwingDeadTarget, attackSwingNotInRange, attackerStateUpdate;
     import core.time : MonoTime, msecs, seconds;
     import std.math : PI;
     import dmangos.bytes : ByteReader, ByteWriter;
@@ -208,7 +209,7 @@ private:
             {
                 if (!canAttackNow(relatingNow, other.relatingNow, context.client,
                     context.groups.sameGroup(player.guid, other.player.guid)))
-                    return map.sendToWatchers(this, Opcode.SMSG_ATTACKSTOP, attackStop(player.guid, other.player.guid,
+                    return map.sendToWatchers(this, attackStopPacket(player.guid, other.player.guid,
                         false), true);
                 attackPlayer(other);
                 lastSwingError = SwingError.none;
@@ -221,7 +222,7 @@ private:
         if (!canAttackNow(relatingNow, relatingOf(enemy), context.client))
         {
             // Stop the attack state at the client.
-            map.sendToWatchers(this, Opcode.SMSG_ATTACKSTOP, attackStop(player.guid, enemy.guid, false), true);
+            map.sendToWatchers(this, attackStopPacket(player.guid, enemy.guid, false), true);
             return;
         }
         attack(enemy);
@@ -237,7 +238,7 @@ private:
         const meleeOn = meleeAttacking && attacking != 0;
         stopAttack(true);
         if (!meleeOn)
-            map.sendToWatchers(this, Opcode.SMSG_ATTACKSTOP, attackStop(player.guid, 0, false), true);
+            map.sendToWatchers(this, attackStopPacket(player.guid, 0, false), true);
     }
 
     /// The client draws or sheathes its weapons.
@@ -303,7 +304,7 @@ private:
             return;
         interruptAuras(0x00001000); // AURA_INTERRUPT_FLAG_ATTACKING
         meleeAttacking = true;
-        map.sendToWatchers(this, Opcode.SMSG_ATTACKSTART, attackStart(player.guid, victim), true);
+        map.sendToWatchers(this, attackStartPacket(player.guid, victim), true);
     }
 
     /// Attacks a player (a duel's opponent) in melee.
@@ -358,7 +359,7 @@ private:
         auto d = calculateMeleeDamage(attacker, other.player.fighter, type, map.random);
         if ((d.absorbed = other.absorbIncoming(d.school, d.damage)) != 0)
             d.hitInfo |= HitInfo.absorb;
-        map.sendToWatchers(this, Opcode.SMSG_ATTACKERSTATEUPDATE, attackerStateUpdate(d), true);
+        map.sendToWatchers(this, attackerStateUpdate(d), true);
         enterCombatFor(combatLinger);
         if (player.powerType == Power.rage && type != AttackType.ranged)
             player.modifyPower(Power.rage, swingRage(d, type));
@@ -397,7 +398,7 @@ private:
         if (meleeAttacking)
         {
             meleeAttacking = false;
-            map.sendToWatchers(this, Opcode.SMSG_ATTACKSTOP, attackStop(player.guid, attacking, false), true);
+            map.sendToWatchers(this, attackStopPacket(player.guid, attacking, false), true);
         }
         if (attacking)
         {
@@ -481,11 +482,11 @@ private:
         if (error != lastSwingError)
         {
             if (error == SwingError.notInRange)
-                deliver(Opcode.SMSG_ATTACKSWING_NOTINRANGE, null);
+                deliver(attackSwingNotInRange());
             else if (error == SwingError.badFacing)
-                deliver(Opcode.SMSG_ATTACKSWING_BADFACING, null);
+                deliver(attackSwingBadFacing());
             else if (error == SwingError.targetNotAlive)
-                deliver(Opcode.SMSG_ATTACKSWING_DEADTARGET, null);
+                deliver(attackSwingDeadTarget());
             lastSwingError = error;
         }
     }
@@ -550,16 +551,16 @@ private:
             case SwingError.none:
                 break;
             case SwingError.notInRange:
-                deliver(Opcode.SMSG_ATTACKSWING_NOTINRANGE, null);
+                deliver(attackSwingNotInRange());
                 break;
             case SwingError.badFacing:
-                deliver(Opcode.SMSG_ATTACKSWING_BADFACING, null);
+                deliver(attackSwingBadFacing());
                 break;
             case SwingError.targetNotAlive:
-                deliver(Opcode.SMSG_ATTACKSWING_DEADTARGET, null);
+                deliver(attackSwingDeadTarget());
                 break;
             case SwingError.cantAttack:
-                deliver(Opcode.SMSG_ATTACKSWING_CANT_ATTACK, null);
+                deliver(attackSwingCantAttack());
                 break;
             }
             lastSwingError = error;
@@ -598,7 +599,7 @@ private:
         auto d = calculateMeleeDamage(attacker, target.fighter, type, map.random);
         if ((d.absorbed = target.absorb(d.school, d.damage)) != 0)
             d.hitInfo |= HitInfo.absorb;
-        map.sendToWatchers(this, Opcode.SMSG_ATTACKERSTATEUPDATE, attackerStateUpdate(d), true);
+        map.sendToWatchers(this, attackerStateUpdate(d), true);
 
         // In combat from the first swing, until a while after the last.
         enterCombatFor(combatLinger);

@@ -201,6 +201,7 @@ package void bindCreatureLoot(WorldContext context, Map map, Creature creature, 
 /// See the module documentation.
 mixin template LootHandlers()
 {
+    import dmangos.protocol.combat : partyKillLog;
     import dmangos.world.money : Copper;
     import std.algorithm.comparison : max;
     import dmangos.log : info;
@@ -733,16 +734,14 @@ private:
             auto group = context.groups.of(player.guid);
             if (tapper is this || (group !is null && group is context.groups.of(tapper.player.guid)))
             {
-                ByteWriter w;
-                w.put(player.guid);
-                w.put(victim.guid);
-                deliver(Opcode.SMSG_PARTYKILLLOG, w.data);
+                const kill = partyKillLog(player.guid, victim.guid);
+                deliver(kill);
                 if (group !is null)
                     foreach (ref slot; group.members)
                         if (slot.guid != player.guid)
                             if (auto member = context.onlinePlayer(slot.guid))
                                 if (member.map is map && member.atGroupRewardDistance(victim))
-                                    member.deliver(Opcode.SMSG_PARTYKILLLOG, w.data);
+                                    member.deliver(kill);
             }
         }
         tapper.rewardAtKill(victim);

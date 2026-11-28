@@ -46,6 +46,7 @@ enum ProcFlag : uint
 
 mixin template AuraHandlers()
 {
+    import dmangos.protocol.combat : damageShieldLog;
     import dmangos.world.spellids;
     import core.time : Duration;
     import std.random : uniform01;
@@ -403,12 +404,7 @@ private:
                 reply(hit[0], hit[1], 0, 1);
                 continue;
             }
-            ByteWriter w;
-            w.put(player.guid);
-            w.put(attacker.combatGuid);
-            w.put(hit[0]);
-            w.put(hit[1]);
-            map.sendToWatchers(this, Opcode.SMSG_SPELLDAMAGESHIELD, w.data, true);
+            map.sendToWatchers(this, damageShieldLog(player.guid, attacker.combatGuid, hit[0], hit[1]), true);
             dealDamage(unit, attacker, hit[0], Blow.spell());
         }
     }
