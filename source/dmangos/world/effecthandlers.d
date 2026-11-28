@@ -671,7 +671,7 @@ mixin template EffectHandlers()
                 {
                     ByteWriter object;
                     serialize(object, trap.spawn);
-                    trap.saveState(object, context.fleet.transportNow());
+                    trap.saveState(object, fleet.transportNow());
                     state.put(cast(ubyte) slot);
                     state.put(trapTimes[slot]);
                     state.put(cast(uint) object.length);
@@ -708,7 +708,7 @@ mixin template EffectHandlers()
             auto trap = new GameObject(spawn, proto);
             trap.owner = player.guid;
             trap.instanceId = map.instanceId;
-            trap.loadState(object, context.fleet.transportNow());
+            trap.loadState(object, fleet.transportNow());
             trapSlots[slot] = trap.guid;
             trapTimes[slot] = left == int.max ? left : left - elapsed;
             map.addObject(trap);

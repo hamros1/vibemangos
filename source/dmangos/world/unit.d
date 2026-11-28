@@ -799,7 +799,7 @@ private void deathItems(Creature creature, Map map)
             if (item == soulShard)
             {
                 const level = creature.values.get!UNIT_FIELD_LEVEL;
-                auto group = caster.context.groups.of(caster.player.guid);
+                auto group = caster.groups.of(caster.player.guid);
                 if (level <= grayLevel(caster.player.data.level)
                         || !creature.tappedBy(caster.player.guid, group is null ? 0 : group.id)
                         || aura.caster in shardGiven)

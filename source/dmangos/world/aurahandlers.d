@@ -124,7 +124,7 @@ private:
     {
         import std.math : isFinite;
 
-        const expiresIn = cast(int)(renewal.deadline - context.fleet.transportNow());
+        const expiresIn = cast(int)(renewal.deadline - fleet.transportNow());
         if (expiresIn <= 0 || expiresIn > PartyAreaAura.lifetime + 500 || renewal.radius <= 0
             || !isFinite(renewal.radius) || !env.clientData.isValidMapCoord(renewal.map, renewal.x, renewal.y, renewal.z)
             || !inPartyAuraRange(player.position, Position(renewal.x, renewal.y, renewal.z), renewal.radius)
@@ -157,13 +157,13 @@ private:
 
     private void expirePartyAreaAuras()
     {
-        const now = context.fleet.transportNow();
+        const now = fleet.transportNow();
         foreach (key; receivedAreaAuras.keys)
         {
             auto row = receivedAreaAuras[key];
             const r = &row.renewal;
             if (cast(int)(r.deadline - now) > 0 && player.alive && map.id == r.map && map.instanceId == r.instance
-                && context.remoteSpells.sameAuraSubgroup(r.controller, player.guid, r.group) && !dueling.duelingWith(r.controller)
+                && remoteSpells.sameAuraSubgroup(r.controller, player.guid, r.group) && !dueling.duelingWith(r.controller)
                 && inPartyAuraRange(player.position, Position(r.x, r.y, r.z), r.radius))
                 continue;
             receivedAreaAuras.remove(key);
@@ -244,7 +244,7 @@ private:
             }
         typeof(this)[] members = [this];
         Replica[] remote;
-        auto group = context.groups.of(player.guid);
+        auto group = groups.of(player.guid);
         if (group !is null)
             foreach (ref m; group.members)
                 if (m.guid != player.guid && m.subGroup == group.subGroupOf(player.guid))
@@ -301,7 +301,7 @@ private:
                         const ms = aura.duration < 0 ? PartyAreaAura.lifetime
                             : min(cast(uint) aura.duration, PartyAreaAura.lifetime);
                         const renewal = PartyAreaAura(src.guid, player.guid, recipient.guid, group.id, aura.spell.id,
-                            map.id, map.instanceId, context.fleet.transportNow() + ms, aura.casterLevel,
+                            map.id, map.instanceId, fleet.transportNow() + ms, aura.casterLevel,
                             src.at.x, src.at.y, src.at.z, r, aura.amount, cast(ubyte) effects);
                         map.holdCasterReplica(src.guid, recipient.owner, ms + 1_000);
                         context.sendPartyAreaAura(recipient.owner, renewal);
@@ -954,7 +954,7 @@ private:
     /// Whether an aura of `spell` is part of its raid's crash checkpoint (its script module's `SpellRule`).
     private bool recoverableEncounterAura(uint spell)
     {
-        return context.scripts.rule(spell).keptThroughCrash;
+        return scripts.rule(spell).keptThroughCrash;
     }
 
     private void checkpointEncounterAura(const Aura aura)
@@ -973,7 +973,7 @@ private:
                 {
                     state.put(map.id);
                     state.put(map.instanceId);
-                    state.put(context.fleet.transportNow());
+                    state.put(fleet.transportNow());
                 }
                 aura.saveState(state);
             }
@@ -986,7 +986,7 @@ private:
 
         if (state.empty || state.read!uint != map.id || state.read!uint != map.instanceId)
             return;
-        const elapsed = max(0, cast(int)(context.fleet.transportNow() - state.read!uint));
+        const elapsed = max(0, cast(int)(fleet.transportNow() - state.read!uint));
         loadingSavedAuras = true;
         scope (exit) loadingSavedAuras = false;
         while (!state.empty)
@@ -996,7 +996,7 @@ private:
                 continue;
             // Sapphiron's freeze waits with his air phase, which a crash pauses, and Kel'Thuzad's Frost Blast and Detonate
             // Mana with his fight: they keep the time they had.
-            const lost = context.scripts.rule(aura.spell.id).pausesWithFight ? 0 : elapsed;
+            const lost = scripts.rule(aura.spell.id).pausesWithFight ? 0 : elapsed;
             if (aura.duration >= 0 && aura.duration <= lost)
                 continue;
             if (aura.duration > 0)
@@ -1121,7 +1121,7 @@ private:
             import dmangos.script.api : AuraTickEnded, EntityRef;
 
             selfTick(tick.aura, tick.effect);
-            savedTick |= tick.aura.duration > 0 && context.scripts.rule(tick.aura.spell.id).savedEachTick;
+            savedTick |= tick.aura.duration > 0 && scripts.rule(tick.aura.spell.id).savedEachTick;
             if (player is null)
                 return;
             spellScriptEvent(tick.aura.spell, AuraTickEnded(EntityRef(tick.aura.caster), EntityRef(player.guid),
@@ -1255,7 +1255,7 @@ private:
             {
                 periodicLog(player.guid, aura, i, damage, 0, absorbed);
                 if (!attacker && aura.caster && aura.caster <= uint.max)
-                    return context.remoteSpells.dealRemotePeriodicDamage(unit, aura, damage, i);
+                    return remoteSpells.dealRemotePeriodicDamage(unit, aura, damage, i);
                 return dealDamage(attacker, unit, damage, Blow.periodic());
             }
             // A creature's drain: the periodic damage log (as CMaNGOS's leech sends), and its health back.

@@ -121,7 +121,7 @@ mixin template CombatHandlers()
         if (damage)
             player.values.set!UNIT_FIELD_HEALTH(died ? 0 : health - damage);
         flushPlayerChanges();
-        if (auto group = context.groups.of(player.guid))
+        if (auto group = groups.of(player.guid))
             group.updatePlayerOutOfRange(this, GroupUpdate.currentHealth | GroupUpdate.currentPower);
         if (died)
         {
@@ -208,7 +208,7 @@ private:
             if (other !is null && other !is this)
             {
                 if (!canAttackNow(relatingNow, other.relatingNow, env.clientData,
-                    context.groups.sameGroup(player.guid, other.player.guid)))
+                    groups.sameGroup(player.guid, other.player.guid)))
                     return map.sendToWatchers(this, attackStopPacket(player.guid, other.player.guid,
                         false), true);
                 attackPlayer(other);
@@ -452,7 +452,7 @@ private:
         else if (!target.alive)
             error = SwingError.targetNotAlive;
         else if (!canAttack(relatingNow, other.relatingNow, env.clientData,
-            context.groups.sameGroup(player.guid, other.player.guid)))
+            groups.sameGroup(player.guid, other.player.guid)))
             return stopAttack(false); // the duel is over
         else
         {

@@ -40,7 +40,7 @@ bool instanceElsewhere(Character gm, uint id, GmRemoteOp op, ulong target = 0)
     const mapId = gm.env.worldDatabase.instanceMapOf(id);
     if (mapId == uint.max)
         return false;
-    const host = gm.context.dungeons.dungeonHost(mapId);
+    const host = gm.dungeons.dungeonHost(mapId);
     if (host == 0 || host == gm.env.node)
         return false;
     auto request = gm.remoteRequest(op, target);
@@ -141,15 +141,15 @@ bool handleShowInstancesCommand(Character gm)
     if (target is null)
         return true;
     gm.systemMessage("Persistent instances for " ~ colored(ChatColor.cyan, target.player.data.name));
-    auto binds = gm.context.dungeons.bindsOf(target.player.guid).dup;
+    auto binds = gm.dungeons.bindsOf(target.player.guid).dup;
     if (gm.context.gmRemote !is null)
         foreach (mapId, id; gm.env.worldDatabase.instanceBindsOf(cast(uint) target.player.guid))
             if (mapId !in binds)
                 binds[mapId] = id;
     foreach (mapId, id; binds)
     {
-        const host = gm.context.dungeons.dungeonHost(mapId);
-        auto copy = gm.context.dungeons.instanceMap(id);
+        const host = gm.dungeons.dungeonHost(mapId);
+        auto copy = gm.dungeons.instanceMap(id);
         string status;
         if (gm.context.gmRemote !is null && host != gm.env.node)
             status = colored(ChatColor.cyan, format!"Node %s"(host));

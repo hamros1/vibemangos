@@ -534,8 +534,8 @@ private:
         if (context.playerRelay is null || (targets.mask != TargetFlags.self && spell.id != dominionOfSoul)
             || generic.active || channelSpell !is null)
             return 0;
-        if (context.sendAreaDamage !is null && (context.remoteSpells.namedCreatureRouting(spell) != noEffect
-                || context.remoteSpells.namedCreatureChannel(spell) != noEffect))
+        if (context.sendAreaDamage !is null && (remoteSpells.namedCreatureRouting(spell) != noEffect
+                || remoteSpells.namedCreatureChannel(spell) != noEffect))
             return 0;
         auto chosen = singleNamedScriptTarget(spell, true);
         return chosen.replica !is null && map.inLineOfSight(player.position, chosen.position) ? chosen.combatGuid : 0;
@@ -919,7 +919,7 @@ private:
 
     private Replica remoteChannelTarget(const(SpellInfo)* spell, ulong target)
     {
-        if (context.remoteSpells.namedCreatureChannel(spell) != noEffect)
+        if (remoteSpells.namedCreatureChannel(spell) != noEffect)
         {
             auto copy = cast(Replica) map.findObject(target);
             return copy !is null && copy.fields.type == TypeId.unit ? copy : null;
@@ -1154,7 +1154,7 @@ private:
             endChannel(true);
         channelSpell = spell;
         channelCreditPeer = 0;
-        followingNamedCreature = context.remoteSpells.namedCreatureChannel(spell) != noEffect;
+        followingNamedCreature = remoteSpells.namedCreatureChannel(spell) != noEffect;
         namedChannelSequence = followingNamedCreature ? context.nextGameplaySequence() : 0;
         namedChannelConfirmed = false;
         namedChannelPeer = 0;
@@ -1426,7 +1426,7 @@ private:
         player.values.set!UNIT_FIELD_CHANNEL_OBJECT(0UL);
         flushPlayerChanges();
         if (!cancelled && channelToken)
-            context.remoteSpells.completeNamedChannel(map, map.unit(player.guid), channelTarget, spell, channelToken);
+            remoteSpells.completeNamedChannel(map, map.unit(player.guid), channelTarget, spell, channelToken);
     }
 
     /// The client stops channelling.
@@ -1772,7 +1772,7 @@ private:
         endChannel(true);
         endGroundCasts();
         removeTraps();
-        if (leavingMap && (context.remoteSpells.discardReplicaImpacts(player.guid) || pendingHits.length))
+        if (leavingMap && (remoteSpells.discardReplicaImpacts(player.guid) || pendingHits.length))
         {
             pendingHits = null;
             missileSpends = null;
@@ -1897,7 +1897,7 @@ private:
         state.put(bobberAge);
         state.put(bobberBite);
         state.put(bobberGone);
-        go.saveState(state, context.fleet.transportNow());
+        go.saveState(state, fleet.transportNow());
         return state.data;
     }
 
@@ -1924,7 +1924,7 @@ private:
         ByteWriter state;
         state.put(map.id);
         state.put(map.instanceId);
-        state.put(context.fleet.transportNow());
+        state.put(fleet.transportNow());
         state.put(channelSpell.id);
         state.put(channelTarget);
         state.put(channelTimer);
@@ -1938,7 +1938,7 @@ private:
 
         if (state.empty || state.read!uint != map.id || state.read!uint != map.instanceId)
             return;
-        const elapsed = max(0, cast(int)(context.fleet.transportNow() - state.read!uint));
+        const elapsed = max(0, cast(int)(fleet.transportNow() - state.read!uint));
         const spell = context.spellInfo(state.read!uint);
         const target = state.read!ulong;
         const remaining = state.read!int - elapsed;
@@ -1975,7 +1975,7 @@ private:
         bobber = go.guid;
         go.owner = player.guid;
         go.instanceId = map.instanceId;
-        go.loadState(state, context.fleet.transportNow());
+        go.loadState(state, fleet.transportNow());
         map.addObject(go);
         if (age < bite && bobberAge >= bite)
             bobberSplash(go);
@@ -1991,7 +1991,7 @@ private:
         ByteWriter state;
         state.put(map.id);
         state.put(map.instanceId);
-        state.put(context.fleet.transportNow());
+        state.put(fleet.transportNow());
         state.put(channel ? channelSpell.id : 0u);
         if (channel)
         {
@@ -2012,7 +2012,7 @@ private:
 
         if (state.empty || state.read!uint != map.id || state.read!uint != map.instanceId)
             return;
-        const elapsed = max(0, cast(int)(context.fleet.transportNow() - state.read!uint));
+        const elapsed = max(0, cast(int)(fleet.transportNow() - state.read!uint));
         const id = state.read!uint;
         ulong target;
         int remaining, nextCost;
@@ -2156,10 +2156,10 @@ private:
         ByteWriter state;
         state.put(map.id);
         state.put(map.instanceId);
-        state.put(context.fleet.transportNow());
+        state.put(fleet.transportNow());
         writeCastHandoff(state);
         writeFlightHandoff(state);
-        context.remoteSpells.writeReplicaImpacts(player.guid, state, false);
+        remoteSpells.writeReplicaImpacts(player.guid, state, false);
         auto aura = activeRecoveryChannelAura();
         state.put(aura !is null);
         if (aura !is null)
@@ -2190,12 +2190,12 @@ private:
     {
         if (state.empty || state.read!uint != map.id || state.read!uint != map.instanceId)
             return;
-        const elapsed = max(0, cast(int)(context.fleet.transportNow() - state.read!uint));
+        const elapsed = max(0, cast(int)(fleet.transportNow() - state.read!uint));
         readCastHandoff(state, elapsed);
         if (!state.empty)
             readFlightHandoff(state);
         if (!state.empty)
-            context.remoteSpells.readReplicaImpacts(player.guid, map.id, map.instanceId, state);
+            remoteSpells.readReplicaImpacts(player.guid, map.id, map.instanceId, state);
         if (!state.empty && state.read!bool)
             restorePeriodicChannel(state, elapsed);
         if (!state.empty && (!cameraFormat || state.read!bool))
@@ -2352,7 +2352,7 @@ private:
             FlightHandoff state;
             state.mapId = map.id;
             state.instance = map.instanceId;
-            const now = context.fleet.transportNow();
+            const now = fleet.transportNow();
             foreach (ref hit; pendingHits)
             {
                 auto saved = MissileHandoff(snapshotCast(hit.casting), now + cast(uint) hit.left, hit.bounce,
@@ -2389,7 +2389,7 @@ private:
         decode(bytes, state);
         if (state.mapId != map.id || state.instance != map.instanceId)
             return;
-        const now = context.fleet.transportNow();
+        const now = fleet.transportNow();
         foreach (ref saved; state.hits)
         {
             auto c = restoreCast(saved.cast_);
@@ -2786,7 +2786,7 @@ private:
         creature.skinned = true;
         creature.loot = loot;
         bindCreatureLoot(context, map, creature, loot);
-        context.deadCreatures.saveCorpseLoot(creature);
+        deadCreatures.saveCorpseLoot(creature);
         map.flushObjectChanges(creature);
         if (lootTarget && lootTarget != creature.guid)
             if (auto other = lootOf(lootTarget))
@@ -2809,7 +2809,7 @@ private:
         if (creature is null || !creature.alive || !creature.template_.pickpocketLootId)
             return;
         if (creature.loot is null)
-            context.deadCreatures.restorePickpocket(map, creature);
+            deadCreatures.restorePickpocket(map, creature);
         enum ubyte lootErrorAlreadyPickpocketed = 15;
         if (creature.loot !is null && creature.pocketsEmptied)
         {
@@ -2927,11 +2927,11 @@ private:
                 if (other.transferring)
                     return SpellCastResult.badTargets;
                 if (!needsEnemy && !isFriend(relatingNow(), other.relatingNow(), env.clientData,
-                    context.groups.sameGroup(player.guid, other.player.guid)))
+                    groups.sameGroup(player.guid, other.player.guid)))
                     return SpellCastResult.targetEnemy;
             }
             if (needsEnemy && !canAttack(relatingNow(), other.relatingNow(), env.clientData,
-                context.groups.sameGroup(player.guid, other.player.guid)))
+                groups.sameGroup(player.guid, other.player.guid)))
                 return SpellCastResult.targetFriendly;
             if (raising)
             {
@@ -2952,10 +2952,10 @@ private:
             {
                 const other = targetReplica.playerRelations(env.clientData);
                 if (needsEnemy && !canAttack(relatingNow(), other, env.clientData,
-                    context.groups.sameGroup(player.guid, targetReplica.guid)))
+                    groups.sameGroup(player.guid, targetReplica.guid)))
                     return SpellCastResult.targetFriendly;
                 if (!needsEnemy && !isFriend(relatingNow(), other, env.clientData,
-                    context.groups.sameGroup(player.guid, guid)))
+                    groups.sameGroup(player.guid, guid)))
                     return SpellCastResult.targetEnemy;
             }
             else if (fields.get!PLAYER_DUEL_ARBITER)
@@ -2996,9 +2996,9 @@ private:
         enum uint unitTargetFlags = 0x0002 | 0x0080 | 0x0100 | 0x0200 | 0x0400 | 0x8000;
         const spell = c.spell;
         auto drain = !c.triggered ? remoteLeechTarget(spell, c.targets.unit) : null;
-        const namedChannel = c.triggered ? noEffect : context.remoteSpells.namedCreatureChannel(spell);
+        const namedChannel = c.triggered ? noEffect : remoteSpells.namedCreatureChannel(spell);
         auto recipient = namedChannel == noEffect ? UnitRef.init
-            : scriptTargetNear(spell, context.remoteSpells.namedCreatureEntries(spell, namedChannel), context.sendAreaDamage !is null);
+            : scriptTargetNear(spell, remoteSpells.namedCreatureEntries(spell, namedChannel), context.sendAreaDamage !is null);
         const recipientEntry = recipient ? namedCreatureEntry(recipient) : 0;
         const channelExclusions = recipient ? context.scriptTargetExclusions(spell.id, recipientEntry) : 0;
         auto remoteChannel = recipient.replica is null ? drain : recipient.replica;
@@ -3078,8 +3078,8 @@ private:
         import dmangos.world.spellselection : namedCreatureCenter, spellCone, namedCreatureRadius,
             namedCreatureEntry, namedCreaturesInArea, nearestNamedCreature;
 
-        const namedEffect = context.remoteSpells.namedCreatureRouting(spell);
-        const entries = context.remoteSpells.namedCreatureEntries(spell, namedEffect);
+        const namedEffect = remoteSpells.namedCreatureRouting(spell);
+        const entries = remoteSpells.namedCreatureEntries(spell, namedEffect);
         c.gameObjectOrigin = player.position;
         const namedShape = namedEffect != noEffect ? namedCreatureShape(*spell, namedEffect) : ImplicitTarget.none;
         const namedRange = namedEffect != noEffect ? namedCreatureRadius(*spell, namedEffect, env.clientData) : 0;
@@ -3117,7 +3117,7 @@ private:
             if (remoteChannel !is null)
                 continue; // The channel's aura is installed on its target after the caster starts the channel.
             const a = spell.implicitTargetA[i];
-            const objectShape = context.remoteSpells.namedGameObjectRouting(spell, i);
+            const objectShape = remoteSpells.namedGameObjectRouting(spell, i);
             ulong[] targets;
             const remoteArea = !c.castTime && context.sendAreaDamage !is null
                 && !(c.targets.mask & TargetFlags.sourceLocation) && isHostileAreaEffect(*spell, i);
@@ -3133,7 +3133,7 @@ private:
             else if (objectShape != ImplicitTarget.none)
             {
                 Position center;
-                targets = context.remoteSpells.namedGameObjectTargets(map, spell, i, objectShape, c.gameObjectOrigin, center, &visible);
+                targets = remoteSpells.namedGameObjectTargets(map, spell, i, objectShape, c.gameObjectOrigin, center, &visible);
                 if (objectShape == ImplicitTarget.enumGameobjectsScriptAoeAtDestLoc && targets.length)
                 {
                     objectDestination = center;
@@ -3194,7 +3194,7 @@ private:
                 if (a == ImplicitTarget.unitFriendChainHeal && spell.casting.chainTarget[i] > 1)
                 {
                     const chainHeal = isChainHealEffect(*spell, i);
-                    auto group = chainHeal ? context.groups.of(player.guid) : null;
+                    auto group = chainHeal ? groups.of(player.guid) : null;
                     if (group !is null && !group.isMember(target))
                         group = null;
                     const chain = friendlyChainTargets(target, spell.casting.chainTarget[i] - 1, group);
@@ -3234,7 +3234,7 @@ private:
                         continue;
                     if (creature.replica is null)
                         targets ~= creature.combatGuid;
-                    else if (i == context.remoteSpells.namedCreatureEffectFor(spell, namedEffect, entry))
+                    else if (i == remoteSpells.namedCreatureEffectFor(spell, namedEffect, entry))
                     {
                         auto hit = AreaDamage(caster: player.guid, target: creature.combatGuid, spell: spell.id,
                             effect: cast(ubyte) i, map: map.id, instance: map.instanceId,
@@ -3379,7 +3379,7 @@ private:
             if (r.miss == SpellMissInfo.none && r.guid != player.guid)
                 if (auto other = playerOnMap(r.guid))
                     if (canAttack(relatingNow(), other.relatingNow(), env.clientData,
-                        context.groups.sameGroup(player.guid, other.player.guid)))
+                        groups.sameGroup(player.guid, other.player.guid)))
                         other.interruptAuras(AuraInterrupt.hostileAction);
         foreach (r; results)
             if (r.miss != SpellMissInfo.none)
@@ -3442,7 +3442,7 @@ private:
             {
                 const at = player.position;
                 namedChannelPeer = recipient.replica.owner;
-                const first = context.remoteSpells.namedCreatureEffectFor(spell, namedChannel, recipientEntry);
+                const first = remoteSpells.namedCreatureEffectFor(spell, namedChannel, recipientEntry);
                 auto hit = AreaDamage(channelToken: namedChannelSequence, caster: player.guid,
                     target: recipient.combatGuid, spell: spell.id,
                     effect: cast(ubyte) first, map: map.id, instance: map.instanceId,
@@ -3490,7 +3490,7 @@ private:
                     if (auto u = map.unit(r.guid))
                     {
                         harmful |= canAttack(relatingNow(), u.relating, env.clientData,
-                            context.groups.sameGroup(player.guid, r.guid));
+                            groups.sameGroup(player.guid, r.guid));
                         if (!first)
                             first = u;
                     }
@@ -3654,7 +3654,7 @@ private:
             const amount = spellMod(SpellModOp.damage, spell, effectAmount(spell, i));
             hit.amount = amount > 0 ? rollHealing(me, spell, amount, hit.critical) : 0;
         }
-        return context.remoteSpells.sendReplicaSpell(map, remote.peer, spell, *hit);
+        return remoteSpells.sendReplicaSpell(map, remote.peer, spell, *hit);
     }
 
     /// A proc's effects on a named target are applied where that target is simulated.
@@ -3700,7 +3700,7 @@ private:
         auto hit = AreaDamage(caster: player.guid, target: target.guid, spell: spell.id, map: map.id,
             instance: map.instanceId, namedCreature: namedToken != 0, channelled: true,
             channelUpdate: true, auraMs: remaining, channelToken: namedToken);
-        context.remoteSpells.sendReplicaSpell(map, target.owner, spell, hit);
+        remoteSpells.sendReplicaSpell(map, target.owner, spell, hit);
     }
 
     private void collectPartyHeals(const(SpellInfo)* spell, size_t i, ref RemotePartyHeal[] found)
@@ -3709,7 +3709,7 @@ private:
 
         if (!isPartyHealEffect(*spell, i))
             return;
-        const group = context.groups.of(player.guid);
+        const group = groups.of(player.guid);
         if (group is null)
             return;
         const center = player.position;
@@ -4390,7 +4390,7 @@ private:
         if (other is null)
             return null;
         return canAttack(relatingNow(), other.relatingNow(), env.clientData,
-            context.groups.sameGroup(player.guid, other.player.guid)) ? other : null;
+            groups.sameGroup(player.guid, other.player.guid)) ? other : null;
     }
 
     /// Whether effect `i` of the spell picks its targets in an area (around a point, in a cone, the party).
@@ -4473,7 +4473,7 @@ private:
 
         ulong[] found;
         // The friends about the player and not the player itself (`SpellRule.harmsFriendsAround`).
-        if (kind == ImplicitTarget.friendsAroundDest && context.scripts.rule(spell.id).harmsFriendsAround)
+        if (kind == ImplicitTarget.friendsAroundDest && scripts.rule(spell.id).harmsFriendsAround)
         {
             foreach (who; map.near(center, r))
             {
@@ -4514,7 +4514,7 @@ private:
         // The party (or every friend, here the party too) within the radius, itself included: in a raid, its own
         // subgroup's (`Spell::SetTargetMap`'s party targets).
         found ~= partyOf;
-        if (auto group = context.groups.of(partyOf))
+        if (auto group = groups.of(partyOf))
         {
             const subGroup = group.subGroupOf(partyOf);
             foreach (ref slot; group.members)
@@ -4540,7 +4540,7 @@ private:
     {
         auto unit = map.unit(guid);
         return unit && unit.alive && !canAttack(relatingNow(), unit.relating(), env.clientData,
-            context.groups.sameGroup(player.guid, guid));
+            groups.sameGroup(player.guid, guid));
     }
 
     private bool remoteEnemy(Replica target)
@@ -4552,7 +4552,7 @@ private:
             return false;
         const other = target.unitRelations(env.clientData);
         return other.alive && canAttack(relatingNow(), other, env.clientData,
-            context.groups.sameGroup(player.guid, target.guid));
+            groups.sameGroup(player.guid, target.guid));
     }
 
     private static struct SpellJump

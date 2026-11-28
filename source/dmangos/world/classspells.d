@@ -476,7 +476,7 @@ mixin template ClassSpells()
         enum uint cantTargetTapped = 0x40;
         if ((spell.attributesEx2 & cantTargetTapped) && target.kind == UnitKind.creature && target.creature.lootRecipient)
         {
-            auto group = context.groups.of(player.guid);
+            auto group = groups.of(player.guid);
             if (!target.creature.tappedBy(player.guid, group is null ? 0 : group.id))
                 return SpellCastResult.cantCastOnTapped;
         }

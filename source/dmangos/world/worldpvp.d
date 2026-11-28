@@ -1162,7 +1162,7 @@ mixin template WorldPvpHandlers()
     /// World PvP's world states for this player in `zone` (`SMSG_INIT_WORLD_STATES`).
     package uint[2][] worldPvpStates(uint zone)
     {
-        return context.worldPvp.state.worldStates(zone, zone == zoneEasternPlaguelands ? worldPvpTower : -1);
+        return worldPvp.state.worldStates(zone, zone == zoneEasternPlaguelands ? worldPvpTower : -1);
     }
 
     package int conditionWorldState(uint id)
@@ -1192,10 +1192,10 @@ mixin template WorldPvpHandlers()
             ? towerInRange(p.x, p.y, p.z) : -1;
         if (near != worldPvpTower)
         {
-            const before = context.worldPvp.state.worldStates(zoneEasternPlaguelands, worldPvpTower);
+            const before = worldPvp.state.worldStates(zoneEasternPlaguelands, worldPvpTower);
             worldPvpTower = near;
             if (player.data.zone == zoneEasternPlaguelands)
-                sendWorldPvpChanges(before, context.worldPvp.state.worldStates(zoneEasternPlaguelands, near));
+                sendWorldPvpChanges(before, worldPvp.state.worldStates(zoneEasternPlaguelands, near));
         }
         const flying = (player.values.get!UNIT_FIELD_FLAGS & UnitFlags.taxiFlight) != 0;
         worldPvpCounted = near >= 0 && alive && pvp.isPvP && !flying && !player.auras.has(AuraType.modStealth)
@@ -1218,7 +1218,7 @@ mixin template WorldPvpHandlers()
     {
         const zone = player.data.zone;
         const tower = zone == zoneEasternPlaguelands ? worldPvpTower : -1;
-        sendWorldPvpChanges(before.worldStates(zone, tower), context.worldPvp.state.worldStates(zone, tower));
+        sendWorldPvpChanges(before.worldStates(zone, tower), worldPvp.state.worldStates(zone, tower));
         worldPvpBuffs();
     }
 
@@ -1243,7 +1243,7 @@ mixin template WorldPvpHandlers()
     {
         import dmangos.world.player : DeathState;
 
-        const state = &context.worldPvp.state;
+        const state = &worldPvp.state;
         const team = worldPvpTeam, zone = player.data.zone;
         const alive = player.deathState == DeathState.alive;
         const echoes = state.echoes(team, zone);
@@ -1321,7 +1321,7 @@ mixin template WorldPvpHandlers()
         addHonorPoints(silithystHonorUnits * round(rankOneHonorAt(player.data.level)), HonorType.honorable);
         scriptKillCredit(turnInCredit[team], 0);
         flushPlayerChanges();
-        context.services.call!(WorldPvpHost.silithyst)(SilithystTurnIn(team));
+        services.call!(WorldPvpHost.silithyst)(SilithystTurnIn(team));
         return true;
     }
 
@@ -1358,7 +1358,7 @@ mixin template WorldPvpHandlers()
      */
     package const(imported!"dmangos.world.clientdata".WorldSafeLocsEntry)* worldPvpGraveyard(uint area)
     {
-        if (area != areaFungalVale || context.worldPvp.state.towers[Tower.crownGuard].holder != holderOf(worldPvpTeam))
+        if (area != areaFungalVale || worldPvp.state.towers[Tower.crownGuard].holder != holderOf(worldPvpTeam))
             return null;
         return env.clientData.worldSafeLocs.lookup(crownGuardGraveyard);
     }

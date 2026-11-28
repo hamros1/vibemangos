@@ -146,7 +146,7 @@ bool handleGetTransporterTimeCommand(Character gm)
             if (ship.entry == counterOf(guid) && ship.period)
             {
                 gm.systemMessage(format!"%s is %s ms into its %s ms circuit."
-                    (ship.name, gm.context.fleet.transportNow() % ship.period, ship.period));
+                    (ship.name, gm.fleet.transportNow() % ship.period, ship.period));
                 return true;
             }
     gm.redSystemMessage("Board a scheduled ship or zeppelin first.");
@@ -625,7 +625,7 @@ bool handleInitializeAllQueuedBattlegroundsCommand(Character gm)
     import dmangos.world.bgqueue : BattlegroundInstance, BattlegroundQueueHost;
 
     gm.systemMessage("Starting queued battlegrounds.");
-    gm.context.services.call!(BattlegroundQueueHost.forceStart)(BattlegroundInstance(0));
+    gm.services.call!(BattlegroundQueueHost.forceStart)(BattlegroundInstance(0));
     gm.greenSystemMessage("...done");
     return true;
 }
@@ -650,7 +650,7 @@ bool handlePauseBGCommand(Character gm, Nullable!OnOff state)
         gm.redSystemMessage("Only an active match or its countdown can be paused.");
         return true;
     }
-    gm.context.battlegrounds.flushCheckpoints();
+    gm.battlegrounds.flushCheckpoints();
     gm.gmLog(format!"set battleground %s paused=%s"(copy.instance, pause));
     gm.greenSystemMessage(pause ? "Battleground paused." : "Battleground resumed.");
     return true;
@@ -688,7 +688,7 @@ bool handleGetBattlegroundQueueCommand(Character gm)
 {
     import dmangos.world.bgqueue : BattlegroundPlayer, BattlegroundQueueHost, BattlegroundQueueStats;
 
-    gm.context.services.call!(BattlegroundQueueHost.stats)(BattlegroundPlayer(gm.player.guid, gm.env.node),
+    gm.services.call!(BattlegroundQueueHost.stats)(BattlegroundPlayer(gm.player.guid, gm.env.node),
         (BattlegroundQueueStats report) {
             if (gm.player !is null)
                 gm.systemMessage(format!"%s queued or invited across all brackets, %s active matches."

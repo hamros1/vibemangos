@@ -139,14 +139,14 @@ private:
         }
 
         // Five new dungeon or raid copies an hour (`WorldContext.instanceLimitReached`), game masters aside.
-        const entersCopy = context.dungeons.instanceable(mapId) && !mapEntry.isBattleground
+        const entersCopy = dungeons.instanceable(mapId) && !mapEntry.isBattleground
             && (player.data.map != mapId || (toInstance != uint.max && toInstance != instanceId_))
             && !allowsStaff("staff.game_master");
-        if (context.dungeons.instanceable(mapId) && !context.dungeons.hostsDungeon(mapId))
+        if (dungeons.instanceable(mapId) && !dungeons.hostsDungeon(mapId))
         {
             import dmangos.world.inworld : ArrivalAction;
 
-            const host = context.dungeons.dungeonHost(mapId);
+            const host = dungeons.dungeonHost(mapId);
             if (host == 0 || context.playerRelay is null || !context.canWrite() || transferring)
             {
                 enum ubyte transferAbortNotFound = 0x02; // nobody hosts it this moment (its node is changing)
@@ -159,7 +159,7 @@ private:
             action.teleportInstance = toInstance;
             action.requiresLiveBattleground = requiresLiveBattleground;
             enum ubyte transferAbortNotFound = 0x02;
-            if (context.dungeons.askDungeonEntry is null)
+            if (dungeons.askDungeonEntry is null)
             {
                 if (migrateTo(host, action))
                     return true;
@@ -171,7 +171,7 @@ private:
                 return false; // one question at a time
             dungeonEntryAsked = env.now();
             const asked = player.guid;
-            context.dungeons.askDungeonEntry(host, player.guid, mapId, toInstance, allowsStaff("staff.game_master"),
+            dungeons.askDungeonEntry(host, player.guid, mapId, toInstance, allowsStaff("staff.game_master"),
                 (ubyte abort) {
                     dungeonEntryAsked = MonoTime.init;
                     if (player is null || player.guid != asked || state_ != WorldState.inWorld || transferring
@@ -188,8 +188,8 @@ private:
         }
 
         // A backfill invite to a battle already underway can never create a fresh copy after a crash.
-        if ((mapEntry.isBattleground && context.dungeons.hostsDungeon(mapId) && !context.battlegrounds.mapReady(mapId))
-            || (requiresLiveBattleground && context.battlegrounds.find(toInstance) is null))
+        if ((mapEntry.isBattleground && dungeons.hostsDungeon(mapId) && !battlegrounds.mapReady(mapId))
+            || (requiresLiveBattleground && battlegrounds.find(toInstance) is null))
         {
             refusedBattlegroundEntry(toInstance);
             enum ubyte transferAbortNotFound = 0x02;
@@ -223,7 +223,7 @@ private:
         }
 
         // A raid's lockout: bound to another copy than the group's, it does not go in.
-        if (player.data.map != mapId && toInstance == uint.max && context.dungeons.lockedOutOfGroupRaid(player.guid, mapId))
+        if (player.data.map != mapId && toInstance == uint.max && dungeons.lockedOutOfGroupRaid(player.guid, mapId))
         {
             enum ubyte transferAbortNotFound = 0x02;
             deliver(Opcode.SMSG_TRANSFER_ABORTED, [transferAbortNotFound]);
@@ -236,8 +236,8 @@ private:
         if (instance == uint.max && player.data.map == mapId)
             instance = instanceId_;
         uint known;
-        if (context.dungeons.instanceable(mapId))
-            known = instance != uint.max ? instance : context.dungeons.boundInstance(player.guid, mapId);
+        if (dungeons.instanceable(mapId))
+            known = instance != uint.max ? instance : dungeons.boundInstance(player.guid, mapId);
         if (known && (player.data.map != mapId || known != instanceId_) && !allowsStaff("staff.game_master"))
             if (const most = mapId in env.worldData.instanceMaxPlayers)
                 if (auto there = context.existingMap(mapId, known))
@@ -254,15 +254,15 @@ private:
         }
         bool admit(uint copy)
         {
-            if (entersCopy && !context.dungeons.enteredInstance(account.id, copy))
+            if (entersCopy && !dungeons.enteredInstance(account.id, copy))
                 return tooManyCopies();
             return true;
         }
         if (instance == uint.max)
         {
-            if (entersCopy && !known && context.dungeons.instanceLimitReached(account.id, 0))
+            if (entersCopy && !known && dungeons.instanceLimitReached(account.id, 0))
                 return tooManyCopies(); // avoid allocating an ID when all five slots are occupied
-            instance = context.dungeons.instanceFor(player.guid, mapId, &admit);
+            instance = dungeons.instanceFor(player.guid, mapId, &admit);
             if (entersCopy && !instance)
                 return false;
         }
@@ -330,10 +330,10 @@ private:
             {
                 import dmangos.world.bgqueue : battlegroundOfMap;
 
-                context.battlegrounds.open(instance, battlegroundOfMap(mapId));
+                battlegrounds.open(instance, battlegroundOfMap(mapId));
             }
             if (toInstance != uint.max && !allowsStaff("staff.game_master"))
-                context.dungeons.bindOnEntering(player.guid, mapId, instance);
+                dungeons.bindOnEntering(player.guid, mapId, instance);
             player.data.map = mapId;
             player.movement.position = destination;
             if (ridingShip)
@@ -366,7 +366,7 @@ private:
         }
         if (mapEntry.isRaid && !env.settings.instanceIgnoreRaid)
         {
-            auto group = context.groups.of(player.guid);
+            auto group = groups.of(player.guid);
             if (group is null || !group.isRaid)
                 return AreaLockStatus.raidLocked;
         }
@@ -451,7 +451,7 @@ private:
         pvp.pvpArrived();
         battlegroundArrived();
         raidArrived();
-        if (auto group = context.groups.of(player.guid))
+        if (auto group = groups.of(player.guid))
             group.updatePlayerOutOfRange(this, GroupUpdate.full);
     }
 
@@ -471,8 +471,8 @@ private:
     /// In a raid copy: welcomed with the time to its reset as it arrives.
     private void raidArrived()
     {
-        const left = context.dungeons.instanceResetAt(instanceId) - env.unixTime;
-        if (instanceId == 0 || context.dungeons.instanceResetAt(instanceId) == 0)
+        const left = dungeons.instanceResetAt(instanceId) - env.unixTime;
+        if (instanceId == 0 || dungeons.instanceResetAt(instanceId) == 0)
             return;
         raidWarnedIn = instanceId;
         raidWarned = uint.max;
@@ -487,7 +487,7 @@ private:
     {
         if (instanceId == 0 || teleporting != Teleport.none)
             return;
-        const at = context.dungeons.instanceResetAt(instanceId);
+        const at = dungeons.instanceResetAt(instanceId);
         if (at == 0)
             return;
         if (raidWarnedIn != instanceId)
@@ -521,7 +521,7 @@ private:
         resetMovementCheck();
         surroundings.startFallAt(player.position.z);
         pvp.pvpArrived();
-        if (auto group = context.groups.of(player.guid))
+        if (auto group = groups.of(player.guid))
             group.updatePlayerOutOfRange(this, GroupUpdate.position);
     }
 

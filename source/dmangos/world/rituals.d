@@ -244,7 +244,7 @@ final class Rituals
         state.put(cast(uint) go.ritualUsers.length);
         foreach (guid; go.ritualUsers)
             state.put(guid);
-        go.saveState(state, me.context.fleet.transportNow());
+        go.saveState(state, me.fleet.transportNow());
         return state.data;
     }
 
@@ -283,7 +283,7 @@ final class Rituals
             return false;
         go.owner = me.player.guid;
         go.instanceId = me.map.instanceId;
-        go.loadState(state, me.context.fleet.transportNow());
+        go.loadState(state, me.fleet.transportNow());
         me.map.addObject(go);
         ritualPortal = go.guid;
         return true;
@@ -307,10 +307,10 @@ final class Rituals
         {
             // The caster's group only, the caster not again, and only while it channels.
             if (owner is null || owner is me || owner.map !is me.map || !owner.rituals.channelsRitualAt(go.guid)
-                    || !me.context.groups.sameGroup(me.player.guid, go.owner))
+                    || !me.groups.sameGroup(me.player.guid, go.owner))
                 return;
         }
-        else if (go.ritualUsers.length && r.grouped && !me.context.groups.sameGroup(me.player.guid, go.ritualUsers[0]))
+        else if (go.ritualUsers.length && r.grouped && !me.groups.sameGroup(me.player.guid, go.ritualUsers[0]))
             return;
         import std.algorithm.searching : canFind;
 
@@ -402,7 +402,7 @@ final class Rituals
 
     package void sendRitualAction(PartySummon.Action action, ulong target, ulong portal = 0)
     {
-        auto group = me.context.groups.of(me.player.guid);
+        auto group = me.groups.of(me.player.guid);
         if (group is null || target == me.player.guid || !group.isMember(target))
             return;
         const at = me.player.position;
@@ -410,7 +410,7 @@ final class Rituals
         const deadline = me.env.unixTime + (action == PartySummon.Action.invite ? summonAcceptSeconds : 5);
         const offer = PartySummon(me.context.nextGameplaySequence(), me.player.guid, target, group.id,
             me.map.id, me.map.instanceId, area, at.x, at.y, at.z, deadline, action: action, portal: portal);
-        me.context.groupRelay.routePartySummon(offer);
+        me.groupRelay.routePartySummon(offer);
     }
 
     package void offerPartySummon(const ref PartySummon offer)
@@ -515,7 +515,7 @@ final class Rituals
     {
         enum uint meetingStoneRitual = 23598;
         const target = me.player.values.get!UNIT_FIELD_TARGET;
-        if (!target || target == me.player.guid || !me.context.groups.sameGroup(me.player.guid, target))
+        if (!target || target == me.player.guid || !me.groups.sameGroup(me.player.guid, target))
             return;
         uint mateLevel;
         if (auto mate = me.context.onlinePlayer(target))

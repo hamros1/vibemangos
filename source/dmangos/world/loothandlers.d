@@ -421,7 +421,7 @@ private:
         recheckRemoteMasterLoot(creature.loot);
         creature.inspectingLoot();
         creature.loot.showContentTo(this);
-        context.deadCreatures.saveCorpseLoot(creature);
+        deadCreatures.saveCorpseLoot(creature);
     }
 
     /// The client takes the money from the open window.
@@ -698,7 +698,7 @@ private:
     {
         if (victim.lootRecipient)
             return;
-        auto group = context.groups.of(player.guid);
+        auto group = groups.of(player.guid);
         victim.setLootRecipient(player.guid, group is null ? 0 : group.id);
     }
 
@@ -726,8 +726,8 @@ private:
         // The killing blow, in the combat log (`PARTY_KILL`): to the killer and its group near the kill, when it
         // is the tapper's or of the tapper's group (CMaNGOS's `Unit::Kill`).
         {
-            auto group = context.groups.of(player.guid);
-            if (tapper is this || (group !is null && group is context.groups.of(tapper.player.guid)))
+            auto group = groups.of(player.guid);
+            if (tapper is this || (group !is null && group is groups.of(tapper.player.guid)))
             {
                 const kill = partyKillLog(player.guid, victim.guid);
                 deliver(kill);
@@ -1167,7 +1167,7 @@ private:
             return InventoryResult.itemNotFound;
         const pushed = ServerItemPushResult(player.guid, 0, 0, 1, item.bagSlot, item.count == count ? item.slot
             : uint.max, item.entry, 0, cast(int) item.values[ITEM_FIELD_RANDOM_PROPERTIES_ID], count);
-        if (auto group = context.groups.of(player.guid))
+        if (auto group = groups.of(player.guid))
             group.broadcast(Opcode.SMSG_ITEM_PUSH_RESULT, packetBody(pushed));
         else
             send(pushed);
