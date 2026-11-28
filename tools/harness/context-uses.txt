@@ -21,7 +21,7 @@ world/creaturescripting.d 12
 world/death.d 37
 world/duelhandlers.d 5
 world/effecthandlers.d 34
-world/environment.d 17
+world/environment.d 4
 world/exploration.d 4
 world/gameobjecthandlers.d 32
 world/gatewaysessions.d 9

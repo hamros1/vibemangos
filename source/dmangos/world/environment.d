@@ -473,8 +473,24 @@ unittest
 }
 
 /// See the module documentation.
-mixin template EnvironmentHandlers()
+final class Surroundings
 {
+    import dmangos.world.character : Character;
+    import dmangos.world.session : Handles, WorldState;
+
+    import dmangos.world.worldenvironment : WorldEnvironment;
+
+    private Character me;
+
+    private WorldEnvironment env;
+
+    ///
+    this(Character me, WorldEnvironment env)
+    {
+        this.me = me;
+        this.env = env;
+    }
+
     import dmangos.protocol.combat : environmentalDamageLog;
     import core.time : Duration, MonoTime, seconds;
     import std.random : uniform;
@@ -520,8 +536,8 @@ mixin template EnvironmentHandlers()
 
         const state = deserialize!EnvironmentHandoff(reader);
         applyEnvironmentHandoff(state);
-        fallingAtCheckpoint = player.movement.has(MovementFlags.jumping)
-            || player.movement.has(MovementFlags.fallingFar);
+        fallingAtCheckpoint = me.player.movement.has(MovementFlags.jumping)
+            || me.player.movement.has(MovementFlags.fallingFar);
     }
 
     private void applyEnvironmentHandoff(const ref EnvironmentHandoff state)
@@ -540,27 +556,27 @@ mixin template EnvironmentHandlers()
         return mirrorTimers[].any!(timer => timer.active);
     }
 
-    private const(ubyte)[] environmentRecoveryState()
+    package const(ubyte)[] environmentRecoveryState()
     {
         if (!activeEnvironmentTimers() && !fallingAtCheckpoint)
             return null;
         ByteWriter state;
-        state.put(map.id);
-        state.put(map.instanceId);
-        state.put(context.fleet.transportNow());
+        state.put(me.map.id);
+        state.put(me.map.instanceId);
+        state.put(me.context.fleet.transportNow());
         writeEnvironmentHandoff(state);
         state.put(fallingAtCheckpoint);
         return state.data;
     }
 
-    private void restoreEnvironmentRecovery(ref ByteReader state)
+    package void restoreEnvironmentRecovery(ref ByteReader state)
     {
         import dmangos.serialization : deserialize;
         import std.algorithm.comparison : max;
 
-        if (state.empty || state.read!uint != map.id || state.read!uint != map.instanceId)
+        if (state.empty || state.read!uint != me.map.id || state.read!uint != me.map.instanceId)
             return;
-        const elapsed = cast(uint) max(0, cast(int)(context.fleet.transportNow() - state.read!uint));
+        const elapsed = cast(uint) max(0, cast(int)(me.context.fleet.transportNow() - state.read!uint));
         auto snapshot = deserialize!EnvironmentHandoff(state);
         foreach (ref timer; snapshot.timers)
         {
@@ -578,7 +594,7 @@ mixin template EnvironmentHandlers()
     /// Game masters with their tag on (CMaNGOS `IsGameMaster`) and `.cheat god` take no environmental damage.
     private bool spared()
     {
-        return player.gmTagOn || godModeCheat;
+        return me.player.gmTagOn || me.godModeCheat;
     }
 
     /// How tall the player is, for how deep it is in water: its own model's (not a mount's or a form's).
@@ -587,8 +603,8 @@ mixin template EnvironmentHandlers()
         import std.math : isNaN;
         import dmangos.world.creature : defaultCollisionHeight;
 
-        const native = context.client.collisionHeight(player.values.get!UNIT_FIELD_NATIVEDISPLAYID);
-        const height = native * player.values.get!OBJECT_FIELD_SCALE_X;
+        const native = env.clientData.collisionHeight(me.player.values.get!UNIT_FIELD_NATIVEDISPLAYID);
+        const height = native * me.player.values.get!OBJECT_FIELD_SCALE_X;
         return height == 0 || isNaN(height) ? defaultCollisionHeight : height;
     }
 
@@ -597,8 +613,8 @@ mixin template EnvironmentHandlers()
     {
         enum ubyte allLiquids = 0x0F; // MAP_ALL_LIQUIDS
 
-        auto terrain = context.terrain(player.data.map);
-        const p = player.position;
+        auto terrain = me.context.terrain(me.player.data.map);
+        const p = me.player.position;
         const height = playerCollisionHeight();
         LiquidData liquid;
         const status = terrain.knows(p.x, p.y) ? terrain.liquidStatus(p.x, p.y, p.z, allLiquids, liquid, height)
@@ -611,9 +627,9 @@ mixin template EnvironmentHandlers()
     /// A liquid with a spell (Naxxramas's slime): cast on whoever is in or under it, taken away out of it (CMaNGOS).
     private void updateLiquidSpell(LiquidStatus status, const LiquidData liquid)
     {
-        const entry = status == LiquidStatus.noWater ? null : context.client.liquidTypes.lookup(liquid.entry);
+        const entry = status == LiquidStatus.noWater ? null : env.clientData.liquidTypes.lookup(liquid.entry);
         const spell = entry is null ? 0 : entry.spellId;
-        const old = context.client.liquidTypes.lookup(lastLiquid);
+        const old = env.clientData.liquidTypes.lookup(lastLiquid);
         if (old !is null && old.spellId && old.spellId != spell)
             removeLiquidAura(old.spellId);
         lastLiquid = spell ? entry.id : 0;
@@ -621,8 +637,8 @@ mixin template EnvironmentHandlers()
             return;
         if (status == LiquidStatus.underWater || status == LiquidStatus.inWater)
         {
-            if (player.auras.find(spell) is null)
-                castTriggeredAt(spell, player.guid);
+            if (me.player.auras.find(spell) is null)
+                me.castTriggeredAt(spell, me.player.guid);
         }
         else
             removeLiquidAura(spell);
@@ -630,8 +646,8 @@ mixin template EnvironmentHandlers()
 
     private void removeLiquidAura(uint spell)
     {
-        if (auto aura = player.auras.find(spell))
-            removeAura(aura);
+        if (auto aura = me.player.auras.find(spell))
+            me.removeAura(aura);
     }
 
     /// One `SetEnvironmentFlags`: the flags, and what follows from each.
@@ -645,7 +661,7 @@ mixin template EnvironmentHandlers()
             return;
         // Entering water deep enough to swim ends what cannot be done there (a mount); leaving it, the reverse.
         if (change.flags & E.highLiquid)
-            interruptAuras(change.apply ? underwaterCancels : abovewaterCancels);
+            me.interruptAuras(change.apply ? underwaterCancels : abovewaterCancels);
         if (change.flags & E.highSea)
             mirrorTimers[MirrorTimerType.fatigue].setScale(change.apply ? -1 : 10);
         if (change.flags & E.underwater)
@@ -657,7 +673,7 @@ mixin template EnvironmentHandlers()
     /// How long the player can hold its breath; 0 if it breathes under water.
     private uint breathingInterval()
     {
-        return cast(uint)(context.config.mirrorTimerBreathMax * 1000 * breathingMultiplier);
+        return cast(uint)(env.settings.mirrorTimerBreathMax * 1000 * breathingMultiplier);
     }
 
     /**
@@ -666,8 +682,8 @@ mixin template EnvironmentHandlers()
      */
     package void refreshWaterBreathing(bool forceTimerUpdate = false)
     {
-        breathingMultiplier = player.auras.has(AuraType.waterBreathing) ? 0
-            : player.auras.multiplier(AuraType.modWaterBreathing);
+        breathingMultiplier = me.player.auras.has(AuraType.waterBreathing) ? 0
+            : me.player.auras.multiplier(AuraType.modWaterBreathing);
         auto breath = &mirrorTimers[MirrorTimerType.breath];
         if (const interval = breathingInterval)
         {
@@ -686,13 +702,13 @@ mixin template EnvironmentHandlers()
         final switch (type)
         {
         case MirrorTimerType.fatigue:
-            return (environment & E.highSea) && !taxi.flying && !player.movement.has(MovementFlags.onTransport);
+            return (environment & E.highSea) && !me.taxi.flying && !me.player.movement.has(MovementFlags.onTransport);
         case MirrorTimerType.breath:
             return (environment & E.underwater) && breathingInterval;
         case MirrorTimerType.feignDeath:
-            return feigningDeath && player.deathState == DeathState.alive;
+            return me.feigningDeath && me.player.deathState == DeathState.alive;
         case MirrorTimerType.environmental:
-            const liquid = context.client.liquidTypes.lookup(lastLiquid);
+            const liquid = env.clientData.liquidTypes.lookup(lastLiquid);
             return (environment & E.liquidHazard) && !(liquid !is null && liquid.spellId);
         }
     }
@@ -701,11 +717,11 @@ mixin template EnvironmentHandlers()
     private bool mirrorTimerStops(MirrorTimerType type)
     {
         const inLiquid = (environment & EnvironmentFlags.liquid) != 0;
-        const alive = player.deathState == DeathState.alive;
+        const alive = me.player.deathState == DeathState.alive;
         final switch (type)
         {
         case MirrorTimerType.fatigue:
-            return !inLiquid || (!alive && player.deathState != DeathState.ghost);
+            return !inLiquid || (!alive && me.player.deathState != DeathState.ghost);
         case MirrorTimerType.breath, MirrorTimerType.environmental:
             return !inLiquid || !alive;
         case MirrorTimerType.feignDeath:
@@ -719,13 +735,13 @@ mixin template EnvironmentHandlers()
         final switch (type)
         {
         case MirrorTimerType.fatigue:
-            return context.config.mirrorTimerFatigueMax * 1000;
+            return env.settings.mirrorTimerFatigueMax * 1000;
         case MirrorTimerType.breath:
             return breathingInterval;
         case MirrorTimerType.feignDeath:
             return mirrorTimers[type].interval;
         case MirrorTimerType.environmental:
-            return context.config.mirrorTimerEnvironmentalMax * 1000;
+            return env.settings.mirrorTimerEnvironmentalMax * 1000;
         }
     }
 
@@ -736,7 +752,7 @@ mixin template EnvironmentHandlers()
         bool changed, pulsed;
         foreach (ref timer; mirrorTimers)
         {
-            if (player is null)
+            if (me.player is null)
                 return;
             const type = timer.type;
             if (type == MirrorTimerType.feignDeath)
@@ -758,13 +774,13 @@ mixin template EnvironmentHandlers()
             }
             changed |= timer.status != MirrorTimerStatus.unchanged;
         }
-        if (player is null)
+        if (me.player is null)
             return;
-        if (connection.gatewayHome.node && (changed || pulsed
-            || (context.clock() >= nextEnvironmentCheckpoint && activeEnvironmentTimers())))
+        if (me.connection.gatewayHome.node && (changed || pulsed
+            || (env.now() >= nextEnvironmentCheckpoint && activeEnvironmentTimers())))
         {
-            nextEnvironmentCheckpoint = context.clock() + 1.seconds;
-            checkpointSummons(changed || pulsed, 0, true);
+            nextEnvironmentCheckpoint = env.now() + 1.seconds;
+            me.checkpointSummons(changed || pulsed, 0, true);
         }
         sendMirrorTimers();
     }
@@ -776,7 +792,7 @@ mixin template EnvironmentHandlers()
 
         Rebindable!(const Aura) active;
         if (mirrorTimerStarts(timer.type))
-            foreach (aura; player.auras.list)
+            foreach (aura; me.player.auras.list)
                 if (aura.duration > 0 && aura.has(AuraType.feignDeath)
                     && (active is null || aura.maxDuration > active.maxDuration))
                     active = aura;
@@ -791,24 +807,24 @@ mixin template EnvironmentHandlers()
     /// A timer ran out (and every two seconds after): drowning, exhaustion, lava.
     private void mirrorTimerRanOut(MirrorTimerType type)
     {
-        const maxHealth = player.values.get!UNIT_FIELD_MAXHEALTH;
-        const level = player.data.level;
+        const maxHealth = me.player.values.get!UNIT_FIELD_MAXHEALTH;
+        const level = me.player.data.level;
         final switch (type)
         {
         case MirrorTimerType.fatigue:
-            if (player.deathState == DeathState.alive)
+            if (me.player.deathState == DeathState.alive)
                 environmentalDamage(EnvironmentalDamage.exhausted,
-                    suffocationDamage(maxHealth, uniform(0, level, map.random)));
-            else if (player.deathState == DeathState.ghost)
-                repopAtGraveyard();
+                    suffocationDamage(maxHealth, uniform(0, level, me.map.random)));
+            else if (me.player.deathState == DeathState.ghost)
+                me.repopAtGraveyard();
             break;
         case MirrorTimerType.breath:
-            environmentalDamage(EnvironmentalDamage.drowning, suffocationDamage(maxHealth, uniform(0, level, map.random)));
+            environmentalDamage(EnvironmentalDamage.drowning, suffocationDamage(maxHealth, uniform(0, level, me.map.random)));
             break;
         case MirrorTimerType.environmental:
             if (environment & EnvironmentFlags.inMagma)
-                environmentalDamage(EnvironmentalDamage.lava, uniform!"[]"(context.config.environmentalDamageMin,
-                    context.config.environmentalDamageMax, map.random));
+                environmentalDamage(EnvironmentalDamage.lava, uniform!"[]"(env.settings.environmentalDamageMin,
+                    env.settings.environmentalDamageMax, me.map.random));
             break;
         case MirrorTimerType.feignDeath:
             break;
@@ -828,17 +844,17 @@ mixin template EnvironmentHandlers()
             case MirrorTimerStatus.unchanged:
                 break;
             case MirrorTimerStatus.fullUpdate:
-                deliver(Opcode.SMSG_START_MIRROR_TIMER, startMirrorTimer(timer));
+                me.deliver(Opcode.SMSG_START_MIRROR_TIMER, startMirrorTimer(timer));
                 break;
             case MirrorTimerStatus.statusUpdate:
                 // A pause is sent as a whole start too: the client's own pause handler is broken (CMaNGOS).
                 if (timer.active)
-                    deliver(Opcode.SMSG_START_MIRROR_TIMER, startMirrorTimer(timer));
+                    me.deliver(Opcode.SMSG_START_MIRROR_TIMER, startMirrorTimer(timer));
                 else
                 {
                     ByteWriter w;
                     w.put(cast(uint) timer.type);
-                    deliver(Opcode.SMSG_STOP_MIRROR_TIMER, w.data);
+                    me.deliver(Opcode.SMSG_STOP_MIRROR_TIMER, w.data);
                 }
                 break;
             }
@@ -849,7 +865,7 @@ mixin template EnvironmentHandlers()
     private bool immuneToSchools(uint schoolMask)
     {
         int immune;
-        foreach (aura; player.auras.list)
+        foreach (aura; me.player.auras.list)
             foreach (i; 0 .. 3)
                 if ((aura.effects & (1 << i))
                     && (aura.type(i) == AuraType.schoolImmunity || aura.type(i) == AuraType.damageImmunity))
@@ -867,7 +883,7 @@ mixin template EnvironmentHandlers()
         import dmangos.world.combat : effectiveResistPercent, rollPartialResist;
         import dmangos.world.group : GroupUpdate;
 
-        if (player is null || player.deathState != DeathState.alive || spared)
+        if (me.player is null || me.player.deathState != DeathState.alive || spared)
             return 0;
         enum uint fire = 2, nature = 3;
         uint absorbed;
@@ -877,36 +893,36 @@ mixin template EnvironmentHandlers()
             const school = type == EnvironmentalDamage.lava ? fire : nature;
             if (type == EnvironmentalDamage.lava && immuneToSchools(1 << fire))
                 return 0;
-            const resistance = cast(int) player.values.get!UNIT_FIELD_RESISTANCES(school);
-            const level = player.data.level;
+            const resistance = cast(int) me.player.values.get!UNIT_FIELD_RESISTANCES(school);
+            const level = me.player.data.level;
             const share = rollPartialResist(effectiveResistPercent(resistance, level, level, false),
-                uniform!"[]"(1, 10_000, map.random));
+                uniform!"[]"(1, 10_000, me.map.random));
             resisted = cast(int)(damage * share);
             damage = resisted >= cast(int) damage ? 0 : cast(uint)(damage - resisted);
-            absorbed = absorbIncoming(school, damage);
+            absorbed = me.absorbIncoming(school, damage);
         }
-        map.sendToWatchers(this, environmentalDamageLog(player.guid, type, damage, absorbed, resisted), true);
-        if (player.values.getByte!UNIT_FIELD_BYTES_1(0) != 0) // any damage but a tick stands one up
+        me.map.sendToWatchers(me, environmentalDamageLog(me.player.guid, type, damage, absorbed, resisted), true);
+        if (me.player.values.getByte!UNIT_FIELD_BYTES_1(0) != 0) // any damage but a tick stands one up
         {
-            player.values.setByte!UNIT_FIELD_BYTES_1(0, 0);
-            deliver(Opcode.SMSG_STANDSTATE_UPDATE, [ubyte(0)]);
+            me.player.values.setByte!UNIT_FIELD_BYTES_1(0, 0);
+            me.deliver(Opcode.SMSG_STANDSTATE_UPDATE, [ubyte(0)]);
         }
         if (!damage)
             return 0;
-        const health = player.values.get!UNIT_FIELD_HEALTH;
+        const health = me.player.values.get!UNIT_FIELD_HEALTH;
         const died = damage >= health;
-        player.values.set!UNIT_FIELD_HEALTH(died ? 0 : health - damage);
-        flushPlayerChanges();
-        if (auto group = context.groups.of(player.guid))
-            group.updatePlayerOutOfRange(this, GroupUpdate.currentHealth);
+        me.player.values.set!UNIT_FIELD_HEALTH(died ? 0 : health - damage);
+        me.flushPlayerChanges();
+        if (auto group = me.context.groups.of(me.player.guid))
+            group.updatePlayerOutOfRange(me, GroupUpdate.currentHealth);
         if (died)
         {
-            if (auto copy = currentBattleground())
-                copy.playerKilled(victim: player.guid, killer: 0);
+            if (auto copy = me.currentBattleground())
+                copy.playerKilled(victim: me.player.guid, killer: 0);
             // Dying costs a tenth of what it wears but killed by a player or by itself (WoWWiki "Death", 2006-07: the
             // exceptions PvP and "self-inflicted death"; a ghost dying of fatigue loses it too): drowning, fatigue and
             // lava cost it as a fall does (docs/FORMULAS.md "Durability"). Not a fall through the world.
-            playerDied(type != EnvironmentalDamage.fallToVoid);
+            me.playerDied(type != EnvironmentalDamage.fallToVoid);
         }
         return damage;
     }
@@ -918,7 +934,7 @@ mixin template EnvironmentHandlers()
         if (fallingAtCheckpoint)
         {
             fallingAtCheckpoint = false;
-            checkpointSummons(true);
+            me.checkpointSummons(true);
         }
     }
 
@@ -928,13 +944,13 @@ mixin template EnvironmentHandlers()
      */
     package void landed(const MovementInfo movement)
     {
-        if (taxi.flying || player.deathState != DeathState.alive || spared
-            || player.movement.has(MovementFlags.onTransport) || player.auras.has(AuraType.hover)
-            || player.auras.has(AuraType.featherFall) || immuneToSchools(1))
+        if (me.taxi.flying || me.player.deathState != DeathState.alive || spared
+            || me.player.movement.has(MovementFlags.onTransport) || me.player.auras.has(AuraType.hover)
+            || me.player.auras.has(AuraType.featherFall) || immuneToSchools(1))
             return;
         const height = fallStart.z - movement.position.z;
-        const damage = fallDamage(height, player.auras.total(AuraType.safeFall), player.values.get!UNIT_FIELD_MAXHEALTH,
-            context.config.rateDamageFall);
+        const damage = fallDamage(height, me.player.auras.total(AuraType.safeFall), me.player.values.get!UNIT_FIELD_MAXHEALTH,
+            env.settings.rateDamageFall);
         if (damage)
             environmentalDamage(EnvironmentalDamage.fall, damage);
     }
@@ -946,16 +962,16 @@ mixin template EnvironmentHandlers()
             return;
         const landed = opcode == Opcode.MSG_MOVE_FALL_LAND;
         fallStart.moved(movement, landed);
-        if (!connection.gatewayHome.node)
+        if (!me.connection.gatewayHome.node)
             return;
         const falling = !landed && (movement.has(MovementFlags.jumping) || movement.has(MovementFlags.fallingFar));
         const changed = fallingAtCheckpoint != falling;
         fallingAtCheckpoint = falling;
-        const now = context.clock();
+        const now = env.now();
         if (changed || (falling && now >= nextFallCheckpoint))
         {
             nextFallCheckpoint = now + 1.seconds;
-            checkpointSummons(true);
+            me.checkpointSummons(true);
         }
     }
 
@@ -965,11 +981,11 @@ mixin template EnvironmentHandlers()
      */
     package void fellUnderMap()
     {
-        if (player.deathState == DeathState.alive)
-            environmentalDamage(EnvironmentalDamage.fallToVoid, player.values.get!UNIT_FIELD_MAXHEALTH);
-        if (player.deathState == DeathState.corpse)
-            buildPlayerRepop();
-        repopAtGraveyard(); // a game master spared too, as in CMaNGOS
+        if (me.player.deathState == DeathState.alive)
+            environmentalDamage(EnvironmentalDamage.fallToVoid, me.player.values.get!UNIT_FIELD_MAXHEALTH);
+        if (me.player.deathState == DeathState.corpse)
+            me.buildPlayerRepop();
+        me.repopAtGraveyard(); // a game master spared too, as in CMaNGOS
     }
 }
 
@@ -1185,7 +1201,7 @@ unittest
     // Drowned: the same tenth (it cost none; WoWWiki "Death": only PvP and self-inflicted deaths are free).
     me.bringBack(1);
     anduin.read();
-    me.environmentalDamage(EnvironmentalDamage.drowning, 10_000);
+    me.surroundings.environmentalDamage(EnvironmentalDamage.drowning, 10_000);
     assert(player.deathState == DeathState.corpse && opcodesOf(anduin.read()).canFind(Opcode.SMSG_DURABILITY_DAMAGE_DEATH));
 
     // Back to life, then under the world: dead at once (shown as a fall), and a ghost.
@@ -1197,11 +1213,11 @@ unittest
     // The other node carries on the same dive, including both client bars and their damage cadence.
     auto traveler = loggedIn(context, db, 9, "Uther", at(10, 90));
     auto diving = traveler.session.inWorld;
-    diving.updateEnvironment();
-    diving.updateMirrorTimers(0.msecs);
+    diving.surroundings.updateEnvironment();
+    diving.surroundings.updateMirrorTimers(0.msecs);
     traveler.read();
-    diving.updateMirrorTimers(30.seconds);
-    diving.startFallAt(90);
+    diving.surroundings.updateMirrorTimers(30.seconds);
+    diving.surroundings.startFallAt(90);
     auto next = newCreationContext(db, (ref WorldConfig c) { c.dataDir = dir; c.rateHealth = 0; });
     auto relay = new TestPlayerRelay(context, next);
     const beside = at(10, 90);
@@ -1212,15 +1228,15 @@ unittest
     assert(diving.actAtReplica(marker.guid, ArrivalAction.init));
     assert(relay.remote !is null);
     assert(timers(traveler.read()) == [[0, 30_000, 60_000, -1], [1, 30_000, 60_000, -1]]);
-    relay.remote.inWorld.updateMirrorTimers(29_999.msecs);
+    relay.remote.inWorld.surroundings.updateMirrorTimers(29_999.msecs);
     assert(!opcodesOf(traveler.read()).canFind(Opcode.SMSG_ENVIRONMENTALDAMAGELOG));
-    relay.remote.inWorld.updateMirrorTimers(1.msecs);
+    relay.remote.inWorld.surroundings.updateMirrorTimers(1.msecs);
     assert(opcodesOf(traveler.read()).filter!(op => op == Opcode.SMSG_ENVIRONMENTALDAMAGELOG).array.length == 2,
         "fatigue and drowning run out at their original deadline");
 
     MovementInfo landing;
     landing.position = at(100, 60);
-    relay.remote.inWorld.landed(landing);
+    relay.remote.inWorld.surroundings.landed(landing);
     assert(opcodesOf(traveler.read()).canFind(Opcode.SMSG_ENVIRONMENTALDAMAGELOG),
         "landing uses the height carried from the old node");
 }

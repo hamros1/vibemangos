@@ -444,7 +444,7 @@ private:
         map.add(this, true);
         sendInitialPacketsAfterAddToMap();
         resetMovementCheck();
-        startFallAt(player.position.z);
+        surroundings.startFallAt(player.position.z);
         mounting.dismountOnArrival(); // a dungeon without mounts
         homebind.instanceValidityOnArrival(); // out of a dungeon: welcome again (`dmangos.world.homebind`)
         petsOnArrival();
@@ -519,7 +519,7 @@ private:
             return;
         teleporting = Teleport.none;
         resetMovementCheck();
-        startFallAt(player.position.z);
+        surroundings.startFallAt(player.position.z);
         pvp.pvpArrived();
         if (auto group = context.groups.of(player.guid))
             group.updatePlayerOutOfRange(this, GroupUpdate.position);

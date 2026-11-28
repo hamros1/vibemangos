@@ -430,7 +430,7 @@ private:
         w.putBytes(summons);
         writeCastHandoff(w);
         writeFlightHandoff(w);
-        writeEnvironmentHandoff(w);
+        surroundings.writeEnvironmentHandoff(w);
         writeRemoteLootHandoff(w);
         writeQuestOffer(w);
         rituals.writeSummonOffer(w);
@@ -588,7 +588,7 @@ private:
         talents.applyPassiveSpells();
         readFlightHandoff(r);
         resetMovementCheck();
-        readEnvironmentHandoff(r);
+        surroundings.readEnvironmentHandoff(r);
         readRemoteLootHandoff(r);
         readQuestOffer(r);
         rituals.readSummonOffer(r);
@@ -904,7 +904,7 @@ private:
             return;
         updateSpells(elapsed);
         updateAuras(elapsed);
-        updateMirrorTimers(elapsed);
+        surroundings.updateMirrorTimers(elapsed);
         if (player is null)
             return;
         enchanting.update(elapsed);
@@ -1029,7 +1029,7 @@ private:
             return false;
         // The fall it ends, judged before anything else (`dmangos.world.environment`).
         if (opcode == Opcode.MSG_MOVE_FALL_LAND)
-            landed(movement);
+            surroundings.landed(movement);
         // On a ship or an elevator the player moves with it: not checked, and checked afresh once off.
         if (movement.has(MovementFlags.onTransport))
             checkpoint = p, checkpointTime = context.clock();
@@ -1192,9 +1192,9 @@ private:
                 group.updatePlayerOutOfRange(this, GroupUpdate.position);
             }
         explorer.afterMove();
-        trackFall(movement, opcode);
+        surroundings.trackFall(movement, opcode);
         if (p.z < -500)
-            fellUnderMap();
+            surroundings.fellUnderMap();
     }
 
     /**
