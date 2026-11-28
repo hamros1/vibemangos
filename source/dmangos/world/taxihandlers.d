@@ -13,21 +13,34 @@
  */
 module dmangos.world.taxihandlers;
 
+import dmangos.world.creature : Npc;
+import dmangos.world.map : MapObject;
 import dmangos.world.money : Copper;
 
 /// See the module documentation.
+/// The NPC a map object stands for (`WorldContext.npcFor`).
+private alias NpcLookup = Npc delegate(MapObject);
+
 final class Taxi
 {
     import dmangos.world.character : Character;
     import dmangos.world.session : Handles, WorldState;
     import dmangos.world.spellcast : SpellCastResult;
 
+    import dmangos.world.worldenvironment : WorldEnvironment;
+
     private Character me;
 
+    private WorldEnvironment env;
+
+    private NpcLookup npcFor;
+
     ///
-    this(Character me)
+    this(Character me, WorldEnvironment env, NpcLookup npcFor)
     {
         this.me = me;
+        this.env = env;
+        this.npcFor = npcFor;
     }
 
     import dmangos.world.money : Copper;
@@ -59,14 +72,14 @@ final class Taxi
     /// The node a flight master stands at, for this player's team; 0 if none.
     uint taxiNodeOf(const Npc npc)
     {
-        return nearestTaxiNode(me.context.client, npc.position, me.map.id, me.context.client.teamForRace(me.player.data.race));
+        return nearestTaxiNode(env.clientData, npc.position, me.map.id, env.clientData.teamForRace(me.player.data.race));
     }
 
     /// The client asks whether the master's node is known (for the flight master's icon).
     @Handles(Opcode.CMSG_TAXINODE_STATUS_QUERY, WorldState.inWorld)
     void handleTaxiNodeStatusQuery(const ClientGuid request)
     {
-        auto npc = me.context.npcFor(me.map.findObject(request.guid));
+        auto npc = npcFor(me.map.findObject(request.guid));
         if (npc is null)
             return;
         const node = taxiNodeOf(npc);
@@ -176,7 +189,7 @@ final class Taxi
             return sendTaxiReply(TaxiReply.shapeshifted);
         if (me.generic.active)
             return sendTaxiReply(TaxiReply.playerBusy);
-        const start = me.context.client.taxiNodes.lookup(nodes[0]);
+        const start = env.clientData.taxiNodes.lookup(nodes[0]);
         if (start is null)
             return sendTaxiReply(TaxiReply.noSuchPath);
         // The first node is the flight master's own: within 10 yards of it (every flight master in the world
@@ -186,12 +199,12 @@ final class Taxi
             > (2 * interactionDistance) ^^ 2)
             return sendTaxiReply(TaxiReply.tooFarAway);
         TaxiFlight flight;
-        if (!planFlight(me.context.client, nodes, me.reputations.reputationPriceDiscount(npc.npcValues.get!UNIT_FIELD_FACTIONTEMPLATE),
+        if (!planFlight(env.clientData, nodes, me.reputations.reputationPriceDiscount(npc.npcValues.get!UNIT_FIELD_FACTIONTEMPLATE),
                 flight))
             return sendTaxiReply(TaxiReply.unspecified);
         // The mount: the first node's, for the player's team.
-        const mountCreature = taxiMountCreature(start, me.context.client.teamForRace(me.player.data.race));
-        const mountTemplate = mountCreature in me.context.data.creatureTemplates;
+        const mountCreature = taxiMountCreature(start, env.clientData.teamForRace(me.player.data.race));
+        const mountTemplate = mountCreature in env.worldData.creatureTemplates;
         const display = mountTemplate is null ? 0 : chooseDisplay(*mountTemplate, me.map.random);
         if (!display)
             return sendTaxiReply(TaxiReply.unspecified);
@@ -217,7 +230,7 @@ final class Taxi
     {
         import dmangos.world.auras : AuraType;
 
-        const entry = me.context.client.taxiPaths.lookup(pathId);
+        const entry = env.clientData.taxiPaths.lookup(pathId);
         if (entry is null || flying || me.player is null)
             return false;
         if (me.loggingOut || me.inCombat)
@@ -225,7 +238,7 @@ final class Taxi
             sendTaxiReply(TaxiReply.playerBusy);
             return false;
         }
-        const start = me.context.client.taxiNodes.lookup(entry.from);
+        const start = env.clientData.taxiNodes.lookup(entry.from);
         if (start is null)
         {
             sendTaxiReply(TaxiReply.noSuchPath);
@@ -239,7 +252,7 @@ final class Taxi
             return false;
         }
         TaxiFlight flight;
-        if (!planFlight(me.context.client, [entry.from, entry.to], 0, flight))
+        if (!planFlight(env.clientData, [entry.from, entry.to], 0, flight))
         {
             sendTaxiReply(TaxiReply.unspecified);
             return false;
@@ -254,8 +267,8 @@ final class Taxi
         if (me.player is null)
             return false;
         me.interruptCast(SpellCastResult.interrupted);
-        const mountCreature = taxiMountCreature(start, me.context.client.teamForRace(me.player.data.race));
-        const mountTemplate = mountCreature in me.context.data.creatureTemplates;
+        const mountCreature = taxiMountCreature(start, env.clientData.teamForRace(me.player.data.race));
+        const mountTemplate = mountCreature in env.worldData.creatureTemplates;
         const display = mountTemplate is null ? 0 : chooseDisplay(*mountTemplate, me.map.random);
         me.stopAttack(false);
         me.trading.cancelTrade(true);
@@ -295,7 +308,7 @@ final class Taxi
         if (segment == taxiSavedPoint)
             return;
         taxiSavedPoint = segment;
-        me.player.data.taxiPath = taxiPathText(resumePoint(me.context.client, taxiFlight, segment));
+        me.player.data.taxiPath = taxiPathText(resumePoint(env.clientData, taxiFlight, segment));
     }
 
     /**
@@ -315,7 +328,7 @@ final class Taxi
         case SavedFlight.none:
             return;
         case SavedFlight.node:
-            if (const n = me.context.client.taxiNodes.lookup(node))
+            if (const n = env.clientData.taxiNodes.lookup(node))
             {
                 me.teleportTo(n.mapId, Position(n.x, n.y, n.z, me.player.position.orientation));
                 return;
@@ -326,16 +339,16 @@ final class Taxi
             return teleportHome();
         case SavedFlight.flight:
             TaxiFlight flight;
-            const path = me.context.client.taxiPaths.lookup(at.path);
-            if (!resumeFlight(me.context.client, at, flight) || flight.mapId != me.map.id)
+            const path = env.clientData.taxiPaths.lookup(at.path);
+            if (!resumeFlight(env.clientData, at, flight) || flight.mapId != me.map.id)
             {
                 warning!"'%s': flight on path %s from point %s cannot go on; sent home"(me.player.data.name, at.path,
                     at.index);
                 return teleportHome();
             }
-            const mountCreature = taxiMountCreature(me.context.client.taxiNodes.lookup(path.from),
-                me.context.client.teamForRace(me.player.data.race));
-            const mountTemplate = mountCreature in me.context.data.creatureTemplates;
+            const mountCreature = taxiMountCreature(env.clientData.taxiNodes.lookup(path.from),
+                env.clientData.teamForRace(me.player.data.race));
+            const mountTemplate = mountCreature in env.worldData.creatureTemplates;
             const display = mountTemplate is null ? 0 : chooseDisplay(*mountTemplate, me.map.random);
             if (!display)
                 return teleportHome();
@@ -380,7 +393,7 @@ final class Taxi
     /// The flight ends: unmounted, unflagged, at the destination node.
     void landTaxi()
     {
-        const destination = me.context.client.taxiNodes.lookup(taxiDestination);
+        const destination = env.clientData.taxiNodes.lookup(taxiDestination);
         taxiDestination = 0;
         me.player.data.taxiPath = null;
         me.player.values.set!UNIT_FIELD_MOUNTDISPLAYID(0u);
@@ -403,7 +416,7 @@ final class Taxi
         PathPoint at;
         uint node;
         if (readTaxiPath(me.player.data.taxiPath, at, node) == SavedFlight.flight)
-            foreach (point; me.context.client.taxiPathPoints.get(at.path, null))
+            foreach (point; env.clientData.taxiPathPoints.get(at.path, null))
                 if (point.index == at.index)
                     me.player.movement.position = Position(point.x, point.y, point.z, me.player.position.orientation);
         taxiDestination = 0;
