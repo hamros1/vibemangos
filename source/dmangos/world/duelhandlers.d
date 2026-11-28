@@ -36,15 +36,23 @@ final class DuelState
 /// See the module documentation.
 final class Dueling
 {
-    import dmangos.world.character : Character;
+    import dmangos.world.character : Character, PlayerDirectory;
     import dmangos.world.session : Handles, WorldState;
+
+    import dmangos.world.worldenvironment : WorldEnvironment;
 
     private Character me;
 
+    private WorldEnvironment env;
+
+    private PlayerDirectory players;
+
     ///
-    this(Character me)
+    this(Character me, WorldEnvironment env, PlayerDirectory players)
     {
         this.me = me;
+        this.env = env;
+        this.players = players;
     }
 
     import dmangos.bytes : ByteReader, ByteWriter;
@@ -63,7 +71,7 @@ package:
     {
         if (duel is null)
             return null;
-        auto other = me.context.onlinePlayer(duel.opponent);
+        auto other = players.onlinePlayer(duel.opponent);
         return other is null || other.dueling.duel is null || other.player is null ? null : other.dueling;
     }
 
@@ -79,7 +87,7 @@ package:
      */
     package void startDuel(ulong target)
     {
-        auto other = me.context.onlinePlayer(target);
+        auto other = players.onlinePlayer(target);
         if (other is null || other is me || other.player is null || other.map !is me.map)
             return;
         if (duel !is null || other.dueling.duel !is null)
@@ -89,9 +97,9 @@ package:
         import core.atomic : atomicOp;
 
         static shared uint flags; // one count for the node, whichever thread the duel is on
-        const spawnGuid = (uint(me.context.nodeId) << 20) | (0x80000 + (atomicOp!"+="(flags, 1) & 0x7FFFF));
+        const spawnGuid = (uint(env.node) << 20) | (0x80000 + (atomicOp!"+="(flags, 1) & 0x7FFFF));
         ulong arbiter = makeGuid(HighGuid.gameObject, duelFlagEntry, spawnGuid);
-        if (auto template_ = duelFlagEntry in me.context.data.gameObjectTemplates)
+        if (auto template_ = duelFlagEntry in env.worldData.gameObjectTemplates)
         {
             auto spawn = GameObjectSpawn(spawnGuid, duelFlagEntry, me.player.data.map, at[0], at[1], at[2],
                 a.orientation);
@@ -130,7 +138,7 @@ package:
             return;
         if (duel.startTimer || duel.startTime || other.duel.startTimer || other.duel.startTime)
             return;
-        const now = me.context.unixTime;
+        const now = env.unixTime;
         duel.startTimer = other.duel.startTimer = now;
         ByteWriter w;
         w.put(3000u);
@@ -160,7 +168,7 @@ package:
     {
         if (duel is null)
             return;
-        const now = me.context.unixTime;
+        const now = env.unixTime;
         // The countdown over, by the initiator's side: the teams are set, and the duel is on.
         if (duel.startTimer && now >= duel.startTimer + 3 && duel.initiator == me.player.guid)
             if (auto other = opponent())

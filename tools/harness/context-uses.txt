@@ -9,7 +9,7 @@ world/bgqueue.d 9
 world/caster.d 1
 world/channelhandlers.d 2
 world/channelservice.d 16
-world/character.d 23
+world/character.d 26
 world/charscreen.d 74
 world/classspells.d 30
 world/clusterbridge.d 79
@@ -20,7 +20,7 @@ world/creaturecasting.d 28
 world/creatureprocs.d 5
 world/creaturescripting.d 12
 world/death.d 37
-world/duelhandlers.d 11
+world/duelhandlers.d 5
 world/effecthandlers.d 34
 world/environment.d 17
 world/exploration.d 13
@@ -46,7 +46,6 @@ world/grouphandlers.d 13
 world/groupservice.d 50
 world/guardians.d 9
 world/guildhandlers.d 89
-world/homebind.d 3
 world/honor.d 10
 world/honorweek.d 6
 world/instancescripting.d 15
@@ -60,7 +59,6 @@ world/objectscripts.d 2
 world/petauras.d 10
 world/pethandlers.d 102
 world/procs.d 5
-world/pvp.d 9
 world/questhandlers.d 76
 world/rituals.d 35
 world/servicecheckpoint.d 11
@@ -75,7 +73,6 @@ world/spellhandlers.d 199
 world/spellsummons.d 16
 world/taxihandlers.d 21
 world/teleport.d 46
-world/tradehandlers.d 8
 world/unit.d 1
 world/wareffort.d 1
 world/weatherservice.d 5
