@@ -797,11 +797,11 @@ private:
             player.values.set!UNIT_FIELD_HEALTH(cast(uint) health);
         }
         if (speeds)
-            refreshSpeeds();
+            moveOrders.refreshSpeeds();
         if (movement)
             refreshRooted();
         if (movementAuras)
-            refreshMovementAuras();
+            moveOrders.refreshMovementAuras();
         if (breathing)
             refreshWaterBreathing();
     }

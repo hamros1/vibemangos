@@ -77,7 +77,7 @@ import dmangos.script.api : MenuOption, QuestProgress;
 import dmangos.world.grouphandlers : Grouping;
 import dmangos.world.exploration : Explorer;
 import dmangos.world.environment : EnvironmentHandlers;
-import dmangos.world.moveorders : MovementOrders;
+import dmangos.world.moveorders : MoveOrders;
 import dmangos.world.inworld : InWorldHandlers;
 import dmangos.world.itemhandlers : ItemHandlers;
 import dmangos.world.npchandlers : NpcHandlers;
@@ -115,9 +115,10 @@ final class Character : OnlinePlayer, Looter
     /// The connection its client talks through (here, or relaying to its home node).
     WorldSession connection;
 
-    mixin PacketDispatch!(Handles, "taxi", "mailbox", "auctioneer", "reputations", "talents", "trading", "dueling", "channels", "contacts", "enchanting", "professions", "homebind", "guardians", "crowdControl", "mounting", "pvp", "rituals", "durability", "grouping", "explorer", "itemUse", "procs");
+    mixin PacketDispatch!(Handles, "taxi", "mailbox", "auctioneer", "reputations", "talents", "trading", "dueling", "channels", "contacts", "enchanting", "professions", "homebind", "guardians", "crowdControl", "mounting", "pvp", "rituals", "durability", "grouping", "explorer", "itemUse", "procs", "moveOrders");
 
     Taxi taxi; /// flight masters and the flight under way (`dmangos.world.taxihandlers`)
+    MoveOrders moveOrders; /// the server's movement orders: speeds, roots, knockbacks and the client's acknowledgements
     Procs procs; /// what the player's auras proc on: a swing, a spell, a hit taken
     ItemUse itemUse; /// using items: their spells, cooldowns, wear
     Explorer explorer; /// zones and areas: exploration XP, the zone's weather, PvP and channels as the player moves
@@ -213,6 +214,7 @@ final class Character : OnlinePlayer, Looter
         reputations = new Reputations(this, context);
         auctioneer = new Auctioneer(this, context, context.postOffice, context, &context.nextMailId);
         mailbox = new Mailbox(this, context, context.postOffice, &context.nextMailId);
+        moveOrders = new MoveOrders(this);
         procs = new Procs(this, context);
         itemUse = new ItemUse(this, context);
         explorer = new Explorer(this, context);
@@ -963,7 +965,6 @@ private:
     mixin NpcHandlers;
     mixin ItemHandlers;
     mixin EnvironmentHandlers;
-    mixin MovementOrders;
     package GmAccess gmAccess;
 
     private void refreshGmAccess()

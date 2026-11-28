@@ -217,8 +217,19 @@ unittest
 }
 
 /// See the module documentation.
-mixin template MovementOrders()
+final class MoveOrders
 {
+    import dmangos.world.character : Character;
+    import dmangos.world.session : Handles, WorldState;
+
+    private Character me;
+
+    ///
+    this(Character me)
+    {
+        this.me = me;
+    }
+
     import std.math : abs;
     import dmangos.log;
     import dmangos.world.moveorders;
@@ -238,35 +249,35 @@ mixin template MovementOrders()
     private void sendCountedOrder(Opcode opcode)
     {
         ByteWriter w;
-        w.putPackedGuid(player.guid);
-        w.put(moveOrderCounter++);
-        deliver(opcode, w.data);
+        w.putPackedGuid(me.player.guid);
+        w.put(me.moveOrderCounter++);
+        me.deliver(opcode, w.data);
     }
 
     /// `SMSG_FORCE_*_SPEED_CHANGE`: the player's speed for one kind of movement, which its client acknowledges.
     package void forceSpeed(MoveType type, float speed)
     {
-        player.speeds[type] = speed;
+        me.player.speeds[type] = speed;
         ++pendingSpeedAcks[type];
         ByteWriter w;
-        w.putPackedGuid(player.guid);
-        w.put(moveOrderCounter++);
+        w.putPackedGuid(me.player.guid);
+        w.put(me.moveOrderCounter++);
         w.put(speed);
-        deliver(speedOpcodes[type][0], w.data);
-        resetMovementCheck();
+        me.deliver(speedOpcodes[type][0], w.data);
+        me.resetMovementCheck();
     }
 
     /// Run, run back and swim speeds by the player's auras and mount (`speedRate`), and its being a ghost; each changed one ordered.
     package void refreshSpeeds()
     {
         enum ubyte raceNightElf = 4;
-        const mounted = player.values.get!UNIT_FIELD_MOUNTDISPLAYID != 0;
-        const ghost = player.deathState == DeathState.ghost ? player.data.race == raceNightElf ? 1.5f : 1.25f : 1;
+        const mounted = me.player.values.get!UNIT_FIELD_MOUNTDISPLAYID != 0;
+        const ghost = me.player.deathState == DeathState.ghost ? me.player.data.race == raceNightElf ? 1.5f : 1.25f : 1;
         foreach (type; [MoveType.run, MoveType.runBack, MoveType.swim])
         {
-            const speed = baseMoveSpeed[type] * speedRate(type, player.auras, mounted)
+            const speed = baseMoveSpeed[type] * speedRate(type, me.player.auras, mounted)
                 * (type == MoveType.runBack ? 1 : ghost);
-            if (speed != player.speeds[type])
+            if (speed != me.player.speeds[type])
                 forceSpeed(type, speed);
         }
     }
@@ -278,22 +289,22 @@ mixin template MovementOrders()
      */
     package void refreshMovementAuras()
     {
-        const ghost = (player.values.get!PLAYER_FLAGS & PlayerFlags.ghost) != 0;
-        const walk = ghost || player.auras.has(AuraType.waterWalk);
+        const ghost = (me.player.values.get!PLAYER_FLAGS & PlayerFlags.ghost) != 0;
+        const walk = ghost || me.player.auras.has(AuraType.waterWalk);
         if (walk != waterWalking)
         {
             waterWalking = walk;
             sendCountedOrder(walk ? Opcode.SMSG_MOVE_WATER_WALK : Opcode.SMSG_MOVE_LAND_WALK);
         }
-        const feather = player.auras.has(AuraType.featherFall);
+        const feather = me.player.auras.has(AuraType.featherFall);
         if (feather != featherFalling)
         {
             featherFalling = feather;
             sendCountedOrder(feather ? Opcode.SMSG_MOVE_FEATHER_FALL : Opcode.SMSG_MOVE_NORMAL_FALL);
             if (!feather)
-                startFallAt(player.position.z);
+                me.startFallAt(me.player.position.z);
         }
-        const hover = player.auras.has(AuraType.hover);
+        const hover = me.player.auras.has(AuraType.hover);
         if (hover != hovering)
         {
             hovering = hover;
@@ -311,19 +322,19 @@ mixin template MovementOrders()
     {
         const type = moveTypeOfAck(opcode);
         const ack = &answer.ack;
-        if (ack.guid != player.guid || !takeMovement(ack.movement, opcode))
+        if (ack.guid != me.player.guid || !me.takeMovement(ack.movement, opcode))
             return;
         ByteWriter speed;
         speed.put(answer.speed);
-        relayMovement(speedOpcodes[type][2], ack.movement, speed.data);
-        movedOn(ack.movement, opcode);
-        if (player is null)
+        me.relayMovement(speedOpcodes[type][2], ack.movement, speed.data);
+        me.movedOn(ack.movement, opcode);
+        if (me.player is null)
             return;
         if (pendingSpeedAcks[type] > 0 && --pendingSpeedAcks[type] > 0)
             return;
-        if (!ack.movement.has(MovementFlags.onTransport) && abs(player.speeds[type] - answer.speed) > 0.01f)
-            warning!"%s: '%s' acknowledged %s speed %.2f, but it is %.2f"(remoteAddress, player.data.name, type,
-                answer.speed, player.speeds[type]);
+        if (!ack.movement.has(MovementFlags.onTransport) && abs(me.player.speeds[type] - answer.speed) > 0.01f)
+            warning!"%s: '%s' acknowledged %s speed %.2f, but it is %.2f"(me.remoteAddress, me.player.data.name, type,
+                answer.speed, me.player.speeds[type]);
     }
 
     /// Rooted or free (CMaNGOS `HandleMoveRootAck`): those who see the player stop it where it is, or let it go.
@@ -332,30 +343,30 @@ mixin template MovementOrders()
     {
         const unroot = opcode == Opcode.CMSG_FORCE_MOVE_UNROOT_ACK;
         // Only a change: freed while not rooted, or rooted while already, is nothing to show.
-        if (ack.guid != player.guid || player.movement.has(MovementFlags.root) != unroot)
+        if (ack.guid != me.player.guid || me.player.movement.has(MovementFlags.root) != unroot)
             return;
-        if (!takeMovement(ack.movement, opcode))
+        if (!me.takeMovement(ack.movement, opcode))
             return;
-        relayMovement(unroot ? Opcode.MSG_MOVE_UNROOT : Opcode.MSG_MOVE_ROOT, ack.movement);
-        movedOn(ack.movement, opcode);
+        me.relayMovement(unroot ? Opcode.MSG_MOVE_UNROOT : Opcode.MSG_MOVE_ROOT, ack.movement);
+        me.movedOn(ack.movement, opcode);
     }
 
     /// Thrown (CMaNGOS `HandleMoveKnockBackAck`): those who see the player see it fly, its launch after the move.
     @Handles(Opcode.CMSG_MOVE_KNOCK_BACK_ACK, WorldState.inWorld)
     void handleMoveKnockBackAck(const ClientMoveAck ack)
     {
-        if (ack.guid != player.guid || !takeMovement(ack.movement, Opcode.CMSG_MOVE_KNOCK_BACK_ACK))
+        if (ack.guid != me.player.guid || !me.takeMovement(ack.movement, Opcode.CMSG_MOVE_KNOCK_BACK_ACK))
             return;
-        if (spellPull.speed > 0 && ack.counter == spellPull.order)
-            spellPull.acknowledged = true;
+        if (me.spellPull.speed > 0 && ack.counter == me.spellPull.order)
+            me.spellPull.acknowledged = true;
         const m = &ack.movement;
         ByteWriter launch;
         launch.put(m.jumpCos);
         launch.put(m.jumpSin);
         launch.put(m.jumpXySpeed);
         launch.put(m.jumpVelocity);
-        relayMovement(Opcode.MSG_MOVE_KNOCK_BACK, ack.movement, launch.data);
-        movedOn(ack.movement, Opcode.CMSG_MOVE_KNOCK_BACK_ACK);
+        me.relayMovement(Opcode.MSG_MOVE_KNOCK_BACK, ack.movement, launch.data);
+        me.movedOn(ack.movement, Opcode.CMSG_MOVE_KNOCK_BACK_ACK);
     }
 
     /// Water walking, slow fall or hover on or off (CMaNGOS `HandleMoveFlagChangeOpcode`): shown with the move.
@@ -364,12 +375,12 @@ mixin template MovementOrders()
     void handleMoveFlagAck(const ClientMoveFlagAck answer, Opcode opcode)
     {
         const ack = &answer.ack;
-        if (ack.guid != player.guid || !takeMovement(ack.movement, opcode))
+        if (ack.guid != me.player.guid || !me.takeMovement(ack.movement, opcode))
             return;
         const shown = opcode == Opcode.CMSG_MOVE_WATER_WALK_ACK ? Opcode.MSG_MOVE_WATER_WALK
             : opcode == Opcode.CMSG_MOVE_FEATHER_FALL_ACK ? Opcode.MSG_MOVE_FEATHER_FALL : Opcode.MSG_MOVE_HOVER;
-        relayMovement(shown, ack.movement);
-        movedOn(ack.movement, opcode);
+        me.relayMovement(shown, ack.movement);
+        me.movedOn(ack.movement, opcode);
     }
 }
 

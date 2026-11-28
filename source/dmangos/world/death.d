@@ -325,8 +325,8 @@ private:
     void setGhost(bool on)
     {
         setGhostAppearance(on);
-        refreshSpeeds();
-        refreshMovementAuras();
+        moveOrders.refreshSpeeds();
+        moveOrders.refreshMovementAuras();
     }
 
     void setGhostAppearance(bool on)
