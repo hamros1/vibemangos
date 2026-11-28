@@ -464,31 +464,18 @@ ubyte[] startMirrorTimer(const MirrorTimer timer)
     return w.data.dup;
 }
 
-/// `SMSG_ENVIRONMENTALDAMAGELOG`: who, the kind (a fall under the map shows as a fall), and the damage.
-ubyte[] environmentalDamageLog(ulong guid, EnvironmentalDamage type, uint damage, uint absorbed, int resisted)
-{
-    ByteWriter w;
-    w.put(guid);
-    w.put(cast(ubyte)(type == EnvironmentalDamage.fallToVoid ? EnvironmentalDamage.fall : type));
-    w.put(damage);
-    w.put(absorbed);
-    w.put(resisted);
-    return w.data.dup;
-}
-
 unittest
 {
     auto timer = MirrorTimer(MirrorTimerType.breath);
     timer.start(90_000);
     timer.update(1000);
     assert(startMirrorTimer(timer) == [1, 0, 0, 0, 0xA8, 0x5B, 1, 0, 0x90, 0x5F, 1, 0, 0xFF, 0xFF, 0xFF, 0xFF, 0, 0, 0, 0, 0]);
-    assert(environmentalDamageLog(7, EnvironmentalDamage.fallToVoid, 100, 0, 0)[8] == EnvironmentalDamage.fall);
-    assert(environmentalDamageLog(7, EnvironmentalDamage.lava, 100, 5, -3).length == 8 + 1 + 4 + 4 + 4);
 }
 
 /// See the module documentation.
 mixin template EnvironmentHandlers()
 {
+    import dmangos.protocol.combat : environmentalDamageLog;
     import core.time : Duration, MonoTime, seconds;
     import std.random : uniform;
     import dmangos.bytes : ByteReader, ByteWriter;
@@ -898,8 +885,7 @@ mixin template EnvironmentHandlers()
             damage = resisted >= cast(int) damage ? 0 : cast(uint)(damage - resisted);
             absorbed = absorbIncoming(school, damage);
         }
-        map.sendToWatchers(this, Opcode.SMSG_ENVIRONMENTALDAMAGELOG,
-            environmentalDamageLog(player.guid, type, damage, absorbed, resisted), true);
+        map.sendToWatchers(this, environmentalDamageLog(player.guid, type, damage, absorbed, resisted), true);
         if (player.values.getByte!UNIT_FIELD_BYTES_1(0) != 0) // any damage but a tick stands one up
         {
             player.values.setByte!UNIT_FIELD_BYTES_1(0, 0);

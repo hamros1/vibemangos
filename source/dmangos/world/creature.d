@@ -10,6 +10,7 @@
  */
 module dmangos.world.creature;
 
+import dmangos.protocol.combat : periodicAuraLog;
 import dmangos.world.pet : PetState;
 
 import dmangos.world.combat : Fighter;
@@ -1230,20 +1231,7 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
         default:
             return;
         }
-        ByteWriter w;
-        w.putPackedGuid(guid);
-        w.putPackedGuid(aura.caster);
-        w.put(aura.spell.id);
-        w.put(1u);
-        w.put(cast(uint) type);
-        if (type == AuraType.periodicHeal || type == AuraType.obsModHealth)
-            w.put(gained);
-        else
-        {
-            w.put(power);
-            w.put(gained);
-        }
-        world.sendToObservers(guid, Opcode.SMSG_PERIODICAURALOG, w.data);
+        world.sendToObservers(guid, imported!"dmangos.protocol.combat".periodicAuraLog(guid, aura, i, gained, power));
         world.flushCreature(this);
     }
 

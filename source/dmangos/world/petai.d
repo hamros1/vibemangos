@@ -10,6 +10,7 @@
  */
 module dmangos.world.petai;
 
+import dmangos.protocol.combat : attackStartPacket;
 /// Where a pet follows: a yard and a half, a quarter turn left of the owner.
 enum float petFollowDistance = 1.5f;
 /// ditto
@@ -113,7 +114,7 @@ mixin template PetBehaviour()
         if (meleeEnabled && !meleeAttacking)
         {
             meleeAttacking = true;
-            world.sendToObservers(me.guid, Opcode.SMSG_ATTACKSTART, attackStartPacket(me.guid, victim));
+            world.sendToObservers(me.guid, attackStartPacket(me.guid, victim));
         }
         chasedTo = Position.init;
         world.flushCreature(me);

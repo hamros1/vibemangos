@@ -10,6 +10,7 @@
  */
 module dmangos.world.spellauras;
 
+import dmangos.protocol.combat : dispelLog, periodicAuraLog;
 import dmangos.world.auras : Aura, AuraType;
 import dmangos.world.caster : Caster;
 import dmangos.world.spellids;
@@ -239,43 +240,7 @@ void periodicLog(ref Caster caster, ulong target, const Aura aura, size_t i, uin
 {
     import dmangos.world.opcodes : Opcode;
 
-    caster.tellAround(target, Opcode.SMSG_PERIODICAURALOG,
-        periodicLogPacket(target, aura, i, amount, powerOrSchool, absorbed, gainMultiplier));
-}
-
-private const(ubyte)[] periodicLogPacket(ulong target, const Aura aura, size_t i, uint amount, uint powerOrSchool,
-    uint absorbed = 0, float gainMultiplier = 0)
-{
-    import dmangos.bytes : ByteWriter;
-
-    ByteWriter w;
-    w.putPackedGuid(target);
-    w.putPackedGuid(aura.caster);
-    w.put(aura.spell.id);
-    w.put(1u);
-    w.put(cast(uint) aura.type(i));
-    switch (aura.type(i))
-    {
-    case AuraType.periodicDamage:
-        w.put(amount);
-        w.put(aura.spell.casting.school);
-        w.put(absorbed);
-        w.put(0);
-        break;
-    case AuraType.periodicHeal, AuraType.obsModHealth:
-        w.put(amount);
-        break;
-    case AuraType.periodicManaLeech:
-        w.put(powerOrSchool);
-        w.put(amount);
-        w.put(gainMultiplier);
-        break;
-    default:
-        w.put(powerOrSchool);
-        w.put(amount);
-        break;
-    }
-    return w.data;
+    caster.tellAround(target, periodicAuraLog(target, aura, i, amount, powerOrSchool, absorbed, gainMultiplier));
 }
 
 /// The target's node resolves a player's damage tick when the caster is no longer on this map.
@@ -307,8 +272,7 @@ package void remotePeriodicCreatureTick(imported!"dmangos.world.context".WorldCo
         max(0, victim.resistance(school) + aura.periodicResistanceMod));
     if (aura.type(i) == AuraType.periodicLeech)
         return remoteLeechTick(context, victim, aura, i, damage);
-    victim.map.sendToObservers(victim.combatGuid, Opcode.SMSG_PERIODICAURALOG,
-        periodicLogPacket(victim.combatGuid, aura, i, damage, school));
+    victim.map.sendToObservers(victim.combatGuid, periodicAuraLog(victim.combatGuid, aura, i, damage, school));
     context.remoteSpells.dealRemotePeriodicDamage(victim, aura, damage, i);
 }
 
@@ -365,12 +329,12 @@ package void remoteManaLeechTick(imported!"dmangos.world.context".WorldContext c
     Caster absent;
     changeUnitPower(absent, victim, power, -cast(int) drained);
     const factor = aura.spell.casting.multipleValue[i];
-    const log = periodicLogPacket(victim.combatGuid, aura, i, drained, power, 0, factor);
+    const log = periodicAuraLog(victim.combatGuid, aura, i, drained, power, 0, factor);
     if (victim.kind == UnitKind.player)
-        victim.session.tellAround(victim.combatGuid, Opcode.SMSG_PERIODICAURALOG, log);
+        victim.session.tellAround(victim.combatGuid, log);
     else
     {
-        victim.map.sendToObservers(victim.combatGuid, Opcode.SMSG_PERIODICAURALOG, log);
+        victim.map.sendToObservers(victim.combatGuid, log);
         if (victim.creature.ai !is null && drained && factor > 0)
             victim.creature.ai.addRemoteThreat(aura.caster, drained * factor * 0.5f);
     }
@@ -653,13 +617,10 @@ void dispel(ref Caster caster, const(SpellInfo)* spell, size_t i, UnitRef target
     }
     if (removed.length == 0)
         return;
-    ByteWriter w;
-    w.putPackedGuid(target.combatGuid);
-    w.putPackedGuid(caster.guid);
-    w.put(cast(uint) removed.length);
+    uint[] spells;
     foreach (aura; removed)
-        w.put(aura.spell.id);
-    caster.sendAround(Opcode.SMSG_SPELLDISPELLOG, w.data);
+        spells ~= aura.spell.id;
+    caster.sendAround(dispelLog(target.combatGuid, caster.guid, spells));
     foreach (aura; removed)
         loseAuraOf(caster.map, target, aura);
 }

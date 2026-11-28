@@ -225,7 +225,7 @@ private:
         if (byCreature)
         {
             durability.durabilityLossAll(0.10, false);
-            deliver(Opcode.SMSG_DURABILITY_DAMAGE_DEATH, null);
+            deliver(imported!"dmangos.protocol.combat".durabilityDamageDeath());
         }
         player.values.set!UNIT_FIELD_HEALTH(0u);
         player.deathState = DeathState.corpse;
