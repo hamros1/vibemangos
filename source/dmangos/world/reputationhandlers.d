@@ -17,12 +17,17 @@ final class Reputations
     import dmangos.world.character : Character;
     import dmangos.world.session : Handles, WorldState;
 
+    import dmangos.world.worldenvironment : WorldEnvironment;
+
     private Character me;
 
+    private WorldEnvironment env;
+
     ///
-    this(Character me)
+    this(Character me, WorldEnvironment env)
     {
         this.me = me;
+        this.env = env;
     }
 
     import dmangos.bytes : ByteReader, ByteWriter;
@@ -41,8 +46,8 @@ final class Reputations
     /// The reputations loaded from the database, for a player made from its saved character.
     package Reputation loadedReputation(uint guid, ubyte race, ubyte classId)
     {
-        auto reputation = new Reputation(me.context.client, 1u << (race - 1), 1u << (classId - 1));
-        reputation.load(me.context.database.loadReputation(guid));
+        auto reputation = new Reputation(env.clientData, 1u << (race - 1), 1u << (classId - 1));
+        reputation.load(env.worldDatabase.loadReputation(guid));
         return reputation;
     }
 
@@ -53,7 +58,7 @@ final class Reputations
             return;
         const rows = me.player.reputation.takeChanged();
         if (rows.length)
-            me.context.database.saveReputation(me.player.data.guid, rows);
+            env.worldDatabase.saveReputation(me.player.data.guid, rows);
     }
 
     /// The whole list, as `SMSG_INITIALIZE_FACTIONS`.
@@ -112,10 +117,10 @@ final class Reputations
      */
     package void modifyReputation(uint faction, int amount, bool noSpillover = false)
     {
-        const entry = me.context.client.factions.lookup(faction);
+        const entry = env.clientData.factions.lookup(faction);
         if (entry is null || me.player.reputation is null)
             return;
-        me.player.reputation.change(entry, amount, true, me.context.data.spillovers, noSpillover);
+        me.player.reputation.change(entry, amount, true, env.worldData.spillovers, noSpillover);
         sendReputationChanges(entry.reputationListId);
         reputationChanged(faction);
     }
@@ -125,7 +130,7 @@ final class Reputations
     {
         foreach (id, ref q; me.player.questStatus)
             if (q.status == QuestState.incomplete)
-                if (const quest = me.context.data.quests.quest(id))
+                if (const quest = env.worldData.quests.quest(id))
                     if (quest.repObjectiveFaction == faction && me.canCompleteQuest(id))
                         me.completeQuest(id);
     }
@@ -149,20 +154,20 @@ final class Reputations
             // A grey kill: a fifth (Wowpedia "Reputation": "Grey mobs used to give 20% of the normal reputation
             // until the release of Patch 3.0.8").
             if (source == ReputationSource.kill && isGray(current, level))
-                percent *= me.context.config.rateReputationLowLevelKill;
+                percent *= env.settings.rateReputationLowLevelKill;
             else if (source == ReputationSource.quest && rep > 0 && current > level + 5)
-                percent *= max(me.context.config.rateReputationLowLevelQuest, 1.0f - 0.2f * (current - (level + 5)));
+                percent *= max(env.settings.rateReputationLowLevelQuest, 1.0f - 0.2f * (current - (level + 5)));
         }
         if (percent <= 0)
             return 0;
-        if (const rates = faction in me.context.data.reputationRates)
+        if (const rates = faction in env.worldData.reputationRates)
         {
             const rate = (*rates)[source == ReputationSource.quest ? 0 : source == ReputationSource.kill ? 1 : 2];
             if (rate <= 0)
                 return 0;
             percent *= rate;
         }
-        return cast(int)(me.context.config.rateReputationGain * rep * percent / 100.0f);
+        return cast(int)(env.settings.rateReputationGain * rep * percent / 100.0f);
     }
 
     /// What a kill does to the factions it concerns.
@@ -176,17 +181,17 @@ final class Reputations
     {
         import dmangos.world.clientdata : Team;
 
-        const onKill = creatureEntry in me.context.data.onKillReputation;
+        const onKill = creatureEntry in env.worldData.onKillReputation;
         if (onKill is null || me.player.reputation is null)
             return;
-        const team = me.context.client.teamForRace(me.player.data.race);
+        const team = env.clientData.teamForRace(me.player.data.race);
         foreach (i; 0 .. 2)
         {
             if (!onKill.faction[i] || (onKill.teamDependent && team != (i == 0 ? Team.alliance : Team.horde)))
                 continue;
             const amount = cast(int)(reputationGain(ReputationSource.kill, onKill.value[i], onKill.faction[i], level)
                 * rate);
-            const entry = me.context.client.factions.lookup(onKill.faction[i]);
+            const entry = env.clientData.factions.lookup(onKill.faction[i]);
             if (entry is null || me.player.reputation.rankWith(entry) > onKill.maxStanding[i])
                 continue;
             modifyReputation(onKill.faction[i], amount);
@@ -212,7 +217,7 @@ final class Reputations
      */
     package float reputationPriceDiscount(uint factionTemplate)
     {
-        const t = me.context.client.factionTemplates.lookup(factionTemplate);
+        const t = env.clientData.factionTemplates.lookup(factionTemplate);
         if (t is null || !t.faction || me.player.reputation is null)
             return 1;
         return me.player.reputation.rankWith(t.faction) >= ReputationRank.honored ? 0.9f : 1;
@@ -228,8 +233,8 @@ final class Reputations
 
         float discount = reputationPriceDiscount(factionTemplate);
         if (me.honorRank.visualRank >= 3)
-            if (const t = me.context.client.factionTemplates.lookup(factionTemplate))
-                if (isFriend(Relating(0, t, false, 0, 0, true), me.relatingNow(), me.context.client))
+            if (const t = env.clientData.factionTemplates.lookup(factionTemplate))
+                if (isFriend(Relating(0, t, false, 0, 0, true), me.relatingNow(), env.clientData))
                     discount -= 0.1f;
         return discount;
     }
@@ -315,7 +320,7 @@ package:
     {
         bool ofFaction(Creature c)
         {
-            const t = c is null ? null : me.context.client.factionTemplates.lookup(c.values.get!UNIT_FIELD_FACTIONTEMPLATE);
+            const t = c is null ? null : env.clientData.factionTemplates.lookup(c.values.get!UNIT_FIELD_FACTIONTEMPLATE);
             return t !is null && t.faction == faction;
         }
 

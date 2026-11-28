@@ -128,12 +128,17 @@ final class Professions
     import dmangos.world.character : Character;
     import dmangos.world.session : Handles, WorldState;
 
+    import dmangos.world.worldenvironment : WorldEnvironment;
+
     private Character me;
 
+    private WorldEnvironment env;
+
     ///
-    this(Character me)
+    this(Character me, WorldEnvironment env)
     {
         this.me = me;
+        this.env = env;
     }
 
     import std.random : uniform;
@@ -162,7 +167,7 @@ final class Professions
                 template_ = go.template_;
             else if (auto copy = cast(Replica) object)
                 if (copy.fields.type == TypeId.gameObject)
-                    template_ = copy.fields.get!OBJECT_FIELD_ENTRY in me.context.data.gameObjectTemplates;
+                    template_ = copy.fields.get!OBJECT_FIELD_ENTRY in env.worldData.gameObjectTemplates;
             if (template_ is null)
                 continue;
             const p = object.position;

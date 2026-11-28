@@ -21,12 +21,17 @@ final class Talents
     import dmangos.world.packets : ClientGuid;
     import dmangos.bytes : ByteReader, ByteWriter;
 
+    import dmangos.world.worldenvironment : WorldEnvironment;
+
     private Character me;
 
+    private WorldEnvironment env;
+
     ///
-    this(Character me)
+    this(Character me, WorldEnvironment env)
     {
         this.me = me;
+        this.env = env;
     }
 
     import dmangos.world.money : Copper;
@@ -48,10 +53,10 @@ package:
         const free = me.player.values.get!PLAYER_CHARACTER_POINTS1;
         if (free == 0 || rank >= maxTalentRank)
             return;
-        const talent = me.context.client.talents.lookup(talentId);
+        const talent = env.clientData.talents.lookup(talentId);
         if (talent is null)
             return;
-        const tab = me.context.client.talentTabs.lookup(talent.talentTab);
+        const tab = env.clientData.talentTabs.lookup(talent.talentTab);
         if (tab is null || !(tab.classMask & (1u << (me.player.data.classId - 1))))
             return;
         // The highest rank known.
@@ -66,7 +71,7 @@ package:
             return;
         // What it depends on.
         if (talent.dependsOn)
-            if (const needed = me.context.client.talents.lookup(talent.dependsOn))
+            if (const needed = env.clientData.talents.lookup(talent.dependsOn))
             {
                 bool enough;
                 foreach (i; talent.dependsOnRank .. maxTalentRank)
@@ -81,8 +86,8 @@ package:
         if (talent.row > 0)
         {
             uint spent;
-            foreach (id; 0 .. me.context.client.talents.idLimit)
-                if (const other = me.context.client.talents.lookup(id))
+            foreach (id; 0 .. env.clientData.talents.idLimit)
+                if (const other = env.clientData.talents.lookup(id))
                     if (other.talentTab == talent.talentTab)
                         foreach (j; 0 .. maxTalentRank)
                             if (other.rankId[j] && me.player.knowsSpell(other.rankId[j]))
@@ -103,7 +108,7 @@ package:
             }
         me.learn(spellId);
         me.player.values.set!PLAYER_CHARACTER_POINTS1(free - (rank + 1 - known));
-        if (const spell = me.context.data.spells.spell(spellId))
+        if (const spell = env.worldData.spells.spell(spellId))
             applyPassive(spell);
         refreshEquipBoundPassives();
         refreshFormBoundPassives();
@@ -120,8 +125,8 @@ package:
     {
         import dmangos.world.player : talentPointsForLevel;
 
-        foreach (id; 0 .. me.context.client.talents.idLimit)
-            if (const talent = me.context.client.talents.lookup(id))
+        foreach (id; 0 .. env.clientData.talents.idLimit)
+            if (const talent = env.clientData.talents.lookup(id))
                 foreach (spell; talent.rankId)
                     if (spell && me.player.knowsSpell(spell))
                     {
@@ -139,7 +144,7 @@ package:
     /// Loads `resettalents_cost` and `resettalents_time`.
     package void loadTalentReset()
     {
-        me.context.database.loadTalentReset(me.player.data.guid, talentResetCost_, talentResetTime_);
+        env.worldDatabase.loadTalentReset(me.player.data.guid, talentResetCost_, talentResetTime_);
     }
 
     /// The next reset's price: 1 gold the first time, then 5, then 10; after that 5 more each time up
@@ -154,7 +159,7 @@ package:
             return 5 * gold;
         if (talentResetCost_ < 10 * gold)
             return 10 * gold;
-        const months = (me.context.unixTime - talentResetTime_) / month;
+        const months = (env.unixTime - talentResetTime_) / month;
         if (months > 0)
         {
             const cost = cast(long) talentResetCost_ - 5 * gold * months;
@@ -168,8 +173,8 @@ package:
     package uint talentRanksKnown()
     {
         uint count;
-        foreach (id; 0 .. me.context.client.talents.idLimit)
-            if (const talent = me.context.client.talents.lookup(id))
+        foreach (id; 0 .. env.clientData.talents.idLimit)
+            if (const talent = env.clientData.talents.lookup(id))
                 foreach (rank, spell; talent.rankId)
                     if (spell && me.player.knowsSpell(spell))
                         count = count + 1;
@@ -205,10 +210,10 @@ package:
         me.player.pay(Copper(cost));
         resetTalents();
         talentResetCost_ = cost;
-        talentResetTime_ = me.context.unixTime;
-        me.context.database.saveTalentReset(me.player.data.guid, cost, talentResetTime_);
+        talentResetTime_ = env.unixTime;
+        env.worldDatabase.saveTalentReset(me.player.data.guid, cost, talentResetTime_);
         // Spell 14867, "Untalent Visual Effect", on the player, where the server has it.
-        if (const visual = me.context.data.spells.spell(14_867))
+        if (const visual = env.worldData.spells.spell(14_867))
         {
             import dmangos.world.spellcast : SpellTargets, TargetFlags;
 
@@ -282,7 +287,7 @@ package:
                     ++wanted[s.id];
             // Its enchantments' equip spells (most of a random property's stats are these).
             foreach (enchantSlot; [0, 1, 3, 4, 5])
-                if (const effects = item.enchantment(enchantSlot) in me.context.data.enchantmentEffects)
+                if (const effects = item.enchantment(enchantSlot) in env.worldData.enchantmentEffects)
                     foreach (ref e; *effects)
                         if (e.type == EnchantmentType.equipSpell && e.arg)
                             ++wanted[e.arg];
@@ -291,7 +296,7 @@ package:
         }
         // A set's bonuses for as many of its items as are worn (and its skill).
         foreach (set, count; worn)
-            if (const entry = me.context.client.itemSets.lookup(set))
+            if (const entry = env.clientData.itemSets.lookup(set))
             {
                 if (entry.requiredSkill && me.player.skillValue(entry.requiredSkill)[0] < entry.requiredSkillValue)
                     continue;
@@ -311,7 +316,7 @@ package:
         {
             if (id in equipSpells)
                 continue;
-            const spell = me.context.data.spells.spell(id);
+            const spell = env.worldData.spells.spell(id);
             if (spell is null || me.player.auras.find(id) !is null)
                 continue;
             int[3] values;
@@ -336,7 +341,7 @@ package:
     {
         refreshEquipSpells();
         foreach (id; me.player.spells)
-            if (const spell = me.context.data.spells.spell(id))
+            if (const spell = env.worldData.spells.spell(id))
                 if (spell.isPassive)
                     applyPassive(spell);
         refreshEquipBoundPassives();
@@ -375,7 +380,7 @@ package:
         }
         foreach (id; me.player.spells)
         {
-            const spell = me.context.data.spells.spell(id);
+            const spell = env.worldData.spells.spell(id);
             if (spell is null || !spell.isPassive || !formBound(spell) || spell.equippedItemClass >= 0)
                 continue;
             int[3] values;
@@ -385,7 +390,7 @@ package:
             set(spell, form && (spell.stances & (1u << (form - 1))), values);
         }
         foreach (ref granted; me.classFormPassives())
-            if (const spell = me.context.data.spells.spell(granted.spell))
+            if (const spell = env.worldData.spells.spell(granted.spell))
                 set(spell, form && ((granted.forms ? granted.forms : spell.stances) & (1u << (form - 1))) && granted.known,
                     granted.values);
     }
@@ -413,7 +418,7 @@ package:
         }
         foreach (id; me.player.spells)
         {
-            const spell = me.context.data.spells.spell(id);
+            const spell = env.worldData.spells.spell(id);
             if (spell is null || !spell.isPassive || spell.equippedItemClass < 0)
                 continue;
             auto on = me.player.auras.find(id);
