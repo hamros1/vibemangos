@@ -180,7 +180,7 @@ mixin template GameObjectHandlers()
         auto go = cast(GameObject) map.findObject(request.guid);
         if (go is null || go.type != GameObjectType.meetingStone || !withinInteraction(go, 2))
             return;
-        groupCommand(GroupOp.meetingStoneJoin, 0, null, null, go.template_.data[2], player.data.classId);
+        grouping.groupCommand(GroupOp.meetingStoneJoin, 0, null, null, go.template_.data[2], player.data.classId);
     }
 
     /// Out of the meeting stone's queue.
@@ -189,7 +189,7 @@ mixin template GameObjectHandlers()
     {
         import dmangos.world.groupservice : GroupOp;
 
-        groupCommand(GroupOp.meetingStoneLeave);
+        grouping.groupCommand(GroupOp.meetingStoneLeave);
     }
 
     /// The stone's window asks how this player stands in the queue.
@@ -198,7 +198,7 @@ mixin template GameObjectHandlers()
     {
         import dmangos.world.groupservice : GroupOp;
 
-        groupCommand(GroupOp.meetingStoneInfo);
+        grouping.groupCommand(GroupOp.meetingStoneInfo);
     }
 
     /// This player uses a game object: what happens depends on its type.

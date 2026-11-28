@@ -601,7 +601,7 @@ bool handleRecallPortPlayerCommand(Character gm, string name, string location)
     auto found = gm.context.onlinePlayer(name);
     if (found is null)
         return false;
-    auto target = gm.sessionOf(found);
+    auto target = gm.grouping.sessionOf(found);
     // A location matches when its name starts with the name given (in any case): the name's
     // length counts, not the whole command line's, which would match only names that long.
     foreach (const ref place; gm.recallLocations())

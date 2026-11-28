@@ -1,6 +1,6 @@
 /**
  * The group opcodes (invitations, leaving, leadership, raids and subgroups, pings,
- * rolls, target icons, ready checks, member stats) and the loot method, mixed into `dmangos.world.character.Character`. What
+ * rolls, target icons, ready checks, member stats) and the loot method. What
  * changes a group is a command for the groups' service, wherever it is
  * (`dmangos.world.groupservice`, which has the rules); what only reads one is
  * answered here. What a change does to a group, its rows and its members is
@@ -9,8 +9,19 @@
 module dmangos.world.grouphandlers;
 
 /// See the module documentation.
-mixin template GroupHandlers()
+final class Grouping
 {
+    import dmangos.world.character : Character;
+    import dmangos.world.session : Handles, WorldState;
+
+    private Character me;
+
+    ///
+    this(Character me)
+    {
+        this.me = me;
+    }
+
     import std.random : uniform;
     import dmangos.bytes : ByteReader, ByteWriter;
     import dmangos.world.group;
@@ -21,11 +32,11 @@ mixin template GroupHandlers()
     import dmangos.world.opcodes;
     import dmangos.world.packets;
 
-private:
+package:
     /// `SMSG_PARTY_COMMAND_RESULT`: how a group command went.
     void sendPartyResult(PartyOperation operation, string member, PartyResult result)
     {
-        send(ServerPartyCommandResult(operation, member, result));
+        me.send(ServerPartyCommandResult(operation, member, result));
     }
 
     /// The other session of an online player.
@@ -38,7 +49,7 @@ private:
     void groupCommand(GroupOp op, ulong target = 0, string text = null, string text2 = null, uint number = 0,
         uint number2 = 0)
     {
-        context.groupCommand(this, op, target, text, text2, number, number2);
+        me.context.groupCommand(me, op, target, text, text2, number, number2);
     }
 
     @Handles(Opcode.CMSG_GROUP_INVITE, WorldState.inWorld)
@@ -97,9 +108,9 @@ private:
     @Handles(Opcode.MSG_MINIMAP_PING, WorldState.inWorld)
     void handleMinimapPing(const ClientMinimapPing request)
     {
-        if (auto group = context.groups.of(player.guid))
-            group.broadcast(Opcode.MSG_MINIMAP_PING, packetBody(ServerMinimapPing(player.guid, request.x, request.y)),
-                -1, player.guid);
+        if (auto group = me.context.groups.of(me.player.guid))
+            group.broadcast(Opcode.MSG_MINIMAP_PING, packetBody(ServerMinimapPing(me.player.guid, request.x, request.y)),
+                -1, me.player.guid);
     }
 
     @Handles(Opcode.MSG_RANDOM_ROLL, WorldState.inWorld)
@@ -108,23 +119,23 @@ private:
         if (request.minimum > request.maximum || request.maximum > 10_000)
             return;
         const result = imported!"dmangos.protocol.packet".packet(ServerRandomRoll(request.minimum, request.maximum,
-            uniform!"[]"(request.minimum, request.maximum), player.guid));
-        if (auto group = context.groups.of(player.guid))
+            uniform!"[]"(request.minimum, request.maximum), me.player.guid));
+        if (auto group = me.context.groups.of(me.player.guid))
             group.broadcast(result);
         else
-            deliver(result);
+            me.deliver(result);
     }
 
     /// The icon list (`0xFF`), or an icon put on a target by the leader or an assistant.
     @Handles(Opcode.MSG_RAID_TARGET_UPDATE, WorldState.inWorld)
     void handleRaidTargetUpdate(ref ByteReader reader)
     {
-        auto group = context.groups.of(player.guid);
+        auto group = me.context.groups.of(me.player.guid);
         if (group is null)
             return;
         const icon = reader.read!ubyte;
         if (icon == 0xFF)
-            return group.sendTargetIconList(player.guid);
+            return group.sendTargetIconList(me.player.guid);
         groupCommand(GroupOp.targetIcon, reader.read!ulong, null, null, icon);
     }
 
@@ -156,42 +167,42 @@ private:
     @Handles(Opcode.MSG_RAID_READY_CHECK, WorldState.inWorld)
     void handleRaidReadyCheck(ref ByteReader reader)
     {
-        auto group = context.groups.of(player.guid);
+        auto group = me.context.groups.of(me.player.guid);
         if (group is null)
             return;
         if (reader.empty)
         {
-            if (group.isLeader(player.guid) || group.isAssistant(player.guid))
+            if (group.isLeader(me.player.guid) || group.isAssistant(me.player.guid))
                 group.broadcast(Opcode.MSG_RAID_READY_CHECK, null);
             return;
         }
         const state = reader.read!ubyte;
         ByteWriter answer;
-        answer.put(player.guid);
+        answer.put(me.player.guid);
         answer.put(state);
-        context.deliverTo(group.leader, Opcode.MSG_RAID_READY_CHECK, answer.data);
+        me.context.deliverTo(group.leader, Opcode.MSG_RAID_READY_CHECK, answer.data);
     }
 
     /// A member's stats; one another node simulates is asked for them there.
     @Handles(Opcode.CMSG_REQUEST_PARTY_MEMBER_STATS, WorldState.inWorld)
     void handleRequestPartyMemberStats(const ClientGuid request)
     {
-        OnlinePlayer member = context.onlinePlayer(request.guid);
-        if (member is null && context.battlegroup !is null)
-            if (auto raid = context.battlegroup.raids.of(player.guid))
+        OnlinePlayer member = me.context.onlinePlayer(request.guid);
+        if (member is null && me.context.battlegroup !is null)
+            if (auto raid = me.context.battlegroup.raids.of(me.player.guid))
                 if (raid.isMember(request.guid))
-                    member = context.battlegroup.member(instanceId_, request.guid);
-        if (member is null && context.requestMemberStats !is null)
-            if (auto remote = context.remotePlayer(request.guid))
-                return context.requestMemberStats(remote.node, player.guid, request.guid);
-        deliver(Opcode.SMSG_PARTY_MEMBER_STATS_FULL, partyMemberStatsFull(request.guid,
+                    member = me.context.battlegroup.member(me.instanceId_, request.guid);
+        if (member is null && me.context.requestMemberStats !is null)
+            if (auto remote = me.context.remotePlayer(request.guid))
+                return me.context.requestMemberStats(remote.node, me.player.guid, request.guid);
+        me.deliver(Opcode.SMSG_PARTY_MEMBER_STATS_FULL, partyMemberStatsFull(request.guid,
             member is null ? null : member.character, memberStatus(member)));
     }
 
     @Handles(Opcode.CMSG_REQUEST_RAID_INFO, WorldState.inWorld)
     void handleRequestRaidInfo()
     {
-        send(ServerRaidInstanceInfo(0));
+        me.send(ServerRaidInstanceInfo(0));
     }
 
     /// Logging out: invitations lapse; a party (not a raid) is left

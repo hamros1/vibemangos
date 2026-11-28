@@ -137,7 +137,7 @@ bool handleKickCommand(Character gm, string name, Rest reason = Rest("No reason"
 {
     if (auto found = gm.context.onlinePlayer(name))
     {
-        auto target = gm.sessionOf(found);
+        auto target = gm.grouping.sessionOf(found);
         gm.gmLog(format!"Kicked player %s from the server for %s"(target.player.data.name, reason));
         target.kickedBy(gm.gmSink, gm.player.data.name, gm.allowsStaff("staff.admin"), reason);
         return true;
@@ -183,7 +183,7 @@ bool handleSummonCommand(Character gm, Rest name)
     gm.gmLog(format!"summoned %s on map %u, %f %f %f"(name, gm.player.data.map, at.x, at.y, at.z));
     if (auto found = gm.context.onlinePlayer(name))
     {
-        gm.sessionOf(found).summonedBy(gm.gmSink, gm.player.data.name, gm.player.data.map, at, gm.instanceId_);
+        gm.grouping.sessionOf(found).summonedBy(gm.gmSink, gm.player.data.name, gm.player.data.map, at, gm.instanceId_);
         return true;
     }
     if (gm.gmElsewhere(name, GmRemoteOp.summon))
@@ -210,7 +210,7 @@ bool handleAppearCommand(Character gm, Rest name)
             gm.redSystemMessage(format!"Player (%s) does not exist or is not logged in."(name));
         return true;
     }
-    gm.sessionOf(found).appearedToBy(gm.gmSink, gm.player.data.name,
+    gm.grouping.sessionOf(found).appearedToBy(gm.gmSink, gm.player.data.name,
         (uint map, Position at, uint instance) { gm.commandTeleport(map, at, instance); });
     return true;
 }

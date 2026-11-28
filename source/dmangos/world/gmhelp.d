@@ -103,7 +103,7 @@ bool handleInfoCommand(Character gm)
     foreach (other; gm.context.onlinePlayers)
     {
         ++count;
-        latency += gm.sessionOf(other).latencyMs;
+        latency += gm.grouping.sessionOf(other).latencyMs;
         if (other.isStaff)
             ++staff;
     }
@@ -192,7 +192,7 @@ bool handleGmListCommand(Character gm)
 
     foreach (other; gm.context.onlinePlayers)
         if (other.isStaff)
-            list(other.character.data.name, gm.sessionOf(other).staffRoles, other.character.gmTagOn);
+            list(other.character.data.name, gm.grouping.sessionOf(other).staffRoles, other.character.gmTagOn);
     foreach (ref remote; gm.context.remotePlayers)
         if (remote.entry.flags & PresenceFlags.staff)
             list(remote.entry.name, remote.entry.staffRoles, (remote.entry.flags & PresenceFlags.gmTag) != 0);
