@@ -59,12 +59,21 @@ final class Mailbox
     import dmangos.world.character : Character;
     import dmangos.world.session : Handles, WorldState;
 
-    private Character me;
+    import dmangos.world.postoffice : PostOffice;
+    import dmangos.world.worldenvironment : WorldEnvironment;
 
-    ///
-    this(Character me)
+    private Character me;
+    private WorldEnvironment env;
+    private PostOffice postOffice;
+    private uint delegate() nextMailId;
+
+    /// `me`'s mailbox: what it runs on (`env`), the post that delivers (`postOffice`), and where mail ids come from.
+    this(Character me, WorldEnvironment env, PostOffice postOffice, uint delegate() nextMailId)
     {
         this.me = me;
+        this.env = env;
+        this.postOffice = postOffice;
+        this.nextMailId = nextMailId;
     }
 
     import dmangos.world.money : Copper;
@@ -116,7 +125,7 @@ package:
      */
     package void postMail(MailRecord mail, uint delay)
     {
-        me.context.postOffice.postMail(mail, delay);
+        postOffice.postMail(mail, delay);
     }
 
     /// The player sends a letter: checked, paid for, and posted.
@@ -132,7 +141,7 @@ package:
         const money = reader.read!uint, cod = reader.read!uint;
         if (!nearMailbox(mailbox) || receiverName.length == 0)
             return;
-        const receiver = normalizePlayerName(receiverName) ? me.context.database.characterGuid(receiverName) : 0;
+        const receiver = normalizePlayerName(receiverName) ? env.worldDatabase.characterGuid(receiverName) : 0;
         if (receiver == 0)
             return sendMailResult(0, MailAction.send, MailError.recipientNotFound);
         if (receiver == me.player.data.guid)
@@ -141,11 +150,11 @@ package:
         const cost = Copper(money) + Copper(postage);
         if (money > maxMailMoney || !me.player.canAfford(cost))
             return sendMailResult(0, MailAction.send, MailError.notEnoughMoney);
-        const raceAccount = me.context.database.characterRaceAccount(receiver);
-        if (me.context.client.teamForRace(cast(ubyte) raceAccount[0]) != me.context.client.teamForRace(me.player.data.race)
+        const raceAccount = env.worldDatabase.characterRaceAccount(receiver);
+        if (env.clientData.teamForRace(cast(ubyte) raceAccount[0]) != env.clientData.teamForRace(me.player.data.race)
             && !me.isStaff)
             return sendMailResult(0, MailAction.send, MailError.notYourTeam);
-        if (me.context.database.loadMail(receiver).length > 100)
+        if (env.worldDatabase.loadMail(receiver).length > 100)
             return sendMailResult(0, MailAction.send, MailError.recipientCapReached);
         Item item;
         if (itemGuid)
@@ -165,8 +174,8 @@ package:
         mail.checked = body.length ? mailHasBody : mailCopied;
         if (body.length)
         {
-            mail.itemTextId = me.context.nextMailId();
-            me.context.database.saveItemText(mail.itemTextId, body);
+            mail.itemTextId = nextMailId();
+            env.worldDatabase.saveItemText(mail.itemTextId, body);
         }
         if (item !is null)
         {
@@ -177,12 +186,12 @@ package:
             me.player.inventory.destroy(item.bagSlot, item.slot);
             me.flushInventory(true);
             record.bag = 0;
-            me.context.database.saveLooseItem(record, receiver);
+            env.worldDatabase.saveLooseItem(record, receiver);
         }
         else
             me.flushInventory(true);
         // Anniversary realms deliver mail between characters on the same account immediately.
-        const delay = item !is null && raceAccount[1] != me.account.id ? me.context.config.mailDeliveryDelay : 0;
+        const delay = item !is null && raceAccount[1] != me.account.id ? env.settings.mailDeliveryDelay : 0;
         postMail(mail, delay);
         info!"%s: '%s' mailed %s (item %s, %s copper, %s on delivery)"(me.remoteAddress, me.player.data.name, receiverName,
             mail.itemEntry, money, mail.cod);
@@ -191,8 +200,8 @@ package:
     /// The player's letter `id`, delivered; null otherwise.
     MailRecord* deliveredMail(uint id)
     {
-        auto found = me.context.database.mailById(id);
-        if (found.isNull || found.get.receiver != me.player.data.guid || found.get.deliverTime > me.context.unixTime)
+        auto found = env.worldDatabase.mailById(id);
+        if (found.isNull || found.get.receiver != me.player.data.guid || found.get.deliverTime > env.unixTime)
             return null;
         auto mail = new MailRecord;
         *mail = found.get;
@@ -205,10 +214,10 @@ package:
     {
         if (!nearMailbox(reader.read!ulong))
             return;
-        const now = me.context.unixTime;
+        const now = env.unixTime;
         ByteWriter list;
         ubyte count;
-        foreach (ref m; me.context.database.loadMail(me.player.data.guid))
+        foreach (ref m; env.worldDatabase.loadMail(me.player.data.guid))
         {
             if (count >= 50)
                 break;
@@ -224,7 +233,7 @@ package:
             list.put(m.itemTextId);
             list.put(0u);
             list.put(uint(m.stationery));
-            auto item = m.itemGuid ? me.context.database.looseItem(m.itemGuid) : typeof(me.context.database.looseItem(0)).init;
+            auto item = m.itemGuid ? env.worldDatabase.looseItem(m.itemGuid) : typeof(env.worldDatabase.looseItem(0)).init;
             const has = !item.isNull;
             list.put(has ? item.get.entry : 0u);
             list.put(0u); // permanent enchantment
@@ -232,7 +241,7 @@ package:
             list.put(0u); // suffix factor
             list.put(cast(ubyte)(has ? item.get.count : 0));
             list.put(0u); // charges
-            const proto = has ? item.get.entry in me.context.data.items : null;
+            const proto = has ? item.get.entry in env.worldData.items : null;
             list.put(proto is null ? 0u : proto.maxDurability);
             list.put(has ? item.get.durability : 0u);
             list.put(m.money);
@@ -261,7 +270,7 @@ package:
         sendMailResult(id, MailAction.moneyTaken, MailError.ok);
         me.player.receive(Copper(mail.money));
         mail.money = 0;
-        me.context.database.updateMail(*mail);
+        env.worldDatabase.updateMail(*mail);
         me.flushInventory(true);
     }
 
@@ -277,8 +286,8 @@ package:
             return sendMailResult(id, MailAction.itemTaken, MailError.internalError);
         if (!me.player.canAfford(Copper(mail.cod)))
             return sendMailResult(id, MailAction.itemTaken, MailError.notEnoughMoney);
-        const record = me.context.database.looseItem(mail.itemGuid);
-        const proto = record.isNull ? null : record.get.entry in me.context.data.items;
+        const record = env.worldDatabase.looseItem(mail.itemGuid);
+        const proto = record.isNull ? null : record.get.entry in env.worldData.items;
         if (proto is null)
             return sendMailResult(id, MailAction.itemTaken, MailError.internalError);
         auto item = Item.load(record.get, proto, me.player.guid);
@@ -303,7 +312,7 @@ package:
         me.player.inventory.store(dest, item);
         mail.itemGuid = 0;
         mail.itemEntry = 0;
-        me.context.database.updateMail(*mail);
+        env.worldDatabase.updateMail(*mail);
         me.flushInventory(true);
         sendMailResult(id, MailAction.itemTaken, MailError.ok, 0, entry, count);
     }
@@ -319,10 +328,10 @@ package:
         {
             // "if you read the mail, it'll only last for 3 days" (WoWWiki "Mail", 2006-11; docs/FORMULAS.md "Mail").
             enum long readLasts = 3 * 24 * 60 * 60;
-            if (!(mail.checked & mailRead) && mail.expireTime > me.context.unixTime + readLasts)
-                mail.expireTime = me.context.unixTime + readLasts;
+            if (!(mail.checked & mailRead) && mail.expireTime > env.unixTime + readLasts)
+                mail.expireTime = env.unixTime + readLasts;
             mail.checked |= mailRead;
-            me.context.database.updateMail(*mail);
+            env.worldDatabase.updateMail(*mail);
         }
     }
 
@@ -337,7 +346,7 @@ package:
         {
             if (mail.cod)
                 return sendMailResult(id, MailAction.deleted, MailError.internalError);
-            me.context.database.deleteMail(id);
+            env.worldDatabase.deleteMail(id);
         }
         sendMailResult(id, MailAction.deleted, MailError.ok);
     }
@@ -352,7 +361,7 @@ package:
         auto mail = deliveredMail(id);
         if (mail is null)
             return sendMailResult(id, MailAction.returnedToSender, MailError.internalError);
-        me.context.database.deleteMail(id);
+        env.worldDatabase.deleteMail(id);
         if (mail.messageType == 0 && mail.sender)
         {
             MailRecord back;
@@ -365,8 +374,8 @@ package:
             back.itemEntry = mail.itemEntry;
             back.checked = mailReturned;
             if (back.itemGuid)
-                if (auto item = me.context.database.looseItem(back.itemGuid))
-                    me.context.database.saveLooseItem(item.get, back.receiver);
+                if (auto item = env.worldDatabase.looseItem(back.itemGuid))
+                    env.worldDatabase.saveLooseItem(item.get, back.receiver);
             postMail(back, 0); // "Return mail arrives immediately" (WoWWiki "Mail", 2006-11)
         }
         sendMailResult(id, MailAction.returnedToSender, MailError.ok);
@@ -392,7 +401,7 @@ package:
             letter.values.set!ITEM_FIELD_CREATOR(ulong(mail.sender));
         }
         mail.checked |= mailCopied;
-        me.context.database.updateMail(*mail);
+        env.worldDatabase.updateMail(*mail);
         me.flushInventory();
         sendMailResult(id, MailAction.madePermanent, MailError.ok);
     }
@@ -404,7 +413,7 @@ package:
         const textId = reader.read!uint;
         ByteWriter w;
         w.put(textId);
-        w.putCString(me.context.database.itemText(textId));
+        w.putCString(env.worldDatabase.itemText(textId));
         me.deliver(Opcode.SMSG_ITEM_TEXT_QUERY_RESPONSE, w.data);
     }
 
@@ -412,9 +421,9 @@ package:
     @Handles(Opcode.MSG_QUERY_NEXT_MAIL_TIME, WorldState.inWorld)
     void handleQueryNextMailTime()
     {
-        const now = me.context.unixTime;
+        const now = env.unixTime;
         bool unread;
-        foreach (ref m; me.context.database.loadMail(me.player.data.guid))
+        foreach (ref m; env.worldDatabase.loadMail(me.player.data.guid))
             if (m.deliverTime <= now && !(m.checked & mailRead))
                 unread = true;
         ByteWriter w;
