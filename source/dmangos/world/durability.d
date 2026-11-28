@@ -112,13 +112,14 @@ final class Durability
         int value, bool percent, ulong caster)
     {
         import dmangos.world.opcodes : Opcode;
-        import dmangos.world.spellcast : executeLog, executeTarget;
+        import dmangos.world.spellcast : executeTarget;
+        import dmangos.protocol.spell : executeLog;
 
         const slot = spell.miscValue[i];
         void log(int entry)
         {
             if (!percent)
-                me.map.sendToWatchers(me, Opcode.SMSG_SPELLLOGEXECUTE, executeLog(caster, spell.id,
+                me.map.sendToWatchers(me, executeLog(caster, spell.id,
                     cast(uint) spell.effect[i], executeTarget(me.player.guid, entry, value)), true);
         }
 

@@ -1087,7 +1087,8 @@ unittest
     import dmangos.world.auras : AuraType, makeAura;
     import dmangos.world.database : PetSpellRecord;
     import dmangos.world.mounting : petModeDisableActions;
-    import dmangos.world.spellcast : castResultPacket, SpellCastResult, SpellTargets, TargetFlags;
+    import dmangos.world.spellcast : SpellCastResult, SpellTargets, TargetFlags;
+    import dmangos.protocol.spell : castResultPacket;
     import dmangos.world.spellhandlers : testSpell;
     import dmangos.world.spellids : SpellEffect;
 
@@ -1119,7 +1120,7 @@ unittest
     }
 
     gul.write(Opcode.CMSG_PET_CAST_SPELL, castAt(0xF130_0000_0000_9999UL)); // nobody there
-    assert(bodyOf(gul.read(), Opcode.SMSG_CAST_RESULT) == castResultPacket(firebolt, SpellCastResult.badTargets));
+    assert(bodyOf(gul.read(), Opcode.SMSG_CAST_RESULT) == castResultPacket(firebolt, SpellCastResult.badTargets).body_);
     gul.write(Opcode.CMSG_PET_CAST_SPELL, castAt(pet.guid));
     auto cooldown = ByteReader(bodyOf(gul.read(), Opcode.SMSG_SPELL_COOLDOWN));
     assert(cooldown.read!ulong == pet.guid && cooldown.read!uint == firebolt && cooldown.read!uint == 1600);

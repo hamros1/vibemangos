@@ -461,7 +461,7 @@ mixin template SessionScripting()
 
     ActionResult hostDamage(EntityRef target, uint amount)
     {
-        import dmangos.world.spellcast : nonMeleeDamageLog;
+        import dmangos.protocol.spell : nonMeleeDamageLog;
 
         if (amount == 0)
             return ActionResult.ok;
@@ -502,7 +502,7 @@ mixin template SessionScripting()
 
     ActionResult hostEnergize(EntityRef target, ubyte power, int amount)
     {
-        import dmangos.world.spellcast : energizeLog;
+        import dmangos.protocol.spell : energizeLog;
         import dmangos.world.defines : Power;
 
         auto who = sessionHere(target);
@@ -512,7 +512,7 @@ mixin template SessionScripting()
             return ActionResult.failed;
         who.player.modifyPower(cast(Power) power, amount);
         if (amount > 0)
-            map.sendToWatchers(this, Opcode.SMSG_SPELLENERGIZELOG, energizeLog(target.guid, player.guid, hostSpellId(),
+            map.sendToWatchers(this, energizeLog(target.guid, player.guid, hostSpellId(),
                 cast(Power) power, amount), true);
         who.flushPlayerChanges();
         return ActionResult.ok;

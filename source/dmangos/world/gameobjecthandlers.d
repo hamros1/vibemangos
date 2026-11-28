@@ -755,7 +755,8 @@ unittest
     import dmangos.world.packets : ClientGuid;
     import dmangos.world.player : Player;
     import dmangos.world.quests : Quest, QuestState, QuestStatus, specialKillOrCast;
-    import dmangos.world.spellcast : castResultPacket, SpellCastResult, SpellTargets, TargetFlags;
+    import dmangos.world.spellcast : SpellCastResult, SpellTargets, TargetFlags;
+    import dmangos.protocol.spell : castResultPacket;
     import dmangos.world.spellhandlers : testSpell;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
@@ -887,7 +888,7 @@ unittest
         anduin.write(Opcode.CMSG_CAST_SPELL, gatherAt(go.guid, mine));
         const refused = anduin.read();
         assert(!opcodesOf(refused).canFind(Opcode.SMSG_LOOT_RESPONSE)
-            && bodyOf(refused, Opcode.SMSG_CAST_RESULT) == castResultPacket(mine, SpellCastResult.lowCastLevel),
+            && bodyOf(refused, Opcode.SMSG_CAST_RESULT) == castResultPacket(mine, SpellCastResult.lowCastLevel).body_,
             "mining 1 against 245");
     }
     // With herbalism 1: the loot, and a skill-up (sure at that level).

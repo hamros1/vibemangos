@@ -1,0 +1,217 @@
+/**
+ * The spell packets of the 1.12 client (docs/PROTOCOL.md): a cast's result, start, go and failure, and the
+ * combat log's spell lines (damage, heal, energize, execute, miss).
+ */
+module dmangos.protocol.spell;
+
+import dmangos.bytes;
+import dmangos.protocol.packet : Packet;
+import dmangos.world.opcodes : Opcode;
+import dmangos.world.spellcast : castFlagUnknown2, castFlagUnknown9, executeTarget, SpellCastResult, SpellMissInfo,
+    SpellTargets, TargetFlags, TargetResult;
+import dmangos.world.spells : SpellInfo;
+
+/// `SMSG_CAST_RESULT`: 0 for success, or 2 and the reason.
+Packet castResultPacket(uint spell, SpellCastResult result, const SpellInfo* info = null)
+{
+    ByteWriter w;
+    w.put(spell);
+    if (result == SpellCastResult.ok)
+        w.put(ubyte(0));
+    else
+    {
+        w.put(ubyte(2));
+        w.put(cast(ubyte) result);
+        if (info !is null && result == SpellCastResult.equippedItemClass)
+        {
+            w.put(cast(uint) info.equippedItemClass);
+            w.put(cast(uint) info.equippedItemSubClassMask);
+        }
+        else if (info !is null && result == SpellCastResult.reagents)
+        {
+            foreach (i, reagent; info.reagents)
+                if (reagent > 0)
+                {
+                    w.put(cast(uint) reagent);
+                    break;
+                }
+        }
+        else if (info !is null && result == SpellCastResult.requiresSpellFocus)
+            w.put(info.casting.requiresSpellFocus);
+        else if (info !is null && result == SpellCastResult.totems)
+            foreach (totem; info.casting.totems)
+                if (totem)
+                    w.put(totem);
+    }
+    return Packet(Opcode.SMSG_CAST_RESULT, w.data.dup);
+}
+
+/// `SMSG_SPELL_START`
+Packet spellStartPacket(ulong caster, uint spell, uint castTimeMs, const ref SpellTargets targets)
+{
+    ByteWriter w;
+    w.putPackedGuid(caster);
+    w.putPackedGuid(caster);
+    w.put(spell);
+    w.put(castFlagUnknown2);
+    w.put(castTimeMs);
+    targets.write(w);
+    return Packet(Opcode.SMSG_SPELL_START, w.data.dup);
+}
+
+/// `SMSG_SPELL_GO`: who was hit, who missed (and how), and the targets.
+Packet spellGoPacket(ulong caster, uint spell, const(TargetResult)[] results, const ref SpellTargets targets)
+{
+    ByteWriter w;
+    w.putPackedGuid(caster);
+    w.putPackedGuid(caster);
+    w.put(spell);
+    w.put(castFlagUnknown9);
+    // The client has one byte for each list's length. Only the listed targets are capped.
+    foreach (listMisses; [false, true])
+    {
+        ubyte count;
+        const offset = w.data.length;
+        w.put(count);
+        foreach (r; results)
+            if ((r.miss != SpellMissInfo.none) == listMisses)
+            {
+                if (count == ubyte.max)
+                    break;
+                w.put(r.guid);
+                if (listMisses)
+                    w.put(cast(ubyte) r.miss);
+                ++count;
+            }
+        w.patch(offset, count);
+    }
+    targets.write(w);
+    return Packet(Opcode.SMSG_SPELL_GO, w.data.dup);
+}
+
+/// `SMSG_SPELL_FAILURE` (to everyone around) for an interrupted cast.
+Packet spellFailurePacket(ulong caster, uint spell, SpellCastResult result)
+{
+    ByteWriter w;
+    w.putPackedGuid(caster);
+    w.put(spell);
+    w.put(cast(ubyte) result);
+    return Packet(Opcode.SMSG_SPELL_FAILURE, w.data.dup);
+}
+
+/// `SMSG_SPELLNONMELEEDAMAGELOG`
+Packet nonMeleeDamageLog(ulong target, ulong attacker, uint spell, uint damage, uint school, uint absorb, int resist,
+    bool periodic, uint blocked, bool crit)
+{
+    enum uint hitTypeCrit = 0x02;
+    ByteWriter w;
+    w.putPackedGuid(target);
+    w.putPackedGuid(attacker);
+    w.put(spell);
+    w.put(damage);
+    w.put(cast(ubyte) school);
+    w.put(absorb);
+    w.put(resist);
+    w.put(ubyte(periodic));
+    w.put(ubyte(0));
+    w.put(blocked);
+    w.put(crit ? hitTypeCrit : 0u);
+    w.put(ubyte(0));
+    return Packet(Opcode.SMSG_SPELLNONMELEEDAMAGELOG, w.data.dup);
+}
+
+/// `SMSG_SPELLHEALLOG`
+Packet healLog(ulong target, ulong caster, uint spell, uint amount, bool crit)
+{
+    ByteWriter w;
+    w.putPackedGuid(target);
+    w.putPackedGuid(caster);
+    w.put(spell);
+    w.put(amount);
+    w.put(ubyte(crit));
+    return Packet(Opcode.SMSG_SPELLHEALLOG, w.data.dup);
+}
+
+/// `SMSG_SPELLENERGIZELOG`
+Packet energizeLog(ulong target, ulong caster, uint spell, uint power, uint amount)
+{
+    ByteWriter w;
+    w.putPackedGuid(target);
+    w.putPackedGuid(caster);
+    w.put(spell);
+    w.put(power);
+    w.put(amount);
+    return Packet(Opcode.SMSG_SPELLENERGIZELOG, w.data.dup);
+}
+
+/**
+ * `SMSG_SPELLLOGEXECUTE` of one effect on one target (CMaNGOS's `SpellLog::AddLog` and `SendToSet`): the
+ * caster, the spell, one effect, one target, and what the effect writes of it (`targetData`: the target's
+ * packed guid, then for some effects more: a power drain's amount, power and multiplier, extra attacks'
+ * count, an interrupted spell). It gives the client's combat log its line ("X drains 30 Mana from Y",
+ * "You gain 1 extra attack", "You interrupt ..."). The targets' guids are packed, as the 1.12 client reads
+ * them (CMaNGOS writes them whole).
+ */
+Packet executeLog(ulong caster, uint spell, uint effect, const(ubyte)[] targetData)
+{
+    ByteWriter w;
+    w.putPackedGuid(caster);
+    w.put(spell);
+    w.put(1u); // effects
+    w.put(effect);
+    w.put(1u); // targets of it
+    w.putBytes(targetData);
+    return Packet(Opcode.SMSG_SPELLLOGEXECUTE, w.data.dup);
+}
+
+/// `SMSG_SPELLLOGMISS` for one target.
+Packet spellMissLog(uint spell, ulong caster, ulong target, SpellMissInfo miss)
+{
+    ByteWriter w;
+    w.put(spell);
+    w.put(caster);
+    w.put(ubyte(0));
+    w.put(1u);
+    w.put(target);
+    w.put(cast(ubyte) miss);
+    return Packet(Opcode.SMSG_SPELLLOGMISS, w.data.dup);
+}
+
+unittest
+{
+    TargetResult[] crowd;
+    foreach (ulong guid; 10 .. 266)
+    {
+        crowd ~= TargetResult(guid, SpellMissInfo.none);
+        crowd ~= TargetResult(guid + 1000, SpellMissInfo.resist);
+    }
+    const targets = SpellTargets.init;
+    auto packet = ByteReader(spellGoPacket(1, 2, crowd, targets).body_);
+    assert(packet.readPackedGuid() == 1 && packet.readPackedGuid() == 1);
+    assert(packet.read!uint == 2 && packet.read!ushort == castFlagUnknown9);
+    assert(packet.read!ubyte == ubyte.max);
+    foreach (ulong guid; 10 .. 265)
+        assert(packet.read!ulong == guid);
+    assert(packet.read!ubyte == ubyte.max);
+    foreach (ulong guid; 1010 .. 1265)
+        assert(packet.read!ulong == guid && packet.read!ubyte == SpellMissInfo.resist);
+    assert(SpellTargets.read(packet).mask == TargetFlags.self && packet.empty);
+
+    const lock = SpellTargets(mask: TargetFlags.locked, gameObject: 0xF110_0000_0000_0042);
+    ByteWriter encoded;
+    lock.write(encoded);
+    auto encodedLock = ByteReader(encoded.data);
+    assert(SpellTargets.read(encodedLock) == lock && encodedLock.empty);
+}
+
+///
+unittest
+{
+    import dmangos.bytes : ByteReader;
+
+    const body_ = executeLog(0x10, 5138, 8, executeTarget(0xF130000000000042UL, 30u, 0u, 1.5f)).body_;
+    auto r = ByteReader(body_);
+    assert(r.readPackedGuid == 0x10 && r.read!uint == 5138 && r.read!uint == 1 && r.read!uint == 8 && r.read!uint == 1);
+    assert(r.read!ulong == 0xF130000000000042UL && r.read!uint == 30 && r.read!uint == 0 && r.read!float == 1.5f);
+    assert(r.empty);
+}

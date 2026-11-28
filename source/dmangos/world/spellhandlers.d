@@ -47,6 +47,7 @@ mixin template SpellHandlers()
     import dmangos.world.relations : canAttack, isEnemy, isFriend;
     import dmangos.world.replication : Replica;
     import dmangos.world.spellcast;
+    import dmangos.protocol.spell;
     import dmangos.world.spells : SpellEffect, SpellInfo;
     import dmangos.world.updatefields;
 
@@ -190,7 +191,7 @@ private:
         if (spell is null || !player.knowsSpell(id) || spell.isPassive)
             return;
         if (hasPendingPlayerSpell())
-            return deliver(Opcode.SMSG_CAST_RESULT, castResultPacket(id, SpellCastResult.spellInProgress, spell));
+            return deliver(castResultPacket(id, SpellCastResult.spellInProgress, spell));
         if (isMindVision(id) && findMindVisionTarget(id, targets))
             return;
         if (spell.hasEffect(SpellEffect.duel))
@@ -203,7 +204,7 @@ private:
                     if (result == SpellCastResult.ok
                         && actAtReplica(targets.unit, ArrivalAction(0, id, targets.unit)))
                         return;
-                    deliver(Opcode.SMSG_CAST_RESULT, castResultPacket(id,
+                    deliver(castResultPacket(id,
                         result == SpellCastResult.ok ? SpellCastResult.badTargets : result, spell));
                     return;
                 }
@@ -297,7 +298,7 @@ private:
                 }
             }
         }
-        deliver(Opcode.SMSG_CAST_RESULT, castResultPacket(asked.spell, result, spell));
+        deliver(castResultPacket(asked.spell, result, spell));
     }
 
     /// A supported area attack or party heal whose effects are all centered on the caster.
@@ -390,7 +391,7 @@ private:
                 result = SpellCastResult.tryAgain;
             }
         }
-        deliver(Opcode.SMSG_CAST_RESULT, castResultPacket(spell.id, result, spell));
+        deliver(castResultPacket(spell.id, result, spell));
     }
 
     /// The client cancels the cast in progress.
@@ -403,10 +404,10 @@ private:
         if (mindVisionAsked.spell == id && id)
         {
             mindVisionAsked = PendingMindVision.init;
-            return deliver(Opcode.SMSG_CAST_RESULT, castResultPacket(id, SpellCastResult.interrupted));
+            return deliver(castResultPacket(id, SpellCastResult.interrupted));
         }
         if (cancelPendingPlayerSpell(id))
-            return deliver(Opcode.SMSG_CAST_RESULT, castResultPacket(id, SpellCastResult.interrupted));
+            return deliver(castResultPacket(id, SpellCastResult.interrupted));
         if (generic.active && generic.spell.id == id)
             interruptCast(SpellCastResult.interrupted);
         else if (nextSwing.active && nextSwing.spell.id == id)
@@ -489,20 +490,20 @@ private:
             // Dominion's possession and haste affect the same named dragon, even if the client sent no unit.
             auto dragon = singleNamedScriptTarget(spell, false);
             if (!dragon)
-                return deliver(Opcode.SMSG_CAST_RESULT, castResultPacket(spell.id, SpellCastResult.badTargets, spell));
+                return deliver(castResultPacket(spell.id, SpellCastResult.badTargets, spell));
             actual = SpellTargets(TargetFlags.unit, dragon.combatGuid);
         }
         // Only at the creatures `item_required_target` names, if it names any (CMaNGOS's `IsTargetValidForItemUse`).
         if (!itemTargetAllowed(proto.entry, actual.unit))
         {
             sendEquipError(InventoryResult.ok, item); // (the item is let go: no longer grey)
-            return deliver(Opcode.SMSG_CAST_RESULT, castResultPacket(spell.id, SpellCastResult.badTargets, spell));
+            return deliver(castResultPacket(spell.id, SpellCastResult.badTargets, spell));
         }
         // Resolve the item's script once, where its target is authoritative.
         if (itemScript(proto.entry, actual.unit ? actual.unit : actual.gameObject))
-            return deliver(Opcode.SMSG_CAST_RESULT, castResultPacket(spell.id, SpellCastResult.dontReport, spell));
+            return deliver(castResultPacket(spell.id, SpellCastResult.dontReport, spell));
         if (!hasChargesLeft(item))
-            return deliver(Opcode.SMSG_CAST_RESULT, castResultPacket(spell.id, SpellCastResult.noChargesRemain, spell));
+            return deliver(castResultPacket(spell.id, SpellCastResult.noChargesRemain, spell));
         usingItemGuid = item.fullGuid; // its charges are taken when the cast goes
         scope (exit) usingItemGuid = 0;
         castSpell(spell, actual, false, proto.entry);
@@ -545,7 +546,7 @@ private:
         auto chosen = singleNamedScriptTarget(spell, false);
         if (chosen && chosen.combatGuid == target && map.inLineOfSight(player.position, chosen.position))
             return true;
-        deliver(Opcode.SMSG_CAST_RESULT, castResultPacket(spell.id, SpellCastResult.badTargets, spell));
+        deliver(castResultPacket(spell.id, SpellCastResult.badTargets, spell));
         return false;
     }
 
@@ -740,7 +741,7 @@ private:
         const result = checkCast(spell, targets, false, 0, false);
         if (result != SpellCastResult.ok)
         {
-            deliver(Opcode.SMSG_CAST_RESULT, castResultPacket(spell.id, result, spell));
+            deliver(castResultPacket(spell.id, result, spell));
             return result;
         }
         if (autoRepeat !is spell || autoRepeatPhase == AutoRepeatPhase.cycling)
@@ -823,13 +824,13 @@ private:
         const result = checkCast(autoRepeat, targets, false, 0, false);
         if (result != SpellCastResult.ok)
         {
-            deliver(Opcode.SMSG_CAST_RESULT, castResultPacket(autoRepeat.id, result, autoRepeat));
+            deliver(castResultPacket(autoRepeat.id, result, autoRepeat));
             return stopAutoRepeat();
         }
         const spell = autoRepeat;
         if (!hasAmmoFor(spell))
         {
-            deliver(Opcode.SMSG_CAST_RESULT, castResultPacket(spell.id, SpellCastResult.noAmmo, spell));
+            deliver(castResultPacket(spell.id, SpellCastResult.noAmmo, spell));
             autoRepeat = null;
             return;
         }
@@ -859,7 +860,7 @@ private:
         if (result != SpellCastResult.ok)
         {
             if (!triggered)
-                deliver(Opcode.SMSG_CAST_RESULT, castResultPacket(spell.id, result, spell));
+                deliver(castResultPacket(spell.id, result, spell));
             return result;
         }
         auto c = Casting(spell, targets, 0, itemEntry, triggered, true);
@@ -891,7 +892,7 @@ private:
             enum uint gcdCategory = 133;
             if (spell.casting.startRecoveryCategory == gcdCategory && spell.casting.startRecoveryTime)
                 gcdReadyAt = context.clock() + spell.casting.startRecoveryTime.msecs;
-            map.sendToWatchers(this, Opcode.SMSG_SPELL_START, spellStartPacket(player.guid, spell.id,
+            map.sendToWatchers(this, spellStartPacket(player.guid, spell.id,
                 cast(uint) c.timer, targets), true);
         }
         if (isNextMeleeSwingSpell(*spell))
@@ -933,7 +934,7 @@ private:
         {
             const spell = mindVisionAsked.spell;
             mindVisionAsked = PendingMindVision.init;
-            deliver(Opcode.SMSG_CAST_RESULT, castResultPacket(spell, SpellCastResult.badTargets));
+            deliver(castResultPacket(spell, SpellCastResult.badTargets));
         }
         if (bobber)
             updateBobber(cast(int) elapsed.total!"msecs");
@@ -1134,8 +1135,8 @@ private:
         const id = generic.spell.id;
         generic.active = false;
         checkpointSummons(true);
-        map.sendToWatchers(this, Opcode.SMSG_SPELL_FAILURE, spellFailurePacket(player.guid, id, reason), true);
-        deliver(Opcode.SMSG_CAST_RESULT, castResultPacket(id, reason));
+        map.sendToWatchers(this, spellFailurePacket(player.guid, id, reason), true);
+        deliver(castResultPacket(id, reason));
     }
 
     /**
@@ -1393,8 +1394,7 @@ private:
                 if (auto aura = player.auras.find(spell.id))
                     if (aura.caster == player.guid)
                         removeAura(aura);
-            map.sendToWatchers(this, Opcode.SMSG_SPELL_FAILURE,
-                spellFailurePacket(player.guid, spell.id, SpellCastResult.interrupted), true);
+            map.sendToWatchers(this, spellFailurePacket(player.guid, spell.id, SpellCastResult.interrupted), true);
         }
         if (bobber && !bobberLooted)
             removeBobber();
@@ -1507,7 +1507,7 @@ private:
         float level;
         if (!map.waterAt(x, y, at.z + 1, level))
         {
-            deliver(Opcode.SMSG_CAST_RESULT, castResultPacket(spell.id, SpellCastResult.notFishable));
+            deliver(castResultPacket(spell.id, SpellCastResult.notFishable));
             channelFailed = true;
             return;
         }
@@ -2203,7 +2203,7 @@ private:
         if (cameraFormat && !state.empty)
             readCameraRecovery(state, elapsed);
         if (generic.active)
-            map.sendToWatchers(this, Opcode.SMSG_SPELL_START, spellStartPacket(player.guid, generic.spell.id,
+            map.sendToWatchers(this, spellStartPacket(player.guid, generic.spell.id,
                 cast(uint) max(0, generic.timer), generic.targets), true);
     }
 
@@ -3018,9 +3018,9 @@ private:
         {
             if (!c.triggered)
             {
-                map.sendToWatchers(this, Opcode.SMSG_SPELL_FAILURE, spellFailurePacket(player.guid, spell.id, result),
+                map.sendToWatchers(this, spellFailurePacket(player.guid, spell.id, result),
                     true);
-                deliver(Opcode.SMSG_CAST_RESULT, castResultPacket(spell.id, result, spell));
+                deliver(castResultPacket(spell.id, result, spell));
             }
             return result;
         }
@@ -3325,9 +3325,8 @@ private:
                 case OutdoorObjectCast.failed:
                     if (!c.triggered)
                     {
-                        map.sendToWatchers(this, Opcode.SMSG_SPELL_FAILURE,
-                            spellFailurePacket(player.guid, spell.id, SpellCastResult.error), true);
-                        deliver(Opcode.SMSG_CAST_RESULT, castResultPacket(spell.id, SpellCastResult.error, spell));
+                        map.sendToWatchers(this, spellFailurePacket(player.guid, spell.id, SpellCastResult.error), true);
+                        deliver(castResultPacket(spell.id, SpellCastResult.error, spell));
                     }
                     return SpellCastResult.error;
                 }
@@ -3344,7 +3343,7 @@ private:
                 checkpointCooldowns();
         }
         if (!c.triggered)
-            deliver(Opcode.SMSG_CAST_RESULT, castResultPacket(spell.id, SpellCastResult.ok));
+            deliver(castResultPacket(spell.id, SpellCastResult.ok));
         auto displayedResults = results;
         if (remoteChannel !is null)
             displayedResults ~= TargetResult(remoteChannel.guid, SpellMissInfo.none);
@@ -3375,7 +3374,7 @@ private:
             displayTargets.mask |= TargetFlags.destLocation;
             displayTargets.dest = [objectDestination.x, objectDestination.y, objectDestination.z];
         }
-        map.sendToWatchers(this, Opcode.SMSG_SPELL_GO, spellGoPacket(player.guid, spell.id, displayedResults, displayTargets),
+        map.sendToWatchers(this, spellGoPacket(player.guid, spell.id, displayedResults, displayTargets),
             true);
         spellCastScript(spell, c.targets.unit ? c.targets.unit : player.guid); // `OnCast`
         // A hostile spell landed on another player (a duel, world PvP): what that ends (`HOSTILE_ACTION`).
@@ -3388,7 +3387,7 @@ private:
         foreach (r; results)
             if (r.miss != SpellMissInfo.none)
             {
-                map.sendToWatchers(this, Opcode.SMSG_SPELLLOGMISS, spellMissLog(spell.id, player.guid, r.guid, r.miss),
+                map.sendToWatchers(this, spellMissLog(spell.id, player.guid, r.guid, r.miss),
                     true);
                 if (auto creature = cast(Creature) map.findObject(r.guid))
                     spellAttacked(creature, 0);
@@ -4838,7 +4837,7 @@ private:
             blocked = 0; // creatures carry no shield values yet
         uint total = damage > 0 ? cast(uint) damage : 0;
         const absorbed = victim.absorb(school, total);
-        map.sendToWatchers(this, Opcode.SMSG_SPELLNONMELEEDAMAGELOG, nonMeleeDamageLog(target: victim.combatGuid, attacker: player.guid,
+        map.sendToWatchers(this, nonMeleeDamageLog(target: victim.combatGuid, attacker: player.guid,
             spell.id, total, school, absorbed, 0, false, blocked, crit), true);
         enterCombatFor(combatLinger);
         final switch (victim.kind)
@@ -5083,6 +5082,7 @@ unittest
     import dmangos.world.pvp : pvpFlagMs;
     import dmangos.world.replication : encodePlayerState;
     import dmangos.world.spellcast;
+    import dmangos.protocol.spell;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
     import dmangos.world.updatefields;
@@ -5225,7 +5225,7 @@ unittest
     assert(packets.count(Opcode.SMSG_PVP_CREDIT) == 1, "remote kill attribution is credited once");
     assert(caster.session.inWorld.initialCooldowns().length == 1);
     caster.write(Opcode.CMSG_CAST_SPELL, request.data);
-    assert(bodyOf(caster.read(), Opcode.SMSG_CAST_RESULT) == castResultPacket(blast, SpellCastResult.notReady));
+    assert(bodyOf(caster.read(), Opcode.SMSG_CAST_RESULT) == castResultPacket(blast, SpellCastResult.notReady).body_);
     assert(mage.values.get!UNIT_FIELD_POWER1(Power.mana) == mana - cost && requests.length == 5);
 }
 
@@ -5248,6 +5248,7 @@ unittest
     import dmangos.world.pvp : pvpFlagMs;
     import dmangos.world.replication : encodePlayerState;
     import dmangos.world.spellcast;
+    import dmangos.protocol.spell;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
     import dmangos.world.updatefields;
@@ -5420,7 +5421,7 @@ unittest
         foreach (untouched; [fourth, alternate, friend, unflagged])
             assert(untouched.session.character.values.get!UNIT_FIELD_HEALTH == 200u);
         caster.write(Opcode.CMSG_CAST_SPELL, request.data);
-        assert(bodyOf(caster.read(), Opcode.SMSG_CAST_RESULT) == castResultPacket(chain, SpellCastResult.notReady));
+        assert(bodyOf(caster.read(), Opcode.SMSG_CAST_RESULT) == castResultPacket(chain, SpellCastResult.notReady).body_);
     }
 }
 
@@ -5444,6 +5445,7 @@ unittest
     import dmangos.world.playercreate : NewSpell;
     import dmangos.world.replication : encodePlayerState;
     import dmangos.world.spellcast;
+    import dmangos.protocol.spell;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
     import dmangos.world.updatefields;
@@ -5583,7 +5585,7 @@ unittest
             && stranger.session.character.values.get!UNIT_FIELD_HEALTH == 2u
             && remoteStranger.session.character.values.get!UNIT_FIELD_HEALTH == 1u);
         caster.write(Opcode.CMSG_CAST_SPELL, request.data);
-        assert(bodyOf(caster.read(), Opcode.SMSG_CAST_RESULT) == castResultPacket(chain, SpellCastResult.notReady));
+        assert(bodyOf(caster.read(), Opcode.SMSG_CAST_RESULT) == castResultPacket(chain, SpellCastResult.notReady).body_);
         if (lastIsLocal)
             continue;
 
@@ -5629,6 +5631,7 @@ unittest
     import dmangos.world.playercreate : NewSpell;
     import dmangos.world.replication : encodePlayerState, encodeState;
     import dmangos.world.spellcast;
+    import dmangos.protocol.spell;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
     import dmangos.world.updatefields;
@@ -5823,6 +5826,7 @@ unittest
     import dmangos.world.playercreate : NewSpell;
     import dmangos.world.replication : encodePlayerState;
     import dmangos.world.spellcast;
+    import dmangos.protocol.spell;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
     import dmangos.world.updatefields;
@@ -5947,12 +5951,12 @@ unittest
     origin.remoteSpells.partyHealArrived(2, replies[0]);
     const logged = caster.read();
     assert(opcodesOf(logged).count(Opcode.SMSG_SPELLHEALLOG) == 1);
-    assert(bodyOf(logged, Opcode.SMSG_SPELLHEALLOG) == healLog(9, 7, heal, 15, false));
+    assert(bodyOf(logged, Opcode.SMSG_SPELLHEALLOG) == healLog(9, 7, heal, 15, false).body_);
     assert(caster.session.inWorld.pvp.isPvP, "helping a flagged member flags the caster only after the heal lands");
     const cooldowns = caster.session.inWorld.initialCooldowns();
     assert(cooldowns.length == 1 && cooldowns[0].spell == heal);
     caster.write(Opcode.CMSG_CAST_SPELL, request.data);
-    assert(bodyOf(caster.read(), Opcode.SMSG_CAST_RESULT) == castResultPacket(heal, SpellCastResult.notReady));
+    assert(bodyOf(caster.read(), Opcode.SMSG_CAST_RESULT) == castResultPacket(heal, SpellCastResult.notReady).body_);
     assert(healer.values.get!UNIT_FIELD_POWER1(Power.mana) == mana - cost && requests.length == 2);
 }
 
@@ -5980,6 +5984,7 @@ unittest
     import dmangos.world.relations : PlayerFlagsPvP;
     import dmangos.world.replication : encodePlayerState;
     import dmangos.world.spellcast;
+    import dmangos.protocol.spell;
     import dmangos.world.terrain : writeTestHouseVmaps;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
@@ -6124,7 +6129,7 @@ unittest
                 : scenario == Scenario.enemy ? SpellCastResult.targetEnemy
                 : scenario == Scenario.combat ? SpellCastResult.affectingCombat : SpellCastResult.targetFriendly;
             assert(relay.remote is null && caster.session.inWorld !is null);
-            assert(bodyOf(initialPackets, Opcode.SMSG_CAST_RESULT) == castResultPacket(id, result));
+            assert(bodyOf(initialPackets, Opcode.SMSG_CAST_RESULT) == castResultPacket(id, result).body_);
             assert(caster.session.character.values.get!UNIT_FIELD_POWER1(Power.mana) == mana);
             assert(recipient.values.get!UNIT_FIELD_HEALTH == startingHealth);
             continue;
@@ -6155,12 +6160,12 @@ unittest
             ByteWriter cancel;
             cancel.put(id);
             caster.write(Opcode.CMSG_CANCEL_CAST, cancel.data);
-            assert(bodyOf(caster.read(), Opcode.SMSG_CAST_RESULT) == castResultPacket(id, SpellCastResult.interrupted));
+            assert(bodyOf(caster.read(), Opcode.SMSG_CAST_RESULT) == castResultPacket(id, SpellCastResult.interrupted).body_);
         }
         if (scenario == Scenario.heal || scenario == Scenario.damage)
         {
             caster.write(Opcode.CMSG_CAST_SPELL, request.data);
-            assert(bodyOf(caster.read(), Opcode.SMSG_CAST_RESULT) == castResultPacket(id, SpellCastResult.spellInProgress));
+            assert(bodyOf(caster.read(), Opcode.SMSG_CAST_RESULT) == castResultPacket(id, SpellCastResult.spellInProgress).body_);
         }
         relay.remote.update(50.msecs);
         if (scenario == Scenario.wallDuringCast)
@@ -6185,7 +6190,7 @@ unittest
             const result = scenario == Scenario.farOnArrival ? SpellCastResult.outOfRange
                 : scenario == Scenario.flagExpiresOnArrival || scenario == Scenario.immuneDuringCast
                     ? SpellCastResult.targetFriendly : SpellCastResult.lineOfSight;
-            assert(bodyOf(packets, Opcode.SMSG_CAST_RESULT) == castResultPacket(id, result));
+            assert(bodyOf(packets, Opcode.SMSG_CAST_RESULT) == castResultPacket(id, result).body_);
         }
         const expectedHealth = scenario == Scenario.heal ? startingHealth + 20 : damaged ? startingHealth - 20 : startingHealth;
         assert(recipient.values.get!UNIT_FIELD_HEALTH == expectedHealth);
@@ -6204,7 +6209,7 @@ unittest
         {
             assert(cooldowns[0].spell == id);
             caster.write(Opcode.CMSG_CAST_SPELL, request.data);
-            assert(bodyOf(caster.read(), Opcode.SMSG_CAST_RESULT) == castResultPacket(id, SpellCastResult.notReady));
+            assert(bodyOf(caster.read(), Opcode.SMSG_CAST_RESULT) == castResultPacket(id, SpellCastResult.notReady).body_);
             relay.remote.update(50.msecs);
             assert(relay.remote.character.values.get!UNIT_FIELD_POWER1(Power.mana) == mana - cost);
             assert(opcodesOf(caster.read()).count(Opcode.SMSG_SPELL_GO) == 0);

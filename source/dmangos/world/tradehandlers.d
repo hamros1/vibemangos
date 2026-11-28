@@ -531,7 +531,8 @@ package:
     /// Whether this side's spell (if any) may be cast as the trade goes through; if not it is forgotten.
     private bool tradeSpellReady(typeof(this) partner)
     {
-        import dmangos.world.spellcast : castResultPacket, SpellCastResult;
+        import dmangos.world.spellcast : SpellCastResult;
+        import dmangos.protocol.spell : castResultPacket;
 
         if (!tradeSide.spell)
             return true;
@@ -547,7 +548,7 @@ package:
             const result = me.checkCast(spell, targets, false, tradeSide.spellItemEntry, true);
             if (result != SpellCastResult.ok)
             {
-                me.deliver(Opcode.SMSG_CAST_RESULT, castResultPacket(spell.id, result, spell));
+                me.deliver(castResultPacket(spell.id, result, spell));
                 ready = false;
             }
         }
@@ -805,7 +806,8 @@ unittest
     import dmangos.world.movement : Position;
     import dmangos.world.opcodes;
     import dmangos.world.player : Player;
-    import dmangos.world.spellcast : castResultPacket, SpellCastResult, SpellTargets, TargetFlags;
+    import dmangos.world.spellcast : SpellCastResult, SpellTargets, TargetFlags;
+    import dmangos.protocol.spell : castResultPacket;
     import dmangos.world.spellhandlers : testSpell;
     import dmangos.world.spellids : SpellEffect;
     import dmangos.world.testclient;
@@ -845,7 +847,7 @@ unittest
 
     // Not trading: "Tried to enchant a trade item, but not trading".
     anduin.write(Opcode.CMSG_CAST_SPELL, atTradeSlot());
-    assert(bodyOf(anduin.read(), Opcode.SMSG_CAST_RESULT) == castResultPacket(enchantShirt, SpellCastResult.notTrading));
+    assert(bodyOf(anduin.read(), Opcode.SMSG_CAST_RESULT) == castResultPacket(enchantShirt, SpellCastResult.notTrading).body_);
 
     ByteWriter target;
     target.put(j.guid);
@@ -858,7 +860,7 @@ unittest
     // Cast at it: kept, not cast; both windows show it.
     anduin.write(Opcode.CMSG_CAST_SPELL, atTradeSlot());
     const mine = anduin.read();
-    assert(bodyOf(mine, Opcode.SMSG_CAST_RESULT) == castResultPacket(enchantShirt, SpellCastResult.dontReport));
+    assert(bodyOf(mine, Opcode.SMSG_CAST_RESULT) == castResultPacket(enchantShirt, SpellCastResult.dontReport).body_);
     assert(!opcodesOf(mine).canFind(Opcode.SMSG_SPELL_GO) && a.inventory.count(itemJerky) == 2);
     auto shown = ByteReader(bodyOf(jaina.read(), Opcode.SMSG_TRADE_STATUS_EXTENDED));
     assert(shown.read!ubyte == 1, "his side, as she sees it");

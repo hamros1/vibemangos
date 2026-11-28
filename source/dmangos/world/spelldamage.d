@@ -134,7 +134,8 @@ uint spellDamage(ref Caster caster, const(SpellInfo)* spell, UnitRef victim, uin
     import dmangos.world.combat : armorAgainst, armorReducedDamage, partiallyResisted;
     import dmangos.world.creatureai : spellAttrEx2NoInitialThreat;
     import dmangos.world.opcodes : Opcode;
-    import dmangos.world.spellcast : isBinarySpell, nonMeleeDamageLog;
+    import dmangos.world.spellcast : isBinarySpell;
+    import dmangos.protocol.spell : nonMeleeDamageLog;
     import dmangos.world.spellmods : SpellModOp;
     import dmangos.world.unit : Blow, dealDamage;
 
@@ -175,7 +176,7 @@ uint spellDamage(ref Caster caster, const(SpellInfo)* spell, UnitRef victim, uin
         }
     }
     const absorbed = victim.absorb(school, damage); // a player's shields
-    caster.sendAround(Opcode.SMSG_SPELLNONMELEEDAMAGELOG, nonMeleeDamageLog(target: victim.combatGuid,
+    caster.sendAround(nonMeleeDamageLog(target: victim.combatGuid,
         attacker: caster.guid, spell.id, damage, school, absorbed, resisted, false, 0, crit));
     if (victim.alive)
     {
@@ -667,7 +668,7 @@ uint applyHealAmount(const(SpellInfo)* spell, UnitRef target, uint amount, out u
 uint spellHeal(ref Caster caster, const(SpellInfo)* spell, UnitRef target, int value, SpellHeal how = SpellHeal.init)
 {
     import dmangos.world.opcodes : Opcode;
-    import dmangos.world.spellcast : healLog;
+    import dmangos.protocol.spell : healLog;
     import dmangos.world.spellmods : SpellModOp;
     import dmangos.world.updatefields : UNIT_FIELD_HEALTH, UNIT_FIELD_MAXHEALTH;
 
@@ -693,7 +694,7 @@ uint spellHeal(ref Caster caster, const(SpellInfo)* spell, UnitRef target, int v
     const amount = applyHealAmount(spell, target, rolled, healed);
     if (healed && target.creature !is null && target.creature.ai !is null)
         target.creature.ai.healedBy(spell.id, target.map);
-    caster.sendAround(Opcode.SMSG_SPELLHEALLOG, healLog(target: target.combatGuid, caster: caster.guid, spell.id, amount,
+    caster.sendAround(healLog(target: target.combatGuid, caster: caster.guid, spell.id, amount,
         crit));
     flushUnit(caster, target);
     if (how.plain)
@@ -778,13 +779,13 @@ void energize(ref Caster caster, const(SpellInfo)* spell, size_t i, UnitRef targ
 {
     import dmangos.world.defines : Power;
     import dmangos.world.opcodes : Opcode;
-    import dmangos.world.spellcast : energizeLog;
+    import dmangos.protocol.spell : energizeLog;
 
     if (value <= 0 || !target || !target.alive || spell.miscValue[i] < 0 || spell.miscValue[i] > Power.happiness)
         return;
     const power = cast(Power) spell.miscValue[i];
     changeUnitPower(caster, target, power, value);
-    caster.sendAround(Opcode.SMSG_SPELLENERGIZELOG, energizeLog(target.combatGuid, caster.guid, spell.id, power, value));
+    caster.sendAround(energizeLog(target.combatGuid, caster.guid, spell.id, power, value));
 }
 
 /// The effect's multiplier (`EffectMultipleValue`) as the caster's talents make it (`SPELLMOD_MULTIPLE_VALUE`).
@@ -815,9 +816,9 @@ bool mayHurt(ref Caster caster, UnitRef victim)
 void logExecute(ref Caster caster, const(SpellInfo)* spell, size_t i, const(ubyte)[] targetData)
 {
     import dmangos.world.opcodes : Opcode;
-    import dmangos.world.spellcast : executeLog;
+    import dmangos.protocol.spell : executeLog;
 
-    caster.sendAround(Opcode.SMSG_SPELLLOGEXECUTE, executeLog(caster.guid, spell.id, cast(uint) spell.effect[i],
+    caster.sendAround(executeLog(caster.guid, spell.id, cast(uint) spell.effect[i],
         targetData));
 }
 
@@ -851,7 +852,8 @@ void powerDrain(ref Caster caster, const(SpellInfo)* spell, size_t i, UnitRef vi
 {
     import dmangos.world.defines : Power;
     import dmangos.world.opcodes : Opcode;
-    import dmangos.world.spellcast : energizeLog, executeTarget;
+    import dmangos.world.spellcast : executeTarget;
+    import dmangos.protocol.spell : energizeLog;
 
     const kind = spell.miscValue[i];
     uint now;
@@ -868,7 +870,7 @@ void powerDrain(ref Caster caster, const(SpellInfo)* spell, size_t i, UnitRef vi
     {
         auto self = caster.unit;
         changeUnitPower(caster, self, power, gain);
-        caster.sendAround(Opcode.SMSG_SPELLENERGIZELOG, energizeLog(caster.guid, caster.guid, spell.id, power, gain));
+        caster.sendAround(energizeLog(caster.guid, caster.guid, spell.id, power, gain));
         caster.flush();
     }
 }
@@ -897,7 +899,7 @@ void healMaxHealth(ref Caster caster, const(SpellInfo)* spell, UnitRef target)
 {
     import dmangos.world.opcodes : Opcode;
     import dmangos.world.procs : ProcEx, ProcHit, spellProcFlags;
-    import dmangos.world.spellcast : healLog;
+    import dmangos.protocol.spell : healLog;
     import dmangos.world.updatefields : UNIT_FIELD_HEALTH, UNIT_FIELD_MAXHEALTH;
 
     auto v = target.fields;
@@ -909,7 +911,7 @@ void healMaxHealth(ref Caster caster, const(SpellInfo)* spell, UnitRef target)
     auto p = caster.character;
     if (p !is null && target.kind == UnitKind.player && target.combatGuid != caster.guid)
         p.pvp.pvpAssisted(target.session);
-    caster.sendAround(Opcode.SMSG_SPELLHEALLOG, healLog(target.combatGuid, caster.guid, spell.id, amount, false));
+    caster.sendAround(healLog(target.combatGuid, caster.guid, spell.id, amount, false));
     if (target.kind == UnitKind.player)
         target.session.flushPlayerChanges();
     else

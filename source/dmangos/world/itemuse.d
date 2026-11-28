@@ -57,7 +57,8 @@ mixin template ItemUseHandlers()
     import dmangos.world.inventory : EquipError, InventoryResult, Item, ItemState;
     import dmangos.world.itemuse : chargesAfterUse, secondsLeftAfter;
     import dmangos.world.opcodes : Opcode;
-    import dmangos.world.spellcast : castResultPacket, SpellCastResult;
+    import dmangos.world.spellcast : SpellCastResult;
+    import dmangos.protocol.spell : castResultPacket;
     import dmangos.world.spells : SpellInfo;
     import dmangos.world.updatefields;
 

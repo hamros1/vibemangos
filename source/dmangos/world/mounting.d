@@ -168,7 +168,8 @@ unittest
     import dmangos.world.auras : AuraType, makeAura;
     import dmangos.world.gameobject : GameObjectSpawn, GameObjectTemplate, GameObjectType;
     import dmangos.world.objects : HighGuid, makeGuid;
-    import dmangos.world.spellcast : castResultPacket, SpellTargets, TargetFlags;
+    import dmangos.world.spellcast : SpellTargets, TargetFlags;
+    import dmangos.protocol.spell : castResultPacket;
     import dmangos.world.spellhandlers : testSpell;
     import dmangos.world.testclient;
     import dmangos.world.updatefields : UNIT_FIELD_MOUNTDISPLAYID;
@@ -214,7 +215,7 @@ unittest
 
     // A spell: "You are mounted"; one allowed mounted goes, and the player stays on its mount.
     anduin.write(Opcode.CMSG_CAST_SPELL, castAt(bolt));
-    assert(bodyOf(anduin.read(), Opcode.SMSG_CAST_RESULT) == castResultPacket(bolt, SpellCastResult.notMounted));
+    assert(bodyOf(anduin.read(), Opcode.SMSG_CAST_RESULT) == castResultPacket(bolt, SpellCastResult.notMounted).body_);
     anduin.write(Opcode.CMSG_CAST_SPELL, castAt(banner));
     assert(opcodesOf(anduin.read()).canFind(Opcode.SMSG_SPELL_GO), "allowed while mounted");
     assert(me.mounting.mounted, "the server does not dismount for a cast");

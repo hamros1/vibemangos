@@ -159,6 +159,12 @@ struct Caster
     }
 
     /// A packet for those who see it (a player's own client too).
+    void sendAround(const imported!"dmangos.protocol.packet".Packet packet)
+    {
+        sendAround(packet.opcode, packet.body_);
+    }
+
+    /// ditto
     void sendAround(Opcode opcode, const(ubyte)[] body_)
     {
         final switch (kind)
@@ -459,6 +465,12 @@ struct Caster
     }
 
     /// A log about `target` (it or another unit) for everyone who sees `target`, and for a player caster itself.
+    void tellAround(ulong target, const imported!"dmangos.protocol.packet".Packet packet)
+    {
+        tellAround(target, packet.opcode, packet.body_);
+    }
+
+    /// ditto
     void tellAround(ulong target, Opcode opcode, const(ubyte)[] body_)
     {
         final switch (kind)
