@@ -23,14 +23,14 @@ import dmangos.world.updatefields : PLAYER_FIELD_COINAGE, UNIT_FIELD_TARGET, UNI
 /// A chat link to an item, in 1.12's link format.
 string itemLink(Character gm, uint entry)
 {
-    const item = entry in gm.context.data.items;
+    const item = entry in gm.env.worldData.items;
     return item is null ? format!"Item %s"(entry) : itemChatLink(entry, item.details.name, item.details.quality);
 }
 
 /// `message` as the configured announcement: tag, staff badge and author, in their colours.
 string announcement(Character gm, string message, bool onScreen)
 {
-    const config = gm.context.config;
+    const config = gm.env.settings;
     string text = colored(announcementTint(config.announceTagColor), "[" ~ config.announceTag ~ "]");
     if (config.announceGmAdminTag)
     {
@@ -156,7 +156,7 @@ bool handleAddInvItemCommand(Character gm, uint itemId, uint count = 1, int rand
     auto target = gm.selectedCharacter(false);
     if (target is null)
         target = gm;
-    const item = itemId in gm.context.data.items;
+    const item = itemId in gm.env.worldData.items;
     if (item is null)
     {
         gm.redSystemMessage(format!"Item %d is not a valid item!"(itemId));
@@ -188,14 +188,14 @@ bool handleSummonCommand(Character gm, Rest name)
     }
     if (gm.gmElsewhere(name, GmRemoteOp.summon))
         return true;
-    const guid = gm.context.database.characterGuid(normalizedName(name));
+    const guid = gm.env.worldDatabase.characterGuid(normalizedName(name));
     if (guid == 0)
     {
         gm.redSystemMessage(format!"Player (%s) does not exist."(name));
         return true;
     }
-    gm.context.database.moveOfflineCharacter(guid, gm.player.data.map, at.x, at.y, at.z, gm.player.data.zone);
-    const info = gm.context.database.nameInfo(guid);
+    gm.env.worldDatabase.moveOfflineCharacter(guid, gm.player.data.map, at.x, at.y, at.z, gm.player.data.zone);
+    const info = gm.env.worldDatabase.nameInfo(guid);
     gm.greenSystemMessage(format!"(Offline) %s has been summoned."(info.isNull ? name : info.get.name));
     return true;
 }
@@ -270,7 +270,7 @@ bool handleModifySkillCommand(Character gm, uint skill, uint points = 1)
 /// The name of a skill (from SkillLine.dbc), or null.
 string skillName(Character gm, uint skill)
 {
-    const line = gm.context.client.skillLines.lookup(skill);
+    const line = gm.env.clientData.skillLines.lookup(skill);
     return line is null ? null : line.name[0];
 }
 
@@ -283,7 +283,7 @@ bool handleGetSkillsInfoCommand(Character gm)
     gm.blueSystemMessage(format!"Player: %s has skills"(target.player.data.name));
     foreach (skill; target.player.skillList)
     {
-        if (gm.context.client.skillLines.lookup(skill[0]) is null)
+        if (gm.env.clientData.skillLines.lookup(skill[0]) is null)
             gm.redSystemMessage(format!"Invalid skill: %u"(skill[0]));
         else
             gm.blueSystemMessage(format!"  %s: Value: %u, MaxValue: %u. (+ %d bonus)"(gm.skillName(skill[0]), skill[1],
@@ -360,7 +360,7 @@ bool handleModifyGoldCommand(Character gm, int total)
 /// `.gotrig <trigger> [instance]`: the GM teleported to an area trigger (the instance is not used).
 bool handleTriggerCommand(Character gm, uint triggerId, int instanceId = 0)
 {
-    const entry = triggerId == 0 ? null : gm.context.client.areaTriggers.lookup(triggerId);
+    const entry = triggerId == 0 ? null : gm.env.clientData.areaTriggers.lookup(triggerId);
     if (entry is null)
     {
         gm.redSystemMessage(format!"Could not find trigger %s"(triggerId));

@@ -35,7 +35,7 @@ Creature waypointTarget(Character gm)
     if (gm.gmState.waypointSpawn != guid)
     {
         gm.gmState.waypointSpawn = guid;
-        gm.gmState.waypointDraft = gm.context.data.waypoints.defaultPath(creature.spawn.entry, gm.gmState.waypointSpawn).dup;
+        gm.gmState.waypointDraft = gm.env.worldData.waypoints.defaultPath(creature.spawn.entry, gm.gmState.waypointSpawn).dup;
         gm.gmState.waypointMode = creature.spawn.movementType == MotionType.linearWaypoint
             ? MotionType.linearWaypoint : MotionType.waypoint;
     }
@@ -89,7 +89,7 @@ bool handleWaypointScriptCommand(Character gm, uint point, uint script)
 {
     import dmangos.world.dbscripts : DbScriptType;
 
-    if (script && !gm.context.data.dbScripts.steps(DbScriptType.creatureMovement, script).length)
+    if (script && !gm.env.worldData.dbScripts.steps(DbScriptType.creatureMovement, script).length)
         return false;
     if (!gm.waypointTarget())
         return true;
@@ -121,7 +121,7 @@ bool handleGenerateWaypointsCommand(Character gm)
         return true;
     }
     foreach (node; route[1 .. $])
-        if (!gm.context.client.isValidMapCoord(gm.map.id, node.x, node.y, node.z))
+        if (!gm.env.clientData.isValidMapCoord(gm.map.id, node.x, node.y, node.z))
             return false;
     foreach (i, node; route[1 .. $])
         gm.gmState.waypointDraft ~= WaypointNode(start + cast(uint) i + 1, node.x, node.y, node.z);
@@ -166,7 +166,7 @@ bool addDraftPoint(Character gm, uint waitMs, WaypointGait gait)
         return true;
     }
     const at = gm.player.position;
-    if (!gm.context.client.isValidMapCoord(gm.map.id, at.x, at.y, at.z)
+    if (!gm.env.clientData.isValidMapCoord(gm.map.id, at.x, at.y, at.z)
         || (gm.gmState.waypointDraft.length && gm.gmState.waypointDraft[$ - 1].point >= maxWaypointPoint))
         return false;
     const point = gm.gmState.waypointDraft.length ? gm.gmState.waypointDraft[$ - 1].point + 1 : 1;
@@ -211,7 +211,7 @@ bool handleWaypointGaitCommand(Character gm, uint point, string mode)
 /// `.wp emote`: an emote played at a point (0 clears it).
 bool handleWaypointEmoteCommand(Character gm, uint point, uint emote)
 {
-    if (emote && gm.context.client.emotes.lookup(emote) is null)
+    if (emote && gm.env.clientData.emotes.lookup(emote) is null)
     {
         gm.redSystemMessage("Unknown emote ID.");
         return true;
@@ -227,7 +227,7 @@ bool handleWaypointEmoteCommand(Character gm, uint point, uint emote)
 /// `.wp model`: a model the creature takes at a point (0 clears it).
 bool handleWaypointModelCommand(Character gm, uint point, uint display)
 {
-    if (display && gm.context.client.creatureDisplays.lookup(display) is null)
+    if (display && gm.env.clientData.creatureDisplays.lookup(display) is null)
     {
         gm.redSystemMessage("Unknown display ID.");
         return true;
@@ -262,7 +262,7 @@ bool handleWaypointMoveHereCommand(Character gm, uint point)
         return true;
     const index = gm.draftIndex(point);
     const at = gm.player.position;
-    if (index < 0 || !gm.context.client.isValidMapCoord(gm.map.id, at.x, at.y, at.z))
+    if (index < 0 || !gm.env.clientData.isValidMapCoord(gm.map.id, at.x, at.y, at.z))
         return false;
     gm.gmState.waypointDraft[index].x = at.x;
     gm.gmState.waypointDraft[index].y = at.y;
@@ -325,7 +325,7 @@ bool handleSaveWaypointsCommand(Character gm)
     try
     {
         const mode = gm.gmState.waypointDraft.length ? gm.gmState.waypointMode : MotionType.idle;
-        if (!gm.context.canWrite() || !gm.context.database.saveSpawnWaypoints(gm.gmState.waypointSpawn, mode, gm.gmState.waypointDraft))
+        if (!gm.context.canWrite() || !gm.env.worldDatabase.saveSpawnWaypoints(gm.gmState.waypointSpawn, mode, gm.gmState.waypointDraft))
         {
             gm.redSystemMessage("The draft could not be saved. Check that the spawn exists and the world waypoint "
                 ~ "migration is installed.");

@@ -116,7 +116,7 @@ auto joinedBattleground(Character gm)
 /// `.debug aimove`: the selected creature walks to a point on this map.
 bool handleAiMoveCommand(Character gm, float x, float y, float z)
 {
-    if (!gm.context.client.isValidMapCoord(gm.map.id, x, y, z))
+    if (!gm.env.clientData.isValidMapCoord(gm.map.id, x, y, z))
         return false;
     if (auto creature = gm.selectedCreature(true))
         gm.npcWalkTo(creature, Position(x, y, z));
@@ -142,7 +142,7 @@ bool handleGetTransporterTimeCommand(Character gm)
 
     const guid = gm.player.movement.transportGuid;
     if (highGuidOf(guid) == HighGuid.moTransport)
-        foreach (const ref ship; gm.context.data.ships)
+        foreach (const ref ship; gm.env.worldData.ships)
             if (ship.entry == counterOf(guid) && ship.period)
             {
                 gm.systemMessage(format!"%s is %s ms into its %s ms circuit."
@@ -190,7 +190,7 @@ bool handleCalcThreatCommand(Character gm, uint damage, uint spellId)
 {
     import dmangos.world.spellmods : SpellModOp;
 
-    const spell = gm.context.data.spells.spell(spellId);
+    const spell = gm.env.worldData.spells.spell(spellId);
     if (spell is null || spell.casting.school >= gm.player.damageMods.threat.length)
         return false;
     const schoolFactor = gm.player.damageMods.threat[spell.casting.school];
@@ -355,7 +355,7 @@ bool handleCollisionGetHeightCommand(Character gm)
 /// `.debug getpos`: a spell's icon; nothing for an unknown spell.
 bool handleGetPosCommand(Character gm, uint id)
 {
-    if (const spell = gm.context.data.spells.spell(id))
+    if (const spell = gm.env.worldData.spells.spell(id))
         gm.blueSystemMessage(format!"SpellIcon for %d is %d"(spell.id, spell.casting.spellIconId));
     return true;
 }
@@ -516,7 +516,7 @@ bool handleGetUint32ValueCommand(Character gm, uint index)
 /// The recall locations, in name order.
 GameTele[] recallLocations(Character gm)
 {
-    auto places = gm.context.data.teleports.dup;
+    auto places = gm.env.worldData.teleports.dup;
     places.sort!((a, b) => a.name < b.name);
     return places;
 }
@@ -561,15 +561,15 @@ bool handleRecallGoCommand(Character gm, Rest name)
 /// `.recall add`: the player's position saved under a name.
 bool handleRecallAddCommand(Character gm, Rest name)
 {
-    if (gm.context.data.teleports.canFind!(place => name.startsWith(place.name)))
+    if (gm.env.worldData.teleports.canFind!(place => name.startsWith(place.name)))
     {
         gm.redSystemMessage("Name in use, please use another name for your location.");
         return true;
     }
     const at = gm.player.position;
     const place = GameTele(at.x, at.y, at.z, 0, gm.player.data.map, name);
-    gm.context.database.addTeleport(place);
-    gm.context.data.teleports ~= place;
+    gm.env.worldDatabase.addTeleport(place);
+    gm.env.worldData.teleports ~= place;
     gm.greenSystemMessage(format!"Added location to DB with MapID: %d, X: %f, Y: %f, Z: %f"(gm.player.data.map, at.x,
         at.y, at.z));
     gm.gmLog(format!"used recall add, added \"%s\" location to database."(name));
@@ -585,9 +585,9 @@ bool handleRecallDelCommand(Character gm, Rest name)
         if (sameStart(name, place.name, place.name.length))
         {
             const placeName = place.name;
-            if (!gm.context.database.deleteTeleport(placeName))
+            if (!gm.env.worldDatabase.deleteTeleport(placeName))
                 return false;
-            gm.context.data.teleports = gm.context.data.teleports.remove!(t => t.name == placeName);
+            gm.env.worldData.teleports = gm.env.worldData.teleports.remove!(t => t.name == placeName);
             gm.greenSystemMessage("Recall location removed.");
             gm.gmLog(format!"used recall delete, removed \"%s\" location from database."(name));
             return true;
@@ -688,7 +688,7 @@ bool handleGetBattlegroundQueueCommand(Character gm)
 {
     import dmangos.world.bgqueue : BattlegroundPlayer, BattlegroundQueueHost, BattlegroundQueueStats;
 
-    gm.context.services.call!(BattlegroundQueueHost.stats)(BattlegroundPlayer(gm.player.guid, gm.context.nodeId),
+    gm.context.services.call!(BattlegroundQueueHost.stats)(BattlegroundPlayer(gm.player.guid, gm.env.node),
         (BattlegroundQueueStats report) {
             if (gm.player !is null)
                 gm.systemMessage(format!"%s queued or invited across all brackets, %s active matches."

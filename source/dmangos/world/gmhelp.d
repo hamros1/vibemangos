@@ -81,9 +81,9 @@ bool handleStartCommand(Character gm, string raceName = null)
     }
 
     // The first class the race can be: they all start in the same place.
-    typeof(gm.context.data.createInfo(0, 0)) info;
+    typeof(gm.env.worldData.createInfo(0, 0)) info;
     foreach (ubyte classId; 1 .. 11)
-        if ((info = gm.context.data.createInfo(cast(ubyte) raceId, classId)) !is null)
+        if ((info = gm.env.worldData.createInfo(cast(ubyte) raceId, classId)) !is null)
             break;
     if (info is null)
     {
@@ -111,7 +111,7 @@ bool handleInfoCommand(Character gm)
     foreach (ref remote; elsewhere)
         if (remote.entry.flags & PresenceFlags.staff)
             ++staff;
-    const uptime = gm.context.unixTime - gm.context.startTime;
+    const uptime = gm.env.unixTime - gm.context.startTime;
     gm.greenSystemMessage("dmangos  ·  Server status");
     gm.systemMessage(format!"%s players online  ·  %s staff  ·  Uptime %sd %02d:%02d:%02d"
         (count + elsewhere.length, staff, uptime / 86_400, uptime / 3600 % 24, uptime / 60 % 60, uptime % 60));
@@ -174,14 +174,14 @@ bool handleGmListCommand(Character gm)
 {
     bool first = true;
     const viewerIsStaff = gm.isStaff;
-    const onlyActive = gm.context.config.gamemasterListOnlyActiveGMs;
+    const onlyActive = gm.env.settings.gamemasterListOnlyActiveGMs;
     void list(string name, string roles, bool tagOn)
     {
         if (onlyActive && !tagOn && !viewerIsStaff)
             return;
         if (first)
             gm.greenSystemMessage("Active GMs");
-        if (gm.context.config.gamemasterHidePermissions && !viewerIsStaff)
+        if (gm.env.settings.gamemasterHidePermissions && !viewerIsStaff)
             gm.systemMessage(" - " ~ name);
         else if (onlyActive && !tagOn)
             gm.colorSystemMessage(ChatColor.grey, format!" - %s [%s]"(name, roles));

@@ -37,9 +37,9 @@ bool handleNpcLinkInfoCommand(Character gm)
     if (creature is null)
         return true;
     const guid = creature.spawnId;
-    const link = gm.context.data.creatureLinks.linkOf(guid, creature.template_.entry, gm.map.id);
+    const link = gm.env.worldData.creatureLinks.linkOf(guid, creature.template_.entry, gm.map.id);
     gm.greenSystemMessage(format!"Spawn %s · %s"(guid, creature.template_.name));
-    if (const slot = guid in gm.context.data.formationSlots)
+    if (const slot = guid in gm.env.worldData.formationSlots)
         gm.systemMessage(format!"Classic-DB formation %s, slot %s."((*slot)[0], (*slot)[1]));
     if (link !is null)
     {
@@ -48,7 +48,7 @@ bool handleNpcLinkInfoCommand(Character gm)
         if (link.hasOffset)
             gm.systemMessage(format!"Formation offset %.1f yd at %.0f°."(link.distance, link.angle * 180 / PI));
     }
-    if (auto followers = guid in gm.context.data.creatureLinks.slavesOfGuid)
+    if (auto followers = guid in gm.env.worldData.creatureLinks.slavesOfGuid)
         gm.systemMessage(format!"Linked followers: %s"(*followers));
     else if (link is null)
         gm.systemMessage("This spawn has no active spawn links.");
@@ -109,7 +109,7 @@ bool handleFormationClearCommand(Character gm)
 /// The follower's link saved to the world database, for the workers to load on restart.
 bool saveNpcLink(Character gm, Creature follower, CreatureLink link)
 {
-    if (follower.spawnId in gm.context.data.formationSlots)
+    if (follower.spawnId in gm.env.worldData.formationSlots)
     {
         gm.redSystemMessage(
             "This spawn belongs to a Classic-DB formation. Edit its spawn group in the world database.");
@@ -117,7 +117,7 @@ bool saveNpcLink(Character gm, Creature follower, CreatureLink link)
     }
     try
     {
-        if (!gm.context.canWrite() || !gm.context.database.saveGmSpawnLink(follower.spawnId, link))
+        if (!gm.context.canWrite() || !gm.env.worldDatabase.saveGmSpawnLink(follower.spawnId, link))
         {
             gm.redSystemMessage(
                 "The link could not be saved. Use different saved spawns on the same map and avoid loops.");
@@ -139,7 +139,7 @@ bool handleNpcAddAgentCommand(Character gm, uint spell, string target, uint repe
     const targetId = target == "self" ? 2 : target == "victim" ? 1 : 0;
     if (!targetId || !repeatMs || repeatMs >= int.max)
         return false;
-    if (gm.context.data.spells.spell(spell) is null)
+    if (gm.env.worldData.spells.spell(spell) is null)
     {
         gm.redSystemMessage(format!"Unknown spell ID %s."(spell));
         return true;
@@ -148,14 +148,14 @@ bool handleNpcAddAgentCommand(Character gm, uint spell, string target, uint repe
     if (creature is null)
         return true;
     const list = creature.template_.spellList;
-    if (!gm.context.data.creatureSpellLists.get(list, null).length)
+    if (!gm.env.worldData.creatureSpellLists.get(list, null).length)
     {
         gm.redSystemMessage("Select a creature with a combat spell list.");
         return true;
     }
     try
     {
-        if (!gm.context.canWrite() || !gm.context.database.addGmNpcSpell(list, spell, targetId, repeatMs))
+        if (!gm.context.canWrite() || !gm.env.worldDatabase.addGmNpcSpell(list, spell, targetId, repeatMs))
         {
             gm.redSystemMessage("This spell could not be added. Check whether the list already contains it.");
             return true;
@@ -179,7 +179,7 @@ bool handleAiTestBeginCommand(Character gm)
     if (creature is null)
         return true;
     const list = creature.template_.spellList;
-    gm.gmState.testSpells = gm.context.data.creatureSpellLists.get(list, null).dup;
+    gm.gmState.testSpells = gm.env.worldData.creatureSpellLists.get(list, null).dup;
     if (!gm.gmState.testSpells.length)
     {
         gm.redSystemMessage("This creature has no combat spell list.");
@@ -250,7 +250,7 @@ bool handleCreatePetCommand(Character gm, uint entry)
 /// `.pet helper`: a temporary guardian that follows the GM.
 bool handleSummonHelperCommand(Character gm, uint entry, uint seconds = 60)
 {
-    if (entry !in gm.context.data.creatureTemplates || !gm.guardians.summonStaffHelper(entry, seconds))
+    if (entry !in gm.env.worldData.creatureTemplates || !gm.guardians.summonStaffHelper(entry, seconds))
     {
         gm.redSystemMessage("Use a valid creature entry and a positive duration in seconds while alive.");
         return true;
@@ -268,11 +268,11 @@ bool handleAuditNamesCommand(Character gm, string action = "preview")
 
     if (action != "preview" && action != "apply")
         return false;
-    const config = gm.context.config;
+    const config = gm.env.settings;
     uint candidates, marked;
     try
     {
-        foreach (const ref record; gm.context.database.gmNamesToReview())
+        foreach (const ref record; gm.env.worldDatabase.gmNamesToReview())
         {
             if (checkPlayerName(record.name, config.minPlayerName, config.strictPlayerNames, config.realmZone)
                 == CharNameResult.CHAR_NAME_SUCCESS)
@@ -281,7 +281,7 @@ bool handleAuditNamesCommand(Character gm, string action = "preview")
             if (action == "preview" && candidates <= 10)
                 gm.blueSystemMessage(format!"%s · Character %s"(record.name, record.guid));
             if (action == "apply" && gm.context.canWrite()
-                && gm.context.database.gmMarkNameForChange(record.guid, record.name))
+                && gm.env.worldDatabase.gmMarkNameForChange(record.guid, record.name))
                 ++marked;
         }
         if (action == "apply")
@@ -306,9 +306,9 @@ bool handleDatabaseCheckCommand(Character gm, string kind, uint id)
     try
     {
         if (kind == "npc")
-            gm.showSavedSpawn(gm.context.database.savedCreatureSpawn(id), id, "creature", "Creature");
+            gm.showSavedSpawn(gm.env.worldDatabase.savedCreatureSpawn(id), id, "creature", "Creature");
         else
-            gm.showSavedSpawn(gm.context.database.savedGameObjectSpawn(id), id, "game object", "Object");
+            gm.showSavedSpawn(gm.env.worldDatabase.savedGameObjectSpawn(id), id, "game object", "Object");
     }
     catch (DatabaseException)
         gm.redSystemMessage("The world database could not read the placement.");
@@ -341,7 +341,7 @@ bool handleTransportPeriodCommand(Character gm, uint milliseconds)
 {
     const guid = gm.player.movement.transportGuid;
     if (highGuidOf(guid) == HighGuid.moTransport)
-        foreach (const ref ship; gm.context.data.ships)
+        foreach (const ref ship; gm.env.worldData.ships)
             if (ship.entry == counterOf(guid))
             {
                 if (!milliseconds || milliseconds < ship.minimumPeriod)
@@ -352,7 +352,7 @@ bool handleTransportPeriodCommand(Character gm, uint milliseconds)
                 }
                 try
                 {
-                    if (!gm.context.canWrite() || !gm.context.database.setGmTransportPeriod(ship.entry, milliseconds))
+                    if (!gm.context.canWrite() || !gm.env.worldDatabase.setGmTransportPeriod(ship.entry, milliseconds))
                     {
                         gm.redSystemMessage("The transport schedule could not be saved.");
                         return true;
