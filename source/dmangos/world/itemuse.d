@@ -1,5 +1,5 @@
 /**
- * What using, wearing and carrying an item does to it, mixed into `dmangos.world.character.Character`,
+ * What using, wearing and carrying an item does to it,
  * as CMaNGOS does it:
  *
  * $(UL
@@ -49,8 +49,24 @@ unittest
 }
 
 /// See the module documentation.
-mixin template ItemUseHandlers()
+final class ItemUse
 {
+    import dmangos.world.character : Character;
+    import dmangos.world.session : Handles, WorldState;
+
+    import dmangos.world.worldenvironment : WorldEnvironment;
+
+    private Character me;
+
+    private WorldEnvironment env;
+
+    ///
+    this(Character me, WorldEnvironment env)
+    {
+        this.me = me;
+        this.env = env;
+    }
+
     import core.time : Duration, msecs, seconds;
     import dmangos.bytes : ByteWriter;
     import dmangos.world.defines : inventorySlotBag0;
@@ -83,11 +99,11 @@ mixin template ItemUseHandlers()
 
         if (item.proto.inventoryType != InventoryType.nonEquip && !item.isEquipped)
             return EquipError(InventoryResult.itemNotFound, item);
-        if (const result = player.inventory.canUse(item))
+        if (const result = me.player.inventory.canUse(item))
             return EquipError(result, item);
-        if (inCombat)
+        if (me.inCombat)
             foreach (ref use; item.proto.details.spells)
-                if (const spell = context.data.spells.spell(use.id))
+                if (const spell = env.worldData.spells.spell(use.id))
                     if (spell.attributes & spellAttrNotInCombat)
                         return EquipError(InventoryResult.notInCombat, item);
         return EquipError.init;
@@ -101,8 +117,8 @@ mixin template ItemUseHandlers()
         if ((bonding == bindWhenPickedUp || bonding == bindWhenUse || bonding == bindQuestItem) && !item.bound)
         {
             item.bind();
-            player.inventory.setState(item, ItemState.changed);
-            flushInventory();
+            me.player.inventory.setState(item, ItemState.changed);
+            me.flushInventory();
         }
     }
 
@@ -122,14 +138,14 @@ mixin template ItemUseHandlers()
      */
     package void takeCastItem(uint entry, ulong guid)
     {
-        auto item = guid ? player.inventory.byGuid(guid) : null;
+        auto item = guid ? me.player.inventory.byGuid(guid) : null;
         if (item is null || item.entry != entry)
         {
-            if (const proto = entry in context.data.items)
+            if (const proto = entry in env.worldData.items)
                 foreach (i, ref use; proto.details.spells)
                     if (use.id && proto.spellCharges[i] < 0)
                     {
-                        player.inventory.destroyCount(entry, 1);
+                        me.player.inventory.destroyCount(entry, 1);
                         return;
                     }
             return;
@@ -147,14 +163,14 @@ mixin template ItemUseHandlers()
                 charges = chargesAfterUse(charges);
                 if (item.proto.stackable == 1)
                     item.values.set!ITEM_FIELD_SPELL_CHARGES(i, charges);
-                player.inventory.setState(item, ItemState.changed);
+                me.player.inventory.setState(item, ItemState.changed);
             }
             withoutCharges = charges == 0;
         }
         if (expendable && withoutCharges)
         {
             uint one = 1;
-            player.inventory.destroyCount(item, one);
+            me.player.inventory.destroyCount(item, one);
         }
     }
 
@@ -167,7 +183,7 @@ mixin template ItemUseHandlers()
     package uint cooldownCategoryOf(const(SpellInfo)* spell, uint itemEntry)
     {
         if (itemEntry)
-            if (const proto = itemEntry in context.data.items)
+            if (const proto = itemEntry in env.worldData.items)
                 foreach (i, ref use; proto.details.spells)
                     if (use.id == spell.id)
                         return proto.spellCategory[i] ? proto.spellCategory[i] : spell.category;
@@ -189,23 +205,23 @@ mixin template ItemUseHandlers()
         import dmangos.world.defines : equipmentSlotEnd;
 
         enum float chancePercent = 0.5f;
-        if (player is null || uniform01(map.random) * 100 >= chancePercent)
+        if (me.player is null || uniform01(me.map.random) * 100 >= chancePercent)
             return;
-        loseDurability(cast(ubyte) uniform(0, equipmentSlotEnd, map.random), 1);
+        loseDurability(cast(ubyte) uniform(0, equipmentSlotEnd, me.map.random), 1);
     }
 
     /// The worn item in `slot` loses `points` of durability (not below 0); broken, its stats go.
     package void loseDurability(ubyte slot, uint points)
     {
-        auto item = player.inventory[inventorySlotBag0, slot];
+        auto item = me.player.inventory[inventorySlotBag0, slot];
         if (item is null || !item.maxDurability || !item.durability)
             return;
         const now = item.durability > points ? item.durability - points : 0;
         item.values.set!ITEM_FIELD_DURABILITY(now);
         if (now == 0)
-            player.inventory.equipmentChanged = true; // broken: its stats go
-        player.inventory.setState(item, ItemState.changed);
-        flushInventory();
+            me.player.inventory.equipmentChanged = true; // broken: its stats go
+        me.player.inventory.setState(item, ItemState.changed);
+        me.flushInventory();
     }
 
     // -----------------------------------------------------------------------
@@ -218,13 +234,13 @@ mixin template ItemUseHandlers()
         import core.time : MonoTime;
 
         enum uint noEquipCooldown = 0x80, onUse = 0;
-        auto items = player.inventory.justEquipped;
-        player.inventory.justEquipped = null;
-        const now = context.clock();
+        auto items = me.player.inventory.justEquipped;
+        me.player.inventory.justEquipped = null;
+        const now = env.now();
         bool started;
         scope (exit)
             if (started)
-                checkpointCooldowns(); // a gateway's player keeps it through a worker crash, as a cast's
+                me.checkpointCooldowns(); // a gateway's player keeps it through a worker crash, as a cast's
         foreach (item; items)
         {
             if (item.proto is null || (item.proto.flags & noEquipCooldown) || !item.isEquipped)
@@ -233,27 +249,27 @@ mixin template ItemUseHandlers()
             {
                 if (!use.id || use.trigger != onUse)
                     continue;
-                const spell = context.data.spells.spell(use.id);
+                const spell = env.worldData.spells.spell(use.id);
                 if (spell is null)
                     continue;
                 // `Player::AddCooldown` with a forced duration: the spell's 30 s, its category's own time, and
                 // nothing if either is still running.
-                const running = (spell.id in spellReadyAt && spellReadyAt[spell.id] > now)
-                    || (spell.category && spell.category in categoryReadyAt && categoryReadyAt[spell.category] > now);
-                if (!running && !cooldownCheat)
+                const running = (spell.id in me.spellReadyAt && me.spellReadyAt[spell.id] > now)
+                    || (spell.category && spell.category in me.categoryReadyAt && me.categoryReadyAt[spell.category] > now);
+                if (!running && !me.cooldownCheat)
                 {
-                    spellReadyAt[spell.id] = now + 30.seconds;
+                    me.spellReadyAt[spell.id] = now + 30.seconds;
                     const categoryMs = spell.category ? spell.categoryRecoveryTime : 0;
                     if (categoryMs)
-                        categoryReadyAt[spell.category] = now + (cast(long) categoryMs).msecs;
-                    cooldownCategory[spell.id] = categoryMs ? spell.category : 0;
-                    cooldownItem[spell.id] = 0;
+                        me.categoryReadyAt[spell.category] = now + (cast(long) categoryMs).msecs;
+                    me.cooldownCategory[spell.id] = categoryMs ? spell.category : 0;
+                    me.cooldownItem[spell.id] = 0;
                     started = true;
                 }
                 ByteWriter w;
                 w.put(item.fullGuid);
                 w.put(use.id);
-                deliver(Opcode.SMSG_ITEM_COOLDOWN, w.data);
+                me.deliver(Opcode.SMSG_ITEM_COOLDOWN, w.data);
             }
         }
     }
@@ -268,7 +284,7 @@ mixin template ItemUseHandlers()
         ByteWriter w;
         w.put(item.fullGuid);
         w.put(item.values[ITEM_FIELD_DURATION]);
-        deliver(Opcode.SMSG_ITEM_TIME_UPDATE, w.data);
+        me.deliver(Opcode.SMSG_ITEM_TIME_UPDATE, w.data);
     }
 
     /**
@@ -279,44 +295,44 @@ mixin template ItemUseHandlers()
     {
         enum uint realTimeDuration = 0x01; // ITEM_EXTRA_REAL_TIME_DURATION
         timedItems = null;
-        player.inventory.newlyTimed = null;
+        me.player.inventory.newlyTimed = null;
         bool destroyed;
-        foreach (item; player.inventory.all())
+        foreach (item; me.player.inventory.all())
         {
             const left = item.values[ITEM_FIELD_DURATION];
-            if (!left || player.inventory.byGuid(item.fullGuid) !is item)
+            if (!left || me.player.inventory.byGuid(item.fullGuid) !is item)
                 continue; // none, or in a buyback slot
             if (offlineSeconds > 0 && (item.proto.details.extraFlags & realTimeDuration))
             {
                 const now = secondsLeftAfter(left, offlineSeconds);
                 if (now == 0)
                 {
-                    player.inventory.destroy(item.bagSlot, item.slot);
+                    me.player.inventory.destroy(item.bagSlot, item.slot);
                     destroyed = true;
                     continue;
                 }
                 item.values.set!ITEM_FIELD_DURATION(now);
-                player.inventory.setState(item, ItemState.changed);
+                me.player.inventory.setState(item, ItemState.changed);
             }
             timedItems[item.fullGuid] = true;
             sendItemTime(item);
         }
         if (destroyed || timedItems.length)
-            flushInventory();
+            me.flushInventory();
     }
 
     /// Each tick: new timed items are told of; each second, every timed item's time runs down (see the module documentation).
     package void updateItemDurations(Duration elapsed)
     {
-        if (player.inventory.newlyTimed.length)
+        if (me.player.inventory.newlyTimed.length)
         {
-            foreach (item; player.inventory.newlyTimed)
-                if (item.fullGuid !in timedItems && player.inventory.byGuid(item.fullGuid) is item)
+            foreach (item; me.player.inventory.newlyTimed)
+                if (item.fullGuid !in timedItems && me.player.inventory.byGuid(item.fullGuid) is item)
                 {
                     timedItems[item.fullGuid] = true;
                     sendItemTime(item);
                 }
-            player.inventory.newlyTimed = null;
+            me.player.inventory.newlyTimed = null;
         }
         if (timedItems.length == 0)
         {
@@ -335,7 +351,7 @@ mixin template ItemUseHandlers()
         bool changed;
         foreach (guid; timedItems.keys)
         {
-            auto item = player.inventory.byGuid(guid);
+            auto item = me.player.inventory.byGuid(guid);
             if (item is null || !item.values[ITEM_FIELD_DURATION])
             {
                 timedItems.remove(guid);
@@ -345,28 +361,28 @@ mixin template ItemUseHandlers()
             if (left == 0)
             {
                 timedItems.remove(guid);
-                player.inventory.destroy(item.bagSlot, item.slot);
+                me.player.inventory.destroy(item.bagSlot, item.slot);
             }
             else
             {
                 item.values.set!ITEM_FIELD_DURATION(left);
                 if (write)
-                    player.inventory.setState(item, ItemState.changed);
+                    me.player.inventory.setState(item, ItemState.changed);
             }
             changed = true;
         }
         if (changed)
-            flushInventory();
+            me.flushInventory();
     }
 
     /// Before a save: each timed item's time left goes into the database with it.
     package void saveItemDurations()
     {
         foreach (guid, _; timedItems)
-            if (auto item = player.inventory.byGuid(guid))
-                player.inventory.setState(item, ItemState.changed);
+            if (auto item = me.player.inventory.byGuid(guid))
+                me.player.inventory.setState(item, ItemState.changed);
         if (timedItems.length)
-            flushInventory();
+            me.flushInventory();
     }
 }
 
@@ -397,7 +413,7 @@ unittest
         sword = me.player.inventory.equipNew(itemPos(cast(ubyte) inventorySlotBag0, cast(ubyte) equipmentSlotMainhand), itemSword);
     assert(sword !is null && sword.isEquipped);
     me.player.inventory.justEquipped = [sword];
-    me.applyEquipCooldowns();
+    me.itemUse.applyEquipCooldowns();
     const saved = db.loadCooldowns(7);
     assert(saved.length == 1 && saved[0].spell == trinket, "the equip cooldown is saved as it starts");
 }

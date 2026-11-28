@@ -522,7 +522,7 @@ package:
             return SpellCastResult.notTrading;
         if (targets.item != tradeSlotTradedCount)
             return SpellCastResult.itemNotReady;
-        setTradeSpell(spell.id, castItemEntry ? me.usingItemGuid : 0, castItemEntry);
+        setTradeSpell(spell.id, castItemEntry ? me.itemUse.usingItemGuid : 0, castItemEntry);
         return SpellCastResult.dontReport;
     }
 
@@ -575,9 +575,9 @@ package:
             tradeSpellCompleting = true;
             scope (exit)
                 tradeSpellCompleting = false;
-            me.usingItemGuid = tradeSide.spellItem;
+            me.itemUse.usingItemGuid = tradeSide.spellItem;
             me.castSpell(spell, tradeSpellTargets(partner), false, tradeSide.spellItemEntry);
-            me.usingItemGuid = 0;
+            me.itemUse.usingItemGuid = 0;
         }
     }
 

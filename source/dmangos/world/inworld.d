@@ -98,7 +98,7 @@ private:
             reputations.saveReputation();
             saveHonor();
             enchanting.saveEnchantmentTimes();
-            saveItemDurations();
+            itemUse.saveItemDurations();
         }
         // A fenced simulation can be replaced behind a gateway. Its queue and channel state
         // still belong to the player, so only an authoritative session reports this logout.
@@ -580,7 +580,7 @@ private:
         readSaved(() => loadHonor());
         readSaved(() => loadBattleground());
         readSaved(() => enchanting.loadEnchantmentTimers());
-        readSaved(() => loadItemDurations(0));
+        readSaved(() => itemUse.loadItemDurations(0));
         readSaved(() => loadCooldowns());
         readSaved(() => talents.loadTalentReset());
         readSaved(() => contacts.loadSocial());
@@ -908,7 +908,7 @@ private:
         if (player is null)
             return;
         enchanting.update(elapsed);
-        updateItemDurations(elapsed);
+        itemUse.updateItemDurations(elapsed);
         updateAutoRepeat(elapsed);
         updateAreaAuras(elapsed);
         updateTotems();

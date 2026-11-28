@@ -1684,7 +1684,7 @@ final class RemoteSpells
             if (message.targetPvP)
                 caster.pvp.attackedFlaggedPlayer();
             if (peer && message.damage && !message.groundTick)
-                caster.wearOnHit();
+                caster.itemUse.wearOnHit();
         }
         if (peer && message.killed && message.target <= uint.max)
             caster.playerKilledByMe(HonorVictim(message.target, message.targetLevel, message.targetRace,

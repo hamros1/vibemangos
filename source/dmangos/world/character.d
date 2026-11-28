@@ -21,7 +21,7 @@ import dmangos.world.pvp : PvP;
 import dmangos.world.battleground : BattlegroundHandlers;
 import dmangos.world.worldpvp : WorldPvpHandlers;
 import dmangos.world.enchanting : Enchanting;
-import dmangos.world.itemuse : ItemUseHandlers;
+import dmangos.world.itemuse : ItemUse;
 import dmangos.world.professions : Professions;
 import core.time : Duration, MonoTime, msecs, seconds;
 import std.algorithm.searching : canFind;
@@ -115,9 +115,10 @@ final class Character : OnlinePlayer, Looter
     /// The connection its client talks through (here, or relaying to its home node).
     WorldSession connection;
 
-    mixin PacketDispatch!(Handles, "taxi", "mailbox", "auctioneer", "reputations", "talents", "trading", "dueling", "channels", "contacts", "enchanting", "professions", "homebind", "guardians", "crowdControl", "mounting", "pvp", "rituals", "durability", "grouping", "explorer");
+    mixin PacketDispatch!(Handles, "taxi", "mailbox", "auctioneer", "reputations", "talents", "trading", "dueling", "channels", "contacts", "enchanting", "professions", "homebind", "guardians", "crowdControl", "mounting", "pvp", "rituals", "durability", "grouping", "explorer", "itemUse");
 
     Taxi taxi; /// flight masters and the flight under way (`dmangos.world.taxihandlers`)
+    ItemUse itemUse; /// using items: their spells, cooldowns, wear
     Explorer explorer; /// zones and areas: exploration XP, the zone's weather, PvP and channels as the player moves
     Grouping grouping; /// the group packets: invites, leaders, loot methods, raids, ready checks
     Durability durability; /// worn items' durability: lost to hits, death and repair (`dmangos.world.durability`)
@@ -211,6 +212,7 @@ final class Character : OnlinePlayer, Looter
         reputations = new Reputations(this, context);
         auctioneer = new Auctioneer(this, context, context.postOffice, context, &context.nextMailId);
         mailbox = new Mailbox(this, context, context.postOffice, &context.nextMailId);
+        itemUse = new ItemUse(this, context);
         explorer = new Explorer(this, context);
         grouping = new Grouping(this);
     }
@@ -986,7 +988,6 @@ private:
     mixin GameObjectHandlers;
     mixin BattlegroundHandlers;
     mixin WorldPvpHandlers;
-    mixin ItemUseHandlers;
     mixin HonorHandlers;
     mixin SessionScripting;
 }

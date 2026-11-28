@@ -168,10 +168,10 @@ private:
     package ulong channelTarget;             // ... at whom
     int channelTimer;                // ... for so many more milliseconds
     Casting nextSwing;               // the spell waiting for the next main-hand swing, if any
-    MonoTime[uint] spellReadyAt;     // when each spell's cooldown ends
-    MonoTime[uint] categoryReadyAt;  // ... and by category
-    uint[uint] cooldownCategory;     // spell -> the category its cooldown started (to save and show it)
-    uint[uint] cooldownItem;         // spell -> the item it was cast from
+    package MonoTime[uint] spellReadyAt;     // when each spell's cooldown ends
+    package MonoTime[uint] categoryReadyAt;  // ... and by category
+    package uint[uint] cooldownCategory;     // spell -> the category its cooldown started (to save and show it)
+    package uint[uint] cooldownItem;         // spell -> the item it was cast from
     MonoTime gcdReadyAt;             // when category 133's global cooldown ends
 
     // -----------------------------------------------------------------------
@@ -458,7 +458,7 @@ private:
         const proto = item.proto;
         if (proto.requiredLevel > player.data.level)
             return sendEquipError(InventoryResult.cantEquipLevel, item);
-        if (const error = useItemError(item))
+        if (const error = itemUse.useItemError(item))
             return sendEquipError(error);
         enum uint triggerOnUse = 0;
         const(SpellInfo)* spell;
@@ -467,7 +467,7 @@ private:
                 if ((spell = context.data.spells.spell(use.id)) !is null)
                     break;
 
-        if (spell !is null && handoff && hasChargesLeft(item))
+        if (spell !is null && handoff && itemUse.hasChargesLeft(item))
         {
             if (const named = namedScriptHandoffTarget(spell, targets))
                 if (actAtReplica(named, ArrivalAction(useItem: item.fullGuid, namedCreature: named, castTargets: targets)))
@@ -481,7 +481,7 @@ private:
         }
         if (namedCreature && (spell is null || !resumeNamedScriptCast(spell, namedCreature)))
             return;
-        bindOnUse(item);
+        itemUse.bindOnUse(item);
         if (spell is null)
             return;
         auto actual = cast(SpellTargets) targets;
@@ -502,10 +502,10 @@ private:
         // Resolve the item's script once, where its target is authoritative.
         if (itemScript(proto.entry, actual.unit ? actual.unit : actual.gameObject))
             return deliver(castResultPacket(spell.id, SpellCastResult.dontReport, spell));
-        if (!hasChargesLeft(item))
+        if (!itemUse.hasChargesLeft(item))
             return deliver(castResultPacket(spell.id, SpellCastResult.noChargesRemain, spell));
-        usingItemGuid = item.fullGuid; // its charges are taken when the cast goes
-        scope (exit) usingItemGuid = 0;
+        itemUse.usingItemGuid = item.fullGuid; // its charges are taken when the cast goes
+        scope (exit) itemUse.usingItemGuid = 0;
         castSpell(spell, actual, false, proto.entry);
     }
 
@@ -674,7 +674,7 @@ private:
 
             const weapon = player.inventory.equipped(equipmentSlotRanged);
             if (weapon !is null && weapon.proto.inventoryType == InventoryType.thrown && weapon.proto.stackable <= 1)
-                loseDurability(equipmentSlotRanged, 1);
+                itemUse.loseDurability(equipmentSlotRanged, 1);
         }
     }
 
@@ -865,7 +865,7 @@ private:
         }
         auto c = Casting(spell, targets, 0, itemEntry, triggered, true);
         c.playerHandoff = playerHandoff;
-        c.castItemGuid = itemEntry ? usingItemGuid : 0;
+        c.castItemGuid = itemEntry ? itemUse.usingItemGuid : 0;
         c.custom = pendingCustom; // a cast with amounts of its own (`castCustom`)
         pendingCustom = typeof(pendingCustom).init;
         // What a cast ends as it starts (`Spell::Prepare`): an item's use, then any action; not a triggered spell's,
@@ -2519,7 +2519,7 @@ private:
                         return SpellCastResult.notReady;
             // The category of a cast from an item is the item's if it names one (a Swiftness Potion's is the
             // healing potions' 4, though its spell has none: `Player::IsSpellReady` with the item).
-            if (const category = cooldownCategoryOf(spell, itemEntry))
+            if (const category = itemUse.cooldownCategoryOf(spell, itemEntry))
                 if (const at = category in categoryReadyAt)
                     if (*at > now && !cooldownCheat)
                         return SpellCastResult.notReady;
@@ -3064,7 +3064,7 @@ private:
                         player.inventory.destroyCount(reagent, spell.casting.reagentCount[i]);
             }
             else
-                takeCastItem(c.castItemEntry, c.castItemGuid); // its charges, and the item if used up
+                itemUse.takeCastItem(c.castItemEntry, c.castItemGuid); // its charges, and the item if used up
             flushInventory();
         }
         if (!c.triggered && !wildObjectOnly)
@@ -3919,7 +3919,7 @@ private:
             entry.spell = cast(ushort) spellId;
             entry.item = cast(ushort) item;
             if (const info = context.data.spells.spell(spellId))
-                entry.category = cast(ushort) cooldownCategoryOf(info, item);
+                entry.category = cast(ushort) itemUse.cooldownCategoryOf(info, item);
             entry.spellMs = 1;
             entry.categoryMs = 0x80000000;
             list ~= entry;
@@ -3971,7 +3971,7 @@ private:
     private bool startCooldown(const(SpellInfo)* spell, uint itemEntry, MonoTime now)
     {
         int recovery = spell.recoveryTime, categoryRecovery = spell.categoryRecoveryTime;
-        const category = cooldownCategoryOf(spell, itemEntry);
+        const category = itemUse.cooldownCategoryOf(spell, itemEntry);
         if (itemEntry)
             if (const proto = itemEntry in context.data.items)
                 foreach (i, ref use; proto.details.spells)
