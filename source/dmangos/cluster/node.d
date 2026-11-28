@@ -1251,8 +1251,24 @@ final class ClusterNode : LinkOwner
                 authority.joined(peer);
         }
         else
+        {
             authority = RegionAuthority.adopt(regions_.latestTable, regions_.latestVersion, standbySetup.cost.dup, id,
                 live, cast(ushort) old, lostCoordinatorHeard, lease, clock);
+            // What the table it took over says: the next failure of a handover is read from this.
+            import std.format : format;
+
+            size_t granted, unowned;
+            string revoking;
+            foreach (ref r; regions_.latestTable)
+                if (r.state == RegionState.granted)
+                    ++granted;
+                else if (r.state == RegionState.revoking)
+                    revoking ~= format!" %s(node %s to %s)"(r.id, r.owner, r.next);
+                else
+                    ++unowned;
+            info!"cluster: took over with table version %s: %s granted, %s unowned, revoking:%s"(regions_.latestVersion,
+                granted, unowned, revoking.length ? revoking : " none");
+        }
         authority.wholeMaps = standbySetup.whole;
         foreach (map, node; standbySetup.pinned)
             authority.pinMaps([map], node);
@@ -1831,8 +1847,14 @@ final class ClusterNode : LinkOwner
             {
             case MessageType.regionReleased:
                 const release = decode!RegionReleased(payload);
+                const early = !authority.grantsYet;
                 if (authority.released(peer, release.region, release.epoch))
+                {
+                    if (early) // (docs/CLUSTER.md: the old coordinator may have granted it on in a table not seen here)
+                        info!"cluster: node %s released region %s at epoch %s before this coordinator may grant: it goes on once the old grants have lapsed"(
+                            peer, release.region, release.epoch);
                     handOver(release.region, release.objects);
+                }
                 else // (as a release this coordinator's table no longer waits for: a stale one, or one too early)
                     info!"cluster: node %s released region %s at epoch %s, which the table does not wait on: refused"(
                         peer, release.region, release.epoch);
@@ -2232,6 +2254,8 @@ private:
             else if (auto link = coordinatorId in links)
             {
                 link.send(RegionReleased(r.id, r.epoch, objects));
+                info!"cluster: region %s released to coordinator node %s at epoch %s (%s object bytes)"(r.id,
+                    coordinatorId, r.epoch, objects.length);
                 releasesSent[r.id] = ReleaseSent(r.epoch, objects.idup);
             }
             else

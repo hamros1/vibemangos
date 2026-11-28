@@ -497,6 +497,12 @@ final class RegionAuthority
         return 0;
     }
 
+    /// Whether it may grant regions yet: a standby that took over waits until the old coordinator's grants lapse.
+    @property bool grantsYet()
+    {
+        return clock() >= grantsFrom;
+    }
+
     /// Hands out regions that are free (and no longer held for a lost owner).
     void tick()
     {
