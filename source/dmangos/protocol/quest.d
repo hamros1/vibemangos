@@ -1,0 +1,295 @@
+/**
+ * The quest packets of the 1.12 client (docs/PROTOCOL.md): a quest giver's mark, list, details, request and
+ * reward; a quest as the log shows it; the log's updates; refusals.
+ */
+module dmangos.protocol.quest;
+
+import dmangos.bytes : ByteWriter;
+import dmangos.protocol.packet : Packet;
+import dmangos.world.opcodes : Opcode;
+import dmangos.world.packets : GossipQuestItem;
+import dmangos.world.quests : Quest, questFlagHiddenRewards, questObjectives, questRewardChoices, questRewards;
+
+/// The display id of an item, for the reward and request lists (0 if unknown).
+alias DisplayOf = uint delegate(uint item);
+
+/// `SMSG_QUESTGIVER_STATUS`: the mark over the quest giver `giver` (a `DialogStatus`).
+Packet questgiverStatus(ulong giver, uint status)
+{
+    ByteWriter w;
+    w.put(giver);
+    w.put(status);
+    return Packet(Opcode.SMSG_QUESTGIVER_STATUS, w.data);
+}
+
+/// `SMSG_QUESTGIVER_QUEST_LIST`: the quests `giver` has for the player, under its greeting.
+Packet questgiverQuestList(ulong giver, string greeting, uint emoteDelay, uint emote, const(GossipQuestItem)[] quests)
+{
+    ByteWriter w;
+    w.put(giver);
+    w.putCString(greeting);
+    w.put(emoteDelay);
+    w.put(emote);
+    w.put(cast(ubyte) quests.length);
+    foreach (item; quests)
+    {
+        w.put(item.quest);
+        w.put(item.icon);
+        w.put(cast(uint) item.level);
+        w.putCString(item.title);
+    }
+    return Packet(Opcode.SMSG_QUESTGIVER_QUEST_LIST, w.data);
+}
+
+/// The reward items: id, count, display.
+private void putRewardItems(ref ByteWriter w, const(uint)[] ids, const(uint)[] counts, scope DisplayOf displayOf)
+{
+    uint n;
+    foreach (id; ids)
+        if (id)
+            ++n;
+    w.put(n);
+    foreach (i, id; ids)
+        if (id)
+        {
+            w.put(id);
+            w.put(counts[i]);
+            w.put(displayOf(id));
+        }
+}
+
+/// `SMSG_QUESTGIVER_QUEST_DETAILS`: a quest's details, with the accept button if `activateAccept`.
+Packet questDetails(const ref Quest quest, ulong giver, bool activateAccept, scope DisplayOf displayOf)
+{
+    ByteWriter w;
+    w.put(giver);
+    w.put(quest.id);
+    w.putCString(quest.title);
+    w.putCString(quest.details);
+    w.putCString(quest.objectives);
+    w.put(uint(activateAccept));
+    if (quest.questFlags & questFlagHiddenRewards)
+    {
+        w.put(0u);
+        w.put(0u);
+        w.put(0u);
+    }
+    else
+    {
+        putRewardItems(w, quest.rewChoiceItemId[], quest.rewChoiceItemCount[], displayOf);
+        putRewardItems(w, quest.rewItemId[], quest.rewItemCount[], displayOf);
+        w.put(cast(uint) quest.rewOrReqMoney);
+    }
+    w.put(quest.rewSpell);
+    uint emotes;
+    foreach (e; quest.detailsEmote)
+        if (e)
+            ++emotes;
+    w.put(emotes);
+    foreach (i; 0 .. emotes)
+    {
+        w.put(quest.detailsEmote[i]);
+        w.put(quest.detailsEmoteDelay[i]);
+    }
+    return Packet(Opcode.SMSG_QUESTGIVER_QUEST_DETAILS, w.data);
+}
+
+/// `SMSG_QUESTGIVER_REQUEST_ITEMS`: what the ender asks for; `completable` lights its button.
+Packet questRequestItems(const ref Quest quest, ulong giver, bool completable, bool closeOnCancel,
+    scope DisplayOf displayOf)
+{
+    ByteWriter w;
+    w.put(giver);
+    w.put(quest.id);
+    w.putCString(quest.title);
+    w.putCString(quest.requestItemsText);
+    w.put(completable ? quest.completeEmoteDelay : quest.incompleteEmoteDelay);
+    w.put(completable ? quest.completeEmote : quest.incompleteEmote);
+    w.put(uint(closeOnCancel));
+    w.put(quest.rewOrReqMoney < 0 ? cast(uint) -quest.rewOrReqMoney : 0u);
+    w.put(quest.reqItemsCount);
+    foreach (i; 0 .. questObjectives)
+        if (quest.reqItemId[i])
+        {
+            w.put(quest.reqItemId[i]);
+            w.put(quest.reqItemCount[i]);
+            w.put(displayOf(quest.reqItemId[i]));
+        }
+    w.put(0x02u);
+    w.put(completable ? 0x03u : 0u);
+    w.put(0x04u);
+    w.put(0x08u);
+    w.put(0x10u);
+    return Packet(Opcode.SMSG_QUESTGIVER_REQUEST_ITEMS, w.data);
+}
+
+/// `SMSG_QUESTGIVER_OFFER_REWARD`: the reward the ender offers.
+Packet questOfferReward(const ref Quest quest, ulong giver, bool enableNext, scope DisplayOf displayOf)
+{
+    ByteWriter w;
+    w.put(giver);
+    w.put(quest.id);
+    w.putCString(quest.title);
+    w.putCString(quest.offerRewardText);
+    w.put(uint(enableNext));
+    uint emotes;
+    foreach (e; quest.offerRewardEmote)
+    {
+        if (e == 0)
+            break;
+        ++emotes;
+    }
+    w.put(emotes);
+    foreach (i; 0 .. emotes)
+    {
+        w.put(quest.offerRewardEmoteDelay[i]);
+        w.put(quest.offerRewardEmote[i]);
+    }
+    putRewardItems(w, quest.rewChoiceItemId[], quest.rewChoiceItemCount[], displayOf);
+    putRewardItems(w, quest.rewItemId[], quest.rewItemCount[], displayOf);
+    w.put(cast(uint) quest.rewOrReqMoney);
+    w.put(quest.rewSpell);
+    w.put(quest.rewSpellCast);
+    return Packet(Opcode.SMSG_QUESTGIVER_OFFER_REWARD, w.data);
+}
+
+/// `SMSG_QUEST_QUERY_RESPONSE`: the quest as the log shows it.
+Packet questQueryResponse(const ref Quest quest)
+{
+    ByteWriter w;
+    w.put(quest.id);
+    w.put(quest.method);
+    w.put(cast(uint) quest.questLevel);
+    w.put(cast(uint) quest.zoneOrSort);
+    w.put(quest.type);
+    w.put(quest.repObjectiveFaction);
+    w.put(quest.repObjectiveValue);
+    w.put(0u);
+    w.put(0u);
+    w.put(quest.nextQuestInChain);
+    const hidden = (quest.questFlags & questFlagHiddenRewards) != 0;
+    w.put(hidden ? 0u : cast(uint) quest.rewOrReqMoney);
+    w.put(quest.rewMoneyMaxLevel);
+    w.put(quest.rewSpell);
+    w.put(quest.srcItemId);
+    w.put(quest.questFlags);
+    foreach (i; 0 .. questRewards)
+    {
+        w.put(hidden ? 0u : quest.rewItemId[i]);
+        w.put(hidden ? 0u : quest.rewItemCount[i]);
+    }
+    foreach (i; 0 .. questRewardChoices)
+    {
+        w.put(hidden ? 0u : quest.rewChoiceItemId[i]);
+        w.put(hidden ? 0u : quest.rewChoiceItemCount[i]);
+    }
+    w.put(quest.pointMapId);
+    w.put(quest.pointX);
+    w.put(quest.pointY);
+    w.put(quest.pointOpt);
+    w.putCString(quest.title);
+    w.putCString(quest.objectives);
+    w.putCString(quest.details);
+    w.putCString(quest.endText);
+    foreach (i; 0 .. questObjectives)
+    {
+        const target = quest.reqCreatureOrGoId[i];
+        w.put(target < 0 ? (cast(uint) -target) | 0x80000000 : cast(uint) target);
+        w.put(quest.reqCreatureOrGoCount[i]);
+        w.put(quest.reqItemId[i]);
+        w.put(quest.reqItemCount[i]);
+    }
+    foreach (i; 0 .. questObjectives)
+        w.putCString(quest.objectiveText[i]);
+    return Packet(Opcode.SMSG_QUEST_QUERY_RESPONSE, w.data);
+}
+
+/// `SMSG_QUESTGIVER_QUEST_INVALID`: the quest cannot be taken, for `reason` (`invalidAlreadyOn`, ...).
+Packet questInvalid(uint reason)
+{
+    ByteWriter w;
+    w.put(reason);
+    return Packet(Opcode.SMSG_QUESTGIVER_QUEST_INVALID, w.data);
+}
+
+/// `SMSG_QUESTLOG_FULL`
+Packet questLogFull()
+{
+    return Packet(Opcode.SMSG_QUESTLOG_FULL, null);
+}
+
+/// `SMSG_QUESTUPDATE_COMPLETE`: the quest's objectives are done.
+Packet questUpdateComplete(uint quest)
+{
+    ByteWriter w;
+    w.put(quest);
+    return Packet(Opcode.SMSG_QUESTUPDATE_COMPLETE, w.data);
+}
+
+/// `SMSG_QUESTUPDATE_FAILED`, or `SMSG_QUESTUPDATE_FAILEDTIMER` for a timed quest whose time ran out.
+Packet questUpdateFailed(uint quest, bool timed)
+{
+    ByteWriter w;
+    w.put(quest);
+    return Packet(timed ? Opcode.SMSG_QUESTUPDATE_FAILEDTIMER : Opcode.SMSG_QUESTUPDATE_FAILED, w.data);
+}
+
+/**
+ * `SMSG_QUESTGIVER_QUEST_COMPLETE`: the quest was turned in, for `xp` and `money`, with the items `itemIds`
+ * (and `itemCounts`) given, the empty ids left out.
+ */
+Packet questComplete(uint quest, uint xp, uint money, const(uint)[] itemIds = null, const(uint)[] itemCounts = null)
+{
+    ByteWriter w;
+    w.put(quest);
+    w.put(0x03u);
+    w.put(xp);
+    w.put(money);
+    uint n;
+    foreach (id; itemIds)
+        if (id)
+            ++n;
+    w.put(n);
+    foreach (i, id; itemIds)
+        if (id)
+        {
+            w.put(id);
+            w.put(itemCounts[i]);
+        }
+    return Packet(Opcode.SMSG_QUESTGIVER_QUEST_COMPLETE, w.data);
+}
+
+/// `SMSG_QUEST_CONFIRM_ACCEPT`: `sharer` started an escort quest the player may join.
+Packet questConfirmAccept(uint quest, string title, ulong sharer)
+{
+    ByteWriter w;
+    w.put(quest);
+    w.putCString(title);
+    w.put(sharer);
+    return Packet(Opcode.SMSG_QUEST_CONFIRM_ACCEPT, w.data);
+}
+
+/**
+ * `SMSG_QUESTUPDATE_ADD_KILL`: one more of the quest's objective `target` (a creature, or a game object: negative)
+ * is done, `count` of `required`, by `guid`.
+ */
+Packet questUpdateAddKill(uint quest, int target, uint count, uint required, ulong guid)
+{
+    ByteWriter w;
+    w.put(quest);
+    // A game object's entry as the client expects it: with the high bit.
+    w.put(target < 0 ? cast(uint)(-target) | 0x8000_0000 : cast(uint) target);
+    w.put(count);
+    w.put(required);
+    w.put(guid);
+    return Packet(Opcode.SMSG_QUESTUPDATE_ADD_KILL, w.data);
+}
+
+/// `SMSG_QUESTUPDATE_ADD_ITEM`: `added` more of the quest item `item`.
+Packet questUpdateAddItem(uint item, uint added)
+{
+    ByteWriter w;
+    w.put(item);
+    w.put(added);
+    return Packet(Opcode.SMSG_QUESTUPDATE_ADD_ITEM, w.data);
+}
