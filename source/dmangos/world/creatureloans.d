@@ -19,10 +19,14 @@ import dmangos.world.context : WorldContext;
 /// See the module documentation.
 final class CreatureLoans
 {
+    import dmangos.world.worldenvironment : WorldEnvironment;
+    private WorldEnvironment env; /// what it runs on (docs/ARCHITECTURE.md, "Dependencies")
+
     private WorldContext world;
 
     this(WorldContext world)
     {
+        this.env = world;
         this.world = world;
     }
 
@@ -39,8 +43,8 @@ final class CreatureLoans
     {
         world.indexSpawns();
         if (const at = spawn in world.spawnIndex)
-            if (world.data.creatureSpawns[*at].map == mapId)
-                return &world.data.creatureSpawns[*at];
+            if (env.worldData.creatureSpawns[*at].map == mapId)
+                return &env.worldData.creatureSpawns[*at];
         return null;
     }
 
@@ -56,15 +60,15 @@ final class CreatureLoans
         {
             const spawn = counterOf(replica.guid);
             // Event spawns can disappear or change their template and GUID during the loan.
-            if (world.creatureLease(spawn).creature.spawn || replica.owner == world.nodeId
-                || spawn in world.data.creatureGameEvents || spawn in world.data.eventCreatures)
+            if (world.creatureLease(spawn).creature.spawn || replica.owner == env.node
+                || spawn in env.worldData.creatureGameEvents || spawn in env.worldData.eventCreatures)
                 continue;
             const values = &replica.fields();
             const flags = values.get!UNIT_FIELD_FLAGS;
             if (!values.get!UNIT_FIELD_HEALTH || flags & (UnitFlags.inCombat | UnitFlags.spawning | UnitFlags.uninteractible))
                 continue;
-            const faction = world.client.factionTemplates.lookup(values.get!UNIT_FIELD_FACTIONTEMPLATE);
-            if (reactionTo(Relating(flags, faction, false, 0, 0, true), caller.ai.relatingOf(), world.client)
+            const faction = env.clientData.factionTemplates.lookup(values.get!UNIT_FIELD_FACTIONTEMPLATE);
+            if (reactionTo(Relating(flags, faction, false, 0, 0, true), caller.ai.relatingOf(), env.clientData)
                 < ReputationRank.friendly || !map_.inLineOfSight(caller.position, replica.position))
                 continue;
             const row = loanSpawn(spawn, map_.id);
@@ -128,7 +132,7 @@ final class CreatureLoans
         auto reader = ByteReader(state);
         const until = state.length ? reader.read!long : 0L;
         const bundle = reader.readBytes(reader.remaining);
-        if (until > world.unixTime)
+        if (until > env.unixTime)
             if (!world.creaturePools.manages(spawn.guid))
                 world.deadCreatures.respawnAt[spawn.guid] = until;
         if (bundle.length)
@@ -145,7 +149,7 @@ final class CreatureLoans
             });
             if (auto corpse = map_.creatureAt(guid))
                 if (world.deadCreatures.canCheckpointCorpse(corpse) && (corpse.loot !is null || corpse.skinnable))
-                    world.database.saveInstanceCorpse(world.deadCreatures.checkpointCorpse(corpse), 0);
+                    env.worldDatabase.saveInstanceCorpse(world.deadCreatures.checkpointCorpse(corpse), 0);
         }
         else if (r.creature.returning && world.ownsCell(spawn.map, cellKey(r.rect.x0, r.rect.y0))
             && map_.creatureAt(guid) is null)
@@ -162,7 +166,7 @@ final class CreatureLoans
                 }
                 else
                 {
-                    const saved = world.database.loadCreatureRespawns().get(spawn.guid, 0);
+                    const saved = env.worldDatabase.loadCreatureRespawns().get(spawn.guid, 0);
                     if (saved)
                         world.deadCreatures.respawnAt[spawn.guid] = saved;
                 }
@@ -186,8 +190,8 @@ final class CreatureLoans
 
         try
         {
-            foreach (corpse; world.database.loadOutdoorCorpses())
-                if (corpse.spawn == spawn.guid && corpse.expiresAt > world.unixTime)
+            foreach (corpse; env.worldDatabase.loadOutdoorCorpses())
+                if (corpse.spawn == spawn.guid && corpse.expiresAt > env.unixTime)
                 {
                     const migrant = world.recovery.outdoorCorpseMigrant(spawn, corpse);
                     world.deadCreatures.outdoorCorpses[spawn.guid] = corpse;
@@ -235,7 +239,7 @@ final class CreatureLoans
         foreach (ref local; localCreatureLoans)
         {
             const r = world.creatureLease(local.creature.spawn);
-            if (r.owner != world.nodeId || r.state != RegionState.granted || r.epoch != local.epoch)
+            if (r.owner != env.node || r.state != RegionState.granted || r.epoch != local.epoch)
                 continue;
             const spawn = loanSpawn(r.creature.spawn, r.creature.homeMap);
             auto map_ = world.existingMap(r.creature.homeMap);

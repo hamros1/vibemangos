@@ -3,11 +3,11 @@ world/alterac.d 6
 world/alteracair.d 11
 world/alteracassaults.d 6
 world/aurahandlers.d 17
-world/battleground.d 157
+world/battleground.d 131
 world/bgqueue.d 9
 world/caster.d 1
 world/channelhandlers.d 1
-world/channelservice.d 16
+world/channelservice.d 11
 world/character.d 25
 world/charscreen.d 22
 world/classspells.d 3
@@ -40,7 +40,7 @@ world/gmticket.d 19
 world/gmwaypoint.d 1
 world/gmworld.d 15
 world/grouphandlers.d 13
-world/groupservice.d 50
+world/groupservice.d 40
 world/guildhandlers.d 41
 world/honor.d 3
 world/honorweek.d 6
@@ -68,5 +68,5 @@ world/teleport.d 30
 world/unit.d 1
 world/wareffort.d 1
 world/weatherservice.d 5
-world/worldpvp.d 24
+world/worldpvp.d 19
 world/worldstateexpression.d 1

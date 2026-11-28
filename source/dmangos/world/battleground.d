@@ -164,6 +164,9 @@ class BattlegroundRules
 /// A copy of a battleground on this node. See the module documentation.
 final class Battleground
 {
+    import dmangos.world.worldenvironment : WorldEnvironment;
+    private WorldEnvironment env; /// what it runs on (docs/ARCHITECTURE.md, "Dependencies")
+
     immutable uint instance;
     immutable BattlegroundType type;
     BattlegroundStatus status = BattlegroundStatus.waitJoin;
@@ -351,7 +354,7 @@ final class Battleground
         if (enable == paused)
             return true;
 
-        const now = context.clock();
+        const now = env.now();
         if (enable)
             pausedAt = now;
         else
@@ -379,7 +382,7 @@ final class Battleground
 
     package void recoveredAfterCrash()
     {
-        const now = context.clock();
+        const now = env.now();
         foreach (guid, ref member; members)
             if (member.offlineSince == MonoTime.init)
             {
@@ -398,11 +401,12 @@ final class Battleground
     ///
     this(WorldContext context, uint instance, BattlegroundType type, BattlegroundRules rules = null)
     {
+        this.env = context;
         this.context = context;
         this.instance = instance;
         this.type = type;
         this.rules = rules is null ? new BattlegroundRules : rules;
-        made = context.clock();
+        made = env.now();
         static immutable uint[4] callToArms = [0, 283, 284, 285];
         weekend = context.calendar.gameEvents !is null && context.calendar.gameEvents.holidayActive(callToArms[type]);
         activeEvents[eventDoors] = 0; // the doors are there, closed
@@ -523,7 +527,7 @@ final class Battleground
         if (auto m = guid in members)
         {
             checkpointDirty = true;
-            m.offlineSince = context.clock();
+            m.offlineSince = env.now();
             offlineByCrash.remove(guid);
             if (status == BattlegroundStatus.inProgress)
                 rules.playerLeaving(this, guid);
@@ -551,7 +555,7 @@ final class Battleground
             end(pendingWinner);
             return;
         }
-        const now = context.clock();
+        const now = env.now();
         if (!paused)
             spiritHealPulse(elapsed);
         // Those offline too long go.
@@ -668,7 +672,7 @@ final class Battleground
             message(stringAllianceWins, ChatType.CHAT_MSG_BG_SYSTEM_NEUTRAL);
         else if (winner == winnerHorde)
             message(stringHordeWins, ChatType.CHAT_MSG_BG_SYSTEM_NEUTRAL);
-        if (!managed && (context.config.battlegroundScoreStatistics || context.battlegroup !is null))
+        if (!managed && (env.settings.battlegroundScoreStatistics || context.battlegroup !is null))
             keepScores();
         const board = scoreboard();
         foreach (guid, ref m; members)
@@ -706,7 +710,7 @@ final class Battleground
             level = rewardLevel(guid);
             const won = teamWins(member.team, winner);
             finalPlayers[guid] = FinalPlayer(score: PvpStatsPlayer.init,
-                reward: BattlegroundReward(context.config.realmId, instance, cast(uint) guid,
+                reward: BattlegroundReward(env.settings.realmId, instance, cast(uint) guid,
                     markSpells[type][won ? 0 : 1], 0, day));
         }
         collectingFinalRewards = true;
@@ -769,7 +773,7 @@ final class Battleground
         try
         {
             foreach (home, ref rows; results)
-                if (!home.database.publishBattlegroundResult(context.config.realmId, instance, result, rows.scores,
+                if (!home.database.publishBattlegroundResult(env.settings.realmId, instance, result, rows.scores,
                     rows.rewards, home.config.battlegroundScoreStatistics
                         && (rows.scores.length != 0 || context.battlegroup is null)))
                     return false;
@@ -816,7 +820,7 @@ final class Battleground
             bracket = cast(ubyte)((t.minLevel + 10 * (level ? bracketOf(*t, level) : 0)) / 10);
         const result = PvpStatsBattleground(winner, bracket, cast(ubyte) type);
         if (!byHome.length && context.battlegroup is null)
-            context.database.savePvpStats(result, null);
+            env.worldDatabase.savePvpStats(result, null);
         foreach (home, rows; byHome)
             home.database.savePvpStats(result, rows);
     }
@@ -1016,7 +1020,7 @@ final class Battleground
             return null;
         if (m.offlineSince != MonoTime.init && guid !in offlineByCrash)
             return null;
-        eventRewards ~= BattlegroundEventReward(BattlegroundReward(context.config.realmId, instance, cast(uint) guid,
+        eventRewards ~= BattlegroundEventReward(BattlegroundReward(env.settings.realmId, instance, cast(uint) guid,
             0, 0, honorDay(honorToday())));
         checkpointDirty = true;
         return &eventRewards[$ - 1];
@@ -1122,7 +1126,7 @@ final class Battleground
         import dmangos.world.packets : ServerNotification;
         import dmangos.serialization : serialize;
 
-        if (const text = id in context.data.serverStrings)
+        if (const text = id in env.worldData.serverStrings)
             if (auto who = onlinePlayerOf(guid))
             {
                 ByteWriter w;
@@ -1194,7 +1198,7 @@ final class Battleground
 
         auto who = memberSession(guid);
         auto map = context.existingMap(mapId, instance);
-        const t = entry in context.data.gameObjectTemplates;
+        const t = entry in env.worldData.gameObjectTemplates;
         if (who is null || map is null || t is null)
             return 0;
         const at = who.character.position;
@@ -1209,13 +1213,13 @@ final class Battleground
     /// The battleground event a game object of the copy belongs to; null if none.
     const(ubyte[2])* eventOf(GameObject go)
     {
-        return go.spawn.guid in context.data.gameObjectBattleEvents;
+        return go.spawn.guid in env.worldData.gameObjectBattleEvents;
     }
 
     /// A `mangos_string`'s text (empty if there is none).
     string serverString(uint id)
     {
-        return context.data.serverStrings.get(id, null);
+        return env.worldData.serverStrings.get(id, null);
     }
 
     /// An object taken off the copy's map.
@@ -1277,7 +1281,7 @@ final class Battleground
             || !powerUpAvailable(pickup.spawn.guid) || map.gameObjectAt(pickup.guid) !is pickup)
             return false;
         const delay = pickup.spawn.respawnSeconds > 0 ? pickup.spawn.respawnSeconds : 180;
-        powerUps[powerUpSlot(pickup.spawn.guid)] = PowerUp(pickup.spawn.guid, context.clock() + delay.seconds);
+        powerUps[powerUpSlot(pickup.spawn.guid)] = PowerUp(pickup.spawn.guid, env.now() + delay.seconds);
         checkpointDirty = true;
         map.removeObject(pickup.guid);
         return true;
@@ -1293,8 +1297,8 @@ final class Battleground
             if (slot.readyAt == MonoTime.init || now < slot.readyAt)
                 continue;
             const pool = cast(uint)(key >> 32);
-            const next = pool && context.data.pools !is null
-                ? context.data.pools.rollSingleGameObject(pool, slot.spawn, map.random) : slot.spawn;
+            const next = pool && env.worldData.pools !is null
+                ? env.worldData.pools.rollSingleGameObject(pool, slot.spawn, map.random) : slot.spawn;
             const candidate = context.gameObjectSpawnOf(next);
             if (candidate !is null && candidate.map == mapId && candidate.battlegroundPowerUp)
                 slot.spawn = next;
@@ -1311,7 +1315,7 @@ final class Battleground
 
         const spawn = context.gameObjectSpawnOf(guid);
         if (spawn is null || !map.cellLoaded(cellKeyAt(spawn.x, spawn.y)) || !context.calendar.gameObjectInEvents(guid)
-            || !spawnAllowed(guid in context.data.gameObjectBattleEvents)
+            || !spawnAllowed(guid in env.worldData.gameObjectBattleEvents)
             || map.gameObjectAt(makeGuid(HighGuid.gameObject, spawn.entry, guid)) !is null)
             return;
         auto go = context.makeGameObject(*spawn);
@@ -1362,7 +1366,7 @@ final class Battleground
         GameObject[] doors;
         map.forEachObject((MapObject o) {
             if (auto go = cast(GameObject) o)
-                if (const e = go.spawn.guid in context.data.gameObjectBattleEvents)
+                if (const e = go.spawn.guid in env.worldData.gameObjectBattleEvents)
                     if ((*e)[0] == eventDoors)
                         doors ~= go;
         });
@@ -1399,7 +1403,7 @@ final class Battleground
         import std.algorithm.searching : canFind;
         import std.array : replace;
 
-        const text = id in context.data.serverStrings;
+        const text = id in env.worldData.serverStrings;
         if (text is null)
             return;
         const formatted = formatServerString(*text, args);
@@ -1506,7 +1510,7 @@ private:
     {
         import dmangos.world.character : Character;
 
-        const now = (context.clock() - made).total!"msecs" / spiritHealInterval.total!"msecs";
+        const now = (env.now() - made).total!"msecs" / spiritHealInterval.total!"msecs";
         if (now == pulses)
             return; // no pulse since the last tick
         pulses = now;
@@ -1545,9 +1549,9 @@ private:
         map.forEachObject((MapObject o) {
             const(ubyte[2])* e;
             if (auto c = cast(Creature) o)
-                e = c.spawnId in context.data.creatureBattleEvents;
+                e = c.spawnId in env.worldData.creatureBattleEvents;
             else if (auto go = cast(GameObject) o)
-                e = go.spawn.guid in context.data.gameObjectBattleEvents;
+                e = go.spawn.guid in env.worldData.gameObjectBattleEvents;
             if (e !is null && *e == pair)
                 found ~= o;
         });
@@ -1590,7 +1594,7 @@ private:
         import std.conv : to;
 
         const t = template_;
-        if (t is null || testing || !context.config.battlegroundPrematureFinish)
+        if (t is null || testing || !env.settings.battlegroundPrematureFinish)
             return;
         const short_ = count(0) < t.minPerTeam || count(1) < t.minPerTeam;
         if (!short_)
@@ -1601,7 +1605,7 @@ private:
         if (!prematureCounting)
         {
             prematureCounting = true;
-            prematureLeft = context.config.battlegroundPrematureFinish.seconds;
+            prematureLeft = env.settings.battlegroundPrematureFinish.seconds;
             lastWarning = uint.max;
         }
         prematureLeft -= elapsed;
@@ -1669,7 +1673,7 @@ private:
         asking = true;
         context.services.call!(BattlegroundQueueHost.invited)(BattlegroundInstance(instance), (BattlegroundInvited r) {
             asking = false;
-            emptySince = context.clock();
+            emptySince = env.now();
             if (r.count == 0 && members.length == 0)
                 context.battlegrounds.closed(this);
         });

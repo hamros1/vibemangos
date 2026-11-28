@@ -138,10 +138,14 @@ bool inLinkRange(float sx, float sy, float mx, float my, uint range) pure nothro
  */
 final class Linking
 {
+    import dmangos.world.worldenvironment : WorldEnvironment;
+    private WorldEnvironment env; /// what it runs on (docs/ARCHITECTURE.md, "Dependencies")
+
     private WorldContext world;
 
     this(WorldContext world)
     {
+        this.env = world;
         this.world = world;
     }
 
@@ -149,7 +153,7 @@ final class Linking
     package Creature[] slavesOf(Map m, Creature master, out const(CreatureLink)*[] links)
     {
         Creature[] found;
-        const links_ = world.data.creatureLinks;
+        const links_ = env.worldData.creatureLinks;
         foreach (guid; links_.slavesOfGuid.get(master.spawnId, null))
             if (const spawn = world.creatureSpawnOf(guid))
                 if (auto c = cast(Creature) m.findObject(makeGuid(HighGuid.unit, spawn.entry, guid)))
@@ -177,7 +181,7 @@ final class Linking
     /// The master of `slave` on `m`, if it is here, and the link.
     package Creature masterOf(Map m, Creature slave, out const(CreatureLink)* link)
     {
-        link = world.data.creatureLinks.linkOf(slave.spawnId, slave.template_.entry, m.id);
+        link = env.worldData.creatureLinks.linkOf(slave.spawnId, slave.template_.entry, m.id);
         if (link is null)
             return null;
         if (link.masterGuid)
@@ -196,7 +200,7 @@ final class Linking
     /// `source` was attacked by `enemy` or evades: its linked creatures follow (see the module).
     package void linkedEvent(Map m, Creature source, LinkEvent event, ulong enemy)
     {
-        if (!world.data.creatureLinks.involves(source.spawnId, source.template_.entry))
+        if (!env.worldData.creatureLinks.involves(source.spawnId, source.template_.entry))
             return;
         const(CreatureLink)*[] links;
         auto slaves = slavesOf(m, source, links);
@@ -255,8 +259,8 @@ final class Linking
     /// The slaves (by spawn) of `master` linked with `flag` whose corpses are already gone come back too.
     package void respawnLinkedSpawns(Map m, Creature master, LinkFlag flag)
     {
-        foreach (guid; world.data.creatureLinks.slavesOfGuid.get(master.spawnId, null))
-            if (const l = guid in world.data.creatureLinks.bySlaveGuid)
+        foreach (guid; env.worldData.creatureLinks.slavesOfGuid.get(master.spawnId, null))
+            if (const l = guid in env.worldData.creatureLinks.bySlaveGuid)
                 if (l.flags & flag)
                     if (const spawn = world.creatureSpawnOf(guid))
                         if (m.findObject(makeGuid(HighGuid.unit, spawn.entry, guid)) is null)
@@ -276,7 +280,7 @@ final class Linking
     /// `master` has respawned: its dead slaves linked so come back with it, and those linked so go.
     package void linkedRespawn(Map m, Creature master)
     {
-        if (!world.data.creatureLinks.involves(master.spawnId, master.template_.entry))
+        if (!env.worldData.creatureLinks.involves(master.spawnId, master.template_.entry))
             return;
         const(CreatureLink)*[] links;
         foreach (i, slave; slavesOf(m, master, links))
@@ -301,7 +305,7 @@ final class Linking
     /// `master` dies: its slaves that die or go with it do.
     package void linkedDeath(Map m, Creature master)
     {
-        if (!world.data.creatureLinks.involves(master.spawnId, master.template_.entry))
+        if (!env.worldData.creatureLinks.involves(master.spawnId, master.template_.entry))
             return;
         const(CreatureLink)*[] links;
         foreach (i, slave; slavesOf(m, master, links))
@@ -327,7 +331,7 @@ final class Linking
     /// A spawned creature of a pack waits to be linked (once its cell holds it).
     package void queueLinked(uint mapId, uint instance, Creature c)
     {
-        if (!world.data.creatureLinks.involves(c.spawnId, c.template_.entry) && c.spawnId !in world.data.formationSlots)
+        if (!env.worldData.creatureLinks.involves(c.spawnId, c.template_.entry) && c.spawnId !in env.worldData.formationSlots)
             return;
         linkSpawned ~= c;
         linkSpawnedOn ~= instance ? world.map(mapId, instance) : world.map(mapId);
@@ -351,7 +355,7 @@ final class Linking
             auto m = maps_[i];
             if (!c.alive || m.findObject(c.guid) !is c)
                 continue;
-            if (const slot = c.spawnId in world.data.formationSlots)
+            if (const slot = c.spawnId in env.worldData.formationSlots)
             {
                 arrangeFormation(m, (*slot)[0]);
                 continue;
@@ -383,7 +387,7 @@ final class Linking
         if (formationMembers is null)
         {
             uint[2][][uint] bySlot;
-            foreach (guid, gs; world.data.formationSlots)
+            foreach (guid, gs; env.worldData.formationSlots)
                 bySlot[gs[0]] ~= [gs[1], guid];
             foreach (g, list; bySlot)
             {
@@ -392,7 +396,7 @@ final class Linking
                     formationMembers[g] ~= e[1];
             }
         }
-        const f = group in world.data.formations;
+        const f = group in env.worldData.formations;
         if (f is null)
             return;
         Creature find(uint guid)
@@ -408,7 +412,7 @@ final class Linking
         if (leader is null || !leader.alive)
             return;
         if (f.pathId && cast(WaypointMovement) leader.generator is null && (leader.ai is null || !leader.ai.inCombat))
-            if (const path = world.data.waypoints.path(f.pathId))
+            if (const path = env.worldData.waypoints.path(f.pathId))
             {
                 leader.generator = new WaypointMovement(path, f.movementType == 4, f.pathId, true);
                 m.wake(leader.guid);
@@ -443,7 +447,7 @@ final class Linking
         if (auto f = cast(FollowMovement) slave.generator)
             if (f.leader == master.guid)
                 return;
-        if (const link = slave.spawnId in world.data.creatureLinks.bySlaveGuid)
+        if (const link = slave.spawnId in env.worldData.creatureLinks.bySlaveGuid)
             if (link.hasOffset && link.masterGuid == master.spawnId)
             {
                 slave.generator = new FollowMovement(master.guid, link.distance, link.angle);

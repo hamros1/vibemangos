@@ -14,10 +14,14 @@ import dmangos.world.context : WorldContext;
 /// See the module documentation.
 final class SpawnEditor
 {
+    import dmangos.world.worldenvironment : WorldEnvironment;
+    private WorldEnvironment env; /// what it runs on (docs/ARCHITECTURE.md, "Dependencies")
+
     private WorldContext world;
 
     this(WorldContext world)
     {
+        this.env = world;
         this.world = world;
     }
 
@@ -32,12 +36,12 @@ final class SpawnEditor
         import dmangos.log : warning;
         import dmangos.mysql : DatabaseException;
 
-        if (!world.canWrite() || entry !in world.data.creatureTemplates)
+        if (!world.canWrite() || entry !in env.worldData.creatureTemplates)
             return null;
         CreatureSpawn spawn = {entry: entry, map: map.id, x: at.x, y: at.y, z: at.z,
             orientation: at.orientation, respawnSeconds: 120, respawnSecondsMax: 120};
         try
-            spawn.guid = world.database.createCreatureSpawn(spawn);
+            spawn.guid = env.worldDatabase.createCreatureSpawn(spawn);
         catch (DatabaseException error)
         {
             warning!"could not save the new creature spawn %s: %s"(entry, error.msg);
@@ -48,7 +52,7 @@ final class SpawnEditor
         // Load the other spawns first so addObject installs and returns this creature.
         map.loadCell(cellKeyAt(spawn.x, spawn.y));
         const index = registerCreatureSpawn(spawn);
-        auto creature = world.makeCreature(&world.data.creatureSpawns[index]);
+        auto creature = world.makeCreature(&env.worldData.creatureSpawns[index]);
         if (creature is null)
             return null;
         creature.instanceId = map.instanceId;
@@ -58,9 +62,9 @@ final class SpawnEditor
 
     package size_t registerCreatureSpawn(const ref CreatureSpawn spawn)
     {
-        const index = world.data.creatureSpawns.length;
-        world.data.creatureSpawns ~= spawn;
-        world.data.creatureCells.require(spawn.map, null).require(cellKeyAt(spawn.x, spawn.y), null) ~= index;
+        const index = env.worldData.creatureSpawns.length;
+        env.worldData.creatureSpawns ~= spawn;
+        env.worldData.creatureCells.require(spawn.map, null).require(cellKeyAt(spawn.x, spawn.y), null) ~= index;
         world.spawnIndex[spawn.guid] = index;
         return index;
     }
@@ -77,10 +81,10 @@ final class SpawnEditor
         world.indexSpawns();
         if (s.guid in world.spawnIndex && !eraseSavedSpawn(s.guid, false))
             return false;
-        if (auto cells = s.map in world.data.creatureCells)
+        if (auto cells = s.map in env.worldData.creatureCells)
             if (auto list = cellKeyAt(s.x, s.y) in *cells)
                 foreach (i, index; *list)
-                    if (world.data.creatureSpawns[index].guid == s.guid)
+                    if (env.worldData.creatureSpawns[index].guid == s.guid)
                     {
                         *list = (*list).remove(i);
                         break;
@@ -98,14 +102,14 @@ final class SpawnEditor
         import dmangos.log : warning;
         import dmangos.mysql : DatabaseException;
 
-        if (!world.canWrite() || entry !in world.data.gameObjectTemplates)
+        if (!world.canWrite() || entry !in env.worldData.gameObjectTemplates)
             return null;
         GameObjectSpawn spawn = {entry: entry, map: map.id, x: at.x, y: at.y, z: at.z,
             orientation: at.orientation, rotation: [0, 0, sin(at.orientation / 2), cos(at.orientation / 2)]};
         if (save)
         {
             try
-                spawn.guid = world.database.createGameObjectSpawn(spawn);
+                spawn.guid = env.worldDatabase.createGameObjectSpawn(spawn);
             catch (DatabaseException error)
             {
                 warning!"could not save the new game object spawn %s: %s"(entry, error.msg);
@@ -121,7 +125,7 @@ final class SpawnEditor
         }
         map.loadCell(cellKeyAt(spawn.x, spawn.y));
         const index = registerGameObjectSpawn(spawn);
-        auto go = world.makeGameObject(world.data.gameObjectSpawns[index]);
+        auto go = world.makeGameObject(env.worldData.gameObjectSpawns[index]);
         go.instanceId = map.instanceId;
         if (go.type == GameObjectType.transport)
             world.fleet.refreshElevatorHomes(map);
@@ -131,9 +135,9 @@ final class SpawnEditor
 
     package size_t registerGameObjectSpawn(const ref GameObjectSpawn spawn)
     {
-        const index = world.data.gameObjectSpawns.length;
-        world.data.gameObjectSpawns ~= spawn;
-        world.data.gameObjectCells.require(spawn.map, null).require(cellKeyAt(spawn.x, spawn.y), null) ~= index;
+        const index = env.worldData.gameObjectSpawns.length;
+        env.worldData.gameObjectSpawns ~= spawn;
+        env.worldData.gameObjectCells.require(spawn.map, null).require(cellKeyAt(spawn.x, spawn.y), null) ~= index;
         world.gameObjectSpawnIndex[spawn.guid] = index;
         return index;
     }
@@ -159,7 +163,7 @@ final class SpawnEditor
         if (changed.guid !in unsavedGameObjectSpawns)
             try
             {
-                if (!world.database.updateGameObjectPlacement(changed))
+                if (!env.worldDatabase.updateGameObjectPlacement(changed))
                     return null;
             }
             catch (DatabaseException error)
@@ -171,7 +175,7 @@ final class SpawnEditor
             map.loadCell(home);
         replaceGameObjectSpawn(*at, changed);
         map.removeObject(go.guid);
-        auto made = world.makeGameObject(world.data.gameObjectSpawns[*at]);
+        auto made = world.makeGameObject(env.worldData.gameObjectSpawns[*at]);
         made.instanceId = map.instanceId;
         if (made.type == GameObjectType.transport)
             world.fleet.refreshElevatorHomes(map);
@@ -184,11 +188,11 @@ final class SpawnEditor
     {
         import std.algorithm.mutation : remove;
 
-        const old = world.data.gameObjectSpawns[at];
+        const old = env.worldData.gameObjectSpawns[at];
         const oldCell = cellKeyAt(old.x, old.y), newCell = cellKeyAt(changed.x, changed.y);
         if (old.map != changed.map || oldCell != newCell)
         {
-            if (auto cells = old.map in world.data.gameObjectCells)
+            if (auto cells = old.map in env.worldData.gameObjectCells)
                 if (auto list = oldCell in *cells)
                     foreach (i, index; *list)
                         if (index == at)
@@ -196,9 +200,9 @@ final class SpawnEditor
                             *list = (*list).remove(i);
                             break;
                         }
-            world.data.gameObjectCells.require(changed.map, null).require(newCell, null) ~= at;
+            env.worldData.gameObjectCells.require(changed.map, null).require(newCell, null) ~= at;
         }
-        world.data.gameObjectSpawns[at] = changed;
+        env.worldData.gameObjectSpawns[at] = changed;
     }
 
     /// The game object's spawn deleted: gone from the map, the world data's cell and the database.
@@ -213,10 +217,10 @@ final class SpawnEditor
         world.indexSpawns();
         if (s.guid in world.gameObjectSpawnIndex && s.guid !in unsavedGameObjectSpawns && !eraseSavedSpawn(s.guid, true))
             return false;
-        if (auto cells = s.map in world.data.gameObjectCells)
+        if (auto cells = s.map in env.worldData.gameObjectCells)
             if (auto list = cellKeyAt(s.x, s.y) in *cells)
                 foreach (i, index; *list)
-                    if (world.data.gameObjectSpawns[index].guid == s.guid)
+                    if (env.worldData.gameObjectSpawns[index].guid == s.guid)
                     {
                         *list = (*list).remove(i);
                         break;
@@ -236,7 +240,7 @@ final class SpawnEditor
         import dmangos.mysql : DatabaseException;
 
         try
-            return world.database.eraseSavedSpawn(guid, gameObject);
+            return env.worldDatabase.eraseSavedSpawn(guid, gameObject);
         catch (DatabaseException error)
         {
             warning!"could not delete world spawn %s: %s"(guid, error.msg);

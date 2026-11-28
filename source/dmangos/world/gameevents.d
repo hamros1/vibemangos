@@ -85,10 +85,14 @@ struct GameEvent
  */
 final class EventCalendar
 {
+    import dmangos.world.worldenvironment : WorldEnvironment;
+    private WorldEnvironment env; /// what it runs on (docs/ARCHITECTURE.md, "Dependencies")
+
     private WorldContext world;
 
     this(WorldContext world)
     {
+        this.env = world;
         this.world = world;
     }
 
@@ -105,7 +109,7 @@ final class EventCalendar
         if (world.invasionHere.invasionLayout !is null)
             if (const site = guid in world.invasionHere.invasionLayout.creatures)
                 if (!site.present(world.invasionHere.invasion)) return false;
-        if (const e = guid in world.data.creatureGameEvents)
+        if (const e = guid in env.worldData.creatureGameEvents)
             return gameEvents.spawnIn(*e);
         return true;
     }
@@ -123,7 +127,7 @@ final class EventCalendar
             return world.warEffortHere.warEffort.pileUp(guid);
         if (WorldPvp.follows(guid))
             return world.worldPvp.state.spawnUp(guid);
-        if (const e = guid in world.data.gameObjectGameEvents)
+        if (const e = guid in env.worldData.gameObjectGameEvents)
             return gameEvents.spawnIn(*e);
         return true;
     }
@@ -144,18 +148,18 @@ final class EventCalendar
             return;
         gameEventsChecked = now;
         // Yearly and Easter dates move to the new year once it comes.
-        const day = world.unixTime / 86_400;
+        const day = env.unixTime / 86_400;
         if (day != scheduledDay)
         {
             scheduledDay = day;
-            foreach (e; world.data.gameEvents)
+            foreach (e; env.worldData.gameEvents)
             {
-                scheduleFor(e, world.unixTime);
+                scheduleFor(e, env.unixTime);
                 gameEvents.events[e.id] = e;
             }
         }
         ushort[] started, stopped;
-        gameEvents.update(world.unixTime, started, stopped);
+        gameEvents.update(env.unixTime, started, stopped);
         foreach (id; started)
             info!"game event %s (%s) starts"(id, gameEvents.events[id].description);
         foreach (id; stopped)
@@ -179,7 +183,7 @@ final class EventCalendar
         if (!eventStatusRead)
         {
             eventStatusRead = true;
-            foreach (id; world.database.gameEventStatus())
+            foreach (id; env.worldDatabase.gameEventStatus())
                 eventsOnBefore[id] = true;
         }
         foreach (id, ref e; gameEvents.events)
@@ -192,9 +196,9 @@ final class EventCalendar
                 eventsOnBefore[id] = true;
             else
                 eventsOnBefore.remove(id);
-            world.database.setGameEventStatus(id, on);
-            foreach (ref m; world.data.gameEventMails.get(on ? cast(short) id : cast(short)(-cast(int) id), null))
-                foreach (guid; world.database.charactersFor(m.raceMask, m.quest))
+            env.worldDatabase.setGameEventStatus(id, on);
+            foreach (ref m; env.worldData.gameEventMails.get(on ? cast(short) id : cast(short)(-cast(int) id), null))
+                foreach (guid; env.worldDatabase.charactersFor(m.raceMask, m.quest))
                     world.templateLetter(m.mailTemplate, m.sender, guid);
         }
     }
@@ -215,7 +219,7 @@ final class EventCalendar
                     if (!creatureInEvents(c.spawnId) || (world.invasionHere.invasionLayout !is null && c.summon.type != TempSpawnType.none
                         && !world.invasionHere.invasionLayout.actorPresent(c.template_.entry, c.spawn, world.invasionHere.invasion)))
                         gone ~= c.guid;
-                    else if (c.spawnId in world.data.eventCreatures && !c.petOwner && c.summon.type == TempSpawnType.none
+                    else if (c.spawnId in env.worldData.eventCreatures && !c.petOwner && c.summon.type == TempSpawnType.none
                             && c.alive && (c.ai is null || !c.ai.inCombat) && world.eventShapeOf(c.spawnId) != c.eventShape)
                         if (const spawn = world.creatureSpawnOf(c.spawnId))
                         {
@@ -240,13 +244,13 @@ final class EventCalendar
             // Those to come, in loaded cells.
             bool[ulong] present;
             m.forEachObject((MapObject o) { present[o.guid] = true; });
-            if (auto cells = m.id in world.data.creatureCells)
+            if (auto cells = m.id in env.worldData.creatureCells)
                 foreach (key, indexes; *cells)
                     if (m.cellLoaded(key))
                         foreach (index; indexes)
                         {
-                            const spawn = &world.data.creatureSpawns[index];
-                            if (spawn.guid !in world.data.creatureGameEvents || !creatureInEvents(spawn.guid)
+                            const spawn = &env.worldData.creatureSpawns[index];
+                            if (spawn.guid !in env.worldData.creatureGameEvents || !creatureInEvents(spawn.guid)
                                     || !world.dungeons.groupSpawnAllowed(m, 0, spawn.guid) || !world.upInPool(PoolMember.Kind.creature, spawn.guid))
                                 continue;
                             if (world.deadCreatures.awaitingRespawn(spawn.guid) || world.loans.creatureOnLoan(spawn.guid))
@@ -257,12 +261,12 @@ final class EventCalendar
                             c.instanceId = m.instanceId;
                             m.addObject(c);
                         }
-            if (auto cells = m.id in world.data.gameObjectCells)
+            if (auto cells = m.id in env.worldData.gameObjectCells)
                 foreach (key, indexes; *cells)
                     if (m.cellLoaded(key))
                         foreach (index; indexes)
                         {
-                            const spawn = &world.data.gameObjectSpawns[index];
+                            const spawn = &env.worldData.gameObjectSpawns[index];
                             if (!eventObject(spawn.guid) || !gameObjectInEvents(spawn.guid)
                                 || (spawn.respawnSeconds < 0 && !eventActivatesObject(spawn.guid))
                                 || !world.upInPool(PoolMember.Kind.gameObject, spawn.guid))
@@ -285,7 +289,7 @@ final class EventCalendar
     {
         import dmangos.world.wareffort : isSupplyPile;
 
-        return (guid in world.data.gameObjectGameEvents) !is null || isSupplyPile(guid) || WorldPvp.follows(guid);
+        return (guid in env.worldData.gameObjectGameEvents) !is null || isSupplyPile(guid) || WorldPvp.follows(guid);
     }
 }
 

@@ -25,10 +25,14 @@ import dmangos.world.context : WorldContext;
 /// See the module documentation.
 final class Dungeons
 {
+    import dmangos.world.worldenvironment : WorldEnvironment;
+    private WorldEnvironment env; /// what it runs on (docs/ARCHITECTURE.md, "Dependencies")
+
     private WorldContext world;
 
     this(WorldContext world)
     {
+        this.env = world;
         this.world = world;
     }
 
@@ -62,7 +66,7 @@ final class Dungeons
      */
     bool instanceable(uint mapId)
     {
-        const entry = world.client.maps.lookup(mapId);
+        const entry = env.clientData.maps.lookup(mapId);
         return entry !is null && (entry.isDungeon || entry.isBattleground);
     }
 
@@ -73,14 +77,14 @@ final class Dungeons
     ushort dungeonHost(uint mapId)
     {
         if (world.regionOwnerAround is null)
-            return world.nodeId;
+            return env.node;
         return world.regionOwnerAround(mapId, Position(0, 0, 0), 0);
     }
 
     /// Whether this node hosts dungeon `mapId`'s copies: it decides which one a player goes into.
     bool hostsDungeon(uint mapId)
     {
-        return world.regionOwnerAround is null || dungeonHost(mapId) == world.nodeId;
+        return world.regionOwnerAround is null || dungeonHost(mapId) == env.node;
     }
 
     /**
@@ -98,9 +102,9 @@ final class Dungeons
             return 0;
         // A battleground's copy is the one the queue sent the player to.
         if (battlegroundOfMap(mapId))
-            return world.database.loadBattlegroundData(cast(uint) player).instance;
+            return env.worldDatabase.loadBattlegroundData(cast(uint) player).instance;
         auto group = world.groups.of(player);
-        const raid = world.client.maps.lookup(mapId).isRaid;
+        const raid = env.clientData.maps.lookup(mapId).isRaid;
         uint chosen = boundInstance(player, mapId);
         const fresh = chosen == 0;
         if (fresh)
@@ -117,19 +121,19 @@ final class Dungeons
         if (fresh)
         {
             const resetAt = raid ? raidResetAt(mapId) : 0;
-            instances[chosen] = InstanceState(mapId, resetAt, world.unixTime);
-            world.database.saveInstance(chosen, mapId, resetAt);
+            instances[chosen] = InstanceState(mapId, resetAt, env.unixTime);
+            env.worldDatabase.saveInstance(chosen, mapId, resetAt);
             info!"instance %s of map %s made"(chosen, mapId);
         }
         if (playerBinds.get(player, null).get(mapId, 0) != chosen)
         {
             playerBinds.require(player, null)[mapId] = chosen;
-            world.database.saveInstanceBind(false, cast(uint) player, chosen, raid);
+            env.worldDatabase.saveInstanceBind(false, cast(uint) player, chosen, raid);
         }
         if (group !is null && groupBinds.get(group.leader, null).get(mapId, 0) !in instances)
         {
             groupBinds.require(group.leader, null)[mapId] = chosen;
-            world.database.saveInstanceBind(true, cast(uint) group.leader, chosen, raid);
+            env.worldDatabase.saveInstanceBind(true, cast(uint) group.leader, chosen, raid);
         }
         return chosen;
     }
@@ -138,7 +142,7 @@ final class Dungeons
     /// group's, its own; 0 if a new one would be made.
     uint boundInstance(ulong player, uint mapId)
     {
-        const raid = world.client.maps.lookup(mapId).isRaid;
+        const raid = env.clientData.maps.lookup(mapId).isRaid;
         auto group = world.groups.of(player);
         if (raid)
             if (auto bound = mapId in playerBinds.get(player, null))
@@ -167,7 +171,7 @@ final class Dungeons
             return abortNotFound;
         const instance = toInstance != uint.max ? toInstance : boundInstance(player, mapId);
         if (instance && !gameMaster)
-            if (const most = mapId in world.data.instanceMaxPlayers)
+            if (const most = mapId in env.worldData.instanceMaxPlayers)
                 if (auto there = world.existingMap(mapId, instance))
                     if (there.population >= *most)
                         return abortMaxPlayers;
@@ -176,12 +180,12 @@ final class Dungeons
 
     bool instanceLimitReached(uint account, uint instance)
     {
-        return world.database.instanceLimitReached(account, instance, world.unixTime);
+        return env.worldDatabase.instanceLimitReached(account, instance, env.unixTime);
     }
 
     bool enteredInstance(uint account, uint instance)
     {
-        return world.database.admitInstance(account, instance, world.unixTime);
+        return env.worldDatabase.admitInstance(account, instance, env.unixTime);
     }
 
     /// Asks the node hosting a dungeon whether a player may go in (`dungeonEntryProblem` there); null standalone.
@@ -197,7 +201,7 @@ final class Dungeons
         if (!instance || instance !in instances || mapId in playerBinds.get(player, null) || battlegroundOfMap(mapId))
             return;
         playerBinds.require(player, null)[mapId] = instance;
-        world.database.saveInstanceBind(false, cast(uint) player, instance, instances[instance].resetAt != 0);
+        env.worldDatabase.saveInstanceBind(false, cast(uint) player, instance, instances[instance].resetAt != 0);
     }
 
     /**
@@ -206,7 +210,7 @@ final class Dungeons
      */
     bool lockedOutOfGroupRaid(ulong player, uint mapId)
     {
-        const entry = world.client.maps.lookup(mapId);
+        const entry = env.clientData.maps.lookup(mapId);
         if (entry is null || !entry.isRaid || !instanceable(mapId))
             return false;
         auto group = world.groups.of(player);
@@ -229,15 +233,15 @@ final class Dungeons
         if (!raidResetsRead)
         {
             raidResetsRead = true;
-            raidResets_ = world.database.loadRaidResets();
+            raidResets_ = env.worldDatabase.loadRaidResets();
         }
-        const now = world.unixTime;
+        const now = env.unixTime;
         auto t = raidResets_.get(mapId, 0);
         if (t > now)
             return t;
-        const t2 = nextRaidReset(t, now, raidResetDays(mapId), world.config.instanceResetTimeHour);
+        const t2 = nextRaidReset(t, now, raidResetDays(mapId), env.settings.instanceResetTimeHour);
         raidResets_[mapId] = t2;
-        world.database.saveRaidReset(mapId, t2);
+        env.worldDatabase.saveRaidReset(mapId, t2);
         return t2;
     }
 
@@ -289,14 +293,14 @@ final class Dungeons
         import std.algorithm.comparison : max;
         import dmangos.cluster.ownership : IdKind;
 
-        const saved = world.database.loadInstances();
+        const saved = env.worldDatabase.loadInstances();
         foreach (r; saved.instances)
             if (which(r.map))
             {
-                instances[r.id] = InstanceState(r.map, r.resetTime, world.unixTime);
+                instances[r.id] = InstanceState(r.map, r.resetTime, env.unixTime);
                 instances[r.id].data = r.data;
                 world.raise(IdKind.instance, r.id + 1);
-                if (!world.config.cluster.enabled) // its saved actors keep their GUIDs: the next summons count from above
+                if (!env.settings.cluster.enabled) // its saved actors keep their GUIDs: the next summons count from above
                 {
                     const highest = InstanceScript.highestSavedSummon(r.data);
                     if (highest >= temporaryCounterStart)
@@ -321,7 +325,7 @@ final class Dungeons
                     else
                     {
                         state.dead[r.spawnGuid] = true;
-                        if (!world.config.cluster.enabled && r.spawnGuid >= temporaryCounterStart)
+                        if (!env.settings.cluster.enabled && r.spawnGuid >= temporaryCounterStart)
                             world.summonsMade = max(world.summonsMade, r.spawnGuid - temporaryCounterStart);
                         if (const spawn = world.creatureSpawnOf(r.spawnGuid))
                             if (world.deadCreatures.moltenCoreTrash(*spawn) && r.until > 0 && (!state.resetAt || r.until < state.resetAt))
@@ -334,7 +338,7 @@ final class Dungeons
                     state.chests[chest.spawn] = chest;
         foreach (corpse; saved.corpses)
             if (auto state = corpse.instance in instances)
-                if (which(state.mapId) && corpse.expiresAt > world.unixTime && corpse.spawn in state.dead)
+                if (which(state.mapId) && corpse.expiresAt > env.unixTime && corpse.spawn in state.dead)
                     state.corpses[corpse.spawn] = corpse;
     }
 
@@ -413,7 +417,7 @@ final class Dungeons
                 ByteWriter match;
                 if (auto copy = world.battlegrounds.find(id))
                 {
-                    auto state = BattlegroundState(world.clock(), writer: &match);
+                    auto state = BattlegroundState(env.now(), writer: &match);
                     copy.transferState(state);
                     auto stored = instances.get(id, InstanceState.init);
                     state.transfer(stored.dead, stored.usedUp);
@@ -447,7 +451,7 @@ final class Dungeons
             return world.migrants.saveMigratingObject(object, false);
         });
         ByteWriter w, match;
-        auto state = BattlegroundState(world.clock(), writer: &match);
+        auto state = BattlegroundState(env.now(), writer: &match);
         copy.transferState(state, durableSnapshot: true);
         copy.transferPause(state);
         w.put(cast(uint) match.length);
@@ -469,11 +473,11 @@ final class Dungeons
         auto r = ByteReader(bytes);
         auto match = ByteReader(r.readBytes(r.read!uint));
         const bundle = r.readBytes(r.read!uint);
-        auto stored = InstanceState(mapId, 0, world.unixTime);
-        auto state = BattlegroundState(world.clock(), reader: &r);
+        auto stored = InstanceState(mapId, 0, env.unixTime);
+        auto state = BattlegroundState(env.now(), reader: &r);
         state.transfer(stored.dead, stored.usedUp);
         auto copy = world.battlegrounds.restore(id, battlegroundOfMap(mapId), match, formatVersion);
-        auto matchState = BattlegroundState(world.clock(), reader: &match);
+        auto matchState = BattlegroundState(env.now(), reader: &match);
         copy.transferPause(matchState);
         instances[id] = stored;
         restoreDungeonCopy(mapId, id, bundle);
@@ -504,8 +508,8 @@ final class Dungeons
                     continue;
                 auto reader = ByteReader(match);
                 auto copy = world.battlegrounds.restore(id, bg, reader);
-                auto stored = InstanceState(mapId, 0, world.unixTime);
-                auto state = BattlegroundState(world.clock(), reader: &reader);
+                auto stored = InstanceState(mapId, 0, env.unixTime);
+                auto state = BattlegroundState(env.now(), reader: &reader);
                 state.transfer(stored.dead, stored.usedUp);
                 copy.transferPause(state);
                 instances[id] = stored;
@@ -631,7 +635,7 @@ final class Dungeons
         if (auto state = instance in instances)
             foreach (guid; state.dead.byKey)
                 if (const idx = guid in world.spawnIndex)
-                    if (world.data.creatureSpawns[*idx].entry == entry)
+                    if (env.worldData.creatureSpawns[*idx].entry == entry)
                         return true;
         return false;
     }
@@ -642,7 +646,7 @@ final class Dungeons
             foreach (guid; state.dead.keys)
                 if (const idx = guid in world.spawnIndex)
                 {
-                    const spawn = &world.data.creatureSpawns[*idx];
+                    const spawn = &env.worldData.creatureSpawns[*idx];
                     if (spawn.entry == entry)
                         world.respawnInCopy(map, spawn, cast(Creature) map.findObject(makeGuid(HighGuid.unit, entry, guid)));
                 }
@@ -656,7 +660,7 @@ final class Dungeons
 
     package bool groupSpawnAllowed(Map where, uint type, uint guid)
     {
-        if (const gate = guid in world.data.spawnConditions[type])
+        if (const gate = guid in env.worldData.spawnConditions[type])
             return where !is null && world.mapConditionMet(where, gate.condition)
                 && (!gate.expression || world.worldStateExpressionMet(where, gate.expression));
         return true;
@@ -667,13 +671,13 @@ final class Dungeons
     {
         void refresh(Map where)
         {
-            const selected = where.id in world.data.conditionalSpawns;
+            const selected = where.id in env.worldData.conditionalSpawns;
             if (selected is null)
                 return;
             const instance = where.instanceId;
             foreach (index; selected.creatures)
             {
-                const spawn = &world.data.creatureSpawns[index];
+                const spawn = &env.worldData.creatureSpawns[index];
                 const home = cellKeyAt(spawn.x, spawn.y);
                 if (!where.cellLoaded(home))
                     continue;
@@ -698,7 +702,7 @@ final class Dungeons
             }
             foreach (index; selected.objects)
             {
-                const ref spawn = world.data.gameObjectSpawns[index];
+                const ref spawn = env.worldData.gameObjectSpawns[index];
                 if (!where.cellLoaded(cellKeyAt(spawn.x, spawn.y)))
                     continue;
                 const guid = makeGuid(HighGuid.gameObject, spawn.entry, spawn.guid);
@@ -741,36 +745,36 @@ final class Dungeons
         // A battleground's copy: only the spawns of its events now.
         auto copy = battlegroundOfMap(mapId) ? world.battlegrounds.find(instance) : null;
         MapObject[] spawned;
-        if (auto cells = mapId in world.data.creatureCells)
+        if (auto cells = mapId in env.worldData.creatureCells)
             foreach (index; (*cells).get(cell, null))
             {
-                if (state !is null && world.data.creatureSpawns[index].guid in state.dead)
+                if (state !is null && env.worldData.creatureSpawns[index].guid in state.dead)
                     continue;
                 if (const tracking = instance in world.recovery.dungeonFights)
-                    if (const fight = world.data.creatureSpawns[index].guid in *tracking)
+                    if (const fight = env.worldData.creatureSpawns[index].guid in *tracking)
                         if (instanceMaps[instance].creatureAt(fight.guid) !is null)
                             continue;
                 if (script !is null && script.restoringEntity(EntityRef(makeGuid(HighGuid.unit,
-                    world.data.creatureSpawns[index].entry, world.data.creatureSpawns[index].guid))))
+                    env.worldData.creatureSpawns[index].entry, env.worldData.creatureSpawns[index].guid))))
                     continue;
-                if (!world.calendar.creatureInEvents(world.data.creatureSpawns[index].guid)
-                        || !groupSpawnAllowed(world.existingMap(mapId, instance), 0, world.data.creatureSpawns[index].guid)
-                        || !world.upInPool(PoolMember.Kind.creature, world.data.creatureSpawns[index].guid))
+                if (!world.calendar.creatureInEvents(env.worldData.creatureSpawns[index].guid)
+                        || !groupSpawnAllowed(world.existingMap(mapId, instance), 0, env.worldData.creatureSpawns[index].guid)
+                        || !world.upInPool(PoolMember.Kind.creature, env.worldData.creatureSpawns[index].guid))
                     continue;
-                if (copy !is null && !copy.spawnAllowed(world.data.creatureSpawns[index].guid in world.data.creatureBattleEvents))
+                if (copy !is null && !copy.spawnAllowed(env.worldData.creatureSpawns[index].guid in env.worldData.creatureBattleEvents))
                     continue;
-                if (world.cantSpawnWhileBossDead(world.data.creatureSpawns[index], state))
+                if (world.cantSpawnWhileBossDead(env.worldData.creatureSpawns[index], state))
                     continue;
-                if (auto creature = world.makeCreature(&world.data.creatureSpawns[index]))
+                if (auto creature = world.makeCreature(&env.worldData.creatureSpawns[index]))
                 {
                     creature.instanceId = instance;
                     spawned ~= creature;
                     world.links.queueLinked(mapId, instance, creature);
                 }
             }
-        if (auto cells = mapId in world.data.gameObjectCells)
+        if (auto cells = mapId in env.worldData.gameObjectCells)
             foreach (index; (*cells).get(cell, null))
-                if (auto go = spawnGameObjectInCopy(mapId, instance, world.data.gameObjectSpawns[index]))
+                if (auto go = spawnGameObjectInCopy(mapId, instance, env.worldData.gameObjectSpawns[index]))
                     spawned ~= go;
         if (script !is null)
         {
@@ -807,7 +811,7 @@ final class Dungeons
         auto copy = battlegroundOfMap(mapId) ? world.battlegrounds.find(instance) : null;
         const available = copy !is null && spawn.battlegroundPowerUp ? copy.powerUpAvailable(spawn.guid)
             : world.upInPool(PoolMember.Kind.gameObject, spawn.guid);
-        const event = spawn.guid in world.data.gameObjectBattleEvents;
+        const event = spawn.guid in env.worldData.gameObjectBattleEvents;
         if (!available || (copy !is null && !copy.spawnAllowed(event)))
             return null;
         auto go = world.makeGameObject(spawn);
@@ -829,7 +833,7 @@ final class Dungeons
         import dmangos.log : info;
 
         uint[] gone, elsewhere;
-        const time = world.unixTime;
+        const time = env.unixTime;
         foreach (id, ref state; instances)
         {
             const m = instanceMaps.get(id, null);
@@ -849,7 +853,7 @@ final class Dungeons
                 state.emptySince = now;
             if (state.resetAt && time >= state.resetAt)
                 gone ~= id; // a raid's reset time: empty (its players were sent out), it goes now
-            else if (now - state.emptySince >= world.config.instanceUnloadDelay.seconds)
+            else if (now - state.emptySince >= env.settings.instanceUnloadDelay.seconds)
             {
                 // A raid copy outlives its emptiness until its reset (only its map goes); a dungeon's resets.
                 if (state.resetAt && time < state.resetAt)
@@ -862,7 +866,7 @@ final class Dungeons
             forgetInstance(id);
         foreach (id; gone)
         {
-            info!"instance %s of map %s reset: empty for %s seconds"(id, instances[id].mapId, world.config.instanceUnloadDelay);
+            info!"instance %s of map %s reset: empty for %s seconds"(id, instances[id].mapId, env.settings.instanceUnloadDelay);
             resetInstance(id);
         }
     }
@@ -889,7 +893,7 @@ final class Dungeons
             return;
         foreach (mapId, id; (*binds).dup)
         {
-            const entry = world.client.maps.lookup(mapId);
+            const entry = env.clientData.maps.lookup(mapId);
             if (entry is null || entry.isRaid || !hostsDungeon(mapId))
                 continue;
             if (auto m = instanceMaps.get(id, null))
@@ -909,7 +913,7 @@ final class Dungeons
     {
         instances.remove(id);
         dropInstanceMap(id);
-        world.database.deleteInstance(id);
+        env.worldDatabase.deleteInstance(id);
         foreach (ref binds; playerBinds)
             foreach (mapId, instance; binds.dup)
                 if (instance == id)
@@ -959,7 +963,7 @@ final class Dungeons
         if (auto binds = player in playerBinds)
             if (auto instance = mapId in *binds)
             {
-                world.database.deleteInstanceBind(cast(uint) player, *instance);
+                env.worldDatabase.deleteInstanceBind(cast(uint) player, *instance);
                 (*binds).remove(mapId);
             }
     }

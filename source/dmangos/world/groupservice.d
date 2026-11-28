@@ -123,6 +123,9 @@ GroupCommand groupCommand(const OnlinePlayer who, GroupOp op, ulong target = 0, 
 /// See the module documentation.
 final class GroupService
 {
+    import dmangos.world.worldenvironment : WorldEnvironment;
+    private WorldEnvironment env; /// what it runs on (docs/ARCHITECTURE.md, "Dependencies")
+
     private WorldContext context;
     /// Who waits at the meeting stones (`dmangos.world.meetingstone`).
     MeetingStoneQueue meetingStones;
@@ -141,6 +144,7 @@ final class GroupService
     ///
     this(WorldContext context)
     {
+        this.env = context;
         this.context = context;
     }
 
@@ -169,8 +173,8 @@ final class GroupService
                 context.groups.restoreInvitation(invite);
             meetingStones = state.stones;
             lastSavedState = saved.dup;
-            const cluster = context.config.cluster;
-            recoveredInvitesUntil = context.clock() + (long(cluster.leaseMs) + cluster.failureTimeoutMs + 2000).msecs;
+            const cluster = env.settings.cluster;
+            recoveredInvitesUntil = env.now() + (long(cluster.leaseMs) + cluster.failureTimeoutMs + 2000).msecs;
         }
         catch (Exception error)
         {
@@ -388,7 +392,7 @@ final class GroupService
         scope (success) checkpoint(false);
         if (recoveredInvitesUntil != MonoTime.init)
         {
-            if (context.clock() < recoveredInvitesUntil)
+            if (env.now() < recoveredInvitesUntil)
                 return; // a gateway may still be restoring its players and their presence
             recoveredInvitesUntil = MonoTime.init;
             foreach (ref invite; context.groups.openInvitations())
@@ -404,7 +408,7 @@ final class GroupService
         sinceMeetingStones = 0;
         if (context.canWrite())
             foreach (group; context.groups.byId)
-                group.updateOfflineLeader(context.unixTime, context.config.offlineGroupLeaderDelay);
+                group.updateOfflineLeader(env.unixTime, env.settings.offlineGroupLeaderDelay);
         if (meetingStones.parties.length == 0 && meetingStones.players.length == 0)
             return;
         auto groups = context.groups;
@@ -477,7 +481,7 @@ private:
     void meetingStoneJoin(const ref GroupCommand c)
     {
         auto groups = context.groups;
-        const team = cast(uint) context.client.teamForRace(c.race);
+        const team = cast(uint) env.clientData.teamForRace(c.race);
         if (auto group = groups.of(c.guid))
         {
             if (!group.isLeader(c.guid))
@@ -607,10 +611,10 @@ private:
             }
             if (recipient == 0 || recipient == c.guid)
                 return result(c, PARTY_OP_INVITE, name, ERR_BAD_PLAYER_NAME_S);
-            if (!c.staff && context.database.isIgnoring(cast(uint) recipient, cast(uint) c.guid))
+            if (!c.staff && env.worldDatabase.isIgnoring(cast(uint) recipient, cast(uint) c.guid))
                 return result(c, PARTY_OP_INVITE, name, ERR_IGNORING_YOU_S);
-            if (!c.staff && !context.config.allowTwoSideInteractionGroup
-                && context.client.teamForRace(c.race) != context.client.teamForRace(recipientRace))
+            if (!c.staff && !env.settings.allowTwoSideInteractionGroup
+                && env.clientData.teamForRace(c.race) != env.clientData.teamForRace(recipientRace))
                 return result(c, PARTY_OP_INVITE, name, ERR_PLAYER_WRONG_FACTION);
 
             auto groups = context.groups;

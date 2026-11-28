@@ -19,10 +19,14 @@ import dmangos.world.context : IdsExhausted, WorldContext;
 /// See the module documentation.
 final class GroupRelay
 {
+    import dmangos.world.worldenvironment : WorldEnvironment;
+    private WorldEnvironment env; /// what it runs on (docs/ARCHITECTURE.md, "Dependencies")
+
     private WorldContext world;
 
     this(WorldContext world)
     {
+        this.env = world;
         this.world = world;
     }
 
@@ -95,10 +99,10 @@ final class GroupRelay
     {
         import dmangos.world.rituals : summonAcceptSeconds;
 
-        const now = world.unixTime;
+        const now = env.unixTime;
         if (!world.canWrite() || !message.sequence || !message.summoner || message.summoner == message.target
             || message.expires <= now || message.expires > now + summonAcceptSeconds + 5
-            || !world.client.isValidMapCoord(message.map, message.x, message.y, message.z)
+            || !env.clientData.isValidMapCoord(message.map, message.x, message.y, message.z)
             || (message.instance && !world.dungeons.instanceable(message.map)))
             return;
         auto group = world.groups.of(message.target);
@@ -114,7 +118,7 @@ final class GroupRelay
             owner = hint.node;
         else if (const presence = world.remotePlayer(message.target))
             owner = presence.node;
-        if (owner && owner != peer && owner != world.nodeId)
+        if (owner && owner != peer && owner != env.node)
         {
             PartySummon onward = message;
             onward.forwarded = peer != 0;
@@ -161,13 +165,13 @@ final class GroupRelay
             return;
         try
         {
-            const earlier = world.database.loadLootAward(key);
+            const earlier = env.worldDatabase.loadLootAward(key);
             if (earlier.decided)
                 return; // the loot owner can read the original result even after both workers change
             const master = message.action == GroupLootRoll.Action.masterAward;
-            auto localLoot = peer == world.nodeId ? lootOnMap(message.map, message.loot) : null;
+            auto localLoot = peer == env.node ? lootOnMap(message.map, message.loot) : null;
             const localDrop = localLoot !is null && localLoot.hasPendingRemoteAward(message);
-            if (peer == world.nodeId && !localDrop)
+            if (peer == env.node && !localDrop)
                 return;
             if (!master && !player.acceptRemoteLootAward(peer, message, localDrop))
                 return;
@@ -186,12 +190,12 @@ final class GroupRelay
             // (this worker crashed, or its lease lapsed, before the write) is this recipient's to store again.
             if (result.inventoryError == InventoryResult.ok)
             {
-                if (earlier.claimed || world.database.claimLootAward(key, world.unixTime))
+                if (earlier.claimed || env.worldDatabase.claimLootAward(key, env.unixTime))
                     result.inventoryError = cast(ubyte) player.storeLootItem(message.item, message.count,
                         message.randomProperty, !master, award: key);
                 else
                 {
-                    const recorded = world.database.loadLootAward(key);
+                    const recorded = env.worldDatabase.loadLootAward(key);
                     if (!recorded.decided)
                         return; // the claim was not written (the lease lapsed): the loot's node asks again
                     result.inventoryError = recorded.error;
@@ -199,11 +203,11 @@ final class GroupRelay
             }
             result.stored = result.inventoryError == InventoryResult.ok;
             if (!result.stored)
-                world.database.saveLootAward(key, result.inventoryError, world.unixTime, 0, 0, null);
+                env.worldDatabase.saveLootAward(key, result.inventoryError, env.unixTime, 0, 0, null);
             if (!world.settleWrites())
                 return; // the loot's node asks again; the token's row answers once the write is in
             // The row, not this worker's view, is the outcome: the item's write is what turned the claim into stored.
-            const outcome = world.database.loadLootAward(key);
+            const outcome = env.worldDatabase.loadLootAward(key);
             if (!outcome.decided)
                 return;
             result.stored = !outcome.error;
@@ -247,7 +251,7 @@ final class GroupRelay
             // The database adds the credits to the live purse, not to its own older copy of the money, and nothing
             // runs between reading the purse and setting it to that sum: unsaved spending is not refunded, and the
             // session and the database hold the same money afterwards.
-            const paid = world.database.redeemLootCoins(guid, player.player.money.amount, world.unixTime);
+            const paid = env.worldDatabase.redeemLootCoins(guid, player.player.money.amount, env.unixTime);
             if (!paid.valid)
                 return;
             retryLootCoinRedemption.remove(guid);
@@ -274,12 +278,12 @@ final class GroupRelay
         nextBattlegroundRewardPoll = now + 1.seconds;
         try
         {
-            foreach (ref reward; world.database.pendingBattlegroundRewards())
+            foreach (ref reward; env.worldDatabase.pendingBattlegroundRewards())
                 if (auto who = world.onlinePlayer(world.playerGuid(reward.player)))
                     if (who.player !is null && !who.transferring)
                         who.payBattlegroundReward(reward);
             // Objectives' rewards during matches, to the players here: those online, and crash-offline ones back.
-            foreach (ref event; world.database.pendingBattlegroundEventRewards())
+            foreach (ref event; env.worldDatabase.pendingBattlegroundEventRewards())
                 if (auto who = world.onlinePlayer(world.playerGuid(event.reward.player)))
                     if (who.player !is null && !who.transferring)
                         who.payBattlegroundEventReward(event);
@@ -301,7 +305,7 @@ final class GroupRelay
         nextLootCoinPoll = now + 1.seconds;
         try
         {
-            foreach (guid; world.database.pendingLootCoinPlayers())
+            foreach (guid; env.worldDatabase.pendingLootCoinPlayers())
                 redeemLootCoinShare(guid);
             foreach (guid; retryLootCoinRedemption.keys)
                 if (world.onlinePlayer(world.playerGuid(guid)) is null)

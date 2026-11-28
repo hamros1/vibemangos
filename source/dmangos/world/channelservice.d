@@ -68,6 +68,9 @@ struct ChannelsHost
 /// See the module documentation.
 final class ChannelService : MemberDirectory
 {
+    import dmangos.world.worldenvironment : WorldEnvironment;
+    private WorldEnvironment env; /// what it runs on (docs/ARCHITECTURE.md, "Dependencies")
+
     /// The channels of each team.
     ChannelManagers channels;
 
@@ -99,6 +102,7 @@ final class ChannelService : MemberDirectory
     ///
     this(WorldContext context, const ClientData client, ChannelSettings settings, const(ubyte)[] state = null)
     {
+        this.env = context;
         this.context = context;
         channels.alliance = new Channels(this, client, settings);
         channels.horde = settings.crossFaction ? channels.alliance : new Channels(this, client, settings);
@@ -175,7 +179,7 @@ final class ChannelService : MemberDirectory
             if (!c.op.among(ChannelOp.say, ChannelOp.forcedSay, ChannelOp.list, ChannelOp.owner, ChannelOp.invite))
                 checkpoint(true);
         auto who = memberFor(c, via);
-        auto set = channels.forTeam(context.client.teamForRace(c.race));
+        auto set = channels.forTeam(env.clientData.teamForRace(c.race));
         Channel named()
         {
             return set.find(c.channel, who);
@@ -264,7 +268,7 @@ final class ChannelService : MemberDirectory
             if (m.node != node)
                 continue;
             if (context.onlinePlayer(m.guid) !is null)
-                m.node = context.nodeId;
+                m.node = env.node;
             else if (auto moved = context.remotePlayer(m.guid))
                 m.node = moved.node;
             else
@@ -272,7 +276,7 @@ final class ChannelService : MemberDirectory
         }
         foreach (m; gone)
         {
-            channels.forTeam(context.client.teamForRace(m.race)).leaveAll(m);
+            channels.forTeam(env.clientData.teamForRace(m.race)).leaveAll(m);
             members.remove(m.guid);
         }
         if (gone.length)
@@ -293,7 +297,7 @@ final class ChannelService : MemberDirectory
         if (auto local = context.onlinePlayer(guid))
         {
             const p = local.character;
-            return new Member(context, guid, p.data.name, p.data.race, false, context.nodeId);
+            return new Member(context, guid, p.data.name, p.data.race, false, env.node);
         }
         if (auto remote = context.remotePlayer(guid))
             return new Member(context, guid, remote.entry.name, remote.entry.race, false, remote.node);
@@ -325,7 +329,7 @@ private:
 
     void forgetIfIdle(Member who)
     {
-        if (channels.forTeam(context.client.teamForRace(who.race)).channelsOf(who.guid).length == 0)
+        if (channels.forTeam(env.clientData.teamForRace(who.race)).channelsOf(who.guid).length == 0)
             members.remove(who.guid);
     }
 }
