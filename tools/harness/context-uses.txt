@@ -19,11 +19,9 @@ world/creature.d 1
 world/creaturecasting.d 28
 world/creatureprocs.d 5
 world/creaturescripting.d 12
-world/crowdcontrol.d 2
 world/death.d 37
 world/duelhandlers.d 11
 world/effecthandlers.d 34
-world/enchanting.d 3
 world/environment.d 17
 world/exploration.d 13
 world/gameobjecthandlers.d 32
@@ -57,16 +55,13 @@ world/itemhandlers.d 23
 world/itemuse.d 5
 world/loothandlers.d 120
 world/main.d 111
-world/mounting.d 2
 world/npchandlers.d 41
 world/objectscripts.d 2
 world/petauras.d 10
 world/pethandlers.d 102
 world/procs.d 5
-world/professions.d 1
 world/pvp.d 9
 world/questhandlers.d 76
-world/reputationhandlers.d 17
 world/rituals.d 35
 world/servicecheckpoint.d 11
 world/session.d 42
@@ -78,7 +73,6 @@ world/spelldamage.d 1
 world/spelleffects.d 23
 world/spellhandlers.d 199
 world/spellsummons.d 16
-world/talenthandlers.d 22
 world/taxihandlers.d 21
 world/teleport.d 46
 world/tradehandlers.d 8

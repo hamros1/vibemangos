@@ -43,12 +43,17 @@ final class Enchanting
     import dmangos.world.character : Character;
     import dmangos.world.session : Handles, WorldState;
 
+    import dmangos.world.worldenvironment : WorldEnvironment;
+
     private Character me;
 
+    private WorldEnvironment env;
+
     ///
-    this(Character me)
+    this(Character me, WorldEnvironment env)
     {
         this.me = me;
+        this.env = env;
     }
 
     import core.time : Duration, msecs, seconds;
@@ -70,7 +75,7 @@ final class Enchanting
     package void enchantItem(ulong itemGuid, uint enchantment, bool temporary, int durationSeconds)
     {
         auto item = me.player.inventory.byGuid(itemGuid);
-        if (item is null || enchantment == 0 || enchantment !in me.context.data.enchantmentEffects)
+        if (item is null || enchantment == 0 || enchantment !in env.worldData.enchantmentEffects)
             return;
         if (temporary)
             keepTemporaryEnchantment(item, enchantment, (durationSeconds > 0 ? durationSeconds : 3600) * 1000);
@@ -92,7 +97,7 @@ final class Enchanting
 
         auto weapon = me.player.inventory.equipped(equipmentSlotMainhand);
         if (weapon is null || weapon.proto is null || weapon.proto.itemClass != 2
-            || !enchantment || enchantment !in me.context.data.enchantmentEffects)
+            || !enchantment || enchantment !in env.worldData.enchantmentEffects)
             return;
         const previous = weapon.enchantment(EnchantmentSlot.temporary);
         if (previous && (previous != enchantment || enchantmentsLeft.get(weapon.fullGuid, Duration.zero) >= ms.msecs))
@@ -191,7 +196,7 @@ final class Enchanting
     /// Crafting with `spell` may raise its profession (see the module documentation).
     package void updateCraftSkill(uint spell)
     {
-        foreach (ability; me.context.client.abilitiesForSpell(spell))
+        foreach (ability; env.clientData.abilitiesForSpell(spell))
             if (ability.skillId)
             {
                 const skill = me.player.skillValue(ability.skillId);

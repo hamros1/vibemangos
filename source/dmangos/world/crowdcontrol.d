@@ -16,12 +16,17 @@ final class CrowdControl
     import dmangos.world.character : Character;
     import dmangos.world.session : Handles, WorldState;
 
+    import dmangos.world.worldenvironment : WorldEnvironment;
+
     private Character me;
 
+    private WorldEnvironment env;
+
     ///
-    this(Character me)
+    this(Character me, WorldEnvironment env)
     {
         this.me = me;
+        this.env = env;
     }
 
     import dmangos.bytes : ByteWriter;
@@ -106,7 +111,7 @@ final class CrowdControl
         const at = me.player.position;
         foreach (who; me.map.playersNear(at, 100))
         {
-            if (who.session is null || who.session is me || !who.alive || who.untouchable || !canAttack(me.relatingNow(), who.relating, me.context.client))
+            if (who.session is null || who.session is me || !who.alive || who.untouchable || !canAttack(me.relatingNow(), who.relating, env.clientData))
                 continue;
             // Another the same master holds is on its side (CMaNGOS: the charmer's faction, a friend).
             if (who.session.player !is null && who.session.player.values.get!(imported!"dmangos.world.updatefields".UNIT_FIELD_CHARMEDBY) == npcCharmer)
@@ -121,7 +126,7 @@ final class CrowdControl
         const(SpellInfo)* heal, attack;
         foreach (id; me.player.spells)
         {
-            auto spell = me.context.data.spells.spell(id);
+            auto spell = env.worldData.spells.spell(id);
             if (spell is null || spell.isPassive || !spell.casting.spellFamilyName)
                 continue;
             if (spell.hasEffect(SpellEffect.heal) && spell.implicitTargetA[0] == ImplicitTarget.friend

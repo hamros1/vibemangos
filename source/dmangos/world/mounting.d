@@ -89,12 +89,17 @@ final class Mounting
     import dmangos.world.character : Character;
     import dmangos.world.session : Handles, WorldState;
 
+    import dmangos.world.worldenvironment : WorldEnvironment;
+
     private Character me;
 
+    private WorldEnvironment env;
+
     ///
-    this(Character me)
+    this(Character me, WorldEnvironment env)
     {
         this.me = me;
+        this.env = env;
     }
 
     import dmangos.world.auras : AuraType;
@@ -138,8 +143,8 @@ final class Mounting
     /// Arrived on another map: off the mount in a dungeon that allows none (`Map::IsMountAllowed`).
     package void dismountOnArrival()
     {
-        const entry = me.context.client.maps.lookup(me.player.data.map);
-        if (entry !is null && entry.isDungeon && !me.context.data.instanceMountAllowed.get(me.player.data.map, false))
+        const entry = env.clientData.maps.lookup(me.player.data.map);
+        if (entry !is null && entry.isDungeon && !env.worldData.instanceMountAllowed.get(me.player.data.map, false))
             dismount();
     }
 

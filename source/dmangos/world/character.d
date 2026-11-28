@@ -182,18 +182,18 @@ final class Character : OnlinePlayer, Looter
         durability = new Durability(this);
         rituals = new Rituals(this);
         pvp = new PvP(this);
-        mounting = new Mounting(this);
-        crowdControl = new CrowdControl(this);
+        mounting = new Mounting(this, context);
+        crowdControl = new CrowdControl(this, context);
         guardians = new Guardians(this);
         homebind = new Homebind(this);
-        professions = new Professions(this);
-        enchanting = new Enchanting(this);
+        professions = new Professions(this, context);
+        enchanting = new Enchanting(this, context);
         contacts = new Contacts(this);
         channels = new Channels(this);
         dueling = new Dueling(this);
         trading = new Trading(this);
-        talents = new Talents(this);
-        reputations = new Reputations(this);
+        talents = new Talents(this, context);
+        reputations = new Reputations(this, context);
         auctioneer = new Auctioneer(this);
         mailbox = new Mailbox(this, context, context.postOffice, &context.nextMailId);
     }
