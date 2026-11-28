@@ -117,7 +117,7 @@ package:
         {
             me.lastPositionCheck = now;
             checkAreaExplore();
-            me.updateEnvironment(); // water, lava (`dmangos.world.environment`)
+            me.surroundings.updateEnvironment(); // water, lava (`dmangos.world.environment`)
         }
     }
 

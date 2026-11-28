@@ -1669,7 +1669,7 @@ mixin template PetHandlers()
         const summons = player.alive ? playerSummonState(false, removed) : null;
         const fishing = player.alive && bobber && bobber != removed ? fishingRecoveryState() : null;
         const ground = player.alive && persistentAreas.length ? groundRecoveryState() : null;
-        const environmentState = player.alive ? environmentRecoveryState() : null;
+        const environmentState = player.alive ? surroundings.environmentRecoveryState() : null;
         const encounterAuras = player.alive ? encounterAuraRecoveryState() : null;
         const casting = player.alive && (generic.active || pendingHits.length || context.remoteSpells.replicaImpactCount(player.guid)
             || activeRecoveryChannelAura() !is null || rituals.ritualChannelOwner || cameraChannel())
@@ -1760,7 +1760,7 @@ mixin template PetHandlers()
                             if (version_ >= 5)
                             {
                                 auto environmentState = ByteReader(state.readBytes(state.read!uint));
-                                restoreEnvironmentRecovery(environmentState);
+                                surroundings.restoreEnvironmentRecovery(environmentState);
                             }
                             if (version_ >= 7)
                             {

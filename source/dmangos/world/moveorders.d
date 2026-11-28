@@ -302,7 +302,7 @@ final class MoveOrders
             featherFalling = feather;
             sendCountedOrder(feather ? Opcode.SMSG_MOVE_FEATHER_FALL : Opcode.SMSG_MOVE_NORMAL_FALL);
             if (!feather)
-                me.startFallAt(me.player.position.z);
+                me.surroundings.startFallAt(me.player.position.z);
         }
         const hover = me.player.auras.has(AuraType.hover);
         if (hover != hovering)

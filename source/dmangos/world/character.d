@@ -76,7 +76,7 @@ import dmangos.world.petauras : PetAuraRules;
 import dmangos.script.api : MenuOption, QuestProgress;
 import dmangos.world.grouphandlers : Grouping;
 import dmangos.world.exploration : Explorer;
-import dmangos.world.environment : EnvironmentHandlers;
+import dmangos.world.environment : Surroundings;
 import dmangos.world.moveorders : MoveOrders;
 import dmangos.world.inworld : InWorldHandlers;
 import dmangos.world.itemhandlers : ItemHandlers;
@@ -115,9 +115,10 @@ final class Character : OnlinePlayer, Looter
     /// The connection its client talks through (here, or relaying to its home node).
     WorldSession connection;
 
-    mixin PacketDispatch!(Handles, "taxi", "mailbox", "auctioneer", "reputations", "talents", "trading", "dueling", "channels", "contacts", "enchanting", "professions", "homebind", "guardians", "crowdControl", "mounting", "pvp", "rituals", "durability", "grouping", "explorer", "itemUse", "procs", "moveOrders");
+    mixin PacketDispatch!(Handles, "taxi", "mailbox", "auctioneer", "reputations", "talents", "trading", "dueling", "channels", "contacts", "enchanting", "professions", "homebind", "guardians", "crowdControl", "mounting", "pvp", "rituals", "durability", "grouping", "explorer", "itemUse", "procs", "moveOrders", "surroundings");
 
     Taxi taxi; /// flight masters and the flight under way (`dmangos.world.taxihandlers`)
+    Surroundings surroundings; /// the player in its surroundings: water, lava and slime, falls, the breath and fatigue bars
     MoveOrders moveOrders; /// the server's movement orders: speeds, roots, knockbacks and the client's acknowledgements
     Procs procs; /// what the player's auras proc on: a swing, a spell, a hit taken
     ItemUse itemUse; /// using items: their spells, cooldowns, wear
@@ -214,6 +215,7 @@ final class Character : OnlinePlayer, Looter
         reputations = new Reputations(this, context);
         auctioneer = new Auctioneer(this, context, context.postOffice, context, &context.nextMailId);
         mailbox = new Mailbox(this, context, context.postOffice, &context.nextMailId);
+        surroundings = new Surroundings(this, context);
         moveOrders = new MoveOrders(this);
         procs = new Procs(this, context);
         itemUse = new ItemUse(this, context);
@@ -964,7 +966,6 @@ private:
     mixin TeleportHandlers;
     mixin NpcHandlers;
     mixin ItemHandlers;
-    mixin EnvironmentHandlers;
     package GmAccess gmAccess;
 
     private void refreshGmAccess()

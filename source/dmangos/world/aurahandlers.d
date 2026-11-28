@@ -803,7 +803,7 @@ private:
         if (movementAuras)
             moveOrders.refreshMovementAuras();
         if (breathing)
-            refreshWaterBreathing();
+            surroundings.refreshWaterBreathing();
     }
 
     /// Rooted while any root or stun lasts (and stunned while a stun does).
