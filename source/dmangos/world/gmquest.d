@@ -499,7 +499,7 @@ void gmFinishQuest(Character gm, const ref Quest quest)
 
     const xp = questXp(quest, gm.player.data.level);
     if (gm.player.data.level < gm.context.config.maxPlayerLevel)
-        gm.giveXP(xp);
+        gm.explorer.giveXP(xp);
     gm.deliver(imported!"dmangos.protocol.quest".questComplete(quest.id,
         gm.player.data.level < gm.context.config.maxPlayerLevel ? xp : 0u, 0u));
     const slot = gm.questSlot(quest.id);

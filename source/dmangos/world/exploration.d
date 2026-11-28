@@ -12,8 +12,25 @@
 module dmangos.world.exploration;
 
 /// See the module documentation.
-mixin template Exploration()
+final class Explorer
 {
+    import dmangos.world.character : Character;
+    import dmangos.world.session : Handles, WorldState;
+    import dmangos.bytes : ByteWriter;
+
+    import dmangos.world.worldenvironment : WorldEnvironment;
+
+    private Character me;
+
+    private WorldEnvironment env;
+
+    ///
+    this(Character me, WorldEnvironment env)
+    {
+        this.me = me;
+        this.env = env;
+    }
+
     import dmangos.world.channelservice : ChannelOp;
     import std.algorithm.comparison : max, min;
     import dmangos.log;
@@ -25,15 +42,15 @@ mixin template Exploration()
     import dmangos.world.terrain : Terrain;
     import dmangos.world.updatefields;
 
-private:
+package:
     /// The `AreaTable.dbc` flag of a capital city.
     enum uint areaFlagCapital = 0x100;
 
     /// The player's map's terrain, if it has data where the player is.
     Terrain mappedTerrain()
     {
-        auto terrain = context.terrain(player.data.map);
-        const p = player.position;
+        auto terrain = me.context.terrain(me.player.data.map);
+        const p = me.player.position;
         return terrain.knows(p.x, p.y) ? terrain : null;
     }
 
@@ -43,7 +60,7 @@ private:
         auto terrain = mappedTerrain();
         if (terrain is null)
             return false;
-        const p = player.position;
+        const p = me.player.position;
         zoneAndArea = terrain.zoneAndArea(p.x, p.y, p.z);
         return true;
     }
@@ -52,15 +69,15 @@ private:
     void setZoneOnArrival()
     {
         uint[2] found;
-        if (serverZoneAndArea(found) && context.client.areas.lookup(found[0]) !is null)
+        if (serverZoneAndArea(found) && env.clientData.areas.lookup(found[0]) !is null)
         {
-            player.data.zone = found[0];
-            player.area = found[1];
+            me.player.data.zone = found[0];
+            me.player.area = found[1];
         }
         else
-            player.area = player.data.zone;
-        zoneTimer.reset();
-        lastPositionCheck = serverTime() - 100; // the first move is checked
+            me.player.area = me.player.data.zone;
+        me.zoneTimer.reset();
+        me.lastPositionCheck = env.serverTime() - 100; // the first move is checked
     }
 
     /// The client thinks it entered `zone`; the next move tells.
@@ -70,12 +87,12 @@ private:
         if (mappedTerrain() is null)
         {
             // No map data: the client's word is all there is.
-            if (request.zone != player.data.zone)
+            if (request.zone != me.player.data.zone)
                 updateZone(request.zone, request.zone);
             return;
         }
-        zoneUpdatePending = true;
-        pendingZone = request.zone;
+        me.zoneUpdatePending = true;
+        me.pendingZone = request.zone;
     }
 
     /**
@@ -84,23 +101,23 @@ private:
      */
     void afterMove()
     {
-        if (zoneUpdatePending)
+        if (me.zoneUpdatePending)
         {
-            zoneUpdatePending = false;
+            me.zoneUpdatePending = false;
             uint[2] found;
             if (serverZoneAndArea(found))
             {
-                if (found[0] != pendingZone)
-                    trace!"'%s' announced zone %s, the map says %s"(player.data.name, pendingZone, found[0]);
+                if (found[0] != me.pendingZone)
+                    trace!"'%s' announced zone %s, the map says %s"(me.player.data.name, me.pendingZone, found[0]);
                 updateZone(found[0], found[1]);
             }
         }
-        const now = serverTime();
-        if (now - lastPositionCheck >= 100) // a tenth of a second
+        const now = env.serverTime();
+        if (now - me.lastPositionCheck >= 100) // a tenth of a second
         {
-            lastPositionCheck = now;
+            me.lastPositionCheck = now;
             checkAreaExplore();
-            updateEnvironment(); // water, lava (`dmangos.world.environment`)
+            me.updateEnvironment(); // water, lava (`dmangos.world.environment`)
         }
     }
 
@@ -110,9 +127,9 @@ private:
         uint[2] found;
         if (!serverZoneAndArea(found))
             return;
-        if (found[0] != player.data.zone)
+        if (found[0] != me.player.data.zone)
             updateZone(found[0], found[1]);
-        else if (found[1] != player.area)
+        else if (found[1] != me.player.area)
             updateArea(found[1]);
     }
 
@@ -122,82 +139,82 @@ private:
      */
     void updateZone(uint zone, uint area)
     {
-        const entry = context.client.areas.lookup(zone);
+        const entry = env.clientData.areas.lookup(zone);
         if (entry is null)
             return;
-        if (zone != player.data.zone)
+        if (zone != me.player.data.zone)
         {
-            player.data.zone = zone;
-            sendInitWorldStates(zone);
-            deliver(Opcode.SMSG_WEATHER, context.weather.packetFor(zone)); // the zone's weather
-            if (const zoneName = context.client.areaName(zone))
-                context.channelCommand(this, ChannelOp.zoneChanged, null, zoneName);
+            me.player.data.zone = zone;
+            me.sendInitWorldStates(zone);
+            me.deliver(Opcode.SMSG_WEATHER, me.context.weather.packetFor(zone)); // the zone's weather
+            if (const zoneName = env.clientData.areaName(zone))
+                me.context.channelCommand(me, ChannelOp.zoneChanged, null, zoneName);
         }
-        zoneTimer.reset();
+        me.zoneTimer.reset();
         updateArea(area);
-        pvp.pvpZoneChanged(zone);
+        me.pvp.pvpZoneChanged(zone);
 
         // A capital rests; leaving it (not an inn: its trigger ends that) does not.
-        const now = context.unixTime;
+        const now = env.unixTime;
         if (entry.flags & areaFlagCapital)
         {
-            if (player.restType != RestType.city)
-                player.setRestType(RestType.city, now);
+            if (me.player.restType != RestType.city)
+                me.player.setRestType(RestType.city, now);
         }
-        else if (player.restType == RestType.city)
-            player.setRestType(RestType.none, now);
-        flushPlayerChanges();
+        else if (me.player.restType == RestType.city)
+            me.player.setRestType(RestType.none, now);
+        me.flushPlayerChanges();
     }
 
     /// The player entered an area: the group hears of the move.
     void updateArea(uint area)
     {
-        const changed = area != player.area;
-        player.area = area;
+        const changed = area != me.player.area;
+        me.player.area = area;
         if (changed)
-            pvp.pvpAreaChanged(area);
+            me.pvp.pvpAreaChanged(area);
         if (changed)
-            if (auto group = context.groups.of(player.guid))
-                group.updatePlayerOutOfRange(this, GroupUpdate.zone);
+            if (auto group = me.context.groups.of(me.player.guid))
+                group.updatePlayerOutOfRange(me, GroupUpdate.zone);
     }
 
     /// An area entered for the first time is explored, for experience.
     void checkAreaExplore()
     {
-        if (!player.alive)
+        if (!me.player.alive)
             return;
         auto terrain = mappedTerrain();
         if (terrain is null)
             return;
-        const p = player.position;
+        const p = me.player.position;
         const flag = terrain.areaFlag(p.x, p.y, p.z);
         if (flag == 0xFFFF)
             return;
         const offset = flag / 32;
         if (offset >= exploredZonesSize)
         {
-            error!"wrong area flag %s in map data at %s %s, map %s"(flag, p.x, p.y, player.data.map);
+            error!"wrong area flag %s in map data at %s %s, map %s"(flag, p.x, p.y, me.player.data.map);
             return;
         }
         const bit = 1u << (flag % 32);
-        const fields = player.values.get!PLAYER_EXPLORED_ZONES_1(offset);
+        const fields = me.player.values.get!PLAYER_EXPLORED_ZONES_1(offset);
         if (fields & bit)
             return;
-        player.values.set!PLAYER_EXPLORED_ZONES_1(offset, fields | bit);
-        flushPlayerChanges();
+        me.player.values.set!PLAYER_EXPLORED_ZONES_1(offset, fields | bit);
+        me.flushPlayerChanges();
 
-        const area = context.client.areaByFlag(flag, player.data.map);
+        const area = env.clientData.areaByFlag(flag, me.player.data.map);
         if (area is null)
         {
-            error!"'%s' discovered an unknown area at %s %s, map %s"(player.data.name, p.x, p.y, player.data.map);
+            error!"'%s' discovered an unknown area at %s %s, map %s"(me.player.data.name, p.x, p.y, me.player.data.map);
             return;
         }
         if (area.areaLevel <= 0)
             return;
-        const level = player.data.level;
-        if (level >= context.config.maxPlayerLevel)
-            return send(ServerExplorationExperience(area.id, 0));
-        const rate = context.config.rateXpExplore;
+        const level = me.player.data.level;
+        if (level >= env.settings.maxPlayerLevel)
+            return me.send(ServerExplorationExperience(area.id, 0));
+        const rate = env.settings.rateXpExplore;
         const diff = cast(int) level - area.areaLevel;
         uint xp;
         if (diff < -5)
@@ -210,13 +227,13 @@ private:
         else
             xp = cast(uint)(baseXp(area.areaLevel) * rate);
         giveXP(xp);
-        send(ServerExplorationExperience(area.id, xp));
+        me.send(ServerExplorationExperience(area.id, xp));
     }
 
     /// The base experience for exploring at `level` (`exploration_basexp`); 0 if none.
     uint baseXp(uint level)
     {
-        return context.data.baseXp.get(level, 0);
+        return env.worldData.baseXp.get(level, 0);
     }
 
     /**
@@ -225,10 +242,10 @@ private:
      */
     package void giveXP(uint xp, ulong victim = 0, float groupRate = 1)
     {
-        if (xp < 1 || !player.alive)
+        if (xp < 1 || !me.player.alive)
             return;
-        const maxLevel = context.config.maxPlayerLevel;
-        uint level = player.data.level;
+        const maxLevel = env.settings.maxPlayerLevel;
+        uint level = me.player.data.level;
         if (level >= maxLevel)
             return;
         // Rested bonus: a kill gives as much again from the rested pool, while it lasts.
@@ -237,8 +254,8 @@ private:
         {
             import dmangos.world.experience : restAfterKill, restedBonus;
 
-            rested = restedBonus(xp, player.restBonus);
-            player.setRestBonus(restAfterKill(xp, player.restBonus), maxLevel);
+            rested = restedBonus(xp, me.player.restBonus);
+            me.player.setRestBonus(restAfterKill(xp, me.player.restBonus), maxLevel);
         }
         if (victim)
         {
@@ -249,22 +266,22 @@ private:
             w.put(ubyte(0));
             w.put(xp);
             w.put(groupRate);
-            deliver(Opcode.SMSG_LOG_XPGAIN, w.data);
+            me.deliver(Opcode.SMSG_LOG_XPGAIN, w.data);
         }
         else
-            send(ServerLogXpGain(0, xp));
+            me.send(ServerLogXpGain(0, xp));
         xp += rested;
-        uint next = player.values[PLAYER_NEXT_LEVEL_XP];
-        uint total = player.values[PLAYER_XP] + xp;
+        uint next = me.player.values[PLAYER_NEXT_LEVEL_XP];
+        uint total = me.player.values[PLAYER_XP] + xp;
         while (total >= next && level < maxLevel)
         {
             total -= next;
-            applyLevel(level + 1); // a level gained
-            level = player.data.level;
-            next = player.values[PLAYER_NEXT_LEVEL_XP];
+            me.applyLevel(level + 1); // a level gained
+            level = me.player.data.level;
+            next = me.player.values[PLAYER_NEXT_LEVEL_XP];
         }
-        player.values.set!PLAYER_XP(total);
-        flushPlayerChanges();
+        me.player.values.set!PLAYER_XP(total);
+        me.flushPlayerChanges();
     }
 }
 
@@ -346,7 +363,7 @@ unittest
 
     // Enough experience levels the player up, and the rest carries over.
     (cast(Player) me).values.set!PLAYER_XP(390u); // the test changes the player directly
-    anduin.session.inWorld.giveXP(30);
+    anduin.session.inWorld.explorer.giveXP(30);
     assert(me.data.level == 2 && me.values[PLAYER_XP] == 20);
 }
 
@@ -375,7 +392,7 @@ unittest
     assert(me.data.race == human);
     anduin.read();
     me.values.set!PLAYER_XP(390u);
-    anduin.session.inWorld.giveXP(30);
+    anduin.session.inWorld.explorer.giveXP(30);
     assert(me.data.level == 2);
     assert(opcodesOf(anduin.read()).canFind(Opcode.SMSG_RECEIVED_MAIL), "told of the letter");
     auto mail = db.loadMail(me.data.guid);
@@ -383,6 +400,6 @@ unittest
 
     // Level 3's template is not the client's: no letter.
     me.values.set!PLAYER_XP(me.values[PLAYER_NEXT_LEVEL_XP] - 1);
-    anduin.session.inWorld.giveXP(1);
+    anduin.session.inWorld.explorer.giveXP(1);
     assert(me.data.level == 3 && db.loadMail(me.data.guid).length == 1);
 }

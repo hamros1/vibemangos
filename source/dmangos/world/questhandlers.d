@@ -953,7 +953,7 @@ private:
         const xp = questXp(quest, player.data.level);
         uint maxLevelMoney;
         if (player.data.level < context.config.maxPlayerLevel)
-            giveXP(xp);
+            explorer.giveXP(xp);
         else
             maxLevelMoney = quest.rewMoneyMaxLevel;
         // A quest pays (rewOrReqMoney > 0), or costs what canRewardQuest saw the purse hold (< 0).

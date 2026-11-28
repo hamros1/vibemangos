@@ -503,7 +503,7 @@ mixin template CharacterLogin()
     /// The packets sent once the player is on the map: zone, social lists, world states, weather.
     void sendInitialPacketsAfterAddToMap()
     {
-        setZoneOnArrival();
+        explorer.setZoneOnArrival();
         contacts.sendSocialLists();
         sendInitWorldStates(player.data.zone);
         deliver(Opcode.SMSG_WEATHER, context.weather.packetFor(player.data.zone));

@@ -75,7 +75,7 @@ import dmangos.world.pethandlers : PetHandlers;
 import dmangos.world.petauras : PetAuraRules;
 import dmangos.script.api : MenuOption, QuestProgress;
 import dmangos.world.grouphandlers : Grouping;
-import dmangos.world.exploration : Exploration;
+import dmangos.world.exploration : Explorer;
 import dmangos.world.environment : EnvironmentHandlers;
 import dmangos.world.moveorders : MovementOrders;
 import dmangos.world.inworld : InWorldHandlers;
@@ -115,9 +115,10 @@ final class Character : OnlinePlayer, Looter
     /// The connection its client talks through (here, or relaying to its home node).
     WorldSession connection;
 
-    mixin PacketDispatch!(Handles, "taxi", "mailbox", "auctioneer", "reputations", "talents", "trading", "dueling", "channels", "contacts", "enchanting", "professions", "homebind", "guardians", "crowdControl", "mounting", "pvp", "rituals", "durability", "grouping");
+    mixin PacketDispatch!(Handles, "taxi", "mailbox", "auctioneer", "reputations", "talents", "trading", "dueling", "channels", "contacts", "enchanting", "professions", "homebind", "guardians", "crowdControl", "mounting", "pvp", "rituals", "durability", "grouping", "explorer");
 
     Taxi taxi; /// flight masters and the flight under way (`dmangos.world.taxihandlers`)
+    Explorer explorer; /// zones and areas: exploration XP, the zone's weather, PvP and channels as the player moves
     Grouping grouping; /// the group packets: invites, leaders, loot methods, raids, ready checks
     Durability durability; /// worn items' durability: lost to hits, death and repair (`dmangos.world.durability`)
     Rituals rituals; /// summoning rituals: the portal, its clickers and the summoned (`dmangos.world.rituals`)
@@ -210,6 +211,7 @@ final class Character : OnlinePlayer, Looter
         reputations = new Reputations(this, context);
         auctioneer = new Auctioneer(this, context, context.postOffice, context, &context.nextMailId);
         mailbox = new Mailbox(this, context, context.postOffice, &context.nextMailId);
+        explorer = new Explorer(this, context);
         grouping = new Grouping(this);
     }
 
@@ -956,7 +958,6 @@ private:
     mixin TeleportHandlers;
     mixin NpcHandlers;
     mixin ItemHandlers;
-    mixin Exploration;
     mixin EnvironmentHandlers;
     mixin MovementOrders;
     package GmAccess gmAccess;
@@ -1036,21 +1037,21 @@ unittest
     context.config.gameType = 0; // a normal realm
     auto thrall = loggedIn(context, db, 9, "Thrall", Position(0, 0, 0), AccountLevel.player, raceOrc);
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(10, 0, 0));
-    thrall.session.inWorld.updateZone(zoneStormwind, zoneStormwind);
+    thrall.session.inWorld.explorer.updateZone(zoneStormwind, zoneStormwind);
     assert(pvpFlagged(thrall), "an orc in Stormwind");
-    anduin.session.inWorld.updateZone(zoneStormwind, zoneStormwind);
+    anduin.session.inWorld.explorer.updateZone(zoneStormwind, zoneStormwind);
     assert(!pvpFlagged(anduin), "a human at home");
-    thrall.session.inWorld.updateZone(zoneElwynn, zoneElwynn);
+    thrall.session.inWorld.explorer.updateZone(zoneElwynn, zoneElwynn);
     thrall.session.inWorld.pvp.update(300_000);
     assert(pvpFlagged(thrall), "Alliance land flags him on a normal realm too");
-    thrall.session.inWorld.updateZone(zoneStranglethorn, zoneStranglethorn);
+    thrall.session.inWorld.explorer.updateZone(zoneStranglethorn, zoneStranglethorn);
     thrall.session.inWorld.pvp.update(300_000);
     assert(!pvpFlagged(thrall), "contested land on a normal realm: off after five minutes");
 
     auto me = anduin.session.inWorld;
-    me.updateZone(zoneStranglethorn, areaGurubashiArena);
+    me.explorer.updateZone(zoneStranglethorn, areaGurubashiArena);
     assert(me.pvp.isFreeForAll);
-    me.updateArea(zoneStranglethorn);
+    me.explorer.updateArea(zoneStranglethorn);
     assert(!me.pvp.isFreeForAll, "out of the arena");
 }
 
