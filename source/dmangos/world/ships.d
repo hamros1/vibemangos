@@ -16,10 +16,14 @@ import dmangos.world.context : WorldContext;
 /// See the module documentation.
 final class Ships
 {
+    import dmangos.world.worldenvironment : WorldEnvironment;
+    private WorldEnvironment env; /// what it runs on (docs/ARCHITECTURE.md, "Dependencies")
+
     private WorldContext world;
 
     this(WorldContext world)
     {
+        this.env = world;
         this.world = world;
     }
 
@@ -36,7 +40,7 @@ final class Ships
     /// The transport clock now: the wall clock's milliseconds, moving with `clock`.
     uint transportNow()
     {
-        return transportClock(world.startUnixMillis + (world.clock() - world.startClock).total!"msecs");
+        return transportClock(world.startUnixMillis + (env.now() - world.startClock).total!"msecs");
     }
 
     package struct ElevatorAnimation
@@ -59,14 +63,14 @@ final class Ships
         if (auto homes = mapId in longElevatorHomes)
             return *homes;
         bool[ulong] homes;
-        foreach (cell, indices; world.data.gameObjectCells.get(mapId, null))
+        foreach (cell, indices; env.worldData.gameObjectCells.get(mapId, null))
             foreach (index; indices)
             {
-                const spawn = &world.data.gameObjectSpawns[index];
-                const proto = spawn.entry in world.data.gameObjectTemplates;
+                const spawn = &env.worldData.gameObjectSpawns[index];
+                const proto = spawn.entry in env.worldData.gameObjectTemplates;
                 if (proto is null || proto.type != GameObjectType.transport || proto.data[1] || spawn.respawnSeconds < 0)
                     continue;
-                const path = ElevatorPath(world.client.transportFrames(spawn.entry), spawn.worldRotation);
+                const path = ElevatorPath(env.clientData.transportFrames(spawn.entry), spawn.worldRotation);
                 if (path.travelsAcross(cellSize))
                 {
                     homes[cell] = true;
@@ -98,7 +102,7 @@ final class Ships
         auto animation = guid in elevatorAnimations;
         if (animation is null || animation.entry != entry || animation.rotation != rotation)
         {
-            elevatorAnimations[guid] = ElevatorAnimation(entry, rotation, ElevatorPath(world.client.transportFrames(entry), rotation));
+            elevatorAnimations[guid] = ElevatorAnimation(entry, rotation, ElevatorPath(env.clientData.transportFrames(entry), rotation));
             animation = guid in elevatorAnimations;
         }
         return animation.path;
@@ -134,12 +138,12 @@ final class Ships
         import dmangos.log : info;
         import dmangos.world.movement : MovementFlags, Position;
 
-        if (ships.length == 0 && world.data.ships.length)
-            foreach (ref ship; world.data.ships)
+        if (ships.length == 0 && env.worldData.ships.length)
+            foreach (ref ship; env.worldData.ships)
             {
                 import std.algorithm.searching : canFind;
 
-                if (world.config.disabledTransports.canFind(ship.entry))
+                if (env.settings.disabledTransports.canFind(ship.entry))
                     continue; // left out by the configuration
                 bool dungeon;
                 foreach (ref k; ship.frames)
@@ -147,7 +151,7 @@ final class Ships
                 if (dungeon)
                     continue;
                 const k = ship.frames[0];
-                const t = ship.entry in world.data.gameObjectTemplates;
+                const t = ship.entry in env.worldData.gameObjectTemplates;
                 ships ~= ShipAtSea(&ship, new ShipObject(t, ship.period,
                     Position(k.node.x, k.node.y, k.node.z, k.facing), &transportNow));
             }

@@ -87,10 +87,14 @@ void decodeBundle(const(ubyte)[] bytes, out ulong[] cells, out Migrant[] objects
  */
 final class MigrantKeeper
 {
+    import dmangos.world.worldenvironment : WorldEnvironment;
+    private WorldEnvironment env; /// what it runs on (docs/ARCHITECTURE.md, "Dependencies")
+
     private WorldContext world;
 
     this(WorldContext world)
     {
+        this.env = world;
         this.world = world;
     }
 
@@ -206,7 +210,7 @@ final class MigrantKeeper
             const at = m.spawn in world.spawnIndex;
             if (at is null)
                 return null;
-            auto creature = world.makeCreature(&world.data.creatureSpawns[*at]);
+            auto creature = world.makeCreature(&env.worldData.creatureSpawns[*at]);
             if (creature is null)
                 return null;
             loadMigrantCreature(creature, instance, world.fleet.transportNow(), r);
@@ -218,7 +222,7 @@ final class MigrantKeeper
             warning!"migration: game object spawn %s is not known here"(m.spawn);
             return null;
         }
-        auto gameObject = world.makeGameObject(world.data.gameObjectSpawns[*at]);
+        auto gameObject = world.makeGameObject(env.worldData.gameObjectSpawns[*at]);
         gameObject.loadState(r, world.fleet.transportNow());
         return gameObject;
     }
@@ -229,8 +233,8 @@ final class MigrantKeeper
 
         auto state = ByteReader(reader.readBytes(reader.read!uint));
         creature.instanceId = instance;
-        creature.loadState(state, now, &world.spellInfo, world.data.waypoints);
-        creature.factionTemplate = world.client.factionTemplates.lookup(creature.values.get!UNIT_FIELD_FACTIONTEMPLATE);
+        creature.loadState(state, now, &world.spellInfo, env.worldData.waypoints);
+        creature.factionTemplate = env.clientData.factionTemplates.lookup(creature.values.get!UNIT_FIELD_FACTIONTEMPLATE);
         world.remoteSpells.readReplicaImpacts(creature.guid, creature.spawn.map, instance, reader);
     }
 
@@ -247,17 +251,17 @@ final class MigrantKeeper
         const durable = migrant.spawn < temporaryCounterStart;
         bool atHome(uint mapId, float x, float y, float z)
         {
-            return mapId == destination.id && world.client.isValidMapCoord(mapId, x, y, z) && cellKeyAt(x, y) == migrant.home;
+            return mapId == destination.id && env.clientData.isValidMapCoord(mapId, x, y, z) && cellKeyAt(x, y) == migrant.home;
         }
         if (migrant.kind == MigrantKind.summonedGameObject)
         {
             auto state = ByteReader(migrant.state);
             const spawn = deserialize!GameObjectSpawn(state);
-            const template_ = spawn.entry in world.data.gameObjectTemplates;
+            const template_ = spawn.entry in env.worldData.gameObjectTemplates;
             if (durable || migrant.spawn > 0xFF_FFFF || spawn.guid != migrant.spawn
                 || template_ is null || template_.type == GameObjectType.moTransport
                 || !atHome(spawn.map, spawn.x, spawn.y, spawn.z)
-                || !world.client.isValidMapCoord(spawn.map, spawn.x, spawn.y, spawn.z, spawn.orientation))
+                || !env.clientData.isValidMapCoord(spawn.map, spawn.x, spawn.y, spawn.z, spawn.orientation))
                 return null;
             auto restored = world.makeGameObject(spawn);
             restored.instanceId = destination.instanceId;
@@ -275,9 +279,9 @@ final class MigrantKeeper
             const now = world.fleet.transportNow();
             const transit = cast(int)(now - state.read!uint);
             if (durable || migrant.spawn > 0xFF_FFFF || spawn.guid != migrant.spawn
-                || spawn.entry !in world.data.creatureTemplates || summon.type > TempSpawnType.timedOutOfCombatOrCorpse
+                || spawn.entry !in env.worldData.creatureTemplates || summon.type > TempSpawnType.timedOutOfCombatOrCorpse
                 || !atHome(spawn.map, spawn.x, spawn.y, spawn.z)
-                || !world.client.isValidMapCoord(spawn.map, spawn.x, spawn.y, spawn.z, spawn.orientation))
+                || !env.clientData.isValidMapCoord(spawn.map, spawn.x, spawn.y, spawn.z, spawn.orientation))
                 return null;
             auto restored = world.makeCreature(&spawn);
             if (restored is null)
@@ -293,18 +297,18 @@ final class MigrantKeeper
         {
             if (durable && migrant.kind == MigrantKind.creature && migrant.spawn !in world.spawnIndex)
             {
-                const saved = world.database.savedCreatureSpawn(migrant.spawn);
-                if (saved.isNull || saved.get.entry !in world.data.creatureTemplates
+                const saved = env.worldDatabase.savedCreatureSpawn(migrant.spawn);
+                if (saved.isNull || saved.get.entry !in env.worldData.creatureTemplates
                     || !atHome(saved.get.map, saved.get.x, saved.get.y, saved.get.z))
                     return null;
                 world.spawnEditor.registerCreatureSpawn(saved.get);
             }
             else if (durable && migrant.kind == MigrantKind.gameObject && migrant.spawn !in world.gameObjectSpawnIndex)
             {
-                const saved = world.database.savedGameObjectSpawn(migrant.spawn);
+                const saved = env.worldDatabase.savedGameObjectSpawn(migrant.spawn);
                 if (saved.isNull || !atHome(saved.get.map, saved.get.x, saved.get.y, saved.get.z))
                     return null;
-                const template_ = saved.get.entry in world.data.gameObjectTemplates;
+                const template_ = saved.get.entry in env.worldData.gameObjectTemplates;
                 if (template_ is null || template_.type == GameObjectType.moTransport)
                     return null;
                 world.spawnEditor.registerGameObjectSpawn(saved.get);
@@ -320,15 +324,15 @@ final class MigrantKeeper
         if (durable && migrant.kind == MigrantKind.gameObject)
             if (const index = migrant.spawn in world.gameObjectSpawnIndex)
             {
-                const previous = &world.data.gameObjectSpawns[*index];
+                const previous = &env.worldData.gameObjectSpawns[*index];
                 const placement = GameObject.migrantPlacement(*previous, migrant.state);
                 if (!atHome(placement.map, placement.x, placement.y, placement.z)
-                    || !world.client.isValidMapCoord(placement.map, placement.x, placement.y, placement.z, placement.orientation))
+                    || !env.clientData.isValidMapCoord(placement.map, placement.x, placement.y, placement.z, placement.orientation))
                     return null;
                 if (placement != *previous)
                 {
                     world.spawnEditor.replaceGameObjectSpawn(*index, placement);
-                    if (const template_ = placement.entry in world.data.gameObjectTemplates)
+                    if (const template_ = placement.entry in env.worldData.gameObjectTemplates)
                         if (template_.type == GameObjectType.transport)
                             world.fleet.refreshElevatorHomes(destination);
                 }
@@ -347,7 +351,7 @@ final class MigrantKeeper
     package bool registerMigratedExpiry(GameObject go, Map destination, bool requiresExpiry)
     {
         const at = go.carriedExpiry;
-        if (at > world.unixTime)
+        if (at > env.unixTime)
         {
             world.scriptedGameObjects[WorldContext.GameObjectOnMap(destination, go.guid)] = at;
             return true;

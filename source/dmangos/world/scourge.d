@@ -242,12 +242,16 @@ struct InvasionHost
  */
 final class InvasionFollower
 {
+    import dmangos.world.worldenvironment : WorldEnvironment;
+    private WorldEnvironment env; /// what it runs on (docs/ARCHITECTURE.md, "Dependencies")
+
     import dmangos.world.scourgelayout : InvasionLayout;
 
     private WorldContext world;
 
     this(WorldContext world)
     {
+        this.env = world;
         this.world = world;
     }
 
@@ -263,9 +267,9 @@ final class InvasionFollower
         if (moved.length)
             decode(moved, host.state);
         if (!host.state.campaign)
-            host.restore(world.database.worldState(invasionSaveId));
-        host.clock = () => world.unixTime;
-        host.save = (string text) { world.database.saveWorldState(invasionSaveId, text); };
+            host.restore(env.worldDatabase.worldState(invasionSaveId));
+        host.clock = () => env.unixTime;
+        host.save = (string text) { env.worldDatabase.saveWorldState(invasionSaveId, text); };
         host.announce = (const ref InvasionState s) { world.services.announce!InvasionHost(s); };
         return host;
     }
@@ -273,7 +277,7 @@ final class InvasionFollower
     void askInvasion()
     {
         import dmangos.world.scourge : InvasionQuery;
-        world.services.call!(InvasionHost.current)(InvasionQuery(world.nodeId), (InvasionState s) { invasionHeard(s); });
+        world.services.call!(InvasionHost.current)(InvasionQuery(env.node), (InvasionState s) { invasionHeard(s); });
     }
 
     void invasionHeard(const ref InvasionState state)
@@ -283,7 +287,7 @@ final class InvasionFollower
         if (state.campaign < invasion.campaign ||
             (state.campaign == invasion.campaign && state.revision <= invasion.revision))
             return;
-        if (state.running && invasionLayout is null) invasionLayout = new InvasionLayout(world.data);
+        if (state.running && invasionLayout is null) invasionLayout = new InvasionLayout(env.worldData);
         const before = invasion;
         invasion = state;
         bool changed;
@@ -294,7 +298,7 @@ final class InvasionFollower
                 changed = true;
             }
         if (changed)
-            world.calendar.updateGameEvents(world.clock(), true);
+            world.calendar.updateGameEvents(env.now(), true);
         if (invasionLayout !is null && !changed) world.calendar.gameEventSpawnsChanged();
         const previous = before.worldStates();
         foreach (i, field; state.worldStates())

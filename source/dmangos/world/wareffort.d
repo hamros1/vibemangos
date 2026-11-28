@@ -461,10 +461,14 @@ struct WarEffort
  */
 final class WarEffortFollower
 {
+    import dmangos.world.worldenvironment : WorldEnvironment;
+    private WorldEnvironment env; /// what it runs on (docs/ARCHITECTURE.md, "Dependencies")
+
     private WorldContext world;
 
     this(WorldContext world)
     {
+        this.env = world;
         this.world = world;
     }
 
@@ -484,14 +488,14 @@ final class WarEffortFollower
             decode(moved, host.state);
         else
         {
-            const text = world.database.worldState(saveId);
-            if (!WarEffort.parse(text, world.unixTime, host.state))
+            const text = env.worldDatabase.worldState(saveId);
+            if (!WarEffort.parse(text, env.unixTime, host.state))
                 error!"world_state %s: '%s' is not the war effort's state; it starts anew"(saveId, text);
             else
                 info!"the war effort: phase %s"(host.state.phase);
         }
-        host.clock = () => world.unixTime;
-        host.save = (string text) { world.database.saveWorldState(saveId, text); };
+        host.clock = () => env.unixTime;
+        host.save = (string text) { env.worldDatabase.saveWorldState(saveId, text); };
         host.announce = (const ref WarEffort w) { world.services.announce!WarEffortHost(w); };
         return host;
     }
@@ -501,7 +505,7 @@ final class WarEffortFollower
     {
         import dmangos.world.wareffort : WarEffortQuery;
 
-        world.services.call!(WarEffortHost.current)(WarEffortQuery(world.nodeId), (WarEffort w) { warEffortHeard(w); });
+        world.services.call!(WarEffortHost.current)(WarEffortQuery(env.node), (WarEffort w) { warEffortHeard(w); });
     }
 
     /**
@@ -524,12 +528,12 @@ final class WarEffortFollower
                 eventsChanged = true;
             }
         if (eventsChanged)
-            world.calendar.updateGameEvents(world.clock(), true);
+            world.calendar.updateGameEvents(env.now(), true);
         if (before.pilesUp != now.pilesUp)
             world.calendar.gameEventSpawnsChanged();
 
         // The capitals' counters and days.
-        const time = world.unixTime;
+        const time = env.unixTime;
         foreach (player; world.online.values)
         {
             if (player.character is null)
@@ -552,7 +556,7 @@ final class WarEffortFollower
     /// The war effort's world states for a player in `zone` (`SMSG_INIT_WORLD_STATES`).
     uint[2][] warEffortWorldStates(uint zone)
     {
-        return warEffort.worldStates(zone, world.unixTime);
+        return warEffort.worldStates(zone, env.unixTime);
     }
 
     /// The war effort: what quest `quest` asked for counts as `resource` (`dmangos.world.wareffort`): the quest's
@@ -561,7 +565,7 @@ final class WarEffortFollower
     {
         import dmangos.world.wareffort : AqResource, resourceCount, WarEffortContribution;
 
-        const q = world.data.quests.quest(quest);
+        const q = env.worldData.quests.quest(quest);
         if (q is null || resource >= resourceCount)
             return;
         world.services.call!(WarEffortHost.contribute)(WarEffortContribution(cast(AqResource) resource, q.reqItemCount[0]));

@@ -23,10 +23,14 @@ import dmangos.world.context : WorldContext;
 /// See the module documentation.
 final class DeadCreatures
 {
+    import dmangos.world.worldenvironment : WorldEnvironment;
+    private WorldEnvironment env; /// what it runs on (docs/ARCHITECTURE.md, "Dependencies")
+
     private WorldContext world;
 
     this(WorldContext world)
     {
+        this.env = world;
         this.world = world;
     }
 
@@ -42,7 +46,7 @@ final class DeadCreatures
         enum moltenCore = 409, lockout = 7 * 24 * 60 * 60, worldBossRank = 3, instanceBind = 0x01;
         if (spawn.map != moltenCore || spawn.respawnSeconds == 0 || spawn.respawnSeconds >= lockout)
             return false;
-        const template_ = spawn.entry in world.data.creatureTemplates;
+        const template_ = spawn.entry in env.worldData.creatureTemplates;
         return template_ !is null && template_.rank != worldBossRank && !(template_.extraFlags & instanceBind);
     }
 
@@ -64,7 +68,7 @@ final class DeadCreatures
                         copy.objectiveChanged();
                     else if (guid !in state.corpses)
                     {
-                        world.database.saveInstanceRespawn(false, guid, creature.instanceId,
+                        env.worldDatabase.saveInstanceRespawn(false, guid, creature.instanceId,
                             instanceDeathDeadline(*state, creature));
                     }
                     world.recovery.discardDungeonFight(creature.instanceId, guid);
@@ -87,7 +91,7 @@ final class DeadCreatures
         else
         {
             respawnAt[creature.spawn.guid] = creature.respawnAt;
-            world.database.saveCreatureRespawn(creature.spawn.guid, creature.respawnAt);
+            env.worldDatabase.saveCreatureRespawn(creature.spawn.guid, creature.respawnAt);
         }
     }
 
@@ -97,12 +101,12 @@ final class DeadCreatures
             return false;
         if (creature.instanceId)
             return (creature.instanceId in world.dungeons.instances) !is null && !battlegroundOfMap(creature.spawn.map);
-        return world.config.cluster.enabled;
+        return env.settings.cluster.enabled;
     }
 
     package long instanceDeathDeadline(ref world.dungeons.InstanceState state, const Creature creature)
     {
-        auto until = state.resetAt ? state.resetAt : world.unixTime + 86_400;
+        auto until = state.resetAt ? state.resetAt : env.unixTime + 86_400;
         if (moltenCoreTrash(creature.spawn) && creature.respawnAt < until)
             state.trashRespawns[creature.spawn.guid] = until = creature.respawnAt;
         return until;
@@ -116,20 +120,20 @@ final class DeadCreatures
         if (auto state = creature.instanceId in world.dungeons.instances)
         {
             state.dead[creature.spawn.guid] = true;
-            world.database.saveInstanceCorpse(checkpointCorpse(creature), instanceDeathDeadline(*state, creature));
+            env.worldDatabase.saveInstanceCorpse(checkpointCorpse(creature), instanceDeathDeadline(*state, creature));
         }
         else
         {
             saveOutdoorLootPositions(world.existingMap(creature.spawn.map), creature.loot);
             const record = checkpointCorpse(creature);
             if (creature.summon.type != TempSpawnType.none)
-                world.database.saveInstanceCorpse(record, 0);
+                env.worldDatabase.saveInstanceCorpse(record, 0);
             else if (world.creaturePools.manages(record.spawn))
                 world.creaturePools.dead(record.spawn, creature.respawnAt, false, record);
             else
             {
                 respawnAt[record.spawn] = creature.respawnAt;
-                world.database.saveInstanceCorpse(record, creature.respawnAt);
+                env.worldDatabase.saveInstanceCorpse(record, creature.respawnAt);
             }
         }
     }
@@ -143,13 +147,13 @@ final class DeadCreatures
                 if (session.character !is null && session.currentMap is map && !session.transferring)
                 {
                     const progress = session.character.progress(session.secondsInWorld());
-                    world.database.saveProgress(progress);
+                    env.worldDatabase.saveProgress(progress);
                 }
     }
 
     package bool canCheckpointPickpocket(const Creature creature)
     {
-        return world.config.cluster.enabled && creature.alive && creature.summon.type == TempSpawnType.none
+        return env.settings.cluster.enabled && creature.alive && creature.summon.type == TempSpawnType.none
             && !creature.petOwner && creature.spawn.guid < temporaryCounterStart
             && (!creature.instanceId || (creature.instanceId in world.dungeons.instances && !battlegroundOfMap(creature.spawn.map)));
     }
@@ -164,7 +168,7 @@ final class DeadCreatures
         loot.saveHandoff(state, claimed, looter, true);
         auto restock = creature.pocketsRestockAt;
         if (!restock && !loot.gold && loot.items.all!(item => item is claimed || !item.allowed.length))
-            restock = world.unixTime + world.config.creaturePickpocketRestockDelay;
+            restock = env.unixTime + env.settings.creaturePickpocketRestockDelay;
         return PickpocketRecord(creature.instanceId, creature.spawn.guid, restock, toHex(state.data));
     }
 
@@ -175,8 +179,8 @@ final class DeadCreatures
 
         if (!canCheckpointPickpocket(creature))
             return;
-        const record = world.database.loadPickpocket(creature.instanceId, creature.spawn.guid);
-        if (!record.spawn || (record.restockAt && record.restockAt <= world.unixTime))
+        const record = env.worldDatabase.loadPickpocket(creature.instanceId, creature.spawn.guid);
+        if (!record.spawn || (record.restockAt && record.restockAt <= env.unixTime))
             return;
         auto state = ByteReader(fromHex(record.loot));
         creature.loot = Loot.loadHandoff(creature.guid, state, true);
@@ -189,7 +193,7 @@ final class DeadCreatures
     {
         import dmangos.world.instancescripting : toHex;
 
-        const expiresAt = world.unixTime + (creature.corpseTimer + 999L) / 1000;
+        const expiresAt = env.unixTime + (creature.corpseTimer + 999L) / 1000;
         const record = InstanceCorpseRecord(creature.instanceId, creature.spawn.guid, expiresAt,
             toHex(world.migrants.saveMigratingObject(creature, false, claimed, looter).state));
         if (auto state = creature.instanceId in world.dungeons.instances)
@@ -210,10 +214,10 @@ final class DeadCreatures
         if (creature.loot is null && !creature.skinnable)
         {
             (*corpses).remove(creature.spawn.guid);
-            world.database.deleteInstanceCorpse(creature.instanceId, creature.spawn.guid);
+            env.worldDatabase.deleteInstanceCorpse(creature.instanceId, creature.spawn.guid);
         }
         else
-            world.database.saveInstanceCorpse(checkpointCorpse(creature), 0);
+            env.worldDatabase.saveInstanceCorpse(checkpointCorpse(creature), 0);
     }
 
     package void restoreInstanceCorpses(Map map)
@@ -229,7 +233,7 @@ final class DeadCreatures
         Migrant[] corpses;
         foreach (guid, corpse; state.corpses)
         {
-            if (corpse.expiresAt <= world.unixTime || guid !in state.dead)
+            if (corpse.expiresAt <= env.unixTime || guid !in state.dead)
                 continue;
             try
             {
@@ -293,24 +297,24 @@ final class DeadCreatures
         {
             if (auto state = creature.instanceId in world.dungeons.instances)
                 if (state.corpses.remove(creature.spawn.guid))
-                    world.database.deleteInstanceCorpse(creature.instanceId, creature.spawn.guid);
+                    env.worldDatabase.deleteInstanceCorpse(creature.instanceId, creature.spawn.guid);
             return;
         }
         if (outdoorCorpses.remove(creature.spawn.guid))
-            world.database.deleteInstanceCorpse(0, creature.spawn.guid);
+            env.worldDatabase.deleteInstanceCorpse(0, creature.spawn.guid);
         if (creature.summon.type != TempSpawnType.none)
             return;
         if (world.creaturePools.manages(creature.spawn.guid))
         {
-            const next = creature.respawnAt ? max(world.unixTime, creature.respawnAt) : world.unixTime + creature.spawn.respawnSeconds;
+            const next = creature.respawnAt ? max(env.unixTime, creature.respawnAt) : env.unixTime + creature.spawn.respawnSeconds;
             world.creaturePools.dead(creature.spawn.guid, next);
             return;
         }
         if (creature.spawn.guid !in respawnAt)
         {
-            const next = creature.respawnAt ? max(world.unixTime, creature.respawnAt) : world.unixTime + creature.spawn.respawnSeconds;
+            const next = creature.respawnAt ? max(env.unixTime, creature.respawnAt) : env.unixTime + creature.spawn.respawnSeconds;
             respawnAt[creature.spawn.guid] = next;
-            world.database.saveCreatureRespawn(creature.spawn.guid, respawnAt[creature.spawn.guid]);
+            env.worldDatabase.saveCreatureRespawn(creature.spawn.guid, respawnAt[creature.spawn.guid]);
         }
     }
 
@@ -320,7 +324,7 @@ final class DeadCreatures
         if (world.creaturePools.manages(spawnGuid))
             return world.creaturePools.waiting(spawnGuid);
         if (auto at = spawnGuid in world.deadCreatures.respawnAt)
-            return *at > world.unixTime;
+            return *at > env.unixTime;
         return false;
     }
 
@@ -337,7 +341,7 @@ final class DeadCreatures
             return;
         world.deadCreatures.lastRespawnCheck = now;
         world.objectRespawns.gameObjectsDue();
-        const time = world.unixTime;
+        const time = env.unixTime;
         respawnCreaturePools(time);
         respawnMoltenCoreTrash(time);
         uint[] due;
@@ -350,7 +354,7 @@ final class DeadCreatures
         foreach (guid; due)
         {
             const index = guid in world.spawnIndex;
-            const spawn = index is null ? null : &world.data.creatureSpawns[*index];
+            const spawn = index is null ? null : &env.worldData.creatureSpawns[*index];
             const home = spawn is null ? ulong.max : cellKeyAt(spawn.x, spawn.y);
             if (world.ownsCell !is null && (spawn is null || !world.ownsCell(spawn.map, home)))
             {
@@ -364,15 +368,15 @@ final class DeadCreatures
                         continue;
             world.deadCreatures.respawnAt.remove(guid);
             if (world.deadCreatures.outdoorCorpses.remove(guid))
-                world.database.deleteInstanceCorpse(0, guid);
-            world.database.saveCreatureRespawn(guid, 0);
+                env.worldDatabase.deleteInstanceCorpse(0, guid);
+            env.worldDatabase.saveCreatureRespawn(guid, 0);
             if (spawn is null)
                 continue;
             if (!world.rerolledBack(PoolMember.Kind.creature, guid, (uint member) {
                     if (const i = member in world.spawnIndex)
                     {
-                        world.deadCreatures.respawnAt[member] = time + world.data.creatureSpawns[*i].respawnSeconds;
-                        world.database.saveCreatureRespawn(member, world.deadCreatures.respawnAt[member]);
+                        world.deadCreatures.respawnAt[member] = time + env.worldData.creatureSpawns[*i].respawnSeconds;
+                        env.worldDatabase.saveCreatureRespawn(member, world.deadCreatures.respawnAt[member]);
                     }
                 }))
                 continue;
@@ -399,7 +403,7 @@ final class DeadCreatures
                     if (spawn is null || world.cantSpawnWhileBossDead(*spawn, state))
                     {
                         state.trashRespawns.remove(guid);
-                        world.database.saveInstanceRespawn(false, guid, id, state.resetAt ? state.resetAt : now + 86_400);
+                        env.worldDatabase.saveInstanceRespawn(false, guid, id, state.resetAt ? state.resetAt : now + 86_400);
                         continue;
                     }
                     const at = cellKeyAt(spawn.x, spawn.y);
@@ -412,7 +416,7 @@ final class DeadCreatures
                     {
                         state.trashRespawns.remove(guid);
                         state.dead.remove(guid);
-                        world.database.deleteInstanceRespawn(guid, id);
+                        env.worldDatabase.deleteInstanceRespawn(guid, id);
                     }
                 }
     }
@@ -440,7 +444,7 @@ final class DeadCreatures
             if (state.due)
             {
                 if (world.deadCreatures.outdoorCorpses.remove(state.spawn))
-                    world.database.deleteInstanceCorpse(0, state.spawn);
+                    env.worldDatabase.deleteInstanceCorpse(0, state.spawn);
                 const next = world.creatureSpawnOf(world.creaturePools.roll(pool, state.spawn, world.spawnRandom));
                 if (next is null)
                     continue;

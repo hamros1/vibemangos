@@ -17,10 +17,14 @@ import dmangos.world.context : WorldContext;
 /// See the module documentation.
 final class ObjectScripts
 {
+    import dmangos.world.worldenvironment : WorldEnvironment;
+    private WorldEnvironment env; /// what it runs on (docs/ARCHITECTURE.md, "Dependencies")
+
     private WorldContext world;
 
     this(WorldContext world)
     {
+        this.env = world;
         this.world = world;
     }
 
@@ -174,20 +178,20 @@ final class ObjectScripts
             import dmangos.world.spellcast : duration, effectValue, radius;
             import dmangos.world.spellids : SpellEffect;
 
-            const spell = world.data.spells.spell(cast(uint) go.template_.data[3]);
+            const spell = env.worldData.spells.spell(cast(uint) go.template_.data[3]);
             if (spell is null)
                 return;
             // Suppression Aura targets enemies around its caster's location. The device is the
             // source of the debuff, so players must not cast the area effect on one another.
             const level = spell.spellLevel;
-            const lasts = duration(*spell, world.client, level);
+            const lasts = duration(*spell, env.clientData, level);
             int[3] amounts;
             float range = 0;
             foreach (i; 0 .. spell.effect.length)
                 if (spell.effect[i] == SpellEffect.applyAura)
                 {
                     amounts[i] = effectValue(*spell, i, level, 0);
-                    const effectRadius = radius(*spell, i, world.client);
+                    const effectRadius = radius(*spell, i, env.clientData);
                     if (range < effectRadius)
                         range = effectRadius;
                 }
@@ -319,7 +323,7 @@ final class ObjectScripts
         {
             import dmangos.protocol.chat : chatPacket;
 
-            const said = world.data.npcs.broadcastTexts.get(text, BroadcastText.init);
+            const said = env.worldData.npcs.broadcastTexts.get(text, BroadcastText.init);
             auto t = world.terrain(map.id);
             const p = go.position;
             if (said.maleText.length == 0 && said.femaleText.length == 0)
@@ -446,7 +450,7 @@ final class ObjectScripts
             auto session = world.onlinePlayer(caster.guid);
             if (session is null || session.player is null || session.currentMap !is map)
                 return ActionResult.notHere;
-            const info = world.data.spells.spell(spell);
+            const info = env.worldData.spells.spell(spell);
             if (info is null)
                 return ActionResult.failed;
             const self = !target || target.guid == caster.guid;

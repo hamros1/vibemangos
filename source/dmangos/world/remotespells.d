@@ -29,10 +29,14 @@ import dmangos.world.context : WorldContext;
 /// See the module documentation.
 final class RemoteSpells
 {
+    import dmangos.world.worldenvironment : WorldEnvironment;
+    private WorldEnvironment env; /// what it runs on (docs/ARCHITECTURE.md, "Dependencies")
+
     private WorldContext world;
 
     this(WorldContext world)
     {
+        this.env = world;
         this.world = world;
     }
 
@@ -46,7 +50,7 @@ final class RemoteSpells
         const effect = namedCreatureEffect(*spell);
         if (effect == noEffect || !world.spellScriptTargets(spell.id).length || world.spellScript(spell.id))
             return noEffect;
-        if (databaseSpellEffect(spell.effect[effect]) && !world.data.dbScripts.targetsOnly(spell.id))
+        if (databaseSpellEffect(spell.effect[effect]) && !env.worldData.dbScripts.targetsOnly(spell.id))
             return noEffect;
         return effect;
     }
@@ -74,7 +78,7 @@ final class RemoteSpells
     package const(uint)[] namedCreatureEntries(const(SpellInfo)* spell, size_t first)
     {
         const entries = world.spellScriptTargets(spell.id);
-        if (spell.id !in world.data.spellScriptTargetMasks)
+        if (spell.id !in env.worldData.spellScriptTargetMasks)
             return entries;
         uint[] eligible;
         foreach (entry; entries)
@@ -90,7 +94,7 @@ final class RemoteSpells
             permanentNamedCreatureVisual;
 
         const effect = namedCreatureChannelEffect(*spell);
-        const ms = duration(*spell, world.client, spell.spellLevel);
+        const ms = duration(*spell, env.clientData, spell.spellLevel);
         return effect != noEffect && namedCreatureEntries(spell, effect).length && !world.spellScript(spell.id)
             && (ms > 0 || (ms < 0 && permanentNamedCreatureVisual(spell.id)))
             && (namedChannelTriggerEffect(*spell) == noEffect || namedChannelCompletionSpell(spell) !is null)
@@ -106,15 +110,15 @@ final class RemoteSpells
         import dmangos.world.spellids : SpellEffect;
 
         const effect = namedChannelTriggerEffect(*spell);
-        if (effect == noEffect || spell.casting.amplitude[effect] != duration(*spell, world.client, spell.spellLevel))
+        if (effect == noEffect || spell.casting.amplitude[effect] != duration(*spell, env.clientData, spell.spellLevel))
             return null;
-        const child = world.data.spells.spell(spell.triggerSpell[effect]);
+        const child = env.worldData.spells.spell(spell.triggerSpell[effect]);
         if (child is null || (child.casting.speed != 0 && child.id != crystalPrisonCompletion)
             || (child.attributesEx & (0x04 | 0x40))
             || child.effect[0] != SpellEffect.dummy || child.effect[1] || child.effect[2]
             || namedCreatureShape(*child, 0) != ImplicitTarget.unitScriptNearCaster || child.casting.chainTarget[0] > 1
             || !world.spellScriptTargets(child.id, 0).length || world.spellScript(child.id)
-            || world.data.dbScripts.steps(DbScriptType.spell, child.id).length)
+            || env.worldData.dbScripts.steps(DbScriptType.spell, child.id).length)
             return null;
         return child;
     }
@@ -124,7 +128,7 @@ final class RemoteSpells
         import dmangos.world.spellselection : namedGameObjectShape;
 
         const shape = namedGameObjectShape(*spell, effect);
-        if (shape != ImplicitTarget.none && !world.spellScript(spell.id) && world.data.spellScriptObjects.get(spell.id, null).length)
+        if (shape != ImplicitTarget.none && !world.spellScript(spell.id) && env.worldData.spellScriptObjects.get(spell.id, null).length)
             return shape;
         return ImplicitTarget.none;
     }
@@ -155,14 +159,14 @@ final class RemoteSpells
         center = origin;
         if (spell.implicitTargetA[effect] == ImplicitTarget.database)
         {
-            const location = spell.id in world.data.spellTargets;
+            const location = spell.id in env.worldData.spellTargets;
             if (location is null || location.map != map_.id)
                 return false;
             center = location.at;
         }
         reach = shape == ImplicitTarget.gameobjectScriptNearCaster
-            ? namedCreatureRange(*spell, world.client) : radius(*spell, effect, world.client);
-        return isFinite(reach) && reach > 0 && world.client.isValidMapCoord(map_.id, center.x, center.y, center.z);
+            ? namedCreatureRange(*spell, env.clientData) : radius(*spell, effect, env.clientData);
+        return isFinite(reach) && reach > 0 && env.clientData.isValidMapCoord(map_.id, center.x, center.y, center.z);
     }
 
     package ulong[] namedGameObjectTargets(Map map_, const(SpellInfo)* spell, size_t effect, ImplicitTarget shape,
@@ -173,7 +177,7 @@ final class RemoteSpells
         float reach;
         if (!namedGameObjectGeometry(map_, spell, effect, shape, origin, center, reach))
             return null;
-        const entries = world.data.spellScriptObjects.get(spell.id, null);
+        const entries = env.worldData.spellScriptObjects.get(spell.id, null);
         const acrossNodes = world.sendGameObjectSpell !is null;
         if (shape != ImplicitTarget.gameobjectScriptNearCaster)
             return namedGameObjectsInArea(map_, center, reach, effect, entries, acrossNodes, spell.casting.maxAffectedTargets,
@@ -193,7 +197,7 @@ final class RemoteSpells
         auto map_ = caster.map;
         if (auto copy = cast(Replica) map_.findObject(guid))
         {
-            if (world.sendGameObjectSpell is null || copy.owner == world.nodeId)
+            if (world.sendGameObjectSpell is null || copy.owner == env.node)
                 return;
             const message = GameObjectSpell(world.nextGameplaySequence(), caster.combatGuid, guid,
                 spell.id, map_.id, map_.instanceId, cast(ubyte) effect, origin.x, origin.y, origin.z, triggered);
@@ -246,7 +250,7 @@ final class RemoteSpells
         import dmangos.world.gameobject : gameObjectAnimation, GameObjectAction;
         import dmangos.world.spellselection : namedGameObjectAnimation, namedGameObjectEntry;
 
-        if (!namedGameObjectEntry(world.data.spellScriptObjects.get(spell.id, null), effect, object.spawn.entry))
+        if (!namedGameObjectEntry(env.worldData.spellScriptObjects.get(spell.id, null), effect, object.spawn.entry))
             return false;
         Position center;
         float reach;
@@ -261,7 +265,7 @@ final class RemoteSpells
             import core.time : msecs;
             import std.math : sqrt;
             const distance = sqrt((at.x-origin.x) ^^ 2 + (at.y-origin.y) ^^ 2 + (at.z-origin.z) ^^ 2);
-            objectAnimations ~= ObjectAnimationImpact(world.clock() + (cast(int)(1000 * distance / spell.casting.speed)).msecs,
+            objectAnimations ~= ObjectAnimationImpact(env.now() + (cast(int)(1000 * distance / spell.casting.speed)).msecs,
                 map_, object, cast(uint) animation);
         }
         else if (animation >= 0)
@@ -331,12 +335,12 @@ final class RemoteSpells
         const proto = object.template_;
         if (proto.type != GameObjectType.trap || object.lootState != GoLootState.ready)
             return false;
-        const spell = world.data.spells.spell(cast(uint) proto.data[3]);
+        const spell = env.worldData.spells.spell(cast(uint) proto.data[3]);
         if (spell is null)
             return false;
         if (spell.effect[0] == SpellEffect.summonObjectWild)
         {
-            const ms = duration(*spell, world.client, cast(uint) proto.data[1]);
+            const ms = duration(*spell, env.clientData, cast(uint) proto.data[1]);
             if (world.summonWildGameObject(map_, cast(uint) spell.miscValue[0], object.position,
                     ms > 0 ? cast(uint)(ms / 1000) : 0) is null)
                 return false;
@@ -347,7 +351,7 @@ final class RemoteSpells
             auto trigger = world.summonCreature(map_, worldTrigger, object.position, TempSpawnType.timed, 1000, 0);
             if (trigger is null || trigger.ai is null)
                 return false;
-            trigger.factionTemplate = world.client.factionTemplates.lookup(proto.faction);
+            trigger.factionTemplate = env.clientData.factionTemplates.lookup(proto.faction);
             trigger.values.set!UNIT_FIELD_FACTIONTEMPLATE(proto.faction);
             // The invisible proxy is spawning an environmental hazard that can hit players and NPCs.
             trigger.values.set!UNIT_FIELD_FLAGS(trigger.values.get!UNIT_FIELD_FLAGS
@@ -357,7 +361,7 @@ final class RemoteSpells
         }
         if (proto.extraFlags & 1)
             map_.sendToObservers(object.guid, Opcode.SMSG_GAMEOBJECT_CUSTOM_ANIM, gameObjectAnimation(object.guid, 0));
-        object.trapReadyAt = world.unixTime + (proto.data[5] > 0 ? proto.data[5] : 4);
+        object.trapReadyAt = env.unixTime + (proto.data[5] > 0 ? proto.data[5] : 4);
         if (proto.data[4] > 0 && ++object.trapUses >= proto.data[4])
             map_.gameObjectUsedUp(object);
         return true;
@@ -371,7 +375,7 @@ final class RemoteSpells
         if (!peer || !message.sequence || !world.canWrite())
             return;
         auto map_ = world.existingMap(message.map, message.instance);
-        const spell = world.data.spells.spell(message.spell);
+        const spell = env.worldData.spells.spell(message.spell);
         if (map_ is null || map_.id != message.map || spell is null)
             return;
         const shape = namedGameObjectRouting(spell, message.effect);
@@ -405,7 +409,7 @@ final class RemoteSpells
         else if (map_.unit(message.caster))
             return;
         auto object = map_.gameObjectAt(message.target);
-        if (object is null || !world.client.isValidMapCoord(map_.id, message.x, message.y, message.z))
+        if (object is null || !env.clientData.isValidMapCoord(map_.id, message.x, message.y, message.z))
             return;
         const origin = Position(message.x, message.y, message.z);
         if (applyNamedGameObject(map_, spell, message.effect, shape, object, origin, message.caster)
@@ -455,7 +459,7 @@ final class RemoteSpells
             applyAreaDamage(0, map_, hit);
         else if (local || world.sendAreaDamage !is null)
         {
-            const due = world.clock() + delay.msecs;
+            const due = env.now() + delay.msecs;
             queueReplicaSpellImpact(ReplicaSpellImpact(due, hit, due + replicaImpactGrace));
         }
     }
@@ -470,7 +474,7 @@ final class RemoteSpells
         if (!count)
             return;
 
-        const now = world.clock();
+        const now = env.now();
         const transferTime = world.fleet.transportNow();
         foreach (ref impact; replicaSpellImpacts)
         {
@@ -518,7 +522,7 @@ final class RemoteSpells
         const count = reader.read!uint;
         if (!count)
             return;
-        const now = world.clock();
+        const now = env.now();
         const arrived = world.fleet.transportNow();
         ReplicaSpellImpact[] restored;
         foreach (_; 0 .. count)
@@ -550,7 +554,7 @@ final class RemoteSpells
         if (hit.playerProjectile)
         {
             if (!sendReplicaSpellImpact(map_, peer, hit, true))
-                queueReplicaSpellImpact(ReplicaSpellImpact(world.clock(), hit, MonoTime.init, hit.redirectOwner));
+                queueReplicaSpellImpact(ReplicaSpellImpact(env.now(), hit, MonoTime.init, hit.redirectOwner));
             return true;
         }
         if (!hit.channelled && spell.casting.speed > 0)
@@ -571,7 +575,7 @@ final class RemoteSpells
                     return false;
                 if (time >= 1)
                 {
-                    queueReplicaSpellImpact(ReplicaSpellImpact(world.clock() + (cast(int) time).msecs, hit));
+                    queueReplicaSpellImpact(ReplicaSpellImpact(env.now() + (cast(int) time).msecs, hit));
                     return true;
                 }
             }
@@ -677,12 +681,12 @@ final class RemoteSpells
         import dmangos.world.combat : creatureTypeHumanoid;
         import dmangos.world.updatefields : OBJECT_FIELD_ENTRY, TypeId;
 
-        if (!world.canWrite() || target.replica.owner == world.nodeId)
+        if (!world.canWrite() || target.replica.owner == env.node)
             return false;
         uint targetType = creatureTypeHumanoid;
         if (target.replica.fields.type == TypeId.unit)
         {
-            const template_ = target.replica.fields.get!OBJECT_FIELD_ENTRY in world.data.creatureTemplates;
+            const template_ = target.replica.fields.get!OBJECT_FIELD_ENTRY in env.worldData.creatureTemplates;
             if (template_ is null)
                 return false;
             targetType = template_.creatureType;
@@ -719,7 +723,7 @@ final class RemoteSpells
             return;
         if (request.reply)
             return creatureSwingReply(peer, request);
-        if (request.destination != world.nodeId || request.sequence <= lastCreatureSwing.get(peer, 0))
+        if (request.destination != env.node || request.sequence <= lastCreatureSwing.get(peer, 0))
             return;
         lastCreatureSwing[peer] = request.sequence;
         if (request.retaliation.length)
@@ -740,16 +744,16 @@ final class RemoteSpells
         if (copy is null || copy.owner != peer || copy.fields.type != TypeId.unit)
             return;
         auto source = UnitRef.observed(copy, map_);
-        const relation = source.combatRelations(world.client);
+        const relation = source.combatRelations(env.clientData);
         const controller = copy.meleeController;
         enum disabled = UnitFlags.pacified | UnitFlags.stunned | UnitFlags.confused | UnitFlags.fleeing;
         if (request.controller != controller
             || (!controller && (relation.playerControlled
                 || (victim.kind == UnitKind.creature && !victim.creature.meleeController)))
             || (controller && victim.kind == UnitKind.player && victim.session.dueling.duelingWith(controller))
-            || (relation.unitFlags & disabled) || !canAttackNow(relation, victim.relating(), world.client))
+            || (relation.unitFlags & disabled) || !canAttackNow(relation, victim.relating(), env.clientData))
             return;
-        const template_ = copy.fields.get!OBJECT_FIELD_ENTRY in world.data.creatureTemplates;
+        const template_ = copy.fields.get!OBJECT_FIELD_ENTRY in env.worldData.creatureTemplates;
         if (template_ is null)
             return;
         auto attacker = copy.meleeGeometry();
@@ -758,10 +762,10 @@ final class RemoteSpells
         auto defender = victim.fighter;
         if (!creatureSwingInReach(attacker, defender))
             return;
-        const spell = request.spell ? world.data.spells.spell(request.spell) : null;
+        const spell = request.spell ? env.worldData.spells.spell(request.spell) : null;
         const weaponEffect = spell is null ? -1 : nextWeaponSwingEffect(*spell);
         if (request.spell && (weaponEffect < 0 || !isFinite(request.spellThreat) || request.spellThreat < 0
-            || !creatureTargetInRange(spell, attacker, defender, world.client)
+            || !creatureTargetInRange(spell, attacker, defender, env.clientData)
             || !map_.inLineOfSight(attacker.position, defender.position)))
             return;
         attacker.worldBoss = template_.rank == 3;
@@ -869,7 +873,7 @@ final class RemoteSpells
                 owner.pvp.attackedFlaggedPlayer();
         if (reply.spell)
         {
-            const spell = world.data.spells.spell(reply.spell);
+            const spell = env.worldData.spells.spell(reply.spell);
             if (spell is null || reply.spellMiss > SpellMissInfo.reflect)
                 return;
             const miss = cast(SpellMissInfo) reply.spellMiss;
@@ -977,11 +981,11 @@ final class RemoteSpells
             if (!caster)
                 return;
         }
-        const attacker = caster.combatRelations(world.client);
+        const attacker = caster.combatRelations(env.clientData);
         const casterFields = caster.replica is null ? caster.fields : &caster.replica.fieldsOf();
-        const hostile = canAttack(attacker, victim.relating(), world.client,
+        const hostile = canAttack(attacker, victim.relating(), env.clientData,
             world.groups.sameGroup(message.caster, message.target));
-        const spell = world.data.spells.spell(message.spell);
+        const spell = env.worldData.spells.spell(message.spell);
         if (spell is null)
             return;
         if (message.namedCreature && (message.groundTick || message.creatureArea
@@ -1014,7 +1018,7 @@ final class RemoteSpells
             if (operation != AreaDamage.ChannelUpdate.none)
                 return applyRemoteChannelUpdate(peer, message, operation, caster, victim, spell);
             const validEffect = message.namedCreature
-                ? message.effect == targetEffect && message.radius == namedCreatureRange(*spell, world.client)
+                ? message.effect == targetEffect && message.radius == namedCreatureRange(*spell, env.clientData)
                     && message.auraMs > 0
                 : isTargetedProcEffect(*spell, message.effect);
             if (!validEffect || casterFields.get!UNIT_CHANNEL_SPELL != message.spell
@@ -1056,7 +1060,7 @@ final class RemoteSpells
 
             if (victim.kind != UnitKind.creature
                 || message.effect != namedCreatureEffectFor(spell, namedCreatureRouting(spell), victim.creature.spawn.entry)
-                || message.radius != namedCreatureRadius(*spell, message.effect, world.client)
+                || message.radius != namedCreatureRadius(*spell, message.effect, env.clientData)
                 || !world.spellScriptTargets(spell.id).canFind(victim.creature.spawn.entry))
                 return replyCreatureCast(peer, message, SpellMissInfo.evade);
             const shape = namedCreatureShape(*spell, message.effect);
@@ -1064,17 +1068,17 @@ final class RemoteSpells
                 && shape != ImplicitTarget.unitScriptNearCaster))
                 return replyCreatureCast(peer, message, SpellMissInfo.evade);
             if (shape == ImplicitTarget.enumUnitsScriptInCone60 && !inSpellCone(
-                Position(message.x, message.y, message.z, message.facing), p, spellCone(world.data, spell.id)))
+                Position(message.x, message.y, message.z, message.facing), p, spellCone(env.worldData, spell.id)))
                 return replyCreatureCast(peer, message, SpellMissInfo.evade);
             if (shape == ImplicitTarget.enumUnitsScriptAoeAtDestLoc)
             {
-                if (!world.client.isValidMapCoord(map_.id, message.x, message.y, message.z, 0))
+                if (!env.clientData.isValidMapCoord(map_.id, message.x, message.y, message.z, 0))
                     return;
                 if (spell.implicitTargetA[message.effect] == ImplicitTarget.database)
                 {
                     Position expected;
-                    if (!namedCreatureCenter(*spell, message.effect, world.client, map_.id, caster.position,
-                        spell.id in world.data.spellTargets, null, expected) || message.x != expected.x || message.y != expected.y
+                    if (!namedCreatureCenter(*spell, message.effect, env.clientData, map_.id, caster.position,
+                        spell.id in env.worldData.spellTargets, null, expected) || message.x != expected.x || message.y != expected.y
                         || message.z != expected.z)
                         return;
                 }
@@ -1112,13 +1116,13 @@ final class RemoteSpells
             if (casterFields.type != TypeId.unit || !hostile || !attacker.alive || victim.untouchable)
                 return;
             const shape = creatureAreaShape(*spell, message.effect);
-            if (shape == ImplicitTarget.none || message.radius != radius(*spell, message.effect, world.client)
+            if (shape == ImplicitTarget.none || message.radius != radius(*spell, message.effect, env.clientData)
                 || !isFinite(message.facing))
                 return;
             auto origin = caster.position;
             origin.orientation = message.facing;
             if (shape == ImplicitTarget.enemiesInCone && !imported!"dmangos.world.spellselection".inSpellCone(origin,
-                    victim.position, imported!"dmangos.world.spellselection".spellCone(world.data, spell.id)))
+                    victim.position, imported!"dmangos.world.spellselection".spellCone(env.worldData, spell.id)))
                 return;
             if (message.auraAbsent && victim.hasAuraOf(spell.id))
                 return;
@@ -1132,7 +1136,7 @@ final class RemoteSpells
                 return;
             if (!hostile || !attacker.alive || victim.untouchable
                 || (message.auraAbsent && victim.hasAuraOf(spell.id))
-                || !creatureTargetInRange(spell, caster.fighter, victim.fighter, world.client)
+                || !creatureTargetInRange(spell, caster.fighter, victim.fighter, env.clientData)
                 || !map_.inLineOfSight(caster.position, victim.position))
                 return replyCreatureCast(peer, message, SpellMissInfo.evade);
             if (spell.effect[message.effect] == SpellEffect.applyAura)
@@ -1244,7 +1248,7 @@ final class RemoteSpells
             owner = hint.node;
         else if (auto copy = cast(Replica) map_.findObject(message.target))
             owner = copy.owner;
-        if (!owner || owner == world.nodeId)
+        if (!owner || owner == env.node)
             return;
         auto redirect = cast(AreaDamage) message;
         redirect.reply = true;
@@ -1259,13 +1263,13 @@ final class RemoteSpells
         import dmangos.world.unit : UnitKind;
 
         auto map_ = world.existingMap(message.map, message.instance);
-        const spell = world.data.spells.spell(message.spell);
+        const spell = env.worldData.spells.spell(message.spell);
         if (map_ is null || !validGroundTick(spell, message))
             return;
         auto unit = map_.unit(message.caster);
         if (!unit.alive)
             return;
-        if (message.redirectOwner != world.nodeId)
+        if (message.redirectOwner != env.node)
         {
             if (world.sendAreaDamage !is null && message.redirectOwner != peer)
             {
@@ -1358,7 +1362,7 @@ final class RemoteSpells
         if (child is null || !world.spellScriptTargets(child.id, 0).canFind(victim.creature.spawn.entry))
             return;
         const from = caster.position, to = victim.position;
-        const reach = namedCreatureRange(*spell, world.client) + caster.fighter.combatReach + victim.fighter.combatReach;
+        const reach = namedCreatureRange(*spell, env.clientData) + caster.fighter.combatReach + victim.fighter.combatReach;
         if (!((from.x - to.x) ^^ 2 + (from.y - to.y) ^^ 2 + (from.z - to.z) ^^ 2 <= reach ^^ 2)
             || !victim.map.inLineOfSight(from, to))
             return;
@@ -1539,7 +1543,7 @@ final class RemoteSpells
         import dmangos.world.updatefields : UNIT_FIELD_MAXPOWER1;
 
         auto source = world.onlinePlayer(message.caster);
-        const spell = world.data.spells.spell(message.spell);
+        const spell = env.worldData.spells.spell(message.spell);
         if (source is null || source.player is null || !source.player.alive || spell is null
             || message.effect >= spell.effect.length || message.target == message.caster)
             return;
@@ -1632,9 +1636,9 @@ final class RemoteSpells
                     auto retry = cast(AreaDamage) message;
                     retry.reply = false;
                     retry.redirectOwner = peer;
-                    if (message.redirectOwner == world.nodeId)
+                    if (message.redirectOwner == env.node)
                         applyAreaDamage(0, map_, retry);
-                    else if (const spell = world.data.spells.spell(message.spell))
+                    else if (const spell = env.worldData.spells.spell(message.spell))
                         sendReplicaSpell(map_, message.redirectOwner, spell, retry);
                 }
             return;
@@ -1646,7 +1650,7 @@ final class RemoteSpells
         if (caster is null || caster.player is null || caster.transferring
             || caster.currentMap.id != message.map || caster.currentMap.instanceId != message.instance)
             return;
-        const spell = world.data.spells.spell(message.spell);
+        const spell = env.worldData.spells.spell(message.spell);
         if (spell is null || message.miss > SpellMissInfo.reflect)
             return;
         auto map_ = caster.currentMap;
@@ -1750,7 +1754,7 @@ final class RemoteSpells
             return;
         }
         auto target = spellImpactTarget(map_, peer, message.target);
-        const spell = world.data.spells.spell(message.spell);
+        const spell = env.worldData.spells.spell(message.spell);
         if (caster is null || !target || spell is null || message.effect >= spell.effect.length
             || message.miss > SpellMissInfo.reflect)
             return;
@@ -1805,7 +1809,7 @@ final class RemoteSpells
         if (renewal.controller == renewal.source ? source.fields.type != TypeId.player
             : source.fields.type != TypeId.unit || source.fields.get!UNIT_FIELD_SUMMONEDBY != renewal.controller)
             return;
-        if (const spell = world.data.spells.spell(renewal.spell))
+        if (const spell = env.worldData.spells.spell(renewal.spell))
             member.renewPartyAreaAura(spell, renewal);
     }
 
@@ -1856,7 +1860,7 @@ final class RemoteSpells
         if (totem is null || totem.owner != peer || totem.fields.type != TypeId.unit
             || !totem.fields.get!UNIT_FIELD_HEALTH || totem.fields.get!UNIT_FIELD_SUMMONEDBY != pulse.controller)
             return;
-        const totemSpells = totem.fields.get!OBJECT_FIELD_ENTRY in world.data.creatureControlSpells;
+        const totemSpells = totem.fields.get!OBJECT_FIELD_ENTRY in env.worldData.creatureControlSpells;
         if (totemSpells is null || (*totemSpells)[0] != pulse.aura)
             return;
         const aura = world.spellInfo(pulse.aura);
@@ -1868,7 +1872,7 @@ final class RemoteSpells
         const duration = cast(int) (pulse.expires - world.fleet.transportNow());
         if (duration <= 0 || duration > aura.casting.amplitude[pulse.auraEffect] * 2)
             return;
-        const reach = radius(*spell, pulse.weaponEffect, world.client);
+        const reach = radius(*spell, pulse.weaponEffect, env.clientData);
         const at = totem.position, where = member.player.position;
         if ((at.x - where.x) ^^ 2 + (at.y - where.y) ^^ 2 + (at.z - where.z) ^^ 2 <= reach * reach)
             member.enchanting.enchantWeaponFromTotem(spell.miscValue[pulse.weaponEffect], duration);
@@ -1901,7 +1905,7 @@ final class RemoteSpells
         if (group is null || group.id != message.group || !group.isMember(message.target)
             || message.caster == message.target)
             return;
-        const spell = world.data.spells.spell(message.spell);
+        const spell = env.worldData.spells.spell(message.spell);
         if (spell is null || !message.amount)
             return;
         if (message.previous)
@@ -1926,7 +1930,7 @@ final class RemoteSpells
         if (auto copy = cast(Replica) target.currentMap.findObject(message.caster))
             if (copy.owner == peer && copy.fields.type == TypeId.player)
             {
-                const helper = copy.playerRelations(world.client);
+                const helper = copy.playerRelations(env.clientData);
                 const threat = cast(uint) max(0, restored * message.threatFactor + message.threatFlat);
                 result.causedThreat = imported!"dmangos.world.creatureai".assistThreat(target.currentMap, target.threateners,
                     UnitRef.observed(copy, target.currentMap), threat, *spell, &helper);
@@ -1960,7 +1964,7 @@ final class RemoteSpells
         caster.currentMap.sendToWatchers(caster, healLog(message.target, message.caster, message.spell, message.amount, message.critical), true);
         if (message.suppressProcs)
             return;
-        if (const spell = world.data.spells.spell(message.spell))
+        if (const spell = env.worldData.spells.spell(message.spell))
             if (auto copy = cast(Replica) caster.currentMap.findObject(message.target))
                 if (copy.owner == peer)
                     caster.procAuras(spellProcFlags(*spell, true, false), UnitRef.observed(copy, caster.currentMap),

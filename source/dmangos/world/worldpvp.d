@@ -790,6 +790,9 @@ version (unittest) private import core.time : msecs;
  */
 final class WorldPvpFollower
 {
+    import dmangos.world.worldenvironment : WorldEnvironment;
+    private WorldEnvironment env; /// what it runs on (docs/ARCHITECTURE.md, "Dependencies")
+
     import dmangos.world.context : WorldContext;
 
     private WorldContext context;
@@ -804,6 +807,7 @@ final class WorldPvpFollower
 
     this(WorldContext context)
     {
+        this.env = context;
         this.context = context;
     }
 
@@ -851,7 +855,7 @@ final class WorldPvpFollower
                 return;
             const winner = teamOf(now.favored);
             announcerSays(winner, silithystVictoryTexts[winner]);
-            zoneDefenseNotice(zoneSilithus, context.data.serverStrings.get(silithystCapturedStrings[winner], null));
+            zoneDefenseNotice(zoneSilithus, env.worldData.serverStrings.get(silithystCapturedStrings[winner], null));
             return;
         }
         foreach (team; [PvpTeam.alliance, PvpTeam.horde])
@@ -877,7 +881,7 @@ final class WorldPvpFollower
     /// Asks the service how it stands (a cluster node starting).
     void ask()
     {
-        context.services.call!(WorldPvpHost.current)(WorldPvpQuery(context.nodeId), (WorldPvp w) { heard(w); });
+        context.services.call!(WorldPvpHost.current)(WorldPvpQuery(env.node), (WorldPvp w) { heard(w); });
     }
 
     /// Each tick: once a second the players at the towers counted, and reported when the counts changed (or every
@@ -901,7 +905,7 @@ final class WorldPvpFollower
             return;
         reported = counts;
         sinceReported = Duration.zero;
-        context.services.call!(WorldPvpHost.present)(TowerPresence(context.nodeId, counts));
+        context.services.call!(WorldPvpHost.present)(TowerPresence(env.node, counts));
     }
 
     /// The banner's look a game object of world PvP has now (its art kit); 0 for one that is none of its.
@@ -973,7 +977,7 @@ final class WorldPvpFollower
         foreach (c; map.creaturesNear(Position(t.x, t.y, t.z, 0), 60))
             if (c.template_.entry == williamKielar && c.values.get!UNIT_FIELD_FACTIONTEMPLATE != faction)
             {
-                c.factionTemplate = context.client.factionTemplates.lookup(faction);
+                c.factionTemplate = env.clientData.factionTemplates.lookup(faction);
                 c.values.set!UNIT_FIELD_FACTIONTEMPLATE(faction);
                 map.flushCreature(c);
             }
@@ -1044,7 +1048,7 @@ final class WorldPvpFollower
     {
         import dmangos.world.npcdata : BroadcastText;
 
-        const said = context.data.npcs.broadcastTexts.get(text, BroadcastText.init);
+        const said = env.worldData.npcs.broadcastTexts.get(text, BroadcastText.init);
         if (said.maleText.length == 0 && said.femaleText.length == 0)
             return;
         zoneDefenseNotice(zoneEasternPlaguelands, said.text(false));

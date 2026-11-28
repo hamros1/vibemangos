@@ -13,10 +13,14 @@ import dmangos.world.context : WorldContext;
 /// See the module documentation.
 final class PostOffice
 {
+    import dmangos.world.worldenvironment : WorldEnvironment;
+    private WorldEnvironment env; /// what it runs on (docs/ARCHITECTURE.md, "Dependencies")
+
     private WorldContext world;
 
     this(WorldContext world)
     {
+        this.env = world;
         this.world = world;
     }
 
@@ -28,11 +32,11 @@ final class PostOffice
     {
         import dmangos.world.opcodes : Opcode;
 
-        const now = world.unixTime;
+        const now = env.unixTime;
         mail.id = world.nextMailId();
         mail.deliverTime = now + delay;
         mail.expireTime = mail.deliverTime + (mail.cod ? 3 : 30) * 24 * 60 * 60;
-        world.database.sendMail(mail);
+        env.worldDatabase.sendMail(mail);
         if (delay == 0)
             world.deliverTo(mail.receiver, Opcode.SMSG_RECEIVED_MAIL, [ubyte(0), 0, 0, 0]);
     }
@@ -58,15 +62,15 @@ final class PostOffice
         if (body.length)
         {
             m.itemTextId = world.nextMailId();
-            world.database.saveItemText(m.itemTextId, body);
+            env.worldDatabase.saveItemText(m.itemTextId, body);
         }
         if (withItem && a.itemGuid)
         {
             m.itemGuid = a.itemGuid;
             m.itemEntry = a.itemEntry;
-            auto item = world.database.looseItem(a.itemGuid);
+            auto item = env.worldDatabase.looseItem(a.itemGuid);
             if (!item.isNull)
-                world.database.saveLooseItem(item.get, receiver); // now the receiver's
+                env.worldDatabase.saveLooseItem(item.get, receiver); // now the receiver's
         }
         postMail(m, !withItem && !money ? 60 * 60 : 0);
     }
@@ -74,8 +78,8 @@ final class PostOffice
     /// The house of an auction (Stormwind's if it is not known).
     const(AuctionHouseEntry)* auctionHouse(uint houseId)
     {
-        auto house = world.client.auctionHouses.lookup(houseId);
-        return house !is null ? house : world.client.auctionHouses.lookup(1);
+        auto house = env.clientData.auctionHouses.lookup(houseId);
+        return house !is null ? house : env.clientData.auctionHouses.lookup(1);
     }
 
     /**
@@ -89,7 +93,7 @@ final class PostOffice
         import dmangos.world.opcodes : Opcode;
 
         const house = auctionHouse(a.houseId);
-        const cut = house is null ? 0 : a.cut(*house, world.config.rateAuctionCut);
+        const cut = house is null ? 0 : a.cut(*house, env.settings.rateAuctionCut);
         world.deliverTo(a.owner, Opcode.SMSG_AUCTION_OWNER_NOTIFICATION, ownerNotification(a, true));
         auctionMail(a.owner, a, AuctionMail.successful, a.bid + a.deposit - cut, false,
             format!"%16x:%s:%s:%s:%s"(a.bidder, a.bid, a.buyout, a.deposit, cut));
@@ -118,9 +122,9 @@ final class PostOffice
     /// The auctions over are settled (here only on the coordinator, or alone).
     package void settleAuctions()
     {
-        foreach (ref a; world.database.expiredAuctions(world.unixTime))
+        foreach (ref a; env.worldDatabase.expiredAuctions(env.unixTime))
         {
-            if (!world.database.deleteAuction(a.id, a.bid))
+            if (!env.worldDatabase.deleteAuction(a.id, a.bid))
                 continue; // settled meanwhile (bought out)
             if (a.bid)
                 auctionSold(a);
@@ -160,9 +164,9 @@ final class PostOffice
     package void settleOldMail()
     {
         enum uint checkReturned = 0x02, checkCodPayment = 0x08;
-        foreach (ref m; world.database.expiredMail(world.unixTime))
+        foreach (ref m; env.worldDatabase.expiredMail(env.unixTime))
         {
-            world.database.deleteMail(m.id);
+            env.worldDatabase.deleteMail(m.id);
             // "After the expiry period the mail is returned to the sender" with its item or money; the auction
             // house's and NPCs' is discarded (WoWWiki "Mail", 2006-11; docs/FORMULAS.md "Mail").
             if ((m.itemGuid || m.money) && m.messageType == 0 && m.sender
@@ -178,13 +182,13 @@ final class PostOffice
                 back.itemEntry = m.itemEntry;
                 back.checked = checkReturned;
                 if (back.itemGuid)
-                    if (auto item = world.database.looseItem(back.itemGuid))
-                        world.database.saveLooseItem(item.get, back.receiver);
+                    if (auto item = env.worldDatabase.looseItem(back.itemGuid))
+                        env.worldDatabase.saveLooseItem(item.get, back.receiver);
                 postMail(back, 0);
                 continue;
             }
             if (m.itemGuid)
-                world.database.deleteLooseItem(m.itemGuid);
+                env.worldDatabase.deleteLooseItem(m.itemGuid);
         }
     }
 }
