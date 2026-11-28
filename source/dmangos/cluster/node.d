@@ -1808,6 +1808,8 @@ final class ClusterNode : LinkOwner
                     finishTakeoverSessions();
                 }
                 // It ignored what came before it took this node as its coordinator: the view and table again.
+                info!"cluster: node %s took this node as its coordinator: view %s and table version %s sent again"(peer,
+                    viewVersion, authority.version_);
                 link.send(View(viewCoordinator, viewVersion, members));
                 link.send(RegionTable(viewCoordinator, authority.version_, authority.regions.dup));
                 if (replication !is null)
@@ -1822,10 +1824,14 @@ final class ClusterNode : LinkOwner
                 return takeView(decode!View(payload));
             case MessageType.regionTable:
                 auto table = decode!RegionTable(payload);
+                const fromNew = table.coordinatorIncarnation != regions_.coordinator;
                 if ((quorumId ? electedTerm : link.peer.incarnation) == table.coordinatorIncarnation
                     && (!quorumId || peer == coordinatorId)
                     && regions_.take(table.coordinatorIncarnation, table.version_, table.regions) && !quorumId)
                 {
+                    if (fromNew) // (a stalled handover is read from this: a draining node's releases are due again)
+                        info!"cluster: took table version %s from a new coordinator (node %s): %s release(s) due"(
+                            table.version_, peer, regions_.releases().length);
                     // A new coordinator's table drops the old one's lease; its own echoes, already on this link,
                     // renew it now, as the next tick would. In between, a gateway's player would be fenced out
                     // unsaved (`ClusterBridge.fenceGatewaySimulations` runs first in the world's tick).
