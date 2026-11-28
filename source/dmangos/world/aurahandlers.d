@@ -375,7 +375,7 @@ private:
         inProc = true;
         scope (exit)
             inProc = false;
-        runProcs(flags, other, hit);
+        procs.runProcs(flags, other, hit);
     }
 
     /**

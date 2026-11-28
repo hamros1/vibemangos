@@ -900,7 +900,7 @@ mixin template ClassSpells()
             castCustom(c.spell, c.target, c.custom);
     }
 
-    private ProcCast[] heldProcs; // procs that wait for the end of the cast (`Spell::AddTriggeredSpell`)
+    private procs.ProcCast[] heldProcs; // procs that wait for the end of the cast (`Spell::AddTriggeredSpell`)
 
     /**
      * `Spell::ProcSpellAuraTriggers`: each of the caster's Add Target Trigger auras that affects `spell` (Frostbite,
@@ -912,7 +912,7 @@ mixin template ClassSpells()
         import dmangos.world.spellmods : affects;
 
         enum uint relentlessStrikesEnergy = 14181;
-        ProcCast[] casts;
+        procs.ProcCast[] casts;
         foreach (aura; player.auras.list)
             foreach (k; 0 .. 3)
             {
@@ -933,7 +933,7 @@ mixin template ClassSpells()
                     if (!unit && target == remote.combatGuid)
                         unit = remote;
                     if (unit && (unit.alive || (returnsEnergy && player.alive)) && uniform01(map.random) * 100 < chance)
-                        casts ~= ProcCast(trigger, returnsEnergy ? player.guid : target);
+                        casts ~= procs.ProcCast(trigger, returnsEnergy ? player.guid : target);
                 }
             }
         foreach (c; casts)
@@ -1528,7 +1528,7 @@ mixin template ClassSpells()
      * Shield's damage is its rank's; Illumination gives back the mana of the heal that crit; Blessed Recovery heals a
      * share of the blow; Ruthlessness and Seal Fate wait for the end of the finishing move.
      */
-    package bool classProcTrigger(Aura aura, size_t i, const ref ProcHit hit, UnitRef other, ref ProcCast c)
+    package bool classProcTrigger(Aura aura, size_t i, const ref ProcHit hit, UnitRef other, ref procs.ProcCast c)
     {
         // The warrior's, rogue's and hunter's (dmangos.world.physicalclasses): Improved Sap's stealth.
         bool casts;
@@ -1555,7 +1555,7 @@ mixin template ClassSpells()
             const bleed = context.data.spells.spell(deepWound);
             const ticks = bleed is null || bleed.casting.amplitude[0] <= 0 ? 4
                 : duration(*bleed, context.client, player.data.level) / bleed.casting.amplitude[0];
-            c = ProcCast(deepWound, other.combatGuid,
+            c = procs.ProcCast(deepWound, other.combatGuid,
                 CustomValues.first(cast(int)((offHand ? offAverage : average) * share / 100 / ticks)));
             return true;
         }
@@ -1573,7 +1573,7 @@ mixin template ClassSpells()
             const healed = hit.spell is null ? null : illuminatedSpell(hit.spell);
             if (healed is null)
                 return false;
-            c = ProcCast(illuminationMana, player.guid, CustomValues.first(cast(int) healed.casting.manaCost));
+            c = procs.ProcCast(illuminationMana, player.guid, CustomValues.first(cast(int) healed.casting.manaCost));
             return true;
         }
         // Blessed Recovery: a third of a share of the blow each tick.
@@ -1582,7 +1582,7 @@ mixin template ClassSpells()
             const heal = rankSpell(blessedRecoveryHeal, spell.id);
             if (!heal)
                 return false;
-            c = ProcCast(heal, player.guid, CustomValues.first(cast(int)(hit.damage * aura.amount[i] / 100 / 3)));
+            c = procs.ProcCast(heal, player.guid, CustomValues.first(cast(int)(hit.damage * aura.amount[i] / 100 / 3)));
             return true;
         }
         // Ruthlessness, Seal Fate: their point after the finishing move (else it would be spent with the others).
@@ -1617,7 +1617,7 @@ mixin template ClassSpells()
      * share of a fire crit; Combustion's growing crit chance (gone at the last charge's crit); Master of Elements'
      * mana back. True if it did something.
      */
-    package bool classDummyProc(Aura aura, size_t i, const ref ProcHit hit, UnitRef other, ref ProcCast[] casts)
+    package bool classDummyProc(Aura aura, size_t i, const ref ProcHit hit, UnitRef other, ref procs.ProcCast[] casts)
     {
         const spell = aura.spell;
         // Sweeping Strikes: the blow again at another enemy near (Whirlwind's, and Execute's at one over a fifth of its
@@ -1634,9 +1634,9 @@ mixin template ClassSpells()
             const execute = hit.spell !is null && hit.spell.casting.targetAuraState == AuraState.healthless20Percent;
             auto unit = map.unit(second);
             if (hit.spell !is null && (hit.spell.id == whirlwind || execute && !(healthOf(unit)[0] * 5 < healthOf(unit)[1])))
-                casts ~= ProcCast(sweepingWeapon, second);
+                casts ~= procs.ProcCast(sweepingWeapon, second);
             else
-                casts ~= ProcCast(sweepingDamage, second, CustomValues.first(cast(int) hit.damage));
+                casts ~= procs.ProcCast(sweepingDamage, second, CustomValues.first(cast(int) hit.damage));
             return true;
         }
         // Retaliation: a strike back at each swing that does not come from behind.
@@ -1650,7 +1650,7 @@ mixin template ClassSpells()
                 return false;
             auto always = CustomValues.init;
             always.alwaysHits = true; // TRIGGERED_IGNORE_HIT_CALCULATION
-            casts ~= ProcCast(retaliationStrike, other.combatGuid, always);
+            casts ~= procs.ProcCast(retaliationStrike, other.combatGuid, always);
             return true;
         }
         if (paladinDummyProc(aura, i, hit, other, casts))
@@ -1661,7 +1661,7 @@ mixin template ClassSpells()
             const damage = rankSpell(sealOfRighteousnessDamage, spell.id);
             if (!damage || !other)
                 return false;
-            casts ~= ProcCast(damage, other.combatGuid, CustomValues.first(sealOfRighteousnessAmount(aura.amount[i],
+            casts ~= procs.ProcCast(damage, other.combatGuid, CustomValues.first(sealOfRighteousnessAmount(aura.amount[i],
                 spell)));
             return true;
         }
@@ -1671,7 +1671,7 @@ mixin template ClassSpells()
             enum uint igniteBurn = 12654;
             if (!other || !(hit.procEx & ProcEx.criticalHit))
                 return false;
-            casts ~= ProcCast(igniteBurn, other.combatGuid, CustomValues.first(cast(int)(hit.damage * share / 100)));
+            casts ~= procs.ProcCast(igniteBurn, other.combatGuid, CustomValues.first(cast(int)(hit.damage * share / 100)));
             return true;
         }
         // Combustion: each fire spell adds to the crit chance, a crit uses a charge; the last one ends it.
@@ -1685,7 +1685,7 @@ mixin template ClassSpells()
                     removeAura(stacks);
                 return true;
             }
-            casts ~= ProcCast(combustionCrit, player.guid);
+            casts ~= procs.ProcCast(combustionCrit, player.guid);
             return crit;
         }
         // Magic Absorption: a spell resisted whole gives back a share of the mana (29442), once a second at most
@@ -1698,7 +1698,7 @@ mixin template ClassSpells()
             if (!(hit.procEx & ProcEx.resist))
                 return false;
             const mana = cast(int)(player.values.get!UNIT_FIELD_MAXPOWER1(Power.mana) * aura.amount[i] / 100);
-            casts ~= ProcCast(magicAbsorptionMana, player.guid, CustomValues.first(mana));
+            casts ~= procs.ProcCast(magicAbsorptionMana, player.guid, CustomValues.first(mana));
             return true;
         }
         // Master of Elements
@@ -1711,7 +1711,7 @@ mixin template ClassSpells()
                 * player.stats.baseMana / 100) * aura.amount[i] / 100;
             if (cost <= 0)
                 return false;
-            casts ~= ProcCast(manaBack, player.guid, CustomValues.first(cost));
+            casts ~= procs.ProcCast(manaBack, player.guid, CustomValues.first(cost));
             return true;
         }
         return false;
@@ -1721,7 +1721,7 @@ mixin template ClassSpells()
      * A paladin's dummy aura procced: Eye for an Eye deals its share of a spell's crit back to the caster (25997), never
      * more than half the paladin's health (its tooltip).
      */
-    private bool paladinDummyProc(Aura aura, size_t i, const ref ProcHit hit, UnitRef other, ref ProcCast[] casts)
+    private bool paladinDummyProc(Aura aura, size_t i, const ref ProcHit hit, UnitRef other, ref procs.ProcCast[] casts)
     {
         static immutable uint[] eyeForAnEye = [9799, 25988];
         enum uint eyeForAnEyeDamage = 25997;
@@ -1731,7 +1731,7 @@ mixin template ClassSpells()
             return false;
         const half = player.values.get!UNIT_FIELD_MAXHEALTH / 2;
         const back = cast(int) min(hit.damage * aura.amount[i] / 100, half);
-        casts ~= ProcCast(eyeForAnEyeDamage, other.combatGuid, CustomValues.first(back));
+        casts ~= procs.ProcCast(eyeForAnEyeDamage, other.combatGuid, CustomValues.first(back));
         return back > 0;
     }
 
@@ -1739,7 +1739,7 @@ mixin template ClassSpells()
      * A haste aura procced (`HandleHasteAuraProc`): Blade Flurry strikes another enemy near for the swing's damage; true
      * if it did (a charge, as for the others, goes then).
      */
-    package bool classHasteProc(Aura aura, size_t i, const ref ProcHit hit, UnitRef other, ref ProcCast[] casts)
+    package bool classHasteProc(Aura aura, size_t i, const ref ProcHit hit, UnitRef other, ref procs.ProcCast[] casts)
     {
         enum uint bladeFlurry = 13877, bladeFlurryStrike = 22482;
         if (aura.spell.id != bladeFlurry)
@@ -1747,7 +1747,7 @@ mixin template ClassSpells()
         const second = anotherEnemyNear(other);
         if (!second)
             return false;
-        casts ~= ProcCast(bladeFlurryStrike, second, CustomValues.first(cast(int) hit.damage));
+        casts ~= procs.ProcCast(bladeFlurryStrike, second, CustomValues.first(cast(int) hit.damage));
         return true;
     }
 
@@ -1805,7 +1805,7 @@ mixin template ClassSpells()
     }
 
     /// An override class script aura procced: Nightfall's Shadow Trance on a Corruption or Drain Life tick.
-    package bool classScriptProc(Aura aura, size_t i, const ref ProcHit hit, UnitRef other, ref ProcCast[] casts)
+    package bool classScriptProc(Aura aura, size_t i, const ref ProcHit hit, UnitRef other, ref procs.ProcCast[] casts)
     {
         enum int nightfall = 4309;
         enum uint shadowTrance = 17941;
@@ -1813,7 +1813,7 @@ mixin template ClassSpells()
             return false;
         if (aura.misc(i) == nightfall)
         {
-            casts ~= ProcCast(shadowTrance, player.guid);
+            casts ~= procs.ProcCast(shadowTrance, player.guid);
             return true;
         }
         return false;

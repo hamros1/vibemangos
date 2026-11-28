@@ -258,9 +258,25 @@ enum uint takenProcFlags = ProcFlag.takeMeleeSwing | ProcFlag.takeMeleeAbility |
     | ProcFlag.takeRangedAbility | ProcFlag.takeHelpfulAbility | ProcFlag.takeHarmfulAbility | ProcFlag.takeHelpfulSpell
     | ProcFlag.takeHarmfulSpell | ProcFlag.takeHarmfulPeriodic;
 
-/// The proc engine of a player (mixed into `dmangos.world.character.Character`); see the module documentation.
-mixin template ProcHandlers()
+/// See the module documentation.
+final class Procs
 {
+    import dmangos.world.character : Character;
+    import dmangos.world.session : Handles, WorldState;
+
+    import dmangos.world.worldenvironment : WorldEnvironment;
+
+    private Character me;
+
+    private WorldEnvironment env;
+
+    ///
+    this(Character me, WorldEnvironment env)
+    {
+        this.me = me;
+        this.env = env;
+    }
+
     import core.time : MonoTime, msecs;
     import std.algorithm.searching : canFind;
     import std.random : uniform01;
@@ -298,13 +314,13 @@ mixin template ProcHandlers()
         }
 
         Rolled[] rolled;
-        const now = context.clock();
+        const now = env.now();
         const victim = (flags & takenProcFlags) != 0;
-        foreach (aura; player.auras.list)
+        foreach (aura; me.player.auras.list)
         {
             if (aura.has(AuraType.procTriggerDamage)) // Holy Shield's kind: on a block, `blockDamageProcs`
                 continue;
-            const rule = procRule(aura.spell, context.data.spells.procEvent(aura.spell.id), context.client.procOptions);
+            const rule = procRule(aura.spell, env.worldData.spells.procEvent(aura.spell.id), env.clientData.procOptions);
             const event = rule.event;
             const auraFlags = rule.flags;
             if (trapActivationProcs.canFind(aura.spell.id) && !(flags & procOnTrapActivation))
@@ -327,9 +343,9 @@ mixin template ProcHandlers()
                     continue;
             float chance = rule.chance;
             if (!victim && rule.ppm && !flatChanceProcs.canFind(aura.spell.id))
-                chance = ppmChance(player.stats.attackTime[hit.hand < 3 ? hit.hand : 0], rule.ppm);
-            chance = spellMod(SpellModOp.chanceOfSuccess, aura.spell, chance);
-            if (uniform01(map.random) * 100 >= chance)
+                chance = ppmChance(me.player.stats.attackTime[hit.hand < 3 ? hit.hand : 0], rule.ppm);
+            chance = me.spellMod(SpellModOp.chanceOfSuccess, aura.spell, chance);
+            if (uniform01(me.map.random) * 100 >= chance)
                 continue;
             rolled ~= Rolled(aura, effects, rule);
         }
@@ -353,25 +369,25 @@ mixin template ProcHandlers()
                 spent ~= r.aura;
         }
         foreach (aura; spent)
-            if (player.auras.list.canFind!(a => a is aura)) // (unless what it did took it away already)
-                removeAura(aura);
+            if (me.player.auras.list.canFind!(a => a is aura)) // (unless what it did took it away already)
+                me.removeAura(aura);
         foreach (c; casts)
-            if (const spell = context.data.spells.spell(c.spell))
+            if (const spell = env.worldData.spells.spell(c.spell))
             {
-                procAuraSpell = c.by;
+                me.procAuraSpell = c.by;
                 scope (exit)
-                    procAuraSpell = null;
+                    me.procAuraSpell = null;
                 auto custom = c.custom;
                 custom.by = c.by;
-                if (other.replica !is null && c.target == other.combatGuid && !map.unit(c.target))
+                if (other.replica !is null && c.target == other.combatGuid && !me.map.unit(c.target))
                 {
                     if (procTargetsCaster(*spell))
-                        castCustom(spell, SpellTargets(TargetFlags.unit, player.guid), custom);
+                        me.castCustom(spell, SpellTargets(TargetFlags.unit, me.player.guid), custom);
                     else
-                        castProcAtReplica(spell, other.replica, custom);
+                        me.castProcAtReplica(spell, other.replica, custom);
                 }
                 else
-                    castCustom(spell, SpellTargets(TargetFlags.unit, c.target ? c.target : player.guid), custom);
+                    me.castCustom(spell, SpellTargets(TargetFlags.unit, c.target ? c.target : me.player.guid), custom);
             }
     }
 
@@ -397,9 +413,9 @@ mixin template ProcHandlers()
         if (!victim || !victim.alive)
             return;
         const hit = ProcHit(spell, ProcEx.normalHit, damage, 0, damage != 0);
-        procAuras(ProcFlag.dealHarmfulPeriodic, victim, hit);
+        me.procAuras(ProcFlag.dealHarmfulPeriodic, victim, hit);
         if (victim.alive)
-            victimAuraProcs(victim, ProcFlag.dealHarmfulPeriodic, hit);
+            me.victimAuraProcs(victim, ProcFlag.dealHarmfulPeriodic, hit);
     }
 
     /// What effect `i` of an aura that procced does; true if it did anything (then a charge goes).
@@ -408,23 +424,23 @@ mixin template ProcHandlers()
         switch (aura.type(i))
         {
         case AuraType.procTriggerSpell:
-            auto c = ProcCast(aura.spell.triggerSpell[i], other ? other.combatGuid : player.guid);
-            if (!classProcTrigger(aura, i, hit, other, c))
+            auto c = ProcCast(aura.spell.triggerSpell[i], other ? other.combatGuid : me.player.guid);
+            if (!me.classProcTrigger(aura, i, hit, other, c))
                 return false;
-            const trigger = context.data.spells.spell(c.spell);
+            const trigger = env.worldData.spells.spell(c.spell);
             // An extra swing grants no more of them (CMaNGOS's `m_extraAttacksExecuting`).
-            if (trigger is null || (extraAttacksExecuting && trigger.hasEffect(SpellEffect.addExtraAttacks)))
+            if (trigger is null || (me.extraAttacksExecuting && trigger.hasEffect(SpellEffect.addExtraAttacks)))
                 return false;
             casts ~= c;
             return true;
         case AuraType.dummy:
-            return classDummyProc(aura, i, hit, other, casts);
+            return me.classDummyProc(aura, i, hit, other, casts);
         case AuraType.overrideClassScripts:
-            return classScriptProc(aura, i, hit, other, casts);
+            return me.classScriptProc(aura, i, hit, other, casts);
         case AuraType.addFlatModifier, AuraType.addPctModifier: // their charges go as the spells they change are cast
             return false;
         case AuraType.modMeleeHaste: // Blade Flurry, Flurry
-            return classHasteProc(aura, i, hit, other, casts);
+            return me.classHasteProc(aura, i, hit, other, casts);
         default:
             return aura.charges != 0; // a proc that only counts (`HandleNULLProc`): a charge goes
         }
@@ -453,7 +469,7 @@ mixin template ProcHandlers()
     /// Whether the item in `slot` is of the kind `spell` needs (its `EquippedItemClass` and subclasses), unbroken.
     private bool procWeaponInSlot(const(SpellInfo)* spell, uint slot)
     {
-        const item = player.inventory.equipped(cast(ubyte) slot);
+        const item = me.player.inventory.equipped(cast(ubyte) slot);
         if (item is null || item.proto is null || (item.maxDurability && item.durability == 0))
             return false;
         return item.proto.itemClass == spell.equippedItemClass
