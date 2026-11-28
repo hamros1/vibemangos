@@ -92,12 +92,20 @@ final class PvP
     import dmangos.world.opcodes : Opcode;
     import dmangos.world.spellcast : SpellTargets, TargetFlags;
 
+    import dmangos.world.worldenvironment : WorldEnvironment;
+
     private Character me;
 
+    private WorldEnvironment env;
+
+    private imported!"dmangos.world.group".Groups groups;
+
     ///
-    this(Character me)
+    this(Character me, WorldEnvironment env, imported!"dmangos.world.group".Groups groups)
     {
         this.me = me;
+        this.env = env;
+        this.groups = groups;
     }
 
     import dmangos.bytes : ByteReader, ByteWriter;
@@ -164,7 +172,7 @@ final class PvP
         const flags = me.player.values.get!UNIT_FIELD_FLAGS;
         me.player.values.set!UNIT_FIELD_FLAGS(on ? flags | UnitFlags.pvp : flags & ~UnitFlags.pvp);
         pvpFlagsToCreatures();
-        if (auto group = me.context.groups.of(me.player.guid))
+        if (auto group = groups.of(me.player.guid))
             group.updatePlayerOutOfRange(me, GroupUpdate.status);
     }
 
@@ -281,25 +289,25 @@ final class PvP
      */
     package void pvpZoneChanged(uint zone)
     {
-        const entry = me.context.client.areas.lookup(zone);
+        const entry = env.clientData.areas.lookup(zone);
         if (entry is null)
             return;
-        const alliance = me.context.client.teamForRace(me.player.data.race) == Team.alliance;
+        const alliance = env.clientData.teamForRace(me.player.data.race) == Team.alliance;
         bool enemyStart; // a zone the other side's races begin in (playercreateinfo)
-        foreach (key, ref info; me.context.data.playerInfo)
-            if (info.zone == zone && (me.context.client.teamForRace(cast(ubyte)(key >> 8)) == Team.alliance) != alliance)
+        foreach (key, ref info; env.worldData.playerInfo)
+            if (info.zone == zone && (env.clientData.teamForRace(cast(ubyte)(key >> 8)) == Team.alliance) != alliance)
             {
                 enemyStart = true;
                 break;
             }
-        pvpEnforcedArea = enforcedPvPZone(entry.team, entry.flags, alliance, me.context.config.gameType, enemyStart);
+        pvpEnforcedArea = enforcedPvPZone(entry.team, entry.flags, alliance, env.settings.gameType, enemyStart);
         if (pvpEnforcedArea)
             updatePvP(true);
         if (pvpArrivedFar)
         {
             pvpArrivedFar = false;
             if (pvpEnforcedArea)
-                if (const spell = me.context.data.spells.spell(spellHonorlessTarget))
+                if (const spell = env.worldData.spells.spell(spellHonorlessTarget))
                     me.castSpell(spell, SpellTargets(TargetFlags.self, 0), true, 0);
         }
     }
@@ -307,11 +315,11 @@ final class PvP
     /// The area changed: the free-for-all arenas.
     package void pvpAreaChanged(uint area)
     {
-        const entry = me.context.client.areas.lookup(area);
+        const entry = env.clientData.areas.lookup(area);
         const arena = entry !is null && (entry.flags & areaFlagArena) && !me.player.gmTagOn;
         if (arena)
             setPlayerFlag(PlayerFlagsPvP.freeForAll, true);
-        else if (isFreeForAll && !isFreeForAllRealm(me.context.config.gameType))
+        else if (isFreeForAll && !isFreeForAllRealm(env.settings.gameType))
             setPlayerFlag(PlayerFlagsPvP.freeForAll, false);
     }
 

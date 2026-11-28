@@ -64,15 +64,23 @@ final class TradeSide
 /// See the module documentation.
 final class Trading
 {
-    import dmangos.world.character : Character;
+    import dmangos.world.character : Character, PlayerDirectory;
     import dmangos.world.session : Handles, WorldState;
+
+    import dmangos.world.worldenvironment : WorldEnvironment;
 
     private Character me;
 
+    private WorldEnvironment env;
+
+    private PlayerDirectory players;
+
     ///
-    this(Character me)
+    this(Character me, WorldEnvironment env, PlayerDirectory players)
     {
         this.me = me;
+        this.env = env;
+        this.players = players;
     }
 
     import dmangos.world.money : Copper;
@@ -96,7 +104,7 @@ package:
     {
         if (tradeSide is null)
             return null;
-        auto other = me.context.onlinePlayer(tradeSide.trader);
+        auto other = players.onlinePlayer(tradeSide.trader);
         return other is null || other.trading.tradeSide is null || other.player is null ? null : other.trading;
     }
 
@@ -232,7 +240,7 @@ package:
             return sendTradeStatus(TradeStatus.youStunned);
         if (me.loggingOut)
             return sendTradeStatus(TradeStatus.youLogout);
-        auto other = me.context.onlinePlayer(target);
+        auto other = players.onlinePlayer(target);
         if (other is null && mayMigrate)
             return initiateTradeAtReplica(target);
         if (other is null || other.player is null || other.map !is me.map)
@@ -245,7 +253,7 @@ package:
             return sendTradeStatus(TradeStatus.targetStunned);
         if (other.loggingOut)
             return sendTradeStatus(TradeStatus.targetLogout);
-        if (me.context.client.teamForRace(me.player.data.race) != me.context.client.teamForRace(other.player.data.race))
+        if (env.clientData.teamForRace(me.player.data.race) != env.clientData.teamForRace(other.player.data.race))
             return sendTradeStatus(TradeStatus.wrongFaction);
         const a = me.player.position, b = other.player.position;
         if ((a.x - b.x) ^^ 2 + (a.y - b.y) ^^ 2 + (a.z - b.z) ^^ 2 > tradeDistance ^^ 2)
@@ -270,8 +278,8 @@ package:
             return sendTradeStatus(TradeStatus.targetDead);
         if (replica.fields.get!UNIT_FIELD_FLAGS & UnitFlags.stunned)
             return sendTradeStatus(TradeStatus.targetStunned);
-        if (me.context.client.teamForRace(me.player.data.race)
-            != me.context.client.teamForRace(replica.fields.getByte!UNIT_FIELD_BYTES_0(0)))
+        if (env.clientData.teamForRace(me.player.data.race)
+            != env.clientData.teamForRace(replica.fields.getByte!UNIT_FIELD_BYTES_0(0)))
             return sendTradeStatus(TradeStatus.wrongFaction);
         const a = me.player.position, b = replica.position;
         if ((a.x - b.x) ^^ 2 + (a.y - b.y) ^^ 2 + (a.z - b.z) ^^ 2 > tradeDistance ^^ 2)
@@ -536,7 +544,7 @@ package:
 
         if (!tradeSide.spell)
             return true;
-        const spell = me.context.data.spells.spell(tradeSide.spell);
+        const spell = env.worldData.spells.spell(tradeSide.spell);
         auto targets = tradeSpellTargets(partner);
         bool ready = spell !is null && partner.itemByGuid(targets.item) !is null
             && (!tradeSide.spellItem || itemByGuid(tradeSide.spellItem) !is null);
@@ -562,7 +570,7 @@ package:
     {
         if (!tradeSide.spell)
             return;
-        if (const spell = me.context.data.spells.spell(tradeSide.spell))
+        if (const spell = env.worldData.spells.spell(tradeSide.spell))
         {
             tradeSpellCompleting = true;
             scope (exit)

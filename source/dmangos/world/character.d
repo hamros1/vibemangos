@@ -96,6 +96,19 @@ import dmangos.world.packets;
 import dmangos.world.session : Handles, WorldSession, WorldState;
 
 
+/**
+ * The players this node simulates, found by guid or name: the role a part takes when it looks up another player (a
+ * duel's opponent, a trade's partner) instead of the whole world context. `WorldContext` implements it.
+ */
+interface PlayerDirectory
+{
+    /// The player this node simulates with this guid, or null.
+    Character onlinePlayer(ulong guid);
+
+    /// The player this node simulates with this name (any case), or null.
+    Character onlinePlayer(string name);
+}
+
 /// See the module documentation.
 final class Character : OnlinePlayer, Looter
 {
@@ -181,17 +194,17 @@ final class Character : OnlinePlayer, Looter
         taxi = new Taxi(this);
         durability = new Durability(this);
         rituals = new Rituals(this);
-        pvp = new PvP(this);
+        pvp = new PvP(this, context, context.groups);
         mounting = new Mounting(this, context);
         crowdControl = new CrowdControl(this, context);
         guardians = new Guardians(this);
-        homebind = new Homebind(this);
+        homebind = new Homebind(this, context, context.groups, context.dungeons);
         professions = new Professions(this, context);
         enchanting = new Enchanting(this, context);
         contacts = new Contacts(this);
         channels = new Channels(this);
-        dueling = new Dueling(this);
-        trading = new Trading(this);
+        dueling = new Dueling(this, context, context);
+        trading = new Trading(this, context, context);
         talents = new Talents(this, context);
         reputations = new Reputations(this, context);
         auctioneer = new Auctioneer(this);

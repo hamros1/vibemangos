@@ -41,12 +41,23 @@ final class Homebind
     import dmangos.world.character : Character;
     import dmangos.world.session : Handles, WorldState;
 
+    import dmangos.world.worldenvironment : WorldEnvironment;
+
     private Character me;
 
+    private WorldEnvironment env;
+
+    private imported!"dmangos.world.group".Groups groups;
+
+    private imported!"dmangos.world.dungeons".Dungeons dungeons;
+
     ///
-    this(Character me)
+    this(Character me, WorldEnvironment env, imported!"dmangos.world.group".Groups groups, imported!"dmangos.world.dungeons".Dungeons dungeons)
     {
         this.me = me;
+        this.env = env;
+        this.groups = groups;
+        this.dungeons = dungeons;
     }
 
     import dmangos.world.homebind : homebindDelayMs, raidGroupOnly;
@@ -61,7 +72,7 @@ final class Homebind
     /// In a dungeon or raid copy (not a battleground).
     private bool inDungeonCopy()
     {
-        const entry = me.context.client.maps.lookup(me.player.data.map);
+        const entry = env.clientData.maps.lookup(me.player.data.map);
         return me.instanceId != 0 && entry !is null && entry.isDungeon;
     }
 
@@ -73,9 +84,9 @@ final class Homebind
     {
         if (me.player is null || !inDungeonCopy() || me.player.hasFlag(PlayerFlags.gm))
             return;
-        if (me.context.groups.of(me.player.guid) is null)
+        if (groups.of(me.player.guid) is null)
             instanceValid = false;
-        else if (me.context.dungeons.boundInstance(me.player.guid, me.player.data.map) == me.instanceId)
+        else if (dungeons.boundInstance(me.player.guid, me.player.data.map) == me.instanceId)
             instanceValid = true;
     }
 
