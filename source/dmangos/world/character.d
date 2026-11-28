@@ -74,7 +74,7 @@ import dmangos.world.guildhandlers : GuildHandlers;
 import dmangos.world.pethandlers : PetHandlers;
 import dmangos.world.petauras : PetAuraRules;
 import dmangos.script.api : MenuOption, QuestProgress;
-import dmangos.world.grouphandlers : GroupHandlers;
+import dmangos.world.grouphandlers : Grouping;
 import dmangos.world.exploration : Exploration;
 import dmangos.world.environment : EnvironmentHandlers;
 import dmangos.world.moveorders : MovementOrders;
@@ -115,9 +115,10 @@ final class Character : OnlinePlayer, Looter
     /// The connection its client talks through (here, or relaying to its home node).
     WorldSession connection;
 
-    mixin PacketDispatch!(Handles, "taxi", "mailbox", "auctioneer", "reputations", "talents", "trading", "dueling", "channels", "contacts", "enchanting", "professions", "homebind", "guardians", "crowdControl", "mounting", "pvp", "rituals", "durability");
+    mixin PacketDispatch!(Handles, "taxi", "mailbox", "auctioneer", "reputations", "talents", "trading", "dueling", "channels", "contacts", "enchanting", "professions", "homebind", "guardians", "crowdControl", "mounting", "pvp", "rituals", "durability", "grouping");
 
     Taxi taxi; /// flight masters and the flight under way (`dmangos.world.taxihandlers`)
+    Grouping grouping; /// the group packets: invites, leaders, loot methods, raids, ready checks
     Durability durability; /// worn items' durability: lost to hits, death and repair (`dmangos.world.durability`)
     Rituals rituals; /// summoning rituals: the portal, its clickers and the summoned (`dmangos.world.rituals`)
     PvP pvp; /// the PvP flag (`dmangos.world.pvp`)
@@ -209,6 +210,7 @@ final class Character : OnlinePlayer, Looter
         reputations = new Reputations(this, context);
         auctioneer = new Auctioneer(this, context, context.postOffice, context, &context.nextMailId);
         mailbox = new Mailbox(this, context, context.postOffice, &context.nextMailId);
+        grouping = new Grouping(this);
     }
 
     /// One of the player's packets (the connection's protocol state `state`): handled here, or not one of its.
@@ -952,7 +954,6 @@ private:
     mixin CharacterLogin;
     mixin InWorldHandlers;
     mixin TeleportHandlers;
-    mixin GroupHandlers;
     mixin NpcHandlers;
     mixin ItemHandlers;
     mixin Exploration;

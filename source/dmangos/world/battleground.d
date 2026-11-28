@@ -2442,7 +2442,7 @@ mixin template BattlegroundHandlers()
         }
         copy.inTeamRaid[player.guid] = true;
         if (context.battlegroup is null)
-            return leader.groupCommand(GroupOp.battlegroundAdd, player.guid, player.data.name);
+            return leader.grouping.groupCommand(GroupOp.battlegroundAdd, player.guid, player.data.name);
 
         auto raids = context.battlegroup.raids;
         auto raid = raids.of(leaderGuid);
@@ -2478,7 +2478,7 @@ mixin template BattlegroundHandlers()
                     }
         }
         if (group !is null)
-            groupCommand(GroupOp.disband);
+            grouping.groupCommand(GroupOp.disband);
     }
 
     /**

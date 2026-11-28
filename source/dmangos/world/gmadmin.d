@@ -145,7 +145,7 @@ bool handleGenderChangeCommand(Character gm, Nullable!int requested)
         gm.redSystemMessage("Select a player first.");
         return true;
     }
-    auto target = gm.sessionOf(found);
+    auto target = gm.grouping.sessionOf(found);
     auto character = target.player;
     const displayId = character.values.get!UNIT_FIELD_NATIVEDISPLAYID;
     const uint gender = requested.isNull ? (character.data.gender == 1 ? 0 : 1) : clamp(requested.get, 0, 1);
@@ -226,7 +226,7 @@ bool handlePlayerInfoCommand(Character gm, Rest name = Rest.init)
     }
     auto found = gm.context.onlinePlayer(name);
     if (found !is null)
-        gm.sessionOf(found).describeTo(gm.gmSink);
+        gm.grouping.sessionOf(found).describeTo(gm.gmSink);
     else if (!gm.gmElsewhere(name, GmRemoteOp.playerInfo))
         gm.redSystemMessage(format!"Unable to locate player %s."(name));
     return true;
@@ -392,7 +392,7 @@ bool handleKillByPlayerCommand(Character gm, Rest name = Rest.init)
         return true;
     }
     if (auto found = gm.context.onlinePlayer(name))
-        gm.disconnectSession(gm.sessionOf(found).connection);
+        gm.disconnectSession(gm.grouping.sessionOf(found).connection);
     else if (!gm.gmElsewhere(name, GmRemoteOp.disconnect))
         gm.redSystemMessage(format!"There is nobody online with the name [%s]"(name));
     gm.gmLog("disconnected player " ~ name);
@@ -471,7 +471,7 @@ bool handleBanCharacterCommand(Character gm, string name, string duration, Rest 
     uint accountId;
     if (online !is null)
     {
-        accountId = gm.sessionOf(online).account.id;
+        accountId = gm.grouping.sessionOf(online).account.id;
         gm.systemMessage(format!"Banning player '%s' ingame for '%s'."(name, reason));
     }
     else if (elsewhere !is null)
@@ -498,7 +498,7 @@ bool handleBanCharacterCommand(Character gm, string name, string duration, Rest 
     gm.context.accounts.banAccount(accountId, period, gm.player.data.name, reason);
     gm.systemMessage(format!"This ban is due to expire on %s."(dateTimeString(gm.context.unixTime + period)));
     if (online !is null)
-        gm.sessionOf(online).bannedBy(gm.gmSink, gm.player.data.name);
+        gm.grouping.sessionOf(online).bannedBy(gm.gmSink, gm.player.data.name);
     else if (elsewhere !is null)
         gm.gmElsewhere(name, GmRemoteOp.banKick);
     const length = durationString(period);
@@ -703,7 +703,7 @@ bool handleMassSummonCommand(Character gm)
     uint count;
     foreach (other; gm.context.onlinePlayers)
     {
-        gm.sessionOf(other).summonRequest(gm.player.guid, gm.player.data.zone, gm.player.data.map, gm.player.position);
+        gm.grouping.sessionOf(other).summonRequest(gm.player.guid, gm.player.data.zone, gm.player.data.map, gm.player.position);
         ++count;
     }
     // Every other node of a cluster asks its own.
@@ -810,7 +810,7 @@ bool handleDispelAllCommand(Character gm, Rest args = Rest.init)
     gm.gmLog(format!"used dispelall command, pos %u"(positive));
     // The players of this node (those on another node of a cluster keep theirs).
     foreach (other; gm.context.onlinePlayers)
-        gm.sessionOf(other).dispelAll(positive != 0);
+        gm.grouping.sessionOf(other).dispelAll(positive != 0);
     gm.gmLog("used mass dispel");
     gm.blueSystemMessage("Dispel action done.");
     return true;
@@ -968,7 +968,7 @@ bool handleCastAllCommand(Character gm, Rest args = Rest.init)
     gm.gmLog(format!"used castall command, spellid %u"(spellId));
     foreach (other; gm.context.onlinePlayers)
     {
-        auto target = gm.sessionOf(other);
+        auto target = gm.grouping.sessionOf(other);
         if (target.player !is null && !target.transferring)
             target.castTriggeredAt(spellId, target.player.guid);
     }
@@ -1208,7 +1208,7 @@ bool handleForceRenameCommand(Character gm, string name)
     const realName = online !is null ? online.character.data.name : normalizedName(name);
     if (online !is null)
     {
-        auto target = gm.sessionOf(online);
+        auto target = gm.grouping.sessionOf(online);
         target.player.data.atLogin |= AtLoginFlags.rename;
         target.savePlayer();
         target.blueSystemMessage(format!"%s forced your character to be renamed next logon."(gm.player.data.name));
@@ -1247,7 +1247,7 @@ bool handleRenameCommand(Character gm, string oldName, string wanted)
     }
     gm.context.database.renameCharacter(guid, newName);
     if (auto online = gm.context.onlinePlayer(oldName))
-        gm.sessionOf(online).renamedBy(gm.gmSink, gm.player.data.name, newName);
+        gm.grouping.sessionOf(online).renamedBy(gm.gmSink, gm.player.data.name, newName);
     else
         gm.gmElsewhere(oldName, GmRemoteOp.rename, newName);
     gm.greenSystemMessage(format!"Changed name of '%s' to '%s'."(oldName, wanted));

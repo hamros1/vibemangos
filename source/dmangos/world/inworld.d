@@ -129,7 +129,7 @@ private:
                 remoteAddress, account.username, why, player.data.name);
         if (attacking)
             stopAttack(false);
-        leaveGroupsOnLogout(loggingOut);
+        grouping.leaveGroupsOnLogout(loggingOut);
         if (authoritative)
             context.channelCommand(this, ChannelOp.leaveAll, null);
         contacts.announceToFriends(false);
@@ -1958,7 +1958,7 @@ private:
                 target = copy.alliedWhisperTarget(player.guid, to);
         if (target !is null)
             return deliverWhisper(target, from, text, context.config.allowTwoSideInteractionChat,
-                (ulong sender) => sessionOf(target).allowsWhispersFrom(sender),
+                (ulong sender) => grouping.sessionOf(target).allowsWhispersFrom(sender),
                 (ubyte race) => cast(uint) context.client.teamForRace(race), (Opcode op, const(ubyte)[] b) => deliver(op, b));
         // Another node's player: its node checks and delivers, and answers this one.
         const remote = context.remotePlayer(to);

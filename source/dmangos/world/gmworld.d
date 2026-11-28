@@ -34,7 +34,7 @@ bool handleSaveAllCommand(Character gm)
     uint count;
     foreach (other; gm.context.onlinePlayers)
     {
-        gm.sessionOf(other).savePlayer();
+        gm.grouping.sessionOf(other).savePlayer();
         ++count;
     }
     // Every other node of a cluster saves its own (counted by presence).
@@ -711,7 +711,7 @@ bool handleKillByPlrCommand(Character gm, Rest name = Rest.init)
         gm.redSystemMessage(format!"Player %s is not online or does not exist."(name));
         return true;
     }
-    auto target = gm.sessionOf(found);
+    auto target = gm.grouping.sessionOf(found);
     const wasAlive = target.player.deathState == DeathState.alive;
     target.killedByName(gm.gmSink, gm.player.data.name, name);
     if (wasAlive)
@@ -733,7 +733,7 @@ bool handleReviveByNameCommand(Character gm, Rest name = Rest.init)
         gm.redSystemMessage(format!"Could not find player %s."(name));
         return true;
     }
-    auto target = gm.sessionOf(found);
+    auto target = gm.grouping.sessionOf(found);
     const wasDead = target.player.deathState != DeathState.alive;
     target.revivedByName(gm.gmSink, name);
     if (wasDead)
