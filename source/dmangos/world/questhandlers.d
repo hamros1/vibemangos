@@ -29,6 +29,7 @@ mixin template QuestHandlers()
     import dmangos.world.inventory : InventoryResult, ItemPosCount;
     import dmangos.world.opcodes;
     import dmangos.world.packets : GossipQuestItem;
+    import dmangos.protocol.quest;
     import dmangos.world.quests;
     import dmangos.world.spellcast : SpellTargets, TargetFlags;
     import dmangos.world.updatefields;
@@ -457,10 +458,7 @@ private:
                 context.data.quests.gameObjectEnds.get(go.template_.entry, null));
         else
             return;
-        ByteWriter w;
-        w.put(request.guid);
-        w.put(cast(uint) dialogStatus(giver));
-        deliver(Opcode.SMSG_QUESTGIVER_STATUS, w.data);
+        deliver(questgiverStatus(request.guid, cast(uint) dialogStatus(giver)));
     }
 
     /// The player talks to a quest giver: as gossip hello.
@@ -515,20 +513,8 @@ private:
                 return sendRequestItems(*quest, giver.guid, false, true);
             return sendQuestDetails(*quest, giver.guid, true);
         }
-        ByteWriter w;
-        w.put(giver.guid);
-        w.putCString(greeting is null ? "" : greeting.text);
-        w.put(greeting is null ? 0u : greeting.emoteDelay);
-        w.put(greeting is null ? 0u : greeting.emote);
-        w.put(cast(ubyte) questMenu.length);
-        foreach (item; questMenu)
-        {
-            w.put(item.quest);
-            w.put(item.icon);
-            w.put(cast(uint) item.level);
-            w.putCString(item.title);
-        }
-        deliver(Opcode.SMSG_QUESTGIVER_QUEST_LIST, w.data);
+        deliver(questgiverQuestList(giver.guid, greeting is null ? "" : greeting.text,
+            greeting is null ? 0u : greeting.emoteDelay, greeting is null ? 0u : greeting.emote, questMenu));
     }
 
     /// Whether `giver` gives (`starts`) or takes back the quest.
@@ -539,58 +525,17 @@ private:
         return (starts && giver.starts.canFind(id)) || (ends && giver.ends.canFind(id));
     }
 
-    /// The reward items for packets: id, count, display.
-    void putRewardItems(ref ByteWriter w, const(uint)[] ids, const(uint)[] counts)
+    /// An item's display id, for the quest packets' item lists (0 if unknown).
+    private uint itemDisplay(uint id)
     {
-        uint n;
-        foreach (id; ids)
-            if (id)
-                ++n;
-        w.put(n);
-        foreach (i, id; ids)
-            if (id)
-            {
-                w.put(id);
-                w.put(counts[i]);
-                const proto = id in context.data.items;
-                w.put(proto is null ? 0u : proto.displayId);
-            }
+        const proto = id in context.data.items;
+        return proto is null ? 0u : proto.displayId;
     }
 
     /// A quest's details, with the accept button if `activateAccept`.
     void sendQuestDetails(const ref Quest quest, ulong giver, bool activateAccept)
     {
-        ByteWriter w;
-        w.put(giver);
-        w.put(quest.id);
-        w.putCString(quest.title);
-        w.putCString(quest.details);
-        w.putCString(quest.objectives);
-        w.put(uint(activateAccept));
-        if (quest.questFlags & questFlagHiddenRewards)
-        {
-            w.put(0u);
-            w.put(0u);
-            w.put(0u);
-        }
-        else
-        {
-            putRewardItems(w, quest.rewChoiceItemId[], quest.rewChoiceItemCount[]);
-            putRewardItems(w, quest.rewItemId[], quest.rewItemCount[]);
-            w.put(cast(uint) quest.rewOrReqMoney);
-        }
-        w.put(quest.rewSpell);
-        uint emotes;
-        foreach (e; quest.detailsEmote)
-            if (e)
-                ++emotes;
-        w.put(emotes);
-        foreach (i; 0 .. emotes)
-        {
-            w.put(quest.detailsEmote[i]);
-            w.put(quest.detailsEmoteDelay[i]);
-        }
-        deliver(Opcode.SMSG_QUESTGIVER_QUEST_DETAILS, w.data);
+        deliver(questDetails(quest, giver, activateAccept, &itemDisplay));
     }
 
     /// What the ender asks for (or, with nothing to ask for, the reward at once).
@@ -598,60 +543,13 @@ private:
     {
         if (quest.requestItemsText.length == 0 || (quest.reqItemsCount == 0 && completable))
             return sendOfferReward(quest, giver, true);
-        ByteWriter w;
-        w.put(giver);
-        w.put(quest.id);
-        w.putCString(quest.title);
-        w.putCString(quest.requestItemsText);
-        w.put(completable ? quest.completeEmoteDelay : quest.incompleteEmoteDelay);
-        w.put(completable ? quest.completeEmote : quest.incompleteEmote);
-        w.put(uint(closeOnCancel));
-        w.put(quest.rewOrReqMoney < 0 ? cast(uint) -quest.rewOrReqMoney : 0u);
-        w.put(quest.reqItemsCount);
-        foreach (i; 0 .. questObjectives)
-            if (quest.reqItemId[i])
-            {
-                w.put(quest.reqItemId[i]);
-                w.put(quest.reqItemCount[i]);
-                const proto = quest.reqItemId[i] in context.data.items;
-                w.put(proto is null ? 0u : proto.displayId);
-            }
-        w.put(0x02u);
-        w.put(completable ? 0x03u : 0u);
-        w.put(0x04u);
-        w.put(0x08u);
-        w.put(0x10u);
-        deliver(Opcode.SMSG_QUESTGIVER_REQUEST_ITEMS, w.data);
+        deliver(questRequestItems(quest, giver, completable, closeOnCancel, &itemDisplay));
     }
 
     /// The reward the ender offers.
     void sendOfferReward(const ref Quest quest, ulong giver, bool enableNext)
     {
-        ByteWriter w;
-        w.put(giver);
-        w.put(quest.id);
-        w.putCString(quest.title);
-        w.putCString(quest.offerRewardText);
-        w.put(uint(enableNext));
-        uint emotes;
-        foreach (e; quest.offerRewardEmote)
-        {
-            if (e == 0)
-                break;
-            ++emotes;
-        }
-        w.put(emotes);
-        foreach (i; 0 .. emotes)
-        {
-            w.put(quest.offerRewardEmoteDelay[i]);
-            w.put(quest.offerRewardEmote[i]);
-        }
-        putRewardItems(w, quest.rewChoiceItemId[], quest.rewChoiceItemCount[]);
-        putRewardItems(w, quest.rewItemId[], quest.rewItemCount[]);
-        w.put(cast(uint) quest.rewOrReqMoney);
-        w.put(quest.rewSpell);
-        w.put(quest.rewSpellCast);
-        deliver(Opcode.SMSG_QUESTGIVER_OFFER_REWARD, w.data);
+        deliver(questOfferReward(quest, giver, enableNext, &itemDisplay));
     }
 
     /// The client asks for a quest's details from a giver that has it.
@@ -675,52 +573,7 @@ private:
         const quest = context.data.quests.quest(id);
         if (quest is null)
             return;
-        ByteWriter w;
-        w.put(quest.id);
-        w.put(quest.method);
-        w.put(cast(uint) quest.questLevel);
-        w.put(cast(uint) quest.zoneOrSort);
-        w.put(quest.type);
-        w.put(quest.repObjectiveFaction);
-        w.put(quest.repObjectiveValue);
-        w.put(0u);
-        w.put(0u);
-        w.put(quest.nextQuestInChain);
-        const hidden = (quest.questFlags & questFlagHiddenRewards) != 0;
-        w.put(hidden ? 0u : cast(uint) quest.rewOrReqMoney);
-        w.put(quest.rewMoneyMaxLevel);
-        w.put(quest.rewSpell);
-        w.put(quest.srcItemId);
-        w.put(quest.questFlags);
-        foreach (i; 0 .. questRewards)
-        {
-            w.put(hidden ? 0u : quest.rewItemId[i]);
-            w.put(hidden ? 0u : quest.rewItemCount[i]);
-        }
-        foreach (i; 0 .. questRewardChoices)
-        {
-            w.put(hidden ? 0u : quest.rewChoiceItemId[i]);
-            w.put(hidden ? 0u : quest.rewChoiceItemCount[i]);
-        }
-        w.put(quest.pointMapId);
-        w.put(quest.pointX);
-        w.put(quest.pointY);
-        w.put(quest.pointOpt);
-        w.putCString(quest.title);
-        w.putCString(quest.objectives);
-        w.putCString(quest.details);
-        w.putCString(quest.endText);
-        foreach (i; 0 .. questObjectives)
-        {
-            const target = quest.reqCreatureOrGoId[i];
-            w.put(target < 0 ? (cast(uint) -target) | 0x80000000 : cast(uint) target);
-            w.put(quest.reqCreatureOrGoCount[i]);
-            w.put(quest.reqItemId[i]);
-            w.put(quest.reqItemCount[i]);
-        }
-        foreach (i; 0 .. questObjectives)
-            w.putCString(quest.objectiveText[i]);
-        deliver(Opcode.SMSG_QUEST_QUERY_RESPONSE, w.data);
+        deliver(questQueryResponse(*quest));
     }
 
     /// The player accepts a quest from a giver, an item or a group member who shared it.
@@ -751,12 +604,10 @@ private:
             return;
         if (!canTakeQuest(*quest))
         {
-            ByteWriter w;
-            w.put(questState(id) != QuestState.none ? invalidAlreadyOn : invalidDontHaveReq);
-            return deliver(Opcode.SMSG_QUESTGIVER_QUEST_INVALID, w.data);
+            return deliver(questInvalid(questState(id) != QuestState.none ? invalidAlreadyOn : invalidDontHaveReq));
         }
         if (questSlot(0) >= maxQuestLogSize)
-            return deliver(Opcode.SMSG_QUESTLOG_FULL, null);
+            return deliver(questLogFull());
         addQuest(*quest, deadline);
         // The quest's start script, the giver the source and the player the target.
         if (quest.startScript)
@@ -841,9 +692,7 @@ private:
         const slot = questSlot(id);
         if (slot < maxQuestLogSize)
             setQuestSlotState(slot, 1, true);
-        ByteWriter w;
-        w.put(id);
-        deliver(Opcode.SMSG_QUESTUPDATE_COMPLETE, w.data);
+        deliver(questUpdateComplete(id));
         // A flag quest (`QUEST_FLAGS_AUTO_REWARDED`) is turned in as soon as it is complete (CMaNGOS `CompleteQuest`).
         if (const quest = context.data.quests.quest(id))
             if (quest.questFlags & questFlagAutoRewarded)
@@ -872,9 +721,7 @@ private:
             if (!q.explored)
             {
                 setQuestSlotState(slot, 1, true);
-                ByteWriter w;
-                w.put(id);
-                deliver(Opcode.SMSG_QUESTUPDATE_COMPLETE, w.data);
+                deliver(questUpdateComplete(id));
                 q.explored = true;
                 q.changed = true;
             }
@@ -916,11 +763,9 @@ private:
             setQuestSlotState(slot, 2, true); // failed
         const quest = context.data.quests.quest(id);
         const timed = quest !is null && (quest.specialFlags & specialTimed);
-        ByteWriter w;
-        w.put(id);
         if (timed)
             q.timer = 0; // its time is gone
-        deliver(timed ? Opcode.SMSG_QUESTUPDATE_FAILEDTIMER : Opcode.SMSG_QUESTUPDATE_FAILED, w.data);
+        deliver(questUpdateFailed(id, timed));
         flushPlayerChanges();
     }
 
@@ -1124,19 +969,8 @@ private:
         q.status = quest.repeatable ? QuestState.none : QuestState.complete;
         q.rewarded = true;
         q.changed = true;
-        ByteWriter w;
-        w.put(quest.id);
-        w.put(0x03u);
-        w.put(player.data.level < context.config.maxPlayerLevel ? xp : 0u);
-        w.put(cast(uint)(quest.rewOrReqMoney + maxLevelMoney));
-        w.put(quest.rewItemsCount);
-        foreach (i; 0 .. questRewards)
-            if (quest.rewItemId[i])
-            {
-                w.put(quest.rewItemId[i]);
-                w.put(quest.rewItemCount[i]);
-            }
-        deliver(Opcode.SMSG_QUESTGIVER_QUEST_COMPLETE, w.data);
+        deliver(questComplete(quest.id, player.data.level < context.config.maxPlayerLevel ? xp : 0u,
+            cast(uint)(quest.rewOrReqMoney + maxLevelMoney), quest.rewItemId[], quest.rewItemCount[]));
         // `RewSpellCast` is cast on the player; else `RewSpell`.
         const spellId = quest.rewSpellCast ? quest.rewSpellCast : quest.rewSpell;
         if (spellId)
@@ -1219,11 +1053,7 @@ private:
                 return;
             pendingQuest = message;
             closeGossip();
-            ByteWriter w;
-            w.put(quest.id);
-            w.putCString(quest.title);
-            w.put(message.sharer);
-            deliver(Opcode.SMSG_QUEST_CONFIRM_ACCEPT, w.data);
+            deliver(questConfirmAccept(quest.id, quest.title, message.sharer));
             return;
         case PartyQuest.Action.offer:
             if (message.map != map.id || message.instance != instanceId_ || !(quest.questFlags & questFlagSharable))
@@ -1504,14 +1334,7 @@ private:
                     continue;
                 }
                 questObjectsStale = true;
-                ByteWriter w;
-                w.put(id);
-                // A game object's entry as the client expects it: with the high bit.
-                w.put(target < 0 ? cast(uint)(-target) | 0x8000_0000 : cast(uint) target);
-                w.put(q.mobCount[i]);
-                w.put(quest.reqCreatureOrGoCount[i]);
-                w.put(guid);
-                deliver(Opcode.SMSG_QUESTUPDATE_ADD_KILL, w.data);
+                deliver(questUpdateAddKill(id, target, q.mobCount[i], quest.reqCreatureOrGoCount[i], guid));
                 setQuestSlotCounter(slot, i, q.mobCount[i]);
                 if (canCompleteQuest(id))
                     completeQuest(id);
@@ -1599,10 +1422,7 @@ private:
                     continue;
                 if (counted > q.itemCount[i])
                 {
-                    ByteWriter w;
-                    w.put(quest.reqItemId[i]);
-                    w.put(counted - q.itemCount[i]);
-                    deliver(Opcode.SMSG_QUESTUPDATE_ADD_ITEM, w.data);
+                    deliver(questUpdateAddItem(quest.reqItemId[i], counted - q.itemCount[i]));
                 }
                 q.itemCount[i] = counted;
                 q.changed = true;

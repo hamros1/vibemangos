@@ -43,7 +43,9 @@ Done so far:
 - melee and the rest of the combat log (`dmangos.protocol.combat`: `SMSG_ATTACKERSTATEUPDATE`, `SMSG_ATTACKSTART`,
   `SMSG_ATTACKSTOP`, the four `SMSG_ATTACKSWING_*` errors, `SMSG_SPELLDAMAGESHIELD`, `SMSG_SPELLDISPELLOG`,
   `SMSG_PERIODICAURALOG`, `SMSG_ENVIRONMENTALDAMAGELOG`, `SMSG_PARTYKILLLOG`, `SMSG_DURABILITY_DAMAGE_DEATH`);
-- loot (`dmangos.protocol.loot`: the window, its errors, slots and coins taken, the master's list, the rolls).
+- loot (`dmangos.protocol.loot`: the window, its errors, slots and coins taken, the master's list, the rolls);
+- quests (`dmangos.protocol.quest`: a giver's mark, list, details, request and reward; the log's query and updates;
+  the refusals). Item display ids reach it through a lookup the caller passes, so the package needs no world data.
 
 A packet that is already a typed struct of `dmangos.world.packets` (a `ServerPacket`) becomes a `Packet` by
 `dmangos.protocol.packet.packet` (`MSG_RANDOM_ROLL`); those structs move into the package with the rest.

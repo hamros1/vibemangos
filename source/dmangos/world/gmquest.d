@@ -122,7 +122,7 @@ bool handleQuestStartCommand(Character gm, uint questId = 0)
         gm.redSystemMessage("Player is currently on that quest.");
     else if (target.questSlot(0) >= maxQuestLogSize)
     {
-        target.deliver(Opcode.SMSG_QUESTLOG_FULL, null);
+        target.deliver(imported!"dmangos.protocol.quest".questLogFull());
         gm.redSystemMessage("Player's quest log is full.");
     }
     else
@@ -500,13 +500,8 @@ void gmFinishQuest(Character gm, const ref Quest quest)
     const xp = questXp(quest, gm.player.data.level);
     if (gm.player.data.level < gm.context.config.maxPlayerLevel)
         gm.giveXP(xp);
-    ByteWriter w;
-    w.put(quest.id);
-    w.put(0x03u);
-    w.put(gm.player.data.level < gm.context.config.maxPlayerLevel ? xp : 0u);
-    w.put(0u);
-    w.put(0u);
-    gm.deliver(Opcode.SMSG_QUESTGIVER_QUEST_COMPLETE, w.data);
+    gm.deliver(imported!"dmangos.protocol.quest".questComplete(quest.id,
+        gm.player.data.level < gm.context.config.maxPlayerLevel ? xp : 0u, 0u));
     const slot = gm.questSlot(quest.id);
     if (slot < maxQuestLogSize)
         gm.setQuestSlot(slot, 0);
