@@ -97,13 +97,13 @@ bool handleItemCommand(Character gm, uint item, int amount = -1, uint costId = 0
         return true;
     }
     const entry = creature.spawn.entry;
-    if (const proto = item in gm.context.data.items)
+    if (const proto = item in gm.env.worldData.items)
     {
         // The vendor sells the item by its own `BuyCount`; the amount is not kept.
-        auto wares = &gm.context.data.npcs.vendors.require(entry, null);
+        auto wares = &gm.env.worldData.npcs.vendors.require(entry, null);
         const slot = cast(uint) wares.length;
         *wares ~= VendorItem(item, 0, 0, slot, 0);
-        gm.context.database.insertVendorItem(entry, item);
+        gm.env.worldDatabase.insertVendorItem(entry, item);
         gm.greenSystemMessage(format!"Item '%s' '%s' Added to list"(item, proto.details.name));
     }
     else
@@ -122,7 +122,7 @@ bool handleItemRemoveCommand(Character gm, uint item)
     if (creature is null)
         return true;
     const entry = creature.spawn.entry;
-    auto wares = entry in gm.context.data.npcs.vendors;
+    auto wares = entry in gm.env.worldData.npcs.vendors;
     const index = wares is null ? -1 : (*wares).countUntil!(ware => ware.item == item);
     if (index < 0)
     {
@@ -130,8 +130,8 @@ bool handleItemRemoveCommand(Character gm, uint item)
         return true;
     }
     *wares = (*wares).remove(index);
-    gm.context.database.deleteVendorItem(entry, item);
-    if (const proto = item in gm.context.data.items)
+    gm.env.worldDatabase.deleteVendorItem(entry, item);
+    if (const proto = item in gm.env.worldData.items)
         gm.greenSystemMessage(format!"Item '%s' '%s' Deleted from list"(item, proto.details.name));
     else
         gm.greenSystemMessage(format!"Item '%s' Deleted from list"(item));
@@ -145,7 +145,7 @@ bool handleNpcSelectCommand(Character gm)
     const here = gm.player.position;
     Creature nearest;
     float nearestSquared = 999_999.0f;
-    foreach (object; gm.map.objectsNear(here, gm.context.config.visibilityDistance))
+    foreach (object; gm.map.objectsNear(here, gm.env.settings.visibilityDistance))
     {
         auto creature = cast(Creature) object;
         if (creature is null || !gm.map.seesObject(gm.player.guid, creature.guid))
@@ -176,7 +176,7 @@ bool handleGameObjectSelectCommand(Character gm, string mode = null)
     import std.algorithm.searching : countUntil;
 
     GameObject[] seen;
-    foreach (object; gm.map.objectsNear(gm.player.position, gm.context.config.visibilityDistance))
+    foreach (object; gm.map.objectsNear(gm.player.position, gm.env.settings.visibilityDistance))
         if (auto go = cast(GameObject) object)
             if (gm.map.seesObject(gm.player.guid, go.guid))
                 seen ~= go;
@@ -231,7 +231,7 @@ bool handleAddTrainerSpellCommand(Character gm, uint spell, uint cost = 0, ubyte
         gm.redSystemMessage("Select a trainer first.");
         return true;
     }
-    const lesson = trainerLesson(gm.context.data.spells, spell, cost, requiredLevel);
+    const lesson = trainerLesson(gm.env.worldData.spells, spell, cost, requiredLevel);
     if (!lesson.learnedSpell)
     {
         gm.redSystemMessage("Use the ID of a supported trainer spell that teaches a lesson.");
@@ -245,12 +245,12 @@ bool handleAddTrainerSpellCommand(Character gm, uint spell, uint cost = 0, ubyte
     }
     try
     {
-        if (!gm.context.canWrite() || !gm.context.database.insertTrainerLesson(entry, spell, cost, requiredLevel))
+        if (!gm.context.canWrite() || !gm.env.worldDatabase.insertTrainerLesson(entry, spell, cost, requiredLevel))
         {
             gm.redSystemMessage("The lesson could not be added. It may already be saved.");
             return true;
         }
-        gm.context.data.npcs.trainers[entry] ~= lesson;
+        gm.env.worldData.npcs.trainers[entry] ~= lesson;
         gm.gmLog(format!"added trainer spell %s at entry %s, cost %s, required level %s"(spell, entry, cost,
             requiredLevel));
         gm.greenSystemMessage(format!("Trainer %s will teach %s. Other workers will load the lesson on their next "
@@ -269,13 +269,13 @@ bool handleListAiAgentCommand(Character gm)
         return true;
     const entry = creature.template_.entry, spawn = creature.spawn.guid;
     const spellList = creature.template_.spellList;
-    const scriptName = gm.context.data.creatureScriptNames.get(entry, "");
-    const events = gm.context.data.eventAi.byCreature.get(entry, null);
-    const spawnEvents = gm.context.data.eventAi.bySpawn.get(spawn, null);
+    const scriptName = gm.env.worldData.creatureScriptNames.get(entry, "");
+    const events = gm.env.worldData.eventAi.byCreature.get(entry, null);
+    const spawnEvents = gm.env.worldData.eventAi.bySpawn.get(spawn, null);
     gm.systemMessage(format!("Creature %s, spawn %s, script %s, spell list %s, EventAI events %s by entry and %s "
         ~ "by spawn.")(entry, spawn, scriptName.length ? scriptName : "none", spellList, events.length,
         spawnEvents.length));
-    foreach (ref spell; gm.context.data.creatureSpellLists.get(spellList, null))
+    foreach (ref spell; gm.env.worldData.creatureSpellLists.get(spellList, null))
         gm.systemMessage(format!"Spell %s, target %s, availability %s%%, repeat %s–%s ms."(spell.spell,
             spell.targetId, spell.availability, spell.repeatMin, spell.repeatMax));
     return true;
@@ -371,7 +371,7 @@ bool handleGameObjectSpawnCommand(Character gm, uint entry = 0, int save = 0)
 {
     if (entry == 0)
         return false;
-    if (entry !in gm.context.data.gameObjectTemplates)
+    if (entry !in gm.env.worldData.gameObjectTemplates)
     {
         gm.redSystemMessage(format!"GameObject Info '%s' Not Found"(entry));
         return true;
@@ -689,7 +689,7 @@ bool handleKillCommand(Character gm)
     }
     gm.gmLog(format!"used kill command on CREATURE %u [%s], sqlid %u%s"(creature.spawn.entry, creature.template_.name,
         creature.spawn.guid, gm.context.groups.of(gm.player.guid) !is null ? ", in group" : ""));
-    const spell = gm.context.data.spells.spell(deathTouch);
+    const spell = gm.env.worldData.spells.spell(deathTouch);
     if (spell is null)
         return false;
     gm.castSpell(spell, SpellTargets(TargetFlags.unit, creature.guid), true, 0);
@@ -756,7 +756,7 @@ Object castTarget(Character gm)
 const(SpellInfo)* spellNamed(Character gm, string text, out uint id)
 {
     id = numberAtStart(text);
-    const spell = gm.context.data.spells.spell(id);
+    const spell = gm.env.worldData.spells.spell(id);
     if (spell is null)
         gm.redSystemMessage("Invalid spell id!");
     return spell;
@@ -938,7 +938,7 @@ bool monsterChat(Character gm, string text, bool yell)
 {
     if (auto creature = gm.selectedCreature(false))
     {
-        const range = yell ? gm.context.config.listenRangeYell : gm.context.config.listenRangeSay;
+        const range = yell ? gm.env.settings.listenRangeYell : gm.env.settings.listenRangeSay;
         const type = yell ? ChatType.CHAT_MSG_MONSTER_YELL : ChatType.CHAT_MSG_MONSTER_SAY;
         gm.map.sendInRange(creature.position, range, monsterChatPacket(type, creature.guid, creature.template_.name, text));
         return true;

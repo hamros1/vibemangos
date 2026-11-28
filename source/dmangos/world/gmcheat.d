@@ -125,7 +125,7 @@ bool handleAuraStackCommand(Character gm, uint spell, uint stacks)
         aura.stacks = stacks;
         ++auras.changes;
         auras.writeSlot(aura, target.player.values);
-        target.player.refreshEquipmentStats(gm.context.data);
+        target.player.refreshEquipmentStats(gm.env.worldData);
         target.moveOrders.refreshSpeeds();
         target.flushPlayerChanges();
         gm.gmLog(format!"set spell %s stacks to %s on %s"(spell, stacks, target.player.data.name));

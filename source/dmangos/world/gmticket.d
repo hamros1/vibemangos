@@ -35,7 +35,7 @@ long leadingNumber(string text)
 /// The ticket `id` (closed ones too); false if none.
 bool ticketById(Character gm, uint id, out TicketRecord ticket)
 {
-    foreach (record; gm.context.database.tickets(true))
+    foreach (record; gm.env.worldDatabase.tickets(true))
         if (record.id == id)
         {
             ticket = record;
@@ -70,10 +70,10 @@ Character ticketAuthor(Character gm, const ref TicketRecord ticket)
 /// `.gmTicket list`: every open ticket, a line each, to this GM.
 bool handleGmTicketListCommand(Character gm, Rest args = Rest.init)
 {
-    if (gm.context.config.gmClientChannel.length == 0)
+    if (gm.env.settings.gmClientChannel.length == 0)
         return false;
     gm.ticketChannelSay("GmTicket:2", false);
-    foreach (const ref ticket; gm.context.database.tickets(false))
+    foreach (const ref ticket; gm.env.worldDatabase.tickets(false))
     {
         auto author = gm.ticketAuthor(ticket);
         string assigned;
@@ -83,7 +83,7 @@ bool handleGmTicketListCommand(Character gm, Rest args = Rest.init)
                 assigned = online.player.data.name;
             else
             {
-                const info = gm.context.database.nameInfo(cast(uint) *assignee);
+                const info = gm.env.worldDatabase.nameInfo(cast(uint) *assignee);
                 if (!info.isNull)
                     assigned = info.get.name;
             }
@@ -102,7 +102,7 @@ bool handleGmTicketGetByIdCommand(Character gm, Rest args = Rest.init)
     const id = cast(uint) leadingNumber(args);
     if (!gm.ticketIdGiven(id))
         return true;
-    if (gm.context.config.gmClientChannel.length == 0)
+    if (gm.env.settings.gmClientChannel.length == 0)
         return false;
     TicketRecord ticket;
     if (!gm.findTicket(id, ticket))
@@ -124,7 +124,7 @@ bool handleGmTicketRemoveByIdCommand(Character gm, Rest args = Rest.init)
     const id = cast(uint) leadingNumber(args);
     if (!gm.ticketIdGiven(id))
         return true;
-    if (gm.context.config.gmClientChannel.length == 0)
+    if (gm.env.settings.gmClientChannel.length == 0)
         return false;
     TicketRecord ticket;
     if (!gm.findTicket(id, ticket))
@@ -137,7 +137,7 @@ bool handleGmTicketRemoveByIdCommand(Character gm, Rest args = Rest.init)
     }
     auto author = gm.ticketAuthor(ticket);
     gm.ticketChannelSay(format!"GmTicket:6:%s"(ticket.id), true);
-    gm.context.database.closeTicket(ticket.id);
+    gm.env.worldDatabase.closeTicket(ticket.id);
     if (author !is null)
         author.ticketRemoved();
     return true;
@@ -160,7 +160,7 @@ bool handleGmTicketAssignToCommand(Character gm, Rest args = Rest.init)
     const id = cast(uint) leadingNumber(words[0]);
     if (!gm.ticketIdGiven(id))
         return true;
-    if (gm.context.config.gmClientChannel.length == 0)
+    if (gm.env.settings.gmClientChannel.length == 0)
         return false;
     TicketRecord ticket;
     if (!gm.findTicket(id, ticket))
@@ -205,7 +205,7 @@ bool handleGmTicketReleaseCommand(Character gm, Rest args = Rest.init)
     const id = cast(uint) leadingNumber(args);
     if (!gm.ticketIdGiven(id))
         return true;
-    if (gm.context.config.gmClientChannel.length == 0)
+    if (gm.env.settings.gmClientChannel.length == 0)
         return false;
     TicketRecord ticket;
     if (!gm.findTicket(id, ticket))
@@ -238,7 +238,7 @@ bool handleGmTicketCommentCommand(Character gm, Rest args = Rest.init)
     const id = cast(uint) leadingNumber(space < 0 ? args.text : args.text[0 .. space]);
     if (!gm.ticketIdGiven(id))
         return true;
-    if (gm.context.config.gmClientChannel.length == 0)
+    if (gm.env.settings.gmClientChannel.length == 0)
         return false;
     TicketRecord ticket;
     if (!gm.findTicket(id, ticket))
@@ -260,7 +260,7 @@ bool handleGmTicketDeletePermanentCommand(Character gm, Rest args = Rest.init)
     const id = cast(uint) leadingNumber(args);
     if (!gm.ticketIdGiven(id))
         return true;
-    if (gm.context.config.gmClientChannel.length == 0)
+    if (gm.env.settings.gmClientChannel.length == 0)
         return false;
     TicketRecord ticket;
     if (!gm.findTicket(id, ticket, true))
@@ -270,9 +270,9 @@ bool handleGmTicketDeletePermanentCommand(Character gm, Rest args = Rest.init)
     {
         author = gm.ticketAuthor(ticket);
         gm.ticketChannelSay(format!"GmTicket:6:%s"(ticket.id), true);
-        gm.context.database.closeTicket(ticket.id);
+        gm.env.worldDatabase.closeTicket(ticket.id);
     }
-    gm.context.database.deleteTicket(ticket.id);
+    gm.env.worldDatabase.deleteTicket(ticket.id);
     gm.context.ticketAssignedTo.remove(ticket.id);
     gm.context.ticketComments.remove(ticket.id);
     if (author !is null)

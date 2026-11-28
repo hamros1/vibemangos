@@ -89,7 +89,7 @@ bool petSpellCommand(Character gm, uint spell, bool teach)
         gm.redSystemMessage(format!"%s has no pet."(target.player.data.name));
         return true;
     }
-    if (gm.context.data.spells.spell(spell) is null)
+    if (gm.env.worldData.spells.spell(spell) is null)
     {
         gm.redSystemMessage(format!"Unknown spell ID %s."(spell));
         return true;
@@ -124,7 +124,7 @@ bool handleModifyLevelCommand(Character gm, uint level = 0)
     auto target = gm.selectedCharacter(true);
     if (target is null)
         return true;
-    if (level == 0 || level > gm.context.config.maxPlayerLevel)
+    if (level == 0 || level > gm.env.settings.maxPlayerLevel)
     {
         gm.redSystemMessage("Enter a level within the server’s level range.");
         return true;
@@ -202,7 +202,7 @@ bool handleLevelUpCommand(Character gm, int levels = 1)
     if (target is null)
         target = gm;
     gm.gmLog(format!"used level up command on %s, with %u levels"(target.player.data.name, levels));
-    const level = min(levels + target.player.data.level, gm.context.config.maxPlayerLevel);
+    const level = min(levels + target.player.data.level, gm.env.settings.maxPlayerLevel);
     target.applyLevel(level);
     target.greenSystemMessage(format!"You have been leveled up to Level %d"(level));
     return true;
@@ -317,10 +317,10 @@ bool handleAccountMuteCommand(Character gm, string name, string duration)
     const period = parseDuration(duration);
     if (period <= 0)
         return false;
-    const until = gm.context.unixTime + period;
+    const until = gm.env.unixTime + period;
     const found = gm.context.accounts.findAccount(name);
     if (!found.isNull)
-        gm.context.database.setMuteTime(found.get.id, until);
+        gm.env.worldDatabase.setMuteTime(found.get.id, until);
     const text = dateTimeString(until);
     gm.greenSystemMessage(format!"Account '%s' has been muted until %s. The change will be effective immediately."(
         name, text));
@@ -339,7 +339,7 @@ bool handleAccountUnmuteCommand(Character gm, string name)
 {
     const found = gm.context.accounts.findAccount(name);
     if (!found.isNull)
-        gm.context.database.setMuteTime(found.get.id, 0);
+        gm.env.worldDatabase.setMuteTime(found.get.id, 0);
     gm.greenSystemMessage(format!"Account '%s' has been unmuted."(name));
     gm.gmLog("unmuted account " ~ name);
     if (auto session = gm.sessionOfAccountName(name))
@@ -449,7 +449,7 @@ bool handleIpBanCommand(Character gm, string ip, string duration, Rest reason = 
         gm.redSystemMessage(format!"Invalid IPv4 address [%s]"(ip));
         return true;
     }
-    const expires = ctimeString(gm.context.unixTime + period);
+    const expires = ctimeString(gm.env.unixTime + period);
     const range = gm.withPrefixLength(ip);
     gm.greenSystemMessage(format!"Adding [%s] to IP ban table, expires %s.Reason is :%s"(range, expires, reason));
     const address = range[0 .. range.indexOf('/')];
@@ -481,7 +481,7 @@ bool handleBanCharacterCommand(Character gm, string name, string duration, Rest 
     }
     else
     {
-        const owner = gm.context.database.characterOwner(gm.context.database.characterGuid(normalizedName(name)));
+        const owner = gm.env.worldDatabase.characterOwner(gm.env.worldDatabase.characterGuid(normalizedName(name)));
         if (owner.isNull)
         {
             gm.redSystemMessage("Player not found.");
@@ -496,7 +496,7 @@ bool handleBanCharacterCommand(Character gm, string name, string duration, Rest 
         return true;
     }
     gm.context.accounts.banAccount(accountId, period, gm.player.data.name, reason);
-    gm.systemMessage(format!"This ban is due to expire on %s."(dateTimeString(gm.context.unixTime + period)));
+    gm.systemMessage(format!"This ban is due to expire on %s."(dateTimeString(gm.env.unixTime + period)));
     if (online !is null)
         gm.grouping.sessionOf(online).bannedBy(gm.gmSink, gm.player.data.name);
     else if (elsewhere !is null)
@@ -515,7 +515,7 @@ bool outranksAccount(Character gm, uint accountId)
     import dmangos.mysql : DatabaseException;
 
     try
-        return gm.context.database.gmAccessFor(accountId).rank() < gm.security;
+        return gm.env.worldDatabase.gmAccessFor(accountId).rank() < gm.security;
     catch (DatabaseException)
         return false;
 }
@@ -534,7 +534,7 @@ bool handleAccountBannedCommand(Character gm, string name, string duration, Rest
     }
     if (!found.isNull)
         gm.context.accounts.banAccount(found.get.id, period, gm.player.data.name, reason);
-    const until = period ? dateTimeString(gm.context.unixTime + period) : "";
+    const until = period ? dateTimeString(gm.env.unixTime + period) : "";
     gm.greenSystemMessage(format!("Account '%s' has been banned %s%s for reason : %s. The change will be effective "
         ~ "immediately.")(name, period ? "until " : "forever", until, reason));
     gm.disconnectUsersWithAccount(name);
@@ -561,7 +561,7 @@ bool handleUnBanCharacterCommand(Character gm, string name)
         gm.greenSystemMessage(format!"Unbanned player %s ingame."(remote.entry.name));
     else
         gm.systemMessage(format!"Player %s not found ingame."(name));
-    const owner = gm.context.database.characterOwner(gm.context.database.characterGuid(normalizedName(name)));
+    const owner = gm.env.worldDatabase.characterOwner(gm.env.worldDatabase.characterGuid(normalizedName(name)));
     if (!owner.isNull)
         gm.context.accounts.unbanAccount(owner.get.account, gm.player.data.name);
     gm.greenSystemMessage(format!"Unbanned character %s in database."(name));
@@ -633,10 +633,10 @@ bool handleDbReloadCommand(Character gm, string table)
     const reloaded = sicmp(table, "areatrigger_teleport") == 0 || sicmp(table, "game_tele") == 0;
     if (reloaded)
     {
-        gm.context.data.setTeleports(gm.context.database.loadAreaTriggerTeleports(), gm.context.database.loadTeleports(),
-            gm.context.client);
-        if (gm.context.config.cluster.nodeId)
-            gm.context.database.markWorldCatalogReload(WorldCatalogKey(WorldCatalog.teleports, 0));
+        gm.env.worldData.setTeleports(gm.env.worldDatabase.loadAreaTriggerTeleports(), gm.env.worldDatabase.loadTeleports(),
+            gm.env.clientData);
+        if (gm.env.settings.cluster.nodeId)
+            gm.env.worldDatabase.markWorldCatalogReload(WorldCatalogKey(WorldCatalog.teleports, 0));
         gm.sendWorldText(colored(ChatColor.sky, format!"Database reload completed in %u ms."(msecsSince(started))));
     }
     else
@@ -653,7 +653,7 @@ void startShutdown(Character gm, uint delay, bool restart)
         delay)));
     gm.gmLog(format!"initiated server %s timer %u sec"(what, delay));
     ShutdownTimer timer;
-    timer.at = gm.context.clock() + delay.seconds;
+    timer.at = gm.env.now() + delay.seconds;
     timer.restart = restart;
     gm.context.shutdown = timer;
     warning!"'%s' ordered a %s in %s seconds"(gm.player.data.name, what, delay);
@@ -717,14 +717,14 @@ bool handleMassSummonCommand(Character gm)
 void summonRequest(Character gm, ulong summoner, uint zone, uint mapId, Position at)
 {
     enum offerSeconds = 120;
-    gm.gmState.summonOffer = SummonOffer(mapId, at, gm.context.clock() + offerSeconds.seconds);
+    gm.gmState.summonOffer = SummonOffer(mapId, at, gm.env.now() + offerSeconds.seconds);
     gm.send(ServerSummonRequest(summoner, zone, offerSeconds * 1000));
 }
 
 /// The player answered a summon offer (`CMSG_SUMMON_RESPONSE`, `dmangos.world.rituals`): whether it was this one.
 bool acceptGmSummonOffer(Character gm)
 {
-    if (gm.gmState.summonOffer.isNull || gm.context.clock() > gm.gmState.summonOffer.get.expires)
+    if (gm.gmState.summonOffer.isNull || gm.env.now() > gm.gmState.summonOffer.get.expires)
         return false;
     const offer = gm.gmState.summonOffer.get;
     gm.gmState.summonOffer.nullify();
@@ -861,7 +861,7 @@ package bool startingAbilities(Character character, out NewCharacter fresh)
 {
     import dmangos.world.playercreate : CharacterBuilder, CreateRequest;
 
-    auto builder = new CharacterBuilder(character.context.data, character.context.client,
+    auto builder = new CharacterBuilder(character.env.worldData, character.env.clientData,
         character.context.creationSettings, () => 0u);
     const data = &character.player.data;
     CreateRequest request = {name: data.name, race: data.race, classId: data.classId, gender: data.gender};
@@ -904,7 +904,7 @@ bool handleResetSkillsCommand(Character gm)
             target.applySkill(skill[0], 0, 0);
     foreach (known; fresh.skills)
         target.applySkill(known.skill, cast(ushort) known.value, cast(ushort) known.max);
-    target.player.updateSkillsForLevel(gm.context.client);
+    target.player.updateSkillsForLevel(gm.env.clientData);
     foreach (skill; target.player.skillList())
         target.applySkill(skill[0], cast(ushort) skill[1], cast(ushort) skill[2]); // saved with the new caps
     gm.blueSystemMessage("Reset skills to default.");
@@ -923,9 +923,9 @@ bool handleFixScaleCommand(Character gm, float scale = 0)
     creature.values.set!OBJECT_FIELD_SCALE_X(scale);
     gm.map.flushObjectChanges(creature);
     const entry = creature.spawn.entry;
-    if (auto edited = gm.context.data.creatureTemplates.edit(entry))
+    if (auto edited = gm.env.worldData.creatureTemplates.edit(entry))
         edited.scale = scale;
-    gm.context.database.updateCreatureScale(entry, scale);
+    gm.env.worldDatabase.updateCreatureScale(entry, scale);
     return true;
 }
 
@@ -953,7 +953,7 @@ bool handleCastAllCommand(Character gm, Rest args = Rest.init)
         return true;
     }
     const spellId = numberAtStart(args);
-    const spell = gm.context.data.spells.spell(spellId);
+    const spell = gm.env.worldData.spells.spell(spellId);
     if (spell is null)
     {
         gm.redSystemMessage("Invalid spell specified.");
@@ -1067,7 +1067,7 @@ bool handleRemoveItemCommand(Character gm, uint itemId, int count = 1)
         return true;
     if (count > 0)
         target.takeItem(itemId, count);
-    const item = itemId in gm.context.data.items;
+    const item = itemId in gm.env.worldData.items;
     if (item is null)
     {
         gm.redSystemMessage(format!"Cannot remove non valid item id: %u ."(itemId));
@@ -1097,7 +1097,7 @@ bool handleAddItemSetCommand(Character gm, uint setId = 0)
         return true;
     }
     uint[] entries;
-    foreach (entry, ref item; gm.context.data.items)
+    foreach (entry, ref item; gm.env.worldData.items)
         if (item.details.itemSet == setId)
             entries ~= entry;
     if (entries.length == 0)
@@ -1198,7 +1198,7 @@ bool handleForceRenameCommand(Character gm, string name)
 
     if (name.length > 100)
         return false;
-    const guid = gm.context.database.characterGuid(normalizedName(name));
+    const guid = gm.env.worldDatabase.characterGuid(normalizedName(name));
     if (guid == 0)
     {
         gm.redSystemMessage("Player with that name not found.");
@@ -1214,8 +1214,8 @@ bool handleForceRenameCommand(Character gm, string name)
         target.blueSystemMessage(format!"%s forced your character to be renamed next logon."(gm.player.data.name));
     }
     else
-        gm.context.database.addAtLoginFlags(guid, AtLoginFlags.rename);
-    gm.context.data.reservedNames[toLowerName(realName)] = true;
+        gm.env.worldDatabase.addAtLoginFlags(guid, AtLoginFlags.rename);
+    gm.env.worldData.reservedNames[toLowerName(realName)] = true;
     gm.greenSystemMessage(format!"Forcing %s to rename his character next logon."(name));
     gm.gmLog(format!"forced %s to rename their character (%u)"(realName, guid));
     return true;
@@ -1226,26 +1226,26 @@ bool handleRenameCommand(Character gm, string oldName, string wanted)
 {
     import dmangos.world.names : checkPlayerName, CharNameResult;
 
-    const config = gm.context.config;
+    const config = gm.env.settings;
     if (checkPlayerName(wanted, config.minPlayerName, config.strictPlayerNames, config.realmZone)
         != CharNameResult.CHAR_NAME_SUCCESS)
     {
         gm.redSystemMessage("Enter a valid character name.");
         return true;
     }
-    const guid = gm.context.database.characterGuid(normalizedName(oldName));
+    const guid = gm.env.worldDatabase.characterGuid(normalizedName(oldName));
     if (guid == 0)
     {
         gm.redSystemMessage("Player not found with this name.");
         return true;
     }
     const newName = normalizedName(wanted);
-    if (gm.context.database.nameTaken(newName))
+    if (gm.env.worldDatabase.nameTaken(newName))
     {
         gm.redSystemMessage("Player found with this name in use already.");
         return true;
     }
-    gm.context.database.renameCharacter(guid, newName);
+    gm.env.worldDatabase.renameCharacter(guid, newName);
     if (auto online = gm.context.onlinePlayer(oldName))
         gm.grouping.sessionOf(online).renamedBy(gm.gmSink, gm.player.data.name, newName);
     else
@@ -1297,7 +1297,7 @@ bool lookupNamed(Character gm, string search, string kind, bool blue, LookupResu
     {
         if (kind == "item")
         {
-            const item = row.id in gm.context.data.items;
+            const item = row.id in gm.env.worldData.items;
             gm.systemMessage(format!"Item %u %s ContainerSlots %u"(row.id, gm.itemLink(row.id), item.containerSlots));
         }
         else
@@ -1317,7 +1317,7 @@ bool handleCreatureSpawnCommand(Character gm, uint entry = 0)
 {
     if (entry == 0)
         return false;
-    const creatureTemplate = entry in gm.context.data.creatureTemplates;
+    const creatureTemplate = entry in gm.env.worldData.creatureTemplates;
     if (creatureTemplate is null)
     {
         gm.redSystemMessage("Invalid entry id.");
@@ -1341,7 +1341,7 @@ bool handleGetStandingCommand(Character gm, uint faction = 0)
     auto target = gm.selectedCharacter(true);
     if (target is null)
         return true;
-    const factionEntry = gm.context.client.factions.lookup(faction);
+    const factionEntry = gm.env.clientData.factions.lookup(faction);
     const reputation = target.player.reputation;
     const standing = reputation is null ? 0 : reputation.standingWith(faction);
     const base = reputation is null || factionEntry is null ? 0 : reputation.baseOf(factionEntry);
@@ -1372,8 +1372,8 @@ bool handleLookupFactionCommand(Character gm, Rest search)
 {
     return gm.lookupNamed(search, "faction", false, (text) {
         LookupResult[] found;
-        foreach (id; 0 .. gm.context.client.factions.idLimit)
-            if (const faction = gm.context.client.factions.lookup(id))
+        foreach (id; 0 .. gm.env.clientData.factions.idLimit)
+            if (const faction = gm.env.clientData.factions.lookup(id))
                 if (faction.name[0].toLower.canFind(text))
                     found ~= LookupResult(faction.id, faction.name[0]);
         return found;
@@ -1385,7 +1385,7 @@ bool handleLookupItemCommand(Character gm, Rest search)
 {
     return gm.lookupNamed(search, "item", true, (text) {
         LookupResult[] found;
-        foreach (entry, ref item; gm.context.data.items)
+        foreach (entry, ref item; gm.env.worldData.items)
             if (item.details.name.toLower.canFind(text))
                 found ~= LookupResult(entry, item.details.name);
         found.sort!((a, b) => a.id < b.id);
@@ -1396,13 +1396,13 @@ bool handleLookupItemCommand(Character gm, Rest search)
 /// `.lookup creature <text>`.
 bool handleLookupCreatureCommand(Character gm, Rest search)
 {
-    return gm.lookupNamed(search, "creature", false, text => gm.context.database.lookup(LookupTable.creature, text, 25));
+    return gm.lookupNamed(search, "creature", false, text => gm.env.worldDatabase.lookup(LookupTable.creature, text, 25));
 }
 
 /// `.lookup spell <text>`.
 bool handleLookupSpellCommand(Character gm, Rest search)
 {
-    return gm.lookupNamed(search, "spell", false, text => gm.context.database.lookup(LookupTable.spell, text, 25));
+    return gm.lookupNamed(search, "spell", false, text => gm.env.worldDatabase.lookup(LookupTable.spell, text, 25));
 }
 
 /// `.lookup skill <text>`.
@@ -1410,7 +1410,7 @@ bool handleLookupSkillCommand(Character gm, Rest search)
 {
     return gm.lookupNamed(search, "skill", false, (text) {
         LookupResult[] found;
-        foreach (ref skill; gm.context.client.skillLines.rows)
+        foreach (ref skill; gm.env.clientData.skillLines.rows)
             if (skill.name[0].toLower.canFind(text))
                 found ~= LookupResult(skill.id, skill.name[0]);
         return found;
@@ -1424,7 +1424,7 @@ bool handleLookupObjectCommand(Character gm, Rest search)
     gm.greenSystemMessage(format!"Starting search of object `%s`..."(text));
     const started = MonoTime.currTime;
     uint count;
-    foreach (row; gm.context.database.lookup(LookupTable.gameObject, text, 50))
+    foreach (row; gm.env.worldDatabase.lookup(LookupTable.gameObject, text, 50))
     {
         gm.systemMessage(colored(ChatColor.gold, format!"Object %u"(row.id)) ~ " · " ~ row.name);
         if (++count >= 50)
@@ -1451,7 +1451,7 @@ bool handleQuestLookupCommand(Character gm, Rest search)
     gm.blueSystemMessage(format!"Starting search of quests `%s`..."(text));
     const started = MonoTime.currTime;
     uint count;
-    foreach (row; gm.context.database.lookup(LookupTable.quest, text, 25))
+    foreach (row; gm.env.worldDatabase.lookup(LookupTable.quest, text, 25))
     {
         gm.blueSystemMessage(format!"%u · %s"(row.id, row.name));
         if (++count == 25)

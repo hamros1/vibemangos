@@ -30,13 +30,13 @@ bool handleQuestLoadCommand(Character gm)
 
     try
     {
-        auto catalog = gm.context.canWrite() ? gm.context.database.reloadQuestCatalog() : null;
+        auto catalog = gm.context.canWrite() ? gm.env.worldDatabase.reloadQuestCatalog() : null;
         if (catalog is null)
         {
             gm.redSystemMessage("The quest catalog could not be reloaded.");
             return true;
         }
-        gm.context.data.quests = catalog;
+        gm.env.worldData.quests = catalog;
         gm.gmLog(format!"reloaded %s quest definitions"(catalog.quests.length));
         gm.greenSystemMessage(format!"Reloaded %s quests. Other workers will refresh automatically."
             (catalog.quests.length));
@@ -61,7 +61,7 @@ auto questTarget(Character gm)
 /// The quest `questId`; null after "Quest ... was not found.".
 const(Quest)* knownQuest(Character gm, uint questId)
 {
-    const quest = gm.context.data.quests.quest(questId);
+    const quest = gm.env.worldData.quests.quest(questId);
     if (quest is null)
         gm.redSystemMessage(format!"Quest %s was not found."(questId));
     return quest;
@@ -155,9 +155,9 @@ bool handleQuestFinishCommand(Character gm, uint questId = 0)
     if (onQuest(target, questId))
     {
         // The quest's giver: a creature (else a game object) that starts it, and one of its entry on the map.
-        uint giverId = lowestEntryWith(gm.context.data.quests.creatureStarts, questId);
+        uint giverId = lowestEntryWith(gm.env.worldData.quests.creatureStarts, questId);
         if (!giverId)
-            giverId = lowestEntryWith(gm.context.data.quests.gameObjectStarts, questId);
+            giverId = lowestEntryWith(gm.env.worldData.quests.gameObjectStarts, questId);
         if (giverId == 0)
             gm.redSystemMessage("Unable to find quest giver creature or object.");
         else if (target.map.creaturesNear(target.player.position, 100_000)
@@ -183,7 +183,7 @@ bool handleQuestRemoveCommand(Character gm, uint questId = 0)
     if (questId == 0)
         return false;
     auto target = gm.questTarget();
-    const quest = gm.context.data.quests.quest(questId);
+    const quest = gm.env.worldData.quests.quest(questId);
     if (quest is null)
     {
         gm.redSystemMessage("That quest could not be found.");
@@ -209,13 +209,13 @@ void questRelation(Character gm, uint questId, bool starts)
 {
     const word = starts ? "starter" : "finisher";
     const title = starts ? "Starter" : "Finisher";
-    const quests = &gm.context.data.quests;
+    const quests = &gm.env.worldData.quests;
     const creatureId = lowestEntryWith(starts ? quests.creatureStarts : quests.creatureEnds, questId);
     const objectId = lowestEntryWith(starts ? quests.gameObjectStarts : quests.gameObjectEnds, questId);
-    gm.showQuestRelation("creature", title, word, creatureId, creatureId in gm.context.data.creatureTemplates,
-        gm.context.data.creatureSpawns);
+    gm.showQuestRelation("creature", title, word, creatureId, creatureId in gm.env.worldData.creatureTemplates,
+        gm.env.worldData.creatureSpawns);
     gm.showQuestRelation("object", starts ? "starter" : title, word, objectId,
-        objectId in gm.context.data.gameObjectTemplates, gm.context.data.gameObjectSpawns);
+        objectId in gm.env.worldData.gameObjectTemplates, gm.env.worldData.gameObjectSpawns);
 }
 
 /// `questRelation`'s lines for one kind of giver: its entry, first spawn and name, or that there is none.
@@ -238,7 +238,7 @@ void showQuestRelation(Template, Spawns)(Character gm, string kind, string title
 bool handleQuestItemCommand(Character gm, uint questId)
 {
     // A quest's items are in its own row (`reqItemId`, `reqItemCount`).
-    const quest = gm.context.data.quests.quest(questId);
+    const quest = gm.env.worldData.quests.quest(questId);
     uint count;
     if (quest !is null)
         foreach (i, item; quest.reqItemId)
@@ -247,7 +247,7 @@ bool handleQuestItemCommand(Character gm, uint questId)
                 continue;
             if (count == 0)
                 gm.greenSystemMessage("Quest items · ID, count, name");
-            const proto = item in gm.context.data.items;
+            const proto = item in gm.env.worldData.items;
             gm.blueSystemMessage(format!"%s: %s -> %s"(item, quest.reqItemCount[i],
                 proto is null ? "" : proto.details.name));
             if (++count == 25)
@@ -281,7 +281,7 @@ bool handleQuestListCommand(Character gm, uint questGiver = 0)
                 return true;
             }
             const entry = creature.spawn.entry;
-            if (entry !in gm.context.data.quests.creatureStarts && entry !in gm.context.data.quests.creatureEnds)
+            if (entry !in gm.env.worldData.quests.creatureStarts && entry !in gm.env.worldData.quests.creatureEnds)
             {
                 gm.redSystemMessage("NPC does not have any quests.");
                 return true;
@@ -293,7 +293,7 @@ bool handleQuestListCommand(Character gm, uint questGiver = 0)
     uint count;
     bool line(uint id)
     {
-        const quest = gm.context.data.quests.quest(id);
+        const quest = gm.env.worldData.quests.quest(id);
         if (quest is null)
             return true;
         gm.blueSystemMessage(format!"%s: %s"(id, quest.title));
@@ -315,7 +315,7 @@ bool handleQuestListCommand(Character gm, uint questGiver = 0)
     }
     else
     {
-        const starts = questGiver in gm.context.data.quests.creatureStarts;
+        const starts = questGiver in gm.env.worldData.quests.creatureStarts;
         if (starts is null)
         {
             gm.blueSystemMessage("No quests found for the specified NPC id.");
@@ -352,7 +352,7 @@ bool questRelationCommand(Character gm, uint questId, bool start, bool add)
         gm.redSystemMessage("Unit is not a valid quest giver.");
         return false;
     }
-    const quest = gm.context.data.quests.quest(questId);
+    const quest = gm.env.worldData.quests.quest(questId);
     if (quest is null)
     {
         gm.redSystemMessage(add ? "Invalid quest selected, unable to add quest to the specified NPC."
@@ -360,7 +360,7 @@ bool questRelationCommand(Character gm, uint questId, bool start, bool add)
         return false;
     }
     const entry = creature.spawn.entry;
-    auto relations = start ? &gm.context.data.quests.creatureStarts : &gm.context.data.quests.creatureEnds;
+    auto relations = start ? &gm.env.worldData.quests.creatureStarts : &gm.env.worldData.quests.creatureEnds;
     auto list = &(*relations).require(entry, null);
     const known = (*list).canFind(questId);
     const which = start ? "starter" : "finisher";
@@ -371,7 +371,7 @@ bool questRelationCommand(Character gm, uint questId, bool start, bool add)
         else
         {
             *list ~= questId;
-            gm.context.database.insertQuestRelation(start, entry, questId);
+            gm.env.worldDatabase.insertQuestRelation(start, entry, questId);
         }
         gm.systemMessage(colored(ChatColor.green, format!"Added quest %s to NPC. "(which))
             ~ colored(ChatColor.sky, quest.title));
@@ -385,7 +385,7 @@ bool questRelationCommand(Character gm, uint questId, bool start, bool add)
         return false;
     }
     *list = (*list).remove((*list).countUntil(questId));
-    gm.context.database.deleteQuestRelation(start, entry, questId);
+    gm.env.worldDatabase.deleteQuestRelation(start, entry, questId);
     gm.systemMessage(colored(ChatColor.green, "Removed quest from NPC. ") ~ colored(ChatColor.sky, quest.title));
     gm.gmLog(format!"deleted %s of quest %u [%s] to NPC %u [%s]"(which, quest.id, quest.title, entry,
         creature.template_.name));
@@ -442,19 +442,19 @@ bool handleQuestSpawnCommand(Character gm, uint questId = 0)
 
     if (questId == 0)
         return false;
-    const starterId = lowestEntryWith(gm.context.data.quests.creatureStarts, questId);
+    const starterId = lowestEntryWith(gm.env.worldData.quests.creatureStarts, questId);
     if (!starterId)
     {
         gm.blueSystemMessage("No quest starters found.");
         return true;
     }
-    const starter = starterId in gm.context.data.creatureTemplates;
+    const starter = starterId in gm.env.worldData.creatureTemplates;
     if (starter is null)
     {
         gm.blueSystemMessage("No quest starter info found.");
         return true;
     }
-    foreach (const ref spawn; gm.context.data.creatureSpawns)
+    foreach (const ref spawn; gm.env.worldData.creatureSpawns)
         if (spawn.entry == starterId)
         {
             gm.blueSystemMessage("Porting to Quest Starter/Giver: id, name");
@@ -498,10 +498,10 @@ void gmFinishQuest(Character gm, const ref Quest quest)
     import dmangos.bytes : ByteWriter;
 
     const xp = questXp(quest, gm.player.data.level);
-    if (gm.player.data.level < gm.context.config.maxPlayerLevel)
+    if (gm.player.data.level < gm.env.settings.maxPlayerLevel)
         gm.explorer.giveXP(xp);
     gm.deliver(imported!"dmangos.protocol.quest".questComplete(quest.id,
-        gm.player.data.level < gm.context.config.maxPlayerLevel ? xp : 0u, 0u));
+        gm.player.data.level < gm.env.settings.maxPlayerLevel ? xp : 0u, 0u));
     const slot = gm.questSlot(quest.id);
     if (slot < maxQuestLogSize)
         gm.setQuestSlot(slot, 0);

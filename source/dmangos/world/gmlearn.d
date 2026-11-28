@@ -179,7 +179,7 @@ bool handleLearnCommand(Character gm, string spellOrAll)
         spell = spellOrAll.to!uint;
     catch (ConvException)
         return false;
-    const info = gm.context.data.spells.spell(spell);
+    const info = gm.env.worldData.spells.spell(spell);
     if (info is null)
     {
         gm.redSystemMessage(format!"Unknown spell ID %u."(spell));

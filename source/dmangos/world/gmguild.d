@@ -34,7 +34,7 @@ bool handleRenameGuildCommand(Character gm, Rest name = Rest.init)
     const guild = target.ownGuild();
     gm.greenSystemMessage(format!"Changed guild name of %s to %s. This will take effect next restart."(guild.name,
         name));
-    gm.context.database.renameGuild(guild.id, name);
+    gm.env.worldDatabase.renameGuild(guild.id, name);
     return true;
 }
 

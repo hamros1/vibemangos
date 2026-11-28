@@ -65,14 +65,14 @@ bool changeGmRole(Character gm, string username, string role, bool grant)
 {
     try
     {
-        const target = gm.context.database.findAccount(username);
+        const target = gm.env.worldDatabase.findAccount(username);
         if (target.isNull)
         {
             gm.redSystemMessage(format!"Account %s was not found."(username));
             return true;
         }
         const name = target.get.username;
-        if (!gm.context.canWrite() || !gm.context.database.changeGmRole(target.get.id, role, grant))
+        if (!gm.context.canWrite() || !gm.env.worldDatabase.changeGmRole(target.get.id, role, grant))
         {
             gm.redSystemMessage(format!"Could not %s %s for %s."(grant ? "grant" : "revoke", role, name));
             return true;
