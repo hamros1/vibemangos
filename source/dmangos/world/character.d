@@ -195,7 +195,7 @@ final class Character : OnlinePlayer, Looter
         talents = new Talents(this);
         reputations = new Reputations(this);
         auctioneer = new Auctioneer(this);
-        mailbox = new Mailbox(this);
+        mailbox = new Mailbox(this, context, context.postOffice, &context.nextMailId);
     }
 
     /// One of the player's packets (the connection's protocol state `state`): handled here, or not one of its.

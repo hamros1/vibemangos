@@ -50,6 +50,22 @@ The world server's modules, by layer:
 | Process | `main`, `config`, `realm` (the `realmlist` row) |
 | Tests only | `testdata` (fixtures), `testclient` (a scripted client) |
 
+## Dependencies
+
+`WorldContext` (world/context.d) wires the node together: its maps, sessions, ids, update loop and the subsystems
+(dungeons, the post office, dead creatures, region recovery, ...). It is not meant to be what every part reaches
+through. A part takes what it uses in its constructor, wired once where it is made: what the world runs on, the
+`WorldEnvironment` role (world/worldenvironment.d: the client's and the world's data, the settings, the time, the
+node, the database), which `WorldContext` implements; and beside it the few services it calls (a `Character`'s
+`Mailbox` takes the environment, the `PostOffice` and where mail ids come from). Each environment accessor reads the
+context's current value, so a test's clock, a reloaded configuration and a fenced database are seen at once.
+
+The rules themselves (combat.d, experience.d, the spell formulas) take what they need as parameters, and stay so.
+
+`tools/harness/context-lint.py` keeps the direction: tools/harness/context-uses.txt records how often each module
+uses the context (`context.`, outside its tests), `check.sh` fails a module that uses it more, and one that uses it
+less lowers its line. The count only goes down.
+
 ## The life of a packet
 
 Sessions do no I/O ("sans-I/O"). `net/server.d` owns the sockets. It hands each session the bytes

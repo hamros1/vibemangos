@@ -1,0 +1,40 @@
+/**
+ * What a part of the world runs on and does not own: the world's data and the client's, its settings, its time,
+ * its node and its database. `WorldContext` implements it; a part (a `Character`'s `Mailbox`, ...) takes it in its
+ * constructor, with the few services it uses beside it, instead of the whole context (docs/ARCHITECTURE.md,
+ * "Dependencies"). Each accessor reads the context's current one: a test's clock, a reloaded configuration and
+ * a fenced database are seen at once.
+ */
+module dmangos.world.worldenvironment;
+
+import core.time : MonoTime;
+
+import dmangos.world.clientdata : ClientData;
+import dmangos.world.config : WorldConfig;
+import dmangos.world.database : WorldDatabase;
+import dmangos.world.worlddata : WorldData;
+
+/// See the module documentation.
+interface WorldEnvironment
+{
+    /// The client's data (the DBC files).
+    const(ClientData) clientData();
+
+    /// The world database's content, as loaded.
+    WorldData worldData();
+
+    /// The configuration.
+    ref const(WorldConfig) settings();
+
+    /// The time now (a test's own clock when it sets one).
+    MonoTime now();
+
+    /// The time now, in Unix seconds.
+    long unixTime();
+
+    /// This node's id in the cluster (1 standalone).
+    ushort node();
+
+    /// The world and character database (the fenced one once a lease is lost).
+    WorldDatabase worldDatabase();
+}

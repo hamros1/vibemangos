@@ -17,6 +17,7 @@ module dmangos.world.context;
 import dmangos.cluster.protocol : PartyQuest;
 import dmangos.bytes : ByteReader, ByteWriter;
 import dmangos.cluster.services : ServiceHost, ServiceKind;
+import dmangos.world.worldenvironment : WorldEnvironment;
 import dmangos.world.writebehind : Writer;
 static import dmangos.world.updatefields;
 import core.time : Duration, minutes, MonoTime, msecs, seconds;
@@ -201,8 +202,15 @@ struct ShutdownTimer
  *
  * The server runs a single-threaded event loop, so none of this needs locking.
  */
-final class WorldContext : GroupDirectory, IdCounters, SessionHandler
+final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvironment
 {
+    // `WorldEnvironment`: what a part runs on (its accessors read the fields below as they are now).
+    WorldData worldData() { return data; }
+    ref const(WorldConfig) settings() { return config; }
+    MonoTime now() { return clock(); }
+    ushort node() { return nodeId; }
+    WorldDatabase worldDatabase() { return database; }
+
     import dmangos.world.objectrespawns : ObjectRespawns;
 
     /// See `dmangos.world.objectrespawns`.
