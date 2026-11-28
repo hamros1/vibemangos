@@ -299,7 +299,7 @@ private:
     {
         const at = player.position;
         uint[2] zoneAndArea = [player.data.zone, player.area];
-        serverZoneAndArea(zoneAndArea);
+        explorer.serverZoneAndArea(zoneAndArea);
         auto grave = worldPvpGraveyard(zoneAndArea[1]);
         if (grave is null)
             grave = closestGraveyard(context.data, context.client, player.data.map, at, teamId,
@@ -779,7 +779,7 @@ private:
         buildPlayerRepop();
         const at = player.position;
         uint[2] zoneAndArea = [player.data.zone, player.area];
-        serverZoneAndArea(zoneAndArea);
+        explorer.serverZoneAndArea(zoneAndArea);
         if (const grave = closestGraveyard(context.data, context.client, player.data.map, at, teamId,
                 zoneAndArea[0], zoneAndArea[1], battlegroundGraveyards()))
         {

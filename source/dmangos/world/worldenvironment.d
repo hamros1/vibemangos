@@ -32,6 +32,9 @@ interface WorldEnvironment
     /// The time now, in Unix seconds.
     long unixTime();
 
+    /// Milliseconds on the server's clock, as movement packets carry them.
+    uint serverTime();
+
     /// This node's id in the cluster (1 standalone).
     ushort node();
 

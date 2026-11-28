@@ -776,7 +776,7 @@ private:
                 local.killedMonster(victim.template_.entry, victim.guid);
                 const xp = killGain(local.player.data.level, value);
                 local.petGainsKillXp(value); // the pet's, of its level, before its owner perhaps passes its level
-                return local.giveXP(xp, victim.guid, 1.0f);
+                return local.explorer.giveXP(xp, victim.guid, 1.0f);
             }
             if (context.killShareElsewhere !is null)
             {
@@ -876,7 +876,7 @@ private:
                     // Its pet: the experience of the pet's level, by the member's share (CMaNGOS's
                     // `RewardGroupAtKill_helper`, which applies the share twice: once here).
                     m.here.petGainsKillXp(value, m.share, highest !is highestNotGray);
-                    m.here.giveXP(m.xp, victim.guid, m.rate);
+                    m.here.explorer.giveXP(m.xp, victim.guid, m.rate);
                 }
             }
             else
@@ -902,7 +902,7 @@ private:
             petGainsKillXp(KillValue(share.level, share.elite, cast(KillPlace) share.place, share.multiplier),
                 share.petShare, share.petHalved);
         if (share.xp)
-            giveXP(share.xp, share.victim, share.rate);
+            explorer.giveXP(share.xp, share.victim, share.rate);
         flushPlayerChanges();
     }
 

@@ -964,7 +964,7 @@ private:
 
         if (zoneTimer.update(elapsed) && zoneTimer.consume())
         {
-            checkZone();
+            explorer.checkZone();
             worldPvpCheck(); // the towers' capture bar, the zones' buffs, the Silithyst (`dmangos.world.worldpvp`)
             updateRemoteLootOffers();
             if (const target = migrationTarget())
@@ -1191,7 +1191,7 @@ private:
                 groupPositionAt = p;
                 group.updatePlayerOutOfRange(this, GroupUpdate.position);
             }
-        afterMove();
+        explorer.afterMove();
         trackFall(movement, opcode);
         if (p.z < -500)
             fellUnderMap();
