@@ -747,6 +747,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
     in (database !is null && data !is null && client !is null)
     {
         cluster_ = new imported!"dmangos.world.clusterhooks".ClusterHooks;
+        tickets = new imported!"dmangos.world.ticketdesk".TicketDesk;
         objectRespawns_ = new ObjectRespawns(this);
         objectScripts_ = new ObjectScripts(this);
         groupRelay_ = new GroupRelay(this);
@@ -1301,11 +1302,8 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
     // GM tickets (`gm_tickets`)
     // -----------------------------------------------------------------------
 
-    /// Whether the ticket system takes tickets (`.gmTicket toggle`; the client's help asks).
-    bool gmTicketsOn = true;
-    /// The GM a ticket is assigned to, and a GM's comment on it: kept here only (the table has no columns for them).
-    ulong[uint] ticketAssignedTo;
-    string[uint] ticketComments; /// ditto
+    /// What the ticket system keeps beside the table (`dmangos.world.ticketdesk`).
+    imported!"dmangos.world.ticketdesk".TicketDesk tickets;
 
     /// Unix time, moving with `clock` (so tests that replace the clock move it too).
     long unixTime()
