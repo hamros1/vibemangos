@@ -1,0 +1,125 @@
+/**
+ * The pet packets of the 1.12 client (docs/PROTOCOL.md): the pet bar and spellbook, its name, the stable, the
+ * results of taming, feeding, renaming and untraining.
+ */
+module dmangos.protocol.pet;
+
+import dmangos.bytes : ByteWriter;
+import dmangos.protocol.packet : Packet;
+import dmangos.world.opcodes : Opcode;
+import dmangos.world.creatureai : ReactState;
+import dmangos.world.database : PetSpellRecord;
+import dmangos.world.pet : ActionBar, actionButton, CommandState, PetCooldown, StableEntry;
+
+/**
+ * `SMSG_PET_SPELLS`: the pet, its react and command states, the ten
+ * buttons, the spells it knows (for the spellbook) and its cooldowns. An empty body (just a zero
+ * guid) takes the bar away.
+ */
+Packet petSpellsPacket(ulong pet, ReactState react, CommandState command, const ref ActionBar bar,
+    const(PetSpellRecord)[] spells, const(PetCooldown)[] cooldowns)
+{
+    ByteWriter w;
+    w.put(pet);
+    w.put(0u);
+    w.put(cast(ubyte) react);
+    w.put(cast(ubyte) command);
+    w.put(cast(ushort) 0);
+    foreach (b; bar.buttons)
+        w.put(b);
+    w.put(cast(ubyte) spells.length);
+    foreach (s; spells)
+        w.put(actionButton(s.spell, s.active));
+    w.put(cast(ubyte) cooldowns.length);
+    foreach (c; cooldowns)
+    {
+        w.put(cast(ushort) c.spell);
+        w.put(cast(ushort) c.category);
+        w.put(c.spellMs);
+        w.put(c.categoryMs);
+    }
+    return Packet(Opcode.SMSG_PET_SPELLS, w.data);
+}
+
+/// `SMSG_PET_SPELLS` with only a zero guid: the owner has no pet bar any more.
+Packet noPetSpellsPacket()
+{
+    ByteWriter w;
+    w.put(0UL);
+    return Packet(Opcode.SMSG_PET_SPELLS, w.data);
+}
+
+/// `SMSG_PET_NAME_QUERY_RESPONSE`; `name` null: no such pet.
+Packet petNameQueryResponse(uint number, string name, uint timestamp)
+{
+    ByteWriter w;
+    w.put(number);
+    if (name is null)
+    {
+        w.put(cast(ubyte) 0);
+        w.put(0u);
+        w.put(cast(ubyte) 0);
+        return Packet(Opcode.SMSG_PET_NAME_QUERY_RESPONSE, w.data);
+    }
+    w.putCString(name);
+    w.put(timestamp);
+    return Packet(Opcode.SMSG_PET_NAME_QUERY_RESPONSE, w.data);
+}
+
+/// `MSG_LIST_STABLED_PETS`: the stable master's list of the player's pets and its bought slots.
+Packet stableListPacket(ulong npc, uint slotsBought, const(StableEntry)[] pets)
+{
+    ByteWriter w;
+    w.put(npc);
+    w.put(cast(ubyte) pets.length);
+    w.put(cast(ubyte) slotsBought);
+    foreach (p; pets)
+    {
+        w.put(p.number);
+        w.put(p.entry);
+        w.put(p.level);
+        w.putCString(p.name);
+        w.put(p.loyalty);
+        w.put(p.slot);
+    }
+    return Packet(Opcode.MSG_LIST_STABLED_PETS, w.data);
+}
+
+/// `SMSG_PET_TAME_FAILURE`: why the taming failed.
+Packet petTameFailure(ubyte reason)
+{
+    return Packet(Opcode.SMSG_PET_TAME_FAILURE, [reason]);
+}
+
+/// `SMSG_PET_ACTION_FEEDBACK`: why the pet's action failed.
+Packet petActionFeedback(ubyte feedback)
+{
+    return Packet(Opcode.SMSG_PET_ACTION_FEEDBACK, [feedback]);
+}
+
+/// `SMSG_PET_BROKEN`: the pet ran away.
+Packet petBroken()
+{
+    return Packet(Opcode.SMSG_PET_BROKEN, null);
+}
+
+/// `SMSG_PET_NAME_INVALID`: the name is not allowed.
+Packet petNameInvalid()
+{
+    return Packet(Opcode.SMSG_PET_NAME_INVALID, null);
+}
+
+/// `SMSG_PET_UNLEARN_CONFIRM`: untraining pet `pet` costs `cost` (copper).
+Packet petUnlearnConfirm(ulong pet, uint cost)
+{
+    ByteWriter w;
+    w.put(pet);
+    w.put(cost);
+    return Packet(Opcode.SMSG_PET_UNLEARN_CONFIRM, w.data);
+}
+
+/// `SMSG_STABLE_RESULT`
+Packet stableResult(ubyte result)
+{
+    return Packet(Opcode.SMSG_STABLE_RESULT, [result]);
+}

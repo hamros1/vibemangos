@@ -245,10 +245,7 @@ final class CrowdControl
 
     private void sendClientControl(bool enabled)
     {
-        ByteWriter w;
-        w.putPackedGuid(me.player.guid);
-        w.put(ubyte(enabled));
-        me.deliver(Opcode.SMSG_CLIENT_CONTROL_UPDATE, w.data);
+        me.deliver(imported!"dmangos.protocol.movement".clientControlUpdate(me.player.guid, enabled));
     }
 
     /**

@@ -771,12 +771,7 @@ private:
             meleeAttacking = true;
             world.sendToObservers(me.guid, attackStartPacket(me.guid, guid));
         }
-        import dmangos.bytes : ByteWriter;
-
-        ByteWriter reaction;
-        reaction.put(me.guid);
-        reaction.put(aiReactionHostile);
-        world.sendToObservers(me.guid, Opcode.SMSG_AI_REACTION, reaction.data);
+        world.sendToObservers(me.guid, imported!"dmangos.protocol.combat".aiReaction(me.guid, aiReactionHostile));
         addThreat(who, 0);
         if (!inCombat_)
         {

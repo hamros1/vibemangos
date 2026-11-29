@@ -540,7 +540,7 @@ mixin template PetHandlers()
         {
             player.values.set!UNIT_FIELD_SUMMON(0UL);
             flushPlayerChanges();
-            deliver(Opcode.SMSG_PET_SPELLS, noPetSpellsPacket());
+            deliver(imported!"dmangos.protocol.pet".noPetSpellsPacket());
         }
     }
 
@@ -555,20 +555,20 @@ mixin template PetHandlers()
         PetCooldown[] cooldowns;
         foreach (spell, ms; pet_.ai.petCooldowns)
             cooldowns ~= PetCooldown(spell, ms > 0 ? ms : 0, 0, 0);
-        deliver(Opcode.SMSG_PET_SPELLS, petSpellsPacket(pet_.guid, pet_.ai.react, state.command, state.bar,
+        deliver(imported!"dmangos.protocol.pet".petSpellsPacket(pet_.guid, pet_.ai.react, state.command, state.bar,
             state.spells, cooldowns));
     }
 
     /// `SMSG_PET_TAME_FAILURE`
     private void sendTameFailure(PetTameFailure reason)
     {
-        deliver(Opcode.SMSG_PET_TAME_FAILURE, [cast(ubyte) reason]);
+        deliver(imported!"dmangos.protocol.pet".petTameFailure(cast(ubyte) reason));
     }
 
     /// `SMSG_PET_ACTION_FEEDBACK`
     private void sendPetFeedback(PetFeedback feedback)
     {
-        deliver(Opcode.SMSG_PET_ACTION_FEEDBACK, [cast(ubyte) feedback]);
+        deliver(imported!"dmangos.protocol.pet".petActionFeedback(cast(ubyte) feedback));
     }
 
     /// The pet out learns (or forgets) `spell` (a game master's doing); its bar is sent again and it is saved.
@@ -1172,7 +1172,7 @@ mixin template PetHandlers()
             if (creature.ai !is null)
                 creature.ai.react = charmedReaction;
             pet_ = null;
-            deliver(Opcode.SMSG_PET_SPELLS, noPetSpellsPacket());
+            deliver(imported!"dmangos.protocol.pet".noPetSpellsPacket());
             if (charmSpell && creature.alive && creature.ai !is null
                 && canAttack(creature.ai.relatingOf(), relatingNow(), env.clientData))
                 creature.ai.attackedBy(unit, map); // it remembers who held it
@@ -1199,10 +1199,7 @@ mixin template PetHandlers()
         import dmangos.world.motion : stopMoving;
         stopMoving(creature, map);
         activeMover = creature.guid;
-        ByteWriter w;
-        w.putPackedGuid(creature.guid);
-        w.put(ubyte(1));
-        deliver(Opcode.SMSG_CLIENT_CONTROL_UPDATE, w.data);
+        deliver(imported!"dmangos.protocol.movement".clientControlUpdate(creature.guid, true));
         seeFrom(creature.guid);
     }
 
@@ -1210,10 +1207,7 @@ mixin template PetHandlers()
     private void possessEnds(Creature creature)
     {
         activeMover = 0;
-        ByteWriter w;
-        w.putPackedGuid(creature.guid);
-        w.put(ubyte(0));
-        deliver(Opcode.SMSG_CLIENT_CONTROL_UPDATE, w.data);
+        deliver(imported!"dmangos.protocol.movement".clientControlUpdate(creature.guid, false));
         seeFrom(0);
     }
 
@@ -1246,7 +1240,7 @@ mixin template PetHandlers()
         pet_ = null;
         player.values.set!UNIT_FIELD_SUMMON(0UL);
         flushPlayerChanges();
-        deliver(Opcode.SMSG_PET_SPELLS, noPetSpellsPacket());
+        deliver(imported!"dmangos.protocol.pet".noPetSpellsPacket());
     }
 
     /// The owner attacks or is attacked: the pet joins its owner's fight against `enemy`.
@@ -1400,7 +1394,7 @@ mixin template PetHandlers()
                 {
                 case 0:
                     info!"%s: '%s''s pet ran away"(remoteAddress, player.data.name);
-                    deliver(Opcode.SMSG_PET_BROKEN, null);
+                    deliver(imported!"dmangos.protocol.pet".petBroken());
                     state.loyaltyPoints = 0;
                     return unsummonPet(0, true);
                 case 1:
@@ -1933,10 +1927,7 @@ mixin template PetHandlers()
                     pet.ai.petStopAttack(map);
                     pet.ai.petAttack(target, map);
                     // The pet reacts with hostility.
-                    ByteWriter w;
-                    w.put(pet.guid);
-                    w.put(2u); // AI_REACTION_HOSTILE
-                    deliver(Opcode.SMSG_AI_REACTION, w.data);
+                    deliver(imported!"dmangos.protocol.combat".aiReaction(pet.guid, 2)); // AI_REACTION_HOSTILE
                 }
                 break;
             }
@@ -1978,10 +1969,7 @@ mixin template PetHandlers()
         if (pet.ai.petCastByCommand(info, target, map))
         {
             petCastSpell(spell);
-            ByteWriter w;
-            w.put(pet.guid);
-            w.put(2u);
-            deliver(Opcode.SMSG_AI_REACTION, w.data);
+            deliver(imported!"dmangos.protocol.combat".aiReaction(pet.guid, 2)); // AI_REACTION_HOSTILE
         }
         else // why not, to the owner (`Spell::SendCastResult` of a pet's cast)
             deliver(castResultPacket(spell, pet.ai.castRefusal, info));
@@ -2086,8 +2074,8 @@ mixin template PetHandlers()
         auto creature = map.creatureAt(guid);
         auto state = creature is null ? null : creature.petData;
         if (state is null || state.number != number)
-            return deliver(Opcode.SMSG_PET_NAME_QUERY_RESPONSE, petNameQueryResponse(number, null, 0));
-        deliver(Opcode.SMSG_PET_NAME_QUERY_RESPONSE, petNameQueryResponse(number, state.name,
+            return deliver(imported!"dmangos.protocol.pet".petNameQueryResponse(number, null, 0));
+        deliver(imported!"dmangos.protocol.pet".petNameQueryResponse(number, state.name,
             creature.values.get!UNIT_FIELD_PET_NAME_TIMESTAMP));
     }
 
@@ -2106,7 +2094,7 @@ mixin template PetHandlers()
         if (state.type != PetType.hunter)
             return;
         if (!validPetName(name) || (toLowerName(name) in env.worldData.reservedNames) !is null)
-            return deliver(Opcode.SMSG_PET_NAME_INVALID, null);
+            return deliver(imported!"dmangos.protocol.pet".petNameInvalid());
         state.name = name;
         state.renamed = true;
         pet.values.set!UNIT_FIELD_FLAGS(pet.values.get!UNIT_FIELD_FLAGS & ~unitFlagPetRename);
@@ -2330,10 +2318,7 @@ mixin template PetHandlers()
     {
         if (!petMayUntrain())
             return;
-        ByteWriter w;
-        w.put(pet_.guid);
-        w.put(petUntrainCost());
-        deliver(Opcode.SMSG_PET_UNLEARN_CONFIRM, w.data);
+        deliver(imported!"dmangos.protocol.pet".petUnlearnConfirm(pet_.guid, petUntrainCost()));
     }
 
     /**
@@ -2425,7 +2410,7 @@ mixin template PetHandlers()
     /// `SMSG_STABLE_RESULT`
     private void sendStableResult(StableResult result)
     {
-        deliver(Opcode.SMSG_STABLE_RESULT, [cast(ubyte) result]);
+        deliver(imported!"dmangos.protocol.pet".stableResult(cast(ubyte) result));
     }
 
     /// The stable list: the pet out (or those set aside), then the stabled ones.
@@ -2445,7 +2430,7 @@ mixin template PetHandlers()
         foreach (ref r; rows)
             if (r.slot >= PetSlot.firstStable && r.slot <= PetSlot.lastStable)
                 list ~= StableEntry(r.id, r.entry, r.level, r.name, r.loyalty, cast(ubyte)(r.slot + 1));
-        deliver(Opcode.MSG_LIST_STABLED_PETS, stableListPacket(npc, stableSlots, list));
+        deliver(imported!"dmangos.protocol.pet".stableListPacket(npc, stableSlots, list));
     }
 
     /// The client asks for the stable list.

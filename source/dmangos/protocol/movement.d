@@ -108,6 +108,15 @@ Packet speedSet(MoveType type, ulong guid, const MovementInfo movement, float sp
     return Packet(speedOpcodes[type][2], w.data);
 }
 
+/// `SMSG_CLIENT_CONTROL_UPDATE`: the client moves `guid` (`enabled`), or no longer.
+Packet clientControlUpdate(ulong guid, bool enabled)
+{
+    ByteWriter w;
+    w.putPackedGuid(guid);
+    w.put(ubyte(enabled));
+    return Packet(Opcode.SMSG_CLIENT_CONTROL_UPDATE, w.data);
+}
+
 /// A creature's movement mode, as those who see it are told.
 enum SplineMode : ubyte
 {
