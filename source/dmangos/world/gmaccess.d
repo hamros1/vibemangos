@@ -72,7 +72,7 @@ bool changeGmRole(Character gm, string username, string role, bool grant)
             return true;
         }
         const name = target.get.username;
-        if (!gm.context.canWrite() || !gm.env.worldDatabase.changeGmRole(target.get.id, role, grant))
+        if (!gm.env.canWrite() || !gm.env.worldDatabase.changeGmRole(target.get.id, role, grant))
         {
             gm.redSystemMessage(format!"Could not %s %s for %s."(grant ? "grant" : "revoke", role, name));
             return true;

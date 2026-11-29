@@ -86,7 +86,7 @@ mixin template GmTargets()
     {
         if (context.gmRemote is null)
             return false;
-        const remote = context.remotePlayer(name);
+        const remote = players.remotePlayer(name);
         if (remote is null)
             return false;
         auto order = gmOrder(op, text);

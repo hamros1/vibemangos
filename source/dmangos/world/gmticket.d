@@ -64,7 +64,7 @@ bool findTicket(Character gm, uint id, out TicketRecord ticket, bool closedToo =
 /// The online session of the ticket's author; null if offline.
 Character ticketAuthor(Character gm, const ref TicketRecord ticket)
 {
-    return gm.context.onlinePlayer(cast(ulong) ticket.player);
+    return gm.players.onlinePlayer(cast(ulong) ticket.player);
 }
 
 /// `.gmTicket list`: every open ticket, a line each, to this GM.
@@ -79,7 +79,7 @@ bool handleGmTicketListCommand(Character gm, Rest args = Rest.init)
         string assigned;
         if (const assignee = ticket.id in gm.context.ticketAssignedTo)
         {
-            if (auto online = gm.context.onlinePlayer(*assignee))
+            if (auto online = gm.players.onlinePlayer(*assignee))
                 assigned = online.player.data.name;
             else
             {
@@ -165,7 +165,7 @@ bool handleGmTicketAssignToCommand(Character gm, Rest args = Rest.init)
     TicketRecord ticket;
     if (!gm.findTicket(id, ticket))
         return true;
-    Character assignee = words.length == 1 ? gm : gm.context.onlinePlayer(words[1]);
+    Character assignee = words.length == 1 ? gm : gm.players.onlinePlayer(words[1]);
     if (assignee is null)
     {
         gm.ticketChannelSay("GmTicket:0:Player not found.", false);
@@ -188,7 +188,7 @@ bool handleGmTicketAssignToCommand(Character gm, Rest args = Rest.init)
         return true;
     }
     if (assigned != 0 && assigned != gm.player.guid)
-        if (auto holder = gm.context.onlinePlayer(assigned))
+        if (auto holder = gm.players.onlinePlayer(assigned))
             if (holder.player !is null && !gm.allowsStaff("staff.admin"))
             {
                 gm.ticketChannelSay("GmTicket:0:Ticket already assigned to another GM.", false);
@@ -216,7 +216,7 @@ bool handleGmTicketReleaseCommand(Character gm, Rest args = Rest.init)
         gm.ticketChannelSay("GmTicket:0:Ticket not assigned to a GM.", false);
         return true;
     }
-    auto holder = gm.context.onlinePlayer(assigned);
+    auto holder = gm.players.onlinePlayer(assigned);
     if (!gm.allowsStaff("staff.admin") && holder !is null && holder.player !is null
         && holder.allowsStaff("staff.admin"))
     {

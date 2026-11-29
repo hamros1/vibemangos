@@ -197,7 +197,7 @@ private:
         if (spell.hasEffect(SpellEffect.duel))
         {
             if (auto replica = cast(Replica) map.findObject(targets.unit))
-                if (replica.fields.type == TypeId.player && context.onlinePlayer(targets.unit) is null)
+                if (replica.fields.type == TypeId.player && players.onlinePlayer(targets.unit) is null)
                 {
                     const result = dueling.duel is null && !inCombat && !taxi.flying
                         ? checkCast(spell, targets, false, 0, true, replica) : SpellCastResult.badTargets;
@@ -215,7 +215,7 @@ private:
         if (targets.unit && targets.unit != player.guid && !isCasterCenteredClusterSpell(*spell))
             if (auto replica = cast(Replica) map.findObject(targets.unit))
             {
-                if (replica.fields.type == TypeId.player && context.onlinePlayer(targets.unit) is null
+                if (replica.fields.type == TypeId.player && players.onlinePlayer(targets.unit) is null
                     && isPlayerHandoffSpell(*spell))
                     return handoffPlayerSpell(spell, targets, replica);
                 if (remoteLeechTarget(spell, targets.unit) !is null)
@@ -257,10 +257,10 @@ private:
         import dmangos.world.objects : HighGuid, highGuidOf;
 
         if (!targets.unit || highGuidOf(targets.unit) != HighGuid.player || context.sendMindVisionTarget is null
-            || context.playerRelay is null || context.onlinePlayer(targets.unit) !is null
-            || map.findObject(targets.unit) !is null || !context.canWrite())
+            || context.playerRelay is null || players.onlinePlayer(targets.unit) !is null
+            || map.findObject(targets.unit) !is null || !env.canWrite())
             return false;
-        const remote = context.remotePlayer(targets.unit);
+        const remote = players.remotePlayer(targets.unit);
         if (remote is null || !remote.node)
             return false;
         auto request = MindVisionTarget(player.guid, targets.unit, context.nextGameplaySequence(), map.id, map.instanceId);
@@ -3718,7 +3718,7 @@ private:
             radius: spellMod(SpellModOp.radius, spell, radius(*spell, i, env.clientData))};
         const subGroup = group.subGroupOf(player.guid);
         foreach (ref member; group.members)
-            if (member.subGroup == subGroup && context.onlinePlayer(member.guid) is null)
+            if (member.subGroup == subGroup && players.onlinePlayer(member.guid) is null)
                 if (auto replica = cast(Replica) map.findObject(member.guid))
                     if (replica.fields.type == TypeId.player && replica.owner != env.node
                         && replica.fields.get!UNIT_FIELD_HEALTH && withinPartyHealRadius(heal, replica.position))
@@ -4011,7 +4011,7 @@ private:
      */
     package void checkpointCooldowns()
     {
-        if (!context.canWrite() || savedUnread)
+        if (!env.canWrite() || savedUnread)
             return;
         if (connection.gatewayHome.node)
         {
@@ -4548,7 +4548,7 @@ private:
         if (target is null || target.owner == env.node
             || (target.fields.type != TypeId.player && target.fields.type != TypeId.unit))
             return false;
-        if (target.fields.type == TypeId.player && (context.onlinePlayer(target.guid) !is null || dueling.duelingWith(target.guid)))
+        if (target.fields.type == TypeId.player && (players.onlinePlayer(target.guid) !is null || dueling.duelingWith(target.guid)))
             return false;
         const other = target.unitRelations(env.clientData);
         return other.alive && canAttack(relatingNow(), other, env.clientData,
@@ -4600,7 +4600,7 @@ private:
                     if (replica is null || replica.owner == env.node || replica.fields.type != TypeId.player)
                         continue;
                     const guid = replica.guid;
-                    if (guid in taken || !group.isMember(guid) || context.onlinePlayer(guid) !is null || dueling.duelingWith(guid))
+                    if (guid in taken || !group.isMember(guid) || players.onlinePlayer(guid) !is null || dueling.duelingWith(guid))
                         continue;
                     if (!canAttack(caster, replica.playerRelations(env.clientData), env.clientData, true))
                         consider(SpellJump(guid, replica.position, replica.owner), replica.missingHealth);

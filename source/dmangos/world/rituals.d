@@ -302,7 +302,7 @@ final class Rituals
         const summonSpell = me.env.worldData.spells.spell(r.spell);
         if (summonSpell !is null && (summonSpell.attributes & notInCombat) && me.inCombat)
             return;
-        auto owner = go.owner ? me.context.onlinePlayer(go.owner) : null;
+        auto owner = go.owner ? me.players.onlinePlayer(go.owner) : null;
         if (go.owner)
         {
             // The caster's group only, the caster not again, and only while it channels.
@@ -341,7 +341,7 @@ final class Rituals
         {
             if (guid != go.owner)
             {
-                if (auto member = me.context.onlinePlayer(guid))
+                if (auto member = me.players.onlinePlayer(guid))
                 {
                     if (member.map !is me.map || !member.rituals.channelsRitualAt(go.guid))
                         continue;
@@ -362,12 +362,12 @@ final class Rituals
     /// Enough have joined (`TriggerSummoningRitual`): the channels end, the portal goes, the summons is cast.
     private void completeRitual(GameObject go, const RitualData r, Character owner)
     {
-        auto caster = owner !is null ? owner : go.ritualUsers.length ? me.context.onlinePlayer(
+        auto caster = owner !is null ? owner : go.ritualUsers.length ? me.players.onlinePlayer(
             go.ritualUsers[0]) : null;
         const target = go.ritualTarget;
         foreach (guid; go.ritualUsers)
         {
-            if (auto user = me.context.onlinePlayer(guid))
+            if (auto user = me.players.onlinePlayer(guid))
             {
                 if (user.map is me.map && user.rituals.channelsRitualAt(go.guid))
                     user.endChannel(false);
@@ -518,12 +518,12 @@ final class Rituals
         if (!target || target == me.player.guid || !me.groups.sameGroup(me.player.guid, target))
             return;
         uint mateLevel;
-        if (auto mate = me.context.onlinePlayer(target))
+        if (auto mate = me.players.onlinePlayer(target))
         {
             if (mate.character !is null)
                 mateLevel = mate.character.data.level;
         }
-        else if (const presence = me.context.remotePlayer(target))
+        else if (const presence = me.players.remotePlayer(target))
             mateLevel = presence.entry.level;
         if (!mateLevel)
             return;

@@ -56,7 +56,7 @@ import dmangos.world.wareffort : WarEffort, WarEffortHost;
 import dmangos.world.worldpvp : WorldPvp, WorldPvpFollower, WorldPvpHost;
 import dmangos.cluster.protocol : ChannelCommand;
 import dmangos.world.opcodes : ChatType, Language, Opcode;
-import dmangos.world.map : Map;
+import dmangos.world.map : Map, MapDirectory;
 import dmangos.world.npcdata : BroadcastText;
 import dmangos.world.spells : SpellInfo;
 import dmangos.script.api : ActionResult, EntityRef, GameObjectHost, Location, QuestProgress, Waypoint;
@@ -202,7 +202,7 @@ struct ShutdownTimer
  *
  * The server runs a single-threaded event loop, so none of this needs locking.
  */
-final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvironment, PlayerDirectory
+final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvironment, PlayerDirectory, MapDirectory
 {
     // `WorldEnvironment`: what a part runs on (its accessors read the fields below as they are now).
     WorldData worldData() { return data; }

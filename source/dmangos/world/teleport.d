@@ -147,7 +147,7 @@ private:
             import dmangos.world.inworld : ArrivalAction;
 
             const host = dungeons.dungeonHost(mapId);
-            if (host == 0 || context.playerRelay is null || !context.canWrite() || transferring)
+            if (host == 0 || context.playerRelay is null || !env.canWrite() || transferring)
             {
                 enum ubyte transferAbortNotFound = 0x02; // nobody hosts it this moment (its node is changing)
                 deliver(Opcode.SMSG_TRANSFER_ABORTED, [transferAbortNotFound]);
@@ -201,7 +201,7 @@ private:
         // moves there first and is teleported there, so the client never sees a world this node does
         // not simulate.
         if (player.data.map != mapId && !checked && context.regionOwnerAround !is null && context.playerRelay !is null
-            && context.canWrite() && !transferring)
+            && env.canWrite() && !transferring)
         {
             import dmangos.world.inworld : ArrivalAction;
 
@@ -240,7 +240,7 @@ private:
             known = instance != uint.max ? instance : dungeons.boundInstance(player.guid, mapId);
         if (known && (player.data.map != mapId || known != instanceId_) && !allowsStaff("staff.game_master"))
             if (const most = mapId in env.worldData.instanceMaxPlayers)
-                if (auto there = context.existingMap(mapId, known))
+                if (auto there = maps.existingMap(mapId, known))
                     if (there.population >= *most)
                     {
                         enum ubyte transferAbortMaxPlayers = 0x01;

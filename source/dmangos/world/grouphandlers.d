@@ -187,13 +187,13 @@ package:
     @Handles(Opcode.CMSG_REQUEST_PARTY_MEMBER_STATS, WorldState.inWorld)
     void handleRequestPartyMemberStats(const ClientGuid request)
     {
-        OnlinePlayer member = me.context.onlinePlayer(request.guid);
+        OnlinePlayer member = me.players.onlinePlayer(request.guid);
         if (member is null && me.context.battlegroup !is null)
             if (auto raid = me.context.battlegroup.raids.of(me.player.guid))
                 if (raid.isMember(request.guid))
                     member = me.context.battlegroup.member(me.instanceId_, request.guid);
         if (member is null && me.context.requestMemberStats !is null)
-            if (auto remote = me.context.remotePlayer(request.guid))
+            if (auto remote = me.players.remotePlayer(request.guid))
                 return me.context.requestMemberStats(remote.node, me.player.guid, request.guid);
         me.deliver(Opcode.SMSG_PARTY_MEMBER_STATS_FULL, partyMemberStatsFull(request.guid,
             member is null ? null : member.character, memberStatus(member)));

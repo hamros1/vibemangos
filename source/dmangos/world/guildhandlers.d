@@ -118,14 +118,14 @@ mixin template GuildHandlers()
     /// The character called `name`, online here or elsewhere: its low guid, name and race; false if none is online.
     private bool onlineNamed(string name, out uint low, out string realName, out ubyte race, out ushort node)
     {
-        if (auto here = context.onlinePlayer(name))
+        if (auto here = players.onlinePlayer(name))
         {
             low = cast(uint) here.character.guid;
             realName = here.character.data.name;
             race = here.character.data.race;
             return true;
         }
-        if (auto remote = context.remotePlayer(name))
+        if (auto remote = players.remotePlayer(name))
         {
             low = cast(uint) remote.entry.guid;
             realName = remote.entry.name;
@@ -196,14 +196,14 @@ mixin template GuildHandlers()
             ubyte level = m.level, classId = m.classId;
             uint zone = m.zone;
             bool online;
-            if (auto here = context.onlinePlayer(guid))
+            if (auto here = players.onlinePlayer(guid))
             {
                 online = true;
                 level = cast(ubyte) here.character.data.level;
                 classId = here.character.data.classId;
                 zone = here.character.data.zone;
             }
-            else if (auto remote = context.remotePlayer(guid))
+            else if (auto remote = players.remotePlayer(guid))
             {
                 online = true;
                 level = remote.entry.level;
@@ -440,7 +440,7 @@ mixin template GuildHandlers()
             env.worldDatabase.signPetition(p.get.owner, lowGuid(charter), player.data.guid, account.id);
         w.put(already ? petitionSignAlreadySigned : petitionSignOk);
         deliver(Opcode.SMSG_PETITION_SIGN_RESULTS, w.data);
-        if (auto ownerSession = context.onlinePlayer(owner))
+        if (auto ownerSession = players.onlinePlayer(owner))
             ownerSession.deliver(Opcode.SMSG_PETITION_SIGN_RESULTS, w.data);
     }
 
@@ -455,7 +455,7 @@ mixin template GuildHandlers()
             return;
         ByteWriter w;
         w.put(player.guid);
-        if (auto owner = context.onlinePlayer(context.playerGuid(p.get.owner)))
+        if (auto owner = players.onlinePlayer(context.playerGuid(p.get.owner)))
             owner.deliver(Opcode.MSG_PETITION_DECLINE, w.data);
     }
 
@@ -466,7 +466,7 @@ mixin template GuildHandlers()
         import dmangos.world.objects : lowGuid;
 
         const charter = reader.read!ulong, target = reader.read!ulong;
-        auto other = context.onlinePlayer(target);
+        auto other = players.onlinePlayer(target);
         if (other is null)
             return;
         if (!env.settings.allowTwoSideInteractionGuild
@@ -549,7 +549,7 @@ mixin template GuildHandlers()
             return guildResult(GuildCommand.invite, "", GuildError.permissions);
         const guid = context.playerGuid(low);
         const inviter = player.guid, inviterName = player.data.name;
-        if (auto here = context.onlinePlayer(guid))
+        if (auto here = players.onlinePlayer(guid))
         {
             if (here.guildInvited)
                 return guildResult(GuildCommand.invite, realName, GuildError.alreadyInvitedS);
@@ -598,9 +598,9 @@ mixin template GuildHandlers()
         {
             ByteWriter w;
             w.putCString(player.data.name);
-            if (auto inviter = context.onlinePlayer(guildInviter))
+            if (auto inviter = players.onlinePlayer(guildInviter))
                 inviter.deliver(Opcode.SMSG_GUILD_DECLINE, w.data);
-            else if (auto remote = context.remotePlayer(guildInviter))
+            else if (auto remote = players.remotePlayer(guildInviter))
                 if (context.deliverRemote !is null)
                     context.deliverRemote(remote.node, guildInviter, cast(ushort) Opcode.SMSG_GUILD_DECLINE, w.data);
         }

@@ -107,6 +107,14 @@ interface PlayerDirectory
 
     /// The player this node simulates with this name (any case), or null.
     Character onlinePlayer(string name);
+
+    /// The players this node simulates.
+    Character[] onlinePlayers();
+
+    /// Where another node says a player it simulates is (by guid, or by name), or null.
+    const(imported!"dmangos.world.context".RemotePlayer)* remotePlayer(ulong guid);
+    /// ditto
+    const(imported!"dmangos.world.context".RemotePlayer)* remotePlayer(string name);
 }
 
 /// See the module documentation.
@@ -154,6 +162,8 @@ final class Character : OnlinePlayer, Looter
         /// What the player runs on (docs/ARCHITECTURE.md, "Dependencies"): its handlers read the data, settings,
         /// time and database through it, not through the whole `context`.
         imported!"dmangos.world.worldenvironment".WorldEnvironment env;
+        PlayerDirectory players; /// the players, here and on other nodes (the world context's role)
+        imported!"dmangos.world.map".MapDirectory maps; /// the maps of this node (the world context's role)
         imported!"dmangos.world.group".Groups groups; /// the world context's, given at construction
         imported!"dmangos.world.remotespells".RemoteSpells remoteSpells; /// the world context's, given at construction
         imported!"dmangos.world.dungeons".Dungeons dungeons; /// the world context's, given at construction
@@ -212,6 +222,8 @@ final class Character : OnlinePlayer, Looter
         this.connection = connection;
         this.context = context;
         this.env = context;
+        this.players = context;
+        this.maps = context;
         this.groups = context.groups;
         this.remoteSpells = context.remoteSpells;
         this.dungeons = context.dungeons;
@@ -956,7 +968,7 @@ private:
     package @property Map map()
     in (player !is null)
     {
-        return context.map(player.data.map, instanceId_);
+        return maps.map(player.data.map, instanceId_);
     }
 
     /// Milliseconds on the server's clock, as movement packets carry them.

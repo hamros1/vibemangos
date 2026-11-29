@@ -325,7 +325,7 @@ bool handleSaveWaypointsCommand(Character gm)
     try
     {
         const mode = gm.gmState.waypointDraft.length ? gm.gmState.waypointMode : MotionType.idle;
-        if (!gm.context.canWrite() || !gm.env.worldDatabase.saveSpawnWaypoints(gm.gmState.waypointSpawn, mode, gm.gmState.waypointDraft))
+        if (!gm.env.canWrite() || !gm.env.worldDatabase.saveSpawnWaypoints(gm.gmState.waypointSpawn, mode, gm.gmState.waypointDraft))
         {
             gm.redSystemMessage("The draft could not be saved. Check that the spawn exists and the world waypoint "
                 ~ "migration is installed.");

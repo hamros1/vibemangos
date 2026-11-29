@@ -710,7 +710,7 @@ private:
     {
         import dmangos.world.character : Character;
 
-        if (victim.lootRecipient && context.onlinePlayer(victim.lootRecipient) is null
+        if (victim.lootRecipient && players.onlinePlayer(victim.lootRecipient) is null
             && context.killShareElsewhere !is null)
         {
             import dmangos.world.replication : Replica;
@@ -718,7 +718,7 @@ private:
             if (cast(Replica) map.findObject(victim.lootRecipient))
                 return rewardCreatureKillFor(context, map, victim, victim.lootRecipient);
         }
-        auto tapper = context.onlinePlayer(victim.lootRecipient);
+        auto tapper = players.onlinePlayer(victim.lootRecipient);
         if (tapper is null || tapper.map !is map)
             tapper = this;
         if (victim.lootRecipient == 0)
@@ -734,7 +734,7 @@ private:
                 if (group !is null)
                     foreach (ref slot; group.members)
                         if (slot.guid != player.guid)
-                            if (auto member = context.onlinePlayer(slot.guid))
+                            if (auto member = players.onlinePlayer(slot.guid))
                                 if (member.map is map && member.atGroupRewardDistance(victim))
                                     member.deliver(kill);
             }
@@ -930,7 +930,7 @@ private:
     /// Whether this player shares a group kill: on the kill's map, and within 74 yards of it (anywhere in a dungeon).
     package bool atGroupRewardDistance(const Creature victim)
     {
-        return atGroupRewardDistance(context.existingMap(victim.spawn.map, victim.instanceId), victim.position);
+        return atGroupRewardDistance(maps.existingMap(victim.spawn.map, victim.instanceId), victim.position);
     }
 
     /// ditto, for a place on a map

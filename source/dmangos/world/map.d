@@ -72,6 +72,22 @@ import dmangos.world.terrain : defaultHeightSearch, defaultWaterSearch, invalidH
     LiquidStatus, Terrain;
 
 /// What the map needs from a player in it.
+/**
+ * The maps of this node, found by id (and copy): the role a part takes to reach a map other than its own instead
+ * of the whole world context (docs/ARCHITECTURE.md, "Dependencies"). `WorldContext` implements it.
+ */
+interface MapDirectory
+{
+    /// The map `id` (its open world, or a battlegroup's copy), made if need be.
+    Map map(uint id);
+    /// The copy `instance` of map `id`, made if need be.
+    Map map(uint id, uint instance);
+    /// The map `id`, if it is there; null if not.
+    Map existingMap(uint id);
+    /// The copy `instance` of map `id`, if it is there; null if not.
+    Map existingMap(uint id, uint instance);
+}
+
 interface Inhabitant
 {
     /// The character being played.
