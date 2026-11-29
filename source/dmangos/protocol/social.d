@@ -65,3 +65,28 @@ unittest
     assert(friendStatus(FriendsResult.removed, 5).body_ == [cast(ubyte) FriendsResult.removed, 5, 0, 0, 0, 0, 0, 0, 0]);
     assert(ignoreList([1]).body_ == [1, 1, 0, 0, 0, 0, 0, 0, 0]);
 }
+
+/// A player as the who list shows it.
+struct WhoShown
+{
+    string name, guild;
+    uint level, classId, race, zone;
+}
+
+/// `SMSG_WHO`: the players shown, and how many matched.
+Packet whoList(const(WhoShown)[] shown, uint matches)
+{
+    ByteWriter w;
+    w.put(cast(uint) shown.length);
+    w.put(matches);
+    foreach (ref p; shown)
+    {
+        w.putCString(p.name);
+        w.putCString(p.guild);
+        w.put(p.level);
+        w.put(p.classId);
+        w.put(p.race);
+        w.put(p.zone);
+    }
+    return Packet(Opcode.SMSG_WHO, w.data);
+}

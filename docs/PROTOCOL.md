@@ -43,11 +43,12 @@ factions; they were regrouped by subject (2026-11-29): `query` (names, items, cr
 (stand state, the selection), `reputation`, `instance` (saved raids), `auction`; `login` keeps only what the login
 sequence alone sends.
 
-Until then a ratchet keeps the rest from growing: `tools/harness/protocol-lint.py` counts, in each world and script
-module outside its tests, the server opcodes it names (`Opcode.SMSG_*`, `Opcode.MSG_*`) and its `ByteWriter`s;
-tools/harness/protocol-uses.txt records each count, `check.sh` fails a module with more, and one with fewer lowers
-its line. A group moved lowers the counts of the modules it came from. (Client opcodes, `CMSG_*`, are not counted
-yet: they go with the typed requests.)
+**Enforced** (2026-11-29): no game module sends a server opcode itself (`tools/harness/protocol-lint.py`, run by
+`check.sh`): every server packet is built by `dmangos.protocol`. An opcode compared (`== Opcode.X`, `case
+Opcode.X:`) is a client packet tested, and stays until the typed requests. A ratchet keeps the `ByteWriter`s outside
+the package from growing (tools/harness/protocol-uses.txt, only ever lowered): most are state serialized for a
+handoff or a checkpoint, not packets, and go to typed structs with the persistence work (docs/DESIGN-AUDIT.md, C3).
+(Client opcodes, `CMSG_*`, are the typed requests' step.)
 
 Done so far:
 

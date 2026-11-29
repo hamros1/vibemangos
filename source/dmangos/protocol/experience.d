@@ -8,7 +8,7 @@ import std.bitmanip : nativeToBigEndian, nativeToLittleEndian;
 import std.exception : enforce;
 
 import dmangos.bytes;
-import dmangos.protocol.packet : ServerPacket;
+import dmangos.protocol.packet : Packet, ServerPacket;
 import dmangos.serialization;
 import dmangos.world.crypt : HeaderCrypt, serverHeaderLength;
 import dmangos.world.opcodes;
@@ -50,4 +50,16 @@ struct ServerSetRestStart
 {
     mixin ServerPacket!(Opcode.SMSG_SET_REST_START);
     uint unknown;
+}
+
+/// `SMSG_LOG_XPGAIN` of a kill: the victim, the whole gain, the gain without the rest bonus, the group's rate.
+Packet killXpGain(ulong victim, uint total, uint withoutRest, float groupRate)
+{
+    ByteWriter w;
+    w.put(victim);
+    w.put(total);
+    w.put(ubyte(0));
+    w.put(withoutRest);
+    w.put(groupRate);
+    return Packet(Opcode.SMSG_LOG_XPGAIN, w.data);
 }

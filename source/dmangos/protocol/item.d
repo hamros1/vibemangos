@@ -256,3 +256,21 @@ Packet itemEnchantTimeUpdate(ulong item, uint slot, uint seconds, ulong owner)
     w.put(owner);
     return Packet(Opcode.SMSG_ITEM_ENCHANT_TIME_UPDATE, w.data);
 }
+
+/// `.debug itempushresult`'s packet: `SMSG_ITEM_PUSH_RESULT` laid out as 2.4.3 lays it out, its unknowns given.
+Packet debugItemPushResult(ulong player, uint type, uint count, uint unk1, uint item, uint unk2, uint unk3,
+    uint unk4)
+{
+    ByteWriter w;
+    w.put(player);
+    w.put(type);
+    w.put(uint(1));
+    w.put(count);
+    w.put(ubyte(0xFF));
+    w.put(unk1);
+    w.put(item);
+    w.put(unk2);
+    w.put(unk3);
+    w.put(unk4);
+    return Packet(Opcode.SMSG_ITEM_PUSH_RESULT, w.data);
+}

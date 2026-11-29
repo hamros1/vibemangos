@@ -20,20 +20,11 @@ enum float petFollowAngle = 1.5707964f;
 enum uint spellAttrExNoAutocast = 0x0002_0000;
 
 /// `SMSG_SPELL_COOLDOWN` for a pet's spell: the pet, the spell, its recovery time in milliseconds.
-ubyte[] petCooldownPacket(ulong pet, uint spell, uint recoveryMs) pure nothrow @safe
-{
-    import dmangos.bytes : ByteWriter;
-
-    ByteWriter w;
-    w.put(pet);
-    w.put(spell);
-    w.put(recoveryMs);
-    return w.data.dup;
-}
-
 unittest
 {
-    assert(petCooldownPacket(0x42, 3110, 1600) == [0x42, 0, 0, 0, 0, 0, 0, 0, 0x26, 0x0C, 0, 0, 0x40, 0x06, 0, 0]);
+    import dmangos.protocol.pet : petSpellCooldown;
+
+    assert(petSpellCooldown(0x42, 3110, 1600).body_ == [0x42, 0, 0, 0, 0, 0, 0, 0, 0x26, 0x0C, 0, 0, 0x40, 0x06, 0, 0]);
 }
 
 /// Neither passive nor marked not to be autocast.
@@ -278,7 +269,6 @@ mixin template PetBehaviour()
      */
     private void startPetCooldown(const(SpellInfo)* info, Map world)
     {
-        import dmangos.world.petai : petCooldownPacket;
 
         int recovery = info.recoveryTime, categoryRecovery = info.categoryRecoveryTime;
         if (auto modOwner = petModOwner()) // its owner's talents (Improved Lash of Pain)
@@ -295,7 +285,7 @@ mixin template PetBehaviour()
         if (info.category && categoryRecovery > 0)
             petCategoryCooldowns[info.category] = categoryRecovery;
         if (auto owner = world.unit(me.petOwner))
-            owner.tell(Opcode.SMSG_SPELL_COOLDOWN, petCooldownPacket(me.guid, info.id, recovery > 0 ? recovery : 0));
+            owner.tell(imported!"dmangos.protocol.pet".petSpellCooldown(me.guid, info.id, recovery > 0 ? recovery : 0));
     }
 
     /// The spells it casts by itself, at its victim, when ready and in range.

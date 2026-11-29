@@ -1,4 +1,4 @@
-# Server opcodes and packet writers each module may have outside dmangos.protocol (tools/harness/protocol-lint.py): only ever lowered.
+# Packet writers (ByteWriter) each module may have outside dmangos.protocol (tools/harness/protocol-lint.py): only ever lowered.
 script/registry.d 4
 script/state.d 3
 world/addons.d 3
@@ -13,9 +13,9 @@ world/charscreen.d 1
 world/clusterbridge.d 2
 world/combat.d 1
 world/combathandlers.d 1
-world/context.d 4
+world/context.d 3
 world/corpse.d 2
-world/creature.d 6
+world/creature.d 4
 world/creatureai.d 1
 world/creaturecasting.d 6
 world/creaturedeath.d 2
@@ -27,21 +27,20 @@ world/death.d 2
 world/dungeons.d 6
 world/effecthandlers.d 3
 world/enchanting.d 1
-world/environment.d 5
+world/environment.d 4
 world/eventai.d 2
-world/exploration.d 3
+world/exploration.d 1
 world/gameobject.d 3
 world/gatewaysessions.d 2
 world/gmactions.d 1
-world/gmdebug.d 3
+world/gmdebug.d 1
 world/gmquest.d 1
 world/gmticket.d 1
 world/group.d 1
 world/grouphandlers.d 1
-world/guildmutation.d 1
 world/honor.d 1
 world/instancescripting.d 3
-world/inworld.d 10
+world/inworld.d 5
 world/itemuse.d 1
 world/loot.d 2
 world/loothandlers.d 1
@@ -51,20 +50,19 @@ world/migration.d 5
 world/motion.d 9
 world/mounting.d 1
 world/movement.d 2
-world/moveorders.d 7
+world/moveorders.d 3
 world/objectrespawns.d 4
 world/objectscripts.d 1
-world/petai.d 3
 world/pethandlers.d 4
 world/pvp.d 2
-world/queries.d 5
+world/queries.d 3
 world/questhandlers.d 2
 world/regionrecovery.d 2
 world/remotespells.d 3
 world/replication.d 9
 world/reputationhandlers.d 1
 world/rituals.d 4
-world/session.d 6
+world/session.d 3
 world/spellareas.d 1
 world/spellauras.d 1
 world/spellcast.d 3
