@@ -375,7 +375,7 @@ unittest
     foreach (worker; [old, next])
     {
         worker.services.stop(ServiceKind.weather);
-        worker.regionOwnerAround = (uint, Position, float) => ushort(1);
+        worker.cluster.regionOwnerAround = (uint, Position, float) => ushort(1);
         worker.data.weatherChances[zoneElwynn] = rain;
     }
     auto now = MonoTime.currTime, nextClock = now;

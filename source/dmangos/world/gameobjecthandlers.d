@@ -499,7 +499,7 @@ mixin template GameObjectHandlers()
             go.lootState = GoLootState.activated;
             context.objectRespawns.saveOpenedChest(map, go);
             map.wake(go.guid);
-            go.loot.beginQuestLootChecks(map.id, &ids.nextGameplaySequence, context.sendQuestLootCheck);
+            go.loot.beginQuestLootChecks(map.id, &ids.nextGameplaySequence, context.cluster.sendQuestLootCheck);
             if (go.loot is null)
                 return;
         }

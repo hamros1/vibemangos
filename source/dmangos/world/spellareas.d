@@ -305,7 +305,7 @@ private void tickReplicas(ref Caster caster, const ref PersistentArea area, bool
         tick.target = copy.guid;
         tick.sequence = context.nextGameplaySequence();
         caster.map.holdCasterReplica(caster.guid, copy.owner, cast(uint) area.amplitude + 5_000);
-        context.sendAreaDamage(copy.owner, tick);
+        context.cluster.sendAreaDamage(copy.owner, tick);
     }
 }
 
@@ -316,7 +316,7 @@ void updatePersistentAreas(ref Caster caster, ref PersistentArea[] areas, int di
     import dmangos.world.unit : Blow, dealDamage, UnitKind;
 
     auto map = caster.map;
-    const clustered = caster.context.sendAreaDamage !is null;
+    const clustered = caster.context.cluster.sendAreaDamage !is null;
     foreach_reverse (k, ref area; areas)
     {
         area.timer -= min(diff, area.left);
@@ -532,12 +532,12 @@ unittest
         serialize(payload, tick);
         return decode!AreaDamage(payload.data);
     }
-    casterNode.sendAreaDamage = (ushort peer, const ref AreaDamage message) {
+    casterNode.cluster.sendAreaDamage = (ushort peer, const ref AreaDamage message) {
         assert(peer == oldOwner.nodeId && message.groundTick && !message.reply);
         requests ~= throughWire(message);
         return true;
     };
-    oldOwner.sendAreaDamage = (ushort peer, const ref AreaDamage message) {
+    oldOwner.cluster.sendAreaDamage = (ushort peer, const ref AreaDamage message) {
         assert(peer == casterNode.nodeId && message.groundTick && message.reply);
         replies ~= throughWire(message);
         return true;

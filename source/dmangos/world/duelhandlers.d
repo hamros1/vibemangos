@@ -351,7 +351,7 @@ private void testDuel(bool crossNode)
     auto j = cast(Player) jaina.session.character;
     if (crossNode)
     {
-        context.regionOwnerAround = (uint, Position, float) => ushort(1);
+        context.cluster.regionOwnerAround = (uint, Position, float) => ushort(1);
         home.map(0).replicaCreated(context.nodeId, cellKeyAt(j.position.x, j.position.y), j.guid, encodePlayerState(j, 0));
     }
 
@@ -404,11 +404,11 @@ private void testDuel(bool crossNode)
     assert(heard.canFind(Opcode.SMSG_DUEL_WINNER) && heard.canFind(Opcode.SMSG_DUEL_COMPLETE));
     if (crossNode)
     {
-        auto regionOwner = context.regionOwnerAround;
-        context.regionOwnerAround = null; // keep the test on this node while the combat flag wears off
+        auto regionOwner = context.cluster.regionOwnerAround;
+        context.cluster.regionOwnerAround = null; // keep the test on this node while the combat flag wears off
         now += 10.seconds;
         challenger.update(50.msecs);
-        context.regionOwnerAround = regionOwner;
+        context.cluster.regionOwnerAround = regionOwner;
         assert(challenger.inWorld.migrationTarget() == 1, "normal placement resumes after the duel");
     }
 }

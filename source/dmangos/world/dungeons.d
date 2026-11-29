@@ -76,15 +76,15 @@ final class Dungeons
      */
     ushort dungeonHost(uint mapId)
     {
-        if (world.regionOwnerAround is null)
+        if (world.cluster.regionOwnerAround is null)
             return env.node;
-        return world.regionOwnerAround(mapId, Position(0, 0, 0), 0);
+        return world.cluster.regionOwnerAround(mapId, Position(0, 0, 0), 0);
     }
 
     /// Whether this node hosts dungeon `mapId`'s copies: it decides which one a player goes into.
     bool hostsDungeon(uint mapId)
     {
-        return world.regionOwnerAround is null || dungeonHost(mapId) == env.node;
+        return world.cluster.regionOwnerAround is null || dungeonHost(mapId) == env.node;
     }
 
     /**

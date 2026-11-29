@@ -1046,14 +1046,14 @@ unittest
     owner.replicator = toSender;
     CreatureSwing[] requests, replies;
     bool swingLinkUp = true;
-    source.sendCreatureSwing = (ushort peer, const ref CreatureSwing swing) {
+    source.cluster.sendCreatureSwing = (ushort peer, const ref CreatureSwing swing) {
         assert(peer == 2 && !swing.reply);
         if (!swingLinkUp)
             return false;
         requests ~= cast(CreatureSwing) swing;
         return true;
     };
-    owner.sendCreatureSwing = (ushort peer, const ref CreatureSwing swing) {
+    owner.cluster.sendCreatureSwing = (ushort peer, const ref CreatureSwing swing) {
         assert(peer == 1 && swing.reply);
         replies ~= cast(CreatureSwing) swing;
         return true;
@@ -1321,12 +1321,12 @@ unittest
         node.data.spells.spells[curse] = debuff;
     }
     AreaDamage[] casts, castReplies;
-    source.sendAreaDamage = (ushort peer, const ref AreaDamage hit) {
+    source.cluster.sendAreaDamage = (ushort peer, const ref AreaDamage hit) {
         assert(peer == 2 && hit.creatureCast != hit.triggered && !hit.reply);
         casts ~= cast(AreaDamage) hit;
         return true;
     };
-    owner.sendAreaDamage = (ushort peer, const ref AreaDamage hit) {
+    owner.cluster.sendAreaDamage = (ushort peer, const ref AreaDamage hit) {
         assert(peer == 1 && (hit.creatureCast || hit.triggered) && hit.reply);
         castReplies ~= cast(AreaDamage) hit;
         return true;

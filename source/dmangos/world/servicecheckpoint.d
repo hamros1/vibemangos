@@ -16,7 +16,7 @@ struct RealmServiceCheckpoint
 
     this(WorldContext context, ServiceKind kind)
     {
-        if (context !is null && context.config.cluster.nodeId && context.regionOwnerAround !is null)
+        if (context !is null && context.config.cluster.nodeId && context.cluster.regionOwnerAround !is null)
         {
             this.context = context;
             this.kind = kind;
@@ -123,7 +123,7 @@ unittest
     auto db = newDatabase();
     auto context = newCreationContext(db, (ref WorldConfig config) { config.cluster.nodeId = 1; });
     context.nodeId = 1;
-    context.regionOwnerAround = (uint, Position, float) => context.nodeId;
+    context.cluster.regionOwnerAround = (uint, Position, float) => context.nodeId;
 
     ubyte[] snapshot() { return [7]; }
     auto first = RealmServiceCheckpoint(context, ServiceKind.weather);

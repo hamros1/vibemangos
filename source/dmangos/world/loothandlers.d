@@ -28,8 +28,8 @@ package void bindLootDelivery(WorldContext context, Map map, Loot loot, bool rol
     import dmangos.world.replication : Replica;
     import dmangos.world.updatefields : TypeId;
 
-    const crossNodeRolls = rolls && context.sendRemoteGroupLoot !is null && context.deliverRemote !is null;
-    const crossNodeMaster = master && context.sendRemoteGroupLoot !is null;
+    const crossNodeRolls = rolls && context.cluster.sendRemoteGroupLoot !is null && context.cluster.deliverRemote !is null;
+    const crossNodeMaster = master && context.cluster.sendRemoteGroupLoot !is null;
     const canResumeOutdoorRoll = !map.instanceId && loot.checkpoint !is null;
     if ((loot.remoteMembers.length || canResumeOutdoorRoll) && (crossNodeRolls || crossNodeMaster))
     {
@@ -37,7 +37,7 @@ package void bindLootDelivery(WorldContext context, Map map, Loot loot, bool rol
         loot.nextRoll = &context.nextGameplaySequence;
         loot.sendRemoteRoll = (ushort node, const ref GroupLootRoll message) {
             if (node != context.nodeId)
-                return context.sendRemoteGroupLoot(node, message);
+                return context.cluster.sendRemoteGroupLoot(node, message);
             context.groupRelay.groupLootRollArrived(node, message);
             return true;
         };
@@ -78,17 +78,17 @@ package void bindLootDelivery(WorldContext context, Map map, Loot loot, bool rol
         };
         if (crossNodeRolls)
             loot.tellRemoteRoller = (ushort node, ulong guid, Opcode opcode, const(ubyte)[] body_) {
-                context.deliverRemote(node, guid, cast(ushort) opcode, body_);
+                context.cluster.deliverRemote(node, guid, cast(ushort) opcode, body_);
             };
     }
-    const remoteCoins = !map.instanceId && context.nodeId && context.sendRemoteLootCoins !is null && context.canSendLootCoins !is null;
+    const remoteCoins = !map.instanceId && context.nodeId && context.cluster.sendRemoteLootCoins !is null && context.cluster.canSendLootCoins !is null;
     if (loot.checkpoint !is null || remoteCoins)
     {
         if (remoteCoins)
             loot.coinNode = (ulong guid) {
                 if (auto remote = cast(Replica) map.findObject(guid))
                     if (remote.fields.type == TypeId.player && remote.owner != context.nodeId
-                        && context.canSendLootCoins(remote.owner))
+                        && context.cluster.canSendLootCoins(remote.owner))
                         return remote.owner;
                 return ushort(0);
             };
@@ -115,10 +115,10 @@ package void bindLootDelivery(WorldContext context, Map map, Loot loot, bool rol
                 {
                     if (context.onlinePlayer(recipient.guid) !is null)
                         context.groupRelay.redeemLootCoinShare(lowGuid(recipient.guid));
-                    else if (recipient.node && context.sendRemoteLootCoins !is null)
+                    else if (recipient.node && context.cluster.sendRemoteLootCoins !is null)
                     {
                         const message = LootCoinShare(payout.token, recipient.guid, map.id, recipient.copper);
-                        context.sendRemoteLootCoins(recipient.node, message);
+                        context.cluster.sendRemoteLootCoins(recipient.node, message);
                     }
                 }
         };
@@ -597,7 +597,7 @@ private:
         message.action = GroupLootRoll.Action.vote;
         const previous = offer.node;
         offer.node = node;
-        if (context.sendRemoteGroupLoot !is null && context.sendRemoteGroupLoot(node, message))
+        if (context.cluster.sendRemoteGroupLoot !is null && context.cluster.sendRemoteGroupLoot(node, message))
             return true;
         offer.node = previous;
         return false;
@@ -711,7 +711,7 @@ private:
         import dmangos.world.character : Character;
 
         if (victim.lootRecipient && players.onlinePlayer(victim.lootRecipient) is null
-            && context.killShareElsewhere !is null)
+            && context.cluster.killShareElsewhere !is null)
         {
             import dmangos.world.replication : Replica;
 
@@ -778,7 +778,7 @@ private:
                 local.petGainsKillXp(value); // the pet's, of its level, before its owner perhaps passes its level
                 return local.explorer.giveXP(xp, victim.guid, 1.0f);
             }
-            if (context.killShareElsewhere !is null)
+            if (context.cluster.killShareElsewhere !is null)
             {
                 const owner = context.remoteKillRecipient(tapper, map);
                 if (owner.node)
@@ -786,7 +786,7 @@ private:
                     auto share = KillShare(tapper, victim.guid, victim.template_.entry, value.level,
                         killGain(owner.level, value), 1, 1);
                     share.withPetValue(value, 1, false);
-                    context.killShareElsewhere(owner.node, share);
+                    context.cluster.killShareElsewhere(owner.node, share);
                 }
             }
             return;
@@ -813,7 +813,7 @@ private:
                     members ~= Near(member, slot.guid, 0, member.player.data.level,
                         member.player.deathState == DeathState.alive);
             }
-            else if (context.killShareElsewhere !is null)
+            else if (context.cluster.killShareElsewhere !is null)
                 if (auto replica = cast(Replica) map.findObject(slot.guid))
                 {
                     const p = replica.position, v = victim.position;
@@ -885,7 +885,7 @@ private:
                     rate: m.rate, reputationRate: m.reputationRate};
                 if (m.xp)
                     share.withPetValue(value, m.share, highest !is highestNotGray);
-                context.killShareElsewhere(m.node, share);
+                context.cluster.killShareElsewhere(m.node, share);
             }
         }
     }
@@ -1002,7 +1002,7 @@ private:
                 loot.rule == LootRule.masterLoot);
         }
         victim.loot = loot;
-        loot.beginQuestLootChecks(map.id, &context.nextGameplaySequence, context.sendQuestLootCheck);
+        loot.beginQuestLootChecks(map.id, &context.nextGameplaySequence, context.cluster.sendQuestLootCheck);
         if (victim.loot !is null && loot.lootedForEveryone())
             lootedOutNow(context, map, victim);
         else if (victim.loot !is null)
@@ -1046,7 +1046,7 @@ private:
             if (owner && owner != context.nodeId)
             {
                 loot.remoteTapper = tapper;
-                if (context.sendQuestLootCheck !is null)
+                if (context.cluster.sendQuestLootCheck !is null)
                     loot.remoteMembers[tapper] = owner;
             }
             if (loot.checkpoint !is null)
@@ -1055,10 +1055,10 @@ private:
         }
         loot.rule = cast(LootRule) group.lootMethod;
         loot.threshold = group.lootThreshold;
-        const crossNodeRolls = context.sendRemoteGroupLoot !is null && context.deliverRemote !is null
+        const crossNodeRolls = context.cluster.sendRemoteGroupLoot !is null && context.cluster.deliverRemote !is null
             && (loot.rule == LootRule.groupLoot || loot.rule == LootRule.needBeforeGreed);
-        const crossNodeMaster = loot.rule == LootRule.masterLoot && context.sendRemoteGroupLoot !is null;
-        const crossNodeCoins = context.sendRemoteLootCoins !is null && context.canSendLootCoins !is null;
+        const crossNodeMaster = loot.rule == LootRule.masterLoot && context.cluster.sendRemoteGroupLoot !is null;
+        const crossNodeCoins = context.cluster.sendRemoteLootCoins !is null && context.cluster.canSendLootCoins !is null;
         const rotates = loot.rule == LootRule.roundRobin || loot.rule == LootRule.groupLoot
             || loot.rule == LootRule.needBeforeGreed;
         foreach (ref member; group.members)
@@ -1067,7 +1067,7 @@ private:
             auto looter = context.onlinePlayer(guid);
             if (looter is null)
             {
-                if (rotates || crossNodeCoins || crossNodeMaster || context.sendQuestLootCheck !is null)
+                if (rotates || crossNodeCoins || crossNodeMaster || context.cluster.sendQuestLootCheck !is null)
                     if (auto remote = cast(Replica) map.findObject(guid))
                     {
                         const b = remote.position;
@@ -1534,7 +1534,7 @@ unittest
     context.clock = () => now;
     ushort sentTo;
     KillShare[] shares;
-    context.killShareElsewhere = (ushort node, const ref KillShare share) { sentTo = node; shares ~= share; };
+    context.cluster.killShareElsewhere = (ushort node, const ref KillShare share) { sentTo = node; shares ~= share; };
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f, 1.97f));
     auto varian = loggedIn(context, db, 9, "Varian", Position(-8945, -132, 83.5f));
     anduin.write(Opcode.CMSG_GROUP_INVITE, ClientGroupName("varian"));
@@ -1590,7 +1590,7 @@ unittest
         auto corpseNode = newCreationContext(db), otherNode = newCreationContext(db);
         corpseNode.nodeId = moving ? 3 : 1;
         otherNode.nodeId = 2;
-        otherNode.ownsCell = (uint, ulong) => false;
+        otherNode.cluster.ownsCell = (uint, ulong) => false;
         auto now = MonoTime.currTime;
         corpseNode.clock = otherNode.clock = () => now;
         WorldContext successor;
@@ -1598,7 +1598,7 @@ unittest
         if (moving)
         {
             successor = newCreationContext(db);
-            successor.ownsCell = (uint, ulong) => false;
+            successor.cluster.ownsCell = (uint, ulong) => false;
             successor.clock = () => now;
             relay = new TestPlayerRelay(otherNode, successor);
         }
@@ -1614,7 +1614,7 @@ unittest
         assert(corpseNode.onlinePlayer(remote.guid) is null && otherNode.onlinePlayer(7) is null);
 
         GroupLootRoll award;
-        corpseNode.sendRemoteGroupLoot = (ushort node, const ref GroupLootRoll message) {
+        corpseNode.cluster.sendRemoteGroupLoot = (ushort node, const ref GroupLootRoll message) {
             assert(node == currentMember.nodeId);
             if (message.action == GroupLootRoll.Action.award)
             {
@@ -1628,18 +1628,18 @@ unittest
             currentMember.groupRelay.groupLootRollArrived(corpseNode.nodeId, message);
             return true;
         };
-        otherNode.sendRemoteGroupLoot = (ushort node, const ref GroupLootRoll message) {
+        otherNode.cluster.sendRemoteGroupLoot = (ushort node, const ref GroupLootRoll message) {
             assert(node == corpseNode.nodeId);
             corpseNode.groupRelay.groupLootRollArrived(otherNode.nodeId, message);
             return true;
         };
         if (moving)
-            successor.sendRemoteGroupLoot = (ushort node, const ref GroupLootRoll message) {
+            successor.cluster.sendRemoteGroupLoot = (ushort node, const ref GroupLootRoll message) {
                 assert(node == corpseNode.nodeId);
                 corpseNode.groupRelay.groupLootRollArrived(successor.nodeId, message);
                 return true;
             };
-        corpseNode.deliverRemote = (ushort node, ulong guid, ushort opcode, const(ubyte)[] body_) {
+        corpseNode.cluster.deliverRemote = (ushort node, ulong guid, ushort opcode, const(ubyte)[] body_) {
             assert(node == currentMember.nodeId);
             if (auto player = currentMember.onlinePlayer(guid))
                 player.deliver(cast(Opcode) opcode, body_);
@@ -1659,7 +1659,7 @@ unittest
 
         void moveMember()
         {
-            otherNode.regionOwnerAround = (uint, Position, float) => successor.nodeId;
+            otherNode.cluster.regionOwnerAround = (uint, Position, float) => successor.nodeId;
             now += 2.seconds;
             jaina.session.update(2000.msecs);
             assert(relay.remote !is null && jaina.session.inWorld is null);
@@ -1734,7 +1734,7 @@ unittest
         first.nodeId = 1;
         member.nodeId = 2;
         successor.nodeId = 3;
-        member.ownsCell = (uint, ulong) => false;
+        member.cluster.ownsCell = (uint, ulong) => false;
         auto now = MonoTime.currTime;
         first.clock = member.clock = successor.clock = () => now;
         const point = Position(-8949.95f, -132.49f, 83.53f, 1.97f);
@@ -1745,7 +1745,7 @@ unittest
         first.data.items.edit(itemJerky).details.quality = 2;
         auto victim = lootableInnkeeper(first);
         GroupLootRoll pending, awarded;
-        first.sendRemoteGroupLoot = (ushort peer, const ref GroupLootRoll message) {
+        first.cluster.sendRemoteGroupLoot = (ushort peer, const ref GroupLootRoll message) {
             assert(peer == member.nodeId);
             if (message.action == GroupLootRoll.Action.award)
             {
@@ -1757,13 +1757,13 @@ unittest
             member.groupRelay.groupLootRollArrived(first.nodeId, message);
             return true;
         };
-        successor.sendRemoteGroupLoot = (ushort peer, const ref GroupLootRoll message) {
+        successor.cluster.sendRemoteGroupLoot = (ushort peer, const ref GroupLootRoll message) {
             assert(peer == member.nodeId && message.action == GroupLootRoll.Action.award);
             awarded = message;
             member.groupRelay.groupLootRollArrived(successor.nodeId, message);
             return true;
         };
-        member.sendRemoteGroupLoot = (ushort peer, const ref GroupLootRoll message) {
+        member.cluster.sendRemoteGroupLoot = (ushort peer, const ref GroupLootRoll message) {
             if (peer == first.nodeId)
             {
                 if (lostConfirmation)
@@ -1787,7 +1787,7 @@ unittest
             }
             return true;
         };
-        first.deliverRemote = successor.deliverRemote = (ushort peer, ulong guid, ushort opcode, const(ubyte)[] body_) {
+        first.cluster.deliverRemote = successor.cluster.deliverRemote = (ushort peer, ulong guid, ushort opcode, const(ubyte)[] body_) {
             if (auto session = member.onlinePlayer(guid))
                 session.deliver(cast(Opcode) opcode, body_);
         };
@@ -1868,7 +1868,7 @@ unittest
         db.groups[party.id] = party;
         auto memberNode = newCreationContext(db), corpseNode = newCreationContext(db);
         auto relay = new TestPlayerRelay(memberNode, corpseNode);
-        memberNode.ownsCell = (uint, ulong) => false;
+        memberNode.cluster.ownsCell = (uint, ulong) => false;
         auto now = MonoTime.currTime;
         corpseNode.clock = memberNode.clock = () => now;
         Quest quest;
@@ -1894,12 +1894,12 @@ unittest
             corpseNode.groups.of(7).nextLooter = 8;
 
         QuestLootCheck request, reply;
-        corpseNode.sendQuestLootCheck = (ushort peer, const ref QuestLootCheck check) {
+        corpseNode.cluster.sendQuestLootCheck = (ushort peer, const ref QuestLootCheck check) {
             assert(peer == 1 && !check.reply);
             request = QuestLootCheck(check.map, check.loot, check.player, check.sequence, false, 0, check.items.dup);
             return true;
         };
-        memberNode.sendQuestLootCheck = (ushort peer, const ref QuestLootCheck check) {
+        memberNode.cluster.sendQuestLootCheck = (ushort peer, const ref QuestLootCheck check) {
             assert(peer == 2 && check.reply);
             reply = QuestLootCheck(check.map, check.loot, check.player, check.sequence, true, check.eligible);
             return true;
@@ -1987,7 +1987,7 @@ unittest
     auto corpseNode = newCreationContext(db), otherNode = newCreationContext(db);
     corpseNode.nodeId = 1;
     otherNode.nodeId = 2;
-    otherNode.ownsCell = (uint, ulong) => false;
+    otherNode.cluster.ownsCell = (uint, ulong) => false;
     auto now = MonoTime.currTime;
     corpseNode.clock = otherNode.clock = () => now;
     auto anduin = loggedIn(corpseNode, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f, 1.97f));
@@ -1997,11 +1997,11 @@ unittest
         encodePlayerState(jaina.session.character, 0));
 
     GroupLootRoll[] awards, results;
-    corpseNode.sendRemoteGroupLoot = (ushort node, const ref GroupLootRoll message) {
+    corpseNode.cluster.sendRemoteGroupLoot = (ushort node, const ref GroupLootRoll message) {
         awards ~= message;
         return true;
     };
-    otherNode.sendRemoteGroupLoot = (ushort node, const ref GroupLootRoll message) {
+    otherNode.cluster.sendRemoteGroupLoot = (ushort node, const ref GroupLootRoll message) {
         results ~= message;
         return true;
     };
@@ -2091,7 +2091,7 @@ unittest
         auto corpseNode = newCreationContext(db), otherNode = newCreationContext(db);
         corpseNode.nodeId = 1;
         otherNode.nodeId = 2;
-        otherNode.ownsCell = (uint, ulong) => false;
+        otherNode.cluster.ownsCell = (uint, ulong) => false;
         auto now = MonoTime.currTime;
         corpseNode.clock = otherNode.clock = () => now;
         auto anduin = loggedIn(corpseNode, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f, 1.97f));
@@ -2101,11 +2101,11 @@ unittest
             encodePlayerState(jaina.session.character, 0));
 
         GroupLootRoll[] awards, results;
-        corpseNode.sendRemoteGroupLoot = (ushort node, const ref GroupLootRoll message) {
+        corpseNode.cluster.sendRemoteGroupLoot = (ushort node, const ref GroupLootRoll message) {
             awards ~= message;
             return true;
         };
-        otherNode.sendRemoteGroupLoot = (ushort node, const ref GroupLootRoll message) {
+        otherNode.cluster.sendRemoteGroupLoot = (ushort node, const ref GroupLootRoll message) {
             results ~= message;
             return true;
         };
@@ -2195,7 +2195,7 @@ unittest
     auto corpseNode = newCreationContext(db), otherNode = newCreationContext(db);
     corpseNode.nodeId = 1;
     otherNode.nodeId = 2;
-    otherNode.ownsCell = (uint, ulong) => false;
+    otherNode.cluster.ownsCell = (uint, ulong) => false;
     auto now = MonoTime.currTime;
     corpseNode.clock = otherNode.clock = () => now;
     auto anduin = loggedIn(corpseNode, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f, 1.97f));
@@ -2205,11 +2205,11 @@ unittest
         encodePlayerState(jaina.session.character, 0));
 
     GroupLootRoll[] awards;
-    corpseNode.sendRemoteGroupLoot = (ushort node, const ref GroupLootRoll message) {
+    corpseNode.cluster.sendRemoteGroupLoot = (ushort node, const ref GroupLootRoll message) {
         awards ~= message;
         return true;
     };
-    otherNode.sendRemoteGroupLoot = (ushort node, const ref GroupLootRoll message) => true;
+    otherNode.cluster.sendRemoteGroupLoot = (ushort node, const ref GroupLootRoll message) => true;
     corpseNode.data.items.edit(itemJerky).details.quality = 2;
     auto victim = lootableInnkeeper(corpseNode);
     killIt(anduin, victim, now);
@@ -2245,10 +2245,10 @@ unittest
     // The recipient is back from its last save on a new worker; the award stores the item there, under its claim.
     auto recovered = newCreationContext(db);
     recovered.nodeId = 2;
-    recovered.ownsCell = (uint, ulong) => false;
+    recovered.cluster.ownsCell = (uint, ulong) => false;
     recovered.clock = () => now;
     GroupLootRoll[] results;
-    recovered.sendRemoteGroupLoot = (ushort node, const ref GroupLootRoll message) {
+    recovered.cluster.sendRemoteGroupLoot = (ushort node, const ref GroupLootRoll message) {
         results ~= message;
         return true;
     };
@@ -2294,7 +2294,7 @@ unittest
         auto corpseNode = newCreationContext(db), otherNode = newCreationContext(db);
         corpseNode.nodeId = 1;
         otherNode.nodeId = 2;
-        otherNode.ownsCell = (uint, ulong) => false;
+        otherNode.cluster.ownsCell = (uint, ulong) => false;
         auto now = MonoTime.currTime;
         corpseNode.clock = otherNode.clock = () => now;
         auto anduin = loggedIn(corpseNode, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f, 1.97f),
@@ -2313,12 +2313,12 @@ unittest
             encodePlayerState(varian.session.character, 0));
 
         GroupLootRoll[] awards, results;
-        corpseNode.sendRemoteGroupLoot = (ushort node, const ref GroupLootRoll message) {
+        corpseNode.cluster.sendRemoteGroupLoot = (ushort node, const ref GroupLootRoll message) {
             assert(node == 2 && message.action == GroupLootRoll.Action.masterAward);
             awards ~= message;
             return true;
         };
-        otherNode.sendRemoteGroupLoot = (ushort node, const ref GroupLootRoll message) {
+        otherNode.cluster.sendRemoteGroupLoot = (ushort node, const ref GroupLootRoll message) {
             assert(node == 1 && message.action == GroupLootRoll.Action.result);
             results ~= message;
             return true;
@@ -2442,7 +2442,7 @@ unittest
         db.groups[party.id] = party;
         auto masterNode = newCreationContext(db), lootNode = newCreationContext(db);
         auto relay = new TestPlayerRelay(masterNode, lootNode);
-        masterNode.ownsCell = (uint, ulong) => false;
+        masterNode.cluster.ownsCell = (uint, ulong) => false;
         auto now = MonoTime.currTime;
         masterNode.clock = lootNode.clock = () => now;
         const start = Position(-8949.95f, -132.49f, 83.53f, 1.97f);
@@ -2486,13 +2486,13 @@ unittest
         source.replicator = wire;
 
         GroupLootRoll award;
-        lootNode.sendRemoteGroupLoot = (ushort peer, const ref GroupLootRoll message) {
+        lootNode.cluster.sendRemoteGroupLoot = (ushort peer, const ref GroupLootRoll message) {
             assert(peer == 1 && message.action == GroupLootRoll.Action.masterAward);
             award = message;
             masterNode.groupRelay.groupLootRollArrived(2, message);
             return true;
         };
-        masterNode.sendRemoteGroupLoot = (ushort peer, const ref GroupLootRoll message) {
+        masterNode.cluster.sendRemoteGroupLoot = (ushort peer, const ref GroupLootRoll message) {
             assert(peer == 2 && message.action == GroupLootRoll.Action.result);
             lootNode.groupRelay.groupLootRollArrived(1, message);
             return true;
@@ -2627,7 +2627,7 @@ unittest
         auto corpseNode = newCreationContext(db), memberNode = newCreationContext(db);
         corpseNode.nodeId = 1;
         memberNode.nodeId = 2;
-        memberNode.ownsCell = (uint, ulong) => false;
+        memberNode.cluster.ownsCell = (uint, ulong) => false;
         auto now = MonoTime.currTime;
         corpseNode.clock = memberNode.clock = () => now;
         auto anduin = loggedIn(corpseNode, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f, 1.97f));
@@ -2641,8 +2641,8 @@ unittest
 
         size_t sent;
         LootCoinShare paid;
-        corpseNode.canSendLootCoins = (ushort node) => node == 2 && delivery != Delivery.offline;
-        corpseNode.sendRemoteLootCoins = (ushort node, const ref LootCoinShare message) {
+        corpseNode.cluster.canSendLootCoins = (ushort node) => node == 2 && delivery != Delivery.offline;
+        corpseNode.cluster.sendRemoteLootCoins = (ushort node, const ref LootCoinShare message) {
             assert(node == 2 && message.player == 8 && message.copper == 5);
             ++sent;
             paid = message;
@@ -2676,7 +2676,7 @@ unittest
             auto replacement = newCreationContext(db);
             replacement.nodeId = 3;
             replacement.clock = () => now;
-            replacement.sendRemoteLootCoins = (ushort, const ref LootCoinShare) => false;
+            replacement.cluster.sendRemoteLootCoins = (ushort, const ref LootCoinShare) => false;
             jaina = loggedIn(replacement, db, 8, "Jaina", Position(-8945, -132, 83.5f));
             assert(jaina.session.character.money == otherBefore + Copper(5), "the share is paid on entering the world");
             jaina.read();
@@ -2736,7 +2736,7 @@ unittest
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
-    assert(context.sendRemoteLootCoins is null, "a node that does not poll for credits");
+    assert(context.cluster.sendRemoteLootCoins is null, "a node that does not poll for credits");
     db.saveLootCoinSplit(1, 77, [LootCoinCredit(7, 5)]);
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f, 1.97f));
     assert(anduin.session.character.money == Copper(5) && db.moneySaves[7][0] == 5);

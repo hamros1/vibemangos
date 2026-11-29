@@ -667,7 +667,7 @@ unittest
     first.nodeId = 2;
     second.nodeId = 3;
     CreatureSwing[] swings, replies;
-    home.sendCreatureSwing = (ushort peer, const ref CreatureSwing swing) {
+    home.cluster.sendCreatureSwing = (ushort peer, const ref CreatureSwing swing) {
         assert(peer == swing.destination && !swing.reply);
         ByteWriter payload;
         serialize(payload, swing);
@@ -675,13 +675,13 @@ unittest
         return true;
     };
     foreach (context; [first, second])
-        context.sendCreatureSwing = (ushort peer, const ref CreatureSwing swing) {
+        context.cluster.sendCreatureSwing = (ushort peer, const ref CreatureSwing swing) {
             assert(peer == home.nodeId && swing.reply);
             replies ~= cast(CreatureSwing) swing;
             return true;
         };
     KillShare[] rewards;
-    second.killShareElsewhere = (ushort peer, const ref KillShare share) {
+    second.cluster.killShareElsewhere = (ushort peer, const ref KillShare share) {
         assert(peer == home.nodeId);
         rewards ~= share;
     };
@@ -812,7 +812,7 @@ unittest
         first.nodeId = 2;
         second.nodeId = 3;
         CreatureSwing[] swings, replies, counters, counterReplies;
-        home.sendCreatureSwing = (ushort peer, const ref CreatureSwing swing) {
+        home.cluster.sendCreatureSwing = (ushort peer, const ref CreatureSwing swing) {
             if (swing.reply)
             {
                 counterReplies ~= cast(CreatureSwing) swing;
@@ -825,7 +825,7 @@ unittest
             return true;
         };
         foreach (context; [first, second])
-            context.sendCreatureSwing = (ushort peer, const ref CreatureSwing swing) {
+            context.cluster.sendCreatureSwing = (ushort peer, const ref CreatureSwing swing) {
                 assert(peer == home.nodeId);
                 if (swing.reply)
                     replies ~= cast(CreatureSwing) swing;
@@ -834,7 +834,7 @@ unittest
                 return true;
             };
         KillShare[] rewards;
-        second.killShareElsewhere = (ushort peer, const ref KillShare share) {
+        second.cluster.killShareElsewhere = (ushort peer, const ref KillShare share) {
             assert(peer == home.nodeId);
             rewards ~= share;
         };

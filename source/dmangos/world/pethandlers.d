@@ -2272,14 +2272,14 @@ mixin template PetHandlers()
                     && !local.dueling.duelingWith(player.guid) && near(local.player.position))
                     local.enchanting.enchantWeaponFromTotem(enchantment, ms);
             }
-            else if (context.sendTotemWeaponEnchant !is null)
+            else if (context.cluster.sendTotemWeaponEnchant !is null)
                 if (auto mirror = cast(Replica) map.findObject(member.guid))
                     if (near(mirror.position))
                     {
                         const pulse = TotemWeaponEnchant(totem.guid, player.guid, member.guid,
                             group.id, aura, map.id, map.instanceId, fleet.transportNow() + ms,
                             cast(ubyte) auraEffect, cast(ubyte) effect);
-                        context.sendTotemWeaponEnchant(mirror.owner, pulse);
+                        context.cluster.sendTotemWeaponEnchant(mirror.owner, pulse);
                     }
         }
     }

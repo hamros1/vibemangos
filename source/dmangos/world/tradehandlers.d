@@ -742,7 +742,7 @@ unittest
         setup: (ref c) { c.money = 100; });
     auto j = cast(Player) jaina.session.character;
     home.map(0).replicaCreated(owner.nodeId, cellKeyAt(j.position.x, j.position.y), j.guid, encodePlayerState(j, 0));
-    owner.regionOwnerAround = (uint, Position, float) => ushort(1);
+    owner.cluster.regionOwnerAround = (uint, Position, float) => ushort(1);
     db.itemRows[item.guid] = item;
     db.itemOwners[item.guid] = 7;
 

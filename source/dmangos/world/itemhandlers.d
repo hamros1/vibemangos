@@ -603,8 +603,8 @@ private:
 
         bool used;
         scope (exit)
-            if (reserved.held && !used && context.releaseStock !is null)
-                context.releaseStock(reserved.owner, reserved.map, vendorGuid, entry, reserved.maxCount, reserved.count);
+            if (reserved.held && !used && context.cluster.releaseStock !is null)
+                context.cluster.releaseStock(reserved.owner, reserved.map, vendorGuid, entry, reserved.maxCount, reserved.count);
         if (count < 1)
             count = 1;
         if (player is null || !player.alive)
@@ -628,11 +628,11 @@ private:
         const totalCount = proto.buyCount * count;
         const now = env.unixTime;
         auto standIn = cast(NpcStandIn) vendor;
-        if (ware.maxCount != 0 && standIn !is null && context.reserveStock !is null && !reserved.held)
+        if (ware.maxCount != 0 && standIn !is null && context.cluster.reserveStock !is null && !reserved.held)
         {
             // The stock is the creature's node's to count: ask it, and buy when it answers.
             auto reservation = StockReservation(true, standIn.owner, player.data.map, ware.maxCount, totalCount);
-            context.reserveStock(reservation.owner, reservation.map, vendorGuid, entry, ware.maxCount, ware.incrTime,
+            context.cluster.reserveStock(reservation.owner, reservation.map, vendorGuid, entry, ware.maxCount, ware.incrTime,
                 proto.buyCount, totalCount, (bool ok, uint left) {
                     if (!ok)
                     {
@@ -895,10 +895,10 @@ unittest
     struct Asked { ushort owner; uint wanted; void delegate(bool, uint) then; }
     Asked asked;
     uint[] released;
-    context.reserveStock = (ushort owner, uint, ulong, uint, uint, uint, uint, uint wanted, void delegate(bool, uint) then) {
+    context.cluster.reserveStock = (ushort owner, uint, ulong, uint, uint, uint, uint, uint wanted, void delegate(bool, uint) then) {
         asked = Asked(owner, wanted, then);
     };
-    context.releaseStock = (ushort, uint, ulong, uint, uint, uint count) { released ~= count; };
+    context.cluster.releaseStock = (ushort, uint, ulong, uint, uint, uint count) { released ~= count; };
     anduin.write(Opcode.CMSG_LIST_INVENTORY, ClientNpcGuid(innkeeper));
     assert(!anduin.read().length && asked.owner == 2 && asked.wanted == 0);
     auto earlierList = asked.then;

@@ -464,14 +464,14 @@ unittest
     to.replicaCreated(1, cell, npc.guid, encodeState(npc, 0));
     auto witness = loggedIn(owner, db, 8, "Jaina", Position(100, 101, 40));
     GameObjectSpell[] requests, replies;
-    context.sendGameObjectSpell = (ushort peer, const ref GameObjectSpell message) {
+    context.cluster.sendGameObjectSpell = (ushort peer, const ref GameObjectSpell message) {
         assert(peer == 2 && !message.reply);
         ByteWriter wire;
         serialize(wire, message);
         requests ~= decode!GameObjectSpell(wire.data);
         return true;
     };
-    owner.sendGameObjectSpell = (ushort peer, const ref GameObjectSpell message) {
+    owner.cluster.sendGameObjectSpell = (ushort peer, const ref GameObjectSpell message) {
         assert(peer == 1 && message.reply);
         replies ~= cast(GameObjectSpell) message;
         return true;
@@ -714,7 +714,7 @@ unittest
             encodeState(creature, 0));
 
     AreaDamage[] requests, results;
-    source.sendAreaDamage = (ushort peer, const ref AreaDamage request) {
+    source.cluster.sendAreaDamage = (ushort peer, const ref AreaDamage request) {
         assert(peer == 2 && request.namedCreature && !request.reply);
         assert(to.isReplica(request.caster), "the owner's link receives combat state before the cast");
         ByteWriter bytes;
@@ -722,7 +722,7 @@ unittest
         requests ~= decode!AreaDamage(bytes.data);
         return true;
     };
-    owner.sendAreaDamage = (ushort peer, const ref AreaDamage result) {
+    owner.cluster.sendAreaDamage = (ushort peer, const ref AreaDamage result) {
         assert(peer == 1 && result.reply);
         results ~= cast(AreaDamage) result;
         return true;
@@ -865,7 +865,7 @@ unittest
     from.replicaCreated(2, impactCell, carried.guid, encodeState(carried, 0));
     from.replicaCreated(3, impactCell, late.guid, lateState);
     AreaDamage[] forwarded;
-    owner.sendAreaDamage = (ushort peer, const ref AreaDamage request) {
+    owner.cluster.sendAreaDamage = (ushort peer, const ref AreaDamage request) {
         assert(peer == 3 && request.caster == playerGuid && request.target == late.guid && !request.reply);
         forwarded ~= cast(AreaDamage) request;
         return true;
@@ -970,7 +970,7 @@ unittest
     player.values.set!PLAYER_QUEST_LOG_1_1(quest.id);
     player.questStatus[quest.id] = QuestStatus(quest.id, QuestState.incomplete);
 
-    source.sendAreaDamage = (ushort peer, const ref AreaDamage request) {
+    source.cluster.sendAreaDamage = (ushort peer, const ref AreaDamage request) {
         assert(peer == 2 && request.namedCreature && request.channelled && request.target == target.guid);
         assert(request.channelUpdate || request.effect == 1, "the excluded first effect is not sent as the lead");
         if (request.creatureCast)
@@ -980,7 +980,7 @@ unittest
         owner.remoteSpells.areaDamageArrived(1, request);
         return true;
     };
-    owner.sendAreaDamage = (ushort peer, const ref AreaDamage reply) {
+    owner.cluster.sendAreaDamage = (ushort peer, const ref AreaDamage reply) {
         assert(peer == 1 && reply.reply);
         source.remoteSpells.areaDamageArrived(2, reply);
         return true;
@@ -1062,7 +1062,7 @@ unittest
     assert(abs(migrated.values.get!OBJECT_FIELD_SCALE_X - baseScale * 1.1f) < 0.001f);
     from.replicaCreated(3, cell, migrated.guid, encodeState(migrated, 0));
     uint rebinds, interrupts, applications;
-    source.sendAreaDamage = (ushort peer, const ref AreaDamage request) {
+    source.cluster.sendAreaDamage = (ushort peer, const ref AreaDamage request) {
         assert(peer == 3 && request.channelled && request.namedCreature);
         if (request.channelUpdate)
         {
@@ -1078,7 +1078,7 @@ unittest
         successor.remoteSpells.areaDamageArrived(1, request);
         return true;
     };
-    successor.sendAreaDamage = (ushort peer, const ref AreaDamage reply) {
+    successor.cluster.sendAreaDamage = (ushort peer, const ref AreaDamage reply) {
         assert(peer == 1 && reply.reply);
         source.remoteSpells.areaDamageArrived(3, reply);
         return true;
@@ -1180,12 +1180,12 @@ unittest
     owner.map(0).replicaCreated(1, cellKeyAt(at.x, at.y), caster.guid, encodeState(caster, 0));
 
     AreaDamage[] requests, replies;
-    source.sendAreaDamage = (ushort peer, const ref AreaDamage request) {
+    source.cluster.sendAreaDamage = (ushort peer, const ref AreaDamage request) {
         assert(peer == 2 && request.namedCreature && !request.reply);
         requests ~= cast(AreaDamage) request;
         return true;
     };
-    owner.sendAreaDamage = (ushort peer, const ref AreaDamage reply) {
+    owner.cluster.sendAreaDamage = (ushort peer, const ref AreaDamage reply) {
         assert(peer == 1 && reply.reply);
         replies ~= cast(AreaDamage) reply;
         return true;
@@ -1294,12 +1294,12 @@ unittest
     owner.map(0).replicaCreated(1, cell, npc.guid, encodeState(npc, 0));
 
     AreaDamage[] requests, replies;
-    source.sendAreaDamage = (ushort peer, const ref AreaDamage request) {
+    source.cluster.sendAreaDamage = (ushort peer, const ref AreaDamage request) {
         assert(peer == 2 && request.namedCreature && !request.reply);
         requests ~= cast(AreaDamage) request;
         return true;
     };
-    owner.sendAreaDamage = (ushort peer, const ref AreaDamage reply) {
+    owner.cluster.sendAreaDamage = (ushort peer, const ref AreaDamage reply) {
         assert(peer == 1 && reply.reply);
         replies ~= cast(AreaDamage) reply;
         return true;

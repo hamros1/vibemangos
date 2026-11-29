@@ -270,8 +270,8 @@ final class Contacts
         foreach (session; me.players.onlinePlayers)
             if (session !is me && session.character !is null)
                 session.contacts.friendNews(me.player.guid, online, info);
-        if (me.context.announceFriendElsewhere !is null)
-            me.context.announceFriendElsewhere(me.player.guid, online, info.status, info.area, info.level, info.classId);
+        if (me.context.cluster.announceFriendElsewhere !is null)
+            me.context.cluster.announceFriendElsewhere(me.player.guid, online, info.status, info.area, info.level, info.classId);
     }
 
     /// A player came online or went offline: told if it is a friend of this one.

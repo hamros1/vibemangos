@@ -341,7 +341,7 @@ private int run(WorldConfig config, string configPath, Battlegroup pool = null, 
                 cast(uint) min(writer.databaseSilentFor.total!"msecs", uint.max)),
             setup, config.realmId);
         // While its database takes none of its writes, the node refuses logins and holds arrivals.
-        context.writesStalled = () => writer.databaseSilentFor >= ClusterNode.databaseStalledAfter;
+        context.cluster.writesStalled = () => writer.databaseSilentFor >= ClusterNode.databaseStalledAfter;
         // A region's release (with its objects) waits for what this node wrote of it: its next owner reads it.
         cluster.writeMark = () => writer.mark;
         cluster.writtenThrough = (ulong mark) => writer.writtenThrough(mark);
@@ -362,8 +362,8 @@ private int run(WorldConfig config, string configPath, Battlegroup pool = null, 
             };
         }
         // The world simulates only what this node owns: maps ask, and are told of changes.
-        context.ownsCell = (uint map, ulong cell) => cluster.regions.ownsCell(map, cell);
-        context.battlegroundMapEpoch = (uint map) {
+        context.cluster.ownsCell = (uint map, ulong cell) => cluster.regions.ownsCell(map, cell);
+        context.cluster.battlegroundMapEpoch = (uint map) {
             import dmangos.cluster.regions : RegionState;
 
             foreach (ref region; cluster.regions.latestTable)
@@ -373,8 +373,8 @@ private int run(WorldConfig config, string configPath, Battlegroup pool = null, 
         };
         cluster.onOwnership = &context.recovery.regionsChanged;
         cluster.onCreatureRelease = &context.loans.releaseCreatureLoan;
-        context.sendCreatureLoan = &cluster.creatureLoan;
-        context.creatureLease = &cluster.regions.creatureRegion;
+        context.cluster.sendCreatureLoan = &cluster.creatureLoan;
+        context.cluster.creatureLease = &cluster.regions.creatureRegion;
         // Replicas go both ways between nodes.
         bridge = new ClusterBridge(cluster, context, config.cluster.leaseMs);
         cluster.replication = bridge;
@@ -383,35 +383,35 @@ private int run(WorldConfig config, string configPath, Battlegroup pool = null, 
         cluster.players = bridge;
         context.playerRelay = bridge;
         // Whispers to players other nodes simulate.
-        context.whisperRemote = &bridge.whisperRemote;
-        context.deliverRemote = &bridge.deliverRemote;
-        context.requestMemberStats = &bridge.requestMemberStats;
-        context.toEveryoneElsewhere = &bridge.toEveryoneElsewhere;
-        context.gmRemote = &bridge.sendGmRemote;
-        context.killShareElsewhere = &bridge.sendKillShare;
-        context.scriptQuestCreditElsewhere = &bridge.sendScriptQuestCredit;
-        context.sendRemoteGroupLoot = &bridge.sendGroupLootRoll;
-        context.canSendLootCoins = &bridge.canSendLootCoins;
-        context.sendRemoteLootCoins = &bridge.sendLootCoinShare;
-        context.sendPartyQuest = &bridge.sendPartyQuest;
-        context.sendPartySummon = &bridge.sendPartySummon;
-        context.sendQuestLootCheck = &bridge.sendQuestLootCheck;
-        context.sendPartyHeal = &bridge.sendPartyHeal;
-        context.sendPartyAreaAura = &bridge.sendPartyAreaAura;
-        context.sendTotemWeaponEnchant = &bridge.sendTotemWeaponEnchant;
-        context.sendMindVisionTarget = &bridge.sendMindVisionTarget;
-        context.sendAreaDamage = &bridge.sendAreaDamage;
-        context.sendGameObjectSpell = &bridge.sendGameObjectSpell;
+        context.cluster.whisperRemote = &bridge.whisperRemote;
+        context.cluster.deliverRemote = &bridge.deliverRemote;
+        context.cluster.requestMemberStats = &bridge.requestMemberStats;
+        context.cluster.toEveryoneElsewhere = &bridge.toEveryoneElsewhere;
+        context.cluster.gmRemote = &bridge.sendGmRemote;
+        context.cluster.killShareElsewhere = &bridge.sendKillShare;
+        context.cluster.scriptQuestCreditElsewhere = &bridge.sendScriptQuestCredit;
+        context.cluster.sendRemoteGroupLoot = &bridge.sendGroupLootRoll;
+        context.cluster.canSendLootCoins = &bridge.canSendLootCoins;
+        context.cluster.sendRemoteLootCoins = &bridge.sendLootCoinShare;
+        context.cluster.sendPartyQuest = &bridge.sendPartyQuest;
+        context.cluster.sendPartySummon = &bridge.sendPartySummon;
+        context.cluster.sendQuestLootCheck = &bridge.sendQuestLootCheck;
+        context.cluster.sendPartyHeal = &bridge.sendPartyHeal;
+        context.cluster.sendPartyAreaAura = &bridge.sendPartyAreaAura;
+        context.cluster.sendTotemWeaponEnchant = &bridge.sendTotemWeaponEnchant;
+        context.cluster.sendMindVisionTarget = &bridge.sendMindVisionTarget;
+        context.cluster.sendAreaDamage = &bridge.sendAreaDamage;
+        context.cluster.sendGameObjectSpell = &bridge.sendGameObjectSpell;
         context.sendScriptGameObject = &bridge.sendScriptGameObject;
         context.sendScriptCreatureStep = &bridge.sendScriptCreatureStep;
-        context.sendCreatureSwing = &bridge.sendCreatureSwing;
-        context.sendPeriodicResult = &bridge.sendPeriodicResult;
-        context.signalElsewhere = &bridge.sendScriptSignal;
+        context.cluster.sendCreatureSwing = &bridge.sendCreatureSwing;
+        context.cluster.sendPeriodicResult = &bridge.sendPeriodicResult;
+        context.cluster.signalElsewhere = &bridge.sendScriptSignal;
         context.dungeons.askDungeonEntry = &bridge.askDungeonEntry;
-        context.announceFriendElsewhere = &bridge.announceFriend;
-        context.guildReloadElsewhere = &bridge.sendGuildReload;
-        context.guildBroadcastElsewhere = &bridge.sendGuildBroadcast;
-        context.guildInviteElsewhere = &bridge.sendGuildInvitation;
+        context.cluster.announceFriendElsewhere = &bridge.announceFriend;
+        context.cluster.guildReloadElsewhere = &bridge.sendGuildReload;
+        context.cluster.guildBroadcastElsewhere = &bridge.sendGuildBroadcast;
+        context.cluster.guildInviteElsewhere = &bridge.sendGuildInvitation;
         if (cluster.isCoordinator)
         {
             context.groups.changes = &bridge.groupChanged;
@@ -419,12 +419,12 @@ private int run(WorldConfig config, string configPath, Battlegroup pool = null, 
         }
         else
         {
-            context.forwardGroup = &bridge.forwardGroup;
+            context.cluster.forwardGroup = &bridge.forwardGroup;
         }
-        context.reserveStock = &bridge.reserveStock;
-        context.releaseStock = &bridge.releaseStock;
+        context.cluster.reserveStock = &bridge.reserveStock;
+        context.cluster.releaseStock = &bridge.releaseStock;
         context.nodeId = cluster.id;
-        context.regionOwnerAround = (uint map, Position at, float radius) {
+        context.cluster.regionOwnerAround = (uint map, Position at, float radius) {
             import dmangos.world.grid : cellKeyAt;
 
             const owner = cluster.regions.ownerAt(map, cellKeyAt(at.x, at.y));
@@ -485,8 +485,8 @@ private int run(WorldConfig config, string configPath, Battlegroup pool = null, 
         };
         // One login per account across the cluster, and members' ids from the coordinator's blocks.
         cluster.sessions = context;
-        context.claimSession = (uint account, ulong serial, bool held) => cluster.claimSession(account, serial, held);
-        context.releaseSession = (uint account, ulong serial) => cluster.releaseSession(account, serial);
+        context.cluster.claimSession = (uint account, ulong serial, bool held) => cluster.claimSession(account, serial, held);
+        context.cluster.releaseSession = (uint account, ulong serial) => cluster.releaseSession(account, serial);
         if (!cluster.isCoordinator)
         {
             context.idPool = cluster.pool;
@@ -499,7 +499,7 @@ private int run(WorldConfig config, string configPath, Battlegroup pool = null, 
         cluster.onPromoted = () {
             import dmangos.cluster.services : ServiceKind;
 
-            context.forwardGroup = null;
+            context.cluster.forwardGroup = null;
             context.groups.clear();        // the groups too, from the database the old coordinator kept them in
             context.groups.load(context.database.loadGroups());
             context.groupService.startCoordinator(true);
@@ -517,7 +517,7 @@ private int run(WorldConfig config, string configPath, Battlegroup pool = null, 
 
             speaksForRealm = false;
             context.keepsHonorWeek = false;
-            context.forwardGroup = &bridge.forwardGroup;
+            context.cluster.forwardGroup = &bridge.forwardGroup;
             context.groups.changes = null;
             context.groups.removed = null;
             context.groupService.stopCoordinator();

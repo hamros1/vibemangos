@@ -2023,7 +2023,7 @@ final class Battlegrounds
 
     package @property bool durable() const
     {
-        return context.battlegroundMapEpoch !is null;
+        return context.cluster.battlegroundMapEpoch !is null;
     }
 
     package void recoverMap(uint map, bool transferred)
@@ -2100,7 +2100,7 @@ final class Battlegrounds
 
     private bool canCheckpoint(uint map)
     {
-        return context.dungeons.hostsDungeon(map) && context.battlegroundMapEpoch(map) && context.canWrite();
+        return context.dungeons.hostsDungeon(map) && context.cluster.battlegroundMapEpoch(map) && context.canWrite();
     }
 
     private bool retireCheckpoint(Battleground copy)
@@ -2158,7 +2158,7 @@ final class Battlegrounds
             }
             if (now < mapRecoveryDue[map])
                 continue;
-            const epoch = context.battlegroundMapEpoch(map);
+            const epoch = context.cluster.battlegroundMapEpoch(map);
             if (!epoch)
                 continue;
             mapRecoveryDue[map] = now + 5.seconds;
@@ -2174,7 +2174,7 @@ final class Battlegrounds
                 live ~= BattlegroundChanged(copy.instance, copy.status, epoch);
         context.services.call!(BattlegroundQueueHost.mapRecovered)(BattlegroundMapRecovered(map, epoch, live),
             (BattlegroundMapRecoveryReply reply) {
-                if (reply.received && context.battlegroundMapEpoch(map) == epoch)
+                if (reply.received && context.cluster.battlegroundMapEpoch(map) == epoch)
                     mapRecoveryDue.remove(map);
             });
     }
@@ -2186,7 +2186,7 @@ final class Battlegrounds
         {
             if (!context.dungeons.hostsDungeon(copy.mapId))
                 return;
-            epoch = context.battlegroundMapEpoch(copy.mapId);
+            epoch = context.cluster.battlegroundMapEpoch(copy.mapId);
         }
         context.services.call!(BattlegroundQueueHost.changed)(BattlegroundChanged(copy.instance, status, epoch));
     }
@@ -3578,7 +3578,7 @@ unittest
     auto context = newCreationContext(db);
     auto now = MonoTime.currTime;
     context.clock = () => now;
-    context.battlegroundMapEpoch = (uint) => 1UL;
+    context.cluster.battlegroundMapEpoch = (uint) => 1UL;
     enum uint mark = 91_509;
     SpellInfo makesMark;
     makesMark.id = mark;
@@ -3623,7 +3623,7 @@ unittest
 
     auto successor = newCreationContext(db);
     successor.clock = () => now;
-    successor.battlegroundMapEpoch = (uint) => 1UL;
+    successor.cluster.battlegroundMapEpoch = (uint) => 1UL;
     successor.dungeons.restoreBattleground(copy.mapId, copy.instance, context.dungeons.snapshotBattleground(copy));
     auto restored = successor.battlegrounds.find(copy.instance);
     assert(restored.members[7].offlineSince != MonoTime.init && 7 in restored.offlineByCrash);
@@ -3647,7 +3647,7 @@ unittest
     auto context = newCreationContext(db);
     auto now = MonoTime.currTime;
     context.clock = () => now;
-    context.battlegroundMapEpoch = (uint map) => map == mapWarsongGulch ? 1UL : 0UL;
+    context.cluster.battlegroundMapEpoch = (uint map) => map == mapWarsongGulch ? 1UL : 0UL;
     auto varian = loggedIn(context, db, 7, "Varian", Position(-8949.95f, -132.49f, 83.53f), characterLevel: 25);
     varian.read();
     auto copy = enterWarsong(context, [&varian], [7], [0]);
@@ -3672,7 +3672,7 @@ unittest
     copy.rewardHonorToTeam(2, 0);
     auto successor = newCreationContext(db);
     successor.clock = () => now;
-    successor.battlegroundMapEpoch = (uint map) => map == mapWarsongGulch ? 2UL : 0UL;
+    successor.cluster.battlegroundMapEpoch = (uint map) => map == mapWarsongGulch ? 2UL : 0UL;
     successor.battlegrounds.recoverMap(mapWarsongGulch, false);
     auto restored = successor.battlegrounds.find(copy.instance);
     assert(restored !is null && restored.members[7].bonusHonor == scored, "the checkpoint's score");

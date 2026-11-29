@@ -256,7 +256,7 @@ private:
     {
         import dmangos.world.objects : HighGuid, highGuidOf;
 
-        if (!targets.unit || highGuidOf(targets.unit) != HighGuid.player || context.sendMindVisionTarget is null
+        if (!targets.unit || highGuidOf(targets.unit) != HighGuid.player || context.cluster.sendMindVisionTarget is null
             || context.playerRelay is null || players.onlinePlayer(targets.unit) !is null
             || map.findObject(targets.unit) !is null || !env.canWrite())
             return false;
@@ -266,7 +266,7 @@ private:
         auto request = MindVisionTarget(player.guid, targets.unit, ids.nextGameplaySequence(), map.id, map.instanceId);
         const node = remote.node;
         mindVisionAsked = PendingMindVision(spell, node, request, env.now() + 2.seconds);
-        if (context.sendMindVisionTarget(node, request))
+        if (context.cluster.sendMindVisionTarget(node, request))
             return true;
         mindVisionAsked = PendingMindVision.init;
         return false;
@@ -534,7 +534,7 @@ private:
         if (context.playerRelay is null || (targets.mask != TargetFlags.self && spell.id != dominionOfSoul)
             || generic.active || channelSpell !is null)
             return 0;
-        if (context.sendAreaDamage !is null && (remoteSpells.namedCreatureRouting(spell) != noEffect
+        if (context.cluster.sendAreaDamage !is null && (remoteSpells.namedCreatureRouting(spell) != noEffect
                 || remoteSpells.namedCreatureChannel(spell) != noEffect))
             return 0;
         auto chosen = singleNamedScriptTarget(spell, true);
@@ -911,7 +911,7 @@ private:
     {
         import dmangos.world.spelldamage : isRemoteLeechChannel;
 
-        if (context.sendAreaDamage is null || !target || map.unit(target) || !isRemoteLeechChannel(*spell))
+        if (context.cluster.sendAreaDamage is null || !target || map.unit(target) || !isRemoteLeechChannel(*spell))
             return null;
         auto copy = cast(Replica) map.findObject(target);
         return copy !is null && (copy.fields.type == TypeId.player || copy.fields.type == TypeId.unit) ? copy : null;
@@ -952,7 +952,7 @@ private:
             foreach (hit; pendingHits)
             {
                 hit.left -= diff;
-                const waiting = hit.left <= 0 && hit.left > -2_000 && context.sendAreaDamage !is null
+                const waiting = hit.left <= 0 && hit.left > -2_000 && context.cluster.sendAreaDamage !is null
                     && isTargetedProcEffect(*hit.spell, hit.effect) && map.findObject(hit.target) is null
                     && !map.unit(hit.target);
                 (hit.left > 0 || waiting ? still : due) ~= hit;
@@ -969,7 +969,7 @@ private:
             PendingHit[] local;
             foreach (hit; due)
             {
-                if (context.sendAreaDamage !is null && isTargetedProcEffect(*hit.spell, hit.effect))
+                if (context.cluster.sendAreaDamage !is null && isTargetedProcEffect(*hit.spell, hit.effect))
                     if (auto copy = cast(Replica) map.findObject(hit.target))
                     {
                         auto remote = RemoteAreaDamage(copy.owner, AreaDamage(caster: player.guid, target: hit.target,
@@ -2998,7 +2998,7 @@ private:
         auto drain = !c.triggered ? remoteLeechTarget(spell, c.targets.unit) : null;
         const namedChannel = c.triggered ? noEffect : remoteSpells.namedCreatureChannel(spell);
         auto recipient = namedChannel == noEffect ? UnitRef.init
-            : scriptTargetNear(spell, remoteSpells.namedCreatureEntries(spell, namedChannel), context.sendAreaDamage !is null);
+            : scriptTargetNear(spell, remoteSpells.namedCreatureEntries(spell, namedChannel), context.cluster.sendAreaDamage !is null);
         const recipientEntry = recipient ? namedCreatureEntry(recipient) : 0;
         const channelExclusions = recipient ? scripting.scriptTargetExclusions(spell.id, recipientEntry) : 0;
         auto remoteChannel = recipient.replica is null ? drain : recipient.replica;
@@ -3083,7 +3083,7 @@ private:
         c.gameObjectOrigin = player.position;
         const namedShape = namedEffect != noEffect ? namedCreatureShape(*spell, namedEffect) : ImplicitTarget.none;
         const namedRange = namedEffect != noEffect ? namedCreatureRadius(*spell, namedEffect, env.clientData) : 0;
-        const routeNamed = context.sendAreaDamage !is null;
+        const routeNamed = context.cluster.sendAreaDamage !is null;
         Position namedCenter;
         bool hasNamedCenter;
         UnitRef[] scripted;
@@ -3119,7 +3119,7 @@ private:
             const a = spell.implicitTargetA[i];
             const objectShape = remoteSpells.namedGameObjectRouting(spell, i);
             ulong[] targets;
-            const remoteArea = !c.castTime && context.sendAreaDamage !is null
+            const remoteArea = !c.castTime && context.cluster.sendAreaDamage !is null
                 && !(c.targets.mask & TargetFlags.sourceLocation) && isHostileAreaEffect(*spell, i);
             const area = spell.effect[i] == SpellEffect.persistentAreaAura ? null
                 : areaTargets(spell, i, c.targets, remoteArea);
@@ -3293,7 +3293,7 @@ private:
                     results ~= TargetResult(target, missOf[target]);
                 }
             }
-            if (context.sendPartyHeal !is null)
+            if (context.cluster.sendPartyHeal !is null)
                 collectPartyHeals(spell, i, remoteHeals);
         }
         // The ammunition (or the thrown weapon) goes once the hits are rolled, as CMaNGOS's `Spell::cast` takes
@@ -3663,7 +3663,7 @@ private:
     {
         import dmangos.world.spelldamage : isTargetedProcEffect;
 
-        if (context.sendAreaDamage is null || target.owner == env.node)
+        if (context.cluster.sendAreaDamage is null || target.owner == env.node)
             return;
         const at = player.position;
         Casting local;
@@ -3746,7 +3746,7 @@ private:
             remote.heal.threatFactor = threatFactor(spell) - remote.heal.threatFlat;
             remote.heal.suppressProcs = c.custom.by !is null;
             remote.heal.sequence = ids.nextGameplaySequence();
-            context.sendPartyHeal(remote.peer, remote.heal);
+            context.cluster.sendPartyHeal(remote.peer, remote.heal);
         }
     }
 
@@ -4593,7 +4593,7 @@ private:
                     continue;
                 consider(SpellJump(guid, other.position), other.session.player.missingHealth);
             }
-            if (group !is null && context.sendPartyHeal !is null)
+            if (group !is null && context.cluster.sendPartyHeal !is null)
                 foreach (object; map.objectsNear(at, spellJumpRadius))
                 {
                     auto replica = cast(Replica) object;
@@ -4645,7 +4645,7 @@ private:
                 foreach (other; map.playersNear(at, spellJumpRadius))
                     if (other.alive && !other.session.transferring && enemyPlayer(other.combatGuid) !is null)
                         consider(other.combatGuid, other.position);
-                if (context.sendAreaDamage !is null)
+                if (context.cluster.sendAreaDamage !is null)
                     foreach (object; map.objectsNear(at, spellJumpRadius))
                     {
                         auto replica = cast(Replica) object;
@@ -5164,12 +5164,12 @@ unittest
     caster.read();
 
     AreaDamage[] requests, replies;
-    origin.sendAreaDamage = (ushort peer, const ref AreaDamage hit) {
+    origin.cluster.sendAreaDamage = (ushort peer, const ref AreaDamage hit) {
         assert(peer == 2 && !hit.reply);
         requests ~= cast(AreaDamage) hit;
         return true;
     };
-    owner.sendAreaDamage = (ushort peer, const ref AreaDamage result) {
+    owner.cluster.sendAreaDamage = (ushort peer, const ref AreaDamage result) {
         assert(peer == 1 && result.reply);
         replies ~= cast(AreaDamage) result;
         return true;
@@ -5339,12 +5339,12 @@ unittest
         caster.read();
 
         AreaDamage[] requests, replies;
-        origin.sendAreaDamage = (ushort peer, const ref AreaDamage hit) {
+        origin.cluster.sendAreaDamage = (ushort peer, const ref AreaDamage hit) {
             assert(peer == 2 && !hit.reply);
             requests ~= roundTrip(hit);
             return true;
         };
-        owner.sendAreaDamage = (ushort peer, const ref AreaDamage hit) {
+        owner.cluster.sendAreaDamage = (ushort peer, const ref AreaDamage hit) {
             assert(peer == 1 && hit.reply);
             replies ~= roundTrip(hit);
             return true;
@@ -5530,12 +5530,12 @@ unittest
         caster.read();
 
         PartyHeal[] requests, replies;
-        origin.sendPartyHeal = (ushort peer, const ref PartyHeal heal) {
+        origin.cluster.sendPartyHeal = (ushort peer, const ref PartyHeal heal) {
             assert(peer == 2 && !heal.landed);
             requests ~= roundTrip(heal);
             return true;
         };
-        owner.sendPartyHeal = (ushort peer, const ref PartyHeal heal) {
+        owner.cluster.sendPartyHeal = (ushort peer, const ref PartyHeal heal) {
             assert(peer == 1 && heal.landed);
             replies ~= roundTrip(heal);
             return true;
@@ -5723,8 +5723,8 @@ unittest
     origin.map(0).replicaCreated(2, cellKeyAt(mob.position.x, mob.position.y), mob.guid, encodeState(mob, 0));
 
     PartyHeal[] heals, receipts;
-    origin.sendPartyHeal = (ushort peer, const ref PartyHeal value) { heals ~= value; return peer == 2; };
-    owner.sendPartyHeal = (ushort peer, const ref PartyHeal value) { receipts ~= value; return peer == 1; };
+    origin.cluster.sendPartyHeal = (ushort peer, const ref PartyHeal value) { heals ~= value; return peer == 2; };
+    owner.cluster.sendPartyHeal = (ushort peer, const ref PartyHeal value) { receipts ~= value; return peer == 1; };
     ByteWriter castPrayer;
     castPrayer.put(prayer);
     castPrayer.put(cast(ushort) TargetFlags.unit);
@@ -5754,22 +5754,22 @@ unittest
 
     origin.groups.of(7).removeMember(8, RemoveMethod.leave);
     owner.groups.of(7).removeMember(8, RemoveMethod.leave);
-    owner.sendQuestLootCheck = (ushort peer, const ref imported!"dmangos.cluster.protocol".QuestLootCheck check) => peer == 1;
+    owner.cluster.sendQuestLootCheck = (ushort peer, const ref imported!"dmangos.cluster.protocol".QuestLootCheck check) => peer == 1;
     AreaDamage[] hits, replies, counterattacks;
     KillShare[] shares;
-    origin.sendAreaDamage = (ushort peer, const ref AreaDamage value) {
+    origin.cluster.sendAreaDamage = (ushort peer, const ref AreaDamage value) {
         if (!value.reply)
             hits ~= cast(AreaDamage) value;
         return peer == 2;
     };
-    owner.sendAreaDamage = (ushort peer, const ref AreaDamage value) {
+    owner.cluster.sendAreaDamage = (ushort peer, const ref AreaDamage value) {
         if (value.reply)
             replies ~= cast(AreaDamage) value;
         else
             counterattacks ~= cast(AreaDamage) value;
         return peer == 1;
     };
-    owner.killShareElsewhere = (ushort node, const ref KillShare share) { assert(node == 1); shares ~= share; };
+    owner.cluster.killShareElsewhere = (ushort node, const ref KillShare share) { assert(node == 1); shares ~= share; };
     caster.session.inWorld.addAura(makeAura(echo in origin.data.spells.spells, 7, 20, -1, true, [0, 0, 0]));
     bool added;
     mob.receiveAura(makeAura(retaliation in owner.data.spells.spells, mob.guid, 20, -1, true, [0, 0, 0]),
@@ -5841,7 +5841,7 @@ unittest
     auto origin = newCreationContext(db), owner = newCreationContext(db);
     origin.nodeId = 1;
     owner.nodeId = 2;
-    owner.ownsCell = (uint, ulong) => false;
+    owner.cluster.ownsCell = (uint, ulong) => false;
     auto now = MonoTime.currTime;
     origin.clock = owner.clock = () => now;
     enum uint heal = 55005, healerAura = 55006, reduced = 55007, cost = 12;
@@ -5901,12 +5901,12 @@ unittest
     caster.read();
 
     PartyHeal[] requests, replies;
-    origin.sendPartyHeal = (ushort peer, const ref PartyHeal message) {
+    origin.cluster.sendPartyHeal = (ushort peer, const ref PartyHeal message) {
         assert(peer == 2 && !message.landed);
         requests ~= message;
         return true;
     };
-    owner.sendPartyHeal = (ushort peer, const ref PartyHeal message) {
+    owner.cluster.sendPartyHeal = (ushort peer, const ref PartyHeal message) {
         assert(peer == 1 && message.landed);
         replies ~= message;
         return true;
@@ -8083,7 +8083,7 @@ unittest
 
     auto db = newDatabase();
     auto context = newCreationContext(db, (ref WorldConfig c) { c.cluster.nodeId = 1; });
-    context.ownsCell = (uint, ulong) => true;
+    context.cluster.ownsCell = (uint, ulong) => true;
     context.client.spellDurations = typeof(context.client.spellDurations).parse(buildDbc(spellDurationFormat,
         [[1u, 60_000, 0, 60_000]]), "SpellDuration.dbc");
     enum uint blanket = 91_505, picnic = 91_506;

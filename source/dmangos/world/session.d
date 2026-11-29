@@ -426,7 +426,7 @@ final class WorldSession : NetSession, ReusesOutput, BoundedOutput, Kickable
     /// Prepares the replacement world. Gameplay resumes with the existing client's worldport acknowledgement.
     package bool beginGatewayRecovery(uint guid, uint clientBuild)
     {
-        if (!guid || context.ownsCell is null)
+        if (!guid || context.cluster.ownsCell is null)
             return false;
         build = clientBuild;
         gatewayCharacter = guid;
@@ -487,8 +487,8 @@ final class WorldSession : NetSession, ReusesOutput, BoundedOutput, Kickable
     {
         import dmangos.world.grid : cellKeyAt;
 
-        return context.canWrite() && context.ownsCell !is null
-            && context.ownsCell(saved.map, cellKeyAt(saved.position.x, saved.position.y))
+        return context.canWrite() && context.cluster.ownsCell !is null
+            && context.cluster.ownsCell(saved.map, cellKeyAt(saved.position.x, saved.position.y))
             && context.onlinePlayer(context.playerGuid(saved.guid)) is null
             && context.battlegrounds.mapReady(saved.map);
     }
@@ -1005,10 +1005,10 @@ unittest
     assert(refused[0].opcode == Opcode.SMSG_CHARACTER_LOGIN_FAILED);
     assert(refused[0].body_ == [ubyte(CharacterLoginFailure.CHAR_LOGIN_NO_CHARACTER)]);
     // A cluster node whose database takes none of its writes lets no one into the world.
-    context.writesStalled = () => true;
+    context.cluster.writesStalled = () => true;
     client.write(Opcode.CMSG_PLAYER_LOGIN, ClientPlayerLogin(1));
     assert(client.read()[0].body_ == [ubyte(CharacterLoginFailure.CHAR_LOGIN_FAILED)]);
-    context.writesStalled = null;
+    context.cluster.writesStalled = null;
 
     // Opcodes without a handler, or not handled on the character screen, are ignored once authenticated.
     client.write(Opcode.CMSG_NAME_QUERY, [1, 0, 0, 0, 0, 0, 0, 0]);
@@ -1136,8 +1136,8 @@ unittest
     auto context = newContext(db);
     uint[] claimed, released;
     ulong lastSerial;
-    context.claimSession = (uint account, ulong serial, bool) { claimed ~= account; lastSerial = serial; };
-    context.releaseSession = (uint account, ulong serial) { released ~= account; };
+    context.cluster.claimSession = (uint account, ulong serial, bool) { claimed ~= account; lastSerial = serial; };
+    context.cluster.releaseSession = (uint account, ulong serial) { released ~= account; };
 
     auto client = TestClient(new WorldSession(context, "127.0.0.1"), testKey);
     CharacterData c;
@@ -1182,7 +1182,7 @@ unittest
     auto relay = new TestPlayerRelay(home, owner);
     uint[] released;
     bool ownerHadIt;
-    home.releaseSession = (uint account, ulong) {
+    home.cluster.releaseSession = (uint account, ulong) {
         ownerHadIt = owner.onlinePlayer(makeGuid(HighGuid.player, 7)) !is null;
         released ~= account;
     };
@@ -1248,7 +1248,7 @@ unittest
     home.nodeId = 1;
     owner.nodeId = 2;
     // Everything belongs to node 2: a player simulated on node 1 moves there.
-    home.regionOwnerAround = owner.regionOwnerAround = (uint, Position, float) => ushort(2);
+    home.cluster.regionOwnerAround = owner.cluster.regionOwnerAround = (uint, Position, float) => ushort(2);
 
     CharacterData c;
     c.guid = 7;
@@ -1446,7 +1446,7 @@ unittest
     // Node 2 owns the ground at first; then node 3; then node 1, the home.
     ushort groundOwner = 2;
     foreach (node; nodes)
-        node.regionOwnerAround = (uint, Position, float) => groundOwner;
+        node.cluster.regionOwnerAround = (uint, Position, float) => groundOwner;
     auto now = MonoTime.currTime;
     foreach (node; nodes)
         node.clock = () => now;
@@ -1504,7 +1504,7 @@ unittest
     ushort sentTo;
     ulong sentGuid;
     WhisperFrom sentFrom;
-    context.whisperRemote = (ushort node, ulong guid, WhisperFrom from, string text) {
+    context.cluster.whisperRemote = (ushort node, ulong guid, WhisperFrom from, string text) {
         sentTo = node;
         sentGuid = guid;
         sentFrom = from;
@@ -1628,7 +1628,7 @@ unittest
     foreach (id, node; nodes)
     {
         node.playerRelay = new Relay(mesh, id);
-        node.regionOwnerAround = (uint, Position, float) => ushort(1); // node 1's ground throughout
+        node.cluster.regionOwnerAround = (uint, Position, float) => ushort(1); // node 1's ground throughout
     }
     auto now = MonoTime.currTime;
     foreach (node; nodes)
@@ -1747,7 +1747,7 @@ unittest
     foreach (id, node; nodes)
     {
         node.playerRelay = new Relay(mesh, id);
-        node.regionOwnerAround = (uint, Position, float) => ushort(1); // node 1's ground throughout
+        node.cluster.regionOwnerAround = (uint, Position, float) => ushort(1); // node 1's ground throughout
     }
     auto now = MonoTime.currTime;
     foreach (node; nodes)
@@ -1837,7 +1837,7 @@ unittest
     {
         auto replacement = newCreationContext(db);
         replacement.playerRelay = new Gateway;
-        replacement.ownsCell = (uint, ulong) => true;
+        replacement.cluster.ownsCell = (uint, ulong) => true;
         auto session = new WorldSession(replacement, db.accounts["ANDUIN"], 4);
         session.gatewayHome = SimulationOwner(4, 1);
         assert(session.beginGatewayRecovery(7, 5875));

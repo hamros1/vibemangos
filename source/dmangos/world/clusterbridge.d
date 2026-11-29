@@ -79,8 +79,8 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
     {
         this.node = node;
         this.context = context;
-        context.gatewayReachable = (ushort home) => linkedOwner(home).node != 0;
-        context.announcePresence = &announcePresence;
+        context.cluster.gatewayReachable = (ushort home) => linkedOwner(home).node != 0;
+        context.cluster.announcePresence = &announcePresence;
     }
 
     /// Sends what each map's players became near and left since the last tick, and once a second what changed of them.

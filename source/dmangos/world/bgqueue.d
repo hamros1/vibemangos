@@ -1224,8 +1224,8 @@ struct BattlegroundQueueHost
         auto copy = r.instance in queue.running;
         if (copy is null || r.status > BattlegroundStatus.waitLeave)
             return;
-        if (context !is null && context.battlegroundMapEpoch !is null)
-            if (!r.mapEpoch || context.battlegroundMapEpoch(battlegroundMaps[copy.type]) != r.mapEpoch)
+        if (context !is null && context.cluster.battlegroundMapEpoch !is null)
+            if (!r.mapEpoch || context.cluster.battlegroundMapEpoch(battlegroundMaps[copy.type]) != r.mapEpoch)
                 return;
         queue.changed(r.instance, cast(BattlegroundStatus) r.status, r.mapEpoch);
         queue.durable.save(true, &queue.saveState);
@@ -1234,8 +1234,8 @@ struct BattlegroundQueueHost
     @Call BattlegroundMapRecoveryReply mapRecovered(const ref BattlegroundMapRecovered r)
     {
         const type = battlegroundOfMap(r.map);
-        if (!type || context is null || context.battlegroundMapEpoch is null
-            || !r.epoch || context.battlegroundMapEpoch(r.map) != r.epoch || !context.canWrite())
+        if (!type || context is null || context.cluster.battlegroundMapEpoch is null
+            || !r.epoch || context.cluster.battlegroundMapEpoch(r.map) != r.epoch || !context.canWrite())
             return BattlegroundMapRecoveryReply(false);
         if (queue.reconcileMap(type, r.epoch, r.live))
             queue.durable.save(true, &queue.saveState);
@@ -1533,8 +1533,8 @@ unittest
     auto previous = newCreationContext(db, &clustered), replacement = newCreationContext(db, &clustered);
     previous.nodeId = 1;
     replacement.nodeId = 2;
-    previous.regionOwnerAround = (uint, Position, float) => ushort(1);
-    replacement.regionOwnerAround = (uint, Position, float) => ushort(2);
+    previous.cluster.regionOwnerAround = (uint, Position, float) => ushort(1);
+    replacement.cluster.regionOwnerAround = (uint, Position, float) => ushort(2);
     auto now = MonoTime.currTime;
     auto later = now;
     previous.clock = () => now;
@@ -1583,7 +1583,7 @@ unittest
     Sent[] sent;
     auto world = newCreationContext(newDatabase());
     ulong epoch = 10;
-    world.battlegroundMapEpoch = (uint map) => map == battlegroundMaps[BattlegroundType.warsongGulch] ? epoch : 0UL;
+    world.cluster.battlegroundMapEpoch = (uint map) => map == battlegroundMaps[BattlegroundType.warsongGulch] ? epoch : 0UL;
     auto original = testQueue(now, sent);
     auto host = BattlegroundQueueHost(original, null, true, world);
     enum type = BattlegroundType.warsongGulch;

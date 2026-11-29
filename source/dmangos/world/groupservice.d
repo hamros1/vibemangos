@@ -707,7 +707,7 @@ unittest
         auto db = newDatabase();
         auto former = newCreationContext(db, (ref WorldConfig c) { c.cluster.nodeId = 1; });
         former.nodeId = 1;
-        former.regionOwnerAround = (uint, Position, float) => former.nodeId;
+        former.cluster.regionOwnerAround = (uint, Position, float) => former.nodeId;
         const players = [PresenceEntry(7, "Anduin", 7, 1, 1, 20, 0, 12, 0, 0, ""),
             PresenceEntry(8, "Jaina", 8, 1, 8, 20, 0, 12, 0, 0, ""),
             PresenceEntry(9, "Lina", 9, 1, 8, 20, 0, 12, 0, 0, ""),
@@ -717,7 +717,7 @@ unittest
         auto original = former.groupService;
         original.startCoordinator(false);
         ulong[] prompted;
-        former.deliverRemote = (ushort node, ulong player, ushort opcode, const(ubyte)[]) {
+        former.cluster.deliverRemote = (ushort node, ulong player, ushort opcode, const(ubyte)[]) {
             if (opcode == Opcode.SMSG_GROUP_INVITE)
             {
                 assert(db.loadServiceCheckpoint(ServiceKind.groupQueue, former.config.realmId).revision > 0);
@@ -740,14 +740,14 @@ unittest
 
         auto successor = newCreationContext(db, (ref WorldConfig c) { c.cluster.nodeId = 2; });
         successor.nodeId = 2;
-        successor.regionOwnerAround = (uint, Position, float) => successor.nodeId;
+        successor.cluster.regionOwnerAround = (uint, Position, float) => successor.nodeId;
         successor.presence(3, true, players[0 .. 4], null);
         auto current = successor.groupService;
         current.startCoordinator(true);
         assert(current.meetingStones.player(10).area == deadmines && current.meetingStones.offline[0].guid == 11);
         assert(successor.groups.invitationOf(9) !is null);
         ushort[] packets;
-        successor.deliverRemote = (ushort node, ulong player, ushort opcode, const(ubyte)[]) { packets ~= opcode; };
+        successor.cluster.deliverRemote = (ushort node, ulong player, ushort opcode, const(ubyte)[]) { packets ~= opcode; };
         if (!created)
             current.run(GroupCommand(8, "Jaina", 1, false, GroupOp.accept), 3);
         current.run(GroupCommand(9, "Lina", 1, false, GroupOp.accept), 3);
@@ -779,7 +779,7 @@ unittest
     coordinator.nodeId = 1;
     struct Sent { ushort node; ulong guid; ushort opcode; }
     Sent[] sent;
-    coordinator.deliverRemote = (ushort node, ulong guid, ushort opcode, const(ubyte)[]) {
+    coordinator.cluster.deliverRemote = (ushort node, ulong guid, ushort opcode, const(ubyte)[]) {
         sent ~= Sent(node, guid, opcode);
     };
     GroupState[] states;
@@ -804,7 +804,7 @@ unittest
     auto node2 = newCreationContext(db2);
     node2.nodeId = 2;
     Sent[] fromNode2;
-    node2.deliverRemote = (ushort node, ulong guid, ushort opcode, const(ubyte)[]) {
+    node2.cluster.deliverRemote = (ushort node, ulong guid, ushort opcode, const(ubyte)[]) {
         fromNode2 ~= Sent(node, guid, opcode);
     };
     node2.groups.clear();
@@ -847,7 +847,7 @@ unittest
     coordinator.nodeId = 1;
     struct Sent { ulong guid; ushort opcode; }
     Sent[] sent;
-    coordinator.deliverRemote = (ushort node, ulong guid, ushort opcode, const(ubyte)[]) {
+    coordinator.cluster.deliverRemote = (ushort node, ulong guid, ushort opcode, const(ubyte)[]) {
         sent ~= Sent(guid, opcode);
     };
     enum uint deadmines = 1581;

@@ -842,7 +842,7 @@ unittest
         to.replicator = wire;
         to.peerInterest(1, [cellKeyAt(fell.x, fell.y)], null);
 
-        oldOwner.regionOwnerAround = (uint, Position, float) => newOwner.nodeId;
+        oldOwner.cluster.regionOwnerAround = (uint, Position, float) => newOwner.nodeId;
         client.session.update(1.seconds);
         assert(relay.remote !is null && from.isReplica(body) == released);
         auto player = relay.remote.character;

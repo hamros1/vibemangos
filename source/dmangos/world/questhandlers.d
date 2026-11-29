@@ -1891,22 +1891,22 @@ unittest
     auto groupState = Groups.stateOf(context.groups.of(me.guid));
     destination.groups.mirror(groupState);
     auto relay = new TestPlayerRelay(context, destination);
-    context.regionOwnerAround = (uint, Position, float) => destination.nodeId;
+    context.cluster.regionOwnerAround = (uint, Position, float) => destination.nodeId;
     jaina.session.update(5.seconds);
     assert(relay.remote !is null);
     context.presence(2, true, [PresenceEntry(guid: 8)], null);
     destination.presence(1, true, [PresenceEntry(guid: 7), PresenceEntry(guid: 9)], null);
-    context.sendPartyQuest = (ushort node, const ref PartyQuest m) {
+    context.cluster.sendPartyQuest = (ushort node, const ref PartyQuest m) {
         assert(node == 2);
         destination.groupRelay.receivePartyQuest(m);
         return true;
     };
-    destination.sendPartyQuest = (ushort node, const ref PartyQuest m) {
+    destination.cluster.sendPartyQuest = (ushort node, const ref PartyQuest m) {
         assert(node == 1);
         context.groupRelay.receivePartyQuest(m);
         return true;
     };
-    destination.deliverRemote = (ushort node, ulong guid, ushort op, const(ubyte)[] body_) {
+    destination.cluster.deliverRemote = (ushort node, ulong guid, ushort op, const(ubyte)[] body_) {
         assert(node == 1);
         context.deliverTo(guid, cast(Opcode) op, body_);
     };

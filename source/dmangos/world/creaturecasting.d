@@ -671,7 +671,7 @@ mixin template CreatureCasting()
             return refuse(SpellCastResult.badTargets);
         const selectsTargets = namedObject || channelEffect != noEffect || (namedEffect != noEffect
             && (namedCreatureShape(*spell, namedEffect) != ImplicitTarget.unitScriptNearCaster
-                || (context !is null && context.sendAreaDamage !is null)));
+                || (context !is null && context.cluster.sendAreaDamage !is null)));
         if (selectsTargets && !selectedChannelTarget)
             target = me.guid; // the spell selects its targets at completion
         else if (target == 0)
@@ -947,7 +947,7 @@ mixin template CreatureCasting()
             return visible;
         if (auto map = world_)
             if (auto context = lore)
-                if (context.sendAreaDamage !is null)
+                if (context.cluster.sendAreaDamage !is null)
                     if (auto copy = cast(Replica) map.findObject(guid))
                         if (copy.fields.type == TypeId.unit || copy.fields.type == TypeId.player)
                             return UnitRef.observed(copy, map);
@@ -1203,7 +1203,7 @@ mixin template CreatureCasting()
             }
             else
                 channelTarget = nearestNamedCreature(world_, me.position, namedCreatureRange(*spell, lore.clientData),
-                    context.remoteSpells.namedCreatureEntries(spell, channelEffect), me.guid, context.sendAreaDamage !is null);
+                    context.remoteSpells.namedCreatureEntries(spell, channelEffect), me.guid, context.cluster.sendAreaDamage !is null);
             if (!channelTarget || !beginCreatureChannel(spell, channelTarget, true))
                 return;
             const entry = namedCreatureEntry(channelTarget);
@@ -1258,7 +1258,7 @@ mixin template CreatureCasting()
         bool hasObjectDestination;
         const namedShape = namedEffect != noEffect ? namedCreatureShape(*spell, namedEffect) : ImplicitTarget.none;
         const namedRange = namedEffect != noEffect ? namedCreatureRadius(*spell, namedEffect, lore.clientData) : 0;
-        const routeNamed = context !is null && context.sendAreaDamage !is null;
+        const routeNamed = context !is null && context.cluster.sendAreaDamage !is null;
         const namedArea = namedShape != ImplicitTarget.none && namedShape != ImplicitTarget.unitScriptNearCaster;
         auto namedCenter = me.position;
         bool hasNamedCenter;
@@ -1547,7 +1547,7 @@ mixin template CreatureCasting()
 
         auto context = lore;
         auto map = world_;
-        if (context is null || map is null || context.sendAreaDamage is null)
+        if (context is null || map is null || context.cluster.sendAreaDamage is null)
             return false;
         bool sent;
         foreach (i; 0 .. spell.effect.length)
@@ -2161,7 +2161,7 @@ mixin template CreatureCasting()
                 continue;
             consider(world_.unitOf(other), other.values);
         }
-        if (count && context.sendAreaDamage !is null)
+        if (count && context.cluster.sendAreaDamage !is null)
             if (auto map = world_)
                 foreach (object; map.objectsNear(me.position, radius))
                     if (auto copy = cast(Replica) object)

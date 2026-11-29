@@ -176,7 +176,7 @@ unittest
     raid.members[1].subGroup = 1;
     owner.context.groups.mirror(raid);
     size_t renewals;
-    source.context.sendPartyAreaAura = (ushort peer, const ref PartyAreaAura renewal) {
+    source.context.cluster.sendPartyAreaAura = (ushort peer, const ref PartyAreaAura renewal) {
         assert(peer == 2 && renewal.spell == devotion && renewal.target == 8);
         ++renewals;
         owner.context.remoteSpells.partyAreaAuraArrived(1, renewal);
@@ -394,8 +394,8 @@ unittest
             owner.context.remoteSpells.areaDamageArrived(sender, hit);
             return true;
         }
-        source.context.sendAreaDamage = (ushort peer, const ref AreaDamage hit) => dispatch(1, peer, hit);
-        successor.context.sendAreaDamage = (ushort peer, const ref AreaDamage hit) => dispatch(3, peer, hit);
+        source.context.cluster.sendAreaDamage = (ushort peer, const ref AreaDamage hit) => dispatch(1, peer, hit);
+        successor.context.cluster.sendAreaDamage = (ushort peer, const ref AreaDamage hit) => dispatch(3, peer, hit);
         const health = target.session.inWorld.unit.health;
         assert(caster.ai.castSpell(source.context.data.spells.spell(15735), player.guid, 0) && caster.ai.castingNow);
         caster.tick(from, 1000);
@@ -566,9 +566,9 @@ unittest
     const targetCell = cellKeyAt(2803.14f, -3759.45f);
     const fence = cellCoordinate(2803.14f);
     auto ownerOf = (uint, Position at, float) => cellCoordinate(at.x) >= fence ? ushort(2) : ushort(1);
-    source.ownsCell = (uint, ulong key) => cast(int)(key >> 32) < fence;
-    owner.ownsCell = (uint, ulong key) => cast(int)(key >> 32) >= fence;
-    source.regionOwnerAround = owner.regionOwnerAround = ownerOf;
+    source.cluster.ownsCell = (uint, ulong key) => cast(int)(key >> 32) < fence;
+    owner.cluster.ownsCell = (uint, ulong key) => cast(int)(key >> 32) >= fence;
+    source.cluster.regionOwnerAround = owner.cluster.regionOwnerAround = ownerOf;
     auto from = source.map(0), to = owner.map(0);
     to.loadCell(targetCell);
     const focusGuid = makeGuid(HighGuid.gameObject, 177668, 45697);
@@ -646,9 +646,9 @@ unittest
     assert(rows.length && rows[0].entry == entry && rows[0].map == zoneMap);
     const at = Position(rows[0].x, rows[0].y, rows[0].z, rows[0].orientation);
     const cell = cellKeyAt(at.x, at.y);
-    source.context.ownsCell = (uint, ulong key) => key != cell;
-    owner.context.ownsCell = (uint, ulong key) => key == cell;
-    source.context.regionOwnerAround = owner.context.regionOwnerAround =
+    source.context.cluster.ownsCell = (uint, ulong key) => key != cell;
+    owner.context.cluster.ownsCell = (uint, ulong key) => key == cell;
+    source.context.cluster.regionOwnerAround = owner.context.cluster.regionOwnerAround =
         (uint, Position pos, float) => cellKeyAt(pos.x, pos.y) == cell ? ushort(2) : ushort(1);
     auto from = source.context.map(zoneMap), to = owner.context.map(zoneMap);
     const guid = makeGuid(HighGuid.gameObject, entry, spawn);
@@ -713,11 +713,11 @@ unittest
     const home = cellKeyAt(rows[0].x, rows[0].y), cell = cellKeyAt(at.x, at.y);
     assert(home != cell);
     ushort destination = 2;
-    source.context.regionOwnerAround = owner.context.regionOwnerAround =
+    source.context.cluster.regionOwnerAround = owner.context.cluster.regionOwnerAround =
         (uint, Position pos, float) => cellKeyAt(pos.x, pos.y) == cell ? destination : ushort(1);
-    source.context.ownsCell = (uint, ulong key) => key != cell;
-    owner.context.ownsCell = (uint, ulong key) => destination == 2 && key == cell;
-    next.context.ownsCell = (uint, ulong key) => destination == 3 && key == cell;
+    source.context.cluster.ownsCell = (uint, ulong key) => key != cell;
+    owner.context.cluster.ownsCell = (uint, ulong key) => destination == 2 && key == cell;
+    next.context.cluster.ownsCell = (uint, ulong key) => destination == 3 && key == cell;
     auto from = source.context.map(kalimdor);
     from.loadCell(home);
     const speaker = makeGuid(HighGuid.unit, demitrian, spawn);
@@ -868,7 +868,7 @@ unittest
     auto cultist = source.context.summonCreature(from, 16230, here, TempSpawnType.manual, 0, 0);
     from.replicaCreated(2, targetCell, shard.guid, encodeState(shard, 0));
     uint applications, renewals, interruptions;
-    source.context.sendAreaDamage = (ushort peer, const ref AreaDamage effect) {
+    source.context.cluster.sendAreaDamage = (ushort peer, const ref AreaDamage effect) {
         assert(peer == 2 && effect.target == shard.guid && effect.channelled && effect.namedCreature);
         if (!effect.channelUpdate)
             ++applications;
@@ -1088,13 +1088,13 @@ unittest
 
     MindVisionTarget request;
     uint queries;
-    source.context.sendMindVisionTarget = (ushort peer, const ref MindVisionTarget message) {
+    source.context.cluster.sendMindVisionTarget = (ushort peer, const ref MindVisionTarget message) {
         assert(peer == 2 && message.target == 8 && !message.reply && !message.state.length);
         request = MindVisionTarget(message.caster, message.target, message.sequence, message.map, message.instance);
         ++queries;
         return true;
     };
-    owner.context.sendMindVisionTarget = (ushort peer, const ref MindVisionTarget message) {
+    owner.context.cluster.sendMindVisionTarget = (ushort peer, const ref MindVisionTarget message) {
         assert(peer == 1 && message.reply && message.state.length);
         source.context.remoteSpells.mindVisionTargetArrived(3, message); // another peer cannot answer it
         source.context.remoteSpells.mindVisionTargetArrived(2, message);
@@ -1172,7 +1172,7 @@ unittest
     assert(caster.ownTotems().length == 1);
     auto totem = caster.ownTotems()[0];
     uint pulses;
-    source.context.sendTotemWeaponEnchant = (ushort peer, const ref TotemWeaponEnchant pulse) {
+    source.context.cluster.sendTotemWeaponEnchant = (ushort peer, const ref TotemWeaponEnchant pulse) {
         assert(peer == 2 && pulse.totem == totem.guid && pulse.controller == 7 && pulse.target == 8);
         ++pulses;
         to.replicaCreated(1, cellKeyAt(totem.position.x, totem.position.y), totem.guid, encodeState(totem, 0));
@@ -1345,7 +1345,7 @@ unittest
         map.replicaCreated(home.context.nodeId, cellKeyAt(at.x, at.y), guid, encodePlayerState(player, 0));
         caster.ai.setScript(null, source.context.data.eventAi);
         caster.ai.bind(map);
-        source.context.sendAreaDamage = (ushort, const ref AreaDamage) {
+        source.context.cluster.sendAreaDamage = (ushort, const ref AreaDamage) {
             assert(false, "the missile must resolve at the player's new authority");
         };
 
@@ -1360,7 +1360,7 @@ unittest
             source.context.update(source.now); // at impact time neither the player nor its replica is here
             source.now += arrivalDelay;
         }
-        home.context.regionOwnerAround = (uint, Position, float) => source.context.nodeId;
+        home.context.cluster.regionOwnerAround = (uint, Position, float) => source.context.nodeId;
         client.session.update(1.seconds);
         assert(!home.context.map(0).unit(guid) && map.unit(guid).health == health);
         source.now += 300.msecs;
@@ -1453,13 +1453,13 @@ unittest
                 const view = encodeState(receiver, 0);
                 from.replicaCreated(3, home, guid, view);
                 formerOwner.map(0).replicaCreated(2, home, guid, view);
-                formerOwner.sendAreaDamage = (ushort peer, const ref AreaDamage reply) {
+                formerOwner.cluster.sendAreaDamage = (ushort peer, const ref AreaDamage reply) {
                     assert(peer == 1 && reply.reply && reply.redirectOwner == 2);
                     source.context.remoteSpells.areaDamageArrived(3, reply);
                     return true;
                 };
             }
-            source.context.sendAreaDamage = (ushort peer, const ref AreaDamage hit) {
+            source.context.cluster.sendAreaDamage = (ushort peer, const ref AreaDamage hit) {
                 assert(hit.playerProjectile && hit.target == guid);
                 if (peer == 3 && formerOwner !is null)
                     formerOwner.remoteSpells.areaDamageArrived(1, hit);
@@ -1556,7 +1556,7 @@ unittest
 
         uint applications, interruptions;
         WorldContext[ushort] targets = [cast(ushort) 2: owner.context, cast(ushort) 3: successor.context];
-        source.context.sendAreaDamage = (ushort peer, const ref AreaDamage request) {
+        source.context.cluster.sendAreaDamage = (ushort peer, const ref AreaDamage request) {
             assert(request.namedCreature && request.channelled && request.target == target.guid);
             if (request.channelUpdate)
             {
@@ -1634,7 +1634,7 @@ unittest
         nextWire.owner = 2;
         nextWire.peers[3] = destination;
         to.replicator = nextWire;
-        owner.context.sendAreaDamage = (ushort peer, const ref AreaDamage request) {
+        owner.context.cluster.sendAreaDamage = (ushort peer, const ref AreaDamage request) {
             assert(peer == 3 && request.channelUpdate && request.channelToken == token && request.auraMs == 0);
             ++interruptions;
             successor.context.remoteSpells.areaDamageArrived(2, request);
@@ -1726,7 +1726,7 @@ unittest
         const oldFaction = boss.values.get!UNIT_FIELD_FACTIONTEMPLATE;
         AreaDamage delivered;
         uint completions;
-        source.context.sendAreaDamage = (ushort peer, const ref AreaDamage message) {
+        source.context.cluster.sendAreaDamage = (ushort peer, const ref AreaDamage message) {
             auto world = peer == owner.context.nodeId ? owner.context : successor.context;
             world.map(0).replicaCreated(1, casterCell, player.guid, encodePlayerState(player, 0));
             if (message.channelUpdate && message.auraMs == AreaDamage.completedChannel)
@@ -1767,7 +1767,7 @@ unittest
             assert(hero.session.inWorld.actAtReplica(nearby.guid, ArrivalAction.init));
             assert(relay.remote.character.values.get!UNIT_CHANNEL_SPELL == boon
                 && relay.remote.character.values.get!UNIT_FIELD_CHANNEL_OBJECT == boss.guid);
-            successor.context.sendAreaDamage = (ushort peer, const ref AreaDamage message) {
+            successor.context.cluster.sendAreaDamage = (ushort peer, const ref AreaDamage message) {
                 assert(peer == 3 && message.auraMs == AreaDamage.completedChannel);
                 to.replicaCreated(2, casterCell, player.guid, encodePlayerState(relay.remote.character, 0));
                 owner.context.remoteSpells.areaDamageArrived(2, message);
@@ -1875,7 +1875,7 @@ unittest
 
             const later = owner.context.clock() + 11.seconds;
             owner.context.clock = () => later;
-            owner.context.regionOwnerAround = (uint, Position, float) => ushort(1);
+            owner.context.cluster.regionOwnerAround = (uint, Position, float) => ushort(1);
             assert(!moved.inCombat && moved.migrationTarget() == 0,
                 "ordinary balancing waits for creature control to end");
 
@@ -2060,7 +2060,7 @@ unittest
         uint sent;
         import dmangos.world.spellcast : SpellMissInfo;
         SpellMissInfo rejected;
-        source.context.sendAreaDamage = (ushort peer, const ref AreaDamage effect) {
+        source.context.cluster.sendAreaDamage = (ushort peer, const ref AreaDamage effect) {
             assert(peer == 2 && effect.target == creature.guid && effect.channelled && effect.namedCreature);
             ++sent;
             to.replicaCreated(1, casterCell, hero.player.guid, encodePlayerState(hero.player, 0));
@@ -2069,7 +2069,7 @@ unittest
             owner.context.remoteSpells.areaDamageArrived(1, effect);
             return true;
         };
-        owner.context.sendAreaDamage = (ushort peer, const ref AreaDamage response) {
+        owner.context.cluster.sendAreaDamage = (ushort peer, const ref AreaDamage response) {
             assert(peer == 1 && response.reply);
             rejected = cast(SpellMissInfo) response.miss;
             source.context.remoteSpells.areaDamageArrived(2, response);
