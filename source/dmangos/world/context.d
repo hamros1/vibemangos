@@ -812,6 +812,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
         guilds = new Guilds;
         guilds.load(database.loadGuilds());
         scripts_ = ScriptRuntime.of!scriptModules();
+        scriptLookup = new imported!"dmangos.world.scriptlookup".ScriptLookup(this, scripts_);
         reportScripts();
         signalSequence = ulong(startUnixTime) << 20; // above what an earlier run of this node sent
         dungeons.loadInstances();
@@ -2657,42 +2658,13 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
         return scripts;
     }
 
-    /// The script of spell `id` (`spell_scripts`); no handle if none serves it. One per spell.
-    ScriptHandle spellScript(uint id)
-    {
-        // Where `spell_scripts` names none, a script serving the spell by id (what CMaNGOS's core scripts by id).
-        if (id in data.spellScriptNames)
-            return statelessScript(ScriptKind.spell, id, data.spellScriptNames, spellScripts);
-        return statelessScript(ScriptKind.spell, id, scripts.spellsServedById, spellScripts);
-    }
+    /// The scripts of spells, area triggers, scripted events and items (`dmangos.world.scriptlookup`).
+    imported!"dmangos.world.scriptlookup".ScriptLookup scriptLookup;
 
-    /// The script of area trigger `id` (`scripted_areatrigger`); no handle if none serves it. One per trigger.
-    ScriptHandle areaTriggerScript(uint id)
-    {
-        return statelessScript(ScriptKind.areaTrigger, id, data.areaTriggerScriptNames, areaTriggerScripts);
-    }
-
-    /// The script of scripted event `id` (`scripted_event_id`); no handle if none serves it. One per event.
-    ScriptHandle eventScript(uint id)
-    {
-        return statelessScript(ScriptKind.event, id, data.eventScriptNames, eventScripts);
-    }
-
-    /// The script of item `entry` (`item_template.ScriptName`); no handle if none serves it.
-    ScriptHandle itemScript(uint entry)
-    {
-        return statelessScript(ScriptKind.item, entry, data.itemScriptNames, itemScripts);
-    }
-
-    private ScriptHandle[uint] spellScripts, areaTriggerScripts, eventScripts, itemScripts; // made on first use (none: no script)
-
-    private ScriptHandle statelessScript(ScriptKind kind, uint id, const string[uint] names, ref ScriptHandle[uint] made)
-    {
-        if (auto found = id in made)
-            return *found;
-        const name = id in names;
-        return made[id] = name is null ? ScriptHandle.init : scripts.create(kind, *name);
-    }
+    ScriptHandle spellScript(uint id) { return scriptLookup.spellScript(id); } /// See `ScriptLookup`.
+    ScriptHandle areaTriggerScript(uint id) { return scriptLookup.areaTriggerScript(id); } /// ditto
+    ScriptHandle eventScript(uint id) { return scriptLookup.eventScript(id); } /// ditto
+    ScriptHandle itemScript(uint entry) { return scriptLookup.itemScript(entry); } /// ditto
 
     /**
      * A `Signal` for creature `to` on `world`: its script here, or

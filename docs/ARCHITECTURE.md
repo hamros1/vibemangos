@@ -73,6 +73,12 @@ are seen at once. Beside the roles a part takes the services it calls, those the
 use in their constructor (a `Mailbox` the environment, the `PostOffice` and where mail ids come from). The
 subsystems hold the environment beside their context.
 
+What the context did itself moves into services it makes and forwards to: `WorldConditions`
+(world/worldconditions.d: the world states and world script conditions), `Summons` (world/summons.d: summoned
+creatures and game objects, pets' creatures), `ScriptLookup` (world/scriptlookup.d: the scripts of spells, area
+triggers, events and items), `TicketDesk` (world/ticketdesk.d: the GM tickets' state beside their
+table), `ClusterHooks` (below).
+
 The rules themselves (combat.d, experience.d, the spell formulas) take what they need as parameters, and stay so.
 
 Left on the context on purpose: the composition (world/main.d), the cluster bridge (world/clusterbridge.d), which
