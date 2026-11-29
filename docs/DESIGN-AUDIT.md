@@ -1,0 +1,141 @@
+# Design audit: abstraction and elegance (2026-11-29)
+
+A read-only review of the code for missing abstractions, duplication, drift between copies and overlong functions,
+in four areas: spells, the world core, persistence and the cluster, gameplay systems and scripts. Tests were left
+out. What was already planned is not repeated here: the world context's remaining uses (docs/ARCHITECTURE.md), packets
+built outside `dmangos.protocol` (docs/PROTOCOL.md), the cluster hooks' null checks, and the persistence changes
+(an owner check in the database, snapshot handoff, more frequent saves).
+
+Each finding: where, what is wrong, the abstraction that fixes it, payoff / risk / size. Line numbers are as of
+commit 713e022. Counts marked ✓ were checked again by hand.
+
+## A. Bugs and drift the audit found (fix first)
+
+Copies of one rule that have already come apart; each is a behaviour difference, not only a style issue.
+
+1. **A creature's timed cast loses its custom values.** `creaturecasting.d:808`: `updateCasting` calls
+   `go(..., CustomValues.init, ...)`; `prepareCast` (612) never kept `custom` for a cast with a cast time. ✓
+   Fix: keep the pending cast as the `SpellCast` struct the player already uses (`go(ref SpellCast)`), which holds
+   it. Small, low risk.
+2. **Stealth and invisibility: three versions of "hidden".** `map.d:203` counts `MOD_STEALTH` or
+   `MOD_INVISIBILITY`; the once-a-second re-check (`map.d:1255`) only `MOD_STEALTH` ✓; the one-way slot
+   (`map.d:3421`) adds ghosts and invisible GMs. The slot field `ghost` means "seen one way". Fix: one
+   `seenOneWay(const Player)`, the field renamed. Small.
+3. **Traps spring by three copies with different rearm times.** `traps.d:56` and `effecthandlers.d:807` rearm after
+   4 s by default, `traps.d:88` after 1 s ✓. Fix: a typed `TrapData.of(template)` and
+   `GameObject.spendTrapCharge(now, defaultCooldown)`, the default decided once (and sourced). Small.
+4. **Crowd control as unit flags: the player's and the creature's rules differ.** The creature recomputes all six
+   flags from its auras (`creature.d:972-998`, honouring `PREVENTS_FLEEING`); the player sets them one aura at a
+   time (`aurahandlers.d:743-770`, `crowdControlFlag` at 884); "feared" is written out in three places
+   (`creature.d:979`, `creatureai.d:459`, `crowdcontrol.d:174`) ✓. Fix: `ControlState.of(const ref AuraSet)` with
+   `unitFlags()` and `stopsCasting()`, for both. Medium (also the movement auras: below, B5).
+5. **Periodic ticks resolve differently by who bears the aura.** A creature's leech on a player
+   (`aurahandlers.d:1261-1277`) and mana leech (1310-1332) are written again beside the general
+   `spellauras.leechTick`/`manaLeechTick`, without the heal modifier, combat entry, damage procs or threat; the
+   heal/energize ticks exist twice with different caps. Fix: one `periodicTick(ref Caster, UnitRef bearer, ...)`.
+   Medium risk (numbers change where the copies differ).
+6. **Effect categories are hand lists that disagree.** The weapon-damage sets (`creaturecasting.d:45`, 1347,
+   `spellhandlers.d:4788`, 4803 without `weaponPercentDamage`, `spellcast.d:506`) and the "deals damage" sets
+   (`harmlessHitProcs` vs `landedWithoutDamageProcs`). Fix: a `spelltraits` module of compile-time tables
+   (`spelleffects.d:127` already builds one), each divergence decided once. Low risk.
+7. **Hostility is computed about six ways,** some group-aware and some not (`Caster.hostileTo`,
+   `classspells.hostileTo`, `spellEnemy`, `enemyPlayer`, `assistable`, inline `canAttack` with `sameGroup` in
+   `checkTarget`): a cast's hit roll and its proc checks can disagree about one target. Fix: one
+   `SpellRelation spellRelation(UnitRef)` on `Caster`. Medium.
+8. **The far teleport leaves the world by a different list.** `leaveWorld` (`inworld.d:78`), the far branch of
+   `teleportTo` (`teleport.d:299`) and `migrateTo` (`inworld.d:331`) each call their own subset of the parts'
+   leave steps; the far teleport skips three (`dueling.end`, `releaseNpcCharm`, `taxi.onLeave`): to check whether on
+   purpose. (The structural fix is C1.)
+9. **"Can I send" means two things in the cluster bridge.** `ClusterNode.sendTo` does not check a closing link;
+   12 bridge wrappers do; `sendPeriodicResult` and `sendScriptQuestCredit` call `sendTo` directly. Fix:
+   `ClusterNode.trySend` and one generic bridge `send`. Low risk; one explicit decision.
+10. **Schema creation is scattered, with a transaction hazard kept by memory.** About 28 `prepare*` in two styles
+    (eager in `prepareLedger`, lazy with ready flags at each method; some both, some neither). A lazy `CREATE
+    TABLE` reached from a queued write would commit the write ledger's transaction; a failed `prepareLedger` only
+    turns the ledger off. Fix: one `immutable SchemaTable[]` applied at start-up before the writer, a failure
+    stopping it. Low-medium risk, a safety gain.
+
+## B. Mechanical, high payoff, low risk
+
+1. **Spell attribute bits are magic numbers** declared at each use: the channelled bits `0x04 | 0x40` 15 times ✓,
+   `noImmunities = 0x20000000` defined 7 times ✓, 133 local `enum uint x = 0x...`; `preventionType == 1`,
+   `spellFamilyName == 11` beside existing enums; "is a player's guid" as `guid <= uint.max` 13 times ✓. Fix:
+   `SpellAttr`/`SpellAttrEx..Ex3` enums and predicates on `SpellInfo` (`isChannelled`, `ignoresImmunities`, ...),
+   `isPlayerGuid`. About 150 sites.
+2. **Flag constants redeclared** instead of their enums: creature extra flags (8 places), NPC flags beside `NpcFlag`
+   (3), spawn flags, `releaseTimer`, `skillUnarmed`; class ids beside `PlayerClass`; the team links 469/67 three
+   times. Fix: `CreatureExtraFlag`, `SpawnFlag`, and the existing enums used.
+3. **Raid script kit copied into 7 modules:** `where`, `between` and `retry = 400.msecs` each 7 times ✓; the
+   `encounterOf` string mixin in four diverged versions. Fix: `dmangos.script.encounter` (helpers, an `Interval`,
+   one encounter component; watch the script layout fingerprint).
+4. **"Cast, else retry" by hand about 121 times** in the scripts. Fix: `Schedule.retry(step, result, onOk,
+   onFail = 400.msecs)` and `castAtRandomPlayer(spell)`.
+5. **The movement auras (water walk, feather fall, hover) as two hand lists** (player `moveorders.d:257-282`, creature
+   `creature.d:930`). Fix: one `movementAuras` table, with A4.
+6. **`Position` has no geometry:** three private `distanceSquared`, one `distance` that returns the square
+   (`scourgelayout.d:37`), about 21 inline `(a.x - b.x) ^^ 2`. Fix: `distanceSq`, `distanceSq2d` on `Position`.
+7. **`GameObjectTemplate.data[24]` read by raw index about 100 times.** Fix: typed views (`TrapData`, chest, goober,
+   door) as `RitualData.of` already does, and `type` as `GameObjectType`.
+8. **`MySqlWorldDatabase` forwards 149 methods by hand** where its siblings (`fencing.d`, `writebehind.d`) generate
+   theirs. Fix: a forwarding mixin over the interface; the record structs into their own module. About 300 lines.
+9. **The six id kinds spelled out as fields** (`GuidCounters`, `IdReport`, six `raise` calls twice). Fix: arrays
+   indexed by `IdKind` (wire-compatible: plaindata writes static arrays without a length).
+10. **Smaller:** `AuraSet.has` and `hasType` are one query under two names; `fighter()`'s aura tail is written for
+    players and creatures alike; the battleground exit portals and early winners are copied (3 and 2 times);
+    `scriptGiveItem` copies `giveItem`; "active ban" SQL in the login and world servers; `Creature` takes a
+    `MotionWorld` and casts it to `Map` 12 times (5 for a method the interface has).
+
+## C. Structural (larger, one part at a time)
+
+1. **Character's parts have no common lifecycle.** The leave sequences (A8), save and load lists that do not mirror
+   each other, and about 20 handoff write/read pairs that must stay in order across `migrateTo` and `arrive`;
+   `private` does not bind across the mixins. Fix: an interface `CharacterPart { leaving(Departure); save(); load();
+   writeHandoff(); readHandoff(); }` in one declared order, the stateful mixins (spells, pets, loot, death) made
+   part classes. High payoff, high risk: one part at a time.
+2. **The cluster's message dispatch is a 513-line if-chain** ✓ (47 `if (type == MessageType.X)` ✓ in
+   `ClusterNode.received`; also `replicate` and `session`), and a replication message is written in about five
+   places (the handler interface's 45 methods, 12 send wrappers, 20 receive forwarders). Fix: dispatch generated from
+   `messageStructs!()` with a receive attribute (the sender rules as its values), as `net/dispatch.d` does for client
+   opcodes; control-plane messages stay hand-written. Goes with the single-node cluster work.
+3. **Hand-rolled positional serialization of handoffs and recovery state:** the player handoff (`inworld.d:365-542`,
+   17 `ArrivalAction` fields one by one, the header re-parsed twice), spell and pet recovery headers (about 12
+   places), three encoders mixed. Fix: `HandoffHeader`, `RecoveryHeader`, `ChannelSnapshot` structs through
+   `plaindata` (whose layout check catches two builds that disagree). Goes with the snapshot handoff of the
+   persistence plan.
+4. **Rows mapped by position 202 times** in `characterdb.d` though a typed `select!` with `@Column` exists; the aura
+   tables' load and save differ (plain `INSERT` without a transaction for characters, `INSERT IGNORE` in one for
+   pets); "replace an owner's rows" hand-written five times. Fix: `@Column` records, `replaceOwned!(T, table,
+   owner)`, `scalar!`. Table by table, tested on the real database. Goes with the persistence work.
+5. **Overlong functions doing several jobs:** player `go` (`spellhandlers.d:2989`, 565 lines; its target selection a
+   185-line chain), creature `go` (374), `teleportTo` (251, with `transferAbortNotFound` declared five times beside
+   `TransferAbortReason`), `updateVisibility` (217), `executeScriptCommand` (390, a `uint` command beside the
+   `ScriptCommand` enum), `ClusterNode.updateOwnership` (130, four jobs), `Writer.run` (150, five levels deep),
+   `handleMessageChat` (140, four switches over the chat type), `bringPet` (140, 12 parameters). Fix: split by phase
+   on one context struct each; the player and creature `go` share their target resolution first (duplicated blocks
+   listed in the spells review: named-creature routing, aura-effect masks, display targets, miss logs).
+6. **Battleground teams are bare `ubyte`s with opposite encodings** (team 0 = Alliance, winner 0 = Horde), 52
+   parameters, about 75 side-indexed arrays; Arathi Basin keeps its bases as parallel arrays and writes the contest
+   transition three times. Fix: `enum Team`, `Winner`, `PerTeam!T`, a shared `CapturePoint` (keeping the stored
+   layout).
+7. **Hidden fields as implicit parameters** (`effectCustom`, `procAuraSpell`, `castCombo`), saved and restored
+   differently by each path. Fix: pass `ref const SpellCast` to the class hooks.
+8. **Smaller structural:** two proc engines (creatures' has no cooldown or PPM; docs/SPELLS.md already says so);
+   three chain-jump algorithms; crash checkpoint requests as ten bespoke signals; GM commands' target selection by
+   hand 77 times (the dispatcher could inject `Selected!Creature`); per-command traits of `dbscripts` spread over
+   three switches; the region handover's state over five maps; `PlayerMessage.opcode` meaning three things;
+   `MemoryWorldDatabase` (2 000 lines of test double) in a production module.
+
+## D. High risk: only with a reason
+
+- `ClusterNode`'s role state and its two election mechanisms in one flat field list (29 `quorumId` branches; the
+  legacy standby takeover beside quorum terms). A `CoordinatorState` and an authority-source interface would help,
+  and dropping the legacy standby path (if quorum mode supersedes it) is the largest simplification; that is the
+  owner's call.
+- Merging the cluster bridge's six per-account maps into one record.
+
+## Looked at and justified
+
+`applyEffect`'s exhaustive `final switch`; `stacksAcrossCasters` (a rules table mirroring its source); `UnitRef`'s
+switches (the one-unit-core design); the fencing and queued-write machinery (generated, checked at compile time); the
+quorum pre-filter; one ordered `PlayerMessage` stream; the GM command catalog and Naxxramas' door table; the quest
+arrays (they mirror the 1.12 schema).
