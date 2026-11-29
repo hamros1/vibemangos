@@ -539,10 +539,7 @@ private:
     {
         if (aura.slot == noSlot || aura.passive)
             return;
-        ByteWriter w;
-        w.put(aura.slot);
-        w.put(cast(uint) aura.duration);
-        deliver(Opcode.SMSG_UPDATE_AURA_DURATION, w.data);
+        deliver(imported!"dmangos.protocol.spell".updateAuraDuration(aura.slot, cast(uint) aura.duration));
     }
 
     /**
@@ -842,12 +839,8 @@ private:
 
     private void sendSpellMod(AuraType type, uint bit, int op, int value)
     {
-        ByteWriter w;
-        w.put(cast(ubyte) bit);
-        w.put(cast(ubyte) op);
-        w.put(value);
-        deliver(type == AuraType.addFlatModifier ? Opcode.SMSG_SET_FLAT_SPELL_MODIFIER
-            : Opcode.SMSG_SET_PCT_SPELL_MODIFIER, w.data);
+        deliver(imported!"dmangos.protocol.spell".spellModifier(type == AuraType.addFlatModifier, cast(ubyte) bit,
+            cast(ubyte) op, value));
     }
 
     /// A modifier came or went (effect `i` of `aura`): the client's totals for each bit of its mask, anew.

@@ -3,13 +3,11 @@ script/registry.d 4
 script/state.d 3
 world/addons.d 3
 world/auctionhandlers.d 1
-world/aurahandlers.d 8
+world/aurahandlers.d 3
 world/auras.d 3
 world/battleground.d 2
 world/battlegroundstate.d 2
 world/bgqueue.d 1
-world/channel.d 7
-world/channelhandlers.d 2
 world/character.d 2
 world/characterdb.d 4
 world/charscreen.d 4
@@ -67,7 +65,7 @@ world/petai.d 3
 world/pethandlers.d 4
 world/pvp.d 2
 world/queries.d 5
-world/questhandlers.d 7
+world/questhandlers.d 5
 world/regionrecovery.d 2
 world/remotespells.d 3
 world/replication.d 9

@@ -1129,10 +1129,8 @@ private:
 
     private void questShareResponse(ulong sharer, QuestShare result)
     {
-        ByteWriter w;
-        w.put(player.guid);
-        w.put(cast(ubyte) result);
-        context.deliverTo(sharer, Opcode.MSG_QUEST_PUSH_RESULT, w.data);
+        const pushed = imported!"dmangos.protocol.quest".questPushResult(player.guid, cast(ubyte) result);
+        context.deliverTo(sharer, pushed.opcode, pushed.body_);
     }
 
     @Handles(Opcode.CMSG_PUSHQUESTTOPARTY, WorldState.inWorld)

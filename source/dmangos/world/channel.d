@@ -24,7 +24,7 @@ import std.algorithm.sorting : sort;
 import std.array : array, replace;
 import std.uni : toLower;
 
-import dmangos.bytes : ByteWriter;
+import dmangos.protocol.channel : channelNotify;
 import dmangos.world.clientdata : ChatChannelsEntry, ClientData, Team;
 import dmangos.world.opcodes : ChatType, Language, Opcode;
 import dmangos.protocol.chat : chatPacket;
@@ -135,25 +135,6 @@ struct ChannelSettings
     bool crossFaction;                                   /// `AllowTwoSide.Interaction.Channel`
 }
 
-/**
- * An `SMSG_CHANNEL_NOTIFY` body: the code, the channel's name, then each extra value: a guid
- * (`ulong`), a name (`string`), or a number.
- */
-ubyte[] notice(Args...)(ChatNotify type, string channel, Args extra)
-{
-    ByteWriter w;
-    w.put(cast(ubyte) type);
-    w.putCString(channel);
-    foreach (value; extra)
-    {
-        static if (is(typeof(value) : string))
-            w.putCString(value);
-        else
-            w.put(value);
-    }
-    return w.data.dup;
-}
-
 /// See the module documentation.
 final class Channel
 {
@@ -245,7 +226,7 @@ final class Channel
             return notify(player, ChatNotify.wrongPassword);
 
         if (announcements)
-            sendToAll(notice(ChatNotify.joined, name, guid));
+            sendToAll(channelNotify(ChatNotify.joined, name, guid));
         // The `c` permission moderates every channel but the built-in ones.
         players[guid] = !isConstant && player.moderatesAll ? MemberFlags.moderator : MemberFlags.none;
         owner_.joined(guid, this);
@@ -270,7 +251,7 @@ final class Channel
         players.remove(guid);
         owner_.left(guid, this);
         if (announcements)
-            sendToAll(notice(ChatNotify.left, name, guid));
+            sendToAll(channelNotify(ChatNotify.left, name, guid));
         if (wasOwner && !isConstant)
             setOwner(selectNewOwner(), players.length > 1);
     }
@@ -291,10 +272,10 @@ final class Channel
         if (ban && targetGuid !in bannedGuids)
         {
             bannedGuids[targetGuid] = true;
-            sendToAll(notice(ChatNotify.playerBanned, name, targetGuid, guid));
+            sendToAll(channelNotify(ChatNotify.playerBanned, name, targetGuid, guid));
         }
         else
-            sendToAll(notice(ChatNotify.playerKicked, name, targetGuid, guid));
+            sendToAll(channelNotify(ChatNotify.playerKicked, name, targetGuid, guid));
         players.remove(targetGuid);
         owner_.left(targetGuid, this);
         if (ownerLeaves && !isConstant)
@@ -313,7 +294,7 @@ final class Channel
         if (targetGuid !in bannedGuids)
             return notify(player, ChatNotify.playerNotBanned, targetName);
         bannedGuids.remove(targetGuid);
-        sendToAll(notice(ChatNotify.playerUnbanned, name, targetGuid, player.guid));
+        sendToAll(channelNotify(ChatNotify.playerUnbanned, name, targetGuid, player.guid));
     }
 
     /// A moderator sets the channel's password.
@@ -322,7 +303,7 @@ final class Channel
         if (!checkModerator(player))
             return;
         password = pass;
-        sendToAll(notice(ChatNotify.passwordChanged, name, player.guid));
+        sendToAll(channelNotify(ChatNotify.passwordChanged, name, player.guid));
     }
 
     /// Sets or clears a member's flag: moderator or muted.
@@ -380,17 +361,12 @@ final class Channel
     {
         if (!isOn(player.guid))
             return notify(player, ChatNotify.notMember);
-        ByteWriter w;
-        w.putCString(name);
-        w.put(flags);
-        const listed = memberGuids.filter!(guid => owner_.directory.member(guid) !is null).array;
-        w.put(cast(uint) listed.length);
-        foreach (guid; listed)
-        {
-            w.put(guid);
-            w.put(cast(ubyte) players[guid]);
-        }
-        player.deliver(Opcode.SMSG_CHANNEL_LIST, w.data);
+        import dmangos.protocol.channel : channelList, ChannelListed;
+
+        ChannelListed[] listed;
+        foreach (guid; memberGuids.filter!(guid => owner_.directory.member(guid) !is null))
+            listed ~= ChannelListed(guid, cast(ubyte) players[guid]);
+        player.deliver(channelList(name, flags, listed));
     }
 
     /// Turns announcing joins and leaves on or off.
@@ -399,7 +375,7 @@ final class Channel
         if (!checkModerator(player))
             return;
         announcements = !announcements;
-        sendToAll(notice(announcements ? ChatNotify.announcementsOn : ChatNotify.announcementsOff, name,
+        sendToAll(channelNotify(announcements ? ChatNotify.announcementsOn : ChatNotify.announcementsOff, name,
             player.guid));
     }
 
@@ -410,7 +386,7 @@ final class Channel
         if (!checkModerator(player, player.moderatesAll))
             return;
         moderation = !moderation;
-        sendToAll(notice(moderation ? ChatNotify.moderationOn : ChatNotify.moderationOff, name,
+        sendToAll(channelNotify(moderation ? ChatNotify.moderationOn : ChatNotify.moderationOff, name,
             player.guid));
     }
 
@@ -463,7 +439,7 @@ private:
     /// Tells `player` something about this channel: an `SMSG_CHANNEL_NOTIFY` with the extra values of `notice`.
     void notify(Args...)(ChannelMember player, ChatNotify type, Args extra)
     {
-        player.deliver(Opcode.SMSG_CHANNEL_NOTIFY, notice(type, name, extra));
+        player.deliver(channelNotify(type, name, extra));
     }
 
     /// The members in guid order.
@@ -519,7 +495,7 @@ private:
             return;
         const old = *current;
         *current = cast(MemberFlags)(set ? old | flag : old & ~flag);
-        sendToAll(notice(ChatNotify.modeChange, name, guid, cast(ubyte) old, cast(ubyte) *current));
+        sendToAll(channelNotify(ChatNotify.modeChange, name, guid, cast(ubyte) old, cast(ubyte) *current));
     }
 
     /// Makes `guid` the owner: the old owner stays a moderator, the new one becomes both.
@@ -531,30 +507,24 @@ private:
                 const old = *previous;
                 *previous = cast(MemberFlags)((guid ? old | MemberFlags.moderator : old & ~MemberFlags.moderator)
                     & ~MemberFlags.owner);
-                sendToAll(notice(ChatNotify.modeChange, name, ownerGuid, cast(ubyte) old, cast(ubyte) *previous));
+                sendToAll(channelNotify(ChatNotify.modeChange, name, ownerGuid, cast(ubyte) old, cast(ubyte) *previous));
             }
         ownerGuid = guid;
         if (guid)
         {
             const old = players.get(guid, MemberFlags.none);
             players[guid] = cast(MemberFlags)(old | MemberFlags.moderator | MemberFlags.owner);
-            sendToAll(notice(ChatNotify.modeChange, name, guid, cast(ubyte) old, cast(ubyte) players[guid]));
+            sendToAll(channelNotify(ChatNotify.modeChange, name, guid, cast(ubyte) old, cast(ubyte) players[guid]));
         }
         if (exclaim)
-            sendToAll(notice(ChatNotify.ownerChanged, name, guid));
+            sendToAll(channelNotify(ChatNotify.ownerChanged, name, guid));
     }
 
-    void sendToAll(const(ubyte)[] body_, Opcode opcode = Opcode.SMSG_CHANNEL_NOTIFY)
+    void sendToAll(const imported!"dmangos.protocol.packet".Packet packet)
     {
         foreach (guid; memberGuids)
             if (auto member = owner_.directory.member(guid))
-                member.deliver(opcode, body_);
-    }
-
-    /// ditto, a packet of `dmangos.protocol`
-    void sendToAll(const imported!"dmangos.protocol.packet".Packet packet)
-    {
-        sendToAll(packet.body_, packet.opcode);
+                member.deliver(packet);
     }
 }
 
@@ -615,7 +585,7 @@ final class Channels
         if (auto found = keyOf(name) in byName)
             return *found;
         if (player !is null)
-            player.deliver(Opcode.SMSG_CHANNEL_NOTIFY, notice(ChatNotify.notMember, name));
+            player.deliver(channelNotify(ChatNotify.notMember, name));
         return null;
     }
 

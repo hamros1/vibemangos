@@ -36,13 +36,13 @@ package:
             channel = channel[0 .. 128];
         if (password.length > 128)
         {
-            me.deliver(Opcode.SMSG_CHANNEL_NOTIFY, notice(ChatNotify.wrongPassword, channel));
+            me.deliver(imported!"dmangos.protocol.channel".channelNotify(ChatNotify.wrongPassword, channel));
             return false;
         }
         // Chat links and colours ('|') are for game masters.
         if (!me.isStaff && channel.canFind('|'))
         {
-            me.deliver(Opcode.SMSG_CHANNEL_NOTIFY, notice(ChatNotify.invalidName, channel));
+            me.deliver(imported!"dmangos.protocol.channel".channelNotify(ChatNotify.invalidName, channel));
             return false;
         }
         return true;
