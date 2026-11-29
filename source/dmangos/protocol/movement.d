@@ -110,6 +110,17 @@ Packet speedSet(MoveType type, ulong guid, const MovementInfo movement, float sp
     return Packet(speedOpcodes[type][2], w.data);
 }
 
+/// A unit's move as others see it (`opcode`, the client's own `MSG_MOVE_*`): its guid, the movement, and what that
+/// move carries after it (`extra`: a speed, ...).
+Packet movementRelay(Opcode opcode, ulong guid, const MovementInfo movement, scope const(ubyte)[] extra = null)
+{
+    ByteWriter w;
+    w.putPackedGuid(guid);
+    movement.write(w);
+    w.putBytes(extra);
+    return Packet(opcode, w.data);
+}
+
 /// `MSG_MOVE_TELEPORT_ACK`: player `guid`'s near teleport, its `counter`th order, to where `movement` stands.
 Packet teleportAck(ulong guid, uint counter, const MovementInfo movement)
 {

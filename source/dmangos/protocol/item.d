@@ -219,3 +219,11 @@ struct ServerSetProficiency
 
 /// `SMSG_DURABILITY_DAMAGE_DEATH`: the player's gear lost durability as it died.
 Packet durabilityDamageDeath() { return Packet(Opcode.SMSG_DURABILITY_DAMAGE_DEATH, null); }
+
+/// `SMSG_READ_ITEM_OK`: the item `guid` may be read (its pages).
+Packet readItemOk(ulong guid)
+{
+    ByteWriter w;
+    w.put(guid);
+    return Packet(Opcode.SMSG_READ_ITEM_OK, w.data);
+}

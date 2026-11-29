@@ -132,3 +132,10 @@ struct ServerTextEmote
     uint targetNameLength; /// with the terminator; 1 for no target
     @CString string targetName;
 }
+
+/// `SMSG_TEXT_EMOTE`: `guid`'s text emote (`textEmote`, `emoteNum`) at the target named `target` ("" for none).
+Packet textEmote(ulong guid, uint emote, uint emoteNum, string target)
+{
+    return imported!"dmangos.protocol.packet".packet(ServerTextEmote(guid, emote, emoteNum,
+        cast(uint) target.length + 1, target));
+}

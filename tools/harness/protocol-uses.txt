@@ -47,7 +47,7 @@ world/guildmutation.d 1
 world/homebind.d 4
 world/honor.d 3
 world/instancescripting.d 3
-world/inworld.d 39
+world/inworld.d 10
 world/itemuse.d 5
 world/loot.d 2
 world/loothandlers.d 1

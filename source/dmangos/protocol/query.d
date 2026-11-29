@@ -79,3 +79,23 @@ struct ServerPlayedTime
     uint total;
     uint level;
 }
+
+/// `SMSG_PAGE_TEXT_QUERY_RESPONSE`: page `page`'s text and the page after it (0: the last).
+Packet pageTextQueryResponse(uint page, string text, uint next)
+{
+    ByteWriter w;
+    w.put(page);
+    w.putCString(text);
+    w.put(next);
+    return Packet(Opcode.SMSG_PAGE_TEXT_QUERY_RESPONSE, w.data);
+}
+
+/// `SMSG_ITEM_NAME_QUERY_RESPONSE`: item `entry`'s name and inventory type.
+Packet itemNameQueryResponse(uint entry, string name, uint inventoryType)
+{
+    ByteWriter w;
+    w.put(entry);
+    w.putCString(name);
+    w.put(inventoryType);
+    return Packet(Opcode.SMSG_ITEM_NAME_QUERY_RESPONSE, w.data);
+}
