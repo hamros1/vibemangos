@@ -275,9 +275,7 @@ mixin template GameObjectHandlers()
                 scripting.scriptedEvent(event, map, player.guid, go.guid);
             if (const page = t.data[7]) // show the page
             {
-                ByteWriter w;
-                w.put(go.guid);
-                deliver(Opcode.SMSG_GAMEOBJECT_PAGETEXT, w.data);
+                deliver(imported!"dmangos.protocol.gameobject".gameObjectPageText(go.guid));
             }
             // A quest objective: only while the quest it is for is under way.
             const questId = t.data[1];
@@ -308,9 +306,7 @@ mixin template GameObjectHandlers()
         case GameObjectType.camera:
             if (const cinematic = go.template_.data[1])
             {
-                ByteWriter w;
-                w.put(cinematic);
-                deliver(Opcode.SMSG_TRIGGER_CINEMATIC, w.data);
+                deliver(imported!"dmangos.protocol.packet".packet(ServerTriggerCinematic(cinematic)));
             }
             return;
         default:
@@ -357,7 +353,7 @@ mixin template GameObjectHandlers()
         teleportTo(player.data.map, Position(bestX, bestY, at.z, at.orientation)); // a teleport on the same map
         const state = cast(ubyte)(standStateSitLowChair + t.data[1]);
         player.values.setByte!UNIT_FIELD_BYTES_1(0, state);
-        deliver(Opcode.SMSG_STANDSTATE_UPDATE, [state]);
+        deliver(imported!"dmangos.protocol.packet".packet(ServerStandStateUpdate(state)));
         flushPlayerChanges();
     }
 

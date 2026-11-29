@@ -561,7 +561,7 @@ private:
         const near = questGiverNear(guid, 0, giver);
         const quest = env.worldData.quests.quest(id);
         if (!near || quest is null || !involves(giver, id, true, true))
-            return deliver(Opcode.SMSG_GOSSIP_COMPLETE, null);
+            return deliver(imported!"dmangos.protocol.packet".packet(ServerGossipComplete()));
         sendQuestDetails(*quest, guid, true);
     }
 
@@ -599,7 +599,7 @@ private:
         if (fromParty)
             giver = QuestGiver(guid, [id], null);
         const quest = env.worldData.quests.quest(id);
-        deliver(Opcode.SMSG_GOSSIP_COMPLETE, null);
+        deliver(imported!"dmangos.protocol.packet".packet(ServerGossipComplete()));
         if (!near || quest is null || !involves(giver, id, true, false))
             return;
         if (!canTakeQuest(*quest))
@@ -1155,7 +1155,7 @@ private:
     @Handles(Opcode.CMSG_QUESTGIVER_CANCEL, WorldState.inWorld)
     void handleQuestgiverCancel()
     {
-        deliver(Opcode.SMSG_GOSSIP_COMPLETE, null);
+        deliver(imported!"dmangos.protocol.packet".packet(ServerGossipComplete()));
     }
 
     /// The player swapped two quest log slots.

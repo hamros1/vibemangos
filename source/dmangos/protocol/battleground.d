@@ -178,3 +178,43 @@ unittest
     PlayerPositions none;
     assert(battlegroundPlayerPositions(none).body_ == [0, 0, 0, 0, 0]);
 }
+
+/// `MSG_INSPECT_HONOR_STATS`: player `guid`'s honor, from its fields `v`, and its highest rank's `visualRank`.
+Packet inspectHonorStats(ulong guid, const ref imported!"dmangos.world.objects".UpdateValues v, ubyte visualRank)
+{
+    import dmangos.world.updatefields;
+
+    ByteWriter w;
+    w.put(guid);
+    w.put(v.getByte!PLAYER_FIELD_BYTES2(0));
+    w.put(v.get!PLAYER_FIELD_SESSION_KILLS);
+    w.put(v.get!PLAYER_FIELD_YESTERDAY_KILLS);
+    w.put(v.get!PLAYER_FIELD_LAST_WEEK_KILLS);
+    w.put(v.get!PLAYER_FIELD_THIS_WEEK_KILLS);
+    w.put(v.get!PLAYER_FIELD_LIFETIME_HONORBALE_KILLS);
+    w.put(v.get!PLAYER_FIELD_LIFETIME_DISHONORBALE_KILLS);
+    w.put(v.get!PLAYER_FIELD_YESTERDAY_CONTRIBUTION);
+    w.put(v.get!PLAYER_FIELD_LAST_WEEK_CONTRIBUTION);
+    w.put(v.get!PLAYER_FIELD_THIS_WEEK_CONTRIBUTION);
+    w.put(v.get!PLAYER_FIELD_LAST_WEEK_RANK);
+    w.put(visualRank);
+    return Packet(Opcode.MSG_INSPECT_HONOR_STATS, w.data);
+}
+
+/// `SMSG_ZONE_UNDER_ATTACK`: zone `zone` is attacked (to its defenders).
+Packet zoneUnderAttack(uint zone)
+{
+    ByteWriter w;
+    w.put(zone);
+    return Packet(Opcode.SMSG_ZONE_UNDER_ATTACK, w.data);
+}
+
+/// `SMSG_DEFENSE_MESSAGE`: `words` on the defense channel of `zone`.
+Packet defenseMessage(uint zone, string words)
+{
+    ByteWriter w;
+    w.put(zone);
+    w.put(cast(uint)(words.length + 1));
+    w.putCString(words);
+    return Packet(Opcode.SMSG_DEFENSE_MESSAGE, w.data);
+}

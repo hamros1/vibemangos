@@ -19,20 +19,11 @@ enum uint raidGroupNone = 0;
 /// The minute a player who left its group has before it is sent home.
 enum int homebindDelayMs = 60_000;
 
-/// `SMSG_RAID_GROUP_ONLY`: milliseconds left (0: hide the countdown), and the error.
-ubyte[] raidGroupOnly(uint msLeft, uint error = raidGroupNone) pure nothrow @safe
-{
-    import dmangos.bytes : ByteWriter;
-
-    ByteWriter w;
-    w.put(msLeft);
-    w.put(error);
-    return w.data.dup;
-}
-
 unittest
 {
-    assert(raidGroupOnly(60_000) == [0x60, 0xEA, 0, 0, 0, 0, 0, 0]);
+    import dmangos.protocol.instance : raidGroupOnly;
+
+    assert(raidGroupOnly(60_000).body_ == [0x60, 0xEA, 0, 0, 0, 0, 0, 0]);
 }
 
 /// See the module documentation.
@@ -60,7 +51,8 @@ final class Homebind
         this.dungeons = dungeons;
     }
 
-    import dmangos.world.homebind : homebindDelayMs, raidGroupOnly;
+    import dmangos.protocol.instance : raidGroupOnly;
+    import dmangos.world.homebind : homebindDelayMs;
     import dmangos.world.movement : Position;
     import dmangos.world.opcodes : Opcode;
     import dmangos.world.teleport : Teleport;
@@ -105,7 +97,7 @@ final class Homebind
         if (instanceValid || me.player.hasFlag(PlayerFlags.gm))
         {
             if (homebindTimer)
-                me.deliver(Opcode.SMSG_RAID_GROUP_ONLY, raidGroupOnly(0)); // the countdown hidden
+                me.deliver(raidGroupOnly(0)); // the countdown hidden
             homebindTimer = 0;
             return;
         }
@@ -122,7 +114,7 @@ final class Homebind
             return;
         }
         homebindTimer = homebindDelayMs;
-        me.deliver(Opcode.SMSG_RAID_GROUP_ONLY, raidGroupOnly(homebindTimer));
+        me.deliver(raidGroupOnly(homebindTimer));
     }
 }
 
@@ -162,7 +154,7 @@ unittest
     // Removed: the countdown, then home after the minute.
     anduin.write(Opcode.CMSG_GROUP_UNINVITE, ClientGroupName("jaina"));
     jaina.session.update(100.msecs);
-    assert(bodyOf(jaina.read(), Opcode.SMSG_RAID_GROUP_ONLY) == raidGroupOnly(homebindDelayMs));
+    assert(bodyOf(jaina.read(), Opcode.SMSG_RAID_GROUP_ONLY) == raidGroupOnly(homebindDelayMs).body_);
     jaina.session.update(30_000.msecs);
     assert(me.player.data.map == mapDeadmines, "not yet");
     jaina.session.update(30_100.msecs);
@@ -171,9 +163,9 @@ unittest
     // Varian removed and invited back into the group bound to this copy: the countdown hidden.
     anduin.write(Opcode.CMSG_GROUP_UNINVITE, ClientGroupName("varian"));
     varian.session.update(100.msecs);
-    assert(bodyOf(varian.read(), Opcode.SMSG_RAID_GROUP_ONLY) == raidGroupOnly(homebindDelayMs));
+    assert(bodyOf(varian.read(), Opcode.SMSG_RAID_GROUP_ONLY) == raidGroupOnly(homebindDelayMs).body_);
     anduin.write(Opcode.CMSG_GROUP_INVITE, ClientGroupName("varian"));
     varian.write(Opcode.CMSG_GROUP_ACCEPT, null);
     varian.session.update(100.msecs);
-    assert(bodyOf(varian.read(), Opcode.SMSG_RAID_GROUP_ONLY) == raidGroupOnly(0));
+    assert(bodyOf(varian.read(), Opcode.SMSG_RAID_GROUP_ONLY) == raidGroupOnly(0).body_);
 }

@@ -8,7 +8,7 @@ import std.bitmanip : nativeToBigEndian, nativeToLittleEndian;
 import std.exception : enforce;
 
 import dmangos.bytes;
-import dmangos.protocol.packet : ServerPacket;
+import dmangos.protocol.packet : Packet, ServerPacket;
 import dmangos.serialization;
 import dmangos.world.crypt : HeaderCrypt, serverHeaderLength;
 import dmangos.world.opcodes;
@@ -114,4 +114,17 @@ struct ServerCharacterLoginFailed
 {
     mixin ServerPacket!(Opcode.SMSG_CHARACTER_LOGIN_FAILED);
     CharacterLoginFailure reason;
+}
+
+/// `SMSG_CHAR_RENAME`: the rename's `result`; on success the character and its new name.
+Packet charRename(ubyte result, bool success, ulong guid, string name)
+{
+    ByteWriter w;
+    w.put(result);
+    if (success)
+    {
+        w.put(guid);
+        w.putCString(name);
+    }
+    return Packet(Opcode.SMSG_CHAR_RENAME, w.data);
 }

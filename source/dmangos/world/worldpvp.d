@@ -1063,14 +1063,10 @@ final class WorldPvpFollower
 
         if (words.length == 0)
             return;
-        ByteWriter w;
-        w.put(zone);
-        w.put(cast(uint)(words.length + 1));
-        w.putCString(words);
-        const body_ = w.data.idup;
+        const message = imported!"dmangos.protocol.battleground".defenseMessage(zone, words);
         foreach (session; players)
             if (session.character.data.zone == zone)
-                session.deliver(Opcode.SMSG_DEFENSE_MESSAGE, body_);
+                session.deliver(message);
     }
 }
 

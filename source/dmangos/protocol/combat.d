@@ -174,3 +174,9 @@ Packet aiReaction(ulong guid, uint reaction)
     w.put(reaction);
     return Packet(Opcode.SMSG_AI_REACTION, w.data);
 }
+
+/// `SMSG_CANCEL_COMBAT`: the client stops swinging.
+Packet cancelCombat()
+{
+    return Packet(Opcode.SMSG_CANCEL_COMBAT, null);
+}

@@ -8,7 +8,7 @@ import std.bitmanip : nativeToBigEndian, nativeToLittleEndian;
 import std.exception : enforce;
 
 import dmangos.bytes;
-import dmangos.protocol.packet : ServerPacket;
+import dmangos.protocol.packet : Packet, ServerPacket;
 import dmangos.serialization;
 import dmangos.world.crypt : HeaderCrypt, serverHeaderLength;
 import dmangos.world.opcodes;
@@ -205,4 +205,12 @@ struct ServerBindPointUpdate
     float z = 0;
     uint map;
     uint zone;
+}
+
+/// `SMSG_SPIRIT_HEALER_CONFIRM`: spirit healer `guid` asks (yes resurrects, `CMSG_SPIRIT_HEALER_ACTIVATE`).
+Packet spiritHealerConfirm(ulong guid)
+{
+    ByteWriter w;
+    w.put(guid);
+    return Packet(Opcode.SMSG_SPIRIT_HEALER_CONFIRM, w.data);
 }

@@ -59,6 +59,11 @@ Done so far:
   `SMSG_ATTACKSTOP`, the four `SMSG_ATTACKSWING_*` errors, `SMSG_SPELLDAMAGESHIELD`, `SMSG_SPELLDISPELLOG`,
   `SMSG_PERIODICAURALOG`, `SMSG_ENVIRONMENTALDAMAGELOG`, `SMSG_PARTYKILLLOG`, `SMSG_DURABILITY_DAMAGE_DEATH`);
 - loot (`dmangos.protocol.loot`: the window, its errors, slots and coins taken, the master's list, the rolls);
+- the scattered rest: the honor inspection, a zone attacked and the defense channel (`battleground`), the talent
+  reset and a feign death resisted (`spell`), the spirit healer, the raid's group check (`instance`, moved from
+  world/homebind.d), a pet's mode, a rename (`charscreen`), a page or spawn animation (`gameobject`), combat
+  cancelled, and the structs already there for the gossip's end, the cinematic, the summons, the stand state and
+  the server message; a `WorldSession` takes a `Packet`;
 - trading (a new `trade` module), the meeting stone (`group`, its structs moved from world/meetingstone.d), item
   cooldowns and timers (`item`), the weather (`worldstate.weather`; world/weather.d hands out `Packet`s);
 - chat channels (`channel`: a channel's notices, `channelNotify`, moved from world/channel.d, and its member list), a

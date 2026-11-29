@@ -186,14 +186,7 @@ private:
         string name = reader.readCString();
         void answer(ubyte result)
         {
-            ByteWriter w;
-            w.put(result);
-            if (result == CharNameResult.CHAR_NAME_SUCCESS)
-            {
-                w.put(fullGuid);
-                w.putCString(name);
-            }
-            deliver(Opcode.SMSG_CHAR_RENAME, w.data);
+            deliver(imported!"dmangos.protocol.charscreen".charRename(result, result == CharNameResult.CHAR_NAME_SUCCESS, fullGuid, name));
         }
         const guid = lowGuid(fullGuid);
         if (fullGuid != context.playerGuid(guid))

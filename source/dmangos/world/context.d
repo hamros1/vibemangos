@@ -2870,12 +2870,11 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
             return;
         const zone = t.zoneAndArea(p.x, p.y, p.z)[0];
         const enemies = client.teamForRace(session.player.data.race);
-        ByteWriter w;
-        w.put(zone);
+        const attacked = imported!"dmangos.protocol.battleground".zoneUnderAttack(zone);
         foreach (other; online)
             if (auto c = cast(Character) other)
                 if (c.player !is null && client.teamForRace(c.player.data.race) != enemies)
-                    c.deliver(Opcode.SMSG_ZONE_UNDER_ATTACK, w.data);
+                    c.deliver(attacked);
     }
 
     /// A `Signal` for the script of dungeon copy `instance` (nothing if it has none).
@@ -3215,10 +3214,10 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
         if (timer.lastAnnounced == long.max || step(left) != step(timer.lastAnnounced))
         {
             timer.lastAnnounced = left;
-            const body_ = packetBody(ServerServerMessage(timer.restart ? ServerMessageType.restartTime
+            const message = imported!"dmangos.protocol.packet".packet(ServerServerMessage(timer.restart ? ServerMessageType.restartTime
                 : ServerMessageType.shutdownTime, durationText(left)));
             foreach (player; online)
-                player.deliver(Opcode.SMSG_SERVER_MESSAGE, body_);
+                player.deliver(message);
         }
         return false;
     }

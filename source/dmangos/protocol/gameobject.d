@@ -27,3 +27,19 @@ Packet fishEscaped()
 {
     return Packet(Opcode.SMSG_FISH_ESCAPED, null);
 }
+
+/// `SMSG_GAMEOBJECT_PAGETEXT`: game object `guid`'s page is shown.
+Packet gameObjectPageText(ulong guid)
+{
+    ByteWriter w;
+    w.put(guid);
+    return Packet(Opcode.SMSG_GAMEOBJECT_PAGETEXT, w.data);
+}
+
+/// `SMSG_GAMEOBJECT_SPAWN_ANIM_OBSOLETE`: game object `guid` appears with its spawn animation.
+Packet gameObjectSpawnAnim(ulong guid)
+{
+    ByteWriter w;
+    w.put(guid);
+    return Packet(Opcode.SMSG_GAMEOBJECT_SPAWN_ANIM_OBSOLETE, w.data);
+}
