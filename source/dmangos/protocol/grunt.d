@@ -1,5 +1,7 @@
 /**
- * Wire definitions of the 1.12.x login protocol (sometimes called "grunt").
+ * Wire definitions of the 1.12.x login protocol (sometimes called "grunt"): the login server's side of the client
+ * protocol (docs/PROTOCOL.md). What another client version changes here: the logon proof's reply, the realm list's
+ * entries, the builds.
  *
  * Each packet is a plain struct, (de)serialized by
  * `dmangos.serialization`. Fixed-size packets `static assert` their
@@ -10,7 +12,7 @@
  * dispatching. Server packets declare their opcode through the
  * `ServerPacket` mixin template, and `encode` writes it.
  */
-module dmangos.auth.protocol;
+module dmangos.protocol.grunt;
 
 import std.exception : enforce;
 import std.traits : hasUDA;

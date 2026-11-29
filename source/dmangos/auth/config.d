@@ -14,7 +14,7 @@ import std.format : format;
 
 import dmangos.json;
 import dmangos.log : LogLevel;
-import dmangos.auth.protocol : supportedBuilds, versionName;
+import dmangos.protocol.grunt : supportedBuilds, versionName;
 
 /// What an automatic wrong-password ban applies to (`WrongPass.BanType`).
 enum WrongPassBanTarget

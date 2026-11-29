@@ -17,7 +17,7 @@ import std.format : format;
 
 import dmangos.log;
 import dmangos.auth.accounts : AccountLevel, toAccountLevel;
-import dmangos.auth.protocol : findBuild, RealmEntry, RealmFlags, RealmType, ServerRealmList;
+import dmangos.protocol.grunt : findBuild, RealmEntry, RealmFlags, RealmType, ServerRealmList;
 
 /// One row of the `realmlist` table, in its column order.
 struct RealmRecord

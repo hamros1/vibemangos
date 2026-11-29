@@ -29,7 +29,7 @@ import dmangos.auth.config : AuthConfig, loadConfig;
 import dmangos.auth.context : AuthContext;
 import dmangos.auth.database : LoginDatabase;
 import dmangos.auth.mysqldb : MySqlLoginDatabase;
-import dmangos.auth.protocol : supportedBuilds;
+import dmangos.protocol.grunt : supportedBuilds;
 import dmangos.auth.session : AuthSession;
 import dmangos.net.server : installShutdownHandlers, NetSession, ServerOptions, TcpServer;
 

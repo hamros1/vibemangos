@@ -44,7 +44,7 @@ import dmangos.auth.accounts;
 import dmangos.auth.config : WrongPassBanTarget;
 import dmangos.auth.context;
 import dmangos.auth.database : autoBanAuthor;
-import dmangos.auth.protocol;
+import dmangos.protocol.grunt;
 import dmangos.auth.realms : buildRealmList;
 
 /// The most unprocessed input a session buffers. The largest client packet is under 100 bytes.

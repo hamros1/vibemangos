@@ -7,7 +7,8 @@ that keep it. Nothing but 1.12 is implemented yet.
 
 ## What differs by client version
 
-- **Packets:** opcode numbers, packet layouts, the movement block, the auth handshake.
+- **Packets:** opcode numbers, packet layouts, the movement block, the auth handshake; on the login server, the
+  logon proof's reply, the realm list's entries and the builds (`dmangos.protocol.grunt`, the login protocol).
 - **Update fields:** each field's slot and size (`updatefields.d`, generated per build). Game code already reaches
   fields by name only (`get!UNIT_FIELD_HEALTH`), so a second build is a second table.
 - **Client data:** the DBC formats (`clientdata.d`'s format strings).
