@@ -812,8 +812,6 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
         reportScripts();
         signalSequence = ulong(startUnixTime) << 20; // above what an earlier run of this node sent
         dungeons.loadInstances();
-        if (config.cluster.enabled && !config.cluster.gateway)
-            readOutdoorWorldStates();
         // The cluster services this node can run (docs/SERVICES.md); standalone it runs them all at once.
         import dmangos.world.groupservice : LootTurnHost;
 
@@ -822,6 +820,10 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
             BattlegroundQueueHost(battlegroup is null ? newBattlegroundQueue() : battlegroup.queue, state,
                 battlegroup is null || battlegroup.host is this, this));
         battlegrounds = new Battlegrounds(this);
+        conditions = new imported!"dmangos.world.worldconditions".WorldConditions(this, battlegrounds, dungeons, calendar,
+            warEffortHere, invasionHere, &instanceScript);
+        if (config.cluster.enabled && !config.cluster.gateway)
+            conditions.readOutdoorWorldStates();
         if (sharedBattles !is null) sharedBattles.attach(this);
         calendar.gameEvents = new GameEvents;
         data.npcs.conditions.eventActive = (uint id) => calendar.gameEvents.isActive(id);
@@ -1042,128 +1044,18 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
 
 
     // -----------------------------------------------------------------------
-    // The Ahn'Qiraj war effort (`dmangos.world.wareffort`)
+    // The conditions' world side (`dmangos.world.worldconditions`)
     // -----------------------------------------------------------------------
 
+    /// The world's side of the conditions (`dmangos.world.worldconditions`).
+    imported!"dmangos.world.worldconditions".WorldConditions conditions;
 
-
-
-
-
-    package bool mapConditionMet(Map where, uint id)
-    {
-        import dmangos.world.conditions : ConditionSubject;
-
-        ConditionSubject subject;
-        subject.worldCondition = &conditionWorldScript;
-        subject.worldState = (uint state) => conditionMapWorldState(where, state);
-        subject.completedEncounter = (uint encounter) => conditionEncounterCompleted(where, encounter);
-        if (auto instance = instanceScript(where.instanceId))
-            subject.instanceCondition = &instance.condition;
-        return data.npcs.conditions.satisfied(id, subject, client);
-    }
-
-    private int[uint][uint] outdoorWorldStates;
-    private MonoTime nextOutdoorWorldStatePoll;
-
-    private void readOutdoorWorldStates()
-    {
-        int[uint][uint] current;
-        foreach (ref state; database.loadOutdoorWorldStates(config.realmId))
-            current[state.map][state.id] = state.value;
-        outdoorWorldStates = current;
-    }
-
-    int conditionMapWorldState(Map where, uint id)
-    {
-        if (auto value = id in where.scriptedWorldStates)
-            return *value;
-        if (!where.instanceId)
-            if (const value = id in outdoorWorldStates.get(where.id, null))
-                return *value;
-        if (auto copy = battlegrounds.find(where.instanceId))
-            if (copy.mapId == where.id)
-                return cast(int) copy.worldStates.get(id, 0);
-        if (where.instanceId)
-        {
-            if (where.id == 70 && id == 700001)
-            {
-                if (!data.annoraScorpidSpawns.length)
-                    return 0;
-                foreach (guid; data.annoraScorpidSpawns)
-                    if (!dungeons.deadInInstance(where.instanceId, guid))
-                        return 0;
-                return 1;
-            }
-            if (const states = where.id in data.encounterCreatureByWorldState)
-                if (const boss = id in *states)
-                    return dungeons.entryKilledInInstance(where.instanceId, *boss);
-        }
-        return conditionRealmState(id);
-    }
-
-    bool worldStateExpressionMet(Map world, uint expression)
-    {
-        auto where = world;
-        if (where is null)
-            return false;
-        const now = unixTime;
-        // Map-wide random expressions give the same result to every worker evaluating the same second.
-        const seed = cast(uint) now ^ (where.id * 31) ^ where.instanceId ^ (expression * 16777619u);
-        return data.worldStateExpressions.matches(expression, id => conditionMapWorldState(where, id),
-            &calendar.gameEvents.holidayActive, now, seed);
-    }
-
-    bool conditionEncounterCompleted(Map where, uint id)
-    {
-        if (where.instanceId)
-            if (const encounters = where.id in data.encounterCreatureById)
-                if (const boss = id in *encounters)
-                    return dungeons.entryKilledInInstance(where.instanceId, *boss);
-        return false;
-    }
-
-    package int conditionRealmState(uint id)
-    {
-        import dmangos.world.scourge : invasionZones;
-        import dmangos.world.wareffort : resources, worldStateDaysLeft;
-
-        if (id == worldStateDaysLeft)
-            return cast(int) warEffortHere.warEffort.daysLeft(unixTime);
-        foreach (i, ref resource; resources)
-        {
-            if (resource.nowState == id)
-                return cast(int) warEffortHere.warEffort.counters[i];
-            if (resource.goalState == id)
-                return cast(int) resource.goal;
-        }
-        foreach (i, ref zone; invasionZones)
-        {
-            if (zone.marker == id)
-                return invasionHere.invasion.remaining(i) != 0;
-            if (zone.remaining == id)
-                return cast(int) invasionHere.invasion.remaining(i);
-        }
-        return 0;
-    }
-
-    bool conditionWorldScript(uint id, uint expected)
-    {
-        import dmangos.world.scourge : invasionZones;
-        import dmangos.world.wareffort : resources, worldStateDaysLeft;
-
-        if (id == worldStateDaysLeft)
-            return warEffortHere.warEffort.daysLeft(unixTime) == expected;
-        foreach (i, ref resource; resources)
-            if (resource.nowState == id)
-                return warEffortHere.warEffort.counters[i] >= resource.goal;
-        foreach (i, ref zone; invasionZones)
-            if (zone.marker == id)
-                return invasionHere.invasion.remaining(i) != 0;
-        return false;
-    }
-
-
+    package bool mapConditionMet(Map where, uint id) { return conditions.mapConditionMet(where, id); } ///
+    int conditionMapWorldState(Map where, uint id) { return conditions.mapWorldState(where, id); } ///
+    bool worldStateExpressionMet(Map world, uint expression) { return conditions.worldStateExpressionMet(world, expression); } ///
+    bool conditionEncounterCompleted(Map where, uint id) { return conditions.encounterCompleted(where, id); } ///
+    package int conditionRealmState(uint id) { return conditions.realmState(id); } ///
+    bool conditionWorldScript(uint id, uint expected) { return conditions.worldScript(id, expected); } ///
 
     // -----------------------------------------------------------------------
     // World PvP: the Eastern Plaguelands' towers, Silithus's Silithyst (`dmangos.world.worldpvp`)
@@ -3712,14 +3604,8 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
         recovery.refreshQuestActors(true);
         recovery.retryRegionRecovery();
         purgeExpiredOutdoorCorpses();
-        if (config.cluster.enabled && !config.cluster.gateway && now >= nextOutdoorWorldStatePoll)
-        {
-            nextOutdoorWorldStatePoll = now + 1.seconds;
-            try
-                readOutdoorWorldStates();
-            catch (imported!"dmangos.mysql".DatabaseException error)
-                imported!"dmangos.log".warning!"outdoor world states: could not refresh persisted values: %s"(error.msg);
-        }
+        if (config.cluster.enabled && !config.cluster.gateway)
+            conditions.pollOutdoorWorldStates(now);
         updateScripts(cast(uint) elapsed.total!"msecs");
         recovery.updateOutdoorScriptActors();
         recovery.updateDungeonFights();

@@ -1439,7 +1439,7 @@ mixin template DbScriptRunner()
     private void publishOutdoorStep(Map map, ref OutdoorScriptStep planned)
     {
         foreach (ref state; planned.worldStates)
-            outdoorWorldStates[state.map][state.id] = state.value;
+            conditions.outdoorWorldStates[state.map][state.id] = state.value;
         foreach (ref effect; planned.effects)
             effect.apply();
         foreach (ref effect; planned.summons)
@@ -2634,7 +2634,7 @@ mixin template DbScriptRunner()
             else if (canWrite())
             {
                 database.saveOutdoorWorldState(config.realmId, state);
-                outdoorWorldStates[map.id][state.id] = state.value;
+                conditions.outdoorWorldStates[map.id][state.id] = state.value;
             }
             break;
         }
