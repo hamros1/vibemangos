@@ -2707,7 +2707,7 @@ mixin template BattlegroundHandlers()
             flushInventory(alreadySaved: true);
         }
         if (payment.mail.id)
-            deliver(Opcode.SMSG_RECEIVED_MAIL, [ubyte(0), 0, 0, 0]);
+            deliver(imported!"dmangos.protocol.mail".receivedMail());
         if (draft !is null)
         {
             player.reputation = draft;

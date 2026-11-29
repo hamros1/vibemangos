@@ -105,18 +105,7 @@ package:
     void sendMailResult(uint mailId, MailAction action, MailError error, uint equipError = 0, uint itemGuid = 0,
         uint itemCount = 0)
     {
-        ByteWriter w;
-        w.put(mailId);
-        w.put(cast(uint) action);
-        w.put(cast(uint) error);
-        if (error == MailError.equipError)
-            w.put(equipError);
-        else if (action == MailAction.itemTaken)
-        {
-            w.put(itemGuid);
-            w.put(itemCount);
-        }
-        me.deliver(Opcode.SMSG_SEND_MAIL_RESULT, w.data);
+        me.deliver(imported!"dmangos.protocol.mail".sendMailResult(mailId, action, error, equipError, itemGuid, itemCount));
     }
 
     /**
@@ -215,46 +204,25 @@ package:
         if (!nearMailbox(reader.read!ulong))
             return;
         const now = env.unixTime;
-        ByteWriter list;
-        ubyte count;
+        import dmangos.protocol.mail : mailList, MailShown;
+
+        MailShown[] shown;
         foreach (ref m; env.worldDatabase.loadMail(me.player.data.guid))
         {
-            if (count >= 50)
+            if (shown.length >= 50)
                 break;
             if (m.deliverTime > now)
                 continue;
-            list.put(m.id);
-            list.put(m.messageType);
-            if (m.messageType == 0)
-                list.put(ulong(m.sender));
-            else
-                list.put(m.sender);
-            list.putCString(m.subject);
-            list.put(m.itemTextId);
-            list.put(0u);
-            list.put(uint(m.stationery));
             auto item = m.itemGuid ? env.worldDatabase.looseItem(m.itemGuid) : typeof(env.worldDatabase.looseItem(0)).init;
             const has = !item.isNull;
-            list.put(has ? item.get.entry : 0u);
-            list.put(0u); // permanent enchantment
-            list.put(has ? cast(uint) item.get.randomPropertyId : 0u);
-            list.put(0u); // suffix factor
-            list.put(cast(ubyte)(has ? item.get.count : 0));
-            list.put(0u); // charges
             const proto = has ? item.get.entry in env.worldData.items : null;
-            list.put(proto is null ? 0u : proto.maxDurability);
-            list.put(has ? item.get.durability : 0u);
-            list.put(m.money);
-            list.put(m.cod);
-            list.put(m.checked);
-            list.put(cast(float)(m.expireTime - now) / (24 * 60 * 60));
-            list.put(m.templateId);
-            ++count;
+            shown ~= MailShown(m.id, m.messageType, m.sender, m.subject, m.itemTextId, uint(m.stationery),
+                has ? item.get.entry : 0u, has ? cast(uint) item.get.randomPropertyId : 0u,
+                cast(ubyte)(has ? item.get.count : 0), proto is null ? 0u : proto.maxDurability,
+                has ? item.get.durability : 0u, m.money, m.cod, m.checked,
+                cast(float)(m.expireTime - now) / (24 * 60 * 60), m.templateId);
         }
-        ByteWriter w;
-        w.put(count);
-        w.putBytes(list.data);
-        me.deliver(Opcode.SMSG_MAIL_LIST_RESULT, w.data);
+        me.deliver(mailList(shown));
     }
 
     /// The player takes a letter's money.
@@ -411,10 +379,7 @@ package:
     void handleItemTextQuery(ref ByteReader reader)
     {
         const textId = reader.read!uint;
-        ByteWriter w;
-        w.put(textId);
-        w.putCString(env.worldDatabase.itemText(textId));
-        me.deliver(Opcode.SMSG_ITEM_TEXT_QUERY_RESPONSE, w.data);
+        me.deliver(imported!"dmangos.protocol.mail".itemTextQueryResponse(textId, env.worldDatabase.itemText(textId)));
     }
 
     /// The client asks when mail comes next: 0 if there is unread mail, else a day ago.
@@ -426,9 +391,7 @@ package:
         foreach (ref m; env.worldDatabase.loadMail(me.player.data.guid))
             if (m.deliverTime <= now && !(m.checked & mailRead))
                 unread = true;
-        ByteWriter w;
-        w.put(unread ? 0.0f : -86_400.0f);
-        me.deliver(Opcode.MSG_QUERY_NEXT_MAIL_TIME, w.data);
+        me.deliver(imported!"dmangos.protocol.mail".queryNextMailTime(unread));
     }
 }
 

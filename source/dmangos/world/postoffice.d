@@ -43,7 +43,7 @@ final class PostOffice
         mail.expireTime = mail.deliverTime + (mail.cod ? 3 : 30) * 24 * 60 * 60;
         env.worldDatabase.sendMail(mail);
         if (delay == 0)
-            players.deliverTo(mail.receiver, Opcode.SMSG_RECEIVED_MAIL, [ubyte(0), 0, 0, 0]);
+            players.deliverTo(mail.receiver, imported!"dmangos.protocol.mail".receivedMail());
     }
 
     /**
@@ -99,10 +99,10 @@ final class PostOffice
 
         const house = auctionHouse(a.houseId);
         const cut = house is null ? 0 : a.cut(*house, env.settings.rateAuctionCut);
-        players.deliverTo(a.owner, Opcode.SMSG_AUCTION_OWNER_NOTIFICATION, ownerNotification(a, true));
+        players.deliverTo(a.owner, imported!"dmangos.protocol.mail".ownerNotification(a, true));
         auctionMail(a.owner, a, AuctionMail.successful, a.bid + a.deposit - cut, false,
             format!"%16x:%s:%s:%s:%s"(a.bidder, a.bid, a.buyout, a.deposit, cut));
-        players.deliverTo(a.bidder, Opcode.SMSG_AUCTION_BIDDER_NOTIFICATION, bidderNotification(a, true));
+        players.deliverTo(a.bidder, imported!"dmangos.protocol.mail".bidderNotification(a, true));
         auctionMail(a.bidder, a, AuctionMail.won, 0, true, format!"%16x:%s:%s"(a.owner, a.bid, a.buyout));
     }
 
@@ -111,7 +111,7 @@ final class PostOffice
     {
         import dmangos.world.opcodes : Opcode;
 
-        players.deliverTo(a.owner, Opcode.SMSG_AUCTION_OWNER_NOTIFICATION, ownerNotification(a, false));
+        players.deliverTo(a.owner, imported!"dmangos.protocol.mail".ownerNotification(a, false));
         auctionMail(a.owner, a, AuctionMail.expired, 0, true);
     }
 
@@ -120,7 +120,7 @@ final class PostOffice
     {
         import dmangos.world.opcodes : Opcode;
 
-        players.deliverTo(old.bidder, Opcode.SMSG_AUCTION_BIDDER_NOTIFICATION, bidderNotification(old, false));
+        players.deliverTo(old.bidder, imported!"dmangos.protocol.mail".bidderNotification(old, false));
         auctionMail(old.bidder, old, AuctionMail.outbidded, old.bid, false);
     }
 
