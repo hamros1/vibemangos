@@ -479,7 +479,7 @@ mixin template DbScriptRunner()
     import dmangos.world.database : OutdoorScriptCheckpoint, OutdoorSummonKind, OutdoorSummonRequest, OutdoorWorldState, QuestActorCheckpoint;
     import dmangos.world.gameobject : GameObject;
     import dmangos.world.grid : noCell;
-    import dmangos.world.map : Map;
+    import dmangos.world.map : GameObjectOnMap, Map;
     import dmangos.world.movement : Position;
     import dmangos.world.replication : Replica;
 

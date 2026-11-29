@@ -562,7 +562,7 @@ final class RegionRecoverer
 
     package void checkpointOutdoorScriptObject(Map map, GameObject go, bool immediate = false)
     {
-        const expires = world.scriptedGameObjects.get(WorldContext.GameObjectOnMap(map, go.guid), 0L);
+        const expires = world.scriptedGameObjects.get(imported!"dmangos.world.map".GameObjectOnMap(map, go.guid), 0L);
         const state = outdoorObjectCheckpoint(map, go, expires);
         if (state.actor)
             saveOutdoorScriptActor(state, immediate);
@@ -653,7 +653,7 @@ final class RegionRecoverer
                         }
                         else if (object.lootState == GoLootState.ready)
                         {
-                            if (WorldContext.GameObjectOnMap(where, object.guid) in world.scriptedGameObjects)
+                            if (imported!"dmangos.world.map".GameObjectOnMap(where, object.guid) in world.scriptedGameObjects)
                                 checkpointOutdoorScriptObject(where, object);
                             else
                             {

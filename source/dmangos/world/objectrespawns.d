@@ -54,7 +54,7 @@ final class ObjectRespawns
             return false;
         if (go.spawn.respawnSeconds < 0)
             return world.recovery.durableScriptedSpawn(go.spawn, *go.template_)
-                && WorldContext.GameObjectOnMap(world.existingMap(go.spawn.map), go.guid) in world.scriptedGameObjects;
+                && imported!"dmangos.world.map".GameObjectOnMap(world.existingMap(go.spawn.map), go.guid) in world.scriptedGameObjects;
         return gameObjectPools.manages(go.spawn.guid)
             || env.worldData.pools is null || !env.worldData.pools.inPool(PoolMember.Kind.gameObject, go.spawn.guid);
     }
@@ -84,7 +84,7 @@ final class ObjectRespawns
         {
             import std.algorithm.comparison : min;
 
-            const visibleUntil = world.scriptedGameObjects.get(WorldContext.GameObjectOnMap(map, go.guid), long.max);
+            const visibleUntil = world.scriptedGameObjects.get(imported!"dmangos.world.map".GameObjectOnMap(map, go.guid), long.max);
             ByteWriter w;
             go.saveState(w, world.fleet.transportNow(), 0, claimed, looter);
             const previous = outdoorChests.get(go.spawn.guid, InstanceChestRecord.init);
@@ -98,7 +98,7 @@ final class ObjectRespawns
         if (state is null)
             return InstanceChestRecord.init;
         const now = env.unixTime;
-        const visibleUntil = world.scriptedGameObjects.get(WorldContext.GameObjectOnMap(map, go.guid), long.max);
+        const visibleUntil = world.scriptedGameObjects.get(imported!"dmangos.world.map".GameObjectOnMap(map, go.guid), long.max);
         const openedUntil = now + (go.despawnTimer + 999) / 1000;
         const previous = state.chests.get(go.spawn.guid, InstanceChestRecord.init);
         ByteWriter w;
@@ -134,7 +134,7 @@ final class ObjectRespawns
             return false;
         if (!reward.loot.length)
         {
-            world.scriptedGameObjects[WorldContext.GameObjectOnMap(world.dungeons.instanceMaps[go.instanceId], go.guid)] = reward.expiresAt;
+            world.scriptedGameObjects[imported!"dmangos.world.map".GameObjectOnMap(world.dungeons.instanceMaps[go.instanceId], go.guid)] = reward.expiresAt;
             return true;
         }
         auto r = ByteReader(fromHex(reward.loot));

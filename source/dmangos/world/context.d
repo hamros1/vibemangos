@@ -58,7 +58,8 @@ import dmangos.world.wareffort : WarEffort, WarEffortHost;
 import dmangos.world.worldpvp : WorldPvp, WorldPvpFollower, WorldPvpHost;
 import dmangos.cluster.protocol : ChannelCommand;
 import dmangos.world.opcodes : ChatType, Language, Opcode;
-import dmangos.world.map : Map, MapDirectory;
+import dmangos.world.map : GameObjectOnMap, Map, MapDirectory;
+import dmangos.world.mapworld : MapWorld;
 import dmangos.world.npcdata : BroadcastText;
 import dmangos.world.spells : SpellInfo;
 import dmangos.script.api : ActionResult, EntityRef, GameObjectHost, Location, QuestProgress, Waypoint;
@@ -205,7 +206,7 @@ struct ShutdownTimer
  * The server runs a single-threaded event loop, so none of this needs locking.
  */
 final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvironment, PlayerDirectory, MapDirectory,
-    IdSource, ScriptWorld
+    IdSource, ScriptWorld, MapWorld
 {
     // `WorldEnvironment`: what a part runs on (its accessors read the fields below as they are now).
     WorldData worldData() { return data; }
@@ -217,12 +218,18 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
     import dmangos.world.objectrespawns : ObjectRespawns;
 
     /// See `dmangos.world.objectrespawns`.
-    ObjectRespawns objectRespawns;
+    private ObjectRespawns objectRespawns_;
+    /// ditto: its getter (a role, `MapWorld`, names it)
+    @property ObjectRespawns objectRespawns() { return objectRespawns_; }
+    @property const(ObjectRespawns) objectRespawns() const { return objectRespawns_; } /// ditto
 
     import dmangos.world.objectscripts : ObjectScripts;
 
     /// See `dmangos.world.objectscripts`.
-    ObjectScripts objectScripts;
+    private ObjectScripts objectScripts_;
+    /// ditto: its getter (a role, `MapWorld`, names it)
+    @property ObjectScripts objectScripts() { return objectScripts_; }
+    @property const(ObjectScripts) objectScripts() const { return objectScripts_; } /// ditto
 
     import dmangos.world.grouprelay : GroupRelay;
 
@@ -232,7 +239,10 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
     import dmangos.world.remotespells : RemoteSpells;
 
     /// See `dmangos.world.remotespells`.
-    RemoteSpells remoteSpells;
+    private RemoteSpells remoteSpells_;
+    /// ditto: its getter (a role, `MapWorld`, names it)
+    @property RemoteSpells remoteSpells() { return remoteSpells_; }
+    @property const(RemoteSpells) remoteSpells() const { return remoteSpells_; } /// ditto
 
     import dmangos.world.migration : MigrantKeeper;
 
@@ -242,7 +252,10 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
     import dmangos.world.creatureloans : CreatureLoans;
 
     /// See `dmangos.world.creatureloans`.
-    CreatureLoans loans;
+    private CreatureLoans loans_;
+    /// ditto: its getter (a role, `MapWorld`, names it)
+    @property CreatureLoans loans() { return loans_; }
+    @property const(CreatureLoans) loans() const { return loans_; } /// ditto
 
     import dmangos.world.regionrecovery : RegionRecoverer;
 
@@ -252,7 +265,10 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
     import dmangos.world.creaturedeath : DeadCreatures;
 
     /// See `dmangos.world.creaturedeath`.
-    DeadCreatures deadCreatures;
+    private DeadCreatures deadCreatures_;
+    /// ditto: its getter (a role, `MapWorld`, names it)
+    @property DeadCreatures deadCreatures() { return deadCreatures_; }
+    @property const(DeadCreatures) deadCreatures() const { return deadCreatures_; } /// ditto
 
     import dmangos.world.spawnediting : SpawnEditor;
 
@@ -272,7 +288,10 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
     import dmangos.world.creaturelinking : Linking;
 
     /// What the links of this node's creatures do (`dmangos.world.creaturelinking.Linking`).
-    Linking links;
+    private Linking links_;
+    /// ditto: its getter (a role, `MapWorld`, names it)
+    @property Linking links() { return links_; }
+    @property const(Linking) links() const { return links_; } /// ditto
 
     import dmangos.world.wareffort : WarEffortFollower;
 
@@ -324,7 +343,10 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
     Guilds guilds;
 
     /// The gameplay scripts (docs/SCRIPTING.md), found in `dmangos.scripts` at compile time.
-    ScriptRuntime scripts;
+    private ScriptRuntime scripts_;
+    /// ditto: its getter (a role, `MapWorld`, names it)
+    @property ScriptRuntime scripts() { return scripts_; }
+    @property const(ScriptRuntime) scripts() const { return scripts_; } /// ditto
     package InstanceScript[uint] instanceScripts; // by instance id: the scripts of the copies loaded here
     package InstanceScript[uint] worldScripts;    // by map id, the continents' scripts here
 
@@ -541,7 +563,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
     void delegate(ushort, const ref PeriodicResult) sendPeriodicResult;
 
     /// Find a remote solo recipient even when it has no replica near the victim.
-    package Tuple!(ushort, "node", uint, "level") remoteKillRecipient(ulong guid, Map map_)
+    Tuple!(ushort, "node", uint, "level") remoteKillRecipient(ulong guid, Map map_)
     {
         import dmangos.world.updatefields : TypeId, UNIT_FIELD_LEVEL;
 
@@ -763,18 +785,18 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
         LoginDatabase accounts = null, Battlegroup sharedBattles = null)
     in (database !is null && data !is null && client !is null)
     {
-        objectRespawns = new ObjectRespawns(this);
-        objectScripts = new ObjectScripts(this);
+        objectRespawns_ = new ObjectRespawns(this);
+        objectScripts_ = new ObjectScripts(this);
         groupRelay = new GroupRelay(this);
-        remoteSpells = new RemoteSpells(this);
+        remoteSpells_ = new RemoteSpells(this);
         migrants = new MigrantKeeper(this);
-        loans = new CreatureLoans(this);
+        loans_ = new CreatureLoans(this);
         recovery = new RegionRecoverer(this);
-        deadCreatures = new DeadCreatures(this);
+        deadCreatures_ = new DeadCreatures(this);
         spawnEditor = new SpawnEditor(this);
         invasionHere = new InvasionFollower(this);
         calendar = new EventCalendar(this);
-        links = new Linking(this);
+        links_ = new Linking(this);
         warEffortHere = new WarEffortFollower(this);
         fleet = new Ships(this);
         postOffice = new PostOffice(this, this, this);
@@ -823,7 +845,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
         groups.load(database.loadGroups());
         guilds = new Guilds;
         guilds.load(database.loadGuilds());
-        scripts = ScriptRuntime.of!scriptModules();
+        scripts_ = ScriptRuntime.of!scriptModules();
         reportScripts();
         signalSequence = ulong(startUnixTime) << 20; // above what an earlier run of this node sent
         dungeons.loadInstances();
@@ -1593,7 +1615,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
     // -----------------------------------------------------------------------
 
     /// The group player `player` is in (0: none), for what a `PerViewer` shows it.
-    package uint groupIdOf(ulong player)
+    uint groupIdOf(ulong player)
     {
         auto group = groups.of(player);
         return group is null ? 0 : group.id;
@@ -1604,7 +1626,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
      * in its checkpoint; outdoors on a clustered server, a quest's actor that lasts (a timed summon, one whose
      * faction a quest changed) or its game object.
      */
-    package bool keepsIdleObjectLoaded(Map map, MapObject object)
+    bool keepsIdleObjectLoaded(Map map, MapObject object)
     {
         if (map.instanceId)
         {
@@ -1621,7 +1643,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
 
     /// A freshly spawned object became `map`'s own (loaded with its cell or put there by a script): a scripted game
     /// object's `Spawned` is raised in the world's phase.
-    package void objectArrived(Map map, MapObject object)
+    void objectArrived(Map map, MapObject object)
     {
         if (auto go = cast(GameObject) object)
             if (go.behaviour && scripts.handles!(imported!"dmangos.script.api".Spawned)(go.behaviour))
@@ -1630,7 +1652,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
 
     /// An object left `map` for good (gone, or handed to another node) after its state was saved: what the world
     /// held of it goes.
-    package void objectLeft(Map map, MapObject object)
+    void objectLeft(Map map, MapObject object)
     {
         if (auto creature = cast(Creature) object)
             ownedSummonGone(map, creature);
@@ -1644,7 +1666,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
 
     /// A creature of `map` died of something no player is credited with: it dies, and its death is queued for the
     /// deaths phase.
-    package void creatureDies(Map map, Creature c)
+    void creatureDies(Map map, Creature c)
     {
         links.linkedDeath(map, c); // its pack's part first, while it is still known
         c.die(map, unixTime);
@@ -1657,7 +1679,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
     }
 
     /// A creature of `map` was hurt and lives: its fight is kept for a crash (a clustered server's).
-    package void checkpointCreatureFight(Map map, Creature creature)
+    void checkpointCreatureFight(Map map, Creature creature)
     {
         if (!config.cluster.enabled)
             return;
@@ -1668,7 +1690,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
     }
 
     /// A quest's actor on `map` did something its script's state follows: kept for a crash (outdoors, clustered).
-    package void questActorChanged(Map map, Creature creature, ulong player, bool immediate)
+    void questActorChanged(Map map, Creature creature, ulong player, bool immediate)
     {
         if (!map.instanceId && config.cluster.enabled)
             recovery.checkpointQuestActor(map, creature, player, immediate);
@@ -1676,18 +1698,18 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
 
     /// Whether a creature of `map` may ask another node's creatures for help, and send its swings to a target there
     /// (the open world of a clustered server).
-    package bool lendsCreatures(const Map map) const
+    bool lendsCreatures(const Map map) const
     {
         return !map.instanceId && sendCreatureLoan !is null;
     }
 
-    package bool swingsRemotely(const Map map) const /// ditto
+    bool swingsRemotely(const Map map) const /// ditto
     {
         return !map.instanceId && sendCreatureSwing !is null;
     }
 
     /// A creature of `map` reached a waypoint with a script: the script starts, the creature its source and target.
-    package void waypointScript(Map map, Creature creature, uint scriptId)
+    void waypointScript(Map map, Creature creature, uint scriptId)
     {
         import dmangos.world.dbscripts : DbScriptType;
 
@@ -1696,7 +1718,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
 
     /// A player was put on `map`: its dungeon's script hears of it, and the rolls under way on what lies there are
     /// the player's to join again.
-    package void playerAdded(Map map, Inhabitant who)
+    void playerAdded(Map map, Inhabitant who)
     {
         import dmangos.script.api : PlayerEntered;
 
@@ -1739,7 +1761,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
     }
 
     /// Per-viewer faction for an opposite-faction party member. The authoritative faction never changes.
-    package uint groupViewerFaction(ulong target, const ref UpdateValues fields, const Player viewer) const
+    uint groupViewerFaction(ulong target, const ref UpdateValues fields, const Player viewer) const
     {
         import dmangos.world.updatefields : UNIT_FIELD_BYTES_0, UNIT_FIELD_FACTIONTEMPLATE;
 
@@ -1750,7 +1772,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
         return viewer.values.get!UNIT_FIELD_FACTIONTEMPLATE;
     }
 
-    package bool battlegroundPaused(Map map)
+    bool battlegroundPaused(Map map)
     {
         if (map.instanceId)
             if (auto copy = battlegrounds.find(map.instanceId))
@@ -2696,7 +2718,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
      * for the same creature once in 30 seconds, so one that does not attack after all is not
      * followed back and forth.
      */
-    package void replicaNoticing(Inhabitant who, Replica replica)
+    void replicaNoticing(Inhabitant who, Replica replica)
     {
         import dmangos.world.combat : levelFor;
         import dmangos.world.creatureai : isNeutralToAll;
@@ -2762,7 +2784,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
      * up after them (and comes back with its spawn's respawn time). A scripted trap with no spell of its
      * own (Sapphiron's birth) is sprung for its script alone.
      */
-    package void trapSprung(Map map, Inhabitant who, GameObject trap)
+    void trapSprung(Map map, Inhabitant who, GameObject trap)
     {
         import dmangos.world.gameobject : GoLootState;
 
@@ -3049,13 +3071,6 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
     const(Waypoint)[] escortPath(uint entry)
     {
         return data.escortPaths.get(entry, null);
-    }
-
-    /// A game object on its map, as the busy scripts (`ObjectScripts`), migration and recovery key it.
-    package static struct GameObjectOnMap
-    {
-        Map map;
-        ulong guid; // distinct copies of a dungeon use the same spawn GUIDs
     }
 
     /// Spell list `id`'s spells (`creature_spell_list`); empty if none.

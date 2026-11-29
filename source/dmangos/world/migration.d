@@ -163,7 +163,7 @@ final class MigrantKeeper
         long expires = expiresOverride;
         if (!gameObject.instanceId && !expires)
             if (auto active = world.existingMap(gameObject.spawn.map))
-                expires = world.scriptedGameObjects.get(WorldContext.GameObjectOnMap(active, gameObject.guid), 0L);
+                expires = world.scriptedGameObjects.get(imported!"dmangos.world.map".GameObjectOnMap(active, gameObject.guid), 0L);
         auto kind = MigrantKind.gameObject;
         if ((gameObject.instanceId || expires) && !gameObject.owner && gameObject.spawn.guid >= temporaryCounterStart)
         {
@@ -353,7 +353,7 @@ final class MigrantKeeper
         const at = go.carriedExpiry;
         if (at > env.unixTime)
         {
-            world.scriptedGameObjects[WorldContext.GameObjectOnMap(destination, go.guid)] = at;
+            world.scriptedGameObjects[imported!"dmangos.world.map".GameObjectOnMap(destination, go.guid)] = at;
             return true;
         }
         if (!at && !requiresExpiry)

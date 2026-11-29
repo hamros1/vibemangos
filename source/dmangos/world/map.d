@@ -72,6 +72,13 @@ import dmangos.world.terrain : defaultHeightSearch, defaultWaterSearch, invalidH
     LiquidStatus, Terrain;
 
 /// What the map needs from a player in it.
+/// A game object on its map, as the busy scripts (`ObjectScripts`), migration and recovery key it.
+struct GameObjectOnMap
+{
+    Map map;
+    ulong guid; // distinct copies of a dungeon use the same spawn GUIDs
+}
+
 /**
  * The maps of this node, found by id (and copy): the role a part takes to reach a map other than its own instead
  * of the whole world context (docs/ARCHITECTURE.md, "Dependencies"). `WorldContext` implements it.
@@ -467,7 +474,7 @@ final class Map : MotionWorld
      * that happens here (a creature's death, a trap sprung, an object gone, a player put on the map) is a method
      * of it, called where it happens.
      */
-    package imported!"dmangos.world.context".WorldContext world;
+    package imported!"dmangos.world.mapworld".MapWorld world;
 
     package ElevatorPath delegate(ulong guid, const ref UpdateValues fields) elevatorPath;
     package uint delegate() elevatorClock;

@@ -74,7 +74,7 @@ final class ObjectScripts
     }
 
 
-    package bool[WorldContext.GameObjectOnMap] tickingObjects;
+    package bool[imported!"dmangos.world.map".GameObjectOnMap] tickingObjects;
     package GameObjectArrival[] objectArrivals; // scripted game objects put in the world, for `Spawned`
 
     package static struct GameObjectArrival
@@ -106,7 +106,7 @@ final class ObjectScripts
     package void noteTickingObject(GameObject go, Map map)
     {
         if (go.behaviour && world.scripts.busy(go.behaviour))
-            tickingObjects[WorldContext.GameObjectOnMap(map, go.guid)] = true;
+            tickingObjects[imported!"dmangos.world.map".GameObjectOnMap(map, go.guid)] = true;
     }
 
     /// A player accepted quest `quest` from game object `go`: its script hears of it.
