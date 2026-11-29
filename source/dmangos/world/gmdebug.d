@@ -400,7 +400,8 @@ bool handleGetBytesCommand(Character gm, uint slot)
 }
 
 /// The four movement tests: an order to the selected player, then "... Test Ran.".
-bool movementTest(Opcode opcode)(Character gm, string what, bool failWithoutSelection)
+bool movementTest(imported!"dmangos.protocol.movement".MoveOrder order, Character gm, string what,
+    bool failWithoutSelection)
 {
     auto target = gm.selectedCharacter(true);
     if (target is null)
@@ -408,7 +409,7 @@ bool movementTest(Opcode opcode)(Character gm, string what, bool failWithoutSele
         gm.redSystemMessage("No character selected.");
         return !failWithoutSelection;
     }
-    target.sendMovementOrder!opcode();
+    target.sendMovementOrder(order);
     gm.greenSystemMessage(what ~ " Test Ran.");
     return true;
 }
@@ -416,25 +417,25 @@ bool movementTest(Opcode opcode)(Character gm, string what, bool failWithoutSele
 /// `.debug unroot`.
 bool handleDebugUnrootCommand(Character gm)
 {
-    return movementTest!(Opcode.SMSG_FORCE_MOVE_UNROOT)(gm, "UnRoot", true);
+    return movementTest(imported!"dmangos.protocol.movement".MoveOrder.unroot, gm, "UnRoot", true);
 }
 
 /// `.debug root`.
 bool handleDebugRootCommand(Character gm)
 {
-    return movementTest!(Opcode.SMSG_FORCE_MOVE_ROOT)(gm, "Root", false);
+    return movementTest(imported!"dmangos.protocol.movement".MoveOrder.root, gm, "Root", false);
 }
 
 /// `.debug landwalk`.
 bool handleDebugLandWalkCommand(Character gm)
 {
-    return movementTest!(Opcode.SMSG_MOVE_LAND_WALK)(gm, "Land Walk", true);
+    return movementTest(imported!"dmangos.protocol.movement".MoveOrder.landWalk, gm, "Land Walk", true);
 }
 
 /// `.debug waterwalk`.
 bool handleDebugWaterWalkCommand(Character gm)
 {
-    return movementTest!(Opcode.SMSG_MOVE_WATER_WALK)(gm, "Water Walk", true);
+    return movementTest(imported!"dmangos.protocol.movement".MoveOrder.waterWalk, gm, "Water Walk", true);
 }
 
 /// `.debug knockback`: the player knocked back the way it faces (5 by default, or for 0).

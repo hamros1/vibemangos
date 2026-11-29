@@ -1840,7 +1840,8 @@ mixin template DbScriptRunner()
     {
         import dmangos.vmap.math : Vector3;
         import dmangos.world.motion : launch, PointMovement, stopMoving;
-        import dmangos.world.spline : MoveSpline, monsterStop;
+        import dmangos.protocol.movement : monsterStop;
+        import dmangos.world.spline : MoveSpline;
         import dmangos.world.opcodes : Opcode;
 
         const here = creature.spline.finalized ? creature.position : creature.spline.position;
@@ -1866,8 +1867,7 @@ mixin template DbScriptRunner()
             stopMoving(creature, map);
             creature.movement.position = Position(to.x, to.y, to.z, step.o != 0 ? step.o : here.orientation);
             map.objectRelocated(creature);
-            map.sendToObservers(creature.guid, Opcode.SMSG_MONSTER_MOVE,
-                monsterStop(creature.guid, creature.position, creature.spline.id));
+            map.sendToObservers(creature.guid, monsterStop(creature.guid, creature.position, creature.spline.id));
             return;
         }
         // Walking, unless told to run (`FORCED_MOVEMENT_RUN`, or a travel speed: a charge).

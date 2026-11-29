@@ -30,34 +30,8 @@ import dmangos.world.movement : baseMoveSpeed, MovementInfo, MoveType;
 import dmangos.world.opcodes : Opcode;
 import dmangos.world.spellids : AuraType;
 
-/// For each `MoveType`: the order, the client's acknowledgement, and what others are told (CMaNGOS `SetSpeed2Opc_table`).
-immutable Opcode[3][MoveType.max + 1] speedOpcodes = [
-    [Opcode.SMSG_FORCE_WALK_SPEED_CHANGE, Opcode.CMSG_FORCE_WALK_SPEED_CHANGE_ACK, Opcode.MSG_MOVE_SET_WALK_SPEED],
-    [Opcode.SMSG_FORCE_RUN_SPEED_CHANGE, Opcode.CMSG_FORCE_RUN_SPEED_CHANGE_ACK, Opcode.MSG_MOVE_SET_RUN_SPEED],
-    [Opcode.SMSG_FORCE_RUN_BACK_SPEED_CHANGE, Opcode.CMSG_FORCE_RUN_BACK_SPEED_CHANGE_ACK,
-        Opcode.MSG_MOVE_SET_RUN_BACK_SPEED],
-    [Opcode.SMSG_FORCE_SWIM_SPEED_CHANGE, Opcode.CMSG_FORCE_SWIM_SPEED_CHANGE_ACK, Opcode.MSG_MOVE_SET_SWIM_SPEED],
-    [Opcode.SMSG_FORCE_SWIM_BACK_SPEED_CHANGE, Opcode.CMSG_FORCE_SWIM_BACK_SPEED_CHANGE_ACK,
-        Opcode.MSG_MOVE_SET_SWIM_BACK_SPEED],
-    [Opcode.SMSG_FORCE_TURN_RATE_CHANGE, Opcode.CMSG_FORCE_TURN_RATE_CHANGE_ACK, Opcode.MSG_MOVE_SET_TURN_RATE],
-];
-
-/// Every speed acknowledgement.
-enum Opcode[] speedAckOpcodes = () {
-    Opcode[] acks;
-    foreach (opcodes; speedOpcodes)
-        acks ~= opcodes[1];
-    return acks;
-}();
-
-/// The kind of movement a speed acknowledgement is for.
-MoveType moveTypeOfAck(Opcode ack) pure nothrow @nogc @safe
-{
-    foreach (type, opcodes; speedOpcodes)
-        if (opcodes[1] == ack)
-            return cast(MoveType) type;
-    assert(0, "not a speed acknowledgement");
-}
+import dmangos.protocol.movement : forceSpeedChange, MoveOrder, movementOrder, moveTypeOfAck, rootRelayOpcode,
+    speedAckOpcodes, speedRelayOpcode;
 
 /**
  * A player's speed rate for `type` by its auras (CMaNGOS `Unit::UpdateSpeed`); `mounted`: it has a mount
@@ -245,13 +219,10 @@ final class MoveOrders
         bool waterWalking, featherFalling, hovering; // as last ordered
     }
 
-    /// An order that names the player and counts (`SMSG_MOVE_WATER_WALK`, ...), chosen at run time.
-    private void sendCountedOrder(Opcode opcode)
+    /// An order that names the player and counts (water walk, ...), chosen at run time.
+    private void sendCountedOrder(MoveOrder order)
     {
-        ByteWriter w;
-        w.putPackedGuid(me.player.guid);
-        w.put(me.moveOrderCounter++);
-        me.deliver(opcode, w.data);
+        me.deliver(movementOrder(order, me.player.guid, me.moveOrderCounter++));
     }
 
     /// `SMSG_FORCE_*_SPEED_CHANGE`: the player's speed for one kind of movement, which its client acknowledges.
@@ -259,11 +230,7 @@ final class MoveOrders
     {
         me.player.speeds[type] = speed;
         ++pendingSpeedAcks[type];
-        ByteWriter w;
-        w.putPackedGuid(me.player.guid);
-        w.put(me.moveOrderCounter++);
-        w.put(speed);
-        me.deliver(speedOpcodes[type][0], w.data);
+        me.deliver(forceSpeedChange(type, me.player.guid, me.moveOrderCounter++, speed));
         me.resetMovementCheck();
     }
 
@@ -294,13 +261,13 @@ final class MoveOrders
         if (walk != waterWalking)
         {
             waterWalking = walk;
-            sendCountedOrder(walk ? Opcode.SMSG_MOVE_WATER_WALK : Opcode.SMSG_MOVE_LAND_WALK);
+            sendCountedOrder(walk ? MoveOrder.waterWalk : MoveOrder.landWalk);
         }
         const feather = me.player.auras.has(AuraType.featherFall);
         if (feather != featherFalling)
         {
             featherFalling = feather;
-            sendCountedOrder(feather ? Opcode.SMSG_MOVE_FEATHER_FALL : Opcode.SMSG_MOVE_NORMAL_FALL);
+            sendCountedOrder(feather ? MoveOrder.featherFall : MoveOrder.normalFall);
             if (!feather)
                 me.surroundings.startFallAt(me.player.position.z);
         }
@@ -308,7 +275,7 @@ final class MoveOrders
         if (hover != hovering)
         {
             hovering = hover;
-            sendCountedOrder(hover ? Opcode.SMSG_MOVE_SET_HOVER : Opcode.SMSG_MOVE_UNSET_HOVER);
+            sendCountedOrder(hover ? MoveOrder.hover : MoveOrder.unhover);
         }
     }
 
@@ -326,7 +293,7 @@ final class MoveOrders
             return;
         ByteWriter speed;
         speed.put(answer.speed);
-        me.relayMovement(speedOpcodes[type][2], ack.movement, speed.data);
+        me.relayMovement(speedRelayOpcode(type), ack.movement, speed.data);
         me.movedOn(ack.movement, opcode);
         if (me.player is null)
             return;
@@ -347,7 +314,7 @@ final class MoveOrders
             return;
         if (!me.takeMovement(ack.movement, opcode))
             return;
-        me.relayMovement(unroot ? Opcode.MSG_MOVE_UNROOT : Opcode.MSG_MOVE_ROOT, ack.movement);
+        me.relayMovement(rootRelayOpcode(!unroot), ack.movement);
         me.movedOn(ack.movement, opcode);
     }
 

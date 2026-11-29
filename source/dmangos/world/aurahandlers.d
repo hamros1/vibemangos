@@ -814,9 +814,9 @@ private:
         const flags = player.values.get!UNIT_FIELD_FLAGS;
         player.values.set!UNIT_FIELD_FLAGS(stunned ? flags | UnitFlags.stunned : flags & ~UnitFlags.stunned);
         if (rooted)
-            sendMovementOrder!(Opcode.SMSG_FORCE_MOVE_ROOT)();
+            sendMovementOrder(imported!"dmangos.protocol.movement".MoveOrder.root);
         else if (player.deathState != DeathState.corpse)
-            sendMovementOrder!(Opcode.SMSG_FORCE_MOVE_UNROOT)();
+            sendMovementOrder(imported!"dmangos.protocol.movement".MoveOrder.unroot);
     }
 
     // -----------------------------------------------------------------------

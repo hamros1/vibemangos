@@ -1,0 +1,214 @@
+/**
+ * The movement packets of the 1.12 client (docs/PROTOCOL.md). Game code names what happens (a root, water walking, a
+ * speed, a walk under way); this module chooses the opcode and lays out the bytes, and is what another client version
+ * replaces.
+ *
+ * $(UL
+ *   $(LI a player's own orders, which its client acknowledges: `movementOrder`, `forceSpeedChange`;)
+ *   $(LI what others are told of a player's speed and roots: `speedSet`, `speedRelayOpcode`, `rootRelayOpcode`;)
+ *   $(LI a creature's modes and speeds, by its spline: `splineMode`, `splineSpeed`;)
+ *   $(LI a walk under way, or a stop: `monsterMove`, `monsterStop`.)
+ * )
+ */
+module dmangos.protocol.movement;
+
+import dmangos.bytes : ByteWriter;
+import dmangos.protocol.packet : Packet;
+import dmangos.vmap.math : putVector;
+import dmangos.world.movement : MovementInfo, MoveType, Position;
+import dmangos.world.opcodes : Opcode;
+import dmangos.world.spline : MonsterMoveType, MoveSpline, packXYZ, SplineFlags;
+
+/// The orders that only name the player and count, which its client acknowledges.
+enum MoveOrder : ubyte
+{
+    root,
+    unroot,
+    waterWalk,
+    landWalk,
+    featherFall,
+    normalFall,
+    hover,
+    unhover,
+}
+
+private immutable Opcode[MoveOrder.max + 1] orderOpcodes = [
+    Opcode.SMSG_FORCE_MOVE_ROOT, Opcode.SMSG_FORCE_MOVE_UNROOT, Opcode.SMSG_MOVE_WATER_WALK,
+    Opcode.SMSG_MOVE_LAND_WALK, Opcode.SMSG_MOVE_FEATHER_FALL, Opcode.SMSG_MOVE_NORMAL_FALL,
+    Opcode.SMSG_MOVE_SET_HOVER, Opcode.SMSG_MOVE_UNSET_HOVER,
+];
+
+/// `order` for the player `guid`, its `counter`th (the client acknowledges with it).
+Packet movementOrder(MoveOrder order, ulong guid, uint counter)
+{
+    ByteWriter w;
+    w.putPackedGuid(guid);
+    w.put(counter);
+    return Packet(orderOpcodes[order], w.data);
+}
+
+/// For each `MoveType`: the order, the client's acknowledgement, and what others are told (CMaNGOS `SetSpeed2Opc_table`).
+private immutable Opcode[3][MoveType.max + 1] speedOpcodes = [
+    [Opcode.SMSG_FORCE_WALK_SPEED_CHANGE, Opcode.CMSG_FORCE_WALK_SPEED_CHANGE_ACK, Opcode.MSG_MOVE_SET_WALK_SPEED],
+    [Opcode.SMSG_FORCE_RUN_SPEED_CHANGE, Opcode.CMSG_FORCE_RUN_SPEED_CHANGE_ACK, Opcode.MSG_MOVE_SET_RUN_SPEED],
+    [Opcode.SMSG_FORCE_RUN_BACK_SPEED_CHANGE, Opcode.CMSG_FORCE_RUN_BACK_SPEED_CHANGE_ACK,
+        Opcode.MSG_MOVE_SET_RUN_BACK_SPEED],
+    [Opcode.SMSG_FORCE_SWIM_SPEED_CHANGE, Opcode.CMSG_FORCE_SWIM_SPEED_CHANGE_ACK, Opcode.MSG_MOVE_SET_SWIM_SPEED],
+    [Opcode.SMSG_FORCE_SWIM_BACK_SPEED_CHANGE, Opcode.CMSG_FORCE_SWIM_BACK_SPEED_CHANGE_ACK,
+        Opcode.MSG_MOVE_SET_SWIM_BACK_SPEED],
+    [Opcode.SMSG_FORCE_TURN_RATE_CHANGE, Opcode.CMSG_FORCE_TURN_RATE_CHANGE_ACK, Opcode.MSG_MOVE_SET_TURN_RATE],
+];
+
+/// `SMSG_FORCE_*_SPEED_CHANGE`: the player `guid`'s speed for `type`, its `counter`th order.
+Packet forceSpeedChange(MoveType type, ulong guid, uint counter, float speed)
+{
+    ByteWriter w;
+    w.putPackedGuid(guid);
+    w.put(counter);
+    w.put(speed);
+    return Packet(speedOpcodes[type][0], w.data);
+}
+
+/// Every speed acknowledgement.
+enum Opcode[] speedAckOpcodes = () {
+    Opcode[] acks;
+    foreach (opcodes; speedOpcodes)
+        acks ~= opcodes[1];
+    return acks;
+}();
+
+/// The kind of movement a speed acknowledgement is for.
+MoveType moveTypeOfAck(Opcode ack) pure nothrow @nogc @safe
+{
+    foreach (type, opcodes; speedOpcodes)
+        if (opcodes[1] == ack)
+            return cast(MoveType) type;
+    assert(0, "not a speed acknowledgement");
+}
+
+/// What others are told of a player's acknowledged speed for `type` (its movement, then the speed).
+Opcode speedRelayOpcode(MoveType type) pure nothrow @nogc @safe
+{
+    return speedOpcodes[type][2];
+}
+
+/// What others are told of a player's acknowledged root (`root`) or its end.
+Opcode rootRelayOpcode(bool root) pure nothrow @nogc @safe
+{
+    return root ? Opcode.MSG_MOVE_ROOT : Opcode.MSG_MOVE_UNROOT;
+}
+
+/// `MSG_MOVE_SET_*_SPEED`: player `guid`, as it moves (`movement`), goes at `speed` for `type`.
+Packet speedSet(MoveType type, ulong guid, const MovementInfo movement, float speed)
+{
+    ByteWriter w;
+    w.putPackedGuid(guid);
+    movement.write(w);
+    w.put(speed);
+    return Packet(speedOpcodes[type][2], w.data);
+}
+
+/// A creature's movement mode, as those who see it are told.
+enum SplineMode : ubyte
+{
+    root,
+    unroot,
+    waterWalk,
+    landWalk,
+    featherFall,
+    normalFall,
+    hover,
+    unhover,
+}
+
+private immutable Opcode[SplineMode.max + 1] splineModeOpcodes = [
+    Opcode.SMSG_SPLINE_MOVE_ROOT, Opcode.SMSG_SPLINE_MOVE_UNROOT, Opcode.SMSG_SPLINE_MOVE_WATER_WALK,
+    Opcode.SMSG_SPLINE_MOVE_LAND_WALK, Opcode.SMSG_SPLINE_MOVE_FEATHER_FALL, Opcode.SMSG_SPLINE_MOVE_NORMAL_FALL,
+    Opcode.SMSG_SPLINE_MOVE_SET_HOVER, Opcode.SMSG_SPLINE_MOVE_UNSET_HOVER,
+];
+
+/// `SMSG_SPLINE_MOVE_*`: creature `guid` is in `mode` now.
+Packet splineMode(SplineMode mode, ulong guid)
+{
+    ByteWriter w;
+    w.putPackedGuid(guid);
+    return Packet(splineModeOpcodes[mode], w.data);
+}
+
+/// `SMSG_SPLINE_SET_*_SPEED`: creature `guid` walks or runs (`type`, one of the two) at `speed`.
+Packet splineSpeed(MoveType type, ulong guid, float speed)
+in (type == MoveType.walk || type == MoveType.run, "1.12 tells a creature's walk and run speeds only")
+{
+    ByteWriter w;
+    w.putPackedGuid(guid);
+    w.put(speed);
+    return Packet(type == MoveType.walk ? Opcode.SMSG_SPLINE_SET_WALK_SPEED : Opcode.SMSG_SPLINE_SET_RUN_SPEED, w.data);
+}
+
+/**
+ * `SMSG_MONSTER_MOVE` for a started spline: the start, the facing, the flags (with the run mode the client wants to
+ * see), the duration and the path, as the destination and the packed offsets of the points before it.
+ */
+Packet monsterMove(ulong guid, const ref MoveSpline spline)
+in (spline.initialized)
+{
+    ByteWriter w;
+    w.putPackedGuid(guid);
+    const path = spline.path;
+    putVector(w, path[0]);
+    w.put(spline.id);
+    if (spline.flags & SplineFlags.finalAngle)
+    {
+        w.put(ubyte(MonsterMoveType.facingAngle));
+        w.put(spline.facingAngle);
+    }
+    else
+        w.put(ubyte(MonsterMoveType.normal));
+    w.put(uint((spline.flags & ~SplineFlags.noMonsterMove) | SplineFlags.runMode));
+    w.put(spline.duration);
+
+    if (spline.flags & SplineFlags.flying)
+    {
+        const destinations = path[1 .. $ - 1];
+        w.put(cast(uint) destinations.length);
+        foreach (point; destinations)
+            putVector(w, point);
+        return Packet(Opcode.SMSG_MONSTER_MOVE, w.data);
+    }
+
+    // The destination, then the offsets to it of the points between, if not tiny.
+    const destination = path[$ - 2];
+    uint[] offsets;
+    foreach (point; path[1 .. $ - 2])
+    {
+        const offset = destination - point;
+        if (offset.dot(offset) >= 0.5f)
+            offsets ~= packXYZ(offset.x, offset.y, offset.z);
+    }
+    w.put(cast(uint)(offsets.length + 1));
+    putVector(w, destination);
+    foreach (packed; offsets)
+        w.put(packed);
+    return Packet(Opcode.SMSG_MONSTER_MOVE, w.data);
+}
+
+/// `SMSG_MONSTER_MOVE` for a stop: where it stands.
+Packet monsterStop(ulong guid, Position at, uint splineId)
+{
+    ByteWriter w;
+    w.putPackedGuid(guid);
+    w.put(at.x);
+    w.put(at.y);
+    w.put(at.z);
+    w.put(splineId);
+    w.put(ubyte(MonsterMoveType.stop));
+    return Packet(Opcode.SMSG_MONSTER_MOVE, w.data);
+}
+
+unittest
+{
+    assert(movementOrder(MoveOrder.root, 1, 7) == Packet(Opcode.SMSG_FORCE_MOVE_ROOT, [1, 1, 7, 0, 0, 0]));
+    assert(splineMode(SplineMode.hover, 1).opcode == Opcode.SMSG_SPLINE_MOVE_SET_HOVER);
+    assert(moveTypeOfAck(Opcode.CMSG_FORCE_SWIM_SPEED_CHANGE_ACK) == MoveType.swim);
+    assert(speedRelayOpcode(MoveType.run) == Opcode.MSG_MOVE_SET_RUN_SPEED);
+}

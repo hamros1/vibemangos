@@ -53,7 +53,8 @@ final class Taxi
     import dmangos.world.npchandlers : NpcFlag;
     import dmangos.world.opcodes;
     import dmangos.world.packets : ClientGuid;
-    import dmangos.world.spline : MoveSpline, monsterMove, SplineFlags;
+    import dmangos.protocol.movement : monsterMove;
+    import dmangos.world.spline : MoveSpline, SplineFlags;
     import dmangos.world.taxi;
     import dmangos.world.updatefields;
 
@@ -298,7 +299,7 @@ final class Taxi
         taxiRelocate = 0;
         taxiSavedPoint = -1;
         noteFlightPoint();
-        me.map.sendToWatchers(me, Opcode.SMSG_MONSTER_MOVE, monsterMove(me.player.guid, taxiSpline), true);
+        me.map.sendToWatchers(me, monsterMove(me.player.guid, taxiSpline), true);
     }
 
     // `player.data.taxiPath`, what a save writes, follows the flight: the path point ahead of the player.

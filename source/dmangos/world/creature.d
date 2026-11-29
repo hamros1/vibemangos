@@ -900,14 +900,8 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
             foreach (type; [MoveType.walk, MoveType.run])
                 speeds[type] = speeds[type] / auraSpeedFactor * factor;
             auraSpeedFactor = factor;
-            foreach (pair; [[Opcode.SMSG_SPLINE_SET_WALK_SPEED, MoveType.walk],
-                    [Opcode.SMSG_SPLINE_SET_RUN_SPEED, MoveType.run]])
-            {
-                ByteWriter w;
-                w.putPackedGuid(guid);
-                w.put(speeds[pair[1]]);
-                world.sendToObservers(guid, cast(Opcode) pair[0], w.data);
-            }
+            foreach (type; [MoveType.walk, MoveType.run])
+                world.sendToObservers(guid, imported!"dmangos.protocol.movement".splineSpeed(type, guid, speeds[type]));
         }
         // Its attack times by its haste and slows (Thunder Clap, Chilled): the template's, scaled; its casts too.
         {
@@ -933,16 +927,15 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
         {
             AuraType aura;
             MovementFlags flag;
-            Opcode enable, disable;
+            imported!"dmangos.protocol.movement".SplineMode enable, disable;
         }
 
+        import dmangos.protocol.movement : SplineMode, splineMode;
+
         static immutable MovementAura[] modes = [
-            MovementAura(AuraType.waterWalk, MovementFlags.waterWalking,
-                Opcode.SMSG_SPLINE_MOVE_WATER_WALK, Opcode.SMSG_SPLINE_MOVE_LAND_WALK),
-            MovementAura(AuraType.featherFall, MovementFlags.safeFall,
-                Opcode.SMSG_SPLINE_MOVE_FEATHER_FALL, Opcode.SMSG_SPLINE_MOVE_NORMAL_FALL),
-            MovementAura(AuraType.hover, MovementFlags.hover,
-                Opcode.SMSG_SPLINE_MOVE_SET_HOVER, Opcode.SMSG_SPLINE_MOVE_UNSET_HOVER),
+            MovementAura(AuraType.waterWalk, MovementFlags.waterWalking, SplineMode.waterWalk, SplineMode.landWalk),
+            MovementAura(AuraType.featherFall, MovementFlags.safeFall, SplineMode.featherFall, SplineMode.normalFall),
+            MovementAura(AuraType.hover, MovementFlags.hover, SplineMode.hover, SplineMode.unhover),
         ];
         uint changedModes;
         foreach (mode; modes)
@@ -956,9 +949,7 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
             else
                 movement.flags &= ~mode.flag;
             changedModes |= mode.flag;
-            ByteWriter packet;
-            packet.putPackedGuid(guid);
-            world.sendToObservers(guid, enabled ? mode.enable : mode.disable, packet.data);
+            world.sendToObservers(guid, splineMode(enabled ? mode.enable : mode.disable, guid));
         }
         const falling = !spline.finalized && (spline.flags & SplineFlags.falling);
         if (changedModes & MovementFlags.waterWalking)
@@ -1015,9 +1006,9 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
         auraHeld = held;
         if (held && !(spline.flags & SplineFlags.falling))
             stopMoving(this, world);
-        ByteWriter w;
-        w.putPackedGuid(guid);
-        world.sendToObservers(guid, held ? Opcode.SMSG_SPLINE_MOVE_ROOT : Opcode.SMSG_SPLINE_MOVE_UNROOT, w.data);
+        world.sendToObservers(guid, imported!"dmangos.protocol.movement".splineMode(
+            held ? imported!"dmangos.protocol.movement".SplineMode.root
+                : imported!"dmangos.protocol.movement".SplineMode.unroot, guid));
     }
 
     /**

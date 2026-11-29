@@ -502,7 +502,8 @@ mixin template EffectHandlers()
         import dmangos.vmap.math : Vector3;
         import dmangos.world.motion : nextSplineId;
         import dmangos.world.spellmoves : chargeEnd;
-        import dmangos.world.spline : monsterMove, MoveSpline, SplineFlags;
+        import dmangos.protocol.movement : monsterMove;
+        import dmangos.world.spline : MoveSpline, SplineFlags;
 
         auto victim = map.unit(target);
         if (!victim || target == player.guid || !player.alive)
@@ -518,7 +519,7 @@ mixin template EffectHandlers()
             const speed = spell.casting.speed > 0 ? spell.casting.speed : baseChargeSpeed;
             auto spline = MoveSpline(path, SplineFlags.runMode | SplineFlags.finalAngle, speed, nextSplineId(),
                 end.orientation);
-            map.sendToWatchers(this, Opcode.SMSG_MONSTER_MOVE, monsterMove(player.guid, spline), true);
+            map.sendToWatchers(this, monsterMove(player.guid, spline), true);
         }
         arriveAt(end);
         if (victim.kind == UnitKind.creature)

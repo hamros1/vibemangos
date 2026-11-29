@@ -18,24 +18,6 @@ import dmangos.world.packets; // the other groups' types, while they move
 // What GM commands change (speeds, rooting, learning spells, levels, ...)
 // ---------------------------------------------------------------------------
 
-/// The orders that only name the player and count: `SMSG_FORCE_MOVE_ROOT`, `SMSG_FORCE_MOVE_UNROOT`,
-/// `SMSG_MOVE_WATER_WALK`, `SMSG_MOVE_LAND_WALK`. The client acknowledges each.
-struct ServerMovementOrder(Opcode code)
-{
-    mixin ServerPacket!code;
-    @PackedGuid ulong guid;
-    uint counter;
-}
-
-/// `SMSG_FORCE_*_SPEED_CHANGE`: the player's own speed.
-struct ServerForceSpeedChange(Opcode code)
-{
-    mixin ServerPacket!code;
-    @PackedGuid ulong guid;
-    uint counter;
-    float speed = 0;
-}
-
 /// `SMSG_MOVE_KNOCK_BACK`
 struct ServerKnockBack
 {

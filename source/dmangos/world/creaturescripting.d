@@ -1394,13 +1394,13 @@ mixin template CreatureScripting()
     void hostTeleport(Location at)
     {
         import dmangos.world.motion : stopMoving;
-        import dmangos.world.spline : monsterStop;
+        import dmangos.protocol.movement : monsterStop;
 
         if (world_ is null)
             return;
         stopMoving(me, world_);
         me.movement.position = Position(at.x, at.y, at.z, at.orientation);
-        world_.sendToObservers(me.guid, Opcode.SMSG_MONSTER_MOVE, monsterStop(me.guid, me.position, me.spline.id));
+        world_.sendToObservers(me.guid, monsterStop(me.guid, me.position, me.spline.id));
         if (auto map = world_)
             map.objectRelocated(me);
     }
