@@ -536,6 +536,22 @@ Blizzard's 5% at the same level and the community's 440 defense to be uncrittabl
 `CalculateEffectiveCritChance` by the weapon skill against creatures (its own comment: "weapon skill does not benefit
 crit% vs NPCs", the code the reverse), no aura-crit suppression.
 
+## Aura stacking
+
+**What:** whether one spell's auras from two casters stand side by side on a unit (`auras.d:stacksAcrossCasters`):
+each warlock's Corruption does; two priests' Power Word: Fortitude do not; a debuff of which one is enough is one
+for everyone (Sunder Armor, Fire Vulnerability, Demoralizing Shout), its stacks added by any caster.
+
+**Source:** none primary for the rule as a whole. Neither the 1.12 client data nor Classic Era's says it (a
+`SpellAuraOptions` stack size is per aura, not per caster); the per-aura-type rules are CMaNGOS's
+(`SpellStacker::IsSpellStackableWithSpellForDifferentCasters`), kept, as no better source exists. Single cases are
+checked against Classic Era play where it is documented:
+
+- **Winter's Chill is one debuff every mage adds to** (changed 2026-11-29; CMaNGOS kept one a mage). The Classic frost
+  guides build one Winter's Chill mage to "amplify the damage of other mages in your raid... you'll only need one in
+  your entire raid group" (Warcraft Tavern, "Frost Mage PvE DPS"): a second mage's chill adds nothing, as Improved
+  Scorch's Fire Vulnerability (the same rule here already). Its 5 stacks and 10% are the talent's (Spell.dbc).
+
 ## Melee and spell range
 
 - **Melee:** max(5, the attacker's combat reach + the target's + 4/3) yards; 8/3 yards more when both are running

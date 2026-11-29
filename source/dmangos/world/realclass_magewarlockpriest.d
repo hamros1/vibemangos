@@ -745,6 +745,21 @@ unittest
     auto c = creatureOf(w, target);
     assert(Character.spellCritTaken(c.auras, 4) == 10, "frost: 10%");
     assert(Character.spellCritTaken(c.auras, 2) == 0, "fire: none");
+    // A second mage adds to the same debuff: still five stacks, still 10% (a raid needs one such mage).
+    auto other = w.character(1025, "Shiver", mage, 60, [116]);
+    learn(w, other, 28595);
+    foreach (_; 0 .. 4)
+    {
+        topUp(other);
+        if (w.castAt(other, 116, target) != SpellCastResult.ok)
+            continue;
+        pass(w, other, 2.seconds);
+    }
+    size_t chills;
+    foreach (ref a; c.auras.list)
+        chills += a.spell !is null && a.spell.id == 12579;
+    assert(chills == 1, format!"one Winter's Chill for both mages: %s"(chills));
+    assert(Character.spellCritTaken(c.auras, 4) == 10, "frost: still 10%");
 }
 
 /// Frostbite (5% a rank): a chill (Frostbolt's) may freeze its target (12494) for 5 sec.
