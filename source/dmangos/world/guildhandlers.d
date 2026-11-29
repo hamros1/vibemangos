@@ -8,6 +8,7 @@
  */
 module dmangos.world.guildhandlers;
 
+
 import dmangos.world.money : Copper;
 
 /// The guild charter item, its cost (copper), the display id of its petition, and the signatures it needs.
@@ -29,6 +30,8 @@ enum : uint
 /// See the module documentation.
 mixin template GuildHandlers()
 {
+    import dmangos.protocol.guild : ClientGuildInfoText, ClientGuildName, ClientGuildQuery, ClientGuildRank,
+        ClientOfferPetition, ClientPetitionBuy, ClientPetitionQuery;
     import dmangos.world.money : Copper;
     import std.conv : to;
     import dmangos.bytes : ByteReader;
@@ -141,10 +144,9 @@ mixin template GuildHandlers()
     // -----------------------------------------------------------------------
 
     @Handles(Opcode.CMSG_GUILD_QUERY, WorldState.inWorld)
-    void handleGuildQuery(ref ByteReader reader)
+    void handleGuildQuery(const ClientGuildQuery request)
     {
-        const id = reader.read!uint;
-        if (auto g = context.guilds.find(id))
+        if (auto g = context.guilds.find(request.id))
             deliver(imported!"dmangos.protocol.guild".guildQueryResponse(g.record));
         else
             guildResult(GuildCommand.create, "", GuildError.notInGuild);
@@ -270,13 +272,12 @@ mixin template GuildHandlers()
 
     /// The client's `/gcreate`: a game master's only.
     @Handles(Opcode.CMSG_GUILD_CREATE, WorldState.inWorld)
-    void handleGuildCreate(ref ByteReader reader)
+    void handleGuildCreate(const ClientGuildName request)
     {
-        const name = reader.readCString();
-        if (!isStaff || ownGuild() !is null || name.length == 0)
+        if (!isStaff || ownGuild() !is null || request.name.length == 0)
             return;
-        if (foundGuild(name) is null)
-            guildResult(GuildCommand.create, name, GuildError.nameExistsS);
+        if (foundGuild(request.name) is null)
+            guildResult(GuildCommand.create, request.name, GuildError.nameExistsS);
     }
 
     /// A guild master's charter, its price, the signatures it needs.
@@ -293,22 +294,19 @@ mixin template GuildHandlers()
 
     /// The player buys a charter for a guild of a name not taken, for 10 silver.
     @Handles(Opcode.CMSG_PETITION_BUY, WorldState.inWorld)
-    void handlePetitionBuy(ref ByteReader reader)
+    void handlePetitionBuy(const ClientPetitionBuy request)
     {
         import dmangos.world.inventory : InventoryResult, ItemPosCount;
         import dmangos.world.defines : nullBag, nullSlot;
         import dmangos.world.npchandlers : NpcFlag;
 
-        const npc = reader.read!ulong;
-        reader.read!uint;
-        reader.read!ulong;
-        const name = reader.readCString();
-        if (interactableNpc(npc, NpcFlag.petitioner) is null || ownGuild() !is null)
+        if (interactableNpc(request.npc, NpcFlag.petitioner) is null || ownGuild() !is null)
             return;
-        if (context.guilds.named(name) !is null)
-            return guildResult(GuildCommand.create, name, GuildError.nameExistsS);
+        if (context.guilds.named(request.name) !is null)
+            return guildResult(GuildCommand.create, request.name, GuildError.nameExistsS);
         import dmangos.world.names : normalizedName;
 
+        const name = request.name;
         if (name.length < 2 || name.length > 24 || normalizedName(name) is null && name.length < 2)
             return guildResult(GuildCommand.create, name, GuildError.nameInvalid);
         if (guildCharter !in env.worldData.items)
@@ -323,7 +321,7 @@ mixin template GuildHandlers()
             return;
         player.pay(Copper(guildCharterCost));
         charter.values.set!ITEM_FIELD_ENCHANTMENT(charter.guid); // the guild (its id is the charter's)
-        env.worldDatabase.createPetition(player.data.guid, charter.guid, name);
+        env.worldDatabase.createPetition(player.data.guid, charter.guid, request.name);
         flushInventory();
         flushPlayerChanges();
     }
@@ -353,27 +351,24 @@ mixin template GuildHandlers()
 
     /// What a charter says.
     @Handles(Opcode.CMSG_PETITION_QUERY, WorldState.inWorld)
-    void handlePetitionQuery(ref ByteReader reader)
+    void handlePetitionQuery(const ClientPetitionQuery request)
     {
         import dmangos.world.objects : HighGuid, lowGuid, makeGuid;
 
-        reader.read!uint; // the guild: the charter's low guid
-        const charter = reader.read!ulong;
-        const p = env.worldDatabase.loadPetition(lowGuid(charter));
+        const p = env.worldDatabase.loadPetition(lowGuid(request.charter));
         if (p.isNull)
             return;
-        deliver(imported!"dmangos.protocol.guild".petitionQueryResponse(cast(uint) lowGuid(charter), ids.playerGuid(p.get.owner), p.get.name,
-            petitionSignsNeeded));
+        deliver(imported!"dmangos.protocol.guild".petitionQueryResponse(cast(uint) lowGuid(request.charter),
+            ids.playerGuid(p.get.owner), p.get.name, petitionSignsNeeded));
     }
 
     /// The player signs a charter: of the owner's faction, in no guild, once an account, nine at most.
     @Handles(Opcode.CMSG_PETITION_SIGN, WorldState.inWorld)
-    void handlePetitionSign(ref ByteReader reader)
+    void handlePetitionSign(const ClientGuid request)
     {
         import dmangos.world.objects : HighGuid, lowGuid, makeGuid;
 
-        const charter = reader.read!ulong;
-        const p = env.worldDatabase.loadPetition(lowGuid(charter));
+        const p = env.worldDatabase.loadPetition(lowGuid(request.guid));
         if (p.isNull)
             return;
         const owner = ids.playerGuid(p.get.owner);
@@ -389,10 +384,10 @@ mixin template GuildHandlers()
             return guildResult(GuildCommand.invite, player.data.name, GuildError.alreadyInvitedS);
         if (p.get.signers.length + 1 > petitionSignsNeeded)
             return;
-        const already = env.worldDatabase.accountSignedPetition(account.id, lowGuid(charter));
+        const already = env.worldDatabase.accountSignedPetition(account.id, lowGuid(request.guid));
         if (!already)
-            env.worldDatabase.signPetition(p.get.owner, lowGuid(charter), player.data.guid, account.id);
-        const signed = imported!"dmangos.protocol.guild".petitionSignResults(charter, player.guid,
+            env.worldDatabase.signPetition(p.get.owner, lowGuid(request.guid), player.data.guid, account.id);
+        const signed = imported!"dmangos.protocol.guild".petitionSignResults(request.guid, player.guid,
             already ? petitionSignAlreadySigned : petitionSignOk);
         deliver(signed);
         if (auto ownerSession = players.onlinePlayer(owner))
@@ -414,23 +409,22 @@ mixin template GuildHandlers()
 
     /// The charter shown to another player, to sign.
     @Handles(Opcode.CMSG_OFFER_PETITION, WorldState.inWorld)
-    void handleOfferPetition(ref ByteReader reader)
+    void handleOfferPetition(const ClientOfferPetition request)
     {
         import dmangos.world.objects : lowGuid;
 
-        const charter = reader.read!ulong, target = reader.read!ulong;
-        auto other = players.onlinePlayer(target);
+        auto other = players.onlinePlayer(request.target);
         if (other is null)
             return;
         if (!env.settings.allowTwoSideInteractionGuild
             && env.clientData.teamForRace(other.character.data.race) != env.clientData.teamForRace(player.data.race))
             return guildResult(GuildCommand.create, "", GuildError.notAllied);
-        if (context.guilds.of(cast(uint) target) !is null)
+        if (context.guilds.of(cast(uint) request.target) !is null)
             return guildResult(GuildCommand.invite, player.data.name, GuildError.alreadyInGuildS);
-        const p = env.worldDatabase.loadPetition(lowGuid(charter));
+        const p = env.worldDatabase.loadPetition(lowGuid(request.charter));
         if (p.isNull || p.get.owner != player.data.guid)
             return;
-        other.deliver(signaturesPacket(charter, player.guid, p.get.signers));
+        other.deliver(signaturesPacket(request.charter, player.guid, p.get.signers));
     }
 
     /// The charter turned in: with its nine signatures, the charter becomes the guild.
@@ -475,17 +469,16 @@ mixin template GuildHandlers()
 
     /// The player invites someone online into its guild.
     @Handles(Opcode.CMSG_GUILD_INVITE, WorldState.inWorld)
-    void handleGuildInvite(ref ByteReader reader)
+    void handleGuildInvite(const ClientGuildName request)
     {
         import dmangos.world.objects : HighGuid, makeGuid;
 
-        const name = reader.readCString();
         uint low;
         string realName;
         ubyte race;
         ushort node;
-        if (!onlineNamed(name, low, realName, race, node))
-            return guildResult(GuildCommand.invite, name, GuildError.playerNotFoundS);
+        if (!onlineNamed(request.name, low, realName, race, node))
+            return guildResult(GuildCommand.invite, request.name, GuildError.playerNotFoundS);
         auto g = ownGuild();
         if (g is null)
             return guildResult(GuildCommand.create, "", GuildError.notInGuild);
@@ -493,7 +486,7 @@ mixin template GuildHandlers()
             return;
         if (!env.settings.allowTwoSideInteractionGuild
             && env.clientData.teamForRace(race) != env.clientData.teamForRace(player.data.race))
-            return guildResult(GuildCommand.invite, name, GuildError.notAllied);
+            return guildResult(GuildCommand.invite, request.name, GuildError.notAllied);
         if (context.guilds.of(low) !is null)
             return guildResult(GuildCommand.invite, realName, GuildError.alreadyInGuildS);
         if (!g.hasRight(ownRank(), GuildRight.invite))
@@ -615,21 +608,20 @@ mixin template GuildHandlers()
     }
 
     @Handles(Opcode.CMSG_GUILD_REMOVE, WorldState.inWorld)
-    void handleGuildRemove(ref ByteReader reader)
+    void handleGuildRemove(const ClientGuildName request)
     {
-        const name = reader.readCString();
         auto g = ownGuild();
         if (g is null)
             return guildResult(GuildCommand.create, "", GuildError.notInGuild);
         if (!g.hasRight(ownRank(), GuildRight.remove))
             return guildResult(GuildCommand.invite, "", GuildError.permissions);
-        auto m = g.memberNamed(name);
+        auto m = g.memberNamed(request.name);
         if (m is null)
-            return guildResult(GuildCommand.invite, name, GuildError.notInGuildS);
+            return guildResult(GuildCommand.invite, request.name, GuildError.notInGuildS);
         if (m.guid == g.leader)
             return guildResult(GuildCommand.quit, "", GuildError.leaderLeave);
         if (ownRank() >= m.rank)
-            return guildResult(GuildCommand.quit, name, GuildError.rankTooHighS);
+            return guildResult(GuildCommand.quit, request.name, GuildError.rankTooHighS);
         const removedName = m.name;
         logGuildEvent(g, GuildEventLogType.uninvitePlayer, player.data.guid, m.guid);
         removeGuildMember(g, m.guid);
@@ -689,17 +681,16 @@ mixin template GuildHandlers()
     }
 
     @Handles(Opcode.CMSG_GUILD_LEADER, WorldState.inWorld)
-    void handleGuildLeader(ref ByteReader reader)
+    void handleGuildLeader(const ClientGuildName request)
     {
-        const name = reader.readCString();
         auto g = ownGuild();
         if (g is null)
             return guildResult(GuildCommand.create, "", GuildError.notInGuild);
         if (g.leader != player.data.guid)
             return guildResult(GuildCommand.invite, "", GuildError.permissions);
-        auto next = g.memberNamed(name);
+        auto next = g.memberNamed(request.name);
         if (next is null)
-            return guildResult(GuildCommand.invite, name, GuildError.notInGuildS);
+            return guildResult(GuildCommand.invite, request.name, GuildError.notInGuildS);
         auto self = g.member(player.data.guid);
         g.leader = next.guid;
         next.rank = GuildRank.master;
@@ -713,26 +704,23 @@ mixin template GuildHandlers()
 
     /// A rank's name and rights changed, by the master (the master's own keep every right).
     @Handles(Opcode.CMSG_GUILD_RANK, WorldState.inWorld)
-    void handleGuildRank(ref ByteReader reader)
+    void handleGuildRank(const ClientGuildRank request)
     {
-        const id = reader.read!uint, rights = reader.read!uint;
-        const name = reader.readCString();
         auto g = ownGuild();
         if (g is null)
             return guildResult(GuildCommand.create, "", GuildError.notInGuild);
         if (g.leader != player.data.guid)
             return guildResult(GuildCommand.invite, "", GuildError.permissions);
-        if (id >= g.ranks.length)
+        if (request.id >= g.ranks.length)
             return;
-        g.ranks[id].name = name;
-        g.ranks[id].rights = id == GuildRank.master ? GuildRight.all : rights;
+        g.ranks[request.id].name = request.name;
+        g.ranks[request.id].rights = request.id == GuildRank.master ? GuildRight.all : request.rights;
         rankListChanged(g);
     }
 
     @Handles(Opcode.CMSG_GUILD_ADD_RANK, WorldState.inWorld)
-    void handleGuildAddRank(ref ByteReader reader)
+    void handleGuildAddRank(const ClientGuildName request)
     {
-        const name = reader.readCString();
         auto g = ownGuild();
         if (g is null)
             return guildResult(GuildCommand.create, "", GuildError.notInGuild);
@@ -740,7 +728,8 @@ mixin template GuildHandlers()
             return guildResult(GuildCommand.invite, "", GuildError.permissions);
         if (g.ranks.length >= maxRanks)
             return;
-        g.ranks ~= GuildRankRecord(cast(uint) g.ranks.length, name, GuildRight.chatListen | GuildRight.chatSpeak);
+        g.ranks ~= GuildRankRecord(cast(uint) g.ranks.length, request.name,
+            GuildRight.chatListen | GuildRight.chatSpeak);
         rankListChanged(g);
     }
 
@@ -790,15 +779,14 @@ mixin template GuildHandlers()
     }
 
     @Handles(Opcode.CMSG_GUILD_INFO_TEXT, WorldState.inWorld)
-    void handleGuildInfoText(ref ByteReader reader)
+    void handleGuildInfoText(const ClientGuildInfoText request)
     {
-        const text = reader.readCString(500);
         auto g = ownGuild();
         if (g is null)
             return guildResult(GuildCommand.create, "", GuildError.notInGuild);
         if (!g.hasRight(ownRank(), GuildRight.modifyInfo))
             return guildResult(GuildCommand.create, "", GuildError.permissions);
-        g.info = text;
+        g.info = request.text;
         env.worldDatabase.saveGuild(g.record);
         guildChanged(g);
     }

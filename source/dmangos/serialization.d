@@ -38,6 +38,17 @@ struct CString
 {
 }
 
+/// On a `CString` field read from a client: its longest (`ByteReader.readCString`'s 255 otherwise).
+struct MaxLength
+{
+    size_t length;
+}
+
+/// The field (the last ones of a client's packet) may be left out: read if there are bytes left, else its default.
+struct Optional
+{
+}
+
 /// The field is a four-character code stored reversed in four bytes; see `ByteWriter.putFourCC`.
 struct FourCC
 {
@@ -140,7 +151,12 @@ private T deserializeFields(T)(ref ByteReader reader)
     {{
         alias Field = typeof(T.tupleof[i]);
 
-        static if (hasUDA!(T.tupleof[i], CString))
+        static if (hasUDA!(T.tupleof[i], Optional))
+            if (reader.empty)
+                return result;
+        static if (hasUDA!(T.tupleof[i], CString) && hasUDA!(T.tupleof[i], MaxLength))
+            result.tupleof[i] = reader.readCString(getUDAs!(T.tupleof[i], MaxLength)[0].length);
+        else static if (hasUDA!(T.tupleof[i], CString))
             result.tupleof[i] = reader.readCString();
         else static if (hasUDA!(T.tupleof[i], FourCC))
             result.tupleof[i] = reader.readFourCC();
@@ -422,4 +438,23 @@ unittest
     auto r = ByteReader(w.data);
     const back = deserialize!Message(r);
     assert(back.kind == 5 && back.body_ == [0xAA, 0xBB, 0xCC] && r.empty);
+}
+
+unittest
+{
+    import std.exception : assertThrown;
+
+    // A client's string with its own limit, and a field it may leave out.
+    static struct Motd
+    {
+        uint guild;
+        @CString @MaxLength(4) string text;
+        @Optional uint flags = 7;
+    }
+
+    auto reader = ByteReader([1, 0, 0, 0, 'h', 'i', 0]);
+    const motd = deserialize!Motd(reader);
+    assert(motd.guild == 1 && motd.text == "hi" && motd.flags == 7);
+    auto long_ = ByteReader([1, 0, 0, 0, 'h', 'e', 'l', 'l', 'o', 0]);
+    assertThrown!PacketException(deserialize!Motd(long_));
 }

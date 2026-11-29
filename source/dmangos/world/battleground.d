@@ -13,6 +13,7 @@
  */
 module dmangos.world.battleground;
 
+
 import core.time : Duration, MonoTime, minutes, msecs, seconds;
 
 import dmangos.bytes : ByteReader, ByteWriter;
@@ -1053,6 +1054,7 @@ final class Battleground
     imported!"dmangos.protocol.packet".Packet scoreboard()
     {
         import dmangos.protocol.battleground : pvpLogData, ScoreRow;
+        import dmangos.protocol.packet : ClientGuid;
 
         const over = status == BattlegroundStatus.waitLeave && !endingPending;
         ScoreRow[] rows;
@@ -2199,6 +2201,7 @@ final class Battlegrounds
 /// The battleground opcodes of a player in the world. See the module documentation.
 mixin template BattlegroundHandlers()
 {
+    import dmangos.protocol.battleground : ClientBattlefieldPort;
     import dmangos.bytes : ByteReader, ByteWriter;
     import dmangos.log : info, warning;
     import dmangos.world.battleground;
@@ -2895,16 +2898,15 @@ mixin template BattlegroundHandlers()
 private:
     /// The player talks to a battlemaster: the list of copies of its battleground.
     @Handles(Opcode.CMSG_BATTLEMASTER_HELLO, WorldState.inWorld)
-    void handleBattlemasterHello(ref ByteReader reader)
+    void handleBattlemasterHello(const ClientGuid request)
     {
-        const guid = reader.read!ulong;
-        auto creature = interactableNpc(guid, NpcFlag.battlemaster);
+        auto creature = interactableNpc(request.guid, NpcFlag.battlemaster);
         if (creature is null)
             return;
         const type = battlemasterType(creature);
         if (type == BattlegroundType.none || !canTalkToBattlemaster(type, true))
             return;
-        sendBattlegroundList(guid, type);
+        sendBattlegroundList(request.guid, type);
     }
 
     /// The list of copies, asked for by map (the player's own guid as the battlemaster's).
@@ -2939,13 +2941,12 @@ private:
 
     /// Accepting an invitation (`action` 1), or leaving a queue.
     @Handles(Opcode.CMSG_BATTLEFIELD_PORT, WorldState.inWorld)
-    void handleBattlefieldPort(ref ByteReader reader)
+    void handleBattlefieldPort(const ClientBattlefieldPort request)
     {
-        const mapId = reader.read!uint, action = reader.read!ubyte;
-        const type = battlegroundOfMap(mapId);
-        if (type == BattlegroundType.none || action > 1)
+        const type = battlegroundOfMap(request.mapId);
+        if (type == BattlegroundType.none || request.action > 1)
             return;
-        bool enter = action == 1;
+        bool enter = request.action == 1;
         if (enter && !mayJoinBattleground())
         {
             sendGroupJoinedBattleground(joinedDeserter);
@@ -2990,20 +2991,18 @@ private:
 
     /// The time to a spirit guide's next pulse.
     @Handles(Opcode.CMSG_AREA_SPIRIT_HEALER_QUERY, WorldState.inWorld)
-    void handleAreaSpiritHealerQuery(ref ByteReader reader)
+    void handleAreaSpiritHealerQuery(const ClientGuid request)
     {
-        const guid = reader.read!ulong;
-        if (interactableNpc(guid, NpcFlag.spiritGuide) !is null)
-            sendSpiritHealerTime(guid);
+        if (interactableNpc(request.guid, NpcFlag.spiritGuide) !is null)
+            sendSpiritHealerTime(request.guid);
     }
 
     /// A ghost queues at a spirit guide.
     @Handles(Opcode.CMSG_AREA_SPIRIT_HEALER_QUEUE, WorldState.inWorld)
-    void handleAreaSpiritHealerQueue(ref ByteReader reader)
+    void handleAreaSpiritHealerQueue(const ClientGuid request)
     {
-        const guid = reader.read!ulong;
-        if (interactableNpc(guid, NpcFlag.spiritGuide) !is null)
-            queueAtSpiritGuide(guid);
+        if (interactableNpc(request.guid, NpcFlag.spiritGuide) !is null)
+            queueAtSpiritGuide(request.guid);
     }
 
     /// The scoreboard.

@@ -99,3 +99,10 @@ struct ServerLogoutCancelAck
 {
     mixin ServerPacket!(Opcode.SMSG_LOGOUT_CANCEL_ACK);
 }
+
+/// `CMSG_REQUEST_ACCOUNT_DATA`
+struct ClientRequestAccountData
+{
+    uint type;
+}
+

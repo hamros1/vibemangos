@@ -12,6 +12,7 @@
  */
 module dmangos.world.inworld;
 
+
     import dmangos.world.movement : baseMoveSpeed, MovementFlags, MovementInfo, MoveType, movingOrTurning, Position;
     import dmangos.world.creature : Creature;
 import dmangos.world.spellcast : SpellTargets;
@@ -37,6 +38,12 @@ struct ArrivalAction
 
 mixin template InWorldHandlers()
 {
+    import dmangos.protocol.chat : ClientEmote;
+    import dmangos.protocol.item : ClientReadItem;
+    import dmangos.protocol.query : ClientItemNameQuery;
+    import dmangos.protocol.session : ClientRequestAccountData;
+    import dmangos.protocol.spell : ClientUnlearnSkill;
+    import dmangos.protocol.ticket : ClientBug, ClientTicketUpdate;
     import core.time : Duration;
     import dmangos.world.inworld : ArrivalAction;
 
@@ -1268,12 +1275,11 @@ private:
 
     /// The client reads a carried item (one with pages): `SMSG_READ_ITEM_OK` and its guid; none there, not found.
     @Handles(Opcode.CMSG_READ_ITEM, WorldState.inWorld)
-    void handleReadItem(ref ByteReader reader)
+    void handleReadItem(const ClientReadItem request)
     {
         import dmangos.world.inventory : InventoryResult;
 
-        const bag = reader.read!ubyte, slot = reader.read!ubyte;
-        auto item = player.inventory[bag, slot];
+        auto item = player.inventory[request.bag, request.slot];
         if (item is null || item.proto is null || item.proto.details.pageText == 0)
             return sendEquipError(InventoryResult.itemNotFound);
         deliver(imported!"dmangos.protocol.item".readItemOk(item.fullGuid));
@@ -1406,16 +1412,15 @@ private:
 
     /// The player changes its ticket's words; the GM channel hears of it ("GmTicket:7:id").
     @Handles(Opcode.CMSG_GMTICKET_UPDATETEXT, WorldState.inWorld)
-    void handleTicketUpdate(ref ByteReader reader)
+    void handleTicketUpdate(const ClientTicketUpdate request)
     {
         import std.format : format;
 
         enum uint updateSuccess = 4, updateError = 5;
-        const text = reader.readCString();
         TicketRecord t;
         if (!openTicket(cast(uint) player.guid, t))
             return ticketResult(imported!"dmangos.protocol.ticket".TicketAnswer.textUpdated, updateError);
-        env.worldDatabase.updateTicketText(t.id, text, env.unixTime);
+        env.worldDatabase.updateTicketText(t.id, request.text, env.unixTime);
         ticketResult(imported!"dmangos.protocol.ticket".TicketAnswer.textUpdated, updateSuccess);
         ticketChannelSay(format!"GmTicket:7:%s"(t.id), true);
     }
@@ -1489,25 +1494,25 @@ private:
 
     /// The client asks for its settings of a type: `SMSG_UPDATE_ACCOUNT_DATA`, compressed.
     @Handles(Opcode.CMSG_REQUEST_ACCOUNT_DATA, WorldState.inWorld)
-    void handleRequestAccountData(ref ByteReader reader)
+    void handleRequestAccountData(const ClientRequestAccountData request)
     {
-        const type = reader.read!uint;
-        if (type >= 8)
+        if (request.type >= 8)
             return;
-        const perCharacter = perCharacterData(type);
-        const data = env.worldDatabase.accountData(perCharacter, perCharacter ? cast(uint) player.guid : account.id, type);
-        deliver(imported!"dmangos.protocol.client".updateAccountData(type, data));
+        const perCharacter = perCharacterData(request.type);
+        const owner = perCharacter ? cast(uint) player.guid : account.id;
+        const data = env.worldDatabase.accountData(perCharacter, owner, request.type);
+        deliver(imported!"dmangos.protocol.client".updateAccountData(request.type, data));
     }
 
     /// The client asks for an item's name (and its inventory type).
     @Handles(Opcode.CMSG_ITEM_NAME_QUERY, WorldState.inWorld)
-    void handleItemNameQuery(ref ByteReader reader)
+    void handleItemNameQuery(const ClientItemNameQuery request)
     {
-        const entry = reader.read!uint;
-        const item = entry in env.worldData.items;
+        const item = request.entry in env.worldData.items;
         if (item is null)
             return;
-        deliver(imported!"dmangos.protocol.query".itemNameQueryResponse(entry, item.details.name, cast(uint) item.inventoryType));
+        deliver(imported!"dmangos.protocol.query".itemNameQueryResponse(request.entry, item.details.name,
+            cast(uint) item.inventoryType));
     }
 
     /// The player's mount rears up: those around see it.
@@ -1519,11 +1524,9 @@ private:
 
     /// The client tells a player who whispered this one that they are ignored (`CHAT_MSG_IGNORED`).
     @Handles(Opcode.CMSG_CHAT_IGNORED, WorldState.inWorld)
-    void handleChatIgnored(ref ByteReader reader)
+    void handleChatIgnored(const ClientGuid request)
     {
-
-        const guid = reader.read!ulong;
-        if (auto other = players.onlinePlayer(guid))
+        if (auto other = players.onlinePlayer(request.guid))
             if (other.player !is null)
                 other.deliver(chatPacket(ChatType.CHAT_MSG_IGNORED, Language.LANG_UNIVERSAL,
                     player.guid, player.data.name));
@@ -1531,15 +1534,11 @@ private:
 
     /// The client reports a bug or makes a suggestion: kept in `bugreport`.
     @Handles(Opcode.CMSG_BUG, WorldState.inWorld)
-    void handleBug(ref ByteReader reader)
+    void handleBug(const ClientBug request)
     {
-        const suggestion = reader.read!uint;
-        reader.read!uint;
-        const content = reader.readCString();
-        reader.read!uint;
-        const type = reader.readCString();
-        info!"%s: '%s' %s (%s)"(remoteAddress, player.data.name, suggestion ? "made a suggestion" : "reported a bug", type);
-        env.worldDatabase.saveBugReport(type, content);
+        info!"%s: '%s' %s (%s)"(remoteAddress, player.data.name,
+            request.suggestion ? "made a suggestion" : "reported a bug", request.type);
+        env.worldDatabase.saveBugReport(request.type, request.content);
     }
 
     /// The client hides or shows the player's helm, or its cloak.
@@ -1566,26 +1565,25 @@ private:
 
     /// The client's own emote (only none and the wave are allowed): those who see the player see it.
     @Handles(Opcode.CMSG_EMOTE, WorldState.inWorld)
-    void handleEmote(ref ByteReader reader)
+    void handleEmote(const ClientEmote request)
     {
         import dmangos.world.player : DeathState;
 
         enum uint emoteNone = 0, emoteWave = 3;
-        const emote = reader.read!uint;
-        if (player.deathState != DeathState.alive || (emote != emoteNone && emote != emoteWave))
+        if (player.deathState != DeathState.alive || (request.emote != emoteNone && request.emote != emoteWave))
             return;
         interruptAuras(AuraInterrupt.animCancels);
-        map.sendToWatchers(this, imported!"dmangos.protocol.packet".packet(ServerEmote(emote, player.guid)), true);
+        const emote = imported!"dmangos.protocol.packet".packet(ServerEmote(request.emote, player.guid));
+        map.sendToWatchers(this, emote, true);
     }
 
     /// The client inspects a player: one it may not attack, within 28 yards, is shown (`SMSG_INSPECT`).
     @Handles(Opcode.CMSG_INSPECT, WorldState.inWorld)
-    void handleInspect(ref ByteReader reader)
+    void handleInspect(const ClientGuid request)
     {
         import dmangos.world.relations : canAttack;
 
-        const guid = reader.read!ulong;
-        auto other = players.onlinePlayer(guid);
+        auto other = players.onlinePlayer(request.guid);
         if (other is null || other.player is null || other.map !is map)
             return;
         const a = player.position, b = other.player.position;
@@ -1594,7 +1592,7 @@ private:
         if (env.clientData.teamForRace(player.data.race) != env.clientData.teamForRace(other.player.data.race)
             || (other !is this && canAttack(relatingNow(), other.relatingNow(), env.clientData)))
             return;
-        deliver(imported!"dmangos.protocol.unit".inspect(guid));
+        deliver(imported!"dmangos.protocol.unit".inspect(request.guid));
     }
 
     /**
@@ -1602,25 +1600,24 @@ private:
      * (`SkillRaceClassInfo.dbc`'s flag 0x20) goes, with the spells it taught by itself.
      */
     @Handles(Opcode.CMSG_UNLEARN_SKILL, WorldState.inWorld)
-    void handleUnlearnSkill(ref ByteReader reader)
+    void handleUnlearnSkill(const ClientUnlearnSkill request)
     {
         enum uint canUnlearn = 0x20;
-        const skill = reader.read!uint;
-        if (skill == 0 || skill > ushort.max || player.skillValue(skill)[1] == 0)
+        if (request.skill == 0 || request.skill > ushort.max || player.skillValue(request.skill)[1] == 0)
             return;
         const raceMask = 1u << (player.data.race - 1), classMask = 1u << (player.data.classId - 1);
         bool may;
         foreach (ref info; env.clientData.skillRaceClassInfos.rows)
-            if (info.skillId == skill && (info.raceMask == 0 || (info.raceMask & raceMask))
+            if (info.skillId == request.skill && (info.raceMask == 0 || (info.raceMask & raceMask))
                     && (info.classMask == 0 || (info.classMask & classMask)) && (info.flags & canUnlearn))
                 may = true;
         if (!may)
             return;
-        player.setSkill(skill, 0, 0);
-        env.worldDatabase.saveSkill(player.data.guid, skill, 0, 0);
+        player.setSkill(request.skill, 0, 0);
+        env.worldDatabase.saveSkill(player.data.guid, request.skill, 0, 0);
         // Every spell of the skill goes, however it was learned (`UpdateSkillTrainedSpells` removing the skill): the
         // profession's own rank spells too, which gives a primary profession's slot back (`unlearn`).
-        foreach (ability; env.clientData.abilitiesForSkill(skill))
+        foreach (ability; env.clientData.abilitiesForSkill(request.skill))
             unlearn(ability.spellId);
         flushPlayerChanges();
     }

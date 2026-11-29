@@ -4,6 +4,7 @@
  */
 module dmangos.protocol.quest;
 
+import dmangos.serialization;
 import dmangos.bytes : ByteWriter;
 import dmangos.protocol.packet : Packet;
 import dmangos.world.opcodes : Opcode;
@@ -301,4 +302,46 @@ Packet questPushResult(ulong who, ubyte result)
     w.put(who);
     w.put(result);
     return Packet(Opcode.MSG_QUEST_PUSH_RESULT, w.data);
+}
+
+/// A quest at a quest giver: `CMSG_QUESTGIVER_QUERY_QUEST`, `CMSG_QUESTGIVER_ACCEPT_QUEST`,
+/// `CMSG_QUESTGIVER_COMPLETE_QUEST`, `CMSG_QUESTGIVER_REQUEST_REWARD`
+struct ClientQuestgiverQuest
+{
+    ulong guid; /// the quest giver
+    uint id;
+}
+
+/// `CMSG_QUEST_QUERY`, `CMSG_QUEST_CONFIRM_ACCEPT`, `CMSG_PUSHQUESTTOPARTY`
+struct ClientQuestId
+{
+    uint id;
+}
+
+/// `CMSG_QUESTGIVER_CHOOSE_REWARD`
+struct ClientQuestgiverChooseReward
+{
+    ulong guid;
+    uint id;
+    uint reward;
+}
+
+/// `MSG_QUEST_PUSH_RESULT`
+struct ClientQuestPushResult
+{
+    ulong unused;
+    ubyte result;
+}
+
+/// `CMSG_QUESTLOG_SWAP_QUEST`
+struct ClientQuestLogSwapQuest
+{
+    ubyte a;
+    ubyte b;
+}
+
+/// `CMSG_QUESTLOG_REMOVE_QUEST`
+struct ClientQuestLogRemoveQuest
+{
+    ubyte slot;
 }

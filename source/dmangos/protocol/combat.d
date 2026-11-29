@@ -4,6 +4,7 @@
  */
 module dmangos.protocol.combat;
 
+import dmangos.serialization;
 import dmangos.bytes;
 import dmangos.protocol.packet : Packet;
 import dmangos.world.opcodes : Opcode;
@@ -179,4 +180,10 @@ Packet aiReaction(ulong guid, uint reaction)
 Packet cancelCombat()
 {
     return Packet(Opcode.SMSG_CANCEL_COMBAT, null);
+}
+
+/// `CMSG_SETSHEATHED`
+struct ClientSetSheathed
+{
+    uint sheathed;
 }

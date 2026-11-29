@@ -50,6 +50,13 @@ the package from growing (tools/harness/protocol-uses.txt, only ever lowered): m
 handoff or a checkpoint, not packets, and go to typed structs with the persistence work (docs/DESIGN-AUDIT.md, C3).
 (Client opcodes, `CMSG_*`, are the typed requests' step.)
 
+**Client requests.** A handler takes its request as a struct of the subject's protocol module (`ClientGuildName`,
+`ClientMailAction`, ...), deserialized by the dispatcher (`dmangos.net.dispatch`), not a `ByteReader`: so the layout
+of what a client sends is the protocol's too. `@MaxLength(n)` bounds a client's string, `@Optional` marks the fields
+it may leave out at the end (`dmangos.serialization`). One struct serves the requests of one shape (a mail acted on,
+a quest at a quest giver). 2026-11-30: 66 handlers converted; those left read according to what they read (a count,
+a flag deciding what follows) and get a struct with its own `read` (`readsItself`).
+
 Done so far:
 
 - chat (`dmangos.protocol.chat`: `SMSG_MESSAGECHAT`);

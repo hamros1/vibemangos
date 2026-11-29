@@ -20,6 +20,7 @@
  */
 module dmangos.world.honor;
 
+
 import std.datetime.date : Date, DayOfWeek;
 import dmangos.world.movement : Position;
 
@@ -659,12 +660,11 @@ mixin template HonorHandlers()
      * (28 yards) and may not attack it.
      */
     @Handles(Opcode.MSG_INSPECT_HONOR_STATS, WorldState.inWorld)
-    void handleInspectHonorStats(ref ByteReader reader)
+    void handleInspectHonorStats(const ClientGuid request)
     {
         import dmangos.world.relations : canAttack;
 
-        const guid = reader.read!ulong;
-        auto other = guid == player.guid ? this : players.onlinePlayer(guid);
+        auto other = request.guid == player.guid ? this : players.onlinePlayer(request.guid);
         if (other is null || other.player is null || other.map !is map)
             return;
         const p = player.position, q = other.player.position;
@@ -672,7 +672,7 @@ mixin template HonorHandlers()
             return;
         if (other !is this && canAttack(relatingNow(), other.relatingNow(), env.clientData))
             return;
-        deliver(imported!"dmangos.protocol.battleground".inspectHonorStats(guid, other.player.values,
+        deliver(imported!"dmangos.protocol.battleground".inspectHonorStats(request.guid, other.player.values,
             cast(ubyte) rankInfo(cast(ubyte) other.honorStored.highestRank).visualRank));
     }
 }

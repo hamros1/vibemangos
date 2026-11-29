@@ -11,6 +11,8 @@
  */
 module dmangos.world.auctionhandlers;
 
+import dmangos.protocol.auction : ClientAuctionRemoveItem, ClientAuctionSellItem;
+
 import dmangos.world.money : Copper;
 
 /// See the module documentation.
@@ -93,25 +95,23 @@ final class Auctioneer
 
     /// The player puts an item up for auction.
     @Handles(Opcode.CMSG_AUCTION_SELL_ITEM, WorldState.inWorld)
-    void handleAuctionSellItem(ref ByteReader reader)
+    void handleAuctionSellItem(const ClientAuctionSellItem request)
     {
         enum uint itemFlagConjured = 0x2;
         enum uint maxMoney = 0x7FFF_FFFF;
-        const auctioneer = reader.read!ulong, itemGuid = reader.read!ulong;
-        const bid = reader.read!uint, buyout = reader.read!uint, minutes = reader.read!uint;
-        if (!bid || !minutes)
+        if (!request.bid || !request.minutes)
             return;
-        const house = auctionHouseOf(auctioneer);
+        const house = auctionHouseOf(request.auctioneer);
         if (house is null)
             return;
-        const seconds = minutes * 60;
+        const seconds = request.minutes * 60;
         if (seconds != minAuctionTime && seconds != 4 * minAuctionTime && seconds != 12 * minAuctionTime)
             return;
-        if (!itemGuid)
+        if (!request.itemGuid)
             return;
-        if (bid > maxMoney || buyout > maxMoney)
+        if (request.bid > maxMoney || request.buyout > maxMoney)
             return sendAuctionResult(0, AuctionAction.started, AuctionError.database);
-        auto item = me.trading.itemByGuid(itemGuid);
+        auto item = me.trading.itemByGuid(request.itemGuid);
         if (item is null || !me.trading.canBeTraded(item))
             return sendAuctionResult(0, AuctionAction.started, AuctionError.inventory, InventoryResult.itemNotFound);
         const proto = item.entry in env.worldData.items;
@@ -133,8 +133,8 @@ final class Auctioneer
         a.itemCount = record.count;
         a.randomPropertyId = record.randomPropertyId;
         a.owner = me.player.data.guid;
-        a.startBid = bid;
-        a.buyout = buyout;
+        a.startBid = request.bid;
+        a.buyout = request.buyout;
         a.expireTime = env.unixTime + auctionDuration(seconds, env.settings.auctionRates);
         a.deposit = deposit.amount; // the row keeps the plain number
         me.player.inventory.destroy(item.bagSlot, item.slot);
@@ -144,7 +144,7 @@ final class Auctioneer
         env.worldDatabase.insertAuction(a);
         sendAuctionResult(a.id, AuctionAction.started, AuctionError.ok);
         info!"%s: '%s' put up %s x%s for auction %s (%s to %s, deposit %s)"(me.remoteAddress, me.player.data.name,
-            a.itemEntry, a.itemCount, a.id, bid, buyout, deposit);
+            a.itemEntry, a.itemCount, a.id, request.bid, request.buyout, deposit);
     }
 
     /// The player bids on an auction, or buys it out.
@@ -208,13 +208,12 @@ final class Auctioneer
 
     /// The seller takes an auction back; the item comes by mail.
     @Handles(Opcode.CMSG_AUCTION_REMOVE_ITEM, WorldState.inWorld)
-    void handleAuctionRemoveItem(ref ByteReader reader)
+    void handleAuctionRemoveItem(const ClientAuctionRemoveItem request)
     {
-        const auctioneer = reader.read!ulong, id = reader.read!uint;
-        const house = auctionHouseOf(auctioneer);
+        const house = auctionHouseOf(request.auctioneer);
         if (house is null)
             return;
-        auto found = env.worldDatabase.auctionById(id);
+        auto found = env.worldDatabase.auctionById(request.id);
         if (found.isNull || found.get.owner != me.player.data.guid)
             return sendAuctionResult(0, AuctionAction.removed, AuctionError.database);
         const a = found.get;

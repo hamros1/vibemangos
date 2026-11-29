@@ -14,6 +14,7 @@
  */
 module dmangos.world.pethandlers;
 
+
 import dmangos.world.money : Copper;
 
 /// `CLASS_HUNTER`, `CLASS_WARLOCK`
@@ -136,6 +137,8 @@ bool validPetName(string name) @safe
 /// See the module documentation.
 mixin template PetHandlers()
 {
+    import dmangos.protocol.pet : ClientPetAction, ClientPetNameQuery, ClientPetRename;
+    import dmangos.protocol.packet : ClientGuid;
     import dmangos.world.money : Copper;
     import std.algorithm.sorting : sort;
     import dmangos.bytes : ByteReader, ByteWriter;
@@ -1884,22 +1887,19 @@ mixin template PetHandlers()
 
     /// The client presses a button of the pet's bar.
     @Handles(Opcode.CMSG_PET_ACTION, WorldState.inWorld)
-    void handlePetAction(ref ByteReader reader)
+    void handlePetAction(const ClientPetAction request)
     {
         import dmangos.world.relations : canAttack;
         import dmangos.world.unit : combatRelations;
 
-        const guid = reader.read!ulong;
-        const data = reader.read!uint;
-        const targetGuid = reader.read!ulong;
-        auto pet = ownPetNamed(guid);
+        auto pet = ownPetNamed(request.guid);
         if (pet is null)
             return;
         if (!pet.alive)
             return sendPetFeedback(PetFeedback.dead);
         auto state = petState();
-        const action = buttonAction(data);
-        switch (buttonType(data))
+        const action = buttonAction(request.data);
+        switch (buttonType(request.data))
         {
         case ActiveState.command:
             switch (action)
@@ -1916,7 +1916,7 @@ mixin template PetHandlers()
                 break;
             case CommandState.attack:
             {
-                auto target = pet.ai.combatTarget(map, targetGuid);
+                auto target = pet.ai.combatTarget(map, request.targetGuid);
                 if (!target)
                     return sendPetFeedback(PetFeedback.nothingToAttack);
                 if (target.combatGuid == pet.guid || !target.alive
@@ -1948,7 +1948,7 @@ mixin template PetHandlers()
             pet.ai.react = cast(ReactState) action;
             break;
         case ActiveState.disabled, ActiveState.passive, ActiveState.enabled:
-            petCastOrdered(pet, action, targetGuid);
+            petCastOrdered(pet, action, request.targetGuid);
             break;
         default:
             break;
@@ -2067,35 +2067,31 @@ mixin template PetHandlers()
 
     /// The client asks for a pet's name.
     @Handles(Opcode.CMSG_PET_NAME_QUERY, WorldState.inWorld)
-    void handlePetNameQuery(ref ByteReader reader)
+    void handlePetNameQuery(const ClientPetNameQuery request)
     {
-        const number = reader.read!uint;
-        const guid = reader.read!ulong;
-        auto creature = map.creatureAt(guid);
+        auto creature = map.creatureAt(request.guid);
         auto state = creature is null ? null : creature.petData;
-        if (state is null || state.number != number)
-            return deliver(imported!"dmangos.protocol.pet".petNameQueryResponse(number, null, 0));
-        deliver(imported!"dmangos.protocol.pet".petNameQueryResponse(number, state.name,
+        if (state is null || state.number != request.number)
+            return deliver(imported!"dmangos.protocol.pet".petNameQueryResponse(request.number, null, 0));
+        deliver(imported!"dmangos.protocol.pet".petNameQueryResponse(request.number, state.name,
             creature.values.get!UNIT_FIELD_PET_NAME_TIMESTAMP));
     }
 
     /// The client renames the pet: a hunter pet never renamed takes a name of 2 to 12 letters, not reserved.
     @Handles(Opcode.CMSG_PET_RENAME, WorldState.inWorld)
-    void handlePetRename(ref ByteReader reader)
+    void handlePetRename(const ClientPetRename request)
     {
         import dmangos.world.worlddata : toLowerName;
 
-        const guid = reader.read!ulong;
-        const name = reader.readCString();
-        auto pet = ownPetNamed(guid);
+        auto pet = ownPetNamed(request.guid);
         if (pet is null || !(pet.values.get!UNIT_FIELD_FLAGS & unitFlagPetRename))
             return;
         auto state = petState();
         if (state.type != PetType.hunter)
             return;
-        if (!validPetName(name) || (toLowerName(name) in env.worldData.reservedNames) !is null)
+        if (!validPetName(request.name) || (toLowerName(request.name) in env.worldData.reservedNames) !is null)
             return deliver(imported!"dmangos.protocol.pet".petNameInvalid());
-        state.name = name;
+        state.name = request.name;
         state.renamed = true;
         pet.values.set!UNIT_FIELD_FLAGS(pet.values.get!UNIT_FIELD_FLAGS & ~unitFlagPetRename);
         pet.values.set!UNIT_FIELD_PET_NAME_TIMESTAMP(cast(uint) env.unixTime);
@@ -2435,12 +2431,11 @@ mixin template PetHandlers()
 
     /// The client asks for the stable list.
     @Handles(Opcode.MSG_LIST_STABLED_PETS, WorldState.inWorld)
-    void handleListStabledPets(ref ByteReader reader)
+    void handleListStabledPets(const ClientGuid request)
     {
-        const npc = reader.read!ulong;
-        if (!atStableMaster(npc))
+        if (!atStableMaster(request.guid))
             return;
-        sendStableList(npc);
+        sendStableList(request.guid);
     }
 
     /**
@@ -2481,10 +2476,9 @@ mixin template PetHandlers()
 
     /// The client stables the pet: the pet out (or set aside) into the first free stable slot bought.
     @Handles(Opcode.CMSG_STABLE_PET, WorldState.inWorld)
-    void handleStablePet(ref ByteReader reader)
+    void handleStablePet(const ClientGuid request)
     {
-        const npc = reader.read!ulong;
-        if (player.deathState != DeathState.alive || !atStableMaster(npc))
+        if (player.deathState != DeathState.alive || !atStableMaster(request.guid))
             return sendStableResult(StableResult.failed);
         PetRecord* setAside;
         if (!stablePetUsable(PetTameFailure.invalidCreature, setAside))

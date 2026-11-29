@@ -124,3 +124,20 @@ unittest
 {
     assert(auctionListResult(AuctionList.owner, null, 3, 0).body_ == [0, 0, 0, 0, 3, 0, 0, 0]);
 }
+
+/// `CMSG_AUCTION_SELL_ITEM`
+struct ClientAuctionSellItem
+{
+    ulong auctioneer;
+    ulong itemGuid;
+    uint bid;
+    uint buyout;
+    uint minutes;
+}
+
+/// `CMSG_AUCTION_REMOVE_ITEM`
+struct ClientAuctionRemoveItem
+{
+    ulong auctioneer;
+    uint id;
+}

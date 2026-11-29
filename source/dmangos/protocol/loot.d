@@ -4,6 +4,7 @@
  */
 module dmangos.protocol.loot;
 
+import dmangos.serialization;
 import dmangos.bytes : ByteWriter;
 import dmangos.protocol.packet : Packet;
 import dmangos.world.loot : ClientLootType, LootError, LootSlotType, lootRollSeconds, RollVote;
@@ -146,4 +147,11 @@ Packet lootRollWon(ulong target, ubyte slot, uint item, int randomProperty, ulon
     w.put(number);
     w.put(cast(ubyte) vote);
     return Packet(Opcode.SMSG_LOOT_ROLL_WON, w.data);
+}
+
+/// `CMSG_OPEN_ITEM`
+struct ClientOpenItem
+{
+    ubyte bag;
+    ubyte slot;
 }

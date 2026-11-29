@@ -4,6 +4,7 @@
  */
 module dmangos.protocol.guild;
 
+import dmangos.serialization;
 import dmangos.bytes : ByteWriter;
 import dmangos.protocol.packet : Packet;
 import dmangos.world.database : GuildRecord;
@@ -216,4 +217,53 @@ unittest
     r.name = "Knights";
     const q = guildQueryResponse(r);
     assert(q.opcode == Opcode.SMSG_GUILD_QUERY_RESPONSE && q.body_[4 .. 12] == cast(const(ubyte)[]) "Knights\0");
+}
+
+/// `CMSG_GUILD_QUERY`
+struct ClientGuildQuery
+{
+    uint id;
+}
+
+/// `CMSG_GUILD_CREATE`, `CMSG_GUILD_INVITE`, `CMSG_GUILD_REMOVE`, `CMSG_GUILD_LEADER`, `CMSG_GUILD_ADD_RANK`
+struct ClientGuildName
+{
+    @CString string name;
+}
+
+/// `CMSG_PETITION_BUY`
+struct ClientPetitionBuy
+{
+    ulong npc;
+    uint unused;
+    ulong unused2;
+    @CString string name;
+}
+
+/// `CMSG_PETITION_QUERY`
+struct ClientPetitionQuery
+{
+    uint unused; // the guild: the charter's low guid
+    ulong charter;
+}
+
+/// `CMSG_OFFER_PETITION`
+struct ClientOfferPetition
+{
+    ulong charter;
+    ulong target;
+}
+
+/// `CMSG_GUILD_RANK`
+struct ClientGuildRank
+{
+    uint id;
+    uint rights;
+    @CString string name;
+}
+
+/// `CMSG_GUILD_INFO_TEXT`
+struct ClientGuildInfoText
+{
+    @CString @MaxLength(500) string text;
 }

@@ -396,3 +396,28 @@ Packet feignDeathResisted()
 {
     return Packet(Opcode.SMSG_FEIGN_DEATH_RESISTED, null);
 }
+
+/// `CMSG_LEARN_TALENT`
+struct ClientLearnTalent
+{
+    uint talentId;
+    uint rank;
+}
+
+/// `CMSG_CANCEL_AURA`
+struct ClientCancelAura
+{
+    uint spell;
+}
+
+/// `CMSG_CANCEL_CAST`, `CMSG_CANCEL_CHANNELLING`
+struct ClientSpellId
+{
+    uint id;
+}
+
+/// `CMSG_UNLEARN_SKILL`
+struct ClientUnlearnSkill
+{
+    uint skill;
+}

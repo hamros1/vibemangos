@@ -6,6 +6,7 @@ module dmangos.protocol.ticket;
 
 import dmangos.bytes : ByteWriter;
 import dmangos.protocol.packet : Packet;
+import dmangos.serialization : CString;
 import dmangos.world.opcodes : Opcode;
 
 /// Which ticket answer.
@@ -43,4 +44,20 @@ Packet ticketText(uint result, string text, float days)
     w.put(ubyte(0));   // not escalated
     w.put(ubyte(0));   // not read by a GM
     return Packet(Opcode.SMSG_GMTICKET_GETTICKET, w.data);
+}
+
+/// `CMSG_GMTICKET_UPDATETEXT`
+struct ClientTicketUpdate
+{
+    @CString string text;
+}
+
+/// `CMSG_BUG`
+struct ClientBug
+{
+    uint suggestion;
+    uint unused;
+    @CString string content;
+    uint unused2;
+    @CString string type;
 }
