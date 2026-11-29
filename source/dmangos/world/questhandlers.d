@@ -112,7 +112,7 @@ private:
                 const ref_ = EntityRef(object.guid);
                 if (ref_.isCreature && ref_.entry == rule.aidWatcher)
                 {
-                    context.signalCreature(map, EntityRef(player.guid), ref_, rule.aidSignal, 0);
+                    scripting.signalCreature(map, EntityRef(player.guid), ref_, rule.aidSignal, 0);
                     break;
                 }
             }
@@ -614,7 +614,7 @@ private:
         {
             import dmangos.world.dbscripts : DbScriptType;
 
-            context.startScript(DbScriptType.questStart, quest.startScript, map, giver.guid, player.guid);
+            scripting.startScript(DbScriptType.questStart, quest.startScript, map, giver.guid, player.guid);
         }
         // The giver's script hears of it: an escort sets off, say.
         if (auto creature = cast(Creature) map.findObject(giver.guid))
@@ -849,7 +849,7 @@ private:
         {
             import dmangos.world.dbscripts : DbScriptType;
 
-            context.startScript(DbScriptType.questEnd, quest.completeScript, map, guid, player.guid);
+            scripting.startScript(DbScriptType.questEnd, quest.completeScript, map, guid, player.guid);
         }
         if (auto creature = cast(Creature) map.findObject(guid))
         {

@@ -165,6 +165,7 @@ final class Character : OnlinePlayer, Looter
         PlayerDirectory players; /// the players, here and on other nodes (the world context's role)
         imported!"dmangos.world.map".MapDirectory maps; /// the maps of this node (the world context's role)
         imported!"dmangos.world.idsource".IdSource ids; /// where its new ids come from (the world context's role)
+        imported!"dmangos.world.scriptworld".ScriptWorld scripting; /// the scripts' side of the world (ditto)
         imported!"dmangos.world.group".Groups groups; /// the world context's, given at construction
         imported!"dmangos.world.remotespells".RemoteSpells remoteSpells; /// the world context's, given at construction
         imported!"dmangos.world.dungeons".Dungeons dungeons; /// the world context's, given at construction
@@ -226,6 +227,7 @@ final class Character : OnlinePlayer, Looter
         this.players = context;
         this.maps = context;
         this.ids = context;
+        this.scripting = context;
         this.groups = context.groups;
         this.remoteSpells = context.remoteSpells;
         this.dungeons = context.dungeons;

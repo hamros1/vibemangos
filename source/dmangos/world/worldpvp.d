@@ -1170,7 +1170,7 @@ mixin template WorldPvpHandlers()
         foreach (field; worldPvpStates(player.data.zone))
             if (field[0] == id)
                 return cast(int) field[1];
-        return context.conditionMapWorldState(map, id);
+        return scripting.conditionMapWorldState(map, id);
     }
 
     /**
