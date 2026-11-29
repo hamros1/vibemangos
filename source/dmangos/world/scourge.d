@@ -305,8 +305,7 @@ final class InvasionFollower
             if (field[1] != previous[i][1])
                 foreach (player; world.online.values)
                     if (player.character !is null)
-                        player.deliver(Opcode.SMSG_UPDATE_WORLD_STATE,
-                            packetBody(ServerUpdateWorldState(field[0], field[1])));
+                        player.deliver(imported!"dmangos.protocol.worldstate".updateWorldState(field[0], field[1]));
     }
 }
 

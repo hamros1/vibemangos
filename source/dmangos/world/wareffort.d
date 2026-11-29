@@ -548,7 +548,7 @@ final class WarEffortFollower
                     import dmangos.world.map : packetBody;
                     import dmangos.world.packets : ServerUpdateWorldState;
 
-                    player.deliver(Opcode.SMSG_UPDATE_WORLD_STATE, packetBody(ServerUpdateWorldState(s[0], s[1])));
+                    player.deliver(imported!"dmangos.protocol.worldstate".updateWorldState(s[0], s[1]));
                 }
         }
     }

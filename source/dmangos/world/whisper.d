@@ -45,7 +45,7 @@ void deliverWhisper(OnlinePlayer target, const WhisperFrom from, string text, bo
             ~ "automatic message.", ChatTag.CHAT_TAG_GM));
     const sameTeam = teamOf(receiver.data.race) == teamOf(from.race);
     if (!sameTeam && !twoSideChat && !from.staff && !target.isStaff)
-        return toSender(Opcode.SMSG_CHAT_WRONG_FACTION, packetBody(ServerChatWrongFaction()));
+        return back(imported!"dmangos.protocol.packet".packet(ServerChatWrongFaction()));
     target.deliver(chatPacket(ChatType.CHAT_MSG_WHISPER, Language.LANG_UNIVERSAL, from.guid, text, from.chatTag));
     back(chatPacket(ChatType.CHAT_MSG_WHISPER_INFORM, Language.LANG_UNIVERSAL,
         receiver.guid, text, receiver.chatTag));

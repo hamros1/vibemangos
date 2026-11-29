@@ -245,9 +245,9 @@ final class ObjectScripts
             import dmangos.bytes : ByteWriter;
             import dmangos.world.opcodes : Opcode;
 
-            ByteWriter w;
-            w.put(sound);
-            map.sendToObservers(go.guid, music ? Opcode.SMSG_PLAY_MUSIC : Opcode.SMSG_PLAY_SOUND, w.data);
+            import dmangos.protocol.worldstate : playMusic, playSound;
+
+            map.sendToObservers(go.guid, music ? playMusic(sound) : playSound(sound));
         }
 
         ActionResult hostMoveCreature(EntityRef creature, Location at, uint point, bool run)

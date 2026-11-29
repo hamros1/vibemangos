@@ -50,6 +50,8 @@ Done so far:
   `SMSG_ATTACKSTOP`, the four `SMSG_ATTACKSWING_*` errors, `SMSG_SPELLDAMAGESHIELD`, `SMSG_SPELLDISPELLOG`,
   `SMSG_PERIODICAURALOG`, `SMSG_ENVIRONMENTALDAMAGELOG`, `SMSG_PARTYKILLLOG`, `SMSG_DURABILITY_DAMAGE_DEATH`);
 - loot (`dmangos.protocol.loot`: the window, its errors, slots and coins taken, the master's list, the rolls);
+- world states, sounds and notifications (`dmangos.protocol.worldstate`: a zone's world states and a change of
+  one, a sound or music, a notification); a `GroupDirectory.deliverTo` of a `Packet`;
 - duels (`dmangos.protocol.duel`: the challenge, the countdown, the bounds, the end and its winner), and every
   one-shot emote as `packet(ServerEmote(...))` (duels, critical wounds, waypoints, scripts, players' emotes);
 - guilds (`dmangos.protocol.guild`: the guild's query, info, roster, events and command results; invitations;

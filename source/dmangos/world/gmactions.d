@@ -212,7 +212,7 @@ private:
     /// `SMSG_AREA_TRIGGER_MESSAGE` to everyone, in the middle of the screen.
     package void sendWorldWideScreenText(string text)
     {
-        toEveryone(Opcode.SMSG_AREA_TRIGGER_MESSAGE, packetBody(ServerAreaTriggerMessage(text)));
+        toEveryone(imported!"dmangos.protocol.packet".packet(ServerAreaTriggerMessage(text)));
     }
 
     /// Sends a body to everyone in the world, on every node.

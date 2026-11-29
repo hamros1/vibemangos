@@ -109,7 +109,7 @@ package:
     void handleMinimapPing(const ClientMinimapPing request)
     {
         if (auto group = me.groups.of(me.player.guid))
-            group.broadcast(Opcode.MSG_MINIMAP_PING, packetBody(ServerMinimapPing(me.player.guid, request.x, request.y)),
+            group.broadcast(imported!"dmangos.protocol.packet".packet(ServerMinimapPing(me.player.guid, request.x, request.y)),
                 -1, me.player.guid);
     }
 
