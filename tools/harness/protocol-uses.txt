@@ -33,7 +33,7 @@ world/enchanting.d 3
 world/environment.d 5
 world/eventai.d 2
 world/exploration.d 4
-world/gameobject.d 4
+world/gameobject.d 3
 world/gameobjecthandlers.d 5
 world/gatewaysessions.d 2
 world/gmactions.d 1
@@ -62,14 +62,14 @@ world/moveorders.d 7
 world/npchandlers.d 2
 world/objectrespawns.d 4
 world/objects.d 8
-world/objectscripts.d 2
+world/objectscripts.d 1
 world/petai.d 3
 world/pethandlers.d 4
 world/pvp.d 2
 world/queries.d 5
 world/questhandlers.d 7
 world/regionrecovery.d 2
-world/remotespells.d 6
+world/remotespells.d 3
 world/replication.d 9
 world/reputationhandlers.d 9
 world/rituals.d 7
@@ -77,7 +77,7 @@ world/session.d 6
 world/spellareas.d 1
 world/spellauras.d 1
 world/spellcast.d 3
-world/spellhandlers.d 33
+world/spellhandlers.d 10
 world/spellscripting.d 5
 world/spline.d 4
 world/talenthandlers.d 5

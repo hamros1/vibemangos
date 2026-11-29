@@ -237,21 +237,21 @@ final class RemoteSpells
 
     package void landObjectAnimations(MonoTime now)
     {
-        import dmangos.world.gameobject : gameObjectAnimation;
+        import dmangos.protocol.gameobject : gameObjectAnimation;
         size_t kept;
         foreach (impact; objectAnimations)
             if (impact.arrives > now)
                 objectAnimations[kept++] = impact;
             else if (impact.map.gameObjectAt(impact.object.guid) is impact.object && env.canWrite())
-                impact.map.sendToObservers(impact.object.guid, Opcode.SMSG_GAMEOBJECT_CUSTOM_ANIM,
-                    gameObjectAnimation(impact.object.guid, impact.animation));
+                impact.map.sendToObservers(impact.object.guid, gameObjectAnimation(impact.object.guid, impact.animation));
         objectAnimations.length = kept;
     }
 
     package bool applyNamedGameObject(Map map_, const(SpellInfo)* spell, size_t effect, ImplicitTarget shape,
         GameObject object, Position origin, ulong casterGuid)
     {
-        import dmangos.world.gameobject : gameObjectAnimation, GameObjectAction;
+        import dmangos.protocol.gameobject : gameObjectAnimation;
+        import dmangos.world.gameobject : GameObjectAction;
         import dmangos.world.spellselection : namedGameObjectAnimation, namedGameObjectEntry;
 
         if (!namedGameObjectEntry(env.worldData.spellScriptObjects.get(spell.id, null), effect, object.spawn.entry))
@@ -273,8 +273,7 @@ final class RemoteSpells
                 map_, object, cast(uint) animation);
         }
         else if (animation >= 0)
-            map_.sendToObservers(object.guid, Opcode.SMSG_GAMEOBJECT_CUSTOM_ANIM,
-                gameObjectAnimation(object.guid, cast(uint) animation));
+            map_.sendToObservers(object.guid, gameObjectAnimation(object.guid, cast(uint) animation));
         else if (world.scripts.rule(spell.id).usesNamedObject)
             world.objectScripts.gameObjectUsed(object, map_, casterGuid);
         else if (spell.miscValue[effect] == GameObjectAction.disturb)
@@ -332,7 +331,8 @@ final class RemoteSpells
     package bool disturbEncounterTrap(Map map_, GameObject object)
     {
         import dmangos.world.defines : UnitFlags;
-        import dmangos.world.gameobject : GoLootState, gameObjectAnimation;
+        import dmangos.protocol.gameobject : gameObjectAnimation;
+        import dmangos.world.gameobject : GoLootState;
         import dmangos.world.spellcast : duration;
         import dmangos.world.updatefields : UNIT_FIELD_FACTIONTEMPLATE, UNIT_FIELD_FLAGS;
 
@@ -364,7 +364,7 @@ final class RemoteSpells
                 return false;
         }
         if (proto.extraFlags & 1)
-            map_.sendToObservers(object.guid, Opcode.SMSG_GAMEOBJECT_CUSTOM_ANIM, gameObjectAnimation(object.guid, 0));
+            map_.sendToObservers(object.guid, gameObjectAnimation(object.guid, 0));
         object.trapReadyAt = env.unixTime + (proto.data[5] > 0 ? proto.data[5] : 4);
         if (proto.data[4] > 0 && ++object.trapUses >= proto.data[4])
             map_.gameObjectUsedUp(object);

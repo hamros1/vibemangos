@@ -703,21 +703,17 @@ private:
     package void lockOutSchool(uint school, int ms)
     {
         import core.time : msecs;
-        import dmangos.bytes : ByteWriter;
+        import dmangos.protocol.spell : spellCooldown, SpellLockout;
 
         if (school >= schoolLockedUntil.length || ms <= 0)
             return;
         schoolLockedUntil[school] = env.now() + ms.msecs;
-        ByteWriter w;
-        w.put(player.guid);
+        SpellLockout[] locked;
         foreach (id; player.spells)
             if (const s = env.worldData.spells.spell(id))
                 if (s.casting.school == school && !s.isPassive)
-                {
-                    w.put(id);
-                    w.put(cast(uint) ms);
-                }
-        deliver(Opcode.SMSG_SPELL_COOLDOWN, w.data);
+                    locked ~= SpellLockout(id, cast(uint) ms);
+        deliver(spellCooldown(player.guid, locked));
     }
 
     /// The cooldowns of `spell`, not cast from an item, start now: its own and its category's (Reincarnation has
@@ -756,7 +752,7 @@ private:
         if (autoRepeat is null)
             return;
         autoRepeat = null;
-        deliver(Opcode.SMSG_CANCEL_AUTO_REPEAT, null);
+        deliver(imported!"dmangos.protocol.spell".cancelAutoRepeat());
     }
 
     /// The client stops shooting.
@@ -1077,10 +1073,7 @@ private:
                 generic.timer += delay;
                 if (delay)
                     checkpointSummons();
-                ByteWriter w;
-                w.put(player.guid);
-                w.put(cast(uint) delay);
-                deliver(Opcode.SMSG_SPELL_DELAYED, w.data);
+                deliver(imported!"dmangos.protocol.spell".spellDelayed(player.guid, cast(uint) delay));
             }
         }
         if (channelSpell is null)
@@ -1097,9 +1090,7 @@ private:
             shortenChannelAuras(delay);
             if (activeRecoveryChannelAura() !is null)
                 checkpointSummons();
-            ByteWriter w;
-            w.put(cast(uint) channelTimer);
-            deliver(Opcode.MSG_CHANNEL_UPDATE, w.data);
+            deliver(imported!"dmangos.protocol.spell".channelUpdate(cast(uint) channelTimer));
         }
         else if (flags & channelDamage)
             endChannel(true);
@@ -1184,10 +1175,7 @@ private:
 
     private void showChannelStart()
     {
-        ByteWriter w;
-        w.put(channelSpell.id);
-        w.put(cast(uint) channelTimer);
-        deliver(Opcode.MSG_CHANNEL_START, w.data);
+        deliver(imported!"dmangos.protocol.spell".channelStart(channelSpell.id, cast(uint) channelTimer));
         player.values.set!UNIT_CHANNEL_SPELL(channelSpell.id);
         player.values.set!UNIT_FIELD_CHANNEL_OBJECT(channelTarget);
         flushPlayerChanges();
@@ -1419,9 +1407,7 @@ private:
         // Far Sight, Eagle Eye, Mind Vision: the camera comes back, the spot goes.
         seeFrom(0);
         removeFarSightSpot();
-        ByteWriter w;
-        w.put(0u);
-        deliver(Opcode.MSG_CHANNEL_UPDATE, w.data);
+        deliver(imported!"dmangos.protocol.spell".channelUpdate(0));
         player.values.set!UNIT_CHANNEL_SPELL(0u);
         player.values.set!UNIT_FIELD_CHANNEL_OBJECT(0UL);
         flushPlayerChanges();
@@ -1547,18 +1533,18 @@ private:
         }
         if (!bobberLooted && bobberAge >= bobberGone)
         {
-            deliver(Opcode.SMSG_FISH_NOT_HOOKED, null);
+            deliver(imported!"dmangos.protocol.gameobject".fishNotHooked());
             endChannel(false);
         }
     }
 
     private void bobberSplash(GameObject go)
     {
-        import dmangos.world.gameobject : gameObjectAnimation;
+        import dmangos.protocol.gameobject : gameObjectAnimation;
 
         go.values.set!GAMEOBJECT_STATE(0u); // GO_STATE_ACTIVE
         map.flushGameObject(go);
-        map.sendToObservers(go.guid, Opcode.SMSG_GAMEOBJECT_CUSTOM_ANIM, gameObjectAnimation(go.guid, 0));
+        map.sendToObservers(go.guid, gameObjectAnimation(go.guid, 0));
     }
 
     /// A persistent area aura's spot (`dmangos.world.spellareas.makePersistentArea`).
@@ -1646,7 +1632,7 @@ private:
             return;
         if (bobberAge < bobberBite)
         {
-            deliver(Opcode.SMSG_FISH_NOT_HOOKED, null);
+            deliver(imported!"dmangos.protocol.gameobject".fishNotHooked());
             return endChannel(false);
         }
         if (!checkpointSummons(true, go.guid))
@@ -1671,7 +1657,7 @@ private:
                 ? env.worldData.loot.fishing[0] : null;
             if (junk is null)
             {
-                deliver(Opcode.SMSG_FISH_ESCAPED, null);
+                deliver(imported!"dmangos.protocol.gameobject".fishEscaped());
                 return endChannel(false);
             }
             auto loot = makeGameObjectLoot(go);
@@ -3815,14 +3801,12 @@ private:
     /// An instant kill: `SMSG_SPELLINSTAKILLLOG` around, and damage of all the target's health.
     package void instakill(const(SpellInfo)* spell, ulong target)
     {
-        ByteWriter w;
-        w.put(target);
-        w.put(spell.id);
+        const killLog = imported!"dmangos.protocol.spell".instakillLog(target, spell.id);
         if (auto creature = cast(Creature) map.findObject(target))
         {
             if (!creature.alive)
                 return;
-            map.sendToWatchers(this, Opcode.SMSG_SPELLINSTAKILLLOG, w.data, true);
+            map.sendToWatchers(this, killLog, true);
             const given = petSacrificed(spell, creature); // Demonic Sacrifice (dmangos.world.petauras)
             spellAttacked(creature, creature.values.get!UNIT_FIELD_HEALTH);
             if (given)
@@ -3833,7 +3817,7 @@ private:
         auto other = target == player.guid ? this : playerOnMap(target);
         if (other is null || other.player.deathState != DeathState.alive)
             return;
-        map.sendToWatchers(this, Opcode.SMSG_SPELLINSTAKILLLOG, w.data, true);
+        map.sendToWatchers(this, killLog, true);
         {
             import dmangos.world.unit : Blow, dealDamage;
 
@@ -3939,10 +3923,7 @@ private:
                 changed |= categoryReadyAt.remove(info.category);
         if (changed)
             checkpointCooldowns();
-        ByteWriter w;
-        w.put(spell);
-        w.put(player.guid);
-        deliver(Opcode.SMSG_CLEAR_COOLDOWN, w.data);
+        deliver(imported!"dmangos.protocol.spell".clearCooldown(spell, player.guid));
     }
 
     /// Clears the cooldowns of the spells known of a skill line, but `calledFrom`.
@@ -4118,10 +4099,7 @@ private:
         spellReadyAt.remove(spell.id);
         if (startCooldown(spell, itemEntry, env.now()))
             checkpointCooldowns();
-        ByteWriter w;
-        w.put(spell.id);
-        w.put(player.guid);
-        deliver(Opcode.SMSG_COOLDOWN_EVENT, w.data);
+        deliver(imported!"dmangos.protocol.spell".cooldownEvent(spell.id, player.guid));
     }
 
     /**

@@ -59,6 +59,9 @@ Done so far:
   `SMSG_ATTACKSTOP`, the four `SMSG_ATTACKSWING_*` errors, `SMSG_SPELLDAMAGESHIELD`, `SMSG_SPELLDISPELLOG`,
   `SMSG_PERIODICAURALOG`, `SMSG_ENVIRONMENTALDAMAGELOG`, `SMSG_PARTYKILLLOG`, `SMSG_DURABILITY_DAMAGE_DEATH`);
 - loot (`dmangos.protocol.loot`: the window, its errors, slots and coins taken, the master's list, the rolls);
+- the casting's own packets (`spell`: a school's lockout, a cast pushed back, a channel's start and updates, an
+  instant kill, cooldowns cleared and begun, auto-repeat stopped) and game objects (a new `gameobject` module: a
+  custom animation, fishing's misses);
 - what a player in the world asks and is told (world/inworld.d): page texts and item names (`query`), reading an
   item (`item`), dungeon resets (`instance`), account data (`client`), a mount's rearing and inspection (`unit`),
   text emotes (`chat`), the GM tickets (a new `ticket` module), and every movement relayed to onlookers
