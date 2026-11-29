@@ -19,7 +19,7 @@ struct WeatherNotice
     WeatherType type;
     float grade = 0;
 
-    ubyte[] packet() const
+    imported!"dmangos.protocol.packet".Packet packet() const
     {
         Weather weather;
         weather.type = type;
@@ -189,7 +189,7 @@ struct ZoneWeather
     }
 
     /// `SMSG_WEATHER`'s body for a player entering `zone`. Asks the service if this node has not heard yet.
-    ubyte[] packetFor(uint zone)
+    imported!"dmangos.protocol.packet".Packet packetFor(uint zone)
     {
         import dmangos.world.weather : fineWeatherPacket;
 
@@ -235,10 +235,10 @@ struct ZoneWeather
         if (current.zone !in world.data.weatherChances || heardOf.get(current.zone, WeatherNotice.init) == current)
             return;
         heardOf[current.zone] = current;
-        const body_ = current.packet();
+        const shown = current.packet();
         foreach (player; world.online.values)
             if (player.character !is null && player.character.data.zone == current.zone)
-                player.deliver(Opcode.SMSG_WEATHER, body_);
+                player.deliver(shown);
     }
 
     private void watch(uint zone, MonoTime now)
@@ -321,7 +321,7 @@ unittest
     assert(requests.length == 1, "two arrivals share one weather query");
     holder.services.receiveCall(2, requests[0]);
     const received = east.read();
-    assert(received.length == 1 && received[0].opcode == Opcode.SMSG_WEATHER && received[0].body_ == initial);
+    assert(received.length == 1 && received[0].opcode == Opcode.SMSG_WEATHER && received[0].body_ == initial.body_);
     assert(follower.weather.packetFor(zone) == initial);
 
     local.weatherOf(zone).timer = 1250;
@@ -348,7 +348,7 @@ unittest
         if (left.length)
         {
             assert(left.length == 1 && right.length == 1 && left[0].opcode == Opcode.SMSG_WEATHER);
-            assert(left[0].body_ == right[0].body_ && left[0].body_ == next.weather.packetFor(zone));
+            assert(left[0].body_ == right[0].body_ && left[0].body_ == next.weather.packetFor(zone).body_);
             changed = true;
             break;
         }

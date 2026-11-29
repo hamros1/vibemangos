@@ -120,12 +120,7 @@ final class Enchanting
     /// `SMSG_ITEM_ENCHANT_TIME_UPDATE`: the time a temporary enchantment has left, in seconds.
     void sendEnchantTime(const Item item, size_t slot, uint secondsLeft)
     {
-        ByteWriter w;
-        w.put(item.fullGuid);
-        w.put(cast(uint) slot);
-        w.put(secondsLeft);
-        w.put(me.player.guid);
-        me.deliver(Opcode.SMSG_ITEM_ENCHANT_TIME_UPDATE, w.data);
+        me.deliver(imported!"dmangos.protocol.item".itemEnchantTimeUpdate(item.fullGuid, cast(uint) slot, secondsLeft, me.player.guid));
     }
 
     /// At login: the temporary enchantments the items came with, from their saved durations.

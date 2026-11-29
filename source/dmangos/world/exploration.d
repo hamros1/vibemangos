@@ -146,7 +146,7 @@ package:
         {
             me.player.data.zone = zone;
             me.sendInitWorldStates(zone);
-            me.deliver(Opcode.SMSG_WEATHER, me.context.weather.packetFor(zone)); // the zone's weather
+            me.deliver(me.context.weather.packetFor(zone)); // the zone's weather
             if (const zoneName = env.clientData.areaName(zone))
                 me.context.channelCommand(me, ChannelOp.zoneChanged, null, zoneName);
         }

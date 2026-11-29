@@ -483,7 +483,7 @@ final class GroupService
                 (StillLooking s) {
                     if (auto group = groups.byId.get(s.group, null))
                         foreach (ref m; group.members)
-                            directory.deliverTo(m.guid, Opcode.SMSG_MEETINGSTONE_IN_PROGRESS, null);
+                            directory.deliverTo(m.guid, imported!"dmangos.protocol.group".meetingStoneInProgress());
                 });
     }
 
@@ -552,7 +552,7 @@ private:
     void completed(Group group)
     {
         foreach (ref m; group.members)
-            directory.deliverTo(m.guid, Opcode.SMSG_MEETINGSTONE_COMPLETE, null);
+            directory.deliverTo(m.guid, imported!"dmangos.protocol.group".meetingStoneComplete());
         broadcast(group, ServerMeetingStoneSetQueue(0, QueueStatus.none));
     }
 
@@ -592,8 +592,8 @@ private:
     /// `SMSG_PARTY_COMMAND_RESULT` to the player who gave the command.
     void result(const ref GroupCommand c, PartyOperation operation, string member, PartyResult code)
     {
-        directory.deliverTo(c.guid, Opcode.SMSG_PARTY_COMMAND_RESULT,
-            packetBody(ServerPartyCommandResult(operation, member, code)));
+        directory.deliverTo(c.guid, imported!"dmangos.protocol.packet".packet(
+            ServerPartyCommandResult(operation, member, code)));
     }
 
     /// An invitation; the name is checked on the player's node.

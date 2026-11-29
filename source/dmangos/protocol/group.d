@@ -15,6 +15,7 @@ import dmangos.world.opcodes;
 import dmangos.world.packets; // the other groups' types, while they move
 import dmangos.protocol.packet : Packet;
 import dmangos.world.group : GroupUpdate, MemberStatus, targetIconCount;
+import dmangos.world.meetingstone : JoinFailure, QueueStatus;
 import dmangos.world.player : Player;
 import dmangos.world.updatefields;
 
@@ -357,4 +358,39 @@ Packet raidReadyCheckAnswer(ulong member, ubyte state)
     w.put(member);
     w.put(state);
     return Packet(Opcode.MSG_RAID_READY_CHECK, w.data);
+}
+
+/// `SMSG_MEETINGSTONE_IN_PROGRESS`: the stone still looks for members; `SMSG_MEETINGSTONE_COMPLETE`: the party is
+/// whole.
+Packet meetingStoneInProgress()
+{
+    return Packet(Opcode.SMSG_MEETINGSTONE_IN_PROGRESS, null);
+}
+
+/// ditto
+Packet meetingStoneComplete()
+{
+    return Packet(Opcode.SMSG_MEETINGSTONE_COMPLETE, null);
+}
+
+/// `SMSG_MEETINGSTONE_SETQUEUE`: the stone's window: the area waited for (0: none) and how it stands.
+struct ServerMeetingStoneSetQueue
+{
+    mixin ServerPacket!(Opcode.SMSG_MEETINGSTONE_SETQUEUE);
+    uint area;
+    QueueStatus status;
+}
+
+/// `SMSG_MEETINGSTONE_JOINFAILED`
+struct ServerMeetingStoneJoinFailed
+{
+    mixin ServerPacket!(Opcode.SMSG_MEETINGSTONE_JOINFAILED);
+    JoinFailure reason;
+}
+
+/// `SMSG_MEETINGSTONE_MEMBER_ADDED`: a player joined the party through the stone.
+struct ServerMeetingStoneMemberAdded
+{
+    mixin ServerPacket!(Opcode.SMSG_MEETINGSTONE_MEMBER_ADDED);
+    ulong player;
 }

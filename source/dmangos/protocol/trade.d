@@ -1,0 +1,68 @@
+/**
+ * The 1.12 client's trade packets (docs/PROTOCOL.md): the trade's state, and what each side's window shows.
+ */
+module dmangos.protocol.trade;
+
+import dmangos.bytes : ByteWriter;
+import dmangos.protocol.packet : Packet;
+import dmangos.world.opcodes : Opcode;
+import dmangos.world.tradehandlers : TradeStatus;
+
+/// `SMSG_TRADE_STATUS`: the trade's state; with `trader` when it begins, the result when the window closes.
+Packet tradeStatus(TradeStatus status, ulong trader = 0, uint result = 0, bool targetResult = false)
+{
+    ByteWriter w;
+    w.put(cast(uint) status);
+    if (status == TradeStatus.beginTrade)
+        w.put(trader);
+    else if (status == TradeStatus.closeWindow)
+    {
+        w.put(result);
+        w.put(ubyte(targetResult));
+        w.put(0u);
+    }
+    return Packet(Opcode.SMSG_TRADE_STATUS, w.data);
+}
+
+/// An item in a trade window (all zero: an empty slot).
+struct TradeItemShown
+{
+    uint entry, displayId, count;
+    ulong giftCreator;
+    int enchantment;
+    ulong creator;
+    uint charges;
+    uint randomPropertiesId;
+    uint lockId;
+    uint maxDurability, durability;
+}
+
+/// `SMSG_TRADE_STATUS_EXTENDED`: one side's window (`traderSide`: the other's), its money, the spell to be cast on
+/// the slot not traded, and its slots.
+Packet tradeStatusExtended(bool traderSide, uint slots, uint money, uint spell, const(TradeItemShown)[] items)
+{
+    ByteWriter w;
+    w.put(ubyte(traderSide));
+    w.put(slots);
+    w.put(slots);
+    w.put(money);
+    w.put(spell);
+    foreach (i, ref item; items)
+    {
+        w.put(cast(ubyte) i);
+        w.put(item.entry);
+        w.put(item.displayId);
+        w.put(item.count);
+        w.put(0u); // wrapped
+        w.put(item.giftCreator);
+        w.put(item.enchantment);
+        w.put(item.creator);
+        w.put(item.charges);
+        w.put(0u); // suffix factor
+        w.put(item.randomPropertiesId);
+        w.put(item.lockId);
+        w.put(item.maxDurability);
+        w.put(item.durability);
+    }
+    return Packet(Opcode.SMSG_TRADE_STATUS_EXTENDED, w.data);
+}

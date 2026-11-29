@@ -25,7 +25,7 @@ source/dmangos/protocol/    the client protocol (docs/PROTOCOL.md), a module per
                               its body), session.d (auth handshake, keep-alive, logout), framing.d, charscreen.d, login.d,
                               chat.d, spell.d, combat.d, movement.d, update.d, unit.d, query.d, client.d, item.d, loot.d,
                               quest.d, npc.d, experience.d, reputation.d, group.d, guild.d, social.d, duel.d, pet.d,
-                              mail.d, auction.d, battleground.d, instance.d, teleport.d, death.d, environment.d, ticket.d, gameobject.d, taxi.d,
+                              mail.d, auction.d, battleground.d, instance.d, teleport.d, death.d, environment.d, ticket.d, gameobject.d, taxi.d, trade.d,
                               worldstate.d; grunt.d, the
                               login server's protocol
 source/dmangos/script/      the scripting framework (docs/SCRIPTING.md): api.d (handles, events, contexts,
