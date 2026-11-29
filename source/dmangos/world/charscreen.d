@@ -186,7 +186,8 @@ private:
         string name = reader.readCString();
         void answer(ubyte result)
         {
-            deliver(imported!"dmangos.protocol.charscreen".charRename(result, result == CharNameResult.CHAR_NAME_SUCCESS, fullGuid, name));
+            const renamed = result == CharNameResult.CHAR_NAME_SUCCESS;
+            deliver(imported!"dmangos.protocol.charscreen".charRename(result, renamed, fullGuid, name));
         }
         const guid = lowGuid(fullGuid);
         if (fullGuid != context.playerGuid(guid))

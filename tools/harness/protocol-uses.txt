@@ -8,7 +8,6 @@ world/auras.d 3
 world/battleground.d 2
 world/battlegroundstate.d 2
 world/bgqueue.d 1
-world/character.d 2
 world/characterdb.d 4
 world/charscreen.d 1
 world/clusterbridge.d 2
@@ -47,14 +46,14 @@ world/itemuse.d 1
 world/loot.d 2
 world/loothandlers.d 1
 world/mailhandlers.d 1
-world/map.d 4
+world/map.d 2
 world/migration.d 5
 world/motion.d 9
 world/mounting.d 1
 world/movement.d 2
 world/moveorders.d 7
 world/objectrespawns.d 4
-world/objects.d 8
+world/objects.d 4
 world/objectscripts.d 1
 world/petai.d 3
 world/pethandlers.d 4
