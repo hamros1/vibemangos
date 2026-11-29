@@ -496,7 +496,7 @@ mixin template CharacterLogin()
         send(spells);
         sendAllSpellMods(); // the talents' modifiers, as the client adds them to its spells
         send(ServerActionButtons(player.actionButtons));
-        deliver(Opcode.SMSG_INITIALIZE_FACTIONS, reputations.initialReputations());
+        deliver(reputations.initialReputations());
         send(ServerLoginSetTimeSpeed(gameTimeBits()));
     }
 
