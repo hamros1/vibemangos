@@ -914,7 +914,8 @@ mixin template CreatureCasting()
         if (target == me.guid)
             return true;
         const r = range(*spell, lore.clientData);
-        // Its combat reach and the target's count towards the maximum, as a player's spell's (`spellRangeResult`).
+        // Its combat reach and the target's count towards the maximum and the minimum, as a player's spell's
+        // (`spellRangeResult`).
         auto other = world_.unit(target);
         const reach = other ? other.fighter.combatReach : 1.5f;
         return spellRangeResult(*spell, r[0], r[1], distanceTo(target), me.fighter.combatReach, reach)

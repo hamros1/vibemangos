@@ -508,9 +508,11 @@ bool creatureTargetInRange(const(SpellInfo)* spell, const imported!"dmangos.worl
 
 /**
  * Whether a caster `distance` yards from its target is in reach of `spell` (between `minRange` and `maxRange`, the
- * spell's range after the caster's modifiers), any caster's: the two combat reaches count toward the maximum; a
- * melee ability (a range of 5 at most, of the melee class) reaches as far as a melee swing does, 5 yards at least.
- * `outOfRange`, `tooClose`, or `ok`. A range of 0 at another unit (Black Arrow) reaches as far as the two reaches.
+ * spell's range after the caster's modifiers), any caster's: a spell's range is measured between the two units'
+ * edges, so the two combat reaches count toward the maximum and the minimum alike (a hunter's 8-yard minimum is 11
+ * yards between two players: docs/FORMULAS.md, "Spell range"); a melee ability (a range of 5 at most, of the melee
+ * class) reaches as far as a melee swing does, 5 yards at least. `outOfRange`, `tooClose`, or `ok`. A range of 0 at
+ * another unit (Black Arrow) reaches as far as the two reaches.
  */
 imported!"dmangos.world.spellcast".SpellCastResult spellRangeResult(const ref SpellInfo spell, float minRange,
     float maxRange, float distance, float ownReach, float targetReach) pure nothrow @nogc @safe
@@ -523,9 +525,22 @@ imported!"dmangos.world.spellcast".SpellCastResult spellRangeResult(const ref Sp
         : maxRange + ownReach + targetReach;
     if (distance > reach)
         return SpellCastResult.outOfRange;
-    if (minRange > 0 && distance < minRange)
+    if (minRange > 0 && distance < minRange + ownReach + targetReach)
         return SpellCastResult.tooClose;
     return SpellCastResult.ok;
+}
+
+// A spell's range is measured between the units' edges, at both ends: a hunter's shot (8 to 35 yards) between two
+// players (1.5 yards' reach each) reaches from 11 to 38 yards, so the dead zone past a 5-yard swing is 5 to 11.
+unittest
+{
+    import dmangos.world.spellcast : SpellCastResult;
+
+    SpellInfo shot;
+    assert(spellRangeResult(shot, 8, 35, 10.9f, 1.5f, 1.5f) == SpellCastResult.tooClose);
+    assert(spellRangeResult(shot, 8, 35, 11.1f, 1.5f, 1.5f) == SpellCastResult.ok);
+    assert(spellRangeResult(shot, 8, 35, 37.9f, 1.5f, 1.5f) == SpellCastResult.ok);
+    assert(spellRangeResult(shot, 8, 35, 38.1f, 1.5f, 1.5f) == SpellCastResult.outOfRange);
 }
 
 /// Resolve a remote hit using the recipient's current combat stats and auras.

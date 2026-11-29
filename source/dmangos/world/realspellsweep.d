@@ -578,7 +578,8 @@ private struct Sweeper
             if (!entry)
                 return Outcome(false, "no creature to target");
             const r = range(*s, context.client);
-            const distance = r[1] <= 5 ? 2.0f : min(r[0] + 3, r[1] - 1);
+            // Inside its range: halfway between a minimum and the maximum (both measured between the units' edges).
+            const distance = r[1] <= 5 ? 2.0f : r[0] > 0 ? (r[0] + r[1]) / 2 : min(3.0f, r[1] - 1);
             auto at = player.position;
             at.x += distance;
             at.orientation = 0; // its back to the caster

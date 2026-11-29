@@ -533,6 +533,24 @@ Blizzard's 5% at the same level and the community's 440 defense to be uncrittabl
 `CalculateEffectiveCritChance` by the weapon skill against creatures (its own comment: "weapon skill does not benefit
 crit% vs NPCs", the code the reverse), no aura-crit suppression.
 
+## Melee and spell range
+
+- **Melee:** max(5, the attacker's combat reach + the target's + 4/3) yards; 8/3 yards more when both are running
+  (`combat.d:canReachWithMelee`). The formula is Celestalon's (a Blizzard developer, Warlords of Draenor theorycraft
+  discussion, 2014), quoted on the classic-hunter wiki ("Anatomy of Range Checks") and in magey/classic-warrior issue
+  21; the 8/3 matches the 2.66 yards of leeway measured on the Classic beta (issue 21). Players' combat reach is
+  1.5 yards, so two players meet the 5-yard floor.
+- **Spells, abilities and ranged attacks:** a range is measured between the units' edges, so both combat reaches add
+  to the maximum **and to the minimum** (`spelldamage.d:spellRangeResult`). Celestalon's ranged formula adds both
+  reaches to the attack's range; the minimum is measured: Classic beta tests (Beannaa's video, a karmond clip, issue
+  21) found a hunter's dead zone of 5 to 11 yards between players of the ordinary races, 8 + 1.5 + 1.5, and a
+  Blizzard post (Aggrend, "Hunter Beta Issues Update", July 2019) said the dead zone matched 1.12. A melee ability (a
+  range of 5 or less, of the melee class) reaches as far as a swing.
+- **Not done, unsourced:** the moving allowance for spells (+2 yards for ranged, +2 for an area when its source
+  runs, in a second-hand summary of Celestalon's post, not read verbatim) and the swing's 8/3 for melee abilities.
+  One tester (oNodrak, issue 21) argues spells measure from the caster's centre to the target's edge; the measured
+  dead zone fits both reaches.
+
 ## Ranged attacks: no dodge
 
 **Source: the 1.12.1 tooltips** (Spell.dbc): Dodge (81) "Gives a chance to dodge enemy melee attacks", Parry (3127)

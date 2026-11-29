@@ -73,7 +73,7 @@ enum SwingError : ubyte
 }
 
 /// The least melee reach, the offset added to both reaches, and the leeway of a moving pair (yards).
-enum float attackDistance = 5.0f, baseMeleeRangeOffset = 1.33f, meleeLeeway = 8.0f / 3.0f;
+enum float attackDistance = 5.0f, baseMeleeRangeOffset = 4.0f / 3.0f, meleeLeeway = 8.0f / 3.0f;
 
 /// Milliseconds between a main hand and an off hand swing.
 enum uint attackDisplayDelay = 200;
