@@ -254,7 +254,7 @@ private:
                         if (s.player !is null && s.map is map)
                             members ~= s;
                     }
-                    else if (context.cluster.sendPartyAreaAura !is null && env.canWrite())
+                    else if (cluster.sendPartyAreaAura !is null && env.canWrite())
                         if (auto copy = cast(Replica) map.findObject(m.guid))
                             remote ~= copy;
                 }
@@ -304,7 +304,7 @@ private:
                             map.id, map.instanceId, fleet.transportNow() + ms, aura.casterLevel,
                             src.at.x, src.at.y, src.at.z, r, aura.amount, cast(ubyte) effects);
                         map.holdCasterReplica(src.guid, recipient.owner, ms + 1_000);
-                        context.cluster.sendPartyAreaAura(recipient.owner, renewal);
+                        cluster.sendPartyAreaAura(recipient.owner, renewal);
                     }
                 foreach (g; areaAuraGiven.get(key, null))
                     if (!given.canFind(g))

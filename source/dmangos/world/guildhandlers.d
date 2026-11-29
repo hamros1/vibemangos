@@ -90,10 +90,10 @@ mixin template GuildHandlers()
     package void guildBroadcast(Guild g, Opcode opcode, const(ubyte)[] body_, uint right = 0)
     {
         context.guildToMembersHere(g.id, opcode, body_, right);
-        if (context.cluster.guildBroadcastElsewhere !is null)
+        if (cluster.guildBroadcastElsewhere !is null)
         {
             const id = g.id;
-            context.guildWriter.after(() => context.cluster.guildBroadcastElsewhere(id, right, cast(ushort) opcode, body_));
+            context.guildWriter.after(() => cluster.guildBroadcastElsewhere(id, right, cast(ushort) opcode, body_));
         }
     }
 
@@ -555,8 +555,8 @@ mixin template GuildHandlers()
                 return guildResult(GuildCommand.invite, realName, GuildError.alreadyInvitedS);
             context.guildWriter.after(() => here.guildInvite(g.id, inviter, inviterName, g.name));
         }
-        else if (context.cluster.guildInviteElsewhere !is null)
-            context.guildWriter.after(() => context.cluster.guildInviteElsewhere(node, guid, g.id, inviter, inviterName, g.name));
+        else if (cluster.guildInviteElsewhere !is null)
+            context.guildWriter.after(() => cluster.guildInviteElsewhere(node, guid, g.id, inviter, inviterName, g.name));
         logGuildEvent(g, GuildEventLogType.invitePlayer, player.data.guid, low);
         guildChanged(g); // the other nodes' copies hold the log too
         guildResult(GuildCommand.invite, realName, GuildError.noMoreInGuild); // `ERR_PLAYER_NO_MORE_IN_GUILD`: 0, "invited"
@@ -601,8 +601,8 @@ mixin template GuildHandlers()
             if (auto inviter = players.onlinePlayer(guildInviter))
                 inviter.deliver(Opcode.SMSG_GUILD_DECLINE, w.data);
             else if (auto remote = players.remotePlayer(guildInviter))
-                if (context.cluster.deliverRemote !is null)
-                    context.cluster.deliverRemote(remote.node, guildInviter, cast(ushort) Opcode.SMSG_GUILD_DECLINE, w.data);
+                if (cluster.deliverRemote !is null)
+                    cluster.deliverRemote(remote.node, guildInviter, cast(ushort) Opcode.SMSG_GUILD_DECLINE, w.data);
         }
         guildInvited = 0;
     }

@@ -256,7 +256,7 @@ private:
     {
         import dmangos.world.objects : HighGuid, highGuidOf;
 
-        if (!targets.unit || highGuidOf(targets.unit) != HighGuid.player || context.cluster.sendMindVisionTarget is null
+        if (!targets.unit || highGuidOf(targets.unit) != HighGuid.player || cluster.sendMindVisionTarget is null
             || context.playerRelay is null || players.onlinePlayer(targets.unit) !is null
             || map.findObject(targets.unit) !is null || !env.canWrite())
             return false;
@@ -266,7 +266,7 @@ private:
         auto request = MindVisionTarget(player.guid, targets.unit, ids.nextGameplaySequence(), map.id, map.instanceId);
         const node = remote.node;
         mindVisionAsked = PendingMindVision(spell, node, request, env.now() + 2.seconds);
-        if (context.cluster.sendMindVisionTarget(node, request))
+        if (cluster.sendMindVisionTarget(node, request))
             return true;
         mindVisionAsked = PendingMindVision.init;
         return false;
@@ -534,7 +534,7 @@ private:
         if (context.playerRelay is null || (targets.mask != TargetFlags.self && spell.id != dominionOfSoul)
             || generic.active || channelSpell !is null)
             return 0;
-        if (context.cluster.sendAreaDamage !is null && (remoteSpells.namedCreatureRouting(spell) != noEffect
+        if (cluster.sendAreaDamage !is null && (remoteSpells.namedCreatureRouting(spell) != noEffect
                 || remoteSpells.namedCreatureChannel(spell) != noEffect))
             return 0;
         auto chosen = singleNamedScriptTarget(spell, true);
@@ -911,7 +911,7 @@ private:
     {
         import dmangos.world.spelldamage : isRemoteLeechChannel;
 
-        if (context.cluster.sendAreaDamage is null || !target || map.unit(target) || !isRemoteLeechChannel(*spell))
+        if (cluster.sendAreaDamage is null || !target || map.unit(target) || !isRemoteLeechChannel(*spell))
             return null;
         auto copy = cast(Replica) map.findObject(target);
         return copy !is null && (copy.fields.type == TypeId.player || copy.fields.type == TypeId.unit) ? copy : null;
@@ -952,7 +952,7 @@ private:
             foreach (hit; pendingHits)
             {
                 hit.left -= diff;
-                const waiting = hit.left <= 0 && hit.left > -2_000 && context.cluster.sendAreaDamage !is null
+                const waiting = hit.left <= 0 && hit.left > -2_000 && cluster.sendAreaDamage !is null
                     && isTargetedProcEffect(*hit.spell, hit.effect) && map.findObject(hit.target) is null
                     && !map.unit(hit.target);
                 (hit.left > 0 || waiting ? still : due) ~= hit;
@@ -969,7 +969,7 @@ private:
             PendingHit[] local;
             foreach (hit; due)
             {
-                if (context.cluster.sendAreaDamage !is null && isTargetedProcEffect(*hit.spell, hit.effect))
+                if (cluster.sendAreaDamage !is null && isTargetedProcEffect(*hit.spell, hit.effect))
                     if (auto copy = cast(Replica) map.findObject(hit.target))
                     {
                         auto remote = RemoteAreaDamage(copy.owner, AreaDamage(caster: player.guid, target: hit.target,
@@ -2998,7 +2998,7 @@ private:
         auto drain = !c.triggered ? remoteLeechTarget(spell, c.targets.unit) : null;
         const namedChannel = c.triggered ? noEffect : remoteSpells.namedCreatureChannel(spell);
         auto recipient = namedChannel == noEffect ? UnitRef.init
-            : scriptTargetNear(spell, remoteSpells.namedCreatureEntries(spell, namedChannel), context.cluster.sendAreaDamage !is null);
+            : scriptTargetNear(spell, remoteSpells.namedCreatureEntries(spell, namedChannel), cluster.sendAreaDamage !is null);
         const recipientEntry = recipient ? namedCreatureEntry(recipient) : 0;
         const channelExclusions = recipient ? scripting.scriptTargetExclusions(spell.id, recipientEntry) : 0;
         auto remoteChannel = recipient.replica is null ? drain : recipient.replica;
@@ -3083,7 +3083,7 @@ private:
         c.gameObjectOrigin = player.position;
         const namedShape = namedEffect != noEffect ? namedCreatureShape(*spell, namedEffect) : ImplicitTarget.none;
         const namedRange = namedEffect != noEffect ? namedCreatureRadius(*spell, namedEffect, env.clientData) : 0;
-        const routeNamed = context.cluster.sendAreaDamage !is null;
+        const routeNamed = cluster.sendAreaDamage !is null;
         Position namedCenter;
         bool hasNamedCenter;
         UnitRef[] scripted;
@@ -3119,7 +3119,7 @@ private:
             const a = spell.implicitTargetA[i];
             const objectShape = remoteSpells.namedGameObjectRouting(spell, i);
             ulong[] targets;
-            const remoteArea = !c.castTime && context.cluster.sendAreaDamage !is null
+            const remoteArea = !c.castTime && cluster.sendAreaDamage !is null
                 && !(c.targets.mask & TargetFlags.sourceLocation) && isHostileAreaEffect(*spell, i);
             const area = spell.effect[i] == SpellEffect.persistentAreaAura ? null
                 : areaTargets(spell, i, c.targets, remoteArea);
@@ -3293,7 +3293,7 @@ private:
                     results ~= TargetResult(target, missOf[target]);
                 }
             }
-            if (context.cluster.sendPartyHeal !is null)
+            if (cluster.sendPartyHeal !is null)
                 collectPartyHeals(spell, i, remoteHeals);
         }
         // The ammunition (or the thrown weapon) goes once the hits are rolled, as CMaNGOS's `Spell::cast` takes
@@ -3663,7 +3663,7 @@ private:
     {
         import dmangos.world.spelldamage : isTargetedProcEffect;
 
-        if (context.cluster.sendAreaDamage is null || target.owner == env.node)
+        if (cluster.sendAreaDamage is null || target.owner == env.node)
             return;
         const at = player.position;
         Casting local;
@@ -3746,7 +3746,7 @@ private:
             remote.heal.threatFactor = threatFactor(spell) - remote.heal.threatFlat;
             remote.heal.suppressProcs = c.custom.by !is null;
             remote.heal.sequence = ids.nextGameplaySequence();
-            context.cluster.sendPartyHeal(remote.peer, remote.heal);
+            cluster.sendPartyHeal(remote.peer, remote.heal);
         }
     }
 
@@ -4593,7 +4593,7 @@ private:
                     continue;
                 consider(SpellJump(guid, other.position), other.session.player.missingHealth);
             }
-            if (group !is null && context.cluster.sendPartyHeal !is null)
+            if (group !is null && cluster.sendPartyHeal !is null)
                 foreach (object; map.objectsNear(at, spellJumpRadius))
                 {
                     auto replica = cast(Replica) object;
@@ -4645,7 +4645,7 @@ private:
                 foreach (other; map.playersNear(at, spellJumpRadius))
                     if (other.alive && !other.session.transferring && enemyPlayer(other.combatGuid) !is null)
                         consider(other.combatGuid, other.position);
-                if (context.cluster.sendAreaDamage !is null)
+                if (cluster.sendAreaDamage !is null)
                     foreach (object; map.objectsNear(at, spellJumpRadius))
                     {
                         auto replica = cast(Replica) object;

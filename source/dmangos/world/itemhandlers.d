@@ -603,8 +603,8 @@ private:
 
         bool used;
         scope (exit)
-            if (reserved.held && !used && context.cluster.releaseStock !is null)
-                context.cluster.releaseStock(reserved.owner, reserved.map, vendorGuid, entry, reserved.maxCount, reserved.count);
+            if (reserved.held && !used && cluster.releaseStock !is null)
+                cluster.releaseStock(reserved.owner, reserved.map, vendorGuid, entry, reserved.maxCount, reserved.count);
         if (count < 1)
             count = 1;
         if (player is null || !player.alive)
@@ -628,11 +628,11 @@ private:
         const totalCount = proto.buyCount * count;
         const now = env.unixTime;
         auto standIn = cast(NpcStandIn) vendor;
-        if (ware.maxCount != 0 && standIn !is null && context.cluster.reserveStock !is null && !reserved.held)
+        if (ware.maxCount != 0 && standIn !is null && cluster.reserveStock !is null && !reserved.held)
         {
             // The stock is the creature's node's to count: ask it, and buy when it answers.
             auto reservation = StockReservation(true, standIn.owner, player.data.map, ware.maxCount, totalCount);
-            context.cluster.reserveStock(reservation.owner, reservation.map, vendorGuid, entry, ware.maxCount, ware.incrTime,
+            cluster.reserveStock(reservation.owner, reservation.map, vendorGuid, entry, ware.maxCount, ware.incrTime,
                 proto.buyCount, totalCount, (bool ok, uint left) {
                     if (!ok)
                     {
