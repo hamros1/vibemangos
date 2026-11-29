@@ -233,7 +233,7 @@ final class MigrantKeeper
 
         auto state = ByteReader(reader.readBytes(reader.read!uint));
         creature.instanceId = instance;
-        creature.loadState(state, now, &world.spellInfo, env.worldData.waypoints);
+        creature.loadState(state, now, &env.spellInfo, env.worldData.waypoints);
         creature.factionTemplate = env.clientData.factionTemplates.lookup(creature.values.get!UNIT_FIELD_FACTIONTEMPLATE);
         world.remoteSpells.readReplicaImpacts(creature.guid, creature.spawn.map, instance, reader);
     }

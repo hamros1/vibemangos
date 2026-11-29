@@ -47,7 +47,7 @@ world/pethandlers.d 5
 world/questhandlers.d 6
 world/rituals.d 2
 world/servicecheckpoint.d 11
-world/session.d 22
+world/session.d 20
 world/sessionscripting.d 2
 world/social.d 2
 world/spellareas.d 14

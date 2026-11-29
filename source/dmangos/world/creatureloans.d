@@ -218,7 +218,7 @@ final class CreatureLoans
         if (auto map_ = world.existingMap(spawn.map))
         {
             const guid = loanGuid(spawn);
-            if (!world.cluster.creatureLease(spawn.guid).creature.spawn && local.creature.returning && world.canWrite())
+            if (!world.cluster.creatureLease(spawn.guid).creature.spawn && local.creature.returning && env.canWrite())
                 map_.giveCreatureHome(guid, cellKey(r.rect.x0, r.rect.y0));
             else
             {
@@ -233,7 +233,7 @@ final class CreatureLoans
     {
         import dmangos.world.grid : cellKey;
 
-        if (!localCreatureLoans.length || now < nextCreatureLoanCheck || !world.canWrite())
+        if (!localCreatureLoans.length || now < nextCreatureLoanCheck || !env.canWrite())
             return;
         nextCreatureLoanCheck = now + 1.seconds;
         foreach (ref local; localCreatureLoans)
