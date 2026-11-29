@@ -196,9 +196,9 @@ bool instanceHere(WorldContext context, uint id)
 }
 
 /// The kind of a map, as `.instance info` names it: raid, dungeon ("Non-Raid"), battleground ("PvP") or continent.
-string mapTypeString(WorldContext context, uint mapId)
+string mapTypeString(imported!"dmangos.world.worldenvironment".WorldEnvironment env, uint mapId)
 {
-    const entry = context.client.maps.lookup(mapId);
+    const entry = env.clientData.maps.lookup(mapId);
     if (entry is null)
         return "Unknown";
     if (entry.isRaid)
@@ -211,9 +211,9 @@ string mapTypeString(WorldContext context, uint mapId)
 }
 
 /// The map's name from `Map.dbc` (its id if unknown), as the commands show it.
-string mapName(WorldContext context, uint mapId)
+string mapName(imported!"dmangos.world.worldenvironment".WorldEnvironment env, uint mapId)
 {
-    const entry = context.client.maps.lookup(mapId);
+    const entry = env.clientData.maps.lookup(mapId);
     return entry is null ? format!"%s"(mapId) : entry.name[0];
 }
 
