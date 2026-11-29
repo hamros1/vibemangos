@@ -145,9 +145,6 @@ Packet partyKillLog(ulong killer, ulong victim)
     return Packet(Opcode.SMSG_PARTYKILLLOG, w.data);
 }
 
-/// `SMSG_DURABILITY_DAMAGE_DEATH`: the player's gear lost durability as it died.
-Packet durabilityDamageDeath() { return Packet(Opcode.SMSG_DURABILITY_DAMAGE_DEATH, null); }
-
 unittest
 {
     import dmangos.world.combat : HitInfo, VictimState;

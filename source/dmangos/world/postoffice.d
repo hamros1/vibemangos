@@ -99,10 +99,10 @@ final class PostOffice
 
         const house = auctionHouse(a.houseId);
         const cut = house is null ? 0 : a.cut(*house, env.settings.rateAuctionCut);
-        players.deliverTo(a.owner, imported!"dmangos.protocol.mail".ownerNotification(a, true));
+        players.deliverTo(a.owner, imported!"dmangos.protocol.auction".ownerNotification(a, true));
         auctionMail(a.owner, a, AuctionMail.successful, a.bid + a.deposit - cut, false,
             format!"%16x:%s:%s:%s:%s"(a.bidder, a.bid, a.buyout, a.deposit, cut));
-        players.deliverTo(a.bidder, imported!"dmangos.protocol.mail".bidderNotification(a, true));
+        players.deliverTo(a.bidder, imported!"dmangos.protocol.auction".bidderNotification(a, true));
         auctionMail(a.bidder, a, AuctionMail.won, 0, true, format!"%16x:%s:%s"(a.owner, a.bid, a.buyout));
     }
 
@@ -111,7 +111,7 @@ final class PostOffice
     {
         import dmangos.world.opcodes : Opcode;
 
-        players.deliverTo(a.owner, imported!"dmangos.protocol.mail".ownerNotification(a, false));
+        players.deliverTo(a.owner, imported!"dmangos.protocol.auction".ownerNotification(a, false));
         auctionMail(a.owner, a, AuctionMail.expired, 0, true);
     }
 
@@ -120,7 +120,7 @@ final class PostOffice
     {
         import dmangos.world.opcodes : Opcode;
 
-        players.deliverTo(old.bidder, imported!"dmangos.protocol.mail".bidderNotification(old, false));
+        players.deliverTo(old.bidder, imported!"dmangos.protocol.auction".bidderNotification(old, false));
         auctionMail(old.bidder, old, AuctionMail.outbidded, old.bid, false);
     }
 

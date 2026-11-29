@@ -8,7 +8,7 @@ import std.bitmanip : nativeToBigEndian, nativeToLittleEndian;
 import std.exception : enforce;
 
 import dmangos.bytes;
-import dmangos.protocol.packet : ServerPacket;
+import dmangos.protocol.packet : Packet, ServerPacket;
 import dmangos.serialization;
 import dmangos.world.crypt : HeaderCrypt, serverHeaderLength;
 import dmangos.world.opcodes;
@@ -192,3 +192,30 @@ struct ServerOpenContainer
     mixin ServerPacket!(Opcode.SMSG_OPEN_CONTAINER);
     ulong bag;
 }
+
+/// `SMSG_ITEM_PUSH_RESULT`: "You receive item: ..."
+struct ServerItemPushResult
+{
+    mixin ServerPacket!(Opcode.SMSG_ITEM_PUSH_RESULT);
+    ulong player;
+    uint received;      /// 0 looted, 1 from an NPC
+    uint created;       /// 0 received, 1 created
+    uint showInChat = 1;
+    ubyte bag;          /// the bag's slot, or 255 for the player's own slots
+    uint slot;          /// `uint.max` when added to a stack
+    uint entry;
+    uint suffixFactor;
+    int randomPropertyId;
+    uint count;
+}
+
+/// `SMSG_SET_PROFICIENCY`
+struct ServerSetProficiency
+{
+    mixin ServerPacket!(Opcode.SMSG_SET_PROFICIENCY);
+    ubyte itemClass;
+    uint subClassMask;
+}
+
+/// `SMSG_DURABILITY_DAMAGE_DEATH`: the player's gear lost durability as it died.
+Packet durabilityDamageDeath() { return Packet(Opcode.SMSG_DURABILITY_DAMAGE_DEATH, null); }

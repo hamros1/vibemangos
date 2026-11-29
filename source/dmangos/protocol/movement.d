@@ -12,6 +12,8 @@
  */
 module dmangos.protocol.movement;
 
+import dmangos.protocol.packet : ServerPacket;
+import dmangos.serialization;
 import dmangos.bytes : ByteWriter;
 import dmangos.protocol.packet : Packet;
 import dmangos.vmap.math : putVector;
@@ -220,4 +222,16 @@ unittest
     assert(splineMode(SplineMode.hover, 1).opcode == Opcode.SMSG_SPLINE_MOVE_SET_HOVER);
     assert(moveTypeOfAck(Opcode.CMSG_FORCE_SWIM_SPEED_CHANGE_ACK) == MoveType.swim);
     assert(speedRelayOpcode(MoveType.run) == Opcode.MSG_MOVE_SET_RUN_SPEED);
+}
+
+/// `SMSG_MOVE_KNOCK_BACK`
+struct ServerKnockBack
+{
+    mixin ServerPacket!(Opcode.SMSG_MOVE_KNOCK_BACK);
+    @PackedGuid ulong guid;
+    uint counter;
+    float cos = 0;
+    float sin = 0;
+    float horizontalSpeed = 0;
+    float verticalSpeed = 0;
 }

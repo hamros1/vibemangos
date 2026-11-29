@@ -165,30 +165,6 @@ struct ServerTrainerBuySucceeded
     uint spell;
 }
 
-/// `SMSG_PLAY_SPELL_VISUAL`: a visual kit (`SpellVisualKit.dbc`) on an object.
-struct ServerPlaySpellVisual
-{
-    mixin ServerPacket!(Opcode.SMSG_PLAY_SPELL_VISUAL);
-    ulong guid;
-    uint kit;
-}
-
-/// `SMSG_PLAY_SPELL_IMPACT`
-struct ServerPlaySpellImpact
-{
-    mixin ServerPacket!(Opcode.SMSG_PLAY_SPELL_IMPACT);
-    ulong guid;
-    uint kit;
-}
-
-/// `SMSG_SUPERCEDED_SPELL`: a higher rank replaces a spell in the spellbook and on the action bars.
-struct ServerSupercededSpell
-{
-    mixin ServerPacket!(Opcode.SMSG_SUPERCEDED_SPELL);
-    ushort oldSpell;
-    ushort newSpell;
-}
-
 static assert(wireSize!TrainerListSpell == 38);
 static assert(wireSize!ServerPlayerBound == 12);
 
@@ -218,4 +194,15 @@ struct ServerBinderConfirm
 {
     mixin ServerPacket!(Opcode.SMSG_BINDER_CONFIRM);
     ulong binder;
+}
+
+/// `SMSG_BINDPOINTUPDATE`: where the hearthstone leads.
+struct ServerBindPointUpdate
+{
+    mixin ServerPacket!(Opcode.SMSG_BINDPOINTUPDATE);
+    float x = 0;
+    float y = 0;
+    float z = 0;
+    uint map;
+    uint zone;
 }

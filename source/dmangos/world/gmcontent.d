@@ -328,11 +328,10 @@ void showSavedSpawn(Record)(Character gm, const Record record, uint id, string k
 /// `.debug packet notification`: a test notification to the GM's own client.
 bool handlePacketCheckCommand(Character gm, string kind)
 {
-    import dmangos.world.packets : ServerNotification;
 
     if (kind != "notification")
         return false;
-    gm.send(ServerNotification("Client notification test."));
+    gm.deliver(imported!"dmangos.protocol.worldstate".notification("Client notification test."));
     return true;
 }
 

@@ -203,7 +203,7 @@ package:
     void beg()
     {
         enum uint emoteBeg = 20;
-        me.map.sendToWatchers(me, imported!"dmangos.protocol.packet".packet(imported!"dmangos.protocol.players".ServerEmote(emoteBeg, me.player.guid)), true);
+        me.map.sendToWatchers(me, imported!"dmangos.protocol.packet".packet(imported!"dmangos.protocol.chat".ServerEmote(emoteBeg, me.player.guid)), true);
     }
 
     /**

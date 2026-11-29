@@ -546,7 +546,6 @@ final class WarEffortFollower
                 if (was.get(s[0], uint.max) != s[1])
                 {
                     import dmangos.world.map : packetBody;
-                    import dmangos.world.packets : ServerUpdateWorldState;
 
                     player.deliver(imported!"dmangos.protocol.worldstate".updateWorldState(s[0], s[1]));
                 }

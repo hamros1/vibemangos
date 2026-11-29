@@ -29,3 +29,10 @@ Packet packet(T)(auto ref const T message) if (is(typeof(T.opcode) == Opcode))
     serialize(w, message);
     return Packet(T.opcode, w.data);
 }
+
+/// A packet that only carries a guid: `CMSG_GROUP_UNINVITE_GUID`, `CMSG_GROUP_SET_LEADER`,
+/// `CMSG_REQUEST_PARTY_MEMBER_STATS`.
+struct ClientGuid
+{
+    ulong guid;
+}

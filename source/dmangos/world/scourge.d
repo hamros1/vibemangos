@@ -283,7 +283,6 @@ final class InvasionFollower
     void invasionHeard(const ref InvasionState state)
     {
         import dmangos.world.map : packetBody;
-        import dmangos.world.packets : ServerUpdateWorldState;
         if (state.campaign < invasion.campaign ||
             (state.campaign == invasion.campaign && state.revision <= invasion.revision))
             return;

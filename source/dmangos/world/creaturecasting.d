@@ -2569,7 +2569,7 @@ mixin template CreatureCasting()
     /// ditto
     void scriptEmote(uint emote)
     {
-        world_.sendToObservers(me.guid, imported!"dmangos.protocol.packet".packet(imported!"dmangos.protocol.players".ServerEmote(emote, me.guid)));
+        world_.sendToObservers(me.guid, imported!"dmangos.protocol.packet".packet(imported!"dmangos.protocol.chat".ServerEmote(emote, me.guid)));
     }
 
     /// ditto

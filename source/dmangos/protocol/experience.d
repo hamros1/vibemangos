@@ -34,3 +34,20 @@ struct ServerExplorationExperience
     uint area;
     uint experience;
 }
+
+/// `SMSG_LEVELUP_INFO`: the level reached and what it added.
+struct ServerLevelUpInfo
+{
+    mixin ServerPacket!(Opcode.SMSG_LEVELUP_INFO);
+    uint level;
+    uint health;
+    uint[5] powers;
+    uint[5] stats;
+}
+
+/// `SMSG_SET_REST_START`
+struct ServerSetRestStart
+{
+    mixin ServerPacket!(Opcode.SMSG_SET_REST_START);
+    uint unknown;
+}

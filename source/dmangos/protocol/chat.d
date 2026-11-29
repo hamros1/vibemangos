@@ -3,6 +3,8 @@
  */
 module dmangos.protocol.chat;
 
+import dmangos.protocol.packet : ServerPacket;
+import dmangos.serialization;
 import dmangos.bytes : ByteWriter;
 import dmangos.protocol.packet : Packet;
 import dmangos.world.opcodes : ChatType, Language, Opcode;
@@ -71,4 +73,62 @@ unittest
     // A channel message: the channel's name and the rank before the sender.
     const inChannel = chatPacket(ChatType.CHAT_MSG_CHANNEL, Language.LANG_COMMON, 7, "hi", 0, "world").body_;
     assert(inChannel[5 .. 11] == "world\0" && inChannel[11 .. 15] == [0, 0, 0, 0] && inChannel[15] == 7);
+}
+
+/// `ServerMessageType`
+enum ServerMessageType : uint
+{
+    shutdownTime = 1,
+    restartTime = 2,
+    text = 3,
+    shutdownCancelled = 4,
+    restartCancelled = 5,
+}
+
+/// `SMSG_SERVER_MESSAGE`: a red message in the middle of the screen, such as a shutdown countdown.
+struct ServerServerMessage
+{
+    mixin ServerPacket!(Opcode.SMSG_SERVER_MESSAGE);
+    ServerMessageType type;
+    @CString string text;
+}
+
+/// `SMSG_CHAT_WRONG_FACTION`: a whisper to the other faction.
+struct ServerChatWrongFaction
+{
+    mixin ServerPacket!(Opcode.SMSG_CHAT_WRONG_FACTION);
+}
+
+/// `SMSG_CHAT_PLAYER_NOT_FOUND`: a whisper to nobody.
+struct ServerChatPlayerNotFound
+{
+    mixin ServerPacket!(Opcode.SMSG_CHAT_PLAYER_NOT_FOUND);
+    @CString string name;
+}
+
+/// `CMSG_TEXT_EMOTE`: /wave, /dance, ...
+struct ClientTextEmote
+{
+    uint textEmote; /// `EmotesText.dbc` id
+    uint emoteNum;  /// which of the emote's texts
+    ulong target;
+}
+
+/// `SMSG_EMOTE`: a one-shot animation.
+struct ServerEmote
+{
+    mixin ServerPacket!(Opcode.SMSG_EMOTE);
+    uint emote;  /// `Emotes.dbc` id
+    ulong guid;
+}
+
+/// `SMSG_TEXT_EMOTE`: the text of an emote, in the chat window of those around.
+struct ServerTextEmote
+{
+    mixin ServerPacket!(Opcode.SMSG_TEXT_EMOTE);
+    ulong guid;
+    uint textEmote;
+    uint emoteNum;
+    uint targetNameLength; /// with the terminator; 1 for no target
+    @CString string targetName;
 }

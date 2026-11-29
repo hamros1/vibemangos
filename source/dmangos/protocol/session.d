@@ -79,3 +79,23 @@ struct ServerPong
     mixin ServerPacket!(Opcode.SMSG_PONG);
     uint sequence;
 }
+
+/// `SMSG_LOGOUT_RESPONSE`
+struct ServerLogoutResponse
+{
+    mixin ServerPacket!(Opcode.SMSG_LOGOUT_RESPONSE);
+    uint reason;   /// 0 = can log out
+    ubyte instant; /// 1 = no 20-second countdown
+}
+
+/// `SMSG_LOGOUT_COMPLETE`: back to the character screen.
+struct ServerLogoutComplete
+{
+    mixin ServerPacket!(Opcode.SMSG_LOGOUT_COMPLETE);
+}
+
+/// `SMSG_LOGOUT_CANCEL_ACK`
+struct ServerLogoutCancelAck
+{
+    mixin ServerPacket!(Opcode.SMSG_LOGOUT_CANCEL_ACK);
+}

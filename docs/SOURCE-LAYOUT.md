@@ -21,12 +21,12 @@ source/dmangos/             code shared by every server
   crypto/                     SRP6, SHA-1 helpers, BigInt <-> little-endian, OS randomness
   mysql/                      run-time loaded MySQL C API binding; connection with compile-time checked queries
   net/                        epoll event loop, select elsewhere (server.d); compile-time packet dispatch (dispatch.d)
-source/dmangos/protocol/    the client protocol (docs/PROTOCOL.md): packet.d (`Packet`: an opcode and its body), chat.d
-                              (`SMSG_MESSAGECHAT`), spell.d (casts and the spell combat log),
-                              combat.d (melee and the rest of the combat log), loot.d, quest.d, and the
-                              packet structs by group (session.d, charscreen.d, login.d, inworld.d, players.d,
-                              teleport.d, group.d, channel.d, gm.d, framing.d, npc.d, item.d, experience.d); grunt.d,
-                              the login server's protocol (opcodes, result codes, every packet as a struct)
+source/dmangos/protocol/    the client protocol (docs/PROTOCOL.md), a module per subject: packet.d (`Packet`: an opcode and
+                              its body), session.d (auth handshake, keep-alive, logout), framing.d, charscreen.d, login.d,
+                              chat.d, spell.d, combat.d, movement.d, update.d, unit.d, query.d, client.d, item.d, loot.d,
+                              quest.d, npc.d, experience.d, reputation.d, group.d, guild.d, social.d, duel.d, pet.d,
+                              mail.d, auction.d, battleground.d, instance.d, teleport.d, worldstate.d; grunt.d, the
+                              login server's protocol
 source/dmangos/script/      the scripting framework (docs/SCRIPTING.md): api.d (handles, events, contexts,
                               host interfaces), registry.d (UDAs, compile-time discovery, generated dispatch,
                               pools), schedule.d (timers as data), state.d (state saved by reflection),
