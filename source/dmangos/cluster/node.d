@@ -263,6 +263,7 @@ final class ClusterNode : LinkOwner
 
         // The view: authoritative on the coordinator, the latest received on members.
         ulong viewCoordinator;  // the coordinator incarnation the view comes from
+        ushort viewCoordinatorNode; // and its node (incarnations of nodes started at once are alike)
         ulong viewVersion;
         ViewMember[] members;
 
@@ -611,6 +612,7 @@ final class ClusterNode : LinkOwner
         if (isCoordinator)
         {
             viewCoordinator = incarnation;
+            viewCoordinatorNode = id;
             members = [self];
             viewVersion = 1;
             authority = new RegionAuthority(setup.regions, setup.cost, id, incarnation, lease, clock);
@@ -1229,6 +1231,7 @@ final class ClusterNode : LinkOwner
         dials.remove(coordinatorKey);
         // The view and table go on from the old coordinator's versions: newer than anything members have.
         viewCoordinator = quorumId ? electedTerm : incarnation;
+        viewCoordinatorNode = id;
         ++viewVersion;
         members = [self];
         ushort[] live = [id];
@@ -1277,7 +1280,7 @@ final class ClusterNode : LinkOwner
         authority.balancing.cooldown = config.regionCooldownSeconds.seconds;
         if (quorumId)
         {
-            regions_.take(viewCoordinator, authority.version_, authority.regions.dup);
+            regions_.take(viewCoordinator, authority.version_, authority.regions.dup, id);
             regions_.grantUntil(election.validUntil(clock()));
         }
         else
@@ -1345,6 +1348,7 @@ final class ClusterNode : LinkOwner
         coordinatorId = 0;
         viewVersion = 0;
         viewCoordinator = 0;
+        viewCoordinatorNode = 0;
         members = null;
         foreach (ref dial; dials)
         {
@@ -1821,13 +1825,14 @@ final class ClusterNode : LinkOwner
             switch (type)
             {
             case MessageType.view:
-                return takeView(decode!View(payload));
+                return takeView(decode!View(payload), peer);
             case MessageType.regionTable:
                 auto table = decode!RegionTable(payload);
-                const fromNew = table.coordinatorIncarnation != regions_.coordinator;
+                const fromNew = table.coordinatorIncarnation != regions_.coordinator
+                    || peer != regions_.coordinatorNode;
                 if ((quorumId ? electedTerm : link.peer.incarnation) == table.coordinatorIncarnation
                     && (!quorumId || peer == coordinatorId)
-                    && regions_.take(table.coordinatorIncarnation, table.version_, table.regions) && !quorumId)
+                    && regions_.take(table.coordinatorIncarnation, table.version_, table.regions, peer) && !quorumId)
                 {
                     if (fromNew) // (a stalled handover is read from this: a draining node's releases are due again)
                         info!"cluster: took table version %s from a new coordinator (node %s): %s release(s) due"(
@@ -2169,7 +2174,7 @@ private:
             if (authority.takeChanged())
             {
                 const table = RegionTable(viewCoordinator, authority.version_, authority.regions.dup);
-                regions_.take(viewCoordinator, table.version_, table.regions.dup);
+                regions_.take(viewCoordinator, table.version_, table.regions.dup, id);
                 foreach (link; links)
                     link.send(table);
             }
@@ -2193,7 +2198,7 @@ private:
         }
         else if (!quorumId && coordinatorId)
             if (auto link = coordinatorId in links)
-                if (link.peer.incarnation == regions_.coordinator)
+                if (link.peer.incarnation == regions_.coordinator && coordinatorId == regions_.coordinatorNode)
                     regions_.confirm(link.confirmedAt);
 
         Region[] gained, lost;
@@ -2355,11 +2360,14 @@ private:
 
     // Members: a newer view, and the links it calls for.
 
-    void takeView(View view)
+    void takeView(View view, ushort from = 0)
     {
-        if (view.coordinatorIncarnation == viewCoordinator && view.version_ <= viewVersion)
+        // The same coordinator: its incarnation on the same node (two nodes started at once share an incarnation).
+        if (view.coordinatorIncarnation == viewCoordinator && from == viewCoordinatorNode
+            && view.version_ <= viewVersion)
             return;
         viewCoordinator = view.coordinatorIncarnation;
+        viewCoordinatorNode = from;
         viewVersion = view.version_;
         members = view.members;
         info!"cluster: view %s: %s"(viewVersion, memberList());

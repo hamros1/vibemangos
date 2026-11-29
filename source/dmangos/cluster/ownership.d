@@ -778,6 +778,7 @@ final class RegionView
         Duration lease;
         ulong tableCoordinator;
         ulong tableVersion;
+        ushort tableNode; // the coordinator's node: two nodes started in one millisecond share an incarnation
         Region[] table;
         Region[uint] creatureRegions;
         MonoTime confirmed;
@@ -821,22 +822,34 @@ final class RegionView
         return tableCoordinator;
     }
 
+    /// The node the table comes from (with `coordinator`, which coordinator); 0 before the first.
+    @property ushort coordinatorNode() const pure nothrow @nogc @safe
+    {
+        return tableNode;
+    }
+
     /// The latest table.
     @property const(Region)[] regions() const pure nothrow @nogc @safe
     {
         return table;
     }
 
-    /// A table from coordinator incarnation `coordinator`; kept if it is newer. A new coordinator's replaces any.
-    bool take(ulong coordinator, ulong version_, Region[] regions)
+    /**
+     * A table from coordinator incarnation `coordinator` on node `node`; kept if it is newer. A new coordinator's
+     * replaces any: another incarnation, or another node (incarnations are start times in milliseconds, so two nodes
+     * started at once share one; a standby taking over from such a coordinator must not read as the same one).
+     */
+    bool take(ulong coordinator, ulong version_, Region[] regions, ushort node = 0)
     {
-        if (coordinator == tableCoordinator && version_ <= tableVersion)
+        const same = coordinator == tableCoordinator && node == tableNode;
+        if (same && version_ <= tableVersion)
             return false;
-        if (coordinator != tableCoordinator)
+        if (!same)
         {
             revokeLease(); // a lease from another coordinator counts for nothing
             releaseSent = null;
         }
+        tableNode = node;
         tableCoordinator = coordinator;
         tableVersion = version_;
         table = regions;
@@ -845,6 +858,20 @@ final class RegionView
             if (r.creature.spawn)
                 creatureRegions[r.creature.spawn] = r;
         return true;
+    }
+
+    // A standby started in the same millisecond as the coordinator it takes over from has its incarnation: its table
+    // is a new coordinator's all the same, though older than the last of the old one's (the standby-bundle flake).
+    unittest
+    {
+        import core.time : seconds;
+
+        auto own = new RegionView(3, false, 5.seconds);
+        assert(own.take(1795949334791, 140, null, 1));
+        assert(!own.take(1795949334791, 139, null, 1), "the same coordinator's older table");
+        assert(own.take(1795949334791, 134, null, 2), "another node's, at the same incarnation");
+        assert(own.coordinatorNode == 2);
+        assert(!own.take(1795949334791, 134, null, 2));
     }
 
     /// The table's coordinator echoed a heartbeat this node sent at `sentAt`: the lease runs from there.
