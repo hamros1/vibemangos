@@ -1,0 +1,180 @@
+/**
+ * The battleground packets of the 1.12 client (docs/PROTOCOL.md): the queue's status and list, a group's joining,
+ * players joining and leaving a copy, its scoreboard, the positions on the minimap, honor gained and the spirit
+ * healer's next pulse.
+ */
+module dmangos.protocol.battleground;
+
+import dmangos.bytes : ByteWriter;
+import dmangos.protocol.packet : Packet;
+import dmangos.world.bgqueue : battlegroundMaps, BattlegroundStatus, BattlegroundType;
+import dmangos.world.opcodes : Opcode;
+
+/**
+ * `SMSG_BATTLEFIELD_STATUS`: queue slot `slot`'s state. `time1` and `time2`: waiting, the average wait and the time
+ * waited; invited, the time left to accept; in a copy, the time left before it sends everyone out (0 while running)
+ * and the time since it was made.
+ */
+Packet battlefieldStatus(uint slot, BattlegroundType type, uint clientInstance, BattlegroundStatus status,
+    uint time1 = 0, uint time2 = 0)
+{
+    ByteWriter w;
+    w.put(slot);
+    if (status == BattlegroundStatus.none || type == BattlegroundType.none)
+    {
+        w.put(uint(0));
+        return Packet(Opcode.SMSG_BATTLEFIELD_STATUS, w.data);
+    }
+    w.put(battlegroundMaps[type]);
+    w.put(ubyte(0));
+    w.put(clientInstance);
+    w.put(cast(uint) status);
+    final switch (status)
+    {
+    case BattlegroundStatus.waitQueue:
+        w.put(time1);
+        w.put(time2);
+        break;
+    case BattlegroundStatus.waitJoin:
+        w.put(time1);
+        break;
+    case BattlegroundStatus.inProgress:
+        w.put(time1);
+        w.put(time2);
+        break;
+    case BattlegroundStatus.none, BattlegroundStatus.waitLeave:
+        break;
+    }
+    return Packet(Opcode.SMSG_BATTLEFIELD_STATUS, w.data);
+}
+
+/// `SMSG_BATTLEFIELD_LIST`: battlemaster `battlemaster`'s copies of `type` (their client ids).
+Packet battlefieldList(ulong battlemaster, BattlegroundType type, const(uint)[] copies)
+{
+    ByteWriter w;
+    w.put(battlemaster);
+    w.put(battlegroundMaps[type]);
+    w.put(ubyte(0));
+    w.put(cast(uint) copies.length);
+    foreach (id; copies)
+        w.put(id);
+    return Packet(Opcode.SMSG_BATTLEFIELD_LIST, w.data);
+}
+
+/// `SMSG_GROUP_JOINED_BATTLEGROUND`: the group queued for the map `value`, or (negative) why it could not.
+Packet groupJoinedBattleground(int value)
+{
+    ByteWriter w;
+    w.put(value);
+    return Packet(Opcode.SMSG_GROUP_JOINED_BATTLEGROUND, w.data);
+}
+
+/// `SMSG_BATTLEGROUND_PLAYER_JOINED`, `SMSG_BATTLEGROUND_PLAYER_LEFT`: `guid` came into the copy, or left it.
+Packet battlegroundPlayerJoined(ulong guid)
+{
+    ByteWriter w;
+    w.put(guid);
+    return Packet(Opcode.SMSG_BATTLEGROUND_PLAYER_JOINED, w.data);
+}
+
+/// ditto
+Packet battlegroundPlayerLeft(ulong guid)
+{
+    ByteWriter w;
+    w.put(guid);
+    return Packet(Opcode.SMSG_BATTLEGROUND_PLAYER_LEFT, w.data);
+}
+
+/// A player's line on the scoreboard.
+struct ScoreRow
+{
+    ulong guid;
+    uint rank; /// the honor rank shown
+    uint killingBlows, honorableKills, deaths, bonusHonor;
+    const(uint)[] extra; /// the battleground's own columns
+}
+
+/// `MSG_PVP_LOG_DATA`: the scoreboard; `over`: the battle is won, by `winner`.
+Packet pvpLogData(bool over, ubyte winner, const(ScoreRow)[] rows)
+{
+    ByteWriter w;
+    w.put(ubyte(over));
+    if (over)
+        w.put(winner);
+    w.put(cast(uint) rows.length);
+    foreach (ref r; rows)
+    {
+        w.put(r.guid);
+        w.put(r.rank);
+        w.put(r.killingBlows);
+        w.put(r.honorableKills);
+        w.put(r.deaths);
+        w.put(r.bonusHonor);
+        w.put(cast(uint) r.extra.length);
+        foreach (e; r.extra)
+            w.put(e);
+    }
+    return Packet(Opcode.MSG_PVP_LOG_DATA, w.data);
+}
+
+/// A player on the battleground's minimap.
+struct PositionMark
+{
+    ulong guid;
+    float x = 0, y = 0;
+}
+
+/// What one side sees on the minimap: its players, and the carrier of its flag (if any).
+struct PlayerPositions
+{
+    PositionMark[] team;
+    bool hasCarrier;
+    PositionMark carrier;
+}
+
+/// `MSG_BATTLEGROUND_PLAYER_POSITIONS`
+Packet battlegroundPlayerPositions(const PlayerPositions p)
+{
+    ByteWriter w;
+    w.put(cast(uint) p.team.length);
+    foreach (ref m; p.team)
+    {
+        w.put(m.guid);
+        w.put(m.x);
+        w.put(m.y);
+    }
+    w.put(ubyte(p.hasCarrier));
+    if (p.hasCarrier)
+    {
+        w.put(p.carrier.guid);
+        w.put(p.carrier.x);
+        w.put(p.carrier.y);
+    }
+    return Packet(Opcode.MSG_BATTLEGROUND_PLAYER_POSITIONS, w.data);
+}
+
+/// `SMSG_PVP_CREDIT`: honor gained (`honor`, as the client takes it) for `victim` of `rank`.
+Packet pvpCredit(uint honor, ulong victim, uint rank)
+{
+    ByteWriter w;
+    w.put(honor);
+    w.put(victim);
+    w.put(rank);
+    return Packet(Opcode.SMSG_PVP_CREDIT, w.data);
+}
+
+/// `SMSG_AREA_SPIRIT_HEALER_TIME`: spirit guide `guide`'s next pulse in `ms`.
+Packet areaSpiritHealerTime(ulong guide, uint ms)
+{
+    ByteWriter w;
+    w.put(guide);
+    w.put(ms);
+    return Packet(Opcode.SMSG_AREA_SPIRIT_HEALER_TIME, w.data);
+}
+
+unittest
+{
+    assert(battlefieldStatus(1, BattlegroundType.none, 0, BattlegroundStatus.none).body_ == [1, 0, 0, 0, 0, 0, 0, 0]);
+    PlayerPositions none;
+    assert(battlegroundPlayerPositions(none).body_ == [0, 0, 0, 0, 0]);
+}

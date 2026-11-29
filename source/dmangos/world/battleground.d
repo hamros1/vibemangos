@@ -151,13 +151,10 @@ class BattlegroundRules
     /// The battle is over: the battleground's own part, before the shared rewards.
     void ending(Battleground copy, ubyte winner) {}
 
-    /// `MSG_BATTLEGROUND_PLAYER_POSITIONS`' body for a player of `team`.
-    const(ubyte)[] playerPositions(Battleground copy, ubyte team)
+    /// What a player of `team` sees on the minimap (`MSG_BATTLEGROUND_PLAYER_POSITIONS`): nobody.
+    imported!"dmangos.protocol.battleground".PlayerPositions playerPositions(Battleground copy, ubyte team)
     {
-        ByteWriter w;
-        w.put(uint(0));
-        w.put(ubyte(0));
-        return w.data.dup;
+        return typeof(return).init;
     }
 }
 
@@ -470,12 +467,10 @@ final class Battleground
         }
         members[guid] = Member(team, identity: identity);
         joinOrder_ ~= guid;
-        ByteWriter w;
-        w.put(guid);
-        toTeam(team, Opcode.SMSG_BATTLEGROUND_PLAYER_JOINED, w.data, guid);
+        toTeam(team, imported!"dmangos.protocol.battleground".battlegroundPlayerJoined(guid), guid);
         if (status == BattlegroundStatus.waitLeave)
             if (auto who = memberSession(guid))
-                who.deliver(Opcode.MSG_PVP_LOG_DATA, scoreboard());
+                who.deliver(scoreboard());
         info!"battleground: %s (copy %s) has %s Alliance and %s Horde players"(type, instance, count(0), count(1));
     }
 
@@ -521,9 +516,7 @@ final class Battleground
             if (i >= 0)
                 joinOrder_ = joinOrder_.remove(i);
         }
-        ByteWriter w;
-        w.put(guid);
-        toTeam(team, Opcode.SMSG_BATTLEGROUND_PLAYER_LEFT, w.data, guid);
+        toTeam(team, imported!"dmangos.protocol.battleground".battlegroundPlayerLeft(guid), guid);
         context.services.call!(BattlegroundQueueHost.left)(BattlegroundLeft(instance, guid, team));
     }
 
@@ -688,10 +681,10 @@ final class Battleground
             winner == winnerAlliance ? "the Alliance" : winner == winnerHorde ? "the Horde" : "nobody");
     }
 
-    private void showFinalBoard(OnlinePlayer who, const(ubyte)[] board)
+    private void showFinalBoard(OnlinePlayer who, const imported!"dmangos.protocol.packet".Packet board)
     {
-        who.deliver(Opcode.MSG_PVP_LOG_DATA, board);
-        who.deliver(Opcode.SMSG_BATTLEFIELD_STATUS, battlefieldStatus(0, type, 0,
+        who.deliver(board);
+        who.deliver(imported!"dmangos.protocol.battleground".battlefieldStatus(0, type, 0,
             BattlegroundStatus.inProgress, cast(uint) endLeft.total!"msecs", sinceMs));
     }
 
@@ -1056,18 +1049,15 @@ final class Battleground
 
     package void objectiveChanged() { checkpointDirty = true; }
 
-    /// The scoreboard: `MSG_PVP_LOG_DATA`'s body.
-    const(ubyte)[] scoreboard()
+    /// The scoreboard (`MSG_PVP_LOG_DATA`).
+    imported!"dmangos.protocol.packet".Packet scoreboard()
     {
-        ByteWriter w;
+        import dmangos.protocol.battleground : pvpLogData, ScoreRow;
+
         const over = status == BattlegroundStatus.waitLeave && !endingPending;
-        w.put(ubyte(over));
-        if (over)
-            w.put(winner);
-        w.put(cast(uint) members.length);
+        ScoreRow[] rows;
         foreach (guid, ref m; members)
         {
-            w.put(guid);
             uint rank = 4; // the honor rank shown for a player not on this node
             if (auto who = memberSession(guid))
             {
@@ -1076,16 +1066,10 @@ final class Battleground
                 if (auto c = cast(Character) who)
                     rank = c.visibleHonorRank;
             }
-            w.put(rank);
-            w.put(m.killingBlows);
-            w.put(m.honorableKills);
-            w.put(m.deaths);
-            w.put(m.bonusHonor);
-            w.put(extraScores[type]);
-            foreach (i; 0 .. extraScores[type])
-                w.put(m.extra[i]);
+            rows ~= ScoreRow(guid, rank, m.killingBlows, m.honorableKills, m.deaths, m.bonusHonor,
+                m.extra[0 .. extraScores[type]].dup);
         }
-        return w.data.dup;
+        return pvpLogData(over, winner, rows);
     }
 
     // --- the players, for the rules ---
@@ -2265,9 +2249,7 @@ mixin template BattlegroundHandlers()
     /// `SMSG_GROUP_JOINED_BATTLEGROUND`
     package void sendGroupJoinedBattleground(int result)
     {
-        ByteWriter w;
-        w.put(result);
-        deliver(Opcode.SMSG_GROUP_JOINED_BATTLEGROUND, w.data);
+        deliver(imported!"dmangos.protocol.battleground".groupJoinedBattleground(result));
     }
 
     /// The battlemaster's list of copies (by the queue, which knows them).
@@ -2736,11 +2718,7 @@ mixin template BattlegroundHandlers()
         if (reward.honor)
         {
             loadHonor();
-            ByteWriter credit;
-            credit.put(reward.honor);
-            credit.put(0UL);
-            credit.put(0u);
-            deliver(Opcode.SMSG_PVP_CREDIT, credit.data);
+            deliver(imported!"dmangos.protocol.battleground".pvpCredit(reward.honor, 0, 0));
             flushPlayerChanges();
         }
         return true;
@@ -2787,10 +2765,7 @@ mixin template BattlegroundHandlers()
     {
         if (auto copy = currentBattleground())
         {
-            ByteWriter w;
-            w.put(guide);
-            w.put(cast(uint) copy.untilSpiritHeal.total!"msecs");
-            deliver(Opcode.SMSG_AREA_SPIRIT_HEALER_TIME, w.data);
+            deliver(imported!"dmangos.protocol.battleground".areaSpiritHealerTime(guide, cast(uint) copy.untilSpiritHeal.total!"msecs"));
         }
     }
 
@@ -3037,7 +3012,7 @@ private:
     void handlePvPLogData()
     {
         if (auto copy = currentBattleground())
-            deliver(Opcode.MSG_PVP_LOG_DATA, copy.scoreboard());
+            deliver(copy.scoreboard());
     }
 
     /// The positions of players to show on the map (Warsong Gulch's flag carriers), from the battleground's rules.
@@ -3045,7 +3020,7 @@ private:
     void handleBattlegroundPlayerPositions()
     {
         if (auto copy = currentBattleground())
-            deliver(Opcode.MSG_BATTLEGROUND_PLAYER_POSITIONS, copy.rules.playerPositions(copy, battleground_.team));
+            deliver(imported!"dmangos.protocol.battleground".battlegroundPlayerPositions(copy.rules.playerPositions(copy, battleground_.team)));
     }
 }
 

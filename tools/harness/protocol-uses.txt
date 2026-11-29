@@ -6,9 +6,9 @@ world/auctionhandlers.d 14
 world/auctionhouse.d 5
 world/aurahandlers.d 8
 world/auras.d 3
-world/battleground.d 20
+world/battleground.d 3
 world/battlegroundstate.d 2
-world/bgqueue.d 7
+world/bgqueue.d 1
 world/channel.d 7
 world/channelhandlers.d 2
 world/character.d 2
@@ -46,7 +46,7 @@ world/grouphandlers.d 5
 world/groupservice.d 3
 world/guildmutation.d 1
 world/homebind.d 4
-world/honor.d 7
+world/honor.d 3
 world/instancescripting.d 3
 world/inworld.d 39
 world/itemuse.d 5
@@ -86,7 +86,7 @@ world/talenthandlers.d 5
 world/taxihandlers.d 10
 world/teleport.d 18
 world/tradehandlers.d 5
-world/warsong.d 3
+world/warsong.d 1
 world/weather.d 4
 world/weatherservice.d 1
 world/worldpvp.d 3

@@ -51,6 +51,9 @@ Done so far:
   `SMSG_ATTACKSTOP`, the four `SMSG_ATTACKSWING_*` errors, `SMSG_SPELLDAMAGESHIELD`, `SMSG_SPELLDISPELLOG`,
   `SMSG_PERIODICAURALOG`, `SMSG_ENVIRONMENTALDAMAGELOG`, `SMSG_PARTYKILLLOG`, `SMSG_DURABILITY_DAMAGE_DEATH`);
 - loot (`dmangos.protocol.loot`: the window, its errors, slots and coins taken, the master's list, the rolls);
+- battlegrounds (`dmangos.protocol.battleground`: the queue's status and list, a group's joining, players joining
+  and leaving, the scoreboard from its rows, the minimap's positions from the rules' marks, honor gained, the
+  spirit healer's pulse); the queue sends `Packet`s;
 - pets (`dmangos.protocol.pet`: the bar and spellbook, the name, the stable, the results of taming, feeding,
   renaming and untraining), a creature's reaction (`aiReaction`, combat) and the client's control of a unit
   (`clientControlUpdate`, movement);

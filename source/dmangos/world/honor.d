@@ -446,11 +446,8 @@ mixin template HonorHandlers()
             honorStored.storedRating = left > 0 ? left : 0;
         }
         honorPoints ~= HonorPoint(r, false);
-        ByteWriter w;
-        w.put(type == HonorType.dishonorable ? cast(uint)(-cast(int) honor) : cast(uint) honor);
-        w.put(victimGuid);
-        w.put(victimRank);
-        deliver(Opcode.SMSG_PVP_CREDIT, w.data);
+        deliver(imported!"dmangos.protocol.battleground".pvpCredit(
+            type == HonorType.dishonorable ? cast(uint)(-cast(int) honor) : cast(uint) honor, victimGuid, victimRank));
         updateHonor();
     }
 
@@ -641,11 +638,7 @@ mixin template HonorHandlers()
             return true;
         }
         blueSystemMessage(format!"Building packet with Rank %u, Points %u, GUID %016X."(rank, points, guid));
-        ByteWriter w;
-        w.put(points);
-        w.put(guid);
-        w.put(rank);
-        deliver(Opcode.SMSG_PVP_CREDIT, w.data);
+        deliver(imported!"dmangos.protocol.battleground".pvpCredit(points, guid, rank));
         return true;
     }
 
