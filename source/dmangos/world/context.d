@@ -783,8 +783,9 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
             updateCompression = config.compression;
         }
         this.spawnRandom = Random(unpredictableSeed);
-        summons = new imported!"dmangos.world.creaturesummons".CreatureSummons(this, this,
-            (const(CreatureSpawn)* spawn, uint pet) => makeCreature(spawn, pet), &instanceScript, &spawnRandom);
+        summons = new imported!"dmangos.world.summons".Summons(this, this,
+            (const(CreatureSpawn)* spawn, uint pet) => makeCreature(spawn, pet), &instanceScript, &spawnRandom,
+            (scope const ref GameObjectSpawn spawn) => makeGameObject(spawn), &scriptedGameObjects);
         {
             import std.datetime.systime : Clock;
 
@@ -1436,7 +1437,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
                     script.respawnKilled = &dungeons.respawnKilledInCopy;
                     script.signalObject = &objectScripts.gameObjectSignalled;
                     script.respawnObjectOf = &respawnObjectOfEntry;
-                    script.summonObjectAt = &summonGameObjectAt;
+                    script.summonObjectAt = &summons.summonGameObjectAt;
                     instanceScripts[instance] = script;
                     if (!dungeons.copyArriving) // a copy from another node brings its creatures: their fights go on
                         script.restored();
@@ -1451,7 +1452,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
                     script.spawnObjects = &spawnDungeonObjects;
                     script.signalObject = &objectScripts.gameObjectSignalled;
                     script.respawnObjectOf = &respawnObjectOfEntry;
-                    script.summonObjectAt = &summonGameObjectAt;
+                    script.summonObjectAt = &summons.summonGameObjectAt;
                     worldScripts[id] = script;
                 }
         if (instance == 0) // the ships on this map now
@@ -2438,22 +2439,22 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
         return temporaryCounterStart + cast(uint)(nextClusterTemporary++ % count);
     }
 
-    /// Summoned creatures and pets' creatures (`dmangos.world.creaturesummons`).
-    imported!"dmangos.world.creaturesummons".CreatureSummons summons;
+    /// Summoned creatures and pets' creatures (`dmangos.world.summons`).
+    imported!"dmangos.world.summons".Summons summons;
 
-    /// See `CreatureSummons.summonCreature`.
+    /// See `Summons.summonCreature`.
     Creature summonCreature(Map world, uint entry, Position at, TempSpawnType type, uint durationMs, ulong summoner)
     {
         return summons.summonCreature(world, entry, at, type, durationMs, summoner);
     }
 
-    /// See `CreatureSummons.makePetCreature`.
+    /// See `Summons.makePetCreature`.
     Creature makePetCreature(Map map, uint entry, uint number, Position at, uint handedOffCounter = 0)
     {
         return summons.makePetCreature(map, entry, number, at, handedOffCounter);
     }
 
-    /// See `CreatureSummons.summon`.
+    /// See `Summons.summon`.
     Creature summon(Map world, uint entry, Position at, uint type, uint durationMs, ulong summoner)
     {
         return summons.summon(world, entry, at, type, durationMs, summoner);
@@ -2465,7 +2466,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
         return groups.sameGroup(a, b);
     }
 
-    /// See `CreatureSummons.summonSpot`.
+    /// See `Summons.summonSpot`.
     bool summonSpot(uint id, out Position at, out uint seconds)
     {
         return summons.summonSpot(id, at, seconds);
@@ -2853,60 +2854,16 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
         return false;
     }
 
-    /// A game object of `entry` at `at` on `map`, of no spawn of the map's (it is in no
-    /// other copy, and comes back nowhere), gone after `seconds` (0: with the map); null if there is no such object.
-    /// A game object nobody owns (a spell's, `dmangos.world.guardians`) at `at`, for `seconds` (0: for good).
+    /// See `Summons.summonWildGameObject`.
     GameObject summonWildGameObject(Map map, uint entry, Position at, uint seconds)
     {
-        return summonGameObjectAt(map, entry, Location(at.x, at.y, at.z, at.orientation), seconds);
+        return summons.summonWildGameObject(map, entry, at, seconds);
     }
 
-    /**
-     * A creature's trap (`SPELL_EFFECT_SUMMON_OBJECT_SLOT1` .. 4 of a creature's cast: a hunter mob's Immolation
-     * Trap): `entry` at `at` for `seconds` (0: until it goes), made by `owner` at its level, so that its owner casts
-     * the trap's spell at an enemy that steps in (`trapSprung`) and players see it as they see a hunter's.
-     */
+    /// See `Summons.summonCreatureTrap`.
     package GameObject summonCreatureTrap(Map map, Creature owner, uint entry, Position at, uint seconds)
     {
-        import dmangos.world.updatefields : GAMEOBJECT_LEVEL, OBJECT_FIELD_CREATED_BY, UNIT_FIELD_LEVEL;
-
-        auto go = prepareGameObjectSummon(map, entry, Location(at.x, at.y, at.z, at.orientation));
-        if (go is null)
-            return null;
-        go.owner = owner.guid;
-        go.values.set!OBJECT_FIELD_CREATED_BY(owner.guid);
-        go.values.set!GAMEOBJECT_LEVEL(owner.values.get!UNIT_FIELD_LEVEL);
-        publishGameObjectSummon(map, go, seconds ? unixTime + seconds : 0);
-        return go;
-    }
-
-    private GameObject summonGameObjectAt(Map map, uint entry, Location at, uint seconds)
-    {
-        auto go = prepareGameObjectSummon(map, entry, at);
-        if (go !is null)
-            publishGameObjectSummon(map, go, seconds ? unixTime + seconds : 0);
-        return go;
-    }
-
-    private GameObject prepareGameObjectSummon(Map map, uint entry, Location at)
-    {
-        import std.math : cos, sin;
-
-        if (entry !in data.gameObjectTemplates)
-            return null;
-        auto spawn = GameObjectSpawn(nextTemporaryCounter(), entry, map.id, at.x, at.y, at.z);
-        spawn.orientation = at.orientation;
-        spawn.rotation = [0, 0, sin(at.orientation / 2), cos(at.orientation / 2)];
-        auto go = makeGameObject(spawn);
-        go.instanceId = map.instanceId;
-        return go;
-    }
-
-    private void publishGameObjectSummon(Map map, GameObject go, long expires)
-    {
-        if (expires)
-            scriptedGameObjects[GameObjectOnMap(map, go.guid)] = expires;
-        map.addObject(go);
+        return summons.summonCreatureTrap(map, owner, entry, at, seconds);
     }
 
     /// The answer of dungeon copy `instance`'s script to question `id` from `from` (0: none).
