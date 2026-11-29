@@ -647,7 +647,7 @@ mixin template GameObjectHandlers()
 
                 bool allowed(ulong guid, const LootItem item)
                 {
-                    auto owner = context.onlinePlayer(guid);
+                    auto owner = players.onlinePlayer(guid);
                     if (item.quest)
                         return owner !is null && owner.hasQuestForItem(item.itemId);
                     return item.condition == 0 || (owner !is null && owner.conditionMet(item.condition));

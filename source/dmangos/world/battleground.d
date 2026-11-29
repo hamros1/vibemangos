@@ -2876,7 +2876,7 @@ mixin template BattlegroundHandlers()
             ubyte race, level;
             ushort node;
             bool deserter;
-            if (auto local = context.onlinePlayer(slot.guid))
+            if (auto local = players.onlinePlayer(slot.guid))
             {
                 if (local.player is null)
                     return refuse(offlineMember);
@@ -2885,7 +2885,7 @@ mixin template BattlegroundHandlers()
                 deserter = !local.mayJoinBattleground();
                 node = env.node;
             }
-            else if (auto remote = context.remotePlayer(slot.guid))
+            else if (auto remote = players.remotePlayer(slot.guid))
             {
                 race = remote.entry.race;
                 level = remote.entry.level;

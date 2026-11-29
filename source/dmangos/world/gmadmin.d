@@ -139,7 +139,7 @@ bool handleModifyLevelCommand(Character gm, uint level = 0)
 /// `.modify gender [0|1]`: the selected player's gender, and its model with it; toggled if none is given.
 bool handleGenderChangeCommand(Character gm, Nullable!int requested)
 {
-    auto found = gm.context.onlinePlayer(gm.player.values.get!UNIT_FIELD_TARGET);
+    auto found = gm.players.onlinePlayer(gm.player.values.get!UNIT_FIELD_TARGET);
     if (found is null)
     {
         gm.redSystemMessage("Select a player first.");
@@ -224,7 +224,7 @@ bool handlePlayerInfoCommand(Character gm, Rest name = Rest.init)
             target.describeTo(gm.gmSink);
         return true;
     }
-    auto found = gm.context.onlinePlayer(name);
+    auto found = gm.players.onlinePlayer(name);
     if (found !is null)
         gm.grouping.sessionOf(found).describeTo(gm.gmSink);
     else if (!gm.gmElsewhere(name, GmRemoteOp.playerInfo))
@@ -391,7 +391,7 @@ bool handleKillByPlayerCommand(Character gm, Rest name = Rest.init)
         gm.redSystemMessage("A player's name is required.");
         return true;
     }
-    if (auto found = gm.context.onlinePlayer(name))
+    if (auto found = gm.players.onlinePlayer(name))
         gm.disconnectSession(gm.grouping.sessionOf(found).connection);
     else if (!gm.gmElsewhere(name, GmRemoteOp.disconnect))
         gm.redSystemMessage(format!"There is nobody online with the name [%s]"(name));
@@ -466,8 +466,8 @@ bool handleBanCharacterCommand(Character gm, string name, string duration, Rest 
     if (period < 1)
         return false;
 
-    auto online = gm.context.onlinePlayer(name);
-    const elsewhere = online is null ? gm.context.remotePlayer(name) : null;
+    auto online = gm.players.onlinePlayer(name);
+    const elsewhere = online is null ? gm.players.remotePlayer(name) : null;
     uint accountId;
     if (online !is null)
     {
@@ -555,9 +555,9 @@ bool handleIpUnbanCommand(Character gm, string ip)
 /// `.unban character <name>`: the character's account unbanned.
 bool handleUnBanCharacterCommand(Character gm, string name)
 {
-    if (auto online = gm.context.onlinePlayer(name))
+    if (auto online = gm.players.onlinePlayer(name))
         gm.greenSystemMessage(format!"Unbanned player %s ingame."(online.character.data.name));
-    else if (const remote = gm.context.remotePlayer(name))
+    else if (const remote = gm.players.remotePlayer(name))
         gm.greenSystemMessage(format!"Unbanned player %s ingame."(remote.entry.name));
     else
         gm.systemMessage(format!"Player %s not found ingame."(name));
@@ -701,7 +701,7 @@ struct SummonOffer
 bool handleMassSummonCommand(Character gm)
 {
     uint count;
-    foreach (other; gm.context.onlinePlayers)
+    foreach (other; gm.players.onlinePlayers)
     {
         gm.grouping.sessionOf(other).summonRequest(gm.player.guid, gm.player.data.zone, gm.player.data.map, gm.player.position);
         ++count;
@@ -809,7 +809,7 @@ bool handleDispelAllCommand(Character gm, Rest args = Rest.init)
     const positive = numberAtStart(args);
     gm.gmLog(format!"used dispelall command, pos %u"(positive));
     // The players of this node (those on another node of a cluster keep theirs).
-    foreach (other; gm.context.onlinePlayers)
+    foreach (other; gm.players.onlinePlayers)
         gm.grouping.sessionOf(other).dispelAll(positive != 0);
     gm.gmLog("used mass dispel");
     gm.blueSystemMessage("Dispel action done.");
@@ -966,7 +966,7 @@ bool handleCastAllCommand(Character gm, Rest args = Rest.init)
         return true;
     }
     gm.gmLog(format!"used castall command, spellid %u"(spellId));
-    foreach (other; gm.context.onlinePlayers)
+    foreach (other; gm.players.onlinePlayers)
     {
         auto target = gm.grouping.sessionOf(other);
         if (target.player !is null && !target.transferring)
@@ -1009,13 +1009,13 @@ bool handleWhisperBlockCommand(Character gm)
 /// The guid and name of the player named `name`, on this node or another; false after "Player not found.".
 bool findPlayerAnywhere(Character gm, string name, out ulong guid, out string found)
 {
-    if (auto online = gm.context.onlinePlayer(name))
+    if (auto online = gm.players.onlinePlayer(name))
     {
         guid = online.character.guid;
         found = online.character.data.name;
         return true;
     }
-    if (const remote = gm.context.remotePlayer(name))
+    if (const remote = gm.players.remotePlayer(name))
     {
         guid = remote.entry.guid;
         found = remote.entry.name;
@@ -1204,7 +1204,7 @@ bool handleForceRenameCommand(Character gm, string name)
         gm.redSystemMessage("Player with that name not found.");
         return true;
     }
-    auto online = gm.context.onlinePlayer(guid);
+    auto online = gm.players.onlinePlayer(guid);
     const realName = online !is null ? online.character.data.name : normalizedName(name);
     if (online !is null)
     {
@@ -1246,7 +1246,7 @@ bool handleRenameCommand(Character gm, string oldName, string wanted)
         return true;
     }
     gm.env.worldDatabase.renameCharacter(guid, newName);
-    if (auto online = gm.context.onlinePlayer(oldName))
+    if (auto online = gm.players.onlinePlayer(oldName))
         gm.grouping.sessionOf(online).renamedBy(gm.gmSink, gm.player.data.name, newName);
     else
         gm.gmElsewhere(oldName, GmRemoteOp.rename, newName);

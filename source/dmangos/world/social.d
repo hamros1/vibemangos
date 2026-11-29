@@ -160,7 +160,7 @@ final class Contacts
         import dmangos.world.player : PlayerFlags;
         import dmangos.world.character : Character;
 
-        if (auto other = me.context.onlinePlayer(guid))
+        if (auto other = me.players.onlinePlayer(guid))
             if (other.character !is null && (!other.character.gmTagOn || me.isStaff))
             {
                 const c = other.character;
@@ -168,7 +168,7 @@ final class Contacts
                     : c.hasFlag(PlayerFlags.dnd) ? FriendStatus.dnd : FriendStatus.online;
                 return FriendInfo(status, c.data.zone, c.data.level, c.data.classId);
             }
-        if (auto remote = me.context.remotePlayer(guid))
+        if (auto remote = me.players.remotePlayer(guid))
         {
             import dmangos.world.context : PresenceFlags;
 
@@ -267,7 +267,7 @@ final class Contacts
         if (me.player.gmTagOn)
             return;
         const info = online ? friendInfoOfSelf() : FriendInfo.init;
-        foreach (session; me.context.onlinePlayers)
+        foreach (session; me.players.onlinePlayers)
             if (session !is me && session.character !is null)
                 session.contacts.friendNews(me.player.guid, online, info);
         if (me.context.announceFriendElsewhere !is null)

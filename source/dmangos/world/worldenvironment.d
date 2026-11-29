@@ -38,6 +38,9 @@ interface WorldEnvironment
     /// This node's id in the cluster (1 standalone).
     ushort node();
 
+    /// Whether this node may write now (its lease holds: docs/CLUSTER.md).
+    bool canWrite();
+
     /// The world and character database (the fenced one once a lease is lost).
     WorldDatabase worldDatabase();
 }

@@ -194,7 +194,7 @@ private:
     {
         if (corpse is null)
             return;
-        if (auto there = context.existingMap(corpse.map, corpse.instanceId))
+        if (auto there = maps.existingMap(corpse.map, corpse.instanceId))
             if (there.findObject(corpse.guid) is corpse)
                 there.removeObject(corpse.guid);
         corpse = null;
@@ -203,7 +203,7 @@ private:
     void corpseArrivingFromHandoff()
     {
         if (corpse !is null && (!corpse.instanceId || dungeons.hostsDungeon(corpse.map)))
-            context.map(corpse.map, corpse.instanceId).addObject(corpse);
+            maps.map(corpse.map, corpse.instanceId).addObject(corpse);
     }
 
     /**
@@ -661,7 +661,7 @@ private:
         if (corpse is null)
             return null;
         Corpse bones;
-        if (auto there = context.existingMap(corpse.map, corpse.instanceId))
+        if (auto there = maps.existingMap(corpse.map, corpse.instanceId))
         {
             there.removeObject(corpse.guid);
             bones = new Corpse(corpse, makeGuid(HighGuid.corpse, context.nextTemporaryCounter()), env.unixTime);
@@ -763,7 +763,7 @@ private:
         if (c.map == player.data.map)
             map.addObject(corpse);
         else
-            context.map(c.map).addObject(corpse);
+            maps.map(c.map).addObject(corpse);
         player.values.set!UNIT_FIELD_HEALTH(1u);
         setGhost(true);
         sendReclaimDelay();

@@ -117,7 +117,7 @@ bool saveNpcLink(Character gm, Creature follower, CreatureLink link)
     }
     try
     {
-        if (!gm.context.canWrite() || !gm.env.worldDatabase.saveGmSpawnLink(follower.spawnId, link))
+        if (!gm.env.canWrite() || !gm.env.worldDatabase.saveGmSpawnLink(follower.spawnId, link))
         {
             gm.redSystemMessage(
                 "The link could not be saved. Use different saved spawns on the same map and avoid loops.");
@@ -155,7 +155,7 @@ bool handleNpcAddAgentCommand(Character gm, uint spell, string target, uint repe
     }
     try
     {
-        if (!gm.context.canWrite() || !gm.env.worldDatabase.addGmNpcSpell(list, spell, targetId, repeatMs))
+        if (!gm.env.canWrite() || !gm.env.worldDatabase.addGmNpcSpell(list, spell, targetId, repeatMs))
         {
             gm.redSystemMessage("This spell could not be added. Check whether the list already contains it.");
             return true;
@@ -280,7 +280,7 @@ bool handleAuditNamesCommand(Character gm, string action = "preview")
             ++candidates;
             if (action == "preview" && candidates <= 10)
                 gm.blueSystemMessage(format!"%s · Character %s"(record.name, record.guid));
-            if (action == "apply" && gm.context.canWrite()
+            if (action == "apply" && gm.env.canWrite()
                 && gm.env.worldDatabase.gmMarkNameForChange(record.guid, record.name))
                 ++marked;
         }
@@ -352,7 +352,7 @@ bool handleTransportPeriodCommand(Character gm, uint milliseconds)
                 }
                 try
                 {
-                    if (!gm.context.canWrite() || !gm.env.worldDatabase.setGmTransportPeriod(ship.entry, milliseconds))
+                    if (!gm.env.canWrite() || !gm.env.worldDatabase.setGmTransportPeriod(ship.entry, milliseconds))
                     {
                         gm.redSystemMessage("The transport schedule could not be saved.");
                         return true;

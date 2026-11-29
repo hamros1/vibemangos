@@ -32,7 +32,7 @@ bool handleSaveAllCommand(Character gm)
 {
     const started = MonoTime.currTime;
     uint count;
-    foreach (other; gm.context.onlinePlayers)
+    foreach (other; gm.players.onlinePlayers)
     {
         gm.grouping.sessionOf(other).savePlayer();
         ++count;
@@ -245,7 +245,7 @@ bool handleAddTrainerSpellCommand(Character gm, uint spell, uint cost = 0, ubyte
     }
     try
     {
-        if (!gm.context.canWrite() || !gm.env.worldDatabase.insertTrainerLesson(entry, spell, cost, requiredLevel))
+        if (!gm.env.canWrite() || !gm.env.worldDatabase.insertTrainerLesson(entry, spell, cost, requiredLevel))
         {
             gm.redSystemMessage("The lesson could not be added. It may already be saved.");
             return true;
@@ -699,10 +699,10 @@ bool handleKillCommand(Character gm)
 /// `.killplr <name>`: the named player killed, on any node.
 bool handleKillByPlrCommand(Character gm, Rest name = Rest.init)
 {
-    auto found = gm.context.onlinePlayer(name);
+    auto found = gm.players.onlinePlayer(name);
     if (found is null)
     {
-        if (const remote = gm.context.remotePlayer(name))
+        if (const remote = gm.players.remotePlayer(name))
             if (gm.gmElsewhere(name, GmRemoteOp.kill, name))
             {
                 gm.gmLog(format!"remote killed %s (Name: %s)"(remote.entry.guid, remote.entry.name));
@@ -722,10 +722,10 @@ bool handleKillByPlrCommand(Character gm, Rest name = Rest.init)
 /// `.reviveplr <name>`: the named player alive again, on any node.
 bool handleReviveByNameCommand(Character gm, Rest name = Rest.init)
 {
-    auto found = gm.context.onlinePlayer(name);
+    auto found = gm.players.onlinePlayer(name);
     if (found is null)
     {
-        if (gm.context.remotePlayer(name) !is null && gm.gmElsewhere(name, GmRemoteOp.revive, name))
+        if (gm.players.remotePlayer(name) !is null && gm.gmElsewhere(name, GmRemoteOp.revive, name))
         {
             gm.gmLog("revived player " ~ name);
             return true;

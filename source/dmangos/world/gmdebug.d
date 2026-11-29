@@ -598,7 +598,7 @@ bool handleRecallDelCommand(Character gm, Rest name)
 /// `.recall portplayer`: an online player sent to a location.
 bool handleRecallPortPlayerCommand(Character gm, string name, string location)
 {
-    auto found = gm.context.onlinePlayer(name);
+    auto found = gm.players.onlinePlayer(name);
     if (found is null)
         return false;
     auto target = gm.grouping.sessionOf(found);

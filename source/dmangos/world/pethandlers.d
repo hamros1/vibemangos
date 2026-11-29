@@ -920,7 +920,7 @@ mixin template PetHandlers()
     /// Creates a normal hunter pet from the template without consuming a world spawn.
     package bool createStaffPet(uint entry)
     {
-        if (player.data.classId != classHunter || !player.alive || pet_ !is null || !context.canWrite())
+        if (player.data.classId != classHunter || !player.alive || pet_ !is null || !env.canWrite())
             return false;
         const template_ = entry in env.worldData.creatureTemplates;
         if (template_ is null || !isTameable(*template_))
@@ -1664,7 +1664,7 @@ mixin template PetHandlers()
         const home = connection.gatewayHome;
         if (!home.node || detachingSummons)
             return true;
-        if (!context.canWrite())
+        if (!env.canWrite())
             return false;
         const summons = player.alive ? playerSummonState(false, removed) : null;
         const fishing = player.alive && bobber && bobber != removed ? fishingRecoveryState() : null;
@@ -2266,7 +2266,7 @@ mixin template PetHandlers()
         {
             if (member.guid == player.guid || group.subGroupOf(member.guid) != group.subGroupOf(player.guid))
                 continue;
-            if (auto local = context.onlinePlayer(member.guid))
+            if (auto local = players.onlinePlayer(member.guid))
             {
                 if (local.player !is null && local.map is map && local.player.deathState == DeathState.alive
                     && !local.dueling.duelingWith(player.guid) && near(local.player.position))

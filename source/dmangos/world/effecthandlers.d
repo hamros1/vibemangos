@@ -111,7 +111,7 @@ mixin template EffectHandlers()
     {
         if (guid == player.guid)
             return this;
-        auto other = context.onlinePlayer(guid);
+        auto other = players.onlinePlayer(guid);
         return other !is null && other.player !is null && other.map is map ? other : null;
     }
 

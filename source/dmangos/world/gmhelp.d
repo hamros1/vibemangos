@@ -100,7 +100,7 @@ bool handleInfoCommand(Character gm)
 {
     uint staff, count;
     ulong latency;
-    foreach (other; gm.context.onlinePlayers)
+    foreach (other; gm.players.onlinePlayers)
     {
         ++count;
         latency += gm.grouping.sessionOf(other).latencyMs;
@@ -190,7 +190,7 @@ bool handleGmListCommand(Character gm)
         first = false;
     }
 
-    foreach (other; gm.context.onlinePlayers)
+    foreach (other; gm.players.onlinePlayers)
         if (other.isStaff)
             list(other.character.data.name, gm.grouping.sessionOf(other).staffRoles, other.character.gmTagOn);
     foreach (ref remote; gm.context.remotePlayers)

@@ -135,14 +135,14 @@ bool handleGpsCommand(Character gm)
 /// `.kickplayer <name> [reason]`: the player disconnected, here or on its node.
 bool handleKickCommand(Character gm, string name, Rest reason = Rest("No reason"))
 {
-    if (auto found = gm.context.onlinePlayer(name))
+    if (auto found = gm.players.onlinePlayer(name))
     {
         auto target = gm.grouping.sessionOf(found);
         gm.gmLog(format!"Kicked player %s from the server for %s"(target.player.data.name, reason));
         target.kickedBy(gm.gmSink, gm.player.data.name, gm.allowsStaff("staff.admin"), reason);
         return true;
     }
-    const remote = gm.context.remotePlayer(name);
+    const remote = gm.players.remotePlayer(name);
     if (remote !is null && gm.gmElsewhere(name, GmRemoteOp.kick, reason))
         gm.gmLog(format!"Kicked player %s from the server for %s"(remote.entry.name, reason));
     else
@@ -181,7 +181,7 @@ bool handleSummonCommand(Character gm, Rest name)
 {
     const at = gm.player.position;
     gm.gmLog(format!"summoned %s on map %u, %f %f %f"(name, gm.player.data.map, at.x, at.y, at.z));
-    if (auto found = gm.context.onlinePlayer(name))
+    if (auto found = gm.players.onlinePlayer(name))
     {
         gm.grouping.sessionOf(found).summonedBy(gm.gmSink, gm.player.data.name, gm.player.data.map, at, gm.instanceId_);
         return true;
@@ -203,7 +203,7 @@ bool handleSummonCommand(Character gm, Rest name)
 /// `.appear <name>`: the GM teleported to the player, on this node or another.
 bool handleAppearCommand(Character gm, Rest name)
 {
-    auto found = gm.context.onlinePlayer(name);
+    auto found = gm.players.onlinePlayer(name);
     if (found is null)
     {
         if (!gm.gmElsewhere(name, GmRemoteOp.appear))

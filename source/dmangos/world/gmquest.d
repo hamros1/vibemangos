@@ -30,7 +30,7 @@ bool handleQuestLoadCommand(Character gm)
 
     try
     {
-        auto catalog = gm.context.canWrite() ? gm.env.worldDatabase.reloadQuestCatalog() : null;
+        auto catalog = gm.env.canWrite() ? gm.env.worldDatabase.reloadQuestCatalog() : null;
         if (catalog is null)
         {
             gm.redSystemMessage("The quest catalog could not be reloaded.");

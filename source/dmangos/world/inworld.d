@@ -102,7 +102,7 @@ private:
         }
         // A fenced simulation can be replaced behind a gateway. Its queue and channel state
         // still belong to the player, so only an authoritative session reports this logout.
-        const authoritative = context.canWrite();
+        const authoritative = env.canWrite();
         if (authoritative)
             battlegroundLoggedOut();
         if (!savedUnread)
@@ -121,7 +121,7 @@ private:
         if (!saveProgressOnLeave)
             warning!"%s: '%s' left the world (%s); progress remains at the last durable save"(
                 remoteAddress, account.username, why);
-        else if (context.canWrite())
+        else if (env.canWrite())
             info!"%s: '%s' left the world (%s); '%s' saved at map %s %.1f %.1f %.1f"(remoteAddress, account.username,
                 why, player.data.name, progress.map, progress.position.x, progress.position.y, progress.position.z);
         else
@@ -296,7 +296,7 @@ private:
 
     private bool actAtOwner(ushort owner, ulong target, ArrivalAction action)
     {
-        if (!owner || owner == env.node || context.playerRelay is null || !context.canWrite())
+        if (!owner || owner == env.node || context.playerRelay is null || !env.canWrite())
             return false;
         if (teleporting != Teleport.none || loggingOut || transferring || dueling.duel !is null || trading.tradeSide !is null)
             return false;
@@ -318,7 +318,7 @@ private:
      */
     package bool migrateTo(ushort target, ArrivalAction action = ArrivalAction.init)
     {
-        if (!context.canWrite())
+        if (!env.canWrite())
             return false;
         if (connection.gatewayHome.node && (context.gatewayReachable is null || !context.gatewayReachable(homeNode)))
             return false;
@@ -799,7 +799,7 @@ private:
             gmTogglesWritten = toggles;
             return;
         }
-        if (!context.canWrite())
+        if (!env.canWrite())
             return;
         env.worldDatabase.saveGmSession(player.data.guid, state);
         gmSessionWritten = state;
@@ -1564,7 +1564,7 @@ private:
     {
 
         const guid = reader.read!ulong;
-        if (auto other = context.onlinePlayer(guid))
+        if (auto other = players.onlinePlayer(guid))
             if (other.player !is null)
                 other.deliver(chatPacket(ChatType.CHAT_MSG_IGNORED, Language.LANG_UNIVERSAL,
                     player.guid, player.data.name));
@@ -1626,7 +1626,7 @@ private:
         import dmangos.world.relations : canAttack;
 
         const guid = reader.read!ulong;
-        auto other = context.onlinePlayer(guid);
+        auto other = players.onlinePlayer(guid);
         if (other is null || other.player is null || other.map !is map)
             return;
         const a = player.position, b = other.player.position;
@@ -1901,7 +1901,7 @@ private:
     void handleWho(const ClientWho request)
     {
         WhoEntry[] candidates;
-        foreach (who; context.onlinePlayers)
+        foreach (who; players.onlinePlayers)
         {
             const p = who.character;
             candidates ~= WhoEntry(p.data.name, "", p.data.level, p.data.classId, p.data.race, p.data.zone,
@@ -1952,7 +1952,7 @@ private:
 
         const from = WhisperFrom(player.guid, player.data.race, isStaff, player.chatTag);
         import dmangos.world.online : OnlinePlayer;
-        OnlinePlayer target = context.onlinePlayer(to);
+        OnlinePlayer target = players.onlinePlayer(to);
         if (target is null)
             if (auto copy = currentBattleground())
                 target = copy.alliedWhisperTarget(player.guid, to);
@@ -1961,7 +1961,7 @@ private:
                 (ulong sender) => grouping.sessionOf(target).allowsWhispersFrom(sender),
                 (ubyte race) => cast(uint) env.clientData.teamForRace(race), (Opcode op, const(ubyte)[] b) => deliver(op, b));
         // Another node's player: its node checks and delivers, and answers this one.
-        const remote = context.remotePlayer(to);
+        const remote = players.remotePlayer(to);
         if (remote is null || context.whisperRemote is null)
             return send(ServerChatPlayerNotFound(to));
         context.whisperRemote(remote.node, remote.entry.guid, from, text);
@@ -2031,7 +2031,7 @@ private:
         string targetName;
         auto copy = currentBattleground();
         const crossRealm = copy !is null && copy.crossRealm;
-        if (const target = crossRealm ? copy.memberSession(request.target) : context.onlinePlayer(request.target))
+        if (const target = crossRealm ? copy.memberSession(request.target) : players.onlinePlayer(request.target))
             targetName = target.character.data.name;
         else if (auto creature = cast(Creature) map.findObject(request.target))
         {
