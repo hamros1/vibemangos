@@ -238,7 +238,7 @@ bool handleReviveCommand(Character gm)
     auto target = gm.selectedCharacter(true);
     if (target is null)
         return true;
-    target.sendMovementOrder!(Opcode.SMSG_FORCE_MOVE_UNROOT)();
+    target.sendMovementOrder(imported!"dmangos.protocol.movement".MoveOrder.unroot);
     if (target.player.deathState != DeathState.alive)
     {
         target.bringBack(1);
@@ -286,9 +286,9 @@ bool rootSelectedPlayer(Character gm, bool root)
     target.blueSystemMessage(format!"You have been %s by %s."(done, gm.player.data.name));
     gm.gmLog(format!"%s player %s"(done, target.player.data.name));
     if (root)
-        target.sendMovementOrder!(Opcode.SMSG_FORCE_MOVE_ROOT)();
+        target.sendMovementOrder(imported!"dmangos.protocol.movement".MoveOrder.root);
     else
-        target.sendMovementOrder!(Opcode.SMSG_FORCE_MOVE_UNROOT)();
+        target.sendMovementOrder(imported!"dmangos.protocol.movement".MoveOrder.unroot);
     return true;
 }
 

@@ -35,7 +35,8 @@ final class CrowdControl
     import dmangos.world.defines : UnitFlags;
     import dmangos.world.movement : MovementFlags, MoveType, Position;
     import dmangos.world.opcodes : Opcode;
-    import dmangos.world.spline : MoveSpline, monsterMove, monsterStop, SplineFlags;
+    import dmangos.protocol.movement : monsterMove, monsterStop;
+    import dmangos.world.spline : MoveSpline, SplineFlags;
     import dmangos.world.updatefields : UNIT_FIELD_FLAGS;
 
     private MoveSpline controlledWalk;   // the walk the server leads it on, while it is not in control
@@ -237,7 +238,7 @@ final class CrowdControl
     private void stopControlledWalk()
     {
         if (!controlledWalk.finalized)
-            me.map.sendToWatchers(me, Opcode.SMSG_MONSTER_MOVE, monsterStop(me.player.guid, me.player.position,
+            me.map.sendToWatchers(me, monsterStop(me.player.guid, me.player.position,
                 controlledWalkId), true);
         controlledWalk = MoveSpline.init;
     }
@@ -304,7 +305,7 @@ final class CrowdControl
         controlledWalk = MoveSpline(path, run ? SplineFlags.runMode : SplineFlags.none,
             speed > 0 ? speed : 2.5f, ++controlledWalkId);
         controlledRelocate = 500;
-        me.map.sendToWatchers(me, Opcode.SMSG_MONSTER_MOVE, monsterMove(me.player.guid, controlledWalk), true);
+        me.map.sendToWatchers(me, monsterMove(me.player.guid, controlledWalk), true);
     }
 }
 

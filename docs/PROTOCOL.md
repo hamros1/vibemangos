@@ -50,6 +50,11 @@ Done so far:
   `SMSG_ATTACKSTOP`, the four `SMSG_ATTACKSWING_*` errors, `SMSG_SPELLDAMAGESHIELD`, `SMSG_SPELLDISPELLOG`,
   `SMSG_PERIODICAURALOG`, `SMSG_ENVIRONMENTALDAMAGELOG`, `SMSG_PARTYKILLLOG`, `SMSG_DURABILITY_DAMAGE_DEATH`);
 - loot (`dmangos.protocol.loot`: the window, its errors, slots and coins taken, the master's list, the rolls);
+- movement (`dmangos.protocol.movement`): game code names what happens, a `MoveOrder` (root, water walk, feather
+  fall, hover, and their ends), a `SplineMode` (a creature's), a `MoveType`'s speed, a walk under way or a stop;
+  the module chooses the opcodes (the orders, the acknowledgements a handler takes, what others are told) and lays
+  out the bytes, so another client version's movement is another implementation of this module. The create
+  block's movement (`writeSplineCreate`, `MovementInfo.write`) is still `dmangos.world`'s;
 - world states, sounds and notifications (`dmangos.protocol.worldstate`: a zone's world states and a change of
   one, a sound or music, a notification); a `GroupDirectory.deliverTo` of a `Packet`;
 - duels (`dmangos.protocol.duel`: the challenge, the countdown, the bounds, the end and its winner), and every

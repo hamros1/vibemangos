@@ -299,67 +299,6 @@ uint packXYZ(float x, float y, float z) pure nothrow @nogc @safe
         | (cast(int)(z / 0.25f) & 0x3FF) << 22;
 }
 
-/**
- * The body of `SMSG_MONSTER_MOVE` for a started spline: the start,
- * the facing, the flags (with the run mode the client wants to see), the duration and the path, as
- * the destination and the packed offsets of the points before it.
- */
-const(ubyte)[] monsterMove(ulong guid, const ref MoveSpline spline)
-in (spline.initialized)
-{
-    ByteWriter w;
-    w.putPackedGuid(guid);
-    const path = spline.path;
-    putVector(w, path[0]);
-    w.put(spline.id);
-    if (spline.flags & SplineFlags.finalAngle)
-    {
-        w.put(ubyte(MonsterMoveType.facingAngle));
-        w.put(spline.facingAngle);
-    }
-    else
-        w.put(ubyte(MonsterMoveType.normal));
-    w.put(uint((spline.flags & ~SplineFlags.noMonsterMove) | SplineFlags.runMode));
-    w.put(spline.duration);
-
-    if (spline.flags & SplineFlags.flying)
-    {
-        const destinations = path[1 .. $ - 1];
-        w.put(cast(uint) destinations.length);
-        foreach (point; destinations)
-            putVector(w, point);
-        return w.data;
-    }
-
-    // The destination, then the offsets to it of the points between, if not tiny.
-    const destination = path[$ - 2];
-    uint[] offsets;
-    foreach (point; path[1 .. $ - 2])
-    {
-        const offset = destination - point;
-        if (offset.dot(offset) >= 0.5f)
-            offsets ~= packXYZ(offset.x, offset.y, offset.z);
-    }
-    w.put(cast(uint)(offsets.length + 1));
-    putVector(w, destination);
-    foreach (packed; offsets)
-        w.put(packed);
-    return w.data;
-}
-
-/// The body of `SMSG_MONSTER_MOVE` for a stop: where it stands.
-const(ubyte)[] monsterStop(ulong guid, Position at, uint splineId)
-{
-    ByteWriter w;
-    w.putPackedGuid(guid);
-    w.put(at.x);
-    w.put(at.y);
-    w.put(at.z);
-    w.put(splineId);
-    w.put(ubyte(MonsterMoveType.stop));
-    return w.data;
-}
-
 /// The walk so far, after the speeds of a moving unit's create block.
 /**
  * The walk so far in a create block, with the path as the 1.12 client's unit spline needs it: that is a
@@ -429,11 +368,12 @@ unittest
 
 unittest
 {
+    import dmangos.protocol.movement : monsterMove, monsterStop;
     import dmangos.bytes : ByteReader;
 
     const path = [Vector3(0, 0, 0), Vector3(10, 0, 0), Vector3(10, 0.2f, 0), Vector3(20, 0, 0)];
     auto spline = MoveSpline(path, SplineFlags.none, 10, 3);
-    auto r = ByteReader(monsterMove(0xF130_0000_0000_0001, spline));
+    auto r = ByteReader(monsterMove(0xF130_0000_0000_0001, spline).body_);
     assert(r.readPackedGuid() == 0xF130_0000_0000_0001);
     assert(r.read!float == 0 && r.read!float == 0 && r.read!float == 0 && r.read!uint == 3);
     assert(r.read!ubyte == MonsterMoveType.normal && r.read!uint == SplineFlags.runMode);
@@ -445,7 +385,7 @@ unittest
     // Points within 0.7 yards of the destination are left out.
     const close = [Vector3(0, 0, 0), Vector3(19.5f, 0, 0), Vector3(20, 0, 0)];
     auto near = MoveSpline(close, SplineFlags.finalAngle, 10, 4, 2);
-    r = ByteReader(monsterMove(1, near));
+    r = ByteReader(monsterMove(1, near).body_);
     r.readPackedGuid();
     r.readBytes(16);
     assert(r.read!ubyte == MonsterMoveType.facingAngle && r.read!float == 2);
@@ -454,7 +394,7 @@ unittest
     assert(r.read!uint == 1 && r.readBytes(12).length == 12 && r.empty);
 
     auto flight = MoveSpline(path, SplineFlags.flying, 10, 5);
-    r = ByteReader(monsterMove(1, flight));
+    r = ByteReader(monsterMove(1, flight).body_);
     r.readPackedGuid();
     r.readBytes(16);
     assert(r.read!ubyte == MonsterMoveType.normal);
@@ -464,7 +404,7 @@ unittest
         assert(Vector3(r.read!float, r.read!float, r.read!float) == point);
     assert(r.empty);
 
-    r = ByteReader(monsterStop(1, Position(1, 2, 3, 0), 5));
+    r = ByteReader(monsterStop(1, Position(1, 2, 3, 0), 5).body_);
     r.readPackedGuid();
     assert(r.read!float == 1 && r.read!float == 2 && r.read!float == 3 && r.read!uint == 5);
     assert(r.read!ubyte == MonsterMoveType.stop && r.empty);

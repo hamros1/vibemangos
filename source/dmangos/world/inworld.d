@@ -848,7 +848,7 @@ private:
         logoutRequestedAt = env.now();
         loggingOut = true;
         player.setLogoutStun(true);
-        send(ServerMovementOrder!(Opcode.SMSG_FORCE_MOVE_ROOT)(player.guid, moveOrderCounter++));
+        deliver(imported!"dmangos.protocol.movement".movementOrder(imported!"dmangos.protocol.movement".MoveOrder.root, player.guid, moveOrderCounter++));
         flushPlayerChanges();
     }
 
@@ -860,7 +860,7 @@ private:
             return;
         loggingOut = false;
         player.setLogoutStun(false);
-        send(ServerMovementOrder!(Opcode.SMSG_FORCE_MOVE_UNROOT)(player.guid, moveOrderCounter++));
+        deliver(imported!"dmangos.protocol.movement".movementOrder(imported!"dmangos.protocol.movement".MoveOrder.unroot, player.guid, moveOrderCounter++));
         flushPlayerChanges();
     }
 

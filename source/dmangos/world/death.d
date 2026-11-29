@@ -229,7 +229,7 @@ private:
         }
         player.values.set!UNIT_FIELD_HEALTH(0u);
         player.deathState = DeathState.corpse;
-        sendMovementOrder!(Opcode.SMSG_FORCE_MOVE_ROOT)();
+        sendMovementOrder(imported!"dmangos.protocol.movement".MoveOrder.root);
         player.values.set!UNIT_DYNAMIC_FLAGS(0u);
         player.values.setByte!PLAYER_FIELD_BYTES(0, player.values.getByte!PLAYER_FIELD_BYTES(0) | releaseTimer);
         deathTimer = autoReleaseMs;
@@ -274,7 +274,7 @@ private:
             corpse.map, corpse.ghostTime, cast(ubyte) corpse.type);
         env.worldDatabase.saveCorpse(record);
         player.values.set!UNIT_FIELD_HEALTH(1u);
-        sendMovementOrder!(Opcode.SMSG_FORCE_MOVE_UNROOT)();
+        sendMovementOrder(imported!"dmangos.protocol.movement".MoveOrder.unroot);
         sendReclaimDelay();
         flushPlayerChanges();
         failQuestsOnDeath(); // on release, as CMaNGOS confirms
@@ -631,7 +631,7 @@ private:
         player.values.set!PLAYER_SELF_RES_SPELL(0u);
         deathTimer = 0;
         setGhost(false);
-        sendMovementOrder!(Opcode.SMSG_FORCE_MOVE_UNROOT)();
+        sendMovementOrder(imported!"dmangos.protocol.movement".MoveOrder.unroot);
         enum ubyte releaseTimer = 0x08;
         player.values.setByte!PLAYER_FIELD_BYTES(0, player.values.getByte!PLAYER_FIELD_BYTES(0) & ~releaseTimer);
         ref v = player.values;

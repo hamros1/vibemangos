@@ -61,28 +61,24 @@ private:
         player.speeds[MoveType.run] = speed;
         player.speeds[MoveType.swim] = speed;
         player.speeds[MoveType.runBack] = speed;
-        send(ServerForceSpeedChange!(Opcode.SMSG_FORCE_RUN_SPEED_CHANGE)(player.guid, moveOrderCounter++, speed));
-        send(ServerForceSpeedChange!(Opcode.SMSG_FORCE_SWIM_SPEED_CHANGE)(player.guid, moveOrderCounter++, speed));
-        send(ServerForceSpeedChange!(Opcode.SMSG_FORCE_RUN_BACK_SPEED_CHANGE)(player.guid, moveOrderCounter++, speed));
+        import dmangos.protocol.movement : forceSpeedChange, speedSet;
+
+        foreach (type; [MoveType.run, MoveType.swim, MoveType.runBack])
+            deliver(forceSpeedChange(type, player.guid, moveOrderCounter++, speed));
         if (!transferring)
-            foreach (opcode; [Opcode.MSG_MOVE_SET_RUN_SPEED, Opcode.MSG_MOVE_SET_SWIM_SPEED,
-                Opcode.MSG_MOVE_SET_RUN_BACK_SPEED])
+            foreach (type; [MoveType.run, MoveType.swim, MoveType.runBack])
             {
-                ByteWriter w;
-                w.putPackedGuid(player.guid);
                 MovementInfo now = player.movement;
                 now.time = serverTime();
-                now.write(w);
-                w.put(speed);
-                map.sendToWatchers(this, opcode, w.data);
+                map.sendToWatchers(this, speedSet(type, player.guid, now, speed));
             }
         resetMovementCheck();
     }
 
     /// An order that only names the player: root, unroot, water walk, land walk.
-    package void sendMovementOrder(Opcode opcode)()
+    package void sendMovementOrder(imported!"dmangos.protocol.movement".MoveOrder order)
     {
-        send(ServerMovementOrder!opcode(player.guid, moveOrderCounter++));
+        deliver(imported!"dmangos.protocol.movement".movementOrder(order, player.guid, moveOrderCounter++));
     }
 
     /// A spell learned by a GM's command: the spellbook, `SMSG_LEARNED_SPELL`, and `character_spell`.

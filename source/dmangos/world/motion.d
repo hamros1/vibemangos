@@ -32,6 +32,7 @@ import dmangos.world.creature : Creature, CreatureSpawn;
 import dmangos.world.elevators : DockRoute;
 import dmangos.world.movement : MovementFlags, MoveType, Position;
 import dmangos.world.opcodes : Opcode;
+import dmangos.protocol.movement : monsterMove, monsterStop;
 import dmangos.world.spline;
 
 /// The kinds of movement, as far as the database uses them.
@@ -1177,7 +1178,7 @@ private int launchSpline(Creature creature, MotionWorld world, const(Vector3)[] 
     move.flags |= MovementFlags.splineEnabled | MovementFlags.forward;
     creature.spline = MoveSpline(points, flags, velocity, nextSplineId(), angle);
     creature.positionTimer = 0;
-    world.sendToObservers(creature.guid, Opcode.SMSG_MONSTER_MOVE, monsterMove(creature.guid, creature.spline));
+    world.sendToObservers(creature.guid, monsterMove(creature.guid, creature.spline));
     return creature.spline.duration;
 }
 
@@ -1207,7 +1208,7 @@ package bool fallToGround(Creature creature, MotionWorld world, bool replaceFall
     creature.spline = MoveSpline([start, Vector3(at.x, at.y, floor)], SplineFlags.falling | SplineFlags.finalAngle,
         speed, nextSplineId(), at.orientation);
     creature.positionTimer = 0;
-    world.sendToObservers(creature.guid, Opcode.SMSG_MONSTER_MOVE, monsterMove(creature.guid, creature.spline));
+    world.sendToObservers(creature.guid, monsterMove(creature.guid, creature.spline));
     return true;
 }
 
@@ -1219,8 +1220,7 @@ void stopMoving(Creature creature, MotionWorld world)
     creature.movement.position = creature.spline.position;
     creature.spline = MoveSpline.stopped(nextSplineId());
     creature.movement.flags &= ~(MovementFlags.forward | MovementFlags.splineEnabled);
-    world.sendToObservers(creature.guid, Opcode.SMSG_MONSTER_MOVE,
-        monsterStop(creature.guid, creature.position, creature.spline.id));
+    world.sendToObservers(creature.guid, monsterStop(creature.guid, creature.position, creature.spline.id));
 }
 
 /// Stops a walk at the point reached.
