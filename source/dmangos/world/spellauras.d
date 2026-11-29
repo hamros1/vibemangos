@@ -244,7 +244,7 @@ void periodicLog(ref Caster caster, ulong target, const Aura aura, size_t i, uin
 }
 
 /// The target's node resolves a player's damage tick when the caster is no longer on this map.
-package void remotePeriodicCreatureTick(imported!"dmangos.world.context".WorldContext context, UnitRef victim,
+package void remotePeriodicCreatureTick(imported!"dmangos.world.mapworld".MapWorld context, UnitRef victim,
     Aura aura, size_t i)
 {
     import std.algorithm.comparison : max;
@@ -276,7 +276,7 @@ package void remotePeriodicCreatureTick(imported!"dmangos.world.context".WorldCo
     context.remoteSpells.dealRemotePeriodicDamage(victim, aura, damage, i);
 }
 
-package void remoteLeechTick(imported!"dmangos.world.context".WorldContext context, UnitRef victim, Aura aura,
+package void remoteLeechTick(imported!"dmangos.world.mapworld".MapWorld context, UnitRef victim, Aura aura,
     size_t i, uint damage)
 {
     import std.algorithm.comparison : min;
@@ -296,7 +296,7 @@ package void remoteLeechTick(imported!"dmangos.world.context".WorldContext conte
     context.remoteSpells.dealRemotePeriodicDamage(victim, aura, damage, i, min(damage, victim.health));
 }
 
-package void remoteManaLeechTick(imported!"dmangos.world.context".WorldContext context, UnitRef victim, Aura aura,
+package void remoteManaLeechTick(imported!"dmangos.world.mapworld".MapWorld context, UnitRef victim, Aura aura,
     size_t i)
 {
     import std.algorithm.comparison : min;

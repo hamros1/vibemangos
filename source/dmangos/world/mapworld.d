@@ -1,0 +1,63 @@
+/**
+ * The role a map holds of its world (`Map.world`): see `MapWorld`.
+ */
+module dmangos.world.mapworld;
+
+import dmangos.script.registry : ScriptRuntime;
+import dmangos.world.character : PlayerDirectory;
+import dmangos.world.creature : Creature;
+import dmangos.world.creaturedeath : DeadCreatures;
+import dmangos.world.creaturelinking : Linking;
+import dmangos.world.creatureloans : CreatureLoans;
+import dmangos.world.gameobject : GameObject;
+import dmangos.world.map : Inhabitant, Map, MapObject;
+import dmangos.world.objectrespawns : ObjectRespawns;
+import dmangos.world.objectscripts : ObjectScripts;
+import dmangos.world.player : Player;
+import dmangos.world.remotespells : RemoteSpells;
+import dmangos.world.replication : Replica;
+import dmangos.world.scriptworld : ScriptWorld;
+import dmangos.world.objects : UpdateValues;
+import dmangos.world.worlddata : SpawnDataTemplate;
+import dmangos.world.worldenvironment : WorldEnvironment;
+
+/**
+ * What a map tells its world of, and asks it (`Map.world`): objects arriving and leaving, deaths, traps sprung,
+ * checkpoints, the creatures it lends and the swings it sends elsewhere, and the subsystems that act on them. The
+ * role a map holds instead of the whole world context (docs/ARCHITECTURE.md, "Dependencies"); `WorldContext`
+ * implements it.
+ */
+interface MapWorld : WorldEnvironment, ScriptWorld, PlayerDirectory
+{
+    // What happens on a map, told by the map where it happens.
+    void objectArrived(Map map, MapObject object); /// `object` came onto `map`.
+    void objectLeft(Map map, MapObject object); /// `object` left `map`.
+    void playerAdded(Map map, Inhabitant who); /// a player was added to `map`.
+    void creatureDies(Map map, Creature c); /// `c` died on `map`.
+    void trapSprung(Map map, Inhabitant who, GameObject trap); /// `who` sprang `trap`.
+    void waypointScript(Map map, Creature creature, uint scriptId); /// `creature` reached a waypoint with a script.
+    void questActorChanged(Map map, Creature creature, ulong player, bool immediate); /// what `player` sees of it changed.
+    void checkpointCreatureFight(Map map, Creature creature); /// `creature`'s fight is worth a checkpoint.
+    void replicaNoticing(Inhabitant who, Replica replica); /// `replica` (another node's) came into `who`'s sight.
+    void startRelay(int id, Map world, ulong source, ulong target); /// start the relay script `id`.
+
+    // What a map asks.
+    bool battlegroundPaused(Map map); /// whether `map`'s battleground is paused.
+    bool keepsIdleObjectLoaded(Map map, MapObject object); /// whether `object` stays loaded with no one near.
+    bool lendsCreatures(const Map map) const; /// whether `map`'s creatures may be lent to another node.
+    bool swingsRemotely(const Map map) const; /// whether swings on `map` may be resolved on another node.
+    uint groupIdOf(ulong player); /// `player`'s group, 0 if none.
+    uint groupViewerFaction(ulong target, const ref UpdateValues fields, const Player viewer) const; /// faction shown.
+    const(SpawnDataTemplate)* spawnDataFor(uint guid) const; /// spawn `guid`'s data template, or null.
+    /// Where the kill of a creature by `guid` (not on `map_`) is credited: its node and level; node 0 if here.
+    imported!"std.typecons".Tuple!(ushort, "node", uint, "level") remoteKillRecipient(ulong guid, Map map_);
+
+    // The subsystems that act on what happens on maps.
+    @property ScriptRuntime scripts(); ///
+    @property DeadCreatures deadCreatures(); ///
+    @property Linking links(); ///
+    @property CreatureLoans loans(); ///
+    @property ObjectRespawns objectRespawns(); ///
+    @property ObjectScripts objectScripts(); ///
+    @property RemoteSpells remoteSpells(); ///
+}

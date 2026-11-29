@@ -64,6 +64,7 @@ through. A part takes what it uses when it is made, wired once where it is made,
 | `IdSource` | world/idsource.d | new ids: item guids, mail ids, temporary counters, the gameplay sequence |
 | `ScriptWorld` | world/scriptworld.d | the scripts of spells, area triggers, items and dungeons; database scripts; signals; conditions |
 | `GroupDirectory` | world/group.d | a player's group view across nodes |
+| `MapWorld` | world/mapworld.d | what a map tells its world (arrivals, deaths, traps) and asks it, and the subsystems acting on maps; what `Map.world` is |
 
 Each accessor reads the context's current value, so a test's clock, a reloaded configuration and a fenced database
 are seen at once. Beside the roles a part takes the services it calls, those the context makes once: a
