@@ -50,6 +50,8 @@ Done so far:
   `SMSG_ATTACKSTOP`, the four `SMSG_ATTACKSWING_*` errors, `SMSG_SPELLDAMAGESHIELD`, `SMSG_SPELLDISPELLOG`,
   `SMSG_PERIODICAURALOG`, `SMSG_ENVIRONMENTALDAMAGELOG`, `SMSG_PARTYKILLLOG`, `SMSG_DURABILITY_DAMAGE_DEATH`);
 - loot (`dmangos.protocol.loot`: the window, its errors, slots and coins taken, the master's list, the rolls);
+- guilds (`dmangos.protocol.guild`: the guild's query, info, roster, events and command results; invitations;
+  charters; the tabard designer);
 - quests (`dmangos.protocol.quest`: a giver's mark, list, details, request and reward; the log's query and updates;
   the refusals). Item display ids reach it through a lookup the caller passes, so the package needs no world data.
 
