@@ -19,7 +19,7 @@ void summonWildObject(ref Caster caster, const(SpellInfo)* spell, size_t i, cons
 {
     auto context = caster.context;
     const entry = cast(uint) spell.miscValue[i];
-    if (entry !in context.data.gameObjectTemplates)
+    if (entry !in context.worldData.gameObjectTemplates)
         return;
     context.placeWildGameObject(caster.map, entry, wildObjectDestination(caster, targets), wildObjectDuration(caster, spell));
 }
@@ -69,7 +69,7 @@ private uint wildObjectDuration(ref Caster caster, const(SpellInfo)* spell)
 {
     import dmangos.world.spellcast : duration;
 
-    const ms = caster.modDuration(spell, duration(*spell, caster.context.client, caster.level));
+    const ms = caster.modDuration(spell, duration(*spell, caster.context.clientData, caster.level));
     return ms > 0 ? cast(uint)(ms / 1000) : 0;
 }
 
@@ -97,7 +97,7 @@ imported!"dmangos.world.creature".Creature summonTotem(ref Caster caster, const(
     auto context = caster.context;
     auto map = caster.map;
     const entry = cast(uint) spell.miscValue[i];
-    if (entry !in context.data.creatureTemplates)
+    if (entry !in context.worldData.creatureTemplates)
         return null;
     const me = caster.position;
     const angle = slot != uint.max ? PI / 4 - slot * PI / 2 : 0;
@@ -107,7 +107,7 @@ imported!"dmangos.world.creature".Creature summonTotem(ref Caster caster, const(
     if (ground > -100_000 && (ground - at.z) ^^ 2 < 25)
         at.z = ground;
     const level = caster.level;
-    const ms = caster.modDuration(spell, duration(*spell, context.client, level)); // (Improved Fire Totems)
+    const ms = caster.modDuration(spell, duration(*spell, context.clientData, level)); // (Improved Fire Totems)
     auto totem = context.summonCreature(map, entry, at, ms > 0 ? TempSpawnType.timedOrDead : TempSpawnType.dead,
         ms > 0 ? ms : 0, caster.guid);
     if (totem is null)
@@ -115,7 +115,7 @@ imported!"dmangos.world.creature".Creature summonTotem(ref Caster caster, const(
     ref v = totem.values;
     const faction = caster.fields.get!UNIT_FIELD_FACTIONTEMPLATE;
     v.set!UNIT_FIELD_FACTIONTEMPLATE(faction);
-    totem.factionTemplate = context.client.factionTemplates.lookup(faction);
+    totem.factionTemplate = context.clientData.factionTemplates.lookup(faction);
     v.set!UNIT_FIELD_LEVEL(level);
     if (value > 0)
     {
@@ -131,11 +131,11 @@ imported!"dmangos.world.creature".Creature summonTotem(ref Caster caster, const(
     totem.ai.react = ReactState.passive; // it stands and casts; it does not fight
     totem.ai.scriptMelee(false);
     totem.ai.scriptCombatMovement(false);
-    if (const s = entry in context.data.creatureControlSpells)
-        if (const info = context.data.spells.spell((*s)[0]))
+    if (const s = entry in context.worldData.creatureControlSpells)
+        if (const info = context.worldData.spells.spell((*s)[0]))
         {
             totem.totemSpell = (*s)[0];
-            totem.totemActive = castTime(*info, context.client, level) > 0;
+            totem.totemActive = castTime(*info, context.clientData, level) > 0;
             if (!totem.totemActive)
             {
                 // Its aura on itself, whence it reaches the party.
@@ -188,10 +188,10 @@ void totemsAct(ref Caster owner, imported!"dmangos.world.creature".Creature[] to
     {
         if (!totem.alive || !totem.totemActive || totem.ai is null || totem.ai.castingNow)
             continue;
-        const info = context.data.spells.spell(totem.totemSpell);
+        const info = context.worldData.spells.spell(totem.totemSpell);
         if (info is null)
             continue;
-        const reach = range(*info, context.client)[1];
+        const reach = range(*info, context.clientData)[1];
         ulong nearest;
         float best = reach * reach;
         void consider(UnitRef u)

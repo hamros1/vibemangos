@@ -17,6 +17,7 @@ module dmangos.world.creatureprocs;
 /// See the module documentation.
 mixin template CreatureProcs()
 {
+    import dmangos.world.creaturelore : CreatureLore;
     import dmangos.world.procs : effectProcsOn, procEventMatches, ProcHit;
 
     private bool inCreatureProc; // casting what its procs cast
@@ -52,7 +53,7 @@ mixin template CreatureProcs()
         {
             if (!aura.has(AuraType.procTriggerSpell))
                 continue;
-            const event = context.data.spells.procEvent(aura.spell.id);
+            const event = context.worldData.spells.procEvent(aura.spell.id);
             const auraFlags = event !is null && event.procFlags ? event.procFlags : aura.spell.casting.procFlags;
             if (!procEventMatches(auraFlags, event, flags, hit))
                 continue;
@@ -96,7 +97,7 @@ mixin template CreatureProcs()
             world_.flushCreature(me);
     }
 
-    private bool sendCreatureTargetSpell(imported!"dmangos.world.context".WorldContext context,
+    private bool sendCreatureTargetSpell(CreatureLore context,
         const(SpellInfo)* spell, UnitRef other, bool triggered, bool auraAbsent, int areaEffect = -1,
         imported!"dmangos.world.movement".Position center = imported!"dmangos.world.movement".Position.init,
         float areaRadius = 0, bool namedCreature = false, ulong channelSequence = 0)
@@ -122,12 +123,12 @@ mixin template CreatureProcs()
             if (areaEffect >= 0 ? i != areaEffect
                 : triggered ? !isTargetedProcEffect(*spell, i) : !isCreatureTargetEffect(*spell, i))
                 continue;
-            const within = range(*spell, context.client)[1];
+            const within = range(*spell, context.clientData)[1];
             const origin = areaEffect >= 0 ? center : at;
             auto hit = AreaDamage(channelToken: channelSequence, caster: me.guid, target: other.combatGuid,
                 spell: spell.id, effect: cast(ubyte) i, map: other.map.id, instance: other.map.instanceId,
                 x: origin.x, y: origin.y, z: origin.z, facing: at.orientation,
-                radius: areaEffect >= 0 ? areaRadius : within > 0 ? within : context.config.visibilityDistance,
+                radius: areaEffect >= 0 ? areaRadius : within > 0 ? within : context.settings.visibilityDistance,
                 casterLevel: source.level, hitBonus: source.hitBonus(spell), triggered: triggered,
                 creatureCast: !triggered, auraAbsent: auraAbsent, creatureArea: areaEffect >= 0 && !namedCreature,
                 namedCreature: namedCreature, channelled: channelSequence != 0);

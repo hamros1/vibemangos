@@ -48,7 +48,7 @@ AuraCast auraCast(ref Caster caster, const(SpellInfo)* spell, ubyte effects)
             a.values[j] = caster.effectAmount(spell, j);
     if (auto p = caster.character)
         p.classAuraValues(spell, a.values); // Rip's and Rupture's attack power, Mana Shield's spell power
-    a.ms = caster.modDuration(spell, duration(*spell, caster.context.client, caster.level));
+    a.ms = caster.modDuration(spell, duration(*spell, caster.context.clientData, caster.level));
     foreach (j; 0 .. 3)
         if (isAuraEffect(spell, j, effects) && spell.casting.amplitude[j] > 0 && a.ms > 0)
         {
@@ -59,7 +59,7 @@ AuraCast auraCast(ref Caster caster, const(SpellInfo)* spell, ubyte effects)
             else if (type == AuraType.periodicHeal)
                 done = caster.healingPower();
             if (done > 0)
-                a.values[j] += cast(int)(done * bonusCoefficient(*spell, j, caster.context.client, caster.level));
+                a.values[j] += cast(int)(done * bonusCoefficient(*spell, j, caster.context.clientData, caster.level));
         }
     foreach (j; 0 .. 3)
         if (isAuraEffect(spell, j, effects) && (spell.casting.applyAuraName[j] == AuraType.periodicDamage
@@ -228,7 +228,7 @@ private void transformLook(ref Caster caster, Aura aura, imported!"dmangos.world
             aura.amount[j] = 0;
             if (const misc = aura.misc(j))
             {
-                const t = cast(uint) misc in caster.context.data.creatureTemplates;
+                const t = cast(uint) misc in caster.context.worldData.creatureTemplates;
                 aura.amount[j] = t is null ? pinkPig : cast(int) chooseDisplay(*t, map.random);
             }
         }
@@ -443,7 +443,7 @@ void periodicTick(ref Caster caster, imported!"dmangos.world.creature".Creature 
             if (!aura.spell.id.among(fireBlossom, unholyAura, drakonidSpawner, kelThuzadChannel, chill))
                 caster.ai.arcaneMissilesTick(aura.spell, i);
             else
-                if (const child = caster.context.data.spells.spell(aura.spell.triggerSpell[i]))
+                if (const child = caster.context.worldData.spells.spell(aura.spell.triggerSpell[i]))
                 {
                     // Fire Blossom chooses a raider. Unholy Aura, Drakonid Spawner, Kel'Thuzad's channel (the effect
                     // its clients see pulse) and the Blizzard's Chill (its patch of cold where it is) use their caster.

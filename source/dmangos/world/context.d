@@ -59,6 +59,7 @@ import dmangos.world.worldpvp : WorldPvp, WorldPvpFollower, WorldPvpHost;
 import dmangos.cluster.protocol : ChannelCommand;
 import dmangos.world.opcodes : ChatType, Language, Opcode;
 import dmangos.world.map : GameObjectOnMap, Map, MapDirectory;
+import dmangos.world.creaturelore : CreatureLore;
 import dmangos.world.mapworld : MapWorld;
 import dmangos.world.npcdata : BroadcastText;
 import dmangos.world.spells : SpellInfo;
@@ -206,7 +207,7 @@ struct ShutdownTimer
  * The server runs a single-threaded event loop, so none of this needs locking.
  */
 final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvironment, PlayerDirectory, MapDirectory,
-    IdSource, ScriptWorld, MapWorld
+    IdSource, ScriptWorld, MapWorld, CreatureLore
 {
     /// How this node reaches the others of its cluster: each hook null when it runs alone (set by world/main.d;
     /// `dmangos.world.clusterhooks`).
@@ -219,7 +220,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
     WorldData worldData() { return data; }
     ref const(WorldConfig) settings() { return config; }
     MonoTime now() { return clock(); }
-    ushort node() { return nodeId; }
+    ushort node() const { return nodeId; }
     WorldDatabase worldDatabase() { return database; }
 
     import dmangos.world.objectrespawns : ObjectRespawns;
@@ -288,7 +289,10 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
     import dmangos.world.scourge : InvasionFollower;
 
     /// See `dmangos.world.scourge`.
-    InvasionFollower invasionHere;
+    private InvasionFollower invasionHere_;
+    /// ditto: its getter (a role, `CreatureLore`, names it)
+    @property InvasionFollower invasionHere() { return invasionHere_; }
+    @property const(InvasionFollower) invasionHere() const { return invasionHere_; } /// ditto
 
     import dmangos.world.gameevents : EventCalendar;
 
@@ -306,12 +310,18 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
     import dmangos.world.wareffort : WarEffortFollower;
 
     /// See `dmangos.world.wareffort`.
-    WarEffortFollower warEffortHere;
+    private WarEffortFollower warEffortHere_;
+    /// ditto: its getter (a role, `CreatureLore`, names it)
+    @property WarEffortFollower warEffortHere() { return warEffortHere_; }
+    @property const(WarEffortFollower) warEffortHere() const { return warEffortHere_; } /// ditto
 
     import dmangos.world.ships : Ships;
 
     /// See `dmangos.world.ships`.
-    Ships fleet;
+    private Ships fleet_;
+    /// ditto: its getter (a role, `CreatureLore`, names it)
+    @property Ships fleet() { return fleet_; }
+    @property const(Ships) fleet() const { return fleet_; } /// ditto
 
     import dmangos.world.postoffice : PostOffice;
 
@@ -757,11 +767,11 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
         recovery = new RegionRecoverer(this);
         deadCreatures_ = new DeadCreatures(this);
         spawnEditor = new SpawnEditor(this);
-        invasionHere = new InvasionFollower(this);
+        invasionHere_ = new InvasionFollower(this);
         calendar = new EventCalendar(this);
         links_ = new Linking(this);
-        warEffortHere = new WarEffortFollower(this);
-        fleet = new Ships(this);
+        warEffortHere_ = new WarEffortFollower(this);
+        fleet_ = new Ships(this);
         postOffice = new PostOffice(this, this, this);
         dungeons = new Dungeons(this);
         this.accounts = accounts is null ? new MemoryLoginDatabase : accounts;
@@ -2738,7 +2748,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
     }
 
     /// See `Summons.summonCreatureTrap`.
-    package GameObject summonCreatureTrap(Map map, Creature owner, uint entry, Position at, uint seconds)
+    GameObject summonCreatureTrap(Map map, Creature owner, uint entry, Position at, uint seconds)
     {
         return summons.summonCreatureTrap(map, owner, entry, at, seconds);
     }

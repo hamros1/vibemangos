@@ -14,7 +14,7 @@ world/clusterbridge.d 79
 world/combathandlers.d 1
 world/commands.d 1
 world/creature.d 1
-world/creaturecasting.d 28
+world/creaturecasting.d 27
 world/creatureprocs.d 5
 world/creaturescripting.d 12
 world/death.d 3

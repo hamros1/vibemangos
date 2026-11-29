@@ -13,6 +13,7 @@ import dmangos.world.auras : AuraSet;
 import dmangos.world.character : Character;
 import dmangos.world.combat : Fighter;
 import dmangos.world.context : WorldContext;
+import dmangos.world.creaturelore : CreatureLore;
 import dmangos.world.creature : Creature;
 import dmangos.world.creatureai : CreatureAI;
 import dmangos.world.map : Map;
@@ -29,7 +30,7 @@ struct Caster
 {
     /// The unit casting: a player, or a creature (with its map).
     UnitRef unit;
-    WorldContext context;
+    CreatureLore context;
 
     /// The player of `character`, on its map; none if it is not in the world.
     static Caster of(Character character)
@@ -40,7 +41,7 @@ struct Caster
     }
 
     /// `creature`, its AI casting, on `map`, in `context`.
-    static Caster of(Creature creature, Map map, WorldContext context)
+    static Caster of(Creature creature, Map map, CreatureLore context)
     {
         if (creature is null || creature.ai is null || map is null)
             return Caster.init;
@@ -155,7 +156,7 @@ struct Caster
     {
         import dmangos.world.relations : canAttack;
 
-        return other && other.combatGuid != guid && canAttack(relating, other.relating, context.client);
+        return other && other.combatGuid != guid && canAttack(relating, other.relating, context.clientData);
     }
 
     /// A packet for those who see it (a player's own client too).

@@ -65,6 +65,7 @@ through. A part takes what it uses when it is made, wired once where it is made,
 | `ScriptWorld` | world/scriptworld.d | the scripts of spells, area triggers, items and dungeons; database scripts; signals; conditions |
 | `GroupDirectory` | world/group.d | a player's group view across nodes |
 | `MapWorld` | world/mapworld.d | what a map tells its world (arrivals, deaths, traps) and asks it, and the subsystems acting on maps; what `Map.world` is |
+| `CreatureLore` | world/creaturelore.d | what a creature's AI and a spell's caster know of the world: the spells' and scripts' data, summons, signals, the subsystems spells reach (not a `MapWorld`: the import cycle through `creature.d` crashes dmd) |
 
 Each accessor reads the context's current value, so a test's clock, a reloaded configuration and a fenced database
 are seen at once. Beside the roles a part takes the services it calls, those the context makes once: a

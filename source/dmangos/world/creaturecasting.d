@@ -79,6 +79,7 @@ package uint creatureWeaponSpellDamage(SpellEffect effect, uint damage, int valu
 /// See the module documentation.
 mixin template CreatureCasting()
 {
+    import dmangos.world.creaturelore : CreatureLore;
     import dmangos.world.map : Map;
     import dmangos.world.spellids;
     import std.math : PI, sqrt;
@@ -106,7 +107,7 @@ mixin template CreatureCasting()
     {
         Map world_;            // the map, while the AI acts
         EventAI script;                // its `creature_ai_scripts`; null if it has none
-        WorldContext lore;
+        CreatureLore lore;
         const(SpellInfo)* casting_;    // the spell being cast
         ulong castTarget;
         int castTimer;                 // until it goes off
@@ -129,7 +130,7 @@ mixin template CreatureCasting()
     bool deathPrevention;              /// damage leaves it at 1 health
 
     /// What its casts and texts need of the world's data (every creature made in the world has it).
-    void setLore(WorldContext lore)
+    void setLore(CreatureLore lore)
     {
         this.lore = lore;
     }
@@ -300,8 +301,7 @@ mixin template CreatureCasting()
         writer.put(namedChannelSequence);
         writer.put(channelTimer);
         writer.put(missilePulsesRemaining);
-        const context = cast(const WorldContext) lore;
-        writer.put(namedChannelPeer ? namedChannelPeer : context.nodeId);
+        writer.put(namedChannelPeer ? namedChannelPeer : lore.node);
     }
 
     private int visualRenewalMs;
@@ -989,7 +989,7 @@ mixin template CreatureCasting()
         // A cone in front (`TARGET_UNIT_CONE_ENEMY`, `TARGET_ENUM_UNITS_ENEMY_IN_CONE_54`: Magmadar's Lava Breath).
         const cone = a == ImplicitTarget.enemiesInCone || a == ImplicitTarget.enumUnitsEnemyInCone54;
         import dmangos.world.spellselection : inSpellCone, spellCone;
-        const coneDegrees = spellCone(lore is null ? null : lore.data, spell.id);
+        const coneDegrees = spellCone(lore is null ? null : lore.worldData, spell.id);
         if (area || cone)
         {
             // Around its target, unless it is at its own place: itself, its source, or the destination at itself
@@ -1005,7 +1005,7 @@ mixin template CreatureCasting()
             // At its place in the database (`TARGET_LOCATION_DATABASE`, `spell_target_position`), on this map: Onyxia's
             // Deep Breath, each Breath of it at the next point across her lair; Frost Breath's spot below Sapphiron.
             if (a == ImplicitTarget.database && lore !is null)
-                if (const fixed = spell.id in lore.data.spellTargets)
+                if (const fixed = spell.id in lore.worldData.spellTargets)
                     if (fixed.map == world_.id)
                         center = fixed.at;
             import dmangos.world.spellselection : mostAffected, unitsInArea;
@@ -1266,13 +1266,13 @@ mixin template CreatureCasting()
         if (namedArea)
         {
             auto map = world_;
-            const database = context is null ? null : spell.id in context.data.spellTargets;
+            const database = context is null ? null : spell.id in context.worldData.spellTargets;
             hasNamedCenter = namedCreatureCenter(*spell, namedEffect, lore.clientData, map is null ? me.spawn.map : map.id,
                 me.position, database, null, namedCenter);
             if (hasNamedCenter)
                 named = namedCreaturesInArea(world_, namedCenter, namedRange, namedEntries, routeNamed,
                     spell.casting.maxAffectedTargets, namedShape,
-                    spellCone(context is null ? null : context.data, spell.id));
+                    spellCone(context is null ? null : context.worldData, spell.id));
         }
         else if (namedShape == ImplicitTarget.unitScriptNearCaster)
             if (auto nearest = nearestNamedCreature(world_, me.position, namedRange, namedEntries, me.guid, routeNamed))
@@ -1485,7 +1485,7 @@ mixin template CreatureCasting()
                         found = true;
                     }
                 if (!found && context !is null)
-                    if (const objects = spell.id in context.data.spellScriptObjects)
+                    if (const objects = spell.id in context.worldData.spellScriptObjects)
                         if (auto object = nearestNamedGameObject(world_, me.position, reach, i, *objects, false))
                         {
                             at = object.position;
@@ -1572,7 +1572,7 @@ mixin template CreatureCasting()
                             && canAttack(relating, other.combatRelations(me.client), me.client)
                             && (shape != ImplicitTarget.enemiesInCone || imported!"dmangos.world.spellselection".inSpellCone(
                                 me.position, other.position, imported!"dmangos.world.spellselection".spellCone(
-                                lore is null ? null : lore.data, spell.id))))
+                                lore is null ? null : lore.worldData, spell.id))))
                             sent |= sendCreatureTargetSpell(context, spell, other, triggered, auraAbsent,
                                 cast(int) i, at, reach);
                     }
@@ -2087,7 +2087,7 @@ mixin template CreatureCasting()
 
     /// A wounded ally chosen by EventAI must remain an eligible recipient at cast time.
     private bool validChannelTarget(const(SpellInfo)* spell, size_t effect, UnitRef target,
-        imported!"dmangos.world.context".WorldContext context)
+        CreatureLore context)
     {
         import std.algorithm.searching : canFind;
         import dmangos.world.spellselection : namedCreatureEntry, namedCreatureRange;
