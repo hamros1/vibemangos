@@ -2571,10 +2571,7 @@ mixin template CreatureCasting()
     /// ditto
     void scriptEmote(uint emote)
     {
-        ByteWriter w;
-        w.put(emote);
-        w.put(me.guid);
-        world_.sendToObservers(me.guid, Opcode.SMSG_EMOTE, w.data);
+        world_.sendToObservers(me.guid, imported!"dmangos.protocol.packet".packet(imported!"dmangos.protocol.players".ServerEmote(emote, me.guid)));
     }
 
     /// ditto

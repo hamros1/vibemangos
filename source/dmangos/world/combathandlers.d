@@ -95,10 +95,7 @@ mixin template CombatHandlers()
         if (swing && (blow.melee.hitInfo & HitInfo.criticalHit))
         {
             enum uint emoteWoundCritical = 34; // EMOTE_ONESHOT_WOUNDCRITICAL
-            ByteWriter emote;
-            emote.put(emoteWoundCritical);
-            emote.put(player.guid);
-            map.sendToWatchers(this, Opcode.SMSG_EMOTE, emote.data, true);
+            map.sendToWatchers(this, imported!"dmangos.protocol.packet".packet(imported!"dmangos.protocol.players".ServerEmote(emoteWoundCritical, player.guid)), true);
         }
         if (!blow.suppressCombat)
             enterCombatFor(combatLinger);
@@ -610,10 +607,7 @@ private:
         if (d.hitInfo & HitInfo.criticalHit)
         {
             enum uint emoteWoundCritical = 34; // EMOTE_ONESHOT_WOUNDCRITICAL
-            ByteWriter emote;
-            emote.put(emoteWoundCritical);
-            emote.put(victim.guid);
-            map.sendToObservers(victim.guid, Opcode.SMSG_EMOTE, emote.data);
+            map.sendToObservers(victim.guid, imported!"dmangos.protocol.packet".packet(imported!"dmangos.protocol.players".ServerEmote(emoteWoundCritical, victim.guid)));
         }
         // Rage from weapon damage dealt, then the damage.
         if (player.powerType == Power.rage && type != AttackType.ranged)

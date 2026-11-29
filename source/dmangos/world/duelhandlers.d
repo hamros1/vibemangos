@@ -55,7 +55,7 @@ final class Dueling
         this.players = players;
     }
 
-    import dmangos.bytes : ByteReader, ByteWriter;
+    import dmangos.bytes : ByteReader;
     import dmangos.log : info;
     import dmangos.world.duelhandlers;
     import dmangos.world.gameobject : GameObject, GameObjectSpawn;
@@ -110,11 +110,9 @@ package:
             arbiter = flag.guid;
             me.map.addObject(flag);
         }
-        ByteWriter w;
-        w.put(arbiter);
-        w.put(me.player.guid);
-        me.deliver(Opcode.SMSG_DUEL_REQUESTED, w.data);
-        other.deliver(Opcode.SMSG_DUEL_REQUESTED, w.data);
+        const requested = imported!"dmangos.protocol.duel".duelRequested(arbiter, me.player.guid);
+        me.deliver(requested);
+        other.deliver(requested);
         foreach (pair; [[me, other], [other, me]])
         {
             auto side = pair[0], against = pair[1];
@@ -140,10 +138,9 @@ package:
             return;
         const now = env.unixTime;
         duel.startTimer = other.duel.startTimer = now;
-        ByteWriter w;
-        w.put(3000u);
-        me.deliver(Opcode.SMSG_DUEL_COUNTDOWN, w.data);
-        other.me.deliver(Opcode.SMSG_DUEL_COUNTDOWN, w.data);
+        const countdown = imported!"dmangos.protocol.duel".duelCountdown(3000);
+        me.deliver(countdown);
+        other.me.deliver(countdown);
     }
 
     /// Declined (or, once begun, given up: lost).
@@ -190,13 +187,13 @@ package:
             if (d2 > 50 ^^ 2)
             {
                 duel.outOfBound = now;
-                me.deliver(Opcode.SMSG_DUEL_OUTOFBOUNDS, null);
+                me.deliver(imported!"dmangos.protocol.duel".duelOutOfBounds());
             }
         }
         else if (d2 <= 40 ^^ 2)
         {
             duel.outOfBound = 0;
-            me.deliver(Opcode.SMSG_DUEL_INBOUNDS, null);
+            me.deliver(imported!"dmangos.protocol.duel".duelInBounds());
         }
         else if (now >= duel.outOfBound + 10)
             end(DuelEnd.fled);
@@ -206,10 +203,7 @@ package:
     void beg()
     {
         enum uint emoteBeg = 20;
-        ByteWriter w;
-        w.put(emoteBeg);
-        w.put(me.player.guid);
-        me.map.sendToWatchers(me, Opcode.SMSG_EMOTE, w.data, true);
+        me.map.sendToWatchers(me, imported!"dmangos.protocol.packet".packet(imported!"dmangos.protocol.players".ServerEmote(emoteBeg, me.player.guid)), true);
     }
 
     /**
@@ -237,18 +231,14 @@ package:
         if (duel is null)
             return;
         auto other = opponent();
-        ByteWriter complete;
-        complete.put(ubyte(how != DuelEnd.interrupted));
-        me.deliver(Opcode.SMSG_DUEL_COMPLETE, complete.data);
+        const complete = imported!"dmangos.protocol.duel".duelComplete(how != DuelEnd.interrupted);
+        me.deliver(complete);
         if (other !is null)
-            other.me.deliver(Opcode.SMSG_DUEL_COMPLETE, complete.data);
+            other.me.deliver(complete);
         if (how != DuelEnd.interrupted && other !is null)
         {
-            ByteWriter w;
-            w.put(ubyte(how == DuelEnd.won ? 0 : 1));
-            w.putCString(other.me.player.data.name);
-            w.putCString(me.player.data.name);
-            me.map.sendToWatchers(me, Opcode.SMSG_DUEL_WINNER, w.data, true);
+            me.map.sendToWatchers(me, imported!"dmangos.protocol.duel".duelWinner(how != DuelEnd.won, other.me.player.data.name,
+                me.player.data.name), true);
             info!"%s: '%s' %s a duel with '%s'"(me.remoteAddress, me.player.data.name, how == DuelEnd.won ? "lost" : "fled",
                 other.me.player.data.name);
         }

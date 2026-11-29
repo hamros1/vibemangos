@@ -538,10 +538,7 @@ private:
         }
         if (node.emote)
         {
-            ByteWriter packet;
-            packet.put(node.emote);
-            packet.put(creature.guid);
-            world.sendToObservers(creature.guid, Opcode.SMSG_EMOTE, packet.data);
+            world.sendToObservers(creature.guid, imported!"dmangos.protocol.packet".packet(imported!"dmangos.protocol.players".ServerEmote(node.emote, creature.guid)));
         }
         if (node.scriptId)
             world.waypointScript(creature, node.scriptId);

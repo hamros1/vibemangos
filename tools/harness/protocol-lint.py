@@ -23,7 +23,7 @@ def body(text):
     """The text without its unittest blocks and comments."""
     out, depth, inside, started = [], 0, False, False
     for line in text.split('\n'):
-        if not inside and re.match(r'^\s*unittest\b', line):
+        if not inside and re.match(r'^\s*(unittest|version \(unittest\))\s*(\{\s*)?$', line):
             inside, depth, started = True, 0, False
         if inside:
             depth += line.count('{') - line.count('}')
