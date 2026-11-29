@@ -270,35 +270,28 @@ struct UpdateValues
         changed[] = 0;
     }
 
-    /**
-     * Writes the values part of a create block: every non-zero field `seen` lets the viewer see.
-     * `adjust`, if given, changes what this viewer is told (per-viewer cases, such as health in
-     * percent for strangers).
-     */
-    void writeCreate(ref ByteWriter writer, Visibility seen, scope ValueAdjuster adjust = null) const
+    // What a viewer is told, as a mask of slots (one bit each, 32 a word): the update packet writes those slots'
+    // values (`dmangos.protocol.update.writeValues`).
+
+    /// A create block's slots: every non-zero field `seen` lets the viewer see.
+    uint[] createMask(Visibility seen) const pure nothrow @safe
     {
         const visibility = visibilityOf(type_);
         auto mask = new uint[changed.length];
         foreach (i, value; slots)
             if (value && (visibility[i] & seen))
                 mask[i / 32] |= 1u << (i % 32);
-        writeMasked(writer, mask, adjust);
+        return mask;
     }
 
-    /// Writes the values part of a values block: the fields changed since `clearChanges` that `seen` covers.
-    void writeChanges(ref ByteWriter writer, Visibility seen, scope ValueAdjuster adjust = null) const
-    {
-        writeMasked(writer, changesSeen(seen), adjust);
-    }
-
-    /// Writes the values part of a values block with exactly the slots `which`, changed or not.
-    void writeSlots(ref ByteWriter writer, const(size_t)[] which, scope ValueAdjuster adjust = null) const
+    /// A values block's slots with exactly `which`, changed or not.
+    uint[] slotsMask(const(size_t)[] which) const pure nothrow @safe
     in (which.all!(slot => slot < slots.length))
     {
         auto mask = new uint[changed.length];
         foreach (slot; which)
             mask[slot / 32] |= 1u << (slot % 32);
-        writeMasked(writer, mask, adjust);
+        return mask;
     }
 
     /// The slots that `seen` covers but `seenByEveryone` does not, and that are not zero.
@@ -368,6 +361,8 @@ private:
         }
     }
 
+public:
+    /// A values block's slots: the fields changed since `clearChanges` that `seen` covers.
     uint[] changesSeen(Visibility seen) const pure nothrow @safe
     {
         const visibility = visibilityOf(type_);
@@ -378,15 +373,6 @@ private:
         return mask;
     }
 
-    void writeMasked(ref ByteWriter writer, const(uint)[] mask, scope ValueAdjuster adjust) const
-    {
-        writer.put(cast(ubyte) mask.length);
-        foreach (word; mask)
-            writer.put(word);
-        foreach (i, value; slots)
-            if (mask[i / 32] & (1u << (i % 32)))
-                writer.put(adjust is null ? value : adjust(i, value));
-    }
 }
 
 /// The compile-time per-slot tables of `updatefields`, chosen at run time.
@@ -471,9 +457,11 @@ unittest
     // Creation sends the fields the viewer may see: coinage is private, health public.
     values.set!PLAYER_FIELD_COINAGE(100);
     values.set!UNIT_FIELD_HEALTH(60);
+    import dmangos.protocol.update : writeValues;
+
     ByteWriter self, other;
-    values.writeCreate(self, seenBySelf);
-    values.writeCreate(other, seenByEveryone);
+    writeValues(self, values, values.createMask(seenBySelf));
+    writeValues(other, values, values.createMask(seenByEveryone));
     assert(self.length == other.length + 4 * 4,
         "coinage, the third stat and the main hand's two-slot guid are private");
 
@@ -484,7 +472,7 @@ unittest
     assert(!values.hasChanges);
     values.set!UNIT_FIELD_HEALTH(59);
     ByteWriter change;
-    values.writeChanges(change, seenByEveryone);
+    writeValues(change, values, values.changesSeen(seenByEveryone));
     assert(change.length == 1 + 41 * 4 + 4);
 }
 
@@ -528,8 +516,10 @@ unittest
     {
         return slot == UNIT_FIELD_HEALTH ? 50 : slot == UNIT_FIELD_MAXHEALTH ? 100 : value;
     }
+    import dmangos.protocol.update : writeValues;
+
     ByteWriter told;
-    values.writeCreate(told, seenByEveryone, &percent);
+    writeValues(told, values, values.createMask(seenByEveryone), &percent);
     auto r = ByteReader(told.data);
     r.skip(1 + 41 * 4);
     assert(r.read!uint == 50 && r.read!uint == 100);
