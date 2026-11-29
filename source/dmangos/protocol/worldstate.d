@@ -63,3 +63,13 @@ unittest
     assert(notification("Hi").body_ == ['H', 'i', 0]);
 }
 
+/// `SMSG_WEATHER`: weather `type` (`WeatherType`) at `grade` with `sound`, changing smoothly.
+Packet weather(uint type, float grade, uint sound)
+{
+    ByteWriter w;
+    w.put(type);
+    w.put(grade);
+    w.put(sound);
+    w.put(ubyte(0)); // 0: a smooth change
+    return Packet(Opcode.SMSG_WEATHER, w.data);
+}

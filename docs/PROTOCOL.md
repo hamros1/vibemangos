@@ -59,6 +59,8 @@ Done so far:
   `SMSG_ATTACKSTOP`, the four `SMSG_ATTACKSWING_*` errors, `SMSG_SPELLDAMAGESHIELD`, `SMSG_SPELLDISPELLOG`,
   `SMSG_PERIODICAURALOG`, `SMSG_ENVIRONMENTALDAMAGELOG`, `SMSG_PARTYKILLLOG`, `SMSG_DURABILITY_DAMAGE_DEATH`);
 - loot (`dmangos.protocol.loot`: the window, its errors, slots and coins taken, the master's list, the rolls);
+- trading (a new `trade` module), the meeting stone (`group`, its structs moved from world/meetingstone.d), item
+  cooldowns and timers (`item`), the weather (`worldstate.weather`; world/weather.d hands out `Packet`s);
 - chat channels (`channel`: a channel's notices, `channelNotify`, moved from world/channel.d, and its member list), a
   quest shared (`quest.questPushResult`), an aura's duration and the talents' spell modifiers (`spell`);
 - flight masters (a new `taxi` module) and reputation (`reputation`: the list, a faction shown, standings changed,

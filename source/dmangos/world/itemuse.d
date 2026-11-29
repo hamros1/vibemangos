@@ -266,10 +266,7 @@ final class ItemUse
                     me.cooldownItem[spell.id] = 0;
                     started = true;
                 }
-                ByteWriter w;
-                w.put(item.fullGuid);
-                w.put(use.id);
-                me.deliver(Opcode.SMSG_ITEM_COOLDOWN, w.data);
+                me.deliver(imported!"dmangos.protocol.item".itemCooldown(item.fullGuid, use.id));
             }
         }
     }
@@ -281,10 +278,7 @@ final class ItemUse
     /// `SMSG_ITEM_TIME_UPDATE`: the seconds a timed item has left.
     private void sendItemTime(const Item item)
     {
-        ByteWriter w;
-        w.put(item.fullGuid);
-        w.put(item.values[ITEM_FIELD_DURATION]);
-        me.deliver(Opcode.SMSG_ITEM_TIME_UPDATE, w.data);
+        me.deliver(imported!"dmangos.protocol.item".itemTimeUpdate(item.fullGuid, item.values[ITEM_FIELD_DURATION]));
     }
 
     /**

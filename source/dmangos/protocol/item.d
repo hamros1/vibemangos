@@ -227,3 +227,32 @@ Packet readItemOk(ulong guid)
     w.put(guid);
     return Packet(Opcode.SMSG_READ_ITEM_OK, w.data);
 }
+
+/// `SMSG_ITEM_COOLDOWN`: item `item`'s use `spell` is cooling down.
+Packet itemCooldown(ulong item, uint spell)
+{
+    ByteWriter w;
+    w.put(item);
+    w.put(spell);
+    return Packet(Opcode.SMSG_ITEM_COOLDOWN, w.data);
+}
+
+/// `SMSG_ITEM_TIME_UPDATE`: the seconds timed item `item` has left.
+Packet itemTimeUpdate(ulong item, uint seconds)
+{
+    ByteWriter w;
+    w.put(item);
+    w.put(seconds);
+    return Packet(Opcode.SMSG_ITEM_TIME_UPDATE, w.data);
+}
+
+/// `SMSG_ITEM_ENCHANT_TIME_UPDATE`: the seconds temporary enchantment `slot` of `item` (`owner`'s) has left.
+Packet itemEnchantTimeUpdate(ulong item, uint slot, uint seconds, ulong owner)
+{
+    ByteWriter w;
+    w.put(item);
+    w.put(slot);
+    w.put(seconds);
+    w.put(owner);
+    return Packet(Opcode.SMSG_ITEM_ENCHANT_TIME_UPDATE, w.data);
+}

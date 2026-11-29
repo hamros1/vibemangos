@@ -29,7 +29,6 @@ module dmangos.world.meetingstone;
 import std.sumtype : SumType;
 
 import dmangos.world.opcodes : Opcode;
-import dmangos.world.packets : ServerPacket;
 
 /// The roles a player can fill, as bits.
 enum Role : ubyte
@@ -385,28 +384,6 @@ private:
         else
             party.open = cast(Role)(party.open & ~role);
     }
-}
-
-/// `SMSG_MEETINGSTONE_SETQUEUE`: the stone's window: the area waited for (0: none) and how it stands.
-struct ServerMeetingStoneSetQueue
-{
-    mixin ServerPacket!(Opcode.SMSG_MEETINGSTONE_SETQUEUE);
-    uint area;
-    QueueStatus status;
-}
-
-/// `SMSG_MEETINGSTONE_JOINFAILED`
-struct ServerMeetingStoneJoinFailed
-{
-    mixin ServerPacket!(Opcode.SMSG_MEETINGSTONE_JOINFAILED);
-    JoinFailure reason;
-}
-
-/// `SMSG_MEETINGSTONE_MEMBER_ADDED`: a player joined the party through the stone.
-struct ServerMeetingStoneMemberAdded
-{
-    mixin ServerPacket!(Opcode.SMSG_MEETINGSTONE_MEMBER_ADDED);
-    ulong player;
 }
 
 // ---------------------------------------------------------------------------

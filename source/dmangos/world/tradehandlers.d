@@ -111,17 +111,7 @@ package:
     /// Sends `SMSG_TRADE_STATUS`.
     void sendTradeStatus(TradeStatus status, ulong trader = 0, uint result = 0, bool targetResult = false)
     {
-        ByteWriter w;
-        w.put(cast(uint) status);
-        if (status == TradeStatus.beginTrade)
-            w.put(trader);
-        else if (status == TradeStatus.closeWindow)
-        {
-            w.put(result);
-            w.put(ubyte(targetResult));
-            w.put(0u);
-        }
-        me.deliver(Opcode.SMSG_TRADE_STATUS, w.data);
+        me.deliver(imported!"dmangos.protocol.trade".tradeStatus(status, trader, result, targetResult));
     }
 
     /// The item at `guid` in this player's inventory; null if it is not there.
@@ -161,36 +151,18 @@ package:
             return;
         auto side = traderSide ? partner.tradeSide : tradeSide;
         auto owner = traderSide ? partner : this;
-        ByteWriter w;
-        w.put(ubyte(traderSide));
-        w.put(tradeSlotCount);
-        w.put(tradeSlotCount);
-        w.put(side.money);
-        w.put(side.spell); // the spell to be cast on the non-traded slot's item
+        import dmangos.protocol.trade : TradeItemShown, tradeStatusExtended;
+
+        TradeItemShown[tradeSlotCount] shown;
         foreach (ubyte i; 0 .. tradeSlotCount)
-        {
-            w.put(i);
             if (auto item = owner.itemByGuid(side.items[i]))
-            {
-                w.put(item.entry);
-                w.put(item.proto.displayId);
-                w.put(item.count);
-                w.put(0u); // wrapped
-                w.put(item.values.get!ITEM_FIELD_GIFTCREATOR);
-                w.put(item.values.get!ITEM_FIELD_ENCHANTMENT(0));
-                w.put(item.values.get!ITEM_FIELD_CREATOR);
-                w.put(cast(uint) item.values.get!ITEM_FIELD_SPELL_CHARGES(0));
-                w.put(0u); // suffix factor
-                w.put(item.values[ITEM_FIELD_RANDOM_PROPERTIES_ID]);
-                w.put(item.proto.details.lockId);
-                w.put(item.maxDurability);
-                w.put(item.durability);
-            }
-            else
-                foreach (_; 0 .. 15)
-                    w.put(0u);
-        }
-        me.deliver(Opcode.SMSG_TRADE_STATUS_EXTENDED, w.data);
+                shown[i] = TradeItemShown(item.entry, item.proto.displayId, item.count,
+                    item.values.get!ITEM_FIELD_GIFTCREATOR, item.values.get!ITEM_FIELD_ENCHANTMENT(0),
+                    item.values.get!ITEM_FIELD_CREATOR, cast(uint) item.values.get!ITEM_FIELD_SPELL_CHARGES(0),
+                    item.values[ITEM_FIELD_RANDOM_PROPERTIES_ID], item.proto.details.lockId, item.maxDurability,
+                    item.durability);
+        // the spell to be cast on the non-traded slot's item
+        me.deliver(tradeStatusExtended(traderSide, tradeSlotCount, side.money, side.spell, shown[]));
     }
 
     /// Both sides' acceptance taken back: something changed, so both look again.

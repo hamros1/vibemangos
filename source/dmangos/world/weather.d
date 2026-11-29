@@ -136,38 +136,24 @@ struct Weather
         }
     }
 
-    /// `SMSG_WEATHER`'s body: type, grade, sound, and a smooth change.
-    ubyte[] packet()
+    /// `SMSG_WEATHER`: type, grade, sound, and a smooth change.
+    imported!"dmangos.protocol.packet".Packet packet()
     {
         normalize();
         return weatherPacket(type, grade, sound);
     }
 }
 
-/// `SMSG_WEATHER`'s body.
-ubyte[] weatherPacket(WeatherType type, float grade, uint sound)
+/// `SMSG_WEATHER` of `type` at `grade` with `sound`.
+imported!"dmangos.protocol.packet".Packet weatherPacket(WeatherType type, float grade, uint sound)
 {
-    import dmangos.bytes : ByteWriter;
-
-    ByteWriter w;
-    w.put(uint(type));
-    w.put(grade);
-    w.put(sound);
-    w.put(ubyte(0)); // 0: a smooth change
-    return w.data.dup;
+    return imported!"dmangos.protocol.worldstate".weather(uint(type), grade, sound);
 }
 
-/// Fine weather at once (no sound, an instant change).
-ubyte[] fineWeatherPacket()
+/// Fine weather (no sound): what a zone without weather shows.
+imported!"dmangos.protocol.packet".Packet fineWeatherPacket()
 {
-    import dmangos.bytes : ByteWriter;
-
-    ByteWriter w;
-    w.put(uint(WeatherType.fine));
-    w.put(0.0f);
-    w.put(uint(0));
-    w.put(ubyte(0));
-    return w.data.dup;
+    return weatherPacket(WeatherType.fine, 0, 0);
 }
 
 unittest
@@ -186,11 +172,11 @@ unittest
     import std.conv : text;
 
     assert(heavy.sound == 8538, text(heavy.sound));
-    assert(heavy.packet.length == 13, text(heavy.packet.length));
+    assert(heavy.packet.body_.length == 13, text(heavy.packet.body_.length));
     Weather calm;
     calm.permanent = true;
     assert(!calm.regenerate(random, 0));
-    assert(fineWeatherPacket().length == 13);
+    assert(fineWeatherPacket().body_.length == 13);
     assert(seasonOf(0) < 4);
 }
 
@@ -214,7 +200,7 @@ unittest
     foreach (ref season; rainy)
         season = SeasonChances(100, 0, 0);
     context.data.weatherChances[zone] = rainy;
-    assert(context.weather.packetFor(zone).length == 13);
+    assert(context.weather.packetFor(zone).body_.length == 13);
     auto weather = context.services.local!WeatherHost().weatherOf(zone);
     assert(weather !is null);
     assert(context.weather.packetFor(zone + 1000) == fineWeatherPacket(), "no row: fine");

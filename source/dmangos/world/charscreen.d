@@ -506,7 +506,7 @@ mixin template CharacterLogin()
         explorer.setZoneOnArrival();
         contacts.sendSocialLists();
         sendInitWorldStates(player.data.zone);
-        deliver(Opcode.SMSG_WEATHER, context.weather.packetFor(player.data.zone));
+        deliver(context.weather.packetFor(player.data.zone));
     }
 }
 
