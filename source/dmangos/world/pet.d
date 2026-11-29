@@ -15,7 +15,6 @@ import std.array : split;
 import std.conv : to, ConvException;
 import std.random : uniform;
 
-import dmangos.bytes : ByteWriter;
 import dmangos.world.creature : CreatureClassStats, CreatureTemplate;
 import dmangos.world.creatureai : ReactState;
 import dmangos.world.database : PetRecord, PetSpellRecord;
@@ -622,61 +621,6 @@ struct PetCooldown
     uint categoryMs;
 }
 
-/**
- * `SMSG_PET_SPELLS`: the pet, its react and command states, the ten
- * buttons, the spells it knows (for the spellbook) and its cooldowns. An empty body (just a zero
- * guid) takes the bar away.
- */
-const(ubyte)[] petSpellsPacket(ulong pet, ReactState react, CommandState command, const ref ActionBar bar,
-    const(PetSpellRecord)[] spells, const(PetCooldown)[] cooldowns)
-{
-    ByteWriter w;
-    w.put(pet);
-    w.put(0u);
-    w.put(cast(ubyte) react);
-    w.put(cast(ubyte) command);
-    w.put(cast(ushort) 0);
-    foreach (b; bar.buttons)
-        w.put(b);
-    w.put(cast(ubyte) spells.length);
-    foreach (s; spells)
-        w.put(actionButton(s.spell, s.active));
-    w.put(cast(ubyte) cooldowns.length);
-    foreach (c; cooldowns)
-    {
-        w.put(cast(ushort) c.spell);
-        w.put(cast(ushort) c.category);
-        w.put(c.spellMs);
-        w.put(c.categoryMs);
-    }
-    return w.data;
-}
-
-/// `SMSG_PET_SPELLS` with only a zero guid: the owner has no pet bar any more.
-const(ubyte)[] noPetSpellsPacket()
-{
-    ByteWriter w;
-    w.put(0UL);
-    return w.data;
-}
-
-/// `SMSG_PET_NAME_QUERY_RESPONSE`; `name` null: no such pet.
-const(ubyte)[] petNameQueryResponse(uint number, string name, uint timestamp)
-{
-    ByteWriter w;
-    w.put(number);
-    if (name is null)
-    {
-        w.put(cast(ubyte) 0);
-        w.put(0u);
-        w.put(cast(ubyte) 0);
-        return w.data;
-    }
-    w.putCString(name);
-    w.put(timestamp);
-    return w.data;
-}
-
 /// One stabled (or the current) pet, for `MSG_LIST_STABLED_PETS`.
 struct StableEntry
 {
@@ -686,25 +630,6 @@ struct StableEntry
     string name;
     uint loyalty;
     ubyte slot; /// 1: the current pet; 2, 3: the stable slots; 3 also: a dismissed pet
-}
-
-/// `MSG_LIST_STABLED_PETS`: the stable master's list of the player's pets and its bought slots.
-const(ubyte)[] stableListPacket(ulong npc, uint slotsBought, const(StableEntry)[] pets)
-{
-    ByteWriter w;
-    w.put(npc);
-    w.put(cast(ubyte) pets.length);
-    w.put(cast(ubyte) slotsBought);
-    foreach (p; pets)
-    {
-        w.put(p.number);
-        w.put(p.entry);
-        w.put(p.level);
-        w.putCString(p.name);
-        w.put(p.loyalty);
-        w.put(p.slot);
-    }
-    return w.data;
 }
 
 // ---------------------------------------------------------------------------
@@ -766,8 +691,10 @@ unittest
     assert(r.id == 5 && r.owner == 7 && r.level == 10 && r.spells.length == 2 && r.reactState == ReactState.defensive);
     auto back = PetState.from(r, 7);
     assert(back.bar == p.bar && back.name == "Wolf" && back.spells == p.spells);
-    assert(petNameQueryResponse(5, null, 0) == [5, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
-    const spells = petSpellsPacket(0x1234, ReactState.defensive, CommandState.follow, p.bar, p.spells, null);
+    import dmangos.protocol.pet : petNameQueryResponse, petSpellsPacket;
+
+    assert(petNameQueryResponse(5, null, 0).body_ == [5, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+    const spells = petSpellsPacket(0x1234, ReactState.defensive, CommandState.follow, p.bar, p.spells, null).body_;
     assert(spells.length == 8 + 4 + 4 + 40 + 1 + 8 + 1);
     PetData d;
     d.nameParts[416] = [["Aba"], ["zim"]];

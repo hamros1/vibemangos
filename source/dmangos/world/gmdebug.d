@@ -282,10 +282,7 @@ bool handleShowReactionCommand(Character gm, uint reaction)
     auto creature = gm.selectedCreature(true);
     if (creature is null)
         return true;
-    ByteWriter w;
-    w.put(creature.guid);
-    w.put(reaction);
-    gm.deliver(Opcode.SMSG_AI_REACTION, w.data);
+    gm.deliver(imported!"dmangos.protocol.combat".aiReaction(creature.guid, reaction));
     gm.systemMessage(format!"Sent Reaction of %s to %s"(reaction, cast(uint) creature.guid));
     return true;
 }

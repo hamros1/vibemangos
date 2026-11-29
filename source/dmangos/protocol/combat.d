@@ -168,3 +168,12 @@ unittest
     assert(environmentalDamageLog(7, EnvironmentalDamage.fallToVoid, 100, 0, 0).body_[8] == EnvironmentalDamage.fall);
     assert(environmentalDamageLog(7, EnvironmentalDamage.lava, 100, 5, -3).body_.length == 8 + 1 + 4 + 4 + 4);
 }
+
+/// `SMSG_AI_REACTION`: creature `guid` reacts (`reaction`: 2, hostile).
+Packet aiReaction(ulong guid, uint reaction)
+{
+    ByteWriter w;
+    w.put(guid);
+    w.put(reaction);
+    return Packet(Opcode.SMSG_AI_REACTION, w.data);
+}

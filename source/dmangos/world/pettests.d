@@ -212,7 +212,7 @@ unittest
         gul.write(Opcode.CMSG_PET_ACTION, w.data);
     }
     assert(session.ownPet is null && map.findObject(pet.guid) is null);
-    assert(bodyOf(gul.read(), Opcode.SMSG_PET_SPELLS) == noPetSpellsPacket());
+    assert(bodyOf(gul.read(), Opcode.SMSG_PET_SPELLS) == imported!"dmangos.protocol.pet".noPetSpellsPacket().body_);
     rows = db.loadPets(7);
     assert(rows.length == 1 && rows[0].slot == PetSlot.notInSlot);
 
