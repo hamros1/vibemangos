@@ -41,6 +41,9 @@ interface WorldEnvironment
     /// Whether this node may write now (its lease holds: docs/CLUSTER.md).
     bool canWrite();
 
+    /// A spell of the world's data, or null.
+    const(imported!"dmangos.world.spells".SpellInfo)* spellInfo(uint id);
+
     /// The world and character database (the fenced one once a lease is lost).
     WorldDatabase worldDatabase();
 }

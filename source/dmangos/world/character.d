@@ -164,6 +164,7 @@ final class Character : OnlinePlayer, Looter
         imported!"dmangos.world.worldenvironment".WorldEnvironment env;
         PlayerDirectory players; /// the players, here and on other nodes (the world context's role)
         imported!"dmangos.world.map".MapDirectory maps; /// the maps of this node (the world context's role)
+        imported!"dmangos.world.idsource".IdSource ids; /// where its new ids come from (the world context's role)
         imported!"dmangos.world.group".Groups groups; /// the world context's, given at construction
         imported!"dmangos.world.remotespells".RemoteSpells remoteSpells; /// the world context's, given at construction
         imported!"dmangos.world.dungeons".Dungeons dungeons; /// the world context's, given at construction
@@ -224,6 +225,7 @@ final class Character : OnlinePlayer, Looter
         this.env = context;
         this.players = context;
         this.maps = context;
+        this.ids = context;
         this.groups = context.groups;
         this.remoteSpells = context.remoteSpells;
         this.dungeons = context.dungeons;
@@ -251,8 +253,8 @@ final class Character : OnlinePlayer, Looter
         trading = new Trading(this, context, context);
         talents = new Talents(this, context);
         reputations = new Reputations(this, context);
-        auctioneer = new Auctioneer(this, context, context.postOffice, context, &context.nextMailId);
-        mailbox = new Mailbox(this, context, context.postOffice, &context.nextMailId);
+        auctioneer = new Auctioneer(this, context, context.postOffice, context, &ids.nextMailId);
+        mailbox = new Mailbox(this, context, context.postOffice, &ids.nextMailId);
         surroundings = new Surroundings(this, context);
         moveOrders = new MoveOrders(this);
         procs = new Procs(this, context);

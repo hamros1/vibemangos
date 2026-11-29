@@ -664,7 +664,7 @@ private:
         if (auto there = maps.existingMap(corpse.map, corpse.instanceId))
         {
             there.removeObject(corpse.guid);
-            bones = new Corpse(corpse, makeGuid(HighGuid.corpse, context.nextTemporaryCounter()), env.unixTime);
+            bones = new Corpse(corpse, makeGuid(HighGuid.corpse, ids.nextTemporaryCounter()), env.unixTime);
             there.addObject(bones);
             context.bonesLeft(there, bones);
         }

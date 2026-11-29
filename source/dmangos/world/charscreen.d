@@ -416,11 +416,11 @@ mixin template CharacterLogin()
     {
         KnownAbilities abilities;
         auto builder = new CharacterBuilder(env.worldData, env.clientData, context.creationSettings,
-            &context.nextItemGuid);
+            &ids.nextItemGuid);
         builder.loadAbilities(character.race, character.classId, character.level, security, character.skills,
             character.spells, abilities);
-        auto made = new Player(character, abilities, env.worldData, env.clientData, &context.nextItemGuid,
-            context.playerGuid(character.guid));
+        auto made = new Player(character, abilities, env.worldData, env.clientData, &ids.nextItemGuid,
+            ids.playerGuid(character.guid));
         if (allowsStaff("staff.support"))
             made.learnGmLanguages();
         const offline = offlineRest && character.logoutTime > 0 ? env.unixTime - character.logoutTime : 0;

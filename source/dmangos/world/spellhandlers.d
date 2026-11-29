@@ -263,7 +263,7 @@ private:
         const remote = players.remotePlayer(targets.unit);
         if (remote is null || !remote.node)
             return false;
-        auto request = MindVisionTarget(player.guid, targets.unit, context.nextGameplaySequence(), map.id, map.instanceId);
+        auto request = MindVisionTarget(player.guid, targets.unit, ids.nextGameplaySequence(), map.id, map.instanceId);
         const node = remote.node;
         mindVisionAsked = PendingMindVision(spell, node, request, env.now() + 2.seconds);
         if (context.sendMindVisionTarget(node, request))
@@ -280,7 +280,7 @@ private:
             || message.instance != asked.request.instance || player is null || message.caster != player.guid)
             return;
         mindVisionAsked = PendingMindVision.init;
-        const spell = context.spellInfo(asked.spell);
+        const spell = env.spellInfo(asked.spell);
         auto result = SpellCastResult.badTargets;
         if (spell !is null && player.knowsSpell(asked.spell) && message.state.length
             && env.now() < asked.deadline && map.id == message.map && map.instanceId == message.instance)
@@ -1155,7 +1155,7 @@ private:
         channelSpell = spell;
         channelCreditPeer = 0;
         followingNamedCreature = remoteSpells.namedCreatureChannel(spell) != noEffect;
-        namedChannelSequence = followingNamedCreature ? context.nextGameplaySequence() : 0;
+        namedChannelSequence = followingNamedCreature ? ids.nextGameplaySequence() : 0;
         namedChannelConfirmed = false;
         namedChannelPeer = 0;
         missingNamedChannelTarget = 0;
@@ -1305,7 +1305,7 @@ private:
         if (targets.mask & TargetFlags.destLocation)
             at = Position(targets.dest[0], targets.dest[1], targets.dest[2], at.orientation);
         removeFarSightSpot();
-        auto spot = new DynamicObject(context.nextTemporaryCounter(), player.guid, spell.id, i,
+        auto spot = new DynamicObject(ids.nextTemporaryCounter(), player.guid, spell.id, i,
             radius(*spell, i, env.clientData), at);
         map.addObject(spot);
         farSightSpot = spot.guid;
@@ -1513,7 +1513,7 @@ private:
         }
         if (bobber)
             removeBobber();
-        GameObjectSpawn spawn = {guid: context.nextTemporaryCounter(), entry: entry, map: map.id, x: x, y: y, z: level,
+        GameObjectSpawn spawn = {guid: ids.nextTemporaryCounter(), entry: entry, map: map.id, x: x, y: y, z: level,
             orientation: at.orientation, respawnSeconds: -1};
         auto go = new GameObject(spawn, t);
         go.owner = player.guid;
@@ -1939,7 +1939,7 @@ private:
         if (state.empty || state.read!uint != map.id || state.read!uint != map.instanceId)
             return;
         const elapsed = max(0, cast(int)(fleet.transportNow() - state.read!uint));
-        const spell = context.spellInfo(state.read!uint);
+        const spell = env.spellInfo(state.read!uint);
         const target = state.read!ulong;
         const remaining = state.read!int - elapsed;
         if (spell is null || channelSpell !is null || remaining <= 0 || !restoreFishingState(state, target, elapsed))
@@ -2025,7 +2025,7 @@ private:
         auto caster = Caster.of(this);
         persistentAreas = readGroundAreas(caster, state, elapsed);
         if (remaining > 0 && channelSpell is null)
-            if (const spell = context.spellInfo(id))
+            if (const spell = env.spellInfo(id))
                 if (persistentAreas.any!(area => area.spell is spell))
                 {
                     channelSpell = spell;
@@ -2081,7 +2081,7 @@ private:
             return;
         if (const id = state.read!uint)
         {
-            channelSpell = context.spellInfo(id);
+            channelSpell = env.spellInfo(id);
             channelTarget = state.read!ulong;
             channelTimer = state.read!int;
             channelCostTimer = state.read!int;
@@ -2209,7 +2209,7 @@ private:
 
     private void readCameraRecovery(ref ByteReader state, int elapsed)
     {
-        const spell = context.spellInfo(state.read!uint);
+        const spell = env.spellInfo(state.read!uint);
         const remaining = state.read!int - elapsed;
         const nextCost = state.read!int;
         const delays = state.read!uint;
@@ -2244,7 +2244,7 @@ private:
     private void readRitualRecovery(ref ByteReader state, int elapsed)
     {
         const owner = state.read!ulong;
-        const spell = context.spellInfo(state.read!uint);
+        const spell = env.spellInfo(state.read!uint);
         const target = state.read!ulong;
         const remaining = state.read!int - elapsed;
         const nextCost = state.read!int;
@@ -2294,7 +2294,7 @@ private:
         const remaining = state.read!int - elapsed;
         const nextCost = state.read!int;
         const delays = state.read!uint;
-        auto aura = Aura.loadState(state, &context.spellInfo);
+        auto aura = Aura.loadState(state, &env.spellInfo);
         if (remaining <= 0 || aura.duration <= elapsed || channelSpell !is null || aura.spell is null
             || aura.caster != player.guid || !recoverableChannelAura(*aura.spell))
             return;
@@ -2329,7 +2329,7 @@ private:
 
     private Casting restoreCast(const ref CastHandoff snapshot)
     {
-        const spell = context.spellInfo(snapshot.spell);
+        const spell = env.spellInfo(snapshot.spell);
         if (spell is null || snapshot.mapId != map.id || snapshot.instance != map.instanceId)
             return Casting.init;
         auto c = Casting(spell, snapshot.targets, snapshot.remaining, snapshot.itemEntry, snapshot.triggered, true);
@@ -2337,7 +2337,7 @@ private:
         c.castTime = snapshot.total;
         c.playerHandoff = snapshot.playerHandoff;
         c.custom = CustomValues(snapshot.values, snapshot.which, snapshot.alwaysHits,
-            context.spellInfo(snapshot.triggeredBy));
+            env.spellInfo(snapshot.triggeredBy));
         return c;
     }
 
@@ -2404,7 +2404,7 @@ private:
             pendingHits ~= PendingHit(c.spell, saved.effect, saved.target, c, remaining, saved.bounce);
         }
         foreach (ref saved; state.spends)
-            if (const spell = context.spellInfo(saved.spell))
+            if (const spell = env.spellInfo(saved.spell))
             {
                 Aura[] held;
                 foreach (ref identity; saved.auras)
@@ -3745,7 +3745,7 @@ private:
             remote.heal.threatFlat = spellMod(SpellModOp.threat, spell, 0.0f);
             remote.heal.threatFactor = threatFactor(spell) - remote.heal.threatFlat;
             remote.heal.suppressProcs = c.custom.by !is null;
-            remote.heal.sequence = context.nextGameplaySequence();
+            remote.heal.sequence = ids.nextGameplaySequence();
             context.sendPartyHeal(remote.peer, remote.heal);
         }
     }

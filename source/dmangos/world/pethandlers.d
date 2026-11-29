@@ -929,7 +929,7 @@ mixin template PetHandlers()
             if (pet.slot == PetSlot.current || pet.slot == PetSlot.notInSlot)
                 return false; // leave the existing hunter pet callable
         uint number;
-        if (!context.takeId(IdKind.pet, number))
+        if (!ids.takeId(IdKind.pet, number))
             return false;
         auto state = new PetState;
         state.number = number;
@@ -967,7 +967,7 @@ mixin template PetHandlers()
         if (!beast.alive)
             return sendTameFailure(PetTameFailure.dead);
         uint number;
-        if (!context.takeId(IdKind.pet, number))
+        if (!ids.takeId(IdKind.pet, number))
             return sendTameFailure(PetTameFailure.internalError);
         auto state = new PetState;
         state.number = number;
@@ -1024,7 +1024,7 @@ mixin template PetHandlers()
         if (t is null)
             return;
         uint number;
-        if (!context.takeId(IdKind.pet, number))
+        if (!ids.takeId(IdKind.pet, number))
             return;
         auto state = new PetState;
         state.number = number;
@@ -1126,7 +1126,7 @@ mixin template PetHandlers()
                         state.learn(entry.spell, info.isPassive, isAutocastable(*info));
             creature.petOwner = player.guid;
             creature.petData = state;
-            creature.charmSequence = context.nextGameplaySequence();
+            creature.charmSequence = ids.nextGameplaySequence();
             const faction = player.values.get!UNIT_FIELD_FACTIONTEMPLATE;
             creature.values.set!UNIT_FIELD_FACTIONTEMPLATE(faction);
             creature.factionTemplate = env.clientData.factionTemplates.lookup(faction);
