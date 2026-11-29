@@ -10,7 +10,6 @@
  */
 module dmangos.world.auctionhouse;
 
-import dmangos.bytes : ByteWriter;
 
 /// The shortest auction: 2 hours; an auction lasts 1, 4 or 12 times as long.
 enum uint minAuctionTime = 2 * 60 * 60;
@@ -90,28 +89,6 @@ struct AuctionRecord
     {
         return cast(uint)(house.cutPercent * cast(ulong) bid * rate / 100.0f);
     }
-
-    /**
-     * The auction's line in `SMSG_AUCTION_*_LIST_RESULT`, with the time left in
-     * milliseconds from `now`.
-     */
-    void write(ref ByteWriter w, long now) const
-    {
-        w.put(id);
-        w.put(itemEntry);
-        w.put(0u); // permanent enchantment
-        w.put(randomPropertyId);
-        w.put(0u); // suffix factor
-        w.put(itemCount);
-        w.put(0u); // charges
-        w.put(ulong(owner));
-        w.put(startBid);
-        w.put(bid ? outBid : 0u);
-        w.put(buyout);
-        w.put(cast(uint)((expireTime > now ? expireTime - now : 0) * 1000));
-        w.put(ulong(bidder));
-        w.put(bid);
-    }
 }
 
 /**
@@ -175,43 +152,6 @@ uint auctionHouseFor(uint factionTemplate, uint factionGroupMask) pure nothrow @
             return 6;
         return 7;
     }
-}
-
-/// `SMSG_AUCTION_BIDDER_NOTIFICATION`: won it (`won`), or outbid on it.
-ubyte[] bidderNotification(const ref AuctionRecord a, bool won)
-{
-    ByteWriter w;
-    w.put(a.houseId);
-    w.put(a.id);
-    w.put(ulong(a.bidder));
-    w.put(won ? 0u : a.bid);
-    w.put(a.outBid);
-    w.put(a.itemEntry);
-    w.put(a.randomPropertyId);
-    return w.data.dup;
-}
-
-/// `SMSG_AUCTION_OWNER_NOTIFICATION`: sold (`sold`), a new bid on it (with its bidder), or expired (no bid).
-ubyte[] ownerNotification(const ref AuctionRecord a, bool sold)
-{
-    ByteWriter w;
-    w.put(a.id);
-    w.put(a.bid);
-    w.put(a.outBid);
-    w.put(sold ? 0UL : ulong(a.bidder));
-    w.put(a.itemEntry);
-    w.put(a.randomPropertyId);
-    return w.data.dup;
-}
-
-/// `SMSG_AUCTION_REMOVED_NOTIFICATION`: the auction bid on was cancelled.
-ubyte[] removedNotification(const ref AuctionRecord a)
-{
-    ByteWriter w;
-    w.put(a.id);
-    w.put(a.itemEntry);
-    w.put(a.randomPropertyId);
-    return w.data.dup;
 }
 
 /// The subject of an auction mail: `item:randomProperty:what`.

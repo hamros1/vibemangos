@@ -72,21 +72,7 @@ final class Auctioneer
     void sendAuctionResult(uint id, AuctionAction action, AuctionError error, uint inventoryError = 0,
         const(AuctionRecord)* auction = null)
     {
-        ByteWriter w;
-        w.put(id);
-        w.put(cast(uint) action);
-        w.put(cast(uint) error);
-        if (error == AuctionError.ok && action == AuctionAction.bidPlaced && auction !is null)
-            w.put(auction.outBid);
-        else if (error == AuctionError.inventory)
-            w.put(inventoryError);
-        else if (error == AuctionError.higherBid && auction !is null)
-        {
-            w.put(ulong(auction.bidder));
-            w.put(auction.bid);
-            w.put(auction.outBid);
-        }
-        me.deliver(Opcode.SMSG_AUCTION_COMMAND_RESULT, w.data);
+        me.deliver(imported!"dmangos.protocol.mail".auctionCommandResult(id, action, error, inventoryError, auction));
     }
 
     /// The player talks to an auctioneer: the auction window, with its house.
@@ -102,10 +88,7 @@ final class Auctioneer
         const house = auctionHouseOf(guid);
         if (house is null)
             return;
-        ByteWriter w;
-        w.put(guid);
-        w.put(house.houseId);
-        me.deliver(Opcode.MSG_AUCTION_HELLO, w.data);
+        me.deliver(imported!"dmangos.protocol.mail".auctionHello(guid, house.houseId));
     }
 
     /// The player puts an item up for auction.
@@ -220,7 +203,7 @@ final class Auctioneer
             info!"%s: '%s' bought out auction %s for %s"(me.remoteAddress, me.player.data.name, a.id, price);
         }
         else
-            directory.deliverTo(a.owner, Opcode.SMSG_AUCTION_OWNER_NOTIFICATION, ownerNotification(after, false));
+            directory.deliverTo(a.owner, imported!"dmangos.protocol.mail".ownerNotification(after, false));
     }
 
     /// The seller takes an auction back; the item comes by mail.
@@ -243,7 +226,7 @@ final class Auctioneer
         if (a.bidder)
         {
             // The bidder is told, and gets the bid back by mail.
-            directory.deliverTo(a.bidder, Opcode.SMSG_AUCTION_REMOVED_NOTIFICATION, removedNotification(a));
+            directory.deliverTo(a.bidder, imported!"dmangos.protocol.mail".removedNotification(a));
             postOffice.auctionMail(a.bidder, a, AuctionMail.cancelledToBidder, a.bid, false);
         }
         me.player.pay(cut);
@@ -253,22 +236,14 @@ final class Auctioneer
     }
 
     /// The auctions' lines from `listFrom` on (50 at most): the count shown, the lines, and the total.
-    void sendAuctionList(Opcode opcode, const(AuctionRecord)[] auctions, uint listFrom)
+    void sendAuctionList(imported!"dmangos.protocol.mail".AuctionList list, const(AuctionRecord)[] auctions,
+        uint listFrom)
     {
-        ByteWriter lines;
-        uint count;
-        const now = env.unixTime;
+        const(AuctionRecord)[] shown;
         foreach (i, ref a; auctions)
-            if (i >= listFrom && count < auctionPageSize)
-            {
-                a.write(lines, now);
-                ++count;
-            }
-        ByteWriter w;
-        w.put(count);
-        w.putBytes(lines.data);
-        w.put(cast(uint) auctions.length);
-        me.deliver(opcode, w.data);
+            if (i >= listFrom && shown.length < auctionPageSize)
+                shown ~= a;
+        me.deliver(imported!"dmangos.protocol.mail".auctionListResult(list, shown, cast(uint) auctions.length, env.unixTime));
     }
 
     /// The list of the player's own auctions.
@@ -283,7 +258,7 @@ final class Auctioneer
         foreach (ref a; env.worldDatabase.loadAuctions(house.houseId))
             if (a.owner == me.player.data.guid)
                 mine ~= a;
-        sendAuctionList(Opcode.SMSG_AUCTION_OWNER_LIST_RESULT, mine, listFrom);
+        sendAuctionList(imported!"dmangos.protocol.mail".AuctionList.owner, mine, listFrom);
     }
 
     /// The auctions this player bid on (the outbid ones asked for first).
@@ -311,29 +286,15 @@ final class Auctioneer
                 mine ~= a;
         }
         // After the outbid ones: all of those are shown, then the page of bids.
-        ByteWriter lines;
-        uint count;
-        const now = env.unixTime;
-        foreach (ref a; wanted)
-        {
-            a.write(lines, now);
-            ++count;
-        }
-        uint total = count;
+        const(AuctionRecord)[] shown = wanted;
+        uint total = cast(uint) shown.length;
         foreach (i, ref a; mine)
         {
-            if (count < auctionPageSize && total >= listFrom)
-            {
-                a.write(lines, now);
-                ++count;
-            }
+            if (shown.length < auctionPageSize && total >= listFrom)
+                shown ~= a;
             ++total;
         }
-        ByteWriter w;
-        w.put(count);
-        w.putBytes(lines.data);
-        w.put(total);
-        me.deliver(Opcode.SMSG_AUCTION_BIDDER_LIST_RESULT, w.data);
+        me.deliver(imported!"dmangos.protocol.mail".auctionListResult(imported!"dmangos.protocol.mail".AuctionList.bidder, shown, total, env.unixTime));
     }
 
     /// The search.
@@ -372,7 +333,7 @@ final class Auctioneer
                 continue;
             found ~= a;
         }
-        sendAuctionList(Opcode.SMSG_AUCTION_LIST_RESULT, found, listFrom);
+        sendAuctionList(imported!"dmangos.protocol.mail".AuctionList.search, found, listFrom);
     }
 }
 

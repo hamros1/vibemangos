@@ -2,11 +2,10 @@
 script/registry.d 4
 script/state.d 3
 world/addons.d 3
-world/auctionhandlers.d 14
-world/auctionhouse.d 5
+world/auctionhandlers.d 1
 world/aurahandlers.d 8
 world/auras.d 3
-world/battleground.d 3
+world/battleground.d 2
 world/battlegroundstate.d 2
 world/bgqueue.d 1
 world/channel.d 7
@@ -52,7 +51,7 @@ world/inworld.d 39
 world/itemuse.d 5
 world/loot.d 2
 world/loothandlers.d 1
-world/mailhandlers.d 10
+world/mailhandlers.d 1
 world/map.d 4
 world/meetingstone.d 3
 world/migration.d 5
@@ -66,7 +65,6 @@ world/objects.d 8
 world/objectscripts.d 2
 world/petai.d 3
 world/pethandlers.d 4
-world/postoffice.d 5
 world/pvp.d 2
 world/queries.d 5
 world/questhandlers.d 7
