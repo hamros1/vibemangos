@@ -12,7 +12,6 @@ module dmangos.world.guild;
 
 import std.uni : toLower;
 
-import dmangos.bytes : ByteWriter;
 import dmangos.world.database : GuildEventRecord, GuildMemberRecord, GuildRankRecord, GuildRecord;
 
 /// The fewest and the most ranks a guild has.
@@ -207,42 +206,6 @@ final class Guild
                 GuildRankRecord(2, "Veteran", chatListen | chatSpeak), GuildRankRecord(3, "Member", chatListen | chatSpeak),
                 GuildRankRecord(4, "Initiate", chatListen | chatSpeak)];
     }
-
-    /// `SMSG_GUILD_QUERY_RESPONSE`: its name, ten rank names, its tabard.
-    const(ubyte)[] queryResponse() const
-    {
-        ByteWriter w;
-        w.put(record.id);
-        w.putCString(record.name);
-        foreach (i; 0 .. maxRanks)
-            w.putCString(i < record.ranks.length ? record.ranks[i].name : "");
-        foreach (part; record.emblem)
-            w.put(part);
-        return w.data;
-    }
-}
-
-/// `SMSG_GUILD_EVENT`: `event` with up to three strings, and a guid (0: none).
-const(ubyte)[] guildEventPacket(GuildEvent event, const(string)[] strings, ulong guid = 0)
-{
-    ByteWriter w;
-    w.put(cast(ubyte) event);
-    w.put(cast(ubyte) strings.length);
-    foreach (s; strings)
-        w.putCString(s);
-    if (guid)
-        w.put(guid);
-    return w.data;
-}
-
-/// `SMSG_GUILD_COMMAND_RESULT`
-const(ubyte)[] guildCommandResult(GuildCommand command, string text, GuildError result)
-{
-    ByteWriter w;
-    w.put(cast(uint) command);
-    w.putCString(text);
-    w.put(cast(uint) result);
-    return w.data;
 }
 
 /// The guilds of the server.
@@ -362,6 +325,8 @@ unittest
     assert(g !is null && guilds.of(8) is g && guilds.of(9) is null);
     assert(g.hasRight(GuildRank.officer, GuildRight.setMotd) && !g.hasRight(GuildRank.member, GuildRight.invite));
     assert(g.hasRight(GuildRank.initiate, GuildRight.chatSpeak) && g.memberNamed("JAINA").guid == 8);
-    assert(g.queryResponse()[4 .. 12] == cast(const(ubyte)[]) "Knights\0");
-    assert(guildEventPacket(GuildEvent.motd, ["Hello"]) == [2, 1, 'H', 'e', 'l', 'l', 'o', 0]);
+    import dmangos.protocol.guild : guildEvent, guildQueryResponse;
+
+    assert(guildQueryResponse(g.record).body_[4 .. 12] == cast(const(ubyte)[]) "Knights\0");
+    assert(guildEvent(GuildEvent.motd, ["Hello"]).body_ == [2, 1, 'H', 'e', 'l', 'l', 'o', 0]);
 }

@@ -31,7 +31,7 @@ mixin template GuildHandlers()
 {
     import dmangos.world.money : Copper;
     import std.conv : to;
-    import dmangos.bytes : ByteReader, ByteWriter;
+    import dmangos.bytes : ByteReader;
     import dmangos.world.database : GuildMemberRecord, GuildRankRecord, GuildRecord;
     import dmangos.world.guild;
     import dmangos.world.guildhandlers;
@@ -63,7 +63,7 @@ mixin template GuildHandlers()
 
     private void guildResult(GuildCommand command, string text, GuildError error)
     {
-        deliver(Opcode.SMSG_GUILD_COMMAND_RESULT, guildCommandResult(command, text, error));
+        deliver(imported!"dmangos.protocol.guild".guildCommandResult(command, text, error));
     }
 
     /// The guild and rank fields others see, from the guild this player is in now.
@@ -112,7 +112,7 @@ mixin template GuildHandlers()
 
     private void guildEvent(Guild g, GuildEvent event, const(string)[] strings, ulong guid = 0)
     {
-        guildBroadcast(g, Opcode.SMSG_GUILD_EVENT, guildEventPacket(event, strings, guid));
+        guildBroadcast(g, imported!"dmangos.protocol.guild".guildEvent(event, strings, guid));
     }
 
     /// The character called `name`, online here or elsewhere: its low guid, name and race; false if none is online.
@@ -145,7 +145,7 @@ mixin template GuildHandlers()
     {
         const id = reader.read!uint;
         if (auto g = context.guilds.find(id))
-            deliver(Opcode.SMSG_GUILD_QUERY_RESPONSE, g.queryResponse());
+            deliver(imported!"dmangos.protocol.guild".guildQueryResponse(g.record));
         else
             guildResult(GuildCommand.create, "", GuildError.notInGuild);
     }
@@ -159,40 +159,31 @@ mixin template GuildHandlers()
         if (g is null)
             return guildResult(GuildCommand.create, "", GuildError.notInGuild);
         const created = SysTime.fromUnixTime(g.created);
-        ByteWriter w;
-        w.putCString(g.name);
-        w.put(cast(uint) created.day);
-        w.put(cast(uint) created.month);
-        w.put(cast(uint) created.year);
-        w.put(cast(uint) g.members.length);
-        w.put(g.accountCount);
-        deliver(Opcode.SMSG_GUILD_INFO, w.data);
+        deliver(imported!"dmangos.protocol.guild".guildInfo(g.name, cast(uint) created.day, cast(uint) created.month, cast(uint) created.year,
+            cast(uint) g.members.length, g.accountCount));
     }
 
     @Handles(Opcode.CMSG_GUILD_ROSTER, WorldState.inWorld)
     void handleGuildRoster()
     {
         if (auto g = ownGuild())
-            deliver(Opcode.SMSG_GUILD_ROSTER, rosterOf(g));
+            deliver(rosterOf(g));
     }
 
     /// The guild roster as this player sees it (officers' notes only with the right).
-    package const(ubyte)[] rosterOf(Guild g)
+    package imported!"dmangos.protocol.packet".Packet rosterOf(Guild g)
     {
+        import dmangos.protocol.guild : guildRoster, RosterMember;
         import dmangos.world.objects : HighGuid, makeGuid;
 
         const seesOfficerNotes = g.hasRight(ownRank(), GuildRight.viewOfficerNote);
-        ByteWriter w;
-        w.put(cast(uint) g.members.length);
-        w.putCString(g.motd);
-        w.putCString(g.info);
-        w.put(cast(uint) g.ranks.length);
+        uint[] rights;
         foreach (ref r; g.ranks)
-            w.put(r.rights);
+            rights ~= r.rights;
+        RosterMember[] members;
         foreach (ref m; g.members)
         {
             const guid = ids.playerGuid(m.guid);
-            w.put(guid);
             ubyte level = m.level, classId = m.classId;
             uint zone = m.zone;
             bool online;
@@ -210,18 +201,11 @@ mixin template GuildHandlers()
                 classId = remote.entry.classId;
                 zone = remote.entry.zone;
             }
-            w.put(cast(ubyte) online);
-            w.putCString(m.name);
-            w.put(m.rank);
-            w.put(level);
-            w.put(classId);
-            w.put(zone);
-            if (!online)
-                w.put(cast(float)((env.unixTime - m.logoutTime) / 86_400.0));
-            w.putCString(m.publicNote);
-            w.putCString(seesOfficerNotes ? m.officerNote : "");
+            members ~= RosterMember(guid, online, m.name, m.rank, level, classId, zone,
+                online ? 0 : cast(float)((env.unixTime - m.logoutTime) / 86_400.0), m.publicNote,
+                seesOfficerNotes ? m.officerNote : "");
         }
-        return w.data;
+        return guildRoster(g.motd, g.info, rights, members);
     }
 
     // -----------------------------------------------------------------------
@@ -303,16 +287,8 @@ mixin template GuildHandlers()
 
         if (interactableNpc(request.guid, NpcFlag.petitioner) is null)
             return;
-        ByteWriter w;
-        w.put(request.guid);
-        w.put(ubyte(1));
-        w.put(uint(1));
-        w.put(guildCharter);
-        w.put(charterDisplayId);
-        w.put(guildCharterCost);
-        w.put(uint(1));
-        w.put(petitionSignsNeeded);
-        deliver(Opcode.SMSG_PETITION_SHOWLIST, w.data);
+        deliver(imported!"dmangos.protocol.guild".petitionShowList(request.guid, guildCharter, charterDisplayId, guildCharterCost,
+            petitionSignsNeeded));
     }
 
     /// The player buys a charter for a guild of a name not taken, for 10 silver.
@@ -353,21 +329,15 @@ mixin template GuildHandlers()
     }
 
     /// The signatures of a charter, to this player or (an offer) to another.
-    private const(ubyte)[] signaturesPacket(ulong charter, ulong owner, const(uint)[] signers)
+    private imported!"dmangos.protocol.packet".Packet signaturesPacket(ulong charter, ulong owner,
+        const(uint)[] signers)
     {
         import dmangos.world.objects : HighGuid, lowGuid, makeGuid;
 
-        ByteWriter w;
-        w.put(charter);
-        w.put(owner);
-        w.put(lowGuid(charter));
-        w.put(cast(ubyte) signers.length);
+        ulong[] guids;
         foreach (s; signers)
-        {
-            w.put(ids.playerGuid(s));
-            w.put(uint(0));
-        }
-        return w.data;
+            guids ~= ids.playerGuid(s);
+        return imported!"dmangos.protocol.guild".petitionShowSignatures(charter, owner, cast(uint) lowGuid(charter), guids);
     }
 
     @Handles(Opcode.CMSG_PETITION_SHOW_SIGNATURES, WorldState.inWorld)
@@ -378,8 +348,7 @@ mixin template GuildHandlers()
         const p = env.worldDatabase.loadPetition(lowGuid(request.guid));
         if (p.isNull)
             return;
-        deliver(Opcode.SMSG_PETITION_SHOW_SIGNATURES, signaturesPacket(request.guid,
-            ids.playerGuid(p.get.owner), p.get.signers));
+        deliver(signaturesPacket(request.guid, ids.playerGuid(p.get.owner), p.get.signers));
     }
 
     /// What a charter says.
@@ -393,20 +362,8 @@ mixin template GuildHandlers()
         const p = env.worldDatabase.loadPetition(lowGuid(charter));
         if (p.isNull)
             return;
-        ByteWriter w;
-        w.put(lowGuid(charter));
-        w.put(ids.playerGuid(p.get.owner));
-        w.putCString(p.get.name);
-        w.put(ubyte(0));
-        w.put(uint(1));
-        w.put(petitionSignsNeeded);
-        w.put(petitionSignsNeeded);
-        foreach (_; 0 .. 4)
-            w.put(uint(0));
-        w.put(ushort(0));
-        foreach (_; 0 .. 4)
-            w.put(uint(0));
-        deliver(Opcode.SMSG_PETITION_QUERY_RESPONSE, w.data);
+        deliver(imported!"dmangos.protocol.guild".petitionQueryResponse(cast(uint) lowGuid(charter), ids.playerGuid(p.get.owner), p.get.name,
+            petitionSignsNeeded));
     }
 
     /// The player signs a charter: of the owner's faction, in no guild, once an account, nine at most.
@@ -432,16 +389,14 @@ mixin template GuildHandlers()
             return guildResult(GuildCommand.invite, player.data.name, GuildError.alreadyInvitedS);
         if (p.get.signers.length + 1 > petitionSignsNeeded)
             return;
-        ByteWriter w;
-        w.put(charter);
-        w.put(player.guid);
         const already = env.worldDatabase.accountSignedPetition(account.id, lowGuid(charter));
         if (!already)
             env.worldDatabase.signPetition(p.get.owner, lowGuid(charter), player.data.guid, account.id);
-        w.put(already ? petitionSignAlreadySigned : petitionSignOk);
-        deliver(Opcode.SMSG_PETITION_SIGN_RESULTS, w.data);
+        const signed = imported!"dmangos.protocol.guild".petitionSignResults(charter, player.guid,
+            already ? petitionSignAlreadySigned : petitionSignOk);
+        deliver(signed);
         if (auto ownerSession = players.onlinePlayer(owner))
-            ownerSession.deliver(Opcode.SMSG_PETITION_SIGN_RESULTS, w.data);
+            ownerSession.deliver(signed);
     }
 
     /// The player declines to sign a charter: the owner hears of it.
@@ -453,10 +408,8 @@ mixin template GuildHandlers()
         const p = env.worldDatabase.loadPetition(lowGuid(request.guid));
         if (p.isNull)
             return;
-        ByteWriter w;
-        w.put(player.guid);
         if (auto owner = players.onlinePlayer(ids.playerGuid(p.get.owner)))
-            owner.deliver(Opcode.MSG_PETITION_DECLINE, w.data);
+            owner.deliver(imported!"dmangos.protocol.guild".petitionDecline(player.guid));
     }
 
     /// The charter shown to another player, to sign.
@@ -477,7 +430,7 @@ mixin template GuildHandlers()
         const p = env.worldDatabase.loadPetition(lowGuid(charter));
         if (p.isNull || p.get.owner != player.data.guid)
             return;
-        other.deliver(Opcode.SMSG_PETITION_SHOW_SIGNATURES, signaturesPacket(charter, player.guid, p.get.signers));
+        other.deliver(signaturesPacket(charter, player.guid, p.get.signers));
     }
 
     /// The charter turned in: with its nine signatures, the charter becomes the guild.
@@ -488,9 +441,7 @@ mixin template GuildHandlers()
 
         void turnResult(uint result)
         {
-            ByteWriter w;
-            w.put(result);
-            deliver(Opcode.SMSG_TURN_IN_PETITION_RESULTS, w.data);
+            deliver(imported!"dmangos.protocol.guild".turnInPetitionResults(result));
         }
 
         const p = env.worldDatabase.loadPetition(lowGuid(request.guid));
@@ -569,10 +520,7 @@ mixin template GuildHandlers()
             return;
         guildInvited = guild;
         guildInviter = inviter;
-        ByteWriter w;
-        w.putCString(inviterName);
-        w.putCString(guildName);
-        deliver(Opcode.SMSG_GUILD_INVITE, w.data);
+        deliver(imported!"dmangos.protocol.guild".guildInvite(inviterName, guildName));
     }
 
     /// The invited player accepts: in at the lowest rank; everyone hears of it.
@@ -596,13 +544,12 @@ mixin template GuildHandlers()
     {
         if (guildInvited)
         {
-            ByteWriter w;
-            w.putCString(player.data.name);
+            const declined = imported!"dmangos.protocol.guild".guildDecline(player.data.name);
             if (auto inviter = players.onlinePlayer(guildInviter))
-                inviter.deliver(Opcode.SMSG_GUILD_DECLINE, w.data);
+                inviter.deliver(declined);
             else if (auto remote = players.remotePlayer(guildInviter))
                 if (cluster.deliverRemote !is null)
-                    cluster.deliverRemote(remote.node, guildInviter, cast(ushort) Opcode.SMSG_GUILD_DECLINE, w.data);
+                    cluster.deliverRemote(remote.node, guildInviter, cast(ushort) declined.opcode, declined.body_);
         }
         guildInvited = 0;
     }
@@ -818,8 +765,8 @@ mixin template GuildHandlers()
     private void rankListChanged(Guild g)
     {
         env.worldDatabase.saveGuildRanks(g.id, g.ranks);
-        deliver(Opcode.SMSG_GUILD_QUERY_RESPONSE, g.queryResponse());
-        guildBroadcast(g, Opcode.SMSG_GUILD_QUERY_RESPONSE, g.queryResponse());
+        deliver(imported!"dmangos.protocol.guild".guildQueryResponse(g.record));
+        guildBroadcast(g, imported!"dmangos.protocol.guild".guildQueryResponse(g.record));
         guildChanged(g);
     }
 
@@ -872,7 +819,7 @@ mixin template GuildHandlers()
         else
             m.publicNote = note;
         env.worldDatabase.saveGuildMember(g.id, m.guid, m.rank, m.publicNote, m.officerNote);
-        deliver(Opcode.SMSG_GUILD_ROSTER, rosterOf(g));
+        deliver(rosterOf(g));
         guildChanged(g);
     }
 
@@ -896,9 +843,7 @@ mixin template GuildHandlers()
 
         if (interactableNpc(request.guid, NpcFlag.tabardDesigner) is null)
             return;
-        ByteWriter w;
-        w.put(request.guid);
-        deliver(Opcode.MSG_TABARDVENDOR_ACTIVATE, w.data);
+        deliver(imported!"dmangos.protocol.guild".tabardVendorActivate(request.guid));
     }
 
     /// A new guild emblem: the guild master's, at a tabard designer, for 10 gold.
@@ -910,9 +855,7 @@ mixin template GuildHandlers()
         enum uint success = 0, noGuild = 2, notMaster = 3, notEnoughMoney = 4, invalidVendor = 5;
         void emblemResult(uint result)
         {
-            ByteWriter w;
-            w.put(result);
-            deliver(Opcode.MSG_SAVE_GUILD_EMBLEM, w.data);
+            deliver(imported!"dmangos.protocol.guild".saveGuildEmblem(result));
         }
 
         const vendor = reader.read!ulong;
@@ -933,7 +876,7 @@ mixin template GuildHandlers()
         g.emblem = emblem;
         env.worldDatabase.saveGuild(g.record);
         emblemResult(success);
-        deliver(Opcode.SMSG_GUILD_QUERY_RESPONSE, g.queryResponse());
+        deliver(imported!"dmangos.protocol.guild".guildQueryResponse(g.record));
         guildChanged(g);
     }
 
@@ -962,7 +905,7 @@ mixin template GuildHandlers()
         refreshGuildFields();
         if (g is null)
             return;
-        deliver(Opcode.SMSG_GUILD_EVENT, guildEventPacket(GuildEvent.motd, [g.motd]));
+        deliver(imported!"dmangos.protocol.guild".guildEvent(GuildEvent.motd, [g.motd]));
         guildEvent(g, GuildEvent.signedOn, [player.data.name], player.guid);
     }
 

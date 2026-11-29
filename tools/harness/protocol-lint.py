@@ -15,7 +15,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.join(HERE, '..', '..')
 SOURCE = os.path.join(REPO, 'source', 'dmangos')
 RECORD = os.path.join(HERE, 'protocol-uses.txt')
-USE = re.compile(r'\bOpcode\.(?:SMSG|MSG)_\w+|\bByteWriter\b')
+USE = re.compile(r'(?<!@Handles\()\bOpcode\.(?:SMSG|MSG)_\w+|\bByteWriter\b')  # a handler's MSG_ is the client's
 EXEMPT = {'world/opcodes.d'}  # the opcode numbers themselves
 
 
