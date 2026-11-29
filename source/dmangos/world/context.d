@@ -210,7 +210,10 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
 {
     /// How this node reaches the others of its cluster: each hook null when it runs alone (set by world/main.d;
     /// `dmangos.world.clusterhooks`).
-    imported!"dmangos.world.clusterhooks".ClusterHooks cluster;
+    private imported!"dmangos.world.clusterhooks".ClusterHooks cluster_;
+    /// ditto: its getter (a role, `MapWorld`, names it)
+    @property imported!"dmangos.world.clusterhooks".ClusterHooks cluster() { return cluster_; }
+    @property const(imported!"dmangos.world.clusterhooks".ClusterHooks) cluster() const { return cluster_; } /// ditto
 
     // `WorldEnvironment`: what a part runs on (its accessors read the fields below as they are now).
     WorldData worldData() { return data; }
@@ -238,7 +241,10 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
     import dmangos.world.grouprelay : GroupRelay;
 
     /// See `dmangos.world.grouprelay`.
-    GroupRelay groupRelay;
+    private GroupRelay groupRelay_;
+    /// ditto: its getter (a role, `MapWorld`, names it)
+    @property GroupRelay groupRelay() { return groupRelay_; }
+    @property const(GroupRelay) groupRelay() const { return groupRelay_; } /// ditto
 
     import dmangos.world.remotespells : RemoteSpells;
 
@@ -339,7 +345,10 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
      * The cluster services this node hosts and calls (docs/SERVICES.md). Standalone, it hosts them all
      * (`startAllServices`); in a cluster, those whose regions it was granted (`regionsChanged`).
      */
-    ServiceHost services;
+    private ServiceHost services_;
+    /// ditto: its getter (a role, `MapWorld`, names it)
+    @property ServiceHost services() { return services_; }
+    @property const(ServiceHost) services() const { return services_; } /// ditto
     WorldData data;
     ClientData client;
 
@@ -371,7 +380,10 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
     private Character[dstring] onlineByName;
 
     /// Parties and raids, online or not.
-    Groups groups;
+    private Groups groups_;
+    /// ditto: its getter (a role, `MapWorld`, names it)
+    @property Groups groups() { return groups_; }
+    @property const(Groups) groups() const { return groups_; } /// ditto
 
     /// The chat channels (on the coordinator; other nodes send it their players' commands).
 
@@ -734,10 +746,10 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
         LoginDatabase accounts = null, Battlegroup sharedBattles = null)
     in (database !is null && data !is null && client !is null)
     {
-        cluster = new imported!"dmangos.world.clusterhooks".ClusterHooks;
+        cluster_ = new imported!"dmangos.world.clusterhooks".ClusterHooks;
         objectRespawns_ = new ObjectRespawns(this);
         objectScripts_ = new ObjectScripts(this);
-        groupRelay = new GroupRelay(this);
+        groupRelay_ = new GroupRelay(this);
         remoteSpells_ = new RemoteSpells(this);
         migrants = new MigrantKeeper(this);
         loans_ = new CreatureLoans(this);
@@ -762,7 +774,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
         foreach (ref spawn; data.gameObjectSpawns)
             if (spawn.guid > initialGameObjectSpawn)
                 initialGameObjectSpawn = spawn.guid;
-        services = new ServiceHost;
+        services_ = new ServiceHost;
         this.clock = () => MonoTime.currTime;
         {
             import dmangos.world.objects : updateCompression;
@@ -784,7 +796,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
             transportClockSource = &fleet.transportNow;
         }
         this.next = database.highestGuids();
-        this.groups = new Groups(database, this, next.group, config.battlegroup.length ? config.realmId : 0);
+        this.groups_ = new Groups(database, this, next.group, config.battlegroup.length ? config.realmId : 0);
         groupService = new GroupService(this, this, this, groups,
             (ServiceKind kind) => imported!"dmangos.world.servicecheckpoint".RealmServiceCheckpoint(this, kind));
         deadCreatures.respawnAt = database.loadCreatureRespawns();

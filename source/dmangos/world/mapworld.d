@@ -3,9 +3,14 @@
  */
 module dmangos.world.mapworld;
 
+import dmangos.cluster.services : ServiceHost;
 import dmangos.script.registry : ScriptRuntime;
 import dmangos.world.character : PlayerDirectory;
+import dmangos.world.clusterhooks : ClusterHooks;
 import dmangos.world.creature : Creature;
+import dmangos.world.group : Groups;
+import dmangos.world.grouprelay : GroupRelay;
+import dmangos.world.idsource : IdSource;
 import dmangos.world.creaturedeath : DeadCreatures;
 import dmangos.world.creaturelinking : Linking;
 import dmangos.world.creatureloans : CreatureLoans;
@@ -27,8 +32,10 @@ import dmangos.world.worldenvironment : WorldEnvironment;
  * role a map holds instead of the whole world context (docs/ARCHITECTURE.md, "Dependencies"); `WorldContext`
  * implements it.
  */
-interface MapWorld : WorldEnvironment, ScriptWorld, PlayerDirectory
+interface MapWorld : WorldEnvironment, ScriptWorld, PlayerDirectory, IdSource
 {
+    /// Waits for this node's writes to reach its database; false if one was refused or they do not get through soon.
+    bool settleWrites();
     // What happens on a map, told by the map where it happens.
     void objectArrived(Map map, MapObject object); /// `object` came onto `map`.
     void objectLeft(Map map, MapObject object); /// `object` left `map`.
@@ -60,4 +67,8 @@ interface MapWorld : WorldEnvironment, ScriptWorld, PlayerDirectory
     @property ObjectRespawns objectRespawns(); ///
     @property ObjectScripts objectScripts(); ///
     @property RemoteSpells remoteSpells(); ///
+    @property Groups groups(); ///
+    @property GroupRelay groupRelay(); ///
+    @property ServiceHost services(); /// the cluster services this node hosts and calls
+    @property ClusterHooks cluster(); /// how this node reaches the others (null hooks alone)
 }
