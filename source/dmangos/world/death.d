@@ -289,9 +289,7 @@ private:
         const ready = corpse.ghostTime + corpseReclaimDelay(player.data.deathExpireTime, corpse.ghostTime);
         if (now >= ready)
             return;
-        ByteWriter w;
-        w.put(cast(uint)((ready - now) * 1000));
-        deliver(Opcode.SMSG_CORPSE_RECLAIM_DELAY, w.data);
+        deliver(imported!"dmangos.protocol.death".corpseReclaimDelay(cast(uint)((ready - now) * 1000)));
     }
 
     /// The ghost goes to the nearest graveyard of the player's team; where it is if there is none.
@@ -413,12 +411,8 @@ private:
     @Handles(Opcode.MSG_CORPSE_QUERY, WorldState.inWorld)
     void handleCorpseQuery()
     {
-        ByteWriter w;
         if (corpse is null)
-        {
-            w.put(ubyte(0));
-            return deliver(Opcode.MSG_CORPSE_QUERY, w.data);
-        }
+            return deliver(imported!"dmangos.protocol.death".noCorpse());
         int mapId = corpse.map;
         float x = corpse.at.x, y = corpse.at.y, z = corpse.at.z;
         if (corpse.map != player.data.map)
@@ -431,13 +425,7 @@ private:
                     z = context.terrain(entrance.map) is null ? 0 : context.terrain(entrance.map).heightStatic(x, y,
                         1000);
                 }
-        w.put(ubyte(1));
-        w.put(mapId);
-        w.put(x);
-        w.put(y);
-        w.put(z);
-        w.put(corpse.map);
-        deliver(Opcode.MSG_CORPSE_QUERY, w.data);
+        deliver(imported!"dmangos.protocol.death".corpseQuery(mapId, x, y, z, corpse.map));
     }
 
     /**
@@ -550,13 +538,7 @@ private:
         resurrectAt = at;
         resurrectHealth = health;
         resurrectMana = mana;
-        ByteWriter w;
-        w.put(caster);
-        w.put(cast(uint)(casterName.length + 1)); // the name's length with its end: a player's is not sent, a creature's is
-        w.putCString(casterName);
-        w.put(ubyte(0)); // not a spirit healer
-        w.put(ubyte(waitForTimer ? 1 : 0));
-        deliver(Opcode.SMSG_RESURRECT_REQUEST, w.data);
+        deliver(imported!"dmangos.protocol.death".resurrectRequest(caster, casterName, waitForTimer));
     }
 
     /**
@@ -704,9 +686,7 @@ private:
         }
         if (corpse is null)
             return;
-        ByteWriter w;
-        w.put(ubyte(repop));
-        deliver(Opcode.SMSG_PLAYER_SKINNED, w.data);
+        deliver(imported!"dmangos.protocol.death".playerSkinned(repop));
         auto bones = spawnCorpseBones();
         if (bones is null || looter.map is null)
             return;

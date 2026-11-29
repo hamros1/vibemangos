@@ -26,11 +26,11 @@ world/creatureloans.d 2
 world/creaturescripting.d 3
 world/crowdcontrol.d 1
 world/dbscripts.d 12
-world/death.d 11
+world/death.d 2
 world/dungeons.d 6
 world/effecthandlers.d 6
 world/enchanting.d 3
-world/environment.d 11
+world/environment.d 5
 world/eventai.d 2
 world/exploration.d 4
 world/gameobject.d 4
@@ -82,7 +82,6 @@ world/spellscripting.d 5
 world/spline.d 4
 world/talenthandlers.d 5
 world/taxihandlers.d 10
-world/teleport.d 18
 world/tradehandlers.d 5
 world/warsong.d 1
 world/weather.d 4

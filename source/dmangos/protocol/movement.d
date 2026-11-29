@@ -110,6 +110,25 @@ Packet speedSet(MoveType type, ulong guid, const MovementInfo movement, float sp
     return Packet(speedOpcodes[type][2], w.data);
 }
 
+/// `MSG_MOVE_TELEPORT_ACK`: player `guid`'s near teleport, its `counter`th order, to where `movement` stands.
+Packet teleportAck(ulong guid, uint counter, const MovementInfo movement)
+{
+    ByteWriter w;
+    w.putPackedGuid(guid);
+    w.put(counter);
+    movement.write(w);
+    return Packet(Opcode.MSG_MOVE_TELEPORT_ACK, w.data);
+}
+
+/// `MSG_MOVE_TELEPORT`: what others see of player `guid`'s near teleport.
+Packet teleportSeen(ulong guid, const MovementInfo movement)
+{
+    ByteWriter w;
+    w.putPackedGuid(guid);
+    movement.write(w);
+    return Packet(Opcode.MSG_MOVE_TELEPORT, w.data);
+}
+
 /// `SMSG_CLIENT_CONTROL_UPDATE`: the client moves `guid` (`enabled`), or no longer.
 Packet clientControlUpdate(ulong guid, bool enabled)
 {

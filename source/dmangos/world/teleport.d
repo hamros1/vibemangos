@@ -48,7 +48,7 @@ mixin template TeleportHandlers()
     import std.algorithm.comparison : among;
     import std.format : format;
     import dmangos.auth.accounts : AccountLevel;
-    import dmangos.bytes : ByteWriter;
+    import dmangos.protocol.teleport : transferAborted, transferPendingByShip;
     import dmangos.log;
     import dmangos.world.clientdata : MapEntry;
     import dmangos.world.group : GroupUpdate;
@@ -149,8 +149,8 @@ private:
             const host = dungeons.dungeonHost(mapId);
             if (host == 0 || context.playerRelay is null || !env.canWrite() || transferring)
             {
-                enum ubyte transferAbortNotFound = 0x02; // nobody hosts it this moment (its node is changing)
-                deliver(Opcode.SMSG_TRANSFER_ABORTED, [transferAbortNotFound]);
+                // nobody hosts it this moment (its node is changing)
+                deliver(transferAborted(TransferAbortReason.TRANSFER_ABORT_NOT_FOUND));
                 return false;
             }
             ArrivalAction action;
@@ -158,12 +158,12 @@ private:
             action.teleportTo = destination;
             action.teleportInstance = toInstance;
             action.requiresLiveBattleground = requiresLiveBattleground;
-            enum ubyte transferAbortNotFound = 0x02;
             if (dungeons.askDungeonEntry is null)
             {
                 if (migrateTo(host, action))
                     return true;
-                deliver(Opcode.SMSG_TRANSFER_ABORTED, [transferAbortNotFound]); // the database holds the move up
+                // the database holds the move up
+                deliver(transferAborted(TransferAbortReason.TRANSFER_ABORT_NOT_FOUND));
                 return false;
             }
             // The host decides (a lockout, a full copy): asked first, the player only moves to go in.
@@ -178,11 +178,11 @@ private:
                         || teleporting != Teleport.none)
                         return;
                     if (abort)
-                        return deliver(Opcode.SMSG_TRANSFER_ABORTED, [abort]);
+                        return deliver(transferAborted(cast(TransferAbortReason) abort));
                     info!"%s: '%s' goes into map %s, which node %s hosts: moving there"(remoteAddress,
                         player.data.name, mapId, host);
                     if (!migrateTo(host, action))
-                        deliver(Opcode.SMSG_TRANSFER_ABORTED, [transferAbortNotFound]);
+                        deliver(transferAborted(TransferAbortReason.TRANSFER_ABORT_NOT_FOUND));
                 });
             return true;
         }
@@ -192,8 +192,7 @@ private:
             || (requiresLiveBattleground && battlegrounds.find(toInstance) is null))
         {
             refusedBattlegroundEntry(toInstance);
-            enum ubyte transferAbortNotFound = 0x02;
-            deliver(Opcode.SMSG_TRANSFER_ABORTED, [transferAbortNotFound]);
+            deliver(transferAborted(TransferAbortReason.TRANSFER_ABORT_NOT_FOUND));
             return false;
         }
 
@@ -216,8 +215,8 @@ private:
                     mapId, owner);
                 if (migrateTo(owner, action))
                     return true;
-                enum ubyte transferAbortNotFound = 0x02;
-                deliver(Opcode.SMSG_TRANSFER_ABORTED, [transferAbortNotFound]); // the database holds the move up
+                // the database holds the move up
+                deliver(transferAborted(TransferAbortReason.TRANSFER_ABORT_NOT_FOUND));
                 return false;
             }
         }
@@ -225,8 +224,7 @@ private:
         // A raid's lockout: bound to another copy than the group's, it does not go in.
         if (player.data.map != mapId && toInstance == uint.max && dungeons.lockedOutOfGroupRaid(player.guid, mapId))
         {
-            enum ubyte transferAbortNotFound = 0x02;
-            deliver(Opcode.SMSG_TRANSFER_ABORTED, [transferAbortNotFound]);
+            deliver(transferAborted(TransferAbortReason.TRANSFER_ABORT_NOT_FOUND));
             return false;
         }
 
@@ -243,13 +241,12 @@ private:
                 if (auto there = maps.existingMap(mapId, known))
                     if (there.population >= *most)
                     {
-                        enum ubyte transferAbortMaxPlayers = 0x01;
-                        deliver(Opcode.SMSG_TRANSFER_ABORTED, [transferAbortMaxPlayers]);
+                        deliver(transferAborted(TransferAbortReason.TRANSFER_ABORT_MAX_PLAYERS));
                         return false;
                     }
         bool tooManyCopies()
         {
-            deliver(Opcode.SMSG_TRANSFER_ABORTED, [cast(ubyte) TransferAbortReason.TRANSFER_ABORT_TOO_MANY_INSTANCES]);
+            deliver(transferAborted(TransferAbortReason.TRANSFER_ABORT_TOO_MANY_INSTANCES));
             return false;
         }
         bool admit(uint copy)
@@ -273,19 +270,12 @@ private:
         {
             teleporting = Teleport.near;
             player.movement.position = destination;
-            ByteWriter ack;
-            ack.putPackedGuid(player.guid);
-            ack.put(moveOrderCounter++);
             MovementInfo order = player.movement;
             order.time = serverTime();
-            order.write(ack);
-            deliver(Opcode.MSG_MOVE_TELEPORT_ACK, ack.data);
+            deliver(imported!"dmangos.protocol.movement".teleportAck(player.guid, moveOrderCounter++, order));
 
             // The others see the jump; then visibility at the new place.
-            ByteWriter seen;
-            seen.putPackedGuid(player.guid);
-            order.write(seen);
-            map.sendToWatchers(this, Opcode.MSG_MOVE_TELEPORT, seen.data);
+            map.sendToWatchers(this, imported!"dmangos.protocol.movement".teleportSeen(player.guid, order));
             map.relocated(this);
             // The pet comes along.
             if (ownPet !is null && ownPet.alive)
@@ -307,11 +297,7 @@ private:
             if (ridingShip)
             {
                 // The loading screen of a crossing: the ship and the map it leaves.
-                ByteWriter pending;
-                pending.put(mapId);
-                pending.put(ridingShipEntry);
-                pending.put(player.data.map);
-                deliver(Opcode.SMSG_TRANSFER_PENDING, pending.data);
+                deliver(transferPendingByShip(mapId, ridingShipEntry, player.data.map));
             }
             else
                 send(ServerTransferPending(mapId));
@@ -461,11 +447,9 @@ private:
     /// `SMSG_RAID_INSTANCE_MESSAGE`: 4 welcome (more than an hour left), 1 hours, 2 minutes, 3 minutes: leave.
     private void sendRaidMessage(long left)
     {
-        ByteWriter w;
-        w.put(uint(left > 3600 ? 4 : left > 900 ? 1 : left > 300 ? 2 : 3));
-        w.put(player.data.map);
-        w.put(cast(uint)(left > 0 ? left : 0));
-        deliver(Opcode.SMSG_RAID_INSTANCE_MESSAGE, w.data);
+        const kind = left > 3600 ? 4 : left > 900 ? 1 : left > 300 ? 2 : 3;
+        deliver(imported!"dmangos.protocol.instance".raidInstanceMessage(kind, player.data.map,
+            cast(uint)(left > 0 ? left : 0)));
     }
 
     /// In a raid copy: welcomed with the time to its reset as it arrives.
