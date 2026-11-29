@@ -361,3 +361,23 @@ Packet cooldownEvent(uint spell, ulong guid)
     w.put(guid);
     return Packet(Opcode.SMSG_COOLDOWN_EVENT, w.data);
 }
+
+/// `SMSG_UPDATE_AURA_DURATION`: the aura in `slot` lasts `ms` more.
+Packet updateAuraDuration(ubyte slot, uint ms)
+{
+    ByteWriter w;
+    w.put(slot);
+    w.put(ms);
+    return Packet(Opcode.SMSG_UPDATE_AURA_DURATION, w.data);
+}
+
+/// `SMSG_SET_FLAT_SPELL_MODIFIER` (`flat`), `SMSG_SET_PCT_SPELL_MODIFIER`: the talents' modifier `op` of the spells of
+/// family bit `bit` is `value` now.
+Packet spellModifier(bool flat, ubyte bit, ubyte op, int value)
+{
+    ByteWriter w;
+    w.put(bit);
+    w.put(op);
+    w.put(value);
+    return Packet(flat ? Opcode.SMSG_SET_FLAT_SPELL_MODIFIER : Opcode.SMSG_SET_PCT_SPELL_MODIFIER, w.data);
+}

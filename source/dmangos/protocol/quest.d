@@ -293,3 +293,12 @@ Packet questUpdateAddItem(uint item, uint added)
     w.put(added);
     return Packet(Opcode.SMSG_QUESTUPDATE_ADD_ITEM, w.data);
 }
+
+/// `MSG_QUEST_PUSH_RESULT`: how `who` took a quest shared with it (`result`).
+Packet questPushResult(ulong who, ubyte result)
+{
+    ByteWriter w;
+    w.put(who);
+    w.put(result);
+    return Packet(Opcode.MSG_QUEST_PUSH_RESULT, w.data);
+}

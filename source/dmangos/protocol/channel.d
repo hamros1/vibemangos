@@ -8,7 +8,7 @@ import std.bitmanip : nativeToBigEndian, nativeToLittleEndian;
 import std.exception : enforce;
 
 import dmangos.bytes;
-import dmangos.protocol.packet : ServerPacket;
+import dmangos.protocol.packet : Packet, ServerPacket;
 import dmangos.serialization;
 import dmangos.world.crypt : HeaderCrypt, serverHeaderLength;
 import dmangos.world.opcodes;
@@ -37,4 +37,45 @@ struct ClientChannelTarget
 {
     @CString string channel;
     @CString string target;
+}
+
+/**
+ * `SMSG_CHANNEL_NOTIFY`: the code, the channel's name, then each extra value: a guid (`ulong`), a name (`string`),
+ * or a number.
+ */
+Packet channelNotify(Args...)(imported!"dmangos.world.channel".ChatNotify type, string channel, Args extra)
+{
+    ByteWriter w;
+    w.put(cast(ubyte) type);
+    w.putCString(channel);
+    foreach (value; extra)
+    {
+        static if (is(typeof(value) : string))
+            w.putCString(value);
+        else
+            w.put(value);
+    }
+    return Packet(Opcode.SMSG_CHANNEL_NOTIFY, w.data);
+}
+
+/// A member as `channelList` lists it.
+struct ChannelListed
+{
+    ulong guid;
+    ubyte flags;
+}
+
+/// `SMSG_CHANNEL_LIST`: the channel `name` (its `flags`) and its members.
+Packet channelList(string name, ubyte flags, const(ChannelListed)[] members)
+{
+    ByteWriter w;
+    w.putCString(name);
+    w.put(flags);
+    w.put(cast(uint) members.length);
+    foreach (m; members)
+    {
+        w.put(m.guid);
+        w.put(m.flags);
+    }
+    return Packet(Opcode.SMSG_CHANNEL_LIST, w.data);
 }
