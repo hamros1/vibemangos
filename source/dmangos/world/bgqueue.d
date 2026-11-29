@@ -95,43 +95,6 @@ bool levelAllowed(const ref BattlegroundTemplate t, uint level) pure nothrow @no
     return level >= t.minLevel && level <= t.maxLevel;
 }
 
-/**
- * The `SMSG_BATTLEFIELD_STATUS` body: queue slot `slot`'s state. `time1` and `time2`:
- * waiting, the average wait and the time waited; invited, the time left to accept; in a copy, the time
- * left before it sends everyone out (0 while running) and the time since it was made.
- */
-const(ubyte)[] battlefieldStatus(uint slot, BattlegroundType type, uint clientInstance, BattlegroundStatus status,
-    uint time1 = 0, uint time2 = 0)
-{
-    ByteWriter w;
-    w.put(slot);
-    if (status == BattlegroundStatus.none || type == BattlegroundType.none)
-    {
-        w.put(uint(0));
-        return w.data;
-    }
-    w.put(battlegroundMaps[type]);
-    w.put(ubyte(0));
-    w.put(clientInstance);
-    w.put(cast(uint) status);
-    final switch (status)
-    {
-    case BattlegroundStatus.waitQueue:
-        w.put(time1);
-        w.put(time2);
-        break;
-    case BattlegroundStatus.waitJoin:
-        w.put(time1);
-        break;
-    case BattlegroundStatus.inProgress:
-        w.put(time1);
-        w.put(time2);
-        break;
-    case BattlegroundStatus.none, BattlegroundStatus.waitLeave:
-        break;
-    }
-    return w.data;
-}
 
 /// See the module documentation.
 final class BattlegroundQueue
@@ -427,7 +390,7 @@ final class BattlegroundQueue
         g.joined = clock();
         waiting[type][g.bracket][team] ~= g;
         tickets[guid][slot] = Ticket(type, Stage.queued, 0, g);
-        send(guid, battlefieldStatus(slot, type, 0, BattlegroundStatus.waitQueue, averageWait(type, team, g.bracket), 0));
+        send(guid, imported!"dmangos.protocol.battleground".battlefieldStatus(slot, type, 0, BattlegroundStatus.waitQueue, averageWait(type, team, g.bracket), 0));
         update(type, g.bracket);
     }
 
@@ -480,10 +443,8 @@ final class BattlegroundQueue
                 if (s.type == BattlegroundType.none && slot < 0)
                     slot = cast(int) j;
             tickets[p][slot] = Ticket(type, Stage.queued, 0, g);
-            send(p, battlefieldStatus(slot, type, 0, BattlegroundStatus.waitQueue, averageWait(type, team, g.bracket), 0));
-            ByteWriter joined;
-            joined.put(cast(int) battlegroundMaps[type]);
-            send(p, joined.data, Opcode.SMSG_GROUP_JOINED_BATTLEGROUND);
+            send(p, imported!"dmangos.protocol.battleground".battlefieldStatus(slot, type, 0, BattlegroundStatus.waitQueue, averageWait(type, team, g.bracket), 0));
+            send(p, imported!"dmangos.protocol.battleground".groupJoinedBattleground(cast(int) battlegroundMaps[type]));
         }
         update(type, g.bracket);
         return JoinError.ok;
@@ -535,7 +496,7 @@ final class BattlegroundQueue
         const team = ticket.group.team;
         removeFromGroup(guid, ticket.group);
         *ticket = Ticket(type, Stage.inside, copy.instance, null, team);
-        send(guid, battlefieldStatus(slot, type, copy.clientId, BattlegroundStatus.inProgress, 0,
+        send(guid, imported!"dmangos.protocol.battleground".battlefieldStatus(slot, type, copy.clientId, BattlegroundStatus.inProgress, 0,
             sinceMs(copy.made)));
         return Entry(true, copy.instance, team, type, copy.mapEpoch || copy.status >= BattlegroundStatus.inProgress);
     }
@@ -549,7 +510,7 @@ final class BattlegroundQueue
         // for another slot. Clear stale slots before announcing the active match.
         foreach (uint i; 0 .. queueSlots)
             if (mine is null || (*mine)[i].type == BattlegroundType.none)
-                send(guid, battlefieldStatus(i, BattlegroundType.none, 0, BattlegroundStatus.none));
+                send(guid, imported!"dmangos.protocol.battleground".battlefieldStatus(i, BattlegroundType.none, 0, BattlegroundStatus.none));
         if (mine is null)
             return;
         const now = clock();
@@ -560,12 +521,12 @@ final class BattlegroundQueue
             final switch (t.stage)
             {
             case Stage.queued:
-                send(guid, battlefieldStatus(cast(uint) i, t.type, 0, BattlegroundStatus.waitQueue,
+                send(guid, imported!"dmangos.protocol.battleground".battlefieldStatus(cast(uint) i, t.type, 0, BattlegroundStatus.waitQueue,
                     averageWait(t.type, t.group.team, t.group.bracket), sinceMs(t.group.joined)));
                 break;
             case Stage.invited:
                 const left = t.group.inviteEnds > now ? (t.group.inviteEnds - now).total!"msecs" : 0;
-                send(guid, battlefieldStatus(cast(uint) i, t.type, clientIdOf(t.instance),
+                send(guid, imported!"dmangos.protocol.battleground".battlefieldStatus(cast(uint) i, t.type, clientIdOf(t.instance),
                     BattlegroundStatus.waitJoin, cast(uint) left));
                 break;
             case Stage.inside:
@@ -578,7 +539,7 @@ final class BattlegroundQueue
     private void sendMatchStatus(ulong guid, uint slot, const ref Ticket ticket)
     {
         if (auto copy = ticket.instance in running)
-            send(guid, battlefieldStatus(slot, ticket.type, copy.clientId, BattlegroundStatus.inProgress,
+            send(guid, imported!"dmangos.protocol.battleground".battlefieldStatus(slot, ticket.type, copy.clientId, BattlegroundStatus.inProgress,
                 0, sinceMs(copy.made)));
     }
 
@@ -617,14 +578,7 @@ final class BattlegroundQueue
         import std.algorithm.sorting : sort;
 
         ids.sort();
-        ByteWriter w;
-        w.put(battlemaster);
-        w.put(battlegroundMaps[type]);
-        w.put(ubyte(0));
-        w.put(cast(uint) ids.length);
-        foreach (id; ids)
-            w.put(id);
-        send(guid, w.data, Opcode.SMSG_BATTLEFIELD_LIST);
+        send(guid, imported!"dmangos.protocol.battleground".battlefieldList(battlemaster, type, ids));
     }
 
     /**
@@ -640,7 +594,7 @@ final class BattlegroundQueue
                 {
                     if (copy !is null && team < 2 && copy.invited[team])
                         --copy.invited[team];
-                    send(guid, battlefieldStatus(cast(uint) i, t.type, 0, BattlegroundStatus.none));
+                    send(guid, imported!"dmangos.protocol.battleground".battlefieldStatus(cast(uint) i, t.type, 0, BattlegroundStatus.none));
                     t = Ticket.init;
                 }
         forgetIfIdle(guid);
@@ -754,7 +708,7 @@ final class BattlegroundQueue
                             {
                                 const slot = slotOf(p, g.type);
                                 if (slot >= 0)
-                                    send(p, battlefieldStatus(slot, g.type, clientIdOf(g.invitedTo),
+                                    send(p, imported!"dmangos.protocol.battleground".battlefieldStatus(slot, g.type, clientIdOf(g.invitedTo),
                                         BattlegroundStatus.waitJoin, cast(uint)(inviteTime - remindAfter).total!"msecs"));
                             }
                         }
@@ -804,10 +758,10 @@ private:
                     update(cast(BattlegroundType) type, cast(ubyte) bracket);
     }
 
-    void send(ulong guid, const(ubyte)[] body_, Opcode opcode = Opcode.SMSG_BATTLEFIELD_STATUS)
+    void send(ulong guid, const imported!"dmangos.protocol.packet".Packet packet)
     {
         if (deliver !is null)
-            deliver(guid, nodes.get(guid, 0), opcode, body_);
+            deliver(guid, nodes.get(guid, 0), packet.opcode, packet.body_);
     }
 
     int slotOf(ulong guid, BattlegroundType type) const
@@ -860,7 +814,7 @@ private:
         *ticket = Ticket.init;
         if (tell)
         {
-            send(guid, battlefieldStatus(slot, type, 0, BattlegroundStatus.none));
+            send(guid, imported!"dmangos.protocol.battleground".battlefieldStatus(slot, type, 0, BattlegroundStatus.none));
             // Declining or dropping another queue also clears the active scoreboard at the client.
             foreach (i, const ref t; tickets[guid])
                 if (t.type != BattlegroundType.none && t.stage == Stage.inside)
@@ -917,7 +871,7 @@ private:
                 continue;
             tickets[p][slot].stage = Stage.invited;
             tickets[p][slot].instance = copy.instance;
-            send(p, battlefieldStatus(slot, g.type, copy.clientId, BattlegroundStatus.waitJoin,
+            send(p, imported!"dmangos.protocol.battleground".battlefieldStatus(slot, g.type, copy.clientId, BattlegroundStatus.waitJoin,
                 cast(uint) inviteTime.total!"msecs"));
         }
     }

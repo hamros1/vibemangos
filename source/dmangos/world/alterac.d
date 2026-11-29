@@ -902,7 +902,7 @@ unittest
     {
         import dmangos.bytes : ByteReader;
 
-        auto r = ByteReader(copy.scoreboard());
+        auto r = ByteReader(copy.scoreboard().body_);
         assert(r.read!ubyte == 1 && r.read!ubyte == winnerAlliance && r.read!uint == 2);
         foreach (i; 0 .. 2)
         {

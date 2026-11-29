@@ -240,32 +240,21 @@ final class WarsongRules : BattlegroundRules
     }
 
     /// The side's players, and the carrier of its own flag (the enemy who holds it).
-    override const(ubyte)[] playerPositions(Battleground copy, ubyte team)
+    override imported!"dmangos.protocol.battleground".PlayerPositions playerPositions(Battleground copy, ubyte team)
     {
-        ByteWriter w;
-        ByteWriter list;
-        uint count;
+        import dmangos.protocol.battleground : PositionMark;
+
+        typeof(return) shown;
         foreach (guid, ref m; copy.members)
             if (m.team == team)
                 if (auto who = copy.onlinePlayerOf(guid))
-                {
-                    list.put(guid);
-                    list.put(who.character.position.x);
-                    list.put(who.character.position.y);
-                    ++count;
-                }
-        w.put(count);
-        w.putBytes(list.data);
+                    shown.team ~= PositionMark(guid, who.character.position.x, who.character.position.y);
         const holder = carrier[team];
         auto held = holder ? copy.onlinePlayerOf(holder) : null;
-        w.put(ubyte(held !is null));
+        shown.hasCarrier = held !is null;
         if (held !is null)
-        {
-            w.put(holder);
-            w.put(held.character.position.x);
-            w.put(held.character.position.y);
-        }
-        return w.data.dup;
+            shown.carrier = PositionMark(holder, held.character.position.x, held.character.position.y);
+        return shown;
     }
 
 private:
