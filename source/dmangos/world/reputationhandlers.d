@@ -11,6 +11,8 @@
  */
 module dmangos.world.reputationhandlers;
 
+import dmangos.protocol.reputation : ClientFactionFlag;
+
 /// See the module documentation.
 final class Reputations
 {
@@ -267,18 +269,16 @@ final class Reputations
 package:
     /// The player sets or clears war with a faction.
     @Handles(Opcode.CMSG_SET_FACTION_ATWAR, WorldState.inWorld)
-    void handleSetFactionAtWar(ref ByteReader reader)
+    void handleSetFactionAtWar(const ClientFactionFlag request)
     {
-        const id = reader.read!uint, flag = reader.read!ubyte;
-        me.player.reputation.setAtWarById(id, flag != 0);
+        me.player.reputation.setAtWarById(request.id, request.flag != 0);
     }
 
     /// The player moves a faction to or from the inactive list.
     @Handles(Opcode.CMSG_SET_FACTION_INACTIVE, WorldState.inWorld)
-    void handleSetFactionInactive(ref ByteReader reader)
+    void handleSetFactionInactive(const ClientFactionFlag request)
     {
-        const id = reader.read!uint, flag = reader.read!ubyte;
-        me.player.reputation.setInactive(id, flag != 0);
+        me.player.reputation.setInactive(request.id, request.flag != 0);
     }
 
     /// Reactions forced by auras (`SPELL_AURA_FORCE_REACTION`: disguises), by faction (`ReputationMgr::m_forcedReactions`).

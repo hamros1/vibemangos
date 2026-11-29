@@ -17,6 +17,7 @@
  */
 module dmangos.world.aurahandlers;
 
+
 import dmangos.world.spellids;
 
 /// See the module documentation.
@@ -46,6 +47,7 @@ enum ProcFlag : uint
 
 mixin template AuraHandlers()
 {
+    import dmangos.protocol.spell : ClientCancelAura;
     import dmangos.protocol.combat : damageShieldLog;
     import dmangos.world.spellids;
     import core.time : Duration;
@@ -1074,10 +1076,9 @@ private:
 
     /// A positive aura the player clicks off.
     @Handles(Opcode.CMSG_CANCEL_AURA, WorldState.inWorld)
-    void handleCancelAura(ref ByteReader reader)
+    void handleCancelAura(const ClientCancelAura request)
     {
-        const spell = reader.read!uint;
-        if (auto aura = player.auras.find(spell))
+        if (auto aura = player.auras.find(request.spell))
             if (aura.positive && !(aura.spell.attributes & spellAttrNoAuraCancel))
             {
                 import dmangos.world.classspells : ofFamily, SpellFamily;

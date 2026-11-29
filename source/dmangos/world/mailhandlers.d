@@ -14,6 +14,8 @@
  */
 module dmangos.world.mailhandlers;
 
+import dmangos.protocol.mail : ClientItemTextQuery, ClientMailAction;
+
 import dmangos.world.money : Copper;
 
 /// What a mail result answers (`SMSG_SEND_MAIL_RESULT`).
@@ -227,15 +229,14 @@ package:
 
     /// The player takes a letter's money.
     @Handles(Opcode.CMSG_MAIL_TAKE_MONEY, WorldState.inWorld)
-    void handleMailTakeMoney(ref ByteReader reader)
+    void handleMailTakeMoney(const ClientMailAction request)
     {
-        const mailbox = reader.read!ulong, id = reader.read!uint;
-        if (!nearMailbox(mailbox))
+        if (!nearMailbox(request.mailbox))
             return;
-        auto mail = deliveredMail(id);
+        auto mail = deliveredMail(request.id);
         if (mail is null)
-            return sendMailResult(id, MailAction.moneyTaken, MailError.internalError);
-        sendMailResult(id, MailAction.moneyTaken, MailError.ok);
+            return sendMailResult(request.id, MailAction.moneyTaken, MailError.internalError);
+        sendMailResult(request.id, MailAction.moneyTaken, MailError.ok);
         me.player.receive(Copper(mail.money));
         mail.money = 0;
         env.worldDatabase.updateMail(*mail);
@@ -244,26 +245,25 @@ package:
 
     /// The player takes a letter's item: into the bags; cash on delivery paid, and mailed to the sender.
     @Handles(Opcode.CMSG_MAIL_TAKE_ITEM, WorldState.inWorld)
-    void handleMailTakeItem(ref ByteReader reader)
+    void handleMailTakeItem(const ClientMailAction request)
     {
-        const mailbox = reader.read!ulong, id = reader.read!uint;
-        if (!nearMailbox(mailbox))
+        if (!nearMailbox(request.mailbox))
             return;
-        auto mail = deliveredMail(id);
+        auto mail = deliveredMail(request.id);
         if (mail is null || mail.itemGuid == 0)
-            return sendMailResult(id, MailAction.itemTaken, MailError.internalError);
+            return sendMailResult(request.id, MailAction.itemTaken, MailError.internalError);
         if (!me.player.canAfford(Copper(mail.cod)))
-            return sendMailResult(id, MailAction.itemTaken, MailError.notEnoughMoney);
+            return sendMailResult(request.id, MailAction.itemTaken, MailError.notEnoughMoney);
         const record = env.worldDatabase.looseItem(mail.itemGuid);
         const proto = record.isNull ? null : record.get.entry in env.worldData.items;
         if (proto is null)
-            return sendMailResult(id, MailAction.itemTaken, MailError.internalError);
+            return sendMailResult(request.id, MailAction.itemTaken, MailError.internalError);
         auto item = Item.load(record.get, proto, me.player.guid);
         ItemPosCount[] dest;
         ubyte bagSlot;
         const result = me.player.inventory.canStore(nullBag, nullSlot, dest, item, false, bagSlot);
         if (result != InventoryResult.ok)
-            return sendMailResult(id, MailAction.itemTaken, MailError.equipError, result);
+            return sendMailResult(request.id, MailAction.itemTaken, MailError.equipError, result);
         if (mail.cod)
         {
             MailRecord payment;
@@ -282,17 +282,16 @@ package:
         mail.itemEntry = 0;
         env.worldDatabase.updateMail(*mail);
         me.flushInventory(true);
-        sendMailResult(id, MailAction.itemTaken, MailError.ok, 0, entry, count);
+        sendMailResult(request.id, MailAction.itemTaken, MailError.ok, 0, entry, count);
     }
 
     /// The player read a letter.
     @Handles(Opcode.CMSG_MAIL_MARK_AS_READ, WorldState.inWorld)
-    void handleMailMarkAsRead(ref ByteReader reader)
+    void handleMailMarkAsRead(const ClientMailAction request)
     {
-        const mailbox = reader.read!ulong, id = reader.read!uint;
-        if (!nearMailbox(mailbox))
+        if (!nearMailbox(request.mailbox))
             return;
-        if (auto mail = deliveredMail(id))
+        if (auto mail = deliveredMail(request.id))
         {
             // "if you read the mail, it'll only last for 3 days" (WoWWiki "Mail", 2006-11; docs/FORMULAS.md "Mail").
             enum long readLasts = 3 * 24 * 60 * 60;
@@ -305,31 +304,29 @@ package:
 
     /// The player deletes a letter: not one with cash on delivery.
     @Handles(Opcode.CMSG_MAIL_DELETE, WorldState.inWorld)
-    void handleMailDelete(ref ByteReader reader)
+    void handleMailDelete(const ClientMailAction request)
     {
-        const mailbox = reader.read!ulong, id = reader.read!uint;
-        if (!nearMailbox(mailbox))
+        if (!nearMailbox(request.mailbox))
             return;
-        if (auto mail = deliveredMail(id))
+        if (auto mail = deliveredMail(request.id))
         {
             if (mail.cod)
-                return sendMailResult(id, MailAction.deleted, MailError.internalError);
-            env.worldDatabase.deleteMail(id);
+                return sendMailResult(request.id, MailAction.deleted, MailError.internalError);
+            env.worldDatabase.deleteMail(request.id);
         }
-        sendMailResult(id, MailAction.deleted, MailError.ok);
+        sendMailResult(request.id, MailAction.deleted, MailError.ok);
     }
 
     /// The player returns a letter: back to its sender with what is still in it.
     @Handles(Opcode.CMSG_MAIL_RETURN_TO_SENDER, WorldState.inWorld)
-    void handleMailReturnToSender(ref ByteReader reader)
+    void handleMailReturnToSender(const ClientMailAction request)
     {
-        const mailbox = reader.read!ulong, id = reader.read!uint;
-        if (!nearMailbox(mailbox))
+        if (!nearMailbox(request.mailbox))
             return;
-        auto mail = deliveredMail(id);
+        auto mail = deliveredMail(request.id);
         if (mail is null)
-            return sendMailResult(id, MailAction.returnedToSender, MailError.internalError);
-        env.worldDatabase.deleteMail(id);
+            return sendMailResult(request.id, MailAction.returnedToSender, MailError.internalError);
+        env.worldDatabase.deleteMail(request.id);
         if (mail.messageType == 0 && mail.sender)
         {
             MailRecord back;
@@ -346,23 +343,22 @@ package:
                     env.worldDatabase.saveLooseItem(item.get, back.receiver);
             postMail(back, 0); // "Return mail arrives immediately" (WoWWiki "Mail", 2006-11)
         }
-        sendMailResult(id, MailAction.returnedToSender, MailError.ok);
+        sendMailResult(request.id, MailAction.returnedToSender, MailError.ok);
     }
 
     /// The player makes a letter's body an item: the body copied as a Plain Letter.
     @Handles(Opcode.CMSG_MAIL_CREATE_TEXT_ITEM, WorldState.inWorld)
-    void handleMailCreateTextItem(ref ByteReader reader)
+    void handleMailCreateTextItem(const ClientMailAction request)
     {
-        const mailbox = reader.read!ulong, id = reader.read!uint;
-        if (!nearMailbox(mailbox))
+        if (!nearMailbox(request.mailbox))
             return;
-        auto mail = deliveredMail(id);
+        auto mail = deliveredMail(request.id);
         if (mail is null || mail.itemTextId == 0)
-            return sendMailResult(id, MailAction.madePermanent, MailError.internalError);
+            return sendMailResult(request.id, MailAction.madePermanent, MailError.internalError);
         ItemPosCount[] dest;
         const result = me.player.inventory.canStoreNew(nullBag, nullSlot, dest, mailBodyItem, 1);
         if (result != InventoryResult.ok)
-            return sendMailResult(id, MailAction.madePermanent, MailError.equipError, result);
+            return sendMailResult(request.id, MailAction.madePermanent, MailError.equipError, result);
         if (auto letter = me.player.inventory.storeNew(dest, mailBodyItem))
         {
             letter.values.set!ITEM_FIELD_ITEM_TEXT_ID(mail.itemTextId);
@@ -371,15 +367,15 @@ package:
         mail.checked |= mailCopied;
         env.worldDatabase.updateMail(*mail);
         me.flushInventory();
-        sendMailResult(id, MailAction.madePermanent, MailError.ok);
+        sendMailResult(request.id, MailAction.madePermanent, MailError.ok);
     }
 
     /// The client asks for an item text: a body (of a letter, or of a Plain Letter).
     @Handles(Opcode.CMSG_ITEM_TEXT_QUERY, WorldState.inWorld)
-    void handleItemTextQuery(ref ByteReader reader)
+    void handleItemTextQuery(const ClientItemTextQuery request)
     {
-        const textId = reader.read!uint;
-        me.deliver(imported!"dmangos.protocol.mail".itemTextQueryResponse(textId, env.worldDatabase.itemText(textId)));
+        const text = env.worldDatabase.itemText(request.textId);
+        me.deliver(imported!"dmangos.protocol.mail".itemTextQueryResponse(request.textId, text));
     }
 
     /// The client asks when mail comes next: 0 if there is unread mail, else a day ago.

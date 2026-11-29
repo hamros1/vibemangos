@@ -15,11 +15,14 @@
  */
 module dmangos.world.questhandlers;
 
+
 import dmangos.world.money : Copper;
 
 /// See the module documentation.
 mixin template QuestHandlers()
 {
+    import dmangos.protocol.quest : ClientQuestId, ClientQuestLogRemoveQuest, ClientQuestLogSwapQuest,
+        ClientQuestPushResult, ClientQuestgiverChooseReward, ClientQuestgiverQuest;
     import dmangos.world.money : Copper;
     import dmangos.bytes : ByteReader, ByteWriter;
     import dmangos.cluster.protocol : PartyQuest;
@@ -554,23 +557,21 @@ private:
 
     /// The client asks for a quest's details from a giver that has it.
     @Handles(Opcode.CMSG_QUESTGIVER_QUERY_QUEST, WorldState.inWorld)
-    void handleQuestgiverQueryQuest(ref ByteReader reader)
+    void handleQuestgiverQueryQuest(const ClientQuestgiverQuest request)
     {
-        const guid = reader.read!ulong, id = reader.read!uint;
         QuestGiver giver;
-        const near = questGiverNear(guid, 0, giver);
-        const quest = env.worldData.quests.quest(id);
-        if (!near || quest is null || !involves(giver, id, true, true))
+        const near = questGiverNear(request.guid, 0, giver);
+        const quest = env.worldData.quests.quest(request.id);
+        if (!near || quest is null || !involves(giver, request.id, true, true))
             return deliver(imported!"dmangos.protocol.packet".packet(ServerGossipComplete()));
-        sendQuestDetails(*quest, guid, true);
+        sendQuestDetails(*quest, request.guid, true);
     }
 
     /// The client asks for the quest as the log shows it.
     @Handles(Opcode.CMSG_QUEST_QUERY, WorldState.inWorld)
-    void handleQuestQuery(ref ByteReader reader)
+    void handleQuestQuery(const ClientQuestId request)
     {
-        const id = reader.read!uint;
-        const quest = env.worldData.quests.quest(id);
+        const quest = env.worldData.quests.quest(request.id);
         if (quest is null)
             return;
         deliver(questQueryResponse(*quest));
@@ -578,18 +579,17 @@ private:
 
     /// The player accepts a quest from a giver, an item or a group member who shared it.
     @Handles(Opcode.CMSG_QUESTGIVER_ACCEPT_QUEST, WorldState.inWorld)
-    void handleQuestgiverAcceptQuest(ref ByteReader reader)
+    void handleQuestgiverAcceptQuest(const ClientQuestgiverQuest request)
     {
-        const guid = reader.read!ulong, id = reader.read!uint;
-        if (pendingQuest.action == PartyQuest.Action.offer && guid && pendingQuest.sharer == guid
-            && pendingQuest.quest == id)
+        if (pendingQuest.action == PartyQuest.Action.offer && request.guid && pendingQuest.sharer == request.guid
+            && pendingQuest.quest == request.id)
         {
             auto confirm = pendingQuest;
             confirm.action = PartyQuest.Action.confirm;
             groupRelay.routePartyQuest(confirm);
             return;
         }
-        acceptQuestFrom(guid, id);
+        acceptQuestFrom(request.guid, request.id);
     }
 
     private void acceptQuestFrom(ulong guid, uint id, bool fromParty = false, long deadline = 0)
@@ -799,74 +799,71 @@ private:
 
     /// The player turns to a quest's ender: what it asks for.
     @Handles(Opcode.CMSG_QUESTGIVER_COMPLETE_QUEST, WorldState.inWorld)
-    void handleQuestgiverCompleteQuest(ref ByteReader reader)
+    void handleQuestgiverCompleteQuest(const ClientQuestgiverQuest request)
     {
-        const guid = reader.read!ulong, id = reader.read!uint;
         QuestGiver giver;
-        const near = questGiverNear(guid, 0x2, giver);
-        const quest = env.worldData.quests.quest(id);
-        if (!near || quest is null || !involves(giver, id, false, true))
+        const near = questGiverNear(request.guid, 0x2, giver);
+        const quest = env.worldData.quests.quest(request.id);
+        if (!near || quest is null || !involves(giver, request.id, false, true))
             return;
-        sendRequestItems(*quest, guid, canRewardQuest(*quest), false);
+        sendRequestItems(*quest, request.guid, canRewardQuest(*quest), false);
     }
 
     /// The client asks for the rewards to choose from.
     @Handles(Opcode.CMSG_QUESTGIVER_REQUEST_REWARD, WorldState.inWorld)
-    void handleQuestgiverRequestReward(ref ByteReader reader)
+    void handleQuestgiverRequestReward(const ClientQuestgiverQuest request)
     {
-        const guid = reader.read!ulong, id = reader.read!uint;
         QuestGiver giver;
-        const near = questGiverNear(guid, 0x2, giver);
-        const quest = env.worldData.quests.quest(id);
-        if (!near || quest is null || !involves(giver, id, false, true))
+        const near = questGiverNear(request.guid, 0x2, giver);
+        const quest = env.worldData.quests.quest(request.id);
+        if (!near || quest is null || !involves(giver, request.id, false, true))
             return;
-        if (canCompleteQuest(id))
-            completeQuest(id);
-        if (questState(id) != QuestState.complete && !quest.autoComplete)
+        if (canCompleteQuest(request.id))
+            completeQuest(request.id);
+        if (questState(request.id) != QuestState.complete && !quest.autoComplete)
             return;
-        sendOfferReward(*quest, guid, true);
+        sendOfferReward(*quest, request.guid, true);
     }
 
     /// The player chose a reward: the quest turned in; the next quest of the chain offered.
     @Handles(Opcode.CMSG_QUESTGIVER_CHOOSE_REWARD, WorldState.inWorld)
-    void handleQuestgiverChooseReward(ref ByteReader reader)
+    void handleQuestgiverChooseReward(const ClientQuestgiverChooseReward request)
     {
-        const guid = reader.read!ulong, id = reader.read!uint, reward = reader.read!uint;
-        if (reward >= questRewardChoices)
+        if (request.reward >= questRewardChoices)
             return;
         QuestGiver giver;
-        const near = questGiverNear(guid, 0x2, giver);
-        const quest = env.worldData.quests.quest(id);
-        if (!near || quest is null || !involves(giver, id, false, true))
+        const near = questGiverNear(request.guid, 0x2, giver);
+        const quest = env.worldData.quests.quest(request.id);
+        if (!near || quest is null || !involves(giver, request.id, false, true))
             return;
-        if (!canRewardQuest(*quest) || !roomForRewards(*quest, reward))
-            return sendOfferReward(*quest, guid, true);
-        rewardQuest(*quest, reward);
+        if (!canRewardQuest(*quest) || !roomForRewards(*quest, request.reward))
+            return sendOfferReward(*quest, request.guid, true);
+        rewardQuest(*quest, request.reward);
         if (quest.rewMailTemplateId)
-            sendQuestMail(*quest, guid);
+            sendQuestMail(*quest, request.guid);
         // The quest's complete script, the ender the source and the player the target.
         if (quest.completeScript)
         {
             import dmangos.world.dbscripts : DbScriptType;
 
-            scripting.startScript(DbScriptType.questEnd, quest.completeScript, map, guid, player.guid);
+            scripting.startScript(DbScriptType.questEnd, quest.completeScript, map, request.guid, player.guid);
         }
-        if (auto creature = cast(Creature) map.findObject(guid))
+        if (auto creature = cast(Creature) map.findObject(request.guid))
         {
             import dmangos.script.api : EntityRef, QuestRewarded;
 
-            creature.ai.raiseFrom(map, QuestRewarded(EntityRef(player.guid), id));
+            creature.ai.raiseFrom(map, QuestRewarded(EntityRef(player.guid), request.id));
         }
-        else if (auto go = cast(imported!"dmangos.world.gameobject".GameObject) map.findObject(guid))
+        else if (auto go = cast(imported!"dmangos.world.gameobject".GameObject) map.findObject(request.guid))
         {
             import dmangos.script.api : EntityRef;
 
-            context.objectScripts.gameObjectQuestRewarded(go, map, EntityRef(player.guid), id);
+            context.objectScripts.gameObjectQuestRewarded(go, map, EntityRef(player.guid), request.id);
         }
         if (quest.nextQuestInChain)
             if (const next = env.worldData.quests.quest(quest.nextQuestInChain))
                 if (involves(giver, next.id, true, false) && canTakeQuest(*next))
-                    sendQuestDetails(*next, guid, true);
+                    sendQuestDetails(*next, request.guid, true);
     }
 
     /// Whether there is room for the chosen item and the others.
@@ -1083,12 +1080,11 @@ private:
      * quest not for raids), and it may take the quest.
      */
     @Handles(Opcode.CMSG_QUEST_CONFIRM_ACCEPT, WorldState.inWorld)
-    void handleQuestConfirmAccept(ref ByteReader reader)
+    void handleQuestConfirmAccept(const ClientQuestId request)
     {
-        const id = reader.read!uint;
-        const quest = id in env.worldData.quests.quests;
+        const quest = request.id in env.worldData.quests.quests;
         if (quest is null || !(quest.questFlags & questFlagPartyAccept) || !pendingQuest.sharer
-            || pendingQuest.action != PartyQuest.Action.escort || pendingQuest.quest != id)
+            || pendingQuest.action != PartyQuest.Action.escort || pendingQuest.quest != request.id)
             return;
         auto group = groups.of(player.guid);
         if (group is null || pendingQuest.group != group.id || groups.of(pendingQuest.sharer) !is group)
@@ -1134,20 +1130,17 @@ private:
     }
 
     @Handles(Opcode.CMSG_PUSHQUESTTOPARTY, WorldState.inWorld)
-    void handlePushQuestToParty(ref ByteReader reader)
+    void handlePushQuestToParty(const ClientQuestId request)
     {
-        const id = reader.read!uint;
-        if (canShareQuest(id))
-            offerToParty(*env.worldData.quests.quest(id), PartyQuest.Action.offer);
+        if (canShareQuest(request.id))
+            offerToParty(*env.worldData.quests.quest(request.id), PartyQuest.Action.offer);
     }
 
     @Handles(Opcode.MSG_QUEST_PUSH_RESULT, WorldState.inWorld)
-    void handleQuestPushResult(ref ByteReader reader)
+    void handleQuestPushResult(const ClientQuestPushResult request)
     {
-        reader.read!ulong;
-        const result = reader.read!ubyte;
-        if (pendingQuest.sharer && result <= QuestShare.finished)
-            questShareResponse(pendingQuest.sharer, cast(QuestShare) result);
+        if (pendingQuest.sharer && request.result <= QuestShare.finished)
+            questShareResponse(pendingQuest.sharer, cast(QuestShare) request.result);
         pendingQuest = PartyQuest.init;
     }
 
@@ -1160,28 +1153,27 @@ private:
 
     /// The player swapped two quest log slots.
     @Handles(Opcode.CMSG_QUESTLOG_SWAP_QUEST, WorldState.inWorld)
-    void handleQuestLogSwapQuest(ref ByteReader reader)
+    void handleQuestLogSwapQuest(const ClientQuestLogSwapQuest request)
     {
-        const a = reader.read!ubyte, b = reader.read!ubyte;
-        if (a == b || a >= maxQuestLogSize || b >= maxQuestLogSize)
+        if (request.a == request.b || request.a >= maxQuestLogSize || request.b >= maxQuestLogSize)
             return;
         foreach (i; 0 .. 3)
         {
-            const first = player.values[PLAYER_QUEST_LOG_1_1 + 3 * a + i];
-            player.values.setSlot(PLAYER_QUEST_LOG_1_1 + 3 * a + i, player.values[PLAYER_QUEST_LOG_1_1 + 3 * b + i]);
-            player.values.setSlot(PLAYER_QUEST_LOG_1_1 + 3 * b + i, first);
+            const slotA = PLAYER_QUEST_LOG_1_1 + 3 * request.a + i, slotB = PLAYER_QUEST_LOG_1_1 + 3 * request.b + i;
+            const first = player.values[slotA];
+            player.values.setSlot(slotA, player.values[slotB]);
+            player.values.setSlot(slotB, first);
         }
         flushPlayerChanges();
     }
 
     /// The player abandoned a quest.
     @Handles(Opcode.CMSG_QUESTLOG_REMOVE_QUEST, WorldState.inWorld)
-    void handleQuestLogRemoveQuest(ref ByteReader reader)
+    void handleQuestLogRemoveQuest(const ClientQuestLogRemoveQuest request)
     {
-        const slot = reader.read!ubyte;
-        if (slot >= maxQuestLogSize)
+        if (request.slot >= maxQuestLogSize)
             return;
-        const id = player.values[PLAYER_QUEST_LOG_1_1 + 3 * slot];
+        const id = player.values[PLAYER_QUEST_LOG_1_1 + 3 * request.slot];
         if (id)
         {
             // The item the quest gave to start it (`SrcItemId`) is taken back (CMaNGOS `TakeQuestSourceItem`).
@@ -1197,7 +1189,7 @@ private:
             q.itemCount = 0;
             q.changed = true;
         }
-        setQuestSlot(slot, 0);
+        setQuestSlot(request.slot, 0);
         questObjectsStale = true;
         flushPlayerChanges();
         saveQuests();

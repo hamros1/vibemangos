@@ -9,6 +9,7 @@
  */
 module dmangos.world.loothandlers;
 
+
 import dmangos.world.money : Copper;
 import dmangos.world.context : WorldContext;
 import dmangos.world.mapworld : MapWorld;
@@ -202,6 +203,7 @@ package void bindCreatureLoot(MapWorld world, Map map, Creature creature, Loot l
 /// See the module documentation.
 mixin template LootHandlers()
 {
+    import dmangos.protocol.loot : ClientOpenItem;
     import dmangos.protocol.loot : lootError, lootReleaseResponse, lootStartRoll;
     import dmangos.protocol.combat : partyKillLog;
     import dmangos.world.money : Copper;
@@ -252,13 +254,12 @@ private:
      * player's level enough), its loot (`item_loot_template`, its money) shown; emptied, it is gone.
      */
     @Handles(Opcode.CMSG_OPEN_ITEM, WorldState.inWorld)
-    void handleOpenItem(ref ByteReader reader)
+    void handleOpenItem(const ClientOpenItem request)
     {
         import dmangos.world.inventory : itemDynFlagUnlocked;
         import dmangos.world.character : Character;
 
-        const bag = reader.read!ubyte, slot = reader.read!ubyte;
-        auto item = player.inventory[bag, slot];
+        auto item = player.inventory[request.bag, request.slot];
         if (item is null)
             return sendEquipError(InventoryResult.itemNotFound);
         const proto = item.entry in env.worldData.items;

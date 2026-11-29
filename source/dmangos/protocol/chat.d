@@ -139,3 +139,9 @@ Packet textEmote(ulong guid, uint emote, uint emoteNum, string target)
     return imported!"dmangos.protocol.packet".packet(ServerTextEmote(guid, emote, emoteNum,
         cast(uint) target.length + 1, target));
 }
+
+/// `CMSG_EMOTE`
+struct ClientEmote
+{
+    uint emote;
+}

@@ -11,6 +11,8 @@
  */
 module dmangos.world.talenthandlers;
 
+import dmangos.protocol.spell : ClientLearnTalent;
+
 import dmangos.world.money : Copper;
 
 /// See the module documentation.
@@ -47,13 +49,12 @@ final class Talents
 package:
     /// The client learns a talent rank: checked, then learned.
     @Handles(Opcode.CMSG_LEARN_TALENT, WorldState.inWorld)
-    void handleLearnTalent(ref ByteReader reader)
+    void handleLearnTalent(const ClientLearnTalent request)
     {
-        const talentId = reader.read!uint, rank = reader.read!uint;
         const free = me.player.values.get!PLAYER_CHARACTER_POINTS1;
-        if (free == 0 || rank >= maxTalentRank)
+        if (free == 0 || request.rank >= maxTalentRank)
             return;
-        const talent = env.clientData.talents.lookup(talentId);
+        const talent = env.clientData.talents.lookup(request.talentId);
         if (talent is null)
             return;
         const tab = env.clientData.talentTabs.lookup(talent.talentTab);
@@ -67,7 +68,7 @@ package:
                 known = k + 1;
                 break;
             }
-        if (known >= rank + 1 || free < rank + 1 - known)
+        if (known >= request.rank + 1 || free < request.rank + 1 - known)
             return;
         // What it depends on.
         if (talent.dependsOn)
@@ -95,11 +96,11 @@ package:
             if (spent < talent.row * maxTalentRank)
                 return;
         }
-        const spellId = talent.rankId[rank];
+        const spellId = talent.rankId[request.rank];
         if (spellId == 0 || me.player.knowsSpell(spellId))
             return;
         // The rank before goes (`learnSpell` of a talent), and its passive aura with it.
-        foreach (k; 0 .. rank)
+        foreach (k; 0 .. request.rank)
             if (talent.rankId[k] && me.player.knowsSpell(talent.rankId[k]))
             {
                 if (auto aura = me.player.auras.find(talent.rankId[k]))
@@ -107,14 +108,14 @@ package:
                 me.unlearn(talent.rankId[k]);
             }
         me.learn(spellId);
-        me.player.values.set!PLAYER_CHARACTER_POINTS1(free - (rank + 1 - known));
+        me.player.values.set!PLAYER_CHARACTER_POINTS1(free - (request.rank + 1 - known));
         if (const spell = env.worldData.spells.spell(spellId))
             applyPassive(spell);
         refreshEquipBoundPassives();
         refreshFormBoundPassives();
         me.flushPlayerChanges();
-        info!"%s: '%s' learned talent %s rank %s (spell %s)"(me.remoteAddress, me.player.data.name, talentId, rank + 1,
-            spellId);
+        info!"%s: '%s' learned talent %s rank %s (spell %s)"(me.remoteAddress, me.player.data.name, request.talentId,
+            request.rank + 1, spellId);
     }
 
     /**

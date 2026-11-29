@@ -99,3 +99,9 @@ Packet itemNameQueryResponse(uint entry, string name, uint inventoryType)
     w.put(inventoryType);
     return Packet(Opcode.SMSG_ITEM_NAME_QUERY_RESPONSE, w.data);
 }
+
+/// `CMSG_ITEM_NAME_QUERY`
+struct ClientItemNameQuery
+{
+    uint entry;
+}

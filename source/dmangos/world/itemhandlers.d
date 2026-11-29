@@ -13,11 +13,13 @@
  */
 module dmangos.world.itemhandlers;
 
+
 import dmangos.world.money : Copper;
 
 /// See the module documentation.
 mixin template ItemHandlers()
 {
+    import dmangos.protocol.item : ClientWrapItem;
     import dmangos.world.money : Copper;
     import dmangos.world.database : LootAwardKey;
     import std.algorithm.searching : countUntil;
@@ -193,17 +195,15 @@ private:
      * casting.
      */
     @Handles(Opcode.CMSG_WRAP_ITEM, WorldState.inWorld)
-    void handleWrapItem(ref ByteReader reader)
+    void handleWrapItem(const ClientWrapItem request)
     {
         import dmangos.world.inventory : itemDynFlagWrapped;
 
         enum uint itemFlagWrapper = 0x200;
-        const giftBag = reader.read!ubyte, giftSlot = reader.read!ubyte;
-        const itemBag = reader.read!ubyte, itemSlot = reader.read!ubyte;
-        auto gift = inventory[giftBag, giftSlot];
+        auto gift = inventory[request.giftBag, request.giftSlot];
         if (gift is null || !(gift.proto.flags & itemFlagWrapper) || gift.proto.stackable == 1)
             return sendEquipError(InventoryResult.itemNotFound);
-        auto item = inventory[itemBag, itemSlot];
+        auto item = inventory[request.itemBag, request.itemSlot];
         if (item is null)
             return sendEquipError(InventoryResult.itemNotFound);
         if (item is gift || item.values.get!ITEM_FIELD_GIFTCREATOR)

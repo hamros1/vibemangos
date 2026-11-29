@@ -3,6 +3,7 @@
  */
 module dmangos.protocol.trade;
 
+import dmangos.serialization;
 import dmangos.bytes : ByteWriter;
 import dmangos.protocol.packet : Packet;
 import dmangos.world.opcodes : Opcode;
@@ -65,4 +66,24 @@ Packet tradeStatusExtended(bool traderSide, uint slots, uint money, uint spell, 
         w.put(item.durability);
     }
     return Packet(Opcode.SMSG_TRADE_STATUS_EXTENDED, w.data);
+}
+
+/// `CMSG_SET_TRADE_ITEM`
+struct ClientSetTradeItem
+{
+    ubyte tradeSlot;
+    ubyte bag;
+    ubyte slot;
+}
+
+/// `CMSG_CLEAR_TRADE_ITEM`
+struct ClientClearTradeItem
+{
+    ubyte tradeSlot;
+}
+
+/// `CMSG_SET_TRADE_GOLD`
+struct ClientSetTradeGold
+{
+    uint money;
 }

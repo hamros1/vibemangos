@@ -274,3 +274,19 @@ Packet debugItemPushResult(ulong player, uint type, uint count, uint unk1, uint 
     w.put(unk4);
     return Packet(Opcode.SMSG_ITEM_PUSH_RESULT, w.data);
 }
+
+/// `CMSG_WRAP_ITEM`
+struct ClientWrapItem
+{
+    ubyte giftBag;
+    ubyte giftSlot;
+    ubyte itemBag;
+    ubyte itemSlot;
+}
+
+/// `CMSG_READ_ITEM`
+struct ClientReadItem
+{
+    ubyte bag;
+    ubyte slot;
+}

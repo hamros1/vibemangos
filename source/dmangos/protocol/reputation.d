@@ -97,3 +97,10 @@ Packet forcedReactions(const(ForcedReaction)[] forced)
     }
     return Packet(Opcode.SMSG_SET_FORCED_REACTIONS, w.data);
 }
+
+/// `CMSG_SET_FACTION_ATWAR`, `CMSG_SET_FACTION_INACTIVE`
+struct ClientFactionFlag
+{
+    uint id;   /// the faction's reputation list index
+    ubyte flag; /// set or cleared
+}

@@ -16,6 +16,8 @@
  */
 module dmangos.world.tradehandlers;
 
+import dmangos.protocol.trade : ClientClearTradeItem, ClientSetTradeGold, ClientSetTradeItem;
+
 import dmangos.world.money : Copper;
 
 /// The trade statuses the client knows (`SMSG_TRADE_STATUS`).
@@ -296,19 +298,18 @@ package:
 
     /// An item of this player's in a trade slot.
     @Handles(Opcode.CMSG_SET_TRADE_ITEM, WorldState.inWorld)
-    void handleSetTradeItem(ref ByteReader reader)
+    void handleSetTradeItem(const ClientSetTradeItem request)
     {
-        const tradeSlot = reader.read!ubyte, bag = reader.read!ubyte, slot = reader.read!ubyte;
         if (tradeSide is null)
             return;
-        auto item = tradeSlot < tradeSlotCount ? me.player.inventory[bag, slot] : null;
-        if (item is null || (tradeSlot != tradeSlotTradedCount && !canBeTraded(item)))
+        auto item = request.tradeSlot < tradeSlotCount ? me.player.inventory[request.bag, request.slot] : null;
+        if (item is null || (request.tradeSlot != tradeSlotTradedCount && !canBeTraded(item)))
             return sendTradeStatus(TradeStatus.tradeCanceled);
         foreach (put; tradeSide.items)
             if (put == item.fullGuid)
                 return sendTradeStatus(TradeStatus.tradeCanceled);
-        tradeSide.items[tradeSlot] = item.fullGuid;
-        if (tradeSlot == tradeSlotTradedCount) // another item to enchant: the other's spell is forgotten
+        tradeSide.items[request.tradeSlot] = item.fullGuid;
+        if (request.tradeSlot == tradeSlotTradedCount) // another item to enchant: the other's spell is forgotten
             if (auto partner = tradePartner())
                 partner.setTradeSpell(0, 0, 0);
         tradeChanged();
@@ -316,13 +317,12 @@ package:
 
     /// A trade slot emptied.
     @Handles(Opcode.CMSG_CLEAR_TRADE_ITEM, WorldState.inWorld)
-    void handleClearTradeItem(ref ByteReader reader)
+    void handleClearTradeItem(const ClientClearTradeItem request)
     {
-        const tradeSlot = reader.read!ubyte;
-        if (tradeSide is null || tradeSlot >= tradeSlotCount)
+        if (tradeSide is null || request.tradeSlot >= tradeSlotCount)
             return;
-        tradeSide.items[tradeSlot] = 0;
-        if (tradeSlot == tradeSlotTradedCount)
+        tradeSide.items[request.tradeSlot] = 0;
+        if (request.tradeSlot == tradeSlotTradedCount)
             if (auto partner = tradePartner())
                 partner.setTradeSpell(0, 0, 0);
         tradeChanged();
@@ -330,12 +330,11 @@ package:
 
     /// The money this side offers: checked when the trade goes through.
     @Handles(Opcode.CMSG_SET_TRADE_GOLD, WorldState.inWorld)
-    void handleSetTradeGold(ref ByteReader reader)
+    void handleSetTradeGold(const ClientSetTradeGold request)
     {
-        const money = reader.read!uint;
-        if (tradeSide is null || tradeSide.money == money)
+        if (tradeSide is null || tradeSide.money == request.money)
             return;
-        tradeSide.money = money;
+        tradeSide.money = request.money;
         tradeChanged();
     }
 

@@ -3,6 +3,7 @@
  */
 module dmangos.protocol.mail;
 
+import dmangos.serialization;
 import dmangos.bytes : ByteWriter;
 import dmangos.protocol.packet : Packet;
 import dmangos.world.mailhandlers : MailAction, MailError;
@@ -104,4 +105,18 @@ Packet receivedMail()
 unittest
 {
     assert(receivedMail().body_ == [0, 0, 0, 0]);
+}
+
+/// A mail acted on at a mailbox: `CMSG_MAIL_TAKE_MONEY`, `CMSG_MAIL_TAKE_ITEM`, `CMSG_MAIL_MARK_AS_READ`,
+/// `CMSG_MAIL_DELETE`, `CMSG_MAIL_RETURN_TO_SENDER`, `CMSG_MAIL_CREATE_TEXT_ITEM`
+struct ClientMailAction
+{
+    ulong mailbox;
+    uint id; /// the mail's
+}
+
+/// `CMSG_ITEM_TEXT_QUERY`
+struct ClientItemTextQuery
+{
+    uint textId;
 }

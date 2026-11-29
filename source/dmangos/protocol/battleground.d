@@ -5,6 +5,7 @@
  */
 module dmangos.protocol.battleground;
 
+import dmangos.serialization;
 import dmangos.bytes : ByteWriter;
 import dmangos.protocol.packet : Packet;
 import dmangos.world.bgqueue : battlegroundMaps, BattlegroundStatus, BattlegroundType;
@@ -217,4 +218,11 @@ Packet defenseMessage(uint zone, string words)
     w.put(cast(uint)(words.length + 1));
     w.putCString(words);
     return Packet(Opcode.SMSG_DEFENSE_MESSAGE, w.data);
+}
+
+/// `CMSG_BATTLEFIELD_PORT`
+struct ClientBattlefieldPort
+{
+    uint mapId;
+    ubyte action;
 }

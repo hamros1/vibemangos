@@ -4,6 +4,7 @@
  */
 module dmangos.protocol.pet;
 
+import dmangos.serialization;
 import dmangos.bytes : ByteWriter;
 import dmangos.protocol.packet : Packet;
 import dmangos.world.opcodes : Opcode;
@@ -141,4 +142,26 @@ Packet petSpellCooldown(ulong pet, uint spell, uint recoveryMs)
     w.put(spell);
     w.put(recoveryMs);
     return Packet(Opcode.SMSG_SPELL_COOLDOWN, w.data);
+}
+
+/// `CMSG_PET_ACTION`
+struct ClientPetAction
+{
+    ulong guid;
+    uint data;
+    ulong targetGuid;
+}
+
+/// `CMSG_PET_NAME_QUERY`
+struct ClientPetNameQuery
+{
+    uint number;
+    ulong guid;
+}
+
+/// `CMSG_PET_RENAME`
+struct ClientPetRename
+{
+    ulong guid;
+    @CString string name;
 }

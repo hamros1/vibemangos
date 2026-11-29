@@ -17,11 +17,13 @@
  */
 module dmangos.world.spellhandlers;
 
+
 import dmangos.world.spellids;
 
 /// See the module documentation.
 mixin template SpellHandlers()
 {
+    import dmangos.protocol.spell : ClientSpellId;
     import dmangos.world.spellids;
     import dmangos.world.spellmods : applySpellMod, effectOp, SpellModOp;
     import std.algorithm.comparison : max;
@@ -396,21 +398,20 @@ private:
 
     /// The client cancels the cast in progress.
     @Handles(Opcode.CMSG_CANCEL_CAST, WorldState.inWorld)
-    void handleCancelCast(ref ByteReader reader)
+    void handleCancelCast(const ClientSpellId request)
     {
         if (crowdControl.npcCharmer)
             return;
-        const id = reader.read!uint;
-        if (mindVisionAsked.spell == id && id)
+        if (mindVisionAsked.spell == request.id && request.id)
         {
             mindVisionAsked = PendingMindVision.init;
-            return deliver(castResultPacket(id, SpellCastResult.interrupted));
+            return deliver(castResultPacket(request.id, SpellCastResult.interrupted));
         }
-        if (cancelPendingPlayerSpell(id))
-            return deliver(castResultPacket(id, SpellCastResult.interrupted));
-        if (generic.active && generic.spell.id == id)
+        if (cancelPendingPlayerSpell(request.id))
+            return deliver(castResultPacket(request.id, SpellCastResult.interrupted));
+        if (generic.active && generic.spell.id == request.id)
             interruptCast(SpellCastResult.interrupted);
-        else if (nextSwing.active && nextSwing.spell.id == id)
+        else if (nextSwing.active && nextSwing.spell.id == request.id)
             nextSwing.active = false;
     }
 
@@ -1417,10 +1418,9 @@ private:
 
     /// The client stops channelling.
     @Handles(Opcode.CMSG_CANCEL_CHANNELLING, WorldState.inWorld)
-    void handleCancelChanneling(ref ByteReader reader)
+    void handleCancelChanneling(const ClientSpellId request)
     {
-        const id = reader.read!uint;
-        if (channelSpell !is null && channelSpell.id == id)
+        if (channelSpell !is null && channelSpell.id == request.id)
             endChannel(true);
     }
 

@@ -10,9 +10,11 @@
  */
 module dmangos.world.combathandlers;
 
+
 /// See the module documentation.
 mixin template CombatHandlers()
 {
+    import dmangos.protocol.combat : ClientSetSheathed;
     import dmangos.protocol.combat : attackStartPacket, attackStopPacket, attackSwingBadFacing, attackSwingCantAttack, attackSwingDeadTarget, attackSwingNotInRange, attackerStateUpdate;
     import core.time : MonoTime, msecs, seconds;
     import std.math : PI;
@@ -240,13 +242,12 @@ private:
 
     /// The client draws or sheathes its weapons.
     @Handles(Opcode.CMSG_SETSHEATHED, WorldState.inWorld)
-    void handleSetSheathed(ref ByteReader reader)
+    void handleSetSheathed(const ClientSetSheathed request)
     {
         enum maxSheathState = 3;
-        const sheathed = reader.read!uint;
-        if (sheathed >= maxSheathState)
+        if (request.sheathed >= maxSheathState)
             return;
-        player.values.setByte!UNIT_FIELD_BYTES_2(0, cast(ubyte) sheathed);
+        player.values.setByte!UNIT_FIELD_BYTES_2(0, cast(ubyte) request.sheathed);
         flushPlayerChanges();
     }
 
