@@ -28,6 +28,9 @@ Classic Era has the effect as 1.12 has it (same effect and aura type).
 1.5 to 3.5 seconds; over time, duration over 15 seconds, at most whole, shared by the ticks), less 3.75% a level for
 spells learned before level 20.
 
+**No downranking penalty above level 20.** A lower rank keeps its coefficient: 1.12 had only the penalty for spells
+below level 20; the penalty for ranks too low for the caster came with patch 2.0.1 (Warcraft Wiki "Downranking").
+
 **What the data showed that we had wrong (2026-11-20):**
 
 - Holy Light's first three ranks heal by spells of their own (19982, 19981, 19980: 0.205, 0.339, 0.554). Every rank
