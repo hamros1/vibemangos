@@ -1,32 +1,40 @@
 /**
- * Creatures summoned (by spells, scripts and the creatures' AI: not saved, never respawned, gone as their type says)
- * and pets' creatures made. The world context makes it, and forwards its summoning methods to it
+ * Creatures and game objects summoned (by spells, scripts and the creatures' AI: not saved, never respawned, gone
+ * as their type says) and pets' creatures made. The world context makes it, and forwards its summoning methods to it
  * (docs/ARCHITECTURE.md, "Dependencies").
  */
-module dmangos.world.creaturesummons;
+module dmangos.world.summons;
 
 import std.random : Random;
 import dmangos.world.creature : Creature, CreatureSpawn, TempSpawn, TempSpawnType;
 import dmangos.world.idsource : IdSource;
 import dmangos.world.instancescripting : InstanceScript;
-import dmangos.world.map : Map;
+import dmangos.world.gameobject : GameObject, GameObjectSpawn;
+import dmangos.world.map : GameObjectOnMap, Map;
+import dmangos.script.api : Location;
 import dmangos.world.movement : Position;
 import dmangos.world.worldenvironment : WorldEnvironment;
 
 /// See the module documentation.
-final class CreatureSummons
+final class Summons
 {
     private WorldEnvironment env;
     private IdSource ids;
     private Creature delegate(const(CreatureSpawn)* spawn, uint petNumber) makeCreature;
     private InstanceScript delegate(uint instance) instanceScript;
     private Random* random;
+    private GameObject delegate(scope const ref GameObjectSpawn spawn) makeGameObject;
+    private long[GameObjectOnMap]* expiringObjects;
 
     /// What it runs on (`env`), where its counters come from (`ids`), how a creature is made, the dungeon copies'
-    /// scripts, and the world's spawn randomness (shared, so a test seeding it decides where summons stand).
+    /// scripts, the world's spawn randomness (shared, so a test seeding it decides where summons stand), how a game
+    /// object is made, and when the summoned objects go (the world's, which its scripts and migration read too).
     this(WorldEnvironment env, IdSource ids, Creature delegate(const(CreatureSpawn)*, uint) makeCreature,
-        InstanceScript delegate(uint) instanceScript, Random* random)
+        InstanceScript delegate(uint) instanceScript, Random* random,
+        GameObject delegate(scope const ref GameObjectSpawn) makeGameObject, long[GameObjectOnMap]* expiringObjects)
     {
+        this.makeGameObject = makeGameObject;
+        this.expiringObjects = expiringObjects;
         this.env = env;
         this.ids = ids;
         this.makeCreature = makeCreature;
@@ -145,5 +153,61 @@ final class CreatureSummons
             return true;
         }
         return false;
+    }
+
+    /// A game object of `entry` at `at` on `map`, of no spawn of the map's (it is in no
+    /// other copy, and comes back nowhere), gone after `seconds` (0: with the map); null if there is no such object.
+    /// A game object nobody owns (a spell's, `dmangos.world.guardians`) at `at`, for `seconds` (0: for good).
+    GameObject summonWildGameObject(Map map, uint entry, Position at, uint seconds)
+    {
+        return summonGameObjectAt(map, entry, Location(at.x, at.y, at.z, at.orientation), seconds);
+    }
+
+    /**
+     * A creature's trap (`SPELL_EFFECT_SUMMON_OBJECT_SLOT1` .. 4 of a creature's cast: a hunter mob's Immolation
+     * Trap): `entry` at `at` for `seconds` (0: until it goes), made by `owner` at its level, so that its owner casts
+     * the trap's spell at an enemy that steps in (`trapSprung`) and players see it as they see a hunter's.
+     */
+    package GameObject summonCreatureTrap(Map map, Creature owner, uint entry, Position at, uint seconds)
+    {
+        import dmangos.world.updatefields : GAMEOBJECT_LEVEL, OBJECT_FIELD_CREATED_BY, UNIT_FIELD_LEVEL;
+
+        auto go = prepareGameObjectSummon(map, entry, Location(at.x, at.y, at.z, at.orientation));
+        if (go is null)
+            return null;
+        go.owner = owner.guid;
+        go.values.set!OBJECT_FIELD_CREATED_BY(owner.guid);
+        go.values.set!GAMEOBJECT_LEVEL(owner.values.get!UNIT_FIELD_LEVEL);
+        publishGameObjectSummon(map, go, seconds ? env.unixTime + seconds : 0);
+        return go;
+    }
+
+    package GameObject summonGameObjectAt(Map map, uint entry, Location at, uint seconds)
+    {
+        auto go = prepareGameObjectSummon(map, entry, at);
+        if (go !is null)
+            publishGameObjectSummon(map, go, seconds ? env.unixTime + seconds : 0);
+        return go;
+    }
+
+    package GameObject prepareGameObjectSummon(Map map, uint entry, Location at)
+    {
+        import std.math : cos, sin;
+
+        if (entry !in env.worldData.gameObjectTemplates)
+            return null;
+        auto spawn = GameObjectSpawn(ids.nextTemporaryCounter(), entry, map.id, at.x, at.y, at.z);
+        spawn.orientation = at.orientation;
+        spawn.rotation = [0, 0, sin(at.orientation / 2), cos(at.orientation / 2)];
+        auto go = makeGameObject(spawn);
+        go.instanceId = map.instanceId;
+        return go;
+    }
+
+    package void publishGameObjectSummon(Map map, GameObject go, long expires)
+    {
+        if (expires)
+            (*expiringObjects)[GameObjectOnMap(map, go.guid)] = expires;
+        map.addObject(go);
     }
 }

@@ -1223,7 +1223,7 @@ mixin template DbScriptRunner()
             database.retireOutdoorSummon(config.realmId, request);
             return;
         }
-        auto object = prepareGameObjectSummon(where, payload.entry, Location(at.x, at.y, at.z, at.orientation));
+        auto object = summons.prepareGameObjectSummon(where, payload.entry, Location(at.x, at.y, at.z, at.orientation));
         commitOutdoorGameObject(where, request, object, payload.expiresAt);
     }
 
@@ -1321,7 +1321,7 @@ mixin template DbScriptRunner()
             if (chest)
                 objectRespawns.outdoorChests.remove(chest);
             published = true;
-            publishGameObjectSummon(where, object, expires);
+            summons.publishGameObjectSummon(where, object, expires);
             database.retireOutdoorSummon(config.realmId, request);
         }
     }
@@ -1417,7 +1417,7 @@ mixin template DbScriptRunner()
             const remaining = cast(int)(clamp(state.resetAt - unixTime, 0L, int.max / 1000L) * 1000);
             door.installOpenableState(state.open, remaining);
             if (publish)
-                publishGameObjectSummon(where, door, state.expiresAt);
+                summons.publishGameObjectSummon(where, door, state.expiresAt);
             else
                 where.flushGameObject(door);
             if (remaining)
