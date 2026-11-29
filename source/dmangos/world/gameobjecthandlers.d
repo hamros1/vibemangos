@@ -223,9 +223,9 @@ mixin template GameObjectHandlers()
         import dmangos.world.dbscripts : DbScriptType;
 
         // Its scripts: the template's, and (doors, buttons, goobers) the spawn's; the user the source.
-        context.startScript(DbScriptType.goTemplateUse, go.spawn.entry, map, player.guid, go.guid);
+        scripting.startScript(DbScriptType.goTemplateUse, go.spawn.entry, map, player.guid, go.guid);
         if (go.type == GameObjectType.door || go.type == GameObjectType.button || go.type == GameObjectType.goober)
-            context.startScript(DbScriptType.goUse, go.spawn.guid, map, player.guid, go.guid);
+            scripting.startScript(DbScriptType.goUse, go.spawn.guid, map, player.guid, go.guid);
         springLinkedTrap(go);
         uint spellId;
         switch (go.type)
@@ -272,7 +272,7 @@ mixin template GameObjectHandlers()
             go.activateGoober(map);
             map.wake(go.guid);
             if (const event = t.data[2]) // its event (`eventId`): the dungeon's script, the event's database script
-                context.scriptedEvent(event, map, player.guid, go.guid);
+                scripting.scriptedEvent(event, map, player.guid, go.guid);
             if (const page = t.data[7]) // show the page
             {
                 ByteWriter w;
@@ -561,7 +561,7 @@ mixin template GameObjectHandlers()
         const item = gossipItems[index];
         // The player the source, the object the target (`Player::OnGossipSelect`).
         if (item.actionScript)
-            context.startScript(DbScriptType.gossip, item.actionScript, map, player.guid, go.guid,
+            scripting.startScript(DbScriptType.gossip, item.actionScript, map, player.guid, go.guid,
                 ScriptUnique.byTarget);
         if (item.optionId == GossipOption.questGiver)
         {

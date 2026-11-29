@@ -19,6 +19,7 @@ import dmangos.bytes : ByteReader, ByteWriter;
 import dmangos.cluster.services : ServiceHost, ServiceKind;
 import dmangos.world.worldenvironment : WorldEnvironment;
 import dmangos.world.idsource : IdSource;
+import dmangos.world.scriptworld : ScriptWorld;
 import dmangos.world.writebehind : Writer;
 static import dmangos.world.updatefields;
 import core.time : Duration, minutes, MonoTime, msecs, seconds;
@@ -204,7 +205,7 @@ struct ShutdownTimer
  * The server runs a single-threaded event loop, so none of this needs locking.
  */
 final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvironment, PlayerDirectory, MapDirectory,
-    IdSource
+    IdSource, ScriptWorld
 {
     // `WorldEnvironment`: what a part runs on (its accessors read the fields below as they are now).
     WorldData worldData() { return data; }
@@ -1087,7 +1088,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
         outdoorWorldStates = current;
     }
 
-    package int conditionMapWorldState(Map where, uint id)
+    int conditionMapWorldState(Map where, uint id)
     {
         if (auto value = id in where.scriptedWorldStates)
             return *value;
@@ -1127,7 +1128,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
             &calendar.gameEvents.holidayActive, now, seed);
     }
 
-    package bool conditionEncounterCompleted(Map where, uint id)
+    bool conditionEncounterCompleted(Map where, uint id)
     {
         if (where.instanceId)
             if (const encounters = where.id in data.encounterCreatureById)
@@ -1160,7 +1161,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
         return 0;
     }
 
-    package bool conditionWorldScript(uint id, uint expected)
+    bool conditionWorldScript(uint id, uint expected)
     {
         import dmangos.world.scourge : invasionZones;
         import dmangos.world.wareffort : resources, worldStateDaysLeft;
@@ -3193,7 +3194,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
         return allowed;
     }
 
-    package uint scriptTargetExclusions(uint spell, uint entry) const
+    uint scriptTargetExclusions(uint spell, uint entry) const
     {
         if (const mask = spell in data.spellScriptTargetMasks)
             return (*mask).get(entry, 0);

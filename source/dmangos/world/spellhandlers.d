@@ -3000,7 +3000,7 @@ private:
         auto recipient = namedChannel == noEffect ? UnitRef.init
             : scriptTargetNear(spell, remoteSpells.namedCreatureEntries(spell, namedChannel), context.sendAreaDamage !is null);
         const recipientEntry = recipient ? namedCreatureEntry(recipient) : 0;
-        const channelExclusions = recipient ? context.scriptTargetExclusions(spell.id, recipientEntry) : 0;
+        const channelExclusions = recipient ? scripting.scriptTargetExclusions(spell.id, recipientEntry) : 0;
         auto remoteChannel = recipient.replica is null ? drain : recipient.replica;
         auto result = checkCast(spell, c.targets, c.triggered, c.castItemEntry, false, drain,
             c.playerHandoff || drain !is null);
@@ -3230,7 +3230,7 @@ private:
                 foreach (creature; scripted)
                 {
                     const entry = namedCreatureEntry(creature);
-                    if (context.scriptTargetExclusions(spell.id, entry) & (1u << i))
+                    if (scripting.scriptTargetExclusions(spell.id, entry) & (1u << i))
                         continue;
                     if (creature.replica is null)
                         targets ~= creature.combatGuid;

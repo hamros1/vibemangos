@@ -149,7 +149,7 @@ private:
         import dmangos.world.motion : WaypointMovement;
 
         ConditionSubject subject = { player: player };
-        subject.worldCondition = &context.conditionWorldScript;
+        subject.worldCondition = &scripting.conditionWorldScript;
         if (source !is null)
         {
             subject.creatureInRange = &creatureInRange;
@@ -160,8 +160,8 @@ private:
         if (auto where = map)
         {
             subject.worldState = &conditionWorldState;
-            subject.completedEncounter = (uint encounter) => context.conditionEncounterCompleted(where, encounter);
-            if (auto copy = context.instanceScript(where.instanceId))
+            subject.completedEncounter = (uint encounter) => scripting.conditionEncounterCompleted(where, encounter);
+            if (auto copy = scripting.instanceScript(where.instanceId))
                 subject.instanceCondition = &copy.condition;
         }
         return subject;
@@ -402,7 +402,7 @@ private:
                 scriptId = text.scriptId;
             }
         if (scriptId)
-            context.startScript(DbScriptType.gossip, scriptId, map, player.guid,
+            scripting.startScript(DbScriptType.gossip, scriptId, map, player.guid,
                 creature !is null ? creature.guid : source, ScriptUnique.byTarget);
         return textId;
     }
@@ -430,7 +430,7 @@ private:
         {
             import dmangos.world.dbscripts : DbScriptType, ScriptUnique;
 
-            context.startScript(DbScriptType.gossip, item.actionScript, map, creature.guid, player.guid,
+            scripting.startScript(DbScriptType.gossip, item.actionScript, map, creature.guid, player.guid,
                 ScriptUnique.bySource);
         }
         switch (item.optionId)

@@ -23,7 +23,7 @@ mixin template SessionScripting()
      */
     package bool spellEffectScript(const(SpellInfo)* spell, size_t i, ulong target, int value)
     {
-        auto handle = context.spellScript(spell.id);
+        auto handle = scripting.spellScript(spell.id);
         if (!handle)
             return false;
         const outer = scriptSpell; // (a script's cast runs scripts of its own)
@@ -40,7 +40,7 @@ mixin template SessionScripting()
     {
         import dmangos.script.api : AuraApplied;
 
-        auto handle = context.spellScript(spell.id);
+        auto handle = scripting.spellScript(spell.id);
         if (!handle)
             return;
         const outer = scriptSpell; // (a script's cast runs scripts of its own)
@@ -57,7 +57,7 @@ mixin template SessionScripting()
     {
         import dmangos.script.api : AuraTicked;
 
-        auto handle = context.spellScript(spell.id);
+        auto handle = scripting.spellScript(spell.id);
         if (!handle)
             return amount;
         const outer = scriptSpell; // (a script's cast runs scripts of its own)
@@ -78,7 +78,7 @@ mixin template SessionScripting()
     {
         import dmangos.script.api : AuraTicked;
 
-        auto handle = context.spellScript(aura.spell.id);
+        auto handle = scripting.spellScript(aura.spell.id);
         if (!handle || aura.period[i] <= 0)
             return false;
         const outer = scriptSpell;
@@ -99,7 +99,7 @@ mixin template SessionScripting()
      */
     package bool spellScriptEvent(E)(const(SpellInfo)* spell, const auto ref E event, out CastRefusal refusal)
     {
-        auto handle = context.spellScript(spell.id);
+        auto handle = scripting.spellScript(spell.id);
         if (!handle)
             return false;
         auto outer = scriptSpell;
@@ -131,7 +131,7 @@ mixin template SessionScripting()
     /// The player walked into area trigger `id` (at `at`): its script hears of it; true if it consumed it.
     package bool areaTriggerScript(uint id, Location at)
     {
-        auto handle = context.areaTriggerScript(id);
+        auto handle = scripting.areaTriggerScript(id);
         if (!handle)
             return false;
         auto c = AreaTriggerContext(scriptHost);
@@ -404,7 +404,7 @@ mixin template SessionScripting()
     {
         import dmangos.script.api : ItemContext, ItemUsed;
 
-        auto handle = context.itemScript(entry);
+        auto handle = scripting.itemScript(entry);
         if (!handle)
             return false;
         auto c = ItemContext(scriptHost);
@@ -556,7 +556,7 @@ mixin template SessionScripting()
 
     ActionResult hostSignalCreature(EntityRef to, uint id, int value)
     {
-        return context.signalCreature(map, EntityRef(player.guid), to, id, value);
+        return scripting.signalCreature(map, EntityRef(player.guid), to, id, value);
     }
 
     /// See `AreaTriggerContext.hasItem`.
@@ -622,15 +622,15 @@ mixin template SessionScripting()
     void hostSignalDungeon(uint id, int value)
     {
         if (instanceId_)
-            context.signalDungeon(instanceId_, EntityRef(player.guid), id, value);
+            scripting.signalDungeon(instanceId_, EntityRef(player.guid), id, value);
         else if (map !is null) // the continent's script
-            context.signalWorld(map.id, EntityRef(player.guid), id, value);
+            scripting.signalWorld(map.id, EntityRef(player.guid), id, value);
     }
 
     /// See `AreaTriggerHost.hostAskDungeon`.
     int hostAskDungeon(uint id)
     {
-        return instanceId_ ? context.askDungeon(instanceId_, EntityRef(player.guid), id) : 0;
+        return instanceId_ ? scripting.askDungeon(instanceId_, EntityRef(player.guid), id) : 0;
     }
 
     void hostLog(string text)
