@@ -53,7 +53,6 @@ world/mounting.d 1
 world/movement.d 2
 world/moveorders.d 7
 world/objectrespawns.d 4
-world/objects.d 4
 world/objectscripts.d 1
 world/petai.d 3
 world/pethandlers.d 4
@@ -71,7 +70,7 @@ world/spellauras.d 1
 world/spellcast.d 3
 world/spellhandlers.d 10
 world/spellscripting.d 2
-world/spline.d 4
+world/spline.d 2
 world/talenthandlers.d 1
 world/taxihandlers.d 1
 world/tradehandlers.d 1

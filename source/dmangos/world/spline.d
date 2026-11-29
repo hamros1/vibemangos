@@ -299,38 +299,6 @@ uint packXYZ(float x, float y, float z) pure nothrow @nogc @safe
         | (cast(int)(z / 0.25f) & 0x3FF) << 22;
 }
 
-/// The walk so far, after the speeds of a moving unit's create block.
-/**
- * The walk so far in a create block, with the path as the 1.12 client's unit spline needs it: that is a
- * Catmull-Rom spline over `count - 3` segments, with a control point before the first point and one
- * after the last. The path here has the one after (its last point twice); the one before is the
- * first point again. Without it a straight walk (two points, three with the end repeated) has no
- * segment: the client builds no segment table, and reads it on the next frame (an access violation at
- * 0x453885, `fld [eax+esi*4]` with eax 0), unless it moved the unit before and has a table left.
- * Paths from movement maps mostly have more points, so they seldom show this.
- */
-void writeSplineCreate(ref ByteWriter w, const ref MoveSpline spline)
-in (spline.showable, "a create block shows a walk under way only")
-{
-    w.put(spline.flags);
-    if (spline.flags & SplineFlags.finalAngle)
-        w.put(spline.facingAngle);
-    w.put(spline.timePassed);
-    w.put(spline.duration);
-    w.put(spline.id);
-    w.put(cast(uint) spline.path.length + 1);
-    putVector(w, spline.path[0]);
-    foreach (point; spline.path)
-        putVector(w, point);
-    putVector(w, spline.finalDestination);
-}
-
-private void putVector(ref ByteWriter w, const Vector3 v)
-{
-    w.put(v.x);
-    w.put(v.y);
-    w.put(v.z);
-}
 
 unittest
 {
@@ -368,6 +336,7 @@ unittest
 
 unittest
 {
+    import dmangos.protocol.update : writeSplineCreate;
     import dmangos.protocol.movement : monsterMove, monsterStop;
     import dmangos.bytes : ByteReader;
 
@@ -446,6 +415,7 @@ unittest
 // spline of one segment per step, as the client keeps it), then the destination.
 unittest
 {
+    import dmangos.protocol.update : writeSplineCreate;
     import dmangos.bytes : ByteReader, ByteWriter;
 
     auto walk = MoveSpline([Vector3(1, 2, 3), Vector3(5, 2, 3)], SplineFlags.none, 2.5f, 9);

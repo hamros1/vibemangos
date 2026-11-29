@@ -1,8 +1,8 @@
 /**
  * The 1.12 client's object updates (docs/PROTOCOL.md): the update packet's blocks (creating an object, with its
  * movement part, changing its fields, sending it out of range), compressed when large; an object destroyed. The
- * fields' values are written by `UpdateValues` (`dmangos.world.objects`) on the field table of the build
- * (`dmangos.world.updatefields`); the spline of a walk under way by `writeSplineCreate` (`dmangos.world.spline`).
+ * slots a viewer is told are `UpdateValues`' (`dmangos.world.objects`), on the field table of the build
+ * (`dmangos.world.updatefields`).
  */
 module dmangos.protocol.update;
 
@@ -16,7 +16,8 @@ import dmangos.world.opcodes;
 import dmangos.world.movement : baseMoveSpeed, MovementFlags, MovementInfo, MoveType, Position;
 import dmangos.world.objects : highGuidOf, HighGuid, UpdateValues, ValueAdjuster;
 import dmangos.world.updatefields : Visibility;
-import dmangos.world.spline : MoveSpline, SplineFlags, writeSplineCreate;
+import dmangos.vmap.math : putVector;
+import dmangos.world.spline : MoveSpline, SplineFlags;
 import std.zlib : compress;
 
 /// `SMSG_UPDATE_OBJECT`; the body is built by `dmangos.world.objects.UpdateData`.
@@ -114,6 +115,46 @@ struct MovementBlock
     }
 }
 
+/**
+ * The values part of a block: the mask's length in words, the words (a bit a slot), then the value of each slot the
+ * mask names, as `values` stores it or as `adjust` changes it for this viewer (health in percent for strangers).
+ */
+void writeValues(ref ByteWriter writer, const ref UpdateValues values, const(uint)[] mask,
+    scope ValueAdjuster adjust = null)
+{
+    writer.put(cast(ubyte) mask.length);
+    foreach (word; mask)
+        writer.put(word);
+    foreach (i; 0 .. values.length)
+        if (mask[i / 32] & (1u << (i % 32)))
+            writer.put(adjust is null ? values[i] : adjust(i, values[i]));
+}
+
+/**
+ * The walk so far in a create block, with the path as the 1.12 client's unit spline needs it: that is a
+ * Catmull-Rom spline over `count - 3` segments, with a control point before the first point and one
+ * after the last. The path here has the one after (its last point twice); the one before is the
+ * first point again. Without it a straight walk (two points, three with the end repeated) has no
+ * segment: the client builds no segment table, and reads it on the next frame (an access violation at
+ * 0x453885, `fld [eax+esi*4]` with eax 0), unless it moved the unit before and has a table left.
+ * Paths from movement maps mostly have more points, so they seldom show this.
+ */
+void writeSplineCreate(ref ByteWriter w, const ref MoveSpline spline)
+in (spline.showable, "a create block shows a walk under way only")
+{
+    w.put(spline.flags);
+    if (spline.flags & SplineFlags.finalAngle)
+        w.put(spline.facingAngle);
+    w.put(spline.timePassed);
+    w.put(spline.duration);
+    w.put(spline.id);
+    w.put(cast(uint) spline.path.length + 1);
+    putVector(w, spline.path[0]);
+    foreach (point; spline.path)
+        putVector(w, point);
+    putVector(w, spline.finalDestination);
+}
+
 /// Collects update blocks for one `SMSG_UPDATE_OBJECT`.
 struct UpdateData
 {
@@ -136,7 +177,7 @@ struct UpdateData
         blocks.putPackedGuid(guid);
         blocks.put(cast(ubyte) values.type);
         movement.write(blocks);
-        values.writeCreate(blocks, seen, adjust);
+        writeValues(blocks, values, values.createMask(seen), adjust);
         ++count;
         if (highGuidOf(guid) == HighGuid.moTransport)
             hasTransport = true;
@@ -147,7 +188,7 @@ struct UpdateData
     {
         blocks.put(cast(ubyte) UpdateType.values);
         blocks.putPackedGuid(guid);
-        values.writeChanges(blocks, seen, adjust);
+        writeValues(blocks, values, values.changesSeen(seen), adjust);
         ++count;
     }
 
@@ -156,7 +197,7 @@ struct UpdateData
     {
         blocks.put(cast(ubyte) UpdateType.values);
         blocks.putPackedGuid(guid);
-        values.writeSlots(blocks, which, adjust);
+        writeValues(blocks, values, values.slotsMask(which), adjust);
         ++count;
     }
 

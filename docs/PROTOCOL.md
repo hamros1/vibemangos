@@ -61,9 +61,10 @@ Done so far:
 - loot (`dmangos.protocol.loot`: the window, its errors, slots and coins taken, the master's list, the rolls);
 - object updates (`update`: the update packet's blocks, the movement part, `UpdateData` and `UpdatePacket` with its
   compression, moved from world/objects.d, which imports them publicly; `UpdatePacket.packet` chooses the plain or the
-  compressed opcode). Still `dmangos.world`'s, and the next to move: the values block's encoding (`UpdateValues`'s
-  writers, its mask and slots) and the walk's spline in a create block (`writeSplineCreate`); the field table is the
-  build's (`updatefields.d`, generated);
+  compressed opcode), the values part of a block (`writeValues`: `UpdateValues` says which slots a viewer is told,
+  as a mask, the protocol writes them) and a walk's spline in a create block (`writeSplineCreate`, from
+  world/spline.d). What the update packets still take from the build is its field table (`updatefields.d`,
+  generated: each field's slot and size), the one table per build of "What differs by client version";
 - the scattered rest: the honor inspection, a zone attacked and the defense channel (`battleground`), the talent
   reset and a feign death resisted (`spell`), the spirit healer, the raid's group check (`instance`, moved from
   world/homebind.d), a pet's mode, a rename (`charscreen`), a page or spawn animation (`gameobject`), combat
