@@ -208,6 +208,9 @@ final class Battleground
     bool[ulong] inTeamRaid; /// ditto
 
     package WorldContext context;
+    private imported!"dmangos.world.map".MapDirectory maps; /// the world context's roles (docs/ARCHITECTURE.md)
+    private imported!"dmangos.world.idsource".IdSource ids; /// ditto
+    private imported!"dmangos.world.character".PlayerDirectory players; /// ditto
     package @property bool crossRealm() const
     {
         import dmangos.world.battlegroup : battlegroupInstance;
@@ -219,7 +222,7 @@ final class Battleground
     {
         if (crossRealm)
             return context.battlegroup.member(instance, guid);
-        return context.onlinePlayer(guid);
+        return players.onlinePlayer(guid);
     }
 
     /// The 1.12 client derives its foreign nameplate, chat and scoreboard labels from the separate realm field.
@@ -402,6 +405,9 @@ final class Battleground
     this(WorldContext context, uint instance, BattlegroundType type, BattlegroundRules rules = null)
     {
         this.env = context;
+        this.maps = context;
+        this.ids = context;
+        this.players = context;
         this.context = context;
         this.instance = instance;
         this.type = type;
@@ -1153,7 +1159,7 @@ final class Battleground
         import dmangos.world.creature : TempSpawnType;
         import dmangos.world.movement : Position;
 
-        auto map = context.existingMap(mapId, instance);
+        auto map = maps.existingMap(mapId, instance);
         if (map is null)
             return 0;
         const ground = map.groundHeight(x, y, z + 10, false);
@@ -1168,7 +1174,7 @@ final class Battleground
         import dmangos.world.creature : Creature;
         import dmangos.world.map : MapObject;
 
-        auto map = context.existingMap(mapId, instance);
+        auto map = maps.existingMap(mapId, instance);
         if (map is null)
             return 0;
         Creature[] casters;
@@ -1197,12 +1203,12 @@ final class Battleground
         import dmangos.world.gameobject : GameObjectSpawn;
 
         auto who = memberSession(guid);
-        auto map = context.existingMap(mapId, instance);
+        auto map = maps.existingMap(mapId, instance);
         const t = entry in env.worldData.gameObjectTemplates;
         if (who is null || map is null || t is null)
             return 0;
         const at = who.character.position;
-        GameObjectSpawn spawn = {guid: context.nextTemporaryCounter(), entry: entry, map: mapId, x: at.x, y: at.y,
+        GameObjectSpawn spawn = {guid: ids.nextTemporaryCounter(), entry: entry, map: mapId, x: at.x, y: at.y,
             z: at.z, orientation: at.orientation, respawnSeconds: -1};
         auto go = new GameObject(spawn, t);
         go.instanceId = instance;
@@ -1225,7 +1231,7 @@ final class Battleground
     /// An object taken off the copy's map.
     void removeObject(ulong guid)
     {
-        if (auto map = context.existingMap(mapId, instance))
+        if (auto map = maps.existingMap(mapId, instance))
             map.removeObject(guid);
     }
 
@@ -1277,7 +1283,7 @@ final class Battleground
 
     package bool takePowerUp(Map map, GameObject pickup, ulong member)
     {
-        if (paused || status != BattlegroundStatus.inProgress || !memberAlive(member) || !context.canWrite()
+        if (paused || status != BattlegroundStatus.inProgress || !memberAlive(member) || !env.canWrite()
             || !powerUpAvailable(pickup.spawn.guid) || map.gameObjectAt(pickup.guid) !is pickup)
             return false;
         const delay = pickup.spawn.respawnSeconds > 0 ? pickup.spawn.respawnSeconds : 180;
@@ -1289,7 +1295,7 @@ final class Battleground
 
     private void refreshPowerUps(MonoTime now)
     {
-        auto map = context.existingMap(mapId, instance);
+        auto map = maps.existingMap(mapId, instance);
         if (map is null)
             return;
         foreach (key, ref slot; powerUps)
@@ -1360,7 +1366,7 @@ final class Battleground
     {
         import dmangos.world.gameobject : GameObject;
 
-        auto map = context.existingMap(mapId, instance);
+        auto map = maps.existingMap(mapId, instance);
         if (map is null)
             return;
         GameObject[] doors;
@@ -1541,7 +1547,7 @@ private:
         import dmangos.world.creature : Creature;
         import dmangos.world.gameobject : GameObject;
 
-        auto map = context.existingMap(mapId, instance);
+        auto map = maps.existingMap(mapId, instance);
         if (map is null)
             return null;
         MapObject[] found;
@@ -1560,7 +1566,7 @@ private:
 
     void despawnPair(ubyte event1, ubyte event2)
     {
-        auto map = context.existingMap(mapId, instance);
+        auto map = maps.existingMap(mapId, instance);
         if (map is null)
             return;
         foreach (o; objectsOf(event1, event2))
@@ -1572,7 +1578,7 @@ private:
     {
         import dmangos.world.grid : cellKeyAt;
 
-        auto map = context.existingMap(mapId, instance);
+        auto map = maps.existingMap(mapId, instance);
         if (map is null)
             return;
         bool[ulong] present;
@@ -1876,6 +1882,9 @@ final class Battlegrounds
     private
     {
         WorldContext context;
+        imported!"dmangos.world.worldenvironment".WorldEnvironment env; // its roles (docs/ARCHITECTURE.md)
+        imported!"dmangos.world.map".MapDirectory maps; // ditto
+        imported!"dmangos.world.character".PlayerDirectory players; // ditto
         Battleground[uint] copies;
         MonoTime[uint] mapRecoveryDue;
         bool[uint] mapsToRestore; // true when the old host transferred the live state
@@ -1885,6 +1894,9 @@ final class Battlegrounds
     this(WorldContext context)
     {
         this.context = context;
+        this.env = context;
+        this.maps = context;
+        this.players = context;
     }
 
     /// Copy `instance`, if it runs here.
@@ -1919,7 +1931,7 @@ final class Battlegrounds
         import dmangos.world.battlegroundstate : BattlegroundState;
 
         auto restored = new Battleground(context, instance, type, rulesFor(type));
-        auto state = BattlegroundState(context.clock(), reader: &reader);
+        auto state = BattlegroundState(env.now(), reader: &reader);
         restored.transferState(state, formatVersion);
         restored.checkpointRetired = formatVersion < 3 && restored.status == BattlegroundStatus.waitLeave;
         return copies[instance] = restored;
@@ -1970,14 +1982,14 @@ final class Battlegrounds
         const ubyte[2] pair = [event1, event2];
         MapObject[] made;
         foreach (index; eventCreatures.get(eventKey(mapId, pair), null))
-            if (auto c = context.makeCreature(&context.data.creatureSpawns[index]))
+            if (auto c = context.makeCreature(&env.worldData.creatureSpawns[index]))
             {
                 c.instanceId = instance;
                 made ~= c;
             }
         foreach (index; eventObjects.get(eventKey(mapId, pair), null))
         {
-            auto go = context.makeGameObject(context.data.gameObjectSpawns[index]);
+            auto go = context.makeGameObject(env.worldData.gameObjectSpawns[index]);
             go.instanceId = instance;
             made ~= go;
         }
@@ -2001,11 +2013,11 @@ final class Battlegrounds
         if (indexed)
             return;
         indexed = true;
-        foreach (i, ref spawn; context.data.creatureSpawns)
-            if (const e = spawn.guid in context.data.creatureBattleEvents)
+        foreach (i, ref spawn; env.worldData.creatureSpawns)
+            if (const e = spawn.guid in env.worldData.creatureBattleEvents)
                 eventCreatures[eventKey(spawn.map, *e)] ~= i;
-        foreach (i, ref spawn; context.data.gameObjectSpawns)
-            if (const e = spawn.guid in context.data.gameObjectBattleEvents)
+        foreach (i, ref spawn; env.worldData.gameObjectSpawns)
+            if (const e = spawn.guid in env.worldData.gameObjectBattleEvents)
                 eventObjects[eventKey(spawn.map, *e)] ~= i;
     }
 
@@ -2016,7 +2028,7 @@ final class Battlegrounds
             mapReady(map);
         reportRecoveredMaps();
         foreach (copy; copies.values)
-            if (copy.mapId !in mapsToRestore && (!durable || context.canWrite()))
+            if (copy.mapId !in mapsToRestore && (!durable || env.canWrite()))
                 copy.tick(elapsed);
         flushCheckpoints(true);
     }
@@ -2047,8 +2059,8 @@ final class Battlegrounds
         const transferred = mapsToRestore[map];
         try
         {
-            const since = transferred ? long.min : context.unixTime - checkpointLifetime;
-            foreach (ref saved; context.database.loadBattlegroundCheckpoints(context.config.realmId, map, since))
+            const since = transferred ? long.min : env.unixTime - checkpointLifetime;
+            foreach (ref saved; env.worldDatabase.loadBattlegroundCheckpoints(env.settings.realmId, map, since))
             {
                 if (auto copy = find(saved.instance))
                 {
@@ -2060,14 +2072,14 @@ final class Battlegrounds
                 if (transferred || !formatVersion)
                     continue;
                 // Claim the row before exposing the match. A late write using the old revision fails.
-                if (!context.database.saveBattlegroundCheckpoint(context.config.realmId, map, saved))
+                if (!env.worldDatabase.saveBattlegroundCheckpoint(env.settings.realmId, map, saved))
                     return false;
                 try
                 {
                     context.dungeons.restoreBattleground(map, saved.instance, Base64.decode(saved.state[checkpointFormat.length .. $]),
                         formatVersion);
                     find(saved.instance).checkpointRevision = saved.revision + 1;
-                    info!"battleground: copy %s restored on node %s after loss of its map host"(saved.instance, context.nodeId);
+                    info!"battleground: copy %s restored on node %s after loss of its map host"(saved.instance, env.node);
                 }
                 catch (Exception error)
                 {
@@ -2091,7 +2103,7 @@ final class Battlegrounds
     {
         if (!durable)
             return;
-        const now = context.clock();
+        const now = env.now();
         foreach (copy; copies)
             if (!copy.checkpointRetired && !copy.endingPending
                 && (copy.checkpointDirty || (periodic && now >= copy.nextCheckpoint)))
@@ -2100,7 +2112,7 @@ final class Battlegrounds
 
     private bool canCheckpoint(uint map)
     {
-        return context.dungeons.hostsDungeon(map) && context.cluster.battlegroundMapEpoch(map) && context.canWrite();
+        return context.dungeons.hostsDungeon(map) && context.cluster.battlegroundMapEpoch(map) && env.canWrite();
     }
 
     private bool retireCheckpoint(Battleground copy)
@@ -2125,18 +2137,18 @@ final class Battlegrounds
         {
             const format = copy.finalPublicationPending ? pendingResultFormat : checkpointFormat;
             const state = retire ? null : format ~ Base64.encode(context.dungeons.snapshotBattleground(copy)).idup;
-            const row = BattlegroundCheckpoint(copy.instance, copy.checkpointRevision, context.unixTime, state);
+            const row = BattlegroundCheckpoint(copy.instance, copy.checkpointRevision, env.unixTime, state);
             // Its objectives' rewards with it, each named by this revision (which only one save can take) and its
             // place: written again after a failed save, they are the same rows, and a superseded owner writes none.
             foreach (i, ref reward; copy.eventRewards)
                 reward.event = (copy.checkpointRevision << 20) | i;
-            if (context.database.saveBattlegroundCheckpoint(context.config.realmId, copy.mapId, row, copy.eventRewards))
+            if (env.worldDatabase.saveBattlegroundCheckpoint(env.settings.realmId, copy.mapId, row, copy.eventRewards))
             {
                 copy.eventRewards = null;
                 ++copy.checkpointRevision;
                 copy.checkpointDirty = false;
                 copy.checkpointRetired = retire;
-                copy.nextCheckpoint = context.clock() + checkpointInterval;
+                copy.nextCheckpoint = env.now() + checkpointInterval;
                 return true;
             }
             warning!"battleground: copy %s checkpoint was superseded by another owner"(copy.instance);
@@ -2148,7 +2160,7 @@ final class Battlegrounds
 
     private void reportRecoveredMaps()
     {
-        const now = context.clock();
+        const now = env.now();
         foreach (map; mapRecoveryDue.keys)
         {
             if (!context.dungeons.hostsDungeon(map))

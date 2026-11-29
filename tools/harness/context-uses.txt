@@ -2,7 +2,7 @@
 world/alterac.d 6
 world/alteracair.d 11
 world/alteracassaults.d 6
-world/battleground.d 105
+world/battleground.d 72
 world/bgqueue.d 9
 world/caster.d 1
 world/channelhandlers.d 1
