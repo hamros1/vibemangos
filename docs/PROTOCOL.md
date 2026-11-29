@@ -59,6 +59,11 @@ Done so far:
   `SMSG_ATTACKSTOP`, the four `SMSG_ATTACKSWING_*` errors, `SMSG_SPELLDAMAGESHIELD`, `SMSG_SPELLDISPELLOG`,
   `SMSG_PERIODICAURALOG`, `SMSG_ENVIRONMENTALDAMAGELOG`, `SMSG_PARTYKILLLOG`, `SMSG_DURABILITY_DAMAGE_DEATH`);
 - loot (`dmangos.protocol.loot`: the window, its errors, slots and coins taken, the master's list, the rolls);
+- object updates (`update`: the update packet's blocks, the movement part, `UpdateData` and `UpdatePacket` with its
+  compression, moved from world/objects.d, which imports them publicly; `UpdatePacket.packet` chooses the plain or the
+  compressed opcode). Still `dmangos.world`'s, and the next to move: the values block's encoding (`UpdateValues`'s
+  writers, its mask and slots) and the walk's spline in a create block (`writeSplineCreate`); the field table is the
+  build's (`updatefields.d`, generated);
 - the scattered rest: the honor inspection, a zone attacked and the defense channel (`battleground`), the talent
   reset and a feign death resisted (`spell`), the spirit healer, the raid's group check (`instance`, moved from
   world/homebind.d), a pet's mode, a rename (`charscreen`), a page or spawn animation (`gameobject`), combat

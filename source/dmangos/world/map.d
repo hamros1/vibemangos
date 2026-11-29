@@ -322,7 +322,7 @@ void deliverUpdate()(Inhabitant to, auto ref const UpdateData update)
 /// Sends an update already built (and compressed), to several players alike.
 void deliverBuilt(Inhabitant to, const UpdatePacket packet)
 {
-    to.deliver(packet.compressed ? Opcode.SMSG_COMPRESSED_UPDATE_OBJECT : Opcode.SMSG_UPDATE_OBJECT, packet.body_);
+    to.deliver(packet.packet());
 }
 
 /// Not in the tick.

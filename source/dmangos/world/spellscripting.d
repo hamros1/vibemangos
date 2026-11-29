@@ -30,7 +30,10 @@ ActionResult playVisual(Map world, EntityRef who, uint kit)
     auto unit = world.unit(who.guid);
     if (unit.kind == UnitKind.none)
         return ActionResult.notHere;
-    const visual = imported!"dmangos.protocol.packet".packet(imported!"dmangos.protocol.spell".ServerPlaySpellVisual(who.guid, kit));
+    import dmangos.protocol.packet : packet;
+    import dmangos.protocol.spell : ServerPlaySpellVisual;
+
+    const visual = packet(ServerPlaySpellVisual(who.guid, kit));
     world.sendToObservers(who.guid, visual);
     unit.tell(visual); // a player sees its own (`SendMessageToSet`'s self)
     return ActionResult.ok;

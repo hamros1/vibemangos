@@ -964,8 +964,7 @@ private:
             const packet = built[view];
             if (packet.body_.length)
             {
-                watcher.deliver(packet.compressed ? Opcode.SMSG_COMPRESSED_UPDATE_OBJECT : Opcode.SMSG_UPDATE_OBJECT,
-                    packet.body_);
+                watcher.deliver(packet.packet());
                 if (const faction = context.groupViewerFaction(player.guid, player.values, watcher.character))
                     if (player.values.slotChanged(UNIT_FIELD_FACTIONTEMPLATE))
                         deliverUpdate(watcher, player.groupView(view, faction));

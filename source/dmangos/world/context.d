@@ -3214,8 +3214,8 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
         if (timer.lastAnnounced == long.max || step(left) != step(timer.lastAnnounced))
         {
             timer.lastAnnounced = left;
-            const message = imported!"dmangos.protocol.packet".packet(ServerServerMessage(timer.restart ? ServerMessageType.restartTime
-                : ServerMessageType.shutdownTime, durationText(left)));
+            const type = timer.restart ? ServerMessageType.restartTime : ServerMessageType.shutdownTime;
+            const message = imported!"dmangos.protocol.packet".packet(ServerServerMessage(type, durationText(left)));
             foreach (player; online)
                 player.deliver(message);
         }
