@@ -19,6 +19,7 @@ import dmangos.world.context : IdsExhausted, WorldContext;
 /// See the module documentation.
 final class GroupRelay
 {
+    private imported!"dmangos.world.idsource".IdSource ids; /// the world context's role (docs/ARCHITECTURE.md, "Dependencies")
     import dmangos.world.worldenvironment : WorldEnvironment;
     private WorldEnvironment env; /// what it runs on (docs/ARCHITECTURE.md, "Dependencies")
 
@@ -26,6 +27,7 @@ final class GroupRelay
 
     this(WorldContext world)
     {
+        this.ids = world;
         this.env = world;
         this.world = world;
     }
@@ -36,7 +38,7 @@ final class GroupRelay
 
     void groupLootRollArrived(ushort peer, const ref GroupLootRoll message)
     {
-        if (!peer || !message.roll || message.slot >= maxLootItems || !world.canWrite())
+        if (!peer || !message.roll || message.slot >= maxLootItems || !env.canWrite())
             return;
         final switch (message.action)
         {
@@ -81,7 +83,7 @@ final class GroupRelay
         const guid = message.action == PartyQuest.Action.confirm ? message.sharer : message.member;
         if (world.onlinePlayer(guid) !is null)
             receivePartyQuest(message);
-        else if (world.cluster.sendPartyQuest !is null && world.canWrite())
+        else if (world.cluster.sendPartyQuest !is null && env.canWrite())
             if (const remote = world.remotePlayer(guid))
                 world.cluster.sendPartyQuest(remote.node, message);
     }
@@ -100,7 +102,7 @@ final class GroupRelay
         import dmangos.world.rituals : summonAcceptSeconds;
 
         const now = env.unixTime;
-        if (!world.canWrite() || !message.sequence || !message.summoner || message.summoner == message.target
+        if (!env.canWrite() || !message.sequence || !message.summoner || message.summoner == message.target
             || message.expires <= now || message.expires > now + summonAcceptSeconds + 5
             || !env.clientData.isValidMapCoord(message.map, message.x, message.y, message.z)
             || (message.instance && !world.dungeons.instanceable(message.map)))
@@ -128,7 +130,7 @@ final class GroupRelay
 
     void questLootCheckArrived(ushort peer, const ref QuestLootCheck message)
     {
-        if (!peer || !message.sequence || !world.canWrite())
+        if (!peer || !message.sequence || !env.canWrite())
             return;
         if (message.reply)
         {
@@ -156,7 +158,7 @@ final class GroupRelay
         import dmangos.world.loot : lootAwardKey;
 
         const key = lootAwardKey(message);
-        if (world.cluster.sendRemoteGroupLoot is null || !key.player || world.playerGuid(key.player) != message.player
+        if (world.cluster.sendRemoteGroupLoot is null || !key.player || ids.playerGuid(key.player) != message.player
             || !message.loot || !message.item || !message.count)
             return;
         auto player = world.onlinePlayer(message.player);
@@ -226,7 +228,7 @@ final class GroupRelay
     {
         import dmangos.world.objects : lowGuid;
 
-        if (!peer || !message.sequence || !message.copper || world.playerGuid(lowGuid(message.player)) != message.player)
+        if (!peer || !message.sequence || !message.copper || ids.playerGuid(lowGuid(message.player)) != message.player)
             return;
         redeemLootCoinShare(lowGuid(message.player));
     }
@@ -238,8 +240,8 @@ final class GroupRelay
         import dmangos.world.loot : tellLootCoinShare;
         import dmangos.world.updatefields : PLAYER_FIELD_COINAGE;
 
-        auto player = world.onlinePlayer(world.playerGuid(guid));
-        if (player is null || player.player is null || player.transferring || !world.canWrite())
+        auto player = world.onlinePlayer(ids.playerGuid(guid));
+        if (player is null || player.player is null || player.transferring || !env.canWrite())
             return;
         if (!world.settleWrites())
         {
@@ -273,18 +275,18 @@ final class GroupRelay
         import dmangos.log : warning;
         import dmangos.mysql : DatabaseException;
 
-        if (!world.battlegrounds.durable || !world.online.length || now < nextBattlegroundRewardPoll || !world.canWrite())
+        if (!world.battlegrounds.durable || !world.online.length || now < nextBattlegroundRewardPoll || !env.canWrite())
             return;
         nextBattlegroundRewardPoll = now + 1.seconds;
         try
         {
             foreach (ref reward; env.worldDatabase.pendingBattlegroundRewards())
-                if (auto who = world.onlinePlayer(world.playerGuid(reward.player)))
+                if (auto who = world.onlinePlayer(ids.playerGuid(reward.player)))
                     if (who.player !is null && !who.transferring)
                         who.payBattlegroundReward(reward);
             // Objectives' rewards during matches, to the players here: those online, and crash-offline ones back.
             foreach (ref event; env.worldDatabase.pendingBattlegroundEventRewards())
-                if (auto who = world.onlinePlayer(world.playerGuid(event.reward.player)))
+                if (auto who = world.onlinePlayer(ids.playerGuid(event.reward.player)))
                     if (who.player !is null && !who.transferring)
                         who.payBattlegroundEventReward(event);
         }
@@ -300,7 +302,7 @@ final class GroupRelay
         import dmangos.mysql : DatabaseException;
 
         if ((world.cluster.sendRemoteLootCoins is null && !retryLootCoinRedemption.length) || !world.online.length
-            || now < nextLootCoinPoll || !world.canWrite())
+            || now < nextLootCoinPoll || !env.canWrite())
             return;
         nextLootCoinPoll = now + 1.seconds;
         try
@@ -308,7 +310,7 @@ final class GroupRelay
             foreach (guid; env.worldDatabase.pendingLootCoinPlayers())
                 redeemLootCoinShare(guid);
             foreach (guid; retryLootCoinRedemption.keys)
-                if (world.onlinePlayer(world.playerGuid(guid)) is null)
+                if (world.onlinePlayer(ids.playerGuid(guid)) is null)
                     retryLootCoinRedemption.remove(guid);
                 else
                     redeemLootCoinShare(guid);

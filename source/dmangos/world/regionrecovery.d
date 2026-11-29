@@ -265,7 +265,7 @@ final class RegionRecoverer
 
     package bool ownsQuestActor(const Creature creature)
     {
-        return world.canWrite() && !creature.instanceId && !world.loans.creatureOnLoan(creature.spawn.guid)
+        return env.canWrite() && !creature.instanceId && !world.loans.creatureOnLoan(creature.spawn.guid)
             && (world.cluster.ownsCell is null || world.cluster.ownsCell(creature.spawn.map, cellKeyAt(creature.spawn.x, creature.spawn.y)));
     }
 
@@ -374,7 +374,7 @@ final class RegionRecoverer
     package bool ownsDungeonFights(Map where)
     {
         return env.settings.cluster.enabled && where.instanceId && !battlegroundOfMap(where.id)
-            && world.canWrite() && world.dungeons.hostsDungeon(where.id);
+            && env.canWrite() && world.dungeons.hostsDungeon(where.id);
     }
 
     package void checkpointDungeonFight(Map where, Creature creature)
@@ -589,7 +589,7 @@ final class RegionRecoverer
     {
         const nativeSpawn = durableScriptedSpawn(go.spawn, *go.template_);
         if ((!nativeSpawn && !durableOutdoorObject(map, go.type)) || map.instanceId || !env.settings.cluster.enabled
-            || !world.canWrite() || go.owner)
+            || !env.canWrite() || go.owner)
             return QuestActorCheckpoint.init;
         const home = cellKeyAt(go.spawn.x, go.spawn.y);
         if (expires <= env.unixTime || (world.cluster.ownsCell !is null && !world.cluster.ownsCell(map.id, home)))
@@ -629,7 +629,7 @@ final class RegionRecoverer
     {
         import dmangos.world.gameobject : GoLootState;
 
-        if (env.unixTime < nextScriptActorCheckpoint || !outdoorQuestActors.length || !world.canWrite())
+        if (env.unixTime < nextScriptActorCheckpoint || !outdoorQuestActors.length || !env.canWrite())
             return;
         nextScriptActorCheckpoint = env.unixTime + 1;
         foreach (actor; outdoorQuestActors.values)
@@ -723,7 +723,7 @@ final class RegionRecoverer
         import dmangos.world.objects : counterOf;
         import std.algorithm.searching : any;
 
-        if (!pendingQuestActorRegions.length || env.unixTime < retryQuestActorRecoveryAt || !world.canWrite())
+        if (!pendingQuestActorRegions.length || env.unixTime < retryQuestActorRecoveryAt || !env.canWrite())
             return;
         QuestActorCheckpoint[] actors;
         try

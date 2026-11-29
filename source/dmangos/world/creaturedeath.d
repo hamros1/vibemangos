@@ -337,7 +337,7 @@ final class DeadCreatures
     {
         import core.time : seconds;
 
-        if (now - world.deadCreatures.lastRespawnCheck < 1.seconds || !world.canWrite())
+        if (now - world.deadCreatures.lastRespawnCheck < 1.seconds || !env.canWrite())
             return;
         world.deadCreatures.lastRespawnCheck = now;
         world.objectRespawns.gameObjectsDue();

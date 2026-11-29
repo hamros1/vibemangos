@@ -83,6 +83,7 @@ package struct GatewayRecoveryCheckpoints
 /// See the module documentation.
 final class WorldSession : NetSession, ReusesOutput, BoundedOutput, Kickable
 {
+    private imported!"dmangos.world.idsource".IdSource ids; /// the world context's role (docs/ARCHITECTURE.md, "Dependencies")
     /// See `BoundedOutput`: `max_pending_output_kb`.
     @property size_t outputLimit() const
     {
@@ -334,6 +335,7 @@ final class WorldSession : NetSession, ReusesOutput, BoundedOutput, Kickable
     this(WorldContext context, string remoteAddress)
     in (context !is null)
     {
+        this.ids = context;
         this.context = context;
         this.env = context;
         this.remoteAddress = remoteAddress;
@@ -351,6 +353,7 @@ final class WorldSession : NetSession, ReusesOutput, BoundedOutput, Kickable
         import std.conv : to;
 
         this.context = context;
+        this.ids = context;
         this.env = context;
         this.remoteAddress = "client on node " ~ home.to!string;
         this.account = account;
@@ -487,9 +490,9 @@ final class WorldSession : NetSession, ReusesOutput, BoundedOutput, Kickable
     {
         import dmangos.world.grid : cellKeyAt;
 
-        return context.canWrite() && context.cluster.ownsCell !is null
+        return env.canWrite() && context.cluster.ownsCell !is null
             && context.cluster.ownsCell(saved.map, cellKeyAt(saved.position.x, saved.position.y))
-            && context.onlinePlayer(context.playerGuid(saved.guid)) is null
+            && context.onlinePlayer(ids.playerGuid(saved.guid)) is null
             && context.battlegrounds.mapReady(saved.map);
     }
 

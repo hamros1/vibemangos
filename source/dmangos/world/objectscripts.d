@@ -17,6 +17,7 @@ import dmangos.world.context : WorldContext;
 /// See the module documentation.
 final class ObjectScripts
 {
+    private imported!"dmangos.world.scriptworld".ScriptWorld scripting; /// the world context's role (docs/ARCHITECTURE.md, "Dependencies")
     import dmangos.world.worldenvironment : WorldEnvironment;
     private WorldEnvironment env; /// what it runs on (docs/ARCHITECTURE.md, "Dependencies")
 
@@ -24,6 +25,7 @@ final class ObjectScripts
 
     this(WorldContext world)
     {
+        this.scripting = world;
         this.env = world;
         this.world = world;
     }
@@ -211,9 +213,9 @@ final class ObjectScripts
         void hostSignalDungeon(uint id, int value)
         {
             if (go.instanceId)
-                world.signalDungeon(go.instanceId, EntityRef(go.guid), id, value);
+                scripting.signalDungeon(go.instanceId, EntityRef(go.guid), id, value);
             else // its continent's script
-                world.signalWorld(map.id, EntityRef(go.guid), id, value);
+                scripting.signalWorld(map.id, EntityRef(go.guid), id, value);
         }
 
         void hostLog(string text)
@@ -226,7 +228,7 @@ final class ObjectScripts
 
         int hostAskDungeon(uint id)
         {
-            return go.instanceId ? world.askDungeon(go.instanceId, EntityRef(go.guid), id) : 0;
+            return go.instanceId ? scripting.askDungeon(go.instanceId, EntityRef(go.guid), id) : 0;
         }
 
 
@@ -429,7 +431,7 @@ final class ObjectScripts
 
         ActionResult hostObjectSignal(EntityRef to, uint id, int value)
         {
-            return world.signalCreature(map, EntityRef(go.guid), to, id, value);
+            return scripting.signalCreature(map, EntityRef(go.guid), to, id, value);
         }
 
         size_t hostObjectCreaturesNear(uint entry, float range, EntityRef[] found)

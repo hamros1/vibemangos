@@ -14,6 +14,7 @@ import dmangos.world.context : WorldContext;
 /// See the module documentation.
 final class SpawnEditor
 {
+    private imported!"dmangos.world.idsource".IdSource ids; /// the world context's role (docs/ARCHITECTURE.md, "Dependencies")
     import dmangos.world.worldenvironment : WorldEnvironment;
     private WorldEnvironment env; /// what it runs on (docs/ARCHITECTURE.md, "Dependencies")
 
@@ -21,6 +22,7 @@ final class SpawnEditor
 
     this(WorldContext world)
     {
+        this.ids = world;
         this.env = world;
         this.world = world;
     }
@@ -36,7 +38,7 @@ final class SpawnEditor
         import dmangos.log : warning;
         import dmangos.mysql : DatabaseException;
 
-        if (!world.canWrite() || entry !in env.worldData.creatureTemplates)
+        if (!env.canWrite() || entry !in env.worldData.creatureTemplates)
             return null;
         CreatureSpawn spawn = {entry: entry, map: map.id, x: at.x, y: at.y, z: at.z,
             orientation: at.orientation, respawnSeconds: 120, respawnSecondsMax: 120};
@@ -76,7 +78,7 @@ final class SpawnEditor
         import dmangos.world.grid : cellKeyAt;
 
         const s = creature.spawn;
-        if (!world.canWrite())
+        if (!env.canWrite())
             return false;
         world.indexSpawns();
         if (s.guid in world.spawnIndex && !eraseSavedSpawn(s.guid, false))
@@ -102,7 +104,7 @@ final class SpawnEditor
         import dmangos.log : warning;
         import dmangos.mysql : DatabaseException;
 
-        if (!world.canWrite() || entry !in env.worldData.gameObjectTemplates)
+        if (!env.canWrite() || entry !in env.worldData.gameObjectTemplates)
             return null;
         GameObjectSpawn spawn = {entry: entry, map: map.id, x: at.x, y: at.y, z: at.z,
             orientation: at.orientation, rotation: [0, 0, sin(at.orientation / 2), cos(at.orientation / 2)]};
@@ -120,7 +122,7 @@ final class SpawnEditor
         }
         else
         {
-            spawn.guid = world.nextTemporaryCounter();
+            spawn.guid = ids.nextTemporaryCounter();
             unsavedGameObjectSpawns[spawn.guid] = true;
         }
         map.loadCell(cellKeyAt(spawn.x, spawn.y));
@@ -151,7 +153,7 @@ final class SpawnEditor
         import dmangos.log : warning;
         import dmangos.mysql : DatabaseException;
 
-        if (!world.canWrite())
+        if (!env.canWrite())
             return null;
         const home = cellKeyAt(changed.x, changed.y);
         if (!map.instanceId && world.cluster.ownsCell !is null && !world.cluster.ownsCell(changed.map, home))
@@ -212,7 +214,7 @@ final class SpawnEditor
         import dmangos.world.grid : cellKeyAt;
 
         const s = go.spawn;
-        if (!world.canWrite())
+        if (!env.canWrite())
             return false;
         world.indexSpawns();
         if (s.guid in world.gameObjectSpawnIndex && s.guid !in unsavedGameObjectSpawns && !eraseSavedSpawn(s.guid, true))

@@ -37,11 +37,13 @@ import dmangos.world.player : CharacterData;
 /// An in-memory link for a test that moves one player from its home to another node.
 final class TestPlayerRelay : PlayerRelay
 {
+    private imported!"dmangos.world.worldenvironment".WorldEnvironment env; /// the world context's role (docs/ARCHITECTURE.md, "Dependencies")
     WorldContext home, owner;
     WorldSession remote;
 
     this(WorldContext home, WorldContext owner)
     {
+        this.env = home;
         this.home = home;
         this.owner = owner;
         home.nodeId = 1;
@@ -54,7 +56,7 @@ final class TestPlayerRelay : PlayerRelay
         import dmangos.world.character : Character;
 
         assert(target == owner.nodeId && remote is null);
-        remote = new WorldSession(owner, Character.migrationAccount(state), home.nodeId);
+        remote = new WorldSession(owner, Character.migrationAccount(state), env.node);
         assert(remote.arrive(state));
     }
 
