@@ -77,7 +77,6 @@ world/replication.d 9
 world/reputationhandlers.d 9
 world/rituals.d 7
 world/session.d 6
-world/social.d 21
 world/spellareas.d 1
 world/spellauras.d 1
 world/spellcast.d 3

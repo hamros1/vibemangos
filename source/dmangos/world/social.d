@@ -8,7 +8,6 @@
  */
 module dmangos.world.social;
 
-import dmangos.bytes : ByteWriter;
 
 /// `SocialFlag`
 enum SocialFlag : ubyte
@@ -58,25 +57,10 @@ struct FriendInfo
     uint area, level, classId;
 }
 
-/// `SMSG_FRIEND_STATUS`: `result` about `guid` (with its state when it is online).
-const(ubyte)[] friendStatusPacket(FriendsResult result, ulong guid, const FriendInfo info = FriendInfo.init)
-{
-    ByteWriter w;
-    w.put(cast(ubyte) result);
-    w.put(guid);
-    if (result == FriendsResult.addedOnline || result == FriendsResult.online)
-    {
-        w.put(cast(ubyte) info.status);
-        w.put(info.area);
-        w.put(info.level);
-        w.put(info.classId);
-    }
-    return w.data;
-}
-
 /// See the module documentation.
 final class Contacts
 {
+    import dmangos.protocol.social : Friend, friendList, friendStatus, ignoreList;
     import dmangos.world.character : Character;
     import dmangos.world.session : Handles, WorldState;
 
@@ -88,10 +72,10 @@ final class Contacts
         this.me = me;
     }
 
-    import dmangos.bytes : ByteReader, ByteWriter;
+    import dmangos.bytes : ByteReader;
     import dmangos.world.opcodes;
     import dmangos.world.packets : ClientGuid;
-    import dmangos.world.social : FriendInfo, friendLimit, FriendsResult, friendStatusPacket, FriendStatus,
+    import dmangos.world.social : FriendInfo, friendLimit, FriendsResult, FriendStatus,
         ignoreLimit, SocialFlag;
 
     private ubyte[ulong] social; // guid -> `SocialFlag`s
@@ -121,36 +105,17 @@ final class Contacts
     /// Sends the friend list and the ignore list.
     package void sendSocialLists()
     {
-        ByteWriter friends, ignored;
-        ubyte friendCount, ignoredCount;
-        ByteWriter friendEntries, ignoredEntries;
+        Friend[] friends;
+        ulong[] ignored;
         foreach (guid, flags; social)
         {
             if (flags & SocialFlag.friend)
-            {
-                ++friendCount;
-                friendEntries.put(guid);
-                const info = friendInfo(guid);
-                friendEntries.put(cast(ubyte) info.status);
-                if (info.status != FriendStatus.offline)
-                {
-                    friendEntries.put(info.area);
-                    friendEntries.put(info.level);
-                    friendEntries.put(info.classId);
-                }
-            }
+                friends ~= Friend(guid, friendInfo(guid));
             if (flags & SocialFlag.ignored)
-            {
-                ++ignoredCount;
-                ignoredEntries.put(guid);
-            }
+                ignored ~= guid;
         }
-        friends.put(friendCount);
-        friends.putBytes(friendEntries.data);
-        ignored.put(ignoredCount);
-        ignored.putBytes(ignoredEntries.data);
-        me.deliver(Opcode.SMSG_FRIEND_LIST, friends.data);
-        me.deliver(Opcode.SMSG_IGNORE_LIST, ignored.data);
+        me.deliver(friendList(friends));
+        me.deliver(ignoreList(ignored));
     }
 
     /// A friend's state, here or on another node; offline if it is not online
@@ -198,21 +163,21 @@ final class Contacts
         const name = normalizedName(reader.readCString());
         const low = name.length ? me.env.worldDatabase.characterGuid(name) : 0;
         if (low == 0)
-            return me.deliver(Opcode.SMSG_FRIEND_STATUS, friendStatusPacket(FriendsResult.notFound, 0));
+            return me.deliver(friendStatus(FriendsResult.notFound, 0));
         const guid = me.ids.playerGuid(low);
         if (guid == me.player.guid)
-            return me.deliver(Opcode.SMSG_FRIEND_STATUS, friendStatusPacket(FriendsResult.self, guid));
+            return me.deliver(friendStatus(FriendsResult.self, guid));
         if (befriends(guid))
-            return me.deliver(Opcode.SMSG_FRIEND_STATUS, friendStatusPacket(FriendsResult.already, guid));
+            return me.deliver(friendStatus(FriendsResult.already, guid));
         const info = me.env.worldDatabase.nameInfo(low);
         if (!me.isStaff && !me.env.settings.allowTwoSideAddFriend && !info.isNull
             && me.env.clientData.teamForRace(info.get.race) != me.env.clientData.teamForRace(me.player.data.race))
-            return me.deliver(Opcode.SMSG_FRIEND_STATUS, friendStatusPacket(FriendsResult.enemy, guid));
+            return me.deliver(friendStatus(FriendsResult.enemy, guid));
         if (countWith(SocialFlag.friend) >= friendLimit)
-            return me.deliver(Opcode.SMSG_FRIEND_STATUS, friendStatusPacket(FriendsResult.listFull, guid));
+            return me.deliver(friendStatus(FriendsResult.listFull, guid));
         setSocial(guid, cast(ubyte)(social.get(guid, 0) | SocialFlag.friend));
         const state = friendInfo(guid);
-        me.deliver(Opcode.SMSG_FRIEND_STATUS, friendStatusPacket(state.status != FriendStatus.offline
+        me.deliver(friendStatus(state.status != FriendStatus.offline
             ? FriendsResult.addedOnline : FriendsResult.addedOffline, guid, state));
     }
 
@@ -222,7 +187,7 @@ final class Contacts
         if (!befriends(request.guid))
             return;
         setSocial(request.guid, cast(ubyte)(social[request.guid] & ~SocialFlag.friend));
-        me.deliver(Opcode.SMSG_FRIEND_STATUS, friendStatusPacket(FriendsResult.removed, request.guid));
+        me.deliver(friendStatus(FriendsResult.removed, request.guid));
     }
 
     /// The player ignores someone: by name, not itself, not twice.
@@ -235,16 +200,16 @@ final class Contacts
         const name = normalizedName(reader.readCString());
         const low = name.length ? me.env.worldDatabase.characterGuid(name) : 0;
         if (low == 0)
-            return me.deliver(Opcode.SMSG_FRIEND_STATUS, friendStatusPacket(FriendsResult.ignoreNotFound, 0));
+            return me.deliver(friendStatus(FriendsResult.ignoreNotFound, 0));
         const guid = me.ids.playerGuid(low);
         if (guid == me.player.guid)
-            return me.deliver(Opcode.SMSG_FRIEND_STATUS, friendStatusPacket(FriendsResult.ignoreSelf, guid));
+            return me.deliver(friendStatus(FriendsResult.ignoreSelf, guid));
         if (ignores(guid))
-            return me.deliver(Opcode.SMSG_FRIEND_STATUS, friendStatusPacket(FriendsResult.ignoreAlready, guid));
+            return me.deliver(friendStatus(FriendsResult.ignoreAlready, guid));
         if (countWith(SocialFlag.ignored) >= ignoreLimit)
-            return me.deliver(Opcode.SMSG_FRIEND_STATUS, friendStatusPacket(FriendsResult.ignoreFull, guid));
+            return me.deliver(friendStatus(FriendsResult.ignoreFull, guid));
         setSocial(guid, cast(ubyte)(social.get(guid, 0) | SocialFlag.ignored));
-        me.deliver(Opcode.SMSG_FRIEND_STATUS, friendStatusPacket(FriendsResult.ignoreAdded, guid));
+        me.deliver(friendStatus(FriendsResult.ignoreAdded, guid));
     }
 
     @Handles(Opcode.CMSG_DEL_IGNORE, WorldState.inWorld)
@@ -253,7 +218,7 @@ final class Contacts
         if (!ignores(request.guid))
             return;
         setSocial(request.guid, cast(ubyte)(social[request.guid] & ~SocialFlag.ignored));
-        me.deliver(Opcode.SMSG_FRIEND_STATUS, friendStatusPacket(FriendsResult.ignoreRemoved, request.guid));
+        me.deliver(friendStatus(FriendsResult.ignoreRemoved, request.guid));
     }
 
     /**
@@ -279,7 +244,7 @@ final class Contacts
     {
         if (!befriends(guid))
             return;
-        me.deliver(Opcode.SMSG_FRIEND_STATUS, friendStatusPacket(online ? FriendsResult.online : FriendsResult.offline,
+        me.deliver(friendStatus(online ? FriendsResult.online : FriendsResult.offline,
             guid, info));
     }
 
@@ -316,6 +281,7 @@ final class Contacts
  */
 unittest
 {
+    import dmangos.bytes : ByteWriter;
     import core.time : seconds;
     import dmangos.auth.accounts : AccountLevel;
     import dmangos.world.movement : Position;
