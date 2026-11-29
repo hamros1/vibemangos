@@ -34,6 +34,12 @@ commit that changes no bytes: the tests and chaos scenarios, which read the 1.12
 when no game module names its opcodes. Once all are done, `check.sh` enforces the rule (as it enforces that no
 engine module imports a script module).
 
+Until then a ratchet keeps the rest from growing: `tools/harness/protocol-lint.py` counts, in each world and script
+module outside its tests, the server opcodes it names (`Opcode.SMSG_*`, `Opcode.MSG_*`) and its `ByteWriter`s;
+tools/harness/protocol-uses.txt records each count, `check.sh` fails a module with more, and one with fewer lowers
+its line. A group moved lowers the counts of the modules it came from. (Client opcodes, `CMSG_*`, are not counted
+yet: they go with the typed requests.)
+
 Done so far:
 
 - chat (`dmangos.protocol.chat`: `SMSG_MESSAGECHAT`);
