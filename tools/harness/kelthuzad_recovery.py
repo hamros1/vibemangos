@@ -254,7 +254,10 @@ def guardians(fixture):
     raid.stage([[f"targetnpc:{KELTHUZAD}", f"cmd:.modify hp {top * 39 // 100 + 5} {top}",
                  *[f"cmd:.debug cast {SMITE}"] * 3],
                 [f"attack:{KELTHUZAD}"], [f"attack:{KELTHUZAD}"]])
-    wait_for("a Guardian of Icecrown", lambda: seen(raid.logs(), GUARDIAN) or None, 20)
+    # The first comes 5 s after his call; the call waits for the clients to take their commands and the smites to
+    # land (one may fail and go again): slow under a loaded machine, so this wait is generous. The guardians' own
+    # timing is checked below, from the first one's arrival.
+    wait_for("a Guardian of Icecrown", lambda: seen(raid.logs(), GUARDIAN) or None, 40)
     first_at = time.monotonic()
     wait_for("the second guardian", lambda: len(seen(raid.logs(), GUARDIAN)) >= 2 or None, GUARDIANS_EVERY + 4)
     def shackled_one():
