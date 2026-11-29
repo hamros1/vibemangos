@@ -16,6 +16,7 @@ public import dmangos.cluster.protocol : GroupOp; // a cluster message's field
 import dmangos.cluster.protocol : GroupCommand;
 import dmangos.cluster.services : Call, Service, ServiceKind;
 import dmangos.world.context : WorldContext;
+import dmangos.world.character : PlayerDirectory;
 import dmangos.world.group;
 import dmangos.world.map : packetBody;
 import dmangos.world.meetingstone;
@@ -126,7 +127,11 @@ final class GroupService
     import dmangos.world.worldenvironment : WorldEnvironment;
     private WorldEnvironment env; /// what it runs on (docs/ARCHITECTURE.md, "Dependencies")
 
-    private WorldContext context;
+    private PlayerDirectory players;
+    private GroupDirectory directory;
+    private Groups allGroups;
+    /// The realm-wide checkpoint of a service (`dmangos.world.servicecheckpoint`), made by the world.
+    private imported!"dmangos.world.servicecheckpoint".RealmServiceCheckpoint delegate(ServiceKind) checkpointOf;
     /// Who waits at the meeting stones (`dmangos.world.meetingstone`).
     MeetingStoneQueue meetingStones;
     private long sinceMeetingStones; // milliseconds since the queue last moved
@@ -142,10 +147,16 @@ final class GroupService
     }
 
     ///
-    this(WorldContext context)
+    /// The groups' service: what it runs on (`env`), the players (`players`), the members' view across nodes
+    /// (`directory`) and the groups themselves.
+    this(WorldEnvironment env, PlayerDirectory players, GroupDirectory directory, Groups allGroups,
+        imported!"dmangos.world.servicecheckpoint".RealmServiceCheckpoint delegate(ServiceKind) checkpointOf)
     {
-        this.env = context;
-        this.context = context;
+        this.checkpointOf = checkpointOf;
+        this.env = env;
+        this.players = players;
+        this.directory = directory;
+        this.allGroups = allGroups;
     }
 
     /// Refresh the write revision on startup and restore the old coordinator's queues on promotion.
@@ -157,7 +168,7 @@ final class GroupService
 
         stopCoordinator();
         savesCoordinatorState = true;
-        durable = RealmServiceCheckpoint(context, ServiceKind.groupQueue);
+        durable = checkpointOf(ServiceKind.groupQueue);
         ushort previous;
         Duration age;
         const saved = durable.load(takeOver, previous, age);
@@ -170,7 +181,7 @@ final class GroupService
             const(ubyte)[] bytes = saved;
             decode(bytes, state);
             foreach (ref invite; state.invites)
-                context.groups.restoreInvitation(invite);
+                allGroups.restoreInvitation(invite);
             meetingStones = state.stones;
             lastSavedState = saved.dup;
             const cluster = env.settings.cluster;
@@ -198,16 +209,16 @@ final class GroupService
         import dmangos.plaindata : encode;
 
         ubyte[] bytes;
-        const state = CoordinatorState(context.groups.openInvitations(), meetingStones);
+        const state = CoordinatorState(allGroups.openInvitations(), meetingStones);
         encode(bytes, state);
         return bytes;
     }
 
     private void checkpoint(bool changed)
     {
-        if (!savesCoordinatorState || !context.canWrite())
+        if (!savesCoordinatorState || !env.canWrite())
             return;
-        const active = context.groups.invitedTo.length || meetingStones.players.length || meetingStones.parties.length
+        const active = allGroups.invitedTo.length || meetingStones.players.length || meetingStones.parties.length
             || meetingStones.offline.length;
         if (!active && !lastSavedState.length && !clearOldCheckpoint)
             return;
@@ -232,11 +243,11 @@ final class GroupService
     /// Runs a command that came from node `via` (this node's own id for its own players).
     void run(const GroupCommand c, ushort via)
     {
-        if (!context.canWrite())
+        if (!env.canWrite())
             return;
         scope (success) checkpoint(true);
-        context.heardFrom(c.guid, via);
-        auto groups = context.groups;
+        players.heardFrom(c.guid, via);
+        auto groups = allGroups;
         final switch (c.op) // the deserializer refused any other value
         {
         case GroupOp.invite:
@@ -258,7 +269,7 @@ final class GroupService
                 return;
             const leader = group.leader;
             groups.uninvite(c.guid);
-            context.deliverTo(leader, Opcode.SMSG_GROUP_DECLINE, packetBody(ServerGroupDecline(c.name)));
+            directory.deliverTo(leader, Opcode.SMSG_GROUP_DECLINE, packetBody(ServerGroupDecline(c.name)));
             return;
         case GroupOp.uninviteGuid:
             if (c.target != c.guid)
@@ -276,7 +287,7 @@ final class GroupService
             return uninvite(c, guid, c.text);
         case GroupOp.setLeader:
             auto group = groups.of(c.guid);
-            if (group is null || !group.isLeader(c.guid) || context.statusOf(c.target) == MemberStatus.offline
+            if (group is null || !group.isLeader(c.guid) || directory.statusOf(c.target) == MemberStatus.offline
                 || groups.of(c.target) !is group)
                 return;
             group.changeLeader(c.target);
@@ -395,23 +406,23 @@ final class GroupService
             if (env.now() < recoveredInvitesUntil)
                 return; // a gateway may still be restoring its players and their presence
             recoveredInvitesUntil = MonoTime.init;
-            foreach (ref invite; context.groups.openInvitations())
+            foreach (ref invite; allGroups.openInvitations())
                 if (!invite.group && !online(invite.leader))
-                    context.groups.uninvite(invite.leader);
+                    allGroups.uninvite(invite.leader);
                 else if (!online(invite.recipient))
-                    context.groups.uninvite(invite.recipient);
+                    allGroups.uninvite(invite.recipient);
         }
         sinceMeetingStones += elapsed.total!"msecs";
         if (sinceMeetingStones < 1000)
             return;
         const ms = sinceMeetingStones;
         sinceMeetingStones = 0;
-        if (context.canWrite())
-            foreach (group; context.groups.byId)
+        if (env.canWrite())
+            foreach (group; allGroups.byId)
                 group.updateOfflineLeader(env.unixTime, env.settings.offlineGroupLeaderDelay);
         if (meetingStones.parties.length == 0 && meetingStones.players.length == 0)
             return;
-        auto groups = context.groups;
+        auto groups = allGroups;
         foreach (q; meetingStones.parties.dup)
         {
             auto group = groups.byId.get(q.group, null);
@@ -472,7 +483,7 @@ final class GroupService
                 (StillLooking s) {
                     if (auto group = groups.byId.get(s.group, null))
                         foreach (ref m; group.members)
-                            context.deliverTo(m.guid, Opcode.SMSG_MEETINGSTONE_IN_PROGRESS, null);
+                            directory.deliverTo(m.guid, Opcode.SMSG_MEETINGSTONE_IN_PROGRESS, null);
                 });
     }
 
@@ -480,7 +491,7 @@ private:
     // At a stone: a party's leader queues its party; a player alone queues itself.
     void meetingStoneJoin(const ref GroupCommand c)
     {
-        auto groups = context.groups;
+        auto groups = allGroups;
         const team = cast(uint) env.clientData.teamForRace(c.race);
         if (auto group = groups.of(c.guid))
         {
@@ -500,7 +511,7 @@ private:
 
     void meetingStoneLeave(const ref GroupCommand c)
     {
-        if (auto group = context.groups.of(c.guid))
+        if (auto group = allGroups.of(c.guid))
         {
             if (group.isLeader(c.guid) && meetingStones.removeParty(group.id))
                 return broadcast(group, ServerMeetingStoneSetQueue(0, QueueStatus.leftQueue));
@@ -512,7 +523,7 @@ private:
 
     void meetingStoneInfo(const ref GroupCommand c)
     {
-        if (auto group = context.groups.of(c.guid))
+        if (auto group = allGroups.of(c.guid))
         {
             meetingStones.forgetOffline(c.guid); // in a group now: its own place is no more
             if (const party = meetingStones.party(group.id))
@@ -541,7 +552,7 @@ private:
     void completed(Group group)
     {
         foreach (ref m; group.members)
-            context.deliverTo(m.guid, Opcode.SMSG_MEETINGSTONE_COMPLETE, null);
+            directory.deliverTo(m.guid, Opcode.SMSG_MEETINGSTONE_COMPLETE, null);
         broadcast(group, ServerMeetingStoneSetQueue(0, QueueStatus.none));
     }
 
@@ -552,9 +563,9 @@ private:
         foreach (ref m; group.members)
         {
             ubyte c;
-            if (auto local = context.onlinePlayer(m.guid))
+            if (auto local = players.onlinePlayer(m.guid))
                 c = local.character.data.classId;
-            else if (auto remote = context.remotePlayer(m.guid))
+            else if (auto remote = players.remotePlayer(m.guid))
                 c = remote.entry.classId;
             classes ~= c;
         }
@@ -563,25 +574,25 @@ private:
 
     bool online(ulong guid)
     {
-        return context.onlinePlayer(guid) !is null || context.remotePlayer(guid) !is null;
+        return players.onlinePlayer(guid) !is null || players.remotePlayer(guid) !is null;
     }
 
     void send(T)(ulong guid, const T packet)
     {
-        context.deliverTo(guid, T.opcode, packetBody(packet));
+        directory.deliverTo(guid, T.opcode, packetBody(packet));
     }
 
     void broadcast(T)(const Group group, const T packet)
     {
         const body_ = packetBody(packet);
         foreach (ref m; group.members)
-            context.deliverTo(m.guid, T.opcode, body_);
+            directory.deliverTo(m.guid, T.opcode, body_);
     }
 
     /// `SMSG_PARTY_COMMAND_RESULT` to the player who gave the command.
     void result(const ref GroupCommand c, PartyOperation operation, string member, PartyResult code)
     {
-        context.deliverTo(c.guid, Opcode.SMSG_PARTY_COMMAND_RESULT,
+        directory.deliverTo(c.guid, Opcode.SMSG_PARTY_COMMAND_RESULT,
             packetBody(ServerPartyCommandResult(operation, member, code)));
     }
 
@@ -591,19 +602,19 @@ private:
         with (PartyOperation) with (PartyResult)
         {
             const name = c.text;
-            auto raids = context.groups.battlegroundRaids;
+            auto raids = allGroups.battlegroundRaids;
             if (raids !is null && raids.of(c.guid) !is null)
                 return result(c, PARTY_OP_INVITE, name, ERR_ALREADY_IN_GROUP_S);
             ulong recipient;
             ubyte recipientRace;
             string recipientName;
-            if (auto local = context.onlinePlayer(name))
+            if (auto local = players.onlinePlayer(name))
             {
                 recipient = local.character.guid;
                 recipientRace = local.character.data.race;
                 recipientName = local.character.data.name;
             }
-            else if (auto remote = context.remotePlayer(name))
+            else if (auto remote = players.remotePlayer(name))
             {
                 recipient = remote.entry.guid;
                 recipientRace = remote.entry.race;
@@ -617,7 +628,7 @@ private:
                 && env.clientData.teamForRace(c.race) != env.clientData.teamForRace(recipientRace))
                 return result(c, PARTY_OP_INVITE, name, ERR_PLAYER_WRONG_FACTION);
 
-            auto groups = context.groups;
+            auto groups = allGroups;
             auto group = groups.of(c.guid);
             if (group is null)
                 group = groups.invitationOf(c.guid);
@@ -645,7 +656,7 @@ private:
                     return group.removeAllInvites();
             }
             checkpoint(true);
-            context.deliverTo(recipient, Opcode.SMSG_GROUP_INVITE, packetBody(ServerGroupInvite(c.name)));
+            directory.deliverTo(recipient, Opcode.SMSG_GROUP_INVITE, packetBody(ServerGroupInvite(c.name)));
             result(c, PARTY_OP_INVITE, name, ERR_PARTY_RESULT_OK);
         }
     }
@@ -653,7 +664,7 @@ private:
     /// Whether the player may uninvite: only a group's leader or an assistant.
     PartyResult canUninvite(const ref GroupCommand c)
     {
-        auto group = context.groups.of(c.guid);
+        auto group = allGroups.of(c.guid);
         if (group is null)
             return PartyResult.ERR_NOT_IN_GROUP;
         if (!group.isLeader(c.guid) && !group.isAssistant(c.guid))
@@ -667,13 +678,13 @@ private:
         const allowed = canUninvite(c);
         if (allowed != PartyResult.ERR_PARTY_RESULT_OK)
             return result(c, PartyOperation.PARTY_OP_LEAVE, "", allowed);
-        auto group = context.groups.of(c.guid);
+        auto group = allGroups.of(c.guid);
         if (group.isLeader(guid))
             return result(c, PartyOperation.PARTY_OP_LEAVE, "", PartyResult.ERR_NOT_LEADER);
         if (guid && group.isMember(guid))
             return cast(void) group.removeMember(guid, RemoveMethod.kick);
         if (guid && group.isInvited(guid))
-            return context.groups.uninvite(guid);
+            return allGroups.uninvite(guid);
         result(c, PartyOperation.PARTY_OP_LEAVE, name is null ? "" : name, PartyResult.ERR_TARGET_NOT_IN_GROUP_S);
     }
 }

@@ -54,17 +54,35 @@ The world server's modules, by layer:
 
 `WorldContext` (world/context.d) wires the node together: its maps, sessions, ids, update loop and the subsystems
 (dungeons, the post office, dead creatures, region recovery, ...). It is not meant to be what every part reaches
-through. A part takes what it uses in its constructor, wired once where it is made: what the world runs on, the
-`WorldEnvironment` role (world/worldenvironment.d: the client's and the world's data, the settings, the time, the
-node, the database), which `WorldContext` implements; and beside it the few services it calls (a `Character`'s
-`Mailbox` takes the environment, the `PostOffice` and where mail ids come from). Each environment accessor reads the
-context's current value, so a test's clock, a reloaded configuration and a fenced database are seen at once.
+through. A part takes what it uses when it is made, wired once where it is made, as roles the context implements:
+
+| role | module | what it gives |
+|---|---|---|
+| `WorldEnvironment` | world/worldenvironment.d | the client's and the world's data, the settings, the time, the node, whether it may write, the database |
+| `PlayerDirectory` | world/character.d | the players here (by guid or name, all of them), and where another node's are |
+| `MapDirectory` | world/map.d | a map, or a copy of one, by id |
+| `IdSource` | world/idsource.d | new ids: item guids, mail ids, temporary counters, the gameplay sequence |
+| `ScriptWorld` | world/scriptworld.d | the scripts of spells, area triggers, items and dungeons; database scripts; signals; conditions |
+| `GroupDirectory` | world/group.d | a player's group view across nodes |
+
+Each accessor reads the context's current value, so a test's clock, a reloaded configuration and a fenced database
+are seen at once. Beside the roles a part takes the services it calls, those the context makes once: a
+`Character` holds the `Groups`, `RemoteSpells`, `Dungeons`, `ServiceHost`, `Ships`, `Battlegrounds`,
+`DeadCreatures`, `GroupRelay`, `ScriptRuntime` and the world PvP and invasion followers; its parts take what they
+use in their constructor (a `Mailbox` the environment, the `PostOffice` and where mail ids come from). The
+subsystems hold the environment beside their context.
 
 The rules themselves (combat.d, experience.d, the spell formulas) take what they need as parameters, and stay so.
 
+Left on the context on purpose: the composition (world/main.d), the cluster bridge (world/clusterbridge.d), which
+adapts the cluster to the world, and the cluster hooks: the `send*`/`*Elsewhere` delegates main.d sets in a
+cluster, null when standalone, each one injected on its own. The guilds (replaced as a whole at each change) and the
+player relay (set after start-up) are reached through the context too.
+
 `tools/harness/context-lint.py` keeps the direction: tools/harness/context-uses.txt records how often each module
 uses the context (`context.`, outside its tests), `check.sh` fails a module that uses it more, and one that uses it
-less lowers its line. The count only goes down.
+less lowers its line. The count only goes down. (It counts `context.` only: a subsystem whose field is `world` is
+read by its `world.` uses.)
 
 ## The life of a packet
 

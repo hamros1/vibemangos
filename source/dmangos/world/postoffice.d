@@ -8,20 +8,25 @@ module dmangos.world.postoffice;
 import core.time : MonoTime;
 import dmangos.world.auctionhouse;
 import dmangos.world.database : MailRecord;
-import dmangos.world.context : WorldContext;
 
 /// See the module documentation.
 final class PostOffice
 {
+    import dmangos.world.group : GroupDirectory;
+    import dmangos.world.idsource : IdSource;
     import dmangos.world.worldenvironment : WorldEnvironment;
-    private WorldEnvironment env; /// what it runs on (docs/ARCHITECTURE.md, "Dependencies")
 
-    private WorldContext world;
+    private WorldEnvironment env;
+    private IdSource ids;
+    private GroupDirectory players;
 
-    this(WorldContext world)
+    /// The post: what it runs on (`env`), where mail ids come from (`ids`), and how a player on any node is told
+    /// (`players`).
+    this(WorldEnvironment env, IdSource ids, GroupDirectory players)
     {
-        this.env = world;
-        this.world = world;
+        this.env = env;
+        this.ids = ids;
+        this.players = players;
     }
 
     /**
@@ -33,12 +38,12 @@ final class PostOffice
         import dmangos.world.opcodes : Opcode;
 
         const now = env.unixTime;
-        mail.id = world.nextMailId();
+        mail.id = ids.nextMailId();
         mail.deliverTime = now + delay;
         mail.expireTime = mail.deliverTime + (mail.cod ? 3 : 30) * 24 * 60 * 60;
         env.worldDatabase.sendMail(mail);
         if (delay == 0)
-            world.deliverTo(mail.receiver, Opcode.SMSG_RECEIVED_MAIL, [ubyte(0), 0, 0, 0]);
+            players.deliverTo(mail.receiver, Opcode.SMSG_RECEIVED_MAIL, [ubyte(0), 0, 0, 0]);
     }
 
     /**
@@ -61,7 +66,7 @@ final class PostOffice
         m.checked = checkCopied;
         if (body.length)
         {
-            m.itemTextId = world.nextMailId();
+            m.itemTextId = ids.nextMailId();
             env.worldDatabase.saveItemText(m.itemTextId, body);
         }
         if (withItem && a.itemGuid)
@@ -94,10 +99,10 @@ final class PostOffice
 
         const house = auctionHouse(a.houseId);
         const cut = house is null ? 0 : a.cut(*house, env.settings.rateAuctionCut);
-        world.deliverTo(a.owner, Opcode.SMSG_AUCTION_OWNER_NOTIFICATION, ownerNotification(a, true));
+        players.deliverTo(a.owner, Opcode.SMSG_AUCTION_OWNER_NOTIFICATION, ownerNotification(a, true));
         auctionMail(a.owner, a, AuctionMail.successful, a.bid + a.deposit - cut, false,
             format!"%16x:%s:%s:%s:%s"(a.bidder, a.bid, a.buyout, a.deposit, cut));
-        world.deliverTo(a.bidder, Opcode.SMSG_AUCTION_BIDDER_NOTIFICATION, bidderNotification(a, true));
+        players.deliverTo(a.bidder, Opcode.SMSG_AUCTION_BIDDER_NOTIFICATION, bidderNotification(a, true));
         auctionMail(a.bidder, a, AuctionMail.won, 0, true, format!"%16x:%s:%s"(a.owner, a.bid, a.buyout));
     }
 
@@ -106,7 +111,7 @@ final class PostOffice
     {
         import dmangos.world.opcodes : Opcode;
 
-        world.deliverTo(a.owner, Opcode.SMSG_AUCTION_OWNER_NOTIFICATION, ownerNotification(a, false));
+        players.deliverTo(a.owner, Opcode.SMSG_AUCTION_OWNER_NOTIFICATION, ownerNotification(a, false));
         auctionMail(a.owner, a, AuctionMail.expired, 0, true);
     }
 
@@ -115,7 +120,7 @@ final class PostOffice
     {
         import dmangos.world.opcodes : Opcode;
 
-        world.deliverTo(old.bidder, Opcode.SMSG_AUCTION_BIDDER_NOTIFICATION, bidderNotification(old, false));
+        players.deliverTo(old.bidder, Opcode.SMSG_AUCTION_BIDDER_NOTIFICATION, bidderNotification(old, false));
         auctionMail(old.bidder, old, AuctionMail.outbidded, old.bid, false);
     }
 

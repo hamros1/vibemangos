@@ -34,7 +34,7 @@ world/gmtargets.d 6
 world/gmticket.d 14
 world/gmworld.d 8
 world/grouphandlers.d 7
-world/groupservice.d 40
+world/groupservice.d 5
 world/guildhandlers.d 24
 world/honorweek.d 6
 world/instancescripting.d 15

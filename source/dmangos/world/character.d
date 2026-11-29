@@ -111,6 +111,9 @@ interface PlayerDirectory
     /// The players this node simulates.
     Character[] onlinePlayers();
 
+    /// The player `guid` was heard from through node `node` (where it is now, as far as this node knows).
+    void heardFrom(ulong guid, ushort node);
+
     /// Where another node says a player it simulates is (by guid, or by name), or null.
     const(imported!"dmangos.world.context".RemotePlayer)* remotePlayer(ulong guid);
     /// ditto
