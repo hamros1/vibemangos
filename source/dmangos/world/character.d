@@ -39,7 +39,8 @@ import dmangos.world.gmaccess : GmAccess, readGmAccess;
 import dmangos.world.gmtargets : GmTargets;
 import dmangos.world.combathandlers : CombatHandlers;
 import dmangos.world.death : DeathHandlers;
-import dmangos.world.loothandlers : LootHandlers;
+import dmangos.world.loothandlers : killValueAt, LootHandlers, lootedOutNow, prepareBodyLootFor, rewardCreatureExperience,
+    rewardCreatureKillFor, setLootRightsFor;
 import dmangos.world.spellhandlers : SpellHandlers;
 import dmangos.world.aurahandlers : AuraHandlers;
 import dmangos.world.classspells : ClassSpells;

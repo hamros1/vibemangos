@@ -1432,7 +1432,7 @@ final class RemoteSpells
             return false;
         if (blow.remotePlayer && creature !is null && !creature.petOwner)
         {
-            Character.rewardCreatureKillFor(world, victim.map, creature, creature.lootRecipient);
+            imported!"dmangos.world.loothandlers".rewardCreatureKillFor(world, victim.map, creature, creature.lootRecipient);
             world.startScript(DbScriptType.creatureDeath, creature.template_.entry, victim.map, creature.guid,
                 blow.remotePlayer);
         }
