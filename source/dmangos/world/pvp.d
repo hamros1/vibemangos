@@ -19,6 +19,8 @@
  */
 module dmangos.world.pvp;
 
+import dmangos.protocol.combat : ClientTogglePvP;
+
 /// The PvP flag's and the contested flag's timers, in milliseconds.
 enum int pvpFlagMs = 300_000, pvpContestedMs = 30_000;
 
@@ -127,9 +129,9 @@ final class PvP
 
     /// The client toggles PvP: a byte sets the wish to fight players, none toggles it.
     @Handles(Opcode.CMSG_TOGGLE_PVP, WorldState.inWorld)
-    void handleTogglePvP(ref ByteReader reader)
+    void handleTogglePvP(const ClientTogglePvP request)
     {
-        const desired = reader.remaining >= 1 ? reader.read!ubyte != 0 : !hasPlayerFlag(PlayerFlagsPvP.desired);
+        const desired = request.on.isNull ? !hasPlayerFlag(PlayerFlagsPvP.desired) : request.on.get != 0;
         setPlayerFlag(PlayerFlagsPvP.desired, desired);
         if (desired)
             updatePvP(true);

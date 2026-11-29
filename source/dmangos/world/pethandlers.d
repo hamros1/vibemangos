@@ -137,7 +137,8 @@ bool validPetName(string name) @safe
 /// See the module documentation.
 mixin template PetHandlers()
 {
-    import dmangos.protocol.pet : ClientPetAction, ClientPetNameQuery, ClientPetRename;
+    import dmangos.protocol.pet : ClientPetAction, ClientPetCancelAura, ClientPetCastSpell, ClientPetNameQuery,
+        ClientPetRename, ClientPetSetAction, ClientPetSpellAutocast, ClientUnstablePet;
     import dmangos.protocol.packet : ClientGuid;
     import dmangos.world.money : Copper;
     import std.algorithm.sorting : sort;
@@ -1977,11 +1978,10 @@ mixin template PetHandlers()
 
     /// The client casts a spell from the pet's spellbook.
     @Handles(Opcode.CMSG_PET_CAST_SPELL, WorldState.inWorld)
-    void handlePetCastSpell(ref ByteReader reader)
+    void handlePetCastSpell(const ClientPetCastSpell request)
     {
-        const guid = reader.read!ulong;
-        const spell = reader.read!uint;
-        const targets = SpellTargets.read(reader);
+        const guid = request.guid, spell = request.spell;
+        const targets = request.targets;
         auto pet = ownPetNamed(guid);
         if (pet is null || !pet.alive)
             return;
@@ -1990,16 +1990,13 @@ mixin template PetHandlers()
 
     /// The client moves a button, or a spell put on or taken off the bar.
     @Handles(Opcode.CMSG_PET_SET_ACTION, WorldState.inWorld)
-    void handlePetSetAction(ref ByteReader reader)
+    void handlePetSetAction(const ClientPetSetAction request)
     {
-        const guid = reader.read!ulong;
-        const count = reader.remaining >= 16 ? 2 : 1;
-        uint[2] position, data;
+        const guid = request.guid, count = request.count;
+        const uint[2] position = request.position, data = request.data;
         bool moveCommand;
         foreach (i; 0 .. count)
         {
-            position[i] = reader.read!uint;
-            data[i] = reader.read!uint;
             if (position[i] >= barSize)
                 return;
             const type = buttonType(data[i]);
@@ -2047,11 +2044,10 @@ mixin template PetHandlers()
 
     /// The client sets a pet spell to cast by itself, or not.
     @Handles(Opcode.CMSG_PET_SPELL_AUTOCAST, WorldState.inWorld)
-    void handlePetSpellAutocast(ref ByteReader reader)
+    void handlePetSpellAutocast(const ClientPetSpellAutocast request)
     {
-        const guid = reader.read!ulong;
-        const spell = reader.read!uint;
-        const on = reader.read!ubyte != 0;
+        const guid = request.guid, spell = request.spell;
+        const on = request.on != 0;
         auto pet = ownPetNamed(guid);
         if (pet is null)
             return;
@@ -2322,11 +2318,11 @@ mixin template PetHandlers()
      * ones stay), and its training points are its level times its loyalty level less one.
      */
     @Handles(Opcode.CMSG_PET_UNLEARN, WorldState.inWorld)
-    void handlePetUnlearn(ref ByteReader reader)
+    void handlePetUnlearn(const ClientGuid request)
     {
         import dmangos.world.inventory : BuyResult;
 
-        auto pet = ownPetNamed(reader.read!ulong);
+        auto pet = ownPetNamed(request.guid);
         if (pet is null || !petMayUntrain())
             return;
         const cost = Copper(petUntrainCost());
@@ -2350,9 +2346,9 @@ mixin template PetHandlers()
 
     /// The client tells the pet to stop attacking.
     @Handles(Opcode.CMSG_PET_STOP_ATTACK, WorldState.inWorld)
-    void handlePetStopAttack(ref ByteReader reader)
+    void handlePetStopAttack(const ClientGuid request)
     {
-        auto pet = ownPetNamed(reader.read!ulong);
+        auto pet = ownPetNamed(request.guid);
         if (pet is null || !pet.alive || pet.ai is null)
             return;
         pet.ai.petStopAttack(map);
@@ -2360,9 +2356,9 @@ mixin template PetHandlers()
 
     /// The client abandons the pet: a beast is let go for good; a demon goes back.
     @Handles(Opcode.CMSG_PET_ABANDON, WorldState.inWorld)
-    void handlePetAbandon(ref ByteReader reader)
+    void handlePetAbandon(const ClientGuid request)
     {
-        auto pet = ownPetNamed(reader.read!ulong);
+        auto pet = ownPetNamed(request.guid);
         if (pet is null)
             return;
         if (petState().type == PetType.hunter)
@@ -2380,10 +2376,10 @@ mixin template PetHandlers()
 
     /// `CMSG_PET_CANCEL_AURA`: one of the pet's auras taken off.
     @Handles(Opcode.CMSG_PET_CANCEL_AURA, WorldState.inWorld)
-    void handlePetCancelAura(ref ByteReader reader)
+    void handlePetCancelAura(const ClientPetCancelAura request)
     {
-        auto pet = ownPetNamed(reader.read!ulong);
-        const spell = reader.read!uint;
+        auto pet = ownPetNamed(request.guid);
+        const spell = request.spell;
         if (pet is null)
             return;
         if (auto aura = pet.auras.find(spell))
@@ -2535,25 +2531,23 @@ mixin template PetHandlers()
 
     /// ditto
     @Handles(Opcode.CMSG_UNSTABLE_PET, WorldState.inWorld)
-    void handleUnstablePet(ref ByteReader reader)
+    void handleUnstablePet(const ClientUnstablePet request)
     {
-        const npc = reader.read!ulong;
-        takeOutOfStable(npc, reader.read!uint);
+        takeOutOfStable(request.npc, request.number);
     }
 
     /// ditto
     @Handles(Opcode.CMSG_STABLE_SWAP_PET, WorldState.inWorld)
-    void handleStableSwapPet(ref ByteReader reader)
+    void handleStableSwapPet(const ClientUnstablePet request)
     {
-        const npc = reader.read!ulong;
-        takeOutOfStable(npc, reader.read!uint);
+        takeOutOfStable(request.npc, request.number);
     }
 
     /// The client buys another stable slot, at `StableSlotPrices.dbc`'s price.
     @Handles(Opcode.CMSG_BUY_STABLE_SLOT, WorldState.inWorld)
-    void handleBuyStableSlot(ref ByteReader reader)
+    void handleBuyStableSlot(const ClientGuid request)
     {
-        if (!atStableMaster(reader.read!ulong))
+        if (!atStableMaster(request.guid))
             return sendStableResult(StableResult.failed);
         if (stableSlots >= maxStableSlots)
             return sendStableResult(StableResult.failed);

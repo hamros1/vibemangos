@@ -8,6 +8,8 @@
  */
 module dmangos.world.social;
 
+import dmangos.protocol.social : ClientPlayerName;
+
 
 /// `SocialFlag`
 enum SocialFlag : ubyte
@@ -155,12 +157,12 @@ final class Contacts
 
     /// The player adds a friend: by name, of the player's faction (unless allowed), not itself, not twice.
     @Handles(Opcode.CMSG_ADD_FRIEND, WorldState.inWorld)
-    void handleAddFriend(ref ByteReader reader)
+    void handleAddFriend(const ClientPlayerName request)
     {
         import dmangos.world.objects : HighGuid, makeGuid;
         import dmangos.world.names : normalizedName;
 
-        const name = normalizedName(reader.readCString());
+        const name = normalizedName(request.name);
         const low = name.length ? me.env.worldDatabase.characterGuid(name) : 0;
         if (low == 0)
             return me.deliver(friendStatus(FriendsResult.notFound, 0));
@@ -192,12 +194,12 @@ final class Contacts
 
     /// The player ignores someone: by name, not itself, not twice.
     @Handles(Opcode.CMSG_ADD_IGNORE, WorldState.inWorld)
-    void handleAddIgnore(ref ByteReader reader)
+    void handleAddIgnore(const ClientPlayerName request)
     {
         import dmangos.world.objects : HighGuid, makeGuid;
         import dmangos.world.names : normalizedName;
 
-        const name = normalizedName(reader.readCString());
+        const name = normalizedName(request.name);
         const low = name.length ? me.env.worldDatabase.characterGuid(name) : 0;
         if (low == 0)
             return me.deliver(friendStatus(FriendsResult.ignoreNotFound, 0));

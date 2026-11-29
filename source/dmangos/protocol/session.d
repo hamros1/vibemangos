@@ -106,3 +106,10 @@ struct ClientRequestAccountData
     uint type;
 }
 
+/// `CMSG_UPDATE_ACCOUNT_DATA`: a block of the client's settings, zlib-compressed, `size` its size uncompressed.
+struct ClientUpdateAccountData
+{
+    uint type;
+    uint size;
+    @Remainder ubyte[] data;
+}

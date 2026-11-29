@@ -5,9 +5,10 @@
 module dmangos.protocol.pet;
 
 import dmangos.serialization;
-import dmangos.bytes : ByteWriter;
+import dmangos.bytes : ByteReader, ByteWriter;
 import dmangos.protocol.packet : Packet;
 import dmangos.world.opcodes : Opcode;
+import dmangos.world.spellcast : SpellTargets;
 import dmangos.world.creatureai : ReactState;
 import dmangos.world.database : PetSpellRecord;
 import dmangos.world.pet : ActionBar, actionButton, CommandState, PetCooldown, StableEntry;
@@ -164,4 +165,55 @@ struct ClientPetRename
 {
     ulong guid;
     @CString string name;
+}
+
+/// `CMSG_PET_CAST_SPELL`
+struct ClientPetCastSpell
+{
+    ulong guid;
+    uint spell;
+    SpellTargets targets;
+}
+
+/// `CMSG_PET_SET_ACTION`: one button set, or two swapped.
+struct ClientPetSetAction
+{
+    ulong guid;
+    uint[2] position, data;
+    uint count; /// 1 or 2: not on the wire
+
+    static ClientPetSetAction read(ref ByteReader reader)
+    {
+        ClientPetSetAction result;
+        result.guid = reader.read!ulong;
+        result.count = reader.remaining >= 16 ? 2 : 1;
+        foreach (i; 0 .. result.count)
+        {
+            result.position[i] = reader.read!uint;
+            result.data[i] = reader.read!uint;
+        }
+        return result;
+    }
+}
+
+/// `CMSG_PET_SPELL_AUTOCAST`
+struct ClientPetSpellAutocast
+{
+    ulong guid;
+    uint spell;
+    ubyte on;
+}
+
+/// `CMSG_PET_CANCEL_AURA`
+struct ClientPetCancelAura
+{
+    ulong guid;
+    uint spell;
+}
+
+/// `CMSG_UNSTABLE_PET`, `CMSG_STABLE_SWAP_PET`: a stabled pet taken out (or swapped for the one out).
+struct ClientUnstablePet
+{
+    ulong npc;
+    uint number; /// the pet's
 }

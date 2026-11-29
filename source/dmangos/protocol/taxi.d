@@ -4,6 +4,7 @@
  */
 module dmangos.protocol.taxi;
 
+import dmangos.serialization;
 import dmangos.bytes : ByteWriter;
 import dmangos.protocol.packet : Packet;
 import dmangos.world.opcodes : Opcode;
@@ -41,4 +42,19 @@ Packet activateTaxiReply(uint reply)
     ByteWriter w;
     w.put(reply);
     return Packet(Opcode.SMSG_ACTIVATETAXIREPLY, w.data);
+}
+
+/// `CMSG_ACTIVATETAXI`: a flight from one node to the next.
+struct ClientActivateTaxi
+{
+    ulong flightMaster;
+    uint[2] nodes;
+}
+
+/// `CMSG_ACTIVATETAXIEXPRESS`: a flight over several nodes.
+struct ClientActivateTaxiExpress
+{
+    ulong flightMaster;
+    uint totalCost; /// the client's
+    @LengthPrefix!uint uint[] nodes;
 }

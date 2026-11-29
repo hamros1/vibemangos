@@ -129,7 +129,7 @@ package:
 
     /// The one asked accepts; both count down 3 seconds.
     @Handles(Opcode.CMSG_DUEL_ACCEPTED, WorldState.inWorld)
-    void handleDuelAccepted(ref ByteReader reader)
+    void handleDuelAccepted()
     {
         auto other = opponent();
         if (other is null || duel.initiator == me.player.guid)
@@ -145,7 +145,7 @@ package:
 
     /// Declined (or, once begun, given up: lost).
     @Handles(Opcode.CMSG_DUEL_CANCELLED, WorldState.inWorld)
-    void handleDuelCancelled(ref ByteReader reader)
+    void handleDuelCancelled()
     {
         auto other = opponent();
         if (other is null)

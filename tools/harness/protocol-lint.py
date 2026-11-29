@@ -6,6 +6,8 @@ Counts, in each world, script and login-server module outside its tests, two thi
 - the server opcodes it sends (`Opcode.SMSG_*`, `Opcode.MSG_*` named, not compared: `== Opcode.X`, `!= Opcode.X`,
   `case Opcode.X:` test what came, a client's `MSG_*` included). These belong to the protocol package
   (`dmangos.protocol`): none is allowed (the packet rule, docs/PROTOCOL.md).
+- its handlers that take a `ByteReader` (the game's): a client's packet is read into a request struct of the
+  protocol package by the dispatcher. None is allowed.
 - its `ByteWriter`s: a packet built by hand, or (most of those left) state serialized for a handoff or a
   checkpoint, which goes to typed structs with the persistence work. tools/harness/protocol-uses.txt records each
   module's count; a module with more fails, one with fewer lowers its line.
@@ -22,6 +24,7 @@ SOURCE = os.path.join(REPO, 'source', 'dmangos')
 RECORD = os.path.join(HERE, 'protocol-uses.txt')
 OPCODE = re.compile(r'(?<!@Handles\()(?<!== )(?<!!= )(?<!case )\bOpcode\.(?:SMSG|MSG)_\w+')  # a handler's or a test's is the client's
 WRITER = re.compile(r'\bByteWriter\b')
+RAW_HANDLER = re.compile(r'void handle\w+\(ref ByteReader\b')  # a game handler reading its packet by hand
 USE = re.compile(OPCODE.pattern + '|' + WRITER.pattern)
 EXEMPT = {'world/opcodes.d'}  # the opcode numbers themselves
 
@@ -52,7 +55,8 @@ def counts():
             if name in EXEMPT or base.startswith('real') or 'test' in base:
                 continue
             text = body(open(path).read())
-            found[name] = (len(OPCODE.findall(text)), len(WRITER.findall(text)))
+            raw = len(RAW_HANDLER.findall(text)) if part != 'auth' else 0  # the login server's own protocol
+            found[name] = (len(OPCODE.findall(text)), len(WRITER.findall(text)), raw)
     return found
 
 
@@ -62,6 +66,11 @@ def main():
     writers = {name: n[1] for name, n in now.items() if n[1]}
     for name, n in sorted(sent.items()):
         print('%s: sends %d server opcode(s) itself: build the packet in dmangos.protocol' % (name, n))
+    raw = {name: n[2] for name, n in now.items() if n[2]}
+    for name, n in sorted(raw.items()):
+        print('%s: %d handler(s) read their packet from a ByteReader: take a request struct of dmangos.protocol'
+              % (name, n))
+    sent.update(raw)
     if '--write' in sys.argv:
         with open(RECORD, 'w') as f:
             f.write('# Packet writers (ByteWriter) each module may have outside dmangos.protocol '

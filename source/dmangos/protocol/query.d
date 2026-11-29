@@ -105,3 +105,9 @@ struct ClientItemNameQuery
 {
     uint entry;
 }
+
+/// `CMSG_PAGE_TEXT_QUERY`: a page of a book or a plaque, and those after it.
+struct ClientPageTextQuery
+{
+    uint page;
+}

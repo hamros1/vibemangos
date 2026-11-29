@@ -20,6 +20,7 @@ module dmangos.world.charscreen;
 /// See the module documentation.
 mixin template CharacterScreenHandlers()
 {
+    import dmangos.protocol.charscreen : ClientCharRename;
     import core.time : seconds;
     import dmangos.cluster.ownership : IdKind;
     import dmangos.world.player : CharacterData;
@@ -177,13 +178,13 @@ private:
      * reason it is not.
      */
     @Handles(Opcode.CMSG_CHAR_RENAME, WorldState.characterScreen)
-    void handleCharRename(ref ByteReader reader)
+    void handleCharRename(const ClientCharRename request)
     {
         import dmangos.bytes : ByteWriter;
         import dmangos.world.characters : AtLoginFlags;
 
-        const fullGuid = reader.read!ulong;
-        string name = reader.readCString();
+        const fullGuid = request.guid;
+        string name = request.name;
         void answer(ubyte result)
         {
             const renamed = result == CharNameResult.CHAR_NAME_SUCCESS;
