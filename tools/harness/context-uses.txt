@@ -23,13 +23,13 @@ world/duelhandlers.d 5
 world/effecthandlers.d 15
 world/environment.d 1
 world/exploration.d 3
-world/gameobjecthandlers.d 21
+world/gameobjecthandlers.d 20
 world/gatewaysessions.d 9
 world/gmactions.d 5
 world/gmadmin.d 27
 world/gmguild.d 1
 world/gmhelp.d 6
-world/gminstance.d 28
+world/gminstance.d 26
 world/gmtargets.d 6
 world/gmticket.d 14
 world/gmworld.d 8
@@ -40,7 +40,7 @@ world/honorweek.d 6
 world/instancescripting.d 15
 world/inworld.d 25
 world/itemhandlers.d 5
-world/loothandlers.d 88
+world/loothandlers.d 87
 world/main.d 111
 world/npchandlers.d 11
 world/objectscripts.d 2

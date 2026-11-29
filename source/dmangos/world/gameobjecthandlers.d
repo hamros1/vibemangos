@@ -64,7 +64,7 @@ package void bindChestLoot(WorldContext context, Map map, GameObject chest, Loot
 }
 
 /// A vein refills until its minimum uses, then with a chance based on its uses and the opener's skill.
-private bool refillVein(WorldContext context, Map map, GameObject chest)
+private bool refillVein(imported!"dmangos.world.worldenvironment".WorldEnvironment env, Map map, GameObject chest)
 {
     import std.math : pow;
     import std.random : uniform;
@@ -78,7 +78,7 @@ private bool refillVein(WorldContext context, Map map, GameObject chest)
     if (uses < least)
         return true;
     int required = 175;
-    if (const lock = context.client.locks.lookup(chest.template_.data[0]))
+    if (const lock = env.clientData.locks.lookup(chest.template_.data[0]))
         required = lock.skill[0];
     const skill = float(chest.gatherSkill) / (required + 25);
     const chance = pow(0.8, 4.0 * uses / most);

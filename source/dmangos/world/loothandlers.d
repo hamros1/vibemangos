@@ -912,7 +912,7 @@ private:
         return killValueAt(context, map, victim);
     }
 
-    private static KillValue killValueAt(WorldContext context, Map map, const Creature victim)
+    private static KillValue killValueAt(imported!"dmangos.world.worldenvironment".WorldEnvironment env, Map map, const Creature victim)
     {
         enum uint critter = 8, noXp = 0x2; // the critter creature type; the static flag for no experience
         enum uint rankNormal = 0, rankRare = 4;
@@ -920,7 +920,7 @@ private:
         KillValue value;
         value.level = victim.values.get!UNIT_FIELD_LEVEL;
         value.elite = t.rank != rankNormal && t.rank != rankRare;
-        if (const entry = context.client.maps.lookup(map.id))
+        if (const entry = env.clientData.maps.lookup(map.id))
             value.place = entry.isRaid ? KillPlace.raid : entry.isDungeon ? KillPlace.dungeon : KillPlace.world;
         value.multiplier = t.experienceMultiplier;
         value.noXp = t.creatureType == critter || (t.staticFlags1 & noXp) != 0;
