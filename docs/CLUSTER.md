@@ -99,6 +99,11 @@ otherwise.
   admits a node id only with an incarnation at least as high as the one it knows: a restarted node
   replaces its earlier incarnation, which is fenced out, and a stale process that comes back later is
   refused (`staleIncarnation`).
+  An incarnation is unique for one node id only: two nodes started in the same millisecond share
+  one. A coordinator is therefore its node *and* its incarnation: a table, a view or a lease from
+  another node is a new coordinator's though its incarnation is the old one's (a standby started with
+  the coordinator it takes over from; `RegionView.take`, `takeView`). The standby tests start the two
+  with one incarnation on purpose.
 * **Starting again.** A process the coordinator itself fenced out (it was lost while it simulated a
   gateway's player, or [its database stalled](#a-worker-whose-database-stalls), so its lease must never
   be renewed) is refused as `retiredIncarnation`; whichever

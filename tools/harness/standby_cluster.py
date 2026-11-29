@@ -31,6 +31,12 @@ class StandbyCluster:
                     metrics_interval_seconds=1, login_database=self.login, character_database=self.chars)
         coordinator = f"{proxy.ADDRESS}:{proxy.ports[COORDINATOR]}"
         self.processes = {}
+        # The coordinator and its standby start with one incarnation (a recorded one ahead of the clock, which both
+        # take + 1): as two nodes started in the same millisecond do. The standby taking over must still read as a
+        # new coordinator to the others (the standby-bundle flake, when they happened to start together).
+        shared = str(int(time.time() * 1000) + 600_000)
+        for node in (COORDINATOR, STANDBY):
+            (fixture.directory / f"node{node}.writes.incarnation").write_text(shared)
         for node in NODES:
             label = f"node{node}"
             config = dict(base, port=world_ports[node], write_log=f"{label}.writes")
