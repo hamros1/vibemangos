@@ -46,3 +46,12 @@ Packet instanceResetFailed(uint reason, uint map)
     w.put(map);
     return Packet(Opcode.SMSG_INSTANCE_RESET_FAILED, w.data);
 }
+
+/// `SMSG_RAID_GROUP_ONLY`: out of the raid's group, sent home in `msLeft` (0: the countdown hidden), with `error`.
+Packet raidGroupOnly(uint msLeft, uint error = 0)
+{
+    ByteWriter w;
+    w.put(msLeft);
+    w.put(error);
+    return Packet(Opcode.SMSG_RAID_GROUP_ONLY, w.data);
+}

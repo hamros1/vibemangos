@@ -672,21 +672,7 @@ mixin template HonorHandlers()
             return;
         if (other !is this && canAttack(relatingNow(), other.relatingNow(), env.clientData))
             return;
-        ref const v = other.player.values;
-        ByteWriter w;
-        w.put(guid);
-        w.put(v.getByte!PLAYER_FIELD_BYTES2(0));
-        w.put(v.get!PLAYER_FIELD_SESSION_KILLS);
-        w.put(v.get!PLAYER_FIELD_YESTERDAY_KILLS);
-        w.put(v.get!PLAYER_FIELD_LAST_WEEK_KILLS);
-        w.put(v.get!PLAYER_FIELD_THIS_WEEK_KILLS);
-        w.put(v.get!PLAYER_FIELD_LIFETIME_HONORBALE_KILLS);
-        w.put(v.get!PLAYER_FIELD_LIFETIME_DISHONORBALE_KILLS);
-        w.put(v.get!PLAYER_FIELD_YESTERDAY_CONTRIBUTION);
-        w.put(v.get!PLAYER_FIELD_LAST_WEEK_CONTRIBUTION);
-        w.put(v.get!PLAYER_FIELD_THIS_WEEK_CONTRIBUTION);
-        w.put(v.get!PLAYER_FIELD_LAST_WEEK_RANK);
-        w.put(cast(ubyte) rankInfo(cast(ubyte) other.honorStored.highestRank).visualRank);
-        deliver(Opcode.MSG_INSPECT_HONOR_STATS, w.data);
+        deliver(imported!"dmangos.protocol.battleground".inspectHonorStats(guid, other.player.values,
+            cast(ubyte) rankInfo(cast(ubyte) other.honorStored.highestRank).visualRank));
     }
 }

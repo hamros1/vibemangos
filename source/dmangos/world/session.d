@@ -688,6 +688,12 @@ final class WorldSession : NetSession, ReusesOutput, BoundedOutput, Kickable
     }
 
     /// Frames a packet another player's session (or the map) sends to this client.
+    void deliver(const imported!"dmangos.protocol.packet".Packet packet)
+    {
+        deliver(packet.opcode, packet.body_);
+    }
+
+    /// ditto
     void deliver(Opcode opcode, const(ubyte)[] body_)
     {
         if (homeNode)

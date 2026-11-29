@@ -503,9 +503,7 @@ private:
             closeGossip();
             if (player.deathState == DeathState.alive)
                 break;
-            ByteWriter w;
-            w.put(creature.guid);
-            deliver(Opcode.SMSG_SPIRIT_HEALER_CONFIRM, w.data); // the client asks; yes resurrects (`CMSG_SPIRIT_HEALER_ACTIVATE`)
+            deliver(imported!"dmangos.protocol.npc".spiritHealerConfirm(creature.guid)); // the client asks
             break;
         }
         case GossipOption.spiritGuide:

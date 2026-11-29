@@ -81,7 +81,7 @@ mixin template CombatHandlers()
         if (blow.kind != BlowKind.periodic && player.values.getByte!UNIT_FIELD_BYTES_1(0) != 0)
         {
             player.values.setByte!UNIT_FIELD_BYTES_1(0, 0);
-            deliver(Opcode.SMSG_STANDSTATE_UPDATE, [ubyte(0)]);
+            deliver(imported!"dmangos.protocol.packet".packet(ServerStandStateUpdate(0)));
         }
         if (player.powerType == Power.rage)
         {
@@ -391,7 +391,7 @@ private:
         if (player is null)
             return;
         if (!clientInitiated)
-            deliver(Opcode.SMSG_CANCEL_COMBAT, null); // the client stops swinging
+            deliver(imported!"dmangos.protocol.combat".cancelCombat()); // the client stops swinging
         if (meleeAttacking)
         {
             meleeAttacking = false;

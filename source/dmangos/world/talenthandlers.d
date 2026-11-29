@@ -190,10 +190,7 @@ package:
 
         void refuse()
         {
-            ByteWriter w;
-            w.put(ulong(0));
-            w.put(uint(0));
-            me.deliver(Opcode.MSG_TALENT_WIPE_CONFIRM, w.data);
+            me.deliver(imported!"dmangos.protocol.spell".talentWipeConfirm(0, 0));
         }
 
         auto trainer = me.interactableNpc(request.guid, NpcFlag.trainer);
@@ -225,10 +222,7 @@ package:
     /// The trainer's "unlearn talents" option: the price, for the client to ask the player.
     package void offerTalentWipe(ulong trainer)
     {
-        ByteWriter w;
-        w.put(trainer);
-        w.put(talentResetCost());
-        me.deliver(Opcode.MSG_TALENT_WIPE_CONFIRM, w.data);
+        me.deliver(imported!"dmangos.protocol.spell".talentWipeConfirm(trainer, talentResetCost()));
     }
 
     /// A passive spell's aura effects on the player for good (no slot, never ending).

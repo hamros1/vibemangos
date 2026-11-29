@@ -157,10 +157,8 @@ final class Mounting
         auto pet = me.ownPet;
         if (pet is null || pet.petData is null || pet.ai is null)
             return;
-        ByteWriter w;
-        w.put(pet.guid);
-        w.put(apply ? petModeDisableActions : uint(pet.ai.react) | uint(pet.petData.command) * 0x100);
-        me.deliver(Opcode.SMSG_PET_MODE, w.data);
+        me.deliver(imported!"dmangos.protocol.pet".petMode(pet.guid,
+            apply ? petModeDisableActions : uint(pet.ai.react) | uint(pet.petData.command) * 0x100));
     }
 }
 

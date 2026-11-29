@@ -381,3 +381,18 @@ Packet spellModifier(bool flat, ubyte bit, ubyte op, int value)
     w.put(value);
     return Packet(flat ? Opcode.SMSG_SET_FLAT_SPELL_MODIFIER : Opcode.SMSG_SET_PCT_SPELL_MODIFIER, w.data);
 }
+
+/// `MSG_TALENT_WIPE_CONFIRM`: trainer `trainer` would reset the talents for `cost` (0, 0: nothing to reset).
+Packet talentWipeConfirm(ulong trainer, uint cost)
+{
+    ByteWriter w;
+    w.put(trainer);
+    w.put(cost);
+    return Packet(Opcode.MSG_TALENT_WIPE_CONFIRM, w.data);
+}
+
+/// `SMSG_FEIGN_DEATH_RESISTED`
+Packet feignDeathResisted()
+{
+    return Packet(Opcode.SMSG_FEIGN_DEATH_RESISTED, null);
+}

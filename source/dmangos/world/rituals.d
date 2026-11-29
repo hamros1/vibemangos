@@ -24,21 +24,14 @@ module dmangos.world.rituals;
 /// `MAX_PLAYER_SUMMON_DELAY`: how long a summons may be accepted, in seconds.
 enum uint summonAcceptSeconds = 2 * 60;
 
-/// `SMSG_SUMMON_REQUEST`: the summoner, its area, the milliseconds before the request runs out.
-ubyte[] summonRequest(ulong summoner, uint area, uint expiresIn = summonAcceptSeconds * 1000) pure nothrow @safe
-{
-    import dmangos.bytes : ByteWriter;
-
-    ByteWriter w;
-    w.put(summoner);
-    w.put(area);
-    w.put(expiresIn);
-    return w.data.dup;
-}
-
 unittest
 {
-    assert(summonRequest(0x42, 12) == [0x42, 0, 0, 0, 0, 0, 0, 0, 12, 0, 0, 0, 0xC0, 0xD4, 0x01, 0]);
+    import dmangos.protocol.packet : packet;
+    import dmangos.protocol.teleport : ServerSummonRequest;
+
+    // `SMSG_SUMMON_REQUEST`: the summoner, its area, the milliseconds before the request runs out.
+    assert(packet(ServerSummonRequest(0x42, 12, summonAcceptSeconds * 1000)).body_
+        == [0x42, 0, 0, 0, 0, 0, 0, 0, 12, 0, 0, 0, 0xC0, 0xD4, 0x01, 0]);
 }
 
 /// A summoning portal's data (`GAMEOBJECT_TYPE_SUMMONING_RITUAL`).
@@ -82,7 +75,7 @@ final class Rituals
     import dmangos.world.gameobject : GameObject, GameObjectSpawn, GameObjectType;
     import dmangos.world.movement : Position;
     import dmangos.world.opcodes : Opcode;
-    import dmangos.world.rituals : RitualData, summonAcceptSeconds, summonRequest;
+    import dmangos.world.rituals : RitualData, summonAcceptSeconds;
     import dmangos.world.spellcast : duration, SpellTargets, TargetFlags;
     import dmangos.world.spells : SpellInfo;
     import dmangos.world.updatefields;
@@ -456,7 +449,10 @@ final class Rituals
     {
         summonPoint = offer;
         const ms = cast(uint) (offer.expires - me.env.unixTime) * 1000;
-        me.deliver(Opcode.SMSG_SUMMON_REQUEST, summonRequest(offer.summoner, offer.area, ms));
+        import dmangos.protocol.packet : packet;
+        import dmangos.protocol.teleport : ServerSummonRequest;
+
+        me.deliver(packet(ServerSummonRequest(offer.summoner, offer.area, ms)));
     }
 
     /**

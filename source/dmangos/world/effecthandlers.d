@@ -274,7 +274,7 @@ mixin template EffectHandlers()
         stopAutoRepeat();
         if (uniform01(map.random) * 100 < resist)
         {
-            deliver(Opcode.SMSG_FEIGN_DEATH_RESISTED, null);
+            deliver(imported!"dmangos.protocol.spell".feignDeathResisted());
             stopAttack(false);
             return;
         }
@@ -750,9 +750,7 @@ mixin template EffectHandlers()
         go.values.set!OBJECT_FIELD_CREATED_BY(player.guid);
         go.values.set!GAMEOBJECT_LEVEL(player.data.level);
         map.addObject(go);
-        ByteWriter w;
-        w.put(go.guid);
-        map.sendToObservers(go.guid, Opcode.SMSG_GAMEOBJECT_SPAWN_ANIM_OBSOLETE, w.data);
+        map.sendToObservers(go.guid, imported!"dmangos.protocol.gameobject".gameObjectSpawnAnim(go.guid));
         const ms = modDuration(spell, duration(*spell, env.clientData, player.data.level));
         trapSlots[slot] = go.guid;
         trapTimes[slot] = ms > 0 ? ms : int.max;

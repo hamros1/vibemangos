@@ -123,3 +123,12 @@ Packet stableResult(ubyte result)
 {
     return Packet(Opcode.SMSG_STABLE_RESULT, [result]);
 }
+
+/// `SMSG_PET_MODE`: pet `pet`'s mode: its react and command states (or its actions disabled).
+Packet petMode(ulong pet, uint mode)
+{
+    ByteWriter w;
+    w.put(pet);
+    w.put(mode);
+    return Packet(Opcode.SMSG_PET_MODE, w.data);
+}
