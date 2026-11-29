@@ -50,6 +50,7 @@ Done so far:
   `SMSG_ATTACKSTOP`, the four `SMSG_ATTACKSWING_*` errors, `SMSG_SPELLDAMAGESHIELD`, `SMSG_SPELLDISPELLOG`,
   `SMSG_PERIODICAURALOG`, `SMSG_ENVIRONMENTALDAMAGELOG`, `SMSG_PARTYKILLLOG`, `SMSG_DURABILITY_DAMAGE_DEATH`);
 - loot (`dmangos.protocol.loot`: the window, its errors, slots and coins taken, the master's list, the rolls);
+- friends and ignores (`dmangos.protocol.social`: the two lists, a friend's status);
 - movement (`dmangos.protocol.movement`): game code names what happens, a `MoveOrder` (root, water walk, feather
   fall, hover, and their ends), a `SplineMode` (a creature's), a `MoveType`'s speed, a walk under way or a stop;
   the module chooses the opcodes (the orders, the acknowledgements a handler takes, what others are told) and lays
