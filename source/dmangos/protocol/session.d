@@ -1,0 +1,81 @@
+/**
+ * The world packets of the 1.12 client for the session: the auth handshake and the keep-alive (docs/PROTOCOL.md). Moved as they were from
+ * `dmangos.world.packets`, which imports them publicly while the game modules still name them there.
+ */
+module dmangos.protocol.session;
+
+import std.bitmanip : nativeToBigEndian, nativeToLittleEndian;
+import std.exception : enforce;
+
+import dmangos.bytes;
+import dmangos.protocol.packet : ServerPacket;
+import dmangos.serialization;
+import dmangos.world.crypt : HeaderCrypt, serverHeaderLength;
+import dmangos.world.opcodes;
+import dmangos.world.packets; // the other groups' types, while they move
+
+// ---------------------------------------------------------------------------
+// Authentication
+// ---------------------------------------------------------------------------
+
+/// First packet on a new connection, sent in the clear.
+struct ServerAuthChallenge
+{
+    mixin ServerPacket!(Opcode.SMSG_AUTH_CHALLENGE);
+    uint serverSeed;
+}
+
+/// `CMSG_AUTH_SESSION`: the client proves it holds the session key from the login server.
+struct ClientAuthSession
+{
+    uint build;
+    uint serverId;                /// Unused by the client logic.
+    @CString string account;
+    uint clientSeed;
+    ubyte[20] digest;             /// SHA1(account, uint32 0, clientSeed, serverSeed, K)
+    @Remainder ubyte[] addonData; /// uint32 uncompressed size, then zlib data; see `dmangos.world.addons`
+}
+
+/// `SMSG_AUTH_RESPONSE` for anything but success.
+struct ServerAuthFailure
+{
+    mixin ServerPacket!(Opcode.SMSG_AUTH_RESPONSE);
+    AuthResponse result;
+}
+
+/// `SMSG_AUTH_RESPONSE` on success, with the (unused) billing fields.
+struct ServerAuthSuccess
+{
+    mixin ServerPacket!(Opcode.SMSG_AUTH_RESPONSE);
+    AuthResponse result = AuthResponse.AUTH_OK;
+    uint billingTimeRemaining;
+    ubyte billingPlanFlags;
+    uint billingTimeRested;
+}
+
+static assert(wireSize!ServerAuthSuccess == 10);
+
+/// `SMSG_ADDON_INFO`; the body is built by `dmangos.world.addons`.
+struct ServerAddonInfo
+{
+    mixin ServerPacket!(Opcode.SMSG_ADDON_INFO);
+    @Remainder ubyte[] body_;
+}
+
+// ---------------------------------------------------------------------------
+// Keep-alive
+// ---------------------------------------------------------------------------
+
+/// `CMSG_PING`
+struct ClientPing
+{
+    uint sequence;
+    uint latency; /// The client's measured round trip, in milliseconds.
+}
+
+/// `SMSG_PONG`
+struct ServerPong
+{
+    mixin ServerPacket!(Opcode.SMSG_PONG);
+    uint sequence;
+}

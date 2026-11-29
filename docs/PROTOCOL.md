@@ -53,5 +53,9 @@ Done so far:
 - quests (`dmangos.protocol.quest`: a giver's mark, list, details, request and reward; the log's query and updates;
   the refusals). Item display ids reach it through a lookup the caller passes, so the package needs no world data.
 
-A packet that is already a typed struct of `dmangos.world.packets` (a `ServerPacket`) becomes a `Packet` by
-`dmangos.protocol.packet.packet` (`MSG_RANDOM_ROLL`); those structs move into the package with the rest.
+The typed packet structs (client requests and `ServerPacket`s) are the package's too (moved 2026-11-29, as they
+were): `dmangos.protocol.session` (the auth handshake, the keep-alive), `charscreen`, `login`, `inworld`, `players`,
+`teleport`, `group`, `channel`, `gm`, `framing`, `npc`, `item` and `experience`. `dmangos.world.packets` imports
+them publicly while game modules name them there. A `ServerPacket` becomes a `Packet` by
+`dmangos.protocol.packet.packet` (`MSG_RANDOM_ROLL`); the game modules that still name such a packet's opcode or
+write its bytes move to a builder function of its group, group by group.

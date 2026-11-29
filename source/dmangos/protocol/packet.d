@@ -13,7 +13,13 @@ struct Packet
     const(ubyte)[] body_;
 }
 
-/// A typed server packet (a struct of `dmangos.world.packets` with its `ServerPacket` opcode) as a `Packet`.
+/// Declares the opcode of a server packet: a struct of the protocol package that `packet` turns into a `Packet`.
+mixin template ServerPacket(Opcode code)
+{
+    enum Opcode opcode = code;
+}
+
+/// A typed server packet (a struct of the protocol package with its `ServerPacket` opcode) as a `Packet`.
 Packet packet(T)(auto ref const T message) if (is(typeof(T.opcode) == Opcode))
 {
     import dmangos.bytes : ByteWriter;
