@@ -36,7 +36,7 @@ for a fresh install and [live tests](#live-tests-against-real-data) for the scri
 1. **Opcode.** Add it to `world/opcodes.d`, in value order, with the
    opcode's conventional upper-case name (`CMSG_...`, `SMSG_...`, `MSG_...`) and its value in the
    1.12 client's protocol.
-2. **Layout.** Add the packet struct to `world/packets.d`. A client packet is a plain struct:
+2. **Layout.** Add the packet struct to its group in `protocol/` (docs/PROTOCOL.md). A client packet is a plain struct:
 
    ```d
    /// `CMSG_SET_SELECTION`

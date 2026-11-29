@@ -1,0 +1,36 @@
+/**
+ * The world packets of the 1.12 client for experience (docs/PROTOCOL.md). Moved as they were from
+ * `dmangos.world.packets`, which imports them publicly while the game modules still name them there.
+ */
+module dmangos.protocol.experience;
+
+import std.bitmanip : nativeToBigEndian, nativeToLittleEndian;
+import std.exception : enforce;
+
+import dmangos.bytes;
+import dmangos.protocol.packet : ServerPacket;
+import dmangos.serialization;
+import dmangos.world.crypt : HeaderCrypt, serverHeaderLength;
+import dmangos.world.opcodes;
+import dmangos.world.packets; // the other groups' types, while they move
+
+// ---------------------------------------------------------------------------
+// Experience
+// ---------------------------------------------------------------------------
+
+/// `SMSG_LOG_XPGAIN` for experience not from a kill ("You gain N experience").
+struct ServerLogXpGain
+{
+    mixin ServerPacket!(Opcode.SMSG_LOG_XPGAIN);
+    ulong victim;       /// 0: not a kill
+    uint amount;        /// with the rested bonus
+    ubyte kind = 1;     /// 0 a kill, 1 anything else
+}
+
+/// `SMSG_EXPLORATION_EXPERIENCE`: "Discovered AREA: N experience gained".
+struct ServerExplorationExperience
+{
+    mixin ServerPacket!(Opcode.SMSG_EXPLORATION_EXPERIENCE);
+    uint area;
+    uint experience;
+}

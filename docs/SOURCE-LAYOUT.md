@@ -23,7 +23,9 @@ source/dmangos/             code shared by every server
   net/                        epoll event loop, select elsewhere (server.d); compile-time packet dispatch (dispatch.d)
 source/dmangos/protocol/    the client protocol (docs/PROTOCOL.md): packet.d (`Packet`: an opcode and its body), chat.d
                               (`SMSG_MESSAGECHAT`), spell.d (casts and the spell combat log),
-                              combat.d (melee and the rest of the combat log), loot.d, quest.d; the packets move here from game code group by group
+                              combat.d (melee and the rest of the combat log), loot.d, quest.d, and the
+                              packet structs by group (session.d, charscreen.d, login.d, inworld.d, players.d,
+                              teleport.d, group.d, channel.d, gm.d, framing.d, npc.d, item.d, experience.d)
 source/dmangos/script/      the scripting framework (docs/SCRIPTING.md): api.d (handles, events, contexts,
                               host interfaces), registry.d (UDAs, compile-time discovery, generated dispatch,
                               pools), schedule.d (timers as data), state.d (state saved by reflection),
@@ -138,7 +140,7 @@ source/dmangos/world/       the world server
   group.d                     groups: members, leaders, raids, the group list, member stats
   channel.d                   chat channels: members, owners, moderation, notices
   defines.d                   shared game constants: classes, powers, item classes, slots
-  packets.d                   world packet layouts and framing
+  packets.d                   the packet structs' old home: imports the protocol package's groups publicly
   opcodes.d                   opcode and result code values
   crypt.d                     header encryption with the session key
   addons.d                    addon list parsing and SMSG_ADDON_INFO

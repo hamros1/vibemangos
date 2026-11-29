@@ -1,0 +1,117 @@
+/**
+ * The world packets of the 1.12 client for the character screen (docs/PROTOCOL.md). Moved as they were from
+ * `dmangos.world.packets`, which imports them publicly while the game modules still name them there.
+ */
+module dmangos.protocol.charscreen;
+
+import std.bitmanip : nativeToBigEndian, nativeToLittleEndian;
+import std.exception : enforce;
+
+import dmangos.bytes;
+import dmangos.protocol.packet : ServerPacket;
+import dmangos.serialization;
+import dmangos.world.crypt : HeaderCrypt, serverHeaderLength;
+import dmangos.world.opcodes;
+import dmangos.world.packets; // the other groups' types, while they move
+
+// ---------------------------------------------------------------------------
+// Character screen
+// ---------------------------------------------------------------------------
+
+/// Number of equipment entries in a character list entry (the equipment slots and the first bag slot).
+enum characterListEquipmentSlots = 20;
+
+/// The most characters a 1.12 client accepts in its list.
+enum maxCharactersPerRealm = 10;
+
+/// What one equipment slot looks like on the character screen.
+struct EquipmentDisplay
+{
+    uint displayId;
+    ubyte inventoryType;
+}
+
+static assert(wireSize!EquipmentDisplay == 5);
+
+/// One character in `SMSG_CHAR_ENUM`.
+struct CharacterEntry
+{
+    ulong guid;
+    @CString string name;
+    ubyte race;
+    ubyte classId;
+    ubyte gender;
+    ubyte skin;
+    ubyte face;
+    ubyte hairStyle;
+    ubyte hairColor;
+    ubyte facialHair;
+    ubyte level;
+    uint zone;
+    uint map;
+    float x = 0;
+    float y = 0;
+    float z = 0;
+    uint guildId;
+    uint flags;          /// `CharacterFlags`
+    ubyte firstLogin;
+    uint petDisplayId;
+    uint petLevel;
+    uint petFamily;
+    EquipmentDisplay[characterListEquipmentSlots] equipment;
+}
+
+/// `SMSG_CHAR_ENUM`
+struct ServerCharEnum
+{
+    mixin ServerPacket!(Opcode.SMSG_CHAR_ENUM);
+    @LengthPrefix!ubyte CharacterEntry[] characters;
+}
+
+/// `CMSG_CHAR_CREATE`
+struct ClientCharCreate
+{
+    @CString string name;
+    ubyte race;
+    ubyte classId;
+    ubyte gender;
+    ubyte skin;
+    ubyte face;
+    ubyte hairStyle;
+    ubyte hairColor;
+    ubyte facialHair;
+    ubyte outfitId;
+}
+
+/// `SMSG_CHAR_CREATE`; the code is a `CharacterResponse` or, for name problems, a `CharNameResult`.
+struct ServerCharCreate
+{
+    mixin ServerPacket!(Opcode.SMSG_CHAR_CREATE);
+    ubyte result;
+}
+
+/// `CMSG_CHAR_DELETE`
+struct ClientCharDelete
+{
+    ulong guid;
+}
+
+/// `SMSG_CHAR_DELETE`
+struct ServerCharDelete
+{
+    mixin ServerPacket!(Opcode.SMSG_CHAR_DELETE);
+    CharacterResponse result;
+}
+
+/// `CMSG_PLAYER_LOGIN`
+struct ClientPlayerLogin
+{
+    ulong guid;
+}
+
+/// `SMSG_CHARACTER_LOGIN_FAILED`
+struct ServerCharacterLoginFailed
+{
+    mixin ServerPacket!(Opcode.SMSG_CHARACTER_LOGIN_FAILED);
+    CharacterLoginFailure reason;
+}

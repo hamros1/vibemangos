@@ -1,0 +1,194 @@
+/**
+ * The world packets of the 1.12 client for items, repairs and inventory errors (docs/PROTOCOL.md). Moved as they were from
+ * `dmangos.world.packets`, which imports them publicly while the game modules still name them there.
+ */
+module dmangos.protocol.item;
+
+import std.bitmanip : nativeToBigEndian, nativeToLittleEndian;
+import std.exception : enforce;
+
+import dmangos.bytes;
+import dmangos.protocol.packet : ServerPacket;
+import dmangos.serialization;
+import dmangos.world.crypt : HeaderCrypt, serverHeaderLength;
+import dmangos.world.opcodes;
+import dmangos.world.packets; // the other groups' types, while they move
+
+// ---------------------------------------------------------------------------
+// Items, repairs and inventory errors
+// ---------------------------------------------------------------------------
+
+/// `CMSG_SWAP_INV_ITEM`: two of the character's own slots.
+struct ClientSwapInvItem
+{
+    ubyte srcSlot;
+    ubyte dstSlot;
+}
+
+/// `CMSG_SWAP_ITEM`
+struct ClientSwapItem
+{
+    ubyte dstBag;
+    ubyte dstSlot;
+    ubyte srcBag;
+    ubyte srcSlot;
+}
+
+/// `CMSG_SPLIT_ITEM`
+struct ClientSplitItem
+{
+    ubyte srcBag;
+    ubyte srcSlot;
+    ubyte dstBag;
+    ubyte dstSlot;
+    ubyte count;
+}
+
+/// An item by its place: `CMSG_AUTOEQUIP_ITEM`, `CMSG_AUTOBANK_ITEM`, `CMSG_AUTOSTORE_BANK_ITEM`.
+struct ClientItemPos
+{
+    ubyte bag;
+    ubyte slot;
+}
+
+/// `CMSG_AUTOEQUIP_ITEM_SLOT`
+struct ClientAutoEquipItemSlot
+{
+    ulong item;
+    ubyte dstSlot;
+}
+
+/// `CMSG_AUTOSTORE_BAG_ITEM`
+struct ClientAutoStoreBagItem
+{
+    ubyte srcBag;
+    ubyte srcSlot;
+    ubyte dstBag;
+}
+
+/// `CMSG_DESTROYITEM`
+struct ClientDestroyItem
+{
+    ubyte bag;
+    ubyte slot;
+    ubyte count; /// 0: all of it
+    ubyte[3] unknown;
+}
+
+/// `CMSG_SET_AMMO`
+struct ClientSetAmmo
+{
+    uint item;
+}
+
+/// `CMSG_SELL_ITEM`
+struct ClientSellItem
+{
+    ulong vendor;
+    ulong item;
+    ubyte count; /// 0: all of it
+}
+
+/// `CMSG_BUYBACK_ITEM`
+struct ClientBuybackItem
+{
+    ulong vendor;
+    uint slot; /// `buybackSlotStart` + the index
+}
+
+/// `CMSG_BUY_ITEM`
+struct ClientBuyItem
+{
+    ulong vendor;
+    uint item;
+    ubyte count;
+    ubyte unknown; /// always 1
+}
+
+/// `CMSG_BUY_ITEM_IN_SLOT`: into a given bag (the player's guid for its own slots) and slot.
+struct ClientBuyItemInSlot
+{
+    ulong vendor;
+    uint item;
+    ulong bag;
+    ubyte slot;
+    ubyte count;
+}
+
+/// `CMSG_REPAIR_ITEM`; an item guid of 0 repairs everything.
+struct ClientRepairItem
+{
+    ulong npc;
+    ulong item;
+}
+
+/// `SMSG_INVENTORY_CHANGE_FAILURE`; built by `inventoryChangeFailure`.
+struct ServerInventoryChangeFailure
+{
+    mixin ServerPacket!(Opcode.SMSG_INVENTORY_CHANGE_FAILURE);
+    ubyte result;
+    @Remainder ubyte[] details;
+}
+
+/**
+ * An inventory error: for an error, the required level (for "too low level"), then the two
+ * items involved and the slot of the bag that refused the item.
+ */
+ServerInventoryChangeFailure inventoryChangeFailure(ubyte result, bool levelError, uint requiredLevel,
+    ulong item, ulong other, ubyte bagSlot)
+{
+    ServerInventoryChangeFailure packet;
+    packet.result = result;
+    if (result == 0)
+        return packet;
+    ByteWriter details;
+    if (levelError)
+        details.put(requiredLevel);
+    details.put(item);
+    details.put(other);
+    details.put(bagSlot);
+    packet.details = details.data.dup;
+    return packet;
+}
+
+/// `SMSG_BUY_ITEM`: bought; `newCount` is what the vendor has left, `uint.max` if unlimited.
+struct ServerBuyItem
+{
+    mixin ServerPacket!(Opcode.SMSG_BUY_ITEM);
+    ulong vendor;
+    uint vendorSlot; /// from 1
+    uint newCount;
+    uint count;
+}
+
+/// `SMSG_BUY_FAILED`: why buying from a vendor failed.
+struct ServerBuyFailed
+{
+    mixin ServerPacket!(Opcode.SMSG_BUY_FAILED);
+    ulong vendor;
+    uint vendorSlot; /// from 1
+    ubyte result;
+}
+
+/// `SMSG_SELL_ITEM`: why selling to a vendor failed.
+struct ServerSellItem
+{
+    mixin ServerPacket!(Opcode.SMSG_SELL_ITEM);
+    ulong vendor;
+    ulong item;
+    ubyte result;
+}
+
+/// `SMSG_BUY_BANK_SLOT_RESULT`
+struct ServerBuyBankSlotResult
+{
+    mixin ServerPacket!(Opcode.SMSG_BUY_BANK_SLOT_RESULT);
+    uint result;
+}
+
+/// `SMSG_OPEN_CONTAINER`: opens a bag just put on.
+struct ServerOpenContainer
+{
+    mixin ServerPacket!(Opcode.SMSG_OPEN_CONTAINER);
+    ulong bag;
+}

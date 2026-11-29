@@ -69,7 +69,6 @@ world/npchandlers.d 2
 world/objectrespawns.d 4
 world/objects.d 8
 world/objectscripts.d 5
-world/packets.d 87
 world/pet.d 5
 world/petai.d 3
 world/pethandlers.d 27
