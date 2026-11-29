@@ -29,3 +29,20 @@ Packet raidInstanceMessage(uint type, uint map, uint left)
     w.put(left);
     return Packet(Opcode.SMSG_RAID_INSTANCE_MESSAGE, w.data);
 }
+
+/// `SMSG_INSTANCE_RESET`: the player's copy of `map` was reset.
+Packet instanceReset(uint map)
+{
+    ByteWriter w;
+    w.put(map);
+    return Packet(Opcode.SMSG_INSTANCE_RESET, w.data);
+}
+
+/// `SMSG_INSTANCE_RESET_FAILED`: the copy of `map` could not be reset (`reason`: 0, players inside).
+Packet instanceResetFailed(uint reason, uint map)
+{
+    ByteWriter w;
+    w.put(reason);
+    w.put(map);
+    return Packet(Opcode.SMSG_INSTANCE_RESET_FAILED, w.data);
+}

@@ -1095,12 +1095,9 @@ private:
             return;
         creature.movement.position = p;
         creature.movement.flags = movement.flags;
-        ByteWriter relay;
-        relay.putPackedGuid(creature.guid);
         MovementInfo relayed = movement;
         relayed.time = serverTime();
-        relayed.write(relay);
-        map.sendToObservers(creature.guid, opcode, relay.data);
+        map.sendToObservers(creature.guid, imported!"dmangos.protocol.movement".movementRelay(opcode, creature.guid, relayed));
         map.objectRelocated(creature);
     }
 
@@ -1112,13 +1109,9 @@ private:
 
     package void relayMovement(Opcode opcode, const MovementInfo movement, scope const(ubyte)[] extra = null)
     {
-        ByteWriter relay;
-        relay.putPackedGuid(player.guid);
         MovementInfo relayed = movement;
         relayed.time = serverTime();
-        relayed.write(relay);
-        relay.putBytes(extra);
-        map.sendToWatchers(this, opcode, relay.data);
+        map.sendToWatchers(this, imported!"dmangos.protocol.movement".movementRelay(opcode, player.guid, relayed, extra));
     }
 
     /// Move a passenger between client heartbeats using the same path as the elevator's mesh.
@@ -1258,21 +1251,18 @@ private:
         {
             if (page == 0)
                 break;
-            ByteWriter w;
-            w.put(page);
+            import dmangos.protocol.query : pageTextQueryResponse;
+
             if (const p = page in env.worldData.pageTexts)
             {
-                w.putCString(p.text);
-                w.put(p.next);
+                deliver(pageTextQueryResponse(page, p.text, p.next));
                 page = p.next;
             }
             else
             {
-                w.putCString("Item page missing.");
-                w.put(0u);
+                deliver(pageTextQueryResponse(page, "Item page missing.", 0));
                 page = 0;
             }
-            deliver(Opcode.SMSG_PAGE_TEXT_QUERY_RESPONSE, w.data);
         }
     }
 
@@ -1286,9 +1276,7 @@ private:
         auto item = player.inventory[bag, slot];
         if (item is null || item.proto is null || item.proto.details.pageText == 0)
             return sendEquipError(InventoryResult.itemNotFound);
-        ByteWriter w;
-        w.put(item.fullGuid);
-        deliver(Opcode.SMSG_READ_ITEM_OK, w.data);
+        deliver(imported!"dmangos.protocol.item".readItemOk(item.fullGuid));
     }
 
     @Handles(Opcode.CMSG_ITEM_QUERY_SINGLE, WorldState.inWorld)
@@ -1340,17 +1328,12 @@ private:
         dungeons.resetDungeonsOf(player.guid, reset, busy);
         foreach (mapId; reset)
         {
-            ByteWriter w;
-            w.put(mapId);
-            deliver(Opcode.SMSG_INSTANCE_RESET, w.data);
+            deliver(imported!"dmangos.protocol.instance".instanceReset(mapId));
         }
         foreach (mapId; busy)
         {
             enum uint playersInside = 0;
-            ByteWriter w;
-            w.put(playersInside);
-            w.put(mapId);
-            deliver(Opcode.SMSG_INSTANCE_RESET_FAILED, w.data);
+            deliver(imported!"dmangos.protocol.instance".instanceResetFailed(playersInside, mapId));
         }
     }
 
@@ -1385,11 +1368,9 @@ private:
         return false;
     }
 
-    private void ticketResult(Opcode opcode, uint result)
+    private void ticketResult(imported!"dmangos.protocol.ticket".TicketAnswer answer, uint result)
     {
-        ByteWriter w;
-        w.put(result);
-        deliver(opcode, w.data);
+        deliver(imported!"dmangos.protocol.ticket".ticketResult(answer, result));
     }
 
     /**
@@ -1419,7 +1400,7 @@ private:
         t.id = env.worldDatabase.addTicket(t);
         if (!t.id)
             return;
-        ticketResult(Opcode.SMSG_GMTICKET_CREATE, createSuccess);
+        ticketResult(imported!"dmangos.protocol.ticket".TicketAnswer.created, createSuccess);
         ticketChannelSay(format!"GmTicket:1:%s:%s:%s"(t.id, t.level, t.name), true);
     }
 
@@ -1433,9 +1414,9 @@ private:
         const text = reader.readCString();
         TicketRecord t;
         if (!openTicket(cast(uint) player.guid, t))
-            return ticketResult(Opcode.SMSG_GMTICKET_UPDATETEXT, updateError);
+            return ticketResult(imported!"dmangos.protocol.ticket".TicketAnswer.textUpdated, updateError);
         env.worldDatabase.updateTicketText(t.id, text, env.unixTime);
-        ticketResult(Opcode.SMSG_GMTICKET_UPDATETEXT, updateSuccess);
+        ticketResult(imported!"dmangos.protocol.ticket".TicketAnswer.textUpdated, updateSuccess);
         ticketChannelSay(format!"GmTicket:7:%s"(t.id), true);
     }
 
@@ -1450,7 +1431,7 @@ private:
         const had = openTicket(cast(uint) player.guid, t);
         if (had)
             env.worldDatabase.closeTicket(t.id);
-        ticketResult(Opcode.SMSG_GMTICKET_DELETETICKET, ticketDeleted);
+        ticketResult(imported!"dmangos.protocol.ticket".TicketAnswer.deleted, ticketDeleted);
         if (had)
             ticketChannelSay(format!"GmTicket:6:%s"(t.id), true);
     }
@@ -1462,25 +1443,16 @@ private:
         enum uint hasText = 6, noTicket = 10;
         TicketRecord t;
         if (!openTicket(cast(uint) player.guid, t))
-            return ticketResult(Opcode.SMSG_GMTICKET_GETTICKET, noTicket);
+            return ticketResult(imported!"dmangos.protocol.ticket".TicketAnswer.got, noTicket);
         const days = (env.unixTime - t.created) / 86_400.0f;
-        ByteWriter w;
-        w.put(hasText);
-        w.putCString(t.text);
-        w.put(ubyte(0));   // its category
-        w.put(days);       // days in the queue
-        w.put(days);       // the oldest ticket's
-        w.put(0.0f);       // since the oldest was last updated
-        w.put(ubyte(0));   // not escalated
-        w.put(ubyte(0));   // not read by a GM
-        deliver(Opcode.SMSG_GMTICKET_GETTICKET, w.data);
+        deliver(imported!"dmangos.protocol.ticket".ticketText(hasText, t.text, days));
     }
 
     /// The client asks whether tickets are taken (`.gmTicket toggle`).
     @Handles(Opcode.CMSG_GMTICKET_SYSTEMSTATUS, WorldState.inWorld)
     void handleTicketSystemStatus()
     {
-        ticketResult(Opcode.SMSG_GMTICKET_SYSTEMSTATUS, tickets.on ? 1 : 0);
+        ticketResult(imported!"dmangos.protocol.ticket".TicketAnswer.systemStatus, tickets.on ? 1 : 0);
     }
 
     /// Whether the client's settings of `type` are the character's (else the account's): types 1, 3, 5, 6, 7.
@@ -1519,19 +1491,12 @@ private:
     @Handles(Opcode.CMSG_REQUEST_ACCOUNT_DATA, WorldState.inWorld)
     void handleRequestAccountData(ref ByteReader reader)
     {
-        import std.zlib : compress;
-
         const type = reader.read!uint;
         if (type >= 8)
             return;
         const perCharacter = perCharacterData(type);
         const data = env.worldDatabase.accountData(perCharacter, perCharacter ? cast(uint) player.guid : account.id, type);
-        ByteWriter w;
-        w.put(type);
-        w.put(cast(uint) data.length);
-        if (data.length)
-            w.putBytes(compress(data));
-        deliver(Opcode.SMSG_UPDATE_ACCOUNT_DATA, w.data);
+        deliver(imported!"dmangos.protocol.client".updateAccountData(type, data));
     }
 
     /// The client asks for an item's name (and its inventory type).
@@ -1542,20 +1507,14 @@ private:
         const item = entry in env.worldData.items;
         if (item is null)
             return;
-        ByteWriter w;
-        w.put(entry);
-        w.putCString(item.details.name);
-        w.put(cast(uint) item.inventoryType);
-        deliver(Opcode.SMSG_ITEM_NAME_QUERY_RESPONSE, w.data);
+        deliver(imported!"dmangos.protocol.query".itemNameQueryResponse(entry, item.details.name, cast(uint) item.inventoryType));
     }
 
     /// The player's mount rears up: those around see it.
     @Handles(Opcode.CMSG_MOUNTSPECIAL_ANIM, WorldState.inWorld)
     void handleMountSpecialAnim()
     {
-        ByteWriter w;
-        w.put(player.guid);
-        map.sendToWatchers(this, Opcode.SMSG_MOUNTSPECIAL_ANIM, w.data);
+        map.sendToWatchers(this, imported!"dmangos.protocol.unit".mountSpecialAnim(player.guid));
     }
 
     /// The client tells a player who whispered this one that they are ignored (`CHAT_MSG_IGNORED`).
@@ -1635,9 +1594,7 @@ private:
         if (env.clientData.teamForRace(player.data.race) != env.clientData.teamForRace(other.player.data.race)
             || (other !is this && canAttack(relatingNow(), other.relatingNow(), env.clientData)))
             return;
-        ByteWriter w;
-        w.put(guid);
-        deliver(Opcode.SMSG_INSPECT, w.data);
+        deliver(imported!"dmangos.protocol.unit".inspect(guid));
     }
 
     /**
@@ -2041,10 +1998,11 @@ private:
                 creature.ai.receivedEmote(player.guid, request.textEmote, map);
         }
         const range = env.settings.listenRangeTextEmote;
-        const basePacket = packetBody(ServerTextEmote(player.guid, request.textEmote, request.emoteNum,
-            cast(uint) targetName.length + 1, targetName));
+        import dmangos.protocol.chat : textEmote;
+
+        const basePacket = textEmote(player.guid, request.textEmote, request.emoteNum, targetName);
         if (!crossRealm)
-            return map.sendInRange(player.position, range, Opcode.SMSG_TEXT_EMOTE, basePacket);
+            return map.sendInRange(player.position, range, basePacket);
 
         // The 1.12 emote packet carries the target's name and the sender's GUID. FrameXML displays a text-emote
         // chat line verbatim, allowing the foreign sender's realm to appear without changing the name cache.
@@ -2060,9 +2018,8 @@ private:
                         Language.LANG_UNIVERSAL, player.guid, line, player.chatTag));
                     continue;
                 }
-            who.deliver(Opcode.SMSG_TEXT_EMOTE, foreignTarget.length
-                ? packetBody(ServerTextEmote(player.guid, request.textEmote, request.emoteNum,
-                    cast(uint) foreignTarget.length + 1, foreignTarget)) : basePacket);
+            who.deliver(foreignTarget.length
+                ? textEmote(player.guid, request.textEmote, request.emoteNum, foreignTarget) : basePacket);
         }
     }
 

@@ -30,3 +30,19 @@ struct ClientSetSelection
 {
     ulong guid;
 }
+
+/// `SMSG_MOUNTSPECIAL_ANIM`: player `guid`'s mount rears up.
+Packet mountSpecialAnim(ulong guid)
+{
+    ByteWriter w;
+    w.put(guid);
+    return Packet(Opcode.SMSG_MOUNTSPECIAL_ANIM, w.data);
+}
+
+/// `SMSG_INSPECT`: the player may inspect `guid`.
+Packet inspect(ulong guid)
+{
+    ByteWriter w;
+    w.put(guid);
+    return Packet(Opcode.SMSG_INSPECT, w.data);
+}

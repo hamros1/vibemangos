@@ -50,3 +50,16 @@ struct ClientZoneUpdate
 {
     uint zone;
 }
+
+/// `SMSG_UPDATE_ACCOUNT_DATA`: account data of `type` (`data`: its text, sent compressed).
+Packet updateAccountData(uint type, const(ubyte)[] data)
+{
+    import std.zlib : compress;
+
+    ByteWriter w;
+    w.put(type);
+    w.put(cast(uint) data.length);
+    if (data.length)
+        w.putBytes(compress(data));
+    return Packet(Opcode.SMSG_UPDATE_ACCOUNT_DATA, w.data);
+}

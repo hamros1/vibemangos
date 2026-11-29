@@ -880,7 +880,10 @@ final class Surroundings
         if (me.player.values.getByte!UNIT_FIELD_BYTES_1(0) != 0) // any damage but a tick stands one up
         {
             me.player.values.setByte!UNIT_FIELD_BYTES_1(0, 0);
-            me.deliver(imported!"dmangos.protocol.packet".packet(imported!"dmangos.protocol.unit".ServerStandStateUpdate(0)));
+            import dmangos.protocol.packet : packet;
+            import dmangos.protocol.unit : ServerStandStateUpdate;
+
+            me.deliver(packet(ServerStandStateUpdate(0)));
         }
         if (!damage)
             return 0;
