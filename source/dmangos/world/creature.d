@@ -838,12 +838,9 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
 
     package void tellPlatformMovement(MotionWorld world)
     {
-        import dmangos.world.opcodes : Opcode;
+        import dmangos.protocol.movement : heartbeat, movementRelay;
 
-        ByteWriter packet;
-        packet.putPackedGuid(guid);
-        movement.write(packet);
-        world.sendToObservers(guid, Opcode.MSG_MOVE_HEARTBEAT, packet.data);
+        world.sendToObservers(guid, movementRelay(heartbeat, guid, movement));
     }
 
     package void leavePlatform(MotionWorld world)

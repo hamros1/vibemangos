@@ -132,3 +132,13 @@ Packet petMode(ulong pet, uint mode)
     w.put(mode);
     return Packet(Opcode.SMSG_PET_MODE, w.data);
 }
+
+/// `SMSG_SPELL_COOLDOWN` of a pet: pet `pet`'s `spell` cools down for `recoveryMs`.
+Packet petSpellCooldown(ulong pet, uint spell, uint recoveryMs)
+{
+    ByteWriter w;
+    w.put(pet);
+    w.put(spell);
+    w.put(recoveryMs);
+    return Packet(Opcode.SMSG_SPELL_COOLDOWN, w.data);
+}

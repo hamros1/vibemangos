@@ -277,13 +277,13 @@ struct WhoEntry
 }
 
 /**
- * The `SMSG_WHO` body for `request`, from `candidates`, chosen thus: a player
+ * `SMSG_WHO` for `request`, from `candidates`, chosen thus: a player
  * (security 0) sees only its own team unless `twoSide`, and no one above `gmLevel`; then the level
  * range (a maximum of 100 or more means any), the class and race masks, the zones, and the name, guild
  * and strings as parts, in any case (`areaName` gives a zone's name for the strings). At most 49 are
  * listed; the count of matches is capped at `maxReturns` (0: no cap).
  */
-const(ubyte)[] whoList(const ref ClientWho request, const(WhoEntry)[] candidates, uint viewerTeam, uint viewerSecurity,
+imported!"dmangos.protocol.packet".Packet whoList(const ref ClientWho request, const(WhoEntry)[] candidates, uint viewerTeam, uint viewerSecurity,
     bool twoSide, uint gmLevel, uint maxReturns, scope string delegate(uint zone) areaName)
 {
     import std.algorithm.searching : canFind;
@@ -294,8 +294,10 @@ const(ubyte)[] whoList(const ref ClientWho request, const(WhoEntry)[] candidates
     string[] strings;
     foreach (s; request.strings)
         strings ~= s.toLower;
-    uint matches, shown;
-    ByteWriter entries;
+    import dmangos.protocol.social : WhoShown;
+
+    uint matches;
+    WhoShown[] shown;
     foreach (ref p; candidates)
     {
         if (viewerSecurity == 0 && ((p.team != viewerTeam && !twoSide) || p.security > gmLevel))
@@ -326,21 +328,11 @@ const(ubyte)[] whoList(const ref ClientWho request, const(WhoEntry)[] candidates
         }
         if (++matches > 49)
             continue;
-        ++shown;
-        entries.putCString(p.name);
-        entries.putCString(p.guild);
-        entries.put(p.level);
-        entries.put(p.classId);
-        entries.put(p.race);
-        entries.put(p.zone);
+        shown ~= WhoShown(p.name, p.guild, p.level, p.classId, p.race, p.zone);
     }
     if (maxReturns && matches > maxReturns)
         matches = maxReturns;
-    ByteWriter w;
-    w.put(shown);
-    w.put(matches);
-    w.putBytes(entries.data);
-    return w.data;
+    return imported!"dmangos.protocol.social".whoList(shown, matches);
 }
 
 unittest
@@ -351,7 +343,7 @@ unittest
     all.levelMax = 100;
     all.raceMask = all.classMask = uint.max;
     string zoneName(uint zone) { return zone == 1637 ? "Orgrimmar" : "Durotar"; }
-    uint shown(const(ubyte)[] body_) { auto r = ByteReader(body_); return r.read!uint; }
+    uint shown(const imported!"dmangos.protocol.packet".Packet p) { auto r = ByteReader(p.body_); return r.read!uint; }
 
     // A horde player: horde only, and no GM above level 2 (with the setting at 2).
     assert(shown(whoList(all, everyone, 67, 0, false, 2, 49, &zoneName)) == 2);
@@ -373,7 +365,7 @@ unittest
     WhoEntry[] crowd;
     foreach (i; 0 .. 60)
         crowd ~= WhoEntry("Grunt", "", 5, 1, 2, 14, 67, 0);
-    auto r = ByteReader(whoList(all, crowd, 67, 0, false, 3, 55, &zoneName));
+    auto r = ByteReader(whoList(all, crowd, 67, 0, false, 3, 55, &zoneName).body_);
     assert(r.read!uint == 49 && r.read!uint == 55);
 }
 

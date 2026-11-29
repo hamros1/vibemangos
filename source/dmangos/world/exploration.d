@@ -260,13 +260,7 @@ package:
         if (victim)
         {
             // The experience log for a kill: the victim, the whole gain, the gain without the rest, the group's rate.
-            ByteWriter w;
-            w.put(victim);
-            w.put(xp + rested);
-            w.put(ubyte(0));
-            w.put(xp);
-            w.put(groupRate);
-            me.deliver(Opcode.SMSG_LOG_XPGAIN, w.data);
+            me.deliver(imported!"dmangos.protocol.experience".killXpGain(victim, xp + rested, xp, groupRate));
         }
         else
             me.send(ServerLogXpGain(0, xp));

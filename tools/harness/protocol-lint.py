@@ -1,11 +1,16 @@
 #!/usr/bin/env python3
 """The packet ratchet (docs/PROTOCOL.md, "The packet rule").
 
-Counts, in each world, script and login-server module outside its unittest blocks, what it does that belongs to the protocol
-package (`dmangos.protocol`): the server opcodes it names (`Opcode.SMSG_*`, `Opcode.MSG_*`) and its packet writers
-(`ByteWriter`). tools/harness/protocol-uses.txt records each module's count. A module with more than recorded fails;
-one with fewer is reported, to lower its line (or drop it at 0). `--write` records the counts as they are. When every
-count is 0 the rule is enforced outright.
+Counts, in each world, script and login-server module outside its tests, two things:
+
+- the server opcodes it sends (`Opcode.SMSG_*`, `Opcode.MSG_*` named, not compared: `== Opcode.X`, `!= Opcode.X`,
+  `case Opcode.X:` test what came, a client's `MSG_*` included). These belong to the protocol package
+  (`dmangos.protocol`): none is allowed (the packet rule, docs/PROTOCOL.md).
+- its `ByteWriter`s: a packet built by hand, or (most of those left) state serialized for a handoff or a
+  checkpoint, which goes to typed structs with the persistence work. tools/harness/protocol-uses.txt records each
+  module's count; a module with more fails, one with fewer lowers its line.
+
+`--write` records the writers as they are.
 
     tools/harness/protocol-lint.py [--write]
 """
@@ -15,7 +20,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.join(HERE, '..', '..')
 SOURCE = os.path.join(REPO, 'source', 'dmangos')
 RECORD = os.path.join(HERE, 'protocol-uses.txt')
-USE = re.compile(r'(?<!@Handles\()\bOpcode\.(?:SMSG|MSG)_\w+|\bByteWriter\b')  # a handler's MSG_ is the client's
+OPCODE = re.compile(r'(?<!@Handles\()(?<!== )(?<!!= )(?<!case )\bOpcode\.(?:SMSG|MSG)_\w+')  # a handler's or a test's is the client's
+WRITER = re.compile(r'\bByteWriter\b')
+USE = re.compile(OPCODE.pattern + '|' + WRITER.pattern)
 EXEMPT = {'world/opcodes.d'}  # the opcode numbers themselves
 
 
@@ -44,38 +51,40 @@ def counts():
             base = os.path.basename(path)
             if name in EXEMPT or base.startswith('real') or 'test' in base:
                 continue
-            n = len(USE.findall(body(open(path).read())))
-            if n:
-                found[name] = n
+            text = body(open(path).read())
+            found[name] = (len(OPCODE.findall(text)), len(WRITER.findall(text)))
     return found
 
 
 def main():
     now = counts()
+    sent = {name: n[0] for name, n in now.items() if n[0]}
+    writers = {name: n[1] for name, n in now.items() if n[1]}
+    for name, n in sorted(sent.items()):
+        print('%s: sends %d server opcode(s) itself: build the packet in dmangos.protocol' % (name, n))
     if '--write' in sys.argv:
         with open(RECORD, 'w') as f:
-            f.write('# Server opcodes and packet writers each module may have outside dmangos.protocol '
+            f.write('# Packet writers (ByteWriter) each module may have outside dmangos.protocol '
                     '(tools/harness/protocol-lint.py): only ever lowered.\n')
-            for name, n in sorted(now.items()):
+            for name, n in sorted(writers.items()):
                 f.write('%s %d\n' % (name, n))
-        print('%d modules, %d uses recorded' % (len(now), sum(now.values())))
-        return 0
+        print('%d modules, %d writers recorded' % (len(writers), sum(writers.values())))
+        return 1 if sent else 0
     recorded = {}
     for line in open(RECORD):
         if line.strip() and not line.startswith('#'):
             name, n = line.split()
             recorded[name] = int(n)
-    worse = [(name, n, recorded.get(name, 0)) for name, n in now.items() if n > recorded.get(name, 0)]
-    better = [(name, now.get(name, 0), n) for name, n in recorded.items() if now.get(name, 0) < n]
+    worse = [(name, n, recorded.get(name, 0)) for name, n in writers.items() if n > recorded.get(name, 0)]
+    better = [(name, writers.get(name, 0), n) for name, n in recorded.items() if writers.get(name, 0) < n]
     for name, n, was in sorted(worse):
-        print('%s: %d server opcodes or packet writers, recorded %d: build the packet in dmangos.protocol instead'
+        print('%s: %d packet writers, recorded %d: build the packet in dmangos.protocol (or the state as a typed struct)'
               % (name, n, was))
     for name, n, was in sorted(better):
-        print('%s: %d server opcodes or packet writers, recorded %d: lower its line in protocol-uses.txt'
-              % (name, n, was))
-    print('%d modules write packets themselves, %d uses (recorded %d)'
-          % (len(now), sum(now.values()), sum(recorded.values())))
-    return 1 if worse or better else 0
+        print('%s: %d packet writers, recorded %d: lower its line in protocol-uses.txt' % (name, n, was))
+    print('%d modules send opcodes themselves (none allowed); %d modules write bytes, %d writers (recorded %d)'
+          % (len(sent), len(writers), sum(writers.values()), sum(recorded.values())))
+    return 1 if sent or worse or better else 0
 
 
 if __name__ == '__main__':

@@ -1163,9 +1163,9 @@ private:
         if (now - lastElevatorMotion >= 250.msecs)
         {
             lastElevatorMotion = now;
-            relayMovement(Opcode.MSG_MOVE_HEARTBEAT, *move);
+            relayMovement(imported!"dmangos.protocol.movement".heartbeat, *move);
         }
-        movedOn(*move, Opcode.MSG_MOVE_HEARTBEAT);
+        movedOn(*move, imported!"dmangos.protocol.movement".heartbeat);
     }
 
     /// The second half of taking a move (see `takeMovement`): where the player is now, for the map, the group,
@@ -1874,7 +1874,7 @@ private:
                 return area.name[0];
             return "";
         }
-        deliver(Opcode.SMSG_WHO, whoList(request, candidates, cast(uint) env.clientData.teamForRace(player.data.race),
+        deliver(whoList(request, candidates, cast(uint) env.clientData.teamForRace(player.data.race),
             security, config.allowTwoSideWhoList, config.gmLevelInWhoList, config.maxWhoListReturns, &areaName));
     }
 

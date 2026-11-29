@@ -332,7 +332,7 @@ final class MoveOrders
         launch.put(m.jumpSin);
         launch.put(m.jumpXySpeed);
         launch.put(m.jumpVelocity);
-        me.relayMovement(Opcode.MSG_MOVE_KNOCK_BACK, ack.movement, launch.data);
+        me.relayMovement(imported!"dmangos.protocol.movement".knockBackRelay, ack.movement, launch.data);
         me.movedOn(ack.movement, Opcode.CMSG_MOVE_KNOCK_BACK_ACK);
     }
 
@@ -344,9 +344,7 @@ final class MoveOrders
         const ack = &answer.ack;
         if (ack.guid != me.player.guid || !me.takeMovement(ack.movement, opcode))
             return;
-        const shown = opcode == Opcode.CMSG_MOVE_WATER_WALK_ACK ? Opcode.MSG_MOVE_WATER_WALK
-            : opcode == Opcode.CMSG_MOVE_FEATHER_FALL_ACK ? Opcode.MSG_MOVE_FEATHER_FALL : Opcode.MSG_MOVE_HOVER;
-        me.relayMovement(shown, ack.movement);
+        me.relayMovement(imported!"dmangos.protocol.movement".moveFlagRelay(opcode), ack.movement);
         me.movedOn(ack.movement, opcode);
     }
 }

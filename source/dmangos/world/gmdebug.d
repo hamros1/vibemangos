@@ -293,18 +293,8 @@ bool handleSendItemPushResultCommand(Character gm, uint itemId, uint count = 0, 
 {
     if (itemId == 0)
         return false;
-    ByteWriter w;
-    w.put(gm.player.guid);
-    w.put(type);
-    w.put(uint(1));
-    w.put(count);
-    w.put(ubyte(0xFF));
-    w.put(unk1);
-    w.put(itemId);
-    w.put(unk2);
-    w.put(unk3);
-    w.put(unk4);
-    gm.deliver(Opcode.SMSG_ITEM_PUSH_RESULT, w.data);
+    gm.deliver(imported!"dmangos.protocol.item".debugItemPushResult(gm.player.guid, type, count, unk1, itemId, unk2,
+        unk3, unk4));
     return true;
 }
 

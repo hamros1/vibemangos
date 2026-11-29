@@ -62,7 +62,7 @@ stage "encounter summons kept across a crash, or listed as not"
 python3 "$REPO/tools/harness/checkpoint-lint.py" || { echo "FAIL: a summon neither checkpointed nor listed in tools/harness/checkpoint-transient.txt"; kill $servers_pid $unit_pid 2>/dev/null; exit 1; }
 stage "uses of the world context, against tools/harness/context-uses.txt"
 python3 "$REPO/tools/harness/context-lint.py" || { echo "FAIL: the world context's uses changed (docs/ARCHITECTURE.md, \"Dependencies\")"; kill $servers_pid $unit_pid 2>/dev/null; exit 1; }
-stage "server opcodes and packet writers outside dmangos.protocol, against tools/harness/protocol-uses.txt"
+stage "no server opcode sent outside dmangos.protocol; its writers against tools/harness/protocol-uses.txt"
 python3 "$REPO/tools/harness/protocol-lint.py" || { echo "FAIL: the packets built outside dmangos.protocol changed (docs/PROTOCOL.md, \"The packet rule\")"; kill $servers_pid $unit_pid 2>/dev/null; exit 1; }
 stage "names defined twice in Character"
 python3 "$REPO/tools/harness/mixin-names.py" || { echo "FAIL: a name is defined twice in Character"; kill $servers_pid $unit_pid 2>/dev/null; exit 1; }

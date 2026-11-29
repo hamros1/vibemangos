@@ -121,6 +121,20 @@ Packet movementRelay(Opcode opcode, ulong guid, const MovementInfo movement, sco
     return Packet(opcode, w.data);
 }
 
+/// The opcode of a heartbeat (`MSG_MOVE_HEARTBEAT`): a unit's move as it goes on, relayed to those who see it.
+enum Opcode heartbeat = Opcode.MSG_MOVE_HEARTBEAT;
+
+/// The opcode of a knockback relayed (`MSG_MOVE_KNOCK_BACK`): what others see of the player's launch.
+enum Opcode knockBackRelay = Opcode.MSG_MOVE_KNOCK_BACK;
+
+/// What others are told of a player's acknowledged water walk, slow fall or hover (`ack`, the client's
+/// acknowledgement).
+Opcode moveFlagRelay(Opcode ack) pure nothrow @nogc @safe
+{
+    return ack == Opcode.CMSG_MOVE_WATER_WALK_ACK ? Opcode.MSG_MOVE_WATER_WALK
+        : ack == Opcode.CMSG_MOVE_FEATHER_FALL_ACK ? Opcode.MSG_MOVE_FEATHER_FALL : Opcode.MSG_MOVE_HOVER;
+}
+
 /// `MSG_MOVE_TELEPORT_ACK`: player `guid`'s near teleport, its `counter`th order, to where `movement` stands.
 Packet teleportAck(ulong guid, uint counter, const MovementInfo movement)
 {
