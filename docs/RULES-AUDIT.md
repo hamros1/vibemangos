@@ -694,7 +694,7 @@ risk.
 
 | where | what | emulator origin | primary source | risk |
 |---|---|---|---|---|
-| auras.d:stacksAcrossCasters | Per-aura-type rules for whether one spell from two casters coexists; ids 5320, 15366 exempt | SpellStacker::IsSpellStackableWithSpellForDifferentCasters | SpellAuraOptions.CumulativeAura (partial); SpellMisc Attributes | H: raid buff/debuff stacking |
+| auras.d:stacksAcrossCasters | Per-aura-type rules for whether one spell from two casters coexists; ids 5320, 15366 exempt | SpellStacker::IsSpellStackableWithSpellForDifferentCasters | SpellAuraOptions.CumulativeAura (partial); SpellMisc Attributes | H: raid buff/debuff stacking . **Looked at 2026-11-29:** no primary source for the rule; CMaNGOS's kept. Winter's Chill made one debuff for all mages (Classic frost guides: a raid needs one such mage; FORMULAS.md "Aura stacking") |
 | auras.d:AuraSet.apply / displacedBy | Same caster refreshes; stack +1 to StackAmount; non-stacking replace other caster's | AddSpellAuraHolder | SpellAuraOptions.CumulativeAura | H |
 | spells.d:spell_template | Whole spell rows from CMaNGOS's spell_template (emulator-edited DBC copy), not Spell.dbc | CMaNGOS world DB | Spell.dbc (1.12, present in data/dbc) | H: every spell number; diff against Spell.dbc |
 | auras.d:maxAuras | 32 positive + 16 negative slots; 17th debuff gets none | MAX_AURAS | 1.12 client update fields (UNIT_FIELD_AURA) | M: raid debuff cap |

@@ -141,7 +141,10 @@ bool stacksAcrossCasters(const ref SpellInfo spell, bool positive, bool targetPl
         case AuraType.modTotalStatPercentage, AuraType.modPercentStat, AuraType.modIncreaseHealthPercent,
                 AuraType.modDamageTaken, AuraType.modDamagePercentTaken, AuraType.modDecreaseSpeed,
                 AuraType.modIncreaseSpeed, AuraType.modHealthRegenPercent, AuraType.preventsFleeing,
-                AuraType.procTriggerSpell:
+                AuraType.procTriggerSpell, AuraType.modAttackerSpellCritChance:
+            // Winter's Chill (MOD_ATTACKER_SPELL_CRIT_CHANCE) is one debuff every mage adds to, as Improved Scorch's
+            // Fire Vulnerability (MOD_DAMAGE_PERCENT_TAKEN): a raid needs one Winter's Chill mage (docs/FORMULAS.md,
+            // "Aura stacking"); CMaNGOS kept one a mage.
             nonmui = true;
             break;
         case AuraType.modHealingDone, AuraType.modHealingPct:
@@ -200,13 +203,13 @@ unittest
     fortitude.casting.spellFamilyName = 6;
     fortitude.casting.spellFamilyFlags = 0x8;
     assert(!stacksAcrossCasters(fortitude, true, false));
-    // Winter's Chill (12579): MOD_ATTACKER_SPELL_CRIT_CHANCE, family flags 0: each mage's own stack.
+    // Winter's Chill (12579): MOD_ATTACKER_SPELL_CRIT_CHANCE, family flags 0: one stack every mage adds to.
     SpellInfo chill;
     chill.effect[0] = SpellEffect.applyAura;
     chill.casting.applyAuraName[0] = AuraType.modAttackerSpellCritChance;
     chill.casting.dispel = 1;
     chill.casting.spellFamilyName = 3;
-    assert(stacksAcrossCasters(chill, false, false));
+    assert(!stacksAcrossCasters(chill, false, false), "one Winter's Chill for all the mages");
 }
 
 /// Player spells documented as debuffs without a target icon.
