@@ -597,7 +597,7 @@ private:
         message.action = GroupLootRoll.Action.vote;
         const previous = offer.node;
         offer.node = node;
-        if (context.cluster.sendRemoteGroupLoot !is null && context.cluster.sendRemoteGroupLoot(node, message))
+        if (cluster.sendRemoteGroupLoot !is null && cluster.sendRemoteGroupLoot(node, message))
             return true;
         offer.node = previous;
         return false;
@@ -711,7 +711,7 @@ private:
         import dmangos.world.character : Character;
 
         if (victim.lootRecipient && players.onlinePlayer(victim.lootRecipient) is null
-            && context.cluster.killShareElsewhere !is null)
+            && cluster.killShareElsewhere !is null)
         {
             import dmangos.world.replication : Replica;
 

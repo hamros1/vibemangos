@@ -200,12 +200,12 @@ private:
         // Another node's ground on another map (a hearthstone, a graveyard, a GM's port): the player
         // moves there first and is teleported there, so the client never sees a world this node does
         // not simulate.
-        if (player.data.map != mapId && !checked && context.cluster.regionOwnerAround !is null && context.playerRelay !is null
+        if (player.data.map != mapId && !checked && cluster.regionOwnerAround !is null && context.playerRelay !is null
             && env.canWrite() && !transferring)
         {
             import dmangos.world.inworld : ArrivalAction;
 
-            const owner = context.cluster.regionOwnerAround(mapId, destination, 0);
+            const owner = cluster.regionOwnerAround(mapId, destination, 0);
             if (owner && owner != env.node)
             {
                 ArrivalAction action;

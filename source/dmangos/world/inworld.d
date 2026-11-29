@@ -171,7 +171,7 @@ private:
         import core.time : seconds;
         import dmangos.world.bgqueue : battlegroundOfMap;
 
-        if (context.cluster.regionOwnerAround is null || teleporting != Teleport.none || loggingOut || transferring)
+        if (cluster.regionOwnerAround is null || teleporting != Teleport.none || loggingOut || transferring)
             return 0;
         if (context.draining)
         {
@@ -179,7 +179,7 @@ private:
             // whose client is here stays, and is logged out (saved) when the node stops.
             if (homeNode == 0)
                 return 0;
-            const next = context.cluster.regionOwnerAround(player.data.map, player.position, 0);
+            const next = cluster.regionOwnerAround(player.data.map, player.position, 0);
             return next == env.node ? 0 : next;
         }
         // The whole match moves together. Combat and recent player moves cannot keep it on the former map host.
@@ -194,7 +194,7 @@ private:
             return 0;
         // A gateway owns no ground, including the edge between two world nodes.
         const margin = env.settings.cluster.gateway ? 0 : migrationMargin;
-        const owner = context.cluster.regionOwnerAround(player.data.map, player.position, margin);
+        const owner = cluster.regionOwnerAround(player.data.map, player.position, margin);
         if (owner == 0 || owner == env.node)
             return 0;
         return owner;
@@ -320,7 +320,7 @@ private:
     {
         if (!env.canWrite())
             return false;
-        if (connection.gatewayHome.node && (context.cluster.gatewayReachable is null || !context.cluster.gatewayReachable(homeNode)))
+        if (connection.gatewayHome.node && (cluster.gatewayReachable is null || !cluster.gatewayReachable(homeNode)))
             return false;
         if (!context.settleWrites())
             return false;
@@ -1962,9 +1962,9 @@ private:
                 (ubyte race) => cast(uint) env.clientData.teamForRace(race), (Opcode op, const(ubyte)[] b) => deliver(op, b));
         // Another node's player: its node checks and delivers, and answers this one.
         const remote = players.remotePlayer(to);
-        if (remote is null || context.cluster.whisperRemote is null)
+        if (remote is null || cluster.whisperRemote is null)
             return send(ServerChatPlayerNotFound(to));
-        context.cluster.whisperRemote(remote.node, remote.entry.guid, from, text);
+        cluster.whisperRemote(remote.node, remote.entry.guid, from, text);
     }
 
     /// Whether this player, a GM with its tag on, hears whispers from `sender` (`.gm allowwhispers`).

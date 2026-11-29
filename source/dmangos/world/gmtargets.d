@@ -84,14 +84,14 @@ mixin template GmTargets()
     /// Sends `op` to the node simulating `name`, if another node does; false if none.
     package bool gmElsewhere(string name, GmRemoteOp op, string text = null)
     {
-        if (context.cluster.gmRemote is null)
+        if (cluster.gmRemote is null)
             return false;
         const remote = players.remotePlayer(name);
         if (remote is null)
             return false;
         auto order = gmOrder(op, text);
         order.target = remote.entry.guid;
-        context.cluster.gmRemote(remote.node, order);
+        cluster.gmRemote(remote.node, order);
         return true;
     }
 
@@ -152,12 +152,12 @@ mixin template GmTargets()
     /// `op` for every other node of a cluster (`everywhere`), with this GM's place; how many nodes it went to.
     package size_t gmEverywhere(GmRemoteOp op, string text = null)
     {
-        if (context.cluster.gmRemote is null)
+        if (cluster.gmRemote is null)
             return 0;
         const order = gmOrder(op, text);
         const nodes = context.otherNodes();
         foreach (node; nodes)
-            context.cluster.gmRemote(node, order);
+            cluster.gmRemote(node, order);
         return nodes.length;
     }
 
