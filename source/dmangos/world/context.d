@@ -813,6 +813,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
         guilds.load(database.loadGuilds());
         scripts_ = ScriptRuntime.of!scriptModules();
         scriptLookup = new imported!"dmangos.world.scriptlookup".ScriptLookup(this, scripts_);
+        spawns = new imported!"dmangos.world.spawnindex".SpawnIndex(this);
         reportScripts();
         signalSequence = ulong(startUnixTime) << 20; // above what an earlier run of this node sent
         dungeons.loadInstances();
@@ -866,12 +867,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
     /// The spawn of creature spawn guid `guid`; null if unknown.
     package const(CreatureSpawn)* creatureSpawnOf(uint guid)
     {
-        if (spawnIndex is null)
-            foreach (i, ref spawn; data.creatureSpawns)
-                spawnIndex[spawn.guid] = i;
-        if (auto at = guid in spawnIndex)
-            return &data.creatureSpawns[*at];
-        return null;
+        return spawns.creatureSpawnOf(guid);
     }
 
 
@@ -2204,8 +2200,10 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
 
 
 
-    package size_t[uint] spawnIndex, gameObjectSpawnIndex; // spawn guid -> its place in the world data
-    private size_t indexedCreatureSpawns, indexedGameObjectSpawns;
+    /// Where each spawn is in the world data (`dmangos.world.spawnindex`).
+    imported!"dmangos.world.spawnindex".SpawnIndex spawns;
+    package @property ref size_t[uint] spawnIndex() { return spawns.creatures; } /// See `SpawnIndex`.
+    package @property ref size_t[uint] gameObjectSpawnIndex() { return spawns.gameObjects; } /// ditto
     private uint initialCreatureSpawn, initialGameObjectSpawn;
 
     /// Saved GM additions can predate a takeover without appearing in the old owner's bundle.
@@ -2255,23 +2253,8 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
             warning!"could not discover newly saved spawns for gained regions: %s"(error.msg);
     }
 
-    package void indexSpawns()
-    {
-        foreach (i; indexedCreatureSpawns .. data.creatureSpawns.length)
-            spawnIndex[data.creatureSpawns[i].guid] = i;
-        foreach (i; indexedGameObjectSpawns .. data.gameObjectSpawns.length)
-            gameObjectSpawnIndex[data.gameObjectSpawns[i].guid] = i;
-        indexedCreatureSpawns = data.creatureSpawns.length;
-        indexedGameObjectSpawns = data.gameObjectSpawns.length;
-    }
-
-    package const(GameObjectSpawn)* gameObjectSpawnOf(uint guid)
-    {
-        indexSpawns();
-        if (const index = guid in gameObjectSpawnIndex)
-            return &data.gameObjectSpawns[*index];
-        return null;
-    }
+    package void indexSpawns() { spawns.index(); } /// See `SpawnIndex`.
+    package const(GameObjectSpawn)* gameObjectSpawnOf(uint guid) { return spawns.gameObjectSpawnOf(guid); } /// ditto
 
 
 
