@@ -128,3 +128,10 @@ Packet charRename(ubyte result, bool success, ulong guid, string name)
     }
     return Packet(Opcode.SMSG_CHAR_RENAME, w.data);
 }
+
+/// `CMSG_CHAR_RENAME`
+struct ClientCharRename
+{
+    ulong guid;
+    @CString string name;
+}

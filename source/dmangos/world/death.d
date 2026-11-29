@@ -135,6 +135,7 @@ unittest
 /// See the module documentation.
 mixin template DeathHandlers()
 {
+    import dmangos.protocol.death : ClientResurrectResponse;
     import core.time : Duration;
     import dmangos.log : info;
     import dmangos.world.clientdata : WorldSafeLocsEntry;
@@ -578,10 +579,10 @@ private:
      * spell's health and mana (no rage, full energy), its corpse gone.
      */
     @Handles(Opcode.CMSG_RESURRECT_RESPONSE, WorldState.inWorld)
-    void handleResurrectResponse(ref ByteReader reader)
+    void handleResurrectResponse(const ClientResurrectResponse request)
     {
-        const from = reader.read!ulong;
-        const accept = reader.read!ubyte != 0;
+        const from = request.from;
+        const accept = request.accept != 0;
         if (player.deathState == DeathState.alive)
             return;
         if (!accept)

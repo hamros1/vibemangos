@@ -61,3 +61,12 @@ struct ClientBug
     uint unused2;
     @CString string type;
 }
+
+/// `CMSG_GMTICKET_CREATE`: where the player is, and the text.
+struct ClientTicketCreate
+{
+    ubyte category;
+    uint map;
+    float x, y, z;
+    @CString string text;
+}

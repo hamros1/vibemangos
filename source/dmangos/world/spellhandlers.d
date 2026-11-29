@@ -23,7 +23,7 @@ import dmangos.world.spellids;
 /// See the module documentation.
 mixin template SpellHandlers()
 {
-    import dmangos.protocol.spell : ClientSpellId;
+    import dmangos.protocol.spell : ClientCastSpell, ClientSpellId, ClientUseItem;
     import dmangos.world.spellids;
     import dmangos.world.spellmods : applySpellMod, effectOp, SpellModOp;
     import std.algorithm.comparison : max;
@@ -182,12 +182,12 @@ private:
 
     /// The client casts a spell the player knows, at what it chose.
     @Handles(Opcode.CMSG_CAST_SPELL, WorldState.inWorld)
-    void handleCastSpell(ref ByteReader reader)
+    void handleCastSpell(const ClientCastSpell request)
     {
         if (crowdControl.npcCharmer)
             return;
-        const id = reader.read!uint;
-        auto targets = SpellTargets.read(reader);
+        const id = request.id;
+        auto targets = request.targets;
         const spell = env.worldData.spells.spell(id);
         // Not known or passive: a cheat, ignored.
         if (spell is null || !player.knowsSpell(id) || spell.isPassive)
@@ -417,13 +417,12 @@ private:
 
     /// The client uses an item: its on-use spell (food, drink, a hearthstone).
     @Handles(Opcode.CMSG_USE_ITEM, WorldState.inWorld)
-    void handleUseItem(ref ByteReader reader)
+    void handleUseItem(const ClientUseItem request)
     {
         if (crowdControl.npcCharmer)
             return;
-        const bag = reader.read!ubyte, slot = reader.read!ubyte;
-        reader.read!ubyte; // spell count
-        auto targets = SpellTargets.read(reader);
+        const bag = request.bag, slot = request.slot;
+        auto targets = request.targets;
         useInventoryItem(player.inventory[bag, slot], targets, true);
     }
 

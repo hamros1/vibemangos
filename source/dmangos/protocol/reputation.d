@@ -104,3 +104,9 @@ struct ClientFactionFlag
     uint id;   /// the faction's reputation list index
     ubyte flag; /// set or cleared
 }
+
+/// `CMSG_SET_WATCHED_FACTION`: the faction shown on the bar, by its reputation list index (-1: none).
+struct ClientSetWatchedFaction
+{
+    int index;
+}

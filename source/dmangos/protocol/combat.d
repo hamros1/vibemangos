@@ -4,6 +4,7 @@
  */
 module dmangos.protocol.combat;
 
+import std.typecons : Nullable;
 import dmangos.serialization;
 import dmangos.bytes;
 import dmangos.protocol.packet : Packet;
@@ -186,4 +187,10 @@ Packet cancelCombat()
 struct ClientSetSheathed
 {
     uint sheathed;
+}
+
+/// `CMSG_TOGGLE_PVP`: on or off; left out, the other way round.
+struct ClientTogglePvP
+{
+    @Optional Nullable!ubyte on;
 }

@@ -2201,7 +2201,8 @@ final class Battlegrounds
 /// The battleground opcodes of a player in the world. See the module documentation.
 mixin template BattlegroundHandlers()
 {
-    import dmangos.protocol.battleground : ClientBattlefieldPort;
+    import dmangos.protocol.battleground : ClientBattlefieldList, ClientBattlefieldPort, ClientBattlemasterJoin,
+        ClientLeaveBattlefield;
     import dmangos.bytes : ByteReader, ByteWriter;
     import dmangos.log : info, warning;
     import dmangos.world.battleground;
@@ -2911,19 +2912,19 @@ private:
 
     /// The list of copies, asked for by map (the player's own guid as the battlemaster's).
     @Handles(Opcode.CMSG_BATTLEFIELD_LIST, WorldState.inWorld)
-    void handleBattlefieldList(ref ByteReader reader)
+    void handleBattlefieldList(const ClientBattlefieldList request)
     {
-        const type = battlegroundOfMap(reader.read!uint);
+        const type = battlegroundOfMap(request.mapId);
         if (type != BattlegroundType.none)
             sendBattlegroundList(player.guid, type);
     }
 
     /// Queueing at a battlemaster, alone or as a group.
     @Handles(Opcode.CMSG_BATTLEMASTER_JOIN, WorldState.inWorld)
-    void handleBattlemasterJoin(ref ByteReader reader)
+    void handleBattlemasterJoin(const ClientBattlemasterJoin request)
     {
-        const guid = reader.read!ulong, mapId = reader.read!uint, desired = reader.read!uint;
-        const asGroup = reader.remaining >= 1 && reader.read!ubyte != 0;
+        const guid = request.battlemaster, mapId = request.mapId, desired = request.instance;
+        const asGroup = request.asGroup != 0;
         const type = battlegroundOfMap(mapId);
         if (type == BattlegroundType.none || type !in env.worldData.battlegroundTemplates)
             return;
@@ -2978,9 +2979,9 @@ package:
 private:
     /// Leaving the battleground: not in combat, unless the battle is over.
     @Handles(Opcode.CMSG_LEAVE_BATTLEFIELD, WorldState.inWorld)
-    void handleLeaveBattlefield(ref ByteReader reader)
+    void handleLeaveBattlefield(const ClientLeaveBattlefield request)
     {
-        const mapId = reader.remaining >= 4 ? reader.read!uint : player.data.map;
+        const mapId = request.mapId.get(player.data.map);
         if (mapId != player.data.map || battlegroundOfMap(mapId) == BattlegroundType.none)
             return;
         auto copy = currentBattleground();

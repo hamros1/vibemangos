@@ -54,8 +54,12 @@ handoff or a checkpoint, not packets, and go to typed structs with the persisten
 `ClientMailAction`, ...), deserialized by the dispatcher (`dmangos.net.dispatch`), not a `ByteReader`: so the layout
 of what a client sends is the protocol's too. `@MaxLength(n)` bounds a client's string, `@Optional` marks the fields
 it may leave out at the end (`dmangos.serialization`). One struct serves the requests of one shape (a mail acted on,
-a quest at a quest giver). 2026-11-30: 66 handlers converted; those left read according to what they read (a count,
-a flag deciding what follows) and get a struct with its own `read` (`readsItself`).
+a quest at a quest giver); a field a client may leave out and whose absence means something is `@Optional
+Nullable!T`; a layout that depends on what came before has its own `read` (`readsItself`: a pet's one or two
+buttons). Enforced (2026-11-30): no game handler takes a `ByteReader` (`protocol-lint.py`); the login server's
+handlers read theirs, its protocol being `dmangos.protocol.grunt`'s alone. A request too short for its struct is
+malformed, and the session disconnects it, as before for any read past the end. Still in `dmangos.world`: the spell
+targets' layout (`SpellTargets.read`, world/spellcast.d), the movement block's (world/movement.d).
 
 Done so far:
 

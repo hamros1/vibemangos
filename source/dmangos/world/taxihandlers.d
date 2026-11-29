@@ -13,6 +13,8 @@
  */
 module dmangos.world.taxihandlers;
 
+import dmangos.protocol.taxi : ClientActivateTaxi, ClientActivateTaxiExpress;
+
 import dmangos.world.creature : Npc;
 import dmangos.world.map : MapObject;
 import dmangos.world.money : Copper;
@@ -119,10 +121,10 @@ final class Taxi
 
     /// The client asks for a flight to a node.
     @Handles(Opcode.CMSG_ACTIVATETAXI, WorldState.inWorld)
-    void handleActivateTaxi(ref ByteReader reader)
+    void handleActivateTaxi(const ClientActivateTaxi request)
     {
-        const guid = reader.read!ulong;
-        const uint[2] nodes = [reader.read!uint, reader.read!uint];
+        const guid = request.flightMaster;
+        const uint[2] nodes = request.nodes;
         auto npc = me.interactableNpc(guid, NpcFlag.flightMaster);
         if (npc is null)
             return;
@@ -133,18 +135,16 @@ final class Taxi
 
     /// The client asks for a flight over several nodes.
     @Handles(Opcode.CMSG_ACTIVATETAXIEXPRESS, WorldState.inWorld)
-    void handleActivateTaxiExpress(ref ByteReader reader)
+    void handleActivateTaxiExpress(const ClientActivateTaxiExpress request)
     {
-        const guid = reader.read!ulong;
-        reader.read!uint; // the client's total cost
-        const count = reader.read!uint;
+        const guid = request.flightMaster;
+        const count = request.nodes.length;
         auto npc = me.interactableNpc(guid, NpcFlag.flightMaster);
         if (npc is null || count > 64)
             return;
         uint[] nodes;
-        foreach (_; 0 .. count)
+        foreach (node; request.nodes)
         {
-            const node = reader.read!uint;
             if (!knowsNode(me.player.data.taxiMask, node))
                 return sendTaxiReply(TaxiReply.notVisited);
             nodes ~= node;
@@ -154,7 +154,7 @@ final class Taxi
 
     /// The client's word that the flight's spline ended; the server follows its own.
     @Handles(Opcode.CMSG_MOVE_SPLINE_DONE, WorldState.inWorld)
-    void handleMoveSplineDone(ref ByteReader reader)
+    void handleMoveSplineDone()
     {
     }
 

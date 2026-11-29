@@ -14,7 +14,9 @@
  */
 module dmangos.world.mailhandlers;
 
-import dmangos.protocol.mail : ClientItemTextQuery, ClientMailAction;
+import dmangos.protocol.packet : ClientGuid;
+
+import dmangos.protocol.mail : ClientItemTextQuery, ClientMailAction, ClientSendMail;
 
 import dmangos.world.money : Copper;
 
@@ -121,15 +123,13 @@ package:
 
     /// The player sends a letter: checked, paid for, and posted.
     @Handles(Opcode.CMSG_SEND_MAIL, WorldState.inWorld)
-    void handleSendMail(ref ByteReader reader)
+    void handleSendMail(const ClientSendMail request)
     {
-        const mailbox = reader.read!ulong;
-        string receiverName = reader.readCString();
-        const subject = reader.readCString(), body = reader.readCString(512 * 8);
-        reader.read!uint; // stationery
-        reader.read!uint;
-        const itemGuid = reader.read!ulong;
-        const money = reader.read!uint, cod = reader.read!uint;
+        const mailbox = request.mailbox;
+        string receiverName = request.receiver;
+        const subject = request.subject, body = request.body_;
+        const itemGuid = request.item;
+        const money = request.money, cod = request.cashOnDelivery;
         if (!nearMailbox(mailbox) || receiverName.length == 0)
             return;
         const receiver = normalizePlayerName(receiverName) ? env.worldDatabase.characterGuid(receiverName) : 0;
@@ -201,9 +201,9 @@ package:
 
     /// The player opens its mailbox: the delivered letters, 50 at most.
     @Handles(Opcode.CMSG_GET_MAIL_LIST, WorldState.inWorld)
-    void handleGetMailList(ref ByteReader reader)
+    void handleGetMailList(const ClientGuid request)
     {
-        if (!nearMailbox(reader.read!ulong))
+        if (!nearMailbox(request.guid))
             return;
         const now = env.unixTime;
         import dmangos.protocol.mail : mailList, MailShown;

@@ -3,6 +3,7 @@
  */
 module dmangos.protocol.social;
 
+import dmangos.serialization;
 import dmangos.bytes : ByteWriter;
 import dmangos.protocol.packet : Packet;
 import dmangos.world.opcodes : Opcode;
@@ -89,4 +90,10 @@ Packet whoList(const(WhoShown)[] shown, uint matches)
         w.put(p.zone);
     }
     return Packet(Opcode.SMSG_WHO, w.data);
+}
+
+/// `CMSG_ADD_FRIEND`, `CMSG_ADD_IGNORE`
+struct ClientPlayerName
+{
+    @CString string name;
 }

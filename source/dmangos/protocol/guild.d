@@ -267,3 +267,23 @@ struct ClientGuildInfoText
 {
     @CString @MaxLength(500) string text;
 }
+
+/// `CMSG_GUILD_MOTD`: left out, the message of the day cleared.
+struct ClientGuildMotd
+{
+    @Optional @CString string motd;
+}
+
+/// `CMSG_GUILD_SET_PUBLIC_NOTE`, `CMSG_GUILD_SET_OFFICER_NOTE`
+struct ClientGuildNote
+{
+    @CString string name;
+    @CString @MaxLength(31) string note;
+}
+
+/// `MSG_SAVE_GUILD_EMBLEM`: the emblem's style and colour, its border's style and colour, the background's colour.
+struct ClientSaveGuildEmblem
+{
+    ulong vendor;
+    uint[5] emblem;
+}

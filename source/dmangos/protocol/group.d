@@ -9,6 +9,7 @@ import std.exception : enforce;
 
 import dmangos.bytes;
 import dmangos.protocol.packet : ServerPacket;
+import std.typecons : Nullable;
 import dmangos.serialization;
 import dmangos.world.crypt : HeaderCrypt, serverHeaderLength;
 import dmangos.world.opcodes;
@@ -393,4 +394,17 @@ struct ServerMeetingStoneMemberAdded
 {
     mixin ServerPacket!(Opcode.SMSG_MEETINGSTONE_MEMBER_ADDED);
     ulong player;
+}
+
+/// `MSG_RAID_TARGET_UPDATE`: an icon put on `target`; icon 0xFF asks for the list, with no target.
+struct ClientRaidTargetUpdate
+{
+    ubyte icon;
+    @Optional ulong target;
+}
+
+/// `MSG_RAID_READY_CHECK`: empty, the leader starts one; else a member's answer.
+struct ClientRaidReadyCheck
+{
+    @Optional Nullable!ubyte state;
 }

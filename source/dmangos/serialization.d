@@ -32,6 +32,7 @@ import std.traits : getUDAs, hasUDA, isDynamicArray, isScalarType, isSomeString,
     isUnsigned, OriginalType, Unqual, EnumMembers;
 
 import dmangos.bytes;
+import std.typecons : Nullable;
 
 /// The field is a null-terminated string.
 struct CString
@@ -44,10 +45,15 @@ struct MaxLength
     size_t length;
 }
 
-/// The field (the last ones of a client's packet) may be left out: read if there are bytes left, else its default.
+/**
+ * The field (the last ones of a client's packet) may be left out: read if there are bytes left, else its default. A
+ * `Nullable!T` field is null when left out (and written only when not null).
+ */
 struct Optional
 {
 }
+
+private enum isNullable(T) = is(T : Nullable!U, U);
 
 /// The field is a four-character code stored reversed in four bytes; see `ByteWriter.putFourCC`.
 struct FourCC
@@ -83,7 +89,12 @@ void serialize(T)(ref ByteWriter writer, auto ref const T value) if (is(T == str
         alias Field = typeof(T.tupleof[i]);
         enum fieldName = __traits(identifier, T.tupleof[i]);
 
-        static if (hasUDA!(T.tupleof[i], CString))
+        static if (hasUDA!(T.tupleof[i], Optional) && isNullable!Field)
+        {
+            if (!value.tupleof[i].isNull)
+                writer.put(value.tupleof[i].get);
+        }
+        else static if (hasUDA!(T.tupleof[i], CString))
         {
             static assert(isSomeString!Field, "@CString requires a string field: " ~ fieldName);
             writer.putCString(value.tupleof[i]);
@@ -154,7 +165,9 @@ private T deserializeFields(T)(ref ByteReader reader)
         static if (hasUDA!(T.tupleof[i], Optional))
             if (reader.empty)
                 return result;
-        static if (hasUDA!(T.tupleof[i], CString) && hasUDA!(T.tupleof[i], MaxLength))
+        static if (hasUDA!(T.tupleof[i], Optional) && isNullable!Field)
+            result.tupleof[i] = readValue!(typeof(Field.init.get))(reader);
+        else static if (hasUDA!(T.tupleof[i], CString) && hasUDA!(T.tupleof[i], MaxLength))
             result.tupleof[i] = reader.readCString(getUDAs!(T.tupleof[i], MaxLength)[0].length);
         else static if (hasUDA!(T.tupleof[i], CString))
             result.tupleof[i] = reader.readCString();
@@ -455,6 +468,19 @@ unittest
     auto reader = ByteReader([1, 0, 0, 0, 'h', 'i', 0]);
     const motd = deserialize!Motd(reader);
     assert(motd.guild == 1 && motd.text == "hi" && motd.flags == 7);
+
+    static struct Toggle
+    {
+        @Optional Nullable!ubyte on;
+    }
+
+    auto empty = ByteReader([]);
+    assert(deserialize!Toggle(empty).on.isNull);
+    auto given = ByteReader([1]);
+    assert(deserialize!Toggle(given).on.get == 1);
+    ByteWriter w;
+    serialize(w, Toggle());
+    assert(w.data.length == 0);
     auto long_ = ByteReader([1, 0, 0, 0, 'h', 'e', 'l', 'l', 'o', 0]);
     assertThrown!PacketException(deserialize!Motd(long_));
 }

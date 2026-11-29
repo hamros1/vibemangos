@@ -30,8 +30,9 @@ enum : uint
 /// See the module documentation.
 mixin template GuildHandlers()
 {
-    import dmangos.protocol.guild : ClientGuildInfoText, ClientGuildName, ClientGuildQuery, ClientGuildRank,
-        ClientOfferPetition, ClientPetitionBuy, ClientPetitionQuery;
+    import dmangos.protocol.guild : ClientGuildInfoText, ClientGuildMotd, ClientGuildName, ClientGuildNote,
+        ClientGuildQuery, ClientGuildRank, ClientOfferPetition, ClientPetitionBuy, ClientPetitionQuery,
+        ClientSaveGuildEmblem;
     import dmangos.world.money : Copper;
     import std.conv : to;
     import dmangos.bytes : ByteReader;
@@ -669,15 +670,15 @@ mixin template GuildHandlers()
     }
 
     @Handles(Opcode.CMSG_GUILD_PROMOTE, WorldState.inWorld)
-    void handleGuildPromote(ref ByteReader reader)
+    void handleGuildPromote(const ClientGuildName request)
     {
-        changeRank(true, reader.readCString());
+        changeRank(true, request.name);
     }
 
     @Handles(Opcode.CMSG_GUILD_DEMOTE, WorldState.inWorld)
-    void handleGuildDemote(ref ByteReader reader)
+    void handleGuildDemote(const ClientGuildName request)
     {
-        changeRank(false, reader.readCString());
+        changeRank(false, request.name);
     }
 
     @Handles(Opcode.CMSG_GUILD_LEADER, WorldState.inWorld)
@@ -764,9 +765,9 @@ mixin template GuildHandlers()
     // -----------------------------------------------------------------------
 
     @Handles(Opcode.CMSG_GUILD_MOTD, WorldState.inWorld)
-    void handleGuildMotd(ref ByteReader reader)
+    void handleGuildMotd(const ClientGuildMotd request)
     {
-        const motd = reader.remaining ? reader.readCString() : "";
+        const motd = request.motd;
         auto g = ownGuild();
         if (g is null)
             return guildResult(GuildCommand.create, "", GuildError.notInGuild);
@@ -791,9 +792,9 @@ mixin template GuildHandlers()
         guildChanged(g);
     }
 
-    private void setNote(ref ByteReader reader, bool officer)
+    private void setNote(const ClientGuildNote request, bool officer)
     {
-        const name = reader.readCString(), note = reader.readCString(31);
+        const name = request.name, note = request.note;
         auto g = ownGuild();
         if (g is null)
             return guildResult(GuildCommand.create, "", GuildError.notInGuild);
@@ -812,15 +813,15 @@ mixin template GuildHandlers()
     }
 
     @Handles(Opcode.CMSG_GUILD_SET_PUBLIC_NOTE, WorldState.inWorld)
-    void handleGuildSetPublicNote(ref ByteReader reader)
+    void handleGuildSetPublicNote(const ClientGuildNote request)
     {
-        setNote(reader, false);
+        setNote(request, false);
     }
 
     @Handles(Opcode.CMSG_GUILD_SET_OFFICER_NOTE, WorldState.inWorld)
-    void handleGuildSetOfficerNote(ref ByteReader reader)
+    void handleGuildSetOfficerNote(const ClientGuildNote request)
     {
-        setNote(reader, true);
+        setNote(request, true);
     }
 
     /// `MSG_TABARDVENDOR_ACTIVATE`: the tabard designer's window.
@@ -836,7 +837,7 @@ mixin template GuildHandlers()
 
     /// A new guild emblem: the guild master's, at a tabard designer, for 10 gold.
     @Handles(Opcode.MSG_SAVE_GUILD_EMBLEM, WorldState.inWorld)
-    void handleSaveGuildEmblem(ref ByteReader reader)
+    void handleSaveGuildEmblem(const ClientSaveGuildEmblem request)
     {
         import dmangos.world.npchandlers : NpcFlag;
 
@@ -846,10 +847,8 @@ mixin template GuildHandlers()
             deliver(imported!"dmangos.protocol.guild".saveGuildEmblem(result));
         }
 
-        const vendor = reader.read!ulong;
-        uint[5] emblem;
-        foreach (ref part; emblem)
-            part = reader.read!uint;
+        const vendor = request.vendor;
+        const uint[5] emblem = request.emblem;
         if (interactableNpc(vendor, NpcFlag.tabardDesigner) is null)
             return emblemResult(invalidVendor);
         auto g = ownGuild();

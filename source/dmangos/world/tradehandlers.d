@@ -16,6 +16,8 @@
  */
 module dmangos.world.tradehandlers;
 
+import dmangos.protocol.packet : ClientGuid;
+
 import dmangos.protocol.trade : ClientClearTradeItem, ClientSetTradeGold, ClientSetTradeItem;
 
 import dmangos.world.money : Copper;
@@ -199,9 +201,9 @@ package:
 
     /// This player asks another to trade.
     @Handles(Opcode.CMSG_INITIATE_TRADE, WorldState.inWorld)
-    void handleInitiateTrade(ref ByteReader reader)
+    void handleInitiateTrade(const ClientGuid request)
     {
-        initiateTrade(reader.read!ulong, true);
+        initiateTrade(request.guid, true);
     }
 
     void initiateTrade(ulong target, bool mayMigrate)
@@ -367,7 +369,7 @@ package:
 
     /// This side accepts; when both have, the trade goes through.
     @Handles(Opcode.CMSG_ACCEPT_TRADE, WorldState.inWorld)
-    void handleAcceptTrade(ref ByteReader reader)
+    void handleAcceptTrade()
     {
         auto partner = tradePartner();
         if (partner is null)

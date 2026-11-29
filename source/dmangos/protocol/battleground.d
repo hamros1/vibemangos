@@ -5,6 +5,7 @@
  */
 module dmangos.protocol.battleground;
 
+import std.typecons : Nullable;
 import dmangos.serialization;
 import dmangos.bytes : ByteWriter;
 import dmangos.protocol.packet : Packet;
@@ -225,4 +226,25 @@ struct ClientBattlefieldPort
 {
     uint mapId;
     ubyte action;
+}
+
+/// `CMSG_BATTLEFIELD_LIST`
+struct ClientBattlefieldList
+{
+    uint mapId;
+}
+
+/// `CMSG_BATTLEMASTER_JOIN`
+struct ClientBattlemasterJoin
+{
+    ulong battlemaster;
+    uint mapId;
+    uint instance;            /// the copy asked for; 0: the first open
+    @Optional ubyte asGroup;  /// 1: the whole group
+}
+
+/// `CMSG_LEAVE_BATTLEFIELD`: the battleground's map, left out by some clients (the current one).
+struct ClientLeaveBattlefield
+{
+    @Optional Nullable!uint mapId;
 }

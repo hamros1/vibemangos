@@ -11,7 +11,7 @@
  */
 module dmangos.world.reputationhandlers;
 
-import dmangos.protocol.reputation : ClientFactionFlag;
+import dmangos.protocol.reputation : ClientFactionFlag, ClientSetWatchedFaction;
 
 /// See the module documentation.
 final class Reputations
@@ -325,9 +325,9 @@ package:
 
     /// The player picks the faction shown on the experience bar.
     @Handles(Opcode.CMSG_SET_WATCHED_FACTION, WorldState.inWorld)
-    void handleSetWatchedFaction(ref ByteReader reader)
+    void handleSetWatchedFaction(const ClientSetWatchedFaction request)
     {
-        me.player.values.set!PLAYER_FIELD_WATCHED_FACTION_INDEX(reader.read!int);
+        me.player.values.set!PLAYER_FIELD_WATCHED_FACTION_INDEX(request.index);
         me.flushPlayerChanges();
     }
 }

@@ -141,3 +141,37 @@ struct ClientAuctionRemoveItem
     ulong auctioneer;
     uint id;
 }
+
+/// `CMSG_AUCTION_PLACE_BID`
+struct ClientAuctionPlaceBid
+{
+    ulong auctioneer;
+    uint id;    /// the auction's
+    uint price; /// the bid, or the buyout
+}
+
+/// `CMSG_AUCTION_LIST_OWNER_ITEMS`
+struct ClientAuctionListOwnerItems
+{
+    ulong auctioneer;
+    uint listFrom;
+}
+
+/// `CMSG_AUCTION_LIST_BIDDER_ITEMS`: the auctions bid on, those the client knows were outbid first.
+struct ClientAuctionListBidderItems
+{
+    ulong auctioneer;
+    uint listFrom;
+    @LengthPrefix!uint uint[] outbid;
+}
+
+/// `CMSG_AUCTION_LIST_ITEMS`: the search.
+struct ClientAuctionListItems
+{
+    ulong auctioneer;
+    uint listFrom;
+    @CString string name;
+    ubyte levelMin, levelMax;
+    uint slot, itemClass, subClass, quality; /// `uint.max`: any
+    ubyte usable;
+}

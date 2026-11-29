@@ -11,7 +11,10 @@
  */
 module dmangos.world.auctionhandlers;
 
-import dmangos.protocol.auction : ClientAuctionRemoveItem, ClientAuctionSellItem;
+import dmangos.protocol.packet : ClientGuid;
+
+import dmangos.protocol.auction : ClientAuctionListBidderItems, ClientAuctionListItems, ClientAuctionListOwnerItems,
+    ClientAuctionPlaceBid, ClientAuctionRemoveItem, ClientAuctionSellItem;
 
 import dmangos.world.money : Copper;
 
@@ -79,9 +82,9 @@ final class Auctioneer
 
     /// The player talks to an auctioneer: the auction window, with its house.
     @Handles(Opcode.MSG_AUCTION_HELLO, WorldState.inWorld)
-    void handleAuctionHello(ref ByteReader reader)
+    void handleAuctionHello(const ClientGuid request)
     {
-        sendAuctionHello(reader.read!ulong);
+        sendAuctionHello(request.guid);
     }
 
     /// The auction window of auctioneer `guid`, with its house.
@@ -149,10 +152,10 @@ final class Auctioneer
 
     /// The player bids on an auction, or buys it out.
     @Handles(Opcode.CMSG_AUCTION_PLACE_BID, WorldState.inWorld)
-    void handleAuctionPlaceBid(ref ByteReader reader)
+    void handleAuctionPlaceBid(const ClientAuctionPlaceBid request)
     {
-        const auctioneer = reader.read!ulong, id = reader.read!uint;
-        uint price = reader.read!uint;
+        const auctioneer = request.auctioneer, id = request.id;
+        uint price = request.price;
         if (!id || !price)
             return;
         const house = auctionHouseOf(auctioneer);
@@ -247,10 +250,10 @@ final class Auctioneer
 
     /// The list of the player's own auctions.
     @Handles(Opcode.CMSG_AUCTION_LIST_OWNER_ITEMS, WorldState.inWorld)
-    void handleAuctionListOwnerItems(ref ByteReader reader)
+    void handleAuctionListOwnerItems(const ClientAuctionListOwnerItems request)
     {
-        const house = auctionHouseOf(reader.read!ulong);
-        const listFrom = reader.read!uint;
+        const house = auctionHouseOf(request.auctioneer);
+        const listFrom = request.listFrom;
         if (house is null)
             return;
         AuctionRecord[] mine;
@@ -262,18 +265,10 @@ final class Auctioneer
 
     /// The auctions this player bid on (the outbid ones asked for first).
     @Handles(Opcode.CMSG_AUCTION_LIST_BIDDER_ITEMS, WorldState.inWorld)
-    void handleAuctionListBidderItems(ref ByteReader reader)
+    void handleAuctionListBidderItems(const ClientAuctionListBidderItems request)
     {
-        const house = auctionHouseOf(reader.read!ulong);
-        const listFrom = reader.read!uint;
-        const outbidCount = reader.read!uint;
-        uint[] outbid;
-        foreach (_; 0 .. outbidCount)
-        {
-            if (reader.remaining < 4)
-                break;
-            outbid ~= reader.read!uint;
-        }
+        const house = auctionHouseOf(request.auctioneer);
+        const listFrom = request.listFrom, outbid = request.outbid;
         if (house is null)
             return;
         AuctionRecord[] wanted, mine;
@@ -298,16 +293,14 @@ final class Auctioneer
 
     /// The search.
     @Handles(Opcode.CMSG_AUCTION_LIST_ITEMS, WorldState.inWorld)
-    void handleAuctionListItems(ref ByteReader reader)
+    void handleAuctionListItems(const ClientAuctionListItems request)
     {
         enum uint invTypeChest = 5, invTypeRobe = 20, any = uint.max;
-        const house = auctionHouseOf(reader.read!ulong);
-        const listFrom = reader.read!uint;
-        const name = reader.readCString().toLower;
-        const levelMin = reader.read!ubyte, levelMax = reader.read!ubyte;
-        const slot = reader.read!uint, itemClass = reader.read!uint, subClass = reader.read!uint,
-            quality = reader.read!uint;
-        const usable = reader.read!ubyte;
+        const house = auctionHouseOf(request.auctioneer);
+        const listFrom = request.listFrom, name = request.name.toLower;
+        const levelMin = request.levelMin, levelMax = request.levelMax;
+        const slot = request.slot, itemClass = request.itemClass, subClass = request.subClass, quality = request.quality;
+        const usable = request.usable;
         if (house is null)
             return;
         AuctionRecord[] found;

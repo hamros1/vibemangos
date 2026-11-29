@@ -40,10 +40,10 @@ mixin template InWorldHandlers()
 {
     import dmangos.protocol.chat : ClientEmote;
     import dmangos.protocol.item : ClientReadItem;
-    import dmangos.protocol.query : ClientItemNameQuery;
-    import dmangos.protocol.session : ClientRequestAccountData;
+    import dmangos.protocol.query : ClientItemNameQuery, ClientPageTextQuery;
+    import dmangos.protocol.session : ClientRequestAccountData, ClientUpdateAccountData;
     import dmangos.protocol.spell : ClientUnlearnSkill;
-    import dmangos.protocol.ticket : ClientBug, ClientTicketUpdate;
+    import dmangos.protocol.ticket : ClientBug, ClientTicketCreate, ClientTicketUpdate;
     import core.time : Duration;
     import dmangos.world.inworld : ArrivalAction;
 
@@ -1110,7 +1110,7 @@ private:
 
     /// The client says which unit it moves (as possession begins and ends): the server already knows.
     @Handles(Opcode.CMSG_SET_ACTIVE_MOVER, WorldState.inWorld)
-    void handleSetActiveMover(ref ByteReader reader)
+    void handleSetActiveMover()
     {
     }
 
@@ -1251,9 +1251,9 @@ private:
 
     /// The client asks for a page (a book's, a letter's, a plaque's): it and each page after it, in turn.
     @Handles(Opcode.CMSG_PAGE_TEXT_QUERY, WorldState.inWorld)
-    void handlePageTextQuery(ref ByteReader reader)
+    void handlePageTextQuery(const ClientPageTextQuery request)
     {
-        uint page = reader.read!uint;
+        uint page = request.page;
         foreach (_; 0 .. 64) // a chain of pages, not a loop
         {
             if (page == 0)
@@ -1384,18 +1384,17 @@ private:
      * where it stands; the GM channel hears of it ("GmTicket:1:id:level:name").
      */
     @Handles(Opcode.CMSG_GMTICKET_CREATE, WorldState.inWorld)
-    void handleTicketCreate(ref ByteReader reader)
+    void handleTicketCreate(const ClientTicketCreate request)
     {
         import std.format : format;
 
         enum uint createSuccess = 2;
-        reader.read!ubyte; // its category
         TicketRecord t;
-        t.map = reader.read!uint;
-        t.x = reader.read!float;
-        t.y = reader.read!float;
-        t.z = reader.read!float;
-        t.text = reader.readCString();
+        t.map = request.map;
+        t.x = request.x;
+        t.y = request.y;
+        t.z = request.z;
+        t.text = request.text;
         TicketRecord pending;
         if (openTicket(cast(uint) player.guid, pending))
             env.worldDatabase.closeTicket(pending.id);
@@ -1469,11 +1468,11 @@ private:
 
     /// The client saves its settings of a type (zlib-compressed; an empty size erases them).
     @Handles(Opcode.CMSG_UPDATE_ACCOUNT_DATA, WorldState.inWorld)
-    void handleUpdateAccountData(ref ByteReader reader)
+    void handleUpdateAccountData(const ClientUpdateAccountData request)
     {
         import std.zlib : uncompress;
 
-        const type = reader.read!uint, size = reader.read!uint;
+        const type = request.type, size = request.size;
         if (type >= 8 || size > 0xFFFF)
             return;
         const perCharacter = perCharacterData(type);
@@ -1482,7 +1481,7 @@ private:
         if (size)
         {
             try
-                data = cast(const(ubyte)[]) uncompress(reader.readBytes(reader.remaining), size);
+                data = cast(const(ubyte)[]) uncompress(request.data, size);
             catch (Exception e)
                 return;
             // Kept as the text it is, without its final NUL.

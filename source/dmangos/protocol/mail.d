@@ -120,3 +120,17 @@ struct ClientItemTextQuery
 {
     uint textId;
 }
+
+/// `CMSG_SEND_MAIL`
+struct ClientSendMail
+{
+    ulong mailbox;
+    @CString string receiver;
+    @CString string subject;
+    @CString @MaxLength(512 * 8) string body_;
+    uint stationery;
+    uint unused;
+    ulong item; /// 0: none
+    uint money;
+    uint cashOnDelivery;
+}

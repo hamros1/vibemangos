@@ -4,6 +4,7 @@
  */
 module dmangos.protocol.death;
 
+import dmangos.serialization;
 import dmangos.bytes : ByteWriter;
 import dmangos.protocol.packet : Packet;
 import dmangos.world.opcodes : Opcode;
@@ -52,4 +53,11 @@ Packet resurrectRequest(ulong caster, string name, bool waitForTimer)
 Packet playerSkinned(bool repop)
 {
     return Packet(Opcode.SMSG_PLAYER_SKINNED, [ubyte(repop)]);
+}
+
+/// `CMSG_RESURRECT_RESPONSE`
+struct ClientResurrectResponse
+{
+    ulong from;
+    ubyte accept; /// 0: declined
 }

@@ -9,6 +9,7 @@ import dmangos.serialization;
 import dmangos.bytes;
 import dmangos.protocol.packet : Packet;
 import dmangos.world.opcodes : Opcode;
+import dmangos.world.spellcast : SpellTargets;
 import dmangos.world.spellcast : castFlagUnknown2, castFlagUnknown9, executeTarget, SpellCastResult, SpellMissInfo,
     SpellTargets, TargetFlags, TargetResult;
 import dmangos.world.spells : SpellInfo;
@@ -420,4 +421,19 @@ struct ClientSpellId
 struct ClientUnlearnSkill
 {
     uint skill;
+}
+
+/// `CMSG_CAST_SPELL`
+struct ClientCastSpell
+{
+    uint id;
+    SpellTargets targets;
+}
+
+/// `CMSG_USE_ITEM`
+struct ClientUseItem
+{
+    ubyte bag, slot;
+    ubyte spellCount;
+    SpellTargets targets;
 }

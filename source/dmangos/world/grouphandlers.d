@@ -8,6 +8,8 @@
  */
 module dmangos.world.grouphandlers;
 
+import dmangos.protocol.group : ClientRaidReadyCheck, ClientRaidTargetUpdate;
+
 /// See the module documentation.
 final class Grouping
 {
@@ -128,15 +130,15 @@ package:
 
     /// The icon list (`0xFF`), or an icon put on a target by the leader or an assistant.
     @Handles(Opcode.MSG_RAID_TARGET_UPDATE, WorldState.inWorld)
-    void handleRaidTargetUpdate(ref ByteReader reader)
+    void handleRaidTargetUpdate(const ClientRaidTargetUpdate request)
     {
         auto group = me.groups.of(me.player.guid);
         if (group is null)
             return;
-        const icon = reader.read!ubyte;
+        const icon = request.icon;
         if (icon == 0xFF)
             return group.sendTargetIconList(me.player.guid);
-        groupCommand(GroupOp.targetIcon, reader.read!ulong, null, null, icon);
+        groupCommand(GroupOp.targetIcon, request.target, null, null, icon);
     }
 
     @Handles(Opcode.CMSG_GROUP_RAID_CONVERT, WorldState.inWorld)
@@ -165,18 +167,18 @@ package:
 
     /// The leader asks (no body) and everyone is asked; a member answers (one byte) to the leader.
     @Handles(Opcode.MSG_RAID_READY_CHECK, WorldState.inWorld)
-    void handleRaidReadyCheck(ref ByteReader reader)
+    void handleRaidReadyCheck(const ClientRaidReadyCheck request)
     {
         auto group = me.groups.of(me.player.guid);
         if (group is null)
             return;
-        if (reader.empty)
+        if (request.state.isNull)
         {
             if (group.isLeader(me.player.guid) || group.isAssistant(me.player.guid))
                 group.broadcast(imported!"dmangos.protocol.group".raidReadyCheck());
             return;
         }
-        const state = reader.read!ubyte;
+        const state = request.state.get;
         const answer = imported!"dmangos.protocol.group".raidReadyCheckAnswer(me.player.guid, state);
         me.context.deliverTo(group.leader, answer.opcode, answer.body_);
     }
