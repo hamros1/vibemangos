@@ -539,7 +539,7 @@ private:
         }
         if (node.emote)
         {
-            world.sendToObservers(creature.guid, imported!"dmangos.protocol.packet".packet(imported!"dmangos.protocol.players".ServerEmote(node.emote, creature.guid)));
+            world.sendToObservers(creature.guid, imported!"dmangos.protocol.packet".packet(imported!"dmangos.protocol.chat".ServerEmote(node.emote, creature.guid)));
         }
         if (node.scriptId)
             world.waypointScript(creature, node.scriptId);

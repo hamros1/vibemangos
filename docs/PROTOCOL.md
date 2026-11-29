@@ -35,6 +35,14 @@ commit that changes no bytes: the tests and chaos scenarios, which read the 1.12
 when no game module names its opcodes. Once all are done, `check.sh` enforces the rule (as it enforces that no
 engine module imports a script module).
 
+**Where a packet lives:** in the module of its subject (spells, items, chat, movement, queries, ...), never in the
+module of where it is first sent (the login, a GM command). The first move kept `world/packets.d`'s sections and
+so had a "GM" module holding a learned spell and an item pushed, and a "login" one holding the initial spells and the
+factions; they were regrouped by subject (2026-11-29): `query` (names, items, creatures, game objects, the time),
+`client` (action buttons and bars, tutorials, the zone), `update` (object updates, an object destroyed), `unit`
+(stand state, the selection), `reputation`, `instance` (saved raids), `auction`; `login` keeps only what the login
+sequence alone sends.
+
 Until then a ratchet keeps the rest from growing: `tools/harness/protocol-lint.py` counts, in each world and script
 module outside its tests, the server opcodes it names (`Opcode.SMSG_*`, `Opcode.MSG_*`) and its `ByteWriter`s;
 tools/harness/protocol-uses.txt records each count, `check.sh` fails a module with more, and one with fewer lowers
@@ -53,8 +61,8 @@ Done so far:
 - loot (`dmangos.protocol.loot`: the window, its errors, slots and coins taken, the master's list, the rolls);
 - groups (`dmangos.protocol.group`: the group list as a member sees it, the leader, removal and disbanding, the raid
   target icons, the ready check, and the member stats, moved from world/group.d);
-- mail and auctions (`dmangos.protocol.mail`: the mailbox's list and results, a letter's text, new mail; the auction
-  window, its lists (one encoding of an auction line), results and notifications);
+- mail (`dmangos.protocol.mail`: the mailbox's list and results, a letter's text, new mail) and auctions
+  (`dmangos.protocol.auction`: the window, its lists (one encoding of an auction line), results and notifications);
 - battlegrounds (`dmangos.protocol.battleground`: the queue's status and list, a group's joining, players joining
   and leaving, the scoreboard from its rows, the minimap's positions from the rules' marks, honor gained, the
   spirit healer's pulse); the queue sends `Packet`s;

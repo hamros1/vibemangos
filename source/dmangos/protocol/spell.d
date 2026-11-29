@@ -4,6 +4,8 @@
  */
 module dmangos.protocol.spell;
 
+import dmangos.protocol.packet : ServerPacket;
+import dmangos.serialization;
 import dmangos.bytes;
 import dmangos.protocol.packet : Packet;
 import dmangos.world.opcodes : Opcode;
@@ -214,4 +216,68 @@ unittest
     assert(r.readPackedGuid == 0x10 && r.read!uint == 5138 && r.read!uint == 1 && r.read!uint == 8 && r.read!uint == 1);
     assert(r.read!ulong == 0xF130000000000042UL && r.read!uint == 30 && r.read!uint == 0 && r.read!float == 1.5f);
     assert(r.empty);
+}
+
+/// `SMSG_LEARNED_SPELL`
+struct ServerLearnedSpell
+{
+    mixin ServerPacket!(Opcode.SMSG_LEARNED_SPELL);
+    uint spell;
+}
+
+/// `SMSG_REMOVED_SPELL`
+struct ServerRemovedSpell
+{
+    mixin ServerPacket!(Opcode.SMSG_REMOVED_SPELL);
+    ushort spell;
+}
+
+/// One spellbook entry of `SMSG_INITIAL_SPELLS`.
+struct InitialSpell
+{
+    ushort spell;
+    ushort unknown; /// "it's not slot id"
+}
+
+/// One cooldown of `SMSG_INITIAL_SPELLS`.
+struct InitialCooldown
+{
+    ushort spell;
+    ushort item;
+    ushort category;
+    uint spellMs;    /// the spell's own cooldown left (0 when its category's is given)
+    uint categoryMs; /// its category's cooldown left
+}
+
+/// `SMSG_INITIAL_SPELLS`: the spellbook and the cooldowns running.
+struct ServerInitialSpells
+{
+    mixin ServerPacket!(Opcode.SMSG_INITIAL_SPELLS);
+    ubyte unknown;
+    @LengthPrefix!ushort InitialSpell[] spells;
+    @LengthPrefix!ushort InitialCooldown[] cooldowns;
+}
+
+/// `SMSG_PLAY_SPELL_VISUAL`: a visual kit (`SpellVisualKit.dbc`) on an object.
+struct ServerPlaySpellVisual
+{
+    mixin ServerPacket!(Opcode.SMSG_PLAY_SPELL_VISUAL);
+    ulong guid;
+    uint kit;
+}
+
+/// `SMSG_PLAY_SPELL_IMPACT`
+struct ServerPlaySpellImpact
+{
+    mixin ServerPacket!(Opcode.SMSG_PLAY_SPELL_IMPACT);
+    ulong guid;
+    uint kit;
+}
+
+/// `SMSG_SUPERCEDED_SPELL`: a higher rank replaces a spell in the spellbook and on the action bars.
+struct ServerSupercededSpell
+{
+    mixin ServerPacket!(Opcode.SMSG_SUPERCEDED_SPELL);
+    ushort oldSpell;
+    ushort newSpell;
 }

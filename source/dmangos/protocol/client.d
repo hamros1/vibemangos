@@ -1,0 +1,52 @@
+/**
+ * What the 1.12 client keeps for its player: action buttons and bars, tutorial flags, its zone (docs/PROTOCOL.md).
+ */
+module dmangos.protocol.client;
+
+import std.bitmanip : nativeToBigEndian, nativeToLittleEndian;
+import std.exception : enforce;
+
+import dmangos.bytes;
+import dmangos.protocol.packet : Packet, ServerPacket;
+import dmangos.serialization;
+import dmangos.world.opcodes;
+import dmangos.world.packets; // the other groups' types
+
+/// `SMSG_ACTION_BUTTONS`: 120 packed buttons.
+struct ServerActionButtons
+{
+    mixin ServerPacket!(Opcode.SMSG_ACTION_BUTTONS);
+    uint[120] buttons;
+}
+
+/// `SMSG_TUTORIAL_FLAGS`: 256 bits, one per tutorial seen.
+struct ServerTutorialFlags
+{
+    mixin ServerPacket!(Opcode.SMSG_TUTORIAL_FLAGS);
+    uint[8] flags;
+}
+
+/// `CMSG_SET_ACTION_BUTTON`
+struct ClientSetActionButton
+{
+    ubyte button;
+    uint packed; /// action | type << 24; 0 clears the button
+}
+
+/// `CMSG_SET_ACTIONBAR_TOGGLES`
+struct ClientSetActionBarToggles
+{
+    ubyte toggles;
+}
+
+/// `CMSG_TUTORIAL_FLAG`
+struct ClientTutorialFlag
+{
+    uint flag;
+}
+
+/// `CMSG_ZONEUPDATE`
+struct ClientZoneUpdate
+{
+    uint zone;
+}

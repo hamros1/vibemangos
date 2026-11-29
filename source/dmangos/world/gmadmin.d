@@ -60,7 +60,7 @@ import dmangos.world.map : packetBody;
 import dmangos.world.movement : Position;
 import dmangos.world.names : normalizedName;
 import dmangos.world.opcodes : Opcode;
-import dmangos.world.packets : ServerPlaySound, ServerSummonRequest;
+import dmangos.world.packets : ServerSummonRequest;
 import dmangos.world.player : DeathState;
 import dmangos.world.playercreate : NewCharacter;
 import dmangos.world.spells : SpellEffect;

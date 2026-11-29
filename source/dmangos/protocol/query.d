@@ -1,0 +1,81 @@
+/**
+ * The 1.12 client's queries and their answers: names, items, creatures, game objects, the time, the time played (docs/PROTOCOL.md).
+ */
+module dmangos.protocol.query;
+
+import std.bitmanip : nativeToBigEndian, nativeToLittleEndian;
+import std.exception : enforce;
+
+import dmangos.bytes;
+import dmangos.protocol.packet : Packet, ServerPacket;
+import dmangos.serialization;
+import dmangos.world.opcodes;
+import dmangos.world.packets; // the other groups' types
+
+/// `CMSG_NAME_QUERY`
+struct ClientNameQuery
+{
+    ulong guid;
+}
+
+/// `SMSG_NAME_QUERY_RESPONSE`
+struct ServerNameQueryResponse
+{
+    mixin ServerPacket!(Opcode.SMSG_NAME_QUERY_RESPONSE);
+    ulong guid;
+    @CString string name;
+    @CString string realm; /// empty: this realm
+    uint race;
+    uint gender;
+    uint classId;
+}
+
+/// `CMSG_ITEM_QUERY_SINGLE`
+struct ClientItemQuerySingle
+{
+    uint entry;
+    ulong guid;
+}
+
+/// `SMSG_ITEM_QUERY_SINGLE_RESPONSE`; the body is built by `dmangos.world.queries`.
+struct ServerItemQueryResponse
+{
+    mixin ServerPacket!(Opcode.SMSG_ITEM_QUERY_SINGLE_RESPONSE);
+    @Remainder ubyte[] body_;
+}
+
+/// `CMSG_CREATURE_QUERY`, `CMSG_GAMEOBJECT_QUERY`
+struct ClientObjectQuery
+{
+    uint entry;
+    ulong guid;
+}
+
+/// `SMSG_CREATURE_QUERY_RESPONSE`, built by `queries.creatureQueryResponse`.
+struct ServerCreatureQueryResponse
+{
+    mixin ServerPacket!(Opcode.SMSG_CREATURE_QUERY_RESPONSE);
+    @Remainder ubyte[] body_;
+}
+
+/// `SMSG_GAMEOBJECT_QUERY_RESPONSE`, built by `queries.gameObjectQueryResponse`.
+struct ServerGameObjectQueryResponse
+{
+    mixin ServerPacket!(Opcode.SMSG_GAMEOBJECT_QUERY_RESPONSE);
+    @Remainder ubyte[] body_;
+}
+
+/// `SMSG_QUERY_TIME_RESPONSE`
+struct ServerQueryTimeResponse
+{
+    mixin ServerPacket!(Opcode.SMSG_QUERY_TIME_RESPONSE);
+    uint unixTime;
+}
+
+/// `SMSG_PLAYED_TIME`
+struct ServerPlayedTime
+{
+    mixin ServerPacket!(Opcode.SMSG_PLAYED_TIME);
+    uint total;
+    uint level;
+}

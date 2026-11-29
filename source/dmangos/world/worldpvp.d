@@ -1226,7 +1226,6 @@ mixin template WorldPvpHandlers()
     private void sendWorldPvpChanges(const(uint[2])[] before, const(uint[2])[] now)
     {
         import dmangos.world.map : packetBody;
-        import dmangos.world.packets : ServerUpdateWorldState;
         import dmangos.world.opcodes : Opcode;
 
         uint[uint] was;

@@ -92,3 +92,18 @@ struct ClientTeleportAck
     uint counter;
     uint time;
 }
+
+/// `SMSG_SUMMON_REQUEST`: someone offers to summon the player.
+struct ServerSummonRequest
+{
+    mixin ServerPacket!(Opcode.SMSG_SUMMON_REQUEST);
+    ulong summoner;
+    uint zone;
+    uint timeoutMs;
+}
+
+/// `CMSG_SUMMON_RESPONSE`: the player accepts a summon (1.12 sends nothing when it declines).
+struct ClientSummonResponse
+{
+    ulong summoner;
+}

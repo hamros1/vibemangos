@@ -1003,7 +1003,7 @@ private:
     /// A message in the middle of the screen.
     package void sendNotification(string text)
     {
-        send(ServerNotification(text));
+        deliver(imported!"dmangos.protocol.worldstate".notification(text));
     }
 
 

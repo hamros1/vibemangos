@@ -72,7 +72,7 @@ final class Auctioneer
     void sendAuctionResult(uint id, AuctionAction action, AuctionError error, uint inventoryError = 0,
         const(AuctionRecord)* auction = null)
     {
-        me.deliver(imported!"dmangos.protocol.mail".auctionCommandResult(id, action, error, inventoryError, auction));
+        me.deliver(imported!"dmangos.protocol.auction".auctionCommandResult(id, action, error, inventoryError, auction));
     }
 
     /// The player talks to an auctioneer: the auction window, with its house.
@@ -88,7 +88,7 @@ final class Auctioneer
         const house = auctionHouseOf(guid);
         if (house is null)
             return;
-        me.deliver(imported!"dmangos.protocol.mail".auctionHello(guid, house.houseId));
+        me.deliver(imported!"dmangos.protocol.auction".auctionHello(guid, house.houseId));
     }
 
     /// The player puts an item up for auction.
@@ -203,7 +203,7 @@ final class Auctioneer
             info!"%s: '%s' bought out auction %s for %s"(me.remoteAddress, me.player.data.name, a.id, price);
         }
         else
-            directory.deliverTo(a.owner, imported!"dmangos.protocol.mail".ownerNotification(after, false));
+            directory.deliverTo(a.owner, imported!"dmangos.protocol.auction".ownerNotification(after, false));
     }
 
     /// The seller takes an auction back; the item comes by mail.
@@ -226,7 +226,7 @@ final class Auctioneer
         if (a.bidder)
         {
             // The bidder is told, and gets the bid back by mail.
-            directory.deliverTo(a.bidder, imported!"dmangos.protocol.mail".removedNotification(a));
+            directory.deliverTo(a.bidder, imported!"dmangos.protocol.auction".removedNotification(a));
             postOffice.auctionMail(a.bidder, a, AuctionMail.cancelledToBidder, a.bid, false);
         }
         me.player.pay(cut);
@@ -236,14 +236,14 @@ final class Auctioneer
     }
 
     /// The auctions' lines from `listFrom` on (50 at most): the count shown, the lines, and the total.
-    void sendAuctionList(imported!"dmangos.protocol.mail".AuctionList list, const(AuctionRecord)[] auctions,
+    void sendAuctionList(imported!"dmangos.protocol.auction".AuctionList list, const(AuctionRecord)[] auctions,
         uint listFrom)
     {
         const(AuctionRecord)[] shown;
         foreach (i, ref a; auctions)
             if (i >= listFrom && shown.length < auctionPageSize)
                 shown ~= a;
-        me.deliver(imported!"dmangos.protocol.mail".auctionListResult(list, shown, cast(uint) auctions.length, env.unixTime));
+        me.deliver(imported!"dmangos.protocol.auction".auctionListResult(list, shown, cast(uint) auctions.length, env.unixTime));
     }
 
     /// The list of the player's own auctions.
@@ -258,7 +258,7 @@ final class Auctioneer
         foreach (ref a; env.worldDatabase.loadAuctions(house.houseId))
             if (a.owner == me.player.data.guid)
                 mine ~= a;
-        sendAuctionList(imported!"dmangos.protocol.mail".AuctionList.owner, mine, listFrom);
+        sendAuctionList(imported!"dmangos.protocol.auction".AuctionList.owner, mine, listFrom);
     }
 
     /// The auctions this player bid on (the outbid ones asked for first).
@@ -294,7 +294,7 @@ final class Auctioneer
                 shown ~= a;
             ++total;
         }
-        me.deliver(imported!"dmangos.protocol.mail".auctionListResult(imported!"dmangos.protocol.mail".AuctionList.bidder, shown, total, env.unixTime));
+        me.deliver(imported!"dmangos.protocol.auction".auctionListResult(imported!"dmangos.protocol.auction".AuctionList.bidder, shown, total, env.unixTime));
     }
 
     /// The search.
@@ -333,7 +333,7 @@ final class Auctioneer
                 continue;
             found ~= a;
         }
-        sendAuctionList(imported!"dmangos.protocol.mail".AuctionList.search, found, listFrom);
+        sendAuctionList(imported!"dmangos.protocol.auction".AuctionList.search, found, listFrom);
     }
 }
 

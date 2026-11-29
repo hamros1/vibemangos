@@ -58,13 +58,6 @@ struct ClientGroupName
     @CString string name;
 }
 
-/// A packet that only carries a guid: `CMSG_GROUP_UNINVITE_GUID`, `CMSG_GROUP_SET_LEADER`,
-/// `CMSG_REQUEST_PARTY_MEMBER_STATS`.
-struct ClientGuid
-{
-    ulong guid;
-}
-
 /// `SMSG_GROUP_INVITE`: the invitation dialog.
 struct ServerGroupInvite
 {
@@ -158,13 +151,6 @@ struct ServerRandomRoll
     uint maximum;
     uint roll;
     ulong guid;
-}
-
-/// `SMSG_RAID_INSTANCE_INFO`: the raids the player is saved to.
-struct ServerRaidInstanceInfo
-{
-    mixin ServerPacket!(Opcode.SMSG_RAID_INSTANCE_INFO);
-    uint count; /// instance binds are not kept yet
 }
 
 /**

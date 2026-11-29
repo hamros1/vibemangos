@@ -22,20 +22,27 @@ import dmangos.world.opcodes;
 enum maxClientPacketSize = 0x2800;
 
 /// Declares the opcode of a server packet (`dmangos.protocol.packet.ServerPacket`).
-public import dmangos.protocol.packet : ServerPacket;
+public import dmangos.protocol.packet : ClientGuid, ServerPacket;
 
 // The packets themselves are the protocol package's (docs/PROTOCOL.md); imported here while game modules name
 // them from here.
 public import dmangos.protocol.session;
 public import dmangos.protocol.charscreen;
 public import dmangos.protocol.login;
-public import dmangos.protocol.inworld;
-public import dmangos.protocol.players;
 public import dmangos.protocol.teleport;
 public import dmangos.protocol.group;
 public import dmangos.protocol.channel;
-public import dmangos.protocol.gm;
 public import dmangos.protocol.framing;
 public import dmangos.protocol.npc;
 public import dmangos.protocol.item;
 public import dmangos.protocol.experience;
+public import dmangos.protocol.query;
+public import dmangos.protocol.client;
+public import dmangos.protocol.update;
+public import dmangos.protocol.reputation;
+public import dmangos.protocol.unit;
+public import dmangos.protocol.instance;
+public import dmangos.protocol.auction;
+public import dmangos.protocol.chat;
+public import dmangos.protocol.spell;
+public import dmangos.protocol.movement;

@@ -1113,7 +1113,6 @@ final class Battleground
     /// A notification (`mangos_string` `id`) to member `guid`.
     void notify(ulong guid, uint id)
     {
-        import dmangos.world.packets : ServerNotification;
         import dmangos.serialization : serialize;
 
         if (const text = id in env.worldData.serverStrings)
@@ -2276,7 +2275,7 @@ mixin template BattlegroundHandlers()
             return true;
         if (tell)
             if (const text = stringLevelRequirement in env.worldData.serverStrings)
-                send(ServerNotification(*text));
+                deliver(imported!"dmangos.protocol.worldstate".notification(*text));
         return false;
     }
 
