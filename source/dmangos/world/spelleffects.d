@@ -238,7 +238,7 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
             const entry = cast(uint) spell.miscValue[i];
             if (!entry)
                 break;
-            const ms = p.modDuration(spell, duration(*spell, context.client, caster.level));
+            const ms = p.modDuration(spell, duration(*spell, context.clientData, caster.level));
             const count = value > 0 ? value : 1;
             foreach (n; 0 .. count)
             {
@@ -268,9 +268,9 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
             if (c.once(i))
                 summonWildObject(caster, spell, i, c.targets);
         }
-        else if (p.rituals.isRitualPortal(cast(uint) spell.miscValue[i] in context.data.gameObjectTemplates))
+        else if (p.rituals.isRitualPortal(cast(uint) spell.miscValue[i] in context.worldData.gameObjectTemplates))
             p.rituals.openRitualPortal(spell, i); // `dmangos.world.rituals`
-        else if (p.isFishingBobber(cast(uint) spell.miscValue[i] in context.data.gameObjectTemplates))
+        else if (p.isFishingBobber(cast(uint) spell.miscValue[i] in context.worldData.gameObjectTemplates))
             p.castBobber(spell, i);
         else
             p.transmitObject(spell, i, c.targets); // a mage's portal, a Lightwell
@@ -387,7 +387,7 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
     {
         import dmangos.world.spellcast : duration;
 
-        const lockMs = duration(*spell, context.client, caster.level);
+        const lockMs = duration(*spell, context.clientData, caster.level);
         if (p !is null)
         {
             if (auto creature = cast(Creature) map.findObject(target))
@@ -476,7 +476,7 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
             break;
         const a = spell.implicitTargetA[i], b = spell.casting.implicitTargetB[i];
         if (a == ImplicitTarget.database || b == ImplicitTarget.database
-            || (!facesCaster && spell.id in context.data.spellTargets))
+            || (!facesCaster && spell.id in context.worldData.spellTargets))
         {
             context.teleportBySpell(target, spell.id);
             break;
@@ -487,7 +487,7 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
         const back = a == ImplicitTarget.locationCasterBack || b == ImplicitTarget.locationCasterBack;
         if (front || back)
         {
-            const distance = (back ? -1 : 1) * radius(*spell, i, context.client);
+            const distance = (back ? -1 : 1) * radius(*spell, i, context.clientData);
             at.x += distance * cos(at.orientation);
             at.y += distance * sin(at.orientation);
             const floor = map.groundHeight(at.x, at.y, at.z + 2, false);
@@ -548,7 +548,7 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
             ai.summonBySpell(spell, i, value, c.targets);
         break;
     case SpellEffect.triggerSpell: // SPELL_EFFECT_TRIGGER_SPELL
-        if (const triggered = context.data.spells.spell(spell.triggerSpell[i]))
+        if (const triggered = context.worldData.spells.spell(spell.triggerSpell[i]))
         {
             if (p !is null)
                 p.castSpell(triggered, c.targets, true, 0);
@@ -617,7 +617,7 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
             import dmangos.world.spellmoves : blinkEnd;
 
             const from = caster.position;
-            const end = blinkEnd(map, from, radius(*spell, i, context.client));
+            const end = blinkEnd(map, from, radius(*spell, i, context.clientData));
             if (end != from)
                 ai.hostTeleport(Location(end.x, end.y, end.z, end.orientation));
         }

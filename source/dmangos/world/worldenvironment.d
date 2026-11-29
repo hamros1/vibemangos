@@ -36,7 +36,7 @@ interface WorldEnvironment
     uint serverTime();
 
     /// This node's id in the cluster (1 standalone).
-    ushort node();
+    ushort node() const;
 
     /// Whether this node may write now (its lease holds: docs/CLUSTER.md).
     bool canWrite();

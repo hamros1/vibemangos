@@ -56,7 +56,7 @@ float directCoefficient(ref Caster caster, const(SpellInfo)* spell, bool heal)
     foreach (i; 0 .. 3)
         if (heal ? spell.effect[i] == SpellEffect.heal
             : (spell.effect[i] == SpellEffect.schoolDamage || spell.effect[i] == SpellEffect.healthLeech))
-            return bonusCoefficient(*spell, i, caster.context.client, caster.level);
+            return bonusCoefficient(*spell, i, caster.context.clientData, caster.level);
     return 0;
 }
 

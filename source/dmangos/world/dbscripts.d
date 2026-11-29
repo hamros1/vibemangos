@@ -2119,7 +2119,7 @@ mixin template DbScriptRunner()
     }
 
     /// A spell's destination may be on a different worker even when its caster is simulated here.
-    package void placeWildGameObject(Map map, uint entry, Position at, uint duration, ushort from = 0,
+    void placeWildGameObject(Map map, uint entry, Position at, uint duration, ushort from = 0,
         bool forwarded = false)
     {
         const proto = entry in data.gameObjectTemplates;
@@ -2149,13 +2149,13 @@ mixin template DbScriptRunner()
             recovery.checkpointOutdoorScriptObject(map, object, true);
     }
 
-    package bool usesOutdoorObjectQueue(Map map, uint entry, uint duration)
+    bool usesOutdoorObjectQueue(Map map, uint entry, uint duration)
     {
         const proto = entry in data.gameObjectTemplates;
         return duration && cluster.ownsCell !is null && proto !is null && recovery.durableOutdoorObject(map, proto.type);
     }
 
-    package bool queueOutdoorObject(Map map, uint entry, Position at, uint duration)
+    bool queueOutdoorObject(Map map, uint entry, Position at, uint duration)
     {
         import dmangos.serialization : serialize;
         import dmangos.world.grid : cellKeyAt;

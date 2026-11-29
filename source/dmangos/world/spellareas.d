@@ -201,8 +201,8 @@ void makePersistentArea(ref Caster caster, ref PersistentArea[] areas, const(Spe
     import dmangos.world.spellmods : SpellModOp;
 
     auto context = caster.context;
-    const r = caster.spellMod(SpellModOp.radius, spell, radius(*spell, i, context.client)),
-        ms = caster.modDuration(spell, duration(*spell, context.client, caster.level));
+    const r = caster.spellMod(SpellModOp.radius, spell, radius(*spell, i, context.clientData)),
+        ms = caster.modDuration(spell, duration(*spell, context.clientData, caster.level));
     if (r <= 0 || ms <= 0)
         return;
     Position at = caster.position;
@@ -242,7 +242,7 @@ private uint areaTick(ref Caster caster, const ref PersistentArea area)
     if (school != 0)
         if (const done = caster.spellPower(1 << school))
             if (done > 0)
-                tick += cast(int)(done * bonusCoefficient(*area.spell, area.effect, caster.context.client, caster.level));
+                tick += cast(int)(done * bonusCoefficient(*area.spell, area.effect, caster.context.clientData, caster.level));
     tick = caster.spellMod(SpellModOp.dot, area.spell, tick);
     return tick > 0 ? tick : 0;
 }
@@ -281,11 +281,11 @@ private void tickReplicas(ref Caster caster, const ref PersistentArea area, bool
     foreach (object; caster.map.objectsNear(at, tick.radius))
     {
         auto copy = cast(Replica) object;
-        if (copy is null || copy.owner == context.nodeId
+        if (copy is null || copy.owner == context.node
             || (copy.fields.type != TypeId.unit && copy.fields.type != TypeId.player))
             continue;
         auto other = UnitRef.observed(copy, caster.map);
-        if (!other.alive || !canAttack(from, other.combatRelations(context.client), context.client))
+        if (!other.alive || !canAttack(from, other.combatRelations(context.clientData), context.clientData))
             continue;
         if (hurts)
         {
@@ -293,7 +293,7 @@ private void tickReplicas(ref Caster caster, const ref PersistentArea area, bool
             {
                 uint type = creatureTypeHumanoid;
                 if (copy.fields.type == TypeId.unit)
-                    if (const proto = copy.fields.get!OBJECT_FIELD_ENTRY in context.data.creatureTemplates)
+                    if (const proto = copy.fields.get!OBJECT_FIELD_ENTRY in context.worldData.creatureTemplates)
                         type = proto.creatureType;
                 const mods = &player.player.damageMods;
                 tick.amount = damage * mods.school[school] * (type < creatureTypes ? mods.versus[type] : 1);
@@ -332,7 +332,7 @@ void updatePersistentAreas(ref Caster caster, ref PersistentArea[] areas, int di
             const damage = hurts ? areaTick(caster, area) : 0;
             // Renewal tolerates two world updates of delivery jitter. Expiry bounds the aura even
             // if the victim moves to a node outside the caster's view, or the caster vanishes.
-            const grace = 2 * cast(long) caster.context.config.updateIntervalMs;
+            const grace = 2 * cast(long) caster.context.settings.updateIntervalMs;
             const holdMs = clustered ? cast(int) min(area.left, area.amplitude + grace)
                 : area.left > area.amplitude ? area.left : area.amplitude;
             bool[ulong] inArea;
