@@ -39,7 +39,7 @@ world/honorweek.d 6
 world/instancescripting.d 15
 world/inworld.d 18
 world/itemhandlers.d 1
-world/loothandlers.d 84
+world/loothandlers.d 4
 world/main.d 111
 world/npchandlers.d 4
 world/objectscripts.d 2

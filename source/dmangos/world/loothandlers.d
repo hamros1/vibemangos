@@ -11,13 +11,14 @@ module dmangos.world.loothandlers;
 
 import dmangos.world.money : Copper;
 import dmangos.world.context : WorldContext;
+import dmangos.world.mapworld : MapWorld;
 import dmangos.world.creature : Creature;
 import dmangos.world.loot : Loot, LootRule;
 import dmangos.world.map : Map;
 import dmangos.world.opcodes : Opcode;
 
 /// Supply cluster delivery on the map that currently owns this loot.
-package void bindLootDelivery(WorldContext context, Map map, Loot loot, bool rolls, bool master)
+package void bindLootDelivery(MapWorld world, Map map, Loot loot, bool rolls, bool master)
 {
     import dmangos.cluster.protocol : GroupLootRoll, LootCoinShare;
     import dmangos.log : warning;
@@ -28,24 +29,24 @@ package void bindLootDelivery(WorldContext context, Map map, Loot loot, bool rol
     import dmangos.world.replication : Replica;
     import dmangos.world.updatefields : TypeId;
 
-    const crossNodeRolls = rolls && context.cluster.sendRemoteGroupLoot !is null && context.cluster.deliverRemote !is null;
-    const crossNodeMaster = master && context.cluster.sendRemoteGroupLoot !is null;
+    const crossNodeRolls = rolls && world.cluster.sendRemoteGroupLoot !is null && world.cluster.deliverRemote !is null;
+    const crossNodeMaster = master && world.cluster.sendRemoteGroupLoot !is null;
     const canResumeOutdoorRoll = !map.instanceId && loot.checkpoint !is null;
     if ((loot.remoteMembers.length || canResumeOutdoorRoll) && (crossNodeRolls || crossNodeMaster))
     {
         loot.rollMap = map.id;
-        loot.nextRoll = &context.nextGameplaySequence;
+        loot.nextRoll = &world.nextGameplaySequence;
         loot.sendRemoteRoll = (ushort node, const ref GroupLootRoll message) {
-            if (node != context.node)
-                return context.cluster.sendRemoteGroupLoot(node, message);
-            context.groupRelay.groupLootRollArrived(node, message);
+            if (node != world.node)
+                return world.cluster.sendRemoteGroupLoot(node, message);
+            world.groupRelay.groupLootRollArrived(node, message);
             return true;
         };
-        loot.localAwardNode = context.node;
+        loot.localAwardNode = world.node;
         loot.loadRemoteAward = (const ref LootAwardKey key) {
             try
             {
-                return context.worldDatabase.loadLootAward(key);
+                return world.worldDatabase.loadLootAward(key);
             }
             catch (DatabaseException error)
             {
@@ -60,8 +61,8 @@ package void bindLootDelivery(WorldContext context, Map map, Loot loot, bool rol
             {
                 // A recipient's claim keeps the award while its item may still be written: the row stays claimed,
                 // and the award is sent again.
-                context.worldDatabase.expireLootAward(key, context.unixTime);
-                return context.worldDatabase.loadLootAward(key);
+                world.worldDatabase.expireLootAward(key, world.unixTime);
+                return world.worldDatabase.loadLootAward(key);
             }
             catch (DatabaseException error)
             {
@@ -71,37 +72,37 @@ package void bindLootDelivery(WorldContext context, Map map, Loot loot, bool rol
         };
         loot.remoteMemberNode = (ulong guid) {
             if (auto player = cast(Replica) map.findObject(guid))
-                if (player.fields.type == TypeId.player && player.owner != context.node)
+                if (player.fields.type == TypeId.player && player.owner != world.node)
                     return player.owner;
-            const route = context.remoteKillRecipient(guid, map).node;
-            return cast(ushort)(route == context.node ? 0 : route);
+            const route = world.remoteKillRecipient(guid, map).node;
+            return cast(ushort)(route == world.node ? 0 : route);
         };
         if (crossNodeRolls)
             loot.tellRemoteRoller = (ushort node, ulong guid, Opcode opcode, const(ubyte)[] body_) {
-                context.cluster.deliverRemote(node, guid, cast(ushort) opcode, body_);
+                world.cluster.deliverRemote(node, guid, cast(ushort) opcode, body_);
             };
     }
-    const remoteCoins = !map.instanceId && context.node && context.cluster.sendRemoteLootCoins !is null && context.cluster.canSendLootCoins !is null;
+    const remoteCoins = !map.instanceId && world.node && world.cluster.sendRemoteLootCoins !is null && world.cluster.canSendLootCoins !is null;
     if (loot.checkpoint !is null || remoteCoins)
     {
         if (remoteCoins)
             loot.coinNode = (ulong guid) {
                 if (auto remote = cast(Replica) map.findObject(guid))
-                    if (remote.fields.type == TypeId.player && remote.owner != context.node
-                        && context.cluster.canSendLootCoins(remote.owner))
+                    if (remote.fields.type == TypeId.player && remote.owner != world.node
+                        && world.cluster.canSendLootCoins(remote.owner))
                         return remote.owner;
                 return ushort(0);
             };
-        loot.coinIssuer = context.node ? context.node : 1;
-        loot.nextCoinPayout = &context.nextGameplaySequence;
+        loot.coinIssuer = world.node ? world.node : 1;
+        loot.nextCoinPayout = &world.nextGameplaySequence;
         loot.saveCoinPayout = (const ref CoinPayout payout) {
             LootCoinCredit[] shares;
             foreach (ref recipient; payout.recipients)
-                if (recipient.copper && context.playerGuid(lowGuid(recipient.guid)) == recipient.guid)
+                if (recipient.copper && world.playerGuid(lowGuid(recipient.guid)) == recipient.guid)
                     shares ~= LootCoinCredit(lowGuid(recipient.guid), recipient.copper);
             try
             {
-                return context.worldDatabase.saveLootCoinSplit(payout.issuer, payout.token, shares);
+                return world.worldDatabase.saveLootCoinSplit(payout.issuer, payout.token, shares);
             }
             catch (DatabaseException error)
             {
@@ -113,12 +114,12 @@ package void bindLootDelivery(WorldContext context, Map map, Loot loot, bool rol
             foreach (ref recipient; payout.recipients)
                 if (recipient.copper)
                 {
-                    if (context.onlinePlayer(recipient.guid) !is null)
-                        context.groupRelay.redeemLootCoinShare(lowGuid(recipient.guid));
-                    else if (recipient.node && context.cluster.sendRemoteLootCoins !is null)
+                    if (world.onlinePlayer(recipient.guid) !is null)
+                        world.groupRelay.redeemLootCoinShare(lowGuid(recipient.guid));
+                    else if (recipient.node && world.cluster.sendRemoteLootCoins !is null)
                     {
                         const message = LootCoinShare(payout.token, recipient.guid, map.id, recipient.copper);
-                        context.cluster.sendRemoteLootCoins(recipient.node, message);
+                        world.cluster.sendRemoteLootCoins(recipient.node, message);
                     }
                 }
         };
@@ -126,7 +127,7 @@ package void bindLootDelivery(WorldContext context, Map map, Loot loot, bool rol
 }
 
 /// Rebind a creature's loot to its local viewers and preserve the type's completion behavior.
-package void bindCreatureLoot(WorldContext context, Map map, Creature creature, Loot loot)
+package void bindCreatureLoot(MapWorld world, Map map, Creature creature, Loot loot)
 {
     import dmangos.world.character : Character;
     import dmangos.world.loot : ClientLootType, Looter;
@@ -134,51 +135,51 @@ package void bindCreatureLoot(WorldContext context, Map map, Creature creature, 
     const exclusive = loot.clientType == ClientLootType.pickpocketing;
     const skin = exclusive && creature.skinned, pocket = exclusive && !skin;
     loot.find = (ulong guid) {
-        auto session = context.onlinePlayer(guid);
+        auto session = world.onlinePlayer(guid);
         if (session is null || session.currentMap !is map || ((pocket || skin) && guid !in loot.owners))
             return null;
         return cast(Looter) session;
     };
-    loot.clock = () => context.unixTime;
+    loot.clock = () => world.unixTime;
     if (pocket)
     {
         loot.lootedForAll = () {
             creature.pocketsEmptied = true;
-            creature.pocketsRestockAt = context.unixTime + context.settings.creaturePickpocketRestockDelay;
+            creature.pocketsRestockAt = world.unixTime + world.settings.creaturePickpocketRestockDelay;
         };
-        if (context.deadCreatures.canCheckpointPickpocket(creature))
+        if (world.deadCreatures.canCheckpointPickpocket(creature))
         {
             loot.changed = () {
                 if (creature.alive && creature.loot is loot)
-                    context.worldDatabase.savePickpocket(context.deadCreatures.checkpointPickpocket(creature));
+                    world.worldDatabase.savePickpocket(world.deadCreatures.checkpointPickpocket(creature));
             };
             loot.checkpoint = () {
                 loot.changed();
-                return context.settleWrites();
+                return world.settleWrites();
             };
             loot.storeReward = (Looter looter, imported!"dmangos.world.loot".LootItem item, bool sendError) {
                 auto player = cast(Character) looter;
                 return player.storeLootItem(item.itemId, item.count, item.randomPropertyId, sendError,
-                    pocketCheckpoint: () => context.deadCreatures.checkpointPickpocket(creature, item, looter.looterGuid));
+                    pocketCheckpoint: () => world.deadCreatures.checkpointPickpocket(creature, item, looter.looterGuid));
             };
-            bindLootDelivery(context, map, loot, false, false);
+            bindLootDelivery(world, map, loot, false, false);
         }
         return;
     }
-    if (context.deadCreatures.canCheckpointCorpse(creature))
+    if (world.deadCreatures.canCheckpointCorpse(creature))
     {
         loot.checkpoint = () {
-            context.deadCreatures.saveCorpseLoot(creature);
-            return context.settleWrites();
+            world.deadCreatures.saveCorpseLoot(creature);
+            return world.settleWrites();
         };
         loot.storeReward = (Looter looter, imported!"dmangos.world.loot".LootItem item, bool sendError) {
             auto player = cast(Character) looter;
             return player.storeLootItem(item.itemId, item.count, item.randomPropertyId, sendError,
-                corpseCheckpoint: () => context.deadCreatures.checkpointCorpse(creature, item, looter.looterGuid));
+                corpseCheckpoint: () => world.deadCreatures.checkpointCorpse(creature, item, looter.looterGuid));
         };
     }
     loot.changed = () {
-        context.deadCreatures.saveCorpseLoot(creature);
+        world.deadCreatures.saveCorpseLoot(creature);
         map.refreshViewers(creature);
         if (!skin && loot.replicatesLootView)
             map.refreshReplicaLootView(creature);
@@ -943,25 +944,25 @@ package KillValue killValueAt(imported!"dmangos.world.worldenvironment".WorldEnv
     return value;
 }
 
-package void rewardCreatureKillFor(WorldContext context, Map map, Creature victim, ulong tapper)
+package void rewardCreatureKillFor(MapWorld world, Map map, Creature victim, ulong tapper)
 {
-    rewardCreatureExperience(context, map, victim, tapper);
-    prepareBodyLootFor(context, map, victim, tapper);
+    rewardCreatureExperience(world, map, victim, tapper);
+    prepareBodyLootFor(world, map, victim, tapper);
     map.flushObjectChanges(victim);
     map.refreshViewers(victim);
 }
 
-package void rewardCreatureExperience(WorldContext context, Map map, Creature victim, ulong tapper)
+package void rewardCreatureExperience(MapWorld world, Map map, Creature victim, ulong tapper)
 {
     import dmangos.cluster.protocol : KillShare;
     import dmangos.world.replication : Replica;
     import dmangos.world.character : Character;
 
-    const value = killValueAt(context, map, victim);
-    auto group = context.groups.of(tapper);
+    const value = killValueAt(world, map, victim);
+    auto group = world.groups.of(tapper);
     if (group is null)
     {
-        if (auto local = context.onlinePlayer(tapper))
+        if (auto local = world.onlinePlayer(tapper))
         {
             local.reputations.rewardKillReputation(victim, 1);
             local.rewardHonorForCreature(victim);
@@ -970,15 +971,15 @@ package void rewardCreatureExperience(WorldContext context, Map map, Creature vi
             local.petGainsKillXp(value); // the pet's, of its level, before its owner perhaps passes its level
             return local.explorer.giveXP(xp, victim.guid, 1.0f);
         }
-        if (context.cluster.killShareElsewhere !is null)
+        if (world.cluster.killShareElsewhere !is null)
         {
-            const owner = context.remoteKillRecipient(tapper, map);
+            const owner = world.remoteKillRecipient(tapper, map);
             if (owner.node)
             {
                 auto share = KillShare(tapper, victim.guid, victim.template_.entry, value.level,
                     killGain(owner.level, value), 1, 1);
                 share.withPetValue(value, 1, false);
-                context.cluster.killShareElsewhere(owner.node, share);
+                world.cluster.killShareElsewhere(owner.node, share);
             }
         }
         return;
@@ -999,17 +1000,17 @@ package void rewardCreatureExperience(WorldContext context, Map map, Creature vi
     Near[] members;
     foreach (ref slot; group.members)
     {
-        if (auto member = context.onlinePlayer(slot.guid))
+        if (auto member = world.onlinePlayer(slot.guid))
         {
             if (member.atGroupRewardDistance(victim))
                 members ~= Near(member, slot.guid, 0, member.player.data.level,
                     member.player.deathState == DeathState.alive);
         }
-        else if (context.cluster.killShareElsewhere !is null)
+        else if (world.cluster.killShareElsewhere !is null)
             if (auto replica = cast(Replica) map.findObject(slot.guid))
             {
                 const p = replica.position, v = victim.position;
-                const dungeon_ = context.clientData.maps.lookup(map.id) !is null && context.clientData.maps.lookup(map.id).isDungeon;
+                const dungeon_ = world.clientData.maps.lookup(map.id) !is null && world.clientData.maps.lookup(map.id).isDungeon;
                 if (dungeon_ || (p.x - v.x) ^^ 2 + (p.y - v.y) ^^ 2 + (p.z - v.z) ^^ 2 <= groupXpDistance ^^ 2)
                     members ~= Near(null, slot.guid, replica.owner, replica.fields().get!UNIT_FIELD_LEVEL,
                         replica.fields().get!UNIT_FIELD_HEALTH > 0);
@@ -1077,12 +1078,12 @@ package void rewardCreatureExperience(WorldContext context, Map map, Creature vi
                 rate: m.rate, reputationRate: m.reputationRate};
             if (m.xp)
                 share.withPetValue(value, m.share, highest !is highestNotGray);
-            context.cluster.killShareElsewhere(m.node, share);
+            world.cluster.killShareElsewhere(m.node, share);
         }
     }
 }
 
-package void prepareBodyLootFor(WorldContext context, Map map, Creature victim, ulong tapper)
+package void prepareBodyLootFor(MapWorld world, Map map, Creature victim, ulong tapper)
 {
     import dmangos.world.character : Character;
     import dmangos.world.loothandlers : bindCreatureLoot, bindLootDelivery;
@@ -1090,19 +1091,19 @@ package void prepareBodyLootFor(WorldContext context, Map map, Creature victim, 
     enum uint noLoot = 0x4; // the static flag for no loot
     const t = victim.template_;
     if (t.staticFlags1 & noLoot)
-        return lootedOutNow(context, map, victim);
+        return lootedOutNow(world, map, victim);
     auto loot = new Loot(victim.guid, null);
-    bindCreatureLoot(context, map, victim, loot);
-    setLootRightsFor(context, map, tapper, loot, victim.position, (ulong guid) => victim.ai.threatOf(guid) > 0);
+    bindCreatureLoot(world, map, victim, loot);
+    setLootRightsFor(world, map, tapper, loot, victim.position, (ulong guid) => victim.ai.threatOf(guid) > 0);
 
-    const(LootTemplate) template_ = t.lootId ? context.worldData.loot.creature[t.lootId] : null;
+    const(LootTemplate) template_ = t.lootId ? world.worldData.loot.creature[t.lootId] : null;
     if (template_ is null && t.maxLootGold == 0)
-        return lootedOutNow(context, map, victim);
+        return lootedOutNow(world, map, victim);
     if (template_ !is null)
     {
         bool meets(uint condition)
         {
-            return context.conditionMet(condition, tapper);
+            return world.conditionMet(condition, tapper);
         }
 
         bool allowed(ulong guid, const LootItem item)
@@ -1110,46 +1111,46 @@ package void prepareBodyLootFor(WorldContext context, Map map, Creature victim, 
             if (item.quest)
             {
                 // A quest item: only for one whose quest still asks for it.
-                auto owner = context.onlinePlayer(guid);
+                auto owner = world.onlinePlayer(guid);
                 return owner !is null && owner.hasQuestForItem(item.itemId);
             }
             if (item.condition == 0)
                 return true;
-            auto owner = context.onlinePlayer(guid);
+            auto owner = world.onlinePlayer(guid);
             return owner !is null && owner.conditionMet(item.condition);
         }
 
-        loot.fill(template_, context.worldData.loot, context.worldData.items, map.random, &meets, &allowed);
+        loot.fill(template_, world.worldData.loot, world.worldData.items, map.random, &meets, &allowed);
     }
     loot.generateMoney(t.minLootGold, t.maxLootGold, map.random);
     if (!loot.lootedForEveryone() && victim.retainSummonedLootCorpse())
     {
-        bindCreatureLoot(context, map, victim, loot);
-        bindLootDelivery(context, map, loot, loot.rule == LootRule.groupLoot || loot.rule == LootRule.needBeforeGreed,
+        bindCreatureLoot(world, map, victim, loot);
+        bindLootDelivery(world, map, loot, loot.rule == LootRule.groupLoot || loot.rule == LootRule.needBeforeGreed,
             loot.rule == LootRule.masterLoot);
     }
     victim.loot = loot;
-    loot.beginQuestLootChecks(map.id, &context.nextGameplaySequence, context.cluster.sendQuestLootCheck);
+    loot.beginQuestLootChecks(map.id, &world.nextGameplaySequence, world.cluster.sendQuestLootCheck);
     if (victim.loot !is null && loot.lootedForEveryone())
-        lootedOutNow(context, map, victim);
+        lootedOutNow(world, map, victim);
     else if (victim.loot !is null)
     {
-        context.deadCreatures.saveNewCorpse(victim);
+        world.deadCreatures.saveNewCorpse(victim);
         if (loot.replicatesLootView)
             map.refreshReplicaLootView(victim);
     }
 }
 
 /// Nothing (more) to loot from `victim`: skinnable if it has a skin, its viewers told.
-package void lootedOutNow(WorldContext context, Map map, Creature victim)
+package void lootedOutNow(MapWorld world, Map map, Creature victim)
 {
     victim.lootedOut();
     if (victim.skinnable)
-        context.deadCreatures.saveNewCorpse(victim);
+        world.deadCreatures.saveNewCorpse(victim);
     map.flushObjectChanges(victim);
 }
 
-package void setLootRightsFor(WorldContext context, Map map, ulong tapper, Loot loot,
+package void setLootRightsFor(MapWorld world, Map map, ulong tapper, Loot loot,
     Position at, scope bool delegate(ulong guid) fought)
 {
     import dmangos.world.character : Character;
@@ -1157,42 +1158,42 @@ package void setLootRightsFor(WorldContext context, Map map, ulong tapper, Loot 
     import dmangos.world.loothandlers : bindLootDelivery;
     import dmangos.world.replication : Replica;
 
-    auto group = context.groups.of(tapper);
+    auto group = world.groups.of(tapper);
     if (group is null)
     {
         loot.owners[tapper] = true;
         loot.currentLooter = tapper;
         loot.rule = LootRule.notGroup;
-        const owner = context.remoteKillRecipient(tapper, map).node;
-        if (owner && owner != context.node)
+        const owner = world.remoteKillRecipient(tapper, map).node;
+        if (owner && owner != world.node)
         {
             loot.remoteTapper = tapper;
-            if (context.cluster.sendQuestLootCheck !is null)
+            if (world.cluster.sendQuestLootCheck !is null)
                 loot.remoteMembers[tapper] = owner;
         }
         if (loot.checkpoint !is null)
-            bindLootDelivery(context, map, loot, false, false);
+            bindLootDelivery(world, map, loot, false, false);
         return;
     }
     loot.rule = cast(LootRule) group.lootMethod;
     loot.threshold = group.lootThreshold;
-    const crossNodeRolls = context.cluster.sendRemoteGroupLoot !is null && context.cluster.deliverRemote !is null
+    const crossNodeRolls = world.cluster.sendRemoteGroupLoot !is null && world.cluster.deliverRemote !is null
         && (loot.rule == LootRule.groupLoot || loot.rule == LootRule.needBeforeGreed);
-    const crossNodeMaster = loot.rule == LootRule.masterLoot && context.cluster.sendRemoteGroupLoot !is null;
-    const crossNodeCoins = context.cluster.sendRemoteLootCoins !is null && context.cluster.canSendLootCoins !is null;
+    const crossNodeMaster = loot.rule == LootRule.masterLoot && world.cluster.sendRemoteGroupLoot !is null;
+    const crossNodeCoins = world.cluster.sendRemoteLootCoins !is null && world.cluster.canSendLootCoins !is null;
     const rotates = loot.rule == LootRule.roundRobin || loot.rule == LootRule.groupLoot
         || loot.rule == LootRule.needBeforeGreed;
     foreach (ref member; group.members)
     {
         const guid = member.guid;
-        auto looter = context.onlinePlayer(guid);
+        auto looter = world.onlinePlayer(guid);
         if (looter is null)
         {
-            if (rotates || crossNodeCoins || crossNodeMaster || context.cluster.sendQuestLootCheck !is null)
+            if (rotates || crossNodeCoins || crossNodeMaster || world.cluster.sendQuestLootCheck !is null)
                 if (auto remote = cast(Replica) map.findObject(guid))
                 {
                     const b = remote.position;
-                    if (remote.fields.type == TypeId.player && remote.owner != context.node
+                    if (remote.fields.type == TypeId.player && remote.owner != world.node
                         && ((at.x - b.x) ^^ 2 + (at.y - b.y) ^^ 2 + (at.z - b.z) ^^ 2 <= groupXpDistance ^^ 2
                             || fought(guid)))
                         loot.remoteMembers[guid] = remote.owner;
@@ -1212,7 +1213,7 @@ package void setLootRightsFor(WorldContext context, Map map, ulong tapper, Loot 
             loot.rule = LootRule.groupLoot;
     }
     const remoteMasterAwards = crossNodeMaster && loot.rule == LootRule.masterLoot && loot.remoteMembers.length;
-    bindLootDelivery(context, map, loot, crossNodeRolls, remoteMasterAwards);
+    bindLootDelivery(world, map, loot, crossNodeRolls, remoteMasterAwards);
     if (rotates)
     {
         auto eligible = loot.owners.keys ~ loot.remoteMembers.keys;
@@ -1220,9 +1221,9 @@ package void setLootRightsFor(WorldContext context, Map map, ulong tapper, Loot 
         {
             loot.remoteTurns = loot.remoteMembers.length != 0;
             loot.waitForTurn(tapper);
-            auto request = LootTurnRequest(group.id, tapper, eligible, context.node,
-                context.nextGameplaySequence(), context.unixTime);
-            context.services.call!(LootTurnHost.take)(request,
+            auto request = LootTurnRequest(group.id, tapper, eligible, world.node,
+                world.nextGameplaySequence(), world.unixTime);
+            world.services.call!(LootTurnHost.take)(request,
                 (LootTurnReply turn) { loot.finishTurn(turn.looter); });
             return;
         }
