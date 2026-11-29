@@ -777,7 +777,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
         links = new Linking(this);
         warEffortHere = new WarEffortFollower(this);
         fleet = new Ships(this);
-        postOffice = new PostOffice(this);
+        postOffice = new PostOffice(this, this, this);
         dungeons = new Dungeons(this);
         this.accounts = accounts is null ? new MemoryLoginDatabase : accounts;
         this.config = config;
@@ -813,7 +813,8 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
         }
         this.next = database.highestGuids();
         this.groups = new Groups(database, this, next.group, config.battlegroup.length ? config.realmId : 0);
-        groupService = new GroupService(this);
+        groupService = new GroupService(this, this, this, groups,
+            (ServiceKind kind) => imported!"dmangos.world.servicecheckpoint".RealmServiceCheckpoint(this, kind));
         deadCreatures.respawnAt = database.loadCreatureRespawns();
         creaturePools = new CreaturePools(() => this.database, config.realmId, data, deadCreatures.respawnAt);
         objectRespawns.gameObjectRespawnAt = database.loadGameObjectRespawns();
