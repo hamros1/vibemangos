@@ -1616,7 +1616,7 @@ private:
         if (player.deathState != DeathState.alive || (emote != emoteNone && emote != emoteWave))
             return;
         interruptAuras(AuraInterrupt.animCancels);
-        map.sendToWatchers(this, Opcode.SMSG_EMOTE, packetBody(ServerEmote(emote, player.guid)), true);
+        map.sendToWatchers(this, imported!"dmangos.protocol.packet".packet(ServerEmote(emote, player.guid)), true);
     }
 
     /// The client inspects a player: one it may not attack, within 28 yards, is shown (`SMSG_INSPECT`).
@@ -2024,7 +2024,7 @@ private:
                     flushPlayerChanges();
                 }
                 else
-                    map.sendToWatchers(this, Opcode.SMSG_EMOTE, packetBody(ServerEmote(emote, player.guid)), true);
+                    map.sendToWatchers(this, imported!"dmangos.protocol.packet".packet(ServerEmote(emote, player.guid)), true);
             }
 
         // "<player> waves at <target>." for everyone within the text emote range.
