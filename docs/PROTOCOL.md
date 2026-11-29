@@ -59,6 +59,9 @@ Done so far:
   `SMSG_ATTACKSTOP`, the four `SMSG_ATTACKSWING_*` errors, `SMSG_SPELLDAMAGESHIELD`, `SMSG_SPELLDISPELLOG`,
   `SMSG_PERIODICAURALOG`, `SMSG_ENVIRONMENTALDAMAGELOG`, `SMSG_PARTYKILLLOG`, `SMSG_DURABILITY_DAMAGE_DEATH`);
 - loot (`dmangos.protocol.loot`: the window, its errors, slots and coins taken, the master's list, the rolls);
+- teleports (`dmangos.protocol.teleport`: a refusal, a crossing's loading screen; the near teleport's order and what
+  others see of it are `movement`'s), death (`dmangos.protocol.death`: the corpse, its reclaim delay, a resurrection
+  offered, skinning), the mirror timers (`dmangos.protocol.environment`) and a raid's reset warning (`instance`);
 - groups (`dmangos.protocol.group`: the group list as a member sees it, the leader, removal and disbanding, the raid
   target icons, the ready check, and the member stats, moved from world/group.d);
 - mail (`dmangos.protocol.mail`: the mailbox's list and results, a letter's text, new mail) and auctions

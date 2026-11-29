@@ -18,3 +18,14 @@ struct ServerRaidInstanceInfo
     mixin ServerPacket!(Opcode.SMSG_RAID_INSTANCE_INFO);
     uint count; /// instance binds are not kept yet
 }
+
+/// `SMSG_RAID_INSTANCE_MESSAGE`: a raid's reset warning (`type`: 4 welcome, 1 hours, 2 minutes, 3 leave) on `map`,
+/// `left` seconds before it.
+Packet raidInstanceMessage(uint type, uint map, uint left)
+{
+    ByteWriter w;
+    w.put(type);
+    w.put(map);
+    w.put(left);
+    return Packet(Opcode.SMSG_RAID_INSTANCE_MESSAGE, w.data);
+}

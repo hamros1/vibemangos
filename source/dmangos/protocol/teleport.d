@@ -8,7 +8,7 @@ import std.bitmanip : nativeToBigEndian, nativeToLittleEndian;
 import std.exception : enforce;
 
 import dmangos.bytes;
-import dmangos.protocol.packet : ServerPacket;
+import dmangos.protocol.packet : Packet, ServerPacket;
 import dmangos.serialization;
 import dmangos.world.crypt : HeaderCrypt, serverHeaderLength;
 import dmangos.world.opcodes;
@@ -106,4 +106,20 @@ struct ServerSummonRequest
 struct ClientSummonResponse
 {
     ulong summoner;
+}
+
+/// `SMSG_TRANSFER_ABORTED`: the teleport is refused (`reason`).
+Packet transferAborted(TransferAbortReason reason)
+{
+    return Packet(Opcode.SMSG_TRANSFER_ABORTED, [cast(ubyte) reason]);
+}
+
+/// `SMSG_TRANSFER_PENDING` of a crossing: to `map` on ship `ship` (its entry), from `fromMap`.
+Packet transferPendingByShip(uint map, uint ship, uint fromMap)
+{
+    ByteWriter w;
+    w.put(map);
+    w.put(ship);
+    w.put(fromMap);
+    return Packet(Opcode.SMSG_TRANSFER_PENDING, w.data);
 }

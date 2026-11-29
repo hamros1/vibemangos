@@ -451,27 +451,6 @@ unittest
     assert(fall.time == 0);
 }
 
-/// `SMSG_START_MIRROR_TIMER`
-ubyte[] startMirrorTimer(const MirrorTimer timer)
-{
-    ByteWriter w;
-    w.put(cast(uint) timer.type);
-    w.put(timer.remaining);
-    w.put(timer.interval);
-    w.put(timer.scale);
-    w.put(cast(ubyte) timer.isFrozen);
-    w.put(timer.spellId);
-    return w.data.dup;
-}
-
-unittest
-{
-    auto timer = MirrorTimer(MirrorTimerType.breath);
-    timer.start(90_000);
-    timer.update(1000);
-    assert(startMirrorTimer(timer) == [1, 0, 0, 0, 0xA8, 0x5B, 1, 0, 0x90, 0x5F, 1, 0, 0xFF, 0xFF, 0xFF, 0xFF, 0, 0, 0, 0, 0]);
-}
-
 /// See the module documentation.
 final class Surroundings
 {
@@ -844,18 +823,14 @@ final class Surroundings
             case MirrorTimerStatus.unchanged:
                 break;
             case MirrorTimerStatus.fullUpdate:
-                me.deliver(Opcode.SMSG_START_MIRROR_TIMER, startMirrorTimer(timer));
+                me.deliver(imported!"dmangos.protocol.environment".startMirrorTimer(timer));
                 break;
             case MirrorTimerStatus.statusUpdate:
                 // A pause is sent as a whole start too: the client's own pause handler is broken (CMaNGOS).
                 if (timer.active)
-                    me.deliver(Opcode.SMSG_START_MIRROR_TIMER, startMirrorTimer(timer));
+                    me.deliver(imported!"dmangos.protocol.environment".startMirrorTimer(timer));
                 else
-                {
-                    ByteWriter w;
-                    w.put(cast(uint) timer.type);
-                    me.deliver(Opcode.SMSG_STOP_MIRROR_TIMER, w.data);
-                }
+                    me.deliver(imported!"dmangos.protocol.environment".stopMirrorTimer(timer.type));
                 break;
             }
         }
@@ -905,7 +880,7 @@ final class Surroundings
         if (me.player.values.getByte!UNIT_FIELD_BYTES_1(0) != 0) // any damage but a tick stands one up
         {
             me.player.values.setByte!UNIT_FIELD_BYTES_1(0, 0);
-            me.deliver(Opcode.SMSG_STANDSTATE_UPDATE, [ubyte(0)]);
+            me.deliver(imported!"dmangos.protocol.packet".packet(imported!"dmangos.protocol.unit".ServerStandStateUpdate(0)));
         }
         if (!damage)
             return 0;
