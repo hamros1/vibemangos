@@ -214,8 +214,8 @@ unittest
     const home = cellKeyAt(spawn.x, spawn.y);
     const guid = makeGuid(HighGuid.gameObject, entry, spawn.guid);
     bool originalOwnsHome = true;
-    owner.ownsCell = (uint map, ulong cell) => cell != home || originalOwnsHome;
-    viewer.ownsCell = (uint map, ulong cell) => cell != home || !originalOwnsHome;
+    owner.cluster.ownsCell = (uint map, ulong cell) => cell != home || originalOwnsHome;
+    viewer.cluster.ownsCell = (uint map, ulong cell) => cell != home || !originalOwnsHome;
     foreach (world; [owner, viewer])
     {
         world.data.gameObjectTemplates[entry] = GameObjectTemplate(entry: entry, type: GameObjectType.transport);

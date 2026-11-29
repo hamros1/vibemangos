@@ -3069,7 +3069,7 @@ unittest
         auto world = newCreationContext(db, (ref WorldConfig settings) { settings.cluster.gateway = isGateway; });
         world.clock = () => cluster.now;
         world.nodeId = bound.id;
-        world.ownsCell = (uint map, ulong cell) => bound.regions.ownsCell(map, cell);
+        world.cluster.ownsCell = (uint map, ulong cell) => bound.regions.ownsCell(map, cell);
         world.database = new FencedDatabase(db, () => bound.regions.leaseHolds(cluster.now));
         bound.onOwnership = &world.recovery.regionsChanged;
         auto bridge = new ClusterBridge(bound, world, 5000);
@@ -3078,7 +3078,7 @@ unittest
         bound.replication = bridge;
         world.replicator = bridge;
         world.playerRelay = bridge;
-        world.releaseSession = &bound.releaseSession;
+        world.cluster.releaseSession = &bound.releaseSession;
         worlds[bound.id] = world;
         bridges[bound.id] = bridge;
     }
@@ -3108,7 +3108,7 @@ unittest
     gateway.claimSession(account, 1);
     ticks(150, coordinator, gateway, owner);
     auto originalSocket = client.session;
-    worlds[gateway.id].regionOwnerAround = (uint map, Position p, float radius) =>
+    worlds[gateway.id].cluster.regionOwnerAround = (uint map, Position p, float radius) =>
         radius == 0 ? gateway.regions.ownerAt(map, cellKeyAt(p.x, p.y)) : ushort.init;
     originalSocket.update(1100.msecs);
     ticks(300, coordinator, gateway, owner);
@@ -3130,13 +3130,13 @@ unittest
     assert(resumed.canFind(Opcode.SMSG_NOTIFICATION) && !resumed.canFind(Opcode.SMSG_NEW_WORLD));
 
     // A subsequent handoff goes through the gateway too. The directory's crash proof must follow it.
-    worlds[owner.id].regionOwnerAround = (uint, Position, float) => coordinator.id;
+    worlds[owner.id].cluster.regionOwnerAround = (uint, Position, float) => coordinator.id;
     ticks(1800, coordinator, gateway, owner);
     assert(originalSocket.owner == coordinator.id && worlds[owner.id].onlinePlayer(guid) is null);
-    worlds[owner.id].regionOwnerAround = null;
-    worlds[coordinator.id].regionOwnerAround = (uint, Position, float) => owner.id;
+    worlds[owner.id].cluster.regionOwnerAround = null;
+    worlds[coordinator.id].cluster.regionOwnerAround = (uint, Position, float) => owner.id;
     ticks(11500, coordinator, gateway, owner);
-    worlds[coordinator.id].regionOwnerAround = null;
+    worlds[coordinator.id].cluster.regionOwnerAround = null;
     simulated = cast(Character) worlds[owner.id].onlinePlayer(guid);
     assert(simulated !is null && originalSocket.owner == owner.id
         && worlds[coordinator.id].onlinePlayer(guid) is null);
@@ -3212,7 +3212,7 @@ unittest
         auto world = newCreationContext(db, (ref WorldConfig settings) { settings.cluster.gateway = isGateway; });
         world.clock = () => cluster.now;
         world.nodeId = bound.id;
-        world.ownsCell = (uint map, ulong cell) => bound.regions.ownsCell(map, cell);
+        world.cluster.ownsCell = (uint map, ulong cell) => bound.regions.ownsCell(map, cell);
         world.database = new FencedDatabase(db, () => bound.regions.leaseHolds(cluster.now));
         bound.onOwnership = &world.recovery.regionsChanged;
         auto bridge = new ClusterBridge(bound, world, 5000);
@@ -3221,7 +3221,7 @@ unittest
         bound.replication = bridge;
         world.replicator = bridge;
         world.playerRelay = bridge;
-        world.releaseSession = &bound.releaseSession;
+        world.cluster.releaseSession = &bound.releaseSession;
         worlds[bound.id] = world;
         bridges[bound.id] = bridge;
     }
@@ -3244,13 +3244,13 @@ unittest
 
     ticks(8000);
     bool stalled = true;
-    worlds[owner.id].writesStalled = () => stalled;
+    worlds[owner.id].cluster.writesStalled = () => stalled;
     const at = Position(-8949.95f, -132.49f, 83.53f, 1.97f);
     assert(gateway.regions.ownerAt(0, cellKeyAt(at.x, at.y)) == owner.id);
     auto client = loggedIn(worlds[gateway.id], db, guid, "Anduin", at);
     gateway.claimSession(db.loadable[guid].account, 1);
     ticks(150);
-    worlds[gateway.id].regionOwnerAround = (uint map, Position p, float radius) =>
+    worlds[gateway.id].cluster.regionOwnerAround = (uint map, Position p, float radius) =>
         radius == 0 ? gateway.regions.ownerAt(map, cellKeyAt(p.x, p.y)) : ushort.init;
     client.session.update(1100.msecs);
     ticks(300);
@@ -3322,7 +3322,7 @@ version (linux) unittest
         auto world = newCreationContext(db, (ref WorldConfig settings) { settings.cluster = node.config; });
         world.clock = () => cluster.now;
         world.nodeId = node.id;
-        world.ownsCell = (uint map, ulong cell) => node.regions.ownsCell(map, cell);
+        world.cluster.ownsCell = (uint map, ulong cell) => node.regions.ownsCell(map, cell);
         world.database = new FencedDatabase(db, () => node.regions.leaseHolds(cluster.now));
         node.onOwnership = &world.recovery.regionsChanged;
         auto bridge = new ClusterBridge(node, world, 5000);
@@ -3332,7 +3332,7 @@ version (linux) unittest
         node.replication = bridge;
         world.replicator = bridge;
         world.playerRelay = bridge;
-        world.releaseSession = &node.releaseSession;
+        world.cluster.releaseSession = &node.releaseSession;
         worlds[node.id] = world;
         bridges[node.id] = bridge;
     }
@@ -3376,7 +3376,7 @@ version (linux) unittest
     auto socket = client.session;
     gateway.claimSession(db.loadable[guid].account, 1);
     run(150);
-    worlds[gateway.id].regionOwnerAround = (uint map, Position p, float) =>
+    worlds[gateway.id].cluster.regionOwnerAround = (uint map, Position p, float) =>
         gateway.regions.ownerAt(map, cellKeyAt(p.x, p.y));
     socket.update(1100.msecs);
     run(300);
@@ -3448,7 +3448,7 @@ unittest
             });
             world.clock = () => cluster.now;
             world.nodeId = node.id;
-            world.ownsCell = (uint map, ulong cell) => node.regions.ownsCell(map, cell);
+            world.cluster.ownsCell = (uint map, ulong cell) => node.regions.ownsCell(map, cell);
             world.database = new FencedDatabase(db, () => node.regions.leaseHolds(cluster.now));
             node.onOwnership = &world.recovery.regionsChanged;
             auto bridge = new ClusterBridge(node, world, 5000);
@@ -3457,7 +3457,7 @@ unittest
             node.replication = bridge;
             world.replicator = bridge;
             world.playerRelay = bridge;
-            world.releaseSession = &node.releaseSession;
+            world.cluster.releaseSession = &node.releaseSession;
             worlds[node.id] = world;
             bridges[node.id] = bridge;
         }
@@ -3489,7 +3489,7 @@ unittest
         const account = db.loadable[guid].account;
         gateway.claimSession(account, 1);
         ticks(150, primary, standby, worker, gateway);
-        worlds[gateway.id].regionOwnerAround = (uint map, Position p, float) =>
+        worlds[gateway.id].cluster.regionOwnerAround = (uint map, Position p, float) =>
             gateway.regions.ownerAt(map, cellKeyAt(p.x, p.y));
         socket.update(1100.msecs);
         ticks(300, primary, standby, worker, gateway);
@@ -3584,9 +3584,9 @@ unittest
             // Capture this node in its own activation record.
             void connect(ClusterNode bound, WorldContext context)
             {
-                context.ownsCell = (uint map, ulong cell) => bound.regions.ownsCell(map, cell);
-                context.creatureLease = &bound.regions.creatureRegion;
-                context.sendCreatureLoan = &bound.creatureLoan;
+                context.cluster.ownsCell = (uint map, ulong cell) => bound.regions.ownsCell(map, cell);
+                context.cluster.creatureLease = &bound.regions.creatureRegion;
+                context.cluster.sendCreatureLoan = &bound.creatureLoan;
                 bound.onCreatureRelease = &context.loans.releaseCreatureLoan;
                 bound.onOwnership = &context.recovery.regionsChanged;
             }

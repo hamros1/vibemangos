@@ -208,6 +208,10 @@ struct ShutdownTimer
 final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvironment, PlayerDirectory, MapDirectory,
     IdSource, ScriptWorld, MapWorld
 {
+    /// How this node reaches the others of its cluster: each hook null when it runs alone (set by world/main.d;
+    /// `dmangos.world.clusterhooks`).
+    imported!"dmangos.world.clusterhooks".ClusterHooks cluster;
+
     // `WorldEnvironment`: what a part runs on (its accessors read the fields below as they are now).
     WorldData worldData() { return data; }
     ref const(WorldConfig) settings() { return config; }
@@ -377,20 +381,10 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
     /// The rules of what changes groups (on the coordinator; other nodes send it their players' commands).
     GroupService groupService;
 
-    /// Sends a group command to the coordinator; null standalone and on the coordinator.
-    void delegate(const ref GroupCommand command) forwardGroup;
 
-    /// Sends a packet to every other node's players (with `staffOnly`, staff announcement recipients); null standalone.
-    void delegate(ushort opcode, bool staffOnly, const(ubyte)[] body_) toEveryoneElsewhere;
 
-    /// Sends a GM command to the node simulating its target; null standalone.
-    void delegate(ushort node, const ref GmRemote command) gmRemote;
 
-    /// Sends a group member's share of a kill here to the node that simulates it; null when standalone.
-    void delegate(ushort node, const ref KillShare share) killShareElsewhere;
 
-    /// Asks node `node` for its player `member`'s full stats, for `requester` here; null standalone.
-    void delegate(ushort node, ulong requester, ulong member) requestMemberStats;
 
     private static struct Heard
     {
@@ -402,8 +396,6 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
     package enum presenceGrace = 3.seconds; // presence says where a player is within a second or two
 
 
-    /// Sends a packet to a player another node simulates; null standalone.
-    void delegate(ushort node, ulong guid, ushort opcode, const(ubyte)[] body_) deliverRemote;
 
     /// Accounts and bans in the login database, as the login server manages them (GM commands).
     LoginDatabase accounts;
@@ -414,11 +406,6 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
     /// Set when the server stopped for a restart.
     bool restartRequested;
 
-    /**
-     * In a cluster, whether this node owns a cell of a map (docs/CLUSTER.md); null when
-     * standalone, where every cell is this server's.
-     */
-    bool delegate(uint map, ulong cell) ownsCell;
 
     /// In a cluster, where maps send replicas of their objects; null when standalone.
     Replicator replicator;
@@ -426,20 +413,11 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
     /// On a cluster member, the id blocks the coordinator handed out; null otherwise.
     IdPool idPool;
 
-    /**
-     * In a cluster, where sessions are claimed when they start and released when they end (their
-     * characters saved), so that an account plays on one node at a time; null standalone.
-     */
-    /// `held`: claimed again for a new coordinator after an earlier one granted it (`SessionClaim.held`).
-    void delegate(uint account, ulong serial, bool held) claimSession;
-    void delegate(uint account, ulong serial) releaseSession;
 
     /// In a cluster, this node's id, and the node that owns a map's ground around a point:
     /// a player simulated here moves to the owner of where it stands. Null when standalone.
     ushort nodeId;
-    ushort delegate(uint map, Position at, float radius) regionOwnerAround;
     PlayerRelay playerRelay; /// ditto
-    bool delegate(ushort) gatewayReachable; /// whether a gateway can receive a saved handoff
 
     void relayToHome(ushort home, uint account, ushort opcode, const(ubyte)[] body_)
     {
@@ -476,8 +454,8 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
         online[who.character.guid] = who;
         onlineByName[toLowerName(who.character.data.name)] = who;
         mapOf(who).addMigrated(who, known);
-        if (announcePresence !is null)
-            announcePresence(who, true);
+        if (cluster.announcePresence !is null)
+            cluster.announcePresence(who, true);
     }
 
     /// A player's simulation leaves for node `next`: off the map and the lists, without a word.
@@ -489,32 +467,16 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
         lastHeard[who.character.guid] = Heard(next, MonoTime.currTime, who.character.data.level);
         online.remove(who.character.guid);
         onlineByName.remove(toLowerName(who.character.data.name));
-        if (announcePresence !is null)
-            announcePresence(who, false);
+        if (cluster.announcePresence !is null)
+            cluster.announcePresence(who, false);
     }
 
     // Players other nodes simulate: what each node said of its own.
     private RemotePlayer[ulong][ushort] remoteByNode;
-    void delegate(Character, bool) announcePresence;
 
-    /**
-     * Reserves limited vendor stock on the creature's node, or reads it when `wanted` is zero.
-     * `then` gets whether it was available and the current count. Null standalone.
-     */
-    void delegate(ushort owner, uint map, ulong creature, uint item, uint maxCount, uint incrTime, uint buyCount,
-        uint wanted, void delegate(bool reserved, uint left) then) reserveStock;
 
-    /// Gives reserved stock back to the node simulating the creature (a purchase that did not complete).
-    void delegate(ushort owner, uint map, ulong creature, uint item, uint maxCount, uint count) releaseStock;
 
-    /// Sends a whisper to a player another node simulates, which checks it there; null standalone.
-    void delegate(ushort node, ulong guid, WhisperFrom from, string text) whisperRemote;
 
-    /// The corpse's node owns the roll. Only the winner's node writes the award to inventory.
-    bool delegate(ushort, const ref GroupLootRoll) sendRemoteGroupLoot;
-    bool delegate(ushort) canSendLootCoins;
-    bool delegate(ushort, const ref LootCoinShare) sendRemoteLootCoins;
-    bool delegate(ushort, const ref QuestLootCheck) sendQuestLootCheck;
     private ulong gameplaySequence;
 
     /// The cluster incarnation supplies a floor compatible with numbers issued before range reservations.
@@ -541,26 +503,16 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
         return ++gameplaySequence;
     }
 
-    bool delegate(ushort, const ref PartyQuest) sendPartyQuest;
 
     import dmangos.cluster.protocol : PartySummon;
-    bool delegate(ushort, const ref PartySummon) sendPartySummon;
 
 
-    bool delegate(ushort, const ref PartyHeal) sendPartyHeal;
-    bool delegate(ushort, const ref imported!"dmangos.cluster.protocol".PartyAreaAura) sendPartyAreaAura;
     import dmangos.cluster.protocol : TotemWeaponEnchant;
-    bool delegate(ushort, const ref TotemWeaponEnchant) sendTotemWeaponEnchant;
     import dmangos.cluster.protocol : MindVisionTarget;
-    bool delegate(ushort, const ref MindVisionTarget) sendMindVisionTarget;
 
-    bool delegate(ushort, const ref AreaDamage) sendAreaDamage;
 
-    bool delegate(ushort, const ref GameObjectSpell) sendGameObjectSpell;
 
-    bool delegate(ushort, const ref CreatureSwing) sendCreatureSwing;
 
-    void delegate(ushort, const ref PeriodicResult) sendPeriodicResult;
 
     /// Find a remote solo recipient even when it has no replica near the victim.
     Tuple!(ushort, "node", uint, "level") remoteKillRecipient(ulong guid, Map map_)
@@ -586,9 +538,6 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
         return null;
     }
 
-    /// A database script's quest credit for a player another node simulates (`ScriptQuestCredit`).
-    void delegate(ushort node, const ref imported!"dmangos.cluster.protocol".ScriptQuestCredit credit)
-        scriptQuestCreditElsewhere;
     private MonoTime nextScriptCreditPoll;
 
     /// The message speeds up delivery. The realm's character database keeps the credit until its owner applies it.
@@ -658,12 +607,12 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
         if (player is null || player.character is null)
         {
             // A peer sent the credit before its presence caught up with our handoff.
-            if (!share.forwarded && killShareElsewhere !is null)
+            if (!share.forwarded && cluster.killShareElsewhere !is null)
                 if (const hint = recentHandoff(share.target))
                 {
                     auto onward = cast(KillShare) share;
                     onward.forwarded = true;
-                    killShareElsewhere(hint.node, onward);
+                    cluster.killShareElsewhere(hint.node, onward);
                 }
             return;
         }
@@ -785,6 +734,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
         LoginDatabase accounts = null, Battlegroup sharedBattles = null)
     in (database !is null && data !is null && client !is null)
     {
+        cluster = new imported!"dmangos.world.clusterhooks".ClusterHooks;
         objectRespawns_ = new ObjectRespawns(this);
         objectScripts_ = new ObjectScripts(this);
         groupRelay = new GroupRelay(this);
@@ -1256,11 +1206,11 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
     {
         if (auto local = onlinePlayer(guid))
             return local.deliver(opcode, body_);
-        if (deliverRemote is null) return;
+        if (cluster.deliverRemote is null) return;
         if (auto remote = remotePlayer(guid))
             node = remote.node;
         if (node && node != nodeId)
-            deliverRemote(node, guid, cast(ushort) opcode, body_);
+            cluster.deliverRemote(node, guid, cast(ushort) opcode, body_);
     }
 
     /// The battleground queue service, if it runs on this node (standalone it does).
@@ -1271,8 +1221,6 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
         return null;
     }
 
-    /// The fencing token of a battleground map's current grant, or zero during revocation.
-    ulong delegate(uint map) battlegroundMapEpoch;
 
     /// A battleground copy closed: its map goes (its players have left it).
     void closeBattlegroundMap(uint instance)
@@ -1459,18 +1407,17 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
 
     private Map makeMap(uint id, uint instance)
     {
-        bool delegate(ulong) owns;
-        if (ownsCell !is null)
-            owns = (ulong cell) => ownsCell(id, cell) && !recovery.recoveryHolds(id, cell);
+        if (cluster.ownsCell !is null)
+            cluster.owns = (ulong cell) => cluster.ownsCell(id, cell) && !recovery.recoveryHolds(id, cell);
         else if (config.cluster.enabled)
-            owns = (ulong cell) => !recovery.recoveryHolds(id, cell);
+            cluster.owns = (ulong cell) => !recovery.recoveryHolds(id, cell);
         MapObject[] delegate(uint, ulong) spawner = &spawnCell;
         if (instance)
             spawner = (uint m, ulong cell) => dungeons.spawnCellIn(m, instance, cell);
         auto mapTerrain = terrain(id);
         auto created = new Map(id, MapSettings(config.visibilityDistance, config.visibilityRelocationLimit,
             config.gridCleanUpDelay * 1000),
-            &serverTime, spawner, mapTerrain, owns, gameObjectModels is null ? null :
+            &serverTime, spawner, mapTerrain, cluster.owns, gameObjectModels is null ? null :
                 new GameObjectCollision(gameObjectModels, client, &fleet.transportNow));
         created.instanceId = instance;
         created.questSpawnPhases = data.questSpawnPhases;
@@ -1700,12 +1647,12 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
     /// (the open world of a clustered server).
     bool lendsCreatures(const Map map) const
     {
-        return !map.instanceId && sendCreatureLoan !is null;
+        return !map.instanceId && cluster.sendCreatureLoan !is null;
     }
 
     bool swingsRemotely(const Map map) const /// ditto
     {
-        return !map.instanceId && sendCreatureSwing !is null;
+        return !map.instanceId && cluster.sendCreatureSwing !is null;
     }
 
     /// A creature of `map` reached a waypoint with a script: the script starts, the creature its source and target.
@@ -1816,7 +1763,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
         {
             const checkpoint = go.guid in recovery.outdoorQuestActors;
             if (checkpoint !is null && canWrite()
-                && (ownsCell is null || ownsCell(go.spawn.map, checkpoint.home)))
+                && (cluster.ownsCell is null || cluster.ownsCell(go.spawn.map, checkpoint.home)))
             {
                 recovery.outdoorQuestActors.remove(go.guid);
                 if (go.type == GameObjectType.chest)
@@ -2420,9 +2367,6 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
         return null;
     }
 
-    /// The coordinator owns the loan lifecycle. A table entry reserves its spawn on every node.
-    void delegate(CreatureLoan) sendCreatureLoan;
-    Region delegate(uint) creatureLease;
 
 
 
@@ -2442,8 +2386,8 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
         online[who.character.guid] = who;
         onlineByName[toLowerName(who.character.data.name)] = who;
         mapOf(who).add(who, shipsShown);
-        if (announcePresence !is null)
-            announcePresence(who, true);
+        if (cluster.announcePresence !is null)
+            cluster.announcePresence(who, true);
     }
 
     /// A player in the world was renamed (`.character rename`): it is found by its new name.
@@ -2468,8 +2412,8 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
             current.remove(who);
         online.remove(who.character.guid);
         onlineByName.remove(toLowerName(who.character.data.name));
-        if (announcePresence !is null)
-            announcePresence(who, false);
+        if (cluster.announcePresence !is null)
+            cluster.announcePresence(who, false);
     }
 
     /// The player in the world with this guid, or null.
@@ -2505,8 +2449,8 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
     void toEveryone(Opcode opcode, const(ubyte)[] body_, bool staffOnly = 0)
     {
         deliverToOwn(opcode, body_, staffOnly);
-        if (toEveryoneElsewhere !is null)
-            toEveryoneElsewhere(cast(ushort) opcode, staffOnly, body_);
+        if (cluster.toEveryoneElsewhere !is null)
+            cluster.toEveryoneElsewhere(cast(ushort) opcode, staffOnly, body_);
     }
 
     /// `toEveryone`, for this node's players only.
@@ -2949,7 +2893,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
             return ActionResult.ok;
         }
         auto replica = cast(Replica) map.findObject(to.guid);
-        if (replica is null || signalElsewhere is null)
+        if (replica is null || cluster.signalElsewhere is null)
             return ActionResult.notHere;
         ScriptSignal m;
         m.to = to.guid;
@@ -2960,7 +2904,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
         m.value = value;
         m.origin = nodeId;
         m.sequence = ++signalSequence;
-        signalElsewhere(replica.owner, m);
+        cluster.signalElsewhere(replica.owner, m);
         return ActionResult.ok;
     }
 
@@ -3027,19 +2971,8 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
                 session.guildInvite(guild, inviter, inviterName, guildName);
     }
 
-    /// Guild news for the other nodes; null standalone.
-    void delegate(uint guild) guildReloadElsewhere;
-    /// ditto
-    void delegate(uint guild, uint right, ushort opcode, const(ubyte)[] body_) guildBroadcastElsewhere;
-    /// ditto
-    void delegate(ushort node, ulong target, uint guild, ulong inviter, string inviterName, string guildName)
-        guildInviteElsewhere;
 
-    /// Tells the other nodes a player here logged in or out (for its friends there); null standalone.
-    void delegate(ulong guid, bool online, ubyte status, uint area, uint level, uint classId) announceFriendElsewhere;
 
-    /// Sends a script's signal to another node; null standalone.
-    void delegate(ushort node, const ref ScriptSignal signal) signalElsewhere;
     private ulong signalSequence; // set at start-up above anything an earlier run of this node sent
     private ulong[ushort] signalsSeen; // node -> the highest sequence applied from it
 
@@ -3059,11 +2992,11 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
         if (auto creature = map.creatureAt(m.to))
             return creature.ai.signalled(EntityRef(m.from), m.id, m.value, map);
         if (auto replica = cast(Replica) map.findObject(m.to))
-            if (m.hops < 3 && signalElsewhere !is null && replica.owner != nodeId)
+            if (m.hops < 3 && cluster.signalElsewhere !is null && replica.owner != nodeId)
             {
                 ScriptSignal next = m;
                 ++next.hops;
-                signalElsewhere(replica.owner, next);
+                cluster.signalElsewhere(replica.owner, next);
             }
     }
 
@@ -3463,17 +3396,17 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
             here.deliver(opcode, body_);
             return true;
         }
-        if (deliverRemote is null)
+        if (cluster.deliverRemote is null)
             return false;
         if (auto remote = remotePlayer(guid))
         {
-            deliverRemote(remote.node, guid, cast(ushort) opcode, body_);
+            cluster.deliverRemote(remote.node, guid, cast(ushort) opcode, body_);
             return true;
         }
         if (auto hint = guid in lastHeard)
             if (MonoTime.currTime - hint.at < presenceGrace && hint.node != nodeId)
             {
-                deliverRemote(hint.node, guid, cast(ushort) opcode, body_);
+                cluster.deliverRemote(hint.node, guid, cast(ushort) opcode, body_);
                 return true;
             }
         return false;
@@ -3511,8 +3444,8 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
         string text2 = null, uint number = 0, uint number2 = 0)
     {
         const command = .groupCommand(who, op, target, text, text2, number, number2);
-        if (forwardGroup !is null)
-            forwardGroup(command);
+        if (cluster.forwardGroup !is null)
+            cluster.forwardGroup(command);
         else
             groupService.run(command, nodeId);
     }
@@ -3805,7 +3738,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
             dungeons.refreshConditionalSpawns();
         }
         removeExpiredBones();
-        if (forwardGroup is null) // the coordinator, or alone (not while starting: who coordinates is not known yet)
+        if (cluster.forwardGroup is null) // the coordinator, or alone (not while starting: who coordinates is not known yet)
         {
             calendar.eventMails();
             groupService.meetingStonesTick(elapsed); // the meeting stones' queue is the groups' keeper's
@@ -3814,7 +3747,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
         links.linkFollowers();
         scriptedGameObjectsDue();
         deadCreatures.respawnDue(now);
-        if (forwardGroup is null) // by one node
+        if (cluster.forwardGroup is null) // by one node
             postOffice.update(now);
     }
 
@@ -3928,10 +3861,10 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
         if (sessions.length > peakSessions)
             peakSessions = sessions.length;
         const serial = serials[session] = nextSerial++;
-        if (claimSession is null)
+        if (cluster.claimSession is null)
             session.admit();
         else
-            claimSession(accountId, serial, false);
+            cluster.claimSession(accountId, serial, false);
     }
 
     /**
@@ -3945,7 +3878,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
                 sessions.remove(accountId);
         if (auto serial = session in serials)
         {
-            if (releaseSession !is null)
+            if (cluster.releaseSession !is null)
             {
                 // Another node may load the account's characters next: they are saved first. While the
                 // database stalls, the release waits for the writes (`releaseSettledSessions`), not the game.
@@ -3956,7 +3889,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
                         accountId);
                 }
                 else
-                    releaseSession(accountId, *serial);
+                    cluster.releaseSession(accountId, *serial);
             }
             grantedSerials.remove(*serial);
             serials.remove(session);
@@ -3980,7 +3913,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
         foreach (release; pending)
         {
             imported!"dmangos.log".info!"account %s released now that its saves are written"(release.account);
-            releaseSession(release.account, release.serial);
+            cluster.releaseSession(release.account, release.serial);
         }
     }
 
@@ -4030,17 +3963,11 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
                 return session.kick("logged in on another node of the realm");
     }
 
-    /**
-     * A cluster node: whether its database has taken none of its writes for a while
-     * (`ClusterNode.databaseStalledAfter`). It refuses logins and holds arrivals meanwhile: what it loaded could
-     * miss its own unwritten saves, and what it saved of the player could not be written. Null: never.
-     */
-    bool delegate() writesStalled;
 
     /// ditto
     bool databaseStalled()
     {
-        return writesStalled !is null && writesStalled();
+        return cluster.writesStalled !is null && cluster.writesStalled();
     }
 
     /// Whether this server may write to the databases (false on a cluster node whose lease lapsed).
@@ -4102,11 +4029,11 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
     /// See `SessionHandler.claimAll`: every session of this node, again.
     void claimAll()
     {
-        if (claimSession is null)
+        if (cluster.claimSession is null)
             return;
         foreach (account, session; sessions)
             if (auto serial = session in serials)
-                claimSession(account, *serial, (*serial in grantedSerials) !is null);
+                cluster.claimSession(account, *serial, (*serial in grantedSerials) !is null);
     }
 
     package CreaturePools creaturePools;
@@ -4524,8 +4451,8 @@ unittest
     const now = MonoTime.currTime;
     from.clock = () => now;
     to.clock = () => now + 25.seconds;
-    from.battlegroundMapEpoch = map => map == mapWarsongGulch ? 4UL : 0UL;
-    to.battlegroundMapEpoch = map => map == mapWarsongGulch ? 5UL : 0UL;
+    from.cluster.battlegroundMapEpoch = map => map == mapWarsongGulch ? 4UL : 0UL;
+    to.cluster.battlegroundMapEpoch = map => map == mapWarsongGulch ? 5UL : 0UL;
     const banner = GameObjectTemplate(entry: 179786, type: GameObjectType.flagDrop);
     from.data.gameObjectTemplates[banner.entry] = banner;
     to.data.gameObjectTemplates[banner.entry] = banner;
@@ -4928,11 +4855,11 @@ unittest
     changed.orientation = 1.5f;
     changed.rotation = [0, 0, 0.68f, 0.73f];
     const newHome = cellKeyAt(changed.x, changed.y);
-    from.ownsCell = (uint, ulong cell) => cell == oldHome;
+    from.cluster.ownsCell = (uint, ulong cell) => cell == oldHome;
     assert(from.spawnEditor.respawnGameObjectAs(source, old, changed) is null);
     assert(db.savedGameObjectSpawn(original.guid).get == original && source.gameObjectAt(old.guid) is old);
     // Both cells are now on the same owner. The command can move the object between them.
-    from.ownsCell = (uint, ulong) => true;
+    from.cluster.ownsCell = (uint, ulong) => true;
     auto moved = from.spawnEditor.respawnGameObjectAs(source, old, changed);
     assert(moved !is null && moved.spawn == changed && db.savedGameObjectSpawn(original.guid).get == changed);
     moved.useDoorOrButton(source);
@@ -4992,7 +4919,7 @@ unittest
     // The replacement gets the new cell first. Its copy of the row still points into the old cell.
     auto replacement = to.map(0);
     bool ownsOld;
-    to.ownsCell = (uint, ulong cell) => cell == newHome || (ownsOld && cell == oldHome);
+    to.cluster.ownsCell = (uint, ulong cell) => cell == newHome || (ownsOld && cell == oldHome);
     const x = cellCoordinate(changed.x), y = cellCoordinate(changed.y);
     const gained = Region(1, 0, CellRect(x, y, x + 1, y + 1), 2, 2, RegionState.granted);
     ubyte[][uint] leaving;
@@ -5041,9 +4968,9 @@ unittest
             node.data.gameObjectTemplates[door.entry] = door;
         }
         bool moving;
-        oldOwner.ownsCell = (uint map, ulong cell) => !moving && map == 0 && cell == home;
-        newOwner.ownsCell = (uint map, ulong cell) => moving && map == 0 && cell == home;
-        bystander.ownsCell = (uint, ulong) => false;
+        oldOwner.cluster.ownsCell = (uint map, ulong cell) => !moving && map == 0 && cell == home;
+        newOwner.cluster.ownsCell = (uint map, ulong cell) => moving && map == 0 && cell == home;
+        bystander.cluster.ownsCell = (uint, ulong) => false;
         const deadline = oldOwner.unixTime + 10;
         oldOwner.deadCreatures.respawnAt[creature.guid] = deadline;
         oldOwner.objectRespawns.gameObjectRespawnAt[object.guid] = deadline;
@@ -5177,13 +5104,13 @@ unittest
         bool moved;
         if (scenario != Scenario.standalone)
         {
-            oldOwner.ownsCell = (uint mapId, ulong cell) => (!moved || cold)
+            oldOwner.cluster.ownsCell = (uint mapId, ulong cell) => (!moved || cold)
                 && !mapId && cell == homes[first];
-            remote.ownsCell = (uint mapId, ulong cell) => !mapId && cell == homes[second];
+            remote.cluster.ownsCell = (uint mapId, ulong cell) => !mapId && cell == homes[second];
             if (cold)
                 oldOwner.database = new FencedDatabase(oldOwner.database, () => !moved);
             if (winner !is oldOwner)
-                winner.ownsCell = (uint mapId, ulong cell) => moved && !mapId && cell == homes[first];
+                winner.cluster.ownsCell = (uint mapId, ulong cell) => moved && !mapId && cell == homes[first];
         }
         auto firstMap = oldOwner.map(0), secondMap = remote.map(0);
         firstMap.loadCell(homes[first]);
@@ -5267,8 +5194,8 @@ unittest
             finalOwner.startUnixTime = winner.unixTime;
             if (scenario != Scenario.standalone)
             {
-                remote.ownsCell = (uint, ulong) => false;
-                finalOwner.ownsCell = (uint mapId, ulong cell) => !mapId && cell == homes[second];
+                remote.cluster.ownsCell = (uint, ulong) => false;
+                finalOwner.cluster.ownsCell = (uint mapId, ulong cell) => !mapId && cell == homes[second];
             }
         }
         clock += 2.seconds;
@@ -5594,8 +5521,8 @@ unittest
     {
         auto n = newCreationContext(db, (ref config) { config.cluster.nodeId = id; });
         n.clock = () => clock;
-        n.creatureLease = (uint spawn) => spawn == lease.creature.spawn ? lease : Region.init;
-        n.sendCreatureLoan = (CreatureLoan) {};
+        n.cluster.creatureLease = (uint spawn) => spawn == lease.creature.spawn ? lease : Region.init;
+        n.cluster.sendCreatureLoan = (CreatureLoan) {};
         return n;
     }
     auto home = node(1), borrower = node(2);
@@ -5605,8 +5532,8 @@ unittest
     assert(spawn !is null);
     const guid = makeGuid(HighGuid.unit, creatureInnkeeper, innkeeperSpawn);
     const homeCell = cellKeyAt(spawn.x, spawn.y);
-    home.ownsCell = (uint mapId, ulong cell) => !mapId && cell == homeCell;
-    borrower.ownsCell = (uint, ulong) => false;
+    home.cluster.ownsCell = (uint mapId, ulong cell) => !mapId && cell == homeCell;
+    borrower.cluster.ownsCell = (uint, ulong) => false;
     home.map(0).loadCell(homeCell);
     assert(home.map(0).creatureAt(guid) !is null);
 
@@ -5691,7 +5618,7 @@ unittest
 
     ScriptQuestCredit[] sent;
     ushort[] to;
-    scripted.scriptQuestCreditElsewhere = (ushort node, const ref ScriptQuestCredit credit) {
+    scripted.cluster.scriptQuestCreditElsewhere = (ushort node, const ref ScriptQuestCredit credit) {
         to ~= node;
         sent ~= credit;
     };
@@ -5728,7 +5655,7 @@ unittest
     assert(!db.loadOutdoorScripts(scripted.config.realmId).length);
     const pending = db.pendingScriptQuestCredits(scripted.config.realmId);
     assert(pending.length == 1 && sent.length == 3 && sent[2] == pending[0]);
-    elsewhere.scriptQuestCreditElsewhere = scripted.scriptQuestCreditElsewhere;
+    elsewhere.cluster.scriptQuestCreditElsewhere = scripted.cluster.scriptQuestCreditElsewhere;
     elsewhere.pollScriptCredits(MonoTime.currTime);
     assert(me.questStatus[questId].mobCount[0] == 2 && me.questStatus[questId].status == QuestState.complete);
     assert(db.questRows[7][questId].mobCount[0] == 2 && !db.pendingScriptQuestCredits(scripted.config.realmId).length);

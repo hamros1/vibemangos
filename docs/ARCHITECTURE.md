@@ -76,8 +76,9 @@ subsystems hold the environment beside their context.
 The rules themselves (combat.d, experience.d, the spell formulas) take what they need as parameters, and stay so.
 
 Left on the context on purpose: the composition (world/main.d), the cluster bridge (world/clusterbridge.d), which
-adapts the cluster to the world, and the cluster hooks: the `send*`/`*Elsewhere` delegates main.d sets in a
-cluster, null when standalone, each one injected on its own. The guilds (replaced as a whole at each change) and the
+adapts the cluster to the world. The cluster hooks (the `send*`/`*Elsewhere` delegates main.d sets in a cluster,
+each null when standalone) are one object, `ClusterHooks` (world/clusterhooks.d), the context's `cluster`: a part
+that sends elsewhere can take it like any other service. The guilds (replaced as a whole at each change) and the
 player relay (set after start-up) are reached through the context too.
 
 `tools/harness/context-lint.py` keeps the direction: tools/harness/context-uses.txt records how often each module

@@ -764,7 +764,7 @@ final class Dungeon
                 old.nodeId = 1;
             const next = cast(ushort)(old.nodeId == 1 ? 2 : 1);
             w.context.nodeId = next;
-            old.regionOwnerAround = w.context.regionOwnerAround = (uint, Position, float) => next;
+            old.cluster.regionOwnerAround = w.context.cluster.regionOwnerAround = (uint, Position, float) => next;
             Region moving = Region(regionId, mapId);
             moving.next = next;
             ubyte[][uint] leaving;

@@ -929,7 +929,7 @@ private:
         if (vendor is null)
             return;
         const standIn = cast(NpcStandIn) vendor;
-        const owner = standIn is null || context.reserveStock is null ? ushort(0) : standIn.owner;
+        const owner = standIn is null || context.cluster.reserveStock is null ? ushort(0) : standIn.owner;
         struct StockRead
         {
             size_t row;
@@ -970,7 +970,7 @@ private:
         void readStock(StockRead read)
         {
             const item = list.items[read.row];
-            context.reserveStock(owner, map.id, guid, item.item, read.maxCount, read.incrTime, item.buyCount,
+            context.cluster.reserveStock(owner, map.id, guid, item.item, read.maxCount, read.incrTime, item.buyCount,
                 0, (bool found, uint count) {
                     if (found)
                         list.items[read.row].available = count;

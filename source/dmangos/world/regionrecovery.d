@@ -91,7 +91,7 @@ final class RegionRecoverer
                 world.dungeons.dungeonGained(r.map);
                 if (auto copies = r.id in arriving)
                     world.dungeons.dungeonCopiesIn(r.map, *copies);
-                if (battlegroundOfMap(r.map) && world.battlegroundMapEpoch !is null
+                if (battlegroundOfMap(r.map) && world.cluster.battlegroundMapEpoch !is null
                     && (world.battlegroup is null || world.battlegroup.host is world))
                     world.battlegrounds.recoverMap(r.map, (r.id in arriving) !is null);
             }
@@ -143,7 +143,7 @@ final class RegionRecoverer
                     m.removeObject(guid);
                 }
                 const home = cellKeyAt(spawn.x, spawn.y);
-                if (m.cellLoaded(home) && (world.ownsCell is null || world.ownsCell(spawn.map, home)))
+                if (m.cellLoaded(home) && (world.cluster.ownsCell is null || world.cluster.ownsCell(spawn.map, home)))
                     if (auto object = world.spawnWorldGameObject(*spawn))
                         m.addObject(object);
             }
@@ -266,7 +266,7 @@ final class RegionRecoverer
     package bool ownsQuestActor(const Creature creature)
     {
         return world.canWrite() && !creature.instanceId && !world.loans.creatureOnLoan(creature.spawn.guid)
-            && (world.ownsCell is null || world.ownsCell(creature.spawn.map, cellKeyAt(creature.spawn.x, creature.spawn.y)));
+            && (world.cluster.ownsCell is null || world.cluster.ownsCell(creature.spawn.map, cellKeyAt(creature.spawn.x, creature.spawn.y)));
     }
 
     package void discardQuestActor(const Creature creature)
@@ -592,7 +592,7 @@ final class RegionRecoverer
             || !world.canWrite() || go.owner)
             return QuestActorCheckpoint.init;
         const home = cellKeyAt(go.spawn.x, go.spawn.y);
-        if (expires <= env.unixTime || (world.ownsCell !is null && !world.ownsCell(map.id, home)))
+        if (expires <= env.unixTime || (world.cluster.ownsCell !is null && !world.cluster.ownsCell(map.id, home)))
             return QuestActorCheckpoint.init;
         auto migrant = world.migrants.saveMigratingObject(go, false, expiresOverride: expires);
         if (migrant.kind != (nativeSpawn ? MigrantKind.gameObject : MigrantKind.summonedGameObject))

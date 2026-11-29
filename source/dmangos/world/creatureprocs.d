@@ -112,7 +112,7 @@ mixin template CreatureProcs()
         import dmangos.world.spellids : AuraType, SpellEffect;
         import dmangos.world.spellmods : SpellModOp;
 
-        if (context.sendAreaDamage is null)
+        if (context.cluster.sendAreaDamage is null)
             return false;
         auto source = Caster.of(me, other.map, context);
         const at = me.position;

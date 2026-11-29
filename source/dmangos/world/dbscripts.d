@@ -790,7 +790,7 @@ mixin template DbScriptRunner()
 
         if (!config.cluster.enabled)
             return;
-        const allOwned = retryOutdoorScriptRecovery && ownsCell !is null;
+        const allOwned = retryOutdoorScriptRecovery && cluster.ownsCell !is null;
         if (!allOwned && !gained.any!(r => recovery.physicalWorldRegion(r)))
             return;
         if (!canWrite())
@@ -813,7 +813,7 @@ mixin template DbScriptRunner()
         }
         foreach (ref row; saved)
         {
-            if (allOwned ? !ownsCell(row.map, row.home)
+            if (allOwned ? !cluster.ownsCell(row.map, row.home)
                 : !gained.any!(r => recovery.physicalWorldRegion(r) && r.map == row.map && r.rect.containsKey(row.home)))
                 continue;
             if (scriptRuns.any!(run => run.outdoorOrigin == row.origin && run.outdoorSequence == row.sequence))
@@ -994,7 +994,7 @@ mixin template DbScriptRunner()
             run.elapsed += diff > uint.max - run.elapsed ? uint.max - run.elapsed : diff;
             auto map = existingMap(run.mapId, run.instanceId);
             if (map !is null && run.outdoorSequence && (unixTime < run.outdoorRetryAt || !canWrite()
-                    || (ownsCell !is null && !ownsCell(run.mapId, run.home))
+                    || (cluster.ownsCell !is null && !cluster.ownsCell(run.mapId, run.home))
                     || (!run.outdoorSaved && !beginOutdoorRun(run, map))))
                 continue;
             if (run.waitingForSummons && !outdoorSummonsDone(run))
@@ -1080,14 +1080,14 @@ mixin template DbScriptRunner()
         import dmangos.log : warning;
         import dmangos.mysql : DatabaseException;
 
-        if (!config.cluster.enabled || config.cluster.gateway || ownsCell is null || !canWrite()
+        if (!config.cluster.enabled || config.cluster.gateway || cluster.ownsCell is null || !canWrite()
             || unixTime < nextOutdoorSummonPoll)
             return;
         nextOutdoorSummonPoll = unixTime + 1;
         try
         {
             foreach (ref request; database.loadOutdoorSummons(config.realmId))
-                if (canWrite() && ownsCell(request.map, request.home))
+                if (canWrite() && cluster.ownsCell(request.map, request.home))
                     deliverOutdoorSummon(request);
         }
         catch (DatabaseException error)
@@ -1118,7 +1118,7 @@ mixin template DbScriptRunner()
                 import dmangos.world.objects : counterOf;
 
                 const at = database.loadGameObjectRespawns().get(counterOf(request.actor), 0L);
-                if (at > unixTime && canWrite() && ownsCell(request.map, request.home))
+                if (at > unixTime && canWrite() && cluster.ownsCell(request.map, request.home))
                     publishOutdoorDespawn(where, request.actor, at);
             }
             else if (request.kind == OutdoorSummonKind.openable)
@@ -1142,7 +1142,7 @@ mixin template DbScriptRunner()
                 // A former owner may have committed after this worker loaded the region.
                 retryOutdoorScriptRecovery = true;
             }
-            if (canWrite() && ownsCell(request.map, request.home))
+            if (canWrite() && cluster.ownsCell(request.map, request.home))
                 database.retireOutdoorSummon(config.realmId, request);
             return;
         }
@@ -1188,7 +1188,7 @@ mixin template DbScriptRunner()
                 planned.summons[0].checkpoint, planned.relayCheckpoints))
             return;
         request.actor = spawn.creature.guid;
-        if (canWrite() && ownsCell(request.map, request.home))
+        if (canWrite() && cluster.ownsCell(request.map, request.home))
         {
             publishOutdoorStep(where, planned);
             database.retireOutdoorSummon(config.realmId, request);
@@ -1273,7 +1273,7 @@ mixin template DbScriptRunner()
                     }
                     const chest = proto.type == GameObjectType.chest ? spawn.guid : 0u;
                     if (database.commitOutdoorDespawn(config.realmId, request, action.guid, chest, respawnAt)
-                        && canWrite() && ownsCell(request.map, request.home))
+                        && canWrite() && cluster.ownsCell(request.map, request.home))
                     {
                         request.actor = action.guid;
                         publishOutdoorDespawn(where, action.guid, respawnAt);
@@ -1315,7 +1315,7 @@ mixin template DbScriptRunner()
         if (!state.actor || !database.commitOutdoorSummon(config.realmId, request, state, null, chest))
             return;
         request.actor = state.actor;
-        if (canWrite() && ownsCell(request.map, request.home))
+        if (canWrite() && cluster.ownsCell(request.map, request.home))
         {
             recovery.outdoorQuestActors[state.actor] = state;
             if (chest)
@@ -1360,7 +1360,7 @@ mixin template DbScriptRunner()
         if (!database.commitOutdoorSummon(config.realmId, request, checkpoint, null))
             return;
         request.actor = action.guid;
-        if (canWrite() && ownsCell(request.map, request.home))
+        if (canWrite() && cluster.ownsCell(request.map, request.home))
         {
             restoreOutdoorOpenable(where, checkpoint);
             database.retireOutdoorSummon(config.realmId, request);
@@ -1725,11 +1725,11 @@ mixin template DbScriptRunner()
         import dmangos.world.objects : counterOf, highGuidOf, HighGuid;
 
         const counter = counterOf(source.guid);
-        if (highGuidOf(source.guid) != HighGuid.unit || counter >= temporaryCounterStart || regionOwnerAround is null)
+        if (highGuidOf(source.guid) != HighGuid.unit || counter >= temporaryCounterStart || cluster.regionOwnerAround is null)
             return noCell;
         const spawn = creatureSpawnOf(counter);
         if (spawn is null || spawn.map != map.id || loans.creatureOnLoan(counter)
-            || regionOwnerAround(map.id, Position(spawn.x, spawn.y, spawn.z), 0) != source.mirror.owner)
+            || cluster.regionOwnerAround(map.id, Position(spawn.x, spawn.y, spawn.z), 0) != source.mirror.owner)
             return noCell;
         return cellKeyAt(spawn.x, spawn.y);
     }
@@ -1813,7 +1813,7 @@ mixin template DbScriptRunner()
     private void creditRemoteScriptPlayer(Map map, ulong player, ScriptQuestCredit.Kind kind, uint id,
         ulong rewarder, OutdoorScriptStep* planned)
     {
-        if (scriptQuestCreditElsewhere is null)
+        if (cluster.scriptQuestCreditElsewhere is null)
             return;
         const credit = ScriptQuestCredit(player, kind, id, rewarder, config.cluster.nodeId, nextGameplaySequence());
         if (planned !is null)
@@ -1824,7 +1824,7 @@ mixin template DbScriptRunner()
         const node = remoteKillRecipient(player, map).node;
         if (!node || node == config.cluster.nodeId)
             return;
-        auto notifyOwner = () { scriptQuestCreditElsewhere(node, credit); };
+        auto notifyOwner = () { cluster.scriptQuestCreditElsewhere(node, credit); };
         if (planned !is null)
             planned.afterCommit ~= notifyOwner;
         else
@@ -1996,7 +1996,7 @@ mixin template DbScriptRunner()
 
         const action = open ? ScriptGameObject.Action.open : ScriptGameObject.Action.close;
         const counter = counterOf(guid);
-        if (config.cluster.enabled && !map.instanceId && ownsCell !is null && canWrite() && guid
+        if (config.cluster.enabled && !map.instanceId && cluster.ownsCell !is null && canWrite() && guid
             && scriptGameObjectGuid(counter, map.id) == guid)
         {
             const spawn = &data.gameObjectSpawns[gameObjectSpawnIndex[counter]];
@@ -2030,7 +2030,7 @@ mixin template DbScriptRunner()
 
         const counter = counterOf(guid);
         const respawn = action == ScriptGameObject.Action.respawn;
-        if (config.cluster.enabled && !map.instanceId && ownsCell !is null && canWrite() && guid && (delay > 0) == respawn
+        if (config.cluster.enabled && !map.instanceId && cluster.ownsCell !is null && canWrite() && guid && (delay > 0) == respawn
             && scriptGameObjectGuid(counter, map.id) == guid)
         {
             const spawn = &data.gameObjectSpawns[gameObjectSpawnIndex[counter]];
@@ -2068,16 +2068,16 @@ mixin template DbScriptRunner()
             return;
         const spawnGuid = counterOf(guid);
         auto go = map.gameObjectAt(guid);
-        if (!map.instanceId && regionOwnerAround !is null)
+        if (!map.instanceId && cluster.regionOwnerAround !is null)
         {
             ushort owner;
             if (scriptGameObjectGuid(spawnGuid, map.id) == guid)
             {
                 const spawn = &data.gameObjectSpawns[gameObjectSpawnIndex[spawnGuid]];
-                owner = regionOwnerAround(map.id, Position(spawn.x, spawn.y, spawn.z), 0);
+                owner = cluster.regionOwnerAround(map.id, Position(spawn.x, spawn.y, spawn.z), 0);
             }
             else if (go !is null)
-                owner = regionOwnerAround(map.id, go.position, 0);
+                owner = cluster.regionOwnerAround(map.id, go.position, 0);
             else if (auto copy = cast(Replica) map.findObject(guid))
                 owner = copy.owner;
             if (owner != nodeId)
@@ -2131,9 +2131,9 @@ mixin template DbScriptRunner()
             queueOutdoorObject(map, entry, at, duration);
             return;
         }
-        if (!map.instanceId && regionOwnerAround !is null)
+        if (!map.instanceId && cluster.regionOwnerAround !is null)
         {
-            const owner = regionOwnerAround(map.id, at, 0);
+            const owner = cluster.regionOwnerAround(map.id, at, 0);
             if (owner != nodeId)
             {
                 if (owner && owner != from && !forwarded && sendScriptGameObject !is null)
@@ -2152,7 +2152,7 @@ mixin template DbScriptRunner()
     package bool usesOutdoorObjectQueue(Map map, uint entry, uint duration)
     {
         const proto = entry in data.gameObjectTemplates;
-        return duration && ownsCell !is null && proto !is null && recovery.durableOutdoorObject(map, proto.type);
+        return duration && cluster.ownsCell !is null && proto !is null && recovery.durableOutdoorObject(map, proto.type);
     }
 
     package bool queueOutdoorObject(Map map, uint entry, Position at, uint duration)
@@ -2181,7 +2181,7 @@ mixin template DbScriptRunner()
         try
         {
             stored = database.enqueueOutdoorSummon(config.realmId, request);
-            if (stored && canWrite() && ownsCell(request.map, request.home))
+            if (stored && canWrite() && cluster.ownsCell(request.map, request.home))
                 deliverOutdoorSummon(request);
         }
         catch (DatabaseException error)
@@ -2201,9 +2201,9 @@ mixin template DbScriptRunner()
             return;
         const relay = step.dataint[3] > 0 ? data.dbScripts.summonRelays.get(cast(uint) step.dataint[3], 0) : 0;
         const payload = ScriptSummonPayload(step.datalong, step.datalong2, relay, at, source, target);
-        if (!map.instanceId && regionOwnerAround !is null)
+        if (!map.instanceId && cluster.regionOwnerAround !is null)
         {
-            const owner = regionOwnerAround(map.id, at, 0);
+            const owner = cluster.regionOwnerAround(map.id, at, 0);
             if (owner != nodeId)
             {
                 if (planned !is null)

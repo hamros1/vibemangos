@@ -192,9 +192,9 @@ package:
             if (auto raid = me.context.battlegroup.raids.of(me.player.guid))
                 if (raid.isMember(request.guid))
                     member = me.context.battlegroup.member(me.instanceId_, request.guid);
-        if (member is null && me.context.requestMemberStats !is null)
+        if (member is null && me.context.cluster.requestMemberStats !is null)
             if (auto remote = me.players.remotePlayer(request.guid))
-                return me.context.requestMemberStats(remote.node, me.player.guid, request.guid);
+                return me.context.cluster.requestMemberStats(remote.node, me.player.guid, request.guid);
         me.deliver(Opcode.SMSG_PARTY_MEMBER_STATS_FULL, partyMemberStatsFull(request.guid,
             member is null ? null : member.character, memberStatus(member)));
     }

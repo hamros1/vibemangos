@@ -154,7 +154,7 @@ final class SpawnEditor
         if (!world.canWrite())
             return null;
         const home = cellKeyAt(changed.x, changed.y);
-        if (!map.instanceId && world.ownsCell !is null && !world.ownsCell(changed.map, home))
+        if (!map.instanceId && world.cluster.ownsCell !is null && !world.cluster.ownsCell(changed.map, home))
             return null;
         world.indexSpawns();
         const at = go.spawn.guid in world.gameObjectSpawnIndex;

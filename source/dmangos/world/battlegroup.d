@@ -415,8 +415,8 @@ unittest
     assert(match.members.length == 2);
     match.start();
     match.rewardHonorToTeam(2,0);
-    alliance.context.battlegroundMapEpoch = (uint) => 1UL;
-    horde.context.battlegroundMapEpoch = (uint) => 1UL;
+    alliance.context.cluster.battlegroundMapEpoch = (uint) => 1UL;
+    horde.context.cluster.battlegroundMapEpoch = (uint) => 1UL;
     match.end(winnerAlliance);
     alliance.context.update(alliance.now += 1.seconds);
     horde.context.update(horde.now += 1.seconds);

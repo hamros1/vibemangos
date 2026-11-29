@@ -200,12 +200,12 @@ private:
         // Another node's ground on another map (a hearthstone, a graveyard, a GM's port): the player
         // moves there first and is teleported there, so the client never sees a world this node does
         // not simulate.
-        if (player.data.map != mapId && !checked && context.regionOwnerAround !is null && context.playerRelay !is null
+        if (player.data.map != mapId && !checked && context.cluster.regionOwnerAround !is null && context.playerRelay !is null
             && env.canWrite() && !transferring)
         {
             import dmangos.world.inworld : ArrivalAction;
 
-            const owner = context.regionOwnerAround(mapId, destination, 0);
+            const owner = context.cluster.regionOwnerAround(mapId, destination, 0);
             if (owner && owner != env.node)
             {
                 ArrivalAction action;
@@ -884,7 +884,7 @@ unittest
     {
         node.nodeId = id;
         node.clock = () => now;
-        node.regionOwnerAround = (uint m, Position, float) => m == mapDeadmines ? ushort(2) : ushort(1);
+        node.cluster.regionOwnerAround = (uint m, Position, float) => m == mapDeadmines ? ushort(2) : ushort(1);
     }
 
     static final class Mesh
@@ -999,14 +999,14 @@ unittest
 
         GmRemote asked;
         ushort askedNode;
-        nodes[1].gmRemote = (ushort node, const ref GmRemote m) { askedNode = node; asked = m; };
+        nodes[1].cluster.gmRemote = (ushort node, const ref GmRemote m) { askedNode = node; asked = m; };
         anduin.read();
         anduin.say(format!".instance info %s"(copy));
         assert(askedNode == 2 && asked.op == GmRemoteOp.instanceInfo && asked.instance == copy);
         string[] lines;
         describeInstance(nodes[2], copy, GmSink((string text) { lines ~= text; }));
         assert(lines.length >= 5 && lines[0].canFind("Instance ID:") && lines[2].canFind("Non-Raid"), "node 2 answers");
-        nodes[1].gmRemote = null;
+        nodes[1].cluster.gmRemote = null;
     }
     assert(anduin.session.inWorld.instanceId == 0 && nodes[1].onlinePlayer(anduin.session.character.guid) !is null);
 
@@ -1043,7 +1043,7 @@ unittest
     foreach (n; [a, b])
     {
         n.clock = () => now;
-        n.regionOwnerAround = (uint, Position, float) => host;
+        n.cluster.regionOwnerAround = (uint, Position, float) => host;
     }
     const copy = a.dungeons.instanceFor(7, mapDeadmines);
     assert(copy && b.dungeons.instanceFor(7, mapDeadmines) == 0, "node 2 does not host it");

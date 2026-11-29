@@ -58,7 +58,7 @@ struct GuildWriter
 
     bool serializes(const WorldContext world) const
     {
-        return world.config.cluster.nodeId && world.regionOwnerAround !is null;
+        return world.config.cluster.nodeId && world.cluster.regionOwnerAround !is null;
     }
 
     /// Runs `change` (a guild handler) on the guilds as the database has them now, writing through the transaction.
@@ -145,8 +145,8 @@ struct GuildWriter
             changed_ = true;
         else
             world.guildFieldsHere();
-        if (world.guildReloadElsewhere !is null)
-            after(() => world.guildReloadElsewhere(id));
+        if (world.cluster.guildReloadElsewhere !is null)
+            after(() => world.cluster.guildReloadElsewhere(id));
     }
 
     void poll(WorldContext world, MonoTime now)
@@ -197,8 +197,8 @@ unittest
     auto second = newCreationContext(db, (ref WorldConfig c) { c.cluster.nodeId = 2; });
     first.nodeId = 1;
     second.nodeId = 2;
-    first.regionOwnerAround = (uint, Position, float) => first.nodeId;
-    second.regionOwnerAround = (uint, Position, float) => second.nodeId;
+    first.cluster.regionOwnerAround = (uint, Position, float) => first.nodeId;
+    second.cluster.regionOwnerAround = (uint, Position, float) => second.nodeId;
     const position = Position(-8949.95f, -132.49f, 83.53f);
     auto leader = loggedIn(first, db, 7, "Anduin", position);
     auto officer = loggedIn(second, db, 8, "Jaina", position);
@@ -211,7 +211,7 @@ unittest
     }
 
     ulong published;
-    first.guildReloadElsewhere = (uint id) {
+    first.cluster.guildReloadElsewhere = (uint id) {
         assert(id == record.id);
         published = db.guildRevision();
     };

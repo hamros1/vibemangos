@@ -567,7 +567,7 @@ unittest
     there.data.creatureScriptNames[creatureInnkeeper] = "npc_signal_counter";
     ScriptSignal[] sent;
     ushort sentTo;
-    here.signalElsewhere = (ushort node, const ref ScriptSignal m) { sentTo = node; sent ~= m; };
+    here.cluster.signalElsewhere = (ushort node, const ref ScriptSignal m) { sentTo = node; sent ~= m; };
 
     const at = Position(-8949.95f, -132.49f, 83.53f);
     CreatureSpawn spawn = {guid: 90040, entry: creatureInnkeeper, map: mapEasternKingdoms, x: at.x, y: at.y, z: at.z};
@@ -700,7 +700,7 @@ unittest
     human.player.values.set!UNIT_FIELD_HEALTH(7u);
     human.addAura(makeAura(pvpOwner.data.spells.spell(agonyId), guid, 20, duration, false, [7, 0, 0]));
     KillShare[] shares;
-    source.killShareElsewhere = (ushort node, const ref KillShare share) {
+    source.cluster.killShareElsewhere = (ushort node, const ref KillShare share) {
         assert(node == 2 && share.target == guid);
         shares ~= share;
         ByteWriter payload;
@@ -709,7 +709,7 @@ unittest
         destination.killShareArrived(decoded);
     };
     pvpOwner.presence(1, true, [PresenceEntry(guid: guid, level: 20)], null);
-    pvpOwner.killShareElsewhere = (ushort node, const ref KillShare share) {
+    pvpOwner.cluster.killShareElsewhere = (ushort node, const ref KillShare share) {
         assert(node == 1 && !share.forwarded);
         source.killShareArrived(share);
     };
@@ -791,7 +791,7 @@ unittest
     drained.receiveAura(makeAura(source.data.spells.spell(leechLife), guid, 20, period, false, [20, 0, 0]), map, isNew);
     drained.receiveAura(makeAura(source.data.spells.spell(leechMana), guid, 20, period, false, [12, 0, 0]), map, isNew);
     PeriodicResult[] ticks;
-    source.sendPeriodicResult = (ushort node, const ref PeriodicResult tick) {
+    source.cluster.sendPeriodicResult = (ushort node, const ref PeriodicResult tick) {
         assert(node == 2);
         ticks ~= cast(PeriodicResult) tick;
     };
@@ -853,7 +853,7 @@ unittest
     drained.receiveAura(victimProc, map, isNew);
     drained.ai.bind(map);
     const casterCell = cellKeyAt(moved.player.position.x, moved.player.position.y);
-    destination.sendAreaDamage = (ushort node, const ref AreaDamage hit) {
+    destination.cluster.sendAreaDamage = (ushort node, const ref AreaDamage hit) {
         assert(node == 1 && hit.channelled && hit.target == drained.guid);
         map.replicaCreated(2, casterCell, guid, encodePlayerState(moved.player, 0));
         source.remoteSpells.areaDamageArrived(2, hit);

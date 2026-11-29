@@ -699,7 +699,7 @@ unittest
     casterNode.presence(2, true, [PresenceEntry(guid: 8, name: "Jaina")], null);
 
     PartySummon sent;
-    casterNode.sendPartySummon = (ushort peer, const ref PartySummon offer) {
+    casterNode.cluster.sendPartySummon = (ushort peer, const ref PartySummon offer) {
         assert(peer == 2 && offer.summoner == 7 && offer.target == 8);
         sent = offer;
         calledNode.groupRelay.routePartySummon(offer, 1);

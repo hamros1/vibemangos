@@ -381,12 +381,12 @@ private final class Member : ChannelMember
     {
         if (auto local = context.onlinePlayer(guid_))
             return local.deliver(opcode, body_);
-        if (context.deliverRemote is null)
+        if (context.cluster.deliverRemote is null)
             return;
         if (auto remote = context.remotePlayer(guid_))
             node = remote.node; // presence follows it between nodes
         if (node != context.nodeId)
-            context.deliverRemote(node, guid_, cast(ushort) opcode, body_);
+            context.cluster.deliverRemote(node, guid_, cast(ushort) opcode, body_);
     }
 
     void deliver(const imported!"dmangos.protocol.packet".Packet packet) { deliver(packet.opcode, packet.body_); }
@@ -408,7 +408,7 @@ unittest
     context.nodeId = 1;
     struct Sent { ushort node; ulong guid; ushort opcode; ubyte code; }
     Sent[] sent;
-    context.deliverRemote = (ushort node, ulong guid, ushort opcode, const(ubyte)[] body_) {
+    context.cluster.deliverRemote = (ushort node, ulong guid, ushort opcode, const(ubyte)[] body_) {
         sent ~= Sent(node, guid, opcode, body_[0]);
     };
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(0, 0, 0));
@@ -463,8 +463,8 @@ unittest
     auto previous = newCreationContext(db, &clustered), replacement = newCreationContext(db, &clustered);
     previous.nodeId = 1;
     replacement.nodeId = 2;
-    previous.regionOwnerAround = (uint, Position, float) => ushort(1);
-    replacement.regionOwnerAround = (uint, Position, float) => ushort(2);
+    previous.cluster.regionOwnerAround = (uint, Position, float) => ushort(1);
+    replacement.cluster.regionOwnerAround = (uint, Position, float) => ushort(2);
     assert(previous.services.start(ServiceKind.channels));
     auto service = previous.channelService;
     auto disconnected = ChannelCommand(7, "Anduin", 1, false, 0, ChannelOp.join, "Club", "", 0);
@@ -515,11 +515,11 @@ unittest
     b.services.sendCall = (ushort node, const ref ServiceCall c) { a.services.receiveCall(2, c); return true; };
     a.services.sendReply = (ushort node, const ref ServiceReply r) { b.services.receiveReply(1, r); return true; };
     // What node 2's channels tell node 1's players goes there (`DeliverTo`).
-    b.deliverRemote = (ushort node, ulong guid, ushort opcode, const(ubyte)[] body_) {
+    b.cluster.deliverRemote = (ushort node, ulong guid, ushort opcode, const(ubyte)[] body_) {
         if (auto who = a.onlinePlayer(guid))
             who.deliver(cast(Opcode) opcode, body_);
     };
-    a.deliverRemote = (ushort node, ulong guid, ushort opcode, const(ubyte)[] body_) {
+    a.cluster.deliverRemote = (ushort node, ulong guid, ushort opcode, const(ubyte)[] body_) {
         assert(node == 2);
         if (auto who = b.onlinePlayer(guid))
             who.deliver(cast(Opcode) opcode, body_);

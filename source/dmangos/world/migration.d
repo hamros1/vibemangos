@@ -384,7 +384,7 @@ final class MigrantKeeper
             if (loot.rule != LootRule.notGroup || loot.checkpoint !is null)
                 bindLootDelivery(world, destination, loot,
                     loot.rule == LootRule.groupLoot || loot.rule == LootRule.needBeforeGreed, loot.rule == LootRule.masterLoot);
-            loot.resumeQuestLootChecks(destination.id, world.sendQuestLootCheck);
+            loot.resumeQuestLootChecks(destination.id, world.cluster.sendQuestLootCheck);
         }
     }
 }

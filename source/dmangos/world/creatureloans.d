@@ -36,7 +36,7 @@ final class CreatureLoans
 
     package bool creatureOnLoan(uint spawn)
     {
-        return world.creatureLease !is null && world.creatureLease(spawn).creature.spawn != 0;
+        return world.cluster.creatureLease !is null && world.cluster.creatureLease(spawn).creature.spawn != 0;
     }
 
     package const(CreatureSpawn)* loanSpawn(uint spawn, uint mapId)
@@ -60,7 +60,7 @@ final class CreatureLoans
         {
             const spawn = counterOf(replica.guid);
             // Event spawns can disappear or change their template and GUID during the loan.
-            if (world.creatureLease(spawn).creature.spawn || replica.owner == env.node
+            if (world.cluster.creatureLease(spawn).creature.spawn || replica.owner == env.node
                 || spawn in env.worldData.creatureGameEvents || spawn in env.worldData.eventCreatures)
                 continue;
             const values = &replica.fields();
@@ -73,7 +73,7 @@ final class CreatureLoans
                 continue;
             const row = loanSpawn(spawn, map_.id);
             if (row !is null && loanGuid(row) == replica.guid)
-                world.sendCreatureLoan(CreatureLoan(CreatureLoan.Action.lend, spawn, map_.id, cellKeyAt(row.x, row.y),
+                world.cluster.sendCreatureLoan(CreatureLoan(CreatureLoan.Action.lend, spawn, map_.id, cellKeyAt(row.x, row.y),
                     caller.guid, enemy.combatGuid));
         }
     }
@@ -151,7 +151,7 @@ final class CreatureLoans
                 if (world.deadCreatures.canCheckpointCorpse(corpse) && (corpse.loot !is null || corpse.skinnable))
                     env.worldDatabase.saveInstanceCorpse(world.deadCreatures.checkpointCorpse(corpse), 0);
         }
-        else if (r.creature.returning && world.ownsCell(spawn.map, cellKey(r.rect.x0, r.rect.y0))
+        else if (r.creature.returning && world.cluster.ownsCell(spawn.map, cellKey(r.rect.x0, r.rect.y0))
             && map_.creatureAt(guid) is null)
         {
             // The borrower sent nothing back: it crashed (no state at all), or it lost the creature without a clean
@@ -218,7 +218,7 @@ final class CreatureLoans
         if (auto map_ = world.existingMap(spawn.map))
         {
             const guid = loanGuid(spawn);
-            if (!world.creatureLease(spawn.guid).creature.spawn && local.creature.returning && world.canWrite())
+            if (!world.cluster.creatureLease(spawn.guid).creature.spawn && local.creature.returning && world.canWrite())
                 map_.giveCreatureHome(guid, cellKey(r.rect.x0, r.rect.y0));
             else
             {
@@ -238,24 +238,24 @@ final class CreatureLoans
         nextCreatureLoanCheck = now + 1.seconds;
         foreach (ref local; localCreatureLoans)
         {
-            const r = world.creatureLease(local.creature.spawn);
+            const r = world.cluster.creatureLease(local.creature.spawn);
             if (r.owner != env.node || r.state != RegionState.granted || r.epoch != local.epoch)
                 continue;
             const spawn = loanSpawn(r.creature.spawn, r.creature.homeMap);
             auto map_ = world.existingMap(r.creature.homeMap);
             auto creature = map_ is null || spawn is null ? null : map_.creatureAt(loanGuid(spawn));
-            if (r.creature.returning && world.ownsCell(r.creature.homeMap, cellKey(r.rect.x0, r.rect.y0)))
+            if (r.creature.returning && world.cluster.ownsCell(r.creature.homeMap, cellKey(r.rect.x0, r.rect.y0)))
             {
                 // Load the other spawns while this creature's reservation still suppresses its row.
                 if (map_ !is null)
                     map_.loadCell(cellKey(r.rect.x0, r.rect.y0));
                 local.creature.returning = true;
-                world.sendCreatureLoan(CreatureLoan(CreatureLoan.Action.retire, r.creature.spawn, epoch: r.epoch));
+                world.cluster.sendCreatureLoan(CreatureLoan(CreatureLoan.Action.retire, r.creature.spawn, epoch: r.epoch));
             }
             // A defeated helper's corpse stays available to loot on the fight's node.
             else if (creature is null || (creature.alive && (creature.ai is null
                 || (!creature.ai.inCombat && !creature.ai.evading))))
-                world.sendCreatureLoan(CreatureLoan(CreatureLoan.Action.returnHome, r.creature.spawn, epoch: r.epoch));
+                world.cluster.sendCreatureLoan(CreatureLoan(CreatureLoan.Action.returnHome, r.creature.spawn, epoch: r.epoch));
         }
     }
 }
