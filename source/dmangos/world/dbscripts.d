@@ -2236,7 +2236,8 @@ mixin template DbScriptRunner()
         import dmangos.world.creature : TempSpawnType;
 
         const lifetime = payload.duration ? TempSpawnType.timedOutOfCombatOrDead : TempSpawnType.dead;
-        auto creature = prepareCreatureSummon(map, payload.entry, payload.at, lifetime, payload.duration, payload.source);
+        auto creature = summons.prepareCreatureSummon(map, payload.entry, payload.at, lifetime, payload.duration,
+            payload.source);
         return ScriptCreatureSpawn(creature, payload.relay, payload.target);
     }
 
@@ -2262,7 +2263,7 @@ mixin template DbScriptRunner()
     {
         if (summon.checkpoint.actor)
             recovery.outdoorQuestActors[summon.creature.guid] = summon.checkpoint;
-        publishCreatureSummon(map, summon.creature);
+        summons.publishCreatureSummon(map, summon.creature);
         if (!summon.checkpoint.actor)
             recovery.checkpointOutdoorCreature(summon.creature, true);
         if (summon.relayRun !is null)
@@ -2413,7 +2414,7 @@ mixin template DbScriptRunner()
         case ScriptCommand.tempSpawnCreature:
         {
             auto at = Position(step.x, step.y, step.z, step.o);
-            if (source.exists && resolveCreatureSummonPosition(map, source.guid, at))
+            if (source.exists && summons.resolveCreatureSummonPosition(map, source.guid, at))
                 placeScriptCreature(map, step, at, source.guid, target.guid, type, 0, false, planned);
             break;
         }
