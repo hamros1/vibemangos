@@ -1480,7 +1480,7 @@ private:
     @Handles(Opcode.CMSG_GMTICKET_SYSTEMSTATUS, WorldState.inWorld)
     void handleTicketSystemStatus()
     {
-        ticketResult(Opcode.SMSG_GMTICKET_SYSTEMSTATUS, context.gmTicketsOn ? 1 : 0);
+        ticketResult(Opcode.SMSG_GMTICKET_SYSTEMSTATUS, tickets.on ? 1 : 0);
     }
 
     /// Whether the client's settings of `type` are the character's (else the account's): types 1, 3, 5, 6, 7.

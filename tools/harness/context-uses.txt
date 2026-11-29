@@ -7,7 +7,7 @@ world/bgqueue.d 9
 world/caster.d 1
 world/channelhandlers.d 1
 world/channelservice.d 11
-world/character.d 27
+world/character.d 28
 world/charscreen.d 16
 world/classspells.d 2
 world/clusterbridge.d 79
@@ -30,14 +30,13 @@ world/gmguild.d 1
 world/gmhelp.d 6
 world/gminstance.d 26
 world/gmtargets.d 2
-world/gmticket.d 14
 world/gmworld.d 8
 world/grouphandlers.d 7
 world/groupservice.d 5
 world/guildhandlers.d 18
 world/honorweek.d 6
 world/instancescripting.d 15
-world/inworld.d 18
+world/inworld.d 17
 world/itemhandlers.d 1
 world/loothandlers.d 4
 world/main.d 111
