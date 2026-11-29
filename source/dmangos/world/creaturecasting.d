@@ -2174,9 +2174,7 @@ mixin template CreatureCasting()
     /// ditto
     void scriptSound(uint sound)
     {
-        ByteWriter w;
-        w.put(sound);
-        world_.sendToObservers(me.guid, Opcode.SMSG_PLAY_SOUND, w.data);
+        world_.sendToObservers(me.guid, imported!"dmangos.protocol.worldstate".playSound(sound));
     }
 
     /// ditto: on itself or another creature here.

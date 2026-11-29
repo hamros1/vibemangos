@@ -1234,7 +1234,7 @@ mixin template WorldPvpHandlers()
             was[s[0]] = s[1];
         foreach (s; now)
             if (was.get(s[0], uint.max) != s[1])
-                deliver(Opcode.SMSG_UPDATE_WORLD_STATE, packetBody(ServerUpdateWorldState(s[0], s[1])));
+                deliver(imported!"dmangos.protocol.worldstate".updateWorldState(s[0], s[1]));
     }
 
     /// Echoes of Lordaeron and Cenarion Favor as the state and the player's zone say: the rank it should have on (if

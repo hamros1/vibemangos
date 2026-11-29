@@ -269,7 +269,7 @@ final class GroupService
                 return;
             const leader = group.leader;
             groups.uninvite(c.guid);
-            directory.deliverTo(leader, Opcode.SMSG_GROUP_DECLINE, packetBody(ServerGroupDecline(c.name)));
+            directory.deliverTo(leader, imported!"dmangos.protocol.packet".packet(ServerGroupDecline(c.name)));
             return;
         case GroupOp.uninviteGuid:
             if (c.target != c.guid)
@@ -656,7 +656,7 @@ private:
                     return group.removeAllInvites();
             }
             checkpoint(true);
-            directory.deliverTo(recipient, Opcode.SMSG_GROUP_INVITE, packetBody(ServerGroupInvite(c.name)));
+            directory.deliverTo(recipient, imported!"dmangos.protocol.packet".packet(ServerGroupInvite(c.name)));
             result(c, PARTY_OP_INVITE, name, ERR_PARTY_RESULT_OK);
         }
     }

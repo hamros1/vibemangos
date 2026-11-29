@@ -147,9 +147,7 @@ ActionResult playSound(Map world, EntityRef player, uint sound)
     auto unit = world.unit(player.guid);
     if (unit.kind != UnitKind.player)
         return ActionResult.notHere;
-    ByteWriter w;
-    w.put(sound);
-    unit.tell(Opcode.SMSG_PLAY_SOUND, w.data);
+    unit.tell(imported!"dmangos.protocol.worldstate".playSound(sound));
     return ActionResult.ok;
 }
 

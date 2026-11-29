@@ -855,7 +855,7 @@ private:
         const pushed = ServerItemPushResult(player.guid, 0, 0, 1, item.bagSlot, item.count == count ? item.slot
             : uint.max, item.entry, 0, cast(int) item.values[ITEM_FIELD_RANDOM_PROPERTIES_ID], count);
         if (auto group = groups.of(player.guid))
-            group.broadcast(Opcode.SMSG_ITEM_PUSH_RESULT, packetBody(pushed));
+            group.broadcast(imported!"dmangos.protocol.packet".packet(pushed));
         else
             send(pushed);
         flushInventory(false, checkpoint is null ? imported!"dmangos.world.database".InstanceChestRecord.init

@@ -737,7 +737,7 @@ bool handleGlobalPlaySoundCommand(Character gm, uint sound)
 {
     if (sound == 0)
         return false;
-    gm.toEveryone(Opcode.SMSG_PLAY_SOUND, packetBody(ServerPlaySound(sound)));
+    gm.toEveryone(imported!"dmangos.protocol.worldstate".playSound(sound));
     gm.blueSystemMessage(format!"Broadcasted sound %u to server."(sound));
     gm.gmLog(format!"used play all command soundid %u"(sound));
     return true;

@@ -1135,9 +1135,7 @@ final class Battleground
         if (const text = id in env.worldData.serverStrings)
             if (auto who = onlinePlayerOf(guid))
             {
-                ByteWriter w;
-                w.putCString(*text);
-                who.deliver(Opcode.SMSG_NOTIFICATION, w.data);
+                who.deliver(imported!"dmangos.protocol.worldstate".notification(*text));
             }
     }
 
@@ -1395,10 +1393,7 @@ final class Battleground
         checkpointDirty = true;
         if (status == BattlegroundStatus.none)
             return;
-        ByteWriter w;
-        w.put(id);
-        w.put(value);
-        toAll(Opcode.SMSG_UPDATE_WORLD_STATE, w.data);
+        toAll(imported!"dmangos.protocol.worldstate".updateWorldState(id, value));
     }
 
     // --- messages ---
@@ -1438,12 +1433,11 @@ final class Battleground
     /// Plays a sound to everyone in it, or to one team (`team` 0, 1; -1 all).
     void playSound(uint sound, int team = -1)
     {
-        ByteWriter w;
-        w.put(sound);
+        const played = imported!"dmangos.protocol.worldstate".playSound(sound);
         if (team < 0)
-            toAll(Opcode.SMSG_PLAY_SOUND, w.data);
+            toAll(played);
         else
-            toTeam(cast(ubyte) team, Opcode.SMSG_PLAY_SOUND, w.data);
+            toTeam(cast(ubyte) team, played);
     }
 
     /// A packet to every player in it (not those logged out).
@@ -2829,33 +2823,23 @@ mixin template BattlegroundHandlers()
     /// server-wide ones (the war effort's, in the capitals; world PvP's, in the Eastern Plaguelands and Silithus).
     package void sendInitWorldStates(uint zone)
     {
-        ByteWriter w;
-        w.put(player.data.map);
-        w.put(zone);
+        import dmangos.protocol.worldstate : initWorldStates;
+
         auto copy = currentBattleground();
         if (copy is null)
         {
             auto states = context.warEffortHere.warEffortWorldStates(zone) ~ worldPvpStates(zone);
             if (invasionHere.invasion.running) states ~= invasionHere.invasion.worldStates();
-            w.put(cast(ushort) states.length);
-            foreach (s; states)
-            {
-                w.put(s[0]);
-                w.put(s[1]);
-            }
-            return deliver(Opcode.SMSG_INIT_WORLD_STATES, w.data);
+            return deliver(initWorldStates(player.data.map, zone, states));
         }
         import std.algorithm.sorting : sort;
 
         auto ids = copy.worldStates.keys;
         ids.sort();
-        w.put(cast(ushort) ids.length);
+        uint[2][] states;
         foreach (id; ids)
-        {
-            w.put(id);
-            w.put(copy.worldStates[id]);
-        }
-        deliver(Opcode.SMSG_INIT_WORLD_STATES, w.data);
+            states ~= [id, cast(uint) copy.worldStates[id]];
+        deliver(initWorldStates(player.data.map, zone, states));
     }
 
     /**

@@ -231,6 +231,11 @@ interface GroupDirectory
 
     /// Sends a packet to a player online on any node; false if it is not online.
     bool deliverTo(ulong guid, Opcode opcode, const(ubyte)[] body_);
+    /// ditto: a packet of `dmangos.protocol`.
+    final bool deliverTo(ulong guid, const imported!"dmangos.protocol.packet".Packet packet)
+    {
+        return deliverTo(guid, packet.opcode, packet.body_);
+    }
 
     /// The status flags of a player on any node; `MemberStatus.offline` if not online.
     ubyte statusOf(ulong guid);
