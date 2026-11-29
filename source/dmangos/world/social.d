@@ -103,7 +103,7 @@ final class Contacts
 
         social = null;
         foreach (row; me.env.worldDatabase.loadSocial(me.player.data.guid))
-            social[me.context.playerGuid(row.other)] |= row.flags; // rows of older servers may split them
+            social[me.ids.playerGuid(row.other)] |= row.flags; // rows of older servers may split them
     }
 
     /// Whether this player ignores `guid` (see also `OnlinePlayer.ignores`).
@@ -199,7 +199,7 @@ final class Contacts
         const low = name.length ? me.env.worldDatabase.characterGuid(name) : 0;
         if (low == 0)
             return me.deliver(Opcode.SMSG_FRIEND_STATUS, friendStatusPacket(FriendsResult.notFound, 0));
-        const guid = me.context.playerGuid(low);
+        const guid = me.ids.playerGuid(low);
         if (guid == me.player.guid)
             return me.deliver(Opcode.SMSG_FRIEND_STATUS, friendStatusPacket(FriendsResult.self, guid));
         if (befriends(guid))
@@ -236,7 +236,7 @@ final class Contacts
         const low = name.length ? me.env.worldDatabase.characterGuid(name) : 0;
         if (low == 0)
             return me.deliver(Opcode.SMSG_FRIEND_STATUS, friendStatusPacket(FriendsResult.ignoreNotFound, 0));
-        const guid = me.context.playerGuid(low);
+        const guid = me.ids.playerGuid(low);
         if (guid == me.player.guid)
             return me.deliver(Opcode.SMSG_FRIEND_STATUS, friendStatusPacket(FriendsResult.ignoreSelf, guid));
         if (ignores(guid))

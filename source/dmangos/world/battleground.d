@@ -2657,7 +2657,7 @@ mixin template BattlegroundHandlers()
                 item.bind();
                 payment.mailedItem = item.record;
                 auto mail = &payment.mail;
-                mail.id = context.nextMailId();
+                mail.id = ids.nextMailId();
                 mail.stationery = 61;
                 mail.sender = mail.receiver = player.data.guid;
                 mail.subject = "Battleground rewards";

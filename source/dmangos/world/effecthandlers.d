@@ -740,7 +740,7 @@ mixin template EffectHandlers()
             at.x += r * cos(at.orientation);
             at.y += r * sin(at.orientation);
         }
-        GameObjectSpawn spawn = {guid: context.nextTemporaryCounter(), entry: entry, map: map.id, x: at.x, y: at.y,
+        GameObjectSpawn spawn = {guid: ids.nextTemporaryCounter(), entry: entry, map: map.id, x: at.x, y: at.y,
             z: at.z, orientation: at.orientation, respawnSeconds: -1};
         spawn.rotation = [0, 0, sin(at.orientation / 2), cos(at.orientation / 2)];
         auto go = new GameObject(spawn, t);

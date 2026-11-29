@@ -178,7 +178,7 @@ final class Rituals
             return;
         closeRitualPortal();
         const at = me.player.position;
-        GameObjectSpawn spawn = {guid: me.context.nextTemporaryCounter(), entry: entry, map: me.map.id, x: at.x, y: at.y,
+        GameObjectSpawn spawn = {guid: me.ids.nextTemporaryCounter(), entry: entry, map: me.map.id, x: at.x, y: at.y,
             z: at.z, orientation: at.orientation, respawnSeconds: -1};
         spawn.rotation = [0, 0, sin(at.orientation / 2), cos(at.orientation / 2)];
         auto go = new GameObject(spawn, t);
@@ -408,7 +408,7 @@ final class Rituals
         const at = me.player.position;
         const area = me.player.area ? me.player.area : me.player.data.zone;
         const deadline = me.env.unixTime + (action == PartySummon.Action.invite ? summonAcceptSeconds : 5);
-        const offer = PartySummon(me.context.nextGameplaySequence(), me.player.guid, target, group.id,
+        const offer = PartySummon(me.ids.nextGameplaySequence(), me.player.guid, target, group.id,
             me.map.id, me.map.instanceId, area, at.x, at.y, at.z, deadline, action: action, portal: portal);
         me.groupRelay.routePartySummon(offer);
     }

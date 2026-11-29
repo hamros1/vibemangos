@@ -191,7 +191,7 @@ mixin template GuildHandlers()
             w.put(r.rights);
         foreach (ref m; g.members)
         {
-            const guid = context.playerGuid(m.guid);
+            const guid = ids.playerGuid(m.guid);
             w.put(guid);
             ubyte level = m.level, classId = m.classId;
             uint zone = m.zone;
@@ -364,7 +364,7 @@ mixin template GuildHandlers()
         w.put(cast(ubyte) signers.length);
         foreach (s; signers)
         {
-            w.put(context.playerGuid(s));
+            w.put(ids.playerGuid(s));
             w.put(uint(0));
         }
         return w.data;
@@ -379,7 +379,7 @@ mixin template GuildHandlers()
         if (p.isNull)
             return;
         deliver(Opcode.SMSG_PETITION_SHOW_SIGNATURES, signaturesPacket(request.guid,
-            context.playerGuid(p.get.owner), p.get.signers));
+            ids.playerGuid(p.get.owner), p.get.signers));
     }
 
     /// What a charter says.
@@ -395,7 +395,7 @@ mixin template GuildHandlers()
             return;
         ByteWriter w;
         w.put(lowGuid(charter));
-        w.put(context.playerGuid(p.get.owner));
+        w.put(ids.playerGuid(p.get.owner));
         w.putCString(p.get.name);
         w.put(ubyte(0));
         w.put(uint(1));
@@ -419,7 +419,7 @@ mixin template GuildHandlers()
         const p = env.worldDatabase.loadPetition(lowGuid(charter));
         if (p.isNull)
             return;
-        const owner = context.playerGuid(p.get.owner);
+        const owner = ids.playerGuid(p.get.owner);
         if (owner == player.guid)
             return;
         const ownerInfo = env.worldDatabase.nameInfo(p.get.owner);
@@ -455,7 +455,7 @@ mixin template GuildHandlers()
             return;
         ByteWriter w;
         w.put(player.guid);
-        if (auto owner = players.onlinePlayer(context.playerGuid(p.get.owner)))
+        if (auto owner = players.onlinePlayer(ids.playerGuid(p.get.owner)))
             owner.deliver(Opcode.MSG_PETITION_DECLINE, w.data);
     }
 
@@ -547,7 +547,7 @@ mixin template GuildHandlers()
             return guildResult(GuildCommand.invite, realName, GuildError.alreadyInGuildS);
         if (!g.hasRight(ownRank(), GuildRight.invite))
             return guildResult(GuildCommand.invite, "", GuildError.permissions);
-        const guid = context.playerGuid(low);
+        const guid = ids.playerGuid(low);
         const inviter = player.guid, inviterName = player.data.name;
         if (auto here = players.onlinePlayer(guid))
         {

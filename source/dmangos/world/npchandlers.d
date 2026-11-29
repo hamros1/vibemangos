@@ -841,7 +841,7 @@ private:
             currentSkills ~= NewSkill(skill[0], skill[1], skill[2]);
         KnownAbilities loaded;
         auto builder = new CharacterBuilder(env.worldData, env.clientData, context.creationSettings,
-            &context.nextItemGuid);
+            &ids.nextItemGuid);
         if (!builder.loadAbilities(player.data.race, player.data.classId, player.data.level, security,
             currentSkills, player.data.spells, loaded))
             return;
