@@ -234,10 +234,10 @@ final class ObjectScripts
 
         void hostCustomAnim()
         {
-            import dmangos.world.gameobject : gameObjectAnimation;
+            import dmangos.protocol.gameobject : gameObjectAnimation;
             import dmangos.world.opcodes : Opcode;
 
-            map.sendToObservers(go.guid, Opcode.SMSG_GAMEOBJECT_CUSTOM_ANIM, gameObjectAnimation(go.guid, 0));
+            map.sendToObservers(go.guid, gameObjectAnimation(go.guid, 0));
         }
 
         void hostPlaySound(uint sound, bool music)

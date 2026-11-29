@@ -281,3 +281,83 @@ struct ServerSupercededSpell
     ushort oldSpell;
     ushort newSpell;
 }
+
+/// A spell and how long it is locked out, for `spellCooldown`.
+struct SpellLockout
+{
+    uint spell;
+    uint ms;
+}
+
+/// `SMSG_SPELL_COOLDOWN`: player `guid`'s spells locked out (a school's lockout, an interrupt's).
+Packet spellCooldown(ulong guid, const(SpellLockout)[] spells)
+{
+    ByteWriter w;
+    w.put(guid);
+    foreach (s; spells)
+    {
+        w.put(s.spell);
+        w.put(s.ms);
+    }
+    return Packet(Opcode.SMSG_SPELL_COOLDOWN, w.data);
+}
+
+/// `SMSG_CANCEL_AUTO_REPEAT`: the auto-repeated spell (Auto Shot, a wand) stops.
+Packet cancelAutoRepeat()
+{
+    return Packet(Opcode.SMSG_CANCEL_AUTO_REPEAT, null);
+}
+
+/// `SMSG_SPELL_DELAYED`: player `guid`'s cast is pushed back by `ms`.
+Packet spellDelayed(ulong guid, uint ms)
+{
+    ByteWriter w;
+    w.put(guid);
+    w.put(ms);
+    return Packet(Opcode.SMSG_SPELL_DELAYED, w.data);
+}
+
+/// `MSG_CHANNEL_START`: the player channels `spell` for `ms`.
+Packet channelStart(uint spell, uint ms)
+{
+    ByteWriter w;
+    w.put(spell);
+    w.put(ms);
+    return Packet(Opcode.MSG_CHANNEL_START, w.data);
+}
+
+/// `MSG_CHANNEL_UPDATE`: `ms` of the channel are left (0: it ended).
+Packet channelUpdate(uint ms)
+{
+    ByteWriter w;
+    w.put(ms);
+    return Packet(Opcode.MSG_CHANNEL_UPDATE, w.data);
+}
+
+/// `SMSG_SPELLINSTAKILLLOG`: `spell` killed `target` outright.
+Packet instakillLog(ulong target, uint spell)
+{
+    ByteWriter w;
+    w.put(target);
+    w.put(spell);
+    return Packet(Opcode.SMSG_SPELLINSTAKILLLOG, w.data);
+}
+
+/// `SMSG_CLEAR_COOLDOWN`: player `guid`'s cooldown of `spell` is over; `SMSG_COOLDOWN_EVENT`: it starts now (a
+/// cooldown that waits for an event: a stealth's, a combat's end).
+Packet clearCooldown(uint spell, ulong guid)
+{
+    ByteWriter w;
+    w.put(spell);
+    w.put(guid);
+    return Packet(Opcode.SMSG_CLEAR_COOLDOWN, w.data);
+}
+
+/// ditto
+Packet cooldownEvent(uint spell, ulong guid)
+{
+    ByteWriter w;
+    w.put(spell);
+    w.put(guid);
+    return Packet(Opcode.SMSG_COOLDOWN_EVENT, w.data);
+}
