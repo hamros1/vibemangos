@@ -25,7 +25,8 @@ source/dmangos/protocol/    the client protocol (docs/PROTOCOL.md): packet.d (`P
                               (`SMSG_MESSAGECHAT`), spell.d (casts and the spell combat log),
                               combat.d (melee and the rest of the combat log), loot.d, quest.d, and the
                               packet structs by group (session.d, charscreen.d, login.d, inworld.d, players.d,
-                              teleport.d, group.d, channel.d, gm.d, framing.d, npc.d, item.d, experience.d)
+                              teleport.d, group.d, channel.d, gm.d, framing.d, npc.d, item.d, experience.d); grunt.d,
+                              the login server's protocol (opcodes, result codes, every packet as a struct)
 source/dmangos/script/      the scripting framework (docs/SCRIPTING.md): api.d (handles, events, contexts,
                               host interfaces), registry.d (UDAs, compile-time discovery, generated dispatch,
                               pools), schedule.d (timers as data), state.d (state saved by reflection),
@@ -34,7 +35,6 @@ source/dmangos/scripts/     the gameplay scripts, one module per dungeon or area
                               stormwind.d, ungoro.d, shadowfang.d, wailingcaverns.d) and spells.d
 source/dmangos/auth/        the login server
   main.d                      entry point: run the server, administer accounts
-  protocol.d                  opcodes, result codes, every packet as a struct
   session.d                   per-client protocol state machine (sans-I/O)
   accounts.d                  accounts; the s/v/sessionkey encoding of the account table; decoy credentials
   database.d                  LoginDatabase interface and an in-memory implementation for tests

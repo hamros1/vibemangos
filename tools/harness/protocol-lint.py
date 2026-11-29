@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The packet ratchet (docs/PROTOCOL.md, "The packet rule").
 
-Counts, in each world and script module outside its unittest blocks, what it does that belongs to the protocol
+Counts, in each world, script and login-server module outside its unittest blocks, what it does that belongs to the protocol
 package (`dmangos.protocol`): the server opcodes it names (`Opcode.SMSG_*`, `Opcode.MSG_*`) and its packet writers
 (`ByteWriter`). tools/harness/protocol-uses.txt records each module's count. A module with more than recorded fails;
 one with fewer is reported, to lower its line (or drop it at 0). `--write` records the counts as they are. When every
@@ -38,7 +38,7 @@ def body(text):
 
 def counts():
     found = {}
-    for part in ('world', 'scripts', 'script'):
+    for part in ('world', 'scripts', 'script', 'auth'):
         for path in sorted(glob.glob(os.path.join(SOURCE, part, '*.d'))):
             name = os.path.relpath(path, SOURCE)
             base = os.path.basename(path)

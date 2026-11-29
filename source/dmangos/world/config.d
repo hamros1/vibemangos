@@ -278,7 +278,7 @@ struct WorldConfig
     /// Throws if the settings would not work at run time.
     void validate() const
     {
-        import dmangos.auth.protocol : versionName;
+        import dmangos.protocol.grunt : versionName;
 
         enforce(!battlegroup.length || battlegroupNode > 0, "battlegroup_node must be positive");
         enforce(!battlegroup.length || realmId <= ushort.max, "battlegroup realm_id exceeds 65535");
