@@ -500,7 +500,10 @@ private final class NpcSweeper
                     AuraType.periodicManaLeech, AuraType.powerBurnMana) && s.miscValue[i] == 0);
         const level = clamp(t.maxLevel, 1, 60);
         // (A spell of no range at an enemy, Black Arrow, reaches as far as the two combat reaches: in melee, a yard.)
-        const distance = r[1] == 0 ? 1.0f : r[1] <= 5 ? 2.0f : max(2.0f, min(r[0] + (pullsPlayer ? 20 : 3), r[1] - 1));
+        // A spell with a minimum: a yard past its maximum, which the player's reach (1.5) keeps in range, and as far as
+        // can be from the minimum (both ends are measured between the units' edges, the caster's reach unknown here).
+        const distance = r[1] == 0 ? 1.0f : r[1] <= 5 ? 2.0f : r[0] > 0 && !pullsPlayer ? r[1] + 1
+            : max(2.0f, min(r[0] + (pullsPlayer ? 20 : 3), r[1] - 1));
         const facing = moves ? PI / 4 : 0;
         auto heroAt = spot;
         heroAt.x += distance * cos(facing);
