@@ -127,102 +127,6 @@ ubyte memberStatus(const OnlinePlayer member)
     return flags;
 }
 
-/**
- * The `SMSG_PARTY_MEMBER_STATS` body for the
- * fields in `mask`. Players have no pets or auras yet, so those parts are empty.
- */
-ubyte[] partyMemberStats(const Player player, uint mask, ubyte status)
-{
-    if (mask & GroupUpdate.powerType)
-        mask |= GroupUpdate.currentPower | GroupUpdate.maxPower;
-    if (mask & GroupUpdate.petPowerType)
-        mask |= GroupUpdate.petCurrentPower | GroupUpdate.petMaxPower;
-
-    ByteWriter w;
-    w.putPackedGuid(player.guid);
-    w.put(mask);
-    const power = player.powerType;
-    if (mask & GroupUpdate.status)
-        w.put(status);
-    if (mask & GroupUpdate.currentHealth)
-        w.put(cast(ushort) player.values.get!UNIT_FIELD_HEALTH);
-    if (mask & GroupUpdate.maxHealth)
-        w.put(cast(ushort) player.values.get!UNIT_FIELD_MAXHEALTH);
-    if (mask & GroupUpdate.powerType)
-        w.put(cast(ubyte) power);
-    if (mask & GroupUpdate.currentPower)
-        w.put(cast(ushort) player.values.get!UNIT_FIELD_POWER1(power));
-    if (mask & GroupUpdate.maxPower)
-        w.put(cast(ushort) player.values.get!UNIT_FIELD_MAXPOWER1(power));
-    if (mask & GroupUpdate.level)
-        w.put(cast(ushort) player.values.get!UNIT_FIELD_LEVEL);
-    if (mask & GroupUpdate.zone)
-        w.put(cast(ushort) player.data.zone);
-    if (mask & GroupUpdate.position)
-    {
-        w.put(cast(short) player.position.x);
-        w.put(cast(short) player.position.y);
-    }
-    if (mask & GroupUpdate.auras)
-        w.put(uint(0));
-    if (mask & GroupUpdate.negativeAuras)
-        w.put(ushort(0));
-    if (mask & GroupUpdate.petGuid)
-        w.put(ulong(0));
-    if (mask & GroupUpdate.petName)
-        w.put(ubyte(0));
-    if (mask & GroupUpdate.petModel)
-        w.put(ushort(0));
-    if (mask & GroupUpdate.petCurrentHealth)
-        w.put(ushort(0));
-    if (mask & GroupUpdate.petMaxHealth)
-        w.put(ushort(0));
-    if (mask & GroupUpdate.petPowerType)
-        w.put(ubyte(0));
-    if (mask & GroupUpdate.petCurrentPower)
-        w.put(ushort(0));
-    if (mask & GroupUpdate.petMaxPower)
-        w.put(ushort(0));
-    if (mask & GroupUpdate.petAuras)
-        w.put(uint(0));
-    if (mask & GroupUpdate.petNegativeAuras)
-        w.put(ushort(0));
-    return w.data.dup;
-}
-
-/**
- * The `SMSG_PARTY_MEMBER_STATS_FULL` body, the answer to a request for a member's stats.
- * `player` is null for a member who is offline.
- */
-ubyte[] partyMemberStatsFull(ulong guid, const Player player, ubyte status)
-{
-    ByteWriter w;
-    w.putPackedGuid(guid);
-    if (player is null)
-    {
-        w.put(uint(GroupUpdate.status));
-        w.put(ubyte(MemberStatus.offline));
-        return w.data.dup;
-    }
-    const power = player.powerType;
-    w.put(uint(GroupUpdate.full & ~GroupUpdate.pet));
-    w.put(status);
-    w.put(cast(ushort) player.values.get!UNIT_FIELD_HEALTH);
-    w.put(cast(ushort) player.values.get!UNIT_FIELD_MAXHEALTH);
-    w.put(cast(ubyte) power);
-    w.put(cast(ushort) player.values.get!UNIT_FIELD_POWER1(power));
-    w.put(cast(ushort) player.values.get!UNIT_FIELD_MAXPOWER1(power));
-    w.put(cast(ushort) player.values.get!UNIT_FIELD_LEVEL);
-    w.put(cast(ushort) player.data.zone);
-    w.put(cast(short) player.position.x);
-    w.put(cast(short) player.position.y);
-    w.put(uint(0));   // positive auras
-    w.put(ushort(0)); // negative auras
-    w.put(ubyte(0));  // a member without a pet ends with an empty pet name and aura mask
-    w.put(uint(0));
-    return w.data.dup;
-}
-
 /// Finds group members online, on this node or (in a cluster) another.
 interface GroupDirectory
 {
@@ -526,12 +430,12 @@ final class Group
         }
         const leaderChanged = removeSlot(guid);
         if (method == RemoveMethod.kick)
-            owner.directory.deliverTo(guid, Opcode.SMSG_GROUP_UNINVITE, null);
+            owner.directory.deliverTo(guid, imported!"dmangos.protocol.group".groupUninvite());
         sendEmptyList(guid);
         if (auto player = owner.directory.local(guid))
             player.groupChanged();
         if (leaderChanged)
-            broadcast(Opcode.SMSG_GROUP_SET_LEADER, cstring(leaderName));
+            broadcast(imported!"dmangos.protocol.group".groupSetLeader(leaderName));
         sendUpdate();
         return slots.length;
     }
@@ -543,7 +447,7 @@ final class Group
         if (i < 0)
             return;
         setLeader(guid);
-        broadcast(Opcode.SMSG_GROUP_SET_LEADER, cstring(slots[i].name));
+        broadcast(imported!"dmangos.protocol.group".groupSetLeader(slots[i].name));
         sendUpdate();
     }
 
@@ -556,7 +460,7 @@ final class Group
         {
             owner.memberOf.remove(slot.guid);
             if (!hideDestroy)
-                owner.directory.deliverTo(slot.guid, Opcode.SMSG_GROUP_DESTROYED, null);
+                owner.directory.deliverTo(slot.guid, imported!"dmangos.protocol.group".groupDestroyed());
             sendEmptyList(slot.guid);
             if (auto player = owner.directory.local(slot.guid))
                 player.groupChanged();
@@ -633,26 +537,14 @@ final class Group
                 if (other == target)
                     setTargetIcon(i, 0);
         targetIcons[icon] = target;
-        ByteWriter w;
-        w.put(ubyte(0)); // one change
-        w.put(icon);
-        w.put(target);
-        broadcast(Opcode.MSG_RAID_TARGET_UPDATE, w.data);
+        broadcast(imported!"dmangos.protocol.group".raidTargetUpdate(icon, target));
         changed();
     }
 
     /// Sends the target icons to member `to`.
     void sendTargetIconList(ulong to)
     {
-        ByteWriter w;
-        w.put(ubyte(1)); // the whole list
-        foreach (ubyte i, target; targetIcons)
-            if (target)
-            {
-                w.put(i);
-                w.put(target);
-            }
-        owner.directory.deliverTo(to, Opcode.MSG_RAID_TARGET_UPDATE, w.data);
+        owner.directory.deliverTo(to, imported!"dmangos.protocol.group".raidTargetList(targetIcons));
     }
 
     // -----------------------------------------------------------------------
@@ -674,27 +566,15 @@ final class Group
         const self = slotIndex(guid);
         if (self < 0)
             return;
-        ByteWriter w;
-        w.put(cast(ubyte) type);
-        w.put(flagsOf(slots[self]));
-        w.put(cast(uint)(slots.length - 1));
+        import dmangos.protocol.group : groupList, GroupListMember, GroupListView;
+
+        GroupListMember[] others;
         foreach (i, ref slot; slots)
-        {
-            if (i == self)
-                continue;
-            w.putCString(slot.name);
-            w.put(slot.guid);
-            w.put(owner.directory.statusOf(slot.guid));
-            w.put(flagsOf(slot));
-        }
-        w.put(leader);
-        if (slots.length > 1)
-        {
-            w.put(cast(ubyte) lootMethod);
-            w.put(lootMethod == LootMethod.masterLoot ? looter : 0UL);
-            w.put(lootThreshold);
-        }
-        owner.directory.deliverTo(guid, Opcode.SMSG_GROUP_LIST, w.data);
+            if (i != self)
+                others ~= GroupListMember(slot.name, slot.guid, owner.directory.statusOf(slot.guid), flagsOf(slot));
+        const view = GroupListView(cast(ubyte) type, flagsOf(slots[self]), others, leader, slots.length > 1,
+            cast(ubyte) lootMethod, lootMethod == LootMethod.masterLoot ? looter : 0UL, lootThreshold);
+        owner.directory.deliverTo(guid, groupList(view));
     }
 
     /**
@@ -723,10 +603,10 @@ final class Group
         if (mask == GroupUpdate.none)
             return;
         const guid = player.character.guid;
-        const body_ = partyMemberStats(player.character, mask, memberStatus(player));
+        const stats = imported!"dmangos.protocol.group".partyMemberStats(player.character, mask, memberStatus(player));
         foreach (ref slot; slots)
             if (slot.guid != guid && !owner.directory.seeEachOther(slot.guid, guid))
-                owner.directory.deliverTo(slot.guid, Opcode.SMSG_PARTY_MEMBER_STATS, body_);
+                owner.directory.deliverTo(slot.guid, stats);
     }
 
     /// A member logged in or out.
@@ -863,8 +743,7 @@ private:
 
     void sendEmptyList(ulong guid)
     {
-        const ubyte[24] empty = 0;
-        owner.directory.deliverTo(guid, Opcode.SMSG_GROUP_LIST, empty[]);
+        owner.directory.deliverTo(guid, imported!"dmangos.protocol.group".emptyGroupList());
     }
 
     /// A created group changed: other nodes' mirrors follow.
@@ -874,12 +753,6 @@ private:
             owner.changes(this);
     }
 
-    static const(ubyte)[] cstring(string text)
-    {
-        ByteWriter w;
-        w.putCString(text);
-        return w.data;
-    }
 }
 
 /// One pending invitation, including the leader when the first accept will create the party.
@@ -1397,12 +1270,14 @@ unittest
 unittest
 {
     auto p = new FakePlayer(7, "Anduin");
+    import dmangos.protocol.group : partyMemberStats, partyMemberStatsFull;
+
     const stats = partyMemberStats(p.player, GroupUpdate.status | GroupUpdate.currentHealth | GroupUpdate.powerType,
-        MemberStatus.online);
+        MemberStatus.online).body_;
     // guid 7 packed (2 bytes), the mask with the power fields added, status, health, power type, current, max
     assert(stats[0 .. 2] == [1, 7] && stats[2 .. 6] == [0x3B, 0, 0, 0]);
     assert(stats.length == 2 + 4 + 1 + 2 + 1 + 2 + 2 && stats[6] == MemberStatus.online && stats[9] == Power.rage);
-    assert(partyMemberStatsFull(7, null, 0) == [1, 7, 1, 0, 0, 0, 0]);
-    assert(partyMemberStatsFull(7, p.player, MemberStatus.online).length == 2 + 4 + 1 + 2 + 2 + 1 + 2 + 2 + 2 + 2
+    assert(partyMemberStatsFull(7, null, 0).body_ == [1, 7, 1, 0, 0, 0, 0]);
+    assert(partyMemberStatsFull(7, p.player, MemberStatus.online).body_.length == 2 + 4 + 1 + 2 + 2 + 1 + 2 + 2 + 2 + 2
         + 4 + 4 + 2 + 1 + 4);
 }

@@ -13,6 +13,10 @@ import dmangos.serialization;
 import dmangos.world.crypt : HeaderCrypt, serverHeaderLength;
 import dmangos.world.opcodes;
 import dmangos.world.packets; // the other groups' types, while they move
+import dmangos.protocol.packet : Packet;
+import dmangos.world.group : GroupUpdate, MemberStatus, targetIconCount;
+import dmangos.world.player : Player;
+import dmangos.world.updatefields;
 
 // ---------------------------------------------------------------------------
 // Groups
@@ -161,4 +165,210 @@ struct ServerRaidInstanceInfo
 {
     mixin ServerPacket!(Opcode.SMSG_RAID_INSTANCE_INFO);
     uint count; /// instance binds are not kept yet
+}
+
+/**
+ * `SMSG_PARTY_MEMBER_STATS` for the
+ * fields in `mask`. Players have no pets or auras yet, so those parts are empty.
+ */
+Packet partyMemberStats(const Player player, uint mask, ubyte status)
+{
+    if (mask & GroupUpdate.powerType)
+        mask |= GroupUpdate.currentPower | GroupUpdate.maxPower;
+    if (mask & GroupUpdate.petPowerType)
+        mask |= GroupUpdate.petCurrentPower | GroupUpdate.petMaxPower;
+
+    ByteWriter w;
+    w.putPackedGuid(player.guid);
+    w.put(mask);
+    const power = player.powerType;
+    if (mask & GroupUpdate.status)
+        w.put(status);
+    if (mask & GroupUpdate.currentHealth)
+        w.put(cast(ushort) player.values.get!UNIT_FIELD_HEALTH);
+    if (mask & GroupUpdate.maxHealth)
+        w.put(cast(ushort) player.values.get!UNIT_FIELD_MAXHEALTH);
+    if (mask & GroupUpdate.powerType)
+        w.put(cast(ubyte) power);
+    if (mask & GroupUpdate.currentPower)
+        w.put(cast(ushort) player.values.get!UNIT_FIELD_POWER1(power));
+    if (mask & GroupUpdate.maxPower)
+        w.put(cast(ushort) player.values.get!UNIT_FIELD_MAXPOWER1(power));
+    if (mask & GroupUpdate.level)
+        w.put(cast(ushort) player.values.get!UNIT_FIELD_LEVEL);
+    if (mask & GroupUpdate.zone)
+        w.put(cast(ushort) player.data.zone);
+    if (mask & GroupUpdate.position)
+    {
+        w.put(cast(short) player.position.x);
+        w.put(cast(short) player.position.y);
+    }
+    if (mask & GroupUpdate.auras)
+        w.put(uint(0));
+    if (mask & GroupUpdate.negativeAuras)
+        w.put(ushort(0));
+    if (mask & GroupUpdate.petGuid)
+        w.put(ulong(0));
+    if (mask & GroupUpdate.petName)
+        w.put(ubyte(0));
+    if (mask & GroupUpdate.petModel)
+        w.put(ushort(0));
+    if (mask & GroupUpdate.petCurrentHealth)
+        w.put(ushort(0));
+    if (mask & GroupUpdate.petMaxHealth)
+        w.put(ushort(0));
+    if (mask & GroupUpdate.petPowerType)
+        w.put(ubyte(0));
+    if (mask & GroupUpdate.petCurrentPower)
+        w.put(ushort(0));
+    if (mask & GroupUpdate.petMaxPower)
+        w.put(ushort(0));
+    if (mask & GroupUpdate.petAuras)
+        w.put(uint(0));
+    if (mask & GroupUpdate.petNegativeAuras)
+        w.put(ushort(0));
+    return Packet(Opcode.SMSG_PARTY_MEMBER_STATS, w.data.dup);
+}
+
+/**
+ * `SMSG_PARTY_MEMBER_STATS_FULL`: the answer to a request for a member's stats.
+ * `player` is null for a member who is offline.
+ */
+Packet partyMemberStatsFull(ulong guid, const Player player, ubyte status)
+{
+    ByteWriter w;
+    w.putPackedGuid(guid);
+    if (player is null)
+    {
+        w.put(uint(GroupUpdate.status));
+        w.put(ubyte(MemberStatus.offline));
+        return Packet(Opcode.SMSG_PARTY_MEMBER_STATS_FULL, w.data.dup);
+    }
+    const power = player.powerType;
+    w.put(uint(GroupUpdate.full & ~GroupUpdate.pet));
+    w.put(status);
+    w.put(cast(ushort) player.values.get!UNIT_FIELD_HEALTH);
+    w.put(cast(ushort) player.values.get!UNIT_FIELD_MAXHEALTH);
+    w.put(cast(ubyte) power);
+    w.put(cast(ushort) player.values.get!UNIT_FIELD_POWER1(power));
+    w.put(cast(ushort) player.values.get!UNIT_FIELD_MAXPOWER1(power));
+    w.put(cast(ushort) player.values.get!UNIT_FIELD_LEVEL);
+    w.put(cast(ushort) player.data.zone);
+    w.put(cast(short) player.position.x);
+    w.put(cast(short) player.position.y);
+    w.put(uint(0));   // positive auras
+    w.put(ushort(0)); // negative auras
+    w.put(ubyte(0));  // a member without a pet ends with an empty pet name and aura mask
+    w.put(uint(0));
+    return Packet(Opcode.SMSG_PARTY_MEMBER_STATS_FULL, w.data.dup);
+}
+
+/// A member as `groupList` shows it.
+struct GroupListMember
+{
+    string name;
+    ulong guid;
+    ubyte status, flags;
+}
+
+/// What `groupList` tells a member of its group.
+struct GroupListView
+{
+    ubyte type, ownFlags;
+    const(GroupListMember)[] others;
+    ulong leader;
+    bool withLoot; /// more than one member: the loot rules follow
+    ubyte lootMethod;
+    ulong looter;
+    ubyte lootThreshold;
+}
+
+/// `SMSG_GROUP_LIST`: the group as one member sees it (everyone but itself).
+Packet groupList(const ref GroupListView v)
+{
+    ByteWriter w;
+    w.put(v.type);
+    w.put(v.ownFlags);
+    w.put(cast(uint) v.others.length);
+    foreach (ref m; v.others)
+    {
+        w.putCString(m.name);
+        w.put(m.guid);
+        w.put(m.status);
+        w.put(m.flags);
+    }
+    w.put(v.leader);
+    if (v.withLoot)
+    {
+        w.put(v.lootMethod);
+        w.put(v.looter);
+        w.put(v.lootThreshold);
+    }
+    return Packet(Opcode.SMSG_GROUP_LIST, w.data);
+}
+
+/// `SMSG_GROUP_LIST` of no group: the client's group frame empties.
+Packet emptyGroupList()
+{
+    static immutable ubyte[24] empty = 0;
+    return Packet(Opcode.SMSG_GROUP_LIST, empty[]);
+}
+
+/// `SMSG_GROUP_SET_LEADER`: `name` leads now.
+Packet groupSetLeader(string name)
+{
+    ByteWriter w;
+    w.putCString(name);
+    return Packet(Opcode.SMSG_GROUP_SET_LEADER, w.data);
+}
+
+/// `SMSG_GROUP_UNINVITE`: this player was removed; `SMSG_GROUP_DESTROYED`: the group is no more.
+Packet groupUninvite()
+{
+    return Packet(Opcode.SMSG_GROUP_UNINVITE, null);
+}
+
+/// ditto
+Packet groupDestroyed()
+{
+    return Packet(Opcode.SMSG_GROUP_DESTROYED, null);
+}
+
+/// `MSG_RAID_TARGET_UPDATE`: target icon `icon` is on `target` now (0: removed).
+Packet raidTargetUpdate(ubyte icon, ulong target)
+{
+    ByteWriter w;
+    w.put(ubyte(0)); // one change
+    w.put(icon);
+    w.put(target);
+    return Packet(Opcode.MSG_RAID_TARGET_UPDATE, w.data);
+}
+
+/// `MSG_RAID_TARGET_UPDATE`: every icon placed.
+Packet raidTargetList(const ulong[targetIconCount] icons)
+{
+    ByteWriter w;
+    w.put(ubyte(1)); // the whole list
+    foreach (ubyte i, target; icons)
+        if (target)
+        {
+            w.put(i);
+            w.put(target);
+        }
+    return Packet(Opcode.MSG_RAID_TARGET_UPDATE, w.data);
+}
+
+/// `MSG_RAID_READY_CHECK`: the leader asks; and a member's answer (`state`), to the leader.
+Packet raidReadyCheck()
+{
+    return Packet(Opcode.MSG_RAID_READY_CHECK, null);
+}
+
+/// ditto
+Packet raidReadyCheckAnswer(ulong member, ubyte state)
+{
+    ByteWriter w;
+    w.put(member);
+    w.put(state);
+    return Packet(Opcode.MSG_RAID_READY_CHECK, w.data);
 }

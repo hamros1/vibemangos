@@ -173,14 +173,12 @@ package:
         if (reader.empty)
         {
             if (group.isLeader(me.player.guid) || group.isAssistant(me.player.guid))
-                group.broadcast(Opcode.MSG_RAID_READY_CHECK, null);
+                group.broadcast(imported!"dmangos.protocol.group".raidReadyCheck());
             return;
         }
         const state = reader.read!ubyte;
-        ByteWriter answer;
-        answer.put(me.player.guid);
-        answer.put(state);
-        me.context.deliverTo(group.leader, Opcode.MSG_RAID_READY_CHECK, answer.data);
+        const answer = imported!"dmangos.protocol.group".raidReadyCheckAnswer(me.player.guid, state);
+        me.context.deliverTo(group.leader, answer.opcode, answer.body_);
     }
 
     /// A member's stats; one another node simulates is asked for them there.
@@ -195,7 +193,7 @@ package:
         if (member is null && me.context.cluster.requestMemberStats !is null)
             if (auto remote = me.players.remotePlayer(request.guid))
                 return me.context.cluster.requestMemberStats(remote.node, me.player.guid, request.guid);
-        me.deliver(Opcode.SMSG_PARTY_MEMBER_STATS_FULL, partyMemberStatsFull(request.guid,
+        me.deliver(imported!"dmangos.protocol.group".partyMemberStatsFull(request.guid,
             member is null ? null : member.character, memberStatus(member)));
     }
 

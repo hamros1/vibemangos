@@ -473,11 +473,12 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
     /// A member's full stats, for a player on `peer`.
     void memberStatsRequest(ushort peer, const ref MemberStatsRequest m)
     {
-        import dmangos.world.group : memberStatus, partyMemberStatsFull;
+        import dmangos.protocol.group : partyMemberStatsFull;
+        import dmangos.world.group : memberStatus;
 
         auto member = context.onlinePlayer(m.member);
-        const body_ = partyMemberStatsFull(m.member, member is null ? null : member.character, memberStatus(member));
-        node.sendTo(peer, DeliverTo(m.requester, cast(ushort) Opcode.SMSG_PARTY_MEMBER_STATS_FULL, body_.dup));
+        const stats = partyMemberStatsFull(m.member, member is null ? null : member.character, memberStatus(member));
+        node.sendTo(peer, DeliverTo(m.requester, cast(ushort) stats.opcode, stats.body_.dup));
     }
 
     /// How much a cell's contents weigh in the loop: an object in the tick, a resting one, a player.

@@ -51,6 +51,8 @@ Done so far:
   `SMSG_ATTACKSTOP`, the four `SMSG_ATTACKSWING_*` errors, `SMSG_SPELLDAMAGESHIELD`, `SMSG_SPELLDISPELLOG`,
   `SMSG_PERIODICAURALOG`, `SMSG_ENVIRONMENTALDAMAGELOG`, `SMSG_PARTYKILLLOG`, `SMSG_DURABILITY_DAMAGE_DEATH`);
 - loot (`dmangos.protocol.loot`: the window, its errors, slots and coins taken, the master's list, the rolls);
+- groups (`dmangos.protocol.group`: the group list as a member sees it, the leader, removal and disbanding, the raid
+  target icons, the ready check, and the member stats, moved from world/group.d);
 - mail and auctions (`dmangos.protocol.mail`: the mailbox's list and results, a letter's text, new mail; the auction
   window, its lists (one encoding of an auction line), results and notifications);
 - battlegrounds (`dmangos.protocol.battleground`: the queue's status and list, a group's joining, players joining

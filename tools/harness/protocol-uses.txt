@@ -13,7 +13,7 @@ world/channelhandlers.d 2
 world/character.d 2
 world/characterdb.d 4
 world/charscreen.d 5
-world/clusterbridge.d 3
+world/clusterbridge.d 2
 world/combat.d 1
 world/combathandlers.d 3
 world/context.d 7
@@ -40,8 +40,8 @@ world/gmactions.d 1
 world/gmdebug.d 3
 world/gmquest.d 1
 world/gmticket.d 3
-world/group.d 16
-world/grouphandlers.d 5
+world/group.d 1
+world/grouphandlers.d 1
 world/groupservice.d 3
 world/guildmutation.d 1
 world/homebind.d 4
