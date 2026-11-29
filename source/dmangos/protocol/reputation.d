@@ -29,3 +29,71 @@ struct ServerInitializeFactions
     uint count = reputationListSize;
     FactionState[reputationListSize] factions;
 }
+
+/// A faction's line in `initializeFactions`: its flags and its standing (0, 0 for a faction not in the list).
+struct FactionLine
+{
+    ubyte flags;
+    int standing;
+}
+
+/// `SMSG_INITIALIZE_FACTIONS`: the whole reputation list.
+Packet initializeFactions(const(FactionLine)[] lines)
+{
+    ByteWriter w;
+    w.put(cast(uint) lines.length);
+    foreach (l; lines)
+    {
+        w.put(l.flags);
+        w.put(l.standing);
+    }
+    return Packet(Opcode.SMSG_INITIALIZE_FACTIONS, w.data);
+}
+
+/// `SMSG_SET_FACTION_VISIBLE`: list entry `id` is shown now.
+Packet factionVisible(uint id)
+{
+    ByteWriter w;
+    w.put(id);
+    return Packet(Opcode.SMSG_SET_FACTION_VISIBLE, w.data);
+}
+
+/// A standing changed, for `factionStanding`.
+struct StandingChange
+{
+    uint id;
+    int standing;
+}
+
+/// `SMSG_SET_FACTION_STANDING`: the standings changed.
+Packet factionStanding(const(StandingChange)[] changes)
+{
+    ByteWriter w;
+    w.put(cast(uint) changes.length);
+    foreach (c; changes)
+    {
+        w.put(c.id);
+        w.put(c.standing);
+    }
+    return Packet(Opcode.SMSG_SET_FACTION_STANDING, w.data);
+}
+
+/// A faction's forced reaction, for `forcedReactions`.
+struct ForcedReaction
+{
+    uint faction;
+    uint rank;
+}
+
+/// `SMSG_SET_FORCED_REACTIONS`: every faction whose reaction a spell forces.
+Packet forcedReactions(const(ForcedReaction)[] forced)
+{
+    ByteWriter w;
+    w.put(cast(uint) forced.length);
+    foreach (f; forced)
+    {
+        w.put(f.faction);
+        w.put(f.rank);
+    }
+    return Packet(Opcode.SMSG_SET_FORCED_REACTIONS, w.data);
+}

@@ -62,18 +62,19 @@ final class Reputations
     }
 
     /// The whole list, as `SMSG_INITIALIZE_FACTIONS`.
-    package ubyte[] initialReputations()
+    package imported!"dmangos.protocol.packet".Packet initialReputations()
     {
-        ByteWriter w;
-        w.put(uint(reputationListSize));
+        import dmangos.protocol.reputation : FactionLine, initializeFactions;
+
+        FactionLine[] lines;
         foreach (ref s; me.player.reputation.states)
         {
-            w.put(cast(ubyte)(s.exists ? s.flags : 0));
-            w.put(s.exists ? s.standing : 0);
+            lines ~= FactionLine(cast(ubyte)(s.exists ? s.flags : 0), s.exists ? s.standing : 0);
             s.needSend = false;
         }
+        assert(lines.length == reputationListSize);
         me.player.reputation.made = null;
-        return w.data.dup;
+        return initializeFactions(lines);
     }
 
     /**
@@ -83,33 +84,25 @@ final class Reputations
     void sendReputationChanges(int first)
     {
         auto rep = me.player.reputation;
+        import dmangos.protocol.reputation : factionStanding, factionVisible, StandingChange;
+
         foreach (id; rep.made)
-        {
-            ByteWriter v;
-            v.put(id);
-            me.deliver(Opcode.SMSG_SET_FACTION_VISIBLE, v.data);
-        }
+            me.deliver(factionVisible(id));
         rep.made = null;
-        ByteWriter w;
-        uint count;
+        StandingChange[] changes;
         void add(size_t id)
         {
-            w.put(cast(uint) id);
-            w.put(rep.states[id].standing);
+            changes ~= StandingChange(cast(uint) id, rep.states[id].standing);
             rep.states[id].needSend = false;
-            ++count;
         }
         if (first >= 0 && first < reputationListSize && rep.states[first].exists)
             add(first);
         foreach (id, ref s; rep.states)
             if (s.exists && s.needSend)
                 add(id);
-        if (count == 0)
+        if (changes.length == 0)
             return;
-        ByteWriter packet;
-        packet.put(count);
-        packet.putBytes(w.data);
-        me.deliver(Opcode.SMSG_SET_FACTION_STANDING, packet.data);
+        me.deliver(factionStanding(changes));
     }
 
     /**
@@ -302,14 +295,12 @@ package:
             forcedReactions[faction] = cast(ReputationRank) rank;
         else
             forcedReactions.remove(faction);
-        ByteWriter w;
-        w.put(cast(uint) forcedReactions.length);
-        foreach (id, forced; forcedReactions)
-        {
-            w.put(id);
-            w.put(uint(forced));
-        }
-        me.deliver(Opcode.SMSG_SET_FORCED_REACTIONS, w.data);
+        import dmangos.protocol.reputation : ForcedReaction;
+
+        ForcedReaction[] forced;
+        foreach (id, rank_; forcedReactions)
+            forced ~= ForcedReaction(id, uint(rank_));
+        me.deliver(imported!"dmangos.protocol.reputation".forcedReactions(forced));
         if ((apply && rank >= ReputationRank.friendly)
                 || (!apply && me.player.reputation.rankWith(faction) >= ReputationRank.friendly))
             stopAttackFaction(faction);

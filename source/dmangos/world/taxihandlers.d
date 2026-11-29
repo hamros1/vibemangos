@@ -86,10 +86,7 @@ final class Taxi
         const node = taxiNodeOf(npc);
         if (node == 0)
             return;
-        ByteWriter w;
-        w.put(request.guid);
-        w.put(cast(ubyte)(knowsNode(me.player.data.taxiMask, node) ? 1 : 0));
-        me.deliver(Opcode.SMSG_TAXINODE_STATUS, w.data);
+        me.deliver(imported!"dmangos.protocol.taxi".taxiNodeStatus(request.guid, knowsNode(me.player.data.taxiMask, node)));
     }
 
     /// The player talks to a flight master: a new node learned, or the map of the known ones.
@@ -105,30 +102,19 @@ final class Taxi
         // A node not known yet: learned, and the client told.
         if (learnNode(me.player.data.taxiMask, node))
         {
-            me.deliver(Opcode.SMSG_NEW_TAXI_PATH, null);
-            ByteWriter w;
-            w.put(request.guid);
-            w.put(ubyte(1));
-            me.deliver(Opcode.SMSG_TAXINODE_STATUS, w.data);
+            me.deliver(imported!"dmangos.protocol.taxi".newTaxiPath());
+            me.deliver(imported!"dmangos.protocol.taxi".taxiNodeStatus(request.guid, true));
             info!"%s: '%s' learned flight node %s"(me.remoteAddress, me.player.data.name, node);
             return;
         }
         // The map of the known nodes.
-        ByteWriter w;
-        w.put(1u);
-        w.put(request.guid);
-        w.put(node);
-        foreach (value; me.player.data.taxiMask)
-            w.put(value);
-        me.deliver(Opcode.SMSG_SHOWTAXINODES, w.data);
+        me.deliver(imported!"dmangos.protocol.taxi".showTaxiNodes(request.guid, node, me.player.data.taxiMask));
     }
 
     /// Tells the client whether its flight starts, or why not (`SMSG_ACTIVATETAXIREPLY`).
     void sendTaxiReply(TaxiReply reply)
     {
-        ByteWriter w;
-        w.put(cast(uint) reply);
-        me.deliver(Opcode.SMSG_ACTIVATETAXIREPLY, w.data);
+        me.deliver(imported!"dmangos.protocol.taxi".activateTaxiReply(cast(uint) reply));
     }
 
     /// The client asks for a flight to a node.
