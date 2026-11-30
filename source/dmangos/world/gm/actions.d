@@ -174,6 +174,7 @@ private:
             checkpointPet();
         checkpointSummons();
         saveTimer.reset();
+        progressSaveTimer.reset();
     }
 
     /// The separate player records needed for a periodic save or a handoff.

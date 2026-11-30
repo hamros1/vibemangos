@@ -571,6 +571,7 @@ private:
         readDeathHandoff(r);
         pvp.readPvPHandoff(r);
         saveTimer = IntervalTimer(sessionSaveInterval());
+        progressSaveTimer = IntervalTimer(env.settings.playerProgressSaveInterval.seconds);
         enteredWorld = env.now();
         migratedAt = env.now();
         ownerNode = 0;
@@ -981,9 +982,15 @@ private:
                     return; // the player is simulated there from now on; otherwise the next check tries again
         }
 
-        // A save starts the interval again: no catching up after a stall.
+        // A save starts the interval again: no catching up after a stall. Between full saves, the progress alone.
         if (saveTimer.update(elapsed))
             savePlayer();
+        else if (env.settings.playerProgressSaveInterval && progressSaveTimer.update(elapsed))
+        {
+            const progress = player.progress(secondsInWorld());
+            env.worldDatabase.saveProgress(progress);
+            progressSaveTimer.reset();
+        }
     }
 
     // -----------------------------------------------------------------------
@@ -2382,6 +2389,35 @@ unittest
     foreach (_; 0 .. 60)
         tick(1.seconds);
     assert(db.progressSaves.length == saves + 1 && db.progressSaves[$ - 1].restBonus == me.restBonus);
+}
+
+/// Between full saves, the progress alone is saved every player_progress_save_interval: a crash loses less of it.
+unittest
+{
+    import core.time : Duration, MonoTime, seconds;
+    import dmangos.world.character.player : Player;
+
+    auto db = newDatabase();
+    auto context = newCreationContext(db, (ref WorldConfig c) {
+        c.playerSaveInterval = 900;
+        c.playerProgressSaveInterval = 10;
+    });
+    auto now = MonoTime.currTime;
+    context.clock = () => now;
+    auto anduin = loggedIn(context, db, 7, "Anduin", Position(0, 0, 0));
+    auto me = cast(Player) anduin.session.character;
+    context.update(now);
+    const progress = db.progressSaves.length;
+    db.auraRows.remove(7); // a full save would write them again
+    me.movement.position = Position(5, 5, 0);
+    foreach (_; 0 .. 11)
+    {
+        now += 1.seconds;
+        context.update(now);
+    }
+    assert(db.progressSaves.length == progress + 1, "one progress save in ten seconds");
+    assert(db.progressSaves[$ - 1].position.x == 5, "where it is now");
+    assert(7 !in db.auraRows, "not a full save");
 }
 
 /// Entering Northshire: the deputy and the mailbox appear, and the client can ask what they are.

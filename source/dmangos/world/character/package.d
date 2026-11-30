@@ -208,6 +208,7 @@ final class Character : OnlinePlayer, Looter
         IntervalTimer regenTimer = IntervalTimer(2.seconds);  // a full regeneration tick
         IntervalTimer restTimer = IntervalTimer(1.seconds);
         IntervalTimer saveTimer;
+        IntervalTimer progressSaveTimer; // the progress alone, between full saves (`playerProgressSaveInterval`)
 
         // Zones: the once-a-second check, a zone the client announced (checked after its next move),
         // and the 100 ms position checks.

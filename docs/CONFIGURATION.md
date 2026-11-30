@@ -79,6 +79,7 @@ Redirected logs are plain text. Set `NO_COLOR=1` to disable colors in a terminal
 | `cluster` | this node's place in the [cluster](CLUSTER.md#configuration) | example config starts node 1; omitted means standalone |
 | `cluster.database_stall_release_seconds` | how long a worker's database may take none of its writes, while other workers' databases take theirs, before the coordinator fences the worker out and its players are loaded on other workers as last saved ([details](CLUSTER.md#a-worker-whose-database-stalls)); 0 never | `120` |
 | `logout_delay`, `player_save_interval` | seconds a logout takes (GMs and resting players: none); seconds between saves of each character | `20`, `900` |
+| `player_progress_save_interval` | seconds between saves of each character's progress alone (position, health and power, experience, money, time played) between its full saves; `0`: none | `60` |
 | `allow_player_commands`, `gm_command_log` | allows players to use public commands, and configures the log file for audited staff actions | `false`, none |
 | `gamemaster_list_only_active_gms`, `gamemaster_hide_permissions` | `.gm list` shows players only GMs with the tag on; it hides staff role names from players | `false`, `false` |
 | `send_stats_on_join`, `gm_client_channel` | everyone, not only GMs, is told the population on entering the world; a channel only accounts with permissions may join | `true`, none |

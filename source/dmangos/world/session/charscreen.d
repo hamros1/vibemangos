@@ -344,6 +344,7 @@ mixin template CharacterLogin()
         readSaved(() => talents.loadTalentReset());
         readSaved(() => contacts.loadSocial());
         saveTimer = IntervalTimer(sessionSaveInterval());
+        progressSaveTimer = IntervalTimer(env.settings.playerProgressSaveInterval.seconds);
         regenTimer.reset();
         enteredWorld = env.now();
         state_ = WorldState.inWorld;

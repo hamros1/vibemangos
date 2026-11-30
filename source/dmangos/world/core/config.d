@@ -193,6 +193,12 @@ struct WorldConfig
     @JsonName("logout_delay") uint logoutDelay = 20;
     /// `PlayerSave.Interval`, in seconds here (the configuration file's key is in milliseconds).
     @JsonName("player_save_interval") uint playerSaveInterval = 900;
+    /**
+     * Seconds between saves of each character's progress alone (where it is, its health and power, experience,
+     * money, time played) between its full saves: what changes all the time, one row, queued behind the game
+     * loop (docs/DESIGN.md, step 6), so a crash loses at most this much of it. 0: only the full saves.
+     */
+    @JsonName("player_progress_save_interval") uint playerProgressSaveInterval = 60;
     /// `Rate.Health`, `Rate.Mana`, `Rate.Rage.Loss`, `Rate.Energy`: regeneration rates.
     @JsonName("rate_health") float rateHealth = 1;
     @JsonName("rate_mana") float rateMana = 1;              /// ditto
