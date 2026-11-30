@@ -120,7 +120,11 @@ struct ResourceInfo
     Side side;
 }
 
-/// Each resource's (by `AqResource`).
+/**
+ * Each resource's (by `AqResource`). The five both factions gather (copper bars, purple lotus, thick leather, spotted
+ * yellowtail, runecloth bandages) have a goal for each: 90,000 copper bars each, as the January 2006 guide lists them
+ * for both sides, and Classic's players had to bring twice the one shown (docs/research/rules-verification.md, 706).
+ */
 immutable ResourceInfo[resourceCount] resources = [
     ResourceInfo(2021, 2020, 96_000, SupplyGroup.herbs, Side.horde),        // Peacebloom
     ResourceInfo(2095, 2096, 10_000, SupplyGroup.cooking, Side.horde),      // Lean Wolf Steak
@@ -142,16 +146,16 @@ immutable ResourceInfo[resourceCount] resources = [
     ResourceInfo(2082, 2083, 600_000, SupplyGroup.bandages, Side.alliance), // Silk Bandage
     ResourceInfo(2011, 2012, 24_000, SupplyGroup.bars, Side.alliance),      // Thorium Bar
     ResourceInfo(2057, 2058, 20_000, SupplyGroup.herbs, Side.alliance),     // Arthas' Tears
-    ResourceInfo(1997, 1998, 45_000, SupplyGroup.bars, Side.alliance),      // Copper Bar
-    ResourceInfo(2053, 2055, 13_000, SupplyGroup.herbs, Side.alliance),     // Purple Lotus
-    ResourceInfo(2069, 2071, 40_000, SupplyGroup.skinning, Side.alliance),  // Thick Leather
-    ResourceInfo(2101, 2103, 8_500, SupplyGroup.cooking, Side.alliance),    // Spotted Yellowtail
-    ResourceInfo(2088, 2090, 200_000, SupplyGroup.bandages, Side.alliance), // Runecloth Bandage
-    ResourceInfo(2018, 1998, 45_000, SupplyGroup.bars, Side.horde),         // Copper Bar
-    ResourceInfo(2054, 2055, 13_000, SupplyGroup.herbs, Side.horde),        // Purple Lotus
-    ResourceInfo(2070, 2071, 40_000, SupplyGroup.skinning, Side.horde),     // Thick Leather
-    ResourceInfo(2102, 2103, 8_500, SupplyGroup.cooking, Side.horde),       // Spotted Yellowtail
-    ResourceInfo(2089, 2090, 200_000, SupplyGroup.bandages, Side.horde),    // Runecloth Bandage
+    ResourceInfo(1997, 1998, 90_000, SupplyGroup.bars, Side.alliance),      // Copper Bar
+    ResourceInfo(2053, 2055, 26_000, SupplyGroup.herbs, Side.alliance),     // Purple Lotus
+    ResourceInfo(2069, 2071, 80_000, SupplyGroup.skinning, Side.alliance),  // Thick Leather
+    ResourceInfo(2101, 2103, 17_000, SupplyGroup.cooking, Side.alliance),   // Spotted Yellowtail
+    ResourceInfo(2088, 2090, 400_000, SupplyGroup.bandages, Side.alliance), // Runecloth Bandage
+    ResourceInfo(2018, 1998, 90_000, SupplyGroup.bars, Side.horde),         // Copper Bar
+    ResourceInfo(2054, 2055, 26_000, SupplyGroup.herbs, Side.horde),        // Purple Lotus
+    ResourceInfo(2070, 2071, 80_000, SupplyGroup.skinning, Side.horde),     // Thick Leather
+    ResourceInfo(2102, 2103, 17_000, SupplyGroup.cooking, Side.horde),      // Spotted Yellowtail
+    ResourceInfo(2089, 2090, 400_000, SupplyGroup.bandages, Side.horde),    // Runecloth Bandage
 ];
 
 /// The world state of the days left to the gong, while the supplies are carried (`WORLD_STATE_AQ_DAYS_LEFT`).
@@ -591,7 +595,7 @@ unittest
         if (i != AqResource.runeclothBandageHorde)
             w.counters[i] = r.goal;
     assert(w.phase == AqPhase.gathering, "one goal is not reached yet");
-    w.contribute(AqResource.runeclothBandageHorde, 199_999, 1000);
+    w.contribute(AqResource.runeclothBandageHorde, 399_999, 1000); // one short of its 400,000
     assert(w.phase == AqPhase.gathering);
     w.contribute(AqResource.runeclothBandageHorde, 20, 2000);
     assert(w.phase == AqPhase.transporting && w.ends == 2000 + transportSeconds && w.phase2Tier == 5);
@@ -636,12 +640,13 @@ unittest
     WarEffort w;
     w.enter(AqPhase.gathering, 0);
     assert(w.pilesUp.length == 0);
-    // The Alliance's bars: iron 28000, thorium 24000, copper 45000 = 97000; past a tenth is tier 1.
-    w.contribute(AqResource.copperBarAlliance, 9_701, 0);
+    // The Alliance's bars: iron 28000, thorium 24000, copper 90000 = 142000; past a tenth is tier 1.
+    w.contribute(AqResource.copperBarAlliance, 14_201, 0);
     assert(w.tierOf(SupplyGroup.bars, Side.alliance) == 1 && w.pilesUp == [155_012u]);
     assert(w.tierOf(SupplyGroup.bars, Side.horde) == 0, "the Horde's copper is its own");
     w.contribute(AqResource.ironBar, 28_000, 0);
     w.contribute(AqResource.thoriumBar, 24_000, 0);
+    w.contribute(AqResource.copperBarAlliance, 5_000, 0); // 71201: past half, tier 3
     assert(w.tierOf(SupplyGroup.bars, Side.alliance) == 3 && w.pileUp(155_032) && !w.pileUp(155_042));
 
     w.enter(AqPhase.transporting, 0);
@@ -945,12 +950,12 @@ unittest
     anduin.read();
     assert(!pileHere(context, 155_012), "a tenth of the bars is not there yet");
 
-    context.services.call!(WarEffortHost.contribute)(WarEffortContribution(AqResource.copperBarAlliance, 9_701));
-    assert(db.worldStateRows[saveId] == "1 0" ~ " 0".replicate(20) ~ " 9701" ~ " 0".replicate(9) ~ " 0 0");
+    context.services.call!(WarEffortHost.contribute)(WarEffortContribution(AqResource.copperBarAlliance, 14_201)); // past a tenth of 142000
+    assert(db.worldStateRows[saveId] == "1 0" ~ " 0".replicate(20) ~ " 14201" ~ " 0".replicate(9) ~ " 0 0");
     bool shown;
     foreach (p; anduin.read())
-        shown = shown || (p.opcode == Opcode.SMSG_UPDATE_WORLD_STATE && p.body_ == [205, 7, 0, 0, 0xe5, 0x25, 0, 0]);
-    assert(shown, "Stormwind sees the Alliance's copper count (1997 = 9701)");
+        shown = shown || (p.opcode == Opcode.SMSG_UPDATE_WORLD_STATE && p.body_ == [205, 7, 0, 0, 0x79, 0x37, 0, 0]);
+    assert(shown, "Stormwind sees the Alliance's copper count (1997 = 14201)");
     assert(pileHere(context, 155_012), "past a tenth: the bars' first pile");
 
     // Every init in a capital carries the goals and counts.
