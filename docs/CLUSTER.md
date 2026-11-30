@@ -1568,6 +1568,11 @@ the original invitation deadline.
 Run `python3 tools/harness/queue_failover.py` to check queue host loss with an open invitation, and
 `python3 tools/harness/queue_failover.py --active-match` to check map host loss during Warsong Gulch.
 
+
+`single-node-cluster` (tools/harness/single_node_cluster.py, in the chaos suite) runs the cluster's code path on
+one server: a node that is its own coordinator serves a character through a login, a word said and heard, a
+logout and a second login, and the database shows the character claimed for the node's write stream.
+
 ### Sapphiron's crash points
 
 `tools/harness/sapphiron_recovery.py` sends three scripted raid members on a gateway into the
