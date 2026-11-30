@@ -921,8 +921,7 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
             if (castSpeed != values.get!UNIT_MOD_CAST_SPEED)
             {
                 values.set!UNIT_MOD_CAST_SPEED(castSpeed);
-                if (auto combat = cast(Map) world)
-                    combat.flushCreature(this);
+                world.flushCreature(this);
             }
             const melee = cast(uint)(template_.meleeBaseAttackTime * auras.attackTimeFactor(0)),
                 ranged = cast(uint)(template_.rangedBaseAttackTime * auras.attackTimeFactor(2));
@@ -931,8 +930,7 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
                 values.set!UNIT_FIELD_BASEATTACKTIME(melee);
                 values.set!UNIT_FIELD_BASEATTACKTIME(1, melee);
                 values.set!UNIT_FIELD_RANGEDATTACKTIME(ranged);
-                if (auto combat = cast(Map) world)
-                    combat.flushCreature(this);
+                world.flushCreature(this);
             }
         }
         struct MovementAura
@@ -1000,8 +998,7 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
         if (flagged != flags)
         {
             values.set!UNIT_FIELD_FLAGS(flagged);
-            if (auto combat = cast(Map) world)
-                combat.flushCreature(this);
+            world.flushCreature(this);
         }
         if (held == auraHeld)
             return;
@@ -1586,8 +1583,7 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
             import dmangos.world.creatures.pet : showPetStats;
 
             showPetStats(this);
-            if (auto combat = cast(Map) world)
-                combat.flushCreature(this);
+            world.flushCreature(this);
         }
         if (!spline.finalized && (spline.flags & SplineFlags.falling))
         {

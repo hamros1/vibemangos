@@ -35,7 +35,8 @@ Copies of one rule that have already come apart; each is a behaviour difference,
    `unitFlags()` and `stopsCasting()`, for both. Medium (also the movement auras: below, B5). **Fixed** in part
    (2026-11-30): `AuraSet.crowdControlFlags` and `feared` serve both; a player's flags are worked out again from all
    its auras at each change, and a player's fear is held off by `PREVENTS_FLEEING` as a creature's was (a test). The
-   movement auras (B5) are left.
+   movement auras (B5) are kept apart: a player's are counted move orders it acknowledges, a creature's spline
+   modes, so only a three-row table could be shared.
 5. **Periodic ticks resolve differently by who bears the aura.** A creature's leech on a player
    (`aurahandlers.d:1261-1277`) and mana leech (1310-1332) are written again beside the general
    `spellauras.leechTick`/`manaLeechTick`, without the heal modifier, combat entry, damage procs or threat; the
@@ -51,7 +52,8 @@ Copies of one rule that have already come apart; each is a behaviour difference,
    weapon-damage set is `isWeaponDamage` (spellids.d), used by the six copies. The one divergence, decided: a
    player's spell of normalized weapon damage at an enemy on another node is handed off like the other three
    (it was left out of `isPlayerHandoffSpell`, though the same weapon damage code serves all four). The two
-   "deals damage" proc sets are left.
+   "deals damage" proc sets are one `dealsDamage` too: a harmful spell of environmental damage procs as its hits,
+   not as one dealing none (it was missing there).
 7. **Hostility is computed about six ways,** some group-aware and some not (`Caster.hostileTo`,
    `classspells.hostileTo`, `spellEnemy`, `enemyPlayer`, `assistable`, inline `canAttack` with `sameGroup` in
    `checkTarget`): a cast's hit roll and its proc checks can disagree about one target. Fix: one
@@ -117,7 +119,8 @@ Copies of one rule that have already come apart; each is a behaviour difference,
 10. **Smaller:** `AuraSet.has` and `hasType` are one query under two names (**done**: `has`); `fighter()`'s aura tail is written for
     players and creatures alike; the battleground exit portals and early winners are copied (3 and 2 times);
     `scriptGiveItem` copies `giveItem`; "active ban" SQL in the login and world servers; `Creature` takes a
-    `MotionWorld` and casts it to `Map` 12 times (5 for a method the interface has).
+    `MotionWorld` and casts it to `Map` 12 times (5 for a method the interface has). **In part** (2026-11-30): the four
+    casts made only to flush the creature call `MotionWorld.flushCreature`; the rest need the map itself.
 
 ## C. Structural (larger, one part at a time)
 

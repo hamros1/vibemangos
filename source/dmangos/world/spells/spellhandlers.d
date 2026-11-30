@@ -4839,15 +4839,8 @@ private:
         import dmangos.world.spells.procs : ProcEx, ProcHit, spellProcFlags;
 
         foreach (i; 0 .. 3)
-            switch (spell.effect[i])
-            {
-            case SpellEffect.schoolDamage, SpellEffect.weaponDamage, SpellEffect.weaponDamageNoschool,
-                    SpellEffect.normalizedWeaponDmg, SpellEffect.weaponPercentDamage, SpellEffect.healthLeech,
-                    SpellEffect.powerBurn:
+            if (dealsDamage(spell.effect[i]))
                 return;
-            default:
-                break;
-            }
         foreach (guid; landed)
         {
             if (guid == player.guid)
@@ -4885,10 +4878,8 @@ private:
 
         if (triggered)
             return;
-        foreach (e; [SpellEffect.schoolDamage, SpellEffect.weaponDamageNoschool, SpellEffect.weaponDamage,
-                SpellEffect.normalizedWeaponDmg, SpellEffect.weaponPercentDamage, SpellEffect.heal,
-                SpellEffect.healthLeech, SpellEffect.environmentalDamage])
-            if (spell.hasEffect(e))
+        foreach (i; 0 .. 3)
+            if (dealsDamage(spell.effect[i]) || spell.effect[i] == SpellEffect.heal) // a heal's: its own path
                 return;
         foreach (target; landed)
         {
