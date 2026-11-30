@@ -1180,7 +1180,7 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
             const effect = aura.channelToken && !aura.detachedChannel
                 ? namedChannelTriggerEffect(*aura.spell) : noEffect;
             if (alive && ai !is null && effect != noEffect && (aura.effects & (1u << effect)))
-                if (auto context = ai.spellCaster(world).context)
+                if (auto context = ai.spellCaster(world).lore)
                 {
                     const now = context.fleet.transportNow();
                     expiredChannels = expiredChannels.remove!(result => cast(int)(result.deadline - now) <= 0);

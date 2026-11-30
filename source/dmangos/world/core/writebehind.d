@@ -477,8 +477,12 @@ final class Writer
                 ledger = l;
             }
             catch (Exception e)
-                warning!"writes are not recorded in dmangos_write_applied (%s): a crash while writing may write some twice"(
-                    e.msg);
+            {
+                // Without its ledger a write is in no transaction: neither recorded (a crash would write it twice)
+                // nor fenced by its character (`OwnedBy`). The server does not start so (design audit A10).
+                error!"the character database cannot take this server's tables or its ledger: %s"(e.msg);
+                throw e;
+            }
         }
         thread = new Thread(&run);
         thread.isDaemon = true;
@@ -1009,8 +1013,8 @@ size_t replayLog(string path, WorldDatabase db, uint stream = 0, long patienceMs
             }
             catch (Exception e)
             {
-                warning!"cannot read dmangos_write_applied (%s): the log is written again whole"(e.msg);
-                ledger = null;
+                error!"cannot prepare the character database to replay the write log: %s"(e.msg);
+                throw e; // not written again whole, unrecorded and unfenced (design audit A10)
             }
         const now = bootClock();
         const since = MonoTime.currTime;

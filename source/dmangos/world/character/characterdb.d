@@ -495,6 +495,35 @@ final class CharacterStatements
 
     private bool guildRevisionReady;
 
+    /**
+     * Every table of the server's own in the characters database, made if missing: at start-up, by the writer
+     * before its first write (`WriteLedger.prepareLedger`), so that no `CREATE TABLE` runs inside a write's
+     * transaction (where MySQL would commit it at once) and a database that cannot take them stops the server
+     * before it plays (design audit A10). Each table's own `prepare...` stays for a database read before then.
+     */
+    void prepareSchema()
+    {
+        prepareGuildRevision();
+        prepareCreaturePools();
+        prepareGameObjectPools();
+        prepareInstanceChests();
+        prepareInstanceCorpses();
+        preparePickpockets();
+        prepareQuestActors();
+        prepareDungeonFights();
+        prepareOutdoorScripts();
+        preparePlayerSummons();
+        prepareGmSessions();
+        preparePartySummonOffers();
+        static foreach (kind; checkpointed)
+            prepareServiceCheckpoints!kind();
+        prepareBattlegroundCheckpoints();
+        prepareBattlegroundRewards();
+        prepareGroupLootTurns();
+        prepareLootCoins();
+        prepareLootAwards();
+    }
+
     private void prepareGuildRevision()
     {
         if (guildRevisionReady)

@@ -504,9 +504,7 @@ bool isBinarySpell(const ref SpellInfo spell) pure nothrow @nogc @safe
                 debuffs |= 1 << i;
         }
         else if (effect == SpellEffect.schoolDamage || effect == SpellEffect.environmentalDamage
-                || effect == SpellEffect.healthLeech || effect == SpellEffect.weaponDamageNoschool
-                || effect == SpellEffect.weaponPercentDamage || effect == SpellEffect.weaponDamage
-                || effect == SpellEffect.normalizedWeaponDmg)
+                || effect == SpellEffect.healthLeech || isWeaponDamage(effect))
             direct |= 1 << i;
     }
     if (!direct)

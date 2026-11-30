@@ -30,7 +30,7 @@ struct Caster
 {
     /// The unit casting: a player, or a creature (with its map).
     UnitRef unit;
-    CreatureLore context;
+    CreatureLore lore; // what it reaches of the world (client data, the groups ...)
 
     /// The player of `character`, on its map; none if it is not in the world.
     static Caster of(Character character)
@@ -151,12 +151,16 @@ struct Caster
         }
     }
 
-    /// Whether it may attack `other` (a spell at it is hostile, rolls to hit, is a debuff).
+    /**
+     * Whether it may attack `other` (a spell at it is hostile, rolls to hit, is a debuff): as the target checks
+     * ask it, a group member being no enemy in a free-for-all either (design audit A7).
+     */
     bool hostileTo(UnitRef other)
     {
         import dmangos.world.combat.relations : canAttack;
 
-        return other && other.combatGuid != guid && canAttack(relating, other.relating, context.clientData);
+        return other && other.combatGuid != guid && canAttack(relating, other.relating, lore.clientData,
+            lore.groups.sameGroup(guid, other.combatGuid));
     }
 
     /// A packet for those who see it (a player's own client too).
