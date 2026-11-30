@@ -306,19 +306,40 @@ float bonusCoefficient(const ref SpellInfo spell, size_t i, const ClientData cli
     }
 }
 
-/// The milliseconds an aura lasts; -1 until cancelled, 0 none.
+/**
+ * The milliseconds an aura lasts; -1 until cancelled, 0 none. `SpellDuration.dbc`'s base plus its amount per level,
+ * up to its most: a base of -1 alone means "until cancelled". Resurrection Sickness's row (427) has a negative base
+ * that the levels make up (-600 s + 60 s a level, at most 600 s: a minute a level above 10, at most ten), so a
+ * negative base is not "until cancelled" by itself (it was taken so: from level 20 the sickness never ended).
+ */
 int duration(const ref SpellInfo spell, const ClientData client, uint level)
 {
     const entry = client.spellDurations.lookup(spell.casting.durationIndex);
     if (entry is null)
         return 0;
-    int value = entry.duration;
-    if (value < 0)
+    return durationAt(entry.duration, entry.perLevel, entry.maximum, level);
+}
+
+/// ditto, from a `SpellDuration.dbc` row's values.
+int durationAt(int base, int perLevel, int maximum, uint level) pure nothrow @nogc @safe
+{
+    if (base == -1)
         return -1;
-    value += entry.perLevel * cast(int) level;
-    if (entry.maximum > 0 && value > entry.maximum)
-        value = entry.maximum;
-    return value;
+    long value = base + cast(long) perLevel * level;
+    if (maximum > 0 && value > maximum)
+        value = maximum;
+    return value > 0 ? cast(int) value : 0;
+}
+
+// The two rows of 1.12.1's SpellDuration.dbc with a negative base: until cancelled (21), and Resurrection Sickness's.
+unittest
+{
+    assert(durationAt(-1, 0, -1, 60) == -1, "row 21: until cancelled");
+    assert(durationAt(-600_000, 60_000, 600_000, 15) == 300_000, "level 15: five minutes");
+    assert(durationAt(-600_000, 60_000, 600_000, 20) == 600_000, "level 20: ten minutes");
+    assert(durationAt(-600_000, 60_000, 600_000, 60) == 600_000, "level 60: ten, not until cancelled");
+    assert(durationAt(-600_000, 60_000, 600_000, 9) == 0, "below 11: none");
+    assert(durationAt(30_000, 0, 30_000, 60) == 30_000 && durationAt(10_000, 1_000, 20_000, 15) == 20_000);
 }
 
 /**
