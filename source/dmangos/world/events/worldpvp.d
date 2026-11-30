@@ -790,10 +790,10 @@ version (unittest) private import core.time : msecs;
  */
 final class WorldPvpFollower
 {
-    import dmangos.world.worldenvironment : WorldEnvironment;
+    import dmangos.world.core.worldenvironment : WorldEnvironment;
     private WorldEnvironment env; /// what it runs on (docs/ARCHITECTURE.md, "Dependencies")
 
-    import dmangos.world.context : WorldContext;
+    import dmangos.world.core.context : WorldContext;
 
     private WorldContext context;
     /// The state as this node last heard it.
@@ -1076,8 +1076,8 @@ final class WorldPvpFollower
 unittest
 {
     import dmangos.cluster.protocol : ServiceCall, ServiceNews, ServiceReply;
-    import dmangos.world.config : WorldConfig;
-    import dmangos.world.context : WorldContext;
+    import dmangos.world.core.config : WorldConfig;
+    import dmangos.world.core.context : WorldContext;
     import dmangos.world.testclient : newDatabase;
     import dmangos.world.testdata : testClientData, testWorldData;
 
@@ -1175,7 +1175,7 @@ mixin template WorldPvpHandlers()
      */
     package(dmangos.world) void worldPvpCheck()
     {
-        import dmangos.world.defines : UnitFlags;
+        import dmangos.world.core.defines : UnitFlags;
         import dmangos.world.character.player : DeathState;
         import dmangos.world.spells.spellids : AuraType;
         import dmangos.world.objects.updatefields : UNIT_FIELD_FLAGS;
@@ -1221,7 +1221,7 @@ mixin template WorldPvpHandlers()
     /// `SMSG_UPDATE_WORLD_STATE` for each state that differs.
     private void sendWorldPvpChanges(const(uint[2])[] before, const(uint[2])[] now)
     {
-        import dmangos.world.map : packetBody;
+        import dmangos.world.core.map : packetBody;
         import dmangos.world.session.opcodes : Opcode;
 
         uint[uint] was;

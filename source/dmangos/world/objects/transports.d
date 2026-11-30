@@ -16,7 +16,7 @@
 module dmangos.world.objects.transports;
 
 import std.math : PI, atan2, sqrt;
-import dmangos.world.map : MapObject;
+import dmangos.world.core.map : MapObject;
 
 /// A point of a ship's path: a `TaxiPathNode.dbc` row.
 struct PathNode

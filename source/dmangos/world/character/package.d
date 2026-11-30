@@ -83,12 +83,12 @@ import dmangos.world.session.inworld : InWorldHandlers;
 import dmangos.world.character.itemhandlers : ItemHandlers;
 import dmangos.world.creatures.npchandlers : NpcHandlers;
 import dmangos.world.character.teleport : Teleport, TeleportHandlers;
-import dmangos.world.context : Kickable, WorldContext;
+import dmangos.world.core.context : Kickable, WorldContext;
 import dmangos.world.data.database : WorldAccount;
 import dmangos.world.objects : UpdateData, UpdatePacket;
-import dmangos.world.map : deliverUpdate, Inhabitant, Map;
+import dmangos.world.core.map : deliverUpdate, Inhabitant, Map;
 import dmangos.world.objects.movement : Position;
-import dmangos.world.online : OnlinePlayer;
+import dmangos.world.core.online : OnlinePlayer;
 import dmangos.world.character.player : DeathState, Player, PlayerFlags, Viewer;
 import dmangos.protocol.chat : chatPacket;
 import dmangos.world.session.opcodes;
@@ -116,9 +116,9 @@ interface PlayerDirectory
     void heardFrom(ulong guid, ushort node);
 
     /// Where another node says a player it simulates is (by guid, or by name), or null.
-    const(imported!"dmangos.world.context".RemotePlayer)* remotePlayer(ulong guid);
+    const(imported!"dmangos.world.core.context".RemotePlayer)* remotePlayer(ulong guid);
     /// ditto
-    const(imported!"dmangos.world.context".RemotePlayer)* remotePlayer(string name);
+    const(imported!"dmangos.world.core.context".RemotePlayer)* remotePlayer(string name);
 }
 
 /// See the module documentation.
@@ -165,11 +165,11 @@ final class Character : OnlinePlayer, Looter
         WorldContext context;
         /// What the player runs on (docs/ARCHITECTURE.md, "Dependencies"): its handlers read the data, settings,
         /// time and database through it, not through the whole `context`.
-        imported!"dmangos.world.worldenvironment".WorldEnvironment env;
+        imported!"dmangos.world.core.worldenvironment".WorldEnvironment env;
         PlayerDirectory players; /// the players, here and on other nodes (the world context's role)
-        imported!"dmangos.world.map".MapDirectory maps; /// the maps of this node (the world context's role)
-        imported!"dmangos.world.idsource".IdSource ids; /// where its new ids come from (the world context's role)
-        imported!"dmangos.world.scriptworld".ScriptWorld scripting; /// the scripts' side of the world (ditto)
+        imported!"dmangos.world.core.map".MapDirectory maps; /// the maps of this node (the world context's role)
+        imported!"dmangos.world.core.idsource".IdSource ids; /// where its new ids come from (the world context's role)
+        imported!"dmangos.world.core.scriptworld".ScriptWorld scripting; /// the scripts' side of the world (ditto)
         imported!"dmangos.world.cluster.clusterhooks".ClusterHooks cluster; /// how it reaches other nodes (null hooks alone)
         imported!"dmangos.world.gm.ticketdesk".TicketDesk tickets; /// what the GM ticket system keeps
         imported!"dmangos.world.social.group".Groups groups; /// the world context's, given at construction
@@ -745,7 +745,7 @@ final class Character : OnlinePlayer, Looter
     /// Up to `amount` of power `type` taken (a creature's drain or burn): what was taken.
     int drainPower(ubyte type, int amount)
     {
-        import dmangos.world.defines : Power;
+        import dmangos.world.core.defines : Power;
         import dmangos.world.objects.updatefields : UNIT_FIELD_POWER1;
 
         if (player is null || type > 4)
@@ -1051,7 +1051,7 @@ version (unittest)
     import dmangos.world.session.opcodes : Opcode;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
-    import dmangos.world.defines : UnitFlags;
+    import dmangos.world.core.defines : UnitFlags;
     import dmangos.world.combat.relations : PlayerFlagsPvP;
     import dmangos.world.objects.updatefields;
 
@@ -1135,7 +1135,7 @@ unittest
 /// Mixed-faction groups see the ally template and cannot attack each other after grouping.
 unittest
 {
-    import dmangos.world.config : WorldConfig;
+    import dmangos.world.core.config : WorldConfig;
     import dmangos.world.session.packets : ClientGuid;
     import dmangos.world.objects.updatefields : UNIT_FIELD_FACTIONTEMPLATE;
 
@@ -1732,7 +1732,7 @@ unittest
 {
     import dmangos.auth.accounts : AccountLevel;
     import dmangos.world.character.inventory : ItemRecord;
-    import dmangos.world.defines : equipmentSlotMainhand, equipmentSlotOffhand, inventorySlotBag0;
+    import dmangos.world.core.defines : equipmentSlotMainhand, equipmentSlotOffhand, inventorySlotBag0;
     import dmangos.world.character.inventory : itemPos;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
@@ -1787,7 +1787,7 @@ unittest
 {
     import core.time : msecs;
     import std.algorithm.searching : canFind;
-    import dmangos.world.config : WorldConfig;
+    import dmangos.world.core.config : WorldConfig;
     import dmangos.world.character.player : PlayerFlags, RestType;
     import dmangos.world.testclient : TestPlayerRelay, bodyOf, loggedIn, newCreationContext, newDatabase, say;
 
@@ -1842,7 +1842,7 @@ unittest
 unittest
 {
     import dmangos.world.testclient : TestPlayerRelay, loggedIn, newCreationContext, newDatabase;
-    import dmangos.world.writebehind : WriteBehind, Writer;
+    import dmangos.world.core.writebehind : WriteBehind, Writer;
 
     auto db = newDatabase();
     auto first = newCreationContext(db), second = newCreationContext(db);
@@ -1876,7 +1876,7 @@ unittest
 unittest
 {
     import dmangos.mysql : DatabaseException;
-    import dmangos.world.context : PlayerRelay;
+    import dmangos.world.core.context : PlayerRelay;
     import dmangos.world.data.database : AuraRecord, WorldDatabase;
     import dmangos.world.character.player : CharacterData;
     import dmangos.world.session : WorldSession;

@@ -10,11 +10,11 @@ module dmangos.world.cluster.migration;
 import dmangos.bytes : ByteReader, ByteWriter;
 import dmangos.world.creatures.creature : Creature, CreatureParts, CreatureSpawn, CreatureTemplate, Npc, NpcStandIn, TempSpawn, TempSpawnType, VirtualItem;
 import dmangos.world.objects.gameobject : GameObject, GameObjectSpawn, GameObjectTemplate, GameObjectType, GoLootState;
-import dmangos.world.grid : cellKeyAt;
+import dmangos.world.core.grid : cellKeyAt;
 import dmangos.world.objects : HighGuid, highGuidOf, makeGuid, temporaryCounterStart, UpdateValues;
 import dmangos.world.character.loot : Loot, LootItem, maxLootItems;
-import dmangos.world.map : Inhabitant, Map, MapObject, MapSettings, VisibilityFacts;
-import dmangos.world.context : WorldContext;
+import dmangos.world.core.map : Inhabitant, Map, MapObject, MapSettings, VisibilityFacts;
+import dmangos.world.core.context : WorldContext;
 
 
 /// What kind of object a migrant is.
@@ -87,7 +87,7 @@ void decodeBundle(const(ubyte)[] bytes, out ulong[] cells, out Migrant[] objects
  */
 final class MigrantKeeper
 {
-    import dmangos.world.worldenvironment : WorldEnvironment;
+    import dmangos.world.core.worldenvironment : WorldEnvironment;
     private WorldEnvironment env; /// what it runs on (docs/ARCHITECTURE.md, "Dependencies")
 
     private WorldContext world;
@@ -163,7 +163,7 @@ final class MigrantKeeper
         long expires = expiresOverride;
         if (!gameObject.instanceId && !expires)
             if (auto active = world.existingMap(gameObject.spawn.map))
-                expires = world.scriptedGameObjects.get(imported!"dmangos.world.map".GameObjectOnMap(active, gameObject.guid), 0L);
+                expires = world.scriptedGameObjects.get(imported!"dmangos.world.core.map".GameObjectOnMap(active, gameObject.guid), 0L);
         auto kind = MigrantKind.gameObject;
         if ((gameObject.instanceId || expires) && !gameObject.owner && gameObject.spawn.guid >= temporaryCounterStart)
         {
@@ -353,7 +353,7 @@ final class MigrantKeeper
         const at = go.carriedExpiry;
         if (at > env.unixTime)
         {
-            world.scriptedGameObjects[imported!"dmangos.world.map".GameObjectOnMap(destination, go.guid)] = at;
+            world.scriptedGameObjects[imported!"dmangos.world.core.map".GameObjectOnMap(destination, go.guid)] = at;
             return true;
         }
         if (!at && !requiresExpiry)

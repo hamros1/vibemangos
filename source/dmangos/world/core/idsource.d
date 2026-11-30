@@ -4,7 +4,7 @@
  * instead of the whole world context (docs/ARCHITECTURE.md, "Dependencies"); `WorldContext` implements it, from its
  * own counters or, in a cluster, the coordinator's blocks of ids.
  */
-module dmangos.world.idsource;
+module dmangos.world.core.idsource;
 
 import dmangos.cluster.ownership : IdKind;
 

@@ -142,7 +142,7 @@ mixin template DeathHandlers()
     import dmangos.world.character.corpse : Corpse, CorpseType, corpseReclaimRadius;
     import dmangos.world.data.database : CorpseRecord;
     import dmangos.world.character.death;
-    import dmangos.world.defines : Power, UnitFlags;
+    import dmangos.world.core.defines : Power, UnitFlags;
     import dmangos.world.objects.movement : baseMoveSpeed, MoveType, Position;
     import dmangos.world.session.opcodes;
     import dmangos.world.session.packets;
@@ -780,8 +780,8 @@ private:
 unittest
 {
     import core.time : MonoTime, seconds;
-    import dmangos.world.grid : cellKeyAt;
-    import dmangos.world.map : Map;
+    import dmangos.world.core.grid : cellKeyAt;
+    import dmangos.world.core.map : Map;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.character.player : DeathState, Player;
@@ -939,7 +939,7 @@ unittest
 
     // Killed by another player's pet: no durability lost (`Unit::DealDamage`: a responsible player).
     {
-        import dmangos.world.defines : equipmentSlotMainhand, inventorySlotBag0;
+        import dmangos.world.core.defines : equipmentSlotMainhand, inventorySlotBag0;
 
         auto sword = me.inventory[inventorySlotBag0, equipmentSlotMainhand];
         const before = sword is null ? 0 : sword.durability;

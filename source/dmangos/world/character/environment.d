@@ -3,7 +3,7 @@
  * falling; mixed into `dmangos.world.character.Character`.
  *
  * Every tenth of a second a moving player's place is looked up in the map's liquids
- * (`dmangos.world.terrain`), which gives its `EnvironmentFlags`: in water, under it, in magma or slime,
+ * (`dmangos.world.core.terrain`), which gives its `EnvironmentFlags`: in water, under it, in magma or slime,
  * in deep water (the open sea), in liquid deep enough to swim. Those drive the mirror timers, the bars
  * the client shows at the top of the screen (CMaNGOS `Player::UpdateMirrorTimers`):
  *
@@ -38,7 +38,7 @@ module dmangos.world.character.environment;
 import dmangos.bytes : ByteWriter;
 import dmangos.world.objects.movement : MovementInfo;
 import dmangos.world.session.opcodes : Opcode;
-import dmangos.world.terrain : LiquidData, LiquidStatus;
+import dmangos.world.core.terrain : LiquidData, LiquidStatus;
 
 /// Where a player is relative to liquids (CMaNGOS `EnvironmentFlags`).
 enum EnvironmentFlags : uint
@@ -457,7 +457,7 @@ final class Surroundings
     import dmangos.world.character : Character;
     import dmangos.world.session : Handles, WorldState;
 
-    import dmangos.world.worldenvironment : WorldEnvironment;
+    import dmangos.world.core.worldenvironment : WorldEnvironment;
 
     private Character me;
 
@@ -479,7 +479,7 @@ final class Surroundings
     import dmangos.world.session.opcodes : Opcode;
     import dmangos.world.character.player : DeathState, PlayerFlags;
     import dmangos.world.spells.spellids : AuraType;
-    import dmangos.world.terrain : LiquidData, LiquidStatus;
+    import dmangos.world.core.terrain : LiquidData, LiquidStatus;
     import dmangos.world.objects.updatefields;
 
     private
@@ -980,16 +980,16 @@ unittest
     import std.path : buildPath;
     import dmangos.extractor.maps : buildTestAdt, convertAdt, TestTerrain;
     import dmangos.world.spells.auras : makeAura;
-    import dmangos.world.config : WorldConfig;
+    import dmangos.world.core.config : WorldConfig;
     import dmangos.world.creatures.creature : CreatureSpawn;
-    import dmangos.world.grid : cellKeyAt;
+    import dmangos.world.core.grid : cellKeyAt;
     import dmangos.world.session.inworld : ArrivalAction;
     import dmangos.world.objects.movement : MovementInfo, Position;
     import dmangos.world.character.player : DeathState;
     import dmangos.world.cluster.replication : encodeState;
     import dmangos.world.spells.spellhandlers : testSpell;
     import dmangos.world.spells.spellids : AuraType;
-    import dmangos.world.terrain : pointAt;
+    import dmangos.world.core.terrain : pointAt;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
     import dmangos.world.objects.updatefields;

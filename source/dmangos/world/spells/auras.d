@@ -561,7 +561,7 @@ struct AuraSet
 
         if (aura.has(AuraType.aurasVisible))
         {
-            import dmangos.world.defines : UnitFlags;
+            import dmangos.world.core.defines : UnitFlags;
 
             const flags = values.get!UNIT_FIELD_FLAGS;
             values.set!UNIT_FIELD_FLAGS(has(AuraType.aurasVisible) ? flags | UnitFlags.aurasVisible
@@ -1249,7 +1249,7 @@ unittest
 /// Detect Magic uses a public unit flag. Keep it while any revealing aura is active.
 unittest
 {
-    import dmangos.world.defines : UnitFlags;
+    import dmangos.world.core.defines : UnitFlags;
     import dmangos.world.objects.updatefields : TypeId;
 
     auto values = UpdateValues(TypeId.unit);

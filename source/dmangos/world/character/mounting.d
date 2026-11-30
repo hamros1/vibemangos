@@ -89,7 +89,7 @@ final class Mounting
     import dmangos.world.character : Character;
     import dmangos.world.session : Handles, WorldState;
 
-    import dmangos.world.worldenvironment : WorldEnvironment;
+    import dmangos.world.core.worldenvironment : WorldEnvironment;
 
     private Character me;
 
@@ -103,7 +103,7 @@ final class Mounting
     }
 
     import dmangos.world.spells.auras : AuraType;
-    import dmangos.world.defines : UnitFlags;
+    import dmangos.world.core.defines : UnitFlags;
     import dmangos.world.character.mounting : mountedCastError, petModeDisableActions, usableMounted;
     import dmangos.world.spells.spellcast : SpellCastResult;
     import dmangos.world.objects.updatefields : UNIT_FIELD_FLAGS, UNIT_FIELD_MOUNTDISPLAYID;

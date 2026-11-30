@@ -7,15 +7,15 @@ module dmangos.world.gm.spawnediting;
 import dmangos.world.creatures.creature : Creature, CreatureSpawn;
 import dmangos.world.objects.gameobject : GameObject, GameObjectSpawn, GameObjectType;
 import dmangos.world.objects.movement : Position;
-import dmangos.world.grid : cellKeyAt;
-import dmangos.world.map : Map;
-import dmangos.world.context : WorldContext;
+import dmangos.world.core.grid : cellKeyAt;
+import dmangos.world.core.map : Map;
+import dmangos.world.core.context : WorldContext;
 
 /// See the module documentation.
 final class SpawnEditor
 {
-    private imported!"dmangos.world.idsource".IdSource ids; /// the world context's role (docs/ARCHITECTURE.md, "Dependencies")
-    import dmangos.world.worldenvironment : WorldEnvironment;
+    private imported!"dmangos.world.core.idsource".IdSource ids; /// the world context's role (docs/ARCHITECTURE.md, "Dependencies")
+    import dmangos.world.core.worldenvironment : WorldEnvironment;
     private WorldEnvironment env; /// what it runs on (docs/ARCHITECTURE.md, "Dependencies")
 
     private WorldContext world;
@@ -75,7 +75,7 @@ final class SpawnEditor
     bool deleteCreatureSpawn(Map map, Creature creature)
     {
         import std.algorithm.mutation : remove;
-        import dmangos.world.grid : cellKeyAt;
+        import dmangos.world.core.grid : cellKeyAt;
 
         const s = creature.spawn;
         if (!env.canWrite())
@@ -211,7 +211,7 @@ final class SpawnEditor
     bool deleteGameObjectSpawn(Map map, GameObject go)
     {
         import std.algorithm.mutation : remove;
-        import dmangos.world.grid : cellKeyAt;
+        import dmangos.world.core.grid : cellKeyAt;
 
         const s = go.spawn;
         if (!env.canWrite())

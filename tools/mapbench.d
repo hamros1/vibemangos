@@ -9,7 +9,7 @@ import core.time : MonoTime, msecs;
 import std.random : Random, uniform;
 import std.stdio : writefln;
 import dmangos.auth.accounts : AccountLevel;
-import dmangos.world.map;
+import dmangos.world.core.map;
 import dmangos.world.creatures.motion : MotionWorld;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.objects : makeGuid, HighGuid, UpdateData, UpdateValues;
@@ -76,7 +76,7 @@ void main()
     {
         auto w = new Walker(makeGuid(HighGuid.unit, 1, i + 1), Position(uniform(0.0f, side, rng), uniform(0.0f, side, rng), 0),
             i % 3 == 0, uniform(0.0f, 6.28f, rng));
-        import dmangos.world.grid : cellKeyAt;
+        import dmangos.world.core.grid : cellKeyAt;
         byCell[cellKeyAt(w.at.x, w.at.y)] ~= w;
         if (w.moves) movers ~= w;
     }

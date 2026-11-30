@@ -264,7 +264,7 @@ bool handleSummonHelperCommand(Character gm, uint entry, uint seconds = 60)
 /// for rename at their next login.
 bool handleAuditNamesCommand(Character gm, string action = "preview")
 {
-    import dmangos.world.names : checkPlayerName, CharNameResult;
+    import dmangos.world.core.names : checkPlayerName, CharNameResult;
 
     if (action != "preview" && action != "apply")
         return false;

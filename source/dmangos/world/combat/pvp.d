@@ -94,7 +94,7 @@ final class PvP
     import dmangos.world.session.opcodes : Opcode;
     import dmangos.world.spells.spellcast : SpellTargets, TargetFlags;
 
-    import dmangos.world.worldenvironment : WorldEnvironment;
+    import dmangos.world.core.worldenvironment : WorldEnvironment;
 
     private Character me;
 
@@ -112,7 +112,7 @@ final class PvP
 
     import dmangos.bytes : ByteReader, ByteWriter;
     import dmangos.world.data.clientdata : Team;
-    import dmangos.world.defines : UnitFlags;
+    import dmangos.world.core.defines : UnitFlags;
     import dmangos.world.social.group : GroupUpdate;
     import dmangos.world.objects.updatefields;
     import dmangos.world.combat.relations : PlayerFlagsPvP;

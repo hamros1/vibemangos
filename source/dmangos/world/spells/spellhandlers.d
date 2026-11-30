@@ -42,7 +42,7 @@ mixin template SpellHandlers()
     import dmangos.world.objects.gameobject : GameObject;
     import dmangos.world.social.group : Group;
     import dmangos.world.character.loot : LootItem;
-    import dmangos.world.defines : maxPowers, Power, Stat;
+    import dmangos.world.core.defines : maxPowers, Power, Stat;
     import dmangos.world.objects.movement : MovementFlags, Position;
     import dmangos.world.session.opcodes;
     import dmangos.world.character.player : DeathState;
@@ -630,7 +630,7 @@ private:
      */
     private bool ammoFor(const(SpellInfo)* spell, out uint entry)
     {
-        import dmangos.world.defines : equipmentSlotRanged, InventoryType;
+        import dmangos.world.core.defines : equipmentSlotRanged, InventoryType;
 
         enum uint spellAttrRanged = 0x2, itemClassWeapon = 2, bow = 2, gun = 3, crossbow = 18;
         if (!(spell.attributes & spellAttrRanged))
@@ -670,7 +670,7 @@ private:
         }
         else if (spell.attributes & 0x2) // a thrown weapon that does not stack wears instead (`Spell::TakeAmmo`)
         {
-            import dmangos.world.defines : equipmentSlotRanged, InventoryType;
+            import dmangos.world.core.defines : equipmentSlotRanged, InventoryType;
 
             const weapon = player.inventory.equipped(equipmentSlotRanged);
             if (weapon !is null && weapon.proto.inventoryType == InventoryType.thrown && weapon.proto.stackable <= 1)
@@ -2428,7 +2428,7 @@ private:
      */
     bool hasItemFitToSpell(const(SpellInfo)* spell)
     {
-        import dmangos.world.defines : equipmentSlotHead, equipmentSlotMainhand, equipmentSlotOffhand,
+        import dmangos.world.core.defines : equipmentSlotHead, equipmentSlotMainhand, equipmentSlotOffhand,
             equipmentSlotRanged, equipmentSlotTabard, ItemClass;
 
         bool fits(ubyte slot)
@@ -2647,7 +2647,7 @@ private:
     {
         import dmangos.world.data.clientdata : actsAsShapeshifted;
         import dmangos.world.combat : hasInArc;
-        import dmangos.world.defines : equipmentSlotMainhand;
+        import dmangos.world.core.defines : equipmentSlotMainhand;
         import dmangos.world.character.player : PlayerFlags;
 
         enum : uint
@@ -3772,7 +3772,7 @@ private:
     package(dmangos.world) void removeInsigniaEffect(const ref SpellTargets targets)
     {
         import dmangos.world.character.corpse : Corpse, CorpseFlags;
-        import dmangos.world.defines : UnitFlags;
+        import dmangos.world.core.defines : UnitFlags;
 
         ulong owner = targets.unit;
         Position at;
@@ -4943,7 +4943,7 @@ private:
         import std.math : PI;
         import dmangos.script.api : EntityRef, Reaction;
         import dmangos.world.creatures.creature : TempSpawnType;
-        import dmangos.world.defines : UnitFlags;
+        import dmangos.world.core.defines : UnitFlags;
         import dmangos.world.objects.movement : Position;
         import dmangos.world.spells.spellcast : duration;
         import dmangos.world.objects.updatefields;
@@ -5047,8 +5047,8 @@ unittest
     import dmangos.dbc : buildDbc;
     import dmangos.world.spells.auras : makeAura;
     import dmangos.world.data.clientdata : chrRacesFormat, factionTemplateFormat, spellRadiusFormat;
-    import dmangos.world.defines : Power;
-    import dmangos.world.grid : cellKeyAt;
+    import dmangos.world.core.defines : Power;
+    import dmangos.world.core.grid : cellKeyAt;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.session.opcodes : Opcode;
     import dmangos.world.character.player : Player;
@@ -5213,8 +5213,8 @@ unittest
     import dmangos.dbc : buildDbc;
     import dmangos.world.spells.auras : makeAura;
     import dmangos.world.data.clientdata : chrRacesFormat, factionTemplateFormat, spellCastTimesFormat, spellRangeFormat;
-    import dmangos.world.defines : Power;
-    import dmangos.world.grid : cellKeyAt;
+    import dmangos.world.core.defines : Power;
+    import dmangos.world.core.grid : cellKeyAt;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.session.opcodes : Opcode;
     import dmangos.world.character.player : Player;
@@ -5410,8 +5410,8 @@ unittest
     import dmangos.world.spells.auras : makeAura;
     import dmangos.world.character.characterdb : GroupRecord, GroupMemberRecord;
     import dmangos.world.data.clientdata : spellCastTimesFormat, spellRangeFormat;
-    import dmangos.world.defines : Power;
-    import dmangos.world.grid : cellKeyAt;
+    import dmangos.world.core.defines : Power;
+    import dmangos.world.core.grid : cellKeyAt;
     import dmangos.world.social.group : RemoveMethod;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.session.opcodes : Opcode;
@@ -5596,8 +5596,8 @@ unittest
     import dmangos.world.character.characterdb : GroupRecord, GroupMemberRecord;
     import dmangos.world.data.clientdata : spellCastTimesFormat, spellRadiusFormat;
     import dmangos.world.creatures.creature : CreatureSpawn;
-    import dmangos.world.defines : Power;
-    import dmangos.world.grid : cellKeyAt;
+    import dmangos.world.core.defines : Power;
+    import dmangos.world.core.grid : cellKeyAt;
     import dmangos.world.social.group : RemoveMethod;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.session.opcodes : Opcode;
@@ -5792,8 +5792,8 @@ unittest
     import dmangos.world.spells.auras : makeAura;
     import dmangos.world.character.characterdb : GroupRecord, GroupMemberRecord;
     import dmangos.world.data.clientdata : spellRadiusFormat;
-    import dmangos.world.defines : Power;
-    import dmangos.world.grid : cellKeyAt;
+    import dmangos.world.core.defines : Power;
+    import dmangos.world.core.grid : cellKeyAt;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.session.opcodes : Opcode;
     import dmangos.world.character.player : Player;
@@ -5948,8 +5948,8 @@ unittest
     import dmangos.vmap.maptree : toInternal;
     import dmangos.world.data.clientdata : chrRacesFormat, factionTemplateFormat, spellCastTimesFormat, spellDurationFormat,
         spellRangeFormat;
-    import dmangos.world.config : WorldConfig;
-    import dmangos.world.defines : Power, UnitFlags;
+    import dmangos.world.core.config : WorldConfig;
+    import dmangos.world.core.defines : Power, UnitFlags;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.session.opcodes : Opcode;
     import dmangos.world.character.player : Player;
@@ -5959,11 +5959,11 @@ unittest
     import dmangos.world.cluster.replication : encodePlayerState;
     import dmangos.world.spells.spellcast;
     import dmangos.protocol.spell;
-    import dmangos.world.terrain : writeTestHouseVmaps;
+    import dmangos.world.core.terrain : writeTestHouseVmaps;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
     import dmangos.world.objects.updatefields;
-    import dmangos.world.grid : cellKeyAt;
+    import dmangos.world.core.grid : cellKeyAt;
 
     const directory = buildPath(tempDir, imported!"std.format".format!"dmangos-spell-handoff-test-%s"(imported!"std.process".thisProcessID));
     writeTestHouseVmaps(directory);
@@ -6347,7 +6347,7 @@ unittest
     auto stone = context.data.items.edit(itemHearthstone);
     stone.details.spells[0].id = home;
     stone.details.spells[0].trigger = 0;
-    import dmangos.world.defines : nullBag, nullSlot;
+    import dmangos.world.core.defines : nullBag, nullSlot;
     import dmangos.world.character.inventory : InventoryResult, ItemPosCount;
 
     ItemPosCount[] dest;
@@ -6629,8 +6629,8 @@ unittest
     context.config.skillFailLootFishing = true;
     assert(opcodesOf(reelIn()).canFind(Opcode.SMSG_LOOT_RESPONSE), "junk");
 
-    import dmangos.world.context : WorldContext;
-    import dmangos.world.grid : cellKeyAt;
+    import dmangos.world.core.context : WorldContext;
+    import dmangos.world.core.grid : cellKeyAt;
     import dmangos.world.session.inworld : ArrivalAction;
     import dmangos.world.cluster.replication : encodeState;
 
@@ -6795,7 +6795,7 @@ unittest
     // A sword's chance on hit (100%): a hit with it casts its spell at the victim.
     {
         import dmangos.world.combat : AttackType;
-        import dmangos.world.defines : equipmentSlotMainhand, inventorySlotBag0;
+        import dmangos.world.core.defines : equipmentSlotMainhand, inventorySlotBag0;
         import dmangos.world.session.packets : ClientItemPos;
 
         enum uint smite = 95607;
@@ -7349,9 +7349,9 @@ unittest
     auto me = cast(Player) rexxar.session.character;
     me.spells ~= shot;
     rexxar.read();
-    import dmangos.world.defines : equipmentSlotRanged;
+    import dmangos.world.core.defines : equipmentSlotRanged;
 
-    import dmangos.world.defines : inventorySlotBag0;
+    import dmangos.world.core.defines : inventorySlotBag0;
     import dmangos.world.session.packets : ClientItemPos;
 
     rexxar.session.inWorld.storeLoot(itemBow, 1, 0, false);
@@ -7630,7 +7630,7 @@ unittest
     import dmangos.world.testclient;
     import dmangos.world.objects.updatefields;
 
-    import dmangos.world.config : WorldConfig;
+    import dmangos.world.core.config : WorldConfig;
 
     auto db = newDatabase();
     auto context = newCreationContext(db, (ref WorldConfig c) { c.rateHealth = 0; }); // no regeneration to blur it
@@ -8048,7 +8048,7 @@ unittest
 {
     import dmangos.dbc : buildDbc;
     import dmangos.world.data.clientdata : spellDurationFormat;
-    import dmangos.world.defines : Power;
+    import dmangos.world.core.defines : Power;
     import dmangos.world.cluster.fencing : FencedDatabase;
     import dmangos.world.objects.gameobject : GameObjectTemplate, GameObjectType;
     import dmangos.world.objects.movement : Position;

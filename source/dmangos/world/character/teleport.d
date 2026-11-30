@@ -52,7 +52,7 @@ mixin template TeleportHandlers()
     import dmangos.log;
     import dmangos.world.data.clientdata : MapEntry;
     import dmangos.world.social.group : GroupUpdate;
-    import dmangos.world.map : packetBody;
+    import dmangos.world.core.map : packetBody;
     import dmangos.world.objects.movement : MovementFlags, MovementInfo, Position;
     import dmangos.world.character.player : DeathState;
     import dmangos.world.character.quests : QuestState;
@@ -857,7 +857,7 @@ unittest
 {
     import std.format : format;
     import dmangos.auth.accounts : AccountLevel;
-    import dmangos.world.context : PlayerRelay, WorldContext;
+    import dmangos.world.core.context : PlayerRelay, WorldContext;
     import dmangos.world.character : Character;
     import dmangos.world.session : WorldSession, WorldState;
 
@@ -1119,7 +1119,7 @@ unittest
 unittest
 {
     import core.time : minutes;
-    import dmangos.world.context : WorldContext;
+    import dmangos.world.core.context : WorldContext;
 
     // The schedule: the first a period after today at the hour, then a period on from the last.
     enum long day = 86_400;

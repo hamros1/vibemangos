@@ -28,7 +28,7 @@ import std.conv : ConvException, to;
 
 import dmangos.log;
 import dmangos.world.data.clientdata : ClientData;
-import dmangos.world.defines;
+import dmangos.world.core.defines;
 import dmangos.world.objects : HighGuid, makeGuid, UpdateData, UpdateValues;
 import dmangos.world.objects.updatefields;
 import dmangos.world.data.worlddata : ItemTemplate, WorldData;

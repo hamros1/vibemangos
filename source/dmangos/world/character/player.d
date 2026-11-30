@@ -27,10 +27,10 @@ import dmangos.world.objects.movement;
 import dmangos.world.objects;
 import dmangos.world.session.opcodes : ChatTag;
 import dmangos.world.session.packets : ServerLevelUpInfo;
-import dmangos.world.defines;
+import dmangos.world.core.defines;
 public import dmangos.world.character.inventory : ItemRecord, parseNumbers;
 import dmangos.world.character.inventory : Inventory, InventoryOwner, Item;
-public import dmangos.world.money : Copper; // the purse is Copper
+public import dmangos.world.core.money : Copper; // the purse is Copper
 import dmangos.world.character.playercreate : KnownAbilities, KnownSkill, NewSkill, NewSpell;
 import dmangos.world.spells : SpellEffect;
 import dmangos.world.character.stats;

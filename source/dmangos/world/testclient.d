@@ -10,14 +10,14 @@ version (unittest):
 // What every session test speaks: importing this module is enough to write one.
 public import std.algorithm.searching : canFind;
 public import dmangos.auth.accounts : AccountLevel;
-public import dmangos.world.context : WorldContext;
+public import dmangos.world.core.context : WorldContext;
 public import dmangos.world.objects.movement : MovementFlags, MovementInfo, Position;
 public import dmangos.bytes;
 public import dmangos.crypto.srp6 : sessionKeyLength;
 public import dmangos.serialization : deserialize, serialize;
-public import dmangos.world.config : WorldConfig;
+public import dmangos.world.core.config : WorldConfig;
 public import dmangos.world.data.database : CharacterRecord, MemoryWorldDatabase;
-public import dmangos.world.names : CharNameResult;
+public import dmangos.world.core.names : CharNameResult;
 public import dmangos.world.session.opcodes;
 public import dmangos.world.session.packets;
 public import dmangos.world.session : WorldSession, WorldState;
@@ -29,7 +29,7 @@ import dmangos.crypto.hash : sha1;
 import dmangos.log;
 import dmangos.world.session.addons : ClientAddon, makeAddonBlock, standardAddonCrc;
 import dmangos.world.session.crypt : CipherState;
-import dmangos.world.context : PlayerRelay;
+import dmangos.world.core.context : PlayerRelay;
 import dmangos.world.data.database : WorldAccount;
 import dmangos.world.data.worlddata : ItemTemplate, PlayerInfo, WorldData;
 import dmangos.world.character.player : CharacterData;
@@ -37,7 +37,7 @@ import dmangos.world.character.player : CharacterData;
 /// An in-memory link for a test that moves one player from its home to another node.
 final class TestPlayerRelay : PlayerRelay
 {
-    private imported!"dmangos.world.worldenvironment".WorldEnvironment env; /// the world context's role (docs/ARCHITECTURE.md, "Dependencies")
+    private imported!"dmangos.world.core.worldenvironment".WorldEnvironment env; /// the world context's role (docs/ARCHITECTURE.md, "Dependencies")
     WorldContext home, owner;
     WorldSession remote;
 

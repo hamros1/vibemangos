@@ -1,7 +1,7 @@
 /**
  * The layout of the `.map` terrain files, shared by the extractor that
  * writes them (`dmangos.extractor.maps`) and the world server that reads them
- * (`dmangos.world.terrain`).
+ * (`dmangos.world.core.terrain`).
  *
  * A file starts with a header of ten `uint`s: the magic "MAPS", the version "z1.4", then the
  * offset and size of the area, height, liquid and hole parts. Each part but the holes starts with

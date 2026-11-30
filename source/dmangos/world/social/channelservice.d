@@ -18,8 +18,8 @@ import dmangos.cluster.protocol : ChannelCommand;
 import dmangos.cluster.services : Call, Service, ServiceKind;
 import dmangos.world.social.channel;
 import dmangos.world.data.clientdata : ClientData;
-import dmangos.world.context : WorldContext;
-import dmangos.world.online : OnlinePlayer;
+import dmangos.world.core.context : WorldContext;
+import dmangos.world.core.online : OnlinePlayer;
 import dmangos.world.session.opcodes : Language, Opcode;
 
 
@@ -68,7 +68,7 @@ struct ChannelsHost
 /// See the module documentation.
 final class ChannelService : MemberDirectory
 {
-    import dmangos.world.worldenvironment : WorldEnvironment;
+    import dmangos.world.core.worldenvironment : WorldEnvironment;
     private WorldEnvironment env; /// what it runs on (docs/ARCHITECTURE.md, "Dependencies")
 
     /// The channels of each team.
@@ -454,7 +454,7 @@ unittest
 /// A replacement host loads the last checkpoint and clears the failed node's disconnected member.
 unittest
 {
-    import dmangos.world.config : WorldConfig;
+    import dmangos.world.core.config : WorldConfig;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.testclient : newCreationContext, newDatabase;
 

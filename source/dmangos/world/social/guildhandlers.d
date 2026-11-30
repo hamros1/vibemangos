@@ -9,7 +9,7 @@
 module dmangos.world.social.guildhandlers;
 
 
-import dmangos.world.money : Copper;
+import dmangos.world.core.money : Copper;
 
 /// The guild charter item, its cost (copper), the display id of its petition, and the signatures it needs.
 enum uint guildCharter = 5863, guildCharterCost = 1000, charterDisplayId = 16161, petitionSignsNeeded = 9;
@@ -33,7 +33,7 @@ mixin template GuildHandlers()
     import dmangos.protocol.guild : ClientGuildInfoText, ClientGuildMotd, ClientGuildName, ClientGuildNote,
         ClientGuildQuery, ClientGuildRank, ClientOfferPetition, ClientPetitionBuy, ClientPetitionQuery,
         ClientSaveGuildEmblem;
-    import dmangos.world.money : Copper;
+    import dmangos.world.core.money : Copper;
     import std.conv : to;
     import dmangos.bytes : ByteReader;
     import dmangos.world.data.database : GuildMemberRecord, GuildRankRecord, GuildRecord;
@@ -298,14 +298,14 @@ mixin template GuildHandlers()
     void handlePetitionBuy(const ClientPetitionBuy request)
     {
         import dmangos.world.character.inventory : InventoryResult, ItemPosCount;
-        import dmangos.world.defines : nullBag, nullSlot;
+        import dmangos.world.core.defines : nullBag, nullSlot;
         import dmangos.world.creatures.npchandlers : NpcFlag;
 
         if (interactableNpc(request.npc, NpcFlag.petitioner) is null || ownGuild() !is null)
             return;
         if (context.guilds.named(request.name) !is null)
             return guildResult(GuildCommand.create, request.name, GuildError.nameExistsS);
-        import dmangos.world.names : normalizedName;
+        import dmangos.world.core.names : normalizedName;
 
         const name = request.name;
         if (name.length < 2 || name.length > 24 || normalizedName(name) is null && name.length < 2)
@@ -1082,7 +1082,7 @@ unittest
     varian.write(Opcode.CMSG_PETITION_BUY, buy.data);
     assert(me.money == Copper(4000), "ten silver");
     assert(me.hasItem(guildCharter), "the charter");
-    import dmangos.world.defines : inventorySlotBag0, inventorySlotItemEnd;
+    import dmangos.world.core.defines : inventorySlotBag0, inventorySlotItemEnd;
     import dmangos.world.character.inventory : Item;
 
     Item charterItem;

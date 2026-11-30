@@ -83,7 +83,7 @@ mixin template EffectHandlers()
     import dmangos.world.spells.auras : Aura, AuraType;
     import dmangos.world.spells.effecthandlers : baseChargeSpeed;
     import dmangos.world.creatures.creature : Creature;
-    import dmangos.world.defines : Power, UnitFlags;
+    import dmangos.world.core.defines : Power, UnitFlags;
     import dmangos.world.combat.relations : canAttack;
     import dmangos.world.spells.spellmods : SpellModOp;
     import dmangos.world.objects.gameobject : GameObject;
@@ -575,7 +575,7 @@ mixin template EffectHandlers()
         at.x += 10 * cos(at.orientation);
         at.y += 10 * sin(at.orientation);
         const ground = map.groundHeight(at.x, at.y, at.z + 5, false);
-        import dmangos.world.terrain : invalidHeight;
+        import dmangos.world.core.terrain : invalidHeight;
 
         if (ground > invalidHeight)
             at.z = ground;
@@ -852,7 +852,7 @@ version (unittest)
 {
     import core.time : MonoTime;
     import dmangos.world.creatures.creature : Creature;
-    import dmangos.world.map : Map;
+    import dmangos.world.core.map : Map;
     import dmangos.world.session.opcodes : Opcode;
     import dmangos.world.character.player : Player;
     import dmangos.world.spells.spellcast : SpellTargets, TargetFlags;
@@ -867,7 +867,7 @@ version (unittest)
      */
     final class Arena
     {
-        import dmangos.world.context : WorldContext;
+        import dmangos.world.core.context : WorldContext;
         import dmangos.world.data.database : MemoryWorldDatabase;
 
         MemoryWorldDatabase db;
@@ -1150,7 +1150,7 @@ unittest
 unittest
 {
     import dmangos.world.spells.auras : AuraSet, AuraType;
-    import dmangos.world.defines : UnitFlags;
+    import dmangos.world.core.defines : UnitFlags;
     import dmangos.world.session.packets : ClientGuid;
     import dmangos.world.testclient : opcodesOf;
     import std.algorithm.searching : canFind;
@@ -1273,7 +1273,7 @@ unittest
     import dmangos.world.spells.auras : makeAura;
     import dmangos.world.testclient : loggedIn, newCreationContext;
     import dmangos.world.cluster.replication : encodeState;
-    import dmangos.world.grid : cellKeyAt;
+    import dmangos.world.core.grid : cellKeyAt;
 
     auto trap = cast(GameObject) a.map.findObject(first);
     auto spot = at;
@@ -1492,7 +1492,7 @@ unittest
 {
     import std.math : isClose;
     import dmangos.world.spells.auras : AuraType, makeAura;
-    import dmangos.world.defines : Power, Stat;
+    import dmangos.world.core.defines : Power, Stat;
     import dmangos.world.objects.updatefields;
 
     auto a = new Arena;
@@ -1551,7 +1551,7 @@ unittest
 unittest
 {
     import dmangos.world.spells.auras : AuraType;
-    import dmangos.world.defines : UnitFlags;
+    import dmangos.world.core.defines : UnitFlags;
     import dmangos.world.objects.updatefields;
 
     auto a = new Arena;

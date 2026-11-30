@@ -11,21 +11,21 @@ import dmangos.world.creatures.creature : Creature;
 import dmangos.world.objects.gameobject : GameObject, GameObjectSpawn;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.cluster.migration : Migrant, MigrantKind;
-import dmangos.world.grid : cellKeyAt;
+import dmangos.world.core.grid : cellKeyAt;
 import dmangos.world.objects : HighGuid, makeGuid, temporaryCounterStart;
 import dmangos.world.instances.bgqueue : battlegroundOfMap;
 import dmangos.script.api : EntityRef;
 import dmangos.world.instances.instancescripting : InstanceScript;
 import dmangos.world.data.database : DungeonFightCheckpoint, InstanceChestRecord, InstanceCorpseRecord, PickpocketRecord,
     QuestActorCheckpoint, WorldDatabase;
-import dmangos.world.map : Map, MapObject;
+import dmangos.world.core.map : Map, MapObject;
 import dmangos.world.data.worlddata : PoolMember;
-import dmangos.world.context : WorldContext;
+import dmangos.world.core.context : WorldContext;
 
 /// See the module documentation.
 final class Dungeons
 {
-    import dmangos.world.worldenvironment : WorldEnvironment;
+    import dmangos.world.core.worldenvironment : WorldEnvironment;
     private WorldEnvironment env; /// what it runs on (docs/ARCHITECTURE.md, "Dependencies")
 
     private WorldContext world;

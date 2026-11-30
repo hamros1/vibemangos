@@ -181,7 +181,7 @@ bool runHonorMaintenance(WorldContext context)
     return true;
 }
 
-import dmangos.world.context : WorldContext;
+import dmangos.world.core.context : WorldContext;
 
 // A week reckoned: rank points by standing, last week's places, old rows folded, run once.
 unittest

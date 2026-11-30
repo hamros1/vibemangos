@@ -9,7 +9,7 @@ Audit of working-tree source at revision `63a67fb`, including local edits. A syn
 - **Stored pointers.** `world/character/inventory.d:710,715` deliberately retains the supplied update-field address. `world/character/player.d:226` and `world/character/playercreate.d:357` provide fields of the same owner object, which Inventory also retains. The supplied address must have that owner lifetime. For spell/template pointers stored by auras, casts and creatures, verify that publication of frozen tables precedes retention. Frozen removal/rebuild explicitly leaves existing pointers on the previous version (`frozen.d:352–369`). Ask the owner whether live edits must update those readers.
 - **GC visibility.** The poller encodes connection addresses as integers (net/server.d:221,301). The typed Connection[] at line 213 owns live objects until after the readiness batch and poller removal at line 533. The foreign/kernel integer cannot serve as the sole GC root. The manual slab cursor in `frozen.d:44–74` is native, so numeric alignment arithmetic there cannot hide an otherwise-live GC object. Deep-copy restrictions keep GC pointers out of unregistered slabs, and `edit` registers only the outer row before giving mutable access to indirect fields (`frozen.d:319–332`). For an indirect element inside a separate native child allocation, registering the outer slice descriptor leaves the child bytes unscanned. A later assignment into that child can install a GC reference without a traced owner. Limit edits to replacing an entire frozen value with a fresh deep copy, or deep-thaw the reachable child storage into traced D memory before permitting nested mutation. Preserve the root registration for the outer row in the latter design. `clear` and frozen `remove` drop the bookkeeping without unregistering old ranges. This preserves old issued addresses and can retain old edited rows’ object graphs. Count rebuilds and bytes on real reloads before changing the arena lifetime.
 - **Generation and type checks.** At `store.d:56–58` compare against a live slot as well as its generation. Raw pointers returned by Store and Side must be reacquired after mutation, including growth and dense swap removal. Chunked script states deliberately avoid relocation on pool growth, while generation/occupancy still controls reuse (`script/registry.d:268–309`). Strengthen tick dispatch at `script/registry.d:614–622` to validate the context type against the kind as event dispatch already does.
-- **Small simplifications.** The final switch at `world/context.d:3775–3785` always returns an actual counter. A ref return expresses this directly. Replace repeated scalar bit-punning with one pair of value-returning helpers based on `vmap/math.d:328,335`, which already compiles as `@safe nothrow @nogc`.
+- **Small simplifications.** The final switch at `world/core/context.d:3775–3785` always returns an actual counter. A ref return expresses this directly. Replace repeated scalar bit-punning with one pair of value-returning helpers based on `vmap/math.d:328,335`, which already compiles as `@safe nothrow @nogc`.
 - **Native ownership.** `navigation.d:122–130` copies the returned tile into D storage before release. `mysql/connection.d:451–479` frees native results after copying each non-null column with its explicit byte length. Keep both copies. In the C++ tile builder, two intermediate array allocations use throwing `new[]` with raw allocations already live. Give them the same failure discipline as the other tile-build steps.
 
 ## Verdict key
@@ -105,18 +105,18 @@ These are pointer results crossing function scope. “Owner-backed” marks an e
 | `source/dmangos/world/data/clientdata.d:1003` | `facialHair` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
 | `source/dmangos/world/data/clientdata.d:1054` | `talentSpellPos` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
 | `source/dmangos/world/data/clientdata.d:1063` | `chatChannelFor` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
-| `source/dmangos/world/context.d:248` | `weatherOf` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
-| `source/dmangos/world/context.d:1375` | `recentHandoff` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
-| `source/dmangos/world/context.d:1650` | `remotePlayer` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
-| `source/dmangos/world/context.d:1659` | `remotePlayer` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
-| `source/dmangos/world/context.d:1776` | `creatureSpawnOf` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
-| `source/dmangos/world/context.d:3582` | `instanceState` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
-| `source/dmangos/world/context.d:3775` | `counterOf` | Explicit receiver return annotation. Result is always present. |
-| `source/dmangos/world/context.d:4010` | `spellInfo` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
-| `source/dmangos/world/context.d:4022` | `broadcastText` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
-| `source/dmangos/world/context.d:4123` | `loanSpawn` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
-| `source/dmangos/world/context.d:4805` | `scriptText` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
-| `source/dmangos/world/context.d:5906` | `auctionHouse` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
+| `source/dmangos/world/core/context.d:248` | `weatherOf` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
+| `source/dmangos/world/core/context.d:1375` | `recentHandoff` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
+| `source/dmangos/world/core/context.d:1650` | `remotePlayer` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
+| `source/dmangos/world/core/context.d:1659` | `remotePlayer` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
+| `source/dmangos/world/core/context.d:1776` | `creatureSpawnOf` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
+| `source/dmangos/world/core/context.d:3582` | `instanceState` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
+| `source/dmangos/world/core/context.d:3775` | `counterOf` | Explicit receiver return annotation. Result is always present. |
+| `source/dmangos/world/core/context.d:4010` | `spellInfo` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
+| `source/dmangos/world/core/context.d:4022` | `broadcastText` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
+| `source/dmangos/world/core/context.d:4123` | `loanSpawn` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
+| `source/dmangos/world/core/context.d:4805` | `scriptText` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
+| `source/dmangos/world/core/context.d:5906` | `auctionHouse` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
 | `source/dmangos/world/creatures/creature.d:450` | `npcTemplate` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
 | `source/dmangos/world/creatures/creature.d:490` | `npcTemplate` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
 | `source/dmangos/world/creatures/creature.d:608` | `npcTemplate` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
@@ -1353,7 +1353,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 208 | lookup | <code>return (c.value1 in player.data.rewardedQuests) is null;</code> | A |
 | 289 | lookup | <code>if (type !in reported)</code> | B |
 
-### `source/dmangos/world/context.d`
+### `source/dmangos/world/core/context.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -2545,7 +2545,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 336 | addr | <code>context.forwardGroup = &amp;bridge.forwardGroup;</code> | F |
 | 384 | addr | <code>metrics.report(&amp;server.busy), context.sessionCount, context.objectCount, context.tickingCount,</code> | P |
 
-### `source/dmangos/world/map.d`
+### `source/dmangos/world/core/map.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -2813,7 +2813,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
-| 59 | type | <code>void addPetData(TestClient* client, imported!"dmangos.world.context".WorldContext context)</code> | P |
+| 59 | type | <code>void addPetData(TestClient* client, imported!"dmangos.world.core.context".WorldContext context)</code> | P |
 | 100 | addr | <code>addPetData(&amp;gul, context);</code> | P |
 | 112 | addr | <code>session.summonPetEffect(&amp;summonImp, 0);</code> | P |
 | 160 | addr | <code>session.summonPetEffect(&amp;summonImp, 0);</code> | P |
@@ -3975,7 +3975,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 880 | lookup | <code>if (auto s = account in mesh.remotes.require(owner, null))</code> | A |
 | 1028 | addr | <code>auto hurt = a.makeCreature(&amp;a.data.creatureSpawns[$ - 1]);</code> | CS |
 
-### `source/dmangos/world/terrain.d`
+### `source/dmangos/world/core/terrain.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -4109,7 +4109,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
-| 27 | return, type | <code>private const(SpellInfo)* scripted(imported!"dmangos.world.context".WorldContext context, uint id, SpellEffect effect,</code> | R |
+| 27 | return, type | <code>private const(SpellInfo)* scripted(imported!"dmangos.world.core.context".WorldContext context, uint id, SpellEffect effect,</code> | R |
 | 39 | lookup | <code>return id in context.data.spells.spells;</code> | R |
 | 52 | addr | <code>auto creature = context.makeCreature(&amp;spawn);</code> | CS |
 | 208 | addr | <code>auto v = &amp;session.player.values;</code> | P |
@@ -4118,7 +4118,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 315 | addr | <code>auto v = &amp;hero.session.inWorld.player.values;</code> | P |
 | 344 | lookup | <code>assert(8063 !in context.data.spellScriptNames);</code> | B |
 
-### `source/dmangos/world/writebehind.d`
+### `source/dmangos/world/core/writebehind.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|

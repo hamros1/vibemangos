@@ -7,7 +7,7 @@ module dmangos.world.objects.spawnindex;
 
 import dmangos.world.creatures.creature : CreatureSpawn;
 import dmangos.world.objects.gameobject : GameObjectSpawn;
-import dmangos.world.worldenvironment : WorldEnvironment;
+import dmangos.world.core.worldenvironment : WorldEnvironment;
 
 /// See the module documentation.
 final class SpawnIndex

@@ -14,8 +14,8 @@ import std.algorithm.comparison : max, min;
 import std.math : round;
 import std.traits : EnumMembers;
 
-public import dmangos.world.defines : Power, Stat;
-import dmangos.world.defines;
+public import dmangos.world.core.defines : Power, Stat;
+import dmangos.world.core.defines;
 import dmangos.world.data.worlddata : ItemTemplate, LevelStats, ClassLevelStats;
 
 /// The kinds of weapon attack.

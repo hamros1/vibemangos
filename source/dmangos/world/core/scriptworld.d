@@ -4,13 +4,13 @@
  * world database. The role a part takes for them instead of the whole world context (docs/ARCHITECTURE.md,
  * "Dependencies"); `WorldContext` implements it.
  */
-module dmangos.world.scriptworld;
+module dmangos.world.core.scriptworld;
 
 import dmangos.script.api : ActionResult, EntityRef;
 import dmangos.script.registry : ScriptHandle;
 import dmangos.world.creatures.dbscripts : DbScriptType, ScriptUnique;
 import dmangos.world.instances.instancescripting : InstanceScript;
-import dmangos.world.map : Map;
+import dmangos.world.core.map : Map;
 
 /// See the module documentation.
 interface ScriptWorld

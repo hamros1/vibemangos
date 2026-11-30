@@ -3,7 +3,7 @@
  * yards, keyed by their two coordinates. Maps keep players and spawned
  * objects by cell, and the world data indexes spawns the same way.
  */
-module dmangos.world.grid;
+module dmangos.world.core.grid;
 
 import std.math : floor;
 
@@ -11,7 +11,7 @@ import std.math : floor;
 enum float cellSize = 533.3333f / 8;
 
 /// Outside the client's supported map bounds, which are 256 cells from the origin in each direction.
-package enum ulong noCell = 0x8000_0000_8000_0000UL;
+package(dmangos.world) enum ulong noCell = 0x8000_0000_8000_0000UL;
 
 /// The cell coordinate of a world coordinate.
 int cellCoordinate(float coordinate) pure nothrow @nogc @safe

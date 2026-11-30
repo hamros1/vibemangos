@@ -186,7 +186,7 @@ bool exitInstance(Character gm)
 // ---------------------------------------------------------------------------
 
 import std.format : format;
-import dmangos.world.context : WorldContext;
+import dmangos.world.core.context : WorldContext;
 import dmangos.world.gm.targets : GmSink;
 
 /// Whether this node knows copy `id` (it hosts its dungeon).
@@ -196,7 +196,7 @@ bool instanceHere(WorldContext context, uint id)
 }
 
 /// The kind of a map, as `.instance info` names it: raid, dungeon ("Non-Raid"), battleground ("PvP") or continent.
-string mapTypeString(imported!"dmangos.world.worldenvironment".WorldEnvironment env, uint mapId)
+string mapTypeString(imported!"dmangos.world.core.worldenvironment".WorldEnvironment env, uint mapId)
 {
     const entry = env.clientData.maps.lookup(mapId);
     if (entry is null)
@@ -211,7 +211,7 @@ string mapTypeString(imported!"dmangos.world.worldenvironment".WorldEnvironment 
 }
 
 /// The map's name from `Map.dbc` (its id if unknown), as the commands show it.
-string mapName(imported!"dmangos.world.worldenvironment".WorldEnvironment env, uint mapId)
+string mapName(imported!"dmangos.world.core.worldenvironment".WorldEnvironment env, uint mapId)
 {
     const entry = env.clientData.maps.lookup(mapId);
     return entry is null ? format!"%s"(mapId) : entry.name[0];

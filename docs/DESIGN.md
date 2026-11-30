@@ -167,7 +167,7 @@ never acknowledged), relevance is a radius around the player, and the crowd cost
 
 **Problem.** Writing to MySQL from the game loop lets one slow statement stall the tick.
 
-**Decision** (`dmangos.world.writebehind`):
+**Decision** (`dmangos.world.core.writebehind`):
 * **Writes behind the loop.** `WriteBehind` wraps `WorldDatabase`. A write (a method that returns
   nothing, with plain-data arguments) is encoded into bytes and queued, and the call returns at once.
   A thread of its own, with its own connections, writes the queue in the order it was made. The layer

@@ -13,7 +13,7 @@ module dmangos.world.character.talenthandlers;
 
 import dmangos.protocol.spell : ClientLearnTalent;
 
-import dmangos.world.money : Copper;
+import dmangos.world.core.money : Copper;
 
 /// See the module documentation.
 final class Talents
@@ -23,7 +23,7 @@ final class Talents
     import dmangos.world.session.packets : ClientGuid;
     import dmangos.bytes : ByteReader, ByteWriter;
 
-    import dmangos.world.worldenvironment : WorldEnvironment;
+    import dmangos.world.core.worldenvironment : WorldEnvironment;
 
     private Character me;
 
@@ -36,7 +36,7 @@ final class Talents
         this.env = env;
     }
 
-    import dmangos.world.money : Copper;
+    import dmangos.world.core.money : Copper;
     import dmangos.bytes : ByteReader;
     import dmangos.log : info;
     import dmangos.world.spells.auras : Aura, makeAura;
@@ -265,7 +265,7 @@ package(dmangos.world):
      */
     package(dmangos.world) void refreshEquipSpells()
     {
-        import dmangos.world.defines : inventorySlotBag0, inventorySlotBagEnd;
+        import dmangos.world.core.defines : inventorySlotBag0, inventorySlotBagEnd;
 
         import dmangos.world.character.enchantments : EnchantmentType;
 
@@ -396,7 +396,7 @@ package(dmangos.world):
      */
     package(dmangos.world) void refreshEquipBoundPassives()
     {
-        import dmangos.world.defines : equipmentSlotMainhand, equipmentSlotOffhand, ItemClass;
+        import dmangos.world.core.defines : equipmentSlotMainhand, equipmentSlotOffhand, ItemClass;
 
         enum uint applyAura = 6;
         bool worn(const(SpellInfo)* spell)
@@ -454,7 +454,7 @@ unittest
     import dmangos.dbc : buildDbc;
     import dmangos.world.spells.auras : AuraType;
     import dmangos.world.data.clientdata : talentFormat, talentTabFormat;
-    import dmangos.world.defines : Stat;
+    import dmangos.world.core.defines : Stat;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.session.opcodes;
     import dmangos.world.character.player : Player;
@@ -535,7 +535,7 @@ unittest
 unittest
 {
     import dmangos.world.spells.auras : AuraType;
-    import dmangos.world.defines : equipmentSlotMainhand, inventorySlotBag0, Stat;
+    import dmangos.world.core.defines : equipmentSlotMainhand, inventorySlotBag0, Stat;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.session.opcodes;
     import dmangos.world.session.packets : ClientItemPos, ClientSwapInvItem;

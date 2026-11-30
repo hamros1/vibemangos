@@ -16,7 +16,7 @@ import dmangos.bytes : ByteReader;
 import dmangos.world.spells.auras : Aura, AuraType, makeAura;
 import dmangos.world.combat : AttackType, MeleeDamage, MeleeHitOutcome;
 import dmangos.world.creatures.creature : Creature;
-import dmangos.world.defines : PlayerClass, Power;
+import dmangos.world.core.defines : PlayerClass, Power;
 import dmangos.world.session.opcodes : Opcode;
 import dmangos.world.realspelltests : haveRealData, RealWorld;
 import dmangos.world.spells.spellcast : SpellCastResult;
@@ -122,7 +122,7 @@ private ulong foe(ref RealWorld w, ref TestClient who, uint entry = 448, float d
 /// `who` takes the item `entry` and wears it (in its own slot).
 private void wear(ref TestClient who, uint entry)
 {
-    import dmangos.world.defines : inventorySlotBag0;
+    import dmangos.world.core.defines : inventorySlotBag0;
     import dmangos.world.session.packets : ClientItemPos;
 
     auto me = who.session.inWorld;
@@ -1209,7 +1209,7 @@ private void checkStatClaims(StatClaim[] claims)
 unittest
 {
     import dmangos.world.character : Character;
-    import dmangos.world.defines : Stat;
+    import dmangos.world.core.defines : Stat;
 
     if (!haveRealData())
         return;
@@ -1247,7 +1247,7 @@ unittest
  */
 unittest
 {
-    import dmangos.world.defines : Stat;
+    import dmangos.world.core.defines : Stat;
 
     if (!haveRealData())
         return;
@@ -2273,7 +2273,7 @@ private void shift(ref RealWorld w, ref TestClient who, uint spell)
  */
 unittest
 {
-    import dmangos.world.defines : Stat;
+    import dmangos.world.core.defines : Stat;
 
     if (!haveRealData())
         return;
@@ -2657,7 +2657,7 @@ unittest
 unittest
 {
     import dmangos.world.character : Character;
-    import dmangos.world.defines : Stat;
+    import dmangos.world.core.defines : Stat;
 
     if (!haveRealData())
         return;
@@ -2710,7 +2710,7 @@ unittest
  */
 unittest
 {
-    import dmangos.world.defines : Stat;
+    import dmangos.world.core.defines : Stat;
 
     if (!haveRealData())
         return;
@@ -2810,7 +2810,7 @@ unittest
             me.player.values.get!UNIT_FIELD_POWER1(Power.rage)));
         me.player.values.set!UNIT_FIELD_POWER1(Power.rage, 0u);
         {
-            import dmangos.world.defines : UnitFlags;
+            import dmangos.world.core.defines : UnitFlags;
 
             assert(me.player.values.get!UNIT_FIELD_FLAGS & UnitFlags.inCombat, "considered in combat");
         }

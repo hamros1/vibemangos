@@ -25,7 +25,7 @@ import core.time : Duration, MonoTime, msecs, seconds;
 import std.algorithm.comparison : max;
 
 import dmangos.cluster.regions;
-import dmangos.world.grid : cellKey;
+import dmangos.world.core.grid : cellKey;
 import dmangos.log;
 
 /// The margin added to a lease for clocks that do not run at quite the same rate.

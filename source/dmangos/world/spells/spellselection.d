@@ -4,9 +4,9 @@ module dmangos.world.spells.spellselection;
 import std.algorithm.comparison : max;
 import std.algorithm.searching : canFind;
 import dmangos.world.data.clientdata : ClientData;
-import dmangos.world.map : Map;
+import dmangos.world.core.map : Map;
 import dmangos.world.objects.gameobject : GameObjectAction;
-import dmangos.world.map : Map, MapObject;
+import dmangos.world.core.map : Map, MapObject;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.spells.spellcast : radius, range, SpellTargets, TargetFlags;
 import dmangos.world.spells.spelldamage : namedCreatureShape;
@@ -390,7 +390,7 @@ unittest
     import dmangos.world.objects.gameobject : GameObject, GameObjectSpawn, GameObjectTemplate, GameObjectType,
         goFlagLocked, goStateActiveAlternative, goStateReady;
     import dmangos.world.creatures.eventai : castTriggered;
-    import dmangos.world.grid : cellKeyAt;
+    import dmangos.world.core.grid : cellKeyAt;
     import dmangos.world.character.player : Player;
     import dmangos.world.character.quests : Quest, QuestState, QuestStatus, specialKillOrCast;
     import dmangos.world.cluster.replication : encodePlayerState, encodeState;
@@ -607,10 +607,10 @@ unittest
     import dmangos.dbc : buildDbc;
     import dmangos.serialization : serialize;
     import dmangos.world.data.clientdata : spellDurationFormat, spellRadiusFormat, spellRangeFormat;
-    import dmangos.world.context : WorldContext;
+    import dmangos.world.core.context : WorldContext;
     import dmangos.world.creatures.creature : Creature, CreatureSpawn;
     import dmangos.world.creatures.eventai : castTriggered;
-    import dmangos.world.grid : cellKeyAt;
+    import dmangos.world.core.grid : cellKeyAt;
     import dmangos.world.session.inworld : ArrivalAction;
     import dmangos.world.character.player : Player;
     import dmangos.world.cluster.replication : encodeState, Replicator;
@@ -910,7 +910,7 @@ unittest
     import dmangos.world.spells.auras : makeAura;
     import dmangos.world.data.clientdata : spellDurationFormat;
     import dmangos.world.creatures.creature : Creature, CreatureSpawn;
-    import dmangos.world.grid : cellCoordinate, cellKeyAt;
+    import dmangos.world.core.grid : cellCoordinate, cellKeyAt;
     import dmangos.world.character.player : Player;
     import dmangos.world.character.quests : Quest, QuestState, QuestStatus, specialKillOrCast;
     import dmangos.world.cluster.replication : encodePlayerState, encodeState;
@@ -1114,10 +1114,10 @@ unittest
     import dmangos.cluster.protocol : AreaDamage;
     import dmangos.dbc : buildDbc;
     import dmangos.world.data.clientdata : factionTemplateFormat, spellDurationFormat, spellRadiusFormat;
-    import dmangos.world.context : WorldContext;
+    import dmangos.world.core.context : WorldContext;
     import dmangos.world.creatures.creature : Creature, CreatureSpawn;
     import dmangos.world.creatures.eventai : castTriggered;
-    import dmangos.world.grid : cellKeyAt;
+    import dmangos.world.core.grid : cellKeyAt;
     import dmangos.world.cluster.replication : encodeState;
     import dmangos.world.spells.spellcast : SpellMissInfo, spellAttrEx2CantCrit, spellAttrEx3AlwaysHit;
     import dmangos.world.spells.spellhandlers : testSpell;
@@ -1244,7 +1244,7 @@ unittest
     import dmangos.world.creatures.creature : CreatureSpawn;
     import dmangos.world.creatures.dbscripts : DbScriptStep, DbScriptType, ScriptCommand, ScriptFlag;
     import dmangos.world.creatures.eventai : castTriggered;
-    import dmangos.world.grid : cellKeyAt;
+    import dmangos.world.core.grid : cellKeyAt;
     import dmangos.world.character.player : Player;
     import dmangos.world.cluster.replication : encodePlayerState, encodeState;
     import dmangos.world.spells.spellcast : SpellMissInfo, spellAttrEx3AlwaysHit;

@@ -5,7 +5,7 @@
  * `InWorldHandlers` is mixed into `dmangos.world.character.Character`, like
  * `dmangos.world.session.charscreen.CharacterScreenHandlers`.
  *
- * Movement is shown to those who see the player (`dmangos.world.map`) and
+ * Movement is shown to those who see the player (`dmangos.world.core.map`) and
  * checked against the player's speed. Chat reaches those in range, the
  * group, a channel or one player, depending on its type; a message starting
  * with `.` may be a command (`dmangos.world.gm.commands`).
@@ -55,10 +55,10 @@ mixin template InWorldHandlers()
     import dmangos.auth.accounts : AccountLevel;
     import dmangos.bytes : ByteWriter;
     import dmangos.log;
-    import dmangos.world.defines : maxActionButtons;
+    import dmangos.world.core.defines : maxActionButtons;
     import dmangos.world.data.database : TicketRecord;
     import dmangos.world.social.group : GroupUpdate;
-    import dmangos.world.map : packetBody;
+    import dmangos.world.core.map : packetBody;
     import dmangos.world.objects.movement : baseMoveSpeed, MovementFlags, MovementInfo, MoveType, movingOrTurning, Position;
     import dmangos.world.session.opcodes;
     import dmangos.world.session.packets;
@@ -1904,7 +1904,7 @@ private:
         import dmangos.world.session.whisper : deliverWhisper, WhisperFrom;
 
         const from = WhisperFrom(player.guid, player.data.race, isStaff, player.chatTag);
-        import dmangos.world.online : OnlinePlayer;
+        import dmangos.world.core.online : OnlinePlayer;
         OnlinePlayer target = players.onlinePlayer(to);
         if (target is null)
             if (auto copy = currentBattleground())

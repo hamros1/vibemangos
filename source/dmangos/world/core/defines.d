@@ -7,7 +7,7 @@
  * where a power type is expected. Inventory positions stay plain `ubyte`
  * constants: they are arithmetic (ranges of slots), not choices.
  */
-module dmangos.world.defines;
+module dmangos.world.core.defines;
 
 /// The player classes (`ChrClasses.dbc` ids).
 enum PlayerClass : ubyte

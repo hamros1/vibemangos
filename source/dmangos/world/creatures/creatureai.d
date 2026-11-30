@@ -10,7 +10,7 @@
 module dmangos.world.creatures.creatureai;
 
 import dmangos.protocol.combat : attackStartPacket, attackStopPacket, attackerStateUpdate;
-import dmangos.world.map : Map;
+import dmangos.world.core.map : Map;
 
 /// What a creature's linked creatures react to (`Map.linked`).
 enum LinkEvent : ubyte { aggro, evade, despawn }
@@ -20,7 +20,7 @@ import std.math : atan2, cos, sin, sqrt;
 import dmangos.world.combat;
 import dmangos.world.creatures.creature : Creature, VirtualItem;
 import dmangos.world.objects.gameobject : GameObject;
-import dmangos.world.defines : UnitFlags;
+import dmangos.world.core.defines : UnitFlags;
 import dmangos.world.creatures.motion : habitatDestination, IdleMovement, launch, launchHabitatPath, launchShoreLeg,
     MotionWorld, MovementGenerator, readMovement, saveMovement, selectMovement, stopMoving, WaypointStore;
 import dmangos.world.objects.movement : MovementFlags, Position;
@@ -379,7 +379,7 @@ final class CreatureAI : Scripted, CreatureHost, ScourgeCampHost
     void died(Map world)
     {
         world_ = world;
-        if (auto map = cast(imported!"dmangos.world.map".Map) world)
+        if (auto map = cast(imported!"dmangos.world.core.map".Map) world)
             map.trackCreatureCombat(me, false);
         if (world !is null)
             interruptCast();
@@ -1053,7 +1053,7 @@ private:
             {
                 if (auto copy = meleeReplica(world, guid))
                 {
-                    auto target = UnitRef.observed(copy, cast(imported!"dmangos.world.map".Map) world);
+                    auto target = UnitRef.observed(copy, cast(imported!"dmangos.world.core.map".Map) world);
                     if (target.alive && canAttack(relating, target.combatRelations(me.client), me.client))
                     {
                         remoteThreat[guid] = true;
@@ -1103,9 +1103,9 @@ private:
         meleeAttackIfReady(target, world);
     }
 
-    private imported!"dmangos.world.map".Map remoteMeleeMap(Map world)
+    private imported!"dmangos.world.core.map".Map remoteMeleeMap(Map world)
     {
-        import dmangos.world.map : Map;
+        import dmangos.world.core.map : Map;
 
         auto map = world;
         return map !is null && map.swingsRemotely
@@ -1114,7 +1114,7 @@ private:
 
     private imported!"dmangos.world.cluster.replication".Replica meleeReplica(Map world, ulong guid)
     {
-        import dmangos.world.map : Map;
+        import dmangos.world.core.map : Map;
         import dmangos.world.cluster.replication : Replica;
 
         if (auto map = world)
@@ -1559,7 +1559,7 @@ private:
     void enterEvadeMode(Map world)
     {
         const wasFighting = inCombat_;
-        if (auto map = cast(imported!"dmangos.world.map".Map) world)
+        if (auto map = cast(imported!"dmangos.world.core.map".Map) world)
             map.trackCreatureCombat(me, false);
         world_ = world;
         spellListTimers = null; // its list's timers start again in its next fight

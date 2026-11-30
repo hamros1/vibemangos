@@ -1,7 +1,7 @@
 /**
  * The world divided into regions that nodes own (docs/CLUSTER.md).
  *
- * A region is a rectangle of map cells (`dmangos.world.grid`, 66.67 yards). Every map starts as one
+ * A region is a rectangle of map cells (`dmangos.world.core.grid`, 66.67 yards). Every map starts as one
  * region over the whole grid; `partition` splits the most expensive region at the median of its
  * cost, along the longer side of where that cost lies, until there are as many regions as asked for
  * (a k-d tree whose leaves are the regions). Cost, until the cluster measures it, is the
@@ -17,7 +17,7 @@ import std.algorithm.comparison : max, min;
 import std.algorithm.sorting : sort;
 
 import dmangos.serialization : LengthPrefix;
-import dmangos.world.grid : cellKey;
+import dmangos.world.core.grid : cellKey;
 
 @safe: // the compiler checks every function here
 

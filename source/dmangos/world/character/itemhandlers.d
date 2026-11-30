@@ -14,18 +14,18 @@
 module dmangos.world.character.itemhandlers;
 
 
-import dmangos.world.money : Copper;
+import dmangos.world.core.money : Copper;
 
 /// See the module documentation.
 mixin template ItemHandlers()
 {
     import dmangos.protocol.item : ClientWrapItem;
-    import dmangos.world.money : Copper;
+    import dmangos.world.core.money : Copper;
     import dmangos.world.data.database : LootAwardKey;
     import std.algorithm.searching : countUntil;
     import dmangos.log;
     import dmangos.world.creatures.creature : Creature, Npc;
-    import dmangos.world.defines;
+    import dmangos.world.core.defines;
     import dmangos.world.character.inventory;
     import dmangos.world.creatures.npcdata : VendorItem;
     import dmangos.world.creatures.npchandlers : NpcFlag;
@@ -760,7 +760,7 @@ version (unittest)
 {
     import dmangos.bytes : ByteReader;
     import dmangos.serialization : deserialize;
-    import dmangos.world.defines;
+    import dmangos.world.core.defines;
     import dmangos.world.character.inventory;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
@@ -866,7 +866,7 @@ unittest
 /// Limited stock of a vendor another node simulates: reserved there, used, refused or given back.
 unittest
 {
-    import dmangos.world.grid : cellKeyAt;
+    import dmangos.world.core.grid : cellKeyAt;
     import dmangos.world.creatures.npcdata : VendorItem;
     import dmangos.world.cluster.replication : encodeState, Replicable;
 

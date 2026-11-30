@@ -19,7 +19,7 @@ import std.format : format;
 import dmangos.bytes : ByteReader;
 import dmangos.world.creatures.creature : Creature, TempSpawnType;
 import dmangos.world.objects.gameobject : GameObject;
-import dmangos.world.map : Map, MapObject;
+import dmangos.world.core.map : Map, MapObject;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.session.opcodes : ChatType, Opcode;
 import dmangos.world.character.player : Player;
@@ -744,8 +744,8 @@ final class Dungeon
     private void reconnect(bool handoff, bool crash = false)
     {
         import dmangos.cluster.regions : Region;
-        import dmangos.world.config : WorldConfig;
-        import dmangos.world.context : WorldContext;
+        import dmangos.world.core.config : WorldConfig;
+        import dmangos.world.core.context : WorldContext;
 
         const copy = instanceId;
         Position[] where;

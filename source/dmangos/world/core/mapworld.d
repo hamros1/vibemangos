@@ -1,7 +1,7 @@
 /**
  * The role a map holds of its world (`Map.world`): see `MapWorld`.
  */
-module dmangos.world.mapworld;
+module dmangos.world.core.mapworld;
 
 import dmangos.cluster.services : ServiceHost;
 import dmangos.script.registry : ScriptRuntime;
@@ -10,21 +10,21 @@ import dmangos.world.cluster.clusterhooks : ClusterHooks;
 import dmangos.world.creatures.creature : Creature;
 import dmangos.world.social.group : Groups;
 import dmangos.world.social.grouprelay : GroupRelay;
-import dmangos.world.idsource : IdSource;
+import dmangos.world.core.idsource : IdSource;
 import dmangos.world.creatures.creaturedeath : DeadCreatures;
 import dmangos.world.creatures.creaturelinking : Linking;
 import dmangos.world.cluster.creatureloans : CreatureLoans;
 import dmangos.world.objects.gameobject : GameObject;
-import dmangos.world.map : Inhabitant, Map, MapObject;
+import dmangos.world.core.map : Inhabitant, Map, MapObject;
 import dmangos.world.objects.objectrespawns : ObjectRespawns;
 import dmangos.world.objects.objectscripts : ObjectScripts;
 import dmangos.world.character.player : Player;
 import dmangos.world.spells.remotespells : RemoteSpells;
 import dmangos.world.cluster.replication : Replica;
-import dmangos.world.scriptworld : ScriptWorld;
+import dmangos.world.core.scriptworld : ScriptWorld;
 import dmangos.world.objects : UpdateValues;
 import dmangos.world.data.worlddata : SpawnDataTemplate;
-import dmangos.world.worldenvironment : WorldEnvironment;
+import dmangos.world.core.worldenvironment : WorldEnvironment;
 
 /**
  * What a map tells its world of, and asks it (`Map.world`): objects arriving and leaving, deaths, traps sprung,

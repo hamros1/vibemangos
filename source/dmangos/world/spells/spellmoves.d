@@ -4,7 +4,7 @@
  */
 module dmangos.world.spells.spellmoves;
 
-import dmangos.world.map : Map;
+import dmangos.world.core.map : Map;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.combat.unit : UnitRef;
 
@@ -15,7 +15,7 @@ import dmangos.world.combat.unit : UnitRef;
 Position chargeEnd(W)(W map, Position from, UnitRef victim)
 {
     import std.math : atan2, sqrt;
-    import dmangos.world.terrain : invalidHeight;
+    import dmangos.world.core.terrain : invalidHeight;
 
     const to = victim.position;
     const reach = victim.fighter.combatReach;
@@ -38,7 +38,7 @@ Position chargeEnd(W)(W map, Position from, UnitRef victim)
 Position blinkEnd(Map map, Position from, float distance)
 {
     import dmangos.world.spells.effecthandlers : leapDestination;
-    import dmangos.world.terrain : invalidHeight;
+    import dmangos.world.core.terrain : invalidHeight;
 
     const level = map.collision is null || !(map.groundHeight(from.x, from.y, from.z + 1, false) > invalidHeight);
     float groundAt(float x, float y, float z)

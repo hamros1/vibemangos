@@ -16,7 +16,7 @@ import dmangos.auth.accounts : AccountLevel;
 import dmangos.bytes : ByteReader, ByteWriter, floatBits;
 import dmangos.world.creatures.creature : Creature, CreatureSpawn;
 import dmangos.world.objects.gameobject : GameObject, GameObjectSpawn, GameObjectTemplate;
-import dmangos.world.grid : cellKeyAt;
+import dmangos.world.core.grid : cellKeyAt;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.session.opcodes : Opcode;
 import dmangos.world.testclient;
@@ -114,7 +114,7 @@ unittest
 unittest
 {
     import dmangos.scripts.deadmines : factoryDoor, rhahkZor;
-    import dmangos.world.context : WorldContext;
+    import dmangos.world.core.context : WorldContext;
     import dmangos.world.instances.instancescripting : instanceDataPrefix;
     import dmangos.world.session.packets : ClientGuid;
 
@@ -353,7 +353,7 @@ unittest
     import dmangos.cluster.regions : CellRect, Region, RegionState;
     import dmangos.script.api : Location, Waypoint;
     import dmangos.world.creatures.creature : TempSpawnType;
-    import dmangos.world.grid : cellCoordinate;
+    import dmangos.world.core.grid : cellCoordinate;
     import dmangos.world.cluster.migration : encodeBundle;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.character.quests : Quest, QuestState;
@@ -638,7 +638,7 @@ unittest
     import dmangos.world.spells.caster : Caster;
     import dmangos.world.data.clientdata : spellDurationFormat;
     import dmangos.world.cluster.fencing : FencedDatabase;
-    import dmangos.world.defines : Power;
+    import dmangos.world.core.defines : Power;
     import dmangos.world.session.inworld : ArrivalAction;
     import dmangos.world.character.quests : Quest, QuestState, QuestStatus;
     import dmangos.world.cluster.replication : encodeState;
@@ -1492,7 +1492,7 @@ unittest
 /// around the player it was cast at (`event_test_summon` puts a creature beside them).
 unittest
 {
-    import dmangos.world.map : MapObject;
+    import dmangos.world.core.map : MapObject;
     import dmangos.world.spells : SpellInfo;
 
     auto db = newDatabase();
@@ -1530,7 +1530,7 @@ unittest
 unittest
 {
     import dmangos.world.spells.auras : makeAura;
-    import dmangos.world.map : MapObject;
+    import dmangos.world.core.map : MapObject;
     import dmangos.world.spells : SpellInfo;
 
     auto db = newDatabase();

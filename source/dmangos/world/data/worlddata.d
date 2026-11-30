@@ -28,7 +28,7 @@ import dmangos.world.instances.bgqueue : BattlegroundTemplate, BattlegroundType;
 import dmangos.world.character.enchantments : EnchantmentEffect, EnchantmentType, RandomEnchantment;
 import dmangos.world.events.gameevents : GameEvent, ScheduleType;
 import dmangos.world.creatures.creaturelinking : CreatureLinks, Formation;
-import dmangos.world.grid : cellKeyAt;
+import dmangos.world.core.grid : cellKeyAt;
 import dmangos.world.creatures.motion : MotionType, WaypointNode, WaypointStore;
 import dmangos.world.character.loot : lootColumns, lootRow, LootStore, LootStores;
 import dmangos.world.creatures.npcdata : BroadcastText, NpcData;
@@ -797,7 +797,7 @@ final class WorldData
     /// The optional extension table is absent on unmodified Classic-DB installations.
     private void loadQuestSpawnPhases(MySqlConnection world)
     {
-        import dmangos.world.defines : UnitFlags;
+        import dmangos.world.core.defines : UnitFlags;
 
         if (!world.query!("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() "
                 ~ "AND table_name = 'quest_spawn_phase'")()[0].get!uint(0))
@@ -1546,7 +1546,7 @@ private:
     /// Whether an action button's slot, type and action are valid.
     public bool isActionButtonDataValid(CreateAction action) const
     {
-        import dmangos.world.defines : ActionButtonType, maxActionButtons;
+        import dmangos.world.core.defines : ActionButtonType, maxActionButtons;
 
         if (action.button >= maxActionButtons)
             return false;

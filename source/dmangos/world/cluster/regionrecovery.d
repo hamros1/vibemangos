@@ -11,21 +11,21 @@ import dmangos.cluster.regions : Region;
 import dmangos.world.creatures.creature : Creature, CreatureSpawn, TempSpawnType;
 import dmangos.world.objects.gameobject : GameObject, GameObjectSpawn, GameObjectTemplate, GameObjectType;
 import dmangos.world.cluster.migration : Migrant, MigrantKind, encodeBundle;
-import dmangos.world.grid : cellKeyAt;
+import dmangos.world.core.grid : cellKeyAt;
 import dmangos.world.objects : HighGuid, highGuidOf, makeGuid, temporaryCounterStart;
 import dmangos.world.instances.bgqueue : battlegroundOfMap;
 import dmangos.script.api : EntityRef;
 import dmangos.world.data.database : DungeonFightCheckpoint, InstanceChestRecord, InstanceCorpseRecord, PickpocketRecord,
     QuestActorCheckpoint, WorldDatabase;
-import dmangos.world.map : Map, MapObject;
+import dmangos.world.core.map : Map, MapObject;
 import dmangos.world.character : Character;
 import dmangos.world.data.worlddata : PoolMember;
-import dmangos.world.context : WorldContext;
+import dmangos.world.core.context : WorldContext;
 
 /// See the module documentation.
 final class RegionRecoverer
 {
-    import dmangos.world.worldenvironment : WorldEnvironment;
+    import dmangos.world.core.worldenvironment : WorldEnvironment;
     private WorldEnvironment env; /// what it runs on (docs/ARCHITECTURE.md, "Dependencies")
 
     private WorldContext world;
@@ -562,7 +562,7 @@ final class RegionRecoverer
 
     package(dmangos.world) void checkpointOutdoorScriptObject(Map map, GameObject go, bool immediate = false)
     {
-        const expires = world.scriptedGameObjects.get(imported!"dmangos.world.map".GameObjectOnMap(map, go.guid), 0L);
+        const expires = world.scriptedGameObjects.get(imported!"dmangos.world.core.map".GameObjectOnMap(map, go.guid), 0L);
         const state = outdoorObjectCheckpoint(map, go, expires);
         if (state.actor)
             saveOutdoorScriptActor(state, immediate);
@@ -653,7 +653,7 @@ final class RegionRecoverer
                         }
                         else if (object.lootState == GoLootState.ready)
                         {
-                            if (imported!"dmangos.world.map".GameObjectOnMap(where, object.guid) in world.scriptedGameObjects)
+                            if (imported!"dmangos.world.core.map".GameObjectOnMap(where, object.guid) in world.scriptedGameObjects)
                                 checkpointOutdoorScriptObject(where, object);
                             else
                             {

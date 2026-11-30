@@ -8,7 +8,7 @@ module dmangos.world.realrules_world2;
 version (unittest):
 
 import std.math : isClose;
-import dmangos.world.defines : PlayerClass, Stat;
+import dmangos.world.core.defines : PlayerClass, Stat;
 import dmangos.world.character.player : Player;
 import dmangos.world.realspelltests : haveRealData, RealWorld;
 import dmangos.world.objects.updatefields;
@@ -76,9 +76,9 @@ unittest
 /// ClassicDB selects one Akubar and a fresh context restores his actual placement and death timer.
 unittest
 {
-    import dmangos.world.context : WorldContext;
+    import dmangos.world.core.context : WorldContext;
     import dmangos.world.creatures.creature : CreatureSpawn;
-    import dmangos.world.grid : cellKeyAt;
+    import dmangos.world.core.grid : cellKeyAt;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.data.worlddata : PoolMember;
 

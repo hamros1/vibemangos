@@ -158,7 +158,7 @@ private uint[] periodicLogs(ref TestClient who, ulong target, uint spell)
 /// `who` takes the item `entry` and puts it on.
 private void equip(ref TestClient who, uint entry)
 {
-    import dmangos.world.defines : inventorySlotBag0;
+    import dmangos.world.core.defines : inventorySlotBag0;
     import dmangos.world.session.packets : ClientItemPos;
 
     auto me = who.session.inWorld;

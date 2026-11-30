@@ -34,7 +34,7 @@ mixin template CharacterScreenHandlers()
     import dmangos.world.character.characters : buildCharacterEntry;
     import dmangos.world.session.charscreen : gameTimeBits, motdLines;
     import dmangos.world.data.clientdata : Team;
-    import dmangos.world.names;
+    import dmangos.world.core.names;
     import dmangos.world.objects : lowGuid;
     import dmangos.world.session.opcodes;
     import dmangos.world.session.packets;

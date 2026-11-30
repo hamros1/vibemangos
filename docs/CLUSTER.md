@@ -11,7 +11,7 @@ runs, and every rule below collapses into ordinary function calls inside one pro
 The code is `source/dmangos/cluster/` (membership, links, the message protocol, regions, ownership,
 the session directory, services) and, on the world server's side, `world/cluster/clusterbridge.d`
 (replication and player relay), `world/cluster/replication.d`, `world/cluster/migration.d`, `world/cluster/fencing.d`, and
-the cluster wiring in `world/main.d` and `world/context.d`.
+the cluster wiring in `world/main.d` and `world/core/context.d`.
 
 ## What the client allows
 
@@ -1012,7 +1012,7 @@ A node must never write over a character that has since played elsewhere.
 * A cluster node's `WorldDatabase` is wrapped (`world/cluster/fencing.d`) so that while its lease has lapsed
   every write is dropped. The wrapper is generated from the interface: every method that returns
   nothing is a write.
-* Writes are queued for a writer thread (`world/writebehind.d`), and each queued write carries the
+* Writes are queued for a writer thread (`world/core/writebehind.d`), and each queued write carries the
   time until which the node's lease held when it was made. The writer drops a write it reaches after
   that time, and so does the replay of the write-ahead log at start-up. A node restarted after its
   lease lapsed therefore never writes over the regions' new owner.

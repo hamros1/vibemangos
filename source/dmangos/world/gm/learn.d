@@ -156,7 +156,7 @@ import std.algorithm.searching : canFind;
 import std.conv : ConvException, to;
 import std.format : format;
 import std.uni : sicmp;
-import dmangos.world.defines : PlayerClass;
+import dmangos.world.core.defines : PlayerClass;
 import dmangos.world.spells : SpellEffect;
 
 /// `.learn <spell|all>`: the spell taught to the selected player, or its class's spells.

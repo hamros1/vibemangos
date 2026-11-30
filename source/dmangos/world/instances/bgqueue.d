@@ -1074,7 +1074,7 @@ struct BattlegroundQueueStats
 @Service(ServiceKind.battlegroundQueue)
 struct BattlegroundQueueHost
 {
-    import dmangos.world.context : WorldContext;
+    import dmangos.world.core.context : WorldContext;
 
     BattlegroundQueue queue;
     private WorldContext context;
@@ -1478,7 +1478,7 @@ unittest
     import std.algorithm.searching : find;
 
     import dmangos.bytes : ByteReader;
-    import dmangos.world.config : WorldConfig;
+    import dmangos.world.core.config : WorldConfig;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.testclient : newCreationContext, newDatabase;
 

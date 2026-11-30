@@ -48,7 +48,7 @@ final class Durability
         this.me = me;
     }
 
-    import dmangos.world.defines : equipmentSlotEnd, inventorySlotBag0, inventorySlotBagEnd, inventorySlotBagStart,
+    import dmangos.world.core.defines : equipmentSlotEnd, inventorySlotBag0, inventorySlotBagEnd, inventorySlotBagStart,
         inventorySlotItemEnd, inventorySlotItemStart;
     import dmangos.world.character.durability : durabilityAfter, durabilityShare;
     import dmangos.world.character.inventory : Item, ItemState;
@@ -151,7 +151,7 @@ final class Durability
  */
 unittest
 {
-    import dmangos.world.defines : equipmentSlotMainhand, inventorySlotBag0;
+    import dmangos.world.core.defines : equipmentSlotMainhand, inventorySlotBag0;
     import dmangos.world.character.inventory : InventoryResult, ItemPosCount, itemPos;
     import dmangos.world.spells.spellcast : SpellTargets, TargetFlags;
     import dmangos.world.spells.spellhandlers : testSpell;

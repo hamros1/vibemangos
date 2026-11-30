@@ -18,7 +18,7 @@ import dmangos.protocol.packet : ClientGuid;
 
 import dmangos.protocol.mail : ClientItemTextQuery, ClientMailAction, ClientSendMail;
 
-import dmangos.world.money : Copper;
+import dmangos.world.core.money : Copper;
 
 /// What a mail result answers (`SMSG_SEND_MAIL_RESULT`).
 enum MailAction : uint
@@ -64,7 +64,7 @@ final class Mailbox
     import dmangos.world.session : Handles, WorldState;
 
     import dmangos.world.social.postoffice : PostOffice;
-    import dmangos.world.worldenvironment : WorldEnvironment;
+    import dmangos.world.core.worldenvironment : WorldEnvironment;
 
     private Character me;
     private WorldEnvironment env;
@@ -80,16 +80,16 @@ final class Mailbox
         this.nextMailId = nextMailId;
     }
 
-    import dmangos.world.money : Copper;
+    import dmangos.world.core.money : Copper;
     import dmangos.bytes : ByteReader, ByteWriter;
     import dmangos.log : info;
     import dmangos.world.data.clientdata : Team;
     import dmangos.world.data.database : MailRecord;
-    import dmangos.world.defines : nullBag, nullSlot;
+    import dmangos.world.core.defines : nullBag, nullSlot;
     import dmangos.world.objects.gameobject : GameObject;
     import dmangos.world.character.inventory : InventoryResult, Item, ItemPosCount;
     import dmangos.world.social.mailhandlers;
-    import dmangos.world.names : normalizePlayerName;
+    import dmangos.world.core.names : normalizePlayerName;
     import dmangos.world.session.opcodes;
     import dmangos.world.objects.updatefields;
 
@@ -404,7 +404,7 @@ unittest
     import core.time : hours, MonoTime;
     import std.algorithm.searching : canFind;
     import dmangos.bytes : ByteReader, ByteWriter;
-    import dmangos.world.defines : nullBag, nullSlot;
+    import dmangos.world.core.defines : nullBag, nullSlot;
     import dmangos.world.objects.gameobject : GameObject;
     import dmangos.world.character.inventory : InventoryResult, ItemPosCount;
     import dmangos.world.objects.movement : Position;

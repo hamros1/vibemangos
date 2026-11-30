@@ -16,8 +16,8 @@ module dmangos.world.character.taxihandlers;
 import dmangos.protocol.taxi : ClientActivateTaxi, ClientActivateTaxiExpress;
 
 import dmangos.world.creatures.creature : Npc;
-import dmangos.world.map : MapObject;
-import dmangos.world.money : Copper;
+import dmangos.world.core.map : MapObject;
+import dmangos.world.core.money : Copper;
 
 /// See the module documentation.
 /// The NPC a map object stands for (`WorldContext.npcFor`).
@@ -29,7 +29,7 @@ final class Taxi
     import dmangos.world.session : Handles, WorldState;
     import dmangos.world.spells.spellcast : SpellCastResult;
 
-    import dmangos.world.worldenvironment : WorldEnvironment;
+    import dmangos.world.core.worldenvironment : WorldEnvironment;
 
     private Character me;
 
@@ -45,12 +45,12 @@ final class Taxi
         this.npcFor = npcFor;
     }
 
-    import dmangos.world.money : Copper;
+    import dmangos.world.core.money : Copper;
     import dmangos.bytes : ByteReader, ByteWriter;
     import dmangos.log : info, warning;
     import dmangos.vmap.math : Vector3;
     import dmangos.world.creatures.creature : chooseDisplay, Npc;
-    import dmangos.world.defines : UnitFlags;
+    import dmangos.world.core.defines : UnitFlags;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.creatures.npchandlers : NpcFlag;
     import dmangos.world.session.opcodes;
@@ -429,7 +429,7 @@ unittest
     import dmangos.dbc : buildDbc;
     import dmangos.world.data.clientdata : taxiNodesFormat, taxiPathFormat, taxiPathNodeFormat;
     import dmangos.world.creatures.creature : Creature;
-    import dmangos.world.defines : UnitFlags;
+    import dmangos.world.core.defines : UnitFlags;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.creatures.npchandlers : NpcFlag;
     import dmangos.world.objects : HighGuid, makeGuid;
@@ -530,7 +530,7 @@ unittest
     import dmangos.dbc : buildDbc;
     import dmangos.world.data.clientdata : taxiNodesFormat, taxiPathFormat, taxiPathNodeFormat;
     import dmangos.world.creatures.creature : Creature;
-    import dmangos.world.defines : UnitFlags;
+    import dmangos.world.core.defines : UnitFlags;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.creatures.npchandlers : NpcFlag;
     import dmangos.world.objects : HighGuid, makeGuid;

@@ -1,7 +1,7 @@
 /**
  * Plain data: values made of numbers, characters, enums, strings, arrays and structs of them, with
  * no pointers, classes, delegates or associative arrays. Such a value can be copied out of the
- * collector's heap (`dmangos.frozen`), queued as bytes (`dmangos.world.writebehind`) and sent to
+ * collector's heap (`dmangos.frozen`), queued as bytes (`dmangos.world.core.writebehind`) and sent to
  * another node (`dmangos.cluster.services`).
  *
  * `encode` writes a value as bytes (numbers in the machine's order, arrays after a 32-bit length),

@@ -43,7 +43,7 @@ package(dmangos.world) bool mutatesGuild(Opcode opcode)
 struct GuildWriter
 {
     import core.time : MonoTime;
-    import dmangos.world.context : WorldContext;
+    import dmangos.world.core.context : WorldContext;
     import dmangos.world.data.database : WorldDatabase;
     import dmangos.world.social.guild : Guilds;
 
@@ -176,7 +176,7 @@ struct GuildWriter
 unittest
 {
     import dmangos.bytes : ByteWriter;
-    import dmangos.world.config : WorldConfig;
+    import dmangos.world.core.config : WorldConfig;
     import dmangos.world.data.database : GuildRecord;
     import dmangos.world.social.guild : Guild;
     import dmangos.world.objects.movement : Position;

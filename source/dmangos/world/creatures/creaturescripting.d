@@ -9,7 +9,7 @@ module dmangos.world.creatures.creaturescripting;
 /// See the module documentation.
 mixin template CreatureScripting()
 {
-    import dmangos.world.map : Map;
+    import dmangos.world.core.map : Map;
     import dmangos.bytes : ByteReader, ByteWriter;
     import dmangos.script.api;
     import dmangos.script.registry : ScriptHandle, ScriptRuntime;
@@ -1283,7 +1283,7 @@ mixin template CreatureScripting()
     {
         import std.algorithm.sorting : sort;
         import std.random : uniform;
-        import dmangos.world.defines : Power;
+        import dmangos.world.core.defines : Power;
         import dmangos.world.combat.unit : UnitKind;
 
         if (world_ is null || threat.length == 0)
@@ -1652,7 +1652,7 @@ mixin template CreatureScripting()
 
     long hostInvasionCampaign(out uint generation)
     {
-        import dmangos.world.context : WorldContext;
+        import dmangos.world.core.context : WorldContext;
         auto context = lore;
         if (context is null || context.invasionHere.invasionLayout is null || world_ is null) return 0;
         const site = context.invasionHere.invasionLayout.nearest(context.invasionHere.invasionLayout.camps, me.spawn.map, me.position);
@@ -1663,7 +1663,7 @@ mixin template CreatureScripting()
 
     void hostCampDefeated(long campaign, uint generation)
     {
-        import dmangos.world.context : WorldContext;
+        import dmangos.world.core.context : WorldContext;
         import dmangos.world.events.scourge : InvasionHost;
         auto context = lore;
         if (!campaign || context is null || context.invasionHere.invasionLayout is null) return;

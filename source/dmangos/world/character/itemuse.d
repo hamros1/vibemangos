@@ -54,7 +54,7 @@ final class ItemUse
     import dmangos.world.character : Character;
     import dmangos.world.session : Handles, WorldState;
 
-    import dmangos.world.worldenvironment : WorldEnvironment;
+    import dmangos.world.core.worldenvironment : WorldEnvironment;
 
     private Character me;
 
@@ -69,7 +69,7 @@ final class ItemUse
 
     import core.time : Duration, msecs, seconds;
     import dmangos.bytes : ByteWriter;
-    import dmangos.world.defines : inventorySlotBag0;
+    import dmangos.world.core.defines : inventorySlotBag0;
     import dmangos.world.character.inventory : EquipError, InventoryResult, Item, ItemState;
     import dmangos.world.character.itemuse : chargesAfterUse, secondsLeftAfter;
     import dmangos.world.session.opcodes : Opcode;
@@ -94,7 +94,7 @@ final class ItemUse
      */
     package(dmangos.world) EquipError useItemError(Item item)
     {
-        import dmangos.world.defines : InventoryType;
+        import dmangos.world.core.defines : InventoryType;
         import dmangos.world.spells.spellcast : spellAttrNotInCombat;
 
         if (item.proto.inventoryType != InventoryType.nonEquip && !item.isEquipped)
@@ -202,7 +202,7 @@ final class ItemUse
     package(dmangos.world) void wearOnHit()
     {
         import std.random : uniform, uniform01;
-        import dmangos.world.defines : equipmentSlotEnd;
+        import dmangos.world.core.defines : equipmentSlotEnd;
 
         enum float chancePercent = 0.5f;
         if (me.player is null || uniform01(me.map.random) * 100 >= chancePercent)
@@ -385,7 +385,7 @@ final class ItemUse
 unittest
 {
     import dmangos.cluster.protocol : SimulationOwner;
-    import dmangos.world.defines : equipmentSlotMainhand, inventorySlotBag0;
+    import dmangos.world.core.defines : equipmentSlotMainhand, inventorySlotBag0;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.spells : SpellInfo;
     import dmangos.world.testclient;

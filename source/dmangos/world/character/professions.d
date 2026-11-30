@@ -83,7 +83,7 @@ unittest
 {
     import dmangos.world.character : Character;
     import dmangos.world.objects.gameobject : GameObjectSpawn, GameObjectTemplate, GameObjectType;
-    import dmangos.world.grid : cellKeyAt;
+    import dmangos.world.core.grid : cellKeyAt;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.cluster.replication : encodeState;
     import dmangos.world.spells.spellcast : SpellCastResult;
@@ -128,7 +128,7 @@ final class Professions
     import dmangos.world.character : Character;
     import dmangos.world.session : Handles, WorldState;
 
-    import dmangos.world.worldenvironment : WorldEnvironment;
+    import dmangos.world.core.worldenvironment : WorldEnvironment;
 
     private Character me;
 

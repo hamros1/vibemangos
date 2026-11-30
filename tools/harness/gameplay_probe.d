@@ -9,7 +9,7 @@ import dmangos.bytes : ByteWriter, ByteReader;
 import dmangos.world.spells.auras : AuraTick, Aura, noSlot;
 import dmangos.world.combat : AttackType, HitInfo, MeleeHitOutcome, calculateMeleeDamage;
 import dmangos.world.creatures.creature : Creature;
-import dmangos.world.defines : nullBag, nullSlot, Power, inventorySlotBag0;
+import dmangos.world.core.defines : nullBag, nullSlot, Power, inventorySlotBag0;
 import dmangos.world.character.inventory : InventoryResult, ItemPosCount;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.objects : makeGuid, HighGuid;
@@ -271,7 +271,7 @@ unittest
 unittest
 {
     import core.time : msecs;
-    import dmangos.world.defines : PlayerClass;
+    import dmangos.world.core.defines : PlayerClass;
 
     enum uint shot = 75, bow = 2504, arrow = 2512;
     enum ubyte raceDwarf = 3;
@@ -367,7 +367,7 @@ unittest
 unittest
 {
     import core.time : msecs;
-    import dmangos.world.defines : PlayerClass;
+    import dmangos.world.core.defines : PlayerClass;
 
     enum uint shoot = 5019, wand = 11287;
     auto world = RealWorld.make();
@@ -408,7 +408,7 @@ unittest
 
 private void equipRanged(ref TestClient client, uint entry)
 {
-    import dmangos.world.defines : equipmentSlotRanged;
+    import dmangos.world.core.defines : equipmentSlotRanged;
 
     auto character = client.session.inWorld;
     auto player = character.player;
@@ -554,7 +554,7 @@ unittest
 {
     import core.time : seconds;
     import dmangos.world.spells.auras : makeAura;
-    import dmangos.world.defines : PlayerClass;
+    import dmangos.world.core.defines : PlayerClass;
     import dmangos.world.spells.spellcast : SpellTargets, TargetFlags;
 
     enum uint flamestrike = 2120;

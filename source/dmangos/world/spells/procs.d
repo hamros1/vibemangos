@@ -264,7 +264,7 @@ final class Procs
     import dmangos.world.character : Character;
     import dmangos.world.session : Handles, WorldState;
 
-    import dmangos.world.worldenvironment : WorldEnvironment;
+    import dmangos.world.core.worldenvironment : WorldEnvironment;
 
     private Character me;
 
@@ -452,7 +452,7 @@ final class Procs
      */
     private bool procWeaponFits(const(SpellInfo)* spell, const ref ProcHit hit)
     {
-        import dmangos.world.defines : equipmentSlotMainhand, equipmentSlotOffhand, equipmentSlotRanged, ItemClass;
+        import dmangos.world.core.defines : equipmentSlotMainhand, equipmentSlotOffhand, equipmentSlotRanged, ItemClass;
 
         if (spell.equippedItemClass != ItemClass.weapon && spell.equippedItemClass != ItemClass.armor)
             return true;

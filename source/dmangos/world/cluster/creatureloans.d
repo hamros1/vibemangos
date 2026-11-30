@@ -12,14 +12,14 @@ import dmangos.world.cluster.migration : Migrant, encodeBundle;
 import dmangos.world.combat.unit : UnitRef;
 import dmangos.cluster.protocol : AreaDamage, CreatureLoan, CreatureSwing, GameObjectSpell, GmRemote, GroupCommand, GroupLootRoll,
     KillShare, LootCoinShare, PartyHeal, PeriodicResult, QuestLootCheck, ScriptSignal, SwingRetaliation;
-import dmangos.world.map : Map, MapObject;
+import dmangos.world.core.map : Map, MapObject;
 import dmangos.world.data.worlddata : PoolMember;
-import dmangos.world.context : WorldContext;
+import dmangos.world.core.context : WorldContext;
 
 /// See the module documentation.
 final class CreatureLoans
 {
-    import dmangos.world.worldenvironment : WorldEnvironment;
+    import dmangos.world.core.worldenvironment : WorldEnvironment;
     private WorldEnvironment env; /// what it runs on (docs/ARCHITECTURE.md, "Dependencies")
 
     private WorldContext world;
@@ -50,8 +50,8 @@ final class CreatureLoans
 
     package(dmangos.world) void askCreatureLoans(Map map_, Creature caller, UnitRef enemy, float radius)
     {
-        import dmangos.world.grid : cellKeyAt;
-        import dmangos.world.defines : UnitFlags;
+        import dmangos.world.core.grid : cellKeyAt;
+        import dmangos.world.core.defines : UnitFlags;
         import dmangos.world.objects : counterOf;
         import dmangos.world.combat.relations : reactionTo, Relating, ReputationRank;
         import dmangos.world.objects.updatefields;
@@ -120,7 +120,7 @@ final class CreatureLoans
     package(dmangos.world) void creatureLoanGained(const ref Region r, const(ubyte)[] state)
     {
         import dmangos.bytes : ByteReader;
-        import dmangos.world.grid : cellKey, noCell;
+        import dmangos.world.core.grid : cellKey, noCell;
         import dmangos.world.cluster.migration : decodeBundle;
 
         localCreatureLoans[r.id] = r;
@@ -207,7 +207,7 @@ final class CreatureLoans
 
     package(dmangos.world) void creatureLoanLost(const ref Region r)
     {
-        import dmangos.world.grid : cellKey;
+        import dmangos.world.core.grid : cellKey;
 
         const local = localCreatureLoans.get(r.id, Region.init);
         if (!localCreatureLoans.remove(r.id))
@@ -231,7 +231,7 @@ final class CreatureLoans
 
     package(dmangos.world) void updateCreatureLoans(MonoTime now)
     {
-        import dmangos.world.grid : cellKey;
+        import dmangos.world.core.grid : cellKey;
 
         if (!localCreatureLoans.length || now < nextCreatureLoanCheck || !env.canWrite())
             return;

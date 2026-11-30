@@ -12,7 +12,7 @@ import std.algorithm.searching : canFind;
 import dmangos.bytes : ByteReader;
 import dmangos.world.spells.auras : makeAura;
 import dmangos.world.creatures.creature : Creature;
-import dmangos.world.defines : PlayerClass, Power;
+import dmangos.world.core.defines : PlayerClass, Power;
 import dmangos.world.session.opcodes : Opcode;
 import dmangos.world.realspelltests : haveRealData, RealWorld;
 import dmangos.world.spells.spellcast : SpellCastResult;
@@ -192,7 +192,7 @@ unittest
 unittest
 {
     import dmangos.world.combat : AttackType;
-    import dmangos.world.defines : equipmentSlotMainhand;
+    import dmangos.world.core.defines : equipmentSlotMainhand;
 
     if (!haveRealData())
         return;

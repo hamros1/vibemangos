@@ -45,11 +45,11 @@ import dmangos.net.dispatch : DispatchResult, HandlesFor = Handles, PacketDispat
 import dmangos.net.server : BoundedOutput, NetSession, ReusesOutput;
 import dmangos.world.session.addons : buildAddonInfo, parseAddons;
 import dmangos.world.session.charscreen : CharacterScreenHandlers;
-import dmangos.world.context : Kickable, WorldContext;
+import dmangos.world.core.context : Kickable, WorldContext;
 import dmangos.world.session.crypt : clientHeaderLength, HeaderCrypt;
 import dmangos.world.data.database : PartySummonCheckpoint, WorldAccount;
 import dmangos.world.objects : UpdateData, UpdatePacket;
-import dmangos.world.map : deliverUpdate, Inhabitant, Map;
+import dmangos.world.core.map : deliverUpdate, Inhabitant, Map;
 import dmangos.world.character.player : CharacterData, DeathState, Player, PlayerFlags, Viewer;
 import dmangos.world.session.opcodes;
 import dmangos.world.session.packets;
@@ -83,7 +83,7 @@ package(dmangos.world) struct GatewayRecoveryCheckpoints
 /// See the module documentation.
 final class WorldSession : NetSession, ReusesOutput, BoundedOutput, Kickable
 {
-    private imported!"dmangos.world.idsource".IdSource ids; /// the world context's role (docs/ARCHITECTURE.md, "Dependencies")
+    private imported!"dmangos.world.core.idsource".IdSource ids; /// the world context's role (docs/ARCHITECTURE.md, "Dependencies")
     /// See `BoundedOutput`: `max_pending_output_kb`.
     @property size_t outputLimit() const
     {
@@ -288,7 +288,7 @@ final class WorldSession : NetSession, ReusesOutput, BoundedOutput, Kickable
         WorldContext context;
         /// What the session runs on (docs/ARCHITECTURE.md, "Dependencies"): its character-screen handlers read the
         /// data, settings, time and database through it.
-        imported!"dmangos.world.worldenvironment".WorldEnvironment env;
+        imported!"dmangos.world.core.worldenvironment".WorldEnvironment env;
         string remoteAddress;
         WorldState state_ = WorldState.awaitingAuth;
         bool finishing;
@@ -488,7 +488,7 @@ final class WorldSession : NetSession, ReusesOutput, BoundedOutput, Kickable
 
     private bool ownsRecoveryPosition(const ref CharacterData saved)
     {
-        import dmangos.world.grid : cellKeyAt;
+        import dmangos.world.core.grid : cellKeyAt;
 
         return env.canWrite() && context.cluster.ownsCell !is null
             && context.cluster.ownsCell(saved.map, cellKeyAt(saved.position.x, saved.position.y))
@@ -1212,7 +1212,7 @@ unittest
 {
     import core.time : seconds;
     import std.algorithm.searching : countUntil;
-    import dmangos.world.context : PlayerRelay;
+    import dmangos.world.core.context : PlayerRelay;
     import dmangos.world.character.player : CharacterData;
     import dmangos.world.objects : HighGuid, makeGuid;
 
@@ -1323,7 +1323,7 @@ unittest
 unittest
 {
     import std.typecons : BlackHole;
-    import dmangos.world.context : PlayerRelay;
+    import dmangos.world.core.context : PlayerRelay;
     import dmangos.world.testclient;
 
     auto client = TestClient(new WorldSession(newContext(newDatabase()), "127.0.0.1"), testKey);
@@ -1384,7 +1384,7 @@ unittest
 {
     import core.time : seconds;
     import std.format : format;
-    import dmangos.world.context : PlayerRelay;
+    import dmangos.world.core.context : PlayerRelay;
     import dmangos.world.character.player : CharacterData;
     import dmangos.world.objects : HighGuid, makeGuid;
 
@@ -1504,7 +1504,7 @@ unittest
 unittest
 {
     import dmangos.cluster.protocol : PresenceEntry;
-    import dmangos.world.context : PresenceFlags;
+    import dmangos.world.core.context : PresenceFlags;
     import dmangos.world.character.player : CharacterData;
     import dmangos.world.session.whisper : WhisperFrom;
 
@@ -1578,9 +1578,9 @@ unittest
     import std.format : format;
     import dmangos.dbc : buildDbc;
     import dmangos.world.data.clientdata : factionTemplateFormat;
-    import dmangos.world.context : PlayerRelay, WorldContext;
+    import dmangos.world.core.context : PlayerRelay, WorldContext;
     import dmangos.world.creatures.creature : Creature;
-    import dmangos.world.grid : cellKeyAt;
+    import dmangos.world.core.grid : cellKeyAt;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.session.packets : ClientGuid, ClientPlayerLogin;
@@ -1697,9 +1697,9 @@ unittest
     import std.format : format;
     import dmangos.dbc : buildDbc;
     import dmangos.world.data.clientdata : factionTemplateFormat;
-    import dmangos.world.context : PlayerRelay, WorldContext;
+    import dmangos.world.core.context : PlayerRelay, WorldContext;
     import dmangos.world.creatures.creature : Creature;
-    import dmangos.world.grid : cellKeyAt;
+    import dmangos.world.core.grid : cellKeyAt;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.session.packets : ClientGuid, ClientPlayerLogin;
@@ -1815,7 +1815,7 @@ unittest
     import core.time : msecs;
     import dmangos.auth.accounts : AccountLevel;
     import dmangos.cluster.protocol : SimulationOwner;
-    import dmangos.world.context : PlayerRelay;
+    import dmangos.world.core.context : PlayerRelay;
     import dmangos.world.character.player : PlayerFlags;
 
     static final class Gateway : PlayerRelay // node 4, the gateway: what the worker sends it goes nowhere

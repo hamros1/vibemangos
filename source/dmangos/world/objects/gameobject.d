@@ -10,7 +10,7 @@
  */
 module dmangos.world.objects.gameobject;
 
-import dmangos.world.map : Map;
+import dmangos.world.core.map : Map;
 
 /**
  * The clock transports' create blocks carry (`WorldContext.transportNow`): one for elevators and ships, so
@@ -23,7 +23,7 @@ import std.math : cos, sin;
 import dmangos.bytes : ByteReader, ByteWriter;
 import dmangos.world.objects.elevators : ElevatorMotion, ElevatorPath;
 import dmangos.world.character.loot : Loot;
-import dmangos.world.map : MapObject, Moving, PerViewer;
+import dmangos.world.core.map : MapObject, Moving, PerViewer;
 import dmangos.world.creatures.motion : MotionWorld;
 import dmangos.world.cluster.replication : Replicable;
 import dmangos.world.objects.movement : Position;
@@ -708,8 +708,8 @@ unittest
 unittest
 {
     import core.time : msecs;
-    import dmangos.world.grid : cellKeyAt;
-    import dmangos.world.map : Map, MapSettings;
+    import dmangos.world.core.grid : cellKeyAt;
+    import dmangos.world.core.map : Map, MapSettings;
     import dmangos.world.cluster.migration : Migrant, MigrantKind;
 
     enum uint sent = 0xFFFF_FF00, received = 0x100; // 512 ms of transit across the clock wrap

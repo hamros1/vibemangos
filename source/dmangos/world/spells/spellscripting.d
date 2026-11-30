@@ -6,7 +6,7 @@
 module dmangos.world.spells.spellscripting;
 
 import dmangos.script.api : ActionResult, CreatureHost, EntityRef;
-import dmangos.world.map : Map;
+import dmangos.world.core.map : Map;
 import dmangos.world.objects.updatefields;
 
 /// The creature `who` here as a script's host, acting on `world`; null if it is not here.
@@ -69,7 +69,7 @@ size_t enemiesNear(Map world, EntityRef of, float range, EntityRef[] into)
 /// Whether a unit here is fighting (`UNIT_FLAG_IN_COMBAT`).
 bool inCombat(Map world, EntityRef who)
 {
-    import dmangos.world.defines : UnitFlags;
+    import dmangos.world.core.defines : UnitFlags;
 
     if (world is null)
         return false;

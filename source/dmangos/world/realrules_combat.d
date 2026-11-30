@@ -349,7 +349,7 @@ unittest
 {
     if (!haveRealData())
         return;
-    import dmangos.world.defines : UnitFlags;
+    import dmangos.world.core.defines : UnitFlags;
     import dmangos.world.objects.updatefields : UNIT_FIELD_FLAGS;
 
     auto w = RealWorld.make();

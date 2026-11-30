@@ -464,7 +464,7 @@ final class Rituals
     {
         import dmangos.log : warning;
         import dmangos.mysql : DatabaseException;
-        import dmangos.world.defines : UnitFlags;
+        import dmangos.world.core.defines : UnitFlags;
 
         if (imported!"dmangos.world.gm.admin".acceptGmSummonOffer(me))
             return;
@@ -541,7 +541,7 @@ unittest
     import dmangos.dbc : buildDbc;
     import dmangos.world.data.clientdata : spellDurationFormat;
     import dmangos.world.creatures.creature : TempSpawnType;
-    import dmangos.world.grid : cellKeyAt;
+    import dmangos.world.core.grid : cellKeyAt;
     import dmangos.world.session.inworld : ArrivalAction;
     import dmangos.world.cluster.replication : encodeState;
     import dmangos.world.objects.gameobject : GameObject, GameObjectTemplate, GameObjectType;
@@ -593,7 +593,7 @@ unittest
     GameObject portalHere()
     {
         GameObject found;
-        map.forEachObject((imported!"dmangos.world.map".MapObject o) {
+        map.forEachObject((imported!"dmangos.world.core.map".MapObject o) {
             if (auto go = cast(GameObject) o)
                 if (go.template_.entry == portalEntry)
                     found = go;
@@ -672,7 +672,7 @@ unittest
 {
     import dmangos.cluster.protocol : GroupMemberState, GroupState, PartySummon, PresenceEntry;
     import dmangos.world.creatures.creature : TempSpawnType;
-    import dmangos.world.grid : cellKeyAt;
+    import dmangos.world.core.grid : cellKeyAt;
     import dmangos.world.session.inworld : ArrivalAction;
     import dmangos.world.cluster.replication : encodeState;
     import dmangos.world.testclient;

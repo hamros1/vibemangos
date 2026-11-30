@@ -2456,7 +2456,7 @@ final class CharacterStatements
 
     LootCoinRedemption redeemLootCoins(uint player, uint wallet, long now)
     {
-        import dmangos.world.money : Copper;
+        import dmangos.world.core.money : Copper;
 
         prepareLootCoins();
         LootCoinRedemption result;

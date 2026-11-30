@@ -105,7 +105,7 @@ struct WorldCatalogJournal
 struct CatalogFollower
 {
     import core.time : MonoTime;
-    import dmangos.world.context : WorldContext;
+    import dmangos.world.core.context : WorldContext;
 
     private MonoTime nextPoll;
     private ulong[WorldCatalogKey] loaded; // the revision loaded of each
@@ -165,7 +165,7 @@ struct CatalogFollower
 unittest
 {
     import core.time : MonoTime, seconds;
-    import dmangos.world.config : WorldConfig;
+    import dmangos.world.core.config : WorldConfig;
     import dmangos.world.testclient : newCreationContext, newDatabase;
     import dmangos.world.testdata : creatureInnkeeper, itemJerky;
     import dmangos.world.data.worlddata : GameTele;

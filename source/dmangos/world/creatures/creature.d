@@ -17,15 +17,15 @@ import dmangos.world.combat : Fighter;
 import dmangos.world.spells.auras : AuraSet, AuraTick, Aura, AuraType;
 import dmangos.world.character.loot : Loot, LootItem;
 import dmangos.world.creatures.creatureai : CreatureAI;
-import dmangos.world.map : Map;
+import dmangos.world.core.map : Map;
 import dmangos.world.data.clientdata : FactionTemplateEntry;
-import dmangos.world.defines : UnitFlags;
+import dmangos.world.core.defines : UnitFlags;
 
 import std.algorithm.comparison : among, max, min;
 import std.random : Random, uniform;
 
 import dmangos.world.data.clientdata : ClientData;
-import dmangos.world.map : Idler, Moving, PerViewer;
+import dmangos.world.core.map : Idler, Moving, PerViewer;
 import dmangos.world.cluster.replication : Replica, Replicable;
 import dmangos.vmap.math : Vector3;
 import dmangos.world.creatures.motion : fallToGround, followSpline, IdleMovement, MotionWorld, MovementGenerator, readMovement, saveMovement, WaypointStore;

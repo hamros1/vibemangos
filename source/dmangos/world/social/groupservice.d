@@ -15,13 +15,13 @@ public import dmangos.cluster.protocol : GroupOp; // a cluster message's field
 
 import dmangos.cluster.protocol : GroupCommand;
 import dmangos.cluster.services : Call, Service, ServiceKind;
-import dmangos.world.context : WorldContext;
+import dmangos.world.core.context : WorldContext;
 import dmangos.world.character : PlayerDirectory;
 import dmangos.world.social.group;
-import dmangos.world.map : packetBody;
+import dmangos.world.core.map : packetBody;
 import dmangos.world.social.meetingstone;
 import core.time : Duration, MonoTime, msecs;
-import dmangos.world.online : OnlinePlayer;
+import dmangos.world.core.online : OnlinePlayer;
 import dmangos.world.session.opcodes : Opcode;
 import dmangos.world.session.packets;
 
@@ -83,7 +83,7 @@ struct LootTurnHost
 unittest
 {
     import dmangos.world.character.characterdb : GroupMemberRecord, GroupRecord;
-    import dmangos.world.config : WorldConfig;
+    import dmangos.world.core.config : WorldConfig;
     import dmangos.world.testclient : newCreationContext, newDatabase;
 
     void clustered(ref WorldConfig config) { config.cluster.nodeId = 1; }
@@ -124,7 +124,7 @@ GroupCommand groupCommand(const OnlinePlayer who, GroupOp op, ulong target = 0, 
 /// See the module documentation.
 final class GroupService
 {
-    import dmangos.world.worldenvironment : WorldEnvironment;
+    import dmangos.world.core.worldenvironment : WorldEnvironment;
     private WorldEnvironment env; /// what it runs on (docs/ARCHITECTURE.md, "Dependencies")
 
     private PlayerDirectory players;
@@ -698,7 +698,7 @@ unittest
 {
     import std.algorithm.searching : canFind;
     import dmangos.cluster.protocol : PresenceEntry;
-    import dmangos.world.config : WorldConfig;
+    import dmangos.world.core.config : WorldConfig;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.testclient : newCreationContext, newDatabase;
 

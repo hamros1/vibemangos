@@ -302,7 +302,7 @@ unittest
     assert(geysers.length == 1);
     me(h).useGameObject(geysers[0]);
     {
-        import dmangos.world.defines : UnitFlags;
+        import dmangos.world.core.defines : UnitFlags;
         import dmangos.world.objects.updatefields : UNIT_FIELD_FLAGS;
 
         const flags = (cast(Player) h.session.character).values.get!UNIT_FIELD_FLAGS;

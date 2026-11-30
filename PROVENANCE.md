@@ -881,13 +881,13 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
 * Functions: `ConditionEntry::Meets`, `ObjectMgr::IsConditionSatisfied`
 * Constants: `CONDITION_LEARNABLE_ABILITY`, `CONDITION_PVP_RANK`
 
-## world/config.d
+## world/core/config.d
 
 * Projects: ArcEmu, CMaNGOS, mangosd
 * Functions: `WorldSession::LoadSecurity`
 * Constants: `WORLD_SLEEP_CONST`
 
-## world/context.d
+## world/core/context.d
 
 * Projects: ArcEmu, EventAI
 * Functions: `AuctionHouseObject::Update`, `BattleGroundMap::CanEnter`, `CommandTableStorage::Load`, `Creature::Create`, `Creature::Despawn`, `Creature::SaveRespawnTime`, `Creature::Update`, `DungeonMap::Add`, `GameObject::SaveRespawnTime`, `GameObject::Update`, `GameObject::Use`, `InstanceMap::UnloadAll`, `InstanceSaveManager::LoadFromDB`, `MailDraft::SendMailTo`, `Map::Instanceable`, `Map::Update`, `MapManager::CanPlayerEnter`, `MapManager::CreateInstance`, `MapMgr::InstanceShutdown`, `ObjectMgr::ReturnOrDeleteOldMails`, `Pet::Create`, `Player::GetBoundInstance`, `Player::Update`, `TerrainManager::LoadTerrain`, `WeatherSystem::FindOrCreateWeather`, `WeatherSystem::UpdateWeathers`, `World::SendGlobalMessage`, `World::ShutdownMsg`, `World::ShutdownServ`, `World::Update`, `World::m_StartTime`, `WorldObject::SummonCreature`
@@ -975,7 +975,7 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
 * Functions: `GraveyardManager::GetClosestGraveYard`, `Player::KillPlayer`, `Player::Update`, `Player::UpdateCorpseReclaimDelay`, `Player::getCorpseReclaimDelayHelper`, `Unit::Kill`, `WorldSession::LogoutPlayer`
 * Constants: `CORPSE_RECLAIM_DELAY`, `DEATH_EXPIRE_STEP`, `PLAYER_FLAGS_GHOST`, `TEAM_INVALID`
 
-## world/defines.d
+## world/core/defines.d
 
 * Projects: CMaNGOS
 * Files: `ItemPrototype.h`, `Player.h`, `SharedDefines.h`
@@ -1106,7 +1106,7 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
 * Projects: ArcEmu
 * Functions: `Player::RemoteRevive`, `World::DisconnectUsersWithPlayerName`
 
-## world/grid.d
+## world/core/grid.d
 
 * Projects: CMaNGOS
 * Files: `GridDefines.h`
@@ -1260,7 +1260,7 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
 * Projects: CMaNGOS, mangosd
 * Constants: `RESTART_EXIT_CODE`
 
-## world/map.d
+## world/core/map.d
 
 * Projects: CMaNGOS, mangosd, ArcEmu
 * Files: `Map.cpp`, `Player.cpp`; ArcEmu `Player.cpp`
@@ -1288,7 +1288,7 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
 * Functions: `MaNGOS::IsValidMapCoord`, `MovementInfo::Read`, `MovementInfo::Write`
 * Constants: `MOVEFLAG_MASK_MOVING`
 
-## world/names.d
+## world/core/names.d
 
 * Projects: CMaNGOS
 * Functions: `ObjectMgr::CheckPlayerName`
@@ -1313,7 +1313,7 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
 * Functions: `Object::BuildCreateUpdateBlockForPlayer`, `Object::BuildMovementUpdate`, `Object::BuildValuesUpdate`, `Object::BuildValuesUpdateBlockForPlayer`, `Object::GetUpdateFieldFlagsForTarget`, `UpdateData::AddOutOfRangeGUID`, `UpdateData::BuildPacketOfBlocks`, `UpdateData::GetPacketEnd`
 * Constants: `HIGHGUID_PET`, `MAX_NETCLIENT_PACKET_SIZE`, `OBJECT_UPDATE_FLAGS`, `OBJECT_UPDATE_TYPE`, `SMSG_COMPRESSED_UPDATE_OBJECT`, `SMSG_UPDATE_OBJECT`, `STAT4`, `UNIT_FIELD_STAT0`
 
-## world/online.d
+## world/core/online.d
 
 * Projects: ArcEmu
 * Functions: `Player::IsBeingTeleportedFar`, `Player::Update`, `WorldSession::CanUseCommand`, `WorldSession::GetPermissionCount`, `WorldSession::GetSecurity`, `WorldSession::Update`
@@ -1467,7 +1467,7 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
 * Not from an emulator: tests of the attack table, spell resistance, Blizzard's proc data and diminishing returns
   on the client's DBC files, the classic world database and data/procs.csv.
 
-## world/realm.d
+## world/core/realm.d
 
 * Projects: CMaNGOS, mangosd
 * Files: `Master.cpp`, `World.cpp`
@@ -1677,7 +1677,7 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
 * Functions: `BattleGround::HandleAreaTrigger`, `InstanceMap::CanEnter`, `Player::GetAreaTriggerLockStatus`, `Player::IsBeingTeleported`, `Player::SafeTeleport`, `Player::SendTransferAbortedByLockStatus`, `Player::TeleportTo`, `Unit::SendTeleportPacket`, `WorldSession::HandleAreaTriggerOpcode`, `WorldSession::HandleMoveTeleportAckOpcode`, `WorldSession::HandleMoveWorldportAckOpcode`, `WorldSession::HandleWorldTeleportOpcode`
 * Constants: `ENTER_HALL_RANK`, `MSG_MOVE_TELEPORT_ACK`, `MSG_MOVE_WORLDPORT_ACK`, `SMSG_NEW_WORLD`, `SMSG_TRANSFER_PENDING`
 
-## world/terrain.d
+## world/core/terrain.d
 
 * Projects: CMaNGOS, Detour
 * Files: `GridMap.cpp`

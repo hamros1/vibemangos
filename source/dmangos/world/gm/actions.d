@@ -12,7 +12,7 @@ mixin template GmActions()
 {
     import dmangos.bytes : ByteWriter;
     import dmangos.world.social.group : GroupUpdate;
-    import dmangos.world.map : packetBody;
+    import dmangos.world.core.map : packetBody;
     import dmangos.world.objects.movement : MovementInfo, MoveType;
     import dmangos.world.session.opcodes;
     import dmangos.world.session.packets;
@@ -140,7 +140,7 @@ private:
         ulong creator = 0)
     {
         import dmangos.world.character.inventory : InventoryResult, ItemPosCount;
-        import dmangos.world.defines : nullBag, nullSlot;
+        import dmangos.world.core.defines : nullBag, nullSlot;
 
         ItemPosCount[] dest;
         uint noSpace;

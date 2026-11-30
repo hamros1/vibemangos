@@ -43,7 +43,7 @@
  * Everything is generated from the interface (`std.typecons.AutoImplement`, as in `fencing.d`), so a
  * method added there is queued or waited for without anyone remembering to.
  */
-module dmangos.world.writebehind;
+module dmangos.world.core.writebehind;
 
 import core.atomic : atomicLoad, atomicStore;
 import core.sync.condition : Condition;

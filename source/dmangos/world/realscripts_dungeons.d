@@ -615,7 +615,7 @@ unittest
     size_t spawnedTubers()
     {
         size_t n;
-        d.map.forEachObject((imported!"dmangos.world.map".MapObject o) {
+        d.map.forEachObject((imported!"dmangos.world.core.map".MapObject o) {
             if (auto go = cast(GameObject) o)
                 n += go.template_.entry == tuber; // one not spawned is not on the map
         });
@@ -1243,7 +1243,7 @@ unittest
     d.run(60.seconds);
     // Trolls near Bly: sent up the steps.
     size_t near;
-    d.map.forEachObject((imported!"dmangos.world.map".MapObject o) {
+    d.map.forEachObject((imported!"dmangos.world.core.map".MapObject o) {
         if (auto c = cast(Creature) o)
             if ([7787u, 7788, 7789, 8876, 8877].canFind(c.template_.entry) && c.alive)
             {
@@ -1779,7 +1779,7 @@ unittest
 {
     if (!haveRealData())
         return;
-    import dmangos.world.defines : UnitFlags;
+    import dmangos.world.core.defines : UnitFlags;
 
     enum uint jammalan = 5710, eranikus = 5709, barrier = 149431;
     auto d = Dungeon.enter(109, 52);
@@ -1989,7 +1989,7 @@ unittest
     if (!haveRealData())
         return;
     import dmangos.scripts.stratholme : Fight, Stratholme;
-    import dmangos.world.defines : UnitFlags;
+    import dmangos.world.core.defines : UnitFlags;
 
     enum uint questGiver = 2; // UNIT_NPC_FLAG_QUESTGIVER
     import dmangos.script.api : QuestProgress;
@@ -2428,7 +2428,7 @@ unittest
         return;
     import dmangos.script.api : EntityRef;
     import dmangos.scripts.blackrockdepths : BlackrockDepths, hurleyBlackbreath;
-    import dmangos.world.context : WorldContext;
+    import dmangos.world.core.context : WorldContext;
 
     auto d = Dungeon.enter(230, 60);
     const at = BlackrockDepths.hurleyPlace;

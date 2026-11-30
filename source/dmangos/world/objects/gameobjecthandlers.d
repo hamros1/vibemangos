@@ -15,10 +15,10 @@
 module dmangos.world.objects.gameobjecthandlers;
 
 import dmangos.world.spells.spellids;
-import dmangos.world.context : WorldContext;
+import dmangos.world.core.context : WorldContext;
 import dmangos.world.objects.gameobject : GameObject;
 import dmangos.world.character.loot : Loot, Looter;
-import dmangos.world.map : Map;
+import dmangos.world.core.map : Map;
 
 /// Bind the chest's loot to the map that owns it, including when it changed owners.
 package(dmangos.world) void bindChestLoot(WorldContext context, Map map, GameObject chest, Loot loot)
@@ -64,7 +64,7 @@ package(dmangos.world) void bindChestLoot(WorldContext context, Map map, GameObj
 }
 
 /// A vein refills until its minimum uses, then with a chance based on its uses and the opener's skill.
-private bool refillVein(imported!"dmangos.world.worldenvironment".WorldEnvironment env, Map map, GameObject chest)
+private bool refillVein(imported!"dmangos.world.core.worldenvironment".WorldEnvironment env, Map map, GameObject chest)
 {
     import std.math : pow;
     import std.random : uniform;

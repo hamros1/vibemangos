@@ -159,7 +159,7 @@ package(dmangos.world) mixin template GatewaySessions()
     {
         import dmangos.log : warning;
         import dmangos.mysql : DatabaseException;
-        import dmangos.world.grid : cellKeyAt;
+        import dmangos.world.core.grid : cellKeyAt;
 
         try
         {
