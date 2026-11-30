@@ -227,7 +227,7 @@ The largest area. In order:
    leeches, extra swings, Vanish, Feign Death, Fade, Distract, the hunters' traps, tracking, Hunter's Mark,
    regeneration's auras, Holy Shield, Blessing of Sacrifice; `effecthandlers.d`): done. Players'
    guardians (engineering dragonlings, dummies, the sheep; `guardians.d`), wild objects,
-   and wear by spells (`durability.d`), Ritual of Summoning and the meeting stones' summons (`rituals.d`): done; a guardian's evade walks back to where it was summoned before it follows
+   and wear by spells (`durability.d`), Ritual of Summoning (`rituals.d`): done (meeting stones summon no one: patch 2.0.1's); a guardian's evade walks back to where it was summoned before it follows
    again. Eye of Kilrogg (`SUMMON_POSSESSED`), invisibility and its detection (an enemy who
    cannot see through it loses sight of the player), and traps hidden from those not in the
    hunter's group: done.
