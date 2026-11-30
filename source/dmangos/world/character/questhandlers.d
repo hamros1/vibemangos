@@ -165,7 +165,7 @@ private:
             return false;
         if (quest.requiredSkill && player.skillValue(quest.requiredSkill)[0] < quest.requiredSkillValue)
             return false;
-        if (quest.requiredCondition && !conditionMet(quest.requiredCondition))
+        if (quest.requiredCondition && !npcs.conditionMet(quest.requiredCondition))
             return false;
         return true;
     }
@@ -361,7 +361,7 @@ private:
 
 
     /// A creature as a quest giver.
-    package QuestGiver giverOf(Npc npc)
+    package(dmangos.world) QuestGiver giverOf(Npc npc)
     {
         const entry = npc.npcTemplate.entry;
         return QuestGiver(npc.guid, env.worldData.quests.creatureStarts.get(entry, null),
@@ -378,7 +378,7 @@ private:
 
         if (!map.questSpawnVisible(player, guid))
             return false;
-        if (auto npc = interactableNpc(guid, npcFlags))
+        if (auto npc = npcs.interactable(guid, npcFlags))
         {
             giver = giverOf(npc);
             return true;
@@ -470,7 +470,7 @@ private:
     @Handles(Opcode.CMSG_QUESTGIVER_HELLO, WorldState.inWorld)
     void handleQuestgiverHello(const ClientNpcGuid request)
     {
-        handleGossipHello(request);
+        npcs.handleGossipHello(request);
     }
 
     /// The quests the giver takes back or gives, for this player.
@@ -909,7 +909,7 @@ private:
         {
             auto loot = new Loot(0, null);
             loot.owners[player.guid] = true;
-            loot.fill(template_, env.worldData.loot, env.worldData.items, map.random, (uint c) => conditionMet(c), null);
+            loot.fill(template_, env.worldData.loot, env.worldData.items, map.random, (uint c) => npcs.conditionMet(c), null);
             foreach (lootItem; loot.items)
                 if (auto item = player.inventory.create(lootItem.itemId, lootItem.count, lootItem.randomPropertyId > 0
                         ? lootItem.randomPropertyId : 0))
@@ -1051,7 +1051,7 @@ private:
                 || (pendingQuest.sharer && pendingQuest.quest != quest.id))
                 return;
             pendingQuest = message;
-            closeGossip();
+            npcs.closeGossip();
             deliver(questConfirmAccept(quest.id, quest.title, message.sharer));
             return;
         case PartyQuest.Action.offer:

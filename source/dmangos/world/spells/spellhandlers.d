@@ -1637,7 +1637,7 @@ private:
             return;
         bool allowsCatch(ulong guid, const LootItem item)
         {
-            return (!item.quest || hasQuestForItem(item.itemId)) && (item.condition == 0 || conditionMet(item.condition));
+            return (!item.quest || hasQuestForItem(item.itemId)) && (item.condition == 0 || npcs.conditionMet(item.condition));
         }
         const area = player.area, zone = player.data.zone;
         int zoneSkill = env.worldData.fishingBaseSkill.get(area, 0);
@@ -1659,7 +1659,7 @@ private:
                 return endChannel(false);
             }
             auto loot = objects.makeLoot(go);
-            loot.fill(junk, env.worldData.loot, env.worldData.items, map.random, (uint c) => conditionMet(c),
+            loot.fill(junk, env.worldData.loot, env.worldData.items, map.random, (uint c) => npcs.conditionMet(c),
                 &allowsCatch);
             loot.lootedForAll = () { removeBobber(); };
             go.loot = loot;
@@ -1712,7 +1712,7 @@ private:
         {
             bool meets(uint condition)
             {
-                return conditionMet(condition);
+                return npcs.conditionMet(condition);
             }
 
             loot.fill(template_, env.worldData.loot, env.worldData.items, map.random, &meets, &allowsCatch);
@@ -2758,8 +2758,8 @@ private:
         loot.currentLooter = player.guid;
         loot.rule = LootRule.notGroup;
         if (const template_ = env.worldData.loot.skinning[t.skinningLootId])
-            loot.fill(template_, env.worldData.loot, env.worldData.items, map.random, (uint condition) => conditionMet(condition),
-                (ulong, const LootItem item) => item.condition == 0 || conditionMet(item.condition));
+            loot.fill(template_, env.worldData.loot, env.worldData.items, map.random, (uint condition) => npcs.conditionMet(condition),
+                (ulong, const LootItem item) => item.condition == 0 || npcs.conditionMet(item.condition));
         // The skill: a chance to rise by the level's requirement, the one `checkSkinning` asked for.
         const required = skinningSkillFor(cast(int) creature.values.get!UNIT_FIELD_LEVEL);
         const skill = creature.skinningSkill;
@@ -2815,8 +2815,8 @@ private:
             loot.rule = LootRule.notGroup;
             if (const template_ = env.worldData.loot.pickpocketing[creature.template_.pickpocketLootId])
                 loot.fill(template_, env.worldData.loot, env.worldData.items, map.random,
-                    (uint condition) => conditionMet(condition),
-                    (ulong, const LootItem item) => item.condition == 0 || conditionMet(item.condition));
+                    (uint condition) => npcs.conditionMet(condition),
+                    (ulong, const LootItem item) => item.condition == 0 || npcs.conditionMet(item.condition));
             const a = uniform!"[]"(0, creature.values.get!UNIT_FIELD_LEVEL / 2, map.random);
             const b = uniform!"[]"(0, player.data.level / 2, map.random);
             loot.gold = 10 * (a + b);

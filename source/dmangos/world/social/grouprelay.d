@@ -184,7 +184,7 @@ final class GroupRelay
             // A master award is for a group member: the loot's node checks the drop's members, and this node
             // refuses a player who is in no group at all.
             if (!master || (world.groups.of(message.player) !is null
-                && (!message.condition || player.conditionMet(message.condition))))
+                && (!message.condition || player.npcs.conditionMet(message.condition))))
                 result.inventoryError = cast(ubyte) player.looting.lootItemFits(message.item, message.count, !master);
             // The token is claimed before the item exists: the loot's node may expire the award at any moment,
             // and only one of the two can record it. Its refusal first: nothing is stored. The claim is not the

@@ -2959,7 +2959,7 @@ package(dmangos.world):
     @Handles(Opcode.CMSG_BATTLEMASTER_HELLO, WorldState.inWorld)
     void handleBattlemasterHello(const ClientGuid request)
     {
-        auto creature = me.interactableNpc(request.guid, NpcFlag.battlemaster);
+        auto creature = me.npcs.interactable(request.guid, NpcFlag.battlemaster);
         if (creature is null)
             return;
         const type = battlemasterType(creature);
@@ -2988,7 +2988,7 @@ package(dmangos.world):
             return;
         if (battleground_.instance && battlegroundOfMap(me.player.data.map) != BattlegroundType.none)
             return; // already in a battleground
-        if (me.interactableNpc(guid, NpcFlag.battlemaster) is null)
+        if (me.npcs.interactable(guid, NpcFlag.battlemaster) is null)
             return;
         if (asGroup)
             return joinBattlegroundAsGroup(type, desired);
@@ -3052,7 +3052,7 @@ package(dmangos.world):
     @Handles(Opcode.CMSG_AREA_SPIRIT_HEALER_QUERY, WorldState.inWorld)
     void handleAreaSpiritHealerQuery(const ClientGuid request)
     {
-        if (me.interactableNpc(request.guid, NpcFlag.spiritGuide) !is null)
+        if (me.npcs.interactable(request.guid, NpcFlag.spiritGuide) !is null)
             sendSpiritHealerTime(request.guid);
     }
 
@@ -3060,7 +3060,7 @@ package(dmangos.world):
     @Handles(Opcode.CMSG_AREA_SPIRIT_HEALER_QUEUE, WorldState.inWorld)
     void handleAreaSpiritHealerQueue(const ClientGuid request)
     {
-        if (me.interactableNpc(request.guid, NpcFlag.spiritGuide) !is null)
+        if (me.npcs.interactable(request.guid, NpcFlag.spiritGuide) !is null)
             queueAtSpiritGuide(request.guid);
     }
 

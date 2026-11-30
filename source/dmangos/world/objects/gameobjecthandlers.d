@@ -570,21 +570,21 @@ final class ObjectUse
         import dmangos.world.session.packets : GossipMessageItem, ServerGossipMessage;
 
         const npcs = me.env.worldData.npcs;
-        me.gossipMenuId = menuId;
-        me.gossipItems = null;
-        me.scriptGossipShown = false;
+        me.npcs.gossipMenuId = menuId;
+        me.npcs.gossipItems = null;
+        me.npcs.scriptGossipShown = false;
         foreach (ref option; npcs.options.get(menuId, null))
         {
             if (option.optionId != GossipOption.gossip && option.optionId != GossipOption.questGiver)
                 continue;
-            if (option.conditionId && !me.conditionMet(option.conditionId, null))
+            if (option.conditionId && !me.npcs.conditionMet(option.conditionId, null))
                 continue;
             string text = option.text, box = option.boxText;
             if (const broadcast = option.broadcastText in npcs.broadcastTexts)
                 text = broadcast.text(false);
             if (const broadcast = option.boxBroadcastText in npcs.broadcastTexts)
                 box = broadcast.text(false);
-            me.gossipItems ~= GossipItem(option.icon, text, option.optionId, box, option.boxCoded, option.actionMenuId,
+            me.npcs.gossipItems ~= GossipItem(option.icon, text, option.optionId, box, option.boxCoded, option.actionMenuId,
                 option.actionPoiId, option.actionScriptId);
         }
         me.questMenu = null;
@@ -592,8 +592,8 @@ final class ObjectUse
             me.prepareQuestMenu(*giver);
         ServerGossipMessage message;
         message.guid = go.guid;
-        message.textId = me.gossipTextId(menuId, null, go.guid);
-        foreach (i, ref item; me.gossipItems)
+        message.textId = me.npcs.gossipTextId(menuId, null, go.guid);
+        foreach (i, ref item; me.npcs.gossipItems)
             message.items ~= GossipMessageItem(cast(uint) i, cast(ubyte) item.icon, item.coded, item.message);
         message.quests = me.questMenu.dup;
         me.send(message);
@@ -605,9 +605,9 @@ final class ObjectUse
         import dmangos.world.creatures.dbscripts : DbScriptType, ScriptUnique;
         import dmangos.world.creatures.npcdata : GossipOption;
 
-        if (index >= me.gossipItems.length)
+        if (index >= me.npcs.gossipItems.length)
             return;
-        const item = me.gossipItems[index];
+        const item = me.npcs.gossipItems[index];
         // The player the source, the object the target (`Player::OnGossipSelect`).
         if (item.actionScript)
             me.scripting.startScript(DbScriptType.gossip, item.actionScript, me.map, me.player.guid, go.guid,
@@ -623,7 +623,7 @@ final class ObjectUse
             return;
         }
         if (item.actionPoi)
-            me.sendPointOfInterest(item.actionPoi);
+            me.npcs.sendPointOfInterest(item.actionPoi);
         if (item.actionMenu > 0)
         {
             QuestGiver giver;
@@ -632,7 +632,7 @@ final class ObjectUse
         }
         else if (item.actionMenu < 0)
         {
-            me.closeGossip();
+            me.npcs.closeGossip();
             me.talkedToCreature(go.template_.entry, go.guid); // as CMaNGOS does for any gossip source
         }
     }
@@ -691,7 +691,7 @@ final class ObjectUse
             {
                 bool meets(uint condition)
                 {
-                    return me.conditionMet(condition);
+                    return me.npcs.conditionMet(condition);
                 }
 
                 bool allowed(ulong guid, const LootItem item)
@@ -699,7 +699,7 @@ final class ObjectUse
                     auto owner = me.players.onlinePlayer(guid);
                     if (item.quest)
                         return owner !is null && owner.hasQuestForItem(item.itemId);
-                    return item.condition == 0 || (owner !is null && owner.conditionMet(item.condition));
+                    return item.condition == 0 || (owner !is null && owner.npcs.conditionMet(item.condition));
                 }
 
                 loot.fill(template_, me.env.worldData.loot, me.env.worldData.items, me.map.random, &meets, &allowed);

@@ -300,7 +300,7 @@ final class Guilding
     {
         import dmangos.world.creatures.npchandlers : NpcFlag;
 
-        if (me.interactableNpc(request.guid, NpcFlag.petitioner) is null)
+        if (me.npcs.interactable(request.guid, NpcFlag.petitioner) is null)
             return;
         me.deliver(imported!"dmangos.protocol.guild".petitionShowList(request.guid, guildCharter, charterDisplayId, guildCharterCost,
             petitionSignsNeeded));
@@ -314,7 +314,7 @@ final class Guilding
         import dmangos.world.core.defines : nullBag, nullSlot;
         import dmangos.world.creatures.npchandlers : NpcFlag;
 
-        if (me.interactableNpc(request.npc, NpcFlag.petitioner) is null || current() !is null)
+        if (me.npcs.interactable(request.npc, NpcFlag.petitioner) is null || current() !is null)
             return;
         if (me.context.guilds.named(request.name) !is null)
             return result(GuildCommand.create, request.name, GuildError.nameExistsS);
@@ -843,7 +843,7 @@ final class Guilding
     {
         import dmangos.world.creatures.npchandlers : NpcFlag;
 
-        if (me.interactableNpc(request.guid, NpcFlag.tabardDesigner) is null)
+        if (me.npcs.interactable(request.guid, NpcFlag.tabardDesigner) is null)
             return;
         me.deliver(imported!"dmangos.protocol.guild".tabardVendorActivate(request.guid));
     }
@@ -862,7 +862,7 @@ final class Guilding
 
         const vendor = request.vendor;
         const uint[5] emblem = request.emblem;
-        if (me.interactableNpc(vendor, NpcFlag.tabardDesigner) is null)
+        if (me.npcs.interactable(vendor, NpcFlag.tabardDesigner) is null)
             return emblemResult(invalidVendor);
         auto g = current();
         if (g is null)

@@ -210,7 +210,7 @@ final class Reputations
      * The price discount: 10% off at honored and above with the faction of the
      * NPC's template (`faction`); the PvP rank's 10% needs ranks, which do not exist yet.
      */
-    package float reputationPriceDiscount(uint factionTemplate)
+    package(dmangos.world) float reputationPriceDiscount(uint factionTemplate)
     {
         const t = env.clientData.factionTemplates.lookup(factionTemplate);
         if (t is null || !t.faction || me.player.reputation is null)

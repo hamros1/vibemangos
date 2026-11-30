@@ -2305,14 +2305,14 @@ mixin template PetHandlers()
     }
 
     /// Whether a pet trainer would untrain the pet: a hunter's, knowing more than one spell.
-    package bool petMayUntrain()
+    package(dmangos.world) bool petMayUntrain()
     {
         auto state = petState();
         return state !is null && state.type == PetType.hunter && state.spells.length > 1;
     }
 
     /// The pet trainer offers to untrain the pet: `SMSG_PET_UNLEARN_CONFIRM` with its cost.
-    package void offerPetUntrain()
+    package(dmangos.world) void offerPetUntrain()
     {
         if (!petMayUntrain())
             return;
@@ -2402,7 +2402,7 @@ mixin template PetHandlers()
     /// Whether `npc` is a stable master the player can talk to.
     private bool atStableMaster(ulong npc)
     {
-        return interactableNpc(npc, NpcFlag.stableMaster) !is null;
+        return npcs.interactable(npc, NpcFlag.stableMaster) !is null;
     }
 
     /// `SMSG_STABLE_RESULT`
@@ -2412,7 +2412,7 @@ mixin template PetHandlers()
     }
 
     /// The stable list: the pet out (or those set aside), then the stabled ones.
-    package void sendStableList(ulong npc)
+    package(dmangos.world) void sendStableList(ulong npc)
     {
         StableEntry[] list;
         auto state = petState();

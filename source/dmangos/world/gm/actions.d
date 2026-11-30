@@ -92,7 +92,7 @@ private:
         player.recordSpellRow(NewSpell(spell, true, false));
         // A primary profession takes one of the free slots, while there is one (`Player::learnSpell`).
         const free = player.values.get!PLAYER_CHARACTER_POINTS2;
-        if (free && isPrimaryProfessionFirstRank(spell))
+        if (free && npcs.isPrimaryProfessionFirstRank(spell))
             player.values.set!PLAYER_CHARACTER_POINTS2(free - 1);
         return true;
     }
@@ -109,7 +109,7 @@ private:
         env.worldDatabase.deleteSpell(player.data.guid, spell);
         player.forgetSpellRow(spell);
         // A primary profession forgotten gives its slot back, up to the most (`Player::removeSpell`).
-        if (isPrimaryProfessionFirstRank(spell))
+        if (npcs.isPrimaryProfessionFirstRank(spell))
         {
             const settings = context.creationSettings;
             const most = cast(uint) security < settings.gmIgnoreMaxPrimarySkills ? settings.maxPrimaryTradeSkill : 10;

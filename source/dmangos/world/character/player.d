@@ -1078,7 +1078,7 @@ final class Player : InventoryOwner
     }
 
     /// The staff.support capability grants languages for this session without writing character_skills.
-    package void learnGmLanguages()
+    package(dmangos.world) void learnGmLanguages()
     {
         import dmangos.world.session.opcodes : languageSkills;
 

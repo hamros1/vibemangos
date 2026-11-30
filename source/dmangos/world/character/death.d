@@ -395,7 +395,7 @@ package(dmangos.world):
         enum uint spiritHealer = 0x20; // UNIT_NPC_FLAG_SPIRITHEALER
         if (me.player.deathState != DeathState.ghost)
             return;
-        if (me.interactableNpc(request.guid, spiritHealer) is null)
+        if (me.npcs.interactable(request.guid, spiritHealer) is null)
             return;
         bringBack(0.5f);
         me.durability.durabilityLossAll(0.25, true);

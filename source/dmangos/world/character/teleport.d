@@ -576,7 +576,7 @@ package(dmangos.world):
         const trigger = request.id in me.env.worldData.areaTriggers;
         if (trigger is null)
             return;
-        if (trigger.conditionId && !me.triggerpassCheat && !me.conditionMet(trigger.conditionId))
+        if (trigger.conditionId && !me.triggerpassCheat && !me.npcs.conditionMet(trigger.conditionId))
         {
             if (trigger.failedText.length)
                 me.send(ServerAreaTriggerMessage(trigger.failedText));
