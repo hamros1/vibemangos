@@ -241,8 +241,8 @@ risk.
 | creatureai.d:damageTaken / addThreat | Threat = damage × MOD_THREAT; first contact 0 threat | ThreatManager::addThreat | Magey "Threat-Mechanics" | HH. **Agrees with CMaNGOS (2026-11-28; a cross-check, not a 1.12 source)** (`HandleDamageDealt`, `ThreatCalcHelper`): the same (damage dealt × spell_threat multiplier × `SPELLMOD_THREAT` × `MOD_THREAT` by school, `MOD_CRITICAL_THREAT` on crits). Fixed: a spell with `SPELL_ATTR_EX_NO_THREAT` (13 that deal damage: Twin Empathy, Elune's Candle, Blood Siphon) gives its damage no threat **Re-derived 2026-11-28** (FORMULAS.md "Threat of the warrior's abilities"): the measured ranks of Magey's table replace `spell_threat` (Revenge, Thunder Clap, Shield Bash, Hamstring, Overpower multipliers; Disarm's 99) |
 | creatureai.d:assistThreat | Healing: 0.5 × heal split evenly among creatures fighting the target | HostileRefManager::threatAssist | Magey "Threat-Mechanics" (0.5 per point healed) | H: every healer. **Agrees with CMaNGOS (2026-11-28; a cross-check, not a 1.12 source):** the same (half, split among those fighting the healed that are not crowd-controlled and may attack the healer); not done: `SPELL_ATTR_EX4_NO_HELPFUL_THREAT` |
 | creature.d:fighter | Creature crit/dodge/parry/block flat 5% regardless of level diff | creature defaults | Magey "Attack-table" (dodge/parry vs mobs scale with level/skill) | H: ignores level for crit/block. **Done:** the 5% bases agree with Blizzard; the level scaling is in combat.d |
-| combat.d:levelFor | World boss (rank 3) counts as target level +3 (cap 255) | CONFIG_UINT32_WORLD_BOSS_LEVEL_DIFF | Wowpedia "Boss" (verify); Magey "Attack-table" treats bosses as level 63 | M: sets every boss roll |
-| combat.d:weaponSkillValue / defenseSkillValue / skillMaxForLevel | Creature skill = 5×level; vs a player a player uses max(skill, maxSkill) | GetWeaponSkillValue, GetDefenseSkillValue | Magey "Attack-table" (measured Classic Era) | M: constant in PvP |
+| combat.d:levelFor | World boss (rank 3) counts as target level +3 (cap 255) | CONFIG_UINT32_WORLD_BOSS_LEVEL_DIFF | Wowpedia "Boss" (verify); Magey "Attack-table" treats bosses as level 63 | M: sets every boss roll **Agrees** (2026-11-30; read by a fetcher, quoted): Magey "Attack-table" uses a level 63 boss with 315 defense ("a level 63 monster with a Defense Skill of 315"), i.e. 60 + 3. |
+| combat.d:weaponSkillValue / defenseSkillValue / skillMaxForLevel | Creature skill = 5×level; vs a player a player uses max(skill, maxSkill) | GetWeaponSkillValue, GetDefenseSkillValue | Magey "Attack-table" (measured Classic Era) | M: constant in PvP **Agrees** (2026-11-30; read by a fetcher, quoted): Magey's formulas take a mob's defense as TargetLevel×5 and cap weapon skill against a mob at level×5 (Beaza's tests, not stated by Blizzard). |
 | combat.d:meleeReach / canReachWithMelee | Reach = both combat reaches + 1.33, min 5 yd; +8/3 yd if both moving; players 3D, creatures 2D | ATTACK_DISTANCE, BASE_MELEERANGE_OFFSET, MELEE_LEEWAY | CreatureModelData.CombatReach (DB2); none found for offset/leeway | M: every swing |
 | combat.d:hasInArc (+ combathandlers swing check) | Swing needs target in 120° front arc; "front" for dodge/parry/block = 180° | WorldObject::HasInArc | none found | M |
 | combat.d:blockChance | Block + diff×0.04; NPC with diff>0: factor 0 | CalculateEffectiveBlockChance | Magey "Attack-table" (verify) | M. **Done:** a creature's at most 5%, 0.1%/pt less for skill above |
@@ -251,7 +251,7 @@ risk.
 | combat.d:damageFactor / DamageMods.of | Done%, versus-type% and taken% multiply | TOTAL_PCT mods | none found for stacking rule | M |
 | combathandlers.d:takeBlow | Non-periodic hit stands sitter up; warrior rage from damage taken | Unit::DealDamage | none found | M |
 | combathandlers.d:attack / attackPlayer | No melee mounted; off hand starts half a swing late; damage interrupts auras | Unit::Attack | none found | M |
-| spellcast.d:powerCost | manaCost + manaCostPerLevel×(level/5 − baseLevel); % of base mana | Spell::CalculatePowerCost | Spell.dbc / SpellPower (ManaCostPerLevel) | M: per-level term looks wrong |
+| spellcast.d:powerCost | manaCost + manaCostPerLevel×(level/5 − baseLevel); % of base mana | Spell::CalculatePowerCost | Spell.dbc / SpellPower (ManaCostPerLevel) | M: per-level term looks wrong . **Checked (2026-11-30), kept:** CMaNGOS's `Spell::CalculatePowerCost` has the same term (`manaCostPerlevel × (GetSpellRank / 5 − baseLevel)`, read from a summary of its source, not verbatim). No 1.12 source found (Wowpedia "Base mana" covers 3.0's percentages only). The 72 spells with a per-level cost are nearly all creatures' |
 | spellcast.d:isBinarySpell | Binary = non-damage, all auras, all DoT, or non-damage effect sharing targets of direct damage | IsBinarySpell (pre-WotLK) | Wowpedia "Resistance" (binary spells) (verify) | M. **Done:** Blizzard's rule: direct damage in part unless a debuff rides on it (Earth Shock in part) |
 | spellcast.d:heartbeatResistChance | HEARTBEAT_RESIST auras break with the miss/resist chance at each heartbeat | heartbeat resist | none found | M |
 | spellmods.d:applySpellMod / affects | Same family + mask; (value+flat)×(100+Σpct)/100 (percents add) | ApplySpellMod, isAffectedOnSpell | SpellEffect.EffectSpellClassMask | M: every talent |
@@ -358,7 +358,7 @@ risk.
 | player.d:healthRegenNow | No regen in combat except % auras; ×1.5 sitting | RegenerateHealth | Wowpedia "Spirit" (verify) | H. **Done:** a third more sitting (was half again) |
 | player.d:spiritManaPerSecond | Mana per 2 s tick: s/5+15 (druid/hunter/paladin/warlock), s/4+12.5 (mage/priest), s/5+17 (shaman) | OCTRegenMPPerSpirit | Wowpedia "Spirit" (verify; the 1.12 per-class table is widely cited) | H. **Done:** agrees (paladin / 5 + 15, by the 2006 item comparison) |
 | player.d:manaSpent / manaRegenPerSecond | Five-second rule: 5 s no spirit regen after mana spend | Player::Regenerate | Wowpedia "Five second rule" (verify) | H. **Done:** a channel paid at its start pauses it as long as it channels, if longer than 5 s |
-| stats.d:computeStats (base) | Unarmed 2000 ms, 1–2 dmg; off hand ×0.5 | CalculateMinMaxDamage | Wowpedia "Dual wield" (verify) | M |
+| stats.d:computeStats (base) | Unarmed 2000 ms, 1–2 dmg; off hand ×0.5 | CalculateMinMaxDamage | Wowpedia "Dual wield" (verify) | M **In part** (2026-11-30; read by a fetcher, quoted): the off hand's 50% agrees (Wowpedia "Dual wield": "an off-hand weapon will deal 50% of its damage"); unarmed speed and damage not stated. |
 | stats.d:computeStats (stacking) | Flat stats, then % stat, then total %; armor += 2×AGI | _ApplyItemBonuses, UpdateArmor | Wowpedia "Agility" (verify) | M |
 | auras.d:multiplier / total | % auras multiply, flat amounts add | TOTAL_PCT | none found | M |
 | auras.d:healingTaken / strongest | Flat then % healing taken; exclusive resist highest only; speed strongest only | SpellHealingBonusTaken | none found | M |
@@ -417,7 +417,7 @@ risk.
 | pvp.d:pvpZoneChanged | Honorless Target 2479 on arrival in enforced zone | UpdateZone | Spell.dbc 2479 | M |
 | honor.d:killsTodayOf | DR count per victim per server-local day | CalculateTotalKills | Wowpedia "Honor system (pre-2.0 formulas)" (checked: 24 h) | M; **Done** (FORMULAS.md "Honor") |
 | honor.d:playerKilledByMe | Honor shared within 74 yd, equal shares | RewardGroupAtKill, RewardHonor | none found | M |
-| honor.d:racialLeaderHonor | Racial leader kill 398 honor | MaNGOS::Honor | Wowpedia "Honor system (pre-2.0 formulas)" (verify) | M |
+| honor.d:racialLeaderHonor | Racial leader kill 398 honor | MaNGOS::Honor | Wowpedia "Honor system (pre-2.0 formulas)" (verify) | M **Open** (2026-11-30; read by a fetcher, quoted): Wowpedia "Honor system (pre-2.0 formulas)" has one report of Thrall worth 488 CP, against 398 here (the rank 14 victim's CP of 1.8+); one report, kept until a second source. |
 | honor.d:rankOf / rankBar | RP → rank: <2000 R1; then RP/5000 + 2; >60000 R14 | GetRankPoints, UpdateHonor | Wowpedia "Honor system (pre-2.0 formulas)" (verify) | M; **Done** (FORMULAS.md "Honor") |
 | honor.d:lastMaintenanceDay | Honor week starts Wednesday, server local | GetDateLastMaintenanceDay | Blizzard regional maintenance schedule | M |
 | honorweek.d:runHonorMaintenance | ≥15 HKs to be ranked; per faction | FlushRankPoints | Wowpedia (verify 15 HK) | M; **Done** (FORMULAS.md "Honor") |
@@ -460,7 +460,7 @@ risk.
 | reputationhandlers.d:rewardKillReputation | creature_onkill_reputation caps; parent faction gets half | RewardReputation | Faction.dbc parent; none found for the half | M |
 | reputation.d:change | Spillover via reputation_spillover_template; standing clamp −42000..42999 | ModifyReputation | Faction.dbc / DB2 (ParentFactionMod, ParentFactionCap — verify 1.12 fields) | M |
 | reputation.d:changeOne / setAtWar | Hostile forces war; rising to neutral ends it | SetAtWar | Faction.ReputationFlags | M |
-| relations.d:reputationToRank | Rank thresholds 36000/3000/3000/3000/6000/12000/21000/1000 | ReputationToRank | Faction.ReputationMax; Wowpedia "Reputation" (verify) | L |
+| relations.d:reputationToRank | Rank thresholds 36000/3000/3000/3000/6000/12000/21000/1000 | ReputationToRank | Faction.ReputationMax; Wowpedia "Reputation" (verify) | L **Agrees** (2026-11-30; read by a fetcher, quoted): Wowpedia "Reputation": Hated 36,000, Hostile, Unfriendly, Neutral 3,000 each, Friendly 6,000, Honored 12,000, Revered 21,000; Exalted's span not stated. |
 
 ### Pets (21)
 
@@ -505,7 +505,7 @@ risk.
 | death.d:autoReleaseMs / deathOnLogout | Unreleased body auto-released after 6 min | Player::Update | Wowpedia "Death" (verify) | M. Checked: no number found; kept |
 | death.d:closestGraveyard | Nearest own-team graveyard by area→zone→map links; instance: nearest the entrance | GetClosestGraveYard | WorldSafeLocs.dbc (positions); links none found (game_graveyard_zone is emulator data) | M |
 | itemuse.d:applyEquipCooldowns | Equipping an on-use item: 30 s cooldown | ApplyEquipCooldown | none found | M |
-| duelhandlers.d:handleDuelAccepted | 3 s countdown | Player::Update (duel) | Wowpedia "Duel" (verify) | M |
+| duelhandlers.d:handleDuelAccepted | 3 s countdown | Player::Update (duel) | Wowpedia "Duel" (verify) | M Checked (2026-11-30; read by a fetcher, quoted): Wowpedia "Dueling" says only that a countdown starts (patch 1.2.0: "a short countdown"); no length given; kept. |
 | duelhandlers.d:update (bounds) | >50 yd warns; back in 40 yd; 10 s out = fled | CheckDuelDistance | Wowpedia "Duel" (verify) | M |
 | duelhandlers.d:duelLost / end | Lethal blow leaves 1 HP; loser begs; cancel after start = loss | DuelComplete | none found | M |
 | pvp.d:updatePvPContested | Contested 30 s after attacking a flagged player | UpdatePvPContested | none found | M |
