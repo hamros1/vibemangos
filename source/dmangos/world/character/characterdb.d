@@ -424,13 +424,25 @@ final class CharacterStatements
     /// See `WorldDatabase.saveAuras`.
     void saveAuras(uint player, const(AuraRecord)[] auras)
     {
-        characters.execute!"DELETE FROM character_aura WHERE guid = ?"(player);
-        foreach (ref a; auras)
-            characters.execute!("INSERT INTO character_aura (guid, caster_guid, item_guid, spell, stackcount, "
-                ~ "remaincharges, basepoints0, basepoints1, basepoints2, periodictime0, periodictime1, periodictime2, "
-                ~ "maxduration, remaintime, effIndexMask) VALUES (?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")(player,
-                a.caster, a.spell, a.stacks, a.charges, a.amount[0], a.amount[1], a.amount[2], a.periodTimer[0], a.periodTimer[1],
-                a.periodTimer[2], a.maxDuration, a.remaining, a.effectMask);
+        replaceAuras!"character_aura"(player, auras);
+    }
+
+    /**
+     * An owner's aura rows in `table` (`character_aura`, `pet_aura`: the same columns) replaced by `auras`, in one
+     * transaction; a duplicate row (one spell from one caster twice) is skipped, not the whole save refused. One
+     * way for both (design audit C4: the character's were inserted plainly, out of a transaction of its own).
+     */
+    private void replaceAuras(string table)(uint owner, const(AuraRecord)[] auras)
+    {
+        characters.transaction({
+            characters.execute!("DELETE FROM " ~ table ~ " WHERE guid = ?")(owner);
+            foreach (ref a; auras)
+                characters.execute!("INSERT IGNORE INTO " ~ table ~ " (guid, caster_guid, item_guid, spell, stackcount, "
+                    ~ "remaincharges, basepoints0, basepoints1, basepoints2, periodictime0, periodictime1, periodictime2, "
+                    ~ "maxduration, remaintime, effIndexMask) VALUES (?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")(owner,
+                    a.caster, a.spell, a.stacks, a.charges, a.amount[0], a.amount[1], a.amount[2], a.periodTimer[0],
+                    a.periodTimer[1], a.periodTimer[2], a.maxDuration, a.remaining, a.effectMask);
+        });
     }
 
     /// See `WorldDatabase.loadGuilds`.
@@ -1825,15 +1837,7 @@ final class CharacterStatements
     /// See `WorldDatabase.savePetAuras`.
     void savePetAuras(uint pet, const(AuraRecord)[] auras)
     {
-        characters.transaction({
-            characters.execute!"DELETE FROM pet_aura WHERE guid = ?"(pet);
-            foreach (ref a; auras)
-                characters.execute!("INSERT IGNORE INTO pet_aura (guid, caster_guid, item_guid, spell, stackcount, "
-                    ~ "remaincharges, basepoints0, basepoints1, basepoints2, periodictime0, periodictime1, periodictime2, "
-                    ~ "maxduration, remaintime, effIndexMask) VALUES (?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")(pet,
-                    a.caster, a.spell, a.stacks, a.charges, a.amount[0], a.amount[1], a.amount[2], a.periodTimer[0],
-                    a.periodTimer[1], a.periodTimer[2], a.maxDuration, a.remaining, a.effectMask);
-        });
+        replaceAuras!"pet_aura"(pet, auras);
     }
 
     /// See `WorldDatabase.loadPetAuras`.
