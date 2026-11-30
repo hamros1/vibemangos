@@ -287,18 +287,7 @@ private:
         else
         {
             player.setTarget(0);
-            // What leaving the world ends, as `leaveWorld` does (design audit A8): an NPC's charm (its charmer
-            // stays behind), a flight (it would arrive flying, on the taxi's mount), a Silithyst carried (it falls
-            // here).
-            crowdControl.releaseNpcCharm();
-            taxi.onLeave();
-            worldPvpLeaving();
-            releaseLootOnLeave();
-            spellsOnLeave();
-            trading.cancelTrade(true);
-            dueling.end(imported!"dmangos.world.combat.duelhandlers".DuelEnd.fled);
-            petsOnLeave(); // it comes out again on the other side
-            dismissCompanion(); // a companion does not
+            leaveMap(Leaving.farTeleport);
             flushPlayerChanges();
             if (ridingShip)
             {
