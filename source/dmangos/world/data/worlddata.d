@@ -27,7 +27,7 @@ import dmangos.world.objects.gameobject : GameObjectSpawn, GameObjectTemplate, G
 import dmangos.world.instances.bgqueue : BattlegroundTemplate, BattlegroundType;
 import dmangos.world.character.enchantments : EnchantmentEffect, EnchantmentType, RandomEnchantment;
 import dmangos.world.events.gameevents : GameEvent, ScheduleType;
-import dmangos.world.creatures.creaturelinking : CreatureLinks, Formation;
+import dmangos.world.creatures.linking : CreatureLinks, Formation;
 import dmangos.world.core.grid : cellKeyAt;
 import dmangos.world.creatures.motion : MotionType, WaypointNode, WaypointStore;
 import dmangos.world.character.loot : lootColumns, lootRow, LootStore, LootStores;
@@ -1313,7 +1313,7 @@ final class WorldData
     private void loadGmSpawnLinks(MySqlConnection world)
     {
         import dmangos.mysql : DatabaseException;
-        import dmangos.world.creatures.creaturelinking : CreatureLink;
+        import dmangos.world.creatures.linking : CreatureLink;
 
         try
             foreach (row; world.query!("SELECT follower, leader, flags, has_offset, distance, angle "

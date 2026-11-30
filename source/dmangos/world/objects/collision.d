@@ -1,5 +1,5 @@
 /// Collision with loaded doors and elevator platforms in one map copy.
-module dmangos.world.objects.gameobjectcollision;
+module dmangos.world.objects.collision;
 
 import std.algorithm.comparison : clamp, max;
 import std.math : isFinite;

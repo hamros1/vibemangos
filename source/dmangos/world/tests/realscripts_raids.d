@@ -3359,7 +3359,7 @@ private void orderControlled(Scene s, Creature controlled, uint spell, ulong tar
 {
     import dmangos.bytes : ByteWriter;
     import dmangos.world.session.opcodes : Opcode;
-    import dmangos.world.spells.spellcast : SpellTargets, TargetFlags;
+    import dmangos.world.spells.casting : SpellTargets, TargetFlags;
 
     ByteWriter command;
     command.put(controlled.guid);
@@ -3731,7 +3731,7 @@ unittest
     import dmangos.cluster.protocol : SimulationOwner;
     import dmangos.scripting.api : ActionResult;
     import dmangos.content.naxxramas : Kelthuzad, npcKelthuzad, DetonateManaKelthuzad;
-    import dmangos.world.instances.instancescripting : toHex;
+    import dmangos.world.instances.scripthost : toHex;
     import dmangos.world.core.defines : Power;
 
     auto s = new Scene(533, kelthuzadChamber(), [classMage, classWarrior, classPriest, classMage], cluster: true);

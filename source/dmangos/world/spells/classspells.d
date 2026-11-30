@@ -111,7 +111,7 @@ enum ExclusiveKind : ubyte
 /// The exclusive kind of `spell`'s aura.
 ExclusiveKind exclusiveKind(const(SpellInfo)* spell) pure nothrow @safe
 {
-    import dmangos.world.spells.spellids : SpellEffect;
+    import dmangos.world.spells.ids : SpellEffect;
 
     enum uint dispelCurse = 2, dispelPoison = 4;
     switch (spell.casting.spellFamilyName)
@@ -240,7 +240,7 @@ mixin template ClassSpells()
     import dmangos.world.core.defines : PlayerClass;
     import dmangos.world.spells.procs : ProcEx, ProcHit;
     import dmangos.world.combat.relations : canAttack;
-    import dmangos.world.spells.spellcast : SpellCastResult, SpellMissInfo, SpellTargets, TargetFlags;
+    import dmangos.world.spells.casting : SpellCastResult, SpellMissInfo, SpellTargets, TargetFlags;
     import dmangos.world.spells : SpellInfo;
     import dmangos.world.combat.unit : UnitKind, UnitRef;
     import dmangos.world.objects.updatefields;
@@ -636,7 +636,7 @@ mixin template ClassSpells()
                 castCustom(enrageArmor, player.guid, CustomValues([0, reduction, 0], 0b10));
                 // "The druid is considered in combat for the duration" (its tooltip): no rage lost meanwhile.
                 import core.time : msecs;
-                import dmangos.world.spells.spellcast : duration;
+                import dmangos.world.spells.casting : duration;
 
                 enterCombatFor(duration(*spell, env.clientData, player.data.level).msecs);
                 return true;
@@ -910,7 +910,7 @@ mixin template ClassSpells()
      */
     package(dmangos.world) void targetTriggers(const(SpellInfo)* spell, const(ulong)[] hit, UnitRef remote = UnitRef.init)
     {
-        import dmangos.world.spells.spellmods : affects;
+        import dmangos.world.spells.modifiers : affects;
 
         enum uint relentlessStrikesEnergy = 14181;
         procs.ProcCast[] casts;
@@ -956,7 +956,7 @@ mixin template ClassSpells()
      */
     package(dmangos.world) int classEffectMod(const(SpellInfo)* spell, size_t i, int value)
     {
-        import dmangos.world.spells.spellmods : affects, SpellModOp;
+        import dmangos.world.spells.modifiers : affects, SpellModOp;
 
         static immutable uint[] slowTalents = [11175, 18310, 18288]; // (their first ranks)
         if (spell.casting.spellFamilyName != SpellFamily.mage && spell.casting.spellFamilyName != SpellFamily.warlock)
@@ -1127,7 +1127,7 @@ mixin template ClassSpells()
      */
     package(dmangos.world) int classHeal(const(SpellInfo)* spell, UnitRef target, int value)
     {
-        import dmangos.world.spells.spellcast : castTime, duration;
+        import dmangos.world.spells.casting : castTime, duration;
 
         enum uint swiftmend = 18562, healingWay = 29203;
         auto set = aurasOf(target);
@@ -1149,7 +1149,7 @@ mixin template ClassSpells()
             takeAuraFrom(target, shortest);
             return value;
         }
-        if (spell.hasEffect(imported!"dmangos.world.spells.spellids".SpellEffect.heal))
+        if (spell.hasEffect(imported!"dmangos.world.spells.ids".SpellEffect.heal))
             classHealed(spell, target); // (its initial heal; the ticks: `periodicHeal`)
         foreach (aura; set.list)
         {
@@ -1162,7 +1162,7 @@ mixin template ClassSpells()
                     : ofFamily(spell, SpellFamily.paladin, flashOfLightHeal) ? 1 : 3;
                 if (which < 3 && (aura.effects & (1 << which)))
                 {
-                    import dmangos.world.spells.spellcast : bonusCoefficient;
+                    import dmangos.world.spells.casting : bonusCoefficient;
 
                     value += cast(int)(aura.amount[which] * bonusCoefficient(*spell, 0, env.clientData, player.data.level));
                 }
@@ -1234,7 +1234,7 @@ mixin template ClassSpells()
      */
     package(dmangos.world) bool reflectsSpell(const(SpellInfo)* spell)
     {
-        import dmangos.world.spells.spellcast : isReflectable, reflectChance;
+        import dmangos.world.spells.casting : isReflectable, reflectChance;
 
         if (!isReflectable(*spell))
             return false;
@@ -1252,7 +1252,7 @@ mixin template ClassSpells()
     /// The reflect chance a mage's talent gives `ward` (Fire Ward: Improved Fire Ward; Frost Ward: Frost Warding).
     private int wardTalentChance(const(SpellInfo)* ward)
     {
-        import dmangos.world.spells.spellcast : effectValue;
+        import dmangos.world.spells.casting : effectValue;
 
         static immutable uint[] improvedFireWard = [11094, 13043], frostWarding = [11189, 28332];
         const(uint)[] ranks = ofFamily(ward, SpellFamily.mage, 0x8) ? improvedFireWard
@@ -1332,7 +1332,7 @@ mixin template ClassSpells()
     {
         import std.math : cos, sin;
         import dmangos.world.creatures.creature : TempSpawnType;
-        import dmangos.world.spells.spellcast : duration;
+        import dmangos.world.spells.casting : duration;
 
         const entry = cast(uint) spell.miscValue[i];
         const ms = modDuration(spell, duration(*spell, env.clientData, player.data.level));
@@ -1369,7 +1369,7 @@ mixin template ClassSpells()
      */
     package(dmangos.world) void deathAuraProc(Aura aura)
     {
-        import dmangos.world.spells.spellmods : SpellModOp;
+        import dmangos.world.spells.modifiers : SpellModOp;
 
         foreach (i; 0 .. 3)
             if ((aura.effects & (1 << i)) && aura.type(i) == AuraType.procTriggerSpell && aura.spell.triggerSpell[i])
@@ -1411,7 +1411,7 @@ mixin template ClassSpells()
     private void pyroclasm(const(SpellInfo)* spell, ulong target,
         imported!"dmangos.world.cluster.replication".Replica replica = null)
     {
-        import dmangos.world.spells.spellcast : castTime, duration;
+        import dmangos.world.spells.casting : castTime, duration;
 
         enum uint stun = 18093, hellfire = 1949;
         if (!ofFamily(spell, SpellFamily.warlock, 0x20 | 0x40) || target == player.guid)
@@ -1551,7 +1551,7 @@ mixin template ClassSpells()
             const average = (player.values.get!UNIT_FIELD_MINDAMAGE + player.values.get!UNIT_FIELD_MAXDAMAGE) / 2;
             const offAverage = (player.values.get!UNIT_FIELD_MINOFFHANDDAMAGE + player.values.get!UNIT_FIELD_MAXOFFHANDDAMAGE) / 2;
             // The share over its 12 seconds: each of its ticks (every 3 seconds) a part.
-            import dmangos.world.spells.spellcast : duration;
+            import dmangos.world.spells.casting : duration;
 
             const bleed = env.worldData.spells.spell(deepWound);
             const ticks = bleed is null || bleed.casting.amplitude[0] <= 0 ? 4
@@ -1870,7 +1870,7 @@ mixin template ClassSpells()
     }
 
     // -----------------------------------------------------------------------
-    // Spell scripts' class calls (`SpellHost`, through `dmangos.world.session.sessionscripting`)
+    // Spell scripts' class calls (`SpellHost`, through `dmangos.world.session.scripthost`)
     // -----------------------------------------------------------------------
 
     import dmangos.scripting.api : ActionResult, EntityRef;
@@ -1962,7 +1962,7 @@ mixin template ClassSpells()
     /// The amounts of this player's auras of `auraType` that affect `spell` (`Aura::isAffectedOnSpell`).
     package(dmangos.world) int affectingAuraTotal(EntityRef who, const(SpellInfo)* spell, ubyte auraType)
     {
-        import dmangos.world.spells.spellmods : affects;
+        import dmangos.world.spells.modifiers : affects;
 
         if (who.guid != player.guid)
             return 0;

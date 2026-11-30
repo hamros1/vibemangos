@@ -268,7 +268,7 @@ struct UnitRef
             session.threatRemoved(creature);
     }
 
-    /// An aura this unit cast on `target` ticked: its effect, done by its caster (`dmangos.world.spells.spellauras.periodicTick`).
+    /// An aura this unit cast on `target` ticked: its effect, done by its caster (`dmangos.world.spells.auraapplication.periodicTick`).
     void auraTick(Creature target, Aura aura, size_t effect)
     {
         final switch (kind)
@@ -281,7 +281,7 @@ struct UnitRef
             if (creature.ai is null)
                 return;
             auto caster = creature.ai.spellCaster(map);
-            imported!"dmangos.world.spells.spellauras".periodicTick(caster, target, aura, effect);
+            imported!"dmangos.world.spells.auraapplication".periodicTick(caster, target, aura, effect);
             return;
         }
     }
@@ -349,7 +349,7 @@ struct UnitRef
     {
         import std.algorithm.comparison : min;
         import dmangos.world.spells.auras : AuraType;
-        import dmangos.world.spells.spellmods : SpellModOp;
+        import dmangos.world.spells.modifiers : SpellModOp;
         import dmangos.world.objects.updatefields : UNIT_FIELD_POWER1;
 
         auto auras = auraSet;
@@ -642,7 +642,7 @@ private void creatureDamaged(UnitRef attacker, UnitRef victim, uint damage, cons
         if (crit && attacker.kind == UnitKind.player && blow.school < 7)
             if (const p = attacker.session.character)
             {
-                import dmangos.world.spells.spellids : AuraType;
+                import dmangos.world.spells.ids : AuraType;
 
                 const school = blow.school;
                 threat *= p.auras.multiplier(AuraType.modCriticalThreat, (int mask) => (mask & (1 << school)) != 0);

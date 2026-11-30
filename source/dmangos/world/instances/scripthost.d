@@ -4,7 +4,7 @@
  * creatures that die there; after every event its state is saved in the copy's `instance.data`, so
  * it outlives a restart and goes with the dungeon when another node comes to host it.
  */
-module dmangos.world.instances.instancescripting;
+module dmangos.world.instances.scripthost;
 
 import dmangos.bytes : ByteReader, ByteWriter;
 import dmangos.log : info;

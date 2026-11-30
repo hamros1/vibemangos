@@ -157,7 +157,7 @@ unittest
     if (!haveRealData()) return;
     import dmangos.scripting.api : QuestProgress;
     import dmangos.world.core.defines : inventorySlotBag0, inventorySlotItemStart, inventorySlotItemEnd;
-    import dmangos.world.spells.spellcast : SpellTargets, TargetFlags;
+    import dmangos.world.spells.casting : SpellTargets, TargetFlags;
     import dmangos.world.creatures.motion : MotionType;
     foreach (ubyte side; 0 .. 2)
     {
@@ -242,7 +242,7 @@ unittest
     import dmangos.world.instances.alteracair : wings;
     import dmangos.world.objects.gameobject : GameObject;
     import dmangos.world.core.defines : inventorySlotBag0, inventorySlotItemStart, inventorySlotItemEnd;
-    import dmangos.world.spells.spellcast : SpellTargets, TargetFlags;
+    import dmangos.world.spells.casting : SpellTargets, TargetFlags;
     foreach (i, ref wing; wings)
     {
         auto v = new Valley(cast(ubyte)(i/3), true);

@@ -39,7 +39,7 @@ The data already includes the Dobbins vendor item and Tammra Windfield’s plant
 
 - **Skin of Sweet Rum.** Classic-DB explicitly stocks item `1939` on Barkeep Dobbins `465`, with unlimited stock and no condition. [vMaNGOS #3442](https://github.com/vmangos/core/issues/3442)
 - **Cycle of Rebirth.** Quest `6301` starts a populated completion script. Tammra casts her sapling spell, points, kneels, and activates the planted object before regaining her quest-giver flag. [vMaNGOS #2785](https://github.com/vmangos/core/issues/2785)
-- **Toxic Fogger and Nimboya’s Pike.** `summonWildObject` uses the cast’s explicit destination when supplied and a deterministic point one yard in front otherwise. The vMaNGOS randomized-location symptom for Toxic Fogger `6620` has no matching code. Nimboya’s Pike `11547` already spawns in front, independent of the proposed radius workaround. [vMaNGOS #3210](https://github.com/vmangos/core/issues/3210), [vMaNGOS #3212](https://github.com/vmangos/core/issues/3212), [spellsummons.d](/home/hampus/dmangos/source/dmangos/world/spells/spellsummons.d)
+- **Toxic Fogger and Nimboya’s Pike.** `summonWildObject` uses the cast’s explicit destination when supplied and a deterministic point one yard in front otherwise. The vMaNGOS randomized-location symptom for Toxic Fogger `6620` has no matching code. Nimboya’s Pike `11547` already spawns in front, independent of the proposed radius workaround. [vMaNGOS #3210](https://github.com/vmangos/core/issues/3210), [vMaNGOS #3212](https://github.com/vmangos/core/issues/3212), [spells/spawning.d](/home/hampus/dmangos/source/dmangos/world/spells/spawning.d)
 
 ### Gaps
 

@@ -76,7 +76,7 @@ final class Rituals
     import dmangos.world.objects.movement : Position;
     import dmangos.world.session.opcodes : Opcode;
     import dmangos.world.objects.rituals : RitualData, summonAcceptSeconds;
-    import dmangos.world.spells.spellcast : duration, SpellTargets, TargetFlags;
+    import dmangos.world.spells.casting : duration, SpellTargets, TargetFlags;
     import dmangos.world.spells : SpellInfo;
     import dmangos.world.objects.updatefields;
 
@@ -125,7 +125,7 @@ final class Rituals
     {
         import dmangos.log : warning;
         import dmangos.serialization : deserialize;
-        import dmangos.world.instances.instancescripting : fromHex;
+        import dmangos.world.instances.scripthost : fromHex;
 
         if (!me.env.settings.cluster.enabled)
             return;
@@ -375,7 +375,7 @@ final class Rituals
         if (caster !is null && caster.player !is null)
             if (const spell = me.env.worldData.spells.spell(r.spell))
             {
-                import dmangos.world.spells.spellids : SpellEffect;
+                import dmangos.world.spells.ids : SpellEffect;
 
                 if (spell.hasEffect(SpellEffect.summonPlayer) && !me.map.unit(target))
                     caster.rituals.summonPlayerEffect(target);
@@ -411,7 +411,7 @@ final class Rituals
         import dmangos.log : warning;
         import dmangos.mysql : DatabaseException;
         import dmangos.serialization : serialize;
-        import dmangos.world.instances.instancescripting : toHex;
+        import dmangos.world.instances.scripthost : toHex;
 
         if (offer.action == PartySummon.Action.finishRitual)
         {
@@ -545,9 +545,9 @@ unittest
     import dmangos.world.session.inworld : ArrivalAction;
     import dmangos.world.cluster.replication : encodeState;
     import dmangos.world.objects.gameobject : GameObject, GameObjectTemplate, GameObjectType;
-    import dmangos.world.spells.spellcast : SpellTargets, TargetFlags;
+    import dmangos.world.spells.casting : SpellTargets, TargetFlags;
     import dmangos.world.spells.spellhandlers : testSpell;
-    import dmangos.world.spells.spellids : SpellEffect;
+    import dmangos.world.spells.ids : SpellEffect;
     import dmangos.world.tests.testclient;
     import dmangos.world.objects.updatefields : UNIT_CHANNEL_SPELL, UNIT_FIELD_CHANNEL_OBJECT;
 

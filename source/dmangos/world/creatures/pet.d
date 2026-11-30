@@ -16,7 +16,7 @@ import std.conv : to, ConvException;
 import std.random : uniform;
 
 import dmangos.world.creatures.creature : CreatureClassStats, CreatureTemplate;
-import dmangos.world.creatures.creatureai : ReactState;
+import dmangos.world.creatures.ai : ReactState;
 import dmangos.world.data.database : PetRecord, PetSpellRecord;
 import dmangos.world.objects.movement : Position;
 
@@ -461,7 +461,7 @@ private void setDamage(ref PetStats s, float ap) pure nothrow @nogc @safe
 PetStats withAuras(A)(const PetStats base, const ref A auras)
 {
     import std.math : round;
-    import dmangos.world.spells.spellids : AuraType;
+    import dmangos.world.spells.ids : AuraType;
 
     PetStats s = base;
     if (auras.list.length == 0)
@@ -709,7 +709,7 @@ unittest
 {
     import dmangos.world.spells.auras : AuraSet, makeAura;
     import dmangos.world.objects : UpdateValues;
-    import dmangos.world.spells.spellids : AuraType, SpellEffect;
+    import dmangos.world.spells.ids : AuraType, SpellEffect;
     import dmangos.world.spells : SpellInfo;
     import dmangos.world.objects.updatefields : TypeId;
 

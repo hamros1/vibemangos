@@ -52,7 +52,7 @@ struct ProcHit
 /// `victim` for its target. A melee or ranged ability is one, a spell is helpful or harmful.
 uint spellProcFlags(const ref SpellInfo spell, bool positive, bool victim) pure nothrow @nogc @safe
 {
-    import dmangos.world.spells.spellids : DamageClass;
+    import dmangos.world.spells.ids : DamageClass;
 
     enum uint isAbility = 0x10, autoRepeat = 0x20; // SPELL_ATTR_IS_ABILITY; SPELL_ATTR_EX2_AUTO_REPEAT
     uint flag;
@@ -285,9 +285,9 @@ final class Procs
     import dmangos.world.spells.physicalclasses : flatChanceProcs, procOnTrapActivation, trapActivationProcs;
     import dmangos.world.spells.aurahandlers : ProcFlag;
     import dmangos.world.spells.procs : effectProcsOn, ppmChance, procEventMatches, ProcHit, ProcRule, procRule, takenProcFlags;
-    import dmangos.world.spells.spellcast : SpellTargets, TargetFlags;
-    import dmangos.world.spells.spellids : SpellEffect;
-    import dmangos.world.spells.spellmods : SpellModOp;
+    import dmangos.world.spells.casting : SpellTargets, TargetFlags;
+    import dmangos.world.spells.ids : SpellEffect;
+    import dmangos.world.spells.modifiers : SpellModOp;
     import dmangos.world.spells : SpellProcEvent;
     import dmangos.world.combat.unit : UnitKind, UnitRef;
 
@@ -393,7 +393,7 @@ final class Procs
 
     private bool procTargetsCaster(const ref SpellInfo spell)
     {
-        import dmangos.world.spells.spellids : ImplicitTarget;
+        import dmangos.world.spells.ids : ImplicitTarget;
 
         foreach (i, effect; spell.effect)
             if (effect && (spell.implicitTargetA[i] != ImplicitTarget.caster

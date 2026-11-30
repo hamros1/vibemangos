@@ -25,7 +25,7 @@ describes how players use the systems available today.
 | Client data extraction | DBC files, terrain as `.map` files, buildings and doodads as vmaps, movement maps (Recast) | `extractor/`, `mpq/`, `mapfile.d`, `vmap/` |
 | Terrain | Ground heights, areas and liquids from the `.map` files and the vmaps (floors, bridges, roofs, the areas of buildings, indoors, line of sight); the server decides zones and areas, explored areas give experience | `world/core/terrain.d`, `vmap/`, `world/character/exploration.d` |
 | World handshake | Complete: session key proof, header encryption, addons, ping | `world/session/package.d` |
-| Character list, creation, deletion | Complete, incl. the creation checks, starting items and spells, and guild, group, auction and mail cleanup on delete | `world/session/charscreen.d`, `playercreate.d`, `characterdb.d` |
+| Character list, creation, deletion | Complete, incl. the creation checks, starting items and spells, and guild, group, auction and mail cleanup on delete | `world/session/charscreen.d`, `playercreate.d`, `character/store.d` |
 | Entering the world | Character, inventory, skills, spellbook, action bars, stats with gear; the full login packet sequence | `world/session/charscreen.d`, `player.d`, `stats.d` |
 | In the world | Movement saved, name, item, time and played-time queries, stand state, target selection, action buttons, tutorials, logout | `world/session/inworld.d` |
 | Other players | A shared map per map id: players see each other within 100 yards (created, out of range, destroyed), movement and field changes are relayed, say/yell/emote/text emotes reach those in range, whispers reach anyone online, names of online players | `world/core/map.d`, `world/session/inworld.d`, `world/core/context.d` |
@@ -199,9 +199,9 @@ The largest area. In order:
    Weapon and defense skills rise with use. Parry haste: done (`combat.parryHasted`; not for a creature with
    `CREATURE_EXTRA_FLAG_NO_PARRY_HASTEN`). PvP and cross-node melee are implemented. See the
    [cross-node combat paths](CLUSTER.md#what-crosses-nodes-feature-by-feature).
-2. **Creatures fighting back: done** (`creatureai.d`), calling for help
+2. **Creatures fighting back: done** (`creatures/ai.d`), calling for help
    included, and EventAI scripts with creatures' spells, texts and fleeing (`eventai.d`,
-   `creaturecasting.d`), and database scripts for quests, gossip and
+   `creatures/casting.d`), and database scripts for quests, gossip and
    game objects (`dbscripts.d`). Temporary summons (EventAI's and the scripts'). EventAI's morphs, mounts and
    instance data, and paths by id in scripts: done. Every event, action and target type the database's
    `creature_ai_scripts` uses: done (conditions of `EVENT_T_OOC_LOS` and `EVENT_T_DEATH` not looked at).
@@ -218,7 +218,7 @@ The largest area. In order:
    skinning, pickpocketing and random properties are implemented. A cluster
    supports group loot rolls, coin splits, round-robin pickup, quest drops and Master Loot across
    nodes (docs/CLUSTER.md).
-5. Spells, cooldowns and auras. **Casting and auras: done** (`spellcast.d`, `spellhandlers.d`,
+5. Spells, cooldowns and auras. **Casting and auras: done** (`spells/casting.d`, `spellhandlers.d`,
    `auras.d`, `aurahandlers.d`); creatures' spells come with their
    scripts (above), talents with milestone 7. Channelled spells, area, cone, party and chain targets, persistent area auras, missiles' flight, items'
    equip spells, spell and healing power (direct and over time), creatures' partial resists: done.
@@ -306,7 +306,7 @@ discount: done.
 
 ### Talents
 
-**Done** (`talenthandlers.d`, `spellmods.d`): learning ranks, passive auras,
+**Done** (`talenthandlers.d`, `spells/modifiers.d`): learning ranks, passive auras,
 the spell modifiers most talents are, unlearning them at a class trainer. The auras talents (and buffs)
 use for stats and combat: crit, dodge, parry, block and hit chances; percentages of stats, health, power,
 armor and resistances, attack power and the off hand's damage (`stats.d`); weapon and defense skill

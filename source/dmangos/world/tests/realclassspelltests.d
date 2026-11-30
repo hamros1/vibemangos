@@ -15,7 +15,7 @@ import dmangos.world.creatures.creature : Creature;
 import dmangos.world.core.defines : PlayerClass, Power;
 import dmangos.world.session.opcodes : Opcode;
 import dmangos.world.tests.realspelltests : haveRealData, RealWorld;
-import dmangos.world.spells.spellcast : SpellCastResult;
+import dmangos.world.spells.casting : SpellCastResult;
 import dmangos.world.tests.testclient;
 import dmangos.world.objects.updatefields;
 
@@ -305,7 +305,7 @@ unittest
 /// without a set, both.
 unittest
 {
-    import dmangos.world.spells.spellids : AuraType, SpellEffect;
+    import dmangos.world.spells.ids : AuraType, SpellEffect;
 
     if (!haveRealData())
         return;
@@ -327,7 +327,7 @@ unittest
 unittest
 {
     import dmangos.world.spells.caster : Caster;
-    import dmangos.world.spells.spelldamage : relicBonus;
+    import dmangos.world.spells.damage : relicBonus;
     enum ubyte raceOrc = 2;
 
     if (!haveRealData())

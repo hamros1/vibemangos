@@ -3,7 +3,7 @@
  * one; its arrival in the world (`Spawned`); the scripts still busy, ticked each update; and `GoHost`, through which
  * a script acts on its object and the world.
  */
-module dmangos.world.objects.objectscripts;
+module dmangos.world.objects.scriptrunner;
 
 import dmangos.world.objects.gameobject : GameObject, GameObjectSpawn, GameObjectTemplate, GameObjectType, GoLootState;
 import dmangos.world.objects.movement : Position;
@@ -177,8 +177,8 @@ final class ObjectScripts
         void hostPulseTrap()
         {
             import dmangos.world.spells.auras : makeAura;
-            import dmangos.world.spells.spellcast : duration, effectValue, radius;
-            import dmangos.world.spells.spellids : SpellEffect;
+            import dmangos.world.spells.casting : duration, effectValue, radius;
+            import dmangos.world.spells.ids : SpellEffect;
 
             const spell = env.worldData.spells.spell(go.template_.trap.spell);
             if (spell is null)
@@ -445,7 +445,7 @@ final class ObjectScripts
 
         ActionResult hostObjectCast(EntityRef caster, uint spell, EntityRef target)
         {
-            import dmangos.world.spells.spellcast : SpellCastResult, SpellTargets, TargetFlags;
+            import dmangos.world.spells.casting : SpellCastResult, SpellTargets, TargetFlags;
 
             if (auto creature = map.creatureAt(caster.guid))
                 return creature.ai.castFor(map, spell, target.guid, true);

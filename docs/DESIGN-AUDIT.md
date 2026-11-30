@@ -13,11 +13,11 @@ commit 713e022. Counts marked ✓ were checked again by hand.
 
 Copies of one rule that have already come apart; each is a behaviour difference, not only a style issue.
 
-1. **A creature's timed cast loses its custom values.** `creaturecasting.d:808`: `updateCasting` calls
+1. **A creature's timed cast loses its custom values.** `creatures/casting.d:808`: `updateCasting` calls
    `go(..., CustomValues.init, ...)`; `prepareCast` (612) never kept `custom` for a cast with a cast time. ✓
    Fix: keep the pending cast as the `SpellCast` struct the player already uses (`go(ref SpellCast)`), which holds
    it. Small, low risk. **Fixed** (2026-11-30): the pending cast keeps its values (`castCustom`), handed over with
-   the cast to another node (cluster protocol 132); a test in creaturecasting.d fails without it.
+   the cast to another node (cluster protocol 132); a test in creatures/casting.d fails without it.
 2. **Stealth and invisibility: three versions of "hidden".** `map.d:203` counts `MOD_STEALTH` or
    `MOD_INVISIBILITY`; the once-a-second re-check (`map.d:1255`) only `MOD_STEALTH` ✓; the one-way slot
    (`map.d:3421`) adds ghosts and invisible GMs. The slot field `ghost` means "seen one way". Fix: one
@@ -31,7 +31,7 @@ Copies of one rule that have already come apart; each is a behaviour difference,
 4. **Crowd control as unit flags: the player's and the creature's rules differ.** The creature recomputes all six
    flags from its auras (`creature.d:972-998`, honouring `PREVENTS_FLEEING`); the player sets them one aura at a
    time (`aurahandlers.d:743-770`, `crowdControlFlag` at 884); "feared" is written out in three places
-   (`creature.d:979`, `creatureai.d:459`, `crowdcontrol.d:174`) ✓. Fix: `ControlState.of(const ref AuraSet)` with
+   (`creature.d:979`, `creatures/ai.d:459`, `crowdcontrol.d:174`) ✓. Fix: `ControlState.of(const ref AuraSet)` with
    `unitFlags()` and `stopsCasting()`, for both. Medium (also the movement auras: below, B5). **Fixed** in part
    (2026-11-30): `AuraSet.crowdControlFlags` and `feared` serve both; a player's flags are worked out again from all
    its auras at each change, and a player's fear is held off by `PREVENTS_FLEEING` as a creature's was (a test). The
@@ -39,17 +39,17 @@ Copies of one rule that have already come apart; each is a behaviour difference,
    modes, so only a three-row table could be shared.
 5. **Periodic ticks resolve differently by who bears the aura.** A creature's leech on a player
    (`aurahandlers.d:1261-1277`) and mana leech (1310-1332) are written again beside the general
-   `spellauras.leechTick`/`manaLeechTick`, without the heal modifier, combat entry, damage procs or threat; the
+   `auraapplication.leechTick`/`manaLeechTick`, without the heal modifier, combat entry, damage procs or threat; the
    heal/energize ticks exist twice with different caps. Fix: one `periodicTick(ref Caster, UnitRef bearer, ...)`.
    Medium risk (numbers change where the copies differ). **Fixed** in part (2026-11-30): a creature's leech and mana leech on a player,
-   the creature here, go through `spellauras.leechTick`/`manaLeechTick` as any caster's (combat entry, threat,
+   the creature here, go through `auraapplication.leechTick`/`manaLeechTick` as any caster's (combat entry, threat,
    damage procs, the heal back by the heal rules; a physical drain less armor first). Numbers change as CMaNGOS's
    single tick would have them. The heal and energize ticks' caps are left.
-6. **Effect categories are hand lists that disagree.** The weapon-damage sets (`creaturecasting.d:45`, 1347,
-   `spellhandlers.d:4788`, 4803 without `weaponPercentDamage`, `spellcast.d:506`) and the "deals damage" sets
+6. **Effect categories are hand lists that disagree.** The weapon-damage sets (`creatures/casting.d:45`, 1347,
+   `spellhandlers.d:4788`, 4803 without `weaponPercentDamage`, `spells/casting.d:506`) and the "deals damage" sets
    (`harmlessHitProcs` vs `landedWithoutDamageProcs`). Fix: a `spelltraits` module of compile-time tables
-   (`spelleffects.d:127` already builds one), each divergence decided once. Low risk. **In part** (2026-11-30): the
-   weapon-damage set is `isWeaponDamage` (spellids.d), used by the six copies. The one divergence, decided: a
+   (`spells/effects.d:127` already builds one), each divergence decided once. Low risk. **In part** (2026-11-30): the
+   weapon-damage set is `isWeaponDamage` (spells/ids.d), used by the six copies. The one divergence, decided: a
    player's spell of normalized weapon damage at an enemy on another node is handed off like the other three
    (it was left out of `isPlayerHandoffSpell`, though the same weapon damage code serves all four). The two
    "deals damage" proc sets are one `dealsDamage` too: a harmful spell of environmental damage procs as its hits,
@@ -147,7 +147,7 @@ Copies of one rule that have already come apart; each is a behaviour difference,
    block (`HandoffAccount`, `HandoffCarried`: the arrival action, the dungeon entry, the client, the speeds), one
    `encode` and one `decode` for some 90 lines written and read by hand (cluster protocol 133). The parts' own
    handoffs after it, and the spell and pet recovery headers, are left.
-4. **Rows mapped by position 202 times** in `characterdb.d` though a typed `select!` with `@Column` exists; the aura
+4. **Rows mapped by position 202 times** in `character/store.d` though a typed `select!` with `@Column` exists; the aura
    tables' load and save differ (plain `INSERT` without a transaction for characters, `INSERT IGNORE` in one for
    pets); "replace an owner's rows" hand-written five times. Fix: `@Column` records, `replaceOwned!(T, table,
    owner)`, `scalar!`. Table by table, tested on the real database. Goes with the persistence work. **In part**

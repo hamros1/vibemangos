@@ -235,7 +235,7 @@ mixin template ValleyAir()
 
     bool beginBeaconUse(Battleground copy, Character who, GameObject go)
     {
-        import dmangos.world.spells.spellcast : SpellTargets, TargetFlags;
+        import dmangos.world.spells.casting : SpellTargets, TargetFlags;
 
         foreach (i, ref wing; wings)
             if (go.template_.entry == wing.beacon)

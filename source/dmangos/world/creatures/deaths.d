@@ -3,7 +3,7 @@
  * (`respawnAt`), a dead creature's corpse and loot (and a pickpocketed one's) kept for a crash and given back, and the
  * corpse removed in its time; and the respawns that come due each update, by spawn, by pool, and Molten Core's trash.
  */
-module dmangos.world.creatures.creaturedeath;
+module dmangos.world.creatures.deaths;
 
 import dmangos.bytes : ByteReader, ByteWriter;
 import core.time : MonoTime;
@@ -163,7 +163,7 @@ final class DeadCreatures
 
     package(dmangos.world) PickpocketRecord checkpointPickpocket(Creature creature, const LootItem claimed = null, ulong looter = 0)
     {
-        import dmangos.world.instances.instancescripting : toHex;
+        import dmangos.world.instances.scripthost : toHex;
         import std.algorithm.searching : all;
 
         ByteWriter state;
@@ -177,7 +177,7 @@ final class DeadCreatures
 
     package(dmangos.world) void restorePickpocket(Map map, Creature creature)
     {
-        import dmangos.world.instances.instancescripting : fromHex;
+        import dmangos.world.instances.scripthost : fromHex;
         import dmangos.world.character.loothandlers : bindCreatureLoot;
 
         if (!canCheckpointPickpocket(creature))
@@ -194,7 +194,7 @@ final class DeadCreatures
 
     package(dmangos.world) InstanceCorpseRecord checkpointCorpse(Creature creature, const LootItem claimed = null, ulong looter = 0)
     {
-        import dmangos.world.instances.instancescripting : toHex;
+        import dmangos.world.instances.scripthost : toHex;
 
         const expiresAt = env.unixTime + (creature.corpseTimer + 999L) / 1000;
         const record = InstanceCorpseRecord(creature.instanceId, creature.spawn.guid, expiresAt,
@@ -227,7 +227,7 @@ final class DeadCreatures
     {
         import dmangos.log : warning;
         import dmangos.serialization : deserialize;
-        import dmangos.world.instances.instancescripting : fromHex;
+        import dmangos.world.instances.scripthost : fromHex;
         import dmangos.world.cluster.migration : MigrantKind;
 
         const state = map.instanceId in world.dungeons.instances;

@@ -4,7 +4,7 @@
  * trigger script when the player walks into its trigger (`TriggerEntered`); both act through the
  * session, by the rules its own actions follow. Mixed into `dmangos.world.session.Character`.
  */
-module dmangos.world.session.sessionscripting;
+module dmangos.world.session.scripthost;
 
 /// See the module documentation.
 mixin template SessionScripting()
@@ -222,7 +222,7 @@ mixin template SessionScripting()
         uint hostResetCooldowns(EntityRef who, uint family, uint schoolMask, uint except) { return this.outer.hostResetCooldowns(who, family, schoolMask, except); }
         int hostEffectValue(ubyte effect)
         {
-            import dmangos.world.spells.spellcast : effectValue;
+            import dmangos.world.spells.casting : effectValue;
             import std.random : uniform01;
 
             return scriptSpell is null || effect > 2 ? 0
@@ -231,9 +231,9 @@ mixin template SessionScripting()
         ActionResult hostCastHighestRank(EntityRef who, uint firstRank, bool resetCooldown) { return this.outer.hostCastHighestRank(who, firstRank, resetCooldown); }
         int hostAffectingAuraTotal(EntityRef who, ubyte auraType) { return scriptSpell is null ? 0 : this.outer.affectingAuraTotal(who, scriptSpell, auraType); }
         int hostSpellPower(EntityRef who) { return scriptSpell is null || who.guid != player.guid ? 0 : cast(int) spellDamageBonus(scriptSpell, scriptSpell.casting.school); }
-        // Spell scripts of items, quests and the world (`dmangos.world.spells.spellscripting`):
+        // Spell scripts of items, quests and the world (`dmangos.world.spells.scriptactions`):
         private imported!"dmangos.world.core.map".Map scriptWorld() { return map; }
-        import dmangos.world.spells.spellscripting : SpellScriptActions;
+        import dmangos.world.spells.scriptactions : SpellScriptActions;
         mixin SpellScriptActions;
         void hostKillCreditAt(EntityRef who, uint entry) { this.outer.hostKillCredit(who, entry); }
         ActionResult hostSayAt(EntityRef speaker, int entry, EntityRef target)
@@ -365,7 +365,7 @@ mixin template SessionScripting()
      */
     public void scriptUnlearnSpecialization(uint spell)
     {
-        import dmangos.world.spells.spellids : SpellEffect;
+        import dmangos.world.spells.ids : SpellEffect;
 
         if (player is null)
             return;
@@ -428,7 +428,7 @@ mixin template SessionScripting()
 
     ActionResult hostCastFrom(EntityRef caster, uint spellId, EntityRef target, bool triggered)
     {
-        import dmangos.world.spells.spellcast : SpellCastResult, SpellTargets, TargetFlags;
+        import dmangos.world.spells.casting : SpellCastResult, SpellTargets, TargetFlags;
 
         const spell = env.worldData.spells.spell(spellId);
         if (spell is null)
@@ -460,7 +460,7 @@ mixin template SessionScripting()
             if (health == 0)
                 return ActionResult.notAllowed;
             if (scriptSpell !is null) // less by its cost modifiers (28830: "Reduces health cost of your Life Tap")
-                amount = spellMod(imported!"dmangos.world.spells.spellmods".SpellModOp.cost, scriptSpell, amount);
+                amount = spellMod(imported!"dmangos.world.spells.modifiers".SpellModOp.cost, scriptSpell, amount);
             player.values.set!UNIT_FIELD_HEALTH(amount >= health ? 0 : health - amount);
             flushPlayerChanges();
             if (amount >= health)

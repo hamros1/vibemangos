@@ -53,8 +53,8 @@ mixin template PetAuraRules()
 {
     import dmangos.world.spells.auras : Aura, AuraType, makeAura;
     import dmangos.world.creatures.creature : Creature;
-    import dmangos.world.spells.spellids : SpellEffect;
-    import dmangos.world.spells.spellmods : applySpellMod, effectOp, SpellModOp;
+    import dmangos.world.spells.ids : SpellEffect;
+    import dmangos.world.spells.modifiers : applySpellMod, effectOp, SpellModOp;
     import dmangos.world.spells : SpellInfo;
 
     /// The owner's modifiers that count for `pet`'s spells: an outdoors-only talent's while the pet is outdoors.
@@ -122,7 +122,7 @@ mixin template PetAuraRules()
     package(dmangos.world) void refreshPetPassives(Creature pet)
     {
         import dmangos.world.creatures.petauras : familyPassives;
-        import dmangos.world.spells.spellcast : effectValue;
+        import dmangos.world.spells.casting : effectValue;
         import dmangos.world.objects.updatefields : UNIT_FIELD_LEVEL;
 
         auto state = pet is null ? null : pet.petData;
@@ -162,7 +162,7 @@ mixin template PetAuraRules()
     private Aura castOnPet(Creature pet, const(SpellInfo)* spell, uint level)
     {
         import std.random : uniform01;
-        import dmangos.world.spells.spellcast : duration, effectValue;
+        import dmangos.world.spells.casting : duration, effectValue;
 
         int[3] values;
         foreach (j; 0 .. 3)
@@ -201,7 +201,7 @@ mixin template PetAuraRules()
     /// The radius of `spell`'s pet area aura (0: anywhere on the map).
     private float petAreaRadius(const(SpellInfo)* spell)
     {
-        import dmangos.world.spells.spellcast : radius;
+        import dmangos.world.spells.casting : radius;
 
         foreach (i; 0 .. 3)
             if (spell.effect[i] == SpellEffect.applyAreaAuraPet)

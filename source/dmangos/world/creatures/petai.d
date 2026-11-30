@@ -1,5 +1,5 @@
 /**
- * The pet's AI, mixed into `dmangos.world.creatures.creatureai.CreatureAI`: a creature
+ * The pet's AI, mixed into `dmangos.world.creatures.ai.CreatureAI`: a creature
  * with an owner (`Creature.petOwner`) runs `petUpdate` instead of a creature's fight. It has no
  * threat list and never evades. It attacks what its owner tells it to (`petAttack`), and unless
  * passive it also attacks what attacks it or its owner, or what its owner attacks
@@ -273,7 +273,7 @@ mixin template PetBehaviour()
         int recovery = info.recoveryTime, categoryRecovery = info.categoryRecoveryTime;
         if (auto modOwner = petModOwner()) // its owner's talents (Improved Lash of Pain)
         {
-            import dmangos.world.spells.spellmods : SpellModOp;
+            import dmangos.world.spells.modifiers : SpellModOp;
 
             recovery = modOwner.petSpellMod(SpellModOp.cooldown, info, recovery, me);
             categoryRecovery = modOwner.petSpellMod(SpellModOp.cooldown, info, categoryRecovery, me);

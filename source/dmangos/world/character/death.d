@@ -389,7 +389,7 @@ private:
     void applyResurrectionSickness()
     {
         import core.time : minutes;
-        import dmangos.world.spells.spellcast : SpellTargets, TargetFlags;
+        import dmangos.world.spells.casting : SpellTargets, TargetFlags;
 
         enum uint resurrectionSickness = 15007;
         const start = cast(int) env.settings.deathSicknessLevel;
@@ -483,7 +483,7 @@ private:
         startCooldown(spell);
         // Its effect at once: the dead cannot cast, and the spell is nothing but the way back.
         import std.random : uniform01;
-        import dmangos.world.spells.spellcast : effectValue;
+        import dmangos.world.spells.casting : effectValue;
 
         enum uint selfResurrectEffect = 94;
         foreach (i; 0 .. 3)
@@ -550,7 +550,7 @@ private:
     package(dmangos.world) void resurrectedByCreature(const(SpellInfo)* spell, size_t i, int value, uint mapId, Position at,
         ulong caster)
     {
-        import dmangos.world.spells.spellids : SpellEffect;
+        import dmangos.world.spells.ids : SpellEffect;
 
         if (player is null || player.deathState == DeathState.alive)
             return;

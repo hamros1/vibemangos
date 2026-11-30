@@ -16,9 +16,9 @@ import dmangos.world.objects.movement : Position;
 import dmangos.world.session.opcodes;
 import dmangos.world.session.packets : ClientGuid, ClientItemPos;
 import dmangos.world.character.player : Player;
-import dmangos.world.spells.spellcast : SpellCastResult, SpellTargets, TargetFlags;
+import dmangos.world.spells.casting : SpellCastResult, SpellTargets, TargetFlags;
 import dmangos.world.spells.spellhandlers : testSpell;
-import dmangos.world.spells.spellids : DamageClass;
+import dmangos.world.spells.ids : DamageClass;
 import dmangos.world.tests.testclient;
 import dmangos.world.tests.testdata;
 import dmangos.world.objects.updatefields;
@@ -244,7 +244,7 @@ unittest
     import dmangos.world.creatures.creature : TempSpawnType;
     import dmangos.world.core.grid : cellKeyAt;
     import dmangos.world.cluster.replication : encodeState;
-    import dmangos.world.spells.spellids : ImplicitTarget, SpellEffect;
+    import dmangos.world.spells.ids : ImplicitTarget, SpellEffect;
 
     auto db = newDatabase();
     auto source = newCreationContext(db), destination = newCreationContext(db);

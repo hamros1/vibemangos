@@ -2919,7 +2919,7 @@ unittest
 {
     import std.algorithm.searching : canFind;
     import dmangos.world.character : Character;
-    import dmangos.world.cluster.clusterbridge : ClusterBridge;
+    import dmangos.world.cluster.bridge : ClusterBridge;
     import dmangos.world.core.config : WorldConfig;
     import dmangos.world.cluster.fencing : FencedDatabase;
     import dmangos.world.core.grid : cellKeyAt;
@@ -3064,7 +3064,7 @@ unittest
 unittest
 {
     import std.algorithm.searching : canFind;
-    import dmangos.world.cluster.clusterbridge : ClusterBridge;
+    import dmangos.world.cluster.bridge : ClusterBridge;
     import dmangos.world.core.config : WorldConfig;
     import dmangos.world.cluster.fencing : FencedDatabase;
     import dmangos.world.core.grid : cellKeyAt;
@@ -3148,7 +3148,7 @@ unittest
 version (linux) unittest
 {
     import dmangos.cluster.config : ClusterVoter;
-    import dmangos.world.cluster.clusterbridge : ClusterBridge;
+    import dmangos.world.cluster.bridge : ClusterBridge;
     import dmangos.world.core.config : WorldConfig;
     import dmangos.world.cluster.fencing : FencedDatabase;
     import dmangos.world.core.grid : cellKey, cellKeyAt;
@@ -3293,7 +3293,7 @@ version (linux) unittest
 unittest
 {
     import std.algorithm.searching : canFind, count;
-    import dmangos.world.cluster.clusterbridge : ClusterBridge;
+    import dmangos.world.cluster.bridge : ClusterBridge;
     import dmangos.world.core.config : WorldConfig;
     import dmangos.world.cluster.fencing : FencedDatabase;
     import dmangos.world.core.grid : cellKeyAt;

@@ -28,7 +28,7 @@ import dmangos.bytes : ByteReader, ByteWriter;
 import dmangos.world.spells.auras : AuraSet;
 import dmangos.world.objects.movement : baseMoveSpeed, MovementInfo, MoveType;
 import dmangos.world.session.opcodes : Opcode;
-import dmangos.world.spells.spellids : AuraType;
+import dmangos.world.spells.ids : AuraType;
 
 import dmangos.protocol.movement : forceSpeedChange, MoveOrder, movementOrder, moveTypeOfAck, rootRelayOpcode,
     speedAckOpcodes, speedRelayOpcode;
@@ -86,7 +86,7 @@ unittest
 {
     import dmangos.world.spells.auras : Aura, makeAura;
     import dmangos.world.spells : SpellInfo;
-    import dmangos.world.spells.spellids : SpellEffect;
+    import dmangos.world.spells.ids : SpellEffect;
 
     AuraSet auras;
     SpellInfo[] spells;
@@ -210,7 +210,7 @@ final class MoveOrders
     import dmangos.world.objects.movement : baseMoveSpeed, MovementFlags, MoveType;
     import dmangos.world.session.opcodes : Opcode;
     import dmangos.world.character.player : DeathState, PlayerFlags;
-    import dmangos.world.spells.spellids : AuraType;
+    import dmangos.world.spells.ids : AuraType;
     import dmangos.world.objects.updatefields : PLAYER_FLAGS, UNIT_FIELD_MOUNTDISPLAYID;
 
     private
@@ -358,7 +358,7 @@ unittest
     import dmangos.world.spells.auras : makeAura;
     import dmangos.world.objects.movement : MovementFlags, MovementInfo, Position;
     import dmangos.world.spells.spellhandlers : testSpell;
-    import dmangos.world.spells.spellids : SpellEffect;
+    import dmangos.world.spells.ids : SpellEffect;
     import dmangos.world.tests.testclient;
     import dmangos.world.tests.testdata;
     import dmangos.world.objects.updatefields;

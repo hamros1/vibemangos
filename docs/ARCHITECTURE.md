@@ -43,10 +43,10 @@ The world server's modules, by layer:
 | Session | `session` (framing, handshake), `character` (the player in the world), the handler groups `charscreen`, `inworld`, `teleport`, `grouphandlers`, `channelhandlers`, `npchandlers`, `itemhandlers`, `combathandlers`, `exploration`, and the GM system `commands`, `commandtable`, `gmactions`, `gmaccess`, `gmhelp`, `gmstaff`, `gmworld`, `gmadmin`, `gminstance`, `gmquest`, `gmdebug`; `context` (shared state) |
 | Game objects | `player` (a character in the world), `objects` (update packets), `updatefields` (the field table), `movement`, `stats` |
 | World | `map` (players and objects on a map, visibility, broadcasting), `grid` (cells), `terrain` (ground, areas, liquids), `creature`, `gameobject`, `online` (what groups and channels see of players), `group` (parties and raids), `channel` (chat channels), `context` (maps, the players online, groups, channels) |
-| Game rules | `combat` (melee formulas: the attack table, damage, armor, reach), `relations` (who may attack whom), `inventory` (items and every rule for moving them), `playercreate` (new characters, and the spells relearned at login), `conditions`, `characters` (character list), `names`, `defines` |
+| Game rules | `combat` (melee formulas: the attack table, damage, armor, reach), `relations` (who may attack whom), `inventory` (items and every rule for moving them), `playercreate` (new characters, and the spells relearned at login), `conditions`, `charenum` (character list), `names`, `defines` |
 | Static data | `clientdata` (DBC files), `worlddata` (world database), `spells`; `dmangos.frozen` (tables outside the scanned heap) |
-| Persistence | `database` (the interface, plus an in-memory version for tests), `characterdb` (the SQL), `writebehind` (writes from a thread of their own, through a log), `fencing` (no writes once a cluster lease has lapsed) |
-| Cluster | `clusterbridge`, `replication`, `migration`, `channelservice`, `groupservice`, `whisper`, `gmtargets`, `bgqueue`; the cluster itself is `dmangos.cluster` (docs/CLUSTER.md) |
+| Persistence | `database` (the interface, plus an in-memory version for tests), `store` (the SQL), `writebehind` (writes from a thread of their own, through a log), `fencing` (no writes once a cluster lease has lapsed) |
+| Cluster | `bridge`, `replication`, `migration`, `channelservice`, `groupservice`, `whisper`, `gmtargets`, `bgqueue`; the cluster itself is `dmangos.cluster` (docs/CLUSTER.md) |
 | Process | `main`, `config`, `realm` (the `realmlist` row) |
 | Tests only | `testdata` (fixtures), `testclient` (a scripted client) |
 
@@ -65,7 +65,7 @@ through. A part takes what it uses when it is made, wired once where it is made,
 | `ScriptWorld` | world/core/scriptworld.d | the scripts of spells, area triggers, items and dungeons; database scripts; signals; conditions |
 | `GroupDirectory` | world/social/group.d | a player's group view across nodes |
 | `MapWorld` | world/core/mapworld.d | what a map tells its world (arrivals, deaths, traps) and asks it, and the subsystems acting on maps; what `Map.world` is |
-| `CreatureLore` | world/creatures/creaturelore.d | what a creature's AI and a spell's caster know of the world: the spells' and scripts' data, summons, signals, the subsystems spells reach (not a `MapWorld`: the import cycle through `creature.d` crashes dmd) |
+| `CreatureLore` | world/creatures/lore.d | what a creature's AI and a spell's caster know of the world: the spells' and scripts' data, summons, signals, the subsystems spells reach (not a `MapWorld`: the import cycle through `creature.d` crashes dmd) |
 
 Each accessor reads the context's current value, so a test's clock, a reloaded configuration and a fenced database
 are seen at once. Beside the roles a part takes the services it calls, those the context makes once: a
@@ -83,9 +83,9 @@ table), `ClusterHooks` (below).
 
 The rules themselves (combat.d, experience.d, the spell formulas) take what they need as parameters, and stay so.
 
-Left on the context on purpose: the composition (world/main.d), the cluster bridge (world/cluster/clusterbridge.d), which
+Left on the context on purpose: the composition (world/main.d), the cluster bridge (world/cluster/bridge.d), which
 adapts the cluster to the world. The cluster hooks (the `send*`/`*Elsewhere` delegates main.d sets in a cluster,
-each null when standalone) are one object, `ClusterHooks` (world/cluster/clusterhooks.d), the context's `cluster`: a part
+each null when standalone) are one object, `ClusterHooks` (world/cluster/hooks.d), the context's `cluster`: a part
 that sends elsewhere can take it like any other service. The guilds (replaced as a whole at each change) and the
 player relay (set after start-up) are reached through the context too.
 
@@ -244,7 +244,7 @@ reachable, and the static tables were most of it.
 `WorldDatabase` is an interface with two implementations:
 
 * `MySqlWorldDatabase` works on the login and characters databases. The SQL itself lives in
-  `characterdb.d`.
+  `character/store.d`.
 * `MemoryWorldDatabase` is a set of associative arrays that the tests inspect.
 
 Queries are compile-time strings. `connection.d` splits them at `?` placeholders at compile time,
@@ -316,7 +316,7 @@ method is handled without anyone remembering to.
 
 `charscreen.d: handlePlayerLogin` brings a character into the world:
 
-1. **Load** the character and its rows (`characterdb.loadCharacter`). Bind a home if it has none.
+1. **Load** the character and its rows (`store.loadCharacter`). Bind a home if it has none.
 2. **Relearn** the default spells and the spells its skills teach
    (`CharacterBuilder.loadAbilities`). The characters database does not hold these; they are learned
    again at every login. That is why creation and login share the spell-learning code in
@@ -587,7 +587,7 @@ Three modules, split by what they depend on:
   loop each tick (`updateMelee`, with the attack timers and swing errors), the swing itself (its roll,
   the attacker's rage and skills), and `takeBlow`.
 
-* `creatureai.d` is the creature's side: `CreatureAI` with its threat list, combat timers and
+* `creatures/ai.d` is the creature's side: `CreatureAI` with its threat list, combat timers and
   leash, chasing and going home. It sees whatever it fights as a `UnitRef` (a player or
   another creature: a pet) and its `Map` (units by guid, line of sight, field
   updates, waking a resting creature). The map
@@ -606,7 +606,7 @@ Three modules, split by what they depend on:
   (`EventAiData`, by entry and by spawn), and `EventAI`, one per scripted creature, with each event's
   timer, its phase, and the checks, chances and repeats. It acts through the `Scripted` interface,
   which `CreatureAI` implements; the AI calls it at its moments (combat starting, a kill, death,
-  evading, home) and in its update. `creaturecasting.d` is that implementation, mixed into
+  evading, home) and in its update. `creatures/casting.d` is that implementation, mixed into
   `CreatureAI`: a creature's casts (`castSpell`: checks, cast time, `go` with the targets, whose effects
   are the shared pipeline's: docs/SPELLS.md), fleeing, and the actions' texts, emotes and target choice.
   What it needs of the world's data (spells, the client's tables, broadcast texts, listen ranges) comes
@@ -642,29 +642,29 @@ The map shows a pet's owner-only fields (its experience, training points) to its
 ## Spells
 
 docs/SPELLS.md is the design: one pipeline for every caster. `spells.d` loads `spell_template`
-(`SpellInfo`, with what casting needs in `SpellInfo.casting`), `spellcast.d` holds what needs no caster:
+(`SpellInfo`, with what casting needs in `SpellInfo.casting`), `spells/casting.d` holds what needs no caster:
 cast targets (`SpellTargets`), cast times, durations, ranges and radii from the DBCs, `effectValue` (base
 points, per level, dice), `powerCost`, the spell hit table, and the packets.
 
 The stages written once, over `caster.d`'s `Caster` (a player, or a creature: a pet's and a totem's casts
 are a creature's) and `UnitRef` targets:
 
-* `spelleffects.d`: the hit roll (`rollHit`) and the effect stage, `applyEffect`, the one `final switch`
+* `spells/effects.d`: the hit roll (`rollHit`) and the effect stage, `applyEffect`, the one `final switch`
   over `SpellEffect`; `doneBy` says which effects a kind of caster does (the NPC sweep names its "not done"
   failures by it).
-* `spelldamage.d`: spell damage (`spellDamage`: the caster's spell power, modifiers and crit, the
+* `spells/damage.d`: spell damage (`spellDamage`: the caster's spell power, modifiers and crit, the
   victim's auras, armor or resistance, shields, the log, `dealDamage`, the procs), heals, energize, burns,
   drains, leeches.
-* `spellauras.d`: an aura's amounts and duration, its application to a unit, its periodic ticks done for
+* `spells/auraapplication.d`: an aura's amounts and duration, its application to a unit, its periodic ticks done for
   whoever cast it, dispels.
-* `spellareas.d` (persistent areas), `spellsummons.d` (wild objects, totems), `spellmoves.d` (a charge's
+* `spells/persistentareas.d` (persistent areas), `spells/spawning.d` (wild objects, totems), `spells/landing.d` (a charge's
   end).
 
 What stays a kind's own: `spellhandlers.d` is the character's side (the cast opcodes, the cast in progress
 (`generic`) and the one for the next swing (`nextSwing`), cooldowns by spell and category and the global
 one, `checkCast`, `go`: cooldowns, cost, reagents, combo points, the targets, `SMSG_SPELL_GO`), with
 `effecthandlers.d` (threat, taunts, leaps, traps), `classspells.d` and `physicalclasses.d` (class rules)
-and `procs.d`; `creaturecasting.d` is the creature's (its cast flags, cast time, mana, its targets and
+and `procs.d`; `creatures/casting.d` is the creature's (its cast flags, cast time, mana, its targets and
 weapon rolls, its script's notifications, its persistent areas and totems).
 
 ## Auras
@@ -672,11 +672,11 @@ weapon rolls, its script's notifications, its persistent areas and totems).
 `auras.d` is a unit's `AuraSet`: applying (slot, refresh, stacks), removing, the aura fields, the
 countdown of durations and periodic timers (`update` returns the ticks and the expired), and the
 sums stats and speeds are made of. Players and creatures each have one. A cast's aura is put on a unit by
-`spellauras.applyAura`, whoever cast it; what it does then is the target's: `aurahandlers.d` for a player
+`auraapplication.applyAura`, whoever cast it; what it does then is the target's: `aurahandlers.d` for a player
 (`auraEffects`: stats through `StatInputs.auras` and `refreshEquipmentStats`, speeds, roots, forms,
 mounts; its own ticks; the interrupt flags), `Creature.receiveAura` and `refreshLook` for a creature (its
 transform), and `Creature.refreshAuraMovement` (its slows, roots and stuns, on its next tick). An aura's
-periodic damage on a creature taps and kills like any spell (`UnitRef.auraTick`, `spellauras.periodicTick`).
+periodic damage on a creature taps and kills like any spell (`UnitRef.auraTick`, `auraapplication.periodicTick`).
 When a player caster hands off, the target's node keeps ticking the aura with its original caster GUID
 and settles the kill there. A player's shields absorb damage before it lands
 (`absorbDamage`); damage shields strike back at melee attackers (`damageShields`); `procAuras` fires the

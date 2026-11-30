@@ -63,7 +63,7 @@ unittest
 /// The leash: a creature chases 11 s up to level 29, 12 s from 30, 13 s from 40, 14 s from 45 and 15 s from 50.
 unittest
 {
-    import dmangos.world.creatures.creatureai : pursuitTime;
+    import dmangos.world.creatures.ai : pursuitTime;
 
     if (!haveRealData())
         return;
@@ -194,13 +194,13 @@ unittest
     const hider = human.session.inWorld.player.guid;
     settle();
     assert(map.knownTo(orc.session.inWorld.player.guid).canFind(hider), "the orc does not see the human at all");
-    assert(w.cast_(human, lesserInvisibility) == imported!"dmangos.world.spells.spellcast".SpellCastResult.ok);
+    assert(w.cast_(human, lesserInvisibility) == imported!"dmangos.world.spells.casting".SpellCastResult.ok);
     settle();
     assert(human.session.inWorld.player.auras.find(lesserInvisibility) !is null, "not invisible");
     assert(!map.knownTo(orc.session.inWorld.player.guid).canFind(hider), "the orc sees the invisible human");
     assert(map.knownTo(friend.session.inWorld.player.guid).canFind(hider), "its own side lost the invisible human");
     {
-        import dmangos.world.spells.spellcast : SpellTargets, TargetFlags;
+        import dmangos.world.spells.casting : SpellTargets, TargetFlags;
 
         auto seeker = orc.session.inWorld;
         seeker.castSpell(w.context.data.spells.spell(detectLesser), SpellTargets(TargetFlags.self,
@@ -221,7 +221,7 @@ unittest
         return;
     import std.math : cos, sin;
     import dmangos.world.session.packets : ClientTeleportAck;
-    import dmangos.world.spells.spellcast : SpellTargets, TargetFlags;
+    import dmangos.world.spells.casting : SpellTargets, TargetFlags;
 
     enum uint lookout = 7307, stealth = 1784;
     enum ubyte classRogue = 4;

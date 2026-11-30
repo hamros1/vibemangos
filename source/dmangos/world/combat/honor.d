@@ -477,7 +477,7 @@ mixin template HonorHandlers()
     package(dmangos.world) HonorVictim describeHonorVictim()
     {
         const noCredit = player.auras.find(spellHonorlessTarget) !is null
-            || player.auras.has(imported!"dmangos.world.spells.spellids".AuraType.noPvpCredit);
+            || player.auras.has(imported!"dmangos.world.spells.ids".AuraType.noPvpCredit);
         return HonorVictim(player.guid, player.data.level, player.data.race, honorRank.rank, honorRank.visualRank,
             noCredit, player.position);
     }

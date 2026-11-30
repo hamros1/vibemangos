@@ -31,7 +31,7 @@ mixin template CharacterScreenHandlers()
     import std.format : format;
     import dmangos.auth.accounts : AccountLevel;
     import dmangos.log;
-    import dmangos.world.character.characters : buildCharacterEntry;
+    import dmangos.world.character.charenum : buildCharacterEntry;
     import dmangos.world.session.charscreen : gameTimeBits, motdLines;
     import dmangos.world.data.clientdata : Team;
     import dmangos.world.core.names;
@@ -181,7 +181,7 @@ private:
     void handleCharRename(const ClientCharRename request)
     {
         import dmangos.bytes : ByteWriter;
-        import dmangos.world.character.characters : AtLoginFlags;
+        import dmangos.world.character.charenum : AtLoginFlags;
 
         const fullGuid = request.guid;
         string name = request.name;

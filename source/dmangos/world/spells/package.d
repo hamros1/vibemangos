@@ -8,7 +8,7 @@
  */
 module dmangos.world.spells;
 
-public import dmangos.world.spells.spellids : AuraType, DamageClass, ImplicitTarget, SpellEffect;
+public import dmangos.world.spells.ids : AuraType, DamageClass, ImplicitTarget, SpellEffect;
 
 import dmangos.frozen : StaticMap;
 import std.algorithm.searching : canFind;
@@ -53,7 +53,7 @@ struct SpellInfo
     int equippedItemClass = -1;
     int equippedItemSubClassMask;
     uint spellLevel;            /// `SpellLevel`: the level a trainer teaches it from
-    SpellCastInfo casting;      /// what casting it needs (`dmangos.world.spells.spellcast`)
+    SpellCastInfo casting;      /// what casting it needs (`dmangos.world.spells.casting`)
 
     /// Channelled (`SPELL_ATTR_EX_CHANNELED_1` 0x04 or `_2` 0x40): it lasts while the caster keeps it up.
     bool isChannelled() const pure nothrow @nogc @safe
@@ -500,7 +500,7 @@ final class SpellData
      */
     uint forgetUnknownIds()
     {
-        import dmangos.world.spells.spellids : knownOr;
+        import dmangos.world.spells.ids : knownOr;
 
         uint[] ids;
         foreach (id, ref const spell; spells)

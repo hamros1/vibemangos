@@ -2,13 +2,13 @@
  * What a creature's script (`dmangos.world.creatures.eventai`) asks of what it sees, beyond its own health and its
  * victim's: auras and their stacks, its victim's mana, friends held or missing a buff, an attacker in a range,
  * where it stands by its victim, whether its way reaches it, and the targets picked by who caused an event, who
- * tapped it, mana or distance. Mixed into `dmangos.world.creatures.creatureai.CreatureAI`, as CMaNGOS's
+ * tapped it, mana or distance. Mixed into `dmangos.world.creatures.ai.CreatureAI`, as CMaNGOS's
  * `CreatureEventAI::CheckEvent` and `GetTargetByType` do it.
  *
  * Also the script's movement: chasing at a distance and angle, standing, wandering or walking its waypoints,
  * and its waypoints paused.
  */
-module dmangos.world.creatures.creatureevents;
+module dmangos.world.creatures.senses;
 
 /// See the module documentation.
 mixin template CreatureEvents()
@@ -66,7 +66,7 @@ mixin template CreatureEvents()
     /// ditto: within the spell's range, as CMaNGOS's `DoFindFriendlyMissingBuff` looks.
     ulong friendMissingBuff(uint spell, bool inCombat)
     {
-        import dmangos.world.spells.spellcast : range;
+        import dmangos.world.spells.casting : range;
 
         const info = lore is null ? null : lore.spellInfo(spell);
         if (info is null)
@@ -129,7 +129,7 @@ mixin template CreatureEvents()
         import std.random : uniform;
         import dmangos.world.combat : canReachWithMelee;
         import dmangos.world.creatures.eventai : castAuraNotPresent, castForceCast, castForceTargetSelf, castTriggered;
-        import dmangos.world.spells.spellcast : radius;
+        import dmangos.world.spells.casting : radius;
         import dmangos.world.combat.unit : UnitKind;
 
         switch (type)
@@ -302,7 +302,7 @@ mixin template CreatureEvents()
     /// (`SPELL_ATTR_SCALES_WITH_CREATURE_LEVEL`).
     private int levelScaled(const(imported!"dmangos.world.spells".SpellInfo)* spell, size_t index, int value)
     {
-        import dmangos.world.creatures.creatureevents : levelScaledValue, scalesWithCreatureLevel;
+        import dmangos.world.creatures.senses : levelScaledValue, scalesWithCreatureLevel;
 
         if (lore is null || !scalesWithCreatureLevel(*spell, index))
             return value;
@@ -344,7 +344,7 @@ import dmangos.world.spells : SpellInfo;
 bool removedOnEvade(const ref SpellInfo spell) pure nothrow @nogc @safe
 {
     import std.algorithm.searching : canFind;
-    import dmangos.world.spells.spellids : AuraType;
+    import dmangos.world.spells.ids : AuraType;
 
     enum uint ignoreEvade = 0x04;           // SPELL_ATTR_SS_IGNORE_EVADE
     enum uint staysAfterCombat = 0x02000000; // SPELL_ATTR_EX_AURA_STAYS_AFTER_COMBAT
@@ -368,7 +368,7 @@ immutable uint[] keptOnEvade = [588, 3235, 3284, 3417, 3418, 3509, 3512, 3582, 3
 
 unittest
 {
-    import dmangos.world.spells.spellids : AuraType;
+    import dmangos.world.spells.ids : AuraType;
 
     SpellInfo corruption = {id: 172};
     corruption.casting.applyAuraName[0] = AuraType.periodicDamage;
@@ -395,7 +395,7 @@ enum uint spellAttrScalesWithCreatureLevel = 0x00080000;
  */
 bool scalesWithCreatureLevel(const ref SpellInfo spell, size_t index) pure nothrow @nogc @safe
 {
-    import dmangos.world.spells.spellids : AuraType, SpellEffect;
+    import dmangos.world.spells.ids : AuraType, SpellEffect;
 
     if (!(spell.attributes & spellAttrScalesWithCreatureLevel) || spell.spellLevel == 0)
         return false;
@@ -441,7 +441,7 @@ int levelScaledCost(int cost, uint spellLevel, uint level) pure nothrow @nogc @s
 
 unittest
 {
-    import dmangos.world.spells.spellids : AuraType, SpellEffect;
+    import dmangos.world.spells.ids : AuraType, SpellEffect;
 
     // A creature's bolt made for level 2, cast by a caster whose base damage is five times that level's.
     SpellInfo bolt = {id: 20791, attributes: spellAttrScalesWithCreatureLevel, spellLevel: 2};
@@ -532,7 +532,7 @@ unittest
     assert(keeper.ai.inCombat);
     // A player's Corruption on it, and its own Thrash.
     static immutable corruption = () { SpellInfo s = {id: 172}; s.casting.applyAuraName[0] = AuraType.periodicDamage;
-        s.effect[0] = imported!"dmangos.world.spells.spellids".SpellEffect.applyAura; return s; }();
+        s.effect[0] = imported!"dmangos.world.spells.ids".SpellEffect.applyAura; return s; }();
     static immutable thrash = () { SpellInfo s = {id: 3417}; return s; }();
     bool isNew;
     keeper.auras.apply(makeAura(&corruption, anduin.session.character.guid, 60, 18_000, false, [10, 0, 0]),
@@ -597,11 +597,11 @@ unittest
     assert(keeper.ai.threatOf(healer) == 0 && (healer in keeper.ai.threatList) is null);
 
     // The healer's spell (the player's side calls this from its heals, over time too: `assistThreat`).
-    import dmangos.world.creatures.creatureai : assistThreat;
+    import dmangos.world.creatures.ai : assistThreat;
 
     const fighting = [keeper.guid];
     static immutable lesserHeal = () { SpellInfo s = {id: 2050}; s.casting.school = 1;
-        s.effect[0] = imported!"dmangos.world.spells.spellids".SpellEffect.heal; return s; }();
+        s.effect[0] = imported!"dmangos.world.spells.ids".SpellEffect.heal; return s; }();
     assistThreat(map, fighting, map.unit(healer), 40, lesserHeal);
     assert((healer in keeper.ai.threatList) !is null, "the healer is in its fight");
     assert(keeper.ai.threatOf(healer) == 20, "half the heal");
@@ -609,7 +609,7 @@ unittest
 
     // A spell that angers no one (`SPELL_ATTR_EX_NO_THREAT`); a buff: in the fight, no threat.
     static immutable quiet = () { SpellInfo s = {id: 2051, attributesEx: 0x400}; s.casting.school = 1;
-        s.effect[0] = imported!"dmangos.world.spells.spellids".SpellEffect.heal; return s; }();
+        s.effect[0] = imported!"dmangos.world.spells.ids".SpellEffect.heal; return s; }();
     assistThreat(map, fighting, map.unit(healer), 40, quiet);
     assert(keeper.ai.threatOf(healer) == 20, "no more threat");
     assistThreat(map, fighting, map.unit(healer), 0, lesserHeal);

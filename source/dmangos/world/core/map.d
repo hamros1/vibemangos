@@ -49,12 +49,12 @@ import dmangos.serialization : serialize;
 import dmangos.bytes : ByteWriter;
 public import dmangos.world.core.grid : cellSize;
 import dmangos.world.core.grid : cellCoordinate, cellKey, cellKeyAt, noCell;
-import dmangos.world.creatures.creatureai : LinkEvent;
+import dmangos.world.creatures.ai : LinkEvent;
 import dmangos.world.combat.unit : UnitRef;
 import dmangos.world.creatures.creature : Creature, TempSpawnType;
 import dmangos.world.objects.elevators : ElevatorPath;
 import dmangos.world.objects.gameobject : GameObject, GameObjectTemplate, GameObjectType, goStateReady;
-import dmangos.world.objects.gameobjectcollision : GameObjectCollision;
+import dmangos.world.objects.collision : GameObjectCollision;
 import dmangos.world.objects.elevators : DockRoute;
 import dmangos.world.creatures.motion : MotionWorld;
 import dmangos.world.objects.movement : Position;
@@ -204,7 +204,7 @@ PlayerView viewOf(const Player p)
 /// Under Stealth or Prowl (`MOD_STEALTH`), or invisible (`MOD_INVISIBILITY`): seen only by those who detect it.
 bool hiddenByAura(const Player p)
 {
-    import dmangos.world.spells.spellids : AuraType;
+    import dmangos.world.spells.ids : AuraType;
 
     return p.auras.has(AuraType.modStealth) || p.auras.has(AuraType.modInvisibility);
 }
@@ -1161,7 +1161,7 @@ final class Map : MotionWorld
     {
         import dmangos.world.combat : Fighter, detects;
         import dmangos.world.character.player : PlayerFlags;
-        import dmangos.world.spells.spellids : AuraType;
+        import dmangos.world.spells.ids : AuraType;
 
         const trap = guid in concealedTraps;
         if (trap is null || trap.owner == viewer.guid || viewer.hasFlag(PlayerFlags.gm)
@@ -1207,7 +1207,7 @@ final class Map : MotionWorld
             if ((creature.template_.npcFlags & (spiritHealer | spiritGuide)) && who.character.deathState == DeathState.alive)
                 return false;
             // An invisible creature (a ghost of a quest, an unseen spirit): only to who sees through it, or a game master.
-            import dmangos.world.spells.spellids : AuraType;
+            import dmangos.world.spells.ids : AuraType;
 
             if (creature.auras.has(AuraType.modInvisibility)
                     && !who.character.hasFlag(imported!"dmangos.world.character.player".PlayerFlags.gm))
@@ -1258,7 +1258,7 @@ final class Map : MotionWorld
         // So is what a far-seeing player sees (its eye may move, and what comes near the eye is not told it).
         if ((oneWays || concealedTraps.length) && (stealthCheck -= diff) <= 0)
         {
-            import dmangos.world.spells.spellids : AuraType;
+            import dmangos.world.spells.ids : AuraType;
             import dmangos.world.objects.updatefields : PLAYER_FARSIGHT;
 
             stealthCheck = 1000;
@@ -2509,11 +2509,11 @@ final class Map : MotionWorld
             clearInterest(slot);
     }
 
-    /// Something happened to `source` that linked creatures follow (`dmangos.world.creatures.creaturelinking`): it was
+    /// Something happened to `source` that linked creatures follow (`dmangos.world.creatures.linking`): it was
 
     /// attacked by `enemy` (`LinkEvent.aggro`) or evades.
 
-    /// What linked creatures follow (`dmangos.world.creatures.creaturelinking`).
+    /// What linked creatures follow (`dmangos.world.creatures.linking`).
     void linked(Creature source, LinkEvent event, ulong enemy)
     {
         if (world !is null)
@@ -3793,7 +3793,7 @@ unittest
 {
     import core.time : msecs;
     import dmangos.world.spells.auras : makeAura;
-    import dmangos.world.spells.spellids : AuraType, SpellEffect;
+    import dmangos.world.spells.ids : AuraType, SpellEffect;
     import dmangos.world.spells : SpellInfo;
 
     auto map = new Map(0, MapSettings.init, () => 1000u);

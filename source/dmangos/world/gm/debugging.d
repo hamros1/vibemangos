@@ -188,7 +188,7 @@ bool handleThreatModCommand(Character gm, int percent)
 /// `.debug calcThreat`: the threat a spell's damage gives with the player's modifiers.
 bool handleCalcThreatCommand(Character gm, uint damage, uint spellId)
 {
-    import dmangos.world.spells.spellmods : SpellModOp;
+    import dmangos.world.spells.modifiers : SpellModOp;
 
     const spell = gm.env.worldData.spells.spell(spellId);
     if (spell is null || spell.casting.school >= gm.player.damageMods.threat.length)

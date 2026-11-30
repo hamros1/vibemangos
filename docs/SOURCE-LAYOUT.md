@@ -60,7 +60,7 @@ source/dmangos/world/       the world server
     package.d                   a client's connection: framing, encryption, handshake, ping, the character screen (sans-I/O)
     charscreen.d                handlers: character list, creation, deletion, entering the world
     inworld.d                   handlers: logout, movement and its check, queries, settings, chat, emotes
-    sessionscripting.d          the player's session as the host of spell and area trigger scripts
+    scripthost.d                the player's session as the host of spell and area trigger scripts
     whisper.d                   whispers across a cluster
     packets.d                   the packet structs' old home: imports the protocol package's groups publicly
     opcodes.d                   opcode and result code values
@@ -77,7 +77,7 @@ source/dmangos/world/       the world server
     mounting.d                  riding: casts refused mounted, no melee, dismounting for objects and dungeons
     moveorders.d                speed, root, knockback, water walk, slow fall, hover orders and their acknowledgements
     inventory.d                 items and bags, and the rules for storing, equipping, swapping, saving them
-    package.d                 a character in the world: the player and every gameplay handler group
+    package.d                   a character in the world: the player and every gameplay handler group
     death.d, corpse.d           dying, releasing, ghosts, the spirit healer, corpses and reclaiming them
     experience.d, loot.d        experience for kills and a group's share; loot tables, rolls, the loot window
     loothandlers.d              handlers: looting creatures, game objects and items; group loot
@@ -85,24 +85,24 @@ source/dmangos/world/       the world server
     reputation.d                factions' standings; reputationhandlers.d: changes, rewards
     talenthandlers.d            talents learned and reset
     taxi.d, taxihandlers.d      flight paths: the network, known nodes, flying
-    characters.d                character list entries
+    charenum.d                  character list entries
     playercreate.d              character creation: skills, spells, starting items;
                                 also the skills and spells re-learned at login
     player.d                    a character in the world: loading, item and player objects, saving
     stats.d                     derived stats: item bonuses, health, mana, armor, attack power, damage
-    characterdb.d               character save and delete statements, incl. guild, group, auction, mail
+    store.d                     character save and delete statements, incl. guild, group, auction, mail
   spells/                     spells and auras
-    spellcast.d, spellhandlers.d  spell checks, targets and packets; casting, channels, effects, fishing
+    casting.d, spellhandlers.d  spell checks, targets and packets; casting, channels, effects, fishing
     auras.d, aurahandlers.d     auras: their fields, ticks, removal; applying them, cancelling them
     aurastate.d                 aura states (`UNIT_FIELD_AURASTATE`): what the client needs to allow a spell
     procs.d                     procs: what sets an aura off (`spell_proc_event`), and what it does
     classspells.d               the class abilities whose behaviour is code (CMaNGOS's spell-family cases)
-    package.d                    spell_template, spell chains, spell-learn links
-    spellmods.d                 spell modifiers (most talents): flat and percent changes to spells of a family
+    package.d                   spell_template, spell chains, spell-learn links
+    modifiers.d                 spell modifiers (most talents): flat and percent changes to spells of a family
     remotespells.d              spells between this node's units and those other nodes simulate (`WorldContext.remoteSpells`)
   combat/                     units, combat, PvP and honor
     unit.d                      the rules every unit shares: UnitRef (a player or a creature), dealDamage
-    package.d, relations.d       melee formulas (the attack table, damage) and who may attack or help whom
+    package.d, relations.d      melee formulas (the attack table, damage) and who may attack or help whom
     combathandlers.d            handlers: attack swings, melee against creatures and players, kills
   creatures/                  creatures, NPCs and pets
     npchandlers.d               handlers: gossip, NPC texts, trainers, innkeepers, bankers, vendors
@@ -110,14 +110,14 @@ source/dmangos/world/       the world server
     guardians.d                 a player's guardians (dragonlings, dummies, the sheep) and wild objects
     motion.d                    creature movement generators (idle, wander, waypoints) and waypoint paths
     creature.d                  creature_template/creature: the objects (game objects: objects/gameobject.d)
-    creatureai.d                creatures fighting: threat, chasing, evading, calling for help (CreatureAI)
-    creaturecasting.d           creatures casting, fleeing, and what their scripts do (mixed into CreatureAI)
+    ai.d                        creatures fighting: threat, chasing, evading, calling for help (CreatureAI)
+    casting.d                   creatures casting, fleeing, and what their scripts do (mixed into CreatureAI)
     eventai.d                   EventAI: creature_ai_scripts events, phases and actions
-    creaturescripting.d         a creature's D script: its events, schedules, state, and the host it acts through
+    scripthost.d                a creature's D script: its events, schedules, state, and the host it acts through
     pet.d, petai.d              pets: types, action bar, stats, tables, packets; following and fighting (in CreatureAI)
     pethandlers.d               a player's pet: taming, summoning, saving, its bar's commands, stables
     dbscripts.d                 dbscripts_on_*: script steps run by the world at their delays
-    creaturedeath.d             creatures that died here: when each comes back, its corpse and loot kept for a crash (`WorldContext.deadCreatures`)
+    deaths.d                    creatures that died here: when each comes back, its corpse and loot kept for a crash (`WorldContext.deadCreatures`)
   objects/                    world objects, their updates and movement
     gameobject.d                gameobject_template/gameobject: the objects
     rituals.d                   Ritual of Summoning, meeting stones' summons, the summons request and answer
@@ -128,12 +128,12 @@ source/dmangos/world/       the world server
     package.d                   guids, update field values, SMSG_UPDATE_OBJECT blocks
     movement.d                  movement info and speeds
     ships.d                     the ships at sea, the transport clock, and elevators' homes and paths (`WorldContext.fleet`)
-    objectscripts.d             game objects' scripts: their events, ticks and host (`WorldContext.objectScripts`)
-    objectrespawns.d            chests checkpointed and restored, game objects used up and respawning (`WorldContext.objectRespawns`)
+    scriptrunner.d              game objects' scripts: their events, ticks and host (`WorldContext.objectScripts`)
+    respawns.d                  chests checkpointed and restored, game objects used up and respawning (`WorldContext.objectRespawns`)
   instances/                  battlegrounds and dungeons
     bgqueue.d                   the battleground queues (a cluster service): brackets, slots, invitations
     battleground.d              battleground copies and the players' battleground opcodes
-    instancescripting.d         a dungeon copy's D script, saved in instance.data
+    scripthost.d                a dungeon copy's D script, saved in instance.data
     dungeons.d                  the dungeon copies this node hosts, their saved state and the binds to them
                                 (`WorldContext.dungeons`)
   events/                     world-wide events
@@ -144,7 +144,7 @@ source/dmangos/world/       the world server
     meetingstone.d              the meeting stones' queue (looking for group): roles, matching, packets
     channelhandlers.d           handlers: chat channels
     chatstyle.d                 chat palettes and hyperlink formatting
-    package.d                    friends and ignore lists
+    package.d                   friends and ignore lists
     guild.d, guildhandlers.d    guilds: ranks, members and packets; charters, invitations, roster, chat
     tradehandlers.d             trading between players (duels: combat/duelhandlers.d)
     channelservice.d, groupservice.d  channels and groups across a cluster
@@ -157,16 +157,16 @@ source/dmangos/world/       the world server
   gm/                         GM commands
     commandtable.d              command names, arguments, help and permission declarations
     commands.d                  shared command lookup, argument parsing and dispatch
-    access.d                  staff role inspection and administration
-    content.d                 saved creature links, AI tests and transport schedules
-    actions.d                 shared actions for levels, speeds, items, skills and saving
+    access.d                    staff role inspection and administration
+    content.d                   saved creature links, AI tests and transport schedules
+    actions.d                   shared actions for levels, speeds, items, skills and saving
     learn.d, cheat.d, guild.d, waypoint.d and the other modules here group commands by task: each a
                                 function taking the player who typed the command first, not a part of Character
     state.d                     what a player's commands keep between one and the next (a waypoint draft, ...)
-    instance.d                GM commands: .instance
-    quest.d                   GM commands: .quest (those quests support)
-    debugging.d                   GM commands: debugging, .recall, .battleground
-    targets.d                 what GM commands that name a player do to it, wherever it is simulated
+    instance.d                  GM commands: .instance
+    quest.d                     GM commands: .quest (those quests support)
+    debugging.d                 GM commands: debugging, .recall, .battleground
+    targets.d                   what GM commands that name a player do to it, wherever it is simulated
     spawnediting.d              spawns game masters make, move and delete, saved to the world database (`WorldContext.spawnEditor`)
   data/                       client data and the world database
     conditions.d                the conditions table: requirements of menus, lessons and wares
@@ -177,7 +177,7 @@ source/dmangos/world/       the world server
     replication.d               replicas of other nodes' creatures, game objects and players
     migration.d                 objects moving to another node with their region (their state)
     fencing.d                   a cluster node writes nothing once its lease has lapsed
-    clusterbridge.d             replication between the maps and the cluster's links
+    bridge.d                    replication between the maps and the cluster's links
     regionrecovery.d            regions moving to and from a node, and what it keeps for a crash and brings back (`WorldContext.recovery`)
     creatureloans.d             creatures lent across a region's border into a fight, and sent home (`WorldContext.loans`)
     migration.d                 objects saved as they leave a node and made again where they arrive (`WorldContext.migrants`)

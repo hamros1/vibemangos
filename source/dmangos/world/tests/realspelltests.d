@@ -21,7 +21,7 @@ import dmangos.world.data.database : MemoryWorldDatabase;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.session.opcodes : Opcode;
 import dmangos.world.character.player : CharacterData, Player;
-import dmangos.world.spells.spellcast : SpellCastResult, SpellTargets, TargetFlags;
+import dmangos.world.spells.casting : SpellCastResult, SpellTargets, TargetFlags;
 import dmangos.world.tests.testclient;
 import dmangos.world.tests.testdata : raceHuman, raceOrc;
 import dmangos.world.data.worlddata : WorldData;
@@ -551,7 +551,7 @@ unittest
     import dmangos.world.core.grid : cellCoordinate, cellKeyAt;
     import dmangos.world.objects : makeGuid, HighGuid;
     import dmangos.world.cluster.replication : encodeState;
-    import dmangos.world.spells.spellselection : namedCreatureRange, nearestNamedCreature;
+    import dmangos.world.spells.scripttargets : namedCreatureRange, nearestNamedCreature;
 
     if (!haveRealData())
         return;
@@ -849,7 +849,7 @@ unittest
     import dmangos.world.creatures.eventai : castTriggered;
     import dmangos.world.core.grid : cellKeyAt, cellSize;
     import dmangos.world.cluster.replication : encodeState;
-    import dmangos.world.spells.spelldamage : namedVisualLifetimeMs;
+    import dmangos.world.spells.damage : namedVisualLifetimeMs;
     import dmangos.world.objects.updatefields : UNIT_CHANNEL_SPELL, UNIT_FIELD_CHANNEL_OBJECT;
 
     if (!haveRealData())
@@ -909,7 +909,7 @@ unittest
     import dmangos.world.creatures.creature : TempSpawnType;
     import dmangos.world.objects.dynobject : DynamicObject;
     import dmangos.world.core.grid : cellCoordinate, cellKeyAt;
-    import dmangos.world.spells.spellcast : castTime;
+    import dmangos.world.spells.casting : castTime;
     import dmangos.world.objects.updatefields : UNIT_FIELD_HEALTH, UNIT_FIELD_LEVEL, UNIT_FIELD_MAXHEALTH, UNIT_FIELD_POWER1,
         UNIT_FIELD_MAXPOWER1;
 
@@ -963,7 +963,7 @@ unittest
     import dmangos.world.core.grid : cellKeyAt;
     import dmangos.world.session.inworld : ArrivalAction;
     import dmangos.world.cluster.replication : encodeState;
-    import dmangos.world.spells.spellcast : castTime;
+    import dmangos.world.spells.casting : castTime;
     import dmangos.world.objects.updatefields : UNIT_FIELD_POWER1;
 
     if (!haveRealData())
@@ -1825,7 +1825,7 @@ unittest
     import dmangos.world.core.defines : inventorySlotBag0;
     import dmangos.world.core.grid : cellCoordinate, cellKeyAt, cellSize;
     import dmangos.world.cluster.replication : encodeState;
-    import dmangos.world.spells.spellcast : castTime;
+    import dmangos.world.spells.casting : castTime;
     import dmangos.world.objects.updatefields : UNIT_CHANNEL_SPELL, UNIT_FIELD_CHARM, UNIT_FIELD_CHARMEDBY,
         UNIT_FIELD_HEALTH, UNIT_FIELD_MAXHEALTH;
 
@@ -1959,7 +1959,7 @@ unittest
     import dmangos.world.data.database : PetRecord;
     import dmangos.world.creatures.pet : PetType;
     import dmangos.world.creatures.pethandlers : spellEyesOfTheBeast;
-    import dmangos.world.spells.spellcast : castTime;
+    import dmangos.world.spells.casting : castTime;
     import dmangos.world.tests.testdata : classHunter;
     import dmangos.world.objects.updatefields : PLAYER_FARSIGHT, UNIT_CHANNEL_SPELL, UNIT_FIELD_CHARMEDBY, UNIT_FIELD_HEALTH;
 
@@ -2063,7 +2063,7 @@ unittest
         assert(source.context.remoteSpells.namedCreatureChannel(source.context.spellInfo(prison)) == 1, "the real prison row routes");
         AreaDamage completion;
         uint sent;
-        import dmangos.world.spells.spellcast : SpellMissInfo;
+        import dmangos.world.spells.casting : SpellMissInfo;
         SpellMissInfo rejected;
         source.context.cluster.sendAreaDamage = (ushort peer, const ref AreaDamage effect) {
             assert(peer == 2 && effect.target == creature.guid && effect.channelled && effect.namedCreature);
@@ -2279,7 +2279,7 @@ unittest
     if (!haveRealData())
         return;
     import dmangos.world.spells.auras : AuraSet, makeAura;
-    import dmangos.world.spells.spellcast : effectValue;
+    import dmangos.world.spells.casting : effectValue;
     import dmangos.world.objects : UpdateValues;
     import dmangos.world.objects.updatefields : TypeId;
 
@@ -2306,7 +2306,7 @@ enum ubyte classShamanId = 7;
 /// Fire Power rank 2 (12378): 4% more Fireball (133) damage, by its first rank's `spell_affect` mask (0x8C20017).
 unittest
 {
-    import dmangos.world.spells.spellmods : applySpellMod, SpellModOp;
+    import dmangos.world.spells.modifiers : applySpellMod, SpellModOp;
 
     if (!haveRealData())
         return;

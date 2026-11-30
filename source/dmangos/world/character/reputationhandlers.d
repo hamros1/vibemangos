@@ -137,7 +137,7 @@ final class Reputations
 
         // The auras' share (`MOD_REPUTATION_GAIN`: Diplomacy; for kills `MOD_FACTION_REPUTATION_GAIN` by faction), up for
         // a gain and down for a loss (CMaNGOS's `Player::CalculateReputationGain`).
-        import dmangos.world.spells.spellids : AuraType;
+        import dmangos.world.spells.ids : AuraType;
 
         float bonus = me.player.auras.total(AuraType.modReputationGain);
         if (source == ReputationSource.kill)
@@ -434,9 +434,9 @@ unittest
     import dmangos.world.objects.movement : Position;
     import dmangos.world.session.opcodes;
     import dmangos.world.character.player : Player;
-    import dmangos.world.spells.spellcast : SpellTargets, TargetFlags;
+    import dmangos.world.spells.casting : SpellTargets, TargetFlags;
     import dmangos.world.spells.spellhandlers : testSpell;
-    import dmangos.world.spells.spellids : ImplicitTarget, SpellEffect;
+    import dmangos.world.spells.ids : ImplicitTarget, SpellEffect;
     import dmangos.world.tests.testclient;
 
     auto db = newDatabase();

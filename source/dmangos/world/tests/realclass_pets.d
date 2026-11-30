@@ -1,7 +1,7 @@
 /**
  * The warlock's and the hunter's pet talents, tested on the real data (`dmangos.world.tests.realspelltests`): each by what
  * its 1.12.1 tooltip claims, on a demon summoned or a beast tamed (`dmangos.world.creatures.petauras` gives a pet its passive
- * auras and its owner's talents' share; `dmangos.world.creatures.creatureprocs` its procs).
+ * auras and its owner's talents' share; `dmangos.world.creatures.procs` its procs).
  */
 module dmangos.world.tests.realclass_pets;
 
@@ -17,7 +17,7 @@ import dmangos.world.creatures.creature : Creature, TempSpawnType;
 import dmangos.world.objects.movement : MoveType;
 import dmangos.world.session.opcodes : Opcode;
 import dmangos.world.tests.realspelltests : haveRealData, RealWorld;
-import dmangos.world.spells.spellcast : SpellTargets, TargetFlags;
+import dmangos.world.spells.casting : SpellTargets, TargetFlags;
 import dmangos.world.spells : SpellInfo;
 import dmangos.world.tests.testclient;
 import dmangos.world.tests.testdata : raceOrc;
@@ -400,7 +400,7 @@ unittest
         invisible[with_] = succubus.auras.find(lesserInvisibility).maxDuration;
         succubus.loseAura(succubus.auras.find(lesserInvisibility), w.context.map(0));
         auto kobold = foe(w, warlock);
-        succubus.ai.react = imported!"dmangos.world.creatures.creatureai".ReactState.passive; // (her blows would wake it)
+        succubus.ai.react = imported!"dmangos.world.creatures.ai".ReactState.passive; // (her blows would wake it)
         foreach (_; 0 .. 400)
         {
             if (!succubus.ai.castingNow)
@@ -517,7 +517,7 @@ unittest
     auto me = warlock.session.inWorld;
     auto voidwalker = warlockWith(w, warlock, summonVoidwalker);
     w.now += 2.seconds;
-    assert(w.castAt(warlock, soulLink, voidwalker.guid) == imported!"dmangos.world.spells.spellcast".SpellCastResult.ok);
+    assert(w.castAt(warlock, soulLink, voidwalker.guid) == imported!"dmangos.world.spells.casting".SpellCastResult.ok);
     assert(voidwalker.auras.find(linked) !is null && me.player.auras.find(linked) !is null, "both linked");
     assert(isClose(me.player.damageMods.school[5], 1.03f) && isClose(voidwalker.fighter.damageDone[0], 1.03f), "3% more");
     const petHealth = voidwalker.values.get!UNIT_FIELD_HEALTH;
@@ -551,7 +551,7 @@ unittest
         auto me = warlock.session.inWorld;
         auto demon = warlockWith(w, warlock, row[0]);
         w.now += 2.seconds;
-        assert(w.castAt(warlock, demonicSacrifice, demon.guid) == imported!"dmangos.world.spells.spellcast".SpellCastResult.ok);
+        assert(w.castAt(warlock, demonicSacrifice, demon.guid) == imported!"dmangos.world.spells.casting".SpellCastResult.ok);
         assert(!demon.alive, "the demon sacrificed");
         auto aura = me.player.auras.find(row[1]);
         assert(aura !is null && aura.maxDuration == 30 * 60 * 1000, format!"its effect %s, 30 minutes"(row[1]));
@@ -687,7 +687,7 @@ unittest
     auto beast = tamed(w, hunter);
     auto kobold = foe(w, hunter);
     w.now += 2.seconds;
-    assert(w.castAt(hunter, intimidation, beast.guid) == imported!"dmangos.world.spells.spellcast".SpellCastResult.ok);
+    assert(w.castAt(hunter, intimidation, beast.guid) == imported!"dmangos.world.spells.casting".SpellCastResult.ok);
     assert(beast.auras.find(intimidation) !is null, "on the pet");
     beast.ai.petAttack(w.context.map(0).unitOf(kobold), w.context.map(0));
     foreach (_; 0 .. 100)
@@ -761,7 +761,7 @@ unittest
         const most = beast.values.get!UNIT_FIELD_MAXHEALTH;
         beast.values.set!UNIT_FIELD_HEALTH(most / 2);
         w.now += 2.seconds;
-        assert(w.castAt(hunter, mendPet, beast.guid) == imported!"dmangos.world.spells.spellcast".SpellCastResult.ok);
+        assert(w.castAt(hunter, mendPet, beast.guid) == imported!"dmangos.world.spells.casting".SpellCastResult.ok);
         foreach (_; 0 .. 60)
             pass(w, hunter, 100.msecs);
         assert(beast.values.get!UNIT_FIELD_HEALTH > most / 2, "Mend Pet heals");
@@ -793,7 +793,7 @@ unittest
         }
         auto kobold = foe(w, hunter);
         kobold.movement.position.x += 12; // beyond the bow's least range
-        imported!"dmangos.world.spells.spellcast".SpellCastResult[] results;
+        imported!"dmangos.world.spells.casting".SpellCastResult[] results;
         foreach (_; 0 .. 20)
         {
             w.now += 2.seconds;

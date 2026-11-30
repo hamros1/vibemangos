@@ -4,11 +4,11 @@
  * value at a level, the power a cast costs, the spell hit roll, and the packets that show a cast.
  * `dmangos.world.spells.spellhandlers` puts them to work.
  */
-module dmangos.world.spells.spellcast;
+module dmangos.world.spells.casting;
 
-import dmangos.world.spells.spellids;
+import dmangos.world.spells.ids;
 
-public import dmangos.world.spells.spellids : ImplicitTarget, DamageClass;
+public import dmangos.world.spells.ids : ImplicitTarget, DamageClass;
 
 import dmangos.bytes : ByteReader, ByteWriter;
 import dmangos.world.data.clientdata : ClientData;
@@ -639,7 +639,7 @@ bool isReflectable(const ref SpellInfo spell) pure nothrow @nogc @safe
  */
 int reflectChance(A)(const ref A auras, uint school)
 {
-    import dmangos.world.spells.spellids : AuraType;
+    import dmangos.world.spells.ids : AuraType;
 
     return auras.total(AuraType.reflectSpells) + (school < 7 ? auras.totalByMiscMask(AuraType.reflectSpellsSchool,
         1 << school) : 0);

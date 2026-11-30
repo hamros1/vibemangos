@@ -17,8 +17,8 @@ import dmangos.world.creatures.creature : Creature;
 import dmangos.world.core.defines : PlayerClass, Power;
 import dmangos.world.session.opcodes : Opcode;
 import dmangos.world.tests.realspelltests : haveRealData, RealWorld;
-import dmangos.world.spells.spellcast : SpellCastResult;
-import dmangos.world.spells.spellmods : applySpellMod, SpellModOp;
+import dmangos.world.spells.casting : SpellCastResult;
+import dmangos.world.spells.modifiers : applySpellMod, SpellModOp;
 import dmangos.world.spells : SpellInfo;
 import dmangos.world.tests.testclient;
 import dmangos.world.objects.updatefields;
@@ -69,7 +69,7 @@ private const(SpellInfo)* spellOf(ref RealWorld w, uint id)
 /// An aura of the real spell `id` on the character, as its own (a talent bound to a weapon too).
 private Aura giveAura(ref RealWorld w, ref TestClient who, uint id, int amount = int.min)
 {
-    import dmangos.world.spells.spellcast : effectValue;
+    import dmangos.world.spells.casting : effectValue;
 
     auto me = who.session.inWorld;
     const spell = spellOf(w, id);

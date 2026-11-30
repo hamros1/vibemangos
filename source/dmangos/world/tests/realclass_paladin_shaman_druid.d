@@ -19,7 +19,7 @@ import dmangos.world.creatures.creature : Creature;
 import dmangos.world.core.defines : PlayerClass, Power;
 import dmangos.world.session.opcodes : Opcode;
 import dmangos.world.tests.realspelltests : haveRealData, RealWorld;
-import dmangos.world.spells.spellcast : SpellCastResult;
+import dmangos.world.spells.casting : SpellCastResult;
 import dmangos.world.spells : SpellInfo;
 import dmangos.world.tests.testclient;
 import dmangos.world.combat.unit : Blow, dealDamage, UnitRef;
@@ -109,7 +109,7 @@ private ulong foe(ref RealWorld w, ref TestClient who, uint entry = 448, float d
     creature.values.set!UNIT_FIELD_MAXHEALTH(1_000_000u);
     creature.values.set!UNIT_FIELD_HEALTH(1_000_000u);
     {
-        import dmangos.world.creatures.creatureai : ReactState;
+        import dmangos.world.creatures.ai : ReactState;
 
         creature.ai.react = ReactState.passive;
         creature.ai.scriptMelee(false);
@@ -225,8 +225,8 @@ private struct ModClaim
 /// What `who` observes of `c.spell` now.
 private long observe(ref RealWorld w, ref TestClient who, const ref ModClaim c)
 {
-    import dmangos.world.spells.spellcast : range;
-    import dmangos.world.spells.spellmods : SpellModOp;
+    import dmangos.world.spells.casting : range;
+    import dmangos.world.spells.modifiers : SpellModOp;
 
     auto me = who.session.inWorld;
     const spell = spellOf(w, c.spell);
@@ -243,11 +243,11 @@ private long observe(ref RealWorld w, ref TestClient who, const ref ModClaim c)
     case Observed.range:
         return cast(long) me.spellMod(SpellModOp.range, spell, range(*spell, w.context.client)[1]);
     case Observed.duration:
-        import dmangos.world.spells.spellcast : duration;
+        import dmangos.world.spells.casting : duration;
 
         return me.modDuration(spell, duration(*spell, w.context.client, me.player.data.level));
     case Observed.castTime:
-        import dmangos.world.spells.spellcast : castTime;
+        import dmangos.world.spells.casting : castTime;
 
         return me.spellMod(SpellModOp.castingTime, spell, castTime(*spell, w.context.client, me.player.data.level));
     case Observed.cooldown:
@@ -386,7 +386,7 @@ private uint[2][] healsOf(ref RealWorld w, ref TestClient who, uint spell, ulong
 /// The range of effect `i` of `spell` at `level` (its die: lowest and highest).
 private int[2] valueRange(ref RealWorld w, uint spell, size_t i, uint level)
 {
-    import dmangos.world.spells.spellcast : effectValue;
+    import dmangos.world.spells.casting : effectValue;
 
     const s = spellOf(w, spell);
     return [effectValue(*s, i, level, 0), effectValue(*s, i, level, 0.99999f)];
@@ -689,7 +689,7 @@ unittest
             me.storeLoot(21177, 5, 0, false); // Symbol of Kings
             w.castAt(paladin, blessing, me.player.guid);
             assert(me.player.auras.find(blessing) !is null, format!"%s on"(blessing));
-            import dmangos.world.spells.spellcast : bonusCoefficient;
+            import dmangos.world.spells.casting : bonusCoefficient;
             const heal = k == 0 ? 19968u : 19993u;
             const bonus = cast(int)(valueRange(w, blessing, k, 60)[0] * bonusCoefficient(*spellOf(w, heal), 0, w.context.client, 60));
             const range = valueRange(w, spell, 0, 60);
@@ -1158,7 +1158,7 @@ unittest
 /// The milliseconds `spell`'s aura lasts at level 60.
 private int valueDuration(ref RealWorld w, uint spell)
 {
-    import dmangos.world.spells.spellcast : duration;
+    import dmangos.world.spells.casting : duration;
 
     return duration(*spellOf(w, spell), w.context.client, 60);
 }
@@ -1393,7 +1393,7 @@ unittest
         guestOfStormwind(friend);
         const hogger = foe(w, friend, 448, 20);
         auto creature = creatureOf(w, hogger);
-        creature.ai.react = imported!"dmangos.world.creatures.creatureai".ReactState.defensive; // it fights the friend
+        creature.ai.react = imported!"dmangos.world.creatures.ai".ReactState.defensive; // it fights the friend
         bool isNew; // rooted there, out of reach
         creature.auras.apply(makeAura(spellOf(w, 9853), 0, 60, 60_000, false, [0, 0, 0]), creature.values, isNew);
         // Hogger fights the friend.
@@ -1558,7 +1558,7 @@ unittest
         struck(w, who, hogger, MeleeHitOutcome.crit);
         if (rank == 2)
         {
-            import dmangos.world.spells.spellmods : SpellModOp;
+            import dmangos.world.spells.modifiers : SpellModOp;
 
             assert(me.spellMod(SpellModOp.notLoseCastingTime, spellOf(w, healingWave), 100) == 200, "no time lost");
         }
@@ -1757,7 +1757,7 @@ private ulong mainHand(ref TestClient who)
 /// `who` imbues its main hand weapon with `spell`.
 private void imbue(ref RealWorld w, ref TestClient who, uint spell)
 {
-    import dmangos.world.spells.spellcast : SpellTargets, TargetFlags;
+    import dmangos.world.spells.casting : SpellTargets, TargetFlags;
 
     SpellTargets targets;
     targets.mask = TargetFlags.item;
@@ -1954,7 +1954,7 @@ unittest
 /// Searing Totem helps the shaman's group, leaving idle creatures and other players' fights alone.
 unittest
 {
-    import dmangos.world.creatures.creatureai : ReactState;
+    import dmangos.world.creatures.ai : ReactState;
 
     if (!haveRealData())
         return;
@@ -2449,7 +2449,7 @@ unittest
             pass(w, who, 1000.msecs);
         assert(me.player.auras.find(16886) !is null, "Nature's Grace after a crit");
         {
-            import dmangos.world.spells.spellmods : SpellModOp;
+            import dmangos.world.spells.modifiers : SpellModOp;
 
             const quicker = me.spellMod(SpellModOp.castingTime, spellOf(w, wrath), 2000);
             assert(quicker == 2000 - 500, format!"0.5 seconds quicker: %s"(quicker));
@@ -2611,7 +2611,7 @@ unittest
             learnPassive(w, who, talent);
         const hogger = foe(w, friend, 448, 20);
         auto creature = creatureOf(w, hogger);
-        creature.ai.react = imported!"dmangos.world.creatures.creatureai".ReactState.defensive;
+        creature.ai.react = imported!"dmangos.world.creatures.ai".ReactState.defensive;
         bool isNew;
         creature.auras.apply(makeAura(spellOf(w, 9853), 0, 60, 60_000, false, [0, 0, 0]), creature.values, isNew);
         dealDamage(friend.session.inWorld.unit, w.context.map(0).unit(hogger), 1, Blow.spell(0));
@@ -2835,7 +2835,7 @@ unittest
  */
 unittest
 {
-    import dmangos.world.spells.spellmods : SpellModOp;
+    import dmangos.world.spells.modifiers : SpellModOp;
 
     if (!haveRealData())
         return;
@@ -3001,7 +3001,7 @@ unittest
  */
 unittest
 {
-    import dmangos.world.spells.spellcast : SpellTargets, TargetFlags;
+    import dmangos.world.spells.casting : SpellTargets, TargetFlags;
 
     if (!haveRealData())
         return;

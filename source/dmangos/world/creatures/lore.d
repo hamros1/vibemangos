@@ -7,12 +7,12 @@
  * It does not extend `MapWorld` or `ScriptWorld` but repeats what it takes of them: `Creature` holds it, and those
  * modules' imports lead back to `creature.d`, a cycle dmd cannot compile (`mapworld.d` as the root crashes it).
  */
-module dmangos.world.creatures.creaturelore;
+module dmangos.world.creatures.lore;
 
 import dmangos.scripting.api : ActionResult, EntityRef, Waypoint;
 import dmangos.scripting.registry : ScriptHandle, ScriptRuntime;
 import dmangos.world.character : Character;
-import dmangos.world.cluster.clusterhooks : ClusterHooks;
+import dmangos.world.cluster.hooks : ClusterHooks;
 import dmangos.world.creatures.creature : Creature, TempSpawnType, VirtualItem;
 import dmangos.world.creatures.dbscripts : DbScriptType, ScriptUnique;
 import dmangos.world.objects.gameobject : GameObject;
@@ -21,7 +21,7 @@ import dmangos.world.core.idsource : IdSource;
 import dmangos.world.core.map : Map;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.creatures.npcdata : BroadcastText;
-import dmangos.world.objects.objectscripts : ObjectScripts;
+import dmangos.world.objects.scriptrunner : ObjectScripts;
 import dmangos.world.session.opcodes : ChatType;
 import dmangos.world.spells.remotespells : RemoteSpells;
 import dmangos.world.events.scourge : InvasionFollower;

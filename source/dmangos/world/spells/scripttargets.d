@@ -1,5 +1,5 @@
 /// Select the creatures and game objects named by spell_script_target.
-module dmangos.world.spells.spellselection;
+module dmangos.world.spells.scripttargets;
 
 import std.algorithm.comparison : max;
 import std.algorithm.searching : canFind;
@@ -8,9 +8,9 @@ import dmangos.world.core.map : Map;
 import dmangos.world.objects.gameobject : GameObjectAction;
 import dmangos.world.core.map : Map, MapObject;
 import dmangos.world.objects.movement : Position;
-import dmangos.world.spells.spellcast : radius, range, SpellTargets, TargetFlags;
-import dmangos.world.spells.spelldamage : namedCreatureShape;
-import dmangos.world.spells.spellids : ImplicitTarget, SpellEffect;
+import dmangos.world.spells.casting : radius, range, SpellTargets, TargetFlags;
+import dmangos.world.spells.damage : namedCreatureShape;
+import dmangos.world.spells.ids : ImplicitTarget, SpellEffect;
 import dmangos.world.spells : SpellInfo;
 import dmangos.world.combat.unit : UnitRef;
 import dmangos.world.data.worlddata : SpellScriptObject, SpellTarget, WorldData;
@@ -303,7 +303,7 @@ package(dmangos.world) ulong[] unitsInArea(Map map, Position center, float r, bo
  */
 package(dmangos.world) ulong[] chainFrom(Map map, ulong first, uint count, bool mostHurt, scope bool delegate(UnitRef) takes)
 {
-    import dmangos.world.spells.spelldamage : spellJumpRadius;
+    import dmangos.world.spells.damage : spellJumpRadius;
     import dmangos.world.objects.updatefields : UNIT_FIELD_HEALTH, UNIT_FIELD_MAXHEALTH;
 
     auto start = map.unit(first);
@@ -613,10 +613,10 @@ unittest
     import dmangos.world.session.inworld : ArrivalAction;
     import dmangos.world.character.player : Player;
     import dmangos.world.cluster.replication : encodeState, Replicator;
-    import dmangos.world.spells.spellcast : SpellMissInfo, SpellTargets, TargetFlags, spellAttrEx2CantCrit,
+    import dmangos.world.spells.casting : SpellMissInfo, SpellTargets, TargetFlags, spellAttrEx2CantCrit,
         spellAttrEx3AlwaysHit;
     import dmangos.world.spells.spellhandlers : testSpell;
-    import dmangos.world.spells.spellids : AuraType, SpellEffect;
+    import dmangos.world.spells.ids : AuraType, SpellEffect;
     import dmangos.world.tests.testclient;
     import dmangos.world.objects.updatefields : UNIT_FIELD_HEALTH, UNIT_FIELD_MAXHEALTH;
 
@@ -914,7 +914,7 @@ unittest
     import dmangos.world.character.quests : Quest, QuestState, QuestStatus, specialKillOrCast;
     import dmangos.world.cluster.replication : encodePlayerState, encodeState;
     import dmangos.world.spells.spellhandlers : testSpell;
-    import dmangos.world.spells.spellids : AuraType;
+    import dmangos.world.spells.ids : AuraType;
     import dmangos.world.tests.testclient;
     import dmangos.world.objects.updatefields : OBJECT_FIELD_SCALE_X, PLAYER_QUEST_LOG_1_1, UNIT_CHANNEL_SPELL,
         UNIT_FIELD_CHANNEL_OBJECT, UNIT_FIELD_HEALTH, UNIT_FIELD_MAXHEALTH;
@@ -1118,9 +1118,9 @@ unittest
     import dmangos.world.creatures.eventai : castTriggered;
     import dmangos.world.core.grid : cellKeyAt;
     import dmangos.world.cluster.replication : encodeState;
-    import dmangos.world.spells.spellcast : SpellMissInfo, spellAttrEx2CantCrit, spellAttrEx3AlwaysHit;
+    import dmangos.world.spells.casting : SpellMissInfo, spellAttrEx2CantCrit, spellAttrEx3AlwaysHit;
     import dmangos.world.spells.spellhandlers : testSpell;
-    import dmangos.world.spells.spellids : AuraType, SpellEffect;
+    import dmangos.world.spells.ids : AuraType, SpellEffect;
     import dmangos.world.spells : SpellChainNode;
     import dmangos.world.tests.testclient;
     import dmangos.world.objects.updatefields : UNIT_FIELD_HEALTH;
@@ -1246,9 +1246,9 @@ unittest
     import dmangos.world.core.grid : cellKeyAt;
     import dmangos.world.character.player : Player;
     import dmangos.world.cluster.replication : encodePlayerState, encodeState;
-    import dmangos.world.spells.spellcast : SpellMissInfo, spellAttrEx3AlwaysHit;
+    import dmangos.world.spells.casting : SpellMissInfo, spellAttrEx3AlwaysHit;
     import dmangos.world.spells.spellhandlers : testSpell;
-    import dmangos.world.spells.spellids : AuraType, SpellEffect;
+    import dmangos.world.spells.ids : AuraType, SpellEffect;
     import dmangos.world.tests.testclient;
 
     auto db = newDatabase();

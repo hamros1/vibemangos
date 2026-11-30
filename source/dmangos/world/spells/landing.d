@@ -2,7 +2,7 @@
  * Landing positions for Charge and Blink (docs/SPELLS.md, step 4). Each caster applies the movement through its
  * own handlers so clients see it and the map tracks the new position.
  */
-module dmangos.world.spells.spellmoves;
+module dmangos.world.spells.landing;
 
 import dmangos.world.core.map : Map;
 import dmangos.world.objects.movement : Position;

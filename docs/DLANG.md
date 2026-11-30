@@ -9,7 +9,7 @@ where code is written or touched.
 * **An amount, an id or a kind gets a type when mixing it up is possible.** Money is `Copper`
   (`world/core/money.d`): sums stop at a purse's ceiling, differences at nothing, and no integer becomes
   money implicitly, so a `uint` sum that can wrap does not compile where money is expected. Spell
-  effects, aura types, targets and damage classes are enums (`world/spells/spellids.d`), and the spell data's
+  effects, aura types, targets and damage classes are enums (`world/spells/ids.d`), and the spell data's
   fields have those types.
 * **Convert at the boundary.** The database and the wire keep their plain numbers; the conversion
   happens once, where a row or packet is read (`Copper(row.money)`, `SpellData.forgetUnknownIds`).

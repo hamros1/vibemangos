@@ -45,7 +45,7 @@ These constraints decide more of the design than anything else.
 | Creatures (`creature.d`, `motion.d`) | Ticked by their map, spline movement | Ticked only by their owner; replicas follow the owner's splines, which already describe motion for a duration (cheap to replicate) |
 | Global state (`context.d`, `online.d`, `group.d`, `channel.d`) | Online players by guid and name, groups, channels, one session per account | Cluster services on the coordinator (phase 2/5): they are not on the simulation hot path |
 | Ids (`GuidCounters`) | Highest id in the database at start-up, then counting | Ranges leased from the coordinator (phase 2): two nodes must never hand out the same item or mail id |
-| Persistence (`database.d`, `characterdb.d`) | The process saves what it has | Only the owner saves an entity, with its ownership epoch checked (phase 4) |
+| Persistence (`database.d`, `character/store.d`) | The process saves what it has | Only the owner saves an entity, with its ownership epoch checked (phase 4) |
 | Terrain, client data, world data | Loaded once, read-only | Loaded by every node; read-only, so nothing changes |
 
 Combat, spells, creature AI, loot, quests, guilds and instances are not implemented yet, so they

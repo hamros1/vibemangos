@@ -7,13 +7,13 @@
  * the caster's kind still matters, the case says so (`caster.character`: a player's; `caster.ai`: a creature's,
  * a pet's or a totem's).
  */
-module dmangos.world.spells.spelleffects;
+module dmangos.world.spells.effects;
 
 import dmangos.world.spells.caster : Caster;
 import dmangos.world.combat : MeleeDamage;
 import dmangos.world.objects.movement : Position;
-import dmangos.world.spells.spellcast : SpellTargets;
-import dmangos.world.spells.spellids;
+import dmangos.world.spells.casting : SpellTargets;
+import dmangos.world.spells.ids;
 import dmangos.world.spells : SpellInfo;
 import dmangos.world.combat.unit : UnitKind, UnitRef;
 
@@ -68,9 +68,9 @@ private enum SpellEffect[] notDoneByAny = [SpellEffect.portalTeleport, SpellEffe
  * a buff) never missed; the caster's hit (`MOD_SPELL_HIT_CHANCE`, its modifiers) and the target's resistance as the
  * caster's spells meet it count.
  */
-imported!"dmangos.world.spells.spellcast".SpellMissInfo rollHit(ref Caster caster, const(SpellInfo)* spell, UnitRef target)
+imported!"dmangos.world.spells.casting".SpellMissInfo rollHit(ref Caster caster, const(SpellInfo)* spell, UnitRef target)
 {
-    import dmangos.world.spells.spellcast : rollSpellHit, SpellMissInfo;
+    import dmangos.world.spells.casting : rollSpellHit, SpellMissInfo;
 
     if (!target || !target.alive || !caster.hostileTo(target))
         return SpellMissInfo.none;
@@ -108,7 +108,7 @@ private enum SpellEffect[] notDoneByPlayers = [SpellEffect.summonDemon, SpellEff
 /// Whether a cast of `kind` does `effect` (the NPC sweep names what is not done by this).
 bool doneBy(UnitKind kind, const ref SpellInfo spell, size_t i) pure nothrow @nogc @safe
 {
-    import dmangos.world.spells.spellselection : namedGameObjectShape;
+    import dmangos.world.spells.scripttargets : namedGameObjectShape;
 
     const effect = spell.effect[i];
     if (effect == SpellEffect.activateObject)
@@ -186,8 +186,8 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
     {
     case SpellEffect.schoolDamage: // SPELL_EFFECT_SCHOOL_DAMAGE
     {
-        import dmangos.world.spells.spelldamage : mayHurt, spellDamage, SpellBounce, SpellDamage;
-        import dmangos.world.spells.spellmods : SpellModOp;
+        import dmangos.world.spells.damage : mayHurt, spellDamage, SpellBounce, SpellDamage;
+        import dmangos.world.spells.modifiers : SpellModOp;
 
         auto victim = map.unit(target);
         if (!victim)
@@ -232,7 +232,7 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
         if (p !is null)
         {
             import dmangos.world.creatures.creature : TempSpawnType;
-            import dmangos.world.spells.spellcast : duration, TargetFlags;
+            import dmangos.world.spells.casting : duration, TargetFlags;
 
             const entry = cast(uint) spell.miscValue[i];
             if (!entry)
@@ -262,7 +262,7 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
     case SpellEffect.transDoor: // SPELL_EFFECT_TRANS_DOOR: an object the spell puts down (a fishing bobber, a ritual's portal)
         if (p is null) // a creature's: the object by it
         {
-            import dmangos.world.spells.spellsummons : summonWildObject;
+            import dmangos.world.spells.spawning : summonWildObject;
 
             if (c.once(i))
                 summonWildObject(caster, spell, i, c.targets);
@@ -353,7 +353,7 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
         break;
     case SpellEffect.dispel: // SPELL_EFFECT_DISPEL
     {
-        import dmangos.world.spells.spellauras : dispel;
+        import dmangos.world.spells.auraapplication : dispel;
 
         dispel(caster, spell, i, target == 0 || target == caster.guid ? caster.unit : map.unit(target), value);
         break;
@@ -384,7 +384,7 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
         break;
     case SpellEffect.interruptCast: // SPELL_EFFECT_INTERRUPT_CAST: the target's cast ends, and its school is locked out for the interrupt's time
     {
-        import dmangos.world.spells.spellcast : duration;
+        import dmangos.world.spells.casting : duration;
 
         const lockMs = duration(*spell, context.clientData, caster.level);
         if (p !is null)
@@ -413,8 +413,8 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
         break;
     case SpellEffect.heal: // SPELL_EFFECT_HEAL
     {
-        import dmangos.world.spells.spelldamage : spellHeal, SpellBounce, SpellHeal;
-        import dmangos.world.spells.spellmods : SpellModOp;
+        import dmangos.world.spells.damage : spellHeal, SpellBounce, SpellHeal;
+        import dmangos.world.spells.modifiers : SpellModOp;
 
         auto recipient = map.unit(target);
         const healed = spellHeal(caster, spell, recipient, caster.spellMod(SpellModOp.damage, spell, value),
@@ -439,7 +439,7 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
         break;
     case SpellEffect.energize: // SPELL_EFFECT_ENERGIZE
     {
-        import dmangos.world.spells.spelldamage : energize;
+        import dmangos.world.spells.damage : energize;
 
         energize(caster, spell, i, map.unit(target), value);
         break;
@@ -460,7 +460,7 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
     {
         import std.math : cos, sin, PI;
         import dmangos.world.core.defines : UnitFlags;
-        import dmangos.world.spells.spellcast : radius;
+        import dmangos.world.spells.casting : radius;
         import dmangos.world.core.terrain : invalidHeight;
         import dmangos.world.objects.updatefields : UNIT_FIELD_FLAGS;
 
@@ -583,8 +583,8 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
         break;
     case SpellEffect.attackMe: // SPELL_EFFECT_ATTACK_ME: Growl, Taunt
     {
-        import dmangos.world.spells.spelldamage : logExecute;
-        import dmangos.world.spells.spellcast : executeTarget;
+        import dmangos.world.spells.damage : logExecute;
+        import dmangos.world.spells.casting : executeTarget;
         auto victim = map.creatureAt(target);
         if (victim !is null && victim.alive && !victim.petOwner && victim.ai !is null
             && victim.ai.currentVictim != caster.guid)
@@ -612,8 +612,8 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
         else if (target == caster.guid)
         {
             import dmangos.scripting.api : Location;
-            import dmangos.world.spells.spellcast : radius;
-            import dmangos.world.spells.spellmoves : blinkEnd;
+            import dmangos.world.spells.casting : radius;
+            import dmangos.world.spells.landing : blinkEnd;
 
             const from = caster.position;
             const end = blinkEnd(map, from, radius(*spell, i, context.clientData));
@@ -626,28 +626,28 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
         break;
     case SpellEffect.powerBurn: // SPELL_EFFECT_POWER_BURN: Mana Burn
     {
-        import dmangos.world.spells.spelldamage : powerBurn;
+        import dmangos.world.spells.damage : powerBurn;
 
         powerBurn(caster, spell, i, map.unit(target), value);
         break;
     }
     case SpellEffect.powerDrain: // SPELL_EFFECT_POWER_DRAIN: Dark Pact, Drain Mana's kind at once
     {
-        import dmangos.world.spells.spelldamage : powerDrain;
+        import dmangos.world.spells.damage : powerDrain;
 
         powerDrain(caster, spell, i, map.unit(target), value);
         break;
     }
     case SpellEffect.healthLeech: // SPELL_EFFECT_HEALTH_LEECH: Death Coil
     {
-        import dmangos.world.spells.spelldamage : healthLeech;
+        import dmangos.world.spells.damage : healthLeech;
 
         healthLeech(caster, spell, i, map.unit(target), value);
         break;
     }
     case SpellEffect.healMaxHealth: // SPELL_EFFECT_HEAL_MAX_HEALTH: Lay on Hands
     {
-        import dmangos.world.spells.spelldamage : healMaxHealth;
+        import dmangos.world.spells.damage : healMaxHealth;
 
         healMaxHealth(caster, spell, map.unit(target));
         break;
@@ -657,8 +657,8 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
         // `EffectAddExtraAttacks`); the combat log's "gains 1 extra attack"
         if (target == caster.guid && caster.alive && value > 0)
         {
-            import dmangos.world.spells.spelldamage : logExecute;
-            import dmangos.world.spells.spellcast : executeTarget;
+            import dmangos.world.spells.damage : logExecute;
+            import dmangos.world.spells.casting : executeTarget;
 
             ubyte* owed = p !is null ? &p.extraAttacks : &ai.extraAttacks;
             *owed = cast(ubyte)(*owed + value > 5 ? 5 : *owed + value);
@@ -678,7 +678,7 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
         break;
     case SpellEffect.dispelMechanic: // SPELL_EFFECT_DISPEL_MECHANIC: Escape Artist
     {
-        import dmangos.world.spells.spellauras : dispelMechanic;
+        import dmangos.world.spells.auraapplication : dispelMechanic;
 
         dispelMechanic(caster, spell, i, target == caster.guid ? caster.unit : map.unit(target), value);
         break;
@@ -690,7 +690,7 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
             SpellEffect.summonObjectSlot4: // SPELL_EFFECT_SUMMON_OBJECT_SLOT1 .. 4: the hunters' traps
         if (p is null)
         {
-            import dmangos.world.spells.spellsummons : summonCreatureTrap;
+            import dmangos.world.spells.spawning : summonCreatureTrap;
 
             if (c.once(i))
                 summonCreatureTrap(caster, spell, i, c.targets);
@@ -719,7 +719,7 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
             break;
         if (effect == SpellEffect.summonObjectWild)
         {
-            import dmangos.world.spells.spellsummons : summonWildObject;
+            import dmangos.world.spells.spawning : summonWildObject;
 
             summonWildObject(caster, spell, i, c.targets);
         }

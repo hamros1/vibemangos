@@ -20,7 +20,7 @@ import dmangos.bytes : ByteReader, ByteWriter;
 import dmangos.protocol.chat : chatPacket;
 import dmangos.protocol.packet : Packet;
 import dmangos.world.instances.bgqueue;
-import dmangos.world.character.characterdb : NameInfo;
+import dmangos.world.character.store : NameInfo;
 import dmangos.world.data.database : BattlegroundReward, PvpStatsBattleground, PvpStatsPlayer;
 import dmangos.world.core.context : WorldContext;
 import dmangos.world.objects.gameobject : GameObject;
@@ -2304,7 +2304,7 @@ mixin template BattlegroundHandlers()
      */
     package(dmangos.world) void leaveBattleground(bool teleport)
     {
-        import dmangos.world.spells.spellcast : SpellTargets, TargetFlags;
+        import dmangos.world.spells.casting : SpellTargets, TargetFlags;
 
         if (battleground_.instance == 0)
             return;
@@ -2601,7 +2601,7 @@ mixin template BattlegroundHandlers()
         import dmangos.world.core.defines : nullBag, nullSlot, inventorySlotBag0;
         import dmangos.world.character.inventory : Inventory, Item, ItemChange, ItemPosCount, ItemState, itemDynFlagBound;
         import dmangos.world.character.reputation : Reputation;
-        import dmangos.world.spells.spellids : SpellEffect;
+        import dmangos.world.spells.ids : SpellEffect;
 
         BattlegroundPayment payment;
         payment.quests = quests;
@@ -2745,7 +2745,7 @@ mixin template BattlegroundHandlers()
     /// Casts `spell` on the player itself, triggered, if the spell exists.
     package(dmangos.world) void battlegroundCastHere(uint spell)
     {
-        import dmangos.world.spells.spellcast : SpellTargets, TargetFlags;
+        import dmangos.world.spells.casting : SpellTargets, TargetFlags;
 
         if (spell)
             if (const info = env.worldData.spells.spell(spell))
@@ -3553,7 +3553,7 @@ unittest
 {
     import core.time : seconds;
     import dmangos.cluster.ownership : IdPool;
-    import dmangos.world.character.characterdb : DeleteOptions;
+    import dmangos.world.character.store : DeleteOptions;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.spells : SpellEffect, SpellInfo;
     import dmangos.world.tests.testclient;

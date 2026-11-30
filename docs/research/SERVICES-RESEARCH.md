@@ -120,7 +120,7 @@ What its source shows about how this works:
   (`cluster/protocol.d`, protocol 27; the whole cluster speaks one version). A link is a FIFO in
   each direction.
 * **Cross-node features** are reached through about 20 hooks on `WorldContext`, wired by hand in
-  `world/main.d` to `world/cluster/clusterbridge.d`:
+  `world/main.d` to `world/cluster/bridge.d`:
   * `forwardChannel`, `forwardGroup`;
   * `whisperRemote`, `deliverRemote`;
   * `reserveStock`, `killShareElsewhere`;

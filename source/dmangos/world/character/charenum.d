@@ -1,7 +1,7 @@
 /**
  * Turning `characters` rows into character screen entries (`SMSG_CHAR_ENUM`).
  */
-module dmangos.world.character.characters;
+module dmangos.world.character.charenum;
 
 import std.typecons : Nullable, nullable;
 

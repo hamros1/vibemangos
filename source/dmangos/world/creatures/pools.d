@@ -1,5 +1,5 @@
 /// Durable choices for world creature pools that can have one placement active at a time.
-module dmangos.world.creatures.creaturepools;
+module dmangos.world.creatures.pools;
 
 import std.random : Random;
 import dmangos.log : warning;

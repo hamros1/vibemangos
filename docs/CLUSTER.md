@@ -9,7 +9,7 @@ A world server without a `cluster` object in its configuration is **standalone**
 runs, and every rule below collapses into ordinary function calls inside one process.
 
 The code is `source/dmangos/cluster/` (membership, links, the message protocol, regions, ownership,
-the session directory, services) and, on the world server's side, `world/cluster/clusterbridge.d`
+the session directory, services) and, on the world server's side, `world/cluster/bridge.d`
 (replication and player relay), `world/cluster/replication.d`, `world/cluster/migration.d`, `world/cluster/fencing.d`, and
 the cluster wiring in `world/main.d` and `world/core/context.d`.
 

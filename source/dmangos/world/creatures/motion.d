@@ -20,7 +20,7 @@
  */
 module dmangos.world.creatures.motion;
 
-import dmangos.world.spells.spellids;
+import dmangos.world.spells.ids;
 
 import std.math : cos, isNaN, PI, sin;
 
@@ -45,7 +45,7 @@ enum MotionType : uint
     linearWaypoint = 4,
     point = 8,
     distract = 11, /// standing, distracted (Distract)
-    follow = 14,  /// after a linked leader (`dmangos.world.creatures.creaturelinking`)
+    follow = 14,  /// after a linked leader (`dmangos.world.creatures.linking`)
 }
 
 enum WaypointGait : ubyte

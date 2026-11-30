@@ -623,7 +623,7 @@ final class Scene
      */
     ubyte useItemOn(uint entry, GameObject go)
     {
-        import dmangos.world.spells.spellcast : SpellTargets, TargetFlags;
+        import dmangos.world.spells.casting : SpellTargets, TargetFlags;
 
         heroes[0].session.inWorld.storeLoot(entry, 1, 0, false);
         listen();
@@ -633,7 +633,7 @@ final class Scene
     }
 
     /// Uses a carried item through the world client's item-use packet.
-    ubyte useCarriedItem(uint entry, const imported!"dmangos.world.spells.spellcast".SpellTargets targets)
+    ubyte useCarriedItem(uint entry, const imported!"dmangos.world.spells.casting".SpellTargets targets)
     {
         import dmangos.bytes : ByteWriter;
         import dmangos.world.character.inventory : Item, isInventoryPos;

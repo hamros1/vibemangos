@@ -1,5 +1,5 @@
 /// Shared selections and respawn deadlines for outdoor game-object pools.
-module dmangos.world.objects.gameobjectpools;
+module dmangos.world.objects.pools;
 
 import std.algorithm.searching : all, any;
 import std.random : Random;

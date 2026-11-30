@@ -73,7 +73,7 @@ mixin template PhysicalClassRules()
     package(dmangos.world) void physicalClassAuraValues(const(SpellInfo)* spell, ref int[3] values)
     {
         import dmangos.world.spells.classspells : ofFamily;
-        import dmangos.world.spells.spellmods : SpellModOp;
+        import dmangos.world.spells.modifiers : SpellModOp;
 
         enum ulong cheetahAndPack = 0x200000;
         if (ofFamily(spell, SpellFamily.hunter, cheetahAndPack)
@@ -107,7 +107,7 @@ mixin template PhysicalClassRules()
     package(dmangos.world) void hunterHealTick(Aura heal, UnitRef target)
     {
         import std.random : uniform01;
-        import dmangos.world.spells.spellmods : affects;
+        import dmangos.world.spells.modifiers : affects;
 
         enum uint cleansing = 24406;
         if (!target || !target.alive || player.data.classId != PlayerClass.hunter)

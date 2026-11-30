@@ -21,7 +21,7 @@ import dmangos.world.character.inventory : ItemState;
 import dmangos.world.session.opcodes : ChatType, Language, Opcode;
 import dmangos.world.character.player : DeathState;
 import dmangos.protocol.chat : chatPacket, monsterChatPacket;
-import dmangos.world.spells.spellcast : SpellTargets, TargetFlags;
+import dmangos.world.spells.casting : SpellTargets, TargetFlags;
 import dmangos.world.spells : SpellInfo;
 import dmangos.world.objects.updatefields;
 
@@ -803,7 +803,7 @@ bool handleCastSpellCommand(Character gm, Rest args = Rest.init)
 /// layout).
 bool handleCastSpellPreviewCommand(Character gm, Rest args = Rest.init)
 {
-    import dmangos.world.spells.spellcast : SpellMissInfo, TargetResult;
+    import dmangos.world.spells.casting : SpellMissInfo, TargetResult;
     import dmangos.protocol.spell : spellGoPacket, spellStartPacket;
 
     auto target = gm.castTarget();
@@ -989,7 +989,7 @@ unittest
     import dmangos.world.session.packets : ClientGuid;
     import dmangos.world.character.player : DeathState, Player;
     import dmangos.world.spells.spellhandlers : testSpell;
-    import dmangos.world.spells.spellids : DamageClass;
+    import dmangos.world.spells.ids : DamageClass;
     import dmangos.world.tests.testclient;
     import dmangos.world.tests.testdata;
     import dmangos.world.objects.updatefields;
@@ -1268,7 +1268,7 @@ unittest
 {
     import std.algorithm.searching : canFind;
     import dmangos.auth.accounts : AccountLevel;
-    import dmangos.world.creatures.creatureai : ReactState;
+    import dmangos.world.creatures.ai : ReactState;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.session.opcodes : Opcode;
     import dmangos.world.objects : HighGuid, makeGuid;

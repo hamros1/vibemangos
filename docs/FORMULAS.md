@@ -21,7 +21,7 @@ of every effect. Classic Era was built from the 1.12 game data, and its values a
 
 `tools/fetch-coefficients.py DATA_DIR` takes them from the public export of that table (wago.tools, one pinned build)
 into `DATA_DIR/coefficients.csv`, beside `dbc/`. It is Blizzard's data, so it is not committed. The server
-(`ClientData.spellCoefficients`, `bonusCoefficient` in world/spells/spellcast.d) uses an effect's coefficient only where
+(`ClientData.spellCoefficients`, `bonusCoefficient` in world/spells/casting.d) uses an effect's coefficient only where
 Classic Era has the effect as 1.12 has it (same effect and aura type).
 
 **Fallback, without the file or for a rebuilt effect:** the 1.12 rules as Blizzard described them (cast time over 3.5,
@@ -350,7 +350,7 @@ linear 5%-to-100% catch chance between the minimum and 95 above it (only its end
 
 ## Aggro radius
 
-**What:** how near a player may come before a hostile creature attacks (creatureai.d `aggroRadius`).
+**What:** how near a player may come before a hostile creature attacks (creatures/ai.d `aggroRadius`).
 
 **Source: Warcraft Wiki "Aggro radius"** (oldid 1536962): "roughly 20 yards" at the same level, varying "at a rate of
 roughly 1 yard/level", a minimum of "combat range (5 yards)", and "capped at a maximum of 45 yards, that is, when the
@@ -365,7 +365,7 @@ reached 55. **Not changed:** the database's 18 yards at the same level against t
 
 ## Leash
 
-**What:** how long a creature chases a victim it cannot hit before it gives up and evades (creatureai.d
+**What:** how long a creature chases a victim it cannot hit before it gives up and evades (creatures/ai.d
 `pursuitTime`, `updateCombatManager`).
 
 **Sources:** measured on Classic Era (Warcraft Tavern, "Leash Behavior & Kiting Mobs"): about 11 s for creatures of
@@ -560,7 +560,7 @@ checked against Classic Era play where it is documented:
   21; the 8/3 matches the 2.66 yards of leeway measured on the Classic beta (issue 21). Players' combat reach is
   1.5 yards, so two players meet the 5-yard floor.
 - **Spells, abilities and ranged attacks:** a range is measured between the units' edges, so both combat reaches add
-  to the maximum **and to the minimum** (`spelldamage.d:spellRangeResult`). Celestalon's ranged formula adds both
+  to the maximum **and to the minimum** (`spells/damage.d:spellRangeResult`). Celestalon's ranged formula adds both
   reaches to the attack's range; the minimum is measured: Classic beta tests (Beannaa's video, a karmond clip, issue
   21) found a hunter's dead zone of 5 to 11 yards between players of the ordinary races, 8 + 1.5 + 1.5, and a
   Blizzard post (Aggrend, "Hunter Beta Issues Update", July 2019) said the dead zone matched 1.12. A melee ability (a
@@ -619,7 +619,7 @@ whole threat, Battle Shout 6 rank 1's 60, Disarm none; Heroic Strike 9 175, Shie
 
 **What:** a hostile spell's chance to be resisted whole, and the share of a direct-damage spell resisted
 (combat.d `effectiveResistPercent`, `resistDistribution`, `fullResistChance`, `rollPartialResist`,
-`partiallyResisted`; spellcast.d `spellMissChance`, `isBinarySpell`).
+`partiallyResisted`; spells/casting.d `spellMissChance`, `isBinarySpell`).
 
 **Source: Blizzard's own page** (worldofwarcraft.com/info/basics/resistances.html, the 2006-07-21 copy in the Internet
 Archive): "When hit by a spell, you have two chances to resist the spell. The first chance is based on your level ...
@@ -742,7 +742,7 @@ triggered stuns and roots into groups of their own.
 
 ## Pets
 
-**What:** what a pet has of its own and of its owner (world/creatures/petauras.d, pet.d, creatureprocs.d; each talent tested in
+**What:** what a pet has of its own and of its owner (world/creatures/petauras.d, pet.d, creatures/procs.d; each talent tested in
 world/tests/realclass_pets.d). **Source: the 1.12.1 client's data and the tooltips** (docs/spells/warlock.md, hunter.md),
 except where said.
 
