@@ -429,7 +429,7 @@ final class WorldSession : NetSession, ReusesOutput, BoundedOutput, Kickable
     /// Prepares the replacement world. Gameplay resumes with the existing client's worldport acknowledgement.
     package(dmangos.world) bool beginGatewayRecovery(uint guid, uint clientBuild)
     {
-        if (!guid || context.cluster.ownsCell is null)
+        if (!guid || !context.cluster.sharesCells)
             return false;
         build = clientBuild;
         gatewayCharacter = guid;
@@ -490,7 +490,7 @@ final class WorldSession : NetSession, ReusesOutput, BoundedOutput, Kickable
     {
         import dmangos.world.core.grid : cellKeyAt;
 
-        return env.canWrite() && context.cluster.ownsCell !is null
+        return env.canWrite() && context.cluster.sharesCells
             && context.cluster.ownsCell(saved.map, cellKeyAt(saved.position.x, saved.position.y))
             && context.onlinePlayer(ids.playerGuid(saved.guid)) is null
             && context.battlegrounds.mapReady(saved.map);

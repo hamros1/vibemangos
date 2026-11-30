@@ -251,7 +251,7 @@ final class ObjectRespawns
             const index = guid in world.gameObjectSpawnIndex;
             const spawn = index is null ? null : &env.worldData.gameObjectSpawns[*index];
             gameObjectRespawnAt.remove(guid);
-            if (world.cluster.ownsCell !is null && (spawn is null || !world.cluster.ownsCell(spawn.map, cellKeyAt(spawn.x, spawn.y))))
+            if (world.cluster.sharesCells && (spawn is null || !world.cluster.ownsCell(spawn.map, cellKeyAt(spawn.x, spawn.y))))
                 continue;
             env.worldDatabase.saveGameObjectRespawn(guid, 0);
             if (spawn is null)
@@ -288,7 +288,7 @@ final class ObjectRespawns
                     {
                         const home = cellKeyAt(spawn.x, spawn.y);
                         auto where = world.existingMap(spawn.map);
-                        if (where !is null && where.cellLoaded(home) && (world.cluster.ownsCell is null || world.cluster.ownsCell(spawn.map, home))
+                        if (where !is null && where.cellLoaded(home) && world.cluster.ownsCell(spawn.map, home)
                             && where.gameObjectAt(makeGuid(HighGuid.gameObject, spawn.entry, spawn.guid)) is null)
                             if (auto object = world.spawnWorldGameObject(*spawn))
                                 where.addObject(object);
@@ -303,7 +303,7 @@ final class ObjectRespawns
                 if (spawn is null)
                     continue;
                 const home = cellKeyAt(spawn.x, spawn.y);
-                if (world.cluster.ownsCell !is null && !world.cluster.ownsCell(spawn.map, home))
+                if (!world.cluster.ownsCell(spawn.map, home))
                     continue;
                 const next = world.gameObjectSpawnOf(gameObjectPools.roll(pool, slot.spawn, state, world.spawnRandom));
                 if (next is null)

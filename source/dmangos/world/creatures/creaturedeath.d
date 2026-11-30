@@ -359,7 +359,7 @@ final class DeadCreatures
             const index = guid in world.spawnIndex;
             const spawn = index is null ? null : &env.worldData.creatureSpawns[*index];
             const home = spawn is null ? ulong.max : cellKeyAt(spawn.x, spawn.y);
-            if (world.cluster.ownsCell !is null && (spawn is null || !world.cluster.ownsCell(spawn.map, home)))
+            if (world.cluster.sharesCells && (spawn is null || !world.cluster.ownsCell(spawn.map, home)))
             {
                 world.deadCreatures.respawnAt.remove(guid);
                 continue;
@@ -439,7 +439,7 @@ final class DeadCreatures
             if (spawn is null)
                 continue;
             const home = cellKeyAt(spawn.x, spawn.y);
-            if (world.cluster.ownsCell !is null && !world.cluster.ownsCell(spawn.map, home))
+            if (!world.cluster.ownsCell(spawn.map, home))
                 continue;
             auto there = world.existingMap(spawn.map);
             if (there !is null && there.creatureAt(world.loans.loanGuid(spawn)) !is null)

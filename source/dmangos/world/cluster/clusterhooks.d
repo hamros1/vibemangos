@@ -33,10 +33,30 @@ final class ClusterHooks
     void delegate(ushort node, ulong guid, ushort opcode, const(ubyte)[] body_) deliverRemote;
 
     /**
-     * In a cluster, whether this node owns a cell of a map (docs/CLUSTER.md); null when
-     * standalone, where every cell is this server's.
+     * Whether this node owns a cell of a map (docs/CLUSTER.md): in a cluster, as the regions say; alone, every cell
+     * is this server's. One path for both: no caller asks which it is to know whether a cell is its own.
      */
-    bool delegate(uint map, ulong cell) ownsCell;
+    bool ownsCell(uint map, ulong cell)
+    {
+        return cellOwner is null || cellOwner(map, cell);
+    }
+
+    /// ditto: the cluster's answer (main.d sets it from the regions; a test, from what it stages).
+    void ownsCell(bool delegate(uint map, ulong cell) owner)
+    {
+        cellOwner = owner;
+    }
+
+    /**
+     * Whether the map's cells are shared out with other nodes (the node runs in a cluster): what the cluster alone
+     * does (recovering another node's cells, retrying what a lost owner left) asks this, not `ownsCell`.
+     */
+    @property bool sharesCells() const
+    {
+        return cellOwner !is null;
+    }
+
+    private bool delegate(uint map, ulong cell) cellOwner;
 
     /**
      * In a cluster, where sessions are claimed when they start and released when they end (their
