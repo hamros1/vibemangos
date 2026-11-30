@@ -25,7 +25,7 @@ import core.time : Duration, MonoTime, hnsecs, msecs, seconds;
 import dmangos.bytes : ByteWriter;
 import dmangos.cluster.services : Call, Service, ServiceKind;
 import dmangos.world.opcodes : Opcode;
-import dmangos.world.servicecheckpoint : RealmServiceCheckpoint;
+import dmangos.world.cluster.servicecheckpoint : RealmServiceCheckpoint;
 
 /// A battleground type: the index of `BattlemasterList.dbc` and of `battleground_template`.
 enum BattlegroundType : ubyte
@@ -1441,7 +1441,7 @@ unittest
 // A worker loss removes disconnected players and refills the copy, even across realm-scoped node IDs.
 unittest
 {
-    import dmangos.world.battlegroup : realmPlayerGuid;
+    import dmangos.world.cluster.battlegroup : realmPlayerGuid;
 
     auto now = MonoTime.currTime;
     Sent[] sent;

@@ -185,7 +185,7 @@ unittest
     import dmangos.world.movement : MovementFlags, MovementInfo, Position;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.opcodes : Opcode;
-    import dmangos.world.replication : encodeState;
+    import dmangos.world.cluster.replication : encodeState;
     import dmangos.world.testclient;
 
     auto db = newDatabase();

@@ -10,7 +10,7 @@ import core.time : MonoTime;
 import dmangos.world.creature : Creature;
 import dmangos.world.gameobject : GameObject, GameObjectSpawn;
 import dmangos.world.movement : Position;
-import dmangos.world.migration : Migrant, MigrantKind;
+import dmangos.world.cluster.migration : Migrant, MigrantKind;
 import dmangos.world.grid : cellKeyAt;
 import dmangos.world.objects : HighGuid, makeGuid, temporaryCounterStart;
 import dmangos.world.bgqueue : battlegroundOfMap;
@@ -382,7 +382,7 @@ final class Dungeons
         import dmangos.bytes : ByteWriter;
         import dmangos.log : info;
         import dmangos.world.battlegroundstate : BattlegroundState;
-        import dmangos.world.migration : encodeBundle;
+        import dmangos.world.cluster.migration : encodeBundle;
         import std.algorithm.searching : canFind;
 
         ByteWriter w;
@@ -441,7 +441,7 @@ final class Dungeons
     package const(ubyte)[] snapshotBattleground(imported!"dmangos.world.battleground".Battleground copy)
     {
         import dmangos.world.battlegroundstate : BattlegroundState;
-        import dmangos.world.migration : encodeBundle;
+        import dmangos.world.cluster.migration : encodeBundle;
 
         auto m = world.existingMap(copy.mapId, copy.instance);
         const bundle = m is null ? encodeBundle(null, null) : m.snapshotObjects((MapObject object) {

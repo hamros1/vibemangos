@@ -1,11 +1,11 @@
 /// A common lease chooses one combined battleground host for independently elected realms.
-module dmangos.world.battlegrouplease;
+module dmangos.world.cluster.battlegrouplease;
 
 import core.time : MonoTime, seconds;
 import dmangos.cluster.services : ServiceKind, serviceMap;
 import dmangos.mysql : MySqlConnection;
 
-package immutable uint[] battlegroupMaps = [30u, 489u, 529u, serviceMap(ServiceKind.battlegroundQueue)];
+package(dmangos.world) immutable uint[] battlegroupMaps = [30u, 489u, 529u, serviceMap(ServiceKind.battlegroundQueue)];
 
 /// MySQL time serializes different hosts. The worker stops using a grant well before it can be acquired again.
 final class BattlegroupHostLease

@@ -303,7 +303,7 @@ package void remoteManaLeechTick(imported!"dmangos.world.mapworld".MapWorld cont
     import dmangos.world.character : Character;
     import dmangos.world.defines : Power;
     import dmangos.world.opcodes : Opcode;
-    import dmangos.world.replication : Replica;
+    import dmangos.world.cluster.replication : Replica;
     import dmangos.world.spelldamage : changeUnitPower, unitPower;
     import dmangos.world.updatefields : UNIT_FIELD_HEALTH;
 
@@ -345,7 +345,7 @@ package void remoteManaLeechTick(imported!"dmangos.world.mapworld".MapWorld cont
 package bool channelAuraActive(UnitRef victim, Aura aura, bool allowFinalTick = false)
 {
     import dmangos.world.objects : UpdateValues;
-    import dmangos.world.replication : Replica;
+    import dmangos.world.cluster.replication : Replica;
     import dmangos.world.updatefields : TypeId, UNIT_CHANNEL_SPELL, UNIT_FIELD_CHANNEL_OBJECT, UNIT_FIELD_HEALTH;
     import dmangos.world.unit : UnitKind;
 

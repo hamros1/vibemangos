@@ -804,7 +804,7 @@ final class Groups
     /// The groups loaded at start-up: one whose leader is gone is disbanded, members who are gone are removed.
     void load(GroupRecord[] records)
     {
-        import dmangos.world.battlegroup : realmPlayerGuid;
+        import dmangos.world.cluster.battlegroup : realmPlayerGuid;
 
         foreach (ref r; records)
         {

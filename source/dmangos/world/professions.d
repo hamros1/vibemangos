@@ -85,7 +85,7 @@ unittest
     import dmangos.world.gameobject : GameObjectSpawn, GameObjectTemplate, GameObjectType;
     import dmangos.world.grid : cellKeyAt;
     import dmangos.world.movement : Position;
-    import dmangos.world.replication : encodeState;
+    import dmangos.world.cluster.replication : encodeState;
     import dmangos.world.spellcast : SpellCastResult;
     import dmangos.world.spells : SpellInfo;
     import dmangos.world.testclient;
@@ -153,7 +153,7 @@ final class Professions
     /// The spell's focus near (see the module documentation), or `SPELL_FAILED_REQUIRES_SPELL_FOCUS`.
     package SpellCastResult checkSpellFocus(const(SpellInfo)* spell)
     {
-        import dmangos.world.replication : Replica;
+        import dmangos.world.cluster.replication : Replica;
 
         const focus = spell.casting.requiresSpellFocus;
         if (!focus || spell.isPassive)

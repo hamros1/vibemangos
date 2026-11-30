@@ -41,8 +41,8 @@ import dmangos.world.gameobjectpools : GameObjectPools;
 import dmangos.world.auctionhouse;
 import dmangos.world.data.database : MailRecord;
 import dmangos.world.movement : Position;
-import dmangos.world.migration : Migrant, MigrantKind, encodeBundle;
-import dmangos.world.replication : Replica, Replicator;
+import dmangos.world.cluster.migration : Migrant, MigrantKind, encodeBundle;
+import dmangos.world.cluster.replication : Replica, Replicator;
 import dmangos.world.channel : ChannelSettings;
 import dmangos.world.grid : cellKeyAt;
 import dmangos.world.channelservice : channelCommand, ChannelCall, ChannelOp, ChannelService, ChannelsHost;
@@ -210,11 +210,11 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
     IdSource, ScriptWorld, MapWorld, CreatureLore
 {
     /// How this node reaches the others of its cluster: each hook null when it runs alone (set by world/main.d;
-    /// `dmangos.world.clusterhooks`).
-    private imported!"dmangos.world.clusterhooks".ClusterHooks cluster_;
+    /// `dmangos.world.cluster.clusterhooks`).
+    private imported!"dmangos.world.cluster.clusterhooks".ClusterHooks cluster_;
     /// ditto: its getter (a role, `MapWorld`, names it)
-    @property imported!"dmangos.world.clusterhooks".ClusterHooks cluster() { return cluster_; }
-    @property const(imported!"dmangos.world.clusterhooks".ClusterHooks) cluster() const { return cluster_; } /// ditto
+    @property imported!"dmangos.world.cluster.clusterhooks".ClusterHooks cluster() { return cluster_; }
+    @property const(imported!"dmangos.world.cluster.clusterhooks".ClusterHooks) cluster() const { return cluster_; } /// ditto
 
     // `WorldEnvironment`: what a part runs on (its accessors read the fields below as they are now).
     WorldData worldData() { return data; }
@@ -255,22 +255,22 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
     @property RemoteSpells remoteSpells() { return remoteSpells_; }
     @property const(RemoteSpells) remoteSpells() const { return remoteSpells_; } /// ditto
 
-    import dmangos.world.migration : MigrantKeeper;
+    import dmangos.world.cluster.migration : MigrantKeeper;
 
-    /// See `dmangos.world.migration`.
+    /// See `dmangos.world.cluster.migration`.
     MigrantKeeper migrants;
 
-    import dmangos.world.creatureloans : CreatureLoans;
+    import dmangos.world.cluster.creatureloans : CreatureLoans;
 
-    /// See `dmangos.world.creatureloans`.
+    /// See `dmangos.world.cluster.creatureloans`.
     private CreatureLoans loans_;
     /// ditto: its getter (a role, `MapWorld`, names it)
     @property CreatureLoans loans() { return loans_; }
     @property const(CreatureLoans) loans() const { return loans_; } /// ditto
 
-    import dmangos.world.regionrecovery : RegionRecoverer;
+    import dmangos.world.cluster.regionrecovery : RegionRecoverer;
 
-    /// See `dmangos.world.regionrecovery`.
+    /// See `dmangos.world.cluster.regionrecovery`.
     RegionRecoverer recovery;
 
     import dmangos.world.creaturedeath : DeadCreatures;
@@ -756,7 +756,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
         LoginDatabase accounts = null, Battlegroup sharedBattles = null)
     in (database !is null && data !is null && client !is null)
     {
-        cluster_ = new imported!"dmangos.world.clusterhooks".ClusterHooks;
+        cluster_ = new imported!"dmangos.world.cluster.clusterhooks".ClusterHooks;
         tickets = new imported!"dmangos.world.gm.ticketdesk".TicketDesk;
         objectRespawns_ = new ObjectRespawns(this);
         objectScripts_ = new ObjectScripts(this);
@@ -812,7 +812,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
         this.next = database.highestGuids();
         this.groups_ = new Groups(database, this, next.group, config.battlegroup.length ? config.realmId : 0);
         groupService = new GroupService(this, this, this, groups,
-            (ServiceKind kind) => imported!"dmangos.world.servicecheckpoint".RealmServiceCheckpoint(this, kind));
+            (ServiceKind kind) => imported!"dmangos.world.cluster.servicecheckpoint".RealmServiceCheckpoint(this, kind));
         deadCreatures.respawnAt = database.loadCreatureRespawns();
         creaturePools = new CreaturePools(() => this.database, config.realmId, data, deadCreatures.respawnAt);
         objectRespawns.gameObjectRespawnAt = database.loadGameObjectRespawns();
@@ -862,7 +862,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
 
     /// The battleground copies this node runs.
     Battlegrounds battlegrounds;
-    import dmangos.world.battlegroup : Battlegroup, battlegroupInstance, realmPlayerGuid;
+    import dmangos.world.cluster.battlegroup : Battlegroup, battlegroupInstance, realmPlayerGuid;
     Battlegroup battlegroup;
     string realmDisplayName;
 
@@ -1779,7 +1779,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
     Npc npcFor(MapObject object)
     {
         import dmangos.world.creature : NpcStandIn;
-        import dmangos.world.replication : Replica;
+        import dmangos.world.cluster.replication : Replica;
         import dmangos.world.updatefields : OBJECT_FIELD_ENTRY, TypeId;
 
         if (auto creature = cast(Creature) object)
@@ -2588,7 +2588,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
     ActionResult signalCreature(Map world, EntityRef from, EntityRef to, uint id, int value)
     {
         import dmangos.script.api : ActionResult;
-        import dmangos.world.replication : Replica;
+        import dmangos.world.cluster.replication : Replica;
 
         auto map = world;
         if (map is null)
@@ -2687,7 +2687,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
     void scriptSignalArrived(const ref ScriptSignal m)
     {
         import dmangos.script.api : EntityRef;
-        import dmangos.world.replication : Replica;
+        import dmangos.world.cluster.replication : Replica;
 
         if (m.sequence <= signalsSeen.get(m.origin, 0))
             return;
@@ -3628,7 +3628,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
     /// Whether this server may write to the databases (false on a cluster node whose lease lapsed).
     bool canWrite()
     {
-        import dmangos.world.fencing : FencedBase;
+        import dmangos.world.cluster.fencing : FencedBase;
 
         if (auto fenced = cast(FencedBase) database)
             return fenced.writesAllowedNow;
@@ -3726,7 +3726,7 @@ unittest
 unittest
 {
     import dmangos.world.creature : CreatureParts, CreatureTemplate;
-    import dmangos.world.replication : encodeState, Replica;
+    import dmangos.world.cluster.replication : encodeState, Replica;
     import dmangos.world.testclient : newContext, newDatabase;
     import dmangos.world.testdata : testClientData;
     import dmangos.world.updatefields : UNIT_NPC_FLAGS;
@@ -4277,7 +4277,7 @@ unittest
     import dmangos.cluster.regions : CellRect;
     import dmangos.world.config : WorldConfig;
     import dmangos.world.grid : cellCoordinate;
-    import dmangos.world.migration : MigrantKind;
+    import dmangos.world.cluster.migration : MigrantKind;
     import dmangos.world.testclient : newCreationContext, newDatabase;
     import dmangos.world.testdata : creatureInnkeeper;
     import dmangos.world.updatefields : UNIT_FIELD_HEALTH;
@@ -4679,7 +4679,7 @@ unittest
 unittest
 {
     import dmangos.cluster.regions : CellRect;
-    import dmangos.world.fencing : FencedDatabase;
+    import dmangos.world.cluster.fencing : FencedDatabase;
     import dmangos.world.grid : cellCoordinate;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.testclient : newDatabase;

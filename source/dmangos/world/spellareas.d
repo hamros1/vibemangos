@@ -253,7 +253,7 @@ private void tickReplicas(ref Caster caster, const ref PersistentArea area, bool
     import dmangos.world.auras : AuraType;
     import dmangos.world.combat : creatureTypeHumanoid, creatureTypes;
     import dmangos.world.relations : canAttack;
-    import dmangos.world.replication : Replica;
+    import dmangos.world.cluster.replication : Replica;
     import dmangos.world.spellmods : SpellModOp;
     import dmangos.world.unit : UnitRef, combatRelations;
     import dmangos.world.updatefields : OBJECT_FIELD_ENTRY, TypeId;
@@ -466,7 +466,7 @@ unittest
     import dmangos.world.inworld : ArrivalAction;
     import dmangos.world.player : Player;
     import dmangos.world.playercreate : NewSpell;
-    import dmangos.world.replication : encodePlayerState;
+    import dmangos.world.cluster.replication : encodePlayerState;
     import dmangos.world.spellcast : TargetFlags;
     import dmangos.world.spellhandlers : testSpell;
     import dmangos.world.spellids : AuraType, ImplicitTarget, SpellEffect;

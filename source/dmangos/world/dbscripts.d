@@ -279,7 +279,7 @@ struct ScriptThing
     import dmangos.world.creature : Creature;
     import dmangos.world.gameobject : GameObject;
     import dmangos.world.movement : Position;
-    import dmangos.world.replication : Replica;
+    import dmangos.world.cluster.replication : Replica;
     import dmangos.world.updatefields : TypeId;
 
     ulong guid;
@@ -481,7 +481,7 @@ mixin template DbScriptRunner()
     import dmangos.world.grid : noCell;
     import dmangos.world.map : GameObjectOnMap, Map;
     import dmangos.world.movement : Position;
-    import dmangos.world.replication : Replica;
+    import dmangos.world.cluster.replication : Replica;
 
     private ScriptRun[] scriptRuns;
     private bool retryOutdoorScriptRecovery;
@@ -856,11 +856,11 @@ mixin template DbScriptRunner()
     }
 
     /// Move outdoor scripts with their first local world object and keep their completed steps consumed.
-    package imported!"dmangos.world.migration".Migrant[] takeRegionScriptRuns(Map map,
+    package imported!"dmangos.world.cluster.migration".Migrant[] takeRegionScriptRuns(Map map,
         const ref imported!"dmangos.cluster.regions".Region region)
     {
         import std.algorithm.mutation : remove;
-        import dmangos.world.migration : Migrant, MigrantKind;
+        import dmangos.world.cluster.migration : Migrant, MigrantKind;
 
         Migrant[] runs;
         const now = fleet.transportNow();
@@ -890,7 +890,7 @@ mixin template DbScriptRunner()
         return runs;
     }
 
-    package void restoreRegionScriptRun(uint mapId, const ref imported!"dmangos.world.migration".Migrant migrant)
+    package void restoreRegionScriptRun(uint mapId, const ref imported!"dmangos.world.cluster.migration".Migrant migrant)
     {
         import std.algorithm.comparison : max, min;
 
@@ -2062,7 +2062,7 @@ mixin template DbScriptRunner()
         ushort from = 0, bool forwarded = false)
     {
         import dmangos.world.objects : counterOf, highGuidOf, HighGuid;
-        import dmangos.world.replication : Replica;
+        import dmangos.world.cluster.replication : Replica;
 
         if (highGuidOf(guid) != HighGuid.gameObject || !canWrite())
             return;

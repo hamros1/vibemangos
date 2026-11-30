@@ -1285,7 +1285,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 1063 | return, type | <code>const(ChatChannelsEntry)* chatChannelFor(string name) const</code> | R |
 | 1079 | addr | <code>return &amp;entry;</code> | R |
 
-### `source/dmangos/world/clusterbridge.d`
+### `source/dmangos/world/cluster/clusterbridge.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -3392,7 +3392,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 303 | addr | <code>Relating disguised = Relating(UnitFlags.playerControlled, &amp;templates[0], true, 1, 1);</code> | P |
 | 304 | addr | <code>disguised.forced = &amp;disguise;</code> | P |
 
-### `source/dmangos/world/replication.d`
+### `source/dmangos/world/cluster/replication.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|

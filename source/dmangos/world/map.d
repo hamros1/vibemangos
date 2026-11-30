@@ -30,7 +30,7 @@
  * (its home, until objects migrate), and when a region is lost its objects go (`release`)
  * and the players who saw them get an out-of-range block. Standalone, `owns` is null: everything is.
  *
- * Replication (`dmangos.world.replication`): the map tells other nodes which cells its
+ * Replication (`dmangos.world.cluster.replication`): the map tells other nodes which cells its
  * players are near (`takeInterest`), sends replicas of its own objects in cells other nodes are
  * interested in (`peerInterest`, through `replicator`), and keeps the replicas other nodes send
  * (`replicaCreated` and the like) with its own objects, where its players see them.
@@ -65,8 +65,8 @@ import dmangos.world.packets : ServerDestroyObject;
 import dmangos.world.player : DeathState, Player;
 import dmangos.world.quests : QuestSpawnPhase;
 import dmangos.world.updatefields : GAMEOBJECT_FACING, GAMEOBJECT_STATE, TypeId, UNIT_FIELD_FACTIONTEMPLATE, UNIT_FIELD_FLAGS;
-import dmangos.world.migration : decodeBundle, encodeBundle, Migrant, MigrantKind;
-import dmangos.world.replication : decodeSlots, encodeMotion, encodePlayerSlots, encodePlayerState, encodeSlots, encodeState, Replica,
+import dmangos.world.cluster.migration : decodeBundle, encodeBundle, Migrant, MigrantKind;
+import dmangos.world.cluster.replication : decodeSlots, encodeMotion, encodePlayerSlots, encodePlayerState, encodeSlots, encodeState, Replica,
     Replicable, Replicator;
 import dmangos.world.terrain : defaultHeightSearch, defaultWaterSearch, invalidHeightValue, LiquidData,
     LiquidStatus, Terrain;
@@ -811,7 +811,7 @@ final class Map : MotionWorld
     /// A corpse's personalized loot rights changed without any change to its public fields.
     void refreshReplicaLootView(Creature corpse)
     {
-        import dmangos.world.replication : encodeLootView;
+        import dmangos.world.cluster.replication : encodeLootView;
 
         const slot = objectSlot(corpse);
         if (replicator is null || slot == uint.max || !at(slot).replicatedTo.length)
@@ -1607,7 +1607,7 @@ final class Map : MotionWorld
      * A region leaves for node `next` with its objects (`inside` says which cells are it):
      * each object homed there is written out by `save`, and stays here as a replica of `next`'s object,
      * so nobody who sees it notices; peers holding replicas of it will get `next`'s. Returns the bundle
-     * (`dmangos.world.migration`) for `next`.
+     * (`dmangos.world.cluster.migration`) for `next`.
      */
     const(ubyte)[] migrateOut(scope bool delegate(ulong cell) inside, ushort next,
         scope Migrant delegate(MapObject) save, const(Migrant)[] timers = null)
@@ -4027,7 +4027,7 @@ unittest
 {
     import dmangos.world.motion : MotionWorld;
     import dmangos.world.objects : MovementBlock, UpdateFlags;
-    import dmangos.world.replication : Replicable, Replicator;
+    import dmangos.world.cluster.replication : Replicable, Replicator;
     import dmangos.world.updatefields;
 
     // An owned object that the test moves by hand.
@@ -4189,7 +4189,7 @@ unittest
 /// Players on different nodes: each sees the other's replica, its moves, its changes and its going.
 unittest
 {
-    import dmangos.world.replication : Replicator;
+    import dmangos.world.cluster.replication : Replicator;
     import dmangos.world.updatefields;
 
     static final class Wire : Replicator
@@ -4265,10 +4265,10 @@ unittest
 {
     import core.time : msecs;
     import dmangos.bytes : ByteReader, ByteWriter;
-    import dmangos.world.migration : Migrant, MigrantKind;
+    import dmangos.world.cluster.migration : Migrant, MigrantKind;
     import dmangos.world.motion : MotionWorld;
     import dmangos.world.objects : MovementBlock, UpdateFlags, UpdateType;
-    import dmangos.world.replication : Replicable, Replicator;
+    import dmangos.world.cluster.replication : Replicable, Replicator;
     import dmangos.world.updatefields;
 
     // A creature-like object whose whole state is its position and health.
@@ -4416,7 +4416,7 @@ unittest
 unittest
 {
     import dmangos.bytes : ByteReader, ByteWriter;
-    import dmangos.world.migration : decodeBundle, encodeBundle, Migrant, MigrantKind;
+    import dmangos.world.cluster.migration : decodeBundle, encodeBundle, Migrant, MigrantKind;
     import dmangos.world.updatefields;
 
     static final class Pillar : MapObject
@@ -4471,7 +4471,7 @@ unittest
 /// Players moving between nodes: the handover sends nothing to anyone; what follows reaches everyone.
 unittest
 {
-    import dmangos.world.replication : Replicator;
+    import dmangos.world.cluster.replication : Replicator;
 
     static final class Wire : Replicator
     {
@@ -4522,7 +4522,7 @@ unittest
     assert(!owner.isReplica(1) && owner.seeEachOther(1, 3), "the owner's player sees alice herself now");
 
     // The object the owner did not hold arrives as a replica a moment later: adopted, not created again.
-    import dmangos.world.replication : encodePlayerState;
+    import dmangos.world.cluster.replication : encodePlayerState;
 
     owner.replicaCreated(owner: 1, cell: cellKeyAt(10, 0), guid: 0xF130_0000_0000_0099, encodePlayerState(homeWatcher.player, 0));
     assert(arrived.take() == [] && owner.seesObject(1, 0xF130_0000_0000_0099), "the client had it already");
@@ -4540,7 +4540,7 @@ unittest
 /// Speech across nodes: a say reaches players in range on other nodes, each node delivering to its own.
 unittest
 {
-    import dmangos.world.replication : Replicator;
+    import dmangos.world.cluster.replication : Replicator;
 
     static final class Wire : Replicator
     {

@@ -999,7 +999,7 @@ unittest
     import dmangos.world.map : Map;
     import dmangos.world.movement : Position;
     import dmangos.world.opcodes : Opcode;
-    import dmangos.world.replication : encodePlayerState, Replicator;
+    import dmangos.world.cluster.replication : encodePlayerState, Replicator;
     import dmangos.world.spellcast : spellAttrEx2CantCrit, spellAttrEx3AlwaysHit, spellAttrOnNextSwing1, SpellMissInfo;
     import dmangos.world.spellhandlers : testSpell;
     import dmangos.world.spellids : ImplicitTarget, SpellEffect;

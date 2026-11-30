@@ -354,7 +354,7 @@ unittest
     import dmangos.script.api : Location, Waypoint;
     import dmangos.world.creature : TempSpawnType;
     import dmangos.world.grid : cellCoordinate;
-    import dmangos.world.migration : encodeBundle;
+    import dmangos.world.cluster.migration : encodeBundle;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.quests : Quest, QuestState;
 
@@ -547,7 +547,7 @@ unittest
     import dmangos.cluster.protocol : ScriptSignal;
     import dmangos.script.api : CreatureContext, EntityRef, Signal;
     import dmangos.script.registry : describe, ScriptKind;
-    import dmangos.world.replication : encodeState, Replica;
+    import dmangos.world.cluster.replication : encodeState, Replica;
 
     static struct SignalCounter
     {
@@ -637,11 +637,11 @@ unittest
     import dmangos.world.auras : AuraType, makeAura;
     import dmangos.world.caster : Caster;
     import dmangos.world.data.clientdata : spellDurationFormat;
-    import dmangos.world.fencing : FencedDatabase;
+    import dmangos.world.cluster.fencing : FencedDatabase;
     import dmangos.world.defines : Power;
     import dmangos.world.inworld : ArrivalAction;
     import dmangos.world.quests : Quest, QuestState, QuestStatus;
-    import dmangos.world.replication : encodeState;
+    import dmangos.world.cluster.replication : encodeState;
     import dmangos.world.spellauras : applyAura;
     import dmangos.world.spells : SpellInfo;
 
@@ -812,7 +812,7 @@ unittest
     // A remote channel leeches only while the caster's node says it is aimed at this victim.
     import dmangos.cluster.protocol : AreaDamage;
     import dmangos.world.data.clientdata : factionTemplateFormat, spellRangeFormat;
-    import dmangos.world.replication : encodePlayerState;
+    import dmangos.world.cluster.replication : encodePlayerState;
     import dmangos.world.spellcast : spellAttrEx3AlwaysHit, SpellCastResult, SpellTargets, TargetFlags;
     import dmangos.world.spellids : ImplicitTarget;
 

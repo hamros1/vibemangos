@@ -114,13 +114,13 @@ What its source shows about how this works:
   * A coordinator admits members and keeps the view.
   * It grants regions under leases with epochs, hands out id blocks, and balances by measured cost.
   * A standby takes over within the failure timeout.
-* **Ownership** is per region, with epochs and fencing (`cluster/ownership.d`, `world/fencing.d`).
+* **Ownership** is per region, with epochs and fencing (`cluster/ownership.d`, `world/cluster/fencing.d`).
   Queued writes carry the lease time (`world/writebehind.d`).
 * **Links** are TCP, one per pair of nodes. They carry framed, versioned binary messages
   (`cluster/protocol.d`, protocol 27; the whole cluster speaks one version). A link is a FIFO in
   each direction.
 * **Cross-node features** are reached through about 20 hooks on `WorldContext`, wired by hand in
-  `world/main.d` to `world/clusterbridge.d`:
+  `world/main.d` to `world/cluster/clusterbridge.d`:
   * `forwardChannel`, `forwardGroup`;
   * `whisperRemote`, `deliverRemote`;
   * `reserveStock`, `killShareElsewhere`;

@@ -1,6 +1,6 @@
 /// A battlegroup's realms share one queue and simulate each battleground once.
 /// Home sessions, services, character storage and ordinary maps still belong to their own realm.
-module dmangos.world.battlegroup;
+module dmangos.world.cluster.battlegroup;
 
 import core.time : seconds;
 

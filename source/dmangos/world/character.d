@@ -170,7 +170,7 @@ final class Character : OnlinePlayer, Looter
         imported!"dmangos.world.map".MapDirectory maps; /// the maps of this node (the world context's role)
         imported!"dmangos.world.idsource".IdSource ids; /// where its new ids come from (the world context's role)
         imported!"dmangos.world.scriptworld".ScriptWorld scripting; /// the scripts' side of the world (ditto)
-        imported!"dmangos.world.clusterhooks".ClusterHooks cluster; /// how it reaches other nodes (null hooks alone)
+        imported!"dmangos.world.cluster.clusterhooks".ClusterHooks cluster; /// how it reaches other nodes (null hooks alone)
         imported!"dmangos.world.gm.ticketdesk".TicketDesk tickets; /// what the GM ticket system keeps
         imported!"dmangos.world.group".Groups groups; /// the world context's, given at construction
         imported!"dmangos.world.remotespells".RemoteSpells remoteSpells; /// the world context's, given at construction

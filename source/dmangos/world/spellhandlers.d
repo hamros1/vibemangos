@@ -47,7 +47,7 @@ mixin template SpellHandlers()
     import dmangos.world.opcodes;
     import dmangos.world.player : DeathState;
     import dmangos.world.relations : canAttack, isEnemy, isFriend;
-    import dmangos.world.replication : Replica;
+    import dmangos.world.cluster.replication : Replica;
     import dmangos.world.spellcast;
     import dmangos.protocol.spell;
     import dmangos.world.spells : SpellEffect, SpellInfo;
@@ -5054,7 +5054,7 @@ unittest
     import dmangos.world.player : Player;
     import dmangos.world.playercreate : NewSpell;
     import dmangos.world.pvp : pvpFlagMs;
-    import dmangos.world.replication : encodePlayerState;
+    import dmangos.world.cluster.replication : encodePlayerState;
     import dmangos.world.spellcast;
     import dmangos.protocol.spell;
     import dmangos.world.testclient;
@@ -5220,7 +5220,7 @@ unittest
     import dmangos.world.player : Player;
     import dmangos.world.playercreate : NewSpell;
     import dmangos.world.pvp : pvpFlagMs;
-    import dmangos.world.replication : encodePlayerState;
+    import dmangos.world.cluster.replication : encodePlayerState;
     import dmangos.world.spellcast;
     import dmangos.protocol.spell;
     import dmangos.world.testclient;
@@ -5417,7 +5417,7 @@ unittest
     import dmangos.world.opcodes : Opcode;
     import dmangos.world.player : Player;
     import dmangos.world.playercreate : NewSpell;
-    import dmangos.world.replication : encodePlayerState;
+    import dmangos.world.cluster.replication : encodePlayerState;
     import dmangos.world.spellcast;
     import dmangos.protocol.spell;
     import dmangos.world.testclient;
@@ -5603,7 +5603,7 @@ unittest
     import dmangos.world.opcodes : Opcode;
     import dmangos.world.player : Player;
     import dmangos.world.playercreate : NewSpell;
-    import dmangos.world.replication : encodePlayerState, encodeState;
+    import dmangos.world.cluster.replication : encodePlayerState, encodeState;
     import dmangos.world.spellcast;
     import dmangos.protocol.spell;
     import dmangos.world.testclient;
@@ -5798,7 +5798,7 @@ unittest
     import dmangos.world.opcodes : Opcode;
     import dmangos.world.player : Player;
     import dmangos.world.playercreate : NewSpell;
-    import dmangos.world.replication : encodePlayerState;
+    import dmangos.world.cluster.replication : encodePlayerState;
     import dmangos.world.spellcast;
     import dmangos.protocol.spell;
     import dmangos.world.testclient;
@@ -5956,7 +5956,7 @@ unittest
     import dmangos.world.playercreate : NewSpell;
     import dmangos.world.pvp : pvpFlagMs;
     import dmangos.world.relations : PlayerFlagsPvP;
-    import dmangos.world.replication : encodePlayerState;
+    import dmangos.world.cluster.replication : encodePlayerState;
     import dmangos.world.spellcast;
     import dmangos.protocol.spell;
     import dmangos.world.terrain : writeTestHouseVmaps;
@@ -6632,7 +6632,7 @@ unittest
     import dmangos.world.context : WorldContext;
     import dmangos.world.grid : cellKeyAt;
     import dmangos.world.inworld : ArrivalAction;
-    import dmangos.world.replication : encodeState;
+    import dmangos.world.cluster.replication : encodeState;
 
     now += 2000.msecs;
     cast_();
@@ -8049,7 +8049,7 @@ unittest
     import dmangos.dbc : buildDbc;
     import dmangos.world.data.clientdata : spellDurationFormat;
     import dmangos.world.defines : Power;
-    import dmangos.world.fencing : FencedDatabase;
+    import dmangos.world.cluster.fencing : FencedDatabase;
     import dmangos.world.gameobject : GameObjectTemplate, GameObjectType;
     import dmangos.world.movement : Position;
     import dmangos.world.playercreate : NewSpell;

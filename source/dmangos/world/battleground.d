@@ -211,7 +211,7 @@ final class Battleground
     private imported!"dmangos.world.character".PlayerDirectory players; /// ditto
     package @property bool crossRealm() const
     {
-        import dmangos.world.battlegroup : battlegroupInstance;
+        import dmangos.world.cluster.battlegroup : battlegroupInstance;
 
         return context.battlegroup !is null && (instance & battlegroupInstance) != 0;
     }
@@ -253,7 +253,7 @@ final class Battleground
     package OnlinePlayer alliedWhisperTarget(ulong sender, string address)
     {
         import std.string : indexOf;
-        import dmangos.world.battlegroup : battlegroupInstance;
+        import dmangos.world.cluster.battlegroup : battlegroupInstance;
         import dmangos.world.data.worlddata : toLowerName;
 
         const dash = address.indexOf('-');

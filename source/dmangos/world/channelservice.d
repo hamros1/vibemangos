@@ -74,7 +74,7 @@ final class ChannelService : MemberDirectory
     /// The channels of each team.
     ChannelManagers channels;
 
-    import dmangos.world.servicecheckpoint : RealmServiceCheckpoint;
+    import dmangos.world.cluster.servicecheckpoint : RealmServiceCheckpoint;
 
     private
     {

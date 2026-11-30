@@ -8,7 +8,7 @@ module dmangos.world.creaturedeath;
 import dmangos.bytes : ByteReader, ByteWriter;
 import core.time : MonoTime;
 import dmangos.world.creature : Creature, CreatureSpawn, TempSpawnType;
-import dmangos.world.migration : Migrant, encodeBundle;
+import dmangos.world.cluster.migration : Migrant, encodeBundle;
 import dmangos.world.grid : cellKeyAt;
 import dmangos.world.objects : temporaryCounterStart;
 import dmangos.world.bgqueue : battlegroundOfMap;
@@ -225,7 +225,7 @@ final class DeadCreatures
         import dmangos.log : warning;
         import dmangos.serialization : deserialize;
         import dmangos.world.instancescripting : fromHex;
-        import dmangos.world.migration : MigrantKind;
+        import dmangos.world.cluster.migration : MigrantKind;
 
         const state = map.instanceId in world.dungeons.instances;
         if (state is null)

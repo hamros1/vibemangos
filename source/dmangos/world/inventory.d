@@ -386,7 +386,7 @@ final class Item
     /// The item a saved row describes.
     static Item load(const ref ItemRecord record, const(ItemTemplate)* proto, ulong owner)
     {
-        import dmangos.world.battlegroup : realmPlayerGuid;
+        import dmangos.world.cluster.battlegroup : realmPlayerGuid;
 
         auto item = new Item(record.guid, proto, owner);
         ref v = item.values;

@@ -25,7 +25,7 @@ import dmangos.world.elevators : ElevatorMotion, ElevatorPath;
 import dmangos.world.loot : Loot;
 import dmangos.world.map : MapObject, Moving, PerViewer;
 import dmangos.world.motion : MotionWorld;
-import dmangos.world.replication : Replicable;
+import dmangos.world.cluster.replication : Replicable;
 import dmangos.world.movement : Position;
 import dmangos.world.objects;
 import dmangos.world.updatefields;
@@ -710,7 +710,7 @@ unittest
     import core.time : msecs;
     import dmangos.world.grid : cellKeyAt;
     import dmangos.world.map : Map, MapSettings;
-    import dmangos.world.migration : Migrant, MigrantKind;
+    import dmangos.world.cluster.migration : Migrant, MigrantKind;
 
     enum uint sent = 0xFFFF_FF00, received = 0x100; // 512 ms of transit across the clock wrap
     GameObjectTemplate door = {entry: 4, type: GameObjectType.door};

@@ -3,7 +3,7 @@
  * objects go out through the cluster's links, replication messages from other nodes go to the map
  * they are about, and every tick each map's interest changes go to every linked node.
  */
-module dmangos.world.clusterbridge;
+module dmangos.world.cluster.clusterbridge;
 
 import dmangos.cluster.protocol : AreaDamage, CreatureSwing, GameObjectSpell, GroupLootRoll, LootCoinShare, PartyHeal, PeriodicResult,
     GroupCatalog, PartyAreaAura, PartyQuest, PartySummon, QuestLootCheck, ScriptCreatureStep, ScriptGameObject, ScriptQuestCredit, TotemWeaponEnchant;
@@ -21,14 +21,14 @@ import dmangos.world.movement : Position;
 import dmangos.world.opcodes : Opcode;
 import dmangos.log;
 import dmangos.world.context : PlayerRelay, WorldContext;
-import dmangos.world.replication : Replicator;
+import dmangos.world.cluster.replication : Replicator;
 import dmangos.world.character : Character;
 import dmangos.world.session : WorldSession, WorldState;
 
 /// See the module documentation. Also relays players simulated away from their client.
 final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerHandler
 {
-    import dmangos.world.gatewaysessions : GatewaySessions;
+    import dmangos.world.cluster.gatewaysessions : GatewaySessions;
     mixin GatewaySessions;
 
     private ClusterNode node;

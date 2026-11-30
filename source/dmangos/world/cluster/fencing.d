@@ -8,7 +8,7 @@
  * counted. It is generated from the interface (`std.typecons.AutoImplement`), so a method added there
  * is fenced without anyone remembering to.
  */
-module dmangos.world.fencing;
+module dmangos.world.cluster.fencing;
 
 import std.traits : hasUDA, ReturnType;
 import std.typecons : AutoImplement;

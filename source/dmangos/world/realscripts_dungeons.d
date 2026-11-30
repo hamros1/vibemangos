@@ -2786,7 +2786,7 @@ unittest
     import std.algorithm.searching : findSplit;
     import dmangos.scripts.diremaul : DireMaul;
     import dmangos.world.instancescripting : fromHex, toHex;
-    import dmangos.world.migration : Migrant, decodeBundle, encodeBundle;
+    import dmangos.world.cluster.migration : Migrant, decodeBundle, encodeBundle;
 
     enum uint king = 11501, mizzle = 14353, keeper = 14501, jeevee = 14500, imp = 14482, guard = 14483, bell = 179674;
     auto d = Dungeon.enter(429, 60, 9, 1, Position(-38.5f, 811.8f, -29.5f));

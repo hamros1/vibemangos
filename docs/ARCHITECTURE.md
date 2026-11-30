@@ -83,9 +83,9 @@ table), `ClusterHooks` (below).
 
 The rules themselves (combat.d, experience.d, the spell formulas) take what they need as parameters, and stay so.
 
-Left on the context on purpose: the composition (world/main.d), the cluster bridge (world/clusterbridge.d), which
+Left on the context on purpose: the composition (world/main.d), the cluster bridge (world/cluster/clusterbridge.d), which
 adapts the cluster to the world. The cluster hooks (the `send*`/`*Elsewhere` delegates main.d sets in a cluster,
-each null when standalone) are one object, `ClusterHooks` (world/clusterhooks.d), the context's `cluster`: a part
+each null when standalone) are one object, `ClusterHooks` (world/cluster/clusterhooks.d), the context's `cluster`: a part
 that sends elsewhere can take it like any other service. The guilds (replaced as a whole at each change) and the
 player relay (set after start-up) are reached through the context too.
 

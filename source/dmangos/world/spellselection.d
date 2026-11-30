@@ -71,7 +71,7 @@ package MapObject nearestNamedGameObject(Map map, Position center, float reach, 
     const(SpellScriptObject)[] entries, bool acrossNodes, scope bool delegate(ulong) visible = null)
 {
     import std.math : isFinite;
-    import dmangos.world.replication : Replica;
+    import dmangos.world.cluster.replication : Replica;
     import dmangos.world.updatefields : OBJECT_FIELD_ENTRY, TypeId;
 
     MapObject nearest;
@@ -99,7 +99,7 @@ package ulong[] namedGameObjectsInArea(Map map, Position center, float reach, si
 {
     import std.algorithm.sorting : sort;
     import std.math : isFinite;
-    import dmangos.world.replication : Replica;
+    import dmangos.world.cluster.replication : Replica;
     import dmangos.world.updatefields : OBJECT_FIELD_ENTRY, TypeId;
 
     ulong[] targets;
@@ -248,7 +248,7 @@ private void visitNamedCreatures(Map world, Position center, float reach, const(
     bool acrossNodes, scope void delegate(UnitRef, float) visit)
 {
     import std.math : isFinite;
-    import dmangos.world.replication : Replica;
+    import dmangos.world.cluster.replication : Replica;
     import dmangos.world.updatefields : OBJECT_FIELD_ENTRY, TypeId;
 
     if (!entries.length || !isFinite(reach) || reach <= 0)
@@ -393,7 +393,7 @@ unittest
     import dmangos.world.grid : cellKeyAt;
     import dmangos.world.player : Player;
     import dmangos.world.quests : Quest, QuestState, QuestStatus, specialKillOrCast;
-    import dmangos.world.replication : encodePlayerState, encodeState;
+    import dmangos.world.cluster.replication : encodePlayerState, encodeState;
     import dmangos.world.spellhandlers : testSpell;
     import dmangos.world.testclient;
     import dmangos.world.updatefields : GAMEOBJECT_FLAGS, PLAYER_QUEST_LOG_1_1, UNIT_FIELD_HEALTH;
@@ -613,7 +613,7 @@ unittest
     import dmangos.world.grid : cellKeyAt;
     import dmangos.world.inworld : ArrivalAction;
     import dmangos.world.player : Player;
-    import dmangos.world.replication : encodeState, Replicator;
+    import dmangos.world.cluster.replication : encodeState, Replicator;
     import dmangos.world.spellcast : SpellMissInfo, SpellTargets, TargetFlags, spellAttrEx2CantCrit,
         spellAttrEx3AlwaysHit;
     import dmangos.world.spellhandlers : testSpell;
@@ -913,7 +913,7 @@ unittest
     import dmangos.world.grid : cellCoordinate, cellKeyAt;
     import dmangos.world.player : Player;
     import dmangos.world.quests : Quest, QuestState, QuestStatus, specialKillOrCast;
-    import dmangos.world.replication : encodePlayerState, encodeState;
+    import dmangos.world.cluster.replication : encodePlayerState, encodeState;
     import dmangos.world.spellhandlers : testSpell;
     import dmangos.world.spellids : AuraType;
     import dmangos.world.testclient;
@@ -1118,7 +1118,7 @@ unittest
     import dmangos.world.creature : Creature, CreatureSpawn;
     import dmangos.world.eventai : castTriggered;
     import dmangos.world.grid : cellKeyAt;
-    import dmangos.world.replication : encodeState;
+    import dmangos.world.cluster.replication : encodeState;
     import dmangos.world.spellcast : SpellMissInfo, spellAttrEx2CantCrit, spellAttrEx3AlwaysHit;
     import dmangos.world.spellhandlers : testSpell;
     import dmangos.world.spellids : AuraType, SpellEffect;
@@ -1246,7 +1246,7 @@ unittest
     import dmangos.world.eventai : castTriggered;
     import dmangos.world.grid : cellKeyAt;
     import dmangos.world.player : Player;
-    import dmangos.world.replication : encodePlayerState, encodeState;
+    import dmangos.world.cluster.replication : encodePlayerState, encodeState;
     import dmangos.world.spellcast : SpellMissInfo, spellAttrEx3AlwaysHit;
     import dmangos.world.spellhandlers : testSpell;
     import dmangos.world.spellids : AuraType, SpellEffect;

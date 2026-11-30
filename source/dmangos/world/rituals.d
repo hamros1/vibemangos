@@ -203,7 +203,7 @@ final class Rituals
 
     package ulong currentRitualOwner()
     {
-        import dmangos.world.replication : Replica;
+        import dmangos.world.cluster.replication : Replica;
 
         if (auto go = me.map.gameObjectAt(me.channelTarget))
             return isRitualPortal(go.template_) ? go.owner : 0;
@@ -327,7 +327,7 @@ final class Rituals
 
     private void pruneRitualChannels(GameObject go)
     {
-        import dmangos.world.replication : Replica;
+        import dmangos.world.cluster.replication : Replica;
 
         size_t kept;
         foreach (guid; go.ritualUsers)
@@ -543,7 +543,7 @@ unittest
     import dmangos.world.creature : TempSpawnType;
     import dmangos.world.grid : cellKeyAt;
     import dmangos.world.inworld : ArrivalAction;
-    import dmangos.world.replication : encodeState;
+    import dmangos.world.cluster.replication : encodeState;
     import dmangos.world.gameobject : GameObject, GameObjectTemplate, GameObjectType;
     import dmangos.world.spellcast : SpellTargets, TargetFlags;
     import dmangos.world.spellhandlers : testSpell;
@@ -674,7 +674,7 @@ unittest
     import dmangos.world.creature : TempSpawnType;
     import dmangos.world.grid : cellKeyAt;
     import dmangos.world.inworld : ArrivalAction;
-    import dmangos.world.replication : encodeState;
+    import dmangos.world.cluster.replication : encodeState;
     import dmangos.world.testclient;
 
     auto db = newDatabase();

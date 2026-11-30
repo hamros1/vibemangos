@@ -293,7 +293,7 @@ private:
      */
     package bool actAtReplica(ulong target, ArrivalAction action)
     {
-        import dmangos.world.replication : Replica;
+        import dmangos.world.cluster.replication : Replica;
 
         if (!map.questSpawnVisible(player, target))
             return false;

@@ -3050,9 +3050,9 @@ unittest
 {
     import std.algorithm.searching : canFind;
     import dmangos.world.character : Character;
-    import dmangos.world.clusterbridge : ClusterBridge;
+    import dmangos.world.cluster.clusterbridge : ClusterBridge;
     import dmangos.world.config : WorldConfig;
-    import dmangos.world.fencing : FencedDatabase;
+    import dmangos.world.cluster.fencing : FencedDatabase;
     import dmangos.world.grid : cellKeyAt;
     import dmangos.world.movement : Position;
     import dmangos.world.opcodes : Opcode;
@@ -3195,9 +3195,9 @@ unittest
 unittest
 {
     import std.algorithm.searching : canFind;
-    import dmangos.world.clusterbridge : ClusterBridge;
+    import dmangos.world.cluster.clusterbridge : ClusterBridge;
     import dmangos.world.config : WorldConfig;
-    import dmangos.world.fencing : FencedDatabase;
+    import dmangos.world.cluster.fencing : FencedDatabase;
     import dmangos.world.grid : cellKeyAt;
     import dmangos.world.movement : Position;
     import dmangos.world.opcodes : Opcode;
@@ -3279,9 +3279,9 @@ unittest
 version (linux) unittest
 {
     import dmangos.cluster.config : ClusterVoter;
-    import dmangos.world.clusterbridge : ClusterBridge;
+    import dmangos.world.cluster.clusterbridge : ClusterBridge;
     import dmangos.world.config : WorldConfig;
-    import dmangos.world.fencing : FencedDatabase;
+    import dmangos.world.cluster.fencing : FencedDatabase;
     import dmangos.world.grid : cellKey, cellKeyAt;
     import dmangos.world.movement : Position;
     import dmangos.world.opcodes : Opcode;
@@ -3424,9 +3424,9 @@ version (linux) unittest
 unittest
 {
     import std.algorithm.searching : canFind, count;
-    import dmangos.world.clusterbridge : ClusterBridge;
+    import dmangos.world.cluster.clusterbridge : ClusterBridge;
     import dmangos.world.config : WorldConfig;
-    import dmangos.world.fencing : FencedDatabase;
+    import dmangos.world.cluster.fencing : FencedDatabase;
     import dmangos.world.grid : cellKeyAt;
     import dmangos.world.movement : Position;
     import dmangos.world.opcodes : Opcode;
@@ -3564,7 +3564,7 @@ unittest
     import dmangos.world.data.clientdata : factionTemplateFormat;
     import dmangos.world.grid : cellKeyAt;
     import dmangos.world.objects : HighGuid, makeGuid;
-    import dmangos.world.replication : encodeState;
+    import dmangos.world.cluster.replication : encodeState;
     import dmangos.world.testclient;
     import dmangos.world.updatefields : UNIT_FIELD_FACTIONTEMPLATE, UNIT_FIELD_HEALTH;
 

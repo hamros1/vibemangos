@@ -614,7 +614,7 @@ struct InterestUpdate
     @LengthPrefix!uint ulong[] removed;
 }
 
-/// The receiver holds a replica of the sender's object from now on (`dmangos.world.replication`).
+/// The receiver holds a replica of the sender's object from now on (`dmangos.world.cluster.replication`).
 struct ReplicaCreate
 {
     enum type = MessageType.replicaCreate;

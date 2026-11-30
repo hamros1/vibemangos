@@ -1585,7 +1585,7 @@ unittest
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.packets : ClientGuid, ClientPlayerLogin;
     import dmangos.world.player : CharacterData;
-    import dmangos.world.replication : encodeState, Replica;
+    import dmangos.world.cluster.replication : encodeState, Replica;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
     import dmangos.world.updatefields;
@@ -1704,7 +1704,7 @@ unittest
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.packets : ClientGuid, ClientPlayerLogin;
     import dmangos.world.player : CharacterData;
-    import dmangos.world.replication : encodeState, Replica;
+    import dmangos.world.cluster.replication : encodeState, Replica;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
     import dmangos.world.updatefields;

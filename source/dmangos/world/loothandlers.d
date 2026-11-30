@@ -27,7 +27,7 @@ package void bindLootDelivery(MapWorld world, Map map, Loot loot, bool rolls, bo
     import dmangos.world.data.database : LootAwardKey, LootAwardResult, LootCoinCredit;
     import dmangos.world.loot : CoinPayout;
     import dmangos.world.objects : lowGuid;
-    import dmangos.world.replication : Replica;
+    import dmangos.world.cluster.replication : Replica;
     import dmangos.world.updatefields : TypeId;
 
     const crossNodeRolls = rolls && world.cluster.sendRemoteGroupLoot !is null && world.cluster.deliverRemote !is null;
@@ -584,7 +584,7 @@ private:
     /// The owner of the visible copy may change while a roll prompt is still open.
     private ushort remoteLootOwner(ulong target)
     {
-        import dmangos.world.replication : Replica;
+        import dmangos.world.cluster.replication : Replica;
 
         if (auto replica = cast(Replica) map.findObject(target))
             if (replica.owner != env.node && (replica.fields.type == TypeId.unit
@@ -715,7 +715,7 @@ private:
         if (victim.lootRecipient && players.onlinePlayer(victim.lootRecipient) is null
             && cluster.killShareElsewhere !is null)
         {
-            import dmangos.world.replication : Replica;
+            import dmangos.world.cluster.replication : Replica;
 
             if (cast(Replica) map.findObject(victim.lootRecipient))
                 return rewardCreatureKillFor(context, map, victim, victim.lootRecipient);
@@ -956,7 +956,7 @@ package void rewardCreatureKillFor(MapWorld world, Map map, Creature victim, ulo
 package void rewardCreatureExperience(MapWorld world, Map map, Creature victim, ulong tapper)
 {
     import dmangos.cluster.protocol : KillShare;
-    import dmangos.world.replication : Replica;
+    import dmangos.world.cluster.replication : Replica;
     import dmangos.world.character : Character;
 
     const value = killValueAt(world, map, victim);
@@ -1157,7 +1157,7 @@ package void setLootRightsFor(MapWorld world, Map map, ulong tapper, Loot loot,
     import dmangos.world.character : Character;
     import dmangos.world.groupservice : LootTurnHost, LootTurnReply, LootTurnRequest;
     import dmangos.world.loothandlers : bindLootDelivery;
-    import dmangos.world.replication : Replica;
+    import dmangos.world.cluster.replication : Replica;
 
     auto group = world.groups.of(tapper);
     if (group is null)
@@ -1281,7 +1281,7 @@ version (unittest)
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.opcodes;
     import dmangos.world.packets : ClientGuid;
-    import dmangos.world.replication : Replicator;
+    import dmangos.world.cluster.replication : Replicator;
     import dmangos.world.teleport : moveTo;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
@@ -1541,7 +1541,7 @@ unittest
     import dmangos.world.grid : cellKeyAt;
     import dmangos.world.packets : ClientGroupName;
     import dmangos.world.player : Player;
-    import dmangos.world.replication : encodePlayerState;
+    import dmangos.world.cluster.replication : encodePlayerState;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -1582,7 +1582,7 @@ unittest
     import dmangos.world.grid : cellKeyAt;
     import dmangos.world.group : LootMethod;
     import dmangos.world.loot : RollVote;
-    import dmangos.world.replication : encodePlayerState;
+    import dmangos.world.cluster.replication : encodePlayerState;
 
     foreach (scenario; 0 .. 7)
     {
@@ -1735,7 +1735,7 @@ unittest
     import dmangos.world.grid : cellCoordinate, cellKeyAt;
     import dmangos.world.group : LootMethod;
     import dmangos.world.loot : RollVote;
-    import dmangos.world.replication : encodePlayerState, encodeState;
+    import dmangos.world.cluster.replication : encodePlayerState, encodeState;
 
     enum Case { voteAfterMove, delayedVote, lostConfirmation }
     foreach (scenario; [Case.voteAfterMove, Case.delayedVote, Case.lostConfirmation])
@@ -1866,7 +1866,7 @@ unittest
     import dmangos.world.group : LootMethod;
     import dmangos.world.loot : itemFlagMultiDrop, lootRow, LootStores;
     import dmangos.world.quests : Quest, QuestState, QuestStatus;
-    import dmangos.world.replication : encodePlayerState;
+    import dmangos.world.cluster.replication : encodePlayerState;
 
     enum Scenario { sharedTurn, sharedFallback, sharedAlreadyTaken, personal, noQuest, abandoned }
     foreach (scenario; [Scenario.sharedTurn, Scenario.sharedFallback, Scenario.sharedAlreadyTaken,
@@ -1988,7 +1988,7 @@ unittest
     import dmangos.world.grid : cellKeyAt;
     import dmangos.world.group : LootMethod;
     import dmangos.world.loot : LootSlotType, lootAwardKey, remoteAwardSeconds;
-    import dmangos.world.replication : encodePlayerState;
+    import dmangos.world.cluster.replication : encodePlayerState;
 
     auto db = newDatabase();
     GroupRecord party;
@@ -2067,7 +2067,7 @@ unittest
     import dmangos.world.grid : cellKeyAt;
     import dmangos.world.group : LootMethod;
     import dmangos.world.loot : LootSlotType, lootAwardKey, remoteAwardSeconds;
-    import dmangos.world.replication : encodePlayerState;
+    import dmangos.world.cluster.replication : encodePlayerState;
     import std.typecons : AutoImplement;
 
     // The loot's node runs while the recipient's node takes the token.
@@ -2178,7 +2178,7 @@ unittest
     import dmangos.world.group : LootMethod;
     import dmangos.world.inventory : ItemChange;
     import dmangos.world.loot : lootAwardKey, remoteAwardSeconds;
-    import dmangos.world.replication : encodePlayerState;
+    import dmangos.world.cluster.replication : encodePlayerState;
     import std.typecons : AutoImplement;
 
     // The worker dies with the item's write still queued: it never reaches the database.
@@ -2292,7 +2292,7 @@ unittest
     import dmangos.world.loot : LootError, LootSlotType;
     import dmangos.protocol.loot : lootError;
     import dmangos.world.packets : ClientDestroyItem;
-    import dmangos.world.replication : encodePlayerState;
+    import dmangos.world.cluster.replication : encodePlayerState;
 
     enum Case { success, full, conditioned, belowThreshold }
     foreach (scenario; [Case.success, Case.full, Case.conditioned, Case.belowThreshold])
@@ -2436,7 +2436,7 @@ unittest
     import dmangos.world.loot : Loot, LootRule, LootSlotType, RollVote, lootRow;
     import dmangos.world.player : CharacterData;
     import dmangos.world.playercreate : NewSkill, NewSpell;
-    import dmangos.world.replication : encodePlayerState, encodeState;
+    import dmangos.world.cluster.replication : encodePlayerState, encodeState;
     import dmangos.world.spellcast : SpellTargets, TargetFlags;
     import dmangos.world.spellhandlers : testSpell;
 
@@ -2624,7 +2624,7 @@ unittest
     import dmangos.world.characterdb : GroupRecord, GroupMemberRecord;
     import dmangos.world.grid : cellKeyAt;
     import dmangos.world.group : LootMethod;
-    import dmangos.world.replication : encodePlayerState;
+    import dmangos.world.cluster.replication : encodePlayerState;
 
     enum Delivery { accepted, offline, refused }
     foreach (delivery; [Delivery.accepted, Delivery.offline, Delivery.refused])
@@ -2767,7 +2767,7 @@ unittest
     import dmangos.world.grid : cellKeyAt;
     import dmangos.world.group : LootMethod;
     import dmangos.world.loot : LootSlotType;
-    import dmangos.world.replication : encodePlayerState, encodeState;
+    import dmangos.world.cluster.replication : encodePlayerState, encodeState;
 
     foreach (method; [LootMethod.roundRobin, LootMethod.groupLoot])
     {

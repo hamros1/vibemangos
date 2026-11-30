@@ -1,5 +1,5 @@
 /// Durable, revision-fenced snapshots of realm services that also support clean handoff.
-module dmangos.world.servicecheckpoint;
+module dmangos.world.cluster.servicecheckpoint;
 
 import core.time : Duration, seconds;
 import dmangos.cluster.services : ServiceKind;

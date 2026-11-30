@@ -66,7 +66,7 @@ struct GuildWriter
     {
         import dmangos.log : warning;
         import dmangos.mysql : DatabaseException;
-        import dmangos.world.fencing : FencedBase;
+        import dmangos.world.cluster.fencing : FencedBase;
 
         if (!serializes(world) || active_)
         {

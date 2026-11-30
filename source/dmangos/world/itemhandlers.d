@@ -868,7 +868,7 @@ unittest
 {
     import dmangos.world.grid : cellKeyAt;
     import dmangos.world.npcdata : VendorItem;
-    import dmangos.world.replication : encodeState, Replicable;
+    import dmangos.world.cluster.replication : encodeState, Replicable;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
