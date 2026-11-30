@@ -155,21 +155,21 @@ Classic Era behaviour (combat logs, boss-timer addons); none was checked here.
 
 | module | constants | module | constants |
 |---|---|---|---|
-| scripts/naxxramas.d | ~187 | scripts/darkshore.d | ~24 |
-| scripts/templeofahnqiraj.d | ~165 | scripts/azshara.d, barrens.d, zulfarrak.d | ~21 each |
-| scripts/moltencore.d | ~111 | scripts/ashenvale.d, feralas.d | ~20 each |
-| scripts/ruinsofahnqiraj.d | ~106 | scripts/felwood.d, silithus.d | ~18 each |
-| scripts/blackwinglair.d | ~96 | scripts/stormwind.d | ~17 |
-| scripts/blackrockdepths.d | ~86 | scripts/burningsteppes.d, desolace.d, shadowfang.d, winterspring.d, worldobjects.d | ~14 each |
-| scripts/gnomeregan.d, stratholme.d | ~56 each | scripts/blastedlands.d | ~13 |
-| scripts/blackrockspire.d | ~47 | scripts/uldaman.d | ~12 |
-| scripts/scarletmonastery.d, zulgurub.d | ~40 each | scripts/easternplaguelands.d | ~11 |
-| scripts/onyxia.d, westernplaguelands.d | ~36 each | scripts/diremaul.d, sunkentemple.d, tanaris.d, wailingcaverns.d | ~10 each |
-| scripts/moonglade.d | ~35 | scripts/razorfendowns.d | ~9 |
-| scripts/itemeffects.d | ~29 | scripts/hinterlands.d | ~8 |
-| scripts/npcs.d, scholomance.d | ~27 each | scripts/arathi.d, maraudon.d, westfall.d, worldmaps.d | ~7 each |
-| scripts/ungoro.d | ~26 | scripts/deadmines.d, durotar.d, dustwallow.d, script/schedule.d | ~5 each |
-| scripts/emeralddragons.d | ~25 | the rest of scripts/ and script/ | 0–3 each |
+| content/naxxramas.d | ~187 | content/darkshore.d | ~24 |
+| content/templeofahnqiraj.d | ~165 | content/azshara.d, barrens.d, zulfarrak.d | ~21 each |
+| content/moltencore.d | ~111 | content/ashenvale.d, feralas.d | ~20 each |
+| content/ruinsofahnqiraj.d | ~106 | content/felwood.d, silithus.d | ~18 each |
+| content/blackwinglair.d | ~96 | content/stormwind.d | ~17 |
+| content/blackrockdepths.d | ~86 | content/burningsteppes.d, desolace.d, shadowfang.d, winterspring.d, worldobjects.d | ~14 each |
+| content/gnomeregan.d, stratholme.d | ~56 each | content/blastedlands.d | ~13 |
+| content/blackrockspire.d | ~47 | content/uldaman.d | ~12 |
+| content/scarletmonastery.d, zulgurub.d | ~40 each | content/easternplaguelands.d | ~11 |
+| content/onyxia.d, westernplaguelands.d | ~36 each | content/diremaul.d, sunkentemple.d, tanaris.d, wailingcaverns.d | ~10 each |
+| content/moonglade.d | ~35 | content/razorfendowns.d | ~9 |
+| content/itemeffects.d | ~29 | content/hinterlands.d | ~8 |
+| content/npcs.d, scholomance.d | ~27 each | content/arathi.d, maraudon.d, westfall.d, worldmaps.d | ~7 each |
+| content/ungoro.d | ~26 | content/deadmines.d, durotar.d, dustwallow.d, scripting/schedule.d | ~5 each |
+| content/emeralddragons.d | ~25 | the rest of scripts/ and script/ | 0–3 each |
 
 ## Class pass
 

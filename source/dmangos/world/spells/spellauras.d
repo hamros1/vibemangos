@@ -168,7 +168,7 @@ void applyAura(ref Caster caster, const(SpellInfo)* spell, size_t i, UnitRef tar
             map.wake(creature.guid);
             if (isNew) // its spell's script hears of each of its effects (Stoned's statue, a woodcutter's empty hands)
             {
-                import dmangos.script.api : AuraApplied, EntityRef;
+                import dmangos.scripting.api : AuraApplied, EntityRef;
 
                 foreach (j; 0 .. 3)
                     if (applied.effects & (1 << j))
@@ -248,7 +248,7 @@ package(dmangos.world) void remotePeriodicCreatureTick(imported!"dmangos.world.c
     Aura aura, size_t i)
 {
     import std.algorithm.comparison : max;
-    import dmangos.script.api : AuraTicked, EntityRef, SpellContext;
+    import dmangos.scripting.api : AuraTicked, EntityRef, SpellContext;
     import dmangos.world.session.opcodes : Opcode;
 
     if (!context.canWrite())

@@ -8,7 +8,7 @@ Audit of working-tree source at revision `63a67fb`, including local edits. A syn
 - **Lifetime.** `regionAt` already ties the result to its slice at `cluster/regions.d:239`. `world/character/loot.d:615` and the test helper at `world/character/playercreate.d:1317` return borrows into caller-supplied aggregates without that explicit relationship. `vmap/maptree.d:132` exports a struct receiver through an output record. Its observed caller uses GC-array elements and the liquid query consumes the result immediately at line 390. Narrowing the lower-level API is sufficient.
 - **Stored pointers.** `world/character/inventory.d:710,715` deliberately retains the supplied update-field address. `world/character/player.d:226` and `world/character/playercreate.d:357` provide fields of the same owner object, which Inventory also retains. The supplied address must have that owner lifetime. For spell/template pointers stored by auras, casts and creatures, verify that publication of frozen tables precedes retention. Frozen removal/rebuild explicitly leaves existing pointers on the previous version (`frozen.d:352–369`). Ask the owner whether live edits must update those readers.
 - **GC visibility.** The poller encodes connection addresses as integers (net/server.d:221,301). The typed Connection[] at line 213 owns live objects until after the readiness batch and poller removal at line 533. The foreign/kernel integer cannot serve as the sole GC root. The manual slab cursor in `frozen.d:44–74` is native, so numeric alignment arithmetic there cannot hide an otherwise-live GC object. Deep-copy restrictions keep GC pointers out of unregistered slabs, and `edit` registers only the outer row before giving mutable access to indirect fields (`frozen.d:319–332`). For an indirect element inside a separate native child allocation, registering the outer slice descriptor leaves the child bytes unscanned. A later assignment into that child can install a GC reference without a traced owner. Limit edits to replacing an entire frozen value with a fresh deep copy, or deep-thaw the reachable child storage into traced D memory before permitting nested mutation. Preserve the root registration for the outer row in the latter design. `clear` and frozen `remove` drop the bookkeeping without unregistering old ranges. This preserves old issued addresses and can retain old edited rows’ object graphs. Count rebuilds and bytes on real reloads before changing the arena lifetime.
-- **Generation and type checks.** At `store.d:56–58` compare against a live slot as well as its generation. Raw pointers returned by Store and Side must be reacquired after mutation, including growth and dense swap removal. Chunked script states deliberately avoid relocation on pool growth, while generation/occupancy still controls reuse (`script/registry.d:268–309`). Strengthen tick dispatch at `script/registry.d:614–622` to validate the context type against the kind as event dispatch already does.
+- **Generation and type checks.** At `store.d:56–58` compare against a live slot as well as its generation. Raw pointers returned by Store and Side must be reacquired after mutation, including growth and dense swap removal. Chunked script states deliberately avoid relocation on pool growth, while generation/occupancy still controls reuse (`scripting/registry.d:268–309`). Strengthen tick dispatch at `scripting/registry.d:614–622` to validate the context type against the kind as event dispatch already does.
 - **Small simplifications.** The final switch at `world/core/context.d:3775–3785` always returns an actual counter. A ref return expresses this directly. Replace repeated scalar bit-punning with one pair of value-returning helpers based on `vmap/math.d:328,335`, which already compiles as `@safe nothrow @nogc`.
 - **Native ownership.** `navigation.d:122–130` copies the returned tile into D storage before release. `mysql/connection.d:451–479` frees native results after copying each non-null column with its explicit byte length. Keep both copies. In the C++ tile builder, two intermediate array allocations use throwing `new[]` with raw allocations already live. Give them the same failure discipline as the other tile-build steps.
 
@@ -85,10 +85,10 @@ These are pointer results crossing function scope. “Owner-backed” marks an e
 | `source/dmangos/mysql/connection.d:569` | `fakeStore` | Native handle, library symbol, or ABI test double. Follows native owner or static storage. |
 | `source/dmangos/navigation.d:60` | `dmnav_mesh_create` | Native handle, library symbol, or ABI test double. Follows native owner or static storage. |
 | `source/dmangos/navigation.d:64` | `dmnav_query_create` | Native handle, library symbol, or ABI test double. Follows native owner or static storage. |
-| `source/dmangos/script/registry.d:253` | `at` | Chunked pool owner. Valid for the current occupied generation. |
-| `source/dmangos/script/registry.d:305` | `at` | Chunked pool owner. Valid for the current occupied generation. |
-| `source/dmangos/scripts/npcs.d:284` | `which` | Static immutable table, process lifetime. |
-| `source/dmangos/scripts/professions.d:289` | `schoolOf` | Static immutable table, process lifetime. |
+| `source/dmangos/scripting/registry.d:253` | `at` | Chunked pool owner. Valid for the current occupied generation. |
+| `source/dmangos/scripting/registry.d:305` | `at` | Chunked pool owner. Valid for the current occupied generation. |
+| `source/dmangos/content/npcs.d:284` | `which` | Static immutable table, process lifetime. |
+| `source/dmangos/content/professions.d:289` | `schoolOf` | Static immutable table, process lifetime. |
 | `source/dmangos/store.d:56` | `opIndex` | Backing array owner. Reacquire after growth, removal or slot reuse. |
 | `source/dmangos/store.d:140` | `opIndex` | Backing array owner. Reacquire after growth, removal or slot reuse. |
 | `source/dmangos/world/social/auctionhandlers.d:32` | `auctionHouseOf` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
@@ -711,7 +711,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 108 | deref | <code>foreach (ref element; *target)</code> | Q |
 | 120 | deref | <code>*target = cast(U) elements;</code> | Q |
 
-### `source/dmangos/script/registry.d`
+### `source/dmangos/scripting/registry.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -755,39 +755,39 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 638 | dispatch | <code>if (auto state = h ? pools[h.script - 1].at(h.slot, h.generation) : null)</code> | E |
 | 645 | dispatch | <code>auto state = h ? pools[h.script - 1].at(h.slot, h.generation) : null;</code> | E |
 
-### `source/dmangos/script/schedule.d`
+### `source/dmangos/scripting/schedule.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
 | 104 | addr | <code>auto e = &amp;entries[next];</code> | P |
 
-### `source/dmangos/scripts/barrens.d`
+### `source/dmangos/content/barrens.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
 | 619 | lookup | <code>if ((c.entry == 9523 &#124;&#124; c.entry == 9524) &amp;&amp; c !in killed)</code> | B |
 
-### `source/dmangos/scripts/kalimdortesting.d`
+### `source/dmangos/content/kalimdortesting.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
 | 181 | lookup | <code>if (found.length == 0 &#124;&#124; entry !in nearby)</code> | B |
 | 369 | lookup | <code>if (found.length == 0 &#124;&#124; entry !in nearby)</code> | B |
 
-### `source/dmangos/scripts/moltencore.d`
+### `source/dmangos/content/moltencore.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
 | 1435 | lookup | <code>override bool hostAlive(EntityRef who) { return (who.guid in dead) is null; }</code> | B |
 
-### `source/dmangos/scripts/npcs.d`
+### `source/dmangos/content/npcs.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
 | 284 | return, type | <code>private static immutable(Wounded)* which(uint entry)</code> | S |
 | 288 | addr | <code>return &amp;w;</code> | S |
 
-### `source/dmangos/scripts/professions.d`
+### `source/dmangos/content/professions.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -796,19 +796,19 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 296 | addr | <code>return &amp;schools[1];</code> | S |
 | 298 | addr | <code>return &amp;schools[2];</code> | S |
 
-### `source/dmangos/scripts/ruinsofahnqiraj.d`
+### `source/dmangos/content/ruinsofahnqiraj.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
 | 1403 | lookup | <code>override bool hostAlive(EntityRef who) { return (who.guid in dead) is null; }</code> | B |
 
-### `source/dmangos/scripts/spells.d`
+### `source/dmangos/content/spells.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
 | 29 | type | <code>const mana = cast(int)(amount * (it.affectingAuraTotal(e.caster, auraDummy) + 100) / 100);</code> | P |
 
-### `source/dmangos/scripts/testing.d`
+### `source/dmangos/content/testing.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -817,7 +817,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 302 | deref | <code>at = *p;</code> | D |
 | 324 | lookup | <code>bool hostHasAura(EntityRef c, uint) { return (c.guid in aurasOn) !is null; }</code> | B |
 
-### `source/dmangos/scripts/wareffort.d`
+### `source/dmangos/content/wareffort.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|

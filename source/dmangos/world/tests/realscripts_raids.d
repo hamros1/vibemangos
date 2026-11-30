@@ -302,7 +302,7 @@ unittest
 /// A landed Lava Bomb puts Conflagration at the impact point.
 unittest
 {
-    import dmangos.script.api : ActionResult;
+    import dmangos.scripting.api : ActionResult;
 
     if (!haveRealData())
         return;
@@ -589,7 +589,7 @@ unittest
     if (!haveRealData())
         return;
     auto breaths = (Scene s, Creature boss) {
-        import dmangos.scripts.blackwinglair : Chromaggus;
+        import dmangos.content.blackwinglair : Chromaggus;
 
         foreach (side; [9, 10])
         {
@@ -626,7 +626,7 @@ unittest
 {
     if (!haveRealData())
         return;
-    import dmangos.scripts.blackwinglair : BwlEncounter, npcEbonroc, npcFiremaw, npcFlamegor;
+    import dmangos.content.blackwinglair : BwlEncounter, npcEbonroc, npcFiremaw, npcFlamegor;
     import std.algorithm.searching : find;
 
     struct DrakeCase
@@ -683,7 +683,7 @@ unittest
 {
     if (!haveRealData())
         return;
-    import dmangos.scripts.blackwinglair : BwlEncounter, BwlQuestion, npcChromaggus, goDoorChromaggusExit;
+    import dmangos.content.blackwinglair : BwlEncounter, BwlQuestion, npcChromaggus, goDoorChromaggusExit;
 
     Scene s;
     const encounter = Boss("Chromaggus", 469, npcChromaggus, BwlEncounter.chromaggus);
@@ -1205,8 +1205,8 @@ unittest
 {
     if (!haveRealData())
         return;
-    import dmangos.script.api : EncounterState;
-    import dmangos.scripts.ruinsofahnqiraj;
+    import dmangos.scripting.api : EncounterState;
+    import dmangos.content.ruinsofahnqiraj;
 
     enum uint gossipFlag = 1, vendorFlag = 0x80;
     static immutable uint[9] armies = [15385, 15388, 15386, 15390, 15389, 15392, 15391, 15387, 15344];
@@ -1296,8 +1296,8 @@ unittest
     import std.algorithm.iteration : map;
     import std.algorithm.sorting : sort;
     import std.array : array;
-    import dmangos.script.api : EncounterState;
-    import dmangos.scripts.ruinsofahnqiraj;
+    import dmangos.scripting.api : EncounterState;
+    import dmangos.content.ruinsofahnqiraj;
 
     static immutable uint[5] weaknesses = [25177, 25178, 25180, 25181, 25183];
     enum uint supreme = 25176;
@@ -1574,8 +1574,8 @@ unittest
     import std.algorithm.iteration : map;
     import std.algorithm.sorting : sort;
     import std.array : array;
-    import dmangos.script.api : EncounterState;
-    import dmangos.scripts.templeofahnqiraj;
+    import dmangos.scripting.api : EncounterState;
+    import dmangos.content.templeofahnqiraj;
     import dmangos.world.core.defines : UnitFlags;
 
     const b = Boss("Eye of C'Thun", 531, npcEyeOfCthun, Aq40Encounter.cthun, [npcCthun], null);
@@ -1676,8 +1676,8 @@ unittest
 {
     if (!haveRealData())
         return;
-    import dmangos.script.api : EncounterState;
-    import dmangos.scripts.templeofahnqiraj;
+    import dmangos.scripting.api : EncounterState;
+    import dmangos.content.templeofahnqiraj;
     import dmangos.world.core.defines : UnitFlags;
 
     const b = Boss("Eye of C'Thun", 531, npcEyeOfCthun, Aq40Encounter.cthun, [npcCthun], null);
@@ -1726,8 +1726,8 @@ unittest
 {
     if (!haveRealData())
         return;
-    import dmangos.script.api : EncounterState;
-    import dmangos.scripts.templeofahnqiraj;
+    import dmangos.scripting.api : EncounterState;
+    import dmangos.content.templeofahnqiraj;
 
     auto at = spawnOf(531, npcKri);
     auto s = new Scene(531, Position(at.x + 3, at.y, at.z), [classWarrior, classMage], cluster: true);
@@ -1776,8 +1776,8 @@ unittest
 {
     if (!haveRealData())
         return;
-    import dmangos.script.api : EncounterState;
-    import dmangos.scripts.templeofahnqiraj;
+    import dmangos.scripting.api : EncounterState;
+    import dmangos.content.templeofahnqiraj;
     import dmangos.world.core.defines : UnitFlags;
 
     const b = Boss("Viscidus", 531, npcViscidus, Aq40Encounter.viscidus, [], null);
@@ -1826,8 +1826,8 @@ unittest
 {
     if (!haveRealData())
         return;
-    import dmangos.script.api : EncounterState;
-    import dmangos.scripts.templeofahnqiraj;
+    import dmangos.scripting.api : EncounterState;
+    import dmangos.content.templeofahnqiraj;
 
     auto at = spawnOf(531, npcVeknilash);
     auto s = new Scene(531, Position(at.x + 3, at.y, at.z), [classWarrior, classMage, classWarrior], cluster: true);
@@ -1888,8 +1888,8 @@ unittest
 {
     if (!haveRealData())
         return;
-    import dmangos.script.api : EncounterState;
-    import dmangos.scripts.templeofahnqiraj;
+    import dmangos.scripting.api : EncounterState;
+    import dmangos.content.templeofahnqiraj;
 
     const b = Boss("Ouro", 531, npcOuroSpawner, Aq40Encounter.ouro, [npcOuroSpawner], null);
     Scene s;
@@ -1988,8 +1988,8 @@ unittest
 {
     if (!haveRealData())
         return;
-    import dmangos.script.api : EncounterState;
-    import dmangos.scripts.naxxramas;
+    import dmangos.scripting.api : EncounterState;
+    import dmangos.content.naxxramas;
     import dmangos.world.core.defines : UnitFlags;
 
     enum uint entryGate = 181124, exitGate = 181125;
@@ -2074,7 +2074,7 @@ unittest
 {
     if (!haveRealData())
         return;
-    import dmangos.scripts.naxxramas;
+    import dmangos.content.naxxramas;
 
     const encounter = Boss("Gothik the Harvester", 533, npcGothik, NaxxEncounter.gothik, [npcSubBossTrigger]);
     Scene s;
@@ -2153,8 +2153,8 @@ private enum uint horsemenDoor = 181_119, horsemenChest = 181_366, horsemenPorta
 /// A cluster copy of Naxxramas past Gothik, its characters beside the Four Horsemen, the trash cleared.
 private Scene horsemenScene(out Creature[4] four)
 {
-    import dmangos.script.api : EncounterState;
-    import dmangos.scripts.naxxramas : NaxxEncounter;
+    import dmangos.scripting.api : EncounterState;
+    import dmangos.content.naxxramas : NaxxEncounter;
 
     auto at = spawnOf(533, horsemenEntries[0]);
     auto s = new Scene(533, Position(at.x + 3, at.y, at.z), [classWarrior, classMage], cluster: true);
@@ -2188,8 +2188,8 @@ unittest
     if (!haveRealData())
         return;
     import std.math : abs;
-    import dmangos.script.api : EncounterState;
-    import dmangos.scripts.naxxramas : NaxxEncounter;
+    import dmangos.scripting.api : EncounterState;
+    import dmangos.content.naxxramas : NaxxEncounter;
 
     Creature[4] four;
     auto s = horsemenScene(four);
@@ -2297,8 +2297,8 @@ unittest
 {
     if (!haveRealData())
         return;
-    import dmangos.script.api : EncounterState;
-    import dmangos.scripts.naxxramas : NaxxEncounter;
+    import dmangos.scripting.api : EncounterState;
+    import dmangos.content.naxxramas : NaxxEncounter;
 
     Creature[4] four;
     auto s = horsemenScene(four);
@@ -2404,8 +2404,8 @@ unittest
 {
     if (!haveRealData())
         return;
-    import dmangos.scripts.naxxramas : NaxxEncounter, Naxxramas;
-    import dmangos.script.api : EncounterState;
+    import dmangos.content.naxxramas : NaxxEncounter, Naxxramas;
+    import dmangos.scripting.api : EncounterState;
     import dmangos.world.tests.realscriptkit : Dungeon;
 
     enum uint stalagg = 15_929, feugen = 15_930, thaddiusEntry = 15_928;
@@ -2452,7 +2452,7 @@ unittest
 
     // A crash in Thaddius's own fight: he fights on (or wakes again), and his door stays shut until his death.
     {
-        import dmangos.script.api : EntityRef, Signal;
+        import dmangos.scripting.api : EntityRef, Signal;
 
         enum uint door = 181_121; // from Gluth's room: open once Gluth is done, shut while Thaddius's fight is on
         auto d = fight("in his fight");
@@ -2898,7 +2898,7 @@ unittest
 {
     if (!haveRealData())
         return;
-    import dmangos.script.api : ActionResult;
+    import dmangos.scripting.api : ActionResult;
 
     auto s = new Scene(229, Position(83.95f, -325.10f, 91.43f));
     auto eggs = s.objects(175124);
@@ -2919,7 +2919,7 @@ unittest
 /// Kurinnaxx places one visible trap under a player and springs it at that location four seconds later.
 unittest
 {
-    import dmangos.script.api : ActionResult;
+    import dmangos.scripting.api : ActionResult;
 
     if (!haveRealData())
         return;
@@ -2945,7 +2945,7 @@ unittest
 {
     if (!haveRealData())
         return;
-    import dmangos.script.api : ActionResult;
+    import dmangos.scripting.api : ActionResult;
 
     static immutable tiles = [Position(2803.58f, -3675.67f, 273.666f), Position(2765.45f, -3663.31f, 273.667f),
         Position(2747.13f, -3684.35f, 274.352f), Position(2765.76f, -3718.73f, 274.317f)];
@@ -2973,7 +2973,7 @@ unittest
 unittest
 {
     if (!haveRealData()) return;
-    import dmangos.script.api : ActionResult;
+    import dmangos.scripting.api : ActionResult;
 
     const origin = Position(3300, -3100, 300);
     auto s = new Scene(533, origin, [classWarrior, classMage, classWarrior]);
@@ -3017,7 +3017,7 @@ unittest
 {
     if (!haveRealData())
         return;
-    import dmangos.script.api : ActionResult;
+    import dmangos.scripting.api : ActionResult;
     auto origin = Position(3522.386f, -5236.784f, 137.709f);
     auto s = new Scene(533, origin, [classWarrior, classMage], withTerrain: true);
     auto sap = s.summon(15989, origin);
@@ -3067,8 +3067,8 @@ unittest
 {
     if (!haveRealData())
         return;
-    import dmangos.script.api : EncounterState;
-    import dmangos.scripts.naxxramas : NaxxEncounter, npcSapphiron;
+    import dmangos.scripting.api : EncounterState;
+    import dmangos.content.naxxramas : NaxxEncounter, npcSapphiron;
 
     auto s = new Scene(533, frostwyrmLair, [classWarrior, classMage]);
     s.run(400.msecs);
@@ -3085,7 +3085,7 @@ unittest
 /// Whether Sapphiron is in his air phase (Dragon Hover on him).
 private bool hovering(Scene s)
 {
-    import dmangos.scripts.naxxramas : npcSapphiron, Sapphiron;
+    import dmangos.content.naxxramas : npcSapphiron, Sapphiron;
 
     auto sap = s.find(npcSapphiron);
     return sap !is null && sap.auras.find(Sapphiron.dragonHover) !is null;
@@ -3104,8 +3104,8 @@ unittest
         return;
     import std.algorithm.searching : canFind;
     import std.math : abs;
-    import dmangos.script.api : EncounterState;
-    import dmangos.scripts.naxxramas;
+    import dmangos.scripting.api : EncounterState;
+    import dmangos.content.naxxramas;
 
     enum uint waterfall = 181_225;
     auto s = new Scene(533, frostwyrmLair, [classWarrior, classMage, classPriest], withTerrain: true, cluster: true);
@@ -3222,8 +3222,8 @@ unittest
     if (!haveRealData())
         return;
     import std.math : abs;
-    import dmangos.script.api : EncounterState;
-    import dmangos.scripts.naxxramas;
+    import dmangos.scripting.api : EncounterState;
+    import dmangos.content.naxxramas;
 
     auto s = new Scene(533, frostwyrmLair, [classWarrior, classMage], cluster: true);
     s.run(400.msecs);
@@ -3278,8 +3278,8 @@ unittest
 {
     if (!haveRealData())
         return;
-    import dmangos.script.api : EncounterState;
-    import dmangos.scripts.naxxramas;
+    import dmangos.scripting.api : EncounterState;
+    import dmangos.content.naxxramas;
 
     auto s = new Scene(533, frostwyrmLair, [classWarrior, classMage], cluster: true);
     s.run(400.msecs);
@@ -3311,8 +3311,8 @@ unittest
 {
     if (!haveRealData())
         return;
-    import dmangos.script.api : EncounterState;
-    import dmangos.scripts.naxxramas;
+    import dmangos.scripting.api : EncounterState;
+    import dmangos.content.naxxramas;
 
     auto s = new Scene(533, frostwyrmLair, [classWarrior, classMage], cluster: true);
     s.signalCopy(NaxxEncounter.sapphiron, EncounterState.special);
@@ -3372,7 +3372,7 @@ unittest
 {
     if (!haveRealData())
         return;
-    import dmangos.script.api : ActionResult;
+    import dmangos.scripting.api : ActionResult;
     auto s = new Scene(533, Position(3351, -3620, 261.08f), [classPriest]);
     auto widow = s.the(15953);
     auto worshipper = s.the(16506);
@@ -3410,7 +3410,7 @@ unittest
 {
     if (!haveRealData())
         return;
-    import dmangos.script.api : ActionResult;
+    import dmangos.scripting.api : ActionResult;
     import dmangos.world.combat.relations : canAttack;
     import dmangos.world.objects.updatefields : UNIT_FIELD_CHARMEDBY, UNIT_FIELD_FACTIONTEMPLATE;
     const at = spawnOf(533, 15990);
@@ -3530,7 +3530,7 @@ unittest
 {
     if (!haveRealData())
         return;
-    import dmangos.scripts.naxxramas;
+    import dmangos.content.naxxramas;
 
     auto s = new Scene(533, kelthuzadChamber, [classWarrior, classMage], cluster: true);
     s.run(1.seconds);
@@ -3584,8 +3584,8 @@ unittest
     if (!haveRealData())
         return;
     import std.math : abs;
-    import dmangos.script.api : EncounterState;
-    import dmangos.scripts.naxxramas;
+    import dmangos.scripting.api : EncounterState;
+    import dmangos.content.naxxramas;
 
     enum uint chamberDoor = 181_228;
     auto s = new Scene(533, kelthuzadChamber, [classWarrior, classMage], cluster: true);
@@ -3668,8 +3668,8 @@ unittest
 {
     if (!haveRealData())
         return;
-    import dmangos.script.api : ActionResult;
-    import dmangos.scripts.naxxramas;
+    import dmangos.scripting.api : ActionResult;
+    import dmangos.content.naxxramas;
     import dmangos.world.core.defines : Power;
 
     enum uint voidBlast = 27_812, blastDamage = 29_879, detonation = 27_820;
@@ -3729,8 +3729,8 @@ unittest
     if (!haveRealData())
         return;
     import dmangos.cluster.protocol : SimulationOwner;
-    import dmangos.script.api : ActionResult;
-    import dmangos.scripts.naxxramas : Kelthuzad, npcKelthuzad, DetonateManaKelthuzad;
+    import dmangos.scripting.api : ActionResult;
+    import dmangos.content.naxxramas : Kelthuzad, npcKelthuzad, DetonateManaKelthuzad;
     import dmangos.world.instances.instancescripting : toHex;
     import dmangos.world.core.defines : Power;
 
@@ -3790,8 +3790,8 @@ unittest
     if (!haveRealData())
         return;
     import std.math : abs;
-    import dmangos.script.api : ActionResult, EncounterState;
-    import dmangos.scripts.naxxramas;
+    import dmangos.scripting.api : ActionResult, EncounterState;
+    import dmangos.content.naxxramas;
     import dmangos.world.objects.updatefields : UNIT_FIELD_CHARMEDBY;
 
     enum uint chamberDoor = 181_228, shackle = 10_955, chains = 28_408, chainsTarget = 28_410, guardianCount = 5;
@@ -3882,8 +3882,8 @@ unittest
 {
     if (!haveRealData())
         return;
-    import dmangos.script.api : EncounterState;
-    import dmangos.scripts.naxxramas;
+    import dmangos.scripting.api : EncounterState;
+    import dmangos.content.naxxramas;
 
     enum uint chamberDoor = 181_228;
     auto s = new Scene(533, kelthuzadChamber, [classWarrior, classMage], cluster: true);
@@ -3935,8 +3935,8 @@ unittest
 {
     if (!haveRealData())
         return;
-    import dmangos.script.api : EntityRef, Signal;
-    import dmangos.scripts.moltencore;
+    import dmangos.scripting.api : EntityRef, Signal;
+    import dmangos.content.moltencore;
 
     const at = spawnOf(409, npcMagmadar);
     auto s = new Scene(409, Position(at.x + 10, at.y, at.z), [classWarrior, classMage], cluster: true);
@@ -3969,8 +3969,8 @@ unittest
         return;
     import std.algorithm.searching : canFind;
     import std.math : abs;
-    import dmangos.script.api : EncounterState;
-    import dmangos.scripts.moltencore;
+    import dmangos.scripting.api : EncounterState;
+    import dmangos.content.moltencore;
 
     auto s = new Scene(409, Position(760, -1170, -118.6f), [classWarrior, classMage], cluster: true);
     s.run(1.seconds);
@@ -4050,8 +4050,8 @@ unittest
  */
 private Creature ragnarosFight(out Scene s, out long pulledAt)
 {
-    import dmangos.script.api : EncounterState;
-    import dmangos.scripts.moltencore;
+    import dmangos.scripting.api : EncounterState;
+    import dmangos.content.moltencore;
 
     s = new Scene(409, Position(845, -815, -229.6f), [classWarrior, classMage], cluster: true);
     s.run(1.seconds);
@@ -4088,8 +4088,8 @@ unittest
     if (!haveRealData())
         return;
     import std.math : abs;
-    import dmangos.script.api : EncounterState;
-    import dmangos.scripts.moltencore;
+    import dmangos.scripting.api : EncounterState;
+    import dmangos.content.moltencore;
 
     enum int submerged = Ragnaros.sayReinforcements1;
     enum uint emerge = Ragnaros.emerge;
@@ -4156,8 +4156,8 @@ unittest
 {
     if (!haveRealData())
         return;
-    import dmangos.script.api : EncounterState;
-    import dmangos.scripts.moltencore;
+    import dmangos.scripting.api : EncounterState;
+    import dmangos.content.moltencore;
 
     auto s = new Scene(409, Position(845, -815, -229.6f), [classWarrior, classMage], cluster: true);
     s.run(1.seconds);
@@ -4192,8 +4192,8 @@ unittest
 {
     if (!haveRealData())
         return;
-    import dmangos.script.api : EncounterState;
-    import dmangos.scripts.moltencore;
+    import dmangos.scripting.api : EncounterState;
+    import dmangos.content.moltencore;
 
     Scene s;
     long pulledAt;
@@ -4231,7 +4231,7 @@ unittest
 {
     if (!haveRealData())
         return;
-    import dmangos.scripts.zulgurub;
+    import dmangos.content.zulgurub;
 
     enum uint jeklikEntry = 14_517;
     const at = spawnOf(309, jeklikEntry);
@@ -4280,8 +4280,8 @@ unittest
 {
     if (!haveRealData())
         return;
-    import dmangos.script.api : ActionResult;
-    import dmangos.scripts.zulgurub;
+    import dmangos.scripting.api : ActionResult;
+    import dmangos.content.zulgurub;
 
     enum uint delusions = 24_306, healingWard = 24_309, brainWash = 24_262;
     const at = spawnOf(309, npcJindo);
@@ -4326,7 +4326,7 @@ unittest
     if (!haveRealData())
         return;
     import std.math : abs;
-    import dmangos.scripts.zulgurub;
+    import dmangos.content.zulgurub;
 
     const at = Position(-11901.3f, -1906.52f, 65.36f); // where the brazier calls him
     auto s = new Scene(309, Position(at.x + 6, at.y, at.z), [classWarrior, classMage], cluster: true);
@@ -4370,8 +4370,8 @@ unittest
     if (!haveRealData())
         return;
     import std.math : abs;
-    import dmangos.script.api : EncounterState;
-    import dmangos.scripts.zulgurub;
+    import dmangos.scripting.api : EncounterState;
+    import dmangos.content.zulgurub;
 
     const gongAt = objectSpawnOf(309, goGongOfBethekk);
     auto s = new Scene(309, Position(gongAt.x + 3, gongAt.y, gongAt.z), [classWarrior, classMage], cluster: true);
@@ -4439,8 +4439,8 @@ unittest
 {
     if (!haveRealData())
         return;
-    import dmangos.script.api : EncounterState;
-    import dmangos.scripts.zulgurub;
+    import dmangos.scripting.api : EncounterState;
+    import dmangos.content.zulgurub;
 
     const gongAt = objectSpawnOf(309, goGongOfBethekk);
     auto s = new Scene(309, Position(gongAt.x + 3, gongAt.y, gongAt.z), [classWarrior, classMage], cluster: true);
@@ -4465,8 +4465,8 @@ unittest
 {
     if (!haveRealData())
         return;
-    import dmangos.script.api : EncounterState;
-    import dmangos.scripts.zulgurub;
+    import dmangos.scripting.api : EncounterState;
+    import dmangos.content.zulgurub;
 
     const b = Boss("High Priest Thekal", 309, npcThekal, ZgEncounter.thekal, [npcLorkhan, npcZath], null);
     Scene s;
@@ -4519,8 +4519,8 @@ unittest
 {
     if (!haveRealData())
         return;
-    import dmangos.script.api : EncounterState;
-    import dmangos.scripts.zulgurub;
+    import dmangos.scripting.api : EncounterState;
+    import dmangos.content.zulgurub;
 
     auto s = new Scene(309, Position(-12190, -1948, 130.3f), [classWarrior, classMage], cluster: true);
     s.run(1.seconds);

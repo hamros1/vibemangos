@@ -11,10 +11,10 @@ mixin template CreatureScripting()
 {
     import dmangos.world.core.map : Map;
     import dmangos.bytes : ByteReader, ByteWriter;
-    import dmangos.script.api;
-    import dmangos.script.registry : ScriptHandle, ScriptRuntime;
+    import dmangos.scripting.api;
+    import dmangos.scripting.registry : ScriptHandle, ScriptRuntime;
     import dmangos.world.creatures.eventai : castTriggered;
-    import dmangos.script.api : MenuOption, MovementDone, QuestProgress, SpellHost, Waypoint;
+    import dmangos.scripting.api : MenuOption, MovementDone, QuestProgress, SpellHost, Waypoint;
     import dmangos.world.spells : SpellInfo;
 
     private
@@ -46,7 +46,7 @@ mixin template CreatureScripting()
     /// Its script: `name` of `runtime` (no script if none serves it).
     void setBehaviour(ScriptRuntime runtime, string name)
     {
-        import dmangos.script.registry : ScriptKind;
+        import dmangos.scripting.registry : ScriptKind;
 
         if (runtime is null || !runtime.serves(ScriptKind.creature, name))
             return;
@@ -399,7 +399,7 @@ mixin template CreatureScripting()
     /// A dummy or script effect `i` of its spell hit `target`: the spell's script hears of it.
     package(dmangos.world) void spellEffectScript(const(SpellInfo)* spell, size_t i, ulong target, int value)
     {
-        import dmangos.script.api : EffectHit, SpellContext;
+        import dmangos.scripting.api : EffectHit, SpellContext;
 
         if (lore is null)
             return;
@@ -417,7 +417,7 @@ mixin template CreatureScripting()
     /// the amount (`EffectDamage`), or `value` as it is.
     package(dmangos.world) int effectDamageScript(const(SpellInfo)* spell, size_t i, ulong target, int value)
     {
-        import dmangos.script.api : EffectDamage, SpellContext;
+        import dmangos.scripting.api : EffectDamage, SpellContext;
 
         auto handle = lore is null ? ScriptHandle.init : lore.spellScript(spell.id);
         if (!handle)
@@ -435,7 +435,7 @@ mixin template CreatureScripting()
     /// with this creature its host, acting on `world`.
     package(dmangos.world) void spellScriptEvent(E)(const(SpellInfo)* spell, const auto ref E event, Map world)
     {
-        import dmangos.script.api : SpellContext;
+        import dmangos.scripting.api : SpellContext;
 
         if (lore is null || world is null)
             return;
@@ -454,7 +454,7 @@ mixin template CreatureScripting()
     /// The targets of effect `i` of its spell its script keeps (`TargetChecked`): all if the spell has none.
     package(dmangos.world) ulong[] scriptPicked(const(SpellInfo)* spell, size_t i, ulong[] targets)
     {
-        import dmangos.script.api : SpellContext, TargetChecked;
+        import dmangos.scripting.api : SpellContext, TargetChecked;
 
         auto handle = lore is null ? ScriptHandle.init : lore.spellScript(spell.id);
         if (!handle || targets.length == 0)
@@ -871,7 +871,7 @@ mixin template CreatureScripting()
     /// A player (or pet) came into its sight: its script hears of it.
     package(dmangos.world) void unitInSight(UnitRef who)
     {
-        import dmangos.script.registry : ScriptKind;
+        import dmangos.scripting.registry : ScriptKind;
 
         if (behaviour && scripts_.handles!UnitInSight(behaviour))
             raiseScript(UnitInSight(EntityRef(who.combatGuid)));

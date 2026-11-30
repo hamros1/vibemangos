@@ -33,8 +33,8 @@ import dmangos.world.session.opcodes : ChatType;
 import dmangos.world.spells : SpellInfo;
 import dmangos.world.data.worlddata : SpellListEntry;
 import dmangos.world.creatures.eventai : Scripted;
-import dmangos.script.registry : ScriptHandle, ScriptRuntime;
-import dmangos.script.api : ActionResult, MenuOption, QuestProgress, Waypoint, CreatureHost, Damaged, Died, EnteredCombat, EntityRef, Evaded, KilledUnit, Reset, UnitInSight;
+import dmangos.scripting.registry : ScriptHandle, ScriptRuntime;
+import dmangos.scripting.api : ActionResult, MenuOption, QuestProgress, Waypoint, CreatureHost, Damaged, Died, EnteredCombat, EntityRef, Evaded, KilledUnit, Reset, UnitInSight;
 import dmangos.world.objects.updatefields;
 import dmangos.vmap.math : Vector3;
 import dmangos.world.combat.unit : combatRelations, UnitKind, UnitRef;
@@ -112,7 +112,7 @@ enum int combatManagerTick = 1200;
 enum uint aiReactionHostile = 2;
 
 /// See the module documentation.
-import dmangos.script.api : ScourgeCampHost;
+import dmangos.scripting.api : ScourgeCampHost;
 
 final class CreatureAI : Scripted, CreatureHost, ScourgeCampHost
 {

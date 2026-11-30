@@ -275,7 +275,7 @@ unittest
 unittest
 {
     import dmangos.bytes : ByteReader;
-    import dmangos.script.api : ActionResult;
+    import dmangos.scripting.api : ActionResult;
     import std.format : format;
     import dmangos.world.objects.updatefields : UNIT_CHANNEL_SPELL, UNIT_FIELD_CHANNEL_OBJECT, UNIT_FIELD_MAXPOWER1,
         UNIT_FIELD_POWER1;

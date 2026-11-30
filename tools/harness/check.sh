@@ -55,7 +55,7 @@ unit_pid=$!
 stage "engine modules that import a script module"
 # The world's own code knows no boss: what it must know of a script's spell or quest the script module declares
 # (`SpellRule`, `QuestRule`, a `@spell` script), and only the tests name scripts.
-if grep -nE 'import dmangos\.(scripts|content)\.' $(find "$REPO"/source/dmangos/world -name '*.d' | grep -vE '/(real[^/]*|[^/]*tests?|testclient|testdata)\.d$'); then
+if grep -nE 'import dmangos\.(scripts|content)\.' $(find "$REPO"/source/dmangos/world -name '*.d' ! -path '*/world/tests/*'); then
     echo "FAIL: an engine module imports a script module"; kill $servers_pid $unit_pid 2>/dev/null; exit 1
 fi
 stage "encounter summons kept across a crash, or listed as not"

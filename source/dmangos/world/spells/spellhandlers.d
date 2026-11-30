@@ -875,7 +875,7 @@ private:
         }
         // The cast began: the spell's script hears of it before anything of it happens (`OnSuccessfulStart`).
         {
-            import dmangos.script.api : CastStarted, EntityRef;
+            import dmangos.scripting.api : CastStarted, EntityRef;
 
             spellScriptEvent(spell, CastStarted(EntityRef(player.guid), EntityRef(targets.unit)));
         }
@@ -2593,7 +2593,7 @@ private:
             return SpellCastResult.ok;
         // Last, the spell's script may refuse it (CMaNGOS's `OnCheckCast`): a capture's creature, a camera's turtle.
         {
-            import dmangos.script.api : CastChecked, CastRefusal, EntityRef;
+            import dmangos.scripting.api : CastChecked, CastRefusal, EntityRef;
 
             CastRefusal refusal;
             if (spellScriptEvent(spell, CastChecked(EntityRef(player.guid), EntityRef(targets.unit)), refusal))
@@ -4941,7 +4941,7 @@ private:
     package(dmangos.world) void summonCompanion(const(SpellInfo)* spell, size_t i)
     {
         import std.math : PI;
-        import dmangos.script.api : EntityRef, Reaction;
+        import dmangos.scripting.api : EntityRef, Reaction;
         import dmangos.world.creatures.creature : TempSpawnType;
         import dmangos.world.core.defines : UnitFlags;
         import dmangos.world.objects.movement : Position;

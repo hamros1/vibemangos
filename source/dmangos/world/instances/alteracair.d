@@ -70,7 +70,7 @@ mixin template ValleyAir()
     import dmangos.world.creatures.creature : TempSpawnType;
     import dmangos.world.instances.alterac : factions, generals;
     import dmangos.world.combat.relations : canAttack, ReputationRank;
-    import dmangos.script.api : Location;
+    import dmangos.scripting.api : Location;
 
     enum FlightState : ubyte { captive, escaping, ready, departed }
     private struct Rescue

@@ -32,7 +32,7 @@ import dmangos.world.core.grid : cellKeyAt;
 import dmangos.world.creatures.motion : MotionType, WaypointNode, WaypointStore;
 import dmangos.world.character.loot : lootColumns, lootRow, LootStore, LootStores;
 import dmangos.world.creatures.npcdata : BroadcastText, NpcData;
-import dmangos.script.api : Location, Waypoint;
+import dmangos.scripting.api : Location, Waypoint;
 import dmangos.world.objects : HighGuid, makeGuid, temporaryCounterStart;
 import dmangos.world.character.quests : QuestData, QuestPhaseState, QuestSpawnPhase;
 import dmangos.world.spells : SpellData;

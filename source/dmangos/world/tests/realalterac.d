@@ -155,7 +155,7 @@ unittest
 unittest
 {
     if (!haveRealData()) return;
-    import dmangos.script.api : QuestProgress;
+    import dmangos.scripting.api : QuestProgress;
     import dmangos.world.core.defines : inventorySlotBag0, inventorySlotItemStart, inventorySlotItemEnd;
     import dmangos.world.spells.spellcast : SpellTargets, TargetFlags;
     import dmangos.world.creatures.motion : MotionType;

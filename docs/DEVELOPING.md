@@ -180,11 +180,11 @@ Run `python3 tools/commands_doc.py` after editing the catalog.
 
 ### Write a script
 
-Scripts are D structs in `source/dmangos/scripts/` (one module per dungeon or area; a new module is
-added to `scriptModules` in `scripts/package.d`). docs/SCRIPTING.md has the design.
+Scripts are D structs in `source/dmangos/content/` (one module per dungeon or area; a new module is
+added to `scriptModules` in `content/package.d`). docs/SCRIPTING.md has the design.
 
 ```d
-import dmangos.script;
+import dmangos.scripting;
 
 @creature("boss_example")                        // creature_template.ScriptName
 struct Example

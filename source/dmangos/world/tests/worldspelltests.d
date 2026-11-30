@@ -1,5 +1,5 @@
 /**
- * The spell scripts of items, quests and the world in the world (`dmangos.scripts.worldspells` and the zones'):
+ * The spell scripts of items, quests and the world in the world (`dmangos.content.worldspells` and the zones'):
  * food's chewing at the heartbeat, an opening that calls the enemies near, a capture refused at the wrong
  * creature, a statue's stone skin, a hex that ends in its curses, the Wondervolt's shapes and hate halved.
  */
@@ -194,7 +194,7 @@ unittest
 /// The Wondervolt's trap (`spell_wondervolt_trap`): who it is cast at takes one of its four shapes.
 unittest
 {
-    import dmangos.scripts.worldobjects : Wondervolt;
+    import dmangos.content.worldobjects : Wondervolt;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -301,7 +301,7 @@ unittest
 /// A Blackrock Outrunner's Net roots its target and halves only that target's threat.
 unittest
 {
-    import dmangos.script.api : ActionResult;
+    import dmangos.scripting.api : ActionResult;
     import dmangos.world.tests.realspelltests : classWarriorId, haveRealData, RealWorld;
 
     if (!haveRealData())
@@ -352,7 +352,7 @@ unittest
 /// a costume of the target's sex, a tribute of the user's race, Hourglass Sand taking the bronze affliction.
 unittest
 {
-    import dmangos.scripts.itemeffects : DeviateFish;
+    import dmangos.content.itemeffects : DeviateFish;
     import dmangos.world.spells.auras : makeAura;
 
     auto db = newDatabase();

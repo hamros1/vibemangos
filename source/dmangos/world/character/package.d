@@ -74,7 +74,7 @@ import dmangos.world.social : FriendInfo, Contacts;
 import dmangos.world.social.guildhandlers : GuildHandlers;
 import dmangos.world.creatures.pethandlers : PetHandlers;
 import dmangos.world.creatures.petauras : PetAuraRules;
-import dmangos.script.api : MenuOption, QuestProgress;
+import dmangos.scripting.api : MenuOption, QuestProgress;
 import dmangos.world.social.grouphandlers : Grouping;
 import dmangos.world.character.exploration : Explorer;
 import dmangos.world.character.environment : Surroundings;
@@ -180,7 +180,7 @@ final class Character : OnlinePlayer, Looter
         imported!"dmangos.world.instances.battleground".Battlegrounds battlegrounds; /// the world context's, given at construction
         imported!"dmangos.world.creatures.creaturedeath".DeadCreatures deadCreatures; /// the world context's, given at construction
         imported!"dmangos.world.social.grouprelay".GroupRelay groupRelay; /// the world context's, given at construction
-        imported!"dmangos.script.registry".ScriptRuntime scripts; /// the world context's, given at construction
+        imported!"dmangos.scripting.registry".ScriptRuntime scripts; /// the world context's, given at construction
         imported!"dmangos.world.events.worldpvp".WorldPvpFollower worldPvp; /// the world context's, given at construction
         imported!"dmangos.world.events.scourge".InvasionFollower invasionHere; /// the world context's, given at construction
         MonoTime migratedAt;     // when the player last moved between nodes

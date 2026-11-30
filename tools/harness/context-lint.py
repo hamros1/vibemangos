@@ -37,7 +37,7 @@ def body(text):
 def counts():
     found = {}
     paths = []
-    for part in ('world', 'content', 'scripting', 'scripts', 'script'):
+    for part in ('world', 'content', 'scripting'):
         paths += glob.glob(os.path.join(REPO, 'source', 'dmangos', part, '**', '*.d'), recursive=True)
     for path in sorted(paths):
         name = os.path.relpath(path, os.path.join(REPO, 'source', 'dmangos'))

@@ -142,7 +142,7 @@ package(dmangos.world) enum GameObjectAction : uint
 }
 
 /// See the module documentation.
-import dmangos.script.registry : ScriptHandle, ScriptRuntime;
+import dmangos.scripting.registry : ScriptHandle, ScriptRuntime;
 
 final class GameObject : Replicable, Moving, PerViewer
 {

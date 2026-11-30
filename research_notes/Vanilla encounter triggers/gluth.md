@@ -4,7 +4,7 @@
 
 ### Takeaway
 
-Blizzard explicitly ruled out elapsed time as the cause. The studio did not disclose the controlling event, resource, or threshold. The emulator’s first and recurring 105-second timers remain a confirmed discrepancy. [Blizzard’s Abomination Quarter notes](https://us.forums.blizzard.com/en/wow/t/wow-classic-era-%E2%80%9Cnot-a-bug%E2%80%9D-list-updated-april-22-2021/175887) · [Pinned encounter implementation](https://github.com/hamros1/vibemangos/blob/780ff1948f923d735e4abef929b4d026e9278fee/source/dmangos/scripts/naxxramas.d#L1521)
+Blizzard explicitly ruled out elapsed time as the cause. The studio did not disclose the controlling event, resource, or threshold. The emulator’s first and recurring 105-second timers remain a confirmed discrepancy. [Blizzard’s Abomination Quarter notes](https://us.forums.blizzard.com/en/wow/t/wow-classic-era-%E2%80%9Cnot-a-bug%E2%80%9D-list-updated-april-22-2021/175887) · [Pinned encounter implementation](https://github.com/hamros1/vibemangos/blob/780ff1948f923d735e4abef929b4d026e9278fee/source/dmangos/content/naxxramas.d#L1521)
 
 ### Cited Findings
 
@@ -56,7 +56,7 @@ Capture multiple Blizzard Classic Era pulls lasting through Decimate, including 
 ### Inferences
 
 - Design a discrimination test with comparable boss DPS but different numbers of living chows, and comparable chow counts but different boss DPS, attack uptime or Frenzy dispels. Record each distinct chow GUID, its first appearance, deaths and devours, boss health, boss swings including misses, successful casts and Decimate. Missing summon events must be marked unknown. Distinguish the first damage event from the causal event. [Warcraft Logs](https://classic.warcraftlogs.com/help/start) · [BigWigs Decimate detector](https://github.com/BigWigsMods/BigWigs_Classic/blob/master/Naxxramas_Classic/Gluth.lua)
-- Once a candidate survives these comparisons, reserve independent pulls to falsify it. Test one event below the proposed threshold, its crossing more than once, issue of exactly one cast, a wipe and immediate repull, and a full pull passing 105 seconds without the proposed state. [Current scheduling and encounter tests](https://github.com/hamros1/vibemangos/blob/780ff1948f923d735e4abef929b4d026e9278fee/source/dmangos/scripts/naxxramas.d#L1500)
+- Once a candidate survives these comparisons, reserve independent pulls to falsify it. Test one event below the proposed threshold, its crossing more than once, issue of exactly one cast, a wipe and immediate repull, and a full pull passing 105 seconds without the proposed state. [Current scheduling and encounter tests](https://github.com/hamros1/vibemangos/blob/780ff1948f923d735e4abef929b4d026e9278fee/source/dmangos/content/naxxramas.d#L1500)
 
 ### Gaps
 

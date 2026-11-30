@@ -8,8 +8,8 @@ module dmangos.world.instances.instancescripting;
 
 import dmangos.bytes : ByteReader, ByteWriter;
 import dmangos.log : info;
-import dmangos.script.api;
-import dmangos.script.registry : KindInfo, ScriptHandle, ScriptKind, ScriptRuntime;
+import dmangos.scripting.api;
+import dmangos.scripting.registry : KindInfo, ScriptHandle, ScriptKind, ScriptRuntime;
 import std.meta : staticIndexOf;
 import dmangos.world.creatures.creature : Creature, TempSpawnType;
 import dmangos.world.core.context : WorldContext;

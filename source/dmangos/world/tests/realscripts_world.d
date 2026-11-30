@@ -64,7 +64,7 @@ EscortCase[] escortCases(const WorldData data)
     }
 
     EscortCase[] cases;
-    const dir = buildNormalizedPath(dirName(__FILE_FULL_PATH__), "..", "..", "scripts");
+    const dir = buildNormalizedPath(dirName(__FILE_FULL_PATH__), "..", "..", "content");
     foreach (file; dirEntries(dir, "*.d", SpanMode.shallow))
     {
         const text = readText(file.name);
@@ -189,7 +189,7 @@ shared static this()
 /// Performs the player interactions at each of Windsor's stops in the prison.
 private void driveJailBreak(Scene scene, ref size_t next)
 {
-    import dmangos.scripts.blackrockdepths : MarshalWindsor, dughal, tobias, jaz, ograbisi, shill, crest;
+    import dmangos.content.blackrockdepths : MarshalWindsor, dughal, tobias, jaz, ograbisi, shill, crest;
 
     struct Stop
     {
@@ -274,11 +274,11 @@ private struct TriageTreatment
 string runEscort(const EscortCase c, bool leave, out long ms, bool only = false)
 {
     import std.algorithm.comparison : clamp, max;
-    import dmangos.scripts.felwood : Arei;
-    import dmangos.scripts.feralas : GrimtotemCageDoor, KindalMoonweaver;
-    import dmangos.scripts.moonglade : KeeperRemulos, Eranikus;
-    import dmangos.scripts.npcs : questTriageAlliance, questTriageHorde;
-    import dmangos.scripts.stormwind : ReginaldWindsor, SquireRowe, questGreatMasquerade, questStormwindRendezvous;
+    import dmangos.content.felwood : Arei;
+    import dmangos.content.feralas : GrimtotemCageDoor, KindalMoonweaver;
+    import dmangos.content.moonglade : KeeperRemulos, Eranikus;
+    import dmangos.content.npcs : questTriageAlliance, questTriageHorde;
+    import dmangos.content.stormwind : ReginaldWindsor, SquireRowe, questGreatMasquerade, questStormwindRendezvous;
     import dmangos.world.character.quests : QuestStatus;
     import dmangos.world.spells.spellcast : SpellTargets, TargetFlags;
     import dmangos.world.objects.updatefields : UNIT_NPC_FLAGS;
@@ -392,7 +392,7 @@ string runEscort(const EscortCase c, bool leave, out long ms, bool only = false)
         }
         if (c.entry == 7850) // Kernobee follows the player to the clean zone door.
         {
-            const exit = imported!"dmangos.scripts.gnomeregan".Kernobee.endPlace;
+            const exit = imported!"dmangos.content.gnomeregan".Kernobee.endPlace;
             leadTo = Position(exit.x, exit.y, exit.z);
             s.stayWith = null;
         }
@@ -434,9 +434,9 @@ string runEscort(const EscortCase c, bool leave, out long ms, bool only = false)
         TriageTreatment treatment;
         enum uint eranikus = 15491;
         const over = s.runUntil(() {
-            import dmangos.scripts.blackrockdepths : MarshalWindsor;
+            import dmangos.content.blackrockdepths : MarshalWindsor;
             import dmangos.world.objects.updatefields : UNIT_FIELD_BYTES_1;
-            import dmangos.script.api : StandState;
+            import dmangos.scripting.api : StandState;
 
             // Dorius's marksman must finish his shot. Eranikus must survive at low health.
             const spare = c.entry == 8284 ? 8338 : c.quest == KeeperRemulos.questNightmareManifests ? eranikus : 0;

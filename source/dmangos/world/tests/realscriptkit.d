@@ -165,7 +165,7 @@ final class Dungeon
     /// The dungeon script's state as the copy saved it (`instance.data`), read into a fresh `S`.
     S saved(S)()
     {
-        import dmangos.script.state : loadScript;
+        import dmangos.scripting.state : loadScript;
         import dmangos.world.instances.instancescripting : instanceDataPrefix, instanceScriptBytes;
 
         S state;
@@ -235,7 +235,7 @@ final class Dungeon
     }
 
     /// Where character `i` stands with quest `quest`.
-    imported!"dmangos.script.api".QuestProgress questStatus(uint quest, size_t i = 0)
+    imported!"dmangos.scripting.api".QuestProgress questStatus(uint quest, size_t i = 0)
     {
         return unit(i).questStatusOf(quest);
     }

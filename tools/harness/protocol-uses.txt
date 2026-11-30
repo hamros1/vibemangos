@@ -1,6 +1,6 @@
 # Packet writers (ByteWriter) each module may have outside dmangos.protocol (tools/harness/protocol-lint.py): only ever lowered.
-script/registry.d 4
-script/state.d 3
+scripting/registry.d 4
+scripting/state.d 3
 world/session/addons.d 3
 world/social/auctionhandlers.d 1
 world/spells/aurahandlers.d 3

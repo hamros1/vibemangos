@@ -49,7 +49,7 @@ import std.string : capitalize, indexOf;
 import std.uni : sicmp, toLower;
 import dmangos.auth.accounts : AccountLevel;
 import dmangos.log : error, info, warning;
-import dmangos.script.api : EntityRef;
+import dmangos.scripting.api : EntityRef;
 import dmangos.world.gm.commands : ChatColor, colored, dateTimeString, durationString,
     ctimeString, parseDuration, isIPv4Address, Nullable, Rest, secondsPerDay, secondsPerHour, secondsPerMinute;
 import dmangos.world.core.context : ShutdownTimer;

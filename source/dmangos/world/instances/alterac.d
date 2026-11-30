@@ -549,7 +549,7 @@ private:
 
     private void sendToEnemyBase(Battleground copy, Creature unit, ubyte side)
     {
-        import dmangos.script.api : Location;
+        import dmangos.scripting.api : Location;
         foreach (ref spawn; copy.context.data.creatureSpawns)
             if (spawn.map == copy.mapId && spawn.entry == generals[1 - side])
             {
@@ -561,7 +561,7 @@ private:
 
     private void advanceProcession(Battleground copy, ubyte side, Duration elapsed)
     {
-        import dmangos.script.api : Location;
+        import dmangos.scripting.api : Location;
         import dmangos.world.core.map : MapObject;
         auto trail = &processions[side];
         trail.nextCheck -= elapsed;

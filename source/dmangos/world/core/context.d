@@ -63,9 +63,9 @@ import dmangos.world.creatures.creaturelore : CreatureLore;
 import dmangos.world.core.mapworld : MapWorld;
 import dmangos.world.creatures.npcdata : BroadcastText;
 import dmangos.world.spells : SpellInfo;
-import dmangos.script.api : ActionResult, EntityRef, GameObjectHost, Location, QuestProgress, Waypoint;
-import dmangos.script.registry : ScriptHandle, ScriptKind, ScriptRuntime;
-import dmangos.scripts : scriptModules;
+import dmangos.scripting.api : ActionResult, EntityRef, GameObjectHost, Location, QuestProgress, Waypoint;
+import dmangos.scripting.registry : ScriptHandle, ScriptKind, ScriptRuntime;
+import dmangos.content : scriptModules;
 import dmangos.world.instances.instancescripting : InstanceScript;
 import dmangos.world.social.guild : Guilds, Guild, GuildRight;
 import dmangos.world.character.characterdb : DeleteOptions, GuidCounters;
@@ -365,7 +365,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
     /// The guilds, all of them, as saved (`dmangos.world.social.guild`).
     Guilds guilds;
 
-    /// The gameplay scripts (docs/SCRIPTING.md), found in `dmangos.scripts` at compile time.
+    /// The gameplay scripts (docs/SCRIPTING.md), found in `dmangos.content` at compile time.
     private ScriptRuntime scripts_;
     /// ditto: its getter (a role, `MapWorld`, names it)
     @property ScriptRuntime scripts() { return scripts_; }
@@ -907,7 +907,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
         links.queueLinked(m.id, m.instanceId, back);
         if (auto script = m.instanceId in instanceScripts)
         {
-            import dmangos.script.api : CreatureLoaded, EntityRef;
+            import dmangos.scripting.api : CreatureLoaded, EntityRef;
 
             script.raise(CreatureLoaded(EntityRef(back.guid)));
         }
@@ -1506,7 +1506,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
     void objectArrived(Map map, MapObject object)
     {
         if (auto go = cast(GameObject) object)
-            if (go.behaviour && scripts.handles!(imported!"dmangos.script.api".Spawned)(go.behaviour))
+            if (go.behaviour && scripts.handles!(imported!"dmangos.scripting.api".Spawned)(go.behaviour))
                 objectScripts.objectArrivals ~= objectScripts.GameObjectArrival(go, map);
     }
 
@@ -1580,7 +1580,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
     /// the player's to join again.
     void playerAdded(Map map, Inhabitant who)
     {
-        import dmangos.script.api : PlayerEntered;
+        import dmangos.scripting.api : PlayerEntered;
 
         const instance = map.instanceId, id = map.id;
         if (!instance && !config.cluster.enabled)
@@ -2587,7 +2587,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
      */
     ActionResult signalCreature(Map world, EntityRef from, EntityRef to, uint id, int value)
     {
-        import dmangos.script.api : ActionResult;
+        import dmangos.scripting.api : ActionResult;
         import dmangos.world.cluster.replication : Replica;
 
         auto map = world;
@@ -2686,7 +2686,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
     /// passed on if its creature has moved on again.
     void scriptSignalArrived(const ref ScriptSignal m)
     {
-        import dmangos.script.api : EntityRef;
+        import dmangos.scripting.api : EntityRef;
         import dmangos.world.cluster.replication : Replica;
 
         if (m.sequence <= signalsSeen.get(m.origin, 0))
@@ -2778,7 +2778,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
     /// A `Signal` for the script of continent `map` (nothing if it has none here).
     void signalWorld(uint map, EntityRef from, uint id, int value)
     {
-        import dmangos.script.api : Signal;
+        import dmangos.scripting.api : Signal;
 
         if (auto script = map in worldScripts)
             script.raise(Signal(from, id, value));
@@ -2880,7 +2880,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
     /// A `Signal` for the script of dungeon copy `instance` (nothing if it has none).
     void signalDungeon(uint instance, EntityRef from, uint id, int value)
     {
-        import dmangos.script.api : Signal;
+        import dmangos.scripting.api : Signal;
 
         if (auto script = instance in instanceScripts)
             script.raise(Signal(from, id, value));
@@ -2891,7 +2891,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
     /// the copy's script hears of it (`CreatureEngaged`, `CreatureEvaded`).
     void dungeonFight(uint instance, EntityRef creature, EntityRef enemy)
     {
-        import dmangos.script.api : CreatureEngaged, CreatureEvaded;
+        import dmangos.scripting.api : CreatureEngaged, CreatureEvaded;
 
         if (auto script = instance in instanceScripts)
         {
@@ -2906,7 +2906,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
     /// `target`: the dungeon copy's script hears of it, then (unless it consumed it) the event's database script runs.
     void scriptedEvent(uint event, Map map, ulong source, ulong target)
     {
-        import dmangos.script.api : EntityRef, EventHappened;
+        import dmangos.scripting.api : EntityRef, EventHappened;
         import dmangos.world.creatures.dbscripts : DbScriptType;
 
         if (map is null || event == 0)

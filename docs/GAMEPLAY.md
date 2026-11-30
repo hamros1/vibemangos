@@ -308,7 +308,7 @@ See the [roadmap](ROADMAP.md) for open work, the [spell audit](SPELLS.md) for sp
   (`SPELL_ATTR_SCALES_WITH_CREATURE_LEVEL`) do damage, heals and absorbs as its level's base damage is to
   the spell level's, and cost mana as CMaNGOS scales it.
 * **Scripts in D** ([scripting](SCRIPTING.md)): gameplay the database cannot describe is written as D
-  structs in `source/dmangos/scripts/`, bound by the world database's `ScriptName` columns
+  structs in `source/dmangos/content/`, bound by the world database's `ScriptName` columns
   (`creature_template`, `instance_template`) and found at compile time. A script handles typed
   events (`EnteredCombat`, `Damaged`, `Died`, `CreatureDied`, ...) and acts through a context that
   holds no pointers (cast, say a `script_texts` row, equip, stand, summon, signal another script,

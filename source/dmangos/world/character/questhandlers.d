@@ -102,7 +102,7 @@ private:
      */
     package(dmangos.world) void outsideQuestAid(ulong helper)
     {
-        import dmangos.script.api : EntityRef;
+        import dmangos.scripting.api : EntityRef;
 
         if (helper == player.guid || !EntityRef(helper).isPlayer)
             return;
@@ -619,14 +619,14 @@ private:
         // The giver's script hears of it: an escort sets off, say.
         if (auto creature = cast(Creature) map.findObject(giver.guid))
         {
-            import dmangos.script.api : EntityRef, QuestAccepted;
+            import dmangos.scripting.api : EntityRef, QuestAccepted;
 
             creature.ai.raiseFrom(map, QuestAccepted(EntityRef(player.guid), id));
         }
         // A game object giver's script too (the Crystalline Tear).
         else if (auto go = cast(imported!"dmangos.world.objects.gameobject".GameObject) map.findObject(giver.guid))
         {
-            import dmangos.script.api : EntityRef;
+            import dmangos.scripting.api : EntityRef;
 
             context.objectScripts.gameObjectQuestAccepted(go, map, EntityRef(player.guid), id);
         }
@@ -850,13 +850,13 @@ private:
         }
         if (auto creature = cast(Creature) map.findObject(request.guid))
         {
-            import dmangos.script.api : EntityRef, QuestRewarded;
+            import dmangos.scripting.api : EntityRef, QuestRewarded;
 
             creature.ai.raiseFrom(map, QuestRewarded(EntityRef(player.guid), request.id));
         }
         else if (auto go = cast(imported!"dmangos.world.objects.gameobject".GameObject) map.findObject(request.guid))
         {
-            import dmangos.script.api : EntityRef;
+            import dmangos.scripting.api : EntityRef;
 
             context.objectScripts.gameObjectQuestRewarded(go, map, EntityRef(player.guid), request.id);
         }

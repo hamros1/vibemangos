@@ -196,7 +196,7 @@ private:
         // Its script first (`GossipHello`): it may show its own menu.
         if (auto scripted = cast(Creature) map.findObject(request.guid))
         {
-            import dmangos.script.api : EntityRef, GossipHello;
+            import dmangos.scripting.api : EntityRef, GossipHello;
 
             if (scripted.ai.raiseFrom(map, GossipHello(EntityRef(player.guid))))
                 return;
@@ -245,7 +245,7 @@ private:
         {
             if (auto scripted = cast(Creature) map.findObject(request.guid))
             {
-                import dmangos.script.api : EntityRef, GossipSelect;
+                import dmangos.scripting.api : EntityRef, GossipSelect;
 
                 // A menu the script built: the option's action is the script's to act on.
                 if (scriptGossipShown)
@@ -349,7 +349,7 @@ private:
         send(message);
     }
 
-    import dmangos.script.api : MenuOption;
+    import dmangos.scripting.api : MenuOption;
 
     /// A menu a creature's script built from its options, under `npc_text` `textId`.
     package(dmangos.world) void sendScriptGossip(ulong npc, uint textId, const(MenuOption)[] options, bool withQuests)

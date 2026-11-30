@@ -11,7 +11,7 @@ import dmangos.world.core.idsource : IdSource;
 import dmangos.world.instances.instancescripting : InstanceScript;
 import dmangos.world.objects.gameobject : GameObject, GameObjectSpawn;
 import dmangos.world.core.map : GameObjectOnMap, Map;
-import dmangos.script.api : Location;
+import dmangos.scripting.api : Location;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.core.worldenvironment : WorldEnvironment;
 
@@ -82,7 +82,7 @@ final class Summons
         if (map.instanceId) // the dungeon's script hears of it as of any creature of the copy
             if (auto script = instanceScript(map.instanceId))
             {
-                import dmangos.script.api : CreatureLoaded, EntityRef;
+                import dmangos.scripting.api : CreatureLoaded, EntityRef;
 
                 script.raise(CreatureLoaded(EntityRef(creature.guid), true));
             }

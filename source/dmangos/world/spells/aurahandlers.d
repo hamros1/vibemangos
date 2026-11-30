@@ -431,7 +431,7 @@ private:
         flushPlayerChanges();
         if (isNew) // its spell's script hears of each of its effects (whoever cast it)
         {
-            import dmangos.script.api : AuraApplied, EntityRef;
+            import dmangos.scripting.api : AuraApplied, EntityRef;
 
             foreach (i; 0 .. 3)
                 if (applied.effects & (1 << i))
@@ -440,7 +440,7 @@ private:
         }
         else if (applied.stacks > stacksBefore && stacksBefore) // a creature's, one more stack: its script hears
         {
-            import dmangos.script.api : AuraStacked, EntityRef;
+            import dmangos.scripting.api : AuraStacked, EntityRef;
 
             if (auto caster = map.creatureAt(applied.caster))
                 if (caster.ai !is null)
@@ -514,7 +514,7 @@ private:
         checkpointEncounterAura(aura);
         flushPlayerChanges();
         {
-            import dmangos.script.api : AuraEnded, EntityRef;
+            import dmangos.scripting.api : AuraEnded, EntityRef;
 
             foreach (i; 0 .. 3)
                 if (aura.effects & (1 << i))
@@ -1112,7 +1112,7 @@ private:
         player.auras.update(ms, ticks, expired, heartbeats);
         foreach (tick; ticks)
         {
-            import dmangos.script.api : AuraTickEnded, EntityRef;
+            import dmangos.scripting.api : AuraTickEnded, EntityRef;
 
             selfTick(tick.aura, tick.effect);
             savedTick |= tick.aura.duration > 0 && scripts.rule(tick.aura.spell.id).savedEachTick;
@@ -1160,7 +1160,7 @@ private:
     /// The player's heartbeat: the scripts of its auras' spells hear of each effect (food's chewing).
     private void auraHeartbeat()
     {
-        import dmangos.script.api : AuraHeartbeat, EntityRef;
+        import dmangos.scripting.api : AuraHeartbeat, EntityRef;
 
         foreach (aura; player.auras.list.dup)
             foreach (i; 0 .. 3)

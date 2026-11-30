@@ -1198,7 +1198,7 @@ mixin template DbScriptRunner()
     private void deliverOutdoorObject(Map where, ref OutdoorSummonRequest request)
     {
         import dmangos.log : warning;
-        import dmangos.script.api : Location;
+        import dmangos.scripting.api : Location;
         import dmangos.serialization : deserialize;
         import dmangos.world.core.grid : cellKeyAt;
         import dmangos.world.instances.instancescripting : fromHex;
@@ -1965,7 +1965,7 @@ mixin template DbScriptRunner()
         if (map.instanceId)
             if (auto script = map.instanceId in instanceScripts)
             {
-                import dmangos.script.api : EntityRef, ObjectLoaded;
+                import dmangos.scripting.api : EntityRef, ObjectLoaded;
 
                 script.raise(ObjectLoaded(EntityRef(made.guid)));
             }

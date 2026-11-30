@@ -1,5 +1,5 @@
 /**
- * The five-player dungeons' scripts (`dmangos.scripts.*`) on the real data: each encounter in a copy of its real map,
+ * The five-player dungeons' scripts (`dmangos.content.*`) on the real data: each encounter in a copy of its real map,
  * its creatures the world database's spawns, fought by a character of the dungeon's level kept alive
  * (`dmangos.world.tests.realscriptkit`), asserting what the data and the sources say the script does: its phases at their
  * health, its spells (by id, as the client is told of them), its adds, its lines (`script_texts`), its doors, the copy's
@@ -22,8 +22,8 @@ import dmangos.world.objects.updatefields;
 /// Onyxia's saved airborne fight keeps the boss and surviving whelps in the original copy.
 unittest
 {
-    import dmangos.script.api : EncounterState;
-    import dmangos.scripts.onyxia : Onyxia, OnyxiasLair, npcOnyxia, npcOnyxiaWhelp;
+    import dmangos.scripting.api : EncounterState;
+    import dmangos.content.onyxia : Onyxia, OnyxiasLair, npcOnyxia, npcOnyxiaWhelp;
 
     if (!haveRealData())
         return;
@@ -80,9 +80,9 @@ unittest
     if (!haveRealData())
         return;
     import dmangos.bytes : ByteReader, ByteWriter;
-    import dmangos.script.api : EncounterState, ObjectFlag;
-    import dmangos.script.state : loadScript;
-    import dmangos.scripts.blackwinglair : BlackwingLair, BwlEncounter, SuppressionDevice;
+    import dmangos.scripting.api : EncounterState, ObjectFlag;
+    import dmangos.scripting.state : loadScript;
+    import dmangos.content.blackwinglair : BlackwingLair, BwlEncounter, SuppressionDevice;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.session.opcodes : Opcode;
     import dmangos.world.spells.spellcast : SpellCastResult, TargetFlags;
@@ -339,7 +339,7 @@ unittest
     assert(d.cast_(6421, ashcrombe) && d.heard(-1033001), "his spell\n" ~ d.story);
     d.run(8.seconds);
     assert(d.heard(-1033014), "he vanishes\n" ~ d.story);
-    assert(d.saved!(imported!"dmangos.scripts.shadowfang".ShadowfangKeep).courtyardOpen, "saved");
+    assert(d.saved!(imported!"dmangos.content.shadowfang".ShadowfangKeep).courtyardOpen, "saved");
 }
 
 /**
@@ -474,7 +474,7 @@ unittest
         && d.summoned(mutanus) == 1, "the ritual\n" ~ d.story);
     foreach (line; [1256u, 1258, 1259, 1264, 1265, 1268, 1269, 1270])
         assert(d.heard(line), format!"line %s\n%s"(line, d.story));
-    assert(d.saved!(imported!"dmangos.scripts.wailingcaverns".WailingCaverns).naralexAwake, "saved");
+    assert(d.saved!(imported!"dmangos.content.wailingcaverns".WailingCaverns).naralexAwake, "saved");
     d.run(25.seconds);
     assert(d.heard(1272) && d.heard(2103) && d.cast_(8153, disciple), "thanks, farewell, and away\n" ~ d.story);
 }
@@ -503,7 +503,7 @@ unittest
     d.run(2.seconds);
     // A Fanglord's EventAI sets its instance data (Serpentis's is field 3) as it fights: Naralex is not awake for it,
     // and after a crash the disciple still knows the four slain.
-    assert(!d.saved!(imported!"dmangos.scripts.wailingcaverns".WailingCaverns).naralexAwake, "Naralex woken early");
+    assert(!d.saved!(imported!"dmangos.content.wailingcaverns".WailingCaverns).naralexAwake, "Naralex woken early");
     d.restartAfterCrash();
     him = d.spawned(disciple, 0, 15);
     d.talkTo(him);
@@ -587,7 +587,7 @@ unittest
     auto him = d.spawned(willix, 0, 15);
     d.acceptQuest(him, quest);
     d.run(1.seconds);
-    assert(d.questStatus(quest) == imported!"dmangos.script.api".QuestProgress.incomplete, "taken");
+    assert(d.questStatus(quest) == imported!"dmangos.scripting.api".QuestProgress.incomplete, "taken");
     assert(d.heard(-1047000), "ready\n" ~ d.story);
     bool out_()
     {
@@ -600,7 +600,7 @@ unittest
     foreach (line; [-1047001, -1047002, -1047003, -1047004, -1047005, -1047006, -1047007])
         assert(d.heard(line), format!"line %s\n%s"(line, d.story));
     d.run(1.seconds);
-    assert(d.questStatus(quest) == imported!"dmangos.script.api".QuestProgress.complete, "the quest's event");
+    assert(d.questStatus(quest) == imported!"dmangos.scripting.api".QuestProgress.complete, "the quest's event");
 }
 
 /// The Snufflenose Gopher (4781), commanded (Snufflenose Command, 8283), digs up a Blueleaf Tuber (20920) near it.
@@ -664,7 +664,7 @@ unittest
     assert(d.summoned(tutenKash) == 1, "Tuten'kash\n" ~ d.story);
     d.killSummons();
     d.run(1.seconds);
-    assert(d.saved!(imported!"dmangos.scripts.razorfendowns".RazorfenDowns).tutenKashDead, "saved");
+    assert(d.saved!(imported!"dmangos.content.razorfendowns".RazorfenDowns).tutenKashDead, "saved");
 }
 
 /**
@@ -676,7 +676,7 @@ unittest
     if (!haveRealData())
         return;
     import std.algorithm.searching : findSplit;
-    import dmangos.scripts.razorfendowns : RazorfenDowns;
+    import dmangos.content.razorfendowns : RazorfenDowns;
 
     enum uint gong = 148917, tutenKash = 7355;
     auto d = Dungeon.enter(129, 35, cluster: true);
@@ -785,7 +785,7 @@ unittest
         assert(d.heard(line), format!"line %s\n%s"(line, d.story));
     assert(d.summoned(7333) && d.summoned(plaguemaw), "the quilboar, Plaguemaw last\n" ~ d.story);
     d.run(5.seconds);
-    assert(d.questStatus(quest) == imported!"dmangos.script.api".QuestProgress.complete, "the quest's event");
+    assert(d.questStatus(quest) == imported!"dmangos.scripting.api".QuestProgress.complete, "the quest's event");
     assert(d.loadedObject(brazier) !is null, "his brazier");
 }
 
@@ -980,7 +980,7 @@ unittest
 {
     if (!haveRealData())
         return;
-    import dmangos.scripts.scarletmonastery : Encounter, ScarletMonastery;
+    import dmangos.content.scarletmonastery : Encounter, ScarletMonastery;
 
     enum uint mograine = 3976, whitemane = 3977, door = 104600;
     auto d = Dungeon.enter(189, 42, cluster: true);
@@ -1068,8 +1068,8 @@ unittest
     auto d = Dungeon.enter(70, 45);
     auto boss = d.spawned(archaedas, 0, 25);
     d.run(1.seconds);
-    d.w.context.instanceScript(d.instanceId).raise(imported!"dmangos.script.api".EventHappened(2268,
-        imported!"dmangos.script.api".EntityRef(d.player.guid)));
+    d.w.context.instanceScript(d.instanceId).raise(imported!"dmangos.scripting.api".EventHappened(2268,
+        imported!"dmangos.scripting.api".EntityRef(d.player.guid)));
     d.goTo(Position(boss.position.x + 5, boss.position.y, boss.position.z));
     d.run(8.seconds);
     assert(d.heard(-1070005) && d.heard(-1070001), "he breaks free\n" ~ d.story);
@@ -1105,7 +1105,7 @@ unittest
 {
     if (!haveRealData())
         return;
-    import dmangos.script.api : EntityRef, EventHappened;
+    import dmangos.scripting.api : EntityRef, EventHappened;
 
     enum uint keeper = 4857, stoned = 10255, upper = 124367;
     auto d = Dungeon.enter(70, 45);
@@ -1157,7 +1157,7 @@ unittest
 {
     if (!haveRealData())
         return;
-    import dmangos.script.api : EntityRef, EventHappened;
+    import dmangos.scripting.api : EntityRef, EventHappened;
     import dmangos.world.objects.updatefields : UNIT_FIELD_HEALTH;
 
     enum uint keeper = 4857, stoned = 10255, upper = 124367, archaedas = 2748;
@@ -1277,7 +1277,7 @@ unittest
     if (!haveRealData())
         return;
     import std.algorithm.searching : findSplit;
-    import dmangos.scripts.zulfarrak : Fight, ZulFarrak;
+    import dmangos.content.zulfarrak : Fight, ZulFarrak;
 
     enum uint gong = 141832, gahzrilla = 7273;
     auto d = Dungeon.enter(209, 45, cluster: true);
@@ -1315,7 +1315,7 @@ unittest
     if (!haveRealData())
         return;
     import std.algorithm.searching : findSplit;
-    import dmangos.scripts.zulfarrak : Fight, ZulFarrak;
+    import dmangos.content.zulfarrak : Fight, ZulFarrak;
 
     enum uint bly = 7604, nekrum = 7796, sezzziz = 7275, endDoor = 146084, factionFreed = 495;
     static immutable uint[3] sandfury = [7787, 7788, 7789];
@@ -1378,7 +1378,7 @@ unittest
     auto state = older.saved!ZulFarrak;
     state.pyramidKept = false;
     import dmangos.bytes : ByteWriter;
-    import dmangos.script.state : saveScript;
+    import dmangos.scripting.state : saveScript;
     import dmangos.world.instances.instancescripting : instanceDataPrefix, toHex;
 
     ByteWriter w;
@@ -1535,7 +1535,7 @@ unittest
     her = d.map.creatureAt(guid);
     assert(her !is null && her.alive && d.all(emi).length == 1, "the same Emi after the crash");
     assert(d.all(grubbis).length == 1 && d.find(grubbis).guid == him, format!"with the same Grubbis (%s of them, %s)\n%s"(
-        d.all(grubbis).length, d.saved!(imported!"dmangos.scripts.gnomeregan".Gnomeregan).grubbisFight, d.story));
+        d.all(grubbis).length, d.saved!(imported!"dmangos.content.gnomeregan".Gnomeregan).grubbisFight, d.story));
     d.kill(d.find(grubbis));
     // A crash in the half minute after his death, before her northern blast: she comes back and finishes her stand.
     d.run(3.seconds);
@@ -1568,7 +1568,7 @@ unittest
     d.run(2.seconds);
     d.use(d.objectOf(statues[0]));
     d.run(2.seconds);
-    assert(d.saved!(imported!"dmangos.scripts.sunkentemple".SunkenTemple).statuesDone == 1, "the out of order one did not count");
+    assert(d.saved!(imported!"dmangos.content.sunkentemple".SunkenTemple).statuesDone == 1, "the out of order one did not count");
     foreach (statue; statues[1 .. $])
     {
         d.use(d.objectOf(statue));
@@ -1581,7 +1581,7 @@ unittest
 /// The partially solved statue puzzle and the summoned Atal'alarion survive a worker crash.
 unittest
 {
-    import dmangos.scripts.sunkentemple : Fight, SunkenTemple;
+    import dmangos.content.sunkentemple : Fight, SunkenTemple;
     import dmangos.world.objects.updatefields : UNIT_FIELD_HEALTH;
 
     if (!haveRealData())
@@ -1685,8 +1685,8 @@ unittest
 /// The worker can crash during a ritual or its resulting fight without replaying a flame, wave or boss spawn.
 unittest
 {
-    import dmangos.scripts.sunkentemple : Fight, SunkenTemple;
-    import dmangos.script.api : ObjectFlag;
+    import dmangos.content.sunkentemple : Fight, SunkenTemple;
+    import dmangos.scripting.api : ObjectFlag;
     import dmangos.world.objects.updatefields : GAMEOBJECT_FLAGS, UNIT_FIELD_HEALTH;
 
     if (!haveRealData())
@@ -1924,7 +1924,7 @@ unittest
 {
     if (!haveRealData())
         return;
-    import dmangos.scripts.stratholme : Fight, Stratholme;
+    import dmangos.content.stratholme : Fight, Stratholme;
 
     enum uint ramstein = 10439, zombie = 11030, guard = 10394, baronDoor = 175796;
     auto d = Dungeon.enter(329, 60, cluster: true);
@@ -1988,11 +1988,11 @@ unittest
 {
     if (!haveRealData())
         return;
-    import dmangos.scripts.stratholme : Fight, Stratholme;
+    import dmangos.content.stratholme : Fight, Stratholme;
     import dmangos.world.core.defines : UnitFlags;
 
     enum uint questGiver = 2; // UNIT_NPC_FLAG_QUESTGIVER
-    import dmangos.script.api : QuestProgress;
+    import dmangos.scripting.api : QuestProgress;
     import dmangos.world.character.quests : QuestState;
 
     enum uint ysida = 16031, baron = 10440, gate = 175357, cage = 181071, plea = 8945;
@@ -2044,8 +2044,8 @@ unittest
 {
     if (!haveRealData())
         return;
-    import dmangos.script.api : EntityRef;
-    import dmangos.scripts.stratholme : Stratholme;
+    import dmangos.scripting.api : EntityRef;
+    import dmangos.content.stratholme : Stratholme;
 
     enum uint timmy = 10808, malown = 11143;
     static immutable uint[5] scarlet = [10420, 10424, 10418, 10419, 10425];
@@ -2110,7 +2110,7 @@ unittest
  */
 unittest
 {
-    import dmangos.scripts.blackrockdepths : BlackrockDepths, Fight;
+    import dmangos.content.blackrockdepths : BlackrockDepths, Fight;
     import dmangos.world.objects.updatefields : UNIT_FIELD_HEALTH;
 
     if (!haveRealData())
@@ -2279,7 +2279,7 @@ unittest
 {
     if (!haveRealData())
         return;
-    import dmangos.scripts.blackrockdepths : BlackrockDepths, Fight;
+    import dmangos.content.blackrockdepths : BlackrockDepths, Fight;
     import dmangos.bytes : ByteWriter;
     import dmangos.world.character.loothandlers : ClientLootSlot;
     import dmangos.world.session.opcodes : Opcode;
@@ -2374,8 +2374,8 @@ unittest
 {
     if (!haveRealData())
         return;
-    import dmangos.script.api : EntityRef;
-    import dmangos.scripts.blackrockdepths : BlackrockDepths, Fight, secretDoor, watcherDoomgrip, hurleyBlackbreath,
+    import dmangos.scripting.api : EntityRef;
+    import dmangos.content.blackrockdepths : BlackrockDepths, Fight, secretDoor, watcherDoomgrip, hurleyBlackbreath,
         blackbreathCrony;
 
     auto d = Dungeon.enter(230, 60, cluster: true);
@@ -2426,8 +2426,8 @@ unittest
 {
     if (!haveRealData())
         return;
-    import dmangos.script.api : EntityRef;
-    import dmangos.scripts.blackrockdepths : BlackrockDepths, hurleyBlackbreath;
+    import dmangos.scripting.api : EntityRef;
+    import dmangos.content.blackrockdepths : BlackrockDepths, hurleyBlackbreath;
     import dmangos.world.core.context : WorldContext;
 
     auto d = Dungeon.enter(230, 60);
@@ -2450,7 +2450,7 @@ unittest
 {
     if (!haveRealData())
         return;
-    import dmangos.scripts.blackrockdepths : BlackrockDepths, EmperorThaurissan, Fight, emperor, magmus, princess,
+    import dmangos.content.blackrockdepths : BlackrockDepths, EmperorThaurissan, Fight, emperor, magmus, princess,
         throneRoom;
 
     auto d = Dungeon.enter(230, 60, cluster: true);
@@ -2532,7 +2532,7 @@ unittest
 {
     if (!haveRealData())
         return;
-    import dmangos.scripts.blackrockspire : BlackrockSpire, Fight;
+    import dmangos.content.blackrockspire : BlackrockSpire, Fight;
 
     enum uint flame = 175245, hatcher = 10683, guardian = 10258, solakar = 10264;
     auto d = Dungeon.enter(229, 60);
@@ -2696,7 +2696,7 @@ unittest
 {
     if (!haveRealData())
         return;
-    import dmangos.scripts.blackrockspire : BlackrockSpire, Fight;
+    import dmangos.content.blackrockspire : BlackrockSpire, Fight;
 
     enum uint entryGate = 164726, exitGate = 175186, whelp = 10442, dragon = 10447, handler = 10742;
     enum uint gyth = 10339, rend = 10429;
@@ -2784,7 +2784,7 @@ unittest
     if (!haveRealData())
         return;
     import std.algorithm.searching : findSplit;
-    import dmangos.scripts.diremaul : DireMaul;
+    import dmangos.content.diremaul : DireMaul;
     import dmangos.world.instances.instancescripting : fromHex, toHex;
     import dmangos.world.cluster.migration : Migrant, decodeBundle, encodeBundle;
 
@@ -2826,7 +2826,7 @@ unittest
 {
     if (!haveRealData())
         return;
-    import dmangos.scripts.diremaul : DireMaul;
+    import dmangos.content.diremaul : DireMaul;
 
     enum uint keeper = 14501, jeevee = 14500, imp = 14482, guard = 14483, steed = 14502;
     enum uint bell = 179674, circle = 179668, portal = 179681;

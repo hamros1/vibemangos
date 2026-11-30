@@ -1,5 +1,5 @@
 /**
- * Session tests of the class abilities (`dmangos.world.spells.classspells`, `dmangos.scripts.spells`): each played
+ * Session tests of the class abilities (`dmangos.world.spells.classspells`, `dmangos.content.spells`): each played
  * through a logged-in player against a hostile creature, with the spells as the world database has them (the
  * fields that matter), asserting what changes and what the client is sent.
  */

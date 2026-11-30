@@ -11,7 +11,7 @@ import dmangos.world.events.wareffort : WarEffort, WarEffortHost;
 import dmangos.world.session.opcodes : ChatType, Language, Opcode;
 import dmangos.world.core.map : Map;
 import dmangos.world.creatures.npcdata : BroadcastText;
-import dmangos.script.api : ActionResult, EntityRef, GameObjectHost, Location, QuestProgress, Waypoint;
+import dmangos.scripting.api : ActionResult, EntityRef, GameObjectHost, Location, QuestProgress, Waypoint;
 import dmangos.world.core.context : WorldContext;
 
 /// See the module documentation.
@@ -34,12 +34,12 @@ final class ObjectScripts
     /// it handled the use (the usual use does not follow).
     bool gameObjectUsed(GameObject go, Map map, ulong player)
     {
-        import dmangos.script.api : GameObjectContext, ObjectUsed;
+        import dmangos.scripting.api : GameObjectContext, ObjectUsed;
 
         if (go.instanceId) // the copy's script hears of it first
             if (auto script = go.instanceId in world.instanceScripts)
             {
-                import dmangos.script.api : ObjectUsedHere;
+                import dmangos.scripting.api : ObjectUsedHere;
 
                 if (script.raise(ObjectUsedHere(EntityRef(go.guid), EntityRef(player))))
                     return true;
@@ -59,7 +59,7 @@ final class ObjectScripts
     /// A `Signal` for game object `go`'s script (from its dungeon's script); false if it has none.
     bool gameObjectSignalled(GameObject go, Map map, EntityRef from, uint id, int value)
     {
-        import dmangos.script.api : GameObjectContext, Signal;
+        import dmangos.scripting.api : GameObjectContext, Signal;
 
         if (!go.behaviour)
             return false;
@@ -88,7 +88,7 @@ final class ObjectScripts
     /// Raises `event` for game object `go`'s script on `map`; whether the script consumed it.
     package(dmangos.world) bool raiseObject(E)(GameObject go, Map map, const E event)
     {
-        import dmangos.script.api : GameObjectContext;
+        import dmangos.scripting.api : GameObjectContext;
 
         if (!go.behaviour || !world.scripts.handles!E(go.behaviour))
             return false;
@@ -114,7 +114,7 @@ final class ObjectScripts
     /// A player accepted quest `quest` from game object `go`: its script hears of it.
     void gameObjectQuestAccepted(GameObject go, Map map, EntityRef player, uint quest)
     {
-        import dmangos.script.api : QuestAccepted;
+        import dmangos.scripting.api : QuestAccepted;
 
         raiseObject(go, map, QuestAccepted(player, quest));
     }
@@ -122,7 +122,7 @@ final class ObjectScripts
     /// A player was rewarded for quest `quest` by game object `go` (the Scarab Gong): its script hears of it.
     void gameObjectQuestRewarded(GameObject go, Map map, EntityRef player, uint quest)
     {
-        import dmangos.script.api : QuestRewarded;
+        import dmangos.scripting.api : QuestRewarded;
 
         raiseObject(go, map, QuestRewarded(player, quest));
     }
@@ -131,7 +131,7 @@ final class ObjectScripts
     /// loaded: what is near them is there), and those with steps pending tick `ms` on.
     package(dmangos.world) void gameObjectScriptsTick(int ms)
     {
-        import dmangos.script.api : GameObjectContext, Spawned;
+        import dmangos.scripting.api : GameObjectContext, Spawned;
 
         if (objectArrivals.length)
         {
