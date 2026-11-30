@@ -131,7 +131,11 @@ Copies of one rule that have already come apart; each is a behaviour difference,
    each other, and about 20 handoff write/read pairs that must stay in order across `migrateTo` and `arrive`;
    `private` does not bind across the mixins. Fix: an interface `CharacterPart { leaving(Departure); save(); load();
    writeHandoff(); readHandoff(); }` in one declared order, the stateful mixins (spells, pets, loot, death) made
-   part classes. High payoff, high risk: one part at a time.
+   part classes. High payoff, high risk: one part at a time. **In part** (2026-11-30): the saved records beside the
+   character's row are one list (`character/records.d`: `Record`, each record's read and save in one `final switch`
+   each, so neither can be left out), read in its order at login (in three groups, as its packets need them) and at
+   an arrival (all at once; an arrival read the auras before the cooldowns, login the cooldowns first), and saved by
+   the periodic save and on leaving (two lists before). The leave sequences and the handoff pairs are left.
 2. **The cluster's message dispatch is a 513-line if-chain** ✓ (47 `if (type == MessageType.X)` ✓ in
    `ClusterNode.received`; also `replicate` and `session`), and a replication message is written in about five
    places (the handler interface's 45 methods, 12 send wrappers, 20 receive forwarders). Fix: dispatch generated from

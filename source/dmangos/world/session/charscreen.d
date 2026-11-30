@@ -300,6 +300,8 @@ private:
  */
 mixin template CharacterLogin()
 {
+    import dmangos.world.character.records : RecordsRead;
+
     import core.time : seconds;
     import std.algorithm.iteration : map;
     import std.array : array;
@@ -340,9 +342,7 @@ mixin template CharacterLogin()
         refreshGmAccess();
         player = makePlayer(character, !recovered);
         restoreGmSession(checkpoints); // before the player is shown: the GM flag and `.invisible` are seen
-        readSaved(() => loadCooldowns()); // before the spellbook is sent: it shows them
-        readSaved(() => talents.loadTalentReset());
-        readSaved(() => contacts.loadSocial());
+        readRecords(RecordsRead.beforeSpellbook);
         saveTimer = IntervalTimer(sessionSaveInterval());
         progressSaveTimer = IntervalTimer(env.settings.playerProgressSaveInterval.seconds);
         regenTimer.reset();
@@ -350,7 +350,7 @@ mixin template CharacterLogin()
         state_ = WorldState.inWorld;
         connection.playing = this; // in the world from here on
         instanceId_ = dungeons.instanceFor(player.guid, player.data.map); // a dungeon: its group's copy, or its own
-        readSaved(() => loadBattleground()); // the initial map packets need the copy's current world states
+        readRecords(RecordsRead.beforeMap);
         sendLoginPackets(recovered);
         context.enterWorld(this, true); // after the player's own create block: now others see it, and it sees them
         env.worldDatabase.setOnline(guid, account.id, true, env.settings.realmId);
@@ -365,11 +365,9 @@ mixin template CharacterLogin()
         }
         updateLeaderFlag(); // as saved, or not
         deathOnLogin();
-        readSaved(() => loadAuras(recovered));
-        readSaved(() => loadHonor());
-        readSaved(() => enchanting.loadEnchantmentTimers());
         // Timed items that run in real time lose the time logged out.
-        readSaved(() => itemUse.loadItemDurations(player.data.logoutTime > 0 ? env.unixTime - player.data.logoutTime : 0));
+        readRecords(RecordsRead.inWorld, player.data.logoutTime > 0 ? env.unixTime - player.data.logoutTime : 0,
+            recovered);
         talents.applyPassiveSpells();
         petsOnArrival(); // the saved current pet comes back
         taxi.resumeSavedFlight(); // logged out in flight: it flies on
