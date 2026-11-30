@@ -364,18 +364,18 @@ final class AlteracRules : BattlegroundRules
         {
         case npcVanndar, npcDrekThar:
             const winner = entry == npcVanndar ? ownerHorde : ownerAlliance;
-            copy.castOnTeam(spellGeneralDead, winner);
+            copy.castOnTeam(spellGeneralDead, sideOf(winner));
             copy.message(stringGeneralDead[1 - winner], ChatType.CHAT_MSG_BG_SYSTEM_NEUTRAL);
-            copy.end(winner == ownerAlliance ? winnerAlliance : winnerHorde, {
-                copy.rewardReputationToTeam(factions[winner], repBoss[weekend], winner);
-                copy.rewardHonorToTeam(honorBoss, winner);
+            copy.end(winner == ownerAlliance ? Winner.alliance : Winner.horde, {
+                copy.rewardReputationToTeam(factions[winner], repBoss[weekend], sideOf(winner));
+                copy.rewardHonorToTeam(honorBoss, sideOf(winner));
             });
             return;
         case npcCaptainStonehearth, npcCaptainGalvangar:
             const loser = entry == npcCaptainStonehearth ? ownerAlliance : ownerHorde, winner = cast(ubyte)(1 - loser);
             captainDead[loser] = true;
-            copy.rewardReputationToTeam(factions[winner], repCaptain[weekend], winner);
-            copy.rewardHonorToTeam(honorCaptain, winner);
+            copy.rewardReputationToTeam(factions[winner], repCaptain[weekend], sideOf(winner));
+            copy.rewardHonorToTeam(honorCaptain, sideOf(winner));
             copy.spawnEvent(loser == ownerAlliance ? eventCaptainDeadAlliance : eventCaptainDeadHorde, 0, true);
             return;
         default:
@@ -436,15 +436,15 @@ final class AlteracRules : BattlegroundRules
         return true;
     }
 
-    override ubyte prematureWinner(Battleground copy)
+    override Winner prematureWinner(Battleground copy)
     {
         // No reinforcements to compare in 1.12: the towers each side still has.
-        return homeTowers[0] > homeTowers[1] ? winnerAlliance : homeTowers[1] > homeTowers[0] ? winnerHorde : winnerNone;
+        return homeTowers[0] > homeTowers[1] ? Winner.alliance : homeTowers[1] > homeTowers[0] ? Winner.horde : Winner.none;
     }
 
     /// The end: the graveyards and mines held, the battle's completion (no reward for towers and captains standing:
     /// that came with patch 2.3.0).
-    override void ending(Battleground copy, ubyte winner)
+    override void ending(Battleground copy, Winner winner)
     {
         const weekend = copy.weekend ? 1 : 0;
         uint[2] graves, mines;
@@ -457,11 +457,11 @@ final class AlteracRules : BattlegroundRules
         foreach (ubyte side; 0 .. 2)
         {
             if (graves[side])
-                copy.rewardReputationToTeam(factions[side], graves[side] * repOwnedGrave[weekend], side);
+                copy.rewardReputationToTeam(factions[side], graves[side] * repOwnedGrave[weekend], sideOf(side));
             if (mines[side])
-                copy.rewardReputationToTeam(factions[side], mines[side] * repOwnedMine[weekend], side);
+                copy.rewardReputationToTeam(factions[side], mines[side] * repOwnedMine[weekend], sideOf(side));
             if (honorMapComplete[weekend])
-                copy.rewardHonorToTeam(honorMapComplete[weekend], side);
+                copy.rewardHonorToTeam(honorMapComplete[weekend], sideOf(side));
         }
     }
 
@@ -730,8 +730,8 @@ private:
         if (isTower(n))
         {
             copy.spawnEvent(cast(ubyte)(eventMarshals + n - nodeDunBaldarSouth), 0, false);
-            copy.rewardReputationToTeam(factions[side], repTower[weekend], side);
-            copy.rewardHonorToTeam(honorTower, side);
+            copy.rewardReputationToTeam(factions[side], repTower[weekend], sideOf(side));
+            copy.rewardHonorToTeam(honorTower, sideOf(side));
             copy.message(stringTowerTaken, chatOf(side), 0,
                 [copy.serverString(stringNodes[n]), copy.serverString(stringSides[side])]);
             if (homeTowers[other])
@@ -761,7 +761,7 @@ private:
         copy.message(stringMineTaken, chatOf(owner), 0,
             [copy.serverString(stringSides[owner]), copy.serverString(stringMines[mine])]);
         copy.playSound(soundGood[owner]);
-        copy.killCreditToTeam(owner, creditMine);
+        copy.killCreditToTeam(sideOf(owner), creditMine);
     }
 }
 
@@ -788,8 +788,8 @@ unittest
     assert(copy.worldStates[stateSnowfallNeutral] == 1 && copy.graveyardTeams[nodeGraveyards[nodeIcebloodGrave]] == teamHordeLink);
     assert(copy.activeEvents[nodeIcebloodTower] == 3 && copy.activeEvents[eventMarshals + 4] == 0);
     copy.testing = true;
-    copy.members[7] = Battleground.Member(0);
-    copy.members[8] = Battleground.Member(1);
+    copy.members[7] = Battleground.Member(Side.alliance);
+    copy.members[8] = Battleground.Member(Side.horde);
     copy.start();
     rules.alive = (ulong) => true;
 
@@ -862,8 +862,8 @@ unittest
     auto copy = context.battlegrounds.open(779, BattlegroundType.alteracValley);
     auto rules = cast(AlteracRules) copy.rules;
     copy.testing = true;
-    copy.members[7] = Battleground.Member(0);
-    copy.members[8] = Battleground.Member(1);
+    copy.members[7] = Battleground.Member(Side.alliance);
+    copy.members[8] = Battleground.Member(Side.horde);
     copy.start();
 
     foreach (_; 0 .. 700)
@@ -890,7 +890,7 @@ unittest
 
     context.config.battlegroundScoreStatistics = true;
     rules.creatureKilled(copy, npcDrekThar, 7);
-    assert(copy.status == BattlegroundStatus.waitLeave && copy.winner == winnerAlliance, "Drek'Thar dead: the Alliance");
+    assert(copy.status == BattlegroundStatus.waitLeave && copy.winner == Winner.alliance, "Drek'Thar dead: the Alliance");
     assert(copy.members[7].extra[scoreLeaders] == 3, "the general an officer too");
 
     // Its seven columns on the scoreboard, and kept (`Battleground.ScoreStatistics`).
@@ -898,7 +898,7 @@ unittest
         import dmangos.bytes : ByteReader;
 
         auto r = ByteReader(copy.scoreboard().body_);
-        assert(r.read!ubyte == 1 && r.read!ubyte == winnerAlliance && r.read!uint == 2);
+        assert(r.read!ubyte == 1 && r.read!ubyte == Winner.alliance && r.read!uint == 2);
         foreach (i; 0 .. 2)
         {
             const guid = r.read!ulong;
@@ -912,7 +912,7 @@ unittest
             assert(columns == copy.members[guid].extra);
         }
     }
-    assert(db.pvpStatsRows.length == 1 && db.pvpStatsRows[0].winner == winnerAlliance);
+    assert(db.pvpStatsRows.length == 1 && db.pvpStatsRows[0].winner == Winner.alliance);
     assert(db.pvpStatsRows.length == 1, "kept once");
     assert(db.pvpStatsRows[0].type == BattlegroundType.alteracValley && db.pvpStatsPlayerRows[0].length == 2);
     foreach (p; db.pvpStatsPlayerRows[0])
@@ -934,8 +934,8 @@ unittest
     auto copy = context.battlegrounds.open(780, BattlegroundType.alteracValley);
     auto rules = cast(AlteracRules) copy.rules;
     copy.testing = true;
-    copy.members[7] = Battleground.Member(0);
-    copy.members[8] = Battleground.Member(1);
+    copy.members[7] = Battleground.Member(Side.alliance);
+    copy.members[8] = Battleground.Member(Side.horde);
     const allianceDefenders = cast(ubyte)(eventGraveDefenders + nodeStormpikeGrave),
         hordeDefenders = cast(ubyte)(eventGraveDefenders + nodeFrostwolfGrave);
     rules.questRewarded(copy, 7, questsScraps[ownerAlliance][0]);

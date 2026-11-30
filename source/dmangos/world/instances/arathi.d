@@ -191,12 +191,12 @@ final class ArathiRules : BattlegroundRules
             const honorEvery = copy.weekend ? weekendHonorInterval : honorInterval;
             if (towardsReputation[side] >= repEvery)
             {
-                copy.rewardReputationToTeam(factions[side], reputationGain, side);
+                copy.rewardReputationToTeam(factions[side], reputationGain, sideOf(side));
                 towardsReputation[side] -= repEvery;
             }
             if (towardsHonor[side] >= honorEvery)
             {
-                copy.rewardHonorToTeam(1, side);
+                copy.rewardHonorToTeam(1, sideOf(side));
                 towardsHonor[side] -= honorEvery;
             }
             if (!warned && value > nearVictory)
@@ -208,9 +208,9 @@ final class ArathiRules : BattlegroundRules
             copy.setWorldState(resourceStates[side], value);
         }
         if (copy.worldStates.get(stateResourcesAlliance, 0) >= maxResources)
-            copy.end(winnerAlliance);
+            copy.end(Winner.alliance);
         else if (copy.worldStates.get(stateResourcesHorde, 0) >= maxResources)
-            copy.end(winnerHorde);
+            copy.end(Winner.horde);
     }
 
     /// `HandlePlayerClickedOnFlag`: a base's banner opened.
@@ -302,19 +302,19 @@ final class ArathiRules : BattlegroundRules
         return true;
     }
 
-    override ubyte prematureWinner(Battleground copy)
+    override Winner prematureWinner(Battleground copy)
     {
         const a = copy.worldStates.get(stateResourcesAlliance, 0), h = copy.worldStates.get(stateResourcesHorde, 0);
-        return a > h ? winnerAlliance : h > a ? winnerHorde : winnerNone;
+        return a > h ? Winner.alliance : h > a ? Winner.horde : Winner.none;
     }
 
     /// A bonus honor unit more to the winner (Wowpedia: "an additional bonus honor award for winning the match").
-    override void ending(Battleground copy, ubyte winner)
+    override void ending(Battleground copy, Winner winner)
     {
-        if (winner == winnerAlliance)
-            copy.rewardHonorToTeam(1, 0);
-        else if (winner == winnerHorde)
-            copy.rewardHonorToTeam(1, 1);
+        if (winner == Winner.alliance)
+            copy.rewardHonorToTeam(1, Side.alliance);
+        else if (winner == Winner.horde)
+            copy.rewardHonorToTeam(1, Side.horde);
     }
 
 private:
@@ -338,9 +338,9 @@ private:
         const held = copy.worldStates.get(occupiedStates[side], 0) + 1;
         copy.setWorldState(occupiedStates[side], held);
         if (held >= 5)
-            copy.castOnTeam(spellFiveBases, side);
+            copy.castOnTeam(spellFiveBases, sideOf(side));
         else if (held >= 4)
-            copy.castOnTeam(spellFourBases, side);
+            copy.castOnTeam(spellFourBases, sideOf(side));
         copy.graveyardTeams[nodeGraveyards[n]] = side == 0 ? teamAllianceLink : teamHordeLink;
     }
 
@@ -384,8 +384,8 @@ unittest
     copy.testing = true;
     // Two players, of each side, alive as far as the rules can tell: the copy's members (not online, so
     // the rules are driven directly; the alive check is passed over by making them the copy's own).
-    copy.members[7] = Battleground.Member(0);
-    copy.members[8] = Battleground.Member(1);
+    copy.members[7] = Battleground.Member(Side.alliance);
+    copy.members[8] = Battleground.Member(Side.horde);
     copy.start();
     // A stables banner (event 0, neutral).
     auto t = GameObjectTemplate.init;
@@ -420,5 +420,5 @@ unittest
     // To 2000: the Alliance wins.
     copy.setWorldState(stateResourcesAlliance, 1995);
     copy.tick(13.seconds);
-    assert(copy.status == BattlegroundStatus.waitLeave && copy.winner == winnerAlliance);
+    assert(copy.status == BattlegroundStatus.waitLeave && copy.winner == Winner.alliance);
 }

@@ -4065,7 +4065,7 @@ unittest
     copy.activeEvents[9] = 2;
     from.dungeons.instances[instance].dead[64] = true;
     from.dungeons.instances[instance].usedUp[65] = true;
-    copy.members[42] = Battleground.Member(0, now - 4.seconds, 6);
+    copy.members[42] = Battleground.Member(imported!"dmangos.world.instances.battleground".Side.alliance, now - 4.seconds, 6);
     copy.awaitingResurrection[42] = 123;
     auto rules = cast(WarsongRules) copy.rules;
     rules.dropped[0] = ground.guid;

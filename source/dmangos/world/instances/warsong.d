@@ -201,12 +201,12 @@ final class WarsongRules : BattlegroundRules
         case triggerSilverwingRoom: // the Alliance's flag room: a Horde flag carrier scores
             if (copy.worldStates.get(stateFlagHorde, 0) != flagOnBase && copy.worldStates.get(stateFlagAlliance, 0) == flagOnBase
                 && carrier[1] == who)
-                capture(copy, who, 0);
+                capture(copy, who, Side.alliance);
             return true;
         case triggerWarsongRoom:
             if (copy.worldStates.get(stateFlagAlliance, 0) != flagOnBase && copy.worldStates.get(stateFlagHorde, 0) == flagOnBase
                 && carrier[0] == who)
-                capture(copy, who, 1);
+                capture(copy, who, Side.horde);
             return true;
         case triggerHordePortal:
             portal(copy, who, m.team, 1);
@@ -219,26 +219,26 @@ final class WarsongRules : BattlegroundRules
         }
     }
 
-    override ubyte prematureWinner(Battleground copy)
+    override Winner prematureWinner(Battleground copy)
     {
         const a = copy.worldStates.get(stateCapturesAlliance, 0), h = copy.worldStates.get(stateCapturesHorde, 0);
-        return a > h ? winnerAlliance : h > a ? winnerHorde : winnerNone;
+        return a > h ? Winner.alliance : h > a ? Winner.horde : Winner.none;
     }
 
-    override void ending(Battleground copy, ubyte winner)
+    override void ending(Battleground copy, Winner winner)
     {
         const kills = winKills + (copy.weekend ? weekendWinKills : 0);
-        if (winner == winnerAlliance)
-            copy.rewardHonorToTeam(kills, 0);
-        else if (winner == winnerHorde)
-            copy.rewardHonorToTeam(kills, 1);
+        if (winner == Winner.alliance)
+            copy.rewardHonorToTeam(kills, Side.alliance);
+        else if (winner == Winner.horde)
+            copy.rewardHonorToTeam(kills, Side.horde);
         if (copy.weekend)
             foreach (ubyte side; 0 .. 2)
-                copy.rewardHonorToTeam(weekendEndKills, side);
+                copy.rewardHonorToTeam(weekendEndKills, sideOf(side));
     }
 
     /// The side's players, and the carrier of its own flag (the enemy who holds it).
-    override imported!"dmangos.protocol.battleground".PlayerPositions playerPositions(Battleground copy, ubyte team)
+    override imported!"dmangos.protocol.battleground".PlayerPositions playerPositions(Battleground copy, Side team)
     {
         import dmangos.protocol.battleground : PositionMark;
 
@@ -257,7 +257,7 @@ final class WarsongRules : BattlegroundRules
 
 private:
     /// `ProcessFlagPickUpFromBase`: the enemy's flag taken from its base.
-    void pickUpFromBase(Battleground copy, ulong who, ubyte team)
+    void pickUpFromBase(Battleground copy, ulong who, Side team)
     {
         import dmangos.world.instances.bgqueue : BattlegroundStatus;
 
@@ -275,7 +275,7 @@ private:
     }
 
     /// `ProcessDroppedFlagActions`: a dropped flag touched: one's own goes home, the enemy's is taken up.
-    void droppedFlagUsed(Battleground copy, ulong who, ubyte team, GameObject go)
+    void droppedFlagUsed(Battleground copy, ulong who, Side team, GameObject go)
     {
         import dmangos.world.instances.bgqueue : BattlegroundStatus;
 
@@ -364,7 +364,7 @@ private:
     }
 
     /// `ProcessPlayerFlagScoreEvent`: `who` of `team` brought the enemy's flag home.
-    void capture(Battleground copy, ulong who, ubyte team)
+    void capture(Battleground copy, ulong who, Side team)
     {
         copy.pvpActive(who);
         const other = cast(ubyte)(1 - team);
@@ -437,7 +437,7 @@ private:
     }
 
     /// An exit portal: its own side leaves (a deserter while the battle is on); the other is told no.
-    void portal(Battleground copy, ulong who, ubyte team, ubyte side)
+    void portal(Battleground copy, ulong who, Side team, ubyte side)
     {
         copy.exitPortal(who, team == side, side == 0);
     }
@@ -562,7 +562,7 @@ unittest
         assert(rules.areaTrigger(copy, 8, triggerWarsongRoom));
         assert(copy.worldStates[stateCapturesHorde] == n);
     }
-    assert(copy.status == BattlegroundStatus.waitLeave && copy.winner == winnerHorde);
+    assert(copy.status == BattlegroundStatus.waitLeave && copy.winner == Winner.horde);
     assert(copy.members[8].extra[scoreCaptures] == 3);
     assert(copy.members[8].bonusHonor == 7 * 24, "two units a capture, one more for the win (24 each in 10-19)");
 }

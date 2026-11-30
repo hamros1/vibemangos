@@ -123,7 +123,7 @@ unittest
 {
     import dmangos.dbc : buildDbc;
     import dmangos.world.instances.bgqueue : BattlegroundType, BattlegroundQueueHost, BattlegroundJoin;
-    import dmangos.world.instances.battleground : winnerAlliance;
+    import dmangos.world.instances.battleground : Winner;
     import dmangos.world.data.clientdata : emotesFormat, emotesTextDataFormat, emotesTextFormat;
     import dmangos.world.social.group : GroupUpdate, MemberStatus;
     import dmangos.world.session.opcodes : ChatType, Language;
@@ -338,8 +338,8 @@ unittest
     assert(bodyOf(left.read(), Opcode.SMSG_NAME_QUERY_RESPONSE).length == 0);
     assert(pool.member(copyId, scout) is null && a.groups.of(l) is null && b.groups.of(scout) is null);
     match.start();
-    match.rewardHonorToTeam(1,0);
-    match.end(winnerAlliance);
+    match.rewardHonorToTeam(1, imported!"dmangos.world.instances.battleground".Side.alliance);
+    match.end(Winner.alliance);
     foreach (user; [&left,&right])
     {
         user.write(Opcode.CMSG_LEAVE_BATTLEFIELD,null);
@@ -354,7 +354,7 @@ unittest
 {
     import dmangos.world.tests.realspelltests : haveRealData, RealWorld;
     if (!haveRealData()) return;
-    import dmangos.world.instances.battleground : winnerAlliance;
+    import dmangos.world.instances.battleground : Winner;
     import dmangos.world.instances.bgqueue : BattlegroundType;
     import dmangos.world.tests.testclient;
     import dmangos.world.objects : HighGuid, makeGuid;
@@ -414,10 +414,10 @@ unittest
     auto match = alliance.context.battlegrounds.find(id);
     assert(match.members.length == 2);
     match.start();
-    match.rewardHonorToTeam(2,0);
+    match.rewardHonorToTeam(2, imported!"dmangos.world.instances.battleground".Side.alliance);
     alliance.context.cluster.battlegroundMapEpoch = (uint) => 1UL;
     horde.context.cluster.battlegroundMapEpoch = (uint) => 1UL;
-    match.end(winnerAlliance);
+    match.end(Winner.alliance);
     alliance.context.update(alliance.now += 1.seconds);
     horde.context.update(horde.now += 1.seconds);
     assert(elf.session.inWorld.player.inventory.count(20558) == 3);

@@ -51,8 +51,35 @@ enum uint stringLevelRequirement = 715;
 /// The sound of the start and of each team's win.
 enum uint soundStart = 3439, soundAllianceWins = 8455, soundHordeWins = 8454;
 
-/// What the scoreboard says of the winner.
-enum ubyte winnerHorde = 0, winnerAlliance = 1, winnerNone = 2;
+/// A battleground's team, as its copies index their sides and members: the Alliance first (`Winner` is the
+/// reverse). Not `dmangos.world.data.clientdata.Team`, whose 0 is neither.
+enum Side : ubyte
+{
+    alliance = 0,
+    horde = 1,
+}
+
+/// The side stored or indexed as `index` (0 the Alliance, 1 the Horde).
+Side sideOf(uint index) pure nothrow @nogc @safe
+in (index < 2)
+{
+    return cast(Side) index;
+}
+
+/// The other side.
+Side opposite(Side side) pure nothrow @nogc @safe
+{
+    return side == Side.alliance ? Side.horde : Side.alliance;
+}
+
+/// Who won a battle, as the scoreboard (`MSG_PVP_LOG_DATA`) and the battlegroup's messages say it: the Horde
+/// first, the reverse of a battleground's team index (`teamWins`, `winnerOf`).
+enum Winner : ubyte
+{
+    horde = 0,
+    alliance = 1,
+    none = 2,
+}
 
 /// What `SMSG_GROUP_JOINED_BATTLEGROUND` says of a deserter.
 enum int joinedDeserter = -2;
@@ -147,14 +174,14 @@ class BattlegroundRules
     /// `who` walked into `trigger`; true if the trigger is the battleground's (handled).
     bool areaTrigger(Battleground copy, ulong who, uint trigger) { return false; }
 
-    /// Who wins if it ends early; `winnerNone` leaves it to the player counts.
-    ubyte prematureWinner(Battleground copy) { return winnerNone; }
+    /// Who wins if it ends early; `Winner.none` leaves it to the player counts.
+    Winner prematureWinner(Battleground copy) { return Winner.none; }
 
     /// The battle is over: the battleground's own part, before the shared rewards.
-    void ending(Battleground copy, ubyte winner) {}
+    void ending(Battleground copy, Winner winner) {}
 
     /// What a player of `team` sees on the minimap (`MSG_BATTLEGROUND_PLAYER_POSITIONS`): nobody.
-    imported!"dmangos.protocol.battleground".PlayerPositions playerPositions(Battleground copy, ubyte team)
+    imported!"dmangos.protocol.battleground".PlayerPositions playerPositions(Battleground copy, Side team)
     {
         return typeof(return).init;
     }
@@ -170,8 +197,8 @@ final class Battleground
     immutable BattlegroundType type;
     BattlegroundStatus status = BattlegroundStatus.waitJoin;
     MonoTime made;
-    /// The winner (`winnerNone` until it is over).
-    ubyte winner = winnerNone;
+    /// The winner (`Winner.none` until it is over).
+    Winner winner = Winner.none;
     /// Its rules.
     BattlegroundRules rules;
     /// Each event's spawned state (`event1` -> `event2`); absent, none.
@@ -192,7 +219,7 @@ final class Battleground
     /// A player of the copy and its score.
     static struct Member
     {
-        ubyte team;
+        Side team;
         MonoTime offlineSince; /// set while logged out
         uint killingBlows, deaths, honorableKills, bonusHonor;
         uint[7] extra;
@@ -304,7 +331,7 @@ final class Battleground
         ulong checkpointRevision;
         MonoTime nextCheckpoint;
         bool endingPending;
-        ubyte pendingWinner;
+        Winner pendingWinner;
         bool collectingFinalRewards;
         bool finalPublicationPending;
         ubyte finalBracket;
@@ -419,7 +446,7 @@ final class Battleground
     }
 
     /// Players of `team` in the copy.
-    uint count(ubyte team) const
+    uint count(Side team) const
     {
         uint n;
         foreach (ref m; members)
@@ -449,7 +476,7 @@ final class Battleground
      * A player of `team` came in (or came back after logging out). The
      * other players of its team are told; over already, it is shown the scoreboard.
      */
-    void arrived(const Player player, ubyte team)
+    void arrived(const Player player, Side team)
     {
         import dmangos.log : info;
 
@@ -473,7 +500,7 @@ final class Battleground
         if (status == BattlegroundStatus.waitLeave)
             if (auto who = memberSession(guid))
                 who.deliver(scoreboard());
-        info!"battleground: %s (copy %s) has %s Alliance and %s Horde players"(type, instance, count(0), count(1));
+        info!"battleground: %s (copy %s) has %s Alliance and %s Horde players"(type, instance, count(Side.alliance), count(Side.horde));
     }
 
     /**
@@ -625,11 +652,11 @@ final class Battleground
     }
 
     /**
-     * The battle is over: `winner` (`winnerAlliance`, `winnerHorde`, `winnerNone`) is
+     * The battle is over: `winner` (`Winner.alliance`, `Winner.horde`, `Winner.none`) is
      * told; the winners get three marks of honor, the others one; everyone is shown the scoreboard,
      * and sent out two minutes later.
      */
-    void end(ubyte winner, scope void delegate() finalObjectiveReward = null)
+    void end(Winner winner, scope void delegate() finalObjectiveReward = null)
     {
         import dmangos.log : info;
         import dmangos.world.character : Character;
@@ -659,19 +686,19 @@ final class Battleground
         setStatus(BattlegroundStatus.waitLeave);
         if (finalPublicationPending)
             publishFinalResult();
-        if (winner == winnerAlliance)
+        if (winner == Winner.alliance)
             playSound(soundAllianceWins, 0);
-        else if (winner == winnerHorde)
+        else if (winner == Winner.horde)
             playSound(soundHordeWins, 1);
         foreach (guid, ref m; members)
             if (auto c = cast(Character) memberSession(guid))
             {
-                const won = winner != winnerNone && teamWins(m.team, winner);
+                const won = winner != Winner.none && teamWins(m.team, winner);
                 c.battlegroundEnded(managed ? 0 : markSpells[type][won ? 0 : 1]);
             }
-        if (winner == winnerAlliance)
+        if (winner == Winner.alliance)
             message(stringAllianceWins, ChatType.CHAT_MSG_BG_SYSTEM_NEUTRAL);
-        else if (winner == winnerHorde)
+        else if (winner == Winner.horde)
             message(stringHordeWins, ChatType.CHAT_MSG_BG_SYSTEM_NEUTRAL);
         if (!managed && (env.settings.battlegroundScoreStatistics || context.battlegroup !is null))
             keepScores();
@@ -680,7 +707,7 @@ final class Battleground
             if (auto who = memberSession(guid))
                 showFinalBoard(who, board);
         info!"battleground: %s (copy %s) is over, won by %s"(type, instance,
-            winner == winnerAlliance ? "the Alliance" : winner == winnerHorde ? "the Horde" : "nobody");
+            winner == Winner.alliance ? "the Alliance" : winner == Winner.horde ? "the Horde" : "nobody");
     }
 
     private void showFinalBoard(OnlinePlayer who, const imported!"dmangos.protocol.packet".Packet board)
@@ -695,7 +722,7 @@ final class Battleground
         return context.battlegrounds.durable && !checkpointRetired && !endingPending && endLeft > Duration.zero;
     }
 
-    private void collectFinalRewards(ubyte winner, scope void delegate() finalObjectiveReward)
+    private void collectFinalRewards(Winner winner, scope void delegate() finalObjectiveReward)
     {
         import dmangos.world.instances.bgqueue : bracketOf;
         import dmangos.world.combat.honor : honorDay, honorToday;
@@ -827,15 +854,15 @@ final class Battleground
     }
 
     /// Whether `team` (0 the Alliance) is `winner`.
-    static bool teamWins(ubyte team, ubyte winner) pure nothrow @nogc @safe
+    static bool teamWins(Side team, Winner winner) pure nothrow @nogc @safe
     {
-        return (team == 0 && winner == winnerAlliance) || (team == 1 && winner == winnerHorde);
+        return (team == 0 && winner == Winner.alliance) || (team == 1 && winner == Winner.horde);
     }
 
-    /// `winnerAlliance` or `winnerHorde` for team 0 or 1.
-    static ubyte winnerOf(ubyte team) pure nothrow @nogc @safe
+    /// `Winner.alliance` or `Winner.horde` for team 0 or 1.
+    static Winner winnerOf(Side team) pure nothrow @nogc @safe
     {
-        return team == 0 ? winnerAlliance : winnerHorde;
+        return team == 0 ? Winner.alliance : Winner.horde;
     }
 
     /// `.battleground leave`: everyone out now, the copy closed.
@@ -899,7 +926,7 @@ final class Battleground
     }
 
     /// `units` bonus honor units to everyone of `team` here, each by its bracket (`bonusHonor`), on their scores.
-    void rewardHonorToTeam(uint units, ubyte team)
+    void rewardHonorToTeam(uint units, Side team)
     {
         import dmangos.world.character : Character;
 
@@ -940,7 +967,7 @@ final class Battleground
     }
 
     /// Reputation: `amount` with `faction` to everyone of `team` here.
-    void rewardReputationToTeam(uint faction, int amount, ubyte team)
+    void rewardReputationToTeam(uint faction, int amount, Side team)
     {
         import dmangos.world.character : Character;
         import dmangos.world.data.database : BattlegroundReputation;
@@ -963,7 +990,7 @@ final class Battleground
     }
 
     /// Casts `spell` on everyone of `team` here (a quest's credit).
-    void castOnTeam(uint spell, ubyte team)
+    void castOnTeam(uint spell, Side team)
     {
         import dmangos.world.character : Character;
 
@@ -980,7 +1007,7 @@ final class Battleground
     }
 
     /// Kill credit `entry` to every member of `team` here (`KilledMonsterCredit` for each).
-    void killCreditToTeam(ubyte team, uint entry)
+    void killCreditToTeam(Side team, uint entry)
     {
         import dmangos.world.character : Character;
 
@@ -1437,7 +1464,7 @@ final class Battleground
         if (team < 0)
             toAll(played);
         else
-            toTeam(cast(ubyte) team, played);
+            toTeam(sideOf(team), played);
     }
 
     /// A packet to every player in it (not those logged out).
@@ -1456,13 +1483,13 @@ final class Battleground
     }
 
     /// A packet to the players of `team`, but `except`.
-    void toTeam(ubyte team, const imported!"dmangos.protocol.packet".Packet packet, ulong except = 0)
+    void toTeam(Side team, const imported!"dmangos.protocol.packet".Packet packet, ulong except = 0)
     {
         toTeam(team, packet.opcode, packet.body_, except);
     }
 
     /// ditto
-    void toTeam(ubyte team, Opcode opcode, const(ubyte)[] body_, ulong except = 0)
+    void toTeam(Side team, Opcode opcode, const(ubyte)[] body_, ulong except = 0)
     {
         foreach (guid, ref m; members)
             if (m.team == team && guid != except && m.offlineSince == MonoTime.init)
@@ -1486,7 +1513,7 @@ final class Battleground
     }
 
     /// The team's leader: the one there longest.
-    ulong leaderOf(ubyte team) const
+    ulong leaderOf(Side team) const
     {
         foreach (guid; joinOrder)
             if (auto m = guid in members)
@@ -1596,7 +1623,7 @@ private:
         const t = template_;
         if (t is null || testing || !env.settings.battlegroundPrematureFinish)
             return;
-        const short_ = count(0) < t.minPerTeam || count(1) < t.minPerTeam;
+        const short_ = count(Side.alliance) < t.minPerTeam || count(Side.horde) < t.minPerTeam;
         if (!short_)
         {
             prematureCounting = false;
@@ -1612,9 +1639,9 @@ private:
         if (prematureLeft <= Duration.zero)
         {
             prematureCounting = false;
-            ubyte w = rules.prematureWinner(this);
-            if (w == winnerNone)
-                w = count(0) > count(1) ? winnerAlliance : count(1) > count(0) ? winnerHorde : winnerNone;
+            Winner w = rules.prematureWinner(this);
+            if (w == Winner.none)
+                w = count(Side.alliance) > count(Side.horde) ? Winner.alliance : count(Side.horde) > count(Side.alliance) ? Winner.horde : Winner.none;
             return end(w);
         }
         // Every whole minute while more than one is left, then every 15 seconds.
@@ -2243,11 +2270,11 @@ mixin template BattlegroundHandlers()
     }
 
     /// The player's team as the battlegrounds count it: 0 the Alliance, 1 the Horde.
-    package ubyte battlegroundTeam()
+    package Side battlegroundTeam()
     {
         import dmangos.world.data.clientdata : Team;
 
-        return env.clientData.teamForRace(player.data.race) == Team.horde ? 1 : 0;
+        return env.clientData.teamForRace(player.data.race) == Team.horde ? Side.horde : Side.alliance;
     }
 
     /// The copy the player is in, if it runs on this node.
@@ -2312,12 +2339,12 @@ mixin template BattlegroundHandlers()
         if (auto copy = battlegrounds.find(battleground_.instance))
         {
             deserted = copy.deserting && !allowsStaff("staff.game_master") && env.settings.battlegroundCastDeserter;
-            leaveTeamRaid(copy, battleground_.team);
+            leaveTeamRaid(copy, sideOf(battleground_.team));
             copy.removed(player.guid);
         }
         else // its copy runs elsewhere, or is gone: the queue frees the slot all the same
             services.call!(BattlegroundQueueHost.left)(BattlegroundLeft(battleground_.instance, player.guid,
-                battleground_.team));
+                sideOf(battleground_.team)));
         const back = battleground_;
         battleground_ = BattlegroundData.init;
         saveBattleground();
@@ -2363,7 +2390,7 @@ mixin template BattlegroundHandlers()
                 copy.removed(player.guid);
             else
                 services.call!(BattlegroundQueueHost.left)(BattlegroundLeft(battleground_.instance,
-                    player.guid, battleground_.team));
+                    player.guid, sideOf(battleground_.team)));
         }
         BattlegroundData d;
         const here = env.clientData.maps.lookup(player.data.map);
@@ -2405,7 +2432,7 @@ mixin template BattlegroundHandlers()
     {
         if (battleground_.instance != instance)
             return;
-        services.call!(BattlegroundQueueHost.left)(BattlegroundLeft(instance, player.guid, battleground_.team));
+        services.call!(BattlegroundQueueHost.left)(BattlegroundLeft(instance, player.guid, sideOf(battleground_.team)));
         battleground_ = BattlegroundData.init;
         saveBattleground();
     }
@@ -2423,7 +2450,7 @@ mixin template BattlegroundHandlers()
                 env.worldDatabase.saveProgress(progress);
                 context.settleWrites(); // recovery must be able to find the character on this map
             }
-            copy.arrived(player, battleground_.team); // its world states went with the map's packets
+            copy.arrived(player, sideOf(battleground_.team)); // its world states went with the map's packets
             pvp.updatePvP(true);
             flushPlayerChanges();
             joinTeamRaid(copy);
@@ -2468,7 +2495,7 @@ mixin template BattlegroundHandlers()
     }
 
     /// Leaving the copy: out of its team raid; a leader's place passes to whoever leads the raid now.
-    private void leaveTeamRaid(Battleground copy, ubyte team)
+    private void leaveTeamRaid(Battleground copy, Side team)
     {
         import dmangos.world.social.groupservice : GroupOp;
 
@@ -2505,7 +2532,7 @@ mixin template BattlegroundHandlers()
             if (auto member = player.guid in copy.members)
             {
                 const rejoined = member.offlineSince != MonoTime.init;
-                copy.arrived(player, battleground_.team);
+                copy.arrived(player, sideOf(battleground_.team));
                 // A login on another node can send an empty world-state packet before this handoff.
                 if (migrated)
                     sendInitWorldStates(player.data.zone);
@@ -2528,7 +2555,7 @@ mixin template BattlegroundHandlers()
         const back = battleground_;
         if (copy !is null)
         {
-            leaveTeamRaid(copy, battleground_.team);
+            leaveTeamRaid(copy, sideOf(battleground_.team));
             copy.removed(player.guid);
         }
         else if (back.instance)
@@ -3034,7 +3061,7 @@ private:
     void handleBattlegroundPlayerPositions()
     {
         if (auto copy = currentBattleground())
-            deliver(imported!"dmangos.protocol.battleground".battlegroundPlayerPositions(copy.rules.playerPositions(copy, battleground_.team)));
+            deliver(imported!"dmangos.protocol.battleground".battlegroundPlayerPositions(copy.rules.playerPositions(copy, sideOf(battleground_.team))));
     }
 }
 
@@ -3312,17 +3339,17 @@ unittest
     }
     assert(heard(varian) && !heard(thrall));
 
-    copy.rewardHonorToTeam(1, 0);
+    copy.rewardHonorToTeam(1, Side.alliance);
     // One unit, in the bracket 10-19 (the players' level 1 below it): 24.
     assert(copy.members[7].bonusHonor == 24 && copy.members[9].bonusHonor == 24 && copy.members[8].bonusHonor == 0);
 
     thrall.read();
-    copy.end(winnerAlliance);
+    copy.end(Winner.alliance);
     assert(copy.status == BattlegroundStatus.waitLeave);
     bool board;
     foreach (p; thrall.read())
         if (p.opcode == Opcode.MSG_PVP_LOG_DATA)
-            board = p.body_[0] == 1 && p.body_[1] == winnerAlliance;
+            board = p.body_[0] == 1 && p.body_[1] == Winner.alliance;
     assert(board, "the scoreboard, over, the Alliance the winner");
     // Two minutes on, everyone is sent back.
     copy.tick(endDelay);
@@ -3351,7 +3378,7 @@ unittest
     copy.tick(60.seconds);
     assert(copy.status == BattlegroundStatus.inProgress);
     copy.tick(240.seconds);
-    assert(copy.status == BattlegroundStatus.waitLeave && copy.winner == winnerAlliance, "the side with players wins");
+    assert(copy.status == BattlegroundStatus.waitLeave && copy.winner == Winner.alliance, "the side with players wins");
 }
 
 /// The dead queue at a spirit guide and come back at its next pulse; a battleground's graveyards are its own.
@@ -3612,7 +3639,7 @@ unittest
     successor.dungeons.restoreBattleground(copy.mapId, copy.instance, context.dungeons.snapshotBattleground(copy));
     auto restored = successor.battlegrounds.find(copy.instance);
     assert(restored.members[7].offlineSince != MonoTime.init && 7 in restored.offlineByCrash);
-    restored.end(winnerAlliance);
+    restored.end(Winner.alliance);
     const rewards = db.pendingBattlegroundRewards();
     assert(rewards.length == 1 && rewards[0].player == 7, "the crash-offline winner keeps its reward");
     assert(rewards[0].markSpell == markSpells[BattlegroundType.warsongGulch][0]);
@@ -3640,7 +3667,7 @@ unittest
     context.battlegrounds.flushCheckpoints();
     const before = db.loadHonor(7).points.length;
 
-    copy.rewardHonorToTeam(2, 0); // a flag captured
+    copy.rewardHonorToTeam(2, Side.alliance); // a flag captured
     const scored = copy.members[7].bonusHonor;
     assert(scored > 0, "on the scoreboard at once");
     assert(!db.pendingBattlegroundEventRewards().length, "not in the database before its checkpoint");
@@ -3654,7 +3681,7 @@ unittest
     assert(db.loadHonor(7).points.length == before + 1, "once");
 
     // Another capture; the worker crashes before its checkpoint: the capture and its honor are lost together.
-    copy.rewardHonorToTeam(2, 0);
+    copy.rewardHonorToTeam(2, Side.alliance);
     auto successor = newCreationContext(db);
     successor.clock = () => now;
     successor.cluster.battlegroundMapEpoch = (uint map) => map == mapWarsongGulch ? 2UL : 0UL;
@@ -3665,7 +3692,7 @@ unittest
 
     // A capture on the successor while Varian is offline by the crash: his honor waits for his return.
     assert(7 in restored.offlineByCrash);
-    restored.rewardHonorToTeam(2, 0);
+    restored.rewardHonorToTeam(2, Side.alliance);
     successor.battlegrounds.flushCheckpoints();
     assert(db.pendingBattlegroundEventRewards().length == 1);
     auto back = loggedIn(successor, db, 7, "Varian", Position(-8949.95f, -132.49f, 83.53f), characterLevel: 25);
