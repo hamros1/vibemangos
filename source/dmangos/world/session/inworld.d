@@ -332,7 +332,7 @@ private:
         if (authoritative)
             context.channelCommand(this, ChannelOp.leaveAll, null);
         contacts.announceToFriends(false);
-        guildLogout();
+        guilding.guildLogout();
         auto group = groups.of(player.guid);
         context.leaveWorld(this, leaving);
         // The others see the player offline; a party it left tells them itself (in a cluster, the
@@ -702,7 +702,7 @@ private:
         readRecords(RecordsRead.beforeSpellbook);
         readRecords(RecordsRead.beforeMap);
         readRecords(RecordsRead.inWorld);
-        refreshGuildFields();
+        guilding.refreshGuildFields();
         talents.applyPassiveSpells();
         readCarried(CarriedRead.afterRecords, r);
         checkpointSummons();
@@ -1952,7 +1952,7 @@ private:
                 copy.teamChat(player.guid, chat.type, language, chat.text, player.chatTag);
             break;
         case ChatType.CHAT_MSG_GUILD, ChatType.CHAT_MSG_OFFICER:
-            guildChat(chat.type == ChatType.CHAT_MSG_OFFICER, language, chat.text);
+            guilding.guildChat(chat.type == ChatType.CHAT_MSG_OFFICER, language, chat.text);
             break;
         default:
             trace!"%s: chat type %s is not supported yet"(remoteAddress, chat.type);

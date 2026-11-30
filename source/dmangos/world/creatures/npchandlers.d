@@ -472,7 +472,7 @@ private:
             break;
         case GossipOption.petitioner:
             closeGossip();
-            handlePetitionShowList(ClientGuid(creature.guid));
+            guilding.handlePetitionShowList(ClientGuid(creature.guid));
             break;
         case GossipOption.stablePet:
             closeGossip();
@@ -491,7 +491,7 @@ private:
         }
         case GossipOption.tabardDesigner:
             closeGossip();
-            handleTabardVendorActivate(ClientGuid(creature.guid));
+            guilding.handleTabardVendorActivate(ClientGuid(creature.guid));
             break;
         case GossipOption.innkeeper:
             closeGossip();
