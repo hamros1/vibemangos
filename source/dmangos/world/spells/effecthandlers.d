@@ -794,7 +794,7 @@ mixin template EffectHandlers()
                 continue;
             }
             const radius = go.trapRadius;
-            const spellId = cast(uint) go.template_.data[3];
+            const spellId = go.template_.trap.spell;
             if (radius <= 0 || spellId == 0 || env.unixTime < go.trapReadyAt || go.lootState != GoLootState.ready)
                 continue;
             const victim = trapVictim(go.position, radius);
@@ -1247,7 +1247,7 @@ unittest
     auto a = new Arena;
     enum uint trapSpell = 96018, freeze = 96019, trapEntry = 96020;
     GameObjectTemplate t = {entry: trapEntry, type: GameObjectType.trap, displayId: 1, name: "Freezing Trap"};
-    t.data[9] = 1;    // stealthed
+    t.data[9] = 1;    // stealthed (`TrapData`)
     t.data[0] = 12;   // hunter trap lock
     t.data[2] = 3;
     t.data[3] = freeze;

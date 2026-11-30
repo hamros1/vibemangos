@@ -42,7 +42,7 @@ final class ObjectRespawns
 
         return go.instanceId in world.dungeons.instances && go.spawn.guid < temporaryCounterStart
             && go.type == GameObjectType.chest && go.consumable && go.spawn.respawnSeconds < 0
-            && !go.template_.data[4] && !go.template_.data[5];
+            && !go.template_.chest.minRestock && !go.template_.chest.maxRestock;
     }
 
     package(dmangos.world) bool canCheckpointChest(const GameObject go)

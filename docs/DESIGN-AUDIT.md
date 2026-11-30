@@ -105,7 +105,9 @@ Copies of one rule that have already come apart; each is a behaviour difference,
    **Done** (2026-11-30): on `Position` and the scripts' `Location`; 96 written-out distances use them. Those on
    other types (database rows, vectors, cluster messages) are left as they are.
 7. **`GameObjectTemplate.data[24]` read by raw index about 100 times.** Fix: typed views (`TrapData`, chest, goober,
-   door) as `RitualData.of` already does, and `type` as `GameObjectType`.
+   door) as `RitualData.of` already does, and `type` as `GameObjectType`. **In part** (2026-11-30):
+   `GameObjectTemplate.trap` (`TrapData`) and `.chest` (`ChestData`), used where those fields were read by index
+   (traps, gathering, exhausted chests, recovery); the door's, goober's and the other types' are left.
 8. **`MySqlWorldDatabase` forwards 149 methods by hand** where its siblings (`fencing.d`, `writebehind.d`) generate
    theirs. Fix: a forwarding mixin over the interface; the record structs into their own module. About 300 lines.
    **Done** in part (2026-11-30): `MySqlWorldDatabase` is `AutoImplement` over `MySqlWorldDatabaseBase`, which

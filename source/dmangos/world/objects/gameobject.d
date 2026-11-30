@@ -77,8 +77,66 @@ struct GameObjectTemplate
     uint faction;
     uint flags;
     float size = 1;
-    int[24] data;
+    int[24] data;           /// by type: read through its view (`trap`), not by index
     uint extraFlags;
+
+    /// A trap's data (`GAMEOBJECT_TYPE_TRAP`).
+    @property TrapData trap() const pure nothrow @nogc @safe
+    {
+        return TrapData.of(data);
+    }
+
+    /// A chest's data (`GAMEOBJECT_TYPE_CHEST`).
+    @property ChestData chest() const pure nothrow @nogc @safe
+    {
+        return ChestData.of(data);
+    }
+}
+
+/// `gameobject_template.data0..9` of a chest (`GAMEOBJECT_TYPE_CHEST`: a chest, an ore vein, a herb), by name.
+struct ChestData
+{
+    uint lock;          /// data0: `lockId`
+    uint loot;          /// data1: `gameobject_loot_template` entry
+    int restock;        /// data2: seconds
+    bool consumable;    /// data3: goes once looted
+    int minRestock;     /// data4: the least gatherings before it may be exhausted (a vein's, a herb's)
+    int maxRestock;     /// data5: the most
+    uint lootedEvent;   /// data6
+    uint linkedTrap;    /// data7: the trap sprung as it opens
+    uint quest;         /// data8
+    uint level;         /// data9
+
+    /// From the template's data.
+    static ChestData of(const(int)[] data) pure nothrow @nogc @safe
+    {
+        return ChestData(cast(uint) data[0], cast(uint) data[1], data[2], data[3] != 0, data[4], data[5],
+            cast(uint) data[6], cast(uint) data[7], cast(uint) data[8], cast(uint) data[9]);
+    }
+}
+
+/// `gameobject_template.data0..12` of a trap (`GAMEOBJECT_TYPE_TRAP`), by name (design audit B7).
+struct TrapData
+{
+    uint lock;          /// data0: `lockId` (12: a hunter's trap)
+    uint level;         /// data1
+    int diameter;       /// data2: its reach across (the hunters' traps: as a radius)
+    uint spell;         /// data3: cast at who springs it
+    int charges;        /// data4: 0 never used up
+    int cooldown;       /// data5: seconds (0: `trapDefaultCooldown`)
+    int autoClose;      /// data6
+    int startDelay;     /// data7
+    bool serverOnly;    /// data8
+    bool stealthed;     /// data9: seen only by who detects it
+    bool large;         /// data10
+    bool invisible;     /// data11: `stealthAffected`, seen only with invisibility detection
+
+    /// From the template's data.
+    static TrapData of(const(int)[] data) pure nothrow @nogc @safe
+    {
+        return TrapData(cast(uint) data[0], cast(uint) data[1], data[2], cast(uint) data[3], data[4], data[5], data[6],
+            data[7], data[8] != 0, data[9] != 0, data[10] != 0, data[11] != 0);
+    }
 }
 
 /// A `gameobject` row: one spawn.
@@ -238,7 +296,7 @@ final class GameObject : Replicable, Moving, PerViewer
     /// Its `gameobject_loot_template` id (a chest's).
     @property uint lootId() const
     {
-        return type == GameObjectType.chest || type == GameObjectType.fishingHole ? template_.data[1] : 0;
+        return type == GameObjectType.chest || type == GameObjectType.fishingHole ? template_.data[1] : 0; // `loot`
     }
 
     /// How long it stays open or in use, in milliseconds (the template's value is seconds times 0x10000).
@@ -262,7 +320,8 @@ final class GameObject : Replicable, Moving, PerViewer
     /// Whether it goes once used: a consumable chest or goober goes once used.
     @property bool consumable() const
     {
-        return (type == GameObjectType.chest && template_.data[3]) || (type == GameObjectType.goober && template_.data[5]);
+        return (type == GameObjectType.chest && template_.chest.consumable)
+            || (type == GameObjectType.goober && template_.data[5]); // goober.consumable
     }
 
     /// Open (or closed) for its time, if it is not in use already.
@@ -455,9 +514,9 @@ final class GameObject : Replicable, Moving, PerViewer
      */
     bool springTrapCharge(long now, bool spendsCharge = true)
     {
-        trapReadyAt = now + (template_.data[5] > 0 ? template_.data[5] : trapDefaultCooldown);
-        const charges = template_.data[4];
-        return spendsCharge && charges > 0 && ++trapUses >= charges;
+        const trap = template_.trap;
+        trapReadyAt = now + (trap.cooldown > 0 ? trap.cooldown : trapDefaultCooldown);
+        return spendsCharge && trap.charges > 0 && ++trapUses >= trap.charges;
     }
 
     /// A trap's activation radius (`trap.diameter` / 2; the hunters' traps, lock 12, use it whole); 0: none.
@@ -467,7 +526,8 @@ final class GameObject : Replicable, Moving, PerViewer
             return 0;
         if (instanceId && spawn.battlegroundPowerUp)
             return 3; // battleground pickups have zero diameter and use a three-yard radius
-        return template_.data[0] == 12 ? template_.data[2] : template_.data[2] / 2.0f;
+        const trap = template_.trap;
+        return trap.lock == 12 ? trap.diameter : trap.diameter / 2.0f;
     }
 
     /// See `Moving.resting`: nothing pending (a door that stays open waits for nothing either).

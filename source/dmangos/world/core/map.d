@@ -1151,9 +1151,9 @@ final class Map : MotionWorld
         if (object is null || object.type != GameObjectType.trap)
             return;
         const owner = fields.get!OBJECT_FIELD_CREATED_BY;
-        if (owner && (object.data[9] || object.data[11]))
-            concealedTraps[guid] = ConcealedTrap(owner, fields.get!GAMEOBJECT_LEVEL, object.data[9] != 0,
-                object.data[11] != 0);
+        const trap = object.trap;
+        if (owner && (trap.stealthed || trap.invisible))
+            concealedTraps[guid] = ConcealedTrap(owner, fields.get!GAMEOBJECT_LEVEL, trap.stealthed, trap.invisible);
     }
 
     /// The hunter and party see their own traps. Other players can detect one with the trap-specific aura modifiers.
