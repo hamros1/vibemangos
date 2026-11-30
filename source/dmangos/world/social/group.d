@@ -29,8 +29,8 @@ import dmangos.world.defines : Power;
 import dmangos.world.objects : HighGuid, lowGuid, makeGuid;
 import dmangos.world.online : OnlinePlayer;
 import dmangos.cluster.protocol : GroupMemberState, GroupState;
-import dmangos.world.opcodes : Opcode;
-import dmangos.world.player : Player;
+import dmangos.world.session.opcodes : Opcode;
+import dmangos.world.character.player : Player;
 import dmangos.world.objects.updatefields;
 
 enum uint maxGroupSize = 5;  /// members of a party, or of a raid's sub-group
@@ -1081,8 +1081,8 @@ version (unittest)
     import dmangos.world.data.database : MemoryWorldDatabase;
     import dmangos.world.map : Inhabitant;
     import dmangos.world.objects : UpdateData;
-    import dmangos.world.player : CharacterData;
-    import dmangos.world.playercreate : CharacterBuilder, CreationSettings, KnownAbilities;
+    import dmangos.world.character.player : CharacterData;
+    import dmangos.world.character.playercreate : CharacterBuilder, CreationSettings, KnownAbilities;
     import dmangos.world.testdata;
 
     /// An online player that records what it is sent.

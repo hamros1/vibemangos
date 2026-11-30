@@ -59,10 +59,10 @@ import dmangos.world.gm.targets : GmRemoteOp;
 import dmangos.world.map : packetBody;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.names : normalizedName;
-import dmangos.world.opcodes : Opcode;
-import dmangos.world.packets : ServerSummonRequest;
-import dmangos.world.player : DeathState;
-import dmangos.world.playercreate : NewCharacter;
+import dmangos.world.session.opcodes : Opcode;
+import dmangos.world.session.packets : ServerSummonRequest;
+import dmangos.world.character.player : DeathState;
+import dmangos.world.character.playercreate : NewCharacter;
 import dmangos.world.spells : SpellEffect;
 import dmangos.world.objects.updatefields;
 
@@ -859,7 +859,7 @@ bool handleIncreaseWeaponSkillCommand(Character gm, uint times = 1)
 /// What a new character of `character`'s race, class and gender starts with, as character creation gives it.
 package(dmangos.world) bool startingAbilities(Character character, out NewCharacter fresh)
 {
-    import dmangos.world.playercreate : CharacterBuilder, CreateRequest;
+    import dmangos.world.character.playercreate : CharacterBuilder, CreateRequest;
 
     auto builder = new CharacterBuilder(character.env.worldData, character.env.clientData,
         character.context.creationSettings, () => 0u);
@@ -1193,7 +1193,7 @@ bool handleNullFollowCommand(Character gm)
  */
 bool handleForceRenameCommand(Character gm, string name)
 {
-    import dmangos.world.characters : AtLoginFlags;
+    import dmangos.world.character.characters : AtLoginFlags;
     import dmangos.world.data.worlddata : toLowerName;
 
     if (name.length > 100)
@@ -1511,9 +1511,9 @@ unittest
     import dmangos.world.data.clientdata : factionFormat;
     import dmangos.world.gm.commands : ChatColor;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.opcodes;
-    import dmangos.world.packets : ClientGuid;
-    import dmangos.world.player : Player;
+    import dmangos.world.session.opcodes;
+    import dmangos.world.session.packets : ClientGuid;
+    import dmangos.world.character.player : Player;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
 
@@ -1550,10 +1550,10 @@ unittest
     import dmangos.world.spells.auras : AuraType, makeAura;
     import dmangos.world.gm.commands : ChatColor;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.opcodes;
-    import dmangos.world.packets : ClientGuid;
-    import dmangos.world.player : Player;
-    import dmangos.world.playercreate : NewCharacter;
+    import dmangos.world.session.opcodes;
+    import dmangos.world.session.packets : ClientGuid;
+    import dmangos.world.character.player : Player;
+    import dmangos.world.character.playercreate : NewCharacter;
     import dmangos.world.spells.spellhandlers : testSpell;
     import dmangos.world.testclient;
     import dmangos.world.testdata;

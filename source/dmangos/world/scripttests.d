@@ -18,12 +18,12 @@ import dmangos.world.creatures.creature : Creature, CreatureSpawn;
 import dmangos.world.objects.gameobject : GameObject, GameObjectSpawn, GameObjectTemplate;
 import dmangos.world.grid : cellKeyAt;
 import dmangos.world.objects.movement : Position;
-import dmangos.world.opcodes : Opcode;
+import dmangos.world.session.opcodes : Opcode;
 import dmangos.world.testclient;
 import dmangos.world.testdata;
 import dmangos.world.objects.updatefields;
 import dmangos.script.api : ActionResult;
-import dmangos.world.player : Player;
+import dmangos.world.character.player : Player;
 
 /// Mr. Smite's phases, by the real AI; his state goes with him to another node; it goes when he does.
 unittest
@@ -116,7 +116,7 @@ unittest
     import dmangos.scripts.deadmines : factoryDoor, rhahkZor;
     import dmangos.world.context : WorldContext;
     import dmangos.world.instances.instancescripting : instanceDataPrefix;
-    import dmangos.world.packets : ClientGuid;
+    import dmangos.world.session.packets : ClientGuid;
 
     auto db = newDatabase();
     const doorAt = Position(-16, -383, 61), guardAt = Position(-20, -383, 61);
@@ -206,7 +206,7 @@ private string format(Args...)(string spec, Args args)
  */
 unittest
 {
-    import dmangos.world.packets : ClientGuid;
+    import dmangos.world.session.packets : ClientGuid;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -221,7 +221,7 @@ unittest
     hero.write(Opcode.CMSG_SET_SELECTION, ClientGuid(guid));
     hero.say(".kill");
     {
-        import dmangos.world.player : DeathState;
+        import dmangos.world.character.player : DeathState;
 
         assert(hero.session.character.deathState != DeathState.alive, "dead");
     }
@@ -299,8 +299,8 @@ unittest
 {
     import dmangos.bytes : ByteWriter;
     import dmangos.script.api : Location, Waypoint;
-    import dmangos.world.quests : Quest;
-    import dmangos.world.quests : QuestState;
+    import dmangos.world.character.quests : Quest;
+    import dmangos.world.character.quests : QuestState;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -356,7 +356,7 @@ unittest
     import dmangos.world.grid : cellCoordinate;
     import dmangos.world.cluster.migration : encodeBundle;
     import dmangos.world.objects : HighGuid, makeGuid;
-    import dmangos.world.quests : Quest, QuestState;
+    import dmangos.world.character.quests : Quest, QuestState;
 
     enum uint entry = 467, quest = 155, counter = 90020;
     const at = Position(-8949.95f, -132.49f, 83.53f);
@@ -463,8 +463,8 @@ unittest
 unittest
 {
     import dmangos.scripts.ungoro : ScentOfLarkorwi;
-    import dmangos.world.packets : ClientAreaTrigger;
-    import dmangos.world.quests : Quest;
+    import dmangos.world.session.packets : ClientAreaTrigger;
+    import dmangos.world.character.quests : Quest;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -500,8 +500,8 @@ unittest
 unittest
 {
     import dmangos.scripts.stormwind : LadyKatranaPrestor;
-    import dmangos.world.packets : ClientGossipSelectOption, ClientNpcGuid;
-    import dmangos.world.quests : Quest, QuestState;
+    import dmangos.world.session.packets : ClientGossipSelectOption, ClientNpcGuid;
+    import dmangos.world.character.quests : Quest, QuestState;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -639,8 +639,8 @@ unittest
     import dmangos.world.data.clientdata : spellDurationFormat;
     import dmangos.world.cluster.fencing : FencedDatabase;
     import dmangos.world.defines : Power;
-    import dmangos.world.inworld : ArrivalAction;
-    import dmangos.world.quests : Quest, QuestState, QuestStatus;
+    import dmangos.world.session.inworld : ArrivalAction;
+    import dmangos.world.character.quests : Quest, QuestState, QuestStatus;
     import dmangos.world.cluster.replication : encodeState;
     import dmangos.world.spells.spellauras : applyAura;
     import dmangos.world.spells : SpellInfo;
@@ -924,7 +924,7 @@ unittest
 {
     import dmangos.script.api : Location, Waypoint;
     import dmangos.scripts.shadowfang : adamant, courtyardDoor, rethilgore;
-    import dmangos.world.packets : ClientGossipSelectOption, ClientNpcGuid;
+    import dmangos.world.session.packets : ClientGossipSelectOption, ClientNpcGuid;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -997,7 +997,7 @@ unittest
 {
     import dmangos.script.api : Location, Waypoint;
     import dmangos.scripts.wailingcaverns;
-    import dmangos.world.packets : ClientGossipSelectOption, ClientNpcGuid;
+    import dmangos.world.session.packets : ClientGossipSelectOption, ClientNpcGuid;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -1134,8 +1134,8 @@ unittest
     import dmangos.scripts.teldrassil : Mist;
     import dmangos.world.data.clientdata : factionTemplateFormat;
     import dmangos.world.creatures.motion : FollowMovement;
-    import dmangos.world.quests : Quest, QuestState;
-    import dmangos.world.teleport : moveTo;
+    import dmangos.world.character.quests : Quest, QuestState;
+    import dmangos.world.character.teleport : moveTo;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -1577,8 +1577,8 @@ unittest
         OutdoorWorldState, QuestActorCheckpoint, WorldDatabase;
     import dmangos.world.creatures.dbscripts : DbScriptStep, DbScriptType, ScriptCommand;
     import dmangos.world.objects : HighGuid, makeGuid;
-    import dmangos.world.player : Player;
-    import dmangos.world.quests : Quest, QuestState;
+    import dmangos.world.character.player : Player;
+    import dmangos.world.character.quests : Quest, QuestState;
 
     static abstract class AnswerLost : WorldDatabase
     {

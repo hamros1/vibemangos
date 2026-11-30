@@ -16,22 +16,22 @@ import dmangos.crypto.srp6 : sessionKeyLength;
 import dmangos.mysql : DatabaseException, MySqlConnection;
 import dmangos.world.gm.access : GmAccess;
 import dmangos.auth.accounts : canonicalAccountName, decodeBigNumberHex;
-import dmangos.world.characterdb : CharacterOwner, CharacterStatements, DeleteOptions, GuidCounters, NameInfo;
-public import dmangos.world.characterdb : GroupMemberRecord, GroupRecord;
+import dmangos.world.character.characterdb : CharacterOwner, CharacterStatements, DeleteOptions, GuidCounters, NameInfo;
+public import dmangos.world.character.characterdb : GroupMemberRecord, GroupRecord;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.creatures.motion : MotionType, WaypointNode;
 import dmangos.world.creatures.creature : CreatureSpawn;
 import dmangos.world.objects.gameobject : GameObjectSpawn;
-import dmangos.world.inventory : ItemChange, ItemRecord, ItemState;
+import dmangos.world.character.inventory : ItemChange, ItemRecord, ItemState;
 import dmangos.world.creatures.npcdata : VendorItem, readVendorItems;
 import dmangos.world.data.worldcatalog : WorldCatalog, WorldCatalogJournal, WorldCatalogKey, WorldCatalogVersion;
-import dmangos.world.quests : QuestStatus;
-import dmangos.world.reputation : ReputationRecord;
+import dmangos.world.character.quests : QuestStatus;
+import dmangos.world.character.reputation : ReputationRecord;
 import dmangos.world.social.auctionhouse : AuctionRecord;
-import dmangos.world.player : CharacterData, CharacterProgress, HomeBind, tutorialFields;
+import dmangos.world.character.player : CharacterData, CharacterProgress, HomeBind, tutorialFields;
 import dmangos.world.data.worlddata : AreaTriggerTeleport, areaTriggerTeleportQuery, creatureSpawnQuery, GameTele,
     gameObjectSpawnFromRow, gameObjectSpawnQuery, gameTeleQuery;
-import dmangos.world.playercreate : NewCharacter;
+import dmangos.world.character.playercreate : NewCharacter;
 
 import dmangos.auth.staffroles : staffAccess, changeStaffRole, defaultRoleGrants;
 
@@ -1019,8 +1019,8 @@ interface WorldDatabase
     @DatabaseWrite bool insertTrainerLesson(uint entry, uint spell, uint cost, ubyte requiredLevel);
     @DatabaseRead imported!"dmangos.world.creatures.npcdata".TrainerSpell[] loadTrainerLessons(uint entry,
         const imported!"dmangos.world.spells".SpellData spells);
-    @DatabaseRead imported!"dmangos.world.quests".QuestData loadQuestCatalog();
-    @DatabaseWrite imported!"dmangos.world.quests".QuestData reloadQuestCatalog();
+    @DatabaseRead imported!"dmangos.world.character.quests".QuestData loadQuestCatalog();
+    @DatabaseWrite imported!"dmangos.world.character.quests".QuestData reloadQuestCatalog();
 
     /// A vendor's ware a GM added (`npc_vendor`: unlimited, in `slot`) or removed.
     void insertVendorItem(uint entry, uint item);
@@ -1903,13 +1903,13 @@ final class MySqlWorldDatabase : WorldDatabase, WriteLedger
         return NpcData.loadTrainer(world, entry, spells);
     }
 
-    imported!"dmangos.world.quests".QuestData loadQuestCatalog()
+    imported!"dmangos.world.character.quests".QuestData loadQuestCatalog()
     {
-        import dmangos.world.quests : QuestData;
+        import dmangos.world.character.quests : QuestData;
         return QuestData.load(world);
     }
 
-    imported!"dmangos.world.quests".QuestData reloadQuestCatalog()
+    imported!"dmangos.world.character.quests".QuestData reloadQuestCatalog()
     {
         auto snapshot = loadQuestCatalog();
         catalog.change(WorldCatalogKey(WorldCatalog.quests, 0));
@@ -2771,7 +2771,7 @@ final class MemoryWorldDatabase : WorldDatabase, WriteLedger
 
     void expireLootAward(const ref LootAwardKey key, long now)
     {
-        import dmangos.world.inventory : InventoryResult;
+        import dmangos.world.character.inventory : InventoryResult;
 
         if (auto recorded = key in lootAwards)
         {
@@ -4043,9 +4043,9 @@ final class MemoryWorldDatabase : WorldDatabase, WriteLedger
         return result;
     }
 
-    imported!"dmangos.world.quests".QuestData questCatalog;
-    imported!"dmangos.world.quests".QuestData loadQuestCatalog() { return questCatalog; }
-    imported!"dmangos.world.quests".QuestData reloadQuestCatalog()
+    imported!"dmangos.world.character.quests".QuestData questCatalog;
+    imported!"dmangos.world.character.quests".QuestData loadQuestCatalog() { return questCatalog; }
+    imported!"dmangos.world.character.quests".QuestData reloadQuestCatalog()
     {
         if (questCatalog !is null)
             markWorldCatalogReload(WorldCatalogKey(WorldCatalog.quests, 0));

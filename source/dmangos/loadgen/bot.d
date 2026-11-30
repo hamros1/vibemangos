@@ -18,11 +18,11 @@ import dmangos.bytes : ByteReader, ByteWriter;
 import dmangos.crypto.hash : sha1;
 import dmangos.crypto.srp6 : sessionKeyLength;
 import dmangos.serialization : serialize;
-import dmangos.world.addons : ClientAddon, makeAddonBlock, standardAddonCrc;
-import dmangos.world.crypt : CipherState;
+import dmangos.world.session.addons : ClientAddon, makeAddonBlock, standardAddonCrc;
+import dmangos.world.session.crypt : CipherState;
 import dmangos.world.objects.movement : MovementFlags, MovementInfo, Position;
-import dmangos.world.opcodes : AuthResponse, CharacterResponse, Opcode;
-import dmangos.world.packets : ClientAuthSession, ClientCharCreate, ClientPlayerLogin;
+import dmangos.world.session.opcodes : AuthResponse, CharacterResponse, Opcode;
+import dmangos.world.session.packets : ClientAuthSession, ClientCharCreate, ClientPlayerLogin;
 
 /// How bots move once in the world.
 enum Behaviour

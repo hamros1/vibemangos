@@ -31,8 +31,8 @@ import dmangos.world.data.clientdata : ClientData;
 import dmangos.world.creatures.creature : Creature, TempSpawnType;
 import dmangos.world.defines : Power;
 import dmangos.world.objects.movement : Position;
-import dmangos.world.opcodes : Opcode;
-import dmangos.world.player : Player;
+import dmangos.world.session.opcodes : Opcode;
+import dmangos.world.character.player : Player;
 import dmangos.world.realspelltests : haveRealData, RealWorld;
 import dmangos.world.spells.spellcast : isNextMeleeSwingSpell, SpellCastResult, SpellTargets, TargetFlags;
 import dmangos.world.spells.spellids : AuraType, ImplicitTarget, SpellEffect;
@@ -726,7 +726,7 @@ private struct Sweeper
         }
         if (targetUnit) // selected, as the client does (an auto-repeating shot shoots at the selection)
         {
-            import dmangos.world.packets : ClientGuid;
+            import dmangos.world.session.packets : ClientGuid;
 
             hero.write(Opcode.CMSG_SET_SELECTION, ClientGuid(targetUnit));
             hero.read();
@@ -784,7 +784,7 @@ private struct Sweeper
         // Heroic Strike and the like go with the next swing: the caster swings.
         if (isNextMeleeSwingSpell(*s) && enemy)
         {
-            import dmangos.world.packets : ClientGuid;
+            import dmangos.world.session.packets : ClientGuid;
 
             hero.write(Opcode.CMSG_ATTACKSWING, ClientGuid(enemy));
         }
@@ -1040,7 +1040,7 @@ private struct Sweeper
     {
         import dmangos.bytes : ByteReader, ByteWriter;
         import dmangos.world.objects.gameobject : GameObject;
-        import dmangos.world.packets : ClientGuid, ClientTeleportAck;
+        import dmangos.world.session.packets : ClientGuid, ClientTeleportAck;
         import dmangos.world.spells.spellcast : castTime, duration;
         import dmangos.world.terrain : invalidHeight;
 
@@ -1112,7 +1112,7 @@ private struct Sweeper
     private string useSpellCaster(ref TestClient hero, int entry)
     {
         import dmangos.world.objects.gameobject : GameObject, GameObjectType;
-        import dmangos.world.packets : ClientGuid;
+        import dmangos.world.session.packets : ClientGuid;
 
         auto me = hero.session.inWorld;
         const t = cast(uint) entry in w.context.data.gameObjectTemplates;
@@ -1183,8 +1183,8 @@ private struct Sweeper
     private bool wear(ref TestClient hero, int itemClass, int mask, ubyte classId, ubyte race)
     {
         import dmangos.world.defines : inventorySlotBag0;
-        import dmangos.world.inventory : itemSkill;
-        import dmangos.world.packets : ClientItemPos;
+        import dmangos.world.character.inventory : itemSkill;
+        import dmangos.world.session.packets : ClientItemPos;
 
         auto me = hero.session.inWorld;
         foreach (k, entry; choices.wearable(itemClass, mask, classId, race))
@@ -1248,7 +1248,7 @@ private UnitRef unitOf(Who who, Character me, imported!"dmangos.world.map".Map m
 }
 
 /// The worn item of `itemClass` and one of the subclasses of `mask` (0: any); null if none.
-private imported!"dmangos.world.inventory".Item wornOf(Player player, int itemClass, int mask)
+private imported!"dmangos.world.character.inventory".Item wornOf(Player player, int itemClass, int mask)
 {
     foreach (ubyte slot; 0 .. 19)
         if (auto item = player.inventory.equipped(slot))

@@ -19,7 +19,7 @@ import std.algorithm.searching : canFind;
 import std.format : format;
 import dmangos.world.creatures.creature : Creature;
 import dmangos.world.objects.movement : Position;
-import dmangos.world.quests : QuestState;
+import dmangos.world.character.quests : QuestState;
 import dmangos.world.realscriptkit_raids;
 import dmangos.world.realscripts_raids : realData;
 import dmangos.world.realspelltests : haveRealData;
@@ -279,7 +279,7 @@ string runEscort(const EscortCase c, bool leave, out long ms, bool only = false)
     import dmangos.scripts.moonglade : KeeperRemulos, Eranikus;
     import dmangos.scripts.npcs : questTriageAlliance, questTriageHorde;
     import dmangos.scripts.stormwind : ReginaldWindsor, SquireRowe, questGreatMasquerade, questStormwindRendezvous;
-    import dmangos.world.quests : QuestStatus;
+    import dmangos.world.character.quests : QuestStatus;
     import dmangos.world.spells.spellcast : SpellTargets, TargetFlags;
     import dmangos.world.objects.updatefields : UNIT_NPC_FLAGS;
     import dmangos.world.data.worlddata : PoolMember;
@@ -601,8 +601,8 @@ unittest
 /// An Orgrimmar Grunt (3296) answers a Horde player's kiss with a bow, and not an Alliance one's.
 unittest
 {
-    import dmangos.world.packets : ClientTextEmote;
-    import dmangos.world.opcodes : Opcode;
+    import dmangos.world.session.packets : ClientTextEmote;
+    import dmangos.world.session.opcodes : Opcode;
 
     if (!haveRealData())
         return;
@@ -733,7 +733,7 @@ unittest
 unittest
 {
     import dmangos.bytes : ByteWriter;
-    import dmangos.world.opcodes : Opcode;
+    import dmangos.world.session.opcodes : Opcode;
     import dmangos.world.spells.spellcast : SpellTargets, TargetFlags;
 
     if (!haveRealData() || realData.gameObjectScriptNames.get(177526, "") != "go_darrowshire_relic_bundle")

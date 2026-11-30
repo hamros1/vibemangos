@@ -11,8 +11,8 @@ import dmangos.world.instances.battleground : Battleground;
 import dmangos.world.instances.bgqueue : BattlegroundEntry, BattlegroundType;
 import dmangos.world.creatures.creature : Creature;
 import dmangos.world.objects.movement : Position;
-import dmangos.world.opcodes : Opcode;
-import dmangos.world.packets : ClientNpcGuid, ClientGossipSelectOption, ClientTeleportAck;
+import dmangos.world.session.opcodes : Opcode;
+import dmangos.world.session.packets : ClientNpcGuid, ClientGossipSelectOption, ClientTeleportAck;
 import dmangos.world.realspelltests : haveRealData, RealWorld;
 import dmangos.world.testclient : TestClient, bodyOf;
 
@@ -292,7 +292,7 @@ unittest
         auto opponent = v.opponentAt(wing.field);
         if (i == 0)
         {
-            import dmangos.world.packets : ClientGuid;
+            import dmangos.world.session.packets : ClientGuid;
             const beacon = v.rules.rescues[i].beacon;
             opponent.write(Opcode.CMSG_GAMEOBJ_USE, ClientGuid(beacon));
             v.run(400);

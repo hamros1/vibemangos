@@ -91,7 +91,7 @@ final class PvP
 {
     import dmangos.world.character : Character;
     import dmangos.world.session : Handles, WorldState;
-    import dmangos.world.opcodes : Opcode;
+    import dmangos.world.session.opcodes : Opcode;
     import dmangos.world.spells.spellcast : SpellTargets, TargetFlags;
 
     import dmangos.world.worldenvironment : WorldEnvironment;

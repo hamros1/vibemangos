@@ -9,7 +9,7 @@ import std.exception : enforce;
 import dmangos.bytes;
 import dmangos.protocol.packet : Packet, ServerPacket;
 import dmangos.serialization;
-import dmangos.world.opcodes;
+import dmangos.world.session.opcodes;
 import dmangos.world.social.auctionhouse : AuctionAction, AuctionError, AuctionRecord;
 
 /// `SMSG_AUCTION_COMMAND_RESULT`: how an auction command went.

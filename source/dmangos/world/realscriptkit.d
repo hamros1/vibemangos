@@ -21,8 +21,8 @@ import dmangos.world.creatures.creature : Creature, TempSpawnType;
 import dmangos.world.objects.gameobject : GameObject;
 import dmangos.world.map : Map, MapObject;
 import dmangos.world.objects.movement : Position;
-import dmangos.world.opcodes : ChatType, Opcode;
-import dmangos.world.player : Player;
+import dmangos.world.session.opcodes : ChatType, Opcode;
+import dmangos.world.character.player : Player;
 import dmangos.world.realspelltests : haveRealData, RealWorld;
 import dmangos.world.testclient : TestClient;
 import dmangos.world.combat.unit : Blow, dealDamage, UnitRef;
@@ -215,7 +215,7 @@ final class Dungeon
     /// Character `i` has done quest `quest` before (rewarded: what a quest after it needs).
     void questDone(uint quest, size_t i = 0)
     {
-        import dmangos.world.quests : QuestState, QuestStatus;
+        import dmangos.world.character.quests : QuestState, QuestStatus;
 
         player(i).questStatus[quest] = QuestStatus(quest, QuestState.complete, true);
     }
@@ -268,7 +268,7 @@ final class Dungeon
     /// Moves character `i` to `at` on the map (a near teleport, acknowledged); the cells around it load.
     void goTo(Position at, size_t i = 0)
     {
-        import dmangos.world.packets : ClientTeleportAck;
+        import dmangos.world.session.packets : ClientTeleportAck;
 
         auto me = party[i].session.inWorld;
         assert(me.teleportTo(mapId, at, null, uint.max, true), "teleported");

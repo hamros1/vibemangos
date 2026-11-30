@@ -87,10 +87,10 @@ final class Mailbox
     import dmangos.world.data.database : MailRecord;
     import dmangos.world.defines : nullBag, nullSlot;
     import dmangos.world.objects.gameobject : GameObject;
-    import dmangos.world.inventory : InventoryResult, Item, ItemPosCount;
+    import dmangos.world.character.inventory : InventoryResult, Item, ItemPosCount;
     import dmangos.world.social.mailhandlers;
     import dmangos.world.names : normalizePlayerName;
-    import dmangos.world.opcodes;
+    import dmangos.world.session.opcodes;
     import dmangos.world.objects.updatefields;
 
 package(dmangos.world):
@@ -406,11 +406,11 @@ unittest
     import dmangos.bytes : ByteReader, ByteWriter;
     import dmangos.world.defines : nullBag, nullSlot;
     import dmangos.world.objects.gameobject : GameObject;
-    import dmangos.world.inventory : InventoryResult, ItemPosCount;
+    import dmangos.world.character.inventory : InventoryResult, ItemPosCount;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
-    import dmangos.world.opcodes;
-    import dmangos.world.player : Player;
+    import dmangos.world.session.opcodes;
+    import dmangos.world.character.player : Player;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
 
@@ -535,8 +535,8 @@ unittest
     import dmangos.world.objects.gameobject : GameObject;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
-    import dmangos.world.opcodes;
-    import dmangos.world.player : Player;
+    import dmangos.world.session.opcodes;
+    import dmangos.world.character.player : Player;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
 
@@ -587,7 +587,7 @@ unittest
     import std.algorithm.searching : canFind;
     import std.array : array;
     import dmangos.world.data.database : MailRecord;
-    import dmangos.world.inventory : ItemRecord;
+    import dmangos.world.character.inventory : ItemRecord;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
 

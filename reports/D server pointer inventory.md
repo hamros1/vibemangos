@@ -5,8 +5,8 @@ Audit of working-tree source at revision `63a67fb`, including local edits. A syn
 ## Reading the high-impact sites
 
 - **Qualifier boundary.** The public decoder accepts caller storage by reference and strips its qualifiers at `plaindata.d:92,97`. Enforce writable output there. Nested strings and qualified fields still need initialization from newly owned bytes. This is a public API contract problem. The ordinary service callers examined provide mutable outputs.
-- **Lifetime.** `regionAt` already ties the result to its slice at `cluster/regions.d:239`. `world/loot.d:615` and the test helper at `world/playercreate.d:1317` return borrows into caller-supplied aggregates without that explicit relationship. `vmap/maptree.d:132` exports a struct receiver through an output record. Its observed caller uses GC-array elements and the liquid query consumes the result immediately at line 390. Narrowing the lower-level API is sufficient.
-- **Stored pointers.** `world/inventory.d:710,715` deliberately retains the supplied update-field address. `world/player.d:226` and `world/playercreate.d:357` provide fields of the same owner object, which Inventory also retains. The supplied address must have that owner lifetime. For spell/template pointers stored by auras, casts and creatures, verify that publication of frozen tables precedes retention. Frozen removal/rebuild explicitly leaves existing pointers on the previous version (`frozen.d:352–369`). Ask the owner whether live edits must update those readers.
+- **Lifetime.** `regionAt` already ties the result to its slice at `cluster/regions.d:239`. `world/character/loot.d:615` and the test helper at `world/character/playercreate.d:1317` return borrows into caller-supplied aggregates without that explicit relationship. `vmap/maptree.d:132` exports a struct receiver through an output record. Its observed caller uses GC-array elements and the liquid query consumes the result immediately at line 390. Narrowing the lower-level API is sufficient.
+- **Stored pointers.** `world/character/inventory.d:710,715` deliberately retains the supplied update-field address. `world/character/player.d:226` and `world/character/playercreate.d:357` provide fields of the same owner object, which Inventory also retains. The supplied address must have that owner lifetime. For spell/template pointers stored by auras, casts and creatures, verify that publication of frozen tables precedes retention. Frozen removal/rebuild explicitly leaves existing pointers on the previous version (`frozen.d:352–369`). Ask the owner whether live edits must update those readers.
 - **GC visibility.** The poller encodes connection addresses as integers (net/server.d:221,301). The typed Connection[] at line 213 owns live objects until after the readiness batch and poller removal at line 533. The foreign/kernel integer cannot serve as the sole GC root. The manual slab cursor in `frozen.d:44–74` is native, so numeric alignment arithmetic there cannot hide an otherwise-live GC object. Deep-copy restrictions keep GC pointers out of unregistered slabs, and `edit` registers only the outer row before giving mutable access to indirect fields (`frozen.d:319–332`). For an indirect element inside a separate native child allocation, registering the outer slice descriptor leaves the child bytes unscanned. A later assignment into that child can install a GC reference without a traced owner. Limit edits to replacing an entire frozen value with a fresh deep copy, or deep-thaw the reachable child storage into traced D memory before permitting nested mutation. Preserve the root registration for the outer row in the latter design. `clear` and frozen `remove` drop the bookkeeping without unregistering old ranges. This preserves old issued addresses and can retain old edited rows’ object graphs. Count rebuilds and bytes on real reloads before changing the arena lifetime.
 - **Generation and type checks.** At `store.d:56–58` compare against a live slot as well as its generation. Raw pointers returned by Store and Side must be reacquired after mutation, including growth and dense swap removal. Chunked script states deliberately avoid relocation on pool growth, while generation/occupancy still controls reuse (`script/registry.d:268–309`). Strengthen tick dispatch at `script/registry.d:614–622` to validate the context type against the kind as event dispatch already does.
 - **Small simplifications.** The final switch at `world/context.d:3775–3785` always returns an actual counter. A ref return expresses this directly. Replace repeated scalar bit-punning with one pair of value-returning helpers based on `vmap/math.d:328,335`, which already compiles as `@safe nothrow @nogc`.
@@ -124,22 +124,22 @@ These are pointer results crossing function scope. “Owner-backed” marks an e
 | `source/dmangos/world/creatures/creatureai.d:53` | `broadcastText` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
 | `source/dmangos/world/creatures/creatureai.d:69` | `scriptText` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
 | `source/dmangos/world/creatures/creaturelinking.d:80` | `linkOf` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
-| `source/dmangos/world/death.d:42` | `closestGraveyard` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
-| `source/dmangos/world/death.d:45` | `fromLinks` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
+| `source/dmangos/world/character/death.d:42` | `closestGraveyard` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
+| `source/dmangos/world/character/death.d:45` | `fromLinks` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
 | `source/dmangos/world/spells/effecthandlers.d:847` | `spell` | Test helper returns a world-data row. Keep fixture alive for its consumers. |
 | `source/dmangos/world/gmlevel2.d:668` | `spellNamed` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
 | `source/dmangos/world/social/guild.d:127` | `member` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
 | `source/dmangos/world/social/guild.d:136` | `memberNamed` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
-| `source/dmangos/world/loot.d:615` | `rollGroup` | Element of caller-supplied storage. No explicit return scope on that input. |
+| `source/dmangos/world/character/loot.d:615` | `rollGroup` | Element of caller-supplied storage. No explicit return scope on that input. |
 | `source/dmangos/world/social/mailhandlers.d:181` | `deliveredMail` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
 | `source/dmangos/world/social/meetingstone.d:189` | `player` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
 | `source/dmangos/world/social/meetingstone.d:198` | `party` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
 | `source/dmangos/world/creatures/pet.d:563` | `statsFor` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
 | `source/dmangos/world/creatures/pethandlers.d:198` | `unstabledPet` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
-| `source/dmangos/world/playercreate.d:920` | `skillInfo` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
-| `source/dmangos/world/playercreate.d:1317` | `itemOf` | Element of caller-supplied storage. No explicit return scope on that input. |
-| `source/dmangos/world/quests.d:245` | `greetingOf` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
-| `source/dmangos/world/quests.d:253` | `quest` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
+| `source/dmangos/world/character/playercreate.d:920` | `skillInfo` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
+| `source/dmangos/world/character/playercreate.d:1317` | `itemOf` | Element of caller-supplied storage. No explicit return scope on that input. |
+| `source/dmangos/world/character/quests.d:245` | `greetingOf` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
+| `source/dmangos/world/character/quests.d:253` | `quest` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
 | `source/dmangos/world/realclass_magewarlockpriest.d:69` | `spellOf` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
 | `source/dmangos/world/realclass_paladin_shaman_druid.d:66` | `spellOf` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
 | `source/dmangos/world/realclass_pets.d:36` | `spellOf` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
@@ -150,7 +150,7 @@ These are pointer results crossing function scope. “Owner-backed” marks an e
 | `source/dmangos/world/realscriptkit.d:289` | `objectRow` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
 | `source/dmangos/world/realscriptkit.d:615` | `line` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
 | `source/dmangos/world/realspellsweep.d:331` | `dispellable` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
-| `source/dmangos/world/reputation.d:103` | `stateOf` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
+| `source/dmangos/world/character/reputation.d:103` | `stateOf` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
 | `source/dmangos/world/spells/spellhandlers.d:5801` | `s` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
 | `source/dmangos/world/spells/package.d:286` | `procEvent` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
 | `source/dmangos/world/spells/package.d:296` | `spell` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
@@ -1143,7 +1143,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 210 | lookup | <code>if (auto known = c.guid in members)</code> | A |
 | 213 | deref | <code>return *known;</code> | D |
 
-### `source/dmangos/world/character.d`
+### `source/dmangos/world/character/package.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -1154,14 +1154,14 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 1414 | lookup | <code>const t = bobberEntry in w.context.data.gameObjectTemplates;</code> | A |
 | 1483 | addr | <code>raceHuman, 0, 1, &amp;setup);</code> | F |
 
-### `source/dmangos/world/characterdb.d`
+### `source/dmangos/world/character/characterdb.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
 | 1504 | lookup | <code>if (auto at = row.get!uint(0) in position)</code> | A |
 | 1505 | deref | <code>groups[*at].members ~= member;</code> | D |
 
-### `source/dmangos/world/characters.d`
+### `source/dmangos/world/character/characters.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -1169,7 +1169,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 90 | deref | <code>entry.petFamily = *family;</code> | D |
 | 96 | lookup | <code>if (auto display = items[slot] in data.items)</code> | A |
 
-### `source/dmangos/world/charscreen.d`
+### `source/dmangos/world/session/charscreen.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -1713,7 +1713,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 6871 | lookup | <code>if (auto when = key in last)</code> | A |
 | 6872 | deref | <code>if (now - *when &lt; quiet)</code> | D |
 
-### `source/dmangos/world/corpse.d`
+### `source/dmangos/world/character/corpse.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -1967,7 +1967,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 824 | lookup | <code>const t = step.datalong in data.creatureTemplates;</code> | A |
 | 825 | deref | <code>display = t is null ? 0 : chooseDisplay(*t, spawnRandom);</code> | D |
 
-### `source/dmangos/world/death.d`
+### `source/dmangos/world/character/death.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -2008,7 +2008,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 83 | lookup | <code>if (auto template_ = duelFlagEntry in context.data.gameObjectTemplates)</code> | A |
 | 291 | addr, deref, type | <code>uint bits(float f) { return *cast(uint*) &amp;f; }</code> | U |
 
-### `source/dmangos/world/durability.d`
+### `source/dmangos/world/character/durability.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -2059,7 +2059,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 54 | addr | <code>auto him = context.makeCreature(&amp;spawn);</code> | CS |
 | 116 | addr | <code>auto him = context.makeCreature(&amp;spawn);</code> | CS |
 
-### `source/dmangos/world/enchanting.d`
+### `source/dmangos/world/character/enchanting.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -2069,7 +2069,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 132 | deref | <code>if (*left &lt;= Duration.zero)</code> | D |
 | 139 | deref | <code>writeEnchantmentTime(item, *left);</code> | D |
 
-### `source/dmangos/world/environment.d`
+### `source/dmangos/world/character/environment.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -2083,7 +2083,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 455 | addr | <code>holders ~= EventHolder(&amp;e);</code> | P |
 | 690 | deref | <code>repeatTimers(*e, min, max);</code> | D |
 
-### `source/dmangos/world/experience.d`
+### `source/dmangos/world/character/experience.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -2314,7 +2314,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 567 | addr | <code>auto v = &amp;player.values;</code> | P |
 | 682 | addr | <code>const v = &amp;other.player.values;</code> | P |
 
-### `source/dmangos/world/inventory.d`
+### `source/dmangos/world/character/inventory.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -2358,7 +2358,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 2381 | addr | <code>assert(inventory.canStoreNew(nullBag, nullSlot, dest, itemShirt, 1, &amp;noSpace) == InventoryResult.inventoryFull);</code> | OPT |
 | 2385 | addr | <code>assert(inventory.canStoreNew(nullBag, nullSlot, dest, itemJerky, 30, &amp;noSpace) == InventoryResult.inventoryFull);</code> | OPT |
 
-### `source/dmangos/world/inworld.d`
+### `source/dmangos/world/session/inworld.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -2375,7 +2375,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 1676 | lookup | <code>assert(client.session.state == WorldState.characterScreen &amp;&amp; (7 in db.online) is null);</code> | A |
 | 1684 | lookup | <code>assert(db.progressSaves.length == 2 &amp;&amp; (7 in db.online) is null);</code> | A |
 
-### `source/dmangos/world/itemhandlers.d`
+### `source/dmangos/world/character/itemhandlers.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -2402,7 +2402,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 313 | deref | <code>with (*context.data.items.edit(itemShirt))</code> | D |
 | 362 | deref | <code>with (*context.data.spells.spells.edit(spellId))</code> | D |
 
-### `source/dmangos/world/itemuse.d`
+### `source/dmangos/world/character/itemuse.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -2413,7 +2413,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 237 | lookup | <code>&#124;&#124; (spell.category &amp;&amp; spell.category in categoryReadyAt &amp;&amp; categoryReadyAt[spell.category] &gt; now);</code> | A |
 | 308 | lookup | <code>if (item.fullGuid !in timedItems &amp;&amp; player.inventory.byGuid(item.fullGuid) is item)</code> | B |
 
-### `source/dmangos/world/loot.d`
+### `source/dmangos/world/character/loot.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -2461,7 +2461,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 1474 | deref | <code>if (!loot.sendRemoteRoll(*node, message))</code> | D |
 | 1599 | lookup | <code>assert(count.get(100, 0) == 1 &amp;&amp; 101 !in count);</code> | B |
 
-### `source/dmangos/world/loothandlers.d`
+### `source/dmangos/world/character/loothandlers.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -2658,7 +2658,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 1094 | addr | <code>auto slowAura = creature.auras.apply(makeAura(&amp;slow, 1, 1, -1, false, [-50, 0, 0]), creature.values, isNew);</code> | P |
 | 1101 | addr | <code>auto rootAura = creature.auras.apply(makeAura(&amp;root, 1, 1, -1, false, [0, 0, 0]), creature.values, isNew);</code> | P |
 
-### `source/dmangos/world/mounting.d`
+### `source/dmangos/world/character/mounting.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -2666,7 +2666,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 188 | addr | <code>auto loot = context.makeGameObject(&amp;context.data.gameObjectSpawns[$ - 2]);</code> | GO |
 | 189 | addr | <code>auto box = context.makeGameObject(&amp;context.data.gameObjectSpawns[$ - 1]);</code> | GO |
 
-### `source/dmangos/world/moveorders.d`
+### `source/dmangos/world/character/moveorders.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -2864,7 +2864,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 87 | type | <code>package void trapEffectLanded(const(SpellInfo)* spell, const(ulong)[] landed)</code> | P |
 | 117 | deref | <code>&amp;&amp; (aura.misc(k) == 4086 &#124;&#124; aura.misc(k) == 4087) &amp;&amp; affects(aura, k, *heal.spell))</code> | D |
 
-### `source/dmangos/world/player.d`
+### `source/dmangos/world/character/player.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -2877,7 +2877,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 1150 | lookup | <code>input.ammo = values[PLAYER_AMMO_ID] in world.items;</code> | A |
 | 1363 | lookup | <code>const model = displayId in world.models;</code> | A |
 
-### `source/dmangos/world/playercreate.d`
+### `source/dmangos/world/character/playercreate.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -2943,7 +2943,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 487 | addr | <code>assert(!effectProcsOn(&amp;talent, 0, null, hit), "not a spell it affects");</code> | F |
 | 489 | addr | <code>assert(effectProcsOn(&amp;talent, 0, null, hit));</code> | F |
 
-### `source/dmangos/world/professions.d`
+### `source/dmangos/world/character/professions.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -2954,7 +2954,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 181 | type | <code>package void openItemLock(const(SpellInfo)* spell, size_t i, ulong itemGuid, uint castItem)</code> | P |
 | 190 | lookup | <code>if (skillId &amp;&amp; !castItem &amp;&amp; itemGuid !in itemLoots)</code> | B |
 
-### `source/dmangos/world/queries.d`
+### `source/dmangos/world/session/queries.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -2973,7 +2973,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 433 | addr | <code>assert(shown(whoList(search, everyone, 67, 0, false, 3, 49, &amp;zoneName)) == 0, "nobody is in a guild yet");</code> | F |
 | 439 | addr | <code>auto r = ByteReader(whoList(all, crowd, 67, 0, false, 3, 55, &amp;zoneName));</code> | F |
 
-### `source/dmangos/world/questhandlers.d`
+### `source/dmangos/world/character/questhandlers.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -3049,7 +3049,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 243 | deref | <code>session.addQuest(*context.data.quests.quest(party.id));</code> | D |
 | 244 | deref | <code>session.addQuest(*context.data.quests.quest(raid.id));</code> | D |
 
-### `source/dmangos/world/quests.d`
+### `source/dmangos/world/character/quests.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -3402,7 +3402,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 449 | addr | <code>block.spline = &amp;walk;</code> | P |
 | 455 | addr | <code>block.spline = &amp;walk;</code> | P |
 
-### `source/dmangos/world/reputation.d`
+### `source/dmangos/world/character/reputation.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -3428,7 +3428,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 274 | deref | <code>setAtWar(*s, false);</code> | D |
 | 276 | deref | <code>setAtWar(*s, true);</code> | D |
 
-### `source/dmangos/world/reputationhandlers.d`
+### `source/dmangos/world/character/reputationhandlers.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -3473,7 +3473,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 1445 | addr | <code>auto marked = context.makeCreature(&amp;spawn);</code> | CS |
 | 1459 | lookup | <code>marked.auras.apply(makeAura(99_002 in context.data.spells.spells, 7, 10, 100, false, [0, 0, 0]), marked.values, isNew);</code> | A |
 
-### `source/dmangos/world/session.d`
+### `source/dmangos/world/session/package.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -3485,7 +3485,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 1193 | lookup | <code>if (auto s = account in mesh.remotes.require(owner, null))</code> | A |
 | 1312 | lookup | <code>if (auto s = account in mesh.remotes.require(owner, null))</code> | A |
 
-### `source/dmangos/world/sessionscripting.d`
+### `source/dmangos/world/session/sessionscripting.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -3898,7 +3898,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 111 | deref | <code>: effectValue(*info, j, level, 0);</code> | D |
 | 144 | deref | <code>const reach = range(*info, context.client)[1];</code> | D |
 
-### `source/dmangos/world/stats.d`
+### `source/dmangos/world/character/stats.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -3913,7 +3913,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 549 | addr | <code>input.equipment[equipmentSlotRanged] = &amp;bow;</code> | P |
 | 551 | addr | <code>input.ammo = &amp;arrows;</code> | P |
 
-### `source/dmangos/world/talenthandlers.d`
+### `source/dmangos/world/character/talenthandlers.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -3929,7 +3929,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 389 | type | <code>bool worn(const(SpellInfo)* spell)</code> | P |
 | 417 | deref | <code>values[i] = effectValue(*spell, i, player.data.level, 0);</code> | D |
 
-### `source/dmangos/world/taxi.d`
+### `source/dmangos/world/character/taxi.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -3942,7 +3942,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 228 | deref | <code>flight.pathPoints ~= PathPoint(*path, point.index);</code> | D |
 | 240 | addr, deref, type | <code>uint bits(float f) { return *cast(uint*) &amp;f; }</code> | U |
 
-### `source/dmangos/world/taxihandlers.d`
+### `source/dmangos/world/character/taxihandlers.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -3953,7 +3953,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 378 | addr, deref, type | <code>uint bits(float f) { return *cast(uint*) &amp;f; }</code> | U |
 | 478 | addr, deref, type | <code>uint bits(float f) { return *cast(uint*) &amp;f; }</code> | U |
 
-### `source/dmangos/world/teleport.d`
+### `source/dmangos/world/character/teleport.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|

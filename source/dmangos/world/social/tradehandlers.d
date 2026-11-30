@@ -94,9 +94,9 @@ final class Trading
     import dmangos.world.defines : UnitFlags;
     import dmangos.world.defines : inventorySlotBag0, inventorySlotBagEnd, inventorySlotBagStart,
         inventorySlotItemEnd, inventorySlotItemStart, nullBag, nullSlot;
-    import dmangos.world.inventory : InventoryResult, Item, ItemPosCount;
-    import dmangos.world.opcodes;
-    import dmangos.world.player : DeathState;
+    import dmangos.world.character.inventory : InventoryResult, Item, ItemPosCount;
+    import dmangos.world.session.opcodes;
+    import dmangos.world.character.player : DeathState;
     import dmangos.world.social.tradehandlers;
     import dmangos.world.objects.updatefields;
 
@@ -244,7 +244,7 @@ package(dmangos.world):
     /// Check what the local replica can tell us before moving. The owner checks the live player.
     void initiateTradeAtReplica(ulong target)
     {
-        import dmangos.world.inworld : ArrivalAction;
+        import dmangos.world.session.inworld : ArrivalAction;
         import dmangos.world.cluster.replication : Replica;
 
         auto replica = cast(Replica) me.map.findObject(target);
@@ -603,10 +603,10 @@ unittest
     import std.algorithm.searching : canFind;
     import dmangos.bytes : ByteWriter;
     import dmangos.world.defines : inventorySlotBag0, nullBag, nullSlot;
-    import dmangos.world.inventory : InventoryResult, ItemPosCount;
+    import dmangos.world.character.inventory : InventoryResult, ItemPosCount;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.opcodes;
-    import dmangos.world.player : Player;
+    import dmangos.world.session.opcodes;
+    import dmangos.world.character.player : Player;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
 
@@ -622,7 +622,7 @@ unittest
     auto jerky = a.inventory.storeNew(dest, itemJerky);
     import dmangos.world.spells.spellhandlers : testSpell;
     import dmangos.world.spells.spellids : ImplicitTarget, SpellEffect;
-    import dmangos.world.inventory : Item;
+    import dmangos.world.character.inventory : Item;
     import dmangos.world.objects.updatefields : ITEM_FIELD_CREATOR;
     enum tailor = 96517;
     context.data.spells.spells[tailor] = testSpell(tailor, SpellEffect.createItem, ImplicitTarget.caster, 1);
@@ -676,7 +676,7 @@ unittest
 {
     import dmangos.bytes : ByteReader, ByteWriter;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.opcodes;
+    import dmangos.world.session.opcodes;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
 
@@ -698,8 +698,8 @@ unittest
     import core.time : MonoTime, msecs, seconds;
     import dmangos.world.defines : inventorySlotBag0;
     import dmangos.world.grid : cellKeyAt;
-    import dmangos.world.inventory : ItemRecord;
-    import dmangos.world.player : Player;
+    import dmangos.world.character.inventory : ItemRecord;
+    import dmangos.world.character.player : Player;
     import dmangos.world.cluster.replication : encodePlayerState;
     import dmangos.world.testclient;
 
@@ -782,11 +782,11 @@ unittest
     import std.algorithm.searching : canFind;
     import dmangos.bytes : ByteReader, ByteWriter;
     import dmangos.world.defines : nullBag, nullSlot;
-    import dmangos.world.enchantments : EnchantmentEffect, EnchantmentType;
-    import dmangos.world.inventory : InventoryResult, ItemPosCount;
+    import dmangos.world.character.enchantments : EnchantmentEffect, EnchantmentType;
+    import dmangos.world.character.inventory : InventoryResult, ItemPosCount;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.opcodes;
-    import dmangos.world.player : Player;
+    import dmangos.world.session.opcodes;
+    import dmangos.world.character.player : Player;
     import dmangos.world.spells.spellcast : SpellCastResult, SpellTargets, TargetFlags;
     import dmangos.protocol.spell : castResultPacket;
     import dmangos.world.spells.spellhandlers : testSpell;

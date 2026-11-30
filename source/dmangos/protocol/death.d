@@ -7,7 +7,7 @@ module dmangos.protocol.death;
 import dmangos.serialization;
 import dmangos.bytes : ByteWriter;
 import dmangos.protocol.packet : Packet;
-import dmangos.world.opcodes : Opcode;
+import dmangos.world.session.opcodes : Opcode;
 
 /// `SMSG_CORPSE_RECLAIM_DELAY`: the corpse may be reclaimed in `ms`.
 Packet corpseReclaimDelay(uint ms)

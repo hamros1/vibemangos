@@ -60,10 +60,10 @@ import dmangos.world.creatures.motion : MotionWorld;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.objects : counterOf, highGuidOf, makeGuid, maxUpdatePacketBytes, seenByEveryone, seenByOwner,
     UpdateData, UpdatePacket, UpdateValues;
-import dmangos.world.opcodes : Opcode;
-import dmangos.world.packets : ServerDestroyObject;
-import dmangos.world.player : DeathState, Player;
-import dmangos.world.quests : QuestSpawnPhase;
+import dmangos.world.session.opcodes : Opcode;
+import dmangos.world.session.packets : ServerDestroyObject;
+import dmangos.world.character.player : DeathState, Player;
+import dmangos.world.character.quests : QuestSpawnPhase;
 import dmangos.world.objects.updatefields : GAMEOBJECT_FACING, GAMEOBJECT_STATE, TypeId, UNIT_FIELD_FACTIONTEMPLATE, UNIT_FIELD_FLAGS;
 import dmangos.world.cluster.migration : decodeBundle, encodeBundle, Migrant, MigrantKind;
 import dmangos.world.cluster.replication : decodeSlots, encodeMotion, encodePlayerSlots, encodePlayerState, encodeSlots, encodeState, Replica,
@@ -195,7 +195,7 @@ unittest
 /// A local player's `PlayerView`.
 PlayerView viewOf(const Player p)
 {
-    import dmangos.world.player : PlayerFlags;
+    import dmangos.world.character.player : PlayerFlags;
 
     import dmangos.world.spells.spellids : AuraType;
 
@@ -207,7 +207,7 @@ PlayerView viewOf(const Player p)
 /// A player replica's `PlayerView`, from its fields.
 PlayerView viewOf(ulong guid, const ref UpdateValues values)
 {
-    import dmangos.world.player : PlayerFlags;
+    import dmangos.world.character.player : PlayerFlags;
     import dmangos.world.objects.updatefields : PLAYER_FLAGS, UNIT_FIELD_HEALTH;
 
     const flags = values.get!PLAYER_FLAGS;
@@ -1146,7 +1146,7 @@ final class Map : MotionWorld
     bool seesTrap(const Player viewer, ulong guid, Position at) const
     {
         import dmangos.world.combat : Fighter, detects;
-        import dmangos.world.player : PlayerFlags;
+        import dmangos.world.character.player : PlayerFlags;
         import dmangos.world.spells.spellids : AuraType;
 
         const trap = guid in concealedTraps;
@@ -1196,7 +1196,7 @@ final class Map : MotionWorld
             import dmangos.world.spells.spellids : AuraType;
 
             if (creature.auras.hasType(AuraType.modInvisibility)
-                    && !who.character.hasFlag(imported!"dmangos.world.player".PlayerFlags.gm))
+                    && !who.character.hasFlag(imported!"dmangos.world.character.player".PlayerFlags.gm))
                 return who.character.auras.seesThroughInvisibility(creature.auras);
             return true;
         }
@@ -3670,8 +3670,8 @@ version (unittest)
 {
     import std.algorithm.searching : count;
     import dmangos.auth.accounts : AccountLevel;
-    import dmangos.world.player : CharacterData;
-    import dmangos.world.playercreate : CharacterBuilder, CreationSettings, KnownAbilities;
+    import dmangos.world.character.player : CharacterData;
+    import dmangos.world.character.playercreate : CharacterBuilder, CreationSettings, KnownAbilities;
     import dmangos.world.testdata;
 
     /// A player that records what it is sent.
@@ -4154,7 +4154,7 @@ unittest
 {
     import dmangos.world.objects.gameobject : GameObjectSpawn;
     import dmangos.world.objects : HighGuid;
-    import dmangos.world.quests : QuestPhaseState, QuestState, QuestStatus;
+    import dmangos.world.character.quests : QuestPhaseState, QuestState, QuestStatus;
 
     enum uint quest = 9001, spawn = 142;
     const at = Position(20, 20, 0);

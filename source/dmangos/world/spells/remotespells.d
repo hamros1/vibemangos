@@ -15,7 +15,7 @@ import dmangos.world.objects.movement : Position;
 import dmangos.world.cluster.replication : Replica, Replicator;
 import dmangos.world.objects : HighGuid, highGuidOf, makeGuid, temporaryCounterStart, UpdateValues;
 import dmangos.world.combat.unit : UnitKind, UnitRef;
-import dmangos.world.opcodes : ChatType, Language, Opcode;
+import dmangos.world.session.opcodes : ChatType, Language, Opcode;
 import dmangos.world.map : Map;
 import dmangos.world.spells : SpellInfo;
 import dmangos.script.api : ActionResult, EntityRef, GameObjectHost, Location, QuestProgress, Waypoint;
@@ -1436,7 +1436,7 @@ final class RemoteSpells
             return false;
         if (blow.remotePlayer && creature !is null && !creature.petOwner)
         {
-            imported!"dmangos.world.loothandlers".rewardCreatureKillFor(world, victim.map, creature, creature.lootRecipient);
+            imported!"dmangos.world.character.loothandlers".rewardCreatureKillFor(world, victim.map, creature, creature.lootRecipient);
             scripting.startScript(DbScriptType.creatureDeath, creature.template_.entry, victim.map, creature.guid,
                 blow.remotePlayer);
         }
@@ -1614,7 +1614,7 @@ final class RemoteSpells
     package(dmangos.world) void areaDamageLanded(ushort peer, const ref AreaDamage message)
     {
         import dmangos.world.spells.aurahandlers : ProcFlag;
-        import dmangos.world.experience : grayLevel;
+        import dmangos.world.character.experience : grayLevel;
         import dmangos.world.combat.honor : HonorVictim;
         import dmangos.world.spells.procs : ProcEx, ProcHit, spellProcFlags;
         import dmangos.world.cluster.replication : Replica;

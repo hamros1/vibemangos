@@ -20,7 +20,7 @@ import dmangos.world.social.channel;
 import dmangos.world.data.clientdata : ClientData;
 import dmangos.world.context : WorldContext;
 import dmangos.world.online : OnlinePlayer;
-import dmangos.world.opcodes : Language, Opcode;
+import dmangos.world.session.opcodes : Language, Opcode;
 
 
 /// `op` on `channel`, by `who`.
@@ -497,7 +497,7 @@ unittest
     import dmangos.cluster.protocol : ServiceCall, ServiceReply;
     import dmangos.cluster.services : ServiceKind;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.packets : ClientChannelPassword;
+    import dmangos.world.session.packets : ClientChannelPassword;
     import dmangos.world.testclient;
 
     // Two nodes, each its own world; the channels run on node 2.
@@ -539,7 +539,7 @@ unittest
     jaina.read();
     anduin.read();
     // Node 2's player speaks: node 1's hears it.
-    import dmangos.world.opcodes : ChatType;
+    import dmangos.world.session.opcodes : ChatType;
 
     jaina.write(Opcode.CMSG_MESSAGECHAT, chatBody(ChatType.CHAT_MSG_CHANNEL, "hello across", "Club"));
     bool heard;

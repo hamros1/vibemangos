@@ -88,7 +88,7 @@ mixin template EffectHandlers()
     import dmangos.world.spells.spellmods : SpellModOp;
     import dmangos.world.objects.gameobject : GameObject;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.opcodes : Opcode;
+    import dmangos.world.session.opcodes : Opcode;
     import dmangos.world.spells.spellcast : executeTarget, SpellCastResult, SpellTargets, TargetFlags;
     import dmangos.protocol.spell : executeLog, healLog, energizeLog;
     import dmangos.world.spells.spellids;
@@ -558,7 +558,7 @@ mixin template EffectHandlers()
      */
     package(dmangos.world) void stuckEffect()
     {
-        import dmangos.world.player : DeathState;
+        import dmangos.world.character.player : DeathState;
 
         enum uint hearthstoneSpell = 8690, hearthstoneItem = 6948;
         if (taxi.flying)
@@ -853,8 +853,8 @@ version (unittest)
     import core.time : MonoTime;
     import dmangos.world.creatures.creature : Creature;
     import dmangos.world.map : Map;
-    import dmangos.world.opcodes : Opcode;
-    import dmangos.world.player : Player;
+    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.world.character.player : Player;
     import dmangos.world.spells.spellcast : SpellTargets, TargetFlags;
     import dmangos.world.spells.spellids;
     import dmangos.world.spells : SpellInfo;
@@ -1107,7 +1107,7 @@ unittest
 /// Sword Specialization's extra swing: owed, logged, and swung at the victim at the next melee update.
 unittest
 {
-    import dmangos.world.packets : ClientGuid;
+    import dmangos.world.session.packets : ClientGuid;
 
     auto a = new Arena;
     enum uint sword = 96010;
@@ -1151,7 +1151,7 @@ unittest
 {
     import dmangos.world.spells.auras : AuraSet, AuraType;
     import dmangos.world.defines : UnitFlags;
-    import dmangos.world.packets : ClientGuid;
+    import dmangos.world.session.packets : ClientGuid;
     import dmangos.world.testclient : opcodesOf;
     import std.algorithm.searching : canFind;
     import dmangos.world.objects.updatefields;

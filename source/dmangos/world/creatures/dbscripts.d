@@ -32,7 +32,7 @@ import dmangos.world.data.database : OutdoorQuestUpdate, OutdoorScriptCheckpoint
     QuestActorCheckpoint;
 import dmangos.world.grid : noCell;
 import dmangos.world.objects.movement : Position;
-import dmangos.world.quests : QuestStatus;
+import dmangos.world.character.quests : QuestStatus;
 
 /// Which table a script comes from.
 enum DbScriptType : ubyte
@@ -1842,7 +1842,7 @@ mixin template DbScriptRunner()
         import dmangos.world.creatures.motion : launch, PointMovement, stopMoving;
         import dmangos.protocol.movement : monsterStop;
         import dmangos.world.objects.spline : MoveSpline;
-        import dmangos.world.opcodes : Opcode;
+        import dmangos.world.session.opcodes : Opcode;
 
         const here = creature.spline.finalized ? creature.position : creature.spline.position;
         Vector3 to = Vector3(step.x, step.y, step.z);
@@ -2789,9 +2789,9 @@ unittest
     import dmangos.world.objects.movement : Position;
     import dmangos.world.creatures.npcdata : BroadcastText;
     import dmangos.world.objects : HighGuid, makeGuid;
-    import dmangos.world.opcodes;
-    import dmangos.world.quests : Quest, QuestState;
-    import dmangos.world.player : Player;
+    import dmangos.world.session.opcodes;
+    import dmangos.world.character.quests : Quest, QuestState;
+    import dmangos.world.character.player : Player;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
     import dmangos.world.objects.updatefields;

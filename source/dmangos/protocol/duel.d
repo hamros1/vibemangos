@@ -6,7 +6,7 @@ module dmangos.protocol.duel;
 
 import dmangos.bytes : ByteWriter;
 import dmangos.protocol.packet : Packet;
-import dmangos.world.opcodes : Opcode;
+import dmangos.world.session.opcodes : Opcode;
 
 /// `SMSG_DUEL_REQUESTED`: `challenger` asks for a duel, under the flag `arbiter`.
 Packet duelRequested(ulong arbiter, ulong challenger)

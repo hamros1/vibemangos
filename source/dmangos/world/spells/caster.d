@@ -19,7 +19,7 @@ import dmangos.world.creatures.creatureai : CreatureAI;
 import dmangos.world.map : Map;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.objects : UpdateValues;
-import dmangos.world.opcodes : Opcode;
+import dmangos.world.session.opcodes : Opcode;
 import dmangos.world.combat.relations : Relating;
 import dmangos.world.spells.spellids : DamageClass;
 import dmangos.world.spells : SpellInfo;

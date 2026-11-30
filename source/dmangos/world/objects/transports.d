@@ -494,8 +494,8 @@ unittest
     import dmangos.world.objects.gameobject : GameObjectTemplate, GameObjectType;
     import dmangos.world.objects.movement : MovementFlags, Position;
     import dmangos.world.objects : HighGuid, makeGuid;
-    import dmangos.world.opcodes : Opcode;
-    import dmangos.world.player : Player;
+    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.world.character.player : Player;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
     import dmangos.world.data.worlddata : Ship;

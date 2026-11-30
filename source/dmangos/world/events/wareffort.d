@@ -27,7 +27,7 @@
 module dmangos.world.events.wareffort;
 
 import core.time : Duration, minutes, MonoTime, msecs, seconds;
-import dmangos.world.opcodes : ChatType, Language, Opcode;
+import dmangos.world.session.opcodes : ChatType, Language, Opcode;
 import dmangos.world.context : WorldContext;
 
 
@@ -933,7 +933,7 @@ version (unittest)
 unittest
 {
     import dmangos.world.character : Character;
-    import dmangos.world.player : CharacterData;
+    import dmangos.world.character.player : CharacterData;
     import dmangos.world.testclient;
 
     auto db = newDatabase();

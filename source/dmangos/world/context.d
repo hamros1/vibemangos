@@ -33,7 +33,7 @@ import dmangos.auth.database : LoginDatabase, MemoryLoginDatabase;
 import dmangos.cluster.node : SessionHandler;
 import dmangos.cluster.ownership : IdCounters, IdKind, IdPool;
 import dmangos.cluster.protocol : PresenceEntry;
-import dmangos.world.whisper : WhisperFrom;
+import dmangos.world.session.whisper : WhisperFrom;
 import dmangos.cluster.regions : Region, RegionState;
 import dmangos.world.creatures.creature : Creature, CreatureParts, CreatureSpawn, CreatureTemplate, Npc, NpcStandIn, TempSpawn, TempSpawnType, VirtualItem;
 import dmangos.world.objects.gameobject : GameObject, GameObjectSpawn, GameObjectTemplate, GameObjectType, GoLootState;
@@ -57,7 +57,7 @@ import dmangos.world.events.scourge : InvasionHost, InvasionState;
 import dmangos.world.events.wareffort : WarEffort, WarEffortHost;
 import dmangos.world.events.worldpvp : WorldPvp, WorldPvpFollower, WorldPvpHost;
 import dmangos.cluster.protocol : ChannelCommand;
-import dmangos.world.opcodes : ChatType, Language, Opcode;
+import dmangos.world.session.opcodes : ChatType, Language, Opcode;
 import dmangos.world.map : GameObjectOnMap, Map, MapDirectory;
 import dmangos.world.creatures.creaturelore : CreatureLore;
 import dmangos.world.mapworld : MapWorld;
@@ -68,7 +68,7 @@ import dmangos.script.registry : ScriptHandle, ScriptKind, ScriptRuntime;
 import dmangos.scripts : scriptModules;
 import dmangos.world.instances.instancescripting : InstanceScript;
 import dmangos.world.social.guild : Guilds, Guild, GuildRight;
-import dmangos.world.characterdb : DeleteOptions, GuidCounters;
+import dmangos.world.character.characterdb : DeleteOptions, GuidCounters;
 import dmangos.world.objects.transports : ShipObject, mapAt, transportClock;
 import dmangos.world.data.clientdata : ClientData;
 import dmangos.world.config : WorldConfig;
@@ -84,12 +84,12 @@ import dmangos.world.social.group : GroupDirectory, Groups, memberStatus, Member
 import dmangos.world.social.groupservice : groupCommand, GroupOp, GroupService;
 import dmangos.cluster.protocol : AreaDamage, CreatureLoan, CreatureSwing, GameObjectSpell, GmRemote, GroupCommand, GroupLootRoll,
     KillShare, LootCoinShare, PartyHeal, PeriodicResult, QuestLootCheck, ScriptSignal, SwingRetaliation;
-import dmangos.world.loot : Loot, LootItem, maxLootItems;
+import dmangos.world.character.loot : Loot, LootItem, maxLootItems;
 import dmangos.world.map : Inhabitant, Map, MapObject, MapSettings, VisibilityFacts;
 import dmangos.world.online : OnlinePlayer;
 import dmangos.world.character : Character, PlayerDirectory;
-import dmangos.world.player : Player;
-import dmangos.world.playercreate : CreationSettings;
+import dmangos.world.character.player : Player;
+import dmangos.world.character.playercreate : CreationSettings;
 import dmangos.world.spells.spellids : ImplicitTarget, SpellEffect, noEffect;
 import dmangos.world.data.worlddata : EventCreature, EventMail, PoolMember, Ship, SpawnGroupCondition, SpellListEntry, WorldData;
 
@@ -593,7 +593,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
         import dmangos.cluster.protocol : ScriptQuestCredit;
         import dmangos.mysql : DatabaseException;
         import dmangos.world.creatures.dbscripts : ScriptQuestEffect;
-        import dmangos.world.quests : QuestStatus;
+        import dmangos.world.character.quests : QuestStatus;
 
         if (player.savedUnread)
             return;
@@ -1018,8 +1018,8 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
     {
         import std.random : rndGen;
         import dmangos.world.data.database : MailRecord;
-        import dmangos.world.inventory : Item;
-        import dmangos.world.loot : Loot;
+        import dmangos.world.character.inventory : Item;
+        import dmangos.world.character.loot : Loot;
         import dmangos.world.objects : HighGuid, makeGuid;
 
         enum ubyte mailCreature = 3;
@@ -2394,9 +2394,9 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
     private LyingBones[] bones_;
 
     /// `bones` were left on `where`: they go in an hour (`removeExpiredBones`).
-    package void bonesLeft(Map where, imported!"dmangos.world.corpse".Corpse bones)
+    package void bonesLeft(Map where, imported!"dmangos.world.character.corpse".Corpse bones)
     {
-        import dmangos.world.corpse : bonesLifetime;
+        import dmangos.world.character.corpse : bonesLifetime;
 
         bones_ ~= LyingBones(where.id, bones.instanceId, bones.guid, unixTime + bonesLifetime);
     }
@@ -2481,7 +2481,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
         import dmangos.world.combat : levelFor;
         import dmangos.world.creatures.creatureai : isNeutralToAll;
         import dmangos.world.defines : UnitFlags;
-        import dmangos.world.inworld : ArrivalAction;
+        import dmangos.world.session.inworld : ArrivalAction;
         import dmangos.world.combat.relations : canAttack, isEnemy, Relating;
         import dmangos.world.objects.updatefields;
 
@@ -3028,7 +3028,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
     bool isQuestObject(const GameObject go)
     {
         import dmangos.world.objects.gameobject : GameObjectType;
-        import dmangos.world.loot : questItems;
+        import dmangos.world.character.loot : questItems;
 
         const t = go.template_;
         if (go.type == GameObjectType.goober)
@@ -3157,9 +3157,9 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
      */
     bool update(MonoTime now)
     {
-        import dmangos.world.packets : ServerMessageType, ServerServerMessage;
+        import dmangos.world.session.packets : ServerMessageType, ServerServerMessage;
         import dmangos.world.map : packetBody;
-        import dmangos.world.opcodes : Opcode;
+        import dmangos.world.session.opcodes : Opcode;
 
         // The world's tick, in its phases (docs/DESIGN.md, step 4).
         const elapsed = lastUpdate == MonoTime.init || now < lastUpdate ? Duration.zero : now - lastUpdate;
@@ -3786,7 +3786,7 @@ unittest
     import dmangos.world.creatures.creaturelinking : LinkFlag;
     import dmangos.world.creatures.motion : FollowMovement;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.packets : ClientGuid;
+    import dmangos.world.session.packets : ClientGuid;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
 
@@ -4380,10 +4380,10 @@ unittest
     import dmangos.world.data.clientdata : lockFormat;
     import dmangos.world.objects.gameobject : GameObjectTemplate, GoLootState;
     import dmangos.world.grid : cellCoordinate;
-    import dmangos.world.loot : lootRow;
-    import dmangos.world.loothandlers : ClientLootSlot;
-    import dmangos.world.player : Player;
-    import dmangos.world.playercreate : NewSpell, NewSkill;
+    import dmangos.world.character.loot : lootRow;
+    import dmangos.world.character.loothandlers : ClientLootSlot;
+    import dmangos.world.character.player : Player;
+    import dmangos.world.character.playercreate : NewSpell, NewSkill;
     import dmangos.world.spells.spellcast : SpellTargets, TargetFlags;
     import dmangos.world.spells.spellhandlers : testSpell;
     import dmangos.world.spells.spellids : DamageClass;
@@ -5247,7 +5247,7 @@ unittest
 {
     import dmangos.cluster.protocol : ScriptQuestCredit;
     import dmangos.world.creatures.dbscripts : DbScriptStep, DbScriptType, ScriptCommand;
-    import dmangos.world.quests : Quest, QuestState;
+    import dmangos.world.character.quests : Quest, QuestState;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
 

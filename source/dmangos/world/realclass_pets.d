@@ -15,7 +15,7 @@ import dmangos.bytes : ByteReader;
 import dmangos.world.spells.auras : Aura, AuraType, makeAura;
 import dmangos.world.creatures.creature : Creature, TempSpawnType;
 import dmangos.world.objects.movement : MoveType;
-import dmangos.world.opcodes : Opcode;
+import dmangos.world.session.opcodes : Opcode;
 import dmangos.world.realspelltests : haveRealData, RealWorld;
 import dmangos.world.spells.spellcast : SpellTargets, TargetFlags;
 import dmangos.world.spells : SpellInfo;
@@ -159,7 +159,7 @@ private uint[] periodicLogs(ref TestClient who, ulong target, uint spell)
 private void equip(ref TestClient who, uint entry)
 {
     import dmangos.world.defines : inventorySlotBag0;
-    import dmangos.world.packets : ClientItemPos;
+    import dmangos.world.session.packets : ClientItemPos;
 
     auto me = who.session.inWorld;
     foreach (skill; [45u, 46, 226]) // bows, guns, crossbows
@@ -784,7 +784,7 @@ unittest
             talent(w, hunter, id);
         equip(hunter, 2504); // a Worn Shortbow, and Rough Arrows: a sting is shot
         {
-            import dmangos.world.packets : ClientSetAmmo;
+            import dmangos.world.session.packets : ClientSetAmmo;
 
             enum uint roughArrow = 2512;
             hunter.session.inWorld.storeLoot(roughArrow, 200, 0, false);

@@ -17,7 +17,7 @@ import dmangos.world.spells.auras : Aura, AuraType, makeAura;
 import dmangos.world.combat : AttackType, MeleeDamage, MeleeHitOutcome;
 import dmangos.world.creatures.creature : Creature;
 import dmangos.world.defines : PlayerClass, Power;
-import dmangos.world.opcodes : Opcode;
+import dmangos.world.session.opcodes : Opcode;
 import dmangos.world.realspelltests : haveRealData, RealWorld;
 import dmangos.world.spells.spellcast : SpellCastResult;
 import dmangos.world.spells : SpellInfo;
@@ -97,7 +97,7 @@ private Aura giveAura(ref RealWorld w, ref TestClient who, uint id, int[3] amoun
 private ulong foe(ref RealWorld w, ref TestClient who, uint entry = 448, float distance = 2)
 {
     import dmangos.world.creatures.creature : TempSpawnType;
-    import dmangos.world.player : Player;
+    import dmangos.world.character.player : Player;
 
     auto me = cast(Player) who.session.character;
     me.movement.position.orientation = 0;
@@ -123,7 +123,7 @@ private ulong foe(ref RealWorld w, ref TestClient who, uint entry = 448, float d
 private void wear(ref TestClient who, uint entry)
 {
     import dmangos.world.defines : inventorySlotBag0;
-    import dmangos.world.packets : ClientItemPos;
+    import dmangos.world.session.packets : ClientItemPos;
 
     auto me = who.session.inWorld;
     me.storeLoot(entry, 1, 0, false);
@@ -826,7 +826,7 @@ unittest
 unittest
 {
     import dmangos.world.objects.movement : MoveType;
-    import dmangos.world.moveorders : speedRate;
+    import dmangos.world.character.moveorders : speedRate;
 
     if (!haveRealData())
         return;
@@ -2028,7 +2028,7 @@ unittest
  */
 unittest
 {
-    import dmangos.world.player : DeathState;
+    import dmangos.world.character.player : DeathState;
 
     if (!haveRealData())
         return;
@@ -2320,7 +2320,7 @@ unittest
 unittest
 {
     import dmangos.world.objects.movement : MoveType;
-    import dmangos.world.moveorders : speedRate;
+    import dmangos.world.character.moveorders : speedRate;
 
     if (!haveRealData())
         return;
@@ -3026,7 +3026,7 @@ unittest
 unittest
 {
     import dmangos.world.objects.movement : MoveType;
-    import dmangos.world.moveorders : speedRate;
+    import dmangos.world.character.moveorders : speedRate;
 
     if (!haveRealData())
         return;

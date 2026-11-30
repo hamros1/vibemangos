@@ -238,7 +238,7 @@ private void transformLook(ref Caster caster, Aura aura, imported!"dmangos.world
 void periodicLog(ref Caster caster, ulong target, const Aura aura, size_t i, uint amount, uint powerOrSchool,
     uint absorbed = 0, float gainMultiplier = 0)
 {
-    import dmangos.world.opcodes : Opcode;
+    import dmangos.world.session.opcodes : Opcode;
 
     caster.tellAround(target, periodicAuraLog(target, aura, i, amount, powerOrSchool, absorbed, gainMultiplier));
 }
@@ -249,7 +249,7 @@ package(dmangos.world) void remotePeriodicCreatureTick(imported!"dmangos.world.m
 {
     import std.algorithm.comparison : max;
     import dmangos.script.api : AuraTicked, EntityRef, SpellContext;
-    import dmangos.world.opcodes : Opcode;
+    import dmangos.world.session.opcodes : Opcode;
 
     if (!context.canWrite())
         return;
@@ -280,7 +280,7 @@ package(dmangos.world) void remoteLeechTick(imported!"dmangos.world.mapworld".Ma
     size_t i, uint damage)
 {
     import std.algorithm.comparison : min;
-    import dmangos.world.opcodes : Opcode;
+    import dmangos.world.session.opcodes : Opcode;
     import dmangos.protocol.spell : nonMeleeDamageLog;
 
     if (!victim.alive || !context.canWrite() || !channelAuraActive(victim, aura))
@@ -302,7 +302,7 @@ package(dmangos.world) void remoteManaLeechTick(imported!"dmangos.world.mapworld
     import std.algorithm.comparison : min;
     import dmangos.world.character : Character;
     import dmangos.world.defines : Power;
-    import dmangos.world.opcodes : Opcode;
+    import dmangos.world.session.opcodes : Opcode;
     import dmangos.world.cluster.replication : Replica;
     import dmangos.world.spells.spelldamage : changeUnitPower, unitPower;
     import dmangos.world.objects.updatefields : UNIT_FIELD_HEALTH;
@@ -470,7 +470,7 @@ void leechTick(ref Caster caster, UnitRef victim, Aura aura, size_t i, uint dama
     import dmangos.protocol.spell : nonMeleeDamageLog;
     import dmangos.world.spells.spelldamage : SpellHeal, spellHeal;
     import dmangos.world.spells.spellmods : SpellModOp;
-    import dmangos.world.opcodes : Opcode;
+    import dmangos.world.session.opcodes : Opcode;
     import dmangos.world.combat.unit : Blow, dealDamage;
 
     if (!victim || !victim.alive)
@@ -503,7 +503,7 @@ void funnelTick(ref Caster caster, UnitRef beneficiary, Aura aura, size_t i, uin
 {
     import dmangos.protocol.spell : nonMeleeDamageLog;
     import dmangos.world.spells.spelldamage : SpellHeal, spellHeal;
-    import dmangos.world.opcodes : Opcode;
+    import dmangos.world.session.opcodes : Opcode;
     import dmangos.world.combat.unit : Blow, dealDamage;
 
     if (!beneficiary || !beneficiary.alive || !caster.alive || amount == 0)
@@ -580,7 +580,7 @@ void dispel(ref Caster caster, const(SpellInfo)* spell, size_t i, UnitRef target
     import std.algorithm.mutation : remove;
     import std.random : uniform;
     import dmangos.bytes : ByteWriter;
-    import dmangos.world.opcodes : Opcode;
+    import dmangos.world.session.opcodes : Opcode;
 
     enum uint dispelMagic = 1, dispelAll = 7;
     if (!target)

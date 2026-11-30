@@ -184,7 +184,7 @@ unittest
     import dmangos.world.grid : cellKeyAt;
     import dmangos.world.objects.movement : MovementFlags, MovementInfo, Position;
     import dmangos.world.objects : HighGuid, makeGuid;
-    import dmangos.world.opcodes : Opcode;
+    import dmangos.world.session.opcodes : Opcode;
     import dmangos.world.cluster.replication : encodeState;
     import dmangos.world.testclient;
 

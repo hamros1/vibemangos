@@ -1,6 +1,6 @@
 /**
  * The world packets of the 1.12 client for groups (docs/PROTOCOL.md). Moved as they were from
- * `dmangos.world.packets`, which imports them publicly while the game modules still name them there.
+ * `dmangos.world.session.packets`, which imports them publicly while the game modules still name them there.
  */
 module dmangos.protocol.group;
 
@@ -11,13 +11,13 @@ import dmangos.bytes;
 import dmangos.protocol.packet : ServerPacket;
 import std.typecons : Nullable;
 import dmangos.serialization;
-import dmangos.world.crypt : HeaderCrypt, serverHeaderLength;
-import dmangos.world.opcodes;
-import dmangos.world.packets; // the other groups' types, while they move
+import dmangos.world.session.crypt : HeaderCrypt, serverHeaderLength;
+import dmangos.world.session.opcodes;
+import dmangos.world.session.packets; // the other groups' types, while they move
 import dmangos.protocol.packet : Packet;
 import dmangos.world.social.group : GroupUpdate, MemberStatus, targetIconCount;
 import dmangos.world.social.meetingstone : JoinFailure, QueueStatus;
-import dmangos.world.player : Player;
+import dmangos.world.character.player : Player;
 import dmangos.world.objects.updatefields;
 
 // ---------------------------------------------------------------------------

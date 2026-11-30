@@ -1059,7 +1059,7 @@ final class WorldPvpFollower
     private void zoneDefenseNotice(uint zone, string words)
     {
         import dmangos.bytes : ByteWriter;
-        import dmangos.world.opcodes : Opcode;
+        import dmangos.world.session.opcodes : Opcode;
 
         if (words.length == 0)
             return;
@@ -1176,7 +1176,7 @@ mixin template WorldPvpHandlers()
     package(dmangos.world) void worldPvpCheck()
     {
         import dmangos.world.defines : UnitFlags;
-        import dmangos.world.player : DeathState;
+        import dmangos.world.character.player : DeathState;
         import dmangos.world.spells.spellids : AuraType;
         import dmangos.world.objects.updatefields : UNIT_FIELD_FLAGS;
 
@@ -1222,7 +1222,7 @@ mixin template WorldPvpHandlers()
     private void sendWorldPvpChanges(const(uint[2])[] before, const(uint[2])[] now)
     {
         import dmangos.world.map : packetBody;
-        import dmangos.world.opcodes : Opcode;
+        import dmangos.world.session.opcodes : Opcode;
 
         uint[uint] was;
         foreach (s; before)
@@ -1236,7 +1236,7 @@ mixin template WorldPvpHandlers()
     /// alive), every other off.
     private void worldPvpBuffs()
     {
-        import dmangos.world.player : DeathState;
+        import dmangos.world.character.player : DeathState;
 
         const state = &worldPvp.state;
         const team = worldPvpTeam, zone = player.data.zone;
@@ -1300,7 +1300,7 @@ mixin template WorldPvpHandlers()
 
         import std.math : round;
         import dmangos.world.combat.honor : rankOneHonorAt;
-        import dmangos.world.player : DeathState;
+        import dmangos.world.character.player : DeathState;
 
         const team = worldPvpTeam;
         if (id != turnInTriggers[0] && id != turnInTriggers[1])

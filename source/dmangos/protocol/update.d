@@ -12,7 +12,7 @@ import std.exception : enforce;
 import dmangos.bytes;
 import dmangos.protocol.packet : Packet, ServerPacket;
 import dmangos.serialization;
-import dmangos.world.opcodes;
+import dmangos.world.session.opcodes;
 import dmangos.world.objects.movement : baseMoveSpeed, MovementFlags, MovementInfo, MoveType, Position;
 import dmangos.world.objects : highGuidOf, HighGuid, UpdateValues, ValueAdjuster;
 import dmangos.world.objects.updatefields : Visibility;

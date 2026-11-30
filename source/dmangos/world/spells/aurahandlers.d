@@ -3,8 +3,8 @@
  * ticks, and cancelling them; mixed into `dmangos.world.character.Character`.
  *
  * What an aura does while it lasts: stats, resistances, armor and attack power (the stats are worked
- * out again), speeds (and mounts), water walking, slow fall and hover (`dmangos.world.moveorders`),
- * breathing under water (`dmangos.world.environment`), a stance or form, being rooted or stunned, and
+ * out again), speeds (and mounts), water walking, slow fall and hover (`dmangos.world.character.moveorders`),
+ * breathing under water (`dmangos.world.character.environment`), a stance or form, being rooted or stunned, and
  * periodic effects:
  * damage and heals over time, food's health and drink's mana, energize, triggered spells. Auras end
  * when their time is up, when cancelled (positive ones), at death, and by what their
@@ -57,12 +57,12 @@ mixin template AuraHandlers()
     import dmangos.world.creatures.creature : Creature;
     import dmangos.world.defines : Power, UnitFlags;
     import dmangos.world.objects.movement : baseMoveSpeed, MoveType;
-    import dmangos.world.opcodes;
-    import dmangos.world.player : DeathState;
+    import dmangos.world.session.opcodes;
+    import dmangos.world.character.player : DeathState;
     import dmangos.world.combat.relations : canAttack;
     import dmangos.world.spells.spellcast : duration, effectValue, heartbeatResistChance, SpellTargets, TargetFlags;
     import dmangos.world.combat : armorReducedDamage;
-    import dmangos.world.packets : ServerStandStateUpdate;
+    import dmangos.world.session.packets : ServerStandStateUpdate;
     import dmangos.world.spells : SpellInfo;
     import dmangos.world.objects.updatefields;
 
@@ -201,7 +201,7 @@ private:
         import dmangos.world.cluster.replication : Replica;
         import std.algorithm.comparison : min;
         import std.algorithm.searching : canFind;
-        import dmangos.world.player : DeathState;
+        import dmangos.world.character.player : DeathState;
 
         sinceAreaAuras += elapsed;
         if (sinceAreaAuras < 1.seconds || player is null)
@@ -597,7 +597,7 @@ private:
             case AuraType.aoeCharm:
                 crowdControl.npcCharmChanged(aura, apply);
                 break;
-            // Speeds (`dmangos.world.moveorders`: `speedRate`).
+            // Speeds (`dmangos.world.character.moveorders`: `speedRate`).
             case AuraType.modIncreaseSpeed, AuraType.modDecreaseSpeed, AuraType.modIncreaseSwimSpeed,
                     AuraType.modIncreaseMountedSpeed, AuraType.modSpeedAlways, AuraType.modMountedSpeedAlways,
                     AuraType.modSpeedNotStack, AuraType.modMountedSpeedNotStack, AuraType.useNormalMovementSpeed:
@@ -609,7 +609,7 @@ private:
             case AuraType.waterBreathing, AuraType.modWaterBreathing:
                 breathing = true;
                 break;
-            case AuraType.forceReaction: // a disguise: `dmangos.world.reputationhandlers`
+            case AuraType.forceReaction: // a disguise: `dmangos.world.character.reputationhandlers`
                 reputations.forceReaction(cast(uint) aura.misc(i), aura.amount[i], apply);
                 break;
             // A transform (the Wondervolt's shapes, a hex): the model of its misc value's creature (a script's for none:
@@ -640,7 +640,7 @@ private:
                         display = t.modelId1;
                 player.values.set!UNIT_FIELD_MOUNTDISPLAYID(display);
                 interruptAuras(apply ? AuraInterrupt.mounting : AuraInterrupt.dismount, aura);
-                mounting.petModeAtMount(apply); // the pet's bar greyed out while riding (`dmangos.world.mounting`)
+                mounting.petModeAtMount(apply); // the pet's bar greyed out while riding (`dmangos.world.character.mounting`)
                 break;
             // An immunity purges what ends with one (a carried flag: `AURA_INTERRUPT_FLAG_INVULNERABILITY_BUFF_CANCELS`):
             // an effect immunity that helps, a school immunity with `SPELL_ATTR_EX_IMMUNITY_PURGES_EFFECT`.
@@ -1387,9 +1387,9 @@ unittest
     import dmangos.world.defines : Stat;
     import dmangos.world.objects.movement : MoveType, Position;
     import dmangos.world.objects : HighGuid, makeGuid;
-    import dmangos.world.opcodes;
-    import dmangos.world.packets : ClientStandStateChange;
-    import dmangos.world.player : Player;
+    import dmangos.world.session.opcodes;
+    import dmangos.world.session.packets : ClientStandStateChange;
+    import dmangos.world.character.player : Player;
     import dmangos.world.spells.spellcast : SpellTargets, TargetFlags;
     import dmangos.world.spells.spellhandlers : testSpell;
     import dmangos.world.testclient;
@@ -1531,8 +1531,8 @@ unittest
     import dmangos.world.data.clientdata : spellDurationFormat;
     import dmangos.world.data.database : AuraRecord;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.opcodes;
-    import dmangos.world.player : Player;
+    import dmangos.world.session.opcodes;
+    import dmangos.world.character.player : Player;
     import dmangos.world.spells.spellhandlers : testSpell;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
@@ -1573,7 +1573,7 @@ unittest
 {
     import dmangos.world.spells.auras : AuraType, makeAura;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.player : Player;
+    import dmangos.world.character.player : Player;
     import dmangos.world.spells.spellhandlers : testSpell;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
@@ -1620,9 +1620,9 @@ unittest
     import dmangos.world.spells.auras : AuraType;
     import dmangos.world.data.clientdata : spellRadiusFormat;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.opcodes : Opcode;
-    import dmangos.world.packets : ClientGroupName;
-    import dmangos.world.player : Player;
+    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.world.session.packets : ClientGroupName;
+    import dmangos.world.character.player : Player;
     import dmangos.world.spells.spellcast : ImplicitTarget;
     import dmangos.world.spells.spellhandlers : testSpell;
     import dmangos.world.testclient;

@@ -8,7 +8,7 @@ import dmangos.protocol.packet : ServerPacket;
 import dmangos.serialization;
 import dmangos.bytes;
 import dmangos.protocol.packet : Packet;
-import dmangos.world.opcodes : Opcode;
+import dmangos.world.session.opcodes : Opcode;
 import dmangos.world.spells.spellcast : SpellTargets;
 import dmangos.world.spells.spellcast : castFlagUnknown2, castFlagUnknown9, executeTarget, SpellCastResult, SpellMissInfo,
     SpellTargets, TargetFlags, TargetResult;

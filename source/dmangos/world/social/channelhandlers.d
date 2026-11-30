@@ -25,8 +25,8 @@ final class Channels
     import dmangos.world.social.channel;
     import dmangos.world.social.channelservice : ChannelOp;
     import dmangos.world.names : normalizedName;
-    import dmangos.world.opcodes;
-    import dmangos.world.packets;
+    import dmangos.world.session.opcodes;
+    import dmangos.world.session.packets;
 
 package(dmangos.world):
     /// Checks a channel name and password: names are cut at 128 characters, passwords are not.
@@ -145,7 +145,7 @@ version (unittest)
 unittest
 {
     import dmangos.world.social.channel : ChatNotify;
-    import dmangos.world.opcodes : Language;
+    import dmangos.world.session.opcodes : Language;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -205,7 +205,7 @@ unittest
 /// GM language skills are visible to the client and remain temporary.
 unittest
 {
-    import dmangos.world.opcodes : languageSkills;
+    import dmangos.world.session.opcodes : languageSkills;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);

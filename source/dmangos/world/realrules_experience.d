@@ -8,7 +8,7 @@ module dmangos.world.realrules_experience;
 version (unittest):
 
 import dmangos.world.creatures.creature : Creature, TempSpawnType;
-import dmangos.world.player : Player;
+import dmangos.world.character.player : Player;
 import dmangos.world.realspelltests : classWarriorId, haveRealData, RealWorld;
 import dmangos.world.testclient;
 import dmangos.world.testdata : raceOrc;
@@ -78,7 +78,7 @@ unittest
 {
     if (!haveRealData())
         return;
-    import dmangos.world.quests : questXp;
+    import dmangos.world.character.quests : questXp;
 
     auto w = RealWorld.make();
     const bounty = w.context.data.quests.quest(6);

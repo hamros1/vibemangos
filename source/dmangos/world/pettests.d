@@ -19,7 +19,7 @@ version (unittest)
     import dmangos.world.creatures.creatureai : ReactState;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, highGuidOf;
-    import dmangos.world.opcodes;
+    import dmangos.world.session.opcodes;
     import dmangos.world.creatures.pet;
     import dmangos.world.creatures.pethandlers;
     import dmangos.world.spells : SpellInfo;
@@ -195,7 +195,7 @@ unittest
     }
 
     // It follows: its owner runs off, and it comes after it.
-    import dmangos.world.teleport : moveTo;
+    import dmangos.world.character.teleport : moveTo;
 
     gul.write(Opcode.MSG_MOVE_HEARTBEAT, moveTo(Position(-8940, -132.49f, 83.53f, 0)));
     foreach (_; 0 .. 20)
@@ -277,7 +277,7 @@ unittest
     // Its owner cannot attack it: the swing is refused (found in a real-client test: it was allowed).
     {
         import std.algorithm.searching : canFind;
-        import dmangos.world.packets : ClientGuid;
+        import dmangos.world.session.packets : ClientGuid;
 
         rexxar.write(Opcode.CMSG_ATTACKSWING, ClientGuid(pet.guid));
         assert(opcodesOf(rexxar.read()).canFind(Opcode.SMSG_ATTACKSTOP), "its owner may not attack it");
@@ -345,7 +345,7 @@ unittest
         assert(pet.values.get!UNIT_FIELD_LEVEL == 3 && pet.values.get!UNIT_FIELD_PETEXPERIENCE == 0);
         assert(st.loyaltyPoints == points + (100 - 3) / 10 + (6 - st.loyalty), "a kill's loyalty");
         // A kill's experience is of the pet's level, not its owner's: a level 3 pet on a level 3 creature.
-        import dmangos.world.experience : killGain, KillValue;
+        import dmangos.world.character.experience : killGain, KillValue;
         (cast() session.character).data.level = 10;
         const before = pet.values.get!UNIT_FIELD_PETEXPERIENCE;
         session.petGainsKillXp(KillValue(3));
@@ -353,7 +353,7 @@ unittest
         assert(killGain(3, KillValue(3)) != killGain(10, KillValue(3)));
         // A kill shared from another node: the pet's part by the member's share (half of it here).
         import dmangos.cluster.protocol : KillShare;
-        import dmangos.world.experience : withPetValue;
+        import dmangos.world.character.experience : withPetValue;
         KillShare share = {target: session.character.guid, victim: 1, entry: 0, level: 3};
         share.withPetValue(KillValue(3), 0.5f, false);
         const had = pet.values.get!UNIT_FIELD_PETEXPERIENCE;
@@ -530,7 +530,7 @@ unittest
  */
 unittest
 {
-    import dmangos.world.player : Player;
+    import dmangos.world.character.player : Player;
     import dmangos.world.spells.spellcast : SpellCastResult;
     import dmangos.world.spells.spellhandlers : testSpell;
     import dmangos.world.objects.updatefields : UNIT_TRAINING_POINTS;
@@ -991,7 +991,7 @@ unittest
     import dmangos.world.spells.auras : AuraType;
     import dmangos.world.data.clientdata : spellDurationFormat, spellRadiusFormat;
     import dmangos.world.creatures.creature : Creature;
-    import dmangos.world.player : Player;
+    import dmangos.world.character.player : Player;
     import dmangos.world.spells.spellcast : ImplicitTarget;
     import dmangos.world.spells.spellhandlers : testSpell;
     import dmangos.world.combat.unit : Blow, UnitRef;
@@ -1043,7 +1043,7 @@ unittest
 unittest
 {
     import dmangos.bytes : ByteWriter;
-    import dmangos.world.player : Player;
+    import dmangos.world.character.player : Player;
     import dmangos.world.spells.spellhandlers : testSpell;
 
     auto db = newDatabase();
@@ -1086,7 +1086,7 @@ unittest
 {
     import dmangos.world.spells.auras : AuraType, makeAura;
     import dmangos.world.data.database : PetSpellRecord;
-    import dmangos.world.mounting : petModeDisableActions;
+    import dmangos.world.character.mounting : petModeDisableActions;
     import dmangos.world.spells.spellcast : SpellCastResult, SpellTargets, TargetFlags;
     import dmangos.protocol.spell : castResultPacket;
     import dmangos.world.spells.spellhandlers : testSpell;

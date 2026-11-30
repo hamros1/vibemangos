@@ -13,7 +13,7 @@ import dmangos.auth.accounts : AccountLevel;
 import dmangos.bytes : ByteReader;
 import dmangos.world.creatures.creature : Creature, CreatureSpawn;
 import dmangos.world.objects.movement : Position;
-import dmangos.world.opcodes : Opcode;
+import dmangos.world.session.opcodes : Opcode;
 import dmangos.world.spells.spellcast : SpellCastResult, SpellTargets, TargetFlags;
 import dmangos.world.spells.spellids;
 import dmangos.world.spells : SpellInfo;

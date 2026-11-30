@@ -7,7 +7,7 @@ import dmangos.serialization;
 import dmangos.bytes : ByteWriter;
 import dmangos.protocol.packet : Packet;
 import dmangos.world.social.mailhandlers : MailAction, MailError;
-import dmangos.world.opcodes : Opcode;
+import dmangos.world.session.opcodes : Opcode;
 
 /// `SMSG_SEND_MAIL_RESULT`: how a mail action went.
 Packet sendMailResult(uint mailId, MailAction action, MailError error, uint equipError = 0, uint itemGuid = 0,

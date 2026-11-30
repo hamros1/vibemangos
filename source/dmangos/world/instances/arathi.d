@@ -20,7 +20,7 @@ import core.time : Duration, msecs, seconds;
 
 import dmangos.world.instances.battleground;
 import dmangos.world.objects.gameobject : GameObject;
-import dmangos.world.opcodes : ChatType;
+import dmangos.world.session.opcodes : ChatType;
 
 /// The bases (`ABNodes`): their battleground event numbers.
 enum ubyte nodeStables = 0, nodeBlacksmith = 1, nodeFarm = 2, nodeLumberMill = 3, nodeGoldMine = 4;

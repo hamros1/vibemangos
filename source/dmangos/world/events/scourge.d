@@ -4,7 +4,7 @@
 module dmangos.world.events.scourge;
 
 import core.time : Duration, minutes, MonoTime, msecs, seconds;
-import dmangos.world.opcodes : ChatType, Language, Opcode;
+import dmangos.world.session.opcodes : ChatType, Language, Opcode;
 import dmangos.world.context : WorldContext;
 
 import dmangos.cluster.services : Call, Service, ServiceKind;

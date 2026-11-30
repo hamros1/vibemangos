@@ -463,9 +463,9 @@ unittest
     import dmangos.serialization : serialize;
     import dmangos.world.data.clientdata : chrRacesFormat, factionTemplateFormat, spellDurationFormat, spellRadiusFormat;
     import dmangos.world.grid : cellKeyAt;
-    import dmangos.world.inworld : ArrivalAction;
-    import dmangos.world.player : Player;
-    import dmangos.world.playercreate : NewSpell;
+    import dmangos.world.session.inworld : ArrivalAction;
+    import dmangos.world.character.player : Player;
+    import dmangos.world.character.playercreate : NewSpell;
     import dmangos.world.cluster.replication : encodePlayerState;
     import dmangos.world.spells.spellcast : TargetFlags;
     import dmangos.world.spells.spellhandlers : testSpell;

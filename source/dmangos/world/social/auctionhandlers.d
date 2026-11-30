@@ -52,9 +52,9 @@ final class Auctioneer
     import dmangos.bytes : ByteReader, ByteWriter;
     import dmangos.log : info;
     import dmangos.world.social.auctionhouse;
-    import dmangos.world.inventory : InventoryResult, Item;
+    import dmangos.world.character.inventory : InventoryResult, Item;
     import dmangos.world.creatures.npchandlers : NpcFlag;
-    import dmangos.world.opcodes;
+    import dmangos.world.session.opcodes;
     import dmangos.world.objects.updatefields;
 
     /// The house of an auctioneer near; null if none.
@@ -349,8 +349,8 @@ unittest
     import dmangos.world.objects.movement : Position;
     import dmangos.world.creatures.npchandlers : NpcFlag;
     import dmangos.world.objects : HighGuid, makeGuid;
-    import dmangos.world.opcodes;
-    import dmangos.world.player : Player;
+    import dmangos.world.session.opcodes;
+    import dmangos.world.character.player : Player;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
     import dmangos.world.objects.updatefields;
@@ -392,7 +392,7 @@ unittest
     assert(opcodesOf(anduin.read()) == [Opcode.MSG_AUCTION_HELLO]);
 
     // The sword (sold for 7) for 8 hours: 15% of 7, 1 copper rounded down, for each 2 hours (4 copper).
-    import dmangos.world.inventory : Item;
+    import dmangos.world.character.inventory : Item;
 
     Item sword;
     foreach (item; seller.inventory.all())

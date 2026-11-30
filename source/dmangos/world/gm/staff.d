@@ -17,7 +17,7 @@ import dmangos.world.gm.commands : ChatColor, colored, Rest;
 import dmangos.world.gm.targets : GmRemoteOp;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.names : normalizedName;
-import dmangos.world.player : PlayerFlags;
+import dmangos.world.character.player : PlayerFlags;
 import dmangos.world.objects.updatefields : PLAYER_FIELD_COINAGE, UNIT_FIELD_TARGET, UNIT_NPC_EMOTESTATE;
 
 /// A chat link to an item, in 1.12's link format.

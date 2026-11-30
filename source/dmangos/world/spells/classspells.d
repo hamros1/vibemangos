@@ -1869,7 +1869,7 @@ mixin template ClassSpells()
     }
 
     // -----------------------------------------------------------------------
-    // Spell scripts' class calls (`SpellHost`, through `dmangos.world.sessionscripting`)
+    // Spell scripts' class calls (`SpellHost`, through `dmangos.world.session.sessionscripting`)
     // -----------------------------------------------------------------------
 
     import dmangos.script.api : ActionResult, EntityRef;

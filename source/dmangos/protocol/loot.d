@@ -7,8 +7,8 @@ module dmangos.protocol.loot;
 import dmangos.serialization;
 import dmangos.bytes : ByteWriter;
 import dmangos.protocol.packet : Packet;
-import dmangos.world.loot : ClientLootType, LootError, LootSlotType, lootRollSeconds, RollVote;
-import dmangos.world.opcodes : Opcode;
+import dmangos.world.character.loot : ClientLootType, LootError, LootSlotType, lootRollSeconds, RollVote;
+import dmangos.world.session.opcodes : Opcode;
 
 /// An item a looter sees in the loot window (`lootResponse`).
 struct LootShown

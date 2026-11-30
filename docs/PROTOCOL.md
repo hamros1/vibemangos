@@ -36,7 +36,7 @@ when no game module names its opcodes. Once all are done, `check.sh` enforces th
 engine module imports a script module).
 
 **Where a packet lives:** in the module of its subject (spells, items, chat, movement, queries, ...), never in the
-module of where it is first sent (the login, a GM command). The first move kept `world/packets.d`'s sections and
+module of where it is first sent (the login, a GM command). The first move kept `world/session/packets.d`'s sections and
 so had a "GM" module holding a learned spell and an item pushed, and a "login" one holding the initial spells and the
 factions; they were regrouped by subject (2026-11-29): `query` (names, items, creatures, game objects, the time),
 `client` (action buttons and bars, tutorials, the zone), `update` (object updates, an object destroyed), `unit`
@@ -79,7 +79,7 @@ Done so far:
   generated: each field's slot and size), the one table per build of "What differs by client version";
 - the scattered rest: the honor inspection, a zone attacked and the defense channel (`battleground`), the talent
   reset and a feign death resisted (`spell`), the spirit healer, the raid's group check (`instance`, moved from
-  world/homebind.d), a pet's mode, a rename (`charscreen`), a page or spawn animation (`gameobject`), combat
+  world/character/homebind.d), a pet's mode, a rename (`charscreen`), a page or spawn animation (`gameobject`), combat
   cancelled, and the structs already there for the gossip's end, the cinematic, the summons, the stand state and
   the server message; a `WorldSession` takes a `Packet`;
 - trading (a new `trade` module), the meeting stone (`group`, its structs moved from world/social/meetingstone.d), item
@@ -91,7 +91,7 @@ Done so far:
 - the casting's own packets (`spell`: a school's lockout, a cast pushed back, a channel's start and updates, an
   instant kill, cooldowns cleared and begun, auto-repeat stopped) and game objects (a new `gameobject` module: a
   custom animation, fishing's misses);
-- what a player in the world asks and is told (world/inworld.d): page texts and item names (`query`), reading an
+- what a player in the world asks and is told (world/session/inworld.d): page texts and item names (`query`), reading an
   item (`item`), dungeon resets (`instance`), account data (`client`), a mount's rearing and inspection (`unit`),
   text emotes (`chat`), the GM tickets (a new `ticket` module), and every movement relayed to onlookers
   (`movement.movementRelay`);
@@ -125,7 +125,7 @@ Done so far:
 
 The typed packet structs (client requests and `ServerPacket`s) are the package's too (moved 2026-11-29, as they
 were): `dmangos.protocol.session` (the auth handshake, the keep-alive), `charscreen`, `login`, `inworld`, `players`,
-`teleport`, `group`, `channel`, `gm`, `framing`, `npc`, `item` and `experience`. `dmangos.world.packets` imports
+`teleport`, `group`, `channel`, `gm`, `framing`, `npc`, `item` and `experience`. `dmangos.world.session.packets` imports
 them publicly while game modules name them there. A `ServerPacket` becomes a `Packet` by
 `dmangos.protocol.packet.packet` (`MSG_RANDOM_ROLL`); the game modules that still name such a packet's opcode or
 write its bytes move to a builder function of its group, group by group.

@@ -651,7 +651,7 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
 * Functions: `GroupModel::GetLiquidLevel`, `GroupModel::GetLiquidType`, `GroupModel::IntersectRay`, `GroupModel::IsInsideObject`, `GroupModel::readFromFile`, `GroupModel::setMeshData`, `GroupModel::writeToFile`, `ModelSpawn::readFromFile`, `ModelSpawn::writeToFile`, `WmoLiquid::GetFileSize`, `WmoLiquid::GetLiquidHeight`, `WmoLiquid::readFromFile`, `WmoLiquid::writeToFile`, `WorldModel::IntersectPoint`, `WorldModel::IntersectRay`, `WorldModel::readFile`, `WorldModel::setGroupModels`, `WorldModel::writeFile`
 * Constants: `GAMEOBJECT_MODELS`, `LIQUID_TILE_SIZE`, `MOD_M2`, `RAW_VMAP_MAGIC`, `VMAP_MAGIC`
 
-## world/addons.d
+## world/session/addons.d
 
 * Projects: Blizzard, CMaNGOS
 * Constants: `CMSG_AUTH_SESSION`, `SMSG_ADDON_INFO`
@@ -750,25 +750,25 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
 * Files: `ChannelHandler.cpp`
 * Functions: `WorldSession::CheckChatChannelNameAndPassword`
 
-## world/character.d
+## world/character/package.d
 
 * Projects: ArcEmu
 * Functions: `Player::CooldownCheat`, `Player::LeaveBattleground`, `Player::TriggerpassCheat`, `Player::UpdateGroupLeaderFlag`, `Player::m_teleport_dest`, `Player::m_zoneUpdateTimer`, `WorldSession::CanUseCommand`, `WorldSession::GetPermissionCount`, `WorldSession::HasGMPermissions`, `WorldSession::LogoutPlayer`, `WorldSession::SendNotification`, `WorldSession::floodLines`, `WorldSession::permissions`
 * Constants: `MSG_MOVE_WORLDPORT_ACK`, `PLAYER_GUILDID`, `SMSG_NEW_WORLD`
 
-## world/characterdb.d
+## world/character/characterdb.d
 
 * Projects: CMaNGOS
 * Functions: `AuctionHouseMgr::RemovePlayerAuctions`, `Group::Create`, `Group::Disband`, `Group::LoadGroupFromDB`, `Group::RemoveMember`, `Group::_addMember`, `Group::_removeMember`, `Group::_setAssistantFlag`, `Guild::DelMember`, `GuildMgr::GetGuildByLeader`, `MailDraft::SendMailTo`, `MailDraft::SendReturnToSender`, `ObjectMgr::GetPlayerGuidByName`, `ObjectMgr::LoadGroups`, `ObjectMgr::SetHighestGuids`, `Pet::DeleteFromDB`, `Player::DeleteFromDB`, `Player::LoadFromDB`, `Player::RemovePetitionsAndSigns`, `Player::SaveToDB`, `Player::SetHomebindToLocation`, `Player::_SaveActions`, `Player::_SaveSkills`, `Player::_SaveSpells`, `World::UpdateRealmCharCount`, `WorldSession::SaveTutorialsData`
 * Constants: `SMSG_NAME_QUERY_RESPONSE`
 
-## world/characters.d
+## world/character/characters.d
 
 * Projects: CMaNGOS
 * Functions: `Player::BuildEnumData`
 * Constants: `HIGHGUID_PLAYER`
 
-## world/charscreen.d
+## world/session/charscreen.d
 
 * Projects: ArcEmu, CMaNGOS
 * Files: `CharacterHandler.cpp`
@@ -896,7 +896,7 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
 * Not from an emulator: `raidResetDays` (MapDifficulty.db2's `ResetInterval`, patch 1.9.0's days), `instanceLimitReached` and `tooManyInstances` (five copies an hour, Blizzard's statement) (docs/FORMULAS.md)
 * Not from an emulator: an expired letter with money only returned to its sender (WoWWiki "Mail", 2006)
 
-## world/corpse.d
+## world/character/corpse.d
 
 * Projects: CMaNGOS
 * Files: `Corpse.cpp`
@@ -949,7 +949,7 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
   (`DoScriptText`: heard in the whole zone; a dungeon's copy)
 * Moved out (2026-11-20): its effect switch to `spelleffects.d`, its damage, heals and drains to `spelldamage.d`, its auras to `spellauras.d`
 
-## world/crypt.d
+## world/session/crypt.d
 
 * Projects: CMaNGOS
 
@@ -968,7 +968,7 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
 * Constants: `SCRIPT_EXEC_PARAM_UNIQUE_BY_SOURCE`, `SCRIPT_EXEC_PARAM_UNIQUE_BY_TARGET`, `FORCED_MOVEMENT_RUN`, `SCRIPT_COMMAND_MOVE_TO`, `SCRIPT_COMMAND_RESPAWN_GAMEOBJECT`, `SCRIPT_COMMAND_TERMINATE_SCRIPT`, `SCRIPT_FLAG_BUDDY_AS_TARGET`, `SCRIPT_FLAG_BUDDY_BY_GUID`, `SPELL_EFFECT_SEND_EVENT`, `TYPEMASK_CREATURE_OR_GAMEOBJECT`
 * Also: `InstanceData::OnObjectCreate` (an object the script spawns, told to the dungeon's script)
 
-## world/death.d
+## world/character/death.d
 
 * Projects: CMaNGOS
 * Files: `MiscHandler.cpp`, `NPCHandler.cpp`, `QueryHandler.cpp`
@@ -1007,7 +1007,7 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
 * Functions: `Spell::EffectThreat`, `Spell::EffectTaunt`, `Spell::EffectSanctuary`, `Spell::EffectCharge`, `MotionMaster::MoveCharge`, `Spell::EffectLeapForward` (and `TARGET_LOCATION_CASTER_FRONT_LEAP`'s steps in `Spell::SetTargetMap`), `Spell::EffectStuck`, `Spell::EffectPowerBurn`, `Spell::EffectPowerDrain`, `Spell::EffectHealthLeech`, `Spell::EffectHealMaxHealth`, `Spell::EffectAddExtraAttacks`, `Unit::DoExtraAttacks`, `Spell::EffectDispelMechanic`, `Spell::EffectDistract`, `Spell::EffectSummonObject`, `GameObject::Update` (traps), `GameObject::Use` (traps), `Unit::CombatStop`, `Aura::HandleFeignDeath`, `Unit::SetFeignDeath`, `HostileRefManager::threatTemporaryFade`, `Aura::HandleAuraTrackCreatures`, `Aura::HandleAuraTrackResources`, `Aura::PeriodicTick` (`SPELL_AURA_PERIODIC_LEECH`, `SPELL_AURA_PERIODIC_MANA_LEECH`), `Unit::HandleProcTriggerDamageAuraProc`, `Unit::CalculateDamageAbsorbAndResist` (`SPELL_AURA_SPLIT_DAMAGE_FLAT`)
 * Constants: `BASE_CHARGE_SPEED`, `SMSG_SPELLLOGEXECUTE`, `SMSG_FEIGN_DEATH_RESISTED`, `SMSG_GAMEOBJECT_SPAWN_ANIM_OBSOLETE`, `SMSG_MONSTER_MOVE`, `SPELL_EFFECT_ATTACK_ME`, `SPELL_EFFECT_SUMMON_OBJECT_SLOT1`, `SPELLMOD_MULTIPLE_VALUE`, `PLAYER_TRACK_CREATURES`, `PLAYER_TRACK_RESOURCES`, `PROC_EX_BLOCK` (`spell_proc_event` of Holy Shield and Blessing of Sanctuary)
 
-## world/environment.d
+## world/character/environment.d
 
 * Projects: CMaNGOS
 * Files: `MovementHandler.cpp`, `World.cpp` (`MirrorTimer.*.Max`, `EnvironmentalDamage.Min/Max`, `Rate.Damage.Fall`)
@@ -1022,14 +1022,14 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
 * Functions: `CreatureEventAI::CheckEvent`, `CreatureEventAI::EnterCombat`, `CreatureEventAI::IsTimerBasedEvent`, `CreatureEventAI::IsTimerExecutedEvent`, `CreatureEventAI::JustRespawned`, `CreatureEventAI::JustSummoned`, `CreatureEventAI::MoveInLineOfSight`, `CreatureEventAI::ProcessAction`, `CreatureEventAI::Reset`, `CreatureEventAI::SpellHitTarget`, `CreatureEventAI::SummonedCreatureJustDied`, `CreatureEventAI::UpdateEventTimers`, `GetRepeatTimers`
 * Constants: `EFLAG_RANDOM_ACTION`, `EVENT_UPDATE_TIME`, `TARGET_T_EVENT_SENDER`, `TARGET_T_EVENT_SPECIFIC`, `EVENT_T_OOC_LOS`, `EVENT_T_FRIENDLY_IS_CC`, `EVENT_T_FRIENDLY_MISSING_BUFF`, `EVENT_T_SUMMONED_UNIT`, `EVENT_T_TARGET_MANA`, `EVENT_T_TARGET_AURA`, `EVENT_T_SUMMONED_JUST_DIED`, `EVENT_T_TARGET_MISSING_AURA`, `EVENT_T_TIMER_GENERIC`, `EVENT_T_SELECT_ATTACKING_TARGET`, `EVENT_T_FACING_TARGET`, `EVENT_T_SPELLHIT_TARGET`, `EVENT_T_TARGET_NOT_REACHABLE`, `ACTION_T_RANGED_MOVEMENT`, `ACTION_T_CHANGE_MOVEMENT`, `ACTION_T_PAUSE_WAYPOINTS`, `TARGET_T_ACTION_INVOKER_OWNER`, `TARGET_T_SPAWNER`, `TARGET_T_PLAYER_INVOKER`, `TARGET_T_PLAYER_TAPPED`, `TARGET_T_HOSTILE_RANDOM_MANA`, `TARGET_T_NEAREST_AOE_TARGET`, `TARGET_T_HOSTILE_FARTHEST_AWAY`
 
-## world/experience.d
+## world/character/experience.d
 
 * Projects: CMaNGOS, MaNGOS
 * Functions: `XP::xp_in_group_rate` (a raid's rate), `Player::ComputeRest` (the client doubling the rest field)
 * Constants: `CONFIG_FLOAT_GROUP_XP_DISTANCE`, `NO_XP`
 * Not from an emulator: `baseGain`, `zeroDifference`, `grayLevel`/`isGray` (47 at 60), `eliteFactor`, the party rates, `restEarned`, `restCap`, `restedBonus`, `restAfterKill`: Wowpedia's 1.x research and Exhaustion.dbc (docs/FORMULAS.md, "Experience")
 
-## world/exploration.d
+## world/character/exploration.d
 
 * Projects: CMaNGOS
 * Functions: `ObjectMgr::GetBaseXP`, `Player::CheckAreaExploreAndOutdoor`, `Player::GetZoneAndAreaId`, `Player::GiveLevel`, `Player::GiveXP`, `Player::SetPosition`, `Player::Update`, `Player::UpdateArea`, `Player::UpdateZone`, `WorldSession::HandleZoneUpdateOpcode`
@@ -1133,7 +1133,7 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
 * Files: `GroupHandler.cpp`; vmangos `LFGHandler.cpp`, `LFGQueue.cpp`, `Group.cpp`
 * Functions: `Player::CanUninviteFromGroup`, `WorldSession::HandleGroupInviteOpcode`, `WorldSession::LogoutPlayer`, `WorldSession::SendPartyResult`
 
-## world/itemuse.d
+## world/character/itemuse.d
 
 * Projects: CMaNGOS
 * Files: `SpellHandler.cpp`, `Spell.cpp`, `Item.cpp`, `Player.cpp`, `Unit.cpp`
@@ -1153,7 +1153,7 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
 * Functions: `Spell::EffectSummon`, `Spell::EffectSummonGuardian`, `Spell::EffectSummonObjectWild`, `GuardianAI::GuardianAI`, `GuardianAI::UpdateAI`, `FactorySelector::selectAI`, `Unit::FindGuardianWithEntry`, `Unit::RemoveGuardians`, `Player::SetDeathState`
 * Constants: `SPELL_EFFECT_SUMMON`, `SPELL_EFFECT_SUMMON_GUARDIAN`, `SPELL_EFFECT_SUMMON_OBJECT_WILD`, `GUARDIAN_PET`, `UNIT_BYTE2_FLAG_SUPPORTABLE`, `UNIT_BYTE2_FLAG_UNK5`, `UNIT_FIELD_SUMMONEDBY`, `UNIT_FIELD_CREATEDBY`, `UNIT_CREATED_BY_SPELL`, `SKILL_ENGINEERING`, `INVTYPE_TRINKET`
 
-## world/durability.d
+## world/character/durability.d
 
 * Projects: CMaNGOS
 * Files: `Player.cpp`, `SpellEffects.cpp`, `Spell.h`
@@ -1167,14 +1167,14 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
 * Functions: `Spell::EffectTransmitted`, `Spell::EffectSummonPlayer`, `GameObject::Use`, `GameObject::IsUseRequirementMet`, `GameObject::TriggerSummoningRitual`, `GameObject::AddUniqueUse`, `WorldSession::HandleSummonResponseOpcode`, `Player::SetSummonPoint`, `Player::SummonIfPossible`
 * Constants: `GAMEOBJECT_TYPE_SUMMONING_RITUAL`, `GAMEOBJECT_TYPE_MEETINGSTONE`, `SPELL_EFFECT_TRANS_DOOR`, `SPELL_EFFECT_SUMMON_PLAYER`, `SMSG_SUMMON_REQUEST`, `CMSG_SUMMON_RESPONSE`, `MAX_PLAYER_SUMMON_DELAY`, `SPELL_ATTR_NOT_IN_COMBAT_ONLY_PEACEFUL`, `TRIGGERED_CHANNEL_ONLY`
 
-## world/homebind.d
+## world/character/homebind.d
 
 * Projects: CMaNGOS
 * Files: `Player.cpp`, `Group.cpp`, `MovementHandler.cpp`
 * Functions: `Player::UpdateHomebindTime`, `Group::_homebindIfInstance`, `Group::AddMember`, `WorldSession::HandleMoveWorldportAckOpcode`
 * Constants: `SMSG_RAID_GROUP_ONLY`, `ERR_RAID_GROUP_NONE`
 
-## world/mounting.d
+## world/character/mounting.d
 
 * Projects: CMaNGOS
 * Files: `Spell.cpp`, `Relations.cpp`, `Unit.cpp`, `GameObject.cpp`, `GameObject.h`, `MovementHandler.cpp`, `Player.cpp`, `Pet.cpp`
@@ -1209,7 +1209,7 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
 * Functions: `ObjectMgr::CalculateRpDecay`, `ObjectMgr::CalculateRpEarning`, `ObjectMgr::FlushRankPoints`, `ObjectMgr::GenerateScores`, `World::ServerMaintenanceStart`
 * Not from an emulator: the standing's 1.12 breakpoints; the decay, the 15 kills and the rank points agree with Wowpedia "Honor system (pre-2.0 formulas)" (docs/FORMULAS.md, "Honor")
 
-## world/inventory.d
+## world/character/inventory.d
 
 * Projects: CMaNGOS
 * Files: `Bag.cpp`, `Item.cpp`, `Item.h`, `ItemPrototype.h`, `Player.cpp`, `SharedDefines.h`
@@ -1217,20 +1217,20 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
 * Constants: `EQUIP_ERR_NONE`, `ITEM_DYNFLAG_BINDED`, `ITEM_DYNFLAG_UNLOCKED`, `ITEM_DYNFLAG_WRAPPED`, `SMSG_BUY_FAILED`, `SMSG_INVENTORY_CHANGE_FAILURE`, `SMSG_SELL_ITEM`
 * Not from an emulator: the keyring's sizes by Blizzard's 1.11 levels (1-40, 41-50, 51-60)
 
-## world/inworld.d
+## world/session/inworld.d
 
 * Projects: ArcEmu, CMaNGOS
 * Files: `ChatHandler.cpp`, `ItemHandler.cpp`, `MiscHandler.cpp`, `MovementHandler.cpp`, `QueryHandler.cpp`
 * Functions: `WorldSession::HandleUnlearnSkillOpcode`, `Player::UpdateSkillTrainedSpells`, `Player::RegenerateAll`, `Player::Say`, `Player::Update`, `Player::Whisper`, `Unit::HandleEmote`, `WorldSession::HandleLogoutRequestOpcode`, `WorldSession::LogoutPlayer`, `WorldSession::Update`, `WorldSession::VerifyMovementInfo`, `WorldSession::m_muted`
 
-## world/itemhandlers.d
+## world/character/itemhandlers.d
 
 * Projects: ArcEmu, CMaNGOS
 * Files: `ItemHandler.cpp`, `NPCHandler.cpp`
 * Functions: `Player::BuyItemFromVendor`, `Player::DurabilityRepairAll`, `Player::DurabilityRepair`, `Player::SendBuyError`, `Player::SendEquipError`, `Player::SendNewItem`, `Player::SendSellError`, `Player::SetAmmo`, `Player::_ApplyAmmoBonuses`, `WorldSession::HandleAutoBankItemOpcode`, `WorldSession::HandleAutoEquipItemOpcode`, `WorldSession::HandleAutoEquipItemSlotOpcode`, `WorldSession::HandleAutoStoreBagItemOpcode`, `WorldSession::HandleAutoStoreBankItemOpcode`, `WorldSession::HandleBuyBankSlotOpcode`, `WorldSession::HandleBuyItemInSlotOpcode`, `WorldSession::HandleBuyItemOpcode`, `WorldSession::HandleBuybackItem`, `WorldSession::HandleDestroyItemOpcode`, `WorldSession::HandleRepairItemOpcode`, `WorldSession::HandleSellItemOpcode`, `WorldSession::HandleSetAmmoOpcode`, `WorldSession::HandleSplitItemOpcode`, `WorldSession::HandleSwapInvItemOpcode`, `WorldSession::HandleSwapItem`
 * Constants: `RANK_REQUIRE`, `LANG_NOT_EQUIPPED_ITEM`, `MAIL_STATIONERY_GM`
 
-## world/loot.d
+## world/character/loot.d
 
 * Projects: CMaNGOS
 * Files: `LootMgr.cpp`
@@ -1238,7 +1238,7 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
 * Constants: `ITEM_FLAG_MULTI_DROP`, `ITEM_QUALITY_UNCOMMON`, `LOOTITEM_TYPE_QUEST`, `LOOT_ROLL_TIMEOUT`, `LOOT_STATUS_FAKE_LOOT`, `MAX_NR_LOOT_ITEMS`, `SMSG_LOOT_RESPONSE`, `SMSG_LOOT_ROLL`, `SMSG_LOOT_START_ROLL`, `UNIT_FLAG_LOOTING`
 * Not from an emulator: need before greed's automatic pass for who cannot use the item, and the copper over a money split one each (WoWWiki "Loot", 2006; docs/FORMULAS.md "Group loot")
 
-## world/loothandlers.d
+## world/character/loothandlers.d
 
 * Projects: CMaNGOS
 * Files: `LootHandler.cpp`
@@ -1274,7 +1274,7 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
 * Constants: `SCRIPT_COMMAND_PAUSE_WAYPOINTS`
 * Also: `DistractMovementGenerator`, `DISTRACT_MOTION_TYPE`
 
-## world/moveorders.d
+## world/character/moveorders.d
 
 * Projects: CMaNGOS
 * Files: `MovementHandler.cpp`, `SpellAuras.cpp`, `Unit.h` (`SetSpeed2Opc_table`)
@@ -1318,13 +1318,13 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
 * Projects: ArcEmu
 * Functions: `Player::IsBeingTeleportedFar`, `Player::Update`, `WorldSession::CanUseCommand`, `WorldSession::GetPermissionCount`, `WorldSession::GetSecurity`, `WorldSession::Update`
 
-## world/opcodes.d
+## world/session/opcodes.d
 
 * Projects: CMaNGOS
 * Files: `Opcodes.h`, `SharedDefines.h`
 * Constants: `MSG_MOVE_TIME_SKIPPED`, `NUM_MSG_TYPES`, `SMSG_AUTH_RESPONSE`, `SMSG_CHARACTER_LOGIN_FAILED`, `SMSG_CHAR_CREATE`, `SMSG_CHAR_DELETE`
 
-## world/packets.d
+## world/session/packets.d
 
 * Projects: CMaNGOS
 * Files: `ChannelHandler.cpp`, `GossipDef.cpp`, `GroupHandler.cpp`, `ItemHandler.cpp`, `MiscHandler.cpp`, `MovementHandler.cpp`, `NPCHandler.cpp`, `QueryHandler.cpp`, `WorldSocket.cpp`
@@ -1362,7 +1362,7 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
 * Constants: `CLASS_HUNTER`, `CLASS_WARLOCK`, `CMSG_PET_CANCEL_AURA`, `CMSG_REQUEST_PET_INFO`, `CONFIG_UINT32_MIN_PET_NAME`, `CORPSE_DECAY_NORMAL`, `CREATURE_TYPEFLAGS_TAMEABLE`, `CREATURE_TYPE_BEAST`, `MAX_PET_NAME`, `PETTAME_DEAD`, `SMSG_PET_ACTION_FEEDBACK`, `SMSG_PET_TAME_FAILURE`, `SMSG_STABLE_RESULT`, `SPELL_ATTR_EX_DISMISS_PET_FIRST`, `SPELL_EFFECT_DISMISS_PET`, `SPELL_EFFECT_SUMMON_DEAD_PET`, `SPELL_EFFECT_SUMMON_PET`, `SPELL_EFFECT_TAMECREATURE`, `UNIT_FLAG_PET_ABANDON`, `UNIT_FLAG_PET_RENAME`
 * Also: `Unit::TakeCharmOf`, `Unit::TakePossessOf`, `Unit::Uncharm`, `CharmInfo::InitCharmCreateSpells`, `UNIT_FIELD_CHARM`, `UNIT_FIELD_CHARMEDBY`, `SMSG_CLIENT_CONTROL_UPDATE`, `CMSG_SET_ACTIVE_MOVER`
 
-## world/player.d
+## world/character/player.d
 
 * Projects: ArcEmu, CMaNGOS
 * Functions: `Aura::HandleAuraModStat`, `Group::_updateMembersOnRosterChanged`, `Object::BuildValuesUpdate`, `Player::BuildCreateUpdateBlockForPlayer`, `Player::CanDualWield`, `Player::ComputeRest`, `Player::ExploreArea`, `Player::GetChatTag`, `Player::GiveLevel`, `Player::HasItemCount`, `Player::HasSpell`, `Player::LoadFromDB`, `Player::ModifyMoney`, `Player::RegenerateAll`, `Player::SaveToDB`, `Player::SendInitialPacketsBeforeAddToMap`, `Player::SetRestBonus`, `Player::SetRestType`, `Player::SetSkill`, `Player::UpdateFreeTalentPoints`, `Player::UpdateSkillsForLevel`, `Player::_ApplyItemMods`, `Player::_LoadInventory`, `Player::autoReplyMsg`, `Player::bGMTagOn`, `Player::m_areaUpdateId`, `Spell::EffectDualWield`, `Spell::EffectProficiency`, `Unit::GetPowerType`, `Unit::HandleEmoteState`, `Unit::OCTRegenHPPerSpirit`, `Unit::OCTRegenMPPerSpirit`, `Unit::SetStandState`, `Unit::SetStunned`, `Unit::SetTargetGuid`, `Unit::m_speed_rate`
@@ -1370,7 +1370,7 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
 * Also: `Player::RegenerateHealth` (`SPELL_AURA_MOD_REGEN_DURING_COMBAT`, `SPELL_AURA_MOD_HEALTH_REGEN_PERCENT`, `SPELL_AURA_MOD_HEALTH_REGEN_IN_COMBAT`), `Player::Regenerate` and `Player::UpdateManaRegen` (`SPELL_AURA_MOD_POWER_REGEN_PERCENT`), `Aura::HandleInterruptRegen` (`SetInDummyCombatState`, spells 5229 and 29131)
 * Not from an emulator: health from spirit a two-second tick (the 1.x research table; a mage's, paladin's and priest's lines stay `OCTRegenHPPerSpirit`'s), a third more sitting, the five-second rule as long as a channel (docs/FORMULAS.md "Health and mana from spirit")
 
-## world/playercreate.d
+## world/character/playercreate.d
 
 * Projects: CMaNGOS, mangosd
 * Files: `ItemPrototype.h`, `Player.h`, `SharedDefines.h`, `StatSystem.cpp`
@@ -1408,7 +1408,7 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
 
 * Not from an emulator: tests of the 1.12.1 tooltips' claims on the client's DBC files and the classic world database.
 
-## world/professions.d
+## world/character/professions.d
 
 * Projects: CMaNGOS
 * Files: `GridNotifiers.h`, `LootMgr.cpp`, `Spell.cpp`, `SpellEffects.cpp`
@@ -1423,19 +1423,19 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
 * Constants: `AREA_FLAG_ARENA`, `AREA_FLAG_CAPITAL`, `FACTION_TEMPLATE_FLAG_ATTACK_PVP_ACTIVE_PLAYERS`, `PLAYER_FLAGS_CONTESTED_PVP`, `PLAYER_FLAGS_FFA_PVP`, `PLAYER_FLAGS_PVP_DESIRED`, `UNIT_FLAG_PVP`
 * Not from an emulator: the other side's land flagging on every realm, and a heal flagging out of combat (WoWWiki "PvP flag", 2006; docs/FORMULAS.md "The PvP flag")
 
-## world/queries.d
+## world/session/queries.d
 
 * Functions: `ChatHandler::BuildChatPacket`, `WorldSession::HandleCreatureQueryOpcode`, `WorldSession::HandleGameObjectQueryOpcode`, `WorldSession::HandleItemQuerySingleOpcode`, `WorldSession::HandleWhoOpcode`
 * Constants: `CHAT_MSG_CHANNEL`, `CMSG_MESSAGECHAT`, `CMSG_WHO`, `SMSG_ITEM_QUERY_SINGLE_RESPONSE`, `SMSG_MESSAGECHAT`, `SMSG_WHO`
 
-## world/questhandlers.d
+## world/character/questhandlers.d
 
 * Projects: CMaNGOS
 * Files: `GossipDef.cpp`, `QuestHandler.cpp`
 * Functions: `Player::AddQuest`, `Player::AreaExploredOrEventHappens`, `Player::CanShareQuest`, `Player::CastedCreatureOrGO`, `Player::CompleteQuest`, `Player::FailQuest`, `Player::FailQuestsOnDeath`, `Player::HasQuestForItem`, `Player::IncompleteQuest`, `Player::IsCurrentQuest`, `Player::KilledMonsterCredit`, `Player::PrepareQuestMenu`, `Player::RewardPlayerAndGroupAtCast`, `Player::RewardQuest`, `Player::SatisfyQuestPreviousQuest`, `Player::SatisfyQuest`, `Player::SendNewItem`, `Player::SendPreparedQuest`, `Player::TakeQuestSourceItem`, `Player::TalkedToCreature`, `Player::UpdateForQuestWorldObjects`, `Player::Update`, `Quest::IsAllowedInRaid`, `WorldSession::HandleQuestLogRemoveQuest`, `WorldSession::getDialogStatus`
 * Constants: `QUEST_FLAGS_AUTO_REWARDED`, `QUEST_FLAGS_STAY_ALIVE`, `QUEST_TYPE_RAID`, `SMSG_QUESTGIVER_STATUS`
 
-## world/quests.d
+## world/character/quests.d
 
 * Projects: CMaNGOS
 * Files: `QuestDef.cpp`
@@ -1509,14 +1509,14 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
 * Functions: `CGUnit_C::UnitReaction`, `Player::IsPvP`, `ReputationMgr::GetBaseReputation`, `ReputationMgr::ReputationToRank`, `Unit::CanAttack`, `Unit::CanAttackNow`, `Unit::GetReactionTo`, `Unit::IsEnemy`, `Unit::IsFriend`, `ReputationMgr::GetForcedRankIfAny` (in `Unit::GetReactionTo` and `GetFactionReaction`)
 * Constants: `FACTION_FLAG_AT_WAR`, `FACTION_TEMPLATE_FLAG_ASSIST_PLAYERS`, `FACTION_TEMPLATE_FLAG_ATTACK_PVP_ACTIVE_PLAYERS`, `PLAYER_DUEL_ARBITER`, `PLAYER_DUEL_TEAM`, `PLAYER_FLAGS`, `PLAYER_FLAGS_CONTESTED_PVP`, `PLAYER_FLAGS_FFA_PVP`, `PLAYER_FLAGS_PVP_DESIRED`, `UNIT_FIELD_FLAGS`
 
-## world/reputation.d
+## world/character/reputation.d
 
 * Projects: CMaNGOS
 * Files: `ReputationMgr.cpp`
 * Functions: `ReputationMgr::Initialize`
 * Constants: `MAX_REPUTATION_LIST`, `SMSG_INITIALIZE_FACTIONS`, `SMSG_SET_FACTION_VISIBLE`
 
-## world/reputationhandlers.d
+## world/character/reputationhandlers.d
 
 * Projects: CMaNGOS
 * Files: `MiscHandler.cpp`
@@ -1524,7 +1524,7 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
 * Functions: `Player::CalculateReputationGain`, `Player::GetReputationPriceDiscount`, `Player::ReputationChanged`, `Player::RewardReputation`, `ReputationMgr::LoadFromDB`, `ReputationMgr::ModifyReputation`, `ReputationMgr::SaveToDB`, `Aura::HandleForceReaction`, `ReputationMgr::ApplyForceReaction`, `ReputationMgr::SendForceReactions`, `Player::StopAttackFaction`
 * Constants: `SMSG_INITIALIZE_FACTIONS`, `SMSG_SET_FACTION_STANDING`
 
-## world/session.d
+## world/session/package.d
 
 * Projects: CMaNGOS
 * Files: `CharacterHandler.cpp`, `Handler.cpp`, `WorldSocket.cpp`
@@ -1641,7 +1641,7 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
 * Functions: `ByteBuffer::appendPackXYZ`, `G3D::wrap`, `MoveSpline::ComputePosition`, `MoveSpline::Initialize`, `MoveSpline::init_spline`, `MoveSpline::updateState`, `MoveSplineInit::SetFacing`, `MoveSplineInit::Stop`, `MoveSplineInitArgs::Validate`, `PacketBuilder::WriteCreate`, `PacketBuilder::WriteMonsterMove`, `SplineBase::InitLinear`
 * Constants: `SMSG_MONSTER_MOVE`
 
-## world/stats.d
+## world/character/stats.d
 
 * Projects: CMaNGOS
 * Files: `StatSystem.cpp`
@@ -1650,27 +1650,27 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
 * Not from an emulator (2026-11-20): a druid's melee attack power (strength's, in Cat Form agility's too, none of its
   level: the Cat Form tooltip and warcraft.wiki.gg's Attack Power page; docs/FORMULAS.md)
 
-## world/talenthandlers.d
+## world/character/talenthandlers.d
 
 * Projects: CMaNGOS
 * Functions: `Player::AddItemsSetItem`, `Player::ApplyItemEquipSpell`, `Player::LearnTalent`, `Player::Reset_Talents`, `Player::_ApplyAllItemMods`, `Player::resetTalentsCost`, `Player::resetTalents`
 * Constants: `ITEM_SPELLTRIGGER_ON_EQUIP`, `PLAYER_CHARACTER_POINTS1`
 
-## world/taxi.d
+## world/character/taxi.d
 
 * Projects: CMaNGOS
 * Files: `Taxi.cpp`
 * Functions: `ObjectMgr::GetNearestTaxiNode`, `Tracker::AddRoutes`, `Tracker::Save`, `Tracker::Load`, `Tracker::Prepare`
 * Constants: `PLAYER_FLIGHT_SPEED`
 
-## world/taxihandlers.d
+## world/character/taxihandlers.d
 
 * Projects: CMaNGOS
 * Files: `TaxiHandler.cpp`, `Player.cpp`
 * Functions: `Player::ActivateTaxiPathTo`, `Player::LoadFromDB` (the saved flight), `Player::TaxiFlightResume`, `Player::Mount` and `Player::Unmount` (the pet set aside for the flight)
 * Constants: `SMSG_MONSTER_MOVE`
 
-## world/teleport.d
+## world/character/teleport.d
 
 * Projects: ArcEmu, CMaNGOS
 * Files: `MiscHandler.cpp`, `MovementHandler.cpp`
@@ -1739,7 +1739,7 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
 * Functions: `Player::SendFineWeather`, `Weather::GetSound`, `Weather::NormalizeGrade`, `Weather::ReGenerate`
 * Constants: `SMSG_WEATHER`
 
-## world/whisper.d
+## world/session/whisper.d
 
 * Functions: `WorldSession::HandleMessagechatOpcode`
 

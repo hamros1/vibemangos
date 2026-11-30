@@ -17,9 +17,9 @@ import dmangos.world.gm.commands : ChatColor, colored, Rest;
 import dmangos.world.creatures.creature : Creature;
 import dmangos.world.gm.admin : msecsSince, numberAtStart;
 import dmangos.world.gm.targets : GmRemoteOp;
-import dmangos.world.inventory : ItemState;
-import dmangos.world.opcodes : ChatType, Language, Opcode;
-import dmangos.world.player : DeathState;
+import dmangos.world.character.inventory : ItemState;
+import dmangos.world.session.opcodes : ChatType, Language, Opcode;
+import dmangos.world.character.player : DeathState;
 import dmangos.protocol.chat : chatPacket, monsterChatPacket;
 import dmangos.world.spells.spellcast : SpellTargets, TargetFlags;
 import dmangos.world.spells : SpellInfo;
@@ -985,9 +985,9 @@ unittest
     import dmangos.world.creatures.creature : Creature;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
-    import dmangos.world.opcodes;
-    import dmangos.world.packets : ClientGuid;
-    import dmangos.world.player : DeathState, Player;
+    import dmangos.world.session.opcodes;
+    import dmangos.world.session.packets : ClientGuid;
+    import dmangos.world.character.player : DeathState, Player;
     import dmangos.world.spells.spellhandlers : testSpell;
     import dmangos.world.spells.spellids : DamageClass;
     import dmangos.world.testclient;
@@ -1101,8 +1101,8 @@ unittest
     import dmangos.world.creatures.motion : PointMovement;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
-    import dmangos.world.opcodes;
-    import dmangos.world.packets : ClientGuid;
+    import dmangos.world.session.opcodes;
+    import dmangos.world.session.packets : ClientGuid;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
 
@@ -1167,8 +1167,8 @@ unittest
     import dmangos.world.creatures.creature : Creature;
     import dmangos.world.objects.gameobject : GameObjectTemplate, GameObjectType;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.opcodes;
-    import dmangos.world.packets : ClientGuid;
+    import dmangos.world.session.opcodes;
+    import dmangos.world.session.packets : ClientGuid;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
 
@@ -1270,9 +1270,9 @@ unittest
     import dmangos.auth.accounts : AccountLevel;
     import dmangos.world.creatures.creatureai : ReactState;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.opcodes : Opcode;
+    import dmangos.world.session.opcodes : Opcode;
     import dmangos.world.objects : HighGuid, makeGuid;
-    import dmangos.world.packets : ClientGuid;
+    import dmangos.world.session.packets : ClientGuid;
     import dmangos.world.testclient;
     import dmangos.world.testdata : creatureInnkeeper, innkeeperSpawn;
     import dmangos.world.objects.updatefields;

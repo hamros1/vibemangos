@@ -57,7 +57,7 @@ enum TrainerSpellState : ubyte
 mixin template NpcHandlers()
 {
     import dmangos.world.instances.bgqueue : BattlegroundType;
-    import dmangos.world.player : DeathState;
+    import dmangos.world.character.player : DeathState;
     import std.algorithm.comparison : max;
     import std.algorithm.searching : any, canFind;
     import std.math : floor, sqrt;
@@ -67,10 +67,10 @@ mixin template NpcHandlers()
     import dmangos.world.defines : PlayerClass, SkillCategory;
     import dmangos.world.creatures.npcdata;
     import dmangos.world.creatures.npchandlers : NpcFlag, TrainerSpellState, TrainerType;
-    import dmangos.world.opcodes;
-    import dmangos.world.packets;
-    import dmangos.world.player : HomeBind;
-    import dmangos.world.playercreate : CharacterBuilder, KnownAbilities, LearnEvent, NewSkill;
+    import dmangos.world.session.opcodes;
+    import dmangos.world.session.packets;
+    import dmangos.world.character.player : HomeBind;
+    import dmangos.world.character.playercreate : CharacterBuilder, KnownAbilities, LearnEvent, NewSkill;
     import dmangos.world.spells : SpellEffect;
     import dmangos.world.objects.updatefields;
     import dmangos.world.data.worlddata : ItemTemplate;
@@ -999,8 +999,8 @@ version (unittest)
     import dmangos.serialization : deserialize;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
-    import dmangos.world.opcodes;
-    import dmangos.world.packets;
+    import dmangos.world.session.opcodes;
+    import dmangos.world.session.packets;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
     import dmangos.world.objects.updatefields;

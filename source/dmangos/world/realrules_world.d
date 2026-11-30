@@ -10,7 +10,7 @@ version (unittest):
 
 import core.time : minutes;
 import dmangos.world.creatures.creature : Creature;
-import dmangos.world.opcodes : Opcode;
+import dmangos.world.session.opcodes : Opcode;
 import dmangos.world.realspelltests : haveRealData, RealWorld;
 import dmangos.world.objects.updatefields;
 
@@ -20,7 +20,7 @@ enum ubyte classWarriorId = 1;
 /// between them (half at its green 45).
 unittest
 {
-    import dmangos.world.enchanting : craftSkillChance;
+    import dmangos.world.character.enchanting : craftSkillChance;
 
     if (!haveRealData())
         return;
@@ -220,7 +220,7 @@ unittest
     if (!haveRealData())
         return;
     import std.math : cos, sin;
-    import dmangos.world.packets : ClientTeleportAck;
+    import dmangos.world.session.packets : ClientTeleportAck;
     import dmangos.world.spells.spellcast : SpellTargets, TargetFlags;
 
     enum uint lookout = 7307, stealth = 1784;

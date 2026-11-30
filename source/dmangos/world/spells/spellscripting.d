@@ -22,7 +22,7 @@ CreatureHost creatureHost(Map world, EntityRef who)
 ActionResult playVisual(Map world, EntityRef who, uint kit)
 {
     import dmangos.bytes : ByteWriter;
-    import dmangos.world.opcodes : Opcode;
+    import dmangos.world.session.opcodes : Opcode;
     import dmangos.world.combat.unit : UnitKind;
 
     if (world is null)
@@ -140,7 +140,7 @@ ubyte playerByte(Map world, EntityRef who, uint index, ubyte otherwise)
 ActionResult playSound(Map world, EntityRef player, uint sound)
 {
     import dmangos.bytes : ByteWriter;
-    import dmangos.world.opcodes : Opcode;
+    import dmangos.world.session.opcodes : Opcode;
     import dmangos.world.combat.unit : UnitKind;
 
     if (world is null)

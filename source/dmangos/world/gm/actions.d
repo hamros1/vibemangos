@@ -14,9 +14,9 @@ mixin template GmActions()
     import dmangos.world.social.group : GroupUpdate;
     import dmangos.world.map : packetBody;
     import dmangos.world.objects.movement : MovementInfo, MoveType;
-    import dmangos.world.opcodes;
-    import dmangos.world.packets;
-    import dmangos.world.playercreate : NewSkill, NewSpell;
+    import dmangos.world.session.opcodes;
+    import dmangos.world.session.packets;
+    import dmangos.world.character.playercreate : NewSkill, NewSpell;
     import dmangos.protocol.chat : chatPacket;
     import dmangos.world.objects.updatefields;
 
@@ -139,7 +139,7 @@ private:
     package(dmangos.world) uint giveItem(uint entry, uint count, bool received = false, bool created = true, bool showInChat = true,
         ulong creator = 0)
     {
-        import dmangos.world.inventory : InventoryResult, ItemPosCount;
+        import dmangos.world.character.inventory : InventoryResult, ItemPosCount;
         import dmangos.world.defines : nullBag, nullSlot;
 
         ItemPosCount[] dest;

@@ -13,9 +13,9 @@ import dmangos.world.map;
 import dmangos.world.creatures.motion : MotionWorld;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.objects : makeGuid, HighGuid, UpdateData, UpdateValues;
-import dmangos.world.opcodes : Opcode;
-import dmangos.world.player : CharacterData, Player;
-import dmangos.world.playercreate : CharacterBuilder, CreationSettings, KnownAbilities;
+import dmangos.world.session.opcodes : Opcode;
+import dmangos.world.character.player : CharacterData, Player;
+import dmangos.world.character.playercreate : CharacterBuilder, CreationSettings, KnownAbilities;
 import dmangos.world.testdata;
 import dmangos.world.objects.updatefields : TypeId;
 

@@ -6,7 +6,7 @@ module dmangos.protocol.social;
 import dmangos.serialization;
 import dmangos.bytes : ByteWriter;
 import dmangos.protocol.packet : Packet;
-import dmangos.world.opcodes : Opcode;
+import dmangos.world.session.opcodes : Opcode;
 import dmangos.world.social : FriendInfo, FriendsResult, FriendStatus;
 
 /// `SMSG_FRIEND_STATUS`: `result` about `guid` (with its state when it is online).

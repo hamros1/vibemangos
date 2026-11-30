@@ -18,8 +18,8 @@ import std.format : format;
 import dmangos.world.gm.commands;
 import dmangos.world.creatures.creature : Creature;
 import dmangos.world.creatures.npchandlers : NpcFlag;
-import dmangos.world.opcodes : Opcode;
-import dmangos.world.quests : Quest, QuestState, maxQuestLogSize, questXp;
+import dmangos.world.session.opcodes : Opcode;
+import dmangos.world.character.quests : Quest, QuestState, maxQuestLogSize, questXp;
 import dmangos.world.objects.updatefields : PLAYER_QUEST_LOG_1_1, UNIT_FIELD_TARGET, UNIT_NPC_FLAGS;
 
 
@@ -546,10 +546,10 @@ unittest
     import dmangos.auth.accounts : AccountLevel;
     import dmangos.world.social.chatstyle : ChatColor, colored;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.opcodes;
-    import dmangos.world.packets : ClientGuid;
-    import dmangos.world.player : Player;
-    import dmangos.world.quests : Quest, QuestState;
+    import dmangos.world.session.opcodes;
+    import dmangos.world.session.packets : ClientGuid;
+    import dmangos.world.character.player : Player;
+    import dmangos.world.character.quests : Quest, QuestState;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
     import dmangos.world.objects.updatefields;

@@ -8,7 +8,7 @@ import dmangos.world.instances.bgqueue : BattlegroundQueue;
 import dmangos.world.context : WorldContext;
 import dmangos.world.social.group : GroupDirectory, Groups, memberStatus;
 import dmangos.world.online : OnlinePlayer;
-import dmangos.world.opcodes : Opcode;
+import dmangos.world.session.opcodes : Opcode;
 
 enum uint battlegroupInstance = 0x8000_0000;
 
@@ -126,8 +126,8 @@ unittest
     import dmangos.world.instances.battleground : winnerAlliance;
     import dmangos.world.data.clientdata : emotesFormat, emotesTextDataFormat, emotesTextFormat;
     import dmangos.world.social.group : GroupUpdate, MemberStatus;
-    import dmangos.world.opcodes : ChatType, Language;
-    import dmangos.world.packets : ClientTextEmote;
+    import dmangos.world.session.opcodes : ChatType, Language;
+    import dmangos.world.session.packets : ClientTextEmote;
     import dmangos.world.combat.pvp : pvpFlagMs;
     import dmangos.world.testclient;
     import dmangos.world.testdata : mapEasternKingdoms, mapWarsongGulch, testClientData, testWorldData;

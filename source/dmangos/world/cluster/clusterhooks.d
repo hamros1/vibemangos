@@ -9,7 +9,7 @@ module dmangos.world.cluster.clusterhooks;
 import dmangos.cluster.protocol;
 import dmangos.cluster.regions : Region;
 import dmangos.world.objects.movement : Position;
-import dmangos.world.whisper : WhisperFrom;
+import dmangos.world.session.whisper : WhisperFrom;
 
 /// See the module documentation.
 final class ClusterHooks

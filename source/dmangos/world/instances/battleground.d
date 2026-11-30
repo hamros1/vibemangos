@@ -20,15 +20,15 @@ import dmangos.bytes : ByteReader, ByteWriter;
 import dmangos.protocol.chat : chatPacket;
 import dmangos.protocol.packet : Packet;
 import dmangos.world.instances.bgqueue;
-import dmangos.world.characterdb : NameInfo;
+import dmangos.world.character.characterdb : NameInfo;
 import dmangos.world.data.database : BattlegroundReward, PvpStatsBattleground, PvpStatsPlayer;
 import dmangos.world.context : WorldContext;
 import dmangos.world.objects.gameobject : GameObject;
 import dmangos.world.map : Map, MapObject;
 import dmangos.world.online : OnlinePlayer;
-import dmangos.world.opcodes : ChatType, Language, Opcode;
-import dmangos.world.packets : ServerNameQueryResponse;
-import dmangos.world.player : Player;
+import dmangos.world.session.opcodes : ChatType, Language, Opcode;
+import dmangos.world.session.packets : ServerNameQueryResponse;
+import dmangos.world.character.player : Player;
 
 /// Deserter: no queueing for 15 minutes.
 enum uint spellDeserter = 26013;
@@ -853,7 +853,7 @@ final class Battleground
      */
     void playerKilled(ulong victim, ulong killer)
     {
-        import dmangos.world.experience : groupXpDistance;
+        import dmangos.world.character.experience : groupXpDistance;
 
         if (status != BattlegroundStatus.inProgress)
             return;
@@ -1088,7 +1088,7 @@ final class Battleground
     /// Whether member `guid` is here and alive (and so may use the battleground's objects).
     bool memberAlive(ulong guid)
     {
-        import dmangos.world.player : DeathState;
+        import dmangos.world.character.player : DeathState;
 
         auto who = onlinePlayerOf(guid);
         return who !is null && who.character.deathState == DeathState.alive;
@@ -1668,7 +1668,7 @@ private:
 /// The real power-up spells trigger on movement and the Arathi station's cooldown survives a crash.
 unittest
 {
-    import dmangos.world.packets : ClientTeleportAck;
+    import dmangos.world.session.packets : ClientTeleportAck;
     import dmangos.world.realspelltests : haveRealData, RealWorld;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
@@ -2209,7 +2209,7 @@ mixin template BattlegroundHandlers()
     import dmangos.world.instances.bgqueue;
     import dmangos.world.data.database : BattlegroundData, BattlegroundReward;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.opcodes;
+    import dmangos.world.session.opcodes;
     import dmangos.world.objects.updatefields;
 
     /// `BGData`: the copy the player is in, and where it came from.
@@ -2551,7 +2551,7 @@ mixin template BattlegroundHandlers()
      */
     package(dmangos.world) void payBattlegroundEventReward(const ref imported!"dmangos.world.data.database".BattlegroundEventReward event)
     {
-        import dmangos.world.quests : QuestStatus;
+        import dmangos.world.character.quests : QuestStatus;
 
         const ulong[4] key = [event.reward.realm, event.reward.match, event.event, event.reward.player];
         if (key !in creditedBattlegroundEvents)
@@ -2577,15 +2577,15 @@ mixin template BattlegroundHandlers()
     }
 
     /// The payment of `reward`, with `quests` written alongside; `commit` writes it with its receipt. Whether it paid.
-    private bool payBattleground(const ref BattlegroundReward reward, imported!"dmangos.world.quests".QuestStatus[] quests,
+    private bool payBattleground(const ref BattlegroundReward reward, imported!"dmangos.world.character.quests".QuestStatus[] quests,
         scope bool delegate(ref const imported!"dmangos.world.data.database".BattlegroundPayment) commit)
     {
         import std.algorithm.comparison : max;
         import dmangos.mysql : TransactionLost;
         import dmangos.world.data.database : BattlegroundPayment, MailRecord;
         import dmangos.world.defines : nullBag, nullSlot, inventorySlotBag0;
-        import dmangos.world.inventory : Inventory, Item, ItemChange, ItemPosCount, ItemState, itemDynFlagBound;
-        import dmangos.world.reputation : Reputation;
+        import dmangos.world.character.inventory : Inventory, Item, ItemChange, ItemPosCount, ItemState, itemDynFlagBound;
+        import dmangos.world.character.reputation : Reputation;
         import dmangos.world.spells.spellids : SpellEffect;
 
         BattlegroundPayment payment;
@@ -3104,7 +3104,7 @@ unittest
 {
     import dmangos.auth.accounts : AccountLevel;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.packets : ClientPlayerLogin;
+    import dmangos.world.session.packets : ClientPlayerLogin;
     import dmangos.world.testclient;
     import dmangos.world.testdata : mapEasternKingdoms, mapWarsongGulch;
 
@@ -3255,9 +3255,9 @@ unittest
     {
         import std.algorithm.searching : canFind;
         import dmangos.world.character : Character;
-        import dmangos.world.corpse : Corpse, CorpseType, corpseDynLootable;
+        import dmangos.world.character.corpse : Corpse, CorpseType, corpseDynLootable;
         import dmangos.world.defines : UnitFlags;
-        import dmangos.world.player : DeathState;
+        import dmangos.world.character.player : DeathState;
         import dmangos.world.objects.updatefields : CORPSE_FIELD_DYNAMIC_FLAGS, UNIT_FIELD_FLAGS, UNIT_FIELD_HEALTH;
 
         auto dead = context.onlinePlayer(8), looter = context.onlinePlayer(7);
@@ -3347,7 +3347,7 @@ unittest
     import dmangos.world.grid : cellKeyAt;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
-    import dmangos.world.player : DeathState;
+    import dmangos.world.character.player : DeathState;
     import dmangos.world.testclient;
     import dmangos.world.testdata : creatureInnkeeper, mapWarsongGulch;
 
@@ -3389,7 +3389,7 @@ unittest
     assert(me.deathState == DeathState.alive && copy.awaitingResurrection.length == 0, "the pulse brought it back");
 
     // A graveyard the battleground closes is not chosen; one it gives a team is.
-    import dmangos.world.death : closestGraveyard, teamAlliance, teamInvalid;
+    import dmangos.world.character.death : closestGraveyard, teamAlliance, teamInvalid;
     import dmangos.world.data.worlddata : GraveyardLink, graveyardLinkKey;
     import dmangos.dbc : buildDbc;
     import dmangos.world.data.clientdata : worldSafeLocsFormat;
@@ -3538,7 +3538,7 @@ unittest
 {
     import core.time : seconds;
     import dmangos.cluster.ownership : IdPool;
-    import dmangos.world.characterdb : DeleteOptions;
+    import dmangos.world.character.characterdb : DeleteOptions;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.spells : SpellEffect, SpellInfo;
     import dmangos.world.testclient;

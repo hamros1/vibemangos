@@ -20,21 +20,21 @@ import dmangos.world.creatures.eventai : EventAiData;
 import dmangos.world.creatures.pet : PetData;
 import dmangos.world.creatures.dbscripts : DbScriptData;
 import dmangos.world.data.worldstateexpression : WorldStateExpressions;
-import dmangos.world.reputation : Spillover;
+import dmangos.world.character.reputation : Spillover;
 import dmangos.world.creatures.creature : CreatureAddon, CreatureClassStats, CreatureSpawn, CreatureTemplate, classStatsKey,
     creatureTemplateQuery, parseAddonAuras;
 import dmangos.world.objects.gameobject : GameObjectSpawn, GameObjectTemplate, GameObjectType;
 import dmangos.world.instances.bgqueue : BattlegroundTemplate, BattlegroundType;
-import dmangos.world.enchantments : EnchantmentEffect, EnchantmentType, RandomEnchantment;
+import dmangos.world.character.enchantments : EnchantmentEffect, EnchantmentType, RandomEnchantment;
 import dmangos.world.events.gameevents : GameEvent, ScheduleType;
 import dmangos.world.creatures.creaturelinking : CreatureLinks, Formation;
 import dmangos.world.grid : cellKeyAt;
 import dmangos.world.creatures.motion : MotionType, WaypointNode, WaypointStore;
-import dmangos.world.loot : lootColumns, lootRow, LootStore, LootStores;
+import dmangos.world.character.loot : lootColumns, lootRow, LootStore, LootStores;
 import dmangos.world.creatures.npcdata : BroadcastText, NpcData;
 import dmangos.script.api : Location, Waypoint;
 import dmangos.world.objects : HighGuid, makeGuid, temporaryCounterStart;
-import dmangos.world.quests : QuestData, QuestPhaseState, QuestSpawnPhase;
+import dmangos.world.character.quests : QuestData, QuestPhaseState, QuestSpawnPhase;
 import dmangos.world.spells : SpellData;
 
 /// The `item_template` fields the character screen and character creation use.
@@ -2155,7 +2155,7 @@ unittest
 // Every loot store exists from the start (the loader fills them; a missing one would crash it).
 unittest
 {
-    import dmangos.world.loot : LootStore;
+    import dmangos.world.character.loot : LootStore;
 
     auto data = new WorldData;
     static foreach (member; __traits(allMembers, typeof(data.loot)))

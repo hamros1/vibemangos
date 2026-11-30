@@ -84,7 +84,7 @@ unittest
     import dmangos.script.state : loadScript;
     import dmangos.scripts.blackwinglair : BlackwingLair, BwlEncounter, SuppressionDevice;
     import dmangos.world.objects : HighGuid, makeGuid;
-    import dmangos.world.opcodes : Opcode;
+    import dmangos.world.session.opcodes : Opcode;
     import dmangos.world.spells.spellcast : SpellCastResult, TargetFlags;
     import dmangos.world.testclient : bodyOf;
 
@@ -1993,7 +1993,7 @@ unittest
 
     enum uint questGiver = 2; // UNIT_NPC_FLAG_QUESTGIVER
     import dmangos.script.api : QuestProgress;
-    import dmangos.world.quests : QuestState;
+    import dmangos.world.character.quests : QuestState;
 
     enum uint ysida = 16031, baron = 10440, gate = 175357, cage = 181071, plea = 8945;
     auto d = Dungeon.enter(329, 60, cluster: true);
@@ -2180,10 +2180,10 @@ unittest
     if (!haveRealData())
         return;
     import dmangos.world.social.group : LootMethod;
-    import dmangos.world.loot : RollVote;
-    import dmangos.world.loothandlers : ClientLootRoll, ClientLootSlot;
-    import dmangos.world.opcodes : Opcode;
-    import dmangos.world.packets : ClientGroupName, ClientGuid;
+    import dmangos.world.character.loot : RollVote;
+    import dmangos.world.character.loothandlers : ClientLootRoll, ClientLootSlot;
+    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.world.session.packets : ClientGroupName, ClientGuid;
 
     enum uint gerstahn = 9018, prisonKey = 11140;
     foreach (groupLoot; [false, true])
@@ -2281,8 +2281,8 @@ unittest
         return;
     import dmangos.scripts.blackrockdepths : BlackrockDepths, Fight;
     import dmangos.bytes : ByteWriter;
-    import dmangos.world.loothandlers : ClientLootSlot;
-    import dmangos.world.opcodes : Opcode;
+    import dmangos.world.character.loothandlers : ClientLootSlot;
+    import dmangos.world.session.opcodes : Opcode;
     import dmangos.world.spells.spellcast : TargetFlags;
 
     enum uint doomrel = 9039, tombEnter = 170576, tombExit = 170577, reward = 169243, opening = 3365;
@@ -2652,9 +2652,9 @@ unittest
 {
     if (!haveRealData())
         return;
-    import dmangos.world.loothandlers : ClientLootSlot;
-    import dmangos.world.opcodes : Opcode;
-    import dmangos.world.packets : ClientGuid;
+    import dmangos.world.character.loothandlers : ClientLootSlot;
+    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.world.session.packets : ClientGuid;
 
     enum uint beastEntry = 10430;
     auto d = Dungeon.enter(229, 60);
@@ -2927,10 +2927,10 @@ unittest
     if (!haveRealData())
         return;
     import dmangos.bytes : ByteWriter;
-    import dmangos.world.loothandlers : ClientLootSlot;
+    import dmangos.world.character.loothandlers : ClientLootSlot;
     import dmangos.world.creatures.motion : WaypointMovement;
-    import dmangos.world.opcodes : Opcode;
-    import dmangos.world.packets : ClientGuid;
+    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.world.session.packets : ClientGuid;
     import dmangos.world.spells.spellcast : SpellCastResult, TargetFlags;
     import dmangos.world.testclient : bodyOf;
 

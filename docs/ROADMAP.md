@@ -23,23 +23,23 @@ describes how players use the systems available today.
 |---|---|---|
 | Login server | Complete: SRP6, reconnect, realm list, bans, throttling, account CLI | `auth/` |
 | Client data extraction | DBC files, terrain as `.map` files, buildings and doodads as vmaps, movement maps (Recast) | `extractor/`, `mpq/`, `mapfile.d`, `vmap/` |
-| Terrain | Ground heights, areas and liquids from the `.map` files and the vmaps (floors, bridges, roofs, the areas of buildings, indoors, line of sight); the server decides zones and areas, explored areas give experience | `world/terrain.d`, `vmap/`, `world/exploration.d` |
-| World handshake | Complete: session key proof, header encryption, addons, ping | `world/session.d` |
-| Character list, creation, deletion | Complete, incl. the creation checks, starting items and spells, and guild, group, auction and mail cleanup on delete | `world/charscreen.d`, `playercreate.d`, `characterdb.d` |
-| Entering the world | Character, inventory, skills, spellbook, action bars, stats with gear; the full login packet sequence | `world/charscreen.d`, `player.d`, `stats.d` |
-| In the world | Movement saved, name, item, time and played-time queries, stand state, target selection, action buttons, tutorials, logout | `world/inworld.d` |
-| Other players | A shared map per map id: players see each other within 100 yards (created, out of range, destroyed), movement and field changes are relayed, say/yell/emote/text emotes reach those in range, whispers reach anyone online, names of online players | `world/map.d`, `world/inworld.d`, `world/context.d` |
-| Teleports | Near and far teleports with the client's acknowledgements, area trigger teleports with their entry checks (level, raid, items, quests), `worldport` | `world/teleport.d` |
+| Terrain | Ground heights, areas and liquids from the `.map` files and the vmaps (floors, bridges, roofs, the areas of buildings, indoors, line of sight); the server decides zones and areas, explored areas give experience | `world/terrain.d`, `vmap/`, `world/character/exploration.d` |
+| World handshake | Complete: session key proof, header encryption, addons, ping | `world/session/package.d` |
+| Character list, creation, deletion | Complete, incl. the creation checks, starting items and spells, and guild, group, auction and mail cleanup on delete | `world/session/charscreen.d`, `playercreate.d`, `characterdb.d` |
+| Entering the world | Character, inventory, skills, spellbook, action bars, stats with gear; the full login packet sequence | `world/session/charscreen.d`, `player.d`, `stats.d` |
+| In the world | Movement saved, name, item, time and played-time queries, stand state, target selection, action buttons, tutorials, logout | `world/session/inworld.d` |
+| Other players | A shared map per map id: players see each other within 100 yards (created, out of range, destroyed), movement and field changes are relayed, say/yell/emote/text emotes reach those in range, whispers reach anyone online, names of online players | `world/map.d`, `world/session/inworld.d`, `world/context.d` |
+| Teleports | Near and far teleports with the client's acknowledgements, area trigger teleports with their entry checks (level, raid, items, quests), `worldport` | `world/character/teleport.d` |
 | Groups | Parties and raids, saved and reloaded; invitations, leaders, assistants, sub-groups, kicks, loot settings, icons, ready checks, rolls, pings, member stats, group chat, real health for members; meeting stones (the looking-for-group queue, on the coordinator) | `world/social/group.d`, `world/social/grouphandlers.d`, `world/social/meetingstone.d` |
-| Chat | Channels (built-in ones following the zone, custom ones with moderation), AFK/DND with replies and chat tags, raid warnings | `world/social/channel.d`, `world/social/channelhandlers.d`, `world/inworld.d` |
+| Chat | Channels (built-in ones following the zone, custom ones with moderation), AFK/DND with replies and chat tags, raid warnings | `world/social/channel.d`, `world/social/channelhandlers.d`, `world/session/inworld.d` |
 | GM system | Named staff roles, command-specific grants, role management, command discovery, and tools for moderation, testing, route editing and trainer lessons. [Command reference](COMMANDS.md) | `world/gm/commandtable.d`, `world/gm/commands.d`, `world/gm*.d` |
 | Update loop | A 50 ms tick: 20-second logout, regeneration, rested XP in inns and capitals (and offline), periodic saves, timed shutdowns | `net/server.d`, `context.d`, `inworld.d`, `timer.d` |
 | Creatures and game objects | Every spawn (with pools, spawn groups and game events), loaded per grid cell when players come near, with levels, health, models, equipment, mounts, emotes and their addons' auras (put on them as auras, not cast); creature and game object queries; `.npc info` | `creature.d`, `gameobject.d`, `map.d`, `worlddata.d` |
 | Creature movement | Wandering (`spawndist`) and waypoint paths (`creature_movement`, `creature_movement_template`; round, or back and forth) with waits and facings; `SMSG_MONSTER_MOVE`; walks in create blocks; moving creatures change cell and come into and out of sight | `spline.d`, `motion.d`, `map.d` |
 | NPC services | Gossip menus with their texts, conditions, map flags and scripts (`gossip_menu.script_id`, options' `action_script_id`; `box_money` is TBC's and unused, as in CMaNGOS classic); trainers (lists with each spell's state, lessons that teach spells, ranks and profession skills); innkeepers (binding the hearthstone); bankers (opening the bank); vendors' lists | `npchandlers.d`, `npcdata.d`, `conditions.d` |
 | Inventory and trade | The inventory rules, shared by creation and the world: moving, swapping, splitting, equipping (two-handers, dual wield, quivers, unique items), bags, the bank and its bag slots, the keyring, destroying, ammo; buying (with vendors' limited stock), selling, buyback and repairs; every change saved at once with the money; reputation-gated items, item use checks, bind on use, charges, the equip cooldown, timed items, wear on hit, ammo damage and quiver haste | `inventory.d`, `itemhandlers.d`, `itemuse.d` |
-| Movement checks | Speed checked against server-authorized run and swim speeds, including mounts and auras. Acknowledged pulls and knockbacks have a short directional allowance. Taxi routes are server-driven | `world/inworld.d` |
-| Movement orders and environment | Speeds (auras, mounts, snares), roots, knockbacks, water walk, slow fall and hover ordered and shown to others on the client's acknowledgement; breath, fatigue, drowning, lava, falling damage; riding's rules (no casting but `ALLOW_WHILE_MOUNTED` spells, no melee, dismounted by game objects and mountless dungeons, the pet's bar greyed out) | `world/moveorders.d`, `world/environment.d`, `world/mounting.d` |
+| Movement checks | Speed checked against server-authorized run and swim speeds, including mounts and auras. Acknowledged pulls and knockbacks have a short directional allowance. Taxi routes are server-driven | `world/session/inworld.d` |
+| Movement orders and environment | Speeds (auras, mounts, snares), roots, knockbacks, water walk, slow fall and hover ordered and shown to others on the client's acknowledgement; breath, fatigue, drowning, lava, falling damage; riding's rules (no casting but `ALLOW_WHILE_MOUNTED` spells, no melee, dismounted by game objects and mountless dungeons, the pet's bar greyed out) | `world/character/moveorders.d`, `world/character/environment.d`, `world/character/mounting.d` |
 
 ### Known gaps in what exists
 
@@ -156,7 +156,7 @@ and an update loop.
 
 ### 1. Other players: done
 
-Players see each other (`world/map.d`), teleport between maps (`world/teleport.d`), group up
+Players see each other (`world/map.d`), teleport between maps (`world/character/teleport.d`), group up
 (`world/social/group.d`), talk in channels (`world/social/channel.d`) and are checked for speed. See
 ARCHITECTURE.md's sections on maps, teleports, groups, channels and commands, and the gaps
 listed above. Ships and zeppelins: done (`transports.d`).

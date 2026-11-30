@@ -7,7 +7,7 @@ module dmangos.protocol.taxi;
 import dmangos.serialization;
 import dmangos.bytes : ByteWriter;
 import dmangos.protocol.packet : Packet;
-import dmangos.world.opcodes : Opcode;
+import dmangos.world.session.opcodes : Opcode;
 
 /// `SMSG_TAXINODE_STATUS`: whether the player knows flight master `npc`'s node.
 Packet taxiNodeStatus(ulong npc, bool known)

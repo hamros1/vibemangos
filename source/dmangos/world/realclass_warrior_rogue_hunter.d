@@ -15,7 +15,7 @@ import dmangos.world.spells.auras : Aura, makeAura;
 import dmangos.world.combat : AttackType, MeleeDamage, MeleeHitOutcome;
 import dmangos.world.creatures.creature : Creature;
 import dmangos.world.defines : PlayerClass, Power;
-import dmangos.world.opcodes : Opcode;
+import dmangos.world.session.opcodes : Opcode;
 import dmangos.world.realspelltests : haveRealData, RealWorld;
 import dmangos.world.spells.spellcast : SpellCastResult;
 import dmangos.world.spells.spellmods : applySpellMod, SpellModOp;
@@ -106,7 +106,7 @@ private void drop(ref TestClient who, uint id)
 private void equip(ref TestClient who, uint entry)
 {
     import dmangos.world.defines : inventorySlotBag0;
-    import dmangos.world.packets : ClientItemPos;
+    import dmangos.world.session.packets : ClientItemPos;
 
     auto me = who.session.inWorld;
     // Its weapon skills at a level 60's best (a new character's are 1: glancing blows, few crits; a rogue knows no sword).
@@ -118,7 +118,7 @@ private void equip(ref TestClient who, uint entry)
         if (const item = me.player.inventory[inventorySlotBag0, s])
             if (item.entry == entry)
             {
-                import dmangos.world.packets : ClientSwapInvItem;
+                import dmangos.world.session.packets : ClientSwapInvItem;
 
                 // A melee weapon in the main hand (a rogue's starting dagger out of it, not into the off hand).
                 const type = item.proto.inventoryType;

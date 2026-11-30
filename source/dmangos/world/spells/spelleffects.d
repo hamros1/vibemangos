@@ -27,7 +27,7 @@ struct SpellCast
     bool triggered;
     bool active;
     ubyte persistentDone; /// effects done once a cast, not once a target (a persistent area, a summon)
-    ulong castItemGuid;   /// ... that very item, whose charges it takes (`dmangos.world.itemuse`)
+    ulong castItemGuid;   /// ... that very item, whose charges it takes (`dmangos.world.character.itemuse`)
     int castTime;         /// its whole cast time (pushback adds back at most up to it); last: built by position
     imported!"dmangos.world.spells.classspells".CustomValues custom; /// its own effect amounts (`castCustom`)
     /// Each target's aura effects (bits): each target's aura has only those at it (CMaNGOS's holder per
@@ -737,7 +737,7 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
         if (c.once(i))
             p.rituals.summonPlayerEffect(c.targets.unit ? c.targets.unit : target);
         break;
-    case SpellEffect.durabilityDamage, SpellEffect.durabilityDamagePct: // a player's gear worn (`dmangos.world.durability`)
+    case SpellEffect.durabilityDamage, SpellEffect.durabilityDamagePct: // a player's gear worn (`dmangos.world.character.durability`)
     {
         auto other = target == caster.guid ? caster.unit : map.unit(target);
         if (other.kind == UnitKind.player)

@@ -17,7 +17,7 @@ module dmangos.world.objects.gameobjecthandlers;
 import dmangos.world.spells.spellids;
 import dmangos.world.context : WorldContext;
 import dmangos.world.objects.gameobject : GameObject;
-import dmangos.world.loot : Loot, Looter;
+import dmangos.world.character.loot : Loot, Looter;
 import dmangos.world.map : Map;
 
 /// Bind the chest's loot to the map that owns it, including when it changed owners.
@@ -33,7 +33,7 @@ package(dmangos.world) void bindChestLoot(WorldContext context, Map map, GameObj
     loot.clock = () => context.unixTime;
     if (context.objectRespawns.canCheckpointChest(chest))
     {
-        loot.storeReward = (Looter looter, imported!"dmangos.world.loot".LootItem item, bool sendError) {
+        loot.storeReward = (Looter looter, imported!"dmangos.world.character.loot".LootItem item, bool sendError) {
             auto player = cast(Character) looter;
             return player.storeLootItem(item.itemId, item.count, item.randomPropertyId, sendError,
                 () => context.objectRespawns.checkpointReward(map, chest, item, looter.looterGuid));
@@ -93,11 +93,11 @@ mixin template GameObjectHandlers()
     import dmangos.log : info;
     import dmangos.world.data.clientdata : LockEntry;
     import dmangos.world.objects.gameobject : GameObject, GameObjectType, goFlagLocked, goStateReady, GoLootState;
-    import dmangos.world.loot : Loot, LootItem, Looter, questItems;
-    import dmangos.world.opcodes;
-    import dmangos.world.packets : ClientGuid;
-    import dmangos.world.player : DeathState;
-    import dmangos.world.quests : QuestState;
+    import dmangos.world.character.loot : Loot, LootItem, Looter, questItems;
+    import dmangos.world.session.opcodes;
+    import dmangos.world.session.packets : ClientGuid;
+    import dmangos.world.character.player : DeathState;
+    import dmangos.world.character.quests : QuestState;
     import dmangos.world.spells.spellcast : SpellCastResult, SpellTargets, TargetFlags;
     import dmangos.world.spells : SpellInfo;
     import dmangos.world.objects.updatefields;
@@ -148,7 +148,7 @@ mixin template GameObjectHandlers()
         if (go is null)
         {
             // Another node's object (its replica here): used there.
-            import dmangos.world.inworld : ArrivalAction;
+            import dmangos.world.session.inworld : ArrivalAction;
 
             ArrivalAction action;
             action.useObject = request.guid;
@@ -162,7 +162,7 @@ mixin template GameObjectHandlers()
         const flags = go.values.get!GAMEOBJECT_FLAGS;
         if (go.type == GameObjectType.generic || (flags & goFlagNoInteract) || (go.doorOrButton && (flags & goFlagLocked)))
             return;
-        mounting.dismountToUse(go); // by hand, off the mount unless usable mounted (`dmangos.world.mounting`)
+        mounting.dismountToUse(go); // by hand, off the mount unless usable mounted (`dmangos.world.character.mounting`)
         import dmangos.world.instances.alterac : AlteracRules;
         if (auto copy = currentBattleground())
             if (auto valley = cast(AlteracRules) copy.rules)
@@ -514,7 +514,7 @@ mixin template GameObjectHandlers()
     package(dmangos.world) void sendGameObjectGossip(GameObject go, uint menuId, const(QuestGiver)* giver)
     {
         import dmangos.world.creatures.npcdata : GossipOption;
-        import dmangos.world.packets : GossipMessageItem, ServerGossipMessage;
+        import dmangos.world.session.packets : GossipMessageItem, ServerGossipMessage;
 
         const npcs = env.worldData.npcs;
         gossipMenuId = menuId;
@@ -745,12 +745,12 @@ unittest
     import dmangos.dbc : buildDbc;
     import dmangos.world.data.clientdata : lockFormat;
     import dmangos.world.objects.gameobject;
-    import dmangos.world.loot : lootRow;
+    import dmangos.world.character.loot : lootRow;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.opcodes;
-    import dmangos.world.packets : ClientGuid;
-    import dmangos.world.player : Player;
-    import dmangos.world.quests : Quest, QuestState, QuestStatus, specialKillOrCast;
+    import dmangos.world.session.opcodes;
+    import dmangos.world.session.packets : ClientGuid;
+    import dmangos.world.character.player : Player;
+    import dmangos.world.character.quests : Quest, QuestState, QuestStatus, specialKillOrCast;
     import dmangos.world.spells.spellcast : SpellCastResult, SpellTargets, TargetFlags;
     import dmangos.protocol.spell : castResultPacket;
     import dmangos.world.spells.spellhandlers : testSpell;
@@ -986,7 +986,7 @@ unittest
     // A plaque with its own gossip: its text, an option to read on (another menu), and a vendor option it cannot serve.
     {
         import dmangos.world.creatures.npcdata : GossipMenuOption, GossipMenuText, GossipOption;
-        import dmangos.world.packets : ClientGossipSelectOption, ServerGossipMessage;
+        import dmangos.world.session.packets : ClientGossipSelectOption, ServerGossipMessage;
 
         GossipMenuOption readOn = {menuId: 9300, id: 0, text: "Read on.", optionId: GossipOption.gossip, actionMenuId: 9301};
         GossipMenuOption sell = {menuId: 9300, id: 1, text: "Sell.", optionId: GossipOption.vendor};
@@ -1023,8 +1023,8 @@ unittest
     import std.algorithm.searching : canFind;
     import dmangos.world.objects.gameobject : GameObject, GameObjectSpawn, GameObjectTemplate, GameObjectType;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.opcodes;
-    import dmangos.world.player : Player;
+    import dmangos.world.session.opcodes;
+    import dmangos.world.character.player : Player;
     import dmangos.world.spells.spellhandlers : testSpell;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
@@ -1054,7 +1054,7 @@ unittest
     assert(map.findObject(go.guid) is null && context.objectRespawns.gameObjectAwaitingRespawn(90020), "its one charge used");
 
     // Linked traps: a button standing on its trap springs it when used; a goober with none casts the trap's spell.
-    import dmangos.world.packets : ClientGuid;
+    import dmangos.world.session.packets : ClientGuid;
 
     GameObjectTemplate hidden = {entry: 9023, type: GameObjectType.trap, displayId: 1, name: "Hidden trap"};
     hidden.data[3] = sting; // no radius: only its link springs it

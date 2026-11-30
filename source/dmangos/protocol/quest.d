@@ -7,9 +7,9 @@ module dmangos.protocol.quest;
 import dmangos.serialization;
 import dmangos.bytes : ByteWriter;
 import dmangos.protocol.packet : Packet;
-import dmangos.world.opcodes : Opcode;
-import dmangos.world.packets : GossipQuestItem;
-import dmangos.world.quests : Quest, questFlagHiddenRewards, questObjectives, questRewardChoices, questRewards;
+import dmangos.world.session.opcodes : Opcode;
+import dmangos.world.session.packets : GossipQuestItem;
+import dmangos.world.character.quests : Quest, questFlagHiddenRewards, questObjectives, questRewardChoices, questRewards;
 
 /// The display id of an item, for the reward and request lists (0 if unknown).
 alias DisplayOf = uint delegate(uint item);

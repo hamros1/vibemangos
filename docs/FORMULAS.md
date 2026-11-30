@@ -82,7 +82,7 @@ once out of reach is not said, and is this server's choice.
 ## A druid's attack power
 
 **What:** a druid's melee attack power is its strength's (twice, less 20), none of its level; in Cat Form its agility's
-too (`meleeAttackPower` in world/stats.d). The forms add their passives' amounts, which grow with the level as their
+too (`meleeAttackPower` in world/character/stats.d). The forms add their passives' amounts, which grow with the level as their
 data has it (Cat Form's 40 at level 20, 2 more a level: 120 at 60), Predatory Strikes a share of the level in them (50,
 100, 150%).
 
@@ -926,7 +926,7 @@ CMaNGOS-classic does nothing with the turn-ins.
 
 ## Health and mana from spirit
 
-**What:** out of combat a player regenerates health from spirit every two-second tick (world/player.d
+**What:** out of combat a player regenerates health from spirit every two-second tick (world/character/player.d
 `healthRegenPerTick`, a second half of it); mana from spirit too, in and out of combat, but none for five seconds after
 mana is spent (`spiritManaPerSecond`, `manaSpent`).
 
@@ -1003,7 +1003,7 @@ level for warriors and paladins, 2 for rogues, hunters and shamans; ranged 1 a l
 hunters) are the 2008 WoWWiki table (revision 1317844), whose non-druid rows 2.0 did not change; a druid has none (see
 "A druid's attack power").
 
-**Rule:** all as dmangos had it (world/stats.d `meleeChances`, `meleeAttackPower`, `rangedAttackPower`,
+**Rule:** all as dmangos had it (world/character/stats.d `meleeChances`, `meleeAttackPower`, `rangedAttackPower`,
 `weaponDamage`): the level 60 figures agree. The ratios below 60 are CMaNGOS's straight line from a level 1 figure,
 with no source. One disagreement left: the same Attributes revision says "Warriors, Hunters and Rogues gain 2 ranged
 attack power for each point of agility", where dmangos (and the 2008 table) give warriors and rogues 1; Blizzard's
@@ -1012,7 +1012,7 @@ attack power for each point of agility", where dmangos (and the 2008 table) give
 
 ## Group loot
 
-**What:** who takes what from a group's kill (world/loot.d, loothandlers.d, group.d).
+**What:** who takes what from a group's kill (world/character/loot.d, loothandlers.d, group.d).
 
 **Sources: documented 1.12 play**, WoWWiki "Loot" (revision 3270605, 2006-10-19) and "Party" (revision 5183327,
 2006-11-20), read at warcraft.wiki.gg:
@@ -1159,7 +1159,7 @@ unchanged. Warsong Gulch's flag times (10 s on the ground, 23 s to respawn) have
 
 ## Smaller rules checked
 
-- **The keyring** (world/inventory.d `keyringSize`): Blizzard's announcement of patch 1.11 (quoted on WoWWiki
+- **The keyring** (world/character/inventory.d `keyringSize`): Blizzard's announcement of patch 1.11 (quoted on WoWWiki
   "Keyring", revision 3903237, 2006-11-17): "Level 1-40 = 4 slots, Level 41-50 = 8 slots, Level 51-60 = 12 slots".
   It went by level / 10, so a level 40 had 8 and a level 50 had 12; now by (level − 1) / 10.
 - **Talent reset** (talenthandlers.d `talentResetCost`): WoWWiki "Talent" (2006-09): "a modest fee (which increases by

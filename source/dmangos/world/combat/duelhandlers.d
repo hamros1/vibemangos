@@ -60,7 +60,7 @@ final class Dueling
     import dmangos.world.combat.duelhandlers;
     import dmangos.world.objects.gameobject : GameObject, GameObjectSpawn;
     import dmangos.world.objects : HighGuid, makeGuid;
-    import dmangos.world.opcodes;
+    import dmangos.world.session.opcodes;
     import dmangos.world.objects.updatefields;
 
 package(dmangos.world):
@@ -276,7 +276,7 @@ unittest
 unittest
 {
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.opcodes;
+    import dmangos.world.session.opcodes;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
 
@@ -302,11 +302,11 @@ private void testDuel(bool crossNode)
     import dmangos.world.data.clientdata : spellCastTimesFormat, spellRangeFormat;
     import dmangos.world.grid : cellKeyAt;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.playercreate : NewSpell;
+    import dmangos.world.character.playercreate : NewSpell;
     import dmangos.world.cluster.replication : encodePlayerState;
-    import dmangos.world.opcodes;
-    import dmangos.world.packets : ClientGuid;
-    import dmangos.world.player : DeathState, Player;
+    import dmangos.world.session.opcodes;
+    import dmangos.world.session.packets : ClientGuid;
+    import dmangos.world.character.player : DeathState, Player;
     import dmangos.world.spells.spellcast : SpellTargets, TargetFlags;
     import dmangos.world.spells.spellhandlers : testSpell;
     import dmangos.world.testclient;

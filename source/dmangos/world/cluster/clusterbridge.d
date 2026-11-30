@@ -16,9 +16,9 @@ import dmangos.cluster.protocol : DeliverTo, InRange, InterestUpdate, PlayerMess
     WhisperMessage;
 import dmangos.world.creatures.creature : Creature;
 import dmangos.world.social.group : Group, Groups;
-import dmangos.world.whisper : deliverWhisper, WhisperFrom;
+import dmangos.world.session.whisper : deliverWhisper, WhisperFrom;
 import dmangos.world.objects.movement : Position;
-import dmangos.world.opcodes : Opcode;
+import dmangos.world.session.opcodes : Opcode;
 import dmangos.log;
 import dmangos.world.context : PlayerRelay, WorldContext;
 import dmangos.world.cluster.replication : Replicator;
@@ -844,7 +844,7 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
     void gmRemote(ushort peer, const ref GmRemote m)
     {
         import dmangos.world.gm.targets : GmSink;
-        import dmangos.world.opcodes : ChatType, Language;
+        import dmangos.world.session.opcodes : ChatType, Language;
         import dmangos.protocol.chat : chatPacket;
 
         auto sink = GmSink((string text) {
@@ -933,7 +933,7 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
     private static PresenceEntry presenceOf(Character who)
     {
         import dmangos.world.context : PresenceFlags;
-        import dmangos.world.player : PlayerFlags;
+        import dmangos.world.character.player : PlayerFlags;
 
         const p = who.character;
         uint flags;

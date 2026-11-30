@@ -189,7 +189,7 @@ struct WorldConfig
     @JsonName("rate_mana") float rateMana = 1;              /// ditto
     @JsonName("rate_rage_loss") float rateRageLoss = 1;     /// ditto
     @JsonName("rate_energy") float rateEnergy = 1;          /// ditto
-    /// `Rate.Damage.Fall`: falling damage (`dmangos.world.environment`).
+    /// `Rate.Damage.Fall`: falling damage (`dmangos.world.character.environment`).
     @JsonName("rate_damage_fall") float rateDamageFall = 1;
     /// `MirrorTimer.Fatigue.Max`, `MirrorTimer.Breath.Max`, `MirrorTimer.Environmental.Max`: seconds in deep water,
     /// under water and in lava before they hurt.

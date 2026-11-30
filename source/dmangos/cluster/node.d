@@ -3055,9 +3055,9 @@ unittest
     import dmangos.world.cluster.fencing : FencedDatabase;
     import dmangos.world.grid : cellKeyAt;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.opcodes : Opcode;
-    import dmangos.world.packets : ClientPing;
-    import dmangos.world.player : Player;
+    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.world.session.packets : ClientPing;
+    import dmangos.world.character.player : Player;
     import dmangos.world.session : WorldState;
     import dmangos.world.testclient;
 
@@ -3200,7 +3200,7 @@ unittest
     import dmangos.world.cluster.fencing : FencedDatabase;
     import dmangos.world.grid : cellKeyAt;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.opcodes : Opcode;
+    import dmangos.world.session.opcodes : Opcode;
     import dmangos.world.session : WorldState;
     import dmangos.world.testclient;
 
@@ -3284,7 +3284,7 @@ version (linux) unittest
     import dmangos.world.cluster.fencing : FencedDatabase;
     import dmangos.world.grid : cellKey, cellKeyAt;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.opcodes : Opcode;
+    import dmangos.world.session.opcodes : Opcode;
     import dmangos.world.testclient;
     import std.algorithm.searching : canFind, count;
     import std.conv : to;
@@ -3429,8 +3429,8 @@ unittest
     import dmangos.world.cluster.fencing : FencedDatabase;
     import dmangos.world.grid : cellKeyAt;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.opcodes : Opcode;
-    import dmangos.world.packets : ClientPing;
+    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.world.session.packets : ClientPing;
     import dmangos.world.testclient;
 
     foreach (workerFirst; [true, false])

@@ -8,7 +8,7 @@ module dmangos.world.objects.objectscripts;
 import dmangos.world.objects.gameobject : GameObject, GameObjectSpawn, GameObjectTemplate, GameObjectType, GoLootState;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.events.wareffort : WarEffort, WarEffortHost;
-import dmangos.world.opcodes : ChatType, Language, Opcode;
+import dmangos.world.session.opcodes : ChatType, Language, Opcode;
 import dmangos.world.map : Map;
 import dmangos.world.creatures.npcdata : BroadcastText;
 import dmangos.script.api : ActionResult, EntityRef, GameObjectHost, Location, QuestProgress, Waypoint;
@@ -235,7 +235,7 @@ final class ObjectScripts
         void hostCustomAnim()
         {
             import dmangos.protocol.gameobject : gameObjectAnimation;
-            import dmangos.world.opcodes : Opcode;
+            import dmangos.world.session.opcodes : Opcode;
 
             map.sendToObservers(go.guid, gameObjectAnimation(go.guid, 0));
         }
@@ -243,7 +243,7 @@ final class ObjectScripts
         void hostPlaySound(uint sound, bool music)
         {
             import dmangos.bytes : ByteWriter;
-            import dmangos.world.opcodes : Opcode;
+            import dmangos.world.session.opcodes : Opcode;
 
             import dmangos.protocol.worldstate : playMusic, playSound;
 
