@@ -43,7 +43,7 @@ struct ClientChannelTarget
  * `SMSG_CHANNEL_NOTIFY`: the code, the channel's name, then each extra value: a guid (`ulong`), a name (`string`),
  * or a number.
  */
-Packet channelNotify(Args...)(imported!"dmangos.world.channel".ChatNotify type, string channel, Args extra)
+Packet channelNotify(Args...)(imported!"dmangos.world.social.channel".ChatNotify type, string channel, Args extra)
 {
     ByteWriter w;
     w.put(cast(ubyte) type);

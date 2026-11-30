@@ -6,7 +6,7 @@ import core.time : seconds;
 
 import dmangos.world.instances.bgqueue : BattlegroundQueue;
 import dmangos.world.context : WorldContext;
-import dmangos.world.group : GroupDirectory, Groups, memberStatus;
+import dmangos.world.social.group : GroupDirectory, Groups, memberStatus;
 import dmangos.world.online : OnlinePlayer;
 import dmangos.world.opcodes : Opcode;
 
@@ -125,7 +125,7 @@ unittest
     import dmangos.world.instances.bgqueue : BattlegroundType, BattlegroundQueueHost, BattlegroundJoin;
     import dmangos.world.instances.battleground : winnerAlliance;
     import dmangos.world.data.clientdata : emotesFormat, emotesTextDataFormat, emotesTextFormat;
-    import dmangos.world.group : GroupUpdate, MemberStatus;
+    import dmangos.world.social.group : GroupUpdate, MemberStatus;
     import dmangos.world.opcodes : ChatType, Language;
     import dmangos.world.packets : ClientTextEmote;
     import dmangos.world.pvp : pvpFlagMs;

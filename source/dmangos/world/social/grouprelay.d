@@ -4,7 +4,7 @@
  * to the node that simulates the member; and the coins and battleground rewards owed to players, paid as they are
  * online. The links (`sendPartyQuest` and the like) stay on the context, set by the cluster bridge.
  */
-module dmangos.world.grouprelay;
+module dmangos.world.social.grouprelay;
 
 import dmangos.cluster.protocol : PartyQuest;
 import core.time : Duration, minutes, MonoTime, msecs, seconds;
@@ -32,9 +32,9 @@ final class GroupRelay
         this.world = world;
     }
 
-    package MonoTime nextLootCoinPoll;
-    package MonoTime nextBattlegroundRewardPoll;
-    package bool[uint] retryLootCoinRedemption;
+    package(dmangos.world) MonoTime nextLootCoinPoll;
+    package(dmangos.world) MonoTime nextBattlegroundRewardPoll;
+    package(dmangos.world) bool[uint] retryLootCoinRedemption;
 
     void groupLootRollArrived(ushort peer, const ref GroupLootRoll message)
     {
@@ -64,7 +64,7 @@ final class GroupRelay
         }
     }
 
-    package Loot lootOnMap(uint mapId, ulong target)
+    package(dmangos.world) Loot lootOnMap(uint mapId, ulong target)
     {
         auto map_ = world.existingMap(mapId);
         if (map_ is null)
@@ -97,7 +97,7 @@ final class GroupRelay
     }
 
 
-    package void routePartySummon(const ref PartySummon message, ushort peer = 0)
+    package(dmangos.world) void routePartySummon(const ref PartySummon message, ushort peer = 0)
     {
         import dmangos.world.rituals : summonAcceptSeconds;
 
@@ -150,7 +150,7 @@ final class GroupRelay
         world.cluster.sendQuestLootCheck(peer, reply);
     }
 
-    package void receiveGroupLootAward(ushort peer, const ref GroupLootRoll message)
+    package(dmangos.world) void receiveGroupLootAward(ushort peer, const ref GroupLootRoll message)
     {
         import dmangos.log : warning;
         import dmangos.mysql : DatabaseException;
@@ -233,7 +233,7 @@ final class GroupRelay
         redeemLootCoinShare(lowGuid(message.player));
     }
 
-    package void redeemLootCoinShare(uint guid)
+    package(dmangos.world) void redeemLootCoinShare(uint guid)
     {
         import dmangos.log : warning;
         import dmangos.mysql : DatabaseException;
@@ -270,7 +270,7 @@ final class GroupRelay
         }
     }
 
-    package void pollBattlegroundRewards(MonoTime now)
+    package(dmangos.world) void pollBattlegroundRewards(MonoTime now)
     {
         import dmangos.log : warning;
         import dmangos.mysql : DatabaseException;
@@ -296,7 +296,7 @@ final class GroupRelay
             warning!"could not deliver battleground rewards yet: %s"(error.msg);
     }
 
-    package void pollLootCoinCredits(MonoTime now)
+    package(dmangos.world) void pollLootCoinCredits(MonoTime now)
     {
         import dmangos.log : warning;
         import dmangos.mysql : DatabaseException;

@@ -9,7 +9,7 @@
  * changed group to every node's mirror (`Groups.mirror`). What only reads a group (party chat,
  * member stats, ready checks, rolls) stays on the player's node, with its mirror.
  */
-module dmangos.world.groupservice;
+module dmangos.world.social.groupservice;
 
 public import dmangos.cluster.protocol : GroupOp; // a cluster message's field
 
@@ -17,9 +17,9 @@ import dmangos.cluster.protocol : GroupCommand;
 import dmangos.cluster.services : Call, Service, ServiceKind;
 import dmangos.world.context : WorldContext;
 import dmangos.world.character : PlayerDirectory;
-import dmangos.world.group;
+import dmangos.world.social.group;
 import dmangos.world.map : packetBody;
-import dmangos.world.meetingstone;
+import dmangos.world.social.meetingstone;
 import core.time : Duration, MonoTime, msecs;
 import dmangos.world.online : OnlinePlayer;
 import dmangos.world.opcodes : Opcode;
@@ -132,7 +132,7 @@ final class GroupService
     private Groups allGroups;
     /// The realm-wide checkpoint of a service (`dmangos.world.cluster.servicecheckpoint`), made by the world.
     private imported!"dmangos.world.cluster.servicecheckpoint".RealmServiceCheckpoint delegate(ServiceKind) checkpointOf;
-    /// Who waits at the meeting stones (`dmangos.world.meetingstone`).
+    /// Who waits at the meeting stones (`dmangos.world.social.meetingstone`).
     MeetingStoneQueue meetingStones;
     private long sinceMeetingStones; // milliseconds since the queue last moved
     private imported!"dmangos.world.cluster.servicecheckpoint".RealmServiceCheckpoint durable;

@@ -3,16 +3,16 @@
  * over settled once a minute, old mail returned or deleted once an hour, by one node of the cluster
  * (`WorldContext.postOffice`).
  */
-module dmangos.world.postoffice;
+module dmangos.world.social.postoffice;
 
 import core.time : MonoTime;
-import dmangos.world.auctionhouse;
+import dmangos.world.social.auctionhouse;
 import dmangos.world.data.database : MailRecord;
 
 /// See the module documentation.
 final class PostOffice
 {
-    import dmangos.world.group : GroupDirectory;
+    import dmangos.world.social.group : GroupDirectory;
     import dmangos.world.idsource : IdSource;
     import dmangos.world.worldenvironment : WorldEnvironment;
 
@@ -125,7 +125,7 @@ final class PostOffice
     }
 
     /// The auctions over are settled (here only on the coordinator, or alone).
-    package void settleAuctions()
+    package(dmangos.world) void settleAuctions()
     {
         foreach (ref a; env.worldDatabase.expiredAuctions(env.unixTime))
         {
@@ -138,7 +138,7 @@ final class PostOffice
         }
     }
 
-    package MonoTime lastAuctionCheck, lastMailCheck;
+    package(dmangos.world) MonoTime lastAuctionCheck, lastMailCheck;
 
     /**
      * Each tick, on one node: auctions over are settled once a minute, first at the first tick, and old mail once an
@@ -166,7 +166,7 @@ final class PostOffice
      * before, goes back to its sender for 30 days more; every other one whose time is up is deleted,
      * with its item and its body.
      */
-    package void settleOldMail()
+    package(dmangos.world) void settleOldMail()
     {
         enum uint checkReturned = 0x02, checkCodPayment = 0x08;
         foreach (ref m; env.worldDatabase.expiredMail(env.unixTime))

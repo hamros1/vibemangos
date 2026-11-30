@@ -149,7 +149,7 @@ unittest
 {
     import dmangos.cluster.protocol : GroupMemberState, GroupState, PartyAreaAura;
     import dmangos.world.grid : cellKeyAt;
-    import dmangos.world.group : GroupType;
+    import dmangos.world.social.group : GroupType;
     import dmangos.world.cluster.replication : encodePlayerState;
 
     if (!haveRealData())
@@ -1141,7 +1141,7 @@ unittest
     import dmangos.world.defines : equipmentSlotMainhand, inventorySlotBag0;
     import dmangos.world.enchantments : EnchantmentSlot;
     import dmangos.world.grid : cellKeyAt;
-    import dmangos.world.group : GroupType;
+    import dmangos.world.social.group : GroupType;
     import dmangos.world.cluster.replication : encodePlayerState, encodeState;
 
     if (!haveRealData())

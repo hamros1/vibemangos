@@ -40,7 +40,7 @@ mixin template SpellHandlers()
     import dmangos.world.creature : Creature;
     import dmangos.world.unit : UnitKind, UnitRef;
     import dmangos.world.gameobject : GameObject;
-    import dmangos.world.group : Group;
+    import dmangos.world.social.group : Group;
     import dmangos.world.loot : LootItem;
     import dmangos.world.defines : maxPowers, Power, Stat;
     import dmangos.world.movement : MovementFlags, Position;
@@ -2599,7 +2599,7 @@ private:
             if (spellScriptEvent(spell, CastChecked(EntityRef(player.guid), EntityRef(targets.unit)), refusal))
                 return cast(SpellCastResult) refusal;
         }
-        // At the trade window's "will not be traded" item: kept for the trade's end (`dmangos.world.tradehandlers`).
+        // At the trade window's "will not be traded" item: kept for the trade's end (`dmangos.world.social.tradehandlers`).
         if (targets.mask & TargetFlags.tradeItem)
             return trading.tradeSpellCheck(spell, targets, itemEntry);
         return SpellCastResult.ok;
@@ -5412,7 +5412,7 @@ unittest
     import dmangos.world.data.clientdata : spellCastTimesFormat, spellRangeFormat;
     import dmangos.world.defines : Power;
     import dmangos.world.grid : cellKeyAt;
-    import dmangos.world.group : RemoveMethod;
+    import dmangos.world.social.group : RemoveMethod;
     import dmangos.world.movement : Position;
     import dmangos.world.opcodes : Opcode;
     import dmangos.world.player : Player;
@@ -5598,7 +5598,7 @@ unittest
     import dmangos.world.creature : CreatureSpawn;
     import dmangos.world.defines : Power;
     import dmangos.world.grid : cellKeyAt;
-    import dmangos.world.group : RemoveMethod;
+    import dmangos.world.social.group : RemoveMethod;
     import dmangos.world.movement : Position;
     import dmangos.world.opcodes : Opcode;
     import dmangos.world.player : Player;

@@ -617,7 +617,7 @@ send it their players' commands, and it sends what it has to tell a player to th
 Since docs/SERVICES.md stage 4 the channels are a cluster service placed like a region, not fixed to
 the coordinator; what follows describes their behaviour, which is unchanged.
 
-* `ChannelService` (`dmangos.world.channelservice`) holds every channel. Each channel command a
+* `ChannelService` (`dmangos.world.social.channelservice`) holds every channel. Each channel command a
   player gives (joining, leaving, talking, the list, passwords, moderation, kicks, bans, invitations,
   and logging out and changing zone, which leave or move zone channels) is a `ChannelCommand`
   carrying what the channels need of the player: guid, name, race, chat tag and ArcEmu's `c`
@@ -640,7 +640,7 @@ the coordinator; what follows describes their behaviour, which is unchanged.
   `group_member` as before; no other node writes them, and none needs group ids any more. What
   changes a group (invitations, accepting and declining, kicks, the leader, leaving and disbanding,
   loot settings, target icons, raids, sub-groups, assistants, and logging out) is a `GroupCommand`
-  that `GroupService` (`dmangos.world.groupservice`, CMaNGOS's `GroupHandler` rules) runs there,
+  that `GroupService` (`dmangos.world.social.groupservice`, CMaNGOS's `GroupHandler` rules) runs there,
   with what the rules need of the player: guid, name, race and whether it has GM permissions.
 * **Every other node mirrors the groups** (`Groups.mirror`): the coordinator sends a group's whole
   state (`GroupState`: members, sub-groups, assistants, leader, loot, icons) after each change, its

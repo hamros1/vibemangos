@@ -31,7 +31,7 @@ import dmangos.bytes;
 import dmangos.timer : IntervalTimer;
 import dmangos.log;
 import dmangos.net.dispatch : DispatchResult, PacketDispatch;
-import dmangos.world.channelhandlers : Channels;
+import dmangos.world.social.channelhandlers : Channels;
 import dmangos.world.charscreen : CharacterLogin;
 import dmangos.world.gm.commands : ChatCommands;
 import dmangos.world.gm.actions : GmActions;
@@ -47,14 +47,14 @@ import dmangos.world.classspells : ClassSpells;
 import dmangos.world.physicalclasses : PhysicalClassRules;
 import dmangos.world.procs : Procs;
 import dmangos.world.effecthandlers : EffectHandlers;
-import dmangos.world.tradehandlers : Trading;
+import dmangos.world.social.tradehandlers : Trading;
 import dmangos.world.duelhandlers : Dueling;
 import dmangos.world.questhandlers : QuestHandlers;
 import dmangos.world.talenthandlers : Talents;
-import dmangos.world.mailhandlers : Mailbox;
+import dmangos.world.social.mailhandlers : Mailbox;
 import dmangos.world.reputationhandlers : Reputations;
 import dmangos.world.gameobjecthandlers : GameObjectHandlers;
-import dmangos.world.auctionhandlers : Auctioneer;
+import dmangos.world.social.auctionhandlers : Auctioneer;
 import dmangos.world.taxihandlers : Taxi;
 import dmangos.world.crowdcontrol : CrowdControl;
 import dmangos.world.mounting : Mounting;
@@ -71,11 +71,11 @@ import dmangos.world.combat : Fighter, MeleeDamage;
 import dmangos.world.relations : Relating;
 import dmangos.world.sessionscripting : SessionScripting;
 import dmangos.world.social : FriendInfo, Contacts;
-import dmangos.world.guildhandlers : GuildHandlers;
+import dmangos.world.social.guildhandlers : GuildHandlers;
 import dmangos.world.pethandlers : PetHandlers;
 import dmangos.world.petauras : PetAuraRules;
 import dmangos.script.api : MenuOption, QuestProgress;
-import dmangos.world.grouphandlers : Grouping;
+import dmangos.world.social.grouphandlers : Grouping;
 import dmangos.world.exploration : Explorer;
 import dmangos.world.environment : Surroundings;
 import dmangos.world.moveorders : MoveOrders;
@@ -152,13 +152,13 @@ final class Character : OnlinePlayer, Looter
     {
         return contacts.ignores(guid);
     }
-    Channels channels; /// chat channels joined, left and spoken in (`dmangos.world.channelhandlers`)
+    Channels channels; /// chat channels joined, left and spoken in (`dmangos.world.social.channelhandlers`)
     Dueling dueling; /// a duel asked, under way and ended (`dmangos.world.duelhandlers`)
-    Trading trading; /// trading with another player (`dmangos.world.tradehandlers`)
+    Trading trading; /// trading with another player (`dmangos.world.social.tradehandlers`)
     Talents talents; /// talents learned and reset (`dmangos.world.talenthandlers`)
     Reputations reputations; /// factions: standing, at war, inactive, watched (`dmangos.world.reputationhandlers`)
-    Auctioneer auctioneer; /// the auction house: listing, bidding and buying out (`dmangos.world.auctionhandlers`)
-    Mailbox mailbox; /// the mailbox: letters sent, read and taken (`dmangos.world.mailhandlers`)
+    Auctioneer auctioneer; /// the auction house: listing, bidding and buying out (`dmangos.world.social.auctionhandlers`)
+    Mailbox mailbox; /// the mailbox: letters sent, read and taken (`dmangos.world.social.mailhandlers`)
 
     package
     {
@@ -172,14 +172,14 @@ final class Character : OnlinePlayer, Looter
         imported!"dmangos.world.scriptworld".ScriptWorld scripting; /// the scripts' side of the world (ditto)
         imported!"dmangos.world.cluster.clusterhooks".ClusterHooks cluster; /// how it reaches other nodes (null hooks alone)
         imported!"dmangos.world.gm.ticketdesk".TicketDesk tickets; /// what the GM ticket system keeps
-        imported!"dmangos.world.group".Groups groups; /// the world context's, given at construction
+        imported!"dmangos.world.social.group".Groups groups; /// the world context's, given at construction
         imported!"dmangos.world.remotespells".RemoteSpells remoteSpells; /// the world context's, given at construction
         imported!"dmangos.world.instances.dungeons".Dungeons dungeons; /// the world context's, given at construction
         imported!"dmangos.cluster.services".ServiceHost services; /// the world context's, given at construction
         imported!"dmangos.world.ships".Ships fleet; /// the world context's, given at construction
         imported!"dmangos.world.instances.battleground".Battlegrounds battlegrounds; /// the world context's, given at construction
         imported!"dmangos.world.creaturedeath".DeadCreatures deadCreatures; /// the world context's, given at construction
-        imported!"dmangos.world.grouprelay".GroupRelay groupRelay; /// the world context's, given at construction
+        imported!"dmangos.world.social.grouprelay".GroupRelay groupRelay; /// the world context's, given at construction
         imported!"dmangos.script.registry".ScriptRuntime scripts; /// the world context's, given at construction
         imported!"dmangos.world.events.worldpvp".WorldPvpFollower worldPvp; /// the world context's, given at construction
         imported!"dmangos.world.events.scourge".InvasionFollower invasionHere; /// the world context's, given at construction
@@ -276,8 +276,8 @@ final class Character : OnlinePlayer, Looter
     /// One of the player's packets (the connection's protocol state `state`): handled here, or not one of its.
     DispatchResult handlePacket(Opcode opcode, WorldState state, ref ByteReader reader)
     {
-        import dmangos.world.guild : GuildCommand, GuildError;
-        import dmangos.world.guildmutation : mutatesGuild;
+        import dmangos.world.social.guild : GuildCommand, GuildError;
+        import dmangos.world.social.guildmutation : mutatesGuild;
 
         if (state != WorldState.inWorld || !context.guildWriter.serializes(context) || !mutatesGuild(opcode))
             return dispatchPacket(opcode, state, reader);
@@ -655,9 +655,9 @@ final class Character : OnlinePlayer, Looter
 
     /// A spell its battleground casts on it (a quest's credit).
     /// For the `.guild` GM commands: founds a guild named `name` led by this player (as a charter turned in).
-    package imported!"dmangos.world.guild".Guild gmFoundGuild(string name)
+    package imported!"dmangos.world.social.guild".Guild gmFoundGuild(string name)
     {
-        import dmangos.world.guild : Guild;
+        import dmangos.world.social.guild : Guild;
 
         Guild made;
         const saved = context.guildWriter.commit(context, {

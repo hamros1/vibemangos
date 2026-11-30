@@ -130,7 +130,7 @@ What its source shows about how this works:
   Each is its own pair of message types (45 types). Receiving them is one large `ReplicationHandler`
   interface and a `switch`.
 * **Services that exist in all but name, all fixed to the coordinator:**
-  * chat channels (`world/channelservice.d`);
+  * chat channels (`world/social/channelservice.d`);
   * groups;
   * one login per account (`cluster/sessions.d`);
   * id blocks;

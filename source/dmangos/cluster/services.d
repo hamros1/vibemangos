@@ -41,7 +41,7 @@ import dmangos.plaindata : decode, encode, isPlainData, layout;
 enum ServiceKind : ushort
 {
     none = 0,
-    channels = 1,           /// chat channels (`dmangos.world.channelservice`)
+    channels = 1,           /// chat channels (`dmangos.world.social.channelservice`)
     battlegroundQueue = 2,  /// the battleground queues
     warEffort = 3,          /// the Ahn'Qiraj war effort (`dmangos.world.events.wareffort`)
     worldPvp = 4,           /// the Eastern Plaguelands' towers and Silithus's Silithyst (`dmangos.world.events.worldpvp`)

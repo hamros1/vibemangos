@@ -38,12 +38,12 @@ final class Homebind
 
     private WorldEnvironment env;
 
-    private imported!"dmangos.world.group".Groups groups;
+    private imported!"dmangos.world.social.group".Groups groups;
 
     private imported!"dmangos.world.instances.dungeons".Dungeons dungeons;
 
     ///
-    this(Character me, WorldEnvironment env, imported!"dmangos.world.group".Groups groups, imported!"dmangos.world.instances.dungeons".Dungeons dungeons)
+    this(Character me, WorldEnvironment env, imported!"dmangos.world.social.group".Groups groups, imported!"dmangos.world.instances.dungeons".Dungeons dungeons)
     {
         this.me = me;
         this.env = env;

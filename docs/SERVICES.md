@@ -7,7 +7,7 @@ service on one node, and every node calls it by what it is, not by where it runs
 service on the caller's own node is a direct function call; a call to one on another node goes over
 the cluster's links and its reply comes back the same way. Callers do not know which it was.
 
-The code is `cluster/services.d`. The services are `ChannelsHost` (`world/channelservice.d`),
+The code is `cluster/services.d`. The services are `ChannelsHost` (`world/social/channelservice.d`),
 `BattlegroundQueueHost` (`world/instances/bgqueue.d`), `WarEffortHost` (`world/events/wareffort.d`), `WorldPvpHost`
 (`world/events/worldpvp.d`), `InvasionHost` (`world/events/scourge.d`) and `WeatherHost` (`world/events/weatherservice.d`).
 

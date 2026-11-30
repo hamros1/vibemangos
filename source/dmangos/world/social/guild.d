@@ -1,14 +1,14 @@
 /**
  * Guilds: a guild's ranks (at least 5, at most 10; rank 0 its
  * master) with their rights, its members with their notes, its message of the day, information and
- * tabard; and the packets that show them. `dmangos.world.guildhandlers` does what players ask.
+ * tabard; and the packets that show them. `dmangos.world.social.guildhandlers` does what players ask.
  *
  * Every guild is kept in memory and in the characters database. In a cluster every node holds them
  * all: a change is written to the database and the other nodes are told to read that guild again
  * (`GuildReload`), and what a guild says to its members (events, chat) reaches its members on the
  * other nodes too (`GuildBroadcast`).
  */
-module dmangos.world.guild;
+module dmangos.world.social.guild;
 
 import std.uni : toLower;
 
@@ -226,7 +226,7 @@ final class Guilds
     }
 
     /// An independent guild mirror for a transaction whose changes may be discarded.
-    package Guilds copy()
+    package(dmangos.world) Guilds copy()
     {
         auto result = new Guilds;
         foreach (guild; byId)

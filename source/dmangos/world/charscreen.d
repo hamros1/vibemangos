@@ -446,7 +446,7 @@ mixin template CharacterLogin()
         // GMs, and with `send_stats_on_join` everyone, are told the population (a GM system message).
         if (env.settings.sendStatsOnJoin || allowsStaff("staff.game_master"))
         {
-            import dmangos.world.chatstyle : ChatColor, colored;
+            import dmangos.world.social.chatstyle : ChatColor, colored;
             import std.conv : to;
 
             systemMessage(format!"Online Players: %s  ·  Peak: %s  ·  Accepted Connections: %s"(

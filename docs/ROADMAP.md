@@ -30,8 +30,8 @@ describes how players use the systems available today.
 | In the world | Movement saved, name, item, time and played-time queries, stand state, target selection, action buttons, tutorials, logout | `world/inworld.d` |
 | Other players | A shared map per map id: players see each other within 100 yards (created, out of range, destroyed), movement and field changes are relayed, say/yell/emote/text emotes reach those in range, whispers reach anyone online, names of online players | `world/map.d`, `world/inworld.d`, `world/context.d` |
 | Teleports | Near and far teleports with the client's acknowledgements, area trigger teleports with their entry checks (level, raid, items, quests), `worldport` | `world/teleport.d` |
-| Groups | Parties and raids, saved and reloaded; invitations, leaders, assistants, sub-groups, kicks, loot settings, icons, ready checks, rolls, pings, member stats, group chat, real health for members; meeting stones (the looking-for-group queue, on the coordinator) | `world/group.d`, `world/grouphandlers.d`, `world/meetingstone.d` |
-| Chat | Channels (built-in ones following the zone, custom ones with moderation), AFK/DND with replies and chat tags, raid warnings | `world/channel.d`, `world/channelhandlers.d`, `world/inworld.d` |
+| Groups | Parties and raids, saved and reloaded; invitations, leaders, assistants, sub-groups, kicks, loot settings, icons, ready checks, rolls, pings, member stats, group chat, real health for members; meeting stones (the looking-for-group queue, on the coordinator) | `world/social/group.d`, `world/social/grouphandlers.d`, `world/social/meetingstone.d` |
+| Chat | Channels (built-in ones following the zone, custom ones with moderation), AFK/DND with replies and chat tags, raid warnings | `world/social/channel.d`, `world/social/channelhandlers.d`, `world/inworld.d` |
 | GM system | Named staff roles, command-specific grants, role management, command discovery, and tools for moderation, testing, route editing and trainer lessons. [Command reference](COMMANDS.md) | `world/gm/commandtable.d`, `world/gm/commands.d`, `world/gm*.d` |
 | Update loop | A 50 ms tick: 20-second logout, regeneration, rested XP in inns and capitals (and offline), periodic saves, timed shutdowns | `net/server.d`, `context.d`, `inworld.d`, `timer.d` |
 | Creatures and game objects | Every spawn (with pools, spawn groups and game events), loaded per grid cell when players come near, with levels, health, models, equipment, mounts, emotes and their addons' auras (put on them as auras, not cast); creature and game object queries; `.npc info` | `creature.d`, `gameobject.d`, `map.d`, `worlddata.d` |
@@ -157,7 +157,7 @@ and an update loop.
 ### 1. Other players: done
 
 Players see each other (`world/map.d`), teleport between maps (`world/teleport.d`), group up
-(`world/group.d`), talk in channels (`world/channel.d`) and are checked for speed. See
+(`world/social/group.d`), talk in channels (`world/social/channel.d`) and are checked for speed. See
 ARCHITECTURE.md's sections on maps, teleports, groups, channels and commands, and the gaps
 listed above. Ships and zeppelins: done (`transports.d`).
 

@@ -12,7 +12,7 @@
  * Not yet: letters expiring after their 30 days (or 3 with cash on delivery), mail from NPCs and
  * auctions, `.send mail` commands.
  */
-module dmangos.world.mailhandlers;
+module dmangos.world.social.mailhandlers;
 
 import dmangos.protocol.packet : ClientGuid;
 
@@ -63,7 +63,7 @@ final class Mailbox
     import dmangos.world.character : Character;
     import dmangos.world.session : Handles, WorldState;
 
-    import dmangos.world.postoffice : PostOffice;
+    import dmangos.world.social.postoffice : PostOffice;
     import dmangos.world.worldenvironment : WorldEnvironment;
 
     private Character me;
@@ -88,12 +88,12 @@ final class Mailbox
     import dmangos.world.defines : nullBag, nullSlot;
     import dmangos.world.gameobject : GameObject;
     import dmangos.world.inventory : InventoryResult, Item, ItemPosCount;
-    import dmangos.world.mailhandlers;
+    import dmangos.world.social.mailhandlers;
     import dmangos.world.names : normalizePlayerName;
     import dmangos.world.opcodes;
     import dmangos.world.updatefields;
 
-package:
+package(dmangos.world):
     /// Whether `guid` is a mailbox (game object type 19) within reach.
     bool nearMailbox(ulong guid)
     {
@@ -116,7 +116,7 @@ package:
      * Posts a letter: into the database, delivered after `delay` seconds; the
      * receiver, if online here and it is delivered now, hears of it.
      */
-    package void postMail(MailRecord mail, uint delay)
+    package(dmangos.world) void postMail(MailRecord mail, uint delay)
     {
         postOffice.postMail(mail, delay);
     }

@@ -2,11 +2,11 @@
  * The group opcodes (invitations, leaving, leadership, raids and subgroups, pings,
  * rolls, target icons, ready checks, member stats) and the loot method. What
  * changes a group is a command for the groups' service, wherever it is
- * (`dmangos.world.groupservice`, which has the rules); what only reads one is
+ * (`dmangos.world.social.groupservice`, which has the rules); what only reads one is
  * answered here. What a change does to a group, its rows and its members is
- * in `dmangos.world.group`.
+ * in `dmangos.world.social.group`.
  */
-module dmangos.world.grouphandlers;
+module dmangos.world.social.grouphandlers;
 
 import dmangos.protocol.group : ClientRaidReadyCheck, ClientRaidTargetUpdate;
 
@@ -26,15 +26,15 @@ final class Grouping
 
     import std.random : uniform;
     import dmangos.bytes : ByteReader, ByteWriter;
-    import dmangos.world.group;
-    import dmangos.world.groupservice : GroupOp;
+    import dmangos.world.social.group;
+    import dmangos.world.social.groupservice : GroupOp;
     import dmangos.world.map : packetBody;
     import dmangos.world.names : normalizedName;
     import dmangos.world.online : OnlinePlayer;
     import dmangos.world.opcodes;
     import dmangos.world.packets;
 
-package:
+package(dmangos.world):
     /// `SMSG_PARTY_COMMAND_RESULT`: how a group command went.
     void sendPartyResult(PartyOperation operation, string member, PartyResult result)
     {
@@ -42,7 +42,7 @@ package:
     }
 
     /// The other session of an online player.
-    package static Character sessionOf(OnlinePlayer player)
+    package(dmangos.world) static Character sessionOf(OnlinePlayer player)
     {
         return cast(Character) player;
     }
@@ -233,7 +233,7 @@ version (unittest)
 /// Inviting, accepting, real health between members, party chat, and leaving on logout.
 unittest
 {
-    import dmangos.world.group : MemberStatus, RemoveMethod;
+    import dmangos.world.social.group : MemberStatus, RemoveMethod;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);

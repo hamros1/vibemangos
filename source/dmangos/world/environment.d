@@ -856,7 +856,7 @@ final class Surroundings
     package uint environmentalDamage(EnvironmentalDamage type, uint damage)
     {
         import dmangos.world.combat : effectiveResistPercent, rollPartialResist;
-        import dmangos.world.group : GroupUpdate;
+        import dmangos.world.social.group : GroupUpdate;
 
         if (me.player is null || me.player.deathState != DeathState.alive || spared)
             return 0;

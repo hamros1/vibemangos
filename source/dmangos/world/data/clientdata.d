@@ -12,7 +12,7 @@
  */
 module dmangos.world.data.clientdata;
 
-import dmangos.world.auctionhouse : AuctionHouseEntry, auctionHouseFormat;
+import dmangos.world.social.auctionhouse : AuctionHouseEntry, auctionHouseFormat;
 import std.algorithm.sorting : sort;
 import std.path : buildPath;
 

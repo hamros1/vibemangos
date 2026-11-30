@@ -82,9 +82,9 @@ Done so far:
   world/homebind.d), a pet's mode, a rename (`charscreen`), a page or spawn animation (`gameobject`), combat
   cancelled, and the structs already there for the gossip's end, the cinematic, the summons, the stand state and
   the server message; a `WorldSession` takes a `Packet`;
-- trading (a new `trade` module), the meeting stone (`group`, its structs moved from world/meetingstone.d), item
+- trading (a new `trade` module), the meeting stone (`group`, its structs moved from world/social/meetingstone.d), item
   cooldowns and timers (`item`), the weather (`worldstate.weather`; world/events/weather.d hands out `Packet`s);
-- chat channels (`channel`: a channel's notices, `channelNotify`, moved from world/channel.d, and its member list), a
+- chat channels (`channel`: a channel's notices, `channelNotify`, moved from world/social/channel.d, and its member list), a
   quest shared (`quest.questPushResult`), an aura's duration and the talents' spell modifiers (`spell`);
 - flight masters (a new `taxi` module) and reputation (`reputation`: the list, a faction shown, standings changed,
   the forced reactions);
@@ -99,7 +99,7 @@ Done so far:
   others see of it are `movement`'s), death (`dmangos.protocol.death`: the corpse, its reclaim delay, a resurrection
   offered, skinning), the mirror timers (`dmangos.protocol.environment`) and a raid's reset warning (`instance`);
 - groups (`dmangos.protocol.group`: the group list as a member sees it, the leader, removal and disbanding, the raid
-  target icons, the ready check, and the member stats, moved from world/group.d);
+  target icons, the ready check, and the member stats, moved from world/social/group.d);
 - mail (`dmangos.protocol.mail`: the mailbox's list and results, a letter's text, new mail) and auctions
   (`dmangos.protocol.auction`: the window, its lists (one encoding of an auction line), results and notifications);
 - battlegrounds (`dmangos.protocol.battleground`: the queue's status and list, a group's joining, players joining

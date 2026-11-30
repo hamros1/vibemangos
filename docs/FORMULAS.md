@@ -871,7 +871,7 @@ progress events' scripts and the map's banners showed otherwise, and the compari
 
 ## Auction houses
 
-**What:** the deposit and the cut of each auction house, and how the duration counts (world/auctionhouse.d).
+**What:** the deposit and the cut of each auction house, and how the duration counts (world/social/auctionhouse.d).
 
 **Source: the 1.12.1 client's data.** `AuctionHouse.dbc` gives each house a deposit percentage and a cut: the six
 factions' houses (Stormwind, Alliance, Darnassus, Undercity, Thunder Bluff, Horde) 5 and 5, the goblins' Blackwater house (7)
@@ -1060,7 +1060,7 @@ takes it; reading changes no expiry. On durability (`Player::EnvironmentalDamage
 
 ## Auctions
 
-**What:** the deposit, the house's cut, cancelling (world/auctionhouse.d `auctionDeposit`, `AuctionRecord.cut`;
+**What:** the deposit, the house's cut, cancelling (world/social/auctionhouse.d `auctionDeposit`, `AuctionRecord.cut`;
 auctionhandlers.d).
 
 **Sources:** Blizzard's data, AuctionHouse.dbc (1.12.1): the six city houses deposit 5, cut 5; Blackwater (Booty

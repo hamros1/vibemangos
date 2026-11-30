@@ -2179,7 +2179,7 @@ unittest
 {
     if (!haveRealData())
         return;
-    import dmangos.world.group : LootMethod;
+    import dmangos.world.social.group : LootMethod;
     import dmangos.world.loot : RollVote;
     import dmangos.world.loothandlers : ClientLootRoll, ClientLootSlot;
     import dmangos.world.opcodes : Opcode;

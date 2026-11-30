@@ -3,7 +3,7 @@
  * how they find each other.
  *
  * `Character` is an `OnlinePlayer`; `WorldContext` finds them.
- * Groups (`dmangos.world.group`) and channels (`dmangos.world.channel`) only
+ * Groups (`dmangos.world.social.group`) and channels (`dmangos.world.social.channel`) only
  * use these interfaces, so their unit tests run on small fakes.
  */
 module dmangos.world.online;

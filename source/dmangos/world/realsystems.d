@@ -97,7 +97,7 @@ unittest
 /// faction's house, five times that at the goblins'. docs/FORMULAS.md, "Auction houses".
 unittest
 {
-    import dmangos.world.auctionhouse : AuctionRecord, auctionDeposit, minAuctionTime;
+    import dmangos.world.social.auctionhouse : AuctionRecord, auctionDeposit, minAuctionTime;
 
     if (!haveRealData())
         return;

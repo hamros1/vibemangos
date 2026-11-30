@@ -95,7 +95,7 @@ See the [roadmap](ROADMAP.md) for open work, the [spell audit](SPELLS.md) for sp
   assistants, kicking, leaving, loot settings, raid target icons, ready checks, rolls, minimap
   pings, and member stats for members out of sight. Groups are kept in `groups` and
   `group_member` and survive restarts. Logging out of a party leaves it.
-* **Meeting stones** (looking for group, `world/meetingstone.d`): at a dungeon's stone a player
+* **Meeting stones** (looking for group, `world/social/meetingstone.d`): at a dungeon's stone a player
   alone, or a party's leader, queues for the stone's dungeon. Once a second the queue fills waiting
   parties with the tank, healer and up to three damage dealers they lack (the class best suited
   first, then who waited longest; after 30 minutes anyone who has waited goes first), and five

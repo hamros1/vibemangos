@@ -1155,7 +1155,7 @@ package void setLootRightsFor(MapWorld world, Map map, ulong tapper, Loot loot,
     Position at, scope bool delegate(ulong guid) fought)
 {
     import dmangos.world.character : Character;
-    import dmangos.world.groupservice : LootTurnHost, LootTurnReply, LootTurnRequest;
+    import dmangos.world.social.groupservice : LootTurnHost, LootTurnReply, LootTurnRequest;
     import dmangos.world.loothandlers : bindLootDelivery;
     import dmangos.world.cluster.replication : Replica;
 
@@ -1459,7 +1459,7 @@ unittest
 unittest
 {
     import dmangos.world.context : WorldContext;
-    import dmangos.world.group : LootMethod;
+    import dmangos.world.social.group : LootMethod;
     import dmangos.world.loot : LootRule;
     import dmangos.world.packets : ClientGroupName;
 
@@ -1580,7 +1580,7 @@ unittest
     import dmangos.world.character : Character;
     import dmangos.world.characterdb : GroupRecord, GroupMemberRecord;
     import dmangos.world.grid : cellKeyAt;
-    import dmangos.world.group : LootMethod;
+    import dmangos.world.social.group : LootMethod;
     import dmangos.world.loot : RollVote;
     import dmangos.world.cluster.replication : encodePlayerState;
 
@@ -1733,7 +1733,7 @@ unittest
     import dmangos.world.character : Character;
     import dmangos.world.characterdb : GroupRecord, GroupMemberRecord;
     import dmangos.world.grid : cellCoordinate, cellKeyAt;
-    import dmangos.world.group : LootMethod;
+    import dmangos.world.social.group : LootMethod;
     import dmangos.world.loot : RollVote;
     import dmangos.world.cluster.replication : encodePlayerState, encodeState;
 
@@ -1863,7 +1863,7 @@ unittest
     import dmangos.cluster.protocol : QuestLootCheck;
     import dmangos.world.characterdb : GroupRecord, GroupMemberRecord;
     import dmangos.world.grid : cellKeyAt;
-    import dmangos.world.group : LootMethod;
+    import dmangos.world.social.group : LootMethod;
     import dmangos.world.loot : itemFlagMultiDrop, lootRow, LootStores;
     import dmangos.world.quests : Quest, QuestState, QuestStatus;
     import dmangos.world.cluster.replication : encodePlayerState;
@@ -1986,7 +1986,7 @@ unittest
     import dmangos.cluster.protocol : GroupLootRoll;
     import dmangos.world.characterdb : GroupRecord, GroupMemberRecord;
     import dmangos.world.grid : cellKeyAt;
-    import dmangos.world.group : LootMethod;
+    import dmangos.world.social.group : LootMethod;
     import dmangos.world.loot : LootSlotType, lootAwardKey, remoteAwardSeconds;
     import dmangos.world.cluster.replication : encodePlayerState;
 
@@ -2065,7 +2065,7 @@ unittest
     import dmangos.world.characterdb : GroupRecord, GroupMemberRecord;
     import dmangos.world.data.database : LootAwardKey, WorldDatabase;
     import dmangos.world.grid : cellKeyAt;
-    import dmangos.world.group : LootMethod;
+    import dmangos.world.social.group : LootMethod;
     import dmangos.world.loot : LootSlotType, lootAwardKey, remoteAwardSeconds;
     import dmangos.world.cluster.replication : encodePlayerState;
     import std.typecons : AutoImplement;
@@ -2175,7 +2175,7 @@ unittest
     import dmangos.world.characterdb : GroupRecord, GroupMemberRecord;
     import dmangos.world.data.database : LootAwardKey, WorldDatabase;
     import dmangos.world.grid : cellKeyAt;
-    import dmangos.world.group : LootMethod;
+    import dmangos.world.social.group : LootMethod;
     import dmangos.world.inventory : ItemChange;
     import dmangos.world.loot : lootAwardKey, remoteAwardSeconds;
     import dmangos.world.cluster.replication : encodePlayerState;
@@ -2287,7 +2287,7 @@ unittest
     import dmangos.world.characterdb : GroupRecord, GroupMemberRecord;
     import dmangos.world.defines : inventorySlotBag0, inventorySlotItemStart, inventorySlotItemEnd;
     import dmangos.world.grid : cellKeyAt;
-    import dmangos.world.group : LootMethod;
+    import dmangos.world.social.group : LootMethod;
     import dmangos.world.inventory : ItemRecord;
     import dmangos.world.loot : LootError, LootSlotType;
     import dmangos.protocol.loot : lootError;
@@ -2432,7 +2432,7 @@ unittest
     import dmangos.world.data.clientdata : lockFormat;
     import dmangos.world.gameobject : GameObjectSpawn, GameObjectTemplate, GameObjectType;
     import dmangos.world.grid : cellKeyAt;
-    import dmangos.world.group : LootMethod;
+    import dmangos.world.social.group : LootMethod;
     import dmangos.world.loot : Loot, LootRule, LootSlotType, RollVote, lootRow;
     import dmangos.world.player : CharacterData;
     import dmangos.world.playercreate : NewSkill, NewSpell;
@@ -2623,7 +2623,7 @@ unittest
     import dmangos.cluster.protocol : LootCoinShare;
     import dmangos.world.characterdb : GroupRecord, GroupMemberRecord;
     import dmangos.world.grid : cellKeyAt;
-    import dmangos.world.group : LootMethod;
+    import dmangos.world.social.group : LootMethod;
     import dmangos.world.cluster.replication : encodePlayerState;
 
     enum Delivery { accepted, offline, refused }
@@ -2765,7 +2765,7 @@ unittest
     import dmangos.cluster.services : ServiceKind;
     import dmangos.world.characterdb : GroupRecord, GroupMemberRecord;
     import dmangos.world.grid : cellKeyAt;
-    import dmangos.world.group : LootMethod;
+    import dmangos.world.social.group : LootMethod;
     import dmangos.world.loot : LootSlotType;
     import dmangos.world.cluster.replication : encodePlayerState, encodeState;
 

@@ -17,7 +17,7 @@
  * a group that only has a leader and invitees (`isCreated` is false, `id` is
  * 0); it gets an id and rows when the first invitee accepts.
  */
-module dmangos.world.group;
+module dmangos.world.social.group;
 
 import std.algorithm.searching : count, countUntil;
 import std.range : only;
@@ -203,7 +203,7 @@ final class Group
     }
 
     /// Keep the recorded rotation across a reload, removing former members and appending new ones.
-    package ulong[] lootTurnOrder(const(ulong)[] previous) const
+    package(dmangos.world) ulong[] lootTurnOrder(const(ulong)[] previous) const
     {
         import std.algorithm.searching : canFind;
 
@@ -217,7 +217,7 @@ final class Group
         return order;
     }
 
-    package @property bool persistentLootTurns() const
+    package(dmangos.world) @property bool persistentLootTurns() const
     {
         return owner.database !is null;
     }
@@ -676,7 +676,7 @@ private:
             setLeader(slots[0].guid);
     }
 
-    package void updateOfflineLeader(long now, uint delay)
+    package(dmangos.world) void updateOfflineLeader(long now, uint delay)
     {
         if (!delay || owner.directory.statusOf(leader) != MemberStatus.offline)
         {
@@ -756,7 +756,7 @@ private:
 }
 
 /// One pending invitation, including the leader when the first accept will create the party.
-package struct OpenGroupInvite
+package(dmangos.world) struct OpenGroupInvite
 {
     uint group;
     ulong leader, recipient;
@@ -766,7 +766,7 @@ package struct OpenGroupInvite
 /// See the module documentation.
 final class Groups
 {
-    package
+    package(dmangos.world)
     {
         WorldDatabase database;
         GroupDirectory directory;
@@ -864,7 +864,7 @@ final class Groups
         return invitedTo.get(guid, null);
     }
 
-    package OpenGroupInvite[] openInvitations()
+    package(dmangos.world) OpenGroupInvite[] openInvitations()
     {
         import std.algorithm.sorting : sort;
 
@@ -876,7 +876,7 @@ final class Groups
         return result;
     }
 
-    package void restoreInvitation(const ref OpenGroupInvite invite)
+    package(dmangos.world) void restoreInvitation(const ref OpenGroupInvite invite)
     {
         if (!invite.leader || !invite.recipient || invite.leader == invite.recipient || of(invite.recipient) !is null)
             return;

@@ -544,7 +544,7 @@ unittest
     import std.algorithm.searching : canFind, count;
     import std.format : format;
     import dmangos.auth.accounts : AccountLevel;
-    import dmangos.world.chatstyle : ChatColor, colored;
+    import dmangos.world.social.chatstyle : ChatColor, colored;
     import dmangos.world.movement : Position;
     import dmangos.world.opcodes;
     import dmangos.world.packets : ClientGuid;

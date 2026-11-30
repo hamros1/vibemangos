@@ -15,9 +15,9 @@
  * name, and what the code needs (`notice`).
  *
  * Members are `ChannelMember`s, which may be on another node of a cluster: the
- * channels are a cluster service (`dmangos.world.channelservice`).
+ * channels are a cluster service (`dmangos.world.social.channelservice`).
  */
-module dmangos.world.channel;
+module dmangos.world.social.channel;
 
 import std.algorithm.iteration : filter;
 import std.algorithm.sorting : sort;
@@ -529,7 +529,7 @@ private:
 }
 
 /// Channel state carried between service hosts. Membership and bans are indexed again on arrival.
-package struct SavedChannel
+package(dmangos.world) struct SavedChannel
 {
     static struct Member
     {
@@ -547,7 +547,7 @@ package struct SavedChannel
 /// See the module documentation.
 final class Channels
 {
-    package
+    package(dmangos.world)
     {
         MemberDirectory directory;
         const ClientData client;
@@ -601,7 +601,7 @@ final class Channels
         return byName.length;
     }
 
-    package SavedChannel[] saveState() const
+    package(dmangos.world) SavedChannel[] saveState() const
     {
         SavedChannel[] result;
         foreach (channel; byName)
@@ -620,7 +620,7 @@ final class Channels
         return result;
     }
 
-    package void restoreState(const(SavedChannel)[] saved)
+    package(dmangos.world) void restoreState(const(SavedChannel)[] saved)
     {
         foreach (ref row; saved)
         {

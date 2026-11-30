@@ -63,7 +63,7 @@ through. A part takes what it uses when it is made, wired once where it is made,
 | `MapDirectory` | world/map.d | a map, or a copy of one, by id |
 | `IdSource` | world/idsource.d | new ids: item guids, mail ids, temporary counters, the gameplay sequence |
 | `ScriptWorld` | world/scriptworld.d | the scripts of spells, area triggers, items and dungeons; database scripts; signals; conditions |
-| `GroupDirectory` | world/group.d | a player's group view across nodes |
+| `GroupDirectory` | world/social/group.d | a player's group view across nodes |
 | `MapWorld` | world/mapworld.d | what a map tells its world (arrivals, deaths, traps) and asks it, and the subsystems acting on maps; what `Map.world` is |
 | `CreatureLore` | world/creaturelore.d | what a creature's AI and a spell's caster know of the world: the spells' and scripts' data, summons, signals, the subsystems spells reach (not a `MapWorld`: the import cycle through `creature.d` crashes dmd) |
 

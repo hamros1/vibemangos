@@ -8,7 +8,7 @@ import dmangos.serialization;
 import dmangos.bytes : ByteWriter;
 import dmangos.protocol.packet : Packet;
 import dmangos.world.data.database : GuildRecord;
-import dmangos.world.guild : GuildCommand, GuildError, GuildEvent, maxRanks;
+import dmangos.world.social.guild : GuildCommand, GuildError, GuildEvent, maxRanks;
 import dmangos.world.opcodes : Opcode;
 
 /// `SMSG_GUILD_COMMAND_RESULT`: `command` on `text` came to `result`.

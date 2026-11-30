@@ -489,7 +489,7 @@ final class Battleground
         const team = m.team;
         if (context.battlegroup !is null && guid in inTeamRaid)
         {
-            import dmangos.world.group : RemoveMethod;
+            import dmangos.world.social.group : RemoveMethod;
 
             inTeamRaid.remove(guid);
             if (auto raid = context.battlegroup.raids.of(guid))
@@ -2421,7 +2421,7 @@ mixin template BattlegroundHandlers()
      */
     private void joinTeamRaid(Battleground copy)
     {
-        import dmangos.world.groupservice : GroupOp;
+        import dmangos.world.social.groupservice : GroupOp;
 
         if (groups.of(player.guid) !is null || player.guid in copy.inTeamRaid)
             return;
@@ -2455,7 +2455,7 @@ mixin template BattlegroundHandlers()
     /// Leaving the copy: out of its team raid; a leader's place passes to whoever leads the raid now.
     private void leaveTeamRaid(Battleground copy, ubyte team)
     {
-        import dmangos.world.groupservice : GroupOp;
+        import dmangos.world.social.groupservice : GroupOp;
 
         if (context.battlegroup !is null || player.guid !in copy.inTeamRaid)
             return;

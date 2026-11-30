@@ -21,10 +21,10 @@
  * reads talents only behind its own `LFG.Matchmaking` option, off by default, which Blizzard never described.
  *
  * The queue here is plain data with no world in it: what it decides comes back as `QueueEvent`s, which the
- * group service (`dmangos.world.groupservice`, on the coordinator in a cluster) carries out on the groups
+ * group service (`dmangos.world.social.groupservice`, on the coordinator in a cluster) carries out on the groups
  * and tells the players.
  */
-module dmangos.world.meetingstone;
+module dmangos.world.social.meetingstone;
 
 import std.sumtype : SumType;
 
