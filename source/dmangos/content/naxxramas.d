@@ -18,15 +18,8 @@ module dmangos.content.naxxramas;
 import core.time : Duration;
 
 import dmangos.scripting;
+import dmangos.scripting.encounter : between, retry, where;
 import dmangos.scripting.state : AppendedSince, appended;
-
-/// Where `who` is, as `ctx` sees it (`Location.init` if it is not here).
-private Location where(C)(ref C ctx, EntityRef who)
-{
-    Location at;
-    ctx.locationOf(who, at);
-    return at;
-}
 
 /// The copy's encounters (CMaNGOS's `TYPE_*`).
 enum NaxxEncounter : ubyte
@@ -121,15 +114,6 @@ enum NaxxSignal : uint
     kelthuzadPlayerBack = 121, /// the copy to Kel'Thuzad: the player of guid `value` is back in his fight's copy
     triggerBase = 1000, /// an area trigger: `triggerBase + id`
 }
-
-/// A random length between `low` and `high` milliseconds.
-private Duration between(ref CreatureContext me, uint low, uint high)
-{
-    return (low + me.random(high - low + 1)).msecs;
-}
-
-/// A step whose cast failed is tried again this soon.
-private enum retry = 400.msecs;
 
 /// What every boss of the copy shares: its encounter under way, failed (home again), done; its aggro, slay
 /// and death lines (`broadcast_text`, `aggroLines` one at random) if it has them.
