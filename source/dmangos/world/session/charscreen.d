@@ -162,6 +162,9 @@ private:
             return R.CHAR_CREATE_ERROR; // a cluster member whose block of ids has not come
         if (!builder.create(characterGuid, account.id, rank, create, skipCinematic, character))
             return R.CHAR_CREATE_ERROR;
+        // The name checked above may have been taken since (another node, or a character here not written yet).
+        if (!env.worldDatabase.claimName(name, characterGuid))
+            return R.CHAR_CREATE_NAME_IN_USE;
 
         env.worldDatabase.saveNewCharacter(character, tutorialRowMissing);
         tutorialRowMissing = false;
@@ -205,6 +208,8 @@ private:
         if (accountRankForCharacterScreen() == AccountLevel.player && (toLowerName(name) in env.worldData.reservedNames) !is null)
             return answer(CharNameResult.CHAR_NAME_RESERVED);
         if (env.worldDatabase.nameTaken(name))
+            return answer(cast(ubyte) CharacterResponse.CHAR_CREATE_NAME_IN_USE);
+        if (!env.worldDatabase.claimName(name, guid)) // taken since the check (another node, or not written yet)
             return answer(cast(ubyte) CharacterResponse.CHAR_CREATE_NAME_IN_USE);
         info!"%s: account %s renamed character '%s' (guid %s) to '%s'"(remoteAddress, account.id, owner.get.name, guid,
             name);
@@ -542,6 +547,22 @@ version (unittest)
 unittest
 {
     assert(motdLines("Hello@@world@") == ["Hello", "world"]);
+}
+
+/// A name another node has claimed, its character not yet written there: the check alone would let it through, the
+/// claim does not (`WorldDatabase.claimName`).
+unittest
+{
+    auto db = newDatabase();
+    db.characterLists.remove(4);
+    auto context = newCreationContext(db);
+    auto client = TestClient(new WorldSession(context, "127.0.0.1"), testKey);
+    authenticate(client);
+    assert(db.claimName("Anduin", 999), "another node's character");
+    assert(!db.nameTaken("Anduin"), "not written yet");
+    assert(createCharacter(client, "aNDUIN", raceHuman, classWarrior) == CharacterResponse.CHAR_CREATE_NAME_IN_USE);
+    assert(db.saved.length == 0, "nothing created");
+    assert(createCharacter(client, "Jaina", raceHuman, classMage) == CharacterResponse.CHAR_CREATE_SUCCESS);
 }
 
 /// Creating a character stores it, shows it in the list and counts it in realmcharacters.

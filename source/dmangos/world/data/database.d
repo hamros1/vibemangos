@@ -601,6 +601,10 @@ interface WriteLedger
      * Runs `work` (one write) and records write `seq` of `stream` as carried out, in one transaction.
      * `beforeCommit` runs last in that transaction, just before its commit: if it throws, the transaction
      * is rolled back (nothing of the write is in the database) and the exception goes on to the caller.
+     *
+     * A write `seq` the stream has already carried out is not carried out again: the connection runs a transaction
+     * again whole when it loses the reply to its `COMMIT` (`MySqlConnection.transaction`), which the server may
+     * have committed. The stream's number is read, and locked, in the same transaction.
      */
     void applying(uint stream, ulong seq, scope void delegate() work, scope void delegate() beforeCommit);
 
@@ -660,6 +664,13 @@ interface WorldDatabase
 
     /// Whether a character already has this (normalized) name.
     @DatabaseRead bool nameTaken(string name);
+    /**
+     * Claims `name` for character `guid` in one statement: false if another character has it. A name checked with
+     * `nameTaken` may be taken by another node, or another session here, before its character is written (behind
+     * the game loop); the claim is what decides. Not queued: the answer is wanted at once. A deleted or unlinked
+     * character's name is free; a renamed one's old name is freed by `renameCharacter`.
+     */
+    @DatabaseWrite bool claimName(string name, uint guid);
 
     /// Characters on every realm, from `realmcharacters`.
     @DatabaseRead uint accountCharacterTotal(uint accountId);
@@ -1343,6 +1354,10 @@ abstract class MySqlWorldDatabaseBase : WorldDatabase, WriteLedger
     void applying(uint stream, ulong seq, scope void delegate() work, scope void delegate() beforeCommit)
     {
         characterDb.transaction({
+            // Already carried out: a transaction run again after its COMMIT's reply was lost, though it committed.
+            auto applied = characterDb.query!"SELECT seq FROM dmangos_write_applied WHERE stream = ? FOR UPDATE"(stream);
+            if (applied.length && applied[0].get!ulong(0) >= seq)
+                return;
             work();
             characterDb.execute!("INSERT INTO dmangos_write_applied (stream, seq) VALUES (?, ?) "
                 ~ "ON DUPLICATE KEY UPDATE seq = VALUES(seq)")(stream, seq);
@@ -2088,6 +2103,8 @@ final class MemoryWorldDatabase : WorldDatabase, WriteLedger
 
     void applying(uint stream, ulong seq, scope void delegate() work, scope void delegate() beforeCommit)
     {
+        if (appliedWrites.get(stream, 0) >= seq)
+            return; // carried out already (`WriteLedger.applying`)
         beforeCommit(); // nothing to roll back: what it refuses is not carried out
         work(); // a write that throws records nothing
         appliedWrites[stream] = seq;
@@ -2421,6 +2438,11 @@ final class MemoryWorldDatabase : WorldDatabase, WriteLedger
 
     void renameCharacter(uint guid, string newName)
     {
+        import std.uni : toLower;
+
+        foreach (n, owner; nameClaims.dup)
+            if (owner == guid && n != newName.toLower)
+                nameClaims.remove(n);
         foreach (ref list; characterLists)
             foreach (ref record; list)
                 if (record.guid == guid)
@@ -3944,6 +3966,23 @@ final class MemoryWorldDatabase : WorldDatabase, WriteLedger
         return GuidCounters(highest + 1, 1, 1, 1, instance + 1, pet + 1);
     }
 
+    /// The names claimed (`claimName`), lower case: the character each is for.
+    uint[string] nameClaims;
+
+    bool claimName(string name, uint guid)
+    {
+        import std.uni : toLower, sicmp;
+
+        if (const owner = name.toLower in nameClaims)
+            return *owner == guid;
+        foreach (list; characterLists)
+            foreach (record; list)
+                if (sicmp(record.name, name) == 0 && record.guid != guid)
+                    return false;
+        nameClaims[name.toLower] = guid;
+        return true;
+    }
+
     bool nameTaken(string name)
     {
         foreach (list; characterLists)
@@ -4025,6 +4064,10 @@ final class MemoryWorldDatabase : WorldDatabase, WriteLedger
         import std.algorithm.iteration : filter;
         import std.array : array;
 
+        foreach (n, owner; nameClaims.dup)
+            if (owner == guid)
+                nameClaims.remove(n);
+
         if (options.method != 1) // as the database does: an unpaid battleground reward goes with its character
         {
             foreach (key; scriptCredits.keys)
@@ -4095,4 +4138,32 @@ final class MemoryWorldDatabase : WorldDatabase, WriteLedger
     {
         return characterLists.get(accountId, null);
     }
+}
+
+// A write carried out already (its transaction run again after the reply to its COMMIT was lost) is not carried out
+// twice: an honor kill would be counted again, an item stored twice.
+unittest
+{
+    auto db = new MemoryWorldDatabase;
+    int ran;
+    db.applying(3, 5, () { ++ran; }, () {});
+    db.applying(3, 5, () { ++ran; }, () {});
+    assert(ran == 1 && db.appliedUpTo(3) == 5, "write 5 carried out once");
+    db.applying(3, 4, () { ++ran; }, () {});
+    assert(ran == 1, "nor an older one");
+    db.applying(3, 6, () { ++ran; }, () {});
+    db.applying(4, 5, () { ++ran; }, () {});
+    assert(ran == 3 && db.appliedUpTo(3) == 6 && db.appliedUpTo(4) == 5, "the next, and another stream's");
+}
+
+// A name is claimed once (any case); a rename frees the old name, a deletion the character's.
+unittest
+{
+    auto db = new MemoryWorldDatabase;
+    assert(db.claimName("Anduin", 1) && db.claimName("Anduin", 1), "its own claim again");
+    assert(!db.claimName("ANDUIN", 2), "another character's, in any case");
+    db.renameCharacter(1, "Varian");
+    assert(db.claimName("Anduin", 2), "freed by the rename");
+    db.deleteCharacter(2, 0, DeleteOptions.init, () => 0u);
+    assert(db.claimName("anduin", 3), "freed by the deletion");
 }
