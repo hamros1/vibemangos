@@ -580,6 +580,22 @@ struct DatabaseWrite
 }
 
 /**
+ * How a write of `WorldDatabase` is carried out behind the game loop (`dmangos.world.core.writebehind`): queued, written
+ * later by the writer's thread in the order made (`Queued`), or carried out at once, after the queue (`Immediate`).
+ * Every method but a `DatabaseRead` says which: a signature change cannot move a write between the two unseen. A
+ * `Queued` one must be queueable (it returns nothing, its arguments plain data passed in: `canQueue`); the build
+ * fails otherwise.
+ */
+struct Queued
+{
+}
+
+/// ditto
+struct Immediate
+{
+}
+
+/**
  * Where the writer behind the game loop (`dmangos.world.core.writebehind`) records which of its writes the
  * database has, so that writing its log again after a crash skips them: the table `dmangos_write_applied`
  * in the characters database, one row per stream of writes (a server, or a node of a cluster), holding the
@@ -646,13 +662,13 @@ interface WorldDatabase
     @DatabaseRead Nullable!WorldAccount findAccount(string username);
 
     @DatabaseRead GmAccess gmAccessFor(uint accountId);
-    @DatabaseWrite bool changeGmRole(uint accountId, string role, bool grant);
+    @Immediate @DatabaseWrite bool changeGmRole(uint accountId, string role, bool grant);
 
     /// Whether the account or the address has a ban in force.
     @DatabaseRead bool isBanned(uint accountId, string ip);
 
     /// Logs the connection in `account_logons`, with the world server as its source.
-    void recordLogon(uint accountId, string ip);
+    @Queued void recordLogon(uint accountId, string ip);
 
     /// The account's characters on this realm, by guid.
     @DatabaseRead CharacterRecord[] characters(uint accountId);
@@ -670,7 +686,7 @@ interface WorldDatabase
      * the game loop); the claim is what decides. Not queued: the answer is wanted at once. A deleted or unlinked
      * character's name is free; a renamed one's old name is freed by `renameCharacter`.
      */
-    @DatabaseWrite bool claimName(string name, uint guid);
+    @Immediate @DatabaseWrite bool claimName(string name, uint guid);
 
     /// Characters on every realm, from `realmcharacters`.
     @DatabaseRead uint accountCharacterTotal(uint accountId);
@@ -685,10 +701,10 @@ interface WorldDatabase
     @DatabaseRead bool hasTutorialData(uint accountId);
 
     /// Stores a newly created character (and, if asked, the account's empty tutorial row).
-    void saveNewCharacter(const ref NewCharacter character, bool insertTutorialData);
+    @Queued void saveNewCharacter(const ref NewCharacter character, bool insertTutorialData);
 
     /// Sets `realmcharacters.numchars` for this realm.
-    void setRealmCharacterCount(uint accountId, uint realmId, uint count);
+    @Queued void setRealmCharacterCount(uint accountId, uint realmId, uint count);
 
     /// The account, name and level of a character, or null.
     @DatabaseRead Nullable!CharacterOwner characterOwner(uint guid);
@@ -697,7 +713,7 @@ interface WorldDatabase
     @DatabaseRead bool isGuildLeader(uint guid);
 
     /// Deletes (or unlinks) a character and everything that belongs to it.
-    void deleteCharacter(uint guid, uint accountId, DeleteOptions options, uint delegate() nextMailId);
+    @Immediate void deleteCharacter(uint guid, uint accountId, DeleteOptions options, uint delegate() nextMailId);
 
     // --- entering and leaving the world ---
 
@@ -705,105 +721,105 @@ interface WorldDatabase
     @DatabaseRead Nullable!CharacterData loadCharacter(uint guid);
 
     /// Stores the home a character without one gets.
-    void insertHomeBind(uint guid, const HomeBind bind);
+    @Queued void insertHomeBind(uint guid, const HomeBind bind);
 
     /// The hearthstone's new place.
-    void updateHomeBind(uint guid, const HomeBind bind);
+    @Queued void updateHomeBind(uint guid, const HomeBind bind);
 
     /// Marks a character (and its account, on this realm) as online or offline.
-    void setOnline(uint guid, uint accountId, bool online, uint realmId);
+    @Queued void setOnline(uint guid, uint accountId, bool online, uint realmId);
 
     /**
      * The character `guid` is played by the node writing as `stream` from now on (`OwnedBy`): queued, so it is
      * written before that node's saves of it and after the earlier owner's (which settled them before the handoff).
      */
-    void claimCharacter(uint guid, uint stream);
+    @Queued void claimCharacter(uint guid, uint stream);
 
     /// At start-up: marks every character and account of this realm as offline.
-    void markAllOffline(uint realmId);
+    @Queued void markAllOffline(uint realmId);
 
     /// Saves where a character is and what changed while it played.
-    @OwnedBy("progress.guid") @Replaces void saveProgress(const ref CharacterProgress progress);
+    @Queued @OwnedBy("progress.guid") @Replaces void saveProgress(const ref CharacterProgress progress);
 
     /// Sets (or, with action 0, clears) an action bar button.
-    @OwnedBy("guid") void setActionButton(uint guid, ubyte button, uint action, ubyte type);
+    @Queued @OwnedBy("guid") void setActionButton(uint guid, ubyte button, uint action, ubyte type);
 
     /// Saves the account's tutorial flags.
-    void saveTutorials(uint accountId, const uint[tutorialFields] tutorials);
+    @Queued void saveTutorials(uint accountId, const uint[tutorialFields] tutorials);
 
     /// A player's corpse (its row replaces any earlier one).
-    void saveCorpse(const ref CorpseRecord corpse);
+    @Queued void saveCorpse(const ref CorpseRecord corpse);
 
     /// The player's corpse is gone.
-    void deleteCorpse(uint player);
+    @Queued void deleteCorpse(uint player);
 
     /// The player's corpse, if it has one.
     @DatabaseRead Nullable!CorpseRecord loadCorpse(uint player);
 
     /// A dead creature comes back at `respawnTime` (0: forget it).
-    void saveCreatureRespawn(uint spawnGuid, long respawnTime);
+    @Queued void saveCreatureRespawn(uint spawnGuid, long respawnTime);
 
     /// The persisted choices for this realm's single-choice world creature pools, keyed by pool.
     @DatabaseRead CreaturePoolState[uint] loadCreaturePoolStates(uint realm);
 
     /// Claim the initial row (revision 0) or update the expected revision. A stale owner cannot renew it.
-    @DatabaseWrite bool updateCreaturePoolState(uint realm, uint pool, ulong revision, uint spawn, long due,
+    @Immediate @DatabaseWrite bool updateCreaturePoolState(uint realm, uint pool, ulong revision, uint spawn, long due,
         const InstanceCorpseRecord corpse = InstanceCorpseRecord.init);
     @DatabaseRead GameObjectPoolState[uint] loadGameObjectPoolStates(uint realm);
-    @DatabaseWrite bool updateGameObjectPoolState(uint realm, uint pool, const ref GameObjectPoolState state,
+    @Immediate @DatabaseWrite bool updateGameObjectPoolState(uint realm, uint pool, const ref GameObjectPoolState state,
         uint exhaustedChest = 0);
 
     /// The player's auras, replacing those saved before.
-    @OwnedBy("player") @Replaces void saveAuras(uint player, const(AuraRecord)[] auras);
+    @Queued @OwnedBy("player") @Replaces void saveAuras(uint player, const(AuraRecord)[] auras);
 
     /// Every guild, with its ranks and members; one guild alone.
     @DatabaseRead GuildRecord[] loadGuilds();
     /// ditto
     @DatabaseRead Nullable!GuildRecord loadGuild(uint id);
     @DatabaseRead ulong guildRevision();
-    @DatabaseWrite ulong commitGuildChange(scope bool delegate(WorldDatabase db, ulong revision) change);
+    @Immediate @DatabaseWrite ulong commitGuildChange(scope bool delegate(WorldDatabase db, ulong revision) change);
     /// Reserves a guild ID. A stale invitation must never point at a guild created later.
-    @DatabaseWrite uint nextGuildId();
+    @Immediate @DatabaseWrite uint nextGuildId();
     /// A guild's own row (name, leader, emblem, texts), written whole (created if new).
-    void saveGuild(const ref GuildRecord guild);
+    @Queued void saveGuild(const ref GuildRecord guild);
     /// Its ranks, all of them (the old rows go).
-    void saveGuildRanks(uint guild, const(GuildRankRecord)[] ranks);
+    @Queued void saveGuildRanks(uint guild, const(GuildRankRecord)[] ranks);
     /// A member's row (created if new).
-    void saveGuildMember(uint guild, uint member, uint rank, string publicNote, string officerNote);
+    @Queued void saveGuildMember(uint guild, uint member, uint rank, string publicNote, string officerNote);
     /// A member gone.
-    void deleteGuildMember(uint member);
+    @Queued void deleteGuildMember(uint member);
     /// An event of the guild's log, in its place (`logGuid`: the row there before goes).
-    void saveGuildEvent(uint guild, const ref GuildEventRecord event);
+    @Queued void saveGuildEvent(uint guild, const ref GuildEventRecord event);
     /// A guild gone: its rows, ranks, members and log.
-    void deleteGuild(uint guild);
+    @Queued void deleteGuild(uint guild);
 
     /// The petition (charter) of item `petition`, with its signers; null if none.
     @DatabaseRead Nullable!PetitionRecord loadPetition(uint petition);
     /// A new charter of `owner`'s (its older ones go).
-    void createPetition(uint owner, uint petition, string name);
+    @Queued void createPetition(uint owner, uint petition, string name);
     /// A signature; whether an account signed a petition already.
-    void signPetition(uint owner, uint petition, uint player, uint account);
+    @Queued void signPetition(uint owner, uint petition, uint player, uint account);
     /// ditto
     @DatabaseRead bool accountSignedPetition(uint account, uint petition);
     /// A charter turned in or gone.
-    void deletePetition(uint petition);
+    @Queued void deletePetition(uint petition);
     /// A character's own charters and its signatures go (it joined a guild).
-    void deletePetitionsOf(uint player);
+    @Queued void deletePetitionsOf(uint player);
 
     /// `character_social`: the player's friends and ignored players.
     @DatabaseRead SocialRow[] loadSocial(uint player);
     /// ditto: one row, written (flags 0: deleted)
-    void saveSocial(uint player, uint other, ubyte flags);
+    @Queued void saveSocial(uint player, uint other, ubyte flags);
     /// Whether `player` ignores `other`.
     @DatabaseRead bool isIgnoring(uint player, uint other);
 
     /// `characters.resettalents_cost` and `resettalents_time`: what the last talent reset cost, and when.
-    @OwnedBy("player") void saveTalentReset(uint player, uint cost, long time);
+    @Queued @OwnedBy("player") void saveTalentReset(uint player, uint cost, long time);
     /// ditto
     @DatabaseRead void loadTalentReset(uint player, out uint cost, out long time);
 
     /// `character_spell_cooldown`: the player's cooldowns still running, all of them (the old rows go).
-    @OwnedBy("player") @Replaces void saveCooldowns(uint player, const(CooldownRecord)[] cooldowns);
+    @Queued @OwnedBy("player") @Replaces void saveCooldowns(uint player, const(CooldownRecord)[] cooldowns);
 
     /// ditto, as saved
     @DatabaseRead CooldownRecord[] loadCooldowns(uint player);
@@ -811,33 +827,33 @@ interface WorldDatabase
     /// `character_pet` and `pet_spell`: every pet of `owner`, in id order.
     @DatabaseRead PetRecord[] loadPets(uint owner);
     @DatabaseRead string loadPlayerSummons(uint player);
-    @Replaces void savePlayerSummons(uint player, string state);
+    @Queued @Replaces void savePlayerSummons(uint player, string state);
     /// Update position and active effects atomically when they describe the same transition.
-    @OwnedBy("progress.guid") void savePlayerRecovery(const ref CharacterProgress progress, string state);
+    @Queued @OwnedBy("progress.guid") void savePlayerRecovery(const ref CharacterProgress progress, string state);
     /// `dmangos_gm_session`: a gateway login's GM toggles, for its recovery after a crash (hex; empty: none).
     @DatabaseRead string loadGmSession(uint player);
     /// ditto; empty deletes the row
-    @Replaces void saveGmSession(uint player, string state);
+    @Queued @Replaces void saveGmSession(uint player, string state);
     @DatabaseRead PartySummonCheckpoint loadPartySummonOffer(uint player);
-    @DatabaseWrite bool publishPartySummonOffer(uint player, ulong sequence, string state);
-    @DatabaseWrite bool consumePartySummonOffer(uint player, ulong sequence);
-    void deletePartySummonOffer(uint player);
+    @Immediate @DatabaseWrite bool publishPartySummonOffer(uint player, ulong sequence, string state);
+    @Immediate @DatabaseWrite bool consumePartySummonOffer(uint player, ulong sequence);
+    @Queued void deletePartySummonOffer(uint player);
     /// A pet's row and spells, written whole.
-    void savePet(const ref PetRecord pet);
+    @Queued void savePet(const ref PetRecord pet);
     /// A pet moved to another slot.
-    void setPetSlot(uint owner, uint pet, uint slot);
+    @Queued void setPetSlot(uint owner, uint pet, uint slot);
     /// A pet gone for good (abandoned): its row, spells, auras and cooldowns.
-    void deletePet(uint owner, uint pet);
+    @Queued void deletePet(uint owner, uint pet);
     /// `characters.stable_slots`: how many stable slots the player bought.
     @DatabaseRead uint loadStableSlots(uint player);
     /// ditto
-    void saveStableSlots(uint player, uint slots);
+    @Queued void saveStableSlots(uint player, uint slots);
 
     /// The player's saved auras.
     @DatabaseRead AuraRecord[] loadAuras(uint player);
 
     /// The player's reputation: these factions' rows replaced.
-    @OwnedBy("player") void saveReputation(uint player, const(ReputationRecord)[] rows);
+    @Queued @OwnedBy("player") void saveReputation(uint player, const(ReputationRecord)[] rows);
 
     /// The player's `character_reputation` rows.
     @DatabaseRead ReputationRecord[] loadReputation(uint player);
@@ -849,15 +865,15 @@ interface WorldDatabase
     @DatabaseRead BattlegroundData loadBattlegroundData(uint player);
 
     /// The player's `character_battleground_data` row replaced (deleted if the player is in no copy and came from nowhere).
-    void saveBattlegroundData(uint player, const BattlegroundData data);
+    @Queued void saveBattlegroundData(uint player, const BattlegroundData data);
     /// A battle's scoreboard kept (`Battleground.ScoreStatistics`): its row, and each player's under its id.
-    void savePvpStats(const PvpStatsBattleground battle, const(PvpStatsPlayer)[] players);
+    @Queued void savePvpStats(const PvpStatsBattleground battle, const(PvpStatsPlayer)[] players);
 
     /**
      * The player's honor: the columns, and the honor gained since the
      * last save (`character_honor_cp` rows added).
      */
-    void saveHonor(uint player, const HonorColumns columns, const(HonorPointRecord)[] added);
+    @Queued void saveHonor(uint player, const HonorColumns columns, const(HonorPointRecord)[] added);
 
     // --- the honor week (`dmangos.world.combat.honorweek`) ---
 
@@ -865,7 +881,7 @@ interface WorldDatabase
     @DatabaseRead uint nextHonorMaintenance();
 
     /// ditto
-    void setNextHonorMaintenance(uint day);
+    @Queued void setNextHonorMaintenance(uint day);
 
     /// The day of the oldest honorable `character_honor_cp` row; 0 if none.
     @DatabaseRead uint oldestHonorDay();
@@ -874,19 +890,19 @@ interface WorldDatabase
     @DatabaseRead HonorWeekEntry[] honorWeek(uint from, uint until);
 
     /// A player's rating after a week, and with `setStanding` its place in last week's standing.
-    void setHonorRating(uint player, float rating, uint standing, bool setStanding);
+    @Queued void setHonorRating(uint player, float rating, uint standing, bool setStanding);
 
     /// Every player's place in last week's standing back to none.
-    void clearHonorStandings();
+    @Queued void clearHonorStandings();
 
     /// The kills of rows before `day` added to the stored totals, and the rows deleted.
-    void foldHonorPoints(uint day);
+    @Queued void foldHonorPoints(uint day);
 
     /// The quests that changed (a status of none, never rewarded, deletes the row).
-    @OwnedBy("player") void saveQuestStatus(uint player, const(QuestStatus)[] quests);
+    @Queued @OwnedBy("player") void saveQuestStatus(uint player, const(QuestStatus)[] quests);
 
     /// A mail sent: the mail and its item row.
-    void sendMail(const ref MailRecord mail);
+    @Queued void sendMail(const ref MailRecord mail);
 
     /// The player's mail, delivered or not, oldest first (`_LoadMail`).
     @DatabaseRead MailRecord[] loadMail(uint receiver);
@@ -895,25 +911,25 @@ interface WorldDatabase
     @DatabaseRead Nullable!MailRecord mailById(uint id);
 
     /// A mail's money, cash on delivery, flags and item (`_SaveMail`'s update).
-    void updateMail(const ref MailRecord mail);
+    @Queued void updateMail(const ref MailRecord mail);
 
     /// The mail and its item row are gone.
-    void deleteMail(uint id);
+    @Queued void deleteMail(uint id);
 
     /// The mail whose time is up by `now` (Unix time), oldest first.
     @DatabaseRead MailRecord[] expiredMail(long now);
 
     /// An item gone with its mail (`item_instance`).
-    void deleteLooseItem(uint guid);
+    @Queued void deleteLooseItem(uint guid);
 
     /// `item_text`: a body.
-    void saveItemText(uint id, string text);
+    @Queued void saveItemText(uint id, string text);
 
     /// ditto; empty if there is none.
     @DatabaseRead string itemText(uint id);
 
     /// An item kept outside any inventory (in the mail), as `item_instance` with its owner to be.
-    void saveLooseItem(const ref ItemRecord item, uint owner);
+    @Queued void saveLooseItem(const ref ItemRecord item, uint owner);
 
     /// ditto, to take it back out; null if there is none.
     @DatabaseRead Nullable!ItemRecord looseItem(uint guid);
@@ -925,7 +941,7 @@ interface WorldDatabase
     @DatabaseRead long[uint] loadCreatureRespawns();
 
     /// A new auction.
-    void insertAuction(const ref AuctionRecord auction);
+    @Queued void insertAuction(const ref AuctionRecord auction);
 
     /// The auctions of house `houseId` (0: of every house).
     @DatabaseRead AuctionRecord[] loadAuctions(uint houseId);
@@ -934,10 +950,10 @@ interface WorldDatabase
     @DatabaseRead Nullable!AuctionRecord auctionById(uint id);
 
     /// A bid: true if the auction still had the bid `oldBid` of `oldBidder` (it now has the new one).
-    @DatabaseWrite bool bidOnAuction(uint id, uint oldBidder, uint oldBid, uint bidder, uint bid);
+    @Immediate @DatabaseWrite bool bidOnAuction(uint id, uint oldBidder, uint oldBid, uint bidder, uint bid);
 
     /// The auction gone (sold, cancelled, expired): true if it was still there with the bid `bid`.
-    @DatabaseWrite bool deleteAuction(uint id, uint bid);
+    @Immediate @DatabaseWrite bool deleteAuction(uint id, uint bid);
 
     /// The auctions over by `now` (Unix time).
     @DatabaseRead AuctionRecord[] expiredAuctions(long now);
@@ -946,7 +962,7 @@ interface WorldDatabase
     @DatabaseRead uint maxAuctionId();
 
     /// A used-up game object comes back at `respawnTime` (0: it is back).
-    void saveGameObjectRespawn(uint spawnGuid, long respawnTime);
+    @Queued void saveGameObjectRespawn(uint spawnGuid, long respawnTime);
 
     /// Every game object used up now: spawn guid -> when it comes back (Unix time).
     @DatabaseRead long[uint] loadGameObjectRespawns();
@@ -955,55 +971,55 @@ interface WorldDatabase
     @DatabaseRead InstanceRecords loadInstances();
 
     /// An instance made (`instance`): its map, and (a raid's) when it resets (Unix time; 0: when empty).
-    void saveInstance(uint id, uint map, long resetTime);
+    @Queued void saveInstance(uint id, uint map, long resetTime);
 
     /// An instance reset: its row, binds and respawn rows go.
-    void deleteInstance(uint id);
+    @Queued void deleteInstance(uint id);
 
     /// `instance.data`: its dungeon script's state.
-    void saveInstanceData(uint id, string data);
+    @Queued void saveInstanceData(uint id, string data);
 
-    void saveInstanceChest(const InstanceChestRecord chest);
+    @Queued void saveInstanceChest(const InstanceChestRecord chest);
     @DatabaseRead InstanceChestRecord[] loadOutdoorChests();
     @DatabaseRead InstanceChestRecord loadOutdoorChest(uint spawn);
     /// Retire the original chest and record its respawn together.
-    void finishOutdoorChest(uint spawn, long respawnAt);
-    void finishScriptedOutdoorChest(uint realm, ulong actor, uint spawn);
+    @Queued void finishOutdoorChest(uint spawn, long respawnAt);
+    @Queued void finishScriptedOutdoorChest(uint realm, ulong actor, uint spawn);
     /// When recording a native creature's death, commit its respawn deadline with the corpse.
-    void saveInstanceCorpse(const InstanceCorpseRecord corpse, long respawnAt);
-    void deleteInstanceCorpse(uint instance, uint spawn);
+    @Queued void saveInstanceCorpse(const InstanceCorpseRecord corpse, long respawnAt);
+    @Queued void deleteInstanceCorpse(uint instance, uint spawn);
     /// Deletes the outdoor corpses that expired before `before` (Unix time): nothing restores them any more.
-    void purgeExpiredOutdoorCorpses(long before);
+    @Queued void purgeExpiredOutdoorCorpses(long before);
     @DatabaseRead InstanceCorpseRecord[] loadOutdoorCorpses();
     @DatabaseRead PickpocketRecord loadPickpocket(uint instance, uint spawn);
-    void savePickpocket(const PickpocketRecord pocket);
+    @Queued void savePickpocket(const PickpocketRecord pocket);
     @DatabaseRead QuestActorCheckpoint[] loadQuestActors(uint realm);
-    void saveQuestActor(uint realm, const QuestActorCheckpoint actor);
-    void deleteQuestActor(uint realm, ulong actor);
+    @Queued void saveQuestActor(uint realm, const QuestActorCheckpoint actor);
+    @Queued void deleteQuestActor(uint realm, ulong actor);
     @DatabaseRead DungeonFightCheckpoint[] loadDungeonFights(uint instance);
-    void saveDungeonFight(uint instance, const DungeonFightCheckpoint fight);
-    void deleteDungeonFight(uint instance, uint spawn);
+    @Queued void saveDungeonFight(uint instance, const DungeonFightCheckpoint fight);
+    @Queued void deleteDungeonFight(uint instance, uint spawn);
     @DatabaseRead OutdoorScriptCheckpoint[] loadOutdoorScripts(uint realm);
-    @DatabaseWrite bool beginOutdoorScript(uint realm, const ref OutdoorScriptCheckpoint script);
-    @DatabaseWrite bool advanceOutdoorScript(uint realm, ushort origin, ulong sequence, uint cursor, bool finished,
+    @Immediate @DatabaseWrite bool beginOutdoorScript(uint realm, const ref OutdoorScriptCheckpoint script);
+    @Immediate @DatabaseWrite bool advanceOutdoorScript(uint realm, ushort origin, ulong sequence, uint cursor, bool finished,
         const(OutdoorQuestUpdate)[] updates = null, const(QuestActorCheckpoint)[] summons = null,
         const(OutdoorScriptCheckpoint)[] relays = null, const(OutdoorSummonRequest)[] forwards = null,
         const(OutdoorWorldState)[] worldStates = null, const(ScriptQuestCredit)[] credits = null);
-    @DatabaseWrite bool enqueueScriptQuestCredit(uint realm, const ref ScriptQuestCredit credit);
+    @Immediate @DatabaseWrite bool enqueueScriptQuestCredit(uint realm, const ref ScriptQuestCredit credit);
     @DatabaseRead ScriptQuestCredit[] pendingScriptQuestCredits(uint realm);
-    @DatabaseWrite bool consumeScriptQuestCredit(uint realm, const ref ScriptQuestCredit credit, const(QuestStatus)[] quests);
+    @Immediate @DatabaseWrite bool consumeScriptQuestCredit(uint realm, const ref ScriptQuestCredit credit, const(QuestStatus)[] quests);
     /// Reserve a disjoint range above both the previous reservation and the supplied floor.
-    @DatabaseWrite ulong reserveGameplaySequences(uint realm, ushort node, ulong floor, uint count);
+    @Immediate @DatabaseWrite ulong reserveGameplaySequences(uint realm, ushort node, ulong floor, uint count);
     @DatabaseRead OutdoorWorldState[] loadOutdoorWorldStates(uint realm);
-    @DatabaseWrite void saveOutdoorWorldState(uint realm, const ref OutdoorWorldState state);
+    @Queued @DatabaseWrite void saveOutdoorWorldState(uint realm, const ref OutdoorWorldState state);
     @DatabaseRead OutdoorSummonRequest[] loadOutdoorSummons(uint realm);
-    @DatabaseWrite bool enqueueOutdoorSummon(uint realm, const ref OutdoorSummonRequest request);
+    @Immediate @DatabaseWrite bool enqueueOutdoorSummon(uint realm, const ref OutdoorSummonRequest request);
     @DatabaseRead bool outdoorSummonsPending(uint realm, ushort origin, ulong sequence);
-    @DatabaseWrite bool commitOutdoorSummon(uint realm, const ref OutdoorSummonRequest request,
+    @Immediate @DatabaseWrite bool commitOutdoorSummon(uint realm, const ref OutdoorSummonRequest request,
         const ref QuestActorCheckpoint actor, const(OutdoorScriptCheckpoint)[] relays, uint chest = 0);
-    @DatabaseWrite bool commitOutdoorDespawn(uint realm, const ref OutdoorSummonRequest request, ulong actor, uint chest = 0,
+    @Immediate @DatabaseWrite bool commitOutdoorDespawn(uint realm, const ref OutdoorSummonRequest request, ulong actor, uint chest = 0,
         long respawnAt = 0);
-    @DatabaseWrite bool retireOutdoorSummon(uint realm, const ref OutdoorSummonRequest request);
+    @Immediate @DatabaseWrite bool retireOutdoorSummon(uint realm, const ref OutdoorSummonRequest request);
 
     /// The map of instance `id`; uint.max if there is no such instance.
     @DatabaseRead uint instanceMapOf(uint id);
@@ -1012,63 +1028,63 @@ interface WorldDatabase
     @DatabaseRead uint[uint] instanceBindsOf(uint player);
 
     /// `character_instance` (`group` false, `owner` a character) or `group_instance` (`owner` a leader).
-    void saveInstanceBind(bool group, uint owner, uint instance, bool permanent);
+    @Queued void saveInstanceBind(bool group, uint owner, uint instance, bool permanent);
 
     /// Realm-wide rolling instance history, kept in the realm's shared character database.
     @DatabaseRead bool instanceLimitReached(uint account, uint instance, long now);
-    @DatabaseWrite bool admitInstance(uint account, uint instance, long now);
+    @Immediate @DatabaseWrite bool admitInstance(uint account, uint instance, long now);
 
     /// A saved `creature` spawn, with its ID allocated by the world database.
-    @DatabaseWrite uint createCreatureSpawn(const ref CreatureSpawn spawn);
+    @Immediate @DatabaseWrite uint createCreatureSpawn(const ref CreatureSpawn spawn);
 
     /// The first counter in a new reserved block of temporary object IDs, or null if fenced.
-    @DatabaseWrite Nullable!ulong reserveTemporaryCounters(uint realm, uint count);
+    @Immediate @DatabaseWrite Nullable!ulong reserveTemporaryCounters(uint realm, uint count);
 
     /// A saved spawn with a direct creature entry.
     @DatabaseRead Nullable!CreatureSpawn savedCreatureSpawn(uint guid);
 
-    @DatabaseWrite bool saveSpawnWaypoints(uint spawn, MotionType mode, const(WaypointNode)[] nodes);
+    @Immediate @DatabaseWrite bool saveSpawnWaypoints(uint spawn, MotionType mode, const(WaypointNode)[] nodes);
 
-    @DatabaseWrite bool saveGmSpawnLink(uint follower, const ref imported!"dmangos.world.creatures.linking".CreatureLink link);
-    @DatabaseWrite bool addGmNpcSpell(uint list, uint spell, int target, uint repeatMs);
-    @DatabaseWrite bool setGmTransportPeriod(uint entry, uint period);
+    @Immediate @DatabaseWrite bool saveGmSpawnLink(uint follower, const ref imported!"dmangos.world.creatures.linking".CreatureLink link);
+    @Immediate @DatabaseWrite bool addGmNpcSpell(uint list, uint spell, int target, uint repeatMs);
+    @Immediate @DatabaseWrite bool setGmTransportPeriod(uint entry, uint period);
 
     /// Direct creature spawn rows added above a node's initial world-data snapshot.
     @DatabaseRead CreatureSpawn[] savedCreatureSpawnsAfter(uint guid);
 
     /// An explicit spawn ID, including replays of writes queued by older releases.
-    void insertCreatureSpawn(const ref CreatureSpawn spawn);
+    @Queued void insertCreatureSpawn(const ref CreatureSpawn spawn);
 
     /// A spawn a GM deleted.
-    void deleteCreatureSpawn(uint guid);
+    @Queued void deleteCreatureSpawn(uint guid);
 
     /// Confirm the world row is gone before the map drops the saved spawn.
-    @DatabaseWrite bool eraseSavedSpawn(uint guid, bool gameObject);
+    @Immediate @DatabaseWrite bool eraseSavedSpawn(uint guid, bool gameObject);
 
     /// A creature's quest a GM added or removed: `creature_questrelation` (`start`) or `creature_involvedrelation`.
-    void insertQuestRelation(bool start, uint entry, uint quest);
+    @Queued void insertQuestRelation(bool start, uint entry, uint quest);
     /// ditto
-    void deleteQuestRelation(bool start, uint entry, uint quest);
+    @Queued void deleteQuestRelation(bool start, uint entry, uint quest);
 
     /// A creature template's scale a GM fixed (`creature_template.Scale`).
-    void updateCreatureScale(uint entry, float scale);
+    @Queued void updateCreatureScale(uint entry, float scale);
 
-    @DatabaseWrite bool insertTrainerLesson(uint entry, uint spell, uint cost, ubyte requiredLevel);
+    @Immediate @DatabaseWrite bool insertTrainerLesson(uint entry, uint spell, uint cost, ubyte requiredLevel);
     @DatabaseRead imported!"dmangos.world.creatures.npcdata".TrainerSpell[] loadTrainerLessons(uint entry,
         const imported!"dmangos.world.spells".SpellData spells);
     @DatabaseRead imported!"dmangos.world.character.quests".QuestData loadQuestCatalog();
-    @DatabaseWrite imported!"dmangos.world.character.quests".QuestData reloadQuestCatalog();
+    @Immediate @DatabaseWrite imported!"dmangos.world.character.quests".QuestData reloadQuestCatalog();
 
     /// A vendor's ware a GM added (`npc_vendor`: unlimited, in `slot`) or removed.
-    void insertVendorItem(uint entry, uint item);
+    @Queued void insertVendorItem(uint entry, uint item);
     /// ditto
-    void deleteVendorItem(uint entry, uint item);
+    @Queued void deleteVendorItem(uint entry, uint item);
 
     /// A saved `gameobject` spawn, with its ID allocated by the world database.
-    @DatabaseWrite uint createGameObjectSpawn(const ref GameObjectSpawn spawn);
+    @Immediate @DatabaseWrite uint createGameObjectSpawn(const ref GameObjectSpawn spawn);
 
     /// Save a game object's transform while keeping the rest of its row.
-    @DatabaseWrite bool updateGameObjectPlacement(const ref GameObjectSpawn spawn);
+    @Immediate @DatabaseWrite bool updateGameObjectPlacement(const ref GameObjectSpawn spawn);
 
     /// A saved spawn with a direct game-object entry.
     @DatabaseRead Nullable!GameObjectSpawn savedGameObjectSpawn(uint guid);
@@ -1080,19 +1096,19 @@ interface WorldDatabase
     @DatabaseRead GameObjectSpawn[] savedGameObjectSpawnsOnMap(uint map);
 
     /// A saved game object at its existing ID, including replays of queued writes.
-    void insertGameObjectSpawn(const ref GameObjectSpawn spawn);
+    @Queued void insertGameObjectSpawn(const ref GameObjectSpawn spawn);
 
     /// A game object spawn a GM deleted.
-    void deleteGameObjectSpawn(uint guid);
+    @Queued void deleteGameObjectSpawn(uint guid);
 
     /// A character's bind to an instance revoked (`character_instance`).
-    void deleteInstanceBind(uint guid, uint instance);
+    @Queued void deleteInstanceBind(uint guid, uint instance);
 
     /// A creature (or game object) spawn dead (used up) in an instance until `until` (`creature_respawn`, `gameobject_respawn`).
-    void saveInstanceRespawn(bool gameObject, uint spawnGuid, uint instance, long until);
+    @Queued void saveInstanceRespawn(bool gameObject, uint spawnGuid, uint instance, long until);
 
     /// A creature spawn of an instance alive again (its `creature_respawn` row goes).
-    void deleteInstanceRespawn(uint spawnGuid, uint instance);
+    @Queued void deleteInstanceRespawn(uint spawnGuid, uint instance);
 
     /// Name, race, gender and class of a character, or null.
     @DatabaseRead Nullable!NameInfo nameInfo(uint guid);
@@ -1101,88 +1117,88 @@ interface WorldDatabase
     @DatabaseRead GroupRecord[] loadGroups();
 
     @DatabaseRead GroupLootRotation loadGroupLootRotation(uint group, ushort node, ulong drop);
-    @DatabaseWrite bool recordGroupLootRotation(uint group, ushort node, ulong drop, const ref GroupLootRotation turn, long now);
+    @Immediate @DatabaseWrite bool recordGroupLootRotation(uint group, ushort node, ulong drop, const ref GroupLootRotation turn, long now);
 
     /// Deposits every group share together, identified by the original drop's immutable payout token.
-    @DatabaseWrite bool saveLootCoinSplit(ushort issuer, ulong token, const(LootCoinCredit)[] shares);
+    @Immediate @DatabaseWrite bool saveLootCoinSplit(ushort issuer, ulong token, const(LootCoinCredit)[] shares);
     @DatabaseRead uint[] pendingLootCoinPlayers();
     /**
      * Adds the player's unpaid credits to `wallet`, the online session's live purse, saves the sum as the
      * character's money and marks the credits paid in the same transaction. The saved money is never the
      * older `characters.money`, which may not yet hold what the session spent.
      */
-    @DatabaseWrite LootCoinRedemption redeemLootCoins(uint player, uint wallet, long now);
+    @Immediate @DatabaseWrite LootCoinRedemption redeemLootCoins(uint player, uint wallet, long now);
 
     /// The `groups` row of a new group.
-    void createGroup(const ref GroupRecord group);
+    @Queued void createGroup(const ref GroupRecord group);
 
     /// The `groups` columns that change after creation.
-    void updateGroup(const ref GroupRecord group);
+    @Queued void updateGroup(const ref GroupRecord group);
 
     /// Deletes a group and its members.
-    void deleteGroup(uint groupId);
+    @Queued void deleteGroup(uint groupId);
 
     /// A member joins a group.
-    void addGroupMember(uint groupId, const GroupMemberRecord member);
+    @Queued void addGroupMember(uint groupId, const GroupMemberRecord member);
 
     /// A member's assistant flag and sub-group.
-    void updateGroupMember(const GroupMemberRecord member);
+    @Queued void updateGroupMember(const GroupMemberRecord member);
 
     /// A member leaves its group.
-    void removeGroupMember(uint guid);
+    @Queued void removeGroupMember(uint guid);
 
     // --- what GM commands change ---
 
     /// `account.mutetime`: chat is off until `until` (Unix time); 0 lifts it.
-    void setMuteTime(uint accountId, long until);
+    @Queued void setMuteTime(uint accountId, long until);
 
     /// The guid of the character called `name`, or 0.
     @DatabaseRead uint characterGuid(string name);
 
     @DatabaseRead GmNameReview[] gmNamesToReview();
-    @DatabaseWrite bool gmMarkNameForChange(uint guid, string name);
+    @Immediate @DatabaseWrite bool gmMarkNameForChange(uint guid, string name);
 
     /// Gives an offline character a new name (`characters.name`).
-    void renameCharacter(uint guid, string newName);
+    @Queued void renameCharacter(uint guid, string newName);
 
     /// A guild's name in the database (`.guild rename`: what the next start loads).
-    void renameGuild(uint guildId, string name);
+    @Queued void renameGuild(uint guildId, string name);
 
     /// Sets flags in an offline character's `at_login` (a rename asked for: `.character forcerename`).
-    void addAtLoginFlags(uint guid, uint flags);
+    @Queued void addAtLoginFlags(uint guid, uint flags);
 
     /// Moves a character that is not online (`.summon` of an offline player).
-    void moveOfflineCharacter(uint guid, uint map, float x, float y, float z, uint zone);
+    @Queued void moveOfflineCharacter(uint guid, uint map, float x, float y, float z, uint zone);
 
     /// A bug report or suggestion from a client (`bugreport`).
-    void saveBugReport(string type, string content);
+    @Queued void saveBugReport(string type, string content);
 
     /// A wrapped item's own entry and flags (`character_gifts`): kept, read back (found: true), and dropped.
-    void saveGift(uint owner, uint item, uint entry, uint flags);
+    @Queued void saveGift(uint owner, uint item, uint entry, uint flags);
     /// ditto
     @DatabaseRead bool loadGift(uint item, out uint entry, out uint flags);
     /// ditto
-    void deleteGift(uint item);
+    @Queued void deleteGift(uint item);
 
     /// The raids' next resets (`instance_reset`: Unix time, by map); and one's change.
     @DatabaseRead long[uint] loadRaidResets();
     /// ditto
-    void saveRaidReset(uint map, long time);
+    @Queued void saveRaidReset(uint map, long time);
 
     /// A pet's auras that last (`pet_aura`), all of them (the old rows go); and those saved.
-    void savePetAuras(uint pet, const(AuraRecord)[] auras);
+    @Queued void savePetAuras(uint pet, const(AuraRecord)[] auras);
     /// ditto
     @DatabaseRead AuraRecord[] loadPetAuras(uint pet);
 
     /// A pet's cooldowns still running (`pet_spell_cooldown`: spell, Unix time ready), all of them; and those saved.
-    void savePetCooldowns(uint pet, const(ulong[2])[] cooldowns);
+    @Queued void savePetCooldowns(uint pet, const(ulong[2])[] cooldowns);
     /// ditto
     @DatabaseRead ulong[2][] loadPetCooldowns(uint pet);
 
     /// The game events on when last looked (`game_event_status`), and one's change.
     @DatabaseRead ushort[] gameEventStatus();
     /// ditto
-    void setGameEventStatus(ushort event, bool on);
+    @Queued void setGameEventStatus(ushort event, bool on);
 
     /// The characters of races in `raceMask` (and, `quest` not 0, rewarded for it): a game event's letters' receivers.
     @DatabaseRead uint[] charactersFor(uint raceMask, uint quest);
@@ -1190,48 +1206,48 @@ interface WorldDatabase
     /// A server-wide state's saved text (`world_state`, by its id: 1 the war effort), empty if none; and its change.
     @DatabaseRead string worldState(uint id);
     /// ditto
-    @Replaces void saveWorldState(uint id, string data);
+    @Queued @Replaces void saveWorldState(uint id, string data);
 
     /// The client's saved settings of `type` (macros, key bindings, ...): the account's (`account_data`) or,
     /// `perCharacter`, the character's (`character_account_data`); `owner` the account or character.
-    void saveAccountData(bool perCharacter, uint owner, uint type, long time, const(ubyte)[] data);
+    @Queued void saveAccountData(bool perCharacter, uint owner, uint type, long time, const(ubyte)[] data);
     @DatabaseRead const(ubyte)[] accountData(bool perCharacter, uint owner, uint type); /// ditto
 
     /// GM tickets (`gm_tickets`): every ticket, the open ones only (`closed` too with `all`).
     @DatabaseRead TicketRecord[] tickets(bool all);
     /// A new ticket; returns its id.
-    @DatabaseWrite uint addTicket(TicketRecord ticket);
+    @Immediate @DatabaseWrite uint addTicket(TicketRecord ticket);
     /// A ticket's text changed, at `now`.
-    void updateTicketText(uint id, string text, long now);
+    @Queued void updateTicketText(uint id, string text, long now);
     /// A ticket removed (closed, kept); or deleted for good.
-    void closeTicket(uint id);
-    void deleteTicket(uint id); /// ditto
+    @Queued void closeTicket(uint id);
+    @Queued void deleteTicket(uint id); /// ditto
 
     /// One spell learned, or changed (a higher rank made it inactive).
-    @OwnedBy("guid") void saveSpell(uint guid, uint spell, bool active, bool disabled);
+    @Queued @OwnedBy("guid") void saveSpell(uint guid, uint spell, bool active, bool disabled);
 
     /// A spell forgotten: its row is deleted.
-    @OwnedBy("guid") void deleteSpell(uint guid, uint spell);
+    @Queued @OwnedBy("guid") void deleteSpell(uint guid, uint spell);
 
     /// One skill's value and maximum; a `max` of 0 removes it.
-    @OwnedBy("guid") void saveSkill(uint guid, uint skill, uint value, uint max);
+    @Queued @OwnedBy("guid") void saveSkill(uint guid, uint skill, uint value, uint max);
 
     /**
      * Inventory changes with the money and `playerBytes2` (the bank bag slots bought) that
      * paid for them, in one transaction: each item's `character_inventory` and
      * `item_instance` rows written or deleted.
      */
-    @OwnedBy("owner") void saveInventory(uint owner, uint money, uint playerBytes2, const(ItemChange)[] changes);
+    @Queued @OwnedBy("owner") void saveInventory(uint owner, uint money, uint playerBytes2, const(ItemChange)[] changes);
 
     /// Commits the inventory award and the remaining chest loot together.
-    void saveChestAward(uint owner, uint money, uint playerBytes2, const(ItemChange)[] changes,
+    @Queued void saveChestAward(uint owner, uint money, uint playerBytes2, const(ItemChange)[] changes,
         const InstanceChestRecord chest);
 
     /// Commits the inventory award and the remaining corpse loot together.
-    void saveCorpseAward(uint owner, uint money, uint playerBytes2, const(ItemChange)[] changes,
+    @Queued void saveCorpseAward(uint owner, uint money, uint playerBytes2, const(ItemChange)[] changes,
         const InstanceCorpseRecord corpse);
 
-    void savePickpocketAward(uint owner, uint money, uint playerBytes2, const(ItemChange)[] changes,
+    @Queued void savePickpocketAward(uint owner, uint money, uint playerBytes2, const(ItemChange)[] changes,
         const PickpocketRecord pocket);
 
     @DatabaseRead LootAwardResult loadLootAward(const ref LootAwardKey key);
@@ -1239,27 +1255,27 @@ interface WorldDatabase
      * Takes the award's token for its recipient before the item is made: records it claimed (`lootAwardClaimed`),
      * unless a result (the loot's node expiring it) is already recorded. True when this call recorded it.
      */
-    @DatabaseWrite bool claimLootAward(const ref LootAwardKey key, long now);
+    @Immediate @DatabaseWrite bool claimLootAward(const ref LootAwardKey key, long now);
     /**
      * The loot's node gives up on an unanswered award: records it refused, unless a result is already recorded or
      * the recipient's claim is younger than `lootAwardClaimSeconds` (its item may still be written).
      */
-    @DatabaseWrite void expireLootAward(const ref LootAwardKey key, long now);
+    @Queued @DatabaseWrite void expireLootAward(const ref LootAwardKey key, long now);
     /**
      * Records the result and any new inventory rows in the same transaction. Stored (`error` 0): only over the
      * recipient's claim, and the rows are saved only when this call turned the claim into stored. Refused: over
      * the claim, or where nothing is recorded.
      */
-    void saveLootAward(const ref LootAwardKey key, ubyte error, long now, uint money, uint playerBytes2,
+    @Queued void saveLootAward(const ref LootAwardKey key, ubyte error, long now, uint money, uint playerBytes2,
         const(ItemChange)[] changes);
 
     /// Ids and names in a world table whose name contains `text` (`.lookup`), at most `limit`.
     @DatabaseRead LookupResult[] lookup(LookupTable table, string text, uint limit);
 
     /// `game_tele`: adds a place (`.recall add`), or deletes one by name; false if there was none.
-    void addTeleport(const GameTele tele);
+    @Queued void addTeleport(const GameTele tele);
     /// ditto
-    @DatabaseWrite bool deleteTeleport(string name);
+    @Immediate @DatabaseWrite bool deleteTeleport(string name);
 
     /// `areatrigger_teleport` and `game_tele`, read again (`.server reloadtable`).
     @DatabaseRead AreaTriggerTeleport[] loadAreaTriggerTeleports();
@@ -1267,26 +1283,26 @@ interface WorldDatabase
     @DatabaseRead GameTele[] loadTeleports();
 
     @DatabaseRead WorldCatalogVersion[] worldCatalogVersions();
-    void markWorldCatalogReload(WorldCatalogKey key);
+    @Queued void markWorldCatalogReload(WorldCatalogKey key);
     @DatabaseRead VendorItem[] loadVendorItems(uint entry);
     @DatabaseRead uint[] loadCreatureQuestRelations(bool start, uint entry);
     @DatabaseRead Nullable!float loadCreatureScale(uint entry);
 
     /// Last durable service state for this realm. The revision fences subsequent writes.
     @DatabaseRead ServiceCheckpoint loadServiceCheckpoint(ServiceKind kind, uint realm);
-    @DatabaseWrite bool saveServiceCheckpoint(ServiceKind kind, uint realm, const ref ServiceCheckpoint checkpoint);
+    @Immediate @DatabaseWrite bool saveServiceCheckpoint(ServiceKind kind, uint realm, const ref ServiceCheckpoint checkpoint);
     @DatabaseRead BattlegroundCheckpoint[] loadBattlegroundCheckpoints(uint realm, uint map, long since);
-    @DatabaseWrite bool saveBattlegroundCheckpoint(uint realm, uint map, const ref BattlegroundCheckpoint checkpoint);
+    @Immediate @DatabaseWrite bool saveBattlegroundCheckpoint(uint realm, uint map, const ref BattlegroundCheckpoint checkpoint);
     /// ditto, and the rewards its objectives gave since the last one, in the same transaction: both or neither.
-    @DatabaseWrite bool saveBattlegroundCheckpoint(uint realm, uint map, const ref BattlegroundCheckpoint checkpoint,
+    @Immediate @DatabaseWrite bool saveBattlegroundCheckpoint(uint realm, uint map, const ref BattlegroundCheckpoint checkpoint,
         const(BattlegroundEventReward)[] rewards);
-    @DatabaseWrite bool publishBattlegroundResult(uint realm, uint match, const PvpStatsBattleground result,
+    @Immediate @DatabaseWrite bool publishBattlegroundResult(uint realm, uint match, const PvpStatsBattleground result,
         const(PvpStatsPlayer)[] scores, const(BattlegroundReward)[] rewards, bool keepStatistics);
     @DatabaseRead BattlegroundReward[] pendingBattlegroundRewards();
-    @DatabaseWrite bool payBattlegroundReward(const ref BattlegroundReward reward, const ref BattlegroundPayment payment);
+    @Immediate @DatabaseWrite bool payBattlegroundReward(const ref BattlegroundReward reward, const ref BattlegroundPayment payment);
     @DatabaseRead BattlegroundEventReward[] pendingBattlegroundEventRewards();
     /// Pays `reward` once: false if it was paid already (or is not there).
-    @DatabaseWrite bool payBattlegroundEventReward(const ref BattlegroundEventReward reward,
+    @Immediate @DatabaseWrite bool payBattlegroundEventReward(const ref BattlegroundEventReward reward,
         const ref BattlegroundPayment payment);
 }
 
