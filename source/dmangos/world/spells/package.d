@@ -61,6 +61,18 @@ struct SpellInfo
         return (attributesEx & (0x04 | 0x40)) != 0;
     }
 
+    /// Takes the ranged slot's weapon (`SPELL_ATTR_USES_RANGED_SLOT`, 0x2: a wand's Shoot, a bow's shot).
+    bool usesRangedSlot() const pure nothrow @nogc @safe
+    {
+        return (attributes & 0x2) != 0;
+    }
+
+    /// A resurrection offered at once, without the timer (`SPELL_ATTR_EX3_NO_RES_TIMER`, 0x10).
+    bool noResurrectTimer() const pure nothrow @nogc @safe
+    {
+        return (casting.attributesEx3 & 0x10) != 0;
+    }
+
     /// Lands whatever the target is immune to (`SPELL_ATTR_NO_IMMUNITIES`, 0x20000000).
     bool ignoresImmunities() const pure nothrow @nogc @safe
     {

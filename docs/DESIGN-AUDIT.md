@@ -88,7 +88,8 @@ Copies of one rule that have already come apart; each is a behaviour difference,
    `SpellAttr`/`SpellAttrEx..Ex3` enums and predicates on `SpellInfo` (`isChannelled`, `ignoresImmunities`, ...),
    `isPlayerGuid`. About 150 sites. **In part** (2026-11-30): `SpellInfo.isChannelled` and `ignoresImmunities`
    (every channelled and no-immunities test), `isPlayerGuid` (all 15; a guid of 0 is not a player's, where three
-   tests without a zero check counted it as one). The other attribute bits are left.
+   tests without a zero check counted it as one); `usesRangedSlot` (declared twice under two names) and
+   `noResurrectTimer` (twice). The other bits, declared once each with their client name beside them, are left.
 2. **Flag constants redeclared** instead of their enums: creature extra flags (8 places), NPC flags beside `NpcFlag`
    (3), spawn flags, `releaseTimer`, `skillUnarmed`; class ids beside `PlayerClass`; the team links 469/67 three
    times. Fix: `CreatureExtraFlag`, `SpawnFlag`, and the existing enums used. **In part** (2026-11-30): `CreatureExtraFlag`

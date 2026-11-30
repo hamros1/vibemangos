@@ -569,8 +569,7 @@ private:
         string name;
         if (auto creature = map is null ? null : map.creatureAt(caster))
             name = creature.template_.name;
-        enum uint noResurrectTimer = 0x00000010; // SPELL_ATTR_EX3_NO_RES_TIMER
-        resurrectRequested(caster, mapId, at, health, mana, !(spell.casting.attributesEx3 & noResurrectTimer), name);
+        resurrectRequested(caster, mapId, at, health, mana, !spell.noResurrectTimer, name);
     }
 
     /**

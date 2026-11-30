@@ -615,9 +615,8 @@ float heartbeatResistChance(const Fighter caster, const Fighter victim, const re
 bool usesWeaponSkill(const ref SpellInfo spell) pure nothrow @nogc @safe
 {
     enum int itemClassWeapon = 2;
-    enum uint usesRangedSlot = 0x2; // SPELL_ATTR_USES_RANGED_SLOT
     return spell.equippedItemClass == itemClassWeapon || spell.casting.dmgClass == DamageClass.melee
-        || (spell.casting.dmgClass == DamageClass.ranged && (spell.attributes & usesRangedSlot));
+        || (spell.casting.dmgClass == DamageClass.ranged && spell.usesRangedSlot);
 }
 
 /**
