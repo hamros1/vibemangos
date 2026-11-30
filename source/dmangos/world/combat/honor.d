@@ -495,8 +495,10 @@ mixin template HonorHandlers()
     }
 
     /**
-     * Honor for a creature killed: a racial leader gives 398, a civilian of the other side (flagged for PvP) costs
-     * rank points, whatever its level (Wowpedia "Civilian": an NPC "that would garner a dishonorable kill if killed").
+     * Honor for a creature killed: a racial leader gives 398; a civilian of the other side (flagged for PvP) whose level
+     * is grey to the killer costs rank points. The 1.12.1 client's dishonorable kill: "killing a civilian with a gray
+     * level number"; patch 1.5.0, a "trivial" civilian (docs/research/rules-verification.md, 413). The client's "each
+     * additional dishonorable kill in the same day has a larger effect" gives no amount: the cost stays the same.
      */
     package void rewardHonorForCreature(Creature victim)
     {
@@ -505,7 +507,8 @@ mixin template HonorHandlers()
         if (victim.auras.find(spellHonorlessTarget) !is null)
             return;
         const flagged = (victim.values.get!UNIT_FIELD_FLAGS & UnitFlags.pvp) != 0;
-        if (victim.template_.civilian && flagged && isEnemy(victim.ai.relatingOf(), relatingNow(), env.clientData))
+        const gray = isGray(player.data.level, victim.values.get!UNIT_FIELD_LEVEL);
+        if (victim.template_.civilian && flagged && gray && isEnemy(victim.ai.relatingOf(), relatingNow(), env.clientData))
             addHonorPoints(dishonorableKillPoints(player.data.level), HonorType.dishonorable, 3,
                 victim.template_.entry, victim.guid, 0);
         else if (victim.template_.racialLeader)
