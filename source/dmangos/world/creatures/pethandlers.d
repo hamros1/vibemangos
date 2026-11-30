@@ -1443,9 +1443,18 @@ mixin template PetHandlers()
             : (at < env.worldData.xpForNextLevel.length ? env.worldData.xpForNextLevel[at] * 5 / 100 : 0);
     }
 
-    /// Feeding the pet (spell effect 101): one of the food item gone, happiness for it by its level.
+    /**
+     * Feeding the pet (spell effect 101): one of the food item gone, and Feed Pet Effect (1539) on the pet, its
+     * happiness by the food's level given in its ten ticks, one each 2 seconds over 20 (1.12.1's Spell.dbc: a periodic
+     * energize of happiness, amplitude 2000 ms, duration index 18, 20 s). Players saw 35, 17 and 8 a tick
+     * (docs/research/rules-followup.md, 3); it was given all at once. A feed while one runs starts its 20 seconds
+     * again (patch 1.12.0: "will reset the duration of the cast").
+     */
     package(dmangos.world) void feedPet(ulong foodGuid)
     {
+        import dmangos.world.spells.classspells : CustomValues;
+
+        enum uint feedPetEffect = 1539, ticks = 10;
         if (pet_ is null || !pet_.alive || petState().type != PetType.hunter)
             return;
         auto food = player.inventory.byGuid(foodGuid);
@@ -1456,10 +1465,7 @@ mixin template PetHandlers()
             return;
         player.inventory.destroyCount(food.proto.entry, 1);
         flushInventory();
-        const now = pet_.values.get!UNIT_FIELD_POWER1(4);
-        pet_.values.set!UNIT_FIELD_POWER1(4, now + benefit > maxHappiness ? maxHappiness : now + benefit);
-        petState().happiness = pet_.values.get!UNIT_FIELD_POWER1(4);
-        map.flushObjectChanges(pet_);
+        castCustom(feedPetEffect, pet_.guid, CustomValues.first(benefit / ticks));
     }
 
     /// The owner reaches a new level: a demon rises with its master.
