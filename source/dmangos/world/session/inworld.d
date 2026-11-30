@@ -118,6 +118,149 @@ private:
      * Saves the character and leaves the world, its channels and
      * (logging out normally, from a party) its group. `loggingOut` is false for a lost connection.
      */
+    /**
+     * What a move to another node carries of the player after its header (`migrateTo`, `arrive`), in the order
+     * written and read: each part's write and read are one `final switch` each, so neither can be left out or
+     * put out of step (design audit C1).
+     */
+    package(dmangos.world) enum Carried
+    {
+        session,          /// the session's timers, flood count and GM state
+        death,            /// a ghost's corpse and its timers
+        pvp,              /// the PvP flag and its timer
+        replicaImpacts,   /// spells of other nodes on their way to it
+        channelAndGround, /// a channel kept, and its ground effects
+        camera,           /// a far sight or Eyes of the Beast
+        fishing,          /// a bobber out
+        ritual,           /// a summoning ritual's portal it holds
+        summons,          /// its guardians, totems and companion
+        spellCast,        /// a cast under way
+        flight,           /// a flight under way
+        environment,      /// breath, fatigue and a fall
+        remoteLoot,       /// loot it has open on another node
+        questOffer,       /// a quest offered to it
+        summonOffer,      /// a summons offered to it
+        petPossession,    /// its pet, possessed or not
+    }
+
+    /// When an arrival reads a carried part: before the player enters the world, once it has, or once its saved
+    /// records are read too (`RecordsRead`).
+    package(dmangos.world) enum CarriedRead
+    {
+        beforeWorld,
+        inWorld,
+        afterRecords,
+    }
+
+    private static CarriedRead carriedReadAt(Carried part)
+    {
+        final switch (part)
+        {
+        case Carried.session, Carried.death, Carried.pvp:
+            return CarriedRead.beforeWorld;
+        case Carried.replicaImpacts, Carried.channelAndGround, Carried.camera, Carried.fishing, Carried.ritual,
+                Carried.summons, Carried.spellCast:
+            return CarriedRead.inWorld;
+        case Carried.flight, Carried.environment, Carried.remoteLoot, Carried.questOffer, Carried.summonOffer,
+                Carried.petPossession:
+            return CarriedRead.afterRecords;
+        }
+    }
+
+    /// Writes `part` of a move's state; the parts taken from the player as it left come in.
+    private void writeCarried(Camera, Pet)(Carried part, ref ByteWriter w, const ref Camera camera,
+        const(ubyte)[] fishing, const(ubyte)[] ritual, const(ubyte)[] summons, const ref Pet pet)
+    {
+        import dmangos.serialization : serialize;
+
+        final switch (part)
+        {
+        case Carried.session:
+            return writeSessionHandoff(w);
+        case Carried.death:
+            return writeDeathHandoff(w);
+        case Carried.pvp:
+            return pvp.writePvPHandoff(w);
+        case Carried.replicaImpacts:
+            return remoteSpells.writeReplicaImpacts(player.guid, w);
+        case Carried.channelAndGround:
+            return writeChannelAndGroundHandoff(w);
+        case Carried.camera:
+            return serialize(w, camera);
+        case Carried.fishing:
+            w.put(cast(uint) fishing.length);
+            return w.putBytes(fishing);
+        case Carried.ritual:
+            w.put(cast(uint) ritual.length);
+            return w.putBytes(ritual);
+        case Carried.summons:
+            w.put(cast(uint) summons.length);
+            return w.putBytes(summons);
+        case Carried.spellCast:
+            return writeCastHandoff(w);
+        case Carried.flight:
+            return writeFlightHandoff(w);
+        case Carried.environment:
+            return surroundings.writeEnvironmentHandoff(w);
+        case Carried.remoteLoot:
+            return writeRemoteLootHandoff(w);
+        case Carried.questOffer:
+            return writeQuestOffer(w);
+        case Carried.summonOffer:
+            return rituals.writeSummonOffer(w);
+        case Carried.petPossession:
+            return writePetPossession(w, pet);
+        }
+    }
+
+    /// Reads the carried parts read at `when`, in their order.
+    private void readCarried(CarriedRead when, ref ByteReader r)
+    {
+        static foreach (part; imported!"std.traits".EnumMembers!Carried)
+            if (carriedReadAt(part) == when)
+                readCarried(part, r);
+    }
+
+    private void readCarried(Carried part, ref ByteReader r)
+    {
+        final switch (part)
+        {
+        case Carried.session:
+            return readSessionHandoff(r);
+        case Carried.death:
+            return readDeathHandoff(r);
+        case Carried.pvp:
+            return pvp.readPvPHandoff(r);
+        case Carried.replicaImpacts:
+            return remoteSpells.readReplicaImpacts(player.guid, map.id, map.instanceId, r);
+        case Carried.channelAndGround:
+            return readChannelAndGroundHandoff(r);
+        case Carried.camera:
+            return restoreCameraHandoff(r);
+        case Carried.fishing:
+            return restoreFishingHandoff(r);
+        case Carried.ritual:
+            return rituals.restoreRitualHandoff(r);
+        case Carried.summons:
+            return restoreSummonsOnHandoff(r);
+        case Carried.spellCast:
+            return readCastHandoff(r);
+        case Carried.flight:
+            readFlightHandoff(r);
+            return resetMovementCheck(); // from where the flight leaves it, before the fall is restored
+        case Carried.environment:
+            return surroundings.readEnvironmentHandoff(r);
+        case Carried.remoteLoot:
+            return readRemoteLootHandoff(r);
+        case Carried.questOffer:
+            return readQuestOffer(r);
+        case Carried.summonOffer:
+            return rituals.readSummonOffer(r);
+        case Carried.petPossession:
+            return petsOnArrival(readPetPossession(r));
+        }
+    }
+
     /// How the player leaves its map (`leaveMap`).
     package(dmangos.world) enum Leaving
     {
@@ -398,8 +541,6 @@ private:
             detachPossessedPetForHandoff();
 
         areaAurasOnLeave();
-        import dmangos.serialization : serialize;
-
         const camera = takeCameraHandoff();
         const fishing = takeFishingHandoff();
         const ritual = rituals.takeRitualHandoff();
@@ -419,25 +560,8 @@ private:
             build, moveOrderCounter, player.speeds);
         encode(plain, carried);
         w.putBytes(plain);
-        writeSessionHandoff(w);
-        writeDeathHandoff(w);
-        pvp.writePvPHandoff(w);
-        remoteSpells.writeReplicaImpacts(player.guid, w);
-        writeChannelAndGroundHandoff(w);
-        serialize(w, camera);
-        w.put(cast(uint) fishing.length);
-        w.putBytes(fishing);
-        w.put(cast(uint) ritual.length);
-        w.putBytes(ritual);
-        w.put(cast(uint) summons.length);
-        w.putBytes(summons);
-        writeCastHandoff(w);
-        writeFlightHandoff(w);
-        surroundings.writeEnvironmentHandoff(w);
-        writeRemoteLootHandoff(w);
-        writeQuestOffer(w);
-        rituals.writeSummonOffer(w);
-        writePetPossession(w, petControl);
+        static foreach (part; imported!"std.traits".EnumMembers!Carried)
+            writeCarried(part, w, camera, fishing, ritual, summons, petControl);
 
         info!"%s: '%s' moves to node %s (at map %s %.1f %.1f)"(remoteAddress, player.data.name, target,
             player.data.map, player.position.x, player.position.y);
@@ -563,9 +687,7 @@ private:
         player = makePlayer(character, false);
         player.movement = movement;
         player.speeds = speeds; // as the client has them; auras loaded below change them as they did there
-        readSessionHandoff(r);
-        readDeathHandoff(r);
-        pvp.readPvPHandoff(r);
+        readCarried(CarriedRead.beforeWorld, r);
         saveTimer = IntervalTimer(sessionSaveInterval());
         progressSaveTimer = IntervalTimer(env.settings.playerProgressSaveInterval.seconds);
         enteredWorld = env.now();
@@ -575,26 +697,14 @@ private:
         connection.playing = this; // in the world from here on
         context.enterWorldMigrated(this, known);
         corpseArrivingFromHandoff();
-        remoteSpells.readReplicaImpacts(player.guid, map.id, map.instanceId, r);
-        readChannelAndGroundHandoff(r);
-        restoreCameraHandoff(r);
-        restoreFishingHandoff(r);
-        rituals.restoreRitualHandoff(r);
-        restoreSummonsOnHandoff(r);
-        readCastHandoff(r);
+        readCarried(CarriedRead.inWorld, r);
         // Its saved records, all at once (`RecordsRead`): it was never offline.
         readRecords(RecordsRead.beforeSpellbook);
         readRecords(RecordsRead.beforeMap);
         readRecords(RecordsRead.inWorld);
         refreshGuildFields();
         talents.applyPassiveSpells();
-        readFlightHandoff(r);
-        resetMovementCheck();
-        surroundings.readEnvironmentHandoff(r);
-        readRemoteLootHandoff(r);
-        readQuestOffer(r);
-        rituals.readSummonOffer(r);
-        petsOnArrival(readPetPossession(r));
+        readCarried(CarriedRead.afterRecords, r);
         checkpointSummons();
         pendingArrival = action; // done at the first tick here, once the move is complete everywhere
         battlegroundCheckDue = action.teleportMap == uint.max; // not on its way into a copy
