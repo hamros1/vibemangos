@@ -113,6 +113,7 @@ enum MessageType : ushort
  * simulates: after a crash the player's region and the script's can be on two different nodes. `origin` and
  * `sequence` make it apply once.
  */
+@ToReplication
 struct ScriptQuestCredit
 {
     enum type = MessageType.scriptQuestCredit;
@@ -138,6 +139,7 @@ struct MindVisionTarget
 }
 
 /// Refresh a party aura on a member simulated by another node.
+@ToReplication
 struct PartyAreaAura
 {
     enum type = MessageType.partyAreaAura;
@@ -152,6 +154,7 @@ struct PartyAreaAura
 }
 
 /// One pulse of the temporary weapon enchant granted by a party member's totem.
+@ToReplication
 struct TotemWeaponEnchant
 {
     enum type = MessageType.totemWeaponEnchant;
@@ -174,6 +177,7 @@ struct PartyQuest
 }
 
 /// Request the owning node's animation of a game object named by a spell.
+@ToReplication
 struct GameObjectSpell
 {
     enum type = MessageType.gameObjectSpell;
@@ -187,6 +191,7 @@ struct GameObjectSpell
 }
 
 /// A database script's command on a specific game object on another node.
+@ToReplication
 struct ScriptGameObject
 {
     enum type = MessageType.scriptGameObject;
@@ -201,6 +206,7 @@ struct ScriptGameObject
 }
 
 /// One resolved step of a database script, executed by the node simulating the chosen creature.
+@ToReplication
 struct ScriptCreatureStep
 {
     enum type = MessageType.scriptCreatureStep;
@@ -213,6 +219,7 @@ struct ScriptCreatureStep
 }
 
 /// A completed ritual addressed to one member of the summoner's group.
+@ToReplication
 struct PartySummon
 {
     enum type = MessageType.partySummon;
@@ -248,6 +255,7 @@ struct QuorumWorkerLease
 }
 
 /// The target's node reports a resolved tick to the caster's node.
+@ToReplication
 struct PeriodicResult
 {
     enum type = MessageType.periodicResult;
@@ -264,6 +272,7 @@ struct PeriodicResult
 }
 
 /// A creature's main-hand swing addressed to the node that owned its target.
+@ToReplication
 struct CreatureSwing
 {
     enum type = MessageType.creatureSwing;
@@ -300,6 +309,7 @@ struct SwingRetaliation
 }
 
 /// One target's share of a hostile area or chain cast, with the caster's spell modifiers.
+@ToReplication
 struct AreaDamage
 {
     enum type = MessageType.areaDamage;
@@ -370,6 +380,7 @@ struct RemoteSpellBenefit
 }
 
 /// A single party member's heal, prepared by the caster's node and applied by the recipient's node.
+@ToReplication
 struct PartyHeal
 {
     enum type = MessageType.partyHeal;
@@ -397,6 +408,7 @@ struct PartyHeal
 }
 
 /// Checks which quest loot slots a remote group member needs. Zero entries are not quest items.
+@ToReplication
 struct QuestLootCheck
 {
     enum type = MessageType.questLootCheck;
@@ -411,6 +423,7 @@ struct QuestLootCheck
 }
 
 /// One player's share of a coin drop, sequenced by the node that divided it.
+@ToReplication
 struct LootCoinShare
 {
     enum type = MessageType.lootCoinShare;
@@ -422,6 +435,7 @@ struct LootCoinShare
 }
 
 /// Votes and awards go only between the corpse's node and a participant's node.
+@ToReplication
 struct GroupLootRoll
 {
     enum type = MessageType.groupLootRoll;
@@ -792,6 +806,7 @@ struct DeliverTo
 }
 
 /// A whisper for a player the receiver simulates; it checks and delivers it, and answers the sender.
+@ToReplication
 struct WhisperMessage
 {
     enum type = MessageType.whisper;
@@ -1014,6 +1029,7 @@ struct GmRemote
  * A player's share of a kill on the sender, for the node simulating that player.
  * Creature kills carry quest credit, experience and reputation. Periodic PvP kills carry the honor victim.
  */
+@ToReplication
 struct KillShare
 {
     enum type = MessageType.killShare;
@@ -1044,6 +1060,7 @@ struct KillShare
  * `sequence` make it apply once: a receiver drops what it has seen from `origin` (a resend after a
  * reconnect). `hops` counts the nodes it was passed on to, after its creature.
  */
+@ToReplication
 struct ScriptSignal
 {
     enum type = MessageType.scriptSignal;
@@ -1081,6 +1098,7 @@ struct DungeonEntryReply
 }
 
 /// A player of the sender logged in or out: its friends on the receiver hear of it.
+@ToReplication
 struct FriendStatusChange
 {
     enum type = MessageType.friendStatus;
@@ -1341,7 +1359,19 @@ unittest
 // ---------------------------------------------------------------------------------------------------
 
 /// The protocol's message structs: those with an `enum type` naming their `MessageType`.
-private template messageStructs()
+/**
+ * On a message struct: received, it goes to the replication handler's method named as its `MessageType` member
+ * (`KillShare`, of `MessageType.killShare`: `killShare(peer, message)`), if the node has one; nothing else.
+ * `ClusterNode.received` dispatches these by the attribute; the others it handles itself.
+ */
+struct ToReplication
+{
+}
+
+/// The replication handler's method for `S` (see `ToReplication`).
+enum replicationMethod(S) = imported!"std.conv".to!string(S.type);
+
+package(dmangos.cluster) template messageStructs()
 {
     import std.meta : AliasSeq;
 

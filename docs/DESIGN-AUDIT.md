@@ -108,7 +108,10 @@ Copies of one rule that have already come apart; each is a behaviour difference,
    `ClusterNode.received`; also `replicate` and `session`), and a replication message is written in about five
    places (the handler interface's 45 methods, 12 send wrappers, 20 receive forwarders). Fix: dispatch generated from
    `messageStructs!()` with a receive attribute (the sender rules as its values), as `net/dispatch.d` does for client
-   opcodes; control-plane messages stay hand-written. Goes with the single-node cluster work.
+   opcodes; control-plane messages stay hand-written. Goes with the single-node cluster work. **In part**
+   (2026-11-30): the 18 messages that only go to the replication handler carry `@ToReplication` and are dispatched
+   from `messageStructs!()` (cluster/node.d); the rest of the chain, which checks more than "is there a handler",
+   stays.
 3. **Hand-rolled positional serialization of handoffs and recovery state:** the player handoff (`inworld.d:365-542`,
    17 `ArrivalAction` fields one by one, the header re-parsed twice), spell and pet recovery headers (about 12
    places), three encoders mixed. Fix: `HandoffHeader`, `RecoveryHeader`, `ChannelSnapshot` structs through

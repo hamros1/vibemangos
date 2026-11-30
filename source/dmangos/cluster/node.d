@@ -29,6 +29,7 @@ import dmangos.cluster.link;
 import dmangos.cluster.ownership;
 import std.exception : enforce;
 import dmangos.cluster.protocol;
+import std.traits : hasUDA;
 import dmangos.cluster.quorum : QuorumElection;
 import dmangos.cluster.regions;
 import dmangos.cluster.sessions;
@@ -1457,15 +1458,19 @@ final class ClusterNode : LinkOwner
                 replication.guildNews(peer, cast(MessageType) type, payload);
             return;
         }
-        if (type == MessageType.friendStatus)
-        {
-            if (replication !is null)
-            {
-                const m = decode!FriendStatusChange(payload);
-                replication.friendStatus(peer, m);
-            }
-            return;
-        }
+        // The messages that only go to the replication handler, each to its method of the type's name
+        // (`@ToReplication` in dmangos.cluster.protocol).
+        static foreach (S; messageStructs!())
+            static if (hasUDA!(S, ToReplication))
+                if (type == S.type)
+                {
+                    if (replication !is null)
+                    {
+                        const m = decode!S(payload);
+                        __traits(getMember, replication, replicationMethod!S)(peer, m);
+                    }
+                    return;
+                }
         if (type == MessageType.dungeonEntryRequest || type == MessageType.dungeonEntryReply)
         {
             if (replication is null)
@@ -1509,51 +1514,6 @@ final class ClusterNode : LinkOwner
             }
             return;
         }
-        if (type == MessageType.scriptSignal)
-        {
-            if (replication !is null)
-            {
-                const m = decode!ScriptSignal(payload);
-                replication.scriptSignal(peer, m);
-            }
-            return;
-        }
-        if (type == MessageType.scriptQuestCredit)
-        {
-            if (replication !is null)
-            {
-                const m = decode!ScriptQuestCredit(payload);
-                replication.scriptQuestCredit(peer, m);
-            }
-            return;
-        }
-        if (type == MessageType.killShare)
-        {
-            if (replication !is null)
-            {
-                const m = decode!KillShare(payload);
-                replication.killShare(peer, m);
-            }
-            return;
-        }
-        if (type == MessageType.groupLootRoll)
-        {
-            if (replication !is null)
-            {
-                const m = decode!GroupLootRoll(payload);
-                replication.groupLootRoll(peer, m);
-            }
-            return;
-        }
-        if (type == MessageType.lootCoinShare)
-        {
-            if (replication !is null)
-            {
-                const m = decode!LootCoinShare(payload);
-                replication.lootCoinShare(peer, m);
-            }
-            return;
-        }
         if (type == MessageType.partyQuest)
         {
             if (replication !is null)
@@ -1563,111 +1523,12 @@ final class ClusterNode : LinkOwner
             }
             return;
         }
-        if (type == MessageType.questLootCheck)
-        {
-            if (replication !is null)
-            {
-                const m = decode!QuestLootCheck(payload);
-                replication.questLootCheck(peer, m);
-            }
-            return;
-        }
-        if (type == MessageType.partyHeal)
-        {
-            if (replication !is null)
-            {
-                const m = decode!PartyHeal(payload);
-                replication.partyHeal(peer, m);
-            }
-            return;
-        }
-        if (type == MessageType.areaDamage)
-        {
-            if (replication !is null)
-            {
-                const m = decode!AreaDamage(payload);
-                replication.areaDamage(peer, m);
-            }
-            return;
-        }
-        if (type == MessageType.creatureSwing)
-        {
-            if (replication !is null)
-            {
-                const m = decode!CreatureSwing(payload);
-                replication.creatureSwing(peer, m);
-            }
-            return;
-        }
-        if (type == MessageType.gameObjectSpell)
-        {
-            if (replication !is null)
-            {
-                const m = decode!GameObjectSpell(payload);
-                replication.gameObjectSpell(peer, m);
-            }
-            return;
-        }
-        if (type == MessageType.scriptGameObject)
-        {
-            if (replication !is null)
-            {
-                const m = decode!ScriptGameObject(payload);
-                replication.scriptGameObject(peer, m);
-            }
-            return;
-        }
-        if (type == MessageType.partySummon)
-        {
-            if (replication !is null)
-            {
-                const m = decode!PartySummon(payload);
-                replication.partySummon(peer, m);
-            }
-            return;
-        }
-        if (type == MessageType.scriptCreatureStep)
-        {
-            if (replication !is null)
-            {
-                const m = decode!ScriptCreatureStep(payload);
-                replication.scriptCreatureStep(peer, m);
-            }
-            return;
-        }
-        if (type == MessageType.totemWeaponEnchant)
-        {
-            if (replication !is null)
-            {
-                const m = decode!TotemWeaponEnchant(payload);
-                replication.totemWeaponEnchant(peer, m);
-            }
-            return;
-        }
         if (type == MessageType.mindVisionTarget)
         {
             if (replication !is null)
             {
                 const message = decode!MindVisionTarget(payload);
                 replication.mindVisionTarget(peer, message);
-            }
-            return;
-        }
-        if (type == MessageType.partyAreaAura)
-        {
-            if (replication !is null)
-            {
-                const m = decode!PartyAreaAura(payload);
-                replication.partyAreaAura(peer, m);
-            }
-            return;
-        }
-        if (type == MessageType.periodicResult)
-        {
-            if (replication !is null)
-            {
-                const m = decode!PeriodicResult(payload);
-                replication.periodicResult(peer, m);
             }
             return;
         }
@@ -1718,15 +1579,6 @@ final class ClusterNode : LinkOwner
             {
                 const m = decode!GroupCatalog(payload);
                 replication.groupCatalog(peer, m);
-            }
-            return;
-        }
-        if (type == MessageType.whisper)
-        {
-            if (replication !is null)
-            {
-                const m = decode!WhisperMessage(payload);
-                replication.whisper(peer, m);
             }
             return;
         }
