@@ -860,7 +860,7 @@ package(dmangos.world):
                 return context.relayToOwner(ownerNode, account.id, cast(ushort) Opcode.CMSG_NAME_QUERY, query.data);
             }
             if (inWorld !is null)
-                if (auto copy = inWorld.currentBattleground())
+                if (auto copy = inWorld.battlefield.currentBattleground())
                 {
                     ServerNameQueryResponse response;
                     if (copy.foreignName(inWorld.player.guid, request.guid, response))

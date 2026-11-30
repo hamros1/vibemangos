@@ -382,14 +382,14 @@ mixin template CharacterLogin()
             contacts.announceToFriends(true);
         guildLogin();
         // An interrupted battleground can send the character straight to another node.
-        battlegroundOnLogin();
+        battlefield.battlegroundOnLogin();
         if (player is null)
             return;
         // Group coins credited while the character was offline: nothing else pays them on a node that does
         // not poll for credits.
         groupRelay.redeemLootCoinShare(guid);
         if (recovered && !transferring)
-            refreshBattlegroundQueue();
+            battlefield.refreshBattlegroundQueue();
         // Another node's ground (a dungeon it hosts, say): there at once, not after the first look.
         if (const target = migrationTarget())
             migrateTo(target);
@@ -501,7 +501,7 @@ mixin template CharacterLogin()
     {
         explorer.setZoneOnArrival();
         contacts.sendSocialLists();
-        sendInitWorldStates(player.data.zone);
+        battlefield.sendInitWorldStates(player.data.zone);
         deliver(context.weather.packetFor(player.data.zone));
     }
 }

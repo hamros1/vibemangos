@@ -895,7 +895,7 @@ final class Surroundings
             group.updatePlayerOutOfRange(me, GroupUpdate.currentHealth);
         if (died)
         {
-            if (auto copy = me.currentBattleground())
+            if (auto copy = me.battlefield.currentBattleground())
                 copy.playerKilled(victim: me.player.guid, killer: 0);
             // Dying costs a tenth of what it wears but killed by a player or by itself (WoWWiki "Death", 2006-07: the
             // exceptions PvP and "self-inflicted death"; a ghost dying of fatigue loses it too): drowning, fatigue and

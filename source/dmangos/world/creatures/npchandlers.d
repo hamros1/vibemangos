@@ -196,8 +196,8 @@ private:
         if (creature is null)
             return;
         // A battleground's spirit guide (`npc_spirit_guide`): the dead queue at it, and see its time.
-        if ((creature.npcValues.get!UNIT_NPC_FLAGS & NpcFlag.spiritGuide) && currentBattleground() !is null)
-            return queueAtSpiritGuide(request.guid);
+        if ((creature.npcValues.get!UNIT_NPC_FLAGS & NpcFlag.spiritGuide) && battlefield.currentBattleground() !is null)
+            return battlefield.queueAtSpiritGuide(request.guid);
         scriptGossipShown = false;
         assaultGossipSource = 0;
         // Its script first (`GossipHello`): it may show its own menu.
@@ -209,7 +209,7 @@ private:
                 return;
         }
         prepareGossipMenu(creature, creature.npcTemplate.gossipMenuId);
-        if (auto copy = currentBattleground())
+        if (auto copy = battlefield.currentBattleground())
         {
             import dmangos.world.instances.alterac : AlteracRules;
             if (auto rules = cast(AlteracRules) copy.rules)
@@ -323,8 +323,8 @@ private:
         case GossipOption.battlefield:
             // Whether the battlemaster would talk to the player, without telling why not.
         {
-            const type = battlemasterType(creature);
-            return type != BattlegroundType.none && canTalkToBattlemaster(type, false);
+            const type = battlefield.battlemasterType(creature);
+            return type != BattlegroundType.none && battlefield.canTalkToBattlemaster(type, false);
         }
         case GossipOption.stablePet:
             // The stable master's option: for hunters.
@@ -425,7 +425,7 @@ private:
             import dmangos.world.instances.alterac : AlteracRules;
             import dmangos.world.instances.alteracassaults : ValleyOrder;
             if (creature.guid == assaultGossipSource)
-                if (auto copy = currentBattleground())
+                if (auto copy = battlefield.currentBattleground())
                     if (auto rules = cast(AlteracRules) copy.rules)
                         if (auto npc = cast(Creature) map.findObject(creature.guid))
                             rules.order(copy, this, npc, cast(ValleyOrder)(item.optionId - assaultGossipBase));
@@ -480,13 +480,13 @@ private:
             break;
         case GossipOption.battlefield:
         {
-            const type = battlemasterType(creature);
-            if (type == BattlegroundType.none || !canTalkToBattlemaster(type, true))
+            const type = battlefield.battlemasterType(creature);
+            if (type == BattlegroundType.none || !battlefield.canTalkToBattlemaster(type, true))
             {
                 closeGossip();
                 break;
             }
-            sendBattlegroundList(creature.guid, type);
+            battlefield.sendBattlegroundList(creature.guid, type);
             break;
         }
         case GossipOption.tabardDesigner:
@@ -515,7 +515,7 @@ private:
         }
         case GossipOption.spiritGuide:
             closeGossip();
-            queueAtSpiritGuide(creature.guid);
+            battlefield.queueAtSpiritGuide(creature.guid);
             break;
         case GossipOption.banker:
             send(ServerShowBank(creature.guid));

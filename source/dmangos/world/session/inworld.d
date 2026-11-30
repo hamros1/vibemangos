@@ -304,7 +304,7 @@ private:
         // still belong to the player, so only an authoritative session reports this logout.
         const authoritative = env.canWrite();
         if (authoritative)
-            battlegroundLoggedOut();
+            battlefield.battlegroundLoggedOut();
         if (!savedUnread)
             saveRecord(Record.battleground, SaveOccasion.leaving);
         death.deathOnLogout();
@@ -382,7 +382,7 @@ private:
             return next == env.node ? 0 : next;
         }
         // The whole match moves together. Combat and recent player moves cannot keep it on the former map host.
-        if (battleground_.instance && instanceId_ == battleground_.instance && battlegroundOfMap(player.data.map))
+        if (battlefield.battleground_.instance && instanceId_ == battlefield.battleground_.instance && battlegroundOfMap(player.data.map))
             if (const owner = dungeons.dungeonHost(player.data.map))
                 return owner == env.node ? 0 : owner;
         if (migratedAt != MonoTime.init && env.now() - migratedAt < 10.seconds)
@@ -1003,7 +1003,7 @@ private:
         if (battlegroundCheckDue)
         {
             battlegroundCheckDue = false;
-            battlegroundOnLogin(true);
+            battlefield.battlegroundOnLogin(true);
         }
         if (player is null)
             return;
@@ -1948,7 +1948,7 @@ private:
         case ChatType.CHAT_MSG_BATTLEGROUND, ChatType.CHAT_MSG_BATTLEGROUND_LEADER:
             if (parseCommands(chat.text))
                 return;
-            if (auto copy = currentBattleground())
+            if (auto copy = battlefield.currentBattleground())
                 copy.teamChat(player.guid, chat.type, language, chat.text, player.chatTag);
             break;
         case ChatType.CHAT_MSG_GUILD, ChatType.CHAT_MSG_OFFICER:
@@ -1991,7 +1991,7 @@ private:
         if (teleporting == Teleport.far)
             return;
         const said = chatPacket(type, language, player.guid, text, player.chatTag);
-        auto copy = type == ChatType.CHAT_MSG_EMOTE ? currentBattleground() : null;
+        auto copy = type == ChatType.CHAT_MSG_EMOTE ? battlefield.currentBattleground() : null;
         if (copy is null || !copy.crossRealm)
             return map.sendInRange(player.position, range, said);
 
@@ -2018,7 +2018,7 @@ private:
         import dmangos.world.core.online : OnlinePlayer;
         OnlinePlayer target = players.onlinePlayer(to);
         if (target is null)
-            if (auto copy = currentBattleground())
+            if (auto copy = battlefield.currentBattleground())
                 target = copy.alliedWhisperTarget(player.guid, to);
         if (target !is null)
             return deliverWhisper(target, from, text, env.settings.allowTwoSideInteractionChat,
@@ -2093,7 +2093,7 @@ private:
 
         // "<player> waves at <target>." for everyone within the text emote range.
         string targetName;
-        auto copy = currentBattleground();
+        auto copy = battlefield.currentBattleground();
         const crossRealm = copy !is null && copy.crossRealm;
         if (const target = crossRealm ? copy.memberSession(request.target) : players.onlinePlayer(request.target))
             targetName = target.character.data.name;

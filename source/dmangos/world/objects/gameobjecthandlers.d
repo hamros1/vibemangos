@@ -164,7 +164,7 @@ mixin template GameObjectHandlers()
             return;
         mounting.dismountToUse(go); // by hand, off the mount unless usable mounted (`dmangos.world.character.mounting`)
         import dmangos.world.instances.alterac : AlteracRules;
-        if (auto copy = currentBattleground())
+        if (auto copy = battlefield.currentBattleground())
             if (auto valley = cast(AlteracRules) copy.rules)
                 if (valley.beginBeaconUse(copy, this, go))
                     return;
@@ -207,7 +207,7 @@ mixin template GameObjectHandlers()
         if (go.type == GameObjectType.fishingNode)
             return useBobber(go);
         // A battleground's objective (a flag, a banner): its rules first.
-        if (auto copy = currentBattleground())
+        if (auto copy = battlefield.currentBattleground())
         {
             if (copy.paused)
                 return systemMessage("This battleground is paused.");

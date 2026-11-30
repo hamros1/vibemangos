@@ -283,12 +283,12 @@ final class GroupRelay
             foreach (ref reward; env.worldDatabase.pendingBattlegroundRewards())
                 if (auto who = world.onlinePlayer(ids.playerGuid(reward.player)))
                     if (who.player !is null && !who.transferring)
-                        who.payBattlegroundReward(reward);
+                        who.battlefield.payBattlegroundReward(reward);
             // Objectives' rewards during matches, to the players here: those online, and crash-offline ones back.
             foreach (ref event; env.worldDatabase.pendingBattlegroundEventRewards())
                 if (auto who = world.onlinePlayer(ids.playerGuid(event.reward.player)))
                     if (who.player !is null && !who.transferring)
-                        who.payBattlegroundEventReward(event);
+                        who.battlefield.payBattlegroundEventReward(event);
         }
         catch (DatabaseException error)
             warning!"could not deliver battleground rewards: %s"(error.msg);

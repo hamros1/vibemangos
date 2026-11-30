@@ -359,7 +359,7 @@ unittest
     w.pass(1);
     w.served.silithus.collected = [199, 150];
     w.context.services.local!WorldPvpHost().start(); // told
-    me(a).battlegroundCastHere(spellSilithyst);
+    me(a).battlefield.battlegroundCastHere(spellSilithyst);
     assert(a.has(spellSilithyst));
     a.write(Opcode.CMSG_AREATRIGGER, imported!"dmangos.world.session.packets".ClientAreaTrigger(turnInTriggers[PvpTeam.alliance]));
     assert(w.context.worldPvp.state.silithus.favored == Holder.alliance);
@@ -391,7 +391,7 @@ unittest
 
     void turnIn()
     {
-        me(a).battlegroundCastHere(spellSilithyst);
+        me(a).battlefield.battlegroundCastHere(spellSilithyst);
         a.write(Opcode.CMSG_AREATRIGGER, imported!"dmangos.world.session.packets".ClientAreaTrigger(turnInTriggers[PvpTeam.alliance]));
     }
 
@@ -418,7 +418,7 @@ unittest
     // A carrier logging out: the Silithyst falls where it stood, and does not go with it.
     auto anduin = cast(Player) a.session.character;
     anduin.movement.position = Position(-7135, 780, 7.3f, 0);
-    me(a).battlegroundCastHere(spellSilithyst);
+    me(a).battlefield.battlegroundCastHere(spellSilithyst);
     assert(a.has(spellSilithyst));
     a.write(Opcode.CMSG_LOGOUT_REQUEST, null); // at once: the test world's logout delay is 0
     assert(w.objects(silithusMap, Position(-7135, 780, 7.3f, 0), 6, silithystMound).length == 1, "a mound");

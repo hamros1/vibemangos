@@ -276,7 +276,7 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
         break;
     case SpellEffect.sendEvent: // SPELL_EFFECT_SEND_EVENT: the event's script, the caster its source and a game object its target
         if (p !is null)
-            if (auto copy = p.currentBattleground())
+            if (auto copy = p.battlefield.currentBattleground())
             {
                 import dmangos.world.instances.alterac : AlteracRules;
                 if (auto rules = cast(AlteracRules) copy.rules)

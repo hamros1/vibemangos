@@ -403,7 +403,7 @@ mixin template HonorHandlers()
     }
 
     /// Loads the honor rows and the honor columns, at login or arrival.
-    package void loadHonor()
+    package(dmangos.world) void loadHonor()
     {
         const loaded = env.worldDatabase.loadHonor(player.data.guid);
         honorStored = loaded.columns;
@@ -414,7 +414,7 @@ mixin template HonorHandlers()
     }
 
     /// Saves the new honor rows and the honor columns, with the character.
-    package void saveHonor()
+    package(dmangos.world) void saveHonor()
     {
         HonorPointRecord[] added;
         foreach (ref p; honorPoints)
@@ -430,7 +430,7 @@ mixin template HonorHandlers()
      * Honor gained (or, dishonorable, rank points lost at once), the client told
      * (`SMSG_PVP_CREDIT`), the fields counted again. `victimType` 0 is honor from no kill.
      */
-    void addHonorPoints(float honor, HonorType type, ubyte victimType = 0, uint victim = 0, ulong victimGuid = 0,
+    package(dmangos.world) void addHonorPoints(float honor, HonorType type, ubyte victimType = 0, uint victim = 0, ulong victimGuid = 0,
         uint victimRank = 0)
     {
         if (honor == 0)
