@@ -393,7 +393,7 @@ unittest
                 break;
             }
         assert(guid);
-        me.teleportTo(0,origin[i],null,0,true);
+        me.travel.teleportTo(0,origin[i],null,0,true);
         user.write(Opcode.MSG_MOVE_TELEPORT_ACK, ClientTeleportAck(me.player.guid,0,0));
         user.read();
         user.write(Opcode.CMSG_BATTLEMASTER_HELLO,ClientNpcGuid(guid));

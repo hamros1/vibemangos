@@ -106,7 +106,7 @@ unittest
         const trigger = w.context.data.mapEntranceTrigger(mapId, w.context.client);
         assert(trigger !is null);
         c.read();
-        const went = me.teleportTo(mapId, imported!"dmangos.world.objects.movement".Position(trigger.x, trigger.y, trigger.z,
+        const went = me.travel.teleportTo(mapId, imported!"dmangos.world.objects.movement".Position(trigger.x, trigger.y, trigger.z,
             trigger.orientation));
         bool aborted;
         foreach (p; c.read())
@@ -241,7 +241,7 @@ unittest
         auto at = it.position;
         at.x += yards * cos(facing);
         at.y += yards * sin(facing);
-        me.teleportTo(0, at, null, 0, true);
+        me.travel.teleportTo(0, at, null, 0, true);
         rogue.write(Opcode.MSG_MOVE_TELEPORT_ACK, ClientTeleportAck(me.player.guid, 0, 0));
         it.ai.moveInLineOfSight(map.unit(me.player.guid), map);
         foreach (p; rogue.read())

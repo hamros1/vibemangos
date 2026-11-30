@@ -485,7 +485,7 @@ mixin template CharacterLogin()
     }
 
     /// The packets sent before the player is added to a map, at login and after a far teleport.
-    void sendInitialPacketsBeforeAddToMap()
+    package(dmangos.world) void sendInitialPacketsBeforeAddToMap()
     {
         const c = &player.data;
         send(ServerSetRestStart());
@@ -502,7 +502,7 @@ mixin template CharacterLogin()
     }
 
     /// The packets sent once the player is on the map: zone, social lists, world states, weather.
-    void sendInitialPacketsAfterAddToMap()
+    package(dmangos.world) void sendInitialPacketsAfterAddToMap()
     {
         explorer.setZoneOnArrival();
         contacts.sendSocialLists();

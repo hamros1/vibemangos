@@ -116,7 +116,7 @@ final class Homebind
                 homebindTimer = 0;
                 instanceValid = true;
                 const home = me.player.data.homeBind;
-                me.teleportTo(home.map, Position(home.x, home.y, home.z, me.player.position.orientation));
+                me.travel.teleportTo(home.map, Position(home.x, home.y, home.z, me.player.position.orientation));
             }
             return;
         }
@@ -145,11 +145,11 @@ unittest
     jaina.write(Opcode.CMSG_GROUP_ACCEPT, null);
     anduin.write(Opcode.CMSG_GROUP_INVITE, ClientGroupName("varian"));
     varian.write(Opcode.CMSG_GROUP_ACCEPT, null);
-    anduin.session.inWorld.teleportTo(mapDeadmines, Position(-16, -383, 61));
+    anduin.session.inWorld.travel.teleportTo(mapDeadmines, Position(-16, -383, 61));
     anduin.write(Opcode.MSG_MOVE_WORLDPORT_ACK, null);
-    jaina.session.inWorld.teleportTo(mapDeadmines, Position(-16, -383, 61));
+    jaina.session.inWorld.travel.teleportTo(mapDeadmines, Position(-16, -383, 61));
     jaina.write(Opcode.MSG_MOVE_WORLDPORT_ACK, null);
-    varian.session.inWorld.teleportTo(mapDeadmines, Position(-16, -383, 61));
+    varian.session.inWorld.travel.teleportTo(mapDeadmines, Position(-16, -383, 61));
     varian.write(Opcode.MSG_MOVE_WORLDPORT_ACK, null);
     auto me = jaina.session.inWorld;
     assert(me.instanceId != 0 && me.instanceId == anduin.session.inWorld.instanceId);

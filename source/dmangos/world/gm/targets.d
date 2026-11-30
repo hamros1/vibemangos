@@ -121,7 +121,7 @@ mixin template GmTargets()
                 reply(back);
             });
         case GmRemoteOp.appearAt:
-            commandTeleport(order.map, at, order.instance);
+            travel.commandTeleport(order.map, at, order.instance);
             return;
         case GmRemoteOp.disconnect:
             return disconnectedBy(gm, order.gmName);
@@ -220,7 +220,7 @@ mixin template GmTargets()
             return gm.system(format!"%s is already being teleported."(player.data.name));
         gm.system(format!"You are summoning %s."(player.data.name));
         systemMessage(format!"You are being summoned by %s."(gmName));
-        commandTeleport(map, at, instance);
+        travel.commandTeleport(map, at, instance);
     }
 
     /// `.appear`'s part on the player: where it is, for `goThere` to take the GM.

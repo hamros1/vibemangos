@@ -295,7 +295,7 @@ unittest
         void move(size_t i, Position p)
         {
             auto c = raiders[i].session.inWorld;
-            c.teleportTo(30, p, null, instance, true);
+            c.travel.teleportTo(30, p, null, instance, true);
             raiders[i].write(Opcode.MSG_MOVE_TELEPORT_ACK, ClientTeleportAck(c.player.guid, 0, 0));
         }
         arrive(0, side);

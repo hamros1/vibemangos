@@ -128,7 +128,7 @@ final class Dungeon
     void port(ref TestClient c, uint mapId, Position at, uint instance)
     {
         auto me = c.session.inWorld;
-        const went = me.teleportTo(mapId, at, null, instance, true);
+        const went = me.travel.teleportTo(mapId, at, null, instance, true);
         assert(went, format!"not let into map %s"(mapId));
         c.write(Opcode.MSG_MOVE_WORLDPORT_ACK, null);
         c.read();
@@ -271,7 +271,7 @@ final class Dungeon
         import dmangos.world.session.packets : ClientTeleportAck;
 
         auto me = party[i].session.inWorld;
-        assert(me.teleportTo(mapId, at, null, uint.max, true), "teleported");
+        assert(me.travel.teleportTo(mapId, at, null, uint.max, true), "teleported");
         party[i].write(Opcode.MSG_MOVE_TELEPORT_ACK, ClientTeleportAck(me.player.guid, 0, 0));
         collect();
         tick(100.msecs);

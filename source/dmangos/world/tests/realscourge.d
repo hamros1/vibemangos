@@ -38,7 +38,7 @@ unittest
     }
     void move(Position p)
     {
-        me.teleportTo(0, p, null, 0, true);
+        me.travel.teleportTo(0, p, null, 0, true);
         who.write(Opcode.MSG_MOVE_TELEPORT_ACK, ClientTeleportAck(me.player.guid, 0, 0));
     }
     Creature near(Position p, uint entry, float range = 8)

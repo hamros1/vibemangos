@@ -549,7 +549,7 @@ mixin template EffectHandlers()
         import dmangos.world.spells.landing : blinkEnd;
 
         const distance = spellMod(SpellModOp.radius, spell, radius(*spell, i, env.clientData));
-        commandTeleport(player.data.map, blinkEnd(map, player.position, distance));
+        travel.commandTeleport(player.data.map, blinkEnd(map, player.position, distance));
     }
 
     /**
@@ -579,7 +579,7 @@ mixin template EffectHandlers()
 
         if (ground > invalidHeight)
             at.z = ground;
-        commandTeleport(player.data.map, at);
+        travel.commandTeleport(player.data.map, at);
     }
 
     // -----------------------------------------------------------------------

@@ -57,6 +57,14 @@ struct HandoffWrites
     ulong mark;
 }
 
+/// How the player leaves its map (`leaveMap`).
+enum Leaving
+{
+    world,      /// out of the world, not by logging out (a kick, the client gone)
+    loggingOut, /// out of the world by logging out
+    farTeleport, /// to another map, on this node
+}
+
 /// What a player's handoff carries after its movement block (`MovementInfo.write`): plain data, read whole.
 struct HandoffCarried
 {
@@ -80,7 +88,7 @@ mixin template InWorldHandlers()
     import dmangos.protocol.spell : ClientUnlearnSkill;
     import dmangos.protocol.ticket : ClientBug, ClientTicketCreate, ClientTicketUpdate;
     import core.time : Duration;
-    import dmangos.world.session.inworld : ArrivalAction, HandoffAccount, HandoffCarried, HandoffWrites;
+    import dmangos.world.session.inworld : ArrivalAction, HandoffAccount, HandoffCarried, HandoffWrites, Leaving;
     import dmangos.world.character.records : Record, RecordsRead, SaveOccasion;
 
     private ArrivalAction pendingArrival; // what a player moved here for does at its first tick
@@ -261,14 +269,6 @@ private:
         }
     }
 
-    /// How the player leaves its map (`leaveMap`).
-    package(dmangos.world) enum Leaving
-    {
-        world,      /// out of the world, not by logging out (a kick, the client gone)
-        loggingOut, /// out of the world by logging out
-        farTeleport, /// to another map, on this node
-    }
-
     /**
      * What leaving its map ends, whichever way it leaves this node's world (design audit A8, C1): an NPC's charm
      * (its charmer stays behind), a flight (it would arrive flying, on the taxi's mount), a Silithyst carried (it
@@ -413,7 +413,7 @@ private:
         {
             // Into a dungeon this node hosts: its copy is chosen here. Turned away (a lockout, a full
             // copy), the player goes back to the node of the ground it stands on at the next look.
-            if (!teleportTo(action.teleportMap, action.teleportTo, null, action.teleportInstance, true,
+            if (!travel.teleportTo(action.teleportMap, action.teleportTo, null, action.teleportInstance, true,
                 action.requiresLiveBattleground))
                 migratedAt = MonoTime.init;
             return;
@@ -1032,7 +1032,7 @@ private:
         updateReactives(cast(int) elapsed.total!"msecs");
         updateTimedQuests();
         refreshQuestObjects();
-        updateRaidReset();
+        travel.updateRaidReset();
         homebind.update(cast(int) elapsed.total!"msecs");
         dueling.update();
         pvp.update(cast(int) elapsed.total!"msecs");
@@ -1330,7 +1330,7 @@ private:
         {
             warning!"%s: '%s' moved %.1f yards in %.1f seconds (at most %.1f allowed); put back"(remoteAddress,
                 player.data.name, moved, elapsed, allowed);
-            teleportTo(player.data.map, checkpoint);
+            travel.teleportTo(player.data.map, checkpoint);
             return false;
         }
         if (now - checkpointTime >= 2.seconds)

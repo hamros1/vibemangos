@@ -336,7 +336,7 @@ package(dmangos.world):
                 zoneAndArea[0], zoneAndArea[1], me.battlefield.battlegroundGraveyards());
         deathTimer = 0;
         if (grave !is null)
-            me.commandTeleport(grave.map, Position(grave.x, grave.y, grave.z, 0));
+            me.travel.commandTeleport(grave.map, Position(grave.x, grave.y, grave.z, 0));
         else
             me.map.refreshVisibility(me); // the spirit healers here, now that it is dead
     }
@@ -410,7 +410,7 @@ package(dmangos.world):
         }
         spawnCorpseBones();
         if (corpseGrave !is null && corpseGrave !is ghostGrave)
-            me.commandTeleport(corpseGrave.map, Position(corpseGrave.x, corpseGrave.y, corpseGrave.z, 0));
+            me.travel.commandTeleport(corpseGrave.map, Position(corpseGrave.x, corpseGrave.y, corpseGrave.z, 0));
     }
 
     /**
@@ -625,7 +625,7 @@ package(dmangos.world):
         resurrectBy = 0;
         const health = resurrectHealth, mana = resurrectMana;
         if (resurrectMap == me.player.data.map)
-            me.teleportTo(resurrectMap, Position(resurrectAt.x, resurrectAt.y, resurrectAt.z, me.player.position.orientation));
+            me.travel.teleportTo(resurrectMap, Position(resurrectAt.x, resurrectAt.y, resurrectAt.z, me.player.position.orientation));
         bringBack(0);
         ref v = me.player.values;
         const maxHealth = v.get!UNIT_FIELD_MAXHEALTH, maxMana = v.get!UNIT_FIELD_MAXPOWER1(Power.mana);

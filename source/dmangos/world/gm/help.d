@@ -91,7 +91,7 @@ bool handleStartCommand(Character gm, string raceName = null)
         return true;
     }
     gm.greenSystemMessage(format!"Sending %s to the %s starting area."(target.player.data.name, race));
-    target.commandTeleport(info.map, Position(info.x, info.y, info.z, 0));
+    target.travel.commandTeleport(info.map, Position(info.x, info.y, info.z, 0));
     return true;
 }
 
