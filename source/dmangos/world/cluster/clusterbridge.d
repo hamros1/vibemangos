@@ -20,7 +20,7 @@ import dmangos.world.session.whisper : deliverWhisper, WhisperFrom;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.session.opcodes : Opcode;
 import dmangos.log;
-import dmangos.world.context : PlayerRelay, WorldContext;
+import dmangos.world.core.context : PlayerRelay, WorldContext;
 import dmangos.world.cluster.replication : Replicator;
 import dmangos.world.character : Character;
 import dmangos.world.session : WorldSession, WorldState;
@@ -932,7 +932,7 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
 
     private static PresenceEntry presenceOf(Character who)
     {
-        import dmangos.world.context : PresenceFlags;
+        import dmangos.world.core.context : PresenceFlags;
         import dmangos.world.character.player : PlayerFlags;
 
         const p = who.character;

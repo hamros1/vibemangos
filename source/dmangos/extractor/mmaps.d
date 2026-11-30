@@ -28,7 +28,7 @@ import dmangos.bytes : ByteWriter;
 import dmangos.navigation;
 import dmangos.vmap.math : Vector3;
 import dmangos.vmap.maptree : ModelCache, ModelInstance, StaticMapTree, toInternal;
-import dmangos.world.terrain : GridMap;
+import dmangos.world.core.terrain : GridMap;
 
 /// The magic of a tile file ("MMAP"), and the versions it records (Detour's, and this format's).
 enum uint mmapMagic = 0x4D4D4150, detourVersion = 7, mmapVersion = 1;
@@ -119,7 +119,7 @@ MmapReport buildMovementMaps(string output, const(uint)[] only, void delegate(st
 /// The grid tiles the models of a map without tiles reach into.
 private int[2][] modelTiles(string vmapsDir, uint mapId)
 {
-    import dmangos.world.terrain : tileOf;
+    import dmangos.world.core.terrain : tileOf;
 
     auto tree = new StaticMapTree(mapId, vmapsDir, new ModelCache(vmapsDir));
     bool[int[2]] tiles;

@@ -24,7 +24,7 @@ final class Channels
     import dmangos.auth.accounts : AccountLevel;
     import dmangos.world.social.channel;
     import dmangos.world.social.channelservice : ChannelOp;
-    import dmangos.world.names : normalizedName;
+    import dmangos.world.core.names : normalizedName;
     import dmangos.world.session.opcodes;
     import dmangos.world.session.packets;
 

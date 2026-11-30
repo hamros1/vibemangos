@@ -147,7 +147,7 @@ package(dmangos.world) void writeGroundAreas(const(PersistentArea)[] areas, ref 
 }
 
 /// Remove the old caster's objects while their effects continue under the new owner.
-package(dmangos.world) void detachGroundAreas(imported!"dmangos.world.map".Map map, ref PersistentArea[] areas)
+package(dmangos.world) void detachGroundAreas(imported!"dmangos.world.core.map".Map map, ref PersistentArea[] areas)
 {
     foreach (ref area; areas)
         map.removeObject(area.spot.guid);
@@ -462,7 +462,7 @@ unittest
     import dmangos.dbc : buildDbc;
     import dmangos.serialization : serialize;
     import dmangos.world.data.clientdata : chrRacesFormat, factionTemplateFormat, spellDurationFormat, spellRadiusFormat;
-    import dmangos.world.grid : cellKeyAt;
+    import dmangos.world.core.grid : cellKeyAt;
     import dmangos.world.session.inworld : ArrivalAction;
     import dmangos.world.character.player : Player;
     import dmangos.world.character.playercreate : NewSpell;

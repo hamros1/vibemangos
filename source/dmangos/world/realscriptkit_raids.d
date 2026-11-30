@@ -21,7 +21,7 @@ import std.format : format;
 import dmangos.bytes : ByteReader;
 import dmangos.world.creatures.creature : Creature, TempSpawnType;
 import dmangos.world.objects.gameobject : GameObject;
-import dmangos.world.map : Map;
+import dmangos.world.core.map : Map;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.session.opcodes : ChatType, Opcode;
 import dmangos.world.character.player : Player;
@@ -121,7 +121,7 @@ final class Scene
     /// Drop the worker and its sessions, then rejoin the same copy using its saved records.
     void restartAfterCrash()
     {
-        import dmangos.world.context : WorldContext;
+        import dmangos.world.core.context : WorldContext;
 
         auto old = w.context;
         w.context = new WorldContext(old.config, w.db, old.data, old.client);

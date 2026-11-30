@@ -6,7 +6,7 @@
  */
 module dmangos.world.pettests;
 
-import dmangos.world.money : Copper;
+import dmangos.world.core.money : Copper;
 
 version (unittest)
 {
@@ -56,7 +56,7 @@ version (unittest)
     }
 
     /// The pet tables and creatures the tests need, and factions: players' and monsters' (14), enemies.
-    void addPetData(TestClient* client, imported!"dmangos.world.context".WorldContext context)
+    void addPetData(TestClient* client, imported!"dmangos.world.core.context".WorldContext context)
     {
         auto data = context.data;
         data.creatureTemplates[imp] = petTemplate(imp, "Imp", false);
@@ -142,7 +142,7 @@ unittest
     dealDamage(map.unit(orc.player.guid), map.unitOf(pet), 1, Blow.spell());
     assert(!orc.pvp.isPvP, "an unflagged owner's pet: no flag");
     client.write(Opcode.CMSG_TOGGLE_PVP, null);
-    assert(session.pvp.isPvP && (pet.values.get!UNIT_FIELD_FLAGS & imported!"dmangos.world.defines".UnitFlags.pvp));
+    assert(session.pvp.isPvP && (pet.values.get!UNIT_FIELD_FLAGS & imported!"dmangos.world.core.defines".UnitFlags.pvp));
     dealDamage(map.unit(orc.player.guid), map.unitOf(pet), 1, Blow.spell());
     assert(orc.pvp.isPvP && orc.pvp.isPvPContested, "a flagged owner's pet: its attacker flagged and contested");
 }
@@ -657,8 +657,8 @@ unittest
     import dmangos.cluster.protocol : CreatureSwing, KillShare, decode;
     import dmangos.serialization : serialize;
     import dmangos.world.creatures.creature : CreatureSpawn;
-    import dmangos.world.defines : UnitFlags;
-    import dmangos.world.grid : cellKeyAt;
+    import dmangos.world.core.defines : UnitFlags;
+    import dmangos.world.core.grid : cellKeyAt;
     import dmangos.world.cluster.replication : encodePlayerState, encodeState;
 
     auto db = newDatabase();
@@ -798,8 +798,8 @@ unittest
     import dmangos.cluster.protocol : CreatureSwing, KillShare, SwingRetaliation, decode;
     import dmangos.serialization : serialize;
     import dmangos.world.creatures.creature : CreatureSpawn;
-    import dmangos.world.defines : UnitFlags;
-    import dmangos.world.grid : cellKeyAt;
+    import dmangos.world.core.defines : UnitFlags;
+    import dmangos.world.core.grid : cellKeyAt;
     import dmangos.world.cluster.replication : encodePlayerState, encodeState;
     import dmangos.world.spells.spellcast : SpellTargets;
     import dmangos.world.spells.spellids : SpellEffect;

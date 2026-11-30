@@ -475,7 +475,7 @@ Decisions taken on 2026-11-17:
 6. **The save writer.**
    * Change: records, the write-ahead log, coalescing, the ordering rules, lease fencing.
    * Measure: the worst loop iteration with saves under load.
-   * Done (2026-11-17), as `dmangos.world.writebehind`:
+   * Done (2026-11-17), as `dmangos.world.core.writebehind`:
      * The records are every write of `WorldDatabase`, encoded from its arguments. The layer is
        generated from the interface, rather than a save record per character, so item, mail and other
        writes keep their order with the saves.

@@ -13,7 +13,7 @@
  * found is the terrain above or below. A tile without a file (no data extracted, or an instance
  * with none) has no height (`invalidHeightValue`), and its area is the map's own.
  */
-module dmangos.world.terrain;
+module dmangos.world.core.terrain;
 
 import core.time : Duration, MonoTime;
 import dmangos.navigation : NavArea, NavMesh, navFlag, walkingFlags;
@@ -565,7 +565,7 @@ final class Terrain
     }
 
     /// Docks link to a complete path on dry land.
-    package Vector3[] groundPath(Vector3 from, Vector3 to)
+    package(dmangos.world) Vector3[] groundPath(Vector3 from, Vector3 to)
     {
         return movementPath(from, to, navFlag!(NavArea.ground), true);
     }
@@ -713,7 +713,7 @@ final class Terrain
     }
 
     /// Whether the point is inside a liquid deep enough for this creature to swim.
-    package bool swimmingVolume(Vector3 at, float minimumDepth, out LiquidData liquid)
+    package(dmangos.world) bool swimmingVolume(Vector3 at, float minimumDepth, out LiquidData liquid)
     {
         if (!client.isValidMapCoord(mapId, at.x, at.y, at.z))
             return false;
@@ -1087,7 +1087,7 @@ unittest
     import dmangos.extractor.mmaps : buildGridTile;
     import dmangos.world.data.clientdata : FactionTemplateEntry;
     import dmangos.world.creatures.creature : Creature, CreatureParts, CreatureSpawn, CreatureTemplate;
-    import dmangos.world.map : Map, MapSettings;
+    import dmangos.world.core.map : Map, MapSettings;
     import dmangos.world.creatures.motion : FollowMovement, followSpline, launch, PointMovement, WaypointMovement, WaypointNode;
     import dmangos.world.objects.movement : MovementFlags, MoveType, Position;
     import dmangos.world.creatures.pet : PetState;

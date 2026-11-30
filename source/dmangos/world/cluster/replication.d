@@ -13,7 +13,7 @@ module dmangos.world.cluster.replication;
 import dmangos.bytes : ByteReader, ByteWriter;
 import dmangos.world.data.clientdata : ClientData;
 import dmangos.world.creatures.creature : Creature;
-import dmangos.world.map : MapObject, Moving, PerViewer;
+import dmangos.world.core.map : MapObject, Moving, PerViewer;
 import dmangos.world.creatures.motion : MotionWorld;
 import dmangos.world.objects.elevators : ElevatorMotion, ElevatorPath;
 import dmangos.world.objects.movement : MovementFlags, MovementInfo, MoveType, Position;
@@ -274,7 +274,7 @@ final class Replica : Replicable, Moving, PerViewer
     /// The controller of a pet, charmed creature or guardian, from its replicated fields.
     package(dmangos.world) @property ulong meleeController() const
     {
-        import dmangos.world.defines : UnitFlags;
+        import dmangos.world.core.defines : UnitFlags;
         import dmangos.world.creatures.guardians : guardianMiscFlags;
         import dmangos.world.objects : HighGuid, highGuidOf;
         import dmangos.world.objects.updatefields;

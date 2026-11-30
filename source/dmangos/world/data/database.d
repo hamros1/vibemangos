@@ -550,7 +550,7 @@ struct HonorRecord
 /**
  * A write that replaces everything an earlier call of the method with the same key wrote (the key: its
  * first argument, or that argument's `guid`), so a queued earlier one need not be written
- * (`dmangos.world.writebehind`).
+ * (`dmangos.world.core.writebehind`).
  */
 struct Replaces
 {
@@ -567,7 +567,7 @@ struct DatabaseWrite
 }
 
 /**
- * Where the writer behind the game loop (`dmangos.world.writebehind`) records which of its writes the
+ * Where the writer behind the game loop (`dmangos.world.core.writebehind`) records which of its writes the
  * database has, so that writing its log again after a crash skips them: the table `dmangos_write_applied`
  * in the characters database, one row per stream of writes (a server, or a node of a cluster), holding the
  * number of the newest write carried out. The row is updated in the transaction of the write itself, so
@@ -1665,7 +1665,7 @@ final class MySqlWorldDatabase : WorldDatabase, WriteLedger
     uint[uint] instanceBindsOf(uint player) { return statements.instanceBindsOf(player); }
     bool instanceLimitReached(uint account, uint instance, long now)
     {
-        import dmangos.world.context : InstanceEntry, tooManyInstances;
+        import dmangos.world.core.context : InstanceEntry, tooManyInstances;
 
         InstanceEntry[] entries;
         foreach (row; characterDb.query!("SELECT InstanceId, ExpireTime FROM account_instances_entered "
@@ -2930,7 +2930,7 @@ final class MemoryWorldDatabase : WorldDatabase, WriteLedger
 
     LootCoinRedemption redeemLootCoins(uint player, uint wallet, long now)
     {
-        import dmangos.world.money : Copper;
+        import dmangos.world.core.money : Copper;
 
         auto character = player in loadable;
         if (character is null)
@@ -3882,12 +3882,12 @@ final class MemoryWorldDatabase : WorldDatabase, WriteLedger
             if (key[0] == id)
                 pockets.remove(key);
     }
-    private import dmangos.world.context : InstanceEntry;
+    private import dmangos.world.core.context : InstanceEntry;
     private InstanceEntry[][uint] instanceEntries;
 
     bool instanceLimitReached(uint account, uint instance, long now)
     {
-        import dmangos.world.context : tooManyInstances, withinTheHour;
+        import dmangos.world.core.context : tooManyInstances, withinTheHour;
 
         return tooManyInstances(withinTheHour(instanceEntries.get(account, null), now), instance);
     }
@@ -3895,7 +3895,7 @@ final class MemoryWorldDatabase : WorldDatabase, WriteLedger
     bool admitInstance(uint account, uint instance, long now)
     {
         import std.algorithm.searching : canFind;
-        import dmangos.world.context : InstanceEntry, tooManyInstances, withinTheHour;
+        import dmangos.world.core.context : InstanceEntry, tooManyInstances, withinTheHour;
 
         assert(instance);
         auto recent = withinTheHour(instanceEntries.get(account, null), now);

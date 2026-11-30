@@ -460,9 +460,9 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
     case SpellEffect.teleportUnitsFaceCaster:
     {
         import std.math : cos, sin, PI;
-        import dmangos.world.defines : UnitFlags;
+        import dmangos.world.core.defines : UnitFlags;
         import dmangos.world.spells.spellcast : radius;
-        import dmangos.world.terrain : invalidHeight;
+        import dmangos.world.core.terrain : invalidHeight;
         import dmangos.world.objects.updatefields : UNIT_FIELD_FLAGS;
 
         const facesCaster = effect == SpellEffect.teleportUnitsFaceCaster;
@@ -704,7 +704,7 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
     case SpellEffect.spawn: // SPELL_EFFECT_SPAWN: the caster's spawning in (its animation, the client's) is over: it
         // may be fought (CMaNGOS's `EffectSpawn`: Rookery Whelp Spawn-in Spell, Birth)
     {
-        import dmangos.world.defines : UnitFlags;
+        import dmangos.world.core.defines : UnitFlags;
 
         auto v = caster.fields;
         if (v.get!UNIT_FIELD_FLAGS & UnitFlags.spawning)

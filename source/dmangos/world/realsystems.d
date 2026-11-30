@@ -128,7 +128,7 @@ unittest
 unittest
 {
     import dmangos.bytes : ByteReader;
-    import dmangos.world.defines : inventorySlotBag0;
+    import dmangos.world.core.defines : inventorySlotBag0;
     import dmangos.world.session.opcodes : Opcode;
     import dmangos.world.session.packets : ClientItemPos;
     import dmangos.world.combat.relations : ReputationRank;
@@ -266,8 +266,8 @@ unittest
     import dmangos.world.instances.alterac;
     import dmangos.world.instances.bgqueue : BattlegroundEntry, BattlegroundType;
     import dmangos.world.objects.gameobject : GameObject;
-    import dmangos.world.grid : cellKeyAt;
-    import dmangos.world.map : MapObject;
+    import dmangos.world.core.grid : cellKeyAt;
+    import dmangos.world.core.map : MapObject;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.session.opcodes : Opcode;
     import dmangos.world.session.packets : ClientGuid, ClientTeleportAck;

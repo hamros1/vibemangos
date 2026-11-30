@@ -52,13 +52,13 @@ import dmangos.log : error, info, warning;
 import dmangos.script.api : EntityRef;
 import dmangos.world.gm.commands : ChatColor, colored, dateTimeString, durationString,
     ctimeString, parseDuration, isIPv4Address, Nullable, Rest, secondsPerDay, secondsPerHour, secondsPerMinute;
-import dmangos.world.context : ShutdownTimer;
+import dmangos.world.core.context : ShutdownTimer;
 import dmangos.world.data.database : LookupResult, LookupTable;
 import dmangos.world.gm.admin : msecsSince, numberAtStart;
 import dmangos.world.gm.targets : GmRemoteOp;
-import dmangos.world.map : packetBody;
+import dmangos.world.core.map : packetBody;
 import dmangos.world.objects.movement : Position;
-import dmangos.world.names : normalizedName;
+import dmangos.world.core.names : normalizedName;
 import dmangos.world.session.opcodes : Opcode;
 import dmangos.world.session.packets : ServerSummonRequest;
 import dmangos.world.character.player : DeathState;
@@ -601,7 +601,7 @@ bool handleSetMotdCommand(Character gm, Rest motd = Rest.init)
 /// `.server rehash`: the configuration file read again.
 bool handleRehashCommand(Character gm)
 {
-    import dmangos.world.config : loadWorldConfig;
+    import dmangos.world.core.config : loadWorldConfig;
 
     const message = format!"%s is rehashing config file."(gm.player.data.name);
     gm.sendWorldWideScreenText(message);
@@ -819,7 +819,7 @@ bool handleDispelAllCommand(Character gm, Rest args = Rest.init)
 /// `.character increaseweaponskill [times]`: the skill of the weapon in hand (unarmed with none) advanced.
 bool handleIncreaseWeaponSkillCommand(Character gm, uint times = 1)
 {
-    import dmangos.world.defines : equipmentSlotMainhand, equipmentSlotRanged;
+    import dmangos.world.core.defines : equipmentSlotMainhand, equipmentSlotRanged;
 
     auto target = gm.selectedCharacter(true);
     if (target is null)
@@ -1224,7 +1224,7 @@ bool handleForceRenameCommand(Character gm, string name)
 /// `.character rename <name> <new name>`: the character renamed now, wherever it is.
 bool handleRenameCommand(Character gm, string oldName, string wanted)
 {
-    import dmangos.world.names : checkPlayerName, CharNameResult;
+    import dmangos.world.core.names : checkPlayerName, CharNameResult;
 
     const config = gm.env.settings;
     if (checkPlayerName(wanted, config.minPlayerName, config.strictPlayerNames, config.realmZone)

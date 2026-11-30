@@ -7,13 +7,13 @@ module dmangos.world.spells.summons;
 
 import std.random : Random;
 import dmangos.world.creatures.creature : Creature, CreatureSpawn, TempSpawn, TempSpawnType;
-import dmangos.world.idsource : IdSource;
+import dmangos.world.core.idsource : IdSource;
 import dmangos.world.instances.instancescripting : InstanceScript;
 import dmangos.world.objects.gameobject : GameObject, GameObjectSpawn;
-import dmangos.world.map : GameObjectOnMap, Map;
+import dmangos.world.core.map : GameObjectOnMap, Map;
 import dmangos.script.api : Location;
 import dmangos.world.objects.movement : Position;
-import dmangos.world.worldenvironment : WorldEnvironment;
+import dmangos.world.core.worldenvironment : WorldEnvironment;
 
 /// See the module documentation.
 final class Summons

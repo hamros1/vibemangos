@@ -23,12 +23,12 @@ describes how players use the systems available today.
 |---|---|---|
 | Login server | Complete: SRP6, reconnect, realm list, bans, throttling, account CLI | `auth/` |
 | Client data extraction | DBC files, terrain as `.map` files, buildings and doodads as vmaps, movement maps (Recast) | `extractor/`, `mpq/`, `mapfile.d`, `vmap/` |
-| Terrain | Ground heights, areas and liquids from the `.map` files and the vmaps (floors, bridges, roofs, the areas of buildings, indoors, line of sight); the server decides zones and areas, explored areas give experience | `world/terrain.d`, `vmap/`, `world/character/exploration.d` |
+| Terrain | Ground heights, areas and liquids from the `.map` files and the vmaps (floors, bridges, roofs, the areas of buildings, indoors, line of sight); the server decides zones and areas, explored areas give experience | `world/core/terrain.d`, `vmap/`, `world/character/exploration.d` |
 | World handshake | Complete: session key proof, header encryption, addons, ping | `world/session/package.d` |
 | Character list, creation, deletion | Complete, incl. the creation checks, starting items and spells, and guild, group, auction and mail cleanup on delete | `world/session/charscreen.d`, `playercreate.d`, `characterdb.d` |
 | Entering the world | Character, inventory, skills, spellbook, action bars, stats with gear; the full login packet sequence | `world/session/charscreen.d`, `player.d`, `stats.d` |
 | In the world | Movement saved, name, item, time and played-time queries, stand state, target selection, action buttons, tutorials, logout | `world/session/inworld.d` |
-| Other players | A shared map per map id: players see each other within 100 yards (created, out of range, destroyed), movement and field changes are relayed, say/yell/emote/text emotes reach those in range, whispers reach anyone online, names of online players | `world/map.d`, `world/session/inworld.d`, `world/context.d` |
+| Other players | A shared map per map id: players see each other within 100 yards (created, out of range, destroyed), movement and field changes are relayed, say/yell/emote/text emotes reach those in range, whispers reach anyone online, names of online players | `world/core/map.d`, `world/session/inworld.d`, `world/core/context.d` |
 | Teleports | Near and far teleports with the client's acknowledgements, area trigger teleports with their entry checks (level, raid, items, quests), `worldport` | `world/character/teleport.d` |
 | Groups | Parties and raids, saved and reloaded; invitations, leaders, assistants, sub-groups, kicks, loot settings, icons, ready checks, rolls, pings, member stats, group chat, real health for members; meeting stones (the looking-for-group queue, on the coordinator) | `world/social/group.d`, `world/social/grouphandlers.d`, `world/social/meetingstone.d` |
 | Chat | Channels (built-in ones following the zone, custom ones with moderation), AFK/DND with replies and chat tags, raid warnings | `world/social/channel.d`, `world/social/channelhandlers.d`, `world/session/inworld.d` |
@@ -156,7 +156,7 @@ and an update loop.
 
 ### 1. Other players: done
 
-Players see each other (`world/map.d`), teleport between maps (`world/character/teleport.d`), group up
+Players see each other (`world/core/map.d`), teleport between maps (`world/character/teleport.d`), group up
 (`world/social/group.d`), talk in channels (`world/social/channel.d`) and are checked for speed. See
 ARCHITECTURE.md's sections on maps, teleports, groups, channels and commands, and the gaps
 listed above. Ships and zeppelins: done (`transports.d`).

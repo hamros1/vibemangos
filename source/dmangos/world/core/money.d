@@ -9,7 +9,7 @@
  * A player's purse is `Player.money`; `Player.canAfford`, `Player.pay` and `Player.receive` change it. The
  * database and the wire keep the plain `uint` (`Copper.amount`).
  */
-module dmangos.world.money;
+module dmangos.world.core.money;
 
 /// See the module documentation.
 struct Copper

@@ -43,7 +43,7 @@ final class Enchanting
     import dmangos.world.character : Character;
     import dmangos.world.session : Handles, WorldState;
 
-    import dmangos.world.worldenvironment : WorldEnvironment;
+    import dmangos.world.core.worldenvironment : WorldEnvironment;
 
     private Character me;
 
@@ -93,7 +93,7 @@ final class Enchanting
     /// A totem can refresh its own temporary imbue and leaves another temporary enchantment in place.
     package(dmangos.world) void enchantWeaponFromTotem(uint enchantment, uint ms)
     {
-        import dmangos.world.defines : equipmentSlotMainhand;
+        import dmangos.world.core.defines : equipmentSlotMainhand;
 
         auto weapon = me.player.inventory.equipped(equipmentSlotMainhand);
         if (weapon is null || weapon.proto is null || weapon.proto.itemClass != 2

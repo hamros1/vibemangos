@@ -6,17 +6,17 @@ module dmangos.world.objects.ships;
 
 import dmangos.world.objects.movement : Position;
 import dmangos.world.objects : UpdateValues;
-import dmangos.world.map : Map;
+import dmangos.world.core.map : Map;
 import dmangos.world.objects.transports : ShipObject, mapAt, transportClock;
 import dmangos.world.objects.elevators : ElevatorPath;
 import dmangos.world.character : Character;
 import dmangos.world.data.worlddata : Ship;
-import dmangos.world.context : WorldContext;
+import dmangos.world.core.context : WorldContext;
 
 /// See the module documentation.
 final class Ships
 {
-    import dmangos.world.worldenvironment : WorldEnvironment;
+    import dmangos.world.core.worldenvironment : WorldEnvironment;
     private WorldEnvironment env; /// what it runs on (docs/ARCHITECTURE.md, "Dependencies")
 
     private WorldContext world;
@@ -58,7 +58,7 @@ final class Ships
     package(dmangos.world) bool[ulong] elevatorHomesFor(uint mapId)
     {
         import dmangos.world.objects.gameobject : GameObjectType;
-        import dmangos.world.grid : cellSize;
+        import dmangos.world.core.grid : cellSize;
 
         if (auto homes = mapId in longElevatorHomes)
             return *homes;

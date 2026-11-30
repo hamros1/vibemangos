@@ -18,19 +18,19 @@ import dmangos.cluster.node : ClusterNode, CoordinatorSetup;
 import dmangos.world.cluster.clusterbridge : ClusterBridge;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.cluster.fencing : FencedDatabase;
-import dmangos.world.writebehind : replayLog, WriteBehind, Writer;
+import dmangos.world.core.writebehind : replayLog, WriteBehind, Writer;
 import dmangos.log;
 import dmangos.metrics : ServerMetrics;
 import dmangos.mysql : ConnectionInfo, MySqlConnection;
 import dmangos.auth.mysqldb : MySqlLoginDatabase;
 import dmangos.net.server : installShutdownHandlers, NetSession, requestShutdown, ServerOptions, TcpServer;
 import dmangos.world.data.clientdata : ClientData;
-import dmangos.world.config : loadWorldConfig, WorldConfig;
-import dmangos.world.context : WorldContext;
+import dmangos.world.core.config : loadWorldConfig, WorldConfig;
+import dmangos.world.core.context : WorldContext;
 import dmangos.world.cluster.battlegroup : Battlegroup;
 import dmangos.world.cluster.battlegrouplease : battlegroupMaps, BattlegroupHostLease;
 import dmangos.world.data.database : MySqlWorldDatabase;
-import dmangos.world.realm : RealmRegistration;
+import dmangos.world.core.realm : RealmRegistration;
 import dmangos.world.session : WorldSession;
 import dmangos.world.data.worlddata : WorldData;
 
@@ -425,7 +425,7 @@ private int run(WorldConfig config, string configPath, Battlegroup pool = null, 
         context.cluster.releaseStock = &bridge.releaseStock;
         context.nodeId = cluster.id;
         context.cluster.regionOwnerAround = (uint map, Position at, float radius) {
-            import dmangos.world.grid : cellKeyAt;
+            import dmangos.world.core.grid : cellKeyAt;
 
             const owner = cluster.regions.ownerAt(map, cellKeyAt(at.x, at.y));
             foreach (offset; [[radius, 0], [-radius, 0], [0, radius], [0, -radius]])

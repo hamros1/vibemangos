@@ -6,7 +6,7 @@ import std.algorithm.searching : canFind;
 import std.math : abs, isFinite;
 import dmangos.vmap.math : AABox, Matrix3, Vector3;
 import dmangos.world.data.clientdata : TransportAnimationEntry;
-import dmangos.world.grid : cellSize;
+import dmangos.world.core.grid : cellSize;
 import dmangos.world.objects.movement : Position;
 
 package(dmangos.world) enum DockRoute
@@ -181,7 +181,7 @@ unittest
     import dmangos.dbc : buildDbc;
     import dmangos.world.data.clientdata : transportAnimationFormat;
     import dmangos.world.objects.gameobject : GameObjectSpawn, GameObjectTemplate, GameObjectType;
-    import dmangos.world.grid : cellKeyAt;
+    import dmangos.world.core.grid : cellKeyAt;
     import dmangos.world.objects.movement : MovementFlags, MovementInfo, Position;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.session.opcodes : Opcode;

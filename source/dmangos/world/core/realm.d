@@ -6,7 +6,7 @@
  * servers list it as reachable. While it runs, `population` and the
  * `uptime` row are kept current. At shutdown it is marked offline again.
  */
-module dmangos.world.realm;
+module dmangos.world.core.realm;
 
 import std.algorithm.iteration : map;
 import std.array : array, join;

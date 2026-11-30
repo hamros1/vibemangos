@@ -756,9 +756,9 @@ private void flushUnit(ref Caster caster, UnitRef unit)
 }
 
 /// A unit's power of `power` now, and whether that is its power at all (a warrior has no mana; happiness is a pet's).
-bool unitPower(UnitRef who, imported!"dmangos.world.defines".Power power, out uint now)
+bool unitPower(UnitRef who, imported!"dmangos.world.core.defines".Power power, out uint now)
 {
-    import dmangos.world.defines : Power;
+    import dmangos.world.core.defines : Power;
     import dmangos.world.objects.updatefields : UNIT_FIELD_BYTES_0, UNIT_FIELD_POWER1;
 
     auto fields = who.fields;
@@ -769,7 +769,7 @@ bool unitPower(UnitRef who, imported!"dmangos.world.defines".Power power, out ui
 }
 
 /// Gives (`amount` > 0) or takes a unit's `power`, within none and its maximum.
-void changeUnitPower(ref Caster caster, UnitRef who, imported!"dmangos.world.defines".Power power, int amount)
+void changeUnitPower(ref Caster caster, UnitRef who, imported!"dmangos.world.core.defines".Power power, int amount)
 {
     import dmangos.world.objects.updatefields : UNIT_FIELD_MAXPOWER1, UNIT_FIELD_POWER1;
 
@@ -792,7 +792,7 @@ void changeUnitPower(ref Caster caster, UnitRef who, imported!"dmangos.world.def
 /// `SPELL_EFFECT_ENERGIZE`: `value` of the effect's power (`EffectMiscValue`) to `target`, logged.
 void energize(ref Caster caster, const(SpellInfo)* spell, size_t i, UnitRef target, int value)
 {
-    import dmangos.world.defines : Power;
+    import dmangos.world.core.defines : Power;
     import dmangos.world.session.opcodes : Opcode;
     import dmangos.protocol.spell : energizeLog;
 
@@ -844,7 +844,7 @@ void logExecute(ref Caster caster, const(SpellInfo)* spell, size_t i, const(ubyt
  */
 void powerBurn(ref Caster caster, const(SpellInfo)* spell, size_t i, UnitRef victim, int value)
 {
-    import dmangos.world.defines : Power;
+    import dmangos.world.core.defines : Power;
 
     const kind = spell.miscValue[i];
     uint now;
@@ -865,7 +865,7 @@ void powerBurn(ref Caster caster, const(SpellInfo)* spell, size_t i, UnitRef vic
  */
 void powerDrain(ref Caster caster, const(SpellInfo)* spell, size_t i, UnitRef victim, int value)
 {
-    import dmangos.world.defines : Power;
+    import dmangos.world.core.defines : Power;
     import dmangos.world.session.opcodes : Opcode;
     import dmangos.world.spells.spellcast : executeTarget;
     import dmangos.protocol.spell : energizeLog;

@@ -126,7 +126,7 @@ version (unittest)
 unittest
 {
     import dmangos.world.creatures.creature : Creature;
-    import dmangos.world.map : MapObject;
+    import dmangos.world.core.map : MapObject;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.testclient;
     import dmangos.world.testdata;

@@ -12,10 +12,10 @@ import dmangos.script.api;
 import dmangos.script.registry : KindInfo, ScriptHandle, ScriptKind, ScriptRuntime;
 import std.meta : staticIndexOf;
 import dmangos.world.creatures.creature : Creature, TempSpawnType;
-import dmangos.world.context : WorldContext;
+import dmangos.world.core.context : WorldContext;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.objects.gameobject : GameObject;
-import dmangos.world.map : Map, MapObject;
+import dmangos.world.core.map : Map, MapObject;
 import dmangos.world.cluster.migration : Migrant, MigrantKind, decodeBundle, encodeBundle;
 
 /// What `instance.data` starts with when a dungeon script wrote it.

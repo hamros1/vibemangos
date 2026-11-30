@@ -5,7 +5,7 @@ module dmangos.world.events.scourge;
 
 import core.time : Duration, minutes, MonoTime, msecs, seconds;
 import dmangos.world.session.opcodes : ChatType, Language, Opcode;
-import dmangos.world.context : WorldContext;
+import dmangos.world.core.context : WorldContext;
 
 import dmangos.cluster.services : Call, Service, ServiceKind;
 
@@ -242,7 +242,7 @@ struct InvasionHost
  */
 final class InvasionFollower
 {
-    import dmangos.world.worldenvironment : WorldEnvironment;
+    import dmangos.world.core.worldenvironment : WorldEnvironment;
     private WorldEnvironment env; /// what it runs on (docs/ARCHITECTURE.md, "Dependencies")
 
     import dmangos.world.events.scourgelayout : InvasionLayout;
@@ -282,7 +282,7 @@ final class InvasionFollower
 
     void invasionHeard(const ref InvasionState state)
     {
-        import dmangos.world.map : packetBody;
+        import dmangos.world.core.map : packetBody;
         if (state.campaign < invasion.campaign ||
             (state.campaign == invasion.campaign && state.revision <= invasion.revision))
             return;

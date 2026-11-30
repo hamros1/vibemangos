@@ -14,7 +14,7 @@ import dmangos.bytes : ByteReader;
 import dmangos.world.spells.auras : Aura, makeAura;
 import dmangos.world.combat : AttackType, MeleeDamage, MeleeHitOutcome;
 import dmangos.world.creatures.creature : Creature;
-import dmangos.world.defines : PlayerClass, Power;
+import dmangos.world.core.defines : PlayerClass, Power;
 import dmangos.world.session.opcodes : Opcode;
 import dmangos.world.realspelltests : haveRealData, RealWorld;
 import dmangos.world.spells.spellcast : SpellCastResult;
@@ -105,7 +105,7 @@ private void drop(ref TestClient who, uint id)
 /// `who` takes the item `entry` and puts it on.
 private void equip(ref TestClient who, uint entry)
 {
-    import dmangos.world.defines : inventorySlotBag0;
+    import dmangos.world.core.defines : inventorySlotBag0;
     import dmangos.world.session.packets : ClientItemPos;
 
     auto me = who.session.inWorld;

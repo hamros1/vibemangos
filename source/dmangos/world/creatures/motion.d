@@ -1185,7 +1185,7 @@ private int launchSpline(Creature creature, MotionWorld world, const(Vector3)[] 
 /// Start gravity from the creature's current position. Supported and swimming units stay put.
 package(dmangos.world) bool fallToGround(Creature creature, MotionWorld world, bool replaceFall = false)
 {
-    import dmangos.world.terrain : invalidHeightValue;
+    import dmangos.world.core.terrain : invalidHeightValue;
 
     if (!creature.alive || creature.flyingMovement || creature.ridingPlatform
         || creature.movement.has(MovementFlags.hover) || creature.movement.has(MovementFlags.swimming))
@@ -1271,7 +1271,7 @@ void followSpline(Creature creature, int diff)
 /// A creature's allowed height at `p`: on the ground, or between it and the water's surface.
 void allowedPositionZ(const Creature creature, MotionWorld world, ref Vector3 p)
 {
-    import dmangos.world.terrain : invalidHeight;
+    import dmangos.world.core.terrain : invalidHeight;
 
     enum uint inhabitWater = 2, inhabitAir = 4;
     const inhabit = creature.template_.inhabitType;

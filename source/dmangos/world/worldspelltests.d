@@ -24,7 +24,7 @@ import dmangos.world.objects.updatefields;
 private enum Position here = Position(-8949.95f, -132.49f, 83.53f);
 
 /// A spell of one effect for the tests, named for its script.
-private const(SpellInfo)* scripted(imported!"dmangos.world.context".WorldContext context, uint id, SpellEffect effect,
+private const(SpellInfo)* scripted(imported!"dmangos.world.core.context".WorldContext context, uint id, SpellEffect effect,
     string script, AuraType aura = AuraType.none, ImplicitTarget target = ImplicitTarget.caster, int amplitude = 0, int misc = 0)
 {
     auto spell = SpellInfo(id);
@@ -40,7 +40,7 @@ private const(SpellInfo)* scripted(imported!"dmangos.world.context".WorldContext
 }
 
 /// A creature of `entry` (the test world's innkeeper, renamed) beside the player.
-private Creature creatureBeside(imported!"dmangos.world.context".WorldContext context, uint entry, uint guid,
+private Creature creatureBeside(imported!"dmangos.world.core.context".WorldContext context, uint entry, uint guid,
     uint faction = 0)
 {
     auto t = cast() context.data.creatureTemplates[creatureInnkeeper];
@@ -145,7 +145,7 @@ unittest
 /// without it, it can again.
 unittest
 {
-    import dmangos.world.defines : UnitFlags;
+    import dmangos.world.core.defines : UnitFlags;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -244,7 +244,7 @@ unittest
 {
     import core.time : MonoTime;
     import dmangos.world.spells.auras : makeAura;
-    import dmangos.world.defines : Power;
+    import dmangos.world.core.defines : Power;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);

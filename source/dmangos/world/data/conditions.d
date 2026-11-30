@@ -285,7 +285,7 @@ private:
 
             return c.value1 == 0 && player.deathState != DeathState.alive;
         case isInCombat:
-            import dmangos.world.defines : UnitFlags;
+            import dmangos.world.core.defines : UnitFlags;
             import dmangos.world.objects.updatefields : UNIT_FIELD_FLAGS;
 
             return ((player.values.get!UNIT_FIELD_FLAGS & UnitFlags.inCombat) != 0) != (c.value1 != 0);

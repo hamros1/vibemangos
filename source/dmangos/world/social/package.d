@@ -137,7 +137,7 @@ final class Contacts
             }
         if (auto remote = me.players.remotePlayer(guid))
         {
-            import dmangos.world.context : PresenceFlags;
+            import dmangos.world.core.context : PresenceFlags;
 
             const e = remote.entry;
             if ((e.flags & PresenceFlags.gmTag) && !me.isStaff)
@@ -160,7 +160,7 @@ final class Contacts
     void handleAddFriend(const ClientPlayerName request)
     {
         import dmangos.world.objects : HighGuid, makeGuid;
-        import dmangos.world.names : normalizedName;
+        import dmangos.world.core.names : normalizedName;
 
         const name = normalizedName(request.name);
         const low = name.length ? me.env.worldDatabase.characterGuid(name) : 0;
@@ -197,7 +197,7 @@ final class Contacts
     void handleAddIgnore(const ClientPlayerName request)
     {
         import dmangos.world.objects : HighGuid, makeGuid;
-        import dmangos.world.names : normalizedName;
+        import dmangos.world.core.names : normalizedName;
 
         const name = normalizedName(request.name);
         const low = name.length ? me.env.worldDatabase.characterGuid(name) : 0;

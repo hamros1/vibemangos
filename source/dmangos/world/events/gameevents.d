@@ -34,9 +34,9 @@ import core.time : Duration, minutes, MonoTime, msecs, seconds;
 import dmangos.world.creatures.creature : Creature, CreatureParts, CreatureSpawn, CreatureTemplate, Npc, NpcStandIn, TempSpawn, TempSpawnType, VirtualItem;
 import dmangos.world.objects.gameobject : GameObject, GameObjectSpawn, GameObjectTemplate, GameObjectType, GoLootState;
 import dmangos.world.events.worldpvp : WorldPvp, WorldPvpFollower, WorldPvpHost;
-import dmangos.world.map : Inhabitant, Map, MapObject, MapSettings, VisibilityFacts;
+import dmangos.world.core.map : Inhabitant, Map, MapObject, MapSettings, VisibilityFacts;
 import dmangos.world.data.worlddata : EventCreature, EventMail, PoolMember, Ship, SpawnGroupCondition, SpellListEntry, WorldData;
-import dmangos.world.context : WorldContext;
+import dmangos.world.core.context : WorldContext;
 
 import std.datetime : Date, DateTime, SysTime, UTC, LocalTime, dur;
 
@@ -85,7 +85,7 @@ struct GameEvent
  */
 final class EventCalendar
 {
-    import dmangos.world.worldenvironment : WorldEnvironment;
+    import dmangos.world.core.worldenvironment : WorldEnvironment;
     private WorldEnvironment env; /// what it runs on (docs/ARCHITECTURE.md, "Dependencies")
 
     private WorldContext world;
@@ -206,7 +206,7 @@ final class EventCalendar
     /// After events changed: in every loaded map, spawns now away go, and spawns now in come (where their cells are loaded).
     package(dmangos.world) void gameEventSpawnsChanged()
     {
-        import dmangos.world.grid : cellKeyAt;
+        import dmangos.world.core.grid : cellKeyAt;
 
         void refresh(Map m)
         {

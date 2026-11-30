@@ -377,7 +377,7 @@ mixin template HonorHandlers()
     import dmangos.world.character.experience : isGray;
     import dmangos.world.combat.honor;
     import dmangos.world.combat.pvp : spellHonorlessTarget;
-    import dmangos.world.defines : UnitFlags;
+    import dmangos.world.core.defines : UnitFlags;
     import dmangos.world.character.player : DeathState;
     import dmangos.world.creatures.creature : Creature;
     import dmangos.world.gm.commands : nextWord, Rest;

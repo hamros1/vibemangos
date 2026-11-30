@@ -28,7 +28,7 @@ mixin template CreatureProcs()
         import std.algorithm.searching : canFind;
         import std.random : uniform01;
         import dmangos.world.spells.auras : Aura;
-        import dmangos.world.context : WorldContext;
+        import dmangos.world.core.context : WorldContext;
         import dmangos.world.spells.spellids : ImplicitTarget;
         import dmangos.world.spells.spellmods : SpellModOp;
 

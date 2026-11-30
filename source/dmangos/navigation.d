@@ -8,7 +8,7 @@
  * mesh with the tiles it has loaded, which finds paths (`NavMesh`).
  *
  * Recast has y up; the world has z up. A world point (x, y, z) is (y, z, x) to Recast. A map is
- * 64 x 64 grid tiles of 533 1/3 yards (`tileOf` in `dmangos.world.terrain`), and
+ * 64 x 64 grid tiles of 533 1/3 yards (`tileOf` in `dmangos.world.core.terrain`), and
  * each is one tile of the mesh: grid tile [gx, gy] is mesh tile (63 - gy, 63 - gx).
  */
 module dmangos.navigation;

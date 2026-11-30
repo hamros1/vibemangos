@@ -19,7 +19,7 @@ final class Reputations
     import dmangos.world.character : Character;
     import dmangos.world.session : Handles, WorldState;
 
-    import dmangos.world.worldenvironment : WorldEnvironment;
+    import dmangos.world.core.worldenvironment : WorldEnvironment;
 
     private Character me;
 

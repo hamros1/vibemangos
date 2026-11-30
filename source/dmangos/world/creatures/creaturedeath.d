@@ -9,21 +9,21 @@ import dmangos.bytes : ByteReader, ByteWriter;
 import core.time : MonoTime;
 import dmangos.world.creatures.creature : Creature, CreatureSpawn, TempSpawnType;
 import dmangos.world.cluster.migration : Migrant, encodeBundle;
-import dmangos.world.grid : cellKeyAt;
+import dmangos.world.core.grid : cellKeyAt;
 import dmangos.world.objects : temporaryCounterStart;
 import dmangos.world.instances.bgqueue : battlegroundOfMap;
 import dmangos.world.data.database : DungeonFightCheckpoint, InstanceChestRecord, InstanceCorpseRecord, PickpocketRecord,
     QuestActorCheckpoint, WorldDatabase;
 import dmangos.world.character.loot : Loot, LootItem;
-import dmangos.world.map : Map, MapObject;
+import dmangos.world.core.map : Map, MapObject;
 import dmangos.world.objects : HighGuid, makeGuid;
 import dmangos.world.data.worlddata : PoolMember;
-import dmangos.world.context : WorldContext;
+import dmangos.world.core.context : WorldContext;
 
 /// See the module documentation.
 final class DeadCreatures
 {
-    import dmangos.world.worldenvironment : WorldEnvironment;
+    import dmangos.world.core.worldenvironment : WorldEnvironment;
     private WorldEnvironment env; /// what it runs on (docs/ARCHITECTURE.md, "Dependencies")
 
     private WorldContext world;

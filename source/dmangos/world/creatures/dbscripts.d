@@ -30,7 +30,7 @@ import dmangos.world.character : Character;
 import dmangos.world.creatures.creature : Creature;
 import dmangos.world.data.database : OutdoorQuestUpdate, OutdoorScriptCheckpoint, OutdoorSummonRequest, OutdoorWorldState,
     QuestActorCheckpoint;
-import dmangos.world.grid : noCell;
+import dmangos.world.core.grid : noCell;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.character.quests : QuestStatus;
 
@@ -478,8 +478,8 @@ mixin template DbScriptRunner()
     import dmangos.world.creatures.creature : Creature;
     import dmangos.world.data.database : OutdoorScriptCheckpoint, OutdoorSummonKind, OutdoorSummonRequest, OutdoorWorldState, QuestActorCheckpoint;
     import dmangos.world.objects.gameobject : GameObject;
-    import dmangos.world.grid : noCell;
-    import dmangos.world.map : GameObjectOnMap, Map;
+    import dmangos.world.core.grid : noCell;
+    import dmangos.world.core.map : GameObjectOnMap, Map;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.cluster.replication : Replica;
 
@@ -1097,7 +1097,7 @@ mixin template DbScriptRunner()
     private void deliverOutdoorSummon(ref OutdoorSummonRequest request)
     {
         import dmangos.log : warning;
-        import dmangos.world.grid : cellKeyAt;
+        import dmangos.world.core.grid : cellKeyAt;
         import dmangos.world.instances.instancescripting : fromHex;
         import dmangos.serialization : deserialize;
 
@@ -1200,7 +1200,7 @@ mixin template DbScriptRunner()
         import dmangos.log : warning;
         import dmangos.script.api : Location;
         import dmangos.serialization : deserialize;
-        import dmangos.world.grid : cellKeyAt;
+        import dmangos.world.core.grid : cellKeyAt;
         import dmangos.world.instances.instancescripting : fromHex;
 
         OutdoorObjectPayload payload;
@@ -1232,7 +1232,7 @@ mixin template DbScriptRunner()
         import dmangos.log : warning;
         import dmangos.serialization : deserialize;
         import dmangos.world.objects.gameobject : GameObjectType;
-        import dmangos.world.grid : cellKeyAt;
+        import dmangos.world.core.grid : cellKeyAt;
         import dmangos.world.instances.instancescripting : fromHex;
         import dmangos.world.objects : counterOf;
 
@@ -1378,7 +1378,7 @@ mixin template DbScriptRunner()
     {
         import dmangos.log : warning;
         import dmangos.world.objects.gameobject : GameObjectType;
-        import dmangos.world.grid : cellKeyAt;
+        import dmangos.world.core.grid : cellKeyAt;
         import dmangos.world.instances.instancescripting : fromHex;
         import dmangos.world.objects : counterOf;
         import std.algorithm.comparison : clamp;
@@ -1582,7 +1582,7 @@ mixin template DbScriptRunner()
         ref ScriptThing[] buddies)
     {
         import dmangos.cluster.regions : cellMin, cellMax;
-        import dmangos.world.grid : cellCoordinate, cellKey;
+        import dmangos.world.core.grid : cellCoordinate, cellKey;
         import dmangos.world.objects : makeGuid, HighGuid;
         import std.algorithm.comparison : max, min;
 
@@ -1721,7 +1721,7 @@ mixin template DbScriptRunner()
     /// A known static buddy's relay follows its spawn cell, even if the destination changes workers.
     private ulong forwardedRelayHome(Map map, const ref ScriptThing source)
     {
-        import dmangos.world.grid : cellKeyAt;
+        import dmangos.world.core.grid : cellKeyAt;
         import dmangos.world.objects : counterOf, highGuidOf, HighGuid;
 
         const counter = counterOf(source.guid);
@@ -1989,7 +1989,7 @@ mixin template DbScriptRunner()
     {
         import dmangos.serialization : serialize;
         import dmangos.world.objects.gameobject : GameObjectType;
-        import dmangos.world.grid : cellKeyAt;
+        import dmangos.world.core.grid : cellKeyAt;
         import dmangos.world.instances.instancescripting : toHex;
         import dmangos.world.objects : counterOf;
         import std.algorithm.comparison : among, max;
@@ -2024,7 +2024,7 @@ mixin template DbScriptRunner()
         OutdoorScriptStep* planned)
     {
         import dmangos.serialization : serialize;
-        import dmangos.world.grid : cellKeyAt;
+        import dmangos.world.core.grid : cellKeyAt;
         import dmangos.world.instances.instancescripting : toHex;
         import dmangos.world.objects : counterOf;
 
@@ -2158,7 +2158,7 @@ mixin template DbScriptRunner()
     bool queueOutdoorObject(Map map, uint entry, Position at, uint duration)
     {
         import dmangos.serialization : serialize;
-        import dmangos.world.grid : cellKeyAt;
+        import dmangos.world.core.grid : cellKeyAt;
         import dmangos.world.instances.instancescripting : toHex;
 
         if (!canWrite() || !client.isValidMapCoord(map.id, at.x, at.y, at.z, at.orientation))
@@ -2193,7 +2193,7 @@ mixin template DbScriptRunner()
         DbScriptType type, ushort from = 0, bool forwarded = false, OutdoorScriptStep* planned = null)
     {
         import dmangos.serialization : serialize;
-        import dmangos.world.grid : cellKeyAt;
+        import dmangos.world.core.grid : cellKeyAt;
         import dmangos.world.instances.instancescripting : toHex;
 
         if (!canWrite() || step.datalong !in data.creatureTemplates
@@ -2708,7 +2708,7 @@ unittest
     import core.time : MonoTime, msecs;
     import dmangos.cluster.regions : CellRect, Region, RegionState;
     import dmangos.world.creatures.creature : TempSpawnType;
-    import dmangos.world.grid : cellCoordinate;
+    import dmangos.world.core.grid : cellCoordinate;
     import dmangos.world.creatures.motion : PointMovement;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.testclient : newCreationContext, newDatabase;

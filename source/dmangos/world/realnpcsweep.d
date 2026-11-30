@@ -567,7 +567,7 @@ private final class NpcSweeper
         // What keeps it out of a fight (immune to players, not attackable: what its event takes off) taken off.
         void fighting(Creature c)
         {
-            import dmangos.world.defines : UnitFlags;
+            import dmangos.world.core.defines : UnitFlags;
 
             enum uint peaceful = UnitFlags.spawning | UnitFlags.notAttackable1 | UnitFlags.immuneToPlayer
                 | UnitFlags.immuneToNpc | UnitFlags.untargetable | UnitFlags.uninteractible;
@@ -578,7 +578,7 @@ private final class NpcSweeper
         // Free of what its spawn holds it in (Thaddius stunned until his adds die, a target dummy's spawn stun): a
         // creature so held casts nothing, as in CMaNGOS.
         {
-            import dmangos.world.defines : UnitFlags;
+            import dmangos.world.core.defines : UnitFlags;
 
             enum uint held = UnitFlags.stunned | UnitFlags.fleeing | UnitFlags.confused | UnitFlags.silenced
                 | UnitFlags.pacified;
@@ -1211,7 +1211,7 @@ private enum float PI = 3.14159265f;
 /// The unit flag an aura of `kind` sets (0: none the sweep checks).
 private uint flagOf(AuraType kind)
 {
-    import dmangos.world.defines : UnitFlags;
+    import dmangos.world.core.defines : UnitFlags;
 
     switch (kind)
     {

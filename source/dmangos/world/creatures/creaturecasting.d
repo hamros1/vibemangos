@@ -80,7 +80,7 @@ package(dmangos.world) uint creatureWeaponSpellDamage(SpellEffect effect, uint d
 mixin template CreatureCasting()
 {
     import dmangos.world.creatures.creaturelore : CreatureLore;
-    import dmangos.world.map : Map;
+    import dmangos.world.core.map : Map;
     import dmangos.world.spells.spellids;
     import std.math : PI, sqrt;
     import std.random : uniform, uniform01;
@@ -101,7 +101,7 @@ mixin template CreatureCasting()
     import dmangos.world.objects.updatefields;
     import dmangos.world.creatures.npcdata : BroadcastText;
     import dmangos.script.api : AuraRemoved, EntityRef, KilledUnit, SpellHit;
-    import dmangos.world.context : WorldContext;
+    import dmangos.world.core.context : WorldContext;
 
     private
     {
@@ -296,7 +296,7 @@ mixin template CreatureCasting()
 
     package(dmangos.world) void saveCreatureChannel(ref ByteWriter writer) const
     {
-        import dmangos.world.context : WorldContext;
+        import dmangos.world.core.context : WorldContext;
 
         writer.put(namedChannelSequence);
         writer.put(channelTimer);
@@ -321,7 +321,7 @@ mixin template CreatureCasting()
     }
 
     /// Restore spells that need this caster installed on its new map.
-    package(dmangos.world) void resumeSpellHandoff(imported!"dmangos.world.map".Map map_)
+    package(dmangos.world) void resumeSpellHandoff(imported!"dmangos.world.core.map".Map map_)
     {
         import dmangos.bytes : ByteReader;
         import dmangos.world.spells.spellareas : readGroundAreas;
@@ -344,7 +344,7 @@ mixin template CreatureCasting()
             cast(uint) imported!"std.algorithm.comparison".max(channelTimer, 0) + 5_000, true);
     }
 
-    private ushort currentChannelPeer(imported!"dmangos.world.map".Map map_, ulong target)
+    private ushort currentChannelPeer(imported!"dmangos.world.core.map".Map map_, ulong target)
     {
         import dmangos.world.cluster.replication : Replica;
 
@@ -357,7 +357,7 @@ mixin template CreatureCasting()
 
     private bool beginCreatureChannel(const(SpellInfo)* spell, UnitRef target, bool named)
     {
-        import dmangos.world.context : WorldContext;
+        import dmangos.world.core.context : WorldContext;
         import dmangos.world.spells.spellcast : duration;
         import dmangos.world.spells.spelldamage : namedVisualRenewalMs, permanentNamedCreatureVisual;
 
@@ -379,7 +379,7 @@ mixin template CreatureCasting()
         me.values.set!UNIT_FIELD_CHANNEL_OBJECT(target.combatGuid);
         world_.flushCreature(me);
         world_.wake(me.guid);
-        if (auto map_ = cast(imported!"dmangos.world.map".Map) world_)
+        if (auto map_ = cast(imported!"dmangos.world.core.map".Map) world_)
             map_.trackCreatureCombat(me, inCombat);
         return true;
     }
@@ -387,7 +387,7 @@ mixin template CreatureCasting()
     package(dmangos.world) void finishCreatureChannel(bool cancelled)
     {
         import dmangos.cluster.protocol : AreaDamage;
-        import dmangos.world.context : WorldContext;
+        import dmangos.world.core.context : WorldContext;
         import dmangos.world.spells.spellcast : SpellCastResult;
         import dmangos.protocol.spell : spellFailurePacket;
 
@@ -487,7 +487,7 @@ mixin template CreatureCasting()
     private void renewCreatureVisual(const(SpellInfo)* spell, UnitRef target, ushort peer)
     {
         import dmangos.cluster.protocol : AreaDamage;
-        import dmangos.world.context : WorldContext;
+        import dmangos.world.core.context : WorldContext;
         import dmangos.world.spells.spelldamage : namedVisualLifetimeMs, namedVisualRenewalMs;
 
         visualRenewalMs = namedVisualRenewalMs;
@@ -560,7 +560,7 @@ mixin template CreatureCasting()
 
     private size_t selectableNamedCreatureEffect(const(SpellInfo)* spell)
     {
-        import dmangos.world.context : WorldContext;
+        import dmangos.world.core.context : WorldContext;
         import dmangos.world.spells.spelldamage : databaseSpellEffect, namedCreatureEffect;
 
         if (auto context = lore)
@@ -612,7 +612,7 @@ mixin template CreatureCasting()
     private bool prepareCast(const(SpellInfo)* spell, ulong target, uint flags, CustomValues custom,
         bool selectedChannelTarget)
     {
-        import dmangos.world.context : WorldContext;
+        import dmangos.world.core.context : WorldContext;
         import dmangos.world.spells.spellcast : SpellCastResult;
         import dmangos.world.spells.spelldamage : creatureAreaShape, creatureTargetInRange, isCreatureTargetEffect,
             namedCreatureShape;
@@ -941,7 +941,7 @@ mixin template CreatureCasting()
     /// A spell can reach observed units even on a map with no remote melee link.
     private UnitRef spellTarget(ulong guid)
     {
-        import dmangos.world.context : WorldContext;
+        import dmangos.world.core.context : WorldContext;
         import dmangos.world.cluster.replication : Replica;
 
         if (auto visible = combatTarget(world_, guid))
@@ -1167,7 +1167,7 @@ mixin template CreatureCasting()
         ulong[] selectedWeaponTargets = null, CustomValues custom = CustomValues.init, bool selectedChannelTarget = false)
     {
         import dmangos.script.api : CreatureCastFinished;
-        import dmangos.world.context : WorldContext;
+        import dmangos.world.core.context : WorldContext;
         import dmangos.world.spells.spellcast : SpellCastResult;
         import dmangos.protocol.spell : spellFailurePacket;
         import dmangos.world.spells.spelldamage : creatureTargetInRange, databaseSpellEffect, namedCreatureShape;
@@ -1540,7 +1540,7 @@ mixin template CreatureCasting()
 
     private bool sendCreatureAreaEffects(const(SpellInfo)* spell, ulong target, bool triggered, bool auraAbsent)
     {
-        import dmangos.world.context : WorldContext;
+        import dmangos.world.core.context : WorldContext;
         import dmangos.world.cluster.replication : Replica;
         import dmangos.world.spells.spelldamage : creatureAreaShape;
         import dmangos.world.spells.spellselection : excludedAreaTarget;
@@ -1585,7 +1585,7 @@ mixin template CreatureCasting()
     package(dmangos.world) imported!"dmangos.world.spells.caster".Caster spellCaster(Map world = null)
     {
         import dmangos.world.spells.caster : Caster;
-        import dmangos.world.context : WorldContext;
+        import dmangos.world.core.context : WorldContext;
 
         if (world !is null)
             world_ = world;
@@ -1924,7 +1924,7 @@ mixin template CreatureCasting()
     }
 
     private bool distributedWeaponSwing(const(SpellInfo)* spell, size_t effect, UnitRef primary,
-        imported!"dmangos.world.map".Map map)
+        imported!"dmangos.world.core.map".Map map)
     {
         import dmangos.world.spells.spellmods : SpellModOp;
 
@@ -2110,8 +2110,8 @@ mixin template CreatureCasting()
     ulong lowestHpFriendly(float radius, uint deficit, bool percent, scope const(EventAiAction)[] actions,
         out bool selectedChannelTarget)
     {
-        import dmangos.world.context : WorldContext;
-        import dmangos.world.defines : UnitFlags;
+        import dmangos.world.core.context : WorldContext;
+        import dmangos.world.core.defines : UnitFlags;
         import dmangos.world.cluster.replication : Replica;
 
         auto context = lore;
@@ -3041,7 +3041,7 @@ unittest
     import dmangos.dbc : buildDbc;
     import dmangos.world.data.clientdata : factionTemplateFormat, spellRangeFormat;
     import dmangos.world.creatures.creature : Creature;
-    import dmangos.world.map : MapObject;
+    import dmangos.world.core.map : MapObject;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.session.opcodes;
@@ -3107,7 +3107,7 @@ unittest
     assert(keeper.ai.castSpell(context.data.spells.spell(shove), me.guid, 0));
     assert(opcodesOf(anduin.read()).canFind(Opcode.SMSG_MOVE_KNOCK_BACK), "thrown");
 
-    alias Power = imported!"dmangos.world.defines".Power;
+    alias Power = imported!"dmangos.world.core.defines".Power;
     anduin.session.inWorld.player.modifyPower(Power.rage, 200);
     const rage = me.values.get!UNIT_FIELD_POWER1(Power.rage);
     assert(rage >= 50);
@@ -3120,7 +3120,7 @@ unittest
 {
     import core.time : MonoTime, msecs, seconds;
     import dmangos.world.creatures.creature : Creature;
-    import dmangos.world.defines : UnitFlags;
+    import dmangos.world.core.defines : UnitFlags;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.testclient;
     import dmangos.world.objects.updatefields : UNIT_FIELD_FLAGS;

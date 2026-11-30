@@ -9,7 +9,7 @@ version (unittest):
 import core.time : MonoTime, msecs, seconds;
 import std.algorithm.searching : canFind;
 import dmangos.bytes : ByteReader, ByteWriter;
-import dmangos.world.defines : inventorySlotBag0;
+import dmangos.world.core.defines : inventorySlotBag0;
 import dmangos.world.objects.gameobject : GameObject, GameObjectSpawn, GameObjectTemplate, GameObjectType;
 import dmangos.world.character.loot : lootRow;
 import dmangos.world.objects.movement : Position;
@@ -242,7 +242,7 @@ private ubyte[] useItem(ubyte bag, ubyte slot)
 unittest
 {
     import dmangos.world.creatures.creature : TempSpawnType;
-    import dmangos.world.grid : cellKeyAt;
+    import dmangos.world.core.grid : cellKeyAt;
     import dmangos.world.cluster.replication : encodeState;
     import dmangos.world.spells.spellids : ImplicitTarget, SpellEffect;
 

@@ -21,7 +21,7 @@ mixin template CombatHandlers()
     import dmangos.bytes : ByteReader, ByteWriter;
     import dmangos.world.combat;
     import dmangos.world.creatures.creature : Creature;
-    import dmangos.world.defines : Power, UnitFlags;
+    import dmangos.world.core.defines : Power, UnitFlags;
     import dmangos.world.session.opcodes;
     import dmangos.world.session.packets : ClientGuid;
     import dmangos.world.combat.relations : canAttack, canAttackNow, Relating;
@@ -639,7 +639,7 @@ private:
     package(dmangos.world) void castItemCombatSpells(Creature victim, AttackType type)
     {
         import std.random : uniform01;
-        import dmangos.world.defines : equipmentSlotEnd, equipmentSlotMainhand, equipmentSlotOffhand,
+        import dmangos.world.core.defines : equipmentSlotEnd, equipmentSlotMainhand, equipmentSlotOffhand,
             equipmentSlotRanged;
 
         enum uint chanceOnHit = 2;
@@ -710,7 +710,7 @@ private:
     {
         import std.algorithm.comparison : min;
         import std.random : uniform, uniform01;
-        import dmangos.world.defines : Stat;
+        import dmangos.world.core.defines : Stat;
 
         enum uint critter = 8, skillDefense = 95;
         if (creatureType == critter)
@@ -791,7 +791,7 @@ unittest
     import core.time : MonoTime, msecs, seconds;
     import std.algorithm.searching : canFind, count;
     import dmangos.world.creatures.creature : Creature;
-    import dmangos.world.defines : UnitFlags;
+    import dmangos.world.core.defines : UnitFlags;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.session.opcodes;
@@ -991,12 +991,12 @@ unittest
     import dmangos.world.data.clientdata : factionTemplateFormat, spellCastTimesFormat, spellRadiusFormat, spellRangeFormat;
     import dmangos.world.combat : armorReducedDamage, MeleeHitOutcome;
     import dmangos.world.creatures.creature : CreatureSpawn, CreatureTemplate;
-    import dmangos.world.defines : equipmentSlotOffhand, inventorySlotBag0, InventoryType, UnitFlags;
+    import dmangos.world.core.defines : equipmentSlotOffhand, inventorySlotBag0, InventoryType, UnitFlags;
     import dmangos.world.creatures.eventai : castTriggered;
-    import dmangos.world.grid : cellKeyAt;
+    import dmangos.world.core.grid : cellKeyAt;
     import dmangos.world.session.inworld : ArrivalAction;
     import dmangos.world.character.inventory : itemPos, ItemPosCount;
-    import dmangos.world.map : Map;
+    import dmangos.world.core.map : Map;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.session.opcodes : Opcode;
     import dmangos.world.cluster.replication : encodePlayerState, Replicator;

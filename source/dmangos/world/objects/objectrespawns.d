@@ -8,18 +8,18 @@ module dmangos.world.objects.objectrespawns;
 import dmangos.bytes : ByteReader, ByteWriter;
 import dmangos.world.objects.gameobject : GameObject, GameObjectSpawn, GameObjectTemplate, GameObjectType, GoLootState;
 import dmangos.world.objects.gameobjectpools : GameObjectPools;
-import dmangos.world.grid : cellKeyAt;
+import dmangos.world.core.grid : cellKeyAt;
 import dmangos.world.objects : HighGuid, highGuidOf, makeGuid, temporaryCounterStart, UpdateValues;
-import dmangos.world.map : Map;
+import dmangos.world.core.map : Map;
 import dmangos.world.data.database : DungeonFightCheckpoint, InstanceChestRecord, InstanceCorpseRecord, PickpocketRecord,
     QuestActorCheckpoint, WorldDatabase;
 import dmangos.world.data.worlddata : EventCreature, EventMail, PoolMember, Ship, SpawnGroupCondition, SpellListEntry, WorldData;
-import dmangos.world.context : WorldContext;
+import dmangos.world.core.context : WorldContext;
 
 /// See the module documentation.
 final class ObjectRespawns
 {
-    import dmangos.world.worldenvironment : WorldEnvironment;
+    import dmangos.world.core.worldenvironment : WorldEnvironment;
     private WorldEnvironment env; /// what it runs on (docs/ARCHITECTURE.md, "Dependencies")
 
     private WorldContext world;
@@ -54,7 +54,7 @@ final class ObjectRespawns
             return false;
         if (go.spawn.respawnSeconds < 0)
             return world.recovery.durableScriptedSpawn(go.spawn, *go.template_)
-                && imported!"dmangos.world.map".GameObjectOnMap(world.existingMap(go.spawn.map), go.guid) in world.scriptedGameObjects;
+                && imported!"dmangos.world.core.map".GameObjectOnMap(world.existingMap(go.spawn.map), go.guid) in world.scriptedGameObjects;
         return gameObjectPools.manages(go.spawn.guid)
             || env.worldData.pools is null || !env.worldData.pools.inPool(PoolMember.Kind.gameObject, go.spawn.guid);
     }
@@ -84,7 +84,7 @@ final class ObjectRespawns
         {
             import std.algorithm.comparison : min;
 
-            const visibleUntil = world.scriptedGameObjects.get(imported!"dmangos.world.map".GameObjectOnMap(map, go.guid), long.max);
+            const visibleUntil = world.scriptedGameObjects.get(imported!"dmangos.world.core.map".GameObjectOnMap(map, go.guid), long.max);
             ByteWriter w;
             go.saveState(w, world.fleet.transportNow(), 0, claimed, looter);
             const previous = outdoorChests.get(go.spawn.guid, InstanceChestRecord.init);
@@ -98,7 +98,7 @@ final class ObjectRespawns
         if (state is null)
             return InstanceChestRecord.init;
         const now = env.unixTime;
-        const visibleUntil = world.scriptedGameObjects.get(imported!"dmangos.world.map".GameObjectOnMap(map, go.guid), long.max);
+        const visibleUntil = world.scriptedGameObjects.get(imported!"dmangos.world.core.map".GameObjectOnMap(map, go.guid), long.max);
         const openedUntil = now + (go.despawnTimer + 999) / 1000;
         const previous = state.chests.get(go.spawn.guid, InstanceChestRecord.init);
         ByteWriter w;
@@ -134,7 +134,7 @@ final class ObjectRespawns
             return false;
         if (!reward.loot.length)
         {
-            world.scriptedGameObjects[imported!"dmangos.world.map".GameObjectOnMap(world.dungeons.instanceMaps[go.instanceId], go.guid)] = reward.expiresAt;
+            world.scriptedGameObjects[imported!"dmangos.world.core.map".GameObjectOnMap(world.dungeons.instanceMaps[go.instanceId], go.guid)] = reward.expiresAt;
             return true;
         }
         auto r = ByteReader(fromHex(reward.loot));

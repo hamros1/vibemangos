@@ -15,7 +15,7 @@
 module dmangos.world.creatures.pethandlers;
 
 
-import dmangos.world.money : Copper;
+import dmangos.world.core.money : Copper;
 
 /// `CLASS_HUNTER`, `CLASS_WARLOCK`
 enum ubyte classHunter = 3, classWarlock = 9;
@@ -140,7 +140,7 @@ mixin template PetHandlers()
     import dmangos.protocol.pet : ClientPetAction, ClientPetCancelAura, ClientPetCastSpell, ClientPetNameQuery,
         ClientPetRename, ClientPetSetAction, ClientPetSpellAutocast, ClientUnstablePet;
     import dmangos.protocol.packet : ClientGuid;
-    import dmangos.world.money : Copper;
+    import dmangos.world.core.money : Copper;
     import std.algorithm.sorting : sort;
     import dmangos.bytes : ByteReader, ByteWriter;
     import dmangos.cluster.ownership : IdKind;
@@ -149,7 +149,7 @@ mixin template PetHandlers()
     import dmangos.world.combat.unit : UnitRef;
     import dmangos.world.character.experience : KillValue;
     import dmangos.world.data.database : AuraRecord, PetRecord, PetSpellRecord;
-    import dmangos.world.defines : UnitFlags;
+    import dmangos.world.core.defines : UnitFlags;
     import dmangos.world.objects.movement : baseMoveSpeed, MovementInfo, MoveType, Position;
     import dmangos.world.creatures.npchandlers : NpcFlag;
     import dmangos.world.session.opcodes;

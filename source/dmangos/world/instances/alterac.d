@@ -562,7 +562,7 @@ private:
     private void advanceProcession(Battleground copy, ubyte side, Duration elapsed)
     {
         import dmangos.script.api : Location;
-        import dmangos.world.map : MapObject;
+        import dmangos.world.core.map : MapObject;
         auto trail = &processions[side];
         trail.nextCheck -= elapsed;
         if (trail.nextCheck > Duration.zero)

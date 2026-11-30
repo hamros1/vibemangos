@@ -12,15 +12,15 @@
  * the honor week). It also makes creatures, pets, summons and spawns, and settles what happens
  * outside any session. The server loop is single-threaded, so none of this needs locking.
  */
-module dmangos.world.context;
+module dmangos.world.core.context;
 
 import dmangos.cluster.protocol : PartyQuest;
 import dmangos.bytes : ByteReader, ByteWriter;
 import dmangos.cluster.services : ServiceHost, ServiceKind;
-import dmangos.world.worldenvironment : WorldEnvironment;
-import dmangos.world.idsource : IdSource;
-import dmangos.world.scriptworld : ScriptWorld;
-import dmangos.world.writebehind : Writer;
+import dmangos.world.core.worldenvironment : WorldEnvironment;
+import dmangos.world.core.idsource : IdSource;
+import dmangos.world.core.scriptworld : ScriptWorld;
+import dmangos.world.core.writebehind : Writer;
 static import dmangos.world.objects.updatefields;
 import core.time : Duration, minutes, MonoTime, msecs, seconds;
 
@@ -44,7 +44,7 @@ import dmangos.world.objects.movement : Position;
 import dmangos.world.cluster.migration : Migrant, MigrantKind, encodeBundle;
 import dmangos.world.cluster.replication : Replica, Replicator;
 import dmangos.world.social.channel : ChannelSettings;
-import dmangos.world.grid : cellKeyAt;
+import dmangos.world.core.grid : cellKeyAt;
 import dmangos.world.social.channelservice : channelCommand, ChannelCall, ChannelOp, ChannelService, ChannelsHost;
 import dmangos.world.instances.battleground : Battlegrounds;
 import dmangos.world.events.gameevents : GameEvents, scheduleFor;
@@ -58,9 +58,9 @@ import dmangos.world.events.wareffort : WarEffort, WarEffortHost;
 import dmangos.world.events.worldpvp : WorldPvp, WorldPvpFollower, WorldPvpHost;
 import dmangos.cluster.protocol : ChannelCommand;
 import dmangos.world.session.opcodes : ChatType, Language, Opcode;
-import dmangos.world.map : GameObjectOnMap, Map, MapDirectory;
+import dmangos.world.core.map : GameObjectOnMap, Map, MapDirectory;
 import dmangos.world.creatures.creaturelore : CreatureLore;
-import dmangos.world.mapworld : MapWorld;
+import dmangos.world.core.mapworld : MapWorld;
 import dmangos.world.creatures.npcdata : BroadcastText;
 import dmangos.world.spells : SpellInfo;
 import dmangos.script.api : ActionResult, EntityRef, GameObjectHost, Location, QuestProgress, Waypoint;
@@ -71,7 +71,7 @@ import dmangos.world.social.guild : Guilds, Guild, GuildRight;
 import dmangos.world.character.characterdb : DeleteOptions, GuidCounters;
 import dmangos.world.objects.transports : ShipObject, mapAt, transportClock;
 import dmangos.world.data.clientdata : ClientData;
-import dmangos.world.config : WorldConfig;
+import dmangos.world.core.config : WorldConfig;
 import dmangos.world.data.database : DungeonFightCheckpoint, InstanceChestRecord, InstanceCorpseRecord, PickpocketRecord,
     QuestActorCheckpoint, WorldDatabase;
 import dmangos.world.creatures.creaturepools : CreaturePools;
@@ -79,14 +79,14 @@ import dmangos.vmap.gameobjectmodels : GameObjectModels;
 import dmangos.world.objects.gameobjectcollision : GameObjectCollision;
 import dmangos.world.objects.elevators : ElevatorPath;
 import dmangos.vmap.maptree : ModelCache;
-import dmangos.world.terrain : Terrain;
+import dmangos.world.core.terrain : Terrain;
 import dmangos.world.social.group : GroupDirectory, Groups, memberStatus, MemberStatus;
 import dmangos.world.social.groupservice : groupCommand, GroupOp, GroupService;
 import dmangos.cluster.protocol : AreaDamage, CreatureLoan, CreatureSwing, GameObjectSpell, GmRemote, GroupCommand, GroupLootRoll,
     KillShare, LootCoinShare, PartyHeal, PeriodicResult, QuestLootCheck, ScriptSignal, SwingRetaliation;
 import dmangos.world.character.loot : Loot, LootItem, maxLootItems;
-import dmangos.world.map : Inhabitant, Map, MapObject, MapSettings, VisibilityFacts;
-import dmangos.world.online : OnlinePlayer;
+import dmangos.world.core.map : Inhabitant, Map, MapObject, MapSettings, VisibilityFacts;
+import dmangos.world.core.online : OnlinePlayer;
 import dmangos.world.character : Character, PlayerDirectory;
 import dmangos.world.character.player : Player;
 import dmangos.world.character.playercreate : CreationSettings;
@@ -349,7 +349,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
 
     WorldConfig config;
     WorldDatabase database;
-    /// The thread `database` writes through (`dmangos.world.writebehind`); null: writes are immediate.
+    /// The thread `database` writes through (`dmangos.world.core.writebehind`); null: writes are immediate.
     Writer writer;
     /**
      * The cluster services this node hosts and calls (docs/SERVICES.md). Standalone, it hosts them all
@@ -370,8 +370,8 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
     /// ditto: its getter (a role, `MapWorld`, names it)
     @property ScriptRuntime scripts() { return scripts_; }
     @property const(ScriptRuntime) scripts() const { return scripts_; } /// ditto
-    package InstanceScript[uint] instanceScripts; // by instance id: the scripts of the copies loaded here
-    package InstanceScript[uint] worldScripts;    // by map id, the continents' scripts here
+    package(dmangos.world) InstanceScript[uint] instanceScripts; // by instance id: the scripts of the copies loaded here
+    package(dmangos.world) InstanceScript[uint] worldScripts;    // by map id, the continents' scripts here
 
     /// Next free character, item and mail ids.
     GuidCounters next;
@@ -380,13 +380,13 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
     private Kickable[uint] sessions;
 
     /// The maps that have players on them, by map id.
-    package Map[uint] maps;
+    package(dmangos.world) Map[uint] maps;
     private Terrain[uint] terrains;
     private ModelCache vmapModels;     // the buildings and doodads all maps share
     private GameObjectModels gameObjectModels;
 
     /// Players in the world, by guid and by lower-cased name.
-    package Character[ulong] online;
+    package(dmangos.world) Character[ulong] online;
     private Character[dstring] onlineByName;
 
     /// Parties and raids, online or not.
@@ -415,7 +415,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
         uint level;  // known if the player just migrated from this node
     }
     private Heard[ulong] lastHeard;   // temporary routing until presence catches up with a player
-    package enum presenceGrace = 3.seconds; // presence says where a player is within a second or two
+    package(dmangos.world) enum presenceGrace = 3.seconds; // presence says where a player is within a second or two
 
 
 
@@ -552,7 +552,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
         return Route.init;
     }
 
-    package const(Heard)* recentHandoff(ulong guid)
+    package(dmangos.world) const(Heard)* recentHandoff(ulong guid)
     {
         if (const hint = guid in lastHeard)
             if (hint.level && MonoTime.currTime - hint.at < presenceGrace)
@@ -563,7 +563,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
     private MonoTime nextScriptCreditPoll;
 
     /// The message speeds up delivery. The realm's character database keeps the credit until its owner applies it.
-    package void scriptQuestCreditArrived(const ref imported!"dmangos.cluster.protocol".ScriptQuestCredit credit)
+    package(dmangos.world) void scriptQuestCreditArrived(const ref imported!"dmangos.cluster.protocol".ScriptQuestCredit credit)
     {
         auto player = onlinePlayer(credit.player);
         if (player is null || player.player is null || player.transferring || !canWrite())
@@ -621,7 +621,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
         player.flushPlayerChanges();
     }
 
-    package void killShareArrived(const ref KillShare share)
+    package(dmangos.world) void killShareArrived(const ref KillShare share)
     {
         import dmangos.world.combat.honor : HonorVictim;
 
@@ -729,11 +729,11 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
 
     /// When the server started, in Unix time and on `MonoTime`'s clock.
     private long startUnixTime;
-    package long startUnixMillis; /// the same, to the millisecond (ships' schedules)
-    package MonoTime startClock;
+    package(dmangos.world) long startUnixMillis; /// the same, to the millisecond (ships' schedules)
+    package(dmangos.world) MonoTime startClock;
 
     /// Chooses creatures' models and levels.
-    package Random spawnRandom;
+    package(dmangos.world) Random spawnRandom;
 
     /// The most sessions that were online at once, for the `uptime` table.
     size_t peakSessions;
@@ -876,7 +876,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
     // -----------------------------------------------------------------------
 
     /// The spawn of creature spawn guid `guid`; null if unknown.
-    package const(CreatureSpawn)* creatureSpawnOf(uint guid)
+    package(dmangos.world) const(CreatureSpawn)* creatureSpawnOf(uint guid)
     {
         return spawns.creatureSpawnOf(guid);
     }
@@ -887,7 +887,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
 
     /// A dead creature of dungeon copy `m` (its corpse `corpse`, or none: gone already) is back
     /// now, as a linked boss's wipe brings its adds back; the copy's script hears of it as of any creature.
-    package void respawnInCopy(Map m, const(CreatureSpawn)* spawn, Creature corpse)
+    package(dmangos.world) void respawnInCopy(Map m, const(CreatureSpawn)* spawn, Creature corpse)
     {
         if (corpse !is null && m.findObject(corpse.guid) is corpse)
             m.corpseExpired(corpse);
@@ -914,7 +914,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
     }
 
     /// Spawn `guid`, dead and waiting, is due now.
-    package void respawnSpawnNow(uint guid)
+    package(dmangos.world) void respawnSpawnNow(uint guid)
     {
         if (creaturePools.manages(guid))
         {
@@ -939,7 +939,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
      * In a dungeon copy, a slave that waits on its master: `cantSpawnIfBossDead` while its master
      * is dead, `cantSpawnIfBossAlive` while it lives.
      */
-    package bool cantSpawnWhileBossDead(const ref CreatureSpawn spawn, const(dungeons.InstanceState)* state)
+    package(dmangos.world) bool cantSpawnWhileBossDead(const ref CreatureSpawn spawn, const(dungeons.InstanceState)* state)
     {
         if (state is null)
             return false;
@@ -995,7 +995,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
      * itself; otherwise the member rolled in its place comes after a respawn time of its own (`respawnIn`, given
      * the member: saved as its respawn), and this one stays away.
      */
-    package bool rerolledBack(PoolMember.Kind kind, uint guid, scope void delegate(uint member) respawnIn)
+    package(dmangos.world) bool rerolledBack(PoolMember.Kind kind, uint guid, scope void delegate(uint member) respawnIn)
     {
         if (data.pools is null || !data.pools.inPool(kind, guid))
             return true;
@@ -1014,7 +1014,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
      * A letter of `MailTemplate.dbc` from creature `sender` to character `guid` (a `game_event_mail`'s, a
      * `mail_level_reward`'s): its template's text and the first item its loot gives.
      */
-    package void templateLetter(uint mailTemplate, uint sender, uint guid)
+    package(dmangos.world) void templateLetter(uint mailTemplate, uint sender, uint guid)
     {
         import std.random : rndGen;
         import dmangos.world.data.database : MailRecord;
@@ -1061,11 +1061,11 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
     /// The world's side of the conditions (`dmangos.world.data.worldconditions`).
     imported!"dmangos.world.data.worldconditions".WorldConditions conditions;
 
-    package bool mapConditionMet(Map where, uint id) { return conditions.mapConditionMet(where, id); } ///
+    package(dmangos.world) bool mapConditionMet(Map where, uint id) { return conditions.mapConditionMet(where, id); } ///
     int conditionMapWorldState(Map where, uint id) { return conditions.mapWorldState(where, id); } ///
     bool worldStateExpressionMet(Map world, uint expression) { return conditions.worldStateExpressionMet(world, expression); } ///
     bool conditionEncounterCompleted(Map where, uint id) { return conditions.encounterCompleted(where, id); } ///
-    package int conditionRealmState(uint id) { return conditions.realmState(id); } ///
+    package(dmangos.world) int conditionRealmState(uint id) { return conditions.realmState(id); } ///
     bool conditionWorldScript(uint id, uint expected) { return conditions.worldScript(id, expected); } ///
 
     // -----------------------------------------------------------------------
@@ -1095,7 +1095,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
     }
 
     /// The battleground queues, as the service on this node runs them (docs/SERVICES.md).
-    package BattlegroundQueue newBattlegroundQueue()
+    package(dmangos.world) BattlegroundQueue newBattlegroundQueue()
     {
         import dmangos.cluster.ownership : IdKind;
 
@@ -1109,7 +1109,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
         return q;
     }
 
-    package ushort queuePlayerNode(ulong guid)
+    package(dmangos.world) ushort queuePlayerNode(ulong guid)
     {
         if (onlinePlayer(guid) !is null)
             return nodeId;
@@ -1118,7 +1118,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
         return 0;
     }
 
-    package void deliverQueuePacket(ulong guid, ushort node, Opcode opcode, const(ubyte)[] body_)
+    package(dmangos.world) void deliverQueuePacket(ulong guid, ushort node, Opcode opcode, const(ubyte)[] body_)
     {
         if (auto local = onlinePlayer(guid))
             return local.deliver(opcode, body_);
@@ -1641,7 +1641,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
     }
 
     /// Battleground objectives use the player credited with the killing blow, independently of the loot tap.
-    package void battlegroundCreatureKilled(Map map, uint entry, ulong killer)
+    package(dmangos.world) void battlegroundCreatureKilled(Map map, uint entry, ulong killer)
     {
         if (map.instanceId)
             if (auto copy = battlegrounds.find(map.instanceId))
@@ -1665,7 +1665,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
 
 
     /// An object left its map for good (`objectLeft`): its script's state goes.
-    package void objectGone(Map map, MapObject object)
+    package(dmangos.world) void objectGone(Map map, MapObject object)
     {
         if (auto creature = cast(Creature) object)
         {
@@ -1913,7 +1913,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
         return spawned;
     }
 
-    package GameObject spawnWorldGameObject(const ref GameObjectSpawn spawn)
+    package(dmangos.world) GameObject spawnWorldGameObject(const ref GameObjectSpawn spawn)
     {
         // Negative respawn times reserve the spawn for an event, a script or world PvP.
         if ((spawn.respawnSeconds < 0 && !calendar.eventActivatesObject(spawn.guid)) || objectRespawns.gameObjectAwaitingRespawn(spawn.guid)
@@ -1974,7 +1974,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
             if (auto ground = terrain(spawn.map))
             {
                 import dmangos.vmap.math : Vector3;
-                import dmangos.world.terrain : LiquidData;
+                import dmangos.world.core.terrain : LiquidData;
 
                 LiquidData liquid;
                 if (ground.swimmingVolume(Vector3(spawn.x, spawn.y, spawn.z), creature.collisionHeight, liquid))
@@ -2152,7 +2152,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
     }
 
     /// The event whose `game_event_creature_data` spawn `guid` should be made with now (0: none).
-    package ushort eventShapeOf(uint guid)
+    package(dmangos.world) ushort eventShapeOf(uint guid)
     {
         if (auto list = guid in data.eventCreatures)
             foreach (ref e; *list)
@@ -2213,12 +2213,12 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
 
     /// Where each spawn is in the world data (`dmangos.world.objects.spawnindex`).
     imported!"dmangos.world.objects.spawnindex".SpawnIndex spawns;
-    package @property ref size_t[uint] spawnIndex() { return spawns.creatures; } /// See `SpawnIndex`.
-    package @property ref size_t[uint] gameObjectSpawnIndex() { return spawns.gameObjects; } /// ditto
+    package(dmangos.world) @property ref size_t[uint] spawnIndex() { return spawns.creatures; } /// See `SpawnIndex`.
+    package(dmangos.world) @property ref size_t[uint] gameObjectSpawnIndex() { return spawns.gameObjects; } /// ditto
     private uint initialCreatureSpawn, initialGameObjectSpawn;
 
     /// Saved GM additions can predate a takeover without appearing in the old owner's bundle.
-    package void discoverSavedSpawns(const(Region)[] gained)
+    package(dmangos.world) void discoverSavedSpawns(const(Region)[] gained)
     {
         import dmangos.log : warning;
         import dmangos.mysql : DatabaseException;
@@ -2264,8 +2264,8 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
             warning!"could not discover newly saved spawns for gained regions: %s"(error.msg);
     }
 
-    package void indexSpawns() { spawns.index(); } /// See `SpawnIndex`.
-    package const(GameObjectSpawn)* gameObjectSpawnOf(uint guid) { return spawns.gameObjectSpawnOf(guid); } /// ditto
+    package(dmangos.world) void indexSpawns() { spawns.index(); } /// See `SpawnIndex`.
+    package(dmangos.world) const(GameObjectSpawn)* gameObjectSpawnOf(uint guid) { return spawns.gameObjectSpawnOf(guid); } /// ditto
 
 
 
@@ -2380,7 +2380,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
 
 
 
-    package uint summonsMade; // standalone counters
+    package(dmangos.world) uint summonsMade; // standalone counters
     private ulong nextClusterTemporary, clusterTemporaryEnd; // reserved by the realm database
 
     /// Bones lying on a map here, with when they go (`bonesLifetime` after they were left).
@@ -2394,7 +2394,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
     private LyingBones[] bones_;
 
     /// `bones` were left on `where`: they go in an hour (`removeExpiredBones`).
-    package void bonesLeft(Map where, imported!"dmangos.world.character.corpse".Corpse bones)
+    package(dmangos.world) void bonesLeft(Map where, imported!"dmangos.world.character.corpse".Corpse bones)
     {
         import dmangos.world.character.corpse : bonesLifetime;
 
@@ -2480,7 +2480,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
     {
         import dmangos.world.combat : levelFor;
         import dmangos.world.creatures.creatureai : isNeutralToAll;
-        import dmangos.world.defines : UnitFlags;
+        import dmangos.world.core.defines : UnitFlags;
         import dmangos.world.session.inworld : ArrivalAction;
         import dmangos.world.combat.relations : canAttack, isEnemy, Relating;
         import dmangos.world.objects.updatefields;
@@ -2540,8 +2540,8 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
     imported!"dmangos.world.objects.traps".Traps traps;
 
     void trapSprung(Map map, Inhabitant who, GameObject trap) { traps.sprung(map, who, trap); } /// See `Traps`.
-    package Character trapTarget(GameObject trap, Inhabitant who) { return traps.target(trap, who); } /// ditto
-    package bool gameObjectTrapDisarmed(GameObject go, Map map, ulong player) /// ditto
+    package(dmangos.world) Character trapTarget(GameObject trap, Inhabitant who) { return traps.target(trap, who); } /// ditto
+    package(dmangos.world) bool gameObjectTrapDisarmed(GameObject go, Map map, ulong player) /// ditto
     {
         return traps.disarmed(go, map, player);
     }
@@ -3158,7 +3158,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
     bool update(MonoTime now)
     {
         import dmangos.world.session.packets : ServerMessageType, ServerServerMessage;
-        import dmangos.world.map : packetBody;
+        import dmangos.world.core.map : packetBody;
         import dmangos.world.session.opcodes : Opcode;
 
         // The world's tick, in its phases (docs/DESIGN.md, step 4).
@@ -3500,7 +3500,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
     }
 
     /// The coordinator's serial for this particular login, even if a replacement is waiting.
-    package ulong sessionSerial(Kickable session)
+    package(dmangos.world) ulong sessionSerial(Kickable session)
     {
         return serials.get(session, 0);
     }
@@ -3575,7 +3575,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
     /**
      * Waits until every write queued so far is in the database (docs/DESIGN.md, step 6): before another
      * node may load what this one saved. False if the database refused one of them (it is kept in the
-     * file of failed writes, `dmangos.world.writebehind.failedPath`), or if the writer does not get through
+     * file of failed writes, `dmangos.world.core.writebehind.failedPath`), or if the writer does not get through
      * them soon (the database is away or slow: `Writer.settle`); the game goes on meanwhile.
      */
     bool settleWrites()
@@ -3691,7 +3691,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
                 cluster.claimSession(account, *serial, (*serial in grantedSerials) !is null);
     }
 
-    package CreaturePools creaturePools;
+    package(dmangos.world) CreaturePools creaturePools;
 }
 
 /// A scripted world-state gate can spawn and remove an eligible creature in a cell that is already loaded.
@@ -4144,7 +4144,7 @@ unittest
 {
     import dmangos.cluster.regions : CellRect;
     import dmangos.world.objects.gameobject : GameObjectTemplate;
-    import dmangos.world.grid : cellCoordinate;
+    import dmangos.world.core.grid : cellCoordinate;
     import dmangos.world.testclient : newCreationContext, newDatabase;
 
     auto db = newDatabase();
@@ -4189,7 +4189,7 @@ unittest
     import dmangos.cluster.regions : CellRect;
     import dmangos.world.spells.auras : AuraType, makeAura;
     import dmangos.world.objects.gameobject : GameObjectTemplate, goStateActive;
-    import dmangos.world.grid : cellCoordinate;
+    import dmangos.world.core.grid : cellCoordinate;
     import dmangos.world.objects.movement : MoveType;
     import dmangos.world.spells.spellhandlers : testSpell;
     import dmangos.world.testclient : newCreationContext, newDatabase;
@@ -4275,8 +4275,8 @@ unittest
 unittest
 {
     import dmangos.cluster.regions : CellRect;
-    import dmangos.world.config : WorldConfig;
-    import dmangos.world.grid : cellCoordinate;
+    import dmangos.world.core.config : WorldConfig;
+    import dmangos.world.core.grid : cellCoordinate;
     import dmangos.world.cluster.migration : MigrantKind;
     import dmangos.world.testclient : newCreationContext, newDatabase;
     import dmangos.world.testdata : creatureInnkeeper;
@@ -4338,7 +4338,7 @@ unittest
 unittest
 {
     import dmangos.cluster.regions : CellRect;
-    import dmangos.world.grid : cellCoordinate;
+    import dmangos.world.core.grid : cellCoordinate;
     import dmangos.world.testclient : newCreationContext, newDatabase;
     import dmangos.world.testdata : creatureInnkeeper;
     import dmangos.world.objects.updatefields : UNIT_FIELD_HEALTH;
@@ -4379,7 +4379,7 @@ unittest
     import dmangos.dbc : buildDbc;
     import dmangos.world.data.clientdata : lockFormat;
     import dmangos.world.objects.gameobject : GameObjectTemplate, GoLootState;
-    import dmangos.world.grid : cellCoordinate;
+    import dmangos.world.core.grid : cellCoordinate;
     import dmangos.world.character.loot : lootRow;
     import dmangos.world.character.loothandlers : ClientLootSlot;
     import dmangos.world.character.player : Player;
@@ -4486,7 +4486,7 @@ unittest
 {
     import dmangos.cluster.regions : CellRect;
     import dmangos.world.objects.gameobject : GameObjectTemplate, goStateActive;
-    import dmangos.world.grid : cellCoordinate;
+    import dmangos.world.core.grid : cellCoordinate;
     import dmangos.world.testclient : newCreationContext, newDatabase;
 
     auto db = newDatabase();
@@ -4545,7 +4545,7 @@ unittest
 {
     import dmangos.cluster.regions : CellRect;
     import dmangos.world.objects.gameobject : GameObjectTemplate;
-    import dmangos.world.grid : cellCoordinate;
+    import dmangos.world.core.grid : cellCoordinate;
     import dmangos.world.testclient : newCreationContext, newDatabase;
 
     auto db = newDatabase();
@@ -4597,7 +4597,7 @@ unittest
 {
     import dmangos.cluster.regions : CellRect;
     import dmangos.world.objects.gameobject : GameObjectTemplate;
-    import dmangos.world.grid : cellCoordinate;
+    import dmangos.world.core.grid : cellCoordinate;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.testclient : newCreationContext, newDatabase;
     import dmangos.world.testdata : creatureInnkeeper;
@@ -4680,7 +4680,7 @@ unittest
 {
     import dmangos.cluster.regions : CellRect;
     import dmangos.world.cluster.fencing : FencedDatabase;
-    import dmangos.world.grid : cellCoordinate;
+    import dmangos.world.core.grid : cellCoordinate;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.testclient : newDatabase;
     import dmangos.world.testdata : creatureInnkeeper, testClientData, testWorldData;
@@ -4891,7 +4891,7 @@ unittest
 {
     import dmangos.cluster.regions : CellRect;
     import dmangos.world.objects.gameobject : GameObjectTemplate;
-    import dmangos.world.grid : cellCoordinate;
+    import dmangos.world.core.grid : cellCoordinate;
     import dmangos.world.testclient;
     import dmangos.world.data.worlddata : PoolChooser;
     import std.algorithm.searching : all;
@@ -4990,7 +4990,7 @@ unittest
     import dmangos.mysql : DatabaseException;
     import dmangos.world.data.database : WorldDatabase;
     import dmangos.world.objects.gameobject : GameObjectTemplate;
-    import dmangos.world.grid : cellCoordinate;
+    import dmangos.world.core.grid : cellCoordinate;
     import dmangos.world.testclient;
     import std.typecons : AutoImplement;
 
@@ -5078,7 +5078,7 @@ unittest
 {
     import dmangos.cluster.regions : CellRect;
     import dmangos.world.objects.gameobject : GameObjectTemplate;
-    import dmangos.world.grid : cellCoordinate;
+    import dmangos.world.core.grid : cellCoordinate;
     import dmangos.world.testclient : newCreationContext, newDatabase;
     import dmangos.world.testdata : creatureInnkeeper;
 
@@ -5164,7 +5164,7 @@ unittest
 unittest
 {
     import dmangos.cluster.regions : CellRect, CreatureLease, Region, RegionState, creatureLeaseMap;
-    import dmangos.world.grid : cellCoordinate;
+    import dmangos.world.core.grid : cellCoordinate;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
     import dmangos.world.objects.updatefields : UNIT_FIELD_HEALTH;

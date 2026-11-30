@@ -1,5 +1,5 @@
 /**
- * Where a player is, from the map data (`dmangos.world.terrain`), and what that brings: the zone
+ * Where a player is, from the map data (`dmangos.world.core.terrain`), and what that brings: the zone
  * and area (checked after moves, once a second, and on the client's `CMSG_ZONEUPDATE`), explored
  * areas and their experience, and experience itself. Mixed into
  * `dmangos.world.character.Character`.
@@ -18,7 +18,7 @@ final class Explorer
     import dmangos.world.session : Handles, WorldState;
     import dmangos.bytes : ByteWriter;
 
-    import dmangos.world.worldenvironment : WorldEnvironment;
+    import dmangos.world.core.worldenvironment : WorldEnvironment;
 
     private Character me;
 
@@ -34,12 +34,12 @@ final class Explorer
     import dmangos.world.social.channelservice : ChannelOp;
     import std.algorithm.comparison : max, min;
     import dmangos.log;
-    import dmangos.world.defines : exploredZonesSize;
+    import dmangos.world.core.defines : exploredZonesSize;
     import dmangos.world.social.group : GroupUpdate;
     import dmangos.world.session.opcodes;
     import dmangos.world.session.packets;
     import dmangos.world.character.player : RestType;
-    import dmangos.world.terrain : Terrain;
+    import dmangos.world.core.terrain : Terrain;
     import dmangos.world.objects.updatefields;
 
 package(dmangos.world):
@@ -293,13 +293,13 @@ unittest
     import dmangos.bytes : ByteReader;
     import dmangos.extractor.maps : buildTestAdt, convertAdt, TestTerrain;
     import dmangos.serialization : deserialize;
-    import dmangos.world.config : WorldConfig;
+    import dmangos.world.core.config : WorldConfig;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.session.opcodes;
     import dmangos.world.session.packets;
     import dmangos.world.character.player : Player;
     import dmangos.world.character.teleport : moveTo;
-    import dmangos.world.terrain : pointAt;
+    import dmangos.world.core.terrain : pointAt;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
     import dmangos.world.objects.updatefields;

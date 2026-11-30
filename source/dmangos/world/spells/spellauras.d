@@ -217,7 +217,7 @@ void applyAura(ref Caster caster, const(SpellInfo)* spell, size_t i, UnitRef tar
  * creature (its first), kept in the aura's amount for the creature to show while it has it (`Creature.refreshLook`;
  * CMaNGOS's `HandleAuraTransform`); a pink pig for a creature not in the data.
  */
-private void transformLook(ref Caster caster, Aura aura, imported!"dmangos.world.map".Map map)
+private void transformLook(ref Caster caster, Aura aura, imported!"dmangos.world.core.map".Map map)
 {
     import dmangos.world.creatures.creature : chooseDisplay;
 
@@ -244,7 +244,7 @@ void periodicLog(ref Caster caster, ulong target, const Aura aura, size_t i, uin
 }
 
 /// The target's node resolves a player's damage tick when the caster is no longer on this map.
-package(dmangos.world) void remotePeriodicCreatureTick(imported!"dmangos.world.mapworld".MapWorld context, UnitRef victim,
+package(dmangos.world) void remotePeriodicCreatureTick(imported!"dmangos.world.core.mapworld".MapWorld context, UnitRef victim,
     Aura aura, size_t i)
 {
     import std.algorithm.comparison : max;
@@ -276,7 +276,7 @@ package(dmangos.world) void remotePeriodicCreatureTick(imported!"dmangos.world.m
     context.remoteSpells.dealRemotePeriodicDamage(victim, aura, damage, i);
 }
 
-package(dmangos.world) void remoteLeechTick(imported!"dmangos.world.mapworld".MapWorld context, UnitRef victim, Aura aura,
+package(dmangos.world) void remoteLeechTick(imported!"dmangos.world.core.mapworld".MapWorld context, UnitRef victim, Aura aura,
     size_t i, uint damage)
 {
     import std.algorithm.comparison : min;
@@ -296,12 +296,12 @@ package(dmangos.world) void remoteLeechTick(imported!"dmangos.world.mapworld".Ma
     context.remoteSpells.dealRemotePeriodicDamage(victim, aura, damage, i, min(damage, victim.health));
 }
 
-package(dmangos.world) void remoteManaLeechTick(imported!"dmangos.world.mapworld".MapWorld context, UnitRef victim, Aura aura,
+package(dmangos.world) void remoteManaLeechTick(imported!"dmangos.world.core.mapworld".MapWorld context, UnitRef victim, Aura aura,
     size_t i)
 {
     import std.algorithm.comparison : min;
     import dmangos.world.character : Character;
-    import dmangos.world.defines : Power;
+    import dmangos.world.core.defines : Power;
     import dmangos.world.session.opcodes : Opcode;
     import dmangos.world.cluster.replication : Replica;
     import dmangos.world.spells.spelldamage : changeUnitPower, unitPower;
@@ -528,7 +528,7 @@ void funnelTick(ref Caster caster, UnitRef beneficiary, Aura aura, size_t i, uin
  */
 void manaLeechTick(ref Caster caster, UnitRef victim, Aura aura, size_t i, uint amount)
 {
-    import dmangos.world.defines : Power;
+    import dmangos.world.core.defines : Power;
     import dmangos.world.spells.spelldamage : changeUnitPower, effectMultiplier, unitPower;
     import dmangos.world.objects.updatefields : UNIT_FIELD_MAXPOWER1;
 
@@ -554,7 +554,7 @@ void manaLeechTick(ref Caster caster, UnitRef victim, Aura aura, size_t i, uint 
 }
 
 /// `unit` loses `aura` (a dispel's, a cleanse's), whoever it is.
-void loseAuraOf(imported!"dmangos.world.map".Map map, UnitRef unit, Aura aura)
+void loseAuraOf(imported!"dmangos.world.core.map".Map map, UnitRef unit, Aura aura)
 {
     final switch (unit.kind)
     {

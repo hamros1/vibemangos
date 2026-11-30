@@ -16,7 +16,7 @@ import dmangos.world.cluster.replication : Replica, Replicator;
 import dmangos.world.objects : HighGuid, highGuidOf, makeGuid, temporaryCounterStart, UpdateValues;
 import dmangos.world.combat.unit : UnitKind, UnitRef;
 import dmangos.world.session.opcodes : ChatType, Language, Opcode;
-import dmangos.world.map : Map;
+import dmangos.world.core.map : Map;
 import dmangos.world.spells : SpellInfo;
 import dmangos.script.api : ActionResult, EntityRef, GameObjectHost, Location, QuestProgress, Waypoint;
 import dmangos.cluster.protocol : AreaDamage, CreatureLoan, CreatureSwing, GameObjectSpell, GmRemote, GroupCommand, GroupLootRoll,
@@ -24,14 +24,14 @@ import dmangos.cluster.protocol : AreaDamage, CreatureLoan, CreatureSwing, GameO
 import dmangos.world.character : Character;
 import dmangos.world.spells.spellids : ImplicitTarget, SpellEffect, noEffect;
 import dmangos.cluster.protocol : MindVisionTarget, TotemWeaponEnchant;
-import dmangos.world.context : WorldContext;
+import dmangos.world.core.context : WorldContext;
 
 /// See the module documentation.
 final class RemoteSpells
 {
-    private imported!"dmangos.world.idsource".IdSource ids; /// the world context's role (docs/ARCHITECTURE.md, "Dependencies")
-    private imported!"dmangos.world.scriptworld".ScriptWorld scripting; /// the world context's role (docs/ARCHITECTURE.md, "Dependencies")
-    import dmangos.world.worldenvironment : WorldEnvironment;
+    private imported!"dmangos.world.core.idsource".IdSource ids; /// the world context's role (docs/ARCHITECTURE.md, "Dependencies")
+    private imported!"dmangos.world.core.scriptworld".ScriptWorld scripting; /// the world context's role (docs/ARCHITECTURE.md, "Dependencies")
+    import dmangos.world.core.worldenvironment : WorldEnvironment;
     private WorldEnvironment env; /// what it runs on (docs/ARCHITECTURE.md, "Dependencies")
 
     private WorldContext world;
@@ -330,7 +330,7 @@ final class RemoteSpells
     /// plague fissure casts its own short-range Eruption at its location on the floor.
     package(dmangos.world) bool disturbEncounterTrap(Map map_, GameObject object)
     {
-        import dmangos.world.defines : UnitFlags;
+        import dmangos.world.core.defines : UnitFlags;
         import dmangos.protocol.gameobject : gameObjectAnimation;
         import dmangos.world.objects.gameobject : GoLootState;
         import dmangos.world.spells.spellcast : duration;
@@ -716,7 +716,7 @@ final class RemoteSpells
         import dmangos.world.combat : AttackType, calculateMeleeDamage, creatureSwingInReach, HitInfo;
         import dmangos.protocol.combat : attackerStateUpdate;
         import dmangos.world.creatures.creaturecasting : creatureWeaponSpellDamage, nextWeaponSwingEffect, weaponSpellMiss;
-        import dmangos.world.defines : UnitFlags;
+        import dmangos.world.core.defines : UnitFlags;
         import dmangos.world.combat.honor : HonorVictim;
         import dmangos.world.combat.relations : canAttackNow;
         import dmangos.world.spells.spelldamage : creatureTargetInRange, weaponRolledAmount;
@@ -936,7 +936,7 @@ final class RemoteSpells
     {
         import std.math : isFinite, PI, sqrt;
         import dmangos.world.combat : hasInArc;
-        import dmangos.world.defines : UnitFlags;
+        import dmangos.world.core.defines : UnitFlags;
         import dmangos.world.combat.honor : HonorVictim;
         import dmangos.world.spells.procs : ProcEx, ProcHit, spellProcFlags;
         import dmangos.world.combat.relations : canAttack;
@@ -1447,7 +1447,7 @@ final class RemoteSpells
     package(dmangos.world) void dealRemotePeriodicDamage(UnitRef victim, imported!"dmangos.world.spells.auras".Aura aura, uint damage,
         size_t effect = 0, uint drained = 0)
     {
-        import dmangos.world.defines : UnitFlags;
+        import dmangos.world.core.defines : UnitFlags;
         import dmangos.world.combat.honor : HonorVictim;
         import dmangos.world.spells.aurahandlers : ProcFlag;
         import dmangos.world.spells.procs : ProcEx, ProcHit;
@@ -1541,7 +1541,7 @@ final class RemoteSpells
     {
         import dmangos.world.spells.auras : AuraType;
         import dmangos.world.spells.caster : Caster;
-        import dmangos.world.defines : Power;
+        import dmangos.world.core.defines : Power;
         import dmangos.world.spells.spelldamage : changeUnitPower, effectMultiplier, SpellHeal, spellHeal;
         import dmangos.world.spells.spellmods : SpellModOp;
         import dmangos.world.objects.updatefields : UNIT_FIELD_MAXPOWER1;

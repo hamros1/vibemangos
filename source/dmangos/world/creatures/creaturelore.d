@@ -17,8 +17,8 @@ import dmangos.world.creatures.creature : Creature, TempSpawnType, VirtualItem;
 import dmangos.world.creatures.dbscripts : DbScriptType, ScriptUnique;
 import dmangos.world.objects.gameobject : GameObject;
 import dmangos.world.social.group : Groups;
-import dmangos.world.idsource : IdSource;
-import dmangos.world.map : Map;
+import dmangos.world.core.idsource : IdSource;
+import dmangos.world.core.map : Map;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.creatures.npcdata : BroadcastText;
 import dmangos.world.objects.objectscripts : ObjectScripts;
@@ -29,7 +29,7 @@ import dmangos.world.objects.ships : Ships;
 import dmangos.world.events.wareffort : WarEffortFollower;
 import dmangos.world.data.worlddata : SpellListEntry;
 import dmangos.cluster.services : ServiceHost;
-import dmangos.world.worldenvironment : WorldEnvironment;
+import dmangos.world.core.worldenvironment : WorldEnvironment;
 
 /// See the module documentation.
 interface CreatureLore : WorldEnvironment, IdSource

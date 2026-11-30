@@ -458,8 +458,8 @@ unittest
     import dmangos.auth.accounts : AccountLevel;
     import dmangos.world.instances.bgqueue : BattlegroundStatus, BattlegroundType, battlegroundMaps;
     import dmangos.world.objects.gameobject : GameObjectSpawn, GameObjectTemplate;
-    import dmangos.world.grid : cellKeyAt;
-    import dmangos.world.map : MapObject;
+    import dmangos.world.core.grid : cellKeyAt;
+    import dmangos.world.core.map : MapObject;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.session.opcodes : Opcode;
     import dmangos.world.testclient;

@@ -21,11 +21,11 @@ import dmangos.world.character : Character;
 import dmangos.world.data.clientdata : factionTemplateFormat, spellCastTimesFormat, spellDurationFormat, spellRadiusFormat,
     spellRangeFormat;
 import dmangos.world.combat : MeleeDamage, MeleeHitOutcome;
-import dmangos.world.context : WorldContext;
+import dmangos.world.core.context : WorldContext;
 import dmangos.world.creatures.creature : Creature, TempSpawnType;
 import dmangos.world.data.database : MemoryWorldDatabase;
-import dmangos.world.defines : PlayerClass;
-import dmangos.world.map : Map;
+import dmangos.world.core.defines : PlayerClass;
+import dmangos.world.core.map : Map;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.session.opcodes : Opcode;
 import dmangos.world.character.player : Player;
@@ -229,7 +229,7 @@ unittest
  */
 unittest
 {
-    import dmangos.world.defines : Power;
+    import dmangos.world.core.defines : Power;
 
     auto a = new Arena(PlayerClass.warrior);
     with (a.spell(5308, SpellEffect.dummy, ImplicitTarget.enemy, 125))
@@ -547,7 +547,7 @@ unittest
  */
 unittest
 {
-    import dmangos.world.defines : Power;
+    import dmangos.world.core.defines : Power;
 
     auto a = new Arena(PlayerClass.warlock);
     with (a.spell(1454, SpellEffect.dummy, ImplicitTarget.caster, 20))
@@ -732,7 +732,7 @@ unittest
 /// Ferocious Bite: the energy left after its cost is damage too (by the multiplier), and is spent.
 unittest
 {
-    import dmangos.world.defines : Power;
+    import dmangos.world.core.defines : Power;
 
     auto a = new Arena(PlayerClass.druid);
     with (a.spell(22568, SpellEffect.schoolDamage, ImplicitTarget.enemy, 50))
@@ -982,7 +982,7 @@ unittest
  */
 unittest
 {
-    import dmangos.world.defines : Power;
+    import dmangos.world.core.defines : Power;
 
     auto a = new Arena(PlayerClass.paladin);
     with (a.spell(20473, SpellEffect.dummy, ImplicitTarget.unit))

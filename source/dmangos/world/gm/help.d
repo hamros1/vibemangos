@@ -14,7 +14,7 @@ import std.format : format;
 import std.math : sqrt;
 import std.uni : toLower;
 import dmangos.world.gm.commands : ChatColor, Rest, trimSpaces;
-import dmangos.world.context : PresenceFlags;
+import dmangos.world.core.context : PresenceFlags;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.objects.updatefields : UNIT_FIELD_MOUNTDISPLAYID, UNIT_FIELD_TARGET;
 

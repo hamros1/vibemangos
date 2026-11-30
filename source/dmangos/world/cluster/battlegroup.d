@@ -5,9 +5,9 @@ module dmangos.world.cluster.battlegroup;
 import core.time : seconds;
 
 import dmangos.world.instances.bgqueue : BattlegroundQueue;
-import dmangos.world.context : WorldContext;
+import dmangos.world.core.context : WorldContext;
 import dmangos.world.social.group : GroupDirectory, Groups, memberStatus;
-import dmangos.world.online : OnlinePlayer;
+import dmangos.world.core.online : OnlinePlayer;
 import dmangos.world.session.opcodes : Opcode;
 
 enum uint battlegroupInstance = 0x8000_0000;

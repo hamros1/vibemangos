@@ -489,7 +489,7 @@ about 0.7 points more than one of the living; that is the one-way path's price, 
 
 ## Release builds without -inline (2026-11-19)
 
-DMD with `-O -inline` took more than ten minutes on `world/context.d` alone (70 seconds with `-O` only), and
+DMD with `-O -inline` took more than ten minutes on `world/core/context.d` alone (70 seconds with `-O` only), and
 every check built the world code three times (the world server, the login server and the load generator
 each compile the whole tree). `dub.json`'s `release-fast` build type is `-release -O` without `-inline`;
 `check.sh` builds the three with it at once: about 80 seconds in all.

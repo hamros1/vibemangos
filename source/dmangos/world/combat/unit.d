@@ -17,7 +17,7 @@ module dmangos.world.combat.unit;
 import dmangos.world.spells.auras : Aura, AuraSet, makeAura;
 import dmangos.world.combat : Fighter, MeleeDamage, MeleeHitOutcome, VictimState;
 import dmangos.world.creatures.creature : Creature;
-import dmangos.world.map : Map;
+import dmangos.world.core.map : Map;
 import dmangos.world.session.opcodes : Opcode;
 import dmangos.world.combat.relations : Relating;
 import dmangos.world.character : Character;
@@ -608,7 +608,7 @@ void dealDamage(UnitRef attacker, UnitRef victim, uint damage, const Blow blow)
  */
 private void flaggedPetAttacked(UnitRef attacker, Creature pet, Map map)
 {
-    import dmangos.world.defines : UnitFlags;
+    import dmangos.world.core.defines : UnitFlags;
     import dmangos.world.objects.updatefields : UNIT_FIELD_FLAGS;
 
     const owner = pet.petOwner;

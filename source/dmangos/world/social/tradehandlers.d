@@ -20,7 +20,7 @@ import dmangos.protocol.packet : ClientGuid;
 
 import dmangos.protocol.trade : ClientClearTradeItem, ClientSetTradeGold, ClientSetTradeItem;
 
-import dmangos.world.money : Copper;
+import dmangos.world.core.money : Copper;
 
 /// The trade statuses the client knows (`SMSG_TRADE_STATUS`).
 enum TradeStatus : uint
@@ -71,7 +71,7 @@ final class Trading
     import dmangos.world.character : Character, PlayerDirectory;
     import dmangos.world.session : Handles, WorldState;
 
-    import dmangos.world.worldenvironment : WorldEnvironment;
+    import dmangos.world.core.worldenvironment : WorldEnvironment;
 
     private Character me;
 
@@ -87,12 +87,12 @@ final class Trading
         this.players = players;
     }
 
-    import dmangos.world.money : Copper;
+    import dmangos.world.core.money : Copper;
     import dmangos.bytes : ByteReader, ByteWriter;
     import dmangos.log : info;
     import dmangos.world.data.clientdata : Team;
-    import dmangos.world.defines : UnitFlags;
-    import dmangos.world.defines : inventorySlotBag0, inventorySlotBagEnd, inventorySlotBagStart,
+    import dmangos.world.core.defines : UnitFlags;
+    import dmangos.world.core.defines : inventorySlotBag0, inventorySlotBagEnd, inventorySlotBagStart,
         inventorySlotItemEnd, inventorySlotItemStart, nullBag, nullSlot;
     import dmangos.world.character.inventory : InventoryResult, Item, ItemPosCount;
     import dmangos.world.session.opcodes;
@@ -602,7 +602,7 @@ unittest
 {
     import std.algorithm.searching : canFind;
     import dmangos.bytes : ByteWriter;
-    import dmangos.world.defines : inventorySlotBag0, nullBag, nullSlot;
+    import dmangos.world.core.defines : inventorySlotBag0, nullBag, nullSlot;
     import dmangos.world.character.inventory : InventoryResult, ItemPosCount;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.session.opcodes;
@@ -696,8 +696,8 @@ unittest
 unittest
 {
     import core.time : MonoTime, msecs, seconds;
-    import dmangos.world.defines : inventorySlotBag0;
-    import dmangos.world.grid : cellKeyAt;
+    import dmangos.world.core.defines : inventorySlotBag0;
+    import dmangos.world.core.grid : cellKeyAt;
     import dmangos.world.character.inventory : ItemRecord;
     import dmangos.world.character.player : Player;
     import dmangos.world.cluster.replication : encodePlayerState;
@@ -781,7 +781,7 @@ unittest
 {
     import std.algorithm.searching : canFind;
     import dmangos.bytes : ByteReader, ByteWriter;
-    import dmangos.world.defines : nullBag, nullSlot;
+    import dmangos.world.core.defines : nullBag, nullSlot;
     import dmangos.world.character.enchantments : EnchantmentEffect, EnchantmentType;
     import dmangos.world.character.inventory : InventoryResult, ItemPosCount;
     import dmangos.world.objects.movement : Position;

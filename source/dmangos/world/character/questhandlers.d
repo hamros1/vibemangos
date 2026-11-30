@@ -16,19 +16,19 @@
 module dmangos.world.character.questhandlers;
 
 
-import dmangos.world.money : Copper;
+import dmangos.world.core.money : Copper;
 
 /// See the module documentation.
 mixin template QuestHandlers()
 {
     import dmangos.protocol.quest : ClientQuestId, ClientQuestLogRemoveQuest, ClientQuestLogSwapQuest,
         ClientQuestPushResult, ClientQuestgiverChooseReward, ClientQuestgiverQuest;
-    import dmangos.world.money : Copper;
+    import dmangos.world.core.money : Copper;
     import dmangos.bytes : ByteReader, ByteWriter;
     import dmangos.cluster.protocol : PartyQuest;
     import dmangos.log : info;
     import dmangos.world.creatures.creature : Npc;
-    import dmangos.world.defines : nullBag, nullSlot;
+    import dmangos.world.core.defines : nullBag, nullSlot;
     import dmangos.world.character.inventory : InventoryResult, ItemPosCount;
     import dmangos.world.session.opcodes;
     import dmangos.world.session.packets : GossipQuestItem;

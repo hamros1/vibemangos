@@ -46,7 +46,7 @@ mixin template CreatureEvents()
     ulong crowdControlledFriend(float radius)
     {
         import dmangos.world.spells.auras : AuraType;
-        import dmangos.world.defines : UnitFlags;
+        import dmangos.world.core.defines : UnitFlags;
 
         foreach (other; world_.creaturesNear(me.position, radius))
         {
@@ -499,7 +499,7 @@ unittest
 {
     import dmangos.world.spells.auras : AuraType, makeAura;
     import dmangos.world.creatures.creature : CreatureSpawn, CreatureTemplate;
-    import dmangos.world.grid : cellKeyAt;
+    import dmangos.world.core.grid : cellKeyAt;
     import dmangos.world.character.teleport : moveTo;
     import dmangos.auth.accounts : AccountLevel;
 
@@ -605,7 +605,7 @@ unittest
     assistThreat(map, fighting, map.unit(healer), 40, lesserHeal);
     assert((healer in keeper.ai.threatList) !is null, "the healer is in its fight");
     assert(keeper.ai.threatOf(healer) == 20, "half the heal");
-    assert(jaina.session.inWorld.player.values.get!UNIT_FIELD_FLAGS & imported!"dmangos.world.defines".UnitFlags.inCombat);
+    assert(jaina.session.inWorld.player.values.get!UNIT_FIELD_FLAGS & imported!"dmangos.world.core.defines".UnitFlags.inCombat);
 
     // A spell that angers no one (`SPELL_ATTR_EX_NO_THREAT`); a buff: in the fight, no threat.
     static immutable quiet = () { SpellInfo s = {id: 2051, attributesEx: 0x400}; s.casting.school = 1;

@@ -28,7 +28,7 @@ import dmangos.world.objects.updatefields;
 /// Molten Core trash uses the database timer and tracks the linked boss across cells.
 unittest
 {
-    import dmangos.world.grid : cellKeyAt;
+    import dmangos.world.core.grid : cellKeyAt;
 
     if (!haveRealData())
         return;
@@ -548,7 +548,7 @@ unittest
             }),
             Stage(0, 90, [24327, 24178, 24328, 24324, 24687]),
             Stage(0, 1, null, null, null, null, (Scene s, Creature boss) {
-                import dmangos.world.grid : cellKeyAt;
+                import dmangos.world.core.grid : cellKeyAt;
 
                 // Jeklik's native death both weakens Hakkar and closes her Aspect's expression gate.
                 foreach (ref spawn; s.w.context.data.creatureSpawns)
@@ -1576,7 +1576,7 @@ unittest
     import std.array : array;
     import dmangos.script.api : EncounterState;
     import dmangos.scripts.templeofahnqiraj;
-    import dmangos.world.defines : UnitFlags;
+    import dmangos.world.core.defines : UnitFlags;
 
     const b = Boss("Eye of C'Thun", 531, npcEyeOfCthun, Aq40Encounter.cthun, [npcCthun], null);
     Scene s;
@@ -1678,7 +1678,7 @@ unittest
         return;
     import dmangos.script.api : EncounterState;
     import dmangos.scripts.templeofahnqiraj;
-    import dmangos.world.defines : UnitFlags;
+    import dmangos.world.core.defines : UnitFlags;
 
     const b = Boss("Eye of C'Thun", 531, npcEyeOfCthun, Aq40Encounter.cthun, [npcCthun], null);
     Scene s;
@@ -1778,7 +1778,7 @@ unittest
         return;
     import dmangos.script.api : EncounterState;
     import dmangos.scripts.templeofahnqiraj;
-    import dmangos.world.defines : UnitFlags;
+    import dmangos.world.core.defines : UnitFlags;
 
     const b = Boss("Viscidus", 531, npcViscidus, Aq40Encounter.viscidus, [], null);
     Scene s;
@@ -1990,7 +1990,7 @@ unittest
         return;
     import dmangos.script.api : EncounterState;
     import dmangos.scripts.naxxramas;
-    import dmangos.world.defines : UnitFlags;
+    import dmangos.world.core.defines : UnitFlags;
 
     enum uint entryGate = 181124, exitGate = 181125;
     const encounter = Boss("Gothik the Harvester", 533, npcGothik, NaxxEncounter.gothik, [npcSubBossTrigger]);
@@ -3670,7 +3670,7 @@ unittest
         return;
     import dmangos.script.api : ActionResult;
     import dmangos.scripts.naxxramas;
-    import dmangos.world.defines : Power;
+    import dmangos.world.core.defines : Power;
 
     enum uint voidBlast = 27_812, blastDamage = 29_879, detonation = 27_820;
     auto s = new Scene(533, kelthuzadChamber, [classWarrior, classMage], cluster: true);
@@ -3732,7 +3732,7 @@ unittest
     import dmangos.script.api : ActionResult;
     import dmangos.scripts.naxxramas : Kelthuzad, npcKelthuzad, DetonateManaKelthuzad;
     import dmangos.world.instances.instancescripting : toHex;
-    import dmangos.world.defines : Power;
+    import dmangos.world.core.defines : Power;
 
     auto s = new Scene(533, kelthuzadChamber(), [classMage, classWarrior, classPriest, classMage], cluster: true);
     const mage = s.hero(0).guid;

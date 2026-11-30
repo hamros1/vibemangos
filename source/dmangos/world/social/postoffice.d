@@ -13,8 +13,8 @@ import dmangos.world.data.database : MailRecord;
 final class PostOffice
 {
     import dmangos.world.social.group : GroupDirectory;
-    import dmangos.world.idsource : IdSource;
-    import dmangos.world.worldenvironment : WorldEnvironment;
+    import dmangos.world.core.idsource : IdSource;
+    import dmangos.world.core.worldenvironment : WorldEnvironment;
 
     private WorldEnvironment env;
     private IdSource ids;

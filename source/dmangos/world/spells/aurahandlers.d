@@ -55,7 +55,7 @@ mixin template AuraHandlers()
     import dmangos.bytes : ByteReader, ByteWriter;
     import dmangos.world.spells.auras;
     import dmangos.world.creatures.creature : Creature;
-    import dmangos.world.defines : Power, UnitFlags;
+    import dmangos.world.core.defines : Power, UnitFlags;
     import dmangos.world.objects.movement : baseMoveSpeed, MoveType;
     import dmangos.world.session.opcodes;
     import dmangos.world.character.player : DeathState;
@@ -1384,7 +1384,7 @@ unittest
     import dmangos.world.data.clientdata : factionTemplateFormat, spellCastTimesFormat, spellDurationFormat,
         spellRangeFormat;
     import dmangos.world.creatures.creature : Creature;
-    import dmangos.world.defines : Stat;
+    import dmangos.world.core.defines : Stat;
     import dmangos.world.objects.movement : MoveType, Position;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.session.opcodes;

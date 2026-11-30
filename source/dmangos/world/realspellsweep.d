@@ -29,7 +29,7 @@ import dmangos.world.character : Character;
 import dmangos.world.combat.unit : UnitKind, UnitRef;
 import dmangos.world.data.clientdata : ClientData;
 import dmangos.world.creatures.creature : Creature, TempSpawnType;
-import dmangos.world.defines : Power;
+import dmangos.world.core.defines : Power;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.session.opcodes : Opcode;
 import dmangos.world.character.player : Player;
@@ -1042,7 +1042,7 @@ private struct Sweeper
         import dmangos.world.objects.gameobject : GameObject;
         import dmangos.world.session.packets : ClientGuid, ClientTeleportAck;
         import dmangos.world.spells.spellcast : castTime, duration;
-        import dmangos.world.terrain : invalidHeight;
+        import dmangos.world.core.terrain : invalidHeight;
 
         auto me = hero.session.inWorld;
         auto player = me.player;
@@ -1182,7 +1182,7 @@ private struct Sweeper
     /// Takes an item of `itemClass` and `mask` the caster may wear and wears it; whether one is worn.
     private bool wear(ref TestClient hero, int itemClass, int mask, ubyte classId, ubyte race)
     {
-        import dmangos.world.defines : inventorySlotBag0;
+        import dmangos.world.core.defines : inventorySlotBag0;
         import dmangos.world.character.inventory : itemSkill;
         import dmangos.world.session.packets : ClientItemPos;
 
@@ -1235,7 +1235,7 @@ private struct Sweeper
 private immutable uint[] weaponSkills = [95, 162, 173, 43, 55, 44, 172, 54, 160, 136, 229, 45, 46, 226, 176, 228, 473];
 
 /// The unit `who` names.
-private UnitRef unitOf(Who who, Character me, imported!"dmangos.world.map".Map map, ulong enemy, ulong friend)
+private UnitRef unitOf(Who who, Character me, imported!"dmangos.world.core.map".Map map, ulong enemy, ulong friend)
 {
     final switch (who)
     {
@@ -1303,7 +1303,7 @@ package bool summonsObject(SpellEffect effect)
 }
 
 /// Whether a game object of `entry` stands near `at`.
-package bool objectNear(imported!"dmangos.world.map".Map map, Position at, int entry)
+package bool objectNear(imported!"dmangos.world.core.map".Map map, Position at, int entry)
 {
     import dmangos.world.objects.gameobject : GameObject;
 
@@ -1315,7 +1315,7 @@ package bool objectNear(imported!"dmangos.world.map".Map map, Position at, int e
 }
 
 /// Whether a creature of `entry` stands near `at`.
-package bool summoned(imported!"dmangos.world.map".Map map, Position at, int entry)
+package bool summoned(imported!"dmangos.world.core.map".Map map, Position at, int entry)
 {
     foreach (c; map.creaturesNear(at, 40))
         if (c.values.get!OBJECT_FIELD_ENTRY == entry)
@@ -1522,7 +1522,7 @@ float auraMeasure(Character who, AuraType type, int misc)
     }
     case modRangedHaste: // a ranged weapon's speed: none worn (Rapid Fire asks for none), nothing to see
     {
-        import dmangos.world.defines : equipmentSlotRanged;
+        import dmangos.world.core.defines : equipmentSlotRanged;
 
         return p.inventory.equipped(equipmentSlotRanged) is null ? float.nan : -cast(float) p.stats.attackTime[2];
     }
@@ -1595,7 +1595,7 @@ bool isImmunityMeasure(AuraType type)
 /// The unit flag a crowd control aura puts on (CMaNGOS's `SetStunned`, `SetFleeing`, ...), 0 for others.
 uint controlFlag(AuraType type)
 {
-    import dmangos.world.defines : UnitFlags;
+    import dmangos.world.core.defines : UnitFlags;
 
     with (AuraType) switch (type)
     {

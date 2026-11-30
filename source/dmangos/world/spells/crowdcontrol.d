@@ -16,7 +16,7 @@ final class CrowdControl
     import dmangos.world.character : Character;
     import dmangos.world.session : Handles, WorldState;
 
-    import dmangos.world.worldenvironment : WorldEnvironment;
+    import dmangos.world.core.worldenvironment : WorldEnvironment;
 
     private Character me;
 
@@ -32,7 +32,7 @@ final class CrowdControl
     import dmangos.bytes : ByteWriter;
     import dmangos.vmap.math : Vector3;
     import dmangos.world.spells.auras : Aura, AuraType;
-    import dmangos.world.defines : UnitFlags;
+    import dmangos.world.core.defines : UnitFlags;
     import dmangos.world.objects.movement : MovementFlags, MoveType, Position;
     import dmangos.world.session.opcodes : Opcode;
     import dmangos.protocol.movement : monsterMove, monsterStop;
@@ -313,7 +313,7 @@ unittest
     import std.algorithm.searching : canFind;
     import dmangos.auth.accounts : AccountLevel;
     import dmangos.world.spells.auras : makeAura, AuraType;
-    import dmangos.world.defines : UnitFlags;
+    import dmangos.world.core.defines : UnitFlags;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.session.opcodes : Opcode;
     import dmangos.world.character.player : Player;

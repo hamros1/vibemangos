@@ -38,7 +38,7 @@ module dmangos.world.spells.classspells;
 
 import dmangos.world.spells.aurastate;
 import dmangos.world.combat : MeleeDamage, MeleeHitOutcome;
-import dmangos.world.defines : PlayerClass;
+import dmangos.world.core.defines : PlayerClass;
 import dmangos.world.spells : SpellInfo;
 import dmangos.world.combat.unit : UnitKind, UnitRef;
 
@@ -237,7 +237,7 @@ mixin template ClassSpells()
     import dmangos.world.spells.classspells;
     import dmangos.world.combat : AttackType, MeleeHitOutcome;
     import dmangos.world.creatures.creature : Creature;
-    import dmangos.world.defines : PlayerClass;
+    import dmangos.world.core.defines : PlayerClass;
     import dmangos.world.spells.procs : ProcEx, ProcHit;
     import dmangos.world.combat.relations : canAttack;
     import dmangos.world.spells.spellcast : SpellCastResult, SpellMissInfo, SpellTargets, TargetFlags;
@@ -540,7 +540,7 @@ mixin template ClassSpells()
      */
     package(dmangos.world) int classSchoolDamage(const(SpellInfo)* spell, size_t i, ulong targetGuid, int damage)
     {
-        import dmangos.world.defines : Power;
+        import dmangos.world.core.defines : Power;
 
         // Bloodthirst
         if (ofFamily(spell, SpellFamily.warrior, 0x2000000) && spell.casting.spellIconId == 38)
@@ -716,7 +716,7 @@ mixin template ClassSpells()
      */
     private bool flametongue(const(SpellInfo)* spell, UnitRef target, int value)
     {
-        import dmangos.world.defines : equipmentSlotMainhand, equipmentSlotOffhand;
+        import dmangos.world.core.defines : equipmentSlotMainhand, equipmentSlotOffhand;
 
         enum ulong weaponProc = 0x200000, totemProc = 0x400000000;
         enum uint weaponAttack = 10444, totemAttack = 16368;
@@ -811,7 +811,7 @@ mixin template ClassSpells()
         if (player.data.classId != PlayerClass.druid || (form != cat && form != bear && form != direBear))
             return;
         // A form's own power starts at none (what made "powershifting" with Furor worth it).
-        import dmangos.world.defines : Power;
+        import dmangos.world.core.defines : Power;
 
         player.modifyPower(form == cat ? Power.energy : Power.rage,
             -cast(int) player.values.get!UNIT_FIELD_POWER1(form == cat ? Power.energy : Power.rage));
@@ -1504,7 +1504,7 @@ mixin template ClassSpells()
      */
     package(dmangos.world) bool classPeriodicTrigger(Aura aura, size_t i)
     {
-        import dmangos.world.defines : Power;
+        import dmangos.world.core.defines : Power;
 
         enum uint frenziedHeal = 22845;
         if (!ofFamily(aura.spell, SpellFamily.druid) || aura.spell.casting.spellIconId != 50 || aura.type(i)
@@ -1693,7 +1693,7 @@ mixin template ClassSpells()
         enum uint magicAbsorption = 29441, magicAbsorptionMana = 29442;
         if (chainFirstRank(spell.id) == magicAbsorption && i == 0)
         {
-            import dmangos.world.defines : Power;
+            import dmangos.world.core.defines : Power;
 
             if (!(hit.procEx & ProcEx.resist))
                 return false;
@@ -1776,7 +1776,7 @@ mixin template ClassSpells()
      */
     private int sealOfRighteousnessAmount(int amount, const(SpellInfo)* seal)
     {
-        import dmangos.world.defines : equipmentSlotMainhand;
+        import dmangos.world.core.defines : equipmentSlotMainhand;
 
         enum uint unarmed = 2000; // a fist's swing
         const item = player.inventory.equipped(equipmentSlotMainhand);
@@ -1911,7 +1911,7 @@ mixin template ClassSpells()
 
     int classPower(EntityRef who, ubyte power)
     {
-        import dmangos.world.defines : Power;
+        import dmangos.world.core.defines : Power;
 
         if (who.guid != player.guid || power > Power.happiness)
             return 0;
@@ -1920,7 +1920,7 @@ mixin template ClassSpells()
 
     ActionResult hostSetPower(EntityRef who, ubyte power, int value)
     {
-        import dmangos.world.defines : Power;
+        import dmangos.world.core.defines : Power;
 
         if (who.guid != player.guid || power > Power.happiness)
             return ActionResult.notAllowed;

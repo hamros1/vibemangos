@@ -295,7 +295,7 @@ unittest
     import std.algorithm.searching : canFind;
     import dmangos.auth.accounts : AccountLevel;
     import dmangos.cluster.protocol : GmRemote, PresenceEntry;
-    import dmangos.world.context : PresenceFlags;
+    import dmangos.world.core.context : PresenceFlags;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.session.opcodes;
     import dmangos.world.character : Character;

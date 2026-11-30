@@ -145,7 +145,7 @@ mixin template SessionScripting()
     public uint scriptGiveItem(uint entry, uint count)
     {
         import dmangos.world.character.inventory : InventoryResult, ItemPosCount;
-        import dmangos.world.defines : nullBag, nullSlot;
+        import dmangos.world.core.defines : nullBag, nullSlot;
 
         if (player is null || count == 0)
             return 0;
@@ -246,7 +246,7 @@ mixin template SessionScripting()
         int hostAffectingAuraTotal(EntityRef who, ubyte auraType) { return scriptSpell is null ? 0 : this.outer.affectingAuraTotal(who, scriptSpell, auraType); }
         int hostSpellPower(EntityRef who) { return scriptSpell is null || who.guid != player.guid ? 0 : cast(int) spellDamageBonus(scriptSpell, scriptSpell.casting.school); }
         // Spell scripts of items, quests and the world (`dmangos.world.spells.spellscripting`):
-        private imported!"dmangos.world.map".Map scriptWorld() { return map; }
+        private imported!"dmangos.world.core.map".Map scriptWorld() { return map; }
         import dmangos.world.spells.spellscripting : SpellScriptActions;
         mixin SpellScriptActions;
         void hostKillCreditAt(EntityRef who, uint entry) { this.outer.hostKillCredit(who, entry); }
@@ -362,7 +362,7 @@ mixin template SessionScripting()
     /// Whether this player wears an item that needs `spell` (`item_template.requiredspell`).
     public bool scriptWearsItemNeeding(uint spell)
     {
-        import dmangos.world.defines : equipmentSlotEnd;
+        import dmangos.world.core.defines : equipmentSlotEnd;
 
         if (player is null || spell == 0)
             return false;
@@ -503,7 +503,7 @@ mixin template SessionScripting()
     ActionResult hostEnergize(EntityRef target, ubyte power, int amount)
     {
         import dmangos.protocol.spell : energizeLog;
-        import dmangos.world.defines : Power;
+        import dmangos.world.core.defines : Power;
 
         auto who = sessionHere(target);
         if (who is null)

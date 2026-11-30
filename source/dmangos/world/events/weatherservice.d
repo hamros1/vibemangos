@@ -4,7 +4,7 @@ module dmangos.world.events.weatherservice;
 import core.time : Duration;
 import std.random : Random, unpredictableSeed;
 import dmangos.cluster.services : Call, Service, ServiceKind;
-import dmangos.world.context : WorldContext;
+import dmangos.world.core.context : WorldContext;
 import dmangos.world.cluster.servicecheckpoint : RealmServiceCheckpoint;
 import dmangos.world.events.weather : Weather, WeatherType, seasonOf, weatherChangeInterval;
 
@@ -175,7 +175,7 @@ struct WeatherHost
 struct ZoneWeather
 {
     import core.time : MonoTime, seconds;
-    import dmangos.world.context : WorldContext;
+    import dmangos.world.core.context : WorldContext;
 
     private WorldContext world;
     private WeatherNotice[uint] heardOf;      // by zone
@@ -361,7 +361,7 @@ unittest
 unittest
 {
     import core.time : MonoTime, msecs, seconds;
-    import dmangos.world.config : WorldConfig;
+    import dmangos.world.core.config : WorldConfig;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.testclient : newCreationContext, newDatabase;
     import dmangos.world.testdata : zoneElwynn;

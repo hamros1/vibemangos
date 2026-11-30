@@ -88,7 +88,7 @@ imported!"dmangos.world.creatures.creature".Creature summonTotem(ref Caster cast
     import dmangos.world.spells.auras : makeAura;
     import dmangos.world.creatures.creature : TempSpawnType;
     import dmangos.world.creatures.creatureai : ReactState;
-    import dmangos.world.defines : UnitFlags;
+    import dmangos.world.core.defines : UnitFlags;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.spells.spellcast : castTime, duration, effectValue;
     import dmangos.world.spells.spellmods : SpellModOp;

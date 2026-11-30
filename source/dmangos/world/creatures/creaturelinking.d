@@ -30,8 +30,8 @@ import dmangos.world.objects.movement : Position;
 import dmangos.world.creatures.creatureai : LinkEvent;
 import dmangos.world.objects : HighGuid, highGuidOf, makeGuid, temporaryCounterStart, UpdateValues;
 import dmangos.world.combat.unit : UnitKind, UnitRef;
-import dmangos.world.map : Map;
-import dmangos.world.context : WorldContext;
+import dmangos.world.core.map : Map;
+import dmangos.world.core.context : WorldContext;
 
 /// `creature_linking.flag`
 enum LinkFlag : uint
@@ -138,7 +138,7 @@ bool inLinkRange(float sx, float sy, float mx, float my, uint range) pure nothro
  */
 final class Linking
 {
-    import dmangos.world.worldenvironment : WorldEnvironment;
+    import dmangos.world.core.worldenvironment : WorldEnvironment;
     private WorldEnvironment env; /// what it runs on (docs/ARCHITECTURE.md, "Dependencies")
 
     private WorldContext world;

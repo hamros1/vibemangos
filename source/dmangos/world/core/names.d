@@ -2,7 +2,7 @@
  * Character name rules: normalizing a name's case, and checking a new
  * character's name for length and the realm's alphabets.
  */
-module dmangos.world.names;
+module dmangos.world.core.names;
 
 import std.algorithm.searching : all;
 import std.utf : toUTF32, toUTF8, UTFException, validate;

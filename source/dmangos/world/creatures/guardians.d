@@ -21,7 +21,7 @@
 module dmangos.world.creatures.guardians;
 
 import dmangos.world.creatures.creature : Creature, TempSpawnType;
-import dmangos.world.map : Map;
+import dmangos.world.core.map : Map;
 import dmangos.world.objects.movement : Position;
 /// `UNIT_BYTE2_FLAG_SUPPORTABLE | UNIT_BYTE2_FLAG_UNK5`: a guardian's misc flags (healable, its debuffs as a pet's).
 enum ubyte guardianMiscFlags = 0x08 | 0x20;
@@ -75,7 +75,7 @@ final class Guardians
     import dmangos.world.character : Character;
     import dmangos.world.session : Handles, WorldState;
 
-    import dmangos.world.worldenvironment : WorldEnvironment;
+    import dmangos.world.core.worldenvironment : WorldEnvironment;
 
     private Character me;
 
@@ -97,7 +97,7 @@ final class Guardians
     import std.math : cos, sin, sqrt;
     import std.random : uniform01;
     import dmangos.world.creatures.creature : Creature, TempSpawnType;
-    import dmangos.world.defines : UnitFlags;
+    import dmangos.world.core.defines : UnitFlags;
     import dmangos.world.creatures.guardians : guardianFollowAngle, guardianFollowDistance, guardianLevel, guardianMiscFlags,
         resummonsGuardians;
     import dmangos.world.creatures.motion : FollowMovement;
@@ -126,7 +126,7 @@ final class Guardians
     package(dmangos.world) void summonGuardianEffect(const(SpellInfo)* spell, size_t i, int value, const ref SpellTargets targets,
         bool triggered, uint castItemEntry, bool summonOne)
     {
-        import dmangos.world.defines : InventoryType;
+        import dmangos.world.core.defines : InventoryType;
 
         const entry = cast(uint) spell.miscValue[i];
         const t = entry in env.worldData.creatureTemplates;
@@ -294,7 +294,7 @@ unittest
 {
     import dmangos.world.creatures.creature : Creature;
     import dmangos.world.objects.gameobject : GameObject, GameObjectTemplate, GameObjectType;
-    import dmangos.world.defines : UnitFlags;
+    import dmangos.world.core.defines : UnitFlags;
     import dmangos.world.creatures.motion : FollowMovement;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.spells.spellcast : SpellTargets, TargetFlags;
@@ -363,7 +363,7 @@ unittest
     // A wild object: beside the caster, no one's.
     me.castSpell(context.data.spells.spell(picnic), SpellTargets(TargetFlags.self, 0), false, 0);
     GameObject found;
-    map.forEachObject((imported!"dmangos.world.map".MapObject o) {
+    map.forEachObject((imported!"dmangos.world.core.map".MapObject o) {
         if (auto go = cast(GameObject) o)
             if (go.template_.entry == blanket)
                 found = go;

@@ -6,12 +6,12 @@
  * Groups (`dmangos.world.social.group`) and channels (`dmangos.world.social.channel`) only
  * use these interfaces, so their unit tests run on small fakes.
  */
-module dmangos.world.online;
+module dmangos.world.core.online;
 
 import core.time : Duration;
 
 import dmangos.auth.accounts : AccountLevel;
-import dmangos.world.map : Inhabitant;
+import dmangos.world.core.map : Inhabitant;
 
 /// A player in the world, as other players' actions reach it.
 interface OnlinePlayer : Inhabitant

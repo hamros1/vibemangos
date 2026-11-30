@@ -5,12 +5,12 @@
  * "Dependencies"). Each accessor reads the context's current one: a test's clock, a reloaded configuration and
  * a fenced database are seen at once.
  */
-module dmangos.world.worldenvironment;
+module dmangos.world.core.worldenvironment;
 
 import core.time : MonoTime;
 
 import dmangos.world.data.clientdata : ClientData;
-import dmangos.world.config : WorldConfig;
+import dmangos.world.core.config : WorldConfig;
 import dmangos.world.data.database : WorldDatabase;
 import dmangos.world.data.worlddata : WorldData;
 

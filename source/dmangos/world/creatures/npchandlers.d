@@ -64,7 +64,7 @@ mixin template NpcHandlers()
     import dmangos.log;
     import dmangos.world.data.conditions : ConditionSubject;
     import dmangos.world.creatures.creature : Creature, Npc;
-    import dmangos.world.defines : PlayerClass, SkillCategory;
+    import dmangos.world.core.defines : PlayerClass, SkillCategory;
     import dmangos.world.creatures.npcdata;
     import dmangos.world.creatures.npchandlers : NpcFlag, TrainerSpellState, TrainerType;
     import dmangos.world.session.opcodes;

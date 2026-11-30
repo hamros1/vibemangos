@@ -13,7 +13,7 @@ world/session/charscreen.d 1
 world/cluster/clusterbridge.d 2
 world/combat/package.d 1
 world/combat/combathandlers.d 1
-world/context.d 3
+world/core/context.d 3
 world/character/corpse.d 2
 world/creatures/creature.d 4
 world/creatures/creatureai.d 1
@@ -45,7 +45,7 @@ world/character/itemuse.d 1
 world/character/loot.d 2
 world/character/loothandlers.d 1
 world/social/mailhandlers.d 1
-world/map.d 2
+world/core/map.d 2
 world/cluster/migration.d 5
 world/creatures/motion.d 9
 world/character/mounting.d 1

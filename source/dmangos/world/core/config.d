@@ -6,7 +6,7 @@
  * the GM system ArcEmu's) keeps that key's meaning and default; the key is
  * named in the field's comment, so existing configurations carry over.
  */
-module dmangos.world.config;
+module dmangos.world.core.config;
 
 import std.exception : enforce;
 import std.format : format;

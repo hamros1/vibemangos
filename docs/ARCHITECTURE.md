@@ -52,19 +52,19 @@ The world server's modules, by layer:
 
 ## Dependencies
 
-`WorldContext` (world/context.d) wires the node together: its maps, sessions, ids, update loop and the subsystems
+`WorldContext` (world/core/context.d) wires the node together: its maps, sessions, ids, update loop and the subsystems
 (dungeons, the post office, dead creatures, region recovery, ...). It is not meant to be what every part reaches
 through. A part takes what it uses when it is made, wired once where it is made, as roles the context implements:
 
 | role | module | what it gives |
 |---|---|---|
-| `WorldEnvironment` | world/worldenvironment.d | the client's and the world's data, the settings, the time, the node, whether it may write, the database |
+| `WorldEnvironment` | world/core/worldenvironment.d | the client's and the world's data, the settings, the time, the node, whether it may write, the database |
 | `PlayerDirectory` | world/character/package.d | the players here (by guid or name, all of them), and where another node's are |
-| `MapDirectory` | world/map.d | a map, or a copy of one, by id |
-| `IdSource` | world/idsource.d | new ids: item guids, mail ids, temporary counters, the gameplay sequence |
-| `ScriptWorld` | world/scriptworld.d | the scripts of spells, area triggers, items and dungeons; database scripts; signals; conditions |
+| `MapDirectory` | world/core/map.d | a map, or a copy of one, by id |
+| `IdSource` | world/core/idsource.d | new ids: item guids, mail ids, temporary counters, the gameplay sequence |
+| `ScriptWorld` | world/core/scriptworld.d | the scripts of spells, area triggers, items and dungeons; database scripts; signals; conditions |
 | `GroupDirectory` | world/social/group.d | a player's group view across nodes |
-| `MapWorld` | world/mapworld.d | what a map tells its world (arrivals, deaths, traps) and asks it, and the subsystems acting on maps; what `Map.world` is |
+| `MapWorld` | world/core/mapworld.d | what a map tells its world (arrivals, deaths, traps) and asks it, and the subsystems acting on maps; what `Map.world` is |
 | `CreatureLore` | world/creatures/creaturelore.d | what a creature's AI and a spell's caster know of the world: the spells' and scripts' data, summons, signals, the subsystems spells reach (not a `MapWorld`: the import cycle through `creature.d` crashes dmd) |
 
 Each accessor reads the context's current value, so a test's clock, a reloaded configuration and a fenced database
@@ -891,7 +891,7 @@ crossing and the platform has time to spare. Once aboard, the creature rides unt
 its next waypoint from a landing.
 
 The extractor (`extractor/maps.d`) turns each map's ADT tiles into `.map` files (version "z1.4"),
-whose layout `mapfile.d` holds for both sides. `world/terrain.d` reads them: `GridMap` is one
+whose layout `mapfile.d` holds for both sides. `world/core/terrain.d` reads them: `GridMap` is one
 533-yard tile, and `Terrain` a map's tiles, read the first time anything asks
 about them. `WorldContext.terrain(map)` keeps one per map.
 

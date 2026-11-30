@@ -22,10 +22,10 @@ import dmangos.protocol.packet : Packet;
 import dmangos.world.instances.bgqueue;
 import dmangos.world.character.characterdb : NameInfo;
 import dmangos.world.data.database : BattlegroundReward, PvpStatsBattleground, PvpStatsPlayer;
-import dmangos.world.context : WorldContext;
+import dmangos.world.core.context : WorldContext;
 import dmangos.world.objects.gameobject : GameObject;
-import dmangos.world.map : Map, MapObject;
-import dmangos.world.online : OnlinePlayer;
+import dmangos.world.core.map : Map, MapObject;
+import dmangos.world.core.online : OnlinePlayer;
 import dmangos.world.session.opcodes : ChatType, Language, Opcode;
 import dmangos.world.session.packets : ServerNameQueryResponse;
 import dmangos.world.character.player : Player;
@@ -162,7 +162,7 @@ class BattlegroundRules
 /// A copy of a battleground on this node. See the module documentation.
 final class Battleground
 {
-    import dmangos.world.worldenvironment : WorldEnvironment;
+    import dmangos.world.core.worldenvironment : WorldEnvironment;
     private WorldEnvironment env; /// what it runs on (docs/ARCHITECTURE.md, "Dependencies")
 
     immutable uint instance;
@@ -206,8 +206,8 @@ final class Battleground
     bool[ulong] inTeamRaid; /// ditto
 
     package(dmangos.world) WorldContext context;
-    private imported!"dmangos.world.map".MapDirectory maps; /// the world context's roles (docs/ARCHITECTURE.md)
-    private imported!"dmangos.world.idsource".IdSource ids; /// ditto
+    private imported!"dmangos.world.core.map".MapDirectory maps; /// the world context's roles (docs/ARCHITECTURE.md)
+    private imported!"dmangos.world.core.idsource".IdSource ids; /// ditto
     private imported!"dmangos.world.character".PlayerDirectory players; /// ditto
     package(dmangos.world) @property bool crossRealm() const
     {
@@ -1155,7 +1155,7 @@ final class Battleground
     uint creaturesCast(uint entry, uint spell)
     {
         import dmangos.world.creatures.creature : Creature;
-        import dmangos.world.map : MapObject;
+        import dmangos.world.core.map : MapObject;
 
         auto map = maps.existingMap(mapId, instance);
         if (map is null)
@@ -1299,7 +1299,7 @@ final class Battleground
 
     private void spawnPowerUp(Map map, uint guid)
     {
-        import dmangos.world.grid : cellKeyAt;
+        import dmangos.world.core.grid : cellKeyAt;
         import dmangos.world.objects : HighGuid, makeGuid;
 
         const spawn = context.gameObjectSpawnOf(guid);
@@ -1555,7 +1555,7 @@ private:
     /// The pair's spawns whose cells are loaded come now; the others when their cells load.
     void spawnPair(ubyte event1, ubyte event2)
     {
-        import dmangos.world.grid : cellKeyAt;
+        import dmangos.world.core.grid : cellKeyAt;
 
         auto map = maps.existingMap(mapId, instance);
         if (map is null)
@@ -1672,7 +1672,7 @@ unittest
     import dmangos.world.realspelltests : haveRealData, RealWorld;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
-    import dmangos.world.grid : cellKeyAt;
+    import dmangos.world.core.grid : cellKeyAt;
     import dmangos.world.data.worlddata : PoolChooser, PoolMember;
     import std.random : Random;
 
@@ -1861,8 +1861,8 @@ final class Battlegrounds
     private
     {
         WorldContext context;
-        imported!"dmangos.world.worldenvironment".WorldEnvironment env; // its roles (docs/ARCHITECTURE.md)
-        imported!"dmangos.world.map".MapDirectory maps; // ditto
+        imported!"dmangos.world.core.worldenvironment".WorldEnvironment env; // its roles (docs/ARCHITECTURE.md)
+        imported!"dmangos.world.core.map".MapDirectory maps; // ditto
         imported!"dmangos.world.character".PlayerDirectory players; // ditto
         Battleground[uint] copies;
         MonoTime[uint] mapRecoveryDue;
@@ -2583,7 +2583,7 @@ mixin template BattlegroundHandlers()
         import std.algorithm.comparison : max;
         import dmangos.mysql : TransactionLost;
         import dmangos.world.data.database : BattlegroundPayment, MailRecord;
-        import dmangos.world.defines : nullBag, nullSlot, inventorySlotBag0;
+        import dmangos.world.core.defines : nullBag, nullSlot, inventorySlotBag0;
         import dmangos.world.character.inventory : Inventory, Item, ItemChange, ItemPosCount, ItemState, itemDynFlagBound;
         import dmangos.world.character.reputation : Reputation;
         import dmangos.world.spells.spellids : SpellEffect;
@@ -3181,7 +3181,7 @@ version (unittest)
 unittest
 {
     import dmangos.world.objects.gameobject : GameObject, GameObjectSpawn, GameObjectTemplate, goStateActive, goStateReady;
-    import dmangos.world.grid : cellKeyAt;
+    import dmangos.world.core.grid : cellKeyAt;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.testclient;
     import dmangos.world.testdata : mapWarsongGulch, raceOrc;
@@ -3256,7 +3256,7 @@ unittest
         import std.algorithm.searching : canFind;
         import dmangos.world.character : Character;
         import dmangos.world.character.corpse : Corpse, CorpseType, corpseDynLootable;
-        import dmangos.world.defines : UnitFlags;
+        import dmangos.world.core.defines : UnitFlags;
         import dmangos.world.character.player : DeathState;
         import dmangos.world.objects.updatefields : CORPSE_FIELD_DYNAMIC_FLAGS, UNIT_FIELD_FLAGS, UNIT_FIELD_HEALTH;
 
@@ -3344,7 +3344,7 @@ unittest
 {
     import dmangos.world.combat : MeleeDamage, MeleeHitOutcome;
     import dmangos.world.creatures.creature : CreatureSpawn;
-    import dmangos.world.grid : cellKeyAt;
+    import dmangos.world.core.grid : cellKeyAt;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.character.player : DeathState;
@@ -3562,7 +3562,7 @@ unittest
     db.publishBattlegroundResult(reward.realm, reward.match, PvpStatsBattleground.init, null, [reward], false);
     {
         import std.exception : assertThrown;
-        import dmangos.world.context : IdsExhausted;
+        import dmangos.world.core.context : IdsExhausted;
 
         assertThrown!IdsExhausted(varian.session.inWorld.payBattlegroundReward(reward), "no id for the mark");
     }

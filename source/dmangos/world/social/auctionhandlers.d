@@ -16,7 +16,7 @@ import dmangos.protocol.packet : ClientGuid;
 import dmangos.protocol.auction : ClientAuctionListBidderItems, ClientAuctionListItems, ClientAuctionListOwnerItems,
     ClientAuctionPlaceBid, ClientAuctionRemoveItem, ClientAuctionSellItem;
 
-import dmangos.world.money : Copper;
+import dmangos.world.core.money : Copper;
 
 /// See the module documentation.
 final class Auctioneer
@@ -24,7 +24,7 @@ final class Auctioneer
     import dmangos.world.character : Character;
     import dmangos.world.session : Handles, WorldState;
 
-    import dmangos.world.worldenvironment : WorldEnvironment;
+    import dmangos.world.core.worldenvironment : WorldEnvironment;
 
     private Character me;
 
@@ -46,7 +46,7 @@ final class Auctioneer
         this.nextMailId = nextMailId;
     }
 
-    import dmangos.world.money : Copper;
+    import dmangos.world.core.money : Copper;
     import std.algorithm.searching : canFind;
     import std.uni : toLower;
     import dmangos.bytes : ByteReader, ByteWriter;

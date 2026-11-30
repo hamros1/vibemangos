@@ -522,7 +522,7 @@ unittest
 {
     import core.time : MonoTime, msecs;
     import dmangos.auth.accounts : AccountLevel;
-    import dmangos.world.config : WorldConfig;
+    import dmangos.world.core.config : WorldConfig;
     import dmangos.world.objects.movement : MovementFlags, Position;
     import dmangos.world.testclient;
     import dmangos.world.testdata;

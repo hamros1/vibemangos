@@ -9,16 +9,16 @@ import dmangos.world.objects.gameobject : GameObject, GameObjectSpawn, GameObjec
 import dmangos.world.objects.movement : Position;
 import dmangos.world.events.wareffort : WarEffort, WarEffortHost;
 import dmangos.world.session.opcodes : ChatType, Language, Opcode;
-import dmangos.world.map : Map;
+import dmangos.world.core.map : Map;
 import dmangos.world.creatures.npcdata : BroadcastText;
 import dmangos.script.api : ActionResult, EntityRef, GameObjectHost, Location, QuestProgress, Waypoint;
-import dmangos.world.context : WorldContext;
+import dmangos.world.core.context : WorldContext;
 
 /// See the module documentation.
 final class ObjectScripts
 {
-    private imported!"dmangos.world.scriptworld".ScriptWorld scripting; /// the world context's role (docs/ARCHITECTURE.md, "Dependencies")
-    import dmangos.world.worldenvironment : WorldEnvironment;
+    private imported!"dmangos.world.core.scriptworld".ScriptWorld scripting; /// the world context's role (docs/ARCHITECTURE.md, "Dependencies")
+    import dmangos.world.core.worldenvironment : WorldEnvironment;
     private WorldEnvironment env; /// what it runs on (docs/ARCHITECTURE.md, "Dependencies")
 
     private WorldContext world;
@@ -76,7 +76,7 @@ final class ObjectScripts
     }
 
 
-    package(dmangos.world) bool[imported!"dmangos.world.map".GameObjectOnMap] tickingObjects;
+    package(dmangos.world) bool[imported!"dmangos.world.core.map".GameObjectOnMap] tickingObjects;
     package(dmangos.world) GameObjectArrival[] objectArrivals; // scripted game objects put in the world, for `Spawned`
 
     package(dmangos.world) static struct GameObjectArrival
@@ -108,7 +108,7 @@ final class ObjectScripts
     package(dmangos.world) void noteTickingObject(GameObject go, Map map)
     {
         if (go.behaviour && world.scripts.busy(go.behaviour))
-            tickingObjects[imported!"dmangos.world.map".GameObjectOnMap(map, go.guid)] = true;
+            tickingObjects[imported!"dmangos.world.core.map".GameObjectOnMap(map, go.guid)] = true;
     }
 
     /// A player accepted quest `quest` from game object `go`: its script hears of it.

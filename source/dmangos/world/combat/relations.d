@@ -11,7 +11,7 @@
 module dmangos.world.combat.relations;
 
 import dmangos.world.data.clientdata : ClientData, FactionEntry, FactionTemplateEntry;
-import dmangos.world.defines : UnitFlags;
+import dmangos.world.core.defines : UnitFlags;
 import dmangos.world.character.reputation : Reputation;
 
 /// How one unit stands to another, or a player to a faction: hated to exalted.

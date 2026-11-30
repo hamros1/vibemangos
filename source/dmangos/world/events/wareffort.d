@@ -28,7 +28,7 @@ module dmangos.world.events.wareffort;
 
 import core.time : Duration, minutes, MonoTime, msecs, seconds;
 import dmangos.world.session.opcodes : ChatType, Language, Opcode;
-import dmangos.world.context : WorldContext;
+import dmangos.world.core.context : WorldContext;
 
 
 import dmangos.cluster.services : Call, Service, ServiceKind;
@@ -461,7 +461,7 @@ struct WarEffort
  */
 final class WarEffortFollower
 {
-    import dmangos.world.worldenvironment : WorldEnvironment;
+    import dmangos.world.core.worldenvironment : WorldEnvironment;
     private WorldEnvironment env; /// what it runs on (docs/ARCHITECTURE.md, "Dependencies")
 
     private WorldContext world;
@@ -545,7 +545,7 @@ final class WarEffortFollower
             foreach (s; now.worldStates(zone, time))
                 if (was.get(s[0], uint.max) != s[1])
                 {
-                    import dmangos.world.map : packetBody;
+                    import dmangos.world.core.map : packetBody;
 
                     player.deliver(imported!"dmangos.protocol.worldstate".updateWorldState(s[0], s[1]));
                 }
@@ -888,17 +888,17 @@ version (unittest) private bool startsWith(string s, string prefix) pure nothrow
 
 version (unittest)
 {
-    import dmangos.world.context : WorldContext;
+    import dmangos.world.core.context : WorldContext;
     import dmangos.world.data.database : MemoryWorldDatabase;
 
     // A world with the war effort's first two phases' events and the Alliance bars' first pile, from
     // `world_state` text `saved`.
     private WorldContext warEffortWorld(MemoryWorldDatabase db, string saved)
     {
-        import dmangos.world.config : WorldConfig;
+        import dmangos.world.core.config : WorldConfig;
         import dmangos.world.events.gameevents : GameEvent, ScheduleType;
         import dmangos.world.objects.gameobject : GameObjectSpawn;
-        import dmangos.world.grid : cellKeyAt;
+        import dmangos.world.core.grid : cellKeyAt;
         import dmangos.world.testdata : testClientData, testWorldData;
 
         auto client = testClientData();
@@ -917,7 +917,7 @@ version (unittest)
     private bool pileHere(WorldContext context, uint guid)
     {
         import dmangos.world.objects.gameobject : GameObject;
-        import dmangos.world.map : MapObject;
+        import dmangos.world.core.map : MapObject;
 
         bool found;
         context.map(0).forEachObject((MapObject o) {

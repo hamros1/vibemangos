@@ -240,7 +240,7 @@ channel the player may talk in.
 
 ### Add a configuration key
 
-1. Add a field to `WorldConfig` (`world/config.d`), with `@JsonName("snake_case")`, its default,
+1. Add a field to `WorldConfig` (`world/core/config.d`), with `@JsonName("snake_case")`, its default,
    and a documentation comment saying what it does and in what unit.
 2. Add it to `config/worldserver.example.json` and to the table in the README.
 

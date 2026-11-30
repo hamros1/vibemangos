@@ -35,7 +35,7 @@
  * interested in (`peerInterest`, through `replicator`), and keeps the replicas other nodes send
  * (`replicaCreated` and the like) with its own objects, where its players see them.
  */
-module dmangos.world.map;
+module dmangos.world.core.map;
 
 import dmangos.vmap.math : Vector3;
 import core.time : Duration, MonoTime, msecs, seconds, usecs;
@@ -47,8 +47,8 @@ import dmangos.store : SlotBits, Store;
 
 import dmangos.serialization : serialize;
 import dmangos.bytes : ByteWriter;
-public import dmangos.world.grid : cellSize;
-import dmangos.world.grid : cellCoordinate, cellKey, cellKeyAt, noCell;
+public import dmangos.world.core.grid : cellSize;
+import dmangos.world.core.grid : cellCoordinate, cellKey, cellKeyAt, noCell;
 import dmangos.world.creatures.creatureai : LinkEvent;
 import dmangos.world.combat.unit : UnitRef;
 import dmangos.world.creatures.creature : Creature, TempSpawnType;
@@ -68,7 +68,7 @@ import dmangos.world.objects.updatefields : GAMEOBJECT_FACING, GAMEOBJECT_STATE,
 import dmangos.world.cluster.migration : decodeBundle, encodeBundle, Migrant, MigrantKind;
 import dmangos.world.cluster.replication : decodeSlots, encodeMotion, encodePlayerSlots, encodePlayerState, encodeSlots, encodeState, Replica,
     Replicable, Replicator;
-import dmangos.world.terrain : defaultHeightSearch, defaultWaterSearch, invalidHeightValue, LiquidData,
+import dmangos.world.core.terrain : defaultHeightSearch, defaultWaterSearch, invalidHeightValue, LiquidData,
     LiquidStatus, Terrain;
 
 /// What the map needs from a player in it.
@@ -474,11 +474,11 @@ final class Map : MotionWorld
      * that happens here (a creature's death, a trap sprung, an object gone, a player put on the map) is a method
      * of it, called where it happens.
      */
-    package imported!"dmangos.world.mapworld".MapWorld world;
+    package(dmangos.world) imported!"dmangos.world.core.mapworld".MapWorld world;
 
-    package ElevatorPath delegate(ulong guid, const ref UpdateValues fields) elevatorPath;
-    package uint delegate() elevatorClock;
-    package bool[ulong] elevatorHomes; // spawn cells of transports that can travel far from home
+    package(dmangos.world) ElevatorPath delegate(ulong guid, const ref UpdateValues fields) elevatorPath;
+    package(dmangos.world) uint delegate() elevatorClock;
+    package(dmangos.world) bool[ulong] elevatorHomes; // spawn cells of transports that can travel far from home
 
     /// Number of creatures and game objects (replicas included) on the map.
     @property size_t objectCount() const
@@ -779,7 +779,7 @@ final class Map : MotionWorld
         deliverUpdate(who, update);
     }
 
-    package void refreshReplicaGroupFactions(Inhabitant who)
+    package(dmangos.world) void refreshReplicaGroupFactions(Inhabitant who)
     {
         const slot = slotFor(who.character.guid);
         if (slot == uint.max)
@@ -950,7 +950,7 @@ final class Map : MotionWorld
     }
 
     /// Loads one cell: its spawns, once.
-    package void loadCell(ulong key)
+    package(dmangos.world) void loadCell(ulong key)
     {
         if (spawner is null || key in loadedCells || (owns !is null && !owns(key)))
             return;
@@ -1635,7 +1635,7 @@ final class Map : MotionWorld
     }
 
     /// A read-only migration bundle for a battleground checkpoint.
-    package const(ubyte)[] snapshotObjects(scope Migrant delegate(MapObject) save)
+    package(dmangos.world) const(ubyte)[] snapshotObjects(scope Migrant delegate(MapObject) save)
     {
         Migrant[] migrants;
         foreach (slot, ref e; entities)
@@ -1972,7 +1972,7 @@ final class Map : MotionWorld
     }
 
     /// The home cell of a world object that moves when this node releases its region.
-    package ulong migrantHome(ulong guid)
+    package(dmangos.world) ulong migrantHome(ulong guid)
     {
         const slot = slotFor(guid);
         if (slot == uint.max || at(slot).replica)
@@ -2025,7 +2025,7 @@ final class Map : MotionWorld
     }
 
     /// A short, grounded walk for a player whose movement the server controls.
-    package Vector3[] controlledGroundPath(Vector3 from, Vector3 to)
+    package(dmangos.world) Vector3[] controlledGroundPath(Vector3 from, Vector3 to)
     {
         import std.algorithm.comparison : min;
         import std.math : abs, ceil, isFinite, sqrt;
@@ -2128,7 +2128,7 @@ final class Map : MotionWorld
         import std.math : cos, sin;
         import dmangos.world.objects.movement : MovementFlags;
         import dmangos.world.objects.spline : wrapAngle;
-        import dmangos.world.defines : UnitFlags;
+        import dmangos.world.core.defines : UnitFlags;
 
         if (!rider.alive || !rider.spline.finalized || rider.flyingMovement || rider.meleeController
             || rider.movement.has(MovementFlags.swimming) || (rider.values.get!UNIT_FIELD_FLAGS & UnitFlags.playerControlled))
@@ -2484,7 +2484,7 @@ final class Map : MotionWorld
     }
 
     /// Keep player replicas near this creature while it has an active fight, even without a local player.
-    package void trackCreatureCombat(Creature creature, bool fighting)
+    package(dmangos.world) void trackCreatureCombat(Creature creature, bool fighting)
     {
         const slot = objectSlot(creature);
         if (slot == uint.max)
@@ -2521,7 +2521,7 @@ final class Map : MotionWorld
     }
 
     /// Copies the current player list into caller-owned storage.
-    package void snapshotPlayers(ref Inhabitant[] found)
+    package(dmangos.world) void snapshotPlayers(ref Inhabitant[] found)
     {
         found.length = players.length;
         foreach (i, slot; players)
@@ -2690,7 +2690,7 @@ final class Map : MotionWorld
     /// The creatures a player sees notice it, when it has moved (`CreatureAI.moveInLineOfSight`).
     private void playerNoticed(Inhabitant who, uint slot)
     {
-        import dmangos.world.defines : UnitFlags;
+        import dmangos.world.core.defines : UnitFlags;
         import dmangos.world.objects : HighGuid, highGuidOf;
         import dmangos.world.objects.updatefields;
 
@@ -3155,7 +3155,7 @@ private:
     }
 
     /// Supply a caster's identity and combat state to a target owner without a nearby observer.
-    package void holdCasterReplica(ulong guid, ushort peer, uint milliseconds, bool refresh = false)
+    package(dmangos.world) void holdCasterReplica(ulong guid, ushort peer, uint milliseconds, bool refresh = false)
     {
         import std.algorithm.comparison : max;
 
@@ -3283,7 +3283,7 @@ private:
     }
 
     /// A ground effect observes its occupied cells even if its caster moves away from them.
-    package void observeGroundArea(MapObject spot, float radius)
+    package(dmangos.world) void observeGroundArea(MapObject spot, float radius)
     {
         if (replicator !is null)
         {
@@ -3349,7 +3349,7 @@ private:
      * Where `who` sees from: the object or unit in its `PLAYER_FARSIGHT` (Far Sight's and Eagle Eye's spot, the
      * unit under its Mind Vision) while that is on this map; else where it stands.
      */
-    package Position eyeOf(Inhabitant who, out bool far)
+    package(dmangos.world) Position eyeOf(Inhabitant who, out bool far)
     {
         import dmangos.world.objects.updatefields : PLAYER_FARSIGHT;
 
@@ -3373,7 +3373,7 @@ private:
     }
 
     /// Keep interest at the last eye position while its replica arrives at this node.
-    package void retainEye(ulong viewer, ulong target, Position position)
+    package(dmangos.world) void retainEye(ulong viewer, ulong target, Position position)
     {
         const slot = slotFor(viewer);
         if (slot == uint.max)
