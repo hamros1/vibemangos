@@ -147,7 +147,7 @@ mixin template CreatureScripting()
     }
 
     /// Raises `event` for its script (after `Spawned`, the first time).
-    package(dmangos.world) void raiseScript(E)(const E event)
+    package void raiseScript(E)(const E event)
     {
         if (!behaviour)
             return;
@@ -223,7 +223,7 @@ mixin template CreatureScripting()
         raiseScript(MovementDone(point));
     }
 
-    package(dmangos.world) void scriptPointArrived(uint point, ulong orderedBy)
+    package void scriptPointArrived(uint point, ulong orderedBy)
     {
         movementArrived(point);
         if (orderedBy)
@@ -828,7 +828,7 @@ mixin template CreatureScripting()
     // -----------------------------------------------------------------------
 
     /// A creature it summoned died: its script hears of it.
-    package(dmangos.world) void summonedDied(Map world, EntityRef summoned, EntityRef killer)
+    package void summonedDied(Map world, EntityRef summoned, EntityRef killer)
     {
         if (world !is null)
             world_ = world;
@@ -841,7 +841,7 @@ mixin template CreatureScripting()
     }
 
     /// A creature it summoned went away alive, its time up: its script hears of it.
-    package(dmangos.world) void summonedGone(Map world, ulong summoned)
+    package void summonedGone(Map world, ulong summoned)
     {
         if (world !is null)
             world_ = world;
@@ -862,14 +862,14 @@ mixin template CreatureScripting()
     }
 
     /// A stealthed unit is near enough to alert it, not to be seen: its script hears of it.
-    package(dmangos.world) void stealthAlert(UnitRef who)
+    package void stealthAlert(UnitRef who)
     {
         if (behaviour && scripts_.handles!StealthAlert(behaviour))
             raiseScript(StealthAlert(EntityRef(who.combatGuid)));
     }
 
     /// A player (or pet) came into its sight: its script hears of it.
-    package(dmangos.world) void unitInSight(UnitRef who)
+    package void unitInSight(UnitRef who)
     {
         import dmangos.scripting.registry : ScriptKind;
 

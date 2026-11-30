@@ -1156,12 +1156,12 @@ mixin template WorldPvpHandlers()
     }
 
     /// World PvP's world states for this player in `zone` (`SMSG_INIT_WORLD_STATES`).
-    package(dmangos.world) uint[2][] worldPvpStates(uint zone)
+    package uint[2][] worldPvpStates(uint zone)
     {
         return worldPvp.state.worldStates(zone, zone == zoneEasternPlaguelands ? worldPvpTower : -1);
     }
 
-    package(dmangos.world) int conditionWorldState(uint id)
+    package int conditionWorldState(uint id)
     {
         foreach (field; worldPvpStates(player.data.zone))
             if (field[0] == id)
@@ -1173,7 +1173,7 @@ mixin template WorldPvpHandlers()
      * Each second (the zone check): the tower in range and the capture bar, the zones' buffs, and the Silithyst (the
      * PvP flag while it is carried; a mound where it was lost otherwise than at its camp).
      */
-    package(dmangos.world) void worldPvpCheck()
+    package void worldPvpCheck()
     {
         import dmangos.world.core.defines : UnitFlags;
         import dmangos.world.character.player : DeathState;
@@ -1271,7 +1271,7 @@ mixin template WorldPvpHandlers()
      * Silithus without it (true: nothing happens otherwise); a Lordaeron Shrine serves its side only. Whether the use is
      * done with.
      */
-    package(dmangos.world) bool worldPvpObjectUsed(imported!"dmangos.world.objects.gameobject".GameObject go)
+    package bool worldPvpObjectUsed(imported!"dmangos.world.objects.gameobject".GameObject go)
     {
         const entry = go.spawn.entry;
         if (entry == silithystGeyser || entry == silithystMound)
@@ -1294,7 +1294,7 @@ mixin template WorldPvpHandlers()
 
     /// The player walked into an area trigger: at its side's camp, its Silithyst is turned in. Whether it was a
     /// camp's.
-    package(dmangos.world) bool worldPvpAreaTrigger(uint id)
+    package bool worldPvpAreaTrigger(uint id)
     {
         import dmangos.world.combat.honor : HonorType;
 
@@ -1325,7 +1325,7 @@ mixin template WorldPvpHandlers()
      * was, a mound for anyone, and goes from the player (its aura ends on leaving the world: `AuraInterruptFlags`
      * 0x80000; a lost connection must not keep it either).
      */
-    package(dmangos.world) void worldPvpLeaving()
+    package void worldPvpLeaving()
     {
         if (player is null || player.auras.find(spellSilithyst) is null)
             return;
@@ -1334,7 +1334,7 @@ mixin template WorldPvpHandlers()
     }
 
     /// The player dies (before its auras go): its Silithyst falls where it does.
-    package(dmangos.world) void worldPvpDied()
+    package void worldPvpDied()
     {
         if (player.auras.find(spellSilithyst) !is null)
             dropSilithyst();

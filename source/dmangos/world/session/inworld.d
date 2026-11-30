@@ -605,7 +605,7 @@ private:
      * anew), up to three times. False, with `savedUnread`, if every attempt failed. A read fails before it applies
      * anything (its rows come whole), so trying it again applies nothing twice.
      */
-    package(dmangos.world) bool readSaved(scope void delegate() read)
+    package bool readSaved(scope void delegate() read)
     {
         import dmangos.mysql : DatabaseException;
 
@@ -626,7 +626,7 @@ private:
     }
 
     /// The character entered the world without some of its saved records: it leaves, saving none of them.
-    package(dmangos.world) void leaveIfUnread()
+    package void leaveIfUnread()
     {
         if (savedUnread && player !is null)
             leave("its saved records could not be read", false);
@@ -766,7 +766,7 @@ private:
      * so that the login restored from its checkpoint after a crash keeps them (`restoreGmSession`). `full` compares
      * the whole state, not only the toggles.
      */
-    package(dmangos.world) void checkpointGmSession(bool full)
+    package void checkpointGmSession(bool full)
     {
         import dmangos.world.instances.scripthost : toHex;
 
@@ -804,7 +804,7 @@ private:
      * as the account's staff role allows them now. Before the player is shown: the GM flag and `.invisible` are part
      * of what others see. Any other login starts without, and the first tick writes that.
      */
-    package(dmangos.world) void restoreGmSession(scope const(imported!"dmangos.world.session".GatewayRecoveryCheckpoints)* checkpoints)
+    package void restoreGmSession(scope const(imported!"dmangos.world.session".GatewayRecoveryCheckpoints)* checkpoints)
     {
         import dmangos.world.instances.scripthost : fromHex;
 
@@ -1008,7 +1008,7 @@ private:
      * CMaNGOS `ProcessMovementInfo`): checked, a landing's fall damage, then the player's movement. False if it
      * is not taken (nothing more is done with it). After showing it to others, `movedOn` does the rest.
      */
-    package(dmangos.world) bool takeMovement(const MovementInfo movement, Opcode opcode)
+    package bool takeMovement(const MovementInfo movement, Opcode opcode)
     {
         // In flight, feared or disoriented the server moves the player (the client may still send heartbeats).
         if (taxi.flying || !crowdControl.inControl)
@@ -1105,7 +1105,7 @@ private:
     {
     }
 
-    package(dmangos.world) void relayMovement(Opcode opcode, const MovementInfo movement, scope const(ubyte)[] extra = null)
+    package void relayMovement(Opcode opcode, const MovementInfo movement, scope const(ubyte)[] extra = null)
     {
         MovementInfo relayed = movement;
         relayed.time = serverTime();
@@ -1354,7 +1354,7 @@ private:
     }
 
     /// The player's open ticket, if any.
-    package(dmangos.world) bool openTicket(uint playerLow, out TicketRecord ticket)
+    package bool openTicket(uint playerLow, out TicketRecord ticket)
     {
         foreach (t; env.worldDatabase.tickets(false))
             if (t.player == playerLow)

@@ -832,7 +832,7 @@ final class Player : InventoryOwner
     }
 
     /// Time passes: 256 less every 10 seconds (`HandleSobering`).
-    package(dmangos.world) void soberUp(int ms)
+    package void soberUp(int ms)
     {
         if (!drunk)
             return;
@@ -845,7 +845,7 @@ final class Player : InventoryOwner
     }
 
     /// At login: as drunk as it was, less for the time away (sober after 15 minutes, CMaNGOS's `soberFactor`).
-    package(dmangos.world) void setDrunkAfter(uint saved, long secondsAway)
+    package void setDrunkAfter(uint saved, long secondsAway)
     {
         enum long sober = 15 * 60;
         const away = secondsAway < 0 ? 0 : secondsAway;
@@ -1078,7 +1078,7 @@ final class Player : InventoryOwner
     }
 
     /// The staff.support capability grants languages for this session without writing character_skills.
-    package(dmangos.world) void learnGmLanguages()
+    package void learnGmLanguages()
     {
         import dmangos.world.session.opcodes : languageSkills;
 
@@ -1584,7 +1584,7 @@ private:
 }
 
 /// The talent points a character of `level` has earned: one per level from 10 on.
-package(dmangos.world) uint talentPointsForLevel(uint level) pure nothrow @nogc @safe
+package uint talentPointsForLevel(uint level) pure nothrow @nogc @safe
 {
     return level < 10 ? 0 : level - 9;
 }

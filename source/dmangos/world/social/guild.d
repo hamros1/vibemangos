@@ -226,7 +226,7 @@ final class Guilds
     }
 
     /// An independent guild mirror for a transaction whose changes may be discarded.
-    package(dmangos.world) Guilds copy()
+    package Guilds copy()
     {
         auto result = new Guilds;
         foreach (guild; byId)

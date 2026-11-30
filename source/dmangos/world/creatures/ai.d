@@ -494,7 +494,7 @@ final class CreatureAI : Scripted, CreatureHost, ScourgeCampHost
         package(dmangos.world) const(MovementGenerator) movementAfterCombat() const { return outOfCombat; }
 
     /// Combat state that must follow a live creature when its region moves.
-    package(dmangos.world) void saveCombat(ref imported!"dmangos.bytes".ByteWriter writer) const
+    package void saveCombat(ref imported!"dmangos.bytes".ByteWriter writer) const
     {
         import dmangos.serialization : serialize;
 
@@ -522,7 +522,7 @@ final class CreatureAI : Scripted, CreatureHost, ScourgeCampHost
         }
     }
 
-    package(dmangos.world) void loadCombat(ref imported!"dmangos.bytes".ByteReader reader, const WaypointStore waypoints)
+    package void loadCombat(ref imported!"dmangos.bytes".ByteReader reader, const WaypointStore waypoints)
     {
         import dmangos.serialization : deserialize;
 
@@ -1268,7 +1268,7 @@ private:
     private uint spellListChosen;  /// its script's list instead of its template's (raid scripts); 0: its template's
 
     /// Its script's spell list from now (0: its template's again); the list's timers start afresh.
-    package(dmangos.world) void chooseSpellList(uint id)
+    package void chooseSpellList(uint id)
     {
         if (id == spellListChosen)
             return;

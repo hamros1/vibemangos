@@ -529,7 +529,7 @@ private:
 }
 
 /// Channel state carried between service hosts. Membership and bans are indexed again on arrival.
-package(dmangos.world) struct SavedChannel
+package struct SavedChannel
 {
     static struct Member
     {
@@ -620,7 +620,7 @@ final class Channels
         return result;
     }
 
-    package(dmangos.world) void restoreState(const(SavedChannel)[] saved)
+    package void restoreState(const(SavedChannel)[] saved)
     {
         foreach (ref row; saved)
         {

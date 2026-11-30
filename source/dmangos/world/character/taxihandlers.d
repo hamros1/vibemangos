@@ -60,7 +60,7 @@ final class Taxi
     import dmangos.world.character.taxi;
     import dmangos.world.objects.updatefields;
 
-    package(dmangos.world) MoveSpline taxiSpline; // the flight under way
+    package MoveSpline taxiSpline; // the flight under way
     TaxiFlight taxiFlight;       // what it flies: its points come after the spline's first (where it began)
     uint taxiDestination;        // its last node; 0: not flying
     int taxiRelocate;            // until the map hears of the position again
@@ -396,7 +396,7 @@ final class Taxi
      * Leaving the world in flight: saved at the path point ahead with `taxi_path` (CMaNGOS puts the character
      * there when it loads it), unmounted; the next login flies on (`resumeSavedFlight`).
      */
-    package(dmangos.world) void onLeave()
+    package void onLeave()
     {
         if (!flying)
             return;

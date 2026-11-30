@@ -203,7 +203,7 @@ final class Group
     }
 
     /// Keep the recorded rotation across a reload, removing former members and appending new ones.
-    package(dmangos.world) ulong[] lootTurnOrder(const(ulong)[] previous) const
+    package ulong[] lootTurnOrder(const(ulong)[] previous) const
     {
         import std.algorithm.searching : canFind;
 
@@ -217,7 +217,7 @@ final class Group
         return order;
     }
 
-    package(dmangos.world) @property bool persistentLootTurns() const
+    package @property bool persistentLootTurns() const
     {
         return owner.database !is null;
     }
@@ -676,7 +676,7 @@ private:
             setLeader(slots[0].guid);
     }
 
-    package(dmangos.world) void updateOfflineLeader(long now, uint delay)
+    package void updateOfflineLeader(long now, uint delay)
     {
         if (!delay || owner.directory.statusOf(leader) != MemberStatus.offline)
         {
@@ -756,7 +756,7 @@ private:
 }
 
 /// One pending invitation, including the leader when the first accept will create the party.
-package(dmangos.world) struct OpenGroupInvite
+package struct OpenGroupInvite
 {
     uint group;
     ulong leader, recipient;
@@ -864,7 +864,7 @@ final class Groups
         return invitedTo.get(guid, null);
     }
 
-    package(dmangos.world) OpenGroupInvite[] openInvitations()
+    package OpenGroupInvite[] openInvitations()
     {
         import std.algorithm.sorting : sort;
 
@@ -876,7 +876,7 @@ final class Groups
         return result;
     }
 
-    package(dmangos.world) void restoreInvitation(const ref OpenGroupInvite invite)
+    package void restoreInvitation(const ref OpenGroupInvite invite)
     {
         if (!invite.leader || !invite.recipient || invite.leader == invite.recipient || of(invite.recipient) !is null)
             return;

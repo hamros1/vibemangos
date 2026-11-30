@@ -276,7 +276,7 @@ final class Guardians
     }
 
     /// `SPELL_EFFECT_SUMMON_OBJECT_WILD` by this player (`dmangos.world.spells.spawning.summonWildObject`).
-    package(dmangos.world) void summonWildObjectEffect(const(SpellInfo)* spell, size_t i, const ref SpellTargets targets)
+    package void summonWildObjectEffect(const(SpellInfo)* spell, size_t i, const ref SpellTargets targets)
     {
         import dmangos.world.spells.caster : Caster;
         import dmangos.world.spells.spawning : summonWildObject;

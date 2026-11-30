@@ -72,7 +72,7 @@ package(dmangos.world) string childPath(string parent, string name) pure @safe
 }
 
 /// Whether `word` is `name`, in any case.
-package(dmangos.world) bool exactWord(string name, string word) pure nothrow @safe @nogc
+package bool exactWord(string name, string word) pure nothrow @safe @nogc
 {
     return name.length == word.length && hasStringAbbr(name, word);
 }

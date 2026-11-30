@@ -415,7 +415,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
         uint level;  // known if the player just migrated from this node
     }
     private Heard[ulong] lastHeard;   // temporary routing until presence catches up with a player
-    package(dmangos.world) enum presenceGrace = 3.seconds; // presence says where a player is within a second or two
+    package enum presenceGrace = 3.seconds; // presence says where a player is within a second or two
 
 
 
@@ -1065,7 +1065,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
     int conditionMapWorldState(Map where, uint id) { return conditions.mapWorldState(where, id); } ///
     bool worldStateExpressionMet(Map world, uint expression) { return conditions.worldStateExpressionMet(world, expression); } ///
     bool conditionEncounterCompleted(Map where, uint id) { return conditions.encounterCompleted(where, id); } ///
-    package(dmangos.world) int conditionRealmState(uint id) { return conditions.realmState(id); } ///
+    package int conditionRealmState(uint id) { return conditions.realmState(id); } ///
     bool conditionWorldScript(uint id, uint expected) { return conditions.worldScript(id, expected); } ///
 
     // -----------------------------------------------------------------------

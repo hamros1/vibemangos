@@ -92,7 +92,7 @@ final class ItemUse
      * Whether `item` may be used now (CMaNGOS `HandleUseItemOpcode`): worn if it is to be worn, usable by the
      * player, and no spell of it out of combat only while in combat. The error to send, or `ok`.
      */
-    package(dmangos.world) EquipError useItemError(Item item)
+    package EquipError useItemError(Item item)
     {
         import dmangos.world.core.defines : InventoryType;
         import dmangos.world.spells.casting : spellAttrNotInCombat;
@@ -110,7 +110,7 @@ final class ItemUse
     }
 
     /// An item used is bound if it binds on use (or on pickup, or is a quest item, and is not yet bound).
-    package(dmangos.world) void bindOnUse(Item item)
+    package void bindOnUse(Item item)
     {
         enum uint bindWhenPickedUp = 1, bindWhenUse = 3, bindQuestItem = 4;
         const bonding = item.proto.bonding;
@@ -123,7 +123,7 @@ final class ItemUse
     }
 
     /// Whether every spell with charges of `item` has some left; if not, the use fails (`NO_CHARGES_REMAIN`).
-    package(dmangos.world) bool hasChargesLeft(const Item item)
+    package bool hasChargesLeft(const Item item)
     {
         foreach (i, charges; item.proto.spellCharges)
             if (charges && item.proto.details.spells[i].id && item.values.get!ITEM_FIELD_SPELL_CHARGES(i) == 0)
@@ -136,7 +136,7 @@ final class ItemUse
      * item is destroyed when one with negative charges has none left (CMaNGOS `Spell::TakeCastItem`). Without
      * the item itself (a script's cast), one of `entry` with negative charges is used up.
      */
-    package(dmangos.world) void takeCastItem(uint entry, ulong guid)
+    package void takeCastItem(uint entry, ulong guid)
     {
         auto item = guid ? me.player.inventory.byGuid(guid) : null;
         if (item is null || item.entry != entry)
@@ -180,7 +180,7 @@ final class ItemUse
      * one their spell lacks or differs from, as the Swiftness Potion (2379: none; the item: 4, the healing
      * potions') and the Minor Healthstone (6262: 30; the item: 1153).
      */
-    package(dmangos.world) uint cooldownCategoryOf(const(SpellInfo)* spell, uint itemEntry)
+    package uint cooldownCategoryOf(const(SpellInfo)* spell, uint itemEntry)
     {
         if (itemEntry)
             if (const proto = itemEntry in env.worldData.items)
@@ -211,7 +211,7 @@ final class ItemUse
     }
 
     /// The worn item in `slot` loses `points` of durability (not below 0); broken, its stats go.
-    package(dmangos.world) void loseDurability(ubyte slot, uint points)
+    package void loseDurability(ubyte slot, uint points)
     {
         auto item = me.player.inventory[inventorySlotBag0, slot];
         if (item is null || !item.maxDurability || !item.durability)
@@ -229,7 +229,7 @@ final class ItemUse
     // -----------------------------------------------------------------------
 
     /// The items just put on: each on-use spell's 30-second equip cooldown (see the module documentation).
-    package(dmangos.world) void applyEquipCooldowns()
+    package void applyEquipCooldowns()
     {
         import core.time : MonoTime;
 
@@ -285,7 +285,7 @@ final class ItemUse
      * At login (or arriving from another node): the timed items carried; those that run in real time lose
      * the `offlineSeconds` logged out (and may be gone); the client is told each one's time left.
      */
-    package(dmangos.world) void loadItemDurations(long offlineSeconds)
+    package void loadItemDurations(long offlineSeconds)
     {
         enum uint realTimeDuration = 0x01; // ITEM_EXTRA_REAL_TIME_DURATION
         timedItems = null;
@@ -316,7 +316,7 @@ final class ItemUse
     }
 
     /// Each tick: new timed items are told of; each second, every timed item's time runs down (see the module documentation).
-    package(dmangos.world) void updateItemDurations(Duration elapsed)
+    package void updateItemDurations(Duration elapsed)
     {
         if (me.player.inventory.newlyTimed.length)
         {
@@ -370,7 +370,7 @@ final class ItemUse
     }
 
     /// Before a save: each timed item's time left goes into the database with it.
-    package(dmangos.world) void saveItemDurations()
+    package void saveItemDurations()
     {
         foreach (guid, _; timedItems)
             if (auto item = me.player.inventory.byGuid(guid))

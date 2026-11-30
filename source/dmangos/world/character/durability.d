@@ -55,7 +55,7 @@ final class Durability
     import dmangos.world.objects.updatefields : ITEM_FIELD_DURABILITY, maxBagSize;
 
     /// `item` loses `points` (negative: mended); broken or mended, a worn item's stats follow.
-    package(dmangos.world) void durabilityPointsLoss(Item item, int points)
+    package void durabilityPointsLoss(Item item, int points)
     {
         if (item is null)
             return;
@@ -69,7 +69,7 @@ final class Durability
     }
 
     /// `item` loses `percent` of its most durability (at least a point; none without durability).
-    package(dmangos.world) void durabilityLoss(Item item, double percent)
+    package void durabilityLoss(Item item, double percent)
     {
         if (item !is null && item.maxDurability)
             durabilityPointsLoss(item, durabilityShare(item.maxDurability, percent));
@@ -91,14 +91,14 @@ final class Durability
     }
 
     /// What it wears (and with `inventory` what it carries) loses `percent` of its durability.
-    package(dmangos.world) void durabilityLossAll(double percent, bool inventory)
+    package void durabilityLossAll(double percent, bool inventory)
     {
         forEachWornOrCarried(inventory, (Item item) { durabilityLoss(item, percent); });
         me.flushInventory(true);
     }
 
     /// What it wears (and with `inventory` what it carries) loses `points` of durability.
-    package(dmangos.world) void durabilityPointsLossAll(int points, bool inventory)
+    package void durabilityPointsLossAll(int points, bool inventory)
     {
         forEachWornOrCarried(inventory, (Item item) { durabilityPointsLoss(item, points); });
         me.flushInventory(true);

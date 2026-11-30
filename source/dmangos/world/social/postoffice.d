@@ -125,7 +125,7 @@ final class PostOffice
     }
 
     /// The auctions over are settled (here only on the coordinator, or alone).
-    package(dmangos.world) void settleAuctions()
+    package void settleAuctions()
     {
         foreach (ref a; env.worldDatabase.expiredAuctions(env.unixTime))
         {
@@ -138,7 +138,7 @@ final class PostOffice
         }
     }
 
-    package(dmangos.world) MonoTime lastAuctionCheck, lastMailCheck;
+    package MonoTime lastAuctionCheck, lastMailCheck;
 
     /**
      * Each tick, on one node: auctions over are settled once a minute, first at the first tick, and old mail once an
@@ -166,7 +166,7 @@ final class PostOffice
      * before, goes back to its sender for 30 days more; every other one whose time is up is deleted,
      * with its item and its body.
      */
-    package(dmangos.world) void settleOldMail()
+    package void settleOldMail()
     {
         enum uint checkReturned = 0x02, checkCodPayment = 0x08;
         foreach (ref m; env.worldDatabase.expiredMail(env.unixTime))

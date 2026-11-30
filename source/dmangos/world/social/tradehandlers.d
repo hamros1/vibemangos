@@ -138,7 +138,7 @@ package(dmangos.world):
     }
 
     /// Whether an item may be traded: not bound, not an equipped or non-empty bag, not worn.
-    package(dmangos.world) bool canBeTraded(const Item item)
+    package bool canBeTraded(const Item item)
     {
         if (item.bound)
             return false;
@@ -465,7 +465,7 @@ package(dmangos.world):
     package(dmangos.world) bool tradeSpellCompleting; /// the trade's spell is being cast as the trade goes through
 
     /// This side's spell at the other's "will not be traded" item (0: none), the item it is cast from; both sides see it.
-    package(dmangos.world) void setTradeSpell(uint spell, ulong fromItem, uint fromEntry)
+    package void setTradeSpell(uint spell, ulong fromItem, uint fromEntry)
     {
         auto partner = tradePartner();
         if (partner is null || (tradeSide.spell == spell && tradeSide.spellItem == fromItem))
@@ -567,7 +567,7 @@ package(dmangos.world):
     }
 
     /// The items leave this player's inventory for `taker`: copies of them (same guids) are returned.
-    package(dmangos.world) Item[] giveAway(Item[] items, ulong taker)
+    package Item[] giveAway(Item[] items, ulong taker)
     {
         Item[] copies;
         foreach (item; items)
@@ -581,7 +581,7 @@ package(dmangos.world):
     }
 
     /// The items come into this player's bags.
-    package(dmangos.world) void receiveTraded(Item[] items)
+    package void receiveTraded(Item[] items)
     {
         foreach (item; items)
         {

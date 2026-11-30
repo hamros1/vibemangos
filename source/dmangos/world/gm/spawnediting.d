@@ -236,7 +236,7 @@ final class SpawnEditor
         return true;
     }
 
-    package(dmangos.world) bool eraseSavedSpawn(uint guid, bool gameObject)
+    package bool eraseSavedSpawn(uint guid, bool gameObject)
     {
         import dmangos.log : warning;
         import dmangos.mysql : DatabaseException;

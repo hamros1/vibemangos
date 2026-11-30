@@ -2273,7 +2273,7 @@ mixin template DbScriptRunner()
     }
 
     /// The game objects a script spawned whose time is up, gone again.
-    package(dmangos.world) void scriptedGameObjectsDue()
+    package void scriptedGameObjectsDue()
     {
         const now = unixTime;
         GameObjectOnMap[] due;

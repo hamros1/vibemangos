@@ -31,7 +31,7 @@ mixin template CombatHandlers()
     import dmangos.world.combat.unit : Blow, BlowKind, dealDamage, UnitKind, UnitRef;
 
     /// The shared map can contain players from other realms in the same battleground.
-    package(dmangos.world) typeof(this) playerOnMap(ulong guid)
+    package typeof(this) playerOnMap(ulong guid)
     {
         auto other = cast(typeof(this)) map.find(guid);
         return other !is null && other.player !is null && other.map is map ? other : null;
@@ -65,7 +65,7 @@ mixin template CombatHandlers()
      * damage breaks end, and a creature's swing trains its defense. A duel's opponent never kills: a
      * blow that would leaves 1 health and ends the duel. At no health left it dies.
      */
-    package(dmangos.world) void takeBlow(UnitRef attacker, uint damage, const Blow blow)
+    package void takeBlow(UnitRef attacker, uint damage, const Blow blow)
     {
         if (player is null || player.values.get!UNIT_FIELD_HEALTH == 0 || godModeCheat)
             return;
@@ -144,7 +144,7 @@ mixin template CombatHandlers()
     }
 
     /// See `UnitRef.threatAdded`: a creature fights this player; it is in combat while any does.
-    package(dmangos.world) void addThreatener(ulong creature)
+    package void addThreatener(ulong creature)
     {
         threatenedBy[creature] = true;
         enterCombatFor(combatLinger);

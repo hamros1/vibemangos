@@ -882,7 +882,7 @@ final class Character : OnlinePlayer, Looter
 
     package(dmangos.world) uint instanceId_; // the dungeon instance it is in (0: none)
     package(dmangos.world) uint entryMap = uint.max; // where it was before going into an instance (uint.max: unknown)
-    package(dmangos.world) MonoTime dungeonEntryAsked; // a dungeon's host was asked whether it may go in, then
+    package MonoTime dungeonEntryAsked; // a dungeon's host was asked whether it may go in, then
     package(dmangos.world) ulong selectedGo;         // the game object `.gobject select` chose
     package(dmangos.world) Position entryPoint;      // ditto
 

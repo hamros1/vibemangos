@@ -125,7 +125,7 @@ final class Corpse : Replicable
         values.clearChanges();
     }
 
-    package(dmangos.world) void writeHandoff(ref ByteWriter writer) const
+    package void writeHandoff(ref ByteWriter writer) const
     {
         writer.put(map);
         writer.put(instanceId);
@@ -139,7 +139,7 @@ final class Corpse : Replicable
             writer.put(values[slot]);
     }
 
-    package(dmangos.world) this(uint player, ref ByteReader reader)
+    package this(uint player, ref ByteReader reader)
     {
         owner = player;
         guid_ = makeGuid(HighGuid.corpse, owner);

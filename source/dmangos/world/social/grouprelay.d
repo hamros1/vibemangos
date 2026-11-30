@@ -32,9 +32,9 @@ final class GroupRelay
         this.world = world;
     }
 
-    package(dmangos.world) MonoTime nextLootCoinPoll;
-    package(dmangos.world) MonoTime nextBattlegroundRewardPoll;
-    package(dmangos.world) bool[uint] retryLootCoinRedemption;
+    package MonoTime nextLootCoinPoll;
+    package MonoTime nextBattlegroundRewardPoll;
+    package bool[uint] retryLootCoinRedemption;
 
     void groupLootRollArrived(ushort peer, const ref GroupLootRoll message)
     {
@@ -64,7 +64,7 @@ final class GroupRelay
         }
     }
 
-    package(dmangos.world) Loot lootOnMap(uint mapId, ulong target)
+    package Loot lootOnMap(uint mapId, ulong target)
     {
         auto map_ = world.existingMap(mapId);
         if (map_ is null)
@@ -150,7 +150,7 @@ final class GroupRelay
         world.cluster.sendQuestLootCheck(peer, reply);
     }
 
-    package(dmangos.world) void receiveGroupLootAward(ushort peer, const ref GroupLootRoll message)
+    package void receiveGroupLootAward(ushort peer, const ref GroupLootRoll message)
     {
         import dmangos.log : warning;
         import dmangos.mysql : DatabaseException;

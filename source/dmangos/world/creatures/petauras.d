@@ -119,7 +119,7 @@ mixin template PetAuraRules()
      * `pet` casts its passive auras on itself again, with this owner's modifiers as they are now (see the module
      * documentation); the ones it had of them go first. Its stats follow (`showPetStats`, at its next tick).
      */
-    package(dmangos.world) void refreshPetPassives(Creature pet)
+    package void refreshPetPassives(Creature pet)
     {
         import dmangos.world.creatures.petauras : familyPassives;
         import dmangos.world.spells.casting : effectValue;
@@ -178,7 +178,7 @@ mixin template PetAuraRules()
     }
 
     /// An aura of this player's began or ended: a modifier (a talent) or a pet aura's spell changes its pet's passives.
-    package(dmangos.world) void petOwnerAuraChanged(Aura aura, bool apply)
+    package void petOwnerAuraChanged(Aura aura, bool apply)
     {
         auto pet = ownPet;
         if (pet is null || pet.petData is null || !pet.alive)
@@ -215,7 +215,7 @@ mixin template PetAuraRules()
      * (`updateAreaAuras`), and as the pet's auras change. A pet that went in or out of doors casts its passives
      * again (an outdoors-only talent: Bestial Swiftness).
      */
-    package(dmangos.world) void updatePetAreaAuras()
+    package void updatePetAreaAuras()
     {
         import dmangos.world.character.player : DeathState;
 
@@ -295,7 +295,7 @@ mixin template PetAuraRules()
      * share goes to the aura's caster instead, if that is another unit here and alive (Soul Link's copy: its demon),
      * logged as this player's damage to it. Returns what was split off.
      */
-    package(dmangos.world) uint splitDamagePct(uint school, ref uint damage)
+    package uint splitDamagePct(uint school, ref uint damage)
     {
         import dmangos.protocol.spell : nonMeleeDamageLog;
         import dmangos.world.combat.unit : Blow, dealDamage;
@@ -326,7 +326,7 @@ mixin template PetAuraRules()
      * A dummy effect of this player's spell at its pet that `spell_pet_auras` gives the pet an aura for (Soul Link:
      * "Lasts as long as the demon is active"): the pet casts it on itself. True if it was one.
      */
-    package(dmangos.world) bool petAuraDummy(const(SpellInfo)* spell, ulong target)
+    package bool petAuraDummy(const(SpellInfo)* spell, ulong target)
     {
         import dmangos.world.objects.updatefields : UNIT_FIELD_LEVEL;
 
@@ -348,7 +348,7 @@ mixin template PetAuraRules()
 
     /// `spell` (Demonic Sacrifice) is about to kill this player's pet: what it gives for that demon, after (the
     /// aura's spell; 0: nothing).
-    package(dmangos.world) uint petSacrificed(const(SpellInfo)* spell, Creature pet)
+    package uint petSacrificed(const(SpellInfo)* spell, Creature pet)
     {
         import dmangos.world.spells.tooltipeffects : sacrificeAuraOf;
 
@@ -358,7 +358,7 @@ mixin template PetAuraRules()
     }
 
     /// A demon is summoned: a sacrifice's effect is cancelled ("The effect is canceled if any Demon is summoned").
-    package(dmangos.world) void demonSummoned()
+    package void demonSummoned()
     {
         import dmangos.world.spells.tooltipeffects : isSacrificeAura;
 

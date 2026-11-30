@@ -157,7 +157,7 @@ struct WeatherHost
     }
 
     version (unittest)
-    package(dmangos.world) Weather* weatherOf(uint zone)
+    package Weather* weatherOf(uint zone)
     {
         if (auto current = zone in active)
             return &current.weather;

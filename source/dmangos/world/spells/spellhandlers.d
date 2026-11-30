@@ -170,10 +170,10 @@ private:
     package(dmangos.world) ulong channelTarget;             // ... at whom
     int channelTimer;                // ... for so many more milliseconds
     Casting nextSwing;               // the spell waiting for the next main-hand swing, if any
-    package(dmangos.world) MonoTime[uint] spellReadyAt;     // when each spell's cooldown ends
-    package(dmangos.world) MonoTime[uint] categoryReadyAt;  // ... and by category
-    package(dmangos.world) uint[uint] cooldownCategory;     // spell -> the category its cooldown started (to save and show it)
-    package(dmangos.world) uint[uint] cooldownItem;         // spell -> the item it was cast from
+    package MonoTime[uint] spellReadyAt;     // when each spell's cooldown ends
+    package MonoTime[uint] categoryReadyAt;  // ... and by category
+    package uint[uint] cooldownCategory;     // spell -> the category its cooldown started (to save and show it)
+    package uint[uint] cooldownItem;         // spell -> the item it was cast from
     MonoTime gcdReadyAt;             // when category 133's global cooldown ends
 
     // -----------------------------------------------------------------------
@@ -745,7 +745,7 @@ private:
     }
 
     /// The server stops the shooting: the client is told (`SMSG_CANCEL_AUTO_REPEAT`), or its button stays lit.
-    package(dmangos.world) void stopAutoRepeat()
+    package void stopAutoRepeat()
     {
         if (autoRepeat is null)
             return;
@@ -1619,7 +1619,7 @@ private:
      * catch may raise the skill (`professions.fishingSkillUpChance`; a fish that got away gives none, docs/FORMULAS.md
      * "Fishing"); a catch is looted from `fishing_loot_template`, else the fish escaped.
      */
-    package(dmangos.world) void useBobber(GameObject go)
+    package void useBobber(GameObject go)
     {
         import std.random : uniform;
         import dmangos.world.character.professions : fishingSkillUpChance;
@@ -1765,7 +1765,7 @@ private:
     }
 
     /// Ground casts end when the caster leaves this map or logs out.
-    package(dmangos.world) void endGroundCasts()
+    package void endGroundCasts()
     {
         if (channelSpell !is null && channelSpell.hasEffect(SpellEffect.persistentAreaAura))
             endChannel(true);
@@ -3823,7 +3823,7 @@ private:
     }
 
     /// The cooldowns still running, saved, with when they end (Unix time).
-    package(dmangos.world) void saveCooldowns()
+    package void saveCooldowns()
     {
         import dmangos.world.data.database : CooldownRecord;
 
@@ -3853,7 +3853,7 @@ private:
     }
 
     /// The saved cooldowns that have not ended yet, loaded.
-    package(dmangos.world) void loadCooldowns()
+    package void loadCooldowns()
     {
         const now = env.now(), unixNow = env.unixTime;
         foreach (r; env.worldDatabase.loadCooldowns(player.data.guid))
@@ -3987,7 +3987,7 @@ private:
      * hearthstone's hour), queued right after what the cast wrote (its reagents, its item): a crash before the next
      * periodic save does not hand the cooldown back while what it made stays.
      */
-    package(dmangos.world) void checkpointCooldowns()
+    package void checkpointCooldowns()
     {
         if (!env.canWrite() || savedUnread)
             return;
@@ -4058,7 +4058,7 @@ private:
     }
 
     /// A retaining aura ran out (`AURA_REMOVE_BY_EXPIRE`): its points go.
-    package(dmangos.world) void retainedComboPointsExpired(int points)
+    package void retainedComboPointsExpired(int points)
     {
         if (!droppingRetained && comboTarget && points > 0)
             addComboPoints(comboTarget, -points);
@@ -4072,7 +4072,7 @@ private:
     }
 
     /// `spell` held in use until its aura ends (`cooldownEvent`), as after a login with the aura on.
-    package(dmangos.world) void holdForCooldownEvent(const(SpellInfo)* spell)
+    package void holdForCooldownEvent(const(SpellInfo)* spell)
     {
         if (spell.id !in eventCooldowns)
             eventCooldowns[spell.id] = 0;
@@ -4086,7 +4086,7 @@ private:
      * The aura of a spell whose cooldown starts on an event ended: its cooldown starts now, and the client's
      * (`SMSG_COOLDOWN_EVENT`, CMaNGOS's `SendCooldownEvent`).
      */
-    package(dmangos.world) void cooldownEvent(const(SpellInfo)* spell)
+    package void cooldownEvent(const(SpellInfo)* spell)
     {
         const item = spell.id in eventCooldowns;
         if (item is null)
@@ -4149,7 +4149,7 @@ private:
     }
 
     /// What a spell's threat is times (`Caster.threatFactor`): its threat modifiers, its `spell_threat` multiplier.
-    package(dmangos.world) float threatFactor(const(SpellInfo)* spell)
+    package float threatFactor(const(SpellInfo)* spell)
     {
         import dmangos.world.creatures.ai : spellAttrExNoThreat;
 
@@ -4739,7 +4739,7 @@ private:
 
     /// A school's damage to a creature (`dmangos.world.spells.damage.spellDamage`; `periodic`: a persistent area's
     /// tick). Returns the damage dealt.
-    package(dmangos.world) uint spellDamage(const(SpellInfo)* spell, Creature victim, uint damage, uint school, bool withBonus = true,
+    package uint spellDamage(const(SpellInfo)* spell, Creature victim, uint damage, uint school, bool withBonus = true,
         int modOp = -1, bool periodic = false)
     {
         import dmangos.world.spells.caster : Caster;
@@ -4905,7 +4905,7 @@ private:
     }
 
     /// A heal of `target` (`dmangos.world.spells.damage.spellHeal`).
-    package(dmangos.world) void heal(const(SpellInfo)* spell, ulong target, int value)
+    package void heal(const(SpellInfo)* spell, ulong target, int value)
     {
         import dmangos.world.spells.caster : Caster;
         import dmangos.world.spells.damage : spellHeal;
@@ -4966,7 +4966,7 @@ private:
     }
 
     /// The companion goes (sent away, or its owner left the map or the world).
-    package(dmangos.world) void dismissCompanion()
+    package void dismissCompanion()
     {
         if (companion == 0)
             return;

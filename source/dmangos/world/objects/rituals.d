@@ -393,7 +393,7 @@ final class Rituals
         sendRitualAction(PartySummon.Action.invite, target);
     }
 
-    package(dmangos.world) void sendRitualAction(PartySummon.Action action, ulong target, ulong portal = 0)
+    package void sendRitualAction(PartySummon.Action action, ulong target, ulong portal = 0)
     {
         auto group = me.groups.of(me.player.guid);
         if (group is null || target == me.player.guid || !group.isMember(target))

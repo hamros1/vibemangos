@@ -316,7 +316,7 @@ private:
     }
 
     /// The area auras this player gives go from everyone it gave them to (it leaves, dies, logs out).
-    package(dmangos.world) void areaAurasOnLeave()
+    package void areaAurasOnLeave()
     {
         foreach (key, given; areaAuraGiven)
             takeAreaAuraKey(key, given);
@@ -384,7 +384,7 @@ private:
      * A melee swing of `attacker`'s hit this player: each damage shield (Thorns) hurts the attacker by its
      * amount, in its spell's school (`SMSG_SPELLDAMAGESHIELD`).
      */
-    package(dmangos.world) void damageShields(UnitRef attacker,
+    package void damageShields(UnitRef attacker,
         scope imported!"dmangos.world.combat.unit".SwingRetaliationReply reply = null)
     {
         import dmangos.bytes : ByteWriter;
@@ -858,7 +858,7 @@ private:
     }
 
     /// Every modifier total the player has, for a client logging in or arriving after a far teleport.
-    package(dmangos.world) void sendAllSpellMods()
+    package void sendAllSpellMods()
     {
         foreach (type; [AuraType.addFlatModifier, AuraType.addPctModifier])
         {
@@ -910,7 +910,7 @@ private:
      * this player, Stealth for a spell allowed while stealthed (Pick Pocket, Distract), and invisibility for one
      * allowed while invisible.
      */
-    package(dmangos.world) void interruptAurasOnCast(uint flag, const(SpellInfo)* spell)
+    package void interruptAurasOnCast(uint flag, const(SpellInfo)* spell)
     {
         enum uint dispelStealth = 5, dispelInvisibility = 6;
         enum uint allowWhileStealthed = 0x00000020, allowWhileInvisible = 0x00004000; // attributes ex, ex 2
@@ -929,7 +929,7 @@ private:
     }
 
     /// Every aura goes on death but the passive ones and those that last through it (CMaNGOS `RemoveAllAurasOnDeath`).
-    package(dmangos.world) void removeAurasOnDeath()
+    package void removeAurasOnDeath()
     {
         enum uint allowAuraWhileDead = 0x00100000; // SPELL_ATTR_EX3_ALLOW_AURA_WHILE_DEAD: flasks, Deserter, sickness
         foreach (aura; player.auras.list.dup)

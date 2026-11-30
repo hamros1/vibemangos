@@ -32,7 +32,7 @@ final class CreatureLoans
 
     package(dmangos.world) Region[uint] localCreatureLoans;
 
-    package(dmangos.world) MonoTime nextCreatureLoanCheck;
+    package MonoTime nextCreatureLoanCheck;
 
     package(dmangos.world) bool creatureOnLoan(uint spawn)
     {
@@ -117,7 +117,7 @@ final class CreatureLoans
         return cast(ubyte[]) state.data;
     }
 
-    package(dmangos.world) void creatureLoanGained(const ref Region r, const(ubyte)[] state)
+    package void creatureLoanGained(const ref Region r, const(ubyte)[] state)
     {
         import dmangos.bytes : ByteReader;
         import dmangos.world.core.grid : cellKey, noCell;
@@ -184,7 +184,7 @@ final class CreatureLoans
                     helper.ai.answerRemoteAssistance(map_.creatureAt(r.creature.caller), map_.unit(r.creature.enemy), map_);
     }
 
-    package(dmangos.world) bool restoreLoanCorpse(Map where, const ref CreatureSpawn spawn)
+    package bool restoreLoanCorpse(Map where, const ref CreatureSpawn spawn)
     {
         import dmangos.log : warning;
 
@@ -205,7 +205,7 @@ final class CreatureLoans
         return false;
     }
 
-    package(dmangos.world) void creatureLoanLost(const ref Region r)
+    package void creatureLoanLost(const ref Region r)
     {
         import dmangos.world.core.grid : cellKey;
 

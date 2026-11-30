@@ -116,7 +116,7 @@ float spellCritTaken(A)(const ref A auras, uint school)
 }
 
 /// The victim's spell damage multiplier for a weapon ability that has already rolled its attack.
-package(dmangos.world) uint weaponRolledAmount(uint damage, uint school, const ref Fighter target)
+package uint weaponRolledAmount(uint damage, uint school, const ref Fighter target)
 {
     return school < 7 ? cast(uint)(damage * target.damageTaken[school]) : damage;
 }
@@ -271,7 +271,7 @@ ubyte remoteTargetAuraEffects(const ref SpellInfo spell, size_t first)
 }
 
 /// Keep the aura effects that the recipient can receive after the spell hits.
-package(dmangos.world) ubyte unblockedAuraEffects(const ref SpellInfo spell, ubyte effects, const ref Immunities immune)
+package ubyte unblockedAuraEffects(const ref SpellInfo spell, ubyte effects, const ref Immunities immune)
 {
     if (!spell.ignoresImmunities && immune.any)
         foreach (i; 0 .. spell.effect.length)
@@ -369,7 +369,7 @@ package(dmangos.world) bool isRemoteLeechChannel(const ref SpellInfo spell)
 }
 
 /// Known named dummy auras that only show a channel and need no effect on its caster.
-package(dmangos.world) bool namedCreatureVisual(uint spell) pure nothrow @nogc @safe
+package bool namedCreatureVisual(uint spell) pure nothrow @nogc @safe
 {
     import std.algorithm.comparison : among;
 

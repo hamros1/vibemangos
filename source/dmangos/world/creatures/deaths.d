@@ -37,7 +37,7 @@ final class DeadCreatures
     /// Creatures that are dead now: spawn guid -> when they come back (Unix time), as `creature_respawn` has it.
     package(dmangos.world) long[uint] respawnAt;
 
-    package(dmangos.world) MonoTime lastRespawnCheck;
+    package MonoTime lastRespawnCheck;
 
     package(dmangos.world) InstanceCorpseRecord[uint] outdoorCorpses;
 
@@ -107,7 +107,7 @@ final class DeadCreatures
         return env.settings.cluster.enabled;
     }
 
-    package(dmangos.world) long instanceDeathDeadline(ref world.dungeons.InstanceState state, const Creature creature)
+    package long instanceDeathDeadline(ref world.dungeons.InstanceState state, const Creature creature)
     {
         auto until = state.resetAt ? state.resetAt : env.unixTime + 86_400;
         if (moltenCoreTrash(creature.spawn) && creature.respawnAt < until)

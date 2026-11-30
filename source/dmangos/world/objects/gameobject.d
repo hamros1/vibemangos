@@ -159,7 +159,7 @@ struct GameObjectSpawn
     }
 
     /// The world rotation, deriving a quaternion from the facing when the spawn has none.
-    package(dmangos.world) @property float[4] worldRotation() const
+    package @property float[4] worldRotation() const
     {
         float[4] result = rotation;
         if (result[2] == 0 && result[3] == 0)

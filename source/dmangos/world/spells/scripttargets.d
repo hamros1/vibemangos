@@ -25,7 +25,7 @@ package(dmangos.world) ulong excludedAreaTarget(uint spell, size_t effect, ulong
 private enum uint firstObjectAnimation = 1, lastObjectAnimation = 4;
 
 /// Onyxia's Eruption uses the disturb action to animate a crack in the floor.
-package(dmangos.world) int namedGameObjectAnimation(const ref SpellInfo spell, size_t effect) pure nothrow @nogc @safe
+package int namedGameObjectAnimation(const ref SpellInfo spell, size_t effect) pure nothrow @nogc @safe
 {
     const action = spell.miscValue[effect];
     if (action >= firstObjectAnimation && action <= lastObjectAnimation)
@@ -33,7 +33,7 @@ package(dmangos.world) int namedGameObjectAnimation(const ref SpellInfo spell, s
     return spell.id == 17731 && action == 5 ? 0 : -1;
 }
 
-package(dmangos.world) ImplicitTarget namedGameObjectShape(const ref SpellInfo spell, size_t effect) pure nothrow @nogc @safe
+package ImplicitTarget namedGameObjectShape(const ref SpellInfo spell, size_t effect) pure nothrow @nogc @safe
 {
     import std.algorithm.comparison : among;
 
@@ -58,7 +58,7 @@ package(dmangos.world) ImplicitTarget namedGameObjectShape(const ref SpellInfo s
     return ImplicitTarget.none;
 }
 
-package(dmangos.world) bool namedGameObjectEntry(const(SpellScriptObject)[] entries, size_t effect, uint entry)
+package bool namedGameObjectEntry(const(SpellScriptObject)[] entries, size_t effect, uint entry)
 {
     foreach (ref row; entries)
         if (row.entry == entry && !(row.inverseEffectMask & (1U << effect)))
@@ -93,7 +93,7 @@ package(dmangos.world) MapObject nearestNamedGameObject(Map map, Position center
     return nearest;
 }
 
-package(dmangos.world) ulong[] namedGameObjectsInArea(Map map, Position center, float reach, size_t effect,
+package ulong[] namedGameObjectsInArea(Map map, Position center, float reach, size_t effect,
     const(SpellScriptObject)[] entries, bool acrossNodes, uint maxTargets, scope bool delegate(ulong) visible = null)
 {
     import std.algorithm.sorting : sort;

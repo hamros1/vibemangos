@@ -141,21 +141,21 @@ mixin template CreatureCasting()
         this.script = new EventAI(events, data);
     }
 
-    package(dmangos.world) void saveEventAi(ref ByteWriter writer) const
+    package void saveEventAi(ref ByteWriter writer) const
     {
         const state = script is null ? null : script.saveState();
         writer.put(cast(uint) state.length);
         writer.putBytes(state);
     }
 
-    package(dmangos.world) void loadEventAi(ref imported!"dmangos.bytes".ByteReader reader)
+    package void loadEventAi(ref imported!"dmangos.bytes".ByteReader reader)
     {
         const state = reader.readBytes(reader.read!uint);
         if (script !is null && state.length)
             script.restoreState(state);
     }
 
-    package(dmangos.world) void saveGroundHandoff(ref ByteWriter writer) const
+    package void saveGroundHandoff(ref ByteWriter writer) const
     {
         import dmangos.world.spells.persistentareas : writeGroundAreas;
 
@@ -174,12 +174,12 @@ mixin template CreatureCasting()
             detachGroundAreas(map_, persistentAreas_);
     }
 
-    package(dmangos.world) void loadGroundHandoff(ref imported!"dmangos.bytes".ByteReader reader)
+    package void loadGroundHandoff(ref imported!"dmangos.bytes".ByteReader reader)
     {
         groundHandoff_ = reader.readBytes(reader.read!uint);
     }
 
-    package(dmangos.world) void saveCastHandoff(ref ByteWriter writer) const
+    package void saveCastHandoff(ref ByteWriter writer) const
     {
         foreach (lock; schoolLockMs)
             writer.put(lock);
@@ -198,7 +198,7 @@ mixin template CreatureCasting()
         }
     }
 
-    package(dmangos.world) void loadCastHandoff(ref imported!"dmangos.bytes".ByteReader reader)
+    package void loadCastHandoff(ref imported!"dmangos.bytes".ByteReader reader)
     {
         foreach (ref lock; schoolLockMs)
             lock = reader.read!int;
@@ -305,7 +305,7 @@ mixin template CreatureCasting()
         return channelSpell !is null;
     }
 
-    package(dmangos.world) void saveCreatureChannel(ref ByteWriter writer) const
+    package void saveCreatureChannel(ref ByteWriter writer) const
     {
         import dmangos.world.core.context : WorldContext;
 
@@ -317,7 +317,7 @@ mixin template CreatureCasting()
 
     private int visualRenewalMs;
 
-    package(dmangos.world) void loadCreatureChannel(ref imported!"dmangos.bytes".ByteReader reader, int transit)
+    package void loadCreatureChannel(ref imported!"dmangos.bytes".ByteReader reader, int transit)
     {
         import std.algorithm.comparison : max;
 
@@ -595,7 +595,7 @@ mixin template CreatureCasting()
      * channelling visual would hold it busy for good), as CMaNGOS's `LoadCreatureAddon` adds them. One it has already
      * (brought by a handoff) is left.
      */
-    package(dmangos.world) void castAddonAuras(Map world, const(uint)[] ids)
+    package void castAddonAuras(Map world, const(uint)[] ids)
     {
         import dmangos.world.spells.auraapplication : applyAura;
         import dmangos.world.spells.ids : SpellEffect;
@@ -876,7 +876,7 @@ mixin template CreatureCasting()
      * The player whose talents change its spells (CMaNGOS's `GetSpellModOwner`): a pet's owner, here and in the world;
      * null for any other creature (a totem's are its owner's too, by `effectMod`).
      */
-    package(dmangos.world) imported!"dmangos.world.character".Character petModOwner()
+    package imported!"dmangos.world.character".Character petModOwner()
     {
         if (!me.petOwner || world_ is null)
             return null;
@@ -1724,7 +1724,7 @@ mixin template CreatureCasting()
 
 
     /// A school's damage to `guid` (`dmangos.world.spells.damage.spellDamage`); -1: a weapon's, its roll made already.
-    package(dmangos.world) void spellDamageTo(const(SpellInfo)* spell, ulong guid, uint damage, int school)
+    package void spellDamageTo(const(SpellInfo)* spell, ulong guid, uint damage, int school)
     {
         import dmangos.world.spells.damage : spellDamage, SpellDamage;
 
@@ -1978,7 +1978,7 @@ mixin template CreatureCasting()
      * confused movement generators do: feared, away from whoever feared it, about 10 yards at a time; disoriented,
      * a few yards any way. It neither fights nor casts meanwhile. As it ends, it stops where it is.
      */
-    package(dmangos.world) void updateControlledWalk(bool feared)
+    package void updateControlledWalk(bool feared)
     {
         import std.math : cos, sin, PI;
 
@@ -2006,7 +2006,7 @@ mixin template CreatureCasting()
     }
 
     /// The fear or disorientation ended: it stops, and fights again.
-    package(dmangos.world) void controlledWalkEnded()
+    package void controlledWalkEnded()
     {
         if (!controlledWalking)
             return;

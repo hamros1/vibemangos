@@ -97,7 +97,7 @@ struct ConditionSubject
 }
 
 /// Signed comparison shared by condition rows and binary world-state expressions.
-package(dmangos.world) bool compareConditionOperands(uint op, int lhs, int rhs)
+package bool compareConditionOperands(uint op, int lhs, int rhs)
 {
     switch (op)
     {

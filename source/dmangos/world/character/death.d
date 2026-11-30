@@ -254,7 +254,7 @@ private:
      * The player becomes a ghost (the ghost aura), its corpse left where it lay (and saved), with one
      * health; it can move again, and is told how long its corpse makes it wait.
      */
-    package(dmangos.world) void buildPlayerRepop()
+    package void buildPlayerRepop()
     {
         deathTimer = 0;
         player.deathState = DeathState.ghost;
@@ -294,7 +294,7 @@ private:
     }
 
     /// The ghost goes to the nearest graveyard of the player's team; where it is if there is none.
-    package(dmangos.world) void repopAtGraveyard()
+    package void repopAtGraveyard()
     {
         const at = player.position;
         uint[2] zoneAndArea = [player.data.zone, player.area];

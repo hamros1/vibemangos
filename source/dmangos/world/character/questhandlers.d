@@ -264,7 +264,7 @@ private:
     }
 
     /// Timed quests: one whose time is up fails.
-    package(dmangos.world) void updateTimedQuests()
+    package void updateTimedQuests()
     {
         const now = env.unixTime;
         uint[] due;
@@ -285,7 +285,7 @@ private:
     }
 
     /// Whether `quest` is complete: taken, and every objective met (kills, items, money).
-    package(dmangos.world) bool canCompleteQuest(uint id, const(QuestStatus)* proposed = null)
+    package bool canCompleteQuest(uint id, const(QuestStatus)* proposed = null)
     {
         const quest = env.worldData.quests.quest(id);
         if (quest is null)
@@ -359,7 +359,7 @@ private:
     }
 
     /// A creature as a quest giver.
-    package(dmangos.world) QuestGiver giverOf(Npc npc)
+    package QuestGiver giverOf(Npc npc)
     {
         const entry = npc.npcTemplate.entry;
         return QuestGiver(npc.guid, env.worldData.quests.creatureStarts.get(entry, null),
@@ -370,7 +370,7 @@ private:
      * The quest giver `guid` this player may talk to: a creature it can interact with that has
      * `npcFlags`, or a game object within reach; false if none.
      */
-    package(dmangos.world) bool questGiverNear(ulong guid, uint npcFlags, out QuestGiver giver)
+    package bool questGiverNear(ulong guid, uint npcFlags, out QuestGiver giver)
     {
         import dmangos.world.objects.gameobject : GameObject;
 
@@ -472,7 +472,7 @@ private:
     }
 
     /// The quests the giver takes back or gives, for this player.
-    package(dmangos.world) void prepareQuestMenu(const QuestGiver giver)
+    package void prepareQuestMenu(const QuestGiver giver)
     {
         questMenu = null;
         foreach (id; giver.ends)
@@ -497,7 +497,7 @@ private:
     }
 
     /// Shows the quest menu: one quest opens at once; several are listed.
-    package(dmangos.world) void sendPreparedQuest(const QuestGiver giver)
+    package void sendPreparedQuest(const QuestGiver giver)
     {
         import dmangos.world.objects : HighGuid, highGuidOf;
 
@@ -683,7 +683,7 @@ private:
     }
 
     /// The quest's objectives met; the log shows it complete.
-    package(dmangos.world) void completeQuest(uint id)
+    package void completeQuest(uint id)
     {
         questObjectsStale = true;
         auto q = &statusOf(id);
@@ -773,7 +773,7 @@ private:
      * The player released its spirit: its quests that must be done alive (`QUEST_FLAGS_STAY_ALIVE`) and are not
      * yet complete fail (CMaNGOS `Player::FailQuestsOnDeath`, from `BuildPlayerRepop`).
      */
-    package(dmangos.world) void failQuestsOnDeath()
+    package void failQuestsOnDeath()
     {
         uint[] failing;
         foreach (id, ref q; player.questStatus)
@@ -984,14 +984,14 @@ private:
 
     private PartyQuest pendingQuest;
 
-    package(dmangos.world) void writeQuestOffer(ref ByteWriter w)
+    package void writeQuestOffer(ref ByteWriter w)
     {
         import dmangos.serialization : serialize;
 
         serialize(w, pendingQuest);
     }
 
-    package(dmangos.world) void readQuestOffer(ref ByteReader r)
+    package void readQuestOffer(ref ByteReader r)
     {
         import dmangos.serialization : deserialize;
 
@@ -1114,7 +1114,7 @@ private:
     }
 
     /// Whether the player may share quest `id`: a sharable quest under way.
-    package(dmangos.world) bool canShareQuest(uint id)
+    package bool canShareQuest(uint id)
     {
         const quest = env.worldData.quests.quest(id);
         if (quest is null || !(quest.questFlags & questFlagSharable))
@@ -1223,7 +1223,7 @@ private:
      * The player's talk with `entry` (a gossip menu closed by its option): "speak to" objectives, which name the
      * creature with no spell, count it (CMaNGOS `Player::TalkedToCreature`).
      */
-    package(dmangos.world) void talkedToCreature(uint entry, ulong guid)
+    package void talkedToCreature(uint entry, ulong guid)
     {
         creditCreatureOrGo(cast(int) entry, 0, guid);
     }
@@ -1288,7 +1288,7 @@ private:
      * Credit for a kill, or a spell cast on a creature or game object: `target` (a creature's entry, or minus a game
      * object's) counts for the objectives that ask for it with `spell` (0: killed, or used).
      */
-    package(dmangos.world) void creditCreatureOrGo(int target, uint spell, ulong guid, bool kill = false,
+    package void creditCreatureOrGo(int target, uint spell, ulong guid, bool kill = false,
         QuestStatus[uint]* proposed = null)
     {
         foreach (slot; 0 .. maxQuestLogSize)
@@ -1335,13 +1335,13 @@ private:
     }
 
     /// The quest objects the client has may sparkle otherwise now: set when the quests or their items change.
-    package(dmangos.world) bool questObjectsStale;
+    package bool questObjectsStale;
 
     /**
      * Each tick, if the quests changed: the quest objects (chests and goobers whose quests need them) the client
      * has are sent their sparkle (`GAMEOBJECT_DYN_FLAGS`) again, as it is for this player now.
      */
-    package(dmangos.world) void refreshQuestObjects()
+    package void refreshQuestObjects()
     {
         import dmangos.world.objects.gameobject : GameObject;
 
@@ -1364,7 +1364,7 @@ private:
     }
 
     /// Whether a quest under way still needs `target` (as `creditCreatureOrGo` counts it).
-    package(dmangos.world) bool needsCreatureOrGo(int target)
+    package bool needsCreatureOrGo(int target)
     {
         foreach (id, ref q; player.questStatus)
         {
@@ -1387,7 +1387,7 @@ private:
      * its quests ask for, as their counts; a quest whose items are all there is complete, and one that
      * lost some is not.
      */
-    package(dmangos.world) void questItemsChanged()
+    package void questItemsChanged()
     {
         if (player is null)
             return;

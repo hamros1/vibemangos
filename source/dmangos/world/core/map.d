@@ -490,8 +490,8 @@ final class Map : MotionWorld
      */
     package(dmangos.world) imported!"dmangos.world.core.mapworld".MapWorld world;
 
-    package(dmangos.world) ElevatorPath delegate(ulong guid, const ref UpdateValues fields) elevatorPath;
-    package(dmangos.world) uint delegate() elevatorClock;
+    package ElevatorPath delegate(ulong guid, const ref UpdateValues fields) elevatorPath;
+    package uint delegate() elevatorClock;
     package(dmangos.world) bool[ulong] elevatorHomes; // spawn cells of transports that can travel far from home
 
     /// Number of creatures and game objects (replicas included) on the map.
@@ -1986,7 +1986,7 @@ final class Map : MotionWorld
     }
 
     /// The home cell of a world object that moves when this node releases its region.
-    package(dmangos.world) ulong migrantHome(ulong guid)
+    package ulong migrantHome(ulong guid)
     {
         const slot = slotFor(guid);
         if (slot == uint.max || at(slot).replica)
@@ -2535,7 +2535,7 @@ final class Map : MotionWorld
     }
 
     /// Copies the current player list into caller-owned storage.
-    package(dmangos.world) void snapshotPlayers(ref Inhabitant[] found)
+    package void snapshotPlayers(ref Inhabitant[] found)
     {
         found.length = players.length;
         foreach (i, slot; players)

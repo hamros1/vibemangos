@@ -72,7 +72,7 @@ final class Homebind
      * The group changed: out of any group inside a copy, the player is no longer welcome (`_homebindIfInstance`);
      * in a group bound to this very copy, it is again (`Group::AddMember`).
      */
-    package(dmangos.world) void instanceValidityOnGroupChange()
+    package void instanceValidityOnGroupChange()
     {
         if (me.player is null || !inDungeonCopy() || me.player.hasFlag(PlayerFlags.gm))
             return;
@@ -83,14 +83,14 @@ final class Homebind
     }
 
     /// Arrived on a map that is not a dungeon: welcome (`HandleMoveWorldportAckOpcode`).
-    package(dmangos.world) void instanceValidityOnArrival()
+    package void instanceValidityOnArrival()
     {
         if (!inDungeonCopy())
             instanceValid = true;
     }
 
     /// Each tick (`Player::UpdateHomebindTime`): the countdown started, run, or cancelled.
-    package(dmangos.world) void update(int ms)
+    package void update(int ms)
     {
         if (me.player is null || me.teleporting != Teleport.none)
             return;

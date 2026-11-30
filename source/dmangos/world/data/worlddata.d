@@ -317,12 +317,12 @@ enum areaTriggerTeleportQuery = "SELECT id, IFNULL(name, ''), required_level, re
 /// The columns of `GameTele`.
 enum gameTeleQuery = "SELECT position_x, position_y, position_z, orientation, map, name FROM game_tele ORDER BY id";
 
-package(dmangos.world) enum creatureSpawnQuery = "SELECT guid, id, map, position_x, position_y, position_z, orientation, "
+package enum creatureSpawnQuery = "SELECT guid, id, map, position_x, position_y, position_z, orientation, "
     ~ "spawntimesecsmin, spawndist, MovementType, spawntimesecsmax FROM creature";
-package(dmangos.world) enum gameObjectSpawnQuery = "SELECT guid, id, map, position_x, position_y, position_z, orientation, "
+package enum gameObjectSpawnQuery = "SELECT guid, id, map, position_x, position_y, position_z, orientation, "
     ~ "rotation0, rotation1, rotation2, rotation3, spawntimesecsmin FROM gameobject";
 
-package(dmangos.world) GameObjectSpawn gameObjectSpawnFromRow(const ref Row row)
+package GameObjectSpawn gameObjectSpawnFromRow(const ref Row row)
 {
     GameObjectSpawn spawn;
     spawn.guid = row.get!uint(0);

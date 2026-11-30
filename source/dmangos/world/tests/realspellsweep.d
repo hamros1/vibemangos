@@ -362,9 +362,9 @@ private final class Choices
 // ---------------------------------------------------------------------------------------------------------------
 
 /// The targets an implicit target names, as the sweep sets them up.
-package(dmangos.world) enum Who { nobody, caster, enemy, friend, pet }
+package enum Who { nobody, caster, enemy, friend, pet }
 
-package(dmangos.world) Who whoOf(ImplicitTarget a, ImplicitTarget b, bool hasFriend, bool harmful)
+package Who whoOf(ImplicitTarget a, ImplicitTarget b, bool hasFriend, bool harmful)
 {
     with (ImplicitTarget) switch (a)
     {
@@ -388,7 +388,7 @@ package(dmangos.world) Who whoOf(ImplicitTarget a, ImplicitTarget b, bool hasFri
 }
 
 /// Whether the spell harms: a damaging effect, or an aura only an enemy is given (for `TARGET_UNIT`, anyone).
-package(dmangos.world) bool harms(const ref SpellInfo s)
+package bool harms(const ref SpellInfo s)
 {
     with (AuraType) with (SpellEffect) foreach (i; 0 .. 3)
     {
@@ -417,7 +417,7 @@ private bool isEnemyTarget(ImplicitTarget t)
 }
 
 /// Who effect `i` of `s` is at.
-package(dmangos.world) Who whoOf(const ref SpellInfo s, size_t i, bool hasFriend)
+package Who whoOf(const ref SpellInfo s, size_t i, bool hasFriend)
 {
     return whoOf(s.implicitTargetA[i], s.casting.implicitTargetB[i], hasFriend, harms(s));
 }
@@ -1258,7 +1258,7 @@ private imported!"dmangos.world.character.inventory".Item wornOf(Player player, 
 }
 
 /// Whether `unit` has an aura of dispel type `type`.
-package(dmangos.world) bool hasDispellable(UnitRef unit, int type)
+package bool hasDispellable(UnitRef unit, int type)
 {
     if (auto set = unit.auraSet)
         foreach (aura; set.list)
@@ -1286,7 +1286,7 @@ private void putAura(Character me, UnitRef unit, const(SpellInfo)* spell)
 }
 
 /// Whether `effect` summons a creature.
-package(dmangos.world) bool summonsCreature(SpellEffect effect)
+package bool summonsCreature(SpellEffect effect)
 {
     with (SpellEffect)
         return effect.among(summon, summonWild, summonGuardian, summonPet, summonTotem, summonTotemSlot1,
@@ -1295,7 +1295,7 @@ package(dmangos.world) bool summonsCreature(SpellEffect effect)
 }
 
 /// Whether `effect` summons a game object.
-package(dmangos.world) bool summonsObject(SpellEffect effect)
+package bool summonsObject(SpellEffect effect)
 {
     with (SpellEffect)
         return effect.among(summonObjectWild, transDoor, summonObjectSlot1, summonObjectSlot2, summonObjectSlot3,
@@ -1303,7 +1303,7 @@ package(dmangos.world) bool summonsObject(SpellEffect effect)
 }
 
 /// Whether a game object of `entry` stands near `at`.
-package(dmangos.world) bool objectNear(imported!"dmangos.world.core.map".Map map, Position at, int entry)
+package bool objectNear(imported!"dmangos.world.core.map".Map map, Position at, int entry)
 {
     import dmangos.world.objects.gameobject : GameObject;
 
@@ -1315,7 +1315,7 @@ package(dmangos.world) bool objectNear(imported!"dmangos.world.core.map".Map map
 }
 
 /// Whether a creature of `entry` stands near `at`.
-package(dmangos.world) bool summoned(imported!"dmangos.world.core.map".Map map, Position at, int entry)
+package bool summoned(imported!"dmangos.world.core.map".Map map, Position at, int entry)
 {
     foreach (c; map.creaturesNear(at, 40))
         if (c.values.get!OBJECT_FIELD_ENTRY == entry)

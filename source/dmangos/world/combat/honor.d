@@ -397,13 +397,13 @@ mixin template HonorHandlers()
     }
 
     /// The player's rank, as last worked out by `updateHonor`.
-    package(dmangos.world) @property HonorRank honorRank() const
+    package @property HonorRank honorRank() const
     {
         return honorRank_;
     }
 
     /// Loads the honor rows and the honor columns, at login or arrival.
-    package(dmangos.world) void loadHonor()
+    package void loadHonor()
     {
         const loaded = env.worldDatabase.loadHonor(player.data.guid);
         honorStored = loaded.columns;
@@ -414,7 +414,7 @@ mixin template HonorHandlers()
     }
 
     /// Saves the new honor rows and the honor columns, with the character.
-    package(dmangos.world) void saveHonor()
+    package void saveHonor()
     {
         HonorPointRecord[] added;
         foreach (ref p; honorPoints)
@@ -498,7 +498,7 @@ mixin template HonorHandlers()
      * Honor for a creature killed: a racial leader gives 398, a civilian of the other side (flagged for PvP) costs
      * rank points, whatever its level (Wowpedia "Civilian": an NPC "that would garner a dishonorable kill if killed").
      */
-    package(dmangos.world) void rewardHonorForCreature(Creature victim)
+    package void rewardHonorForCreature(Creature victim)
     {
         import dmangos.world.combat.relations : isEnemy;
 

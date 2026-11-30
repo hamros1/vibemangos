@@ -116,7 +116,7 @@ package(dmangos.world):
      * Posts a letter: into the database, delivered after `delay` seconds; the
      * receiver, if online here and it is delivered now, hears of it.
      */
-    package(dmangos.world) void postMail(MailRecord mail, uint delay)
+    package void postMail(MailRecord mail, uint delay)
     {
         postOffice.postMail(mail, delay);
     }
