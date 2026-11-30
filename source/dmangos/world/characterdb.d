@@ -7,7 +7,7 @@
 module dmangos.world.characterdb;
 
 import dmangos.cluster.protocol : ScriptQuestCredit;
-import dmangos.world.honorweek : HonorWeekEntry;
+import dmangos.world.combat.honorweek : HonorWeekEntry;
 import dmangos.cluster.services : ServiceKind;
 import std.algorithm.comparison : max;
 import std.algorithm.iteration : map;

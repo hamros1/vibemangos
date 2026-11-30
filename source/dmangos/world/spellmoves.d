@@ -6,7 +6,7 @@ module dmangos.world.spellmoves;
 
 import dmangos.world.map : Map;
 import dmangos.world.objects.movement : Position;
-import dmangos.world.unit : UnitRef;
+import dmangos.world.combat.unit : UnitRef;
 
 /**
  * Where a charge from `from` at `victim` ends: before it at its combat reach, on the ground, facing it (CMaNGOS's

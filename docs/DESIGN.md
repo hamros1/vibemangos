@@ -64,7 +64,7 @@ every toggle. Heap objects with per-entity components and virtual calls are not 
 **Problem.** Combat, auras, spells and movement are the same rules for every unit, but they lived in
 two places, the player's session and the creature's AI, joined by interfaces and an adapter.
 
-**Decision.** The rules are functions over units. `dmangos.world.unit` defines `UnitRef`, a value
+**Decision.** The rules are functions over units. `dmangos.world.combat.unit` defines `UnitRef`, a value
 naming a player (its `Character`) or a creature, and its map. `dealDamage` is the one path for damage
 to any unit; where a kind reacts differently (a creature's AI fights back, a player's client is told),
 the code branches on the kind with a `final switch`, which the compiler checks covers every kind.

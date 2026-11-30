@@ -95,10 +95,10 @@ final class CrowdControl
     {
         import std.math : atan2, sqrt;
         import dmangos.world.combat : canReachWithMelee;
-        import dmangos.world.relations : canAttack;
+        import dmangos.world.combat.relations : canAttack;
         import dmangos.world.spellcast : SpellTargets, TargetFlags, SpellCastResult;
         import dmangos.world.spells : ImplicitTarget, SpellEffect, SpellInfo;
-        import dmangos.world.unit : UnitRef;
+        import dmangos.world.combat.unit : UnitRef;
         auto master = me.map.creatureAt(npcCharmer);
         if (master is null || !master.alive)
             return releaseNpcCharm();

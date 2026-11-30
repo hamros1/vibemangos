@@ -5,10 +5,10 @@
  * `dmangos.world.combat`.
  *
  * Players fight creatures this node simulates, which fight back (`dmangos.world.creatures.creatureai`), and
- * each other in duels. Damage goes through `dmangos.world.unit.dealDamage`, the rules every unit
+ * each other in duels. Damage goes through `dmangos.world.combat.unit.dealDamage`, the rules every unit
  * shares; `takeBlow` is the player's side of it.
  */
-module dmangos.world.combathandlers;
+module dmangos.world.combat.combathandlers;
 
 
 /// See the module documentation.
@@ -24,25 +24,25 @@ mixin template CombatHandlers()
     import dmangos.world.defines : Power, UnitFlags;
     import dmangos.world.opcodes;
     import dmangos.world.packets : ClientGuid;
-    import dmangos.world.relations : canAttack, canAttackNow, Relating;
+    import dmangos.world.combat.relations : canAttack, canAttackNow, Relating;
     import dmangos.world.playercreate : NewSkill;
     import dmangos.world.inworld : ArrivalAction;
     import dmangos.world.objects.updatefields;
-    import dmangos.world.unit : Blow, BlowKind, dealDamage, UnitKind, UnitRef;
+    import dmangos.world.combat.unit : Blow, BlowKind, dealDamage, UnitKind, UnitRef;
 
     /// The shared map can contain players from other realms in the same battleground.
-    package typeof(this) playerOnMap(ulong guid)
+    package(dmangos.world) typeof(this) playerOnMap(ulong guid)
     {
         auto other = cast(typeof(this)) map.find(guid);
         return other !is null && other.player !is null && other.map is map ? other : null;
     }
 
     // -----------------------------------------------------------------------
-    // The player as creatures and the rules of units see it (`dmangos.world.unit`)
+    // The player as creatures and the rules of units see it (`dmangos.world.combat.unit`)
     // -----------------------------------------------------------------------
 
     /// How the relations see this player.
-    package Relating relatingNow()
+    package(dmangos.world) Relating relatingNow()
     {
         ref const v = player.values;
         if (crowdControl.npcCharmer)
@@ -58,21 +58,21 @@ mixin template CombatHandlers()
     }
 
     /**
-     * Damage dealt to the player (`dmangos.world.unit.dealDamage`), from a creature, a player or
+     * Damage dealt to the player (`dmangos.world.combat.unit.dealDamage`), from a creature, a player or
      * nothing, by a swing, a spell or an aura's tick. Unless it was a tick, a sitting player stands
      * up. A warrior gets rage from what hit it (a swing's damage before blocks; dodges, parries and
      * misses give none). A critical swing shows a wound. The player is in combat, its auras that
      * damage breaks end, and a creature's swing trains its defense. A duel's opponent never kills: a
      * blow that would leaves 1 health and ends the duel. At no health left it dies.
      */
-    package void takeBlow(UnitRef attacker, uint damage, const Blow blow)
+    package(dmangos.world) void takeBlow(UnitRef attacker, uint damage, const Blow blow)
     {
         if (player is null || player.values.get!UNIT_FIELD_HEALTH == 0 || godModeCheat)
             return;
         const swing = blow.kind == BlowKind.melee;
         if (swing && blow.melee.outcome == MeleeHitOutcome.evade)
             return;
-        // Between players (a pet for its owner): the PvP flags (`dmangos.world.pvp`).
+        // Between players (a pet for its owner): the PvP flags (`dmangos.world.combat.pvp`).
         if (attacker.kind == UnitKind.player)
             pvp.pvpHitBy(attacker.session, attacker.session.pvp.isPvP);
         else if (attacker.kind == UnitKind.creature && attacker.creature.petOwner)
@@ -144,7 +144,7 @@ mixin template CombatHandlers()
     }
 
     /// See `UnitRef.threatAdded`: a creature fights this player; it is in combat while any does.
-    package void addThreatener(ulong creature)
+    package(dmangos.world) void addThreatener(ulong creature)
     {
         threatenedBy[creature] = true;
         enterCombatFor(combatLinger);
@@ -157,7 +157,7 @@ mixin template CombatHandlers()
     }
 
     /// The creatures that have this player in their threat list (whom healing it angers).
-    package ulong[] threateners()
+    package(dmangos.world) ulong[] threateners()
     {
         return threatenedBy.keys;
     }
@@ -166,7 +166,7 @@ private:
     bool[ulong] threatenedBy;      // the creatures that have this player in their threat list
 
     /// In combat (`UNIT_FLAG_IN_COMBAT`) at least for `linger` more.
-    package void enterCombatFor(Duration linger)
+    package(dmangos.world) void enterCombatFor(Duration linger)
     {
         const until = env.now() + linger;
         if (until > combatUntil)
@@ -184,14 +184,14 @@ private:
     {
         playerDied(true);
     }
-    package ulong attacking;       // the creature attacked
+    package(dmangos.world) ulong attacking;       // the creature attacked
     bool meleeAttacking;           // swinging in melee (the client was sent `SMSG_ATTACKSTART`)
     uint[2] attackTimer;           // main hand, off hand: milliseconds until the next swing may go
     SwingError lastSwingError;     // the last swing error told: an error is told once until it changes
     MonoTime combatUntil;          // in combat (`UNIT_FLAG_IN_COMBAT`) until then
 
     /// How long a player stays in combat after its last swing.
-    package enum combatLinger = 5.seconds;
+    package(dmangos.world) enum combatLinger = 5.seconds;
 
     /// The client starts attacking its target.
     @Handles(Opcode.CMSG_ATTACKSWING, WorldState.inWorld)
@@ -306,7 +306,7 @@ private:
     }
 
     /// Attacks a player (a duel's opponent) in melee.
-    package void attackPlayer(typeof(this) other)
+    package(dmangos.world) void attackPlayer(typeof(this) other)
     {
         if (!player.alive || mounting.mounted)
             return;
@@ -320,7 +320,7 @@ private:
 
     /// It parried a swing: its own next one comes sooner (`combat.parryHasted`): the off hand's if that one is
     /// the nearer, else the main hand's.
-    package void parried()
+    package(dmangos.world) void parried()
     {
         import dmangos.world.combat : parryHasted;
 
@@ -336,7 +336,7 @@ private:
      * when normal melee attacks were parried, dodged, and blocked"): three quarters of an average hit's, as
      * WarriorSim has it for a dodge (no Blizzard number found).
      */
-    package uint swingRage(const MeleeDamage d, AttackType type)
+    package(dmangos.world) uint swingRage(const MeleeDamage d, AttackType type)
     {
         if (d.outcome == MeleeHitOutcome.dodge || d.outcome == MeleeHitOutcome.parry)
         {
@@ -387,7 +387,7 @@ private:
      * Stops attacking. Unless the client asked, it is told to stop swinging
      * (`SMSG_CANCEL_COMBAT`); `targetSwitch` is set when another target follows at once.
      */
-    package void stopAttack(bool clientInitiated, bool targetSwitch = false)
+    package(dmangos.world) void stopAttack(bool clientInitiated, bool targetSwitch = false)
     {
         if (player is null)
             return;
@@ -430,7 +430,7 @@ private:
     }
 
     /// Whether the player is in combat.
-    package @property bool inCombat() const
+    package(dmangos.world) @property bool inCombat() const
     {
         return player !is null && (player.values.get!UNIT_FIELD_FLAGS & UnitFlags.inCombat) != 0;
     }
@@ -586,7 +586,7 @@ private:
      * One swing at `victim`, shown to everyone who sees
      * the player; then its damage, the rage it earns, and the victim's death if it kills.
      */
-    package void swing(Creature victim, AttackType type)
+    package(dmangos.world) void swing(Creature victim, AttackType type)
     {
         // A spell for the next swing (Heroic Strike) is cast instead of it.
         if (type == AttackType.mainHand && swingSpell(victim.guid))
@@ -636,7 +636,7 @@ private:
      * amount as a percent, else the weapon's normal chance (its speed in seconds times 1.8, 1.6 off hand).
      * Each spell picks its own targets: a buff lands on the player, a poison on the victim.
      */
-    package void castItemCombatSpells(Creature victim, AttackType type)
+    package(dmangos.world) void castItemCombatSpells(Creature victim, AttackType type)
     {
         import std.random : uniform01;
         import dmangos.world.defines : equipmentSlotEnd, equipmentSlotMainhand, equipmentSlotOffhand,
@@ -876,7 +876,7 @@ unittest
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
-    import dmangos.world.unit : Blow, dealDamage;
+    import dmangos.world.combat.unit : Blow, dealDamage;
     import dmangos.world.objects.updatefields : UNIT_FIELD_HEALTH;
 
     auto db = newDatabase();

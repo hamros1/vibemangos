@@ -8,7 +8,7 @@
  * with 1 health and loses (and begs); one who stays more than 50 yards from the flag for 10 seconds
  * flees and loses; declining, logging out or teleporting ends it. Everyone around hears who won.
  */
-module dmangos.world.duelhandlers;
+module dmangos.world.combat.duelhandlers;
 
 /// How a duel ended.
 enum DuelEnd : ubyte
@@ -57,13 +57,13 @@ final class Dueling
 
     import dmangos.bytes : ByteReader;
     import dmangos.log : info;
-    import dmangos.world.duelhandlers;
+    import dmangos.world.combat.duelhandlers;
     import dmangos.world.objects.gameobject : GameObject, GameObjectSpawn;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.opcodes;
     import dmangos.world.objects.updatefields;
 
-package:
+package(dmangos.world):
     DuelState duel; // this player's side of its duel, while one is asked or on
 
     /// The other duelist's session, while a duel is asked or on.
@@ -76,7 +76,7 @@ package:
     }
 
     /// Whether this player is in a duel that has begun with `guid`.
-    package bool duelingWith(ulong guid)
+    package(dmangos.world) bool duelingWith(ulong guid)
     {
         return duel !is null && duel.startTime != 0 && duel.opponent == guid;
     }
@@ -85,7 +85,7 @@ package:
      * The Duel spell's effect: a flag midway between the two, the request to both, and each one's side
      * of the duel.
      */
-    package void startDuel(ulong target)
+    package(dmangos.world) void startDuel(ulong target)
     {
         auto other = players.onlinePlayer(target);
         if (other is null || other is me || other.player is null || other.map !is me.map)
@@ -210,7 +210,7 @@ package:
      * The opponent's blow would have killed this player in the duel: it keeps 1 health, both stop
      * fighting, it begs and loses.
      */
-    package void duelLost()
+    package(dmangos.world) void duelLost()
     {
         auto other = opponent();
         me.player.values.set!UNIT_FIELD_HEALTH(1u);
@@ -226,7 +226,7 @@ package:
      * players around who won, the flag goes, the debuffs each put on the other in it go, and the
      * duel fields are cleared.
      */
-    package void end(DuelEnd how)
+    package(dmangos.world) void end(DuelEnd how)
     {
         if (duel is null)
             return;

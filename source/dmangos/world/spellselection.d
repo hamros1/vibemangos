@@ -12,7 +12,7 @@ import dmangos.world.spellcast : radius, range, SpellTargets, TargetFlags;
 import dmangos.world.spelldamage : namedCreatureShape;
 import dmangos.world.spellids : ImplicitTarget, SpellEffect;
 import dmangos.world.spells : SpellInfo;
-import dmangos.world.unit : UnitRef;
+import dmangos.world.combat.unit : UnitRef;
 import dmangos.world.data.worlddata : SpellScriptObject, SpellTarget, WorldData;
 
 /// Intimidating Shout's selected enemy cowers; only the surrounding enemies flee.

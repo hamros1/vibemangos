@@ -91,7 +91,7 @@ immutable uint[2][4] markSpells = [[0, 0], [24955, 24954], [24951, 24950], [2495
 uint bonusHonor(uint units, const ref BattlegroundTemplate t, uint level) pure nothrow @nogc @safe
 {
     import std.math : round;
-    import dmangos.world.honor : rankOneHonorAt;
+    import dmangos.world.combat.honor : rankOneHonorAt;
 
     const top = t.minLevel + 10 * (bracketOf(t, level) + 1) - 1;
     return units * cast(uint) round(rankOneHonorAt(top < t.maxLevel ? top : t.maxLevel));
@@ -697,7 +697,7 @@ final class Battleground
     private void collectFinalRewards(ubyte winner, scope void delegate() finalObjectiveReward)
     {
         import dmangos.world.instances.bgqueue : bracketOf;
-        import dmangos.world.honor : honorDay, honorToday;
+        import dmangos.world.combat.honor : honorDay, honorToday;
 
         uint level;
         const day = honorDay(honorToday());
@@ -1012,7 +1012,7 @@ final class Battleground
     private imported!"dmangos.world.data.database".BattlegroundEventReward* eventRewardFor(ulong guid, const ref Member m)
     {
         import dmangos.world.data.database : BattlegroundEventReward;
-        import dmangos.world.honor : honorDay, honorToday;
+        import dmangos.world.combat.honor : honorDay, honorToday;
 
         if (collectingFinalRewards || !context.battlegrounds.durable || checkpointRetired || endingPending)
             return null;
@@ -2747,7 +2747,7 @@ mixin template BattlegroundHandlers()
     /// Bonus honor on the scoreboard: `honor` gained from no kill; whether it counted.
     package(dmangos.world) bool battlegroundBonusHonorHere(uint honor)
     {
-        import dmangos.world.honor : HonorType;
+        import dmangos.world.combat.honor : HonorType;
 
         if (honor == 0)
             return false;

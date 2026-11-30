@@ -84,7 +84,7 @@ mixin template EffectHandlers()
     import dmangos.world.effecthandlers : baseChargeSpeed;
     import dmangos.world.creatures.creature : Creature;
     import dmangos.world.defines : Power, UnitFlags;
-    import dmangos.world.relations : canAttack;
+    import dmangos.world.combat.relations : canAttack;
     import dmangos.world.spellmods : SpellModOp;
     import dmangos.world.objects.gameobject : GameObject;
     import dmangos.world.objects.movement : Position;
@@ -93,7 +93,7 @@ mixin template EffectHandlers()
     import dmangos.protocol.spell : executeLog, healLog, energizeLog;
     import dmangos.world.spellids;
     import dmangos.world.spells : SpellInfo;
-    import dmangos.world.unit : UnitKind, UnitRef;
+    import dmangos.world.combat.unit : UnitKind, UnitRef;
     import dmangos.world.objects.updatefields;
 
     /// The combat log's line of effect `i` of `spell` on its target (`dmangos.world.spelldamage.logExecute`).
@@ -180,7 +180,7 @@ mixin template EffectHandlers()
      */
     package void interruptCastsAtMe(bool inFlight)
     {
-        import dmangos.world.relations : canAttack;
+        import dmangos.world.combat.relations : canAttack;
         import dmangos.world.spellcast : SpellCastResult;
 
         enum float reach = 100;
@@ -409,12 +409,12 @@ mixin template EffectHandlers()
      * used (CMaNGOS's `HandleProcTriggerDamageAuraProc`).
      */
     package void blockDamageProcs(UnitRef attacker,
-        scope imported!"dmangos.world.unit".SwingRetaliationReply reply = null)
+        scope imported!"dmangos.world.combat.unit".SwingRetaliationReply reply = null)
     {
         import std.random : uniform01;
         import dmangos.world.aurahandlers : ProcFlag;
         import dmangos.protocol.spell : nonMeleeDamageLog;
-        import dmangos.world.unit : Blow, dealDamage;
+        import dmangos.world.combat.unit : Blow, dealDamage;
 
         import dmangos.world.classspells : ofFamily, SpellFamily;
 
@@ -465,7 +465,7 @@ mixin template EffectHandlers()
     package uint splitDamage(uint school, ref uint damage)
     {
         import dmangos.protocol.spell : nonMeleeDamageLog;
-        import dmangos.world.unit : Blow, dealDamage;
+        import dmangos.world.combat.unit : Blow, dealDamage;
 
         uint split;
         foreach (aura; player.auras.list.dup)
@@ -1373,7 +1373,7 @@ unittest
     import std.random : Random;
     import dmangos.world.auras : AuraType;
     import dmangos.world.testdata : creatureInnkeeper;
-    import dmangos.world.unit : Blow, dealDamage;
+    import dmangos.world.combat.unit : Blow, dealDamage;
     import dmangos.world.objects.updatefields;
 
     size_t demons, none;

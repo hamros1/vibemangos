@@ -69,7 +69,7 @@ mixin template ValleyAir()
     import dmangos.world.instances.alteracassaults : ValleyChoice, ValleyOrder;
     import dmangos.world.creatures.creature : TempSpawnType;
     import dmangos.world.instances.alterac : factions, generals;
-    import dmangos.world.relations : canAttack, ReputationRank;
+    import dmangos.world.combat.relations : canAttack, ReputationRank;
     import dmangos.script.api : Location;
 
     enum FlightState : ubyte { captive, escaping, ready, departed }

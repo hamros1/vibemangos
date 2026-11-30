@@ -38,7 +38,7 @@ mixin template SpellHandlers()
     import dmangos.world.inworld : ArrivalAction;
     import dmangos.world.inventory : Item;
     import dmangos.world.creatures.creature : Creature;
-    import dmangos.world.unit : UnitKind, UnitRef;
+    import dmangos.world.combat.unit : UnitKind, UnitRef;
     import dmangos.world.objects.gameobject : GameObject;
     import dmangos.world.social.group : Group;
     import dmangos.world.loot : LootItem;
@@ -46,7 +46,7 @@ mixin template SpellHandlers()
     import dmangos.world.objects.movement : MovementFlags, Position;
     import dmangos.world.opcodes;
     import dmangos.world.player : DeathState;
-    import dmangos.world.relations : canAttack, isEnemy, isFriend;
+    import dmangos.world.combat.relations : canAttack, isEnemy, isFriend;
     import dmangos.world.cluster.replication : Replica;
     import dmangos.world.spellcast;
     import dmangos.protocol.spell;
@@ -3818,7 +3818,7 @@ private:
             return;
         map.sendToWatchers(this, killLog, true);
         {
-            import dmangos.world.unit : Blow, dealDamage;
+            import dmangos.world.combat.unit : Blow, dealDamage;
 
             dealDamage(unit, other.unit, other.player.values.get!UNIT_FIELD_HEALTH, Blow.spell());
         }
@@ -4120,7 +4120,7 @@ private:
                 ? player.stats.rangedAttackPower : player.stats.attackPower);
         if (threat <= 0)
             return;
-        import dmangos.world.relations : canAttack;
+        import dmangos.world.combat.relations : canAttack;
 
         const school = spell.casting.school < 7 ? spell.casting.school : 0;
         const factor = player.damageMods.threat[school] * threatFactor(spell);
@@ -4822,7 +4822,7 @@ private:
             spellAttacked(victim.creature, total, false, school);
             break;
         case UnitKind.player:
-            import dmangos.world.unit : Blow, dealDamage;
+            import dmangos.world.combat.unit : Blow, dealDamage;
 
             if (victim.alive)
                 dealDamage(unit, victim, total, Blow.spell(school, crit));
@@ -4902,11 +4902,11 @@ private:
     }
 
     /// A creature hit (or missed) by this player's spell, or its aura's tick: it fights back, takes the
-    /// damage, and may die (`dmangos.world.unit.dealDamage`). The threat is less or more by `spell`'s modifiers
+    /// damage, and may die (`dmangos.world.combat.unit.dealDamage`). The threat is less or more by `spell`'s modifiers
     /// (`SPELLMOD_THREAT`: Shadow Affinity).
     void spellAttacked(Creature victim, uint damage, bool tick = false, uint school = 0, const(SpellInfo)* spell = null)
     {
-        import dmangos.world.unit : Blow, dealDamage;
+        import dmangos.world.combat.unit : Blow, dealDamage;
 
         if (!victim.alive)
             return;
@@ -5053,7 +5053,7 @@ unittest
     import dmangos.world.opcodes : Opcode;
     import dmangos.world.player : Player;
     import dmangos.world.playercreate : NewSpell;
-    import dmangos.world.pvp : pvpFlagMs;
+    import dmangos.world.combat.pvp : pvpFlagMs;
     import dmangos.world.cluster.replication : encodePlayerState;
     import dmangos.world.spellcast;
     import dmangos.protocol.spell;
@@ -5219,7 +5219,7 @@ unittest
     import dmangos.world.opcodes : Opcode;
     import dmangos.world.player : Player;
     import dmangos.world.playercreate : NewSpell;
-    import dmangos.world.pvp : pvpFlagMs;
+    import dmangos.world.combat.pvp : pvpFlagMs;
     import dmangos.world.cluster.replication : encodePlayerState;
     import dmangos.world.spellcast;
     import dmangos.protocol.spell;
@@ -5954,8 +5954,8 @@ unittest
     import dmangos.world.opcodes : Opcode;
     import dmangos.world.player : Player;
     import dmangos.world.playercreate : NewSpell;
-    import dmangos.world.pvp : pvpFlagMs;
-    import dmangos.world.relations : PlayerFlagsPvP;
+    import dmangos.world.combat.pvp : pvpFlagMs;
+    import dmangos.world.combat.relations : PlayerFlagsPvP;
     import dmangos.world.cluster.replication : encodePlayerState;
     import dmangos.world.spellcast;
     import dmangos.protocol.spell;
@@ -7072,7 +7072,7 @@ unittest
     import dmangos.world.player : Player;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
-    import dmangos.world.unit : Blow;
+    import dmangos.world.combat.unit : Blow;
     import dmangos.world.objects.updatefields;
 
     auto db = newDatabase();
@@ -7532,7 +7532,7 @@ unittest
     import dmangos.world.spellmods : SpellModOp;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
-    import dmangos.world.unit : Blow, UnitRef;
+    import dmangos.world.combat.unit : Blow, UnitRef;
     import dmangos.world.objects.updatefields;
 
     auto db = newDatabase();

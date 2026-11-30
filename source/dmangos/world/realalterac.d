@@ -136,7 +136,7 @@ private class Valley
 unittest
 {
     if (!haveRealData()) return;
-    import dmangos.world.unit : Blow, dealDamage;
+    import dmangos.world.combat.unit : Blow, dealDamage;
     import dmangos.world.objects.updatefields : UNIT_FIELD_HEALTH;
 
     auto valley = new Valley(ownerAlliance);
@@ -262,7 +262,7 @@ unittest
                 foreach (hostile; v.map.creaturesNear(npc.position, 60))
                     if (hostile.ai.currentVictim == npc.guid && hostile !is npc)
                     {
-                        import dmangos.world.unit : Blow, dealDamage;
+                        import dmangos.world.combat.unit : Blow, dealDamage;
                         import dmangos.world.objects.updatefields : UNIT_FIELD_HEALTH;
                         dealDamage(v.me.unit, v.map.unitOf(hostile), hostile.values.get!UNIT_FIELD_HEALTH + 1, Blow.spell());
                     }

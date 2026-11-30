@@ -20,10 +20,10 @@ import dmangos.world.map : Map;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.objects : UpdateValues;
 import dmangos.world.opcodes : Opcode;
-import dmangos.world.relations : Relating;
+import dmangos.world.combat.relations : Relating;
 import dmangos.world.spellids : DamageClass;
 import dmangos.world.spells : SpellInfo;
-import dmangos.world.unit : UnitKind, UnitRef;
+import dmangos.world.combat.unit : UnitKind, UnitRef;
 
 /// See the module documentation.
 struct Caster
@@ -154,7 +154,7 @@ struct Caster
     /// Whether it may attack `other` (a spell at it is hostile, rolls to hit, is a debuff).
     bool hostileTo(UnitRef other)
     {
-        import dmangos.world.relations : canAttack;
+        import dmangos.world.combat.relations : canAttack;
 
         return other && other.combatGuid != guid && canAttack(relating, other.relating, context.clientData);
     }

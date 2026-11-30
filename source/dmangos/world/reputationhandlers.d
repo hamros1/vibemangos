@@ -38,7 +38,7 @@ final class Reputations
     import dmangos.world.experience : isGray;
     import dmangos.world.opcodes;
     import dmangos.world.quests : Quest, questReputations, QuestState;
-    import dmangos.world.relations : ReputationRank;
+    import dmangos.world.combat.relations : ReputationRank;
     import dmangos.world.reputation;
     import dmangos.world.objects.updatefields;
 
@@ -224,7 +224,7 @@ final class Reputations
      */
     package float buyPriceDiscount(uint factionTemplate)
     {
-        import dmangos.world.relations : isFriend, Relating;
+        import dmangos.world.combat.relations : isFriend, Relating;
 
         float discount = reputationPriceDiscount(factionTemplate);
         if (me.honorRank.visualRank >= 3)
@@ -354,7 +354,7 @@ unittest
     import dmangos.world.opcodes;
     import dmangos.world.player : Player;
     import dmangos.world.quests : Quest;
-    import dmangos.world.relations : ReputationRank;
+    import dmangos.world.combat.relations : ReputationRank;
     import dmangos.world.reputation : FactionFlag;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
@@ -469,7 +469,7 @@ unittest
 {
     import dmangos.bytes : ByteReader;
     import dmangos.world.auras : AuraType, makeAura;
-    import dmangos.world.relations : ReputationRank;
+    import dmangos.world.combat.relations : ReputationRank;
     import dmangos.world.spellhandlers : testSpell;
     import dmangos.world.testclient;
 

@@ -627,7 +627,7 @@ A pet is a creature with an owner (`Creature.petOwner`) and a `PetState` (`Creat
   runs `petUpdate` instead of the threat-list fight. It has a victim but no threat list and never
   evades; it follows its owner, holds where it was told to stay, attacks on command, assists its
   owner unless passive, and autocasts. It reuses the creature's chase and swing.
-* A pet fights through `dmangos.world.unit` like any unit: a creature's swing at a pet and a pet's at
+* A pet fights through `dmangos.world.combat.unit` like any unit: a creature's swing at a pet and a pet's at
   a creature are `dealDamage`. A blow from a pet taps its victim for the owner, its kill is the
   owner's (`killedCreature`), and a dead pet is its owner's (`ownPetDied`).
 * `pethandlers.d` is the owner's side, mixed into the session: the spell effects (tame, summon,

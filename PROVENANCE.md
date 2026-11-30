@@ -832,7 +832,7 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
 * Not from an emulator: `instanceResets`, `resetIntervalDays` (Classic Era's MapDifficulty.db2, `tools/fetch-instance-resets.py`; docs/FORMULAS.md)
 * Not from an emulator: `procOptions`, `ProcOptions` (Classic Era's SpellAuraOptions.db2, `tools/fetch-procs.py`; docs/FORMULAS.md, "Procs")
 
-## world/combat.d
+## world/combat/package.d
 
 * Projects: CMaNGOS
 * Files: `Unit.cpp`
@@ -854,7 +854,7 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
 * Functions: `Unit::SetFleeing`, `Unit::SetConfused`, `Unit::SetStunned`, `Player::UpdateClientControl`, `Spell::CheckCasterAuras`, `Aura::HandleModFear`, `Aura::HandleModConfuse`
 * Constants: `SMSG_CLIENT_CONTROL_UPDATE`, `UNIT_FLAG_FLEEING`, `UNIT_FLAG_CONFUSED`, `UNIT_FLAG_SILENCED`, `UNIT_FLAG_PACIFIED`, `UNIT_FLAG_DISARMED`, `SPELL_FAILED_STUNNED`, `SPELL_FAILED_SILENCED`, `SPELL_FAILED_PACIFIED`, `SPELL_FAILED_FLEEING`, `SPELL_FAILED_CONFUSED`, `SPELL_PREVENTION_TYPE_SILENCE`, `SPELL_PREVENTION_TYPE_PACIFY`
 
-## world/combathandlers.d
+## world/combat/combathandlers.d
 
 * Projects: CMaNGOS
 * Files: `CombatHandler.cpp`
@@ -986,7 +986,7 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
 * Not from an emulator: diminishing returns in PvP from Blizzard's patch notes 1.4.0 to 1.11.0 (docs/FORMULAS.md,
   "Diminishing returns").
 
-## world/duelhandlers.d
+## world/combat/duelhandlers.d
 
 * Projects: CMaNGOS
 * Files: `DuelHandler.cpp`
@@ -1195,7 +1195,7 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
 * Functions: `Guild::AddMember`, `Guild::BroadcastPacket`, `Guild::Create`, `Guild::DelMember`, `Guild::Disband`, `Guild::Roster`, `Guild::LogGuildEvent` (its callers in `GuildHandler.cpp`)
 * Constants: `CHARTER_DISPLAY_ID`, `CHAT_MSG_GUILD`, `CHAT_MSG_OFFICER`, `CMSG_GUILD_CREATE`, `CONFIG_UINT32_MIN_PETITION_SIGNS`, `ERR_GUILD_RANK_IN_USE`, `ERR_PLAYER_NO_MORE_IN_GUILD`, `GUILD_CHARTER`, `GUILD_CHARTER_COST`, `MSG_TABARDVENDOR_ACTIVATE`
 
-## world/honor.d
+## world/combat/honor.d
 
 * Projects: ArcEmu, CMaNGOS, MaNGOS
 * Files: `HonorHandler.cpp`
@@ -1203,7 +1203,7 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
 * Functions: `HonorCP::isKill`, `Player::AddHonorCP`, `Player::CalculateTotalKills`, `Player::GetRankPoints`, `Player::RewardHonor`, `Player::UpdateHonor`, `Unit::Kill`, `World::GetDateLastMaintenanceDay`, `WorldSession::HandleInspectHonorStatsOpcode`
 * Constants: `SMSG_PVP_CREDIT`, `TYPE_OF_HONOR`
 
-## world/honorweek.d
+## world/combat/honorweek.d
 
 * Projects: CMaNGOS, MaNGOS
 * Functions: `ObjectMgr::CalculateRpDecay`, `ObjectMgr::CalculateRpEarning`, `ObjectMgr::FlushRankPoints`, `ObjectMgr::GenerateScores`, `World::ServerMaintenanceStart`
@@ -1416,7 +1416,7 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
 * Not from an emulator: `skinningSkillFor`, `fishingSkillUpChance` (docs/FORMULAS.md)
 * Constants: `ITEM_DYNFLAG_UNLOCKED`, `LOOT_DISENCHANTING`, `SPELL_FAILED_ALREADY_OPEN`, `SPELL_FAILED_CANT_BE_DISENCHANTED`, `SPELL_FAILED_ITEM_GONE`, `SPELL_FAILED_REQUIRES_SPELL_FOCUS`, `SPELL_FAILED_TOTEMS`, `SPELL_FAILED_TRY_AGAIN`
 
-## world/pvp.d
+## world/combat/pvp.d
 
 * Projects: CMaNGOS
 * Functions: `Player::UpdateArea`, `Player::UpdatePvP`, `Player::UpdatePvPContested`, `Player::UpdatePvPFlagTimer`, `Player::UpdateZone`, `Unit::ClearInCombat`, `Unit::SetInCombatWith`, `Unit::SetInCombatWithAggressor`, `Unit::SetInCombatWithAssisted`, `Unit::SetPvP`, `WorldSession::HandleTogglePvP`
@@ -1502,7 +1502,7 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
   cast: the client starts its own; `SMSG_COOLDOWN_EVENT` for `SPELL_ATTR_COOLDOWN_ON_EVENT`), `Spell::FillTargetMap`
   (which unit each implicit target names)
 
-## world/relations.d
+## world/combat/relations.d
 
 * Projects: CMaNGOS
 * Files: `Relations.cpp`
@@ -1696,7 +1696,7 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
 * Functions: `Item::CanBeTraded`, `Player::TradeCancel`, `TradeData::SetAccepted`, `TradeData::SetSpell`, `TradeData::SetItem`, `WorldSession::HandleAcceptTradeOpcode`, `WorldSession::SendUpdateTrade`, `Spell::CheckCast` (the trade slot), `SpellCastTargets::setTradeItemTarget`
 * Constants: `ITEM_FIELD_GIFTCREATOR`, `TRADE_DISTANCE`, `TRADE_SLOT_COUNT`, `TRADE_SLOT_TRADED_COUNT`, `TRADE_SLOT_NONTRADED`, `TARGET_FLAG_TRADE_ITEM`, `SPELL_FAILED_NOT_TRADING`, `SPELL_FAILED_ITEM_NOT_READY`, `SPELL_FAILED_DONT_REPORT`, `TRIGGERED_FORCE_COSTS`
 
-## world/unit.d
+## world/combat/unit.d
 
 * Projects: CMaNGOS
 * Functions: `Unit::DealDamage`

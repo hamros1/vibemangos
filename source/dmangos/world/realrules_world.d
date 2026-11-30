@@ -135,7 +135,7 @@ unittest
     if (!haveRealData())
         return;
     import dmangos.world.combat : MeleeDamage, MeleeHitOutcome;
-    import dmangos.world.unit : Blow, dealDamage;
+    import dmangos.world.combat.unit : Blow, dealDamage;
 
     enum uint surena = 881, frostArmor = 12_544, chill = 6136;
     auto w = RealWorld.make();

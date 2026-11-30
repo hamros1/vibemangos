@@ -1084,7 +1084,7 @@ unittest
     // Each stop's creatures, killed by the hero: the disciple goes on when they are dead.
     void kill(uint entry)
     {
-        import dmangos.world.unit : Blow, dealDamage;
+        import dmangos.world.combat.unit : Blow, dealDamage;
 
         foreach (c; map.creaturesNear(guide.position, 1000))
             if (c.spawn.entry == entry && c.alive)

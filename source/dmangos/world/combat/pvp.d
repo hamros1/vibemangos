@@ -15,9 +15,9 @@
  *   $(LI Arriving by teleport or by flight in an enforced area, the player is an Honorless Target
  *        (spell 2479) for a while: a kill of it gives no honor.)
  * )
- * Who may then attack whom is `dmangos.world.relations.canAttack`.
+ * Who may then attack whom is `dmangos.world.combat.relations.canAttack`.
  */
-module dmangos.world.pvp;
+module dmangos.world.combat.pvp;
 
 import dmangos.protocol.combat : ClientTogglePvP;
 
@@ -115,8 +115,8 @@ final class PvP
     import dmangos.world.defines : UnitFlags;
     import dmangos.world.social.group : GroupUpdate;
     import dmangos.world.objects.updatefields;
-    import dmangos.world.relations : PlayerFlagsPvP;
-    import dmangos.world.pvp;
+    import dmangos.world.combat.relations : PlayerFlagsPvP;
+    import dmangos.world.combat.pvp;
 
     private
     {
@@ -139,13 +139,13 @@ final class PvP
     }
 
     /// Whether the player has the PvP flag.
-    package @property bool isPvP() const
+    package(dmangos.world) @property bool isPvP() const
     {
         return (me.player.values.get!UNIT_FIELD_FLAGS & UnitFlags.pvp) != 0;
     }
 
     /// Whether the player has the contested flag.
-    package @property bool isPvPContested() const
+    package(dmangos.world) @property bool isPvPContested() const
     {
         return hasPlayerFlag(PlayerFlagsPvP.contested);
     }
@@ -156,7 +156,7 @@ final class PvP
         return hasPlayerFlag(PlayerFlagsPvP.freeForAll);
     }
 
-    package bool hasPlayerFlag(uint flag) const
+    package(dmangos.world) bool hasPlayerFlag(uint flag) const
     {
         return (me.player.values.get!PLAYER_FLAGS & flag) != 0;
     }
@@ -241,7 +241,7 @@ final class PvP
     }
 
     /// The flags' timers, every tick: they run only while nothing keeps the flag.
-    package void update(int diff)
+    package(dmangos.world) void update(int diff)
     {
         const kept = pvpInCombat || pvpEnforcedArea || hasPlayerFlag(PlayerFlagsPvP.desired);
         if (!kept && pvpTimer > 0 && me.currentBattleground() is null)
@@ -256,7 +256,7 @@ final class PvP
     }
 
     /// Out of combat, out of PvP combat.
-    package void pvpLeftCombat()
+    package(dmangos.world) void pvpLeftCombat()
     {
         pvpInCombat = false;
     }
@@ -289,7 +289,7 @@ final class PvP
      * The zone changed: an enforced area flags the player. Arriving there by teleport or
      * flight, it is an Honorless Target.
      */
-    package void pvpZoneChanged(uint zone)
+    package(dmangos.world) void pvpZoneChanged(uint zone)
     {
         const entry = env.clientData.areas.lookup(zone);
         if (entry is null)
@@ -315,7 +315,7 @@ final class PvP
     }
 
     /// The area changed: the free-for-all arenas.
-    package void pvpAreaChanged(uint area)
+    package(dmangos.world) void pvpAreaChanged(uint area)
     {
         const entry = env.clientData.areas.lookup(area);
         const arena = entry !is null && (entry.flags & areaFlagArena) && !me.player.gmTagOn;
@@ -326,7 +326,7 @@ final class PvP
     }
 
     /// A teleport or a flight ended: the next zone check decides whether the player is honorless.
-    package void pvpArrived()
+    package(dmangos.world) void pvpArrived()
     {
         pvpArrivedFar = true;
     }
@@ -335,7 +335,7 @@ final class PvP
      * This player was hit by `attacker`: a hit between players (not duellists) flags the attacker if
      * the victim is flagged, and the victim if the attacker is; the attacker becomes contested.
      */
-    package void pvpHitBy(Character attacker, bool attackerFlagged)
+    package(dmangos.world) void pvpHitBy(Character attacker, bool attackerFlagged)
     {
         if (attacker is null || attacker is me || me.dueling.duelingWith(attacker.player.guid))
             return;
@@ -344,7 +344,7 @@ final class PvP
             attacker.pvp.attackedFlaggedPlayer();
     }
 
-    package void flagFromPvPHit(bool attackerFlagged)
+    package(dmangos.world) void flagFromPvPHit(bool attackerFlagged)
     {
         if (attackerFlagged)
         {
@@ -353,7 +353,7 @@ final class PvP
         }
     }
 
-    package void attackedFlaggedPlayer()
+    package(dmangos.world) void attackedFlaggedPlayer()
     {
         // Fighting a flagged player ends Stealth, Divine Shield and the like (`PVP_ACTIVE_CANCELS`).
         import dmangos.world.auras : AuraInterrupt;
@@ -367,18 +367,18 @@ final class PvP
 
     /// Healing a flagged player flags the helper, in combat or not ("If you cast a healing spell or resurrect a
     /// flagged player, your flag will go up", WoWWiki "PvP flag", 2006-10; docs/FORMULAS.md "The PvP flag").
-    package void pvpAssisted(Character other)
+    package(dmangos.world) void pvpAssisted(Character other)
     {
         if (other !is null && other !is me)
             pvpAssisted(other.pvp.isPvP, other.pvp.isPvPContested, other.pvp.pvpInCombat);
     }
 
-    package @property bool inPvPCombat() const
+    package(dmangos.world) @property bool inPvPCombat() const
     {
         return pvpInCombat;
     }
 
-    package void pvpAssisted(bool flagged, bool contested, bool fighting)
+    package(dmangos.world) void pvpAssisted(bool flagged, bool contested, bool fighting)
     {
         if (!flagged)
             return;

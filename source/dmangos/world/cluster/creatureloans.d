@@ -9,7 +9,7 @@ import core.time : MonoTime, seconds;
 import dmangos.cluster.regions : Region, RegionState;
 import dmangos.world.creatures.creature : Creature, CreatureSpawn;
 import dmangos.world.cluster.migration : Migrant, encodeBundle;
-import dmangos.world.unit : UnitRef;
+import dmangos.world.combat.unit : UnitRef;
 import dmangos.cluster.protocol : AreaDamage, CreatureLoan, CreatureSwing, GameObjectSpell, GmRemote, GroupCommand, GroupLootRoll,
     KillShare, LootCoinShare, PartyHeal, PeriodicResult, QuestLootCheck, ScriptSignal, SwingRetaliation;
 import dmangos.world.map : Map, MapObject;
@@ -53,7 +53,7 @@ final class CreatureLoans
         import dmangos.world.grid : cellKeyAt;
         import dmangos.world.defines : UnitFlags;
         import dmangos.world.objects : counterOf;
-        import dmangos.world.relations : reactionTo, Relating, ReputationRank;
+        import dmangos.world.combat.relations : reactionTo, Relating, ReputationRank;
         import dmangos.world.objects.updatefields;
 
         foreach (replica; map_.creatureReplicasNear(caller.position, radius))

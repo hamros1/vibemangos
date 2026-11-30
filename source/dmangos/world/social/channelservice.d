@@ -27,7 +27,7 @@ import dmangos.world.opcodes : Language, Opcode;
 ChannelCommand channelCommand(const OnlinePlayer who, ChannelOp op, string channel, string arg = null,
     Language language = Language.LANG_UNIVERSAL)
 {
-    import dmangos.world.honor : rankInfo;
+    import dmangos.world.combat.honor : rankInfo;
     import dmangos.world.objects.updatefields : PLAYER_BYTES_3;
 
     const p = who.character;

@@ -37,7 +37,7 @@ import dmangos.world.stats;
 import dmangos.world.auras : AuraSet, AuraType;
 import dmangos.world.quests : QuestData, QuestStatus;
 import dmangos.world.reputation : Reputation;
-import dmangos.world.relations : ReputationRank;
+import dmangos.world.combat.relations : ReputationRank;
 import dmangos.world.combat : AttackType, DamageMods, Fighter;
 import dmangos.world.objects.updatefields;
 import dmangos.world.data.worlddata : CreateAction, maxLevel, WorldData;

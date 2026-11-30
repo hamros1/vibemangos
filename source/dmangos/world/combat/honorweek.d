@@ -14,9 +14,9 @@
  * kill totals and deleted; last week's stay, for its fields. Online players load their honor again
  * after, so their old values are not saved over the new ones.
  */
-module dmangos.world.honorweek;
+module dmangos.world.combat.honorweek;
 
-import dmangos.world.honor;
+import dmangos.world.combat.honor;
 
 /**
  * The standing's breakpoints, as fractions of the list (the top place first): patch 1.12's, Wowpedia "Honor system

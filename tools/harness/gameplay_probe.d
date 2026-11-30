@@ -20,7 +20,7 @@ import dmangos.world.player : Copper;
 import dmangos.world.realspelltests : RealWorld, haveRealData;
 import dmangos.world.testclient;
 import dmangos.world.testdata;
-import dmangos.world.unit : Blow, dealDamage;
+import dmangos.world.combat.unit : Blow, dealDamage;
 import dmangos.world.objects.updatefields;
 
 unittest

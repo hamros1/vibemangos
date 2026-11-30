@@ -526,8 +526,8 @@ unittest
     assert(damage == 700 && voidwalker.values.get!UNIT_FIELD_HEALTH == petHealth - 300, "30% to the demon");
     // The demon's own link splits nothing: what hits it, it takes.
     voidwalker.values.set!UNIT_FIELD_HEALTH(petHealth);
-    imported!"dmangos.world.unit".dealDamage(imported!"dmangos.world.unit".UnitRef.init,
-        w.context.map(0).unitOf(voidwalker), 100, imported!"dmangos.world.unit".Blow.spell());
+    imported!"dmangos.world.combat.unit".dealDamage(imported!"dmangos.world.combat.unit".UnitRef.init,
+        w.context.map(0).unitOf(voidwalker), 100, imported!"dmangos.world.combat.unit".Blow.spell());
     assert(voidwalker.values.get!UNIT_FIELD_HEALTH == petHealth - 100);
     me.unsummonPet(0);
     pass(w, warlock, 1.seconds);

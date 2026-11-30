@@ -298,7 +298,7 @@ mixin template PetAuraRules()
     package(dmangos.world) uint splitDamagePct(uint school, ref uint damage)
     {
         import dmangos.protocol.spell : nonMeleeDamageLog;
-        import dmangos.world.unit : Blow, dealDamage;
+        import dmangos.world.combat.unit : Blow, dealDamage;
 
         uint split;
         foreach (aura; player.auras.list.dup)

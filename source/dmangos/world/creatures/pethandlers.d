@@ -146,7 +146,7 @@ mixin template PetHandlers()
     import dmangos.cluster.ownership : IdKind;
     import dmangos.world.creatures.creature : classStatsKey, Creature;
     import dmangos.world.creatures.creatureai : ReactState;
-    import dmangos.world.unit : UnitRef;
+    import dmangos.world.combat.unit : UnitRef;
     import dmangos.world.experience : KillValue;
     import dmangos.world.data.database : AuraRecord, PetRecord, PetSpellRecord;
     import dmangos.world.defines : UnitFlags;
@@ -1890,8 +1890,8 @@ mixin template PetHandlers()
     @Handles(Opcode.CMSG_PET_ACTION, WorldState.inWorld)
     void handlePetAction(const ClientPetAction request)
     {
-        import dmangos.world.relations : canAttack;
-        import dmangos.world.unit : combatRelations;
+        import dmangos.world.combat.relations : canAttack;
+        import dmangos.world.combat.unit : combatRelations;
 
         auto pet = ownPetNamed(request.guid);
         if (pet is null)

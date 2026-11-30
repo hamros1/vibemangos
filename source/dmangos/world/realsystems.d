@@ -131,7 +131,7 @@ unittest
     import dmangos.world.defines : inventorySlotBag0;
     import dmangos.world.opcodes : Opcode;
     import dmangos.world.packets : ClientItemPos;
-    import dmangos.world.relations : ReputationRank;
+    import dmangos.world.combat.relations : ReputationRank;
     import dmangos.world.testclient : bodyOf;
 
     if (!haveRealData())

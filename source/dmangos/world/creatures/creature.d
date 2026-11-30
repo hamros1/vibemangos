@@ -697,7 +697,7 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
     uint totemSpell;            /// what a totem casts: its aura, or (active) at enemies
     bool totemActive;           /// it casts its spell at enemies (its spell has a cast time); else it holds an aura
     ushort eventShape;          /// the game event whose `game_event_creature_data` it was made with (0: none)
-    /// The controller's `PLAYER_FLAGS` (free-for-all, contested), for the relations (`dmangos.world.pvp`).
+    /// The controller's `PLAYER_FLAGS` (free-for-all, contested), for the relations (`dmangos.world.combat.pvp`).
     uint controllerPlayerFlags;
     /// The pet's own state (`dmangos.world.creatures.pet`); null for any other creature.
     PetState petData;

@@ -11,7 +11,7 @@ import dmangos.world.character : Character;
 import dmangos.world.objects.gameobject : GameObject;
 import dmangos.world.map : Inhabitant, Map;
 import dmangos.world.objects.objectscripts : ObjectScripts;
-import dmangos.world.unit : UnitRef;
+import dmangos.world.combat.unit : UnitRef;
 import dmangos.world.worldenvironment : WorldEnvironment;
 
 /// See the module documentation.
@@ -44,7 +44,7 @@ final class Traps
         const spell = cast(uint) trap.template_.data[3];
         if (trap.owner)
         {
-            import dmangos.world.relations : canAttack;
+            import dmangos.world.combat.relations : canAttack;
 
             // A creature's (`summonCreatureTrap`): its owner's spell at the enemy that stepped in, from the trap.
             // A hunter's is its owner's to spring (`Character.updateTraps`).
@@ -97,7 +97,7 @@ final class Traps
     /// The player a trap springs for when `who` steps near: null if none (not a living player, or a friend).
     Character target(GameObject trap, Inhabitant who)
     {
-        import dmangos.world.relations : isFriend, Relating;
+        import dmangos.world.combat.relations : isFriend, Relating;
 
         auto session = cast(Character) who;
         if (session is null || session.character is null || !session.player.alive)

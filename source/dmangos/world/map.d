@@ -50,7 +50,7 @@ import dmangos.bytes : ByteWriter;
 public import dmangos.world.grid : cellSize;
 import dmangos.world.grid : cellCoordinate, cellKey, cellKeyAt, noCell;
 import dmangos.world.creatures.creatureai : LinkEvent;
-import dmangos.world.unit : UnitRef;
+import dmangos.world.combat.unit : UnitRef;
 import dmangos.world.creatures.creature : Creature, TempSpawnType;
 import dmangos.world.objects.elevators : ElevatorPath;
 import dmangos.world.objects.gameobject : GameObject, GameObjectTemplate, GameObjectType, goStateReady;

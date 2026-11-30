@@ -51,7 +51,7 @@ import dmangos.world.events.gameevents : GameEvents, scheduleFor;
 import dmangos.world.creatures.creaturelinking : CreatureLink, inLinkRange, LinkFlag;
 import dmangos.world.creatures.creatureai : LinkEvent;
 import dmangos.world.objects : HighGuid, highGuidOf, makeGuid, temporaryCounterStart, UpdateValues;
-import dmangos.world.unit : UnitKind, UnitRef;
+import dmangos.world.combat.unit : UnitKind, UnitRef;
 import dmangos.world.instances.bgqueue : battlegroundOfMap, BattlegroundQueue, BattlegroundQueueHost;
 import dmangos.world.events.scourge : InvasionHost, InvasionState;
 import dmangos.world.events.wareffort : WarEffort, WarEffortHost;
@@ -623,7 +623,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
 
     package void killShareArrived(const ref KillShare share)
     {
-        import dmangos.world.honor : HonorVictim;
+        import dmangos.world.combat.honor : HonorVictim;
 
         auto player = onlinePlayer(share.target);
         if (player is null || player.character is null)
@@ -2482,7 +2482,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
         import dmangos.world.creatures.creatureai : isNeutralToAll;
         import dmangos.world.defines : UnitFlags;
         import dmangos.world.inworld : ArrivalAction;
-        import dmangos.world.relations : canAttack, isEnemy, Relating;
+        import dmangos.world.combat.relations : canAttack, isEnemy, Relating;
         import dmangos.world.objects.updatefields;
 
         auto session = cast(Character) who;
@@ -2851,7 +2851,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
     void zoneUnderAttack(Map world, Creature defender, ulong attacker)
     {
         import dmangos.bytes : ByteWriter;
-        import dmangos.world.unit : UnitKind;
+        import dmangos.world.combat.unit : UnitKind;
 
         auto map = world;
         if (map is null)
@@ -3644,7 +3644,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
                 services.start(kind);
     }
 
-    /// The weekly honor maintenance ran (`dmangos.world.honorweek`): online players load their honor again.
+    /// The weekly honor maintenance ran (`dmangos.world.combat.honorweek`): online players load their honor again.
     void honorMaintained()
     {
         import dmangos.world.session : WorldSession;
@@ -3664,7 +3664,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
     {
         import core.time : minutes;
         import dmangos.log : error;
-        import dmangos.world.honorweek : runHonorMaintenance;
+        import dmangos.world.combat.honorweek : runHonorMaintenance;
 
         if (!keepsHonorWeek || now < nextHonorCheck)
             return;

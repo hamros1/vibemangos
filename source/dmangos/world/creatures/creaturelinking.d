@@ -29,7 +29,7 @@ import dmangos.world.creatures.creature : Creature, CreatureParts, CreatureSpawn
 import dmangos.world.objects.movement : Position;
 import dmangos.world.creatures.creatureai : LinkEvent;
 import dmangos.world.objects : HighGuid, highGuidOf, makeGuid, temporaryCounterStart, UpdateValues;
-import dmangos.world.unit : UnitKind, UnitRef;
+import dmangos.world.combat.unit : UnitKind, UnitRef;
 import dmangos.world.map : Map;
 import dmangos.world.context : WorldContext;
 

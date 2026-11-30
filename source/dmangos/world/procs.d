@@ -289,7 +289,7 @@ final class Procs
     import dmangos.world.spellids : SpellEffect;
     import dmangos.world.spellmods : SpellModOp;
     import dmangos.world.spells : SpellProcEvent;
-    import dmangos.world.unit : UnitKind, UnitRef;
+    import dmangos.world.combat.unit : UnitKind, UnitRef;
 
     /// What a proc casts (`TriggerProccedSpell`): its spell, by this player, at a unit, with amounts of its own if any.
     static struct ProcCast

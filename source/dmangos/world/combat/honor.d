@@ -9,7 +9,7 @@
  *        The rules and their sources: docs/FORMULAS.md, "Honor".)
  *   $(LI Each gain is a `character_honor_cp` row of the day. Today's, yesterday's, this week's and last
  *        week's kills and honor are counted from the rows (`updateHonor`); the weekly maintenance
- *        (`dmangos.world.honorweek`) turns a week's honor into rank points, gives last week's standing,
+ *        (`dmangos.world.combat.honorweek`) turns a week's honor into rank points, gives last week's standing,
  *        and folds old rows into the stored totals.)
  *   $(LI The rank (Private/Scout 1 to Grand Marshal/High Warlord 14) comes from the rank points.)
  * )
@@ -18,7 +18,7 @@
  * column). Arithmetic on days goes through the calendar, since arithmetic on the number itself
  * (`date - 7`) goes wrong across a new year.
  */
-module dmangos.world.honor;
+module dmangos.world.combat.honor;
 
 
 import std.datetime.date : Date, DayOfWeek;
@@ -375,8 +375,8 @@ mixin template HonorHandlers()
     import dmangos.bytes : ByteReader, ByteWriter;
     import dmangos.world.data.database : HonorColumns, HonorPointRecord;
     import dmangos.world.experience : isGray;
-    import dmangos.world.honor;
-    import dmangos.world.pvp : spellHonorlessTarget;
+    import dmangos.world.combat.honor;
+    import dmangos.world.combat.pvp : spellHonorlessTarget;
     import dmangos.world.defines : UnitFlags;
     import dmangos.world.player : DeathState;
     import dmangos.world.creatures.creature : Creature;
@@ -397,13 +397,13 @@ mixin template HonorHandlers()
     }
 
     /// The player's rank, as last worked out by `updateHonor`.
-    package @property HonorRank honorRank() const
+    package(dmangos.world) @property HonorRank honorRank() const
     {
         return honorRank_;
     }
 
     /// Loads the honor rows and the honor columns, at login or arrival.
-    package void loadHonor()
+    package(dmangos.world) void loadHonor()
     {
         const loaded = env.worldDatabase.loadHonor(player.data.guid);
         honorStored = loaded.columns;
@@ -414,7 +414,7 @@ mixin template HonorHandlers()
     }
 
     /// Saves the new honor rows and the honor columns, with the character.
-    package void saveHonor()
+    package(dmangos.world) void saveHonor()
     {
         HonorPointRecord[] added;
         foreach (ref p; honorPoints)
@@ -467,14 +467,14 @@ mixin template HonorHandlers()
      * Honor for a player killed: unless it is an Honorless Target, of this side, or grey
      * to this player, honor by the formula, shared among `groupSize`.
      */
-    package void rewardHonorForPlayer(typeof(this) victim, uint groupSize)
+    package(dmangos.world) void rewardHonorForPlayer(typeof(this) victim, uint groupSize)
     {
         if (victim is null || victim is this || victim.player is null)
             return;
         rewardHonorForPlayer(victim.describeHonorVictim(), groupSize);
     }
 
-    package HonorVictim describeHonorVictim()
+    package(dmangos.world) HonorVictim describeHonorVictim()
     {
         const noCredit = player.auras.find(spellHonorlessTarget) !is null
             || player.auras.hasType(imported!"dmangos.world.spellids".AuraType.noPvpCredit);
@@ -498,9 +498,9 @@ mixin template HonorHandlers()
      * Honor for a creature killed: a racial leader gives 398, a civilian of the other side (flagged for PvP) costs
      * rank points, whatever its level (Wowpedia "Civilian": an NPC "that would garner a dishonorable kill if killed").
      */
-    package void rewardHonorForCreature(Creature victim)
+    package(dmangos.world) void rewardHonorForCreature(Creature victim)
     {
-        import dmangos.world.relations : isEnemy;
+        import dmangos.world.combat.relations : isEnemy;
 
         if (victim.auras.find(spellHonorlessTarget) !is null)
             return;
@@ -516,18 +516,18 @@ mixin template HonorHandlers()
      * This player (or its pet) killed `victim`: honor to the living
      * members of its group near the kill, each a share; or all of it, alone.
      */
-    package void playerKilledByMe(typeof(this) victim)
+    package(dmangos.world) void playerKilledByMe(typeof(this) victim)
     {
         if (victim !is null && victim !is this && victim.player !is null)
             playerKilledByMe(victim.describeHonorVictim());
     }
 
-    package void playerKilledByMe(const HonorVictim victim)
+    package(dmangos.world) void playerKilledByMe(const HonorVictim victim)
     {
         playerKilledByMe(victim, map.id, map.instanceId);
     }
 
-    package void playerKilledByMe(const HonorVictim victim, uint mapId, uint instance)
+    package(dmangos.world) void playerKilledByMe(const HonorVictim victim, uint mapId, uint instance)
     {
         import dmangos.world.experience : groupXpDistance;
 
@@ -662,7 +662,7 @@ mixin template HonorHandlers()
     @Handles(Opcode.MSG_INSPECT_HONOR_STATS, WorldState.inWorld)
     void handleInspectHonorStats(const ClientGuid request)
     {
-        import dmangos.world.relations : canAttack;
+        import dmangos.world.combat.relations : canAttack;
 
         auto other = request.guid == player.guid ? this : players.onlinePlayer(request.guid);
         if (other is null || other.player is null || other.map !is map)

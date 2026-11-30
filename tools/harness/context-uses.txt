@@ -11,14 +11,14 @@ world/character.d 28
 world/charscreen.d 16
 world/classspells.d 2
 world/cluster/clusterbridge.d 79
-world/combathandlers.d 1
+world/combat/combathandlers.d 1
 world/gm/commands.d 1
 world/creatures/creature.d 1
 world/creatures/creaturecasting.d 27
 world/creatures/creatureprocs.d 5
 world/creatures/creaturescripting.d 12
 world/death.d 3
-world/duelhandlers.d 5
+world/combat/duelhandlers.d 5
 world/effecthandlers.d 15
 world/environment.d 1
 world/exploration.d 3
@@ -34,7 +34,7 @@ world/gm/world.d 8
 world/social/grouphandlers.d 7
 world/social/groupservice.d 5
 world/social/guildhandlers.d 18
-world/honorweek.d 6
+world/combat/honorweek.d 6
 world/instances/instancescripting.d 15
 world/inworld.d 17
 world/itemhandlers.d 1

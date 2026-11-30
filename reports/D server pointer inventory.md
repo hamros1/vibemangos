@@ -155,8 +155,8 @@ These are pointer results crossing function scope. “Owner-backed” marks an e
 | `source/dmangos/world/spells.d:286` | `procEvent` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
 | `source/dmangos/world/spells.d:296` | `spell` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
 | `source/dmangos/world/spells.d:336` | `learnedSkill` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
-| `source/dmangos/world/unit.d:204` | `auraSet` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
-| `source/dmangos/world/unit.d:215` | `fields` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
+| `source/dmangos/world/combat/unit.d:204` | `auraSet` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
+| `source/dmangos/world/combat/unit.d:215` | `fields` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
 | `source/dmangos/world/data/worlddata.d:508` | `mapEntranceTrigger` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
 | `source/dmangos/world/data/worlddata.d:522` | `findTeleport` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
 | `source/dmangos/world/data/worlddata.d:559` | `createInfo` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
@@ -1303,7 +1303,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 864 | lookup | <code>if (account in gatewayRoutes)</code> | B |
 | 887 | lookup | <code>if (!home.node &#124;&#124; link is null &#124;&#124; !link.peer.gateway &#124;&#124; account in remote)</code> | A |
 
-### `source/dmangos/world/combathandlers.d`
+### `source/dmangos/world/combat/combathandlers.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -2001,7 +2001,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 112 | addr | <code>auto entry = &amp;entries[category];</code> | P |
 | 130 | addr | <code>auto entry = &amp;entries[category];</code> | P |
 
-### `source/dmangos/world/duelhandlers.d`
+### `source/dmangos/world/combat/duelhandlers.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -2306,7 +2306,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 1167 | addr | <code>assert(got(&amp;jaina, Opcode.SMSG_PETITION_SIGN_RESULTS, b) &amp;&amp; b[16] == petitionSignAlreadySigned, "once");</code> | P |
 | 1171 | addr | <code>assert(got(&amp;varian, Opcode.SMSG_TURN_IN_PETITION_RESULTS, b) &amp;&amp; b[0] == petitionTurnNeedMoreSignatures);</code> | P |
 
-### `source/dmangos/world/honor.d`
+### `source/dmangos/world/combat/honor.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -3375,7 +3375,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 28 | deref | <code>w.context.clock = () =&gt; *clock;</code> | D |
 | 133 | lookup | <code>const p = t.capturePoint in gameObjectTemplates;</code> | A |
 
-### `source/dmangos/world/relations.d`
+### `source/dmangos/world/combat/relations.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -4017,7 +4017,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 312 | addr | <code>const k = &amp;frames[current];</code> | P |
 | 347 | type | <code>this(const(GameObjectTemplate)* t, uint period, Position at, uint delegate() clock)</code> | P |
 
-### `source/dmangos/world/unit.d`
+### `source/dmangos/world/combat/unit.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|

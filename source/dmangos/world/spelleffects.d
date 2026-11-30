@@ -15,7 +15,7 @@ import dmangos.world.objects.movement : Position;
 import dmangos.world.spellcast : SpellTargets;
 import dmangos.world.spellids;
 import dmangos.world.spells : SpellInfo;
-import dmangos.world.unit : UnitKind, UnitRef;
+import dmangos.world.combat.unit : UnitKind, UnitRef;
 
 /// A cast whose effects are being done: what the effects need of it beyond the spell.
 struct SpellCast

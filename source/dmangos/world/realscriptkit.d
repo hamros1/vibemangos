@@ -25,7 +25,7 @@ import dmangos.world.opcodes : ChatType, Opcode;
 import dmangos.world.player : Player;
 import dmangos.world.realspelltests : haveRealData, RealWorld;
 import dmangos.world.testclient : TestClient;
-import dmangos.world.unit : Blow, dealDamage, UnitRef;
+import dmangos.world.combat.unit : Blow, dealDamage, UnitRef;
 import dmangos.world.objects.updatefields;
 
 public import dmangos.world.realspelltests : haveRealData;

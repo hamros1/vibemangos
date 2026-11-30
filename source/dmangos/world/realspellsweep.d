@@ -26,7 +26,7 @@ import std.algorithm.comparison : among, max, min;
 import std.algorithm.searching : canFind;
 import std.format : format;
 import dmangos.world.character : Character;
-import dmangos.world.unit : UnitKind, UnitRef;
+import dmangos.world.combat.unit : UnitKind, UnitRef;
 import dmangos.world.data.clientdata : ClientData;
 import dmangos.world.creatures.creature : Creature, TempSpawnType;
 import dmangos.world.defines : Power;
@@ -38,7 +38,7 @@ import dmangos.world.spellcast : isNextMeleeSwingSpell, SpellCastResult, SpellTa
 import dmangos.world.spellids : AuraType, ImplicitTarget, SpellEffect;
 import dmangos.world.spells : SpellInfo;
 import dmangos.world.testclient : TestClient;
-import dmangos.world.unit : UnitRef;
+import dmangos.world.combat.unit : UnitRef;
 import dmangos.world.objects.updatefields;
 import dmangos.world.data.worlddata : WorldData;
 
@@ -590,7 +590,7 @@ private struct Sweeper
             // Skinning: it is dead, looted, its skin on, and the caster skilled enough.
             if (s.hasEffect(SpellEffect.skinning))
             {
-                import dmangos.world.unit : Blow, dealDamage;
+                import dmangos.world.combat.unit : Blow, dealDamage;
 
                 dealDamage(UnitRef.of(me), map.unitOf(creature), creature.values.get!UNIT_FIELD_HEALTH, Blow.spell());
                 creature.loot = null;
@@ -609,7 +609,7 @@ private struct Sweeper
             friend = other.player.guid;
             if (raises(*s)) // a resurrection: of the dead
             {
-                import dmangos.world.unit : Blow;
+                import dmangos.world.combat.unit : Blow;
 
                 other.sufferDamage(UnitRef.init, 1_000_000, Blow.spell());
                 friends[$ - 1].read();
@@ -1276,7 +1276,7 @@ private void putAura(Character me, UnitRef unit, const(SpellInfo)* spell)
     const positive = !harms(*spell);
     auto aura = makeAura(spell, me.player.guid, 60, 60_000, positive,
         [effectValue(*spell, 0, 60, 0), effectValue(*spell, 1, 60, 0), effectValue(*spell, 2, 60, 0)]);
-    if (unit.kind == imported!"dmangos.world.unit".UnitKind.player)
+    if (unit.kind == imported!"dmangos.world.combat.unit".UnitKind.player)
         unit.session.addAura(aura);
     else
     {
