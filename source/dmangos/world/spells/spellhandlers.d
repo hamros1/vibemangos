@@ -630,8 +630,8 @@ private:
     {
         import dmangos.world.core.defines : equipmentSlotRanged, InventoryType;
 
-        enum uint spellAttrRanged = 0x2, itemClassWeapon = 2, bow = 2, gun = 3, crossbow = 18;
-        if (!(spell.attributes & spellAttrRanged))
+        enum uint itemClassWeapon = 2, bow = 2, gun = 3, crossbow = 18;
+        if (!spell.usesRangedSlot)
             return false;
         const weapon = player.inventory.equipped(equipmentSlotRanged);
         if (weapon is null || weapon.proto is null)
@@ -4266,7 +4266,6 @@ private:
         import dmangos.world.character.corpse : Corpse;
         import dmangos.world.character.player : DeathState;
 
-        enum uint noResurrectTimer = 0x00000010; // SPELL_ATTR_EX3_NO_RES_TIMER
         ulong owner = target;
         if (c.targets.corpse)
             if (auto corpse = cast(Corpse) map.findObject(c.targets.corpse))
@@ -4288,7 +4287,7 @@ private:
             mana = cast(uint)(ulong(v.get!UNIT_FIELD_MAXPOWER1(0)) * share / 100);
         }
         other.resurrectRequested(player.guid, player.data.map, player.position, health, mana,
-            !(spell.casting.attributesEx3 & noResurrectTimer));
+            !spell.noResurrectTimer);
     }
 
     /// Percent less often its spells miss (`MOD_SPELL_HIT_CHANCE` auras).
@@ -4763,8 +4762,7 @@ private:
             if (isWeaponDamage(spell.effect[j]))
                 return;
         const me = player.fighter, it = victim.fighter;
-        enum uint spellAttrRanged = 0x2; // SPELL_ATTR_RANGED: the ranged slot's weapon (a wand's Shoot too)
-        const type = spell.casting.dmgClass == DamageClass.ranged || (spell.attributes & spellAttrRanged)
+        const type = spell.casting.dmgClass == DamageClass.ranged || spell.usesRangedSlot
             ? AttackType.ranged : AttackType.mainHand;
         float damage = weaponDamage(me, type, map.random);
         // A ranged attack's attack power against a marked victim (Hunter's Mark: `RANGED_ATTACK_POWER_ATTACKER_BONUS`),
