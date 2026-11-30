@@ -14,7 +14,7 @@
  */
 module dmangos.world.mounting;
 
-import dmangos.world.spellcast : SpellCastResult;
+import dmangos.world.spells.spellcast : SpellCastResult;
 
 /// `SPELL_ATTR_ALLOW_WHILE_MOUNTED`: a spell a mounted player may cast (the mount's own dismount, Argent Dawn).
 enum uint spellAttrAllowWhileMounted = 0x01000000;
@@ -102,10 +102,10 @@ final class Mounting
         this.env = env;
     }
 
-    import dmangos.world.auras : AuraType;
+    import dmangos.world.spells.auras : AuraType;
     import dmangos.world.defines : UnitFlags;
     import dmangos.world.mounting : mountedCastError, petModeDisableActions, usableMounted;
-    import dmangos.world.spellcast : SpellCastResult;
+    import dmangos.world.spells.spellcast : SpellCastResult;
     import dmangos.world.objects.updatefields : UNIT_FIELD_FLAGS, UNIT_FIELD_MOUNTDISPLAYID;
 
     /// Whether the player rides: on a mount, or a flight's (`Unit::GetMountID`).
@@ -168,12 +168,12 @@ final class Mounting
  */
 unittest
 {
-    import dmangos.world.auras : AuraType, makeAura;
+    import dmangos.world.spells.auras : AuraType, makeAura;
     import dmangos.world.objects.gameobject : GameObjectSpawn, GameObjectTemplate, GameObjectType;
     import dmangos.world.objects : HighGuid, makeGuid;
-    import dmangos.world.spellcast : SpellTargets, TargetFlags;
+    import dmangos.world.spells.spellcast : SpellTargets, TargetFlags;
     import dmangos.protocol.spell : castResultPacket;
-    import dmangos.world.spellhandlers : testSpell;
+    import dmangos.world.spells.spellhandlers : testSpell;
     import dmangos.world.testclient;
     import dmangos.world.objects.updatefields : UNIT_FIELD_MOUNTDISPLAYID;
 

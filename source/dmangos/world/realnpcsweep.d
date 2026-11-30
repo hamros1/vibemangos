@@ -16,7 +16,7 @@
  * damage hurt), a persistent area exists or hurt, a summoned creature or object stands near, power was given, a
  * dispel took the aura of its type, a charge moved the caster, a teleport the target, an instant kill killed.
  *
- * A failure is classified (`not done: <effect>`, an effect `dmangos.world.spelleffects.doneBy` says a creature's
+ * A failure is classified (`not done: <effect>`, an effect `dmangos.world.spells.spelleffects.doneBy` says a creature's
  * cast does not do; `aura <type> ...: not on the <unit>`; `targeting: ...`; `refused: <reason>`; `crash: ...`) and
  * is either fixed or listed in tools/harness/realnpc-known.txt: the sweep fails at a failure not listed there and
  * says which listed ones pass now. Runs with the other real-data tests (`DMANGOS_REAL_DATA`); `DMANGOS_NPC_SWEEP_ONLY`
@@ -37,7 +37,7 @@ import dmangos.world.opcodes : Opcode;
 import dmangos.world.realspelltests : haveRealData, RealWorld;
 import dmangos.world.realspellsweep : auraMeasureName, auraMeasureOn, harms, isImmunityMeasure, hasDispellable, objectNear, summoned,
     summonsCreature, summonsObject, Who, whoOf;
-import dmangos.world.spellids : AuraType, ImplicitTarget, SpellEffect;
+import dmangos.world.spells.spellids : AuraType, ImplicitTarget, SpellEffect;
 import dmangos.world.spells : SpellInfo;
 import dmangos.world.testclient : TestClient;
 import dmangos.world.combat.unit : UnitKind, UnitRef;
@@ -301,12 +301,12 @@ private uint[][string] scriptSpells(const WorldData data)
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// What a creature's cast does not do yet (`dmangos.world.spelleffects.doneBy`), to name a failure's cause
+// What a creature's cast does not do yet (`dmangos.world.spells.spelleffects.doneBy`), to name a failure's cause
 // ---------------------------------------------------------------------------------------------------------------
 
 private bool notDoneByCreatures(const ref SpellInfo spell, size_t effect)
 {
-    import dmangos.world.spelleffects : doneBy;
+    import dmangos.world.spells.spelleffects : doneBy;
     import dmangos.world.combat.unit : UnitKind;
 
     return !doneBy(UnitKind.creature, spell, effect);
@@ -393,7 +393,7 @@ private final class NpcSweeper
         import dmangos.world.objects.movement : jumpGravity, MovementFlags, MovementInfo;
         import dmangos.world.packets : ClientTeleportAck;
         import dmangos.world.combat.relations : canAttack;
-        import dmangos.world.spellcast : castTime, isNextMeleeSwingSpell, radius, range;
+        import dmangos.world.spells.spellcast : castTime, isNextMeleeSwingSpell, radius, range;
 
         auto context = w.context;
         auto map = context.map(0);
@@ -433,7 +433,7 @@ private final class NpcSweeper
         // mana among her spells, more than she has: she never casts it, Volida does).
         uint entry = sp.casters[0];
         {
-            import dmangos.world.spellcast : powerCost;
+            import dmangos.world.spells.spellcast : powerCost;
 
             bool affords(uint e)
             {
@@ -558,7 +558,7 @@ private final class NpcSweeper
         quiet(caster);
         caster.movement.position.orientation = facing;
         // A cone behind the caster (`spell_cone`'s negative angle: a dragon's Tail Sweep) is at the player behind it.
-        if (!moves && imported!"dmangos.world.spellselection".spellCone(data, sp.id) < 0)
+        if (!moves && imported!"dmangos.world.spells.spellselection".spellCone(data, sp.id) < 0)
             caster.movement.position.orientation = facing + PI;
         // An enemy of the player for what harms it (one friendly to it is made a monster: as it would cast at its
         // enemies).
@@ -724,7 +724,7 @@ private final class NpcSweeper
         bool playerCasting;
         void beginPlayerCast()
         {
-            import dmangos.world.spellcast : SpellCastResult, SpellTargets, TargetFlags;
+            import dmangos.world.spells.spellcast : SpellCastResult, SpellTargets, TargetFlags;
 
             if (!me.player.knowsSpell(frostbolt))
                 me.player.spells ~= frostbolt;
@@ -947,7 +947,7 @@ private final class NpcSweeper
                 break;
             case heal, healMaxHealth, healMechanical:
                 // A heal of nothing (Divining Chant, Magic Backlash: a visual) has nothing to see.
-                if (effect != healMaxHealth && imported!"dmangos.world.spellcast".effectValue(*s, i, 60, 1) <= 0)
+                if (effect != healMaxHealth && imported!"dmangos.world.spells.spellcast".effectValue(*s, i, 60, 1) <= 0)
                     checked = false;
                 else if (unit && !healLogged[i])
                     failed = format!"no heal of the %s"(name);
@@ -1192,7 +1192,7 @@ private final class NpcSweeper
         // Stomp's stun; Frost Burn's slow before its mana burn's damage) is on a living target, not stripped by its
         // death. An aura's, so that a recount of its stats as an aura lands keeps it.
         {
-            import dmangos.world.auras : makeAura;
+            import dmangos.world.spells.auras : makeAura;
 
             static SpellInfo hardy;
             hardy.id = uint.max - 1;
@@ -1246,8 +1246,8 @@ private const(SpellInfo)* dispellable(const WorldData data, int type, bool harmf
 /// `spell`'s aura put on `unit` (by `caster`), for a minute.
 private void putAura(UnitRef unit, const(SpellInfo)* spell, ulong caster)
 {
-    import dmangos.world.auras : makeAura;
-    import dmangos.world.spellcast : effectValue;
+    import dmangos.world.spells.auras : makeAura;
+    import dmangos.world.spells.spellcast : effectValue;
     import dmangos.world.combat.unit : UnitKind;
 
     auto aura = makeAura(spell, caster, 60, 60_000, !harms(*spell),

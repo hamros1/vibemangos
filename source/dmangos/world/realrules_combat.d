@@ -129,8 +129,8 @@ unittest
 {
     if (!haveRealData())
         return;
-    import dmangos.world.auras : makeAura;
-    import dmangos.world.spellcast : effectValue;
+    import dmangos.world.spells.auras : makeAura;
+    import dmangos.world.spells.spellcast : effectValue;
 
     auto w = RealWorld.make();
     auto who = w.character(503, "Serenaded", classWarriorId, 60, []);
@@ -203,7 +203,7 @@ unittest
 {
     if (!haveRealData())
         return;
-    import dmangos.world.spellcast : isBinarySpell;
+    import dmangos.world.spells.spellcast : isBinarySpell;
 
     auto w = RealWorld.make();
     assert(!isBinarySpell(*spellOf(w, 8042)), "Earth Shock: Blizzard's example of a spell resisted in part");
@@ -231,7 +231,7 @@ unittest
     auto who = w.character(506, "Warded", classWarriorId, 60, []);
     auto victim = (cast(Character) who.session.inWorld).player.fighter;
     const corruption = spellOf(w, 172);
-    import dmangos.world.spellcast : isBinarySpell;
+    import dmangos.world.spells.spellcast : isBinarySpell;
 
     foreach (roll; 1 .. 10_001)
         assert(partiallyResisted(100, 300, 60, victim, isBinarySpell(*corruption), roll) == Resisted(100, 0));
@@ -247,7 +247,7 @@ unittest
 {
     if (!haveRealData() || haveProcData() == false)
         return;
-    import dmangos.world.procs : procFlagsOf;
+    import dmangos.world.spells.procs : procFlagsOf;
 
     auto w = RealWorld.make();
     const procs = w.context.client.procOptions;
@@ -291,7 +291,7 @@ unittest
 {
     if (!haveRealData() || !haveProcData())
         return;
-    import dmangos.world.procs : procRule;
+    import dmangos.world.spells.procs : procRule;
 
     auto w = RealWorld.make();
     uint cooldown(uint id, bool blizzard = true)
@@ -317,15 +317,15 @@ unittest
 {
     if (!haveRealData() || !haveProcData())
         return;
-    import dmangos.world.aurahandlers : ProcFlag;
-    import dmangos.world.procs : ProcEx, ProcHit;
+    import dmangos.world.spells.aurahandlers : ProcFlag;
+    import dmangos.world.spells.procs : ProcEx, ProcHit;
 
     auto w = RealWorld.make();
     auto who = w.character(507, "Thrall", 7, 60, [324], raceOrc);
     auto me = cast(Character) who.session.inWorld;
     me.player.movement.position.orientation = 0;
     const kobold = w.enemy(who);
-    assert(w.cast_(who, 324) == imported!"dmangos.world.spellcast".SpellCastResult.ok);
+    assert(w.cast_(who, 324) == imported!"dmangos.world.spells.spellcast".SpellCastResult.ok);
     auto shield = me.player.auras.find(324);
     assert(shield !is null && shield.charges == 3);
     auto attacker = w.context.map(0).unit(kobold);

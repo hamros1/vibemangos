@@ -81,7 +81,7 @@ version (unittest)
     {
         SpellInfo s;
         s.id = id;
-        s.effect[0] = cast(imported!"dmangos.world.spellids".SpellEffect) effect;
+        s.effect[0] = cast(imported!"dmangos.world.spells.spellids".SpellEffect) effect;
         s.miscValue[0] = misc;
         return s;
     }
@@ -394,7 +394,7 @@ unittest
     state = pet.petData;
 
     // Killed: a corpse a while, then set aside dead; Call Pet cannot bring it, Revive Pet does.
-    import dmangos.world.spellcast : SpellCastResult, SpellTargets;
+    import dmangos.world.spells.spellcast : SpellCastResult, SpellTargets;
 
     pet.ai.petStopAttack(map);
     {
@@ -420,8 +420,8 @@ unittest
 
     // Out at logout, out again at login: with its aura's time left and its cooldown.
     {
-        import dmangos.world.auras : AuraType, makeAura;
-        import dmangos.world.spellhandlers : testSpell;
+        import dmangos.world.spells.auras : AuraType, makeAura;
+        import dmangos.world.spells.spellhandlers : testSpell;
 
         enum uint mark = 97301, bite = 97302;
         context.data.spells.spells[mark] = testSpell(mark, 6, 1, 0);
@@ -531,8 +531,8 @@ unittest
 unittest
 {
     import dmangos.world.player : Player;
-    import dmangos.world.spellcast : SpellCastResult;
-    import dmangos.world.spellhandlers : testSpell;
+    import dmangos.world.spells.spellcast : SpellCastResult;
+    import dmangos.world.spells.spellhandlers : testSpell;
     import dmangos.world.objects.updatefields : UNIT_TRAINING_POINTS;
 
     auto db = newDatabase();
@@ -801,8 +801,8 @@ unittest
     import dmangos.world.defines : UnitFlags;
     import dmangos.world.grid : cellKeyAt;
     import dmangos.world.cluster.replication : encodePlayerState, encodeState;
-    import dmangos.world.spellcast : SpellTargets;
-    import dmangos.world.spellids : SpellEffect;
+    import dmangos.world.spells.spellcast : SpellTargets;
+    import dmangos.world.spells.spellids : SpellEffect;
 
     foreach (charm; [true, false])
     {
@@ -988,12 +988,12 @@ unittest
 {
     import core.time : msecs;
     import dmangos.dbc : buildDbc;
-    import dmangos.world.auras : AuraType;
+    import dmangos.world.spells.auras : AuraType;
     import dmangos.world.data.clientdata : spellDurationFormat, spellRadiusFormat;
     import dmangos.world.creatures.creature : Creature;
     import dmangos.world.player : Player;
-    import dmangos.world.spellcast : ImplicitTarget;
-    import dmangos.world.spellhandlers : testSpell;
+    import dmangos.world.spells.spellcast : ImplicitTarget;
+    import dmangos.world.spells.spellhandlers : testSpell;
     import dmangos.world.combat.unit : Blow, UnitRef;
     import dmangos.world.objects.updatefields;
 
@@ -1044,7 +1044,7 @@ unittest
 {
     import dmangos.bytes : ByteWriter;
     import dmangos.world.player : Player;
-    import dmangos.world.spellhandlers : testSpell;
+    import dmangos.world.spells.spellhandlers : testSpell;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -1084,13 +1084,13 @@ unittest
  */
 unittest
 {
-    import dmangos.world.auras : AuraType, makeAura;
+    import dmangos.world.spells.auras : AuraType, makeAura;
     import dmangos.world.data.database : PetSpellRecord;
     import dmangos.world.mounting : petModeDisableActions;
-    import dmangos.world.spellcast : SpellCastResult, SpellTargets, TargetFlags;
+    import dmangos.world.spells.spellcast : SpellCastResult, SpellTargets, TargetFlags;
     import dmangos.protocol.spell : castResultPacket;
-    import dmangos.world.spellhandlers : testSpell;
-    import dmangos.world.spellids : SpellEffect;
+    import dmangos.world.spells.spellhandlers : testSpell;
+    import dmangos.world.spells.spellids : SpellEffect;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -1144,9 +1144,9 @@ unittest
 unittest
 {
     import dmangos.world.data.database : PetSpellRecord;
-    import dmangos.world.spellcast : SpellTargets, TargetFlags;
-    import dmangos.world.spellhandlers : testSpell;
-    import dmangos.world.spellids : SpellEffect;
+    import dmangos.world.spells.spellcast : SpellTargets, TargetFlags;
+    import dmangos.world.spells.spellhandlers : testSpell;
+    import dmangos.world.spells.spellids : SpellEffect;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -1196,9 +1196,9 @@ unittest
     import dmangos.bytes : floatBits;
     import dmangos.script.api : ActionResult;
     import dmangos.world.data.clientdata : spellRadiusFormat;
-    import dmangos.world.spellcast : spellAttrEx3AlwaysHit;
-    import dmangos.world.spellhandlers : testSpell;
-    import dmangos.world.spellids : ImplicitTarget, SpellEffect;
+    import dmangos.world.spells.spellcast : spellAttrEx3AlwaysHit;
+    import dmangos.world.spells.spellhandlers : testSpell;
+    import dmangos.world.spells.spellids : ImplicitTarget, SpellEffect;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -1244,8 +1244,8 @@ unittest
     import dmangos.bytes : floatBits;
     import dmangos.script.api : ActionResult;
     import dmangos.world.data.clientdata : spellRadiusFormat;
-    import dmangos.world.spellhandlers : testSpell;
-    import dmangos.world.spellids : ImplicitTarget, SpellEffect;
+    import dmangos.world.spells.spellhandlers : testSpell;
+    import dmangos.world.spells.spellids : ImplicitTarget, SpellEffect;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -1271,7 +1271,7 @@ unittest
     auto spell = testSpell(torch, SpellEffect.schoolDamage, ImplicitTarget.locationCasterDest, 30);
     spell.casting.implicitTargetB[0] = ImplicitTarget.enemiesAroundDest;
     spell.casting.radiusIndex[0] = 1;
-    spell.casting.attributesEx3 |= imported!"dmangos.world.spellcast".spellAttrEx3AlwaysHit;
+    spell.casting.attributesEx3 |= imported!"dmangos.world.spells.spellcast".spellAttrEx3AlwaysHit;
     context.data.spells.spells[torch] = spell;
     // Beyond the pet, away from Rexxar: the pet in its area (3 yards), Rexxar out of it.
     import std.math : sqrt;
@@ -1302,8 +1302,8 @@ unittest
     import dmangos.bytes : floatBits;
     import dmangos.script.api : ActionResult;
     import dmangos.world.data.clientdata : spellRadiusFormat;
-    import dmangos.world.spellhandlers : testSpell;
-    import dmangos.world.spellids : ImplicitTarget, SpellEffect;
+    import dmangos.world.spells.spellhandlers : testSpell;
+    import dmangos.world.spells.spellids : ImplicitTarget, SpellEffect;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -1328,7 +1328,7 @@ unittest
     enum uint torch = 97904;
     auto spell = testSpell(torch, SpellEffect.schoolDamage, ImplicitTarget.enumUnitsEnemyWithinCasterRange, 30);
     spell.casting.radiusIndex[0] = 1;
-    spell.casting.attributesEx3 |= imported!"dmangos.world.spellcast".spellAttrEx3AlwaysHit;
+    spell.casting.attributesEx3 |= imported!"dmangos.world.spells.spellcast".spellAttrEx3AlwaysHit;
     context.data.spells.spells[torch] = spell;
     // Beyond the pet, away from Rexxar: the pet in its area (3 yards), Rexxar out of it.
     import std.math : sqrt;
@@ -1358,8 +1358,8 @@ unittest
 {
     import dmangos.script.api : ActionResult;
     import dmangos.world.objects.gameobject : GameObject, GameObjectTemplate, GameObjectType;
-    import dmangos.world.spellhandlers : testSpell;
-    import dmangos.world.spellids : ImplicitTarget, SpellEffect;
+    import dmangos.world.spells.spellhandlers : testSpell;
+    import dmangos.world.spells.spellids : ImplicitTarget, SpellEffect;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -1400,8 +1400,8 @@ unittest
     import std.math : abs, atan2, PI;
     import dmangos.script.api : ActionResult;
     import dmangos.world.creatures.creature : Creature;
-    import dmangos.world.spellhandlers : testSpell;
-    import dmangos.world.spellids : ImplicitTarget, SpellEffect;
+    import dmangos.world.spells.spellhandlers : testSpell;
+    import dmangos.world.spells.spellids : ImplicitTarget, SpellEffect;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -1437,10 +1437,10 @@ unittest
 /// player, as CMaNGOS's `GetReflectChance` does; the creature is not struck.
 unittest
 {
-    import dmangos.world.auras : AuraType, makeAura;
-    import dmangos.world.spellcast : SpellTargets, TargetFlags, spellAttrEx3AlwaysHit;
-    import dmangos.world.spellhandlers : testSpell;
-    import dmangos.world.spellids : ImplicitTarget, SpellEffect;
+    import dmangos.world.spells.auras : AuraType, makeAura;
+    import dmangos.world.spells.spellcast : SpellTargets, TargetFlags, spellAttrEx3AlwaysHit;
+    import dmangos.world.spells.spellhandlers : testSpell;
+    import dmangos.world.spells.spellids : ImplicitTarget, SpellEffect;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -1474,9 +1474,9 @@ unittest
 /// adds a quarter less threat than the same damage not critical, as CMaNGOS's `ThreatManager::addThreat`.
 unittest
 {
-    import dmangos.world.auras : AuraType, makeAura;
-    import dmangos.world.spellhandlers : testSpell;
-    import dmangos.world.spellids : ImplicitTarget, SpellEffect;
+    import dmangos.world.spells.auras : AuraType, makeAura;
+    import dmangos.world.spells.spellhandlers : testSpell;
+    import dmangos.world.spells.spellids : ImplicitTarget, SpellEffect;
     import std.format : format;
     import dmangos.world.combat.unit : Blow, dealDamage;
 
@@ -1513,10 +1513,10 @@ unittest
 unittest
 {
     import std.format : format;
-    import dmangos.world.auras : AuraType, makeAura;
-    import dmangos.world.spellcast : SpellTargets, TargetFlags, spellAttrEx3AlwaysHit;
-    import dmangos.world.spellhandlers : testSpell;
-    import dmangos.world.spellids : ImplicitTarget, SpellEffect;
+    import dmangos.world.spells.auras : AuraType, makeAura;
+    import dmangos.world.spells.spellcast : SpellTargets, TargetFlags, spellAttrEx3AlwaysHit;
+    import dmangos.world.spells.spellhandlers : testSpell;
+    import dmangos.world.spells.spellids : ImplicitTarget, SpellEffect;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -1556,9 +1556,9 @@ unittest
 /// `MOD_ATTACK_POWER`, its blows by that) as they land, and come back as they go.
 unittest
 {
-    import dmangos.world.auras : AuraType, makeAura;
-    import dmangos.world.spellhandlers : testSpell;
-    import dmangos.world.spellids : ImplicitTarget, SpellEffect;
+    import dmangos.world.spells.auras : AuraType, makeAura;
+    import dmangos.world.spells.spellhandlers : testSpell;
+    import dmangos.world.spells.spellids : ImplicitTarget, SpellEffect;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -1616,10 +1616,10 @@ unittest
 {
     import dmangos.bytes : floatBits;
     import dmangos.script.api : ActionResult;
-    import dmangos.world.auras : AuraType;
+    import dmangos.world.spells.auras : AuraType;
     import dmangos.world.data.clientdata : spellRadiusFormat;
-    import dmangos.world.spellhandlers : testSpell;
-    import dmangos.world.spellids : ImplicitTarget, SpellEffect;
+    import dmangos.world.spells.spellhandlers : testSpell;
+    import dmangos.world.spells.spellids : ImplicitTarget, SpellEffect;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -1658,9 +1658,9 @@ unittest
 unittest
 {
     import dmangos.script.api : ActionResult;
-    import dmangos.world.spellcast : spellAttrEx3AlwaysHit;
-    import dmangos.world.spellhandlers : testSpell;
-    import dmangos.world.spellids : ImplicitTarget, SpellEffect;
+    import dmangos.world.spells.spellcast : spellAttrEx3AlwaysHit;
+    import dmangos.world.spells.spellhandlers : testSpell;
+    import dmangos.world.spells.spellids : ImplicitTarget, SpellEffect;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);

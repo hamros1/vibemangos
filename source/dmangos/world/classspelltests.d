@@ -1,11 +1,11 @@
 /**
- * Session tests of the class abilities (`dmangos.world.classspells`, `dmangos.scripts.spells`): each played
+ * Session tests of the class abilities (`dmangos.world.spells.classspells`, `dmangos.scripts.spells`): each played
  * through a logged-in player against a hostile creature, with the spells as the world database has them (the
  * fields that matter), asserting what changes and what the client is sent.
  */
 module dmangos.world.classspelltests;
 
-import dmangos.world.spellids;
+import dmangos.world.spells.spellids;
 
 version (unittest):
 
@@ -15,8 +15,8 @@ import std.algorithm.searching : canFind;
 import dmangos.auth.accounts : AccountLevel;
 import dmangos.bytes : ByteReader;
 import dmangos.dbc : buildDbc;
-import dmangos.world.auras : Aura, makeAura;
-import dmangos.world.aurastate;
+import dmangos.world.spells.auras : Aura, makeAura;
+import dmangos.world.spells.aurastate;
 import dmangos.world.character : Character;
 import dmangos.world.data.clientdata : factionTemplateFormat, spellCastTimesFormat, spellDurationFormat, spellRadiusFormat,
     spellRangeFormat;
@@ -29,7 +29,7 @@ import dmangos.world.map : Map;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.opcodes : Opcode;
 import dmangos.world.player : Player;
-import dmangos.world.spellcast : SpellCastResult, SpellTargets, TargetFlags;
+import dmangos.world.spells.spellcast : SpellCastResult, SpellTargets, TargetFlags;
 import dmangos.world.spells : SpellInfo, SpellProcEvent;
 import dmangos.world.testclient;
 import dmangos.world.testdata;
@@ -876,7 +876,7 @@ unittest
 
 /**
  * Windfury Weapon: its proc (an attack power aura and an extra attack) brings one more swing (at the next melee
- * update: `dmangos.world.effecthandlers`); Holy Shield
+ * update: `dmangos.world.spells.effecthandlers`); Holy Shield
  * strikes back at a blocked swing (`SPELL_AURA_PROC_TRIGGER_DAMAGE`) and uses a charge.
  */
 unittest
@@ -1298,7 +1298,7 @@ unittest
 /// Seal of the Crusader: its quicker swings are as much less: the damage a second stays.
 unittest
 {
-    import dmangos.world.classspells : crusaderDamageFactor;
+    import dmangos.world.spells.classspells : crusaderDamageFactor;
     import std.math : isClose;
 
     auto a = new Arena(PlayerClass.paladin);

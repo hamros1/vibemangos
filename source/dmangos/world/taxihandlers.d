@@ -27,7 +27,7 @@ final class Taxi
 {
     import dmangos.world.character : Character;
     import dmangos.world.session : Handles, WorldState;
-    import dmangos.world.spellcast : SpellCastResult;
+    import dmangos.world.spells.spellcast : SpellCastResult;
 
     import dmangos.world.worldenvironment : WorldEnvironment;
 
@@ -215,7 +215,7 @@ final class Taxi
      */
     package bool flyTaxiPath(uint pathId)
     {
-        import dmangos.world.auras : AuraType;
+        import dmangos.world.spells.auras : AuraType;
 
         const entry = env.clientData.taxiPaths.lookup(pathId);
         if (entry is null || flying || me.player is null)

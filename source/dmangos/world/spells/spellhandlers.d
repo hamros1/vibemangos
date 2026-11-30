@@ -11,21 +11,21 @@
  *
  * The effects done here: school damage, weapon damage (with bonus and percentage), heals,
  * energize, teleports (home bind), creating items, learning spells, triggering spells and the rest
- * of the effect switch; auras are `dmangos.world.aurahandlers`'s, threat, taunts, charges, leaps,
- * drains, traps and the like `dmangos.world.effecthandlers`'. Those no player's cast does yet are
+ * of the effect switch; auras are `dmangos.world.spells.aurahandlers`'s, threat, taunts, charges, leaps,
+ * drains, traps and the like `dmangos.world.spells.effecthandlers`'. Those no player's cast does yet are
  * logged once each.
  */
-module dmangos.world.spellhandlers;
+module dmangos.world.spells.spellhandlers;
 
 
-import dmangos.world.spellids;
+import dmangos.world.spells.spellids;
 
 /// See the module documentation.
 mixin template SpellHandlers()
 {
     import dmangos.protocol.spell : ClientCastSpell, ClientSpellId, ClientUseItem;
-    import dmangos.world.spellids;
-    import dmangos.world.spellmods : applySpellMod, effectOp, SpellModOp;
+    import dmangos.world.spells.spellids;
+    import dmangos.world.spells.spellmods : applySpellMod, effectOp, SpellModOp;
     import std.algorithm.comparison : max;
     import core.time : Duration, msecs, MonoTime;
     import std.random : uniform, uniform01;
@@ -34,7 +34,7 @@ mixin template SpellHandlers()
     import dmangos.log : info, warning;
     import dmangos.world.combat : AttackType, armorAgainst, armorReducedDamage, creatureTypeHumanoid, blockChance, critChance, dodgeChance, missChance,
         parryChance, weaponDamage;
-    import dmangos.world.auras : Aura, AuraInterrupt;
+    import dmangos.world.spells.auras : Aura, AuraInterrupt;
     import dmangos.world.inworld : ArrivalAction;
     import dmangos.world.inventory : Item;
     import dmangos.world.creatures.creature : Creature;
@@ -48,14 +48,14 @@ mixin template SpellHandlers()
     import dmangos.world.player : DeathState;
     import dmangos.world.combat.relations : canAttack, isEnemy, isFriend;
     import dmangos.world.cluster.replication : Replica;
-    import dmangos.world.spellcast;
+    import dmangos.world.spells.spellcast;
     import dmangos.protocol.spell;
     import dmangos.world.spells : SpellEffect, SpellInfo;
     import dmangos.world.objects.updatefields;
 
 private:
-    /// A spell being cast or waiting for the next swing (`dmangos.world.spelleffects`).
-    alias Casting = imported!"dmangos.world.spelleffects".SpellCast;
+    /// A spell being cast or waiting for the next swing (`dmangos.world.spells.spelleffects`).
+    alias Casting = imported!"dmangos.world.spells.spelleffects".SpellCast;
 
     /// A missile's effect on its target, due when it arrives.
     static struct PendingHit
@@ -68,10 +68,10 @@ private:
         uint bounce;
     }
 
-    /// A persistent area aura's spot under way (`dmangos.world.spellareas`).
-    alias PersistentArea = imported!"dmangos.world.spellareas".PersistentArea;
+    /// A persistent area aura's spot under way (`dmangos.world.spells.spellareas`).
+    alias PersistentArea = imported!"dmangos.world.spells.spellareas".PersistentArea;
 
-    package Casting generic;         // the spell being cast (with a cast time), if any
+    package(dmangos.world) Casting generic;         // the spell being cast (with a cast time), if any
 
     private static struct CastHandoff
     {
@@ -129,8 +129,8 @@ private:
         Used[] used;
     }
 
-    package const(SpellInfo)* channelSpell;  // the spell being channelled, if any
-    package ulong channelObject;             // an object the channel is at (a fishing bobber)
+    package(dmangos.world) const(SpellInfo)* channelSpell;  // the spell being channelled, if any
+    package(dmangos.world) ulong channelObject;             // an object the channel is at (a fishing bobber)
     ulong bobber;                    // this angler's fishing bobber, while it floats
     int bobberAge, bobberBite, bobberGone; // ms since cast; when the fish bites; when the bobber goes
     bool bobberLooted;               // the catch is being looted: the bobber stays until then
@@ -142,7 +142,7 @@ private:
     /// Whether a charged modifier changes a spell's effects where they land (its crit, its damage), not its cast.
     static bool changesImpact(const Aura aura)
     {
-        import dmangos.world.spellmods : SpellModOp;
+        import dmangos.world.spells.spellmods : SpellModOp;
 
         foreach (i; 0 .. 3)
         {
@@ -167,13 +167,13 @@ private:
         Aura[] hadAtStart;
         bool triggered;
     }
-    package ulong channelTarget;             // ... at whom
+    package(dmangos.world) ulong channelTarget;             // ... at whom
     int channelTimer;                // ... for so many more milliseconds
     Casting nextSwing;               // the spell waiting for the next main-hand swing, if any
-    package MonoTime[uint] spellReadyAt;     // when each spell's cooldown ends
-    package MonoTime[uint] categoryReadyAt;  // ... and by category
-    package uint[uint] cooldownCategory;     // spell -> the category its cooldown started (to save and show it)
-    package uint[uint] cooldownItem;         // spell -> the item it was cast from
+    package(dmangos.world) MonoTime[uint] spellReadyAt;     // when each spell's cooldown ends
+    package(dmangos.world) MonoTime[uint] categoryReadyAt;  // ... and by category
+    package(dmangos.world) uint[uint] cooldownCategory;     // spell -> the category its cooldown started (to save and show it)
+    package(dmangos.world) uint[uint] cooldownItem;         // spell -> the item it was cast from
     MonoTime gcdReadyAt;             // when category 133's global cooldown ends
 
     // -----------------------------------------------------------------------
@@ -274,7 +274,7 @@ private:
         return false;
     }
 
-    package void mindVisionTargetFound(ushort peer, const ref MindVisionTarget message)
+    package(dmangos.world) void mindVisionTargetFound(ushort peer, const ref MindVisionTarget message)
     {
         const asked = mindVisionAsked;
         if (!asked.spell || peer != asked.node || message.sequence != asked.request.sequence
@@ -307,7 +307,7 @@ private:
     private static bool isCasterCenteredClusterSpell(const ref SpellInfo spell)
     {
         import std.algorithm.comparison : among;
-        import dmangos.world.spelldamage : isHostileAreaEffect, isPartyHealEffect;
+        import dmangos.world.spells.spelldamage : isHostileAreaEffect, isPartyHealEffect;
 
         bool area;
         foreach (i, effect; spell.effect)
@@ -430,7 +430,7 @@ private:
 
     /// Whether item `entry` may be used at `target`: any target, unless `item_required_target` names creatures for
     /// it, when only one of them, alive (type 1) or dead (2). A creature another node simulates is let be (it checks).
-    package bool itemTargetAllowed(uint entry, ulong target)
+    package(dmangos.world) bool itemTargetAllowed(uint entry, ulong target)
     {
         const required = entry in env.worldData.itemRequiredTargets;
         if (required is null)
@@ -553,7 +553,7 @@ private:
     private UnitRef singleNamedScriptTarget(const(SpellInfo)* spell, bool acrossNodes)
     {
         import dmangos.world.creatures.dbscripts : DbScriptType;
-        import dmangos.world.spelldamage : databaseSpellEffect;
+        import dmangos.world.spells.spelldamage : databaseSpellEffect;
         import std.algorithm.searching : any;
 
         const(uint)[] entries;
@@ -592,7 +592,7 @@ private:
      * next swing, or counted down.
      */
     /// A spell a script casts for the player (triggered: no checks, no cost): at `target` (a unit), or itself.
-    package void castTriggeredAt(uint spellId, ulong target)
+    package(dmangos.world) void castTriggeredAt(uint spellId, ulong target)
     {
         const spell = env.worldData.spells.spell(spellId);
         if (spell is null || player is null)
@@ -604,7 +604,7 @@ private:
      * A creature's script makes this player cast `spellId` on itself (EventAI's `CAST_FORCE_TARGET_SELF`: a Death Talon
      * Captain's Mark of Detonation), triggered: a harmful spell too, which CMaNGOS lets a caster cast at itself.
      */
-    package void castForcedOnSelf(uint spellId)
+    package(dmangos.world) void castForcedOnSelf(uint spellId)
     {
         forcedOnSelf = true;
         scope (exit)
@@ -679,7 +679,7 @@ private:
     }
 
     /// Whether `spell` is off its cooldown: its own, and its category's (Ice Block's, the Hearthstone's).
-    package bool spellIsReady(uint spell)
+    package(dmangos.world) bool spellIsReady(uint spell)
     {
         const now = env.now();
         if (auto at = spell in spellReadyAt)
@@ -700,7 +700,7 @@ private:
      * Interrupted: the school of the cast that was going is locked for `ms` (the interrupt's duration); the
      * client sees its spells of the school cooling down (`SMSG_SPELL_COOLDOWN`).
      */
-    package void lockOutSchool(uint school, int ms)
+    package(dmangos.world) void lockOutSchool(uint school, int ms)
     {
         import core.time : msecs;
         import dmangos.protocol.spell : spellCooldown, SpellLockout;
@@ -718,7 +718,7 @@ private:
 
     /// The cooldowns of `spell`, not cast from an item, start now: its own and its category's (Reincarnation has
     /// only its category's hour), with the talents' (Improved Reincarnation).
-    package void startCooldown(const(SpellInfo)* spell)
+    package(dmangos.world) void startCooldown(const(SpellInfo)* spell)
     {
         if (startCooldown(spell, 0, env.now()))
             checkpointCooldowns();
@@ -747,7 +747,7 @@ private:
     }
 
     /// The server stops the shooting: the client is told (`SMSG_CANCEL_AUTO_REPEAT`), or its button stays lit.
-    package void stopAutoRepeat()
+    package(dmangos.world) void stopAutoRepeat()
     {
         if (autoRepeat is null)
             return;
@@ -767,7 +767,7 @@ private:
      * (the ranged weapon's attack time). If movement blocks the shot when due, retry every half
      * second. Wands cancel on movement. A failed cast check also ends the repeat.
      */
-    package void updateAutoRepeat(Duration elapsed)
+    package(dmangos.world) void updateAutoRepeat(Duration elapsed)
     {
         if (autoRepeat is null || player is null)
             return;
@@ -835,7 +835,7 @@ private:
         // A ranged attack that went: the target's auras that proc on it if a player (the shooter's procced as it
         // struck: `spellHitProcs`).
         {
-            import dmangos.world.aurahandlers : ProcFlag;
+            import dmangos.world.spells.aurahandlers : ProcFlag;
 
             if (auto other = playerOnMap(target))
                 other.procAuras(ProcFlag.takeRangedAttack, unit);
@@ -843,7 +843,7 @@ private:
         autoRepeatMs = cast(int) player.values.get!UNIT_FIELD_RANGEDATTACKTIME + cast(int) spell.recoveryTime;
     }
 
-    package SpellCastResult castSpell(const(SpellInfo)* spell, SpellTargets targets, bool triggered, uint itemEntry,
+    package(dmangos.world) SpellCastResult castSpell(const(SpellInfo)* spell, SpellTargets targets, bool triggered, uint itemEntry,
         bool playerHandoff = false)
     {
         // Auto Shot and the like: from now on, at each of their times.
@@ -905,7 +905,7 @@ private:
 
     private Replica remoteLeechTarget(const(SpellInfo)* spell, ulong target)
     {
-        import dmangos.world.spelldamage : isRemoteLeechChannel;
+        import dmangos.world.spells.spelldamage : isRemoteLeechChannel;
 
         if (cluster.sendAreaDamage is null || !target || map.unit(target) || !isRemoteLeechChannel(*spell))
             return null;
@@ -939,7 +939,7 @@ private:
         updateTraps(cast(int) elapsed.total!"msecs");
         if (pendingHits.length)
         {
-            import dmangos.world.spelldamage : isTargetedProcEffect;
+            import dmangos.world.spells.spelldamage : isTargetedProcEffect;
 
             // The missiles that arrive now (a copy: an effect may cast another).
             const diff = cast(int) elapsed.total!"msecs";
@@ -1027,7 +1027,7 @@ private:
     }
 
     /// Whether an effect of `spell` is still flying at `target` (`pendingHits`).
-    package bool missileOnTheWay(const(SpellInfo)* spell, ulong target)
+    package(dmangos.world) bool missileOnTheWay(const(SpellInfo)* spell, ulong target)
     {
         foreach (ref hit; pendingHits)
             if (hit.spell is spell && hit.target == target)
@@ -1044,7 +1044,7 @@ private:
      * (`MSG_CHANNEL_UPDATE`), one that damage breaks breaks. Damage over time pushes nothing back; talents and
      * `RESIST_PUSHBACK` give a chance to lose nothing (Concentration Aura).
      */
-    package void damagedWhileCasting(bool periodic, bool bySelf)
+    package(dmangos.world) void damagedWhileCasting(bool periodic, bool bySelf)
     {
         import std.random : uniform;
 
@@ -1119,7 +1119,7 @@ private:
     }
 
     /// The cast in progress stops; the player and everyone around are told.
-    package void interruptCast(SpellCastResult reason)
+    package(dmangos.world) void interruptCast(SpellCastResult reason)
     {
         if (!generic.active)
             return;
@@ -1134,9 +1134,9 @@ private:
      * A channelled spell (`SPELL_ATTR_EX_IS_CHANNELED`, `_IS_SELF_CHANNELED`)
      * goes on for its duration: `MSG_CHANNEL_START`, and the caster's channel fields for everyone.
      */
-    package void startChannel(const(SpellInfo)* spell, ulong target)
+    package(dmangos.world) void startChannel(const(SpellInfo)* spell, ulong target)
     {
-        import dmangos.world.spellcast : duration;
+        import dmangos.world.spells.spellcast : duration;
 
         const ms = modDuration(spell, duration(*spell, env.clientData, player.data.level));
         if (ms <= 0)
@@ -1163,7 +1163,7 @@ private:
             checkpointSummons(true);
         showChannelStart();
         // Mind Vision (`SPELL_AURA_BIND_SIGHT`): the player sees through the channel's target while it lasts.
-        import dmangos.world.spellids : AuraType;
+        import dmangos.world.spells.spellids : AuraType;
 
         foreach (j; 0 .. 3)
             if (spell.effect[j] == SpellEffect.applyAura && spell.casting.applyAuraName[j] == AuraType.bindSight
@@ -1187,17 +1187,17 @@ private:
      * What this player channels (or last channelled) `spell` at; 0 if it is not that channel's. A channel's last
      * tick comes as it ends (Arcane Missiles' third missile): its target is still known.
      */
-    package ulong channelledAt(const(SpellInfo)* spell)
+    package(dmangos.world) ulong channelledAt(const(SpellInfo)* spell)
     {
         return spell !is null && (channelSpell is spell || lastChannelSpell is spell) ? channelTarget : 0;
     }
 
-    package bool channelActiveAt(const(SpellInfo)* spell, ulong target)
+    package(dmangos.world) bool channelActiveAt(const(SpellInfo)* spell, ulong target)
     {
         return channelSpell is spell && channelTarget == target;
     }
 
-    package void remoteChannelAccepted(const(SpellInfo)* spell, ulong target, ushort peer)
+    package(dmangos.world) void remoteChannelAccepted(const(SpellInfo)* spell, ulong target, ushort peer)
     {
         if (channelActiveAt(spell, target) && namedChannelPeer == peer)
         {
@@ -1206,7 +1206,7 @@ private:
         }
     }
 
-    package bool namedChannelActiveAt(const(SpellInfo)* spell, ulong target, ulong sequence)
+    package(dmangos.world) bool namedChannelActiveAt(const(SpellInfo)* spell, ulong target, ulong sequence)
     {
         return sequence && sequence == namedChannelSequence && channelActiveAt(spell, target);
     }
@@ -1221,7 +1221,7 @@ private:
 
     private void followNamedChannelTarget(int diff)
     {
-        import dmangos.world.spellselection : namedCreatureRange;
+        import dmangos.world.spells.spellselection : namedCreatureRange;
 
         auto target = map.unit(channelTarget);
         if (!target)
@@ -1284,10 +1284,10 @@ private:
 
     /// Far Sight's spot (`SPELL_EFFECT_ADD_FARSIGHT`): a dynamic object at the spell's destination, seen from
     /// until the channel ends (it is the channel's object).
-    package void makeFarSightSpot(const(SpellInfo)* spell, size_t i, const ref SpellTargets targets)
+    package(dmangos.world) void makeFarSightSpot(const(SpellInfo)* spell, size_t i, const ref SpellTargets targets)
     {
         import dmangos.world.objects.dynobject : DynamicObject;
-        import dmangos.world.spellcast : radius;
+        import dmangos.world.spells.spellcast : radius;
 
         Position at = player.position;
         if (targets.mask & TargetFlags.destLocation)
@@ -1328,7 +1328,7 @@ private:
      * The channel ends, at its time or cut short (`cancelled`: moving,
      * `CMSG_CANCEL_CHANNELLING`, another cast), when its auras on the target go with it.
      */
-    package void endChannel(bool cancelled)
+    package(dmangos.world) void endChannel(bool cancelled)
     {
         if (channelSpell is null)
             return;
@@ -1395,8 +1395,8 @@ private:
         // A channel cancelled: its spots go with it.
         if (cancelled && persistentAreas.length)
         {
-            import dmangos.world.caster : Caster;
-            import dmangos.world.spellareas : endPersistentAreas;
+            import dmangos.world.spells.caster : Caster;
+            import dmangos.world.spells.spellareas : endPersistentAreas;
 
             auto me = Caster.of(this);
             const count = persistentAreas.length;
@@ -1430,7 +1430,7 @@ private:
      * waits 5 seconds more for the angler.
      */
     /// Whether `t` is a fishing bobber's template.
-    package static bool isFishingBobber(const(imported!"dmangos.world.objects.gameobject".GameObjectTemplate)* t)
+    package(dmangos.world) static bool isFishingBobber(const(imported!"dmangos.world.objects.gameobject".GameObjectTemplate)* t)
     {
         return t !is null && t.type == imported!"dmangos.world.objects.gameobject".GameObjectType.fishingNode;
     }
@@ -1440,11 +1440,11 @@ private:
      * portal, a Lightwell, at the spot thrown at, else its radius ahead, else somewhere in its range ahead; the
      * caster's, of its level, for the spell's duration.
      */
-    package void transmitObject(const(SpellInfo)* spell, size_t i, const ref SpellTargets targets)
+    package(dmangos.world) void transmitObject(const(SpellInfo)* spell, size_t i, const ref SpellTargets targets)
     {
         import std.math : cos, sin;
         import std.random : uniform01;
-        import dmangos.world.spellcast : duration, radius, range;
+        import dmangos.world.spells.spellcast : duration, radius, range;
 
         const entry = cast(uint) spell.miscValue[i];
         if (entry !in env.worldData.gameObjectTemplates)
@@ -1470,13 +1470,13 @@ private:
         map.flushGameObject(go);
     }
 
-    package void castBobber(const(SpellInfo)* spell, size_t i)
+    package(dmangos.world) void castBobber(const(SpellInfo)* spell, size_t i)
     {
         import std.math : cos, sin;
         import std.random : uniform, uniform01;
         import dmangos.world.objects.gameobject : GameObject, GameObjectSpawn, GameObjectType;
         import dmangos.world.objects : HighGuid, makeGuid;
-        import dmangos.world.spellcast : duration, range;
+        import dmangos.world.spells.spellcast : duration, range;
 
         const entry = cast(uint) spell.miscValue[i];
         const t = entry in env.worldData.gameObjectTemplates;
@@ -1546,30 +1546,30 @@ private:
         map.sendToObservers(go.guid, gameObjectAnimation(go.guid, 0));
     }
 
-    /// A persistent area aura's spot (`dmangos.world.spellareas.makePersistentArea`).
-    package void makePersistentArea(const(SpellInfo)* spell, size_t i, const ref SpellTargets targets, int value)
+    /// A persistent area aura's spot (`dmangos.world.spells.spellareas.makePersistentArea`).
+    package(dmangos.world) void makePersistentArea(const(SpellInfo)* spell, size_t i, const ref SpellTargets targets, int value)
     {
-        import dmangos.world.caster : Caster;
-        static import dmangos.world.spellareas;
+        import dmangos.world.spells.caster : Caster;
+        static import dmangos.world.spells.spellareas;
 
         auto me = Caster.of(this);
         const count = persistentAreas.length;
-        dmangos.world.spellareas.makePersistentArea(me, persistentAreas, spell, i, targets, value);
+        dmangos.world.spells.spellareas.makePersistentArea(me, persistentAreas, spell, i, targets, value);
         if (count != persistentAreas.length)
             checkpointSummons(true);
     }
 
 
 
-    /// The spots' ticks and ends (`dmangos.world.spellareas.updatePersistentAreas`).
+    /// The spots' ticks and ends (`dmangos.world.spells.spellareas.updatePersistentAreas`).
     void updatePersistentAreas(int diff)
     {
-        import dmangos.world.caster : Caster;
-        static import dmangos.world.spellareas;
+        import dmangos.world.spells.caster : Caster;
+        static import dmangos.world.spells.spellareas;
 
         auto me = Caster.of(this);
         const count = persistentAreas.length;
-        dmangos.world.spellareas.updatePersistentAreas(me, persistentAreas, diff);
+        dmangos.world.spells.spellareas.updatePersistentAreas(me, persistentAreas, diff);
         if (count != persistentAreas.length)
             checkpointSummons(true);
     }
@@ -1621,7 +1621,7 @@ private:
      * catch may raise the skill (`professions.fishingSkillUpChance`; a fish that got away gives none, docs/FORMULAS.md
      * "Fishing"); a catch is looted from `fishing_loot_template`, else the fish escaped.
      */
-    package void useBobber(GameObject go)
+    package(dmangos.world) void useBobber(GameObject go)
     {
         import std.random : uniform;
         import dmangos.world.professions : fishingSkillUpChance;
@@ -1767,14 +1767,14 @@ private:
     }
 
     /// Ground casts end when the caster leaves this map or logs out.
-    package void endGroundCasts()
+    package(dmangos.world) void endGroundCasts()
     {
         if (channelSpell !is null && channelSpell.hasEffect(SpellEffect.persistentAreaAura))
             endChannel(true);
         if (persistentAreas.length)
         {
-            import dmangos.world.caster : Caster;
-            import dmangos.world.spellareas : endPersistentAreas;
+            import dmangos.world.spells.caster : Caster;
+            import dmangos.world.spells.spellareas : endPersistentAreas;
 
             auto me = Caster.of(this);
             endPersistentAreas(me, persistentAreas);
@@ -1820,7 +1820,7 @@ private:
         import dmangos.serialization : deserialize;
         import dmangos.world.objects.dynobject : DynamicObject;
         import dmangos.world.objects : counterOf, highGuidOf, HighGuid, temporaryCounterStart;
-        import dmangos.world.spellcast : radius;
+        import dmangos.world.spells.spellcast : radius;
 
         const camera = deserialize!CameraHandoff(reader);
         const at = camera.at;
@@ -1969,7 +1969,7 @@ private:
 
     private const(ubyte)[] groundRecoveryState()
     {
-        import dmangos.world.spellareas : writeGroundAreas;
+        import dmangos.world.spells.spellareas : writeGroundAreas;
         import std.algorithm.searching : any;
 
         const channel = channelSpell !is null && persistentAreas.any!(area => area.spell is channelSpell);
@@ -1990,8 +1990,8 @@ private:
 
     private void restoreGroundRecovery(ref ByteReader state)
     {
-        import dmangos.world.caster : Caster;
-        import dmangos.world.spellareas : readGroundAreas;
+        import dmangos.world.spells.caster : Caster;
+        import dmangos.world.spells.spellareas : readGroundAreas;
         import std.algorithm.comparison : max;
         import std.algorithm.searching : any;
 
@@ -2023,7 +2023,7 @@ private:
 
     private void writeChannelAndGroundHandoff(ref ByteWriter writer)
     {
-        import dmangos.world.spellareas : detachGroundAreas, writeGroundAreas;
+        import dmangos.world.spells.spellareas : detachGroundAreas, writeGroundAreas;
 
         const active = channelSpell !is null;
         if (!persistentAreas.length && !active)
@@ -2058,8 +2058,8 @@ private:
 
     private void readChannelAndGroundHandoff(ref ByteReader reader)
     {
-        import dmangos.world.caster : Caster;
-        import dmangos.world.spellareas : readGroundAreas;
+        import dmangos.world.spells.caster : Caster;
+        import dmangos.world.spells.spellareas : readGroundAreas;
 
         auto state = ByteReader(reader.readBytes(reader.read!uint));
         if (state.empty || state.read!uint != map.id || state.read!uint != map.instanceId)
@@ -2291,7 +2291,7 @@ private:
                 aura.periodTimer[i] = next > 0 ? next : period - (-next % period);
             }
         // The checkpointed slot may hold another aura's icon by now: the aura takes a free one as it is applied.
-        aura.slot = imported!"dmangos.world.auras".noSlot;
+        aura.slot = imported!"dmangos.world.spells.auras".noSlot;
         channelSpell = aura.spell;
         channelTarget = target;
         channelTimer = remaining;
@@ -2457,7 +2457,7 @@ private:
         return true;
     }
 
-    package SpellCastResult checkCast(const(SpellInfo)* spell, const ref SpellTargets targets, bool triggered, uint itemEntry,
+    package(dmangos.world) SpellCastResult checkCast(const(SpellInfo)* spell, const ref SpellTargets targets, bool triggered, uint itemEntry,
         bool start, const(Replica) targetReplica = null, bool playerHandoff = false)
     {
         enum uint castableWhileSitting = 0x08000000; // SPELL_ATTR_CASTABLE_WHILE_SITTING
@@ -2467,7 +2467,7 @@ private:
         if (!triggered && usesComboPoints(*spell)
                 && (comboPoints == 0 || (targets.unit && targets.unit != player.guid && targets.unit != comboTarget)))
             return player.data.classId == 1 ? SpellCastResult.casterAuraState : SpellCastResult.noComboPoints; // a warrior's Overpower
-        import dmangos.world.aurastate : AuraState;
+        import dmangos.world.spells.aurastate : AuraState;
 
         // What its caster needs of itself (`CasterAuraState`: Revenge, Riposte, Mongoose Bite after a block, a dodge
         // or a parry) and of its target (`TargetAuraState`: Execute under a fifth of its health).
@@ -2476,7 +2476,7 @@ private:
         if (!triggered && spell.casting.targetAuraState && targets.unit && targets.unit != player.guid)
             if (auto other = map.unit(targets.unit))
             {
-                import dmangos.world.aurastate : auraStateFlag;
+                import dmangos.world.spells.aurastate : auraStateFlag;
 
                 ref const values = other.kind == UnitKind.creature ? other.creature.values
                     : other.session.player.values;
@@ -2538,7 +2538,7 @@ private:
             return result;
         if (!triggered && !preflight)
         {
-            const classResult = classCastCheck(spell, targets); // `dmangos.world.classspells`
+            const classResult = classCastCheck(spell, targets); // `dmangos.world.spells.classspells`
             if (classResult != SpellCastResult.ok)
                 return classResult;
         }
@@ -2623,7 +2623,7 @@ private:
                         && (spell.casting.applyAuraName[i] == AuraType.mechanicImmunity
                             || spell.casting.applyAuraName[i] == AuraType.mechanicImmunityMask)))
                 return SpellCastResult.ok;
-        import dmangos.world.spellcast : preventionPacify, preventionSilence;
+        import dmangos.world.spells.spellcast : preventionPacify, preventionSilence;
 
         if (flags & UnitFlags.stunned)
             return SpellCastResult.stunned;
@@ -2743,7 +2743,7 @@ private:
      * a chance to improve the skill (twice for elites), and the corpse no longer skinnable; once the
      * skin is all taken, the corpse goes.
      */
-    package void skinCreature(ulong target)
+    package(dmangos.world) void skinCreature(ulong target)
     {
         import dmangos.world.loot : ClientLootType, Loot, LootRule;
         import dmangos.world.loothandlers : bindCreatureLoot;
@@ -2784,7 +2784,7 @@ private:
      * money by both levels) as loot for this player alone. Pockets not yet emptied open again as they
      * were; emptied, they are empty until `creature_pickpocket_restock_delay` has passed.
      */
-    package void pickPocket(ulong target)
+    package(dmangos.world) void pickPocket(ulong target)
     {
         import std.random : uniform;
         import dmangos.world.loot : ClientLootType, Loot, LootRule;
@@ -2833,7 +2833,7 @@ private:
     }
 
     /// The power `spell` costs this player.
-    package int costOf(const ref SpellInfo spell)
+    package(dmangos.world) int costOf(const ref SpellInfo spell)
     {
         if (powerCheat)
             return 0;
@@ -2957,7 +2957,7 @@ private:
         r[1] = spellMod(SpellModOp.range, spell, r[1]);
         const p = player.position;
         const distance = ((p.x - at.x) ^^ 2 + (p.y - at.y) ^^ 2 + (p.z - at.z) ^^ 2) ^^ 0.5f;
-        import dmangos.world.spelldamage : spellRangeResult;
+        import dmangos.world.spells.spelldamage : spellRangeResult;
 
         const inRange = spellRangeResult(*spell, r[0], r[1], distance, player.values.get!UNIT_FIELD_COMBATREACH, reach);
         if (inRange != SpellCastResult.ok)
@@ -2973,8 +2973,8 @@ private:
      */
     SpellCastResult go(Casting c)
     {
-        import dmangos.world.spelldamage : isChainHealEffect, isHostileAreaEffect, isHostileChainEffect, spellJumpRadius;
-        import dmangos.world.spellselection : namedCreatureEntry, namedCreatureRange;
+        import dmangos.world.spells.spelldamage : isChainHealEffect, isHostileAreaEffect, isHostileChainEffect, spellJumpRadius;
+        import dmangos.world.spells.spellselection : namedCreatureEntry, namedCreatureRange;
 
         // `TARGET_FLAG_UNIT`, `_UNIT_ENEMY`, `_UNIT_ALLY`, `_CORPSE_ENEMY`, `_UNIT_DEAD`, `_CORPSE_ALLY`: a spell's
         // `Targets` that let the client name a unit.
@@ -3059,8 +3059,8 @@ private:
         TargetResult[] results;
         RemotePartyHeal[] remoteHeals;
         RemoteAreaDamage[] remoteDamage;
-        import dmangos.world.spelldamage : databaseSpellEffect, namedCreatureShape;
-        import dmangos.world.spellselection : namedCreatureCenter, spellCone, namedCreatureRadius,
+        import dmangos.world.spells.spelldamage : databaseSpellEffect, namedCreatureShape;
+        import dmangos.world.spells.spellselection : namedCreatureCenter, spellCone, namedCreatureRadius,
             namedCreatureEntry, namedCreaturesInArea, nearestNamedCreature;
 
         const namedEffect = remoteSpells.namedCreatureRouting(spell);
@@ -3264,7 +3264,7 @@ private:
                     if (missOf[target] == SpellMissInfo.none && target != player.guid)
                         if (auto creature = map.creatureAt(target))
                         {
-                            import dmangos.world.spellcast : isReflectable, reflectChance;
+                            import dmangos.world.spells.spellcast : isReflectable, reflectChance;
                             import std.random : uniform01;
 
                             const chance = isReflectable(*spell) && spellEnemy(creature)
@@ -3291,8 +3291,8 @@ private:
         }
         if (wildObjectOnly)
         {
-            import dmangos.world.caster : Caster;
-            import dmangos.world.spellsummons : OutdoorObjectCast, commitWildObjectCast;
+            import dmangos.world.spells.caster : Caster;
+            import dmangos.world.spells.spellsummons : OutdoorObjectCast, commitWildObjectCast;
             import std.algorithm.searching : any;
 
             if (effectTargets[0].any!(target => missOf[target] == SpellMissInfo.none))
@@ -3466,7 +3466,7 @@ private:
         // enemy as such, else as a helpful one.
         if (!c.triggered && results.length)
         {
-            import dmangos.world.procs : ProcEx, ProcHit, spellProcFlags;
+            import dmangos.world.spells.procs : ProcEx, ProcHit, spellProcFlags;
 
             bool harmful;
             UnitRef first;
@@ -3529,7 +3529,7 @@ private:
         }
         spellThreatBonus(spell, landed, results.length);
         landedWithoutDamageProcs(spell, c.triggered, landed);
-        trapEffectLanded(spell, landed); // Entrapment (dmangos.world.physicalclasses)
+        trapEffectLanded(spell, landed); // Entrapment (dmangos.world.spells.physicalclasses)
         classAfterEffects(spell, landed, dodgedBy);
         harmlessHitProcs(spell, landed);
         flushPlayerChanges();
@@ -3538,14 +3538,14 @@ private:
         return SpellCastResult.ok;
     }
 
-    /// The hit roll at `target` (`dmangos.world.spelleffects.rollHit`).
+    /// The hit roll at `target` (`dmangos.world.spells.spelleffects.rollHit`).
     SpellMissInfo rollHit(const ref SpellInfo spell, ulong target)
     {
-        import dmangos.world.caster : Caster;
-        static import dmangos.world.spelleffects;
+        import dmangos.world.spells.caster : Caster;
+        static import dmangos.world.spells.spelleffects;
 
         auto me = Caster.of(this);
-        return dmangos.world.spelleffects.rollHit(me, &spell, target == player.guid ? UnitRef.init : map.unit(target));
+        return dmangos.world.spells.spelleffects.rollHit(me, &spell, target == player.guid ? UnitRef.init : map.unit(target));
     }
 
     // -----------------------------------------------------------------------
@@ -3569,7 +3569,7 @@ private:
     private void rollAreaDamage(const(SpellInfo)* spell, const ref Casting c, ref RemoteAreaDamage remote)
     {
         import dmangos.world.combat : creatureTypes;
-        import dmangos.world.spelldamage : SpellBounce;
+        import dmangos.world.spells.spelldamage : SpellBounce;
 
         const school = spell.casting.school;
         auto hit = &remote.hit;
@@ -3595,9 +3595,9 @@ private:
 
     private bool sendRolledReplicaEffect(const(SpellInfo)* spell, const ref Casting c, ref RemoteAreaDamage remote)
     {
-        import dmangos.world.caster : Caster;
-        import dmangos.world.spellauras : auraCast;
-        import dmangos.world.spelldamage : crystalPrison, remoteTargetAuraEffects, rollHealing;
+        import dmangos.world.spells.caster : Caster;
+        import dmangos.world.spells.spellauras : auraCast;
+        import dmangos.world.spells.spelldamage : crystalPrison, remoteTargetAuraEffects, rollHealing;
 
         auto hit = &remote.hit;
         const i = hit.effect;
@@ -3643,10 +3643,10 @@ private:
     }
 
     /// A proc's effects on a named target are applied where that target is simulated.
-    package void castProcAtReplica(const(SpellInfo)* spell, Replica target,
-        imported!"dmangos.world.classspells".CustomValues custom, bool channelled = false)
+    package(dmangos.world) void castProcAtReplica(const(SpellInfo)* spell, Replica target,
+        imported!"dmangos.world.spells.classspells".CustomValues custom, bool channelled = false)
     {
-        import dmangos.world.spelldamage : isTargetedProcEffect;
+        import dmangos.world.spells.spelldamage : isTargetedProcEffect;
 
         if (cluster.sendAreaDamage is null || target.owner == env.node)
             return;
@@ -3690,7 +3690,7 @@ private:
 
     private void collectPartyHeals(const(SpellInfo)* spell, size_t i, ref RemotePartyHeal[] found)
     {
-        import dmangos.world.spelldamage : isPartyHealEffect, withinPartyHealRadius;
+        import dmangos.world.spells.spelldamage : isPartyHealEffect, withinPartyHealRadius;
 
         if (!isPartyHealEffect(*spell, i))
             return;
@@ -3715,8 +3715,8 @@ private:
 
     private void sendRolledPartyHeal(const(SpellInfo)* spell, const ref Casting c, ref RemotePartyHeal remote)
     {
-        import dmangos.world.caster : Caster;
-        import dmangos.world.spelldamage : rollHealing, SpellBounce;
+        import dmangos.world.spells.caster : Caster;
+        import dmangos.world.spells.spelldamage : rollHealing, SpellBounce;
 
         effectCustom = c.custom;
         scope (exit)
@@ -3735,11 +3735,11 @@ private:
         }
     }
 
-    /// Effect `i` of the cast `c` on `target`: the effect stage every caster shares (`dmangos.world.spelleffects`).
+    /// Effect `i` of the cast `c` on `target`: the effect stage every caster shares (`dmangos.world.spells.spelleffects`).
     void doEffect(const(SpellInfo)* spell, size_t i, ulong target, ref Casting c, uint bounce = 0)
     {
-        import dmangos.world.caster : Caster;
-        import dmangos.world.spelleffects : applyEffect;
+        import dmangos.world.spells.caster : Caster;
+        import dmangos.world.spells.spelleffects : applyEffect;
 
         auto me = Caster.of(this);
         applyEffect(me, spell, i, target, c, bounce);
@@ -3750,7 +3750,7 @@ private:
      * for each combo point of a finishing move (`EffectPointsPerComboPoint`; Eviscerate 3% of the attack power a
      * point too: CMaNGOS's `EffectSchoolDMG`), with its modifiers (`effectMod`).
      */
-    package int effectAmount(const(SpellInfo)* spell, size_t i)
+    package(dmangos.world) int effectAmount(const(SpellInfo)* spell, size_t i)
     {
         int base = effectCustom.has(i) ? effectCustom.values[i] : effectValue(*spell, i, player.data.level, uniform01(map.random));
         if (castCombo)
@@ -3769,7 +3769,7 @@ private:
      * `SPELL_EFFECT_SKIN_PLAYER_CORPSE` (Remove Insignia): a dead enemy's corpse (`TARGET_FLAG_PVP_CORPSE`), or its
      * body not yet released, within reach and marked for it.
      */
-    package void removeInsigniaEffect(const ref SpellTargets targets)
+    package(dmangos.world) void removeInsigniaEffect(const ref SpellTargets targets)
     {
         import dmangos.world.corpse : Corpse, CorpseFlags;
         import dmangos.world.defines : UnitFlags;
@@ -3798,7 +3798,7 @@ private:
     }
 
     /// An instant kill: `SMSG_SPELLINSTAKILLLOG` around, and damage of all the target's health.
-    package void instakill(const(SpellInfo)* spell, ulong target)
+    package(dmangos.world) void instakill(const(SpellInfo)* spell, ulong target)
     {
         const killLog = imported!"dmangos.protocol.spell".instakillLog(target, spell.id);
         if (auto creature = cast(Creature) map.findObject(target))
@@ -3825,7 +3825,7 @@ private:
     }
 
     /// The cooldowns still running, saved, with when they end (Unix time).
-    package void saveCooldowns()
+    package(dmangos.world) void saveCooldowns()
     {
         import dmangos.world.data.database : CooldownRecord;
 
@@ -3855,7 +3855,7 @@ private:
     }
 
     /// The saved cooldowns that have not ended yet, loaded.
-    package void loadCooldowns()
+    package(dmangos.world) void loadCooldowns()
     {
         const now = env.now(), unixNow = env.unixTime;
         foreach (r; env.worldDatabase.loadCooldowns(player.data.guid))
@@ -3873,7 +3873,7 @@ private:
     }
 
     /// The cooldowns running, as `SMSG_INITIAL_SPELLS` lists them.
-    package InitialCooldown[] initialCooldowns()
+    package(dmangos.world) InitialCooldown[] initialCooldowns()
     {
         const now = env.now();
         InitialCooldown[] list;
@@ -3911,7 +3911,7 @@ private:
     }
 
     /// A spell's cooldown cleared: `SMSG_CLEAR_COOLDOWN`, and the spell ready again.
-    package void clearCooldownFor(uint spell)
+    package(dmangos.world) void clearCooldownFor(uint spell)
     {
         bool changed = spellReadyAt.remove(spell);
         // The category it started (an item's own, as a potion's), else the spell's.
@@ -3926,7 +3926,7 @@ private:
     }
 
     /// Clears the cooldowns of the spells known of a skill line, but `calledFrom`.
-    package void clearCooldownsOnLine(uint skillLine, uint calledFrom)
+    package(dmangos.world) void clearCooldownsOnLine(uint skillLine, uint calledFrom)
     {
         foreach (spell; player.spells.dup)
         {
@@ -3939,7 +3939,7 @@ private:
     }
 
     /// A duration with the modifiers (an aura's that lasts until cancelled stays so).
-    package int modDuration(const(SpellInfo)* spell, int ms)
+    package(dmangos.world) int modDuration(const(SpellInfo)* spell, int ms)
     {
         if (castCombo)
             if (const entry = env.clientData.spellDurations.lookup(spell.casting.durationIndex))
@@ -3989,7 +3989,7 @@ private:
      * hearthstone's hour), queued right after what the cast wrote (its reagents, its item): a crash before the next
      * periodic save does not hand the cooldown back while what it made stays.
      */
-    package void checkpointCooldowns()
+    package(dmangos.world) void checkpointCooldowns()
     {
         if (!env.canWrite() || savedUnread)
             return;
@@ -4008,12 +4008,12 @@ private:
     // -----------------------------------------------------------------------
 
     /// The combo points (0 to 5) on `comboTarget`, built by Sinister Strike and the like, spent by finishing moves.
-    package ubyte comboPoints;
-    package ulong comboTarget;     /// ditto: whom they are on
+    package(dmangos.world) ubyte comboPoints;
+    package(dmangos.world) ulong comboTarget;     /// ditto: whom they are on
     private ubyte castCombo; // the points the finishing move being cast uses (its value, its duration)
 
     /// A finishing move: it uses the combo points (`SPELL_ATTR_EX_FINISHING_MOVE_DAMAGE`, `_DURATION`).
-    package static bool usesComboPoints(const ref SpellInfo spell) pure nothrow @nogc @safe
+    package(dmangos.world) static bool usesComboPoints(const ref SpellInfo spell) pure nothrow @nogc @safe
     {
         enum uint finishingDamage = 0x00100000, finishingDuration = 0x00400000;
         return (spell.attributesEx & (finishingDamage | finishingDuration)) != 0;
@@ -4021,7 +4021,7 @@ private:
 
     /// `count` combo points on `target` (CMaNGOS's `Unit::AddComboPoints`): added on the same target, else they
     /// start again on it; at most five.
-    package void addComboPoints(ulong target, int count)
+    package(dmangos.world) void addComboPoints(ulong target, int count)
     {
         if (count == 0 || target == 0)
             return;
@@ -4033,7 +4033,7 @@ private:
     }
 
     /// The combo points are spent (or lost).
-    package void clearComboPoints()
+    package(dmangos.world) void clearComboPoints()
     {
         if (comboTarget == 0)
             return;
@@ -4060,7 +4060,7 @@ private:
     }
 
     /// A retaining aura ran out (`AURA_REMOVE_BY_EXPIRE`): its points go.
-    package void retainedComboPointsExpired(int points)
+    package(dmangos.world) void retainedComboPointsExpired(int points)
     {
         if (!droppingRetained && comboTarget && points > 0)
             addComboPoints(comboTarget, -points);
@@ -4074,7 +4074,7 @@ private:
     }
 
     /// `spell` held in use until its aura ends (`cooldownEvent`), as after a login with the aura on.
-    package void holdForCooldownEvent(const(SpellInfo)* spell)
+    package(dmangos.world) void holdForCooldownEvent(const(SpellInfo)* spell)
     {
         if (spell.id !in eventCooldowns)
             eventCooldowns[spell.id] = 0;
@@ -4088,7 +4088,7 @@ private:
      * The aura of a spell whose cooldown starts on an event ended: its cooldown starts now, and the client's
      * (`SMSG_COOLDOWN_EVENT`, CMaNGOS's `SendCooldownEvent`).
      */
-    package void cooldownEvent(const(SpellInfo)* spell)
+    package(dmangos.world) void cooldownEvent(const(SpellInfo)* spell)
     {
         const item = spell.id in eventCooldowns;
         if (item is null)
@@ -4142,7 +4142,7 @@ private:
     }
 
     /// `value` of `spell`'s property `op`, with this player's spell modifiers (talents).
-    package T spellMod(T)(SpellModOp op, const(SpellInfo)* spell, T value)
+    package(dmangos.world) T spellMod(T)(SpellModOp op, const(SpellInfo)* spell, T value)
     {
         const modified = applySpellMod(player.auras.list, op, *spell, value);
         if (modified != value)
@@ -4151,7 +4151,7 @@ private:
     }
 
     /// What a spell's threat is times (`Caster.threatFactor`): its threat modifiers, its `spell_threat` multiplier.
-    package float threatFactor(const(SpellInfo)* spell)
+    package(dmangos.world) float threatFactor(const(SpellInfo)* spell)
     {
         import dmangos.world.creatures.creatureai : spellAttrExNoThreat;
 
@@ -4175,7 +4175,7 @@ private:
     private void noteChargedMods(SpellModOp op, const(SpellInfo)* spell)
     {
         import std.algorithm.searching : canFind;
-        import dmangos.world.spellmods : affects;
+        import dmangos.world.spells.spellmods : affects;
 
         foreach (aura; player.auras.list)
         {
@@ -4225,16 +4225,16 @@ private:
     }
 
     /// An effect's value with the modifiers of its own index and of all effects (and the class rules': Permafrost).
-    package int effectMod(const(SpellInfo)* spell, size_t i, int value)
+    package(dmangos.world) int effectMod(const(SpellInfo)* spell, size_t i, int value)
     {
         return spellMod(SpellModOp.allEffects, spell, classEffectMod(spell, i, spellMod(effectOp(i), spell, value)));
     }
 
-    /// `SPELL_EFFECT_DISPEL` by this player at `target` (0: itself) (`dmangos.world.spellauras.dispel`).
-    package void dispelEffect(const(SpellInfo)* spell, size_t i, ulong target, int count)
+    /// `SPELL_EFFECT_DISPEL` by this player at `target` (0: itself) (`dmangos.world.spells.spellauras.dispel`).
+    package(dmangos.world) void dispelEffect(const(SpellInfo)* spell, size_t i, ulong target, int count)
     {
-        import dmangos.world.caster : Caster;
-        import dmangos.world.spellauras : dispel;
+        import dmangos.world.spells.caster : Caster;
+        import dmangos.world.spells.spellauras : dispel;
 
         auto me = Caster.of(this);
         dispel(me, spell, i, target == 0 ? unit : map.unit(target), count);
@@ -4244,7 +4244,7 @@ private:
      * A partial resist by a player of `level` with `resistance` (no level bonus, as a creature has): a share
      * of `damage` resisted (taken off it, and returned); a negative resistance adds to it instead.
      */
-    package uint partialResist(ref uint damage, int resistance, uint level)
+    package(dmangos.world) uint partialResist(ref uint damage, int resistance, uint level)
     {
         import std.random : uniform;
         import dmangos.world.combat : Fighter, partiallyResisted;
@@ -4263,7 +4263,7 @@ private:
      * player, with the effect's share (effect 18) or amounts (113: the value its health, the misc value
      * its mana) of health and mana.
      */
-    package void resurrectEffect(const(SpellInfo)* spell, size_t i, ulong target, int value, const ref Casting c)
+    package(dmangos.world) void resurrectEffect(const(SpellInfo)* spell, size_t i, ulong target, int value, const ref Casting c)
     {
         import dmangos.world.corpse : Corpse;
         import dmangos.world.player : DeathState;
@@ -4296,13 +4296,13 @@ private:
     /// Percent less often its spells miss (`MOD_SPELL_HIT_CHANCE` auras).
     @property float spellHitBonus()
     {
-        import dmangos.world.auras : AuraType;
+        import dmangos.world.spells.auras : AuraType;
 
         return player.auras.total(AuraType.modSpellHitChance);
     }
 
     /// ditto, for `spell`: and its modifiers' (`SPELLMOD_RESIST_MISS_CHANCE`: Arcane Focus, Suppression, Shadow Focus).
-    package float spellHitBonusOf(const(SpellInfo)* spell)
+    package(dmangos.world) float spellHitBonusOf(const(SpellInfo)* spell)
     {
         return spellHitBonus + spellMod(SpellModOp.resistMissChance, spell, 0);
     }
@@ -4312,7 +4312,7 @@ private:
      * The crit chance of `spell` at `victim` (`Unit::RollSpellCritOutcome`): a melee or ranged ability's is its
      * weapon's, a spell's the spell crit; and what the class rules add (Shatter).
      */
-    package float critChanceOf(const(SpellInfo)* spell, UnitRef victim)
+    package(dmangos.world) float critChanceOf(const(SpellInfo)* spell, UnitRef victim)
     {
         float chance = spellCritOf(spell);
         if (victim && (spell.casting.dmgClass == DamageClass.melee || spell.casting.dmgClass == DamageClass.ranged))
@@ -4328,16 +4328,16 @@ private:
     }
 
     /// A crit's damage (`Caster.critDamage`).
-    package uint critDamage(const(SpellInfo)* spell, uint damage, uint victimType = 0)
+    package(dmangos.world) uint critDamage(const(SpellInfo)* spell, uint damage, uint victimType = 0)
     {
-        import dmangos.world.caster : Caster;
+        import dmangos.world.spells.caster : Caster;
 
         return Caster.of(this).critDamage(spell, damage, victimType);
     }
 
-    package float spellCritOf(const(SpellInfo)* spell)
+    package(dmangos.world) float spellCritOf(const(SpellInfo)* spell)
     {
-        import dmangos.world.auras : AuraType;
+        import dmangos.world.spells.auras : AuraType;
 
         // And what auras add: to every spell's crit, and to its school's.
         return spellCrit() + spellMod(SpellModOp.critChance, spell, 0) + player.auras.total(AuraType.modSpellCritChance)
@@ -4359,7 +4359,7 @@ private:
     }
 
     /// The player `target`, if this player may attack it (a duel's opponent); null otherwise.
-    package typeof(this) enemyPlayer(ulong target)
+    package(dmangos.world) typeof(this) enemyPlayer(ulong target)
     {
         if (target == player.guid)
             return null;
@@ -4394,7 +4394,7 @@ private:
     /// `spell_script_target` gives the spell; 0 if none.
     private UnitRef scriptTargetNear(const(SpellInfo)* spell, const(uint)[] entries, bool acrossNodes)
     {
-        import dmangos.world.spellselection : namedCreatureRange, nearestNamedCreature;
+        import dmangos.world.spells.spellselection : namedCreatureRange, nearestNamedCreature;
 
         return nearestNamedCreature(map, player.position, namedCreatureRange(*spell, env.clientData),
             entries, 0, acrossNodes, (ulong guid) => map.questSpawnVisible(player, guid));
@@ -4408,7 +4408,7 @@ private:
     ulong[] areaTargets(const(SpellInfo)* spell, size_t i, const ref SpellTargets targets, bool remoteEnemies = false)
     {
         import std.math : atan2, PI;
-        import dmangos.world.spellselection : excludedAreaTarget;
+        import dmangos.world.spells.spellselection : excludedAreaTarget;
 
         const a = spell.implicitTargetA[i], b = spell.casting.implicitTargetB[i];
         ImplicitTarget kind = b != ImplicitTarget.none && isAreaTargetKind(b) ? b : a;
@@ -4434,7 +4434,7 @@ private:
                 partyOf = targets.unit;
                 center = friend.character.position;
             }
-        import dmangos.world.spellselection : inSpellCone, spellCone;
+        import dmangos.world.spells.spellselection : inSpellCone, spellCone;
 
         const coneDegrees = spellCone(env.worldData, spell.id);
         bool within(Position p)
@@ -4462,7 +4462,7 @@ private:
         }
         with (ImplicitTarget) if (kind == enemiesAroundSource || kind == enemiesAroundDest || kind == enemiesInCone)
         {
-            import dmangos.world.spellselection : unitsInArea;
+            import dmangos.world.spells.spellselection : unitsInArea;
 
             const excluded = excludedAreaTarget(spell.id, i, targets.unit);
             // Its enemies there: the creatures it may hurt, and the players it may fight (a duel's, an enemy faction's).
@@ -4484,7 +4484,7 @@ private:
                     if (object.guid != excluded && remoteEnemy(replica) && within(replica.position))
                         found ~= replica.guid;
                 }
-            import dmangos.world.spellselection : mostAffected;
+            import dmangos.world.spells.spellselection : mostAffected;
 
             return mostAffected(map, found, spell.casting.maxAffectedTargets, targets.unit, center);
         }
@@ -4542,7 +4542,7 @@ private:
     /// From `first`, jump to the most injured eligible player within reach of the previous target.
     SpellJump[] friendlyChainTargets(ulong first, uint count, Group group)
     {
-        import dmangos.world.spelldamage : spellJumpRadius;
+        import dmangos.world.spells.spelldamage : spellJumpRadius;
 
         const initial = map.unit(first);
         if (!initial)
@@ -4593,7 +4593,7 @@ private:
     /// Pick the closest eligible enemy to the last target, sharing the count across nodes.
     SpellJump[] chainTargets(ulong first, uint count, bool includePlayers)
     {
-        import dmangos.world.spelldamage : spellJumpRadius;
+        import dmangos.world.spells.spelldamage : spellJumpRadius;
 
         const initial = map.unit(first);
         if (!initial || (!includePlayers && initial.kind != UnitKind.creature))
@@ -4638,27 +4638,27 @@ private:
         return chain;
     }
 
-    /// A school's damage to a player (`dmangos.world.spelldamage.spellDamage`). Returns the damage dealt.
-    package uint spellDamageToPlayer(const(SpellInfo)* spell, typeof(this) other, uint damage, bool withBonus = true,
+    /// A school's damage to a player (`dmangos.world.spells.spelldamage.spellDamage`). Returns the damage dealt.
+    package(dmangos.world) uint spellDamageToPlayer(const(SpellInfo)* spell, typeof(this) other, uint damage, bool withBonus = true,
         int modOp = -1)
     {
-        import dmangos.world.caster : Caster;
-        import dmangos.world.spelldamage : SpellDamage;
-        static import dmangos.world.spelldamage;
+        import dmangos.world.spells.caster : Caster;
+        import dmangos.world.spells.spelldamage : SpellDamage;
+        static import dmangos.world.spells.spelldamage;
 
         auto me = Caster.of(this);
-        return dmangos.world.spelldamage.spellDamage(me, spell, other.unit, damage, spell.casting.school,
+        return dmangos.world.spells.spelldamage.spellDamage(me, spell, other.unit, damage, spell.casting.school,
             SpellDamage(withBonus, modOp));
     }
 
-    /// The damage bonus of a direct spell (`dmangos.world.spelldamage.spellDamageBonus`).
-    package uint spellDamageBonus(const(SpellInfo)* spell, uint school)
+    /// The damage bonus of a direct spell (`dmangos.world.spells.spelldamage.spellDamageBonus`).
+    package(dmangos.world) uint spellDamageBonus(const(SpellInfo)* spell, uint school)
     {
-        import dmangos.world.caster : Caster;
-        static import dmangos.world.spelldamage;
+        import dmangos.world.spells.caster : Caster;
+        static import dmangos.world.spells.spelldamage;
 
         auto me = Caster.of(this);
-        return dmangos.world.spelldamage.spellDamageBonus(me, spell, school);
+        return dmangos.world.spells.spelldamage.spellDamageBonus(me, spell, school);
     }
 
 
@@ -4666,18 +4666,18 @@ private:
      * The caster's spell power for spells of the schools in `schoolMask` (`SpellBaseDamageBonusDone`): its
      * `MOD_DAMAGE_DONE` auras (each stack's: Unstable Power's twelve) and spirit's share (Spiritual Guidance).
      */
-    package int spellPower(uint schoolMask)
+    package(dmangos.world) int spellPower(uint schoolMask)
     {
-        import dmangos.world.auras : AuraType;
+        import dmangos.world.spells.auras : AuraType;
 
         return player.auras.totalByMiscMask(AuraType.modDamageDone, cast(int) schoolMask)
             + spellPowerFromSpirit(AuraType.modSpellDamageOfStatPercent, cast(int) schoolMask);
     }
 
     /// The caster's healing power: its `MOD_HEALING_DONE` auras (each stack's) and spirit's share.
-    package int healingPower()
+    package(dmangos.world) int healingPower()
     {
-        import dmangos.world.auras : AuraType;
+        import dmangos.world.spells.auras : AuraType;
 
         return player.auras.total(AuraType.modHealingDone) + spellPowerFromSpirit(AuraType.modSpellHealingOfStatPercent, -1);
     }
@@ -4698,28 +4698,28 @@ private:
     }
 
     /// A target's resistance to `school` as this caster's spells meet it (`Caster.targetResistance`).
-    package int targetResistance(int resistance, uint school)
+    package(dmangos.world) int targetResistance(int resistance, uint school)
     {
-        import dmangos.world.caster : Caster;
+        import dmangos.world.spells.caster : Caster;
 
         return Caster.of(this).targetResistance(resistance, school);
     }
 
-    /// The healing bonus (`dmangos.world.spelldamage.healingBonus`).
-    package uint healingBonus(const(SpellInfo)* spell)
+    /// The healing bonus (`dmangos.world.spells.spelldamage.healingBonus`).
+    package(dmangos.world) uint healingBonus(const(SpellInfo)* spell)
     {
-        import dmangos.world.caster : Caster;
-        static import dmangos.world.spelldamage;
+        import dmangos.world.spells.caster : Caster;
+        static import dmangos.world.spells.spelldamage;
 
         auto me = Caster.of(this);
-        return dmangos.world.spelldamage.healingBonus(me, spell);
+        return dmangos.world.spells.spelldamage.healingBonus(me, spell);
     }
 
     /**
      * `damage` with what auras make of it: the caster's for its school and the victim's creature type
      * (`MOD_DAMAGE_PERCENT_DONE`, `MOD_DAMAGE_DONE_VERSUS`), the victim's for the school (`taken`).
      */
-    package uint spellDamageFactors(uint damage, uint school, uint victimType, const ref float[7] taken,
+    package(dmangos.world) uint spellDamageFactors(uint damage, uint school, uint victimType, const ref float[7] taken,
         const ref int[7] takenFlat)
     {
         import dmangos.world.combat : creatureTypes;
@@ -4732,25 +4732,25 @@ private:
         return total > 0 ? cast(uint) total : 0;
     }
 
-    /// The crit chance more of a spell of `school` at the bearer of `auras` (`dmangos.world.spelldamage.spellCritTaken`).
-    package static float spellCritTaken(A)(const ref A auras, uint school)
+    /// The crit chance more of a spell of `school` at the bearer of `auras` (`dmangos.world.spells.spelldamage.spellCritTaken`).
+    package(dmangos.world) static float spellCritTaken(A)(const ref A auras, uint school)
     {
-        static import dmangos.world.spelldamage;
+        static import dmangos.world.spells.spelldamage;
 
-        return dmangos.world.spelldamage.spellCritTaken(auras, school);
+        return dmangos.world.spells.spelldamage.spellCritTaken(auras, school);
     }
 
-    /// A school's damage to a creature (`dmangos.world.spelldamage.spellDamage`; `periodic`: a persistent area's
+    /// A school's damage to a creature (`dmangos.world.spells.spelldamage.spellDamage`; `periodic`: a persistent area's
     /// tick). Returns the damage dealt.
-    package uint spellDamage(const(SpellInfo)* spell, Creature victim, uint damage, uint school, bool withBonus = true,
+    package(dmangos.world) uint spellDamage(const(SpellInfo)* spell, Creature victim, uint damage, uint school, bool withBonus = true,
         int modOp = -1, bool periodic = false)
     {
-        import dmangos.world.caster : Caster;
-        import dmangos.world.spelldamage : SpellDamage;
-        static import dmangos.world.spelldamage;
+        import dmangos.world.spells.caster : Caster;
+        import dmangos.world.spells.spelldamage : SpellDamage;
+        static import dmangos.world.spells.spelldamage;
 
         auto me = Caster.of(this);
-        return dmangos.world.spelldamage.spellDamage(me, spell, map.unitOf(victim), damage, school,
+        return dmangos.world.spells.spelldamage.spellDamage(me, spell, map.unitOf(victim), damage, school,
             SpellDamage(withBonus, modOp, periodic));
     }
 
@@ -4758,7 +4758,7 @@ private:
      * Weapon damage: the weapon's damage, plus the effect's bonus (or times its percentage),
      * less armor; a crit is double (the melee crit chance); a block takes off what the shield stops.
      */
-    package void weaponSpellDamage(const(SpellInfo)* spell, size_t i, UnitRef victim, int value)
+    package(dmangos.world) void weaponSpellDamage(const(SpellInfo)* spell, size_t i, UnitRef victim, int value)
     {
         // Only the first weapon damage effect deals the damage; the others add to it.
         foreach (j; 0 .. i)
@@ -4838,7 +4838,7 @@ private:
      */
     private void harmlessHitProcs(const(SpellInfo)* spell, const(ulong)[] landed)
     {
-        import dmangos.world.procs : ProcEx, ProcHit, spellProcFlags;
+        import dmangos.world.spells.procs : ProcEx, ProcHit, spellProcFlags;
 
         foreach (i; 0 .. 3)
             switch (spell.effect[i])
@@ -4862,10 +4862,10 @@ private:
     }
 
     /// This player's damaging spell (`spell`) hit `victim` for `damage`: its procs and the victim's
-    /// (`dmangos.world.procs`, `victimAuraProcs`).
-    package void spellHitProcs(const(SpellInfo)* spell, UnitRef victim, bool crit, uint damage, ubyte hand = 0)
+    /// (`dmangos.world.spells.procs`, `victimAuraProcs`).
+    package(dmangos.world) void spellHitProcs(const(SpellInfo)* spell, UnitRef victim, bool crit, uint damage, ubyte hand = 0)
     {
-        import dmangos.world.procs : ProcEx, ProcHit, spellProcFlags;
+        import dmangos.world.spells.procs : ProcEx, ProcHit, spellProcFlags;
 
         if (!victim || !victim.alive)
             return;
@@ -4883,7 +4883,7 @@ private:
      */
     private void landedWithoutDamageProcs(const(SpellInfo)* spell, bool triggered, const(ulong)[] landed)
     {
-        import dmangos.world.procs : ProcEx, ProcHit, spellProcFlags;
+        import dmangos.world.spells.procs : ProcEx, ProcHit, spellProcFlags;
 
         if (triggered)
             return;
@@ -4917,11 +4917,11 @@ private:
         dealDamage(unit, map.unitOf(victim), damage, blow);
     }
 
-    /// A heal of `target` (`dmangos.world.spelldamage.spellHeal`).
-    package void heal(const(SpellInfo)* spell, ulong target, int value)
+    /// A heal of `target` (`dmangos.world.spells.spelldamage.spellHeal`).
+    package(dmangos.world) void heal(const(SpellInfo)* spell, ulong target, int value)
     {
-        import dmangos.world.caster : Caster;
-        import dmangos.world.spelldamage : spellHeal;
+        import dmangos.world.spells.caster : Caster;
+        import dmangos.world.spells.spelldamage : spellHeal;
 
         auto me = Caster.of(this);
         spellHeal(me, spell, map.unit(target), value);
@@ -4929,7 +4929,7 @@ private:
 
 
     /// The player's companion (a mini-pet: `SUMMON_CRITTER`), if out; 0 if none.
-    package ulong companion;
+    package(dmangos.world) ulong companion;
     /// Far Sight's or Eagle Eye's spot, while the player sees from it; 0 if none.
     ulong farSightSpot;
 
@@ -4938,14 +4938,14 @@ private:
      * passive, immune to players and creatures, following it, for the spell's time (none: until sent away). The
      * same companion again sends it away; another takes its place.
      */
-    package void summonCompanion(const(SpellInfo)* spell, size_t i)
+    package(dmangos.world) void summonCompanion(const(SpellInfo)* spell, size_t i)
     {
         import std.math : PI;
         import dmangos.script.api : EntityRef, Reaction;
         import dmangos.world.creatures.creature : TempSpawnType;
         import dmangos.world.defines : UnitFlags;
         import dmangos.world.objects.movement : Position;
-        import dmangos.world.spellcast : duration;
+        import dmangos.world.spells.spellcast : duration;
         import dmangos.world.objects.updatefields;
 
         const entry = cast(uint) spell.miscValue[i];
@@ -4979,7 +4979,7 @@ private:
     }
 
     /// The companion goes (sent away, or its owner left the map or the world).
-    package void dismissCompanion()
+    package(dmangos.world) void dismissCompanion()
     {
         if (companion == 0)
             return;
@@ -4989,7 +4989,7 @@ private:
     }
 
     /// A teleport: to the home bind (the hearthstone), or where the client chose.
-    package void teleportUnits(const(SpellInfo)* spell, size_t i, ref Casting c)
+    package(dmangos.world) void teleportUnits(const(SpellInfo)* spell, size_t i, ref Casting c)
     {
         const b = spell.casting.implicitTargetB[i];
         if (b == ImplicitTarget.homeBind || spell.implicitTargetA[i] == ImplicitTarget.homeBind)
@@ -5045,7 +5045,7 @@ unittest
     import dmangos.bytes : ByteWriter, floatBits;
     import dmangos.cluster.protocol : AreaDamage;
     import dmangos.dbc : buildDbc;
-    import dmangos.world.auras : makeAura;
+    import dmangos.world.spells.auras : makeAura;
     import dmangos.world.data.clientdata : chrRacesFormat, factionTemplateFormat, spellRadiusFormat;
     import dmangos.world.defines : Power;
     import dmangos.world.grid : cellKeyAt;
@@ -5055,7 +5055,7 @@ unittest
     import dmangos.world.playercreate : NewSpell;
     import dmangos.world.combat.pvp : pvpFlagMs;
     import dmangos.world.cluster.replication : encodePlayerState;
-    import dmangos.world.spellcast;
+    import dmangos.world.spells.spellcast;
     import dmangos.protocol.spell;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
@@ -5211,7 +5211,7 @@ unittest
     import dmangos.bytes : ByteReader, ByteWriter, floatBits;
     import dmangos.cluster.protocol : AreaDamage, decode, FrameHeader, MessageType, putMessage, takeFrame;
     import dmangos.dbc : buildDbc;
-    import dmangos.world.auras : makeAura;
+    import dmangos.world.spells.auras : makeAura;
     import dmangos.world.data.clientdata : chrRacesFormat, factionTemplateFormat, spellCastTimesFormat, spellRangeFormat;
     import dmangos.world.defines : Power;
     import dmangos.world.grid : cellKeyAt;
@@ -5221,7 +5221,7 @@ unittest
     import dmangos.world.playercreate : NewSpell;
     import dmangos.world.combat.pvp : pvpFlagMs;
     import dmangos.world.cluster.replication : encodePlayerState;
-    import dmangos.world.spellcast;
+    import dmangos.world.spells.spellcast;
     import dmangos.protocol.spell;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
@@ -5407,7 +5407,7 @@ unittest
     import dmangos.bytes : ByteReader, ByteWriter, floatBits;
     import dmangos.cluster.protocol : decode, FrameHeader, MessageType, PartyHeal, putMessage, takeFrame;
     import dmangos.dbc : buildDbc;
-    import dmangos.world.auras : makeAura;
+    import dmangos.world.spells.auras : makeAura;
     import dmangos.world.characterdb : GroupRecord, GroupMemberRecord;
     import dmangos.world.data.clientdata : spellCastTimesFormat, spellRangeFormat;
     import dmangos.world.defines : Power;
@@ -5418,7 +5418,7 @@ unittest
     import dmangos.world.player : Player;
     import dmangos.world.playercreate : NewSpell;
     import dmangos.world.cluster.replication : encodePlayerState;
-    import dmangos.world.spellcast;
+    import dmangos.world.spells.spellcast;
     import dmangos.protocol.spell;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
@@ -5591,8 +5591,8 @@ unittest
     import dmangos.bytes : ByteWriter, floatBits;
     import dmangos.cluster.protocol : AreaDamage, KillShare, PartyHeal;
     import dmangos.dbc : buildDbc;
-    import dmangos.world.aurahandlers : ProcFlag;
-    import dmangos.world.auras : makeAura;
+    import dmangos.world.spells.aurahandlers : ProcFlag;
+    import dmangos.world.spells.auras : makeAura;
     import dmangos.world.characterdb : GroupRecord, GroupMemberRecord;
     import dmangos.world.data.clientdata : spellCastTimesFormat, spellRadiusFormat;
     import dmangos.world.creatures.creature : CreatureSpawn;
@@ -5604,7 +5604,7 @@ unittest
     import dmangos.world.player : Player;
     import dmangos.world.playercreate : NewSpell;
     import dmangos.world.cluster.replication : encodePlayerState, encodeState;
-    import dmangos.world.spellcast;
+    import dmangos.world.spells.spellcast;
     import dmangos.protocol.spell;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
@@ -5789,7 +5789,7 @@ unittest
     import dmangos.bytes : ByteReader, ByteWriter, floatBits;
     import dmangos.cluster.protocol : PartyHeal;
     import dmangos.dbc : buildDbc;
-    import dmangos.world.auras : makeAura;
+    import dmangos.world.spells.auras : makeAura;
     import dmangos.world.characterdb : GroupRecord, GroupMemberRecord;
     import dmangos.world.data.clientdata : spellRadiusFormat;
     import dmangos.world.defines : Power;
@@ -5799,7 +5799,7 @@ unittest
     import dmangos.world.player : Player;
     import dmangos.world.playercreate : NewSpell;
     import dmangos.world.cluster.replication : encodePlayerState;
-    import dmangos.world.spellcast;
+    import dmangos.world.spells.spellcast;
     import dmangos.protocol.spell;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
@@ -5957,7 +5957,7 @@ unittest
     import dmangos.world.combat.pvp : pvpFlagMs;
     import dmangos.world.combat.relations : PlayerFlagsPvP;
     import dmangos.world.cluster.replication : encodePlayerState;
-    import dmangos.world.spellcast;
+    import dmangos.world.spells.spellcast;
     import dmangos.protocol.spell;
     import dmangos.world.terrain : writeTestHouseVmaps;
     import dmangos.world.testclient;
@@ -6207,7 +6207,7 @@ unittest
     import dmangos.world.opcodes;
     import dmangos.world.packets : ClientGuid, ClientTeleportAck;
     import dmangos.world.player : HomeBind, Player;
-    import dmangos.world.spellcast : SpellTargets, TargetFlags;
+    import dmangos.world.spells.spellcast : SpellTargets, TargetFlags;
     import dmangos.world.teleport : moveTo;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
@@ -6263,7 +6263,7 @@ unittest
     // Combo points: a builder puts them on its target (at most five); a finishing move uses them (more damage
     // a point) and spends them, unless it missed.
     {
-        import dmangos.world.spellcast : SpellCastResult;
+        import dmangos.world.spells.spellcast : SpellCastResult;
 
         enum uint builder = 90011, finisher = 90012;
         with (context.data.spells)
@@ -6394,14 +6394,14 @@ unittest
     import std.algorithm.searching : canFind;
     import dmangos.bytes : ByteWriter;
     import dmangos.dbc : buildDbc;
-    import dmangos.world.auras : AuraType;
+    import dmangos.world.spells.auras : AuraType;
     import dmangos.world.data.clientdata : spellCastTimesFormat, spellDurationFormat, spellRangeFormat;
     import dmangos.world.creatures.creature : Creature;
     import dmangos.world.objects.movement : MovementInfo, Position;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.opcodes;
     import dmangos.world.player : Player;
-    import dmangos.world.spellcast : SpellTargets, TargetFlags;
+    import dmangos.world.spells.spellcast : SpellTargets, TargetFlags;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
     import dmangos.world.objects.updatefields;
@@ -6488,7 +6488,7 @@ unittest
     import dmangos.world.opcodes;
     import dmangos.world.packets : ClientGuid;
     import dmangos.world.player : Player;
-    import dmangos.world.spellcast : SpellTargets, TargetFlags;
+    import dmangos.world.spells.spellcast : SpellTargets, TargetFlags;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
     import dmangos.world.objects.updatefields;
@@ -6685,7 +6685,7 @@ unittest
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.opcodes;
     import dmangos.world.player : Player;
-    import dmangos.world.spellcast : ImplicitTarget, SpellTargets, TargetFlags;
+    import dmangos.world.spells.spellcast : ImplicitTarget, SpellTargets, TargetFlags;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
     import dmangos.world.objects.updatefields;
@@ -6746,7 +6746,7 @@ unittest
 
     // Spell power: +35 fire damage done (an aura), on an instant fire spell: 35 * 1.5 / 3.5 = 15 more.
     {
-        import dmangos.world.auras : AuraType, makeAura;
+        import dmangos.world.spells.auras : AuraType, makeAura;
 
         enum uint power = 95603, fire = 95604;
         context.data.spells.spells[power] = testSpell(power, 6, ImplicitTarget.caster, 35);
@@ -6852,7 +6852,7 @@ unittest
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.opcodes;
     import dmangos.world.player : Player;
-    import dmangos.world.spellcast : ImplicitTarget, SpellTargets, TargetFlags;
+    import dmangos.world.spells.spellcast : ImplicitTarget, SpellTargets, TargetFlags;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
     import dmangos.world.objects.updatefields;
@@ -6911,7 +6911,7 @@ unittest
     assert(map.findObject(spot.guid) is null, "gone after its 3 seconds");
 
     // A ground effect that slows (a frost trap's): those inside are held slowed, not hurt.
-    import dmangos.world.auras : AuraType;
+    import dmangos.world.spells.auras : AuraType;
 
     enum uint frostTrap = 95701;
     context.data.spells.spells[frostTrap] = testSpell(frostTrap, 27, ImplicitTarget.caster, -60);
@@ -6945,7 +6945,7 @@ unittest
     import dmangos.world.testclient;
     import dmangos.world.testdata;
     import dmangos.world.packets : ClientPlayerLogin, InitialCooldown, ServerInitialSpells;
-    import dmangos.world.spellcast : SpellCastResult, SpellTargets, TargetFlags;
+    import dmangos.world.spells.spellcast : SpellCastResult, SpellTargets, TargetFlags;
     import dmangos.world.spells : SpellInfo;
 
     auto db = newDatabase();
@@ -6989,11 +6989,11 @@ unittest
 {
     import core.time : MonoTime, seconds;
     import dmangos.auth.accounts : AccountLevel;
-    import dmangos.world.auras : makeAura;
+    import dmangos.world.spells.auras : makeAura;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.player : Player;
-    import dmangos.world.spellcast : SpellCastResult, SpellTargets, TargetFlags;
-    import dmangos.world.spellmods : SpellModOp;
+    import dmangos.world.spells.spellcast : SpellCastResult, SpellTargets, TargetFlags;
+    import dmangos.world.spells.spellmods : SpellModOp;
     import dmangos.world.spells : SpellInfo;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
@@ -7062,11 +7062,11 @@ unittest
 {
     import core.time : MonoTime;
     import dmangos.dbc : buildDbc;
-    import dmangos.world.auras : AuraType, makeAura;
+    import dmangos.world.spells.auras : AuraType, makeAura;
     import dmangos.world.data.clientdata : spellCastTimesFormat, spellRangeFormat;
     import dmangos.world.combat : MeleeDamage, MeleeHitOutcome;
     import dmangos.world.creatures.creature : Creature;
-    import dmangos.world.spellcast : ImplicitTarget;
+    import dmangos.world.spells.spellcast : ImplicitTarget;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.player : Player;
@@ -7156,12 +7156,12 @@ unittest
     import std.algorithm.searching : canFind;
     import dmangos.world.opcodes : Opcode;
     import dmangos.world.spells : SpellInfo;
-    import dmangos.world.auras : AuraType, makeAura;
+    import dmangos.world.spells.auras : AuraType, makeAura;
     import dmangos.world.creatures.creature : Creature;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.player : Player;
-    import dmangos.world.spellcast : ImplicitTarget;
+    import dmangos.world.spells.spellcast : ImplicitTarget;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
 
@@ -7240,7 +7240,7 @@ unittest
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.opcodes : Opcode;
     import dmangos.world.player : Player;
-    import dmangos.world.spellcast : ImplicitTarget, SpellTargets, TargetFlags;
+    import dmangos.world.spells.spellcast : ImplicitTarget, SpellTargets, TargetFlags;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
     import dmangos.world.objects.updatefields;
@@ -7287,7 +7287,7 @@ unittest
     assert(keeper.values.get!UNIT_FIELD_HEALTH == 480, "stopped");
 
     // An aura that procs on a ranged attack: each shot brings its bolt.
-    import dmangos.world.auras : AuraType, makeAura;
+    import dmangos.world.spells.auras : AuraType, makeAura;
 
     enum uint bolt = 97210, hawk = 97211;
     context.data.spells.spells[bolt] = testSpell(bolt, 2, ImplicitTarget.enemy, 5);
@@ -7321,7 +7321,7 @@ unittest
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.opcodes : Opcode;
     import dmangos.world.player : Player;
-    import dmangos.world.spellcast : ImplicitTarget, SpellTargets, TargetFlags;
+    import dmangos.world.spells.spellcast : ImplicitTarget, SpellTargets, TargetFlags;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
     import dmangos.world.objects.updatefields;
@@ -7394,7 +7394,7 @@ unittest
     import dmangos.world.objects.movement : Position;
     import dmangos.world.opcodes : Opcode;
     import dmangos.world.player : Player;
-    import dmangos.world.spellcast : ImplicitTarget, SpellCastResult, SpellTargets, TargetFlags;
+    import dmangos.world.spells.spellcast : ImplicitTarget, SpellCastResult, SpellTargets, TargetFlags;
     import dmangos.world.testclient;
 
     auto db = newDatabase();
@@ -7455,7 +7455,7 @@ unittest
     import dmangos.world.objects.movement : Position;
     import dmangos.world.player : Player;
     import dmangos.world.opcodes : Opcode;
-    import dmangos.world.spellcast : ImplicitTarget, SpellCastResult, SpellTargets, TargetFlags;
+    import dmangos.world.spells.spellcast : ImplicitTarget, SpellCastResult, SpellTargets, TargetFlags;
     import dmangos.world.testclient;
     import dmangos.world.objects.updatefields;
 
@@ -7524,12 +7524,12 @@ unittest
 unittest
 {
     import core.time : MonoTime, minutes;
-    import dmangos.world.auras : AuraType, makeAura;
+    import dmangos.world.spells.auras : AuraType, makeAura;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.opcodes : Opcode;
     import dmangos.world.player : DeathState, Player;
-    import dmangos.world.spellcast : ImplicitTarget;
-    import dmangos.world.spellmods : SpellModOp;
+    import dmangos.world.spells.spellcast : ImplicitTarget;
+    import dmangos.world.spells.spellmods : SpellModOp;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
     import dmangos.world.combat.unit : Blow, UnitRef;
@@ -7589,7 +7589,7 @@ unittest
 {
     import dmangos.world.objects.movement : Position;
     import dmangos.world.player : Player;
-    import dmangos.world.spellcast : ImplicitTarget, powerHealth, SpellCastResult, SpellTargets, TargetFlags;
+    import dmangos.world.spells.spellcast : ImplicitTarget, powerHealth, SpellCastResult, SpellTargets, TargetFlags;
     import dmangos.world.testclient;
     import dmangos.world.objects.updatefields;
 
@@ -7626,7 +7626,7 @@ unittest
     import dmangos.world.data.clientdata : spellDurationFormat;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.player : Player;
-    import dmangos.world.spellcast : ImplicitTarget, powerHealth, SpellCastResult, SpellTargets, TargetFlags;
+    import dmangos.world.spells.spellcast : ImplicitTarget, powerHealth, SpellCastResult, SpellTargets, TargetFlags;
     import dmangos.world.testclient;
     import dmangos.world.objects.updatefields;
 
@@ -7676,10 +7676,10 @@ unittest
 unittest
 {
     import core.time : MonoTime;
-    import dmangos.world.auras : AuraType, makeAura;
+    import dmangos.world.spells.auras : AuraType, makeAura;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.player : Player;
-    import dmangos.world.spellcast : ImplicitTarget;
+    import dmangos.world.spells.spellcast : ImplicitTarget;
     import dmangos.world.testclient;
     import dmangos.world.objects.updatefields;
 
@@ -7718,7 +7718,7 @@ unittest
     import core.time : MonoTime;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.player : Player;
-    import dmangos.world.spellcast : ImplicitTarget;
+    import dmangos.world.spells.spellcast : ImplicitTarget;
     import dmangos.world.testclient;
     import dmangos.world.objects.updatefields;
 
@@ -7754,7 +7754,7 @@ unittest
     import dmangos.world.objects.movement : Position;
     import dmangos.world.opcodes;
     import dmangos.world.player : Player;
-    import dmangos.world.spellcast : SpellTargets, TargetFlags;
+    import dmangos.world.spells.spellcast : SpellTargets, TargetFlags;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
     import dmangos.world.objects.updatefields;
@@ -7797,10 +7797,10 @@ unittest
 {
     import core.time : MonoTime, seconds;
     import dmangos.auth.accounts : AccountLevel;
-    import dmangos.world.auras : AuraInterrupt, makeAura;
+    import dmangos.world.spells.auras : AuraInterrupt, makeAura;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.player : Player;
-    import dmangos.world.spellcast : SpellCastResult, SpellTargets, TargetFlags;
+    import dmangos.world.spells.spellcast : SpellCastResult, SpellTargets, TargetFlags;
     import dmangos.world.spells : SpellInfo;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
@@ -7843,11 +7843,11 @@ unittest
 {
     import core.time : MonoTime, seconds;
     import dmangos.auth.accounts : AccountLevel;
-    import dmangos.world.auras : makeAura;
+    import dmangos.world.spells.auras : makeAura;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.opcodes : Opcode;
     import dmangos.world.player : Player;
-    import dmangos.world.spellcast : SpellCastResult, SpellTargets, TargetFlags;
+    import dmangos.world.spells.spellcast : SpellCastResult, SpellTargets, TargetFlags;
     import dmangos.world.spells : SpellInfo;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
@@ -7888,11 +7888,11 @@ unittest
 unittest
 {
     import dmangos.auth.accounts : AccountLevel;
-    import dmangos.world.auras : makeAura;
+    import dmangos.world.spells.auras : makeAura;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.opcodes : Opcode;
     import dmangos.world.spells : SpellInfo;
-    import dmangos.world.spellmods : SpellModOp;
+    import dmangos.world.spells.spellmods : SpellModOp;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
     import std.bitmanip : littleEndianToNative;
@@ -7929,7 +7929,7 @@ unittest
     import dmangos.world.data.clientdata : spellCastTimesFormat;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.opcodes : Opcode;
-    import dmangos.world.spellcast : SpellCastResult, SpellTargets, TargetFlags;
+    import dmangos.world.spells.spellcast : SpellCastResult, SpellTargets, TargetFlags;
     import dmangos.world.spells : SpellInfo;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
@@ -7966,7 +7966,7 @@ unittest
 unittest
 {
     import dmangos.auth.accounts : AccountLevel;
-    import dmangos.world.auras : makeAura;
+    import dmangos.world.spells.auras : makeAura;
     import dmangos.world.creatures.creature : Creature;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
@@ -8010,7 +8010,7 @@ unittest
     import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.opcodes : Opcode;
-    import dmangos.world.spellcast : SpellCastResult, SpellTargets, TargetFlags;
+    import dmangos.world.spells.spellcast : SpellCastResult, SpellTargets, TargetFlags;
     import dmangos.world.spells : SpellInfo;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
@@ -8053,7 +8053,7 @@ unittest
     import dmangos.world.objects.gameobject : GameObjectTemplate, GameObjectType;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.playercreate : NewSpell;
-    import dmangos.world.spellcast : SpellCastResult, SpellTargets, TargetFlags;
+    import dmangos.world.spells.spellcast : SpellCastResult, SpellTargets, TargetFlags;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
     import dmangos.world.objects.updatefields;

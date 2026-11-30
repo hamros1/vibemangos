@@ -4,11 +4,11 @@
  * spells of its own family whose family flags meet its mask (the effect's `EffectItemType`): flat
  * amounts are added first, then the percentages (`applySpellMod`).
  */
-module dmangos.world.spellmods;
+module dmangos.world.spells.spellmods;
 
-import dmangos.world.spellids;
+import dmangos.world.spells.spellids;
 
-import dmangos.world.auras : Aura, AuraType;
+import dmangos.world.spells.auras : Aura, AuraType;
 import dmangos.world.spells : SpellInfo;
 
 /// `SpellModOp`
@@ -84,7 +84,7 @@ SpellModOp effectOp(size_t i) pure nothrow @nogc @safe
 
 unittest
 {
-    import dmangos.world.auras : makeAura;
+    import dmangos.world.spells.auras : makeAura;
 
     auto fireball = SpellInfo(133);
     fireball.casting.spellFamilyName = 3;

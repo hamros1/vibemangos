@@ -76,7 +76,7 @@ final class Rituals
     import dmangos.world.objects.movement : Position;
     import dmangos.world.opcodes : Opcode;
     import dmangos.world.objects.rituals : RitualData, summonAcceptSeconds;
-    import dmangos.world.spellcast : duration, SpellTargets, TargetFlags;
+    import dmangos.world.spells.spellcast : duration, SpellTargets, TargetFlags;
     import dmangos.world.spells : SpellInfo;
     import dmangos.world.objects.updatefields;
 
@@ -375,7 +375,7 @@ final class Rituals
         if (caster !is null && caster.player !is null)
             if (const spell = me.env.worldData.spells.spell(r.spell))
             {
-                import dmangos.world.spellids : SpellEffect;
+                import dmangos.world.spells.spellids : SpellEffect;
 
                 if (spell.hasEffect(SpellEffect.summonPlayer) && !me.map.unit(target))
                     caster.rituals.summonPlayerEffect(target);
@@ -545,9 +545,9 @@ unittest
     import dmangos.world.inworld : ArrivalAction;
     import dmangos.world.cluster.replication : encodeState;
     import dmangos.world.objects.gameobject : GameObject, GameObjectTemplate, GameObjectType;
-    import dmangos.world.spellcast : SpellTargets, TargetFlags;
-    import dmangos.world.spellhandlers : testSpell;
-    import dmangos.world.spellids : SpellEffect;
+    import dmangos.world.spells.spellcast : SpellTargets, TargetFlags;
+    import dmangos.world.spells.spellhandlers : testSpell;
+    import dmangos.world.spells.spellids : SpellEffect;
     import dmangos.world.testclient;
     import dmangos.world.objects.updatefields : UNIT_CHANNEL_SPELL, UNIT_FIELD_CHANNEL_OBJECT;
 

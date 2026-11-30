@@ -176,9 +176,9 @@ final class ObjectScripts
 
         void hostPulseTrap()
         {
-            import dmangos.world.auras : makeAura;
-            import dmangos.world.spellcast : duration, effectValue, radius;
-            import dmangos.world.spellids : SpellEffect;
+            import dmangos.world.spells.auras : makeAura;
+            import dmangos.world.spells.spellcast : duration, effectValue, radius;
+            import dmangos.world.spells.spellids : SpellEffect;
 
             const spell = env.worldData.spells.spell(cast(uint) go.template_.data[3]);
             if (spell is null)
@@ -445,7 +445,7 @@ final class ObjectScripts
 
         ActionResult hostObjectCast(EntityRef caster, uint spell, EntityRef target)
         {
-            import dmangos.world.spellcast : SpellCastResult, SpellTargets, TargetFlags;
+            import dmangos.world.spells.spellcast : SpellCastResult, SpellTargets, TargetFlags;
 
             if (auto creature = map.creatureAt(caster.guid))
                 return creature.ai.castFor(map, spell, target.guid, true);

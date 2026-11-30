@@ -191,7 +191,7 @@ unittest
     import dmangos.world.instances.bgqueue : BattlegroundType;
     import dmangos.world.creatures.creature : Creature;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.spellids : AuraType;
+    import dmangos.world.spells.spellids : AuraType;
 
     if (!haveRealData())
         return;

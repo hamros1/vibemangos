@@ -8,12 +8,12 @@
  * is off cooldown, and when its chance (the row's, its spell's, or a rate a minute at the weapon's speed) rolls.
  *
  * What a proc does is its effect's: a Proc Trigger Spell casts its spell at the other unit (its own targets decide
- * where it lands), a dummy or an override class script does its class's thing (`dmangos.world.classspells`); a
+ * where it lands), a dummy or an override class script does its class's thing (`dmangos.world.spells.classspells`); a
  * proc uses a charge, and an aura out of charges goes. Spells cast by procs set off no procs themselves.
  */
-module dmangos.world.procs;
+module dmangos.world.spells.procs;
 
-import dmangos.world.aurahandlers : ProcFlag;
+import dmangos.world.spells.aurahandlers : ProcFlag;
 import dmangos.world.data.clientdata : ProcOptions;
 import dmangos.world.spells : SpellInfo, SpellProcEvent;
 
@@ -52,7 +52,7 @@ struct ProcHit
 /// `victim` for its target. A melee or ranged ability is one, a spell is helpful or harmful.
 uint spellProcFlags(const ref SpellInfo spell, bool positive, bool victim) pure nothrow @nogc @safe
 {
-    import dmangos.world.spellids : DamageClass;
+    import dmangos.world.spells.spellids : DamageClass;
 
     enum uint isAbility = 0x10, autoRepeat = 0x20; // SPELL_ATTR_IS_ABILITY; SPELL_ATTR_EX2_AUTO_REPEAT
     uint flag;
@@ -280,14 +280,14 @@ final class Procs
     import core.time : MonoTime, msecs;
     import std.algorithm.searching : canFind;
     import std.random : uniform01;
-    import dmangos.world.auras : Aura, AuraType;
-    import dmangos.world.classspells : CustomValues;
-    import dmangos.world.physicalclasses : flatChanceProcs, procOnTrapActivation, trapActivationProcs;
-    import dmangos.world.aurahandlers : ProcFlag;
-    import dmangos.world.procs : effectProcsOn, ppmChance, procEventMatches, ProcHit, ProcRule, procRule, takenProcFlags;
-    import dmangos.world.spellcast : SpellTargets, TargetFlags;
-    import dmangos.world.spellids : SpellEffect;
-    import dmangos.world.spellmods : SpellModOp;
+    import dmangos.world.spells.auras : Aura, AuraType;
+    import dmangos.world.spells.classspells : CustomValues;
+    import dmangos.world.spells.physicalclasses : flatChanceProcs, procOnTrapActivation, trapActivationProcs;
+    import dmangos.world.spells.aurahandlers : ProcFlag;
+    import dmangos.world.spells.procs : effectProcsOn, ppmChance, procEventMatches, ProcHit, ProcRule, procRule, takenProcFlags;
+    import dmangos.world.spells.spellcast : SpellTargets, TargetFlags;
+    import dmangos.world.spells.spellids : SpellEffect;
+    import dmangos.world.spells.spellmods : SpellModOp;
     import dmangos.world.spells : SpellProcEvent;
     import dmangos.world.combat.unit : UnitKind, UnitRef;
 
@@ -304,7 +304,7 @@ final class Procs
 
     /// The procs of `flags` happening with `other` (see `procAuras`): each aura that procs on it rolls, then does
     /// what its effects do; the casts come last, once no aura is looked at any more.
-    package void runProcs(uint flags, UnitRef other, const ProcHit hit)
+    package(dmangos.world) void runProcs(uint flags, UnitRef other, const ProcHit hit)
     {
         static struct Rolled
         {
@@ -324,7 +324,7 @@ final class Procs
             const event = rule.event;
             const auraFlags = rule.flags;
             if (trapActivationProcs.canFind(aura.spell.id) && !(flags & procOnTrapActivation))
-                continue; // Entrapment: a trap's, not any harmful spell's (dmangos.world.physicalclasses)
+                continue; // Entrapment: a trap's, not any harmful spell's (dmangos.world.spells.physicalclasses)
             if (!procEventMatches(auraFlags, event, flags, hit))
                 continue;
             // An aura does not proc on its own spell (but on its ticks).
@@ -393,7 +393,7 @@ final class Procs
 
     private bool procTargetsCaster(const ref SpellInfo spell)
     {
-        import dmangos.world.spellids : ImplicitTarget;
+        import dmangos.world.spells.spellids : ImplicitTarget;
 
         foreach (i, effect; spell.effect)
             if (effect && (spell.implicitTargetA[i] != ImplicitTarget.caster
@@ -406,9 +406,9 @@ final class Procs
      * A tick of this player's damage over time (`spell`: Corruption, Shadow Word: Pain, Drain Life) dealt `damage`
      * to `victim`: its procs (Nightfall), and what the victim's auras do to it (Vampiric Embrace).
      */
-    package void tickProcs(UnitRef victim, const(SpellInfo)* spell, uint damage)
+    package(dmangos.world) void tickProcs(UnitRef victim, const(SpellInfo)* spell, uint damage)
     {
-        import dmangos.world.procs : ProcEx;
+        import dmangos.world.spells.procs : ProcEx;
 
         if (!victim || !victim.alive)
             return;

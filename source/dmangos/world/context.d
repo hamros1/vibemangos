@@ -90,7 +90,7 @@ import dmangos.world.online : OnlinePlayer;
 import dmangos.world.character : Character, PlayerDirectory;
 import dmangos.world.player : Player;
 import dmangos.world.playercreate : CreationSettings;
-import dmangos.world.spellids : ImplicitTarget, SpellEffect, noEffect;
+import dmangos.world.spells.spellids : ImplicitTarget, SpellEffect, noEffect;
 import dmangos.world.data.worlddata : EventCreature, EventMail, PoolMember, Ship, SpawnGroupCondition, SpellListEntry, WorldData;
 
 /// A cluster member has no ids of a kind left (`WorldContext.nextItemGuid`): the coordinator's next block has not come.
@@ -247,9 +247,9 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
     @property GroupRelay groupRelay() { return groupRelay_; }
     @property const(GroupRelay) groupRelay() const { return groupRelay_; } /// ditto
 
-    import dmangos.world.remotespells : RemoteSpells;
+    import dmangos.world.spells.remotespells : RemoteSpells;
 
-    /// See `dmangos.world.remotespells`.
+    /// See `dmangos.world.spells.remotespells`.
     private RemoteSpells remoteSpells_;
     /// ditto: its getter (a role, `MapWorld`, names it)
     @property RemoteSpells remoteSpells() { return remoteSpells_; }
@@ -793,7 +793,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
             updateCompression = config.compression;
         }
         this.spawnRandom = Random(unpredictableSeed);
-        summons = new imported!"dmangos.world.summons".Summons(this, this,
+        summons = new imported!"dmangos.world.spells.summons".Summons(this, this,
             (const(CreatureSpawn)* spawn, uint pet) => makeCreature(spawn, pet), &instanceScript, &spawnRandom,
             (scope const ref GameObjectSpawn spawn) => makeGameObject(spawn), &scriptedGameObjects);
         {
@@ -2117,7 +2117,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
 
     private void applyEventShape(Creature creature, const ref EventCreature shape)
     {
-        import dmangos.world.auras : AuraType, makeAura;
+        import dmangos.world.spells.auras : AuraType, makeAura;
         import dmangos.world.creatures.creature : chooseDisplay;
         import dmangos.world.objects.updatefields : UNIT_FIELD_DISPLAYID, UNIT_FIELD_NATIVEDISPLAYID;
 
@@ -2434,8 +2434,8 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
         return temporaryCounterStart + cast(uint)(nextClusterTemporary++ % count);
     }
 
-    /// Summoned creatures and pets' creatures (`dmangos.world.summons`).
-    imported!"dmangos.world.summons".Summons summons;
+    /// Summoned creatures and pets' creatures (`dmangos.world.spells.summons`).
+    imported!"dmangos.world.spells.summons".Summons summons;
 
     /// See `Summons.summonCreature`.
     Creature summonCreature(Map world, uint entry, Position at, TempSpawnType type, uint durationMs, ulong summoner)
@@ -4187,11 +4187,11 @@ unittest
 unittest
 {
     import dmangos.cluster.regions : CellRect;
-    import dmangos.world.auras : AuraType, makeAura;
+    import dmangos.world.spells.auras : AuraType, makeAura;
     import dmangos.world.objects.gameobject : GameObjectTemplate, goStateActive;
     import dmangos.world.grid : cellCoordinate;
     import dmangos.world.objects.movement : MoveType;
-    import dmangos.world.spellhandlers : testSpell;
+    import dmangos.world.spells.spellhandlers : testSpell;
     import dmangos.world.testclient : newCreationContext, newDatabase;
     import dmangos.world.testdata : creatureInnkeeper;
     import dmangos.world.objects.updatefields : UNIT_FIELD_AURA, UNIT_FIELD_HEALTH, UNIT_FIELD_MAXHEALTH;
@@ -4384,9 +4384,9 @@ unittest
     import dmangos.world.loothandlers : ClientLootSlot;
     import dmangos.world.player : Player;
     import dmangos.world.playercreate : NewSpell, NewSkill;
-    import dmangos.world.spellcast : SpellTargets, TargetFlags;
-    import dmangos.world.spellhandlers : testSpell;
-    import dmangos.world.spellids : DamageClass;
+    import dmangos.world.spells.spellcast : SpellTargets, TargetFlags;
+    import dmangos.world.spells.spellhandlers : testSpell;
+    import dmangos.world.spells.spellids : DamageClass;
     import dmangos.world.testclient;
 
     auto db = newDatabase();

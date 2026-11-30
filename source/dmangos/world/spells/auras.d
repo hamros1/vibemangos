@@ -9,13 +9,13 @@
  * says which ticked and which ended, and the unit's owner (a session, a creature's map) does what
  * they do. The sums (`total`, `totalByMisc`) are what stats, speeds and states are made of.
  */
-module dmangos.world.auras;
+module dmangos.world.spells.auras;
 
 import dmangos.bytes : ByteReader, ByteWriter;
-import dmangos.world.tooltipeffects : hiddenEffectsOf;
-import dmangos.world.spellids;
+import dmangos.world.spells.tooltipeffects : hiddenEffectsOf;
+import dmangos.world.spells.spellids;
 
-public import dmangos.world.spellids : AuraType;
+public import dmangos.world.spells.spellids : AuraType;
 
 import dmangos.world.objects : UpdateValues;
 import dmangos.world.spells : SpellInfo;
@@ -280,7 +280,7 @@ final class Aura
         "stacks", "charges", "effects", "amount", "period", "periodTimer", "heartbeatChance",
         "heartbeatInterval", "heartbeatTimer"];
 
-    package void saveState(ref ByteWriter writer) const
+    package(dmangos.world) void saveState(ref ByteWriter writer) const
     {
         import std.traits : isStaticArray;
 
@@ -295,7 +295,7 @@ final class Aura
         }
     }
 
-    package static Aura loadState(ref ByteReader reader, const(SpellInfo)* delegate(uint) lookup)
+    package(dmangos.world) static Aura loadState(ref ByteReader reader, const(SpellInfo)* delegate(uint) lookup)
     {
         import std.traits : isStaticArray;
 
@@ -365,7 +365,7 @@ struct AuraSet
     uint changes;
 
     /// Serialize live state alongside the unit's separately saved update fields.
-    package void saveState(ref ByteWriter writer) const
+    package(dmangos.world) void saveState(ref ByteWriter writer) const
     {
         writer.put(cast(uint) list.length);
         foreach (aura; list)
@@ -373,7 +373,7 @@ struct AuraSet
     }
 
     /// Restore the timers and slot identities without replaying application effects or scripts.
-    package void loadState(ref ByteReader reader, ref UpdateValues values, const(SpellInfo)* delegate(uint) lookup)
+    package(dmangos.world) void loadState(ref ByteReader reader, ref UpdateValues values, const(SpellInfo)* delegate(uint) lookup)
     {
         list = null;
         const count = reader.read!uint;
@@ -950,7 +950,7 @@ Aura makeAura(const(SpellInfo)* spell, ulong caster, uint casterLevel, int durat
 }
 
 /// Initialize an effect included in this aura before it is applied.
-package void enableAuraEffect(Aura aura, size_t i, int value)
+package(dmangos.world) void enableAuraEffect(Aura aura, size_t i, int value)
 {
     aura.effects |= cast(ubyte)(1 << i);
     aura.amount[i] = value;

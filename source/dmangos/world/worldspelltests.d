@@ -14,8 +14,8 @@ import dmangos.bytes : ByteReader;
 import dmangos.world.creatures.creature : Creature, CreatureSpawn;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.opcodes : Opcode;
-import dmangos.world.spellcast : SpellCastResult, SpellTargets, TargetFlags;
-import dmangos.world.spellids;
+import dmangos.world.spells.spellcast : SpellCastResult, SpellTargets, TargetFlags;
+import dmangos.world.spells.spellids;
 import dmangos.world.spells : SpellInfo;
 import dmangos.world.testclient;
 import dmangos.world.testdata;
@@ -72,7 +72,7 @@ private uint[] visuals(ServerPacketRead[] packets)
 unittest
 {
     import core.time : Duration, MonoTime;
-    import dmangos.world.auras : makeAura;
+    import dmangos.world.spells.auras : makeAura;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -166,7 +166,7 @@ unittest
 unittest
 {
     import core.time : MonoTime;
-    import dmangos.world.auras : makeAura;
+    import dmangos.world.spells.auras : makeAura;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -243,7 +243,7 @@ unittest
 unittest
 {
     import core.time : MonoTime;
-    import dmangos.world.auras : makeAura;
+    import dmangos.world.spells.auras : makeAura;
     import dmangos.world.defines : Power;
 
     auto db = newDatabase();
@@ -353,7 +353,7 @@ unittest
 unittest
 {
     import dmangos.scripts.itemeffects : DeviateFish;
-    import dmangos.world.auras : makeAura;
+    import dmangos.world.spells.auras : makeAura;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);

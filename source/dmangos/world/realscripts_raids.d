@@ -3359,7 +3359,7 @@ private void orderControlled(Scene s, Creature controlled, uint spell, ulong tar
 {
     import dmangos.bytes : ByteWriter;
     import dmangos.world.opcodes : Opcode;
-    import dmangos.world.spellcast : SpellTargets, TargetFlags;
+    import dmangos.world.spells.spellcast : SpellTargets, TargetFlags;
 
     ByteWriter command;
     command.put(controlled.guid);

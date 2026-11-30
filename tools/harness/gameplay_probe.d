@@ -6,14 +6,14 @@ version (unittest):
 import std.format : format;
 import std.stdio : stderr;
 import dmangos.bytes : ByteWriter, ByteReader;
-import dmangos.world.auras : AuraTick, Aura, noSlot;
+import dmangos.world.spells.auras : AuraTick, Aura, noSlot;
 import dmangos.world.combat : AttackType, HitInfo, MeleeHitOutcome, calculateMeleeDamage;
 import dmangos.world.creatures.creature : Creature;
 import dmangos.world.defines : nullBag, nullSlot, Power, inventorySlotBag0;
 import dmangos.world.inventory : InventoryResult, ItemPosCount;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.objects : makeGuid, HighGuid;
-import dmangos.world.spellcast : SpellCastResult;
+import dmangos.world.spells.spellcast : SpellCastResult;
 import dmangos.world.opcodes : Opcode;
 import dmangos.world.packets : ClientStandStateChange, ClientSwapInvItem;
 import dmangos.world.player : Copper;
@@ -53,7 +53,7 @@ unittest
                 ++visible;
         auto existing = mob.auras.list[0];
         assert(existing.spell.id == 589);
-        import dmangos.world.auras : makeAura;
+        import dmangos.world.spells.auras : makeAura;
         auto refresh = makeAura(existing.spell, existing.caster, 60, 18_000, false, existing.amount);
         bool added;
         assert(mob.receiveAura(refresh, w.context.map(0), added) is existing && !added);
@@ -70,7 +70,7 @@ unittest
         auto fear = makeAura(w.context.data.spells.spell(5782), 61500, 60, 10_000, false, [0, 0, 0]);
         assert(mob.receiveAura(fear, w.context.map(0), added) is fear && added);
         assert(mob.auras.list.length == 16 && mob.auras.find(5782) is fear);
-        import dmangos.world.spellareas : admitGroundDamage;
+        import dmangos.world.spells.spellareas : admitGroundDamage;
         auto ground = w.context.data.spells.spell(10); // Blizzard rank 1
         auto unit = w.context.map(0).unit(target);
         // A peer DoT can be displaced, but the visible crowd control remains.
@@ -86,7 +86,7 @@ unittest
 
     // A relog restores disposition and keeps the target's debuff slots occupied.
     {
-        import dmangos.world.auras : makeAura;
+        import dmangos.world.spells.auras : makeAura;
 
         auto w = RealWorld.make();
         auto target = w.character(61001, "Sleeper", 1, 60, []).session.inWorld;
@@ -439,7 +439,7 @@ unittest
     import dmangos.world.combat : canReachWithMelee;
     import dmangos.world.realscriptkit_raids : Scene, classWarrior;
     import dmangos.world.realscripts_raids : Boss, setUp;
-    import dmangos.world.spellcast : SpellTargets;
+    import dmangos.world.spells.spellcast : SpellTargets;
 
     enum uint patchwerk = 16028, hatefulStrike = 28308;
     enum size_t players = 6;
@@ -553,9 +553,9 @@ unittest
 unittest
 {
     import core.time : seconds;
-    import dmangos.world.auras : makeAura;
+    import dmangos.world.spells.auras : makeAura;
     import dmangos.world.defines : PlayerClass;
-    import dmangos.world.spellcast : SpellTargets, TargetFlags;
+    import dmangos.world.spells.spellcast : SpellTargets, TargetFlags;
 
     enum uint flamestrike = 2120;
     auto world = RealWorld.make();

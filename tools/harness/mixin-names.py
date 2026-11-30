@@ -9,7 +9,7 @@ import glob, re, sys, os
 
 root = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'source', 'dmangos', 'world')
 DECL = re.compile(r'^    (?!return|if|else|foreach|while|switch|case|import|enum |alias |mixin |static assert|//|/\*|\*)'
-                  r'(?:@\w+(?:\([^)]*\))? )*(?:(?:public|private|package|protected|static|final|override|abstract|'
+                  r'(?:@\w+(?:\([^)]*\))? )*(?:(?:public|private|package(?:\([\w.]+\))?|protected|static|final|override|abstract|'
                   r'const|immutable|shared|nothrow|pure|@safe|@trusted|@property|ref|auto) )*'
                   r'[\w!().\[\]*, ]+? (\w+)\s*\(', re.M)
 

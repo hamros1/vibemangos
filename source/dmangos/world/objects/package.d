@@ -178,7 +178,7 @@ struct UpdateValues
         }
         else
             writeSlot(slot, cast(uint) value);
-        // A unit under a fifth of its health shows it (Execute's target: `dmangos.world.aurastate`), wherever the
+        // A unit under a fifth of its health shows it (Execute's target: `dmangos.world.spells.aurastate`), wherever the
         // health was set from (CMaNGOS checks it at each `Unit::Update`).
         static if (field == UNIT_FIELD_HEALTH || field == UNIT_FIELD_MAXHEALTH)
             refreshHealthAuraState();
@@ -193,7 +193,7 @@ struct UpdateValues
     /// `AURA_STATE_HEALTHLESS_20_PERCENT` as the unit's health has it.
     private void refreshHealthAuraState() pure nothrow @nogc @safe
     {
-        import dmangos.world.aurastate : AuraState, healthless20Percent, withAuraState;
+        import dmangos.world.spells.aurastate : AuraState, healthless20Percent, withAuraState;
 
         if (type_ != TypeId.unit && type_ != TypeId.player)
             return;

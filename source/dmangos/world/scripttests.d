@@ -5,7 +5,7 @@
  */
 module dmangos.world.scripttests;
 
-import dmangos.world.spellids;
+import dmangos.world.spells.spellids;
 
 version (unittest):
 
@@ -431,7 +431,7 @@ unittest
 /// Life Tap (`spell_life_tap`): the warlock's health becomes as much mana; a tap that would kill does nothing.
 unittest
 {
-    import dmangos.world.spellcast : SpellTargets, TargetFlags;
+    import dmangos.world.spells.spellcast : SpellTargets, TargetFlags;
     import dmangos.world.spells : SpellInfo;
 
     auto db = newDatabase();
@@ -591,7 +591,7 @@ unittest
 /// Curse of Agony (`spell_curse_of_agony`): its ticks on a creature ramp up, half, whole, half again.
 unittest
 {
-    import dmangos.world.auras : AuraType, makeAura;
+    import dmangos.world.spells.auras : AuraType, makeAura;
     import dmangos.world.spells : SpellInfo;
 
     auto db = newDatabase();
@@ -633,16 +633,16 @@ unittest
     import dmangos.cluster.protocol : decode, KillShare, PeriodicResult, PresenceEntry;
     import dmangos.dbc : buildDbc;
     import dmangos.serialization : serialize;
-    import dmangos.world.aurahandlers : ProcFlag;
-    import dmangos.world.auras : AuraType, makeAura;
-    import dmangos.world.caster : Caster;
+    import dmangos.world.spells.aurahandlers : ProcFlag;
+    import dmangos.world.spells.auras : AuraType, makeAura;
+    import dmangos.world.spells.caster : Caster;
     import dmangos.world.data.clientdata : spellDurationFormat;
     import dmangos.world.cluster.fencing : FencedDatabase;
     import dmangos.world.defines : Power;
     import dmangos.world.inworld : ArrivalAction;
     import dmangos.world.quests : Quest, QuestState, QuestStatus;
     import dmangos.world.cluster.replication : encodeState;
-    import dmangos.world.spellauras : applyAura;
+    import dmangos.world.spells.spellauras : applyAura;
     import dmangos.world.spells : SpellInfo;
 
     auto db = newDatabase();
@@ -813,8 +813,8 @@ unittest
     import dmangos.cluster.protocol : AreaDamage;
     import dmangos.world.data.clientdata : factionTemplateFormat, spellRangeFormat;
     import dmangos.world.cluster.replication : encodePlayerState;
-    import dmangos.world.spellcast : spellAttrEx3AlwaysHit, SpellCastResult, SpellTargets, TargetFlags;
-    import dmangos.world.spellids : ImplicitTarget;
+    import dmangos.world.spells.spellcast : spellAttrEx3AlwaysHit, SpellCastResult, SpellTargets, TargetFlags;
+    import dmangos.world.spells.spellids : ImplicitTarget;
 
     enum uint channelled = 91_076;
     enum uint hostile = 14;
@@ -1529,7 +1529,7 @@ unittest
 /// A creature's script hears its aura go when it runs out (`AuraRemoved`).
 unittest
 {
-    import dmangos.world.auras : makeAura;
+    import dmangos.world.spells.auras : makeAura;
     import dmangos.world.map : MapObject;
     import dmangos.world.spells : SpellInfo;
 
@@ -1646,7 +1646,7 @@ unittest
 }
 
 // ---------------------------------------------------------------------------
-// The raids' auras in a gateway player's checkpoint (`SpellRule.keptThroughCrash`; `dmangos.world.aurahandlers`)
+// The raids' auras in a gateway player's checkpoint (`SpellRule.keptThroughCrash`; `dmangos.world.spells.aurahandlers`)
 // ---------------------------------------------------------------------------
 
 /**
@@ -1660,10 +1660,10 @@ unittest
     import dmangos.bytes : ByteReader;
     import dmangos.cluster.protocol : SimulationOwner;
     import dmangos.scripts.naxxramas : Sapphiron;
-    import dmangos.world.auras : makeAura;
+    import dmangos.world.spells.auras : makeAura;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.spellhandlers : testSpell;
-    import dmangos.world.spellids : AuraType, SpellEffect;
+    import dmangos.world.spells.spellhandlers : testSpell;
+    import dmangos.world.spells.spellids : AuraType, SpellEffect;
     import dmangos.world.testclient;
 
     auto db = newDatabase();
@@ -1710,10 +1710,10 @@ unittest
     import dmangos.bytes : ByteReader;
     import dmangos.cluster.protocol : SimulationOwner;
     import dmangos.scripts.naxxramas : Kelthuzad;
-    import dmangos.world.auras : makeAura;
+    import dmangos.world.spells.auras : makeAura;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.spellhandlers : testSpell;
-    import dmangos.world.spellids : AuraType, SpellEffect;
+    import dmangos.world.spells.spellhandlers : testSpell;
+    import dmangos.world.spells.spellids : AuraType, SpellEffect;
     import dmangos.world.testclient;
 
     auto db = newDatabase();
@@ -1757,10 +1757,10 @@ unittest
     import dmangos.bytes : ByteReader;
     import dmangos.cluster.protocol : SimulationOwner;
     import dmangos.scripts.naxxramas : markOfKorthazz;
-    import dmangos.world.auras : makeAura;
+    import dmangos.world.spells.auras : makeAura;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.spellhandlers : testSpell;
-    import dmangos.world.spellids : AuraType, SpellEffect;
+    import dmangos.world.spells.spellhandlers : testSpell;
+    import dmangos.world.spells.spellids : AuraType, SpellEffect;
     import dmangos.world.testclient;
 
     auto db = newDatabase();

@@ -34,8 +34,8 @@ import dmangos.world.objects.movement : Position;
 import dmangos.world.opcodes : Opcode;
 import dmangos.world.player : Player;
 import dmangos.world.realspelltests : haveRealData, RealWorld;
-import dmangos.world.spellcast : isNextMeleeSwingSpell, SpellCastResult, SpellTargets, TargetFlags;
-import dmangos.world.spellids : AuraType, ImplicitTarget, SpellEffect;
+import dmangos.world.spells.spellcast : isNextMeleeSwingSpell, SpellCastResult, SpellTargets, TargetFlags;
+import dmangos.world.spells.spellids : AuraType, ImplicitTarget, SpellEffect;
 import dmangos.world.spells : SpellInfo;
 import dmangos.world.testclient : TestClient;
 import dmangos.world.combat.unit : UnitRef;
@@ -495,7 +495,7 @@ private struct Sweeper
 
     private Outcome once(const Sweepable sw, ubyte race, ubyte classId, uint fishingBobber)
     {
-        import dmangos.world.spellcast : castTime, duration, range;
+        import dmangos.world.spells.spellcast : castTime, duration, range;
 
         auto context = w.context;
         auto map = context.map(0);
@@ -637,7 +637,7 @@ private struct Sweeper
             me.addComboPoints(enemy, 5);
         if (s.casterAuraState)
         {
-            import dmangos.world.aurastate : AuraState;
+            import dmangos.world.spells.aurastate : AuraState;
 
             me.modifyAuraState(cast(AuraState) s.casterAuraState, true);
         }
@@ -1041,7 +1041,7 @@ private struct Sweeper
         import dmangos.bytes : ByteReader, ByteWriter;
         import dmangos.world.objects.gameobject : GameObject;
         import dmangos.world.packets : ClientGuid, ClientTeleportAck;
-        import dmangos.world.spellcast : castTime, duration;
+        import dmangos.world.spells.spellcast : castTime, duration;
         import dmangos.world.terrain : invalidHeight;
 
         auto me = hero.session.inWorld;
@@ -1270,8 +1270,8 @@ package bool hasDispellable(UnitRef unit, int type)
 /// `spell`'s aura put on `unit` by `me`, for a minute.
 private void putAura(Character me, UnitRef unit, const(SpellInfo)* spell)
 {
-    import dmangos.world.auras : makeAura;
-    import dmangos.world.spellcast : effectValue;
+    import dmangos.world.spells.auras : makeAura;
+    import dmangos.world.spells.spellcast : effectValue;
 
     const positive = !harms(*spell);
     auto aura = makeAura(spell, me.player.guid, 60, 60_000, positive,

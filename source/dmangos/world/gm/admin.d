@@ -1547,14 +1547,14 @@ unittest
 {
     import std.algorithm.searching : canFind;
     import dmangos.auth.accounts : AccountLevel;
-    import dmangos.world.auras : AuraType, makeAura;
+    import dmangos.world.spells.auras : AuraType, makeAura;
     import dmangos.world.gm.commands : ChatColor;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.opcodes;
     import dmangos.world.packets : ClientGuid;
     import dmangos.world.player : Player;
     import dmangos.world.playercreate : NewCharacter;
-    import dmangos.world.spellhandlers : testSpell;
+    import dmangos.world.spells.spellhandlers : testSpell;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
 

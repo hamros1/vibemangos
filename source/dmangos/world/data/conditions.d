@@ -10,7 +10,7 @@
  */
 module dmangos.world.data.conditions;
 
-import dmangos.world.spellids;
+import dmangos.world.spells.spellids;
 
 import dmangos.log;
 import dmangos.world.data.clientdata : ClientData, Team;
@@ -394,7 +394,7 @@ unittest
     assert(!conditions.satisfied(7, subject, client) && conditions.satisfied(8, subject, client));
 
     // With the aura of spell 1234 on, its condition holds.
-    import dmangos.world.auras : makeAura;
+    import dmangos.world.spells.auras : makeAura;
     import dmangos.world.spells : SpellInfo;
 
     auto spell = new SpellInfo;

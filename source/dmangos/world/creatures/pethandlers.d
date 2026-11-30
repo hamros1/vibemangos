@@ -157,7 +157,7 @@ mixin template PetHandlers()
     import dmangos.world.creatures.pet;
     import dmangos.world.creatures.petai : isAutocastable;
     import dmangos.world.creatures.pethandlers;
-    import dmangos.world.spellcast : SpellCastResult, SpellTargets, TargetFlags;
+    import dmangos.world.spells.spellcast : SpellCastResult, SpellTargets, TargetFlags;
     import dmangos.protocol.spell : castResultPacket;
     import dmangos.world.spells : SpellEffect, SpellInfo;
     import dmangos.world.objects.updatefields;
@@ -486,7 +486,7 @@ mixin template PetHandlers()
     /// The pet's saved auras (with the time they had left) and cooldowns (read before it came: it is saved as it comes), on it.
     private void restorePetAurasAndCooldowns(const(AuraRecord)[] auras, const(ulong[2])[] cooldowns)
     {
-        import dmangos.world.auras : Aura, makeAura;
+        import dmangos.world.spells.auras : Aura, makeAura;
 
         foreach (ref row; auras)
         {
@@ -1560,7 +1560,7 @@ mixin template PetHandlers()
 
     private bool resumePetPossession(const ref PetPossessionHandoff pet, const ref PetRecord record)
     {
-        import dmangos.world.auras : makeAura;
+        import dmangos.world.spells.auras : makeAura;
 
         if (map.findObject(pet.guid) !is null && !map.isReplica(pet.guid))
         {
@@ -1786,7 +1786,7 @@ mixin template PetHandlers()
     private void restorePlayerSummons(ref ByteReader state, bool recovered)
     {
         import core.time : msecs;
-        import dmangos.world.auras : AuraType;
+        import dmangos.world.spells.auras : AuraType;
         import dmangos.world.creatures.creatureai : ReactState;
         import dmangos.world.cluster.migration : Migrant, MigrantKind;
 
@@ -2095,12 +2095,12 @@ mixin template PetHandlers()
         writePet(PetSlot.current);
     }
 
-    /// `SPELL_EFFECT_SUMMON_TOTEM` by this player (`dmangos.world.spellsummons.summonTotem`): the one in its slot goes,
+    /// `SPELL_EFFECT_SUMMON_TOTEM` by this player (`dmangos.world.spells.spellsummons.summonTotem`): the one in its slot goes,
     /// the new one is kept in it.
     package(dmangos.world) void summonTotem(const(SpellInfo)* spell, size_t i, int value)
     {
-        import dmangos.world.caster : Caster;
-        static import dmangos.world.spellsummons;
+        import dmangos.world.spells.caster : Caster;
+        static import dmangos.world.spells.spellsummons;
 
         enum uint slotFirst = 87;
         const effect = spell.effect[i];
@@ -2108,7 +2108,7 @@ mixin template PetHandlers()
         if (slot != uint.max)
             unsummonTotem(slot);
         auto me = Caster.of(this);
-        auto totem = dmangos.world.spellsummons.summonTotem(me, spell, i, value, slot);
+        auto totem = dmangos.world.spells.spellsummons.summonTotem(me, spell, i, value, slot);
         if (totem is null)
             return;
         if (slot != uint.max)
@@ -2147,11 +2147,11 @@ mixin template PetHandlers()
 
     private ulong loneTotem; /// a totem of no slot
 
-    /// Each tick: its active totems cast at its enemies (`dmangos.world.spellsummons.totemsAct`).
+    /// Each tick: its active totems cast at its enemies (`dmangos.world.spells.spellsummons.totemsAct`).
     package(dmangos.world) void updateTotems()
     {
-        import dmangos.world.caster : Caster;
-        import dmangos.world.spellsummons : totemsAct;
+        import dmangos.world.spells.caster : Caster;
+        import dmangos.world.spells.spellsummons : totemsAct;
 
         auto mine = ownTotems();
         if (!mine.length)
@@ -2171,7 +2171,7 @@ mixin template PetHandlers()
     package(dmangos.world) void updateTotemEnchants()
     {
         import core.time : msecs;
-        import dmangos.world.auras : AuraType;
+        import dmangos.world.spells.auras : AuraType;
         import dmangos.world.spells : SpellEffect;
 
         const now = env.now();
@@ -2228,7 +2228,7 @@ mixin template PetHandlers()
         import dmangos.cluster.protocol : TotemWeaponEnchant;
         import dmangos.world.player : DeathState;
         import dmangos.world.cluster.replication : Replica;
-        import dmangos.world.spellcast : radius;
+        import dmangos.world.spells.spellcast : radius;
 
         const reach = radius(*spell, effect, env.clientData);
         const at = totem.position;

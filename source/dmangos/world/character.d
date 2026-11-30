@@ -14,7 +14,7 @@
  */
 module dmangos.world.character;
 
-import dmangos.world.spellids;
+import dmangos.world.spells.spellids;
 
 import dmangos.world.combat.honor : HonorHandlers;
 import dmangos.world.combat.pvp : PvP;
@@ -41,12 +41,12 @@ import dmangos.world.combat.combathandlers : CombatHandlers;
 import dmangos.world.death : DeathHandlers;
 import dmangos.world.loothandlers : killValueAt, LootHandlers, lootedOutNow, prepareBodyLootFor, rewardCreatureExperience,
     rewardCreatureKillFor, setLootRightsFor;
-import dmangos.world.spellhandlers : SpellHandlers;
-import dmangos.world.aurahandlers : AuraHandlers;
-import dmangos.world.classspells : ClassSpells;
-import dmangos.world.physicalclasses : PhysicalClassRules;
-import dmangos.world.procs : Procs;
-import dmangos.world.effecthandlers : EffectHandlers;
+import dmangos.world.spells.spellhandlers : SpellHandlers;
+import dmangos.world.spells.aurahandlers : AuraHandlers;
+import dmangos.world.spells.classspells : ClassSpells;
+import dmangos.world.spells.physicalclasses : PhysicalClassRules;
+import dmangos.world.spells.procs : Procs;
+import dmangos.world.spells.effecthandlers : EffectHandlers;
 import dmangos.world.social.tradehandlers : Trading;
 import dmangos.world.combat.duelhandlers : Dueling;
 import dmangos.world.questhandlers : QuestHandlers;
@@ -56,14 +56,14 @@ import dmangos.world.reputationhandlers : Reputations;
 import dmangos.world.objects.gameobjecthandlers : GameObjectHandlers;
 import dmangos.world.social.auctionhandlers : Auctioneer;
 import dmangos.world.taxihandlers : Taxi;
-import dmangos.world.crowdcontrol : CrowdControl;
+import dmangos.world.spells.crowdcontrol : CrowdControl;
 import dmangos.world.mounting : Mounting;
 import dmangos.world.creatures.guardians : Guardians;
 import dmangos.world.durability : Durability;
 import dmangos.world.objects.rituals : Rituals;
 import dmangos.world.homebind : Homebind;
 import dmangos.world.combat.unit : Blow, UnitRef;
-import dmangos.world.auras : Aura, makeAura;
+import dmangos.world.spells.auras : Aura, makeAura;
 import dmangos.world.spells : SpellInfo;
 import dmangos.world.creatures.creature : Creature;
 import dmangos.world.loot : Looter;
@@ -140,7 +140,7 @@ final class Character : OnlinePlayer, Looter
     Rituals rituals; /// summoning rituals: the portal, its clickers and the summoned (`dmangos.world.objects.rituals`)
     PvP pvp; /// the PvP flag (`dmangos.world.combat.pvp`)
     Mounting mounting; /// mounts (`dmangos.world.mounting`)
-    CrowdControl crowdControl; /// fear, charm and mind control (`dmangos.world.crowdcontrol`)
+    CrowdControl crowdControl; /// fear, charm and mind control (`dmangos.world.spells.crowdcontrol`)
     Guardians guardians; /// guardians and companions summoned (`dmangos.world.creatures.guardians`)
     Homebind homebind; /// the inn the hearthstone returns to (`dmangos.world.homebind`)
     Professions professions; /// professions' skills and recipes (`dmangos.world.professions`)
@@ -173,7 +173,7 @@ final class Character : OnlinePlayer, Looter
         imported!"dmangos.world.cluster.clusterhooks".ClusterHooks cluster; /// how it reaches other nodes (null hooks alone)
         imported!"dmangos.world.gm.ticketdesk".TicketDesk tickets; /// what the GM ticket system keeps
         imported!"dmangos.world.social.group".Groups groups; /// the world context's, given at construction
-        imported!"dmangos.world.remotespells".RemoteSpells remoteSpells; /// the world context's, given at construction
+        imported!"dmangos.world.spells.remotespells".RemoteSpells remoteSpells; /// the world context's, given at construction
         imported!"dmangos.world.instances.dungeons".Dungeons dungeons; /// the world context's, given at construction
         imported!"dmangos.cluster.services".ServiceHost services; /// the world context's, given at construction
         imported!"dmangos.world.objects.ships".Ships fleet; /// the world context's, given at construction
@@ -472,7 +472,7 @@ final class Character : OnlinePlayer, Looter
     /// See `dealDamage`.
     void sufferDamage(UnitRef attacker, uint damage, const Blow blow)
     {
-        import dmangos.world.aurahandlers : ProcFlag;
+        import dmangos.world.spells.aurahandlers : ProcFlag;
         import dmangos.world.combat : MeleeHitOutcome;
 
         import dmangos.world.objects.updatefields : UNIT_FIELD_BYTES_1;
@@ -493,11 +493,11 @@ final class Character : OnlinePlayer, Looter
             damagedWhileCasting(blow.kind == BlowKind.periodic,
                 attacker.kind == imported!"dmangos.world.combat.unit".UnitKind.player && attacker.session is this);
         // A swing that landed: its damage shields strike back. Its auras may proc on it, and on a dodge, a parry or a
-        // block (those that ask for one: `dmangos.world.procs`).
+        // block (those that ask for one: `dmangos.world.spells.procs`).
         if (blow.kind == BlowKind.melee && attacker && player !is null && player.alive
                 && blow.melee.outcome != MeleeHitOutcome.evade)
         {
-            import dmangos.world.procs : ProcHit, procExOfSwing;
+            import dmangos.world.spells.procs : ProcHit, procExOfSwing;
 
             const landed = blow.melee.outcome != MeleeHitOutcome.miss && blow.melee.outcome != MeleeHitOutcome.dodge
                 && blow.melee.outcome != MeleeHitOutcome.parry;
@@ -512,7 +512,7 @@ final class Character : OnlinePlayer, Looter
         }
         else if (blow.kind == BlowKind.spell && damage && attacker && player !is null && player.alive)
         {
-            import dmangos.world.procs : ProcEx, ProcHit;
+            import dmangos.world.spells.procs : ProcEx, ProcHit;
 
             procAuras(ProcFlag.takeHarmfulSpell, attacker, ProcHit(null, blow.crit ? ProcEx.criticalHit : ProcEx.normalHit,
                 damage));
@@ -820,7 +820,7 @@ final class Character : OnlinePlayer, Looter
     /// See `UnitRef`.
     void castInterruptedBy(ulong by, int lockMs = 0)
     {
-        import dmangos.world.spellcast : isInterruptible, SpellCastResult;
+        import dmangos.world.spells.spellcast : isInterruptible, SpellCastResult;
 
         // The cast and the channel (Arcane Missiles, Mind Flay, Drain Life) alike, if interruptible.
         if (generic.active && isInterruptible(*generic.spell))
@@ -1190,7 +1190,7 @@ unittest
     import dmangos.bytes : ByteReader;
     import dmangos.world.combat.honor : HonorType;
     import dmangos.world.combat.pvp : spellHonorlessTarget;
-    import dmangos.world.spellcast : SpellTargets, TargetFlags;
+    import dmangos.world.spells.spellcast : SpellTargets, TargetFlags;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -1293,7 +1293,7 @@ unittest
     import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.opcodes : Opcode;
-    import dmangos.world.spellcast : SpellCastResult;
+    import dmangos.world.spells.spellcast : SpellCastResult;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
     import dmangos.world.objects.updatefields;
@@ -1567,8 +1567,8 @@ unittest
     import dmangos.world.objects.movement : Position;
     import dmangos.world.opcodes : Opcode;
     import dmangos.world.player : DeathState, Player;
-    import dmangos.world.spellcast : ImplicitTarget;
-    import dmangos.world.spellhandlers : testSpell;
+    import dmangos.world.spells.spellcast : ImplicitTarget;
+    import dmangos.world.spells.spellhandlers : testSpell;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
     import dmangos.world.combat.unit : Blow, UnitRef;
@@ -1602,12 +1602,12 @@ unittest
 /// A Soulstone: dying with its aura, the player is offered its way back, and uses it.
 unittest
 {
-    import dmangos.world.auras : AuraType, makeAura;
+    import dmangos.world.spells.auras : AuraType, makeAura;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.opcodes : Opcode;
     import dmangos.world.player : DeathState, Player;
-    import dmangos.world.spellcast : ImplicitTarget;
-    import dmangos.world.spellhandlers : testSpell;
+    import dmangos.world.spells.spellcast : ImplicitTarget;
+    import dmangos.world.spells.spellhandlers : testSpell;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
     import dmangos.world.combat.unit : Blow, UnitRef;
@@ -1640,7 +1640,7 @@ unittest
     import dmangos.world.player : Player;
     import dmangos.world.creatures.creature : Creature;
     import dmangos.world.opcodes : Opcode;
-    import dmangos.world.spellcast : SpellCastResult;
+    import dmangos.world.spells.spellcast : SpellCastResult;
     import dmangos.world.objects.updatefields;
 
     if (!haveRealData())
@@ -1680,7 +1680,7 @@ unittest
     import dmangos.world.player : Player;
     import dmangos.world.creatures.creature : Creature;
     import dmangos.world.opcodes : Opcode;
-    import dmangos.world.spellcast : SpellCastResult;
+    import dmangos.world.spells.spellcast : SpellCastResult;
     import dmangos.world.objects.updatefields;
 
     if (!haveRealData())

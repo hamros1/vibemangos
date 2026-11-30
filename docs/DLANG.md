@@ -9,7 +9,7 @@ where code is written or touched.
 * **An amount, an id or a kind gets a type when mixing it up is possible.** Money is `Copper`
   (`world/money.d`): sums stop at a purse's ceiling, differences at nothing, and no integer becomes
   money implicitly, so a `uint` sum that can wrap does not compile where money is expected. Spell
-  effects, aura types, targets and damage classes are enums (`world/spellids.d`), and the spell data's
+  effects, aura types, targets and damage classes are enums (`world/spells/spellids.d`), and the spell data's
   fields have those types.
 * **Convert at the boundary.** The database and the wire keep their plain numbers; the conversion
   happens once, where a row or packet is read (`Copper(row.money)`, `SpellData.forgetUnknownIds`).
@@ -35,7 +35,7 @@ where code is written or touched.
 ## Exhaustive over silent
 
 * **A `switch` over an id enum is a `final switch`.** Every member is either handled or named in one
-  explicit list of those not done, which logs once (`doEffect` in `world/spellhandlers.d`). A new member
+  explicit list of those not done, which logs once (`doEffect` in `world/spells/spellhandlers.d`). A new member
   does not compile until someone decides.
 * **Validate before switching.** A `final switch` on a value no member names aborts the process under
   `-release`. Data from the client's files, the database or the network is checked where it is read:

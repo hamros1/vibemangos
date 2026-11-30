@@ -71,7 +71,7 @@ mixin template CreatureScripting()
     {
         if (persistentAreas_.length)
         {
-            import dmangos.world.spellareas : endPersistentAreas;
+            import dmangos.world.spells.spellareas : endPersistentAreas;
 
             auto caster = spellCaster();
             endPersistentAreas(caster, persistentAreas_);
@@ -553,7 +553,7 @@ mixin template CreatureScripting()
         }
         ActionResult hostCastCustom(EntityRef caster, uint spellId, EntityRef target, int[3] values, ubyte which)
         {
-            import dmangos.world.classspells : CustomValues;
+            import dmangos.world.spells.classspells : CustomValues;
 
             if (world_ is null || lore is null || caster.guid != me.guid || !world_.unit(target.guid))
                 return ActionResult.notHere;
@@ -565,7 +565,7 @@ mixin template CreatureScripting()
         uint hostResetCooldowns(EntityRef, uint, uint, uint) { return 0; }
         int hostEffectValue(ubyte effect)
         {
-            import dmangos.world.spellcast : effectValue;
+            import dmangos.world.spells.spellcast : effectValue;
 
             return scriptSpell is null || effect > 2 ? 0
                 : effectValue(*scriptSpell, effect, me.values.get!UNIT_FIELD_LEVEL, 0.5f);
@@ -574,9 +574,9 @@ mixin template CreatureScripting()
         int hostSpellPower(EntityRef) { return 0; }
         ActionResult hostCastHighestRank(EntityRef, uint, bool) { return ActionResult.failed; }
 
-        // Spell scripts of items, quests and the world (`dmangos.world.spellscripting`):
+        // Spell scripts of items, quests and the world (`dmangos.world.spells.spellscripting`):
         private Map scriptWorld() { return world_; }
-        import dmangos.world.spellscripting : SpellScriptActions;
+        import dmangos.world.spells.spellscripting : SpellScriptActions;
         mixin SpellScriptActions;
     }
 
@@ -589,7 +589,7 @@ mixin template CreatureScripting()
         return castHost_;
     }
 
-    /// A spell script acts on it (`dmangos.world.spellscripting`): through its own script's host, on `world`.
+    /// A spell script acts on it (`dmangos.world.spells.spellscripting`): through its own script's host, on `world`.
     CreatureHost hostIn(Map world)
     {
         world_ = world;

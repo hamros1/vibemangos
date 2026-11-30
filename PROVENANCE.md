@@ -683,7 +683,7 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
 * Constants: `MAX_AUCTION_ITEMS_CLIENT_UI_PAGE`, `MIN_AUCTION_TIME`, `SMSG_AUCTION_BIDDER_NOTIFICATION`, `SMSG_AUCTION_OWNER_NOTIFICATION`, `SMSG_AUCTION_REMOVED_NOTIFICATION`
 * Not from an emulator: the deposit's two-hour base rounded down before the spans (WoWWiki "Auction House", 2006; docs/FORMULAS.md "Auctions")
 
-## world/aurahandlers.d
+## world/spells/aurahandlers.d
 
 * Projects: CMaNGOS
 * Files: `SpellAuras.cpp`
@@ -698,7 +698,7 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
   ends the one before), a finisher's aura amounts by its combo points, Improved Sprint's purge
 * Also: a `SpellAuraHolder` per target with only the effects at it (`Spell::DoSpellHitOnUnit`)
 
-## world/aurastate.d
+## world/spells/aurastate.d
 
 * Projects: CMaNGOS
 * Files: `SpellAuraDefines.h`, `Unit.cpp`
@@ -706,7 +706,7 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
 * Constants: `AURA_STATE_DEFENSE`, `AURA_STATE_HEALTHLESS_20_PERCENT`, `AURA_STATE_FROZEN`, `AURA_STATE_JUDGEMENT`,
   `AURA_STATE_HUNTER_PARRY`, `UNIT_FIELD_AURASTATE`
 
-## world/auras.d
+## world/spells/auras.d
 
 * Projects: CMaNGOS
 * Files: `SpellAuras.cpp`
@@ -731,7 +731,7 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
 * Functions: `BattleGround::RemovePlayerAtLeave`, `BattleGroundMgr::BuildBattleGroundStatusPacket`, `BattleGroundMgr::GetBattleGroundBracketIdFromLevel`, `BattleGroundMgr::ToggleTesting`, `BattleGroundQueue::BuildBattleGroundListPacket`, `BattleGroundQueue::GetAverageQueueWaitTime`, `BattleGroundQueueItem::Update`, `WorldSession::LogoutPlayer`
 * Constants: `CMSG_BATTLEFIELD_PORT`, `CMSG_LEAVE_BATTLEFIELD`, `COUNT_OF_PLAYERS_TO_AVERAGE_WAIT_TIME`, `INVITATION_REMIND_TIME`, `INVITE_ACCEPT_WAIT_TIME`, `MAX_BATTLEGROUND_BRACKETS`, `PLAYER_MAX_BATTLEGROUND_QUEUES`, `SMSG_BATTLEFIELD_LIST`, `SMSG_BATTLEFIELD_STATUS`, `SMSG_GROUP_JOINED_BATTLEGROUND`
 
-## world/caster.d
+## world/spells/caster.d
 
 * Projects: CMaNGOS, vmangos
 * Functions: `Unit::GetSpellModOwner`, `Unit::GetCritChance` (a creature's 5% base), `Unit::SpellCriticalDamageBonus`, `Unit::SpellBaseDamageBonusDone`, `Unit::SpellBaseHealingBonusDone`
@@ -775,7 +775,7 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
 * Functions: `Map::Add`, `Player::Create`, `Player::DeleteFromDB`, `Player::LoadFromDB`, `Player::LoadPet`, `Player::SendInitialPacketsAfterAddToMap`, `Player::SendInitialPacketsBeforeAddToMap`, `Player::_LoadHomeBind`, `WorldSession::HandleCharCreateOpcode`, `WorldSession::HandlePlayerLogin`, `WorldSession::SendMotd`
 * Constants: `SMSG_CHAR_CREATE`, `SMSG_LOGIN_SETTIMESPEED`, `SMSG_LOGIN_VERIFY_WORLD`
 
-## world/classspells.d
+## world/spells/classspells.d
 
 * Projects: CMaNGOS
 * Files: `SpellEffects.cpp`, `SpellAuras.cpp`, `Spell.cpp`, `UnitAuraProcHandler.cpp`, `Unit.cpp`,
@@ -847,7 +847,7 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
   table", "Ranged attacks: no dodge", "Spell resistance". Still CMaNGOS's: `crushChance`, casters' glancing,
   `effectiveResistPercent`'s level bonus.
 
-## world/crowdcontrol.d
+## world/spells/crowdcontrol.d
 
 * Projects: CMaNGOS
 * Files: `Unit.cpp`, `Player.cpp`, `Spell.cpp`, `SpellAuras.cpp`, `FleeingMovementGenerator.cpp`, `ConfusedMovementGenerator.cpp`
@@ -913,7 +913,7 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
 
 ## world/creatures/creatureprocs.d
 
-* Projects: CMaNGOS (the proc checks it shares with world/procs.d: `SpellMgr::IsSpellProcEventCanTriggeredBy`,
+* Projects: CMaNGOS (the proc checks it shares with world/spells/procs.d: `SpellMgr::IsSpellProcEventCanTriggeredBy`,
   `Aura::CanProcFrom`; `spell_proc_event`)
 * Not from an emulator: a pet's Proc Trigger Spell auras on its swings and spell hits, their chance by its owner's
   `SPELLMOD_CHANCE_OF_SUCCESS` (Frenzy's tooltip and data)
@@ -981,7 +981,7 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
 * Files: `ItemPrototype.h`, `Player.h`, `SharedDefines.h`
 * Constants: `INVENTORY_SLOT_BAG_0`, `MAX_ACTION_BUTTONS`, `MAX_POWERS`, `NULL_BAG`, `NULL_SLOT`, `PLAYER_EXPLORED_ZONES_SIZE`, `UNIT_FIELD_FLAGS`, `UNIT_FLAG_FLEEING`, `UNIT_FLAG_LOOTING`
 
-## world/diminishing.d
+## world/spells/diminishing.d
 
 * Not from an emulator: diminishing returns in PvP from Blizzard's patch notes 1.4.0 to 1.11.0 (docs/FORMULAS.md,
   "Diminishing returns").
@@ -1000,7 +1000,7 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
 * Functions: `DynamicObject::Create`
 * Constants: `HIGHGUID_DYNAMICOBJECT`
 
-## world/effecthandlers.d
+## world/spells/effecthandlers.d
 
 * Projects: CMaNGOS
 * Files: `SpellEffects.cpp`, `SpellAuras.cpp`, `Spell.cpp`, `Unit.cpp`, `GameObject.cpp`, `MotionMaster.cpp`
@@ -1377,7 +1377,7 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
 * Functions: `Player::Create`, `Player::GetSkillInfo`, `Player::HasSpell`, `Player::InitPrimaryProfessions`, `Player::IsNeedCastPassiveLikeSpellAtLearn`, `Player::LoadFromDB`, `Player::SetAmmo`, `Player::SetSkill`, `Player::StoreNewItemInBestSlots`, `Player::ValidateAppearance`, `Player::addSpell`, `Player::learnSpell`, `Spell::EffectLearnSpell`, `SpellMgr::GetSpellBookSuccessorSpellId`, `SpellMgr::IsPrimaryProfessionFirstRankSpell`, `SpellMgr::IsSpellValid`
 * Constants: `AT_LOGIN_FIRST`, `CMSG_CHAR_CREATE`, `ITEM_DYNFLAG_BINDED`, `MAX_ENCHANTMENT_SLOT`, `SMSG_LEARNED_SPELL`, `SMSG_SUPERCEDED_SPELL`
 
-## world/procs.d
+## world/spells/procs.d
 
 * Projects: CMaNGOS
 * Files: `UnitAuraProcHandler.cpp`, `SpellMgr.cpp`, `Spell.cpp`
@@ -1392,7 +1392,7 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
   `ProcCategoryRecovery`, its `ProcTypeMask` mapped to 1.12's flags), `spell_proc_event` the fallback
   (docs/FORMULAS.md, "Procs").
 
-## world/physicalclasses.d
+## world/spells/physicalclasses.d
 
 * Not from an emulator: the warrior's, rogue's and hunter's rules from their 1.12.1 tooltips and data
   (docs/spells/warrior.md, rogue.md, hunter.md; docs/FORMULAS.md): Last Stand's 30% of the maximum health, Tactical
@@ -1538,13 +1538,13 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
 * Functions: `PlayerSocial::HasIgnore`, `PlayerSocial::LoadFromDB`, `PlayerSocial::SendFriendList`
 * Constants: `CHAT_MSG_IGNORED`, `SMSG_FRIEND_STATUS`, `SOCIALMGR_FRIEND_LIMIT`, `SOCIALMGR_IGNORE_LIMIT`
 
-## world/spellareas.d
+## world/spells/spellareas.d
 
 * Projects: CMaNGOS
 * Functions: `Spell::EffectPersistentAA`, `PersistentAreaAura`, `DynamicObject::Update`
 * Moved here (2026-11-20): the persistent areas of `spellhandlers.d` (`makePersistentArea`, `areaTick`, `updatePersistentAreas`, `loseAreaAura`), now for a creature's casts too
 
-## world/spellauras.d
+## world/spells/spellauras.d
 
 * Projects: CMaNGOS
 * Files: `SpellAuras.cpp`, `SpellEffects.cpp`
@@ -1552,7 +1552,7 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
 * Constants: `SMSG_PERIODICAURALOG`, `SMSG_SPELLDISPELLOG`, `SPELLMOD_DOT`, `SPELLMOD_CHARGES`, `SPELL_ATTR_HEARTBEAT_RESIST`
 * Moved here (2026-11-20): `applyAuraEffect`, `auraTick` and `periodicLog` of `aurahandlers.d`, `leechTick` and `manaLeechTick` and `dispelMechanicEffect` of `effecthandlers.d`, `dispelEffect` of `spellhandlers.d`, `auraOn` of `creaturecasting.d`, `auraFrom` of `character.d` and `unit.d`
 
-## world/spellcast.d
+## world/spells/spellcast.d
 
 * Projects: CMaNGOS
 * Files: `Spell.cpp`
@@ -1566,7 +1566,7 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
   a debuff rides on it; docs/FORMULAS.md, "Spell resistance"). `spellMissChance`'s level table is documented
   research (Wowpedia), as CMaNGOS has it.
 
-## world/spelldamage.d
+## world/spells/spelldamage.d
 
 * Projects: CMaNGOS
 * Files: `SpellEffects.cpp`, `Unit.cpp`
@@ -1574,14 +1574,14 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
 * Constants: `SMSG_SPELLNONMELEEDAMAGELOG`, `SMSG_SPELLHEALLOG`, `SMSG_SPELLENERGIZELOG`, `SMSG_SPELLLOGEXECUTE`, `SPELL_ATTR_EX2_CANT_CRIT`, `SPELLMOD_MULTIPLE_VALUE`, `SPELLMOD_THREAT`
 * Moved here (2026-11-20): `spellDamage`, `spellDamageToPlayer`, `spellDamageBonus`, `healingBonus`, `directCoefficient`, `heal`, `energize` of `spellhandlers.d`; `powerBurnEffect`, `powerDrainEffect`, `healthLeechEffect`, `healMaxHealthEffect`, `healSelf`, `powerOf`, `takePower` of `effecthandlers.d`; `spellDamageTo`, `healCreature` and the drains of `creaturecasting.d`
 
-## world/spelleffects.d
+## world/spells/spelleffects.d
 
 * Projects: CMaNGOS
 * Files: `SpellEffects.cpp`
 * Functions: `Spell::HandleEffects`, `Spell::EffectLearnSpell` (a creature's at a player), `Spell::DoCreateItem` (a creature's for a player), `Spell::EffectAddComboPoints` (a player's only), `Spell::EffectSpawn`, `Spell::EffectAddExtraAttacks`, `Spell::EffectSummonPet` (a creature's), `Unit::SpellHitResult`
 * Moved here (2026-11-20): the effect switches of `spellhandlers.d` (`doEffect`) and `creaturecasting.d` (`go`), and the player's hit roll (`rollHit`)
 
-## world/spellhandlers.d
+## world/spells/spellhandlers.d
 
 * Projects: CMaNGOS
 * Files: `Spell.cpp`, `SpellEffects.cpp`, `SpellHandler.cpp`
@@ -1603,32 +1603,32 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
   `Spell::FillTargetMap` in `Spell::cast`, `Spell::EffectTransmitted` (`GAMEOBJECT_TYPE_SPELLCASTER`),
   `PersistentAreaAura` (the dynamic object's duration, lost on leaving)
 
-## world/spellmoves.d
+## world/spells/spellmoves.d
 
 * Projects: CMaNGOS
 * Functions: `Spell::EffectCharge`, `MotionMaster::MoveCharge`
 * Moved here (2026-11-20): the end of a charge from `effecthandlers.d` (`chargeEffect`), now for a creature's too
 
-## world/spellscripting.d
+## world/spells/spellscripting.d
 
 * Projects: CMaNGOS
 * Files: `Spells/Scripts/SpellScript.h`, `Grids/GridNotifiers.h`
 * Functions: `WorldObject::PlaySpellVisual`, `MaNGOS::AnyUnfriendlyUnitInObjectRangeCheck`, `Unit::IsEnemy`
 
-## world/spellmods.d
+## world/spells/spellmods.d
 
 * Functions: `Player::ApplySpellMod`, `SpellModifier::isAffectedOnSpell`
 * Constants: `SPELL_AURA_ADD_FLAT_MODIFIER`, `SPELL_AURA_ADD_PCT_MODIFIER`
 * Not from an emulator: where each modifier comes in (the damage with the spell power, the crit's bonus, the hit
   chance, the threat, every stack: the talents' tooltips, docs/FORMULAS.md)
 
-## world/spells.d
+## world/spells/package.d
 
 * Projects: CMaNGOS
 * Constants: `SPELL_ATTR_DO_NOT_DISPLAY`, `SPELL_ATTR_EX2_ALLOW_WHILE_NOT_SHAPESHIFTED`, `SPELL_ATTR_EX_CAST_WHEN_LEARNED`, `SPELL_ATTR_PASSIVE`, `TARGET_UNIT_CASTER_PET`
 * Also: `SpellMgr::LoadSpellAffects` (`doForHighRanks`: `spell_affect` for every rank)
 
-## world/spellsummons.d
+## world/spells/spellsummons.d
 
 * Projects: CMaNGOS
 * Functions: `Spell::EffectSummonObjectWild`, `Spell::EffectTransmitted`, `Spell::EffectSummonTotem`, `TotemAI::UpdateAI`
@@ -1684,7 +1684,7 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
 * Functions: `GridMap::getArea`, `GridMap::getHeight`, `GridMap::getHeightFromFloat`, `GridMap::getHeightFromUint8`, `GridMap::getLiquidLevel`, `GridMap::getLiquidStatus`, `GridMap::getTerrainType`, `GridMap::isHole`, `GridMap::loadData`, `MMapManager::loadMap`, `MMapManager::loadMapData`, `PathFinder::calculate`, `TerrainInfo::GetAreaFlag`, `TerrainInfo::GetAreaInfo`, `TerrainInfo::GetGrid`, `TerrainInfo::GetHeightStatic`, `TerrainInfo::GetZoneAndAreaId`, `TerrainInfo::IsOutdoors`, `TerrainInfo::getLiquidStatus`, `VMapManager2::getHeight`, `VMapManager2::isInLineOfSight`, `VMapManager::getHeight`
 * Constants: `DEFAULT_HEIGHT_SEARCH`, `DEFAULT_WATER_SEARCH`, `INVALID_HEIGHT`, `INVALID_HEIGHT_VALUE`, `MAP_RESOLUTION`, `MAX_NUMBER_OF_GRIDS`, `SIZE_OF_GRIDS`
 
-## world/tooltipeffects.d
+## world/spells/tooltipeffects.d
 
 * Not from an emulator: effects the 1.12.1 tooltips state that the data lacks (Barkskin's), docs/FORMULAS.md "Effects only a tooltip gives"
 * Not from an emulator: Demonic Sacrifice's effect by demon, from its tooltip
@@ -1705,7 +1705,7 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
   tooltips and data), `deathProcs` (Drain Soul's proc on the kill), `Blow.threat` (`SPELLMOD_THREAT`)
 * Not from an emulator: a creature's damage-taken aura with charges spends one at a blow of its school (Hemorrhage's tooltip); a creature's auras that damage ends (`AuraInterruptFlags`: Wyvern Sting's tooltip)
 
-## world/tooltipmasks.d
+## world/spells/tooltipmasks.d
 
 * Not from an emulator: the talents' tooltips against the world database's `spell_affect` masks (docs/FORMULAS.md)
 

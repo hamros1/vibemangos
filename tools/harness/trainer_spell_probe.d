@@ -8,11 +8,11 @@ import std.stdio : stderr;
 import dmangos.bytes : ByteWriter;
 import dmangos.world.combat : MeleeHitOutcome;
 import dmangos.world.creatures.creature : Creature;
-import dmangos.world.diminishing : drCategory, DrCategory;
+import dmangos.world.spells.diminishing : drCategory, DrCategory;
 import dmangos.world.opcodes : Opcode;
 import dmangos.world.packets : ClientGroupName, ClientGuid, ClientNpcGuid, ClientTrainerBuySpell, ServerTrainerList;
 import dmangos.world.realspelltests : haveRealData, RealWorld;
-import dmangos.world.spellcast : SpellCastResult;
+import dmangos.world.spells.spellcast : SpellCastResult;
 import dmangos.world.objects.updatefields;
 
 unittest

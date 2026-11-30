@@ -2,7 +2,7 @@
  * Landing positions for Charge and Blink (docs/SPELLS.md, step 4). Each caster applies the movement through its
  * own handlers so clients see it and the map tracks the new position.
  */
-module dmangos.world.spellmoves;
+module dmangos.world.spells.spellmoves;
 
 import dmangos.world.map : Map;
 import dmangos.world.objects.movement : Position;
@@ -37,7 +37,7 @@ Position chargeEnd(W)(W map, Position from, UnitRef victim)
 /// The last clear point a Blink can reach along the caster's facing.
 Position blinkEnd(Map map, Position from, float distance)
 {
-    import dmangos.world.effecthandlers : leapDestination;
+    import dmangos.world.spells.effecthandlers : leapDestination;
     import dmangos.world.terrain : invalidHeight;
 
     const level = map.collision is null || !(map.groundHeight(from.x, from.y, from.z + 1, false) > invalidHeight);

@@ -14,7 +14,7 @@
  */
 module dmangos.world.combat.unit;
 
-import dmangos.world.auras : Aura, AuraSet, makeAura;
+import dmangos.world.spells.auras : Aura, AuraSet, makeAura;
 import dmangos.world.combat : Fighter, MeleeDamage, MeleeHitOutcome, VictimState;
 import dmangos.world.creatures.creature : Creature;
 import dmangos.world.map : Map;
@@ -186,7 +186,7 @@ struct UnitRef
     /// Whether it has an aura of `spell`.
     bool hasAuraOf(uint spell)
     {
-        import dmangos.world.auras : maxAuras;
+        import dmangos.world.spells.auras : maxAuras;
         import dmangos.world.objects.updatefields : UNIT_FIELD_AURA;
 
         final switch (kind)
@@ -203,7 +203,7 @@ struct UnitRef
     }
 
     /// Its auras and its fields; null if it is not a unit here (a player not in the world).
-    @property imported!"dmangos.world.auras".AuraSet* auraSet()
+    @property imported!"dmangos.world.spells.auras".AuraSet* auraSet()
     {
         final switch (kind)
         {
@@ -268,7 +268,7 @@ struct UnitRef
             session.threatRemoved(creature);
     }
 
-    /// An aura this unit cast on `target` ticked: its effect, done by its caster (`dmangos.world.spellauras.periodicTick`).
+    /// An aura this unit cast on `target` ticked: its effect, done by its caster (`dmangos.world.spells.spellauras.periodicTick`).
     void auraTick(Creature target, Aura aura, size_t effect)
     {
         final switch (kind)
@@ -281,7 +281,7 @@ struct UnitRef
             if (creature.ai is null)
                 return;
             auto caster = creature.ai.spellCaster(map);
-            imported!"dmangos.world.spellauras".periodicTick(caster, target, aura, effect);
+            imported!"dmangos.world.spells.spellauras".periodicTick(caster, target, aura, effect);
             return;
         }
     }
@@ -348,8 +348,8 @@ struct UnitRef
     package(dmangos.world) uint absorbShields(uint school, ref uint damage)
     {
         import std.algorithm.comparison : min;
-        import dmangos.world.auras : AuraType;
-        import dmangos.world.spellmods : SpellModOp;
+        import dmangos.world.spells.auras : AuraType;
+        import dmangos.world.spells.spellmods : SpellModOp;
         import dmangos.world.objects.updatefields : UNIT_FIELD_POWER1;
 
         auto auras = auraSet;
@@ -423,7 +423,7 @@ struct UnitRef
     /// A hostile spell landed on it: a player's auras that end with that go (Sap, Polymorph, Stealth...).
     void hostileSpellLanded()
     {
-        import dmangos.world.auras : AuraInterrupt;
+        import dmangos.world.spells.auras : AuraInterrupt;
 
         if (kind == UnitKind.player)
             session.interruptAuras(AuraInterrupt.hostileAction);
@@ -573,7 +573,7 @@ void dealDamage(UnitRef attacker, UnitRef victim, uint damage, const Blow blow)
     // What a dodge, a parry or a block lets its victim and its striker do (Revenge, Overpower).
     if (blow.kind == BlowKind.melee)
     {
-        import dmangos.world.classspells : swingReactions;
+        import dmangos.world.spells.classspells : swingReactions;
 
         swingReactions(attacker, victim, blow.melee);
     }
@@ -642,7 +642,7 @@ private void creatureDamaged(UnitRef attacker, UnitRef victim, uint damage, cons
         if (crit && attacker.kind == UnitKind.player && blow.school < 7)
             if (const p = attacker.session.character)
             {
-                import dmangos.world.spellids : AuraType;
+                import dmangos.world.spells.spellids : AuraType;
 
                 const school = blow.school;
                 threat *= p.auras.multiplier(AuraType.modCriticalThreat, (int mask) => (mask & (1 << school)) != 0);
@@ -660,7 +660,7 @@ private void creatureDamaged(UnitRef attacker, UnitRef victim, uint damage, cons
     // damage ends ends (`AuraInterruptFlags` damage: Wyvern Sting's "Any damage will cancel the effect", Sap).
     {
         import std.algorithm.searching : canFind;
-        import dmangos.world.auras : AuraInterrupt, AuraType;
+        import dmangos.world.spells.auras : AuraInterrupt, AuraType;
 
         foreach (aura; creature.auras.interruptedBy(AuraInterrupt.damage))
             if (creature.auras.list.canFind!(a => a is aura))
@@ -685,8 +685,8 @@ private void creatureDamaged(UnitRef attacker, UnitRef victim, uint damage, cons
     // (`Character.sufferDamage`); one from another node's blow procs there (`WorldContext`'s remote spell damage).
     if (!killed && attacker && creature.ai !is null && blow.kind != BlowKind.periodic)
     {
-        import dmangos.world.aurahandlers : ProcFlag;
-        import dmangos.world.procs : ProcEx, ProcHit, procExOfSwing;
+        import dmangos.world.spells.aurahandlers : ProcFlag;
+        import dmangos.world.spells.procs : ProcEx, ProcHit, procExOfSwing;
 
         creature.ai.bind(map);
         if (blow.kind == BlowKind.melee)
@@ -726,8 +726,8 @@ private void creatureDamaged(UnitRef attacker, UnitRef victim, uint damage, cons
 Aura[] brokenByDamage(R)(ref AuraSet auras, const Blow blow, ref R random)
 {
     import std.random : uniform01;
-    import dmangos.world.aurahandlers : ProcFlag;
-    import dmangos.world.auras : AuraType;
+    import dmangos.world.spells.aurahandlers : ProcFlag;
+    import dmangos.world.spells.auras : AuraType;
 
     const uint taken = blow.kind == BlowKind.melee ? ProcFlag.takeMeleeSwing | ProcFlag.takeMeleeAbility
         : blow.kind == BlowKind.periodic ? ProcFlag.takeHarmfulPeriodic
@@ -764,8 +764,8 @@ Aura[] brokenByDamage(R)(ref AuraSet auras, const Blow blow, ref R random)
  */
 private void deathProcs(Creature creature, Map map)
 {
-    import dmangos.world.aurahandlers : ProcFlag;
-    import dmangos.world.auras : AuraType;
+    import dmangos.world.spells.aurahandlers : ProcFlag;
+    import dmangos.world.spells.auras : AuraType;
 
     foreach (aura; creature.auras.list.dup)
         if ((aura.spell.casting.procFlags & ProcFlag.kill) && aura.has(AuraType.procTriggerSpell))
@@ -781,7 +781,7 @@ private void deathProcs(Creature creature, Map map)
  */
 private void deathItems(Creature creature, Map map)
 {
-    import dmangos.world.auras : AuraType;
+    import dmangos.world.spells.auras : AuraType;
     import dmangos.world.experience : grayLevel;
     import dmangos.world.objects.updatefields : UNIT_FIELD_LEVEL;
 

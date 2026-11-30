@@ -4,9 +4,9 @@
  * `AuraSet.attackTimeFactor`) as if the data had it; it quotes the tooltip it comes from. Beside them: what a
  * sacrifice of a pet gives by the pet (`sacrificeEffects`). None comes from an emulator.
  */
-module dmangos.world.tooltipeffects;
+module dmangos.world.spells.tooltipeffects;
 
-import dmangos.world.auras : AuraType;
+import dmangos.world.spells.auras : AuraType;
 
 /// An aura's effect only its tooltip gives.
 struct HiddenEffect

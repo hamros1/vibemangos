@@ -1,5 +1,5 @@
 /**
- * Procs of a creature's auras: what a player's proc engine (`dmangos.world.procs`) does for its auras, for a
+ * Procs of a creature's auras: what a player's proc engine (`dmangos.world.spells.procs`) does for its auras, for a
  * creature's, mixed into `dmangos.world.creatures.creatureai.CreatureAI`. A creature's swing or spell that hit (or
  * missed) is a set of `ProcFlag`s and a `ProcHit`; each of its Proc Trigger Spell auras that the flags (its
  * `spell_proc_event` row's, else its spell's) and the
@@ -9,7 +9,7 @@
  * casts sets off no procs.
  *
  * Every creature's auras proc so: a pet's, and the world's creatures' (a mob's Thrash, whose extra swings a creature's
- * cast does now: `dmangos.world.spelleffects`). A player's proc engine (`dmangos.world.procs`) keeps its class rules,
+ * cast does now: `dmangos.world.spells.spelleffects`). A player's proc engine (`dmangos.world.spells.procs`) keeps its class rules,
  * cooldowns and weapon checks of its own: one engine for both is still to come (docs/SPELLS.md, step 6).
  */
 module dmangos.world.creatures.creatureprocs;
@@ -18,7 +18,7 @@ module dmangos.world.creatures.creatureprocs;
 mixin template CreatureProcs()
 {
     import dmangos.world.creatures.creaturelore : CreatureLore;
-    import dmangos.world.procs : effectProcsOn, procEventMatches, ProcHit;
+    import dmangos.world.spells.procs : effectProcsOn, procEventMatches, ProcHit;
 
     private bool inCreatureProc; // casting what its procs cast
 
@@ -27,10 +27,10 @@ mixin template CreatureProcs()
     {
         import std.algorithm.searching : canFind;
         import std.random : uniform01;
-        import dmangos.world.auras : Aura;
+        import dmangos.world.spells.auras : Aura;
         import dmangos.world.context : WorldContext;
-        import dmangos.world.spellids : ImplicitTarget;
-        import dmangos.world.spellmods : SpellModOp;
+        import dmangos.world.spells.spellids : ImplicitTarget;
+        import dmangos.world.spells.spellmods : SpellModOp;
 
         if (inCreatureProc || !me.alive || world_ is null || me.auras.list.length == 0)
             return;
@@ -104,14 +104,14 @@ mixin template CreatureProcs()
     {
         import std.algorithm.comparison : max;
         import dmangos.cluster.protocol : AreaDamage;
-        import dmangos.world.caster : Caster;
+        import dmangos.world.spells.caster : Caster;
         import dmangos.world.combat : Fighter;
-        import dmangos.world.spellauras : auraCast;
-        import dmangos.world.spellcast : range;
-        import dmangos.world.spelldamage : crystalPrison, isCreatureTargetEffect, isTargetedProcEffect, remoteTargetAuraEffects,
+        import dmangos.world.spells.spellauras : auraCast;
+        import dmangos.world.spells.spellcast : range;
+        import dmangos.world.spells.spelldamage : crystalPrison, isCreatureTargetEffect, isTargetedProcEffect, remoteTargetAuraEffects,
             namedVisualLifetimeMs, permanentNamedCreatureVisual, rollHealing, spellDamageBonus;
-        import dmangos.world.spellids : AuraType, SpellEffect;
-        import dmangos.world.spellmods : SpellModOp;
+        import dmangos.world.spells.spellids : AuraType, SpellEffect;
+        import dmangos.world.spells.spellmods : SpellModOp;
 
         if (context.cluster.sendAreaDamage is null)
             return false;

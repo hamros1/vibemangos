@@ -1,7 +1,7 @@
 /**
  * Dynamic objects: the spot a persistent area aura covers
  * (Blizzard, Consecration, Rain of Fire), seen by the clients as the spell's effect on the ground.
- * The caster's session ticks it (`dmangos.world.spellhandlers`); here is what the clients see of it.
+ * The caster's session ticks it (`dmangos.world.spells.spellhandlers`); here is what the clients see of it.
  */
 module dmangos.world.objects.dynobject;
 

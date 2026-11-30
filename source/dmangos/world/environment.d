@@ -478,7 +478,7 @@ final class Surroundings
     import dmangos.world.objects.movement : MovementFlags, MovementInfo;
     import dmangos.world.opcodes : Opcode;
     import dmangos.world.player : DeathState, PlayerFlags;
-    import dmangos.world.spellids : AuraType;
+    import dmangos.world.spells.spellids : AuraType;
     import dmangos.world.terrain : LiquidData, LiquidStatus;
     import dmangos.world.objects.updatefields;
 
@@ -766,7 +766,7 @@ final class Surroundings
 
     private void updateFeignDeathTimer(ref MirrorTimer timer)
     {
-        import dmangos.world.auras : Aura;
+        import dmangos.world.spells.auras : Aura;
         import std.typecons : Rebindable;
 
         Rebindable!(const Aura) active;
@@ -979,7 +979,7 @@ unittest
     import std.file : mkdirRecurse, rmdirRecurse, tempDir, write;
     import std.path : buildPath;
     import dmangos.extractor.maps : buildTestAdt, convertAdt, TestTerrain;
-    import dmangos.world.auras : makeAura;
+    import dmangos.world.spells.auras : makeAura;
     import dmangos.world.config : WorldConfig;
     import dmangos.world.creatures.creature : CreatureSpawn;
     import dmangos.world.grid : cellKeyAt;
@@ -987,8 +987,8 @@ unittest
     import dmangos.world.objects.movement : MovementInfo, Position;
     import dmangos.world.player : DeathState;
     import dmangos.world.cluster.replication : encodeState;
-    import dmangos.world.spellhandlers : testSpell;
-    import dmangos.world.spellids : AuraType;
+    import dmangos.world.spells.spellhandlers : testSpell;
+    import dmangos.world.spells.spellids : AuraType;
     import dmangos.world.terrain : pointAt;
     import dmangos.world.testclient;
     import dmangos.world.testdata;

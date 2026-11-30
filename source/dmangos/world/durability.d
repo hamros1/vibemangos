@@ -112,7 +112,7 @@ final class Durability
         int value, bool percent, ulong caster)
     {
         import dmangos.world.opcodes : Opcode;
-        import dmangos.world.spellcast : executeTarget;
+        import dmangos.world.spells.spellcast : executeTarget;
         import dmangos.protocol.spell : executeLog;
 
         const slot = spell.miscValue[i];
@@ -153,9 +153,9 @@ unittest
 {
     import dmangos.world.defines : equipmentSlotMainhand, inventorySlotBag0;
     import dmangos.world.inventory : InventoryResult, ItemPosCount, itemPos;
-    import dmangos.world.spellcast : SpellTargets, TargetFlags;
-    import dmangos.world.spellhandlers : testSpell;
-    import dmangos.world.spellids : SpellEffect;
+    import dmangos.world.spells.spellcast : SpellTargets, TargetFlags;
+    import dmangos.world.spells.spellhandlers : testSpell;
+    import dmangos.world.spells.spellids : SpellEffect;
     import dmangos.world.testclient;
 
     auto db = newDatabase();

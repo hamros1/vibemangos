@@ -12,12 +12,12 @@ import std.algorithm.searching : canFind;
 import std.format : format;
 import std.math : isClose, round;
 import dmangos.bytes : ByteReader;
-import dmangos.world.auras : Aura, AuraType, makeAura;
+import dmangos.world.spells.auras : Aura, AuraType, makeAura;
 import dmangos.world.creatures.creature : Creature, TempSpawnType;
 import dmangos.world.objects.movement : MoveType;
 import dmangos.world.opcodes : Opcode;
 import dmangos.world.realspelltests : haveRealData, RealWorld;
-import dmangos.world.spellcast : SpellTargets, TargetFlags;
+import dmangos.world.spells.spellcast : SpellTargets, TargetFlags;
 import dmangos.world.spells : SpellInfo;
 import dmangos.world.testclient;
 import dmangos.world.testdata : raceOrc;
@@ -517,7 +517,7 @@ unittest
     auto me = warlock.session.inWorld;
     auto voidwalker = warlockWith(w, warlock, summonVoidwalker);
     w.now += 2.seconds;
-    assert(w.castAt(warlock, soulLink, voidwalker.guid) == imported!"dmangos.world.spellcast".SpellCastResult.ok);
+    assert(w.castAt(warlock, soulLink, voidwalker.guid) == imported!"dmangos.world.spells.spellcast".SpellCastResult.ok);
     assert(voidwalker.auras.find(linked) !is null && me.player.auras.find(linked) !is null, "both linked");
     assert(isClose(me.player.damageMods.school[5], 1.03f) && isClose(voidwalker.fighter.damageDone[0], 1.03f), "3% more");
     const petHealth = voidwalker.values.get!UNIT_FIELD_HEALTH;
@@ -551,7 +551,7 @@ unittest
         auto me = warlock.session.inWorld;
         auto demon = warlockWith(w, warlock, row[0]);
         w.now += 2.seconds;
-        assert(w.castAt(warlock, demonicSacrifice, demon.guid) == imported!"dmangos.world.spellcast".SpellCastResult.ok);
+        assert(w.castAt(warlock, demonicSacrifice, demon.guid) == imported!"dmangos.world.spells.spellcast".SpellCastResult.ok);
         assert(!demon.alive, "the demon sacrificed");
         auto aura = me.player.auras.find(row[1]);
         assert(aura !is null && aura.maxDuration == 30 * 60 * 1000, format!"its effect %s, 30 minutes"(row[1]));
@@ -687,7 +687,7 @@ unittest
     auto beast = tamed(w, hunter);
     auto kobold = foe(w, hunter);
     w.now += 2.seconds;
-    assert(w.castAt(hunter, intimidation, beast.guid) == imported!"dmangos.world.spellcast".SpellCastResult.ok);
+    assert(w.castAt(hunter, intimidation, beast.guid) == imported!"dmangos.world.spells.spellcast".SpellCastResult.ok);
     assert(beast.auras.find(intimidation) !is null, "on the pet");
     beast.ai.petAttack(w.context.map(0).unitOf(kobold), w.context.map(0));
     foreach (_; 0 .. 100)
@@ -761,7 +761,7 @@ unittest
         const most = beast.values.get!UNIT_FIELD_MAXHEALTH;
         beast.values.set!UNIT_FIELD_HEALTH(most / 2);
         w.now += 2.seconds;
-        assert(w.castAt(hunter, mendPet, beast.guid) == imported!"dmangos.world.spellcast".SpellCastResult.ok);
+        assert(w.castAt(hunter, mendPet, beast.guid) == imported!"dmangos.world.spells.spellcast".SpellCastResult.ok);
         foreach (_; 0 .. 60)
             pass(w, hunter, 100.msecs);
         assert(beast.values.get!UNIT_FIELD_HEALTH > most / 2, "Mend Pet heals");
@@ -793,7 +793,7 @@ unittest
         }
         auto kobold = foe(w, hunter);
         kobold.movement.position.x += 12; // beyond the bow's least range
-        imported!"dmangos.world.spellcast".SpellCastResult[] results;
+        imported!"dmangos.world.spells.spellcast".SpellCastResult[] results;
         foreach (_; 0 .. 20)
         {
             w.now += 2.seconds;

@@ -21,7 +21,7 @@ import dmangos.world.inventory : ItemState;
 import dmangos.world.opcodes : ChatType, Language, Opcode;
 import dmangos.world.player : DeathState;
 import dmangos.protocol.chat : chatPacket, monsterChatPacket;
-import dmangos.world.spellcast : SpellTargets, TargetFlags;
+import dmangos.world.spells.spellcast : SpellTargets, TargetFlags;
 import dmangos.world.spells : SpellInfo;
 import dmangos.world.objects.updatefields;
 
@@ -803,7 +803,7 @@ bool handleCastSpellCommand(Character gm, Rest args = Rest.init)
 /// layout).
 bool handleCastSpellPreviewCommand(Character gm, Rest args = Rest.init)
 {
-    import dmangos.world.spellcast : SpellMissInfo, TargetResult;
+    import dmangos.world.spells.spellcast : SpellMissInfo, TargetResult;
     import dmangos.protocol.spell : spellGoPacket, spellStartPacket;
 
     auto target = gm.castTarget();
@@ -988,8 +988,8 @@ unittest
     import dmangos.world.opcodes;
     import dmangos.world.packets : ClientGuid;
     import dmangos.world.player : DeathState, Player;
-    import dmangos.world.spellhandlers : testSpell;
-    import dmangos.world.spellids : DamageClass;
+    import dmangos.world.spells.spellhandlers : testSpell;
+    import dmangos.world.spells.spellids : DamageClass;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
     import dmangos.world.objects.updatefields;

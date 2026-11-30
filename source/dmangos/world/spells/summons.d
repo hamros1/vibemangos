@@ -3,7 +3,7 @@
  * as their type says) and pets' creatures made. The world context makes it, and forwards its summoning methods to it
  * (docs/ARCHITECTURE.md, "Dependencies").
  */
-module dmangos.world.summons;
+module dmangos.world.spells.summons;
 
 import std.random : Random;
 import dmangos.world.creatures.creature : Creature, CreatureSpawn, TempSpawn, TempSpawnType;
@@ -59,7 +59,7 @@ final class Summons
     }
 
     /// Makes a summon that can be checkpointed before the map or clients see it.
-    package Creature prepareCreatureSummon(Map map, uint entry, Position at, TempSpawnType type, uint durationMs,
+    package(dmangos.world) Creature prepareCreatureSummon(Map map, uint entry, Position at, TempSpawnType type, uint durationMs,
         ulong summoner)
     {
         if (entry !in env.worldData.creatureTemplates || !resolveCreatureSummonPosition(map, summoner, at))
@@ -75,7 +75,7 @@ final class Summons
         return creature;
     }
 
-    package void publishCreatureSummon(Map map, Creature creature)
+    package(dmangos.world) void publishCreatureSummon(Map map, Creature creature)
     {
         map.addObject(creature);
         map.wake(creature.guid);
@@ -88,7 +88,7 @@ final class Summons
             }
     }
 
-    package bool resolveCreatureSummonPosition(Map map, ulong summoner, ref Position at)
+    package(dmangos.world) bool resolveCreatureSummonPosition(Map map, ulong summoner, ref Position at)
     {
         import std.math : cos, sin, PI;
         import std.random : uniform01;
@@ -168,7 +168,7 @@ final class Summons
      * Trap): `entry` at `at` for `seconds` (0: until it goes), made by `owner` at its level, so that its owner casts
      * the trap's spell at an enemy that steps in (`trapSprung`) and players see it as they see a hunter's.
      */
-    package GameObject summonCreatureTrap(Map map, Creature owner, uint entry, Position at, uint seconds)
+    package(dmangos.world) GameObject summonCreatureTrap(Map map, Creature owner, uint entry, Position at, uint seconds)
     {
         import dmangos.world.objects.updatefields : GAMEOBJECT_LEVEL, OBJECT_FIELD_CREATED_BY, UNIT_FIELD_LEVEL;
 
@@ -182,7 +182,7 @@ final class Summons
         return go;
     }
 
-    package GameObject summonGameObjectAt(Map map, uint entry, Location at, uint seconds)
+    package(dmangos.world) GameObject summonGameObjectAt(Map map, uint entry, Location at, uint seconds)
     {
         auto go = prepareGameObjectSummon(map, entry, at);
         if (go !is null)
@@ -190,7 +190,7 @@ final class Summons
         return go;
     }
 
-    package GameObject prepareGameObjectSummon(Map map, uint entry, Location at)
+    package(dmangos.world) GameObject prepareGameObjectSummon(Map map, uint entry, Location at)
     {
         import std.math : cos, sin;
 
@@ -204,7 +204,7 @@ final class Summons
         return go;
     }
 
-    package void publishGameObjectSummon(Map map, GameObject go, long expires)
+    package(dmangos.world) void publishGameObjectSummon(Map map, GameObject go, long expires)
     {
         if (expires)
             (*expiringObjects)[GameObjectOnMap(map, go.guid)] = expires;

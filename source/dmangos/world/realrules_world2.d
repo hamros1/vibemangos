@@ -46,7 +46,7 @@ unittest
 /// Flat health regeneration uses the tooltip's five-second rate across the normal two-second ticks.
 unittest
 {
-    import dmangos.world.spellcast : SpellCastResult;
+    import dmangos.world.spells.spellcast : SpellCastResult;
 
     if (!haveRealData())
         return;
@@ -133,7 +133,7 @@ unittest
     auto me = cast(Player) c.session.character;
     const spirit = float(me.values.get!UNIT_FIELD_STAT0(Stat.spirit));
     assert(isClose(me.manaRegenPerSecond() * 2, spirit / 5 + 15), "mana a tick");
-    assert(w.cast_(c, tranquility) == imported!"dmangos.world.spellcast".SpellCastResult.ok);
+    assert(w.cast_(c, tranquility) == imported!"dmangos.world.spells.spellcast".SpellCastResult.ok);
     assert(me.spiritPaused == 10_000, "the whole channel");
     me.regenerate(6000, 1, 1, 1, 1);
     assert(me.spiritPaused == 4000 && me.manaRegenPerSecond() == 0, "still channelling past five seconds");

@@ -365,7 +365,7 @@ private:
         dealDamage(unit, other.unit, d.damage, Blow.swing(d));
         if (d.damage && other.player !is null && other.player.alive)
         {
-            import dmangos.world.aurahandlers : ProcFlag;
+            import dmangos.world.spells.aurahandlers : ProcFlag;
 
             swingProcs(other.unit, d, type);
         }
@@ -374,8 +374,8 @@ private:
     /// A swing of `hand` hit `victim` (`d`): this player's procs on it (a crit's too), and what its victim's auras do.
     private void swingProcs(UnitRef victim, const ref MeleeDamage d, AttackType hand)
     {
-        import dmangos.world.aurahandlers : ProcFlag;
-        import dmangos.world.procs : ProcHit, procExOfSwing;
+        import dmangos.world.spells.aurahandlers : ProcFlag;
+        import dmangos.world.spells.procs : ProcHit, procExOfSwing;
 
         const hit = ProcHit(null, procExOfSwing(d.outcome), d.damage, cast(ubyte) hand);
         procAuras(ProcFlag.dealMeleeSwing, victim, hit);
@@ -618,7 +618,7 @@ private:
         dealDamage(unit, target, d.damage, Blow.swing(d));
         if (d.damage && victim.alive)
         {
-            import dmangos.world.aurahandlers : ProcFlag;
+            import dmangos.world.spells.aurahandlers : ProcFlag;
 
             castItemCombatSpells(victim, type);
             if (victim.alive)
@@ -690,7 +690,7 @@ private:
                         chance = speed * (type == AttackType.offHand ? 1.6f : 1.8f) / 1000.0f;
                     // Its spell's chance modifiers (`SPELLMOD_CHANCE_OF_SUCCESS`: Improved Poisons' "increases the
                     // chance to apply poisons to your target by 10%").
-                    chance = spellMod(imported!"dmangos.world.spellmods".SpellModOp.chanceOfSuccess, env.worldData.spells.spell(effect.arg), chance);
+                    chance = spellMod(imported!"dmangos.world.spells.spellmods".SpellModOp.chanceOfSuccess, env.worldData.spells.spell(effect.arg), chance);
                     if (uniform01(map.random) * 100 < chance)
                         procs ~= effect.arg;
                 }
@@ -742,7 +742,7 @@ private:
     /// The player killed a creature, as far as there is death yet: everyone attacking it stops.
     public void killedCreature(Creature victim)
     {
-        import dmangos.world.aurahandlers : ProcFlag;
+        import dmangos.world.spells.aurahandlers : ProcFlag;
         import dmangos.world.character : Character;
         import dmangos.world.experience : grayLevel;
 
@@ -985,9 +985,9 @@ unittest
     import dmangos.dbc : buildDbc;
     import dmangos.serialization : serialize;
     import dmangos.bytes : ByteReader, ByteWriter, floatBits;
-    import dmangos.world.aurahandlers : ProcFlag;
-    import dmangos.world.auras : AuraType, makeAura;
-    import dmangos.world.classspells : SpellFamily;
+    import dmangos.world.spells.aurahandlers : ProcFlag;
+    import dmangos.world.spells.auras : AuraType, makeAura;
+    import dmangos.world.spells.classspells : SpellFamily;
     import dmangos.world.data.clientdata : factionTemplateFormat, spellCastTimesFormat, spellRadiusFormat, spellRangeFormat;
     import dmangos.world.combat : armorReducedDamage, MeleeHitOutcome;
     import dmangos.world.creatures.creature : CreatureSpawn, CreatureTemplate;
@@ -1000,9 +1000,9 @@ unittest
     import dmangos.world.objects.movement : Position;
     import dmangos.world.opcodes : Opcode;
     import dmangos.world.cluster.replication : encodePlayerState, Replicator;
-    import dmangos.world.spellcast : spellAttrEx2CantCrit, spellAttrEx3AlwaysHit, spellAttrOnNextSwing1, SpellMissInfo;
-    import dmangos.world.spellhandlers : testSpell;
-    import dmangos.world.spellids : ImplicitTarget, SpellEffect;
+    import dmangos.world.spells.spellcast : spellAttrEx2CantCrit, spellAttrEx3AlwaysHit, spellAttrOnNextSwing1, SpellMissInfo;
+    import dmangos.world.spells.spellhandlers : testSpell;
+    import dmangos.world.spells.spellids : ImplicitTarget, SpellEffect;
     import dmangos.world.spells : SpellInfo;
     import dmangos.world.testclient;
     import dmangos.world.testdata;

@@ -194,13 +194,13 @@ unittest
     const hider = human.session.inWorld.player.guid;
     settle();
     assert(map.knownTo(orc.session.inWorld.player.guid).canFind(hider), "the orc does not see the human at all");
-    assert(w.cast_(human, lesserInvisibility) == imported!"dmangos.world.spellcast".SpellCastResult.ok);
+    assert(w.cast_(human, lesserInvisibility) == imported!"dmangos.world.spells.spellcast".SpellCastResult.ok);
     settle();
     assert(human.session.inWorld.player.auras.find(lesserInvisibility) !is null, "not invisible");
     assert(!map.knownTo(orc.session.inWorld.player.guid).canFind(hider), "the orc sees the invisible human");
     assert(map.knownTo(friend.session.inWorld.player.guid).canFind(hider), "its own side lost the invisible human");
     {
-        import dmangos.world.spellcast : SpellTargets, TargetFlags;
+        import dmangos.world.spells.spellcast : SpellTargets, TargetFlags;
 
         auto seeker = orc.session.inWorld;
         seeker.castSpell(w.context.data.spells.spell(detectLesser), SpellTargets(TargetFlags.self,
@@ -221,7 +221,7 @@ unittest
         return;
     import std.math : cos, sin;
     import dmangos.world.packets : ClientTeleportAck;
-    import dmangos.world.spellcast : SpellTargets, TargetFlags;
+    import dmangos.world.spells.spellcast : SpellTargets, TargetFlags;
 
     enum uint lookout = 7307, stealth = 1784;
     enum ubyte classRogue = 4;

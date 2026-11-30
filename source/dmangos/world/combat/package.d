@@ -143,7 +143,7 @@ struct Fighter
     /// Fills `invisibility` and `invisibilityDetect` from `auras`.
     void invisibilityFrom(A)(const ref A auras)
     {
-        import dmangos.world.spellids : AuraType;
+        import dmangos.world.spells.spellids : AuraType;
 
         if (!auras.hasType(AuraType.modInvisibility) && !auras.hasType(AuraType.modInvisibilityDetection))
             return; // the common case: nothing to sum
@@ -166,7 +166,7 @@ struct Fighter
     /// Fills `attackerCrit` and `attackerHit` from `auras`.
     void attackerChancesFrom(A)(const ref A auras)
     {
-        import dmangos.world.spellids : AuraType;
+        import dmangos.world.spells.spellids : AuraType;
 
         attackerCrit = [auras.total(AuraType.modAttackerMeleeCritChance), auras.total(AuraType.modAttackerRangedCritChance),
             auras.total(AuraType.modAttackerSpellCritChance)];
@@ -245,7 +245,7 @@ struct DamageMods
     static DamageMods of(A)(const ref A auras, scope int delegate(ubyte slot) weaponOf,
         scope uint delegate(AttackType) schoolOf)
     {
-        import dmangos.world.spellids : AuraType;
+        import dmangos.world.spells.spellids : AuraType;
 
         DamageMods m;
         if (auras.list.length == 0)
@@ -258,7 +258,7 @@ struct DamageMods
                 weaponOf(slots[type]));
         }
         {
-            import dmangos.world.classspells : crusaderDamageFactor;
+            import dmangos.world.spells.classspells : crusaderDamageFactor;
 
             m.swing[AttackType.mainHand] *= crusaderDamageFactor(auras.list); // as much less as it is quicker
         }
@@ -340,7 +340,7 @@ struct Immunities
     static Immunities of(A)(const ref A auras, uint mechanicMask = 0, uint schoolMask = 0,
         const Immunities base = Immunities.init)
     {
-        import dmangos.world.spellids : AuraType;
+        import dmangos.world.spells.spellids : AuraType;
 
         Immunities m = base;
         m.mechanics |= mechanicMask;

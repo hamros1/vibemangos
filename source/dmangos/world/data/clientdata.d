@@ -699,7 +699,7 @@ struct SpellCoefficient
 
 /**
  * One aura's proc data as Classic Era's SpellAuraOptions has it. Its type mask is the later encoding: bits 0 to 20
- * mean what 1.12's `ProcFlags` bits mean, the others are later events (`dmangos.world.procs.procFlagsOf`).
+ * mean what 1.12's `ProcFlags` bits mean, the others are later events (`dmangos.world.spells.procs.procFlagsOf`).
  */
 struct ProcOptions
 {
@@ -756,7 +756,7 @@ final class ClientData
     /// MapDifficulty's `ResetInterval`, see `resetIntervalDays`). Empty without the file: `instance_template` then.
     ubyte[uint] instanceResets;
     /// Blizzard's proc data of each aura that procs (data/procs.csv, tools/fetch-procs.py: SpellAuraOptions). Empty
-    /// without the file: the world database's `spell_proc_event` then (`dmangos.world.procs.procRule`).
+    /// without the file: the world database's `spell_proc_event` then (`dmangos.world.spells.procs.procRule`).
     ProcOptions[uint] procOptions;
     const(TaxiPathNodeEntry)*[][uint] taxiPathPoints;
     bool[uint] taxiNetwork;

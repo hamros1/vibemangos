@@ -7,9 +7,9 @@
  * relations see it) is read the same way whatever its kind; what differs by kind is a method with a `final switch`,
  * so a kind added does not compile until each says what it does. There are no virtual interfaces.
  */
-module dmangos.world.caster;
+module dmangos.world.spells.caster;
 
-import dmangos.world.auras : AuraSet;
+import dmangos.world.spells.auras : AuraSet;
 import dmangos.world.character : Character;
 import dmangos.world.combat : Fighter;
 import dmangos.world.context : WorldContext;
@@ -21,7 +21,7 @@ import dmangos.world.objects.movement : Position;
 import dmangos.world.objects : UpdateValues;
 import dmangos.world.opcodes : Opcode;
 import dmangos.world.combat.relations : Relating;
-import dmangos.world.spellids : DamageClass;
+import dmangos.world.spells.spellids : DamageClass;
 import dmangos.world.spells : SpellInfo;
 import dmangos.world.combat.unit : UnitKind, UnitRef;
 
@@ -191,7 +191,7 @@ struct Caster
     void castTriggered(const(SpellInfo)* spell, ulong target)
     {
         import dmangos.world.creatures.eventai : castTriggered;
-        import dmangos.world.spellcast : SpellTargets, TargetFlags;
+        import dmangos.world.spells.spellcast : SpellTargets, TargetFlags;
 
         final switch (kind)
         {
@@ -212,7 +212,7 @@ struct Caster
 
     /// Its modifier `op` of `spell` on `value` (`SPELLMOD_*`): a player's talents, a pet's or a totem's owner's
     /// (Improved Imp, Call of Flame); none for any other creature.
-    T spellMod(T)(imported!"dmangos.world.spellmods".SpellModOp op, const(SpellInfo)* spell, T value)
+    T spellMod(T)(imported!"dmangos.world.spells.spellmods".SpellModOp op, const(SpellInfo)* spell, T value)
     {
         final switch (kind)
         {
@@ -232,7 +232,7 @@ struct Caster
     /// Affinity) and its `spell_threat` multiplier (Mind Blast's double: CMaNGOS's `GetSpellThreatMultiplier`).
     float threatFactor(const(SpellInfo)* spell)
     {
-        import dmangos.world.spellmods : SpellModOp;
+        import dmangos.world.spells.spellmods : SpellModOp;
 
         import dmangos.world.creatures.creatureai : spellAttrExNoThreat;
 
@@ -247,7 +247,7 @@ struct Caster
     /// auras (a player's spirit's share too).
     int spellPower(uint schoolMask)
     {
-        import dmangos.world.auras : AuraType;
+        import dmangos.world.spells.auras : AuraType;
 
         final switch (kind)
         {
@@ -260,7 +260,7 @@ struct Caster
     /// Its healing power: its `MOD_HEALING_DONE` auras (a player's spirit's share too).
     int healingPower()
     {
-        import dmangos.world.auras : AuraType;
+        import dmangos.world.spells.auras : AuraType;
 
         final switch (kind)
         {
@@ -277,7 +277,7 @@ struct Caster
      */
     uint damageFactors(uint damage, uint school, const ref Fighter victim)
     {
-        import dmangos.world.auras : AuraType;
+        import dmangos.world.spells.auras : AuraType;
 
         if (school >= 7)
             return damage;
@@ -313,8 +313,8 @@ struct Caster
      */
     float spellCritChance(const(SpellInfo)* spell)
     {
-        import dmangos.world.auras : AuraType;
-        import dmangos.world.spellmods : SpellModOp;
+        import dmangos.world.spells.auras : AuraType;
+        import dmangos.world.spells.spellmods : SpellModOp;
 
         final switch (kind)
         {
@@ -334,7 +334,7 @@ struct Caster
     float critChance(const(SpellInfo)* spell, UnitRef victim)
     {
         import dmangos.world.combat : AttackType, meleeCritChance = critChance;
-        import dmangos.world.spellmods : SpellModOp;
+        import dmangos.world.spells.spellmods : SpellModOp;
 
         final switch (kind)
         {
@@ -364,7 +364,7 @@ struct Caster
     uint critDamage(const(SpellInfo)* spell, uint damage, uint victimType = 0)
     {
         import dmangos.world.combat : creatureTypes;
-        import dmangos.world.spellmods : SpellModOp;
+        import dmangos.world.spells.spellmods : SpellModOp;
 
         const versus = victimType && victimType < creatureTypes ? fighter.critVersus[victimType] : 0;
         const multiplier = (weaponCrit(spell) ? 2.0f : 1.5f) * (1 + versus / 100);
@@ -376,7 +376,7 @@ struct Caster
     /// amounts: Arcane Subtlety), never below none.
     int targetResistance(int resistance, uint school)
     {
-        import dmangos.world.auras : AuraType;
+        import dmangos.world.spells.auras : AuraType;
 
         const reduced = resistance + (school < 7 ? auras.totalByMiscMask(AuraType.modTargetResistance, 1 << school) : 0);
         return reduced > 0 ? reduced : 0;
@@ -386,8 +386,8 @@ struct Caster
     /// (`SPELLMOD_RESIST_MISS_CHANCE`: Arcane Focus).
     float hitBonus(const(SpellInfo)* spell)
     {
-        import dmangos.world.auras : AuraType;
-        import dmangos.world.spellmods : SpellModOp;
+        import dmangos.world.spells.auras : AuraType;
+        import dmangos.world.spells.spellmods : SpellModOp;
 
         final switch (kind)
         {
@@ -455,7 +455,7 @@ struct Caster
     /// combo points; a pet's or a totem's owner's: Improved Succubus).
     int modDuration(const(SpellInfo)* spell, int ms)
     {
-        import dmangos.world.spellmods : SpellModOp;
+        import dmangos.world.spells.spellmods : SpellModOp;
 
         final switch (kind)
         {

@@ -20,7 +20,7 @@
  */
 module dmangos.world.creatures.motion;
 
-import dmangos.world.spellids;
+import dmangos.world.spells.spellids;
 
 import std.math : cos, isNaN, PI, sin;
 
@@ -1561,7 +1561,7 @@ unittest
 unittest
 {
     import std.algorithm.searching : canFind;
-    import dmangos.world.auras : AuraType, makeAura;
+    import dmangos.world.spells.auras : AuraType, makeAura;
     import dmangos.world.spells : SpellInfo;
 
     auto world = new TestWorld;
@@ -1615,7 +1615,7 @@ unittest
 /// An active Water Walking aura routes at the surface, then a non-swimmer falls to the floor when it expires.
 unittest
 {
-    import dmangos.world.auras : AuraType, makeAura;
+    import dmangos.world.spells.auras : AuraType, makeAura;
     import dmangos.world.spells : SpellInfo;
 
     auto world = new TestWorld;
@@ -1662,7 +1662,7 @@ unittest
 /// Server-driven aura modes are included in movement creates and sent as packed-GUID spline orders.
 unittest
 {
-    import dmangos.world.auras : AuraType, makeAura;
+    import dmangos.world.spells.auras : AuraType, makeAura;
     import dmangos.world.spells : SpellInfo;
 
     auto world = new TestWorld;

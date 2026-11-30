@@ -461,7 +461,7 @@ private void setDamage(ref PetStats s, float ap) pure nothrow @nogc @safe
 PetStats withAuras(A)(const PetStats base, const ref A auras)
 {
     import std.math : round;
-    import dmangos.world.spellids : AuraType;
+    import dmangos.world.spells.spellids : AuraType;
 
     PetStats s = base;
     if (auras.list.length == 0)
@@ -707,9 +707,9 @@ unittest
 /// A pet's stats with its auras: 15% more health (Fel Stamina's share of 18735), 30% more armor, 5 more stamina.
 unittest
 {
-    import dmangos.world.auras : AuraSet, makeAura;
+    import dmangos.world.spells.auras : AuraSet, makeAura;
     import dmangos.world.objects : UpdateValues;
-    import dmangos.world.spellids : AuraType, SpellEffect;
+    import dmangos.world.spells.spellids : AuraType, SpellEffect;
     import dmangos.world.spells : SpellInfo;
     import dmangos.world.objects.updatefields : TypeId;
 
