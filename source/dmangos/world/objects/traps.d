@@ -53,10 +53,9 @@ final class Traps
             if (owner is null || owner.ai is null || !owner.alive || spell == 0 || !victim || !victim.alive
                 || !canAttack(owner.ai.relatingOf, victim.relating, env.clientData))
                 return;
-            trap.trapReadyAt = env.unixTime + (trap.template_.data[5] > 0 ? trap.template_.data[5] : 4);
+            const spent = trap.springTrapCharge(env.unixTime);
             owner.ai.castFor(map, spell, victim.combatGuid, true);
-            const charges = trap.template_.data[4];
-            if (charges > 0 && ++trap.trapUses >= charges)
+            if (spent)
                 map.gameObjectUsedUp(trap);
             return;
         }
@@ -85,12 +84,11 @@ final class Traps
         // A trap with a script is asked first (one only its creature springs refuses players).
         if (trap.behaviour && objectScripts.gameObjectUsed(trap, map, session.character.guid))
             return;
-        trap.trapReadyAt = env.unixTime + (trap.template_.data[5] > 0 ? trap.template_.data[5] : 1);
+        const spent = trap.springTrapCharge(env.unixTime, spell != 0);
         if (spell == 0)
             return;
         session.castTriggeredAt(spell, session.character.guid);
-        const charges = trap.template_.data[4];
-        if (charges > 0 && ++trap.trapUses >= charges)
+        if (spent)
             map.gameObjectUsedUp(trap);
     }
 
