@@ -74,7 +74,7 @@ mixin template SessionScripting()
      * A periodic trigger of a creature's aura on this player ticks: its spell's script, if it has one, runs the tick
      * here (Detonate Mana, Frost Blast); true if it did (`SpellContext.consume`), and the trigger's own spell is not cast.
      */
-    package(dmangos.world) bool creatureAuraTickScript(imported!"dmangos.world.spells.auras".Aura aura, size_t i)
+    package bool creatureAuraTickScript(imported!"dmangos.world.spells.auras".Aura aura, size_t i)
     {
         import dmangos.scripting.api : AuraTicked;
 
@@ -129,7 +129,7 @@ mixin template SessionScripting()
     }
 
     /// The player walked into area trigger `id` (at `at`): its script hears of it; true if it consumed it.
-    package(dmangos.world) bool areaTriggerScript(uint id, Location at)
+    package bool areaTriggerScript(uint id, Location at)
     {
         auto handle = scripting.areaTriggerScript(id);
         if (!handle)
@@ -386,7 +386,7 @@ mixin template SessionScripting()
      * This player uses item `entry` (at `target`): the item's script hears of it; true
      * if it refused the use (the item's spell is not cast).
      */
-    package(dmangos.world) bool itemScript(uint entry, ulong target)
+    package bool itemScript(uint entry, ulong target)
     {
         import dmangos.scripting.api : ItemContext, ItemUsed;
 

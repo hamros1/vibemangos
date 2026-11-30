@@ -143,14 +143,14 @@ package(dmangos.world):
     private long talentResetTime_; // when (Unix time)
 
     /// Loads `resettalents_cost` and `resettalents_time`.
-    package(dmangos.world) void loadTalentReset()
+    package void loadTalentReset()
     {
         env.worldDatabase.loadTalentReset(me.player.data.guid, talentResetCost_, talentResetTime_);
     }
 
     /// The next reset's price: 1 gold the first time, then 5, then 10; after that 5 more each time up
     /// to 50, and 5 less for each month without a reset, down to 10.
-    package(dmangos.world) uint talentResetCost()
+    package uint talentResetCost()
     {
         enum uint gold = 10_000;
         enum long month = 30 * 24 * 3600;
@@ -171,7 +171,7 @@ package(dmangos.world):
     }
 
     /// How many talent ranks the player knows.
-    package(dmangos.world) uint talentRanksKnown()
+    package uint talentRanksKnown()
     {
         uint count;
         foreach (id; 0 .. env.clientData.talents.idLimit)
@@ -221,7 +221,7 @@ package(dmangos.world):
     }
 
     /// The trainer's "unlearn talents" option: the price, for the client to ask the player.
-    package(dmangos.world) void offerTalentWipe(ulong trainer)
+    package void offerTalentWipe(ulong trainer)
     {
         me.deliver(imported!"dmangos.protocol.spell".talentWipeConfirm(trainer, talentResetCost()));
     }
@@ -255,7 +255,7 @@ package(dmangos.world):
     }
 
     /// Every passive spell known puts its auras on.
-    package(dmangos.world) uint[uint] equipSpells; // the item spells on equip applied now (`spelltrigger` 1), and how many items give each
+    package uint[uint] equipSpells; // the item spells on equip applied now (`spelltrigger` 1), and how many items give each
 
     /**
      * For every item worn: the on-equip spells of the unbroken items
@@ -263,7 +263,7 @@ package(dmangos.world):
      * those of items taken off (or broken) go. The bags in the bag slots count as worn (CMaNGOS
      * `_ApplyAllItemMods` goes up to `INVENTORY_SLOT_BAG_END`): a quiver's or ammo pouch's ranged haste.
      */
-    package(dmangos.world) void refreshEquipSpells()
+    package void refreshEquipSpells()
     {
         import dmangos.world.core.defines : inventorySlotBag0, inventorySlotBagEnd;
 

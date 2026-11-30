@@ -927,7 +927,7 @@ MovementGenerator selectMovement(const Creature creature, const WaypointStore wa
     }
 }
 
-package(dmangos.world) void saveMovement(ref ByteWriter writer, const MovementGenerator movement)
+package void saveMovement(ref ByteWriter writer, const MovementGenerator movement)
 {
     writer.put(cast(ubyte) movement.type);
     ByteWriter state;
@@ -937,7 +937,7 @@ package(dmangos.world) void saveMovement(ref ByteWriter writer, const MovementGe
 }
 
 /// Restores the generator along with the separately serialized spline.
-package(dmangos.world) MovementGenerator readMovement(ref ByteReader reader, const Creature creature,
+package MovementGenerator readMovement(ref ByteReader reader, const Creature creature,
     const WaypointStore waypoints, MovementGenerator fallback)
 {
     const type = cast(MotionType) reader.read!ubyte;
@@ -983,7 +983,7 @@ package(dmangos.world) uint nextSplineId() @safe nothrow @nogc
 }
 
 /// The follow offset, above the ground or at the leader's depth.
-package(dmangos.world) Vector3 followDestination(const Creature creature, MotionWorld world, Position leader, float x, float y,
+package Vector3 followDestination(const Creature creature, MotionWorld world, Position leader, float x, float y,
     out bool underwater)
 {
     const destination = Vector3(x, y, leader.z);
@@ -995,7 +995,7 @@ package(dmangos.world) Vector3 followDestination(const Creature creature, Motion
 }
 
 /// A fixed point above the ground or at its requested depth.
-package(dmangos.world) Vector3 habitatDestination(const Creature creature, MotionWorld world, Vector3 point, out bool underwater)
+package Vector3 habitatDestination(const Creature creature, MotionWorld world, Vector3 point, out bool underwater)
 {
     Vector3 submerged;
     underwater = creature.canSwim && !creature.flyingMovement && !creature.surfaceWalking
@@ -1004,7 +1004,7 @@ package(dmangos.world) Vector3 habitatDestination(const Creature creature, Motio
 }
 
 /// When following on land, adjust the offset to the ground before starting the spline.
-package(dmangos.world) void launchFollowPath(Creature creature, MotionWorld world, Vector3 destination, bool underwater,
+package void launchFollowPath(Creature creature, MotionWorld world, Vector3 destination, bool underwater,
     bool walk, float facing)
 {
     if (!underwater && !creature.surfaceWalking)
@@ -1017,14 +1017,14 @@ package(dmangos.world) void launchFollowPath(Creature creature, MotionWorld worl
 }
 
 /// A movement spline's time and whether another leg is needed.
-package(dmangos.world) struct HabitatStep
+package struct HabitatStep
 {
     int duration;
     bool continues;
 }
 
 /// Travel to a point in the current medium or as far as the first shoreline.
-package(dmangos.world) HabitatStep launchHabitatPath(Creature creature, MotionWorld world, Vector3 destination, bool underwater,
+package HabitatStep launchHabitatPath(Creature creature, MotionWorld world, Vector3 destination, bool underwater,
     bool walk, float facing = float.nan)
 {
     const swimming = creature.movement.has(MovementFlags.swimming);
@@ -1042,7 +1042,7 @@ package(dmangos.world) HabitatStep launchHabitatPath(Creature creature, MotionWo
 }
 
 /// Stop just across the shoreline. The next spline takes the speed for its new medium.
-package(dmangos.world) int launchShoreLeg(Creature creature, MotionWorld world, Vector3 destination, bool walk)
+package int launchShoreLeg(Creature creature, MotionWorld world, Vector3 destination, bool walk)
 {
     const swimming = creature.movement.has(MovementFlags.swimming);
     const at = creature.spline.finalized ? creature.position : creature.spline.position;
@@ -1184,7 +1184,7 @@ private int launchSpline(Creature creature, MotionWorld world, const(Vector3)[] 
 }
 
 /// Start gravity from the creature's current position. Supported and swimming units stay put.
-package(dmangos.world) bool fallToGround(Creature creature, MotionWorld world, bool replaceFall = false)
+package bool fallToGround(Creature creature, MotionWorld world, bool replaceFall = false)
 {
     import dmangos.world.core.terrain : invalidHeightValue;
 

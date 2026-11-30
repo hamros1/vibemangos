@@ -65,7 +65,7 @@ final class Enchanting
     import dmangos.world.objects.updatefields;
 
     /// Temporary enchantments' time left, by item guid (items carried with one).
-    package(dmangos.world) Duration[ulong] enchantmentsLeft;
+    package Duration[ulong] enchantmentsLeft;
     private Duration sinceEnchantWrite;
 
     /**
@@ -124,7 +124,7 @@ final class Enchanting
     }
 
     /// At login: the temporary enchantments the items came with, from their saved durations.
-    package(dmangos.world) void loadEnchantmentTimers()
+    package void loadEnchantmentTimers()
     {
         enchantmentsLeft = null;
         foreach (item; me.player.inventory.all())
@@ -172,7 +172,7 @@ final class Enchanting
     }
 
     /// Before a save: every temporary enchantment's time left into its item's duration field.
-    package(dmangos.world) void saveEnchantmentTimes()
+    package void saveEnchantmentTimes()
     {
         foreach (guid, left; enchantmentsLeft)
             if (auto item = me.player.inventory.byGuid(guid))

@@ -99,9 +99,9 @@ final class EventCalendar
     /// The game events, and which are active (`dmangos.world.events.gameevents`).
     GameEvents gameEvents;
 
-    package(dmangos.world) MonoTime gameEventsChecked;
+    package MonoTime gameEventsChecked;
 
-    package(dmangos.world) long scheduledDay; // the day the events' dates were last worked out for
+    package long scheduledDay; // the day the events' dates were last worked out for
 
     /// Whether creature spawn `guid` is in the world as its game event (if any) stands.
     bool creatureInEvents(uint guid)
@@ -169,9 +169,9 @@ final class EventCalendar
             gameEventSpawnsChanged();
     }
 
-    package(dmangos.world) bool eventStatusRead;
+    package bool eventStatusRead;
 
-    package(dmangos.world) bool[ushort] eventsOnBefore; /// `game_event_status`: what was on when last looked (across restarts)
+    package bool[ushort] eventsOnBefore; /// `game_event_status`: what was on when last looked (across restarts)
 
     /**
      * A game event's letters (`game_event_mail`): as it starts, and (negative rows) as it ends, compared with
@@ -285,7 +285,7 @@ final class EventCalendar
     }
 
     /// Whether game object spawn `guid` comes and goes as the events (or the war effort) say.
-    package(dmangos.world) bool eventObject(uint guid)
+    package bool eventObject(uint guid)
     {
         import dmangos.world.events.wareffort : isSupplyPile;
 

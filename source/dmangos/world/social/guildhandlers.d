@@ -85,13 +85,13 @@ mixin template GuildHandlers()
      * A packet to the guild: to the members online here
      * whose rank has `right` (0: everyone), and in a cluster to those on the other nodes.
      */
-    package(dmangos.world) void guildBroadcast(Guild g, const imported!"dmangos.protocol.packet".Packet packet, uint right = 0)
+    package void guildBroadcast(Guild g, const imported!"dmangos.protocol.packet".Packet packet, uint right = 0)
     {
         guildBroadcast(g, packet.opcode, packet.body_, right);
     }
 
     /// ditto
-    package(dmangos.world) void guildBroadcast(Guild g, Opcode opcode, const(ubyte)[] body_, uint right = 0)
+    package void guildBroadcast(Guild g, Opcode opcode, const(ubyte)[] body_, uint right = 0)
     {
         context.guildToMembersHere(g.id, opcode, body_, right);
         if (cluster.guildBroadcastElsewhere !is null)
@@ -109,7 +109,7 @@ mixin template GuildHandlers()
     }
 
     /// A guild changed: saved, its members' fields here brought up to date, the other nodes told.
-    package(dmangos.world) void guildChanged(Guild g)
+    package void guildChanged(Guild g)
     {
         context.guildWriter.changed(context, g.id);
     }
@@ -174,7 +174,7 @@ mixin template GuildHandlers()
     }
 
     /// The guild roster as this player sees it (officers' notes only with the right).
-    package(dmangos.world) imported!"dmangos.protocol.packet".Packet rosterOf(Guild g)
+    package imported!"dmangos.protocol.packet".Packet rosterOf(Guild g)
     {
         import dmangos.protocol.guild : guildRoster, RosterMember;
         import dmangos.world.objects : HighGuid, makeGuid;
@@ -216,7 +216,7 @@ mixin template GuildHandlers()
     // -----------------------------------------------------------------------
 
     /// Founds a guild of `name` with this player its master; null if the name is taken.
-    package(dmangos.world) Guild foundGuild(string name)
+    package Guild foundGuild(string name)
     {
         import dmangos.mysql : DatabaseException;
 
@@ -241,7 +241,7 @@ mixin template GuildHandlers()
     }
 
     /// This player or another (online here or not) joins at `rank`.
-    package(dmangos.world) void addGuildMember(Guild g, uint member, uint rank)
+    package void addGuildMember(Guild g, uint member, uint rank)
     {
         GuildMemberRecord m;
         m.guid = member;
@@ -872,7 +872,7 @@ mixin template GuildHandlers()
     // -----------------------------------------------------------------------
 
     /// `CHAT_MSG_GUILD` and `CHAT_MSG_OFFICER`: from a rank that may speak, to those that may listen.
-    package(dmangos.world) void guildChat(bool officer, uint language, string text)
+    package void guildChat(bool officer, uint language, string text)
     {
         import dmangos.protocol.chat : chatPacket;
 
@@ -886,7 +886,7 @@ mixin template GuildHandlers()
     }
 
     /// At login: the guild's message of the day, and its members hear the player signed on.
-    package(dmangos.world) void guildLogin()
+    package void guildLogin()
     {
         auto g = ownGuild();
         refreshGuildFields();
@@ -897,7 +897,7 @@ mixin template GuildHandlers()
     }
 
     /// At logout: its members hear it signed off; its level and zone kept for the roster.
-    package(dmangos.world) void guildLogout()
+    package void guildLogout()
     {
         auto g = ownGuild();
         if (g is null)

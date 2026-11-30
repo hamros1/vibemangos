@@ -458,7 +458,7 @@ mixin template PetHandlers()
         savePetAurasAndCooldowns(r.id);
     }
 
-    package(dmangos.world) void checkpointPet()
+    package void checkpointPet()
     {
         if (pet_ !is null && pet_.alive)
             writePet(PetSlot.current, false);
@@ -549,7 +549,7 @@ mixin template PetHandlers()
     }
 
     /// The pet's bar and spellbook, sent to the owner.
-    package(dmangos.world) void sendPetSpells()
+    package void sendPetSpells()
     {
         auto state = petState();
         if (state is null)
@@ -1463,7 +1463,7 @@ mixin template PetHandlers()
     }
 
     /// The owner reaches a new level: a demon rises with its master.
-    package(dmangos.world) void petOwnerLevelChanged()
+    package void petOwnerLevelChanged()
     {
         if (pet_ is null || !pet_.alive)
             return;
@@ -1478,7 +1478,7 @@ mixin template PetHandlers()
 
     /// At logout, a teleport to another map, or a move to another node: the pet goes, saved as out
     /// with its owner (or set aside if dead), to come back with it.
-    package(dmangos.world) void petsOnLeave(bool handoff = false)
+    package void petsOnLeave(bool handoff = false)
     {
         endCharm(); // a charm stays where it is, its own again
         if (!handoff)
@@ -1854,7 +1854,7 @@ mixin template PetHandlers()
     }
 
     /// At login, after a teleport or move, and on coming back to life: the pet saved out with the player comes back (not to the dead).
-    package(dmangos.world) void petsOnArrival(const PetPossessionHandoff handoff = PetPossessionHandoff.init)
+    package void petsOnArrival(const PetPossessionHandoff handoff = PetPossessionHandoff.init)
     {
         import dmangos.world.character.player : DeathState;
 
@@ -2119,7 +2119,7 @@ mixin template PetHandlers()
     }
 
     /// The totem in `slot` goes.
-    package(dmangos.world) void unsummonTotem(uint slot)
+    package void unsummonTotem(uint slot)
     {
         if (slot >= totems.length || !totems[slot])
             return;
@@ -2148,7 +2148,7 @@ mixin template PetHandlers()
     private ulong loneTotem; /// a totem of no slot
 
     /// Each tick: its active totems cast at its enemies (`dmangos.world.spells.spawning.totemsAct`).
-    package(dmangos.world) void updateTotems()
+    package void updateTotems()
     {
         import dmangos.world.spells.caster : Caster;
         import dmangos.world.spells.spawning : totemsAct;
@@ -2282,7 +2282,7 @@ mixin template PetHandlers()
      * What untraining the pet costs: 10 silver the first time (or a day after the last), then 50 silver, then
      * a gold, then a gold more each time, at most 10 gold.
      */
-    package(dmangos.world) uint petUntrainCost()
+    package uint petUntrainCost()
     {
         auto state = petState();
         if (state is null)
@@ -2299,14 +2299,14 @@ mixin template PetHandlers()
     }
 
     /// Whether a pet trainer would untrain the pet: a hunter's, knowing more than one spell.
-    package(dmangos.world) bool petMayUntrain()
+    package bool petMayUntrain()
     {
         auto state = petState();
         return state !is null && state.type == PetType.hunter && state.spells.length > 1;
     }
 
     /// The pet trainer offers to untrain the pet: `SMSG_PET_UNLEARN_CONFIRM` with its cost.
-    package(dmangos.world) void offerPetUntrain()
+    package void offerPetUntrain()
     {
         if (!petMayUntrain())
             return;
@@ -2406,7 +2406,7 @@ mixin template PetHandlers()
     }
 
     /// The stable list: the pet out (or those set aside), then the stabled ones.
-    package(dmangos.world) void sendStableList(ulong npc)
+    package void sendStableList(ulong npc)
     {
         StableEntry[] list;
         auto state = petState();

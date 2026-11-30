@@ -13,7 +13,7 @@ import dmangos.world.session : WorldSession;
 import core.time : MonoTime;
 
 /// The number `text` starts with, read as `atoi` reads it (at most nine digits); 0 if none.
-package(dmangos.world) uint numberAtStart(const(char)[] text) pure nothrow @nogc @safe
+package uint numberAtStart(const(char)[] text) pure nothrow @nogc @safe
 {
     import std.ascii : isDigit;
 
@@ -35,7 +35,7 @@ unittest
 }
 
 /// The milliseconds since `started`, for the commands that say how long they took.
-package(dmangos.world) long msecsSince(MonoTime started)
+package long msecsSince(MonoTime started)
 {
     return (MonoTime.currTime - started).total!"msecs";
 }
@@ -857,7 +857,7 @@ bool handleIncreaseWeaponSkillCommand(Character gm, uint times = 1)
 }
 
 /// What a new character of `character`'s race, class and gender starts with, as character creation gives it.
-package(dmangos.world) bool startingAbilities(Character character, out NewCharacter fresh)
+package bool startingAbilities(Character character, out NewCharacter fresh)
 {
     import dmangos.world.character.playercreate : CharacterBuilder, CreateRequest;
 

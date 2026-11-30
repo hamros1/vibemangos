@@ -150,7 +150,7 @@ final class Linking
     }
 
     /// The creatures on `m` linked to `master`, and their links.
-    package(dmangos.world) Creature[] slavesOf(Map m, Creature master, out const(CreatureLink)*[] links)
+    package Creature[] slavesOf(Map m, Creature master, out const(CreatureLink)*[] links)
     {
         Creature[] found;
         const links_ = env.worldData.creatureLinks;
@@ -179,7 +179,7 @@ final class Linking
     }
 
     /// The master of `slave` on `m`, if it is here, and the link.
-    package(dmangos.world) Creature masterOf(Map m, Creature slave, out const(CreatureLink)* link)
+    package Creature masterOf(Map m, Creature slave, out const(CreatureLink)* link)
     {
         link = env.worldData.creatureLinks.linkOf(slave.spawnId, slave.template_.entry, m.id);
         if (link is null)
@@ -245,7 +245,7 @@ final class Linking
      * A dead creature of a pack comes back now: its corpse goes and its respawn is due at once (the next
      * second's respawns bring it). Summons and dungeon creatures are left alone.
      */
-    package(dmangos.world) void respawnLinked(Map m, Creature c)
+    package void respawnLinked(Map m, Creature c)
     {
         if (c.alive || c.summon.type != TempSpawnType.none || c.petOwner)
             return;
@@ -257,7 +257,7 @@ final class Linking
     }
 
     /// The slaves (by spawn) of `master` linked with `flag` whose corpses are already gone come back too.
-    package(dmangos.world) void respawnLinkedSpawns(Map m, Creature master, LinkFlag flag)
+    package void respawnLinkedSpawns(Map m, Creature master, LinkFlag flag)
     {
         foreach (guid; env.worldData.creatureLinks.slavesOfGuid.get(master.spawnId, null))
             if (const l = guid in env.worldData.creatureLinks.bySlaveGuid)
@@ -278,7 +278,7 @@ final class Linking
     }
 
     /// `master` has respawned: its dead slaves linked so come back with it, and those linked so go.
-    package(dmangos.world) void linkedRespawn(Map m, Creature master)
+    package void linkedRespawn(Map m, Creature master)
     {
         if (!env.worldData.creatureLinks.involves(master.spawnId, master.template_.entry))
             return;
@@ -294,7 +294,7 @@ final class Linking
     }
 
     /// `c` fights `enemy` too: attacking it, or (fighting already) counting it as a threat.
-    package(dmangos.world) void joinFight(Map m, Creature c, ulong enemy)
+    package void joinFight(Map m, Creature c, ulong enemy)
     {
         auto who = m.unit(enemy);
         if (who.kind == UnitKind.none)
@@ -338,9 +338,9 @@ final class Linking
     }
 
     /// Creatures just spawned that may follow or be followed: worked out once their cell holds them.
-    package(dmangos.world) Creature[] linkSpawned;
+    package Creature[] linkSpawned;
 
-    package(dmangos.world) Map[] linkSpawnedOn;
+    package Map[] linkSpawnedOn;
 
     /// Each spawned creature of a pack follows its master (`follow`), and a master's followers follow it.
     package(dmangos.world) void linkFollowers()
@@ -371,14 +371,14 @@ final class Linking
         }
     }
 
-    package(dmangos.world) uint[][uint] formationMembers; // group -> member spawns, by slot
+    package uint[][uint] formationMembers; // group -> member spawns, by slot
 
 
     /**
      * Formation `group`'s members on `m`: its leader (slot 0) walks the formation's path; the others take
      * their places around it in slot order (`formationPlace`), and follow it.
      */
-    package(dmangos.world) void arrangeFormation(Map m, uint group)
+    package void arrangeFormation(Map m, uint group)
     {
         import std.algorithm.sorting : sort;
         import dmangos.world.creatures.linking : formationPlace;
@@ -437,7 +437,7 @@ final class Linking
     }
 
     /// `slave` follows `master` (not while fighting), at their spawns' distance and angle.
-    package(dmangos.world) void follow(Map m, Creature slave, Creature master)
+    package void follow(Map m, Creature slave, Creature master)
     {
         import std.math : atan2, sqrt;
         import dmangos.world.creatures.motion : FollowMovement;

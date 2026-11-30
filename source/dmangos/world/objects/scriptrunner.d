@@ -86,7 +86,7 @@ final class ObjectScripts
     }
 
     /// Raises `event` for game object `go`'s script on `map`; whether the script consumed it.
-    package(dmangos.world) bool raiseObject(E)(GameObject go, Map map, const E event)
+    package bool raiseObject(E)(GameObject go, Map map, const E event)
     {
         import dmangos.scripting.api : GameObjectContext;
 
@@ -164,7 +164,7 @@ final class ObjectScripts
         }
     }
 
-    package(dmangos.world) final class GoHost : GameObjectHost
+    package final class GoHost : GameObjectHost
     {
         GameObject go;
         Map map;
@@ -463,7 +463,7 @@ final class ObjectScripts
     }
 
     /// The guid of the nearest game object of `entry` within `range` yards of `center` (not `except`); 0 if none.
-    package(dmangos.world) static ulong nearestGameObject(Map map, Position center, uint entry, float range, ulong except = 0)
+    package static ulong nearestGameObject(Map map, Position center, uint entry, float range, ulong except = 0)
     {
         ulong best;
         float bestDistance = float.max;
@@ -500,8 +500,8 @@ final class ObjectScripts
         return ActionResult.ok;
     }
 
-    package(dmangos.world) GoHost goHost_;
-    package(dmangos.world) @property GoHost goHost()
+    package GoHost goHost_;
+    package @property GoHost goHost()
     {
         if (goHost_ is null)
             goHost_ = new GoHost;

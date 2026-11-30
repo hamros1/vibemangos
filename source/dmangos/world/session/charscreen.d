@@ -320,7 +320,7 @@ mixin template CharacterLogin()
      * (shown after the player, unmarked, a zeppelin crashed it a few seconds later). `Map.add` is then told
      * they were shown.
      */
-    package(dmangos.world) void showShipsHere()
+    package void showShipsHere()
     {
         // The map the player is about to be added to (made now if it is not yet: `enterWorld` would make it).
         if (auto here = context.mapOf(this))

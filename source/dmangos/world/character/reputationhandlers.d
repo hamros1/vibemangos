@@ -46,7 +46,7 @@ final class Reputations
     enum ReputationSource { kill, quest, spell }
 
     /// The reputations loaded from the database, for a player made from its saved character.
-    package(dmangos.world) Reputation loadedReputation(uint guid, ubyte race, ubyte classId)
+    package Reputation loadedReputation(uint guid, ubyte race, ubyte classId)
     {
         auto reputation = new Reputation(env.clientData, 1u << (race - 1), 1u << (classId - 1));
         reputation.load(env.worldDatabase.loadReputation(guid));
@@ -64,7 +64,7 @@ final class Reputations
     }
 
     /// The whole list, as `SMSG_INITIALIZE_FACTIONS`.
-    package(dmangos.world) imported!"dmangos.protocol.packet".Packet initialReputations()
+    package imported!"dmangos.protocol.packet".Packet initialReputations()
     {
         import dmangos.protocol.reputation : FactionLine, initializeFactions;
 
@@ -166,13 +166,13 @@ final class Reputations
     }
 
     /// What a kill does to the factions it concerns.
-    package(dmangos.world) void rewardKillReputation(Creature victim, float rate)
+    package void rewardKillReputation(Creature victim, float rate)
     {
         rewardKillReputation(victim.template_.entry, victim.values.get!UNIT_FIELD_LEVEL, rate);
     }
 
     /// ditto, by the creature's entry and level (a kill on another node)
-    package(dmangos.world) void rewardKillReputation(uint creatureEntry, uint level, float rate)
+    package void rewardKillReputation(uint creatureEntry, uint level, float rate)
     {
         import dmangos.world.data.clientdata : Team;
 
@@ -210,7 +210,7 @@ final class Reputations
      * The price discount: 10% off at honored and above with the faction of the
      * NPC's template (`faction`); the PvP rank's 10% needs ranks, which do not exist yet.
      */
-    package(dmangos.world) float reputationPriceDiscount(uint factionTemplate)
+    package float reputationPriceDiscount(uint factionTemplate)
     {
         const t = env.clientData.factionTemplates.lookup(factionTemplate);
         if (t is null || !t.faction || me.player.reputation is null)
@@ -222,7 +222,7 @@ final class Reputations
      * The price discount for buying: 10% off at Honored with the vendor's faction, and
      * 10% more for a rank of 3 (a visual rank: Sergeant) at a vendor friendly to the player's side.
      */
-    package(dmangos.world) float buyPriceDiscount(uint factionTemplate)
+    package float buyPriceDiscount(uint factionTemplate)
     {
         import dmangos.world.combat.relations : isFriend, Relating;
 
@@ -238,7 +238,7 @@ final class Reputations
      * The repair discount: the reputation's, and at a PvP-flagged vendor 5% from rank byte 6 (Corporal,
      * Grunt) and 5% more from 8 (Master Sergeant, Senior Sergeant).
      */
-    package(dmangos.world) float repairDiscount(uint factionTemplate, bool vendorFlagged)
+    package float repairDiscount(uint factionTemplate, bool vendorFlagged)
     {
         float discount = reputationPriceDiscount(factionTemplate);
         if (vendorFlagged)
@@ -253,7 +253,7 @@ final class Reputations
     }
 
     /// Whether the player is within the standings the quest asks for.
-    package(dmangos.world) bool satisfyQuestReputation(const ref Quest quest)
+    package bool satisfyQuestReputation(const ref Quest quest)
     {
         if (me.player.reputation is null)
             return true;
@@ -289,7 +289,7 @@ package(dmangos.world):
      * player as `rank`, the client told (`SMSG_SET_FORCED_REACTIONS`: each faction and rank). Friendly now, the
      * player and that faction's creatures stop fighting each other (`StopAttackFaction`).
      */
-    package(dmangos.world) void forceReaction(uint faction, int rank, bool apply)
+    package void forceReaction(uint faction, int rank, bool apply)
     {
         if (apply)
             forcedReactions[faction] = cast(ReputationRank) rank;

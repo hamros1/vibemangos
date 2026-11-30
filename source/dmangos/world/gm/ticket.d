@@ -144,7 +144,7 @@ bool handleGmTicketRemoveByIdCommand(Character gm, Rest args = Rest.init)
 }
 
 /// The player's ticket was removed by a GM.
-package(dmangos.world) void ticketRemoved(Character gm)
+package void ticketRemoved(Character gm)
 {
     import dmangos.protocol.ticket : TicketAnswer, ticketResult;
 

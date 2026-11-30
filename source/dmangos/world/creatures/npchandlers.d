@@ -352,7 +352,7 @@ private:
     import dmangos.scripting.api : MenuOption;
 
     /// A menu a creature's script built from its options, under `npc_text` `textId`.
-    package(dmangos.world) void sendScriptGossip(ulong npc, uint textId, const(MenuOption)[] options, bool withQuests)
+    package void sendScriptGossip(ulong npc, uint textId, const(MenuOption)[] options, bool withQuests)
     {
         auto creature = context.npcFor(map.findObject(npc));
         if (creature is null)
@@ -624,7 +624,7 @@ private:
      * Whether this trainer teaches the player. With `tell`, the trainer says why not, with the
      * `npc_text` for that kind of trainer.
      */
-    package(dmangos.world) bool isTrainerOf(Npc trainer, bool tell)
+    package bool isTrainerOf(Npc trainer, bool tell)
     {
         if (!(trainer.npcValues.get!UNIT_NPC_FLAGS & NpcFlag.trainer) || trainerSpells(trainer).length == 0)
             return false;

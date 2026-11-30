@@ -28,7 +28,7 @@ final class Ships
     }
 
     /// A ship sailing: its schedule, its object, and the map it is on now (`uint.max`: not placed yet).
-    package(dmangos.world) struct ShipAtSea
+    package struct ShipAtSea
     {
         const(Ship)* ship;
         ShipObject object;
@@ -43,14 +43,14 @@ final class Ships
         return transportClock(world.startUnixMillis + (env.now() - world.startClock).total!"msecs");
     }
 
-    package(dmangos.world) struct ElevatorAnimation
+    package struct ElevatorAnimation
     {
         uint entry;
         float[4] rotation;
         ElevatorPath path;
     }
 
-    package(dmangos.world) ElevatorAnimation[ulong] elevatorAnimations;
+    package ElevatorAnimation[ulong] elevatorAnimations;
 
     package(dmangos.world) bool[ulong][uint] longElevatorHomes;
 

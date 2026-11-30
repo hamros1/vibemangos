@@ -36,7 +36,7 @@ final class ObjectRespawns
     package(dmangos.world) InstanceChestRecord[uint] outdoorChests;
 
     /// Persistent rewards are one-shot dungeon chest spawns with no gathering refills.
-    package(dmangos.world) bool isInstanceReward(const GameObject go)
+    package bool isInstanceReward(const GameObject go)
     {
         import dmangos.world.objects.gameobject : GameObjectType;
 
@@ -45,7 +45,7 @@ final class ObjectRespawns
             && !go.template_.chest.minRestock && !go.template_.chest.maxRestock;
     }
 
-    package(dmangos.world) bool canCheckpointChest(const GameObject go)
+    package bool canCheckpointChest(const GameObject go)
     {
         if (go.instanceId)
             return isInstanceReward(go);
@@ -68,13 +68,13 @@ final class ObjectRespawns
         env.worldDatabase.saveInstanceChest(checkpointReward(map, go));
     }
 
-    package(dmangos.world) void saveRefilledChest(Map map, GameObject go)
+    package void saveRefilledChest(Map map, GameObject go)
     {
         if (!go.instanceId && go.spawn.guid in outdoorChests)
             env.worldDatabase.saveInstanceChest(checkpointReward(map, go));
     }
 
-    package(dmangos.world) InstanceChestRecord checkpointReward(Map map, GameObject go,
+    package InstanceChestRecord checkpointReward(Map map, GameObject go,
         const imported!"dmangos.world.character.loot".LootItem claimed = null, ulong looter = 0)
     {
         import dmangos.bytes : ByteWriter;
@@ -270,9 +270,9 @@ final class ObjectRespawns
         }
     }
 
-    package(dmangos.world) uint[uint] rollsInDoubt; // pool -> the placement a refused roll kept (`gameObjectPoolsDue`)
+    package uint[uint] rollsInDoubt; // pool -> the placement a refused roll kept (`gameObjectPoolsDue`)
 
-    package(dmangos.world) void gameObjectPoolsDue(long time)
+    package void gameObjectPoolsDue(long time)
     {
         import std.algorithm.searching : canFind;
         import dmangos.world.data.database : GameObjectPoolPlacement, GameObjectPoolState;

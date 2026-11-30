@@ -226,7 +226,7 @@ final class MoveOrders
     }
 
     /// `SMSG_FORCE_*_SPEED_CHANGE`: the player's speed for one kind of movement, which its client acknowledges.
-    package(dmangos.world) void forceSpeed(MoveType type, float speed)
+    package void forceSpeed(MoveType type, float speed)
     {
         me.player.speeds[type] = speed;
         ++pendingSpeedAcks[type];
@@ -254,7 +254,7 @@ final class MoveOrders
      * when it begins and taken back when it ends (CMaNGOS `Unit::SetWaterWalk`, `SetFeatherFall`, `SetHover`).
      * The end of a slow fall starts the next fall where the player is.
      */
-    package(dmangos.world) void refreshMovementAuras()
+    package void refreshMovementAuras()
     {
         const ghost = (me.player.values.get!PLAYER_FLAGS & PlayerFlags.ghost) != 0;
         const walk = ghost || me.player.auras.has(AuraType.waterWalk);

@@ -57,8 +57,8 @@ final class Dungeons
 
     package(dmangos.world) Map[uint] instanceMaps;            // instance id -> its map
     package(dmangos.world) InstanceState[uint] instances;     // instance id -> its state
-    package(dmangos.world) uint[uint][ulong] playerBinds;     // player guid -> map id -> instance (`character_instance`)
-    package(dmangos.world) uint[uint][ulong] groupBinds;      // group leader guid -> map id -> instance (`group_instance`)
+    package uint[uint][ulong] playerBinds;     // player guid -> map id -> instance (`character_instance`)
+    package uint[uint][ulong] groupBinds;      // group leader guid -> map id -> instance (`group_instance`)
 
     /**
      * Whether map `mapId` is a dungeon whose groups each get a copy of it.
@@ -221,8 +221,8 @@ final class Dungeons
     }
 
     /// The instances saved: their rows, binds and dead, read at start-up.
-    package(dmangos.world) long[uint] raidResets_;   /// each raid map's next reset (Unix time), as `instance_reset` keeps it
-    package(dmangos.world) bool raidResetsRead;
+    package long[uint] raidResets_;   /// each raid map's next reset (Unix time), as `instance_reset` keeps it
+    package bool raidResetsRead;
 
     /**
      * When the raid `mapId`'s copies next reset, all together: at `instance_reset_time_hour` every
@@ -288,7 +288,7 @@ final class Dungeons
     }
 
     /// The saved instances of the maps `which` accepts, read anew (replacing what was known of them).
-    package(dmangos.world) void loadInstancesOf(scope bool delegate(uint mapId) which)
+    package void loadInstancesOf(scope bool delegate(uint mapId) which)
     {
         import std.algorithm.comparison : max;
         import dmangos.cluster.ownership : IdKind;
@@ -438,7 +438,7 @@ final class Dungeons
     package(dmangos.world) bool copyArriving;
 
     /// The same object and match data used for a clean handoff, captured without releasing the live map.
-    package(dmangos.world) const(ubyte)[] snapshotBattleground(imported!"dmangos.world.instances.battleground".Battleground copy)
+    package const(ubyte)[] snapshotBattleground(imported!"dmangos.world.instances.battleground".Battleground copy)
     {
         import dmangos.world.instances.battlegroundstate : BattlegroundState;
         import dmangos.world.cluster.migration : encodeBundle;
@@ -466,7 +466,7 @@ final class Dungeons
         return w.data;
     }
 
-    package(dmangos.world) void restoreBattleground(uint mapId, uint id, const(ubyte)[] bytes, uint formatVersion = 3)
+    package void restoreBattleground(uint mapId, uint id, const(ubyte)[] bytes, uint formatVersion = 3)
     {
         import dmangos.world.instances.battlegroundstate : BattlegroundState;
 
@@ -526,7 +526,7 @@ final class Dungeons
         }
     }
 
-    package(dmangos.world) size_t restoreDungeonCopy(uint mapId, uint id, const(ubyte)[] bundle)
+    package size_t restoreDungeonCopy(uint mapId, uint id, const(ubyte)[] bundle)
     {
         import dmangos.world.objects.gameobject : GameObject;
 
@@ -563,7 +563,7 @@ final class Dungeons
         return restored;
     }
 
-    package(dmangos.world) static struct ArrivedObject
+    package static struct ArrivedObject
     {
         ulong guid;
         MigrantKind kind;
@@ -575,7 +575,7 @@ final class Dungeons
      * reference answer again. A summon is told only if the encounter keeps it in its checkpoint, as when it comes
      * back from one (`InstanceScript.restorePendingSummons`).
      */
-    package(dmangos.world) void copyObjectsArrived(uint id, const(ArrivedObject)[] arrived)
+    package void copyObjectsArrived(uint id, const(ArrivedObject)[] arrived)
     {
         import dmangos.scripting.api : CreatureLoaded, EntityRef, ObjectLoaded;
 
@@ -608,7 +608,7 @@ final class Dungeons
     }
 
     /// An instance gone from this node's memory only (another node hosts it).
-    package(dmangos.world) void forgetInstance(uint id)
+    package void forgetInstance(uint id)
     {
         instances.remove(id);
         dropInstanceMap(id);
@@ -798,7 +798,7 @@ final class Dungeons
         return spawned;
     }
 
-    package(dmangos.world) GameObject spawnGameObjectInCopy(uint mapId, uint instance, const ref GameObjectSpawn spawn)
+    package GameObject spawnGameObjectInCopy(uint mapId, uint instance, const ref GameObjectSpawn spawn)
     {
         if (auto script = world.instanceScripts.get(instance, null))
             if (script.restoringEntity(EntityRef(makeGuid(HighGuid.gameObject, spawn.entry, spawn.guid))))

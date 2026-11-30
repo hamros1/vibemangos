@@ -109,13 +109,13 @@ final class Mounting
     import dmangos.world.objects.updatefields : UNIT_FIELD_FLAGS, UNIT_FIELD_MOUNTDISPLAYID;
 
     /// Whether the player rides: on a mount, or a flight's (`Unit::GetMountID`).
-    package(dmangos.world) @property bool mounted()
+    package @property bool mounted()
     {
         return me.player !is null && me.player.values.get!UNIT_FIELD_MOUNTDISPLAYID != 0;
     }
 
     /// Why this player may not cast `spell` mounted; `ok` if it may.
-    package(dmangos.world) SpellCastResult mountedCastRefusal(const(imported!"dmangos.world.spells".SpellInfo)* spell, bool triggered)
+    package SpellCastResult mountedCastRefusal(const(imported!"dmangos.world.spells".SpellInfo)* spell, bool triggered)
     {
         const onTaxi = (me.player.values.get!UNIT_FIELD_FLAGS & UnitFlags.taxiFlight) != 0;
         return mountedCastError(mounted, onTaxi, triggered, spell.isPassive, spell.attributes);
@@ -132,7 +132,7 @@ final class Mounting
     }
 
     /// Using `go` by hand: off the mount first, unless it is usable mounted (`GameObject::Use`, not for traps).
-    package(dmangos.world) void dismountToUse(const imported!"dmangos.world.objects.gameobject".GameObject go)
+    package void dismountToUse(const imported!"dmangos.world.objects.gameobject".GameObject go)
     {
         import dmangos.world.objects.gameobject : GameObjectType;
 
@@ -141,7 +141,7 @@ final class Mounting
     }
 
     /// Arrived on another map: off the mount in a dungeon that allows none (`Map::IsMountAllowed`).
-    package(dmangos.world) void dismountOnArrival()
+    package void dismountOnArrival()
     {
         const entry = env.clientData.maps.lookup(me.player.data.map);
         if (entry !is null && entry.isDungeon && !env.worldData.instanceMountAllowed.get(me.player.data.map, false))
@@ -149,7 +149,7 @@ final class Mounting
     }
 
     /// The mount's aura began (`apply`) or ended: the pet's bar greyed out, or its own mode back (`SMSG_PET_MODE`).
-    package(dmangos.world) void petModeAtMount(bool apply)
+    package void petModeAtMount(bool apply)
     {
         import dmangos.bytes : ByteWriter;
         import dmangos.world.session.opcodes : Opcode;

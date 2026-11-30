@@ -206,7 +206,7 @@ final class Battleground
     ulong[ubyte] raidLeaderOf;
     bool[ulong] inTeamRaid; /// ditto
 
-    package(dmangos.world) WorldContext context;
+    package WorldContext context;
     private imported!"dmangos.world.core.map".MapDirectory maps; /// the world context's roles (docs/ARCHITECTURE.md)
     private imported!"dmangos.world.core.idsource".IdSource ids; /// ditto
     private imported!"dmangos.world.character".PlayerDirectory players; /// ditto
@@ -327,7 +327,7 @@ final class Battleground
         bool[ulong] offlineByCrash;
     }
 
-    package(dmangos.world) void transferState(ref imported!"dmangos.world.instances.battlegroundstate".BattlegroundState state,
+    package void transferState(ref imported!"dmangos.world.instances.battlegroundstate".BattlegroundState state,
         uint formatVersion = 3, bool durableSnapshot = false)
     {
         state.transfer(made, status, winner, activeEvents, worldStates, weekend, testing, graveyardTeams,
@@ -374,7 +374,7 @@ final class Battleground
 
     /// Optional tails keep older match records readable: the pause, then the members' levels and who
     /// is offline because of a crash.
-    package(dmangos.world) void transferPause(ref imported!"dmangos.world.instances.battlegroundstate".BattlegroundState state)
+    package void transferPause(ref imported!"dmangos.world.instances.battlegroundstate".BattlegroundState state)
     {
         if (state.writer !is null || !state.reader.empty)
             state.transfer(pausedAt);
@@ -382,7 +382,7 @@ final class Battleground
             state.transfer(memberLevels, offlineByCrash);
     }
 
-    package(dmangos.world) void recoveredAfterCrash()
+    package void recoveredAfterCrash()
     {
         const now = env.now();
         foreach (guid, ref member; members)
@@ -1002,7 +1002,7 @@ final class Battleground
      * (`Character.payBattlegroundEventReward`). A crash before the checkpoint loses the objective and its rewards
      * together; one after keeps both.
      */
-    package(dmangos.world) imported!"dmangos.world.data.database".BattlegroundEventReward[] eventRewards;
+    package imported!"dmangos.world.data.database".BattlegroundEventReward[] eventRewards;
 
     /**
      * A new event reward for `guid` (an objective's honor, reputation or quest credit), or null where it is paid as
@@ -1248,7 +1248,7 @@ final class Battleground
     }
 
     /// The first active variant belongs to the match, just as each later respawn does.
-    package(dmangos.world) bool powerUpAvailable(uint spawn, bool fromCheckpoint = false)
+    package bool powerUpAvailable(uint spawn, bool fromCheckpoint = false)
     {
         import dmangos.world.data.worlddata : PoolMember;
 
@@ -1267,7 +1267,7 @@ final class Battleground
     }
 
     /// A loaded destination cell may still contain the local worker's initial roll.
-    package(dmangos.world) void reconcilePowerUps(Map map)
+    package void reconcilePowerUps(Map map)
     {
         map.forEachObject((MapObject object) {
             if (auto pickup = cast(GameObject) object)
@@ -1920,7 +1920,7 @@ final class Battlegrounds
     }
 
     /// A region move preserves the live copy without announcing a new match to the queue.
-    package(dmangos.world) Battleground restore(uint instance, BattlegroundType type, ref ByteReader reader, uint formatVersion = 3)
+    package Battleground restore(uint instance, BattlegroundType type, ref ByteReader reader, uint formatVersion = 3)
     {
         import dmangos.world.instances.battlegroundstate : BattlegroundState;
 
@@ -1932,7 +1932,7 @@ final class Battlegrounds
     }
 
     /// The simulation is leaving with its map. Its queue slots remain valid on the new host.
-    package(dmangos.world) void forgetMap(uint map)
+    package void forgetMap(uint map)
     {
         if (context.battlegroup !is null && context.battlegroup.host !is context)
             return;
@@ -2228,22 +2228,22 @@ mixin template BattlegroundHandlers()
     import dmangos.world.objects.updatefields;
 
     /// `BGData`: the copy the player is in, and where it came from.
-    package(dmangos.world) BattlegroundData battleground_;
+    package BattlegroundData battleground_;
 
     /// Loads the player's battleground data, at login or arrival.
-    package(dmangos.world) void loadBattleground()
+    package void loadBattleground()
     {
         battleground_ = env.worldDatabase.loadBattlegroundData(player.data.guid);
     }
 
     /// Saves the player's battleground data, with the character.
-    package(dmangos.world) void saveBattleground()
+    package void saveBattleground()
     {
         env.worldDatabase.saveBattlegroundData(player.data.guid, battleground_);
     }
 
     /// The player's team as the battlegrounds count it: 0 the Alliance, 1 the Horde.
-    package(dmangos.world) ubyte battlegroundTeam()
+    package ubyte battlegroundTeam()
     {
         import dmangos.world.data.clientdata : Team;
 
@@ -2259,33 +2259,33 @@ mixin template BattlegroundHandlers()
     }
 
     /// Whether the player may join a battleground: no Deserter.
-    package(dmangos.world) bool mayJoinBattleground()
+    package bool mayJoinBattleground()
     {
         return player.auras.find(spellDeserter) is null;
     }
 
     /// `SMSG_GROUP_JOINED_BATTLEGROUND`
-    package(dmangos.world) void sendGroupJoinedBattleground(int result)
+    package void sendGroupJoinedBattleground(int result)
     {
         deliver(imported!"dmangos.protocol.battleground".groupJoinedBattleground(result));
     }
 
     /// The battlemaster's list of copies (by the queue, which knows them).
-    package(dmangos.world) void sendBattlegroundList(ulong battlemaster, BattlegroundType type)
+    package void sendBattlegroundList(ulong battlemaster, BattlegroundType type)
     {
         services.call!(BattlegroundQueueHost.list)(BattlegroundList(player.guid, env.node, battlemaster,
             type, cast(ubyte) player.data.level));
     }
 
     /// The battleground a battlemaster creature sends players to; `none` if it is none.
-    package(dmangos.world) BattlegroundType battlemasterType(Npc creature)
+    package BattlegroundType battlemasterType(Npc creature)
     {
         const entry = creature.npcValues.get!OBJECT_FIELD_ENTRY;
         return env.worldData.battlemasters.get(entry, BattlegroundType.none);
     }
 
     /// Whether the player is of the levels a battlemaster takes (told if not).
-    package(dmangos.world) bool canTalkToBattlemaster(BattlegroundType type, bool tell)
+    package bool canTalkToBattlemaster(BattlegroundType type, bool tell)
     {
         const t = type in env.worldData.battlegroundTemplates;
         if (t is null)
@@ -2331,7 +2331,7 @@ mixin template BattlegroundHandlers()
     }
 
     /// Back to where it was when it went in (else its home).
-    package(dmangos.world) void returnFromBattleground(const BattlegroundData back)
+    package void returnFromBattleground(const BattlegroundData back)
     {
         if (back.joinMap != 0 || back.joinX != 0 || back.joinY != 0)
             if (teleportTo(back.joinMap, Position(back.joinX, back.joinY, back.joinZ, back.joinO)))
@@ -2401,7 +2401,7 @@ mixin template BattlegroundHandlers()
             e.requiresLiveCopy);
     }
 
-    package(dmangos.world) void refusedBattlegroundEntry(uint instance)
+    package void refusedBattlegroundEntry(uint instance)
     {
         if (battleground_.instance != instance)
             return;
@@ -2411,7 +2411,7 @@ mixin template BattlegroundHandlers()
     }
 
     /// The player arrived on a battleground map (at the world port's end): the copy adds it.
-    package(dmangos.world) void battlegroundArrived()
+    package void battlegroundArrived()
     {
         if (battlegroundOfMap(player.data.map) == BattlegroundType.none || battleground_.instance != instanceId_)
             return;
@@ -2496,7 +2496,7 @@ mixin template BattlegroundHandlers()
      * still runs and keeps the player's place; else out,
      * back where it came from.
      */
-    package(dmangos.world) void battlegroundOnLogin(bool migrated = false)
+    package void battlegroundOnLogin(bool migrated = false)
     {
         if (battlegroundOfMap(player.data.map) == BattlegroundType.none || !dungeons.hostsDungeon(player.data.map))
             return;
@@ -2543,7 +2543,7 @@ mixin template BattlegroundHandlers()
      * The battle is over, for this player: alive again if dead (else out of combat), its marks of honor
      * (a spell that makes them).
      */
-    package(dmangos.world) void battlegroundEndedHere(uint markSpell)
+    package void battlegroundEndedHere(uint markSpell)
     {
         if (player.deathState != DeathState.alive)
             bringBack(1.0f);
@@ -2753,14 +2753,14 @@ mixin template BattlegroundHandlers()
     }
 
     /// Removes the player's aura of `spell`, if it has one.
-    package(dmangos.world) void battlegroundRemoveAuraHere(uint spell)
+    package void battlegroundRemoveAuraHere(uint spell)
     {
         if (auto aura = player.auras.find(spell))
             removeAura(aura);
     }
 
     /// Bonus honor on the scoreboard: `honor` gained from no kill; whether it counted.
-    package(dmangos.world) bool battlegroundBonusHonorHere(uint honor)
+    package bool battlegroundBonusHonorHere(uint honor)
     {
         import dmangos.world.combat.honor : HonorType;
 
@@ -2771,7 +2771,7 @@ mixin template BattlegroundHandlers()
     }
 
     /// The graveyards the player's copy gives or closes (`closestGraveyard`'s `linkTeams`); outside one, world PvP's.
-    package(dmangos.world) const(uint[uint]) battlegroundGraveyards()
+    package const(uint[uint]) battlegroundGraveyards()
     {
         if (auto copy = currentBattleground())
             return copy.graveyardTeams;
@@ -2779,7 +2779,7 @@ mixin template BattlegroundHandlers()
     }
 
     /// `SMSG_AREA_SPIRIT_HEALER_TIME`: when spirit guide `guide`'s next pulse is.
-    package(dmangos.world) void sendSpiritHealerTime(ulong guide)
+    package void sendSpiritHealerTime(ulong guide)
     {
         if (auto copy = currentBattleground())
         {
@@ -2791,7 +2791,7 @@ mixin template BattlegroundHandlers()
      * Queueing at spirit guide `guide` (its gossip, `CMSG_AREA_SPIRIT_HEALER_QUEUE`): the dead wait for its
      * next pulse (`Waiting to Resurrect`, 2584).
      */
-    package(dmangos.world) void queueAtSpiritGuide(ulong guide)
+    package void queueAtSpiritGuide(ulong guide)
     {
         auto copy = currentBattleground();
         if (copy is null || player.deathState == DeathState.alive)
@@ -2802,7 +2802,7 @@ mixin template BattlegroundHandlers()
     }
 
     /// The spirit guides' pulse came: alive again, whole.
-    package(dmangos.world) void spiritHealedHere()
+    package void spiritHealedHere()
     {
         if (player.deathState == DeathState.alive)
             return;
@@ -2840,7 +2840,7 @@ mixin template BattlegroundHandlers()
      * node), of the player's side and bracket, none a Deserter (of those here: another node's refuse at the
      * invitation), no more than a team. The queue checks their slots.
      */
-    package(dmangos.world) void joinBattlegroundAsGroup(BattlegroundType type, uint desired)
+    package void joinBattlegroundAsGroup(BattlegroundType type, uint desired)
     {
         import dmangos.world.data.clientdata : Team;
 
@@ -2904,7 +2904,7 @@ mixin template BattlegroundHandlers()
     }
 
     /// Logging out: the queues left, a copy it is in keeps it a while.
-    package(dmangos.world) void battlegroundLoggedOut()
+    package void battlegroundLoggedOut()
     {
         services.call!(BattlegroundQueueHost.logout)(BattlegroundPlayer(player.guid, env.node));
         if (auto copy = currentBattleground())

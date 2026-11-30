@@ -502,14 +502,14 @@ final class Surroundings
         FallStart fall;
     }
 
-    package(dmangos.world) void writeEnvironmentHandoff(ref ByteWriter writer)
+    package void writeEnvironmentHandoff(ref ByteWriter writer)
     {
         import dmangos.serialization : serialize;
 
         serialize(writer, EnvironmentHandoff(environment, lastLiquid, mirrorTimers, fallStart));
     }
 
-    package(dmangos.world) void readEnvironmentHandoff(ref ByteReader reader)
+    package void readEnvironmentHandoff(ref ByteReader reader)
     {
         import dmangos.serialization : deserialize;
 
@@ -535,7 +535,7 @@ final class Surroundings
         return mirrorTimers[].any!(timer => timer.active);
     }
 
-    package(dmangos.world) const(ubyte)[] environmentRecoveryState()
+    package const(ubyte)[] environmentRecoveryState()
     {
         if (!activeEnvironmentTimers() && !fallingAtCheckpoint)
             return null;
@@ -548,7 +548,7 @@ final class Surroundings
         return state.data;
     }
 
-    package(dmangos.world) void restoreEnvironmentRecovery(ref ByteReader state)
+    package void restoreEnvironmentRecovery(ref ByteReader state)
     {
         import dmangos.serialization : deserialize;
         import std.algorithm.comparison : max;
@@ -588,7 +588,7 @@ final class Surroundings
     }
 
     /// Where the player is relative to the map's liquids, every tenth of a second it moves (`afterMove`).
-    package(dmangos.world) void updateEnvironment()
+    package void updateEnvironment()
     {
         enum ubyte allLiquids = 0x0F; // MAP_ALL_LIQUIDS
 
@@ -659,7 +659,7 @@ final class Surroundings
      * `WATER_BREATHING` (Water Breathing, Unending Breath) or `MOD_WATER_BREATHING` (Underwater
      * Breathing's longer breath) began or ended (CMaNGOS `SetWaterBreathingIntervalMultiplier`).
      */
-    package(dmangos.world) void refreshWaterBreathing(bool forceTimerUpdate = false)
+    package void refreshWaterBreathing(bool forceTimerUpdate = false)
     {
         breathingMultiplier = me.player.auras.has(AuraType.waterBreathing) ? 0
             : me.player.auras.multiplier(AuraType.modWaterBreathing);
@@ -725,7 +725,7 @@ final class Surroundings
     }
 
     /// The timers' time passes (each tick): they start, stop, and hurt; the client hears what changed.
-    package(dmangos.world) void updateMirrorTimers(Duration elapsed)
+    package void updateMirrorTimers(Duration elapsed)
     {
         const ms = cast(uint) elapsed.total!"msecs";
         bool changed, pulsed;
@@ -811,7 +811,7 @@ final class Surroundings
     }
 
     /// `SMSG_START_MIRROR_TIMER` / `SMSG_STOP_MIRROR_TIMER` for the client's timers that changed; with `forced`, every running one.
-    package(dmangos.world) void sendMirrorTimers(bool forced = false)
+    package void sendMirrorTimers(bool forced = false)
     {
         foreach (ref timer; mirrorTimers[0 .. clientMirrorTimers])
         {
@@ -853,7 +853,7 @@ final class Surroundings
      * as fire, slime as nature; told to it and those who see it; it stands up; a fall that kills wears its
      * gear by a tenth. Returns the damage dealt.
      */
-    package(dmangos.world) uint environmentalDamage(EnvironmentalDamage type, uint damage)
+    package uint environmentalDamage(EnvironmentalDamage type, uint damage)
     {
         import dmangos.world.combat : effectiveResistPercent, rollPartialResist;
         import dmangos.world.social.group : GroupUpdate;
@@ -906,7 +906,7 @@ final class Surroundings
     }
 
     /// From `z` with no fall time: after a teleport, at login.
-    package(dmangos.world) void startFallAt(float z)
+    package void startFallAt(float z)
     {
         fallStart.reset(z);
         if (fallingAtCheckpoint)
@@ -920,7 +920,7 @@ final class Surroundings
      * The client landed (`MSG_MOVE_FALL_LAND`, before its movement is taken): the fall's damage
      * (CMaNGOS `Player::HandleFall`). The flags looked at are those of the move before.
      */
-    package(dmangos.world) void landed(const MovementInfo movement)
+    package void landed(const MovementInfo movement)
     {
         if (me.taxi.flying || me.player.deathState != DeathState.alive || spared
             || me.player.movement.has(MovementFlags.onTransport) || me.player.auras.has(AuraType.hover)
@@ -934,7 +934,7 @@ final class Surroundings
     }
 
     /// After a movement packet: the fall's start (not after a knockback's acknowledgement).
-    package(dmangos.world) void trackFall(const MovementInfo movement, Opcode opcode)
+    package void trackFall(const MovementInfo movement, Opcode opcode)
     {
         if (opcode == Opcode.CMSG_MOVE_KNOCK_BACK_ACK)
             return;
@@ -957,7 +957,7 @@ final class Surroundings
      * Fell under the world (CMaNGOS `HandleMoverRelocation`, below -500): killed (as a fall, without the
      * durability), released, and at the graveyard.
      */
-    package(dmangos.world) void fellUnderMap()
+    package void fellUnderMap()
     {
         if (me.player.deathState == DeathState.alive)
             environmentalDamage(EnvironmentalDamage.fallToVoid, me.player.values.get!UNIT_FIELD_MAXHEALTH);

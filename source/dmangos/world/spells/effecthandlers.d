@@ -178,7 +178,7 @@ mixin template EffectHandlers()
      * or a player's cast or channel at it; with `inFlight` (Vanish, Divine Intervention) a player's missiles on
      * their way to it too.
      */
-    package(dmangos.world) void interruptCastsAtMe(bool inFlight)
+    package void interruptCastsAtMe(bool inFlight)
     {
         import dmangos.world.combat.relations : canAttack;
         import dmangos.world.spells.casting : SpellCastResult;
@@ -379,7 +379,7 @@ mixin template EffectHandlers()
     // -----------------------------------------------------------------------
 
     /// A tick of this player's leech on `victim` (`dmangos.world.spells.auraapplication.leechTick`).
-    package(dmangos.world) void leechTick(UnitRef victim, Aura aura, size_t i, uint damage)
+    package void leechTick(UnitRef victim, Aura aura, size_t i, uint damage)
     {
         import dmangos.world.spells.caster : Caster;
         static import dmangos.world.spells.auraapplication;
@@ -389,7 +389,7 @@ mixin template EffectHandlers()
     }
 
     /// A tick of this player's mana leech on `victim` (`dmangos.world.spells.auraapplication.manaLeechTick`).
-    package(dmangos.world) void manaLeechTick(UnitRef victim, Aura aura, size_t i, uint amount)
+    package void manaLeechTick(UnitRef victim, Aura aura, size_t i, uint amount)
     {
         import dmangos.world.spells.caster : Caster;
         static import dmangos.world.spells.auraapplication;
@@ -408,7 +408,7 @@ mixin template EffectHandlers()
      * chance and hurts the attacker by its amount in its spell's school (`SMSG_SPELLNONMELEEDAMAGELOG`), a charge
      * used (CMaNGOS's `HandleProcTriggerDamageAuraProc`).
      */
-    package(dmangos.world) void blockDamageProcs(UnitRef attacker,
+    package void blockDamageProcs(UnitRef attacker,
         scope imported!"dmangos.world.combat.unit".SwingRetaliationReply reply = null)
     {
         import std.random : uniform01;
@@ -462,7 +462,7 @@ mixin template EffectHandlers()
      * to hit it, up to each aura's amount goes to the aura's caster instead, if it is another player here and
      * alive (logged as the protected player's damage to it: CMaNGOS's split damage). Returns what was split off.
      */
-    package(dmangos.world) uint splitDamage(uint school, ref uint damage)
+    package uint splitDamage(uint school, ref uint damage)
     {
         import dmangos.protocol.spell : nonMeleeDamageLog;
         import dmangos.world.combat.unit : Blow, dealDamage;
@@ -616,7 +616,7 @@ mixin template EffectHandlers()
      * Health back to this player from its own spell (a leech's), as much as it lacks, and the heal log
      * (CMaNGOS's `DealHeal`): no spell power, no crit; what heals it less (`healingTaken`) does.
      */
-    package(dmangos.world) void healSelf(const(SpellInfo)* spell, uint amount)
+    package void healSelf(const(SpellInfo)* spell, uint amount)
     {
         import dmangos.world.spells.caster : Caster;
         import dmangos.world.spells.damage : SpellHeal, spellHeal;
@@ -766,7 +766,7 @@ mixin template EffectHandlers()
     }
 
     /// The player's traps go (it left the map, or logs out).
-    package(dmangos.world) void removeTraps()
+    package void removeTraps()
     {
         foreach (slot; 0 .. trapSlots.length)
             removeTrap(slot);
@@ -779,7 +779,7 @@ mixin template EffectHandlers()
      * its cooldown (4 seconds if none) and goes after its charges (CMaNGOS's trap `GameObject::Update` and
      * `Use`).
      */
-    package(dmangos.world) void updateTraps(int diff)
+    package void updateTraps(int diff)
     {
         import dmangos.world.objects.gameobject : GoLootState;
 

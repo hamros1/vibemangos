@@ -196,7 +196,7 @@ final class MigrantKeeper
         return restoreMigrantInInstance(m, 0);
     }
 
-    package(dmangos.world) MapObject restoreMigrantInInstance(const ref Migrant m, uint instance)
+    package MapObject restoreMigrantInInstance(const ref Migrant m, uint instance)
     {
         import dmangos.bytes : ByteReader;
         import dmangos.log : warning;
@@ -227,7 +227,7 @@ final class MigrantKeeper
         return gameObject;
     }
 
-    package(dmangos.world) void loadMigrantCreature(Creature creature, uint instance, uint now, ref ByteReader reader)
+    package void loadMigrantCreature(Creature creature, uint instance, uint now, ref ByteReader reader)
     {
         import dmangos.world.objects.updatefields : UNIT_FIELD_FACTIONTEMPLATE;
 
@@ -348,7 +348,7 @@ final class MigrantKeeper
         return restored;
     }
 
-    package(dmangos.world) bool registerMigratedExpiry(GameObject go, Map destination, bool requiresExpiry)
+    package bool registerMigratedExpiry(GameObject go, Map destination, bool requiresExpiry)
     {
         const at = go.carriedExpiry;
         if (at > env.unixTime)

@@ -406,7 +406,7 @@ final class Procs
      * A tick of this player's damage over time (`spell`: Corruption, Shadow Word: Pain, Drain Life) dealt `damage`
      * to `victim`: its procs (Nightfall), and what the victim's auras do to it (Vampiric Embrace).
      */
-    package(dmangos.world) void tickProcs(UnitRef victim, const(SpellInfo)* spell, uint damage)
+    package void tickProcs(UnitRef victim, const(SpellInfo)* spell, uint damage)
     {
         import dmangos.world.spells.procs : ProcEx;
 

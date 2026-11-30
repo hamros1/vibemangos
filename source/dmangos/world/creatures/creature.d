@@ -817,13 +817,13 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
     }
 
     /// Its habitat is water, without land or flying movement.
-    package(dmangos.world) @property bool waterOnly() const
+    package @property bool waterOnly() const
     {
         enum uint inhabitLandOrAir = 1 | 4;
         return canSwim && !(template_.inhabitType & inhabitLandOrAir) && !flyingMovement;
     }
 
-    package(dmangos.world) @property bool surfaceWalking() const
+    package @property bool surfaceWalking() const
     {
         return !waterOnly && movement.has(MovementFlags.waterWalking) && !movement.has(MovementFlags.swimming);
     }
@@ -870,7 +870,7 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
     }
 
     /// Switch movement mode between splines when the creature reaches a shoreline.
-    package(dmangos.world) void refreshSwimming(MotionWorld world)
+    package void refreshSwimming(MotionWorld world)
     {
         if (!canSwim || flyingMovement || !spline.finalized)
             return;

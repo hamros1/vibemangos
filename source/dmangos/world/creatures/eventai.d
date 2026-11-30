@@ -478,7 +478,7 @@ final class EventAI
     private bool hasLineOfSightEvents;
 
     /// Preserve the enabled events and their timer phase when this creature changes owners.
-    package(dmangos.world) const(ubyte)[] saveState() const
+    package const(ubyte)[] saveState() const
     {
         import dmangos.bytes : ByteWriter;
 
@@ -497,7 +497,7 @@ final class EventAI
         return writer.data;
     }
 
-    package(dmangos.world) void restoreState(const(ubyte)[] state)
+    package void restoreState(const(ubyte)[] state)
     {
         import dmangos.bytes : ByteReader;
 

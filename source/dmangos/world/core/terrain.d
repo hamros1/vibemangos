@@ -565,7 +565,7 @@ final class Terrain
     }
 
     /// Docks link to a complete path on dry land.
-    package(dmangos.world) Vector3[] groundPath(Vector3 from, Vector3 to)
+    package Vector3[] groundPath(Vector3 from, Vector3 to)
     {
         return movementPath(from, to, navFlag!(NavArea.ground), true);
     }
@@ -713,7 +713,7 @@ final class Terrain
     }
 
     /// Whether the point is inside a liquid deep enough for this creature to swim.
-    package(dmangos.world) bool swimmingVolume(Vector3 at, float minimumDepth, out LiquidData liquid)
+    package bool swimmingVolume(Vector3 at, float minimumDepth, out LiquidData liquid)
     {
         if (!client.isValidMapCoord(mapId, at.x, at.y, at.z))
             return false;

@@ -226,12 +226,12 @@ mixin template LootHandlers()
     import dmangos.world.character.player : DeathState;
     import dmangos.world.objects.updatefields;
 
-    package(dmangos.world) ulong lootTarget; // the loot whose window is open
+    package ulong lootTarget; // the loot whose window is open
 
 private:
 
     /// The loot `guid` holds on this map (a creature's corpse, an open chest); null if none.
-    package(dmangos.world) Loot lootOf(ulong guid)
+    package Loot lootOf(ulong guid)
     {
         import dmangos.world.objects.gameobject : GameObject;
 
@@ -247,7 +247,7 @@ private:
     }
 
     /// The loot of the items this player opened and has not emptied, by item guid.
-    package(dmangos.world) Loot[ulong] itemLoots;
+    package Loot[ulong] itemLoots;
 
     /**
      * The client opens a lootable item in the bags (not locked, or unlocked, and the
@@ -306,7 +306,7 @@ private:
      * goes into the bags (lost where it does not fit) and the item is destroyed all the same (CMaNGOS
      * `Loot::Release`, `LOOT_DISENCHANTING`).
      */
-    package(dmangos.world) void showItemLoot(Item item, bool disenchanting = false)
+    package void showItemLoot(Item item, bool disenchanting = false)
     {
         const proto = item.proto;
         const guid = item.fullGuid;
@@ -776,13 +776,13 @@ private:
     }
 
     /// Whether this player shares a group kill: on the kill's map, and within 74 yards of it (anywhere in a dungeon).
-    package(dmangos.world) bool atGroupRewardDistance(const Creature victim)
+    package bool atGroupRewardDistance(const Creature victim)
     {
         return atGroupRewardDistance(maps.existingMap(victim.spawn.map, victim.instanceId), victim.position);
     }
 
     /// ditto, for a place on a map
-    package(dmangos.world) bool atGroupRewardDistance(const Map there, Position b)
+    package bool atGroupRewardDistance(const Map there, Position b)
     {
         if (map !is there || transferring)
             return false;
@@ -798,13 +798,13 @@ private:
      * loot (this player, or its group's members near the kill or fighting it, by the group's method,
      * the round-robin turn moving on), and what there is.
      */
-    package(dmangos.world) void prepareBodyLoot(Creature victim)
+    package void prepareBodyLoot(Creature victim)
     {
         prepareBodyLootFor(context, map, victim, player.guid);
     }
 
     /// Who may loot: for loot at `at`; `fought` says who fought for it (a creature's threat list).
-    package(dmangos.world) void setLootRights(Loot loot, Position at, scope bool delegate(ulong guid) fought)
+    package void setLootRights(Loot loot, Position at, scope bool delegate(ulong guid) fought)
     {
         setLootRightsFor(context, map, player.guid, loot, at, fought);
     }
@@ -930,7 +930,7 @@ private
     import dmangos.world.objects.updatefields;
 }
 
-package(dmangos.world) KillValue killValueAt(imported!"dmangos.world.core.worldenvironment".WorldEnvironment env, Map map, const Creature victim)
+package KillValue killValueAt(imported!"dmangos.world.core.worldenvironment".WorldEnvironment env, Map map, const Creature victim)
 {
     enum uint critter = 8, noXp = 0x2; // the critter creature type; the static flag for no experience
     enum uint rankNormal = 0, rankRare = 4;
@@ -953,7 +953,7 @@ package(dmangos.world) void rewardCreatureKillFor(MapWorld world, Map map, Creat
     map.refreshViewers(victim);
 }
 
-package(dmangos.world) void rewardCreatureExperience(MapWorld world, Map map, Creature victim, ulong tapper)
+package void rewardCreatureExperience(MapWorld world, Map map, Creature victim, ulong tapper)
 {
     import dmangos.cluster.protocol : KillShare;
     import dmangos.world.cluster.replication : Replica;
@@ -1084,7 +1084,7 @@ package(dmangos.world) void rewardCreatureExperience(MapWorld world, Map map, Cr
     }
 }
 
-package(dmangos.world) void prepareBodyLootFor(MapWorld world, Map map, Creature victim, ulong tapper)
+package void prepareBodyLootFor(MapWorld world, Map map, Creature victim, ulong tapper)
 {
     import dmangos.world.character : Character;
     import dmangos.world.character.loothandlers : bindCreatureLoot, bindLootDelivery;
@@ -1143,7 +1143,7 @@ package(dmangos.world) void prepareBodyLootFor(MapWorld world, Map map, Creature
 }
 
 /// Nothing (more) to loot from `victim`: skinnable if it has a skin, its viewers told.
-package(dmangos.world) void lootedOutNow(MapWorld world, Map map, Creature victim)
+package void lootedOutNow(MapWorld world, Map map, Creature victim)
 {
     victim.lootedOut();
     if (victim.skinnable)
@@ -1151,7 +1151,7 @@ package(dmangos.world) void lootedOutNow(MapWorld world, Map map, Creature victi
     map.flushObjectChanges(victim);
 }
 
-package(dmangos.world) void setLootRightsFor(MapWorld world, Map map, ulong tapper, Loot loot,
+package void setLootRightsFor(MapWorld world, Map map, ulong tapper, Loot loot,
     Position at, scope bool delegate(ulong guid) fought)
 {
     import dmangos.world.character : Character;

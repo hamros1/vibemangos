@@ -4,7 +4,7 @@
  */
 module dmangos.world.cluster.gatewaysessions;
 
-package(dmangos.world) mixin template GatewaySessions()
+package mixin template GatewaySessions()
 {
     import core.time : MonoTime, seconds;
     import dmangos.cluster.protocol : GatewaySessionRoute, PlayerMessage, PlayerMessageKind, SessionRoute,

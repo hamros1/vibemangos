@@ -366,7 +366,7 @@ mixin template GameObjectHandlers()
      * or the lock type the effect opens and enough of its skill (the effect's points at the skill's rank). Gives the
      * skill and the values the skill-up needs.
      */
-    package(dmangos.world) SpellCastResult canOpenLock(const(SpellInfo)* spell, size_t i, uint lockId, uint castItem, out uint skillId,
+    package SpellCastResult canOpenLock(const(SpellInfo)* spell, size_t i, uint lockId, uint castItem, out uint skillId,
         out int required, out int skillValue)
     {
         import dmangos.world.spells.casting : effectValue;
@@ -410,7 +410,7 @@ mixin template GameObjectHandlers()
     }
 
     /// Whether a spell may be cast at a game object: there, near, not in use, and its lock opened.
-    package(dmangos.world) SpellCastResult checkGameObjectTarget(const(SpellInfo)* spell, const ref SpellTargets targets,
+    package SpellCastResult checkGameObjectTarget(const(SpellInfo)* spell, const ref SpellTargets targets,
         uint castItem)
     {
         enum uint openLock = 33, openLockItem = 59;
@@ -511,7 +511,7 @@ mixin template GameObjectHandlers()
      * A game object's gossip menu `menuId` (a quest giver's `gossipID`): its text (by its conditions), the
      * options whose conditions are met (only talk and quest options serve a game object), and its quests.
      */
-    package(dmangos.world) void sendGameObjectGossip(GameObject go, uint menuId, const(QuestGiver)* giver)
+    package void sendGameObjectGossip(GameObject go, uint menuId, const(QuestGiver)* giver)
     {
         import dmangos.world.creatures.npcdata : GossipOption;
         import dmangos.world.session.packets : GossipMessageItem, ServerGossipMessage;
@@ -547,7 +547,7 @@ mixin template GameObjectHandlers()
     }
 
     /// The player picked option `index` of a game object's menu: its script, its next menu or point of interest.
-    package(dmangos.world) void onGameObjectGossipSelect(GameObject go, uint index)
+    package void onGameObjectGossipSelect(GameObject go, uint index)
     {
         import dmangos.world.creatures.dbscripts : DbScriptType, ScriptUnique;
         import dmangos.world.creatures.npcdata : GossipOption;
@@ -660,7 +660,7 @@ mixin template GameObjectHandlers()
      * nearer the skill is to the lock's (with the grey, green and yellow levels
      * 100, 50 and 25 above it).
      */
-    package(dmangos.world) void updateGatherSkill(uint skill, uint value, int redLevel, int multiplier = 1)
+    package void updateGatherSkill(uint skill, uint value, int redLevel, int multiplier = 1)
     {
         enum uint skillSkinning = 393;
         if (skill != skillHerbalism && skill != skillLockpicking && skill != skillMining && skill != skillSkinning)
@@ -681,7 +681,7 @@ mixin template GameObjectHandlers()
     }
 
     /// A skill-up: by `chance` in a thousand, `step` more up to its maximum (and saved).
-    package(dmangos.world) bool updateSkillPro(uint skill, int chance, uint step)
+    package bool updateSkillPro(uint skill, int chance, uint step)
     {
         if (chance <= 0)
             return false;
