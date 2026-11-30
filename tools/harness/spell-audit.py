@@ -35,7 +35,7 @@ def dbc_rows(path):
 
 
 def enum_names(name):
-    text = open(os.path.join(SOURCE, 'world', 'spells', 'spells/ids.d')).read()
+    text = open(os.path.join(SOURCE, 'world', 'spells', 'ids.d')).read()
     start = text.index('enum ' + name)
     body = text[start:text.index('}', start)]
     return {int(m.group(2)): m.group(1) for m in re.finditer(r'^\s*(\w+)\s*=\s*(\d+)', body, re.M)}
@@ -67,7 +67,7 @@ def main():
 
     effect_names, aura_names = enum_names('SpellEffect'), enum_names('AuraType')
     # The effects no caster's cast does: the list the effect switch is checked against (`notDoneByAny`).
-    effects_code = open(os.path.join(SOURCE, 'world', 'spells', 'spells/effects.d')).read()
+    effects_code = open(os.path.join(SOURCE, 'world', 'spells', 'effects.d')).read()
     start = effects_code.index('notDoneByAny = [')
     undone_block = effects_code[start:effects_code.index('];', start)]
     undone = set(re.findall(r'SpellEffect\.(\w+)', undone_block))

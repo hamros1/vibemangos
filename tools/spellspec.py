@@ -67,7 +67,7 @@ def as_float(u):
 
 
 def enum_names(name):
-    text = open(os.path.join(SOURCE, 'world', 'spells', 'spells/ids.d')).read()
+    text = open(os.path.join(SOURCE, 'world', 'spells', 'ids.d')).read()
     start = text.index('enum ' + name)
     names = {}
     for line in text[start:text.index('}', start)].split('\n'):
