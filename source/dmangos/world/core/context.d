@@ -2658,7 +2658,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
     {
         foreach (session; onlinePlayers)
             if (session.character !is null)
-                session.refreshGuildFields();
+                session.guilding.refreshGuildFields();
     }
 
     /// Another node changed guild `id`: read again (gone if it is gone), its members' fields here updated.
@@ -2674,7 +2674,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
     {
         if (auto session = onlinePlayer(target))
             if (session.character !is null)
-                session.guildInvite(guild, inviter, inviterName, guildName);
+                session.guilding.guildInvite(guild, inviter, inviterName, guildName);
     }
 
 

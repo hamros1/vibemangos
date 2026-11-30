@@ -385,7 +385,7 @@ mixin template CharacterLogin()
             return leaveIfUnread(); // back to the character screen, its records as saved
         if (!player.gmInvisible) // restored `.invisible`: its friends keep seeing it offline
             contacts.announceToFriends(true);
-        guildLogin();
+        guilding.guildLogin();
         // An interrupted battleground can send the character straight to another node.
         battlefield.battlegroundOnLogin();
         if (player is null)

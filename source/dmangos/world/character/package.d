@@ -71,7 +71,7 @@ import dmangos.world.combat : Fighter, MeleeDamage;
 import dmangos.world.combat.relations : Relating;
 import dmangos.world.session.scripthost : SessionScripting;
 import dmangos.world.social : FriendInfo, Contacts;
-import dmangos.world.social.guildhandlers : GuildHandlers;
+import dmangos.world.social.guildhandlers : Guilding;
 import dmangos.world.creatures.pethandlers : PetHandlers;
 import dmangos.world.creatures.petauras : PetAuraRules;
 import dmangos.scripting.api : MenuOption, QuestProgress;
@@ -127,7 +127,7 @@ final class Character : OnlinePlayer, Looter
     /// The connection its client talks through (here, or relaying to its home node).
     WorldSession connection;
 
-    mixin PacketDispatch!(Handles, "taxi", "mailbox", "auctioneer", "reputations", "talents", "trading", "dueling", "channels", "contacts", "enchanting", "professions", "homebind", "guardians", "crowdControl", "mounting", "pvp", "rituals", "durability", "grouping", "explorer", "itemUse", "procs", "moveOrders", "surroundings", "death", "looting", "zonePvp", "battlefield");
+    mixin PacketDispatch!(Handles, "taxi", "mailbox", "auctioneer", "reputations", "talents", "trading", "dueling", "channels", "contacts", "enchanting", "professions", "homebind", "guardians", "crowdControl", "mounting", "pvp", "rituals", "durability", "grouping", "explorer", "itemUse", "procs", "moveOrders", "surroundings", "death", "looting", "guilding", "zonePvp", "battlefield");
 
     Taxi taxi; /// flight masters and the flight under way (`dmangos.world.character.taxihandlers`)
     Surroundings surroundings; /// the player in its surroundings: water, lava and slime, falls, the breath and fatigue bars
@@ -162,6 +162,7 @@ final class Character : OnlinePlayer, Looter
     Death death; /// dying, the spirit, the corpse and coming back (`dmangos.world.character.death`)
     Battlefield battlefield; /// battlemasters, queues, the battleground it is in and its scoreboard (`dmangos.world.instances.battleground`)
     ZonePvp zonePvp; /// outdoor PvP objectives: Silithyst, the towers and their world states (`dmangos.world.events.worldpvp`)
+    Guilding guilding; /// the guild: invites, ranks, the roster, the charter and the tabard (`dmangos.world.social.guildhandlers`)
     Looting looting; /// loot windows, rolls, kill rewards and items stored from loot (`dmangos.world.character.loothandlers`)
 
     // `Looter`: what loot asks of the player, done by its looting part.
@@ -302,6 +303,7 @@ final class Character : OnlinePlayer, Looter
         grouping = new Grouping(this);
         death = new Death(this);
         looting = new Looting(this);
+        guilding = new Guilding(this);
         zonePvp = new ZonePvp(this);
         battlefield = new Battlefield(this);
     }
@@ -330,7 +332,7 @@ final class Character : OnlinePlayer, Looter
                 connection.kick("guild action could not be committed");
             }
             else
-                guildResult(GuildCommand.create, "", GuildError.internal);
+                guilding.guildResult(GuildCommand.create, "", GuildError.internal);
         }
         return result;
     }
@@ -694,8 +696,8 @@ final class Character : OnlinePlayer, Looter
 
         Guild made;
         const saved = context.guildWriter.commit(context, {
-            if (ownGuild() is null)
-                made = foundGuild(name);
+            if (guilding.ownGuild() is null)
+                made = guilding.foundGuild(name);
         });
         return saved ? made : null;
     }
@@ -704,8 +706,8 @@ final class Character : OnlinePlayer, Looter
     package(dmangos.world) void gmLeaveGuild()
     {
         context.guildWriter.commit(context, {
-            if (auto g = ownGuild())
-                removeGuildMember(g, player.data.guid);
+            if (auto g = guilding.ownGuild())
+                guilding.removeGuildMember(g, player.data.guid);
         });
     }
 
@@ -713,8 +715,8 @@ final class Character : OnlinePlayer, Looter
     package(dmangos.world) void gmDisbandGuild()
     {
         context.guildWriter.commit(context, {
-            if (auto g = ownGuild())
-                disbandGuild(g);
+            if (auto g = guilding.ownGuild())
+                guilding.disbandGuild(g);
         });
     }
 
@@ -1059,7 +1061,6 @@ private:
     mixin ChatCommands;
     mixin GmActions;
     mixin GmTargets;
-    mixin GuildHandlers;
     mixin PetHandlers;
     mixin PetAuraRules;
     mixin CombatHandlers;

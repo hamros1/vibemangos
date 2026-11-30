@@ -22,6 +22,7 @@ world/objects/rituals.d 20 castSpell channelObject channelSpell channelTarget co
 world/social/auctionhandlers.d 9 account canUseItem deliver flushInventory flushPlayerChanges interactableNpc player remoteAddress trading
 world/social/channelhandlers.d 4 context deliver env isStaff
 world/social/grouphandlers.d 7 context deliver groups instanceId_ player players send
+world/social/guildhandlers.d 14 account cluster context deliver env flushInventory flushPlayerChanges ids interactableNpc isStaff player players remoteAddress trading
 world/social/mailhandlers.d 8 account deliver flushInventory isStaff map player remoteAddress trading
 world/social/package.d 7 context deliver env ids isStaff player players
 world/social/tradehandlers.d 13 actAtReplica castSpell checkCast deliver enchanting flushInventory inCombat itemUse loggingOut map player remoteAddress taxi

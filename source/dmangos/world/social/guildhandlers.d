@@ -28,8 +28,21 @@ enum : uint
 }
 
 /// See the module documentation.
-mixin template GuildHandlers()
+final class Guilding
 {
+    import dmangos.log : info;
+    import dmangos.world.character : Character;
+    import dmangos.world.session : Handles, WorldState;
+    import dmangos.bytes;
+
+    private Character me;
+
+    ///
+    this(Character me)
+    {
+        this.me = me;
+    }
+
     import dmangos.protocol.guild : ClientGuildInfoText, ClientGuildMotd, ClientGuildName, ClientGuildNote,
         ClientGuildQuery, ClientGuildRank, ClientOfferPetition, ClientPetitionBuy, ClientPetitionQuery,
         ClientSaveGuildEmblem;
@@ -53,65 +66,65 @@ mixin template GuildHandlers()
     /// This player's guild; null if it has none.
     package(dmangos.world) Guild ownGuild()
     {
-        return player is null ? null : context.guilds.of(player.data.guid);
+        return me.player is null ? null : me.context.guilds.of(me.player.data.guid);
     }
 
     /// This player's rank in its guild.
     private uint ownRank()
     {
         if (auto g = ownGuild())
-            if (auto m = g.member(player.data.guid))
+            if (auto m = g.member(me.player.data.guid))
                 return m.rank;
         return GuildRank.initiate;
     }
 
-    private void guildResult(GuildCommand command, string text, GuildError error)
+    package(dmangos.world) void guildResult(GuildCommand command, string text, GuildError error)
     {
-        deliver(imported!"dmangos.protocol.guild".guildCommandResult(command, text, error));
+        me.deliver(imported!"dmangos.protocol.guild".guildCommandResult(command, text, error));
     }
 
     /// The guild and rank fields others see, from the guild this player is in now.
     public void refreshGuildFields()
     {
-        if (player is null)
+        if (me.player is null)
             return;
         auto g = ownGuild();
-        player.values.set!PLAYER_GUILDID(g is null ? 0u : g.id);
-        player.values.set!PLAYER_GUILDRANK(g is null ? 0u : ownRank());
-        flushPlayerChanges();
+        me.player.values.set!PLAYER_GUILDID(g is null ? 0u : g.id);
+        me.player.values.set!PLAYER_GUILDRANK(g is null ? 0u : ownRank());
+        me.flushPlayerChanges();
     }
 
     /**
      * A packet to the guild: to the members online here
      * whose rank has `right` (0: everyone), and in a cluster to those on the other nodes.
      */
-    package void guildBroadcast(Guild g, const imported!"dmangos.protocol.packet".Packet packet, uint right = 0)
+    package(dmangos.world) void guildBroadcast(Guild g, const imported!"dmangos.protocol.packet".Packet packet, uint right = 0)
     {
         guildBroadcast(g, packet.opcode, packet.body_, right);
     }
 
     /// ditto
-    package void guildBroadcast(Guild g, Opcode opcode, const(ubyte)[] body_, uint right = 0)
+    package(dmangos.world) void guildBroadcast(Guild g, Opcode opcode, const(ubyte)[] body_, uint right = 0)
     {
-        context.guildToMembersHere(g.id, opcode, body_, right);
-        if (cluster.guildBroadcastElsewhere !is null)
+        me.context.guildToMembersHere(g.id, opcode, body_, right);
+        if (me.cluster.guildBroadcastElsewhere !is null)
         {
             const id = g.id;
-            context.guildWriter.after(() => cluster.guildBroadcastElsewhere(id, right, cast(ushort) opcode, body_));
+            me.context.guildWriter.after(() => me.cluster.guildBroadcastElsewhere(id, right, cast(ushort) opcode, body_));
         }
     }
 
     /// An event for the guild's log (`LogGuildEvent`), saved; the other nodes read it with the guild.
     private void logGuildEvent(Guild g, GuildEventLogType type, uint player1, uint player2 = 0, uint newRank = 0)
     {
-        const e = g.logEvent(type, player1, player2, cast(ubyte) newRank, env.unixTime);
-        env.worldDatabase.saveGuildEvent(g.id, e);
+        const e = g.logEvent(type, player1, player2, cast(ubyte) newRank, me.env.unixTime);
+        me.env.worldDatabase.saveGuildEvent(g.id, e);
     }
 
     /// A guild changed: saved, its members' fields here brought up to date, the other nodes told.
-    package void guildChanged(Guild g)
+    package(dmangos.world) void guildChanged(Guild g)
     {
-        context.guildWriter.changed(context, g.id);
+        me.context.guildWriter.changed(me.context, g.id);
     }
 
     private void guildEvent(Guild g, GuildEvent event, const(string)[] strings, ulong guid = 0)
@@ -122,14 +135,14 @@ mixin template GuildHandlers()
     /// The character called `name`, online here or elsewhere: its low guid, name and race; false if none is online.
     private bool onlineNamed(string name, out uint low, out string realName, out ubyte race, out ushort node)
     {
-        if (auto here = players.onlinePlayer(name))
+        if (auto here = me.players.onlinePlayer(name))
         {
             low = cast(uint) here.character.guid;
             realName = here.character.data.name;
             race = here.character.data.race;
             return true;
         }
-        if (auto remote = players.remotePlayer(name))
+        if (auto remote = me.players.remotePlayer(name))
         {
             low = cast(uint) remote.entry.guid;
             realName = remote.entry.name;
@@ -147,8 +160,8 @@ mixin template GuildHandlers()
     @Handles(Opcode.CMSG_GUILD_QUERY, WorldState.inWorld)
     void handleGuildQuery(const ClientGuildQuery request)
     {
-        if (auto g = context.guilds.find(request.id))
-            deliver(imported!"dmangos.protocol.guild".guildQueryResponse(g.record));
+        if (auto g = me.context.guilds.find(request.id))
+            me.deliver(imported!"dmangos.protocol.guild".guildQueryResponse(g.record));
         else
             guildResult(GuildCommand.create, "", GuildError.notInGuild);
     }
@@ -162,7 +175,7 @@ mixin template GuildHandlers()
         if (g is null)
             return guildResult(GuildCommand.create, "", GuildError.notInGuild);
         const created = SysTime.fromUnixTime(g.created);
-        deliver(imported!"dmangos.protocol.guild".guildInfo(g.name, cast(uint) created.day, cast(uint) created.month, cast(uint) created.year,
+        me.deliver(imported!"dmangos.protocol.guild".guildInfo(g.name, cast(uint) created.day, cast(uint) created.month, cast(uint) created.year,
             cast(uint) g.members.length, g.accountCount));
     }
 
@@ -170,11 +183,11 @@ mixin template GuildHandlers()
     void handleGuildRoster()
     {
         if (auto g = ownGuild())
-            deliver(rosterOf(g));
+            me.deliver(rosterOf(g));
     }
 
     /// The guild roster as this player sees it (officers' notes only with the right).
-    package imported!"dmangos.protocol.packet".Packet rosterOf(Guild g)
+    package(dmangos.world) imported!"dmangos.protocol.packet".Packet rosterOf(Guild g)
     {
         import dmangos.protocol.guild : guildRoster, RosterMember;
         import dmangos.world.objects : HighGuid, makeGuid;
@@ -186,18 +199,18 @@ mixin template GuildHandlers()
         RosterMember[] members;
         foreach (ref m; g.members)
         {
-            const guid = ids.playerGuid(m.guid);
+            const guid = me.ids.playerGuid(m.guid);
             ubyte level = m.level, classId = m.classId;
             uint zone = m.zone;
             bool online;
-            if (auto here = players.onlinePlayer(guid))
+            if (auto here = me.players.onlinePlayer(guid))
             {
                 online = true;
                 level = cast(ubyte) here.character.data.level;
                 classId = here.character.data.classId;
                 zone = here.character.data.zone;
             }
-            else if (auto remote = players.remotePlayer(guid))
+            else if (auto remote = me.players.remotePlayer(guid))
             {
                 online = true;
                 level = remote.entry.level;
@@ -205,7 +218,7 @@ mixin template GuildHandlers()
                 zone = remote.entry.zone;
             }
             members ~= RosterMember(guid, online, m.name, m.rank, level, classId, zone,
-                online ? 0 : cast(float)((env.unixTime - m.logoutTime) / 86_400.0), m.publicNote,
+                online ? 0 : cast(float)((me.env.unixTime - m.logoutTime) / 86_400.0), m.publicNote,
                 seesOfficerNotes ? m.officerNote : "");
         }
         return guildRoster(g.motd, g.info, rights, members);
@@ -216,58 +229,58 @@ mixin template GuildHandlers()
     // -----------------------------------------------------------------------
 
     /// Founds a guild of `name` with this player its master; null if the name is taken.
-    package Guild foundGuild(string name)
+    package(dmangos.world) Guild foundGuild(string name)
     {
         import dmangos.mysql : DatabaseException;
 
-        if (context.guilds.named(name) !is null)
+        if (me.context.guilds.named(name) !is null)
             return null;
         GuildRecord r;
-        r.id = env.worldDatabase.nextGuildId();
+        r.id = me.env.worldDatabase.nextGuildId();
         if (!r.id)
             throw new DatabaseException("guild ID reservation was fenced");
         r.name = name;
-        r.leader = player.data.guid;
+        r.leader = me.player.data.guid;
         r.motd = "No message set.";
-        r.created = env.unixTime;
+        r.created = me.env.unixTime;
         r.ranks = Guild.defaultRanks();
-        env.worldDatabase.saveGuild(r);
-        env.worldDatabase.saveGuildRanks(r.id, r.ranks);
+        me.env.worldDatabase.saveGuild(r);
+        me.env.worldDatabase.saveGuildRanks(r.id, r.ranks);
         auto g = new Guild(r);
-        context.guilds.put(g);
-        addGuildMember(g, player.data.guid, GuildRank.master);
-        info!"%s: '%s' founded guild %s '%s'"(remoteAddress, player.data.name, g.id, name);
+        me.context.guilds.put(g);
+        addGuildMember(g, me.player.data.guid, GuildRank.master);
+        info!"%s: '%s' founded guild %s '%s'"(me.remoteAddress, me.player.data.name, g.id, name);
         return g;
     }
 
     /// This player or another (online here or not) joins at `rank`.
-    package void addGuildMember(Guild g, uint member, uint rank)
+    package(dmangos.world) void addGuildMember(Guild g, uint member, uint rank)
     {
         GuildMemberRecord m;
         m.guid = member;
         m.rank = rank;
-        if (member == player.data.guid)
+        if (member == me.player.data.guid)
         {
-            m.name = player.data.name;
-            m.level = cast(ubyte) player.data.level;
-            m.classId = player.data.classId;
-            m.zone = player.data.zone;
-            m.account = account.id;
+            m.name = me.player.data.name;
+            m.level = cast(ubyte) me.player.data.level;
+            m.classId = me.player.data.classId;
+            m.zone = me.player.data.zone;
+            m.account = me.account.id;
         }
         else
         {
-            const info = env.worldDatabase.nameInfo(member);
+            const info = me.env.worldDatabase.nameInfo(member);
             if (!info.isNull)
             {
                 m.name = info.get.name;
                 m.classId = info.get.classId;
             }
         }
-        m.logoutTime = env.unixTime;
+        m.logoutTime = me.env.unixTime;
         g.members ~= m;
-        context.guilds.memberJoined(g, member);
-        env.worldDatabase.saveGuildMember(g.id, member, rank, "", "");
-        env.worldDatabase.deletePetitionsOf(member);
+        me.context.guilds.memberJoined(g, member);
+        me.env.worldDatabase.saveGuildMember(g.id, member, rank, "", "");
+        me.env.worldDatabase.deletePetitionsOf(member);
         guildChanged(g);
     }
 
@@ -275,7 +288,7 @@ mixin template GuildHandlers()
     @Handles(Opcode.CMSG_GUILD_CREATE, WorldState.inWorld)
     void handleGuildCreate(const ClientGuildName request)
     {
-        if (!isStaff || ownGuild() !is null || request.name.length == 0)
+        if (!me.isStaff || ownGuild() !is null || request.name.length == 0)
             return;
         if (foundGuild(request.name) is null)
             guildResult(GuildCommand.create, request.name, GuildError.nameExistsS);
@@ -287,9 +300,9 @@ mixin template GuildHandlers()
     {
         import dmangos.world.creatures.npchandlers : NpcFlag;
 
-        if (interactableNpc(request.guid, NpcFlag.petitioner) is null)
+        if (me.interactableNpc(request.guid, NpcFlag.petitioner) is null)
             return;
-        deliver(imported!"dmangos.protocol.guild".petitionShowList(request.guid, guildCharter, charterDisplayId, guildCharterCost,
+        me.deliver(imported!"dmangos.protocol.guild".petitionShowList(request.guid, guildCharter, charterDisplayId, guildCharterCost,
             petitionSignsNeeded));
     }
 
@@ -301,30 +314,30 @@ mixin template GuildHandlers()
         import dmangos.world.core.defines : nullBag, nullSlot;
         import dmangos.world.creatures.npchandlers : NpcFlag;
 
-        if (interactableNpc(request.npc, NpcFlag.petitioner) is null || ownGuild() !is null)
+        if (me.interactableNpc(request.npc, NpcFlag.petitioner) is null || ownGuild() !is null)
             return;
-        if (context.guilds.named(request.name) !is null)
+        if (me.context.guilds.named(request.name) !is null)
             return guildResult(GuildCommand.create, request.name, GuildError.nameExistsS);
         import dmangos.world.core.names : normalizedName;
 
         const name = request.name;
         if (name.length < 2 || name.length > 24 || normalizedName(name) is null && name.length < 2)
             return guildResult(GuildCommand.create, name, GuildError.nameInvalid);
-        if (guildCharter !in env.worldData.items)
+        if (guildCharter !in me.env.worldData.items)
             return;
-        if (!player.canAfford(Copper(guildCharterCost)))
+        if (!me.player.canAfford(Copper(guildCharterCost)))
             return;
         ItemPosCount[] dest;
-        if (player.inventory.canStoreNew(nullBag, nullSlot, dest, guildCharter, 1) != InventoryResult.ok)
+        if (me.player.inventory.canStoreNew(nullBag, nullSlot, dest, guildCharter, 1) != InventoryResult.ok)
             return;
-        auto charter = player.inventory.storeNew(dest, guildCharter);
+        auto charter = me.player.inventory.storeNew(dest, guildCharter);
         if (charter is null)
             return;
-        player.pay(Copper(guildCharterCost));
+        me.player.pay(Copper(guildCharterCost));
         charter.values.set!ITEM_FIELD_ENCHANTMENT(charter.guid); // the guild (its id is the charter's)
-        env.worldDatabase.createPetition(player.data.guid, charter.guid, request.name);
-        flushInventory();
-        flushPlayerChanges();
+        me.env.worldDatabase.createPetition(me.player.data.guid, charter.guid, request.name);
+        me.flushInventory();
+        me.flushPlayerChanges();
     }
 
     /// The signatures of a charter, to this player or (an offer) to another.
@@ -335,7 +348,7 @@ mixin template GuildHandlers()
 
         ulong[] guids;
         foreach (s; signers)
-            guids ~= ids.playerGuid(s);
+            guids ~= me.ids.playerGuid(s);
         return imported!"dmangos.protocol.guild".petitionShowSignatures(charter, owner, cast(uint) lowGuid(charter), guids);
     }
 
@@ -344,10 +357,10 @@ mixin template GuildHandlers()
     {
         import dmangos.world.objects : HighGuid, lowGuid, makeGuid;
 
-        const p = env.worldDatabase.loadPetition(lowGuid(request.guid));
+        const p = me.env.worldDatabase.loadPetition(lowGuid(request.guid));
         if (p.isNull)
             return;
-        deliver(signaturesPacket(request.guid, ids.playerGuid(p.get.owner), p.get.signers));
+        me.deliver(signaturesPacket(request.guid, me.ids.playerGuid(p.get.owner), p.get.signers));
     }
 
     /// What a charter says.
@@ -356,11 +369,11 @@ mixin template GuildHandlers()
     {
         import dmangos.world.objects : HighGuid, lowGuid, makeGuid;
 
-        const p = env.worldDatabase.loadPetition(lowGuid(request.charter));
+        const p = me.env.worldDatabase.loadPetition(lowGuid(request.charter));
         if (p.isNull)
             return;
-        deliver(imported!"dmangos.protocol.guild".petitionQueryResponse(cast(uint) lowGuid(request.charter),
-            ids.playerGuid(p.get.owner), p.get.name, petitionSignsNeeded));
+        me.deliver(imported!"dmangos.protocol.guild".petitionQueryResponse(cast(uint) lowGuid(request.charter),
+            me.ids.playerGuid(p.get.owner), p.get.name, petitionSignsNeeded));
     }
 
     /// The player signs a charter: of the owner's faction, in no guild, once an account, nine at most.
@@ -369,29 +382,29 @@ mixin template GuildHandlers()
     {
         import dmangos.world.objects : HighGuid, lowGuid, makeGuid;
 
-        const p = env.worldDatabase.loadPetition(lowGuid(request.guid));
+        const p = me.env.worldDatabase.loadPetition(lowGuid(request.guid));
         if (p.isNull)
             return;
-        const owner = ids.playerGuid(p.get.owner);
-        if (owner == player.guid)
+        const owner = me.ids.playerGuid(p.get.owner);
+        if (owner == me.player.guid)
             return;
-        const ownerInfo = env.worldDatabase.nameInfo(p.get.owner);
-        if (!env.settings.allowTwoSideInteractionGuild && !ownerInfo.isNull
-            && env.clientData.teamForRace(ownerInfo.get.race) != env.clientData.teamForRace(player.data.race))
+        const ownerInfo = me.env.worldDatabase.nameInfo(p.get.owner);
+        if (!me.env.settings.allowTwoSideInteractionGuild && !ownerInfo.isNull
+            && me.env.clientData.teamForRace(ownerInfo.get.race) != me.env.clientData.teamForRace(me.player.data.race))
             return guildResult(GuildCommand.create, "", GuildError.notAllied);
         if (ownGuild() !is null)
-            return guildResult(GuildCommand.invite, player.data.name, GuildError.alreadyInGuildS);
+            return guildResult(GuildCommand.invite, me.player.data.name, GuildError.alreadyInGuildS);
         if (guildInvited)
-            return guildResult(GuildCommand.invite, player.data.name, GuildError.alreadyInvitedS);
+            return guildResult(GuildCommand.invite, me.player.data.name, GuildError.alreadyInvitedS);
         if (p.get.signers.length + 1 > petitionSignsNeeded)
             return;
-        const already = env.worldDatabase.accountSignedPetition(account.id, lowGuid(request.guid));
+        const already = me.env.worldDatabase.accountSignedPetition(me.account.id, lowGuid(request.guid));
         if (!already)
-            env.worldDatabase.signPetition(p.get.owner, lowGuid(request.guid), player.data.guid, account.id);
-        const signed = imported!"dmangos.protocol.guild".petitionSignResults(request.guid, player.guid,
+            me.env.worldDatabase.signPetition(p.get.owner, lowGuid(request.guid), me.player.data.guid, me.account.id);
+        const signed = imported!"dmangos.protocol.guild".petitionSignResults(request.guid, me.player.guid,
             already ? petitionSignAlreadySigned : petitionSignOk);
-        deliver(signed);
-        if (auto ownerSession = players.onlinePlayer(owner))
+        me.deliver(signed);
+        if (auto ownerSession = me.players.onlinePlayer(owner))
             ownerSession.deliver(signed);
     }
 
@@ -401,11 +414,11 @@ mixin template GuildHandlers()
     {
         import dmangos.world.objects : HighGuid, lowGuid, makeGuid;
 
-        const p = env.worldDatabase.loadPetition(lowGuid(request.guid));
+        const p = me.env.worldDatabase.loadPetition(lowGuid(request.guid));
         if (p.isNull)
             return;
-        if (auto owner = players.onlinePlayer(ids.playerGuid(p.get.owner)))
-            owner.deliver(imported!"dmangos.protocol.guild".petitionDecline(player.guid));
+        if (auto owner = me.players.onlinePlayer(me.ids.playerGuid(p.get.owner)))
+            owner.deliver(imported!"dmangos.protocol.guild".petitionDecline(me.player.guid));
     }
 
     /// The charter shown to another player, to sign.
@@ -414,18 +427,18 @@ mixin template GuildHandlers()
     {
         import dmangos.world.objects : lowGuid;
 
-        auto other = players.onlinePlayer(request.target);
+        auto other = me.players.onlinePlayer(request.target);
         if (other is null)
             return;
-        if (!env.settings.allowTwoSideInteractionGuild
-            && env.clientData.teamForRace(other.character.data.race) != env.clientData.teamForRace(player.data.race))
+        if (!me.env.settings.allowTwoSideInteractionGuild
+            && me.env.clientData.teamForRace(other.character.data.race) != me.env.clientData.teamForRace(me.player.data.race))
             return guildResult(GuildCommand.create, "", GuildError.notAllied);
-        if (context.guilds.of(cast(uint) request.target) !is null)
-            return guildResult(GuildCommand.invite, player.data.name, GuildError.alreadyInGuildS);
-        const p = env.worldDatabase.loadPetition(lowGuid(request.charter));
-        if (p.isNull || p.get.owner != player.data.guid)
+        if (me.context.guilds.of(cast(uint) request.target) !is null)
+            return guildResult(GuildCommand.invite, me.player.data.name, GuildError.alreadyInGuildS);
+        const p = me.env.worldDatabase.loadPetition(lowGuid(request.charter));
+        if (p.isNull || p.get.owner != me.player.data.guid)
             return;
-        other.deliver(signaturesPacket(request.charter, player.guid, p.get.signers));
+        other.deliver(signaturesPacket(request.charter, me.player.guid, p.get.signers));
     }
 
     /// The charter turned in: with its nine signatures, the charter becomes the guild.
@@ -436,31 +449,31 @@ mixin template GuildHandlers()
 
         void turnResult(uint result)
         {
-            deliver(imported!"dmangos.protocol.guild".turnInPetitionResults(result));
+            me.deliver(imported!"dmangos.protocol.guild".turnInPetitionResults(result));
         }
 
-        const p = env.worldDatabase.loadPetition(lowGuid(request.guid));
+        const p = me.env.worldDatabase.loadPetition(lowGuid(request.guid));
         if (p.isNull)
             return;
         if (ownGuild() !is null)
             return turnResult(petitionTurnAlreadyInGuild);
-        if (p.get.owner != player.data.guid)
+        if (p.get.owner != me.player.data.guid)
             return;
         if (p.get.signers.length < petitionSignsNeeded)
             return turnResult(petitionTurnNeedMoreSignatures);
-        if (context.guilds.named(p.get.name) !is null)
+        if (me.context.guilds.named(p.get.name) !is null)
             return guildResult(GuildCommand.create, p.get.name, GuildError.nameExistsS);
-        auto item = trading.itemByGuid(request.guid);
+        auto item = me.trading.itemByGuid(request.guid);
         if (item is null)
             return;
-        player.inventory.destroy(item.bagSlot, item.slot);
-        flushInventory();
+        me.player.inventory.destroy(item.bagSlot, item.slot);
+        me.flushInventory();
         auto g = foundGuild(p.get.name);
         if (g is null)
             return;
         foreach (signer; p.get.signers)
             addGuildMember(g, signer, g.lowestRank);
-        env.worldDatabase.deletePetition(lowGuid(request.guid));
+        me.env.worldDatabase.deletePetition(lowGuid(request.guid));
         turnResult(petitionTurnOk);
     }
 
@@ -483,26 +496,26 @@ mixin template GuildHandlers()
         auto g = ownGuild();
         if (g is null)
             return guildResult(GuildCommand.create, "", GuildError.notInGuild);
-        if (env.worldDatabase.isIgnoring(low, player.data.guid))
+        if (me.env.worldDatabase.isIgnoring(low, me.player.data.guid))
             return;
-        if (!env.settings.allowTwoSideInteractionGuild
-            && env.clientData.teamForRace(race) != env.clientData.teamForRace(player.data.race))
+        if (!me.env.settings.allowTwoSideInteractionGuild
+            && me.env.clientData.teamForRace(race) != me.env.clientData.teamForRace(me.player.data.race))
             return guildResult(GuildCommand.invite, request.name, GuildError.notAllied);
-        if (context.guilds.of(low) !is null)
+        if (me.context.guilds.of(low) !is null)
             return guildResult(GuildCommand.invite, realName, GuildError.alreadyInGuildS);
         if (!g.hasRight(ownRank(), GuildRight.invite))
             return guildResult(GuildCommand.invite, "", GuildError.permissions);
-        const guid = ids.playerGuid(low);
-        const inviter = player.guid, inviterName = player.data.name;
-        if (auto here = players.onlinePlayer(guid))
+        const guid = me.ids.playerGuid(low);
+        const inviter = me.player.guid, inviterName = me.player.data.name;
+        if (auto here = me.players.onlinePlayer(guid))
         {
-            if (here.guildInvited)
+            if (here.guilding.guildInvited)
                 return guildResult(GuildCommand.invite, realName, GuildError.alreadyInvitedS);
-            context.guildWriter.after(() => here.guildInvite(g.id, inviter, inviterName, g.name));
+            me.context.guildWriter.after(() => here.guilding.guildInvite(g.id, inviter, inviterName, g.name));
         }
-        else if (cluster.guildInviteElsewhere !is null)
-            context.guildWriter.after(() => cluster.guildInviteElsewhere(node, guid, g.id, inviter, inviterName, g.name));
-        logGuildEvent(g, GuildEventLogType.invitePlayer, player.data.guid, low);
+        else if (me.cluster.guildInviteElsewhere !is null)
+            me.context.guildWriter.after(() => me.cluster.guildInviteElsewhere(node, guid, g.id, inviter, inviterName, g.name));
+        logGuildEvent(g, GuildEventLogType.invitePlayer, me.player.data.guid, low);
         guildChanged(g); // the other nodes' copies hold the log too
         guildResult(GuildCommand.invite, realName, GuildError.noMoreInGuild); // `ERR_PLAYER_NO_MORE_IN_GUILD`: 0, "invited"
     }
@@ -514,7 +527,7 @@ mixin template GuildHandlers()
             return;
         guildInvited = guild;
         guildInviter = inviter;
-        deliver(imported!"dmangos.protocol.guild".guildInvite(inviterName, guildName));
+        me.deliver(imported!"dmangos.protocol.guild".guildInvite(inviterName, guildName));
     }
 
     /// The invited player accepts: in at the lowest rank; everyone hears of it.
@@ -523,13 +536,13 @@ mixin template GuildHandlers()
     {
         if (!guildInvited || ownGuild() !is null)
             return;
-        auto g = context.guilds.find(guildInvited);
+        auto g = me.context.guilds.find(guildInvited);
         guildInvited = 0;
         if (g is null)
             return;
-        logGuildEvent(g, GuildEventLogType.joinGuild, player.data.guid);
-        addGuildMember(g, player.data.guid, g.lowestRank);
-        guildEvent(g, GuildEvent.joined, [player.data.name], player.guid);
+        logGuildEvent(g, GuildEventLogType.joinGuild, me.player.data.guid);
+        addGuildMember(g, me.player.data.guid, g.lowestRank);
+        guildEvent(g, GuildEvent.joined, [me.player.data.name], me.player.guid);
     }
 
     /// The invited player declines: the inviter hears of it.
@@ -538,18 +551,18 @@ mixin template GuildHandlers()
     {
         if (guildInvited)
         {
-            const declined = imported!"dmangos.protocol.guild".guildDecline(player.data.name);
-            if (auto inviter = players.onlinePlayer(guildInviter))
+            const declined = imported!"dmangos.protocol.guild".guildDecline(me.player.data.name);
+            if (auto inviter = me.players.onlinePlayer(guildInviter))
                 inviter.deliver(declined);
-            else if (auto remote = players.remotePlayer(guildInviter))
-                if (cluster.deliverRemote !is null)
-                    cluster.deliverRemote(remote.node, guildInviter, cast(ushort) declined.opcode, declined.body_);
+            else if (auto remote = me.players.remotePlayer(guildInviter))
+                if (me.cluster.deliverRemote !is null)
+                    me.cluster.deliverRemote(remote.node, guildInviter, cast(ushort) declined.opcode, declined.body_);
         }
         guildInvited = 0;
     }
 
     /// A member gone (the guild's master: the highest rank left takes over).
-    private void removeGuildMember(Guild g, uint member)
+    package(dmangos.world) void removeGuildMember(Guild g, uint member)
     {
         import std.algorithm.iteration : filter;
         import std.array : array;
@@ -566,29 +579,29 @@ mixin template GuildHandlers()
                 const oldName = g.member(member).name;
                 g.leader = best.guid;
                 best.rank = GuildRank.master;
-                env.worldDatabase.saveGuild(g.record);
-                env.worldDatabase.saveGuildMember(g.id, best.guid, best.rank, best.publicNote, best.officerNote);
+                me.env.worldDatabase.saveGuild(g.record);
+                me.env.worldDatabase.saveGuildMember(g.id, best.guid, best.rank, best.publicNote, best.officerNote);
                 guildEvent(g, GuildEvent.leaderChanged, [oldName, best.name]);
             }
         }
         g.members = g.members.filter!(m => m.guid != member).array;
-        context.guilds.memberLeft(member);
-        env.worldDatabase.deleteGuildMember(member);
+        me.context.guilds.memberLeft(member);
+        me.env.worldDatabase.deleteGuildMember(member);
         guildChanged(g);
     }
 
     /// Disbands the guild: everyone out, its rows gone.
-    private void disbandGuild(Guild g)
+    package(dmangos.world) void disbandGuild(Guild g)
     {
         guildEvent(g, GuildEvent.disbanded, null);
         foreach (m; g.members.dup)
         {
-            context.guilds.memberLeft(m.guid);
-            env.worldDatabase.deleteGuildMember(m.guid);
+            me.context.guilds.memberLeft(m.guid);
+            me.env.worldDatabase.deleteGuildMember(m.guid);
         }
-        context.guilds.remove(g.id);
-        env.worldDatabase.deleteGuild(g.id);
-        info!"%s: guild %s '%s' disbanded"(remoteAddress, g.id, g.name);
+        me.context.guilds.remove(g.id);
+        me.env.worldDatabase.deleteGuild(g.id);
+        info!"%s: guild %s '%s' disbanded"(me.remoteAddress, g.id, g.name);
         guildChanged(g);
     }
 
@@ -598,14 +611,14 @@ mixin template GuildHandlers()
         auto g = ownGuild();
         if (g is null)
             return guildResult(GuildCommand.create, "", GuildError.notInGuild);
-        if (g.leader == player.data.guid && g.members.length > 1)
+        if (g.leader == me.player.data.guid && g.members.length > 1)
             return guildResult(GuildCommand.quit, "", GuildError.leaderLeave);
-        if (g.leader == player.data.guid)
+        if (g.leader == me.player.data.guid)
             return disbandGuild(g);
         guildResult(GuildCommand.quit, g.name, GuildError.noMoreInGuild);
-        logGuildEvent(g, GuildEventLogType.leaveGuild, player.data.guid);
-        removeGuildMember(g, player.data.guid);
-        guildEvent(g, GuildEvent.left, [player.data.name], player.guid);
+        logGuildEvent(g, GuildEventLogType.leaveGuild, me.player.data.guid);
+        removeGuildMember(g, me.player.data.guid);
+        guildEvent(g, GuildEvent.left, [me.player.data.name], me.player.guid);
     }
 
     @Handles(Opcode.CMSG_GUILD_REMOVE, WorldState.inWorld)
@@ -624,9 +637,9 @@ mixin template GuildHandlers()
         if (ownRank() >= m.rank)
             return guildResult(GuildCommand.quit, request.name, GuildError.rankTooHighS);
         const removedName = m.name;
-        logGuildEvent(g, GuildEventLogType.uninvitePlayer, player.data.guid, m.guid);
+        logGuildEvent(g, GuildEventLogType.uninvitePlayer, me.player.data.guid, m.guid);
         removeGuildMember(g, m.guid);
-        guildEvent(g, GuildEvent.removed, [removedName, player.data.name]);
+        guildEvent(g, GuildEvent.removed, [removedName, me.player.data.name]);
     }
 
     @Handles(Opcode.CMSG_GUILD_DISBAND, WorldState.inWorld)
@@ -635,7 +648,7 @@ mixin template GuildHandlers()
         auto g = ownGuild();
         if (g is null)
             return guildResult(GuildCommand.create, "", GuildError.notInGuild);
-        if (g.leader != player.data.guid)
+        if (g.leader != me.player.data.guid)
             return guildResult(GuildCommand.invite, "", GuildError.permissions);
         disbandGuild(g);
     }
@@ -654,17 +667,17 @@ mixin template GuildHandlers()
         auto m = g.memberNamed(name);
         if (m is null)
             return guildResult(GuildCommand.invite, name, GuildError.notInGuildS);
-        if (m.guid == player.data.guid)
+        if (m.guid == me.player.data.guid)
             return guildResult(GuildCommand.invite, "", GuildError.nameInvalid);
         if (promote ? ownRank() + 1 >= m.rank : ownRank() >= m.rank)
             return guildResult(GuildCommand.invite, name, GuildError.rankTooHighS);
         if (!promote && m.rank >= g.lowestRank)
             return guildResult(GuildCommand.invite, name, GuildError.rankTooLowS);
         m.rank = promote ? m.rank - 1 : m.rank + 1;
-        env.worldDatabase.saveGuildMember(g.id, m.guid, m.rank, m.publicNote, m.officerNote);
-        logGuildEvent(g, promote ? GuildEventLogType.promotePlayer : GuildEventLogType.demotePlayer, player.data.guid,
+        me.env.worldDatabase.saveGuildMember(g.id, m.guid, m.rank, m.publicNote, m.officerNote);
+        logGuildEvent(g, promote ? GuildEventLogType.promotePlayer : GuildEventLogType.demotePlayer, me.player.data.guid,
             m.guid, m.rank);
-        guildEvent(g, promote ? GuildEvent.promotion : GuildEvent.demotion, [player.data.name, m.name,
+        guildEvent(g, promote ? GuildEvent.promotion : GuildEvent.demotion, [me.player.data.name, m.name,
             g.ranks[m.rank].name]);
         guildChanged(g);
     }
@@ -687,19 +700,19 @@ mixin template GuildHandlers()
         auto g = ownGuild();
         if (g is null)
             return guildResult(GuildCommand.create, "", GuildError.notInGuild);
-        if (g.leader != player.data.guid)
+        if (g.leader != me.player.data.guid)
             return guildResult(GuildCommand.invite, "", GuildError.permissions);
         auto next = g.memberNamed(request.name);
         if (next is null)
             return guildResult(GuildCommand.invite, request.name, GuildError.notInGuildS);
-        auto self = g.member(player.data.guid);
+        auto self = g.member(me.player.data.guid);
         g.leader = next.guid;
         next.rank = GuildRank.master;
         self.rank = GuildRank.officer;
-        env.worldDatabase.saveGuild(g.record);
-        env.worldDatabase.saveGuildMember(g.id, next.guid, next.rank, next.publicNote, next.officerNote);
-        env.worldDatabase.saveGuildMember(g.id, self.guid, self.rank, self.publicNote, self.officerNote);
-        guildEvent(g, GuildEvent.leaderChanged, [player.data.name, next.name]);
+        me.env.worldDatabase.saveGuild(g.record);
+        me.env.worldDatabase.saveGuildMember(g.id, next.guid, next.rank, next.publicNote, next.officerNote);
+        me.env.worldDatabase.saveGuildMember(g.id, self.guid, self.rank, self.publicNote, self.officerNote);
+        guildEvent(g, GuildEvent.leaderChanged, [me.player.data.name, next.name]);
         guildChanged(g);
     }
 
@@ -710,7 +723,7 @@ mixin template GuildHandlers()
         auto g = ownGuild();
         if (g is null)
             return guildResult(GuildCommand.create, "", GuildError.notInGuild);
-        if (g.leader != player.data.guid)
+        if (g.leader != me.player.data.guid)
             return guildResult(GuildCommand.invite, "", GuildError.permissions);
         if (request.id >= g.ranks.length)
             return;
@@ -725,7 +738,7 @@ mixin template GuildHandlers()
         auto g = ownGuild();
         if (g is null)
             return guildResult(GuildCommand.create, "", GuildError.notInGuild);
-        if (g.leader != player.data.guid)
+        if (g.leader != me.player.data.guid)
             return guildResult(GuildCommand.invite, "", GuildError.permissions);
         if (g.ranks.length >= maxRanks)
             return;
@@ -741,7 +754,7 @@ mixin template GuildHandlers()
         auto g = ownGuild();
         if (g is null)
             return guildResult(GuildCommand.create, "", GuildError.notInGuild);
-        if (g.leader != player.data.guid)
+        if (g.leader != me.player.data.guid)
             return guildResult(GuildCommand.invite, "", GuildError.permissions);
         if (g.ranks.length <= minRanks)
             return;
@@ -754,8 +767,8 @@ mixin template GuildHandlers()
 
     private void rankListChanged(Guild g)
     {
-        env.worldDatabase.saveGuildRanks(g.id, g.ranks);
-        deliver(imported!"dmangos.protocol.guild".guildQueryResponse(g.record));
+        me.env.worldDatabase.saveGuildRanks(g.id, g.ranks);
+        me.deliver(imported!"dmangos.protocol.guild".guildQueryResponse(g.record));
         guildBroadcast(g, imported!"dmangos.protocol.guild".guildQueryResponse(g.record));
         guildChanged(g);
     }
@@ -774,7 +787,7 @@ mixin template GuildHandlers()
         if (!g.hasRight(ownRank(), GuildRight.setMotd))
             return guildResult(GuildCommand.invite, "", GuildError.permissions);
         g.motd = motd;
-        env.worldDatabase.saveGuild(g.record);
+        me.env.worldDatabase.saveGuild(g.record);
         guildEvent(g, GuildEvent.motd, [motd]);
         guildChanged(g);
     }
@@ -788,7 +801,7 @@ mixin template GuildHandlers()
         if (!g.hasRight(ownRank(), GuildRight.modifyInfo))
             return guildResult(GuildCommand.create, "", GuildError.permissions);
         g.info = request.text;
-        env.worldDatabase.saveGuild(g.record);
+        me.env.worldDatabase.saveGuild(g.record);
         guildChanged(g);
     }
 
@@ -807,8 +820,8 @@ mixin template GuildHandlers()
             m.officerNote = note;
         else
             m.publicNote = note;
-        env.worldDatabase.saveGuildMember(g.id, m.guid, m.rank, m.publicNote, m.officerNote);
-        deliver(rosterOf(g));
+        me.env.worldDatabase.saveGuildMember(g.id, m.guid, m.rank, m.publicNote, m.officerNote);
+        me.deliver(rosterOf(g));
         guildChanged(g);
     }
 
@@ -830,9 +843,9 @@ mixin template GuildHandlers()
     {
         import dmangos.world.creatures.npchandlers : NpcFlag;
 
-        if (interactableNpc(request.guid, NpcFlag.tabardDesigner) is null)
+        if (me.interactableNpc(request.guid, NpcFlag.tabardDesigner) is null)
             return;
-        deliver(imported!"dmangos.protocol.guild".tabardVendorActivate(request.guid));
+        me.deliver(imported!"dmangos.protocol.guild".tabardVendorActivate(request.guid));
     }
 
     /// A new guild emblem: the guild master's, at a tabard designer, for 10 gold.
@@ -844,26 +857,26 @@ mixin template GuildHandlers()
         enum uint success = 0, noGuild = 2, notMaster = 3, notEnoughMoney = 4, invalidVendor = 5;
         void emblemResult(uint result)
         {
-            deliver(imported!"dmangos.protocol.guild".saveGuildEmblem(result));
+            me.deliver(imported!"dmangos.protocol.guild".saveGuildEmblem(result));
         }
 
         const vendor = request.vendor;
         const uint[5] emblem = request.emblem;
-        if (interactableNpc(vendor, NpcFlag.tabardDesigner) is null)
+        if (me.interactableNpc(vendor, NpcFlag.tabardDesigner) is null)
             return emblemResult(invalidVendor);
         auto g = ownGuild();
         if (g is null)
             return emblemResult(noGuild);
-        if (g.leader != player.data.guid)
+        if (g.leader != me.player.data.guid)
             return emblemResult(notMaster);
-        if (!player.canAfford(Copper(tabardCost)))
+        if (!me.player.canAfford(Copper(tabardCost)))
             return emblemResult(notEnoughMoney);
-        player.pay(Copper(tabardCost));
-        flushInventory(true);
+        me.player.pay(Copper(tabardCost));
+        me.flushInventory(true);
         g.emblem = emblem;
-        env.worldDatabase.saveGuild(g.record);
+        me.env.worldDatabase.saveGuild(g.record);
         emblemResult(success);
-        deliver(imported!"dmangos.protocol.guild".guildQueryResponse(g.record));
+        me.deliver(imported!"dmangos.protocol.guild".guildQueryResponse(g.record));
         guildChanged(g);
     }
 
@@ -872,7 +885,7 @@ mixin template GuildHandlers()
     // -----------------------------------------------------------------------
 
     /// `CHAT_MSG_GUILD` and `CHAT_MSG_OFFICER`: from a rank that may speak, to those that may listen.
-    package void guildChat(bool officer, uint language, string text)
+    package(dmangos.world) void guildChat(bool officer, uint language, string text)
     {
         import dmangos.protocol.chat : chatPacket;
 
@@ -882,33 +895,33 @@ mixin template GuildHandlers()
         if (!g.hasRight(ownRank(), officer ? GuildRight.officerChatSpeak : GuildRight.chatSpeak))
             return;
         guildBroadcast(g, chatPacket(officer ? ChatType.CHAT_MSG_OFFICER : ChatType.CHAT_MSG_GUILD, cast(Language) language,
-            player.guid, text, player.chatTag), officer ? GuildRight.officerChatListen : GuildRight.chatListen);
+            me.player.guid, text, me.player.chatTag), officer ? GuildRight.officerChatListen : GuildRight.chatListen);
     }
 
     /// At login: the guild's message of the day, and its members hear the player signed on.
-    package void guildLogin()
+    package(dmangos.world) void guildLogin()
     {
         auto g = ownGuild();
         refreshGuildFields();
         if (g is null)
             return;
-        deliver(imported!"dmangos.protocol.guild".guildEvent(GuildEvent.motd, [g.motd]));
-        guildEvent(g, GuildEvent.signedOn, [player.data.name], player.guid);
+        me.deliver(imported!"dmangos.protocol.guild".guildEvent(GuildEvent.motd, [g.motd]));
+        guildEvent(g, GuildEvent.signedOn, [me.player.data.name], me.player.guid);
     }
 
     /// At logout: its members hear it signed off; its level and zone kept for the roster.
-    package void guildLogout()
+    package(dmangos.world) void guildLogout()
     {
         auto g = ownGuild();
         if (g is null)
             return;
-        if (auto m = g.member(player.data.guid))
+        if (auto m = g.member(me.player.data.guid))
         {
-            m.level = cast(ubyte) player.data.level;
-            m.zone = player.data.zone;
-            m.logoutTime = env.unixTime;
+            m.level = cast(ubyte) me.player.data.level;
+            m.zone = me.player.data.zone;
+            m.logoutTime = me.env.unixTime;
         }
-        guildEvent(g, GuildEvent.signedOff, [player.data.name], player.guid);
+        guildEvent(g, GuildEvent.signedOff, [me.player.data.name], me.player.guid);
     }
 }
 
