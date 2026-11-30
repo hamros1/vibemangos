@@ -4,7 +4,7 @@
  * made on first use. The world context makes it and answers its `ScriptWorld` lookups from it
  * (docs/ARCHITECTURE.md, "Dependencies").
  */
-module dmangos.world.scriptlookup;
+module dmangos.world.data.scriptlookup;
 
 import dmangos.script.registry : ScriptHandle, ScriptKind, ScriptRuntime;
 import dmangos.world.worldenvironment : WorldEnvironment;

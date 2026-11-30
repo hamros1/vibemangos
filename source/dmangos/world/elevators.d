@@ -5,7 +5,7 @@ import std.algorithm.comparison : max;
 import std.algorithm.searching : canFind;
 import std.math : abs, isFinite;
 import dmangos.vmap.math : AABox, Matrix3, Vector3;
-import dmangos.world.clientdata : TransportAnimationEntry;
+import dmangos.world.data.clientdata : TransportAnimationEntry;
 import dmangos.world.grid : cellSize;
 import dmangos.world.movement : Position;
 
@@ -179,7 +179,7 @@ unittest
     import std.algorithm.searching : canFind;
     import dmangos.bytes : ByteWriter, floatBits;
     import dmangos.dbc : buildDbc;
-    import dmangos.world.clientdata : transportAnimationFormat;
+    import dmangos.world.data.clientdata : transportAnimationFormat;
     import dmangos.world.gameobject : GameObjectSpawn, GameObjectTemplate, GameObjectType;
     import dmangos.world.grid : cellKeyAt;
     import dmangos.world.movement : MovementFlags, MovementInfo, Position;

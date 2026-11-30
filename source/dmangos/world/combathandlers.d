@@ -906,7 +906,7 @@ unittest
     import core.time : MonoTime, msecs;
     import dmangos.bytes : ByteReader;
     import dmangos.dbc : buildDbc;
-    import dmangos.world.clientdata : factionTemplateFormat;
+    import dmangos.world.data.clientdata : factionTemplateFormat;
     import dmangos.world.combat : HitInfo;
     import dmangos.world.creature : CreatureSpawn, VirtualItem;
     import dmangos.world.movement : Position;
@@ -988,7 +988,7 @@ unittest
     import dmangos.world.aurahandlers : ProcFlag;
     import dmangos.world.auras : AuraType, makeAura;
     import dmangos.world.classspells : SpellFamily;
-    import dmangos.world.clientdata : factionTemplateFormat, spellCastTimesFormat, spellRadiusFormat, spellRangeFormat;
+    import dmangos.world.data.clientdata : factionTemplateFormat, spellCastTimesFormat, spellRadiusFormat, spellRangeFormat;
     import dmangos.world.combat : armorReducedDamage, MeleeHitOutcome;
     import dmangos.world.creature : CreatureSpawn, CreatureTemplate;
     import dmangos.world.defines : equipmentSlotOffhand, inventorySlotBag0, InventoryType, UnitFlags;
@@ -1007,7 +1007,7 @@ unittest
     import dmangos.world.testclient;
     import dmangos.world.testdata;
     import dmangos.world.updatefields;
-    import dmangos.world.worlddata : ItemTemplate;
+    import dmangos.world.data.worlddata : ItemTemplate;
 
     auto db = newDatabase();
     auto source = newCreationContext(db), owner = newCreationContext(db);

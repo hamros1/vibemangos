@@ -11,7 +11,7 @@ module dmangos.world.gm.access;
 import dmangos.world.character : Character;
 
 public import dmangos.auth.staffroles : GmAccess;
-import dmangos.world.database : WorldDatabase;
+import dmangos.world.data.database : WorldDatabase;
 
 /// The account's staff access; none if the database cannot be read.
 GmAccess readGmAccess(WorldDatabase database, uint accountId)

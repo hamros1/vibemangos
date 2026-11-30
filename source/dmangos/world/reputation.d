@@ -9,7 +9,7 @@
  */
 module dmangos.world.reputation;
 
-import dmangos.world.clientdata : ClientData, FactionEntry;
+import dmangos.world.data.clientdata : ClientData, FactionEntry;
 import dmangos.world.relations : ReputationRank, reputationToRank;
 
 /// A faction's flags in the reputation list.
@@ -297,7 +297,7 @@ final class Reputation
 unittest
 {
     import dmangos.dbc : buildDbc;
-    import dmangos.world.clientdata : factionFormat;
+    import dmangos.world.data.clientdata : factionFormat;
 
     // Stormwind (list 0, starts friendly: 3000 above neutral) and a faction starting hostile at war (list 1).
     // Faction: id, list id, 4 race masks, 4 class masks, 4 base values, 4 flags, team, 8 names, 10 skipped.

@@ -14,17 +14,17 @@ version (unittest):
 import core.time : MonoTime, msecs, seconds;
 import std.algorithm.searching : canFind;
 import dmangos.auth.accounts : AccountLevel;
-import dmangos.world.clientdata : ClientData;
+import dmangos.world.data.clientdata : ClientData;
 import dmangos.world.config : WorldConfig;
 import dmangos.world.context : WorldContext;
-import dmangos.world.database : MemoryWorldDatabase;
+import dmangos.world.data.database : MemoryWorldDatabase;
 import dmangos.world.movement : Position;
 import dmangos.world.opcodes : Opcode;
 import dmangos.world.player : CharacterData, Player;
 import dmangos.world.spellcast : SpellCastResult, SpellTargets, TargetFlags;
 import dmangos.world.testclient;
 import dmangos.world.testdata : raceHuman, raceOrc;
-import dmangos.world.worlddata : WorldData;
+import dmangos.world.data.worlddata : WorldData;
 
 private __gshared ClientData realClient;
 private __gshared WorldData realWorldData;
@@ -1908,7 +1908,7 @@ unittest
 /// A move to another node whose own saves do not settle leaves the hunter where it was, its pet out again.
 unittest
 {
-    import dmangos.world.database : PetRecord;
+    import dmangos.world.data.database : PetRecord;
     import dmangos.world.pet : PetType;
     import dmangos.world.testclient : TestPlayerRelay;
     import dmangos.world.testdata : classHunter;
@@ -1951,7 +1951,7 @@ unittest
 {
     import dmangos.bytes : ByteWriter;
     import std.format : format;
-    import dmangos.world.database : PetRecord;
+    import dmangos.world.data.database : PetRecord;
     import dmangos.world.pet : PetType;
     import dmangos.world.pethandlers : spellEyesOfTheBeast;
     import dmangos.world.spellcast : castTime;

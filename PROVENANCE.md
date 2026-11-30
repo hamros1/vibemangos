@@ -823,7 +823,7 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
 
 * Projects: CMaNGOS (the spells' fields as the world database has them)
 
-## world/clientdata.d
+## world/data/clientdata.d
 
 * Projects: CMaNGOS, mangosd
 * Files: `DBCStores.cpp`, `DBCStructure.h`, `DBCfmt.h`, `SpellMgr.cpp`
@@ -874,7 +874,7 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
 * Files: `Chat.cpp`
 * Functions: `CommandTableStorage::Init`
 
-## world/conditions.d
+## world/data/conditions.d
 
 * Projects: CMaNGOS
 * Files: `Conditions.cpp`
@@ -953,7 +953,7 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
 
 * Projects: CMaNGOS
 
-## world/database.d
+## world/data/database.d
 
 * Projects: ArcEmu, CMaNGOS
 * Files: `CharacterHandler.cpp`, `WorldSocket.cpp`
@@ -1743,7 +1743,7 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
 
 * Functions: `WorldSession::HandleMessagechatOpcode`
 
-## world/worlddata.d
+## world/data/worlddata.d
 
 * Projects: CMaNGOS, mangosd
 * Also: `ObjectMgr::LoadGameObjects` (`gameobject_spawn_entry`: a spawn without an entry takes one of its entries)

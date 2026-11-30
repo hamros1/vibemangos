@@ -3,7 +3,7 @@ module dmangos.world.spellselection;
 
 import std.algorithm.comparison : max;
 import std.algorithm.searching : canFind;
-import dmangos.world.clientdata : ClientData;
+import dmangos.world.data.clientdata : ClientData;
 import dmangos.world.map : Map;
 import dmangos.world.gameobject : GameObjectAction;
 import dmangos.world.map : Map, MapObject;
@@ -13,7 +13,7 @@ import dmangos.world.spelldamage : namedCreatureShape;
 import dmangos.world.spellids : ImplicitTarget, SpellEffect;
 import dmangos.world.spells : SpellInfo;
 import dmangos.world.unit : UnitRef;
-import dmangos.world.worlddata : SpellScriptObject, SpellTarget, WorldData;
+import dmangos.world.data.worlddata : SpellScriptObject, SpellTarget, WorldData;
 
 /// Intimidating Shout's selected enemy cowers; only the surrounding enemies flee.
 package ulong excludedAreaTarget(uint spell, size_t effect, ulong primary) pure nothrow @nogc @safe
@@ -385,7 +385,7 @@ unittest
     import dmangos.cluster.protocol : GameObjectSpell, decode;
     import dmangos.dbc : buildDbc;
     import dmangos.serialization : serialize;
-    import dmangos.world.clientdata : spellRadiusFormat;
+    import dmangos.world.data.clientdata : spellRadiusFormat;
     import dmangos.world.creature : CreatureSpawn;
     import dmangos.world.gameobject : GameObject, GameObjectSpawn, GameObjectTemplate, GameObjectType,
         goFlagLocked, goStateActiveAlternative, goStateReady;
@@ -606,7 +606,7 @@ unittest
     import dmangos.cluster.protocol : AreaDamage, decode;
     import dmangos.dbc : buildDbc;
     import dmangos.serialization : serialize;
-    import dmangos.world.clientdata : spellDurationFormat, spellRadiusFormat, spellRangeFormat;
+    import dmangos.world.data.clientdata : spellDurationFormat, spellRadiusFormat, spellRangeFormat;
     import dmangos.world.context : WorldContext;
     import dmangos.world.creature : Creature, CreatureSpawn;
     import dmangos.world.eventai : castTriggered;
@@ -908,7 +908,7 @@ unittest
     import dmangos.cluster.protocol : AreaDamage;
     import dmangos.dbc : buildDbc;
     import dmangos.world.auras : makeAura;
-    import dmangos.world.clientdata : spellDurationFormat;
+    import dmangos.world.data.clientdata : spellDurationFormat;
     import dmangos.world.creature : Creature, CreatureSpawn;
     import dmangos.world.grid : cellCoordinate, cellKeyAt;
     import dmangos.world.player : Player;
@@ -1113,7 +1113,7 @@ unittest
     import dmangos.bytes : floatBits;
     import dmangos.cluster.protocol : AreaDamage;
     import dmangos.dbc : buildDbc;
-    import dmangos.world.clientdata : factionTemplateFormat, spellDurationFormat, spellRadiusFormat;
+    import dmangos.world.data.clientdata : factionTemplateFormat, spellDurationFormat, spellRadiusFormat;
     import dmangos.world.context : WorldContext;
     import dmangos.world.creature : Creature, CreatureSpawn;
     import dmangos.world.eventai : castTriggered;
@@ -1240,7 +1240,7 @@ unittest
     import dmangos.bytes : ByteWriter;
     import dmangos.cluster.protocol : AreaDamage;
     import dmangos.dbc : buildDbc;
-    import dmangos.world.clientdata : spellDurationFormat;
+    import dmangos.world.data.clientdata : spellDurationFormat;
     import dmangos.world.creature : CreatureSpawn;
     import dmangos.world.dbscripts : DbScriptStep, DbScriptType, ScriptCommand, ScriptFlag;
     import dmangos.world.eventai : castTriggered;

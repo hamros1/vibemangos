@@ -21,7 +21,7 @@ mixin template ItemHandlers()
 {
     import dmangos.protocol.item : ClientWrapItem;
     import dmangos.world.money : Copper;
-    import dmangos.world.database : LootAwardKey;
+    import dmangos.world.data.database : LootAwardKey;
     import std.algorithm.searching : countUntil;
     import dmangos.log;
     import dmangos.world.creature : Creature, Npc;
@@ -97,10 +97,10 @@ private:
      * the items gone.
      */
     package void flushInventory(bool moneyChanged = false,
-        const imported!"dmangos.world.database".InstanceChestRecord chest = imported!"dmangos.world.database".InstanceChestRecord.init,
+        const imported!"dmangos.world.data.database".InstanceChestRecord chest = imported!"dmangos.world.data.database".InstanceChestRecord.init,
         const LootAwardKey award = LootAwardKey.init, bool alreadySaved = false,
-        const imported!"dmangos.world.database".InstanceCorpseRecord corpse = imported!"dmangos.world.database".InstanceCorpseRecord.init,
-        const imported!"dmangos.world.database".PickpocketRecord pocket = imported!"dmangos.world.database".PickpocketRecord.init)
+        const imported!"dmangos.world.data.database".InstanceCorpseRecord corpse = imported!"dmangos.world.data.database".InstanceCorpseRecord.init,
+        const imported!"dmangos.world.data.database".PickpocketRecord pocket = imported!"dmangos.world.data.database".PickpocketRecord.init)
     {
         if (inventory.equipmentChanged)
         {
@@ -145,7 +145,7 @@ private:
     void mailItemsAway()
     {
         import dmangos.log : info;
-        import dmangos.world.database : MailRecord;
+        import dmangos.world.data.database : MailRecord;
 
         enum uint stringNotEquipped = 706;
         enum ubyte stationeryGm = 61;
@@ -934,7 +934,7 @@ unittest
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
-    import dmangos.world.worlddata : ItemTemplate;
+    import dmangos.world.data.worlddata : ItemTemplate;
 
     ItemTemplate paper = cast() context.data.items[itemJerky];
     paper.entry = 5042;

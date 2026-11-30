@@ -5,9 +5,9 @@ module dmangos.world.characters;
 
 import std.typecons : Nullable, nullable;
 
-import dmangos.world.database : CharacterRecord;
+import dmangos.world.data.database : CharacterRecord;
 import dmangos.world.packets : CharacterEntry, characterListEquipmentSlots, EquipmentDisplay;
-import dmangos.world.worlddata : ItemTemplate, PlayerInfo, WorldData;
+import dmangos.world.data.worlddata : ItemTemplate, PlayerInfo, WorldData;
 
 /// `characters.playerFlags` bits that the character screen shows (`PlayerFlags`).
 enum PlayerFlags : uint

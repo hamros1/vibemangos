@@ -44,7 +44,7 @@ struct GuildWriter
 {
     import core.time : MonoTime;
     import dmangos.world.context : WorldContext;
-    import dmangos.world.database : WorldDatabase;
+    import dmangos.world.data.database : WorldDatabase;
     import dmangos.world.guild : Guilds;
 
     private bool active_, changed_;
@@ -177,7 +177,7 @@ unittest
 {
     import dmangos.bytes : ByteWriter;
     import dmangos.world.config : WorldConfig;
-    import dmangos.world.database : GuildRecord;
+    import dmangos.world.data.database : GuildRecord;
     import dmangos.world.guild : Guild;
     import dmangos.world.movement : Position;
     import dmangos.world.testclient : loggedIn, newCreationContext, newDatabase;

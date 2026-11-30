@@ -80,7 +80,7 @@ unittest
     import dmangos.world.creature : CreatureSpawn;
     import dmangos.world.grid : cellKeyAt;
     import dmangos.world.objects : HighGuid, makeGuid;
-    import dmangos.world.worlddata : PoolMember;
+    import dmangos.world.data.worlddata : PoolMember;
 
     if (!haveRealData())
         return;

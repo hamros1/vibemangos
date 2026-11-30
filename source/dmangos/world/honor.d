@@ -279,7 +279,7 @@ unittest
 /// A gain of honor in memory (a `character_honor_cp` row), with whether it is in the database yet.
 struct HonorPoint
 {
-    import dmangos.world.database : HonorPointRecord;
+    import dmangos.world.data.database : HonorPointRecord;
 
     HonorPointRecord record;
     bool saved;
@@ -373,7 +373,7 @@ HonorTally tallyHonor(const(HonorPoint)[] points, uint today, uint weekBegin, ui
 mixin template HonorHandlers()
 {
     import dmangos.bytes : ByteReader, ByteWriter;
-    import dmangos.world.database : HonorColumns, HonorPointRecord;
+    import dmangos.world.data.database : HonorColumns, HonorPointRecord;
     import dmangos.world.experience : isGray;
     import dmangos.world.honor;
     import dmangos.world.pvp : spellHonorlessTarget;

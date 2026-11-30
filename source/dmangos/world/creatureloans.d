@@ -13,7 +13,7 @@ import dmangos.world.unit : UnitRef;
 import dmangos.cluster.protocol : AreaDamage, CreatureLoan, CreatureSwing, GameObjectSpell, GmRemote, GroupCommand, GroupLootRoll,
     KillShare, LootCoinShare, PartyHeal, PeriodicResult, QuestLootCheck, ScriptSignal, SwingRetaliation;
 import dmangos.world.map : Map, MapObject;
-import dmangos.world.worlddata : PoolMember;
+import dmangos.world.data.worlddata : PoolMember;
 import dmangos.world.context : WorldContext;
 
 /// See the module documentation.

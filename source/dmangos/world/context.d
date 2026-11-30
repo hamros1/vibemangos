@@ -39,7 +39,7 @@ import dmangos.world.creature : Creature, CreatureParts, CreatureSpawn, Creature
 import dmangos.world.gameobject : GameObject, GameObjectSpawn, GameObjectTemplate, GameObjectType, GoLootState;
 import dmangos.world.gameobjectpools : GameObjectPools;
 import dmangos.world.auctionhouse;
-import dmangos.world.database : MailRecord;
+import dmangos.world.data.database : MailRecord;
 import dmangos.world.movement : Position;
 import dmangos.world.migration : Migrant, MigrantKind, encodeBundle;
 import dmangos.world.replication : Replica, Replicator;
@@ -70,9 +70,9 @@ import dmangos.world.instancescripting : InstanceScript;
 import dmangos.world.guild : Guilds, Guild, GuildRight;
 import dmangos.world.characterdb : DeleteOptions, GuidCounters;
 import dmangos.world.transports : ShipObject, mapAt, transportClock;
-import dmangos.world.clientdata : ClientData;
+import dmangos.world.data.clientdata : ClientData;
 import dmangos.world.config : WorldConfig;
-import dmangos.world.database : DungeonFightCheckpoint, InstanceChestRecord, InstanceCorpseRecord, PickpocketRecord,
+import dmangos.world.data.database : DungeonFightCheckpoint, InstanceChestRecord, InstanceCorpseRecord, PickpocketRecord,
     QuestActorCheckpoint, WorldDatabase;
 import dmangos.world.creaturepools : CreaturePools;
 import dmangos.vmap.gameobjectmodels : GameObjectModels;
@@ -91,7 +91,7 @@ import dmangos.world.character : Character, PlayerDirectory;
 import dmangos.world.player : Player;
 import dmangos.world.playercreate : CreationSettings;
 import dmangos.world.spellids : ImplicitTarget, SpellEffect, noEffect;
-import dmangos.world.worlddata : EventCreature, EventMail, PoolMember, Ship, SpawnGroupCondition, SpellListEntry, WorldData;
+import dmangos.world.data.worlddata : EventCreature, EventMail, PoolMember, Ship, SpawnGroupCondition, SpellListEntry, WorldData;
 
 /// A cluster member has no ids of a kind left (`WorldContext.nextItemGuid`): the coordinator's next block has not come.
 class IdsExhausted : Exception
@@ -342,7 +342,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
     /// The realm's weather as this node knows it (`dmangos.world.weatherservice.ZoneWeather`).
     ZoneWeather weather;
 
-    import dmangos.world.worldcatalog : CatalogFollower;
+    import dmangos.world.data.worldcatalog : CatalogFollower;
 
     /// The world catalogs (vendors, trainers, quests, ...) as staff edits on any node change them.
     CatalogFollower catalogs;
@@ -471,7 +471,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
     /// A player arrives from another node: in the lists of who is online, and on its map.
     void enterWorldMigrated(Character who, const(ulong)[] known)
     {
-        import dmangos.world.worlddata : toLowerName;
+        import dmangos.world.data.worlddata : toLowerName;
 
         online[who.character.guid] = who;
         onlineByName[toLowerName(who.character.data.name)] = who;
@@ -483,7 +483,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
     /// A player's simulation leaves for node `next`: off the map and the lists, without a word.
     void leaveWorldForMigration(Character who, ushort next)
     {
-        import dmangos.world.worlddata : toLowerName;
+        import dmangos.world.data.worlddata : toLowerName;
 
         mapOf(who).removeForMigration(who, next);
         lastHeard[who.character.guid] = Heard(next, MonoTime.currTime, who.character.data.level);
@@ -711,7 +711,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
     /// A player another node simulates, by name (any case); null if none.
     const(RemotePlayer)* remotePlayer(string name)
     {
-        import dmangos.world.worlddata : toLowerName;
+        import dmangos.world.data.worlddata : toLowerName;
 
         const wanted = toLowerName(name);
         foreach (node, players; remoteByNode)
@@ -822,7 +822,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
         guilds = new Guilds;
         guilds.load(database.loadGuilds());
         scripts_ = ScriptRuntime.of!scriptModules();
-        scriptLookup = new imported!"dmangos.world.scriptlookup".ScriptLookup(this, scripts_);
+        scriptLookup = new imported!"dmangos.world.data.scriptlookup".ScriptLookup(this, scripts_);
         spawns = new imported!"dmangos.world.spawnindex".SpawnIndex(this);
         reportScripts();
         signalSequence = ulong(startUnixTime) << 20; // above what an earlier run of this node sent
@@ -836,7 +836,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
                 battlegroup is null || battlegroup.host is this, this));
         battlegrounds = new Battlegrounds(this);
         traps = new imported!"dmangos.world.traps".Traps(this, battlegrounds, objectScripts_);
-        conditions = new imported!"dmangos.world.worldconditions".WorldConditions(this, battlegrounds, dungeons, calendar,
+        conditions = new imported!"dmangos.world.data.worldconditions".WorldConditions(this, battlegrounds, dungeons, calendar,
             warEffortHere, invasionHere, &instanceScript);
         if (config.cluster.enabled && !config.cluster.gateway)
             conditions.readOutdoorWorldStates();
@@ -1017,7 +1017,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
     package void templateLetter(uint mailTemplate, uint sender, uint guid)
     {
         import std.random : rndGen;
-        import dmangos.world.database : MailRecord;
+        import dmangos.world.data.database : MailRecord;
         import dmangos.world.inventory : Item;
         import dmangos.world.loot : Loot;
         import dmangos.world.objects : HighGuid, makeGuid;
@@ -1055,11 +1055,11 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
 
 
     // -----------------------------------------------------------------------
-    // The conditions' world side (`dmangos.world.worldconditions`)
+    // The conditions' world side (`dmangos.world.data.worldconditions`)
     // -----------------------------------------------------------------------
 
-    /// The world's side of the conditions (`dmangos.world.worldconditions`).
-    imported!"dmangos.world.worldconditions".WorldConditions conditions;
+    /// The world's side of the conditions (`dmangos.world.data.worldconditions`).
+    imported!"dmangos.world.data.worldconditions".WorldConditions conditions;
 
     package bool mapConditionMet(Map where, uint id) { return conditions.mapConditionMet(where, id); } ///
     int conditionMapWorldState(Map where, uint id) { return conditions.mapWorldState(where, id); } ///
@@ -2061,7 +2061,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
      * takes the named creature's model). It is marked with the event, to be made again when it ends.
      */
     /// The `creature_spawn_data_template` row spawn `guid` is bound to, if any.
-    const(imported!"dmangos.world.worlddata".SpawnDataTemplate)* spawnDataFor(uint guid) const
+    const(imported!"dmangos.world.data.worlddata".SpawnDataTemplate)* spawnDataFor(uint guid) const
     {
         if (const id = guid in data.spawnDataOf)
             return *id in data.spawnDataTemplates;
@@ -2073,7 +2073,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
      * faction, NPC and unit flags, health and mana of its own; running, hovering or floating as it comes (its
      * relay starts as its cell loads: `Map.loadCell`).
      */
-    private void applySpawnData(Creature creature, const ref imported!"dmangos.world.worlddata".SpawnDataTemplate d)
+    private void applySpawnData(Creature creature, const ref imported!"dmangos.world.data.worlddata".SpawnDataTemplate d)
     {
         import dmangos.world.movement : MovementFlags;
         import dmangos.world.updatefields : UNIT_FIELD_FACTIONTEMPLATE, UNIT_FIELD_FLAGS, UNIT_FIELD_HEALTH,
@@ -2281,7 +2281,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
     void enterWorld(Character who, bool shipsShown = false)
     in (who.character.guid !in online, "a character is in the world once")
     {
-        import dmangos.world.worlddata : toLowerName;
+        import dmangos.world.data.worlddata : toLowerName;
 
         online[who.character.guid] = who;
         onlineByName[toLowerName(who.character.data.name)] = who;
@@ -2293,7 +2293,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
     /// A player in the world was renamed (`.character rename`): it is found by its new name.
     void renamed(Character who, string oldName)
     {
-        import dmangos.world.worlddata : toLowerName;
+        import dmangos.world.data.worlddata : toLowerName;
 
         onlineByName.remove(toLowerName(oldName));
         onlineByName[toLowerName(who.character.data.name)] = who;
@@ -2302,7 +2302,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
     /// Takes a player out of the world.
     void leaveWorld(Character who, Map from = null)
     {
-        import dmangos.world.worlddata : toLowerName;
+        import dmangos.world.data.worlddata : toLowerName;
 
         if (who.character.guid !in online)
             return;
@@ -2325,7 +2325,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
     /// The player in the world with this name (any case), or null.
     Character onlinePlayer(string name)
     {
-        import dmangos.world.worlddata : toLowerName;
+        import dmangos.world.data.worlddata : toLowerName;
 
         return onlineByName.get(toLowerName(name), null);
     }
@@ -2573,8 +2573,8 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
         return scripts;
     }
 
-    /// The scripts of spells, area triggers, scripted events and items (`dmangos.world.scriptlookup`).
-    imported!"dmangos.world.scriptlookup".ScriptLookup scriptLookup;
+    /// The scripts of spells, area triggers, scripted events and items (`dmangos.world.data.scriptlookup`).
+    imported!"dmangos.world.data.scriptlookup".ScriptLookup scriptLookup;
 
     ScriptHandle spellScript(uint id) { return scriptLookup.spellScript(id); } /// See `ScriptLookup`.
     ScriptHandle areaTriggerScript(uint id) { return scriptLookup.areaTriggerScript(id); } /// ditto
@@ -3697,7 +3697,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
 /// A scripted world-state gate can spawn and remove an eligible creature in a cell that is already loaded.
 unittest
 {
-    import dmangos.world.conditions : Condition, Conditions, ConditionType;
+    import dmangos.world.data.conditions : Condition, Conditions, ConditionType;
     import dmangos.world.testclient : newCreationContext, newDatabase;
 
     auto context = newCreationContext(newDatabase());
@@ -3958,7 +3958,7 @@ unittest
     import dmangos.world.gameevents : GameEvent, ScheduleType;
     import dmangos.world.movement : Position;
     import dmangos.world.testclient;
-    import dmangos.world.worlddata : EventMail;
+    import dmangos.world.data.worlddata : EventMail;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -4377,7 +4377,7 @@ unittest
 {
     import dmangos.cluster.regions : CellRect;
     import dmangos.dbc : buildDbc;
-    import dmangos.world.clientdata : lockFormat;
+    import dmangos.world.data.clientdata : lockFormat;
     import dmangos.world.gameobject : GameObjectTemplate, GoLootState;
     import dmangos.world.grid : cellCoordinate;
     import dmangos.world.loot : lootRow;
@@ -4685,7 +4685,7 @@ unittest
     import dmangos.world.testclient : newDatabase;
     import dmangos.world.testdata : creatureInnkeeper, testClientData, testWorldData;
     import dmangos.world.updatefields : UNIT_FIELD_HEALTH;
-    import dmangos.world.worlddata : PoolChooser;
+    import dmangos.world.data.worlddata : PoolChooser;
 
     enum uint realm = 37, pool = 1031;
     enum kind = PoolMember.Kind.creature;
@@ -4893,7 +4893,7 @@ unittest
     import dmangos.world.gameobject : GameObjectTemplate;
     import dmangos.world.grid : cellCoordinate;
     import dmangos.world.testclient;
-    import dmangos.world.worlddata : PoolChooser;
+    import dmangos.world.data.worlddata : PoolChooser;
     import std.algorithm.searching : all;
 
     enum uint pool = 100, entry = 8010, realm = 9;
@@ -4988,7 +4988,7 @@ unittest
 {
     import dmangos.cluster.regions : CellRect;
     import dmangos.mysql : DatabaseException;
-    import dmangos.world.database : WorldDatabase;
+    import dmangos.world.data.database : WorldDatabase;
     import dmangos.world.gameobject : GameObjectTemplate;
     import dmangos.world.grid : cellCoordinate;
     import dmangos.world.testclient;
@@ -5341,10 +5341,10 @@ unittest
 // the next pass reads the selection again instead of leaving the node away until its cell next loads.
 unittest
 {
-    import dmangos.world.database : GameObjectPoolState, WorldDatabase;
+    import dmangos.world.data.database : GameObjectPoolState, WorldDatabase;
     import dmangos.world.gameobject : GameObjectTemplate;
     import dmangos.world.testclient;
-    import dmangos.world.worlddata : PoolChooser;
+    import dmangos.world.data.worlddata : PoolChooser;
     import std.typecons : AutoImplement;
 
     static abstract class AnswerLost : WorldDatabase

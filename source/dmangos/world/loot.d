@@ -25,9 +25,9 @@ import std.random : Random, uniform, uniform01;
 import dmangos.bytes : ByteReader, ByteWriter, PacketException;
 import dmangos.cluster.protocol : GroupLootRoll, QuestLootCheck;
 import dmangos.serialization : LengthPrefix;
-import dmangos.world.database : LootAwardKey, LootAwardResult;
+import dmangos.world.data.database : LootAwardKey, LootAwardResult;
 import dmangos.world.opcodes : Opcode;
-import dmangos.world.worlddata : ItemTemplate;
+import dmangos.world.data.worlddata : ItemTemplate;
 
 package LootAwardKey lootAwardKey(const ref GroupLootRoll award)
 {

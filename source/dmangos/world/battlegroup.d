@@ -124,7 +124,7 @@ unittest
     import dmangos.dbc : buildDbc;
     import dmangos.world.bgqueue : BattlegroundType, BattlegroundQueueHost, BattlegroundJoin;
     import dmangos.world.battleground : winnerAlliance;
-    import dmangos.world.clientdata : emotesFormat, emotesTextDataFormat, emotesTextFormat;
+    import dmangos.world.data.clientdata : emotesFormat, emotesTextDataFormat, emotesTextFormat;
     import dmangos.world.group : GroupUpdate, MemberStatus;
     import dmangos.world.opcodes : ChatType, Language;
     import dmangos.world.packets : ClientTextEmote;

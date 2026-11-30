@@ -14,7 +14,7 @@ version (unittest)
     import std.algorithm.searching : canFind;
     import dmangos.bytes : ByteReader, ByteWriter;
     import dmangos.dbc : buildDbc;
-    import dmangos.world.clientdata : factionTemplateFormat;
+    import dmangos.world.data.clientdata : factionTemplateFormat;
     import dmangos.world.creature : Creature, CreatureTemplate, TempSpawnType;
     import dmangos.world.creatureai : ReactState;
     import dmangos.world.movement : Position;
@@ -602,7 +602,7 @@ unittest
     assert(session.canTeachPet(97101) == SpellCastResult.lowCastLevel);
 
     // Charge belongs to the boar skill line. Growl belongs to the shared pet skill line.
-    import dmangos.world.clientdata : creatureFamilyFormat, skillLineAbilityFormat;
+    import dmangos.world.data.clientdata : creatureFamilyFormat, skillLineAbilityFormat;
     import dmangos.dbc : buildDbc;
     uint[] wolfFamily = new uint[creatureFamilyFormat.length], boarFamily = wolfFamily.dup;
     wolfFamily[0] = 1; wolfFamily[5] = 208; wolfFamily[6] = 270;
@@ -989,7 +989,7 @@ unittest
     import core.time : msecs;
     import dmangos.dbc : buildDbc;
     import dmangos.world.auras : AuraType;
-    import dmangos.world.clientdata : spellDurationFormat, spellRadiusFormat;
+    import dmangos.world.data.clientdata : spellDurationFormat, spellRadiusFormat;
     import dmangos.world.creature : Creature;
     import dmangos.world.player : Player;
     import dmangos.world.spellcast : ImplicitTarget;
@@ -1085,7 +1085,7 @@ unittest
 unittest
 {
     import dmangos.world.auras : AuraType, makeAura;
-    import dmangos.world.database : PetSpellRecord;
+    import dmangos.world.data.database : PetSpellRecord;
     import dmangos.world.mounting : petModeDisableActions;
     import dmangos.world.spellcast : SpellCastResult, SpellTargets, TargetFlags;
     import dmangos.protocol.spell : castResultPacket;
@@ -1143,7 +1143,7 @@ unittest
  */
 unittest
 {
-    import dmangos.world.database : PetSpellRecord;
+    import dmangos.world.data.database : PetSpellRecord;
     import dmangos.world.spellcast : SpellTargets, TargetFlags;
     import dmangos.world.spellhandlers : testSpell;
     import dmangos.world.spellids : SpellEffect;
@@ -1195,7 +1195,7 @@ unittest
 {
     import dmangos.bytes : floatBits;
     import dmangos.script.api : ActionResult;
-    import dmangos.world.clientdata : spellRadiusFormat;
+    import dmangos.world.data.clientdata : spellRadiusFormat;
     import dmangos.world.spellcast : spellAttrEx3AlwaysHit;
     import dmangos.world.spellhandlers : testSpell;
     import dmangos.world.spellids : ImplicitTarget, SpellEffect;
@@ -1243,7 +1243,7 @@ unittest
 {
     import dmangos.bytes : floatBits;
     import dmangos.script.api : ActionResult;
-    import dmangos.world.clientdata : spellRadiusFormat;
+    import dmangos.world.data.clientdata : spellRadiusFormat;
     import dmangos.world.spellhandlers : testSpell;
     import dmangos.world.spellids : ImplicitTarget, SpellEffect;
 
@@ -1301,7 +1301,7 @@ unittest
 {
     import dmangos.bytes : floatBits;
     import dmangos.script.api : ActionResult;
-    import dmangos.world.clientdata : spellRadiusFormat;
+    import dmangos.world.data.clientdata : spellRadiusFormat;
     import dmangos.world.spellhandlers : testSpell;
     import dmangos.world.spellids : ImplicitTarget, SpellEffect;
 
@@ -1617,7 +1617,7 @@ unittest
     import dmangos.bytes : floatBits;
     import dmangos.script.api : ActionResult;
     import dmangos.world.auras : AuraType;
-    import dmangos.world.clientdata : spellRadiusFormat;
+    import dmangos.world.data.clientdata : spellRadiusFormat;
     import dmangos.world.spellhandlers : testSpell;
     import dmangos.world.spellids : ImplicitTarget, SpellEffect;
 

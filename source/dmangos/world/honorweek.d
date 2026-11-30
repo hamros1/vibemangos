@@ -125,7 +125,7 @@ bool runHonorMaintenance(WorldContext context)
 {
     import std.algorithm.sorting : sort;
     import dmangos.log : info;
-    import dmangos.world.clientdata : Team;
+    import dmangos.world.data.clientdata : Team;
 
     auto db = context.database;
     const today = honorToday();
@@ -186,7 +186,7 @@ import dmangos.world.context : WorldContext;
 // A week reckoned: rank points by standing, last week's places, old rows folded, run once.
 unittest
 {
-    import dmangos.world.database : CharacterRecord, HonorPointRecord, HonorRecord;
+    import dmangos.world.data.database : CharacterRecord, HonorPointRecord, HonorRecord;
     import dmangos.world.testclient : newCreationContext, newDatabase;
 
     auto db = newDatabase();

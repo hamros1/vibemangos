@@ -84,7 +84,7 @@ import dmangos.world.itemhandlers : ItemHandlers;
 import dmangos.world.npchandlers : NpcHandlers;
 import dmangos.world.teleport : Teleport, TeleportHandlers;
 import dmangos.world.context : Kickable, WorldContext;
-import dmangos.world.database : WorldAccount;
+import dmangos.world.data.database : WorldAccount;
 import dmangos.world.objects : UpdateData, UpdatePacket;
 import dmangos.world.map : deliverUpdate, Inhabitant, Map;
 import dmangos.world.movement : Position;
@@ -1240,7 +1240,7 @@ unittest
 unittest
 {
     import dmangos.world.teleport : AreaLockStatus;
-    import dmangos.world.worlddata : AreaTriggerTeleport;
+    import dmangos.world.data.worlddata : AreaTriggerTeleport;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -1257,7 +1257,7 @@ unittest
     // Sergeant (visual 3): 10% off at a vendor friendly to the Alliance (template 11, Stormwind).
     {
         import dmangos.dbc : buildDbc;
-        import dmangos.world.clientdata : factionTemplateFormat;
+        import dmangos.world.data.clientdata : factionTemplateFormat;
 
         enum uint players = 1, alliance = 2, monsters = 8;
         const humans = me.player.values.get!UNIT_FIELD_FACTIONTEMPLATE;
@@ -1739,7 +1739,7 @@ unittest
     import dmangos.world.player : CharacterData;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
-    import dmangos.world.worlddata : ItemTemplate;
+    import dmangos.world.data.worlddata : ItemTemplate;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -1877,7 +1877,7 @@ unittest
 {
     import dmangos.mysql : DatabaseException;
     import dmangos.world.context : PlayerRelay;
-    import dmangos.world.database : AuraRecord, WorldDatabase;
+    import dmangos.world.data.database : AuraRecord, WorldDatabase;
     import dmangos.world.player : CharacterData;
     import dmangos.world.session : WorldSession;
     import dmangos.world.testclient : loggedIn, newCreationContext, newDatabase;

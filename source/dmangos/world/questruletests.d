@@ -180,9 +180,9 @@ unittest
 unittest
 {
     import dmangos.dbc : buildDbc;
-    import dmangos.world.clientdata : worldSafeLocsFormat;
+    import dmangos.world.data.clientdata : worldSafeLocsFormat;
     import dmangos.world.combat : MeleeDamage, MeleeHitOutcome;
-    import dmangos.world.worlddata : GraveyardLink, graveyardLinkKey;
+    import dmangos.world.data.worlddata : GraveyardLink, graveyardLinkKey;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);

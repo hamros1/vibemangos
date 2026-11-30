@@ -22,7 +22,7 @@ import std.conv : to;
 
 import dmangos.auth.accounts : AccountLevel;
 import dmangos.log;
-import dmangos.world.clientdata : ClientData, maskOf, skillFlagMaximized;
+import dmangos.world.data.clientdata : ClientData, maskOf, skillFlagMaximized;
 import dmangos.world.movement;
 import dmangos.world.objects;
 import dmangos.world.opcodes : ChatTag;
@@ -40,7 +40,7 @@ import dmangos.world.reputation : Reputation;
 import dmangos.world.relations : ReputationRank;
 import dmangos.world.combat : AttackType, DamageMods, Fighter;
 import dmangos.world.updatefields;
-import dmangos.world.worlddata : CreateAction, maxLevel, WorldData;
+import dmangos.world.data.worlddata : CreateAction, maxLevel, WorldData;
 
 /// Number of `character_tutorial` fields.
 enum tutorialFields = 8;

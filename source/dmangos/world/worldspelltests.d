@@ -107,7 +107,7 @@ unittest
 unittest
 {
     import dmangos.dbc : buildDbc;
-    import dmangos.world.clientdata : factionTemplateFormat;
+    import dmangos.world.data.clientdata : factionTemplateFormat;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);

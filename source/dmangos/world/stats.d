@@ -16,7 +16,7 @@ import std.traits : EnumMembers;
 
 public import dmangos.world.defines : Power, Stat;
 import dmangos.world.defines;
-import dmangos.world.worlddata : ItemTemplate, LevelStats, ClassLevelStats;
+import dmangos.world.data.worlddata : ItemTemplate, LevelStats, ClassLevelStats;
 
 /// The kinds of weapon attack.
 enum AttackType

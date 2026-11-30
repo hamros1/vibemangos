@@ -7,7 +7,7 @@ module dmangos.world.names;
 import std.algorithm.searching : all;
 import std.utf : toUTF32, toUTF8, UTFException, validate;
 
-import dmangos.world.worlddata : wcharToLower, wcharToUpper;
+import dmangos.world.data.worlddata : wcharToLower, wcharToUpper;
 
 /// The longest name the client accepts.
 enum maxPlayerName = 12;

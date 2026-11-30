@@ -2645,7 +2645,7 @@ private:
      */
     SpellCastResult checkCastAttributes(const(SpellInfo)* spell, const ref SpellTargets targets)
     {
-        import dmangos.world.clientdata : actsAsShapeshifted;
+        import dmangos.world.data.clientdata : actsAsShapeshifted;
         import dmangos.world.combat : hasInArc;
         import dmangos.world.defines : equipmentSlotMainhand;
         import dmangos.world.player : PlayerFlags;
@@ -3827,7 +3827,7 @@ private:
     /// The cooldowns still running, saved, with when they end (Unix time).
     package void saveCooldowns()
     {
-        import dmangos.world.database : CooldownRecord;
+        import dmangos.world.data.database : CooldownRecord;
 
         const now = env.now(), unixNow = env.unixTime;
         CooldownRecord[] rows;
@@ -5046,7 +5046,7 @@ unittest
     import dmangos.cluster.protocol : AreaDamage;
     import dmangos.dbc : buildDbc;
     import dmangos.world.auras : makeAura;
-    import dmangos.world.clientdata : chrRacesFormat, factionTemplateFormat, spellRadiusFormat;
+    import dmangos.world.data.clientdata : chrRacesFormat, factionTemplateFormat, spellRadiusFormat;
     import dmangos.world.defines : Power;
     import dmangos.world.grid : cellKeyAt;
     import dmangos.world.movement : Position;
@@ -5212,7 +5212,7 @@ unittest
     import dmangos.cluster.protocol : AreaDamage, decode, FrameHeader, MessageType, putMessage, takeFrame;
     import dmangos.dbc : buildDbc;
     import dmangos.world.auras : makeAura;
-    import dmangos.world.clientdata : chrRacesFormat, factionTemplateFormat, spellCastTimesFormat, spellRangeFormat;
+    import dmangos.world.data.clientdata : chrRacesFormat, factionTemplateFormat, spellCastTimesFormat, spellRangeFormat;
     import dmangos.world.defines : Power;
     import dmangos.world.grid : cellKeyAt;
     import dmangos.world.movement : Position;
@@ -5409,7 +5409,7 @@ unittest
     import dmangos.dbc : buildDbc;
     import dmangos.world.auras : makeAura;
     import dmangos.world.characterdb : GroupRecord, GroupMemberRecord;
-    import dmangos.world.clientdata : spellCastTimesFormat, spellRangeFormat;
+    import dmangos.world.data.clientdata : spellCastTimesFormat, spellRangeFormat;
     import dmangos.world.defines : Power;
     import dmangos.world.grid : cellKeyAt;
     import dmangos.world.group : RemoveMethod;
@@ -5594,7 +5594,7 @@ unittest
     import dmangos.world.aurahandlers : ProcFlag;
     import dmangos.world.auras : makeAura;
     import dmangos.world.characterdb : GroupRecord, GroupMemberRecord;
-    import dmangos.world.clientdata : spellCastTimesFormat, spellRadiusFormat;
+    import dmangos.world.data.clientdata : spellCastTimesFormat, spellRadiusFormat;
     import dmangos.world.creature : CreatureSpawn;
     import dmangos.world.defines : Power;
     import dmangos.world.grid : cellKeyAt;
@@ -5791,7 +5791,7 @@ unittest
     import dmangos.dbc : buildDbc;
     import dmangos.world.auras : makeAura;
     import dmangos.world.characterdb : GroupRecord, GroupMemberRecord;
-    import dmangos.world.clientdata : spellRadiusFormat;
+    import dmangos.world.data.clientdata : spellRadiusFormat;
     import dmangos.world.defines : Power;
     import dmangos.world.grid : cellKeyAt;
     import dmangos.world.movement : Position;
@@ -5946,7 +5946,7 @@ unittest
     import dmangos.bytes : ByteWriter;
     import dmangos.dbc : buildDbc;
     import dmangos.vmap.maptree : toInternal;
-    import dmangos.world.clientdata : chrRacesFormat, factionTemplateFormat, spellCastTimesFormat, spellDurationFormat,
+    import dmangos.world.data.clientdata : chrRacesFormat, factionTemplateFormat, spellCastTimesFormat, spellDurationFormat,
         spellRangeFormat;
     import dmangos.world.config : WorldConfig;
     import dmangos.world.defines : Power, UnitFlags;
@@ -6200,7 +6200,7 @@ unittest
     import core.time : MonoTime, msecs, seconds;
     import std.algorithm.searching : canFind;
     import dmangos.dbc : buildDbc;
-    import dmangos.world.clientdata : factionTemplateFormat, spellCastTimesFormat, spellRangeFormat;
+    import dmangos.world.data.clientdata : factionTemplateFormat, spellCastTimesFormat, spellRangeFormat;
     import dmangos.world.creature : Creature;
     import dmangos.world.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
@@ -6366,7 +6366,7 @@ unittest
     // A teleport to the spell's own place (`spell_target_position`): a mage's Teleport: Stormwind.
     {
         import dmangos.world.packets : ClientTeleportAck;
-        import dmangos.world.worlddata : SpellTarget;
+        import dmangos.world.data.worlddata : SpellTarget;
 
         anduin.write(Opcode.MSG_MOVE_TELEPORT_ACK, ClientTeleportAck(me.guid, 0, 0));
         anduin.read();
@@ -6395,7 +6395,7 @@ unittest
     import dmangos.bytes : ByteWriter;
     import dmangos.dbc : buildDbc;
     import dmangos.world.auras : AuraType;
-    import dmangos.world.clientdata : spellCastTimesFormat, spellDurationFormat, spellRangeFormat;
+    import dmangos.world.data.clientdata : spellCastTimesFormat, spellDurationFormat, spellRangeFormat;
     import dmangos.world.creature : Creature;
     import dmangos.world.movement : MovementInfo, Position;
     import dmangos.world.objects : HighGuid, makeGuid;
@@ -6481,7 +6481,7 @@ unittest
     import std.algorithm.searching : canFind;
     import dmangos.bytes : ByteWriter;
     import dmangos.dbc : buildDbc;
-    import dmangos.world.clientdata : spellCastTimesFormat, spellDurationFormat, spellRangeFormat;
+    import dmangos.world.data.clientdata : spellCastTimesFormat, spellDurationFormat, spellRangeFormat;
     import dmangos.world.gameobject : GameObject, GameObjectTemplate, GameObjectType;
     import dmangos.world.loot : lootRow, LootStore;
     import dmangos.world.movement : Position;
@@ -6678,7 +6678,7 @@ unittest
     import std.algorithm.searching : canFind;
     import dmangos.bytes : ByteWriter;
     import dmangos.dbc : buildDbc;
-    import dmangos.world.clientdata : factionTemplateFormat, spellCastTimesFormat, spellRadiusFormat,
+    import dmangos.world.data.clientdata : factionTemplateFormat, spellCastTimesFormat, spellRadiusFormat,
         spellRangeFormat;
     import dmangos.world.creature : Creature;
     import dmangos.world.movement : Position;
@@ -6844,7 +6844,7 @@ unittest
     import core.time : MonoTime, msecs;
     import dmangos.bytes : ByteWriter;
     import dmangos.dbc : buildDbc;
-    import dmangos.world.clientdata : factionTemplateFormat, spellCastTimesFormat, spellDurationFormat,
+    import dmangos.world.data.clientdata : factionTemplateFormat, spellCastTimesFormat, spellDurationFormat,
         spellRadiusFormat, spellRangeFormat;
     import dmangos.world.creature : Creature;
     import dmangos.world.dynobject : DynamicObject;
@@ -7063,7 +7063,7 @@ unittest
     import core.time : MonoTime;
     import dmangos.dbc : buildDbc;
     import dmangos.world.auras : AuraType, makeAura;
-    import dmangos.world.clientdata : spellCastTimesFormat, spellRangeFormat;
+    import dmangos.world.data.clientdata : spellCastTimesFormat, spellRangeFormat;
     import dmangos.world.combat : MeleeDamage, MeleeHitOutcome;
     import dmangos.world.creature : Creature;
     import dmangos.world.spellcast : ImplicitTarget;
@@ -7234,7 +7234,7 @@ unittest
 {
     import core.time : MonoTime, msecs;
     import dmangos.dbc : buildDbc;
-    import dmangos.world.clientdata : spellCastTimesFormat, spellRangeFormat;
+    import dmangos.world.data.clientdata : spellCastTimesFormat, spellRangeFormat;
     import dmangos.world.creature : Creature;
     import dmangos.world.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
@@ -7315,7 +7315,7 @@ unittest
     import core.time : MonoTime, msecs;
     import std.algorithm.searching : canFind;
     import dmangos.dbc : buildDbc;
-    import dmangos.world.clientdata : spellCastTimesFormat, spellRangeFormat;
+    import dmangos.world.data.clientdata : spellCastTimesFormat, spellRangeFormat;
     import dmangos.world.creature : Creature;
     import dmangos.world.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
@@ -7451,7 +7451,7 @@ unittest
 {
     import core.time : MonoTime, msecs;
     import dmangos.dbc : buildDbc;
-    import dmangos.world.clientdata : spellCastTimesFormat, spellDurationFormat;
+    import dmangos.world.data.clientdata : spellCastTimesFormat, spellDurationFormat;
     import dmangos.world.movement : Position;
     import dmangos.world.player : Player;
     import dmangos.world.opcodes : Opcode;
@@ -7623,7 +7623,7 @@ unittest
 {
     import core.time : MonoTime, msecs;
     import dmangos.dbc : buildDbc;
-    import dmangos.world.clientdata : spellDurationFormat;
+    import dmangos.world.data.clientdata : spellDurationFormat;
     import dmangos.world.movement : Position;
     import dmangos.world.player : Player;
     import dmangos.world.spellcast : ImplicitTarget, powerHealth, SpellCastResult, SpellTargets, TargetFlags;
@@ -7749,7 +7749,7 @@ unittest
 {
     import dmangos.bytes : ByteWriter;
     import dmangos.dbc : buildDbc;
-    import dmangos.world.clientdata : spellRangeFormat;
+    import dmangos.world.data.clientdata : spellRangeFormat;
     import dmangos.world.creature : Creature;
     import dmangos.world.movement : Position;
     import dmangos.world.opcodes;
@@ -7926,7 +7926,7 @@ unittest
     import std.algorithm.searching : canFind;
     import dmangos.auth.accounts : AccountLevel;
     import dmangos.dbc : buildDbc;
-    import dmangos.world.clientdata : spellCastTimesFormat;
+    import dmangos.world.data.clientdata : spellCastTimesFormat;
     import dmangos.world.movement : Position;
     import dmangos.world.opcodes : Opcode;
     import dmangos.world.spellcast : SpellCastResult, SpellTargets, TargetFlags;
@@ -8047,7 +8047,7 @@ unittest
 unittest
 {
     import dmangos.dbc : buildDbc;
-    import dmangos.world.clientdata : spellDurationFormat;
+    import dmangos.world.data.clientdata : spellDurationFormat;
     import dmangos.world.defines : Power;
     import dmangos.world.fencing : FencedDatabase;
     import dmangos.world.gameobject : GameObjectTemplate, GameObjectType;

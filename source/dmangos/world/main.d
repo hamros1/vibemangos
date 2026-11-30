@@ -24,15 +24,15 @@ import dmangos.metrics : ServerMetrics;
 import dmangos.mysql : ConnectionInfo, MySqlConnection;
 import dmangos.auth.mysqldb : MySqlLoginDatabase;
 import dmangos.net.server : installShutdownHandlers, NetSession, requestShutdown, ServerOptions, TcpServer;
-import dmangos.world.clientdata : ClientData;
+import dmangos.world.data.clientdata : ClientData;
 import dmangos.world.config : loadWorldConfig, WorldConfig;
 import dmangos.world.context : WorldContext;
 import dmangos.world.battlegroup : Battlegroup;
 import dmangos.world.battlegrouplease : battlegroupMaps, BattlegroupHostLease;
-import dmangos.world.database : MySqlWorldDatabase;
+import dmangos.world.data.database : MySqlWorldDatabase;
 import dmangos.world.realm : RealmRegistration;
 import dmangos.world.session : WorldSession;
-import dmangos.world.worlddata : WorldData;
+import dmangos.world.data.worlddata : WorldData;
 
 private enum usage = "dmangos world server for 1.12.x clients, on CMaNGOS databases
 

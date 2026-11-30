@@ -58,7 +58,7 @@ import std.typecons : AutoImplement;
 
 import dmangos.plaindata : decode, encode, isPlainData, layout;
 import dmangos.log : error, info, warning;
-import dmangos.world.database : DatabaseRead, DatabaseWrite, Replaces, WorldDatabase, WriteLedger;
+import dmangos.world.data.database : DatabaseRead, DatabaseWrite, Replaces, WorldDatabase, WriteLedger;
 
 // ---------------------------------------------------------------------------------------------------
 // The arguments as bytes
@@ -157,7 +157,7 @@ private interface LegacyAuraWrites
 private void replayLegacyAuras(alias fun)(WorldDatabase db, const(ubyte)[] bytes)
 {
     import std.exception : enforce;
-    import dmangos.world.database : AuraRecord;
+    import dmangos.world.data.database : AuraRecord;
 
     uint owner;
     LegacyAuraRecord[] old;
@@ -172,7 +172,7 @@ private void replayLegacyAuras(alias fun)(WorldDatabase db, const(ubyte)[] bytes
 
 unittest
 {
-    import dmangos.world.database : AuraRecord;
+    import dmangos.world.data.database : AuraRecord;
     import dmangos.world.testclient : newDatabase;
 
     auto db = newDatabase();
@@ -1055,7 +1055,7 @@ abstract class WriteBehindBase : WorldDatabase
     }
 
     // Pool choices use synchronous writes and do not depend on the queued character or respawn writes.
-    override imported!"dmangos.world.database".CreaturePoolState[uint] loadCreaturePoolStates(uint realm)
+    override imported!"dmangos.world.data.database".CreaturePoolState[uint] loadCreaturePoolStates(uint realm)
     {
         return reader.loadCreaturePoolStates(realm);
     }
@@ -1137,7 +1137,7 @@ unittest
 // A newer whole save of a character replaces a queued older one.
 unittest
 {
-    import dmangos.world.database : AuraRecord;
+    import dmangos.world.data.database : AuraRecord;
 
     auto inner = newDatabase();
     auto writer = new Writer(inner, null, false); // queues until started, as while busy
@@ -1234,7 +1234,7 @@ unittest
 version (unittest)
 {
     import dmangos.mysql : DatabaseException;
-    import dmangos.world.database : MemoryWorldDatabase;
+    import dmangos.world.data.database : MemoryWorldDatabase;
 
     // A database in front of a `MemoryWorldDatabase` that is away (or refuses) for its next `failures` calls.
     abstract class FlakyBase : WorldDatabase, WriteLedger

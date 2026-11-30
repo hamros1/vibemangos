@@ -42,7 +42,7 @@ import dmangos.world.spells : SpellInfo;
 import dmangos.world.testclient : TestClient;
 import dmangos.world.unit : UnitKind, UnitRef;
 import dmangos.world.updatefields;
-import dmangos.world.worlddata : WorldData;
+import dmangos.world.data.worlddata : WorldData;
 
 /// A spell creatures cast: who casts it (the first is the sweep's caster), with what cast flags, named where.
 struct NpcSpell

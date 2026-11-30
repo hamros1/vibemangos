@@ -27,7 +27,7 @@ from quorum import ELECTION
 VOTERS = ("node1", "node2", "node3")
 OWNS = re.compile(r"this node owns \[([^\]]*)\]")
 GEOMETRY = re.compile(r"region (\d+): map (\d+), cells x (-?\d+)\.\.(-?\d+), y (-?\d+)\.\.(-?\d+)")
-CLAIMED = 255  # lootAwardClaimed (source/dmangos/world/database.d)
+CLAIMED = 255  # lootAwardClaimed (source/dmangos/world/data/database.d)
 HUBS = {0: (-8949.95, -132.49), 1: (-618.0, -4252.0)}
 
 

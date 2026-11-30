@@ -1150,7 +1150,7 @@ mixin template WorldPvpHandlers()
     /// The player's side.
     package @property PvpTeam worldPvpTeam()
     {
-        import dmangos.world.clientdata : Team;
+        import dmangos.world.data.clientdata : Team;
 
         return env.clientData.teamForRace(player.data.race) == Team.horde ? PvpTeam.horde : PvpTeam.alliance;
     }
@@ -1351,7 +1351,7 @@ mixin template WorldPvpHandlers()
      * Fungal Vale (1.12.1: "Players who die in the Fungal Vale will now port to the Crown Guard Tower graveyard if
      * their faction controls that tower"): the graveyard for a player who died in `area`, if world PvP decides it.
      */
-    package const(imported!"dmangos.world.clientdata".WorldSafeLocsEntry)* worldPvpGraveyard(uint area)
+    package const(imported!"dmangos.world.data.clientdata".WorldSafeLocsEntry)* worldPvpGraveyard(uint area)
     {
         if (area != areaFungalVale || worldPvp.state.towers[Tower.crownGuard].holder != holderOf(worldPvpTeam))
             return null;

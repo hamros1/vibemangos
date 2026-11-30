@@ -28,7 +28,7 @@ import dmangos.world.spellids;
 import dmangos.mysql : MySqlConnection;
 import dmangos.world.character : Character;
 import dmangos.world.creature : Creature;
-import dmangos.world.database : OutdoorQuestUpdate, OutdoorScriptCheckpoint, OutdoorSummonRequest, OutdoorWorldState,
+import dmangos.world.data.database : OutdoorQuestUpdate, OutdoorScriptCheckpoint, OutdoorSummonRequest, OutdoorWorldState,
     QuestActorCheckpoint;
 import dmangos.world.grid : noCell;
 import dmangos.world.movement : Position;
@@ -476,7 +476,7 @@ mixin template DbScriptRunner()
     import dmangos.world.dbscripts : OutdoorObjectPayload, OutdoorOpenableAction, OutdoorOpenableState, OutdoorScriptedObject,
         OutdoorScriptStep, ScriptCreatureSpawn, ScriptQuestEffect, ScriptSummonPayload;
     import dmangos.world.creature : Creature;
-    import dmangos.world.database : OutdoorScriptCheckpoint, OutdoorSummonKind, OutdoorSummonRequest, OutdoorWorldState, QuestActorCheckpoint;
+    import dmangos.world.data.database : OutdoorScriptCheckpoint, OutdoorSummonKind, OutdoorSummonRequest, OutdoorWorldState, QuestActorCheckpoint;
     import dmangos.world.gameobject : GameObject;
     import dmangos.world.grid : noCell;
     import dmangos.world.map : GameObjectOnMap, Map;
@@ -783,7 +783,7 @@ mixin template DbScriptRunner()
     {
         import dmangos.log : warning;
         import dmangos.mysql : DatabaseException;
-        import dmangos.world.database : OutdoorScriptCheckpoint;
+        import dmangos.world.data.database : OutdoorScriptCheckpoint;
         import dmangos.world.instancescripting : fromHex;
         import std.algorithm.comparison : clamp;
         import std.algorithm.searching : any;

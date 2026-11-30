@@ -427,7 +427,7 @@ unittest
     import std.algorithm.searching : canFind;
     import dmangos.bytes : ByteWriter;
     import dmangos.dbc : buildDbc;
-    import dmangos.world.clientdata : taxiNodesFormat, taxiPathFormat, taxiPathNodeFormat;
+    import dmangos.world.data.clientdata : taxiNodesFormat, taxiPathFormat, taxiPathNodeFormat;
     import dmangos.world.creature : Creature;
     import dmangos.world.defines : UnitFlags;
     import dmangos.world.movement : Position;
@@ -528,7 +528,7 @@ unittest
     import std.algorithm.searching : canFind;
     import dmangos.bytes : ByteWriter;
     import dmangos.dbc : buildDbc;
-    import dmangos.world.clientdata : taxiNodesFormat, taxiPathFormat, taxiPathNodeFormat;
+    import dmangos.world.data.clientdata : taxiNodesFormat, taxiPathFormat, taxiPathNodeFormat;
     import dmangos.world.creature : Creature;
     import dmangos.world.defines : UnitFlags;
     import dmangos.world.movement : Position;

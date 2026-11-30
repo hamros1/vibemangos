@@ -5,7 +5,7 @@ import std.algorithm.comparison : clamp, max;
 import std.math : isFinite;
 import dmangos.vmap.gameobjectmodels : GameObjectModels, GameObjectShape;
 import dmangos.vmap.math : AABox, Ray, Vector3;
-import dmangos.world.clientdata : ClientData;
+import dmangos.world.data.clientdata : ClientData;
 import dmangos.world.elevators : DockRoute, ElevatorPath;
 import dmangos.world.gameobject : GameObjectType;
 import dmangos.world.grid : cellCoordinate, cellKey, cellSize;
@@ -411,7 +411,7 @@ unittest
     import dmangos.vmap.maptree : ModelCache;
     import dmangos.vmap.math : putBox;
     import dmangos.vmap.model : gameObjectModels, GroupModel, MeshTriangle, WorldModel;
-    import dmangos.world.clientdata : transportAnimationFormat;
+    import dmangos.world.data.clientdata : transportAnimationFormat;
     import dmangos.world.creature : Creature, CreatureParts, CreatureSpawn, CreatureTemplate;
     import dmangos.world.gameobject : GameObject, GameObjectSpawn, GameObjectTemplate;
     import dmangos.world.grid : cellKeyAt;

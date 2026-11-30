@@ -7,7 +7,7 @@
  * action buttons that exist), so a new character starts with exactly what
  * the data means it to.
  */
-module dmangos.world.worlddata;
+module dmangos.world.data.worlddata;
 
 import dmangos.frozen : StaticMap;
 import std.random : Random;
@@ -15,11 +15,11 @@ import std.random : Random;
 import dmangos.log;
 import dmangos.mysql : Column, MySqlConnection, Row;
 import dmangos.world.movement : Position;
-import dmangos.world.clientdata : ClientData, maskOf, maxSkillStep, playableClassMask, playableRaceMask;
+import dmangos.world.data.clientdata : ClientData, maskOf, maxSkillStep, playableClassMask, playableRaceMask;
 import dmangos.world.eventai : EventAiData;
 import dmangos.world.pet : PetData;
 import dmangos.world.dbscripts : DbScriptData;
-import dmangos.world.worldstateexpression : WorldStateExpressions;
+import dmangos.world.data.worldstateexpression : WorldStateExpressions;
 import dmangos.world.reputation : Spillover;
 import dmangos.world.creature : CreatureAddon, CreatureClassStats, CreatureSpawn, CreatureTemplate, classStatsKey,
     creatureTemplateQuery, parseAddonAuras;
@@ -317,12 +317,12 @@ enum areaTriggerTeleportQuery = "SELECT id, IFNULL(name, ''), required_level, re
 /// The columns of `GameTele`.
 enum gameTeleQuery = "SELECT position_x, position_y, position_z, orientation, map, name FROM game_tele ORDER BY id";
 
-package enum creatureSpawnQuery = "SELECT guid, id, map, position_x, position_y, position_z, orientation, "
+package(dmangos.world) enum creatureSpawnQuery = "SELECT guid, id, map, position_x, position_y, position_z, orientation, "
     ~ "spawntimesecsmin, spawndist, MovementType, spawntimesecsmax FROM creature";
-package enum gameObjectSpawnQuery = "SELECT guid, id, map, position_x, position_y, position_z, orientation, "
+package(dmangos.world) enum gameObjectSpawnQuery = "SELECT guid, id, map, position_x, position_y, position_z, orientation, "
     ~ "rotation0, rotation1, rotation2, rotation3, spawntimesecsmin FROM gameobject";
 
-package GameObjectSpawn gameObjectSpawnFromRow(const ref Row row)
+package(dmangos.world) GameObjectSpawn gameObjectSpawnFromRow(const ref Row row)
 {
     GameObjectSpawn spawn;
     spawn.guid = row.get!uint(0);
@@ -1687,7 +1687,7 @@ final class PoolChooser
     }
 
     /// Top-level pools with exactly one slot and only creature placements.
-    package uint[][uint] singleCreaturePools() const
+    package(dmangos.world) uint[][uint] singleCreaturePools() const
     {
         import std.algorithm.searching : all;
 
@@ -1701,13 +1701,13 @@ final class PoolChooser
     }
 
     /// A single-choice creature pool's durable slot is its only active member, so all placements may roll.
-    package uint rollSingleCreature(uint pool, uint id, ref Random rng) const
+    package(dmangos.world) uint rollSingleCreature(uint pool, uint id, ref Random rng) const
     {
         return roll(pool, PoolMember.Kind.creature, id, rng, true);
     }
 
     /// A map copy manages its own selection in single-slot game object pools.
-    package uint singleGameObjectPool(uint id) const
+    package(dmangos.world) uint singleGameObjectPool(uint id) const
     {
         import std.algorithm.searching : all;
 
@@ -1716,12 +1716,12 @@ final class PoolChooser
             && members.get(pool, null).all!(m => m.kind == PoolMember.Kind.gameObject) ? pool : 0;
     }
 
-    package uint rollSingleGameObject(uint pool, uint id, ref Random rng) const
+    package(dmangos.world) uint rollSingleGameObject(uint pool, uint id, ref Random rng) const
     {
         return roll(pool, PoolMember.Kind.gameObject, id, rng, true);
     }
 
-    package uint[][uint] gameObjectPools() const
+    package(dmangos.world) uint[][uint] gameObjectPools() const
     {
         import std.algorithm.searching : all;
 
@@ -1733,7 +1733,7 @@ final class PoolChooser
         return result;
     }
 
-    package uint rollWorldGameObject(uint pool, uint id, const(uint)[] occupied, ref Random rng) const
+    package(dmangos.world) uint rollWorldGameObject(uint pool, uint id, const(uint)[] occupied, ref Random rng) const
     {
         import std.algorithm.searching : canFind;
 

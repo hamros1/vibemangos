@@ -9,10 +9,10 @@ module dmangos.world.worldenvironment;
 
 import core.time : MonoTime;
 
-import dmangos.world.clientdata : ClientData;
+import dmangos.world.data.clientdata : ClientData;
 import dmangos.world.config : WorldConfig;
-import dmangos.world.database : WorldDatabase;
-import dmangos.world.worlddata : WorldData;
+import dmangos.world.data.database : WorldDatabase;
+import dmangos.world.data.worlddata : WorldData;
 
 /// See the module documentation.
 interface WorldEnvironment

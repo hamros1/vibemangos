@@ -24,7 +24,7 @@ package void bindLootDelivery(MapWorld world, Map map, Loot loot, bool rolls, bo
     import dmangos.cluster.protocol : GroupLootRoll, LootCoinShare;
     import dmangos.log : warning;
     import dmangos.mysql : DatabaseException;
-    import dmangos.world.database : LootAwardKey, LootAwardResult, LootCoinCredit;
+    import dmangos.world.data.database : LootAwardKey, LootAwardResult, LootCoinCredit;
     import dmangos.world.loot : CoinPayout;
     import dmangos.world.objects : lowGuid;
     import dmangos.world.replication : Replica;
@@ -214,7 +214,7 @@ mixin template LootHandlers()
     import dmangos.world.defines : ItemClass, nullBag, nullSlot, UnitFlags;
     import dmangos.world.experience;
     import dmangos.world.inventory : EquipError, InventoryResult, Item, ItemPosCount;
-    import dmangos.world.database : LootAwardKey;
+    import dmangos.world.data.database : LootAwardKey;
     import dmangos.world.loot;
     import dmangos.world.inworld : ArrivalAction;
     import dmangos.world.loothandlers : ClientLootMasterGive, ClientLootRoll, ClientLootSlot;
@@ -837,10 +837,10 @@ private:
     }
 
     package uint storeLootItem(uint entry, uint count, int randomPropertyId, bool sendError,
-        scope imported!"dmangos.world.database".InstanceChestRecord delegate() checkpoint = null,
+        scope imported!"dmangos.world.data.database".InstanceChestRecord delegate() checkpoint = null,
         const LootAwardKey award = LootAwardKey.init,
-        scope imported!"dmangos.world.database".InstanceCorpseRecord delegate() corpseCheckpoint = null,
-        scope imported!"dmangos.world.database".PickpocketRecord delegate() pocketCheckpoint = null)
+        scope imported!"dmangos.world.data.database".InstanceCorpseRecord delegate() corpseCheckpoint = null,
+        scope imported!"dmangos.world.data.database".PickpocketRecord delegate() pocketCheckpoint = null)
     {
         ItemPosCount[] dest;
         const result = player.inventory.canStoreNew(nullBag, nullSlot, dest, entry, count);
@@ -859,10 +859,10 @@ private:
             group.broadcast(imported!"dmangos.protocol.packet".packet(pushed));
         else
             send(pushed);
-        flushInventory(false, checkpoint is null ? imported!"dmangos.world.database".InstanceChestRecord.init
+        flushInventory(false, checkpoint is null ? imported!"dmangos.world.data.database".InstanceChestRecord.init
             : checkpoint(), award, corpse: corpseCheckpoint is null
-                ? imported!"dmangos.world.database".InstanceCorpseRecord.init : corpseCheckpoint(),
-            pocket: pocketCheckpoint is null ? imported!"dmangos.world.database".PickpocketRecord.init : pocketCheckpoint());
+                ? imported!"dmangos.world.data.database".InstanceCorpseRecord.init : corpseCheckpoint(),
+            pocket: pocketCheckpoint is null ? imported!"dmangos.world.data.database".PickpocketRecord.init : pocketCheckpoint());
         return InventoryResult.ok;
     }
 
@@ -2063,7 +2063,7 @@ unittest
 {
     import dmangos.cluster.protocol : GroupLootRoll;
     import dmangos.world.characterdb : GroupRecord, GroupMemberRecord;
-    import dmangos.world.database : LootAwardKey, WorldDatabase;
+    import dmangos.world.data.database : LootAwardKey, WorldDatabase;
     import dmangos.world.grid : cellKeyAt;
     import dmangos.world.group : LootMethod;
     import dmangos.world.loot : LootSlotType, lootAwardKey, remoteAwardSeconds;
@@ -2173,7 +2173,7 @@ unittest
 {
     import dmangos.cluster.protocol : GroupLootRoll;
     import dmangos.world.characterdb : GroupRecord, GroupMemberRecord;
-    import dmangos.world.database : LootAwardKey, WorldDatabase;
+    import dmangos.world.data.database : LootAwardKey, WorldDatabase;
     import dmangos.world.grid : cellKeyAt;
     import dmangos.world.group : LootMethod;
     import dmangos.world.inventory : ItemChange;
@@ -2429,7 +2429,7 @@ unittest
     import dmangos.cluster.protocol : GroupLootRoll;
     import dmangos.dbc : buildDbc;
     import dmangos.world.characterdb : GroupRecord, GroupMemberRecord;
-    import dmangos.world.clientdata : lockFormat;
+    import dmangos.world.data.clientdata : lockFormat;
     import dmangos.world.gameobject : GameObjectSpawn, GameObjectTemplate, GameObjectType;
     import dmangos.world.grid : cellKeyAt;
     import dmangos.world.group : LootMethod;
@@ -2724,7 +2724,7 @@ unittest
 // A group coin credit is added to the live purse: money the session spent but has not saved stays spent.
 unittest
 {
-    import dmangos.world.database : LootCoinCredit;
+    import dmangos.world.data.database : LootCoinCredit;
     import dmangos.world.updatefields : PLAYER_FIELD_COINAGE;
 
     auto db = newDatabase();
@@ -2747,7 +2747,7 @@ unittest
 // A group coin credit left for a character who was offline is paid when it enters the world.
 unittest
 {
-    import dmangos.world.database : LootCoinCredit;
+    import dmangos.world.data.database : LootCoinCredit;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);

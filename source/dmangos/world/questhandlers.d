@@ -893,7 +893,7 @@ private:
      */
     void sendQuestMail(const ref Quest quest, ulong ender)
     {
-        import dmangos.world.database : MailRecord;
+        import dmangos.world.data.database : MailRecord;
         import dmangos.world.loot : Loot;
         import dmangos.world.objects : HighGuid, highGuidOf;
 

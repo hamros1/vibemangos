@@ -56,7 +56,7 @@ mixin template InWorldHandlers()
     import dmangos.bytes : ByteWriter;
     import dmangos.log;
     import dmangos.world.defines : maxActionButtons;
-    import dmangos.world.database : TicketRecord;
+    import dmangos.world.data.database : TicketRecord;
     import dmangos.world.group : GroupUpdate;
     import dmangos.world.map : packetBody;
     import dmangos.world.movement : baseMoveSpeed, MovementFlags, MovementInfo, MoveType, movingOrTurning, Position;
@@ -70,10 +70,10 @@ mixin template InWorldHandlers()
     import dmangos.protocol.chat : chatPacket;
     import dmangos.world.queries : ClientChat, ClientWho, whoList, WhoEntry, creatureQueryResponse, gameObjectQueryResponse,
         itemQueryResponse;
-    import dmangos.world.clientdata : EmotesTextEntry;
+    import dmangos.world.data.clientdata : EmotesTextEntry;
     import dmangos.world.teleport : Teleport;
     import dmangos.world.updatefields : PLAYER_FIELD_BYTES, UNIT_FIELD_BYTES_1, UNIT_FIELD_TARGET;
-    import dmangos.world.worlddata : CreateAction;
+    import dmangos.world.data.worlddata : CreateAction;
 
 private:
     enum ubyte standStateStand = 0;
@@ -1814,7 +1814,7 @@ private:
             break;
         case ChatType.CHAT_MSG_CHANNEL:
         {
-            import dmangos.world.clientdata : Team;
+            import dmangos.world.data.clientdata : Team;
             import dmangos.world.opcodes : languageSkills;
 
             if (!allowsStaff("staff.support") && !config.allowTwoSideInteractionChat)
@@ -2064,7 +2064,7 @@ unittest
     import dmangos.world.objects : lowGuid;
     import dmangos.world.player : CharacterData, ItemRecord;
     import dmangos.world.playercreate : NewSkill, NewSpell;
-    import dmangos.world.worlddata : CreateAction;
+    import dmangos.world.data.worlddata : CreateAction;
 
     auto db = newDatabase();
     CharacterData anduin;
@@ -2183,8 +2183,8 @@ unittest
 unittest
 {
     import dmangos.dbc : buildDbc;
-    import dmangos.world.clientdata : emotesFormat, emotesTextFormat;
-    import dmangos.world.database : WorldAccount;
+    import dmangos.world.data.clientdata : emotesFormat, emotesTextFormat;
+    import dmangos.world.data.database : WorldAccount;
     import dmangos.world.movement : MovementFlags, MovementInfo, Position;
     import dmangos.world.player : CharacterData;
 
@@ -2431,7 +2431,7 @@ unittest
     import dmangos.world.opcodes : Opcode;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
-    import dmangos.world.worlddata : PageText;
+    import dmangos.world.data.worlddata : PageText;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -2566,7 +2566,7 @@ unittest
 unittest
 {
     import dmangos.dbc : buildDbc;
-    import dmangos.world.clientdata : skillLineAbilityFormat, skillLineFormat, skillRaceClassInfoFormat;
+    import dmangos.world.data.clientdata : skillLineAbilityFormat, skillLineFormat, skillRaceClassInfoFormat;
     import dmangos.world.spells : SpellChainNode;
     import dmangos.world.spellhandlers : testSpell;
     import dmangos.world.spellids : SpellEffect;

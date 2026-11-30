@@ -3,7 +3,7 @@ module dmangos.world.scourgelayout;
 
 import dmangos.world.scourge : CampDefeated, InvasionState, invasionZones;
 import dmangos.world.movement : Position;
-import dmangos.world.worlddata : WorldData;
+import dmangos.world.data.worlddata : WorldData;
 
 struct InvasionSite
 {

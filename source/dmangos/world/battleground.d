@@ -21,7 +21,7 @@ import dmangos.protocol.chat : chatPacket;
 import dmangos.protocol.packet : Packet;
 import dmangos.world.bgqueue;
 import dmangos.world.characterdb : NameInfo;
-import dmangos.world.database : BattlegroundReward, PvpStatsBattleground, PvpStatsPlayer;
+import dmangos.world.data.database : BattlegroundReward, PvpStatsBattleground, PvpStatsPlayer;
 import dmangos.world.context : WorldContext;
 import dmangos.world.gameobject : GameObject;
 import dmangos.world.map : Map, MapObject;
@@ -254,7 +254,7 @@ final class Battleground
     {
         import std.string : indexOf;
         import dmangos.world.battlegroup : battlegroupInstance;
-        import dmangos.world.worlddata : toLowerName;
+        import dmangos.world.data.worlddata : toLowerName;
 
         const dash = address.indexOf('-');
         if (dash <= 0 || dash + 1 == address.length || !(instance & battlegroupInstance)
@@ -797,7 +797,7 @@ final class Battleground
     private void keepScores()
     {
         import dmangos.world.bgqueue : bracketOf;
-        import dmangos.world.database : PvpStatsBattleground, PvpStatsPlayer;
+        import dmangos.world.data.database : PvpStatsBattleground, PvpStatsPlayer;
 
         const t = template_;
         PvpStatsPlayer[][WorldContext] byHome;
@@ -942,7 +942,7 @@ final class Battleground
     void rewardReputationToTeam(uint faction, int amount, ubyte team)
     {
         import dmangos.world.character : Character;
-        import dmangos.world.database : BattlegroundReputation;
+        import dmangos.world.data.database : BattlegroundReputation;
 
         foreach (guid, ref m; members)
         {
@@ -1001,7 +1001,7 @@ final class Battleground
      * (`Character.payBattlegroundEventReward`). A crash before the checkpoint loses the objective and its rewards
      * together; one after keeps both.
      */
-    package imported!"dmangos.world.database".BattlegroundEventReward[] eventRewards;
+    package imported!"dmangos.world.data.database".BattlegroundEventReward[] eventRewards;
 
     /**
      * A new event reward for `guid` (an objective's honor, reputation or quest credit), or null where it is paid as
@@ -1009,9 +1009,9 @@ final class Battleground
      * (a cross-realm match), or to one logged out other than by a crash. A crash-offline player's waits for its
      * return.
      */
-    private imported!"dmangos.world.database".BattlegroundEventReward* eventRewardFor(ulong guid, const ref Member m)
+    private imported!"dmangos.world.data.database".BattlegroundEventReward* eventRewardFor(ulong guid, const ref Member m)
     {
-        import dmangos.world.database : BattlegroundEventReward;
+        import dmangos.world.data.database : BattlegroundEventReward;
         import dmangos.world.honor : honorDay, honorToday;
 
         if (collectingFinalRewards || !context.battlegrounds.durable || checkpointRetired || endingPending)
@@ -1235,7 +1235,7 @@ final class Battleground
     /// The first active variant belongs to the match, just as each later respawn does.
     package bool powerUpAvailable(uint spawn, bool fromCheckpoint = false)
     {
-        import dmangos.world.worlddata : PoolMember;
+        import dmangos.world.data.worlddata : PoolMember;
 
         const key = powerUpSlot(spawn);
         if (const slot = key in powerUps)
@@ -1673,7 +1673,7 @@ unittest
     import dmangos.world.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.grid : cellKeyAt;
-    import dmangos.world.worlddata : PoolChooser, PoolMember;
+    import dmangos.world.data.worlddata : PoolChooser, PoolMember;
     import std.random : Random;
 
     if (!haveRealData())
@@ -2107,7 +2107,7 @@ final class Battlegrounds
     {
         import dmangos.log : warning;
         import dmangos.mysql : DatabaseException;
-        import dmangos.world.database : BattlegroundCheckpoint;
+        import dmangos.world.data.database : BattlegroundCheckpoint;
         import std.base64 : Base64;
 
         if (copy.mapId in mapsToRestore || !canCheckpoint(copy.mapId))
@@ -2207,7 +2207,7 @@ mixin template BattlegroundHandlers()
     import dmangos.log : info, warning;
     import dmangos.world.battleground;
     import dmangos.world.bgqueue;
-    import dmangos.world.database : BattlegroundData, BattlegroundReward;
+    import dmangos.world.data.database : BattlegroundData, BattlegroundReward;
     import dmangos.world.movement : Position;
     import dmangos.world.opcodes;
     import dmangos.world.updatefields;
@@ -2230,7 +2230,7 @@ mixin template BattlegroundHandlers()
     /// The player's team as the battlegrounds count it: 0 the Alliance, 1 the Horde.
     package ubyte battlegroundTeam()
     {
-        import dmangos.world.clientdata : Team;
+        import dmangos.world.data.clientdata : Team;
 
         return env.clientData.teamForRace(player.data.race) == Team.horde ? 1 : 0;
     }
@@ -2331,7 +2331,7 @@ mixin template BattlegroundHandlers()
      */
     package void enterBattleground(const BattlegroundEntry e)
     {
-        import dmangos.world.clientdata : MapType;
+        import dmangos.world.data.clientdata : MapType;
 
         if (battleground_.instance == e.instance && (instanceId_ == e.instance || transferring))
             return;
@@ -2549,7 +2549,7 @@ mixin template BattlegroundHandlers()
      * here and the quest log's changed rows are written with the receipt, its honor and its reputation. A payment
      * that does not commit is tried at the next poll; the credit is not applied twice meanwhile.
      */
-    package void payBattlegroundEventReward(const ref imported!"dmangos.world.database".BattlegroundEventReward event)
+    package void payBattlegroundEventReward(const ref imported!"dmangos.world.data.database".BattlegroundEventReward event)
     {
         import dmangos.world.quests : QuestStatus;
 
@@ -2578,11 +2578,11 @@ mixin template BattlegroundHandlers()
 
     /// The payment of `reward`, with `quests` written alongside; `commit` writes it with its receipt. Whether it paid.
     private bool payBattleground(const ref BattlegroundReward reward, imported!"dmangos.world.quests".QuestStatus[] quests,
-        scope bool delegate(ref const imported!"dmangos.world.database".BattlegroundPayment) commit)
+        scope bool delegate(ref const imported!"dmangos.world.data.database".BattlegroundPayment) commit)
     {
         import std.algorithm.comparison : max;
         import dmangos.mysql : TransactionLost;
-        import dmangos.world.database : BattlegroundPayment, MailRecord;
+        import dmangos.world.data.database : BattlegroundPayment, MailRecord;
         import dmangos.world.defines : nullBag, nullSlot, inventorySlotBag0;
         import dmangos.world.inventory : Inventory, Item, ItemChange, ItemPosCount, ItemState, itemDynFlagBound;
         import dmangos.world.reputation : Reputation;
@@ -2827,7 +2827,7 @@ mixin template BattlegroundHandlers()
      */
     package void joinBattlegroundAsGroup(BattlegroundType type, uint desired)
     {
-        import dmangos.world.clientdata : Team;
+        import dmangos.world.data.clientdata : Team;
 
         auto group = groups.of(player.guid);
         if (group is null)
@@ -3390,9 +3390,9 @@ unittest
 
     // A graveyard the battleground closes is not chosen; one it gives a team is.
     import dmangos.world.death : closestGraveyard, teamAlliance, teamInvalid;
-    import dmangos.world.worlddata : GraveyardLink, graveyardLinkKey;
+    import dmangos.world.data.worlddata : GraveyardLink, graveyardLinkKey;
     import dmangos.dbc : buildDbc;
-    import dmangos.world.clientdata : worldSafeLocsFormat;
+    import dmangos.world.data.clientdata : worldSafeLocsFormat;
 
     import dmangos.bytes : bits = floatBits;
     context.client.worldSafeLocs = typeof(context.client.worldSafeLocs).parse(buildDbc(worldSafeLocsFormat,

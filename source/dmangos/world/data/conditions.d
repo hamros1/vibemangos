@@ -8,12 +8,12 @@
  * have yet (world states, world scripts, encounters) are never met: a menu option that needs one stays hidden, which errs
  * towards showing less. Each such type is logged once.
  */
-module dmangos.world.conditions;
+module dmangos.world.data.conditions;
 
 import dmangos.world.spellids;
 
 import dmangos.log;
-import dmangos.world.clientdata : ClientData, Team;
+import dmangos.world.data.clientdata : ClientData, Team;
 import dmangos.world.player : Player;
 
 /// What a condition checks: the `conditions.type` column's values.
@@ -97,7 +97,7 @@ struct ConditionSubject
 }
 
 /// Signed comparison shared by condition rows and binary world-state expressions.
-package bool compareConditionOperands(uint op, int lhs, int rhs)
+package(dmangos.world) bool compareConditionOperands(uint op, int lhs, int rhs)
 {
     switch (op)
     {

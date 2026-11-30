@@ -25,7 +25,7 @@ import std.array : array, replace;
 import std.uni : toLower;
 
 import dmangos.protocol.channel : channelNotify;
-import dmangos.world.clientdata : ChatChannelsEntry, ClientData, Team;
+import dmangos.world.data.clientdata : ChatChannelsEntry, ClientData, Team;
 import dmangos.world.opcodes : ChatType, Language, Opcode;
 import dmangos.protocol.chat : chatPacket;
 
@@ -734,7 +734,7 @@ struct ChannelManagers
 version (unittest)
 {
     import dmangos.dbc : buildDbc;
-    import dmangos.world.clientdata : chatChannelsFormat;
+    import dmangos.world.data.clientdata : chatChannelsFormat;
     import dmangos.world.testdata : testClientData;
 
     final class TestMember : ChannelMember

@@ -237,7 +237,7 @@ unittest
         import std.array : split;
         import std.process : environment;
         import dmangos.mysql : ConnectionInfo, MySqlConnection;
-        import dmangos.world.database : MySqlWorldDatabase;
+        import dmangos.world.data.database : MySqlWorldDatabase;
 
         const library = environment["DMANGOS_REAL_DATA"].split("|")[1];
         const info = ConnectionInfo.parse(environment["DMANGOS_AUDIT_CHARACTERS"]);

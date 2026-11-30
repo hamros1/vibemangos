@@ -889,7 +889,7 @@ version (unittest) private bool startsWith(string s, string prefix) pure nothrow
 version (unittest)
 {
     import dmangos.world.context : WorldContext;
-    import dmangos.world.database : MemoryWorldDatabase;
+    import dmangos.world.data.database : MemoryWorldDatabase;
 
     // A world with the war effort's first two phases' events and the Alliance bars' first pile, from
     // `world_state` text `saved`.

@@ -148,7 +148,7 @@ mixin template PetHandlers()
     import dmangos.world.creatureai : ReactState;
     import dmangos.world.unit : UnitRef;
     import dmangos.world.experience : KillValue;
-    import dmangos.world.database : AuraRecord, PetRecord, PetSpellRecord;
+    import dmangos.world.data.database : AuraRecord, PetRecord, PetSpellRecord;
     import dmangos.world.defines : UnitFlags;
     import dmangos.world.movement : baseMoveSpeed, MovementInfo, MoveType, Position;
     import dmangos.world.npchandlers : NpcFlag;
@@ -2077,7 +2077,7 @@ mixin template PetHandlers()
     @Handles(Opcode.CMSG_PET_RENAME, WorldState.inWorld)
     void handlePetRename(const ClientPetRename request)
     {
-        import dmangos.world.worlddata : toLowerName;
+        import dmangos.world.data.worlddata : toLowerName;
 
         auto pet = ownPetNamed(request.guid);
         if (pet is null || !(pet.values.get!UNIT_FIELD_FLAGS & unitFlagPetRename))

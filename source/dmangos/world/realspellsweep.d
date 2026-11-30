@@ -27,7 +27,7 @@ import std.algorithm.searching : canFind;
 import std.format : format;
 import dmangos.world.character : Character;
 import dmangos.world.unit : UnitKind, UnitRef;
-import dmangos.world.clientdata : ClientData;
+import dmangos.world.data.clientdata : ClientData;
 import dmangos.world.creature : Creature, TempSpawnType;
 import dmangos.world.defines : Power;
 import dmangos.world.movement : Position;
@@ -40,7 +40,7 @@ import dmangos.world.spells : SpellInfo;
 import dmangos.world.testclient : TestClient;
 import dmangos.world.unit : UnitRef;
 import dmangos.world.updatefields;
-import dmangos.world.worlddata : WorldData;
+import dmangos.world.data.worlddata : WorldData;
 
 /// A spell the sweep casts: of which class, and whether it is only ever triggered (a proc, a talent's effect).
 struct Sweepable

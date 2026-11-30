@@ -5,7 +5,7 @@
  * `MySqlWorldDatabase` runs the statements on MySQL.
  * `MemoryWorldDatabase` stands in for it in tests.
  */
-module dmangos.world.database;
+module dmangos.world.data.database;
 
 import dmangos.cluster.protocol : ScriptQuestCredit;
 import dmangos.world.honorweek : HonorWeekEntry;
@@ -24,12 +24,12 @@ import dmangos.world.creature : CreatureSpawn;
 import dmangos.world.gameobject : GameObjectSpawn;
 import dmangos.world.inventory : ItemChange, ItemRecord, ItemState;
 import dmangos.world.npcdata : VendorItem, readVendorItems;
-import dmangos.world.worldcatalog : WorldCatalog, WorldCatalogJournal, WorldCatalogKey, WorldCatalogVersion;
+import dmangos.world.data.worldcatalog : WorldCatalog, WorldCatalogJournal, WorldCatalogKey, WorldCatalogVersion;
 import dmangos.world.quests : QuestStatus;
 import dmangos.world.reputation : ReputationRecord;
 import dmangos.world.auctionhouse : AuctionRecord;
 import dmangos.world.player : CharacterData, CharacterProgress, HomeBind, tutorialFields;
-import dmangos.world.worlddata : AreaTriggerTeleport, areaTriggerTeleportQuery, creatureSpawnQuery, GameTele,
+import dmangos.world.data.worlddata : AreaTriggerTeleport, areaTriggerTeleportQuery, creatureSpawnQuery, GameTele,
     gameObjectSpawnFromRow, gameObjectSpawnQuery, gameTeleQuery;
 import dmangos.world.playercreate : NewCharacter;
 

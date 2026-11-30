@@ -53,7 +53,7 @@ import dmangos.script.api : EntityRef;
 import dmangos.world.gm.commands : ChatColor, colored, dateTimeString, durationString,
     ctimeString, parseDuration, isIPv4Address, Nullable, Rest, secondsPerDay, secondsPerHour, secondsPerMinute;
 import dmangos.world.context : ShutdownTimer;
-import dmangos.world.database : LookupResult, LookupTable;
+import dmangos.world.data.database : LookupResult, LookupTable;
 import dmangos.world.gm.admin : msecsSince, numberAtStart;
 import dmangos.world.gm.targets : GmRemoteOp;
 import dmangos.world.map : packetBody;
@@ -622,7 +622,7 @@ bool handleRehashCommand(Character gm)
 /// `.server reloadtable <table>`: a table this server keeps in memory read again (the teleports).
 bool handleDbReloadCommand(Character gm, string table)
 {
-    import dmangos.world.worldcatalog : WorldCatalog, WorldCatalogKey;
+    import dmangos.world.data.worldcatalog : WorldCatalog, WorldCatalogKey;
 
     gm.context.settleWrites(); // what the GM commands wrote (spawns, vendors, ...) is read back
     if (table.length < 3)
@@ -1194,7 +1194,7 @@ bool handleNullFollowCommand(Character gm)
 bool handleForceRenameCommand(Character gm, string name)
 {
     import dmangos.world.characters : AtLoginFlags;
-    import dmangos.world.worlddata : toLowerName;
+    import dmangos.world.data.worlddata : toLowerName;
 
     if (name.length > 100)
         return false;
@@ -1508,7 +1508,7 @@ unittest
     import std.algorithm.searching : canFind;
     import dmangos.auth.accounts : AccountLevel;
     import dmangos.dbc : buildDbc;
-    import dmangos.world.clientdata : factionFormat;
+    import dmangos.world.data.clientdata : factionFormat;
     import dmangos.world.gm.commands : ChatColor;
     import dmangos.world.movement : Position;
     import dmangos.world.opcodes;

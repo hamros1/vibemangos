@@ -111,7 +111,7 @@ final class PvP
     }
 
     import dmangos.bytes : ByteReader, ByteWriter;
-    import dmangos.world.clientdata : Team;
+    import dmangos.world.data.clientdata : Team;
     import dmangos.world.defines : UnitFlags;
     import dmangos.world.group : GroupUpdate;
     import dmangos.world.updatefields;

@@ -27,7 +27,7 @@ import std.path : buildPath;
 import dmangos.log;
 import dmangos.mapfile;
 import dmangos.vmap.maptree : liquidLevel, LocationInfo, ModelCache, StaticMapTree, toInternal, vmapInvalidHeightValue;
-import dmangos.world.clientdata : AreaTableEntry, ClientData;
+import dmangos.world.data.clientdata : AreaTableEntry, ClientData;
 
 /// A tile's side, in yards.
 enum float sizeOfGrids = 533.33333f;
@@ -1085,7 +1085,7 @@ unittest
     import std.process : thisProcessID;
     import dmangos.bytes : ByteReader, ByteWriter;
     import dmangos.extractor.mmaps : buildGridTile;
-    import dmangos.world.clientdata : FactionTemplateEntry;
+    import dmangos.world.data.clientdata : FactionTemplateEntry;
     import dmangos.world.creature : Creature, CreatureParts, CreatureSpawn, CreatureTemplate;
     import dmangos.world.map : Map, MapSettings;
     import dmangos.world.motion : FollowMovement, followSpline, launch, PointMovement, WaypointMovement, WaypointNode;

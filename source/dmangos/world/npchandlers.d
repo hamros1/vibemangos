@@ -62,7 +62,7 @@ mixin template NpcHandlers()
     import std.algorithm.searching : any, canFind;
     import std.math : floor, sqrt;
     import dmangos.log;
-    import dmangos.world.conditions : ConditionSubject;
+    import dmangos.world.data.conditions : ConditionSubject;
     import dmangos.world.creature : Creature, Npc;
     import dmangos.world.defines : PlayerClass, SkillCategory;
     import dmangos.world.npcdata;
@@ -73,7 +73,7 @@ mixin template NpcHandlers()
     import dmangos.world.playercreate : CharacterBuilder, KnownAbilities, LearnEvent, NewSkill;
     import dmangos.world.spells : SpellEffect;
     import dmangos.world.updatefields;
-    import dmangos.world.worlddata : ItemTemplate;
+    import dmangos.world.data.worlddata : ItemTemplate;
 
 private:
     /// The interaction distance, in yards, to which both units' combat reach is added.

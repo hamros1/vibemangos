@@ -4,8 +4,8 @@ module dmangos.world.creaturepools;
 import std.random : Random;
 import dmangos.log : warning;
 import dmangos.mysql : DatabaseException;
-import dmangos.world.database : CreaturePoolState, InstanceCorpseRecord, WorldDatabase;
-import dmangos.world.worlddata : PoolChooser, PoolMember, WorldData;
+import dmangos.world.data.database : CreaturePoolState, InstanceCorpseRecord, WorldDatabase;
+import dmangos.world.data.worlddata : PoolChooser, PoolMember, WorldData;
 
 package final class CreaturePools
 {

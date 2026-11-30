@@ -636,7 +636,7 @@ unittest
     import dmangos.world.aurahandlers : ProcFlag;
     import dmangos.world.auras : AuraType, makeAura;
     import dmangos.world.caster : Caster;
-    import dmangos.world.clientdata : spellDurationFormat;
+    import dmangos.world.data.clientdata : spellDurationFormat;
     import dmangos.world.fencing : FencedDatabase;
     import dmangos.world.defines : Power;
     import dmangos.world.inworld : ArrivalAction;
@@ -811,7 +811,7 @@ unittest
 
     // A remote channel leeches only while the caster's node says it is aimed at this victim.
     import dmangos.cluster.protocol : AreaDamage;
-    import dmangos.world.clientdata : factionTemplateFormat, spellRangeFormat;
+    import dmangos.world.data.clientdata : factionTemplateFormat, spellRangeFormat;
     import dmangos.world.replication : encodePlayerState;
     import dmangos.world.spellcast : spellAttrEx3AlwaysHit, SpellCastResult, SpellTargets, TargetFlags;
     import dmangos.world.spellids : ImplicitTarget;
@@ -1132,7 +1132,7 @@ unittest
     import dmangos.script.api : EntityRef;
     import dmangos.scripts.barrens : TwiggyFlathead;
     import dmangos.scripts.teldrassil : Mist;
-    import dmangos.world.clientdata : factionTemplateFormat;
+    import dmangos.world.data.clientdata : factionTemplateFormat;
     import dmangos.world.motion : FollowMovement;
     import dmangos.world.quests : Quest, QuestState;
     import dmangos.world.teleport : moveTo;
@@ -1573,7 +1573,7 @@ unittest
     import std.typecons : AutoImplement;
     import dmangos.mysql : DatabaseException;
     import dmangos.world.creature : Creature;
-    import dmangos.world.database : OutdoorQuestUpdate, OutdoorScriptCheckpoint, OutdoorSummonRequest,
+    import dmangos.world.data.database : OutdoorQuestUpdate, OutdoorScriptCheckpoint, OutdoorSummonRequest,
         OutdoorWorldState, QuestActorCheckpoint, WorldDatabase;
     import dmangos.world.dbscripts : DbScriptStep, DbScriptType, ScriptCommand;
     import dmangos.world.objects : HighGuid, makeGuid;

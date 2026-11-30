@@ -23,7 +23,7 @@ import dmangos.world.remotespells : RemoteSpells;
 import dmangos.world.replication : Replica;
 import dmangos.world.scriptworld : ScriptWorld;
 import dmangos.world.objects : UpdateValues;
-import dmangos.world.worlddata : SpawnDataTemplate;
+import dmangos.world.data.worlddata : SpawnDataTemplate;
 import dmangos.world.worldenvironment : WorldEnvironment;
 
 /**

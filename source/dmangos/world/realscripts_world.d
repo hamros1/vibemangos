@@ -23,7 +23,7 @@ import dmangos.world.quests : QuestState;
 import dmangos.world.realscriptkit_raids;
 import dmangos.world.realscripts_raids : realData;
 import dmangos.world.realspelltests : haveRealData;
-import dmangos.world.worlddata : WorldData;
+import dmangos.world.data.worlddata : WorldData;
 
 /// An escort quest a script runs: the script's name, its creature, the quest that starts it.
 struct EscortCase
@@ -115,7 +115,7 @@ EscortCase[] escortCases(const WorldData data)
 /// The first active spawn of `entry` on a continent; its map 2 if none.
 private Position spawnOnContinent(const WorldData data, uint entry, out uint map)
 {
-    import dmangos.world.worlddata : PoolMember;
+    import dmangos.world.data.worlddata : PoolMember;
 
     foreach (const ref s; data.creatureSpawns)
         if (s.entry == entry && (s.map == 0 || s.map == 1) && data.pools.spawns(PoolMember.Kind.creature, s.guid))
@@ -282,7 +282,7 @@ string runEscort(const EscortCase c, bool leave, out long ms, bool only = false)
     import dmangos.world.quests : QuestStatus;
     import dmangos.world.spellcast : SpellTargets, TargetFlags;
     import dmangos.world.updatefields : UNIT_NPC_FLAGS;
-    import dmangos.world.worlddata : PoolMember;
+    import dmangos.world.data.worlddata : PoolMember;
 
     uint mapId;
     const data = realData;

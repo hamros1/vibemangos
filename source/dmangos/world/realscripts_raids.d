@@ -123,11 +123,11 @@ Position spawnOf(uint map, uint entry)
 }
 
 /// The world data the real-data tests run on.
-const(imported!"dmangos.world.worlddata".WorldData) realData()
+const(imported!"dmangos.world.data.worlddata".WorldData) realData()
 {
     import dmangos.world.realspelltests : RealWorld;
 
-    static imported!"std.typecons".Rebindable!(const(imported!"dmangos.world.worlddata".WorldData)) cached;
+    static imported!"std.typecons".Rebindable!(const(imported!"dmangos.world.data.worlddata".WorldData)) cached;
     if (cached is null)
         cached = RealWorld.make().context.data;
     return cached;

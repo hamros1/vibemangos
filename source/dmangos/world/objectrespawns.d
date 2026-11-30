@@ -11,9 +11,9 @@ import dmangos.world.gameobjectpools : GameObjectPools;
 import dmangos.world.grid : cellKeyAt;
 import dmangos.world.objects : HighGuid, highGuidOf, makeGuid, temporaryCounterStart, UpdateValues;
 import dmangos.world.map : Map;
-import dmangos.world.database : DungeonFightCheckpoint, InstanceChestRecord, InstanceCorpseRecord, PickpocketRecord,
+import dmangos.world.data.database : DungeonFightCheckpoint, InstanceChestRecord, InstanceCorpseRecord, PickpocketRecord,
     QuestActorCheckpoint, WorldDatabase;
-import dmangos.world.worlddata : EventCreature, EventMail, PoolMember, Ship, SpawnGroupCondition, SpellListEntry, WorldData;
+import dmangos.world.data.worlddata : EventCreature, EventMail, PoolMember, Ship, SpawnGroupCondition, SpellListEntry, WorldData;
 import dmangos.world.context : WorldContext;
 
 /// See the module documentation.
@@ -275,7 +275,7 @@ final class ObjectRespawns
     package void gameObjectPoolsDue(long time)
     {
         import std.algorithm.searching : canFind;
-        import dmangos.world.database : GameObjectPoolPlacement, GameObjectPoolState;
+        import dmangos.world.data.database : GameObjectPoolPlacement, GameObjectPoolState;
 
         if (!gameObjectPools.refresh())
             return;

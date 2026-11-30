@@ -100,11 +100,11 @@ These are pointer results crossing function scope. “Owner-backed” marks an e
 | `source/dmangos/world/classspells.d:377` | `aurasOf` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
 | `source/dmangos/world/classspells.d:1547` | `illuminatedSpell` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
 | `source/dmangos/world/classspelltests.d:99` | `spell` | Test helper returns a world-data row. Keep fixture alive for its consumers. |
-| `source/dmangos/world/clientdata.d:962` | `areaByFlag` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
-| `source/dmangos/world/clientdata.d:992` | `charSection` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
-| `source/dmangos/world/clientdata.d:1003` | `facialHair` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
-| `source/dmangos/world/clientdata.d:1054` | `talentSpellPos` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
-| `source/dmangos/world/clientdata.d:1063` | `chatChannelFor` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
+| `source/dmangos/world/data/clientdata.d:962` | `areaByFlag` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
+| `source/dmangos/world/data/clientdata.d:992` | `charSection` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
+| `source/dmangos/world/data/clientdata.d:1003` | `facialHair` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
+| `source/dmangos/world/data/clientdata.d:1054` | `talentSpellPos` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
+| `source/dmangos/world/data/clientdata.d:1063` | `chatChannelFor` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
 | `source/dmangos/world/context.d:248` | `weatherOf` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
 | `source/dmangos/world/context.d:1375` | `recentHandoff` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
 | `source/dmangos/world/context.d:1650` | `remotePlayer` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
@@ -157,9 +157,9 @@ These are pointer results crossing function scope. “Owner-backed” marks an e
 | `source/dmangos/world/spells.d:336` | `learnedSkill` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
 | `source/dmangos/world/unit.d:204` | `auraSet` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
 | `source/dmangos/world/unit.d:215` | `fields` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
-| `source/dmangos/world/worlddata.d:508` | `mapEntranceTrigger` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
-| `source/dmangos/world/worlddata.d:522` | `findTeleport` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
-| `source/dmangos/world/worlddata.d:559` | `createInfo` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
+| `source/dmangos/world/data/worlddata.d:508` | `mapEntranceTrigger` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
+| `source/dmangos/world/data/worlddata.d:522` | `findTeleport` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
+| `source/dmangos/world/data/worlddata.d:559` | `createInfo` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
 | `source/dmangos/world/worldpvp.d:1348` | `worldPvpGraveyard` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
 | `source/dmangos/world/worldspelltests.d:27` | `scripted` | Test helper returns a world-data row. Keep fixture alive for its consumers. |
 
@@ -1253,7 +1253,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 114 | type | <code>void auraEffect(SpellInfo* s, size_t i, AuraType type, ImplicitTarget target, int value = 0, int misc = 0)</code> | P |
 | 127 | lookup | <code>return me.castSpell(id in context.data.spells.spells, target ? SpellTargets(TargetFlags.unit, target)</code> | A |
 
-### `source/dmangos/world/clientdata.d`
+### `source/dmangos/world/data/clientdata.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -1342,7 +1342,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 457 | deref | <code>return *overridden;</code> | D |
 | 756 | addr, deref, type | <code>return *cast(uint*) &amp;number;</code> | U |
 
-### `source/dmangos/world/conditions.d`
+### `source/dmangos/world/data/conditions.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -1893,7 +1893,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 175 | lookup | <code>auto fear = makeAura((8122 in context.data.spells.spells), 0, 10, 8000, false, [0, 0, 0]);</code> | A |
 | 178 | lookup | <code>assert(session.castSpell((90001 in context.data.spells.spells), SpellTargets(TargetFlags.self, 0), false, 0)</code> | A |
 
-### `source/dmangos/world/database.d`
+### `source/dmangos/world/data/database.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -4044,7 +4044,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 193 | lookup | <code>auto m = who in copy.members;</code> | A |
 | 481 | addr | <code>foreach (p; [&amp;anduin, &amp;thrall])</code> | P |
 
-### `source/dmangos/world/worlddata.d`
+### `source/dmangos/world/data/worlddata.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -4103,7 +4103,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 992 | addr | <code>const t = &amp;towers[tower];</code> | P |
 | 1036 | addr | <code>const t = &amp;towers[tower];</code> | P |
 | 1235 | addr | <code>const state = &amp;context.worldPvp.state;</code> | P |
-| 1348 | return, type | <code>package const(imported!"dmangos.world.clientdata".WorldSafeLocsEntry)* worldPvpGraveyard(uint area)</code> | R |
+| 1348 | return, type | <code>package const(imported!"dmangos.world.data.clientdata".WorldSafeLocsEntry)* worldPvpGraveyard(uint area)</code> | R |
 
 ### `source/dmangos/world/worldspelltests.d`
 

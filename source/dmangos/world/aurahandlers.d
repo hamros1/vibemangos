@@ -934,7 +934,7 @@ private:
     /// Saves the auras that last (not passive ones), as they are now.
     package void saveAuras()
     {
-        import dmangos.world.database : AuraRecord;
+        import dmangos.world.data.database : AuraRecord;
 
         AuraRecord[] rows;
         foreach (aura; player.auras.list)
@@ -1061,7 +1061,7 @@ private:
      * A channel carried here (a clean handoff) keeps its aura; a channel's ground effect comes back detached, as its
      * own handling below does.
      */
-    private bool ownChannelGone(const ref SpellInfo spell, const ref imported!"dmangos.world.database".AuraRecord row)
+    private bool ownChannelGone(const ref SpellInfo spell, const ref imported!"dmangos.world.data.database".AuraRecord row)
     {
         enum uint channeled = 0x04, selfChanneled = 0x40;
         if (row.caster != player.guid || !(spell.attributesEx & (channeled | selfChanneled)))
@@ -1381,7 +1381,7 @@ unittest
     import dmangos.dbc : buildDbc;
     import dmangos.bytes : ByteWriter;
     import dmangos.world.auras : AuraType;
-    import dmangos.world.clientdata : factionTemplateFormat, spellCastTimesFormat, spellDurationFormat,
+    import dmangos.world.data.clientdata : factionTemplateFormat, spellCastTimesFormat, spellDurationFormat,
         spellRangeFormat;
     import dmangos.world.creature : Creature;
     import dmangos.world.defines : Stat;
@@ -1528,8 +1528,8 @@ unittest
 {
     import dmangos.dbc : buildDbc;
     import dmangos.world.auras : AuraType;
-    import dmangos.world.clientdata : spellDurationFormat;
-    import dmangos.world.database : AuraRecord;
+    import dmangos.world.data.clientdata : spellDurationFormat;
+    import dmangos.world.data.database : AuraRecord;
     import dmangos.world.movement : Position;
     import dmangos.world.opcodes;
     import dmangos.world.player : Player;
@@ -1618,7 +1618,7 @@ unittest
     import core.time : msecs;
     import dmangos.dbc : buildDbc;
     import dmangos.world.auras : AuraType;
-    import dmangos.world.clientdata : spellRadiusFormat;
+    import dmangos.world.data.clientdata : spellRadiusFormat;
     import dmangos.world.movement : Position;
     import dmangos.world.opcodes : Opcode;
     import dmangos.world.packets : ClientGroupName;
@@ -1704,7 +1704,7 @@ unittest
     auto context = newCreationContext(db);
     enum uint roots = 91_701;
     context.client.spellDurations = typeof(context.client.spellDurations).parse(imported!"dmangos.dbc".buildDbc(
-        imported!"dmangos.world.clientdata".spellDurationFormat, [[6u, 8000, 0, 8000]]), "SpellDuration.dbc");
+        imported!"dmangos.world.data.clientdata".spellDurationFormat, [[6u, 8000, 0, 8000]]), "SpellDuration.dbc");
     context.data.spells.spells[roots] = testSpell(roots, SpellEffect.applyAura, 6, 0); // at the target
     with (context.data.spells.spells.edit(roots))
     {
@@ -1733,7 +1733,7 @@ unittest
 // channel is gone, and so is its aura. Its other auras come back.
 unittest
 {
-    import dmangos.world.database : AuraRecord;
+    import dmangos.world.data.database : AuraRecord;
     import dmangos.world.movement : Position;
     import dmangos.world.spells : SpellEffect, SpellInfo;
     import dmangos.world.testclient;
