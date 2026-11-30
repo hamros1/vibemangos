@@ -15,9 +15,9 @@ import std.stdio : stderr;
 
 import dmangos.cluster.link : LoadReport;
 import dmangos.cluster.node : ClusterNode, CoordinatorSetup;
-import dmangos.world.clusterbridge : ClusterBridge;
+import dmangos.world.cluster.clusterbridge : ClusterBridge;
 import dmangos.world.movement : Position;
-import dmangos.world.fencing : FencedDatabase;
+import dmangos.world.cluster.fencing : FencedDatabase;
 import dmangos.world.writebehind : replayLog, WriteBehind, Writer;
 import dmangos.log;
 import dmangos.metrics : ServerMetrics;
@@ -27,8 +27,8 @@ import dmangos.net.server : installShutdownHandlers, NetSession, requestShutdown
 import dmangos.world.data.clientdata : ClientData;
 import dmangos.world.config : loadWorldConfig, WorldConfig;
 import dmangos.world.context : WorldContext;
-import dmangos.world.battlegroup : Battlegroup;
-import dmangos.world.battlegrouplease : battlegroupMaps, BattlegroupHostLease;
+import dmangos.world.cluster.battlegroup : Battlegroup;
+import dmangos.world.cluster.battlegrouplease : battlegroupMaps, BattlegroupHostLease;
 import dmangos.world.data.database : MySqlWorldDatabase;
 import dmangos.world.realm : RealmRegistration;
 import dmangos.world.session : WorldSession;

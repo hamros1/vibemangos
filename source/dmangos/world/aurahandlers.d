@@ -198,7 +198,7 @@ private:
     package void updateAreaAuras(Duration elapsed)
     {
         import core.time : seconds;
-        import dmangos.world.replication : Replica;
+        import dmangos.world.cluster.replication : Replica;
         import std.algorithm.comparison : min;
         import std.algorithm.searching : canFind;
         import dmangos.world.player : DeathState;
@@ -1206,7 +1206,7 @@ private:
                 if (channelled && channelled != player.guid)
                 {
                     import dmangos.world.classspells : CustomValues;
-                    import dmangos.world.replication : Replica;
+                    import dmangos.world.cluster.replication : Replica;
 
                     if (auto replica = cast(Replica) map.findObject(channelled))
                         castProcAtReplica(spell, replica, CustomValues.init);

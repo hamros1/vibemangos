@@ -243,7 +243,7 @@ unittest
 {
     import dmangos.world.creature : TempSpawnType;
     import dmangos.world.grid : cellKeyAt;
-    import dmangos.world.replication : encodeState;
+    import dmangos.world.cluster.replication : encodeState;
     import dmangos.world.spellids : ImplicitTarget, SpellEffect;
 
     auto db = newDatabase();

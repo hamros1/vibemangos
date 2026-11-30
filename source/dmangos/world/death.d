@@ -785,7 +785,7 @@ unittest
     import dmangos.world.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.player : DeathState, Player;
-    import dmangos.world.replication : Replicator;
+    import dmangos.world.cluster.replication : Replicator;
     import dmangos.world.testclient;
     import dmangos.world.updatefields : PLAYER_SELF_RES_SPELL, UNIT_FIELD_HEALTH;
 

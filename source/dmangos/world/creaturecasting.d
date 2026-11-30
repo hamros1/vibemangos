@@ -346,7 +346,7 @@ mixin template CreatureCasting()
 
     private ushort currentChannelPeer(imported!"dmangos.world.map".Map map_, ulong target)
     {
-        import dmangos.world.replication : Replica;
+        import dmangos.world.cluster.replication : Replica;
 
         if (map_.creatureAt(target) !is null)
             return 0;
@@ -942,7 +942,7 @@ mixin template CreatureCasting()
     private UnitRef spellTarget(ulong guid)
     {
         import dmangos.world.context : WorldContext;
-        import dmangos.world.replication : Replica;
+        import dmangos.world.cluster.replication : Replica;
 
         if (auto visible = combatTarget(world_, guid))
             return visible;
@@ -1541,7 +1541,7 @@ mixin template CreatureCasting()
     private bool sendCreatureAreaEffects(const(SpellInfo)* spell, ulong target, bool triggered, bool auraAbsent)
     {
         import dmangos.world.context : WorldContext;
-        import dmangos.world.replication : Replica;
+        import dmangos.world.cluster.replication : Replica;
         import dmangos.world.spelldamage : creatureAreaShape;
         import dmangos.world.spellselection : excludedAreaTarget;
         import dmangos.world.unit : combatRelations;
@@ -1884,7 +1884,7 @@ mixin template CreatureCasting()
     {
         import std.algorithm.sorting : sort;
         import dmangos.world.combat : creatureSwingInReach;
-        import dmangos.world.replication : Replica;
+        import dmangos.world.cluster.replication : Replica;
         import dmangos.world.spelldamage : spellJumpRadius;
         import dmangos.world.unit : UnitKind, combatRelations;
 
@@ -2112,7 +2112,7 @@ mixin template CreatureCasting()
     {
         import dmangos.world.context : WorldContext;
         import dmangos.world.defines : UnitFlags;
-        import dmangos.world.replication : Replica;
+        import dmangos.world.cluster.replication : Replica;
 
         auto context = lore;
         const(SpellInfo)*[3] spells;

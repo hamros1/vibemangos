@@ -1217,7 +1217,7 @@ mixin template ClassSpells()
     }
 
     private void castAreaTickTrigger(uint spellId, ulong target,
-        imported!"dmangos.world.replication".Replica replica)
+        imported!"dmangos.world.cluster.replication".Replica replica)
     {
         if (replica is null)
             castCustom(spellId, target);
@@ -1408,7 +1408,7 @@ mixin template ClassSpells()
      * (a Dummy Trigger on damage over time) is this, not a cast of its own.
      */
     private void pyroclasm(const(SpellInfo)* spell, ulong target,
-        imported!"dmangos.world.replication".Replica replica = null)
+        imported!"dmangos.world.cluster.replication".Replica replica = null)
     {
         import dmangos.world.spellcast : castTime, duration;
 

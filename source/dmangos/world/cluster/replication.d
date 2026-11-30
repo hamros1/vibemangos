@@ -8,7 +8,7 @@
  * a map object its players see like any other, which follows its spline so it stays where the real
  * one is, but runs no AI and is never saved. Personalized loot visibility is sent separately from public fields.
  */
-module dmangos.world.replication;
+module dmangos.world.cluster.replication;
 
 import dmangos.bytes : ByteReader, ByteWriter;
 import dmangos.world.data.clientdata : ClientData;
@@ -272,7 +272,7 @@ final class Replica : Replicable, Moving, PerViewer
     }
 
     /// The controller of a pet, charmed creature or guardian, from its replicated fields.
-    package @property ulong meleeController() const
+    package(dmangos.world) @property ulong meleeController() const
     {
         import dmangos.world.defines : UnitFlags;
         import dmangos.world.guardians : guardianMiscFlags;
@@ -297,7 +297,7 @@ final class Replica : Replicable, Moving, PerViewer
 
     private ElevatorMotion elevator;
 
-    package void setElevator(ElevatorPath path, uint delegate() clock)
+    package(dmangos.world) void setElevator(ElevatorPath path, uint delegate() clock)
     {
         elevator = ElevatorMotion(path, clock);
         if (elevator.active)
@@ -305,7 +305,7 @@ final class Replica : Replicable, Moving, PerViewer
     }
 
     /// The public geometry of a replica. The owner supplies its actual combat stats.
-    package imported!"dmangos.world.combat".Fighter meleeGeometry() const
+    package(dmangos.world) imported!"dmangos.world.combat".Fighter meleeGeometry() const
     {
         import dmangos.world.updatefields : UNIT_FIELD_COMBATREACH, UNIT_FIELD_HEALTH, UNIT_FIELD_LEVEL;
 

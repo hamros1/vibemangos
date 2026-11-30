@@ -1185,7 +1185,7 @@ unittest
     auto spawned = cast(Creature) map.findObject(makeGuidFor(row.entry, row.guid));
     assert(spawned !is null && spawned.template_.entry == 6774);
     gm.write(Opcode.CMSG_SET_SELECTION, ClientGuid(spawned.guid));
-    import dmangos.world.fencing : FencedDatabase;
+    import dmangos.world.cluster.fencing : FencedDatabase;
 
     context.database = new FencedDatabase(db, () => false);
     gm.say(".npc delete");

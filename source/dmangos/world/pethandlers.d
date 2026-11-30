@@ -1596,7 +1596,7 @@ mixin template PetHandlers()
 
         void carry(ulong guid, ubyte slot)
         {
-            import dmangos.world.migration : MigrantKind;
+            import dmangos.world.cluster.migration : MigrantKind;
 
             if (guid == removed)
                 return;
@@ -1788,7 +1788,7 @@ mixin template PetHandlers()
         import core.time : msecs;
         import dmangos.world.auras : AuraType;
         import dmangos.world.creatureai : ReactState;
-        import dmangos.world.migration : Migrant, MigrantKind;
+        import dmangos.world.cluster.migration : Migrant, MigrantKind;
 
         if (state.empty || state.read!uint != map.id || state.read!uint != map.instanceId)
             return;
@@ -2227,7 +2227,7 @@ mixin template PetHandlers()
     {
         import dmangos.cluster.protocol : TotemWeaponEnchant;
         import dmangos.world.player : DeathState;
-        import dmangos.world.replication : Replica;
+        import dmangos.world.cluster.replication : Replica;
         import dmangos.world.spellcast : radius;
 
         const reach = radius(*spell, effect, env.clientData);

@@ -26,7 +26,7 @@ import std.random : Random, uniform;
 
 import dmangos.world.data.clientdata : ClientData;
 import dmangos.world.map : Idler, Moving, PerViewer;
-import dmangos.world.replication : Replica, Replicable;
+import dmangos.world.cluster.replication : Replica, Replicable;
 import dmangos.vmap.math : Vector3;
 import dmangos.world.motion : fallToGround, followSpline, IdleMovement, MotionWorld, MovementGenerator, readMovement, saveMovement, WaypointStore;
 import dmangos.world.movement : baseMoveSpeed, MovementFlags, MovementInfo, MoveType, Position;

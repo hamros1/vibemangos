@@ -83,7 +83,7 @@ struct UnitRef
     Character session; /// a player's
     Creature creature;    /// a creature's
     Map map;              /// where it is
-    imported!"dmangos.world.replication".Replica replica; /// observed across a node boundary, for proc targets
+    imported!"dmangos.world.cluster.replication".Replica replica; /// observed across a node boundary, for proc targets
 
     /// The player of `session`, on its map.
     static UnitRef of(Character session)
@@ -515,7 +515,7 @@ struct UnitRef
 /// Use observed fields for a remote unit, including its melee controller's player flags when visible.
 package Relating combatRelations(UnitRef unit, const imported!"dmangos.world.data.clientdata".ClientData client)
 {
-    import dmangos.world.replication : Replica;
+    import dmangos.world.cluster.replication : Replica;
     import dmangos.world.updatefields : TypeId;
 
     if (unit.replica is null)

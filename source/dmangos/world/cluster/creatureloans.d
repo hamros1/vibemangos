@@ -3,12 +3,12 @@
  * help asks another node's creatures in reach, which come to this node for the fight and go home after it; their
  * corpses and state come and go with them.
  */
-module dmangos.world.creatureloans;
+module dmangos.world.cluster.creatureloans;
 
 import core.time : MonoTime, seconds;
 import dmangos.cluster.regions : Region, RegionState;
 import dmangos.world.creature : Creature, CreatureSpawn;
-import dmangos.world.migration : Migrant, encodeBundle;
+import dmangos.world.cluster.migration : Migrant, encodeBundle;
 import dmangos.world.unit : UnitRef;
 import dmangos.cluster.protocol : AreaDamage, CreatureLoan, CreatureSwing, GameObjectSpell, GmRemote, GroupCommand, GroupLootRoll,
     KillShare, LootCoinShare, PartyHeal, PeriodicResult, QuestLootCheck, ScriptSignal, SwingRetaliation;
@@ -30,16 +30,16 @@ final class CreatureLoans
         this.world = world;
     }
 
-    package Region[uint] localCreatureLoans;
+    package(dmangos.world) Region[uint] localCreatureLoans;
 
-    package MonoTime nextCreatureLoanCheck;
+    package(dmangos.world) MonoTime nextCreatureLoanCheck;
 
-    package bool creatureOnLoan(uint spawn)
+    package(dmangos.world) bool creatureOnLoan(uint spawn)
     {
         return world.cluster.creatureLease !is null && world.cluster.creatureLease(spawn).creature.spawn != 0;
     }
 
-    package const(CreatureSpawn)* loanSpawn(uint spawn, uint mapId)
+    package(dmangos.world) const(CreatureSpawn)* loanSpawn(uint spawn, uint mapId)
     {
         world.indexSpawns();
         if (const at = spawn in world.spawnIndex)
@@ -48,7 +48,7 @@ final class CreatureLoans
         return null;
     }
 
-    package void askCreatureLoans(Map map_, Creature caller, UnitRef enemy, float radius)
+    package(dmangos.world) void askCreatureLoans(Map map_, Creature caller, UnitRef enemy, float radius)
     {
         import dmangos.world.grid : cellKeyAt;
         import dmangos.world.defines : UnitFlags;
@@ -78,7 +78,7 @@ final class CreatureLoans
         }
     }
 
-    package ulong loanGuid(const(CreatureSpawn)* spawn)
+    package(dmangos.world) ulong loanGuid(const(CreatureSpawn)* spawn)
     {
         import dmangos.world.objects : HighGuid, makeGuid;
 
@@ -117,11 +117,11 @@ final class CreatureLoans
         return cast(ubyte[]) state.data;
     }
 
-    package void creatureLoanGained(const ref Region r, const(ubyte)[] state)
+    package(dmangos.world) void creatureLoanGained(const ref Region r, const(ubyte)[] state)
     {
         import dmangos.bytes : ByteReader;
         import dmangos.world.grid : cellKey, noCell;
-        import dmangos.world.migration : decodeBundle;
+        import dmangos.world.cluster.migration : decodeBundle;
 
         localCreatureLoans[r.id] = r;
         const spawn = loanSpawn(r.creature.spawn, r.creature.homeMap);
@@ -184,7 +184,7 @@ final class CreatureLoans
                     helper.ai.answerRemoteAssistance(map_.creatureAt(r.creature.caller), map_.unit(r.creature.enemy), map_);
     }
 
-    package bool restoreLoanCorpse(Map where, const ref CreatureSpawn spawn)
+    package(dmangos.world) bool restoreLoanCorpse(Map where, const ref CreatureSpawn spawn)
     {
         import dmangos.log : warning;
 
@@ -205,7 +205,7 @@ final class CreatureLoans
         return false;
     }
 
-    package void creatureLoanLost(const ref Region r)
+    package(dmangos.world) void creatureLoanLost(const ref Region r)
     {
         import dmangos.world.grid : cellKey;
 
@@ -229,7 +229,7 @@ final class CreatureLoans
         }
     }
 
-    package void updateCreatureLoans(MonoTime now)
+    package(dmangos.world) void updateCreatureLoans(MonoTime now)
     {
         import dmangos.world.grid : cellKey;
 

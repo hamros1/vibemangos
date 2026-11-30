@@ -130,12 +130,12 @@ final class GroupService
     private PlayerDirectory players;
     private GroupDirectory directory;
     private Groups allGroups;
-    /// The realm-wide checkpoint of a service (`dmangos.world.servicecheckpoint`), made by the world.
-    private imported!"dmangos.world.servicecheckpoint".RealmServiceCheckpoint delegate(ServiceKind) checkpointOf;
+    /// The realm-wide checkpoint of a service (`dmangos.world.cluster.servicecheckpoint`), made by the world.
+    private imported!"dmangos.world.cluster.servicecheckpoint".RealmServiceCheckpoint delegate(ServiceKind) checkpointOf;
     /// Who waits at the meeting stones (`dmangos.world.meetingstone`).
     MeetingStoneQueue meetingStones;
     private long sinceMeetingStones; // milliseconds since the queue last moved
-    private imported!"dmangos.world.servicecheckpoint".RealmServiceCheckpoint durable;
+    private imported!"dmangos.world.cluster.servicecheckpoint".RealmServiceCheckpoint durable;
     private bool savesCoordinatorState, clearOldCheckpoint;
     private ubyte[] lastSavedState;
     private MonoTime recoveredInvitesUntil;
@@ -150,7 +150,7 @@ final class GroupService
     /// The groups' service: what it runs on (`env`), the players (`players`), the members' view across nodes
     /// (`directory`) and the groups themselves.
     this(WorldEnvironment env, PlayerDirectory players, GroupDirectory directory, Groups allGroups,
-        imported!"dmangos.world.servicecheckpoint".RealmServiceCheckpoint delegate(ServiceKind) checkpointOf)
+        imported!"dmangos.world.cluster.servicecheckpoint".RealmServiceCheckpoint delegate(ServiceKind) checkpointOf)
     {
         this.checkpointOf = checkpointOf;
         this.env = env;
@@ -164,7 +164,7 @@ final class GroupService
     {
         import dmangos.log : warning;
         import dmangos.plaindata : decode;
-        import dmangos.world.servicecheckpoint : RealmServiceCheckpoint;
+        import dmangos.world.cluster.servicecheckpoint : RealmServiceCheckpoint;
 
         stopCoordinator();
         savesCoordinatorState = true;

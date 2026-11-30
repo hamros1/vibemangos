@@ -2,9 +2,9 @@
  * A gateway keeps the socket and routes its player's simulation. Every handoff goes through
  * the gateway so the coordinator can fence the exact process that owns the saved character.
  */
-module dmangos.world.gatewaysessions;
+module dmangos.world.cluster.gatewaysessions;
 
-package mixin template GatewaySessions()
+package(dmangos.world) mixin template GatewaySessions()
 {
     import core.time : MonoTime, seconds;
     import dmangos.cluster.protocol : GatewaySessionRoute, PlayerMessage, PlayerMessageKind, SessionRoute,

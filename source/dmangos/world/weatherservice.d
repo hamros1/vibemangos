@@ -5,7 +5,7 @@ import core.time : Duration;
 import std.random : Random, unpredictableSeed;
 import dmangos.cluster.services : Call, Service, ServiceKind;
 import dmangos.world.context : WorldContext;
-import dmangos.world.servicecheckpoint : RealmServiceCheckpoint;
+import dmangos.world.cluster.servicecheckpoint : RealmServiceCheckpoint;
 import dmangos.world.weather : Weather, WeatherType, seasonOf, weatherChangeInterval;
 
 struct WeatherWatch

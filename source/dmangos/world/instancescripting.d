@@ -16,7 +16,7 @@ import dmangos.world.context : WorldContext;
 import dmangos.world.movement : Position;
 import dmangos.world.gameobject : GameObject;
 import dmangos.world.map : Map, MapObject;
-import dmangos.world.migration : Migrant, MigrantKind, decodeBundle, encodeBundle;
+import dmangos.world.cluster.migration : Migrant, MigrantKind, decodeBundle, encodeBundle;
 
 /// What `instance.data` starts with when a dungeon script wrote it.
 enum string instanceDataPrefix = "dmangos-script:";

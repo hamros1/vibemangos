@@ -659,7 +659,7 @@ unittest
     import dmangos.world.creature : CreatureSpawn;
     import dmangos.world.defines : UnitFlags;
     import dmangos.world.grid : cellKeyAt;
-    import dmangos.world.replication : encodePlayerState, encodeState;
+    import dmangos.world.cluster.replication : encodePlayerState, encodeState;
 
     auto db = newDatabase();
     auto home = newCreationContext(db), first = newCreationContext(db), second = newCreationContext(db);
@@ -800,7 +800,7 @@ unittest
     import dmangos.world.creature : CreatureSpawn;
     import dmangos.world.defines : UnitFlags;
     import dmangos.world.grid : cellKeyAt;
-    import dmangos.world.replication : encodePlayerState, encodeState;
+    import dmangos.world.cluster.replication : encodePlayerState, encodeState;
     import dmangos.world.spellcast : SpellTargets;
     import dmangos.world.spellids : SpellEffect;
 

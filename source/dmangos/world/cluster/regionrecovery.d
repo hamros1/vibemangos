@@ -4,13 +4,13 @@
  * brings back: outdoor quests' actors, outdoor and dungeon fights, scripted objects, corpses and chests, charms,
  * and respawn times.
  */
-module dmangos.world.regionrecovery;
+module dmangos.world.cluster.regionrecovery;
 
 import dmangos.bytes : ByteReader;
 import dmangos.cluster.regions : Region;
 import dmangos.world.creature : Creature, CreatureSpawn, TempSpawnType;
 import dmangos.world.gameobject : GameObject, GameObjectSpawn, GameObjectTemplate, GameObjectType;
-import dmangos.world.migration : Migrant, MigrantKind, encodeBundle;
+import dmangos.world.cluster.migration : Migrant, MigrantKind, encodeBundle;
 import dmangos.world.grid : cellKeyAt;
 import dmangos.world.objects : HighGuid, highGuidOf, makeGuid, temporaryCounterStart;
 import dmangos.world.bgqueue : battlegroundOfMap;
@@ -45,7 +45,7 @@ final class RegionRecoverer
     {
         import dmangos.log : info;
         import dmangos.cluster.services : isServiceMap, serviceOfMap;
-        import dmangos.world.migration : encodeBundle;
+        import dmangos.world.cluster.migration : encodeBundle;
         import std.format : format;
 
         // Load additions before restoring live bundles or loading newly owned cells.
@@ -167,12 +167,12 @@ final class RegionRecoverer
             }
     }
 
-    package bool physicalWorldRegion(const ref Region region)
+    package(dmangos.world) bool physicalWorldRegion(const ref Region region)
     {
         return !region.creature.spawn && env.clientData.maps.lookup(region.map) !is null && !world.dungeons.instanceable(region.map);
     }
 
-    package bool outdoorRegionCovers(Spawn)(const(Spawn)* spawn, const(Region)[] regions)
+    package(dmangos.world) bool outdoorRegionCovers(Spawn)(const(Spawn)* spawn, const(Region)[] regions)
     {
         import std.algorithm.searching : any;
 
@@ -180,30 +180,30 @@ final class RegionRecoverer
             && r.rect.containsKey(cellKeyAt(spawn.x, spawn.y)));
     }
 
-    package QuestActorCheckpoint[ulong] outdoorQuestActors;
-    package struct QuestActorRegionGrant
+    package(dmangos.world) QuestActorCheckpoint[ulong] outdoorQuestActors;
+    package(dmangos.world) struct QuestActorRegionGrant
     {
         Region region;
         bool clean;
     }
-    package QuestActorRegionGrant[uint] pendingQuestActorRegions;
-    package long retryQuestActorRecoveryAt;
+    package(dmangos.world) QuestActorRegionGrant[uint] pendingQuestActorRegions;
+    package(dmangos.world) long retryQuestActorRecoveryAt;
 
     /// A gained region whose corpses, chests or respawn timers could not be read yet (`retryRegionRecovery`).
-    package struct RegionRecovery
+    package(dmangos.world) struct RegionRecovery
     {
         Region region;
         bool clean; // its bundle arrived: only the database's corpses and chests are still to read
     }
-    package RegionRecovery[uint] pendingRegionRecovery;
-    package long retryRegionRecoveryAt;
+    package(dmangos.world) RegionRecovery[uint] pendingRegionRecovery;
+    package(dmangos.world) long retryRegionRecoveryAt;
 
     /**
      * Whether a gained cell waits for its region's recovery reads before it loads. Loaded first, the cell would
      * spawn afresh what the database still holds: an opened chest with new loot, a dead creature alive, an
      * escort's NPC without its escort (which the quest-actor recovery would then take for the escort's own).
      */
-    package bool recoveryHolds(uint map, ulong cell) const
+    package(dmangos.world) bool recoveryHolds(uint map, ulong cell) const
     {
         foreach (const ref pending; pendingRegionRecovery)
             if (pending.region.map == map && pending.region.rect.containsKey(cell))
@@ -214,7 +214,7 @@ final class RegionRecoverer
         return false;
     }
 
-    package void holdRegionRecovery(const(Region)[] gained, const(ubyte)[][uint] arriving)
+    package(dmangos.world) void holdRegionRecovery(const(Region)[] gained, const(ubyte)[][uint] arriving)
     {
         import dmangos.log : warning;
 
@@ -227,7 +227,7 @@ final class RegionRecoverer
     }
 
     /// Reads again what a gained region's recovery could not (`holdRegionRecovery`), then loads its cells.
-    package void retryRegionRecovery()
+    package(dmangos.world) void retryRegionRecovery()
     {
         import dmangos.log : info;
 
@@ -251,7 +251,7 @@ final class RegionRecoverer
     }
 
     /// Loads, near players and peers, the cells of `regions` that waited for their recovery.
-    package void loadHeldCells(const(Region)[] regions)
+    package(dmangos.world) void loadHeldCells(const(Region)[] regions)
     {
         bool[uint] looked;
         foreach (ref r; regions)
@@ -263,13 +263,13 @@ final class RegionRecoverer
             }
     }
 
-    package bool ownsQuestActor(const Creature creature)
+    package(dmangos.world) bool ownsQuestActor(const Creature creature)
     {
         return env.canWrite() && !creature.instanceId && !world.loans.creatureOnLoan(creature.spawn.guid)
             && (world.cluster.ownsCell is null || world.cluster.ownsCell(creature.spawn.map, cellKeyAt(creature.spawn.x, creature.spawn.y)));
     }
 
-    package void discardQuestActor(const Creature creature)
+    package(dmangos.world) void discardQuestActor(const Creature creature)
     {
         if (const actor = creature.guid in outdoorQuestActors)
             if (ownsQuestActor(creature))
@@ -284,7 +284,7 @@ final class RegionRecoverer
             }
     }
 
-    package void checkpointQuestActor(Map map, Creature creature, ulong player, bool immediate)
+    package(dmangos.world) void checkpointQuestActor(Map map, Creature creature, ulong player, bool immediate)
     {
         import dmangos.world.instancescripting : toHex;
 
@@ -329,7 +329,7 @@ final class RegionRecoverer
         env.worldDatabase.saveQuestActor(env.settings.realmId, state);
     }
 
-    package void checkpointOutdoorFight(Creature creature)
+    package(dmangos.world) void checkpointOutdoorFight(Creature creature)
     {
         import dmangos.world.updatefields : UNIT_FIELD_HEALTH, UNIT_FIELD_MAXHEALTH;
 
@@ -347,14 +347,14 @@ final class RegionRecoverer
     }
 
     /// Whether a player charms or possesses `creature` (Mind Control, the Orb of Domination's Razorgore).
-    package static bool controlledByPlayer(const Creature creature)
+    package(dmangos.world) static bool controlledByPlayer(const Creature creature)
     {
         import dmangos.world.updatefields : UNIT_FIELD_CHARMEDBY;
 
         return creature.petOwner || creature.meleeController || creature.values.get!UNIT_FIELD_CHARMEDBY != 0;
     }
 
-    package static bool hasOutdoorFactionChange(const Creature creature)
+    package(dmangos.world) static bool hasOutdoorFactionChange(const Creature creature)
     {
         import dmangos.world.updatefields : UNIT_FIELD_FACTIONTEMPLATE;
 
@@ -362,22 +362,22 @@ final class RegionRecoverer
             && creature.values.get!UNIT_FIELD_FACTIONTEMPLATE != creature.template_.faction;
     }
 
-    package struct ActiveDungeonFight
+    package(dmangos.world) struct ActiveDungeonFight
     {
         ulong guid;
         long savedAt;
     }
-    package ActiveDungeonFight[uint][uint] dungeonFights;
-    package bool[uint] pendingDungeonFights; // whether the map already has its live handoff bundle
-    package long retryDungeonFightsAt;
+    package(dmangos.world) ActiveDungeonFight[uint][uint] dungeonFights;
+    package(dmangos.world) bool[uint] pendingDungeonFights; // whether the map already has its live handoff bundle
+    package(dmangos.world) long retryDungeonFightsAt;
 
-    package bool ownsDungeonFights(Map where)
+    package(dmangos.world) bool ownsDungeonFights(Map where)
     {
         return env.settings.cluster.enabled && where.instanceId && !battlegroundOfMap(where.id)
             && env.canWrite() && world.dungeons.hostsDungeon(where.id);
     }
 
-    package void checkpointDungeonFight(Map where, Creature creature)
+    package(dmangos.world) void checkpointDungeonFight(Map where, Creature creature)
     {
         import dmangos.world.instancescripting : toHex;
         import dmangos.world.updatefields : UNIT_FIELD_HEALTH, UNIT_FIELD_MAXHEALTH;
@@ -423,14 +423,14 @@ final class RegionRecoverer
         }
     }
 
-    package void discardDungeonFight(uint instance, uint spawn)
+    package(dmangos.world) void discardDungeonFight(uint instance, uint spawn)
     {
         if (auto fights = instance in dungeonFights)
             if ((*fights).remove(spawn))
                 env.worldDatabase.deleteDungeonFight(instance, spawn);
     }
 
-    package void restoreDungeonFights(Map where, bool clean)
+    package(dmangos.world) void restoreDungeonFights(Map where, bool clean)
     {
         import dmangos.log : warning;
         import dmangos.mysql : DatabaseException;
@@ -505,7 +505,7 @@ final class RegionRecoverer
             }
     }
 
-    package void updateDungeonFights()
+    package(dmangos.world) void updateDungeonFights()
     {
         if (pendingDungeonFights.length && env.unixTime >= retryDungeonFightsAt)
             foreach (instance; pendingDungeonFights.keys)
@@ -529,7 +529,7 @@ final class RegionRecoverer
                     }
     }
 
-    package void waitForCombatPlayer(Creature creature)
+    package(dmangos.world) void waitForCombatPlayer(Creature creature)
     {
         if (creature.ai !is null && creature.ai.inCombat)
             foreach (target; creature.ai.threatList.byKey)
@@ -542,14 +542,14 @@ final class RegionRecoverer
     }
 
     /// The player field is zero for a living scripted summon or native outdoor combatant.
-    package void checkpointOutdoorCreature(Creature creature, bool immediate = false)
+    package(dmangos.world) void checkpointOutdoorCreature(Creature creature, bool immediate = false)
     {
         const state = outdoorCreatureCheckpoint(creature);
         if (state.actor)
             saveOutdoorScriptActor(state, immediate);
     }
 
-    package QuestActorCheckpoint outdoorCreatureCheckpoint(Creature creature, scope const uint* faction = null)
+    package(dmangos.world) QuestActorCheckpoint outdoorCreatureCheckpoint(Creature creature, scope const uint* faction = null)
     {
         if (!env.settings.cluster.enabled || !creature.alive || !ownsQuestActor(creature))
             return QuestActorCheckpoint.init;
@@ -560,7 +560,7 @@ final class RegionRecoverer
         return outdoorScriptActorState(creature.spawn.map, creature.guid, migrant);
     }
 
-    package void checkpointOutdoorScriptObject(Map map, GameObject go, bool immediate = false)
+    package(dmangos.world) void checkpointOutdoorScriptObject(Map map, GameObject go, bool immediate = false)
     {
         const expires = world.scriptedGameObjects.get(imported!"dmangos.world.map".GameObjectOnMap(map, go.guid), 0L);
         const state = outdoorObjectCheckpoint(map, go, expires);
@@ -568,14 +568,14 @@ final class RegionRecoverer
             saveOutdoorScriptActor(state, immediate);
     }
 
-    package bool durableOutdoorObject(Map map, uint type)
+    package(dmangos.world) bool durableOutdoorObject(Map map, uint type)
     {
         import std.algorithm.comparison : among;
 
         return env.settings.cluster.enabled && !map.instanceId && type.among(GameObjectType.generic, GameObjectType.spellFocus);
     }
 
-    package static bool durableScriptedSpawn(const ref GameObjectSpawn spawn, const ref GameObjectTemplate proto)
+    package(dmangos.world) static bool durableScriptedSpawn(const ref GameObjectSpawn spawn, const ref GameObjectTemplate proto)
     {
         import std.algorithm.comparison : among;
 
@@ -585,7 +585,7 @@ final class RegionRecoverer
                 || (proto.type == GameObjectType.chest && proto.data[3] && !proto.data[4] && !proto.data[5]));
     }
 
-    package QuestActorCheckpoint outdoorObjectCheckpoint(Map map, GameObject go, long expires)
+    package(dmangos.world) QuestActorCheckpoint outdoorObjectCheckpoint(Map map, GameObject go, long expires)
     {
         const nativeSpawn = durableScriptedSpawn(go.spawn, *go.template_);
         if ((!nativeSpawn && !durableOutdoorObject(map, go.type)) || map.instanceId || !env.settings.cluster.enabled
@@ -601,7 +601,7 @@ final class RegionRecoverer
         return outdoorScriptActorState(map.id, go.guid, migrant);
     }
 
-    package bool durableStaticDespawn(const ref GameObjectSpawn spawn, const ref GameObjectTemplate proto)
+    package(dmangos.world) bool durableStaticDespawn(const ref GameObjectSpawn spawn, const ref GameObjectTemplate proto)
     {
         return spawn.guid < temporaryCounterStart && spawn.respawnSeconds >= 0
             && proto.type != GameObjectType.transport && proto.type != GameObjectType.moTransport
@@ -609,7 +609,7 @@ final class RegionRecoverer
             && (env.worldData.pools is null || !env.worldData.pools.inPool(PoolMember.Kind.gameObject, spawn.guid));
     }
 
-    package QuestActorCheckpoint outdoorScriptActorState(uint map, ulong guid, ref Migrant migrant)
+    package(dmangos.world) QuestActorCheckpoint outdoorScriptActorState(uint map, ulong guid, ref Migrant migrant)
     {
         import dmangos.world.instancescripting : toHex;
 
@@ -617,7 +617,7 @@ final class RegionRecoverer
             toHex(encodeBundle(null, [migrant])));
     }
 
-    package void saveOutdoorScriptActor(const ref QuestActorCheckpoint state, bool immediate)
+    package(dmangos.world) void saveOutdoorScriptActor(const ref QuestActorCheckpoint state, bool immediate)
     {
         outdoorQuestActors[state.actor] = state;
         env.worldDatabase.saveQuestActor(env.settings.realmId, state);
@@ -625,7 +625,7 @@ final class RegionRecoverer
             world.settleWrites();
     }
 
-    package void updateOutdoorScriptActors()
+    package(dmangos.world) void updateOutdoorScriptActors()
     {
         import dmangos.world.gameobject : GoLootState;
 
@@ -665,7 +665,7 @@ final class RegionRecoverer
                 }
     }
 
-    package bool outdoorOpenableActor(const ref QuestActorCheckpoint actor)
+    package(dmangos.world) bool outdoorOpenableActor(const ref QuestActorCheckpoint actor)
     {
         import dmangos.world.objects : counterOf;
         import std.algorithm.comparison : among;
@@ -683,14 +683,14 @@ final class RegionRecoverer
         return false;
     }
 
-    package long nextScriptActorCheckpoint;
+    package(dmangos.world) long nextScriptActorCheckpoint;
 
-    package bool questActorRegion(const ref Region region, uint map, ulong home)
+    package(dmangos.world) bool questActorRegion(const ref Region region, uint map, ulong home)
     {
         return physicalWorldRegion(region) && region.map == map && region.rect.containsKey(home);
     }
 
-    package void forgetQuestActors(const(Region)[] lost)
+    package(dmangos.world) void forgetQuestActors(const(Region)[] lost)
     {
         import std.algorithm.searching : any;
 
@@ -706,7 +706,7 @@ final class RegionRecoverer
         }
     }
 
-    package void queueQuestActorRecovery(const(Region)[] gained, const(ubyte)[][uint] arriving)
+    package(dmangos.world) void queueQuestActorRecovery(const(Region)[] gained, const(ubyte)[][uint] arriving)
     {
         if (!env.settings.cluster.enabled)
             return;
@@ -716,7 +716,7 @@ final class RegionRecoverer
         refreshQuestActors();
     }
 
-    package void refreshQuestActors(bool retry = false)
+    package(dmangos.world) void refreshQuestActors(bool retry = false)
     {
         import dmangos.log : warning;
         import dmangos.mysql : DatabaseException;
@@ -792,7 +792,7 @@ final class RegionRecoverer
         }
     }
 
-    package bool restoreQueuedSummon(Map where, const ref QuestActorCheckpoint actor)
+    package(dmangos.world) bool restoreQueuedSummon(Map where, const ref QuestActorCheckpoint actor)
     {
         import dmangos.world.objects : counterOf;
 
@@ -803,7 +803,7 @@ final class RegionRecoverer
         return true;
     }
 
-    package bool restoreQuestActor(Map where, const ref QuestActorCheckpoint actor, bool nativeFight,
+    package(dmangos.world) bool restoreQuestActor(Map where, const ref QuestActorCheckpoint actor, bool nativeFight,
         scope bool delegate(ulong) ownsHome)
     {
         import dmangos.log : warning;
@@ -889,7 +889,7 @@ final class RegionRecoverer
     }
 
     /// False if the corpses could not be read (`holdRegionRecovery`).
-    package bool refreshOutdoorCorpses(const(Region)[] gained, const(Region)[] lost)
+    package(dmangos.world) bool refreshOutdoorCorpses(const(Region)[] gained, const(Region)[] lost)
     {
         import dmangos.log : warning;
         import dmangos.mysql : DatabaseException;
@@ -935,7 +935,7 @@ final class RegionRecoverer
         return true;
     }
 
-    package CreatureSpawn outdoorCorpseSpawn(const ref InstanceCorpseRecord corpse)
+    package(dmangos.world) CreatureSpawn outdoorCorpseSpawn(const ref InstanceCorpseRecord corpse)
     {
         import dmangos.log : warning;
         import dmangos.serialization : deserialize;
@@ -958,12 +958,12 @@ final class RegionRecoverer
         return CreatureSpawn.init;
     }
 
-    package bool hasOutdoorRespawn(uint spawn) const
+    package(dmangos.world) bool hasOutdoorRespawn(uint spawn) const
     {
         return world.creaturePools.manages(spawn) ? world.creaturePools.waiting(spawn) : (spawn in world.deadCreatures.respawnAt) !is null;
     }
 
-    package static Migrant outdoorCorpseMigrant(const ref CreatureSpawn spawn, const ref InstanceCorpseRecord corpse)
+    package(dmangos.world) static Migrant outdoorCorpseMigrant(const ref CreatureSpawn spawn, const ref InstanceCorpseRecord corpse)
     {
         import dmangos.world.instancescripting : fromHex;
 
@@ -972,7 +972,7 @@ final class RegionRecoverer
     }
 
     /// False if the opened chests could not be read (`holdRegionRecovery`).
-    package bool refreshOutdoorChests(const(Region)[] gained, const(Region)[] lost)
+    package(dmangos.world) bool refreshOutdoorChests(const(Region)[] gained, const(Region)[] lost)
     {
         import dmangos.log : warning;
         import dmangos.mysql : DatabaseException;
@@ -1001,7 +1001,7 @@ final class RegionRecoverer
         return true;
     }
 
-    package void releaseRegionCharms(const ref Region region)
+    package(dmangos.world) void releaseRegionCharms(const ref Region region)
     {
         import dmangos.world.objects : highGuidOf;
 
@@ -1015,7 +1015,7 @@ final class RegionRecoverer
     }
 
     /// With no live bundle, refresh previously known placements before loading the gained cells.
-    package size_t[] refreshSavedGameObjectPlacements(const(Region)[] gained, const(ubyte)[][uint] arriving)
+    package(dmangos.world) size_t[] refreshSavedGameObjectPlacements(const(Region)[] gained, const(ubyte)[][uint] arriving)
     {
         import std.algorithm.searching : any;
         import dmangos.cluster.regions : CellRect;
@@ -1073,7 +1073,7 @@ final class RegionRecoverer
         return edited;
     }
 
-    package bool timerHome(Spawn)(const ref Region region, uint guid, const(Spawn)[] spawns, const(size_t[uint]) index,
+    package(dmangos.world) bool timerHome(Spawn)(const ref Region region, uint guid, const(Spawn)[] spawns, const(size_t[uint]) index,
         out ulong cell)
     {
         if (const slot = guid in index)
@@ -1086,10 +1086,10 @@ final class RegionRecoverer
     }
 
     /// Timed-out-of-world spawns move with their home cells even when there is no live object.
-    package Migrant[] takeRegionRespawns(const ref Region region)
+    package(dmangos.world) Migrant[] takeRegionRespawns(const ref Region region)
     {
         import dmangos.bytes : ByteWriter;
-        import dmangos.world.migration : MigrantKind;
+        import dmangos.world.cluster.migration : MigrantKind;
 
         world.indexSpawns();
         Migrant[] timers;
@@ -1118,7 +1118,7 @@ final class RegionRecoverer
      * A clean handoff supplies its timers in the bundle. A crash only leaves the database rows. False if they
      * could not be read (`holdRegionRecovery`).
      */
-    package bool refreshRegionRespawns(const(Region)[] gained, const(ubyte)[][uint] arriving)
+    package(dmangos.world) bool refreshRegionRespawns(const(Region)[] gained, const(ubyte)[][uint] arriving)
     {
         if (!gained.length)
             return true;
@@ -1138,7 +1138,7 @@ final class RegionRecoverer
     }
 
     /// The respawn timers of regions gained without a bundle, from the database. False if they could not be read.
-    package bool syncColdRespawns(const(Region)[] cold)
+    package(dmangos.world) bool syncColdRespawns(const(Region)[] cold)
     {
         import dmangos.log : warning;
         import dmangos.mysql : DatabaseException;
@@ -1184,10 +1184,10 @@ final class RegionRecoverer
         return true;
     }
 
-    package MapObject restoreRegionMigrant(const ref Migrant migrant, Map destination, const ref Region region)
+    package(dmangos.world) MapObject restoreRegionMigrant(const ref Migrant migrant, Map destination, const ref Region region)
     {
         import dmangos.bytes : ByteReader;
-        import dmangos.world.migration : MigrantKind;
+        import dmangos.world.cluster.migration : MigrantKind;
 
         if (migrant.kind == MigrantKind.scriptRun)
         {

@@ -7,7 +7,7 @@ module dmangos.world.dynobject;
 
 import dmangos.world.movement : Position;
 import dmangos.world.objects;
-import dmangos.world.replication : Replicable;
+import dmangos.world.cluster.replication : Replicable;
 import dmangos.world.updatefields;
 
 /// See the module documentation.
@@ -78,7 +78,7 @@ final class DynamicObject : Replicable
 
 unittest
 {
-    import dmangos.world.replication : encodeState, Replica;
+    import dmangos.world.cluster.replication : encodeState, Replica;
 
     auto spot = new DynamicObject(5, 7, 10, 0, 8, Position(1, 2, 3, 0));
     assert(highGuidOf(spot.guid) == HighGuid.dynamicObject && spot.values.get!DYNAMICOBJECT_SPELLID == 10);

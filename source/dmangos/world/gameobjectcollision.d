@@ -416,10 +416,10 @@ unittest
     import dmangos.world.gameobject : GameObject, GameObjectSpawn, GameObjectTemplate;
     import dmangos.world.grid : cellKeyAt;
     import dmangos.world.map : Map, MapObject, MapSettings;
-    import dmangos.world.migration : Migrant, MigrantKind;
+    import dmangos.world.cluster.migration : Migrant, MigrantKind;
     import dmangos.world.motion : launch, WaypointMovement, WaypointNode;
     import dmangos.world.movement : MoveType;
-    import dmangos.world.replication : encodeSlots, encodeState;
+    import dmangos.world.cluster.replication : encodeSlots, encodeState;
 
     const directory = buildPath(tempDir, "dmangos-door-collision-" ~ thisProcessID.to!string);
     mkdir(directory);

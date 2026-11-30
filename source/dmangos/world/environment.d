@@ -986,7 +986,7 @@ unittest
     import dmangos.world.inworld : ArrivalAction;
     import dmangos.world.movement : MovementInfo, Position;
     import dmangos.world.player : DeathState;
-    import dmangos.world.replication : encodeState;
+    import dmangos.world.cluster.replication : encodeState;
     import dmangos.world.spellhandlers : testSpell;
     import dmangos.world.spellids : AuraType;
     import dmangos.world.terrain : pointAt;

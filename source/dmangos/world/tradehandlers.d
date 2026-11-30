@@ -245,7 +245,7 @@ package:
     void initiateTradeAtReplica(ulong target)
     {
         import dmangos.world.inworld : ArrivalAction;
-        import dmangos.world.replication : Replica;
+        import dmangos.world.cluster.replication : Replica;
 
         auto replica = cast(Replica) me.map.findObject(target);
         if (replica is null || replica.fields.type != TypeId.player)
@@ -700,7 +700,7 @@ unittest
     import dmangos.world.grid : cellKeyAt;
     import dmangos.world.inventory : ItemRecord;
     import dmangos.world.player : Player;
-    import dmangos.world.replication : encodePlayerState;
+    import dmangos.world.cluster.replication : encodePlayerState;
     import dmangos.world.testclient;
 
     auto db = newDatabase();

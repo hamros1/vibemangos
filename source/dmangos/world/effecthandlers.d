@@ -1272,7 +1272,7 @@ unittest
     import dmangos.world.data.clientdata : lockFormat;
     import dmangos.world.auras : makeAura;
     import dmangos.world.testclient : loggedIn, newCreationContext;
-    import dmangos.world.replication : encodeState;
+    import dmangos.world.cluster.replication : encodeState;
     import dmangos.world.grid : cellKeyAt;
 
     auto trap = cast(GameObject) a.map.findObject(first);

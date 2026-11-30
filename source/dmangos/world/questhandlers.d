@@ -1240,7 +1240,7 @@ private:
         import dmangos.world.gameobject : GameObject;
         import dmangos.world.movement : Position;
         import dmangos.world.player : DeathState;
-        import dmangos.world.replication : Replica;
+        import dmangos.world.cluster.replication : Replica;
         import dmangos.world.updatefields : OBJECT_FIELD_ENTRY, TypeId;
 
         int target;

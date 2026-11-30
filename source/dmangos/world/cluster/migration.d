@@ -5,7 +5,7 @@
  * state (`Creature.saveState`, `GameObject.saveState`): the new owner rebuilds each from its spawn
  * and loads the state, so the creature goes on where it was, as it was.
  */
-module dmangos.world.migration;
+module dmangos.world.cluster.migration;
 
 import dmangos.bytes : ByteReader, ByteWriter;
 import dmangos.world.creature : Creature, CreatureParts, CreatureSpawn, CreatureTemplate, Npc, NpcStandIn, TempSpawn, TempSpawnType, VirtualItem;
@@ -107,7 +107,7 @@ final class MigrantKeeper
         return saveMigratingObject(object);
     }
 
-    package Migrant savePlayerSummon(Creature creature, bool departing)
+    package(dmangos.world) Migrant savePlayerSummon(Creature creature, bool departing)
     {
         if (!(creature.guardianOwner || creature.totemOwner) || creature.summon.type == TempSpawnType.none
             || creature.spawn.guid < temporaryCounterStart)
@@ -117,14 +117,14 @@ final class MigrantKeeper
         return migrant;
     }
 
-    package Migrant saveMigratingObject(MapObject object, bool departing = true,
+    package(dmangos.world) Migrant saveMigratingObject(MapObject object, bool departing = true,
         const LootItem claimed = null, ulong looter = 0, long expiresOverride = 0, bool carryImpacts = true,
         scope const uint* factionOverride = null)
     {
         import dmangos.bytes : ByteWriter;
         import dmangos.serialization : serialize;
         import dmangos.world.gameobject : GameObject;
-        import dmangos.world.migration : MigrantKind;
+        import dmangos.world.cluster.migration : MigrantKind;
 
         ByteWriter w;
         if (auto creature = cast(Creature) object)
@@ -174,10 +174,10 @@ final class MigrantKeeper
         return Migrant(kind, gameObject.spawn.guid, 0, w.data);
     }
 
-    package Creature restorePlayerSummon(Map destination, const ref Migrant migrant, ulong owner)
+    package(dmangos.world) Creature restorePlayerSummon(Map destination, const ref Migrant migrant, ulong owner)
     {
         import dmangos.serialization : deserialize;
-        import dmangos.world.migration : MigrantKind;
+        import dmangos.world.cluster.migration : MigrantKind;
 
         if (migrant.kind != MigrantKind.summonedCreature)
             return null;
@@ -196,12 +196,12 @@ final class MigrantKeeper
         return restoreMigrantInInstance(m, 0);
     }
 
-    package MapObject restoreMigrantInInstance(const ref Migrant m, uint instance)
+    package(dmangos.world) MapObject restoreMigrantInInstance(const ref Migrant m, uint instance)
     {
         import dmangos.bytes : ByteReader;
         import dmangos.log : warning;
         import dmangos.world.gameobject : GameObject;
-        import dmangos.world.migration : MigrantKind;
+        import dmangos.world.cluster.migration : MigrantKind;
 
         world.indexSpawns();
         auto r = ByteReader(m.state);
@@ -227,7 +227,7 @@ final class MigrantKeeper
         return gameObject;
     }
 
-    package void loadMigrantCreature(Creature creature, uint instance, uint now, ref ByteReader reader)
+    package(dmangos.world) void loadMigrantCreature(Creature creature, uint instance, uint now, ref ByteReader reader)
     {
         import dmangos.world.updatefields : UNIT_FIELD_FACTIONTEMPLATE;
 
@@ -239,13 +239,13 @@ final class MigrantKeeper
     }
 
     /// A region may bring a saved GM spawn created after this node loaded its world data.
-    package MapObject restoreWorldMigrant(const ref Migrant migrant, Map destination)
+    package(dmangos.world) MapObject restoreWorldMigrant(const ref Migrant migrant, Map destination)
     {
         import dmangos.bytes : ByteReader;
         import dmangos.log : warning;
         import dmangos.mysql : DatabaseException;
         import dmangos.serialization : deserialize;
-        import dmangos.world.migration : MigrantKind;
+        import dmangos.world.cluster.migration : MigrantKind;
 
         world.indexSpawns();
         const durable = migrant.spawn < temporaryCounterStart;
@@ -348,7 +348,7 @@ final class MigrantKeeper
         return restored;
     }
 
-    package bool registerMigratedExpiry(GameObject go, Map destination, bool requiresExpiry)
+    package(dmangos.world) bool registerMigratedExpiry(GameObject go, Map destination, bool requiresExpiry)
     {
         const at = go.carriedExpiry;
         if (at > env.unixTime)
@@ -362,7 +362,7 @@ final class MigrantKeeper
         return false;
     }
 
-    package void bindMigrantLoot(MapObject restored, Map destination)
+    package(dmangos.world) void bindMigrantLoot(MapObject restored, Map destination)
     {
         import dmangos.world.gameobjecthandlers : bindChestLoot;
         import dmangos.world.loothandlers : bindCreatureLoot, bindLootDelivery;

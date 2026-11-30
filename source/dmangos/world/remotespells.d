@@ -12,7 +12,7 @@ import core.time : Duration, minutes, MonoTime, msecs, seconds;
 import dmangos.world.creature : Creature, CreatureParts, CreatureSpawn, CreatureTemplate, Npc, NpcStandIn, TempSpawn, TempSpawnType, VirtualItem;
 import dmangos.world.gameobject : GameObject, GameObjectSpawn, GameObjectTemplate, GameObjectType, GoLootState;
 import dmangos.world.movement : Position;
-import dmangos.world.replication : Replica, Replicator;
+import dmangos.world.cluster.replication : Replica, Replicator;
 import dmangos.world.objects : HighGuid, highGuidOf, makeGuid, temporaryCounterStart, UpdateValues;
 import dmangos.world.unit : UnitKind, UnitRef;
 import dmangos.world.opcodes : ChatType, Language, Opcode;
@@ -193,7 +193,7 @@ final class RemoteSpells
     package void activateNamedGameObject(UnitRef caster, const(SpellInfo)* spell, size_t effect, ulong guid,
         Position origin, bool triggered)
     {
-        import dmangos.world.replication : Replica;
+        import dmangos.world.cluster.replication : Replica;
 
         const shape = namedGameObjectRouting(spell, effect);
         if (!env.canWrite() || caster.kind == UnitKind.none || shape == ImplicitTarget.none)
@@ -373,7 +373,7 @@ final class RemoteSpells
 
     void gameObjectSpellArrived(ushort peer, const ref GameObjectSpell message)
     {
-        import dmangos.world.replication : Replica;
+        import dmangos.world.cluster.replication : Replica;
         import dmangos.world.updatefields : TypeId;
 
         if (!peer || !message.sequence || !env.canWrite())
@@ -940,7 +940,7 @@ final class RemoteSpells
         import dmangos.world.honor : HonorVictim;
         import dmangos.world.procs : ProcEx, ProcHit, spellProcFlags;
         import dmangos.world.relations : canAttack;
-        import dmangos.world.replication : Replica;
+        import dmangos.world.cluster.replication : Replica;
         import dmangos.world.spellareas : admitGroundDamage, damagingGroundEffect, refreshGroundAura;
         import dmangos.world.spellcast : radius, SpellMissInfo;
         import dmangos.world.spelldamage : creatureAreaShape, creatureTargetInRange, databaseSpellEffect,
@@ -1617,7 +1617,7 @@ final class RemoteSpells
         import dmangos.world.experience : grayLevel;
         import dmangos.world.honor : HonorVictim;
         import dmangos.world.procs : ProcEx, ProcHit, spellProcFlags;
-        import dmangos.world.replication : Replica;
+        import dmangos.world.cluster.replication : Replica;
         import dmangos.world.spellcast : SpellMissInfo;
         import dmangos.protocol.spell : healLog, nonMeleeDamageLog, spellMissLog;
         import dmangos.world.spellids : SpellEffect;
@@ -1731,7 +1731,7 @@ final class RemoteSpells
 
     package static UnitRef spellImpactTarget(Map map_, ushort peer, ulong guid)
     {
-        import dmangos.world.replication : Replica;
+        import dmangos.world.cluster.replication : Replica;
 
         if (!peer)
             return map_.unit(guid);
@@ -1796,7 +1796,7 @@ final class RemoteSpells
 
     void partyAreaAuraArrived(ushort peer, const ref imported!"dmangos.cluster.protocol".PartyAreaAura renewal)
     {
-        import dmangos.world.replication : Replica;
+        import dmangos.world.cluster.replication : Replica;
         import dmangos.world.updatefields : TypeId, UNIT_FIELD_HEALTH, UNIT_FIELD_SUMMONEDBY;
 
         if (!peer || !env.canWrite() || !sameAuraSubgroup(renewal.controller, renewal.target, renewal.group))
@@ -1821,7 +1821,7 @@ final class RemoteSpells
 
     void mindVisionTargetArrived(ushort peer, const ref MindVisionTarget message)
     {
-        import dmangos.world.replication : encodePlayerState;
+        import dmangos.world.cluster.replication : encodePlayerState;
         import dmangos.world.spellids : AuraType;
 
         if (!peer || !message.sequence || !message.caster || !message.target || !env.canWrite())
@@ -1845,7 +1845,7 @@ final class RemoteSpells
 
     void totemWeaponEnchantArrived(ushort peer, const ref TotemWeaponEnchant pulse)
     {
-        import dmangos.world.replication : Replica;
+        import dmangos.world.cluster.replication : Replica;
         import dmangos.world.spellcast : radius;
         import dmangos.world.spellids : AuraType;
         import dmangos.world.updatefields : OBJECT_FIELD_ENTRY, TypeId, UNIT_FIELD_HEALTH, UNIT_FIELD_SUMMONEDBY;
@@ -1885,7 +1885,7 @@ final class RemoteSpells
     void partyHealArrived(ushort peer, const ref PartyHeal message)
     {
         import std.algorithm.comparison : max;
-        import dmangos.world.replication : Replica;
+        import dmangos.world.cluster.replication : Replica;
         import dmangos.world.spelldamage : applyHealAmount, isChainHealEffect, isPartyHealEffect, spellJumpRadius,
             withinPartyHealRadius;
         import dmangos.world.spellids : SpellEffect;
@@ -1950,7 +1950,7 @@ final class RemoteSpells
     private void partyHealLanded(ushort peer, const ref PartyHeal message)
     {
         import dmangos.world.procs : ProcEx, ProcHit, spellProcFlags;
-        import dmangos.world.replication : Replica;
+        import dmangos.world.cluster.replication : Replica;
         import dmangos.protocol.spell : healLog;
         import dmangos.world.unit : UnitRef;
 
@@ -2077,7 +2077,7 @@ final class RemoteSpells
                 ai.attackedBy(source, victim.map);
                 ai.addThreat(source, message.amount);
             }
-            else if (auto mirror = cast(imported!"dmangos.world.replication".Replica) victim.map.findObject(message.caster))
+            else if (auto mirror = cast(imported!"dmangos.world.cluster.replication".Replica) victim.map.findObject(message.caster))
             {
                 ai.attackedBy(UnitRef.observed(mirror, victim.map), victim.map);
                 ai.addRemoteThreat(message.caster, message.amount);

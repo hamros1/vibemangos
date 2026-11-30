@@ -9,8 +9,8 @@ A world server without a `cluster` object in its configuration is **standalone**
 runs, and every rule below collapses into ordinary function calls inside one process.
 
 The code is `source/dmangos/cluster/` (membership, links, the message protocol, regions, ownership,
-the session directory, services) and, on the world server's side, `world/clusterbridge.d`
-(replication and player relay), `world/replication.d`, `world/migration.d`, `world/fencing.d`, and
+the session directory, services) and, on the world server's side, `world/cluster/clusterbridge.d`
+(replication and player relay), `world/cluster/replication.d`, `world/cluster/migration.d`, `world/cluster/fencing.d`, and
 the cluster wiring in `world/main.d` and `world/context.d`.
 
 ## What the client allows
@@ -365,7 +365,7 @@ saved.
 ## Objects moving with their region
 
 When a region is revoked toward a named next owner, its owner writes the state of every object
-homed in it (`Map.migrateOut`, `world/migration.d`): a creature's every field, its movement and exact
+homed in it (`Map.migrateOut`, `world/cluster/migration.d`): a creature's every field, its movement and exact
 spline, its movement generator, its vendor stock, its script state and the remaining time and
 ticks of its auras (`Creature.saveState`). Its corpse keeps its original decay and respawn deadlines,
 and any remaining corpse, skinning or pickpocketing loot keeps its contents and claims. Game objects
@@ -1009,7 +1009,7 @@ supplies what the who list, friend lists, group lists and GM commands show of ot
 
 A node must never write over a character that has since played elsewhere.
 
-* A cluster node's `WorldDatabase` is wrapped (`world/fencing.d`) so that while its lease has lapsed
+* A cluster node's `WorldDatabase` is wrapped (`world/cluster/fencing.d`) so that while its lease has lapsed
   every write is dropped. The wrapper is generated from the interface: every method that returns
   nothing is a write.
 * Writes are queued for a writer thread (`world/writebehind.d`), and each queued write carries the

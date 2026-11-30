@@ -1112,10 +1112,10 @@ private:
             && (!relating.playerControlled || (me.meleeController && meleeEnabled)) ? map : null;
     }
 
-    private imported!"dmangos.world.replication".Replica meleeReplica(Map world, ulong guid)
+    private imported!"dmangos.world.cluster.replication".Replica meleeReplica(Map world, ulong guid)
     {
         import dmangos.world.map : Map;
-        import dmangos.world.replication : Replica;
+        import dmangos.world.cluster.replication : Replica;
 
         if (auto map = world)
             if (auto copy = cast(Replica) map.findObject(guid))

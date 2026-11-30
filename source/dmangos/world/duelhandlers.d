@@ -303,7 +303,7 @@ private void testDuel(bool crossNode)
     import dmangos.world.grid : cellKeyAt;
     import dmangos.world.movement : Position;
     import dmangos.world.playercreate : NewSpell;
-    import dmangos.world.replication : encodePlayerState;
+    import dmangos.world.cluster.replication : encodePlayerState;
     import dmangos.world.opcodes;
     import dmangos.world.packets : ClientGuid;
     import dmangos.world.player : DeathState, Player;

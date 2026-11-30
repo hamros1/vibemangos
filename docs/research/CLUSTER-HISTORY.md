@@ -437,7 +437,7 @@ associative array, and keep replicas that are not walking out of the tick.
 ## Phase 4a: objects migrate with their region; fenced writes (implemented)
 
 * **Where a region goes.** A revoked region names its next owner (`Region.next`). Its owner writes
-  every object homed in it (`Map.migrateOut`, `dmangos.world.migration`): a creature's every field, its
+  every object homed in it (`Map.migrateOut`, `dmangos.world.cluster.migration`): a creature's every field, its
   movement and exact spline, its movement generator's timers and place on its path, and its vendor
   stock (`Creature.saveState`); a game object's fields. It keeps each one as a replica of the next
   owner's object, so its own players notice nothing, and lets its replicas elsewhere be replaced by the
@@ -451,7 +451,7 @@ associative array, and keep replicas that are not walking out of the tick.
 * **The same spawns everywhere.** Pools, spawn groups and spawn entries are chosen with a seed made from
   the cluster's name and realm (`WorldData.load`), so every node agrees on which creature a spawn is.
 * **A lost node's objects** are not migrated: its state died with it, and the new owner spawns afresh.
-* **Fenced writes** (`dmangos.world.fencing`). A cluster node's `WorldDatabase` is wrapped so that
+* **Fenced writes** (`dmangos.world.cluster.fencing`). A cluster node's `WorldDatabase` is wrapped so that
   while its lease has lapsed every write (every method returning nothing; generated from the interface)
   is dropped. A node whose lease lapses also ends every session; their logout saves are dropped and
   logged as not saved. Its accounts are given to other nodes only after that (phase 3b), so a node cut
