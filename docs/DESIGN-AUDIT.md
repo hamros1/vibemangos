@@ -92,7 +92,8 @@ Copies of one rule that have already come apart; each is a behaviour difference,
 2. **Flag constants redeclared** instead of their enums: creature extra flags (8 places), NPC flags beside `NpcFlag`
    (3), spawn flags, `releaseTimer`, `skillUnarmed`; class ids beside `PlayerClass`; the team links 469/67 three
    times. Fix: `CreatureExtraFlag`, `SpawnFlag`, and the existing enums used. **In part** (2026-11-30): `CreatureExtraFlag`
-   (creature.d), its eight local copies gone.
+   (creature.d), its eight local copies gone. The team factions 469/67: `allianceTeamFaction`, `hordeTeamFaction`
+   and `teamFaction(Team)` beside `Team` (clientdata.d), for the conditions, graveyards, battlegrounds, world PvP.
 3. **Raid script kit copied into 7 modules:** `where`, `between` and `retry = 400.msecs` each 7 times ✓; the
    `encounterOf` string mixin in four diverged versions. Fix: `dmangos.scripting.encounter` (helpers, an `Interval`,
    one encounter component; watch the script layout fingerprint). **In part** (2026-11-30): `where`, `between` and `retry` are

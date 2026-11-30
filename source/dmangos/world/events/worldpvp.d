@@ -406,9 +406,9 @@ struct WorldPvp
         final switch (towers[Tower.crownGuard].holder)
         {
         case Holder.alliance:
-            return 469;
+            return imported!"dmangos.world.data.clientdata".allianceTeamFaction;
         case Holder.horde:
-            return 67;
+            return imported!"dmangos.world.data.clientdata".hordeTeamFaction;
         case Holder.none:
             return 1;
         }

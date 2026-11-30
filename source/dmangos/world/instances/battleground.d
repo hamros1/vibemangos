@@ -61,7 +61,8 @@ enum int joinedDeserter = -2;
 immutable uint[4] extraScores = [0, 7, 2, 2];
 
 /// A graveyard's side for `Battleground.graveyardTeams` (the team's faction id), and closed.
-enum uint teamAllianceLink = 469, teamHordeLink = 67, teamInvalidLink = 1;
+enum uint teamAllianceLink = allianceTeamFaction, teamHordeLink = hordeTeamFaction, teamInvalidLink = 1;
+import dmangos.world.data.clientdata : allianceTeamFaction, hordeTeamFaction;
 
 /// The doors' event, and no event.
 enum ubyte eventDoors = 254, eventNone = 255;
@@ -3403,7 +3404,7 @@ unittest
     assert(me.deathState == DeathState.alive && copy.awaitingResurrection.length == 0, "the pulse brought it back");
 
     // A graveyard the battleground closes is not chosen; one it gives a team is.
-    import dmangos.world.character.death : closestGraveyard, teamAlliance, teamInvalid;
+    import dmangos.world.character.death : closestGraveyard, allianceTeamFaction, teamInvalid;
     import dmangos.world.data.worlddata : GraveyardLink, graveyardLinkKey;
     import dmangos.dbc : buildDbc;
     import dmangos.world.data.clientdata : worldSafeLocsFormat;
@@ -3412,11 +3413,11 @@ unittest
     context.client.worldSafeLocs = typeof(context.client.worldSafeLocs).parse(buildDbc(worldSafeLocsFormat,
         [[769u, mapWarsongGulch, bits(1400), bits(1500), bits(350), 0, 0, 0, 0, 0, 0, 0, 0, 0],
          [771u, mapWarsongGulch, bits(1000), bits(1500), bits(350), 0, 0, 0, 0, 0, 0, 0, 0, 0]]), "WorldSafeLocs.dbc");
-    context.data.graveyards[graveyardLinkKey(3277, 0)] = [GraveyardLink(769, 0), GraveyardLink(771, teamAlliance)];
+    context.data.graveyards[graveyardLinkKey(3277, 0)] = [GraveyardLink(769, 0), GraveyardLink(771, allianceTeamFaction)];
     const near = Position(1450, 1500, 350);
-    assert(closestGraveyard(context.data, context.client, mapWarsongGulch, near, teamAlliance, 3277, 0).id == 769);
+    assert(closestGraveyard(context.data, context.client, mapWarsongGulch, near, allianceTeamFaction, 3277, 0).id == 769);
     const uint[uint] closed = [769: teamInvalid];
-    assert(closestGraveyard(context.data, context.client, mapWarsongGulch, near, teamAlliance, 3277, 0, closed).id == 771);
+    assert(closestGraveyard(context.data, context.client, mapWarsongGulch, near, allianceTeamFaction, 3277, 0, closed).id == 771);
 }
 
 /// The GM can inspect and start a live match and send a world-state update to its clients.

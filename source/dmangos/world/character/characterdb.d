@@ -901,7 +901,7 @@ final class CharacterStatements
                 ~ "FROM character_battleground_data WHERE guid = ?")(player))
         {
             d.instance = row.get!uint(0);
-            d.team = row.get!uint(1) == teamHorde ? 1 : 0;
+            d.team = row.get!uint(1) == hordeTeamFaction ? 1 : 0;
             d.joinX = row.get!float(2);
             d.joinY = row.get!float(3);
             d.joinZ = row.get!float(4);
@@ -935,12 +935,12 @@ final class CharacterStatements
             if (d != BattlegroundData.init)
                 characters.execute!("INSERT INTO character_battleground_data (guid, instance_id, team, join_x, join_y, "
                     ~ "join_z, join_o, join_map) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")(player, d.instance,
-                    d.team ? teamHorde : teamAlliance, d.joinX, d.joinY, d.joinZ, d.joinO, d.joinMap);
+                    d.team ? hordeTeamFaction : allianceTeamFaction, d.joinX, d.joinY, d.joinZ, d.joinO, d.joinMap);
         });
     }
 
     /// `Team`, as the battleground row keeps it.
-    private enum uint teamAlliance = 469, teamHorde = 67;
+    import dmangos.world.data.clientdata : allianceTeamFaction, hordeTeamFaction;
 
     /// See `WorldDatabase.saveHonor`.
     void saveHonor(uint player, const HonorColumns c, const(HonorPointRecord)[] added)
