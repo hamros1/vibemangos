@@ -81,6 +81,7 @@ mixin template InWorldHandlers()
     import dmangos.protocol.ticket : ClientBug, ClientTicketCreate, ClientTicketUpdate;
     import core.time : Duration;
     import dmangos.world.session.inworld : ArrivalAction, HandoffAccount, HandoffCarried, HandoffWrites;
+    import dmangos.world.character.records : Record, RecordsRead, SaveOccasion;
 
     private ArrivalAction pendingArrival; // what a player moved here for does at its first tick
     private bool battlegroundCheckDue;    // arrived on a battleground's map: is its copy still here?
@@ -132,23 +133,14 @@ private:
         trading.cancelTrade(false, TradeStatus.targetLogout);
         dueling.end(DuelEnd.fled);
         if (!savedUnread) // the records it could not read stay as saved (`readSaved`)
-        {
-            if (player.deathState == DeathState.alive)
-                saveAuras();
-            saveCooldowns();
-            saveQuests();
-            reputations.saveReputation();
-            saveHonor();
-            enchanting.saveEnchantmentTimes();
-            itemUse.saveItemDurations();
-        }
+            saveRecords(SaveOccasion.leaving); // all but the battleground's, saved once it has left it (below)
         // A fenced simulation can be replaced behind a gateway. Its queue and channel state
         // still belong to the player, so only an authoritative session reports this logout.
         const authoritative = env.canWrite();
         if (authoritative)
             battlegroundLoggedOut();
         if (!savedUnread)
-            saveBattleground();
+            saveRecord(Record.battleground, SaveOccasion.leaving);
         deathOnLogout();
         taxi.onLeave();
         const progress = player.progress(secondsInWorld());
@@ -568,14 +560,10 @@ private:
         rituals.restoreRitualHandoff(r);
         restoreSummonsOnHandoff(r);
         readCastHandoff(r);
-        readSaved(() => loadAuras());
-        readSaved(() => loadHonor());
-        readSaved(() => loadBattleground());
-        readSaved(() => enchanting.loadEnchantmentTimers());
-        readSaved(() => itemUse.loadItemDurations(0));
-        readSaved(() => loadCooldowns());
-        readSaved(() => talents.loadTalentReset());
-        readSaved(() => contacts.loadSocial());
+        // Its saved records, all at once (`RecordsRead`): it was never offline.
+        readRecords(RecordsRead.beforeSpellbook);
+        readRecords(RecordsRead.beforeMap);
+        readRecords(RecordsRead.inWorld);
         refreshGuildFields();
         talents.applyPassiveSpells();
         readFlightHandoff(r);

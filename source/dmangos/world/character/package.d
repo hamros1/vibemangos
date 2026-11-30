@@ -1012,6 +1012,7 @@ private:
     // -----------------------------------------------------------------------
 
     mixin CharacterLogin;
+    mixin imported!"dmangos.world.character.records".SavedRecords;
     mixin InWorldHandlers;
     mixin TeleportHandlers;
     mixin NpcHandlers;

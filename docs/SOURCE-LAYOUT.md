@@ -91,6 +91,7 @@ source/dmangos/world/       the world server
     player.d                    a character in the world: loading, item and player objects, saving
     stats.d                     derived stats: item bonuses, health, mana, armor, attack power, damage
     store.d                     character save and delete statements, incl. guild, group, auction, mail
+    records.d                   the character's saved records beside its row: when each is read, how each is saved
   spells/                     spells and auras
     casting.d, spellhandlers.d  spell checks, targets and packets; casting, channels, effects, fishing
     auras.d, aurahandlers.d     auras: their fields, ticks, removal; applying them, cancelling them

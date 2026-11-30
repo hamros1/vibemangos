@@ -183,14 +183,7 @@ private:
         checkpointGmSession(true);
         if (savedUnread)
             return; // what is in memory lacks records it could not read: the saved ones stay (`readSaved`)
-        saveAuras();
-        saveCooldowns();
-        saveQuests();
-        reputations.saveReputation();
-        saveHonor();
-        saveBattleground();
-        enchanting.saveEnchantmentTimes();
-        itemUse.saveItemDurations();
+        saveRecords(imported!"dmangos.world.character.records".SaveOccasion.periodic);
     }
 
     /// A system message to everyone in the world.
