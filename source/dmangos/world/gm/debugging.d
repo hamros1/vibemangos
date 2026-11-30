@@ -540,7 +540,7 @@ bool handleRecallGoCommand(Character gm, Rest name)
     foreach (const ref place; gm.recallLocations())
         if (sameStart(name, place.name, name.length))
         {
-            gm.commandTeleport(place.map, Position(place.x, place.y, place.z, 0));
+            gm.travel.commandTeleport(place.map, Position(place.x, place.y, place.z, 0));
             return true;
         }
     return false;
@@ -597,7 +597,7 @@ bool handleRecallPortPlayerCommand(Character gm, string name, string location)
         {
             gm.gmLog(format!"ported %s to %s ( map: %u, x: %f, y: %f, z: %f )"(target.player.data.name, place.name,
                 place.map, place.x, place.y, place.z));
-            target.commandTeleport(place.map, Position(place.x, place.y, place.z, 0));
+            target.travel.commandTeleport(place.map, Position(place.x, place.y, place.z, 0));
             return true;
         }
     return false;

@@ -1746,7 +1746,7 @@ unittest
 
     void near(Battleground copy, Position at)
     {
-        assert(me.teleportTo(copy.mapId, Position(at.x + 5, at.y, at.z), null, copy.instance, true));
+        assert(me.travel.teleportTo(copy.mapId, Position(at.x + 5, at.y, at.z), null, copy.instance, true));
         user.write(Opcode.MSG_MOVE_TELEPORT_ACK, ClientTeleportAck(me.player.guid, 0, 0));
         user.read();
     }
@@ -2377,10 +2377,10 @@ final class Battlefield
     package(dmangos.world) void returnFromBattleground(const BattlegroundData back)
     {
         if (back.joinMap != 0 || back.joinX != 0 || back.joinY != 0)
-            if (me.teleportTo(back.joinMap, Position(back.joinX, back.joinY, back.joinZ, back.joinO)))
+            if (me.travel.teleportTo(back.joinMap, Position(back.joinX, back.joinY, back.joinZ, back.joinO)))
                 return;
         const home = me.player.data.homeBind;
-        me.teleportTo(home.map, Position(home.x, home.y, home.z, 0));
+        me.travel.teleportTo(home.map, Position(home.x, home.y, home.z, 0));
     }
 
     /**
@@ -2440,7 +2440,7 @@ final class Battlefield
             me.death.bringBack(1.0f);
         info!"%s: '%s' goes into %s (copy %s)"(me.remoteAddress, me.player.data.name, cast(BattlegroundType) e.type,
             e.instance);
-        me.teleportTo(start.map, Position(start.x, start.y, start.z, start.orientation), null, e.instance, false,
+        me.travel.teleportTo(start.map, Position(start.x, start.y, start.z, start.orientation), null, e.instance, false,
             e.requiresLiveCopy);
     }
 

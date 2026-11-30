@@ -317,7 +317,7 @@ final class Taxi
         case SavedFlight.node:
             if (const n = env.clientData.taxiNodes.lookup(node))
             {
-                me.teleportTo(n.mapId, Position(n.x, n.y, n.z, me.player.position.orientation));
+                me.travel.teleportTo(n.mapId, Position(n.x, n.y, n.z, me.player.position.orientation));
                 return;
             }
             goto case SavedFlight.invalid;
@@ -354,7 +354,7 @@ final class Taxi
     private void teleportHome()
     {
         const home = me.player.data.homeBind;
-        me.teleportTo(home.map, Position(home.x, home.y, home.z, me.player.position.orientation));
+        me.travel.teleportTo(home.map, Position(home.x, home.y, home.z, me.player.position.orientation));
     }
 
     private uint taxiSplineId;
@@ -388,7 +388,7 @@ final class Taxi
         me.flushPlayerChanges();
         me.pvp.pvpArrived();
         if (destination !is null)
-            me.teleportTo(me.map.id, Position(destination.x, destination.y, destination.z, me.player.position.orientation));
+            me.travel.teleportTo(me.map.id, Position(destination.x, destination.y, destination.z, me.player.position.orientation));
         me.petsOnArrival(); // the pet comes back (`Player::Unmount`: `ResummonPetTemporaryUnSummonedIfAny`)
     }
 

@@ -403,7 +403,7 @@ final class ObjectUse
         }
         import dmangos.world.objects.movement : Position;
 
-        me.teleportTo(me.player.data.map, Position(bestX, bestY, at.z, at.orientation)); // a teleport on the same map
+        me.travel.teleportTo(me.player.data.map, Position(bestX, bestY, at.z, at.orientation)); // a teleport on the same map
         const state = cast(ubyte)(standStateSitLowChair + t.data[1]);
         me.player.values.setByte!UNIT_FIELD_BYTES_1(0, state);
         me.deliver(imported!"dmangos.protocol.packet".packet(ServerStandStateUpdate(state)));

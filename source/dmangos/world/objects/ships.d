@@ -187,7 +187,7 @@ final class Ships
                 there.addEverywhere(s.object);
             info!"%s sails to map %s (%s aboard)"(s.ship.name, map, aboard.length);
             foreach (session; aboard)
-                session.rideShipAcross(map, at, s.object.guid, s.ship.entry);
+                session.travel.rideShipAcross(map, at, s.object.guid, s.ship.entry);
         }
     }
 }

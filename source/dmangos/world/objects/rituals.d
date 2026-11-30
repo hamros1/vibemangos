@@ -495,7 +495,7 @@ final class Rituals
             me.player.values.set!UNIT_FIELD_MOUNTDISPLAYID(0u);
             me.player.values.set!UNIT_FIELD_FLAGS(me.player.values.get!UNIT_FIELD_FLAGS & ~UnitFlags.taxiFlight);
         }
-        if (!me.teleportTo(point.map, Position(point.x, point.y, point.z, me.player.position.orientation),
+        if (!me.travel.teleportTo(point.map, Position(point.x, point.y, point.z, me.player.position.orientation),
             null, point.instance) && me.player !is null && !me.context.settleWrites())
             showPartySummon(point); // the move to another node waits on the database: the offer is accepted again
     }

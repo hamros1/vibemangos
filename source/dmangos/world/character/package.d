@@ -82,7 +82,7 @@ import dmangos.world.character.moveorders : MoveOrders;
 import dmangos.world.session.inworld : InWorldHandlers;
 import dmangos.world.character.itemhandlers : ItemHandlers;
 import dmangos.world.creatures.npchandlers : NpcHandlers;
-import dmangos.world.character.teleport : Teleport, TeleportHandlers;
+import dmangos.world.character.teleport : Teleport, Travel;
 import dmangos.world.core.context : Kickable, WorldContext;
 import dmangos.world.data.database : WorldAccount;
 import dmangos.world.objects : UpdateData, UpdatePacket;
@@ -127,7 +127,7 @@ final class Character : OnlinePlayer, Looter
     /// The connection its client talks through (here, or relaying to its home node).
     WorldSession connection;
 
-    mixin PacketDispatch!(Handles, "taxi", "mailbox", "auctioneer", "reputations", "talents", "trading", "dueling", "channels", "contacts", "enchanting", "professions", "homebind", "guardians", "crowdControl", "mounting", "pvp", "rituals", "durability", "grouping", "explorer", "itemUse", "procs", "moveOrders", "surroundings", "death", "looting", "objectUse", "guilding", "zonePvp", "battlefield");
+    mixin PacketDispatch!(Handles, "taxi", "mailbox", "auctioneer", "reputations", "talents", "trading", "dueling", "channels", "contacts", "enchanting", "professions", "homebind", "guardians", "crowdControl", "mounting", "pvp", "rituals", "durability", "grouping", "explorer", "itemUse", "procs", "moveOrders", "surroundings", "death", "looting", "travel", "objectUse", "guilding", "zonePvp", "battlefield");
 
     Taxi taxi; /// flight masters and the flight under way (`dmangos.world.character.taxihandlers`)
     Surroundings surroundings; /// the player in its surroundings: water, lava and slime, falls, the breath and fatigue bars
@@ -164,6 +164,7 @@ final class Character : OnlinePlayer, Looter
     ZonePvp zonePvp; /// outdoor PvP objectives: Silithyst, the towers and their world states (`dmangos.world.events.worldpvp`)
     Guilding guilding; /// the guild: invites, ranks, the roster, the charter and the tabard (`dmangos.world.social.guildhandlers`)
     ObjectUse objectUse; /// using game objects: chests, doors, chairs, meeting stones, locks and their loot (`dmangos.world.objects.gameobjecthandlers`)
+    Travel travel; /// teleports near and far, the far teleport's arrival, ships and the loading screen (`dmangos.world.character.teleport`)
     Looting looting; /// loot windows, rolls, kill rewards and items stored from loot (`dmangos.world.character.loothandlers`)
 
     // `Looter`: what loot asks of the player, done by its looting part.
@@ -304,6 +305,7 @@ final class Character : OnlinePlayer, Looter
         grouping = new Grouping(this);
         death = new Death(this);
         looting = new Looting(this);
+        travel = new Travel(this);
         objectUse = new ObjectUse(this);
         guilding = new Guilding(this);
         zonePvp = new ZonePvp(this);
@@ -801,7 +803,7 @@ final class Character : OnlinePlayer, Looter
     void spellTeleport(uint mapId, Position at)
     {
         if (player !is null)
-            commandTeleport(mapId, at);
+            travel.commandTeleport(mapId, at);
     }
 
     /// Kill credit for a battleground's objective (a mine taken, a tower assaulted) toward the player's quests.
@@ -956,7 +958,7 @@ final class Character : OnlinePlayer, Looter
 
 private:
 
-    void sendUpdate(const ref UpdateData update)
+    package(dmangos.world) void sendUpdate(const ref UpdateData update)
     {
         const packet = update.build();
         if (packet.compressed)
@@ -1050,7 +1052,6 @@ private:
     mixin CharacterLogin;
     mixin imported!"dmangos.world.character.records".SavedRecords;
     mixin InWorldHandlers;
-    mixin TeleportHandlers;
     mixin NpcHandlers;
     mixin ItemHandlers;
     package(dmangos.world) GmAccess gmAccess;
@@ -1310,10 +1311,10 @@ unittest
     hall.targetMap = 0;
     uint requirement;
     const mapEntry = context.client.maps.lookup(0);
-    assert(me.lockStatus(hall, mapEntry, requirement) == AreaLockStatus.pvpRank);
+    assert(me.travel.lockStatus(hall, mapEntry, requirement) == AreaLockStatus.pvpRank);
     me.honorStored.storedRating = 25_000; // rank 11: visual 7
     me.updateHonor();
-    assert(me.lockStatus(hall, mapEntry, requirement) == AreaLockStatus.ok);
+    assert(me.travel.lockStatus(hall, mapEntry, requirement) == AreaLockStatus.ok);
 }
 
 // Skinning: a looted beast with a skin is skinnable; the skin is its skinner's loot, and then the corpse goes.

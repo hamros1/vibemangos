@@ -189,7 +189,7 @@ bool handleWorldPortCommand(Character gm, uint mapId, float x, float y, float z)
     enum float gridEdge = 17_066.666f;
     if (fabs(x) >= gridEdge || fabs(y) >= gridEdge)
         return false;
-    gm.commandTeleport(mapId, Position(x, y, z, 0));
+    gm.travel.commandTeleport(mapId, Position(x, y, z, 0));
     return true;
 }
 
@@ -728,7 +728,7 @@ bool acceptGmSummonOffer(Character gm)
         return false;
     const offer = gm.gmState.summonOffer.get;
     gm.gmState.summonOffer.nullify();
-    gm.commandTeleport(offer.map, offer.position);
+    gm.travel.commandTeleport(offer.map, offer.position);
     return true;
 }
 

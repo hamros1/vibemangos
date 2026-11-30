@@ -4983,18 +4983,18 @@ private:
         if (b == ImplicitTarget.homeBind || spell.implicitTargetA[i] == ImplicitTarget.homeBind)
         {
             const home = player.data.homeBind;
-            commandTeleport(home.map, Position(home.x, home.y, home.z, player.position.orientation));
+            travel.commandTeleport(home.map, Position(home.x, home.y, home.z, player.position.orientation));
         }
         else if (b == ImplicitTarget.database || spell.implicitTargetA[i] == ImplicitTarget.database)
         {
             // The spell's own place (`spell_target_position`): a mage's teleports, a portal's.
             if (const to = spell.id in env.worldData.spellTargets)
-                commandTeleport(to.map, to.at);
+                travel.commandTeleport(to.map, to.at);
             else
                 info!"%s: spell %s teleports to a place `spell_target_position` does not have"(remoteAddress, spell.id);
         }
         else if (c.targets.mask & TargetFlags.destLocation)
-            commandTeleport(player.data.map, Position(c.targets.dest[0], c.targets.dest[1], c.targets.dest[2],
+            travel.commandTeleport(player.data.map, Position(c.targets.dest[0], c.targets.dest[1], c.targets.dest[2],
                 player.position.orientation));
         else
             info!"%s: spell %s teleports to a target not done yet (%s)"(remoteAddress, spell.id, b);

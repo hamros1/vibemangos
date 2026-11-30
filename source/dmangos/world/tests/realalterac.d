@@ -43,7 +43,7 @@ private class Valley
 
     void move(Position p)
     {
-        me.teleportTo(30, p, null, copy.instance, true);
+        me.travel.teleportTo(30, p, null, copy.instance, true);
         player.write(Opcode.MSG_MOVE_TELEPORT_ACK, ClientTeleportAck(me.player.guid, 0, 0));
         player.read();
     }
@@ -107,7 +107,7 @@ private class Valley
         enemy.battlefield.enterBattleground(BattlegroundEntry(true, copy.instance, cast(ubyte)(1-side), BattlegroundType.alteracValley));
         opponent.write(Opcode.MSG_MOVE_WORLDPORT_ACK, null);
         enemy.godModeCheat = true;
-        enemy.teleportTo(30, pos, null, copy.instance, true);
+        enemy.travel.teleportTo(30, pos, null, copy.instance, true);
         opponent.write(Opcode.MSG_MOVE_TELEPORT_ACK, ClientTeleportAck(enemy.player.guid, 0, 0));
         return opponent;
     }

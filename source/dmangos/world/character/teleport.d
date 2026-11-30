@@ -43,8 +43,32 @@ enum AreaLockStatus
 }
 
 /// See the module documentation.
-mixin template TeleportHandlers()
+final class Travel
 {
+    import dmangos.world.session.inworld : Leaving;
+    import core.time : MonoTime, seconds;
+
+
+
+
+
+
+
+
+
+    import dmangos.world.spells.auras : AuraInterrupt;
+    import dmangos.world.character : Character;
+    import dmangos.world.session : Handles, WorldState;
+    import dmangos.bytes;
+
+    private Character me;
+
+    ///
+    this(Character me)
+    {
+        this.me = me;
+    }
+
     import std.algorithm.comparison : among;
     import std.format : format;
     import dmangos.auth.accounts : AccountLevel;
@@ -62,7 +86,7 @@ mixin template TeleportHandlers()
     import dmangos.world.character.teleport : AreaLockStatus, Teleport;
     import dmangos.world.data.worlddata : AreaTriggerTeleport;
 
-private:
+package(dmangos.world):
     private ulong ridingShip;     /// the ship a far teleport carries the player across on (0: none)
     private uint ridingShipEntry;
     private Position rideOffset;  /// where on the ship
@@ -76,7 +100,7 @@ private:
     {
         import dmangos.world.objects.transports : passengerPosition;
 
-        const offset = player.movement.transportOffset;
+        const offset = me.player.movement.transportOffset;
         float x, y, z, o;
         passengerPosition(shipAt.x, shipAt.y, shipAt.z, shipAt.orientation, offset.x, offset.y, offset.z,
             offset.orientation, x, y, z, o);
@@ -86,7 +110,7 @@ private:
         scope (exit)
             ridingShip = 0;
         if (!teleportTo(mapId, Position(x, y, z, o), null, uint.max, true))
-            warning!"%s: '%s' could not cross on ship %s to map %s"(remoteAddress, player.data.name, shipEntry, mapId);
+            warning!"%s: '%s' could not cross on ship %s to map %s"(me.remoteAddress, me.player.data.name, shipEntry, mapId);
     }
 
     /**
@@ -102,11 +126,11 @@ private:
     package(dmangos.world) bool teleportTo(uint mapId, Position destination, const(AreaTriggerTeleport)* trigger = null,
         uint toInstance = uint.max, bool checked = false, bool requiresLiveBattleground = false)
     {
-        const client = env.clientData;
+        const client = me.env.clientData;
         if (!client.isValidMapCoord(mapId, destination.x, destination.y, destination.z, destination.orientation))
         {
-            warning!"%s: '%s' cannot be teleported to map %s (%.1f, %.1f, %.1f): not a valid position"(remoteAddress,
-                player.data.name, mapId, destination.x, destination.y, destination.z);
+            warning!"%s: '%s' cannot be teleported to map %s (%.1f, %.1f, %.1f): not a valid position"(me.remoteAddress,
+                me.player.data.name, mapId, destination.x, destination.y, destination.z);
             return false;
         }
         const mapEntry = client.maps.lookup(mapId);
@@ -114,19 +138,19 @@ private:
         // masters also into the copy of a player they go to).
         if (mapEntry.isBattleground)
         {
-            const mine = battlefield.battleground_.instance && (toInstance == uint.max || toInstance == battlefield.battleground_.instance);
-            if (!mine && !(toInstance != uint.max && allowsStaff("staff.game_master")))
+            const mine = me.battlefield.battleground_.instance && (toInstance == uint.max || toInstance == me.battlefield.battleground_.instance);
+            if (!mine && !(toInstance != uint.max && me.allowsStaff("staff.game_master")))
                 return false;
             if (toInstance == uint.max)
-                toInstance = battlefield.battleground_.instance;
+                toInstance = me.battlefield.battleground_.instance;
         }
         // Leaving a battleground's map for another: out of the copy.
-        if (player.data.map != mapId && battlefield.battleground_.instance && client.maps.lookup(player.data.map) !is null
-            && client.maps.lookup(player.data.map).isBattleground)
-            battlefield.leaveBattleground(false);
+        if (me.player.data.map != mapId && me.battlefield.battleground_.instance && client.maps.lookup(me.player.data.map) !is null
+            && client.maps.lookup(me.player.data.map).isBattleground)
+            me.battlefield.leaveBattleground(false);
 
-        if (player.data.map != mapId && trigger is null && !checked)
-            trigger = env.worldData.mapEntranceTrigger(mapId, client);
+        if (me.player.data.map != mapId && trigger is null && !checked)
+            trigger = me.env.worldData.mapEntranceTrigger(mapId, client);
         if (trigger !is null)
         {
             uint requirement;
@@ -139,18 +163,18 @@ private:
         }
 
         // Five new dungeon or raid copies an hour (`WorldContext.instanceLimitReached`), game masters aside.
-        const entersCopy = dungeons.instanceable(mapId) && !mapEntry.isBattleground
-            && (player.data.map != mapId || (toInstance != uint.max && toInstance != instanceId_))
-            && !allowsStaff("staff.game_master");
-        if (dungeons.instanceable(mapId) && !dungeons.hostsDungeon(mapId))
+        const entersCopy = me.dungeons.instanceable(mapId) && !mapEntry.isBattleground
+            && (me.player.data.map != mapId || (toInstance != uint.max && toInstance != me.instanceId_))
+            && !me.allowsStaff("staff.game_master");
+        if (me.dungeons.instanceable(mapId) && !me.dungeons.hostsDungeon(mapId))
         {
             import dmangos.world.session.inworld : ArrivalAction;
 
-            const host = dungeons.dungeonHost(mapId);
-            if (host == 0 || context.playerRelay is null || !env.canWrite() || transferring)
+            const host = me.dungeons.dungeonHost(mapId);
+            if (host == 0 || me.context.playerRelay is null || !me.env.canWrite() || me.transferring)
             {
                 // nobody hosts it this moment (its node is changing)
-                deliver(transferAborted(TransferAbortReason.TRANSFER_ABORT_NOT_FOUND));
+                me.deliver(transferAborted(TransferAbortReason.TRANSFER_ABORT_NOT_FOUND));
                 return false;
             }
             ArrivalAction action;
@@ -158,177 +182,177 @@ private:
             action.teleportTo = destination;
             action.teleportInstance = toInstance;
             action.requiresLiveBattleground = requiresLiveBattleground;
-            if (dungeons.askDungeonEntry is null)
+            if (me.dungeons.askDungeonEntry is null)
             {
-                if (migrateTo(host, action))
+                if (me.migrateTo(host, action))
                     return true;
                 // the database holds the move up
-                deliver(transferAborted(TransferAbortReason.TRANSFER_ABORT_NOT_FOUND));
+                me.deliver(transferAborted(TransferAbortReason.TRANSFER_ABORT_NOT_FOUND));
                 return false;
             }
             // The host decides (a lockout, a full copy): asked first, the player only moves to go in.
-            if (dungeonEntryAsked != MonoTime.init && env.now() - dungeonEntryAsked < 5.seconds)
+            if (me.dungeonEntryAsked != MonoTime.init && me.env.now() - me.dungeonEntryAsked < 5.seconds)
                 return false; // one question at a time
-            dungeonEntryAsked = env.now();
-            const asked = player.guid;
-            dungeons.askDungeonEntry(host, player.guid, mapId, toInstance, allowsStaff("staff.game_master"),
+            me.dungeonEntryAsked = me.env.now();
+            const asked = me.player.guid;
+            me.dungeons.askDungeonEntry(host, me.player.guid, mapId, toInstance, me.allowsStaff("staff.game_master"),
                 (ubyte abort) {
-                    dungeonEntryAsked = MonoTime.init;
-                    if (player is null || player.guid != asked || state_ != WorldState.inWorld || transferring
-                        || teleporting != Teleport.none)
+                    me.dungeonEntryAsked = MonoTime.init;
+                    if (me.player is null || me.player.guid != asked || me.state_ != WorldState.inWorld || me.transferring
+                        || me.teleporting != Teleport.none)
                         return;
                     if (abort)
-                        return deliver(transferAborted(cast(TransferAbortReason) abort));
-                    info!"%s: '%s' goes into map %s, which node %s hosts: moving there"(remoteAddress,
-                        player.data.name, mapId, host);
-                    if (!migrateTo(host, action))
-                        deliver(transferAborted(TransferAbortReason.TRANSFER_ABORT_NOT_FOUND));
+                        return me.deliver(transferAborted(cast(TransferAbortReason) abort));
+                    info!"%s: '%s' goes into map %s, which node %s hosts: moving there"(me.remoteAddress,
+                        me.player.data.name, mapId, host);
+                    if (!me.migrateTo(host, action))
+                        me.deliver(transferAborted(TransferAbortReason.TRANSFER_ABORT_NOT_FOUND));
                 });
             return true;
         }
 
         // A backfill invite to a battle already underway can never create a fresh copy after a crash.
-        if ((mapEntry.isBattleground && dungeons.hostsDungeon(mapId) && !battlegrounds.mapReady(mapId))
-            || (requiresLiveBattleground && battlegrounds.find(toInstance) is null))
+        if ((mapEntry.isBattleground && me.dungeons.hostsDungeon(mapId) && !me.battlegrounds.mapReady(mapId))
+            || (requiresLiveBattleground && me.battlegrounds.find(toInstance) is null))
         {
-            battlefield.refusedBattlegroundEntry(toInstance);
-            deliver(transferAborted(TransferAbortReason.TRANSFER_ABORT_NOT_FOUND));
+            me.battlefield.refusedBattlegroundEntry(toInstance);
+            me.deliver(transferAborted(TransferAbortReason.TRANSFER_ABORT_NOT_FOUND));
             return false;
         }
 
         // Another node's ground on another map (a hearthstone, a graveyard, a GM's port): the player
         // moves there first and is teleported there, so the client never sees a world this node does
         // not simulate.
-        if (player.data.map != mapId && !checked && cluster.regionOwnerAround !is null && context.playerRelay !is null
-            && env.canWrite() && !transferring)
+        if (me.player.data.map != mapId && !checked && me.cluster.regionOwnerAround !is null && me.context.playerRelay !is null
+            && me.env.canWrite() && !me.transferring)
         {
             import dmangos.world.session.inworld : ArrivalAction;
 
-            const owner = cluster.regionOwnerAround(mapId, destination, 0);
-            if (owner && owner != env.node)
+            const owner = me.cluster.regionOwnerAround(mapId, destination, 0);
+            if (owner && owner != me.env.node)
             {
                 ArrivalAction action;
                 action.teleportMap = mapId;
                 action.teleportTo = destination;
                 action.teleportInstance = toInstance;
-                info!"%s: '%s' goes to map %s, where node %s simulates: moving there"(remoteAddress, player.data.name,
+                info!"%s: '%s' goes to map %s, where node %s simulates: moving there"(me.remoteAddress, me.player.data.name,
                     mapId, owner);
-                if (migrateTo(owner, action))
+                if (me.migrateTo(owner, action))
                     return true;
                 // the database holds the move up
-                deliver(transferAborted(TransferAbortReason.TRANSFER_ABORT_NOT_FOUND));
+                me.deliver(transferAborted(TransferAbortReason.TRANSFER_ABORT_NOT_FOUND));
                 return false;
             }
         }
 
         // A raid's lockout: bound to another copy than the group's, it does not go in.
-        if (player.data.map != mapId && toInstance == uint.max && dungeons.lockedOutOfGroupRaid(player.guid, mapId))
+        if (me.player.data.map != mapId && toInstance == uint.max && me.dungeons.lockedOutOfGroupRaid(me.player.guid, mapId))
         {
-            deliver(transferAborted(TransferAbortReason.TRANSFER_ABORT_NOT_FOUND));
+            me.deliver(transferAborted(TransferAbortReason.TRANSFER_ABORT_NOT_FOUND));
             return false;
         }
 
         // The client goes on with no movement flags. Another copy of the same dungeon is another map.
-        player.movement.flags = 0;
+        me.player.movement.flags = 0;
         uint instance = toInstance;
-        if (instance == uint.max && player.data.map == mapId)
-            instance = instanceId_;
+        if (instance == uint.max && me.player.data.map == mapId)
+            instance = me.instanceId_;
         uint known;
-        if (dungeons.instanceable(mapId))
-            known = instance != uint.max ? instance : dungeons.boundInstance(player.guid, mapId);
-        if (known && (player.data.map != mapId || known != instanceId_) && !allowsStaff("staff.game_master"))
-            if (const most = mapId in env.worldData.instanceMaxPlayers)
-                if (auto there = maps.existingMap(mapId, known))
+        if (me.dungeons.instanceable(mapId))
+            known = instance != uint.max ? instance : me.dungeons.boundInstance(me.player.guid, mapId);
+        if (known && (me.player.data.map != mapId || known != me.instanceId_) && !me.allowsStaff("staff.game_master"))
+            if (const most = mapId in me.env.worldData.instanceMaxPlayers)
+                if (auto there = me.maps.existingMap(mapId, known))
                     if (there.population >= *most)
                     {
-                        deliver(transferAborted(TransferAbortReason.TRANSFER_ABORT_MAX_PLAYERS));
+                        me.deliver(transferAborted(TransferAbortReason.TRANSFER_ABORT_MAX_PLAYERS));
                         return false;
                     }
         bool tooManyCopies()
         {
-            deliver(transferAborted(TransferAbortReason.TRANSFER_ABORT_TOO_MANY_INSTANCES));
+            me.deliver(transferAborted(TransferAbortReason.TRANSFER_ABORT_TOO_MANY_INSTANCES));
             return false;
         }
         bool admit(uint copy)
         {
-            if (entersCopy && !dungeons.enteredInstance(account.id, copy))
+            if (entersCopy && !me.dungeons.enteredInstance(me.account.id, copy))
                 return tooManyCopies();
             return true;
         }
         if (instance == uint.max)
         {
-            if (entersCopy && !known && dungeons.instanceLimitReached(account.id, 0))
+            if (entersCopy && !known && me.dungeons.instanceLimitReached(me.account.id, 0))
                 return tooManyCopies(); // avoid allocating an ID when all five slots are occupied
-            instance = dungeons.instanceFor(player.guid, mapId, &admit);
+            instance = me.dungeons.instanceFor(me.player.guid, mapId, &admit);
             if (entersCopy && !instance)
                 return false;
         }
         else if (entersCopy && (!instance || !admit(instance)))
             return false;
-        spellPull = typeof(spellPull).init;
-        if (player.data.map == mapId && instance == instanceId_)
+        me.spellPull = typeof(me.spellPull).init;
+        if (me.player.data.map == mapId && instance == me.instanceId_)
         {
-            teleporting = Teleport.near;
-            player.movement.position = destination;
-            MovementInfo order = player.movement;
-            order.time = serverTime();
-            deliver(imported!"dmangos.protocol.movement".teleportAck(player.guid, moveOrderCounter++, order));
+            me.teleporting = Teleport.near;
+            me.player.movement.position = destination;
+            MovementInfo order = me.player.movement;
+            order.time = me.env.serverTime();
+            me.deliver(imported!"dmangos.protocol.movement".teleportAck(me.player.guid, me.moveOrderCounter++, order));
 
             // The others see the jump; then visibility at the new place.
-            map.sendToWatchers(this, imported!"dmangos.protocol.movement".teleportSeen(player.guid, order));
-            map.relocated(this);
+            me.map.sendToWatchers(me, imported!"dmangos.protocol.movement".teleportSeen(me.player.guid, order));
+            me.map.relocated(me);
             // The pet comes along.
-            if (ownPet !is null && ownPet.alive)
+            if (me.ownPet !is null && me.ownPet.alive)
             {
-                petsOnLeave();
-                petsOnArrival();
+                me.petsOnLeave();
+                me.petsOnArrival();
             }
         }
         else
         {
-            player.setTarget(0);
-            leaveMap(Leaving.farTeleport);
-            flushPlayerChanges();
+            me.player.setTarget(0);
+            me.leaveMap(Leaving.farTeleport);
+            me.flushPlayerChanges();
             if (ridingShip)
             {
                 // The loading screen of a crossing: the ship and the map it leaves.
-                deliver(transferPendingByShip(mapId, ridingShipEntry, player.data.map));
+                me.deliver(transferPendingByShip(mapId, ridingShipEntry, me.player.data.map));
             }
             else
-                send(ServerTransferPending(mapId));
-            interruptAuras(AuraInterrupt.leaveWorld | AuraInterrupt.moving | AuraInterrupt.turning);
-            map.remove(this);
+                me.send(ServerTransferPending(mapId));
+            me.interruptAuras(AuraInterrupt.leaveWorld | AuraInterrupt.moving | AuraInterrupt.turning);
+            me.map.remove(me);
             // From here on the character is saved at its destination (a dungeon: its instance).
-            teleporting = Teleport.far;
+            me.teleporting = Teleport.far;
             // Where it was before going into an instance, for `.instance exit`.
-            if (instance && instanceId_ == 0)
+            if (instance && me.instanceId_ == 0)
             {
-                entryMap = player.data.map;
-                entryPoint = player.position;
+                me.entryMap = me.player.data.map;
+                me.entryPoint = me.player.position;
             }
-            instanceId_ = instance;
-            if (mapEntry.isBattleground && instance == battlefield.battleground_.instance) // the copy starts with its first player
+            me.instanceId_ = instance;
+            if (mapEntry.isBattleground && instance == me.battlefield.battleground_.instance) // the copy starts with its first player
             {
                 import dmangos.world.instances.bgqueue : battlegroundOfMap;
 
-                battlegrounds.open(instance, battlegroundOfMap(mapId));
+                me.battlegrounds.open(instance, battlegroundOfMap(mapId));
             }
-            if (toInstance != uint.max && !allowsStaff("staff.game_master"))
-                dungeons.bindOnEntering(player.guid, mapId, instance);
-            player.data.map = mapId;
-            player.movement.position = destination;
+            if (toInstance != uint.max && !me.allowsStaff("staff.game_master"))
+                me.dungeons.bindOnEntering(me.player.guid, mapId, instance);
+            me.player.data.map = mapId;
+            me.player.movement.position = destination;
             if (ridingShip)
             {
                 // Aboard: the new world gives the place on the ship, and the player stays on it.
-                player.movement.flags = MovementFlags.onTransport;
-                player.movement.transportGuid = ridingShip;
-                player.movement.transportOffset = rideOffset;
-                send(ServerNewWorld(mapId, rideOffset.x, rideOffset.y, rideOffset.z, rideOffset.orientation));
+                me.player.movement.flags = MovementFlags.onTransport;
+                me.player.movement.transportGuid = ridingShip;
+                me.player.movement.transportOffset = rideOffset;
+                me.send(ServerNewWorld(mapId, rideOffset.x, rideOffset.y, rideOffset.z, rideOffset.orientation));
             }
             else
-                send(ServerNewWorld(mapId, destination.x, destination.y, destination.z, destination.orientation));
+                me.send(ServerNewWorld(mapId, destination.x, destination.y, destination.z, destination.orientation));
         }
-        info!"%s: '%s' teleported to map %s (%.1f, %.1f, %.1f)"(remoteAddress, player.data.name, mapId, destination.x,
+        info!"%s: '%s' teleported to map %s (%.1f, %.1f, %.1f)"(me.remoteAddress, me.player.data.name, mapId, destination.x,
             destination.y, destination.z);
         return true;
     }
@@ -338,42 +362,42 @@ private:
     {
         if (mapEntry is null)
             return AreaLockStatus.unknownError;
-        if (triggerpassCheat) // only `.cheat triggerpass` skips the requirements
+        if (me.triggerpassCheat) // only `.cheat triggerpass` skips the requirements
             return AreaLockStatus.ok;
-        if (player.data.level < trigger.requiredLevel && !env.settings.instanceIgnoreLevel)
+        if (me.player.data.level < trigger.requiredLevel && !me.env.settings.instanceIgnoreLevel)
         {
             requirement = trigger.requiredLevel;
             return AreaLockStatus.tooLowLevel;
         }
-        if (mapEntry.isRaid && !env.settings.instanceIgnoreRaid)
+        if (mapEntry.isRaid && !me.env.settings.instanceIgnoreRaid)
         {
-            auto group = groups.of(player.guid);
+            auto group = me.groups.of(me.player.guid);
             if (group is null || !group.isRaid)
                 return AreaLockStatus.raidLocked;
         }
         // Either of the two items will do; the first missing one is reported.
         if (trigger.requiredItem)
         {
-            if (!player.hasItem(trigger.requiredItem)
-                && (!trigger.requiredItem2 || !player.hasItem(trigger.requiredItem2)))
+            if (!me.player.hasItem(trigger.requiredItem)
+                && (!trigger.requiredItem2 || !me.player.hasItem(trigger.requiredItem2)))
             {
                 requirement = trigger.requiredItem;
                 return AreaLockStatus.missingItem;
             }
         }
-        else if (trigger.requiredItem2 && !player.hasItem(trigger.requiredItem2))
+        else if (trigger.requiredItem2 && !me.player.hasItem(trigger.requiredItem2))
         {
             requirement = trigger.requiredItem2;
             return AreaLockStatus.missingItem;
         }
-        if (trigger.requiredQuest && trigger.requiredQuest !in player.data.rewardedQuests)
+        if (trigger.requiredQuest && trigger.requiredQuest !in me.player.data.rewardedQuests)
         {
             requirement = trigger.requiredQuest;
             return AreaLockStatus.questNotCompleted;
         }
         // The Hall of Champions and the Hall of Legends take a visual rank of 6.
         enum uint championsHall = 2532, hallOfLegends = 2527;
-        if ((trigger.id == championsHall || trigger.id == hallOfLegends) && honorRank.visualRank < 6)
+        if ((trigger.id == championsHall || trigger.id == hallOfLegends) && me.honorRank.visualRank < 6)
             return AreaLockStatus.pvpRank;
         return AreaLockStatus.ok;
     }
@@ -384,15 +408,15 @@ private:
         const ownText = status.among(AreaLockStatus.tooLowLevel, AreaLockStatus.questNotCompleted,
             AreaLockStatus.raidLocked, AreaLockStatus.pvpRank) != 0;
         if (ownText && trigger.failedText.length)
-            return send(ServerAreaTriggerMessage(formatRequirement(trigger.failedText, requirement)));
+            return me.send(ServerAreaTriggerMessage(formatRequirement(trigger.failedText, requirement)));
         switch (status)
         {
         case AreaLockStatus.tooLowLevel:
-            send(ServerAreaTriggerMessage(format!"You must be at least level %s to enter."(requirement)));
+            me.send(ServerAreaTriggerMessage(format!"You must be at least level %s to enter."(requirement)));
             break;
         case AreaLockStatus.missingItem:
-            const item = requirement in env.worldData.items;
-            send(ServerAreaTriggerMessage(format!"You must be at least level %s and have item %s to enter."(
+            const item = requirement in me.env.worldData.items;
+            me.send(ServerAreaTriggerMessage(format!"You must be at least level %s and have item %s to enter."(
                 trigger.requiredLevel, item is null ? "?" : item.details.name)));
             break;
         default:
@@ -413,27 +437,27 @@ private:
     @Handles(Opcode.MSG_MOVE_WORLDPORT_ACK, WorldState.inWorld)
     void handleWorldportAck()
     {
-        if (teleporting != Teleport.far)
+        if (me.teleporting != Teleport.far)
             return;
-        teleporting = Teleport.none;
-        interruptAuras(AuraInterrupt.enterWorld);
-        sendInitialPacketsBeforeAddToMap();
-        showShipsHere(); // before the player's own create block, as at login
-        const self = player.createForSelf(serverTime());
-        sendUpdate(self);
-        player.inventory.markAllSent();
-        map.add(this, true);
-        sendInitialPacketsAfterAddToMap();
-        resetMovementCheck();
-        surroundings.startFallAt(player.position.z);
-        mounting.dismountOnArrival(); // a dungeon without mounts
-        homebind.instanceValidityOnArrival(); // out of a dungeon: welcome again (`dmangos.world.character.homebind`)
-        petsOnArrival();
-        pvp.pvpArrived();
-        battlefield.battlegroundArrived();
+        me.teleporting = Teleport.none;
+        me.interruptAuras(AuraInterrupt.enterWorld);
+        me.sendInitialPacketsBeforeAddToMap();
+        me.showShipsHere(); // before the player's own create block, as at login
+        const self = me.player.createForSelf(me.env.serverTime());
+        me.sendUpdate(self);
+        me.player.inventory.markAllSent();
+        me.map.add(me, true);
+        me.sendInitialPacketsAfterAddToMap();
+        me.resetMovementCheck();
+        me.surroundings.startFallAt(me.player.position.z);
+        me.mounting.dismountOnArrival(); // a dungeon without mounts
+        me.homebind.instanceValidityOnArrival(); // out of a dungeon: welcome again (`dmangos.world.character.homebind`)
+        me.petsOnArrival();
+        me.pvp.pvpArrived();
+        me.battlefield.battlegroundArrived();
         raidArrived();
-        if (auto group = groups.of(player.guid))
-            group.updatePlayerOutOfRange(this, GroupUpdate.full);
+        if (auto group = me.groups.of(me.player.guid))
+            group.updatePlayerOutOfRange(me, GroupUpdate.full);
     }
 
     private uint raidWarned; /// the last of a raid's reset warnings sent (seconds before it), in this copy
@@ -443,17 +467,17 @@ private:
     private void sendRaidMessage(long left)
     {
         const kind = left > 3600 ? 4 : left > 900 ? 1 : left > 300 ? 2 : 3;
-        deliver(imported!"dmangos.protocol.instance".raidInstanceMessage(kind, player.data.map,
+        me.deliver(imported!"dmangos.protocol.instance".raidInstanceMessage(kind, me.player.data.map,
             cast(uint)(left > 0 ? left : 0)));
     }
 
     /// In a raid copy: welcomed with the time to its reset as it arrives.
     private void raidArrived()
     {
-        const left = dungeons.instanceResetAt(instanceId) - env.unixTime;
-        if (instanceId == 0 || dungeons.instanceResetAt(instanceId) == 0)
+        const left = me.dungeons.instanceResetAt(me.instanceId) - me.env.unixTime;
+        if (me.instanceId == 0 || me.dungeons.instanceResetAt(me.instanceId) == 0)
             return;
-        raidWarnedIn = instanceId;
+        raidWarnedIn = me.instanceId;
         raidWarned = uint.max;
         sendRaidMessage(left);
     }
@@ -462,23 +486,23 @@ private:
      * In a raid copy as its reset comes: warned an hour, 15, 5 and 1 minute(s) before; at the reset it is
      * sent to its home (the copy, empty, resets).
      */
-    package void updateRaidReset()
+    package(dmangos.world) void updateRaidReset()
     {
-        if (instanceId == 0 || teleporting != Teleport.none)
+        if (me.instanceId == 0 || me.teleporting != Teleport.none)
             return;
-        const at = dungeons.instanceResetAt(instanceId);
+        const at = me.dungeons.instanceResetAt(me.instanceId);
         if (at == 0)
             return;
-        if (raidWarnedIn != instanceId)
+        if (raidWarnedIn != me.instanceId)
         {
-            raidWarnedIn = instanceId;
+            raidWarnedIn = me.instanceId;
             raidWarned = uint.max;
         }
-        const left = at - env.unixTime;
+        const left = at - me.env.unixTime;
         if (left <= 0)
         {
-            const home = player.data.homeBind;
-            commandTeleport(home.map, Position(home.x, home.y, home.z, player.position.orientation));
+            const home = me.player.data.homeBind;
+            commandTeleport(home.map, Position(home.x, home.y, home.z, me.player.position.orientation));
             return;
         }
         foreach (mark; [3600u, 900, 300, 60])
@@ -494,68 +518,68 @@ private:
     @Handles(Opcode.MSG_MOVE_TELEPORT_ACK, WorldState.inWorld)
     void handleTeleportAck(const ClientTeleportAck ack)
     {
-        if (teleporting != Teleport.near || ack.guid != player.guid)
+        if (me.teleporting != Teleport.near || ack.guid != me.player.guid)
             return;
-        teleporting = Teleport.none;
-        resetMovementCheck();
-        surroundings.startFallAt(player.position.z);
-        pvp.pvpArrived();
-        if (auto group = groups.of(player.guid))
-            group.updatePlayerOutOfRange(this, GroupUpdate.position);
+        me.teleporting = Teleport.none;
+        me.resetMovementCheck();
+        me.surroundings.startFallAt(me.player.position.z);
+        me.pvp.pvpArrived();
+        if (auto group = me.groups.of(me.player.guid))
+            group.updatePlayerOutOfRange(me, GroupUpdate.position);
     }
 
     /// The player walked into an area trigger: an instance portal, or another trigger that teleports.
     @Handles(Opcode.CMSG_AREATRIGGER, WorldState.inWorld)
     void handleAreaTrigger(const ClientAreaTrigger request)
     {
-        if (teleporting != Teleport.none)
+        if (me.teleporting != Teleport.none)
             return;
-        const entry = env.clientData.areaTriggers.lookup(request.id);
+        const entry = me.env.clientData.areaTriggers.lookup(request.id);
         if (entry is null)
-            return trace!"%s: unknown area trigger %s"(remoteAddress, request.id);
+            return trace!"%s: unknown area trigger %s"(me.remoteAddress, request.id);
         enum float delta = 5; // the safe radius
-        const p = player.position;
-        if (!entry.contains(player.data.map, p.x, p.y, p.z, delta))
-            return trace!"%s: '%s' is too far from area trigger %s"(remoteAddress, player.data.name, request.id);
+        const p = me.player.position;
+        if (!entry.contains(me.player.data.map, p.x, p.y, p.z, delta))
+            return trace!"%s: '%s' is too far from area trigger %s"(me.remoteAddress, me.player.data.name, request.id);
 
         // A battleground's own triggers (its flag rooms, exit portals) first.
-        if (auto copy = battlefield.currentBattleground())
-            if (copy.paused || copy.rules.areaTrigger(copy, player.guid, request.id))
+        if (auto copy = me.battlefield.currentBattleground())
+            if (copy.paused || copy.rules.areaTrigger(copy, me.player.guid, request.id))
                 return;
         // World PvP's (Silithus's camps, where Silithyst is turned in).
-        if (zonePvp.worldPvpAreaTrigger(request.id))
+        if (me.zonePvp.worldPvpAreaTrigger(request.id))
             return;
 
         // Its script first (`scripted_areatrigger`): it may handle the trigger itself.
         {
             import dmangos.scripting.api : Location;
 
-            if (areaTriggerScript(request.id, Location(entry.x, entry.y, entry.z)))
+            if (me.areaTriggerScript(request.id, Location(entry.x, entry.y, entry.z)))
                 return;
         }
 
         // The place a quest under way asks for.
-        if (const quest = request.id in env.worldData.quests.triggerQuests)
-            if (player.deathState == DeathState.alive && questState(*quest) == QuestState.incomplete)
-                areaExploredOrEventHappens(*quest);
+        if (const quest = request.id in me.env.worldData.quests.triggerQuests)
+            if (me.player.deathState == DeathState.alive && me.questState(*quest) == QuestState.incomplete)
+                me.areaExploredOrEventHappens(*quest);
 
         // An inn: rested XP while inside (a city's rest wins). Area trigger scripts are not handled yet.
-        if (request.id in env.worldData.taverns)
+        if (request.id in me.env.worldData.taverns)
         {
-            if (player.restType != RestType.city)
+            if (me.player.restType != RestType.city)
             {
-                player.setRestType(RestType.tavern, env.unixTime, request.id);
-                flushPlayerChanges();
+                me.player.setRestType(RestType.tavern, me.env.unixTime, request.id);
+                me.flushPlayerChanges();
             }
             return;
         }
-        const trigger = request.id in env.worldData.areaTriggers;
+        const trigger = request.id in me.env.worldData.areaTriggers;
         if (trigger is null)
             return;
-        if (trigger.conditionId && !triggerpassCheat && !conditionMet(trigger.conditionId))
+        if (trigger.conditionId && !me.triggerpassCheat && !me.conditionMet(trigger.conditionId))
         {
             if (trigger.failedText.length)
-                send(ServerAreaTriggerMessage(trigger.failedText));
+                me.send(ServerAreaTriggerMessage(trigger.failedText));
             return;
         }
         teleportTo(trigger.targetMap, Position(trigger.x, trigger.y, trigger.z, trigger.orientation), trigger);
@@ -565,15 +589,15 @@ private:
     @Handles(Opcode.CMSG_WORLD_TELEPORT, WorldState.inWorld)
     void handleWorldTeleport(const ClientWorldTeleport request)
     {
-        if (!allowsStaff("staff.admin"))
-            return sendNotification("You do not have permission to use this command.");
+        if (!me.allowsStaff("staff.admin"))
+            return me.sendNotification("You do not have permission to use this command.");
         teleportTo(request.map, Position(request.x, request.y, request.z, request.orientation));
     }
 
     /// The teleport GM commands use: nothing happens while a teleport is under way.
     package(dmangos.world) bool commandTeleport(uint mapId, Position destination, uint toInstance = uint.max)
     {
-        if (teleporting != Teleport.none)
+        if (me.teleporting != Teleport.none)
             return false;
         return teleportTo(mapId, destination, null, toInstance);
     }
@@ -755,7 +779,7 @@ unittest
     varian.write(Opcode.CMSG_GROUP_ACCEPT, null);
     assert(context.groups.of(9) !is null);
     // The group is bound by its first member to go in after it formed.
-    jaina.session.inWorld.teleportTo(mapDeadmines, Position(-16, -383, 61));
+    jaina.session.inWorld.travel.teleportTo(mapDeadmines, Position(-16, -383, 61));
     jaina.write(Opcode.MSG_MOVE_WORLDPORT_ACK, null);
     const groupCopy = jaina.session.inWorld.instanceId;
     assert(context.dungeons.instanceFor(9, mapDeadmines) == groupCopy, "the group's copy");
@@ -788,12 +812,12 @@ unittest
     // A full copy: no way in (here a limit of one, Jaina in it).
     context.data.instanceMaxPlayers[mapDeadmines] = 1;
     varian.read();
-    assert(!varian.session.inWorld.commandTeleport(mapDeadmines, Position(-16, -381, 61), groupCopy), "full");
+    assert(!varian.session.inWorld.travel.commandTeleport(mapDeadmines, Position(-16, -381, 61), groupCopy), "full");
     assert(opcodesOf(varian.read()) == [Opcode.SMSG_TRANSFER_ABORTED]);
     context.data.instanceMaxPlayers[mapDeadmines] = 10;
 
     // Taken into another's copy (a GM's `.appear`): there, and they see each other.
-    anduin.session.inWorld.commandTeleport(mapDeadmines, Position(-16, -382, 61), groupCopy);
+    anduin.session.inWorld.travel.commandTeleport(mapDeadmines, Position(-16, -382, 61), groupCopy);
     anduin.write(Opcode.MSG_MOVE_WORLDPORT_ACK, null);
     assert(anduin.session.inWorld.instanceId == groupCopy && context.seeEachOther(7, 8));
     assert(!context.seeEachOther(7, 9), "Varian is still outside");
@@ -831,7 +855,7 @@ unittest
     assert(context.dungeons.lockedOutOfGroupRaid(7, mapMoltenCore) && !context.dungeons.lockedOutOfGroupRaid(8, mapMoltenCore));
     context.config.instanceIgnoreRaid = true; // a party may enter, for the test
     anduin.read();
-    assert(!anduin.session.inWorld.commandTeleport(mapMoltenCore, Position(1, 1, 1)), "locked out");
+    assert(!anduin.session.inWorld.travel.commandTeleport(mapMoltenCore, Position(1, 1, 1)), "locked out");
     assert(opcodesOf(anduin.read()) == [Opcode.SMSG_TRANSFER_ABORTED]);
 
     // A restart: the copies, binds and dead are read back.
@@ -943,7 +967,7 @@ unittest
         => then(nodes[host].dungeons.dungeonEntryProblem(player, map, instance, gm));
     nodes[2].data.instanceMaxPlayers[mapDeadmines] = 1;
     jaina.read();
-    jaina.session.inWorld.commandTeleport(mapDeadmines, Position(-16, -381, 61), copy);
+    jaina.session.inWorld.travel.commandTeleport(mapDeadmines, Position(-16, -381, 61), copy);
     assert(mesh.log == ["migrate 1->2"] && jaina.session.state == WorldState.inWorld, "turned away where she is");
     assert(opcodesOf(jaina.read()).canFind(Opcode.SMSG_TRANSFER_ABORTED));
     nodes[2].data.instanceMaxPlayers[mapDeadmines] = 10;
@@ -953,7 +977,7 @@ unittest
     foreach (prior; 1001u .. 1005u)
         assert(nodes[1].dungeons.enteredInstance(jainaAccount, prior));
     // Jaina is sent into Anduin's copy: she moves to node 2 and goes into that one.
-    jaina.session.inWorld.commandTeleport(mapDeadmines, Position(-16, -381, 61), copy);
+    jaina.session.inWorld.travel.commandTeleport(mapDeadmines, Position(-16, -381, 61), copy);
     auto hers = mesh.remotes[2][jainaAccount];
     hers.update(1.seconds);
     jaina.write(Opcode.MSG_MOVE_WORLDPORT_ACK, null);
@@ -1103,7 +1127,7 @@ unittest
     assert(opcodesOf(anduin.read()).canFind(Opcode.SMSG_INSTANCE_RESET), "reset");
     assert(context.dungeons.instanceFor(7, mapDeadmines) != first, "a new copy next time");
 
-    anduin.session.inWorld.teleportTo(mapDeadmines, Position(-16, -383, 61));
+    anduin.session.inWorld.travel.teleportTo(mapDeadmines, Position(-16, -383, 61));
     anduin.write(Opcode.MSG_MOVE_WORLDPORT_ACK, null);
     anduin.read();
     anduin.write(Opcode.CMSG_RESET_INSTANCES, null);

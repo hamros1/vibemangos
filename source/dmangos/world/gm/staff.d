@@ -211,7 +211,7 @@ bool handleAppearCommand(Character gm, Rest name)
         return true;
     }
     gm.grouping.sessionOf(found).appearedToBy(gm.gmSink, gm.player.data.name,
-        (uint map, Position at, uint instance) { gm.commandTeleport(map, at, instance); });
+        (uint map, Position at, uint instance) { gm.travel.commandTeleport(map, at, instance); });
     return true;
 }
 
@@ -366,7 +366,7 @@ bool handleTriggerCommand(Character gm, uint triggerId, int instanceId = 0)
         gm.redSystemMessage(format!"Could not find trigger %s"(triggerId));
         return true;
     }
-    gm.commandTeleport(entry.mapId, Position(entry.x, entry.y, entry.z, 0));
+    gm.travel.commandTeleport(entry.mapId, Position(entry.x, entry.y, entry.z, 0));
     gm.greenSystemMessage(format!"Teleported to trigger %u on [%u][%.2f][%.2f][%.2f]"(entry.id, entry.mapId,
         entry.x, entry.y, entry.z));
     return true;

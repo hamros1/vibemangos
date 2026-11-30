@@ -459,7 +459,7 @@ bool handleQuestSpawnCommand(Character gm, uint questId = 0)
         {
             gm.blueSystemMessage("Porting to Quest Starter/Giver: id, name");
             gm.blueSystemMessage(format!"%s, %s"(starterId, starter.name));
-            gm.commandTeleport(spawn.map, Position(spawn.x, spawn.y, spawn.z, 0));
+            gm.travel.commandTeleport(spawn.map, Position(spawn.x, spawn.y, spawn.z, 0));
             return true;
         }
     gm.blueSystemMessage("No spawn location for quest starter was found.");

@@ -176,7 +176,7 @@ bool exitInstance(Character gm)
 {
     if (gm.entryMap == uint.max)
         return false;
-    gm.commandTeleport(gm.entryMap, gm.entryPoint, 0);
+    gm.travel.commandTeleport(gm.entryMap, gm.entryPoint, 0);
     return true;
 }
 
