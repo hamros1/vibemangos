@@ -743,28 +743,31 @@ private:
             // unit's flags while any such aura lasts; as it begins, what it stops stops.
             case AuraType.modStun:
                 movement = true;
-                crowdControlFlag(UnitFlags.stunned, AuraType.modStun, apply, true);
+                crowdControlChanged(apply, true);
                 break;
             case AuraType.modFear:
-                crowdControlFlag(UnitFlags.fleeing, AuraType.modFear, apply, true);
+                crowdControlChanged(apply, true);
                 break;
             case AuraType.modConfuse:
-                crowdControlFlag(UnitFlags.confused, AuraType.modConfuse, apply, true);
+                crowdControlChanged(apply, true);
                 break;
             case AuraType.modSilence:
-                crowdControlFlag(UnitFlags.silenced, AuraType.modSilence, apply, false);
+                crowdControlChanged(apply, false);
                 if (apply && generic.active && generic.spell.casting.preventionType == 1)
                     interruptCast(SpellCastResult.interrupted);
                 if (apply && channelSpell !is null && channelSpell.casting.preventionType == 1)
                     endChannel(true);
                 break;
             case AuraType.modPacify:
-                crowdControlFlag(UnitFlags.pacified, AuraType.modPacify, apply, false);
+                crowdControlChanged(apply, false);
                 if (apply)
                     stopAttack(false);
                 break;
             case AuraType.modDisarm:
-                crowdControlFlag(UnitFlags.disarmed, AuraType.modDisarm, apply, false);
+                crowdControlChanged(apply, false);
+                break;
+            case AuraType.preventsFleeing: // a fear on it stops or starts fleeing
+                crowdControlChanged(false, false);
                 break;
             default:
                 break;
@@ -873,14 +876,17 @@ private:
     }
 
     /**
-     * `flag` on the player's unit flags while it has an aura of `type` (taken off with the last); `stopsCasting`:
-     * as the first begins, the cast and channel under way stop (a stun, a fear, a disorientation).
+     * A crowd control aura came or went: the player's unit flags as its auras have them now
+     * (`AuraSet.crowdControlFlags`); `stopsCasting`: as one begins (`apply`), the cast and channel under way stop
+     * (a stun, a fear, a disorientation).
      */
-    private void crowdControlFlag(uint flag, AuraType type, bool apply, bool stopsCasting)
+    private void crowdControlChanged(bool apply, bool stopsCasting)
     {
+        import dmangos.world.spells.auras : crowdControlUnitFlags;
+
+        // All of them again from the auras, as a creature's (a fear held off by `PREVENTS_FLEEING` too).
         const flags = player.values.get!UNIT_FIELD_FLAGS;
-        const on = player.auras.has(type);
-        player.values.set!UNIT_FIELD_FLAGS(on ? flags | flag : flags & ~flag);
+        player.values.set!UNIT_FIELD_FLAGS((flags & ~crowdControlUnitFlags) | player.auras.crowdControlFlags);
         if (apply && stopsCasting)
         {
             interruptCast(SpellCastResult.interrupted);
@@ -1228,6 +1234,15 @@ private:
             {
                 if (aura.caster != player.guid && imported!"dmangos.world.objects".isPlayerGuid(aura.caster))
                     return imported!"dmangos.world.spells.spellauras".remoteManaLeechTick(context, unit, aura, i);
+                // A creature's, here: the tick any caster's is (design audit A5).
+                if (auto drainer = cast(Creature) map.findObject(aura.caster))
+                    if (drainer.alive && drainer.ai !is null)
+                    {
+                        import dmangos.world.spells.caster : Caster;
+
+                        auto by = Caster.of(drainer, map, context);
+                        return imported!"dmangos.world.spells.spellauras".manaLeechTick(by, unit, aura, i, amount);
+                    }
                 return creatureManaLeechTick(aura, i, amount);
             }
             goto case AuraType.periodicDamage; // a creature's: damage over time
@@ -1243,6 +1258,19 @@ private:
             if (aura.type(i) == AuraType.periodicLeech && !attacker
                 && imported!"dmangos.world.objects".isPlayerGuid(aura.caster))
                 return imported!"dmangos.world.spells.spellauras".remoteLeechTick(context, unit, aura, i, damage);
+            if (aura.type(i) == AuraType.periodicLeech)
+            {
+                // A creature's drain, the creature here: the tick any caster's is (combat, threat, its procs, the heal
+                // back by the heal rules), on the damage less armor (design audit A5).
+                if (auto drainer = cast(Creature) map.findObject(aura.caster))
+                    if (drainer.alive && drainer.ai !is null)
+                    {
+                        import dmangos.world.spells.caster : Caster;
+
+                        auto by = Caster.of(drainer, map, context);
+                        return imported!"dmangos.world.spells.spellauras".leechTick(by, unit, aura, i, damage);
+                    }
+            }
             const absorbed = absorbIncoming(aura.spell.casting.school, damage);
             import dmangos.world.combat.unit : Blow, dealDamage;
 
@@ -1253,7 +1281,7 @@ private:
                     return remoteSpells.dealRemotePeriodicDamage(unit, aura, damage, i);
                 return dealDamage(attacker, unit, damage, Blow.periodic());
             }
-            // A creature's drain: the periodic damage log (as CMaNGOS's leech sends), and its health back.
+            // Its creature gone: the periodic damage log (as CMaNGOS's leech sends), and the damage.
             import dmangos.protocol.spell : nonMeleeDamageLog;
 
             const school = aura.spell.casting.school;

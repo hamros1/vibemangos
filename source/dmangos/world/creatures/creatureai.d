@@ -450,7 +450,7 @@ final class CreatureAI : Scripted, CreatureHost, ScourgeCampHost
         {
             updateCombatManager(world, diff);
             // Curse of Recklessness (`PREVENTS_FLEEING`) holds it in the fight through a fear (`HandlePreventFleeing`).
-            const feared = me.auras.has(AuraType.modFear) && !me.auras.has(AuraType.preventsFleeing);
+            const feared = me.auras.feared;
             const confused = me.auras.has(AuraType.modConfuse);
             if (!me.auras.has(AuraType.modStun) && fleeTimer <= 0 && !feared && !confused)
                 spellListTick(world, diff);

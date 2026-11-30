@@ -356,6 +356,14 @@ struct AuraTick
     size_t effect;
 }
 
+/// The unit flags crowd control sets (`AuraSet.crowdControlFlags`).
+enum uint crowdControlUnitFlags = () {
+    import dmangos.world.core.defines : UnitFlags;
+
+    return UnitFlags.stunned | UnitFlags.fleeing | UnitFlags.confused | UnitFlags.silenced | UnitFlags.pacified
+        | UnitFlags.disarmed;
+}();
+
 /// See the module documentation.
 struct AuraSet
 {
@@ -893,6 +901,36 @@ struct AuraSet
             if (aura.has(type))
                 return true;
         return false;
+    }
+
+    /// Feared: a fear on it, and nothing keeping it from fleeing (`SPELL_AURA_PREVENTS_FLEEING`).
+    bool feared() const
+    {
+        return has(AuraType.modFear) && !has(AuraType.preventsFleeing);
+    }
+
+    /**
+     * The crowd control its auras put on a unit's flags (CMaNGOS's `SetStunned`, `SetFleeing`, `SetConfused`,
+     * silence, pacify, disarm), of `crowdControlUnitFlags`: one rule for players and creatures (design audit A4).
+     */
+    uint crowdControlFlags() const
+    {
+        import dmangos.world.core.defines : UnitFlags;
+
+        uint flags;
+        if (has(AuraType.modStun))
+            flags |= UnitFlags.stunned;
+        if (feared)
+            flags |= UnitFlags.fleeing;
+        if (has(AuraType.modConfuse))
+            flags |= UnitFlags.confused;
+        if (has(AuraType.modSilence))
+            flags |= UnitFlags.silenced;
+        if (has(AuraType.modPacify))
+            flags |= UnitFlags.pacified;
+        if (has(AuraType.modDisarm))
+            flags |= UnitFlags.disarmed;
+        return flags;
     }
 
     /// The auras whose `AuraInterruptFlags` has any of `flags` (those the caller removes).

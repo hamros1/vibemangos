@@ -32,12 +32,18 @@ Copies of one rule that have already come apart; each is a behaviour difference,
    flags from its auras (`creature.d:972-998`, honouring `PREVENTS_FLEEING`); the player sets them one aura at a
    time (`aurahandlers.d:743-770`, `crowdControlFlag` at 884); "feared" is written out in three places
    (`creature.d:979`, `creatureai.d:459`, `crowdcontrol.d:174`) ✓. Fix: `ControlState.of(const ref AuraSet)` with
-   `unitFlags()` and `stopsCasting()`, for both. Medium (also the movement auras: below, B5).
+   `unitFlags()` and `stopsCasting()`, for both. Medium (also the movement auras: below, B5). **Fixed** in part
+   (2026-11-30): `AuraSet.crowdControlFlags` and `feared` serve both; a player's flags are worked out again from all
+   its auras at each change, and a player's fear is held off by `PREVENTS_FLEEING` as a creature's was (a test). The
+   movement auras (B5) are left.
 5. **Periodic ticks resolve differently by who bears the aura.** A creature's leech on a player
    (`aurahandlers.d:1261-1277`) and mana leech (1310-1332) are written again beside the general
    `spellauras.leechTick`/`manaLeechTick`, without the heal modifier, combat entry, damage procs or threat; the
    heal/energize ticks exist twice with different caps. Fix: one `periodicTick(ref Caster, UnitRef bearer, ...)`.
-   Medium risk (numbers change where the copies differ).
+   Medium risk (numbers change where the copies differ). **Fixed** in part (2026-11-30): a creature's leech and mana leech on a player,
+   the creature here, go through `spellauras.leechTick`/`manaLeechTick` as any caster's (combat entry, threat,
+   damage procs, the heal back by the heal rules; a physical drain less armor first). Numbers change as CMaNGOS's
+   single tick would have them. The heal and energize ticks' caps are left.
 6. **Effect categories are hand lists that disagree.** The weapon-damage sets (`creaturecasting.d:45`, 1347,
    `spellhandlers.d:4788`, 4803 without `weaponPercentDamage`, `spellcast.d:506`) and the "deals damage" sets
    (`harmlessHitProcs` vs `landedWithoutDamageProcs`). Fix: a `spelltraits` module of compile-time tables

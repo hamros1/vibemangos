@@ -981,23 +981,13 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
             || (falling && (changedModes & MovementFlags.safeFall)))
             fallToGround(this, world, falling);
         const held = immobilized;
-        const stunned = auras.has(AuraType.modStun);
         const flags = values.get!UNIT_FIELD_FLAGS;
         // Crowd control on its flags (CMaNGOS's `SetStunned`, `SetFleeing`, `SetConfused`, silence, pacify, disarm).
-        uint flagged = flags & ~(UnitFlags.stunned | UnitFlags.fleeing | UnitFlags.confused | UnitFlags.silenced
-            | UnitFlags.pacified | UnitFlags.disarmed);
-        if (stunned)
-            flagged |= UnitFlags.stunned;
-        if ((auras.has(AuraType.modFear) && !auras.has(AuraType.preventsFleeing)) || (ai !is null && ai.fleeingAtLowHealth))
+        import dmangos.world.spells.auras : crowdControlUnitFlags;
+
+        uint flagged = (flags & ~crowdControlUnitFlags) | auras.crowdControlFlags;
+        if (ai !is null && ai.fleeingAtLowHealth) // its own flight, not an aura's
             flagged |= UnitFlags.fleeing;
-        if (auras.has(AuraType.modConfuse))
-            flagged |= UnitFlags.confused;
-        if (auras.has(AuraType.modSilence))
-            flagged |= UnitFlags.silenced;
-        if (auras.has(AuraType.modPacify))
-            flagged |= UnitFlags.pacified;
-        if (auras.has(AuraType.modDisarm))
-            flagged |= UnitFlags.disarmed;
         // As a stun, fear or disorientation begins its cast stops; a silence stops a spell it prevents.
         if (ai !is null)
         {
