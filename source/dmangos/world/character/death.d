@@ -29,7 +29,7 @@ enum uint maxDeathCount = 3;        /// ditto
 enum uint autoReleaseMs = 6 * 60 * 1000;
 
 /// The team ids `game_graveyard_zone.faction` uses.
-enum uint teamAlliance = 469, teamHorde = 67;
+public import dmangos.world.data.clientdata : allianceTeamFaction, hordeTeamFaction;
 
 /// The team of a graveyard a battleground has closed.
 enum uint teamInvalid = 1;
@@ -313,7 +313,7 @@ private:
     /// The player's team as `game_graveyard_zone` knows it.
     @property uint teamId()
     {
-        return env.clientData.teamForRace(player.data.race) == imported!"dmangos.world.data.clientdata".Team.horde ? teamHorde : teamAlliance;
+        return env.clientData.teamForRace(player.data.race) == imported!"dmangos.world.data.clientdata".Team.horde ? hordeTeamFaction : allianceTeamFaction;
     }
 
     /**

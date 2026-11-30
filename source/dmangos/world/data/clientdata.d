@@ -1181,6 +1181,16 @@ enum Team
     horde,
 }
 
+/// The factions that stand for the two teams in the data (`Faction.dbc`: 469 ALLIANCE, 67 HORDE): a quest's or a
+/// condition's team, a battleground's links. Declared once (design audit B2).
+enum uint allianceTeamFaction = 469, hordeTeamFaction = 67;
+
+/// `team`'s faction (`allianceTeamFaction`, `hordeTeamFaction`); 0 for none.
+uint teamFaction(Team team) pure nothrow @nogc @safe
+{
+    return team == Team.alliance ? allianceTeamFaction : team == Team.horde ? hordeTeamFaction : 0;
+}
+
 unittest
 {
     auto data = new ClientData;

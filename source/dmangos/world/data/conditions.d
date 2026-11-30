@@ -222,7 +222,7 @@ private:
             return (player.data.zone == c.value1 || player.area == c.value1) == (c.value2 == 0);
         case team:
             const playerTeam = client.teamForRace(player.data.race);
-            return (playerTeam == Team.alliance ? 469 : playerTeam == Team.horde ? 67 : 0) == c.value1;
+            return imported!"dmangos.world.data.clientdata".teamFaction(playerTeam) == c.value1;
         case skill:
             const value = player.skillValue(c.value1);
             return value[1] != 0 && value[0] >= c.value2;
