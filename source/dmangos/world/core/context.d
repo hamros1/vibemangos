@@ -1320,7 +1320,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
 
     private Map makeMap(uint id, uint instance)
     {
-        if (cluster.ownsCell !is null)
+        if (cluster.sharesCells)
             cluster.owns = (ulong cell) => cluster.ownsCell(id, cell) && !recovery.recoveryHolds(id, cell);
         else if (config.cluster.enabled)
             cluster.owns = (ulong cell) => !recovery.recoveryHolds(id, cell);
@@ -1676,7 +1676,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
         {
             const checkpoint = go.guid in recovery.outdoorQuestActors;
             if (checkpoint !is null && canWrite()
-                && (cluster.ownsCell is null || cluster.ownsCell(go.spawn.map, checkpoint.home)))
+                && cluster.ownsCell(go.spawn.map, checkpoint.home))
             {
                 recovery.outdoorQuestActors.remove(go.guid);
                 if (go.type == GameObjectType.chest)

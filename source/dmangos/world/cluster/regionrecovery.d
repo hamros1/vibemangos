@@ -143,7 +143,7 @@ final class RegionRecoverer
                     m.removeObject(guid);
                 }
                 const home = cellKeyAt(spawn.x, spawn.y);
-                if (m.cellLoaded(home) && (world.cluster.ownsCell is null || world.cluster.ownsCell(spawn.map, home)))
+                if (m.cellLoaded(home) && world.cluster.ownsCell(spawn.map, home))
                     if (auto object = world.spawnWorldGameObject(*spawn))
                         m.addObject(object);
             }
@@ -266,7 +266,7 @@ final class RegionRecoverer
     package(dmangos.world) bool ownsQuestActor(const Creature creature)
     {
         return env.canWrite() && !creature.instanceId && !world.loans.creatureOnLoan(creature.spawn.guid)
-            && (world.cluster.ownsCell is null || world.cluster.ownsCell(creature.spawn.map, cellKeyAt(creature.spawn.x, creature.spawn.y)));
+            && world.cluster.ownsCell(creature.spawn.map, cellKeyAt(creature.spawn.x, creature.spawn.y));
     }
 
     package(dmangos.world) void discardQuestActor(const Creature creature)
@@ -592,7 +592,7 @@ final class RegionRecoverer
             || !env.canWrite() || go.owner)
             return QuestActorCheckpoint.init;
         const home = cellKeyAt(go.spawn.x, go.spawn.y);
-        if (expires <= env.unixTime || (world.cluster.ownsCell !is null && !world.cluster.ownsCell(map.id, home)))
+        if (expires <= env.unixTime || !world.cluster.ownsCell(map.id, home))
             return QuestActorCheckpoint.init;
         auto migrant = world.migrants.saveMigratingObject(go, false, expiresOverride: expires);
         if (migrant.kind != (nativeSpawn ? MigrantKind.gameObject : MigrantKind.summonedGameObject))

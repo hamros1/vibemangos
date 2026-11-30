@@ -790,7 +790,7 @@ mixin template DbScriptRunner()
 
         if (!config.cluster.enabled)
             return;
-        const allOwned = retryOutdoorScriptRecovery && cluster.ownsCell !is null;
+        const allOwned = retryOutdoorScriptRecovery && cluster.sharesCells;
         if (!allOwned && !gained.any!(r => recovery.physicalWorldRegion(r)))
             return;
         if (!canWrite())
@@ -994,7 +994,7 @@ mixin template DbScriptRunner()
             run.elapsed += diff > uint.max - run.elapsed ? uint.max - run.elapsed : diff;
             auto map = existingMap(run.mapId, run.instanceId);
             if (map !is null && run.outdoorSequence && (unixTime < run.outdoorRetryAt || !canWrite()
-                    || (cluster.ownsCell !is null && !cluster.ownsCell(run.mapId, run.home))
+                    || !cluster.ownsCell(run.mapId, run.home)
                     || (!run.outdoorSaved && !beginOutdoorRun(run, map))))
                 continue;
             if (run.waitingForSummons && !outdoorSummonsDone(run))
@@ -1080,7 +1080,7 @@ mixin template DbScriptRunner()
         import dmangos.log : warning;
         import dmangos.mysql : DatabaseException;
 
-        if (!config.cluster.enabled || config.cluster.gateway || cluster.ownsCell is null || !canWrite()
+        if (!config.cluster.enabled || config.cluster.gateway || !cluster.sharesCells || !canWrite()
             || unixTime < nextOutdoorSummonPoll)
             return;
         nextOutdoorSummonPoll = unixTime + 1;
@@ -1996,7 +1996,7 @@ mixin template DbScriptRunner()
 
         const action = open ? ScriptGameObject.Action.open : ScriptGameObject.Action.close;
         const counter = counterOf(guid);
-        if (config.cluster.enabled && !map.instanceId && cluster.ownsCell !is null && canWrite() && guid
+        if (config.cluster.enabled && !map.instanceId && cluster.sharesCells && canWrite() && guid
             && scriptGameObjectGuid(counter, map.id) == guid)
         {
             const spawn = &data.gameObjectSpawns[gameObjectSpawnIndex[counter]];
@@ -2030,7 +2030,7 @@ mixin template DbScriptRunner()
 
         const counter = counterOf(guid);
         const respawn = action == ScriptGameObject.Action.respawn;
-        if (config.cluster.enabled && !map.instanceId && cluster.ownsCell !is null && canWrite() && guid && (delay > 0) == respawn
+        if (config.cluster.enabled && !map.instanceId && cluster.sharesCells && canWrite() && guid && (delay > 0) == respawn
             && scriptGameObjectGuid(counter, map.id) == guid)
         {
             const spawn = &data.gameObjectSpawns[gameObjectSpawnIndex[counter]];
@@ -2152,7 +2152,7 @@ mixin template DbScriptRunner()
     bool usesOutdoorObjectQueue(Map map, uint entry, uint duration)
     {
         const proto = entry in data.gameObjectTemplates;
-        return duration && cluster.ownsCell !is null && proto !is null && recovery.durableOutdoorObject(map, proto.type);
+        return duration && cluster.sharesCells && proto !is null && recovery.durableOutdoorObject(map, proto.type);
     }
 
     bool queueOutdoorObject(Map map, uint entry, Position at, uint duration)
