@@ -7,7 +7,7 @@ module dmangos.world.objectscripts;
 
 import dmangos.world.gameobject : GameObject, GameObjectSpawn, GameObjectTemplate, GameObjectType, GoLootState;
 import dmangos.world.movement : Position;
-import dmangos.world.wareffort : WarEffort, WarEffortHost;
+import dmangos.world.events.wareffort : WarEffort, WarEffortHost;
 import dmangos.world.opcodes : ChatType, Language, Opcode;
 import dmangos.world.map : Map;
 import dmangos.world.npcdata : BroadcastText;
@@ -312,7 +312,7 @@ final class ObjectScripts
         void hostWarEffortGong(EntityRef player)
         {
             import dmangos.log : info;
-            import dmangos.world.wareffort : WarEffortGong, WarEffortGongReply;
+            import dmangos.world.events.wareffort : WarEffortGong, WarEffortGongReply;
 
             const who = player.guid;
             world.services.call!(WarEffortHost.gong)(WarEffortGong(who), (WarEffortGongReply r) {

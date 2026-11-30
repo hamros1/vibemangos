@@ -1664,7 +1664,7 @@ mixin template CreatureScripting()
     void hostCampDefeated(long campaign, uint generation)
     {
         import dmangos.world.context : WorldContext;
-        import dmangos.world.scourge : InvasionHost;
+        import dmangos.world.events.scourge : InvasionHost;
         auto context = lore;
         if (!campaign || context is null || context.invasionHere.invasionLayout is null) return;
         const site = context.invasionHere.invasionLayout.nearest(context.invasionHere.invasionLayout.camps, me.spawn.map, me.position);

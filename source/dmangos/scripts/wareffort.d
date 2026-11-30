@@ -1,6 +1,6 @@
 /**
  * The Ahn'Qiraj war effort's scripts: the capitals' officers who take the resources in, and the Scarab
- * Gong. What they hand on is counted, server-wide, by the war effort itself (`dmangos.world.wareffort`);
+ * Gong. What they hand on is counted, server-wide, by the war effort itself (`dmangos.world.events.wareffort`);
  * the Colossi of Silithus, whose fall it remembers, are in `dmangos.scripts.silithus`.
  */
 module dmangos.scripts.wareffort;

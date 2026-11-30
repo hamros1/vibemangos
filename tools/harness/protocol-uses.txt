@@ -73,4 +73,4 @@ world/talenthandlers.d 1
 world/taxihandlers.d 1
 world/tradehandlers.d 1
 world/warsong.d 1
-world/worldpvp.d 1
+world/events/worldpvp.d 1

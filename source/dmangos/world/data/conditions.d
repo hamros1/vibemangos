@@ -117,7 +117,7 @@ final class Conditions
     private Condition[uint] entries;
     private bool[int] reported; // unsupported types already logged
 
-    /// Whether a game event is active, and whether one of a holiday is (`dmangos.world.gameevents`); null: none is.
+    /// Whether a game event is active, and whether one of a holiday is (`dmangos.world.events.gameevents`); null: none is.
     bool delegate(uint id) eventActive, holidayActive;
 
     ///

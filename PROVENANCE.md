@@ -1715,14 +1715,14 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
 * Files: `UpdateFields.cpp`
 * Constants: `ITEM_FIELD_SPELL_CHARGES`, `MAX_BAG_SIZE`, `MAX_INSPECTED_ENCHANTMENT_SLOT`, `OBJECT_FIELD_TYPE`, `PLAYER_FIELD_MOD_DAMAGE_DONE_PCT`, `PLAYER_MAX_SKILLS`, `UNIT_FIELD_HEALTH`, `UNIT_FIELD_TARGET`
 
-## world/wareffort.d
+## world/events/wareffort.d
 
 * Projects: CMaNGOS
 * Files: `World/WorldState.cpp`, `World/WorldState.h`, `World/WorldStateDefines.h`
 * Functions: `AhnQirajData::GetData`, `AhnQirajData::GetDaysRemaining`, `WorldState::Load` (`SAVE_ID_AHN_QIRAJ`), `WorldState::Save`, `WorldState::Update` (the war effort's timer), `WorldState::AddWarEffortProgress`, `WorldState::HandleWarEffortPhaseTransition`, `WorldState::StartWarEffortEvent`, `WorldState::StopWarEffortEvent`, `WorldState::SpawnWarEffortGos`, `WorldState::ChangeWarEffortGoSpawns`, `WorldState::ChangeWarEffortPhase2Tier`, `WorldState::SetSilithusBossKilled`, `WorldState::GetResourceInfo`, `WorldState::GetResourceCounterAndMax`, `GetResourceTier`, `WorldState::HandlePlayerEnterZone`, `WorldState::FillInitialWorldStates` (the war effort's part)
 * Constants: `AQResources`, `AQResourceGroup`, `AQPhase`, `AQSilithusBoss`, `aqWorldstateMap`, `aqWorldStateTotalsMap`, `warEffortSpawns`, `WAR_EFFORT_DB_GUID_PREFIX`, `GAME_EVENT_AHN_QIRAJ_EFFORT_PHASE_1`..`_5`, `GAME_EVENT_ASHI_DEAD`, `GAME_EVENT_REGAL_DEAD`, `GAME_EVENT_ZORA_DEAD`, `WORLD_STATE_AQ_*`, `ZONEID_*` (the capitals)
 
-## world/worldpvp.d
+## world/events/worldpvp.d
 
 * Projects: none. Written from the 1.12.1 client's data (`WorldStateUI.dbc`, `AreaPOI.dbc`, `GameObjectArtKit.dbc`,
   `AreaTrigger.dbc`, `WorldSafeLocs.dbc`, `SpellIcon.dbc`, `FactionTemplate.dbc`), the world database (the capture
@@ -1732,7 +1732,7 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
   `OutdoorPvPSI::DoSilithystYell` (second opinion; the texts and speakers are the database's); the win's defense message:
   CMaNGOS's `LANG_OPVP_SI_CAPTURE_A`, `_H` (`World::SendDefenseMessage`).
 
-## world/weather.d
+## world/events/weather.d
 
 * Projects: CMaNGOS
 * Files: `Weather.cpp`

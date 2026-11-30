@@ -47,15 +47,15 @@ import dmangos.world.channel : ChannelSettings;
 import dmangos.world.grid : cellKeyAt;
 import dmangos.world.channelservice : channelCommand, ChannelCall, ChannelOp, ChannelService, ChannelsHost;
 import dmangos.world.battleground : Battlegrounds;
-import dmangos.world.gameevents : GameEvents, scheduleFor;
+import dmangos.world.events.gameevents : GameEvents, scheduleFor;
 import dmangos.world.creaturelinking : CreatureLink, inLinkRange, LinkFlag;
 import dmangos.world.creatureai : LinkEvent;
 import dmangos.world.objects : HighGuid, highGuidOf, makeGuid, temporaryCounterStart, UpdateValues;
 import dmangos.world.unit : UnitKind, UnitRef;
 import dmangos.world.bgqueue : battlegroundOfMap, BattlegroundQueue, BattlegroundQueueHost;
-import dmangos.world.scourge : InvasionHost, InvasionState;
-import dmangos.world.wareffort : WarEffort, WarEffortHost;
-import dmangos.world.worldpvp : WorldPvp, WorldPvpFollower, WorldPvpHost;
+import dmangos.world.events.scourge : InvasionHost, InvasionState;
+import dmangos.world.events.wareffort : WarEffort, WarEffortHost;
+import dmangos.world.events.worldpvp : WorldPvp, WorldPvpFollower, WorldPvpHost;
 import dmangos.cluster.protocol : ChannelCommand;
 import dmangos.world.opcodes : ChatType, Language, Opcode;
 import dmangos.world.map : GameObjectOnMap, Map, MapDirectory;
@@ -286,17 +286,17 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
     /// See `dmangos.world.gm.spawnediting`.
     SpawnEditor spawnEditor;
 
-    import dmangos.world.scourge : InvasionFollower;
+    import dmangos.world.events.scourge : InvasionFollower;
 
-    /// See `dmangos.world.scourge`.
+    /// See `dmangos.world.events.scourge`.
     private InvasionFollower invasionHere_;
     /// ditto: its getter (a role, `CreatureLore`, names it)
     @property InvasionFollower invasionHere() { return invasionHere_; }
     @property const(InvasionFollower) invasionHere() const { return invasionHere_; } /// ditto
 
-    import dmangos.world.gameevents : EventCalendar;
+    import dmangos.world.events.gameevents : EventCalendar;
 
-    /// See `dmangos.world.gameevents`.
+    /// See `dmangos.world.events.gameevents`.
     EventCalendar calendar;
 
     import dmangos.world.creaturelinking : Linking;
@@ -307,9 +307,9 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
     @property Linking links() { return links_; }
     @property const(Linking) links() const { return links_; } /// ditto
 
-    import dmangos.world.wareffort : WarEffortFollower;
+    import dmangos.world.events.wareffort : WarEffortFollower;
 
-    /// See `dmangos.world.wareffort`.
+    /// See `dmangos.world.events.wareffort`.
     private WarEffortFollower warEffortHere_;
     /// ditto: its getter (a role, `CreatureLore`, names it)
     @property WarEffortFollower warEffortHere() { return warEffortHere_; }
@@ -337,9 +337,9 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
 
     mixin DbScriptRunner; // `dbscripts_on_*` under way
 
-    import dmangos.world.weatherservice : WeatherHost, WeatherNotice, ZoneWeather;
+    import dmangos.world.events.weatherservice : WeatherHost, WeatherNotice, ZoneWeather;
 
-    /// The realm's weather as this node knows it (`dmangos.world.weatherservice.ZoneWeather`).
+    /// The realm's weather as this node knows it (`dmangos.world.events.weatherservice.ZoneWeather`).
     ZoneWeather weather;
 
     import dmangos.world.data.worldcatalog : CatalogFollower;
@@ -1049,7 +1049,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
 
 
 
-    import dmangos.world.scourgelayout : InvasionLayout;
+    import dmangos.world.events.scourgelayout : InvasionLayout;
 
 
 
@@ -1069,7 +1069,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
     bool conditionWorldScript(uint id, uint expected) { return conditions.worldScript(id, expected); } ///
 
     // -----------------------------------------------------------------------
-    // World PvP: the Eastern Plaguelands' towers, Silithus's Silithyst (`dmangos.world.worldpvp`)
+    // World PvP: the Eastern Plaguelands' towers, Silithus's Silithyst (`dmangos.world.events.worldpvp`)
     // -----------------------------------------------------------------------
 
     /// World PvP as this node follows it: the state it last heard, and what it does with it.
@@ -3753,7 +3753,7 @@ unittest
 // Game events: a creature of an event is away while it is off, comes when it starts, and goes when it ends.
 unittest
 {
-    import dmangos.world.gameevents : GameEvent, ScheduleType;
+    import dmangos.world.events.gameevents : GameEvent, ScheduleType;
     import dmangos.world.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.testclient;
@@ -3892,7 +3892,7 @@ unittest
 // model; when it ends, the creature is made again as it was.
 unittest
 {
-    import dmangos.world.gameevents : GameEvent, ScheduleType;
+    import dmangos.world.events.gameevents : GameEvent, ScheduleType;
     import dmangos.world.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.testclient;
@@ -3955,7 +3955,7 @@ unittest
 // A game event's letters: sent as it starts to the characters of its races, once; a restart with it on sends none.
 unittest
 {
-    import dmangos.world.gameevents : GameEvent, ScheduleType;
+    import dmangos.world.events.gameevents : GameEvent, ScheduleType;
     import dmangos.world.movement : Position;
     import dmangos.world.testclient;
     import dmangos.world.data.worlddata : EventMail;

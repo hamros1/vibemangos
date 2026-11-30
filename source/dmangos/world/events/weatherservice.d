@@ -1,12 +1,12 @@
 /// Realm-wide weather, shared by every worker simulating a piece of a zone.
-module dmangos.world.weatherservice;
+module dmangos.world.events.weatherservice;
 
 import core.time : Duration;
 import std.random : Random, unpredictableSeed;
 import dmangos.cluster.services : Call, Service, ServiceKind;
 import dmangos.world.context : WorldContext;
 import dmangos.world.cluster.servicecheckpoint : RealmServiceCheckpoint;
-import dmangos.world.weather : Weather, WeatherType, seasonOf, weatherChangeInterval;
+import dmangos.world.events.weather : Weather, WeatherType, seasonOf, weatherChangeInterval;
 
 struct WeatherWatch
 {
@@ -157,7 +157,7 @@ struct WeatherHost
     }
 
     version (unittest)
-    package Weather* weatherOf(uint zone)
+    package(dmangos.world) Weather* weatherOf(uint zone)
     {
         if (auto current = zone in active)
             return &current.weather;
@@ -191,7 +191,7 @@ struct ZoneWeather
     /// `SMSG_WEATHER`'s body for a player entering `zone`. Asks the service if this node has not heard yet.
     imported!"dmangos.protocol.packet".Packet packetFor(uint zone)
     {
-        import dmangos.world.weather : fineWeatherPacket;
+        import dmangos.world.events.weather : fineWeatherPacket;
 
         if (zone !in world.data.weatherChances)
             return fineWeatherPacket();
@@ -269,7 +269,7 @@ unittest
     import dmangos.world.movement : Position;
     import dmangos.world.opcodes : Opcode;
     import dmangos.world.testclient : loggedIn, newCreationContext, newDatabase;
-    import dmangos.world.weather : SeasonChances, ZoneChances, fineWeatherPacket;
+    import dmangos.world.events.weather : SeasonChances, ZoneChances, fineWeatherPacket;
 
     auto db = newDatabase();
     auto holder = newCreationContext(db), follower = newCreationContext(db);
@@ -365,7 +365,7 @@ unittest
     import dmangos.world.movement : Position;
     import dmangos.world.testclient : newCreationContext, newDatabase;
     import dmangos.world.testdata : zoneElwynn;
-    import dmangos.world.weather : SeasonChances, ZoneChances;
+    import dmangos.world.events.weather : SeasonChances, ZoneChances;
 
     auto db = newDatabase();
     auto old = newCreationContext(db, (ref WorldConfig c) { c.cluster.nodeId = 1; });

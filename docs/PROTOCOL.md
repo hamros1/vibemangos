@@ -83,7 +83,7 @@ Done so far:
   cancelled, and the structs already there for the gossip's end, the cinematic, the summons, the stand state and
   the server message; a `WorldSession` takes a `Packet`;
 - trading (a new `trade` module), the meeting stone (`group`, its structs moved from world/meetingstone.d), item
-  cooldowns and timers (`item`), the weather (`worldstate.weather`; world/weather.d hands out `Packet`s);
+  cooldowns and timers (`item`), the weather (`worldstate.weather`; world/events/weather.d hands out `Packet`s);
 - chat channels (`channel`: a channel's notices, `channelNotify`, moved from world/channel.d, and its member list), a
   quest shared (`quest.questPushResult`), an aura's duration and the talents' spell modifiers (`spell`);
 - flight masters (a new `taxi` module) and reputation (`reputation`: the list, a faction shown, standings changed,

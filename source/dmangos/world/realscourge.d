@@ -5,7 +5,7 @@ version(unittest):
 import core.time : msecs;
 import std.format : format;
 import dmangos.world.realspelltests : RealWorld, haveRealData;
-import dmangos.world.scourge;
+import dmangos.world.events.scourge;
 import dmangos.world.testclient;
 import dmangos.world.creature : Creature;
 import dmangos.world.unit : Blow, dealDamage;

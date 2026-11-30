@@ -24,7 +24,7 @@
  * follows from the state is worked out from it alone (`events`, `pilesUp`, `worldStates`), so a node that
  * hears the same state does the same.
  */
-module dmangos.world.wareffort;
+module dmangos.world.events.wareffort;
 
 import core.time : Duration, minutes, MonoTime, msecs, seconds;
 import dmangos.world.opcodes : ChatType, Language, Opcode;
@@ -477,11 +477,11 @@ final class WarEffortFollower
 
     /// The war effort's service, on the node the cluster places it on: from the state it moved with, or
     /// from the characters database's row.
-    package WarEffortHost newWarEffortHost(const(ubyte)[] moved)
+    package(dmangos.world) WarEffortHost newWarEffortHost(const(ubyte)[] moved)
     {
         import dmangos.log : error, info;
         import dmangos.plaindata : decode;
-        import dmangos.world.wareffort : saveId;
+        import dmangos.world.events.wareffort : saveId;
 
         WarEffortHost host;
         if (moved.length)
@@ -503,7 +503,7 @@ final class WarEffortFollower
     /// Asks the war effort's service how it stands (a cluster node starting: wherever it is placed).
     void askWarEffort()
     {
-        import dmangos.world.wareffort : WarEffortQuery;
+        import dmangos.world.events.wareffort : WarEffortQuery;
 
         world.services.call!(WarEffortHost.current)(WarEffortQuery(env.node), (WarEffort w) { warEffortHeard(w); });
     }
@@ -515,7 +515,7 @@ final class WarEffortFollower
     void warEffortHeard(const ref WarEffort now)
     {
         import std.algorithm.searching : canFind;
-        import dmangos.world.wareffort : colossusEvents, phaseEvents;
+        import dmangos.world.events.wareffort : colossusEvents, phaseEvents;
 
         const before = warEffort;
         warEffort = now;
@@ -558,11 +558,11 @@ final class WarEffortFollower
         return warEffort.worldStates(zone, env.unixTime);
     }
 
-    /// The war effort: what quest `quest` asked for counts as `resource` (`dmangos.world.wareffort`): the quest's
+    /// The war effort: what quest `quest` asked for counts as `resource` (`dmangos.world.events.wareffort`): the quest's
     /// first required items, for the service to count.
     void warEffortHandIn(uint quest, uint resource)
     {
-        import dmangos.world.wareffort : AqResource, resourceCount, WarEffortContribution;
+        import dmangos.world.events.wareffort : AqResource, resourceCount, WarEffortContribution;
 
         const q = env.worldData.quests.quest(quest);
         if (q is null || resource >= resourceCount)
@@ -573,7 +573,7 @@ final class WarEffortFollower
     /// The war effort: a Colossus of Silithus fell (`Colossus`).
     void warEffortColossusFell(uint colossus)
     {
-        import dmangos.world.wareffort : Colossus, WarEffortColossus;
+        import dmangos.world.events.wareffort : Colossus, WarEffortColossus;
 
         if (colossus <= Colossus.max)
             world.services.call!(WarEffortHost.colossusDied)(WarEffortColossus(cast(Colossus) colossus));
@@ -896,7 +896,7 @@ version (unittest)
     private WorldContext warEffortWorld(MemoryWorldDatabase db, string saved)
     {
         import dmangos.world.config : WorldConfig;
-        import dmangos.world.gameevents : GameEvent, ScheduleType;
+        import dmangos.world.events.gameevents : GameEvent, ScheduleType;
         import dmangos.world.gameobject : GameObjectSpawn;
         import dmangos.world.grid : cellKeyAt;
         import dmangos.world.testdata : testClientData, testWorldData;

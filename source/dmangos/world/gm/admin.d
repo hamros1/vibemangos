@@ -165,7 +165,7 @@ bool handleGenderChangeCommand(Character gm, Nullable!int requested)
 /// `.scourge [status|start|stop]`: the Scourge Invasion's state, or it started or stopped.
 bool handleScourgeCommand(Character gm, string action = "status")
 {
-    import dmangos.world.scourge : InvasionHost, InvasionControl;
+    import dmangos.world.events.scourge : InvasionHost, InvasionControl;
 
     switch (action)
     {
