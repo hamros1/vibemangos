@@ -83,7 +83,7 @@ final class Contacts
     private ubyte[ulong] social; // guid -> `SocialFlag`s
 
     /// Loads the player's friends and ignored players.
-    package void loadSocial()
+    package(dmangos.world) void loadSocial()
     {
         import dmangos.world.objects : HighGuid, makeGuid;
 
@@ -105,7 +105,7 @@ final class Contacts
     }
 
     /// Sends the friend list and the ignore list.
-    package void sendSocialLists()
+    package(dmangos.world) void sendSocialLists()
     {
         Friend[] friends;
         ulong[] ignored;
@@ -227,7 +227,7 @@ final class Contacts
      * On a login or logout: the players who have this one as a friend
      * (here, and in a cluster on the other nodes) hear of it. A game master hiding is not announced.
      */
-    package void announceToFriends(bool online)
+    package(dmangos.world) void announceToFriends(bool online)
     {
         import dmangos.world.character : Character;
 

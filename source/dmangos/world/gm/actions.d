@@ -11,7 +11,7 @@ module dmangos.world.gm.actions;
 mixin template GmActions()
 {
     import dmangos.bytes : ByteWriter;
-    import dmangos.world.group : GroupUpdate;
+    import dmangos.world.social.group : GroupUpdate;
     import dmangos.world.map : packetBody;
     import dmangos.world.movement : MovementInfo, MoveType;
     import dmangos.world.opcodes;

@@ -6,9 +6,9 @@
  * keeps its items): every node of a cluster reads it for its players' searches, and changes rows
  * only when they are still as it saw them (a bid where the bid was, a removal where the bid was),
  * so that two nodes cannot both sell one auction. Expired auctions are settled by one node, the
- * coordinator (or the lone server). `dmangos.world.auctionhandlers` is the session's side.
+ * coordinator (or the lone server). `dmangos.world.social.auctionhandlers` is the session's side.
  */
-module dmangos.world.auctionhouse;
+module dmangos.world.social.auctionhouse;
 
 
 /// The shortest auction: 2 hours; an auction lasts 1, 4 or 12 times as long.

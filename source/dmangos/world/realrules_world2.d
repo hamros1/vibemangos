@@ -184,7 +184,7 @@ unittest
 /// times the spans. A Frayed Cloak (1376, sells for 4) is free to list for a day in a city (it cost 2: 4 × 12 × 5%).
 unittest
 {
-    import dmangos.world.auctionhouse : auctionDeposit;
+    import dmangos.world.social.auctionhouse : auctionDeposit;
 
     if (!haveRealData())
         return;

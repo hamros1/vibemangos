@@ -10,13 +10,13 @@
  * (`DeliverTo`), found by presence, or the node its last command came from. The service moves like a
  * region and carries its channel state on a clean handoff.
  */
-module dmangos.world.channelservice;
+module dmangos.world.social.channelservice;
 
 public import dmangos.cluster.protocol : ChannelOp; // a cluster message's field
 
 import dmangos.cluster.protocol : ChannelCommand;
 import dmangos.cluster.services : Call, Service, ServiceKind;
-import dmangos.world.channel;
+import dmangos.world.social.channel;
 import dmangos.world.data.clientdata : ClientData;
 import dmangos.world.context : WorldContext;
 import dmangos.world.online : OnlinePlayer;

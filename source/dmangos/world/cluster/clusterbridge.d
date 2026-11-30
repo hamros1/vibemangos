@@ -15,7 +15,7 @@ import dmangos.cluster.protocol : DeliverTo, InRange, InterestUpdate, PlayerMess
     PresenceEntry, SimulationOwner, ChannelCommand, GmRemote, KillShare, ScriptSignal, DungeonEntryRequest, DungeonEntryReply, FriendStatusChange, GuildBroadcast, GuildInvitation, GuildReload, MessageType, GroupCommand, RegionLoad, ToEveryone, GroupState, MemberStatsRequest, ReplicaCreate, ReplicaMove, ReplicaRemove, ReplicaValues, StockRelease, StockReply, StockRequest,
     WhisperMessage;
 import dmangos.world.creature : Creature;
-import dmangos.world.group : Group, Groups;
+import dmangos.world.social.group : Group, Groups;
 import dmangos.world.whisper : deliverWhisper, WhisperFrom;
 import dmangos.world.movement : Position;
 import dmangos.world.opcodes : Opcode;
@@ -474,7 +474,7 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
     void memberStatsRequest(ushort peer, const ref MemberStatsRequest m)
     {
         import dmangos.protocol.group : partyMemberStatsFull;
-        import dmangos.world.group : memberStatus;
+        import dmangos.world.social.group : memberStatus;
 
         auto member = context.onlinePlayer(m.member);
         const stats = partyMemberStatsFull(m.member, member is null ? null : member.character, memberStatus(member));

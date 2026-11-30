@@ -6,7 +6,7 @@ module dmangos.protocol.mail;
 import dmangos.serialization;
 import dmangos.bytes : ByteWriter;
 import dmangos.protocol.packet : Packet;
-import dmangos.world.mailhandlers : MailAction, MailError;
+import dmangos.world.social.mailhandlers : MailAction, MailError;
 import dmangos.world.opcodes : Opcode;
 
 /// `SMSG_SEND_MAIL_RESULT`: how a mail action went.

@@ -57,16 +57,16 @@ mixin template InWorldHandlers()
     import dmangos.log;
     import dmangos.world.defines : maxActionButtons;
     import dmangos.world.data.database : TicketRecord;
-    import dmangos.world.group : GroupUpdate;
+    import dmangos.world.social.group : GroupUpdate;
     import dmangos.world.map : packetBody;
     import dmangos.world.movement : baseMoveSpeed, MovementFlags, MovementInfo, MoveType, movingOrTurning, Position;
     import dmangos.world.opcodes;
     import dmangos.world.packets;
     import dmangos.world.auras : AuraInterrupt;
-    import dmangos.world.tradehandlers : TradeStatus;
+    import dmangos.world.social.tradehandlers : TradeStatus;
     import dmangos.world.duelhandlers : DuelEnd;
     import dmangos.world.player : DeathState, PlayerFlags, RestType;
-    import dmangos.world.channelservice : ChannelOp;
+    import dmangos.world.social.channelservice : ChannelOp;
     import dmangos.protocol.chat : chatPacket;
     import dmangos.world.queries : ClientChat, ClientWho, whoList, WhoEntry, creatureQueryResponse, gameObjectQueryResponse,
         itemQueryResponse;
@@ -1350,7 +1350,7 @@ private:
     /// Says `text` in the GM channel (`gm_client_channel`): to everyone in it, or (`toAll` false) to this player only.
     package void ticketChannelSay(string text, bool toAll)
     {
-        import dmangos.world.channelservice : ChannelOp;
+        import dmangos.world.social.channelservice : ChannelOp;
 
         const channel = env.settings.gmClientChannel;
         if (channel.length == 0)

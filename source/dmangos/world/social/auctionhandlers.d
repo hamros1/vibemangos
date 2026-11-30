@@ -2,14 +2,14 @@
  * Auctions at an auctioneer: the client's auction requests.
  *
  * An item put up (not bound, conjured or temporary) for 2, 8 or 24 hours costs a deposit, and
- * waits in its house (`dmangos.world.auctionhouse`) for bids of at least the start bid and 5% more
+ * waits in its house (`dmangos.world.social.auctionhouse`) for bids of at least the start bid and 5% more
  * than the last; a bid at the buyout price, or the highest bid when the time is up, buys it: the
  * buyer gets the item by mail, the seller the price and the deposit less the house's cut. A
  * bidder outbid gets the bid back by mail. A seller may take the auction back (paying the cut of a
  * bid, which goes back to its bidder): the item comes back by mail. The lists (search, own
  * auctions, bids) show 50 at a time.
  */
-module dmangos.world.auctionhandlers;
+module dmangos.world.social.auctionhandlers;
 
 import dmangos.protocol.packet : ClientGuid;
 
@@ -30,14 +30,14 @@ final class Auctioneer
 
     private WorldEnvironment env;
 
-    private imported!"dmangos.world.postoffice".PostOffice postOffice;
+    private imported!"dmangos.world.social.postoffice".PostOffice postOffice;
 
-    private imported!"dmangos.world.group".GroupDirectory directory;
+    private imported!"dmangos.world.social.group".GroupDirectory directory;
 
     private uint delegate() nextMailId;
 
     ///
-    this(Character me, WorldEnvironment env, imported!"dmangos.world.postoffice".PostOffice postOffice, imported!"dmangos.world.group".GroupDirectory directory, uint delegate() nextMailId)
+    this(Character me, WorldEnvironment env, imported!"dmangos.world.social.postoffice".PostOffice postOffice, imported!"dmangos.world.social.group".GroupDirectory directory, uint delegate() nextMailId)
     {
         this.me = me;
         this.env = env;
@@ -51,7 +51,7 @@ final class Auctioneer
     import std.uni : toLower;
     import dmangos.bytes : ByteReader, ByteWriter;
     import dmangos.log : info;
-    import dmangos.world.auctionhouse;
+    import dmangos.world.social.auctionhouse;
     import dmangos.world.inventory : InventoryResult, Item;
     import dmangos.world.npchandlers : NpcFlag;
     import dmangos.world.opcodes;
@@ -88,7 +88,7 @@ final class Auctioneer
     }
 
     /// The auction window of auctioneer `guid`, with its house.
-    package void sendAuctionHello(ulong guid)
+    package(dmangos.world) void sendAuctionHello(ulong guid)
     {
         const house = auctionHouseOf(guid);
         if (house is null)
@@ -344,7 +344,7 @@ unittest
     import std.algorithm.searching : canFind;
     import dmangos.bytes : ByteReader, ByteWriter;
     import dmangos.dbc : buildDbc;
-    import dmangos.world.auctionhouse;
+    import dmangos.world.social.auctionhouse;
     import dmangos.world.creature : Creature;
     import dmangos.world.movement : Position;
     import dmangos.world.npchandlers : NpcFlag;

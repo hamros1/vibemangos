@@ -669,12 +669,12 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
 * Not from an emulator: the bonus honor units of the general, captain and towers (Wowpedia "Honor system (pre-2.0 formulas)")
 * Not from an emulator: five minutes to take a node (patch 2.3.0's notes: down from 5 to 4); Arathi Basin's reputation every 200 resources, 150 on the holiday (WoWWiki "Arathi Basin", 2006, in world/instances/arathi.d)
 
-## world/auctionhandlers.d
+## world/social/auctionhandlers.d
 
 * Projects: CMaNGOS
 * Files: `AuctionHouseHandler.cpp`
 
-## world/auctionhouse.d
+## world/social/auctionhouse.d
 
 * Projects: CMaNGOS
 * Files: `AuctionHouseMgr.cpp`
@@ -737,14 +737,14 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
 * Functions: `Unit::GetSpellModOwner`, `Unit::GetCritChance` (a creature's 5% base), `Unit::SpellCriticalDamageBonus`, `Unit::SpellBaseDamageBonusDone`, `Unit::SpellBaseHealingBonusDone`
 * Moved here (2026-11-20): a player's damage factors, crit chance and damage, target resistance and hit bonus hooks from `spellhandlers.d`; a pet's and a totem's owner's modifiers from `creaturecasting.d` (`petModOwner`, the totem's `effectMod`)
 
-## world/channel.d
+## world/social/channel.d
 
 * Projects: ArcEmu, CMaNGOS, mangosd
 * Files: `Channel.cpp`, `ChannelMgr.cpp`
 * Functions: `Channel::AttemptJoin`, `Channel::ChannelDBCFlags`, `Channel::ChannelFlags`, `Channel::ChannelMemberFlags`, `Channel::Invite`, `Channel::Join`, `Channel::KickOrBan`, `Channel::Leave`, `Channel::Moderate`, `Channel::Say`, `Channel::SendChannelListResponse`, `Channel::SendChannelOwnerResponse`, `Channel::SetModeFlags`, `Channel::SetOwner`, `Channel::SetPassword`, `Channel::ToggleAnnouncements`, `Channel::ToggleModeration`, `Channel::UnBan`, `ChannelMgr::GetChannel`, `ChannelMgr::GetJoinChannel`, `ChannelMgr::LeftChannel`, `Player::CleanupChannels`, `Player::GetTeam`, `Player::UpdateLocalChannels`
 * Constants: `SMSG_CHANNEL_NOTIFY`, `SPEAK_IN_LOCALDEFENSE_RANK`, `SPEAK_IN_WORLDDEFENSE_RANK`
 
-## world/channelhandlers.d
+## world/social/channelhandlers.d
 
 * Projects: ArcEmu, CMaNGOS
 * Files: `ChannelHandler.cpp`
@@ -1112,7 +1112,7 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
 * Files: `GridDefines.h`
 * Constants: `SIZE_OF_GRID_CELL`
 
-## world/group.d
+## world/social/group.d
 
 * Projects: CMaNGOS
 * Files: `Group.cpp`
@@ -1120,14 +1120,14 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
 * Constants: `ITEM_QUALITY_UNCOMMON`, `MAX_GROUP_SIZE`, `MAX_RAID_SIZE`, `MAX_RAID_SUBGROUPS`, `SMSG_GROUP_LIST`, `SMSG_PARTY_MEMBER_STATS`, `SMSG_PARTY_MEMBER_STATS_FULL`, `TARGET_ICON_COUNT`
 * Not from an emulator: the loot threshold uncommon to epic and the master a member (WoWWiki "Party", 2006)
 
-## world/grouphandlers.d
+## world/social/grouphandlers.d
 
 * Projects: CMaNGOS
 * Files: `GroupHandler.cpp`, `LootHandler.cpp`
 * Functions: `WorldSession::LogoutPlayer`, `WorldSession::SendPartyResult`
 * Constants: `SMSG_COMPRESSED_UPDATE_OBJECT`
 
-## world/groupservice.d
+## world/social/groupservice.d
 
 * Projects: CMaNGOS, vmangos
 * Files: `GroupHandler.cpp`; vmangos `LFGHandler.cpp`, `LFGQueue.cpp`, `Group.cpp`
@@ -1140,7 +1140,7 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
 * Functions: `Item::SendTimeUpdate`, `Item::UpdateDuration`, `Player::AddCooldown`, `Player::AddItemDurations`, `Player::ApplyEquipCooldown`, `Player::DurabilityPointLossForEquipSlot`, `Player::DurabilityPointsLoss`, `Player::IsSpellReady`, `Player::UpdateItemDuration`, `Spell::CheckItems`, `Spell::TakeAmmo`, `Spell::TakeCastItem`, `Unit::DealDamage`, `WorldSession::HandleUseItemOpcode`
 * Constants: `BIND_WHEN_USE`, `CONFIG_FLOAT_RATE_DURABILITY_LOSS_DAMAGE`, `ITEM_EXTRA_REAL_TIME_DURATION`, `ITEM_FLAG_NO_EQUIPCOOLDOWN`, `SMSG_ITEM_COOLDOWN`, `SMSG_ITEM_TIME_UPDATE`, `SPELL_FAILED_NO_CHARGES_REMAIN`
 
-## world/meetingstone.d
+## world/social/meetingstone.d
 
 * Projects: vmangos
 * Files: `LFG/LFGDefines.h`, `LFG/LFGMgr.cpp`, `LFG/LFGQueue.cpp`, `Group/Group.cpp`, `Server/Packets/Misc.cpp`
@@ -1181,14 +1181,14 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
 * Functions: `Spell::CheckCast`, `Unit::CanAttackNow`, `Unit::Attack`, `GameObject::Use`, `GameObjectInfo::IsUsableMounted`, `WorldSession::HandleMoveWorldportAckOpcode`, `Map::IsMountAllowed`, `Player::Mount`, `Player::Unmount`, `Pet::SetModeFlags`
 * Constants: `SPELL_ATTR_ALLOW_WHILE_MOUNTED`, `SPELL_FAILED_NOT_MOUNTED`, `SPELL_FAILED_NOT_ON_TAXI`, `SPELL_AURA_MOUNTED`, `PET_MODE_DISABLE_ACTIONS`, `SMSG_PET_MODE`, `SMSG_ATTACKSTOP`
 
-## world/guild.d
+## world/social/guild.d
 
 * Projects: CMaNGOS
 * Functions: `Guild::HasRankRight`, `Guild::Query`, `Guild::LogGuildEvent`, `Guild::GetGuildInviter`, `Guild::LoadGuildEventLogFromDB`
 * Constants: `GuildEventLogTypes`, `GUILD_EVENTLOG_MAX_RECORDS`
 * Constants: `GUILD_RANKS_MAX_COUNT`, `GUILD_RANKS_MIN_COUNT`, `SMSG_GUILD_COMMAND_RESULT`, `SMSG_GUILD_EVENT`, `SMSG_GUILD_QUERY_RESPONSE`
 
-## world/guildhandlers.d
+## world/social/guildhandlers.d
 
 * Projects: CMaNGOS
 * Files: `GuildHandler.cpp`, `PetitionsHandler.cpp`
@@ -1247,7 +1247,7 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
 * Constants: `CMSG_AUTOSTORE_LOOT_ITEM`, `CMSG_LOOT_MASTER_GIVE`, `CMSG_LOOT_ROLL`, `SMSG_PARTYKILLLOG`, `UNIT_FLAG_LOOTING`
 * Not from an emulator: need before greed's "can use" counting the weapon or armor skill (docs/FORMULAS.md "Group loot")
 
-## world/mailhandlers.d
+## world/social/mailhandlers.d
 
 * Projects: CMaNGOS
 * Files: `MailHandler.cpp`
@@ -1531,7 +1531,7 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
 * Functions: `WorldSession::HandlePlayerLogin`
 * Constants: `CMSG_AUTH_SESSION`, `CMSG_PLAYER_LOGIN`, `SMSG_ADDON_INFO`, `SMSG_AUTH_CHALLENGE`, `SMSG_AUTH_RESPONSE`
 
-## world/social.d
+## world/social/package.d
 
 * Projects: CMaNGOS
 * Files: `MiscHandler.cpp`
@@ -1689,7 +1689,7 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
 * Not from an emulator: effects the 1.12.1 tooltips state that the data lacks (Barkskin's), docs/FORMULAS.md "Effects only a tooltip gives"
 * Not from an emulator: Demonic Sacrifice's effect by demon, from its tooltip
 
-## world/tradehandlers.d
+## world/social/tradehandlers.d
 
 * Projects: CMaNGOS
 * Files: `TradeHandler.cpp`

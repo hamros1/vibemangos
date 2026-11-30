@@ -51,7 +51,7 @@ mixin template TeleportHandlers()
     import dmangos.protocol.teleport : transferAborted, transferPendingByShip;
     import dmangos.log;
     import dmangos.world.data.clientdata : MapEntry;
-    import dmangos.world.group : GroupUpdate;
+    import dmangos.world.social.group : GroupUpdate;
     import dmangos.world.map : packetBody;
     import dmangos.world.movement : MovementFlags, MovementInfo, Position;
     import dmangos.world.player : DeathState;

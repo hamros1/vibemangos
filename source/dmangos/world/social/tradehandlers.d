@@ -14,7 +14,7 @@
  * forgets the other's spell; a spell whose item (or the scroll it is cast from) is gone, or that cannot be cast as
  * the trade completes, is forgotten and the trade waits (`WorldSession::HandleAcceptTradeOpcode`).
  */
-module dmangos.world.tradehandlers;
+module dmangos.world.social.tradehandlers;
 
 import dmangos.protocol.packet : ClientGuid;
 
@@ -97,10 +97,10 @@ final class Trading
     import dmangos.world.inventory : InventoryResult, Item, ItemPosCount;
     import dmangos.world.opcodes;
     import dmangos.world.player : DeathState;
-    import dmangos.world.tradehandlers;
+    import dmangos.world.social.tradehandlers;
     import dmangos.world.updatefields;
 
-package:
+package(dmangos.world):
     TradeSide tradeSide; // this player's side of the trade under way; null if none
 
     /// The other side's session, while trading.
@@ -119,7 +119,7 @@ package:
     }
 
     /// The item at `guid` in this player's inventory; null if it is not there.
-    package Item itemByGuid(ulong guid)
+    package(dmangos.world) Item itemByGuid(ulong guid)
     {
         if (guid == 0)
             return null;
@@ -138,7 +138,7 @@ package:
     }
 
     /// Whether an item may be traded: not bound, not an equipped or non-empty bag, not worn.
-    package bool canBeTraded(const Item item)
+    package(dmangos.world) bool canBeTraded(const Item item)
     {
         if (item.bound)
             return false;
@@ -185,7 +185,7 @@ package:
     }
 
     /// The trade ends, the other told (and this player if `tellMe`).
-    package void cancelTrade(bool tellMe, TradeStatus status = TradeStatus.tradeCanceled)
+    package(dmangos.world) void cancelTrade(bool tellMe, TradeStatus status = TradeStatus.tradeCanceled)
     {
         if (tradeSide is null)
             return;
@@ -462,10 +462,10 @@ package:
     // Enchanting across the window (the "will not be traded" slot)
     // -----------------------------------------------------------------------
 
-    package bool tradeSpellCompleting; /// the trade's spell is being cast as the trade goes through
+    package(dmangos.world) bool tradeSpellCompleting; /// the trade's spell is being cast as the trade goes through
 
     /// This side's spell at the other's "will not be traded" item (0: none), the item it is cast from; both sides see it.
-    package void setTradeSpell(uint spell, ulong fromItem, uint fromEntry)
+    package(dmangos.world) void setTradeSpell(uint spell, ulong fromItem, uint fromEntry)
     {
         auto partner = tradePartner();
         if (partner is null || (tradeSide.spell == spell && tradeSide.spellItem == fromItem))
@@ -483,7 +483,7 @@ package:
      * A spell cast at the trade window (`Spell::CheckCast`, last): only while trading, at the "will not be traded"
      * slot; remembered for when the trade goes through (`dontReport`: nothing cast now).
      */
-    package imported!"dmangos.world.spellcast".SpellCastResult tradeSpellCheck(
+    package(dmangos.world) imported!"dmangos.world.spellcast".SpellCastResult tradeSpellCheck(
         const(imported!"dmangos.world.spells".SpellInfo)* spell, const ref imported!"dmangos.world.spellcast".SpellTargets targets,
         uint castItemEntry)
     {
@@ -555,7 +555,7 @@ package:
     }
 
     /// An enchantment a spell puts on its item target: the caster's own, or (at the trade window) the other's.
-    package void enchantTarget(const ref imported!"dmangos.world.spellcast".SpellTargets targets, uint enchantment,
+    package(dmangos.world) void enchantTarget(const ref imported!"dmangos.world.spellcast".SpellTargets targets, uint enchantment,
         bool temporary, int durationSeconds)
     {
         import dmangos.world.spellcast : TargetFlags;
@@ -567,7 +567,7 @@ package:
     }
 
     /// The items leave this player's inventory for `taker`: copies of them (same guids) are returned.
-    package Item[] giveAway(Item[] items, ulong taker)
+    package(dmangos.world) Item[] giveAway(Item[] items, ulong taker)
     {
         Item[] copies;
         foreach (item; items)
@@ -581,7 +581,7 @@ package:
     }
 
     /// The items come into this player's bags.
-    package void receiveTraded(Item[] items)
+    package(dmangos.world) void receiveTraded(Item[] items)
     {
         foreach (item; items)
         {

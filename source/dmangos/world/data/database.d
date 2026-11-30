@@ -27,7 +27,7 @@ import dmangos.world.npcdata : VendorItem, readVendorItems;
 import dmangos.world.data.worldcatalog : WorldCatalog, WorldCatalogJournal, WorldCatalogKey, WorldCatalogVersion;
 import dmangos.world.quests : QuestStatus;
 import dmangos.world.reputation : ReputationRecord;
-import dmangos.world.auctionhouse : AuctionRecord;
+import dmangos.world.social.auctionhouse : AuctionRecord;
 import dmangos.world.player : CharacterData, CharacterProgress, HomeBind, tutorialFields;
 import dmangos.world.data.worlddata : AreaTriggerTeleport, areaTriggerTeleportQuery, creatureSpawnQuery, GameTele,
     gameObjectSpawnFromRow, gameObjectSpawnQuery, gameTeleQuery;

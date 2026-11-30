@@ -8,7 +8,7 @@ module dmangos.world.gm.targets;
 
 public import dmangos.cluster.protocol : GmRemoteOp; // a cluster message's field
 
-import dmangos.world.chatstyle : ChatColor, colored, systemChatText;
+import dmangos.world.social.chatstyle : ChatColor, colored, systemChatText;
 
 /// Whether `op` is about a dungeon copy (or a player's), done on the node hosting it.
 bool aboutInstances(GmRemoteOp op) pure nothrow @nogc @safe
@@ -50,7 +50,7 @@ mixin template GmTargets()
     import std.conv : ConvException, to;
     import std.format : format;
     import dmangos.cluster.protocol : GmRemote;
-    import dmangos.world.chatstyle : ChatColor, colored;
+    import dmangos.world.social.chatstyle : ChatColor, colored;
     import dmangos.world.gm.targets : GmRemoteOp, GmSink;
     import dmangos.world.movement : Position;
     import dmangos.world.player : DeathState;

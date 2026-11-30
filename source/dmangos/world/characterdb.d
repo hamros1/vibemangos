@@ -27,7 +27,7 @@ import dmangos.world.data.database : AuraRecord, TicketRecord, BattlegroundData,
     LootAwardKey, LootAwardResult, lootAwardClaimed, lootAwardClaimSeconds, BattlegroundCheckpoint, BattlegroundReward, BattlegroundPayment, BattlegroundEventReward,
     OutdoorSummonKind, OutdoorSummonRequest, OutdoorWorldState, QuestActorCheckpoint;
 import dmangos.world.reputation : ReputationRecord;
-import dmangos.world.auctionhouse : AuctionRecord;
+import dmangos.world.social.auctionhouse : AuctionRecord;
 import dmangos.world.quests : QuestState, QuestStatus;
 import dmangos.world.data.worlddata : CreateAction;
 

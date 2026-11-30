@@ -15,8 +15,8 @@ import dmangos.world.crypt : HeaderCrypt, serverHeaderLength;
 import dmangos.world.opcodes;
 import dmangos.world.packets; // the other groups' types, while they move
 import dmangos.protocol.packet : Packet;
-import dmangos.world.group : GroupUpdate, MemberStatus, targetIconCount;
-import dmangos.world.meetingstone : JoinFailure, QueueStatus;
+import dmangos.world.social.group : GroupUpdate, MemberStatus, targetIconCount;
+import dmangos.world.social.meetingstone : JoinFailure, QueueStatus;
 import dmangos.world.player : Player;
 import dmangos.world.updatefields;
 

@@ -1873,7 +1873,7 @@ unittest
 
     // Jaina moves to a second node. Each side sees the same party and the other's presence.
     import dmangos.cluster.protocol : PartyQuest, PresenceEntry;
-    import dmangos.world.group : Groups;
+    import dmangos.world.social.group : Groups;
     import core.time : seconds;
 
     auto destination = newCreationContext(db);

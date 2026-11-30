@@ -2,7 +2,7 @@
 script/registry.d 4
 script/state.d 3
 world/addons.d 3
-world/auctionhandlers.d 1
+world/social/auctionhandlers.d 1
 world/aurahandlers.d 3
 world/auras.d 3
 world/instances/battleground.d 2
@@ -36,15 +36,15 @@ world/gm/actions.d 1
 world/gm/debugging.d 1
 world/gm/quest.d 1
 world/gm/ticket.d 1
-world/group.d 1
-world/grouphandlers.d 1
+world/social/group.d 1
+world/social/grouphandlers.d 1
 world/honor.d 1
 world/instances/instancescripting.d 3
 world/inworld.d 5
 world/itemuse.d 1
 world/loot.d 2
 world/loothandlers.d 1
-world/mailhandlers.d 1
+world/social/mailhandlers.d 1
 world/map.d 2
 world/cluster/migration.d 5
 world/motion.d 9
@@ -71,6 +71,6 @@ world/spellscripting.d 2
 world/spline.d 2
 world/talenthandlers.d 1
 world/taxihandlers.d 1
-world/tradehandlers.d 1
+world/social/tradehandlers.d 1
 world/instances/warsong.d 1
 world/events/worldpvp.d 1

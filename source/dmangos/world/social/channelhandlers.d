@@ -1,9 +1,9 @@
 /**
  * The client's chat channel requests (join, leave, list, moderate). Each finds the channel in the
  * player's command to the channels, wherever they are kept
- * (`dmangos.world.channelservice`); `dmangos.world.channel` does the rest.
+ * (`dmangos.world.social.channelservice`); `dmangos.world.social.channel` does the rest.
  */
-module dmangos.world.channelhandlers;
+module dmangos.world.social.channelhandlers;
 
 /// See the module documentation.
 final class Channels
@@ -22,13 +22,13 @@ final class Channels
     import std.algorithm.searching : canFind;
     import std.uni : sicmp;
     import dmangos.auth.accounts : AccountLevel;
-    import dmangos.world.channel;
-    import dmangos.world.channelservice : ChannelOp;
+    import dmangos.world.social.channel;
+    import dmangos.world.social.channelservice : ChannelOp;
     import dmangos.world.names : normalizedName;
     import dmangos.world.opcodes;
     import dmangos.world.packets;
 
-package:
+package(dmangos.world):
     /// Checks a channel name and password: names are cut at 128 characters, passwords are not.
     bool checkChannelName(ref string channel, string password)
     {
@@ -144,7 +144,7 @@ version (unittest)
 /// Two players in a custom channel: joining, talking, the member list, and teams kept apart.
 unittest
 {
-    import dmangos.world.channel : ChatNotify;
+    import dmangos.world.social.channel : ChatNotify;
     import dmangos.world.opcodes : Language;
 
     auto db = newDatabase();

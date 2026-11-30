@@ -1,5 +1,5 @@
 /// Color and hyperlink formatting shared by the in-game chat surfaces.
-module dmangos.world.chatstyle;
+module dmangos.world.social.chatstyle;
 
 import std.format : format;
 

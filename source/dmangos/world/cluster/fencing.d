@@ -72,7 +72,7 @@ unittest
 {
     import dmangos.world.gameobject : GameObjectSpawn;
     import dmangos.world.data.database : MemoryWorldDatabase;
-    import dmangos.world.auctionhouse : AuctionRecord;
+    import dmangos.world.social.auctionhouse : AuctionRecord;
     import dmangos.world.testclient : newDatabase;
 
     auto inner = newDatabase();

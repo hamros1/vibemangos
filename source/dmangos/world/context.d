@@ -38,14 +38,14 @@ import dmangos.cluster.regions : Region, RegionState;
 import dmangos.world.creature : Creature, CreatureParts, CreatureSpawn, CreatureTemplate, Npc, NpcStandIn, TempSpawn, TempSpawnType, VirtualItem;
 import dmangos.world.gameobject : GameObject, GameObjectSpawn, GameObjectTemplate, GameObjectType, GoLootState;
 import dmangos.world.gameobjectpools : GameObjectPools;
-import dmangos.world.auctionhouse;
+import dmangos.world.social.auctionhouse;
 import dmangos.world.data.database : MailRecord;
 import dmangos.world.movement : Position;
 import dmangos.world.cluster.migration : Migrant, MigrantKind, encodeBundle;
 import dmangos.world.cluster.replication : Replica, Replicator;
-import dmangos.world.channel : ChannelSettings;
+import dmangos.world.social.channel : ChannelSettings;
 import dmangos.world.grid : cellKeyAt;
-import dmangos.world.channelservice : channelCommand, ChannelCall, ChannelOp, ChannelService, ChannelsHost;
+import dmangos.world.social.channelservice : channelCommand, ChannelCall, ChannelOp, ChannelService, ChannelsHost;
 import dmangos.world.instances.battleground : Battlegrounds;
 import dmangos.world.events.gameevents : GameEvents, scheduleFor;
 import dmangos.world.creaturelinking : CreatureLink, inLinkRange, LinkFlag;
@@ -67,7 +67,7 @@ import dmangos.script.api : ActionResult, EntityRef, GameObjectHost, Location, Q
 import dmangos.script.registry : ScriptHandle, ScriptKind, ScriptRuntime;
 import dmangos.scripts : scriptModules;
 import dmangos.world.instances.instancescripting : InstanceScript;
-import dmangos.world.guild : Guilds, Guild, GuildRight;
+import dmangos.world.social.guild : Guilds, Guild, GuildRight;
 import dmangos.world.characterdb : DeleteOptions, GuidCounters;
 import dmangos.world.transports : ShipObject, mapAt, transportClock;
 import dmangos.world.data.clientdata : ClientData;
@@ -80,8 +80,8 @@ import dmangos.world.gameobjectcollision : GameObjectCollision;
 import dmangos.world.elevators : ElevatorPath;
 import dmangos.vmap.maptree : ModelCache;
 import dmangos.world.terrain : Terrain;
-import dmangos.world.group : GroupDirectory, Groups, memberStatus, MemberStatus;
-import dmangos.world.groupservice : groupCommand, GroupOp, GroupService;
+import dmangos.world.social.group : GroupDirectory, Groups, memberStatus, MemberStatus;
+import dmangos.world.social.groupservice : groupCommand, GroupOp, GroupService;
 import dmangos.cluster.protocol : AreaDamage, CreatureLoan, CreatureSwing, GameObjectSpell, GmRemote, GroupCommand, GroupLootRoll,
     KillShare, LootCoinShare, PartyHeal, PeriodicResult, QuestLootCheck, ScriptSignal, SwingRetaliation;
 import dmangos.world.loot : Loot, LootItem, maxLootItems;
@@ -239,9 +239,9 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
     @property ObjectScripts objectScripts() { return objectScripts_; }
     @property const(ObjectScripts) objectScripts() const { return objectScripts_; } /// ditto
 
-    import dmangos.world.grouprelay : GroupRelay;
+    import dmangos.world.social.grouprelay : GroupRelay;
 
-    /// See `dmangos.world.grouprelay`.
+    /// See `dmangos.world.social.grouprelay`.
     private GroupRelay groupRelay_;
     /// ditto: its getter (a role, `MapWorld`, names it)
     @property GroupRelay groupRelay() { return groupRelay_; }
@@ -323,9 +323,9 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
     @property Ships fleet() { return fleet_; }
     @property const(Ships) fleet() const { return fleet_; } /// ditto
 
-    import dmangos.world.postoffice : PostOffice;
+    import dmangos.world.social.postoffice : PostOffice;
 
-    /// See `dmangos.world.postoffice`.
+    /// See `dmangos.world.social.postoffice`.
     PostOffice postOffice;
 
     import dmangos.world.instances.dungeons : Dungeons;
@@ -362,7 +362,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
     WorldData data;
     ClientData client;
 
-    /// The guilds, all of them, as saved (`dmangos.world.guild`).
+    /// The guilds, all of them, as saved (`dmangos.world.social.guild`).
     Guilds guilds;
 
     /// The gameplay scripts (docs/SCRIPTING.md), found in `dmangos.scripts` at compile time.
@@ -828,7 +828,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
         signalSequence = ulong(startUnixTime) << 20; // above what an earlier run of this node sent
         dungeons.loadInstances();
         // The cluster services this node can run (docs/SERVICES.md); standalone it runs them all at once.
-        import dmangos.world.groupservice : LootTurnHost;
+        import dmangos.world.social.groupservice : LootTurnHost;
 
         services.provide!LootTurnHost((const(ubyte)[]) => LootTurnHost(groups, this));
         services.provide!BattlegroundQueueHost((const(ubyte)[] state) =>
@@ -2618,7 +2618,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
     // Guilds across the node (and, through these, the cluster)
     // -----------------------------------------------------------------------
 
-    import dmangos.world.guildmutation : GuildWriter;
+    import dmangos.world.social.guildmutation : GuildWriter;
 
     /// On a cluster member, guild changes made one at a time across the cluster (`GuildWriter`).
     GuildWriter guildWriter;

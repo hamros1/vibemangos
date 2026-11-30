@@ -746,7 +746,7 @@ unittest
     import std.math : abs;
     import std.algorithm.searching : canFind, startsWith;
     import dmangos.auth.accounts : AccountLevel;
-    import dmangos.world.chatstyle : ChatColor;
+    import dmangos.world.social.chatstyle : ChatColor;
     import dmangos.world.creature : Creature;
     import dmangos.world.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;

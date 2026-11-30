@@ -100,10 +100,10 @@ final class PvP
 
     private WorldEnvironment env;
 
-    private imported!"dmangos.world.group".Groups groups;
+    private imported!"dmangos.world.social.group".Groups groups;
 
     ///
-    this(Character me, WorldEnvironment env, imported!"dmangos.world.group".Groups groups)
+    this(Character me, WorldEnvironment env, imported!"dmangos.world.social.group".Groups groups)
     {
         this.me = me;
         this.env = env;
@@ -113,7 +113,7 @@ final class PvP
     import dmangos.bytes : ByteReader, ByteWriter;
     import dmangos.world.data.clientdata : Team;
     import dmangos.world.defines : UnitFlags;
-    import dmangos.world.group : GroupUpdate;
+    import dmangos.world.social.group : GroupUpdate;
     import dmangos.world.updatefields;
     import dmangos.world.relations : PlayerFlagsPvP;
     import dmangos.world.pvp;

@@ -5,8 +5,8 @@ world/instances/alteracassaults.d 6
 world/instances/battleground.d 72
 world/instances/bgqueue.d 9
 world/caster.d 1
-world/channelhandlers.d 1
-world/channelservice.d 11
+world/social/channelhandlers.d 1
+world/social/channelservice.d 11
 world/character.d 28
 world/charscreen.d 16
 world/classspells.d 2
@@ -31,9 +31,9 @@ world/gm/help.d 6
 world/gm/instance.d 26
 world/gm/targets.d 2
 world/gm/world.d 8
-world/grouphandlers.d 7
-world/groupservice.d 5
-world/guildhandlers.d 18
+world/social/grouphandlers.d 7
+world/social/groupservice.d 5
+world/social/guildhandlers.d 18
 world/honorweek.d 6
 world/instances/instancescripting.d 15
 world/inworld.d 17
@@ -48,7 +48,7 @@ world/rituals.d 2
 world/cluster/servicecheckpoint.d 11
 world/session.d 20
 world/sessionscripting.d 2
-world/social.d 2
+world/social/package.d 2
 world/spellareas.d 14
 world/spellauras.d 14
 world/spelldamage.d 1

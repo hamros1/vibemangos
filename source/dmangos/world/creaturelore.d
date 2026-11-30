@@ -16,7 +16,7 @@ import dmangos.world.cluster.clusterhooks : ClusterHooks;
 import dmangos.world.creature : Creature, TempSpawnType, VirtualItem;
 import dmangos.world.dbscripts : DbScriptType, ScriptUnique;
 import dmangos.world.gameobject : GameObject;
-import dmangos.world.group : Groups;
+import dmangos.world.social.group : Groups;
 import dmangos.world.idsource : IdSource;
 import dmangos.world.map : Map;
 import dmangos.world.movement : Position;

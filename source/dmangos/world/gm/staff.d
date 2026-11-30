@@ -12,7 +12,7 @@ import std.algorithm.comparison : max, min;
 import std.algorithm.searching : canFind;
 import std.format : format;
 import std.math : floor;
-import dmangos.world.chatstyle : announcementTint, itemChatLink, playerChatLink;
+import dmangos.world.social.chatstyle : announcementTint, itemChatLink, playerChatLink;
 import dmangos.world.gm.commands : ChatColor, colored, Rest;
 import dmangos.world.gm.targets : GmRemoteOp;
 import dmangos.world.movement : Position;

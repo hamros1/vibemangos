@@ -8,7 +8,7 @@ public import std.typecons : Nullable; // handler parameters may be `Nullable`
 
 import dmangos.world.gm.commandtable;
 
-public import dmangos.world.chatstyle : ChatColor, colored;
+public import dmangos.world.social.chatstyle : ChatColor, colored;
 
 /// Whether `typed` is the start of `name`, in any case.
 bool hasStringAbbr(const(char)[] name, const(char)[] typed) pure nothrow @safe @nogc
@@ -327,7 +327,7 @@ mixin template ChatCommands()
 {
     import std.format : format;
     import dmangos.log : trace;
-    import dmangos.world.chatstyle : systemChatText;
+    import dmangos.world.social.chatstyle : systemChatText;
     import dmangos.world.gm.commands;
     import dmangos.world.gm.commandtable : ChatCommand, commandTable;
     import dmangos.world.creature : Creature;

@@ -31,11 +31,11 @@ final class Explorer
         this.env = env;
     }
 
-    import dmangos.world.channelservice : ChannelOp;
+    import dmangos.world.social.channelservice : ChannelOp;
     import std.algorithm.comparison : max, min;
     import dmangos.log;
     import dmangos.world.defines : exploredZonesSize;
-    import dmangos.world.group : GroupUpdate;
+    import dmangos.world.social.group : GroupUpdate;
     import dmangos.world.opcodes;
     import dmangos.world.packets;
     import dmangos.world.player : RestType;

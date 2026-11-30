@@ -91,12 +91,12 @@ These are pointer results crossing function scope. “Owner-backed” marks an e
 | `source/dmangos/scripts/professions.d:289` | `schoolOf` | Static immutable table, process lifetime. |
 | `source/dmangos/store.d:56` | `opIndex` | Backing array owner. Reacquire after growth, removal or slot reuse. |
 | `source/dmangos/store.d:140` | `opIndex` | Backing array owner. Reacquire after growth, removal or slot reuse. |
-| `source/dmangos/world/auctionhandlers.d:32` | `auctionHouseOf` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
+| `source/dmangos/world/social/auctionhandlers.d:32` | `auctionHouseOf` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
 | `source/dmangos/world/instances/battleground.d:244` | `template_` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
 | `source/dmangos/world/instances/battleground.d:756` | `eventOf` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
 | `source/dmangos/world/caster.d:106` | `fields` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
 | `source/dmangos/world/caster.d:117` | `auras` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
-| `source/dmangos/world/channel.d:200` | `channelEntry` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
+| `source/dmangos/world/social/channel.d:200` | `channelEntry` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
 | `source/dmangos/world/classspells.d:377` | `aurasOf` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
 | `source/dmangos/world/classspells.d:1547` | `illuminatedSpell` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
 | `source/dmangos/world/classspelltests.d:99` | `spell` | Test helper returns a world-data row. Keep fixture alive for its consumers. |
@@ -128,12 +128,12 @@ These are pointer results crossing function scope. “Owner-backed” marks an e
 | `source/dmangos/world/death.d:45` | `fromLinks` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
 | `source/dmangos/world/effecthandlers.d:847` | `spell` | Test helper returns a world-data row. Keep fixture alive for its consumers. |
 | `source/dmangos/world/gmlevel2.d:668` | `spellNamed` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
-| `source/dmangos/world/guild.d:127` | `member` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
-| `source/dmangos/world/guild.d:136` | `memberNamed` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
+| `source/dmangos/world/social/guild.d:127` | `member` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
+| `source/dmangos/world/social/guild.d:136` | `memberNamed` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
 | `source/dmangos/world/loot.d:615` | `rollGroup` | Element of caller-supplied storage. No explicit return scope on that input. |
-| `source/dmangos/world/mailhandlers.d:181` | `deliveredMail` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
-| `source/dmangos/world/meetingstone.d:189` | `player` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
-| `source/dmangos/world/meetingstone.d:198` | `party` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
+| `source/dmangos/world/social/mailhandlers.d:181` | `deliveredMail` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
+| `source/dmangos/world/social/meetingstone.d:189` | `player` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
+| `source/dmangos/world/social/meetingstone.d:198` | `party` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
 | `source/dmangos/world/pet.d:563` | `statsFor` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
 | `source/dmangos/world/pethandlers.d:198` | `unstabledPet` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
 | `source/dmangos/world/playercreate.d:920` | `skillInfo` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
@@ -889,7 +889,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 293 | lookup | <code>auto m = who in copy.members;</code> | A |
 | 396 | lookup | <code>auto banner = new GameObject(spawn, 180087 in context.data.gameObjectTemplates);</code> | A |
 
-### `source/dmangos/world/auctionhandlers.d`
+### `source/dmangos/world/social/auctionhandlers.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -1105,7 +1105,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 415 | type | <code>int effectAmount(const(SpellInfo)* spell, size_t i)</code> | P |
 | 427 | type | <code>int modDuration(const(SpellInfo)* spell, int ms)</code> | P |
 
-### `source/dmangos/world/channel.d`
+### `source/dmangos/world/social/channel.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -1134,7 +1134,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 676 | lookup | <code>if (auto list = guid in joinedBy)</code> | A |
 | 678 | deref | <code>*list = (*list).remove!(c =&gt; c is channel);</code> | D |
 
-### `source/dmangos/world/channelservice.d`
+### `source/dmangos/world/social/channelservice.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -2238,7 +2238,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 |---:|---|---|---|
 | 58 | addr | <code>return GmSink(&amp;systemMessage);</code> | R |
 
-### `source/dmangos/world/group.d`
+### `source/dmangos/world/social/group.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -2252,7 +2252,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 1205 | lookup | <code>assert(groups.of(1) is null &amp;&amp; groups.of(2) is null &amp;&amp; 10 !in db.groups &amp;&amp; groups.count == 0);</code> | B |
 | 1218 | lookup | <code>assert(groups.count == 1 &amp;&amp; groups.of(makeGuid(HighGuid.player, 2)).id == 5 &amp;&amp; 6 !in db.groups);</code> | B |
 
-### `source/dmangos/world/groupservice.d`
+### `source/dmangos/world/social/groupservice.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -2271,7 +2271,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 173 | addr | <code>auto v = &amp;g.values;</code> | P |
 | 236 | type | <code>package void summonWildObjectEffect(const(SpellInfo)* spell, size_t i, const ref SpellTargets targets)</code> | P |
 
-### `source/dmangos/world/guild.d`
+### `source/dmangos/world/social/guild.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -2285,7 +2285,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 324 | lookup | <code>if (const id = member in memberOf)</code> | A |
 | 325 | deref | <code>return byId.get(*id, null);</code> | D |
 
-### `source/dmangos/world/guildhandlers.d`
+### `source/dmangos/world/social/guildhandlers.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -2491,7 +2491,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 1823 | deref | <code>with (*corpseNode.data.creatureTemplates.edit(creatureInnkeeper))</code> | D |
 | 1936 | lookup | <code>assert(jaina.session.character.inventory.count(itemJerky) == 0 &amp;&amp; 7UL in loot.itemInSlot(0).allowed);</code> | A |
 
-### `source/dmangos/world/mailhandlers.d`
+### `source/dmangos/world/social/mailhandlers.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -2631,7 +2631,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 3926 | addr | <code>assert(playerSees(alive, hidden, &amp;facts) &amp;&amp; !playerSees(ghost, hidden, &amp;facts));</code> | F |
 | 3927 | addr | <code>assert(playerSees(hidden, alive, &amp;facts), "it sees everyone");</code> | F |
 
-### `source/dmangos/world/meetingstone.d`
+### `source/dmangos/world/social/meetingstone.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -3499,7 +3499,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 151 | lookup | <code>if (auto q = quest in player.questStatus)</code> | A |
 | 204 | deref | <code>: effectValue(*scriptSpell, effect, player.data.level, uniform01(map.random));</code> | D |
 
-### `source/dmangos/world/social.d`
+### `source/dmangos/world/social/package.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -4003,7 +4003,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 |---:|---|---|---|
 | 47 | lookup | <code>const node = id in data.chains;</code> | A |
 
-### `source/dmangos/world/tradehandlers.d`
+### `source/dmangos/world/social/tradehandlers.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|

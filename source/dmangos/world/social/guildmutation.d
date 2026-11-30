@@ -1,9 +1,9 @@
 /// Client commands that must read the current guild under the same lock as their writes.
-module dmangos.world.guildmutation;
+module dmangos.world.social.guildmutation;
 
 import dmangos.world.opcodes : Opcode;
 
-package bool mutatesGuild(Opcode opcode)
+package(dmangos.world) bool mutatesGuild(Opcode opcode)
 {
     switch (opcode)
     {
@@ -45,7 +45,7 @@ struct GuildWriter
     import core.time : MonoTime;
     import dmangos.world.context : WorldContext;
     import dmangos.world.data.database : WorldDatabase;
-    import dmangos.world.guild : Guilds;
+    import dmangos.world.social.guild : Guilds;
 
     private bool active_, changed_;
     private ulong mirrored;              // the guild revision this node has loaded
@@ -178,7 +178,7 @@ unittest
     import dmangos.bytes : ByteWriter;
     import dmangos.world.config : WorldConfig;
     import dmangos.world.data.database : GuildRecord;
-    import dmangos.world.guild : Guild;
+    import dmangos.world.social.guild : Guild;
     import dmangos.world.movement : Position;
     import dmangos.world.testclient : loggedIn, newCreationContext, newDatabase;
 

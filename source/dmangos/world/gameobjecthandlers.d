@@ -171,11 +171,11 @@ mixin template GameObjectHandlers()
         useGameObject(go);
     }
 
-    /// At a meeting stone: this player, or its party, waits for the stone's dungeon (`dmangos.world.meetingstone`).
+    /// At a meeting stone: this player, or its party, waits for the stone's dungeon (`dmangos.world.social.meetingstone`).
     @Handles(Opcode.CMSG_MEETINGSTONE_JOIN, WorldState.inWorld)
     void handleMeetingStoneJoin(const ClientGuid request)
     {
-        import dmangos.world.groupservice : GroupOp;
+        import dmangos.world.social.groupservice : GroupOp;
 
         auto go = cast(GameObject) map.findObject(request.guid);
         if (go is null || go.type != GameObjectType.meetingStone || !withinInteraction(go, 2))
@@ -187,7 +187,7 @@ mixin template GameObjectHandlers()
     @Handles(Opcode.CMSG_MEETINGSTONE_LEAVE, WorldState.inWorld)
     void handleMeetingStoneLeave()
     {
-        import dmangos.world.groupservice : GroupOp;
+        import dmangos.world.social.groupservice : GroupOp;
 
         grouping.groupCommand(GroupOp.meetingStoneLeave);
     }
@@ -196,7 +196,7 @@ mixin template GameObjectHandlers()
     @Handles(Opcode.CMSG_MEETINGSTONE_INFO, WorldState.inWorld)
     void handleMeetingStoneInfo()
     {
-        import dmangos.world.groupservice : GroupOp;
+        import dmangos.world.social.groupservice : GroupOp;
 
         grouping.groupCommand(GroupOp.meetingStoneInfo);
     }
