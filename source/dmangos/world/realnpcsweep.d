@@ -31,7 +31,7 @@ import core.time : msecs;
 import std.algorithm.comparison : among, clamp, max, min;
 import std.algorithm.searching : canFind;
 import std.format : format;
-import dmangos.world.creature : Creature, TempSpawnType;
+import dmangos.world.creatures.creature : Creature, TempSpawnType;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.opcodes : Opcode;
 import dmangos.world.realspelltests : haveRealData, RealWorld;
@@ -49,7 +49,7 @@ struct NpcSpell
 {
     uint id;
     uint[] casters;   /// creature entries
-    uint flags;       /// the caster's cast flags (`dmangos.world.eventai`'s `cast*`)
+    uint flags;       /// the caster's cast flags (`dmangos.world.creatures.eventai`'s `cast*`)
     string source;    /// eai, list, script, template, dbscript
     int eaiTarget = -1; /// the EventAI cast's target type (0: itself); -1 for any other source
 }
@@ -388,8 +388,8 @@ private final class NpcSweeper
     {
         import std.math : abs, cos, sin, sqrt;
         import dmangos.bytes : ByteReader, ByteWriter;
-        import dmangos.world.creaturecasting : isArcaneMissilesChannel;
-        import dmangos.world.eventai : castForceTargetSelf;
+        import dmangos.world.creatures.creaturecasting : isArcaneMissilesChannel;
+        import dmangos.world.creatures.eventai : castForceTargetSelf;
         import dmangos.world.objects.movement : jumpGravity, MovementFlags, MovementInfo;
         import dmangos.world.packets : ClientTeleportAck;
         import dmangos.world.relations : canAttack;

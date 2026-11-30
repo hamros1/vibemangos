@@ -241,7 +241,7 @@ private ubyte[] useItem(ubyte bag, ubyte slot)
 /// An item used on a creature across a node boundary casts once and spends one charge there.
 unittest
 {
-    import dmangos.world.creature : TempSpawnType;
+    import dmangos.world.creatures.creature : TempSpawnType;
     import dmangos.world.grid : cellKeyAt;
     import dmangos.world.cluster.replication : encodeState;
     import dmangos.world.spellids : ImplicitTarget, SpellEffect;

@@ -13,9 +13,9 @@ import dmangos.world.auras : AuraSet;
 import dmangos.world.character : Character;
 import dmangos.world.combat : Fighter;
 import dmangos.world.context : WorldContext;
-import dmangos.world.creaturelore : CreatureLore;
-import dmangos.world.creature : Creature;
-import dmangos.world.creatureai : CreatureAI;
+import dmangos.world.creatures.creaturelore : CreatureLore;
+import dmangos.world.creatures.creature : Creature;
+import dmangos.world.creatures.creatureai : CreatureAI;
 import dmangos.world.map : Map;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.objects : UpdateValues;
@@ -190,7 +190,7 @@ struct Caster
     /// It casts `spell` at `target` as a triggered spell (no cost, no cast time): a trigger effect's, a proc's.
     void castTriggered(const(SpellInfo)* spell, ulong target)
     {
-        import dmangos.world.eventai : castTriggered;
+        import dmangos.world.creatures.eventai : castTriggered;
         import dmangos.world.spellcast : SpellTargets, TargetFlags;
 
         final switch (kind)
@@ -234,7 +234,7 @@ struct Caster
     {
         import dmangos.world.spellmods : SpellModOp;
 
-        import dmangos.world.creatureai : spellAttrExNoThreat;
+        import dmangos.world.creatures.creatureai : spellAttrExNoThreat;
 
         // A spell that angers no one (`SPELL_ATTR_EX_NO_THREAT`: Twin Empathy, Elune's Candle): its damage none either
         // (CMaNGOS's `HandleDamageDealt`).
@@ -415,7 +415,7 @@ struct Caster
 
     /**
      * Its spell `spell` hurt `victim` for `damage` (`periodic`: a tick): its procs and the victim's (a player's proc
-     * engine; a pet's, `dmangos.world.creatureprocs`); a creature's script hears of a kill.
+     * engine; a pet's, `dmangos.world.creatures.creatureprocs`); a creature's script hears of a kill.
      */
     void damageDealt(const(SpellInfo)* spell, UnitRef victim, bool crit, uint damage, bool periodic)
     {

@@ -13,8 +13,8 @@ import std.algorithm.sorting : sort;
 import std.format : format;
 import dmangos.mysql : DatabaseException;
 import dmangos.world.gm.commands : ChatColor, colored;
-import dmangos.world.creature : Creature, TempSpawnType;
-import dmangos.world.motion : MotionType, WaypointGait, WaypointNode;
+import dmangos.world.creatures.creature : Creature, TempSpawnType;
+import dmangos.world.creatures.motion : MotionType, WaypointGait, WaypointNode;
 import dmangos.world.objects : temporaryCounterStart;
 
 enum uint maxWaypointPoint = 0xFF_FFFF;
@@ -87,7 +87,7 @@ bool handleWaypointHideCommand(Character gm)
 /// `.wp script`: a movement script run at a point (0 clears it).
 bool handleWaypointScriptCommand(Character gm, uint point, uint script)
 {
-    import dmangos.world.dbscripts : DbScriptType;
+    import dmangos.world.creatures.dbscripts : DbScriptType;
 
     if (script && !gm.env.worldData.dbScripts.steps(DbScriptType.creatureMovement, script).length)
         return false;
@@ -344,7 +344,7 @@ bool handleSaveWaypointsCommand(Character gm)
 unittest
 {
     import dmangos.auth.accounts : AccountLevel;
-    import dmangos.world.motion : MotionType;
+    import dmangos.world.creatures.motion : MotionType;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.opcodes : Opcode;
     import dmangos.world.packets : ClientGuid;

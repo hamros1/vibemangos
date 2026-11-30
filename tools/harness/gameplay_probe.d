@@ -8,7 +8,7 @@ import std.stdio : stderr;
 import dmangos.bytes : ByteWriter, ByteReader;
 import dmangos.world.auras : AuraTick, Aura, noSlot;
 import dmangos.world.combat : AttackType, HitInfo, MeleeHitOutcome, calculateMeleeDamage;
-import dmangos.world.creature : Creature;
+import dmangos.world.creatures.creature : Creature;
 import dmangos.world.defines : nullBag, nullSlot, Power, inventorySlotBag0;
 import dmangos.world.inventory : InventoryResult, ItemPosCount;
 import dmangos.world.objects.movement : Position;

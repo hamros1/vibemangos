@@ -7,7 +7,7 @@ module dmangos.world.instances.dungeons;
 
 import dmangos.bytes : ByteReader, ByteWriter;
 import core.time : MonoTime;
-import dmangos.world.creature : Creature;
+import dmangos.world.creatures.creature : Creature;
 import dmangos.world.objects.gameobject : GameObject, GameObjectSpawn;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.cluster.migration : Migrant, MigrantKind;

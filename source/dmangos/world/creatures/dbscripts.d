@@ -21,13 +21,13 @@
  * to a point (or back to the spawn point, or running), turning, teleporting, a movement type
  * (standing, wandering, its path), pausing and resuming its path.
  */
-module dmangos.world.dbscripts;
+module dmangos.world.creatures.dbscripts;
 
 import dmangos.world.spellids;
 
 import dmangos.mysql : MySqlConnection;
 import dmangos.world.character : Character;
-import dmangos.world.creature : Creature;
+import dmangos.world.creatures.creature : Creature;
 import dmangos.world.data.database : OutdoorQuestUpdate, OutdoorScriptCheckpoint, OutdoorSummonRequest, OutdoorWorldState,
     QuestActorCheckpoint;
 import dmangos.world.grid : noCell;
@@ -185,7 +185,7 @@ final class DbScriptData
     }
 
     /// Every step can run immediately on the selected creature without resolving another actor.
-    package bool targetsOnly(uint spell) const
+    package(dmangos.world) bool targetsOnly(uint spell) const
     {
         const plan = steps(DbScriptType.spell, spell);
         foreach (ref step; plan)
@@ -276,7 +276,7 @@ final class DbScriptData
 /// One of a step's sources or targets: a player, a creature or a game object on the map.
 struct ScriptThing
 {
-    import dmangos.world.creature : Creature;
+    import dmangos.world.creatures.creature : Creature;
     import dmangos.world.objects.gameobject : GameObject;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.cluster.replication : Replica;
@@ -353,7 +353,7 @@ final class ScriptRun
     }
 }
 
-package struct ScriptQuestEffect
+package(dmangos.world) struct ScriptQuestEffect
 {
     enum Kind { explored, failed, kill }
 
@@ -373,7 +373,7 @@ package struct ScriptQuestEffect
     }
 }
 
-package struct ScriptCreatureSpawn
+package(dmangos.world) struct ScriptCreatureSpawn
 {
     Creature creature;
     uint relay;
@@ -382,41 +382,41 @@ package struct ScriptCreatureSpawn
     ScriptRun relayRun;
 }
 
-package struct ScriptSummonPayload
+package(dmangos.world) struct ScriptSummonPayload
 {
     uint entry, duration, relay;
     Position at;
     ulong source, target;
 }
 
-package struct OutdoorObjectPayload
+package(dmangos.world) struct OutdoorObjectPayload
 {
     uint entry;
     long expiresAt;
     Position at;
 }
 
-package struct OutdoorOpenableAction
+package(dmangos.world) struct OutdoorOpenableAction
 {
     ulong guid;
     uint seconds;
     bool open;
 }
 
-package struct OutdoorScriptedObject
+package(dmangos.world) struct OutdoorScriptedObject
 {
     ulong guid;
     uint seconds;
 }
 
-package struct OutdoorOpenableState
+package(dmangos.world) struct OutdoorOpenableState
 {
     long resetAt;
     bool open;
     long expiresAt;
 }
 
-package struct OutdoorScriptStep
+package(dmangos.world) struct OutdoorScriptStep
 {
     imported!"dmangos.cluster.protocol".ScriptQuestCredit[] credits;
     private QuestStatus[uint][Character] rows;
@@ -472,10 +472,10 @@ mixin template DbScriptRunner()
     import dmangos.world.spellids;
     import std.random : uniform;
     import dmangos.log : trace;
-    import dmangos.world.dbscripts;
-    import dmangos.world.dbscripts : OutdoorObjectPayload, OutdoorOpenableAction, OutdoorOpenableState, OutdoorScriptedObject,
+    import dmangos.world.creatures.dbscripts;
+    import dmangos.world.creatures.dbscripts : OutdoorObjectPayload, OutdoorOpenableAction, OutdoorOpenableState, OutdoorScriptedObject,
         OutdoorScriptStep, ScriptCreatureSpawn, ScriptQuestEffect, ScriptSummonPayload;
-    import dmangos.world.creature : Creature;
+    import dmangos.world.creatures.creature : Creature;
     import dmangos.world.data.database : OutdoorScriptCheckpoint, OutdoorSummonKind, OutdoorSummonRequest, OutdoorWorldState, QuestActorCheckpoint;
     import dmangos.world.objects.gameobject : GameObject;
     import dmangos.world.grid : noCell;
@@ -779,7 +779,7 @@ mixin template DbScriptRunner()
         return finished ? EarlierClaim.committed : EarlierClaim.elsewhere;
     }
 
-    package void restoreOutdoorScripts(const(imported!"dmangos.cluster.regions".Region)[] gained = null)
+    package(dmangos.world) void restoreOutdoorScripts(const(imported!"dmangos.cluster.regions".Region)[] gained = null)
     {
         import dmangos.log : warning;
         import dmangos.mysql : DatabaseException;
@@ -856,7 +856,7 @@ mixin template DbScriptRunner()
     }
 
     /// Move outdoor scripts with their first local world object and keep their completed steps consumed.
-    package imported!"dmangos.world.cluster.migration".Migrant[] takeRegionScriptRuns(Map map,
+    package(dmangos.world) imported!"dmangos.world.cluster.migration".Migrant[] takeRegionScriptRuns(Map map,
         const ref imported!"dmangos.cluster.regions".Region region)
     {
         import std.algorithm.mutation : remove;
@@ -890,7 +890,7 @@ mixin template DbScriptRunner()
         return runs;
     }
 
-    package void restoreRegionScriptRun(uint mapId, const ref imported!"dmangos.world.cluster.migration".Migrant migrant)
+    package(dmangos.world) void restoreRegionScriptRun(uint mapId, const ref imported!"dmangos.world.cluster.migration".Migrant migrant)
     {
         import std.algorithm.comparison : max, min;
 
@@ -914,7 +914,7 @@ mixin template DbScriptRunner()
     }
 
     /// Saves pending database script steps. A transfer detaches them from the old map.
-    package void saveDungeonScriptRuns(uint mapId, ref ByteWriter w, bool departing, uint onlyInstance = 0,
+    package(dmangos.world) void saveDungeonScriptRuns(uint mapId, ref ByteWriter w, bool departing, uint onlyInstance = 0,
         const(uint)[] selected = null)
     {
         import std.algorithm.mutation : remove;
@@ -954,7 +954,7 @@ mixin template DbScriptRunner()
     }
 
     /// Rebuilds transferred runs from the receiver's database without replaying their completed steps.
-    package void restoreDungeonScriptRuns(uint mapId, ref ByteReader r, bool cold = false)
+    package(dmangos.world) void restoreDungeonScriptRuns(uint mapId, ref ByteReader r, bool cold = false)
     {
         foreach (_; 0 .. r.read!uint)
         {
@@ -983,7 +983,7 @@ mixin template DbScriptRunner()
     }
 
     /// Runs the steps whose time has come, `diff` milliseconds on.
-    package void updateScripts(uint diff)
+    package(dmangos.world) void updateScripts(uint diff)
     {
         pollOutdoorSummons();
         if (retryOutdoorScriptRecovery && unixTime >= nextOutdoorScriptRecovery)
@@ -1367,14 +1367,14 @@ mixin template DbScriptRunner()
         }
     }
 
-    package static bool savedOpenableToggle(string state)
+    package(dmangos.world) static bool savedOpenableToggle(string state)
     {
         // The compact toggle has a deadline and a bool, with the visibility deadline appended in newer rows.
         enum toggleSize = (long.sizeof + bool.sizeof) * 2;
         return state.length == toggleSize || state.length == toggleSize + long.sizeof * 2;
     }
 
-    package void restoreOutdoorOpenable(Map where, const ref QuestActorCheckpoint checkpoint)
+    package(dmangos.world) void restoreOutdoorOpenable(Map where, const ref QuestActorCheckpoint checkpoint)
     {
         import dmangos.log : warning;
         import dmangos.world.objects.gameobject : GameObjectType;
@@ -1454,7 +1454,7 @@ mixin template DbScriptRunner()
     }
 
     /// Run the immediate, target-only spell steps on the map that owns the target.
-    package void applyTargetSpellScript(uint spell, Map map, ulong caster, ulong target)
+    package(dmangos.world) void applyTargetSpellScript(uint spell, Map map, ulong caster, ulong target)
     {
         foreach (ref step; data.dbScripts.steps(DbScriptType.spell, spell))
             runScriptStep(DbScriptType.spell, step, map, caster, target);
@@ -1839,7 +1839,7 @@ mixin template DbScriptRunner()
     private void scriptMoveTo(const ref DbScriptStep step, Map map, Creature creature, ScriptThing target)
     {
         import dmangos.vmap.math : Vector3;
-        import dmangos.world.motion : launch, PointMovement, stopMoving;
+        import dmangos.world.creatures.motion : launch, PointMovement, stopMoving;
         import dmangos.protocol.movement : monsterStop;
         import dmangos.world.objects.spline : MoveSpline;
         import dmangos.world.opcodes : Opcode;
@@ -1883,9 +1883,9 @@ mixin template DbScriptRunner()
         map.wake(creature.guid);
     }
 
-    package long[GameObjectOnMap] scriptedGameObjects; // spawned by a script: when it goes (Unix time)
+    package(dmangos.world) long[GameObjectOnMap] scriptedGameObjects; // spawned by a script: when it goes (Unix time)
 
-    package void saveDungeonObjectDeadlines(uint mapId, ref ByteWriter w, uint onlyInstance = 0)
+    package(dmangos.world) void saveDungeonObjectDeadlines(uint mapId, ref ByteWriter w, uint onlyInstance = 0)
     {
         const countAt = w.length;
         w.put(0u);
@@ -1902,7 +1902,7 @@ mixin template DbScriptRunner()
         w.patch(countAt, count);
     }
 
-    package void restoreDungeonObjectDeadlines(uint mapId, ref ByteReader r)
+    package(dmangos.world) void restoreDungeonObjectDeadlines(uint mapId, ref ByteReader r)
     {
         const now = unixTime;
         foreach (_; 0 .. r.read!uint)
@@ -2233,7 +2233,7 @@ mixin template DbScriptRunner()
 
     private ScriptCreatureSpawn prepareScriptCreature(Map map, const ref ScriptSummonPayload payload)
     {
-        import dmangos.world.creature : TempSpawnType;
+        import dmangos.world.creatures.creature : TempSpawnType;
 
         const lifetime = payload.duration ? TempSpawnType.timedOutOfCombatOrDead : TempSpawnType.dead;
         auto creature = summons.prepareCreatureSummon(map, payload.entry, payload.at, lifetime, payload.duration,
@@ -2273,7 +2273,7 @@ mixin template DbScriptRunner()
     }
 
     /// The game objects a script spawned whose time is up, gone again.
-    package void scriptedGameObjectsDue()
+    package(dmangos.world) void scriptedGameObjectsDue()
     {
         const now = unixTime;
         GameObjectOnMap[] due;
@@ -2511,7 +2511,7 @@ mixin template DbScriptRunner()
             // A model (with the additional flag), or the model of a creature entry; 0 puts its own back (or dismounts).
             if (creature is null)
                 break;
-            import dmangos.world.creature : chooseDisplay;
+            import dmangos.world.creatures.creature : chooseDisplay;
 
             uint display = step.datalong;
             if (display && !(step.dataFlags & ScriptFlag.commandAdditional))
@@ -2537,7 +2537,7 @@ mixin template DbScriptRunner()
         {
             // `MovementType`: 0 standing, 1 wandering (so far, or as its spawn says), 2 a path round and round,
             // 4 a path there and back: path `datalong2` (0: its own), of `waypoint_path` if `datalong3` has 2.
-            import dmangos.world.motion : IdleMovement, MotionType, WanderMovement, WaypointMovement;
+            import dmangos.world.creatures.motion : IdleMovement, MotionType, WanderMovement, WaypointMovement;
             import dmangos.vmap.math : Vector3;
 
             if (creature is null)
@@ -2568,7 +2568,7 @@ mixin template DbScriptRunner()
             break;
         }
         case ScriptCommand.pauseWaypoints:
-            import dmangos.world.motion : WaypointMovement;
+            import dmangos.world.creatures.motion : WaypointMovement;
 
             if (creature !is null)
                 if (auto path = cast(WaypointMovement) creature.generator)
@@ -2614,7 +2614,7 @@ mixin template DbScriptRunner()
                 break;
             import std.math : atan2;
             import dmangos.vmap.math : Vector3;
-            import dmangos.world.motion : launch;
+            import dmangos.world.creatures.motion : launch;
 
             const from = creature.position, to = target.position;
             const facing = step.datalong ? creature.spawn.orientation : atan2(to.y - from.y, to.x - from.x);
@@ -2707,9 +2707,9 @@ unittest
 {
     import core.time : MonoTime, msecs;
     import dmangos.cluster.regions : CellRect, Region, RegionState;
-    import dmangos.world.creature : TempSpawnType;
+    import dmangos.world.creatures.creature : TempSpawnType;
     import dmangos.world.grid : cellCoordinate;
-    import dmangos.world.motion : PointMovement;
+    import dmangos.world.creatures.motion : PointMovement;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.testclient : newCreationContext, newDatabase;
     import dmangos.world.testdata : creatureInnkeeper;
@@ -2785,9 +2785,9 @@ unittest
 unittest
 {
     import std.algorithm.searching : canFind;
-    import dmangos.world.creature : Creature;
+    import dmangos.world.creatures.creature : Creature;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.npcdata : BroadcastText;
+    import dmangos.world.creatures.npcdata : BroadcastText;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.opcodes;
     import dmangos.world.quests : Quest, QuestState;
@@ -2833,7 +2833,7 @@ unittest
     assert(keeper.values.get!UNIT_NPC_FLAGS == flags, "its last step never ran");
 
     // EventAI: a player's emote at it gives kill credit and starts a relay script (a stand state).
-    import dmangos.world.eventai;
+    import dmangos.world.creatures.eventai;
 
     enum uint wave = 101, credit = 9401, sit = 501;
     Quest c = {id: credit, method: 2, maxLevel: 60, title: "Greet", specialFlags: 0x20};
@@ -2870,7 +2870,7 @@ unittest
 
     // A walk to a point 4 yards off, then a relay script there (an emote), and back to standing.
     import core.time : msecs;
-    import dmangos.world.motion : PointMovement;
+    import dmangos.world.creatures.motion : PointMovement;
 
     enum uint walk = 503, arrive = 504;
     const from = keeper.position;
@@ -2942,7 +2942,7 @@ unittest
     }
 
     // A summon (for 3 seconds): beside it, and gone after its time out of combat, for good.
-    import dmangos.world.creature : TempSpawnType;
+    import dmangos.world.creatures.creature : TempSpawnType;
 
     EventAiEvent called = {id: 2, type: EventType.receiveEmote, chance: 100, params: [wave + 1, 0, 0, 0, 0, 0]};
     called.actions[0] = EventAiAction(ActionType.spawn, [creatureTrainer, EventTarget.self, 3000]);

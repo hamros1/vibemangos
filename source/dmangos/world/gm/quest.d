@@ -16,8 +16,8 @@ import dmangos.world.gm.staff : itemLink;
 import std.algorithm.searching : canFind;
 import std.format : format;
 import dmangos.world.gm.commands;
-import dmangos.world.creature : Creature;
-import dmangos.world.npchandlers : NpcFlag;
+import dmangos.world.creatures.creature : Creature;
+import dmangos.world.creatures.npchandlers : NpcFlag;
 import dmangos.world.opcodes : Opcode;
 import dmangos.world.quests : Quest, QuestState, maxQuestLogSize, questXp;
 import dmangos.world.objects.updatefields : PLAYER_QUEST_LOG_1_1, UNIT_FIELD_TARGET, UNIT_NPC_FLAGS;
@@ -590,7 +590,7 @@ unittest
 
     // The trainer (a quest giver) takes the quest back too, then gives it no more.
     {
-        import dmangos.world.creature : Creature;
+        import dmangos.world.creatures.creature : Creature;
         import dmangos.world.objects : HighGuid, makeGuid;
 
         auto trainer = cast(Creature) context.map(0).findObject(makeGuid(HighGuid.unit, creatureTrainer, trainerSpawn));

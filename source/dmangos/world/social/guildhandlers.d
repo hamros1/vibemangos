@@ -285,7 +285,7 @@ mixin template GuildHandlers()
     @Handles(Opcode.CMSG_PETITION_SHOWLIST, WorldState.inWorld)
     void handlePetitionShowList(const ClientGuid request)
     {
-        import dmangos.world.npchandlers : NpcFlag;
+        import dmangos.world.creatures.npchandlers : NpcFlag;
 
         if (interactableNpc(request.guid, NpcFlag.petitioner) is null)
             return;
@@ -299,7 +299,7 @@ mixin template GuildHandlers()
     {
         import dmangos.world.inventory : InventoryResult, ItemPosCount;
         import dmangos.world.defines : nullBag, nullSlot;
-        import dmangos.world.npchandlers : NpcFlag;
+        import dmangos.world.creatures.npchandlers : NpcFlag;
 
         if (interactableNpc(request.npc, NpcFlag.petitioner) is null || ownGuild() !is null)
             return;
@@ -828,7 +828,7 @@ mixin template GuildHandlers()
     @Handles(Opcode.MSG_TABARDVENDOR_ACTIVATE, WorldState.inWorld)
     void handleTabardVendorActivate(const ClientGuid request)
     {
-        import dmangos.world.npchandlers : NpcFlag;
+        import dmangos.world.creatures.npchandlers : NpcFlag;
 
         if (interactableNpc(request.guid, NpcFlag.tabardDesigner) is null)
             return;
@@ -839,7 +839,7 @@ mixin template GuildHandlers()
     @Handles(Opcode.MSG_SAVE_GUILD_EMBLEM, WorldState.inWorld)
     void handleSaveGuildEmblem(const ClientSaveGuildEmblem request)
     {
-        import dmangos.world.npchandlers : NpcFlag;
+        import dmangos.world.creatures.npchandlers : NpcFlag;
 
         enum uint success = 0, noGuild = 2, notMaster = 3, notEnoughMoney = 4, invalidVendor = 5;
         void emblemResult(uint result)
@@ -1025,7 +1025,7 @@ unittest
 {
     import dmangos.auth.accounts : AccountLevel;
     import dmangos.bytes : ByteWriter;
-    import dmangos.world.creature : CreatureSpawn;
+    import dmangos.world.creatures.creature : CreatureSpawn;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.opcodes;

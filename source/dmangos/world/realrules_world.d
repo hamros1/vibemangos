@@ -9,7 +9,7 @@ module dmangos.world.realrules_world;
 version (unittest):
 
 import core.time : minutes;
-import dmangos.world.creature : Creature;
+import dmangos.world.creatures.creature : Creature;
 import dmangos.world.opcodes : Opcode;
 import dmangos.world.realspelltests : haveRealData, RealWorld;
 import dmangos.world.objects.updatefields;
@@ -63,7 +63,7 @@ unittest
 /// The leash: a creature chases 11 s up to level 29, 12 s from 30, 13 s from 40, 14 s from 45 and 15 s from 50.
 unittest
 {
-    import dmangos.world.creatureai : pursuitTime;
+    import dmangos.world.creatures.creatureai : pursuitTime;
 
     if (!haveRealData())
         return;

@@ -10,7 +10,7 @@ import std.random : Random, uniform;
 import std.stdio : writefln;
 import dmangos.auth.accounts : AccountLevel;
 import dmangos.world.map;
-import dmangos.world.motion : MotionWorld;
+import dmangos.world.creatures.motion : MotionWorld;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.objects : makeGuid, HighGuid, UpdateData, UpdateValues;
 import dmangos.world.opcodes : Opcode;

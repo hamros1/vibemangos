@@ -1,6 +1,6 @@
 /**
  * Procs of a creature's auras: what a player's proc engine (`dmangos.world.procs`) does for its auras, for a
- * creature's, mixed into `dmangos.world.creatureai.CreatureAI`. A creature's swing or spell that hit (or
+ * creature's, mixed into `dmangos.world.creatures.creatureai.CreatureAI`. A creature's swing or spell that hit (or
  * missed) is a set of `ProcFlag`s and a `ProcHit`; each of its Proc Trigger Spell auras that the flags (its
  * `spell_proc_event` row's, else its spell's) and the
  * hit kinds allow rolls its chance, changed by its owner's talents (`SPELLMOD_CHANCE_OF_SUCCESS`: Frenzy on the
@@ -12,18 +12,18 @@
  * cast does now: `dmangos.world.spelleffects`). A player's proc engine (`dmangos.world.procs`) keeps its class rules,
  * cooldowns and weapon checks of its own: one engine for both is still to come (docs/SPELLS.md, step 6).
  */
-module dmangos.world.creatureprocs;
+module dmangos.world.creatures.creatureprocs;
 
 /// See the module documentation.
 mixin template CreatureProcs()
 {
-    import dmangos.world.creaturelore : CreatureLore;
+    import dmangos.world.creatures.creaturelore : CreatureLore;
     import dmangos.world.procs : effectProcsOn, procEventMatches, ProcHit;
 
     private bool inCreatureProc; // casting what its procs cast
 
     /// `flags` happened with `other` (the unit it struck), as `hit` says: its auras that proc on it do.
-    package void procAuras(uint flags, UnitRef other, const ProcHit hit)
+    package(dmangos.world) void procAuras(uint flags, UnitRef other, const ProcHit hit)
     {
         import std.algorithm.searching : canFind;
         import std.random : uniform01;

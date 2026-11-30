@@ -17,7 +17,7 @@ import core.time : Duration, msecs, seconds;
 import std.algorithm.searching : canFind;
 import std.format : format;
 import dmangos.bytes : ByteReader;
-import dmangos.world.creature : Creature, TempSpawnType;
+import dmangos.world.creatures.creature : Creature, TempSpawnType;
 import dmangos.world.objects.gameobject : GameObject;
 import dmangos.world.map : Map, MapObject;
 import dmangos.world.objects.movement : Position;
@@ -278,7 +278,7 @@ final class Dungeon
     }
 
     /// The world database's spawn `n` of creature `entry` on this map.
-    const(imported!"dmangos.world.creature".CreatureSpawn)* spawnRow(uint entry, size_t n = 0)
+    const(imported!"dmangos.world.creatures.creature".CreatureSpawn)* spawnRow(uint entry, size_t n = 0)
     {
         foreach (ref s; w.context.data.creatureSpawns)
             if (s.map == mapId && s.entry == entry && n-- == 0)
@@ -613,7 +613,7 @@ final class Dungeon
     // What the client was told
 
     /// The text `entry`: a `script_texts` row (negative) or a `broadcast_text` row.
-    private const(imported!"dmangos.world.npcdata".BroadcastText)* line(long entry)
+    private const(imported!"dmangos.world.creatures.npcdata".BroadcastText)* line(long entry)
     {
         const t = entry < 0 ? w.context.scriptText(cast(int) entry) : w.context.broadcastText(cast(uint) entry);
         assert(t !is null, format!"no text %s"(entry));

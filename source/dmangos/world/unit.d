@@ -16,7 +16,7 @@ module dmangos.world.unit;
 
 import dmangos.world.auras : Aura, AuraSet, makeAura;
 import dmangos.world.combat : Fighter, MeleeDamage, MeleeHitOutcome, VictimState;
-import dmangos.world.creature : Creature;
+import dmangos.world.creatures.creature : Creature;
 import dmangos.world.map : Map;
 import dmangos.world.opcodes : Opcode;
 import dmangos.world.relations : Relating;

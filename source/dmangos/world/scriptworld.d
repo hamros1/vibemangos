@@ -8,7 +8,7 @@ module dmangos.world.scriptworld;
 
 import dmangos.script.api : ActionResult, EntityRef;
 import dmangos.script.registry : ScriptHandle;
-import dmangos.world.dbscripts : DbScriptType, ScriptUnique;
+import dmangos.world.creatures.dbscripts : DbScriptType, ScriptUnique;
 import dmangos.world.instances.instancescripting : InstanceScript;
 import dmangos.world.map : Map;
 

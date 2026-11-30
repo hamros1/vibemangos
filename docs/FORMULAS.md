@@ -742,7 +742,7 @@ triggered stuns and roots into groups of their own.
 
 ## Pets
 
-**What:** what a pet has of its own and of its owner (world/petauras.d, pet.d, creatureprocs.d; each talent tested in
+**What:** what a pet has of its own and of its owner (world/creatures/petauras.d, pet.d, creatureprocs.d; each talent tested in
 world/realclass_pets.d). **Source: the 1.12.1 client's data and the tooltips** (docs/spells/warlock.md, hunter.md),
 except where said.
 

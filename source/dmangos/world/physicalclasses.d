@@ -25,7 +25,7 @@ mixin template PhysicalClassRules()
     import dmangos.world.physicalclasses : procOnTrapActivation;
     import dmangos.world.auras : Aura, AuraType;
     import dmangos.world.classspells : CustomValues, SpellFamily;
-    import dmangos.world.creature : Creature;
+    import dmangos.world.creatures.creature : Creature;
     import dmangos.world.defines : PlayerClass, Power;
     import dmangos.world.spells : SpellInfo;
     import dmangos.world.unit : UnitRef;

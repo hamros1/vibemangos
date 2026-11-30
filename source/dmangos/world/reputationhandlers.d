@@ -34,7 +34,7 @@ final class Reputations
 
     import dmangos.bytes : ByteReader, ByteWriter;
     import dmangos.log : info;
-    import dmangos.world.creature : Creature;
+    import dmangos.world.creatures.creature : Creature;
     import dmangos.world.experience : isGray;
     import dmangos.world.opcodes;
     import dmangos.world.quests : Quest, questReputations, QuestState;
@@ -348,7 +348,7 @@ unittest
     import dmangos.bytes : ByteReader, ByteWriter;
     import dmangos.dbc : buildDbc;
     import dmangos.world.data.clientdata : factionFormat;
-    import dmangos.world.creature : Creature;
+    import dmangos.world.creatures.creature : Creature;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.opcodes;

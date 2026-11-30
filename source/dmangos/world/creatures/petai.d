@@ -1,5 +1,5 @@
 /**
- * The pet's AI, mixed into `dmangos.world.creatureai.CreatureAI`: a creature
+ * The pet's AI, mixed into `dmangos.world.creatures.creatureai.CreatureAI`: a creature
  * with an owner (`Creature.petOwner`) runs `petUpdate` instead of a creature's fight. It has no
  * threat list and never evades. It attacks what its owner tells it to (`petAttack`), and unless
  * passive it also attacks what attacks it or its owner, or what its owner attacks
@@ -8,7 +8,7 @@
  * Spells set to cast by themselves (`ACT_ENABLED`) are cast at its victim as their cooldowns allow;
  * the imp casts from 25 yards and does not melee.
  */
-module dmangos.world.petai;
+module dmangos.world.creatures.petai;
 
 import dmangos.protocol.combat : attackStartPacket;
 /// Where a pet follows: a yard and a half, a quarter turn left of the owner.
@@ -37,10 +37,10 @@ bool isAutocastable(const ref imported!"dmangos.world.spells".SpellInfo spell) p
 mixin template PetBehaviour()
 {
     import std.math : cos, sin, PI;
-    import dmangos.world.motion : followDestination, launchFollowPath, launchHabitatPath, stopMoving;
+    import dmangos.world.creatures.motion : followDestination, launchFollowPath, launchHabitatPath, stopMoving;
     import dmangos.world.objects.movement : MovementFlags, Position;
-    import dmangos.world.pet : ActiveState, CommandState, PetState;
-    import dmangos.world.petai : isAutocastable, petFollowAngle, petFollowDistance;
+    import dmangos.world.creatures.pet : ActiveState, CommandState, PetState;
+    import dmangos.world.creatures.petai : isAutocastable, petFollowAngle, petFollowDistance;
     import dmangos.world.relations : canAttack;
     import dmangos.world.spells : SpellInfo;
     import dmangos.world.unit : combatRelations;

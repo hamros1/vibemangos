@@ -903,7 +903,7 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
 * Functions: `Corpse::Create`, `Player::CreateCorpse`
 * Constants: `CORPSE_RECLAIM_RADIUS`, `HIGHGUID_CORPSE`
 
-## world/creature.d
+## world/creatures/creature.d
 
 * Projects: CMaNGOS, mangosd
 * Files: `Creature.cpp`
@@ -911,14 +911,14 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
 * Constants: `DEFAULT_COLLISION_HEIGHT`, `FACTION_TEMPLATE_FLAG_ASSIST_PLAYERS`, `HIGHGUID_PET`, `NO_LOOT`, `NO_XP`, `PLAYER_FLAGS`, `UNIT_DYNFLAG_LOOTABLE`, `UNIT_DYNFLAG_TAPPED`, `UNIT_MOD_DAMAGE_OFFHAND`
 * Not from an emulator: crit, dodge, parry and block chances from its auras; a pet's stats from its auras (`showPetStats`); the ticks that heal it or give it power, whoever cast them (`selfTick`: Mend Pet, Spirit Bond, Consume Shadows)
 
-## world/creatureprocs.d
+## world/creatures/creatureprocs.d
 
 * Projects: CMaNGOS (the proc checks it shares with world/procs.d: `SpellMgr::IsSpellProcEventCanTriggeredBy`,
   `Aura::CanProcFrom`; `spell_proc_event`)
 * Not from an emulator: a pet's Proc Trigger Spell auras on its swings and spell hits, their chance by its owner's
   `SPELLMOD_CHANCE_OF_SUCCESS` (Frenzy's tooltip and data)
 
-## world/creatureai.d
+## world/creatures/creatureai.d
 
 * Projects: CMaNGOS, mangosd
 * Files: `CombatManager.cpp`, `CreatureAI.cpp`, `ThreatManager.cpp`, `UnitAI.cpp`
@@ -927,14 +927,14 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
 * Also: `Spell::EffectTaunt`, `ThreatManager::TauntUpdate` and the taunt states (`taunt`, `tauntedBy`), `Unit::CombatStop`'s deleted hostile references (`forget`), `MotionMaster::MoveDistract` (`distract`)
 * Not from an emulator: `aggroRadius` (Warcraft Wiki "Aggro radius": 5 to 45 yards, a yard a level), `pursuitTime` (the leash time by level, measured on Classic Era) (docs/FORMULAS.md)
 
-## world/creatureevents.d
+## world/creatures/creatureevents.d
 
 * Projects: CMaNGOS, EventAI
 * Files: `CreatureEventAI.cpp`, `GridNotifiers.h`, `Object.cpp`, `SpellMgr.h`, `UnitAI.cpp`
 * Functions: `CreatureEventAI::GetTargetByType`, `FriendlyEligibleDispelInRangeCheck`, `FriendlyMissingBuffInRangeInCombatCheck`, `FriendlyMissingBuffInRangeNotInCombatCheck`, `IsSpellRemovedOnEvade`, `Spell::CalculatePowerCost`, `Unit::SelectAttackingTarget`, `UnitAI::DoFindFriendlyEligibleDispel`, `UnitAI::DoFindFriendlyMissingBuff`, `Unit::isInBackInMap`, `Unit::isInFrontInMap`, `WorldObject::CalculateSpellEffectValue`
 * Constants: `SELECT_FLAG_NOT_IN_MELEE_RANGE`, `SELECT_FLAG_POWER_MANA`, `SELECT_FLAG_RANGE_RANGE`, `SELECT_FLAG_USE_EFFECT_RADIUS`, `SPELL_ATTR_EX_AURA_STAYS_AFTER_COMBAT`, `SPELL_ATTR_SCALES_WITH_CREATURE_LEVEL`, `SPELL_ATTR_SS_IGNORE_EVADE`
 
-## world/creaturecasting.d
+## world/creatures/creaturecasting.d
 
 * Projects: CMaNGOS, EventAI
 * Functions: `Spell::CheckRange`, `Spell::cast`, `Spell::prepare`, `UnitAI::DoCastSpellIfCan`, `UnitAI::DoFlee`, `Unit::SetFleeing`, `Unit::SetInCombatWith` (the critter flee), `CreatureAI::CreatureAI`, `CreatureAI::TimedFleeingEnded`, `PanicMovementGenerator::Update`
@@ -960,7 +960,7 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
 * Functions: `AuctionEntry::SaveToDB`, `Corpse::DeleteFromDB`, `Corpse::SaveToDB`, `GameObject::SaveRespawnTime`, `Group::Create`, `Group::Disband`, `Group::_addMember`, `Group::_removeMember`, `GuildMgr::LoadGuilds`, `Item::SaveToDB`, `MailDraft::SendMailTo`, `MapPersistentState::SaveCreatureRespawnTime`, `ObjectMgr::AddGameTele`, `ObjectMgr::DeleteGameTele`, `ObjectMgr::LoadGroups`, `Pet::LoadPetFromDB`, `Player::LoadFromDB`, `Player::SaveItemToInventory`, `Player::SaveToDB`, `Player::SetHomebindToLocation`, `Player::_LoadAuras`, `Player::_LoadBGData`, `Player::_SaveAuras`, `Player::_SaveBGData`, `Player::_SaveInventory`, `Player::_SaveQuestStatus`, `Player::_SaveSkills`, `Player::_SaveSpells`, `ReputationMgr::SaveToDB`
 * Constants: `LOGIN_TYPE_MANGOSD`, `PET_SAVE_AS_CURRENT`
 
-## world/dbscripts.d
+## world/creatures/dbscripts.d
 
 * Projects: CMaNGOS, EventAI
 * Files: `ScriptMgr.cpp`
@@ -1015,7 +1015,7 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
 * Constants: `EnvironmentFlags`, `EnvironmentalDamageType`, `MAP_ALL_LIQUIDS`, `SMSG_START_MIRROR_TIMER`, `SMSG_STOP_MIRROR_TIMER`, `SMSG_ENVIRONMENTALDAMAGELOG`, `AURA_INTERRUPT_FLAG_UNDERWATER_CANCELS`, `AURA_INTERRUPT_FLAG_ABOVEWATER_CANCELS`
 * Not from an emulator: durability lost on every environmental death but the fall through the world (WoWWiki "Death", 2006; docs/FORMULAS.md "Durability")
 
-## world/eventai.d
+## world/creatures/eventai.d
 
 * Projects: CMaNGOS, EventAI
 * Files: `CreatureEventAI.cpp`
@@ -1146,7 +1146,7 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
 * Files: `LFG/LFGDefines.h`, `LFG/LFGMgr.cpp`, `LFG/LFGQueue.cpp`, `Group/Group.cpp`, `Server/Packets/Misc.cpp`
 * Functions: `LFGMgr::CalculateRoles`, `LFGMgr::GetPriority`, `LFGQueue::Update`, `LFGQueue::FindRoleToGroup`, `LFGQueue::RestoreOfflinePlayer`, `WorldSession::HandleMeetingStoneInfoOpcode`, `Group::CalculateLFGRoles`, `Group::FillPremadeLFG`
 
-## world/guardians.d
+## world/creatures/guardians.d
 
 * Projects: CMaNGOS
 * Files: `SpellEffects.cpp`, `GuardianAI.cpp`, `CreatureAISelector.cpp`, `Unit.cpp`, `Player.cpp`
@@ -1267,7 +1267,7 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
 * Functions: `Player::IsVisibleInGridForPlayer` (ghosts), ArcEmu `Player::CanSee` (the GM tag sees ghosts), `Cell::SetNoCreate`, `Map::Add`, `Map::CreatureRelocation`, `Map::PlayerRelocation`, `Map::Remove`, `Map::SendObjectUpdates`, `Map::Update`, `Object::BuildValuesUpdate`, `Object::UpdateVisibilityOf`, `ObjectGridLoader::Load`, `Player::UpdateVisibilityOf`, `TerrainInfo::IsInWater`, `Unit::OnRelocated`
 * Constants: `SMSG_DESTROY_OBJECT`
 
-## world/motion.d
+## world/creatures/motion.d
 
 * Projects: CMaNGOS
 * Functions: `FactorySelector::selectMovementGenerator`, `Map::GetHeight`, `MotionMaster::Initialize`, `MotionMaster::MovePoint`, `MoveSplineInit::Launch`, `MoveSplineInit::MoveTo`, `MoveSplineInit::Stop`, `TerrainInfo::GetWaterOrGroundLevel`, `Unit::InterruptMoving`, `Unit::StopMoving`, `Unit::UpdateAllowedPositionZ`, `Unit::UpdateSplineMovement`, `WaypointManager::Load`
@@ -1294,12 +1294,12 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
 * Functions: `ObjectMgr::CheckPlayerName`
 * Constants: `MAX_INTERNAL_PLAYER_NAME`, `MAX_PLAYER_NAME`
 
-## world/npcdata.d
+## world/creatures/npcdata.d
 
 * Projects: CMaNGOS
 * Functions: `BroadcastText::GetText`, `ObjectMgr::LoadGossipMenus`, `ObjectMgr::LoadGossipText`, `ObjectMgr::LoadTrainers`
 
-## world/npchandlers.d
+## world/creatures/npchandlers.d
 
 * Projects: CMaNGOS
 * Files: `GossipDef.cpp`, `ItemHandler.cpp`, `NPCHandler.cpp`, `Player.cpp`, `QueryHandler.cpp`
@@ -1331,14 +1331,14 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
 * Functions: `Player::SendBuyError`, `Player::SendEquipError`, `Player::SendInitialPacketsBeforeAddToMap`, `Player::SendInitialSpells`, `Player::SendLogXPGain`, `Player::SendNewItem`, `Player::SendOpenContainer`, `Player::SendSellError`, `Player::SendSummonRequest`, `Player::SetBindPoint`, `Player::SetSpeedRate`, `Player::TeleportTo`, `PlayerMenu::SendGossipMenu`, `PlayerMenu::SendPointOfInterest`, `Spell::EffectBind`, `WorldSession::HandleNpcTextQueryOpcode`, `WorldSession::SendListInventory`, `WorldSession::SendTrainerList`
 * Constants: `BUYBACK_SLOT_START`, `CMSG_AREATRIGGER`, `CMSG_AUTH_SESSION`, `CMSG_AUTOBANK_ITEM`, `CMSG_AUTOEQUIP_ITEM`, `CMSG_AUTOEQUIP_ITEM_SLOT`, `CMSG_AUTOSTORE_BAG_ITEM`, `CMSG_AUTOSTORE_BANK_ITEM`, `CMSG_BANKER_ACTIVATE`, `CMSG_BINDER_ACTIVATE`, `CMSG_BUYBACK_ITEM`, `CMSG_BUY_ITEM`, `CMSG_BUY_ITEM_IN_SLOT`, `CMSG_CHANNEL_ANNOUNCEMENTS`, `CMSG_CHANNEL_LIST`, `CMSG_CHANNEL_MODERATE`, `CMSG_CHANNEL_OWNER`, `CMSG_CHANNEL_PASSWORD`, `CMSG_CHAR_CREATE`, `CMSG_CHAR_DELETE`, `CMSG_CREATURE_QUERY`, `CMSG_DESTROYITEM`, `CMSG_GAMEOBJECT_QUERY`, `CMSG_GOSSIP_HELLO`, `CMSG_GOSSIP_SELECT_OPTION`, `CMSG_GROUP_ASSISTANT_LEADER`, `CMSG_GROUP_CHANGE_SUB_GROUP`, `CMSG_GROUP_INVITE`, `CMSG_GROUP_SET_LEADER`, `CMSG_GROUP_SWAP_SUB_GROUP`, `CMSG_GROUP_UNINVITE`, `CMSG_GROUP_UNINVITE_GUID`, `CMSG_ITEM_QUERY_SINGLE`, `CMSG_JOIN_CHANNEL`, `CMSG_LEAVE_CHANNEL`, `CMSG_LIST_INVENTORY`, `CMSG_LOOT_METHOD`, `CMSG_NAME_QUERY`, `CMSG_NPC_TEXT_QUERY`, `CMSG_PING`, `CMSG_PLAYER_LOGIN`, `CMSG_REPAIR_ITEM`, `CMSG_REQUEST_PARTY_MEMBER_STATS`, `CMSG_SELL_ITEM`, `CMSG_SET_ACTIONBAR_TOGGLES`, `CMSG_SET_ACTION_BUTTON`, `CMSG_SET_AMMO`, `CMSG_SET_SELECTION`, `CMSG_SPLIT_ITEM`, `CMSG_STANDSTATECHANGE`, `CMSG_SUMMON_RESPONSE`, `CMSG_SWAP_INV_ITEM`, `CMSG_SWAP_ITEM`, `CMSG_TEXT_EMOTE`, `CMSG_TRAINER_BUY_SPELL`, `CMSG_TRAINER_LIST`, `CMSG_TUTORIAL_FLAG`, `CMSG_WORLD_TELEPORT`, `CMSG_ZONEUPDATE`, `MAX_REPUTATION_LIST`, `MSG_MINIMAP_PING`, `MSG_MOVE_TELEPORT_ACK`, `MSG_MOVE_WORLDPORT_ACK`, `MSG_RANDOM_ROLL`, `NUM_ACCOUNT_DATA_TYPES`, `SMSG_ACCOUNT_DATA_TIMES`, `SMSG_ACTION_BUTTONS`, `SMSG_ADDON_INFO`, `SMSG_AREA_TRIGGER_MESSAGE`, `SMSG_AUTH_RESPONSE`, `SMSG_BINDER_CONFIRM`, `SMSG_BINDPOINTUPDATE`, `SMSG_BUY_BANK_SLOT_RESULT`, `SMSG_BUY_FAILED`, `SMSG_BUY_ITEM`, `SMSG_CHARACTER_LOGIN_FAILED`, `SMSG_CHAR_CREATE`, `SMSG_CHAR_DELETE`, `SMSG_CHAR_ENUM`, `SMSG_CHAT_PLAYER_NOT_FOUND`
 
-## world/pet.d
+## world/creatures/pet.d
 
 * Projects: CMaNGOS
 * Functions: `CharmInfo::PetActionBar`, `ObjectMgr::GeneratePetName`, `Pet::InitStatsForLevel`, `Pet::addSpell`, `Player::PetSpellInitialize`
 * Constants: `ACTION_BAR_INDEX_START`, `MAKE_UNIT_ACTION_BUTTON`, `MAX_PET_STABLES`, `MSG_LIST_STABLED_PETS`, `SMSG_PET_NAME_QUERY_RESPONSE`, `SMSG_PET_SPELLS`, `UNIT_ACTION_BUTTON_ACTION`, `UNIT_FIELD_PETNUMBER`
 * Not from an emulator: `withAuras`, `showPetStats` (a pet's stats from its auras as a player's, docs/FORMULAS.md "Pets"); `spell_pet_auras` is CMaNGOS's table, read only where the data links no aura (docs/FORMULAS.md "Pets")
 
-## world/petauras.d
+## world/creatures/petauras.d
 
 * Projects: CMaNGOS (`spell_pet_auras`, its table; `Unit::GetSpellModOwner` as the idea of an owner's modifiers on
   its pet's spells)
@@ -1347,14 +1347,14 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
   `SPELL_AURA_SPLIT_DAMAGE_PCT` to the aura's caster, Soul Link's dummy, Demonic Sacrifice by its tooltip
   (docs/FORMULAS.md "Pets")
 
-## world/petai.d
+## world/creatures/petai.d
 
 * Projects: CMaNGOS
 * Functions: `CharmInfo::GetCommandState`, `PetAI::AttackStart`, `PetAI::MoveInLineOfSight`, `PetAI::UpdateAI`, `PetAI::m_followDist`, `Creature::AddCooldown` (`SMSG_SPELL_COOLDOWN` to the owner, the category's cooldown), `WorldObject::IsSpellReady`
 * Constants: `ACT_ENABLED`, `CMSG_PET_ACTION`, `CMSG_PET_CAST_SPELL`, `SPELL_ATTR_EX_NO_AUTOCAST_AI`
 * Not from an emulator: a pet's cooldowns by its owner's `SPELLMOD_COOLDOWN` (Improved Lash of Pain's tooltip)
 
-## world/pethandlers.d
+## world/creatures/pethandlers.d
 
 * Projects: CMaNGOS
 * Files: `NPCHandler.cpp`, `PetHandler.cpp`, `SpellEffects.cpp`

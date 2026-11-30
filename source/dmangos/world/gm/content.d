@@ -11,8 +11,8 @@ import dmangos.world.character : Character;
 import std.format : format;
 import std.math : isFinite, PI;
 import dmangos.mysql : DatabaseException;
-import dmangos.world.creature : Creature;
-import dmangos.world.creaturelinking : CreatureLink, LinkFlag;
+import dmangos.world.creatures.creature : Creature;
+import dmangos.world.creatures.creaturelinking : CreatureLink, LinkFlag;
 import dmangos.world.objects : HighGuid, highGuidOf, counterOf, temporaryCounterStart;
 import dmangos.world.data.worlddata : SpellListEntry;
 

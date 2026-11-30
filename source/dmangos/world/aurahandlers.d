@@ -54,7 +54,7 @@ mixin template AuraHandlers()
     import std.random : uniform01;
     import dmangos.bytes : ByteReader, ByteWriter;
     import dmangos.world.auras;
-    import dmangos.world.creature : Creature;
+    import dmangos.world.creatures.creature : Creature;
     import dmangos.world.defines : Power, UnitFlags;
     import dmangos.world.objects.movement : baseMoveSpeed, MoveType;
     import dmangos.world.opcodes;
@@ -208,7 +208,7 @@ private:
             return;
         sinceAreaAuras = Duration.zero;
         expirePartyAreaAuras();
-        updatePetAreaAuras(); // (`dmangos.world.petauras`)
+        updatePetAreaAuras(); // (`dmangos.world.creatures.petauras`)
         struct Source
         {
             ulong guid;
@@ -356,7 +356,7 @@ private:
             return 0;
         const absorbed = unit.absorbShields(school, damage);
         splitDamage(school, damage); // Blessing of Sacrifice: a share to its paladin
-        splitDamagePct(school, damage); // Soul Link: a share to the demon (`dmangos.world.petauras`)
+        splitDamagePct(school, damage); // Soul Link: a share to the demon (`dmangos.world.creatures.petauras`)
         if (absorbed)
             flushPlayerChanges();
         return absorbed;
@@ -587,7 +587,7 @@ private:
         bool speeds, movement, movementAuras, breathing;
         bool stats = changesStats(aura);
         classAuraChanged(aura, apply); // a seal
-        petOwnerAuraChanged(aura, apply); // a talent of its pet's (`dmangos.world.petauras`)
+        petOwnerAuraChanged(aura, apply); // a talent of its pet's (`dmangos.world.creatures.petauras`)
         foreach (i; 0 .. 3)
         {
             if (!(aura.effects & (1 << i)))
@@ -617,7 +617,7 @@ private:
             case AuraType.transform:
                 if (apply)
                 {
-                    import dmangos.world.creature : chooseDisplay;
+                    import dmangos.world.creatures.creature : chooseDisplay;
 
                     enum uint pinkPig = 16358; // an unknown creature's
                     aura.amount[i] = 0;
@@ -1292,7 +1292,7 @@ private:
                 int threat = health + healed > maxHealth ? maxHealth - health : healed;
                 if (healer.kind == imported!"dmangos.world.unit".UnitKind.player) // less by the healer's talents
                     threat = healer.session.spellMod(SpellModOp.threat, aura.spell, threat);
-                imported!"dmangos.world.creatureai".assistThreat(map, threateners, healer, threat > 0 ? threat : 0,
+                imported!"dmangos.world.creatures.creatureai".assistThreat(map, threateners, healer, threat > 0 ? threat : 0,
                     *aura.spell);
             }
     }
@@ -1383,7 +1383,7 @@ unittest
     import dmangos.world.auras : AuraType;
     import dmangos.world.data.clientdata : factionTemplateFormat, spellCastTimesFormat, spellDurationFormat,
         spellRangeFormat;
-    import dmangos.world.creature : Creature;
+    import dmangos.world.creatures.creature : Creature;
     import dmangos.world.defines : Stat;
     import dmangos.world.objects.movement : MoveType, Position;
     import dmangos.world.objects : HighGuid, makeGuid;
@@ -1693,7 +1693,7 @@ unittest
 /// A root with `SPELL_ATTR_HEARTBEAT_RESIST` on a creature keeps its chance to break, and breaks at a heartbeat.
 unittest
 {
-    import dmangos.world.creature : Creature;
+    import dmangos.world.creatures.creature : Creature;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.spellcast : spellAttrHeartbeatResist, SpellTargets, TargetFlags;
     import dmangos.world.spellhandlers : testSpell;

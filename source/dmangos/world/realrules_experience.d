@@ -7,7 +7,7 @@ module dmangos.world.realrules_experience;
 
 version (unittest):
 
-import dmangos.world.creature : Creature, TempSpawnType;
+import dmangos.world.creatures.creature : Creature, TempSpawnType;
 import dmangos.world.player : Player;
 import dmangos.world.realspelltests : classWarriorId, haveRealData, RealWorld;
 import dmangos.world.testclient;

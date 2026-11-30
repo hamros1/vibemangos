@@ -155,7 +155,7 @@ private void notDone(ref Caster caster, const(SpellInfo)* spell, size_t i)
  */
 void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong target, ref SpellCast c, uint bounce = 0)
 {
-    import dmangos.world.creature : Creature;
+    import dmangos.world.creatures.creature : Creature;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.objects.updatefields;
 
@@ -213,7 +213,7 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
         break;
     case SpellEffect.dummy, SpellEffect.scriptEffect: // SPELL_EFFECT_DUMMY, SPELL_EFFECT_SCRIPT_EFFECT: the spell's script, then its database script
     {
-        import dmangos.world.dbscripts : DbScriptType;
+        import dmangos.world.creatures.dbscripts : DbScriptType;
 
         if (p !is null)
         {
@@ -232,7 +232,7 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
     case SpellEffect.summonWild: // SPELL_EFFECT_SUMMON_WILD: creatures of its entry, at the destination or near the caster
         if (p !is null)
         {
-            import dmangos.world.creature : TempSpawnType;
+            import dmangos.world.creatures.creature : TempSpawnType;
             import dmangos.world.spellcast : duration, TargetFlags;
 
             const entry = cast(uint) spell.miscValue[i];
@@ -715,7 +715,7 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
         break;
     }
     case SpellEffect.summonGuardian, SpellEffect.summon, SpellEffect.summonObjectWild: // SPELL_EFFECT_SUMMON_GUARDIAN,
-        // _SUMMON, _SUMMON_OBJECT_WILD (`dmangos.world.guardians`): once a cast, whatever its targets
+        // _SUMMON, _SUMMON_OBJECT_WILD (`dmangos.world.creatures.guardians`): once a cast, whatever its targets
         if (!c.once(i))
             break;
         if (effect == SpellEffect.summonObjectWild)

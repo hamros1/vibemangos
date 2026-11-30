@@ -9,7 +9,7 @@ module dmangos.world.remotespells;
 import dmangos.protocol.combat : attackerStateUpdate, damageShieldLog;
 import dmangos.bytes : ByteReader, ByteWriter;
 import core.time : Duration, minutes, MonoTime, msecs, seconds;
-import dmangos.world.creature : Creature, CreatureParts, CreatureSpawn, CreatureTemplate, Npc, NpcStandIn, TempSpawn, TempSpawnType, VirtualItem;
+import dmangos.world.creatures.creature : Creature, CreatureParts, CreatureSpawn, CreatureTemplate, Npc, NpcStandIn, TempSpawn, TempSpawnType, VirtualItem;
 import dmangos.world.objects.gameobject : GameObject, GameObjectSpawn, GameObjectTemplate, GameObjectType, GoLootState;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.cluster.replication : Replica, Replicator;
@@ -108,7 +108,7 @@ final class RemoteSpells
     /// A single terminal dummy hit with no spell script of its own can run where its creature is owned.
     package const(SpellInfo)* namedChannelCompletionSpell(const(SpellInfo)* spell)
     {
-        import dmangos.world.dbscripts : DbScriptType;
+        import dmangos.world.creatures.dbscripts : DbScriptType;
         import dmangos.world.spellcast : duration;
         import dmangos.world.spelldamage : crystalPrisonCompletion, namedChannelTriggerEffect, namedCreatureShape;
         import dmangos.world.spellids : SpellEffect;
@@ -309,7 +309,7 @@ final class RemoteSpells
      */
     package void usedBySpell(GameObject object, Map map_, ulong casterGuid)
     {
-        import dmangos.world.dbscripts : DbScriptType;
+        import dmangos.world.creatures.dbscripts : DbScriptType;
 
         if (world.objectScripts.gameObjectUsed(object, map_, casterGuid))
             return;
@@ -715,7 +715,7 @@ final class RemoteSpells
         import std.math : isFinite;
         import dmangos.world.combat : AttackType, calculateMeleeDamage, creatureSwingInReach, HitInfo;
         import dmangos.protocol.combat : attackerStateUpdate;
-        import dmangos.world.creaturecasting : creatureWeaponSpellDamage, nextWeaponSwingEffect, weaponSpellMiss;
+        import dmangos.world.creatures.creaturecasting : creatureWeaponSpellDamage, nextWeaponSwingEffect, weaponSpellMiss;
         import dmangos.world.defines : UnitFlags;
         import dmangos.world.honor : HonorVictim;
         import dmangos.world.relations : canAttackNow;
@@ -1378,7 +1378,7 @@ final class RemoteSpells
         auto creature = victim.creature;
         if (child.id == crystalPrisonCompletion && !creature.petOwner)
         {
-            import dmangos.world.eventai : castTriggered;
+            import dmangos.world.creatures.eventai : castTriggered;
 
             creature.ai.bind(victim.map);
             if (creature.ai.castSpell(env.spellInfo(crystalPrisonConjure), creature.guid, castTriggered))
@@ -1420,7 +1420,7 @@ final class RemoteSpells
     package bool dealRemoteDamage(UnitRef attacker, UnitRef victim, uint damage,
         const ref imported!"dmangos.world.unit".Blow blow)
     {
-        import dmangos.world.dbscripts : DbScriptType;
+        import dmangos.world.creatures.dbscripts : DbScriptType;
         import dmangos.world.unit : dealDamage;
 
         if (!victim.alive)
@@ -1936,7 +1936,7 @@ final class RemoteSpells
             {
                 const helper = copy.playerRelations(env.clientData);
                 const threat = cast(uint) max(0, restored * message.threatFactor + message.threatFlat);
-                result.causedThreat = imported!"dmangos.world.creatureai".assistThreat(target.currentMap, target.threateners,
+                result.causedThreat = imported!"dmangos.world.creatures.creatureai".assistThreat(target.currentMap, target.threateners,
                     UnitRef.observed(copy, target.currentMap), threat, *spell, &helper);
             }
         result.landed = true;

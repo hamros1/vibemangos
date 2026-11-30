@@ -412,12 +412,12 @@ unittest
     import dmangos.vmap.math : putBox;
     import dmangos.vmap.model : gameObjectModels, GroupModel, MeshTriangle, WorldModel;
     import dmangos.world.data.clientdata : transportAnimationFormat;
-    import dmangos.world.creature : Creature, CreatureParts, CreatureSpawn, CreatureTemplate;
+    import dmangos.world.creatures.creature : Creature, CreatureParts, CreatureSpawn, CreatureTemplate;
     import dmangos.world.objects.gameobject : GameObject, GameObjectSpawn, GameObjectTemplate;
     import dmangos.world.grid : cellKeyAt;
     import dmangos.world.map : Map, MapObject, MapSettings;
     import dmangos.world.cluster.migration : Migrant, MigrantKind;
-    import dmangos.world.motion : launch, WaypointMovement, WaypointNode;
+    import dmangos.world.creatures.motion : launch, WaypointMovement, WaypointNode;
     import dmangos.world.objects.movement : MoveType;
     import dmangos.world.cluster.replication : encodeSlots, encodeState;
 

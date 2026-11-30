@@ -1139,7 +1139,7 @@ final class Battleground
      */
     ulong summonAt(uint entry, float x, float y, float z, float o)
     {
-        import dmangos.world.creature : TempSpawnType;
+        import dmangos.world.creatures.creature : TempSpawnType;
         import dmangos.world.objects.movement : Position;
 
         auto map = maps.existingMap(mapId, instance);
@@ -1154,7 +1154,7 @@ final class Battleground
     /// Each creature of `entry` on the copy's map casts `spell` on itself (triggered); how many did.
     uint creaturesCast(uint entry, uint spell)
     {
-        import dmangos.world.creature : Creature;
+        import dmangos.world.creatures.creature : Creature;
         import dmangos.world.map : MapObject;
 
         auto map = maps.existingMap(mapId, instance);
@@ -1523,7 +1523,7 @@ private:
     /// The objects of event pair (`event1`, `event2`) loaded in the copy's map.
     MapObject[] objectsOf(ubyte event1, ubyte event2)
     {
-        import dmangos.world.creature : Creature;
+        import dmangos.world.creatures.creature : Creature;
         import dmangos.world.objects.gameobject : GameObject;
 
         auto map = maps.existingMap(mapId, instance);
@@ -3343,7 +3343,7 @@ unittest
 unittest
 {
     import dmangos.world.combat : MeleeDamage, MeleeHitOutcome;
-    import dmangos.world.creature : CreatureSpawn;
+    import dmangos.world.creatures.creature : CreatureSpawn;
     import dmangos.world.grid : cellKeyAt;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;

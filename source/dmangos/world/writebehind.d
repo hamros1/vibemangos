@@ -1161,7 +1161,7 @@ unittest
 // A write reached after the lease lapsed is dropped.
 unittest
 {
-    import dmangos.world.creature : CreatureSpawn;
+    import dmangos.world.creatures.creature : CreatureSpawn;
 
     auto inner = newDatabase();
     auto writer = new Writer(inner, null);

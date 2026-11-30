@@ -32,7 +32,7 @@
  * flags for casting targets and for switching caster and target. Spell lists (`creature_spell_list`) are run
  * by the creature AI itself.
  */
-module dmangos.world.eventai;
+module dmangos.world.creatures.eventai;
 
 import std.random : uniform;
 
@@ -478,7 +478,7 @@ final class EventAI
     private bool hasLineOfSightEvents;
 
     /// Preserve the enabled events and their timer phase when this creature changes owners.
-    package const(ubyte)[] saveState() const
+    package(dmangos.world) const(ubyte)[] saveState() const
     {
         import dmangos.bytes : ByteWriter;
 
@@ -497,7 +497,7 @@ final class EventAI
         return writer.data;
     }
 
-    package void restoreState(const(ubyte)[] state)
+    package(dmangos.world) void restoreState(const(ubyte)[] state)
     {
         import dmangos.bytes : ByteReader;
 
@@ -1224,7 +1224,7 @@ final class EventAI
 unittest
 {
     import dmangos.cluster.regions : CellRect, Region, RegionState;
-    import dmangos.world.creature : TempSpawnType;
+    import dmangos.world.creatures.creature : TempSpawnType;
     import dmangos.world.grid : cellCoordinate;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.testclient : newCreationContext, newDatabase;

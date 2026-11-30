@@ -22,7 +22,7 @@ import dmangos.world.data.clientdata : factionTemplateFormat, spellCastTimesForm
     spellRangeFormat;
 import dmangos.world.combat : MeleeDamage, MeleeHitOutcome;
 import dmangos.world.context : WorldContext;
-import dmangos.world.creature : Creature, TempSpawnType;
+import dmangos.world.creatures.creature : Creature, TempSpawnType;
 import dmangos.world.data.database : MemoryWorldDatabase;
 import dmangos.world.defines : PlayerClass;
 import dmangos.world.map : Map;
@@ -399,7 +399,7 @@ unittest
         casting.dmgClass = DamageClass.melee;
     }
     // (the foe does not fight back: the judgements are what is tested, not the paladin's health)
-    a.foe.ai.react = imported!"dmangos.world.creatureai".ReactState.passive;
+    a.foe.ai.react = imported!"dmangos.world.creatures.creatureai".ReactState.passive;
     a.foe.ai.scriptMelee(false);
     uint[] judged()
     {

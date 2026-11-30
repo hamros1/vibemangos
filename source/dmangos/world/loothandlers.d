@@ -13,7 +13,7 @@ module dmangos.world.loothandlers;
 import dmangos.world.money : Copper;
 import dmangos.world.context : WorldContext;
 import dmangos.world.mapworld : MapWorld;
-import dmangos.world.creature : Creature;
+import dmangos.world.creatures.creature : Creature;
 import dmangos.world.loot : Loot, LootRule;
 import dmangos.world.map : Map;
 import dmangos.world.opcodes : Opcode;
@@ -210,7 +210,7 @@ mixin template LootHandlers()
     import std.algorithm.comparison : max;
     import dmangos.log : info;
     import dmangos.world.context : WorldContext;
-    import dmangos.world.creature : Creature;
+    import dmangos.world.creatures.creature : Creature;
     import dmangos.world.defines : ItemClass, nullBag, nullSlot, UnitFlags;
     import dmangos.world.experience;
     import dmangos.world.inventory : EquipError, InventoryResult, Item, ItemPosCount;
@@ -1273,7 +1273,7 @@ struct ClientLootRoll
 version (unittest)
 {
     import core.time : MonoTime, msecs, seconds;
-    import dmangos.world.creature : Creature;
+    import dmangos.world.creatures.creature : Creature;
     import dmangos.world.context : WorldContext;
     import dmangos.world.defines : UnitFlags;
     import dmangos.world.map : Map;

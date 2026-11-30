@@ -35,7 +35,7 @@ import dmangos.cluster.ownership : IdCounters, IdKind, IdPool;
 import dmangos.cluster.protocol : PresenceEntry;
 import dmangos.world.whisper : WhisperFrom;
 import dmangos.cluster.regions : Region, RegionState;
-import dmangos.world.creature : Creature, CreatureParts, CreatureSpawn, CreatureTemplate, Npc, NpcStandIn, TempSpawn, TempSpawnType, VirtualItem;
+import dmangos.world.creatures.creature : Creature, CreatureParts, CreatureSpawn, CreatureTemplate, Npc, NpcStandIn, TempSpawn, TempSpawnType, VirtualItem;
 import dmangos.world.objects.gameobject : GameObject, GameObjectSpawn, GameObjectTemplate, GameObjectType, GoLootState;
 import dmangos.world.objects.gameobjectpools : GameObjectPools;
 import dmangos.world.social.auctionhouse;
@@ -48,8 +48,8 @@ import dmangos.world.grid : cellKeyAt;
 import dmangos.world.social.channelservice : channelCommand, ChannelCall, ChannelOp, ChannelService, ChannelsHost;
 import dmangos.world.instances.battleground : Battlegrounds;
 import dmangos.world.events.gameevents : GameEvents, scheduleFor;
-import dmangos.world.creaturelinking : CreatureLink, inLinkRange, LinkFlag;
-import dmangos.world.creatureai : LinkEvent;
+import dmangos.world.creatures.creaturelinking : CreatureLink, inLinkRange, LinkFlag;
+import dmangos.world.creatures.creatureai : LinkEvent;
 import dmangos.world.objects : HighGuid, highGuidOf, makeGuid, temporaryCounterStart, UpdateValues;
 import dmangos.world.unit : UnitKind, UnitRef;
 import dmangos.world.instances.bgqueue : battlegroundOfMap, BattlegroundQueue, BattlegroundQueueHost;
@@ -59,9 +59,9 @@ import dmangos.world.events.worldpvp : WorldPvp, WorldPvpFollower, WorldPvpHost;
 import dmangos.cluster.protocol : ChannelCommand;
 import dmangos.world.opcodes : ChatType, Language, Opcode;
 import dmangos.world.map : GameObjectOnMap, Map, MapDirectory;
-import dmangos.world.creaturelore : CreatureLore;
+import dmangos.world.creatures.creaturelore : CreatureLore;
 import dmangos.world.mapworld : MapWorld;
-import dmangos.world.npcdata : BroadcastText;
+import dmangos.world.creatures.npcdata : BroadcastText;
 import dmangos.world.spells : SpellInfo;
 import dmangos.script.api : ActionResult, EntityRef, GameObjectHost, Location, QuestProgress, Waypoint;
 import dmangos.script.registry : ScriptHandle, ScriptKind, ScriptRuntime;
@@ -74,7 +74,7 @@ import dmangos.world.data.clientdata : ClientData;
 import dmangos.world.config : WorldConfig;
 import dmangos.world.data.database : DungeonFightCheckpoint, InstanceChestRecord, InstanceCorpseRecord, PickpocketRecord,
     QuestActorCheckpoint, WorldDatabase;
-import dmangos.world.creaturepools : CreaturePools;
+import dmangos.world.creatures.creaturepools : CreaturePools;
 import dmangos.vmap.gameobjectmodels : GameObjectModels;
 import dmangos.world.objects.gameobjectcollision : GameObjectCollision;
 import dmangos.world.objects.elevators : ElevatorPath;
@@ -273,9 +273,9 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
     /// See `dmangos.world.cluster.regionrecovery`.
     RegionRecoverer recovery;
 
-    import dmangos.world.creaturedeath : DeadCreatures;
+    import dmangos.world.creatures.creaturedeath : DeadCreatures;
 
-    /// See `dmangos.world.creaturedeath`.
+    /// See `dmangos.world.creatures.creaturedeath`.
     private DeadCreatures deadCreatures_;
     /// ditto: its getter (a role, `MapWorld`, names it)
     @property DeadCreatures deadCreatures() { return deadCreatures_; }
@@ -299,9 +299,9 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
     /// See `dmangos.world.events.gameevents`.
     EventCalendar calendar;
 
-    import dmangos.world.creaturelinking : Linking;
+    import dmangos.world.creatures.creaturelinking : Linking;
 
-    /// What the links of this node's creatures do (`dmangos.world.creaturelinking.Linking`).
+    /// What the links of this node's creatures do (`dmangos.world.creatures.creaturelinking.Linking`).
     private Linking links_;
     /// ditto: its getter (a role, `MapWorld`, names it)
     @property Linking links() { return links_; }
@@ -333,7 +333,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
     /// The dungeon copies this node hosts and the binds to them (`dmangos.world.instances.dungeons`).
     Dungeons dungeons;
 
-    import dmangos.world.dbscripts : DbScriptRunner;
+    import dmangos.world.creatures.dbscripts : DbScriptRunner;
 
     mixin DbScriptRunner; // `dbscripts_on_*` under way
 
@@ -592,7 +592,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
     {
         import dmangos.cluster.protocol : ScriptQuestCredit;
         import dmangos.mysql : DatabaseException;
-        import dmangos.world.dbscripts : ScriptQuestEffect;
+        import dmangos.world.creatures.dbscripts : ScriptQuestEffect;
         import dmangos.world.quests : QuestStatus;
 
         if (player.savedUnread)
@@ -872,7 +872,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
     }
 
     // -----------------------------------------------------------------------
-    // Linked creatures (`dmangos.world.creaturelinking`)
+    // Linked creatures (`dmangos.world.creatures.creaturelinking`)
     // -----------------------------------------------------------------------
 
     /// The spawn of creature spawn guid `guid`; null if unknown.
@@ -1437,7 +1437,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
                         restoreDungeonScriptRuns(id, work, true);
                     };
                     script.startDatabaseEvent = (uint event, EntityRef source, EntityRef target) {
-                        startScript(imported!"dmangos.world.dbscripts".DbScriptType.event, event,
+                        startScript(imported!"dmangos.world.creatures.dbscripts".DbScriptType.event, event,
                             created, source.guid, target.guid);
                     };
                     script.entryKilled = &dungeons.entryKilledInInstance;
@@ -1571,7 +1571,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
     /// A creature of `map` reached a waypoint with a script: the script starts, the creature its source and target.
     void waypointScript(Map map, Creature creature, uint scriptId)
     {
-        import dmangos.world.dbscripts : DbScriptType;
+        import dmangos.world.creatures.dbscripts : DbScriptType;
 
         startScript(DbScriptType.creatureMovement, scriptId, map, creature.guid, creature.guid);
     }
@@ -1778,7 +1778,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
      */
     Npc npcFor(MapObject object)
     {
-        import dmangos.world.creature : NpcStandIn;
+        import dmangos.world.creatures.creature : NpcStandIn;
         import dmangos.world.cluster.replication : Replica;
         import dmangos.world.objects.updatefields : OBJECT_FIELD_ENTRY, TypeId;
 
@@ -1932,8 +1932,8 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
      */
     Creature makeCreature(const(CreatureSpawn)* spawn, uint petNumber = 0)
     {
-        import dmangos.world.creature : chooseDisplay, chooseLevel;
-        import dmangos.world.motion : selectMovement;
+        import dmangos.world.creatures.creature : chooseDisplay, chooseLevel;
+        import dmangos.world.creatures.motion : selectMovement;
 
         // An event on now may make it another entry, model or equipment (`game_event_creature_data`).
         const(EventCreature)* shape;
@@ -1998,7 +1998,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
     private CreatureParts creatureParts(const ref CreatureTemplate t, uint spawnGuid, uint display, uint level,
         uint equipmentId)
     {
-        import dmangos.world.creature : classStatsKey, VirtualItem;
+        import dmangos.world.creatures.creature : classStatsKey, VirtualItem;
 
         CreatureParts parts;
         if (const stats = classStatsKey(level, t.unitClass) in data.creatureClassStats)
@@ -2028,7 +2028,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
     /// `creature` becomes a creature of `entry` (`Creature.changeEntry`); false if there is no such entry.
     bool changeEntry(Creature creature, uint entry)
     {
-        import dmangos.world.creature : chooseDisplay;
+        import dmangos.world.creatures.creature : chooseDisplay;
 
         const t = entry in data.creatureTemplates;
         if (t is null || creature.template_.entry == entry)
@@ -2118,7 +2118,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
     private void applyEventShape(Creature creature, const ref EventCreature shape)
     {
         import dmangos.world.auras : AuraType, makeAura;
-        import dmangos.world.creature : chooseDisplay;
+        import dmangos.world.creatures.creature : chooseDisplay;
         import dmangos.world.objects.updatefields : UNIT_FIELD_DISPLAYID, UNIT_FIELD_NATIVEDISPLAYID;
 
         creature.eventShape = shape.event;
@@ -2479,7 +2479,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
     void replicaNoticing(Inhabitant who, Replica replica)
     {
         import dmangos.world.combat : levelFor;
-        import dmangos.world.creatureai : isNeutralToAll;
+        import dmangos.world.creatures.creatureai : isNeutralToAll;
         import dmangos.world.defines : UnitFlags;
         import dmangos.world.inworld : ArrivalAction;
         import dmangos.world.relations : canAttack, isEnemy, Relating;
@@ -2765,7 +2765,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
     void sendCreatureHome(Map world, Creature c)
     {
         import dmangos.vmap.math : Vector3;
-        import dmangos.world.motion : PointMovement, selectMovement;
+        import dmangos.world.creatures.motion : PointMovement, selectMovement;
 
         // Back to its spawn point, walking, and then as it moves by itself (`MoveTargetedHome`).
         const home = c.spawn;
@@ -2833,14 +2833,14 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
     /// A creature's base damage at `level` for its class (`creature_template_classlevelstats`); 0 if none.
     float creatureBaseDamage(uint level, uint unitClass)
     {
-        import dmangos.world.creature : classStatsKey;
+        import dmangos.world.creatures.creature : classStatsKey;
 
         const stats = classStatsKey(level, unitClass) in data.creatureClassStats;
         return stats is null ? 0 : stats.baseDamage;
     }
 
     /// The waypoint path a creature of `entry` (spawn `guid`) walks by default; none if it has none.
-    const(imported!"dmangos.world.motion".WaypointNode)[] creaturePath(uint entry, uint guid, uint pathId = 0)
+    const(imported!"dmangos.world.creatures.motion".WaypointNode)[] creaturePath(uint entry, uint guid, uint pathId = 0)
     {
         return data.waypoints is null ? null : data.waypoints.pathFor(entry, guid, pathId, false);
     }
@@ -2907,7 +2907,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
     void scriptedEvent(uint event, Map map, ulong source, ulong target)
     {
         import dmangos.script.api : EntityRef, EventHappened;
-        import dmangos.world.dbscripts : DbScriptType;
+        import dmangos.world.creatures.dbscripts : DbScriptType;
 
         if (map is null || event == 0)
             return;
@@ -2956,7 +2956,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
     /// Starts relay script `id` (`DbScriptType.relay`) on `world` (negative `id`: one of the relay group -`id`).
     void startRelay(int id, Map world, ulong source, ulong target)
     {
-        import dmangos.world.dbscripts : DbScriptType;
+        import dmangos.world.creatures.dbscripts : DbScriptType;
 
         const relay = id < 0 ? data.dbScripts.randomRelay(-id) : id;
         if (relay)
@@ -3725,7 +3725,7 @@ unittest
 /// NPC services across nodes: a replica of a creature is served through a stand-in.
 unittest
 {
-    import dmangos.world.creature : CreatureParts, CreatureTemplate;
+    import dmangos.world.creatures.creature : CreatureParts, CreatureTemplate;
     import dmangos.world.cluster.replication : encodeState, Replica;
     import dmangos.world.testclient : newContext, newDatabase;
     import dmangos.world.testdata : testClientData;
@@ -3783,8 +3783,8 @@ unittest
 unittest
 {
     import core.time : msecs, MonoTime;
-    import dmangos.world.creaturelinking : LinkFlag;
-    import dmangos.world.motion : FollowMovement;
+    import dmangos.world.creatures.creaturelinking : LinkFlag;
+    import dmangos.world.creatures.motion : FollowMovement;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.packets : ClientGuid;
     import dmangos.world.testclient;
@@ -3822,8 +3822,8 @@ unittest
 {
     import core.time : msecs, MonoTime;
     import std.math : isClose, PI;
-    import dmangos.world.creaturelinking : Formation;
-    import dmangos.world.motion : FollowMovement, WaypointMovement, WaypointNode;
+    import dmangos.world.creatures.creaturelinking : Formation;
+    import dmangos.world.creatures.motion : FollowMovement, WaypointMovement, WaypointNode;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
@@ -3855,7 +3855,7 @@ unittest
 unittest
 {
     import core.time : msecs, MonoTime;
-    import dmangos.world.creaturelinking : LinkFlag;
+    import dmangos.world.creatures.creaturelinking : LinkFlag;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
@@ -3927,7 +3927,7 @@ unittest
 unittest
 {
     import core.time : msecs, MonoTime;
-    import dmangos.world.creaturelinking : LinkFlag;
+    import dmangos.world.creatures.creaturelinking : LinkFlag;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
@@ -5114,7 +5114,7 @@ unittest
 unittest
 {
     import core.time : msecs, MonoTime;
-    import dmangos.world.creaturelinking : LinkFlag;
+    import dmangos.world.creatures.creaturelinking : LinkFlag;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
@@ -5246,7 +5246,7 @@ unittest
 unittest
 {
     import dmangos.cluster.protocol : ScriptQuestCredit;
-    import dmangos.world.dbscripts : DbScriptStep, DbScriptType, ScriptCommand;
+    import dmangos.world.creatures.dbscripts : DbScriptStep, DbScriptType, ScriptCommand;
     import dmangos.world.quests : Quest, QuestState;
     import dmangos.world.testclient;
     import dmangos.world.testdata;

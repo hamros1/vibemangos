@@ -38,7 +38,7 @@ import core.time : Duration, minutes, msecs, seconds;
 
 import dmangos.world.instances.battleground;
 import dmangos.world.objects.gameobject : GameObject;
-import dmangos.world.creature : Creature;
+import dmangos.world.creatures.creature : Creature;
 import dmangos.world.character : Character;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.opcodes : ChatType;

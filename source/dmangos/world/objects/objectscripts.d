@@ -10,7 +10,7 @@ import dmangos.world.objects.movement : Position;
 import dmangos.world.events.wareffort : WarEffort, WarEffortHost;
 import dmangos.world.opcodes : ChatType, Language, Opcode;
 import dmangos.world.map : Map;
-import dmangos.world.npcdata : BroadcastText;
+import dmangos.world.creatures.npcdata : BroadcastText;
 import dmangos.script.api : ActionResult, EntityRef, GameObjectHost, Location, QuestProgress, Waypoint;
 import dmangos.world.context : WorldContext;
 
@@ -393,7 +393,7 @@ final class ObjectScripts
 
         EntityRef hostSummon(uint entry, Location at, uint despawnMs, EntityRef attack)
         {
-            import dmangos.world.creature : TempSpawnType;
+            import dmangos.world.creatures.creature : TempSpawnType;
 
             auto summoned = world.summonCreature(map, entry, Position(at.x, at.y, at.z, at.orientation),
                 despawnMs ? TempSpawnType.timedOutOfCombatOrDead : TempSpawnType.dead, despawnMs, go.guid);

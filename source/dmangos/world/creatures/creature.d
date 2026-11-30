@@ -4,19 +4,19 @@
  * built from the two: its level, model, faction, equipment and combat
  * stats.
  *
- * A creature moves as its movement generator (`dmangos.world.motion`) has it
+ * A creature moves as its movement generator (`dmangos.world.creatures.motion`) has it
  * move, as the map ticks; AI, combat, death and respawning come with the
  * milestones that need them.
  */
-module dmangos.world.creature;
+module dmangos.world.creatures.creature;
 
 import dmangos.protocol.combat : periodicAuraLog;
-import dmangos.world.pet : PetState;
+import dmangos.world.creatures.pet : PetState;
 
 import dmangos.world.combat : Fighter;
 import dmangos.world.auras : AuraSet, AuraTick, Aura, AuraType;
 import dmangos.world.loot : Loot, LootItem;
-import dmangos.world.creatureai : CreatureAI;
+import dmangos.world.creatures.creatureai : CreatureAI;
 import dmangos.world.map : Map;
 import dmangos.world.data.clientdata : FactionTemplateEntry;
 import dmangos.world.defines : UnitFlags;
@@ -28,7 +28,7 @@ import dmangos.world.data.clientdata : ClientData;
 import dmangos.world.map : Idler, Moving, PerViewer;
 import dmangos.world.cluster.replication : Replica, Replicable;
 import dmangos.vmap.math : Vector3;
-import dmangos.world.motion : fallToGround, followSpline, IdleMovement, MotionWorld, MovementGenerator, readMovement, saveMovement, WaypointStore;
+import dmangos.world.creatures.motion : fallToGround, followSpline, IdleMovement, MotionWorld, MovementGenerator, readMovement, saveMovement, WaypointStore;
 import dmangos.world.objects.movement : baseMoveSpeed, MovementFlags, MovementInfo, MoveType, Position;
 import dmangos.bytes : ByteReader, ByteWriter;
 import dmangos.world.objects.spline : MoveSpline, SplineFlags;
@@ -692,18 +692,18 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
     /// A pet's owner (a player's guid); 0 for any other creature.
     ulong petOwner;
     ulong totemOwner;           /// a totem's owner (0: not a totem)
-    ulong guardianOwner;        /// a guardian's owner (`dmangos.world.guardians`; 0: not a guardian)
+    ulong guardianOwner;        /// a guardian's owner (`dmangos.world.creatures.guardians`; 0: not a guardian)
     ulong charmSequence;        /// replies to swings sent before this charm no longer apply
     uint totemSpell;            /// what a totem casts: its aura, or (active) at enemies
     bool totemActive;           /// it casts its spell at enemies (its spell has a cast time); else it holds an aura
     ushort eventShape;          /// the game event whose `game_event_creature_data` it was made with (0: none)
     /// The controller's `PLAYER_FLAGS` (free-for-all, contested), for the relations (`dmangos.world.pvp`).
     uint controllerPlayerFlags;
-    /// The pet's own state (`dmangos.world.pet`); null for any other creature.
+    /// The pet's own state (`dmangos.world.creatures.pet`); null for any other creature.
     PetState petData;
 
     /// The player in control of its melee, if it is a pet, charmed creature or guardian.
-    package @property ulong meleeController() const
+    package(dmangos.world) @property ulong meleeController() const
     {
         return petOwner ? petOwner : guardianOwner;
     }
@@ -784,9 +784,9 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
     bool scriptFlying; /// its script has it fly: its ways go straight through the air (raid scripts)
 
     /// An air-capable creature following a database spline flies along its recorded coordinates.
-    package @property bool flyingMovement() const
+    package(dmangos.world) @property bool flyingMovement() const
     {
-        import dmangos.world.motion : MotionType, WaypointMovement;
+        import dmangos.world.creatures.motion : MotionType, WaypointMovement;
 
         if (scriptFlying || (spawn.movementType == MotionType.path && (template_.inhabitType & 4)))
             return true;
@@ -795,26 +795,26 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
     }
 
     /// Its habitat and template allow it to swim, with the walk-in-water exception for creatures such as crabs.
-    package @property bool canSwim() const
+    package(dmangos.world) @property bool canSwim() const
     {
         enum uint inhabitWater = 2, walkInWater = 0x8000;
         return (template_.inhabitType & inhabitWater) && !(template_.extraFlags & walkInWater);
     }
 
     /// Its habitat is water, without land or flying movement.
-    package @property bool waterOnly() const
+    package(dmangos.world) @property bool waterOnly() const
     {
         enum uint inhabitLandOrAir = 1 | 4;
         return canSwim && !(template_.inhabitType & inhabitLandOrAir) && !flyingMovement;
     }
 
-    package @property bool surfaceWalking() const
+    package(dmangos.world) @property bool surfaceWalking() const
     {
         return !waterOnly && movement.has(MovementFlags.waterWalking) && !movement.has(MovementFlags.swimming);
     }
 
     /// Change the movement mode and its public flag together.
-    package bool setSwimming(bool swimming)
+    package(dmangos.world) bool setSwimming(bool swimming)
     {
         const flags = values.get!UNIT_FIELD_FLAGS;
         if (movement.has(MovementFlags.swimming) == swimming && ((flags & UnitFlags.swimming) != 0) == swimming)
@@ -828,22 +828,22 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
     }
 
     private Vector3 lastSwimProbe = Vector3(float.nan, float.nan, float.nan);
-    package ulong lastPlatformUpdate;
-    package int missingPlatformMs;
+    package(dmangos.world) ulong lastPlatformUpdate;
+    package(dmangos.world) int missingPlatformMs;
 
-    package @property bool ridingPlatform() const
+    package(dmangos.world) @property bool ridingPlatform() const
     {
         return movement.has(MovementFlags.onTransport) && movement.transportGuid != 0;
     }
 
-    package void tellPlatformMovement(MotionWorld world)
+    package(dmangos.world) void tellPlatformMovement(MotionWorld world)
     {
         import dmangos.protocol.movement : heartbeat, movementRelay;
 
         world.sendToObservers(guid, movementRelay(heartbeat, guid, movement));
     }
 
-    package void leavePlatform(MotionWorld world)
+    package(dmangos.world) void leavePlatform(MotionWorld world)
     {
         if (!ridingPlatform)
             return;
@@ -855,7 +855,7 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
     }
 
     /// Switch movement mode between splines when the creature reaches a shoreline.
-    package void refreshSwimming(MotionWorld world)
+    package(dmangos.world) void refreshSwimming(MotionWorld world)
     {
         if (!canSwim || flyingMovement || !spline.finalized)
             return;
@@ -887,7 +887,7 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
     {
         import dmangos.bytes : ByteWriter;
         import dmangos.world.auras : AuraType;
-        import dmangos.world.motion : stopMoving;
+        import dmangos.world.creatures.motion : stopMoving;
         import dmangos.world.opcodes : Opcode;
 
         const factor = (1 + auras.strongest(AuraType.modIncreaseSpeed, true) / 100.0f)
@@ -1100,7 +1100,7 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
     }
 
     /// An aura can expire before the caster's completion reaches this creature's owner.
-    package bool consumeChannelCompletion(uint spell, ulong caster, ulong token, size_t effect, uint now,
+    package(dmangos.world) bool consumeChannelCompletion(uint spell, ulong caster, ulong token, size_t effect, uint now,
         Map world)
     {
         import std.algorithm.mutation : remove;
@@ -1271,7 +1271,7 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
             : skinning;
     }
 
-    /// Its fighting mind (`dmangos.world.creatureai`).
+    /// Its fighting mind (`dmangos.world.creatures.creatureai`).
     CreatureAI ai;
 
     /// The client data (factions, for its relations), and its faction template (null if unknown).
@@ -1372,8 +1372,8 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
             [values.get!UNIT_FIELD_MINRANGEDDAMAGE, values.get!UNIT_FIELD_MAXRANGEDDAMAGE]];
         // A hunter's pet hits by its mood (its happiness, the fourth power).
         {
-            import dmangos.world.pet : PetState, PetType;
-            import dmangos.world.pethandlers : moodDamageFactor;
+            import dmangos.world.creatures.pet : PetState, PetType;
+            import dmangos.world.creatures.pethandlers : moodDamageFactor;
 
             if (const pet = petData)
                 if (pet.type == PetType.hunter)
@@ -1464,7 +1464,7 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
     void die(MotionWorld world, long now)
     {
         import std.random : uniform;
-        import dmangos.world.motion : IdleMovement, stopMoving;
+        import dmangos.world.creatures.motion : IdleMovement, stopMoving;
 
         // Its corpse lasts by its rank, at most 90% of its
         // respawn time (random between the spawn's two), which counts from now; it no longer offers its services.
@@ -1506,7 +1506,7 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
     }
 
     /// A summon has no respawn delay. If its summon type leaves a corpse, keep it for its loot.
-    package bool retainSummonedLootCorpse()
+    package(dmangos.world) bool retainSummonedLootCorpse()
     {
         import std.algorithm.comparison : among, min;
 
@@ -1579,7 +1579,7 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
         refreshAuraStats(); // (an aura gone since: its stats back)
         if (petData !is null && petData.statsShownAt != auras.changes) // a pet's stats are made of its auras too
         {
-            import dmangos.world.pet : showPetStats;
+            import dmangos.world.creatures.pet : showPetStats;
 
             showPetStats(this);
             if (auto combat = cast(Map) world)
@@ -1600,8 +1600,8 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
     }
 
     /// Before replaying an outdoor escort or follower, allow its player to reconnect through the gateway.
-    package int questActorWait;
-    package ulong questActorWaitFor;
+    package(dmangos.world) int questActorWait;
+    package(dmangos.world) ulong questActorWaitFor;
 
     /// What a create block shows of it: a unit with its movement, its walk and public fields.
     UpdateData appearance(uint serverTime) const
@@ -1630,7 +1630,7 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
     /// See `Moving.resting`: idle, standing, and started (a creature needs its first tick).
     @property bool resting() const
     {
-        import dmangos.world.motion : IdleMovement;
+        import dmangos.world.creatures.motion : IdleMovement;
 
         return motionStarted && spline.finalized && !ridingPlatform && cast(const IdleMovement) generator !is null
             && (ai is null || !ai.active) && alive && auras.list.length == 0 && !summon.timed;

@@ -13,7 +13,7 @@
  * character creation uses, so a lesson teaches the spell, the ranks and spells that come with it,
  * and the skill of a profession.
  */
-module dmangos.world.npchandlers;
+module dmangos.world.creatures.npchandlers;
 
 /// Bits of `UNIT_NPC_FLAGS`: the services an NPC offers.
 enum NpcFlag : uint
@@ -63,10 +63,10 @@ mixin template NpcHandlers()
     import std.math : floor, sqrt;
     import dmangos.log;
     import dmangos.world.data.conditions : ConditionSubject;
-    import dmangos.world.creature : Creature, Npc;
+    import dmangos.world.creatures.creature : Creature, Npc;
     import dmangos.world.defines : PlayerClass, SkillCategory;
-    import dmangos.world.npcdata;
-    import dmangos.world.npchandlers : NpcFlag, TrainerSpellState, TrainerType;
+    import dmangos.world.creatures.npcdata;
+    import dmangos.world.creatures.npchandlers : NpcFlag, TrainerSpellState, TrainerType;
     import dmangos.world.opcodes;
     import dmangos.world.packets;
     import dmangos.world.player : HomeBind;
@@ -111,7 +111,7 @@ private:
     // -----------------------------------------------------------------------
 
     /// The creature `guid` on the player's map, if it has one of `npcFlags` (0: any) and is close enough.
-    package Npc interactableNpc(ulong guid, uint npcFlags)
+    package(dmangos.world) Npc interactableNpc(ulong guid, uint npcFlags)
     {
         if (transferring || !map.questSpawnVisible(player, guid))
             return null;
@@ -146,7 +146,7 @@ private:
             return false;
         }
 
-        import dmangos.world.motion : WaypointMovement;
+        import dmangos.world.creatures.motion : WaypointMovement;
 
         ConditionSubject subject = { player: player };
         subject.worldCondition = &scripting.conditionWorldScript;
@@ -352,7 +352,7 @@ private:
     import dmangos.script.api : MenuOption;
 
     /// A menu a creature's script built from its options, under `npc_text` `textId`.
-    package void sendScriptGossip(ulong npc, uint textId, const(MenuOption)[] options, bool withQuests)
+    package(dmangos.world) void sendScriptGossip(ulong npc, uint textId, const(MenuOption)[] options, bool withQuests)
     {
         auto creature = context.npcFor(map.findObject(npc));
         if (creature is null)
@@ -390,7 +390,7 @@ private:
      */
     uint gossipTextId(uint menuId, Npc creature, ulong source = 0)
     {
-        import dmangos.world.dbscripts : DbScriptType, ScriptUnique;
+        import dmangos.world.creatures.dbscripts : DbScriptType, ScriptUnique;
 
         uint textId = defaultGossipMessage, lastCondition, scriptId;
         foreach (ref text; env.worldData.npcs.menus.get(menuId, null))
@@ -428,7 +428,7 @@ private:
         // The option's script, the NPC the source and the player the target.
         if (item.actionScript)
         {
-            import dmangos.world.dbscripts : DbScriptType, ScriptUnique;
+            import dmangos.world.creatures.dbscripts : DbScriptType, ScriptUnique;
 
             scripting.startScript(DbScriptType.gossip, item.actionScript, map, creature.guid, player.guid,
                 ScriptUnique.bySource);
@@ -613,7 +613,7 @@ private:
     }
 
     /// A trainer's spells: its own (`npc_trainer`), then its template's.
-    package const(TrainerSpell)[] trainerSpells(Npc trainer)
+    package(dmangos.world) const(TrainerSpell)[] trainerSpells(Npc trainer)
     {
         const npcs = env.worldData.npcs;
         return npcs.trainers.get(trainer.npcTemplate.entry, null)
@@ -624,7 +624,7 @@ private:
      * Whether this trainer teaches the player. With `tell`, the trainer says why not, with the
      * `npc_text` for that kind of trainer.
      */
-    package bool isTrainerOf(Npc trainer, bool tell)
+    package(dmangos.world) bool isTrainerOf(Npc trainer, bool tell)
     {
         if (!(trainer.npcValues.get!UNIT_NPC_FLAGS & NpcFlag.trainer) || trainerSpells(trainer).length == 0)
             return false;
@@ -919,7 +919,7 @@ private:
     /// Sends the vendor's list of items, with limited stock read from its current owner.
     void sendListInventory(ulong guid, bool retry = true)
     {
-        import dmangos.world.creature : NpcStandIn;
+        import dmangos.world.creatures.creature : NpcStandIn;
 
         enum maxVendorItems = 128; // the most items a vendor list holds
         const request = ++vendorListRequest;
@@ -1045,8 +1045,8 @@ unittest
 
     // The text chosen starts its `script_id` (the player its source, the trainer its target), once while it runs.
     {
-        import dmangos.world.dbscripts : DbScriptStep, DbScriptType, ScriptCommand;
-        import dmangos.world.npcdata : GossipMenuText;
+        import dmangos.world.creatures.dbscripts : DbScriptStep, DbScriptType, ScriptCommand;
+        import dmangos.world.creatures.npcdata : GossipMenuText;
 
         context.data.npcs.menus[100][0] = GossipMenuText(100, 1001, 7001, 0);
         DbScriptStep emote = {id: 7001, delay: 5000, command: ScriptCommand.emote, dataint: [1, 0, 0, 0]};
@@ -1146,7 +1146,7 @@ unittest
 /// A flight master's option shows for an NPC that is one, and a spirit healer's only to the dead.
 unittest
 {
-    import dmangos.world.npcdata : GossipMenuOption, GossipOption;
+    import dmangos.world.creatures.npcdata : GossipMenuOption, GossipOption;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);

@@ -17,7 +17,7 @@ version (unittest):
 import core.time : msecs, seconds;
 import std.algorithm.searching : canFind;
 import std.format : format;
-import dmangos.world.creature : Creature;
+import dmangos.world.creatures.creature : Creature;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.quests : QuestState;
 import dmangos.world.realscriptkit_raids;

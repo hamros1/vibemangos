@@ -16,7 +16,7 @@ import std.math : cos, sin, sqrt;
 import std.uni : sicmp;
 import dmangos.bytes : ByteWriter;
 import dmangos.world.gm.commands;
-import dmangos.world.creature : Creature;
+import dmangos.world.creatures.creature : Creature;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.objects : UpdateValues;
 import dmangos.world.opcodes;
@@ -747,7 +747,7 @@ unittest
     import std.algorithm.searching : canFind, startsWith;
     import dmangos.auth.accounts : AccountLevel;
     import dmangos.world.social.chatstyle : ChatColor;
-    import dmangos.world.creature : Creature;
+    import dmangos.world.creatures.creature : Creature;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.opcodes;

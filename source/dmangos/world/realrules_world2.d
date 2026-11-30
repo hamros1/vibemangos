@@ -77,7 +77,7 @@ unittest
 unittest
 {
     import dmangos.world.context : WorldContext;
-    import dmangos.world.creature : CreatureSpawn;
+    import dmangos.world.creatures.creature : CreatureSpawn;
     import dmangos.world.grid : cellKeyAt;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.data.worlddata : PoolMember;

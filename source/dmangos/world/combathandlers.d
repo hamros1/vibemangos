@@ -4,7 +4,7 @@
  * loop, and a swing's damage, mixed into `dmangos.world.character.Character`. The formulas are in
  * `dmangos.world.combat`.
  *
- * Players fight creatures this node simulates, which fight back (`dmangos.world.creatureai`), and
+ * Players fight creatures this node simulates, which fight back (`dmangos.world.creatures.creatureai`), and
  * each other in duels. Damage goes through `dmangos.world.unit.dealDamage`, the rules every unit
  * shares; `takeBlow` is the player's side of it.
  */
@@ -20,7 +20,7 @@ mixin template CombatHandlers()
     import std.math : PI;
     import dmangos.bytes : ByteReader, ByteWriter;
     import dmangos.world.combat;
-    import dmangos.world.creature : Creature;
+    import dmangos.world.creatures.creature : Creature;
     import dmangos.world.defines : Power, UnitFlags;
     import dmangos.world.opcodes;
     import dmangos.world.packets : ClientGuid;
@@ -768,7 +768,7 @@ private:
         rewardKill(victim);
         // The creature's death script (`dbscripts_on_creature_death`, by entry): the creature the source, the killer the target.
         {
-            import dmangos.world.dbscripts : DbScriptType;
+            import dmangos.world.creatures.dbscripts : DbScriptType;
 
             scripting.startScript(DbScriptType.creatureDeath, victim.template_.entry, map, victim.guid, player.guid);
         }
@@ -790,7 +790,7 @@ unittest
 {
     import core.time : MonoTime, msecs, seconds;
     import std.algorithm.searching : canFind, count;
-    import dmangos.world.creature : Creature;
+    import dmangos.world.creatures.creature : Creature;
     import dmangos.world.defines : UnitFlags;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
@@ -871,7 +871,7 @@ unittest
 unittest
 {
     import core.time : MonoTime, msecs;
-    import dmangos.world.creature : Creature;
+    import dmangos.world.creatures.creature : Creature;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.testclient;
@@ -908,7 +908,7 @@ unittest
     import dmangos.dbc : buildDbc;
     import dmangos.world.data.clientdata : factionTemplateFormat;
     import dmangos.world.combat : HitInfo;
-    import dmangos.world.creature : CreatureSpawn, VirtualItem;
+    import dmangos.world.creatures.creature : CreatureSpawn, VirtualItem;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.opcodes : Opcode;
     import dmangos.world.testclient;
@@ -990,9 +990,9 @@ unittest
     import dmangos.world.classspells : SpellFamily;
     import dmangos.world.data.clientdata : factionTemplateFormat, spellCastTimesFormat, spellRadiusFormat, spellRangeFormat;
     import dmangos.world.combat : armorReducedDamage, MeleeHitOutcome;
-    import dmangos.world.creature : CreatureSpawn, CreatureTemplate;
+    import dmangos.world.creatures.creature : CreatureSpawn, CreatureTemplate;
     import dmangos.world.defines : equipmentSlotOffhand, inventorySlotBag0, InventoryType, UnitFlags;
-    import dmangos.world.eventai : castTriggered;
+    import dmangos.world.creatures.eventai : castTriggered;
     import dmangos.world.grid : cellKeyAt;
     import dmangos.world.inworld : ArrivalAction;
     import dmangos.world.inventory : itemPos, ItemPosCount;

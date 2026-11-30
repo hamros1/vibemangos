@@ -15,11 +15,11 @@ import dmangos.dbc : buildDbc;
 import dmangos.world.data.clientdata;
 import dmangos.world.spells;
 import dmangos.world.data.worlddata;
-import dmangos.world.creature : CreatureSpawn, CreatureTemplate;
+import dmangos.world.creatures.creature : CreatureSpawn, CreatureTemplate;
 import dmangos.world.objects.gameobject : GameObjectSpawn, GameObjectTemplate;
 import dmangos.world.data.conditions : Condition, ConditionType, Conditions;
 import dmangos.world.grid : cellKeyAt;
-import dmangos.world.npcdata;
+import dmangos.world.creatures.npcdata;
 
 enum ubyte raceHuman = 1, raceOrc = 2;
 enum ubyte classWarrior = 1, classHunter = 3, classMage = 8;

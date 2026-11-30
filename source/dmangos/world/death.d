@@ -857,7 +857,7 @@ unittest
     import dmangos.dbc : buildDbc;
     import dmangos.world.data.clientdata : worldSafeLocsFormat;
     import dmangos.world.combat : MeleeDamage, MeleeHitOutcome;
-    import dmangos.world.creature : Creature;
+    import dmangos.world.creatures.creature : Creature;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.opcodes;
     import dmangos.world.packets : ClientGuid, ClientTeleportAck;

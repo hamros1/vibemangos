@@ -28,7 +28,7 @@ import std.format : format;
 import dmangos.world.character : Character;
 import dmangos.world.unit : UnitKind, UnitRef;
 import dmangos.world.data.clientdata : ClientData;
-import dmangos.world.creature : Creature, TempSpawnType;
+import dmangos.world.creatures.creature : Creature, TempSpawnType;
 import dmangos.world.defines : Power;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.opcodes : Opcode;
@@ -765,7 +765,7 @@ private struct Sweeper
         {
             // Its owner orders it (`CMSG_PET_ACTION`); what it refuses is not told as a cast result.
             import dmangos.bytes : ByteWriter;
-            import dmangos.world.pet : actionButton, ActiveState;
+            import dmangos.world.creatures.pet : actionButton, ActiveState;
 
             ByteWriter order;
             order.put(pet.guid);
@@ -1161,7 +1161,7 @@ private struct Sweeper
             me.castSpell(context.data.spells.spell(summonImp), SpellTargets(TargetFlags.self, 0), true, 0);
         else if (classId == 3)
         {
-            import dmangos.world.pethandlers : spellTameBeast;
+            import dmangos.world.creatures.pethandlers : spellTameBeast;
 
             const entry = choices.enemyFor(*context.data.spells.spell(spellTameBeast));
             if (!entry)

@@ -2,12 +2,12 @@
  * Creatures that fight: the base creature AI (`CreatureAI`), its threat list, its combat timers
  * and leash, chasing its victim and going home, and a creature's half of melee.
  *
- * Every creature gets this AI; one with a script (`creature_ai_scripts`, `dmangos.world.eventai`)
- * runs it from here, and casts its spells with `dmangos.world.creaturecasting`. A creature with
+ * Every creature gets this AI; one with a script (`creature_ai_scripts`, `dmangos.world.creatures.eventai`)
+ * runs it from here, and casts its spells with `dmangos.world.creatures.creaturecasting`. A creature with
  * `CREATURE_EXTRA_FLAG_NO_AGGRO_ON_SIGHT` is defensive: it fights back but attacks nobody on sight.
  * Creatures call allies near them for help, and chase in straight lines (no movement maps).
  */
-module dmangos.world.creatureai;
+module dmangos.world.creatures.creatureai;
 
 import dmangos.protocol.combat : attackStartPacket, attackStopPacket, attackerStateUpdate;
 import dmangos.world.map : Map;
@@ -18,21 +18,21 @@ enum LinkEvent : ubyte { aggro, evade, despawn }
 import std.math : atan2, cos, sin, sqrt;
 
 import dmangos.world.combat;
-import dmangos.world.creature : Creature, VirtualItem;
+import dmangos.world.creatures.creature : Creature, VirtualItem;
 import dmangos.world.objects.gameobject : GameObject;
 import dmangos.world.defines : UnitFlags;
-import dmangos.world.motion : habitatDestination, IdleMovement, launch, launchHabitatPath, launchShoreLeg,
+import dmangos.world.creatures.motion : habitatDestination, IdleMovement, launch, launchHabitatPath, launchShoreLeg,
     MotionWorld, MovementGenerator, readMovement, saveMovement, selectMovement, stopMoving, WaypointStore;
 import dmangos.world.objects.movement : MovementFlags, Position;
 import dmangos.world.opcodes : Opcode;
 import dmangos.world.relations;
 import dmangos.world.auras : Aura, AuraType;
 import dmangos.world.data.clientdata : ClientData;
-import dmangos.world.npcdata : BroadcastText;
+import dmangos.world.creatures.npcdata : BroadcastText;
 import dmangos.world.opcodes : ChatType;
 import dmangos.world.spells : SpellInfo;
 import dmangos.world.data.worlddata : SpellListEntry;
-import dmangos.world.eventai : Scripted;
+import dmangos.world.creatures.eventai : Scripted;
 import dmangos.script.registry : ScriptHandle, ScriptRuntime;
 import dmangos.script.api : ActionResult, MenuOption, QuestProgress, Waypoint, CreatureHost, Damaged, Died, EnteredCombat, EntityRef, Evaded, KilledUnit, Reset, UnitInSight;
 import dmangos.world.objects.updatefields;
@@ -116,18 +116,18 @@ import dmangos.script.api : ScourgeCampHost;
 
 final class CreatureAI : Scripted, CreatureHost, ScourgeCampHost
 {
-    import dmangos.world.creaturecasting : CreatureCasting;
-    import dmangos.world.creaturescripting : CreatureScripting;
+    import dmangos.world.creatures.creaturecasting : CreatureCasting;
+    import dmangos.world.creatures.creaturescripting : CreatureScripting;
 
-    import dmangos.world.creatureevents : CreatureEvents;
+    import dmangos.world.creatures.creatureevents : CreatureEvents;
 
     mixin CreatureCasting;
     mixin CreatureScripting;
     mixin CreatureEvents;
-    import dmangos.world.petai : PetBehaviour;
+    import dmangos.world.creatures.petai : PetBehaviour;
 
     mixin PetBehaviour;
-    import dmangos.world.creatureprocs : CreatureProcs;
+    import dmangos.world.creatures.creatureprocs : CreatureProcs;
 
     mixin CreatureProcs;
 
@@ -343,7 +343,7 @@ final class CreatureAI : Scripted, CreatureHost, ScourgeCampHost
         reportDamage(attacker.combatGuid, damage);
     }
 
-    package void remoteDamageTaken(ulong attacker, uint damage, float threatFactor, Map world)
+    package(dmangos.world) void remoteDamageTaken(ulong attacker, uint damage, float threatFactor, Map world)
     {
         if (!me.alive || evadingHome || me.petOwner)
             return;
@@ -497,10 +497,10 @@ final class CreatureAI : Scripted, CreatureHost, ScourgeCampHost
     }
 
     version (unittest)
-        package const(MovementGenerator) movementAfterCombat() const { return outOfCombat; }
+        package(dmangos.world) const(MovementGenerator) movementAfterCombat() const { return outOfCombat; }
 
     /// Combat state that must follow a live creature when its region moves.
-    package void saveCombat(ref imported!"dmangos.bytes".ByteWriter writer) const
+    package(dmangos.world) void saveCombat(ref imported!"dmangos.bytes".ByteWriter writer) const
     {
         import dmangos.serialization : serialize;
 
@@ -528,7 +528,7 @@ final class CreatureAI : Scripted, CreatureHost, ScourgeCampHost
         }
     }
 
-    package void loadCombat(ref imported!"dmangos.bytes".ByteReader reader, const WaypointStore waypoints)
+    package(dmangos.world) void loadCombat(ref imported!"dmangos.bytes".ByteReader reader, const WaypointStore waypoints)
     {
         import dmangos.serialization : deserialize;
 
@@ -691,7 +691,7 @@ private:
     public void distract(Position at, int ms, Map world)
     {
         import dmangos.vmap.math : Vector3;
-        import dmangos.world.motion : DistractMovement;
+        import dmangos.world.creatures.motion : DistractMovement;
 
         if (!me.alive || inCombat_ || evadingHome || me.petOwner || me.immobilized || ms <= 0)
             return;
@@ -707,7 +707,7 @@ private:
     }
 
     /// Adds threat; a new entry tells the player it is in combat.
-    package void addThreat(UnitRef who, float amount)
+    package(dmangos.world) void addThreat(UnitRef who, float amount)
     {
         const guid = who.combatGuid;
         if (who.replica !is null)
@@ -725,7 +725,7 @@ private:
         }
     }
 
-    package void addRemoteThreat(ulong guid, float amount)
+    package(dmangos.world) void addRemoteThreat(ulong guid, float amount)
     {
         if (auto previous = guid in threat)
             *previous += amount;
@@ -737,7 +737,7 @@ private:
     private bool[ulong] remoteThreat;
 
     /// Forgets everyone it fought, each told it no longer threatens them (a beast tamed, gone from the world).
-    package void dropThreat(Map world)
+    package(dmangos.world) void dropThreat(Map world)
     {
         foreach (guid, _; threat)
             notifyRemoved(guid, world);
@@ -895,7 +895,7 @@ private:
     }
 
     /// A borrowed creature answers once the caller and enemy are authoritative on this map.
-    package void answerRemoteAssistance(Creature caller, UnitRef enemy, Map world)
+    package(dmangos.world) void answerRemoteAssistance(Creature caller, UnitRef enemy, Map world)
     {
         if (enemy && caller !is null && caller.ai !is null && caller.ai.inCombat && caller.ai.currentVictim == enemy.combatGuid
             && canAssistAgainst(caller, enemy) && answersCallsForHelp && world.inLineOfSight(me.position, caller.position))
@@ -943,7 +943,7 @@ private:
         me.values.set!UNIT_FIELD_FLAGS(me.values.get!UNIT_FIELD_FLAGS | UnitFlags.inCombat);
         if (outOfCombat is null)
         {
-            import dmangos.world.motion : DistractMovement;
+            import dmangos.world.creatures.motion : DistractMovement;
 
             auto distracted = cast(DistractMovement) me.generator; // a fight ends a distraction
             outOfCombat = distracted !is null ? distracted.after : me.generator;
@@ -954,7 +954,7 @@ private:
 
     /// Its pursuit time again, from where it is: by its level (`pursuitTime`), not the template's `Pursuit`,
     /// which the database holds at one default (15 s) for every creature.
-    package void triggerCombatTimer()
+    package(dmangos.world) void triggerCombatTimer()
     {
         combatTimer = pursuitTime(me.template_.minLevel);
         lastRefresh = me.position;
@@ -1125,7 +1125,7 @@ private:
         return null;
     }
 
-    package UnitRef combatTarget(Map world, ulong guid)
+    package(dmangos.world) UnitRef combatTarget(Map world, ulong guid)
     {
         auto local = world.unit(guid);
         if (local || !guid)
@@ -1274,7 +1274,7 @@ private:
     private uint spellListChosen;  /// its script's list instead of its template's (raid scripts); 0: its template's
 
     /// Its script's spell list from now (0: its template's again); the list's timers start afresh.
-    package void chooseSpellList(uint id)
+    package(dmangos.world) void chooseSpellList(uint id)
     {
         if (id == spellListChosen)
             return;
@@ -1367,7 +1367,7 @@ private:
         spellListTimers[pick] = castSpell(spell, target, 0) ? span(e.repeatMin, e.repeatMax) : 500;
     }
 
-    package bool testCombatSpell(Map world, const ref SpellListEntry row)
+    package(dmangos.world) bool testCombatSpell(Map world, const ref SpellListEntry row)
     {
         if (lore is null || !me.alive)
             return false;
@@ -1438,7 +1438,7 @@ private:
 
     /// It parried a swing: its own comes sooner (`combat.parryHasted`), unless its template says it never does
     /// (`CREATURE_EXTRA_FLAG_NO_PARRY_HASTEN`).
-    package void parried()
+    package(dmangos.world) void parried()
     {
         import dmangos.world.combat : parryHasted;
 
@@ -1507,7 +1507,7 @@ private:
         }
     }
 
-    package ubyte extraAttacks; /// swings owed (`SPELL_EFFECT_ADD_EXTRA_ATTACKS`)
+    package(dmangos.world) ubyte extraAttacks; /// swings owed (`SPELL_EFFECT_ADD_EXTRA_ATTACKS`)
     private bool extraSwing;    /// one of them being swung
 
     /// One swing at `target`, of its main hand or its off hand.
@@ -1531,7 +1531,7 @@ private:
     }
 
     /// The target's node applied our swing and returned its result.
-    package void remoteSwingFinished(UnitRef target, MeleeHitOutcome outcome, uint damage, bool killed)
+    package(dmangos.world) void remoteSwingFinished(UnitRef target, MeleeHitOutcome outcome, uint damage, bool killed)
     {
         if (inCombat_ && damage)
             triggerCombatTimer();
@@ -1632,7 +1632,7 @@ private:
      */
     void removeAurasOnEvade(Map world)
     {
-        import dmangos.world.creatureevents : removedOnEvade;
+        import dmangos.world.creatures.creatureevents : removedOnEvade;
 
         foreach (aura; me.auras.list.dup)
             if (aura.spell !is null && removedOnEvade(*aura.spell))

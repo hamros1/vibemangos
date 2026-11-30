@@ -15,7 +15,7 @@ import std.format : format;
 import dmangos.bytes : ByteReader;
 import dmangos.world.auras : Aura, AuraType, makeAura;
 import dmangos.world.character : Character;
-import dmangos.world.creature : Creature;
+import dmangos.world.creatures.creature : Creature;
 import dmangos.world.defines : PlayerClass, Power;
 import dmangos.world.opcodes : Opcode;
 import dmangos.world.realspelltests : haveRealData, RealWorld;
@@ -267,7 +267,7 @@ unittest
 /// A creature of `entry` `yards` east of `who` (who faces it), with health enough for many blows.
 private ulong toughEnemy(ref RealWorld w, ref TestClient who, float yards = 2, uint entry = 6)
 {
-    import dmangos.world.creature : TempSpawnType;
+    import dmangos.world.creatures.creature : TempSpawnType;
 
     auto me = who.session.inWorld;
     me.player.movement.position.orientation = 0;
@@ -277,7 +277,7 @@ private ulong toughEnemy(ref RealWorld w, ref TestClient who, float yards = 2, u
     assert(creature !is null);
     creature.values.set!UNIT_FIELD_MAXHEALTH(10_000_000u);
     creature.values.set!UNIT_FIELD_HEALTH(10_000_000u);
-    import dmangos.world.creatureai : ReactState;
+    import dmangos.world.creatures.creatureai : ReactState;
 
     creature.ai.react = ReactState.passive; // it stands: no blows to push casts back
     who.read();
@@ -1147,7 +1147,7 @@ unittest
 /// A creature casting `spell` at `who` (triggered: no cast time, no mana), as its own spell.
 private void creatureCasts(ref RealWorld w, ulong creature, uint spell, ref TestClient who)
 {
-    import dmangos.world.eventai : castTriggered, castForceCast;
+    import dmangos.world.creatures.eventai : castTriggered, castForceCast;
 
     pass(w, who, 100.msecs); // (the creature's AI knows its world once updated)
     const ok = creatureOf(w, creature).ai.castSpell(spellOf(w, spell), who.session.inWorld.player.guid,

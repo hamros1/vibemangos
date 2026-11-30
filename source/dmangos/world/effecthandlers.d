@@ -6,7 +6,7 @@
  *
  * Each does what CMaNGOS's `Spell::Effect...` does, and tells the clients as it does: the combat log's
  * `SMSG_SPELLLOGEXECUTE` (`dmangos.world.spellcast.executeLog`), the damage and heal logs, a charge's
- * `SMSG_MONSTER_MOVE`. A creature's half (its threat list, its taunts) is `dmangos.world.creatureai`'s.
+ * `SMSG_MONSTER_MOVE`. A creature's half (its threat list, its taunts) is `dmangos.world.creatures.creatureai`'s.
  */
 module dmangos.world.effecthandlers;
 
@@ -82,7 +82,7 @@ mixin template EffectHandlers()
     import dmangos.bytes : ByteWriter;
     import dmangos.world.auras : Aura, AuraType;
     import dmangos.world.effecthandlers : baseChargeSpeed;
-    import dmangos.world.creature : Creature;
+    import dmangos.world.creatures.creature : Creature;
     import dmangos.world.defines : Power, UnitFlags;
     import dmangos.world.relations : canAttack;
     import dmangos.world.spellmods : SpellModOp;
@@ -500,7 +500,7 @@ mixin template EffectHandlers()
     package void chargeEffect(const(SpellInfo)* spell, ulong target)
     {
         import dmangos.vmap.math : Vector3;
-        import dmangos.world.motion : nextSplineId;
+        import dmangos.world.creatures.motion : nextSplineId;
         import dmangos.world.spellmoves : chargeEnd;
         import dmangos.protocol.movement : monsterMove;
         import dmangos.world.objects.spline : MoveSpline, SplineFlags;
@@ -851,7 +851,7 @@ mixin template EffectHandlers()
 version (unittest)
 {
     import core.time : MonoTime;
-    import dmangos.world.creature : Creature;
+    import dmangos.world.creatures.creature : Creature;
     import dmangos.world.map : Map;
     import dmangos.world.opcodes : Opcode;
     import dmangos.world.player : Player;
@@ -1221,7 +1221,7 @@ unittest
 unittest
 {
     import std.math : abs, atan2;
-    import dmangos.world.motion : DistractMovement;
+    import dmangos.world.creatures.motion : DistractMovement;
 
     auto a = new Arena;
     enum uint distract = 96017;

@@ -9,9 +9,9 @@ import dmangos.bytes : ByteReader, ByteWriter;
 import dmangos.protocol.packet : Packet;
 import dmangos.world.opcodes : Opcode;
 import dmangos.world.spellcast : SpellTargets;
-import dmangos.world.creatureai : ReactState;
+import dmangos.world.creatures.creatureai : ReactState;
 import dmangos.world.data.database : PetSpellRecord;
-import dmangos.world.pet : ActionBar, actionButton, CommandState, PetCooldown, StableEntry;
+import dmangos.world.creatures.pet : ActionBar, actionButton, CommandState, PetCooldown, StableEntry;
 
 /**
  * `SMSG_PET_SPELLS`: the pet, its react and command states, the ten

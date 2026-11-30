@@ -2,21 +2,21 @@
  * Pets: a creature that belongs to a player, follows it, fights for
  * it, and is saved with it. A hunter tames a beast (Tame Beast) and calls it back later (Call Pet);
  * a warlock summons a demon (Summon Imp, ...). The pet's state lives in `PetState`, which the
- * creature carries (`Creature.petData`); `dmangos.world.petai` moves and fights with it, and
- * `dmangos.world.pethandlers` does what the owner asks.
+ * creature carries (`Creature.petData`); `dmangos.world.creatures.petai` moves and fights with it, and
+ * `dmangos.world.creatures.pethandlers` does what the owner asks.
  *
  * This module holds what is the same for every pet: the types, the action bar of ten buttons and
  * how it is saved, the stats of a level, the
  * world tables (`pet_levelstats`, `petcreateinfo_spell`, `pet_name_generation`), and the packets.
  */
-module dmangos.world.pet;
+module dmangos.world.creatures.pet;
 
 import std.array : split;
 import std.conv : to, ConvException;
 import std.random : uniform;
 
-import dmangos.world.creature : CreatureClassStats, CreatureTemplate;
-import dmangos.world.creatureai : ReactState;
+import dmangos.world.creatures.creature : CreatureClassStats, CreatureTemplate;
+import dmangos.world.creatures.creatureai : ReactState;
 import dmangos.world.data.database : PetRecord, PetSpellRecord;
 import dmangos.world.objects.movement : Position;
 
@@ -230,7 +230,7 @@ final class PetState
     long resetTime;   /// ditto
     PetStats base;    /// its stats at its level, without auras (`showPetStats` adds theirs)
     uint statsShownAt = uint.max; /// its auras' `changes` when its stats were last shown
-    uint[] passives;  /// the passive auras it was given (`dmangos.world.petauras`), to take back when they change
+    uint[] passives;  /// the passive auras it was given (`dmangos.world.creatures.petauras`), to take back when they change
 
     /// Whether it knows `spell`.
     bool knows(uint spell) const

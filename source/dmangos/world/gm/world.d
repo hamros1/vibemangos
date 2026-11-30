@@ -14,7 +14,7 @@ import core.time : MonoTime;
 import std.format : format;
 import std.math : sqrt;
 import dmangos.world.gm.commands : ChatColor, colored, Rest;
-import dmangos.world.creature : Creature;
+import dmangos.world.creatures.creature : Creature;
 import dmangos.world.gm.admin : msecsSince, numberAtStart;
 import dmangos.world.gm.targets : GmRemoteOp;
 import dmangos.world.inventory : ItemState;
@@ -81,7 +81,7 @@ Creature selectionAsCreature(Character gm)
 /// `.npc vendoradditem <item> <amount> [extended cost]`: a ware for the selected vendor.
 bool handleItemCommand(Character gm, uint item, int amount = -1, uint costId = 0)
 {
-    import dmangos.world.npcdata : VendorItem;
+    import dmangos.world.creatures.npcdata : VendorItem;
 
     auto creature = gm.selectionAsCreature();
     if (creature is null)
@@ -220,8 +220,8 @@ bool handleAddTrainerSpellCommand(Character gm, uint spell, uint cost = 0, ubyte
 {
     import std.algorithm.searching : canFind;
     import dmangos.mysql : DatabaseException;
-    import dmangos.world.npchandlers : NpcFlag;
-    import dmangos.world.npcdata : trainerLesson;
+    import dmangos.world.creatures.npchandlers : NpcFlag;
+    import dmangos.world.creatures.npcdata : trainerLesson;
 
     auto creature = gm.selectedCreature(true);
     if (creature is null)
@@ -572,7 +572,7 @@ bool handleNpcReturnCommand(Character gm)
 void npcWalkTo(Character gm, Creature creature, Position at)
 {
     import dmangos.vmap.math : Vector3;
-    import dmangos.world.motion : PointMovement;
+    import dmangos.world.creatures.motion : PointMovement;
 
     auto previous = creature.generator;
     if (auto point = cast(PointMovement) previous)
@@ -982,7 +982,7 @@ unittest
     import std.format : format;
     import dmangos.auth.accounts : AccountLevel;
     import dmangos.world.gm.commands : ChatColor, colored;
-    import dmangos.world.creature : Creature;
+    import dmangos.world.creatures.creature : Creature;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.opcodes;
@@ -1097,8 +1097,8 @@ unittest
 unittest
 {
     import dmangos.auth.accounts : AccountLevel;
-    import dmangos.world.creature : Creature;
-    import dmangos.world.motion : PointMovement;
+    import dmangos.world.creatures.creature : Creature;
+    import dmangos.world.creatures.motion : PointMovement;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.opcodes;
@@ -1164,7 +1164,7 @@ unittest
     import std.format : format;
     import dmangos.auth.accounts : AccountLevel;
     import dmangos.world.gm.commands : ChatColor, colored;
-    import dmangos.world.creature : Creature;
+    import dmangos.world.creatures.creature : Creature;
     import dmangos.world.objects.gameobject : GameObjectTemplate, GameObjectType;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.opcodes;
@@ -1268,7 +1268,7 @@ unittest
 {
     import std.algorithm.searching : canFind;
     import dmangos.auth.accounts : AccountLevel;
-    import dmangos.world.creatureai : ReactState;
+    import dmangos.world.creatures.creatureai : ReactState;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.opcodes : Opcode;
     import dmangos.world.objects : HighGuid, makeGuid;

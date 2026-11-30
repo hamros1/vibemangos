@@ -8,7 +8,7 @@ module dmangos.world.cluster.regionrecovery;
 
 import dmangos.bytes : ByteReader;
 import dmangos.cluster.regions : Region;
-import dmangos.world.creature : Creature, CreatureSpawn, TempSpawnType;
+import dmangos.world.creatures.creature : Creature, CreatureSpawn, TempSpawnType;
 import dmangos.world.objects.gameobject : GameObject, GameObjectSpawn, GameObjectTemplate, GameObjectType;
 import dmangos.world.cluster.migration : Migrant, MigrantKind, encodeBundle;
 import dmangos.world.grid : cellKeyAt;

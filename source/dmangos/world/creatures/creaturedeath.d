@@ -3,11 +3,11 @@
  * (`respawnAt`), a dead creature's corpse and loot (and a pickpocketed one's) kept for a crash and given back, and the
  * corpse removed in its time; and the respawns that come due each update, by spawn, by pool, and Molten Core's trash.
  */
-module dmangos.world.creaturedeath;
+module dmangos.world.creatures.creaturedeath;
 
 import dmangos.bytes : ByteReader, ByteWriter;
 import core.time : MonoTime;
-import dmangos.world.creature : Creature, CreatureSpawn, TempSpawnType;
+import dmangos.world.creatures.creature : Creature, CreatureSpawn, TempSpawnType;
 import dmangos.world.cluster.migration : Migrant, encodeBundle;
 import dmangos.world.grid : cellKeyAt;
 import dmangos.world.objects : temporaryCounterStart;
@@ -35,13 +35,13 @@ final class DeadCreatures
     }
 
     /// Creatures that are dead now: spawn guid -> when they come back (Unix time), as `creature_respawn` has it.
-    package long[uint] respawnAt;
+    package(dmangos.world) long[uint] respawnAt;
 
-    package MonoTime lastRespawnCheck;
+    package(dmangos.world) MonoTime lastRespawnCheck;
 
-    package InstanceCorpseRecord[uint] outdoorCorpses;
+    package(dmangos.world) InstanceCorpseRecord[uint] outdoorCorpses;
 
-    package bool moltenCoreTrash(const ref CreatureSpawn spawn)
+    package(dmangos.world) bool moltenCoreTrash(const ref CreatureSpawn spawn)
     {
         enum moltenCore = 409, lockout = 7 * 24 * 60 * 60, worldBossRank = 3, instanceBind = 0x01;
         if (spawn.map != moltenCore || spawn.respawnSeconds == 0 || spawn.respawnSeconds >= lockout)
@@ -95,7 +95,7 @@ final class DeadCreatures
         }
     }
 
-    package bool canCheckpointCorpse(const Creature creature)
+    package(dmangos.world) bool canCheckpointCorpse(const Creature creature)
     {
         if (creature.alive || creature.corpseTimer <= 0 || creature.petOwner || creature.guardianOwner || creature.totemOwner)
             return false;
@@ -104,7 +104,7 @@ final class DeadCreatures
         return env.settings.cluster.enabled;
     }
 
-    package long instanceDeathDeadline(ref world.dungeons.InstanceState state, const Creature creature)
+    package(dmangos.world) long instanceDeathDeadline(ref world.dungeons.InstanceState state, const Creature creature)
     {
         auto until = state.resetAt ? state.resetAt : env.unixTime + 86_400;
         if (moltenCoreTrash(creature.spawn) && creature.respawnAt < until)
@@ -113,7 +113,7 @@ final class DeadCreatures
     }
 
     /// Record the original loot and the death before exposing the loot to players.
-    package void saveNewCorpse(Creature creature)
+    package(dmangos.world) void saveNewCorpse(Creature creature)
     {
         if (!canCheckpointCorpse(creature))
             return;
@@ -138,7 +138,7 @@ final class DeadCreatures
         }
     }
 
-    package void saveOutdoorLootPositions(Map map, Loot loot)
+    package(dmangos.world) void saveOutdoorLootPositions(Map map, Loot loot)
     {
         if (loot is null)
             return;
@@ -151,14 +151,14 @@ final class DeadCreatures
                 }
     }
 
-    package bool canCheckpointPickpocket(const Creature creature)
+    package(dmangos.world) bool canCheckpointPickpocket(const Creature creature)
     {
         return env.settings.cluster.enabled && creature.alive && creature.summon.type == TempSpawnType.none
             && !creature.petOwner && creature.spawn.guid < temporaryCounterStart
             && (!creature.instanceId || (creature.instanceId in world.dungeons.instances && !battlegroundOfMap(creature.spawn.map)));
     }
 
-    package PickpocketRecord checkpointPickpocket(Creature creature, const LootItem claimed = null, ulong looter = 0)
+    package(dmangos.world) PickpocketRecord checkpointPickpocket(Creature creature, const LootItem claimed = null, ulong looter = 0)
     {
         import dmangos.world.instances.instancescripting : toHex;
         import std.algorithm.searching : all;
@@ -172,7 +172,7 @@ final class DeadCreatures
         return PickpocketRecord(creature.instanceId, creature.spawn.guid, restock, toHex(state.data));
     }
 
-    package void restorePickpocket(Map map, Creature creature)
+    package(dmangos.world) void restorePickpocket(Map map, Creature creature)
     {
         import dmangos.world.instances.instancescripting : fromHex;
         import dmangos.world.loothandlers : bindCreatureLoot;
@@ -189,7 +189,7 @@ final class DeadCreatures
         bindCreatureLoot(world, map, creature, creature.loot);
     }
 
-    package InstanceCorpseRecord checkpointCorpse(Creature creature, const LootItem claimed = null, ulong looter = 0)
+    package(dmangos.world) InstanceCorpseRecord checkpointCorpse(Creature creature, const LootItem claimed = null, ulong looter = 0)
     {
         import dmangos.world.instances.instancescripting : toHex;
 
@@ -203,7 +203,7 @@ final class DeadCreatures
         return record;
     }
 
-    package void saveCorpseLoot(Creature creature)
+    package(dmangos.world) void saveCorpseLoot(Creature creature)
     {
         auto state = creature.instanceId in world.dungeons.instances;
         if (creature.instanceId && state is null)
@@ -220,7 +220,7 @@ final class DeadCreatures
             env.worldDatabase.saveInstanceCorpse(checkpointCorpse(creature), 0);
     }
 
-    package void restoreInstanceCorpses(Map map)
+    package(dmangos.world) void restoreInstanceCorpses(Map map)
     {
         import dmangos.log : warning;
         import dmangos.serialization : deserialize;
@@ -258,7 +258,7 @@ final class DeadCreatures
             map.migrateIn(encodeBundle(null, corpses), (const ref Migrant saved) => restoreSavedCorpse(map, saved));
     }
 
-    package MapObject restoreSavedCorpse(Map map, const ref Migrant migrant)
+    package(dmangos.world) MapObject restoreSavedCorpse(Map map, const ref Migrant migrant)
     {
         import dmangos.log : warning;
 
@@ -282,7 +282,7 @@ final class DeadCreatures
     }
 
     /// A corpse went; if it died elsewhere, restore the original respawn deadline.
-    package void corpseRemoved(Creature creature)
+    package(dmangos.world) void corpseRemoved(Creature creature)
     {
         import std.algorithm.comparison : max;
 
