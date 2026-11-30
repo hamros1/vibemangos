@@ -1579,7 +1579,7 @@ unittest
     import dmangos.dbc : buildDbc;
     import dmangos.world.data.clientdata : factionTemplateFormat;
     import dmangos.world.context : PlayerRelay, WorldContext;
-    import dmangos.world.creature : Creature;
+    import dmangos.world.creatures.creature : Creature;
     import dmangos.world.grid : cellKeyAt;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
@@ -1698,7 +1698,7 @@ unittest
     import dmangos.dbc : buildDbc;
     import dmangos.world.data.clientdata : factionTemplateFormat;
     import dmangos.world.context : PlayerRelay, WorldContext;
-    import dmangos.world.creature : Creature;
+    import dmangos.world.creatures.creature : Creature;
     import dmangos.world.grid : cellKeyAt;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;

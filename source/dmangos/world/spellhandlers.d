@@ -37,7 +37,7 @@ mixin template SpellHandlers()
     import dmangos.world.auras : Aura, AuraInterrupt;
     import dmangos.world.inworld : ArrivalAction;
     import dmangos.world.inventory : Item;
-    import dmangos.world.creature : Creature;
+    import dmangos.world.creatures.creature : Creature;
     import dmangos.world.unit : UnitKind, UnitRef;
     import dmangos.world.objects.gameobject : GameObject;
     import dmangos.world.social.group : Group;
@@ -552,7 +552,7 @@ private:
 
     private UnitRef singleNamedScriptTarget(const(SpellInfo)* spell, bool acrossNodes)
     {
-        import dmangos.world.dbscripts : DbScriptType;
+        import dmangos.world.creatures.dbscripts : DbScriptType;
         import dmangos.world.spelldamage : databaseSpellEffect;
         import std.algorithm.searching : any;
 
@@ -1151,7 +1151,7 @@ private:
         namedChannelPeer = 0;
         missingNamedChannelTarget = 0;
         // Eyes of the Beast also applies an aura to the hunter. The channel follows the pet it controls.
-        if (spell.id == imported!"dmangos.world.pethandlers".spellEyesOfTheBeast && charmed !is null && charmed is ownPet)
+        if (spell.id == imported!"dmangos.world.creatures.pethandlers".spellEyesOfTheBeast && charmed !is null && charmed is ownPet)
             target = charmed.guid;
         channelTarget = channelObject ? channelObject : target ? target : player.guid;
         channelObject = 0;
@@ -1388,7 +1388,7 @@ private:
             removeBobber();
         rituals.closeRitualPortal(); // a ritual's portal goes with its caster's channel
         // Tame Beast's twenty seconds are up: the beast is tamed.
-        if (!cancelled && spell.id == imported!"dmangos.world.pethandlers".spellTameBeast)
+        if (!cancelled && spell.id == imported!"dmangos.world.creatures.pethandlers".spellTameBeast)
             tameBeastChannelDone(channelTarget);
         if (!cancelled && channelTarget && canCredit)
             rewardPlayerAndGroupAtCast(channelTarget, spell.id, creditPeer); // a channel at a quest's creature or object
@@ -3806,7 +3806,7 @@ private:
             if (!creature.alive)
                 return;
             map.sendToWatchers(this, killLog, true);
-            const given = petSacrificed(spell, creature); // Demonic Sacrifice (dmangos.world.petauras)
+            const given = petSacrificed(spell, creature); // Demonic Sacrifice (dmangos.world.creatures.petauras)
             spellAttacked(creature, creature.values.get!UNIT_FIELD_HEALTH);
             if (given)
                 if (const aura = env.worldData.spells.spell(given))
@@ -4110,7 +4110,7 @@ private:
      */
     private void spellThreatBonus(const(SpellInfo)* spell, const(ulong)[] landed, size_t targets)
     {
-        import dmangos.world.creatureai : assistThreat;
+        import dmangos.world.creatures.creatureai : assistThreat;
 
         if (!spell.casting.threatRow || landed.length == 0 || targets == 0)
             return;
@@ -4153,7 +4153,7 @@ private:
     /// What a spell's threat is times (`Caster.threatFactor`): its threat modifiers, its `spell_threat` multiplier.
     package float threatFactor(const(SpellInfo)* spell)
     {
-        import dmangos.world.creatureai : spellAttrExNoThreat;
+        import dmangos.world.creatures.creatureai : spellAttrExNoThreat;
 
         // A spell that angers no one (`SPELL_ATTR_EX_NO_THREAT`: Twin Empathy, Elune's Candle): its damage none either
         // (CMaNGOS's `HandleDamageDealt`).
@@ -4942,7 +4942,7 @@ private:
     {
         import std.math : PI;
         import dmangos.script.api : EntityRef, Reaction;
-        import dmangos.world.creature : TempSpawnType;
+        import dmangos.world.creatures.creature : TempSpawnType;
         import dmangos.world.defines : UnitFlags;
         import dmangos.world.objects.movement : Position;
         import dmangos.world.spellcast : duration;
@@ -5595,7 +5595,7 @@ unittest
     import dmangos.world.auras : makeAura;
     import dmangos.world.characterdb : GroupRecord, GroupMemberRecord;
     import dmangos.world.data.clientdata : spellCastTimesFormat, spellRadiusFormat;
-    import dmangos.world.creature : CreatureSpawn;
+    import dmangos.world.creatures.creature : CreatureSpawn;
     import dmangos.world.defines : Power;
     import dmangos.world.grid : cellKeyAt;
     import dmangos.world.social.group : RemoveMethod;
@@ -6201,7 +6201,7 @@ unittest
     import std.algorithm.searching : canFind;
     import dmangos.dbc : buildDbc;
     import dmangos.world.data.clientdata : factionTemplateFormat, spellCastTimesFormat, spellRangeFormat;
-    import dmangos.world.creature : Creature;
+    import dmangos.world.creatures.creature : Creature;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.opcodes;
@@ -6396,7 +6396,7 @@ unittest
     import dmangos.dbc : buildDbc;
     import dmangos.world.auras : AuraType;
     import dmangos.world.data.clientdata : spellCastTimesFormat, spellDurationFormat, spellRangeFormat;
-    import dmangos.world.creature : Creature;
+    import dmangos.world.creatures.creature : Creature;
     import dmangos.world.objects.movement : MovementInfo, Position;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.opcodes;
@@ -6680,7 +6680,7 @@ unittest
     import dmangos.dbc : buildDbc;
     import dmangos.world.data.clientdata : factionTemplateFormat, spellCastTimesFormat, spellRadiusFormat,
         spellRangeFormat;
-    import dmangos.world.creature : Creature;
+    import dmangos.world.creatures.creature : Creature;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.opcodes;
@@ -6846,7 +6846,7 @@ unittest
     import dmangos.dbc : buildDbc;
     import dmangos.world.data.clientdata : factionTemplateFormat, spellCastTimesFormat, spellDurationFormat,
         spellRadiusFormat, spellRangeFormat;
-    import dmangos.world.creature : Creature;
+    import dmangos.world.creatures.creature : Creature;
     import dmangos.world.objects.dynobject : DynamicObject;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
@@ -7065,7 +7065,7 @@ unittest
     import dmangos.world.auras : AuraType, makeAura;
     import dmangos.world.data.clientdata : spellCastTimesFormat, spellRangeFormat;
     import dmangos.world.combat : MeleeDamage, MeleeHitOutcome;
-    import dmangos.world.creature : Creature;
+    import dmangos.world.creatures.creature : Creature;
     import dmangos.world.spellcast : ImplicitTarget;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
@@ -7157,7 +7157,7 @@ unittest
     import dmangos.world.opcodes : Opcode;
     import dmangos.world.spells : SpellInfo;
     import dmangos.world.auras : AuraType, makeAura;
-    import dmangos.world.creature : Creature;
+    import dmangos.world.creatures.creature : Creature;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.player : Player;
@@ -7235,7 +7235,7 @@ unittest
     import core.time : MonoTime, msecs;
     import dmangos.dbc : buildDbc;
     import dmangos.world.data.clientdata : spellCastTimesFormat, spellRangeFormat;
-    import dmangos.world.creature : Creature;
+    import dmangos.world.creatures.creature : Creature;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.opcodes : Opcode;
@@ -7316,7 +7316,7 @@ unittest
     import std.algorithm.searching : canFind;
     import dmangos.dbc : buildDbc;
     import dmangos.world.data.clientdata : spellCastTimesFormat, spellRangeFormat;
-    import dmangos.world.creature : Creature;
+    import dmangos.world.creatures.creature : Creature;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.opcodes : Opcode;
@@ -7750,7 +7750,7 @@ unittest
     import dmangos.bytes : ByteWriter;
     import dmangos.dbc : buildDbc;
     import dmangos.world.data.clientdata : spellRangeFormat;
-    import dmangos.world.creature : Creature;
+    import dmangos.world.creatures.creature : Creature;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.opcodes;
     import dmangos.world.player : Player;
@@ -7967,7 +7967,7 @@ unittest
 {
     import dmangos.auth.accounts : AccountLevel;
     import dmangos.world.auras : makeAura;
-    import dmangos.world.creature : Creature;
+    import dmangos.world.creatures.creature : Creature;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.spells : SpellInfo;
@@ -8006,7 +8006,7 @@ unittest
 {
     import std.algorithm.searching : canFind;
     import dmangos.auth.accounts : AccountLevel;
-    import dmangos.world.creature : Creature;
+    import dmangos.world.creatures.creature : Creature;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.opcodes : Opcode;

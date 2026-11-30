@@ -16,22 +16,22 @@ import dmangos.log;
 import dmangos.mysql : Column, MySqlConnection, Row;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.data.clientdata : ClientData, maskOf, maxSkillStep, playableClassMask, playableRaceMask;
-import dmangos.world.eventai : EventAiData;
-import dmangos.world.pet : PetData;
-import dmangos.world.dbscripts : DbScriptData;
+import dmangos.world.creatures.eventai : EventAiData;
+import dmangos.world.creatures.pet : PetData;
+import dmangos.world.creatures.dbscripts : DbScriptData;
 import dmangos.world.data.worldstateexpression : WorldStateExpressions;
 import dmangos.world.reputation : Spillover;
-import dmangos.world.creature : CreatureAddon, CreatureClassStats, CreatureSpawn, CreatureTemplate, classStatsKey,
+import dmangos.world.creatures.creature : CreatureAddon, CreatureClassStats, CreatureSpawn, CreatureTemplate, classStatsKey,
     creatureTemplateQuery, parseAddonAuras;
 import dmangos.world.objects.gameobject : GameObjectSpawn, GameObjectTemplate, GameObjectType;
 import dmangos.world.instances.bgqueue : BattlegroundTemplate, BattlegroundType;
 import dmangos.world.enchantments : EnchantmentEffect, EnchantmentType, RandomEnchantment;
 import dmangos.world.events.gameevents : GameEvent, ScheduleType;
-import dmangos.world.creaturelinking : CreatureLinks, Formation;
+import dmangos.world.creatures.creaturelinking : CreatureLinks, Formation;
 import dmangos.world.grid : cellKeyAt;
-import dmangos.world.motion : MotionType, WaypointNode, WaypointStore;
+import dmangos.world.creatures.motion : MotionType, WaypointNode, WaypointStore;
 import dmangos.world.loot : lootColumns, lootRow, LootStore, LootStores;
-import dmangos.world.npcdata : BroadcastText, NpcData;
+import dmangos.world.creatures.npcdata : BroadcastText, NpcData;
 import dmangos.script.api : Location, Waypoint;
 import dmangos.world.objects : HighGuid, makeGuid, temporaryCounterStart;
 import dmangos.world.quests : QuestData, QuestPhaseState, QuestSpawnPhase;
@@ -1187,7 +1187,7 @@ final class WorldData
         foreach (row; world.query!"SELECT guid FROM creature"())
             spawnGuids[row.get!uint(0)] = true;
         import dmangos.mysql : DatabaseException;
-        import dmangos.world.motion : WaypointGait;
+        import dmangos.world.creatures.motion : WaypointGait;
 
         enum columns = "SELECT m.Id, m.Point, m.PositionX, m.PositionY, m.PositionZ, m.Orientation, m.WaitTime, m.ScriptId";
         auto rows = typeof(world.query!(columns ~ " FROM creature_movement m")()).init;
@@ -1313,7 +1313,7 @@ final class WorldData
     private void loadGmSpawnLinks(MySqlConnection world)
     {
         import dmangos.mysql : DatabaseException;
-        import dmangos.world.creaturelinking : CreatureLink;
+        import dmangos.world.creatures.creaturelinking : CreatureLink;
 
         try
             foreach (row; world.query!("SELECT follower, leader, flags, has_offset, distance, angle "

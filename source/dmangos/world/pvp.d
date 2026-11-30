@@ -183,7 +183,7 @@ final class PvP
     {
         const on = isPvP;
         const playerFlags = me.player.values.get!PLAYER_FLAGS;
-        void carry(imported!"dmangos.world.creature".Creature creature)
+        void carry(imported!"dmangos.world.creatures.creature".Creature creature)
         {
             const flags = creature.values.get!UNIT_FIELD_FLAGS;
             if (((flags & UnitFlags.pvp) != 0) != on)

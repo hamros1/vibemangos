@@ -10,7 +10,7 @@ version (unittest):
 import core.time : MonoTime, msecs, seconds;
 import std.algorithm.searching : canFind;
 import dmangos.bytes : ByteReader, ByteWriter;
-import dmangos.world.creature : Creature;
+import dmangos.world.creatures.creature : Creature;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.objects : HighGuid, makeGuid;
 import dmangos.world.opcodes;

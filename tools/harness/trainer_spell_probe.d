@@ -7,7 +7,7 @@ import core.time : msecs;
 import std.stdio : stderr;
 import dmangos.bytes : ByteWriter;
 import dmangos.world.combat : MeleeHitOutcome;
-import dmangos.world.creature : Creature;
+import dmangos.world.creatures.creature : Creature;
 import dmangos.world.diminishing : drCategory, DrCategory;
 import dmangos.world.opcodes : Opcode;
 import dmangos.world.packets : ClientGroupName, ClientGuid, ClientNpcGuid, ClientTrainerBuySpell, ServerTrainerList;
@@ -44,7 +44,7 @@ unittest
         auto player = who.session.inWorld.player;
         player.values.set!PLAYER_FIELD_COINAGE(1000u);
         assert(!player.knowsSpell(learned));
-        import dmangos.world.npchandlers : packet;
+        import dmangos.world.creatures.npchandlers : packet;
         import std.algorithm.searching : canFind;
         who.write(Opcode.CMSG_TRAINER_LIST, ClientNpcGuid(npc));
         auto list = packet!ServerTrainerList(who.read());

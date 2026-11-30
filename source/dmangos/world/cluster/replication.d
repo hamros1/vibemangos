@@ -12,9 +12,9 @@ module dmangos.world.cluster.replication;
 
 import dmangos.bytes : ByteReader, ByteWriter;
 import dmangos.world.data.clientdata : ClientData;
-import dmangos.world.creature : Creature;
+import dmangos.world.creatures.creature : Creature;
 import dmangos.world.map : MapObject, Moving, PerViewer;
-import dmangos.world.motion : MotionWorld;
+import dmangos.world.creatures.motion : MotionWorld;
 import dmangos.world.objects.elevators : ElevatorMotion, ElevatorPath;
 import dmangos.world.objects.movement : MovementFlags, MovementInfo, MoveType, Position;
 import dmangos.world.objects;
@@ -275,7 +275,7 @@ final class Replica : Replicable, Moving, PerViewer
     package(dmangos.world) @property ulong meleeController() const
     {
         import dmangos.world.defines : UnitFlags;
-        import dmangos.world.guardians : guardianMiscFlags;
+        import dmangos.world.creatures.guardians : guardianMiscFlags;
         import dmangos.world.objects : HighGuid, highGuidOf;
         import dmangos.world.objects.updatefields;
 

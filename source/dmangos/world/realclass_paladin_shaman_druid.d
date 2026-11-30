@@ -15,7 +15,7 @@ import std.format : format;
 import dmangos.bytes : ByteReader;
 import dmangos.world.auras : Aura, AuraType, makeAura;
 import dmangos.world.combat : AttackType, MeleeDamage, MeleeHitOutcome;
-import dmangos.world.creature : Creature;
+import dmangos.world.creatures.creature : Creature;
 import dmangos.world.defines : PlayerClass, Power;
 import dmangos.world.opcodes : Opcode;
 import dmangos.world.realspelltests : haveRealData, RealWorld;
@@ -96,7 +96,7 @@ private Aura giveAura(ref RealWorld w, ref TestClient who, uint id, int[3] amoun
 /// A hostile creature of `entry` (448: Hogger) `distance` yards east of `who`, who faces it; its guid.
 private ulong foe(ref RealWorld w, ref TestClient who, uint entry = 448, float distance = 2)
 {
-    import dmangos.world.creature : TempSpawnType;
+    import dmangos.world.creatures.creature : TempSpawnType;
     import dmangos.world.player : Player;
 
     auto me = cast(Player) who.session.character;
@@ -109,7 +109,7 @@ private ulong foe(ref RealWorld w, ref TestClient who, uint entry = 448, float d
     creature.values.set!UNIT_FIELD_MAXHEALTH(1_000_000u);
     creature.values.set!UNIT_FIELD_HEALTH(1_000_000u);
     {
-        import dmangos.world.creatureai : ReactState;
+        import dmangos.world.creatures.creatureai : ReactState;
 
         creature.ai.react = ReactState.passive;
         creature.ai.scriptMelee(false);
@@ -1393,7 +1393,7 @@ unittest
         guestOfStormwind(friend);
         const hogger = foe(w, friend, 448, 20);
         auto creature = creatureOf(w, hogger);
-        creature.ai.react = imported!"dmangos.world.creatureai".ReactState.defensive; // it fights the friend
+        creature.ai.react = imported!"dmangos.world.creatures.creatureai".ReactState.defensive; // it fights the friend
         bool isNew; // rooted there, out of reach
         creature.auras.apply(makeAura(spellOf(w, 9853), 0, 60, 60_000, false, [0, 0, 0]), creature.values, isNew);
         // Hogger fights the friend.
@@ -1954,7 +1954,7 @@ unittest
 /// Searing Totem helps the shaman's group, leaving idle creatures and other players' fights alone.
 unittest
 {
-    import dmangos.world.creatureai : ReactState;
+    import dmangos.world.creatures.creatureai : ReactState;
 
     if (!haveRealData())
         return;
@@ -2611,7 +2611,7 @@ unittest
             learnPassive(w, who, talent);
         const hogger = foe(w, friend, 448, 20);
         auto creature = creatureOf(w, hogger);
-        creature.ai.react = imported!"dmangos.world.creatureai".ReactState.defensive;
+        creature.ai.react = imported!"dmangos.world.creatures.creatureai".ReactState.defensive;
         bool isNew;
         creature.auras.apply(makeAura(spellOf(w, 9853), 0, 60, 60_000, false, [0, 0, 0]), creature.values, isNew);
         dealDamage(friend.session.inWorld.unit, w.context.map(0).unit(hogger), 1, Blow.spell(0));

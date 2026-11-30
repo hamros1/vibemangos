@@ -1005,7 +1005,7 @@ final class WorldPvpFollower
     /// simulated) its event run.
     private void towerTaken(Tower tower, PvpTeam team, bool all)
     {
-        import dmangos.world.dbscripts : DbScriptType;
+        import dmangos.world.creatures.dbscripts : DbScriptType;
 
         foreach (session; players)
             if (session.worldPvpTower == tower && session.worldPvpCounted && session.worldPvpTeam == team)
@@ -1020,7 +1020,7 @@ final class WorldPvpFollower
     /// `team` lost `tower`: what its capture brought goes (where it is simulated).
     private void towerLost(Tower tower, PvpTeam team)
     {
-        import dmangos.world.creature : Creature;
+        import dmangos.world.creatures.creature : Creature;
         import dmangos.world.objects.movement : Position;
 
         auto map = context.existingMap(towersMap);
@@ -1046,7 +1046,7 @@ final class WorldPvpFollower
     /// `broadcast_text` row `text` in the Eastern Plaguelands' defense channel, to this node's players in the zone.
     private void defenseNotice(uint text)
     {
-        import dmangos.world.npcdata : BroadcastText;
+        import dmangos.world.creatures.npcdata : BroadcastText;
 
         const said = env.worldData.npcs.broadcastTexts.get(text, BroadcastText.init);
         if (said.maleText.length == 0 && said.femaleText.length == 0)

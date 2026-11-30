@@ -1,6 +1,6 @@
 /**
  * A creature's spells and script: the creature as a caster, and the script's side of its AI, mixed
- * into `dmangos.world.creatureai.CreatureAI`.
+ * into `dmangos.world.creatures.creatureai.CreatureAI`.
  *
  * A spell is cast at itself or at a player: refused while it casts another (unless the flags say
  * otherwise), out of range or mana, or on one that has its aura already when asked. A cast with a
@@ -10,10 +10,10 @@
  * level difference), weapon damage (a melee roll with the effect's bonus), an aura (a debuff on a
  * player, a buff on itself), a heal of itself, a triggered spell.
  *
- * The script (`dmangos.world.eventai`) calls back here for what its actions do: texts (said,
+ * The script (`dmangos.world.creatures.eventai`) calls back here for what its actions do: texts (said,
  * yelled, emoted, whispered), emotes, fleeing, calls for help, combat movement, ranged mode.
  */
-module dmangos.world.creaturecasting;
+module dmangos.world.creatures.creaturecasting;
 
 import dmangos.world.spellids;
 import dmangos.world.combat : MeleeDamage, MeleeHitOutcome, VictimState;
@@ -21,7 +21,7 @@ import dmangos.world.spellcast : isNextMeleeSwingSpell, SpellMissInfo;
 import dmangos.world.spells : SpellInfo;
 
 /// Arcane Missiles channels used by creature AI and creatures casting the player ranks.
-package bool isArcaneMissilesChannel(const ref SpellInfo spell)
+package(dmangos.world) bool isArcaneMissilesChannel(const ref SpellInfo spell)
 {
     import std.algorithm.comparison : among;
 
@@ -31,7 +31,7 @@ package bool isArcaneMissilesChannel(const ref SpellInfo spell)
 }
 
 /// A next-swing spell with one weapon effect, aimed at one enemy or a chain of enemies.
-package int nextWeaponSwingEffect(const ref SpellInfo spell)
+package(dmangos.world) int nextWeaponSwingEffect(const ref SpellInfo spell)
 {
     import std.algorithm.comparison : among;
 
@@ -52,7 +52,7 @@ package int nextWeaponSwingEffect(const ref SpellInfo spell)
     return weapon;
 }
 
-package SpellMissInfo weaponSpellMiss(const ref MeleeDamage hit)
+package(dmangos.world) SpellMissInfo weaponSpellMiss(const ref MeleeDamage hit)
 {
     if (hit.targetState == VictimState.isImmune)
         return SpellMissInfo.immune;
@@ -67,7 +67,7 @@ package SpellMissInfo weaponSpellMiss(const ref MeleeDamage hit)
 }
 
 /// A creature's rolled weapon damage, plus the effect's bonus or as a percentage of the roll.
-package uint creatureWeaponSpellDamage(SpellEffect effect, uint damage, int value, uint level, uint armor)
+package(dmangos.world) uint creatureWeaponSpellDamage(SpellEffect effect, uint damage, int value, uint level, uint armor)
 {
     import dmangos.world.combat : armorReducedDamage;
 
@@ -79,7 +79,7 @@ package uint creatureWeaponSpellDamage(SpellEffect effect, uint damage, int valu
 /// See the module documentation.
 mixin template CreatureCasting()
 {
-    import dmangos.world.creaturelore : CreatureLore;
+    import dmangos.world.creatures.creaturelore : CreatureLore;
     import dmangos.world.map : Map;
     import dmangos.world.spellids;
     import std.math : PI, sqrt;
@@ -87,10 +87,10 @@ mixin template CreatureCasting()
     import dmangos.bytes : ByteWriter;
     import dmangos.world.auras : makeAura;
     import dmangos.world.combat : AttackType, calculateMeleeDamage, hasInArc, MeleeDamage, MeleeHitOutcome;
-    import dmangos.world.creaturecasting : creatureWeaponSpellDamage, isArcaneMissilesChannel, nextWeaponSwingEffect,
+    import dmangos.world.creatures.creaturecasting : creatureWeaponSpellDamage, isArcaneMissilesChannel, nextWeaponSwingEffect,
         weaponSpellMiss;
-    import dmangos.world.eventai;
-    import dmangos.world.motion : launch, stopMoving;
+    import dmangos.world.creatures.eventai;
+    import dmangos.world.creatures.motion : launch, stopMoving;
     import dmangos.world.opcodes : ChatType, Language, Opcode;
     import dmangos.protocol.chat : monsterChatPacket;
     import dmangos.world.relations : canAttack;
@@ -99,7 +99,7 @@ mixin template CreatureCasting()
     import dmangos.world.spells : SpellInfo;
     import dmangos.world.unit : combatRelations;
     import dmangos.world.objects.updatefields;
-    import dmangos.world.npcdata : BroadcastText;
+    import dmangos.world.creatures.npcdata : BroadcastText;
     import dmangos.script.api : AuraRemoved, EntityRef, KilledUnit, SpellHit;
     import dmangos.world.context : WorldContext;
 
@@ -141,21 +141,21 @@ mixin template CreatureCasting()
         this.script = new EventAI(events, data);
     }
 
-    package void saveEventAi(ref ByteWriter writer) const
+    package(dmangos.world) void saveEventAi(ref ByteWriter writer) const
     {
         const state = script is null ? null : script.saveState();
         writer.put(cast(uint) state.length);
         writer.putBytes(state);
     }
 
-    package void loadEventAi(ref imported!"dmangos.bytes".ByteReader reader)
+    package(dmangos.world) void loadEventAi(ref imported!"dmangos.bytes".ByteReader reader)
     {
         const state = reader.readBytes(reader.read!uint);
         if (script !is null && state.length)
             script.restoreState(state);
     }
 
-    package void saveGroundHandoff(ref ByteWriter writer) const
+    package(dmangos.world) void saveGroundHandoff(ref ByteWriter writer) const
     {
         import dmangos.world.spellareas : writeGroundAreas;
 
@@ -166,7 +166,7 @@ mixin template CreatureCasting()
         writer.putBytes(ground.data);
     }
 
-    package void detachGroundHandoff()
+    package(dmangos.world) void detachGroundHandoff()
     {
         import dmangos.world.spellareas : detachGroundAreas;
 
@@ -174,12 +174,12 @@ mixin template CreatureCasting()
             detachGroundAreas(map_, persistentAreas_);
     }
 
-    package void loadGroundHandoff(ref imported!"dmangos.bytes".ByteReader reader)
+    package(dmangos.world) void loadGroundHandoff(ref imported!"dmangos.bytes".ByteReader reader)
     {
         groundHandoff_ = reader.readBytes(reader.read!uint);
     }
 
-    package void saveCastHandoff(ref ByteWriter writer) const
+    package(dmangos.world) void saveCastHandoff(ref ByteWriter writer) const
     {
         foreach (lock; schoolLockMs)
             writer.put(lock);
@@ -193,7 +193,7 @@ mixin template CreatureCasting()
         }
     }
 
-    package void loadCastHandoff(ref imported!"dmangos.bytes".ByteReader reader)
+    package(dmangos.world) void loadCastHandoff(ref imported!"dmangos.bytes".ByteReader reader)
     {
         foreach (ref lock; schoolLockMs)
             lock = reader.read!int;
@@ -217,7 +217,7 @@ mixin template CreatureCasting()
         script.spellHit(this, caster, spell, schoolMask);
     }
 
-    package void healedBy(uint spell, Map world)
+    package(dmangos.world) void healedBy(uint spell, Map world)
     {
         import dmangos.script.api : CreatureHealed;
 
@@ -276,7 +276,7 @@ mixin template CreatureCasting()
     }
 
     /// Whether its cast, or its channel, is at `who` (its unit target).
-    package bool castingAt(ulong who) const
+    package(dmangos.world) bool castingAt(ulong who) const
     {
         return (casting_ !is null && castTarget == who)
             || (channelSpell !is null && me.values.get!UNIT_FIELD_CHANNEL_OBJECT == who);
@@ -289,12 +289,12 @@ mixin template CreatureCasting()
     private int missingChannelTarget;
     private int missilePulsesRemaining;
 
-    package @property bool hasCreatureChannel() const
+    package(dmangos.world) @property bool hasCreatureChannel() const
     {
         return channelSpell !is null;
     }
 
-    package void saveCreatureChannel(ref ByteWriter writer) const
+    package(dmangos.world) void saveCreatureChannel(ref ByteWriter writer) const
     {
         import dmangos.world.context : WorldContext;
 
@@ -306,7 +306,7 @@ mixin template CreatureCasting()
 
     private int visualRenewalMs;
 
-    package void loadCreatureChannel(ref imported!"dmangos.bytes".ByteReader reader, int transit)
+    package(dmangos.world) void loadCreatureChannel(ref imported!"dmangos.bytes".ByteReader reader, int transit)
     {
         import std.algorithm.comparison : max;
 
@@ -321,7 +321,7 @@ mixin template CreatureCasting()
     }
 
     /// Restore spells that need this caster installed on its new map.
-    package void resumeSpellHandoff(imported!"dmangos.world.map".Map map_)
+    package(dmangos.world) void resumeSpellHandoff(imported!"dmangos.world.map".Map map_)
     {
         import dmangos.bytes : ByteReader;
         import dmangos.world.spellareas : readGroundAreas;
@@ -384,7 +384,7 @@ mixin template CreatureCasting()
         return true;
     }
 
-    package void finishCreatureChannel(bool cancelled)
+    package(dmangos.world) void finishCreatureChannel(bool cancelled)
     {
         import dmangos.cluster.protocol : AreaDamage;
         import dmangos.world.context : WorldContext;
@@ -439,7 +439,7 @@ mixin template CreatureCasting()
                     context.remoteSpells.completeNamedChannel(map, map.unitOf(me), guid, spell, channelToken);
     }
 
-    package void namedCreatureChannelRejected(ulong sequence)
+    package(dmangos.world) void namedCreatureChannelRejected(ulong sequence)
     {
         if (sequence && sequence == namedChannelSequence)
             finishCreatureChannel(true);
@@ -531,7 +531,7 @@ mixin template CreatureCasting()
     }
 
     /// A tick of the caster's Arcane Missiles aura uses the original channel target.
-    package void arcaneMissilesTick(const(SpellInfo)* spell, size_t effect)
+    package(dmangos.world) void arcaneMissilesTick(const(SpellInfo)* spell, size_t effect)
     {
         if (spell != channelSpell || namedChannelSequence || effect != 0 || missilePulsesRemaining <= 0)
             return;
@@ -584,7 +584,7 @@ mixin template CreatureCasting()
      * channelling visual would hold it busy for good), as CMaNGOS's `LoadCreatureAddon` adds them. One it has already
      * (brought by a handoff) is left.
      */
-    package void castAddonAuras(Map world, const(uint)[] ids)
+    package(dmangos.world) void castAddonAuras(Map world, const(uint)[] ids)
     {
         import dmangos.world.spellauras : applyAura;
         import dmangos.world.spellids : SpellEffect;
@@ -824,7 +824,7 @@ mixin template CreatureCasting()
     }
 
     /// Crowd control began (`silenceOnly`: a silence): the cast under way stops if it is one that stops.
-    package void crowdControlBegan(bool silenceOnly)
+    package(dmangos.world) void crowdControlBegan(bool silenceOnly)
     {
         auto current = casting_ is null ? channelSpell : casting_;
         if (current !is null && (!silenceOnly || current.casting.preventionType == preventionSilence))
@@ -864,7 +864,7 @@ mixin template CreatureCasting()
      * The player whose talents change its spells (CMaNGOS's `GetSpellModOwner`): a pet's owner, here and in the world;
      * null for any other creature (a totem's are its owner's too, by `effectMod`).
      */
-    package imported!"dmangos.world.character".Character petModOwner()
+    package(dmangos.world) imported!"dmangos.world.character".Character petModOwner()
     {
         if (!me.petOwner || world_ is null)
             return null;
@@ -887,7 +887,7 @@ mixin template CreatureCasting()
     /// The spell's mana cost for it.
     private int manaCost(const(SpellInfo)* spell)
     {
-        import dmangos.world.creatureevents : levelScaledCost, spellAttrScalesWithCreatureLevel;
+        import dmangos.world.creatures.creatureevents : levelScaledCost, spellAttrScalesWithCreatureLevel;
 
         const cost = powerCost(*spell, me.values.get!UNIT_FIELD_LEVEL, me.values.get!UNIT_FIELD_MAXPOWER1,
             me.values.get!UNIT_FIELD_MAXHEALTH, me.values.get!UNIT_FIELD_MAXPOWER1);
@@ -1582,7 +1582,7 @@ mixin template CreatureCasting()
     }
     /// It as a spell's caster (`dmangos.world.caster`): its map is the world's only `Map`, its lore the
     /// `WorldContext`.
-    package imported!"dmangos.world.caster".Caster spellCaster(Map world = null)
+    package(dmangos.world) imported!"dmangos.world.caster".Caster spellCaster(Map world = null)
     {
         import dmangos.world.caster : Caster;
         import dmangos.world.context : WorldContext;
@@ -1597,7 +1597,7 @@ mixin template CreatureCasting()
      * `SPELL_ATTR_SCALES_WITH_CREATURE_LEVEL`); a pet's or a totem's with its owner's talents (Improved Voidwalker on
      * Torment; their damage's, Improved Imp's and Call of Flame's, are `Caster.spellMod`'s in `spellDamage`).
      */
-    package int effectAmount(const(SpellInfo)* spell, size_t i)
+    package(dmangos.world) int effectAmount(const(SpellInfo)* spell, size_t i)
     {
         int value = levelScaled(spell, i, effectValue(*spell, i, me.values.get!UNIT_FIELD_LEVEL, uniform01(world_.random)));
         if (auto owner = petModOwner())
@@ -1610,7 +1610,7 @@ mixin template CreatureCasting()
     }
 
     /// `SPELL_EFFECT_PERSISTENT_AREA_AURA` by it (`dmangos.world.spellareas.makePersistentArea`): a spot it keeps.
-    package void makePersistentArea(const(SpellInfo)* spell, size_t i, const ref SpellTargets targets, int value)
+    package(dmangos.world) void makePersistentArea(const(SpellInfo)* spell, size_t i, const ref SpellTargets targets, int value)
     {
         static import dmangos.world.spellareas;
 
@@ -1623,7 +1623,7 @@ mixin template CreatureCasting()
      * `SPELL_EFFECT_CHARGE` by it: it rushes to `victim` at the spell's speed (27 yards a second if it has none),
      * stopping at its reach and facing it, and fights it (CMaNGOS's `EffectCharge`).
      */
-    package void chargeAt(const(SpellInfo)* spell, UnitRef victim)
+    package(dmangos.world) void chargeAt(const(SpellInfo)* spell, UnitRef victim)
     {
         import dmangos.vmap.math : Vector3;
         import dmangos.world.effecthandlers : baseChargeSpeed;
@@ -1641,7 +1641,7 @@ mixin template CreatureCasting()
     }
 
     /// `SPELL_EFFECT_SUMMON_TOTEM` by it (`dmangos.world.spellsummons.summonTotem`): a totem it keeps while it lasts.
-    package void summonTotem(const(SpellInfo)* spell, size_t i, int value)
+    package(dmangos.world) void summonTotem(const(SpellInfo)* spell, size_t i, int value)
     {
         static import dmangos.world.spellsummons;
 
@@ -1678,13 +1678,13 @@ mixin template CreatureCasting()
     }
 
     /// Its spell killed `guid` outright (an instant kill): its script hears of it.
-    package void killedBySpell(ulong guid)
+    package(dmangos.world) void killedBySpell(ulong guid)
     {
         raiseScript(KilledUnit(EntityRef(guid)));
     }
 
     /// A weapon spell's damage to `guid`, its melee roll `d` made at the hit roll: the effect's bonus (or percentage).
-    package void weaponSpellDamage(const(SpellInfo)* spell, size_t i, ulong guid, MeleeDamage d, int value)
+    package(dmangos.world) void weaponSpellDamage(const(SpellInfo)* spell, size_t i, ulong guid, MeleeDamage d, int value)
     {
         auto target = world_.unit(guid);
         const damage = creatureWeaponSpellDamage(spell.effect[i], d.damage, value, me.values.get!UNIT_FIELD_LEVEL,
@@ -1702,7 +1702,7 @@ mixin template CreatureCasting()
             damage != 0));
     }
 
-    package void remoteWeaponSpellFinished(const(SpellInfo)* spell, UnitRef target, MeleeHitOutcome outcome,
+    package(dmangos.world) void remoteWeaponSpellFinished(const(SpellInfo)* spell, UnitRef target, MeleeHitOutcome outcome,
         uint damage, bool killed)
     {
         remoteSpellDamageDealt(spell, target, false, damage, killed);
@@ -1713,7 +1713,7 @@ mixin template CreatureCasting()
 
 
     /// A school's damage to `guid` (`dmangos.world.spelldamage.spellDamage`); -1: a weapon's, its roll made already.
-    package void spellDamageTo(const(SpellInfo)* spell, ulong guid, uint damage, int school)
+    package(dmangos.world) void spellDamageTo(const(SpellInfo)* spell, ulong guid, uint damage, int school)
     {
         import dmangos.world.spelldamage : spellDamage, SpellDamage;
 
@@ -1726,9 +1726,9 @@ mixin template CreatureCasting()
         spellDamage(caster, spell, other, damage, school < 0 ? 0 : school, how);
     }
 
-    /// Its spell hurt `victim` (`Caster.damageDealt`): a pet's procs (`dmangos.world.creatureprocs`), and its script
+    /// Its spell hurt `victim` (`Caster.damageDealt`): a pet's procs (`dmangos.world.creatures.creatureprocs`), and its script
     /// hears of a kill.
-    package void spellDamageDealt(const(SpellInfo)* spell, UnitRef victim, bool crit, uint damage)
+    package(dmangos.world) void spellDamageDealt(const(SpellInfo)* spell, UnitRef victim, bool crit, uint damage)
     {
         import dmangos.world.procs : ProcEx, ProcHit, spellProcFlags;
 
@@ -1740,7 +1740,7 @@ mixin template CreatureCasting()
         spellKilled(victim.combatGuid);
     }
 
-    package void remoteSpellDamageDealt(const(SpellInfo)* spell, UnitRef victim, bool crit, uint damage, bool killed)
+    package(dmangos.world) void remoteSpellDamageDealt(const(SpellInfo)* spell, UnitRef victim, bool crit, uint damage, bool killed)
     {
         if (inCombat_ && damage)
             triggerCombatTimer();
@@ -1750,7 +1750,7 @@ mixin template CreatureCasting()
             spellDamageDealt(spell, victim, crit, damage);
     }
 
-    package void remoteNamedSpellHit(ulong victim, const(SpellInfo)* spell)
+    package(dmangos.world) void remoteNamedSpellHit(ulong victim, const(SpellInfo)* spell)
     {
         if (script !is null && me.alive)
             script.spellHitTarget(this, victim, spell.id, 1u << spell.casting.school);
@@ -1764,7 +1764,7 @@ mixin template CreatureCasting()
     }
 
     /// `SPELL_EFFECT_APPLY_AURA` by it at `guid` (`dmangos.world.spellauras.applyAura`).
-    package void auraOn(const(SpellInfo)* spell, size_t i, ulong guid, ubyte effects = 0, bool detached = false)
+    package(dmangos.world) void auraOn(const(SpellInfo)* spell, size_t i, ulong guid, ubyte effects = 0, bool detached = false)
     {
         import dmangos.world.spellauras : applyAura;
 
@@ -1780,14 +1780,14 @@ mixin template CreatureCasting()
      * `TARGET_LOCATION_CASTER_TARGET_POSITION`). One no unit may touch (`UNIT_FLAG_NOT_SELECTABLE`: the fissure, which
      * erupts on an out-of-combat timer) does not fight.
      */
-    package void summonBySpell(const(SpellInfo)* spell, size_t i, int value,
+    package(dmangos.world) void summonBySpell(const(SpellInfo)* spell, size_t i, int value,
         const imported!"dmangos.world.spellcast".SpellTargets targets = imported!"dmangos.world.spellcast".SpellTargets.init)
     {
         import dmangos.world.spellcast : TargetFlags;
         import dmangos.world.spellids : ImplicitTarget;
 
         import std.math : cos, sin, PI;
-        import dmangos.world.creature : TempSpawnType;
+        import dmangos.world.creatures.creature : TempSpawnType;
         import dmangos.world.spellcast : duration;
 
         const entry = cast(uint) spell.miscValue[i];
@@ -1855,7 +1855,7 @@ mixin template CreatureCasting()
     private bool sendingBack;
 
     /// It sends a player's `spell` back at its caster (a reflect: Ward of the Eye, Spell Reflection), as its own cast.
-    package void reflectBack(Map map, const(SpellInfo)* spell, ulong caster)
+    package(dmangos.world) void reflectBack(Map map, const(SpellInfo)* spell, ulong caster)
     {
         sendingBack = true;
         scope (exit)
@@ -1967,7 +1967,7 @@ mixin template CreatureCasting()
      * confused movement generators do: feared, away from whoever feared it, about 10 yards at a time; disoriented,
      * a few yards any way. It neither fights nor casts meanwhile. As it ends, it stops where it is.
      */
-    package void updateControlledWalk(bool feared)
+    package(dmangos.world) void updateControlledWalk(bool feared)
     {
         import std.math : cos, sin, PI;
 
@@ -1995,7 +1995,7 @@ mixin template CreatureCasting()
     }
 
     /// The fear or disorientation ended: it stops, and fights again.
-    package void controlledWalkEnded()
+    package(dmangos.world) void controlledWalkEnded()
     {
         if (!controlledWalking)
             return;
@@ -2337,7 +2337,7 @@ mixin template CreatureCasting()
     {
         import std.math : atan2;
         import dmangos.vmap.math : Vector3;
-        import dmangos.world.motion : launch;
+        import dmangos.world.creatures.motion : launch;
 
         float facing = me.spawn.orientation;
         if (!reset)
@@ -2354,7 +2354,7 @@ mixin template CreatureCasting()
     /// ditto
     void scriptImmobilized(bool on, bool combatOnly)
     {
-        import dmangos.world.motion : stopMoving;
+        import dmangos.world.creatures.motion : stopMoving;
 
         me.scriptRooted = on;
         rootedForFight = on && combatOnly;
@@ -2406,7 +2406,7 @@ mixin template CreatureCasting()
     /// out of combat at all (`timedOutOfCombat` with no time).
     bool scriptSummon(uint entry, ulong target, uint durationMs, uint spot)
     {
-        import dmangos.world.creature : TempSpawnType;
+        import dmangos.world.creatures.creature : TempSpawnType;
 
         if (lore is null)
             return false;
@@ -2686,10 +2686,10 @@ unittest
     import dmangos.world.auras : AuraType;
     import dmangos.world.data.clientdata : factionTemplateFormat, spellCastTimesFormat, spellDurationFormat,
         spellRangeFormat;
-    import dmangos.world.creature : Creature;
-    import dmangos.world.eventai;
+    import dmangos.world.creatures.creature : Creature;
+    import dmangos.world.creatures.eventai;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.npcdata : BroadcastText;
+    import dmangos.world.creatures.npcdata : BroadcastText;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.opcodes;
     import dmangos.world.packets : ClientGuid;
@@ -2858,7 +2858,7 @@ unittest
     import std.algorithm.searching : canFind, count;
     import dmangos.dbc : buildDbc;
     import dmangos.world.data.clientdata : factionTemplateFormat, spellCastTimesFormat, spellRangeFormat;
-    import dmangos.world.creature : Creature;
+    import dmangos.world.creatures.creature : Creature;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.opcodes;
@@ -2928,7 +2928,7 @@ unittest
     import dmangos.dbc : buildDbc;
     import dmangos.world.auras : AuraType;
     import dmangos.world.data.clientdata : factionTemplateFormat, spellDurationFormat;
-    import dmangos.world.creature : Creature;
+    import dmangos.world.creatures.creature : Creature;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.spellhandlers : testSpell;
@@ -2983,8 +2983,8 @@ unittest
     import std.algorithm.searching : count;
     import dmangos.dbc : buildDbc;
     import dmangos.world.data.clientdata : factionTemplateFormat, spellRangeFormat;
-    import dmangos.world.creature : Creature;
-    import dmangos.world.eventai : castTriggered;
+    import dmangos.world.creatures.creature : Creature;
+    import dmangos.world.creatures.eventai : castTriggered;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.opcodes;
@@ -3040,7 +3040,7 @@ unittest
     import std.algorithm.searching : canFind;
     import dmangos.dbc : buildDbc;
     import dmangos.world.data.clientdata : factionTemplateFormat, spellRangeFormat;
-    import dmangos.world.creature : Creature;
+    import dmangos.world.creatures.creature : Creature;
     import dmangos.world.map : MapObject;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
@@ -3119,7 +3119,7 @@ unittest
 unittest
 {
     import core.time : MonoTime, msecs, seconds;
-    import dmangos.world.creature : Creature;
+    import dmangos.world.creatures.creature : Creature;
     import dmangos.world.defines : UnitFlags;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.testclient;

@@ -27,7 +27,7 @@ mixin template QuestHandlers()
     import dmangos.bytes : ByteReader, ByteWriter;
     import dmangos.cluster.protocol : PartyQuest;
     import dmangos.log : info;
-    import dmangos.world.creature : Npc;
+    import dmangos.world.creatures.creature : Npc;
     import dmangos.world.defines : nullBag, nullSlot;
     import dmangos.world.inventory : InventoryResult, ItemPosCount;
     import dmangos.world.opcodes;
@@ -612,7 +612,7 @@ private:
         // The quest's start script, the giver the source and the player the target.
         if (quest.startScript)
         {
-            import dmangos.world.dbscripts : DbScriptType;
+            import dmangos.world.creatures.dbscripts : DbScriptType;
 
             scripting.startScript(DbScriptType.questStart, quest.startScript, map, giver.guid, player.guid);
         }
@@ -844,7 +844,7 @@ private:
         // The quest's complete script, the ender the source and the player the target.
         if (quest.completeScript)
         {
-            import dmangos.world.dbscripts : DbScriptType;
+            import dmangos.world.creatures.dbscripts : DbScriptType;
 
             scripting.startScript(DbScriptType.questEnd, quest.completeScript, map, request.guid, player.guid);
         }
@@ -1236,7 +1236,7 @@ private:
     package void rewardPlayerAndGroupAtCast(ulong guid, uint spell, ushort remoteOwner = 0)
     {
         import dmangos.world.character : Character;
-        import dmangos.world.creature : Creature;
+        import dmangos.world.creatures.creature : Creature;
         import dmangos.world.objects.gameobject : GameObject;
         import dmangos.world.objects.movement : Position;
         import dmangos.world.player : DeathState;
@@ -1561,7 +1561,7 @@ unittest
     import core.time : MonoTime;
     import std.algorithm.searching : canFind;
     import dmangos.bytes : ByteReader, ByteWriter;
-    import dmangos.world.creature : Creature;
+    import dmangos.world.creatures.creature : Creature;
     import dmangos.world.loothandlers : ClientLootSlot, killIt, lootableInnkeeper;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
@@ -1817,7 +1817,7 @@ unittest
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f));
     anduin.read();
     const trainer = makeGuid(HighGuid.unit, creatureTrainer, trainerSpawn);
-    import dmangos.world.creature : Creature;
+    import dmangos.world.creatures.creature : Creature;
     import dmangos.world.objects.updatefields : UNIT_NPC_FLAGS;
 
     (cast(Creature) context.map(0).findObject(trainer)).values.set!UNIT_NPC_FLAGS(2u); // a quest giver only: no gossip

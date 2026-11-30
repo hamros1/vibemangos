@@ -1086,11 +1086,11 @@ unittest
     import dmangos.bytes : ByteReader, ByteWriter;
     import dmangos.extractor.mmaps : buildGridTile;
     import dmangos.world.data.clientdata : FactionTemplateEntry;
-    import dmangos.world.creature : Creature, CreatureParts, CreatureSpawn, CreatureTemplate;
+    import dmangos.world.creatures.creature : Creature, CreatureParts, CreatureSpawn, CreatureTemplate;
     import dmangos.world.map : Map, MapSettings;
-    import dmangos.world.motion : FollowMovement, followSpline, launch, PointMovement, WaypointMovement, WaypointNode;
+    import dmangos.world.creatures.motion : FollowMovement, followSpline, launch, PointMovement, WaypointMovement, WaypointNode;
     import dmangos.world.objects.movement : MovementFlags, MoveType, Position;
-    import dmangos.world.pet : PetState;
+    import dmangos.world.creatures.pet : PetState;
     import dmangos.world.testdata : testClientData;
     import dmangos.world.unit : UnitRef;
 

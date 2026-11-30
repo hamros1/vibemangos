@@ -13,7 +13,7 @@ version (unittest):
 import core.time : minutes, msecs, seconds;
 import std.algorithm.searching : canFind;
 import std.format : format;
-import dmangos.world.creature : Creature;
+import dmangos.world.creatures.creature : Creature;
 import dmangos.world.objects.gameobject : GameObject;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.realscriptkit;
@@ -1326,7 +1326,7 @@ unittest
     ulong[] siege;
     foreach (entry; sandfury)
         foreach (c; d.all(entry))
-            if (c.summon.type != imported!"dmangos.world.creature".TempSpawnType.none)
+            if (c.summon.type != imported!"dmangos.world.creatures.creature".TempSpawnType.none)
                 siege ~= c.guid;
     assert(siege.length >= 20, format!"the Sandfury come: %s\n%s"(siege.length, d.story));
     d.run(2100.msecs);
@@ -1345,7 +1345,7 @@ unittest
         Creature last;
         foreach (entry; [7787u, 7788, 7789, 8876, 8877])
             foreach (c; d.all(entry))
-                if (last is null && c.summon.type != imported!"dmangos.world.creature".TempSpawnType.none
+                if (last is null && c.summon.type != imported!"dmangos.world.creatures.creature".TempSpawnType.none
                     && !c.ai.inCombat && distance(c.position, sergeant.position) > 25)
                     last = c;
                 else
@@ -2928,7 +2928,7 @@ unittest
         return;
     import dmangos.bytes : ByteWriter;
     import dmangos.world.loothandlers : ClientLootSlot;
-    import dmangos.world.motion : WaypointMovement;
+    import dmangos.world.creatures.motion : WaypointMovement;
     import dmangos.world.opcodes : Opcode;
     import dmangos.world.packets : ClientGuid;
     import dmangos.world.spellcast : SpellCastResult, TargetFlags;

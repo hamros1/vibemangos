@@ -189,7 +189,7 @@ unittest
     import std.algorithm.searching : canFind;
     import dmangos.world.instances.alterac;
     import dmangos.world.instances.bgqueue : BattlegroundType;
-    import dmangos.world.creature : Creature;
+    import dmangos.world.creatures.creature : Creature;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.spellids : AuraType;
 
@@ -362,7 +362,7 @@ unittest
                 ++count;
         assert(count == 1, "ten raiders call one faction lord");
         import core.time : minutes;
-        import dmangos.world.motion : MotionType;
+        import dmangos.world.creatures.motion : MotionType;
         auto lord = map.creatureAt(rules.processions[side].lord);
         rules.tick(copy, 10.minutes);
         assert(lord.generator.type == MotionType.point, "the faction lord did not begin its march");

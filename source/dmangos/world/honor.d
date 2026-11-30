@@ -379,7 +379,7 @@ mixin template HonorHandlers()
     import dmangos.world.pvp : spellHonorlessTarget;
     import dmangos.world.defines : UnitFlags;
     import dmangos.world.player : DeathState;
-    import dmangos.world.creature : Creature;
+    import dmangos.world.creatures.creature : Creature;
     import dmangos.world.gm.commands : nextWord, Rest;
     import dmangos.world.objects.updatefields;
 

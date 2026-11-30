@@ -11,7 +11,7 @@ import dmangos.log : info;
 import dmangos.script.api;
 import dmangos.script.registry : KindInfo, ScriptHandle, ScriptKind, ScriptRuntime;
 import std.meta : staticIndexOf;
-import dmangos.world.creature : Creature, TempSpawnType;
+import dmangos.world.creatures.creature : Creature, TempSpawnType;
 import dmangos.world.context : WorldContext;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.objects.gameobject : GameObject;
@@ -123,7 +123,7 @@ final class InstanceScript : InstanceHost
         scope bool delegate(uint) defeated)
     {
         import std.algorithm.searching : findSplit;
-        import dmangos.world.creature : CreatureSpawn;
+        import dmangos.world.creatures.creature : CreatureSpawn;
         import dmangos.world.objects.gameobject : GameObjectSpawn;
         import dmangos.world.objects : HighGuid, makeGuid;
         import dmangos.serialization : deserialize;

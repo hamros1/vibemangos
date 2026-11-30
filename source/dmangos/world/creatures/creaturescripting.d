@@ -2,9 +2,9 @@
  * A creature's script (docs/SCRIPTING.md): `CreatureAI` is its host (`CreatureHost`), raises its
  * events at the moments of the fight, ticks its schedules, and carries its state when the creature
  * moves to another node. Every action a script asks for goes through what the AI and its spells
- * already do, with their rules. Mixed into `dmangos.world.creatureai.CreatureAI`.
+ * already do, with their rules. Mixed into `dmangos.world.creatures.creatureai.CreatureAI`.
  */
-module dmangos.world.creaturescripting;
+module dmangos.world.creatures.creaturescripting;
 
 /// See the module documentation.
 mixin template CreatureScripting()
@@ -13,7 +13,7 @@ mixin template CreatureScripting()
     import dmangos.bytes : ByteReader, ByteWriter;
     import dmangos.script.api;
     import dmangos.script.registry : ScriptHandle, ScriptRuntime;
-    import dmangos.world.eventai : castTriggered;
+    import dmangos.world.creatures.eventai : castTriggered;
     import dmangos.script.api : MenuOption, MovementDone, QuestProgress, SpellHost, Waypoint;
     import dmangos.world.spells : SpellInfo;
 
@@ -147,7 +147,7 @@ mixin template CreatureScripting()
     }
 
     /// Raises `event` for its script (after `Spawned`, the first time).
-    package void raiseScript(E)(const E event)
+    package(dmangos.world) void raiseScript(E)(const E event)
     {
         if (!behaviour)
             return;
@@ -183,7 +183,7 @@ mixin template CreatureScripting()
         return behaviour && (cast() scripts_).busy(behaviour); // reads only
     }
 
-    package ulong questActorPlayer() const
+    package(dmangos.world) ulong questActorPlayer() const
     {
         return behaviour ? (cast() scripts_).questActorPlayer(behaviour) : 0;
     }
@@ -223,7 +223,7 @@ mixin template CreatureScripting()
         raiseScript(MovementDone(point));
     }
 
-    package void scriptPointArrived(uint point, ulong orderedBy)
+    package(dmangos.world) void scriptPointArrived(uint point, ulong orderedBy)
     {
         movementArrived(point);
         if (orderedBy)
@@ -364,7 +364,7 @@ mixin template CreatureScripting()
 
     EntityRef hostSummon(uint entry, Location at, uint despawnMs, EntityRef attack)
     {
-        import dmangos.world.creature : TempSpawnType;
+        import dmangos.world.creatures.creature : TempSpawnType;
 
         if (lore is null || world_ is null)
             return EntityRef.init;
@@ -397,7 +397,7 @@ mixin template CreatureScripting()
     private const(SpellInfo)* scriptSpell; // its spell whose script is running
 
     /// A dummy or script effect `i` of its spell hit `target`: the spell's script hears of it.
-    package void spellEffectScript(const(SpellInfo)* spell, size_t i, ulong target, int value)
+    package(dmangos.world) void spellEffectScript(const(SpellInfo)* spell, size_t i, ulong target, int value)
     {
         import dmangos.script.api : EffectHit, SpellContext;
 
@@ -415,7 +415,7 @@ mixin template CreatureScripting()
 
     /// A direct damage effect `i` of its `spell` is about to strike `target` for `value`: what its script makes of
     /// the amount (`EffectDamage`), or `value` as it is.
-    package int effectDamageScript(const(SpellInfo)* spell, size_t i, ulong target, int value)
+    package(dmangos.world) int effectDamageScript(const(SpellInfo)* spell, size_t i, ulong target, int value)
     {
         import dmangos.script.api : EffectDamage, SpellContext;
 
@@ -433,7 +433,7 @@ mixin template CreatureScripting()
 
     /// Spell scripts of items, quests and the world: `event` (an aura's) reaches `spell`'s script, if it has one,
     /// with this creature its host, acting on `world`.
-    package void spellScriptEvent(E)(const(SpellInfo)* spell, const auto ref E event, Map world)
+    package(dmangos.world) void spellScriptEvent(E)(const(SpellInfo)* spell, const auto ref E event, Map world)
     {
         import dmangos.script.api : SpellContext;
 
@@ -452,7 +452,7 @@ mixin template CreatureScripting()
     }
 
     /// The targets of effect `i` of its spell its script keeps (`TargetChecked`): all if the spell has none.
-    package ulong[] scriptPicked(const(SpellInfo)* spell, size_t i, ulong[] targets)
+    package(dmangos.world) ulong[] scriptPicked(const(SpellInfo)* spell, size_t i, ulong[] targets)
     {
         import dmangos.script.api : SpellContext, TargetChecked;
 
@@ -713,7 +713,7 @@ mixin template CreatureScripting()
     private void moveOrdered(Location at, uint point, bool run, ulong orderedBy)
     {
         import dmangos.vmap.math : Vector3;
-        import dmangos.world.motion : PointMovement;
+        import dmangos.world.creatures.motion : PointMovement;
 
         auto move = new PointMovement(Vector3(at.x, at.y, at.z), at.orientation, !run, null);
         move.notifyScript = true;
@@ -734,7 +734,7 @@ mixin template CreatureScripting()
 
     bool hostMoving()
     {
-        import dmangos.world.motion : PointMovement;
+        import dmangos.world.creatures.motion : PointMovement;
 
         return !me.spline.finalized || cast(PointMovement) me.generator !is null
             || cast(PointMovement) outOfCombat !is null;
@@ -828,7 +828,7 @@ mixin template CreatureScripting()
     // -----------------------------------------------------------------------
 
     /// A creature it summoned died: its script hears of it.
-    package void summonedDied(Map world, EntityRef summoned, EntityRef killer)
+    package(dmangos.world) void summonedDied(Map world, EntityRef summoned, EntityRef killer)
     {
         if (world !is null)
             world_ = world;
@@ -841,7 +841,7 @@ mixin template CreatureScripting()
     }
 
     /// A creature it summoned went away alive, its time up: its script hears of it.
-    package void summonedGone(Map world, ulong summoned)
+    package(dmangos.world) void summonedGone(Map world, ulong summoned)
     {
         if (world !is null)
             world_ = world;
@@ -862,14 +862,14 @@ mixin template CreatureScripting()
     }
 
     /// A stealthed unit is near enough to alert it, not to be seen: its script hears of it.
-    package void stealthAlert(UnitRef who)
+    package(dmangos.world) void stealthAlert(UnitRef who)
     {
         if (behaviour && scripts_.handles!StealthAlert(behaviour))
             raiseScript(StealthAlert(EntityRef(who.combatGuid)));
     }
 
     /// A player (or pet) came into its sight: its script hears of it.
-    package void unitInSight(UnitRef who)
+    package(dmangos.world) void unitInSight(UnitRef who)
     {
         import dmangos.script.registry : ScriptKind;
 
@@ -1119,7 +1119,7 @@ mixin template CreatureScripting()
 
     void hostFollow(EntityRef leader, float distance, float angle)
     {
-        import dmangos.world.motion : FollowMovement, IdleMovement;
+        import dmangos.world.creatures.motion : FollowMovement, IdleMovement;
 
         MovementGenerator next = leader ? new FollowMovement(leader.guid, distance, angle) : new IdleMovement;
         if (inCombat_ || evadingHome)
@@ -1393,7 +1393,7 @@ mixin template CreatureScripting()
 
     void hostTeleport(Location at)
     {
-        import dmangos.world.motion : stopMoving;
+        import dmangos.world.creatures.motion : stopMoving;
         import dmangos.protocol.movement : monsterStop;
 
         if (world_ is null)
@@ -1429,7 +1429,7 @@ mixin template CreatureScripting()
 
     void hostFlying(bool on)
     {
-        import dmangos.world.motion : fallToGround;
+        import dmangos.world.creatures.motion : fallToGround;
         import dmangos.world.objects.movement : MovementFlags;
 
         const wasFlying = me.flyingMovement;
@@ -1475,7 +1475,7 @@ mixin template CreatureScripting()
     void hostMoveNow(Location at, uint point, bool run)
     {
         import dmangos.vmap.math : Vector3;
-        import dmangos.world.motion : PointMovement;
+        import dmangos.world.creatures.motion : PointMovement;
 
         if (evadingHome || !me.alive)
             return;
@@ -1598,7 +1598,7 @@ mixin template CreatureScripting()
 
     void hostWalkPath(uint pathId)
     {
-        import dmangos.world.motion : WaypointMovement;
+        import dmangos.world.creatures.motion : WaypointMovement;
 
         const path = lore is null ? null : lore.creaturePath(me.spawn.entry, me.spawn.guid, pathId);
         if (path.length == 0)

@@ -540,7 +540,7 @@ unittest
 {
     import dmangos.dbc : buildDbc;
     import dmangos.world.data.clientdata : spellDurationFormat;
-    import dmangos.world.creature : TempSpawnType;
+    import dmangos.world.creatures.creature : TempSpawnType;
     import dmangos.world.grid : cellKeyAt;
     import dmangos.world.inworld : ArrivalAction;
     import dmangos.world.cluster.replication : encodeState;
@@ -671,7 +671,7 @@ unittest
 unittest
 {
     import dmangos.cluster.protocol : GroupMemberState, GroupState, PartySummon, PresenceEntry;
-    import dmangos.world.creature : TempSpawnType;
+    import dmangos.world.creatures.creature : TempSpawnType;
     import dmangos.world.grid : cellKeyAt;
     import dmangos.world.inworld : ArrivalAction;
     import dmangos.world.cluster.replication : encodeState;

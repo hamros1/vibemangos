@@ -296,7 +296,7 @@ mixin template SessionScripting()
 
         uint hostCompanionEntry(EntityRef who)
         {
-            import dmangos.world.creature : Creature;
+            import dmangos.world.creatures.creature : Creature;
 
             auto c = sessionHere(who);
             if (c is null || !c.companion || map is null)
@@ -541,7 +541,7 @@ mixin template SessionScripting()
 
     EntityRef hostSummonAt(uint entry, Location at, uint despawnMs, EntityRef attack)
     {
-        import dmangos.world.creature : TempSpawnType;
+        import dmangos.world.creatures.creature : TempSpawnType;
         import dmangos.world.objects.movement : Position;
 
         auto summoned = context.summonCreature(map, entry, Position(at.x, at.y, at.z, at.orientation),

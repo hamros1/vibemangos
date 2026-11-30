@@ -125,7 +125,7 @@ version (unittest)
 // A scripted event reaches its script, around the player who started it; consumed, no database script follows.
 unittest
 {
-    import dmangos.world.creature : Creature;
+    import dmangos.world.creatures.creature : Creature;
     import dmangos.world.map : MapObject;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.testclient;

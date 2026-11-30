@@ -15,7 +15,7 @@ import std.math : abs, isClose, PI, sqrt;
 
 import dmangos.world.character : Character;
 import dmangos.world.combat;
-import dmangos.world.creature : Creature, TempSpawnType;
+import dmangos.world.creatures.creature : Creature, TempSpawnType;
 import dmangos.world.player : Player;
 import dmangos.world.realspelltests : classMageId, classWarriorId, haveRealData, RealWorld;
 import dmangos.world.spells : SpellInfo;

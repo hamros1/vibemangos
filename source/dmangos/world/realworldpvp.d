@@ -143,7 +143,7 @@ unittest
             assert(spawned, t.name);
         }
         // The captures' scripts: Eastwall's squads (a leader and four), Plaguewood's flight master.
-        alias Event = imported!"dmangos.world.dbscripts".DbScriptType;
+        alias Event = imported!"dmangos.world.creatures.dbscripts".DbScriptType;
         foreach (team; 0 .. 2)
         {
             assert(dbScripts.steps(Event.event, towers[Tower.eastwall].capturedEvent[team]).length == 5);

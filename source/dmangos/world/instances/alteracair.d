@@ -6,7 +6,7 @@ import dmangos.frozen : StaticMap;
 import dmangos.world.instances.alteracassaults : ValleyChoice, ValleyOrder;
 import dmangos.world.instances.battleground : Battleground;
 import dmangos.world.character : Character;
-import dmangos.world.creature : Creature, CreatureSpawn, TempSpawnType;
+import dmangos.world.creatures.creature : Creature, CreatureSpawn, TempSpawnType;
 import dmangos.world.objects.gameobject : GameObject, GameObjectTemplate;
 import dmangos.world.objects.movement : Position;
 
@@ -67,7 +67,7 @@ mixin template ValleyAir()
 {
     import dmangos.world.instances.alteracair;
     import dmangos.world.instances.alteracassaults : ValleyChoice, ValleyOrder;
-    import dmangos.world.creature : TempSpawnType;
+    import dmangos.world.creatures.creature : TempSpawnType;
     import dmangos.world.instances.alterac : factions, generals;
     import dmangos.world.relations : canAttack, ReputationRank;
     import dmangos.script.api : Location;

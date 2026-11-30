@@ -736,8 +736,8 @@ unittest
  */
 unittest
 {
-    import dmangos.world.creature : Creature;
-    import dmangos.world.creature : CreatureSpawn;
+    import dmangos.world.creatures.creature : Creature;
+    import dmangos.world.creatures.creature : CreatureSpawn;
     import dmangos.world.packets : ClientGroupName;
 
     auto db = newDatabase();
@@ -810,7 +810,7 @@ unittest
  */
 unittest
 {
-    import dmangos.world.creature : Creature, CreatureSpawn;
+    import dmangos.world.creatures.creature : Creature, CreatureSpawn;
     import dmangos.world.packets : ClientGroupName;
 
     auto db = newDatabase();
@@ -1035,8 +1035,8 @@ unittest
 
     // A creature of the copy, loaded and hurt on node 1.
     import dmangos.script.api : Location;
-    import dmangos.world.creature : CreatureSpawn;
-    import dmangos.world.motion : PointMovement, WaypointMovement, WaypointNode;
+    import dmangos.world.creatures.creature : CreatureSpawn;
+    import dmangos.world.creatures.motion : PointMovement, WaypointMovement, WaypointNode;
     import dmangos.world.objects.updatefields : UNIT_FIELD_HEALTH;
 
     CreatureSpawn defias = {guid: 79998, entry: creatureInnkeeper, map: mapDeadmines, x: -16, y: -383, z: 61};
@@ -1074,7 +1074,7 @@ unittest
     foreach (id, bytes; leaving)
         arriving[id] = bytes;
     b.recovery.regionsChanged(dungeon, null, arriving, leaving);
-    import dmangos.world.creature : Creature;
+    import dmangos.world.creatures.creature : Creature;
 
     auto there = b.dungeons.instanceMap(copy);
     assert(there !is null, "the copy came along");

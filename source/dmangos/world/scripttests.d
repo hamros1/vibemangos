@@ -14,7 +14,7 @@ import std.algorithm.searching : canFind;
 
 import dmangos.auth.accounts : AccountLevel;
 import dmangos.bytes : ByteReader, ByteWriter, floatBits;
-import dmangos.world.creature : Creature, CreatureSpawn;
+import dmangos.world.creatures.creature : Creature, CreatureSpawn;
 import dmangos.world.objects.gameobject : GameObject, GameObjectSpawn, GameObjectTemplate;
 import dmangos.world.grid : cellKeyAt;
 import dmangos.world.objects.movement : Position;
@@ -234,7 +234,7 @@ unittest
 unittest
 {
     import dmangos.scripts.deadmines : ironCladDoor, mrSmite;
-    import dmangos.world.npcdata : BroadcastText;
+    import dmangos.world.creatures.npcdata : BroadcastText;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -352,7 +352,7 @@ unittest
 {
     import dmangos.cluster.regions : CellRect, Region, RegionState;
     import dmangos.script.api : Location, Waypoint;
-    import dmangos.world.creature : TempSpawnType;
+    import dmangos.world.creatures.creature : TempSpawnType;
     import dmangos.world.grid : cellCoordinate;
     import dmangos.world.cluster.migration : encodeBundle;
     import dmangos.world.objects : HighGuid, makeGuid;
@@ -1133,7 +1133,7 @@ unittest
     import dmangos.scripts.barrens : TwiggyFlathead;
     import dmangos.scripts.teldrassil : Mist;
     import dmangos.world.data.clientdata : factionTemplateFormat;
-    import dmangos.world.motion : FollowMovement;
+    import dmangos.world.creatures.motion : FollowMovement;
     import dmangos.world.quests : Quest, QuestState;
     import dmangos.world.teleport : moveTo;
 
@@ -1572,10 +1572,10 @@ unittest
     import std.algorithm.searching : canFind;
     import std.typecons : AutoImplement;
     import dmangos.mysql : DatabaseException;
-    import dmangos.world.creature : Creature;
+    import dmangos.world.creatures.creature : Creature;
     import dmangos.world.data.database : OutdoorQuestUpdate, OutdoorScriptCheckpoint, OutdoorSummonRequest,
         OutdoorWorldState, QuestActorCheckpoint, WorldDatabase;
-    import dmangos.world.dbscripts : DbScriptStep, DbScriptType, ScriptCommand;
+    import dmangos.world.creatures.dbscripts : DbScriptStep, DbScriptType, ScriptCommand;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.player : Player;
     import dmangos.world.quests : Quest, QuestState;

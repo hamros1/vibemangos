@@ -12,7 +12,7 @@ import core.time : MonoTime, msecs;
 import dmangos.auth.accounts : AccountLevel;
 import dmangos.bytes : ByteWriter;
 import dmangos.script.api : Location, Waypoint;
-import dmangos.world.creature : Creature, CreatureSpawn;
+import dmangos.world.creatures.creature : Creature, CreatureSpawn;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.opcodes : Opcode;
 import dmangos.world.quests : Quest, QuestState;

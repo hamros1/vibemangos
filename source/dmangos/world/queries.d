@@ -5,7 +5,7 @@
 module dmangos.world.queries;
 
 import dmangos.bytes;
-import dmangos.world.creature : CreatureTemplate;
+import dmangos.world.creatures.creature : CreatureTemplate;
 import dmangos.world.defines : ItemClass;
 import dmangos.world.objects.gameobject : GameObjectTemplate;
 import dmangos.world.opcodes : ChatType, Language;

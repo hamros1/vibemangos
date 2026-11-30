@@ -132,7 +132,7 @@ uint spellDamage(ref Caster caster, const(SpellInfo)* spell, UnitRef victim, uin
 {
     import std.random : uniform, uniform01;
     import dmangos.world.combat : armorAgainst, armorReducedDamage, partiallyResisted;
-    import dmangos.world.creatureai : spellAttrEx2NoInitialThreat;
+    import dmangos.world.creatures.creatureai : spellAttrEx2NoInitialThreat;
     import dmangos.world.opcodes : Opcode;
     import dmangos.world.spellcast : isBinarySpell;
     import dmangos.protocol.spell : nonMeleeDamageLog;
@@ -733,7 +733,7 @@ uint spellHeal(ref Caster caster, const(SpellInfo)* spell, UnitRef target, int v
     if (target.kind == UnitKind.player)
     {
         const threat = caster.spellMod(SpellModOp.threat, spell, cast(int) healed);
-        imported!"dmangos.world.creatureai".assistThreat(caster.map, target.session.threateners, caster.unit,
+        imported!"dmangos.world.creatures.creatureai".assistThreat(caster.map, target.session.threateners, caster.unit,
             threat > 0 ? threat : 0, *spell);
     }
     return healed;

@@ -206,7 +206,7 @@ void applyAura(ref Caster caster, const(SpellInfo)* spell, size_t i, UnitRef tar
         if (hostile && p !is null)
             p.scorpidStingLanded(given, target); // Improved Scorpid Sting (dmangos.world.physicalclasses)
         if (!hostile && !self) // a buff on one fighting: those it fights fight its caster too
-            imported!"dmangos.world.creatureai".assistThreat(map, who.threateners, caster.unit, 0, *spell);
+            imported!"dmangos.world.creatures.creatureai".assistThreat(map, who.threateners, caster.unit, 0, *spell);
         return;
     }
     }
@@ -219,7 +219,7 @@ void applyAura(ref Caster caster, const(SpellInfo)* spell, size_t i, UnitRef tar
  */
 private void transformLook(ref Caster caster, Aura aura, imported!"dmangos.world.map".Map map)
 {
-    import dmangos.world.creature : chooseDisplay;
+    import dmangos.world.creatures.creature : chooseDisplay;
 
     enum uint pinkPig = 16358;
     foreach (j; 0 .. 3)
@@ -389,7 +389,7 @@ private uint creaturePeriodicDamage(UnitRef victim, const(SpellInfo)* spell, uin
  * tick does; a leech heals its caster, a mana leech gives it power. Its spell's script may make the tick another
  * amount (a player's).
  */
-void periodicTick(ref Caster caster, imported!"dmangos.world.creature".Creature target, Aura aura, size_t i)
+void periodicTick(ref Caster caster, imported!"dmangos.world.creatures.creature".Creature target, Aura aura, size_t i)
 {
     import dmangos.world.unit : Blow, dealDamage;
 
@@ -434,7 +434,7 @@ void periodicTick(ref Caster caster, imported!"dmangos.world.creature".Creature 
     case AuraType.periodicTriggerSpell:
         if (caster.kind == UnitKind.creature && caster.creature is target)
         {
-            import dmangos.world.eventai : EventTarget, castBesideCurrent, castTriggered;
+            import dmangos.world.creatures.eventai : EventTarget, castBesideCurrent, castTriggered;
 
             import std.algorithm.comparison : among;
 

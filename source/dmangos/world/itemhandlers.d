@@ -24,11 +24,11 @@ mixin template ItemHandlers()
     import dmangos.world.data.database : LootAwardKey;
     import std.algorithm.searching : countUntil;
     import dmangos.log;
-    import dmangos.world.creature : Creature, Npc;
+    import dmangos.world.creatures.creature : Creature, Npc;
     import dmangos.world.defines;
     import dmangos.world.inventory;
-    import dmangos.world.npcdata : VendorItem;
-    import dmangos.world.npchandlers : NpcFlag;
+    import dmangos.world.creatures.npcdata : VendorItem;
+    import dmangos.world.creatures.npchandlers : NpcFlag;
     import dmangos.world.objects : UpdateData;
     import dmangos.world.opcodes;
     import dmangos.world.player : Viewer;
@@ -599,7 +599,7 @@ private:
     void buyItemFromVendor(ulong vendorGuid, uint entry, ubyte count, ubyte bag, ubyte slot,
         StockReservation reserved = StockReservation.init)
     {
-        import dmangos.world.creature : NpcStandIn;
+        import dmangos.world.creatures.creature : NpcStandIn;
 
         bool used;
         scope (exit)
@@ -867,7 +867,7 @@ unittest
 unittest
 {
     import dmangos.world.grid : cellKeyAt;
-    import dmangos.world.npcdata : VendorItem;
+    import dmangos.world.creatures.npcdata : VendorItem;
     import dmangos.world.cluster.replication : encodeState, Replicable;
 
     auto db = newDatabase();

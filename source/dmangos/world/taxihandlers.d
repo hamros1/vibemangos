@@ -15,7 +15,7 @@ module dmangos.world.taxihandlers;
 
 import dmangos.protocol.taxi : ClientActivateTaxi, ClientActivateTaxiExpress;
 
-import dmangos.world.creature : Npc;
+import dmangos.world.creatures.creature : Npc;
 import dmangos.world.map : MapObject;
 import dmangos.world.money : Copper;
 
@@ -49,10 +49,10 @@ final class Taxi
     import dmangos.bytes : ByteReader, ByteWriter;
     import dmangos.log : info, warning;
     import dmangos.vmap.math : Vector3;
-    import dmangos.world.creature : chooseDisplay, Npc;
+    import dmangos.world.creatures.creature : chooseDisplay, Npc;
     import dmangos.world.defines : UnitFlags;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.npchandlers : NpcFlag;
+    import dmangos.world.creatures.npchandlers : NpcFlag;
     import dmangos.world.opcodes;
     import dmangos.world.packets : ClientGuid;
     import dmangos.protocol.movement : monsterMove;
@@ -269,7 +269,7 @@ final class Taxi
     /// Mounted on `display`, flagged, along `flight` from where the player is.
     private void takeOff(ref TaxiFlight flight, uint display)
     {
-        import dmangos.world.pet : PetSlot;
+        import dmangos.world.creatures.pet : PetSlot;
 
         // The pet stays behind until the landing (`Player::Mount` without an aura: `UnsummonPetTemporaryIfAny`).
         if (me.ownPet !is null)
@@ -428,10 +428,10 @@ unittest
     import dmangos.bytes : ByteWriter;
     import dmangos.dbc : buildDbc;
     import dmangos.world.data.clientdata : taxiNodesFormat, taxiPathFormat, taxiPathNodeFormat;
-    import dmangos.world.creature : Creature;
+    import dmangos.world.creatures.creature : Creature;
     import dmangos.world.defines : UnitFlags;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.npchandlers : NpcFlag;
+    import dmangos.world.creatures.npchandlers : NpcFlag;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.opcodes;
     import dmangos.world.packets : ClientGuid;
@@ -529,10 +529,10 @@ unittest
     import dmangos.bytes : ByteWriter;
     import dmangos.dbc : buildDbc;
     import dmangos.world.data.clientdata : taxiNodesFormat, taxiPathFormat, taxiPathNodeFormat;
-    import dmangos.world.creature : Creature;
+    import dmangos.world.creatures.creature : Creature;
     import dmangos.world.defines : UnitFlags;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.npchandlers : NpcFlag;
+    import dmangos.world.creatures.npchandlers : NpcFlag;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.opcodes;
     import dmangos.world.player : CharacterData, Player;

@@ -23,11 +23,11 @@
  * is made again at once and is no longer counted dead there (a boss's wipe brings its adds back). Links
  * between creatures simulated on different nodes of a cluster do nothing (the two are rarely far apart).
  */
-module dmangos.world.creaturelinking;
+module dmangos.world.creatures.creaturelinking;
 
-import dmangos.world.creature : Creature, CreatureParts, CreatureSpawn, CreatureTemplate, Npc, NpcStandIn, TempSpawn, TempSpawnType, VirtualItem;
+import dmangos.world.creatures.creature : Creature, CreatureParts, CreatureSpawn, CreatureTemplate, Npc, NpcStandIn, TempSpawn, TempSpawnType, VirtualItem;
 import dmangos.world.objects.movement : Position;
-import dmangos.world.creatureai : LinkEvent;
+import dmangos.world.creatures.creatureai : LinkEvent;
 import dmangos.world.objects : HighGuid, highGuidOf, makeGuid, temporaryCounterStart, UpdateValues;
 import dmangos.world.unit : UnitKind, UnitRef;
 import dmangos.world.map : Map;
@@ -150,7 +150,7 @@ final class Linking
     }
 
     /// The creatures on `m` linked to `master`, and their links.
-    package Creature[] slavesOf(Map m, Creature master, out const(CreatureLink)*[] links)
+    package(dmangos.world) Creature[] slavesOf(Map m, Creature master, out const(CreatureLink)*[] links)
     {
         Creature[] found;
         const links_ = env.worldData.creatureLinks;
@@ -179,7 +179,7 @@ final class Linking
     }
 
     /// The master of `slave` on `m`, if it is here, and the link.
-    package Creature masterOf(Map m, Creature slave, out const(CreatureLink)* link)
+    package(dmangos.world) Creature masterOf(Map m, Creature slave, out const(CreatureLink)* link)
     {
         link = env.worldData.creatureLinks.linkOf(slave.spawnId, slave.template_.entry, m.id);
         if (link is null)
@@ -198,7 +198,7 @@ final class Linking
     }
 
     /// `source` was attacked by `enemy` or evades: its linked creatures follow (see the module).
-    package void linkedEvent(Map m, Creature source, LinkEvent event, ulong enemy)
+    package(dmangos.world) void linkedEvent(Map m, Creature source, LinkEvent event, ulong enemy)
     {
         if (!env.worldData.creatureLinks.involves(source.spawnId, source.template_.entry))
             return;
@@ -245,7 +245,7 @@ final class Linking
      * A dead creature of a pack comes back now: its corpse goes and its respawn is due at once (the next
      * second's respawns bring it). Summons and dungeon creatures are left alone.
      */
-    package void respawnLinked(Map m, Creature c)
+    package(dmangos.world) void respawnLinked(Map m, Creature c)
     {
         if (c.alive || c.summon.type != TempSpawnType.none || c.petOwner)
             return;
@@ -257,7 +257,7 @@ final class Linking
     }
 
     /// The slaves (by spawn) of `master` linked with `flag` whose corpses are already gone come back too.
-    package void respawnLinkedSpawns(Map m, Creature master, LinkFlag flag)
+    package(dmangos.world) void respawnLinkedSpawns(Map m, Creature master, LinkFlag flag)
     {
         foreach (guid; env.worldData.creatureLinks.slavesOfGuid.get(master.spawnId, null))
             if (const l = guid in env.worldData.creatureLinks.bySlaveGuid)
@@ -278,7 +278,7 @@ final class Linking
     }
 
     /// `master` has respawned: its dead slaves linked so come back with it, and those linked so go.
-    package void linkedRespawn(Map m, Creature master)
+    package(dmangos.world) void linkedRespawn(Map m, Creature master)
     {
         if (!env.worldData.creatureLinks.involves(master.spawnId, master.template_.entry))
             return;
@@ -294,7 +294,7 @@ final class Linking
     }
 
     /// `c` fights `enemy` too: attacking it, or (fighting already) counting it as a threat.
-    package void joinFight(Map m, Creature c, ulong enemy)
+    package(dmangos.world) void joinFight(Map m, Creature c, ulong enemy)
     {
         auto who = m.unit(enemy);
         if (who.kind == UnitKind.none)
@@ -303,7 +303,7 @@ final class Linking
     }
 
     /// `master` dies: its slaves that die or go with it do.
-    package void linkedDeath(Map m, Creature master)
+    package(dmangos.world) void linkedDeath(Map m, Creature master)
     {
         if (!env.worldData.creatureLinks.involves(master.spawnId, master.template_.entry))
             return;
@@ -329,7 +329,7 @@ final class Linking
     }
 
     /// A spawned creature of a pack waits to be linked (once its cell holds it).
-    package void queueLinked(uint mapId, uint instance, Creature c)
+    package(dmangos.world) void queueLinked(uint mapId, uint instance, Creature c)
     {
         if (!env.worldData.creatureLinks.involves(c.spawnId, c.template_.entry) && c.spawnId !in env.worldData.formationSlots)
             return;
@@ -338,12 +338,12 @@ final class Linking
     }
 
     /// Creatures just spawned that may follow or be followed: worked out once their cell holds them.
-    package Creature[] linkSpawned;
+    package(dmangos.world) Creature[] linkSpawned;
 
-    package Map[] linkSpawnedOn;
+    package(dmangos.world) Map[] linkSpawnedOn;
 
     /// Each spawned creature of a pack follows its master (`follow`), and a master's followers follow it.
-    package void linkFollowers()
+    package(dmangos.world) void linkFollowers()
     {
         if (linkSpawned.length == 0)
             return;
@@ -371,18 +371,18 @@ final class Linking
         }
     }
 
-    package uint[][uint] formationMembers; // group -> member spawns, by slot
+    package(dmangos.world) uint[][uint] formationMembers; // group -> member spawns, by slot
 
 
     /**
      * Formation `group`'s members on `m`: its leader (slot 0) walks the formation's path; the others take
      * their places around it in slot order (`formationPlace`), and follow it.
      */
-    package void arrangeFormation(Map m, uint group)
+    package(dmangos.world) void arrangeFormation(Map m, uint group)
     {
         import std.algorithm.sorting : sort;
-        import dmangos.world.creaturelinking : formationPlace;
-        import dmangos.world.motion : FollowMovement, WaypointMovement;
+        import dmangos.world.creatures.creaturelinking : formationPlace;
+        import dmangos.world.creatures.motion : FollowMovement, WaypointMovement;
 
         if (formationMembers is null)
         {
@@ -437,10 +437,10 @@ final class Linking
     }
 
     /// `slave` follows `master` (not while fighting), at their spawns' distance and angle.
-    package void follow(Map m, Creature slave, Creature master)
+    package(dmangos.world) void follow(Map m, Creature slave, Creature master)
     {
         import std.math : atan2, sqrt;
-        import dmangos.world.motion : FollowMovement;
+        import dmangos.world.creatures.motion : FollowMovement;
 
         if (!slave.alive || !master.alive || (slave.ai !is null && slave.ai.inCombat))
             return;

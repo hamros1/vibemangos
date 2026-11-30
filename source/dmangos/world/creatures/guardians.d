@@ -18,9 +18,9 @@
  * destination or beside the caster, facing as it does, for the spell's duration (for good without one); it has no
  * owner, so anyone may use it.
  */
-module dmangos.world.guardians;
+module dmangos.world.creatures.guardians;
 
-import dmangos.world.creature : Creature, TempSpawnType;
+import dmangos.world.creatures.creature : Creature, TempSpawnType;
 import dmangos.world.map : Map;
 import dmangos.world.objects.movement : Position;
 /// `UNIT_BYTE2_FLAG_SUPPORTABLE | UNIT_BYTE2_FLAG_UNK5`: a guardian's misc flags (healable, its debuffs as a pet's).
@@ -96,20 +96,20 @@ final class Guardians
 
     import std.math : cos, sin, sqrt;
     import std.random : uniform01;
-    import dmangos.world.creature : Creature, TempSpawnType;
+    import dmangos.world.creatures.creature : Creature, TempSpawnType;
     import dmangos.world.defines : UnitFlags;
-    import dmangos.world.guardians : guardianFollowAngle, guardianFollowDistance, guardianLevel, guardianMiscFlags,
+    import dmangos.world.creatures.guardians : guardianFollowAngle, guardianFollowDistance, guardianLevel, guardianMiscFlags,
         resummonsGuardians;
-    import dmangos.world.motion : FollowMovement;
+    import dmangos.world.creatures.motion : FollowMovement;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.spellcast : duration, radius, SpellTargets, TargetFlags;
     import dmangos.world.spells : SpellInfo;
     import dmangos.world.objects.updatefields;
 
-    package ulong[] guardians_; /// the guardians out (`m_guardianPets`)
+    package(dmangos.world) ulong[] guardians_; /// the guardians out (`m_guardianPets`)
 
     /// The guardians out and alive here.
-    package Creature[] ownGuardians()
+    package(dmangos.world) Creature[] ownGuardians()
     {
         Creature[] found;
         foreach (guid; guardians_)
@@ -123,7 +123,7 @@ final class Guardians
      * `SPELL_EFFECT_SUMMON_GUARDIAN` (`summonOne`: `SPELL_EFFECT_SUMMON`, one at the owner's level, none while a pet
      * is out): effect `i` of `spell`, `value` of them.
      */
-    package void summonGuardianEffect(const(SpellInfo)* spell, size_t i, int value, const ref SpellTargets targets,
+    package(dmangos.world) void summonGuardianEffect(const(SpellInfo)* spell, size_t i, int value, const ref SpellTargets targets,
         bool triggered, uint castItemEntry, bool summonOne)
     {
         import dmangos.world.defines : InventoryType;
@@ -191,7 +191,7 @@ final class Guardians
         return at;
     }
 
-    package bool summonStaffHelper(uint entry, uint seconds)
+    package(dmangos.world) bool summonStaffHelper(uint entry, uint seconds)
     {
         if (!me.player.alive || !seconds || seconds > int.max / 1000)
             return false;
@@ -244,7 +244,7 @@ final class Guardians
      * The guardians go: all of them (`force`: the owner leaves the map or the game), or those not fighting (it died,
      * `Unit::RemoveGuardians`).
      */
-    package void removeGuardians(bool force)
+    package(dmangos.world) void removeGuardians(bool force)
     {
         if (me.map is null)
             return;
@@ -259,7 +259,7 @@ final class Guardians
     }
 
     /// The owner fights `enemy`: each guardian not fighting yet joins in (`GuardianAI::UpdateAI`).
-    package void guardiansAssist(ulong enemy)
+    package(dmangos.world) void guardiansAssist(ulong enemy)
     {
         import dmangos.world.relations : canAttack;
         import dmangos.world.unit : combatRelations;
@@ -276,7 +276,7 @@ final class Guardians
     }
 
     /// `SPELL_EFFECT_SUMMON_OBJECT_WILD` by this player (`dmangos.world.spellsummons.summonWildObject`).
-    package void summonWildObjectEffect(const(SpellInfo)* spell, size_t i, const ref SpellTargets targets)
+    package(dmangos.world) void summonWildObjectEffect(const(SpellInfo)* spell, size_t i, const ref SpellTargets targets)
     {
         import dmangos.world.caster : Caster;
         import dmangos.world.spellsummons : summonWildObject;
@@ -292,10 +292,10 @@ final class Guardians
  */
 unittest
 {
-    import dmangos.world.creature : Creature;
+    import dmangos.world.creatures.creature : Creature;
     import dmangos.world.objects.gameobject : GameObject, GameObjectTemplate, GameObjectType;
     import dmangos.world.defines : UnitFlags;
-    import dmangos.world.motion : FollowMovement;
+    import dmangos.world.creatures.motion : FollowMovement;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.spellcast : SpellTargets, TargetFlags;
     import dmangos.world.spellhandlers : testSpell;

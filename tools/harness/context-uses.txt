@@ -13,10 +13,10 @@ world/classspells.d 2
 world/cluster/clusterbridge.d 79
 world/combathandlers.d 1
 world/gm/commands.d 1
-world/creature.d 1
-world/creaturecasting.d 27
-world/creatureprocs.d 5
-world/creaturescripting.d 12
+world/creatures/creature.d 1
+world/creatures/creaturecasting.d 27
+world/creatures/creatureprocs.d 5
+world/creatures/creaturescripting.d 12
 world/death.d 3
 world/duelhandlers.d 5
 world/effecthandlers.d 15
@@ -40,9 +40,9 @@ world/inworld.d 17
 world/itemhandlers.d 1
 world/loothandlers.d 4
 world/main.d 111
-world/npchandlers.d 4
+world/creatures/npchandlers.d 4
 world/objects/objectscripts.d 2
-world/pethandlers.d 5
+world/creatures/pethandlers.d 5
 world/questhandlers.d 6
 world/objects/rituals.d 2
 world/cluster/servicecheckpoint.d 11

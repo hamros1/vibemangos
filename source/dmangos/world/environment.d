@@ -580,7 +580,7 @@ final class Surroundings
     private float playerCollisionHeight()
     {
         import std.math : isNaN;
-        import dmangos.world.creature : defaultCollisionHeight;
+        import dmangos.world.creatures.creature : defaultCollisionHeight;
 
         const native = env.clientData.collisionHeight(me.player.values.get!UNIT_FIELD_NATIVEDISPLAYID);
         const height = native * me.player.values.get!OBJECT_FIELD_SCALE_X;
@@ -981,7 +981,7 @@ unittest
     import dmangos.extractor.maps : buildTestAdt, convertAdt, TestTerrain;
     import dmangos.world.auras : makeAura;
     import dmangos.world.config : WorldConfig;
-    import dmangos.world.creature : CreatureSpawn;
+    import dmangos.world.creatures.creature : CreatureSpawn;
     import dmangos.world.grid : cellKeyAt;
     import dmangos.world.inworld : ArrivalAction;
     import dmangos.world.objects.movement : MovementInfo, Position;

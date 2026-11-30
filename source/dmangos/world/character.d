@@ -58,22 +58,22 @@ import dmangos.world.social.auctionhandlers : Auctioneer;
 import dmangos.world.taxihandlers : Taxi;
 import dmangos.world.crowdcontrol : CrowdControl;
 import dmangos.world.mounting : Mounting;
-import dmangos.world.guardians : Guardians;
+import dmangos.world.creatures.guardians : Guardians;
 import dmangos.world.durability : Durability;
 import dmangos.world.objects.rituals : Rituals;
 import dmangos.world.homebind : Homebind;
 import dmangos.world.unit : Blow, UnitRef;
 import dmangos.world.auras : Aura, makeAura;
 import dmangos.world.spells : SpellInfo;
-import dmangos.world.creature : Creature;
+import dmangos.world.creatures.creature : Creature;
 import dmangos.world.loot : Looter;
 import dmangos.world.combat : Fighter, MeleeDamage;
 import dmangos.world.relations : Relating;
 import dmangos.world.sessionscripting : SessionScripting;
 import dmangos.world.social : FriendInfo, Contacts;
 import dmangos.world.social.guildhandlers : GuildHandlers;
-import dmangos.world.pethandlers : PetHandlers;
-import dmangos.world.petauras : PetAuraRules;
+import dmangos.world.creatures.pethandlers : PetHandlers;
+import dmangos.world.creatures.petauras : PetAuraRules;
 import dmangos.script.api : MenuOption, QuestProgress;
 import dmangos.world.social.grouphandlers : Grouping;
 import dmangos.world.exploration : Explorer;
@@ -81,7 +81,7 @@ import dmangos.world.environment : Surroundings;
 import dmangos.world.moveorders : MoveOrders;
 import dmangos.world.inworld : InWorldHandlers;
 import dmangos.world.itemhandlers : ItemHandlers;
-import dmangos.world.npchandlers : NpcHandlers;
+import dmangos.world.creatures.npchandlers : NpcHandlers;
 import dmangos.world.teleport : Teleport, TeleportHandlers;
 import dmangos.world.context : Kickable, WorldContext;
 import dmangos.world.data.database : WorldAccount;
@@ -141,7 +141,7 @@ final class Character : OnlinePlayer, Looter
     PvP pvp; /// the PvP flag (`dmangos.world.pvp`)
     Mounting mounting; /// mounts (`dmangos.world.mounting`)
     CrowdControl crowdControl; /// fear, charm and mind control (`dmangos.world.crowdcontrol`)
-    Guardians guardians; /// guardians and companions summoned (`dmangos.world.guardians`)
+    Guardians guardians; /// guardians and companions summoned (`dmangos.world.creatures.guardians`)
     Homebind homebind; /// the inn the hearthstone returns to (`dmangos.world.homebind`)
     Professions professions; /// professions' skills and recipes (`dmangos.world.professions`)
     Enchanting enchanting; /// enchantments put on items (`dmangos.world.enchanting`)
@@ -178,7 +178,7 @@ final class Character : OnlinePlayer, Looter
         imported!"dmangos.cluster.services".ServiceHost services; /// the world context's, given at construction
         imported!"dmangos.world.objects.ships".Ships fleet; /// the world context's, given at construction
         imported!"dmangos.world.instances.battleground".Battlegrounds battlegrounds; /// the world context's, given at construction
-        imported!"dmangos.world.creaturedeath".DeadCreatures deadCreatures; /// the world context's, given at construction
+        imported!"dmangos.world.creatures.creaturedeath".DeadCreatures deadCreatures; /// the world context's, given at construction
         imported!"dmangos.world.social.grouprelay".GroupRelay groupRelay; /// the world context's, given at construction
         imported!"dmangos.script.registry".ScriptRuntime scripts; /// the world context's, given at construction
         imported!"dmangos.world.events.worldpvp".WorldPvpFollower worldPvp; /// the world context's, given at construction
@@ -1288,7 +1288,7 @@ unittest
 unittest
 {
     import core.time : MonoTime, msecs, seconds;
-    import dmangos.world.creature : Creature;
+    import dmangos.world.creatures.creature : Creature;
     import dmangos.world.loot : lootRow, LootStore, LootStores;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
@@ -1333,7 +1333,7 @@ unittest
 unittest
 {
     import core.time : MonoTime;
-    import dmangos.world.creature : Creature;
+    import dmangos.world.creatures.creature : Creature;
     import dmangos.world.loot : lootRow, LootStore, LootStores;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
@@ -1372,7 +1372,7 @@ unittest
 // A replacement worker can reopen picked pockets and keeps the restock deadline after the last claim.
 unittest
 {
-    import dmangos.world.creature : Creature;
+    import dmangos.world.creatures.creature : Creature;
     import dmangos.world.loot : lootRow;
     import dmangos.world.loothandlers : ClientLootSlot;
     import dmangos.world.objects.movement : Position;
@@ -1638,7 +1638,7 @@ unittest
 {
     import dmangos.world.realspelltests : haveRealData, RealWorld;
     import dmangos.world.player : Player;
-    import dmangos.world.creature : Creature;
+    import dmangos.world.creatures.creature : Creature;
     import dmangos.world.opcodes : Opcode;
     import dmangos.world.spellcast : SpellCastResult;
     import dmangos.world.objects.updatefields;
@@ -1678,7 +1678,7 @@ unittest
 
     import dmangos.world.realspelltests : haveRealData, RealWorld;
     import dmangos.world.player : Player;
-    import dmangos.world.creature : Creature;
+    import dmangos.world.creatures.creature : Creature;
     import dmangos.world.opcodes : Opcode;
     import dmangos.world.spellcast : SpellCastResult;
     import dmangos.world.objects.updatefields;

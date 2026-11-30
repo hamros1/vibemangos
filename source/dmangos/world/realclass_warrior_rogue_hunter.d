@@ -13,7 +13,7 @@ import std.format : format;
 import dmangos.bytes : ByteReader;
 import dmangos.world.auras : Aura, makeAura;
 import dmangos.world.combat : AttackType, MeleeDamage, MeleeHitOutcome;
-import dmangos.world.creature : Creature;
+import dmangos.world.creatures.creature : Creature;
 import dmangos.world.defines : PlayerClass, Power;
 import dmangos.world.opcodes : Opcode;
 import dmangos.world.realspelltests : haveRealData, RealWorld;

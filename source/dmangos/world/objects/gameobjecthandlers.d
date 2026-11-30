@@ -220,7 +220,7 @@ mixin template GameObjectHandlers()
         // Its script first: it may handle the use itself.
         if (context.objectScripts.gameObjectUsed(go, map, player.guid))
             return;
-        import dmangos.world.dbscripts : DbScriptType;
+        import dmangos.world.creatures.dbscripts : DbScriptType;
 
         // Its scripts: the template's, and (doors, buttons, goobers) the spawn's; the user the source.
         scripting.startScript(DbScriptType.goTemplateUse, go.spawn.entry, map, player.guid, go.guid);
@@ -513,7 +513,7 @@ mixin template GameObjectHandlers()
      */
     package(dmangos.world) void sendGameObjectGossip(GameObject go, uint menuId, const(QuestGiver)* giver)
     {
-        import dmangos.world.npcdata : GossipOption;
+        import dmangos.world.creatures.npcdata : GossipOption;
         import dmangos.world.packets : GossipMessageItem, ServerGossipMessage;
 
         const npcs = env.worldData.npcs;
@@ -549,8 +549,8 @@ mixin template GameObjectHandlers()
     /// The player picked option `index` of a game object's menu: its script, its next menu or point of interest.
     package(dmangos.world) void onGameObjectGossipSelect(GameObject go, uint index)
     {
-        import dmangos.world.dbscripts : DbScriptType, ScriptUnique;
-        import dmangos.world.npcdata : GossipOption;
+        import dmangos.world.creatures.dbscripts : DbScriptType, ScriptUnique;
+        import dmangos.world.creatures.npcdata : GossipOption;
 
         if (index >= gossipItems.length)
             return;
@@ -841,7 +841,7 @@ unittest
 
     // A script opens it by its spawn for 20 seconds (`ScriptCommand.openDoor`); opening it again does nothing.
     {
-        import dmangos.world.dbscripts : DbScriptStep, DbScriptType, ScriptCommand;
+        import dmangos.world.creatures.dbscripts : DbScriptStep, DbScriptType, ScriptCommand;
 
         DbScriptStep open = {id: 600, command: ScriptCommand.openDoor, datalong: 90001, datalong2: 20};
         DbScriptStep again = {id: 600, delay: 100, command: ScriptCommand.openDoor, datalong: 90001, datalong2: 20};
@@ -985,7 +985,7 @@ unittest
 
     // A plaque with its own gossip: its text, an option to read on (another menu), and a vendor option it cannot serve.
     {
-        import dmangos.world.npcdata : GossipMenuOption, GossipMenuText, GossipOption;
+        import dmangos.world.creatures.npcdata : GossipMenuOption, GossipMenuText, GossipOption;
         import dmangos.world.packets : ClientGossipSelectOption, ServerGossipMessage;
 
         GossipMenuOption readOn = {menuId: 9300, id: 0, text: "Read on.", optionId: GossipOption.gossip, actionMenuId: 9301};

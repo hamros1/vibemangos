@@ -236,7 +236,7 @@ mixin template ClassSpells()
     import dmangos.world.auras : Aura, AuraSet, AuraType;
     import dmangos.world.classspells;
     import dmangos.world.combat : AttackType, MeleeHitOutcome;
-    import dmangos.world.creature : Creature;
+    import dmangos.world.creatures.creature : Creature;
     import dmangos.world.defines : PlayerClass;
     import dmangos.world.procs : ProcEx, ProcHit;
     import dmangos.world.relations : canAttack;
@@ -602,7 +602,7 @@ mixin template ClassSpells()
         }
         if (physicalClassDummy(spell, i, target, value)) // the warrior's, rogue's, hunter's (dmangos.world.physicalclasses)
             return true;
-        if (petAuraDummy(spell, targetGuid)) // Soul Link (dmangos.world.petauras)
+        if (petAuraDummy(spell, targetGuid)) // Soul Link (dmangos.world.creatures.petauras)
             return true;
         switch (cast(SpellFamily) spell.casting.spellFamilyName)
         {
@@ -1084,7 +1084,7 @@ mixin template ClassSpells()
     package void classCreatureDiedWith(Creature target, Aura aura)
     {
         import std.random : uniform;
-        import dmangos.world.creature : TempSpawnType;
+        import dmangos.world.creatures.creature : TempSpawnType;
 
         enum uint curseOfDoom = 603, doomEffect = 18662;
         if (aura.spell.id != curseOfDoom || player is null || !player.alive || uniform!"[]"(0, 100, map.random) <= 95)
@@ -1330,7 +1330,7 @@ mixin template ClassSpells()
     package void summonPossessedEffect(const(SpellInfo)* spell, size_t i)
     {
         import std.math : cos, sin;
-        import dmangos.world.creature : TempSpawnType;
+        import dmangos.world.creatures.creature : TempSpawnType;
         import dmangos.world.spellcast : duration;
 
         const entry = cast(uint) spell.miscValue[i];
@@ -1895,7 +1895,7 @@ mixin template ClassSpells()
         if (caster.guid != player.guid)
         {
             // A creature's aura on this player whose tick its script runs here (Frost Blast): that creature casts.
-            import dmangos.world.eventai : castTriggered;
+            import dmangos.world.creatures.eventai : castTriggered;
 
             auto creature = caster.isCreature && map !is null ? map.creatureAt(caster.guid) : null;
             if (creature is null || creature.ai is null || !creature.alive)

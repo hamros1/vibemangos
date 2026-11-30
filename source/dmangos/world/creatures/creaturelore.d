@@ -7,20 +7,20 @@
  * It does not extend `MapWorld` or `ScriptWorld` but repeats what it takes of them: `Creature` holds it, and those
  * modules' imports lead back to `creature.d`, a cycle dmd cannot compile (`mapworld.d` as the root crashes it).
  */
-module dmangos.world.creaturelore;
+module dmangos.world.creatures.creaturelore;
 
 import dmangos.script.api : ActionResult, EntityRef, Waypoint;
 import dmangos.script.registry : ScriptHandle, ScriptRuntime;
 import dmangos.world.character : Character;
 import dmangos.world.cluster.clusterhooks : ClusterHooks;
-import dmangos.world.creature : Creature, TempSpawnType, VirtualItem;
-import dmangos.world.dbscripts : DbScriptType, ScriptUnique;
+import dmangos.world.creatures.creature : Creature, TempSpawnType, VirtualItem;
+import dmangos.world.creatures.dbscripts : DbScriptType, ScriptUnique;
 import dmangos.world.objects.gameobject : GameObject;
 import dmangos.world.social.group : Groups;
 import dmangos.world.idsource : IdSource;
 import dmangos.world.map : Map;
 import dmangos.world.objects.movement : Position;
-import dmangos.world.npcdata : BroadcastText;
+import dmangos.world.creatures.npcdata : BroadcastText;
 import dmangos.world.objects.objectscripts : ObjectScripts;
 import dmangos.world.opcodes : ChatType;
 import dmangos.world.remotespells : RemoteSpells;
@@ -46,7 +46,7 @@ interface CreatureLore : WorldEnvironment, IdSource
     VirtualItem virtualItem(uint entry); /// how item `entry` shows in a creature's hand
     float creatureBaseDamage(uint level, uint unitClass); /// a creature's base damage at `level`
     const(Waypoint)[] escortPath(uint entry); /// an escort's path
-    const(imported!"dmangos.world.motion".WaypointNode)[] creaturePath(uint entry, uint guid, uint pathId = 0); /// ditto
+    const(imported!"dmangos.world.creatures.motion".WaypointNode)[] creaturePath(uint entry, uint guid, uint pathId = 0); /// ditto
     uint[2] zoneAndAreaAt(uint map, Position at); /// the zone and area at `at`
     bool conditionMet(uint id, ulong player); /// whether condition `id` holds for `player`
     bool worldStateExpressionMet(Map world, uint expression); /// whether a world state expression holds on `world`

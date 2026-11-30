@@ -1,5 +1,5 @@
 /// Durable choices for world creature pools that can have one placement active at a time.
-module dmangos.world.creaturepools;
+module dmangos.world.creatures.creaturepools;
 
 import std.random : Random;
 import dmangos.log : warning;
@@ -7,7 +7,7 @@ import dmangos.mysql : DatabaseException;
 import dmangos.world.data.database : CreaturePoolState, InstanceCorpseRecord, WorldDatabase;
 import dmangos.world.data.worlddata : PoolChooser, PoolMember, WorldData;
 
-package final class CreaturePools
+package(dmangos.world) final class CreaturePools
 {
     private WorldDatabase delegate() database;
     private uint realm;

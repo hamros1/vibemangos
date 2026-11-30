@@ -14,7 +14,7 @@ module dmangos.world.inworld;
 
 
     import dmangos.world.objects.movement : baseMoveSpeed, MovementFlags, MovementInfo, MoveType, movingOrTurning, Position;
-    import dmangos.world.creature : Creature;
+    import dmangos.world.creatures.creature : Creature;
 import dmangos.world.spellcast : SpellTargets;
 /// What a player moving to another node does on arrival (`performArrivalAction`).
 struct ArrivalAction

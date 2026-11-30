@@ -117,13 +117,13 @@ These are pointer results crossing function scope. “Owner-backed” marks an e
 | `source/dmangos/world/context.d:4123` | `loanSpawn` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
 | `source/dmangos/world/context.d:4805` | `scriptText` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
 | `source/dmangos/world/context.d:5906` | `auctionHouse` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
-| `source/dmangos/world/creature.d:450` | `npcTemplate` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
-| `source/dmangos/world/creature.d:490` | `npcTemplate` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
-| `source/dmangos/world/creature.d:608` | `npcTemplate` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
-| `source/dmangos/world/creatureai.d:47` | `spellInfo` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
-| `source/dmangos/world/creatureai.d:53` | `broadcastText` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
-| `source/dmangos/world/creatureai.d:69` | `scriptText` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
-| `source/dmangos/world/creaturelinking.d:80` | `linkOf` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
+| `source/dmangos/world/creatures/creature.d:450` | `npcTemplate` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
+| `source/dmangos/world/creatures/creature.d:490` | `npcTemplate` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
+| `source/dmangos/world/creatures/creature.d:608` | `npcTemplate` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
+| `source/dmangos/world/creatures/creatureai.d:47` | `spellInfo` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
+| `source/dmangos/world/creatures/creatureai.d:53` | `broadcastText` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
+| `source/dmangos/world/creatures/creatureai.d:69` | `scriptText` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
+| `source/dmangos/world/creatures/creaturelinking.d:80` | `linkOf` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
 | `source/dmangos/world/death.d:42` | `closestGraveyard` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
 | `source/dmangos/world/death.d:45` | `fromLinks` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
 | `source/dmangos/world/effecthandlers.d:847` | `spell` | Test helper returns a world-data row. Keep fixture alive for its consumers. |
@@ -134,8 +134,8 @@ These are pointer results crossing function scope. “Owner-backed” marks an e
 | `source/dmangos/world/social/mailhandlers.d:181` | `deliveredMail` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
 | `source/dmangos/world/social/meetingstone.d:189` | `player` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
 | `source/dmangos/world/social/meetingstone.d:198` | `party` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
-| `source/dmangos/world/pet.d:563` | `statsFor` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
-| `source/dmangos/world/pethandlers.d:198` | `unstabledPet` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
+| `source/dmangos/world/creatures/pet.d:563` | `statsFor` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
+| `source/dmangos/world/creatures/pethandlers.d:198` | `unstabledPet` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
 | `source/dmangos/world/playercreate.d:920` | `skillInfo` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
 | `source/dmangos/world/playercreate.d:1317` | `itemOf` | Element of caller-supplied storage. No explicit return scope on that input. |
 | `source/dmangos/world/quests.d:245` | `greetingOf` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
@@ -1720,7 +1720,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 66 | addr | <code>const v = &amp;body_.values;</code> | P |
 | 100 | addr | <code>const v = &amp;player.values;</code> | P |
 
-### `source/dmangos/world/creature.d`
+### `source/dmangos/world/creatures/creature.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -1743,7 +1743,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 1386 | addr, deref | <code>const combat = selectLevel(*t, level, parts.hasClassStats ? &amp;parts.classStats : null);</code> | P |
 | 1474 | addr | <code>auto creature = new Creature(spawn, &amp;hogger, 384, 11, parts, testClientData());</code> | P |
 
-### `source/dmangos/world/creatureai.d`
+### `source/dmangos/world/creatures/creatureai.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -1775,7 +1775,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 1898 | type | <code>(cast(CreatureTemplate*) keeper.template_).detection = 20;</code> | FIX |
 | 1939 | type | <code>(cast(CreatureTemplate*) trainer.template_).detection = 0;</code> | FIX |
 
-### `source/dmangos/world/creaturecasting.d`
+### `source/dmangos/world/creatures/creaturecasting.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -1837,7 +1837,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 2119 | lookup | <code>keeper.ai.castSpell(pierce in context.data.spells.spells, anduin.session.character.guid, castTriggered);</code> | A |
 | 2150 | addr, deref, type | <code>uint bits(float f) { return *cast(uint*) &amp;f; }</code> | U |
 
-### `source/dmangos/world/creatureevents.d`
+### `source/dmangos/world/creatures/creatureevents.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -1853,7 +1853,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 606 | lookup | <code>assert((healer in keeper.ai.threatList) !is null, "the healer is in its fight");</code> | A |
 | 618 | lookup | <code>assert(keeper.ai.threatOf(hurt) &gt;= 0 &amp;&amp; (hurt in keeper.ai.threatList) !is null);</code> | A |
 
-### `source/dmangos/world/creaturelinking.d`
+### `source/dmangos/world/creatures/creaturelinking.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -1864,7 +1864,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 93 | lookup | <code>return (guid in bySlaveGuid) !is null &#124;&#124; (guid in slavesOfGuid) !is null &#124;&#124; (entry in bySlaveEntry) !is null</code> | A |
 | 94 | lookup | <code>&#124;&#124; (entry in slaveEntriesOf) !is null;</code> | A |
 
-### `source/dmangos/world/creatureprocs.d`
+### `source/dmangos/world/creatures/creatureprocs.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -1874,7 +1874,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 125 | deref | <code>const within = range(*spell, context.client)[1];</code> | D |
 | 135 | deref | <code>const aura = auraCast(source, spell, remoteTargetAuraEffects(*spell, i));</code> | D |
 
-### `source/dmangos/world/creaturescripting.d`
+### `source/dmangos/world/creatures/creaturescripting.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -1953,7 +1953,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 2242 | deref | <code>return nullable(*account);</code> | D |
 | 2248 | lookup | <code>return (accountId in bannedAccounts) !is null &#124;&#124; (ip in bannedAddresses) !is null;</code> | A |
 
-### `source/dmangos/world/dbscripts.d`
+### `source/dmangos/world/creatures/dbscripts.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -2075,7 +2075,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 |---:|---|---|---|
 | 606 | addr | <code>auto breath = &amp;mirrorTimers[MirrorTimerType.breath];</code> | P |
 
-### `source/dmangos/world/eventai.d`
+### `source/dmangos/world/creatures/eventai.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -2258,7 +2258,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 |---:|---|---|---|
 | 259 | deref | <code>MeetingStoneQueue.fillRoles(*party, classesOf(group));</code> | D |
 
-### `source/dmangos/world/guardians.d`
+### `source/dmangos/world/creatures/guardians.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -2642,7 +2642,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 304 | addr | <code>auto party = &amp;parties[partyIndex];</code> | P |
 | 313 | deref | <code>take(*party, role);</code> | D |
 
-### `source/dmangos/world/motion.d`
+### `source/dmangos/world/creatures/motion.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -2676,13 +2676,13 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 349 | addr | <code>const m = &amp;ack.movement;</code> | P |
 | 364 | addr | <code>const ack = &amp;answer.ack;</code> | P |
 
-### `source/dmangos/world/npcdata.d`
+### `source/dmangos/world/creatures/npcdata.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
 | 253 | lookup | <code>if (const broadcast = broadcastId in broadcastTexts)</code> | A |
 
-### `source/dmangos/world/npchandlers.d`
+### `source/dmangos/world/creatures/npchandlers.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -2713,7 +2713,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 483 | deref | <code>writeSplineCreate(writer, *spline);</code> | D |
 | 719 | addr | <code>values.writeCreate(told, seenByEveryone, &amp;percent);</code> | F |
 
-### `source/dmangos/world/pet.d`
+### `source/dmangos/world/creatures/pet.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -2737,7 +2737,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 804 | addr | <code>auras.apply(makeAura(&amp;armor, 1, 60, -1, true, [30, 0, 0]), values, isNew);</code> | P |
 | 805 | addr | <code>auras.apply(makeAura(&amp;stamina, 1, 60, -1, true, [5, 0, 0]), values, isNew);</code> | P |
 
-### `source/dmangos/world/petai.d`
+### `source/dmangos/world/creatures/petai.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -2747,7 +2747,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 267 | type | <code>private void startPetCooldown(const(SpellInfo)* info, CombatWorld world)</code> | P |
 | 299 | deref | <code>if (info is null &#124;&#124; !petSpellReady(info) &#124;&#124; !isAutocastable(*info))</code> | D |
 
-### `source/dmangos/world/petauras.d`
+### `source/dmangos/world/creatures/petauras.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -2766,7 +2766,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 329 | type | <code>package bool petAuraDummy(const(SpellInfo)* spell, ulong target)</code> | P |
 | 351 | type | <code>package uint petSacrificed(const(SpellInfo)* spell, Creature pet)</code> | P |
 
-### `source/dmangos/world/pethandlers.d`
+### `source/dmangos/world/creatures/pethandlers.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -3213,12 +3213,12 @@ Paths in headings are relative to the workspace. Each line number resolves again
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
-| 280 | return, type | <code>const(imported!"dmangos.world.creature".CreatureSpawn)* spawnRow(uint entry, size_t n = 0)</code> | R |
+| 280 | return, type | <code>const(imported!"dmangos.world.creatures.creature".CreatureSpawn)* spawnRow(uint entry, size_t n = 0)</code> | R |
 | 284 | addr | <code>return &amp;s;</code> | R |
 | 289 | return, type | <code>const(imported!"dmangos.world.objects.gameobject".GameObjectSpawn)* objectRow(uint entry, size_t n = 0)</code> | R |
 | 293 | addr | <code>return &amp;s;</code> | R |
 | 589 | lookup | <code>if (c.guid !in known)</code> | B |
-| 615 | return, type | <code>private const(imported!"dmangos.world.npcdata".BroadcastText)* line(long entry)</code> | R |
+| 615 | return, type | <code>private const(imported!"dmangos.world.creatures.npcdata".BroadcastText)* line(long entry)</code> | R |
 
 ### `source/dmangos/world/realscriptkit_raids.d`
 
@@ -3539,7 +3539,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 61 | deref | <code>a.values[j] += cast(int)(done * bonusCoefficient(*spell, j, caster.context.client, caster.level));</code> | D |
 | 77 | type | <code>void applyAura(ref Caster caster, const(SpellInfo)* spell, size_t i, UnitRef target, ubyte effects)</code> | P |
 | 111 | deref | <code>aura.setHeartbeatResist(heartbeatResistChance(caster.fighter, target.fighter, *spell,</code> | D |
-| 194 | deref | <code>imported!"dmangos.world.creatureai".assistThreat(map, who.threateners, caster.unit, 0, *spell);</code> | D |
+| 194 | deref | <code>imported!"dmangos.world.creatures.creatureai".assistThreat(map, who.threateners, caster.unit, 0, *spell);</code> | D |
 | 216 | lookup | <code>const t = cast(uint) misc in caster.context.data.creatureTemplates;</code> | A |
 | 217 | deref | <code>aura.amount[j] = t is null ? pinkPig : cast(int) chooseDisplay(*t, map.random);</code> | D |
 | 385 | type | <code>private uint creaturePeriodicDamage(UnitRef victim, const(SpellInfo)* spell, uint level, uint amount, int resistance)</code> | P |
@@ -3886,7 +3886,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 17 | type | <code>void summonWildObject(ref Caster caster, const(SpellInfo)* spell, size_t i, const ref SpellTargets targets)</code> | P |
 | 25 | lookup | <code>if (entry !in context.data.gameObjectTemplates)</code> | B |
 | 37 | deref | <code>const ms = caster.modDuration(spell, duration(*spell, context.client, caster.level));</code> | D |
-| 48 | type | <code>imported!"dmangos.world.creature".Creature summonTotem(ref Caster caster, const(SpellInfo)* spell, size_t i,</code> | P |
+| 48 | type | <code>imported!"dmangos.world.creatures.creature".Creature summonTotem(ref Caster caster, const(SpellInfo)* spell, size_t i,</code> | P |
 | 65 | lookup | <code>if (entry !in context.data.creatureTemplates)</code> | B |
 | 75 | deref | <code>const ms = caster.modDuration(spell, duration(*spell, context.client, level));</code> | D |
 | 80 | addr | <code>auto v = &amp;totem.values;</code> | P |

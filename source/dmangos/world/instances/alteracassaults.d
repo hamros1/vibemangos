@@ -4,7 +4,7 @@ module dmangos.world.instances.alteracassaults;
 import dmangos.world.instances.alterac;
 import dmangos.world.instances.battleground : Battleground;
 import dmangos.world.character : Character;
-import dmangos.world.creature : Creature;
+import dmangos.world.creatures.creature : Creature;
 import dmangos.world.objects.movement : Position;
 import dmangos.script.api : EntityRef, Location, QuestProgress;
 import core.time : Duration, minutes;
@@ -229,7 +229,7 @@ mixin template ValleyAssaults()
                 continue;
             squad.troops ~= guid;
             auto c = map.creatureAt(guid);
-            import dmangos.world.npchandlers : NpcFlag;
+            import dmangos.world.creatures.npchandlers : NpcFlag;
             c.ai.hostNpcFlags(c.template_.npcFlags | NpcFlag.gossip);
             c.ai.hostMoveTo(Location(field.x + dx, field.y + dy, field.z, field.orientation), 0, true);
             map.wake(guid);

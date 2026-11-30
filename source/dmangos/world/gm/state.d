@@ -3,7 +3,7 @@ module dmangos.world.gm.state;
 
 import std.typecons : Nullable;
 import dmangos.world.gm.admin : SummonOffer;
-import dmangos.world.motion : MotionType, WaypointNode;
+import dmangos.world.creatures.motion : MotionType, WaypointNode;
 import dmangos.world.data.worlddata : SpellListEntry;
 
 /// The scratch state of the commands' tools, one per player (`Character.gmState`): none of it is saved.

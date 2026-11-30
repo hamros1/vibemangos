@@ -1628,7 +1628,7 @@ unittest
 
     // `.fixscale` on the innkeeper.
     {
-        import dmangos.world.creature : Creature;
+        import dmangos.world.creatures.creature : Creature;
         import dmangos.world.objects : HighGuid, makeGuid;
         import dmangos.world.objects.updatefields : OBJECT_FIELD_SCALE_X;
 

@@ -19,7 +19,7 @@ import core.time : msecs, seconds;
 import std.algorithm.searching : canFind;
 import std.format : format;
 import std.functional : toDelegate;
-import dmangos.world.creature : Creature;
+import dmangos.world.creatures.creature : Creature;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.realscriptkit_raids;
 import dmangos.world.realspelltests : haveRealData;
@@ -4249,7 +4249,7 @@ unittest
     {
         Creature[] called;
         foreach (c; s.all(npcBatRider))
-            if (c.summon.type != imported!"dmangos.world.creature".TempSpawnType.none)
+            if (c.summon.type != imported!"dmangos.world.creatures.creature".TempSpawnType.none)
                 called ~= c;
         return called;
     }

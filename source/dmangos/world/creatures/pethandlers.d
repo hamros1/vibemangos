@@ -12,7 +12,7 @@
  * its owner gains it, up to its owner's level. At a stable master a hunter keeps up to two pets
  * besides the one out.
  */
-module dmangos.world.pethandlers;
+module dmangos.world.creatures.pethandlers;
 
 
 import dmangos.world.money : Copper;
@@ -109,7 +109,7 @@ enum uint spellAttrExDismissPetFirst = 0x0000_0001;
 enum uint creatureTypeBeast = 1, typeFlagTameable = 0x01;
 
 /// Whether a creature can be tamed: a beast of a family, marked tameable.
-bool isTameable(const ref imported!"dmangos.world.creature".CreatureTemplate t) pure nothrow @nogc @safe
+bool isTameable(const ref imported!"dmangos.world.creatures.creature".CreatureTemplate t) pure nothrow @nogc @safe
 {
     return t.creatureType == creatureTypeBeast && t.family != 0 && (t.typeFlags & typeFlagTameable);
 }
@@ -144,19 +144,19 @@ mixin template PetHandlers()
     import std.algorithm.sorting : sort;
     import dmangos.bytes : ByteReader, ByteWriter;
     import dmangos.cluster.ownership : IdKind;
-    import dmangos.world.creature : classStatsKey, Creature;
-    import dmangos.world.creatureai : ReactState;
+    import dmangos.world.creatures.creature : classStatsKey, Creature;
+    import dmangos.world.creatures.creatureai : ReactState;
     import dmangos.world.unit : UnitRef;
     import dmangos.world.experience : KillValue;
     import dmangos.world.data.database : AuraRecord, PetRecord, PetSpellRecord;
     import dmangos.world.defines : UnitFlags;
     import dmangos.world.objects.movement : baseMoveSpeed, MovementInfo, MoveType, Position;
-    import dmangos.world.npchandlers : NpcFlag;
+    import dmangos.world.creatures.npchandlers : NpcFlag;
     import dmangos.world.opcodes;
     import dmangos.world.player : PlayerFlags;
-    import dmangos.world.pet;
-    import dmangos.world.petai : isAutocastable;
-    import dmangos.world.pethandlers;
+    import dmangos.world.creatures.pet;
+    import dmangos.world.creatures.petai : isAutocastable;
+    import dmangos.world.creatures.pethandlers;
     import dmangos.world.spellcast : SpellCastResult, SpellTargets, TargetFlags;
     import dmangos.protocol.spell : castResultPacket;
     import dmangos.world.spells : SpellEffect, SpellInfo;
@@ -180,7 +180,7 @@ mixin template PetHandlers()
     // -----------------------------------------------------------------------
 
     /// The pet out (alive or its corpse); null if none.
-    package @property Creature ownPet()
+    package(dmangos.world) @property Creature ownPet()
     {
         return pet_;
     }
@@ -228,7 +228,7 @@ mixin template PetHandlers()
     private Position petSpawnPosition()
     {
         import std.math : cos, sin;
-        import dmangos.world.petai : petFollowAngle, petFollowDistance;
+        import dmangos.world.creatures.petai : petFollowAngle, petFollowDistance;
 
         const at = player.position;
         const angle = at.orientation + petFollowAngle;
@@ -274,7 +274,7 @@ mixin template PetHandlers()
         v.set!UNIT_FIELD_POWER1(1, 0u);
         if (s.scale > 0)
             v.set!OBJECT_FIELD_SCALE_X(s.scale);
-        refreshPetPassives(creature); // its family's passive auras and its owner's talents' (`dmangos.world.petauras`)
+        refreshPetPassives(creature); // its family's passive auras and its owner's talents' (`dmangos.world.creatures.petauras`)
         showPetStats(creature, full);
     }
 
@@ -458,7 +458,7 @@ mixin template PetHandlers()
         savePetAurasAndCooldowns(r.id);
     }
 
-    package void checkpointPet()
+    package(dmangos.world) void checkpointPet()
     {
         if (pet_ !is null && pet_.alive)
             writePet(PetSlot.current, false);
@@ -523,7 +523,7 @@ mixin template PetHandlers()
     /**
      * The pet goes, saved in `slot` (`deleted`: forgotten), and its bar with it.
      */
-    package void unsummonPet(uint slot, bool deleted = false, bool save = true)
+    package(dmangos.world) void unsummonPet(uint slot, bool deleted = false, bool save = true)
     {
         if (pet_ is null)
             return;
@@ -539,7 +539,7 @@ mixin template PetHandlers()
         if (map.findObject(pet_.guid) is pet_)
             map.removeObject(pet_.guid);
         pet_ = null;
-        updatePetAreaAuras(); // what it gave its owner goes (dmangos.world.petauras)
+        updatePetAreaAuras(); // what it gave its owner goes (dmangos.world.creatures.petauras)
         if (player !is null)
         {
             player.values.set!UNIT_FIELD_SUMMON(0UL);
@@ -549,12 +549,12 @@ mixin template PetHandlers()
     }
 
     /// The pet's bar and spellbook, sent to the owner.
-    package void sendPetSpells()
+    package(dmangos.world) void sendPetSpells()
     {
         auto state = petState();
         if (state is null)
             return;
-        import dmangos.world.pet : PetCooldown;
+        import dmangos.world.creatures.pet : PetCooldown;
 
         PetCooldown[] cooldowns;
         foreach (spell, ms; pet_.ai.petCooldowns)
@@ -576,7 +576,7 @@ mixin template PetHandlers()
     }
 
     /// The pet out learns (or forgets) `spell` (a game master's doing); its bar is sent again and it is saved.
-    package void petLearnsSpell(uint spell, bool learns)
+    package(dmangos.world) void petLearnsSpell(uint spell, bool learns)
     {
         auto state = petState();
         const info = env.worldData.spells.spell(spell);
@@ -591,7 +591,7 @@ mixin template PetHandlers()
     }
 
     /// The pet out is named `name` (a game master's doing, without the client's name rules).
-    package void renamePetTo(string name)
+    package(dmangos.world) void renamePetTo(string name)
     {
         auto state = petState();
         if (state is null)
@@ -751,7 +751,7 @@ mixin template PetHandlers()
     }
 
     /// The pet is taught `spell` (a teaching spell cast at it): it costs its training points.
-    package void teachPet(uint spell)
+    package(dmangos.world) void teachPet(uint spell)
     {
         auto state = petState();
         const info = env.worldData.spells.spell(spell);
@@ -815,7 +815,7 @@ mixin template PetHandlers()
     }
 
     /// Whether the pet out can be taught `spell` now: there is a pet, it is of its level, it has the points.
-    package SpellCastResult canTeachPet(uint spell)
+    package(dmangos.world) SpellCastResult canTeachPet(uint spell)
     {
         auto state = petState();
         const info = env.worldData.spells.spell(spell);
@@ -844,7 +844,7 @@ mixin template PetHandlers()
     // -----------------------------------------------------------------------
 
     /// The cast checks of the pet spells: summoning, calling, reviving, taming.
-    package SpellCastResult petCastCheck(const(SpellInfo)* spell, const ref SpellTargets targets)
+    package(dmangos.world) SpellCastResult petCastCheck(const(SpellInfo)* spell, const ref SpellTargets targets)
     {
         // A teaching spell: the pet must be there, of the spell's level, with the training points.
         enum uint learnSpellEffect = 36, learnPetSpellEffect = 57, targetPet = 5;
@@ -915,14 +915,14 @@ mixin template PetHandlers()
     }
 
     /// The end of Tame Beast's channel: the beast is tamed.
-    package void tameBeastChannelDone(ulong target)
+    package(dmangos.world) void tameBeastChannelDone(ulong target)
     {
         if (const spell = env.worldData.spells.spell(spellTameBeastDone))
             castSpell(spell, SpellTargets(TargetFlags.unit, target), true, 0);
     }
 
     /// Creates a normal hunter pet from the template without consuming a world spawn.
-    package bool createStaffPet(uint entry)
+    package(dmangos.world) bool createStaffPet(uint entry)
     {
         if (player.data.classId != classHunter || !player.alive || pet_ !is null || !env.canWrite())
             return false;
@@ -952,7 +952,7 @@ mixin template PetHandlers()
      * `SPELL_EFFECT_TAMECREATURE` (with its cast checks): a hunter with no pet makes a tameable beast
      * of no higher level its pet, at the beast's level and health; the beast itself goes.
      */
-    package void tameCreature(const(SpellInfo)* spell, ulong target)
+    package(dmangos.world) void tameCreature(const(SpellInfo)* spell, ulong target)
     {
         auto beast = cast(Creature) map.findObject(target);
         if (beast is null)
@@ -1006,7 +1006,7 @@ mixin template PetHandlers()
      * out back to rest and brings the one of the spell's entry, as it was saved (at full health) or
      * new (with a generated name, its spells from `petcreateinfo_spell`).
      */
-    package void summonPetEffect(const(SpellInfo)* spell, size_t i)
+    package(dmangos.world) void summonPetEffect(const(SpellInfo)* spell, size_t i)
     {
         const entry = cast(uint) spell.miscValue[i];
         if (player.data.classId == classHunter || entry == 0)
@@ -1017,7 +1017,7 @@ mixin template PetHandlers()
                 loadPet(*r);
             return;
         }
-        demonSummoned(); // a Demonic Sacrifice's effect is cancelled (dmangos.world.petauras)
+        demonSummoned(); // a Demonic Sacrifice's effect is cancelled (dmangos.world.creatures.petauras)
         if (pet_ !is null)
             unsummonPet(PetSlot.notInSlot);
         foreach (r; savedPets())
@@ -1041,7 +1041,7 @@ mixin template PetHandlers()
     }
 
     /// `SPELL_EFFECT_DISMISS_PET`: the living pet goes back, set aside.
-    package void dismissPetEffect()
+    package(dmangos.world) void dismissPetEffect()
     {
         if (pet_ is null || !pet_.alive)
             return;
@@ -1052,7 +1052,7 @@ mixin template PetHandlers()
      * `SPELL_EFFECT_SUMMON_DEAD_PET` (Revive Pet): the dead pet, lying here or set aside, lives again
      * with `percent` of its health.
      */
-    package void reviveDeadPet(int percent)
+    package(dmangos.world) void reviveDeadPet(int percent)
     {
         const share = cast(uint)(percent > 0 ? percent : 1);
         if (pet_ !is null)
@@ -1082,7 +1082,7 @@ mixin template PetHandlers()
     private bool possessing;           // the player moves and sees as it (Mind Control, Eyes of the Beast)
 
     /// The creature charmed, if any.
-    package @property Creature charmed()
+    package(dmangos.world) @property Creature charmed()
     {
         return charmed_;
     }
@@ -1093,7 +1093,7 @@ mixin template PetHandlers()
      * was in; a pet out is set aside first. `possess` (`SPELL_AURA_MOD_POSSESS`, `MOD_POSSESS_PET`): the player
      * also moves it and sees as it (`TakePossessOf`): the client's control and camera are on it.
      */
-    package void takeCharm(Creature creature, const(SpellInfo)* spell, bool possess)
+    package(dmangos.world) void takeCharm(Creature creature, const(SpellInfo)* spell, bool possess)
     {
         if (creature is null || !creature.alive || creature is charmed_)
             return;
@@ -1152,7 +1152,7 @@ mixin template PetHandlers()
 
     /// The charm ends (its aura went, the creature died, the player left): the creature is its own again and,
     /// if it lives, turns on the player (CMaNGOS's `Unit::Uncharm`).
-    package void endCharm()
+    package(dmangos.world) void endCharm()
     {
         auto creature = charmed_;
         if (creature is null)
@@ -1190,7 +1190,7 @@ mixin template PetHandlers()
     }
 
     /// Release control while both the player and the native creature are still here.
-    package void releaseCharmForHandoff()
+    package(dmangos.world) void releaseCharmForHandoff()
     {
         if (channelSpell !is null && channelSpell.id == charmSpell)
             endChannel(true);
@@ -1200,7 +1200,7 @@ mixin template PetHandlers()
     /// The player takes control of `creature` (`TakePossessOf`): the client moves it and sees as it.
     private void possessBegins(Creature creature)
     {
-        import dmangos.world.motion : stopMoving;
+        import dmangos.world.creatures.motion : stopMoving;
         stopMoving(creature, map);
         activeMover = creature.guid;
         deliver(imported!"dmangos.protocol.movement".clientControlUpdate(creature.guid, true));
@@ -1216,7 +1216,7 @@ mixin template PetHandlers()
     }
 
     /// The unit the client moves when it is not the player's own (a possessed creature); 0 for the player.
-    package ulong activeMover;
+    package(dmangos.world) ulong activeMover;
 
     /// The pet died: a demon goes back at once; a beast lies dead a while, a third of its happiness lost (not in a battleground).
     public void ownPetDied()
@@ -1248,9 +1248,9 @@ mixin template PetHandlers()
     }
 
     /// The owner attacks or is attacked: the pet joins its owner's fight against `enemy`.
-    package void petAssistAgainst(ulong enemy)
+    package(dmangos.world) void petAssistAgainst(ulong enemy)
     {
-        guardians.guardiansAssist(enemy); // and the guardians (`dmangos.world.guardians`)
+        guardians.guardiansAssist(enemy); // and the guardians (`dmangos.world.creatures.guardians`)
         if (pet_ is null || !pet_.alive || petState().command == CommandState.stay)
             return;
         if (auto other = map.unit(enemy))
@@ -1263,7 +1263,7 @@ mixin template PetHandlers()
      * A hunter pet's share of its owner's kill, up to its owner's level; each level
      * it gains brings it to full health.
      */
-    package void petGainsXp(uint xp)
+    package(dmangos.world) void petGainsXp(uint xp)
     {
         if (pet_ is null || !pet_.alive || petState().type != PetType.hunter || xp == 0)
             return;
@@ -1286,7 +1286,7 @@ mixin template PetHandlers()
      * `value`: all of it alone (`share` 1), or in a group the share its owner had of the kill (`halved`: the half
      * and one of a group whose highest member is grey to the kill).
      */
-    package void petGainsKillXp(const KillValue value, float share = 1, bool halved = false)
+    package(dmangos.world) void petGainsKillXp(const KillValue value, float share = 1, bool halved = false)
     {
         import dmangos.world.experience : killGain;
         import std.math : round;
@@ -1328,7 +1328,7 @@ mixin template PetHandlers()
      * again in combat), and every 12 s its loyalty moves by its mood: up when happy or content, down when
      * unhappy.
      */
-    package void updatePetMood(Duration elapsed)
+    package(dmangos.world) void updatePetMood(Duration elapsed)
     {
         if (pet_ is null || !pet_.alive || petState() is null || petState().type != PetType.hunter)
             return;
@@ -1369,7 +1369,7 @@ mixin template PetHandlers()
      * Loyalty points gained or lost: past a level's points (and the experience it asks for) the pet's
      * loyalty rises, its training points with it; below none it falls, and a rebellious pet runs off.
      */
-    package void modifyLoyalty(int change)
+    package(dmangos.world) void modifyLoyalty(int change)
     {
         auto state = petState();
         if (state is null || state.type != PetType.hunter)
@@ -1444,7 +1444,7 @@ mixin template PetHandlers()
     }
 
     /// Feeding the pet (spell effect 101): one of the food item gone, happiness for it by its level.
-    package void feedPet(ulong foodGuid)
+    package(dmangos.world) void feedPet(ulong foodGuid)
     {
         if (pet_ is null || !pet_.alive || petState().type != PetType.hunter)
             return;
@@ -1463,7 +1463,7 @@ mixin template PetHandlers()
     }
 
     /// The owner reaches a new level: a demon rises with its master.
-    package void petOwnerLevelChanged()
+    package(dmangos.world) void petOwnerLevelChanged()
     {
         if (pet_ is null || !pet_.alive)
             return;
@@ -1478,7 +1478,7 @@ mixin template PetHandlers()
 
     /// At logout, a teleport to another map, or a move to another node: the pet goes, saved as out
     /// with its owner (or set aside if dead), to come back with it.
-    package void petsOnLeave(bool handoff = false)
+    package(dmangos.world) void petsOnLeave(bool handoff = false)
     {
         endCharm(); // a charm stays where it is, its own again
         if (!handoff)
@@ -1655,7 +1655,7 @@ mixin template PetHandlers()
     }
 
     /// Save transient effects for this gateway login. A pending removal is still on the map during its callback.
-    package bool checkpointSummons(bool immediate = false, ulong removed = 0, bool savePosition = false)
+    package(dmangos.world) bool checkpointSummons(bool immediate = false, ulong removed = 0, bool savePosition = false)
     {
         import dmangos.world.instances.instancescripting : toHex;
 
@@ -1787,7 +1787,7 @@ mixin template PetHandlers()
     {
         import core.time : msecs;
         import dmangos.world.auras : AuraType;
-        import dmangos.world.creatureai : ReactState;
+        import dmangos.world.creatures.creatureai : ReactState;
         import dmangos.world.cluster.migration : Migrant, MigrantKind;
 
         if (state.empty || state.read!uint != map.id || state.read!uint != map.instanceId)
@@ -1854,7 +1854,7 @@ mixin template PetHandlers()
     }
 
     /// At login, after a teleport or move, and on coming back to life: the pet saved out with the player comes back (not to the dead).
-    package void petsOnArrival(const PetPossessionHandoff handoff = PetPossessionHandoff.init)
+    package(dmangos.world) void petsOnArrival(const PetPossessionHandoff handoff = PetPossessionHandoff.init)
     {
         import dmangos.world.player : DeathState;
 
@@ -2097,7 +2097,7 @@ mixin template PetHandlers()
 
     /// `SPELL_EFFECT_SUMMON_TOTEM` by this player (`dmangos.world.spellsummons.summonTotem`): the one in its slot goes,
     /// the new one is kept in it.
-    package void summonTotem(const(SpellInfo)* spell, size_t i, int value)
+    package(dmangos.world) void summonTotem(const(SpellInfo)* spell, size_t i, int value)
     {
         import dmangos.world.caster : Caster;
         static import dmangos.world.spellsummons;
@@ -2119,7 +2119,7 @@ mixin template PetHandlers()
     }
 
     /// The totem in `slot` goes.
-    package void unsummonTotem(uint slot)
+    package(dmangos.world) void unsummonTotem(uint slot)
     {
         if (slot >= totems.length || !totems[slot])
             return;
@@ -2128,7 +2128,7 @@ mixin template PetHandlers()
     }
 
     /// Every totem goes (the owner dies, leaves the map, logs out).
-    package void unsummonTotems()
+    package(dmangos.world) void unsummonTotems()
     {
         foreach (slot; 0 .. totems.length)
             unsummonTotem(cast(uint) slot);
@@ -2148,7 +2148,7 @@ mixin template PetHandlers()
     private ulong loneTotem; /// a totem of no slot
 
     /// Each tick: its active totems cast at its enemies (`dmangos.world.spellsummons.totemsAct`).
-    package void updateTotems()
+    package(dmangos.world) void updateTotems()
     {
         import dmangos.world.caster : Caster;
         import dmangos.world.spellsummons : totemsAct;
@@ -2168,7 +2168,7 @@ mixin template PetHandlers()
      * the spell's radius, for two periods: it lasts while they stay near (the tooltips: "enchants all party members'
      * main-hand weapons ... if they are within 20 yards").
      */
-    package void updateTotemEnchants()
+    package(dmangos.world) void updateTotemEnchants()
     {
         import core.time : msecs;
         import dmangos.world.auras : AuraType;
@@ -2201,7 +2201,7 @@ mixin template PetHandlers()
                     totemTickAt[key] = now + period.msecs;
                     if (!trigger.hasEffect(SpellEffect.enchantHeldItem))
                     {
-                        import dmangos.world.eventai : castTriggered;
+                        import dmangos.world.creatures.eventai : castTriggered;
 
                         totem.ai.castSpell(trigger, totem.guid, castTriggered);
                         continue;
@@ -2265,7 +2265,7 @@ mixin template PetHandlers()
     }
 
     /// The player's totems out.
-    package Creature[] ownTotems()
+    package(dmangos.world) Creature[] ownTotems()
     {
         Creature[] found;
         foreach (guid; totems[] ~ loneTotem)
@@ -2276,13 +2276,13 @@ mixin template PetHandlers()
         return found;
     }
 
-    package ulong[4] totems; /// the totem in each slot (fire, earth, water, air); 0 if none
+    package(dmangos.world) ulong[4] totems; /// the totem in each slot (fire, earth, water, air); 0 if none
 
     /**
      * What untraining the pet costs: 10 silver the first time (or a day after the last), then 50 silver, then
      * a gold, then a gold more each time, at most 10 gold.
      */
-    package uint petUntrainCost()
+    package(dmangos.world) uint petUntrainCost()
     {
         auto state = petState();
         if (state is null)
@@ -2299,14 +2299,14 @@ mixin template PetHandlers()
     }
 
     /// Whether a pet trainer would untrain the pet: a hunter's, knowing more than one spell.
-    package bool petMayUntrain()
+    package(dmangos.world) bool petMayUntrain()
     {
         auto state = petState();
         return state !is null && state.type == PetType.hunter && state.spells.length > 1;
     }
 
     /// The pet trainer offers to untrain the pet: `SMSG_PET_UNLEARN_CONFIRM` with its cost.
-    package void offerPetUntrain()
+    package(dmangos.world) void offerPetUntrain()
     {
         if (!petMayUntrain())
             return;
@@ -2406,7 +2406,7 @@ mixin template PetHandlers()
     }
 
     /// The stable list: the pet out (or those set aside), then the stabled ones.
-    package void sendStableList(ulong npc)
+    package(dmangos.world) void sendStableList(ulong npc)
     {
         StableEntry[] list;
         auto state = petState();

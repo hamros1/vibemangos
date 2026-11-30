@@ -1,19 +1,19 @@
 /**
- * What a creature's script (`dmangos.world.eventai`) asks of what it sees, beyond its own health and its
+ * What a creature's script (`dmangos.world.creatures.eventai`) asks of what it sees, beyond its own health and its
  * victim's: auras and their stacks, its victim's mana, friends held or missing a buff, an attacker in a range,
  * where it stands by its victim, whether its way reaches it, and the targets picked by who caused an event, who
- * tapped it, mana or distance. Mixed into `dmangos.world.creatureai.CreatureAI`, as CMaNGOS's
+ * tapped it, mana or distance. Mixed into `dmangos.world.creatures.creatureai.CreatureAI`, as CMaNGOS's
  * `CreatureEventAI::CheckEvent` and `GetTargetByType` do it.
  *
  * Also the script's movement: chasing at a distance and angle, standing, wandering or walking its waypoints,
  * and its waypoints paused.
  */
-module dmangos.world.creatureevents;
+module dmangos.world.creatures.creatureevents;
 
 /// See the module documentation.
 mixin template CreatureEvents()
 {
-    import dmangos.world.eventai : EventTarget, Scripted;
+    import dmangos.world.creatures.eventai : EventTarget, Scripted;
     import dmangos.world.relations : isEnemy;
     import dmangos.world.objects.updatefields;
 
@@ -128,7 +128,7 @@ mixin template CreatureEvents()
         import std.algorithm.sorting : sort;
         import std.random : uniform;
         import dmangos.world.combat : canReachWithMelee;
-        import dmangos.world.eventai : castAuraNotPresent, castForceCast, castForceTargetSelf, castTriggered;
+        import dmangos.world.creatures.eventai : castAuraNotPresent, castForceCast, castForceTargetSelf, castTriggered;
         import dmangos.world.spellcast : radius;
         import dmangos.world.unit : UnitKind;
 
@@ -218,7 +218,7 @@ mixin template CreatureEvents()
     void scriptChangeMovement(uint type, int param, bool asDefault)
     {
         import dmangos.vmap.math : Vector3;
-        import dmangos.world.motion : IdleMovement, MovementGenerator, WanderMovement, WaypointMovement;
+        import dmangos.world.creatures.motion : IdleMovement, MovementGenerator, WanderMovement, WaypointMovement;
 
         MovementGenerator next;
         switch (type)
@@ -254,7 +254,7 @@ mixin template CreatureEvents()
     /// ditto
     void scriptPauseWaypoints(bool pause)
     {
-        import dmangos.world.motion : WaypointMovement;
+        import dmangos.world.creatures.motion : WaypointMovement;
 
         if (auto path = cast(WaypointMovement) (outOfCombat !is null ? outOfCombat : me.generator))
             path.paused = pause;
@@ -302,7 +302,7 @@ mixin template CreatureEvents()
     /// (`SPELL_ATTR_SCALES_WITH_CREATURE_LEVEL`).
     private int levelScaled(const(imported!"dmangos.world.spells".SpellInfo)* spell, size_t index, int value)
     {
-        import dmangos.world.creatureevents : levelScaledValue, scalesWithCreatureLevel;
+        import dmangos.world.creatures.creatureevents : levelScaledValue, scalesWithCreatureLevel;
 
         if (lore is null || !scalesWithCreatureLevel(*spell, index))
             return value;
@@ -464,7 +464,7 @@ unittest
 version (unittest)
 {
     import core.time : MonoTime, msecs;
-    import dmangos.world.creature : Creature;
+    import dmangos.world.creatures.creature : Creature;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.opcodes : Opcode;
@@ -498,7 +498,7 @@ version (unittest)
 unittest
 {
     import dmangos.world.auras : AuraType, makeAura;
-    import dmangos.world.creature : CreatureSpawn, CreatureTemplate;
+    import dmangos.world.creatures.creature : CreatureSpawn, CreatureTemplate;
     import dmangos.world.grid : cellKeyAt;
     import dmangos.world.teleport : moveTo;
     import dmangos.auth.accounts : AccountLevel;
@@ -597,7 +597,7 @@ unittest
     assert(keeper.ai.threatOf(healer) == 0 && (healer in keeper.ai.threatList) is null);
 
     // The healer's spell (the player's side calls this from its heals, over time too: `assistThreat`).
-    import dmangos.world.creatureai : assistThreat;
+    import dmangos.world.creatures.creatureai : assistThreat;
 
     const fighting = [keeper.guid];
     static immutable lesserHeal = () { SpellInfo s = {id: 2050}; s.casting.school = 1;
@@ -622,7 +622,7 @@ unittest
 unittest
 {
     import std.algorithm.searching : canFind;
-    import dmangos.world.eventai;
+    import dmangos.world.creatures.eventai;
     import dmangos.world.teleport : moveTo;
 
     auto db = newDatabase();

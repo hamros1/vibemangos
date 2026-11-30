@@ -9,7 +9,7 @@ import dmangos.world.instances.alterac;
 import dmangos.world.instances.alteracassaults;
 import dmangos.world.instances.battleground : Battleground;
 import dmangos.world.instances.bgqueue : BattlegroundEntry, BattlegroundType;
-import dmangos.world.creature : Creature;
+import dmangos.world.creatures.creature : Creature;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.opcodes : Opcode;
 import dmangos.world.packets : ClientNpcGuid, ClientGossipSelectOption, ClientTeleportAck;
@@ -158,7 +158,7 @@ unittest
     import dmangos.script.api : QuestProgress;
     import dmangos.world.defines : inventorySlotBag0, inventorySlotItemStart, inventorySlotItemEnd;
     import dmangos.world.spellcast : SpellTargets, TargetFlags;
-    import dmangos.world.motion : MotionType;
+    import dmangos.world.creatures.motion : MotionType;
     foreach (ubyte side; 0 .. 2)
     {
         auto v = new Valley(side);

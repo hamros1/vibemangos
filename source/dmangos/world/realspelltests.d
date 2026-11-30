@@ -114,7 +114,7 @@ struct RealWorld
     /// A hostile creature of `entry` (6: a Kobold Vermin) two yards in front of `who`, its guid.
     ulong enemy(ref TestClient who, uint entry = 6)
     {
-        import dmangos.world.creature : TempSpawnType;
+        import dmangos.world.creatures.creature : TempSpawnType;
 
         auto me = cast(Player) who.session.character;
         auto at = me.position;
@@ -218,7 +218,7 @@ unittest
 /// Fire Blossom's real periodic aura can hit both the tank and a lower-threat raider.
 unittest
 {
-    import dmangos.world.eventai : castTriggered;
+    import dmangos.world.creatures.eventai : castTriggered;
     import dmangos.world.objects.updatefields : UNIT_FIELD_HEALTH, UNIT_FIELD_MAXHEALTH;
 
     if (!haveRealData())
@@ -354,7 +354,7 @@ unittest
 {
     import dmangos.cluster.regions : CellRect, Region, RegionState;
     import dmangos.cluster.protocol : AreaDamage;
-    import dmangos.world.creature : TempSpawnType;
+    import dmangos.world.creatures.creature : TempSpawnType;
     import dmangos.world.grid : cellCoordinate, cellKeyAt, cellSize;
     import dmangos.world.cluster.replication : encodePlayerState, encodeState;
     import dmangos.world.objects.updatefields : UNIT_FIELD_CHANNEL_OBJECT;
@@ -447,7 +447,7 @@ unittest
 /// Krakle's Thermometer starts its database script even when the implicitly selected creature is remote.
 unittest
 {
-    import dmangos.world.creature : TempSpawnType;
+    import dmangos.world.creatures.creature : TempSpawnType;
     import dmangos.world.defines : inventorySlotBag0;
     import dmangos.world.objects.gameobject : GameObjectSpawn;
     import dmangos.world.grid : cellKeyAt;
@@ -491,7 +491,7 @@ unittest
 /// A ground channel follows the caster and keeps its next damage tick and original ground object.
 unittest
 {
-    import dmangos.world.creature : TempSpawnType;
+    import dmangos.world.creatures.creature : TempSpawnType;
     import dmangos.world.objects.dynobject : DynamicObject;
     import dmangos.world.grid : cellKeyAt;
     import dmangos.world.inworld : ArrivalAction;
@@ -628,8 +628,8 @@ unittest
 unittest
 {
     import dmangos.cluster.protocol : ScriptGameObject;
-    import dmangos.world.creature : TempSpawnType;
-    import dmangos.world.dbscripts : DbScriptType;
+    import dmangos.world.creatures.creature : TempSpawnType;
+    import dmangos.world.creatures.dbscripts : DbScriptType;
     import dmangos.world.objects.gameobject : goStateActive, goStateReady;
     import dmangos.world.grid : cellKeyAt, cellSize;
     import dmangos.world.objects : makeGuid, HighGuid;
@@ -690,7 +690,7 @@ unittest
     import std.algorithm.searching : find;
     import dmangos.cluster.protocol : ScriptCreatureStep;
     import dmangos.cluster.regions : CellRect, Region, RegionState;
-    import dmangos.world.dbscripts : DbScriptType, ScriptCommand;
+    import dmangos.world.creatures.dbscripts : DbScriptType, ScriptCommand;
     import dmangos.world.grid : cellCoordinate, cellKeyAt;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.objects.updatefields : UNIT_FIELD_HEALTH;
@@ -785,8 +785,8 @@ unittest
 {
     import dmangos.bytes : ByteReader;
     import dmangos.cluster.protocol : ScriptCreatureStep;
-    import dmangos.world.creature : TempSpawnType;
-    import dmangos.world.dbscripts : DbScriptType;
+    import dmangos.world.creatures.creature : TempSpawnType;
+    import dmangos.world.creatures.dbscripts : DbScriptType;
     import dmangos.world.objects.dynobject : DynamicObject;
     import dmangos.world.grid : cellKeyAt;
     import dmangos.world.cluster.replication : encodeState;
@@ -845,8 +845,8 @@ unittest
 unittest
 {
     import dmangos.cluster.protocol : AreaDamage;
-    import dmangos.world.creature : TempSpawnType;
-    import dmangos.world.eventai : castTriggered;
+    import dmangos.world.creatures.creature : TempSpawnType;
+    import dmangos.world.creatures.eventai : castTriggered;
     import dmangos.world.grid : cellKeyAt, cellSize;
     import dmangos.world.cluster.replication : encodeState;
     import dmangos.world.spelldamage : namedVisualLifetimeMs;
@@ -906,7 +906,7 @@ unittest
 unittest
 {
     import dmangos.cluster.regions : CellRect, Region, RegionState;
-    import dmangos.world.creature : TempSpawnType;
+    import dmangos.world.creatures.creature : TempSpawnType;
     import dmangos.world.objects.dynobject : DynamicObject;
     import dmangos.world.grid : cellCoordinate, cellKeyAt;
     import dmangos.world.spellcast : castTime;
@@ -959,7 +959,7 @@ unittest
 /// A player's pending cast completes once on the destination, using the time already spent casting.
 unittest
 {
-    import dmangos.world.creature : TempSpawnType;
+    import dmangos.world.creatures.creature : TempSpawnType;
     import dmangos.world.grid : cellKeyAt;
     import dmangos.world.inworld : ArrivalAction;
     import dmangos.world.cluster.replication : encodeState;
@@ -1004,7 +1004,7 @@ unittest
 unittest
 {
     import dmangos.bytes : ByteWriter;
-    import dmangos.world.creature : TempSpawnType;
+    import dmangos.world.creatures.creature : TempSpawnType;
     import dmangos.world.objects.dynobject : DynamicObject;
     import dmangos.world.grid : cellKeyAt;
     import dmangos.world.inworld : ArrivalAction;
@@ -1209,7 +1209,7 @@ unittest
 /// A totem and guardian retain their GUIDs, lifetime and controller in the player's handoff.
 unittest
 {
-    import dmangos.world.creature : TempSpawnType;
+    import dmangos.world.creatures.creature : TempSpawnType;
     import dmangos.world.grid : cellKeyAt;
     import dmangos.world.inworld : ArrivalAction;
     import dmangos.world.cluster.replication : encodeState;
@@ -1323,7 +1323,7 @@ unittest
 unittest
 {
     import dmangos.cluster.protocol : AreaDamage;
-    import dmangos.world.creature : TempSpawnType;
+    import dmangos.world.creatures.creature : TempSpawnType;
     import dmangos.world.grid : cellKeyAt, cellSize;
     import dmangos.world.cluster.replication : encodePlayerState;
 
@@ -1394,7 +1394,7 @@ unittest
     import dmangos.cluster.protocol : AreaDamage;
     import dmangos.cluster.regions : CellRect, Region, RegionState;
     import dmangos.world.classspells : CustomValues;
-    import dmangos.world.creature : TempSpawnType;
+    import dmangos.world.creatures.creature : TempSpawnType;
     import dmangos.world.grid : cellCoordinate, cellKeyAt;
     import dmangos.world.inworld : ArrivalAction;
     import dmangos.world.cluster.replication : encodePlayerState, encodeState;
@@ -1490,7 +1490,7 @@ unittest
     import std.random : rndGen;
     import dmangos.cluster.protocol : AreaDamage;
     import dmangos.cluster.regions : CellRect, Region, RegionState;
-    import dmangos.world.creature : TempSpawnType;
+    import dmangos.world.creatures.creature : TempSpawnType;
     import dmangos.world.grid : cellCoordinate, cellKeyAt, cellSize;
     import dmangos.world.map : Map;
     import dmangos.world.cluster.replication : encodePlayerState, encodeState, Replica, Replicator;
@@ -1692,7 +1692,7 @@ unittest
     import dmangos.bytes : ByteWriter;
     import dmangos.cluster.protocol : AreaDamage;
     import dmangos.cluster.regions : CellRect, Region, RegionState;
-    import dmangos.world.creature : TempSpawnType;
+    import dmangos.world.creatures.creature : TempSpawnType;
     import dmangos.world.inworld : ArrivalAction;
     import dmangos.world.defines : inventorySlotBag0;
     import dmangos.world.grid : cellCoordinate, cellKeyAt, cellSize;
@@ -1821,7 +1821,7 @@ unittest
 {
     import dmangos.bytes : ByteWriter;
     import dmangos.cluster.regions : CellRect, Region, RegionState;
-    import dmangos.world.creature : TempSpawnType;
+    import dmangos.world.creatures.creature : TempSpawnType;
     import dmangos.world.defines : inventorySlotBag0;
     import dmangos.world.grid : cellCoordinate, cellKeyAt, cellSize;
     import dmangos.world.cluster.replication : encodeState;
@@ -1909,7 +1909,7 @@ unittest
 unittest
 {
     import dmangos.world.data.database : PetRecord;
-    import dmangos.world.pet : PetType;
+    import dmangos.world.creatures.pet : PetType;
     import dmangos.world.testclient : TestPlayerRelay;
     import dmangos.world.testdata : classHunter;
     import dmangos.world.writebehind : WriteBehind, Writer;
@@ -1952,8 +1952,8 @@ unittest
     import dmangos.bytes : ByteWriter;
     import std.format : format;
     import dmangos.world.data.database : PetRecord;
-    import dmangos.world.pet : PetType;
-    import dmangos.world.pethandlers : spellEyesOfTheBeast;
+    import dmangos.world.creatures.pet : PetType;
+    import dmangos.world.creatures.pethandlers : spellEyesOfTheBeast;
     import dmangos.world.spellcast : castTime;
     import dmangos.world.testdata : classHunter;
     import dmangos.world.objects.updatefields : PLAYER_FARSIGHT, UNIT_CHANNEL_SPELL, UNIT_FIELD_CHARMEDBY, UNIT_FIELD_HEALTH;
@@ -2029,7 +2029,7 @@ unittest
     import dmangos.bytes : ByteWriter;
     import std.format : format;
     import dmangos.cluster.protocol : AreaDamage;
-    import dmangos.world.creature : TempSpawnType;
+    import dmangos.world.creatures.creature : TempSpawnType;
     import dmangos.world.defines : inventorySlotBag0;
     import dmangos.world.objects.gameobject : GameObject;
     import dmangos.world.grid : cellKeyAt, cellSize;
@@ -2459,7 +2459,7 @@ unittest
  */
 unittest
 {
-    import dmangos.world.creature : Creature;
+    import dmangos.world.creatures.creature : Creature;
 
     if (!haveRealData())
         return;

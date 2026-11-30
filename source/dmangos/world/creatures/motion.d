@@ -18,7 +18,7 @@
  * straight lines; a random point's height is always taken from the terrain (`allowedPositionZ`),
  * not from movement maps.
  */
-module dmangos.world.motion;
+module dmangos.world.creatures.motion;
 
 import dmangos.world.spellids;
 
@@ -28,7 +28,7 @@ import std.random : Random, uniform, uniform01;
 
 import dmangos.bytes : ByteReader, ByteWriter;
 import dmangos.vmap.math : Vector3;
-import dmangos.world.creature : Creature, CreatureSpawn;
+import dmangos.world.creatures.creature : Creature, CreatureSpawn;
 import dmangos.world.objects.elevators : DockRoute;
 import dmangos.world.objects.movement : MovementFlags, MoveType, Position;
 import dmangos.world.opcodes : Opcode;
@@ -45,7 +45,7 @@ enum MotionType : uint
     linearWaypoint = 4,
     point = 8,
     distract = 11, /// standing, distracted (Distract)
-    follow = 14,  /// after a linked leader (`dmangos.world.creaturelinking`)
+    follow = 14,  /// after a linked leader (`dmangos.world.creatures.creaturelinking`)
 }
 
 enum WaypointGait : ubyte
@@ -693,11 +693,11 @@ final class PointMovement : MovementGenerator
     private Vector3 destination;
     private float facing;
     private bool walk;
-    package MovementGenerator after; // what it goes back to
+    package(dmangos.world) MovementGenerator after; // what it goes back to
     private HabitatStep step;
-    package bool notifyScript;
-    package uint arrivalPoint, relay;
-    package ulong orderedBy, relayTarget;
+    package(dmangos.world) bool notifyScript;
+    package(dmangos.world) uint arrivalPoint, relay;
+    package(dmangos.world) ulong orderedBy, relayTarget;
 
     ///
     this(Vector3 destination, float facing, bool walk, MovementGenerator after)
@@ -783,7 +783,7 @@ final class PointMovement : MovementGenerator
 final class DistractMovement : MovementGenerator
 {
     private int left;                // ms it stands yet
-    package MovementGenerator after; // what it goes back to
+    package(dmangos.world) MovementGenerator after; // what it goes back to
 
     ///
     this(int ms, MovementGenerator after)
@@ -926,7 +926,7 @@ MovementGenerator selectMovement(const Creature creature, const WaypointStore wa
     }
 }
 
-package void saveMovement(ref ByteWriter writer, const MovementGenerator movement)
+package(dmangos.world) void saveMovement(ref ByteWriter writer, const MovementGenerator movement)
 {
     writer.put(cast(ubyte) movement.type);
     ByteWriter state;
@@ -936,7 +936,7 @@ package void saveMovement(ref ByteWriter writer, const MovementGenerator movemen
 }
 
 /// Restores the generator along with the separately serialized spline.
-package MovementGenerator readMovement(ref ByteReader reader, const Creature creature,
+package(dmangos.world) MovementGenerator readMovement(ref ByteReader reader, const Creature creature,
     const WaypointStore waypoints, MovementGenerator fallback)
 {
     const type = cast(MotionType) reader.read!ubyte;
@@ -974,7 +974,7 @@ package MovementGenerator readMovement(ref ByteReader reader, const Creature cre
 /// The next spline id (`splineCounter`): one counter for every unit on the server, whichever thread moves it.
 private shared uint splineCounter = 1;
 
-package uint nextSplineId() @safe nothrow @nogc
+package(dmangos.world) uint nextSplineId() @safe nothrow @nogc
 {
     import core.atomic : atomicOp;
 
@@ -982,7 +982,7 @@ package uint nextSplineId() @safe nothrow @nogc
 }
 
 /// The follow offset, above the ground or at the leader's depth.
-package Vector3 followDestination(const Creature creature, MotionWorld world, Position leader, float x, float y,
+package(dmangos.world) Vector3 followDestination(const Creature creature, MotionWorld world, Position leader, float x, float y,
     out bool underwater)
 {
     const destination = Vector3(x, y, leader.z);
@@ -994,7 +994,7 @@ package Vector3 followDestination(const Creature creature, MotionWorld world, Po
 }
 
 /// A fixed point above the ground or at its requested depth.
-package Vector3 habitatDestination(const Creature creature, MotionWorld world, Vector3 point, out bool underwater)
+package(dmangos.world) Vector3 habitatDestination(const Creature creature, MotionWorld world, Vector3 point, out bool underwater)
 {
     Vector3 submerged;
     underwater = creature.canSwim && !creature.flyingMovement && !creature.surfaceWalking
@@ -1003,7 +1003,7 @@ package Vector3 habitatDestination(const Creature creature, MotionWorld world, V
 }
 
 /// When following on land, adjust the offset to the ground before starting the spline.
-package void launchFollowPath(Creature creature, MotionWorld world, Vector3 destination, bool underwater,
+package(dmangos.world) void launchFollowPath(Creature creature, MotionWorld world, Vector3 destination, bool underwater,
     bool walk, float facing)
 {
     if (!underwater && !creature.surfaceWalking)
@@ -1016,14 +1016,14 @@ package void launchFollowPath(Creature creature, MotionWorld world, Vector3 dest
 }
 
 /// A movement spline's time and whether another leg is needed.
-package struct HabitatStep
+package(dmangos.world) struct HabitatStep
 {
     int duration;
     bool continues;
 }
 
 /// Travel to a point in the current medium or as far as the first shoreline.
-package HabitatStep launchHabitatPath(Creature creature, MotionWorld world, Vector3 destination, bool underwater,
+package(dmangos.world) HabitatStep launchHabitatPath(Creature creature, MotionWorld world, Vector3 destination, bool underwater,
     bool walk, float facing = float.nan)
 {
     const swimming = creature.movement.has(MovementFlags.swimming);
@@ -1041,7 +1041,7 @@ package HabitatStep launchHabitatPath(Creature creature, MotionWorld world, Vect
 }
 
 /// Stop just across the shoreline. The next spline takes the speed for its new medium.
-package int launchShoreLeg(Creature creature, MotionWorld world, Vector3 destination, bool walk)
+package(dmangos.world) int launchShoreLeg(Creature creature, MotionWorld world, Vector3 destination, bool walk)
 {
     const swimming = creature.movement.has(MovementFlags.swimming);
     const at = creature.spline.finalized ? creature.position : creature.spline.position;
@@ -1183,7 +1183,7 @@ private int launchSpline(Creature creature, MotionWorld world, const(Vector3)[] 
 }
 
 /// Start gravity from the creature's current position. Supported and swimming units stay put.
-package bool fallToGround(Creature creature, MotionWorld world, bool replaceFall = false)
+package(dmangos.world) bool fallToGround(Creature creature, MotionWorld world, bool replaceFall = false)
 {
     import dmangos.world.terrain : invalidHeightValue;
 
@@ -1299,7 +1299,7 @@ void allowedPositionZ(const Creature creature, MotionWorld world, ref Vector3 p)
 
 version (unittest)
 {
-    import dmangos.world.creature : CreatureParts, CreatureTemplate;
+    import dmangos.world.creatures.creature : CreatureParts, CreatureTemplate;
 
     /// Flat ground at `ground`; records what is sent.
     private final class TestWorld : MotionWorld

@@ -53,7 +53,7 @@ final class Auctioneer
     import dmangos.log : info;
     import dmangos.world.social.auctionhouse;
     import dmangos.world.inventory : InventoryResult, Item;
-    import dmangos.world.npchandlers : NpcFlag;
+    import dmangos.world.creatures.npchandlers : NpcFlag;
     import dmangos.world.opcodes;
     import dmangos.world.objects.updatefields;
 
@@ -345,9 +345,9 @@ unittest
     import dmangos.bytes : ByteReader, ByteWriter;
     import dmangos.dbc : buildDbc;
     import dmangos.world.social.auctionhouse;
-    import dmangos.world.creature : Creature;
+    import dmangos.world.creatures.creature : Creature;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.npchandlers : NpcFlag;
+    import dmangos.world.creatures.npchandlers : NpcFlag;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.opcodes;
     import dmangos.world.player : Player;

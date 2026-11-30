@@ -1,5 +1,5 @@
 /**
- * Pets end to end (`dmangos.world.pethandlers`, `dmangos.world.petai`, `dmangos.world.creaturecombat`):
+ * Pets end to end (`dmangos.world.creatures.pethandlers`, `dmangos.world.creatures.petai`, `dmangos.world.creaturecombat`):
  * a demon summoned, followed, named, dismissed and summoned again as it was; a beast tamed, sent
  * against an enemy and killing it for its owner, gaining levels, stabled and taken out again,
  * saved at logout and back at login, killed and revived.
@@ -15,13 +15,13 @@ version (unittest)
     import dmangos.bytes : ByteReader, ByteWriter;
     import dmangos.dbc : buildDbc;
     import dmangos.world.data.clientdata : factionTemplateFormat;
-    import dmangos.world.creature : Creature, CreatureTemplate, TempSpawnType;
-    import dmangos.world.creatureai : ReactState;
+    import dmangos.world.creatures.creature : Creature, CreatureTemplate, TempSpawnType;
+    import dmangos.world.creatures.creatureai : ReactState;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, highGuidOf;
     import dmangos.world.opcodes;
-    import dmangos.world.pet;
-    import dmangos.world.pethandlers;
+    import dmangos.world.creatures.pet;
+    import dmangos.world.creatures.pethandlers;
     import dmangos.world.spells : SpellInfo;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
@@ -458,7 +458,7 @@ unittest
  */
 unittest
 {
-    import dmangos.world.pethandlers : happinessLevel, moodDamageFactor;
+    import dmangos.world.creatures.pethandlers : happinessLevel, moodDamageFactor;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -656,7 +656,7 @@ unittest
 {
     import dmangos.cluster.protocol : CreatureSwing, KillShare, decode;
     import dmangos.serialization : serialize;
-    import dmangos.world.creature : CreatureSpawn;
+    import dmangos.world.creatures.creature : CreatureSpawn;
     import dmangos.world.defines : UnitFlags;
     import dmangos.world.grid : cellKeyAt;
     import dmangos.world.cluster.replication : encodePlayerState, encodeState;
@@ -797,7 +797,7 @@ unittest
 {
     import dmangos.cluster.protocol : CreatureSwing, KillShare, SwingRetaliation, decode;
     import dmangos.serialization : serialize;
-    import dmangos.world.creature : CreatureSpawn;
+    import dmangos.world.creatures.creature : CreatureSpawn;
     import dmangos.world.defines : UnitFlags;
     import dmangos.world.grid : cellKeyAt;
     import dmangos.world.cluster.replication : encodePlayerState, encodeState;
@@ -990,7 +990,7 @@ unittest
     import dmangos.dbc : buildDbc;
     import dmangos.world.auras : AuraType;
     import dmangos.world.data.clientdata : spellDurationFormat, spellRadiusFormat;
-    import dmangos.world.creature : Creature;
+    import dmangos.world.creatures.creature : Creature;
     import dmangos.world.player : Player;
     import dmangos.world.spellcast : ImplicitTarget;
     import dmangos.world.spellhandlers : testSpell;
@@ -1399,7 +1399,7 @@ unittest
 {
     import std.math : abs, atan2, PI;
     import dmangos.script.api : ActionResult;
-    import dmangos.world.creature : Creature;
+    import dmangos.world.creatures.creature : Creature;
     import dmangos.world.spellhandlers : testSpell;
     import dmangos.world.spellids : ImplicitTarget, SpellEffect;
 

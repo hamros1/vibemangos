@@ -7,7 +7,7 @@ module dmangos.world.cluster.creatureloans;
 
 import core.time : MonoTime, seconds;
 import dmangos.cluster.regions : Region, RegionState;
-import dmangos.world.creature : Creature, CreatureSpawn;
+import dmangos.world.creatures.creature : Creature, CreatureSpawn;
 import dmangos.world.cluster.migration : Migrant, encodeBundle;
 import dmangos.world.unit : UnitRef;
 import dmangos.cluster.protocol : AreaDamage, CreatureLoan, CreatureSwing, GameObjectSpell, GmRemote, GroupCommand, GroupLootRoll,

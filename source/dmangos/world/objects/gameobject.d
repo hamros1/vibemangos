@@ -24,7 +24,7 @@ import dmangos.bytes : ByteReader, ByteWriter;
 import dmangos.world.objects.elevators : ElevatorMotion, ElevatorPath;
 import dmangos.world.loot : Loot;
 import dmangos.world.map : MapObject, Moving, PerViewer;
-import dmangos.world.motion : MotionWorld;
+import dmangos.world.creatures.motion : MotionWorld;
 import dmangos.world.cluster.replication : Replicable;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.objects;

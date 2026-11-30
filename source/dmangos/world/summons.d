@@ -6,7 +6,7 @@
 module dmangos.world.summons;
 
 import std.random : Random;
-import dmangos.world.creature : Creature, CreatureSpawn, TempSpawn, TempSpawnType;
+import dmangos.world.creatures.creature : Creature, CreatureSpawn, TempSpawn, TempSpawnType;
 import dmangos.world.idsource : IdSource;
 import dmangos.world.instances.instancescripting : InstanceScript;
 import dmangos.world.objects.gameobject : GameObject, GameObjectSpawn;
@@ -157,7 +157,7 @@ final class Summons
 
     /// A game object of `entry` at `at` on `map`, of no spawn of the map's (it is in no
     /// other copy, and comes back nowhere), gone after `seconds` (0: with the map); null if there is no such object.
-    /// A game object nobody owns (a spell's, `dmangos.world.guardians`) at `at`, for `seconds` (0: for good).
+    /// A game object nobody owns (a spell's, `dmangos.world.creatures.guardians`) at `at`, for `seconds` (0: for good).
     GameObject summonWildGameObject(Map map, uint entry, Position at, uint seconds)
     {
         return summonGameObjectAt(map, entry, Location(at.x, at.y, at.z, at.orientation), seconds);

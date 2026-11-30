@@ -187,7 +187,7 @@ package:
     @Handles(Opcode.MSG_TALENT_WIPE_CONFIRM, WorldState.inWorld)
     void handleTalentWipeConfirm(const ClientGuid request)
     {
-        import dmangos.world.npchandlers : NpcFlag;
+        import dmangos.world.creatures.npchandlers : NpcFlag;
 
         void refuse()
         {

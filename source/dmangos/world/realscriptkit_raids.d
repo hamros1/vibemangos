@@ -19,7 +19,7 @@ import core.time : Duration, msecs, seconds;
 import std.algorithm.searching : canFind, count;
 import std.format : format;
 import dmangos.bytes : ByteReader;
-import dmangos.world.creature : Creature, TempSpawnType;
+import dmangos.world.creatures.creature : Creature, TempSpawnType;
 import dmangos.world.objects.gameobject : GameObject;
 import dmangos.world.map : Map;
 import dmangos.world.objects.movement : Position;

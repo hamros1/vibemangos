@@ -49,14 +49,14 @@ import dmangos.serialization : serialize;
 import dmangos.bytes : ByteWriter;
 public import dmangos.world.grid : cellSize;
 import dmangos.world.grid : cellCoordinate, cellKey, cellKeyAt, noCell;
-import dmangos.world.creatureai : LinkEvent;
+import dmangos.world.creatures.creatureai : LinkEvent;
 import dmangos.world.unit : UnitRef;
-import dmangos.world.creature : Creature, TempSpawnType;
+import dmangos.world.creatures.creature : Creature, TempSpawnType;
 import dmangos.world.objects.elevators : ElevatorPath;
 import dmangos.world.objects.gameobject : GameObject, GameObjectTemplate, GameObjectType, goStateReady;
 import dmangos.world.objects.gameobjectcollision : GameObjectCollision;
 import dmangos.world.objects.elevators : DockRoute;
-import dmangos.world.motion : MotionWorld;
+import dmangos.world.creatures.motion : MotionWorld;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.objects : counterOf, highGuidOf, makeGuid, maxUpdatePacketBytes, seenByEveryone, seenByOwner,
     UpdateData, UpdatePacket, UpdateValues;
@@ -2495,11 +2495,11 @@ final class Map : MotionWorld
             clearInterest(slot);
     }
 
-    /// Something happened to `source` that linked creatures follow (`dmangos.world.creaturelinking`): it was
+    /// Something happened to `source` that linked creatures follow (`dmangos.world.creatures.creaturelinking`): it was
 
     /// attacked by `enemy` (`LinkEvent.aggro`) or evades.
 
-    /// What linked creatures follow (`dmangos.world.creaturelinking`).
+    /// What linked creatures follow (`dmangos.world.creatures.creaturelinking`).
     void linked(Creature source, LinkEvent event, ulong enemy)
     {
         if (world !is null)
@@ -3869,7 +3869,7 @@ unittest
 /// Objects that move: they tick, change cell, and come into and out of sight as they go.
 unittest
 {
-    import dmangos.world.motion : MotionWorld;
+    import dmangos.world.creatures.motion : MotionWorld;
     import dmangos.world.objects.updatefields : TypeId;
 
     static final class Walker : Moving
@@ -4025,7 +4025,7 @@ unittest
 /// Replication: another node's player sees this node's objects, their changes and moves, and their going.
 unittest
 {
-    import dmangos.world.motion : MotionWorld;
+    import dmangos.world.creatures.motion : MotionWorld;
     import dmangos.world.objects : MovementBlock, UpdateFlags;
     import dmangos.world.cluster.replication : Replicable, Replicator;
     import dmangos.world.objects.updatefields;
@@ -4266,7 +4266,7 @@ unittest
     import core.time : msecs;
     import dmangos.bytes : ByteReader, ByteWriter;
     import dmangos.world.cluster.migration : Migrant, MigrantKind;
-    import dmangos.world.motion : MotionWorld;
+    import dmangos.world.creatures.motion : MotionWorld;
     import dmangos.world.objects : MovementBlock, UpdateFlags, UpdateType;
     import dmangos.world.cluster.replication : Replicable, Replicator;
     import dmangos.world.objects.updatefields;

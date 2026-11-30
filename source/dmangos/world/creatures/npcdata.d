@@ -3,7 +3,7 @@
  * their options, the texts they show, points of interest, trainer greetings, trainers' spell
  * lists, vendors' item lists, and the conditions that decide what is shown.
  */
-module dmangos.world.npcdata;
+module dmangos.world.creatures.npcdata;
 
 import dmangos.log;
 import dmangos.mysql : MySqlConnection;
@@ -329,7 +329,7 @@ private struct VendorRow
     }
 }
 
-package VendorItem[] readVendorItems(MySqlConnection world, uint entry)
+package(dmangos.world) VendorItem[] readVendorItems(MySqlConnection world, uint entry)
 {
     VendorItem[] result;
     foreach (row; world.queryAs!(VendorRow, vendorQuery ~ "npc_vendor WHERE entry = ? ORDER BY slot, item")(entry))

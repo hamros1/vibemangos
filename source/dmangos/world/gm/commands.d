@@ -330,7 +330,7 @@ mixin template ChatCommands()
     import dmangos.world.social.chatstyle : systemChatText;
     import dmangos.world.gm.commands;
     import dmangos.world.gm.commandtable : ChatCommand, commandTable;
-    import dmangos.world.creature : Creature;
+    import dmangos.world.creatures.creature : Creature;
     import dmangos.world.objects : HighGuid, highGuidOf;
     import dmangos.world.opcodes : ChatType, Language;
     import dmangos.protocol.chat : chatPacket;

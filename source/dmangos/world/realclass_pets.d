@@ -1,7 +1,7 @@
 /**
  * The warlock's and the hunter's pet talents, tested on the real data (`dmangos.world.realspelltests`): each by what
- * its 1.12.1 tooltip claims, on a demon summoned or a beast tamed (`dmangos.world.petauras` gives a pet its passive
- * auras and its owner's talents' share; `dmangos.world.creatureprocs` its procs).
+ * its 1.12.1 tooltip claims, on a demon summoned or a beast tamed (`dmangos.world.creatures.petauras` gives a pet its passive
+ * auras and its owner's talents' share; `dmangos.world.creatures.creatureprocs` its procs).
  */
 module dmangos.world.realclass_pets;
 
@@ -13,7 +13,7 @@ import std.format : format;
 import std.math : isClose, round;
 import dmangos.bytes : ByteReader;
 import dmangos.world.auras : Aura, AuraType, makeAura;
-import dmangos.world.creature : Creature, TempSpawnType;
+import dmangos.world.creatures.creature : Creature, TempSpawnType;
 import dmangos.world.objects.movement : MoveType;
 import dmangos.world.opcodes : Opcode;
 import dmangos.world.realspelltests : haveRealData, RealWorld;
@@ -400,7 +400,7 @@ unittest
         invisible[with_] = succubus.auras.find(lesserInvisibility).maxDuration;
         succubus.loseAura(succubus.auras.find(lesserInvisibility), w.context.map(0));
         auto kobold = foe(w, warlock);
-        succubus.ai.react = imported!"dmangos.world.creatureai".ReactState.passive; // (her blows would wake it)
+        succubus.ai.react = imported!"dmangos.world.creatures.creatureai".ReactState.passive; // (her blows would wake it)
         foreach (_; 0 .. 400)
         {
             if (!succubus.ai.castingNow)

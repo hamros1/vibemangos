@@ -11,7 +11,7 @@ import core.time : Duration, msecs, seconds;
 import std.algorithm.searching : canFind;
 import dmangos.bytes : ByteReader;
 import dmangos.world.auras : makeAura;
-import dmangos.world.creature : Creature;
+import dmangos.world.creatures.creature : Creature;
 import dmangos.world.defines : PlayerClass, Power;
 import dmangos.world.opcodes : Opcode;
 import dmangos.world.realspelltests : haveRealData, RealWorld;
@@ -262,7 +262,7 @@ unittest
 /// spawn 6150 (848) runs as it comes (`SPAWN_FLAG_RUN_ON_SPAWN`); a spawn without data (Hogger's) is its template's.
 unittest
 {
-    import dmangos.world.creature : Creature;
+    import dmangos.world.creatures.creature : Creature;
     import dmangos.world.objects.movement : MovementFlags;
     import dmangos.world.objects.updatefields : UNIT_FIELD_FACTIONTEMPLATE;
 
