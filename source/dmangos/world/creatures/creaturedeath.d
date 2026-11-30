@@ -43,11 +43,14 @@ final class DeadCreatures
 
     package(dmangos.world) bool moltenCoreTrash(const ref CreatureSpawn spawn)
     {
-        enum moltenCore = 409, lockout = 7 * 24 * 60 * 60, worldBossRank = 3, instanceBind = 0x01;
+        enum moltenCore = 409, lockout = 7 * 24 * 60 * 60, worldBossRank = 3;
         if (spawn.map != moltenCore || spawn.respawnSeconds == 0 || spawn.respawnSeconds >= lockout)
             return false;
         const template_ = spawn.entry in env.worldData.creatureTemplates;
-        return template_ !is null && template_.rank != worldBossRank && !(template_.extraFlags & instanceBind);
+        import dmangos.world.creatures.creature : CreatureExtraFlag;
+
+        return template_ !is null && template_.rank != worldBossRank
+            && !(template_.extraFlags & CreatureExtraFlag.instanceBind);
     }
 
     /// A creature died: its respawn time is saved at once; it comes back when it says.

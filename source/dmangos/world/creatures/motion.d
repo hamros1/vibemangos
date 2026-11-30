@@ -909,13 +909,14 @@ final class FollowMovement : MovementGenerator
  */
 MovementGenerator selectMovement(const Creature creature, const WaypointStore waypoints)
 {
-    enum uint runDuringWander = 0x20; // CREATURE_EXTRA_FLAG_RUN_DURING_WANDER
     const spawn = creature.spawn;
     switch (spawn.movementType)
     {
     case MotionType.random:
-        return new WanderMovement(Vector3(spawn.x, spawn.y, spawn.z), spawn.wanderDistance,
-            (creature.template_.extraFlags & runDuringWander) != 0);
+        import dmangos.world.creatures.creature : CreatureExtraFlag;
+
+        const runs = (creature.template_.extraFlags & CreatureExtraFlag.runDuringWander) != 0;
+        return new WanderMovement(Vector3(spawn.x, spawn.y, spawn.z), spawn.wanderDistance, runs);
     case MotionType.waypoint, MotionType.path, MotionType.linearWaypoint:
         const path = waypoints is null ? null : waypoints.defaultPath(spawn.entry, spawn.guid);
         if (path.length == 0)
