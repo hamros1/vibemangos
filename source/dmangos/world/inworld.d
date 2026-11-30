@@ -972,7 +972,7 @@ private:
         if (zoneTimer.update(elapsed) && zoneTimer.consume())
         {
             explorer.checkZone();
-            worldPvpCheck(); // the towers' capture bar, the zones' buffs, the Silithyst (`dmangos.world.worldpvp`)
+            worldPvpCheck(); // the towers' capture bar, the zones' buffs, the Silithyst (`dmangos.world.events.worldpvp`)
             updateRemoteLootOffers();
             if (const target = migrationTarget())
                 if (migrateTo(target))

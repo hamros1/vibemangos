@@ -26,7 +26,7 @@ import dmangos.world.creature : CreatureAddon, CreatureClassStats, CreatureSpawn
 import dmangos.world.gameobject : GameObjectSpawn, GameObjectTemplate, GameObjectType;
 import dmangos.world.bgqueue : BattlegroundTemplate, BattlegroundType;
 import dmangos.world.enchantments : EnchantmentEffect, EnchantmentType, RandomEnchantment;
-import dmangos.world.gameevents : GameEvent, ScheduleType;
+import dmangos.world.events.gameevents : GameEvent, ScheduleType;
 import dmangos.world.creaturelinking : CreatureLinks, Formation;
 import dmangos.world.grid : cellKeyAt;
 import dmangos.world.motion : MotionType, WaypointNode, WaypointStore;
@@ -552,7 +552,7 @@ final class WorldData
     BroadcastText[int] scriptTexts;                 /// `script_texts`, by (negative) entry
     uint[int] scriptTextSounds;                     /// their sounds
     DbScriptData dbScripts;
-    import dmangos.world.weather : ZoneChances;
+    import dmangos.world.events.weather : ZoneChances;
     ZoneChances[uint] weatherChances;               /// `game_weather`, by zone                         /// `dbscripts_on_*`
     OnKillReputation[uint] onKillReputation;        /// `creature_onkill_reputation`, by creature entry
     Spillover[uint] spillovers;                     /// `reputation_spillover_template`, by faction
@@ -773,7 +773,7 @@ final class WorldData
         data.pets = PetData.load(world);
         data.dbScripts = DbScriptData.load(world);
         {
-            import dmangos.world.weather : SeasonChances, ZoneChances;
+            import dmangos.world.events.weather : SeasonChances, ZoneChances;
 
             foreach (row; world.query!("SELECT zone, spring_rain_chance, spring_snow_chance, spring_storm_chance, "
                 ~ "summer_rain_chance, summer_snow_chance, summer_storm_chance, fall_rain_chance, fall_snow_chance, "
@@ -993,7 +993,7 @@ final class WorldData
             creatureClassStats[classStatsKey(row.get!uint(0), row.get!uint(1))] = CreatureClassStats(row.get!uint(2),
                 row.get!uint(3), row.get!float(4), row.get!float(5), row.get!float(6), row.get!float(7));
 
-        // The game events' spawns (`dmangos.world.gameevents`): in the world or not as their events are.
+        // The game events' spawns (`dmangos.world.events.gameevents`): in the world or not as their events are.
         foreach (row; world.query!"SELECT guid, event FROM game_event_creature"())
             creatureGameEvents[row.get!uint(0)] = cast(short) row.get!int(1);
         foreach (row; world.query!"SELECT guid, event FROM game_event_gameobject"())

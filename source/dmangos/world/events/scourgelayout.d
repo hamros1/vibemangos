@@ -1,7 +1,7 @@
 /// Associates the database's event spawns with their ground camp or hovering necropolis.
-module dmangos.world.scourgelayout;
+module dmangos.world.events.scourgelayout;
 
-import dmangos.world.scourge : CampDefeated, InvasionState, invasionZones;
+import dmangos.world.events.scourge : CampDefeated, InvasionState, invasionZones;
 import dmangos.world.movement : Position;
 import dmangos.world.data.worlddata : WorldData;
 

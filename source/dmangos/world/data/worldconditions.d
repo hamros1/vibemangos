@@ -9,11 +9,11 @@ module dmangos.world.data.worldconditions;
 import core.time : MonoTime;
 import dmangos.world.battleground : Battlegrounds;
 import dmangos.world.dungeons : Dungeons;
-import dmangos.world.gameevents : EventCalendar;
+import dmangos.world.events.gameevents : EventCalendar;
 import dmangos.world.instancescripting : InstanceScript;
 import dmangos.world.map : Map;
-import dmangos.world.scourge : InvasionFollower;
-import dmangos.world.wareffort : WarEffortFollower;
+import dmangos.world.events.scourge : InvasionFollower;
+import dmangos.world.events.wareffort : WarEffortFollower;
 import dmangos.world.worldenvironment : WorldEnvironment;
 
 /// See the module documentation.
@@ -138,8 +138,8 @@ final class WorldConditions
     /// A realm-wide world state: the war effort's and the invasion's.
     int realmState(uint id)
     {
-        import dmangos.world.scourge : invasionZones;
-        import dmangos.world.wareffort : resources, worldStateDaysLeft;
+        import dmangos.world.events.scourge : invasionZones;
+        import dmangos.world.events.wareffort : resources, worldStateDaysLeft;
 
         if (id == worldStateDaysLeft)
             return cast(int) warEffort.warEffort.daysLeft(env.unixTime);
@@ -163,8 +163,8 @@ final class WorldConditions
     /// Whether world script condition `id` is `expected`.
     bool worldScript(uint id, uint expected)
     {
-        import dmangos.world.scourge : invasionZones;
-        import dmangos.world.wareffort : resources, worldStateDaysLeft;
+        import dmangos.world.events.scourge : invasionZones;
+        import dmangos.world.events.wareffort : resources, worldStateDaysLeft;
 
         if (id == worldStateDaysLeft)
             return warEffort.warEffort.daysLeft(env.unixTime) == expected;

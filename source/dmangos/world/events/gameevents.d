@@ -28,12 +28,12 @@
  * events the server's state starts, every node starts as it hears of that state (the war effort's, from
  * its service).
  */
-module dmangos.world.gameevents;
+module dmangos.world.events.gameevents;
 
 import core.time : Duration, minutes, MonoTime, msecs, seconds;
 import dmangos.world.creature : Creature, CreatureParts, CreatureSpawn, CreatureTemplate, Npc, NpcStandIn, TempSpawn, TempSpawnType, VirtualItem;
 import dmangos.world.gameobject : GameObject, GameObjectSpawn, GameObjectTemplate, GameObjectType, GoLootState;
-import dmangos.world.worldpvp : WorldPvp, WorldPvpFollower, WorldPvpHost;
+import dmangos.world.events.worldpvp : WorldPvp, WorldPvpFollower, WorldPvpHost;
 import dmangos.world.map : Inhabitant, Map, MapObject, MapSettings, VisibilityFacts;
 import dmangos.world.data.worlddata : EventCreature, EventMail, PoolMember, Ship, SpawnGroupCondition, SpellListEntry, WorldData;
 import dmangos.world.context : WorldContext;
@@ -96,12 +96,12 @@ final class EventCalendar
         this.world = world;
     }
 
-    /// The game events, and which are active (`dmangos.world.gameevents`).
+    /// The game events, and which are active (`dmangos.world.events.gameevents`).
     GameEvents gameEvents;
 
-    package MonoTime gameEventsChecked;
+    package(dmangos.world) MonoTime gameEventsChecked;
 
-    package long scheduledDay; // the day the events' dates were last worked out for
+    package(dmangos.world) long scheduledDay; // the day the events' dates were last worked out for
 
     /// Whether creature spawn `guid` is in the world as its game event (if any) stands.
     bool creatureInEvents(uint guid)
@@ -118,7 +118,7 @@ final class EventCalendar
     /// effort does (its piles of supplies).
     bool gameObjectInEvents(uint guid)
     {
-        import dmangos.world.wareffort : isSupplyPile;
+        import dmangos.world.events.wareffort : isSupplyPile;
 
         if (world.invasionHere.invasionLayout !is null)
             if (const site = guid in world.invasionHere.invasionLayout.objects)
@@ -132,14 +132,14 @@ final class EventCalendar
         return true;
     }
 
-    package bool eventActivatesObject(uint guid)
+    package(dmangos.world) bool eventActivatesObject(uint guid)
     {
         return WorldPvp.follows(guid) || (world.invasionHere.invasionLayout !is null && guid in world.invasionHere.invasionLayout.objects
             && world.invasionHere.invasionLayout.objects[guid].present(world.invasionHere.invasion));
     }
 
     /// The events made active and inactive by the clock; their spawns come and go in the loaded cells.
-    package void updateGameEvents(MonoTime now, bool force = false)
+    package(dmangos.world) void updateGameEvents(MonoTime now, bool force = false)
     {
         import core.time : seconds;
         import dmangos.log : info;
@@ -169,16 +169,16 @@ final class EventCalendar
             gameEventSpawnsChanged();
     }
 
-    package bool eventStatusRead;
+    package(dmangos.world) bool eventStatusRead;
 
-    package bool[ushort] eventsOnBefore; /// `game_event_status`: what was on when last looked (across restarts)
+    package(dmangos.world) bool[ushort] eventsOnBefore; /// `game_event_status`: what was on when last looked (across restarts)
 
     /**
      * A game event's letters (`game_event_mail`): as it starts, and (negative rows) as it ends, compared with
      * what `game_event_status` says was on, so a restart sends nothing for an event already on; one that
      * ended while the server was down sends its ending letters when it comes back up.
      */
-    package void eventMails()
+    package(dmangos.world) void eventMails()
     {
         if (!eventStatusRead)
         {
@@ -204,7 +204,7 @@ final class EventCalendar
     }
 
     /// After events changed: in every loaded map, spawns now away go, and spawns now in come (where their cells are loaded).
-    package void gameEventSpawnsChanged()
+    package(dmangos.world) void gameEventSpawnsChanged()
     {
         import dmangos.world.grid : cellKeyAt;
 
@@ -285,9 +285,9 @@ final class EventCalendar
     }
 
     /// Whether game object spawn `guid` comes and goes as the events (or the war effort) say.
-    package bool eventObject(uint guid)
+    package(dmangos.world) bool eventObject(uint guid)
     {
-        import dmangos.world.wareffort : isSupplyPile;
+        import dmangos.world.events.wareffort : isSupplyPile;
 
         return (guid in env.worldData.gameObjectGameEvents) !is null || isSupplyPile(guid) || WorldPvp.follows(guid);
     }

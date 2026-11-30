@@ -160,7 +160,7 @@ These are pointer results crossing function scope. “Owner-backed” marks an e
 | `source/dmangos/world/data/worlddata.d:508` | `mapEntranceTrigger` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
 | `source/dmangos/world/data/worlddata.d:522` | `findTeleport` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
 | `source/dmangos/world/data/worlddata.d:559` | `createInfo` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
-| `source/dmangos/world/worldpvp.d:1348` | `worldPvpGraveyard` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
+| `source/dmangos/world/events/worldpvp.d:1348` | `worldPvpGraveyard` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
 | `source/dmangos/world/worldspelltests.d:27` | `scripted` | Test helper returns a world-data row. Keep fixture alive for its consumers. |
 
 ## Pointer usage table
@@ -2089,7 +2089,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 |---:|---|---|---|
 | 149 | type | <code>return seconds * (nextLevelXp * 0.05f / 2 / eightHours) * rate;</code> | P |
 
-### `source/dmangos/world/gameevents.d`
+### `source/dmangos/world/events/gameevents.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -4029,7 +4029,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 221 | addr | <code>case UnitKind.creature: return &amp;creature.values;</code> | R |
 | 689 | lookup | <code>&#124;&#124; aura.caster in shardGiven)</code> | A |
 
-### `source/dmangos/world/wareffort.d`
+### `source/dmangos/world/events/wareffort.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -4093,7 +4093,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 1749 | lookup | <code>if (const id = guid in groupOf[type])</code> | A |
 | 1751 | deref | <code>const group = groups[*id];</code> | D |
 
-### `source/dmangos/world/worldpvp.d`
+### `source/dmangos/world/events/worldpvp.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|

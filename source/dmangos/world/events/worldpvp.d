@@ -28,7 +28,7 @@
  * "A server reboot will reset the battle"), so it is not saved: it moves with the service, and starts anew otherwise.
  * The rules and their sources are in docs/FORMULAS.md ("World PvP").
  */
-module dmangos.world.worldpvp;
+module dmangos.world.events.worldpvp;
 
 import core.time : Duration, seconds;
 
@@ -1137,18 +1137,18 @@ unittest
 /// World PvP on the player's side: `Character` mixes it in.
 mixin template WorldPvpHandlers()
 {
-    import dmangos.world.worldpvp;
+    import dmangos.world.events.worldpvp;
 
     /// The tower whose capture bar the player sees (in range of it), -1 for none; and whether it counts there (alive,
     /// flagged for PvP, seen: not stealthed or invisible).
-    package int worldPvpTower = -1;
+    package(dmangos.world) int worldPvpTower = -1;
     /// ditto
-    package bool worldPvpCounted;
+    package(dmangos.world) bool worldPvpCounted;
     // Whether it carried Silithyst at the last look, and where.
     private bool carriedSilithyst;
 
     /// The player's side.
-    package @property PvpTeam worldPvpTeam()
+    package(dmangos.world) @property PvpTeam worldPvpTeam()
     {
         import dmangos.world.data.clientdata : Team;
 
@@ -1156,12 +1156,12 @@ mixin template WorldPvpHandlers()
     }
 
     /// World PvP's world states for this player in `zone` (`SMSG_INIT_WORLD_STATES`).
-    package uint[2][] worldPvpStates(uint zone)
+    package(dmangos.world) uint[2][] worldPvpStates(uint zone)
     {
         return worldPvp.state.worldStates(zone, zone == zoneEasternPlaguelands ? worldPvpTower : -1);
     }
 
-    package int conditionWorldState(uint id)
+    package(dmangos.world) int conditionWorldState(uint id)
     {
         foreach (field; worldPvpStates(player.data.zone))
             if (field[0] == id)
@@ -1173,7 +1173,7 @@ mixin template WorldPvpHandlers()
      * Each second (the zone check): the tower in range and the capture bar, the zones' buffs, and the Silithyst (the
      * PvP flag while it is carried; a mound where it was lost otherwise than at its camp).
      */
-    package void worldPvpCheck()
+    package(dmangos.world) void worldPvpCheck()
     {
         import dmangos.world.defines : UnitFlags;
         import dmangos.world.player : DeathState;
@@ -1210,7 +1210,7 @@ mixin template WorldPvpHandlers()
     }
 
     /// The service's news: what changed in this player's zone, and its buffs.
-    package void worldPvpHeard(const ref WorldPvp before)
+    package(dmangos.world) void worldPvpHeard(const ref WorldPvp before)
     {
         const zone = player.data.zone;
         const tower = zone == zoneEasternPlaguelands ? worldPvpTower : -1;
@@ -1257,7 +1257,7 @@ mixin template WorldPvpHandlers()
     }
 
     /// `team` took the tower the player was counted at: bonus honor and the quest credit.
-    package void worldPvpRewardCapture(uint questCredit)
+    package(dmangos.world) void worldPvpRewardCapture(uint questCredit)
     {
         import dmangos.world.honor : HonorType;
 
@@ -1271,7 +1271,7 @@ mixin template WorldPvpHandlers()
      * Silithus without it (true: nothing happens otherwise); a Lordaeron Shrine serves its side only. Whether the use is
      * done with.
      */
-    package bool worldPvpObjectUsed(imported!"dmangos.world.gameobject".GameObject go)
+    package(dmangos.world) bool worldPvpObjectUsed(imported!"dmangos.world.gameobject".GameObject go)
     {
         const entry = go.spawn.entry;
         if (entry == silithystGeyser || entry == silithystMound)
@@ -1294,7 +1294,7 @@ mixin template WorldPvpHandlers()
 
     /// The player walked into an area trigger: at its side's camp, its Silithyst is turned in. Whether it was a
     /// camp's.
-    package bool worldPvpAreaTrigger(uint id)
+    package(dmangos.world) bool worldPvpAreaTrigger(uint id)
     {
         import dmangos.world.honor : HonorType;
 
@@ -1325,7 +1325,7 @@ mixin template WorldPvpHandlers()
      * was, a mound for anyone, and goes from the player (its aura ends on leaving the world: `AuraInterruptFlags`
      * 0x80000; a lost connection must not keep it either).
      */
-    package void worldPvpLeaving()
+    package(dmangos.world) void worldPvpLeaving()
     {
         if (player is null || player.auras.find(spellSilithyst) is null)
             return;
@@ -1334,7 +1334,7 @@ mixin template WorldPvpHandlers()
     }
 
     /// The player dies (before its auras go): its Silithyst falls where it does.
-    package void worldPvpDied()
+    package(dmangos.world) void worldPvpDied()
     {
         if (player.auras.find(spellSilithyst) !is null)
             dropSilithyst();
@@ -1351,7 +1351,7 @@ mixin template WorldPvpHandlers()
      * Fungal Vale (1.12.1: "Players who die in the Fungal Vale will now port to the Crown Guard Tower graveyard if
      * their faction controls that tower"): the graveyard for a player who died in `area`, if world PvP decides it.
      */
-    package const(imported!"dmangos.world.data.clientdata".WorldSafeLocsEntry)* worldPvpGraveyard(uint area)
+    package(dmangos.world) const(imported!"dmangos.world.data.clientdata".WorldSafeLocsEntry)* worldPvpGraveyard(uint area)
     {
         if (area != areaFungalVale || worldPvp.state.towers[Tower.crownGuard].holder != holderOf(worldPvpTeam))
             return null;

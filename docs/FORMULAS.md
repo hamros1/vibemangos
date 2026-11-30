@@ -780,7 +780,7 @@ except where said.
 
 ## World PvP
 
-**What:** the Eastern Plaguelands' four towers and Silithus's Silithyst, added in 1.12 (world/worldpvp.d).
+**What:** the Eastern Plaguelands' four towers and Silithus's Silithyst, added in 1.12 (world/events/worldpvp.d).
 
 **Source: the 1.12.1 client's data and the world database first.** Most of the rules are data:
 

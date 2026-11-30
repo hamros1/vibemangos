@@ -19,7 +19,7 @@ import dmangos.world.spellids;
 import dmangos.world.honor : HonorHandlers;
 import dmangos.world.pvp : PvP;
 import dmangos.world.battleground : BattlegroundHandlers;
-import dmangos.world.worldpvp : WorldPvpHandlers;
+import dmangos.world.events.worldpvp : WorldPvpHandlers;
 import dmangos.world.enchanting : Enchanting;
 import dmangos.world.itemuse : ItemUse;
 import dmangos.world.professions : Professions;
@@ -181,8 +181,8 @@ final class Character : OnlinePlayer, Looter
         imported!"dmangos.world.creaturedeath".DeadCreatures deadCreatures; /// the world context's, given at construction
         imported!"dmangos.world.grouprelay".GroupRelay groupRelay; /// the world context's, given at construction
         imported!"dmangos.script.registry".ScriptRuntime scripts; /// the world context's, given at construction
-        imported!"dmangos.world.worldpvp".WorldPvpFollower worldPvp; /// the world context's, given at construction
-        imported!"dmangos.world.scourge".InvasionFollower invasionHere; /// the world context's, given at construction
+        imported!"dmangos.world.events.worldpvp".WorldPvpFollower worldPvp; /// the world context's, given at construction
+        imported!"dmangos.world.events.scourge".InvasionFollower invasionHere; /// the world context's, given at construction
         MonoTime migratedAt;     // when the player last moved between nodes
         Player player;           // while in the world
         MonoTime enteredWorld;
@@ -1533,7 +1533,7 @@ unittest
 // A quest of a game event is given only while the event is on.
 unittest
 {
-    import dmangos.world.gameevents : GameEvent, ScheduleType;
+    import dmangos.world.events.gameevents : GameEvent, ScheduleType;
     import dmangos.world.movement : Position;
     import dmangos.world.quests : Quest;
     import dmangos.world.testclient;

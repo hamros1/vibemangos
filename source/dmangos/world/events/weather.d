@@ -4,7 +4,7 @@
  * chances of rain, snow and storms; the players in the zone see it (`SMSG_WEATHER`), and a player
  * entering a zone gets its weather, or fine weather where it has none.
  */
-module dmangos.world.weather;
+module dmangos.world.events.weather;
 
 import std.random : Random, uniform, uniform01;
 
@@ -189,7 +189,7 @@ unittest
     import dmangos.world.opcodes : Opcode;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
-    import dmangos.world.weatherservice : WeatherHost;
+    import dmangos.world.events.weatherservice : WeatherHost;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);

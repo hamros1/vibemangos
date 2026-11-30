@@ -911,7 +911,7 @@ struct CreatureContext
     /// before (`EnterEvadeMode` out of a fight, `MoveTargetedHome`).
     ActionResult sendHome(EntityRef creature = EntityRef.init) { return host.hostSendHome(creature ? creature : host.hostSelf()); }
 
-    // The war effort (the server-wide state that opens Ahn'Qiraj, `dmangos.world.wareffort`):
+    // The war effort (the server-wide state that opens Ahn'Qiraj, `dmangos.world.events.wareffort`):
 
     /**
      * What quest `quest` asked for (its first required item's count) was handed in, and counts for the war
@@ -1112,7 +1112,7 @@ struct GameObjectContext
     /// The area (`AreaTable.dbc`) it stands in, as the map's terrain has it; 0 if unknown.
     @property uint areaId() { return host.hostAreaId(); }
 
-    // The war effort (`dmangos.world.wareffort`):
+    // The war effort (`dmangos.world.events.wareffort`):
 
     /**
      * The war effort's phase as this server last heard it: 0 not begun, 1 gathering, 2 carrying the

@@ -1,7 +1,7 @@
 /** Original 1.11 Scourge Invasion. The cluster places one progression service per realm.
  * The database has three camps per necropolis. A victory is a complete zone defense.
  */
-module dmangos.world.scourge;
+module dmangos.world.events.scourge;
 
 import core.time : Duration, minutes, MonoTime, msecs, seconds;
 import dmangos.world.opcodes : ChatType, Language, Opcode;
@@ -245,7 +245,7 @@ final class InvasionFollower
     import dmangos.world.worldenvironment : WorldEnvironment;
     private WorldEnvironment env; /// what it runs on (docs/ARCHITECTURE.md, "Dependencies")
 
-    import dmangos.world.scourgelayout : InvasionLayout;
+    import dmangos.world.events.scourgelayout : InvasionLayout;
 
     private WorldContext world;
 
@@ -259,10 +259,10 @@ final class InvasionFollower
 
     InvasionState invasion;
 
-    package InvasionHost newInvasionHost(const(ubyte)[] moved)
+    package(dmangos.world) InvasionHost newInvasionHost(const(ubyte)[] moved)
     {
         import dmangos.plaindata : decode;
-        import dmangos.world.scourge : invasionSaveId;
+        import dmangos.world.events.scourge : invasionSaveId;
         InvasionHost host;
         if (moved.length)
             decode(moved, host.state);
@@ -276,7 +276,7 @@ final class InvasionFollower
 
     void askInvasion()
     {
-        import dmangos.world.scourge : InvasionQuery;
+        import dmangos.world.events.scourge : InvasionQuery;
         world.services.call!(InvasionHost.current)(InvasionQuery(env.node), (InvasionState s) { invasionHeard(s); });
     }
 

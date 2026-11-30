@@ -8,8 +8,8 @@ service on the caller's own node is a direct function call; a call to one on ano
 the cluster's links and its reply comes back the same way. Callers do not know which it was.
 
 The code is `cluster/services.d`. The services are `ChannelsHost` (`world/channelservice.d`),
-`BattlegroundQueueHost` (`world/bgqueue.d`), `WarEffortHost` (`world/wareffort.d`), `WorldPvpHost`
-(`world/worldpvp.d`), `InvasionHost` (`world/scourge.d`) and `WeatherHost` (`world/weatherservice.d`).
+`BattlegroundQueueHost` (`world/bgqueue.d`), `WarEffortHost` (`world/events/wareffort.d`), `WorldPvpHost`
+(`world/events/worldpvp.d`), `InvasionHost` (`world/events/scourge.d`) and `WeatherHost` (`world/events/weatherservice.d`).
 
 ## Why services
 
@@ -200,7 +200,7 @@ clear the player's queue slots or channel membership by reporting a logout.
 
 ### The Ahn'Qiraj war effort
 
-`WarEffortHost` (`world/wareffort.d`) holds the war effort (`WarEffort`: the phase, when it ends, the
+`WarEffortHost` (`world/events/wareffort.d`) holds the war effort (`WarEffort`: the phase, when it ends, the
 thirty resource counters, the piles' tier while the supplies are carried, the fallen Colossi). The officers'
 scripts call `contribute` when a resource quest is turned in, the Scarab Gong's calls `gong`, and a Colossus
 dying calls `colossusDied`; `current` answers a node starting. Its `tick` moves the timed phases on
@@ -216,7 +216,7 @@ goes on with the state it moved with; started anew (first grant, or its node los
 
 ### World PvP
 
-`WorldPvpHost` (`world/worldpvp.d`) holds the state of 1.12's world PvP (`WorldPvp`): each Eastern Plaguelands tower's
+`WorldPvpHost` (`world/events/worldpvp.d`) holds the state of 1.12's world PvP (`WorldPvp`): each Eastern Plaguelands tower's
 slider, holder and how often it was taken, and Silithus's Silithyst counts and favored side.
 
 **Why a service, not the node that owns the zone.** A tower is taken by the players within 80 yards of it, and those
