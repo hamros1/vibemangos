@@ -10,7 +10,7 @@
  */
 module dmangos.world.relations;
 
-import dmangos.world.clientdata : ClientData, FactionEntry, FactionTemplateEntry;
+import dmangos.world.data.clientdata : ClientData, FactionEntry, FactionTemplateEntry;
 import dmangos.world.defines : UnitFlags;
 import dmangos.world.reputation : Reputation;
 

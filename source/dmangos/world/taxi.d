@@ -7,7 +7,7 @@
 module dmangos.world.taxi;
 
 import dmangos.vmap.math : Vector3;
-import dmangos.world.clientdata : ClientData, Team, TaxiNodesEntry;
+import dmangos.world.data.clientdata : ClientData, Team, TaxiNodesEntry;
 import dmangos.world.movement : Position;
 
 /// How fast a player flies, in yards a second.
@@ -235,7 +235,7 @@ bool planFlight(const ClientData client, const(uint)[] nodes, float priceRate, o
 unittest
 {
     import dmangos.dbc : buildDbc;
-    import dmangos.world.clientdata : taxiNodesFormat, taxiPathFormat, taxiPathNodeFormat;
+    import dmangos.world.data.clientdata : taxiNodesFormat, taxiPathFormat, taxiPathNodeFormat;
 
     import dmangos.bytes : bits = floatBits;
     uint[] node(uint id, float x, float y, uint alliance)

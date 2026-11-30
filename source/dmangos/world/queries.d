@@ -10,7 +10,7 @@ import dmangos.world.defines : ItemClass;
 import dmangos.world.gameobject : GameObjectTemplate;
 import dmangos.world.opcodes : ChatType, Language;
 import dmangos.world.spells : SpellData;
-import dmangos.world.worlddata : ItemTemplate;
+import dmangos.world.data.worlddata : ItemTemplate;
 
 /// The body of `SMSG_ITEM_QUERY_SINGLE_RESPONSE` for `item`.
 ubyte[] itemQueryResponse(uint entry, const ItemTemplate* item, const SpellData spells)
@@ -206,7 +206,7 @@ unittest
 
 unittest
 {
-    import dmangos.world.worlddata : ItemSpell;
+    import dmangos.world.data.worlddata : ItemSpell;
 
     auto spells = new SpellData;
     // An unknown item: just the entry with the top bit set.

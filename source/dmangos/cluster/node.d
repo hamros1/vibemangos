@@ -3561,7 +3561,7 @@ unittest
 unittest
 {
     import dmangos.dbc : buildDbc;
-    import dmangos.world.clientdata : factionTemplateFormat;
+    import dmangos.world.data.clientdata : factionTemplateFormat;
     import dmangos.world.grid : cellKeyAt;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.replication : encodeState;

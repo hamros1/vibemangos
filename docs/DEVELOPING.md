@@ -105,7 +105,7 @@ and the connection's `account`, ...).
 
 ### Read another DBC file
 
-In `world/clientdata.d`:
+In `world/data/clientdata.d`:
 
 1. Declare the record struct, with fields in file order.
 2. Write its format string, one letter per field of the file. The store checks at compile time that
@@ -134,7 +134,7 @@ column → field pairs that the loader is generated from. Validate the rows as t
 
 ### Read or write the characters database
 
-1. Declare the method in the `WorldDatabase` interface (`world/database.d`).
+1. Declare the method in the `WorldDatabase` interface (`world/data/database.d`).
 2. Write the SQL in `CharacterStatements` (`world/characterdb.d`), against the schema's columns
    exactly (the rows must stay readable by any server on the same schema), and forward to it from
    `MySqlWorldDatabase`.

@@ -539,7 +539,7 @@ final class Rituals
 unittest
 {
     import dmangos.dbc : buildDbc;
-    import dmangos.world.clientdata : spellDurationFormat;
+    import dmangos.world.data.clientdata : spellDurationFormat;
     import dmangos.world.creature : TempSpawnType;
     import dmangos.world.grid : cellKeyAt;
     import dmangos.world.inworld : ArrivalAction;

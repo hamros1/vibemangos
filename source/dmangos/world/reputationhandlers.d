@@ -174,7 +174,7 @@ final class Reputations
     /// ditto, by the creature's entry and level (a kill on another node)
     package void rewardKillReputation(uint creatureEntry, uint level, float rate)
     {
-        import dmangos.world.clientdata : Team;
+        import dmangos.world.data.clientdata : Team;
 
         const onKill = creatureEntry in env.worldData.onKillReputation;
         if (onKill is null || me.player.reputation is null)
@@ -347,7 +347,7 @@ unittest
     import std.algorithm.searching : canFind;
     import dmangos.bytes : ByteReader, ByteWriter;
     import dmangos.dbc : buildDbc;
-    import dmangos.world.clientdata : factionFormat;
+    import dmangos.world.data.clientdata : factionFormat;
     import dmangos.world.creature : Creature;
     import dmangos.world.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
@@ -359,7 +359,7 @@ unittest
     import dmangos.world.testclient;
     import dmangos.world.testdata;
     import dmangos.world.updatefields;
-    import dmangos.world.worlddata : OnKillReputation;
+    import dmangos.world.data.worlddata : OnKillReputation;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -430,7 +430,7 @@ unittest
 {
     import dmangos.bytes : ByteWriter;
     import dmangos.dbc : buildDbc;
-    import dmangos.world.clientdata : factionFormat, spellRangeFormat;
+    import dmangos.world.data.clientdata : factionFormat, spellRangeFormat;
     import dmangos.world.movement : Position;
     import dmangos.world.opcodes;
     import dmangos.world.player : Player;

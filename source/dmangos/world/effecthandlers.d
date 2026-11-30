@@ -868,7 +868,7 @@ version (unittest)
     final class Arena
     {
         import dmangos.world.context : WorldContext;
-        import dmangos.world.database : MemoryWorldDatabase;
+        import dmangos.world.data.database : MemoryWorldDatabase;
 
         MemoryWorldDatabase db;
         WorldContext context;
@@ -881,7 +881,7 @@ version (unittest)
         this()
         {
             import dmangos.dbc : buildDbc;
-            import dmangos.world.clientdata : factionTemplateFormat, spellCastTimesFormat, spellDurationFormat,
+            import dmangos.world.data.clientdata : factionTemplateFormat, spellCastTimesFormat, spellDurationFormat,
                 spellRadiusFormat, spellRangeFormat;
             import dmangos.world.objects : HighGuid, makeGuid;
             import dmangos.world.testclient : loggedIn, newCreationContext, newDatabase;
@@ -1166,7 +1166,7 @@ unittest
     // The creature's cast at it under way: Vanish stops it (CMaNGOS's `InterruptSpellsCastedOnMe`).
     {
         import dmangos.dbc : buildDbc;
-        import dmangos.world.clientdata : spellCastTimesFormat;
+        import dmangos.world.data.clientdata : spellCastTimesFormat;
 
         a.context.client.spellCastTimes = typeof(a.context.client.spellCastTimes).parse(buildDbc(spellCastTimesFormat,
             [[1u, 0, 0, 0], [2u, 3000, 0, 3000]]), "SpellCastTimes.dbc");
@@ -1269,7 +1269,7 @@ unittest
     const first = session.trapSlots[0];
     assert(first && cast(GameObject) a.map.findObject(first) !is null);
     import dmangos.dbc : buildDbc;
-    import dmangos.world.clientdata : lockFormat;
+    import dmangos.world.data.clientdata : lockFormat;
     import dmangos.world.auras : makeAura;
     import dmangos.world.testclient : loggedIn, newCreationContext;
     import dmangos.world.replication : encodeState;

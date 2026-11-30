@@ -42,14 +42,14 @@ import std.math : round;
 
 import dmangos.auth.accounts : AccountLevel;
 import dmangos.log;
-import dmangos.world.clientdata;
+import dmangos.world.data.clientdata;
 import dmangos.world.inventory;
 import dmangos.world.objects : HighGuid, makeGuid, UpdateValues;
 public import dmangos.world.defines; // the inventory positions are part of this module's interface
 import dmangos.world.spells;
 import dmangos.world.stats : healthBonusFromStamina, manaBonusFromIntellect;
 import dmangos.world.updatefields : maxPlayerSkills, TypeId;
-import dmangos.world.worlddata;
+import dmangos.world.data.worlddata;
 
 // ---------------------------------------------------------------------------
 // Constants

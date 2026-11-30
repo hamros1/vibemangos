@@ -7,7 +7,7 @@ module dmangos.protocol.guild;
 import dmangos.serialization;
 import dmangos.bytes : ByteWriter;
 import dmangos.protocol.packet : Packet;
-import dmangos.world.database : GuildRecord;
+import dmangos.world.data.database : GuildRecord;
 import dmangos.world.guild : GuildCommand, GuildError, GuildEvent, maxRanks;
 import dmangos.world.opcodes : Opcode;
 

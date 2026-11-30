@@ -21,7 +21,7 @@ import dmangos.mysql : Column, DatabaseException, MySqlConnection;
 import dmangos.world.inventory : ItemChange, ItemRecord, ItemState;
 import dmangos.world.player : CharacterData, CharacterProgress, HomeBind, tutorialFields;
 import dmangos.world.playercreate : NewCharacter, NewSkill, NewSpell, maxEnchantmentSlot;
-import dmangos.world.database : AuraRecord, TicketRecord, BattlegroundData, PvpStatsBattleground, PvpStatsPlayer, HonorColumns, HonorPointRecord, HonorRecord, CooldownRecord, PetRecord, PetSpellRecord, GuildEventRecord, GuildMemberRecord, GuildRankRecord, GuildRecord,
+import dmangos.world.data.database : AuraRecord, TicketRecord, BattlegroundData, PvpStatsBattleground, PvpStatsPlayer, HonorColumns, HonorPointRecord, HonorRecord, CooldownRecord, PetRecord, PetSpellRecord, GuildEventRecord, GuildMemberRecord, GuildRankRecord, GuildRecord,
     PetitionRecord, SocialRow, CorpseRecord, InstanceBindRecord, InstanceRecord, InstanceRecords,
     InstanceRespawnRecord, MailRecord, ServiceCheckpoint, GroupLootRotation, LootCoinCredit, LootCoinRedemption,
     LootAwardKey, LootAwardResult, lootAwardClaimed, lootAwardClaimSeconds, BattlegroundCheckpoint, BattlegroundReward, BattlegroundPayment, BattlegroundEventReward,
@@ -29,7 +29,7 @@ import dmangos.world.database : AuraRecord, TicketRecord, BattlegroundData, PvpS
 import dmangos.world.reputation : ReputationRecord;
 import dmangos.world.auctionhouse : AuctionRecord;
 import dmangos.world.quests : QuestState, QuestStatus;
-import dmangos.world.worlddata : CreateAction;
+import dmangos.world.data.worlddata : CreateAction;
 
 /// Who a character belongs to.
 struct CharacterOwner
@@ -1026,9 +1026,9 @@ final class CharacterStatements
         creaturePoolsReady = true;
     }
 
-    imported!"dmangos.world.database".CreaturePoolState[uint] loadCreaturePoolStates(uint realm)
+    imported!"dmangos.world.data.database".CreaturePoolState[uint] loadCreaturePoolStates(uint realm)
     {
-        import dmangos.world.database : CreaturePoolState;
+        import dmangos.world.data.database : CreaturePoolState;
 
         prepareCreaturePools();
         CreaturePoolState[uint] states;
@@ -1054,10 +1054,10 @@ final class CharacterStatements
             ~ "placements MEDIUMTEXT CHARACTER SET ascii NOT NULL, PRIMARY KEY (realm, pool)) ENGINE=InnoDB")();
     }
 
-    imported!"dmangos.world.database".GameObjectPoolState[uint] loadGameObjectPoolStates(uint realm)
+    imported!"dmangos.world.data.database".GameObjectPoolState[uint] loadGameObjectPoolStates(uint realm)
     {
         import dmangos.bytes : ByteReader;
-        import dmangos.world.database : GameObjectPoolPlacement, GameObjectPoolState;
+        import dmangos.world.data.database : GameObjectPoolPlacement, GameObjectPoolState;
         import dmangos.world.instancescripting : fromHex;
 
         GameObjectPoolState[uint] states;
@@ -1074,7 +1074,7 @@ final class CharacterStatements
         return states;
     }
 
-    bool updateGameObjectPoolState(uint realm, uint pool, const ref imported!"dmangos.world.database".GameObjectPoolState state)
+    bool updateGameObjectPoolState(uint realm, uint pool, const ref imported!"dmangos.world.data.database".GameObjectPoolState state)
     {
         import dmangos.bytes : ByteWriter;
         import dmangos.world.instancescripting : toHex;
@@ -1206,7 +1206,7 @@ final class CharacterStatements
     /// See `WorldDatabase.loadInstances`.
     InstanceRecords loadInstances()
     {
-        import dmangos.world.database : InstanceChestRecord, InstanceCorpseRecord;
+        import dmangos.world.data.database : InstanceChestRecord, InstanceCorpseRecord;
 
         prepareInstanceChests();
         prepareInstanceCorpses();
@@ -1260,7 +1260,7 @@ final class CharacterStatements
         characters.execute!"UPDATE instance SET data = ? WHERE id = ?"(data, id);
     }
 
-    void saveInstanceChest(const imported!"dmangos.world.database".InstanceChestRecord chest)
+    void saveInstanceChest(const imported!"dmangos.world.data.database".InstanceChestRecord chest)
     {
         if (chest.instance)
             characters.execute!("INSERT INTO dmangos_instance_chest (instance, spawn, expires_at, loot) "
@@ -1273,9 +1273,9 @@ final class CharacterStatements
                     chest.spawn, chest.expiresAt, chest.loot);
     }
 
-    imported!"dmangos.world.database".InstanceChestRecord[] loadOutdoorChests()
+    imported!"dmangos.world.data.database".InstanceChestRecord[] loadOutdoorChests()
     {
-        import dmangos.world.database : InstanceChestRecord;
+        import dmangos.world.data.database : InstanceChestRecord;
 
         prepareInstanceChests();
         InstanceChestRecord[] result;
@@ -1289,9 +1289,9 @@ final class CharacterStatements
         characters.execute!"DELETE FROM dmangos_instance_chest WHERE instance = 0 AND spawn = ?"(spawn);
     }
 
-    imported!"dmangos.world.database".InstanceChestRecord loadOutdoorChest(uint spawn)
+    imported!"dmangos.world.data.database".InstanceChestRecord loadOutdoorChest(uint spawn)
     {
-        import dmangos.world.database : InstanceChestRecord;
+        import dmangos.world.data.database : InstanceChestRecord;
 
         foreach (row; characters.query!("SELECT expires_at, loot FROM dmangos_instance_chest "
                 ~ "WHERE instance = 0 AND spawn = ?")(spawn))
@@ -1299,7 +1299,7 @@ final class CharacterStatements
         return InstanceChestRecord.init;
     }
 
-    void saveInstanceCorpse(const imported!"dmangos.world.database".InstanceCorpseRecord corpse)
+    void saveInstanceCorpse(const imported!"dmangos.world.data.database".InstanceCorpseRecord corpse)
     {
         if (corpse.instance)
             characters.execute!("INSERT INTO dmangos_instance_corpse (instance, spawn, expires_at, state) "
@@ -1312,9 +1312,9 @@ final class CharacterStatements
                     corpse.spawn, corpse.expiresAt, corpse.state);
     }
 
-    imported!"dmangos.world.database".InstanceCorpseRecord[] loadOutdoorCorpses()
+    imported!"dmangos.world.data.database".InstanceCorpseRecord[] loadOutdoorCorpses()
     {
-        import dmangos.world.database : InstanceCorpseRecord;
+        import dmangos.world.data.database : InstanceCorpseRecord;
 
         prepareInstanceCorpses();
         InstanceCorpseRecord[] result;
@@ -1342,9 +1342,9 @@ final class CharacterStatements
             ~ "loot MEDIUMTEXT CHARACTER SET ascii NOT NULL, PRIMARY KEY (instance, spawn)) ENGINE=InnoDB")();
     }
 
-    imported!"dmangos.world.database".PickpocketRecord loadPickpocket(uint instance, uint spawn)
+    imported!"dmangos.world.data.database".PickpocketRecord loadPickpocket(uint instance, uint spawn)
     {
-        import dmangos.world.database : PickpocketRecord;
+        import dmangos.world.data.database : PickpocketRecord;
 
         const rows = characters.query!("SELECT restock_at, loot FROM dmangos_pickpocket "
             ~ "WHERE instance = ? AND spawn = ?")(instance, spawn);
@@ -1352,7 +1352,7 @@ final class CharacterStatements
             : PickpocketRecord.init;
     }
 
-    void savePickpocket(const imported!"dmangos.world.database".PickpocketRecord pocket)
+    void savePickpocket(const imported!"dmangos.world.data.database".PickpocketRecord pocket)
     {
         enum insert = "INSERT INTO dmangos_pickpocket (instance, spawn, restock_at, loot) ";
         enum update = " ON DUPLICATE KEY UPDATE restock_at = VALUES(restock_at), loot = VALUES(loot)";
@@ -1376,9 +1376,9 @@ final class CharacterStatements
             ~ "state MEDIUMTEXT CHARACTER SET ascii NOT NULL, PRIMARY KEY (realm, actor)) ENGINE=InnoDB")();
     }
 
-    imported!"dmangos.world.database".QuestActorCheckpoint[] loadQuestActors(uint realm)
+    imported!"dmangos.world.data.database".QuestActorCheckpoint[] loadQuestActors(uint realm)
     {
-        import dmangos.world.database : QuestActorCheckpoint;
+        import dmangos.world.data.database : QuestActorCheckpoint;
 
         QuestActorCheckpoint[] actors;
         foreach (row; characters.query!("SELECT map, actor, home, player, saved_at, state FROM dmangos_quest_actor "
@@ -1388,7 +1388,7 @@ final class CharacterStatements
         return actors;
     }
 
-    void saveQuestActor(uint realm, const imported!"dmangos.world.database".QuestActorCheckpoint actor)
+    void saveQuestActor(uint realm, const imported!"dmangos.world.data.database".QuestActorCheckpoint actor)
     {
         characters.execute!("REPLACE INTO dmangos_quest_actor (realm, actor, map, home, player, saved_at, state) "
             ~ "VALUES (?, ?, ?, ?, ?, ?, ?)")(realm, actor.actor, actor.map, actor.home, actor.player, actor.savedAt, actor.state);
@@ -1406,9 +1406,9 @@ final class CharacterStatements
             ~ "state MEDIUMTEXT CHARACTER SET ascii NOT NULL, PRIMARY KEY (instance, spawn)) ENGINE=InnoDB")();
     }
 
-    imported!"dmangos.world.database".DungeonFightCheckpoint[] loadDungeonFights(uint instance)
+    imported!"dmangos.world.data.database".DungeonFightCheckpoint[] loadDungeonFights(uint instance)
     {
-        import dmangos.world.database : DungeonFightCheckpoint;
+        import dmangos.world.data.database : DungeonFightCheckpoint;
 
         DungeonFightCheckpoint[] fights;
         foreach (row; characters.query!"SELECT spawn, state FROM dmangos_dungeon_fight WHERE instance = ?"(instance))
@@ -1416,7 +1416,7 @@ final class CharacterStatements
         return fights;
     }
 
-    void saveDungeonFight(uint instance, const imported!"dmangos.world.database".DungeonFightCheckpoint fight)
+    void saveDungeonFight(uint instance, const imported!"dmangos.world.data.database".DungeonFightCheckpoint fight)
     {
         characters.execute!"REPLACE INTO dmangos_dungeon_fight (instance, spawn, state) VALUES (?, ?, ?)"(
             instance, fight.spawn, fight.state);
@@ -1456,9 +1456,9 @@ final class CharacterStatements
             ~ "kind TINYINT UNSIGNED NOT NULL DEFAULT 0")();
     }
 
-    imported!"dmangos.world.database".OutdoorScriptCheckpoint[] loadOutdoorScripts(uint realm)
+    imported!"dmangos.world.data.database".OutdoorScriptCheckpoint[] loadOutdoorScripts(uint realm)
     {
-        import dmangos.world.database : OutdoorScriptCheckpoint;
+        import dmangos.world.data.database : OutdoorScriptCheckpoint;
 
         OutdoorScriptCheckpoint[] scripts;
         foreach (row; characters.query!("SELECT s.origin, s.sequence, s.map, s.`cursor`, s.home, s.state, "
@@ -1470,7 +1470,7 @@ final class CharacterStatements
         return scripts;
     }
 
-    bool beginOutdoorScript(uint realm, const ref imported!"dmangos.world.database".OutdoorScriptCheckpoint script)
+    bool beginOutdoorScript(uint realm, const ref imported!"dmangos.world.data.database".OutdoorScriptCheckpoint script)
     {
         return characters.execute!("INSERT IGNORE INTO dmangos_outdoor_script "
             ~ "(realm, origin, sequence, map, home, `cursor`, state) VALUES (?, ?, ?, ?, ?, ?, ?)")(
@@ -1641,9 +1641,9 @@ final class CharacterStatements
             ~ "state TEXT CHARACTER SET ascii NOT NULL) ENGINE=InnoDB")();
     }
 
-    imported!"dmangos.world.database".PartySummonCheckpoint loadPartySummonOffer(uint player)
+    imported!"dmangos.world.data.database".PartySummonCheckpoint loadPartySummonOffer(uint player)
     {
-        import dmangos.world.database : PartySummonCheckpoint;
+        import dmangos.world.data.database : PartySummonCheckpoint;
 
         const rows = characters.query!"SELECT sequence, state FROM dmangos_party_summon_offer WHERE player = ?"(player);
         return rows.length ? PartySummonCheckpoint(rows[0].get!ulong(0), rows[0].get!string(1))

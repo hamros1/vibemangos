@@ -365,11 +365,11 @@ unittest
 unittest
 {
     import dmangos.dbc : buildDbc;
-    import dmangos.world.clientdata : mailTemplateFormat;
+    import dmangos.world.data.clientdata : mailTemplateFormat;
     import dmangos.world.player : Player;
     import dmangos.world.testclient;
     import dmangos.world.updatefields : PLAYER_NEXT_LEVEL_XP, PLAYER_XP;
-    import dmangos.world.worlddata : LevelRewardMail;
+    import dmangos.world.data.worlddata : LevelRewardMail;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);

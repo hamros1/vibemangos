@@ -50,7 +50,7 @@ mixin template TeleportHandlers()
     import dmangos.auth.accounts : AccountLevel;
     import dmangos.protocol.teleport : transferAborted, transferPendingByShip;
     import dmangos.log;
-    import dmangos.world.clientdata : MapEntry;
+    import dmangos.world.data.clientdata : MapEntry;
     import dmangos.world.group : GroupUpdate;
     import dmangos.world.map : packetBody;
     import dmangos.world.movement : MovementFlags, MovementInfo, Position;
@@ -60,7 +60,7 @@ mixin template TeleportHandlers()
     import dmangos.world.packets;
     import dmangos.world.player : RestType;
     import dmangos.world.teleport : AreaLockStatus, Teleport;
-    import dmangos.world.worlddata : AreaTriggerTeleport;
+    import dmangos.world.data.worlddata : AreaTriggerTeleport;
 
 private:
     private ulong ridingShip;     /// the ship a far teleport carries the player across on (0: none)

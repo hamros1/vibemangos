@@ -16,9 +16,9 @@
  */
 module dmangos.world.death;
 
-import dmangos.world.clientdata : ClientData, Team, WorldSafeLocsEntry;
+import dmangos.world.data.clientdata : ClientData, Team, WorldSafeLocsEntry;
 import dmangos.world.movement : Position;
-import dmangos.world.worlddata : graveyardLinkKey, WorldData;
+import dmangos.world.data.worlddata : graveyardLinkKey, WorldData;
 
 /// Corpse reclaim delays: 30 s, then 60 and 120 for deaths close together; `deathExpireStep` apart.
 enum uint[3] corpseReclaimDelays = [30, 60, 120];
@@ -138,9 +138,9 @@ mixin template DeathHandlers()
     import dmangos.protocol.death : ClientResurrectResponse;
     import core.time : Duration;
     import dmangos.log : info;
-    import dmangos.world.clientdata : WorldSafeLocsEntry;
+    import dmangos.world.data.clientdata : WorldSafeLocsEntry;
     import dmangos.world.corpse : Corpse, CorpseType, corpseReclaimRadius;
-    import dmangos.world.database : CorpseRecord;
+    import dmangos.world.data.database : CorpseRecord;
     import dmangos.world.death;
     import dmangos.world.defines : Power, UnitFlags;
     import dmangos.world.movement : baseMoveSpeed, MoveType, Position;
@@ -313,7 +313,7 @@ private:
     /// The player's team as `game_graveyard_zone` knows it.
     @property uint teamId()
     {
-        return env.clientData.teamForRace(player.data.race) == imported!"dmangos.world.clientdata".Team.horde ? teamHorde : teamAlliance;
+        return env.clientData.teamForRace(player.data.race) == imported!"dmangos.world.data.clientdata".Team.horde ? teamHorde : teamAlliance;
     }
 
     /**
@@ -855,7 +855,7 @@ unittest
     import core.time : MonoTime, msecs, seconds;
     import std.algorithm.searching : canFind;
     import dmangos.dbc : buildDbc;
-    import dmangos.world.clientdata : worldSafeLocsFormat;
+    import dmangos.world.data.clientdata : worldSafeLocsFormat;
     import dmangos.world.combat : MeleeDamage, MeleeHitOutcome;
     import dmangos.world.creature : Creature;
     import dmangos.world.objects : HighGuid, makeGuid;
@@ -866,7 +866,7 @@ unittest
     import dmangos.world.testclient;
     import dmangos.world.testdata;
     import dmangos.world.updatefields;
-    import dmangos.world.worlddata : GraveyardLink;
+    import dmangos.world.data.worlddata : GraveyardLink;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -984,7 +984,7 @@ unittest
 unittest
 {
     import core.time : MonoTime, seconds;
-    import dmangos.world.database : CorpseRecord;
+    import dmangos.world.data.database : CorpseRecord;
     import dmangos.world.opcodes;
     import dmangos.world.packets : ClientGuid;
     import dmangos.world.player : CharacterData, DeathState, PlayerFlags;

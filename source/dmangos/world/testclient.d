@@ -16,7 +16,7 @@ public import dmangos.bytes;
 public import dmangos.crypto.srp6 : sessionKeyLength;
 public import dmangos.serialization : deserialize, serialize;
 public import dmangos.world.config : WorldConfig;
-public import dmangos.world.database : CharacterRecord, MemoryWorldDatabase;
+public import dmangos.world.data.database : CharacterRecord, MemoryWorldDatabase;
 public import dmangos.world.names : CharNameResult;
 public import dmangos.world.opcodes;
 public import dmangos.world.packets;
@@ -30,8 +30,8 @@ import dmangos.log;
 import dmangos.world.addons : ClientAddon, makeAddonBlock, standardAddonCrc;
 import dmangos.world.crypt : CipherState;
 import dmangos.world.context : PlayerRelay;
-import dmangos.world.database : WorldAccount;
-import dmangos.world.worlddata : ItemTemplate, PlayerInfo, WorldData;
+import dmangos.world.data.database : WorldAccount;
+import dmangos.world.data.worlddata : ItemTemplate, PlayerInfo, WorldData;
 import dmangos.world.player : CharacterData;
 
 /// An in-memory link for a test that moves one player from its home to another node.

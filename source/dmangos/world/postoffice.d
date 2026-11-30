@@ -7,7 +7,7 @@ module dmangos.world.postoffice;
 
 import core.time : MonoTime;
 import dmangos.world.auctionhouse;
-import dmangos.world.database : MailRecord;
+import dmangos.world.data.database : MailRecord;
 
 /// See the module documentation.
 final class PostOffice

@@ -495,7 +495,7 @@ package ImplicitTarget creatureAreaShape(const ref SpellInfo spell, size_t i)
 
 /// Creature spell range includes both units' combat reaches at its outer edge.
 bool creatureTargetInRange(const(SpellInfo)* spell, const imported!"dmangos.world.combat".Fighter caster,
-    const imported!"dmangos.world.combat".Fighter target, const imported!"dmangos.world.clientdata".ClientData client)
+    const imported!"dmangos.world.combat".Fighter target, const imported!"dmangos.world.data.clientdata".ClientData client)
 {
     import dmangos.world.spellcast : range, SpellCastResult;
 

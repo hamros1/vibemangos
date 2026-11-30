@@ -59,4 +59,4 @@ world/teleport.d 2
 world/wareffort.d 1
 world/weatherservice.d 5
 world/worldpvp.d 11
-world/worldstateexpression.d 1
+world/data/worldstateexpression.d 1

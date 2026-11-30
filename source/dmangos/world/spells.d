@@ -16,7 +16,7 @@ import std.algorithm.sorting : sort;
 
 import dmangos.log;
 import dmangos.mysql : MySqlConnection;
-import dmangos.world.clientdata : ClientData;
+import dmangos.world.data.clientdata : ClientData;
 
 
 /// An `Attributes` bit: the spell is passive.
@@ -756,7 +756,7 @@ private struct SpellRow
 unittest
 {
     import dmangos.dbc : buildDbc;
-    import dmangos.world.clientdata : skillLineAbilityFormat;
+    import dmangos.world.data.clientdata : skillLineAbilityFormat;
 
     auto data = new SpellData;
     foreach (id; [100, 101, 102, 200, 300, 301])

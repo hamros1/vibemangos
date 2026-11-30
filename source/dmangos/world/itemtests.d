@@ -165,7 +165,7 @@ unittest
 unittest
 {
     import dmangos.dbc : buildDbc;
-    import dmangos.world.clientdata : lockFormat;
+    import dmangos.world.data.clientdata : lockFormat;
     import dmangos.world.inventory : itemDynFlagUnlocked;
 
     auto db = newDatabase();
@@ -312,7 +312,7 @@ unittest
     context.clock = () => now;
     enum uint heal = 97601, gun = 97602;
     context.data.spells.spells[heal] = testSpell(heal, 10, 1, 1); // SPELL_EFFECT_HEAL on the caster
-    import dmangos.world.worlddata : ItemTemplate;
+    import dmangos.world.data.worlddata : ItemTemplate;
 
     ItemTemplate flareGun = context.data.items[itemJerky];
     flareGun.entry = gun;
@@ -409,7 +409,7 @@ unittest
  */
 unittest
 {
-    import dmangos.world.worlddata : ItemTemplate;
+    import dmangos.world.data.worlddata : ItemTemplate;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);

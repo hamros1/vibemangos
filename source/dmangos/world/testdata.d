@@ -12,12 +12,12 @@ import dmangos.bytes : floatBits;
 version (unittest):
 
 import dmangos.dbc : buildDbc;
-import dmangos.world.clientdata;
+import dmangos.world.data.clientdata;
 import dmangos.world.spells;
-import dmangos.world.worlddata;
+import dmangos.world.data.worlddata;
 import dmangos.world.creature : CreatureSpawn, CreatureTemplate;
 import dmangos.world.gameobject : GameObjectSpawn, GameObjectTemplate;
-import dmangos.world.conditions : Condition, ConditionType, Conditions;
+import dmangos.world.data.conditions : Condition, ConditionType, Conditions;
 import dmangos.world.grid : cellKeyAt;
 import dmangos.world.npcdata;
 
@@ -220,7 +220,7 @@ WorldData testWorldData(const ClientData client)
     // Warsong Gulch (`battleground_template`, `world_safe_locs`, `mangos_string`).
     {
         import dmangos.world.bgqueue : BattlegroundTemplate, BattlegroundType;
-        import dmangos.world.worlddata : SafeLocation;
+        import dmangos.world.data.worlddata : SafeLocation;
 
         world.battlegroundTemplates[BattlegroundType.warsongGulch] = BattlegroundTemplate(2, 5, 10, 10, 60, [769, 770],
             75, 0);

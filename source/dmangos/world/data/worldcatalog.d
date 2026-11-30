@@ -1,5 +1,5 @@
 /// Versions of world catalog rows that a GM can change while workers are online.
-module dmangos.world.worldcatalog;
+module dmangos.world.data.worldcatalog;
 
 import dmangos.mysql : MySqlConnection;
 
@@ -168,7 +168,7 @@ unittest
     import dmangos.world.config : WorldConfig;
     import dmangos.world.testclient : newCreationContext, newDatabase;
     import dmangos.world.testdata : creatureInnkeeper, itemJerky;
-    import dmangos.world.worlddata : GameTele;
+    import dmangos.world.data.worlddata : GameTele;
 
     auto db = newDatabase();
     auto first = newCreationContext(db, (ref WorldConfig c) { c.cluster.nodeId = 1; });

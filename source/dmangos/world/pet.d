@@ -17,7 +17,7 @@ import std.random : uniform;
 
 import dmangos.world.creature : CreatureClassStats, CreatureTemplate;
 import dmangos.world.creatureai : ReactState;
-import dmangos.world.database : PetRecord, PetSpellRecord;
+import dmangos.world.data.database : PetRecord, PetSpellRecord;
 import dmangos.world.movement : Position;
 
 /// What kind of pet a creature is.

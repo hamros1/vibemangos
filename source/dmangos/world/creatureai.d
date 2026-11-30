@@ -27,11 +27,11 @@ import dmangos.world.movement : MovementFlags, Position;
 import dmangos.world.opcodes : Opcode;
 import dmangos.world.relations;
 import dmangos.world.auras : Aura, AuraType;
-import dmangos.world.clientdata : ClientData;
+import dmangos.world.data.clientdata : ClientData;
 import dmangos.world.npcdata : BroadcastText;
 import dmangos.world.opcodes : ChatType;
 import dmangos.world.spells : SpellInfo;
-import dmangos.world.worlddata : SpellListEntry;
+import dmangos.world.data.worlddata : SpellListEntry;
 import dmangos.world.eventai : Scripted;
 import dmangos.script.registry : ScriptHandle, ScriptRuntime;
 import dmangos.script.api : ActionResult, MenuOption, QuestProgress, Waypoint, CreatureHost, Damaged, Died, EnteredCombat, EntityRef, Evaded, KilledUnit, Reset, UnitInSight;
@@ -1768,7 +1768,7 @@ bool isNeutralToAll(const ref FactionTemplateEntry t) pure nothrow @nogc @safe
     return t.enemyGroupMask == 0 && t.friendGroupMask == 0;
 }
 
-import dmangos.world.clientdata : FactionTemplateEntry;
+import dmangos.world.data.clientdata : FactionTemplateEntry;
 
 // ---------------------------------------------------------------------------
 // Tests
@@ -1784,7 +1784,7 @@ unittest
     import core.time : MonoTime, msecs, seconds;
     import std.algorithm.searching : canFind;
     import dmangos.dbc : buildDbc;
-    import dmangos.world.clientdata : factionTemplateFormat;
+    import dmangos.world.data.clientdata : factionTemplateFormat;
     import dmangos.world.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.packets : ClientGuid;
@@ -1864,7 +1864,7 @@ unittest
 {
     import core.time : MonoTime, msecs;
     import dmangos.dbc : buildDbc;
-    import dmangos.world.clientdata : factionTemplateFormat;
+    import dmangos.world.data.clientdata : factionTemplateFormat;
     import dmangos.world.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.packets : ClientGuid;

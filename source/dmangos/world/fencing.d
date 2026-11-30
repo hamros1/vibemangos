@@ -13,7 +13,7 @@ module dmangos.world.fencing;
 import std.traits : hasUDA, ReturnType;
 import std.typecons : AutoImplement;
 
-import dmangos.world.database : DatabaseRead, DatabaseWrite, WorldDatabase;
+import dmangos.world.data.database : DatabaseRead, DatabaseWrite, WorldDatabase;
 
 /// The part of `FencedDatabase` that is not generated.
 abstract class FencedBase : WorldDatabase
@@ -71,7 +71,7 @@ alias FencedDatabase = AutoImplement!(FencedBase, forward);
 unittest
 {
     import dmangos.world.gameobject : GameObjectSpawn;
-    import dmangos.world.database : MemoryWorldDatabase;
+    import dmangos.world.data.database : MemoryWorldDatabase;
     import dmangos.world.auctionhouse : AuctionRecord;
     import dmangos.world.testclient : newDatabase;
 

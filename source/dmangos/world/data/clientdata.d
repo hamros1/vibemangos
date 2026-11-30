@@ -10,7 +10,7 @@
  * order of entries under one key (which decides "first match" lookups) is
  * the order of ids.
  */
-module dmangos.world.clientdata;
+module dmangos.world.data.clientdata;
 
 import dmangos.world.auctionhouse : AuctionHouseEntry, auctionHouseFormat;
 import std.algorithm.sorting : sort;

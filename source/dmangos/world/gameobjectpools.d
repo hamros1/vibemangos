@@ -5,8 +5,8 @@ import std.algorithm.searching : all, any;
 import std.random : Random;
 import dmangos.log : warning;
 import dmangos.mysql : DatabaseException;
-import dmangos.world.database : GameObjectPoolPlacement, GameObjectPoolState, WorldDatabase;
-import dmangos.world.worlddata : PoolChooser, PoolMember, WorldData;
+import dmangos.world.data.database : GameObjectPoolPlacement, GameObjectPoolState, WorldDatabase;
+import dmangos.world.data.worlddata : PoolChooser, PoolMember, WorldData;
 
 package final class GameObjectPools
 {

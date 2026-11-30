@@ -2684,7 +2684,7 @@ unittest
     import std.algorithm.searching : canFind, count;
     import dmangos.dbc : buildDbc;
     import dmangos.world.auras : AuraType;
-    import dmangos.world.clientdata : factionTemplateFormat, spellCastTimesFormat, spellDurationFormat,
+    import dmangos.world.data.clientdata : factionTemplateFormat, spellCastTimesFormat, spellDurationFormat,
         spellRangeFormat;
     import dmangos.world.creature : Creature;
     import dmangos.world.eventai;
@@ -2857,7 +2857,7 @@ unittest
     import core.time : MonoTime, msecs;
     import std.algorithm.searching : canFind, count;
     import dmangos.dbc : buildDbc;
-    import dmangos.world.clientdata : factionTemplateFormat, spellCastTimesFormat, spellRangeFormat;
+    import dmangos.world.data.clientdata : factionTemplateFormat, spellCastTimesFormat, spellRangeFormat;
     import dmangos.world.creature : Creature;
     import dmangos.world.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
@@ -2867,7 +2867,7 @@ unittest
     import dmangos.world.testclient;
     import dmangos.world.testdata;
     import dmangos.world.updatefields;
-    import dmangos.world.worlddata : SpellListEntry;
+    import dmangos.world.data.worlddata : SpellListEntry;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -2927,7 +2927,7 @@ unittest
     import core.time : MonoTime;
     import dmangos.dbc : buildDbc;
     import dmangos.world.auras : AuraType;
-    import dmangos.world.clientdata : factionTemplateFormat, spellDurationFormat;
+    import dmangos.world.data.clientdata : factionTemplateFormat, spellDurationFormat;
     import dmangos.world.creature : Creature;
     import dmangos.world.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
@@ -2982,7 +2982,7 @@ unittest
     import core.time : MonoTime;
     import std.algorithm.searching : count;
     import dmangos.dbc : buildDbc;
-    import dmangos.world.clientdata : factionTemplateFormat, spellRangeFormat;
+    import dmangos.world.data.clientdata : factionTemplateFormat, spellRangeFormat;
     import dmangos.world.creature : Creature;
     import dmangos.world.eventai : castTriggered;
     import dmangos.world.movement : Position;
@@ -3039,7 +3039,7 @@ unittest
     import core.time : MonoTime, msecs;
     import std.algorithm.searching : canFind;
     import dmangos.dbc : buildDbc;
-    import dmangos.world.clientdata : factionTemplateFormat, spellRangeFormat;
+    import dmangos.world.data.clientdata : factionTemplateFormat, spellRangeFormat;
     import dmangos.world.creature : Creature;
     import dmangos.world.map : MapObject;
     import dmangos.world.movement : Position;

@@ -27,7 +27,7 @@ import dmangos.world.remotespells : RemoteSpells;
 import dmangos.world.scourge : InvasionFollower;
 import dmangos.world.ships : Ships;
 import dmangos.world.wareffort : WarEffortFollower;
-import dmangos.world.worlddata : SpellListEntry;
+import dmangos.world.data.worlddata : SpellListEntry;
 import dmangos.cluster.services : ServiceHost;
 import dmangos.world.worldenvironment : WorldEnvironment;
 

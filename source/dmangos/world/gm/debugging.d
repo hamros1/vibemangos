@@ -22,7 +22,7 @@ import dmangos.world.objects : UpdateValues;
 import dmangos.world.opcodes;
 import dmangos.world.packets;
 import dmangos.world.updatefields;
-import dmangos.world.worlddata : GameTele;
+import dmangos.world.data.worlddata : GameTele;
 
 /// The selected unit, or oneself without a selection.
 struct SelectedUnit

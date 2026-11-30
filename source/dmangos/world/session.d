@@ -47,7 +47,7 @@ import dmangos.world.addons : buildAddonInfo, parseAddons;
 import dmangos.world.charscreen : CharacterScreenHandlers;
 import dmangos.world.context : Kickable, WorldContext;
 import dmangos.world.crypt : clientHeaderLength, HeaderCrypt;
-import dmangos.world.database : PartySummonCheckpoint, WorldAccount;
+import dmangos.world.data.database : PartySummonCheckpoint, WorldAccount;
 import dmangos.world.objects : UpdateData, UpdatePacket;
 import dmangos.world.map : deliverUpdate, Inhabitant, Map;
 import dmangos.world.player : CharacterData, DeathState, Player, PlayerFlags, Viewer;
@@ -1577,7 +1577,7 @@ unittest
     import std.algorithm.searching : canFind;
     import std.format : format;
     import dmangos.dbc : buildDbc;
-    import dmangos.world.clientdata : factionTemplateFormat;
+    import dmangos.world.data.clientdata : factionTemplateFormat;
     import dmangos.world.context : PlayerRelay, WorldContext;
     import dmangos.world.creature : Creature;
     import dmangos.world.grid : cellKeyAt;
@@ -1696,7 +1696,7 @@ unittest
     import std.algorithm.searching : canFind;
     import std.format : format;
     import dmangos.dbc : buildDbc;
-    import dmangos.world.clientdata : factionTemplateFormat;
+    import dmangos.world.data.clientdata : factionTemplateFormat;
     import dmangos.world.context : PlayerRelay, WorldContext;
     import dmangos.world.creature : Creature;
     import dmangos.world.grid : cellKeyAt;

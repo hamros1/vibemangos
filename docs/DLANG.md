@@ -23,7 +23,7 @@ where code is written or touched.
 * **A list that must match another list is generated from it, or checked against it at compile time.**
   Packet handlers are found by their `@Handles` attribute (`net/dispatch.d`); GM handlers are named by
   the command tables (`world/gm/commands.d` checks that each `handle...Command` is); client data stores
-  carry their file in `@DbcFile` (`world/clientdata.d`); `dbScriptTables` is sized by its enum.
+  carry their file in `@DbcFile` (`world/data/clientdata.d`); `dbScriptTables` is sized by its enum.
 * **Wire formats come from struct definitions** (`serialization.d`, with `wireSize` computed at compile
   time), and the cluster protocol's layout has a fingerprint tied to `protocolVersion`
   (`cluster/protocol.d`): a message changed without raising the version does not compile.

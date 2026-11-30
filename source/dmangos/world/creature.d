@@ -18,13 +18,13 @@ import dmangos.world.auras : AuraSet, AuraTick, Aura, AuraType;
 import dmangos.world.loot : Loot, LootItem;
 import dmangos.world.creatureai : CreatureAI;
 import dmangos.world.map : Map;
-import dmangos.world.clientdata : FactionTemplateEntry;
+import dmangos.world.data.clientdata : FactionTemplateEntry;
 import dmangos.world.defines : UnitFlags;
 
 import std.algorithm.comparison : among, max, min;
 import std.random : Random, uniform;
 
-import dmangos.world.clientdata : ClientData;
+import dmangos.world.data.clientdata : ClientData;
 import dmangos.world.map : Idler, Moving, PerViewer;
 import dmangos.world.replication : Replica, Replicable;
 import dmangos.vmap.math : Vector3;

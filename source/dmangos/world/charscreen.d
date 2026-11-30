@@ -33,7 +33,7 @@ mixin template CharacterScreenHandlers()
     import dmangos.log;
     import dmangos.world.characters : buildCharacterEntry;
     import dmangos.world.charscreen : gameTimeBits, motdLines;
-    import dmangos.world.clientdata : Team;
+    import dmangos.world.data.clientdata : Team;
     import dmangos.world.names;
     import dmangos.world.objects : lowGuid;
     import dmangos.world.opcodes;
@@ -41,7 +41,7 @@ mixin template CharacterScreenHandlers()
     import dmangos.world.player : HomeBind, Player;
     import dmangos.world.playercreate : CharacterBuilder, CreateRequest, KnownAbilities, NewCharacter,
         validateAppearance;
-    import dmangos.world.worlddata : toLowerName;
+    import dmangos.world.data.worlddata : toLowerName;
 
 private:
     @Handles(Opcode.CMSG_CHAR_ENUM, WorldState.characterScreen)

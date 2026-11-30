@@ -90,7 +90,7 @@ final class Trading
     import dmangos.world.money : Copper;
     import dmangos.bytes : ByteReader, ByteWriter;
     import dmangos.log : info;
-    import dmangos.world.clientdata : Team;
+    import dmangos.world.data.clientdata : Team;
     import dmangos.world.defines : UnitFlags;
     import dmangos.world.defines : inventorySlotBag0, inventorySlotBagEnd, inventorySlotBagStart,
         inventorySlotItemEnd, inventorySlotItemStart, nullBag, nullSlot;

@@ -12,12 +12,12 @@ import dmangos.world.migration : Migrant, encodeBundle;
 import dmangos.world.grid : cellKeyAt;
 import dmangos.world.objects : temporaryCounterStart;
 import dmangos.world.bgqueue : battlegroundOfMap;
-import dmangos.world.database : DungeonFightCheckpoint, InstanceChestRecord, InstanceCorpseRecord, PickpocketRecord,
+import dmangos.world.data.database : DungeonFightCheckpoint, InstanceChestRecord, InstanceCorpseRecord, PickpocketRecord,
     QuestActorCheckpoint, WorldDatabase;
 import dmangos.world.loot : Loot, LootItem;
 import dmangos.world.map : Map, MapObject;
 import dmangos.world.objects : HighGuid, makeGuid;
-import dmangos.world.worlddata : PoolMember;
+import dmangos.world.data.worlddata : PoolMember;
 import dmangos.world.context : WorldContext;
 
 /// See the module documentation.

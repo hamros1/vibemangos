@@ -299,7 +299,7 @@ private void testDuel(bool crossNode)
     import std.algorithm.searching : canFind;
     import dmangos.bytes : ByteWriter;
     import dmangos.dbc : buildDbc;
-    import dmangos.world.clientdata : spellCastTimesFormat, spellRangeFormat;
+    import dmangos.world.data.clientdata : spellCastTimesFormat, spellRangeFormat;
     import dmangos.world.grid : cellKeyAt;
     import dmangos.world.movement : Position;
     import dmangos.world.playercreate : NewSpell;

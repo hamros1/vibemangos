@@ -24,7 +24,7 @@ import std.range : only;
 
 import dmangos.bytes : ByteWriter;
 import dmangos.log;
-import dmangos.world.database : GroupMemberRecord, GroupRecord, WorldDatabase;
+import dmangos.world.data.database : GroupMemberRecord, GroupRecord, WorldDatabase;
 import dmangos.world.defines : Power;
 import dmangos.world.objects : HighGuid, lowGuid, makeGuid;
 import dmangos.world.online : OnlinePlayer;
@@ -1078,7 +1078,7 @@ version (unittest)
     import core.time : Duration;
     import std.algorithm.searching : canFind;
     import dmangos.auth.accounts : AccountLevel;
-    import dmangos.world.database : MemoryWorldDatabase;
+    import dmangos.world.data.database : MemoryWorldDatabase;
     import dmangos.world.map : Inhabitant;
     import dmangos.world.objects : UpdateData;
     import dmangos.world.player : CharacterData;

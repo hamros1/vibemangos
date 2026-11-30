@@ -91,7 +91,7 @@ mixin template GameObjectHandlers()
     import dmangos.world.spellids;
     import std.random : uniform;
     import dmangos.log : info;
-    import dmangos.world.clientdata : LockEntry;
+    import dmangos.world.data.clientdata : LockEntry;
     import dmangos.world.gameobject : GameObject, GameObjectType, goFlagLocked, goStateReady, GoLootState;
     import dmangos.world.loot : Loot, LootItem, Looter, questItems;
     import dmangos.world.opcodes;
@@ -743,7 +743,7 @@ unittest
     import std.algorithm.searching : canFind;
     import dmangos.bytes : ByteWriter;
     import dmangos.dbc : buildDbc;
-    import dmangos.world.clientdata : lockFormat;
+    import dmangos.world.data.clientdata : lockFormat;
     import dmangos.world.gameobject;
     import dmangos.world.loot : lootRow;
     import dmangos.world.movement : Position;

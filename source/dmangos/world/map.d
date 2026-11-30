@@ -4794,7 +4794,7 @@ unittest
 {
     import core.time : MonoTime, msecs;
     import dmangos.dbc : buildDbc;
-    import dmangos.world.clientdata : factionTemplateFormat;
+    import dmangos.world.data.clientdata : factionTemplateFormat;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.testclient;
     import dmangos.world.testdata;

@@ -1,8 +1,8 @@
 /** ClassicDB's hexadecimal world-state programs. See CMaNGOS WorldStateExpression.cpp. */
-module dmangos.world.worldstateexpression;
+module dmangos.world.data.worldstateexpression;
 
 import dmangos.bytes : ByteReader, IncompletePacketException;
-import dmangos.world.conditions : compareConditionOperands;
+import dmangos.world.data.conditions : compareConditionOperands;
 import dmangos.world.instancescripting : fromHex;
 
 struct WorldStateExpressions

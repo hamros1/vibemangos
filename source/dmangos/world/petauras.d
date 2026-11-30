@@ -24,7 +24,7 @@
  */
 module dmangos.world.petauras;
 
-import dmangos.world.clientdata : ClientData;
+import dmangos.world.data.clientdata : ClientData;
 
 /// The passive spells of a family's pets (`CreatureFamily.dbc`'s skill lines, the spells `SkillLineAbility.dbc` has a
 /// pet learn as it gets the skill), as `isPassive` says of each.

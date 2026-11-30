@@ -11,7 +11,7 @@
 module dmangos.world.replication;
 
 import dmangos.bytes : ByteReader, ByteWriter;
-import dmangos.world.clientdata : ClientData;
+import dmangos.world.data.clientdata : ClientData;
 import dmangos.world.creature : Creature;
 import dmangos.world.map : MapObject, Moving, PerViewer;
 import dmangos.world.motion : MotionWorld;

@@ -12,7 +12,7 @@ import std.array : split;
 import std.format : format;
 import dmangos.bytes : ByteWriter;
 import dmangos.world.gm.commands;
-import dmangos.world.database : TicketRecord;
+import dmangos.world.data.database : TicketRecord;
 import dmangos.world.opcodes : Opcode;
 
 /// Reads the numeric ticket prefix used by the legacy GM client.

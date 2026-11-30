@@ -14,7 +14,7 @@ import dmangos.mysql : DatabaseException;
 import dmangos.world.creature : Creature;
 import dmangos.world.creaturelinking : CreatureLink, LinkFlag;
 import dmangos.world.objects : HighGuid, highGuidOf, counterOf, temporaryCounterStart;
-import dmangos.world.worlddata : SpellListEntry;
+import dmangos.world.data.worlddata : SpellListEntry;
 
 
 /// The selected creature if it is a saved spawn; null after a message otherwise.

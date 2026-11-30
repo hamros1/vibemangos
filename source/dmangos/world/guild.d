@@ -12,7 +12,7 @@ module dmangos.world.guild;
 
 import std.uni : toLower;
 
-import dmangos.world.database : GuildEventRecord, GuildMemberRecord, GuildRankRecord, GuildRecord;
+import dmangos.world.data.database : GuildEventRecord, GuildMemberRecord, GuildRankRecord, GuildRecord;
 
 /// The fewest and the most ranks a guild has.
 enum uint minRanks = 5, maxRanks = 10;

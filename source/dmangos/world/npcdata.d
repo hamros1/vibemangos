@@ -7,7 +7,7 @@ module dmangos.world.npcdata;
 
 import dmangos.log;
 import dmangos.mysql : MySqlConnection;
-import dmangos.world.conditions : Condition, conditionQuery, Conditions;
+import dmangos.world.data.conditions : Condition, conditionQuery, Conditions;
 import dmangos.world.spells : SpellData, SpellEffect;
 
 /// A `gossip_menu` row: the text a menu shows when its condition holds.

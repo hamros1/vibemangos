@@ -15,11 +15,11 @@ import dmangos.world.grid : cellKeyAt;
 import dmangos.world.objects : HighGuid, highGuidOf, makeGuid, temporaryCounterStart;
 import dmangos.world.bgqueue : battlegroundOfMap;
 import dmangos.script.api : EntityRef;
-import dmangos.world.database : DungeonFightCheckpoint, InstanceChestRecord, InstanceCorpseRecord, PickpocketRecord,
+import dmangos.world.data.database : DungeonFightCheckpoint, InstanceChestRecord, InstanceCorpseRecord, PickpocketRecord,
     QuestActorCheckpoint, WorldDatabase;
 import dmangos.world.map : Map, MapObject;
 import dmangos.world.character : Character;
-import dmangos.world.worlddata : PoolMember;
+import dmangos.world.data.worlddata : PoolMember;
 import dmangos.world.context : WorldContext;
 
 /// See the module documentation.

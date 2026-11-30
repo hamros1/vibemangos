@@ -10,7 +10,7 @@ import dmangos.world.map : Map;
 import dmangos.world.transports : ShipObject, mapAt, transportClock;
 import dmangos.world.elevators : ElevatorPath;
 import dmangos.world.character : Character;
-import dmangos.world.worlddata : Ship;
+import dmangos.world.data.worlddata : Ship;
 import dmangos.world.context : WorldContext;
 
 /// See the module documentation.

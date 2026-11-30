@@ -1,10 +1,10 @@
 /**
- * The world's side of the conditions (`dmangos.world.conditions`): the world states a condition reads (a map's,
+ * The world's side of the conditions (`dmangos.world.data.conditions`): the world states a condition reads (a map's,
  * outdoors persisted by the realm, a battleground's, a dungeon's encounters, the war effort's and the invasion's), the
  * world script conditions, and the world state expressions. The world context makes it and answers its `ScriptWorld`
  * condition methods from it (docs/ARCHITECTURE.md, "Dependencies").
  */
-module dmangos.world.worldconditions;
+module dmangos.world.data.worldconditions;
 
 import core.time : MonoTime;
 import dmangos.world.battleground : Battlegrounds;
@@ -29,7 +29,7 @@ final class WorldConditions
 
     /// The outdoor world states the realm persists (by map, then id): read from the database in a cluster, and set
     /// where an outdoor script changes one.
-    package int[uint][uint] outdoorWorldStates;
+    package(dmangos.world) int[uint][uint] outdoorWorldStates;
     private MonoTime nextOutdoorWorldStatePoll;
 
     ///
@@ -48,7 +48,7 @@ final class WorldConditions
     /// Whether condition `id` holds on `where` (no player: the world's side of it).
     bool mapConditionMet(Map where, uint id)
     {
-        import dmangos.world.conditions : ConditionSubject;
+        import dmangos.world.data.conditions : ConditionSubject;
 
         ConditionSubject subject;
         subject.worldCondition = &worldScript;

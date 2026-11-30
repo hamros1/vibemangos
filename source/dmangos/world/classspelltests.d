@@ -18,12 +18,12 @@ import dmangos.dbc : buildDbc;
 import dmangos.world.auras : Aura, makeAura;
 import dmangos.world.aurastate;
 import dmangos.world.character : Character;
-import dmangos.world.clientdata : factionTemplateFormat, spellCastTimesFormat, spellDurationFormat, spellRadiusFormat,
+import dmangos.world.data.clientdata : factionTemplateFormat, spellCastTimesFormat, spellDurationFormat, spellRadiusFormat,
     spellRangeFormat;
 import dmangos.world.combat : MeleeDamage, MeleeHitOutcome;
 import dmangos.world.context : WorldContext;
 import dmangos.world.creature : Creature, TempSpawnType;
-import dmangos.world.database : MemoryWorldDatabase;
+import dmangos.world.data.database : MemoryWorldDatabase;
 import dmangos.world.defines : PlayerClass;
 import dmangos.world.map : Map;
 import dmangos.world.movement : Position;
@@ -1238,8 +1238,8 @@ unittest
     a.auraEffect(power, 0, AuraType.modDamageDone, ImplicitTarget.caster, 100, 2);
     a.me.addAura(makeAura(power, a.player.guid, 60, -1, true, [100, 0, 0]));
     // Blizzard's coefficient of rank 1's damage (25742): 0.029, 0.1 less the level 1 penalty; 100 power, 2 more.
-    imported!"dmangos.world.clientdata".SpellCoefficient[3] row;
-    row[0] = imported!"dmangos.world.clientdata".SpellCoefficient(true, SpellEffect.schoolDamage, 0, 0.029f);
+    imported!"dmangos.world.data.clientdata".SpellCoefficient[3] row;
+    row[0] = imported!"dmangos.world.data.clientdata".SpellCoefficient(true, SpellEffect.schoolDamage, 0, 0.029f);
     a.context.client.spellCoefficients[25742] = row;
     assert(struck() == 2 + 2, "a level 1 spell's share of the spell power, and only once");
 }

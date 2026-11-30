@@ -1283,7 +1283,7 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
     private void receiveGatewayPlayer(ushort peer, PlayerMessageKind kind, uint account, const(ubyte)[] data)
     {
         import dmangos.bytes : ByteReader;
-        import dmangos.world.database : WorldAccount;
+        import dmangos.world.data.database : WorldAccount;
 
         const home = linkedOwner(peer);
         auto link = node.linkTo(peer);

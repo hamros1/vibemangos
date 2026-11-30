@@ -14,7 +14,7 @@
 module dmangos.world.procs;
 
 import dmangos.world.aurahandlers : ProcFlag;
-import dmangos.world.clientdata : ProcOptions;
+import dmangos.world.data.clientdata : ProcOptions;
 import dmangos.world.spells : SpellInfo, SpellProcEvent;
 
 /// How a hit that may set off procs landed (`ProcFlagsEx`).

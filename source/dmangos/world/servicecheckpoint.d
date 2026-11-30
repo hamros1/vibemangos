@@ -4,7 +4,7 @@ module dmangos.world.servicecheckpoint;
 import core.time : Duration, seconds;
 import dmangos.cluster.services : ServiceKind;
 import dmangos.world.context : WorldContext;
-import dmangos.world.database : ServiceCheckpoint;
+import dmangos.world.data.database : ServiceCheckpoint;
 
 struct RealmServiceCheckpoint
 {
@@ -95,7 +95,7 @@ unittest
 {
     import dmangos.mysql : DatabaseException;
     import dmangos.world.config : WorldConfig;
-    import dmangos.world.database : WorldDatabase;
+    import dmangos.world.data.database : WorldDatabase;
     import dmangos.world.movement : Position;
     import dmangos.world.testclient : newCreationContext, newDatabase;
     import std.typecons : AutoImplement;

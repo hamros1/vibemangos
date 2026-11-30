@@ -36,7 +36,7 @@ mixin template GuildHandlers()
     import dmangos.world.money : Copper;
     import std.conv : to;
     import dmangos.bytes : ByteReader;
-    import dmangos.world.database : GuildMemberRecord, GuildRankRecord, GuildRecord;
+    import dmangos.world.data.database : GuildMemberRecord, GuildRankRecord, GuildRecord;
     import dmangos.world.guild;
     import dmangos.world.guildhandlers;
     import dmangos.world.opcodes;

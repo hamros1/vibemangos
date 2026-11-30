@@ -498,7 +498,7 @@ unittest
     import dmangos.world.player : Player;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
-    import dmangos.world.worlddata : Ship;
+    import dmangos.world.data.worlddata : Ship;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);

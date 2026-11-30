@@ -35,7 +35,7 @@ import dmangos.world.creature : Creature, CreatureParts, CreatureSpawn, Creature
 import dmangos.world.gameobject : GameObject, GameObjectSpawn, GameObjectTemplate, GameObjectType, GoLootState;
 import dmangos.world.worldpvp : WorldPvp, WorldPvpFollower, WorldPvpHost;
 import dmangos.world.map : Inhabitant, Map, MapObject, MapSettings, VisibilityFacts;
-import dmangos.world.worlddata : EventCreature, EventMail, PoolMember, Ship, SpawnGroupCondition, SpellListEntry, WorldData;
+import dmangos.world.data.worlddata : EventCreature, EventMail, PoolMember, Ship, SpawnGroupCondition, SpellListEntry, WorldData;
 import dmangos.world.context : WorldContext;
 
 import std.datetime : Date, DateTime, SysTime, UTC, LocalTime, dur;

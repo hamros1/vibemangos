@@ -513,7 +513,7 @@ struct UnitRef
 }
 
 /// Use observed fields for a remote unit, including its melee controller's player flags when visible.
-package Relating combatRelations(UnitRef unit, const imported!"dmangos.world.clientdata".ClientData client)
+package Relating combatRelations(UnitRef unit, const imported!"dmangos.world.data.clientdata".ClientData client)
 {
     import dmangos.world.replication : Replica;
     import dmangos.world.updatefields : TypeId;

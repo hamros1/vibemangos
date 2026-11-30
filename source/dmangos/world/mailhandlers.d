@@ -83,8 +83,8 @@ final class Mailbox
     import dmangos.world.money : Copper;
     import dmangos.bytes : ByteReader, ByteWriter;
     import dmangos.log : info;
-    import dmangos.world.clientdata : Team;
-    import dmangos.world.database : MailRecord;
+    import dmangos.world.data.clientdata : Team;
+    import dmangos.world.data.database : MailRecord;
     import dmangos.world.defines : nullBag, nullSlot;
     import dmangos.world.gameobject : GameObject;
     import dmangos.world.inventory : InventoryResult, Item, ItemPosCount;
@@ -586,7 +586,7 @@ unittest
     import std.algorithm.iteration : filter;
     import std.algorithm.searching : canFind;
     import std.array : array;
-    import dmangos.world.database : MailRecord;
+    import dmangos.world.data.database : MailRecord;
     import dmangos.world.inventory : ItemRecord;
     import dmangos.world.testclient;
     import dmangos.world.testdata;

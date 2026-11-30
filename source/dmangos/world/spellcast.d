@@ -11,7 +11,7 @@ import dmangos.world.spellids;
 public import dmangos.world.spellids : ImplicitTarget, DamageClass;
 
 import dmangos.bytes : ByteReader, ByteWriter;
-import dmangos.world.clientdata : ClientData;
+import dmangos.world.data.clientdata : ClientData;
 import dmangos.world.spells : SpellInfo;
 import dmangos.world.combat : Fighter;
 

@@ -50,7 +50,7 @@ struct LootTurnHost
     @Call LootTurnReply take(const ref LootTurnRequest request)
     {
         import dmangos.log : warning;
-        import dmangos.world.database : GroupLootRotation;
+        import dmangos.world.data.database : GroupLootRotation;
 
         auto group = groups.of(request.recipient);
         if (group is null || group.id != request.group)

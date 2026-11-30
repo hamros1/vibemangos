@@ -10,7 +10,7 @@ import dmangos.protocol.packet : Packet;
 import dmangos.world.opcodes : Opcode;
 import dmangos.world.spellcast : SpellTargets;
 import dmangos.world.creatureai : ReactState;
-import dmangos.world.database : PetSpellRecord;
+import dmangos.world.data.database : PetSpellRecord;
 import dmangos.world.pet : ActionBar, actionButton, CommandState, PetCooldown, StableEntry;
 
 /**

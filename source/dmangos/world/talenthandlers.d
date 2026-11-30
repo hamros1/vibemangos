@@ -40,7 +40,7 @@ final class Talents
     import dmangos.bytes : ByteReader;
     import dmangos.log : info;
     import dmangos.world.auras : Aura, makeAura;
-    import dmangos.world.clientdata : maxTalentRank;
+    import dmangos.world.data.clientdata : maxTalentRank;
     import dmangos.world.opcodes;
     import dmangos.world.spellcast : effectValue;
     import dmangos.world.spells : SpellInfo;
@@ -453,7 +453,7 @@ unittest
     import dmangos.bytes : ByteWriter;
     import dmangos.dbc : buildDbc;
     import dmangos.world.auras : AuraType;
-    import dmangos.world.clientdata : talentFormat, talentTabFormat;
+    import dmangos.world.data.clientdata : talentFormat, talentTabFormat;
     import dmangos.world.defines : Stat;
     import dmangos.world.movement : Position;
     import dmangos.world.opcodes;
@@ -573,7 +573,7 @@ unittest
 
     // A set of one item (the sword) whose bonus needs one worn: on with it, off without it.
     import dmangos.dbc : buildDbc;
-    import dmangos.world.clientdata : itemSetFormat;
+    import dmangos.world.data.clientdata : itemSetFormat;
 
     enum uint setBonus = 95801, setId = 77;
     context.data.spells.spells[setBonus] = testSpell(setBonus, 6, 1, 3);
