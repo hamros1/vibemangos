@@ -3,7 +3,7 @@
  * exclusive groups, spell-cast and quest-complete-effect credit, the source item taken back, quests failed on
  * release, raid groups, and what the client is told of quest items it receives.
  */
-module dmangos.world.questruletests;
+module dmangos.world.tests.questruletests;
 
 version (unittest):
 
@@ -19,8 +19,8 @@ import dmangos.world.character.quests;
 import dmangos.world.spells.spellcast : SpellTargets, TargetFlags;
 import dmangos.world.spells.spellhandlers : testSpell;
 import dmangos.world.spells.spellids : DamageClass, ImplicitTarget;
-import dmangos.world.testclient;
-import dmangos.world.testdata;
+import dmangos.world.tests.testclient;
+import dmangos.world.tests.testdata;
 import dmangos.world.objects.updatefields;
 
 /// A quest anyone of level 1 may take.

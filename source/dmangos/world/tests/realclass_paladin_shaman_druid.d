@@ -1,11 +1,11 @@
 /**
  * The paladin's, the shaman's and the druid's spells and talents (docs/spells/paladin.md, shaman.md, druid.md) tested
- * on the real data (`dmangos.world.realspelltests`): each test asserts what the 1.12.1 tooltip says the spell does
+ * on the real data (`dmangos.world.tests.realspelltests`): each test asserts what the 1.12.1 tooltip says the spell does
  * (its numbers, from the spell's own data), for every rank where the ranks differ in more than their numbers. Most
  * talents are spell modifiers; the table-driven tests below check each one's claim on the spells it names, by what a
  * cast observes (a cost, a cooldown, a cast time, a duration, an aura's amount).
  */
-module dmangos.world.realclass_paladin_shaman_druid;
+module dmangos.world.tests.realclass_paladin_shaman_druid;
 
 version (unittest):
 
@@ -18,10 +18,10 @@ import dmangos.world.combat : AttackType, MeleeDamage, MeleeHitOutcome;
 import dmangos.world.creatures.creature : Creature;
 import dmangos.world.core.defines : PlayerClass, Power;
 import dmangos.world.session.opcodes : Opcode;
-import dmangos.world.realspelltests : haveRealData, RealWorld;
+import dmangos.world.tests.realspelltests : haveRealData, RealWorld;
 import dmangos.world.spells.spellcast : SpellCastResult;
 import dmangos.world.spells : SpellInfo;
-import dmangos.world.testclient;
+import dmangos.world.tests.testclient;
 import dmangos.world.combat.unit : Blow, dealDamage, UnitRef;
 import dmangos.world.objects.updatefields;
 

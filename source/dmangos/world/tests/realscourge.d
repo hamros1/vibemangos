@@ -1,12 +1,12 @@
 /// Test the event with the installed world database and the client's actual gossip/menu packets.
-module dmangos.world.realscourge;
+module dmangos.world.tests.realscourge;
 
 version(unittest):
 import core.time : msecs;
 import std.format : format;
-import dmangos.world.realspelltests : RealWorld, haveRealData;
+import dmangos.world.tests.realspelltests : RealWorld, haveRealData;
 import dmangos.world.events.scourge;
-import dmangos.world.testclient;
+import dmangos.world.tests.testclient;
 import dmangos.world.creatures.creature : Creature;
 import dmangos.world.combat.unit : Blow, dealDamage;
 import dmangos.world.objects.updatefields : UNIT_FIELD_HEALTH, UNIT_FIELD_MAXHEALTH;

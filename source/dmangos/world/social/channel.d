@@ -735,7 +735,7 @@ version (unittest)
 {
     import dmangos.dbc : buildDbc;
     import dmangos.world.data.clientdata : chatChannelsFormat;
-    import dmangos.world.testdata : testClientData;
+    import dmangos.world.tests.testdata : testClientData;
 
     final class TestMember : ChannelMember
     {

@@ -138,7 +138,7 @@ package(dmangos.world):
 
 version (unittest)
 {
-    import dmangos.world.testclient;
+    import dmangos.world.tests.testclient;
 }
 
 /// Two players in a custom channel: joining, talking, the member list, and teams kept apart.

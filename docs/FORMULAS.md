@@ -102,7 +102,7 @@ only the intellect.
 **What:** where a talent's `SPELL_AURA_ADD_FLAT_MODIFIER` or `ADD_PCT_MODIFIER` (its misc value the property) comes in.
 
 **Source: the talents' tooltips, on the data's own modifiers.** Each was tested on every rank of the mage's, the
-warlock's and the priest's talents (source/dmangos/world/realclass_magewarlockpriest.d):
+warlock's and the priest's talents (source/dmangos/world/tests/realclass_magewarlockpriest.d):
 
 - `SPELLMOD_DAMAGE` (direct damage) and `SPELLMOD_DOT` (each tick) apply to the damage with the spell power's share
   in it: "Increases the damage done by your Fire spells by 10%" is of the damage done, not of the spell's base. The
@@ -417,7 +417,7 @@ character database. Admissions for one account are serialized. Re-entry preserve
 ## Warrior, rogue and hunter rules
 
 **What:** what these classes' tooltips claim that the data does not compute (world/spells/physicalclasses.d and the cast
-pipeline; each tested in world/realclass_warrior_rogue_hunter.d). **Source: the 1.12.1 tooltips and the spell data**
+pipeline; each tested in world/tests/realclass_warrior_rogue_hunter.d). **Source: the 1.12.1 tooltips and the spell data**
 (docs/spells/warrior.md, rogue.md, hunter.md); none from an emulator.
 
 - **Crit damage bonus modifiers** (`SPELLMOD_CRIT_DAMAGE_BONUS`: Impale, Lethality, Mortal Shots): "increases the
@@ -676,7 +676,7 @@ world database's `spell_template` holds them as the DBC has them). Classic Era's
 flag in either: 951 have the same mask; bits 0 to 20 (a kill 0x2 to any damage taken 0x100000) co-occur one to one;
 0x80000000 rides on all 68 auras of damage over time taken (a later event); bit 21, 1.12's trap going off (Entrapment
 only), is in Classic Era on damage over time dealt (Nightfall 0x250000, Pyroclasm 0x240000). So a mask is taken as its
-bits 0 to 20 (`procFlagsOf`). Verified on the real data (dmangos.world.realrules_combat) on Lightning Shield, Blood
+bits 0 to 20 (`procFlagsOf`). Verified on the real data (dmangos.world.tests.realrules_combat) on Lightning Shield, Blood
 Craze, Flurry, Seal of Command, Ignite, Arcane Concentration, Nightfall, Pyroclasm, Vampiric Embrace and Spinal Reaper.
 
 **Rule:** the flags, chance and charges are the aura's spell's (1.12's); the cooldown is Blizzard's
@@ -743,7 +743,7 @@ triggered stuns and roots into groups of their own.
 ## Pets
 
 **What:** what a pet has of its own and of its owner (world/creatures/petauras.d, pet.d, creatureprocs.d; each talent tested in
-world/realclass_pets.d). **Source: the 1.12.1 client's data and the tooltips** (docs/spells/warlock.md, hunter.md),
+world/tests/realclass_pets.d). **Source: the 1.12.1 client's data and the tooltips** (docs/spells/warlock.md, hunter.md),
 except where said.
 
 - **A pet's passive auras** are the spells `SkillLineAbility.dbc` has learned on getting its family's skill lines
@@ -879,7 +879,7 @@ factions' houses (Stormwind, Alliance, Darnassus, Undercity, Thunder Bluff, Hord
 it shows: the item's sell price times the stack, times the house's percentage, for each 2 hours of the 2, 8 or 24 the
 client offers (1, 4 or 12 times). A faction's house so takes 5%, 20% and 60% of the sell price, the goblins' five times
 that (25%, 100%, 300%); the cut is the house's share of the winning bid (5%, 15%). Tested on the real file
-(world/realsystems.d).
+(world/tests/realsystems.d).
 
 **Documented research** agrees: the Classic Era guides give 5%, 20% and 60% at a faction's house and "five times that"
 at a neutral one; the cut 5% and 15% (warcraft.wiki.gg "Auction House" for the cut, the deposit refunded with a sale

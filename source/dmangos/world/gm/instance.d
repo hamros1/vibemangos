@@ -328,8 +328,8 @@ unittest
     import dmangos.world.objects.movement : Position;
     import dmangos.world.session.opcodes;
     import dmangos.world.session.packets : ClientGuid;
-    import dmangos.world.testclient;
-    import dmangos.world.testdata;
+    import dmangos.world.tests.testclient;
+    import dmangos.world.tests.testdata;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);

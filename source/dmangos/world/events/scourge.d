@@ -341,7 +341,7 @@ unittest
 unittest
 {
     import dmangos.cluster.protocol : ServiceCall, ServiceNews, ServiceReply;
-    import dmangos.world.testclient : newContext, newDatabase;
+    import dmangos.world.tests.testclient : newContext, newDatabase;
     auto db = newDatabase();
     auto a = newContext(db), b = newContext(db), realmTwo = newContext(newDatabase());
     b.services.stopAll();

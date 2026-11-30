@@ -1,9 +1,9 @@
 /**
- * The warrior's, rogue's and hunter's spells beyond their basic effects (`dmangos.world.realspellsweep` checks
- * those), tested on the real data (`dmangos.world.realspelltests`): each talent and each spell docs/spells says needs
+ * The warrior's, rogue's and hunter's spells beyond their basic effects (`dmangos.world.tests.realspellsweep` checks
+ * those), tested on the real data (`dmangos.world.tests.realspelltests`): each talent and each spell docs/spells says needs
  * code, by what its 1.12.1 tooltip claims, for its ranks.
  */
-module dmangos.world.realclass_warrior_rogue_hunter;
+module dmangos.world.tests.realclass_warrior_rogue_hunter;
 
 version (unittest):
 
@@ -16,11 +16,11 @@ import dmangos.world.combat : AttackType, MeleeDamage, MeleeHitOutcome;
 import dmangos.world.creatures.creature : Creature;
 import dmangos.world.core.defines : PlayerClass, Power;
 import dmangos.world.session.opcodes : Opcode;
-import dmangos.world.realspelltests : haveRealData, RealWorld;
+import dmangos.world.tests.realspelltests : haveRealData, RealWorld;
 import dmangos.world.spells.spellcast : SpellCastResult;
 import dmangos.world.spells.spellmods : applySpellMod, SpellModOp;
 import dmangos.world.spells : SpellInfo;
-import dmangos.world.testclient;
+import dmangos.world.tests.testclient;
 import dmangos.world.objects.updatefields;
 
 // ---------------------------------------------------------------------------
@@ -1967,7 +1967,7 @@ enum uint wornShortbow = 2504, roughArrow = 2512, concussiveShot = 5116, wingCli
 /// A hunter of `guid` with a sword in hand and a bow, arrows in its bags, knowing `spells`.
 private TestClient hunter(ref RealWorld w, uint guid, const(uint)[] spells)
 {
-    import dmangos.world.testdata : raceOrc;
+    import dmangos.world.tests.testdata : raceOrc;
 
     auto who = w.character(guid, format!"Hunter%s"(guid), PlayerClass.hunter, 60, spells, raceOrc); // (no human hunter)
     equip(who, wornShortsword);

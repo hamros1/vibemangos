@@ -99,7 +99,7 @@ These are pointer results crossing function scope. “Owner-backed” marks an e
 | `source/dmangos/world/social/channel.d:200` | `channelEntry` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
 | `source/dmangos/world/spells/classspells.d:377` | `aurasOf` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
 | `source/dmangos/world/spells/classspells.d:1547` | `illuminatedSpell` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
-| `source/dmangos/world/classspelltests.d:99` | `spell` | Test helper returns a world-data row. Keep fixture alive for its consumers. |
+| `source/dmangos/world/tests/classspelltests.d:99` | `spell` | Test helper returns a world-data row. Keep fixture alive for its consumers. |
 | `source/dmangos/world/data/clientdata.d:962` | `areaByFlag` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
 | `source/dmangos/world/data/clientdata.d:992` | `charSection` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
 | `source/dmangos/world/data/clientdata.d:1003` | `facialHair` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
@@ -140,16 +140,16 @@ These are pointer results crossing function scope. “Owner-backed” marks an e
 | `source/dmangos/world/character/playercreate.d:1317` | `itemOf` | Element of caller-supplied storage. No explicit return scope on that input. |
 | `source/dmangos/world/character/quests.d:245` | `greetingOf` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
 | `source/dmangos/world/character/quests.d:253` | `quest` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
-| `source/dmangos/world/realclass_magewarlockpriest.d:69` | `spellOf` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
-| `source/dmangos/world/realclass_paladin_shaman_druid.d:66` | `spellOf` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
-| `source/dmangos/world/realclass_pets.d:36` | `spellOf` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
-| `source/dmangos/world/realclass_warrior_rogue_hunter.d:62` | `spellOf` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
-| `source/dmangos/world/realnpcsweep.d:851` | `dispellable` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
-| `source/dmangos/world/realrules_combat.d:39` | `spellOf` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
-| `source/dmangos/world/realscriptkit.d:280` | `spawnRow` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
-| `source/dmangos/world/realscriptkit.d:289` | `objectRow` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
-| `source/dmangos/world/realscriptkit.d:615` | `line` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
-| `source/dmangos/world/realspellsweep.d:331` | `dispellable` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
+| `source/dmangos/world/tests/realclass_magewarlockpriest.d:69` | `spellOf` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
+| `source/dmangos/world/tests/realclass_paladin_shaman_druid.d:66` | `spellOf` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
+| `source/dmangos/world/tests/realclass_pets.d:36` | `spellOf` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
+| `source/dmangos/world/tests/realclass_warrior_rogue_hunter.d:62` | `spellOf` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
+| `source/dmangos/world/tests/realnpcsweep.d:851` | `dispellable` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
+| `source/dmangos/world/tests/realrules_combat.d:39` | `spellOf` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
+| `source/dmangos/world/tests/realscriptkit.d:280` | `spawnRow` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
+| `source/dmangos/world/tests/realscriptkit.d:289` | `objectRow` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
+| `source/dmangos/world/tests/realscriptkit.d:615` | `line` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
+| `source/dmangos/world/tests/realspellsweep.d:331` | `dispellable` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
 | `source/dmangos/world/character/reputation.d:103` | `stateOf` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
 | `source/dmangos/world/spells/spellhandlers.d:5801` | `s` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
 | `source/dmangos/world/spells/package.d:286` | `procEvent` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
@@ -161,7 +161,7 @@ These are pointer results crossing function scope. “Owner-backed” marks an e
 | `source/dmangos/world/data/worlddata.d:522` | `findTeleport` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
 | `source/dmangos/world/data/worlddata.d:559` | `createInfo` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
 | `source/dmangos/world/events/worldpvp.d:1348` | `worldPvpGraveyard` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
-| `source/dmangos/world/worldspelltests.d:27` | `scripted` | Test helper returns a world-data row. Keep fixture alive for its consumers. |
+| `source/dmangos/world/tests/worldspelltests.d:27` | `scripted` | Test helper returns a world-data row. Keep fixture alive for its consumers. |
 
 ## Pointer usage table
 
@@ -1244,7 +1244,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 1894 | type | <code>package int affectingAuraTotal(EntityRef who, const(SpellInfo)* spell, ubyte auraType)</code> | P |
 | 1903 | deref | <code>if ((aura.effects &amp; (1 &lt;&lt; k)) &amp;&amp; aura.type(k) == auraType &amp;&amp; affects(aura, k, *spell))</code> | D |
 
-### `source/dmangos/world/classspelltests.d`
+### `source/dmangos/world/tests/classspelltests.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -2052,7 +2052,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 1309 | addr | <code>session.addAura(makeAura(&amp;bloodrage, me.guid, 60, -1, true, [0, 0, 0]));</code> | P |
 | 1348 | lookup | <code>assert((a.me.values.get!UNIT_FIELD_FLAGS &amp; UnitFlags.untargetable) &amp;&amp; (a.me.guid in a.keeper.ai.threatList) is null);</code> | A |
 
-### `source/dmangos/world/ekscripttests.d`
+### `source/dmangos/world/tests/ekscripttests.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -2390,7 +2390,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 931 | addr | <code>raceHuman, 0, 1, &amp;setup);</code> | F |
 | 955 | lookup | <code>assert(500 !in db.giftRows &amp;&amp; db.itemRows[500].entry == itemSword);</code> | B |
 
-### `source/dmangos/world/itemtests.d`
+### `source/dmangos/world/tests/itemtests.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -2809,7 +2809,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 1982 | lookup | <code>const t = wanted.entry in context.data.creatureTemplates;</code> | A |
 | 1983 | deref | <code>if (t is null &#124;&#124; !isTameable(*t))</code> | D |
 
-### `source/dmangos/world/pettests.d`
+### `source/dmangos/world/tests/pettests.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -3027,7 +3027,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 1489 | lookup | <code>auto q = id in player.questStatus;</code> | A |
 | 1492 | deref | <code>if (!questAllowedHere(*quest) &amp;&amp; !inBattlegroundMap)</code> | D |
 
-### `source/dmangos/world/questruletests.d`
+### `source/dmangos/world/tests/questruletests.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -3060,7 +3060,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 285 | lookup | <code>if (q.prevQuestId &amp;&amp; (q.prevQuestId &lt; 0 ? -q.prevQuestId : q.prevQuestId) in quests)</code> | A |
 | 288 | lookup | <code>if (auto next = (q.nextQuestId &lt; 0 ? -q.nextQuestId : q.nextQuestId) in quests)</code> | A |
 
-### `source/dmangos/world/realclass_magewarlockpriest.d`
+### `source/dmangos/world/tests/realclass_magewarlockpriest.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -3075,7 +3075,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 1841 | deref | <code>assert(me.costOf(*spellOf(w, 2061)) == 0, "free");</code> | D |
 | 1866 | deref | <code>assert(me.costOf(*spellOf(w, 2061)) == 0, "heals free");</code> | D |
 
-### `source/dmangos/world/realclass_paladin_shaman_druid.d`
+### `source/dmangos/world/tests/realclass_paladin_shaman_druid.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -3092,13 +3092,13 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 1163 | deref | <code>return duration(*spellOf(w, spell), w.context.client, 60);</code> | D |
 | 1200 | type | <code>const want = c.percent ? base * (1 + c.perRank * (rank + 1) / 100) : base + c.perRank * (rank + 1);</code> | P |
 
-### `source/dmangos/world/realclass_pets.d`
+### `source/dmangos/world/tests/realclass_pets.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
 | 36 | return, type | <code>private const(SpellInfo)* spellOf(ref RealWorld w, uint id)</code> | R |
 
-### `source/dmangos/world/realclass_warrior_rogue_hunter.d`
+### `source/dmangos/world/tests/realclass_warrior_rogue_hunter.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -3110,13 +3110,13 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 1123 | type | <code>const expected = plain[0] * (600.0 + 35 * 15) / 600;</code> | P |
 | 2014 | type | <code>total += poison.amount[i] * (12_000 / poison.spell.casting.amplitude[i]);</code> | P |
 
-### `source/dmangos/world/realclassspelltests.d`
+### `source/dmangos/world/tests/realclassspelltests.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
 | 148 | type | <code>if (healed == base * (100 + percent) / 100 &#124;&#124; healed == base * (100 + percent) / 100 * 3 / 2)</code> | P |
 
-### `source/dmangos/world/realnpcsweep.d`
+### `source/dmangos/world/tests/realnpcsweep.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -3161,7 +3161,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 997 | lookup | <code>if (id !in known)</code> | B |
 | 1001 | lookup | <code>if (id !in failed)</code> | B |
 
-### `source/dmangos/world/realrules_combat.d`
+### `source/dmangos/world/tests/realrules_combat.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -3175,7 +3175,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 237 | deref | <code>assert(partiallyResisted(100, 300, 60, victim, isBinarySpell(*corruption), roll) == Resisted(100, 0));</code> | D |
 | 268 | lookup | <code>const o = id in procs;</code> | A |
 
-### `source/dmangos/world/realrules_experience.d`
+### `source/dmangos/world/tests/realrules_experience.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -3183,7 +3183,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 87 | deref | <code>assert(questXp(*bounty, 11) == 270 &amp;&amp; questXp(*bounty, 12) == 205 &amp;&amp; questXp(*bounty, 15) == 35);</code> | D |
 | 90 | deref | <code>assert(questXp(*kits, 55) == 650, "of the player's level: 390 / 0.6");</code> | D |
 
-### `source/dmangos/world/realrules_honor.d`
+### `source/dmangos/world/tests/realrules_honor.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -3193,14 +3193,14 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 65 | deref | <code>assert(bonusHonor(2, *warsong, 25) == 82, "a capture in 20-29");</code> | D |
 | 66 | deref | <code>assert(bonusHonor(4, *alterac, 52) == 792);</code> | D |
 
-### `source/dmangos/world/realrules_world.d`
+### `source/dmangos/world/tests/realrules_world.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
 | 71 | lookup | <code>const boar = 1190 in w.context.data.creatureTemplates;</code> | A |
 | 72 | lookup | <code>const ogre = 2287 in w.context.data.creatureTemplates;</code> | A |
 
-### `source/dmangos/world/realrules_world2.d`
+### `source/dmangos/world/tests/realrules_world2.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -3209,7 +3209,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 120 | deref | <code>assert(auctionDeposit(*goblins, day, cloak.details.sellPrice, 1) == 12);</code> | D |
 | 121 | deref | <code>assert(auctionDeposit(*city, eight, linen.details.sellPrice, 20) == 52);</code> | D |
 
-### `source/dmangos/world/realscriptkit.d`
+### `source/dmangos/world/tests/realscriptkit.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -3220,7 +3220,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 589 | lookup | <code>if (c.guid !in known)</code> | B |
 | 615 | return, type | <code>private const(imported!"dmangos.world.creatures.npcdata".BroadcastText)* line(long entry)</code> | R |
 
-### `source/dmangos/world/realscriptkit_raids.d`
+### `source/dmangos/world/tests/realscriptkit_raids.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -3231,7 +3231,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 747 | lookup | <code>if (v in friends)</code> | B |
 | 759 | lookup | <code>if ((c.spawn.entry in w.context.data.creatureScriptNames) !is null)</code> | A |
 
-### `source/dmangos/world/realscripts_dungeons.d`
+### `source/dmangos/world/tests/realscripts_dungeons.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -3252,7 +3252,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 1387 | addr | <code>assert(d.runUntil(&amp;done, 400.seconds), format!"the seven fall (round %s, tomb %s)\n%s"(d.saved!BlackrockDepths.dwarfRound, d.saved!BlackrockDepths.tomb, d.…</code> | F |
 | 1415 | addr | <code>assert(d.runUntil(&amp;fighting, 60.seconds), "he breaks free and fights\n" ~ d.story);</code> | F |
 
-### `source/dmangos/world/realscripts_world.d`
+### `source/dmangos/world/tests/realscripts_world.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -3274,7 +3274,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 363 | lookup | <code>const knownWhy = key in known;</code> | A |
 | 364 | deref | <code>const isKnown = knownWhy !is null &amp;&amp; outcome.canFind(*knownWhy);</code> | D |
 
-### `source/dmangos/world/realspellsweep.d`
+### `source/dmangos/world/tests/realspellsweep.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -3339,7 +3339,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 1288 | lookup | <code>if (id !in known)</code> | B |
 | 1292 | lookup | <code>if (id !in failed)</code> | B |
 
-### `source/dmangos/world/realspelltests.d`
+### `source/dmangos/world/tests/realspelltests.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -3348,7 +3348,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 291 | deref | <code>set.apply(makeAura(info, 1, 60, 60_000, true, [effectValue(*info, 0, 60, 0), 0, 0]), values, isNew);</code> | D |
 | 316 | deref | <code>assert(applySpellMod(me.player.auras.list, SpellModOp.damage, *w.context.data.spells.spell(fireball), 1000) == 1040,</code> | D |
 
-### `source/dmangos/world/realsystems.d`
+### `source/dmangos/world/tests/realsystems.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -3367,7 +3367,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 217 | lookup | <code>if (const entry = guid in entryOf)</code> | A |
 | 218 | deref | <code>kind[e[1]] = w.context.data.creatureTemplates[*entry].name;</code> | D |
 
-### `source/dmangos/world/realworldpvp.d`
+### `source/dmangos/world/tests/realworldpvp.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -3446,7 +3446,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 100 | type | <code>package void openRitualPortal(const(SpellInfo)* spell, size_t i)</code> | P |
 | 103 | lookup | <code>const t = entry in context.data.gameObjectTemplates;</code> | A |
 
-### `source/dmangos/world/scripttests.d`
+### `source/dmangos/world/tests/scripttests.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -3981,7 +3981,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 |---:|---|---|---|
 | 664 | type | <code>const(AreaTableEntry)* found;</code> | P |
 
-### `source/dmangos/world/testclient.d`
+### `source/dmangos/world/tests/testclient.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -3991,7 +3991,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 147 | lookup | <code>if (auto known = guid in fields)</code> | A |
 | 148 | deref | <code>return (*known).get(slot, 0);</code> | D |
 
-### `source/dmangos/world/testdata.d`
+### `source/dmangos/world/tests/testdata.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -4105,7 +4105,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 1235 | addr | <code>const state = &amp;context.worldPvp.state;</code> | P |
 | 1348 | return, type | <code>package const(imported!"dmangos.world.data.clientdata".WorldSafeLocsEntry)* worldPvpGraveyard(uint area)</code> | R |
 
-### `source/dmangos/world/worldspelltests.d`
+### `source/dmangos/world/tests/worldspelltests.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|

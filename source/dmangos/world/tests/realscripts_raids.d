@@ -11,7 +11,7 @@
  *
  * Runs only with the real data (`DMANGOS_REAL_DATA`).
  */
-module dmangos.world.realscripts_raids;
+module dmangos.world.tests.realscripts_raids;
 
 version (unittest):
 
@@ -21,8 +21,8 @@ import std.format : format;
 import std.functional : toDelegate;
 import dmangos.world.creatures.creature : Creature;
 import dmangos.world.objects.movement : Position;
-import dmangos.world.realscriptkit_raids;
-import dmangos.world.realspelltests : haveRealData;
+import dmangos.world.tests.realscriptkit_raids;
+import dmangos.world.tests.realspelltests : haveRealData;
 import dmangos.world.objects.updatefields;
 
 /// Molten Core trash uses the database timer and tracks the linked boss across cells.
@@ -125,7 +125,7 @@ Position spawnOf(uint map, uint entry)
 /// The world data the real-data tests run on.
 const(imported!"dmangos.world.data.worlddata".WorldData) realData()
 {
-    import dmangos.world.realspelltests : RealWorld;
+    import dmangos.world.tests.realspelltests : RealWorld;
 
     static imported!"std.typecons".Rebindable!(const(imported!"dmangos.world.data.worlddata".WorldData)) cached;
     if (cached is null)
@@ -2406,7 +2406,7 @@ unittest
         return;
     import dmangos.scripts.naxxramas : NaxxEncounter, Naxxramas;
     import dmangos.script.api : EncounterState;
-    import dmangos.world.realscriptkit : Dungeon;
+    import dmangos.world.tests.realscriptkit : Dungeon;
 
     enum uint stalagg = 15_929, feugen = 15_930, thaddiusEntry = 15_928;
     const at = spawnOf(533, stalagg);

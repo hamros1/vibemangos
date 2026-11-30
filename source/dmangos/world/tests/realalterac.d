@@ -1,5 +1,5 @@
 /// Alterac Valley assaults on real quest, NPC, item and spell records, through the client command paths.
-module dmangos.world.realalterac;
+module dmangos.world.tests.realalterac;
 
 version (unittest):
 import core.time : msecs;
@@ -13,8 +13,8 @@ import dmangos.world.creatures.creature : Creature;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.session.opcodes : Opcode;
 import dmangos.world.session.packets : ClientNpcGuid, ClientGossipSelectOption, ClientTeleportAck;
-import dmangos.world.realspelltests : haveRealData, RealWorld;
-import dmangos.world.testclient : TestClient, bodyOf;
+import dmangos.world.tests.realspelltests : haveRealData, RealWorld;
+import dmangos.world.tests.testclient : TestClient, bodyOf;
 
 private class Valley
 {

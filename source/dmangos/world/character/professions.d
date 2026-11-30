@@ -88,7 +88,7 @@ unittest
     import dmangos.world.cluster.replication : encodeState;
     import dmangos.world.spells.spellcast : SpellCastResult;
     import dmangos.world.spells : SpellInfo;
-    import dmangos.world.testclient;
+    import dmangos.world.tests.testclient;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);

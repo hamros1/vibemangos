@@ -126,7 +126,7 @@ unittest
 {
     import core.time : msecs;
     import dmangos.world.session.packets : ClientGroupName;
-    import dmangos.world.testclient;
+    import dmangos.world.tests.testclient;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);

@@ -187,7 +187,7 @@ import dmangos.world.core.context : WorldContext;
 unittest
 {
     import dmangos.world.data.database : CharacterRecord, HonorPointRecord, HonorRecord;
-    import dmangos.world.testclient : newCreationContext, newDatabase;
+    import dmangos.world.tests.testclient : newCreationContext, newDatabase;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);

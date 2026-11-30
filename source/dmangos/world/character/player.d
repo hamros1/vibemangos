@@ -1602,7 +1602,7 @@ unittest
 unittest
 {
     import std.algorithm.searching : canFind;
-    import dmangos.world.testdata;
+    import dmangos.world.tests.testdata;
 
     auto client = testClientData();
     auto world = testWorldData(client);
@@ -1734,7 +1734,7 @@ unittest
 // The five-second rule: mana spent stops spirit's regeneration for five seconds, but for what Meditation keeps.
 unittest
 {
-    import dmangos.world.testclient;
+    import dmangos.world.tests.testclient;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);

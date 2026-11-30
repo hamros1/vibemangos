@@ -1,6 +1,6 @@
 /**
- * What the raids' and the world's script tests on the real data share (`dmangos.world.realscripts_raids`,
- * `dmangos.world.realscripts_world`): a copy of a raid (or a place on a continent) with characters of the right
+ * What the raids' and the world's script tests on the real data share (`dmangos.world.tests.realscripts_raids`,
+ * `dmangos.world.tests.realscripts_world`): a copy of a raid (or a place on a continent) with characters of the right
  * level in it, its creatures as the world database spawns them, a clock the test turns, and what the first
  * character's client was told: the spells creatures began and cast (`SMSG_SPELL_START`, `SMSG_SPELL_GO`), what they
  * said, yelled and emoted (`SMSG_MESSAGECHAT`), so a test asserts what a player would have seen.
@@ -11,7 +11,7 @@
  * A scene made with `cluster: true` runs its world as a cluster member: native fights and the encounters'
  * checkpoints are written as on a worker, and `restartAfterCrash` brings the copy back from them.
  */
-module dmangos.world.realscriptkit_raids;
+module dmangos.world.tests.realscriptkit_raids;
 
 version (unittest):
 
@@ -25,8 +25,8 @@ import dmangos.world.core.map : Map;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.session.opcodes : ChatType, Opcode;
 import dmangos.world.character.player : Player;
-import dmangos.world.realspelltests : RealWorld;
-import dmangos.world.testclient : TestClient;
+import dmangos.world.tests.realspelltests : RealWorld;
+import dmangos.world.tests.testclient : TestClient;
 import dmangos.world.combat.unit : Blow, dealDamage, UnitRef;
 import dmangos.world.objects.updatefields;
 
@@ -267,7 +267,7 @@ final class Scene
     }
 
     /// What a character was sent: noted (of the others than the first, only the lines none heard yet).
-    void note(const(imported!"dmangos.world.testclient".ServerPacketRead)[] packets, bool first = true)
+    void note(const(imported!"dmangos.world.tests.testclient".ServerPacketRead)[] packets, bool first = true)
     {
         {
             foreach (p; packets)
@@ -705,7 +705,7 @@ final class Scene
     }
 
     // -----------------------------------------------------------------------------------------------------------
-    // The world's scripts: characters of a race, quests, escorts (dmangos.world.realscripts_world)
+    // The world's scripts: characters of a race, quests, escorts (dmangos.world.tests.realscripts_world)
     // -----------------------------------------------------------------------------------------------------------
 
     /// One character of the given race, class and level at `at`, in a new copy for a dungeon.

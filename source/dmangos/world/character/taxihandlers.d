@@ -437,8 +437,8 @@ unittest
     import dmangos.world.session.packets : ClientGuid;
     import dmangos.world.character.player : Player;
     import dmangos.world.character.taxi : knowsNode, learnNode;
-    import dmangos.world.testclient;
-    import dmangos.world.testdata;
+    import dmangos.world.tests.testclient;
+    import dmangos.world.tests.testdata;
     import dmangos.world.objects.updatefields;
 
     auto db = newDatabase();
@@ -537,8 +537,8 @@ unittest
     import dmangos.world.session.opcodes;
     import dmangos.world.character.player : CharacterData, Player;
     import dmangos.world.character.taxi : learnNode;
-    import dmangos.world.testclient;
-    import dmangos.world.testdata;
+    import dmangos.world.tests.testclient;
+    import dmangos.world.tests.testdata;
     import dmangos.world.objects.updatefields;
 
     auto db = newDatabase();

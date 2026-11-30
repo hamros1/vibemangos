@@ -2053,7 +2053,7 @@ version (unittest)
     import core.time : MonoTime, seconds;
     import std.algorithm.searching : count;
     import std.typecons : tuple;
-    import dmangos.world.testclient;
+    import dmangos.world.tests.testclient;
 }
 
 /// Entering the world, playing a little, logging out and disconnecting from the world.
@@ -2429,8 +2429,8 @@ unittest
     import dmangos.bytes : ByteWriter;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.session.opcodes : Opcode;
-    import dmangos.world.testclient;
-    import dmangos.world.testdata;
+    import dmangos.world.tests.testclient;
+    import dmangos.world.tests.testdata;
     import dmangos.world.data.worlddata : PageText;
 
     auto db = newDatabase();
@@ -2455,8 +2455,8 @@ unittest
     import dmangos.world.objects.movement : Position;
     import dmangos.world.session.opcodes : Opcode;
     import dmangos.world.character.player : PlayerFlags;
-    import dmangos.world.testclient;
-    import dmangos.world.testdata;
+    import dmangos.world.tests.testclient;
+    import dmangos.world.tests.testdata;
     import dmangos.world.objects.updatefields : PLAYER_FLAGS;
 
     auto db = newDatabase();
@@ -2500,8 +2500,8 @@ unittest
     import dmangos.bytes : ByteWriter;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.session.opcodes : Opcode;
-    import dmangos.world.testclient;
-    import dmangos.world.testdata;
+    import dmangos.world.tests.testclient;
+    import dmangos.world.tests.testdata;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -2538,8 +2538,8 @@ unittest
     import dmangos.bytes : ByteReader, ByteWriter;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.session.opcodes : Opcode;
-    import dmangos.world.testclient;
-    import dmangos.world.testdata;
+    import dmangos.world.tests.testclient;
+    import dmangos.world.tests.testdata;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -2570,7 +2570,7 @@ unittest
     import dmangos.world.spells : SpellChainNode;
     import dmangos.world.spells.spellhandlers : testSpell;
     import dmangos.world.spells.spellids : SpellEffect;
-    import dmangos.world.testclient;
+    import dmangos.world.tests.testclient;
     import dmangos.world.objects.updatefields : PLAYER_CHARACTER_POINTS2;
 
     auto db = newDatabase();

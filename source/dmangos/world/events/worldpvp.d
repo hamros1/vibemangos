@@ -1078,8 +1078,8 @@ unittest
     import dmangos.cluster.protocol : ServiceCall, ServiceNews, ServiceReply;
     import dmangos.world.core.config : WorldConfig;
     import dmangos.world.core.context : WorldContext;
-    import dmangos.world.testclient : newDatabase;
-    import dmangos.world.testdata : testClientData, testWorldData;
+    import dmangos.world.tests.testclient : newDatabase;
+    import dmangos.world.tests.testdata : testClientData, testWorldData;
 
     WorldContext node()
     {

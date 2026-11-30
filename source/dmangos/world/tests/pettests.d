@@ -4,7 +4,7 @@
  * against an enemy and killing it for its owner, gaining levels, stabled and taken out again,
  * saved at logout and back at login, killed and revived.
  */
-module dmangos.world.pettests;
+module dmangos.world.tests.pettests;
 
 import dmangos.world.core.money : Copper;
 
@@ -23,8 +23,8 @@ version (unittest)
     import dmangos.world.creatures.pet;
     import dmangos.world.creatures.pethandlers;
     import dmangos.world.spells : SpellInfo;
-    import dmangos.world.testclient;
-    import dmangos.world.testdata;
+    import dmangos.world.tests.testclient;
+    import dmangos.world.tests.testdata;
     import dmangos.world.objects.updatefields;
 
     enum uint imp = 416, wolf = 299, boar = 113;

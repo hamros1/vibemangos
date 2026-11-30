@@ -3,7 +3,7 @@
  * packets like a 1.12 client, holds its half of the header cipher, and reads
  * the server's replies. Also the fixtures every session test starts from.
  */
-module dmangos.world.testclient;
+module dmangos.world.tests.testclient;
 
 version (unittest):
 
@@ -21,7 +21,7 @@ public import dmangos.world.core.names : CharNameResult;
 public import dmangos.world.session.opcodes;
 public import dmangos.world.session.packets;
 public import dmangos.world.session : WorldSession, WorldState;
-public import dmangos.world.testdata;
+public import dmangos.world.tests.testdata;
 
 import std.bitmanip : bigEndianToNative, littleEndianToNative, nativeToBigEndian, nativeToLittleEndian;
 

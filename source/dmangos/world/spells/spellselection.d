@@ -395,7 +395,7 @@ unittest
     import dmangos.world.character.quests : Quest, QuestState, QuestStatus, specialKillOrCast;
     import dmangos.world.cluster.replication : encodePlayerState, encodeState;
     import dmangos.world.spells.spellhandlers : testSpell;
-    import dmangos.world.testclient;
+    import dmangos.world.tests.testclient;
     import dmangos.world.objects.updatefields : GAMEOBJECT_FLAGS, PLAYER_QUEST_LOG_1_1, UNIT_FIELD_HEALTH;
 
     auto db = newDatabase();
@@ -618,7 +618,7 @@ unittest
         spellAttrEx3AlwaysHit;
     import dmangos.world.spells.spellhandlers : testSpell;
     import dmangos.world.spells.spellids : AuraType, SpellEffect;
-    import dmangos.world.testclient;
+    import dmangos.world.tests.testclient;
     import dmangos.world.objects.updatefields : UNIT_FIELD_HEALTH, UNIT_FIELD_MAXHEALTH;
 
     static final class Wire : Replicator
@@ -916,7 +916,7 @@ unittest
     import dmangos.world.cluster.replication : encodePlayerState, encodeState;
     import dmangos.world.spells.spellhandlers : testSpell;
     import dmangos.world.spells.spellids : AuraType;
-    import dmangos.world.testclient;
+    import dmangos.world.tests.testclient;
     import dmangos.world.objects.updatefields : OBJECT_FIELD_SCALE_X, PLAYER_QUEST_LOG_1_1, UNIT_CHANNEL_SPELL,
         UNIT_FIELD_CHANNEL_OBJECT, UNIT_FIELD_HEALTH, UNIT_FIELD_MAXHEALTH;
 
@@ -1123,7 +1123,7 @@ unittest
     import dmangos.world.spells.spellhandlers : testSpell;
     import dmangos.world.spells.spellids : AuraType, SpellEffect;
     import dmangos.world.spells : SpellChainNode;
-    import dmangos.world.testclient;
+    import dmangos.world.tests.testclient;
     import dmangos.world.objects.updatefields : UNIT_FIELD_HEALTH;
 
     auto db = newDatabase();
@@ -1250,7 +1250,7 @@ unittest
     import dmangos.world.spells.spellcast : SpellMissInfo, spellAttrEx3AlwaysHit;
     import dmangos.world.spells.spellhandlers : testSpell;
     import dmangos.world.spells.spellids : AuraType, SpellEffect;
-    import dmangos.world.testclient;
+    import dmangos.world.tests.testclient;
 
     auto db = newDatabase();
     auto source = newCreationContext(db), owner = newCreationContext(db);

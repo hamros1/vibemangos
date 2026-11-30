@@ -1,12 +1,12 @@
 /**
  * The five-player dungeons' scripts (`dmangos.scripts.*`) on the real data: each encounter in a copy of its real map,
  * its creatures the world database's spawns, fought by a character of the dungeon's level kept alive
- * (`dmangos.world.realscriptkit`), asserting what the data and the sources say the script does: its phases at their
+ * (`dmangos.world.tests.realscriptkit`), asserting what the data and the sources say the script does: its phases at their
  * health, its spells (by id, as the client is told of them), its adds, its lines (`script_texts`), its doors, the copy's
  * saved state across a restart, its reset on a wipe. Where the port and its sources disagree, the test says so.
- * Run only where `DMANGOS_REAL_DATA` names the data (`dmangos.world.realspelltests`).
+ * Run only where `DMANGOS_REAL_DATA` names the data (`dmangos.world.tests.realspelltests`).
  */
-module dmangos.world.realscripts_dungeons;
+module dmangos.world.tests.realscripts_dungeons;
 
 version (unittest):
 
@@ -16,7 +16,7 @@ import std.format : format;
 import dmangos.world.creatures.creature : Creature;
 import dmangos.world.objects.gameobject : GameObject;
 import dmangos.world.objects.movement : Position;
-import dmangos.world.realscriptkit;
+import dmangos.world.tests.realscriptkit;
 import dmangos.world.objects.updatefields;
 
 /// Onyxia's saved airborne fight keeps the boss and surviving whelps in the original copy.
@@ -86,7 +86,7 @@ unittest
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.session.opcodes : Opcode;
     import dmangos.world.spells.spellcast : SpellCastResult, TargetFlags;
-    import dmangos.world.testclient : bodyOf;
+    import dmangos.world.tests.testclient : bodyOf;
 
     enum uint device = 179784, suppression = 22247, disarm = 1842, broodlord = 12017;
     enum chosen = makeGuid(HighGuid.gameObject, device, 4690072);
@@ -2932,7 +2932,7 @@ unittest
     import dmangos.world.session.opcodes : Opcode;
     import dmangos.world.session.packets : ClientGuid;
     import dmangos.world.spells.spellcast : SpellCastResult, TargetFlags;
-    import dmangos.world.testclient : bodyOf;
+    import dmangos.world.tests.testclient : bodyOf;
 
     enum uint king = 11501, mizzle = 14353, tribute = 179564, coronation = 22799, opening = 3365;
     static immutable uint[6] bosses = [14324, 14326, 14321, 14323, 14325, 14322];

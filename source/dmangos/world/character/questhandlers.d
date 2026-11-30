@@ -1471,8 +1471,8 @@ unittest
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.session.packets : ClientGuid;
     import dmangos.world.character.quests : Quest, QuestPhaseState, QuestSpawnPhase, questFlagAutoRewarded;
-    import dmangos.world.testclient;
-    import dmangos.world.testdata;
+    import dmangos.world.tests.testclient;
+    import dmangos.world.tests.testdata;
 
     enum uint questId = 58901, prerequisite = 58902, prop = 58903;
     const at = Position(-8949.95f, -132.49f, 83.53f);
@@ -1569,8 +1569,8 @@ unittest
     import dmangos.world.session.packets : ClientGuid, ClientNpcGuid;
     import dmangos.world.character.player : Player;
     import dmangos.world.character.quests;
-    import dmangos.world.testclient;
-    import dmangos.world.testdata;
+    import dmangos.world.tests.testclient;
+    import dmangos.world.tests.testdata;
     import dmangos.world.objects.updatefields;
 
     auto db = newDatabase();
@@ -1691,8 +1691,8 @@ unittest
     import dmangos.world.session.packets : ClientGroupName;
     import dmangos.world.character.player : Player;
     import dmangos.world.character.quests : Quest, QuestState, QuestStatus, questFlagSharable;
-    import dmangos.world.testclient;
-    import dmangos.world.testdata;
+    import dmangos.world.tests.testclient;
+    import dmangos.world.tests.testdata;
     import dmangos.world.objects.updatefields;
 
     auto db = newDatabase();
@@ -1761,8 +1761,8 @@ unittest
     import dmangos.world.session.opcodes;
     import dmangos.world.character.player : Player;
     import dmangos.world.character.quests : Quest, QuestState, specialTimed;
-    import dmangos.world.testclient;
-    import dmangos.world.testdata;
+    import dmangos.world.tests.testclient;
+    import dmangos.world.tests.testdata;
     import dmangos.world.objects.updatefields;
 
     auto db = newDatabase();
@@ -1799,8 +1799,8 @@ unittest
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.session.opcodes;
     import dmangos.world.character.quests : Quest, QuestGreeting;
-    import dmangos.world.testclient;
-    import dmangos.world.testdata;
+    import dmangos.world.tests.testclient;
+    import dmangos.world.tests.testdata;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -1847,8 +1847,8 @@ unittest
     import dmangos.world.session.packets : ClientGroupName;
     import dmangos.world.character.player : Player;
     import dmangos.world.character.quests : Quest, QuestState, QuestStatus, questFlagPartyAccept, questFlagSharable, specialTimed;
-    import dmangos.world.testclient;
-    import dmangos.world.testdata;
+    import dmangos.world.tests.testclient;
+    import dmangos.world.tests.testdata;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);

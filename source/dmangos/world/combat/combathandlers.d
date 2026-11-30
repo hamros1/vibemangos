@@ -796,8 +796,8 @@ unittest
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.session.opcodes;
     import dmangos.world.session.packets : ClientGuid;
-    import dmangos.world.testclient;
-    import dmangos.world.testdata;
+    import dmangos.world.tests.testclient;
+    import dmangos.world.tests.testdata;
     import dmangos.world.objects.updatefields;
 
     auto db = newDatabase();
@@ -874,8 +874,8 @@ unittest
     import dmangos.world.creatures.creature : Creature;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
-    import dmangos.world.testclient;
-    import dmangos.world.testdata;
+    import dmangos.world.tests.testclient;
+    import dmangos.world.tests.testdata;
     import dmangos.world.combat.unit : Blow, dealDamage;
     import dmangos.world.objects.updatefields : UNIT_FIELD_HEALTH;
 
@@ -911,8 +911,8 @@ unittest
     import dmangos.world.creatures.creature : CreatureSpawn, VirtualItem;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.session.opcodes : Opcode;
-    import dmangos.world.testclient;
-    import dmangos.world.testdata;
+    import dmangos.world.tests.testclient;
+    import dmangos.world.tests.testdata;
     import dmangos.world.objects.updatefields;
 
     enum hostileFaction = 14;
@@ -1004,8 +1004,8 @@ unittest
     import dmangos.world.spells.spellhandlers : testSpell;
     import dmangos.world.spells.spellids : ImplicitTarget, SpellEffect;
     import dmangos.world.spells : SpellInfo;
-    import dmangos.world.testclient;
-    import dmangos.world.testdata;
+    import dmangos.world.tests.testclient;
+    import dmangos.world.tests.testdata;
     import dmangos.world.objects.updatefields;
     import dmangos.world.data.worlddata : ItemTemplate;
 
@@ -1503,7 +1503,7 @@ unittest
 {
     import dmangos.world.combat : AttackType, MeleeDamage, MeleeHitOutcome, rageReward;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.testclient;
+    import dmangos.world.tests.testclient;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);

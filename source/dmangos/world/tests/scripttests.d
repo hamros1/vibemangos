@@ -3,7 +3,7 @@
  * his script's state carried to another node with him, and the Deadmines' dungeon script opening a
  * door when its guardian falls, saved in `instance.data` and read back after a restart.
  */
-module dmangos.world.scripttests;
+module dmangos.world.tests.scripttests;
 
 import dmangos.world.spells.spellids;
 
@@ -19,8 +19,8 @@ import dmangos.world.objects.gameobject : GameObject, GameObjectSpawn, GameObjec
 import dmangos.world.core.grid : cellKeyAt;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.session.opcodes : Opcode;
-import dmangos.world.testclient;
-import dmangos.world.testdata;
+import dmangos.world.tests.testclient;
+import dmangos.world.tests.testdata;
 import dmangos.world.objects.updatefields;
 import dmangos.script.api : ActionResult;
 import dmangos.world.character.player : Player;
@@ -1664,7 +1664,7 @@ unittest
     import dmangos.world.objects.movement : Position;
     import dmangos.world.spells.spellhandlers : testSpell;
     import dmangos.world.spells.spellids : AuraType, SpellEffect;
-    import dmangos.world.testclient;
+    import dmangos.world.tests.testclient;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -1714,7 +1714,7 @@ unittest
     import dmangos.world.objects.movement : Position;
     import dmangos.world.spells.spellhandlers : testSpell;
     import dmangos.world.spells.spellids : AuraType, SpellEffect;
-    import dmangos.world.testclient;
+    import dmangos.world.tests.testclient;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -1761,7 +1761,7 @@ unittest
     import dmangos.world.objects.movement : Position;
     import dmangos.world.spells.spellhandlers : testSpell;
     import dmangos.world.spells.spellids : AuraType, SpellEffect;
-    import dmangos.world.testclient;
+    import dmangos.world.tests.testclient;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);

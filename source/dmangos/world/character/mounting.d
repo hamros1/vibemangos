@@ -174,7 +174,7 @@ unittest
     import dmangos.world.spells.spellcast : SpellTargets, TargetFlags;
     import dmangos.protocol.spell : castResultPacket;
     import dmangos.world.spells.spellhandlers : testSpell;
-    import dmangos.world.testclient;
+    import dmangos.world.tests.testclient;
     import dmangos.world.objects.updatefields : UNIT_FIELD_MOUNTDISPLAYID;
 
     auto db = newDatabase();

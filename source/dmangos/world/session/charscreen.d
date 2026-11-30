@@ -534,8 +534,8 @@ version (unittest)
     import dmangos.world.session.packets;
     import dmangos.world.character : Character;
     import dmangos.world.session : WorldSession, WorldState;
-    import dmangos.world.testclient;
-    import dmangos.world.testdata;
+    import dmangos.world.tests.testclient;
+    import dmangos.world.tests.testdata;
 }
 
 unittest

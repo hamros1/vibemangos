@@ -1392,8 +1392,8 @@ unittest
     import dmangos.world.character.player : Player;
     import dmangos.world.spells.spellcast : SpellTargets, TargetFlags;
     import dmangos.world.spells.spellhandlers : testSpell;
-    import dmangos.world.testclient;
-    import dmangos.world.testdata;
+    import dmangos.world.tests.testclient;
+    import dmangos.world.tests.testdata;
     import dmangos.world.objects.updatefields;
 
     auto db = newDatabase();
@@ -1534,8 +1534,8 @@ unittest
     import dmangos.world.session.opcodes;
     import dmangos.world.character.player : Player;
     import dmangos.world.spells.spellhandlers : testSpell;
-    import dmangos.world.testclient;
-    import dmangos.world.testdata;
+    import dmangos.world.tests.testclient;
+    import dmangos.world.tests.testdata;
     import dmangos.world.objects.updatefields;
 
     auto db = newDatabase();
@@ -1575,8 +1575,8 @@ unittest
     import dmangos.world.objects.movement : Position;
     import dmangos.world.character.player : Player;
     import dmangos.world.spells.spellhandlers : testSpell;
-    import dmangos.world.testclient;
-    import dmangos.world.testdata;
+    import dmangos.world.tests.testclient;
+    import dmangos.world.tests.testdata;
     import dmangos.world.objects.updatefields;
 
     auto db = newDatabase();
@@ -1625,8 +1625,8 @@ unittest
     import dmangos.world.character.player : Player;
     import dmangos.world.spells.spellcast : ImplicitTarget;
     import dmangos.world.spells.spellhandlers : testSpell;
-    import dmangos.world.testclient;
-    import dmangos.world.testdata;
+    import dmangos.world.tests.testclient;
+    import dmangos.world.tests.testdata;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -1670,7 +1670,7 @@ unittest
     import dmangos.world.objects.movement : Position;
     import dmangos.world.spells.spellhandlers : testSpell;
     import dmangos.world.spells.spellids : AuraType, SpellEffect;
-    import dmangos.world.testclient;
+    import dmangos.world.tests.testclient;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -1698,7 +1698,7 @@ unittest
     import dmangos.world.spells.spellcast : spellAttrHeartbeatResist, SpellTargets, TargetFlags;
     import dmangos.world.spells.spellhandlers : testSpell;
     import dmangos.world.spells.spellids : AuraType, SpellEffect;
-    import dmangos.world.testclient;
+    import dmangos.world.tests.testclient;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -1736,7 +1736,7 @@ unittest
     import dmangos.world.data.database : AuraRecord;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.spells : SpellEffect, SpellInfo;
-    import dmangos.world.testclient;
+    import dmangos.world.tests.testclient;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);

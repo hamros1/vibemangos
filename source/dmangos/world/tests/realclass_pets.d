@@ -1,9 +1,9 @@
 /**
- * The warlock's and the hunter's pet talents, tested on the real data (`dmangos.world.realspelltests`): each by what
+ * The warlock's and the hunter's pet talents, tested on the real data (`dmangos.world.tests.realspelltests`): each by what
  * its 1.12.1 tooltip claims, on a demon summoned or a beast tamed (`dmangos.world.creatures.petauras` gives a pet its passive
  * auras and its owner's talents' share; `dmangos.world.creatures.creatureprocs` its procs).
  */
-module dmangos.world.realclass_pets;
+module dmangos.world.tests.realclass_pets;
 
 version (unittest):
 
@@ -16,11 +16,11 @@ import dmangos.world.spells.auras : Aura, AuraType, makeAura;
 import dmangos.world.creatures.creature : Creature, TempSpawnType;
 import dmangos.world.objects.movement : MoveType;
 import dmangos.world.session.opcodes : Opcode;
-import dmangos.world.realspelltests : haveRealData, RealWorld;
+import dmangos.world.tests.realspelltests : haveRealData, RealWorld;
 import dmangos.world.spells.spellcast : SpellTargets, TargetFlags;
 import dmangos.world.spells : SpellInfo;
-import dmangos.world.testclient;
-import dmangos.world.testdata : raceOrc;
+import dmangos.world.tests.testclient;
+import dmangos.world.tests.testdata : raceOrc;
 private enum ubyte raceDwarf = 3; // (an Alliance hunter: Stormwind's guards leave its pet alone)
 import dmangos.world.objects.updatefields;
 

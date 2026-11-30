@@ -14,10 +14,10 @@
  *
  * A spell that fails is either fixed in the server or listed in tools/harness/realspell-known.txt with its reason:
  * the sweep fails at a failure not listed there, and says which listed ones pass now. Runs with the other real-data
- * tests (`DMANGOS_REAL_DATA`, see `dmangos.world.realspelltests`); `DMANGOS_SWEEP_ONLY` (ids, comma separated)
+ * tests (`DMANGOS_REAL_DATA`, see `dmangos.world.tests.realspelltests`); `DMANGOS_SWEEP_ONLY` (ids, comma separated)
  * sweeps only those, and says what each did.
  */
-module dmangos.world.realspellsweep;
+module dmangos.world.tests.realspellsweep;
 
 version (unittest):
 
@@ -33,11 +33,11 @@ import dmangos.world.core.defines : Power;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.session.opcodes : Opcode;
 import dmangos.world.character.player : Player;
-import dmangos.world.realspelltests : haveRealData, RealWorld;
+import dmangos.world.tests.realspelltests : haveRealData, RealWorld;
 import dmangos.world.spells.spellcast : isNextMeleeSwingSpell, SpellCastResult, SpellTargets, TargetFlags;
 import dmangos.world.spells.spellids : AuraType, ImplicitTarget, SpellEffect;
 import dmangos.world.spells : SpellInfo;
-import dmangos.world.testclient : TestClient;
+import dmangos.world.tests.testclient : TestClient;
 import dmangos.world.combat.unit : UnitRef;
 import dmangos.world.objects.updatefields;
 import dmangos.world.data.worlddata : WorldData;
@@ -362,9 +362,9 @@ private final class Choices
 // ---------------------------------------------------------------------------------------------------------------
 
 /// The targets an implicit target names, as the sweep sets them up.
-package enum Who { nobody, caster, enemy, friend, pet }
+package(dmangos.world) enum Who { nobody, caster, enemy, friend, pet }
 
-package Who whoOf(ImplicitTarget a, ImplicitTarget b, bool hasFriend, bool harmful)
+package(dmangos.world) Who whoOf(ImplicitTarget a, ImplicitTarget b, bool hasFriend, bool harmful)
 {
     with (ImplicitTarget) switch (a)
     {
@@ -388,7 +388,7 @@ package Who whoOf(ImplicitTarget a, ImplicitTarget b, bool hasFriend, bool harmf
 }
 
 /// Whether the spell harms: a damaging effect, or an aura only an enemy is given (for `TARGET_UNIT`, anyone).
-package bool harms(const ref SpellInfo s)
+package(dmangos.world) bool harms(const ref SpellInfo s)
 {
     with (AuraType) with (SpellEffect) foreach (i; 0 .. 3)
     {
@@ -417,7 +417,7 @@ private bool isEnemyTarget(ImplicitTarget t)
 }
 
 /// Who effect `i` of `s` is at.
-package Who whoOf(const ref SpellInfo s, size_t i, bool hasFriend)
+package(dmangos.world) Who whoOf(const ref SpellInfo s, size_t i, bool hasFriend)
 {
     return whoOf(s.implicitTargetA[i], s.casting.implicitTargetB[i], hasFriend, harms(s));
 }
@@ -1258,7 +1258,7 @@ private imported!"dmangos.world.character.inventory".Item wornOf(Player player, 
 }
 
 /// Whether `unit` has an aura of dispel type `type`.
-package bool hasDispellable(UnitRef unit, int type)
+package(dmangos.world) bool hasDispellable(UnitRef unit, int type)
 {
     if (auto set = unit.auraSet)
         foreach (aura; set.list)
@@ -1286,7 +1286,7 @@ private void putAura(Character me, UnitRef unit, const(SpellInfo)* spell)
 }
 
 /// Whether `effect` summons a creature.
-package bool summonsCreature(SpellEffect effect)
+package(dmangos.world) bool summonsCreature(SpellEffect effect)
 {
     with (SpellEffect)
         return effect.among(summon, summonWild, summonGuardian, summonPet, summonTotem, summonTotemSlot1,
@@ -1295,7 +1295,7 @@ package bool summonsCreature(SpellEffect effect)
 }
 
 /// Whether `effect` summons a game object.
-package bool summonsObject(SpellEffect effect)
+package(dmangos.world) bool summonsObject(SpellEffect effect)
 {
     with (SpellEffect)
         return effect.among(summonObjectWild, transDoor, summonObjectSlot1, summonObjectSlot2, summonObjectSlot3,
@@ -1303,7 +1303,7 @@ package bool summonsObject(SpellEffect effect)
 }
 
 /// Whether a game object of `entry` stands near `at`.
-package bool objectNear(imported!"dmangos.world.core.map".Map map, Position at, int entry)
+package(dmangos.world) bool objectNear(imported!"dmangos.world.core.map".Map map, Position at, int entry)
 {
     import dmangos.world.objects.gameobject : GameObject;
 
@@ -1315,7 +1315,7 @@ package bool objectNear(imported!"dmangos.world.core.map".Map map, Position at, 
 }
 
 /// Whether a creature of `entry` stands near `at`.
-package bool summoned(imported!"dmangos.world.core.map".Map map, Position at, int entry)
+package(dmangos.world) bool summoned(imported!"dmangos.world.core.map".Map map, Position at, int entry)
 {
     foreach (c; map.creaturesNear(at, 40))
         if (c.values.get!OBJECT_FIELD_ENTRY == entry)
@@ -1353,7 +1353,7 @@ private string[uint] knownFailures()
     import std.path : buildNormalizedPath, dirName;
     import std.string : indexOf, lineSplitter, strip;
 
-    const path = buildNormalizedPath(dirName(__FILE_FULL_PATH__), "..", "..", "..", "tools", "harness",
+    const path = buildNormalizedPath(dirName(__FILE_FULL_PATH__), "..", "..", "..", "..", "tools", "harness",
         "realspell-known.txt");
     string[uint] known;
     if (!path.exists)

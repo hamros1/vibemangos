@@ -106,7 +106,7 @@ version (unittest)
     {
         void on(ref EventContext c, const ref EventStarted e)
         {
-            c.summon(imported!"dmangos.world.testdata".creatureTrainer, Location(-8945, -132, 83.5f), 60_000);
+            c.summon(imported!"dmangos.world.tests.testdata".creatureTrainer, Location(-8945, -132, 83.5f), 60_000);
             c.consume();
         }
     }
@@ -117,7 +117,7 @@ version (unittest)
     {
         void on(ref CreatureContext me, const ref AuraRemoved e)
         {
-            me.summon(imported!"dmangos.world.testdata".creatureTrainer, me.location, 60_000);
+            me.summon(imported!"dmangos.world.tests.testdata".creatureTrainer, me.location, 60_000);
         }
     }
 }
@@ -128,8 +128,8 @@ unittest
     import dmangos.world.creatures.creature : Creature;
     import dmangos.world.core.map : MapObject;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.testclient;
-    import dmangos.world.testdata;
+    import dmangos.world.tests.testclient;
+    import dmangos.world.tests.testdata;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);

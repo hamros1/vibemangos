@@ -1480,7 +1480,7 @@ unittest
     import dmangos.bytes : ByteReader;
     import dmangos.world.core.config : WorldConfig;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.testclient : newCreationContext, newDatabase;
+    import dmangos.world.tests.testclient : newCreationContext, newDatabase;
 
     void clustered(ref WorldConfig config) { config.cluster.nodeId = 1; }
     auto db = newDatabase();
@@ -1531,7 +1531,7 @@ unittest
 /// A map grant closes lost battles and preserves restored copies and unused invitations.
 unittest
 {
-    import dmangos.world.testclient : newCreationContext, newDatabase;
+    import dmangos.world.tests.testclient : newCreationContext, newDatabase;
 
     auto now = MonoTime.currTime;
     Sent[] sent;

@@ -320,8 +320,8 @@ unittest
     import dmangos.world.spells.spellcast : SpellCastResult, SpellTargets, TargetFlags;
     import dmangos.world.spells.spellids : SpellEffect, ImplicitTarget;
     import dmangos.world.spells : SpellInfo;
-    import dmangos.world.testclient;
-    import dmangos.world.testdata;
+    import dmangos.world.tests.testclient;
+    import dmangos.world.tests.testdata;
     import dmangos.world.objects.updatefields : UNIT_FIELD_FLAGS;
 
     auto db = newDatabase();
@@ -381,7 +381,7 @@ unittest
 {
     import std.math : abs;
     import dmangos.vmap.math : Vector3;
-    import dmangos.world.realspelltests : haveRealData, RealWorld;
+    import dmangos.world.tests.realspelltests : haveRealData, RealWorld;
 
     if (!haveRealData())
         return;

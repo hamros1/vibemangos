@@ -1669,7 +1669,7 @@ private:
 unittest
 {
     import dmangos.world.session.packets : ClientTeleportAck;
-    import dmangos.world.realspelltests : haveRealData, RealWorld;
+    import dmangos.world.tests.realspelltests : haveRealData, RealWorld;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.core.grid : cellKeyAt;
@@ -3031,8 +3031,8 @@ private:
 unittest
 {
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.testclient;
-    import dmangos.world.testdata : mapEasternKingdoms, mapWarsongGulch;
+    import dmangos.world.tests.testclient;
+    import dmangos.world.tests.testdata : mapEasternKingdoms, mapWarsongGulch;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -3105,8 +3105,8 @@ unittest
     import dmangos.auth.accounts : AccountLevel;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.session.packets : ClientPlayerLogin;
-    import dmangos.world.testclient;
-    import dmangos.world.testdata : mapEasternKingdoms, mapWarsongGulch;
+    import dmangos.world.tests.testclient;
+    import dmangos.world.tests.testdata : mapEasternKingdoms, mapWarsongGulch;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -3153,7 +3153,7 @@ unittest
 
 version (unittest)
 {
-    import dmangos.world.testclient : TestClient;
+    import dmangos.world.tests.testclient : TestClient;
 
     /// Two players of each side in a Warsong Gulch copy (testing: none needed), past the world port.
     private Battleground enterWarsong(WorldContext context, TestClient*[] players, const(uint)[] guids,
@@ -3183,8 +3183,8 @@ unittest
     import dmangos.world.objects.gameobject : GameObject, GameObjectSpawn, GameObjectTemplate, goStateActive, goStateReady;
     import dmangos.world.core.grid : cellKeyAt;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.testclient;
-    import dmangos.world.testdata : mapWarsongGulch, raceOrc;
+    import dmangos.world.tests.testclient;
+    import dmangos.world.tests.testdata : mapWarsongGulch, raceOrc;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -3318,7 +3318,7 @@ unittest
 unittest
 {
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.testclient;
+    import dmangos.world.tests.testclient;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -3348,8 +3348,8 @@ unittest
     import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.character.player : DeathState;
-    import dmangos.world.testclient;
-    import dmangos.world.testdata : creatureInnkeeper, mapWarsongGulch;
+    import dmangos.world.tests.testclient;
+    import dmangos.world.tests.testdata : creatureInnkeeper, mapWarsongGulch;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -3409,7 +3409,7 @@ unittest
 unittest
 {
     import dmangos.auth.accounts : AccountLevel;
-    import dmangos.world.testclient;
+    import dmangos.world.tests.testclient;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -3465,7 +3465,7 @@ unittest
 /// A battleground whose rules throw on every tick: the tick logs it, counts it and goes on.
 unittest
 {
-    import dmangos.world.testclient;
+    import dmangos.world.tests.testclient;
 
     static class Broken : BattlegroundRules
     {
@@ -3495,8 +3495,8 @@ unittest
 unittest
 {
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.testclient;
-    import dmangos.world.testdata : raceOrc;
+    import dmangos.world.tests.testclient;
+    import dmangos.world.tests.testdata : raceOrc;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -3519,7 +3519,7 @@ unittest
 unittest
 {
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.testclient;
+    import dmangos.world.tests.testclient;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -3541,8 +3541,8 @@ unittest
     import dmangos.world.character.characterdb : DeleteOptions;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.spells : SpellEffect, SpellInfo;
-    import dmangos.world.testclient;
-    import dmangos.world.testdata : itemJerky;
+    import dmangos.world.tests.testclient;
+    import dmangos.world.tests.testdata : itemJerky;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -3578,7 +3578,7 @@ unittest
 unittest
 {
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.testclient;
+    import dmangos.world.tests.testclient;
     import dmangos.world.instances.warsong : winKills;
 
     auto db = newDatabase();
@@ -3610,8 +3610,8 @@ unittest
 {
     import core.time : seconds;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.testclient;
-    import dmangos.world.testdata : mapWarsongGulch;
+    import dmangos.world.tests.testclient;
+    import dmangos.world.tests.testdata : mapWarsongGulch;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);

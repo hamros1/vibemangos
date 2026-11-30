@@ -5,7 +5,7 @@
  * Values follow the real 1.12 data where it matters (ids, inventory
  * types, skill categories) so the creation logic runs its real paths.
  */
-module dmangos.world.testdata;
+module dmangos.world.tests.testdata;
 
 import dmangos.bytes : floatBits;
 

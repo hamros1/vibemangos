@@ -2,7 +2,7 @@
  * The unit-test runner of the test binary (tools/harness/check.sh): the default one, but able to run a part of the
  * modules, so one change's tests, or one of several processes sharing the real-data run, need not run them all.
  *
- *   DMANGOS_TEST_MODULES  comma-separated module names or prefixes ending in '.' (dmangos.world.realscripts_raids,
+ *   DMANGOS_TEST_MODULES  comma-separated module names or prefixes ending in '.' (dmangos.world.tests.realscripts_raids,
  *                         dmangos.cluster.): only the modules they name
  *   DMANGOS_TEST_SHARD    i/n: only every n-th module with tests, from the i-th (0-based), after the filter above
  *   DMANGOS_TEST_TIMES    a file to append each module's name and seconds to

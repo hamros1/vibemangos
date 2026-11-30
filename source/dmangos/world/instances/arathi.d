@@ -375,7 +375,7 @@ unittest
     import core.time : MonoTime, minutes, seconds;
     import dmangos.world.instances.bgqueue : BattlegroundStatus, BattlegroundType;
     import dmangos.world.objects.gameobject : GameObjectSpawn, GameObjectTemplate;
-    import dmangos.world.testclient;
+    import dmangos.world.tests.testclient;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);

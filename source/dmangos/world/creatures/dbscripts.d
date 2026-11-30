@@ -2711,8 +2711,8 @@ unittest
     import dmangos.world.core.grid : cellCoordinate;
     import dmangos.world.creatures.motion : PointMovement;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.testclient : newCreationContext, newDatabase;
-    import dmangos.world.testdata : creatureInnkeeper;
+    import dmangos.world.tests.testclient : newCreationContext, newDatabase;
+    import dmangos.world.tests.testdata : creatureInnkeeper;
     import dmangos.world.objects.updatefields : UNIT_NPC_FLAGS;
 
     auto db = newDatabase();
@@ -2792,8 +2792,8 @@ unittest
     import dmangos.world.session.opcodes;
     import dmangos.world.character.quests : Quest, QuestState;
     import dmangos.world.character.player : Player;
-    import dmangos.world.testclient;
-    import dmangos.world.testdata;
+    import dmangos.world.tests.testclient;
+    import dmangos.world.tests.testdata;
     import dmangos.world.objects.updatefields;
 
     auto db = newDatabase();

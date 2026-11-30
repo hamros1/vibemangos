@@ -401,7 +401,7 @@ unittest
 {
     import dmangos.cluster.protocol : PresenceEntry;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.testclient;
+    import dmangos.world.tests.testclient;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -456,7 +456,7 @@ unittest
 {
     import dmangos.world.core.config : WorldConfig;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.testclient : newCreationContext, newDatabase;
+    import dmangos.world.tests.testclient : newCreationContext, newDatabase;
 
     void clustered(ref WorldConfig config) { config.cluster.nodeId = 1; }
     auto db = newDatabase();
@@ -498,7 +498,7 @@ unittest
     import dmangos.cluster.services : ServiceKind;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.session.packets : ClientChannelPassword;
-    import dmangos.world.testclient;
+    import dmangos.world.tests.testclient;
 
     // Two nodes, each its own world; the channels run on node 2.
     auto dbA = newDatabase(), dbB = newDatabase();

@@ -7,7 +7,7 @@
  * connection as `world_database` has it): the full check (tools/harness/check.sh) sets it, with the harness's
  * database; elsewhere they do nothing. The data is loaded once for all of them.
  */
-module dmangos.world.realspelltests;
+module dmangos.world.tests.realspelltests;
 
 version (unittest):
 
@@ -22,8 +22,8 @@ import dmangos.world.objects.movement : Position;
 import dmangos.world.session.opcodes : Opcode;
 import dmangos.world.character.player : CharacterData, Player;
 import dmangos.world.spells.spellcast : SpellCastResult, SpellTargets, TargetFlags;
-import dmangos.world.testclient;
-import dmangos.world.testdata : raceHuman, raceOrc;
+import dmangos.world.tests.testclient;
+import dmangos.world.tests.testdata : raceHuman, raceOrc;
 import dmangos.world.data.worlddata : WorldData;
 
 private __gshared ClientData realClient;
@@ -1910,8 +1910,8 @@ unittest
 {
     import dmangos.world.data.database : PetRecord;
     import dmangos.world.creatures.pet : PetType;
-    import dmangos.world.testclient : TestPlayerRelay;
-    import dmangos.world.testdata : classHunter;
+    import dmangos.world.tests.testclient : TestPlayerRelay;
+    import dmangos.world.tests.testdata : classHunter;
     import dmangos.world.core.writebehind : WriteBehind, Writer;
 
     if (!haveRealData())
@@ -1955,7 +1955,7 @@ unittest
     import dmangos.world.creatures.pet : PetType;
     import dmangos.world.creatures.pethandlers : spellEyesOfTheBeast;
     import dmangos.world.spells.spellcast : castTime;
-    import dmangos.world.testdata : classHunter;
+    import dmangos.world.tests.testdata : classHunter;
     import dmangos.world.objects.updatefields : PLAYER_FARSIGHT, UNIT_CHANNEL_SPELL, UNIT_FIELD_CHARMEDBY, UNIT_FIELD_HEALTH;
 
     if (!haveRealData())

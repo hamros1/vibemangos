@@ -17,9 +17,9 @@ import dmangos.world.spells.spellcast : SpellCastResult;
 import dmangos.world.session.opcodes : Opcode;
 import dmangos.world.session.packets : ClientStandStateChange, ClientSwapInvItem;
 import dmangos.world.character.player : Copper;
-import dmangos.world.realspelltests : RealWorld, haveRealData;
-import dmangos.world.testclient;
-import dmangos.world.testdata;
+import dmangos.world.tests.realspelltests : RealWorld, haveRealData;
+import dmangos.world.tests.testclient;
+import dmangos.world.tests.testdata;
 import dmangos.world.combat.unit : Blow, dealDamage;
 import dmangos.world.objects.updatefields;
 
@@ -437,8 +437,8 @@ unittest
 {
     import core.time : msecs;
     import dmangos.world.combat : canReachWithMelee;
-    import dmangos.world.realscriptkit_raids : Scene, classWarrior;
-    import dmangos.world.realscripts_raids : Boss, setUp;
+    import dmangos.world.tests.realscriptkit_raids : Scene, classWarrior;
+    import dmangos.world.tests.realscripts_raids : Boss, setUp;
     import dmangos.world.spells.spellcast : SpellTargets;
 
     enum uint patchwerk = 16028, hatefulStrike = 28308;

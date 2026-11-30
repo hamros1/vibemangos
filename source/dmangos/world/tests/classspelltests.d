@@ -3,7 +3,7 @@
  * through a logged-in player against a hostile creature, with the spells as the world database has them (the
  * fields that matter), asserting what changes and what the client is sent.
  */
-module dmangos.world.classspelltests;
+module dmangos.world.tests.classspelltests;
 
 import dmangos.world.spells.spellids;
 
@@ -31,8 +31,8 @@ import dmangos.world.session.opcodes : Opcode;
 import dmangos.world.character.player : Player;
 import dmangos.world.spells.spellcast : SpellCastResult, SpellTargets, TargetFlags;
 import dmangos.world.spells : SpellInfo, SpellProcEvent;
-import dmangos.world.testclient;
-import dmangos.world.testdata;
+import dmangos.world.tests.testclient;
+import dmangos.world.tests.testdata;
 import dmangos.world.combat.unit : Blow, dealDamage;
 import dmangos.world.objects.updatefields;
 

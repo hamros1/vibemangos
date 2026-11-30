@@ -1,13 +1,13 @@
 /**
  * The smaller systems tested on the real data (the client's DBC files and the world database): the auction houses'
  * rates, battleground scoreboards, Alterac Valley's turn-ins, forced reactions and Silithus' texts. Run only where
- * `DMANGOS_REAL_DATA` names the data (`dmangos.world.realspelltests`).
+ * `DMANGOS_REAL_DATA` names the data (`dmangos.world.tests.realspelltests`).
  */
-module dmangos.world.realsystems;
+module dmangos.world.tests.realsystems;
 
 version (unittest):
 
-import dmangos.world.realspelltests : haveRealData, RealWorld;
+import dmangos.world.tests.realspelltests : haveRealData, RealWorld;
 
 /// The scoreboard columns `WorldStateUI.dbc` gives map `map` (rows whose type, field 24, is 2), in the file's order:
 /// their names (field 4).
@@ -132,7 +132,7 @@ unittest
     import dmangos.world.session.opcodes : Opcode;
     import dmangos.world.session.packets : ClientItemPos;
     import dmangos.world.combat.relations : ReputationRank;
-    import dmangos.world.testclient : bodyOf;
+    import dmangos.world.tests.testclient : bodyOf;
 
     if (!haveRealData())
         return;
@@ -271,7 +271,7 @@ unittest
     import dmangos.world.objects.movement : Position;
     import dmangos.world.session.opcodes : Opcode;
     import dmangos.world.session.packets : ClientGuid, ClientTeleportAck;
-    import dmangos.world.testclient : TestClient;
+    import dmangos.world.tests.testclient : TestClient;
 
     foreach (ubyte side; 0 .. 2)
     {
