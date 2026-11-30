@@ -427,7 +427,7 @@ mixin template ClassSpells()
     /// Whether `unit` is one this player may attack (an enemy, not a friend).
     private bool hostileTo(UnitRef unit)
     {
-        return unit && unit.combatGuid != player.guid && canAttack(relatingNow(), unit.relating(), env.clientData,
+        return unit && unit.combatGuid != player.guid && canAttack(swinging.relatingNow(), unit.relating(), env.clientData,
             groups.sameGroup(player.guid, unit.combatGuid)); // as the target checks (design audit A7)
     }
 
@@ -638,7 +638,7 @@ mixin template ClassSpells()
                 import core.time : msecs;
                 import dmangos.world.spells.casting : duration;
 
-                enterCombatFor(duration(*spell, env.clientData, player.data.level).msecs);
+                swinging.enterCombatFor(duration(*spell, env.clientData, player.data.level).msecs);
                 return true;
             }
             return false;
@@ -825,7 +825,7 @@ mixin template ClassSpells()
             }
     }
 
-    package AttackType procHand; /// the hand whose swing set the current item procs off
+    package(dmangos.world) AttackType procHand; /// the hand whose swing set the current item procs off
     /// The spell whose dummy or script effect is under way (what it casts spends its charged modifiers as its own).
     package const(SpellInfo)* castingFor;
 
@@ -1292,7 +1292,7 @@ mixin template ClassSpells()
      * which cannot move or attack, nor be attacked, and heals free (27792, 27795); true if so. Its end is the death
      * (`classAuraChanged`).
      */
-    package bool spiritOfRedemption()
+    package(dmangos.world) bool spiritOfRedemption()
     {
         enum uint talent = 20711, form = 27827, unattackable = 27792, pacified = 27795;
         if (player.auras.find(talent) is null || player.auras.find(form) !is null)

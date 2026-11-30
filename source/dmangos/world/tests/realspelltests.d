@@ -264,12 +264,12 @@ unittest
     auto player = raider.session.inWorld;
     baron.ai.update(map, 1000);
     assert(baron.auras.find(17467) !is null, "the real idle EventAI rule supplies Unholy Aura");
-    assert(!baron.ai.inCombat && !player.inCombat);
+    assert(!baron.ai.inCombat && !player.swinging.inCombat);
     const health = player.unit.health;
     foreach (_; 0 .. 3)
         baron.updateAuras(map, 2000);
     assert(player.unit.health < health, "Unholy Aura damages nearby players");
-    assert(!baron.ai.inCombat && !player.inCombat, "the aura alone does not start combat");
+    assert(!baron.ai.inCombat && !player.swinging.inCombat, "the aura alone does not start combat");
 }
 
 /// The creature's Arcane Missiles remain on the original target and stop when interrupted.
@@ -764,7 +764,7 @@ unittest
     auto witness = loggedIn(next.context, next.db, 7, "Anduin", at, AccountLevel.player, raceHuman, kalimdor, 60,
         (ref c) { c.rewardedQuests[quest] = true; });
     resumed.values.set!UNIT_FIELD_HEALTH(0u);
-    witness.session.inWorld.killedCreature(resumed);
+    witness.session.inWorld.swinging.killedCreature(resumed);
     assert(resumed.loot !is null && resumed.loot.items.length == 1 && resumed.loot.items[0].itemId == 19018);
     const gold = resumed.loot.gold;
 
@@ -1877,7 +1877,7 @@ unittest
             const later = owner.context.clock() + 11.seconds;
             owner.context.clock = () => later;
             owner.context.cluster.regionOwnerAround = (uint, Position, float) => ushort(1);
-            assert(!moved.inCombat && moved.migrationTarget() == 0,
+            assert(!moved.swinging.inCombat && moved.migrationTarget() == 0,
                 "ordinary balancing waits for creature control to end");
 
             auto successor = RealWorld.make();

@@ -3521,7 +3521,7 @@ unittest
         {
             helper.setLootRecipient(playerGuid, 0);
             helper.values.set!UNIT_FIELD_HEALTH(0);
-            battlefield.onlinePlayer(playerGuid).killedCreature(helper);
+            battlefield.onlinePlayer(playerGuid).swinging.killedCreature(helper);
             assert(helper.loot !is null && helper.loot.gold == 25);
             assert(db.loadOutdoorCorpses().length == 1 && trainerSpawn in db.creatureRespawns);
         }

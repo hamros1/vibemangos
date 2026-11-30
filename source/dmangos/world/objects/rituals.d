@@ -290,7 +290,7 @@ final class Rituals
         const r = RitualData.of(go.template_.data[]);
         enum uint notInCombat = 0x10000000; // SPELL_ATTR_NOT_IN_COMBAT_ONLY_PEACEFUL
         const summonSpell = me.env.worldData.spells.spell(r.spell);
-        if (summonSpell !is null && (summonSpell.attributes & notInCombat) && me.inCombat)
+        if (summonSpell !is null && (summonSpell.attributes & notInCombat) && me.swinging.inCombat)
             return;
         auto owner = go.owner ? me.players.onlinePlayer(go.owner) : null;
         if (go.owner)
@@ -466,7 +466,7 @@ final class Rituals
         if (imported!"dmangos.world.gm.admin".acceptGmSummonOffer(me))
             return;
         const summoner = response.summoner;
-        if (!me.player.alive || me.inCombat)
+        if (!me.player.alive || me.swinging.inCombat)
             return;
         const point = summonPoint;
         if (summoner != point.summoner || point.summoner == 0 || point.expires <= me.env.unixTime)

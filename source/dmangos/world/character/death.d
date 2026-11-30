@@ -245,7 +245,7 @@ package(dmangos.world):
         me.removeAurasOnDeath();
         me.player.setDrunk(0); // death sobers (`SetDeathState`)
         me.trading.cancelTrade(true);
-        me.stopAttack(false);
+        me.swinging.stopAttack(false);
         if (byCreature)
         {
             me.durability.durabilityLossAll(0.10, false);

@@ -158,12 +158,12 @@ mixin template EffectHandlers()
      */
     package(dmangos.world) void leaveAllFights()
     {
-        stopAttack(false);
-        foreach (guid; threatenedBy.keys)
+        swinging.stopAttack(false);
+        foreach (guid; swinging.threatenedBy.keys)
             if (auto creature = livingCreature(guid))
                 creature.ai.forget(player.guid, map);
-        threatenedBy = null;
-        combatUntil = env.now();
+        swinging.threatenedBy = null;
+        swinging.combatUntil = env.now();
         const flags = player.values.get!UNIT_FIELD_FLAGS;
         if (flags & UnitFlags.inCombat)
         {
@@ -184,7 +184,7 @@ mixin template EffectHandlers()
         import dmangos.world.spells.casting : SpellCastResult;
 
         enum float reach = 100;
-        const me = relatingNow();
+        const me = swinging.relatingNow();
         foreach (creature; map.creaturesNear(player.position, reach))
             if (creature.alive && creature.ai !is null && creature.ai.castingAt(player.guid)
                     && canAttack(me, creature.ai.relatingOf, env.clientData))
@@ -192,7 +192,7 @@ mixin template EffectHandlers()
         foreach (u; map.playersNear(player.position, reach))
         {
             auto other = u.session;
-            if (other is null || other is this || other.player is null || !canAttack(me, other.relatingNow(), env.clientData))
+            if (other is null || other is this || other.player is null || !canAttack(me, other.swinging.relatingNow(), env.clientData))
                 continue;
             if (other.generic.active && other.generic.targets.unit == player.guid)
                 other.interruptCast(SpellCastResult.interrupted);
@@ -262,7 +262,7 @@ mixin template EffectHandlers()
         if (map is null) // loaded with the character: nobody fights it yet
             return cast(void)(feigningDeath = true);
         float resist = 0;
-        foreach (guid; threatenedBy.keys)
+        foreach (guid; swinging.threatenedBy.keys)
             if (auto creature = livingCreature(guid))
                 if (!creature.petOwner)
                 {
@@ -275,7 +275,7 @@ mixin template EffectHandlers()
         if (uniform01(map.random) * 100 < resist)
         {
             deliver(imported!"dmangos.protocol.spell".feignDeathResisted());
-            stopAttack(false);
+            swinging.stopAttack(false);
             return;
         }
         feigningDeath = true;
@@ -296,7 +296,7 @@ mixin template EffectHandlers()
             return;
         if (apply)
         {
-            foreach (guid; threatenedBy.keys)
+            foreach (guid; swinging.threatenedBy.keys)
                 if (auto creature = livingCreature(guid))
                 {
                     const had = creature.ai.threatOf(player.guid);
@@ -523,10 +523,10 @@ mixin template EffectHandlers()
         }
         arriveAt(end);
         if (victim.kind == UnitKind.creature)
-            attack(victim.creature);
+            swinging.attack(victim.creature);
         else if (auto other = playerHere(target))
-            if (canAttack(relatingNow(), other.relatingNow(), env.clientData))
-                attackPlayer(other);
+            if (canAttack(swinging.relatingNow(), other.swinging.relatingNow(), env.clientData))
+                swinging.attackPlayer(other);
     }
 
     /// The server moved the player to `at` on its map (a charge): there for the map, and for its movement check.
@@ -1035,7 +1035,7 @@ unittest
     const at = a.me.position, to = a.keeper.position;
     const apart = sqrt(at.distanceSq2d(to));
     assert(abs(apart - a.keeper.values.get!UNIT_FIELD_COMBATREACH) < 0.01f, "at its reach");
-    assert(a.hero.session.inWorld.attacking == a.keeper.guid, "and attacking it");
+    assert(a.hero.session.inWorld.swinging.attacking == a.keeper.guid, "and attacking it");
 }
 
 /// Blink: twenty yards ahead (no map data here: level ground), by a near teleport.
@@ -1178,7 +1178,7 @@ unittest
     }
     a.cast_(vanish);
     assert((a.me.guid in a.keeper.ai.threatList) is null && !(a.me.values.get!UNIT_FIELD_FLAGS & UnitFlags.inCombat));
-    assert(session.attacking == 0, "it stopped attacking");
+    assert(session.swinging.attacking == 0, "it stopped attacking");
     assert(!a.keeper.ai.castingNow, "its cast at the player stopped");
 
     // Fade: 100 threat less while it lasts, back after.

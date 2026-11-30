@@ -164,7 +164,7 @@ final class Taxi
         enum float interactionDistance = 5;
         if (nodes.length < 2 || flying)
             return;
-        if (me.loggingOut || me.inCombat)
+        if (me.loggingOut || me.swinging.inCombat)
             return sendTaxiReply(TaxiReply.playerBusy);
         if (me.player.values.get!UNIT_FIELD_MOUNTDISPLAYID)
             return sendTaxiReply(TaxiReply.alreadyMounted);
@@ -198,7 +198,7 @@ final class Taxi
         if (!me.player.canAfford(Copper(flight.cost)))
             return sendTaxiReply(TaxiReply.notEnoughMoney);
 
-        me.stopAttack(false);
+        me.swinging.stopAttack(false);
         me.trading.cancelTrade(true);
         me.player.pay(Copper(flight.cost));
         sendTaxiReply(TaxiReply.ok);
@@ -220,7 +220,7 @@ final class Taxi
         const entry = env.clientData.taxiPaths.lookup(pathId);
         if (entry is null || flying || me.player is null)
             return false;
-        if (me.loggingOut || me.inCombat)
+        if (me.loggingOut || me.swinging.inCombat)
         {
             sendTaxiReply(TaxiReply.playerBusy);
             return false;
@@ -257,7 +257,7 @@ final class Taxi
         const mountCreature = taxiMountCreature(start, env.clientData.teamForRace(me.player.data.race));
         const mountTemplate = mountCreature in env.worldData.creatureTemplates;
         const display = mountTemplate is null ? 0 : chooseDisplay(*mountTemplate, me.map.random);
-        me.stopAttack(false);
+        me.swinging.stopAttack(false);
         me.trading.cancelTrade(true);
         sendTaxiReply(TaxiReply.ok);
         takeOff(flight, display);

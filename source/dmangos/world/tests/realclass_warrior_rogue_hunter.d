@@ -747,7 +747,7 @@ unittest
         while (me.player.auras.find(rank[1]) !is null && swings < 200)
         {
             target.values.set!UNIT_FIELD_HEALTH(target.values.get!UNIT_FIELD_MAXHEALTH);
-            me.swing(target, AttackType.mainHand);
+            me.swinging.swing(target, AttackType.mainHand);
             ++swings;
         }
         assert(swings >= 12 && swings < 200, format!"Enrage gone after 12 swings that land: %s"(swings));
@@ -773,7 +773,7 @@ unittest
         auto reckless = giveAura(w, who, 1719); // crits
         foreach (_; 0 .. 20)
         {
-            me.swing(target, AttackType.mainHand);
+            me.swinging.swing(target, AttackType.mainHand);
             if (me.player.auras.find(rank[1]) !is null)
                 break;
         }
@@ -787,7 +787,7 @@ unittest
         while (me.player.auras.find(rank[1]) !is null && swings < 50)
         {
             healFull(w, kobold);
-            me.swing(target, AttackType.mainHand);
+            me.swinging.swing(target, AttackType.mainHand);
             ++swings;
         }
         assert(swings < 50, "Flurry spent");
@@ -973,7 +973,7 @@ private void landSwings(ref RealWorld w, ref TestClient who, ulong target, uint 
         who.read();
         w.now += 3100.msecs; // past a proc's cooldown (Unbridled Wrath's 3 sec, spell_proc_event's)
         const before = victim.values.get!UNIT_FIELD_HEALTH;
-        me.swing(victim, hand);
+        me.swinging.swing(victim, hand);
         if (victim.values.get!UNIT_FIELD_HEALTH < before)
         {
             each();
@@ -1097,7 +1097,7 @@ unittest
             healFull(w, hogger);
             me.player.values.set!UNIT_FIELD_MINDAMAGE(100.0f); // its average: 100
             me.player.values.set!UNIT_FIELD_MAXDAMAGE(100.0f);
-            me.swing(target, AttackType.mainHand);
+            me.swinging.swing(target, AttackType.mainHand);
             if (target.auras.find(12721) !is null)
                 break;
         }
@@ -1269,7 +1269,7 @@ unittest
     {
         if (first.auras.find(shield).amount[0] < 1000 || sweep.charges < 5)
             break;
-        me.swing(first, AttackType.mainHand);
+        me.swinging.swing(first, AttackType.mainHand);
     }
     assert(first.auras.find(shield).amount[0] < 1000, "a white swing was absorbed");
     assert(first.values.get!UNIT_FIELD_HEALTH == originalHealth && second.values.get!UNIT_FIELD_HEALTH == otherHealth,
@@ -1284,7 +1284,7 @@ unittest
             setPower(who, Power.rage, 1000);
             who.read();
             assert(w.castAt(who, heroicStrike, first.guid) == SpellCastResult.ok);
-            me.swing(first, AttackType.mainHand);
+            me.swinging.swing(first, AttackType.mainHand);
             const hits = strikes(who);
             foreach (hit; hits)
                 if (hit.spell == heroicStrike && hit.target == first.guid)
@@ -1838,7 +1838,7 @@ unittest
         const kobold = foe(w, who);
         auto target = creatureOf(w, kobold);
         while (target.alive)
-            me.swing(target, AttackType.mainHand);
+            me.swinging.swing(target, AttackType.mainHand);
         auto aura = me.player.auras.find(effect);
         assert(aura !is null && aura.maxDuration == 20_000 && aura.amount[0] == 20 * (r + 1),
             format!"rank %s after a kill"(r + 1));
@@ -1848,7 +1848,7 @@ unittest
     const kobold = foe(w, grey);
     auto target = creatureOf(w, kobold);
     while (target.alive)
-        grey.session.inWorld.swing(target, AttackType.mainHand);
+        grey.session.inWorld.swinging.swing(target, AttackType.mainHand);
     assert(grey.session.inWorld.player.auras.find(14149) is null, "not after a grey kill");
 }
 
@@ -2009,7 +2009,7 @@ unittest
             map.random.seed(seed);
             const result = w.castAt(who, id, target.guid);
             assert(result == SpellCastResult.ok, format!"queueing weapon attack %s: %s"(id, result));
-            me.swing(target, AttackType.mainHand);
+            me.swinging.swing(target, AttackType.mainHand);
             foreach (hit; strikes(who))
                 if (hit.spell == id && hit.target == target.guid)
                     return hit;
@@ -2075,7 +2075,7 @@ unittest
             who.read();
             w.now += 7.seconds;
             w.castAt(who, raptorStrike, hogger); // (on the next swing)
-            who.session.inWorld.swing(creatureOf(w, hogger), AttackType.mainHand);
+            who.session.inWorld.swinging.swing(creatureOf(w, hogger), AttackType.mainHand);
             foreach (s; strikes(who))
                 n += s.spell == raptorStrike && s.crit;
         }
