@@ -78,7 +78,7 @@ enum EventType : ubyte
 /// A `creature_ai_summons` row: where a summon stands, and for how long (seconds; 0: until out of combat).
 struct SummonSpot
 {
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
 
     Position position;
     uint seconds;
@@ -1226,10 +1226,10 @@ unittest
     import dmangos.cluster.regions : CellRect, Region, RegionState;
     import dmangos.world.creature : TempSpawnType;
     import dmangos.world.grid : cellCoordinate;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.testclient : newCreationContext, newDatabase;
     import dmangos.world.testdata : creatureInnkeeper;
-    import dmangos.world.updatefields : UNIT_FIELD_BYTES_1;
+    import dmangos.world.objects.updatefields : UNIT_FIELD_BYTES_1;
 
     auto db = newDatabase();
     auto source = newCreationContext(db), destination = newCreationContext(db);

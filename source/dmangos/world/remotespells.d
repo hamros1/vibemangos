@@ -10,8 +10,8 @@ import dmangos.protocol.combat : attackerStateUpdate, damageShieldLog;
 import dmangos.bytes : ByteReader, ByteWriter;
 import core.time : Duration, minutes, MonoTime, msecs, seconds;
 import dmangos.world.creature : Creature, CreatureParts, CreatureSpawn, CreatureTemplate, Npc, NpcStandIn, TempSpawn, TempSpawnType, VirtualItem;
-import dmangos.world.gameobject : GameObject, GameObjectSpawn, GameObjectTemplate, GameObjectType, GoLootState;
-import dmangos.world.movement : Position;
+import dmangos.world.objects.gameobject : GameObject, GameObjectSpawn, GameObjectTemplate, GameObjectType, GoLootState;
+import dmangos.world.objects.movement : Position;
 import dmangos.world.cluster.replication : Replica, Replicator;
 import dmangos.world.objects : HighGuid, highGuidOf, makeGuid, temporaryCounterStart, UpdateValues;
 import dmangos.world.unit : UnitKind, UnitRef;
@@ -251,7 +251,7 @@ final class RemoteSpells
         GameObject object, Position origin, ulong casterGuid)
     {
         import dmangos.protocol.gameobject : gameObjectAnimation;
-        import dmangos.world.gameobject : GameObjectAction;
+        import dmangos.world.objects.gameobject : GameObjectAction;
         import dmangos.world.spellselection : namedGameObjectAnimation, namedGameObjectEntry;
 
         if (!namedGameObjectEntry(env.worldData.spellScriptObjects.get(spell.id, null), effect, object.spawn.entry))
@@ -332,9 +332,9 @@ final class RemoteSpells
     {
         import dmangos.world.defines : UnitFlags;
         import dmangos.protocol.gameobject : gameObjectAnimation;
-        import dmangos.world.gameobject : GoLootState;
+        import dmangos.world.objects.gameobject : GoLootState;
         import dmangos.world.spellcast : duration;
-        import dmangos.world.updatefields : UNIT_FIELD_FACTIONTEMPLATE, UNIT_FIELD_FLAGS;
+        import dmangos.world.objects.updatefields : UNIT_FIELD_FACTIONTEMPLATE, UNIT_FIELD_FLAGS;
 
         const proto = object.template_;
         if (proto.type != GameObjectType.trap || object.lootState != GoLootState.ready)
@@ -374,7 +374,7 @@ final class RemoteSpells
     void gameObjectSpellArrived(ushort peer, const ref GameObjectSpell message)
     {
         import dmangos.world.cluster.replication : Replica;
-        import dmangos.world.updatefields : TypeId;
+        import dmangos.world.objects.updatefields : TypeId;
 
         if (!peer || !message.sequence || !env.canWrite())
             return;
@@ -683,7 +683,7 @@ final class RemoteSpells
         bool secondary, bool offHand = false)
     {
         import dmangos.world.combat : creatureTypeHumanoid;
-        import dmangos.world.updatefields : OBJECT_FIELD_ENTRY, TypeId;
+        import dmangos.world.objects.updatefields : OBJECT_FIELD_ENTRY, TypeId;
 
         if (!env.canWrite() || target.replica.owner == env.node)
             return false;
@@ -721,7 +721,7 @@ final class RemoteSpells
         import dmangos.world.relations : canAttackNow;
         import dmangos.world.spelldamage : creatureTargetInRange, weaponRolledAmount;
         import dmangos.world.unit : Blow, combatRelations, dealDamage;
-        import dmangos.world.updatefields : OBJECT_FIELD_ENTRY, TypeId;
+        import dmangos.world.objects.updatefields : OBJECT_FIELD_ENTRY, TypeId;
 
         if (!peer || !request.sequence || !env.canWrite())
             return;
@@ -950,7 +950,7 @@ final class RemoteSpells
             namedCreatureRadius;
         import dmangos.world.spellids : ImplicitTarget, SpellEffect;
         import dmangos.world.unit : Blow, UnitKind, UnitRef, combatRelations;
-        import dmangos.world.updatefields : TypeId, UNIT_CHANNEL_SPELL, UNIT_FIELD_CHANNEL_OBJECT, UNIT_FIELD_LEVEL;
+        import dmangos.world.objects.updatefields : TypeId, UNIT_CHANNEL_SPELL, UNIT_FIELD_CHANNEL_OBJECT, UNIT_FIELD_LEVEL;
 
         auto victim = map_.unit(message.target);
         if ((message.groundTick || message.playerProjectile) && !victim)
@@ -1307,7 +1307,7 @@ final class RemoteSpells
         AreaDamage.ChannelUpdate operation, UnitRef caster, UnitRef victim, const(SpellInfo)* spell)
     {
         import dmangos.world.spellcast : SpellMissInfo;
-        import dmangos.world.updatefields : UNIT_CHANNEL_SPELL, UNIT_FIELD_CHANNEL_OBJECT;
+        import dmangos.world.objects.updatefields : UNIT_CHANNEL_SPELL, UNIT_FIELD_CHANNEL_OBJECT;
 
         final switch (operation)
         {
@@ -1452,7 +1452,7 @@ final class RemoteSpells
         import dmangos.world.aurahandlers : ProcFlag;
         import dmangos.world.procs : ProcEx, ProcHit;
         import dmangos.world.unit : Blow;
-        import dmangos.world.updatefields : TypeId, UNIT_FIELD_FLAGS;
+        import dmangos.world.objects.updatefields : TypeId, UNIT_FIELD_FLAGS;
 
         if (!victim.alive || !env.canWrite())
             return;
@@ -1544,7 +1544,7 @@ final class RemoteSpells
         import dmangos.world.defines : Power;
         import dmangos.world.spelldamage : changeUnitPower, effectMultiplier, SpellHeal, spellHeal;
         import dmangos.world.spellmods : SpellModOp;
-        import dmangos.world.updatefields : UNIT_FIELD_MAXPOWER1;
+        import dmangos.world.objects.updatefields : UNIT_FIELD_MAXPOWER1;
 
         auto source = world.onlinePlayer(message.caster);
         const spell = env.worldData.spells.spell(message.spell);
@@ -1797,7 +1797,7 @@ final class RemoteSpells
     void partyAreaAuraArrived(ushort peer, const ref imported!"dmangos.cluster.protocol".PartyAreaAura renewal)
     {
         import dmangos.world.cluster.replication : Replica;
-        import dmangos.world.updatefields : TypeId, UNIT_FIELD_HEALTH, UNIT_FIELD_SUMMONEDBY;
+        import dmangos.world.objects.updatefields : TypeId, UNIT_FIELD_HEALTH, UNIT_FIELD_SUMMONEDBY;
 
         if (!peer || !env.canWrite() || !sameAuraSubgroup(renewal.controller, renewal.target, renewal.group))
             return;
@@ -1848,7 +1848,7 @@ final class RemoteSpells
         import dmangos.world.cluster.replication : Replica;
         import dmangos.world.spellcast : radius;
         import dmangos.world.spellids : AuraType;
-        import dmangos.world.updatefields : OBJECT_FIELD_ENTRY, TypeId, UNIT_FIELD_HEALTH, UNIT_FIELD_SUMMONEDBY;
+        import dmangos.world.objects.updatefields : OBJECT_FIELD_ENTRY, TypeId, UNIT_FIELD_HEALTH, UNIT_FIELD_SUMMONEDBY;
 
         if (!peer || !env.canWrite() || pulse.auraEffect >= 3 || pulse.weaponEffect >= 3
             || !sameAuraSubgroup(pulse.controller, pulse.target, pulse.group))
@@ -1890,7 +1890,7 @@ final class RemoteSpells
             withinPartyHealRadius;
         import dmangos.world.spellids : SpellEffect;
         import dmangos.world.unit : UnitRef;
-        import dmangos.world.updatefields : TypeId;
+        import dmangos.world.objects.updatefields : TypeId;
 
         if (!peer || !message.sequence || !env.canWrite())
             return;

@@ -52,9 +52,9 @@ mixin template GmTargets()
     import dmangos.cluster.protocol : GmRemote;
     import dmangos.world.social.chatstyle : ChatColor, colored;
     import dmangos.world.gm.targets : GmRemoteOp, GmSink;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.player : DeathState;
-    import dmangos.world.updatefields : UNIT_FIELD_HEALTH, UNIT_FIELD_MAXHEALTH;
+    import dmangos.world.objects.updatefields : UNIT_FIELD_HEALTH, UNIT_FIELD_MAXHEALTH;
 
     /// This GM's messages, for the target-side methods when the target is here.
     package(dmangos.world) GmSink gmSink()
@@ -296,7 +296,7 @@ unittest
     import dmangos.auth.accounts : AccountLevel;
     import dmangos.cluster.protocol : GmRemote, PresenceEntry;
     import dmangos.world.context : PresenceFlags;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.opcodes;
     import dmangos.world.character : Character;
     import dmangos.world.session : WorldState;

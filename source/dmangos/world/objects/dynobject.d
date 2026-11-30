@@ -3,12 +3,12 @@
  * (Blizzard, Consecration, Rain of Fire), seen by the clients as the spell's effect on the ground.
  * The caster's session ticks it (`dmangos.world.spellhandlers`); here is what the clients see of it.
  */
-module dmangos.world.dynobject;
+module dmangos.world.objects.dynobject;
 
-import dmangos.world.movement : Position;
+import dmangos.world.objects.movement : Position;
 import dmangos.world.objects;
 import dmangos.world.cluster.replication : Replicable;
-import dmangos.world.updatefields;
+import dmangos.world.objects.updatefields;
 
 /// See the module documentation.
 final class DynamicObject : Replicable

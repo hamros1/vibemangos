@@ -18,7 +18,7 @@ import core.time : msecs, seconds;
 import std.algorithm.searching : canFind;
 import std.format : format;
 import dmangos.world.creature : Creature;
-import dmangos.world.movement : Position;
+import dmangos.world.objects.movement : Position;
 import dmangos.world.quests : QuestState;
 import dmangos.world.realscriptkit_raids;
 import dmangos.world.realscripts_raids : realData;
@@ -281,7 +281,7 @@ string runEscort(const EscortCase c, bool leave, out long ms, bool only = false)
     import dmangos.scripts.stormwind : ReginaldWindsor, SquireRowe, questGreatMasquerade, questStormwindRendezvous;
     import dmangos.world.quests : QuestStatus;
     import dmangos.world.spellcast : SpellTargets, TargetFlags;
-    import dmangos.world.updatefields : UNIT_NPC_FLAGS;
+    import dmangos.world.objects.updatefields : UNIT_NPC_FLAGS;
     import dmangos.world.data.worlddata : PoolMember;
 
     uint mapId;
@@ -435,7 +435,7 @@ string runEscort(const EscortCase c, bool leave, out long ms, bool only = false)
         enum uint eranikus = 15491;
         const over = s.runUntil(() {
             import dmangos.scripts.blackrockdepths : MarshalWindsor;
-            import dmangos.world.updatefields : UNIT_FIELD_BYTES_1;
+            import dmangos.world.objects.updatefields : UNIT_FIELD_BYTES_1;
             import dmangos.script.api : StandState;
 
             // Dorius's marksman must finish his shot. Eranikus must survive at low health.
@@ -486,7 +486,7 @@ string runEscort(const EscortCase c, bool leave, out long ms, bool only = false)
                 foreach (entry; *toUse)
                     foreach (go; s.objects(entry))
                         if (go.guid !in used && Scene.distance(go.position, npc.position) < 20
-                            && !(go.values.get!(imported!"dmangos.world.updatefields".GAMEOBJECT_FLAGS) & 0x10))
+                            && !(go.values.get!(imported!"dmangos.world.objects.updatefields".GAMEOBJECT_FLAGS) & 0x10))
                         { // (usable: its script took its "no interaction" flag away)
                             if (c.quest == questFreeCreatures && !s.hero.inventory.count(q.srcItemId))
                                 continue;
@@ -506,7 +506,7 @@ string runEscort(const EscortCase c, bool leave, out long ms, bool only = false)
             if (s.elapsedMs % 1000 == 0 && npc.alive && npc.ai.inCombat && npc.ai.hostVictim().guid == s.hero.guid)
             {
                 import dmangos.world.unit : Blow, dealDamage;
-                import dmangos.world.updatefields : UNIT_FIELD_MAXHEALTH;
+                import dmangos.world.objects.updatefields : UNIT_FIELD_MAXHEALTH;
 
                 dealDamage(s.heroUnit, s.map.unitOf(npc), npc.values.get!UNIT_FIELD_MAXHEALTH / 20, Blow.spell());
             }
@@ -807,7 +807,7 @@ unittest
 {
     if (!haveRealData())
         return;
-    import dmangos.world.updatefields : UNIT_FIELD_HEALTH, UNIT_FIELD_MAXHEALTH;
+    import dmangos.world.objects.updatefields : UNIT_FIELD_HEALTH, UNIT_FIELD_MAXHEALTH;
 
     auto s = new Scene(0, Position(3325.02f, -2996.8f, 164.449f), [classPriest, classPriest], withTerrain: true);
     auto eris = s.the(14494);

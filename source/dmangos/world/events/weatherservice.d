@@ -266,7 +266,7 @@ unittest
 {
     import core.time : msecs;
     import dmangos.cluster.protocol : ServiceCall, ServiceNews, ServiceReply;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.opcodes : Opcode;
     import dmangos.world.testclient : loggedIn, newCreationContext, newDatabase;
     import dmangos.world.events.weather : SeasonChances, ZoneChances, fineWeatherPacket;
@@ -362,7 +362,7 @@ unittest
 {
     import core.time : MonoTime, msecs, seconds;
     import dmangos.world.config : WorldConfig;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.testclient : newCreationContext, newDatabase;
     import dmangos.world.testdata : zoneElwynn;
     import dmangos.world.events.weather : SeasonChances, ZoneChances;

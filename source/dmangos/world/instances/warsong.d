@@ -19,7 +19,7 @@ import core.time : Duration, seconds;
 
 import dmangos.bytes : ByteWriter;
 import dmangos.world.instances.battleground;
-import dmangos.world.gameobject : GameObject;
+import dmangos.world.objects.gameobject : GameObject;
 import dmangos.world.opcodes : ChatType;
 
 /// `BG_WS_MAX_TEAM_SCORE`, `BG_WS_FLAG_RESPAWN_TIME`, `BG_WS_FLAG_DROP_TIME`
@@ -457,10 +457,10 @@ unittest
     import core.time : MonoTime, seconds;
     import dmangos.auth.accounts : AccountLevel;
     import dmangos.world.instances.bgqueue : BattlegroundStatus, BattlegroundType, battlegroundMaps;
-    import dmangos.world.gameobject : GameObjectSpawn, GameObjectTemplate;
+    import dmangos.world.objects.gameobject : GameObjectSpawn, GameObjectTemplate;
     import dmangos.world.grid : cellKeyAt;
     import dmangos.world.map : MapObject;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.opcodes : Opcode;
     import dmangos.world.testclient;
     import dmangos.world.testdata : mapWarsongGulch, raceOrc;

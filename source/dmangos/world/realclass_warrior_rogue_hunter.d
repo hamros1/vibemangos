@@ -21,7 +21,7 @@ import dmangos.world.spellcast : SpellCastResult;
 import dmangos.world.spellmods : applySpellMod, SpellModOp;
 import dmangos.world.spells : SpellInfo;
 import dmangos.world.testclient;
-import dmangos.world.updatefields;
+import dmangos.world.objects.updatefields;
 
 // ---------------------------------------------------------------------------
 // Helpers

@@ -260,7 +260,7 @@ private:
         case pvpRank:
         {
             // `CONDITION_PVP_RANK`: the honor rank (internal, 0 to 18) within value1 and value2.
-            import dmangos.world.updatefields : PLAYER_BYTES_3;
+            import dmangos.world.objects.updatefields : PLAYER_BYTES_3;
 
             const rank = player.values.getByte!PLAYER_BYTES_3(3);
             return rank >= c.value1 && rank <= c.value2;
@@ -286,7 +286,7 @@ private:
             return c.value1 == 0 && player.deathState != DeathState.alive;
         case isInCombat:
             import dmangos.world.defines : UnitFlags;
-            import dmangos.world.updatefields : UNIT_FIELD_FLAGS;
+            import dmangos.world.objects.updatefields : UNIT_FIELD_FLAGS;
 
             return ((player.values.get!UNIT_FIELD_FLAGS & UnitFlags.inCombat) != 0) != (c.value1 != 0);
         case creatureInRange:

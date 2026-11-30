@@ -13,7 +13,7 @@ mixin template SessionScripting()
         EntityRef, Location, QuestProgress, SpellContext, SpellHost, TriggerEntered;
     import dmangos.script.registry : ScriptHandle;
     import dmangos.world.spells : SpellInfo;
-    import dmangos.world.updatefields : UNIT_FIELD_HEALTH;
+    import dmangos.world.objects.updatefields : UNIT_FIELD_HEALTH;
 
     private const(SpellInfo)* scriptSpell; // the spell whose script is running
 
@@ -203,7 +203,7 @@ mixin template SessionScripting()
         EntityRef hostSummonAt(uint entry, Location at, uint despawnMs, EntityRef attack) { return this.outer.hostSummonAt(entry, at, despawnMs, attack); }
         Location hostLocationOf(EntityRef who)
         {
-            import dmangos.world.movement : Position;
+            import dmangos.world.objects.movement : Position;
 
             Position at;
             if (map is null || !map.positionOf(who.guid, at))
@@ -212,7 +212,7 @@ mixin template SessionScripting()
         }
         ActionResult hostPlaceTrap(uint entry, Location at, uint seconds, uint fuseMs)
         {
-            import dmangos.world.movement : Position;
+            import dmangos.world.objects.movement : Position;
 
             if (map is null)
                 return ActionResult.notHere;
@@ -261,7 +261,7 @@ mixin template SessionScripting()
 
         bool hostLocationOf(EntityRef who, out Location at)
         {
-            import dmangos.world.movement : Position;
+            import dmangos.world.objects.movement : Position;
 
             Position p;
             if (map is null || !map.positionOf(who.guid, p))
@@ -307,7 +307,7 @@ mixin template SessionScripting()
 
         size_t hostCreaturesNear(Location at, uint entry, float range, EntityRef[] into)
         {
-            import dmangos.world.movement : Position;
+            import dmangos.world.objects.movement : Position;
 
             size_t n;
             if (map !is null)
@@ -347,7 +347,7 @@ mixin template SessionScripting()
     /// A script takes `copper` of this player's money; false (nothing taken) if it has less.
     public bool scriptTakeMoney(uint copper)
     {
-        import dmangos.world.updatefields : PLAYER_FIELD_COINAGE;
+        import dmangos.world.objects.updatefields : PLAYER_FIELD_COINAGE;
 
         if (player is null)
             return false;
@@ -542,7 +542,7 @@ mixin template SessionScripting()
     EntityRef hostSummonAt(uint entry, Location at, uint despawnMs, EntityRef attack)
     {
         import dmangos.world.creature : TempSpawnType;
-        import dmangos.world.movement : Position;
+        import dmangos.world.objects.movement : Position;
 
         auto summoned = context.summonCreature(map, entry, Position(at.x, at.y, at.z, at.orientation),
             despawnMs ? TempSpawnType.timedOutOfCombatOrDead : TempSpawnType.dead, despawnMs, player.guid);
@@ -578,7 +578,7 @@ mixin template SessionScripting()
     /// See `AreaTriggerContext.teleport`.
     ActionResult hostTeleportPlayer(EntityRef who, Location at)
     {
-        import dmangos.world.movement : Position;
+        import dmangos.world.objects.movement : Position;
         import dmangos.world.unit : UnitKind;
 
         if (map is null)
@@ -601,7 +601,7 @@ mixin template SessionScripting()
 
     EntityRef hostCreatureNear(uint entry, Location at, float range)
     {
-        import dmangos.world.movement : Position;
+        import dmangos.world.objects.movement : Position;
 
         foreach (creature; map.creaturesNear(Position(at.x, at.y, at.z), range))
             if (creature.spawn.entry == entry && creature.alive)

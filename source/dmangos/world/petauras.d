@@ -123,7 +123,7 @@ mixin template PetAuraRules()
     {
         import dmangos.world.petauras : familyPassives;
         import dmangos.world.spellcast : effectValue;
-        import dmangos.world.updatefields : UNIT_FIELD_LEVEL;
+        import dmangos.world.objects.updatefields : UNIT_FIELD_LEVEL;
 
         auto state = pet is null ? null : pet.petData;
         if (state is null || player is null || pet is charmed_ || !pet.alive)
@@ -328,7 +328,7 @@ mixin template PetAuraRules()
      */
     package bool petAuraDummy(const(SpellInfo)* spell, ulong target)
     {
-        import dmangos.world.updatefields : UNIT_FIELD_LEVEL;
+        import dmangos.world.objects.updatefields : UNIT_FIELD_LEVEL;
 
         auto pet = ownPet;
         if (pet is null || pet.guid != target || !pet.alive || pet is charmed_)

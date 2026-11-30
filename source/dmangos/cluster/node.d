@@ -3054,7 +3054,7 @@ unittest
     import dmangos.world.config : WorldConfig;
     import dmangos.world.cluster.fencing : FencedDatabase;
     import dmangos.world.grid : cellKeyAt;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.opcodes : Opcode;
     import dmangos.world.packets : ClientPing;
     import dmangos.world.player : Player;
@@ -3199,7 +3199,7 @@ unittest
     import dmangos.world.config : WorldConfig;
     import dmangos.world.cluster.fencing : FencedDatabase;
     import dmangos.world.grid : cellKeyAt;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.opcodes : Opcode;
     import dmangos.world.session : WorldState;
     import dmangos.world.testclient;
@@ -3283,7 +3283,7 @@ version (linux) unittest
     import dmangos.world.config : WorldConfig;
     import dmangos.world.cluster.fencing : FencedDatabase;
     import dmangos.world.grid : cellKey, cellKeyAt;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.opcodes : Opcode;
     import dmangos.world.testclient;
     import std.algorithm.searching : canFind, count;
@@ -3428,7 +3428,7 @@ unittest
     import dmangos.world.config : WorldConfig;
     import dmangos.world.cluster.fencing : FencedDatabase;
     import dmangos.world.grid : cellKeyAt;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.opcodes : Opcode;
     import dmangos.world.packets : ClientPing;
     import dmangos.world.testclient;
@@ -3566,7 +3566,7 @@ unittest
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.cluster.replication : encodeState;
     import dmangos.world.testclient;
-    import dmangos.world.updatefields : UNIT_FIELD_FACTIONTEMPLATE, UNIT_FIELD_HEALTH;
+    import dmangos.world.objects.updatefields : UNIT_FIELD_FACTIONTEMPLATE, UNIT_FIELD_HEALTH;
 
     foreach (scenario; 0 .. 5)
     {

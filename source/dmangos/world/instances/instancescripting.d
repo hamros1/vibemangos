@@ -13,8 +13,8 @@ import dmangos.script.registry : KindInfo, ScriptHandle, ScriptKind, ScriptRunti
 import std.meta : staticIndexOf;
 import dmangos.world.creature : Creature, TempSpawnType;
 import dmangos.world.context : WorldContext;
-import dmangos.world.movement : Position;
-import dmangos.world.gameobject : GameObject;
+import dmangos.world.objects.movement : Position;
+import dmangos.world.objects.gameobject : GameObject;
 import dmangos.world.map : Map, MapObject;
 import dmangos.world.cluster.migration : Migrant, MigrantKind, decodeBundle, encodeBundle;
 
@@ -124,7 +124,7 @@ final class InstanceScript : InstanceHost
     {
         import std.algorithm.searching : findSplit;
         import dmangos.world.creature : CreatureSpawn;
-        import dmangos.world.gameobject : GameObjectSpawn;
+        import dmangos.world.objects.gameobject : GameObjectSpawn;
         import dmangos.world.objects : HighGuid, makeGuid;
         import dmangos.serialization : deserialize;
         import dmangos.log : warning;
@@ -767,7 +767,7 @@ final class InstanceScript : InstanceHost
 
     ActionResult hostObjectFlags(EntityRef object, uint set, uint clear)
     {
-        import dmangos.world.updatefields : GAMEOBJECT_FLAGS;
+        import dmangos.world.objects.updatefields : GAMEOBJECT_FLAGS;
 
         GameObject go;
         foreach (o; loading)
@@ -800,7 +800,7 @@ final class InstanceScript : InstanceHost
 
     uint hostUnitFlagsOf(EntityRef creature)
     {
-        import dmangos.world.updatefields : UNIT_FIELD_FLAGS;
+        import dmangos.world.objects.updatefields : UNIT_FIELD_FLAGS;
 
         auto c = creatureOf(creature);
         return c is null ? 0 : c.values.get!UNIT_FIELD_FLAGS;

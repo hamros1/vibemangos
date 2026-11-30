@@ -70,7 +70,7 @@ alias FencedDatabase = AutoImplement!(FencedBase, forward);
 
 unittest
 {
-    import dmangos.world.gameobject : GameObjectSpawn;
+    import dmangos.world.objects.gameobject : GameObjectSpawn;
     import dmangos.world.data.database : MemoryWorldDatabase;
     import dmangos.world.social.auctionhouse : AuctionRecord;
     import dmangos.world.testclient : newDatabase;

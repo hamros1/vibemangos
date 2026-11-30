@@ -20,10 +20,10 @@ import std.algorithm.searching : canFind;
 import std.format : format;
 import std.functional : toDelegate;
 import dmangos.world.creature : Creature;
-import dmangos.world.movement : Position;
+import dmangos.world.objects.movement : Position;
 import dmangos.world.realscriptkit_raids;
 import dmangos.world.realspelltests : haveRealData;
-import dmangos.world.updatefields;
+import dmangos.world.objects.updatefields;
 
 /// Molten Core trash uses the database timer and tracks the linked boss across cells.
 unittest
@@ -800,7 +800,7 @@ unittest
                 e.position, razorgore.position, razorgore.ai.castRefusal, controller, s.objects(egg).length, eggCount, s.seen()));
         if (eggIndex == 4)
         {
-            import dmangos.world.updatefields : UNIT_FIELD_HEALTH;
+            import dmangos.world.objects.updatefields : UNIT_FIELD_HEALTH;
 
             auto defenders = s.all(legionnaire) ~ s.all(mage) ~ s.all(dragonspawn);
             assert(defenders.length >= 2 && s.heroes[controller].session.inWorld.charmed is razorgore);
@@ -2489,7 +2489,7 @@ unittest
     if (!haveRealData())
         return;
     import dmangos.bytes : ByteReader, ByteWriter;
-    import dmangos.world.movement : jumpGravity, MovementFlags, MovementInfo;
+    import dmangos.world.objects.movement : jumpGravity, MovementFlags, MovementInfo;
     import dmangos.world.opcodes : Opcode;
     import dmangos.world.unit : Blow, dealDamage;
     import std.algorithm.comparison : min;
@@ -3412,7 +3412,7 @@ unittest
         return;
     import dmangos.script.api : ActionResult;
     import dmangos.world.relations : canAttack;
-    import dmangos.world.updatefields : UNIT_FIELD_CHARMEDBY, UNIT_FIELD_FACTIONTEMPLATE;
+    import dmangos.world.objects.updatefields : UNIT_FIELD_CHARMEDBY, UNIT_FIELD_FACTIONTEMPLATE;
     const at = spawnOf(533, 15990);
     auto s = new Scene(533, Position(at.x, at.y, at.z),
         [classWarrior, classWarrior, classWarrior, classWarrior, classWarrior, classWarrior]);
@@ -3792,7 +3792,7 @@ unittest
     import std.math : abs;
     import dmangos.script.api : ActionResult, EncounterState;
     import dmangos.scripts.naxxramas;
-    import dmangos.world.updatefields : UNIT_FIELD_CHARMEDBY;
+    import dmangos.world.objects.updatefields : UNIT_FIELD_CHARMEDBY;
 
     enum uint chamberDoor = 181_228, shackle = 10_955, chains = 28_408, chainsTarget = 28_410, guardianCount = 5;
     auto s = new Scene(533, kelthuzadChamber, [classWarrior, classWarrior, classWarrior, classWarrior, classMage,

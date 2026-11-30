@@ -11,7 +11,7 @@ import core.time : MonoTime, msecs, seconds;
 import std.algorithm.searching : canFind;
 import dmangos.bytes : ByteReader, ByteWriter;
 import dmangos.world.creature : Creature;
-import dmangos.world.movement : Position;
+import dmangos.world.objects.movement : Position;
 import dmangos.world.objects : HighGuid, makeGuid;
 import dmangos.world.opcodes;
 import dmangos.world.player : Player;
@@ -21,7 +21,7 @@ import dmangos.world.spellhandlers : testSpell;
 import dmangos.world.spellids : DamageClass, ImplicitTarget;
 import dmangos.world.testclient;
 import dmangos.world.testdata;
-import dmangos.world.updatefields;
+import dmangos.world.objects.updatefields;
 
 /// A quest anyone of level 1 may take.
 private Quest plainQuest(uint id)

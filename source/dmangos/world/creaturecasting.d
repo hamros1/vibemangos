@@ -98,7 +98,7 @@ mixin template CreatureCasting()
     import dmangos.protocol.spell : healLog, spellMissLog, nonMeleeDamageLog, spellGoPacket, spellStartPacket;
     import dmangos.world.spells : SpellInfo;
     import dmangos.world.unit : combatRelations;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
     import dmangos.world.npcdata : BroadcastText;
     import dmangos.script.api : AuraRemoved, EntityRef, KilledUnit, SpellHit;
     import dmangos.world.context : WorldContext;
@@ -2302,7 +2302,7 @@ mixin template CreatureCasting()
     /// ditto: only a creature's, and only its unit fields.
     void scriptUnitField(ulong target, uint field, uint value)
     {
-        import dmangos.world.updatefields : OBJECT_END, UNIT_END;
+        import dmangos.world.objects.updatefields : OBJECT_END, UNIT_END;
 
         auto c = world_.creatureAt(target);
         if (c is null || field < OBJECT_END || field >= UNIT_END)
@@ -2314,7 +2314,7 @@ mixin template CreatureCasting()
     /// ditto
     void scriptWalk(uint type)
     {
-        import dmangos.world.movement : MovementFlags;
+        import dmangos.world.objects.movement : MovementFlags;
 
         switch (type)
         {
@@ -2688,7 +2688,7 @@ unittest
         spellRangeFormat;
     import dmangos.world.creature : Creature;
     import dmangos.world.eventai;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.npcdata : BroadcastText;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.opcodes;
@@ -2696,7 +2696,7 @@ unittest
     import dmangos.world.spellhandlers : testSpell;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -2859,14 +2859,14 @@ unittest
     import dmangos.dbc : buildDbc;
     import dmangos.world.data.clientdata : factionTemplateFormat, spellCastTimesFormat, spellRangeFormat;
     import dmangos.world.creature : Creature;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.opcodes;
     import dmangos.world.packets : ClientGuid;
     import dmangos.world.spellhandlers : testSpell;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
     import dmangos.world.data.worlddata : SpellListEntry;
 
     auto db = newDatabase();
@@ -2929,12 +2929,12 @@ unittest
     import dmangos.world.auras : AuraType;
     import dmangos.world.data.clientdata : factionTemplateFormat, spellDurationFormat;
     import dmangos.world.creature : Creature;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.spellhandlers : testSpell;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -2985,13 +2985,13 @@ unittest
     import dmangos.world.data.clientdata : factionTemplateFormat, spellRangeFormat;
     import dmangos.world.creature : Creature;
     import dmangos.world.eventai : castTriggered;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.opcodes;
     import dmangos.world.spellhandlers : testSpell;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -3042,13 +3042,13 @@ unittest
     import dmangos.world.data.clientdata : factionTemplateFormat, spellRangeFormat;
     import dmangos.world.creature : Creature;
     import dmangos.world.map : MapObject;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.opcodes;
     import dmangos.world.spellhandlers : testSpell;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -3123,7 +3123,7 @@ unittest
     import dmangos.world.defines : UnitFlags;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.testclient;
-    import dmangos.world.updatefields : UNIT_FIELD_FLAGS;
+    import dmangos.world.objects.updatefields : UNIT_FIELD_FLAGS;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);

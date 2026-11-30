@@ -18,7 +18,7 @@ import dmangos.protocol.packet : Packet;
 import dmangos.world.social.group : GroupUpdate, MemberStatus, targetIconCount;
 import dmangos.world.social.meetingstone : JoinFailure, QueueStatus;
 import dmangos.world.player : Player;
-import dmangos.world.updatefields;
+import dmangos.world.objects.updatefields;
 
 // ---------------------------------------------------------------------------
 // Groups

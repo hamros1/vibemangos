@@ -53,14 +53,14 @@ import dmangos.world.questhandlers : QuestHandlers;
 import dmangos.world.talenthandlers : Talents;
 import dmangos.world.social.mailhandlers : Mailbox;
 import dmangos.world.reputationhandlers : Reputations;
-import dmangos.world.gameobjecthandlers : GameObjectHandlers;
+import dmangos.world.objects.gameobjecthandlers : GameObjectHandlers;
 import dmangos.world.social.auctionhandlers : Auctioneer;
 import dmangos.world.taxihandlers : Taxi;
 import dmangos.world.crowdcontrol : CrowdControl;
 import dmangos.world.mounting : Mounting;
 import dmangos.world.guardians : Guardians;
 import dmangos.world.durability : Durability;
-import dmangos.world.rituals : Rituals;
+import dmangos.world.objects.rituals : Rituals;
 import dmangos.world.homebind : Homebind;
 import dmangos.world.unit : Blow, UnitRef;
 import dmangos.world.auras : Aura, makeAura;
@@ -87,7 +87,7 @@ import dmangos.world.context : Kickable, WorldContext;
 import dmangos.world.data.database : WorldAccount;
 import dmangos.world.objects : UpdateData, UpdatePacket;
 import dmangos.world.map : deliverUpdate, Inhabitant, Map;
-import dmangos.world.movement : Position;
+import dmangos.world.objects.movement : Position;
 import dmangos.world.online : OnlinePlayer;
 import dmangos.world.player : DeathState, Player, PlayerFlags, Viewer;
 import dmangos.protocol.chat : chatPacket;
@@ -137,7 +137,7 @@ final class Character : OnlinePlayer, Looter
     Explorer explorer; /// zones and areas: exploration XP, the zone's weather, PvP and channels as the player moves
     Grouping grouping; /// the group packets: invites, leaders, loot methods, raids, ready checks
     Durability durability; /// worn items' durability: lost to hits, death and repair (`dmangos.world.durability`)
-    Rituals rituals; /// summoning rituals: the portal, its clickers and the summoned (`dmangos.world.rituals`)
+    Rituals rituals; /// summoning rituals: the portal, its clickers and the summoned (`dmangos.world.objects.rituals`)
     PvP pvp; /// the PvP flag (`dmangos.world.pvp`)
     Mounting mounting; /// mounts (`dmangos.world.mounting`)
     CrowdControl crowdControl; /// fear, charm and mind control (`dmangos.world.crowdcontrol`)
@@ -176,7 +176,7 @@ final class Character : OnlinePlayer, Looter
         imported!"dmangos.world.remotespells".RemoteSpells remoteSpells; /// the world context's, given at construction
         imported!"dmangos.world.instances.dungeons".Dungeons dungeons; /// the world context's, given at construction
         imported!"dmangos.cluster.services".ServiceHost services; /// the world context's, given at construction
-        imported!"dmangos.world.ships".Ships fleet; /// the world context's, given at construction
+        imported!"dmangos.world.objects.ships".Ships fleet; /// the world context's, given at construction
         imported!"dmangos.world.instances.battleground".Battlegrounds battlegrounds; /// the world context's, given at construction
         imported!"dmangos.world.creaturedeath".DeadCreatures deadCreatures; /// the world context's, given at construction
         imported!"dmangos.world.social.grouprelay".GroupRelay groupRelay; /// the world context's, given at construction
@@ -219,7 +219,7 @@ final class Character : OnlinePlayer, Looter
         // The movement check: where the player was, and when.
         Position checkpoint;
         MonoTime checkpointTime;
-        imported!"dmangos.world.movement".SpellPullMotion spellPull;
+        imported!"dmangos.world.objects.movement".SpellPullMotion spellPull;
         Position groupPositionAt; // where group members out of sight last heard the player was
     }
 
@@ -475,7 +475,7 @@ final class Character : OnlinePlayer, Looter
         import dmangos.world.aurahandlers : ProcFlag;
         import dmangos.world.combat : MeleeHitOutcome;
 
-        import dmangos.world.updatefields : UNIT_FIELD_BYTES_1;
+        import dmangos.world.objects.updatefields : UNIT_FIELD_BYTES_1;
 
         // takeBlow stands the victim up. The sitting crit still deals critical damage,
         // but defender procs evaluate it as an ordinary landed swing.
@@ -533,7 +533,7 @@ final class Character : OnlinePlayer, Looter
     /// See `UnitRef`.
     uint healthPercent()
     {
-        import dmangos.world.updatefields : UNIT_FIELD_HEALTH, UNIT_FIELD_MAXHEALTH;
+        import dmangos.world.objects.updatefields : UNIT_FIELD_HEALTH, UNIT_FIELD_MAXHEALTH;
 
         if (player is null || player.values.get!UNIT_FIELD_MAXHEALTH == 0)
             return 0;
@@ -597,7 +597,7 @@ final class Character : OnlinePlayer, Looter
     /// The guild its `PLAYER_GUILDID` names (what it was in, until told otherwise).
     @property uint guildOfField()
     {
-        import dmangos.world.updatefields : PLAYER_GUILDID;
+        import dmangos.world.objects.updatefields : PLAYER_GUILDID;
 
         return player is null ? 0 : player.values.get!PLAYER_GUILDID;
     }
@@ -695,7 +695,7 @@ final class Character : OnlinePlayer, Looter
     /// Thrown from `from` (a creature's knockback): its client is told how, and moves.
     void knockedBack(Position from, float horizontal, float vertical)
     {
-        import dmangos.world.movement : jumpGravity, SpellPullMotion;
+        import dmangos.world.objects.movement : jumpGravity, SpellPullMotion;
         import std.algorithm.comparison : max;
         import std.math : atan2, cos, sin;
 
@@ -718,7 +718,7 @@ final class Character : OnlinePlayer, Looter
     package void pulledToward(Position caster, float contact, float speed)
     {
         import std.math : sqrt;
-        import dmangos.world.movement : jumpGravity, SpellPullMotion;
+        import dmangos.world.objects.movement : jumpGravity, SpellPullMotion;
 
         if (player is null || taxi.flying || !crowdControl.inControl || teleporting != Teleport.none)
             return;
@@ -746,7 +746,7 @@ final class Character : OnlinePlayer, Looter
     int drainPower(ubyte type, int amount)
     {
         import dmangos.world.defines : Power;
-        import dmangos.world.updatefields : UNIT_FIELD_POWER1;
+        import dmangos.world.objects.updatefields : UNIT_FIELD_POWER1;
 
         if (player is null || type > 4)
             return 0;
@@ -943,7 +943,7 @@ private:
      */
     package void flushPlayerChanges(bool toSelf = true)
     {
-        import dmangos.world.updatefields : UNIT_FIELD_FACTIONTEMPLATE;
+        import dmangos.world.objects.updatefields : UNIT_FIELD_FACTIONTEMPLATE;
 
         UpdateData forSelf;
         if (toSelf && player.addChanges(forSelf, Viewer.self))
@@ -1047,13 +1047,13 @@ private:
 version (unittest)
 {
     import core.time : MonoTime, msecs;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.opcodes : Opcode;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
     import dmangos.world.defines : UnitFlags;
     import dmangos.world.relations : PlayerFlagsPvP;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
 
     private bool pvpFlagged(TestClient c)
     {
@@ -1137,7 +1137,7 @@ unittest
 {
     import dmangos.world.config : WorldConfig;
     import dmangos.world.packets : ClientGuid;
-    import dmangos.world.updatefields : UNIT_FIELD_FACTIONTEMPLATE;
+    import dmangos.world.objects.updatefields : UNIT_FIELD_FACTIONTEMPLATE;
 
     auto db = newDatabase();
     auto context = newCreationContext(db, (ref WorldConfig settings) { settings.allowTwoSideInteractionGroup = true; });
@@ -1290,13 +1290,13 @@ unittest
     import core.time : MonoTime, msecs, seconds;
     import dmangos.world.creature : Creature;
     import dmangos.world.loot : lootRow, LootStore, LootStores;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.opcodes : Opcode;
     import dmangos.world.spellcast : SpellCastResult;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -1335,12 +1335,12 @@ unittest
     import core.time : MonoTime;
     import dmangos.world.creature : Creature;
     import dmangos.world.loot : lootRow, LootStore, LootStores;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.opcodes : Opcode;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -1375,12 +1375,12 @@ unittest
     import dmangos.world.creature : Creature;
     import dmangos.world.loot : lootRow;
     import dmangos.world.loothandlers : ClientLootSlot;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.opcodes : Opcode;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
-    import dmangos.world.updatefields : UNIT_FIELD_LEVEL;
+    import dmangos.world.objects.updatefields : UNIT_FIELD_LEVEL;
 
     auto db = newDatabase();
     auto worker(ushort id)
@@ -1434,11 +1434,11 @@ unittest
 unittest
 {
     import dmangos.world.enchantments : EnchantmentEffect, EnchantmentType, RandomEnchantment;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.stats : Stat;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -1463,12 +1463,12 @@ unittest
 {
     import core.time : minutes, seconds;
     import dmangos.world.enchantments : EnchantmentEffect, EnchantmentType;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.opcodes : Opcode;
     import dmangos.world.stats : Stat;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -1503,7 +1503,7 @@ unittest
 unittest
 {
     import core.time : minutes;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.spells : SpellEffect, SpellInfo;
     import dmangos.world.testclient;
 
@@ -1534,7 +1534,7 @@ unittest
 unittest
 {
     import dmangos.world.events.gameevents : GameEvent, ScheduleType;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.quests : Quest;
     import dmangos.world.testclient;
 
@@ -1564,7 +1564,7 @@ unittest
 {
     import std.algorithm.searching : canFind;
     import dmangos.bytes : ByteWriter;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.opcodes : Opcode;
     import dmangos.world.player : DeathState, Player;
     import dmangos.world.spellcast : ImplicitTarget;
@@ -1572,7 +1572,7 @@ unittest
     import dmangos.world.testclient;
     import dmangos.world.testdata;
     import dmangos.world.unit : Blow, UnitRef;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -1603,7 +1603,7 @@ unittest
 unittest
 {
     import dmangos.world.auras : AuraType, makeAura;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.opcodes : Opcode;
     import dmangos.world.player : DeathState, Player;
     import dmangos.world.spellcast : ImplicitTarget;
@@ -1611,7 +1611,7 @@ unittest
     import dmangos.world.testclient;
     import dmangos.world.testdata;
     import dmangos.world.unit : Blow, UnitRef;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -1641,7 +1641,7 @@ unittest
     import dmangos.world.creature : Creature;
     import dmangos.world.opcodes : Opcode;
     import dmangos.world.spellcast : SpellCastResult;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
 
     if (!haveRealData())
         return;
@@ -1674,14 +1674,14 @@ unittest
 /// quarter of its fish).
 unittest
 {
-    import dmangos.world.gameobject : GameObject, GameObjectSpawn;
+    import dmangos.world.objects.gameobject : GameObject, GameObjectSpawn;
 
     import dmangos.world.realspelltests : haveRealData, RealWorld;
     import dmangos.world.player : Player;
     import dmangos.world.creature : Creature;
     import dmangos.world.opcodes : Opcode;
     import dmangos.world.spellcast : SpellCastResult;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
 
     if (!haveRealData())
         return;
@@ -1734,7 +1734,7 @@ unittest
     import dmangos.world.inventory : ItemRecord;
     import dmangos.world.defines : equipmentSlotMainhand, equipmentSlotOffhand, inventorySlotBag0;
     import dmangos.world.inventory : itemPos;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.player : CharacterData;
     import dmangos.world.testclient;

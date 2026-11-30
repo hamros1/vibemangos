@@ -17,7 +17,7 @@ import dmangos.cluster.protocol : DeliverTo, InRange, InterestUpdate, PlayerMess
 import dmangos.world.creature : Creature;
 import dmangos.world.social.group : Group, Groups;
 import dmangos.world.whisper : deliverWhisper, WhisperFrom;
-import dmangos.world.movement : Position;
+import dmangos.world.objects.movement : Position;
 import dmangos.world.opcodes : Opcode;
 import dmangos.log;
 import dmangos.world.context : PlayerRelay, WorldContext;

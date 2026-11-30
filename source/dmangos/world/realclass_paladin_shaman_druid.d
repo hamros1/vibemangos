@@ -23,7 +23,7 @@ import dmangos.world.spellcast : SpellCastResult;
 import dmangos.world.spells : SpellInfo;
 import dmangos.world.testclient;
 import dmangos.world.unit : Blow, dealDamage, UnitRef;
-import dmangos.world.updatefields;
+import dmangos.world.objects.updatefields;
 
 private enum ubyte raceHuman = 1, raceOrc = 2, raceDwarf = 3, raceNightElf = 4, raceTauren = 6, raceTroll = 8;
 
@@ -825,7 +825,7 @@ unittest
 /// Pursuit of Justice (26022, 26023): 4% faster a rank, mounted too.
 unittest
 {
-    import dmangos.world.movement : MoveType;
+    import dmangos.world.objects.movement : MoveType;
     import dmangos.world.moveorders : speedRate;
 
     if (!haveRealData())
@@ -2319,7 +2319,7 @@ unittest
  */
 unittest
 {
-    import dmangos.world.movement : MoveType;
+    import dmangos.world.objects.movement : MoveType;
     import dmangos.world.moveorders : speedRate;
 
     if (!haveRealData())
@@ -3025,7 +3025,7 @@ unittest
 /// Travel Form (783): 40% faster (its passive, 5419), in it only; Bear Form's rage starts at none.
 unittest
 {
-    import dmangos.world.movement : MoveType;
+    import dmangos.world.objects.movement : MoveType;
     import dmangos.world.moveorders : speedRate;
 
     if (!haveRealData())

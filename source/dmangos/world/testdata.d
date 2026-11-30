@@ -16,7 +16,7 @@ import dmangos.world.data.clientdata;
 import dmangos.world.spells;
 import dmangos.world.data.worlddata;
 import dmangos.world.creature : CreatureSpawn, CreatureTemplate;
-import dmangos.world.gameobject : GameObjectSpawn, GameObjectTemplate;
+import dmangos.world.objects.gameobject : GameObjectSpawn, GameObjectTemplate;
 import dmangos.world.data.conditions : Condition, ConditionType, Conditions;
 import dmangos.world.grid : cellKeyAt;
 import dmangos.world.npcdata;

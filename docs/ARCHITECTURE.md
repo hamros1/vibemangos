@@ -77,8 +77,8 @@ subsystems hold the environment beside their context.
 What the context did itself moves into services it makes and forwards to: `WorldConditions`
 (world/data/worldconditions.d: the world states and world script conditions), `Summons` (world/summons.d: summoned
 creatures and game objects, pets' creatures), `ScriptLookup` (world/data/scriptlookup.d: the scripts of spells, area
-triggers, events and items), `SpawnIndex` (world/spawnindex.d: where each spawn is in the world data),
-`Traps` (world/traps.d: the traps players step near), `TicketDesk` (world/gm/ticketdesk.d: the GM tickets' state beside their
+triggers, events and items), `SpawnIndex` (world/objects/spawnindex.d: where each spawn is in the world data),
+`Traps` (world/objects/traps.d: the traps players step near), `TicketDesk` (world/gm/ticketdesk.d: the GM tickets' state beside their
 table), `ClusterHooks` (below).
 
 The rules themselves (combat.d, experience.d, the spell formulas) take what they need as parameters, and stay so.

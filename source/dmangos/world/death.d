@@ -17,7 +17,7 @@
 module dmangos.world.death;
 
 import dmangos.world.data.clientdata : ClientData, Team, WorldSafeLocsEntry;
-import dmangos.world.movement : Position;
+import dmangos.world.objects.movement : Position;
 import dmangos.world.data.worlddata : graveyardLinkKey, WorldData;
 
 /// Corpse reclaim delays: 30 s, then 60 and 120 for deaths close together; `deathExpireStep` apart.
@@ -143,11 +143,11 @@ mixin template DeathHandlers()
     import dmangos.world.data.database : CorpseRecord;
     import dmangos.world.death;
     import dmangos.world.defines : Power, UnitFlags;
-    import dmangos.world.movement : baseMoveSpeed, MoveType, Position;
+    import dmangos.world.objects.movement : baseMoveSpeed, MoveType, Position;
     import dmangos.world.opcodes;
     import dmangos.world.packets;
     import dmangos.world.player : DeathState, PlayerFlags;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
 
 private:
     int deathTimer;                // until a body not released is released anyway
@@ -782,12 +782,12 @@ unittest
     import core.time : MonoTime, seconds;
     import dmangos.world.grid : cellKeyAt;
     import dmangos.world.map : Map;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.player : DeathState, Player;
     import dmangos.world.cluster.replication : Replicator;
     import dmangos.world.testclient;
-    import dmangos.world.updatefields : PLAYER_SELF_RES_SPELL, UNIT_FIELD_HEALTH;
+    import dmangos.world.objects.updatefields : PLAYER_SELF_RES_SPELL, UNIT_FIELD_HEALTH;
 
     static final class CorpseReplicas : Replicator
     {
@@ -865,7 +865,7 @@ unittest
     import dmangos.world.teleport : moveTo;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
     import dmangos.world.data.worlddata : GraveyardLink;
 
     auto db = newDatabase();
@@ -990,7 +990,7 @@ unittest
     import dmangos.world.player : CharacterData, DeathState, PlayerFlags;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);

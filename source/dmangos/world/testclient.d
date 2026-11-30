@@ -11,7 +11,7 @@ version (unittest):
 public import std.algorithm.searching : canFind;
 public import dmangos.auth.accounts : AccountLevel;
 public import dmangos.world.context : WorldContext;
-public import dmangos.world.movement : MovementFlags, MovementInfo, Position;
+public import dmangos.world.objects.movement : MovementFlags, MovementInfo, Position;
 public import dmangos.bytes;
 public import dmangos.crypto.srp6 : sessionKeyLength;
 public import dmangos.serialization : deserialize, serialize;
@@ -399,7 +399,7 @@ void assertSeesItself(ref TestClient client, string file = __FILE__, size_t line
 {
     import std.format : format;
     import dmangos.world.player : Player;
-    import dmangos.world.updatefields : PLAYER_END, TypeId, typeMaskOf, updateFields;
+    import dmangos.world.objects.updatefields : PLAYER_END, TypeId, typeMaskOf, updateFields;
 
     string nameOf(size_t slot)
     {

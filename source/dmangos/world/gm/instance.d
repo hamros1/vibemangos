@@ -325,7 +325,7 @@ unittest
     import std.format : format;
     import dmangos.auth.accounts : AccountLevel;
     import dmangos.world.gm.commands : ChatColor;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.opcodes;
     import dmangos.world.packets : ClientGuid;
     import dmangos.world.testclient;

@@ -81,7 +81,7 @@ void applyAura(ref Caster caster, const(SpellInfo)* spell, size_t i, UnitRef tar
     import dmangos.world.spellcast : heartbeatResistChance;
     import dmangos.world.spellmods : SpellModOp;
     import dmangos.world.unit : Blow, dealDamage;
-    import dmangos.world.updatefields : UNIT_FIELD_RESISTANCES;
+    import dmangos.world.objects.updatefields : UNIT_FIELD_RESISTANCES;
 
     foreach (j; 0 .. i)
         if (isAuraEffect(spell, j, effects))
@@ -305,7 +305,7 @@ package void remoteManaLeechTick(imported!"dmangos.world.mapworld".MapWorld cont
     import dmangos.world.opcodes : Opcode;
     import dmangos.world.cluster.replication : Replica;
     import dmangos.world.spelldamage : changeUnitPower, unitPower;
-    import dmangos.world.updatefields : UNIT_FIELD_HEALTH;
+    import dmangos.world.objects.updatefields : UNIT_FIELD_HEALTH;
 
     const kind = aura.misc(i);
     if (!context.canWrite() || !channelAuraActive(victim, aura) || aura.amount[i] <= 0
@@ -346,7 +346,7 @@ package bool channelAuraActive(UnitRef victim, Aura aura, bool allowFinalTick = 
 {
     import dmangos.world.objects : UpdateValues;
     import dmangos.world.cluster.replication : Replica;
-    import dmangos.world.updatefields : TypeId, UNIT_CHANNEL_SPELL, UNIT_FIELD_CHANNEL_OBJECT, UNIT_FIELD_HEALTH;
+    import dmangos.world.objects.updatefields : TypeId, UNIT_CHANNEL_SPELL, UNIT_FIELD_CHANNEL_OBJECT, UNIT_FIELD_HEALTH;
     import dmangos.world.unit : UnitKind;
 
     if (!(aura.spell.attributesEx & (0x04 | 0x40)) || aura.detachedChannel)
@@ -530,7 +530,7 @@ void manaLeechTick(ref Caster caster, UnitRef victim, Aura aura, size_t i, uint 
 {
     import dmangos.world.defines : Power;
     import dmangos.world.spelldamage : changeUnitPower, effectMultiplier, unitPower;
-    import dmangos.world.updatefields : UNIT_FIELD_MAXPOWER1;
+    import dmangos.world.objects.updatefields : UNIT_FIELD_MAXPOWER1;
 
     const kind = aura.misc(i);
     uint now;

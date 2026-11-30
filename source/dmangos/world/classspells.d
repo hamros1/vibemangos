@@ -243,7 +243,7 @@ mixin template ClassSpells()
     import dmangos.world.spellcast : SpellCastResult, SpellMissInfo, SpellTargets, TargetFlags;
     import dmangos.world.spells : SpellInfo;
     import dmangos.world.unit : UnitKind, UnitRef;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
 
     // -----------------------------------------------------------------------
     // Aura states and the reactive timers
@@ -1096,7 +1096,7 @@ mixin template ClassSpells()
         if (auto demon = context.summonCreature(map, cast(uint) effect.miscValue[0], at, TempSpawnType.timedOrDead,
                 3_600_000, player.guid))
         {
-            import dmangos.world.updatefields : UNIT_FIELD_LEVEL;
+            import dmangos.world.objects.updatefields : UNIT_FIELD_LEVEL;
 
             demon.values.set!UNIT_FIELD_LEVEL(player.data.level);
             map.flushCreature(demon);

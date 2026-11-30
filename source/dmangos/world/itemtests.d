@@ -10,9 +10,9 @@ import core.time : MonoTime, msecs, seconds;
 import std.algorithm.searching : canFind;
 import dmangos.bytes : ByteReader, ByteWriter;
 import dmangos.world.defines : inventorySlotBag0;
-import dmangos.world.gameobject : GameObject, GameObjectSpawn, GameObjectTemplate, GameObjectType;
+import dmangos.world.objects.gameobject : GameObject, GameObjectSpawn, GameObjectTemplate, GameObjectType;
 import dmangos.world.loot : lootRow;
-import dmangos.world.movement : Position;
+import dmangos.world.objects.movement : Position;
 import dmangos.world.opcodes;
 import dmangos.world.packets : ClientGuid, ClientItemPos;
 import dmangos.world.player : Player;
@@ -21,7 +21,7 @@ import dmangos.world.spellhandlers : testSpell;
 import dmangos.world.spellids : DamageClass;
 import dmangos.world.testclient;
 import dmangos.world.testdata;
-import dmangos.world.updatefields;
+import dmangos.world.objects.updatefields;
 
 /// What `SMSG_CAST_RESULT` says: the reason (`ok` for success) and the number after it, if any.
 private SpellCastResult castReason(const(ServerPacketRead)[] packets, out uint extra)

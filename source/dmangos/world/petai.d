@@ -38,7 +38,7 @@ mixin template PetBehaviour()
 {
     import std.math : cos, sin, PI;
     import dmangos.world.motion : followDestination, launchFollowPath, launchHabitatPath, stopMoving;
-    import dmangos.world.movement : MovementFlags, Position;
+    import dmangos.world.objects.movement : MovementFlags, Position;
     import dmangos.world.pet : ActiveState, CommandState, PetState;
     import dmangos.world.petai : isAutocastable, petFollowAngle, petFollowDistance;
     import dmangos.world.relations : canAttack;

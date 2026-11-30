@@ -350,7 +350,7 @@ unittest
     if (!haveRealData())
         return;
     import dmangos.world.defines : UnitFlags;
-    import dmangos.world.updatefields : UNIT_FIELD_FLAGS;
+    import dmangos.world.objects.updatefields : UNIT_FIELD_FLAGS;
 
     auto w = RealWorld.make();
     auto lock = w.character(508, "Gulvar", 9, 60, [], raceOrc);

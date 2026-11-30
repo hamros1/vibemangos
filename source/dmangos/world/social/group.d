@@ -31,7 +31,7 @@ import dmangos.world.online : OnlinePlayer;
 import dmangos.cluster.protocol : GroupMemberState, GroupState;
 import dmangos.world.opcodes : Opcode;
 import dmangos.world.player : Player;
-import dmangos.world.updatefields;
+import dmangos.world.objects.updatefields;
 
 enum uint maxGroupSize = 5;  /// members of a party, or of a raid's sub-group
 enum uint maxRaidSize = 40;  /// members of a raid

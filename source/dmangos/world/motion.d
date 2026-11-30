@@ -29,11 +29,11 @@ import std.random : Random, uniform, uniform01;
 import dmangos.bytes : ByteReader, ByteWriter;
 import dmangos.vmap.math : Vector3;
 import dmangos.world.creature : Creature, CreatureSpawn;
-import dmangos.world.elevators : DockRoute;
-import dmangos.world.movement : MovementFlags, MoveType, Position;
+import dmangos.world.objects.elevators : DockRoute;
+import dmangos.world.objects.movement : MovementFlags, MoveType, Position;
 import dmangos.world.opcodes : Opcode;
 import dmangos.protocol.movement : monsterMove, monsterStop;
-import dmangos.world.spline;
+import dmangos.world.objects.spline;
 
 /// The kinds of movement, as far as the database uses them.
 enum MotionType : uint
@@ -533,7 +533,7 @@ private:
         const wait = node.delay;
         if (node.model)
         {
-            import dmangos.world.updatefields : UNIT_FIELD_DISPLAYID;
+            import dmangos.world.objects.updatefields : UNIT_FIELD_DISPLAYID;
             creature.values.set!UNIT_FIELD_DISPLAYID(node.model);
             world.flushCreature(creature);
         }
@@ -1489,7 +1489,7 @@ unittest
 unittest
 {
     import dmangos.bytes : ByteReader, ByteWriter;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
 
     auto spawn = CreatureSpawn(5, 104, 0, 0, 0, 0, 0);
     spawn.movementType = MotionType.waypoint;

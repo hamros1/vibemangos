@@ -52,7 +52,7 @@ final class Durability
         inventorySlotItemEnd, inventorySlotItemStart;
     import dmangos.world.durability : durabilityAfter, durabilityShare;
     import dmangos.world.inventory : Item, ItemState;
-    import dmangos.world.updatefields : ITEM_FIELD_DURABILITY, maxBagSize;
+    import dmangos.world.objects.updatefields : ITEM_FIELD_DURABILITY, maxBagSize;
 
     /// `item` loses `points` (negative: mended); broken or mended, a worn item's stats follow.
     package void durabilityPointsLoss(Item item, int points)

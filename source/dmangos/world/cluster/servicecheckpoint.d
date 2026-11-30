@@ -96,7 +96,7 @@ unittest
     import dmangos.mysql : DatabaseException;
     import dmangos.world.config : WorldConfig;
     import dmangos.world.data.database : WorldDatabase;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.testclient : newCreationContext, newDatabase;
     import std.typecons : AutoImplement;
 

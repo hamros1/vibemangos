@@ -55,7 +55,7 @@ final class Auctioneer
     import dmangos.world.inventory : InventoryResult, Item;
     import dmangos.world.npchandlers : NpcFlag;
     import dmangos.world.opcodes;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
 
     /// The house of an auctioneer near; null if none.
     const(AuctionHouseEntry)* auctionHouseOf(ulong auctioneer)
@@ -346,14 +346,14 @@ unittest
     import dmangos.dbc : buildDbc;
     import dmangos.world.social.auctionhouse;
     import dmangos.world.creature : Creature;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.npchandlers : NpcFlag;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.opcodes;
     import dmangos.world.player : Player;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);

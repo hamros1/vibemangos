@@ -17,7 +17,7 @@ version (unittest)
     import dmangos.world.data.clientdata : factionTemplateFormat;
     import dmangos.world.creature : Creature, CreatureTemplate, TempSpawnType;
     import dmangos.world.creatureai : ReactState;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, highGuidOf;
     import dmangos.world.opcodes;
     import dmangos.world.pet;
@@ -25,7 +25,7 @@ version (unittest)
     import dmangos.world.spells : SpellInfo;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
 
     enum uint imp = 416, wolf = 299, boar = 113;
 
@@ -533,7 +533,7 @@ unittest
     import dmangos.world.player : Player;
     import dmangos.world.spellcast : SpellCastResult;
     import dmangos.world.spellhandlers : testSpell;
-    import dmangos.world.updatefields : UNIT_TRAINING_POINTS;
+    import dmangos.world.objects.updatefields : UNIT_TRAINING_POINTS;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -995,7 +995,7 @@ unittest
     import dmangos.world.spellcast : ImplicitTarget;
     import dmangos.world.spellhandlers : testSpell;
     import dmangos.world.unit : Blow, UnitRef;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -1357,7 +1357,7 @@ unittest
 unittest
 {
     import dmangos.script.api : ActionResult;
-    import dmangos.world.gameobject : GameObject, GameObjectTemplate, GameObjectType;
+    import dmangos.world.objects.gameobject : GameObject, GameObjectTemplate, GameObjectType;
     import dmangos.world.spellhandlers : testSpell;
     import dmangos.world.spellids : ImplicitTarget, SpellEffect;
 

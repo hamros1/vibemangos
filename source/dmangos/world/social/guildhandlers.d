@@ -41,7 +41,7 @@ mixin template GuildHandlers()
     import dmangos.world.social.guildhandlers;
     import dmangos.world.opcodes;
     import dmangos.world.packets : ClientGuid;
-    import dmangos.world.updatefields : ITEM_FIELD_ENCHANTMENT, PLAYER_GUILDID, PLAYER_GUILDRANK;
+    import dmangos.world.objects.updatefields : ITEM_FIELD_ENCHANTMENT, PLAYER_GUILDID, PLAYER_GUILDRANK;
 
     private uint guildInvited;     // the guild that invited this player
     private ulong guildInviter;    // ... and who
@@ -921,11 +921,11 @@ unittest
 {
     import dmangos.auth.accounts : AccountLevel;
     import dmangos.world.social.guild;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.opcodes;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
-    import dmangos.world.updatefields : PLAYER_GUILDID, PLAYER_GUILDRANK;
+    import dmangos.world.objects.updatefields : PLAYER_GUILDID, PLAYER_GUILDRANK;
     import dmangos.bytes : ByteWriter;
 
     auto db = newDatabase();
@@ -1026,7 +1026,7 @@ unittest
     import dmangos.auth.accounts : AccountLevel;
     import dmangos.bytes : ByteWriter;
     import dmangos.world.creature : CreatureSpawn;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.opcodes;
     import dmangos.world.packets : ClientGuid;
@@ -1052,7 +1052,7 @@ unittest
     varian.read();
     jaina.read();
     auto me = cast(Player) varian.session.character;
-    me.values.set!(imported!"dmangos.world.updatefields".PLAYER_FIELD_COINAGE)(5000u); // exactly this much
+    me.values.set!(imported!"dmangos.world.objects.updatefields".PLAYER_FIELD_COINAGE)(5000u); // exactly this much
 
     bool got(TestClient* c, Opcode opcode, out const(ubyte)[] body_)
     {

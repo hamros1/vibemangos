@@ -28,7 +28,7 @@ ChannelCommand channelCommand(const OnlinePlayer who, ChannelOp op, string chann
     Language language = Language.LANG_UNIVERSAL)
 {
     import dmangos.world.honor : rankInfo;
-    import dmangos.world.updatefields : PLAYER_BYTES_3;
+    import dmangos.world.objects.updatefields : PLAYER_BYTES_3;
 
     const p = who.character;
     return ChannelCommand(p.guid, p.data.name, p.data.race, who.allowsStaff("staff.support"), p.chatTag, op, channel, arg,
@@ -400,7 +400,7 @@ private final class Member : ChannelMember
 unittest
 {
     import dmangos.cluster.protocol : PresenceEntry;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.testclient;
 
     auto db = newDatabase();
@@ -455,7 +455,7 @@ unittest
 unittest
 {
     import dmangos.world.config : WorldConfig;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.testclient : newCreationContext, newDatabase;
 
     void clustered(ref WorldConfig config) { config.cluster.nodeId = 1; }
@@ -496,7 +496,7 @@ unittest
 {
     import dmangos.cluster.protocol : ServiceCall, ServiceReply;
     import dmangos.cluster.services : ServiceKind;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.packets : ClientChannelPassword;
     import dmangos.world.testclient;
 

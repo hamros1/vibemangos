@@ -9,10 +9,10 @@ import std.random : Random;
 import dmangos.world.creature : Creature, CreatureSpawn, TempSpawn, TempSpawnType;
 import dmangos.world.idsource : IdSource;
 import dmangos.world.instances.instancescripting : InstanceScript;
-import dmangos.world.gameobject : GameObject, GameObjectSpawn;
+import dmangos.world.objects.gameobject : GameObject, GameObjectSpawn;
 import dmangos.world.map : GameObjectOnMap, Map;
 import dmangos.script.api : Location;
-import dmangos.world.movement : Position;
+import dmangos.world.objects.movement : Position;
 import dmangos.world.worldenvironment : WorldEnvironment;
 
 /// See the module documentation.
@@ -170,7 +170,7 @@ final class Summons
      */
     package GameObject summonCreatureTrap(Map map, Creature owner, uint entry, Position at, uint seconds)
     {
-        import dmangos.world.updatefields : GAMEOBJECT_LEVEL, OBJECT_FIELD_CREATED_BY, UNIT_FIELD_LEVEL;
+        import dmangos.world.objects.updatefields : GAMEOBJECT_LEVEL, OBJECT_FIELD_CREATED_BY, UNIT_FIELD_LEVEL;
 
         auto go = prepareGameObjectSummon(map, entry, Location(at.x, at.y, at.z, at.orientation));
         if (go is null)

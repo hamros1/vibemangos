@@ -6,7 +6,7 @@
 module dmangos.world.spellsummons;
 
 import dmangos.world.caster : Caster;
-import dmangos.world.movement : Position;
+import dmangos.world.objects.movement : Position;
 import dmangos.world.spellcast : SpellTargets;
 import dmangos.world.spells : SpellInfo;
 
@@ -89,10 +89,10 @@ imported!"dmangos.world.creature".Creature summonTotem(ref Caster caster, const(
     import dmangos.world.creature : TempSpawnType;
     import dmangos.world.creatureai : ReactState;
     import dmangos.world.defines : UnitFlags;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.spellcast : castTime, duration, effectValue;
     import dmangos.world.spellmods : SpellModOp;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
 
     auto context = caster.context;
     auto map = caster.map;

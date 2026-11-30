@@ -16,12 +16,12 @@ module dmangos.world.objects;
 
 import dmangos.bytes : bitsFloat, floatBits;
 
-import dmangos.world.spline : SplineFlags;
+import dmangos.world.objects.spline : SplineFlags;
 import std.algorithm.searching : all, any;
 
 import dmangos.bytes;
-import dmangos.world.movement;
-import dmangos.world.updatefields;
+import dmangos.world.objects.movement;
+import dmangos.world.objects.updatefields;
 
 /// The top 16 bits of a guid: what kind of object it is.
 enum HighGuid : ushort
@@ -31,13 +31,13 @@ enum HighGuid : ushort
     gameObject = 0xF110,
     unit = 0xF130,
     pet = 0xF140,
-    dynamicObject = 0xF100, /// a spell's spot on the ground (`dmangos.world.dynobject`)
+    dynamicObject = 0xF100, /// a spell's spot on the ground (`dmangos.world.objects.dynobject`)
     corpse = 0xF101,        /// low guid: its player's
     moTransport = 0x8000, /// ships and zeppelins: the high part and the entry
 }
 
 /// First counter reserved for unsaved objects.
-package enum uint temporaryCounterStart = 0x00C0_0000;
+package(dmangos.world) enum uint temporaryCounterStart = 0x00C0_0000;
 
 /// The full guid of an object with low guid `low`.
 ulong makeGuid(HighGuid high, uint low) pure nothrow @nogc @safe

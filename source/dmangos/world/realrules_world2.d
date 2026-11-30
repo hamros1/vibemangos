@@ -11,7 +11,7 @@ import std.math : isClose;
 import dmangos.world.defines : PlayerClass, Stat;
 import dmangos.world.player : Player;
 import dmangos.world.realspelltests : haveRealData, RealWorld;
-import dmangos.world.updatefields;
+import dmangos.world.objects.updatefields;
 
 private enum ubyte raceNightElf = 4, raceDwarf = 3;
 

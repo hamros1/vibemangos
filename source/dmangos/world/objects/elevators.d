@@ -1,5 +1,5 @@
 /// The world translation of a continuously animated game-object transport.
-module dmangos.world.elevators;
+module dmangos.world.objects.elevators;
 
 import std.algorithm.comparison : max;
 import std.algorithm.searching : canFind;
@@ -7,9 +7,9 @@ import std.math : abs, isFinite;
 import dmangos.vmap.math : AABox, Matrix3, Vector3;
 import dmangos.world.data.clientdata : TransportAnimationEntry;
 import dmangos.world.grid : cellSize;
-import dmangos.world.movement : Position;
+import dmangos.world.objects.movement : Position;
 
-package enum DockRoute
+package(dmangos.world) enum DockRoute
 {
     unrelated,  // use the usual path
     wait,       // no safe leg yet
@@ -17,7 +17,7 @@ package enum DockRoute
     complete,   // a path all the way to the destination
 }
 
-package struct ElevatorPath
+package(dmangos.world) struct ElevatorPath
 {
     private struct Frame
     {
@@ -153,7 +153,7 @@ package struct ElevatorPath
 }
 
 /// The pose last sampled for the map's spatial index. The create packet still uses the base.
-package struct ElevatorMotion
+package(dmangos.world) struct ElevatorMotion
 {
     ElevatorPath path;
     uint delegate() clock;
@@ -180,9 +180,9 @@ unittest
     import dmangos.bytes : ByteWriter, floatBits;
     import dmangos.dbc : buildDbc;
     import dmangos.world.data.clientdata : transportAnimationFormat;
-    import dmangos.world.gameobject : GameObjectSpawn, GameObjectTemplate, GameObjectType;
+    import dmangos.world.objects.gameobject : GameObjectSpawn, GameObjectTemplate, GameObjectType;
     import dmangos.world.grid : cellKeyAt;
-    import dmangos.world.movement : MovementFlags, MovementInfo, Position;
+    import dmangos.world.objects.movement : MovementFlags, MovementInfo, Position;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.opcodes : Opcode;
     import dmangos.world.cluster.replication : encodeState;

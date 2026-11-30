@@ -20,7 +20,7 @@ import dmangos.crypto.srp6 : sessionKeyLength;
 import dmangos.serialization : serialize;
 import dmangos.world.addons : ClientAddon, makeAddonBlock, standardAddonCrc;
 import dmangos.world.crypt : CipherState;
-import dmangos.world.movement : MovementFlags, MovementInfo, Position;
+import dmangos.world.objects.movement : MovementFlags, MovementInfo, Position;
 import dmangos.world.opcodes : AuthResponse, CharacterResponse, Opcode;
 import dmangos.world.packets : ClientAuthSession, ClientCharCreate, ClientPlayerLogin;
 

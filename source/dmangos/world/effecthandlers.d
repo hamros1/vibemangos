@@ -10,7 +10,7 @@
  */
 module dmangos.world.effecthandlers;
 
-import dmangos.world.movement : Position;
+import dmangos.world.objects.movement : Position;
 
 /// `BASE_CHARGE_SPEED`: yards a second of a charge whose spell has no speed of its own.
 enum float baseChargeSpeed = 27;
@@ -86,15 +86,15 @@ mixin template EffectHandlers()
     import dmangos.world.defines : Power, UnitFlags;
     import dmangos.world.relations : canAttack;
     import dmangos.world.spellmods : SpellModOp;
-    import dmangos.world.gameobject : GameObject;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.gameobject : GameObject;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.opcodes : Opcode;
     import dmangos.world.spellcast : executeTarget, SpellCastResult, SpellTargets, TargetFlags;
     import dmangos.protocol.spell : executeLog, healLog, energizeLog;
     import dmangos.world.spellids;
     import dmangos.world.spells : SpellInfo;
     import dmangos.world.unit : UnitKind, UnitRef;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
 
     /// The combat log's line of effect `i` of `spell` on its target (`dmangos.world.spelldamage.logExecute`).
     private void logExecute(const(SpellInfo)* spell, size_t i, const(ubyte)[] targetData)
@@ -503,7 +503,7 @@ mixin template EffectHandlers()
         import dmangos.world.motion : nextSplineId;
         import dmangos.world.spellmoves : chargeEnd;
         import dmangos.protocol.movement : monsterMove;
-        import dmangos.world.spline : MoveSpline, SplineFlags;
+        import dmangos.world.objects.spline : MoveSpline, SplineFlags;
 
         auto victim = map.unit(target);
         if (!victim || target == player.guid || !player.alive)
@@ -688,7 +688,7 @@ mixin template EffectHandlers()
     private void restorePlayerTraps(ref ByteReader state, int elapsed)
     {
         import dmangos.serialization : deserialize;
-        import dmangos.world.gameobject : GameObjectSpawn, GameObjectType;
+        import dmangos.world.objects.gameobject : GameObjectSpawn, GameObjectType;
         import dmangos.world.objects : temporaryCounterStart;
 
         if (state.empty)
@@ -724,7 +724,7 @@ mixin template EffectHandlers()
      */
     package void summonTrapEffect(const(SpellInfo)* spell, size_t i, const ref SpellTargets targets)
     {
-        import dmangos.world.gameobject : GameObjectSpawn;
+        import dmangos.world.objects.gameobject : GameObjectSpawn;
         import dmangos.world.spellcast : duration, radius;
 
         const slot = cast(size_t)(spell.effect[i] - SpellEffect.summonObjectSlot1);
@@ -781,7 +781,7 @@ mixin template EffectHandlers()
      */
     package void updateTraps(int diff)
     {
-        import dmangos.world.gameobject : GoLootState;
+        import dmangos.world.objects.gameobject : GoLootState;
 
         foreach (slot, guid; trapSlots)
         {
@@ -886,7 +886,7 @@ version (unittest)
             import dmangos.world.objects : HighGuid, makeGuid;
             import dmangos.world.testclient : loggedIn, newCreationContext, newDatabase;
             import dmangos.world.testdata : creatureInnkeeper, innkeeperSpawn;
-            import dmangos.world.updatefields;
+            import dmangos.world.objects.updatefields;
 
             db = newDatabase();
             context = newCreationContext(db);
@@ -1021,7 +1021,7 @@ unittest
 {
     import std.math : abs, sqrt;
     import dmangos.bytes : ByteReader;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
 
     auto a = new Arena;
     enum uint charge = 96004;
@@ -1064,7 +1064,7 @@ unittest
 {
     import std.algorithm.searching : canFind;
     import dmangos.world.testclient : opcodesOf;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
 
     auto a = new Arena;
     enum uint burn = 96006, pact = 96007, coil = 96008, hands = 96009;
@@ -1154,7 +1154,7 @@ unittest
     import dmangos.world.packets : ClientGuid;
     import dmangos.world.testclient : opcodesOf;
     import std.algorithm.searching : canFind;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
 
     auto a = new Arena;
     enum uint vanish = 96014, feign = 96015, fade = 96016;
@@ -1244,7 +1244,7 @@ unittest
 unittest
 {
     import dmangos.world.auras : AuraType;
-    import dmangos.world.gameobject : GameObject, GameObjectTemplate, GameObjectType;
+    import dmangos.world.objects.gameobject : GameObject, GameObjectTemplate, GameObjectType;
 
     auto a = new Arena;
     enum uint trapSpell = 96018, freeze = 96019, trapEntry = 96020;
@@ -1323,7 +1323,7 @@ unittest
     import std.algorithm.searching : canFind;
     import dmangos.world.auras : AuraType;
     import dmangos.world.testclient : opcodesOf;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
 
     auto a = new Arena;
     enum uint life = 96021, mana = 96022;
@@ -1374,7 +1374,7 @@ unittest
     import dmangos.world.auras : AuraType;
     import dmangos.world.testdata : creatureInnkeeper;
     import dmangos.world.unit : Blow, dealDamage;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
 
     size_t demons, none;
     foreach (uint seed; 0 .. 400)
@@ -1414,7 +1414,7 @@ unittest
 unittest
 {
     import dmangos.world.auras : AuraType;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
 
     auto a = new Arena;
     enum uint siphon = 96029;
@@ -1440,7 +1440,7 @@ unittest
 {
     import std.math : isClose;
     import dmangos.world.auras : AuraSet, AuraType;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
 
     auto a = new Arena;
     enum uint beasts = 96023, herbs = 96024, mark = 96025, aspect = 96026, wrath = 96027;
@@ -1493,7 +1493,7 @@ unittest
     import std.math : isClose;
     import dmangos.world.auras : AuraType, makeAura;
     import dmangos.world.defines : Power, Stat;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
 
     auto a = new Arena;
     auto me = a.me;
@@ -1552,7 +1552,7 @@ unittest
 {
     import dmangos.world.auras : AuraType;
     import dmangos.world.defines : UnitFlags;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
 
     auto a = new Arena;
     enum uint hidden = 96035, intervention = 96036;

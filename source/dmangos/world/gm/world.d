@@ -7,8 +7,8 @@
 module dmangos.world.gm.world;
 
 import dmangos.world.character : Character;
-import dmangos.world.gameobject : GameObject;
-import dmangos.world.movement : Position;
+import dmangos.world.objects.gameobject : GameObject;
+import dmangos.world.objects.movement : Position;
 
 import core.time : MonoTime;
 import std.format : format;
@@ -23,7 +23,7 @@ import dmangos.world.player : DeathState;
 import dmangos.protocol.chat : chatPacket, monsterChatPacket;
 import dmangos.world.spellcast : SpellTargets, TargetFlags;
 import dmangos.world.spells : SpellInfo;
-import dmangos.world.updatefields;
+import dmangos.world.objects.updatefields;
 
 
 
@@ -299,7 +299,7 @@ bool handleGameObjectExportCommand(Character gm)
 /// `.gobject info`: the selected game object's fields and distance.
 bool handleGameObjectInfoCommand(Character gm)
 {
-    import dmangos.world.gameobject : GameObjectType;
+    import dmangos.world.objects.gameobject : GameObjectType;
 
     auto go = gm.selectedGameObject(true);
     if (go is null)
@@ -458,7 +458,7 @@ bool handleGameObjectAnimProgressCommand(Character gm, uint progress = 0)
 /// `.gobject move`: the selected game object's spawn moved to the GM's position.
 bool handleGameObjectMoveCommand(Character gm)
 {
-    import dmangos.world.gameobject : GameObjectSpawn;
+    import dmangos.world.objects.gameobject : GameObjectSpawn;
 
     auto go = gm.selectedGameObject(true);
     if (go is null)
@@ -481,7 +481,7 @@ bool handleGameObjectRotateCommand(Character gm, string axis = null, float degre
 {
     import std.ascii : toLower;
     import std.math : cos, sin, PI;
-    import dmangos.world.gameobject : GameObjectSpawn;
+    import dmangos.world.objects.gameobject : GameObjectSpawn;
 
     if (axis.length == 0)
         return false;
@@ -983,7 +983,7 @@ unittest
     import dmangos.auth.accounts : AccountLevel;
     import dmangos.world.gm.commands : ChatColor, colored;
     import dmangos.world.creature : Creature;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.opcodes;
     import dmangos.world.packets : ClientGuid;
@@ -992,7 +992,7 @@ unittest
     import dmangos.world.spellids : DamageClass;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -1099,7 +1099,7 @@ unittest
     import dmangos.auth.accounts : AccountLevel;
     import dmangos.world.creature : Creature;
     import dmangos.world.motion : PointMovement;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.opcodes;
     import dmangos.world.packets : ClientGuid;
@@ -1125,11 +1125,11 @@ unittest
     import std.algorithm.searching : canFind, startsWith;
     import dmangos.auth.accounts : AccountLevel;
     import dmangos.world.gm.commands : ChatColor, colored;
-    import dmangos.world.gameobject : GameObject, GameObjectSpawn, GameObjectTemplate, GameObjectType;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.gameobject : GameObject, GameObjectSpawn, GameObjectTemplate, GameObjectType;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -1165,8 +1165,8 @@ unittest
     import dmangos.auth.accounts : AccountLevel;
     import dmangos.world.gm.commands : ChatColor, colored;
     import dmangos.world.creature : Creature;
-    import dmangos.world.gameobject : GameObjectTemplate, GameObjectType;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.gameobject : GameObjectTemplate, GameObjectType;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.opcodes;
     import dmangos.world.packets : ClientGuid;
     import dmangos.world.testclient;
@@ -1248,7 +1248,7 @@ unittest
     }
     assert(db.creatureSpawnRows.length == 2 && db.gameObjectSpawnRows.length == 2);
     auto transient = right.spawnEditor.spawnGameObjectAt(right.map(0), chair.entry, at, false);
-    auto changed = cast(imported!"dmangos.world.gameobject".GameObjectSpawn) transient.spawn;
+    auto changed = cast(imported!"dmangos.world.objects.gameobject".GameObjectSpawn) transient.spawn;
     changed.y += 1;
     transient = right.spawnEditor.respawnGameObjectAs(right.map(0), transient, changed);
     assert(transient.position.y == changed.y && db.gameObjectSpawnRows.length == 2);
@@ -1269,13 +1269,13 @@ unittest
     import std.algorithm.searching : canFind;
     import dmangos.auth.accounts : AccountLevel;
     import dmangos.world.creatureai : ReactState;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.opcodes : Opcode;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.packets : ClientGuid;
     import dmangos.world.testclient;
     import dmangos.world.testdata : creatureInnkeeper, innkeeperSpawn;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);

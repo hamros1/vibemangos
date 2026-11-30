@@ -22,7 +22,7 @@ world/duelhandlers.d 5
 world/effecthandlers.d 15
 world/environment.d 1
 world/exploration.d 3
-world/gameobjecthandlers.d 15
+world/objects/gameobjecthandlers.d 15
 world/cluster/gatewaysessions.d 9
 world/gm/actions.d 5
 world/gm/admin.d 27
@@ -41,10 +41,10 @@ world/itemhandlers.d 1
 world/loothandlers.d 4
 world/main.d 111
 world/npchandlers.d 4
-world/objectscripts.d 2
+world/objects/objectscripts.d 2
 world/pethandlers.d 5
 world/questhandlers.d 6
-world/rituals.d 2
+world/objects/rituals.d 2
 world/cluster/servicecheckpoint.d 11
 world/session.d 20
 world/sessionscripting.d 2

@@ -10,7 +10,7 @@ import dmangos.world.instances.alteracassaults;
 import dmangos.world.instances.battleground : Battleground;
 import dmangos.world.instances.bgqueue : BattlegroundEntry, BattlegroundType;
 import dmangos.world.creature : Creature;
-import dmangos.world.movement : Position;
+import dmangos.world.objects.movement : Position;
 import dmangos.world.opcodes : Opcode;
 import dmangos.world.packets : ClientNpcGuid, ClientGossipSelectOption, ClientTeleportAck;
 import dmangos.world.realspelltests : haveRealData, RealWorld;
@@ -137,7 +137,7 @@ unittest
 {
     if (!haveRealData()) return;
     import dmangos.world.unit : Blow, dealDamage;
-    import dmangos.world.updatefields : UNIT_FIELD_HEALTH;
+    import dmangos.world.objects.updatefields : UNIT_FIELD_HEALTH;
 
     auto valley = new Valley(ownerAlliance);
     auto boss = valley.meet(mineBosses[0][0]); // Irondeep's neutral boss
@@ -240,7 +240,7 @@ unittest
 {
     if (!haveRealData()) return;
     import dmangos.world.instances.alteracair : wings;
-    import dmangos.world.gameobject : GameObject;
+    import dmangos.world.objects.gameobject : GameObject;
     import dmangos.world.defines : inventorySlotBag0, inventorySlotItemStart, inventorySlotItemEnd;
     import dmangos.world.spellcast : SpellTargets, TargetFlags;
     foreach (i, ref wing; wings)
@@ -263,7 +263,7 @@ unittest
                     if (hostile.ai.currentVictim == npc.guid && hostile !is npc)
                     {
                         import dmangos.world.unit : Blow, dealDamage;
-                        import dmangos.world.updatefields : UNIT_FIELD_HEALTH;
+                        import dmangos.world.objects.updatefields : UNIT_FIELD_HEALTH;
                         dealDamage(v.me.unit, v.map.unitOf(hostile), hostile.values.get!UNIT_FIELD_HEALTH + 1, Blow.spell());
                     }
                 v.move(npc.position);

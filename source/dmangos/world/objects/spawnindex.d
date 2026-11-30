@@ -3,10 +3,10 @@
  * `WorldData.creatureSpawns` / `gameObjectSpawns`, indexed as spawns are added (by GMs, migration and region
  * recovery). The world context makes it (docs/ARCHITECTURE.md, "Dependencies").
  */
-module dmangos.world.spawnindex;
+module dmangos.world.objects.spawnindex;
 
 import dmangos.world.creature : CreatureSpawn;
-import dmangos.world.gameobject : GameObjectSpawn;
+import dmangos.world.objects.gameobject : GameObjectSpawn;
 import dmangos.world.worldenvironment : WorldEnvironment;
 
 /// See the module documentation.

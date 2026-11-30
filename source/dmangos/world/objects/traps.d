@@ -3,14 +3,14 @@
  * plain one; who they spring for, and disarming. The world context makes it and answers the maps' `trapSprung` from it
  * (docs/ARCHITECTURE.md, "Dependencies").
  */
-module dmangos.world.traps;
+module dmangos.world.objects.traps;
 
 import dmangos.script.api : EntityRef;
 import dmangos.world.instances.battleground : Battlegrounds;
 import dmangos.world.character : Character;
-import dmangos.world.gameobject : GameObject;
+import dmangos.world.objects.gameobject : GameObject;
 import dmangos.world.map : Inhabitant, Map;
-import dmangos.world.objectscripts : ObjectScripts;
+import dmangos.world.objects.objectscripts : ObjectScripts;
 import dmangos.world.unit : UnitRef;
 import dmangos.world.worldenvironment : WorldEnvironment;
 
@@ -37,7 +37,7 @@ final class Traps
      */
     void sprung(Map map, Inhabitant who, GameObject trap)
     {
-        import dmangos.world.gameobject : GoLootState;
+        import dmangos.world.objects.gameobject : GoLootState;
 
         if (env.unixTime < trap.trapReadyAt || trap.lootState != GoLootState.ready)
             return;

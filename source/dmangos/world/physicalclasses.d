@@ -29,7 +29,7 @@ mixin template PhysicalClassRules()
     import dmangos.world.defines : PlayerClass, Power;
     import dmangos.world.spells : SpellInfo;
     import dmangos.world.unit : UnitRef;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
 
     /**
      * A warrior's, rogue's or hunter's dummy effect: Last Stand ("temporarily grants you 30% of your maximum hit

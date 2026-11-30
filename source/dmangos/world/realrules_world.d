@@ -12,7 +12,7 @@ import core.time : minutes;
 import dmangos.world.creature : Creature;
 import dmangos.world.opcodes : Opcode;
 import dmangos.world.realspelltests : haveRealData, RealWorld;
-import dmangos.world.updatefields;
+import dmangos.world.objects.updatefields;
 
 enum ubyte classWarriorId = 1;
 
@@ -106,7 +106,7 @@ unittest
         const trigger = w.context.data.mapEntranceTrigger(mapId, w.context.client);
         assert(trigger !is null);
         c.read();
-        const went = me.teleportTo(mapId, imported!"dmangos.world.movement".Position(trigger.x, trigger.y, trigger.z,
+        const went = me.teleportTo(mapId, imported!"dmangos.world.objects.movement".Position(trigger.x, trigger.y, trigger.z,
             trigger.orientation));
         bool aborted;
         foreach (p; c.read())

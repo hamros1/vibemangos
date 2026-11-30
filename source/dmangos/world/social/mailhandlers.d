@@ -86,12 +86,12 @@ final class Mailbox
     import dmangos.world.data.clientdata : Team;
     import dmangos.world.data.database : MailRecord;
     import dmangos.world.defines : nullBag, nullSlot;
-    import dmangos.world.gameobject : GameObject;
+    import dmangos.world.objects.gameobject : GameObject;
     import dmangos.world.inventory : InventoryResult, Item, ItemPosCount;
     import dmangos.world.social.mailhandlers;
     import dmangos.world.names : normalizePlayerName;
     import dmangos.world.opcodes;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
 
 package(dmangos.world):
     /// Whether `guid` is a mailbox (game object type 19) within reach.
@@ -405,9 +405,9 @@ unittest
     import std.algorithm.searching : canFind;
     import dmangos.bytes : ByteReader, ByteWriter;
     import dmangos.world.defines : nullBag, nullSlot;
-    import dmangos.world.gameobject : GameObject;
+    import dmangos.world.objects.gameobject : GameObject;
     import dmangos.world.inventory : InventoryResult, ItemPosCount;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.opcodes;
     import dmangos.world.player : Player;
@@ -532,8 +532,8 @@ unittest
 unittest
 {
     import dmangos.bytes : ByteWriter;
-    import dmangos.world.gameobject : GameObject;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.gameobject : GameObject;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.opcodes;
     import dmangos.world.player : Player;

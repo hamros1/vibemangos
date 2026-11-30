@@ -17,11 +17,11 @@ import std.uni : sicmp;
 import dmangos.bytes : ByteWriter;
 import dmangos.world.gm.commands;
 import dmangos.world.creature : Creature;
-import dmangos.world.movement : Position;
+import dmangos.world.objects.movement : Position;
 import dmangos.world.objects : UpdateValues;
 import dmangos.world.opcodes;
 import dmangos.world.packets;
-import dmangos.world.updatefields;
+import dmangos.world.objects.updatefields;
 import dmangos.world.data.worlddata : GameTele;
 
 /// The selected unit, or oneself without a selection.
@@ -748,7 +748,7 @@ unittest
     import dmangos.auth.accounts : AccountLevel;
     import dmangos.world.social.chatstyle : ChatColor;
     import dmangos.world.creature : Creature;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.opcodes;
     import dmangos.world.packets : ClientGuid;

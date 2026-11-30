@@ -48,7 +48,7 @@ import dmangos.world.objects : HighGuid, makeGuid, UpdateValues;
 public import dmangos.world.defines; // the inventory positions are part of this module's interface
 import dmangos.world.spells;
 import dmangos.world.stats : healthBonusFromStamina, manaBonusFromIntellect;
-import dmangos.world.updatefields : maxPlayerSkills, TypeId;
+import dmangos.world.objects.updatefields : maxPlayerSkills, TypeId;
 import dmangos.world.data.worlddata;
 
 // ---------------------------------------------------------------------------

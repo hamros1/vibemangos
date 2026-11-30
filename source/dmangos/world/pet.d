@@ -18,7 +18,7 @@ import std.random : uniform;
 import dmangos.world.creature : CreatureClassStats, CreatureTemplate;
 import dmangos.world.creatureai : ReactState;
 import dmangos.world.data.database : PetRecord, PetSpellRecord;
-import dmangos.world.movement : Position;
+import dmangos.world.objects.movement : Position;
 
 /// What kind of pet a creature is.
 enum PetType : ubyte
@@ -507,7 +507,7 @@ PetStats withAuras(A)(const PetStats base, const ref A auras)
  */
 void showPetStats(C)(C creature, bool full = false)
 {
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
 
     auto state = creature.petData;
     if (state is null || state.base.health == 0) // (a charmed creature keeps its own)
@@ -711,7 +711,7 @@ unittest
     import dmangos.world.objects : UpdateValues;
     import dmangos.world.spellids : AuraType, SpellEffect;
     import dmangos.world.spells : SpellInfo;
-    import dmangos.world.updatefields : TypeId;
+    import dmangos.world.objects.updatefields : TypeId;
 
     PetStats base;
     base.health = 1000;

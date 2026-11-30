@@ -5,9 +5,9 @@ import std.algorithm.comparison : max;
 import std.algorithm.searching : canFind;
 import dmangos.world.data.clientdata : ClientData;
 import dmangos.world.map : Map;
-import dmangos.world.gameobject : GameObjectAction;
+import dmangos.world.objects.gameobject : GameObjectAction;
 import dmangos.world.map : Map, MapObject;
-import dmangos.world.movement : Position;
+import dmangos.world.objects.movement : Position;
 import dmangos.world.spellcast : radius, range, SpellTargets, TargetFlags;
 import dmangos.world.spelldamage : namedCreatureShape;
 import dmangos.world.spellids : ImplicitTarget, SpellEffect;
@@ -72,7 +72,7 @@ package MapObject nearestNamedGameObject(Map map, Position center, float reach, 
 {
     import std.math : isFinite;
     import dmangos.world.cluster.replication : Replica;
-    import dmangos.world.updatefields : OBJECT_FIELD_ENTRY, TypeId;
+    import dmangos.world.objects.updatefields : OBJECT_FIELD_ENTRY, TypeId;
 
     MapObject nearest;
     if (!entries.length || !isFinite(reach) || reach <= 0)
@@ -100,7 +100,7 @@ package ulong[] namedGameObjectsInArea(Map map, Position center, float reach, si
     import std.algorithm.sorting : sort;
     import std.math : isFinite;
     import dmangos.world.cluster.replication : Replica;
-    import dmangos.world.updatefields : OBJECT_FIELD_ENTRY, TypeId;
+    import dmangos.world.objects.updatefields : OBJECT_FIELD_ENTRY, TypeId;
 
     ulong[] targets;
     if (!entries.length || !isFinite(reach) || reach <= 0)
@@ -194,7 +194,7 @@ package bool inSpellCone(Position origin, Position target, int degrees)
 /// The template used to select and validate a named creature.
 package uint namedCreatureEntry(UnitRef candidate)
 {
-    import dmangos.world.updatefields : OBJECT_FIELD_ENTRY;
+    import dmangos.world.objects.updatefields : OBJECT_FIELD_ENTRY;
 
     return candidate.replica is null ? candidate.creature.spawn.entry : candidate.replica.fields.get!OBJECT_FIELD_ENTRY;
 }
@@ -249,7 +249,7 @@ private void visitNamedCreatures(Map world, Position center, float reach, const(
 {
     import std.math : isFinite;
     import dmangos.world.cluster.replication : Replica;
-    import dmangos.world.updatefields : OBJECT_FIELD_ENTRY, TypeId;
+    import dmangos.world.objects.updatefields : OBJECT_FIELD_ENTRY, TypeId;
 
     if (!entries.length || !isFinite(reach) || reach <= 0)
         return;
@@ -305,7 +305,7 @@ package ulong[] unitsInArea(Map map, Position center, float r, bool cone, int co
 package ulong[] chainFrom(Map map, ulong first, uint count, bool mostHurt, scope bool delegate(UnitRef) takes)
 {
     import dmangos.world.spelldamage : spellJumpRadius;
-    import dmangos.world.updatefields : UNIT_FIELD_HEALTH, UNIT_FIELD_MAXHEALTH;
+    import dmangos.world.objects.updatefields : UNIT_FIELD_HEALTH, UNIT_FIELD_MAXHEALTH;
 
     auto start = map.unit(first);
     if (!start)
@@ -387,7 +387,7 @@ unittest
     import dmangos.serialization : serialize;
     import dmangos.world.data.clientdata : spellRadiusFormat;
     import dmangos.world.creature : CreatureSpawn;
-    import dmangos.world.gameobject : GameObject, GameObjectSpawn, GameObjectTemplate, GameObjectType,
+    import dmangos.world.objects.gameobject : GameObject, GameObjectSpawn, GameObjectTemplate, GameObjectType,
         goFlagLocked, goStateActiveAlternative, goStateReady;
     import dmangos.world.eventai : castTriggered;
     import dmangos.world.grid : cellKeyAt;
@@ -396,7 +396,7 @@ unittest
     import dmangos.world.cluster.replication : encodePlayerState, encodeState;
     import dmangos.world.spellhandlers : testSpell;
     import dmangos.world.testclient;
-    import dmangos.world.updatefields : GAMEOBJECT_FLAGS, PLAYER_QUEST_LOG_1_1, UNIT_FIELD_HEALTH;
+    import dmangos.world.objects.updatefields : GAMEOBJECT_FLAGS, PLAYER_QUEST_LOG_1_1, UNIT_FIELD_HEALTH;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -619,7 +619,7 @@ unittest
     import dmangos.world.spellhandlers : testSpell;
     import dmangos.world.spellids : AuraType, SpellEffect;
     import dmangos.world.testclient;
-    import dmangos.world.updatefields : UNIT_FIELD_HEALTH, UNIT_FIELD_MAXHEALTH;
+    import dmangos.world.objects.updatefields : UNIT_FIELD_HEALTH, UNIT_FIELD_MAXHEALTH;
 
     static final class Wire : Replicator
     {
@@ -917,7 +917,7 @@ unittest
     import dmangos.world.spellhandlers : testSpell;
     import dmangos.world.spellids : AuraType;
     import dmangos.world.testclient;
-    import dmangos.world.updatefields : OBJECT_FIELD_SCALE_X, PLAYER_QUEST_LOG_1_1, UNIT_CHANNEL_SPELL,
+    import dmangos.world.objects.updatefields : OBJECT_FIELD_SCALE_X, PLAYER_QUEST_LOG_1_1, UNIT_CHANNEL_SPELL,
         UNIT_FIELD_CHANNEL_OBJECT, UNIT_FIELD_HEALTH, UNIT_FIELD_MAXHEALTH;
 
     auto db = newDatabase();
@@ -1124,7 +1124,7 @@ unittest
     import dmangos.world.spellids : AuraType, SpellEffect;
     import dmangos.world.spells : SpellChainNode;
     import dmangos.world.testclient;
-    import dmangos.world.updatefields : UNIT_FIELD_HEALTH;
+    import dmangos.world.objects.updatefields : UNIT_FIELD_HEALTH;
 
     auto db = newDatabase();
     auto source = newCreationContext(db), owner = newCreationContext(db);

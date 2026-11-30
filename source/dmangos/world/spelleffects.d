@@ -11,7 +11,7 @@ module dmangos.world.spelleffects;
 
 import dmangos.world.caster : Caster;
 import dmangos.world.combat : MeleeDamage;
-import dmangos.world.movement : Position;
+import dmangos.world.objects.movement : Position;
 import dmangos.world.spellcast : SpellTargets;
 import dmangos.world.spellids;
 import dmangos.world.spells : SpellInfo;
@@ -156,8 +156,8 @@ private void notDone(ref Caster caster, const(SpellInfo)* spell, size_t i)
 void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong target, ref SpellCast c, uint bounce = 0)
 {
     import dmangos.world.creature : Creature;
-    import dmangos.world.movement : Position;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.movement : Position;
+    import dmangos.world.objects.updatefields;
 
     const effect = spell.effect[i];
     if (!doneBy(caster.kind, *spell, i) && effect != SpellEffect.none)
@@ -269,7 +269,7 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
                 summonWildObject(caster, spell, i, c.targets);
         }
         else if (p.rituals.isRitualPortal(cast(uint) spell.miscValue[i] in context.worldData.gameObjectTemplates))
-            p.rituals.openRitualPortal(spell, i); // `dmangos.world.rituals`
+            p.rituals.openRitualPortal(spell, i); // `dmangos.world.objects.rituals`
         else if (p.isFishingBobber(cast(uint) spell.miscValue[i] in context.worldData.gameObjectTemplates))
             p.castBobber(spell, i);
         else
@@ -463,7 +463,7 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
         import dmangos.world.defines : UnitFlags;
         import dmangos.world.spellcast : radius;
         import dmangos.world.terrain : invalidHeight;
-        import dmangos.world.updatefields : UNIT_FIELD_FLAGS;
+        import dmangos.world.objects.updatefields : UNIT_FIELD_FLAGS;
 
         const facesCaster = effect == SpellEffect.teleportUnitsFaceCaster;
         if (!facesCaster && p !is null)
@@ -733,7 +733,7 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
         if (c.once(i))
             p.summonPossessedEffect(spell, i);
         break;
-    case SpellEffect.summonPlayer: // SPELL_EFFECT_SUMMON_PLAYER: the target asked to come (`dmangos.world.rituals`)
+    case SpellEffect.summonPlayer: // SPELL_EFFECT_SUMMON_PLAYER: the target asked to come (`dmangos.world.objects.rituals`)
         if (c.once(i))
             p.rituals.summonPlayerEffect(c.targets.unit ? c.targets.unit : target);
         break;
@@ -753,7 +753,7 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
     case SpellEffect.pullTowards:
     {
         import std.algorithm.comparison : max;
-        import dmangos.world.updatefields : UNIT_FIELD_BOUNDINGRADIUS;
+        import dmangos.world.objects.updatefields : UNIT_FIELD_BOUNDINGRADIUS;
 
         auto other = map.unit(target);
         if (target != caster.guid && other.kind == UnitKind.player)

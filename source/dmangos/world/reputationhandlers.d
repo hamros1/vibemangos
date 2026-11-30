@@ -40,7 +40,7 @@ final class Reputations
     import dmangos.world.quests : Quest, questReputations, QuestState;
     import dmangos.world.relations : ReputationRank;
     import dmangos.world.reputation;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
 
     /// `ReputationSource`
     enum ReputationSource { kill, quest, spell }
@@ -349,7 +349,7 @@ unittest
     import dmangos.dbc : buildDbc;
     import dmangos.world.data.clientdata : factionFormat;
     import dmangos.world.creature : Creature;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.opcodes;
     import dmangos.world.player : Player;
@@ -358,7 +358,7 @@ unittest
     import dmangos.world.reputation : FactionFlag;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
     import dmangos.world.data.worlddata : OnKillReputation;
 
     auto db = newDatabase();
@@ -431,7 +431,7 @@ unittest
     import dmangos.bytes : ByteWriter;
     import dmangos.dbc : buildDbc;
     import dmangos.world.data.clientdata : factionFormat, spellRangeFormat;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.opcodes;
     import dmangos.world.player : Player;
     import dmangos.world.spellcast : SpellTargets, TargetFlags;

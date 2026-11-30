@@ -19,11 +19,11 @@ import std.math : atan2, cos, sin, sqrt;
 
 import dmangos.world.combat;
 import dmangos.world.creature : Creature, VirtualItem;
-import dmangos.world.gameobject : GameObject;
+import dmangos.world.objects.gameobject : GameObject;
 import dmangos.world.defines : UnitFlags;
 import dmangos.world.motion : habitatDestination, IdleMovement, launch, launchHabitatPath, launchShoreLeg,
     MotionWorld, MovementGenerator, readMovement, saveMovement, selectMovement, stopMoving, WaypointStore;
-import dmangos.world.movement : MovementFlags, Position;
+import dmangos.world.objects.movement : MovementFlags, Position;
 import dmangos.world.opcodes : Opcode;
 import dmangos.world.relations;
 import dmangos.world.auras : Aura, AuraType;
@@ -35,7 +35,7 @@ import dmangos.world.data.worlddata : SpellListEntry;
 import dmangos.world.eventai : Scripted;
 import dmangos.script.registry : ScriptHandle, ScriptRuntime;
 import dmangos.script.api : ActionResult, MenuOption, QuestProgress, Waypoint, CreatureHost, Damaged, Died, EnteredCombat, EntityRef, Evaded, KilledUnit, Reset, UnitInSight;
-import dmangos.world.updatefields;
+import dmangos.world.objects.updatefields;
 import dmangos.vmap.math : Vector3;
 import dmangos.world.unit : combatRelations, UnitKind, UnitRef;
 
@@ -1785,7 +1785,7 @@ unittest
     import std.algorithm.searching : canFind;
     import dmangos.dbc : buildDbc;
     import dmangos.world.data.clientdata : factionTemplateFormat;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.packets : ClientGuid;
     import dmangos.world.teleport : moveTo;
@@ -1865,7 +1865,7 @@ unittest
     import core.time : MonoTime, msecs;
     import dmangos.dbc : buildDbc;
     import dmangos.world.data.clientdata : factionTemplateFormat;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.packets : ClientGuid;
     import dmangos.world.testclient;
@@ -1920,7 +1920,7 @@ unittest
 {
     import core.time : MonoTime, msecs;
     import dmangos.vmap.math : Vector3;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.packets : ClientGuid;
     import dmangos.world.testclient;
@@ -1990,11 +1990,11 @@ unittest
 {
     import core.time : MonoTime;
     import std.format : format;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);

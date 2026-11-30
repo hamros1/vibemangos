@@ -15,7 +15,7 @@ mixin template CreatureEvents()
 {
     import dmangos.world.eventai : EventTarget, Scripted;
     import dmangos.world.relations : isEnemy;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
 
     private
     {
@@ -465,13 +465,13 @@ version (unittest)
 {
     import core.time : MonoTime, msecs;
     import dmangos.world.creature : Creature;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.opcodes : Opcode;
     import dmangos.world.packets : ClientGuid;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
 
     /// Walks a test player from where it is to `to`, two yards each half second (`tick` passes the time).
     void walkTo(ref TestClient client, Position to, scope void delegate(int ms) tick)

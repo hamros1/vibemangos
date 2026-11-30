@@ -51,14 +51,14 @@ final class Taxi
     import dmangos.vmap.math : Vector3;
     import dmangos.world.creature : chooseDisplay, Npc;
     import dmangos.world.defines : UnitFlags;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.npchandlers : NpcFlag;
     import dmangos.world.opcodes;
     import dmangos.world.packets : ClientGuid;
     import dmangos.protocol.movement : monsterMove;
-    import dmangos.world.spline : MoveSpline, SplineFlags;
+    import dmangos.world.objects.spline : MoveSpline, SplineFlags;
     import dmangos.world.taxi;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
 
     package MoveSpline taxiSpline; // the flight under way
     TaxiFlight taxiFlight;       // what it flies: its points come after the spline's first (where it began)
@@ -430,7 +430,7 @@ unittest
     import dmangos.world.data.clientdata : taxiNodesFormat, taxiPathFormat, taxiPathNodeFormat;
     import dmangos.world.creature : Creature;
     import dmangos.world.defines : UnitFlags;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.npchandlers : NpcFlag;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.opcodes;
@@ -439,7 +439,7 @@ unittest
     import dmangos.world.taxi : knowsNode, learnNode;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -531,7 +531,7 @@ unittest
     import dmangos.world.data.clientdata : taxiNodesFormat, taxiPathFormat, taxiPathNodeFormat;
     import dmangos.world.creature : Creature;
     import dmangos.world.defines : UnitFlags;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.npchandlers : NpcFlag;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.opcodes;
@@ -539,7 +539,7 @@ unittest
     import dmangos.world.taxi : learnNode;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);

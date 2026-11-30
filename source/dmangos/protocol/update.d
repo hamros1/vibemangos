@@ -2,7 +2,7 @@
  * The 1.12 client's object updates (docs/PROTOCOL.md): the update packet's blocks (creating an object, with its
  * movement part, changing its fields, sending it out of range), compressed when large; an object destroyed. The
  * slots a viewer is told are `UpdateValues`' (`dmangos.world.objects`), on the field table of the build
- * (`dmangos.world.updatefields`).
+ * (`dmangos.world.objects.updatefields`).
  */
 module dmangos.protocol.update;
 
@@ -13,11 +13,11 @@ import dmangos.bytes;
 import dmangos.protocol.packet : Packet, ServerPacket;
 import dmangos.serialization;
 import dmangos.world.opcodes;
-import dmangos.world.movement : baseMoveSpeed, MovementFlags, MovementInfo, MoveType, Position;
+import dmangos.world.objects.movement : baseMoveSpeed, MovementFlags, MovementInfo, MoveType, Position;
 import dmangos.world.objects : highGuidOf, HighGuid, UpdateValues, ValueAdjuster;
-import dmangos.world.updatefields : Visibility;
+import dmangos.world.objects.updatefields : Visibility;
 import dmangos.vmap.math : putVector;
-import dmangos.world.spline : MoveSpline, SplineFlags;
+import dmangos.world.objects.spline : MoveSpline, SplineFlags;
 import std.zlib : compress;
 
 /// `SMSG_UPDATE_OBJECT`; the body is built by `dmangos.world.objects.UpdateData`.

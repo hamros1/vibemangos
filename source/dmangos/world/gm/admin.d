@@ -57,14 +57,14 @@ import dmangos.world.data.database : LookupResult, LookupTable;
 import dmangos.world.gm.admin : msecsSince, numberAtStart;
 import dmangos.world.gm.targets : GmRemoteOp;
 import dmangos.world.map : packetBody;
-import dmangos.world.movement : Position;
+import dmangos.world.objects.movement : Position;
 import dmangos.world.names : normalizedName;
 import dmangos.world.opcodes : Opcode;
 import dmangos.world.packets : ServerSummonRequest;
 import dmangos.world.player : DeathState;
 import dmangos.world.playercreate : NewCharacter;
 import dmangos.world.spells : SpellEffect;
-import dmangos.world.updatefields;
+import dmangos.world.objects.updatefields;
 
 /// `.pet addspell <spell>`: the selected player's pet learns a spell.
 bool handleAddPetSpellCommand(Character gm, uint spell)
@@ -721,7 +721,7 @@ void summonRequest(Character gm, ulong summoner, uint zone, uint mapId, Position
     gm.send(ServerSummonRequest(summoner, zone, offerSeconds * 1000));
 }
 
-/// The player answered a summon offer (`CMSG_SUMMON_RESPONSE`, `dmangos.world.rituals`): whether it was this one.
+/// The player answered a summon offer (`CMSG_SUMMON_RESPONSE`, `dmangos.world.objects.rituals`): whether it was this one.
 bool acceptGmSummonOffer(Character gm)
 {
     if (gm.gmState.summonOffer.isNull || gm.env.now() > gm.gmState.summonOffer.get.expires)
@@ -1510,7 +1510,7 @@ unittest
     import dmangos.dbc : buildDbc;
     import dmangos.world.data.clientdata : factionFormat;
     import dmangos.world.gm.commands : ChatColor;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.opcodes;
     import dmangos.world.packets : ClientGuid;
     import dmangos.world.player : Player;
@@ -1549,7 +1549,7 @@ unittest
     import dmangos.auth.accounts : AccountLevel;
     import dmangos.world.auras : AuraType, makeAura;
     import dmangos.world.gm.commands : ChatColor;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.opcodes;
     import dmangos.world.packets : ClientGuid;
     import dmangos.world.player : Player;
@@ -1593,7 +1593,7 @@ unittest
     // `.character getskillinfo`: the bonus is what the auras add, both halves of the skill's third field.
     {
         import std.format : format;
-        import dmangos.world.updatefields : PLAYER_SKILL_INFO_1_1;
+        import dmangos.world.objects.updatefields : PLAYER_SKILL_INFO_1_1;
 
         victim.values.setSlot(PLAYER_SKILL_INFO_1_1 + 3 * cast(uint) victim.skillSlot(162) + 2, 3u | 2u << 16);
         const skill = victim.skillValue(162);
@@ -1630,7 +1630,7 @@ unittest
     {
         import dmangos.world.creature : Creature;
         import dmangos.world.objects : HighGuid, makeGuid;
-        import dmangos.world.updatefields : OBJECT_FIELD_SCALE_X;
+        import dmangos.world.objects.updatefields : OBJECT_FIELD_SCALE_X;
 
         auto keeper = cast(Creature) context.map(0).findObject(makeGuid(HighGuid.unit, creatureInnkeeper, innkeeperSpawn));
         gm.write(Opcode.CMSG_SET_SELECTION, ClientGuid(keeper.guid));

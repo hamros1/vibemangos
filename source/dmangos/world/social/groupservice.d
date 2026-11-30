@@ -699,7 +699,7 @@ unittest
     import std.algorithm.searching : canFind;
     import dmangos.cluster.protocol : PresenceEntry;
     import dmangos.world.config : WorldConfig;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.testclient : newCreationContext, newDatabase;
 
     foreach (created; [false, true])
@@ -770,7 +770,7 @@ unittest
 {
     import std.algorithm.searching : canFind;
     import dmangos.cluster.protocol : GroupState, PresenceEntry;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.testclient;
 
     // The coordinator, node 1, with Anduin; Jaina is on node 2.

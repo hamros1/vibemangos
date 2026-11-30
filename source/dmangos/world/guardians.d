@@ -22,7 +22,7 @@ module dmangos.world.guardians;
 
 import dmangos.world.creature : Creature, TempSpawnType;
 import dmangos.world.map : Map;
-import dmangos.world.movement : Position;
+import dmangos.world.objects.movement : Position;
 /// `UNIT_BYTE2_FLAG_SUPPORTABLE | UNIT_BYTE2_FLAG_UNK5`: a guardian's misc flags (healable, its debuffs as a pet's).
 enum ubyte guardianMiscFlags = 0x08 | 0x20;
 
@@ -101,10 +101,10 @@ final class Guardians
     import dmangos.world.guardians : guardianFollowAngle, guardianFollowDistance, guardianLevel, guardianMiscFlags,
         resummonsGuardians;
     import dmangos.world.motion : FollowMovement;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.spellcast : duration, radius, SpellTargets, TargetFlags;
     import dmangos.world.spells : SpellInfo;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
 
     package ulong[] guardians_; /// the guardians out (`m_guardianPets`)
 
@@ -293,7 +293,7 @@ final class Guardians
 unittest
 {
     import dmangos.world.creature : Creature;
-    import dmangos.world.gameobject : GameObject, GameObjectTemplate, GameObjectType;
+    import dmangos.world.objects.gameobject : GameObject, GameObjectTemplate, GameObjectType;
     import dmangos.world.defines : UnitFlags;
     import dmangos.world.motion : FollowMovement;
     import dmangos.world.objects : HighGuid, makeGuid;
@@ -301,7 +301,7 @@ unittest
     import dmangos.world.spellhandlers : testSpell;
     import dmangos.world.spellids : SpellEffect;
     import dmangos.world.testclient;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);

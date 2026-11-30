@@ -12,14 +12,14 @@ import core.time : msecs;
 import dmangos.auth.accounts : AccountLevel;
 import dmangos.bytes : ByteReader;
 import dmangos.world.creature : Creature, CreatureSpawn;
-import dmangos.world.movement : Position;
+import dmangos.world.objects.movement : Position;
 import dmangos.world.opcodes : Opcode;
 import dmangos.world.spellcast : SpellCastResult, SpellTargets, TargetFlags;
 import dmangos.world.spellids;
 import dmangos.world.spells : SpellInfo;
 import dmangos.world.testclient;
 import dmangos.world.testdata;
-import dmangos.world.updatefields;
+import dmangos.world.objects.updatefields;
 
 private enum Position here = Position(-8949.95f, -132.49f, 83.53f);
 

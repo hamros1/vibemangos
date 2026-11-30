@@ -11,7 +11,7 @@ module dmangos.world.spelldamage;
 import dmangos.cluster.protocol : AreaDamage, PartyHeal;
 import dmangos.world.caster : Caster;
 import dmangos.world.combat : Fighter, Immunities;
-import dmangos.world.movement : Position;
+import dmangos.world.objects.movement : Position;
 import dmangos.world.spellids;
 import dmangos.world.spells : SpellInfo;
 import dmangos.world.unit : UnitKind, UnitRef;
@@ -661,7 +661,7 @@ uint rollHealing(ref Caster caster, const(SpellInfo)* spell, int value, out bool
 uint applyHealAmount(const(SpellInfo)* spell, UnitRef target, uint amount, out uint restored)
 {
     import std.algorithm.comparison : min;
-    import dmangos.world.updatefields : UNIT_FIELD_HEALTH, UNIT_FIELD_MAXHEALTH;
+    import dmangos.world.objects.updatefields : UNIT_FIELD_HEALTH, UNIT_FIELD_MAXHEALTH;
 
     const taken = target.auraSet.healingTaken(amount, spell.casting.school);
     auto fields = target.fields;
@@ -685,7 +685,7 @@ uint spellHeal(ref Caster caster, const(SpellInfo)* spell, UnitRef target, int v
     import dmangos.world.opcodes : Opcode;
     import dmangos.protocol.spell : healLog;
     import dmangos.world.spellmods : SpellModOp;
-    import dmangos.world.updatefields : UNIT_FIELD_HEALTH, UNIT_FIELD_MAXHEALTH;
+    import dmangos.world.objects.updatefields : UNIT_FIELD_HEALTH, UNIT_FIELD_MAXHEALTH;
 
     if (value <= 0 || !target || !caster)
         return 0;
@@ -759,7 +759,7 @@ private void flushUnit(ref Caster caster, UnitRef unit)
 bool unitPower(UnitRef who, imported!"dmangos.world.defines".Power power, out uint now)
 {
     import dmangos.world.defines : Power;
-    import dmangos.world.updatefields : UNIT_FIELD_BYTES_0, UNIT_FIELD_POWER1;
+    import dmangos.world.objects.updatefields : UNIT_FIELD_BYTES_0, UNIT_FIELD_POWER1;
 
     auto fields = who.fields;
     if (fields is null)
@@ -771,7 +771,7 @@ bool unitPower(UnitRef who, imported!"dmangos.world.defines".Power power, out ui
 /// Gives (`amount` > 0) or takes a unit's `power`, within none and its maximum.
 void changeUnitPower(ref Caster caster, UnitRef who, imported!"dmangos.world.defines".Power power, int amount)
 {
-    import dmangos.world.updatefields : UNIT_FIELD_MAXPOWER1, UNIT_FIELD_POWER1;
+    import dmangos.world.objects.updatefields : UNIT_FIELD_MAXPOWER1, UNIT_FIELD_POWER1;
 
     final switch (who.kind)
     {
@@ -915,7 +915,7 @@ void healMaxHealth(ref Caster caster, const(SpellInfo)* spell, UnitRef target)
     import dmangos.world.opcodes : Opcode;
     import dmangos.world.procs : ProcEx, ProcHit, spellProcFlags;
     import dmangos.protocol.spell : healLog;
-    import dmangos.world.updatefields : UNIT_FIELD_HEALTH, UNIT_FIELD_MAXHEALTH;
+    import dmangos.world.objects.updatefields : UNIT_FIELD_HEALTH, UNIT_FIELD_MAXHEALTH;
 
     auto v = target.fields;
     if (v is null || v.get!UNIT_FIELD_HEALTH == 0)

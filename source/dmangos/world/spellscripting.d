@@ -7,7 +7,7 @@ module dmangos.world.spellscripting;
 
 import dmangos.script.api : ActionResult, CreatureHost, EntityRef;
 import dmangos.world.map : Map;
-import dmangos.world.updatefields;
+import dmangos.world.objects.updatefields;
 
 /// The creature `who` here as a script's host, acting on `world`; null if it is not here.
 CreatureHost creatureHost(Map world, EntityRef who)
@@ -157,7 +157,7 @@ mixin template SpellScriptActions()
 {
     uint hostMaxHealth(EntityRef who)
     {
-        import dmangos.world.updatefields : UNIT_FIELD_MAXHEALTH;
+        import dmangos.world.objects.updatefields : UNIT_FIELD_MAXHEALTH;
 
         auto world = scriptWorld();
         if (world is null) return 0;

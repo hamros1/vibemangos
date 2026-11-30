@@ -58,10 +58,10 @@ final class Dueling
     import dmangos.bytes : ByteReader;
     import dmangos.log : info;
     import dmangos.world.duelhandlers;
-    import dmangos.world.gameobject : GameObject, GameObjectSpawn;
+    import dmangos.world.objects.gameobject : GameObject, GameObjectSpawn;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.opcodes;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
 
 package:
     DuelState duel; // this player's side of its duel, while one is asked or on
@@ -275,7 +275,7 @@ unittest
 /// A player's duel with themselves is no duel: no request, no flag, no side.
 unittest
 {
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.opcodes;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
@@ -301,7 +301,7 @@ private void testDuel(bool crossNode)
     import dmangos.dbc : buildDbc;
     import dmangos.world.data.clientdata : spellCastTimesFormat, spellRangeFormat;
     import dmangos.world.grid : cellKeyAt;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.playercreate : NewSpell;
     import dmangos.world.cluster.replication : encodePlayerState;
     import dmangos.world.opcodes;
@@ -311,7 +311,7 @@ private void testDuel(bool crossNode)
     import dmangos.world.spellhandlers : testSpell;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);

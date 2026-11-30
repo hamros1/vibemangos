@@ -23,7 +23,7 @@ import dmangos.world.instances.bgqueue;
 import dmangos.world.characterdb : NameInfo;
 import dmangos.world.data.database : BattlegroundReward, PvpStatsBattleground, PvpStatsPlayer;
 import dmangos.world.context : WorldContext;
-import dmangos.world.gameobject : GameObject;
+import dmangos.world.objects.gameobject : GameObject;
 import dmangos.world.map : Map, MapObject;
 import dmangos.world.online : OnlinePlayer;
 import dmangos.world.opcodes : ChatType, Language, Opcode;
@@ -1140,7 +1140,7 @@ final class Battleground
     ulong summonAt(uint entry, float x, float y, float z, float o)
     {
         import dmangos.world.creature : TempSpawnType;
-        import dmangos.world.movement : Position;
+        import dmangos.world.objects.movement : Position;
 
         auto map = maps.existingMap(mapId, instance);
         if (map is null)
@@ -1183,7 +1183,7 @@ final class Battleground
      */
     ulong placeObjectAt(ulong guid, uint entry)
     {
-        import dmangos.world.gameobject : GameObjectSpawn;
+        import dmangos.world.objects.gameobject : GameObjectSpawn;
 
         auto who = memberSession(guid);
         auto map = maps.existingMap(mapId, instance);
@@ -1347,7 +1347,7 @@ final class Battleground
     /// The doors (`eventDoors`) open for good.
     void openDoors()
     {
-        import dmangos.world.gameobject : GameObject;
+        import dmangos.world.objects.gameobject : GameObject;
 
         auto map = maps.existingMap(mapId, instance);
         if (map is null)
@@ -1524,7 +1524,7 @@ private:
     MapObject[] objectsOf(ubyte event1, ubyte event2)
     {
         import dmangos.world.creature : Creature;
-        import dmangos.world.gameobject : GameObject;
+        import dmangos.world.objects.gameobject : GameObject;
 
         auto map = maps.existingMap(mapId, instance);
         if (map is null)
@@ -1670,7 +1670,7 @@ unittest
 {
     import dmangos.world.packets : ClientTeleportAck;
     import dmangos.world.realspelltests : haveRealData, RealWorld;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.grid : cellKeyAt;
     import dmangos.world.data.worlddata : PoolChooser, PoolMember;
@@ -2208,9 +2208,9 @@ mixin template BattlegroundHandlers()
     import dmangos.world.instances.battleground;
     import dmangos.world.instances.bgqueue;
     import dmangos.world.data.database : BattlegroundData, BattlegroundReward;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.opcodes;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
 
     /// `BGData`: the copy the player is in, and where it came from.
     package(dmangos.world) BattlegroundData battleground_;
@@ -3030,7 +3030,7 @@ private:
 /// Queued and invited, into a new copy of Warsong Gulch; its countdown; leaving: back where it was, out of the queue.
 unittest
 {
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.testclient;
     import dmangos.world.testdata : mapEasternKingdoms, mapWarsongGulch;
 
@@ -3103,7 +3103,7 @@ unittest
 unittest
 {
     import dmangos.auth.accounts : AccountLevel;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.packets : ClientPlayerLogin;
     import dmangos.world.testclient;
     import dmangos.world.testdata : mapEasternKingdoms, mapWarsongGulch;
@@ -3180,9 +3180,9 @@ version (unittest)
 /// The shared framework: event spawns and doors, world states, kills on the scoreboard, team chat, bonus honor, the end.
 unittest
 {
-    import dmangos.world.gameobject : GameObject, GameObjectSpawn, GameObjectTemplate, goStateActive, goStateReady;
+    import dmangos.world.objects.gameobject : GameObject, GameObjectSpawn, GameObjectTemplate, goStateActive, goStateReady;
     import dmangos.world.grid : cellKeyAt;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.testclient;
     import dmangos.world.testdata : mapWarsongGulch, raceOrc;
 
@@ -3258,7 +3258,7 @@ unittest
         import dmangos.world.corpse : Corpse, CorpseType, corpseDynLootable;
         import dmangos.world.defines : UnitFlags;
         import dmangos.world.player : DeathState;
-        import dmangos.world.updatefields : CORPSE_FIELD_DYNAMIC_FLAGS, UNIT_FIELD_FLAGS, UNIT_FIELD_HEALTH;
+        import dmangos.world.objects.updatefields : CORPSE_FIELD_DYNAMIC_FLAGS, UNIT_FIELD_FLAGS, UNIT_FIELD_HEALTH;
 
         auto dead = context.onlinePlayer(8), looter = context.onlinePlayer(7);
         dead.player.values.set!UNIT_FIELD_HEALTH(0u);
@@ -3317,7 +3317,7 @@ unittest
 /// A team short of players for five minutes: warned each minute, then it ends.
 unittest
 {
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.testclient;
 
     auto db = newDatabase();
@@ -3345,7 +3345,7 @@ unittest
     import dmangos.world.combat : MeleeDamage, MeleeHitOutcome;
     import dmangos.world.creature : CreatureSpawn;
     import dmangos.world.grid : cellKeyAt;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.player : DeathState;
     import dmangos.world.testclient;
@@ -3494,7 +3494,7 @@ unittest
 /// A team's raid: the players of a team who came alone are in one raid in the copy, and leave it as they leave.
 unittest
 {
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.testclient;
     import dmangos.world.testdata : raceOrc;
 
@@ -3518,7 +3518,7 @@ unittest
 /// A mark the data cannot make still pays the entitlement's honor and ends its retries.
 unittest
 {
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.testclient;
 
     auto db = newDatabase();
@@ -3539,7 +3539,7 @@ unittest
     import core.time : seconds;
     import dmangos.cluster.ownership : IdPool;
     import dmangos.world.characterdb : DeleteOptions;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.spells : SpellEffect, SpellInfo;
     import dmangos.world.testclient;
     import dmangos.world.testdata : itemJerky;
@@ -3577,7 +3577,7 @@ unittest
 /// A match recovered after a crash that ends before its players reconnect still keeps their final rewards.
 unittest
 {
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.testclient;
     import dmangos.world.instances.warsong : winKills;
 
@@ -3609,7 +3609,7 @@ unittest
 unittest
 {
     import core.time : seconds;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.testclient;
     import dmangos.world.testdata : mapWarsongGulch;
 

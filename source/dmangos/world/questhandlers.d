@@ -35,7 +35,7 @@ mixin template QuestHandlers()
     import dmangos.protocol.quest;
     import dmangos.world.quests;
     import dmangos.world.spellcast : SpellTargets, TargetFlags;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
 
 private:
     GossipQuestItem[] questMenu; // what the last quest giver offered
@@ -372,7 +372,7 @@ private:
      */
     package bool questGiverNear(ulong guid, uint npcFlags, out QuestGiver giver)
     {
-        import dmangos.world.gameobject : GameObject;
+        import dmangos.world.objects.gameobject : GameObject;
 
         if (!map.questSpawnVisible(player, guid))
             return false;
@@ -449,7 +449,7 @@ private:
     @Handles(Opcode.CMSG_QUESTGIVER_STATUS_QUERY, WorldState.inWorld)
     void handleQuestgiverStatusQuery(const ClientGuid request)
     {
-        import dmangos.world.gameobject : GameObject;
+        import dmangos.world.objects.gameobject : GameObject;
 
         if (!map.questSpawnVisible(player, request.guid))
             return;
@@ -624,7 +624,7 @@ private:
             creature.ai.raiseFrom(map, QuestAccepted(EntityRef(player.guid), id));
         }
         // A game object giver's script too (the Crystalline Tear).
-        else if (auto go = cast(imported!"dmangos.world.gameobject".GameObject) map.findObject(giver.guid))
+        else if (auto go = cast(imported!"dmangos.world.objects.gameobject".GameObject) map.findObject(giver.guid))
         {
             import dmangos.script.api : EntityRef;
 
@@ -854,7 +854,7 @@ private:
 
             creature.ai.raiseFrom(map, QuestRewarded(EntityRef(player.guid), request.id));
         }
-        else if (auto go = cast(imported!"dmangos.world.gameobject".GameObject) map.findObject(request.guid))
+        else if (auto go = cast(imported!"dmangos.world.objects.gameobject".GameObject) map.findObject(request.guid))
         {
             import dmangos.script.api : EntityRef;
 
@@ -1237,11 +1237,11 @@ private:
     {
         import dmangos.world.character : Character;
         import dmangos.world.creature : Creature;
-        import dmangos.world.gameobject : GameObject;
-        import dmangos.world.movement : Position;
+        import dmangos.world.objects.gameobject : GameObject;
+        import dmangos.world.objects.movement : Position;
         import dmangos.world.player : DeathState;
         import dmangos.world.cluster.replication : Replica;
-        import dmangos.world.updatefields : OBJECT_FIELD_ENTRY, TypeId;
+        import dmangos.world.objects.updatefields : OBJECT_FIELD_ENTRY, TypeId;
 
         int target;
         Position at;
@@ -1343,7 +1343,7 @@ private:
      */
     package void refreshQuestObjects()
     {
-        import dmangos.world.gameobject : GameObject;
+        import dmangos.world.objects.gameobject : GameObject;
 
         if (!questObjectsStale || map is null || player is null)
             return;
@@ -1466,8 +1466,8 @@ unittest
     import core.time : msecs;
     import std.algorithm.searching : canFind;
     import dmangos.bytes : ByteWriter;
-    import dmangos.world.gameobject : GameObjectSpawn, GameObjectTemplate, GameObjectType;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.gameobject : GameObjectSpawn, GameObjectTemplate, GameObjectType;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.packets : ClientGuid;
     import dmangos.world.quests : Quest, QuestPhaseState, QuestSpawnPhase, questFlagAutoRewarded;
@@ -1563,7 +1563,7 @@ unittest
     import dmangos.bytes : ByteReader, ByteWriter;
     import dmangos.world.creature : Creature;
     import dmangos.world.loothandlers : ClientLootSlot, killIt, lootableInnkeeper;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.opcodes;
     import dmangos.world.packets : ClientGuid, ClientNpcGuid;
@@ -1571,7 +1571,7 @@ unittest
     import dmangos.world.quests;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -1686,14 +1686,14 @@ unittest
 {
     import std.algorithm.searching : canFind;
     import dmangos.bytes : ByteReader, ByteWriter;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.opcodes;
     import dmangos.world.packets : ClientGroupName;
     import dmangos.world.player : Player;
     import dmangos.world.quests : Quest, QuestState, QuestStatus, questFlagSharable;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -1757,13 +1757,13 @@ unittest
 {
     import core.time : msecs, MonoTime, seconds;
     import std.algorithm.searching : canFind;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.opcodes;
     import dmangos.world.player : Player;
     import dmangos.world.quests : Quest, QuestState, specialTimed;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -1795,7 +1795,7 @@ unittest
 unittest
 {
     import dmangos.bytes : ByteReader, ByteWriter;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.opcodes;
     import dmangos.world.quests : Quest, QuestGreeting;
@@ -1818,7 +1818,7 @@ unittest
     anduin.read();
     const trainer = makeGuid(HighGuid.unit, creatureTrainer, trainerSpawn);
     import dmangos.world.creature : Creature;
-    import dmangos.world.updatefields : UNIT_NPC_FLAGS;
+    import dmangos.world.objects.updatefields : UNIT_NPC_FLAGS;
 
     (cast(Creature) context.map(0).findObject(trainer)).values.set!UNIT_NPC_FLAGS(2u); // a quest giver only: no gossip
     ByteWriter hello;
@@ -1842,7 +1842,7 @@ unittest
 {
     import std.algorithm.searching : canFind;
     import dmangos.bytes : ByteWriter;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.opcodes;
     import dmangos.world.packets : ClientGroupName;
     import dmangos.world.player : Player;

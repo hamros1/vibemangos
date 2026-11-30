@@ -10,8 +10,8 @@ version (unittest):
 import core.time : seconds;
 import dmangos.auth.accounts : AccountLevel;
 import dmangos.world.character : Character;
-import dmangos.world.gameobject : GameObject;
-import dmangos.world.movement : Position;
+import dmangos.world.objects.gameobject : GameObject;
+import dmangos.world.objects.movement : Position;
 import dmangos.world.opcodes : Opcode;
 import dmangos.world.player : CharacterData, Player;
 import dmangos.world.realspelltests : haveRealData, RealWorld;
@@ -216,7 +216,7 @@ unittest
     w.pass(2);
     assert(a.has(echoesOfLordaeron[PvpTeam.alliance][0]), "Echoes of Lordaeron, a tower's rank");
     assert(bystander.has(echoesOfLordaeron[PvpTeam.alliance][0]), "everyone of the side in the zone");
-    import dmangos.world.updatefields : GAMEOBJECT_ARTKIT;
+    import dmangos.world.objects.updatefields : GAMEOBJECT_ARTKIT;
 
     auto banners = w.objects(towersMap, top, bannerRange, towerBanner) ~ w.objects(towersMap, top, 5, tower.capturePoint);
     assert(banners.length == 3);
@@ -303,7 +303,7 @@ unittest
     me(h).useGameObject(geysers[0]);
     {
         import dmangos.world.defines : UnitFlags;
-        import dmangos.world.updatefields : UNIT_FIELD_FLAGS;
+        import dmangos.world.objects.updatefields : UNIT_FIELD_FLAGS;
 
         const flags = (cast(Player) h.session.character).values.get!UNIT_FIELD_FLAGS;
         assert(h.has(spellSilithyst), "carrying it (its own immunity, 0x200000 on itself, does not purge it)");

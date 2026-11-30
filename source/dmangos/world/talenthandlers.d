@@ -44,7 +44,7 @@ final class Talents
     import dmangos.world.opcodes;
     import dmangos.world.spellcast : effectValue;
     import dmangos.world.spells : SpellInfo;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
 
 package:
     /// The client learns a talent rank: checked, then learned.
@@ -357,7 +357,7 @@ package:
      */
     package void refreshFormBoundPassives()
     {
-        import dmangos.world.updatefields : UNIT_FIELD_BYTES_1;
+        import dmangos.world.objects.updatefields : UNIT_FIELD_BYTES_1;
 
         enum uint applyAura = 6;
         const form = me.player.values.getByte!UNIT_FIELD_BYTES_1(2);
@@ -455,13 +455,13 @@ unittest
     import dmangos.world.auras : AuraType;
     import dmangos.world.data.clientdata : talentFormat, talentTabFormat;
     import dmangos.world.defines : Stat;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.opcodes;
     import dmangos.world.player : Player;
     import dmangos.world.spellhandlers : testSpell;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -536,14 +536,14 @@ unittest
 {
     import dmangos.world.auras : AuraType;
     import dmangos.world.defines : equipmentSlotMainhand, inventorySlotBag0, Stat;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.opcodes;
     import dmangos.world.packets : ClientItemPos, ClientSwapInvItem;
     import dmangos.world.player : Player;
     import dmangos.world.spellhandlers : testSpell;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);

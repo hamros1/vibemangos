@@ -3,11 +3,11 @@
  * chest checkpointed as opened or still unopened and restored so after a crash or handoff; a used-up object's
  * respawn time (`gameobject_respawn`); the objects and pool rolls that come due each update.
  */
-module dmangos.world.objectrespawns;
+module dmangos.world.objects.objectrespawns;
 
 import dmangos.bytes : ByteReader, ByteWriter;
-import dmangos.world.gameobject : GameObject, GameObjectSpawn, GameObjectTemplate, GameObjectType, GoLootState;
-import dmangos.world.gameobjectpools : GameObjectPools;
+import dmangos.world.objects.gameobject : GameObject, GameObjectSpawn, GameObjectTemplate, GameObjectType, GoLootState;
+import dmangos.world.objects.gameobjectpools : GameObjectPools;
 import dmangos.world.grid : cellKeyAt;
 import dmangos.world.objects : HighGuid, highGuidOf, makeGuid, temporaryCounterStart, UpdateValues;
 import dmangos.world.map : Map;
@@ -31,21 +31,21 @@ final class ObjectRespawns
     }
 
     /// Game objects used up: spawn guid -> when they come back (Unix time), as `gameobject_respawn` has it.
-    package long[uint] gameObjectRespawnAt;
-    package GameObjectPools gameObjectPools;
-    package InstanceChestRecord[uint] outdoorChests;
+    package(dmangos.world) long[uint] gameObjectRespawnAt;
+    package(dmangos.world) GameObjectPools gameObjectPools;
+    package(dmangos.world) InstanceChestRecord[uint] outdoorChests;
 
     /// Persistent rewards are one-shot dungeon chest spawns with no gathering refills.
-    package bool isInstanceReward(const GameObject go)
+    package(dmangos.world) bool isInstanceReward(const GameObject go)
     {
-        import dmangos.world.gameobject : GameObjectType;
+        import dmangos.world.objects.gameobject : GameObjectType;
 
         return go.instanceId in world.dungeons.instances && go.spawn.guid < temporaryCounterStart
             && go.type == GameObjectType.chest && go.consumable && go.spawn.respawnSeconds < 0
             && !go.template_.data[4] && !go.template_.data[5];
     }
 
-    package bool canCheckpointChest(const GameObject go)
+    package(dmangos.world) bool canCheckpointChest(const GameObject go)
     {
         if (go.instanceId)
             return isInstanceReward(go);
@@ -59,7 +59,7 @@ final class ObjectRespawns
             || env.worldData.pools is null || !env.worldData.pools.inPool(PoolMember.Kind.gameObject, go.spawn.guid);
     }
 
-    package void saveOpenedChest(Map map, GameObject go)
+    package(dmangos.world) void saveOpenedChest(Map map, GameObject go)
     {
         if (!canCheckpointChest(go))
             return;
@@ -68,13 +68,13 @@ final class ObjectRespawns
         env.worldDatabase.saveInstanceChest(checkpointReward(map, go));
     }
 
-    package void saveRefilledChest(Map map, GameObject go)
+    package(dmangos.world) void saveRefilledChest(Map map, GameObject go)
     {
         if (!go.instanceId && go.spawn.guid in outdoorChests)
             env.worldDatabase.saveInstanceChest(checkpointReward(map, go));
     }
 
-    package InstanceChestRecord checkpointReward(Map map, GameObject go,
+    package(dmangos.world) InstanceChestRecord checkpointReward(Map map, GameObject go,
         const imported!"dmangos.world.loot".LootItem claimed = null, ulong looter = 0)
     {
         import dmangos.bytes : ByteWriter;
@@ -111,7 +111,7 @@ final class ObjectRespawns
         return record;
     }
 
-    package void rememberUnopenedReward(GameObject go, long deadline)
+    package(dmangos.world) void rememberUnopenedReward(GameObject go, long deadline)
     {
         if (!isInstanceReward(go))
             return;
@@ -120,11 +120,11 @@ final class ObjectRespawns
         env.worldDatabase.saveInstanceChest(record);
     }
 
-    package bool restoreReward(GameObject go, const ref InstanceChestRecord reward)
+    package(dmangos.world) bool restoreReward(GameObject go, const ref InstanceChestRecord reward)
     {
         import dmangos.bytes : ByteReader, PacketException;
         import dmangos.log : warning;
-        import dmangos.world.gameobject : GoLootState;
+        import dmangos.world.objects.gameobject : GoLootState;
         import dmangos.world.instances.instancescripting : fromHex;
         import dmangos.world.loot : Loot;
         import std.algorithm.searching : all;
@@ -158,7 +158,7 @@ final class ObjectRespawns
         }
     }
 
-    package void restoreOutdoorChest(GameObject go, const ref InstanceChestRecord chest)
+    package(dmangos.world) void restoreOutdoorChest(GameObject go, const ref InstanceChestRecord chest)
     {
         import dmangos.log : warning;
         import dmangos.world.instances.instancescripting : fromHex;
@@ -189,7 +189,7 @@ final class ObjectRespawns
     }
 
     /// A game object used up: it comes back after its spawn's respawn time.
-    package void gameObjectUsedUp(GameObject go)
+    package(dmangos.world) void gameObjectUsedUp(GameObject go)
     {
         if (go.spawn.guid >= temporaryCounterStart)
             return;
@@ -218,7 +218,7 @@ final class ObjectRespawns
             env.worldDatabase.saveGameObjectRespawn(go.spawn.guid, at);
     }
 
-    package long outdoorObjectRespawnDeadline(const GameObject go)
+    package(dmangos.world) long outdoorObjectRespawnDeadline(const GameObject go)
     {
         const saved = go.spawn.guid in outdoorChests;
         const finished = saved !is null && saved.expiresAt && saved.expiresAt < env.unixTime ? saved.expiresAt : env.unixTime;
@@ -236,7 +236,7 @@ final class ObjectRespawns
     }
 
     /// The game objects whose time has come, made anew where their cell is loaded.
-    package void gameObjectsDue()
+    package(dmangos.world) void gameObjectsDue()
     {
         const time = env.unixTime;
         gameObjectPoolsDue(time);
@@ -270,9 +270,9 @@ final class ObjectRespawns
         }
     }
 
-    package uint[uint] rollsInDoubt; // pool -> the placement a refused roll kept (`gameObjectPoolsDue`)
+    package(dmangos.world) uint[uint] rollsInDoubt; // pool -> the placement a refused roll kept (`gameObjectPoolsDue`)
 
-    package void gameObjectPoolsDue(long time)
+    package(dmangos.world) void gameObjectPoolsDue(long time)
     {
         import std.algorithm.searching : canFind;
         import dmangos.world.data.database : GameObjectPoolPlacement, GameObjectPoolState;

@@ -17,7 +17,7 @@ import dmangos.world.opcodes : Opcode;
 import dmangos.world.realspelltests : haveRealData, RealWorld;
 import dmangos.world.spellcast : SpellCastResult;
 import dmangos.world.testclient;
-import dmangos.world.updatefields;
+import dmangos.world.objects.updatefields;
 
 /// The spell logs of `opcode` (damage, heal, energize: each a target, a caster, the spell, then its amount; an
 /// energize's power first) since the last read: spell and the number after it.
@@ -263,8 +263,8 @@ unittest
 unittest
 {
     import dmangos.world.creature : Creature;
-    import dmangos.world.movement : MovementFlags;
-    import dmangos.world.updatefields : UNIT_FIELD_FACTIONTEMPLATE;
+    import dmangos.world.objects.movement : MovementFlags;
+    import dmangos.world.objects.updatefields : UNIT_FIELD_FACTIONTEMPLATE;
 
     if (!haveRealData())
         return;
@@ -296,7 +296,7 @@ unittest
     assert(!me.itemTargetAllowed(9618, owlbeast), "not at a live owlbeast");
     assert(!me.itemTargetAllowed(9618, hogger) && !me.itemTargetAllowed(9618, 0), "nor at another, nor at none");
     assert(me.itemTargetAllowed(6948, hogger) && me.itemTargetAllowed(6948, 0), "an item no row names: anything");
-    creatureOf(w, owlbeast).values.set!(imported!"dmangos.world.updatefields".UNIT_FIELD_HEALTH)(0u); // slain
+    creatureOf(w, owlbeast).values.set!(imported!"dmangos.world.objects.updatefields".UNIT_FIELD_HEALTH)(0u); // slain
     assert(me.itemTargetAllowed(9618, owlbeast), "at a slain one");
 }
 
@@ -546,7 +546,7 @@ unittest
  */
 unittest
 {
-    import dmangos.world.updatefields : UNIT_FIELD_HEALTH, UNIT_FIELD_MAXHEALTH;
+    import dmangos.world.objects.updatefields : UNIT_FIELD_HEALTH, UNIT_FIELD_MAXHEALTH;
 
     if (!haveRealData())
         return;

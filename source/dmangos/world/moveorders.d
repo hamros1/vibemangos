@@ -26,7 +26,7 @@ module dmangos.world.moveorders;
 
 import dmangos.bytes : ByteReader, ByteWriter;
 import dmangos.world.auras : AuraSet;
-import dmangos.world.movement : baseMoveSpeed, MovementInfo, MoveType;
+import dmangos.world.objects.movement : baseMoveSpeed, MovementInfo, MoveType;
 import dmangos.world.opcodes : Opcode;
 import dmangos.world.spellids : AuraType;
 
@@ -174,7 +174,7 @@ struct ClientMoveFlagAck
 
 unittest
 {
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
 
     MovementInfo m;
     m.position = Position(1, 2, 3, 0);
@@ -207,11 +207,11 @@ final class MoveOrders
     import std.math : abs;
     import dmangos.log;
     import dmangos.world.moveorders;
-    import dmangos.world.movement : baseMoveSpeed, MovementFlags, MoveType;
+    import dmangos.world.objects.movement : baseMoveSpeed, MovementFlags, MoveType;
     import dmangos.world.opcodes : Opcode;
     import dmangos.world.player : DeathState, PlayerFlags;
     import dmangos.world.spellids : AuraType;
-    import dmangos.world.updatefields : PLAYER_FLAGS, UNIT_FIELD_MOUNTDISPLAYID;
+    import dmangos.world.objects.updatefields : PLAYER_FLAGS, UNIT_FIELD_MOUNTDISPLAYID;
 
     private
     {
@@ -356,12 +356,12 @@ final class MoveOrders
 unittest
 {
     import dmangos.world.auras : makeAura;
-    import dmangos.world.movement : MovementFlags, MovementInfo, Position;
+    import dmangos.world.objects.movement : MovementFlags, MovementInfo, Position;
     import dmangos.world.spellhandlers : testSpell;
     import dmangos.world.spellids : SpellEffect;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -523,7 +523,7 @@ unittest
     import core.time : MonoTime, msecs;
     import dmangos.auth.accounts : AccountLevel;
     import dmangos.world.config : WorldConfig;
-    import dmangos.world.movement : MovementFlags, Position;
+    import dmangos.world.objects.movement : MovementFlags, Position;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
 

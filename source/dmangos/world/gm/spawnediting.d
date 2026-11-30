@@ -5,8 +5,8 @@
 module dmangos.world.gm.spawnediting;
 
 import dmangos.world.creature : Creature, CreatureSpawn;
-import dmangos.world.gameobject : GameObject, GameObjectSpawn, GameObjectType;
-import dmangos.world.movement : Position;
+import dmangos.world.objects.gameobject : GameObject, GameObjectSpawn, GameObjectType;
+import dmangos.world.objects.movement : Position;
 import dmangos.world.grid : cellKeyAt;
 import dmangos.world.map : Map;
 import dmangos.world.context : WorldContext;

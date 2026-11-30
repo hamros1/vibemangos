@@ -19,7 +19,7 @@
  * A meeting stone (`GAMEOBJECT_TYPE_MEETINGSTONE`) used with a group mate targeted, both within its levels, starts
  * the meeting stones' ritual (two participants: the user and one more).
  */
-module dmangos.world.rituals;
+module dmangos.world.objects.rituals;
 
 /// `MAX_PLAYER_SUMMON_DELAY`: how long a summons may be accepted, in seconds.
 enum uint summonAcceptSeconds = 2 * 60;
@@ -72,16 +72,16 @@ final class Rituals
     }
 
     import dmangos.cluster.protocol : PartySummon;
-    import dmangos.world.gameobject : GameObject, GameObjectSpawn, GameObjectType;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.gameobject : GameObject, GameObjectSpawn, GameObjectType;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.opcodes : Opcode;
-    import dmangos.world.rituals : RitualData, summonAcceptSeconds;
+    import dmangos.world.objects.rituals : RitualData, summonAcceptSeconds;
     import dmangos.world.spellcast : duration, SpellTargets, TargetFlags;
     import dmangos.world.spells : SpellInfo;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
 
     /// The ten raiders at a faction lord's ritual visibly channel the altar's own animation.
-    package bool channelRitualAt(GameObject go, uint animation)
+    package(dmangos.world) bool channelRitualAt(GameObject go, uint animation)
     {
         if (auto spell = me.env.worldData.spells.spell(animation))
         {
@@ -92,20 +92,20 @@ final class Rituals
         return false;
     }
 
-    package bool channelsRitualAt(ulong guid)
+    package(dmangos.world) bool channelsRitualAt(ulong guid)
     {
         return me.channelSpell !is null && me.channelTarget == guid;
     }
 
     private ulong ritualPortal; /// the portal of the ritual this player channels; 0: none
-    package ulong ritualChannelOwner; /// also set for a participant whose portal is owned by another player
+    package(dmangos.world) ulong ritualChannelOwner; /// also set for a participant whose portal is owned by another player
 
     private PartySummon summonPoint; // a summons waiting for the player's answer
     private ulong latestSummon;
     private ulong consumedSummon; // the offer this session took in the database, whose move did not go through
     private enum ubyte summonOfferVersion = 1;
 
-    package void writeSummonOffer(ref ByteWriter writer)
+    package(dmangos.world) void writeSummonOffer(ref ByteWriter writer)
     {
         import dmangos.serialization : serialize;
 
@@ -113,7 +113,7 @@ final class Rituals
         serialize(writer, summonPoint);
     }
 
-    package void readSummonOffer(ref ByteReader reader)
+    package(dmangos.world) void readSummonOffer(ref ByteReader reader)
     {
         import dmangos.serialization : deserialize;
 
@@ -121,7 +121,7 @@ final class Rituals
         summonPoint = deserialize!PartySummon(reader);
     }
 
-    package void openPartySummonCheckpoint(scope const(imported!"dmangos.world.session".GatewayRecoveryCheckpoints)* checkpoints)
+    package(dmangos.world) void openPartySummonCheckpoint(scope const(imported!"dmangos.world.session".GatewayRecoveryCheckpoints)* checkpoints)
     {
         import dmangos.log : warning;
         import dmangos.serialization : deserialize;
@@ -154,7 +154,7 @@ final class Rituals
     }
 
     /// Whether `t` is a summoning portal (`SPELL_EFFECT_TRANS_DOOR` makes one instead of a bobber).
-    package static bool isRitualPortal(const(imported!"dmangos.world.gameobject".GameObjectTemplate)* t)
+    package(dmangos.world) static bool isRitualPortal(const(imported!"dmangos.world.objects.gameobject".GameObjectTemplate)* t)
     {
         return t !is null && t.type == GameObjectType.summoningRitual;
     }
@@ -163,7 +163,7 @@ final class Rituals
      * The ritual's portal (effect `i` of `spell`): where the caster stands, owned by it, the caster its first
      * participant and the caster's target the one to summon; the caster's channel is at it.
      */
-    package void openRitualPortal(const(SpellInfo)* spell, size_t i)
+    package(dmangos.world) void openRitualPortal(const(SpellInfo)* spell, size_t i)
     {
         const entry = cast(uint) spell.miscValue[i];
         const t = entry in me.env.worldData.gameObjectTemplates;
@@ -188,7 +188,7 @@ final class Rituals
     }
 
     /// The caster's channel ended: its portal goes (`Unit::RemoveGameObject` at the spell's end).
-    package void closeRitualPortal()
+    package(dmangos.world) void closeRitualPortal()
     {
         if (ritualPortal && me.map !is null)
             me.map.removeObject(ritualPortal);
@@ -196,12 +196,12 @@ final class Rituals
     }
 
     /// Only a player-owned ritual follows its caster. An altar belongs to its own map.
-    package bool carriesRitualChannel()
+    package(dmangos.world) bool carriesRitualChannel()
     {
         return ritualChannelOwner != 0;
     }
 
-    package ulong currentRitualOwner()
+    package(dmangos.world) ulong currentRitualOwner()
     {
         import dmangos.world.cluster.replication : Replica;
 
@@ -214,7 +214,7 @@ final class Rituals
         return 0;
     }
 
-    package const(ubyte)[] takeRitualHandoff()
+    package(dmangos.world) const(ubyte)[] takeRitualHandoff()
     {
         const state = ritualPortalState();
         if (state.length)
@@ -222,7 +222,7 @@ final class Rituals
         return state;
     }
 
-    package const(ubyte)[] ritualPortalState()
+    package(dmangos.world) const(ubyte)[] ritualPortalState()
     {
         import dmangos.serialization : serialize;
 
@@ -241,7 +241,7 @@ final class Rituals
         return state.data;
     }
 
-    package void restoreRitualHandoff(ref ByteReader reader)
+    package(dmangos.world) void restoreRitualHandoff(ref ByteReader reader)
     {
         auto state = ByteReader(reader.readBytes(reader.read!uint));
         if (!state.empty)
@@ -250,7 +250,7 @@ final class Rituals
             ritualChannelOwner = currentRitualOwner();
     }
 
-    package bool restoreRitualPortal(ref ByteReader state)
+    package(dmangos.world) bool restoreRitualPortal(ref ByteReader state)
     {
         import dmangos.serialization : deserialize;
         import dmangos.world.objects : temporaryCounterStart;
@@ -288,7 +288,7 @@ final class Rituals
      * A player clicks the portal `go` (`GameObject::Use`): it joins the ritual once, and when enough have joined
      * the ritual is done.
      */
-    package void joinRitual(GameObject go)
+    package(dmangos.world) void joinRitual(GameObject go)
     {
         const r = RitualData.of(go.template_.data[]);
         enum uint notInCombat = 0x10000000; // SPELL_ATTR_NOT_IN_COMBAT_ONLY_PEACEFUL
@@ -388,12 +388,12 @@ final class Rituals
      * `SPELL_EFFECT_SUMMON_PLAYER` at `target`: it is asked to come here (`SMSG_SUMMON_REQUEST`), unless Evil Twin
      * makes it ignore summonses.
      */
-    package void summonPlayerEffect(ulong target)
+    package(dmangos.world) void summonPlayerEffect(ulong target)
     {
         sendRitualAction(PartySummon.Action.invite, target);
     }
 
-    package void sendRitualAction(PartySummon.Action action, ulong target, ulong portal = 0)
+    package(dmangos.world) void sendRitualAction(PartySummon.Action action, ulong target, ulong portal = 0)
     {
         auto group = me.groups.of(me.player.guid);
         if (group is null || target == me.player.guid || !group.isMember(target))
@@ -406,7 +406,7 @@ final class Rituals
         me.groupRelay.routePartySummon(offer);
     }
 
-    package void offerPartySummon(const ref PartySummon offer)
+    package(dmangos.world) void offerPartySummon(const ref PartySummon offer)
     {
         import dmangos.log : warning;
         import dmangos.mysql : DatabaseException;
@@ -507,7 +507,7 @@ final class Rituals
      * A meeting stone used (`GAMEOBJECT_TYPE_MEETINGSTONE`): with a group mate targeted, both within the stone's
      * levels (data 0 and 1), the user casts the meeting stones' ritual (23598) at itself.
      */
-    package void useMeetingStoneToSummon(GameObject go)
+    package(dmangos.world) void useMeetingStoneToSummon(GameObject go)
     {
         enum uint meetingStoneRitual = 23598;
         const target = me.player.values.get!UNIT_FIELD_TARGET;
@@ -544,12 +544,12 @@ unittest
     import dmangos.world.grid : cellKeyAt;
     import dmangos.world.inworld : ArrivalAction;
     import dmangos.world.cluster.replication : encodeState;
-    import dmangos.world.gameobject : GameObject, GameObjectTemplate, GameObjectType;
+    import dmangos.world.objects.gameobject : GameObject, GameObjectTemplate, GameObjectType;
     import dmangos.world.spellcast : SpellTargets, TargetFlags;
     import dmangos.world.spellhandlers : testSpell;
     import dmangos.world.spellids : SpellEffect;
     import dmangos.world.testclient;
-    import dmangos.world.updatefields : UNIT_CHANNEL_SPELL, UNIT_FIELD_CHANNEL_OBJECT;
+    import dmangos.world.objects.updatefields : UNIT_CHANNEL_SPELL, UNIT_FIELD_CHANNEL_OBJECT;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);

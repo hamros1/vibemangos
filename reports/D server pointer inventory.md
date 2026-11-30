@@ -2099,7 +2099,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 266 | lookup | <code>on = on &#124;&#124; (id in started_) !is null;</code> | A |
 | 267 | lookup | <code>const was = (id in active_) !is null;</code> | A |
 
-### `source/dmangos/world/gameobject.d`
+### `source/dmangos/world/objects/gameobject.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -2107,7 +2107,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 144 | type | <code>this(const ref GameObjectSpawn spawn, const(GameObjectTemplate)* template_)</code> | P |
 | 474 | addr | <code>auto go = new GameObject(spawn, &amp;mailbox);</code> | P |
 
-### `source/dmangos/world/gameobjecthandlers.d`
+### `source/dmangos/world/objects/gameobjecthandlers.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -2703,7 +2703,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 884 | deref | <code>if (proto is null &#124;&#124; !canSeeVendorItem(vendor, vendorItem, *proto))</code> | D |
 | 1004 | lookup | <code>assert(spellHeroicStrike in db.spellRows[7], "saved");</code> | A |
 
-### `source/dmangos/world/objects.d`
+### `source/dmangos/world/objects/package.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -3215,7 +3215,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 |---:|---|---|---|
 | 280 | return, type | <code>const(imported!"dmangos.world.creature".CreatureSpawn)* spawnRow(uint entry, size_t n = 0)</code> | R |
 | 284 | addr | <code>return &amp;s;</code> | R |
-| 289 | return, type | <code>const(imported!"dmangos.world.gameobject".GameObjectSpawn)* objectRow(uint entry, size_t n = 0)</code> | R |
+| 289 | return, type | <code>const(imported!"dmangos.world.objects.gameobject".GameObjectSpawn)* objectRow(uint entry, size_t n = 0)</code> | R |
 | 293 | addr | <code>return &amp;s;</code> | R |
 | 589 | lookup | <code>if (c.guid !in known)</code> | B |
 | 615 | return, type | <code>private const(imported!"dmangos.world.npcdata".BroadcastText)* line(long entry)</code> | R |
@@ -3438,11 +3438,11 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 429 | addr, deref, type | <code>uint bits(float f) { return *cast(uint*) &amp;f; }</code> | U |
 | 475 | deref | <code>assert((*me.relatingNow().forced).get(defias, ReputationRank.hated) == ReputationRank.friendly);</code> | D |
 
-### `source/dmangos/world/rituals.d`
+### `source/dmangos/world/objects/rituals.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
-| 91 | type | <code>package static bool isRitualPortal(const(imported!"dmangos.world.gameobject".GameObjectTemplate)* t)</code> | P |
+| 91 | type | <code>package static bool isRitualPortal(const(imported!"dmangos.world.objects.gameobject".GameObjectTemplate)* t)</code> | P |
 | 100 | type | <code>package void openRitualPortal(const(SpellInfo)* spell, size_t i)</code> | P |
 | 103 | lookup | <code>const t = entry in context.data.gameObjectTemplates;</code> | A |
 
@@ -3650,7 +3650,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 829 | type | <code>private const(SpellInfo)* lastChannelSpell;</code> | P |
 | 861 | type | <code>package void makeFarSightSpot(const(SpellInfo)* spell, size_t i, const ref SpellTargets targets)</code> | P |
 | 871 | deref | <code>radius(*spell, i, context.client), at);</code> | D |
-| 995 | type | <code>package static bool isFishingBobber(const(imported!"dmangos.world.gameobject".GameObjectTemplate)* t)</code> | P |
+| 995 | type | <code>package static bool isFishingBobber(const(imported!"dmangos.world.objects.gameobject".GameObjectTemplate)* t)</code> | P |
 | 1005 | type | <code>package void transmitObject(const(SpellInfo)* spell, size_t i, const ref SpellTargets targets)</code> | P |
 | 1012 | lookup | <code>if (entry !in context.data.gameObjectTemplates)</code> | B |
 | 1019 | deref | <code>const r = range(*spell, context.client);</code> | D |
@@ -4010,7 +4010,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 496 | type | <code>const(imported!"dmangos.world.spells".SpellInfo)* spell, const ref imported!"dmangos.world.spellcast".SpellTargets targets,</code> | P |
 | 659 | lookup | <code>assert(jerky.guid in db.itemRows, "saved again under its taker");</code> | A |
 
-### `source/dmangos/world/transports.d`
+### `source/dmangos/world/objects/transports.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|

@@ -28,7 +28,7 @@ package void bindLootDelivery(MapWorld world, Map map, Loot loot, bool rolls, bo
     import dmangos.world.loot : CoinPayout;
     import dmangos.world.objects : lowGuid;
     import dmangos.world.cluster.replication : Replica;
-    import dmangos.world.updatefields : TypeId;
+    import dmangos.world.objects.updatefields : TypeId;
 
     const crossNodeRolls = rolls && world.cluster.sendRemoteGroupLoot !is null && world.cluster.deliverRemote !is null;
     const crossNodeMaster = master && world.cluster.sendRemoteGroupLoot !is null;
@@ -220,11 +220,11 @@ mixin template LootHandlers()
     import dmangos.world.loothandlers : ClientLootMasterGive, ClientLootRoll, ClientLootSlot;
     import dmangos.cluster.protocol : GroupLootRoll;
     import dmangos.world.map : Map, packetBody;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.opcodes;
     import dmangos.world.packets : ClientGuid, ServerItemPushResult;
     import dmangos.world.player : DeathState;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
 
     package ulong lootTarget; // the loot whose window is open
 
@@ -233,7 +233,7 @@ private:
     /// The loot `guid` holds on this map (a creature's corpse, an open chest); null if none.
     package Loot lootOf(ulong guid)
     {
-        import dmangos.world.gameobject : GameObject;
+        import dmangos.world.objects.gameobject : GameObject;
 
         if (auto creature = cast(Creature) map.findObject(guid))
             return creature.loot;
@@ -925,9 +925,9 @@ private
     import dmangos.world.defines : UnitFlags;
     import dmangos.world.experience;
     import dmangos.world.loot;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.player : DeathState;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
 }
 
 package KillValue killValueAt(imported!"dmangos.world.worldenvironment".WorldEnvironment env, Map map, const Creature victim)
@@ -1277,7 +1277,7 @@ version (unittest)
     import dmangos.world.context : WorldContext;
     import dmangos.world.defines : UnitFlags;
     import dmangos.world.map : Map;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.opcodes;
     import dmangos.world.packets : ClientGuid;
@@ -1285,7 +1285,7 @@ version (unittest)
     import dmangos.world.teleport : moveTo;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
 
     /// Replicates loot sources from the owner (node 2) to the player's node.
     final class LootReplicaLink : Replicator
@@ -1501,7 +1501,7 @@ unittest
     import dmangos.bytes : ByteWriter;
     import dmangos.world.inventory : Item;
     import dmangos.world.loot : lootRow;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.opcodes;
     import dmangos.world.player : Player;
     import dmangos.world.testclient;
@@ -2430,7 +2430,7 @@ unittest
     import dmangos.dbc : buildDbc;
     import dmangos.world.characterdb : GroupRecord, GroupMemberRecord;
     import dmangos.world.data.clientdata : lockFormat;
-    import dmangos.world.gameobject : GameObjectSpawn, GameObjectTemplate, GameObjectType;
+    import dmangos.world.objects.gameobject : GameObjectSpawn, GameObjectTemplate, GameObjectType;
     import dmangos.world.grid : cellKeyAt;
     import dmangos.world.social.group : LootMethod;
     import dmangos.world.loot : Loot, LootRule, LootSlotType, RollVote, lootRow;
@@ -2725,7 +2725,7 @@ unittest
 unittest
 {
     import dmangos.world.data.database : LootCoinCredit;
-    import dmangos.world.updatefields : PLAYER_FIELD_COINAGE;
+    import dmangos.world.objects.updatefields : PLAYER_FIELD_COINAGE;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);

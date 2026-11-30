@@ -19,7 +19,7 @@ module dmangos.world.instances.arathi;
 import core.time : Duration, msecs, seconds;
 
 import dmangos.world.instances.battleground;
-import dmangos.world.gameobject : GameObject;
+import dmangos.world.objects.gameobject : GameObject;
 import dmangos.world.opcodes : ChatType;
 
 /// The bases (`ABNodes`): their battleground event numbers.
@@ -374,7 +374,7 @@ unittest
 {
     import core.time : MonoTime, minutes, seconds;
     import dmangos.world.instances.bgqueue : BattlegroundStatus, BattlegroundType;
-    import dmangos.world.gameobject : GameObjectSpawn, GameObjectTemplate;
+    import dmangos.world.objects.gameobject : GameObjectSpawn, GameObjectTemplate;
     import dmangos.world.testclient;
 
     auto db = newDatabase();

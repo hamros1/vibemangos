@@ -13,7 +13,7 @@
  * Every node of a cluster derives where each ship is from the wall clock (`transportClock`), so they agree
  * with each other and with the clients, which are given the same clock's time.
  */
-module dmangos.world.transports;
+module dmangos.world.objects.transports;
 
 import std.math : PI, atan2, sqrt;
 import dmangos.world.map : MapObject;
@@ -332,10 +332,10 @@ uint mapAt(const KeyFrame[] frames, uint progress, out size_t frame) pure nothro
  */
 final class ShipObject : MapObject
 {
-    import dmangos.world.gameobject : GameObjectTemplate, goStateReady;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.gameobject : GameObjectTemplate, goStateReady;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.objects;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
 
     const uint entry;
     UpdateValues values;
@@ -491,8 +491,8 @@ unittest
     import core.time : MonoTime, msecs;
     import std.algorithm.searching : canFind;
     import dmangos.bytes : ByteReader;
-    import dmangos.world.gameobject : GameObjectTemplate, GameObjectType;
-    import dmangos.world.movement : MovementFlags, Position;
+    import dmangos.world.objects.gameobject : GameObjectTemplate, GameObjectType;
+    import dmangos.world.objects.movement : MovementFlags, Position;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.opcodes : Opcode;
     import dmangos.world.player : Player;
