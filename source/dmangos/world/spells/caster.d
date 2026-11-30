@@ -146,7 +146,7 @@ struct Caster
         final switch (kind)
         {
         case UnitKind.none: return Relating.init;
-        case UnitKind.player: return character.relatingNow();
+        case UnitKind.player: return character.swinging.relatingNow();
         case UnitKind.creature: return ai.relatingOf();
         }
     }
@@ -409,7 +409,7 @@ struct Caster
         case UnitKind.none:
             return;
         case UnitKind.player:
-            return character.enterCombatFor(character.combatLinger);
+            return character.swinging.enterCombatFor(character.swinging.combatLinger);
         case UnitKind.creature:
             if (damage)
                 ai.triggerCombatTimer();

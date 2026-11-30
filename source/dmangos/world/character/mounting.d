@@ -109,7 +109,7 @@ final class Mounting
     import dmangos.world.objects.updatefields : UNIT_FIELD_FLAGS, UNIT_FIELD_MOUNTDISPLAYID;
 
     /// Whether the player rides: on a mount, or a flight's (`Unit::GetMountID`).
-    package @property bool mounted()
+    package(dmangos.world) @property bool mounted()
     {
         return me.player !is null && me.player.values.get!UNIT_FIELD_MOUNTDISPLAYID != 0;
     }

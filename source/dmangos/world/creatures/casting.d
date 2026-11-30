@@ -1875,7 +1875,7 @@ mixin template CreatureCasting()
     }
 
     /// The spell on its next swing, instead of the swing (`true`): its weapon damage.
-    private bool swingSpell(UnitRef target)
+    package(dmangos.world) bool swingSpell(UnitRef target)
     {
         if (nextSwing is null)
             return false;

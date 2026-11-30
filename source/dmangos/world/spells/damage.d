@@ -729,7 +729,7 @@ uint spellHeal(ref Caster caster, const(SpellInfo)* spell, UnitRef target, int v
     if (target.kind == UnitKind.player)
     {
         const threat = caster.spellMod(SpellModOp.threat, spell, cast(int) healed);
-        imported!"dmangos.world.creatures.ai".assistThreat(caster.map, target.session.threateners, caster.unit,
+        imported!"dmangos.world.creatures.ai".assistThreat(caster.map, target.session.swinging.threateners, caster.unit,
             threat > 0 ? threat : 0, *spell);
     }
     return healed;

@@ -170,7 +170,7 @@ private:
     }
     package(dmangos.world) ulong channelTarget;             // ... at whom
     int channelTimer;                // ... for so many more milliseconds
-    Casting nextSwing;               // the spell waiting for the next main-hand swing, if any
+    package(dmangos.world) Casting nextSwing;               // the spell waiting for the next main-hand swing, if any
     package MonoTime[uint] spellReadyAt;     // when each spell's cooldown ends
     package MonoTime[uint] categoryReadyAt;  // ... and by category
     package uint[uint] cooldownCategory;     // spell -> the category its cooldown started (to save and show it)
@@ -202,7 +202,7 @@ private:
             if (auto replica = cast(Replica) map.findObject(targets.unit))
                 if (replica.fields.type == TypeId.player && players.onlinePlayer(targets.unit) is null)
                 {
-                    const result = dueling.duel is null && !inCombat && !taxi.flying
+                    const result = dueling.duel is null && !swinging.inCombat && !taxi.flying
                         ? checkCast(spell, targets, false, 0, true, replica) : SpellCastResult.badTargets;
                     if (result == SpellCastResult.ok
                         && actAtReplica(targets.unit, ArrivalAction(0, id, targets.unit)))
@@ -375,7 +375,7 @@ private:
         if (!targets.mask.among(TargetFlags.unit, TargetFlags.unitEnemy, TargetFlags.unit | TargetFlags.unitAlly,
             TargetFlags.unit | TargetFlags.unitEnemy))
             result = SpellCastResult.badTargets;
-        else if (inCombat)
+        else if (swinging.inCombat)
             result = SpellCastResult.affectingCombat;
         else if (taxi.flying)
             result = SpellCastResult.notOnTaxi;
@@ -473,7 +473,7 @@ private:
                     return;
             const target = spell.id == dominionOfSoul ? 0 : explicitItemTarget(*spell, targets);
             if (auto replica = cast(Replica) map.findObject(target))
-                if (replica.fieldsOf.type != TypeId.player || (!inCombat && !taxi.flying && isPlayerHandoffSpell(*spell)
+                if (replica.fieldsOf.type != TypeId.player || (!swinging.inCombat && !taxi.flying && isPlayerHandoffSpell(*spell)
                     && checkCast(spell, targets, false, proto.entry, true, replica, true) == SpellCastResult.ok))
                     if (actAtReplica(target, ArrivalAction(useItem: item.fullGuid, castTargets: targets)))
                         return;
@@ -836,7 +836,7 @@ private:
         {
             import dmangos.world.spells.aurahandlers : ProcFlag;
 
-            if (auto other = playerOnMap(target))
+            if (auto other = swinging.playerOnMap(target))
                 other.procAuras(ProcFlag.takeRangedAttack, unit);
         }
         autoRepeatMs = cast(int) player.values.get!UNIT_FIELD_RANGEDATTACKTIME + cast(int) spell.recoveryTime;
@@ -1107,7 +1107,7 @@ private:
                 if (aura.duration > 0 && (!namedChannelSequence || aura.channelToken == namedChannelSequence))
                     aura.duration = aura.duration > delay ? aura.duration - delay : 1;
         }
-        else if (auto other = channelTarget == player.guid ? this : playerOnMap(channelTarget))
+        else if (auto other = channelTarget == player.guid ? this : swinging.playerOnMap(channelTarget))
             if (other.player !is null)
                     if (auto aura = other.player.auras.find(spell.id, player.guid))
                     if (aura.duration > 0)
@@ -2403,7 +2403,7 @@ private:
 
     /// A spell waiting for the next main-hand swing is cast
     /// instead of it. False if there was none (or it cannot be cast now): the swing goes as usual.
-    bool swingSpell(ulong victim)
+    package(dmangos.world) bool swingSpell(ulong victim)
     {
         if (!nextSwing.active)
             return false;
@@ -2514,7 +2514,7 @@ private:
             if (spell.casting.preventionType == 1 && spell.casting.school < schoolLockedUntil.length
                     && schoolLockedUntil[spell.casting.school] > now && !cooldownCheat)
                 return SpellCastResult.notReady;
-            if ((spell.attributes & spellAttrNotInCombat) && inCombat)
+            if ((spell.attributes & spellAttrNotInCombat) && swinging.inCombat)
                 return SpellCastResult.affectingCombat;
             if (player.values.getByte!UNIT_FIELD_BYTES_1(0) != 0 && !(spell.attributes & castableWhileSitting))
                 return SpellCastResult.notStanding;
@@ -2899,22 +2899,22 @@ private:
                 return SpellCastResult.badTargets;
             if (!creature.alive && !spell.hasEffect(SpellEffect.skinning))
                 return SpellCastResult.targetsDead;
-            if (needsEnemy && !canAttack(relatingNow(), creature.ai.relatingOf(), env.clientData))
+            if (needsEnemy && !canAttack(swinging.relatingNow(), creature.ai.relatingOf(), env.clientData))
                 return SpellCastResult.targetFriendly;
             at = creature.position;
             reach = creature.values.get!UNIT_FIELD_COMBATREACH;
         }
-        else if (auto other = playerOnMap(guid))
+        else if (auto other = swinging.playerOnMap(guid))
         {
             if (playerHandoff)
             {
                 if (other.transferring)
                     return SpellCastResult.badTargets;
-                if (!needsEnemy && !isFriend(relatingNow(), other.relatingNow(), env.clientData,
+                if (!needsEnemy && !isFriend(swinging.relatingNow(), other.swinging.relatingNow(), env.clientData,
                     groups.sameGroup(player.guid, other.player.guid)))
                     return SpellCastResult.targetEnemy;
             }
-            if (needsEnemy && !canAttack(relatingNow(), other.relatingNow(), env.clientData,
+            if (needsEnemy && !canAttack(swinging.relatingNow(), other.swinging.relatingNow(), env.clientData,
                 groups.sameGroup(player.guid, other.player.guid)))
                 return SpellCastResult.targetFriendly;
             if (raising)
@@ -2935,10 +2935,10 @@ private:
             if (playerHandoff)
             {
                 const other = targetReplica.playerRelations(env.clientData);
-                if (needsEnemy && !canAttack(relatingNow(), other, env.clientData,
+                if (needsEnemy && !canAttack(swinging.relatingNow(), other, env.clientData,
                     groups.sameGroup(player.guid, targetReplica.guid)))
                     return SpellCastResult.targetFriendly;
-                if (!needsEnemy && !isFriend(relatingNow(), other, env.clientData,
+                if (!needsEnemy && !isFriend(swinging.relatingNow(), other, env.clientData,
                     groups.sameGroup(player.guid, guid)))
                     return SpellCastResult.targetEnemy;
             }
@@ -3361,8 +3361,8 @@ private:
         // A hostile spell landed on another player (a duel, world PvP): what that ends (`HOSTILE_ACTION`).
         foreach (r; results)
             if (r.miss == SpellMissInfo.none && r.guid != player.guid)
-                if (auto other = playerOnMap(r.guid))
-                    if (canAttack(relatingNow(), other.relatingNow(), env.clientData,
+                if (auto other = swinging.playerOnMap(r.guid))
+                    if (canAttack(swinging.relatingNow(), other.swinging.relatingNow(), env.clientData,
                         groups.sameGroup(player.guid, other.player.guid)))
                         other.interruptAuras(AuraInterrupt.hostileAction);
         foreach (r; results)
@@ -3473,7 +3473,7 @@ private:
                 if (r.guid != player.guid)
                     if (auto u = map.unit(r.guid))
                     {
-                        harmful |= canAttack(relatingNow(), u.relating, env.clientData,
+                        harmful |= canAttack(swinging.relatingNow(), u.relating, env.clientData,
                             groups.sameGroup(player.guid, r.guid));
                         if (!first)
                             first = u;
@@ -3506,7 +3506,7 @@ private:
         {
             if (spell.casting.dmgClass == DamageClass.ranged)
                 stopAutoRepeat();
-            stopAttack(false);
+            swinging.stopAttack(false);
         }
         if (castCombo)
         {
@@ -3782,7 +3782,7 @@ private:
             at = body_.position;
             marked = (body_.values.get!CORPSE_FIELD_FLAGS & CorpseFlags.lootable) != 0;
         }
-        auto victim = owner ? playerOnMap(owner) : null;
+        auto victim = owner ? swinging.playerOnMap(owner) : null;
         if (victim is null || victim is this
                 || victim.player.deathState == DeathState.alive || victim.death.teamId == death.teamId)
             return;
@@ -3812,7 +3812,7 @@ private:
                     castSpell(aura, SpellTargets(TargetFlags.self, player.guid), true, 0);
             return;
         }
-        auto other = target == player.guid ? this : playerOnMap(target);
+        auto other = target == player.guid ? this : swinging.playerOnMap(target);
         if (other is null || other.player.deathState != DeathState.alive)
             return;
         map.sendToWatchers(this, killLog, true);
@@ -4129,13 +4129,13 @@ private:
             if (!unit)
                 continue;
             if (unit.kind == UnitKind.creature && unit.creature.alive && unit.creature.ai !is null
-                && canAttack(relatingNow(), unit.relating, env.clientData))
+                && canAttack(swinging.relatingNow(), unit.relating, env.clientData))
             {
                 unit.creature.ai.addThreat(UnitRef.of(this), threat / targets * factor);
                 map.wake(unit.creature.guid);
             }
             else if (unit.kind == UnitKind.player)
-                assistThreat(map, unit.session.threateners, UnitRef.of(this),
+                assistThreat(map, unit.session.swinging.threateners, UnitRef.of(this),
                     cast(uint)(threat * threatFactor(spell)), *spell, null, 1.0f);
         }
     }
@@ -4271,7 +4271,7 @@ private:
         if (c.targets.corpse)
             if (auto corpse = cast(Corpse) map.findObject(c.targets.corpse))
                 owner = corpse.values.get!CORPSE_FIELD_OWNER;
-        auto other = owner == player.guid ? null : playerOnMap(owner);
+        auto other = owner == player.guid ? null : swinging.playerOnMap(owner);
         if (other is null || other.player.deathState == DeathState.alive)
             return;
         ref const v = other.player.values;
@@ -4361,10 +4361,10 @@ private:
     {
         if (target == player.guid)
             return null;
-        auto other = playerOnMap(target);
+        auto other = swinging.playerOnMap(target);
         if (other is null)
             return null;
-        return canAttack(relatingNow(), other.relatingNow(), env.clientData,
+        return canAttack(swinging.relatingNow(), other.swinging.relatingNow(), env.clientData,
             groups.sameGroup(player.guid, other.player.guid)) ? other : null;
     }
 
@@ -4385,7 +4385,7 @@ private:
     /// attackable, neutral ones too).
     bool spellEnemy(Creature creature)
     {
-        return creature.alive && creature.ai !is null && canAttack(relatingNow(), relatingOf(creature), env.clientData);
+        return creature.alive && creature.ai !is null && canAttack(swinging.relatingNow(), swinging.relatingOf(creature), env.clientData);
     }
 
     /// The nearest living creature within the spell's range (at least 5 yards) of an entry
@@ -4514,7 +4514,7 @@ private:
     private bool assistable(ulong guid)
     {
         auto unit = map.unit(guid);
-        return unit && unit.alive && !canAttack(relatingNow(), unit.relating(), env.clientData,
+        return unit && unit.alive && !canAttack(swinging.relatingNow(), unit.relating(), env.clientData,
             groups.sameGroup(player.guid, guid));
     }
 
@@ -4526,7 +4526,7 @@ private:
         if (target.fields.type == TypeId.player && (players.onlinePlayer(target.guid) !is null || dueling.duelingWith(target.guid)))
             return false;
         const other = target.unitRelations(env.clientData);
-        return other.alive && canAttack(relatingNow(), other, env.clientData,
+        return other.alive && canAttack(swinging.relatingNow(), other, env.clientData,
             groups.sameGroup(player.guid, target.guid));
     }
 
@@ -4547,7 +4547,7 @@ private:
             return null;
         SpellJump[] chain = [SpellJump(first, initial.position)];
         bool[ulong] taken = [first: true];
-        const caster = relatingNow();
+        const caster = swinging.relatingNow();
         foreach (_; 0 .. count)
         {
             const at = chain[$ - 1].position;
@@ -4810,7 +4810,7 @@ private:
         const absorbed = victim.absorb(school, total);
         map.sendToWatchers(this, nonMeleeDamageLog(target: victim.combatGuid, attacker: player.guid,
             spell.id, total, school, absorbed, 0, false, blocked, crit), true);
-        enterCombatFor(combatLinger);
+        swinging.enterCombatFor(swinging.combatLinger);
         final switch (victim.kind)
         {
         case UnitKind.none:
@@ -4898,7 +4898,7 @@ private:
 
         if (!victim.alive)
             return;
-        enterCombatFor(combatLinger);
+        swinging.enterCombatFor(swinging.combatLinger);
         auto blow = tick ? Blow.periodic(school) : Blow.spell(school);
         if (spell !is null)
             blow.threat = threatFactor(spell);
@@ -6805,9 +6805,9 @@ unittest
         anduin.read();
         assert(me.inventory.equipped(equipmentSlotMainhand) !is null);
         const struck = keeper.values.get!UNIT_FIELD_HEALTH;
-        anduin.session.inWorld.castItemCombatSpells(keeper, AttackType.mainHand);
+        anduin.session.inWorld.swinging.castItemCombatSpells(keeper, AttackType.mainHand);
         assert(keeper.values.get!UNIT_FIELD_HEALTH == struck - 25, "the proc");
-        anduin.session.inWorld.castItemCombatSpells(keeper, AttackType.offHand);
+        anduin.session.inWorld.swinging.castItemCombatSpells(keeper, AttackType.offHand);
         assert(keeper.values.get!UNIT_FIELD_HEALTH == struck - 25, "not for the other hand");
 
         // An enchantment instead (a poison: its spell 100% of the time, by its amount): it procs too.
@@ -6821,7 +6821,7 @@ unittest
         anduin.session.inWorld.enchanting.enchantItem(sword.fullGuid, poison, true, 1800);
         anduin.read();
         const poisoned = keeper.values.get!UNIT_FIELD_HEALTH;
-        anduin.session.inWorld.castItemCombatSpells(keeper, AttackType.mainHand);
+        anduin.session.inWorld.swinging.castItemCombatSpells(keeper, AttackType.mainHand);
         assert(keeper.values.get!UNIT_FIELD_HEALTH == poisoned - 25, "the enchantment's proc");
     }
 }

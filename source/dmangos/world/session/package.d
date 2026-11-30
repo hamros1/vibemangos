@@ -1677,7 +1677,7 @@ unittest
     assert(mesh.log == ["migrate 1->2"], "moved to the creature's node");
     auto there = mesh.remotes[2][c.account];
     there.update(50.msecs);
-    assert(there.inWorld.attacking == innkeeper && owned.ai.inCombat, "fighting there");
+    assert(there.inWorld.swinging.attacking == innkeeper && owned.ai.inCombat, "fighting there");
 
     // The ground is node 1's, but the fight keeps the player on node 2.
     now += 11.seconds;

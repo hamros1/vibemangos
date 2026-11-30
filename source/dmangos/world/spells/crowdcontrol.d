@@ -64,7 +64,7 @@ final class CrowdControl
             me.player.values.set!UNIT_FIELD_CHARMEDBY(npcCharmer);
             me.player.values.set!UNIT_FIELD_FACTIONTEMPLATE(caster.values.get!UNIT_FIELD_FACTIONTEMPLATE);
             me.interruptCast(SpellCastResult.interrupted);
-            me.stopAttack(false);
+            me.swinging.stopAttack(false);
             if (!controlLost)
                 loseControl();
             charmDecision = 0;
@@ -74,7 +74,7 @@ final class CrowdControl
             npcCharmer = 0;
             me.player.values.set!UNIT_FIELD_CHARMEDBY(0UL);
             me.player.values.set!UNIT_FIELD_FACTIONTEMPLATE(factionBeforeCharm);
-            me.stopAttack(false);
+            me.swinging.stopAttack(false);
             me.interruptCast(SpellCastResult.interrupted);
             if (controlLost)
                 regainControl();
@@ -112,7 +112,7 @@ final class CrowdControl
         const at = me.player.position;
         foreach (who; me.map.playersNear(at, 100))
         {
-            if (who.session is null || who.session is me || !who.alive || who.untouchable || !canAttack(me.relatingNow(), who.relating, env.clientData))
+            if (who.session is null || who.session is me || !who.alive || who.untouchable || !canAttack(me.swinging.relatingNow(), who.relating, env.clientData))
                 continue;
             // Another the same master holds is on its side (CMaNGOS: the charmer's faction, a friend).
             if (who.session.player !is null && who.session.player.values.get!(imported!"dmangos.world.objects.updatefields".UNIT_FIELD_CHARMEDBY) == npcCharmer)
@@ -146,8 +146,8 @@ final class CrowdControl
         me.player.movement.position.orientation = atan2(to.y - at.y, to.x - at.x);
         if (attack !is null && me.castSpell(attack, SpellTargets(TargetFlags.unit, enemy.combatGuid), false, 0) == SpellCastResult.ok)
             return;
-        if (me.attacking != enemy.combatGuid)
-            me.attackPlayer(enemy.session);
+        if (me.swinging.attacking != enemy.combatGuid)
+            me.swinging.attackPlayer(enemy.session);
         if (canReachWithMelee(me.player.fighter, enemy.fighter) || me.player.auras.has(AuraType.modRoot))
             return;
         const speed = me.player.speeds[MoveType.run];
@@ -220,7 +220,7 @@ final class CrowdControl
     private void loseControl()
     {
         controlLost = true;
-        me.stopAttack(false);
+        me.swinging.stopAttack(false);
         sendClientControl(false);
     }
 

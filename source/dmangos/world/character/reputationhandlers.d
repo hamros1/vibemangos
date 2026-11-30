@@ -229,7 +229,7 @@ final class Reputations
         float discount = reputationPriceDiscount(factionTemplate);
         if (me.honorRank.visualRank >= 3)
             if (const t = env.clientData.factionTemplates.lookup(factionTemplate))
-                if (isFriend(Relating(0, t, false, 0, 0, true), me.relatingNow(), env.clientData))
+                if (isFriend(Relating(0, t, false, 0, 0, true), me.swinging.relatingNow(), env.clientData))
                     discount -= 0.1f;
         return discount;
     }
@@ -307,9 +307,9 @@ package(dmangos.world):
             return t !is null && t.faction == faction;
         }
 
-        if (me.attacking && ofFaction(cast(Creature) me.map.findObject(me.attacking)))
-            me.stopAttack(false);
-        foreach (guid; me.threateners)
+        if (me.swinging.attacking && ofFaction(cast(Creature) me.map.findObject(me.swinging.attacking)))
+            me.swinging.stopAttack(false);
+        foreach (guid; me.swinging.threateners)
             if (auto c = cast(Creature) me.map.findObject(guid))
                 if (ofFaction(c) && c.ai !is null)
                     c.ai.forget(me.player.guid, me.map);
@@ -479,7 +479,7 @@ unittest
     me.addAura(aura);
     auto r = ByteReader(bodyOf(anduin.read(), Opcode.SMSG_SET_FORCED_REACTIONS));
     assert(r.read!uint == 1 && r.read!uint == defias && r.read!uint == ReputationRank.friendly);
-    assert((*me.relatingNow().forced).get(defias, ReputationRank.hated) == ReputationRank.friendly);
+    assert((*me.swinging.relatingNow().forced).get(defias, ReputationRank.hated) == ReputationRank.friendly);
     me.removeAura(me.player.auras.find(disguise));
     assert(bodyOf(anduin.read(), Opcode.SMSG_SET_FORCED_REACTIONS) == [0, 0, 0, 0], "none forced now");
 }

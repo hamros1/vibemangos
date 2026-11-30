@@ -12,8 +12,23 @@ module dmangos.world.combat.combathandlers;
 
 
 /// See the module documentation.
-mixin template CombatHandlers()
+final class Swinging
 {
+    import dmangos.world.social.group : GroupUpdate;
+    import dmangos.protocol.unit : ServerStandStateUpdate;
+    import core.time : Duration;
+    import dmangos.world.character : Character;
+    import dmangos.world.session : Handles, WorldState;
+    import dmangos.bytes;
+
+    private Character me;
+
+    ///
+    this(Character me)
+    {
+        this.me = me;
+    }
+
     import dmangos.protocol.combat : ClientSetSheathed;
     import dmangos.protocol.combat : attackStartPacket, attackStopPacket, attackSwingBadFacing, attackSwingCantAttack, attackSwingDeadTarget, attackSwingNotInRange, attackerStateUpdate;
     import core.time : MonoTime, msecs, seconds;
@@ -31,10 +46,10 @@ mixin template CombatHandlers()
     import dmangos.world.combat.unit : Blow, BlowKind, dealDamage, UnitKind, UnitRef;
 
     /// The shared map can contain players from other realms in the same battleground.
-    package typeof(this) playerOnMap(ulong guid)
+    package(dmangos.world) typeof(me) playerOnMap(ulong guid)
     {
-        auto other = cast(typeof(this)) map.find(guid);
-        return other !is null && other.player !is null && other.map is map ? other : null;
+        auto other = cast(typeof(me)) me.map.find(guid);
+        return other !is null && other.player !is null && other.map is me.map ? other : null;
     }
 
     // -----------------------------------------------------------------------
@@ -44,16 +59,16 @@ mixin template CombatHandlers()
     /// How the relations see this player.
     package(dmangos.world) Relating relatingNow()
     {
-        ref const v = player.values;
-        if (crowdControl.npcCharmer)
-            return Relating(v.get!UNIT_FIELD_FLAGS, env.clientData.factionTemplates.lookup(v.get!UNIT_FIELD_FACTIONTEMPLATE), false, 0, 0, player.alive);
+        ref const v = me.player.values;
+        if (me.crowdControl.npcCharmer)
+            return Relating(v.get!UNIT_FIELD_FLAGS, me.env.clientData.factionTemplates.lookup(v.get!UNIT_FIELD_FACTIONTEMPLATE), false, 0, 0, me.player.alive);
         Relating r = Relating(v.get!UNIT_FIELD_FLAGS,
-            env.clientData.factionTemplates.lookup(v.get!UNIT_FIELD_FACTIONTEMPLATE), true, 1u << (player.data.race - 1),
-            1u << (player.data.classId - 1), v.get!UNIT_FIELD_HEALTH > 0, v.get!PLAYER_DUEL_ARBITER,
-            v.get!PLAYER_DUEL_TEAM, player.reputation, v.get!PLAYER_FLAGS);
-        r.controller = player.guid;
+            me.env.clientData.factionTemplates.lookup(v.get!UNIT_FIELD_FACTIONTEMPLATE), true, 1u << (me.player.data.race - 1),
+            1u << (me.player.data.classId - 1), v.get!UNIT_FIELD_HEALTH > 0, v.get!PLAYER_DUEL_ARBITER,
+            v.get!PLAYER_DUEL_TEAM, me.player.reputation, v.get!PLAYER_FLAGS);
+        r.controller = me.player.guid;
         r.mounted = v.get!UNIT_FIELD_MOUNTDISPLAYID != 0;
-        r.forced = &reputations.forcedReactions;
+        r.forced = &me.reputations.forcedReactions;
         return r;
     }
 
@@ -65,86 +80,86 @@ mixin template CombatHandlers()
      * damage breaks end, and a creature's swing trains its defense. A duel's opponent never kills: a
      * blow that would leaves 1 health and ends the duel. At no health left it dies.
      */
-    package void takeBlow(UnitRef attacker, uint damage, const Blow blow)
+    package(dmangos.world) void takeBlow(UnitRef attacker, uint damage, const Blow blow)
     {
-        if (player is null || player.values.get!UNIT_FIELD_HEALTH == 0 || godModeCheat)
+        if (me.player is null || me.player.values.get!UNIT_FIELD_HEALTH == 0 || me.godModeCheat)
             return;
         const swing = blow.kind == BlowKind.melee;
         if (swing && blow.melee.outcome == MeleeHitOutcome.evade)
             return;
         // Between players (a pet for its owner): the PvP flags (`dmangos.world.combat.pvp`).
         if (attacker.kind == UnitKind.player)
-            pvp.pvpHitBy(attacker.session, attacker.session.pvp.isPvP);
+            me.pvp.pvpHitBy(attacker.session, attacker.session.pvp.isPvP);
         else if (attacker.kind == UnitKind.creature && attacker.creature.petOwner)
-            pvp.pvpHitBy(playerOnMap(attacker.creature.petOwner),
+            me.pvp.pvpHitBy(playerOnMap(attacker.creature.petOwner),
                 (attacker.creature.values.get!UNIT_FIELD_FLAGS & UnitFlags.pvp) != 0);
         else if (blow.remotePlayer)
-            pvp.flagFromPvPHit(blow.remotePlayerPvP);
-        if (blow.kind != BlowKind.periodic && player.values.getByte!UNIT_FIELD_BYTES_1(0) != 0)
+            me.pvp.flagFromPvPHit(blow.remotePlayerPvP);
+        if (blow.kind != BlowKind.periodic && me.player.values.getByte!UNIT_FIELD_BYTES_1(0) != 0)
         {
-            player.values.setByte!UNIT_FIELD_BYTES_1(0, 0);
-            deliver(imported!"dmangos.protocol.packet".packet(ServerStandStateUpdate(0)));
+            me.player.values.setByte!UNIT_FIELD_BYTES_1(0, 0);
+            me.deliver(imported!"dmangos.protocol.packet".packet(ServerStandStateUpdate(0)));
         }
-        if (player.powerType == Power.rage)
+        if (me.player.powerType == Power.rage)
         {
             const d = &blow.melee;
             if (!swing && damage)
-                player.modifyPower(Power.rage, rageReward(player.data.level, damage, false));
+                me.player.modifyPower(Power.rage, rageReward(me.player.data.level, damage, false));
             else if (swing && d.cleanDamage && d.outcome != MeleeHitOutcome.dodge
                 && d.outcome != MeleeHitOutcome.parry && d.outcome != MeleeHitOutcome.miss)
-                player.modifyPower(Power.rage, rageReward(player.data.level, d.cleanDamage, false));
+                me.player.modifyPower(Power.rage, rageReward(me.player.data.level, d.cleanDamage, false));
         }
         if (swing && (blow.melee.hitInfo & HitInfo.criticalHit))
         {
             enum uint emoteWoundCritical = 34; // EMOTE_ONESHOT_WOUNDCRITICAL
-            map.sendToWatchers(this, imported!"dmangos.protocol.packet".packet(imported!"dmangos.protocol.chat".ServerEmote(emoteWoundCritical, player.guid)), true);
+            me.map.sendToWatchers(me, imported!"dmangos.protocol.packet".packet(imported!"dmangos.protocol.chat".ServerEmote(emoteWoundCritical, me.player.guid)), true);
         }
         if (!blow.suppressCombat)
             enterCombatFor(combatLinger);
         if (swing && attacker.kind == UnitKind.creature)
             updateCombatSkills(attacker.creature.template_.creatureType, AttackType.mainHand, true);
         else if (swing && attacker.replica !is null)
-            if (const template_ = attacker.replica.fields.get!OBJECT_FIELD_ENTRY in env.worldData.creatureTemplates)
+            if (const template_ = attacker.replica.fields.get!OBJECT_FIELD_ENTRY in me.env.worldData.creatureTemplates)
                 updateCombatSkills(template_.creatureType, AttackType.mainHand, true);
         if (damage)
-            interruptAuras(0x2 | 0x01000000); // AURA_INTERRUPT_FLAG_DAMAGE, _NON_PERIODIC_DAMAGE
-        const health = player.values.get!UNIT_FIELD_HEALTH;
-        if (damage >= health && attacker.kind == UnitKind.player && dueling.duelingWith(attacker.combatGuid))
+            me.interruptAuras(0x2 | 0x01000000); // AURA_INTERRUPT_FLAG_DAMAGE, _NON_PERIODIC_DAMAGE
+        const health = me.player.values.get!UNIT_FIELD_HEALTH;
+        if (damage >= health && attacker.kind == UnitKind.player && me.dueling.duelingWith(attacker.combatGuid))
         {
-            flushPlayerChanges();
-            return dueling.duelLost();
+            me.flushPlayerChanges();
+            return me.dueling.duelLost();
         }
-        if (damage && damage >= health && spiritOfRedemption()) // a priest's last breath (Spirit of Redemption)
+        if (damage && damage >= health && me.spiritOfRedemption()) // a priest's last breath (Spirit of Redemption)
             return;
         const died = damage && damage >= health;
         if (damage)
-            player.values.set!UNIT_FIELD_HEALTH(died ? 0 : health - damage);
-        flushPlayerChanges();
-        if (auto group = groups.of(player.guid))
-            group.updatePlayerOutOfRange(this, GroupUpdate.currentHealth | GroupUpdate.currentPower);
+            me.player.values.set!UNIT_FIELD_HEALTH(died ? 0 : health - damage);
+        me.flushPlayerChanges();
+        if (auto group = me.groups.of(me.player.guid))
+            group.updatePlayerOutOfRange(me, GroupUpdate.currentHealth | GroupUpdate.currentPower);
         if (died)
         {
             // The player died: honor to the player who killed (or whose pet did), and its group.
-            typeof(this) killer;
+            typeof(me) killer;
             if (attacker.kind == UnitKind.player)
                 killer = attacker.session;
             else if (attacker.kind == UnitKind.creature && attacker.creature.petOwner)
                 killer = playerOnMap(attacker.creature.petOwner);
-            if (killer !is null && killer !is this)
-                killer.playerKilledByMe(this);
-            if (auto copy = battlefield.currentBattleground()) // the battleground counts the death and the kill
-                copy.playerKilled(victim: player.guid,
-                    killer: killer !is null && killer !is this ? killer.player.guid : blow.remotePlayer);
+            if (killer !is null && killer !is me)
+                killer.playerKilledByMe(me);
+            if (auto copy = me.battlefield.currentBattleground()) // the battleground counts the death and the kill
+                copy.playerKilled(victim: me.player.guid,
+                    killer: killer !is null && killer !is me ? killer.player.guid : blow.remotePlayer);
             // Gear wears by a tenth unless a player's side killed (the player, its pet, totem or guardian), nor in
             // a battleground (`Unit::DealDamage`: `!responsiblePlayer && !InBattleGround()`).
             const byPlayerSide = blow.remotePlayer != 0 || attacker.kind == UnitKind.player || (attacker.kind == UnitKind.creature
                 && (attacker.creature.petOwner || attacker.creature.totemOwner || attacker.creature.guardianOwner));
-            death.playerDied(!byPlayerSide && battlefield.currentBattleground() is null);
+            me.death.playerDied(!byPlayerSide && me.battlefield.currentBattleground() is null);
         }
     }
 
     /// See `UnitRef.threatAdded`: a creature fights this player; it is in combat while any does.
-    package void addThreatener(ulong creature)
+    package(dmangos.world) void addThreatener(ulong creature)
     {
         threatenedBy[creature] = true;
         enterCombatFor(combatLinger);
@@ -162,17 +177,17 @@ mixin template CombatHandlers()
         return threatenedBy.keys;
     }
 
-private:
+package(dmangos.world):
     bool[ulong] threatenedBy;      // the creatures that have this player in their threat list
 
     /// In combat (`UNIT_FLAG_IN_COMBAT`) at least for `linger` more.
     package(dmangos.world) void enterCombatFor(Duration linger)
     {
-        const until = env.now() + linger;
+        const until = me.env.now() + linger;
         if (until > combatUntil)
             combatUntil = until;
-        if (!(player.values.get!UNIT_FIELD_FLAGS & UnitFlags.inCombat))
-            player.values.set!UNIT_FIELD_FLAGS(player.values.get!UNIT_FIELD_FLAGS | UnitFlags.inCombat);
+        if (!(me.player.values.get!UNIT_FIELD_FLAGS & UnitFlags.inCombat))
+            me.player.values.set!UNIT_FIELD_FLAGS(me.player.values.get!UNIT_FIELD_FLAGS | UnitFlags.inCombat);
     }
 
     /**
@@ -182,7 +197,7 @@ private:
      */
     void playerKilled()
     {
-        death.playerDied(true);
+        me.death.playerDied(true);
     }
     package(dmangos.world) ulong attacking;       // the creature attacked
     bool meleeAttacking;           // swinging in melee (the client was sent `SMSG_ATTACKSTART`)
@@ -197,31 +212,31 @@ private:
     @Handles(Opcode.CMSG_ATTACKSWING, WorldState.inWorld)
     void handleAttackSwing(const ClientGuid request)
     {
-        if (crowdControl.npcCharmer)
+        if (me.crowdControl.npcCharmer)
             return;
-        auto enemy = cast(Creature) map.findObject(request.guid);
+        auto enemy = cast(Creature) me.map.findObject(request.guid);
         if (enemy is null)
         {
             // A player here (a duel's opponent, an enemy flagged for PvP)?
             auto other = playerOnMap(request.guid);
-            if (other !is null && other !is this)
+            if (other !is null && other !is me)
             {
-                if (!canAttackNow(relatingNow, other.relatingNow, env.clientData,
-                    groups.sameGroup(player.guid, other.player.guid)))
-                    return map.sendToWatchers(this, attackStopPacket(player.guid, other.player.guid,
+                if (!canAttackNow(relatingNow, other.swinging.relatingNow, me.env.clientData,
+                    me.groups.sameGroup(me.player.guid, other.player.guid)))
+                    return me.map.sendToWatchers(me, attackStopPacket(me.player.guid, other.player.guid,
                         false), true);
                 attackPlayer(other);
                 lastSwingError = SwingError.none;
                 return;
             }
             // Another node's creature: the fight is there.
-            actAtReplica(request.guid, ArrivalAction(request.guid));
+            me.actAtReplica(request.guid, ArrivalAction(request.guid));
             return;
         }
-        if (!canAttackNow(relatingNow, relatingOf(enemy), env.clientData))
+        if (!canAttackNow(relatingNow, relatingOf(enemy), me.env.clientData))
         {
             // Stop the attack state at the client.
-            map.sendToWatchers(this, attackStopPacket(player.guid, enemy.guid, false), true);
+            me.map.sendToWatchers(me, attackStopPacket(me.player.guid, enemy.guid, false), true);
             return;
         }
         attack(enemy);
@@ -232,12 +247,12 @@ private:
     @Handles(Opcode.CMSG_ATTACKSTOP, WorldState.inWorld)
     void handleAttackStop()
     {
-        if (crowdControl.npcCharmer)
+        if (me.crowdControl.npcCharmer)
             return;
         const meleeOn = meleeAttacking && attacking != 0;
         stopAttack(true);
         if (!meleeOn)
-            map.sendToWatchers(this, attackStopPacket(player.guid, 0, false), true);
+            me.map.sendToWatchers(me, attackStopPacket(me.player.guid, 0, false), true);
     }
 
     /// The client draws or sheathes its weapons.
@@ -247,8 +262,8 @@ private:
         enum maxSheathState = 3;
         if (request.sheathed >= maxSheathState)
             return;
-        player.values.setByte!UNIT_FIELD_BYTES_2(0, cast(ubyte) request.sheathed);
-        flushPlayerChanges();
+        me.player.values.setByte!UNIT_FIELD_BYTES_2(0, cast(ubyte) request.sheathed);
+        me.flushPlayerChanges();
     }
 
     /// How the relations see a creature.
@@ -258,7 +273,7 @@ private:
         if (creature.ai !is null)
             return creature.ai.relatingOf();
         Relating r = Relating(creature.values.get!UNIT_FIELD_FLAGS,
-            env.clientData.factionTemplates.lookup(creature.values.get!UNIT_FIELD_FACTIONTEMPLATE), false, 0, 0,
+            me.env.clientData.factionTemplates.lookup(creature.values.get!UNIT_FIELD_FACTIONTEMPLATE), false, 0, 0,
             creature.alive);
         r.playerOwned = creature.petOwner != 0 || creature.guardianOwner != 0;
         r.controller = creature.petOwner ? creature.petOwner : creature.guardianOwner;
@@ -268,7 +283,7 @@ private:
     /// Attacks `victim` in melee; false if it cannot.
     bool attack(Creature victim)
     {
-        if (!player.alive || !victim.alive || victim.ai.runningHome || mounting.mounted) // no melee mounted (`Unit::Attack`)
+        if (!me.player.alive || !victim.alive || victim.ai.runningHome || me.mounting.mounted) // no melee mounted (`Unit::Attack`)
             return false;
         if (attacking)
         {
@@ -280,12 +295,12 @@ private:
             stopAttack(false, true);
         }
         attacking = victim.guid;
-        victim.attackers[player.guid] = true;
+        victim.attackers[me.player.guid] = true;
         // The off hand starts half a swing late.
-        if (player.fighter.dualWield)
-            attackTimer[AttackType.offHand] = player.stats.attackTime[AttackType.offHand] / 2;
+        if (me.player.fighter.dualWield)
+            attackTimer[AttackType.offHand] = me.player.stats.attackTime[AttackType.offHand] / 2;
         meleeAttackStart(victim);
-        petAssistAgainst(victim.guid); // the pet joins its owner's attack
+        me.petAssistAgainst(victim.guid); // the pet joins its owner's attack
         return true;
     }
 
@@ -300,21 +315,21 @@ private:
     {
         if (meleeAttacking)
             return;
-        interruptAuras(0x00001000); // AURA_INTERRUPT_FLAG_ATTACKING
+        me.interruptAuras(0x00001000); // AURA_INTERRUPT_FLAG_ATTACKING
         meleeAttacking = true;
-        map.sendToWatchers(this, attackStartPacket(player.guid, victim), true);
+        me.map.sendToWatchers(me, attackStartPacket(me.player.guid, victim), true);
     }
 
     /// Attacks a player (a duel's opponent) in melee.
-    package(dmangos.world) void attackPlayer(typeof(this) other)
+    package(dmangos.world) void attackPlayer(typeof(me) other)
     {
-        if (!player.alive || mounting.mounted)
+        if (!me.player.alive || me.mounting.mounted)
             return;
         if (attacking && attacking != other.player.guid)
             stopAttack(false, true);
         attacking = other.player.guid;
-        if (player.fighter.dualWield)
-            attackTimer[AttackType.offHand] = player.stats.attackTime[AttackType.offHand] / 2;
+        if (me.player.fighter.dualWield)
+            attackTimer[AttackType.offHand] = me.player.stats.attackTime[AttackType.offHand] / 2;
         meleeAttackStartAt(other.player.guid);
     }
 
@@ -324,9 +339,9 @@ private:
     {
         import dmangos.world.combat : parryHasted;
 
-        const hand = player.fighter.dualWield && attackTimer[AttackType.offHand] < attackTimer[AttackType.mainHand]
+        const hand = me.player.fighter.dualWield && attackTimer[AttackType.offHand] < attackTimer[AttackType.mainHand]
             ? AttackType.offHand : AttackType.mainHand;
-        attackTimer[hand] = parryHasted(attackTimer[hand], player.stats.attackTime[hand]);
+        attackTimer[hand] = parryHasted(attackTimer[hand], me.player.stats.attackTime[hand]);
     }
 
     /**
@@ -340,29 +355,29 @@ private:
     {
         if (d.outcome == MeleeHitOutcome.dodge || d.outcome == MeleeHitOutcome.parry)
         {
-            const average = (player.stats.damage[type].min + player.stats.damage[type].max) / 2;
-            return rageReward(player.data.level, cast(uint) average, true) * 3 / 4;
+            const average = (me.player.stats.damage[type].min + me.player.stats.damage[type].max) / 2;
+            return rageReward(me.player.data.level, cast(uint) average, true) * 3 / 4;
         }
-        return rageReward(player.data.level, d.damage, true);
+        return rageReward(me.player.data.level, d.damage, true);
     }
 
     /// A melee swing at a player.
-    void swingAtPlayer(typeof(this) other, AttackType type)
+    void swingAtPlayer(typeof(me) other, AttackType type)
     {
         // A spell for the next swing (Heroic Strike) is cast instead of it, at a player as at a creature.
-        if (type == AttackType.mainHand && swingSpell(other.combatGuid))
+        if (type == AttackType.mainHand && me.swingSpell(other.combatGuid))
             return;
-        auto attacker = player.fighter;
-        attacker.queuedMeleeSpell = nextSwing.active;
-        auto d = calculateMeleeDamage(attacker, other.player.fighter, type, map.random);
+        auto attacker = me.player.fighter;
+        attacker.queuedMeleeSpell = me.nextSwing.active;
+        auto d = calculateMeleeDamage(attacker, other.player.fighter, type, me.map.random);
         if ((d.absorbed = other.absorbIncoming(d.school, d.damage)) != 0)
             d.hitInfo |= HitInfo.absorb;
-        map.sendToWatchers(this, attackerStateUpdate(d), true);
+        me.map.sendToWatchers(me, attackerStateUpdate(d), true);
         enterCombatFor(combatLinger);
-        if (player.powerType == Power.rage && type != AttackType.ranged)
-            player.modifyPower(Power.rage, swingRage(d, type));
-        flushPlayerChanges();
-        dealDamage(unit, other.unit, d.damage, Blow.swing(d));
+        if (me.player.powerType == Power.rage && type != AttackType.ranged)
+            me.player.modifyPower(Power.rage, swingRage(d, type));
+        me.flushPlayerChanges();
+        dealDamage(me.unit, other.unit, d.damage, Blow.swing(d));
         if (d.damage && other.player !is null && other.player.alive)
         {
             import dmangos.world.spells.aurahandlers : ProcFlag;
@@ -378,9 +393,9 @@ private:
         import dmangos.world.spells.procs : ProcHit, procExOfSwing;
 
         const hit = ProcHit(null, procExOfSwing(d.outcome), d.damage, cast(ubyte) hand);
-        procAuras(ProcFlag.dealMeleeSwing, victim, hit);
+        me.procAuras(ProcFlag.dealMeleeSwing, victim, hit);
         if (victim.alive)
-            victimAuraProcs(victim, ProcFlag.dealMeleeSwing, hit);
+            me.victimAuraProcs(victim, ProcFlag.dealMeleeSwing, hit);
     }
 
     /**
@@ -389,19 +404,19 @@ private:
      */
     package(dmangos.world) void stopAttack(bool clientInitiated, bool targetSwitch = false)
     {
-        if (player is null)
+        if (me.player is null)
             return;
         if (!clientInitiated)
-            deliver(imported!"dmangos.protocol.combat".cancelCombat()); // the client stops swinging
+            me.deliver(imported!"dmangos.protocol.combat".cancelCombat()); // the client stops swinging
         if (meleeAttacking)
         {
             meleeAttacking = false;
-            map.sendToWatchers(this, attackStopPacket(player.guid, attacking, false), true);
+            me.map.sendToWatchers(me, attackStopPacket(me.player.guid, attacking, false), true);
         }
         if (attacking)
         {
-            if (auto victim = cast(Creature) map.findObject(attacking))
-                victim.attackers.remove(player.guid);
+            if (auto victim = cast(Creature) me.map.findObject(attacking))
+                victim.attackers.remove(me.player.guid);
             attacking = 0;
         }
     }
@@ -418,27 +433,27 @@ private:
             timer = ms >= timer ? 0 : timer - ms;
         // Stunned, feared, disoriented or pacified, it does not swing (CMaNGOS's `UNIT_STAT_CAN_NOT_REACT`).
         enum uint cannotSwing = UnitFlags.stunned | UnitFlags.fleeing | UnitFlags.confused | UnitFlags.pacified;
-        if (meleeAttacking && !(player.values.get!UNIT_FIELD_FLAGS & cannotSwing))
+        if (meleeAttacking && !(me.player.values.get!UNIT_FIELD_FLAGS & cannotSwing))
             updateMeleeAttackingState();
-        if (player.values.get!UNIT_FIELD_FLAGS & UnitFlags.inCombat && threatenedBy.length == 0
-            && env.now() >= combatUntil)
+        if (me.player.values.get!UNIT_FIELD_FLAGS & UnitFlags.inCombat && threatenedBy.length == 0
+            && me.env.now() >= combatUntil)
         {
-            player.values.set!UNIT_FIELD_FLAGS(player.values.get!UNIT_FIELD_FLAGS & ~UnitFlags.inCombat);
-            pvp.pvpLeftCombat();
-            flushPlayerChanges();
+            me.player.values.set!UNIT_FIELD_FLAGS(me.player.values.get!UNIT_FIELD_FLAGS & ~UnitFlags.inCombat);
+            me.pvp.pvpLeftCombat();
+            me.flushPlayerChanges();
         }
     }
 
     /// Whether the player is in combat.
     package(dmangos.world) @property bool inCombat() const
     {
-        return player !is null && (player.values.get!UNIT_FIELD_FLAGS & UnitFlags.inCombat) != 0;
+        return me.player !is null && (me.player.values.get!UNIT_FIELD_FLAGS & UnitFlags.inCombat) != 0;
     }
 
     /// The swing loop against a player: the same checks, both hands as against a creature.
-    void updateMeleeAgainstPlayer(typeof(this) other)
+    void updateMeleeAgainstPlayer(typeof(me) other)
     {
-        const self = player.fighter, target = other.player.fighter;
+        const self = me.player.fighter, target = other.player.fighter;
         const dualWield = self.dualWield;
         if (attackTimer[AttackType.mainHand] && !(dualWield && attackTimer[AttackType.offHand] == 0))
             return;
@@ -449,8 +464,8 @@ private:
             error = SwingError.badFacing;
         else if (!target.alive)
             error = SwingError.targetNotAlive;
-        else if (!canAttack(relatingNow, other.relatingNow, env.clientData,
-            groups.sameGroup(player.guid, other.player.guid)))
+        else if (!canAttack(relatingNow, other.swinging.relatingNow, me.env.clientData,
+            me.groups.sameGroup(me.player.guid, other.player.guid)))
             return stopAttack(false); // the duel is over
         else
         {
@@ -460,14 +475,14 @@ private:
                 if (dualWield && attackTimer[AttackType.offHand] < attackDisplayDelay)
                     attackTimer[AttackType.offHand] = attackDisplayDelay;
                 swingAtPlayer(other, AttackType.mainHand);
-                attackTimer[AttackType.mainHand] = player.stats.attackTime[AttackType.mainHand];
+                attackTimer[AttackType.mainHand] = me.player.stats.attackTime[AttackType.mainHand];
             }
             if (dualWield && attackTimer[AttackType.offHand] == 0 && other.player.alive)
             {
                 if (attackTimer[AttackType.mainHand] < attackDisplayDelay)
                     attackTimer[AttackType.mainHand] = attackDisplayDelay;
                 swingAtPlayer(other, AttackType.offHand);
-                attackTimer[AttackType.offHand] = player.stats.attackTime[AttackType.offHand];
+                attackTimer[AttackType.offHand] = me.player.stats.attackTime[AttackType.offHand];
             }
         }
         if (error != SwingError.none)
@@ -480,11 +495,11 @@ private:
         if (error != lastSwingError)
         {
             if (error == SwingError.notInRange)
-                deliver(attackSwingNotInRange());
+                me.deliver(attackSwingNotInRange());
             else if (error == SwingError.badFacing)
-                deliver(attackSwingBadFacing());
+                me.deliver(attackSwingBadFacing());
             else if (error == SwingError.targetNotAlive)
-                deliver(attackSwingDeadTarget());
+                me.deliver(attackSwingDeadTarget());
             lastSwingError = error;
         }
     }
@@ -492,7 +507,7 @@ private:
     /// See `updateMelee`.
     void updateMeleeAttackingState()
     {
-        auto victim = cast(Creature) map.findObject(attacking);
+        auto victim = cast(Creature) me.map.findObject(attacking);
         if (victim is null)
         {
             auto other = playerOnMap(attacking);
@@ -500,8 +515,8 @@ private:
                 return stopAttack(false);
             return updateMeleeAgainstPlayer(other);
         }
-        const self = player.fighter;
-        if (extraAttacks)
+        const self = me.player.fighter;
+        if (me.extraAttacks)
             swingExtraAttacks(victim);
         const dualWield = self.dualWield;
         if (attackTimer[AttackType.mainHand] && !(dualWield && attackTimer[AttackType.offHand] == 0))
@@ -514,7 +529,7 @@ private:
             error = SwingError.badFacing;
         else if (!victim.alive)
             error = SwingError.targetNotAlive;
-        else if (!canAttack(relatingNow, relatingOf(victim), env.clientData))
+        else if (!canAttack(relatingNow, relatingOf(victim), me.env.clientData))
             error = SwingError.cantAttack;
         else
         {
@@ -524,14 +539,14 @@ private:
                 if (dualWield && attackTimer[AttackType.offHand] < attackDisplayDelay)
                     attackTimer[AttackType.offHand] = attackDisplayDelay;
                 swing(victim, AttackType.mainHand);
-                attackTimer[AttackType.mainHand] = player.stats.attackTime[AttackType.mainHand];
+                attackTimer[AttackType.mainHand] = me.player.stats.attackTime[AttackType.mainHand];
             }
             if (dualWield && attackTimer[AttackType.offHand] == 0 && victim.alive)
             {
                 if (attackTimer[AttackType.mainHand] < attackDisplayDelay)
                     attackTimer[AttackType.mainHand] = attackDisplayDelay;
                 swing(victim, AttackType.offHand);
-                attackTimer[AttackType.offHand] = player.stats.attackTime[AttackType.offHand];
+                attackTimer[AttackType.offHand] = me.player.stats.attackTime[AttackType.offHand];
             }
         }
         if (error != SwingError.none)
@@ -549,16 +564,16 @@ private:
             case SwingError.none:
                 break;
             case SwingError.notInRange:
-                deliver(attackSwingNotInRange());
+                me.deliver(attackSwingNotInRange());
                 break;
             case SwingError.badFacing:
-                deliver(attackSwingBadFacing());
+                me.deliver(attackSwingBadFacing());
                 break;
             case SwingError.targetNotAlive:
-                deliver(attackSwingDeadTarget());
+                me.deliver(attackSwingDeadTarget());
                 break;
             case SwingError.cantAttack:
-                deliver(attackSwingCantAttack());
+                me.deliver(attackSwingCantAttack());
                 break;
             }
             lastSwingError = error;
@@ -571,15 +586,15 @@ private:
      */
     void swingExtraAttacks(Creature victim)
     {
-        const self = player.fighter, target = victim.fighter;
-        if (!canReachWithMelee(self, target) || !victim.alive || !canAttack(relatingNow, relatingOf(victim), env.clientData))
+        const self = me.player.fighter, target = victim.fighter;
+        if (!canReachWithMelee(self, target) || !victim.alive || !canAttack(relatingNow, relatingOf(victim), me.env.clientData))
             return;
-        extraAttacksExecuting = true;
+        me.extraAttacksExecuting = true;
         scope (exit)
-            extraAttacksExecuting = false;
-        for (; extraAttacks && victim.alive; --extraAttacks)
+            me.extraAttacksExecuting = false;
+        for (; me.extraAttacks && victim.alive; --me.extraAttacks)
             swing(victim, AttackType.mainHand);
-        extraAttacks = 0;
+        me.extraAttacks = 0;
     }
 
     /**
@@ -589,33 +604,33 @@ private:
     package(dmangos.world) void swing(Creature victim, AttackType type)
     {
         // A spell for the next swing (Heroic Strike) is cast instead of it.
-        if (type == AttackType.mainHand && swingSpell(victim.guid))
+        if (type == AttackType.mainHand && me.swingSpell(victim.guid))
             return;
-        auto attacker = player.fighter;
-        attacker.queuedMeleeSpell = nextSwing.active;
-        auto target = map.unitOf(victim);
-        auto d = calculateMeleeDamage(attacker, target.fighter, type, map.random);
+        auto attacker = me.player.fighter;
+        attacker.queuedMeleeSpell = me.nextSwing.active;
+        auto target = me.map.unitOf(victim);
+        auto d = calculateMeleeDamage(attacker, target.fighter, type, me.map.random);
         if ((d.absorbed = target.absorb(d.school, d.damage)) != 0)
             d.hitInfo |= HitInfo.absorb;
-        map.sendToWatchers(this, attackerStateUpdate(d), true);
+        me.map.sendToWatchers(me, attackerStateUpdate(d), true);
 
         // In combat from the first swing, until a while after the last.
         enterCombatFor(combatLinger);
 
         if (d.targetState == VictimState.evades)
-            return flushPlayerChanges();
+            return me.flushPlayerChanges();
         updateCombatSkills(victim.template_.creatureType, type, false);
         if (d.hitInfo & HitInfo.criticalHit)
         {
             enum uint emoteWoundCritical = 34; // EMOTE_ONESHOT_WOUNDCRITICAL
-            map.sendToObservers(victim.guid, imported!"dmangos.protocol.packet".packet(imported!"dmangos.protocol.chat".ServerEmote(emoteWoundCritical, victim.guid)));
+            me.map.sendToObservers(victim.guid, imported!"dmangos.protocol.packet".packet(imported!"dmangos.protocol.chat".ServerEmote(emoteWoundCritical, victim.guid)));
         }
         // Rage from weapon damage dealt, then the damage.
-        if (player.powerType == Power.rage && type != AttackType.ranged)
-            player.modifyPower(Power.rage, swingRage(d, type));
-        flushPlayerChanges();
+        if (me.player.powerType == Power.rage && type != AttackType.ranged)
+            me.player.modifyPower(Power.rage, swingRage(d, type));
+        me.flushPlayerChanges();
         // The creature fights back, takes it as threat, and may die of it.
-        dealDamage(unit, target, d.damage, Blow.swing(d));
+        dealDamage(me.unit, target, d.damage, Blow.swing(d));
         if (d.damage && victim.alive)
         {
             import dmangos.world.spells.aurahandlers : ProcFlag;
@@ -643,11 +658,11 @@ private:
             equipmentSlotRanged;
 
         enum uint chanceOnHit = 2;
-        procHand = type; // Flametongue's speed is its weapon's
+        me.procHand = type; // Flametongue's speed is its weapon's
         uint[] procs;
         foreach (ubyte slot; 0 .. equipmentSlotEnd)
         {
-            const item = player.inventory.equipped(slot);
+            const item = me.player.inventory.equipped(slot);
             if (item is null || item.proto is null || (item.maxDurability && item.durability == 0))
                 continue;
             const weaponSlot = slot == equipmentSlotMainhand || slot == equipmentSlotOffhand || slot == equipmentSlotRanged;
@@ -659,12 +674,12 @@ private:
             {
                 if (s.id == 0 || s.trigger != chanceOnHit)
                     continue;
-                const spell = env.worldData.spells.spell(s.id);
+                const spell = me.env.worldData.spells.spell(s.id);
                 if (spell is null)
                     continue;
-                const speed = player.values.get!UNIT_FIELD_BASEATTACKTIME(type == AttackType.offHand ? 1 : 0);
+                const speed = me.player.values.get!UNIT_FIELD_BASEATTACKTIME(type == AttackType.offHand ? 1 : 0);
                 const chance = s.ppmRate > 0 ? speed * s.ppmRate / 600.0f : float(spell.casting.procChance);
-                if (uniform01(map.random) * 100 < chance)
+                if (uniform01(me.map.random) * 100 < chance)
                     procs ~= s.id;
             }
             if (!weaponSlot || slot != own)
@@ -673,16 +688,16 @@ private:
 
             foreach (e; 0 .. enchantmentSlots)
             {
-                const effects = item.enchantment(e) in env.worldData.enchantmentEffects;
+                const effects = item.enchantment(e) in me.env.worldData.enchantmentEffects;
                 if (effects is null)
                     continue;
                 foreach (ref effect; *effects)
                 {
-                    if (effect.type != EnchantmentType.combatSpell || env.worldData.spells.spell(effect.arg) is null)
+                    if (effect.type != EnchantmentType.combatSpell || me.env.worldData.spells.spell(effect.arg) is null)
                         continue;
                     const speed = item.proto.details.delay;
                     float chance;
-                    if (const ppm = effect.arg in env.worldData.enchantProcRates)
+                    if (const ppm = effect.arg in me.env.worldData.enchantProcRates)
                         chance = speed * *ppm / 600.0f;
                     else if (effect.amount)
                         chance = effect.amount;
@@ -690,15 +705,15 @@ private:
                         chance = speed * (type == AttackType.offHand ? 1.6f : 1.8f) / 1000.0f;
                     // Its spell's chance modifiers (`SPELLMOD_CHANCE_OF_SUCCESS`: Improved Poisons' "increases the
                     // chance to apply poisons to your target by 10%").
-                    chance = spellMod(imported!"dmangos.world.spells.modifiers".SpellModOp.chanceOfSuccess, env.worldData.spells.spell(effect.arg), chance);
-                    if (uniform01(map.random) * 100 < chance)
+                    chance = me.spellMod(imported!"dmangos.world.spells.modifiers".SpellModOp.chanceOfSuccess, me.env.worldData.spells.spell(effect.arg), chance);
+                    if (uniform01(me.map.random) * 100 < chance)
                         procs ~= effect.arg;
                 }
             }
         }
         foreach (id; procs)
             if (victim.alive)
-                castTriggeredAt(id, victim.guid);
+                me.castTriggeredAt(id, victim.guid);
     }
 
     /**
@@ -715,28 +730,28 @@ private:
         enum uint critter = 8, skillDefense = 95;
         if (creatureType == critter)
             return;
-        const skillId = defence ? skillDefense : player.weaponSkillFor(type);
+        const skillId = defence ? skillDefense : me.player.weaponSkillFor(type);
         if (skillId == 0)
             return;
-        const pair = player.skillValue(skillId);
+        const pair = me.player.skillValue(skillId);
         const skill = pair[0], cap = pair[1];
         const room = int(cap) - int(skill);
         if (room <= 0 || skill == 0)
             return;
         float chance = float(room / 5 > 1 ? room / 5 : 1) / (cap / 5.0f) * 100;
         if (!defence)
-            chance += chance * 0.02f * player.values.get!UNIT_FIELD_STAT0(Stat.intellect);
-        if (uniform01(map.random) * 100 >= chance)
+            chance += chance * 0.02f * me.player.values.get!UNIT_FIELD_STAT0(Stat.intellect);
+        if (uniform01(me.map.random) * 100 >= chance)
             return;
         // The skill's roll: the nearer the maximum, the less likely.
-        if (skill * 512 >= cap * uniform!"[]"(0, 512, map.random))
+        if (skill * 512 >= cap * uniform!"[]"(0, 512, me.map.random))
             return;
         const raised = cast(ushort) min(skill + 1, cap);
-        player.setSkill(skillId, raised, cap);
-        player.recordSkillRow(NewSkill(skillId, raised, cap));
-        env.worldDatabase.saveSkill(player.data.guid, skillId, raised, cap);
-        player.refreshChances(env.worldData);
-        flushPlayerChanges();
+        me.player.setSkill(skillId, raised, cap);
+        me.player.recordSkillRow(NewSkill(skillId, raised, cap));
+        me.env.worldDatabase.saveSkill(me.player.data.guid, skillId, raised, cap);
+        me.player.refreshChances(me.env.worldData);
+        me.flushPlayerChanges();
     }
 
     /// The player killed a creature, as far as there is death yet: everyone attacking it stops.
@@ -747,33 +762,33 @@ private:
         import dmangos.world.character.experience : grayLevel;
 
         // A kill worth experience: auras that proc on a kill.
-        if (victim.values.get!UNIT_FIELD_LEVEL > grayLevel(player.data.level))
-            procAuras(ProcFlag.kill, UnitRef.init);
+        if (victim.values.get!UNIT_FIELD_LEVEL > grayLevel(me.player.data.level))
+            me.procAuras(ProcFlag.kill, UnitRef.init);
 
         foreach (guid, _; victim.attackers)
             if (auto other = playerOnMap(guid))
-                if (other !is this)
-                    other.stopAttack(false);
+                if (other !is me)
+                    other.swinging.stopAttack(false);
         stopAttack(false);
         if (victim.petOwner)
         {
             // Another's pet (a kill by a spell or a GM): dead for its owner, no reward.
-            map.creatureDeath(victim);
-            if (auto owner = cast(typeof(this)) map.find(victim.petOwner))
+            me.map.creatureDeath(victim);
+            if (auto owner = cast(typeof(me)) me.map.find(victim.petOwner))
                 owner.ownPetDied();
             return;
         }
-        victim.die(map, env.unixTime);
-        map.creatureDeaths.put(victim); // its dungeon's script and its respawn: the tick's deaths phase
-        looting.rewardKill(victim);
+        victim.die(me.map, me.env.unixTime);
+        me.map.creatureDeaths.put(victim); // its dungeon's script and its respawn: the tick's deaths phase
+        me.looting.rewardKill(victim);
         // The creature's death script (`dbscripts_on_creature_death`, by entry): the creature the source, the killer the target.
         {
             import dmangos.world.creatures.dbscripts : DbScriptType;
 
-            scripting.startScript(DbScriptType.creatureDeath, victim.template_.entry, map, victim.guid, player.guid);
+            me.scripting.startScript(DbScriptType.creatureDeath, victim.template_.entry, me.map, victim.guid, me.player.guid);
         }
         // See the death before the battleground switches the objective's spawns.
-        context.battlegroundCreatureKilled(map, victim.template_.entry, player.guid);
+        me.context.battlegroundCreatureKilled(me.map, victim.template_.entry, me.player.guid);
     }
 }
 
@@ -1261,7 +1276,7 @@ unittest
     assert(victim.player.values.get!UNIT_FIELD_HEALTH == 100 && !replies.length, "only the creature owner can send");
     owner.remoteSpells.creatureSwingArrived(1, first);
     owner.remoteSpells.creatureSwingArrived(1, first);
-    assert(victim.player.values.get!UNIT_FIELD_HEALTH == afterFirst && victim.inCombat && !victim.hasAuraOf(shield));
+    assert(victim.player.values.get!UNIT_FIELD_HEALTH == afterFirst && victim.swinging.inCombat && !victim.hasAuraOf(shield));
     assert(replies.length == 1 && replies[0].damage == damage - 7 && replies[0].retaliation.length == 1);
     assert(opcodesOf(client.read()).count(Opcode.SMSG_ATTACKERSTATEUPDATE) == 1);
     const confirmation = throughWire(replies[0]);
@@ -1513,16 +1528,16 @@ unittest
     MeleeDamage hit;
     hit.outcome = MeleeHitOutcome.normal;
     hit.damage = 20;
-    assert(me.swingRage(hit, AttackType.mainHand) == rageReward(level, 20, true));
+    assert(me.swinging.swingRage(hit, AttackType.mainHand) == rageReward(level, 20, true));
     const range = me.player.stats.damage[AttackType.mainHand];
     const average = cast(uint)((range.min + range.max) / 2);
     assert(average > 0);
     MeleeDamage dodged;
     dodged.outcome = MeleeHitOutcome.dodge;
-    assert(me.swingRage(dodged, AttackType.mainHand) == rageReward(level, average, true) * 3 / 4);
+    assert(me.swinging.swingRage(dodged, AttackType.mainHand) == rageReward(level, average, true) * 3 / 4);
     dodged.outcome = MeleeHitOutcome.parry;
-    assert(me.swingRage(dodged, AttackType.mainHand) == rageReward(level, average, true) * 3 / 4);
+    assert(me.swinging.swingRage(dodged, AttackType.mainHand) == rageReward(level, average, true) * 3 / 4);
     MeleeDamage missed;
     missed.outcome = MeleeHitOutcome.miss;
-    assert(me.swingRage(missed, AttackType.mainHand) == 0);
+    assert(me.swinging.swingRage(missed, AttackType.mainHand) == 0);
 }

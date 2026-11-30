@@ -262,7 +262,7 @@ package(dmangos.world):
             return sendTradeStatus(TradeStatus.targetTooFar);
         ArrivalAction action;
         action.tradeTarget = target;
-        if (me.inCombat || me.taxi.flying || !me.actAtReplica(target, action))
+        if (me.swinging.inCombat || me.taxi.flying || !me.actAtReplica(target, action))
             sendTradeStatus(TradeStatus.busy);
     }
 

@@ -326,8 +326,8 @@ private:
         else
             warning!"%s: '%s' left the world (%s); '%s' NOT saved: this node may no longer write (cluster lease lapsed)"(
                 remoteAddress, account.username, why, player.data.name);
-        if (attacking)
-            stopAttack(false);
+        if (swinging.attacking)
+            swinging.stopAttack(false);
         grouping.leaveGroupsOnLogout(loggingOut);
         if (authoritative)
             context.channelCommand(this, ChannelOp.leaveAll, null);
@@ -389,7 +389,7 @@ private:
             return 0;
         // Combat and control of another unit stay with that unit's simulation. Ordinary balancing
         // lets a taxi flight finish on its current node.
-        if (inCombat || taxi.flying || dueling.duel !is null || trading.tradeSide !is null || charmed !is null || crowdControl.npcCharmer)
+        if (swinging.inCombat || taxi.flying || dueling.duel !is null || trading.tradeSide !is null || charmed !is null || crowdControl.npcCharmer)
             return 0;
         // A gateway owns no ground, including the edge between two world nodes.
         const margin = env.settings.cluster.gateway ? 0 : migrationMargin;
@@ -420,7 +420,7 @@ private:
         }
 
         if (action.attack)
-            handleAttackSwing(ClientGuid(action.attack));
+            swinging.handleAttackSwing(ClientGuid(action.attack));
         if (action.tradeTarget)
             trading.initiateTrade(action.tradeTarget, false);
         if (action.noticedBy)
@@ -1011,7 +1011,7 @@ private:
         updateElevatorPassenger();
         if (player is null)
             return;
-        updateMelee(elapsed);
+        swinging.updateMelee(elapsed);
         if (player is null)
             return;
         updateSpells(elapsed);
@@ -1042,7 +1042,7 @@ private:
             const ms = cast(uint) regenTimer.takeAll().total!"msecs";
             // Only the living regenerate.
             if (player.deathState == DeathState.alive && player.regenerate(ms, config.rateHealth, config.rateMana, config.rateRageLoss, config.rateEnergy,
-                    inCombat))
+                    swinging.inCombat))
             {
                 flushPlayerChanges();
                 if (auto group = groups.of(player.guid))
@@ -1700,7 +1700,7 @@ private:
         if (a.distanceSq(b) > 28.0f ^^ 2)
             return;
         if (env.clientData.teamForRace(player.data.race) != env.clientData.teamForRace(other.player.data.race)
-            || (other !is this && canAttack(relatingNow(), other.relatingNow(), env.clientData)))
+            || (other !is this && canAttack(swinging.relatingNow(), other.swinging.relatingNow(), env.clientData)))
             return;
         deliver(imported!"dmangos.protocol.unit".inspect(request.guid));
     }

@@ -3441,9 +3441,9 @@ unittest
     assert(chained.length == 5, format!"expected five chained, got %s"(chained.length));
     assert(canAttack(s.heroUnit(free).relating, s.heroUnit(chained[0]).relating, s.w.context.client));
     s.run(2.seconds);
-    assert(s.heroes[chained[0]].session.inWorld.attacking == s.hero(free).guid,
+    assert(s.heroes[chained[0]].session.inWorld.swinging.attacking == s.hero(free).guid,
         format!"the charmed raider did not turn on the remaining ally (attacks %#x, free %#x)"(
-        s.heroes[chained[0]].session.inWorld.attacking, s.hero(free).guid));
+        s.heroes[chained[0]].session.inWorld.swinging.attacking, s.hero(free).guid));
     assert(s.runUntil(() => s.hero(chained[0]).auras.find(28410) is null, 30.seconds));
     foreach (k; chained)
     {

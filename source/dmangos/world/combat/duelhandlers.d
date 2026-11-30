@@ -152,8 +152,8 @@ package(dmangos.world):
             return;
         if (duel.startTime)
         {
-            me.stopAttack(false);
-            other.me.stopAttack(false);
+            me.swinging.stopAttack(false);
+            other.me.swinging.stopAttack(false);
             beg();
             return end(DuelEnd.won);
         }
@@ -214,9 +214,9 @@ package(dmangos.world):
     {
         auto other = opponent();
         me.player.values.set!UNIT_FIELD_HEALTH(1u);
-        me.stopAttack(false);
+        me.swinging.stopAttack(false);
         if (other !is null)
-            other.me.stopAttack(false);
+            other.me.swinging.stopAttack(false);
         beg();
         end(DuelEnd.won);
     }
