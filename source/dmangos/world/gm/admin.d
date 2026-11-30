@@ -2,18 +2,18 @@
  * Account administration, server operations, and shared character management.
  *
  * Each command's action is a function here taking first the player who typed it (`gm`); the catalog
- * (`dmangos.world.commandtable`) names it and `dmangos.world.commands` calls it.
+ * (`dmangos.world.gm.commandtable`) names it and `dmangos.world.gm.commands` calls it.
  */
-module dmangos.world.gmadmin;
+module dmangos.world.gm.admin;
 
 import dmangos.world.character : Character;
-import dmangos.world.gmstaff : itemLink, skillName;
+import dmangos.world.gm.staff : itemLink, skillName;
 import dmangos.world.session : WorldSession;
 
 import core.time : MonoTime;
 
 /// The number `text` starts with, read as `atoi` reads it (at most nine digits); 0 if none.
-package uint numberAtStart(const(char)[] text) pure nothrow @nogc @safe
+package(dmangos.world) uint numberAtStart(const(char)[] text) pure nothrow @nogc @safe
 {
     import std.ascii : isDigit;
 
@@ -35,7 +35,7 @@ unittest
 }
 
 /// The milliseconds since `started`, for the commands that say how long they took.
-package long msecsSince(MonoTime started)
+package(dmangos.world) long msecsSince(MonoTime started)
 {
     return (MonoTime.currTime - started).total!"msecs";
 }
@@ -50,12 +50,12 @@ import std.uni : sicmp, toLower;
 import dmangos.auth.accounts : AccountLevel;
 import dmangos.log : error, info, warning;
 import dmangos.script.api : EntityRef;
-import dmangos.world.commands : ChatColor, colored, dateTimeString, durationString,
+import dmangos.world.gm.commands : ChatColor, colored, dateTimeString, durationString,
     ctimeString, parseDuration, isIPv4Address, Nullable, Rest, secondsPerDay, secondsPerHour, secondsPerMinute;
 import dmangos.world.context : ShutdownTimer;
 import dmangos.world.database : LookupResult, LookupTable;
-import dmangos.world.gmadmin : msecsSince, numberAtStart;
-import dmangos.world.gmtargets : GmRemoteOp;
+import dmangos.world.gm.admin : msecsSince, numberAtStart;
+import dmangos.world.gm.targets : GmRemoteOp;
 import dmangos.world.map : packetBody;
 import dmangos.world.movement : Position;
 import dmangos.world.names : normalizedName;
@@ -857,7 +857,7 @@ bool handleIncreaseWeaponSkillCommand(Character gm, uint times = 1)
 }
 
 /// What a new character of `character`'s race, class and gender starts with, as character creation gives it.
-package bool startingAbilities(Character character, out NewCharacter fresh)
+package(dmangos.world) bool startingAbilities(Character character, out NewCharacter fresh)
 {
     import dmangos.world.playercreate : CharacterBuilder, CreateRequest;
 
@@ -1509,7 +1509,7 @@ unittest
     import dmangos.auth.accounts : AccountLevel;
     import dmangos.dbc : buildDbc;
     import dmangos.world.clientdata : factionFormat;
-    import dmangos.world.commands : ChatColor;
+    import dmangos.world.gm.commands : ChatColor;
     import dmangos.world.movement : Position;
     import dmangos.world.opcodes;
     import dmangos.world.packets : ClientGuid;
@@ -1548,7 +1548,7 @@ unittest
     import std.algorithm.searching : canFind;
     import dmangos.auth.accounts : AccountLevel;
     import dmangos.world.auras : AuraType, makeAura;
-    import dmangos.world.commands : ChatColor;
+    import dmangos.world.gm.commands : ChatColor;
     import dmangos.world.movement : Position;
     import dmangos.world.opcodes;
     import dmangos.world.packets : ClientGuid;
@@ -1653,7 +1653,7 @@ unittest
 // `.guild create`, `members` and `disband` on the GM itself (nothing selected), in ArcEmu's words.
 unittest
 {
-    import dmangos.world.commands : ChatColor;
+    import dmangos.world.gm.commands : ChatColor;
     import dmangos.world.testclient;
 
     auto db = newDatabase();
@@ -1687,7 +1687,7 @@ unittest
 unittest
 {
     import dmangos.auth.accounts : BanState;
-    import dmangos.world.commands : ChatColor;
+    import dmangos.world.gm.commands : ChatColor;
     import dmangos.world.testclient;
 
     auto db = newDatabase();

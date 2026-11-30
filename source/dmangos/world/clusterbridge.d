@@ -843,7 +843,7 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
     /// A GM command of another node's GM, for a player here (or, `appearAt`, for that GM, here).
     void gmRemote(ushort peer, const ref GmRemote m)
     {
-        import dmangos.world.gmtargets : GmSink;
+        import dmangos.world.gm.targets : GmSink;
         import dmangos.world.opcodes : ChatType, Language;
         import dmangos.protocol.chat : chatPacket;
 
@@ -851,11 +851,11 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
             const reply = chatPacket(ChatType.CHAT_MSG_SYSTEM, Language.LANG_UNIVERSAL, 0, text);
             node.sendTo(peer, DeliverTo(m.gm, cast(ushort) reply.opcode, reply.body_.dup));
         });
-        import dmangos.world.gmtargets : aboutInstances, everywhere, GmRemoteOp;
+        import dmangos.world.gm.targets : aboutInstances, everywhere, GmRemoteOp;
 
         if (aboutInstances(m.op))
         {
-            import dmangos.world.gminstance : describeInstance, resetAllHere, resetInstanceHere, shutdownInstanceHere;
+            import dmangos.world.gm.instance : describeInstance, resetAllHere, resetInstanceHere, shutdownInstanceHere;
 
             final switch (m.op)
             {

@@ -938,7 +938,7 @@ package:
     @Handles(Opcode.CMSG_PING, WorldState.characterScreen, WorldState.inWorld)
     void handlePing(const ClientPing ping)
     {
-        import dmangos.world.gmaccess : readGmAccess;
+        import dmangos.world.gm.access : readGmAccess;
 
         const now = env.now();
         if (pinged)

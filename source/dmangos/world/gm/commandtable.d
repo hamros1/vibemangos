@@ -1,5 +1,5 @@
 /// The in-game command catalog. Each action declares its syntax, description and access policy.
-module dmangos.world.commandtable;
+module dmangos.world.gm.commandtable;
 
 import dmangos.world.updatefields;
 

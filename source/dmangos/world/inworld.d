@@ -8,7 +8,7 @@
  * Movement is shown to those who see the player (`dmangos.world.map`) and
  * checked against the player's speed. Chat reaches those in range, the
  * group, a channel or one player, depending on its type; a message starting
- * with `.` may be a command (`dmangos.world.commands`).
+ * with `.` may be a command (`dmangos.world.gm.commands`).
  */
 module dmangos.world.inworld;
 

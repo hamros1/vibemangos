@@ -5,7 +5,7 @@
  * `dmangos.world.character.Character`; a handler calls them on the session of
  * the player it acts on.
  */
-module dmangos.world.gmactions;
+module dmangos.world.gm.actions;
 
 /// See the module documentation.
 mixin template GmActions()
@@ -22,7 +22,7 @@ mixin template GmActions()
 
 private:
     /// The player at `level`: the new level's stats, `SMSG_LEVELUP_INFO`, and the group told.
-    package void applyLevel(uint level)
+    package(dmangos.world) void applyLevel(uint level)
     {
         const changed = level != player.data.level;
         const info = player.changeLevel(level, env.worldData, env.clientData);
@@ -56,7 +56,7 @@ private:
 
     /// `.modify speed`: the run, swim and run-back speeds; the player is told with
     /// forced changes, those around it with moves. Swimming backwards keeps its speed.
-    package void applySpeed(float speed)
+    package(dmangos.world) void applySpeed(float speed)
     {
         player.speeds[MoveType.run] = speed;
         player.speeds[MoveType.swim] = speed;
@@ -76,13 +76,13 @@ private:
     }
 
     /// An order that only names the player: root, unroot, water walk, land walk.
-    package void sendMovementOrder(imported!"dmangos.protocol.movement".MoveOrder order)
+    package(dmangos.world) void sendMovementOrder(imported!"dmangos.protocol.movement".MoveOrder order)
     {
         deliver(imported!"dmangos.protocol.movement".movementOrder(order, player.guid, moveOrderCounter++));
     }
 
     /// A spell learned by a GM's command: the spellbook, `SMSG_LEARNED_SPELL`, and `character_spell`.
-    package bool learn(uint spell)
+    package(dmangos.world) bool learn(uint spell)
     {
         if (player.knowsSpell(spell) || env.worldData.spells.spell(spell) is null)
             return false;
@@ -98,7 +98,7 @@ private:
     }
 
     /// A spell forgotten. A spell taught by default comes back at the next login.
-    package bool unlearn(uint spell)
+    package(dmangos.world) bool unlearn(uint spell)
     {
         import std.algorithm.mutation : remove;
 
@@ -121,7 +121,7 @@ private:
     }
 
     /// A skill's value and maximum set, and its row saved; a maximum of 0 removes the skill.
-    package bool applySkill(uint skill, ushort value, ushort maximum)
+    package(dmangos.world) bool applySkill(uint skill, ushort value, ushort maximum)
     {
         if (!player.setSkill(skill, value, maximum))
             return false;
@@ -136,7 +136,7 @@ private:
      * limit and the room allow. Returns how many were given. The client's line (`SMSG_ITEM_PUSH_RESULT`) is a
      * GM's gift by default ("You create"); a quest's item is `received` and not `created`, a spell's both.
      */
-    package uint giveItem(uint entry, uint count, bool received = false, bool created = true, bool showInChat = true,
+    package(dmangos.world) uint giveItem(uint entry, uint count, bool received = false, bool created = true, bool showInChat = true,
         ulong creator = 0)
     {
         import dmangos.world.inventory : InventoryResult, ItemPosCount;
@@ -157,7 +157,7 @@ private:
     }
 
     /// Takes up to `count` of `entry` away, the backpack first. Returns how many.
-    package uint takeItem(uint entry, uint count)
+    package(dmangos.world) uint takeItem(uint entry, uint count)
     {
         const left = player.inventory.destroyCount(entry, count);
         flushInventory();
@@ -165,7 +165,7 @@ private:
     }
 
     /// The player saved, as far as this server saves.
-    package void savePlayer()
+    package(dmangos.world) void savePlayer()
     {
         const progress = player.progress(secondsInWorld());
         env.worldDatabase.saveProgress(progress);
@@ -193,32 +193,32 @@ private:
     }
 
     /// A system message to everyone in the world.
-    package void sendWorldText(string text)
+    package(dmangos.world) void sendWorldText(string text)
     {
         toEveryone(chatPacket(ChatType.CHAT_MSG_SYSTEM, Language.LANG_UNIVERSAL, 0, text));
     }
 
     /// A system message to staff announcement recipients.
-    package void sendGmWorldText(string text)
+    package(dmangos.world) void sendGmWorldText(string text)
     {
         context.toEveryone(chatPacket(ChatType.CHAT_MSG_SYSTEM, Language.LANG_UNIVERSAL, 0,
             text), true);
     }
 
     /// `SMSG_AREA_TRIGGER_MESSAGE` to everyone, in the middle of the screen.
-    package void sendWorldWideScreenText(string text)
+    package(dmangos.world) void sendWorldWideScreenText(string text)
     {
         toEveryone(imported!"dmangos.protocol.packet".packet(ServerAreaTriggerMessage(text)));
     }
 
     /// Sends a body to everyone in the world, on every node.
-    package void toEveryone(Opcode opcode, const(ubyte)[] body_)
+    package(dmangos.world) void toEveryone(Opcode opcode, const(ubyte)[] body_)
     {
         context.toEveryone(opcode, body_);
     }
 
     /// ditto, a packet of `dmangos.protocol`
-    package void toEveryone(const imported!"dmangos.protocol.packet".Packet packet)
+    package(dmangos.world) void toEveryone(const imported!"dmangos.protocol.packet".Packet packet)
     {
         context.toEveryone(packet);
     }

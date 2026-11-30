@@ -2,12 +2,12 @@
  * GM movement and combat diagnostics, plus database-backed recall locations.
  *
  * Each command's action is a function here taking first the player who typed it (`gm`); the catalog
- * (`dmangos.world.commandtable`) names it and `dmangos.world.commands` calls it.
+ * (`dmangos.world.gm.commandtable`) names it and `dmangos.world.gm.commands` calls it.
  */
-module dmangos.world.gmdebug;
+module dmangos.world.gm.debugging;
 
 import dmangos.world.character : Character;
-import dmangos.world.gmworld : npcWalkTo;
+import dmangos.world.gm.world : npcWalkTo;
 
 import std.algorithm.searching : canFind, startsWith;
 import std.algorithm.sorting : sort;
@@ -15,7 +15,7 @@ import std.format : format;
 import std.math : cos, sin, sqrt;
 import std.uni : sicmp;
 import dmangos.bytes : ByteWriter;
-import dmangos.world.commands;
+import dmangos.world.gm.commands;
 import dmangos.world.creature : Creature;
 import dmangos.world.movement : Position;
 import dmangos.world.objects : UpdateValues;

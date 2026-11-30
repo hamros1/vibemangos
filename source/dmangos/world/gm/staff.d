@@ -2,9 +2,9 @@
  * Staff presence, announcements, and player support tools.
  *
  * Each command's action is a function here taking first the player who typed it (`gm`); the catalog
- * (`dmangos.world.commandtable`) names it and `dmangos.world.commands` calls it.
+ * (`dmangos.world.gm.commandtable`) names it and `dmangos.world.gm.commands` calls it.
  */
-module dmangos.world.gmstaff;
+module dmangos.world.gm.staff;
 
 import dmangos.world.character : Character;
 
@@ -13,8 +13,8 @@ import std.algorithm.searching : canFind;
 import std.format : format;
 import std.math : floor;
 import dmangos.world.chatstyle : announcementTint, itemChatLink, playerChatLink;
-import dmangos.world.commands : ChatColor, colored, Rest;
-import dmangos.world.gmtargets : GmRemoteOp;
+import dmangos.world.gm.commands : ChatColor, colored, Rest;
+import dmangos.world.gm.targets : GmRemoteOp;
 import dmangos.world.movement : Position;
 import dmangos.world.names : normalizedName;
 import dmangos.world.player : PlayerFlags;

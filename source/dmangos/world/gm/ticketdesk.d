@@ -2,7 +2,7 @@
  * What the GM ticket system keeps beside the `gm_tickets` table: whether it takes tickets, and the GM a ticket is
  * assigned to and the comment on it (the table has no columns for them, so they last as long as the node).
  */
-module dmangos.world.ticketdesk;
+module dmangos.world.gm.ticketdesk;
 
 /// See the module documentation.
 final class TicketDesk

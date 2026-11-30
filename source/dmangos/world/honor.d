@@ -380,7 +380,7 @@ mixin template HonorHandlers()
     import dmangos.world.defines : UnitFlags;
     import dmangos.world.player : DeathState;
     import dmangos.world.creature : Creature;
-    import dmangos.world.commands : nextWord, Rest;
+    import dmangos.world.gm.commands : nextWord, Rest;
     import dmangos.world.updatefields;
 
     private

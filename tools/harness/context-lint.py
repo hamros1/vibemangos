@@ -36,10 +36,10 @@ def body(text):
 
 def counts():
     found = {}
-    pattern = os.path.join(REPO, 'source', 'dmangos', '{world,scripts,script}', '*.d')
-    for path in sorted(glob.glob(pattern.replace('{world,scripts,script}', 'world'))
-                       + glob.glob(pattern.replace('{world,scripts,script}', 'scripts'))
-                       + glob.glob(pattern.replace('{world,scripts,script}', 'script'))):
+    paths = []
+    for part in ('world', 'content', 'scripting', 'scripts', 'script'):
+        paths += glob.glob(os.path.join(REPO, 'source', 'dmangos', part, '**', '*.d'), recursive=True)
+    for path in sorted(paths):
         name = os.path.relpath(path, os.path.join(REPO, 'source', 'dmangos'))
         base = os.path.basename(path)
         if base.startswith('real') or 'test' in base or base == 'context.d':

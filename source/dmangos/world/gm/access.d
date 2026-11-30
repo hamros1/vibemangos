@@ -4,9 +4,9 @@
  * `.access`: one's own roles and capabilities, and roles granted to and revoked from accounts.
  *
  * Each command's action is a function here taking first the player who typed it (`gm`); the catalog
- * (`dmangos.world.commandtable`) names it and `dmangos.world.commands` calls it.
+ * (`dmangos.world.gm.commandtable`) names it and `dmangos.world.gm.commands` calls it.
  */
-module dmangos.world.gmaccess;
+module dmangos.world.gm.access;
 
 import dmangos.world.character : Character;
 

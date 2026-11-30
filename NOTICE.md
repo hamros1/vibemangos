@@ -27,7 +27,7 @@ by module, which functions of these projects each one reproduces.
 * <https://github.com/inversion1/Arcemu-2.4.3>
 * Copyright: the Ascent Team (2005-2007) and ArcEmu (2008 onwards).
 * Licence: GNU Affero General Public License, version 3 or (at your option) any later version.
-* Derived here: the game master command system (`world/commands.d`, `world/commandtable.d`,
+* Derived here: the game master command system (`world/gm/commands.d`, `world/gm/commandtable.d`,
   `world/gm*.d`): its command tables, permissions, messages and behaviour, which dmangos reproduces
   exactly.
 

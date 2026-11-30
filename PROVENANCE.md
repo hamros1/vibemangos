@@ -862,13 +862,13 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
 * Constants: `CMSG_ATTACKSTOP`, `CMSG_ATTACKSWING`, `CMSG_SETSHEATHED`, `SMSG_ATTACKSTOP`, `SMSG_CANCEL_COMBAT`, `UNIT_FLAG_IN_COMBAT`, `UNIT_STAT_MELEE_ATTACKING`
 * Not from an emulator: a weapon enchantment's proc chance with its spell's `SPELLMOD_CHANCE_OF_SUCCESS` (Improved Poisons' tooltip)
 
-## world/commands.d
+## world/gm/commands.d
 
 * Projects: ArcEmu, CMaNGOS
 * Files: `BattlegroundCommands.cpp`, `Chat.cpp`, `Chat.h`, `Common.h`, `Level0.cpp`, `Level3.cpp`, `RecallCommands.cpp`, `Util.cpp`
 * Functions: `ChatHandler::BlueSystemMessage`, `ChatHandler::CmdSetValueField`, `ChatHandler::ColorSystemMessage`, `ChatHandler::ExecuteCommandInTable`, `ChatHandler::GreenSystemMessage`, `ChatHandler::HandleNYICommand`, `ChatHandler::ParseCommands`, `ChatHandler::RedSystemMessage`, `ChatHandler::SendMultilineMessage`, `ChatHandler::SystemMessage`, `ChatHandler::getSelectedChar`, `ChatHandler::getSelectedCreature`, `ChatHandler::hasStringAbbr`, `CommandTableStorage::Override`, `WorldSession::CanUseCommand`, `WorldSession::HasGMPermissions`, `WorldSession::LoadSecurity`
 
-## world/commandtable.d
+## world/gm/commandtable.d
 
 * Projects: ArcEmu
 * Files: `Chat.cpp`
@@ -1050,20 +1050,20 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
 * Constants: `GAMEOBJECT_TYPE_CHAIR`, `INTERACTION_DISTANCE`, `SCRIPT_COMMAND_OPEN_DOOR`
 * Also: `GameObject::Use`'s `GAMEOBJECT_TYPE_SPELLCASTER` (`spellcaster.partyOnly`, `charges`, `GO_FLAG_LOCKED`)
 
-## world/gmactions.d
+## world/gm/actions.d
 
 * Projects: ArcEmu, CMaNGOS
 * Functions: `Player::DestroyItemCount`, `Player::learnSpell`, `Player::removeSpell` (the free primary professions), `Player::GiveLevel` (TBC's mail at level-up), `ObjectMgr::LoadMailLevelRewards` (TBC), `Player::SaveToDB`, `Player::SetPlayerSpeed`, `Player::SetSkill`, `Player::learnSpell`, `Player::removeSpell`, `World::SendGMWorldText`, `World::SendWorldText`, `World::SendWorldWideScreenText`
 * Constants: `SMSG_AREA_TRIGGER_MESSAGE`, `SMSG_LEARNED_SPELL`, `SMSG_LEVELUP_INFO`
 
-## world/gmdebug.d
+## world/gm/debugging.d
 
 * Projects: ArcEmu, CMaNGOS
 * Files: `BattlegroundCommands.cpp`, `RecallCommands.cpp`
 * Functions: `CBattleground::Close`, `Object::isInFront`
 * Constants: `SMSG_ITEM_PUSH_RESULT`
 
-## world/gminstance.d
+## world/gm/instance.d
 
 * Projects: ArcEmu
 * Files: `InstanceCommands.cpp`
@@ -1094,14 +1094,14 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
 * Functions: `MapMgr::GetUnit`, `Player::Reset_Spells`, `Player::SetStanding`, `Player::SummonRequest`, `World::DisconnectUsersWith`, `World::DisconnectUsersWithAccount`, `World::DisconnectUsersWithIP`, `World::DisconnectUsersWithPlayerName`, `World::FindSessionByName`, `WorldSession::HandleSummonResponseOpcode`
 * Constants: `SMSG_SUMMON_REQUEST`
 
-## world/gmquest.d
+## world/gm/quest.d
 
 * Projects: ArcEmu, CMaNGOS
 * Files: `QuestCommands.cpp`
 * Functions: `Player::AddToFinishedQuests`, `Player::GetQuestLogForEntry`, `Player::HasFinishedQuest`
 * Constants: `SMSG_QUESTGIVER_QUEST_COMPLETE`
 
-## world/gmtargets.d
+## world/gm/targets.d
 
 * Projects: ArcEmu
 * Functions: `Player::RemoteRevive`, `World::DisconnectUsersWithPlayerName`

@@ -2,9 +2,9 @@
  * Staff tools for creature content and transport schedules.
  *
  * Each command's action is a function here taking first the player who typed it (`gm`); the catalog
- * (`dmangos.world.commandtable`) names it and `dmangos.world.commands` calls it.
+ * (`dmangos.world.gm.commandtable`) names it and `dmangos.world.gm.commands` calls it.
  */
-module dmangos.world.gmcontent;
+module dmangos.world.gm.content;
 
 import dmangos.world.character : Character;
 

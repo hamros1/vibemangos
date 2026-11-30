@@ -281,9 +281,9 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
     @property DeadCreatures deadCreatures() { return deadCreatures_; }
     @property const(DeadCreatures) deadCreatures() const { return deadCreatures_; } /// ditto
 
-    import dmangos.world.spawnediting : SpawnEditor;
+    import dmangos.world.gm.spawnediting : SpawnEditor;
 
-    /// See `dmangos.world.spawnediting`.
+    /// See `dmangos.world.gm.spawnediting`.
     SpawnEditor spawnEditor;
 
     import dmangos.world.scourge : InvasionFollower;
@@ -757,7 +757,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
     in (database !is null && data !is null && client !is null)
     {
         cluster_ = new imported!"dmangos.world.clusterhooks".ClusterHooks;
-        tickets = new imported!"dmangos.world.ticketdesk".TicketDesk;
+        tickets = new imported!"dmangos.world.gm.ticketdesk".TicketDesk;
         objectRespawns_ = new ObjectRespawns(this);
         objectScripts_ = new ObjectScripts(this);
         groupRelay_ = new GroupRelay(this);
@@ -1205,8 +1205,8 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
     // GM tickets (`gm_tickets`)
     // -----------------------------------------------------------------------
 
-    /// What the ticket system keeps beside the table (`dmangos.world.ticketdesk`).
-    imported!"dmangos.world.ticketdesk".TicketDesk tickets;
+    /// What the ticket system keeps beside the table (`dmangos.world.gm.ticketdesk`).
+    imported!"dmangos.world.gm.ticketdesk".TicketDesk tickets;
 
     /// Unix time, moving with `clock` (so tests that replace the clock move it too).
     long unixTime()

@@ -33,10 +33,10 @@ import dmangos.log;
 import dmangos.net.dispatch : DispatchResult, PacketDispatch;
 import dmangos.world.channelhandlers : Channels;
 import dmangos.world.charscreen : CharacterLogin;
-import dmangos.world.commands : ChatCommands;
-import dmangos.world.gmactions : GmActions;
-import dmangos.world.gmaccess : GmAccess, readGmAccess;
-import dmangos.world.gmtargets : GmTargets;
+import dmangos.world.gm.commands : ChatCommands;
+import dmangos.world.gm.actions : GmActions;
+import dmangos.world.gm.access : GmAccess, readGmAccess;
+import dmangos.world.gm.targets : GmTargets;
 import dmangos.world.combathandlers : CombatHandlers;
 import dmangos.world.death : DeathHandlers;
 import dmangos.world.loothandlers : killValueAt, LootHandlers, lootedOutNow, prepareBodyLootFor, rewardCreatureExperience,
@@ -171,7 +171,7 @@ final class Character : OnlinePlayer, Looter
         imported!"dmangos.world.idsource".IdSource ids; /// where its new ids come from (the world context's role)
         imported!"dmangos.world.scriptworld".ScriptWorld scripting; /// the scripts' side of the world (ditto)
         imported!"dmangos.world.clusterhooks".ClusterHooks cluster; /// how it reaches other nodes (null hooks alone)
-        imported!"dmangos.world.ticketdesk".TicketDesk tickets; /// what the GM ticket system keeps
+        imported!"dmangos.world.gm.ticketdesk".TicketDesk tickets; /// what the GM ticket system keeps
         imported!"dmangos.world.group".Groups groups; /// the world context's, given at construction
         imported!"dmangos.world.remotespells".RemoteSpells remoteSpells; /// the world context's, given at construction
         imported!"dmangos.world.dungeons".Dungeons dungeons; /// the world context's, given at construction
@@ -197,7 +197,7 @@ final class Character : OnlinePlayer, Looter
         bool godModeCheat;        // `.cheat god`: no damage taken
         bool powerCheat;          // `.cheat power`: spells cost nothing
         bool invincible;          // `.invincible`: creatures do not attack it
-        imported!"dmangos.world.gmstate".GmState gmState; // what its commands keep between one and the next
+        imported!"dmangos.world.gm.state".GmState gmState; // what its commands keep between one and the next
         bool[ulong] gmTargets;    // `.gm allowwhispers`: players who may whisper while the GM tag is on
         uint floodLines;          // flood protection: chat lines counted until `floodTime`
         long floodTime;

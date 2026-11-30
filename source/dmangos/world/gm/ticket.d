@@ -2,16 +2,16 @@
  * Player support tickets.
  *
  * Each command's action is a function here taking first the player who typed it (`gm`); the catalog
- * (`dmangos.world.commandtable`) names it and `dmangos.world.commands` calls it.
+ * (`dmangos.world.gm.commandtable`) names it and `dmangos.world.gm.commands` calls it.
  */
-module dmangos.world.gmticket;
+module dmangos.world.gm.ticket;
 
 import dmangos.world.character : Character;
 
 import std.array : split;
 import std.format : format;
 import dmangos.bytes : ByteWriter;
-import dmangos.world.commands;
+import dmangos.world.gm.commands;
 import dmangos.world.database : TicketRecord;
 import dmangos.world.opcodes : Opcode;
 
@@ -144,7 +144,7 @@ bool handleGmTicketRemoveByIdCommand(Character gm, Rest args = Rest.init)
 }
 
 /// The player's ticket was removed by a GM.
-package void ticketRemoved(Character gm)
+package(dmangos.world) void ticketRemoved(Character gm)
 {
     import dmangos.protocol.ticket : TicketAnswer, ticketResult;
 

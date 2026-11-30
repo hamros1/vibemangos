@@ -6,16 +6,16 @@
  * instance is a raid copy (it lasts until its reset).
  *
  * Each command's action is a function here taking first the player who typed it (`gm`); the catalog
- * (`dmangos.world.commandtable`) names it and `dmangos.world.commands` calls it.
+ * (`dmangos.world.gm.commandtable`) names it and `dmangos.world.gm.commands` calls it.
  */
-module dmangos.world.gminstance;
+module dmangos.world.gm.instance;
 
 import dmangos.world.character : Character;
 
 import std.format : format;
 import dmangos.cluster.protocol : GmRemote;
-import dmangos.world.commands;
-import dmangos.world.gmtargets : GmRemoteOp;
+import dmangos.world.gm.commands;
+import dmangos.world.gm.targets : GmRemoteOp;
 
 
 /// A request from this GM to another node, about `target`.
@@ -187,7 +187,7 @@ bool exitInstance(Character gm)
 
 import std.format : format;
 import dmangos.world.context : WorldContext;
-import dmangos.world.gmtargets : GmSink;
+import dmangos.world.gm.targets : GmSink;
 
 /// Whether this node knows copy `id` (it hosts its dungeon).
 bool instanceHere(WorldContext context, uint id)
@@ -221,7 +221,7 @@ string mapName(imported!"dmangos.world.worldenvironment".WorldEnvironment env, u
 void describeInstance(WorldContext context, uint id, GmSink sink)
 {
     import core.time : seconds;
-    import dmangos.world.commands : ChatColor, colored, dateTimeString;
+    import dmangos.world.gm.commands : ChatColor, colored, dateTimeString;
 
     const state = context.instanceState(id);
     if (state is null)
@@ -324,7 +324,7 @@ unittest
     import std.algorithm.searching : canFind;
     import std.format : format;
     import dmangos.auth.accounts : AccountLevel;
-    import dmangos.world.commands : ChatColor;
+    import dmangos.world.gm.commands : ChatColor;
     import dmangos.world.movement : Position;
     import dmangos.world.opcodes;
     import dmangos.world.packets : ClientGuid;

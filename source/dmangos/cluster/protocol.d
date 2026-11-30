@@ -993,7 +993,7 @@ struct ToEveryone
     @LengthPrefix!uint ubyte[] body_;
 }
 
-/// A GM command for a player the receiver simulates (`dmangos.world.gmtargets.GmRemoteOp`), from a GM on
+/// A GM command for a player the receiver simulates (`dmangos.world.gm.targets.GmRemoteOp`), from a GM on
 /// the sender; what the GM is told goes back to it (`DeliverTo`).
 struct GmRemote
 {
