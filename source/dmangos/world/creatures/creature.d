@@ -36,6 +36,21 @@ import dmangos.world.spells : SpellInfo;
 import dmangos.world.objects;
 import dmangos.world.objects.updatefields;
 
+/// `creature_template.ExtraFlags` (CMaNGOS's own column, `CREATURE_EXTRA_FLAG_*`): the bits the server reads.
+enum CreatureExtraFlag : uint
+{
+    instanceBind = 0x01,        /// killing it binds the group to the instance
+    noAggroOnSight = 0x02,      /// it does not attack on sight (defensive)
+    noParry = 0x04,
+    noParryHasten = 0x08,       /// its parries do not hasten its next swing
+    noBlock = 0x10,
+    runDuringWander = 0x20,     /// it runs while wandering
+    aggroZone = 0x200,          /// in a dungeon, a player's attack puts it in combat with everyone there
+    noCallAssist = 0x800,       /// it does not call for help when it starts fighting
+    walkInWater = 0x8000,       /// it walks on a water bed, not swims
+    dualWieldForced = 0x0080_0000, /// it fights with two weapons
+}
+
 /// The `creature_template` columns the server uses, in this order.
 struct CreatureTemplate
 {
@@ -57,7 +72,7 @@ struct CreatureTemplate
     uint npcFlags;
     uint unitFlags;
     uint dynamicFlags;
-    uint extraFlags;
+    uint extraFlags;        /// `CreatureExtraFlag`s
     uint typeFlags;
     float speedWalk = 1;
     float speedRun = 1;
@@ -797,8 +812,8 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
     /// Its habitat and template allow it to swim, with the walk-in-water exception for creatures such as crabs.
     package(dmangos.world) @property bool canSwim() const
     {
-        enum uint inhabitWater = 2, walkInWater = 0x8000;
-        return (template_.inhabitType & inhabitWater) && !(template_.extraFlags & walkInWater);
+        enum uint inhabitWater = 2;
+        return (template_.inhabitType & inhabitWater) && !(template_.extraFlags & CreatureExtraFlag.walkInWater);
     }
 
     /// Its habitat is water, without land or flying movement.
@@ -1355,7 +1370,6 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
 
     Fighter fighter() const
     {
-        enum uint noParry = 0x04, noBlock = 0x10; // `extra_flags`: never parries, never blocks
         enum uint rankWorldBoss = 3;              // the world boss rank
         Fighter f;
         f.guid = guid_;
@@ -1428,8 +1442,8 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
             f.parry += auras.total(AuraType.modParryPercent);
             f.block += auras.total(AuraType.modBlockPercent);
         }
-        f.canParry = !(template_.extraFlags & noParry);
-        f.canBlock = !(template_.extraFlags & noBlock);
+        f.canParry = !(template_.extraFlags & CreatureExtraFlag.noParry);
+        f.canBlock = !(template_.extraFlags & CreatureExtraFlag.noBlock);
         f.armor = values.get!UNIT_FIELD_RESISTANCES(0);
         f.evading = ai !is null && ai.evading;
         return f;
@@ -1849,8 +1863,7 @@ private:
         values.set!UNIT_DYNAMIC_FLAGS(t.dynamicFlags);
         values.set!UNIT_FIELD_BASEATTACKTIME(t.meleeBaseAttackTime);
         values.set!UNIT_FIELD_BASEATTACKTIME(1, t.meleeBaseAttackTime);
-        enum uint dualWieldForced = 0x0080_0000; // CREATURE_EXTRA_FLAG_DUAL_WIELD_FORCED
-        canDualWield = (t.extraFlags & dualWieldForced) != 0;
+        canDualWield = (t.extraFlags & CreatureExtraFlag.dualWieldForced) != 0;
         values.set!UNIT_FIELD_RANGEDATTACKTIME(t.rangedBaseAttackTime);
         values.setByte!UNIT_FIELD_BYTES_2(0, cast(ubyte) sheathMelee);
         values.setByte!UNIT_FIELD_BYTES_2(1, cast(ubyte) unitByte2FlagAuras);

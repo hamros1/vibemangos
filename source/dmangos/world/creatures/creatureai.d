@@ -18,7 +18,7 @@ enum LinkEvent : ubyte { aggro, evade, despawn }
 import std.math : atan2, cos, sin, sqrt;
 
 import dmangos.world.combat;
-import dmangos.world.creatures.creature : Creature, VirtualItem;
+import dmangos.world.creatures.creature : Creature, CreatureExtraFlag, VirtualItem;
 import dmangos.world.objects.gameobject : GameObject;
 import dmangos.world.core.defines : UnitFlags;
 import dmangos.world.creatures.motion : habitatDestination, IdleMovement, launch, launchHabitatPath, launchShoreLeg,
@@ -45,12 +45,6 @@ import dmangos.world.combat.unit : combatRelations, UnitKind, UnitRef;
 enum float assistanceRadius = 5;
 enum int assistanceDelay = 1500; /// ditto
 enum float checkForHelpRadius = 5; /// ditto
-
-/// `CREATURE_EXTRA_FLAG_NO_CALL_ASSIST`: it does not call for help when it starts fighting.
-enum uint extraFlagNoCallAssist = 0x800;
-
-/// `CREATURE_EXTRA_FLAG_AGGRO_ZONE`: in a dungeon, a player's attack puts it in combat with everyone there.
-enum uint extraFlagAggroZone = 0x200;
 
 /// How a creature reacts to others.
 enum ReactState : ubyte
@@ -175,8 +169,8 @@ final class CreatureAI : Scripted, CreatureHost, ScourgeCampHost
 
     private ReactState defaultReaction() const
     {
-        enum uint noAggroOnSight = 0x02; // CREATURE_EXTRA_FLAG_NO_AGGRO_ON_SIGHT
-        return (me.template_.extraFlags & noAggroOnSight) ? ReactState.defensive : ReactState.aggressive;
+        const passive = (me.template_.extraFlags & CreatureExtraFlag.noAggroOnSight) != 0;
+        return passive ? ReactState.defensive : ReactState.aggressive;
     }
 
     /// Whether it is in combat.
@@ -786,7 +780,7 @@ private:
             if (lore !is null && me.instanceId) // its dungeon's script: an encounter may begin
                 lore.dungeonFight(me.instanceId, EntityRef(me.guid), EntityRef(guid));
             // `CREATURE_EXTRA_FLAG_AGGRO_ZONE`: a boss pulled by a player in a dungeon fights everyone in it.
-            if ((me.template_.extraFlags & extraFlagAggroZone) && inDungeon && inCombat_
+            if ((me.template_.extraFlags & CreatureExtraFlag.aggroZone) && inDungeon && inCombat_
                     && (who.kind == UnitKind.player || who.relating.playerOwned))
                 scriptZoneCombatPulse();
             world.linked(me, LinkEvent.aggro, guid); // its pack joins in
@@ -825,7 +819,7 @@ private:
     /// Whether it calls for help at all.
     @property bool canCallForAssistance() const
     {
-        return !(me.template_.extraFlags & extraFlagNoCallAssist);
+        return !(me.template_.extraFlags & CreatureExtraFlag.noCallAssist);
     }
 
     /**
@@ -1442,8 +1436,7 @@ private:
     {
         import dmangos.world.combat : parryHasted;
 
-        enum uint noParryHasten = 0x08;
-        if (me.template_.extraFlags & noParryHasten)
+        if (me.template_.extraFlags & CreatureExtraFlag.noParryHasten)
             return;
         // The hand that swings next comes sooner (CMaNGOS's `DealMeleeDamage`: the off hand, if it is the nearer).
         if (me.hasOffhandWeapon && offAttackTimer < attackTimer)
