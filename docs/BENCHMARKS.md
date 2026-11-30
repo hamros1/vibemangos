@@ -526,3 +526,16 @@ yet") and a new `UnitRef.alive` answer it from the death state and health; 41 ca
 `UnitRef.position` likewise for 16 sites: no measurable change (8.3%). What remains of the day's rise (7.7% to
 8.3%, busy only: the loop's packets, not the tick) is still to be found; the gdb sampler cannot run the server
 under load any more (gdb fails, "Recursive internal problem"), so the next step is a sampler that attaches briefly.
+
+## Bounds checks in release builds (2026-11-30)
+
+Release builds keep array bounds checks (`-boundscheck=on`, `dub.json`'s `release-fast`): `-release` alone dropped
+them outside `@safe` code, so an index out of bounds was memory corruption instead of an error. Two release builds of
+`53c96797`, with and without the checks, alternated twice on a quiet machine (`tools/harness/bench.sh`, 500 bots):
+
+| Scenario | Loop busy without | Loop busy with | Tick avg without | Tick avg with |
+|---|---|---|---|---|
+| crowd | 9.4%, 10.0% | 9.5%, 9.4% | 0.63, 0.87 ms | 0.64, 0.64 ms |
+| spread | 25.8%, 23.5% | 23.7%, 24.4% | 11.3, 10.3 ms | 10.4, 10.8 ms |
+
+The two builds differ less than two runs of the same build: the checks cost nothing measurable.
