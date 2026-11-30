@@ -776,7 +776,7 @@ supplies what the who list, friend lists, group lists and GM commands show of ot
   pays its normal cost and starts its cooldown. The caster must be out of combat and free to
   move. Their PvP flags and expiry timers travel with them. A cancel received before the cast
   starts discards the pending action.
-* **Party summons.** A warlock ritual or meeting stone sends the offer to the target's node, even
+* **Party summons.** A warlock ritual sends the offer to the target's node, even
   on another map. The target can accept it after changing nodes. An open player-owned ritual portal
   keeps its GUID and participants when the caster changes nodes on the same map.
 * **Direct party heals.** At cast completion, one cast on the caster's node pays the usual cost

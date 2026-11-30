@@ -1087,7 +1087,7 @@ the Auction House, a quest NPC, or anything similar it is simply discarded".
 **Original rule:** a player’s letter with an item comes an hour later, including mail to an alt. Money-only and returned mail arrive at once.
 Read, a letter has at most 3 days left. Expired, a player's letter goes back with its item or its money.
 
-**Current server:** mail between characters on the same account arrives instantly, including item attachments. Item mail to other accounts uses the configured delay. [Blizzard’s Classic Anniversary rules](https://eu.forums.blizzard.com/en/wow/t/wow-classic-20th-anniversary-realms-information-updated-18-nov/548801/1)
+**Current server:** mail between characters on the same account arrives instantly, including item attachments. Item mail to other accounts uses the configured delay. This differs from 1.12, where the same account's item letters took the hour too (same-account mail at once came undocumented with 2.1.3: docs/research/rules-followup.md, 8): kept by the owner's choice (2026-11-30). [Blizzard’s Classic Anniversary rules](https://eu.forums.blizzard.com/en/wow/t/wow-classic-20th-anniversary-realms-information-updated-18-nov/548801/1)
 
 **What changed (2026-11-21):** money alone took the hour (to another account), and so did returned mail; reading
 changed nothing; an expired letter with money only was deleted, the money lost.
@@ -1159,9 +1159,10 @@ unchanged. Warsong Gulch's flag times (10 s on the ground, 23 s to respawn) have
 
 ## Smaller rules checked
 
-- **The keyring** (world/character/inventory.d `keyringSize`): Blizzard's announcement of patch 1.11 (quoted on WoWWiki
-  "Keyring", revision 3903237, 2006-11-17): "Level 1-40 = 4 slots, Level 41-50 = 8 slots, Level 51-60 = 12 slots".
-  It went by level / 10, so a level 40 had 8 and a level 50 had 12; now by (level − 1) / 10.
+- **The keyring** (world/character/inventory.d `keyringSlotsAt`): Blizzard's 1.11.0 release notes (the US patch page,
+  archived 2006-07-03): "Level 1-39 = 4 slots", "Level 40-49 = 8 slots", "Level 50-60 = 12 slots": by level / 10.
+  The April 2006 preview's "Level 1-40 = 4 slots, Level 41-50 = 8 slots, Level 51-60 = 12 slots" (quoted on WoWWiki
+  "Keyring", revision 3903237) is not what was released (docs/research/rules-followup.md, 7).
 - **Talent reset** (talenthandlers.d `talentResetCost`): WoWWiki "Talent" (2006-09): "a modest fee (which increases by
   5g each use, to a maximum 50g)": agrees with the 5-gold steps and the cap; the first 1 and 5 gold and the monthly
   decay have no source found.

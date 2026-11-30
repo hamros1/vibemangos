@@ -121,7 +121,7 @@ source/dmangos/world/       the world server
     deaths.d                    creatures that died here: when each comes back, its corpse and loot kept for a crash (`WorldContext.deadCreatures`)
   objects/                    world objects, their updates and movement
     gameobject.d                gameobject_template/gameobject: the objects
-    rituals.d                   Ritual of Summoning, meeting stones' summons, the summons request and answer
+    rituals.d                   Ritual of Summoning, the summons request and answer
     spline.d                    walks along a path in time, SMSG_MONSTER_MOVE and its create block part
     dynobject.d                 the spot of a persistent area aura (a dynamic object)
     gameobjecthandlers.d        handlers: using game objects (doors, chests, chairs, traps, quest objects)
