@@ -5,7 +5,7 @@
  */
 module dmangos.world.objects.traps;
 
-import dmangos.script.api : EntityRef;
+import dmangos.scripting.api : EntityRef;
 import dmangos.world.instances.battleground : Battlegrounds;
 import dmangos.world.character : Character;
 import dmangos.world.objects.gameobject : GameObject;
@@ -77,7 +77,7 @@ final class Traps
         // The trap's script may keep it from springing for this one.
         if (trap.behaviour)
         {
-            import dmangos.script.api : TrapSprung;
+            import dmangos.scripting.api : TrapSprung;
 
             if (objectScripts.raiseObject(trap, map, TrapSprung(EntityRef(session.character.guid))))
                 return;
@@ -111,7 +111,7 @@ final class Traps
     /// A player disarmed trap `go` on `map`: whether its script took it.
     bool disarmed(GameObject go, Map map, ulong player)
     {
-        import dmangos.script.api : TrapDisarmed;
+        import dmangos.scripting.api : TrapDisarmed;
 
         return objectScripts.raiseObject(go, map, TrapDisarmed(EntityRef(player)));
     }

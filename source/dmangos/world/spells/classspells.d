@@ -1,7 +1,7 @@
 /**
  * The class abilities whose behaviour is code, not data (CMaNGOS's spell-family cases in `SpellEffects.cpp`,
  * `SpellAuras.cpp`, `Spell.cpp` and `UnitAuraProcHandler.cpp`; the class spell scripts bound by `spell_scripts`
- * are in `dmangos.scripts.spells`: Execute, Life Tap, Preparation, Vanish). Mixed into `dmangos.world.character.Character`; the cast pipeline calls in
+ * are in `dmangos.content.spells`: Execute, Life Tap, Preparation, Vanish). Mixed into `dmangos.world.character.Character`; the cast pipeline calls in
  * at a few points: a cast's checks (`classCastCheck`), an effect's damage (`classSchoolDamage`), a dummy or script
  * effect (`classDummyEffect`), after the effects (`classAfterEffects`), an aura's amounts and its coming and going
  * (`classAuraValues`, `classAuraChanged`), and the procs (`classProcTrigger`, `classDummyProc`, `classScriptProc`).
@@ -1872,12 +1872,12 @@ mixin template ClassSpells()
     // Spell scripts' class calls (`SpellHost`, through `dmangos.world.session.sessionscripting`)
     // -----------------------------------------------------------------------
 
-    import dmangos.script.api : ActionResult, EntityRef;
+    import dmangos.scripting.api : ActionResult, EntityRef;
 
     /// This player cast `spell` at `target` (before its hits are rolled): the spell's script hears of it (`OnCast`).
     package(dmangos.world) void spellCastScript(const(SpellInfo)* spell, ulong target)
     {
-        import dmangos.script.api : SpellCast;
+        import dmangos.scripting.api : SpellCast;
 
         spellScriptEvent(spell, SpellCast(EntityRef(player.guid), EntityRef(target)));
     }
@@ -1885,7 +1885,7 @@ mixin template ClassSpells()
     /// This player's `spell` reached `target`, or `missed` it: the spell's script hears of it (`OnHit`).
     package(dmangos.world) void spellLandedScript(const(SpellInfo)* spell, ulong target, bool missed)
     {
-        import dmangos.script.api : SpellLanded;
+        import dmangos.scripting.api : SpellLanded;
 
         spellScriptEvent(spell, SpellLanded(EntityRef(player.guid), EntityRef(target), missed));
     }

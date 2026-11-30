@@ -22,7 +22,7 @@ import dmangos.world.session.opcodes : Opcode;
 import dmangos.world.combat.relations : Relating;
 import dmangos.world.character : Character;
 import dmangos.world.spells : SpellInfo;
-import dmangos.script.api : MenuOption, QuestProgress;
+import dmangos.scripting.api : MenuOption, QuestProgress;
 
 /// What a unit is.
 enum UnitKind : ubyte

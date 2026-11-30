@@ -1169,7 +1169,7 @@ final class Battleground
         uint cast_;
         foreach (c; casters)
         {
-            import dmangos.script.api : ActionResult;
+            import dmangos.scripting.api : ActionResult;
 
             if (c.ai.castFor(map, spell, c.guid, true) == ActionResult.ok)
                 ++cast_;

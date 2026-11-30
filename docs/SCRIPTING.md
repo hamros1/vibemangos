@@ -2,7 +2,7 @@
 
 How gameplay that the database cannot describe (boss fights, dungeon doors and encounters, escort
 quests, special spells, scripted objects and triggers) is written for dmangos, in D, with the
-framework in `dmangos.script` and the scripts in `dmangos.scripts`.
+framework in `dmangos.scripting` and the scripts in `dmangos.content`.
 
 Status: the framework with creature, dungeon (instance), game object, spell, area trigger, scripted
 event, item and world map scripts, their persistence, gossip (menus of the database's or the script's
@@ -32,12 +32,12 @@ implemented and tested. Command scripts are planned.
 | Layer | Package | What it is |
 |---|---|---|
 | Core | `dmangos.world`, `dmangos.cluster` | Simulation, rules, persistence, the cluster |
-| Framework | `dmangos.script` | Registration, dispatch, schedules, state persistence, the script API and the *host* interfaces the core implements |
-| Scripts | `dmangos.scripts` | Gameplay: one module per area or dungeon |
+| Framework | `dmangos.scripting` | Registration, dispatch, schedules, state persistence, the script API and the *host* interfaces the core implements |
+| Scripts | `dmangos.content` | Gameplay: one module per area or dungeon |
 | Data | world database | `ScriptName` columns, `script_texts`; saved script state in `instance.data` |
 
 The framework does not import the core: it declares what it needs as interfaces (`CreatureHost`,
-`InstanceHost`), which the core implements. Scripts import only `dmangos.script`. A script therefore
+`InstanceHost`), which the core implements. Scripts import only `dmangos.scripting`. A script therefore
 cannot reach a `Creature`, a `Map` or a session: what it can do is exactly what the API offers, and
 every operation goes through the same checks a player's action would.
 
@@ -67,7 +67,7 @@ struct MrSmite
 ```
 
 * **Registration** is a UDA (`@creature`, `@instance`, ...) with the `ScriptName` of the rows it
-  serves. `dmangos.scripts` lists its modules once; `ScriptRegistry` walks them with
+  serves. `dmangos.content` lists its modules once; `ScriptRegistry` walks them with
   `static foreach` and `__traits(getAttributes)` at compile time and builds a table sorted by name.
   Two scripts with one name fail the build (a CTFE check). At start-up the world reports names in
   the database that no script serves and scripts no row uses.
@@ -152,14 +152,14 @@ not say, the module that owns the spell or quest declares, and the server asks t
   health).
 
 `tools/harness/check.sh` fails if a module of `dmangos.world` other than a test imports a module of
-`dmangos.scripts`. The class spells' ids (talents, stances, procs in `classspells.d` and its kin) are the
+`dmangos.content`. The class spells' ids (talents, stances, procs in `classspells.d` and its kin) are the
 server's own rules and stay in its code.
 
 ### Components: the escort
 
 Behaviour shared by many scripts is a *component*: a struct among the script's fields, not a base
 class. The registry ticks any field with `tick(ref Context, int ms)` and `busy` along with the
-script, so a component needs no wiring. `Escort` (`dmangos.script.escort`) is the first: started
+script, so a component needs no wiring. `Escort` (`dmangos.scripting.escort`) is the first: started
 with a player and a quest, it walks the creature's `script_waypoint` path (`moveTo` point by point,
 waiting where the path says), takes its NPC flags away on the way, fails the quest when the player
 dies or falls more than 50 yards behind, and may send the creature home when it is over. The script
@@ -168,12 +168,12 @@ event at the end). It can be paused (an ambush to fight off, a scene to play) an
 movement scripts (a sniffed path's scenery). Being data, an escort handed to another node goes on there; if the creature's
 movement did not come along, the escort sends it on again.
 
-`Follower` (`dmangos.script.follower`) is the
+`Follower` (`dmangos.scripting.follower`) is the
 second component: a creature that follows its player (a lost cub, a sleepwalker) until its script
 says it has arrived, and that fails the player's quest when the player dies or is left behind.
 
-`Walk` (`dmangos.script.walk`) takes a creature along its path with nobody escorting it (a drunk to
-the keg, a guard to his door); `Pack` (`dmangos.script.pack`) counts the creatures a dungeon script
+`Walk` (`dmangos.scripting.walk`) takes a creature along its path with nobody escorting it (a drunk to
+the keg, a guard to his door); `Pack` (`dmangos.scripting.pack`) counts the creatures a dungeon script
 watches together (the keepers of a ward, a wave's adds), so "the last one fell" survives a restart.
 
 A handler of `GossipHello`, `GossipSelect`, `ObjectUsed`, `EffectHit`, `TriggerEntered`, `EventStarted` or (a

@@ -1,0 +1,36 @@
+/**
+ * The scripting framework (docs/SCRIPTING.md): what a script imports.
+ *
+ * ---
+ * import dmangos.scripting;
+ *
+ * @creature("npc_example")
+ * struct Example
+ * {
+ *     enum Step : ubyte { shout }
+ *     Schedule!Step steps;
+ *
+ *     void on(ref CreatureContext me, const ref EnteredCombat e)
+ *     {
+ *         steps.every(Step.shout, 10.seconds);
+ *     }
+ *
+ *     void on(ref CreatureContext me, Step step)
+ *     {
+ *         me.say(-1000001);
+ *     }
+ * }
+ * ---
+ */
+module dmangos.scripting;
+
+public import core.time : msecs, seconds;
+public import dmangos.scripting.api;
+public import dmangos.scripting.escort : Escort;
+public import dmangos.scripting.follower : Follower; // Kalimdor scripts
+public import dmangos.scripting.pack : Pack;
+public import dmangos.scripting.walk : Walk;
+public import dmangos.scripting.registry : areaTrigger, creature, gameObject, instance, item, scriptedEvent, spell, spellIds,
+    world;
+public import dmangos.scripting.schedule : Schedule;
+public import dmangos.scripting.state : transient;

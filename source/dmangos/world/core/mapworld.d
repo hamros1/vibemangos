@@ -4,7 +4,7 @@
 module dmangos.world.core.mapworld;
 
 import dmangos.cluster.services : ServiceHost;
-import dmangos.script.registry : ScriptRuntime;
+import dmangos.scripting.registry : ScriptRuntime;
 import dmangos.world.character : PlayerDirectory;
 import dmangos.world.cluster.clusterhooks : ClusterHooks;
 import dmangos.world.creatures.creature : Creature;

@@ -9,9 +9,9 @@ module dmangos.world.session.sessionscripting;
 /// See the module documentation.
 mixin template SessionScripting()
 {
-    import dmangos.script.api : ActionResult, AreaTriggerContext, AreaTriggerHost, CastRefusal, EventContext, EventStarted, EffectHit,
+    import dmangos.scripting.api : ActionResult, AreaTriggerContext, AreaTriggerHost, CastRefusal, EventContext, EventStarted, EffectHit,
         EntityRef, Location, QuestProgress, SpellContext, SpellHost, TriggerEntered;
-    import dmangos.script.registry : ScriptHandle;
+    import dmangos.scripting.registry : ScriptHandle;
     import dmangos.world.spells : SpellInfo;
     import dmangos.world.objects.updatefields : UNIT_FIELD_HEALTH;
 
@@ -38,7 +38,7 @@ mixin template SessionScripting()
     /// An aura of this player's `spell` (its effect `i`, of `amount`) went onto `target`: the spell's script hears of it.
     package(dmangos.world) void auraAppliedScript(const(SpellInfo)* spell, size_t i, ulong target, int amount)
     {
-        import dmangos.script.api : AuraApplied;
+        import dmangos.scripting.api : AuraApplied;
 
         auto handle = scripting.spellScript(spell.id);
         if (!handle)
@@ -55,7 +55,7 @@ mixin template SessionScripting()
     /// spell's script has it (Curse of Agony's ramp).
     package(dmangos.world) int auraTickScript(const(SpellInfo)* spell, size_t i, ulong target, uint tick, uint ticks, int amount)
     {
-        import dmangos.script.api : AuraTicked;
+        import dmangos.scripting.api : AuraTicked;
 
         auto handle = scripting.spellScript(spell.id);
         if (!handle)
@@ -76,7 +76,7 @@ mixin template SessionScripting()
      */
     package(dmangos.world) bool creatureAuraTickScript(imported!"dmangos.world.spells.auras".Aura aura, size_t i)
     {
-        import dmangos.script.api : AuraTicked;
+        import dmangos.scripting.api : AuraTicked;
 
         auto handle = scripting.spellScript(aura.spell.id);
         if (!handle || aura.period[i] <= 0)
@@ -402,7 +402,7 @@ mixin template SessionScripting()
      */
     package(dmangos.world) bool itemScript(uint entry, ulong target)
     {
-        import dmangos.script.api : ItemContext, ItemUsed;
+        import dmangos.scripting.api : ItemContext, ItemUsed;
 
         auto handle = scripting.itemScript(entry);
         if (!handle)

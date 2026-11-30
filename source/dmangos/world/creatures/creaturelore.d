@@ -9,8 +9,8 @@
  */
 module dmangos.world.creatures.creaturelore;
 
-import dmangos.script.api : ActionResult, EntityRef, Waypoint;
-import dmangos.script.registry : ScriptHandle, ScriptRuntime;
+import dmangos.scripting.api : ActionResult, EntityRef, Waypoint;
+import dmangos.scripting.registry : ScriptHandle, ScriptRuntime;
 import dmangos.world.character : Character;
 import dmangos.world.cluster.clusterhooks : ClusterHooks;
 import dmangos.world.creatures.creature : Creature, TempSpawnType, VirtualItem;

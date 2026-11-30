@@ -54,7 +54,7 @@ mixin template PhysicalClassRules()
      */
     package(dmangos.world) bool physicalClassProcTrigger(Aura aura, ref procs.ProcCast c, out bool casts)
     {
-        import dmangos.script.api : EntityRef;
+        import dmangos.scripting.api : EntityRef;
 
         enum uint improvedSapStealth = 14093, stealthFirstRank = 1784;
         if (c.spell == improvedSapStealth)

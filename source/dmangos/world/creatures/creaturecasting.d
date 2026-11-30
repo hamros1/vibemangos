@@ -100,7 +100,7 @@ mixin template CreatureCasting()
     import dmangos.world.combat.unit : combatRelations;
     import dmangos.world.objects.updatefields;
     import dmangos.world.creatures.npcdata : BroadcastText;
-    import dmangos.script.api : AuraRemoved, EntityRef, KilledUnit, SpellHit;
+    import dmangos.scripting.api : AuraRemoved, EntityRef, KilledUnit, SpellHit;
     import dmangos.world.core.context : WorldContext;
 
     private
@@ -219,7 +219,7 @@ mixin template CreatureCasting()
 
     package(dmangos.world) void healedBy(uint spell, Map world)
     {
-        import dmangos.script.api : CreatureHealed;
+        import dmangos.scripting.api : CreatureHealed;
 
         if (behaviour && scripts_.handles!CreatureHealed(behaviour))
         {
@@ -249,7 +249,7 @@ mixin template CreatureCasting()
     /// A player's text emote at it.
     void receivedEmote(ulong player, uint textEmote, Map world)
     {
-        import dmangos.script.api : EmoteReceived;
+        import dmangos.scripting.api : EmoteReceived;
 
         if (behaviour) // its script hears of it
         {
@@ -1166,7 +1166,7 @@ mixin template CreatureCasting()
     private void go(const(SpellInfo)* spell, ulong target, bool takeMana, bool auraAbsent = false,
         ulong[] selectedWeaponTargets = null, CustomValues custom = CustomValues.init, bool selectedChannelTarget = false)
     {
-        import dmangos.script.api : CreatureCastFinished;
+        import dmangos.scripting.api : CreatureCastFinished;
         import dmangos.world.core.context : WorldContext;
         import dmangos.world.spells.spellcast : SpellCastResult;
         import dmangos.protocol.spell : spellFailurePacket;

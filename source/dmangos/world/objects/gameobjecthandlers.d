@@ -419,7 +419,7 @@ mixin template GameObjectHandlers()
         auto go = cast(GameObject) map.findObject(targets.gameObject);
         if (go is null)
             return SpellCastResult.badTargets;
-        import dmangos.script.api : ObjectFlag;
+        import dmangos.scripting.api : ObjectFlag;
 
         if (go.type == GameObjectType.trap && ((go.values.get!GAMEOBJECT_FLAGS & ObjectFlag.noInteract)
             || !map.seesTrap(player, go.guid, go.position)))
@@ -459,7 +459,7 @@ mixin template GameObjectHandlers()
         enum disarmTrap = 4; // LockType from Lock.dbc
         if (go.type == GameObjectType.trap && spell.miscValue[i] == disarmTrap)
         {
-            import dmangos.script.api : ObjectFlag;
+            import dmangos.scripting.api : ObjectFlag;
 
             if ((go.values.get!GAMEOBJECT_FLAGS & ObjectFlag.noInteract) || !map.seesTrap(player, go.guid, go.position)
                 || context.gameObjectTrapDisarmed(go, map, player.guid))

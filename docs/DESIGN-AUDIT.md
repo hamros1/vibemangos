@@ -66,7 +66,7 @@ Copies of one rule that have already come apart; each is a behaviour difference,
    (3), spawn flags, `releaseTimer`, `skillUnarmed`; class ids beside `PlayerClass`; the team links 469/67 three
    times. Fix: `CreatureExtraFlag`, `SpawnFlag`, and the existing enums used.
 3. **Raid script kit copied into 7 modules:** `where`, `between` and `retry = 400.msecs` each 7 times ✓; the
-   `encounterOf` string mixin in four diverged versions. Fix: `dmangos.script.encounter` (helpers, an `Interval`,
+   `encounterOf` string mixin in four diverged versions. Fix: `dmangos.scripting.encounter` (helpers, an `Interval`,
    one encounter component; watch the script layout fingerprint).
 4. **"Cast, else retry" by hand about 121 times** in the scripts. Fix: `Schedule.retry(step, result, onOk,
    onFail = 400.msecs)` and `castAtRandomPlayer(spell)`.

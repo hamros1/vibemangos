@@ -132,81 +132,81 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
 
 * Projects: Ember
 
-## script/escort.d
+## scripting/escort.d
 
 * Projects: CMaNGOS
 * Constants: `DEFAULT_MAX_PLAYER_DISTANCE`
 
-## script/follower.d
+## scripting/follower.d
 
 * Projects: CMaNGOS
 * Files: `AI/ScriptDevAI/base/follower_ai.cpp`
 * Functions: `FollowerAI::StartFollow`, `FollowerAI::SetFollowComplete`, `FollowerAI::SetFollowPaused`
 * Constants: `MAX_PLAYER_DISTANCE`
 
-## scripts/arathi.d
+## content/arathi.d
 
 * Projects: CMaNGOS
 * Files: `ScriptDevAI/scripts/eastern_kingdoms/arathi_highlands.cpp`
 * Functions/ScriptNames: `npc_professor_phizzlethorpe`, `npc_kinelory`
 
-## scripts/areatriggers.d
+## content/areatriggers.d
 
 * Projects: CMaNGOS
 * Files: `ScriptDevAI/scripts/world/areatrigger_scripts.cpp`
 * Functions/ScriptNames: `at_huldar_miran`, `at_ravenholdt`, `at_twilight_grove`, `at_ancient_leaf`, `at_childrens_week_spot`
 
-## scripts/ashenvale.d
+## content/ashenvale.d
 
 * Projects: CMaNGOS
 * Files: `AI/ScriptDevAI/scripts/kalimdor/ashenvale.cpp`
 * Functions/ScriptNames: `npc_muglash`, `go_naga_brazier`, `npc_ruul_snowhoof`, `npc_torek`, `npc_feero_ironhand`
 
-## scripts/azshara.d
+## content/azshara.d
 
 * Projects: CMaNGOS
 * Files: `AI/ScriptDevAI/scripts/kalimdor/azshara.cpp`, `AI/ScriptDevAI/scripts/kalimdor/boss_azuregos.cpp`
 * Open-world round 2: ScriptDev2-classic `scripts/kalimdor/azshara.cpp`, `npc_loramus_thalipedes`; `boss_maws` walking its path as `event_arcanite_buoy` starts it
 * Functions/ScriptNames: `mobs_spitelashes`, `npc_felhound_tracker`, `boss_maws`, `boss_azuregos`
 
-## scripts/barrens.d
+## content/barrens.d
 
 * Projects: CMaNGOS
 * Files: `AI/ScriptDevAI/scripts/kalimdor/the_barrens.cpp`
 * Functions/ScriptNames: `npc_gilthares`, `npc_taskmaster_fizzule`, `npc_twiggy_flathead`, `at_twiggy_flathead`,
   `npc_wizzlecranks_shredder`, `npc_regthar_deathgate`, `npc_gallywix`, `npc_venture_co_lookout`, `npc_foreman_silixiz`
 
-## scripts/blackfathomdeeps.d
+## content/blackfathomdeeps.d
 
 * Projects: CMaNGOS
 * Files: `AI/ScriptDevAI/scripts/kalimdor/blackfathom_deeps/instance_blackfathom_deeps.cpp`, `blackfathom_deeps.h`
 * Functions/ScriptNames: `instance_blackfathom_deeps` (`DoSpawnMobs`, `IsWaveEventFinished`), `go_fire_of_akumai`, `go_fathom_stone`
 
-## scripts/blackrockdepths.d
+## content/blackrockdepths.d
 
 * Projects: CMaNGOS
 * Files: `AI/ScriptDevAI/scripts/eastern_kingdoms/blackrock_depths/instance_blackrock_depths.cpp`, `blackrock_depths.cpp`, `boss_ambassador_flamelash.cpp`, `boss_emperor_dagran_thaurissan.cpp`, `boss_general_angerforge.cpp`, `boss_high_interrogator_gerstahn.cpp`, `blackrock_depths.h`
 * Functions/ScriptNames: `instance_blackrock_depths` (`DoCallNextDwarf`, `HandleBarPatrons`, `Update`), `at_ring_of_law`, `npc_grimstone`, `at_shadowforge_bridge`, `go_shadowforge_brazier`, `go_relic_coffer_door`, `go_bar_beer_keg`, `go_bar_ale_mug`, `boss_doomrel`, `npc_rocknot`, `npc_phalanx`, `boss_plugger_spazzring`, `npc_hurley_blackbreath`, `npc_ironhand_guardian`, `boss_emperor_dagran_thaurissan`, `boss_moira_bronzebeard`, `boss_ambassador_flamelash`, `boss_general_angerforge`, `boss_high_interrogator_gerstahn`, `npc_marshal_windsor`, `npc_dughal_stormwing`, `npc_tobias_seecher`, `npc_mistress_nagmara`, `SummonThelrinDnd` (27517, `npc_theldren_trigger`), `npc_grimstone` (Theldren's gladiators, `DoChallengeQuestCredit`)
 
-## scripts/blackrockspire.d
+## content/blackrockspire.d
 
 * Projects: CMaNGOS
 * Files: `AI/ScriptDevAI/scripts/eastern_kingdoms/blackrock_spire/instance_blackrock_spire.cpp`, `boss_pyroguard_emberseer.cpp`, `boss_gyth.cpp`, `boss_overlord_wyrmthalak.cpp`, `blackrock_spire.h`
 * Functions/ScriptNames: `instance_blackrock_spire` (`DoSortRoomEventMobs`, `DoProcessEmberseerEvent`, `DoUseEmberseerRunes`, `DoSendNextStadiumWave`, `DoSendNextFlamewreathWave`, `Update`), `at_blackrock_spire`, `event_spell_altar_emberseer`, `go_father_flame`, `npc_rookery_hatcher`, `boss_pyroguard_emberseer`, `boss_gyth`, `boss_overlord_wyrmthalak`
 
-## scripts/blastedlands.d
+## content/blastedlands.d
 
 * Projects: CMaNGOS
 * Files: `ScriptDevAI/scripts/eastern_kingdoms/boss_kazzak.cpp`
 * Functions/ScriptNames: `boss_kazzak`, `spell_mark_of_lord_kazzak` (`MarkOfLordKazzak::OnPeriodicTickEnd`)
 
-## scripts/burningsteppes.d
+## content/burningsteppes.d
 
 * Projects: CMaNGOS
 * Files: `ScriptDevAI/scripts/eastern_kingdoms/burning_steppes.cpp`
 * Functions/ScriptNames: `npc_grark_lorkrub`, `npc_klinfran`
 
-## scripts/deadmines.d
+## content/deadmines.d
 
 * Projects: CMaNGOS
 * Files: `ScriptDevAI/scripts/eastern_kingdoms/deadmines/deadmines.cpp`, `instance_deadmines.cpp`, `boss_mr_smite.cpp`,
@@ -215,7 +215,7 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
   (`SetData(TYPE_IRON_CLAD_DOOR)`, `Update`: the two alarms, the guards run to the door), `boss_mr_smite`
   (`PhaseEquipStart`, `PhaseEquipProcess`, `PhaseEquipEnd`, `UpdateAI`: Nimble Reflexes, Thrash, the chest)
 
-## scripts/darkshore.d
+## content/darkshore.d
 
 * Projects: CMaNGOS
 * Files: `AI/ScriptDevAI/scripts/kalimdor/darkshore.cpp`
@@ -223,44 +223,44 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
   `npc_volcor`, `npc_therylune`, `npc_rabid_bear`, `npc_blackwood_warrior`, `npc_blackwood_totemic`, `go_furbolg_food`
 * Open-world round 2: `npc_corrupted_furbolgAI::SeekPurification`, `event_purify_food` (`ProcessEventId_event_purify_food`)
 
-## scripts/desolace.d
+## content/desolace.d
 
 * Projects: CMaNGOS
 * Files: `AI/ScriptDevAI/scripts/kalimdor/desolace.cpp`
 * Functions/ScriptNames: `npc_aged_dying_ancient_kodo` (with `KodoKombobulator`), `npc_dalinda_malem`,
   `npc_melizza_brimbuzzle`, `npc_magrami_spectre`
 
-## scripts/diremaul.d
+## content/diremaul.d
 
 * Projects: CMaNGOS
 * Files: `AI/ScriptDevAI/scripts/kalimdor/dire_maul/instance_dire_maul.cpp`, `dire_maul.h`, `dire_maul.cpp`
 * Functions/ScriptNames: `instance_dire_maul` (`SortPylonGuards`, `PylonGuardJustDied`, `ProcessForceFieldOpening`), `Update` (the ritual's failure), `ProcessDreadsteedRitualStart`, `GetRitualSymbolGuids`; `event_spells_warlock_dreadsteed`, `npc_warlock_mount_ritual`, `go_dreadsteed_quest_objects` (`DreadsteedQuestObjects`), `go_fixed_trap`, `spell_ritual_candle_aura` (`RitualCandleAura::OnCheckTarget`)
 
-## scripts/durotar.d
+## content/durotar.d
 
 * Projects: CMaNGOS
 * Files: `AI/ScriptDevAI/scripts/kalimdor/durotar.cpp`, `AI/ScriptDevAI/scripts/kalimdor/orgrimmar.cpp`
 * Functions/ScriptNames: `npc_lazy_peon` (with `AwakenPeon`), `npc_overlord_runthalak`, `npc_high_overlord_saurfang`
 
-## scripts/dustwallow.d
+## content/dustwallow.d
 
 * Projects: CMaNGOS
 * Files: `AI/ScriptDevAI/scripts/kalimdor/dustwallow_marsh.cpp`
 * Functions/ScriptNames: `npc_morokk`, `npc_ogron`, `npc_private_hendel`, `npc_stinky_ignatz`, `at_sentry_point`
 
-## scripts/easternplaguelands.d
+## content/easternplaguelands.d
 
 * Projects: CMaNGOS
 * Files: `ScriptDevAI/scripts/eastern_kingdoms/eastern_plaguelands.cpp`
 * Functions/ScriptNames: `npc_eris_havenfire`
 
-## scripts/felwood.d
+## content/felwood.d
 
 * Projects: CMaNGOS
 * Files: `AI/ScriptDevAI/scripts/kalimdor/felwood.cpp`
 * Functions/ScriptNames: `npc_kitten` (with `CorruptedSaberVisual`), `npc_corrupt_saber`, `npc_captured_arkonarin`, `npc_arei`
 
-## scripts/feralas.d
+## content/feralas.d
 
 * Projects: CMaNGOS
 * Files: `AI/ScriptDevAI/scripts/kalimdor/feralas.cpp`, `AI/ScriptDevAI/scripts/kalimdor/world_kalimdor.cpp`
@@ -269,79 +269,79 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
   `go_cage_door`, `npc_kindal_moonweaver`, `spell_capture_wildkin`, `spell_capture_hippogryph`,
   `spell_capture_faerie_dragon`, `spell_capture_treant`, `spell_capture_mountain_giant` (`SpecificTargetScript::OnCheckCast`)
 
-## scripts/gnomeregan.d
+## content/gnomeregan.d
 
 * Projects: CMaNGOS
 * Files: `AI/ScriptDevAI/scripts/eastern_kingdoms/gnomeregan/instance_gnomeregan.cpp`, `gnomeregan.cpp`, `boss_thermaplugg.cpp`, `gnomeregan.h`
 * Functions/ScriptNames: `instance_gnomeregan` (`DoActivateBombFace`, `DoDeactivateBombFace`), `npc_blastmaster_emi_shortfuse`, `npc_kernobee`, `boss_thermaplugg`, `go_gnomeface_button`
 
-## scripts/hinterlands.d
+## content/hinterlands.d
 
 * Projects: CMaNGOS
 * Files: `ScriptDevAI/scripts/eastern_kingdoms/hinterlands.cpp`
 * Functions/ScriptNames: `npc_00x09hl`, `npc_rinji`, `spell_gammerita_turtle_camera` (`GammeritaTurtleCamera::OnCheckCast`)
 
-## scripts/lochmodan.d
+## content/lochmodan.d
 
 * Projects: CMaNGOS
 * Files: `ScriptDevAI/scripts/eastern_kingdoms/loch_modan.cpp`
 * Functions/ScriptNames: `npc_miran`
 
-## scripts/maraudon.d
+## content/maraudon.d
 
 * Projects: CMaNGOS
 * Files: `AI/ScriptDevAI/scripts/kalimdor/maraudon/instance_maraudon.cpp`, `boss_noxxion.cpp`, `maraudon.h`
 * Functions/ScriptNames: `instance_maraudon` (`Update`), `go_larva_spewer`, `boss_noxxion`
 
-## scripts/moonglade.d
+## content/moonglade.d
 
 * Projects: CMaNGOS
 * Files: `AI/ScriptDevAI/scripts/kalimdor/moonglade.cpp`
 * Functions/ScriptNames: `npc_keeper_remulos`, `boss_eranikus` (with `ConjureDreamRift`)
 
-## scripts/npcs.d
+## content/npcs.d
 
 * Projects: CMaNGOS
 * Files: `ScriptDevAI/scripts/world/npcs_special.cpp`, `ScriptDevAI/scripts/world/guards.cpp`, `ScriptDevAI/scripts/world/spell_scripts.cpp`, `ScriptDevAI/base/guard_ai.cpp`
 * Functions/ScriptNames: `npc_doctor`, `npc_injured_patient`, `npc_garments_of_quests`, `npc_redemption_target`, `npc_chicken_cluck`, `npc_the_cleaner`, `guard_stormwind` (open-world round 2: `guardAI::JustDied`, `guardAI_stormwind::ReceiveEmote`), `spell_dummy_npc`; open-world round 2: `npc_guardian`, `npc_advanced_target_dummy`, `npc_aoe_damage_trigger`
 
-## scripts/razorfendowns.d
+## content/razorfendowns.d
 
 * Projects: CMaNGOS
 * Files: `AI/ScriptDevAI/scripts/kalimdor/razorfen_downs/instance_razorfen_downs.cpp`, `razorfen_downs.cpp`, `razorfen_downs.h`
 * Functions/ScriptNames: `instance_razorfen_downs` (`DoSpawnWaveIfCan`, `OnCreatureDeath`), `event_go_tutenkash_gong`, `npc_belnistrasz`
 
-## scripts/razorfenkraul.d
+## content/razorfenkraul.d
 
 * Projects: CMaNGOS
 * Files: `AI/ScriptDevAI/scripts/kalimdor/razorfen_kraul/instance_razorfen_kraul.cpp`, `razorfen_kraul.cpp`, `razorfen_kraul.h`
 * Functions/ScriptNames: `instance_razorfen_kraul`, `npc_willix_the_importer`, `npc_snufflenose_gopher`, `spell_snufflenose_command`, `spell_left_for_dead`
 
-## scripts/redridge.d
+## content/redridge.d
 
 * Projects: CMaNGOS
 * Files: `ScriptDevAI/scripts/eastern_kingdoms/redridge_mountains.cpp`
 * Functions/ScriptNames: `npc_corporal_keeshan`
 
-## scripts/scarletmonastery.d
+## content/scarletmonastery.d
 
 * Projects: CMaNGOS
 * Files: `AI/ScriptDevAI/scripts/eastern_kingdoms/scarlet_monastery/instance_scarlet_monastery.cpp`, `boss_mograine_and_whitemane.cpp`, `boss_herod.cpp`, `boss_arcanist_doan.cpp`, `scarlet_monastery.h`
 * Functions/ScriptNames: `instance_scarlet_monastery`, `boss_scarlet_commander_mograine`, `boss_high_inquisitor_whitemane`, `boss_herod`, `mob_scarlet_trainee`, `boss_arcanist_doan`, `at_cathedral_entrance`
 
-## scripts/scholomance.d
+## content/scholomance.d
 
 * Projects: CMaNGOS
 * Files: `AI/ScriptDevAI/scripts/eastern_kingdoms/scholomance/instance_scholomance.cpp`, `boss_darkmaster_gandling.cpp`, `boss_jandice_barov.cpp`, `scholomance.cpp`, `scholomance.h`
 * Functions/ScriptNames: `instance_scholomance` (`DoSpawnGandlingIfCan`, `DoRespawnEntranceRoom`, `HandleDawnGambitEvent`), `event_dawn_gambit`, `boss_darkmaster_gandling`, `boss_jandice_barov`, `npc_spectral_tutor`, `event_spell_gandling_shadow_portal` (`HandlePortalEvent`; Shadow Portal 17950's dummy: one of 17863, 17939, 17943, 17944, 17946, 17948)
 
-## scripts/searinggorge.d
+## content/searinggorge.d
 
 * Projects: CMaNGOS
 * Files: `ScriptDevAI/scripts/eastern_kingdoms/searing_gorge.cpp`
 * Functions/ScriptNames: `npc_dorius_stonetender`
 
-## scripts/shadowfang.d
+## content/shadowfang.d
 
 * Projects: CMaNGOS
 * Files: `AI/ScriptDevAI/scripts/eastern_kingdoms/shadowfang_keep/instance_shadowfang_keep.cpp`, `shadowfang_keep.cpp`, `shadowfang_keep.h`
@@ -350,50 +350,50 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
   `HandleSpeech`), `npc_deathstalker_vincent`, `mob_arugal_voidwalker` (`InitVoidWalkersGroup`, `ExecuteAction`),
   `boss_arugal` (`ExecuteAction`: the Shadow Ports, `ReceiveAIEvent`)
 
-## scripts/silithus.d
+## content/silithus.d
 
 * Projects: CMaNGOS
 * Files: `AI/ScriptDevAI/scripts/kalimdor/silithus.cpp`; open-world round 2: ScriptDev2-classic `scripts/kalimdor/silithus.cpp` (`npc_anachronos_the_ancient`, `go_crystalline_tear`), CMaNGOS `ScriptDevAI/scripts/world/war_effort.cpp` (`npc_silithus_boss`)
 * Functions/ScriptNames: `npc_solenor`, `npc_anachronos_the_ancient` (`aEventDialogue`, `JustDidDialogueStep`), `go_crystalline_tear`, `npc_silithus_boss` (`JustRespawned`, `JustDied`)
 
-## scripts/silverpine.d
+## content/silverpine.d
 
 * Projects: CMaNGOS
 * Files: `ScriptDevAI/scripts/eastern_kingdoms/silverpine_forest.cpp`
 * Functions/ScriptNames: `npc_deathstalker_erland`, `npc_deathstalker_faerleia`
 
-## scripts/spells.d
+## content/spells.d
 
 * Projects: CMaNGOS
 * Files: `Spells/Scripts/Scripting/ClassScripts/Warlock.cpp`, `Warrior.cpp`, `Rogue.cpp`
 * Functions/ScriptNames: `spell_life_tap`, `spell_warrior_execute`, `spell_warrior_execute_damage`, `spell_preparation`,
   `spell_vanish`, `spell_improved_sap`, `CastHighestStealthRank`, `spell_curse_of_agony`, `spell_hate_to_zero`
 
-## scripts/stonetalon.d
+## content/stonetalon.d
 
 * Projects: CMaNGOS
 * Files: `AI/ScriptDevAI/scripts/kalimdor/stonetalon_mountains.cpp`
 * Functions/ScriptNames: `npc_kaya`
 
-## scripts/stormwind.d
+## content/stormwind.d
 
 * Projects: CMaNGOS
 * Files: `ScriptDevAI/scripts/eastern_kingdoms/stormwind_city.cpp`
 * Functions/ScriptNames: `npc_lady_katrana_prestor`, `npc_bartleby`, `npc_dashel_stonefist`, `npc_major_mattingly`, `npc_field_marshal_afrasiabi`, `npc_squire_rowe`, `npc_reginald_windsor`
 
-## scripts/stranglethorn.d
+## content/stranglethorn.d
 
 * Projects: CMaNGOS
 * Files: `ScriptDevAI/scripts/eastern_kingdoms/stranglethorn_vale.cpp`
 * Functions/ScriptNames: `mob_yenniku`
 
-## scripts/stratholme.d
+## content/stratholme.d
 
 * Projects: CMaNGOS
 * Files: `AI/ScriptDevAI/scripts/eastern_kingdoms/stratholme/stratholme.cpp`, `stratholmeScripts.cpp`, `boss_baroness_anastari.cpp`, `boss_cannon_master_willey.cpp`, `boss_maleki_the_pallid.cpp`, `boss_dathrohan_balnazzar.cpp`, `stratholme.h`
 * Functions/ScriptNames: `instance_stratholme` (`DoSortZiggurats`, `ThazudinAcolyteJustDied`, `StartSlaughterSquare`, `DoScarletBastionDefense`, `Update`), `go_gauntlet_gate`, `go_service_gate`, `go_stratholme_postbox`, `npc_aurius`, `boss_baroness_anastari`, `boss_cannon_master_willey`, `boss_maleki_the_pallid`, `boss_dathrohan_balnazzar`, `mob_restless_soul`, `mobs_spectral_ghostly_citizen`; the gate traps (`DoGateTrap`, `DoSpawnPlaguedCritters`, `Update`)
 
-## scripts/sunkentemple.d
+## content/sunkentemple.d
 
 * Projects: CMaNGOS
 * Files: `AI/ScriptDevAI/scripts/eastern_kingdoms/sunken_temple/sunken_temple.cpp`, `sunken_templeScripts.cpp`, `sunken_temple.h`
@@ -403,52 +403,52 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
   `Update`'s `m_suppressionTimer` (a suppressor's Suppression 12623 on the Shade fails the ritual after 20 s), the
   suppressors' `MoveWaypoint` by door; `TYPE_MALFURION` not kept
 
-## scripts/swamp.d
+## content/swamp.d
 
 * Projects: CMaNGOS
 * Files: `ScriptDevAI/scripts/eastern_kingdoms/swamp_of_sorrows.cpp`
 * Functions/ScriptNames: `npc_galen_goodward`
 
-## scripts/tanaris.d
+## content/tanaris.d
 
 * Projects: CMaNGOS
 * Files: `AI/ScriptDevAI/scripts/kalimdor/tanaris.cpp`
 * Open-world round 2: ScriptDev2-classic `scripts/kalimdor/tanaris.cpp`, `npc_stone_watcher_of_norgannon`
 * Functions/ScriptNames: `mob_aquementas`, `npc_oox17tn`, `npc_tooga`
 
-## scripts/teldrassil.d
+## content/teldrassil.d
 
 * Projects: CMaNGOS
 * Files: `AI/ScriptDevAI/scripts/kalimdor/teldrassil.cpp`
 * Functions/ScriptNames: `npc_mist`
 
-## scripts/thousandneedles.d
+## content/thousandneedles.d
 
 * Projects: CMaNGOS
 * Files: `AI/ScriptDevAI/scripts/kalimdor/thousand_needles.cpp`
 * Functions/ScriptNames: `npc_kanati`, `npc_lakota_windsong`, `npc_paoka_swiftmountain`, `npc_plucky_johnson`
 
-## scripts/tirisfal.d
+## content/tirisfal.d
 
 * Projects: CMaNGOS
 * Files: `ScriptDevAI/scripts/eastern_kingdoms/tirisfal_glades.cpp`
 * Functions/ScriptNames: `go_mausoleum_door`, `go_mausoleum_trigger`, `npc_calvin_montague`
 
-## scripts/uldaman.d
+## content/uldaman.d
 
 * Projects: CMaNGOS
 * Files: `AI/ScriptDevAI/scripts/eastern_kingdoms/uldaman/instance_uldaman.cpp`, `boss_archaedas.cpp`, `uldaman.h`
 * Functions/ScriptNames: `instance_uldaman` (`StartEvent`, `Update`, `GetClosestDwarfNotInCombat`), `event_spell_altar_boss_aggro`, `boss_archaedas`, `spell_awaken_vault_warder`, `spell_awaken_earthen_archaedas`
 * Dungeons round 2: `instance_uldaman::Load` (`IN_PROGRESS` to `NOT_STARTED`: the keepers and Archaedas asleep again)
 
-## scripts/ungoro.d
+## content/ungoro.d
 
 * Projects: CMaNGOS
 * Files: `AI/ScriptDevAI/scripts/kalimdor/ungoro_crater.cpp`
 * Functions/ScriptNames: `at_scent_larkorwi`, `npc_ame01`, `npc_ringo`, `npc_simone_the_inconspicuous`,
   `npc_simone_seductress`, `npc_precious_the_devourer`
 
-## scripts/wailingcaverns.d
+## content/wailingcaverns.d
 
 * Projects: CMaNGOS
 * Files: `AI/ScriptDevAI/scripts/kalimdor/wailing_caverns/wailing_caverns.cpp`, `wailing_cavernsScripts.cpp`,
@@ -456,62 +456,62 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
 * Functions/ScriptNames: `instance_wailing_caverns` (`SetData`), `npc_disciple_of_naralex` (`WaypointReached`,
   `UpdateEscortAI`: the three stops and the ritual, `AttackedBy`, `GossipHello`, `GossipSelect`)
 
-## scripts/wareffort.d
+## content/wareffort.d
 
 * Projects: CMaNGOS
 * Files: `ScriptDevAI/scripts/world/war_effort.cpp`
 * Functions/ScriptNames: `npc_war_effort` (`QuestRewarded_war_effort`, the quest ids), `go_scarab_gong` (`QuestRewarded_war_effort`, `SendBgNeutralToPlayer`)
 
-## scripts/westernplaguelands.d
+## content/westernplaguelands.d
 
 * Projects: CMaNGOS
 * Files: `ScriptDevAI/scripts/eastern_kingdoms/western_plaguelands.cpp`, `ScriptDevAI/scripts/world/go_scripts.cpp`
 * Functions/ScriptNames: `npc_the_scourge_cauldron`, `npc_taelan_fordring`, `npc_isillien`, `npc_tirion_fordring`, `go_andorhal_tower`
 
-## scripts/westfall.d
+## content/westfall.d
 
 * Projects: CMaNGOS
 * Files: `ScriptDevAI/scripts/eastern_kingdoms/westfall.cpp`
 * Functions/ScriptNames: `npc_defias_traitor`, `npc_daphne_stilwell`, `npc_foreman_klaven_mortwake`
 
-## scripts/wetlands.d
+## content/wetlands.d
 
 * Projects: CMaNGOS
 * Files: `ScriptDevAI/scripts/eastern_kingdoms/wetlands.cpp`
 * Functions/ScriptNames: `npc_mikhail`, `npc_tapoke_slim_jahn`
 
-## scripts/winterspring.d
+## content/winterspring.d
 
 * Projects: CMaNGOS
 * Files: `AI/ScriptDevAI/scripts/kalimdor/winterspring.cpp`
 * Functions/ScriptNames: `npc_ranshalla`, `go_elune_fire`, `npc_artorius`
 
-## scripts/zulfarrak.d
+## content/zulfarrak.d
 
 * Projects: CMaNGOS
 * Files: `AI/ScriptDevAI/scripts/kalimdor/zulfarrak/instance_zulfarrak.cpp`, `zulfarrak.cpp`, `boss_zumrah.cpp`, `zulfarrak.h`
 * Functions/ScriptNames: `instance_zulfarrak` (`Update`, `OnCreatureEnterCombat`, `OnCreatureEvade`), `event_go_zulfarrak_gong`, `event_spell_unlocking`, `at_zulfarrak`, `boss_zumrah` (`SetFactionTemporary`, `TEMPFACTION_TOGGLE_IMMUNE_TO_PLAYER`)
 
-## scripts/professions.d
+## content/professions.d
 
 * Projects: CMaNGOS
 * Files: `ScriptDevAI/scripts/world/npc_professions.cpp`
 * Functions/ScriptNames: `npc_prof_blacksmith`, `npc_prof_leather` (`GetUnlearnCostMedium`, `GetUnlearnCostLow`, `EquippedOk`, `IsEligibleSpecializeLW`); forgetting a specialization is done directly, Classic having no unlearn spells
 
-## scripts/emeralddragons.d
+## content/emeralddragons.d
 
 * Projects: CMaNGOS
 * Files: `ScriptDevAI/scripts/world/bosses_emerald_dragons.cpp`
 * Functions/ScriptNames: `boss_emerald_dragonAI` (as the `DreamDragon` component), `boss_emeriss`, `boss_lethon`, `npc_spirit_shade`, `boss_taerar`, `boss_ysondre`
 
-## scripts/worldobjects.d
+## content/worldobjects.d
 
 * Projects: CMaNGOS
 * Files: `ScriptDevAI/scripts/world/go_scripts.cpp`, `item_scripts.cpp`, `areatrigger_scripts.cpp`, `ScriptDevAI/scripts/kalimdor/azshara.cpp`, `stonetalon_mountains.cpp`, `ScriptDevAI/scripts/eastern_kingdoms/blasted_lands.cpp`, `hinterlands.cpp`
 * Functions/ScriptNames: `go_bells`, `go_darkmoon_faire_music`, `go_elemental_rift`, `go_dragon_head`, `go_unadorned_spike`, `go_lightning`, `go_covert_ops`, `go_transpolyporter_bb` (`TrapTargetSearch`), `go_rune_of_the_defiler`, `event_arcanite_buoy`, `event_wildhammer_message`, `item_orb_of_draconic_energy`, `at_wondervolt`, `at_hive_tower`, `at_stormwind_recruiter`, `spell_wondervolt_trap`
   (`ScriptDevAI/scripts/world/spell_scripts.cpp`: `WondervoltTrap`)
 
-## scripts/worldspells.d
+## content/worldspells.d
 
 * Projects: CMaNGOS
 * Files: `ScriptDevAI/scripts/world/spell_scripts.cpp`, `item_scripts.cpp`, `scourge_invasion.cpp`, `scourge_invasion.h`
@@ -522,7 +522,7 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
   `spell_communique_trigger`, `spell_despawner_self`, `spell_ashbringer_item` (`AshbringerItemAura`)
 * Constants: `SPELL_VISUAL_KIT_FOOD`, `SPELL_VISUAL_KIT_DRINK`, `SPELL_COMMUNIQUE_CAMP_TO_RELAY`, `SPELL_SPIRIT_SPAWN_OUT`
 
-## scripts/itemeffects.d
+## content/itemeffects.d
 
 * Projects: CMaNGOS
 * Files: `Spells/SpellEffects.cpp`
@@ -535,19 +535,19 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
   Tribute, 24195 Grom's Tribute, 24717, 24718, 24719, 24720, 24737 the costumes, 24935 Summon RC Tank, 26678 Create
   Heart Candy)
 
-## scripts/worldmaps.d
+## content/worldmaps.d
 
 * Projects: CMaNGOS
 * Files: `ScriptDevAI/scripts/kalimdor/world_kalimdor.cpp`, `world_kalimdor.h`, `ScriptDevAI/scripts/world/areatrigger_scripts.cpp`, `ScriptDevAI/scripts/kalimdor/moonglade.cpp`
 * Functions/ScriptNames: `world_map_kalimdor` (`OnCreatureDeath`, `SetData` of `TYPE_OMEN`, `Update`), `at_murkdeep`, `go_omen_cluster`
 
-## scripts/guards.d
+## content/guards.d
 
 * Projects: CMaNGOS
 * Files: `ScriptDevAI/scripts/world/guards.cpp`, `ScriptDevAI/base/guard_ai.cpp`
 * Functions/ScriptNames: `guard_bluffwatcher`, `guard_darnassus`, `guard_dunmorogh`, `guard_durotar`, `guard_elwynnforest`, `guard_ironforge`, `guard_mulgore`, `guard_orgrimmar`, `guard_teldrassil`, `guard_tirisfal`, `guard_undercity` (`guardAI::JustDied`, `DoReplyToTextEmote`)
 
-## scripts/moltencore.d
+## content/moltencore.d
 
 * Projects: CMaNGOS
 * Files: `AI/ScriptDevAI/scripts/eastern_kingdoms/molten_core/` (`molten_core.cpp`, `molten_core.h`,
@@ -558,14 +558,14 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
   `boss_gehennas`, `boss_garr`, `mob_firesworn`, `boss_shazzrah`, `boss_baron_geddon`, `boss_golemagg`,
   `mob_core_rager`, `boss_sulfuron`, `mob_flamewaker_priest`, `boss_majordomo`, `boss_ragnaros`
 
-## scripts/onyxia.d
+## content/onyxia.d
 
 * Projects: CMaNGOS
 * Files: `AI/ScriptDevAI/scripts/kalimdor/onyxias_lair/` (`instance_onyxias_lair.cpp`, `onyxias_lair.h`,
   `boss_onyxia.cpp`)
 * Functions/ScriptNames: `instance_onyxias_lair`, `boss_onyxia`
 
-## scripts/zulgurub.d
+## content/zulgurub.d
 
 * Projects: CMaNGOS
 * Files: `AI/ScriptDevAI/scripts/eastern_kingdoms/zulgurub/` (`zulgurub.cpp`, `zulgurub.h`, `zulgurubScripts.cpp`,
@@ -576,7 +576,7 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
   `boss_arlokk`, `npc_zulian_prowler`, `go_gong_of_bethekk`, `boss_mandokir`, `mob_ohgan`, `boss_renataki`,
   `boss_hakkar`, `npc_soulflayer`, `spell_arlokk_vanish`, `spell_renataki_vanish`, `spell_thekal_resurrect`, `spell_threatening_gaze` (`ThreateningGaze`, Mandokir's `ReceiveAIEvent`)
 
-## scripts/blackwinglair.d
+## content/blackwinglair.d
 
 * Projects: CMaNGOS
 * Files: `AI/ScriptDevAI/scripts/eastern_kingdoms/blackwing_lair/` (`blackwing_lair.cpp`, `blackwing_lair.h`,
@@ -586,7 +586,7 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
   `boss_vaelastrasz`, `boss_broodlord`, `boss_firemaw`, `boss_ebonroc`, `boss_flamegor`, `boss_chromaggus`,
   `boss_victor_nefarius`, `boss_nefarian`, `event_weekly_chromatic_selection` (`InitiateBreath`, `InitiateDrakonid`), `event_razorgore_possess`
 
-## scripts/ruinsofahnqiraj.d
+## content/ruinsofahnqiraj.d
 
 * Projects: CMaNGOS
 * Files: `AI/ScriptDevAI/scripts/kalimdor/ruins_of_ahnqiraj/` (`ruins_of_ahnqiraj.cpp`, `ruins_of_ahnqiraj.h`,
@@ -596,7 +596,7 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
   `npc_kaldorei_elite`, `boss_moam`, `boss_buru`, `npc_buru_egg`, `boss_ayamiss`, `npc_hive_zara_larva`,
   `boss_ossirian`, `go_ossirian_crystal`, `mob_anubisath_guardian`
 
-## scripts/templeofahnqiraj.d
+## content/templeofahnqiraj.d
 
 * Projects: CMaNGOS
 * Files: `AI/ScriptDevAI/scripts/kalimdor/temple_of_ahnqiraj/` (`temple_of_ahnqiraj.cpp`, `temple_of_ahnqiraj.h`,
@@ -607,7 +607,7 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
   `boss_veklor`, `boss_ouro`, `npc_ouro_spawner`, `npc_ouro_mound`, `npc_ouro_scarab`, `npc_ouro_trigger`,
   `boss_eye_of_cthun`, `boss_cthun`, `mob_giant_claw_tentacle`, `mob_anubisath_sentinel`, `mob_anubisath_defender`, `event_cthun_reset`, `at_stomach_cthun`; C'Thun's stomach (`DoSpawnTentacles`, `HandleWeaken`, `EnterEvadeMode`, `ExitStomach`, `CThunMouthTentacle`, `DigestiveAcidPeriodic`)
 
-## scripts/naxxramas.d
+## content/naxxramas.d
 
 * Projects: CMaNGOS
 * Files: `AI/ScriptDevAI/scripts/eastern_kingdoms/naxxramas/` (`naxxramas.cpp`, `naxxramas.h`, `boss_anubrekhan.cpp`,

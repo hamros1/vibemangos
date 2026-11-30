@@ -523,7 +523,7 @@ final class Scene
     /// The copy's script told `id` = `value` (as a creature's or an object's script would tell it).
     void signalCopy(uint id, int value)
     {
-        import dmangos.script.api : EntityRef, Signal;
+        import dmangos.scripting.api : EntityRef, Signal;
 
         auto s = w.context.instanceScript(instance);
         assert(s !is null, "the copy has no script");
@@ -684,7 +684,7 @@ final class Scene
     /// What the copy's script answers when asked `id` (its `GetData`); int.min without a script.
     int ask(uint id)
     {
-        import dmangos.script.api : EntityRef;
+        import dmangos.scripting.api : EntityRef;
 
         auto s = w.context.instanceScript(instance);
         return s is null ? int.min : s.ask(EntityRef.init, id);

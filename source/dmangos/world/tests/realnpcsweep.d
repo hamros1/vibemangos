@@ -5,7 +5,7 @@
  * The spells, read from the world database at the run: `creature_ai_scripts` (the cast action, 11: its first
  * parameter), `creature_spell_list` (by the creatures whose `SpellList` names it), `creature_template_spells`
  * (spell1 .. spell10), `dbscripts_on_*` (the cast command, 15: `datalong` and the `dataint`s it may pick instead,
- * by the creature the script runs on), and the spells the scripts in dmangos/scripts cast (the constants passed to a
+ * by the creature the script runs on), and the spells the scripts in dmangos/content cast (the constants passed to a
  * `cast...(` call in a `@creature` script, by the creatures of that `ScriptName`). Each is cast by one of the
  * creatures that cast it, summoned in a quiet place (no spawn within 250 yards): through `castSpell` of its AI, as
  * EventAI, its spell list, its script and the database scripts call it (the flags they would give), at its target
@@ -213,7 +213,7 @@ NpcSpell[] npcSpells(const WorldData data)
 }
 
 /**
- * The spells each creature script of dmangos/scripts casts, by its `ScriptName`: in each `@creature("...")`
+ * The spells each creature script of dmangos/content casts, by its `ScriptName`: in each `@creature("...")`
  * script, the constants (or numbers) given to a `cast...(` call, as its first argument, else its second (a
  * `castSpell(caster, spell)`), resolved by the script's own constants first, then the file's.
  */
@@ -245,7 +245,7 @@ private uint[][string] scriptSpells(const WorldData data)
     }
 
     uint[][string] result;
-    const dir = buildNormalizedPath(dirName(__FILE_FULL_PATH__), "..", "..", "scripts");
+    const dir = buildNormalizedPath(dirName(__FILE_FULL_PATH__), "..", "..", "content");
     foreach (file; dirEntries(dir, "*.d", SpanMode.shallow))
     {
         const text = readText(file.name);

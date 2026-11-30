@@ -48,7 +48,7 @@ def body(text):
 
 def counts():
     found = {}
-    for part in ('world', 'content', 'scripting', 'scripts', 'script', 'auth'):
+    for part in ('world', 'content', 'scripting', 'auth'):
         for path in sorted(glob.glob(os.path.join(SOURCE, part, '**', '*.d'), recursive=True)):
             name = os.path.relpath(path, SOURCE)
             base = os.path.basename(path)

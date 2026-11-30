@@ -6,7 +6,7 @@
  */
 module dmangos.world.data.scriptlookup;
 
-import dmangos.script.registry : ScriptHandle, ScriptKind, ScriptRuntime;
+import dmangos.scripting.registry : ScriptHandle, ScriptKind, ScriptRuntime;
 import dmangos.world.core.worldenvironment : WorldEnvironment;
 
 /// See the module documentation.

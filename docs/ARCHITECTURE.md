@@ -535,10 +535,10 @@ through a small C interface, `thirdparty/dmnav/dmnav.cpp`.
 
 ## Scripts
 
-docs/SCRIPTING.md is the design. In the code: `dmangos.script` does not import the world; it
+docs/SCRIPTING.md is the design. In the code: `dmangos.scripting` does not import the world; it
 declares `CreatureHost` and `InstanceHost`, which `CreatureAI` (through the `CreatureScripting`
 mixin) and `InstanceScript` implement. `WorldContext` builds the `ScriptRuntime` from
-`dmangos.scripts.scriptModules` at start-up, gives each creature made the script its `ScriptName`
+`dmangos.content.scriptModules` at start-up, gives each creature made the script its `ScriptName`
 names (instead of its EventAI), and makes an `InstanceScript` with each dungeon copy whose map has
 one. `CreatureAI` raises the events at the moments its EventAI would hear of (combat, damage, kills, death,
 evading, home, spells hitting it) and ticks the schedules in its update; a creature with steps

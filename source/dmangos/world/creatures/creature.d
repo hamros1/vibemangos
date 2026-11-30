@@ -1082,7 +1082,7 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
     /// its spell's, hear of it.
     void loseAura(Aura aura, Map world, bool expired = false)
     {
-        import dmangos.script.api : AuraEnded, EntityRef;
+        import dmangos.scripting.api : AuraEnded, EntityRef;
 
         auras.remove(aura, values);
         refreshAuraStats(); // its stats back as the aura goes

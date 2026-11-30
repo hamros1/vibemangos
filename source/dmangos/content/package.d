@@ -1,0 +1,106 @@
+/**
+ * The gameplay scripts (docs/SCRIPTING.md): one module per dungeon or area. A new module is added
+ * to `scriptModules`; the server finds its scripts there at compile time.
+ */
+module dmangos.content;
+
+import std.meta : AliasSeq;
+
+static import dmangos.content.deadmines;
+static import dmangos.content.westfall;
+static import dmangos.content.spells;
+static import dmangos.content.stormwind;
+static import dmangos.content.ungoro;
+static import dmangos.content.shadowfang;
+static import dmangos.content.wailingcaverns;
+static import dmangos.content.barrens; // Kalimdor scripts
+static import dmangos.content.ashenvale;
+static import dmangos.content.darkshore;
+static import dmangos.content.desolace;
+static import dmangos.content.durotar;
+static import dmangos.content.dustwallow;
+static import dmangos.content.felwood;
+static import dmangos.content.feralas;
+static import dmangos.content.thousandneedles;
+static import dmangos.content.tanaris;
+static import dmangos.content.teldrassil;
+static import dmangos.content.stonetalon;
+static import dmangos.content.silithus;
+static import dmangos.content.winterspring;
+static import dmangos.content.azshara;
+static import dmangos.content.moonglade;
+static import dmangos.content.redridge;
+static import dmangos.content.arathi;
+static import dmangos.content.lochmodan;
+static import dmangos.content.silverpine;
+static import dmangos.content.wetlands;
+static import dmangos.content.hinterlands;
+static import dmangos.content.swamp;
+static import dmangos.content.searinggorge;
+static import dmangos.content.tirisfal;
+static import dmangos.content.burningsteppes;
+static import dmangos.content.blastedlands;
+static import dmangos.content.stranglethorn;
+static import dmangos.content.easternplaguelands;
+static import dmangos.content.westernplaguelands;
+static import dmangos.content.npcs;
+static import dmangos.content.areatriggers;
+static import dmangos.content.razorfenkraul;
+static import dmangos.content.razorfendowns;
+static import dmangos.content.gnomeregan;
+static import dmangos.content.scarletmonastery;
+static import dmangos.content.uldaman;
+static import dmangos.content.zulfarrak;
+static import dmangos.content.maraudon;
+static import dmangos.content.blackfathomdeeps;
+static import dmangos.content.sunkentemple;
+static import dmangos.content.blackrockdepths;
+static import dmangos.content.blackrockspire;
+static import dmangos.content.stratholme;
+static import dmangos.content.scholomance;
+static import dmangos.content.diremaul;
+static import dmangos.content.moltencore;
+static import dmangos.content.onyxia;
+static import dmangos.content.zulgurub;
+static import dmangos.content.blackwinglair;
+static import dmangos.content.ruinsofahnqiraj;
+static import dmangos.content.templeofahnqiraj;
+static import dmangos.content.naxxramas;
+static import dmangos.content.professions;
+static import dmangos.content.emeralddragons;
+static import dmangos.content.worldobjects;
+static import dmangos.content.guards;
+static import dmangos.content.worldmaps;
+// Spell scripts of items, quests and the world:
+static import dmangos.content.worldspells;
+static import dmangos.content.itemeffects;
+static import dmangos.content.scourgeinvasion;
+static import dmangos.content.wareffort; // the war effort
+
+/// Every module holding scripts.
+alias scriptModules = AliasSeq!(dmangos.content.scourgeinvasion, dmangos.content.deadmines, dmangos.content.westfall, dmangos.content.spells,
+    dmangos.content.stormwind, dmangos.content.ungoro, dmangos.content.shadowfang,
+    dmangos.content.wailingcaverns,
+    dmangos.content.barrens, dmangos.content.ashenvale, dmangos.content.darkshore,
+    dmangos.content.desolace, dmangos.content.durotar, dmangos.content.dustwallow,
+    dmangos.content.felwood, dmangos.content.feralas, dmangos.content.thousandneedles,
+    dmangos.content.tanaris, dmangos.content.teldrassil, dmangos.content.stonetalon, dmangos.content.silithus,
+    dmangos.content.winterspring, dmangos.content.azshara, dmangos.content.moonglade,
+    dmangos.content.redridge, dmangos.content.arathi, dmangos.content.lochmodan, dmangos.content.silverpine,
+    dmangos.content.wetlands, dmangos.content.hinterlands, dmangos.content.swamp, dmangos.content.searinggorge,
+    dmangos.content.tirisfal, dmangos.content.burningsteppes, dmangos.content.blastedlands,
+    dmangos.content.stranglethorn, dmangos.content.easternplaguelands, dmangos.content.westernplaguelands,
+    dmangos.content.npcs, dmangos.content.areatriggers,
+    // Dungeon scripts:
+    dmangos.content.razorfenkraul, dmangos.content.razorfendowns, dmangos.content.gnomeregan,
+    dmangos.content.scarletmonastery, dmangos.content.uldaman, dmangos.content.zulfarrak, dmangos.content.maraudon,
+    dmangos.content.blackfathomdeeps, dmangos.content.sunkentemple, dmangos.content.blackrockdepths,
+    dmangos.content.blackrockspire, dmangos.content.stratholme, dmangos.content.scholomance, dmangos.content.diremaul,
+    dmangos.content.moltencore, dmangos.content.onyxia, dmangos.content.zulgurub, dmangos.content.blackwinglair,
+    dmangos.content.ruinsofahnqiraj, dmangos.content.templeofahnqiraj, dmangos.content.naxxramas,
+    dmangos.content.professions, dmangos.content.emeralddragons, dmangos.content.worldobjects,
+    dmangos.content.guards, dmangos.content.worldmaps,
+    // Spell scripts of items, quests and the world:
+    dmangos.content.worldspells, dmangos.content.itemeffects,
+    // The war effort:
+    dmangos.content.wareffort);

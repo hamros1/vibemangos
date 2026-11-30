@@ -43,7 +43,7 @@ def main():
             name, entry, why = (part.strip() for part in line.split(":", 2))
             listed[(name, entry)] = why
     found = set()
-    for path in sorted((REPO / "source/dmangos/scripts").glob("*.d")):
+    for path in sorted((REPO / "source/dmangos/content").glob("*.d")):
         script = path.read_text()
         if "checkpointCreature(" in script:
             found |= {(path.name, entry) for entry in entries(script)}

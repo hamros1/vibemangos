@@ -1,5 +1,5 @@
 /**
- * The class abilities (`dmangos.world.spells.classspells`, `dmangos.world.spells.procs`, `dmangos.scripts.spells`) tested on the
+ * The class abilities (`dmangos.world.spells.classspells`, `dmangos.world.spells.procs`, `dmangos.content.spells`) tested on the
  * real data (`dmangos.world.tests.realspelltests`): the spells as the client's DBC files and the world database have them,
  * cast by characters of their class. Each test here names what a test with invented fields missed.
  */

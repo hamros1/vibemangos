@@ -1194,7 +1194,7 @@ unittest
 unittest
 {
     import dmangos.bytes : floatBits;
-    import dmangos.script.api : ActionResult;
+    import dmangos.scripting.api : ActionResult;
     import dmangos.world.data.clientdata : spellRadiusFormat;
     import dmangos.world.spells.spellcast : spellAttrEx3AlwaysHit;
     import dmangos.world.spells.spellhandlers : testSpell;
@@ -1242,7 +1242,7 @@ unittest
 unittest
 {
     import dmangos.bytes : floatBits;
-    import dmangos.script.api : ActionResult;
+    import dmangos.scripting.api : ActionResult;
     import dmangos.world.data.clientdata : spellRadiusFormat;
     import dmangos.world.spells.spellhandlers : testSpell;
     import dmangos.world.spells.spellids : ImplicitTarget, SpellEffect;
@@ -1300,7 +1300,7 @@ unittest
 unittest
 {
     import dmangos.bytes : floatBits;
-    import dmangos.script.api : ActionResult;
+    import dmangos.scripting.api : ActionResult;
     import dmangos.world.data.clientdata : spellRadiusFormat;
     import dmangos.world.spells.spellhandlers : testSpell;
     import dmangos.world.spells.spellids : ImplicitTarget, SpellEffect;
@@ -1356,7 +1356,7 @@ unittest
  */
 unittest
 {
-    import dmangos.script.api : ActionResult;
+    import dmangos.scripting.api : ActionResult;
     import dmangos.world.objects.gameobject : GameObject, GameObjectTemplate, GameObjectType;
     import dmangos.world.spells.spellhandlers : testSpell;
     import dmangos.world.spells.spellids : ImplicitTarget, SpellEffect;
@@ -1398,7 +1398,7 @@ unittest
 unittest
 {
     import std.math : abs, atan2, PI;
-    import dmangos.script.api : ActionResult;
+    import dmangos.scripting.api : ActionResult;
     import dmangos.world.creatures.creature : Creature;
     import dmangos.world.spells.spellhandlers : testSpell;
     import dmangos.world.spells.spellids : ImplicitTarget, SpellEffect;
@@ -1615,7 +1615,7 @@ unittest
 unittest
 {
     import dmangos.bytes : floatBits;
-    import dmangos.script.api : ActionResult;
+    import dmangos.scripting.api : ActionResult;
     import dmangos.world.spells.auras : AuraType;
     import dmangos.world.data.clientdata : spellRadiusFormat;
     import dmangos.world.spells.spellhandlers : testSpell;
@@ -1657,7 +1657,7 @@ unittest
 /// A creature's chained spell (Chain Lightning) jumps from the player it struck to the player's pet beside it.
 unittest
 {
-    import dmangos.script.api : ActionResult;
+    import dmangos.scripting.api : ActionResult;
     import dmangos.world.spells.spellcast : spellAttrEx3AlwaysHit;
     import dmangos.world.spells.spellhandlers : testSpell;
     import dmangos.world.spells.spellids : ImplicitTarget, SpellEffect;

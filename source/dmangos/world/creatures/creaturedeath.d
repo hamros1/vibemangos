@@ -53,7 +53,7 @@ final class DeadCreatures
     /// A creature died: its respawn time is saved at once; it comes back when it says.
     void creatureDied(Creature creature)
     {
-        import dmangos.script.api : CreatureDied, EntityRef;
+        import dmangos.scripting.api : CreatureDied, EntityRef;
 
         const summoned = creature.summon.type != TempSpawnType.none;
         if (creature.instanceId)

@@ -14,7 +14,7 @@ import dmangos.world.cluster.migration : Migrant, MigrantKind, encodeBundle;
 import dmangos.world.core.grid : cellKeyAt;
 import dmangos.world.objects : HighGuid, highGuidOf, makeGuid, temporaryCounterStart;
 import dmangos.world.instances.bgqueue : battlegroundOfMap;
-import dmangos.script.api : EntityRef;
+import dmangos.scripting.api : EntityRef;
 import dmangos.world.data.database : DungeonFightCheckpoint, InstanceChestRecord, InstanceCorpseRecord, PickpocketRecord,
     QuestActorCheckpoint, WorldDatabase;
 import dmangos.world.core.map : Map, MapObject;
@@ -499,7 +499,7 @@ final class RegionRecoverer
         if (auto script = world.instanceScripts.get(instance, null))
             foreach (guid; restored)
             {
-                import dmangos.script.api : CreatureLoaded, EntityRef;
+                import dmangos.scripting.api : CreatureLoaded, EntityRef;
 
                 script.raise(CreatureLoaded(EntityRef(guid)));
             }

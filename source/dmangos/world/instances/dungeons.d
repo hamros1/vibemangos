@@ -14,7 +14,7 @@ import dmangos.world.cluster.migration : Migrant, MigrantKind;
 import dmangos.world.core.grid : cellKeyAt;
 import dmangos.world.objects : HighGuid, makeGuid, temporaryCounterStart;
 import dmangos.world.instances.bgqueue : battlegroundOfMap;
-import dmangos.script.api : EntityRef;
+import dmangos.scripting.api : EntityRef;
 import dmangos.world.instances.instancescripting : InstanceScript;
 import dmangos.world.data.database : DungeonFightCheckpoint, InstanceChestRecord, InstanceCorpseRecord, PickpocketRecord,
     QuestActorCheckpoint, WorldDatabase;
@@ -577,7 +577,7 @@ final class Dungeons
      */
     package(dmangos.world) void copyObjectsArrived(uint id, const(ArrivedObject)[] arrived)
     {
-        import dmangos.script.api : CreatureLoaded, EntityRef, ObjectLoaded;
+        import dmangos.scripting.api : CreatureLoaded, EntityRef, ObjectLoaded;
 
         auto script = world.instanceScripts.get(id, null);
         if (script is null)
@@ -724,7 +724,7 @@ final class Dungeons
                     {
                         where.addObject(object);
                         if (auto script = world.instanceScripts.get(instance, null))
-                            script.raise(imported!"dmangos.script.api".ObjectLoaded(EntityRef(object.guid)));
+                            script.raise(imported!"dmangos.scripting.api".ObjectLoaded(EntityRef(object.guid)));
                     }
                 }
             }
@@ -779,7 +779,7 @@ final class Dungeons
         if (script !is null)
         {
             import std.algorithm.searching : canFind;
-            import dmangos.script.api : CreatureLoaded, EntityRef, ObjectLoaded;
+            import dmangos.scripting.api : CreatureLoaded, EntityRef, ObjectLoaded;
 
             script.loading = spawned;
             foreach (object; spawned)

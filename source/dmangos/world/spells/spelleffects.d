@@ -612,7 +612,7 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
             p.leapEffect(spell, i);
         else if (target == caster.guid)
         {
-            import dmangos.script.api : Location;
+            import dmangos.scripting.api : Location;
             import dmangos.world.spells.spellcast : radius;
             import dmangos.world.spells.spellmoves : blinkEnd;
 

@@ -5,7 +5,7 @@
  */
 module dmangos.world.spells.spellscripting;
 
-import dmangos.script.api : ActionResult, CreatureHost, EntityRef;
+import dmangos.scripting.api : ActionResult, CreatureHost, EntityRef;
 import dmangos.world.core.map : Map;
 import dmangos.world.objects.updatefields;
 
@@ -174,7 +174,7 @@ mixin template SpellScriptActions()
         return unit && unit.relating.playerControlled;
     }
 
-    import dmangos.script.api : ActionResult, EntityRef;
+    import dmangos.scripting.api : ActionResult, EntityRef;
     static import dmangos.world.spells.spellscripting;
 
     uint hostRandom(uint below)

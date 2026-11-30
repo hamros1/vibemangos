@@ -1995,7 +1995,7 @@ unittest
 /// Player-owned totems disappear on death. Creature-owned totems remain until their own despawn.
 unittest
 {
-    import dmangos.script.api : ActionResult;
+    import dmangos.scripting.api : ActionResult;
 
     if (!haveRealData())
         return;

@@ -22,13 +22,13 @@ import dmangos.world.session.opcodes : Opcode;
 import dmangos.world.tests.testclient;
 import dmangos.world.tests.testdata;
 import dmangos.world.objects.updatefields;
-import dmangos.script.api : ActionResult;
+import dmangos.scripting.api : ActionResult;
 import dmangos.world.character.player : Player;
 
 /// Mr. Smite's phases, by the real AI; his state goes with him to another node; it goes when he does.
 unittest
 {
-    import dmangos.scripts.deadmines : MrSmite, mrSmite;
+    import dmangos.content.deadmines : MrSmite, mrSmite;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -113,7 +113,7 @@ unittest
 /// The Deadmines: the Factory Door opens when Rhahk'Zor falls, stays open, and is open after a restart.
 unittest
 {
-    import dmangos.scripts.deadmines : factoryDoor, rhahkZor;
+    import dmangos.content.deadmines : factoryDoor, rhahkZor;
     import dmangos.world.core.context : WorldContext;
     import dmangos.world.instances.instancescripting : instanceDataPrefix;
     import dmangos.world.session.packets : ClientGuid;
@@ -233,7 +233,7 @@ unittest
 /// The Defias Cannon fired: the Iron Clad Door opens half a second on, and Mr. Smite raises the alarm.
 unittest
 {
-    import dmangos.scripts.deadmines : ironCladDoor, mrSmite;
+    import dmangos.content.deadmines : ironCladDoor, mrSmite;
     import dmangos.world.creatures.npcdata : BroadcastText;
 
     auto db = newDatabase();
@@ -298,7 +298,7 @@ unittest
 unittest
 {
     import dmangos.bytes : ByteWriter;
-    import dmangos.script.api : Location, Waypoint;
+    import dmangos.scripting.api : Location, Waypoint;
     import dmangos.world.character.quests : Quest;
     import dmangos.world.character.quests : QuestState;
 
@@ -351,7 +351,7 @@ unittest
 unittest
 {
     import dmangos.cluster.regions : CellRect, Region, RegionState;
-    import dmangos.script.api : Location, Waypoint;
+    import dmangos.scripting.api : Location, Waypoint;
     import dmangos.world.creatures.creature : TempSpawnType;
     import dmangos.world.core.grid : cellCoordinate;
     import dmangos.world.cluster.migration : encodeBundle;
@@ -462,7 +462,7 @@ unittest
 /// A scent of Lar'korwi (`at_scent_larkorwi`): walked into on the quest, the mate comes out, once.
 unittest
 {
-    import dmangos.scripts.ungoro : ScentOfLarkorwi;
+    import dmangos.content.ungoro : ScentOfLarkorwi;
     import dmangos.world.session.packets : ClientAreaTrigger;
     import dmangos.world.character.quests : Quest;
 
@@ -499,7 +499,7 @@ unittest
 /// Lady Katrana Prestor (`npc_lady_katrana_prestor`): a menu of the script's, three steps, the quest's event.
 unittest
 {
-    import dmangos.scripts.stormwind : LadyKatranaPrestor;
+    import dmangos.content.stormwind : LadyKatranaPrestor;
     import dmangos.world.session.packets : ClientGossipSelectOption, ClientNpcGuid;
     import dmangos.world.character.quests : Quest, QuestState;
 
@@ -545,8 +545,8 @@ unittest
 unittest
 {
     import dmangos.cluster.protocol : ScriptSignal;
-    import dmangos.script.api : CreatureContext, EntityRef, Signal;
-    import dmangos.script.registry : describe, ScriptKind;
+    import dmangos.scripting.api : CreatureContext, EntityRef, Signal;
+    import dmangos.scripting.registry : describe, ScriptKind;
     import dmangos.world.cluster.replication : encodeState, Replica;
 
     static struct SignalCounter
@@ -922,8 +922,8 @@ unittest
  */
 unittest
 {
-    import dmangos.script.api : Location, Waypoint;
-    import dmangos.scripts.shadowfang : adamant, courtyardDoor, rethilgore;
+    import dmangos.scripting.api : Location, Waypoint;
+    import dmangos.content.shadowfang : adamant, courtyardDoor, rethilgore;
     import dmangos.world.session.packets : ClientGossipSelectOption, ClientNpcGuid;
 
     auto db = newDatabase();
@@ -995,8 +995,8 @@ unittest
  */
 unittest
 {
-    import dmangos.script.api : Location, Waypoint;
-    import dmangos.scripts.wailingcaverns;
+    import dmangos.scripting.api : Location, Waypoint;
+    import dmangos.content.wailingcaverns;
     import dmangos.world.session.packets : ClientGossipSelectOption, ClientNpcGuid;
 
     auto db = newDatabase();
@@ -1129,9 +1129,9 @@ unittest
 unittest
 {
     import dmangos.dbc : buildDbc;
-    import dmangos.script.api : EntityRef;
-    import dmangos.scripts.barrens : TwiggyFlathead;
-    import dmangos.scripts.teldrassil : Mist;
+    import dmangos.scripting.api : EntityRef;
+    import dmangos.content.barrens : TwiggyFlathead;
+    import dmangos.content.teldrassil : Mist;
     import dmangos.world.data.clientdata : factionTemplateFormat;
     import dmangos.world.creatures.motion : FollowMovement;
     import dmangos.world.character.quests : Quest, QuestState;
@@ -1229,7 +1229,7 @@ unittest
  */
 unittest
 {
-    import dmangos.scripts.razorfendowns : gong, gongEvent, tombFiend;
+    import dmangos.content.razorfendowns : gong, gongEvent, tombFiend;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -1278,7 +1278,7 @@ unittest
  */
 unittest
 {
-    import dmangos.scripts.uldaman : keepersAltar, stoneKeeper;
+    import dmangos.content.uldaman : keepersAltar, stoneKeeper;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -1325,7 +1325,7 @@ unittest
  */
 unittest
 {
-    import dmangos.scripts.blackfathomdeeps : akumaiSnapjaw, kelris, shrine1;
+    import dmangos.content.blackfathomdeeps : akumaiSnapjaw, kelris, shrine1;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -1394,7 +1394,7 @@ unittest
  */
 unittest
 {
-    import dmangos.scripts.scholomance : gateKirtonos, kirtonos;
+    import dmangos.content.scholomance : gateKirtonos, kirtonos;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -1427,7 +1427,7 @@ unittest
     boss.ai.attackedBy(hero.session.inWorld.unit, map);
     assert(boss.ai.inCombat && theGate.goState == 1, "the fight shuts the gate");
     // The fight given up (as `enterEvadeMode` tells it).
-    import dmangos.script.api : EntityRef;
+    import dmangos.scripting.api : EntityRef;
 
     context.dungeonFight(map.instanceId, EntityRef(boss.guid), EntityRef.init);
     assert(theGate.goState == 0, "given up: open again");
@@ -1440,8 +1440,8 @@ unittest
  */
 unittest
 {
-    import dmangos.script.api : EncounterState, EntityRef;
-    import dmangos.scripts.moltencore;
+    import dmangos.scripting.api : EncounterState, EntityRef;
+    import dmangos.content.moltencore;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -1659,7 +1659,7 @@ unittest
     import core.time : MonoTime, seconds;
     import dmangos.bytes : ByteReader;
     import dmangos.cluster.protocol : SimulationOwner;
-    import dmangos.scripts.naxxramas : Sapphiron;
+    import dmangos.content.naxxramas : Sapphiron;
     import dmangos.world.spells.auras : makeAura;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.spells.spellhandlers : testSpell;
@@ -1709,7 +1709,7 @@ unittest
     import core.time : MonoTime, seconds;
     import dmangos.bytes : ByteReader;
     import dmangos.cluster.protocol : SimulationOwner;
-    import dmangos.scripts.naxxramas : Kelthuzad;
+    import dmangos.content.naxxramas : Kelthuzad;
     import dmangos.world.spells.auras : makeAura;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.spells.spellhandlers : testSpell;
@@ -1756,7 +1756,7 @@ unittest
     import core.time : MonoTime, seconds;
     import dmangos.bytes : ByteReader;
     import dmangos.cluster.protocol : SimulationOwner;
-    import dmangos.scripts.naxxramas : markOfKorthazz;
+    import dmangos.content.naxxramas : markOfKorthazz;
     import dmangos.world.spells.auras : makeAura;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.spells.spellhandlers : testSpell;
@@ -1793,15 +1793,15 @@ unittest
 // changed is written.
 unittest
 {
-    static import dmangos.scripts.deadmines;
-    import dmangos.script.api : CreatureDied, EntityRef;
-    import dmangos.script.registry : ScriptRuntime;
-    import dmangos.scripts.deadmines : rhahkZor;
+    static import dmangos.content.deadmines;
+    import dmangos.scripting.api : CreatureDied, EntityRef;
+    import dmangos.scripting.registry : ScriptRuntime;
+    import dmangos.content.deadmines : rhahkZor;
     import dmangos.world.instances.instancescripting : InstanceScript;
     import dmangos.world.objects : HighGuid, makeGuid;
 
     bool[] checkpoints;
-    auto script = InstanceScript.make(ScriptRuntime.of!(dmangos.scripts.deadmines)(), "instance_deadmines", 1, 36,
+    auto script = InstanceScript.make(ScriptRuntime.of!(dmangos.content.deadmines)(), "instance_deadmines", 1, 36,
         null, (string, bool checkpoint) { checkpoints ~= checkpoint; }, (MigrantKind, uint) => EntityRef.init,
         (uint) => false);
     const guard = EntityRef(makeGuid(HighGuid.unit, rhahkZor, 90002));

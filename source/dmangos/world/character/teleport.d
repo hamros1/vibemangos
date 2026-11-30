@@ -533,7 +533,7 @@ private:
 
         // Its script first (`scripted_areatrigger`): it may handle the trigger itself.
         {
-            import dmangos.script.api : Location;
+            import dmangos.scripting.api : Location;
 
             if (areaTriggerScript(request.id, Location(entry.x, entry.y, entry.z)))
                 return;
@@ -1034,7 +1034,7 @@ unittest
     db.saveInstanceRespawn(false, 79999, copy, 0); // a creature killed there
 
     // A creature of the copy, loaded and hurt on node 1.
-    import dmangos.script.api : Location;
+    import dmangos.scripting.api : Location;
     import dmangos.world.creatures.creature : CreatureSpawn;
     import dmangos.world.creatures.motion : PointMovement, WaypointMovement, WaypointNode;
     import dmangos.world.objects.updatefields : UNIT_FIELD_HEALTH;

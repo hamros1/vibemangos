@@ -6,7 +6,7 @@ import dmangos.world.instances.battleground : Battleground;
 import dmangos.world.character : Character;
 import dmangos.world.creatures.creature : Creature;
 import dmangos.world.objects.movement : Position;
-import dmangos.script.api : EntityRef, Location, QuestProgress;
+import dmangos.scripting.api : EntityRef, Location, QuestProgress;
 import core.time : Duration, minutes;
 
 enum ValleyOrder : uint { none, deliverMount, collectOrders, cavalry, advance, rescue, beacon, sortie }
@@ -24,7 +24,7 @@ mixin template ValleyAssaults()
     import dmangos.world.instances.alteracassaults;
     import dmangos.world.combat.relations : ReputationRank;
     import dmangos.world.instances.bgqueue : BattlegroundStatus;
-    import dmangos.script.api : EntityRef, Location, QuestProgress;
+    import dmangos.scripting.api : EntityRef, Location, QuestProgress;
     import std.algorithm.searching : canFind;
     import std.math : PI;
 
@@ -92,7 +92,7 @@ mixin template ValleyAssaults()
             return;
         if (handler.player.guid in capturedMount || capturedMount.values.canFind(beast.guid))
             return;
-        import dmangos.script.api : Reaction;
+        import dmangos.scripting.api : Reaction;
         import dmangos.world.objects.updatefields : UNIT_FIELD_FACTIONTEMPLATE;
         auto map = handler.currentMap;
         beast.ai.petStopAttack(map);
