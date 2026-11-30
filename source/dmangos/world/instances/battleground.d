@@ -2864,7 +2864,7 @@ final class Battlefield
         auto copy = currentBattleground();
         if (copy is null)
         {
-            auto states = me.context.warEffortHere.warEffortWorldStates(zone) ~ me.worldPvpStates(zone);
+            auto states = me.context.warEffortHere.warEffortWorldStates(zone) ~ me.zonePvp.worldPvpStates(zone);
             if (me.invasionHere.invasion.running) states ~= me.invasionHere.invasion.worldStates();
             return me.deliver(initWorldStates(me.player.data.map, zone, states));
         }

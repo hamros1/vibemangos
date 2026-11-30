@@ -233,7 +233,7 @@ package(dmangos.world):
         me.player.values.set!PLAYER_SELF_RES_SPELL(selfResurrectionSpell());
         me.petsOnLeave(); // the pet goes with its owner's death, and comes back with its life
         me.spellsOnLeave(false);
-        me.worldPvpDied(); // Silithyst falls where its carrier does
+        me.zonePvp.worldPvpDied(); // Silithyst falls where its carrier does
         me.removeAurasOnDeath();
         me.player.setDrunk(0); // death sobers (`SetDeathState`)
         me.trading.cancelTrade(true);
@@ -314,7 +314,7 @@ package(dmangos.world):
         const at = me.player.position;
         uint[2] zoneAndArea = [me.player.data.zone, me.player.area];
         me.explorer.serverZoneAndArea(zoneAndArea);
-        auto grave = me.worldPvpGraveyard(zoneAndArea[1]);
+        auto grave = me.zonePvp.worldPvpGraveyard(zoneAndArea[1]);
         if (grave is null)
             grave = closestGraveyard(me.env.worldData, me.env.clientData, me.player.data.map, at, teamId,
                 zoneAndArea[0], zoneAndArea[1], me.battlefield.battlegroundGraveyards());

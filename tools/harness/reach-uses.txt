@@ -1,5 +1,5 @@
 # The Character members each part reaches as `me.x` (tools/harness/reach-lint.py): only ever lowered.
-world/character/death.d 36 battlefield castSpell commandTeleport context deliver dungeons durability effectMod env explorer failQuestsOnDeath flushInventory flushPlayerChanges groups ids instanceId_ interactableNpc map maps moveOrders petsOnArrival petsOnLeave player remoteAddress removeAurasOnDeath savePlayer sendAuraDuration sendMovementOrder spellIsReady spellsOnLeave startCooldown stopAttack teleportTo trading worldPvpDied worldPvpGraveyard
+world/character/death.d 35 battlefield castSpell commandTeleport context deliver dungeons durability effectMod env explorer failQuestsOnDeath flushInventory flushPlayerChanges groups ids instanceId_ interactableNpc map maps moveOrders petsOnArrival petsOnLeave player remoteAddress removeAurasOnDeath savePlayer sendAuraDuration sendMovementOrder spellIsReady spellsOnLeave startCooldown stopAttack teleportTo trading zonePvp
 world/character/durability.d 3 flushInventory map player
 world/character/enchanting.d 4 deliver flushInventory player updateSkillPro
 world/character/environment.d 18 absorbIncoming battlefield castTriggeredAt checkpointSummons connection context death deliver feigningDeath fleet flushPlayerChanges godModeCheat groups interruptAuras map player removeAura taxi
@@ -16,7 +16,8 @@ world/character/taxihandlers.d 19 deliver flushPlayerChanges generic inCombat in
 world/combat/duelhandlers.d 7 deliver flushPlayerChanges map player remoteAddress removeAura stopAttack
 world/combat/pvp.d 9 battlefield castSpell dueling flushPlayerChanges guardians interruptAuras map ownPet player
 world/creatures/guardians.d 5 checkpointSummons map modDuration ownPet player
-world/instances/battleground.d 36 addHonorPoints allowsStaff battlegrounds castSpell connection context death deliver dungeons env flushInventory flushPlayerChanges groupChanged grouping groups ids instanceId_ interactableNpc invasionHere loadHonor player players pvp remoteAddress removeAura reputations saveHonor scriptKillCredit secondsInWorld sendNewItem services state_ teleportTo transferring worldPvp worldPvpStates
+world/events/worldpvp.d 13 addHonorPoints battlefield deliver env flushPlayerChanges map player pvp reputations scriptKillCredit scripting services worldPvp
+world/instances/battleground.d 36 addHonorPoints allowsStaff battlegrounds castSpell connection context death deliver dungeons env flushInventory flushPlayerChanges groupChanged grouping groups ids instanceId_ interactableNpc invasionHere loadHonor player players pvp remoteAddress removeAura reputations saveHonor scriptKillCredit secondsInWorld sendNewItem services state_ teleportTo transferring worldPvp zonePvp
 world/objects/rituals.d 20 castSpell channelObject channelSpell channelTarget connection context deliver endChannel env fleet groupRelay groups ids inCombat map player players startChannel taxi teleportTo
 world/social/auctionhandlers.d 9 account canUseItem deliver flushInventory flushPlayerChanges interactableNpc player remoteAddress trading
 world/social/channelhandlers.d 4 context deliver env isStaff

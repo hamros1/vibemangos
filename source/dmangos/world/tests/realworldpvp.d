@@ -188,7 +188,7 @@ unittest
 
     // Not flagged for PvP: in range (the bar), but not counted.
     w.pass(2);
-    assert(me(a).worldPvpTower == Tower.plaguewood && !me(a).worldPvpCounted);
+    assert(me(a).zonePvp.worldPvpTower == Tower.plaguewood && !me(a).zonePvp.worldPvpCounted);
     assert(told(a).states.get(stateBarShown, 0) == 1, "the capture bar shown");
     w.pass(20);
     assert(w.served.towers[Tower.plaguewood].slider == sliderStart);
@@ -277,13 +277,13 @@ unittest
     auto alliance = closestGraveyard(w.context.data, w.context.client, towersMap, near, 469, zoneEasternPlaguelands, 0,
         teams);
     assert(horde !is null && horde.id == crownGuardGraveyard && alliance !is null && alliance.id != crownGuardGraveyard);
-    assert(me(h).worldPvpGraveyard(areaFungalVale).id == crownGuardGraveyard);
+    assert(me(h).zonePvp.worldPvpGraveyard(areaFungalVale).id == crownGuardGraveyard);
     w.served.towers[Tower.crownGuard].holder = Holder.none;
     w.context.services.local!WorldPvpHost().start();
     const closed = w.context.worldPvp.graveyardTeams;
     horde = closestGraveyard(w.context.data, w.context.client, towersMap, near, 67, zoneEasternPlaguelands, 0, closed);
     assert(horde.id != crownGuardGraveyard, "nobody's: closed");
-    assert(me(h).worldPvpGraveyard(areaFungalVale) is null);
+    assert(me(h).zonePvp.worldPvpGraveyard(areaFungalVale) is null);
 }
 
 /// Silithyst: a geyser gives it (and the PvP flag); the Horde's camp takes it from a Horde player (Traces of Silithyst,

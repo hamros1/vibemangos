@@ -159,7 +159,7 @@ private:
         }
         if (auto where = map)
         {
-            subject.worldState = &conditionWorldState;
+            subject.worldState = &zonePvp.conditionWorldState;
             subject.completedEncounter = (uint encounter) => scripting.conditionEncounterCompleted(where, encounter);
             if (auto copy = scripting.instanceScript(where.instanceId))
                 subject.instanceCondition = &copy.condition;
