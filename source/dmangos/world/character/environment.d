@@ -685,7 +685,7 @@ final class Surroundings
         case MirrorTimerType.breath:
             return (environment & E.underwater) && breathingInterval;
         case MirrorTimerType.feignDeath:
-            return me.feigningDeath && me.player.deathState == DeathState.alive;
+            return me.effects.feigningDeath && me.player.deathState == DeathState.alive;
         case MirrorTimerType.environmental:
             const liquid = env.clientData.liquidTypes.lookup(lastLiquid);
             return (environment & E.liquidHazard) && !(liquid !is null && liquid.spellId);

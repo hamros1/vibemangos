@@ -137,7 +137,7 @@ private:
     bool bobberLooted;               // the catch is being looted: the bobber stays until then
     bool channelFailed;              // an effect of the spell failed (not fishable): no channel
     PersistentArea[] persistentAreas; // this caster's spots of persistent area auras
-    PendingHit[] pendingHits;         // missiles on their way: their effects when they arrive
+    package(dmangos.world) PendingHit[] pendingHits;         // missiles on their way: their effects when they arrive
     MissileSpend[] missileSpends;     // casts whose charged modifiers wait for their missiles to land
 
     /// Whether a charged modifier changes a spell's effects where they land (its crit, its damage), not its cast.
@@ -746,7 +746,7 @@ private:
     }
 
     /// The server stops the shooting: the client is told (`SMSG_CANCEL_AUTO_REPEAT`), or its button stays lit.
-    package void stopAutoRepeat()
+    package(dmangos.world) void stopAutoRepeat()
     {
         if (autoRepeat is null)
             return;
@@ -935,7 +935,7 @@ private:
             updateBobber(cast(int) elapsed.total!"msecs");
         if (persistentAreas.length)
             updatePersistentAreas(cast(int) elapsed.total!"msecs");
-        updateTraps(cast(int) elapsed.total!"msecs");
+        effects.updateTraps(cast(int) elapsed.total!"msecs");
         if (pendingHits.length)
         {
             import dmangos.world.spells.damage : isTargetedProcEffect;
@@ -1755,7 +1755,7 @@ private:
             interruptCast(SpellCastResult.interrupted);
         endChannel(true);
         endGroundCasts();
-        removeTraps();
+        effects.removeTraps();
         if (leavingMap && (remoteSpells.discardReplicaImpacts(player.guid) || pendingHits.length))
         {
             pendingHits = null;
@@ -4383,7 +4383,7 @@ private:
 
     /// Whether this player may hurt the creature with an area or chained spell (alive,
     /// attackable, neutral ones too).
-    bool spellEnemy(Creature creature)
+    package(dmangos.world) bool spellEnemy(Creature creature)
     {
         return creature.alive && creature.ai !is null && canAttack(melee.relatingNow(), melee.relatingOf(creature), env.clientData);
     }
@@ -4769,7 +4769,7 @@ private:
         // A ranged attack's attack power against a marked victim (Hunter's Mark: `RANGED_ATTACK_POWER_ATTACKER_BONUS`),
         // at the weapon's speed as attack power counts (CMaNGOS's `MeleeDamageBonusDone`).
         if (type == AttackType.ranged)
-            damage += rangedAttackerBonus(victim) / 14.0f * player.stats.attackTime[AttackType.ranged] / 1000;
+            damage += effects.rangedAttackerBonus(victim) / 14.0f * player.stats.attackTime[AttackType.ranged] / 1000;
         float percent = 100, fixed = 0;
         foreach (j; i .. 3)
         {

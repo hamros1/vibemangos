@@ -355,7 +355,7 @@ private:
         if (player is null || damage == 0)
             return 0;
         const absorbed = unit.absorbShields(school, damage);
-        splitDamage(school, damage); // Blessing of Sacrifice: a share to its paladin
+        effects.splitDamage(school, damage); // Blessing of Sacrifice: a share to its paladin
         splitDamagePct(school, damage); // Soul Link: a share to the demon (`dmangos.world.creatures.petauras`)
         if (absorbed)
             flushPlayerChanges();
@@ -726,18 +726,18 @@ private:
                 movement = true;
                 break;
             case AuraType.feignDeath: // creatures let the player be, if it is not seen through
-                feignDeathAura(aura, apply);
+                effects.feignDeathAura(aura, apply);
                 break;
             case AuraType.modTotalThreat: // Fade: less threat with every creature, while it lasts
-                fadeThreat(aura, i, apply);
+                effects.fadeThreat(aura, i, apply);
                 break;
             // Tracking: the minimap's creature types and resources (`PLAYER_TRACK_CREATURES`, `_RESOURCES`), a bit
             // for each type (the misc value, from 1).
             case AuraType.trackCreatures, AuraType.trackResources, AuraType.trackStealthed:
-                trackingAura(aura, i, apply);
+                effects.trackingAura(aura, i, apply);
                 break;
             case AuraType.modUnattackable: // Divine Intervention: out of every fight, and nothing may target it
-                unattackableAura(apply);
+                effects.unattackableAura(apply);
                 break;
             // Crowd control (CMaNGOS's `SetStunned`, `SetFleeing`, `SetConfused`, silence, pacify, disarm): on the
             // unit's flags while any such aura lasts; as it begins, what it stops stops.
@@ -1151,7 +1151,7 @@ private:
         }
         foreach (aura; expired)
         {
-            if (aura.maxDuration > 0 && aura.duration <= 0 && aura.has(AuraType.feignDeath) && feigningDeath
+            if (aura.maxDuration > 0 && aura.duration <= 0 && aura.has(AuraType.feignDeath) && effects.feigningDeath
                 && player.deathState == DeathState.alive)
                 return death.playerDied(false);
             removeAura(aura, true);
@@ -1228,8 +1228,8 @@ private:
             if (aura.caster != player.guid)
                 if (auto caster = players.onlinePlayer(aura.caster))
                     if (caster.map is map && caster.player !is null)
-                        return aura.type(i) == AuraType.periodicLeech ? caster.leechTick(unit, aura, i, amount)
-                            : caster.manaLeechTick(unit, aura, i, amount);
+                        return aura.type(i) == AuraType.periodicLeech ? caster.effects.leechTick(unit, aura, i, amount)
+                            : caster.effects.manaLeechTick(unit, aura, i, amount);
             if (aura.type(i) == AuraType.periodicManaLeech)
             {
                 if (aura.caster != player.guid && imported!"dmangos.world.objects".isPlayerGuid(aura.caster))
@@ -1344,7 +1344,7 @@ private:
         player.modifyPower(power, -cast(int) drained);
         auto drainer = cast(Creature) map.findObject(aura.caster);
         const factor = drainer !is null && drainer.alive && drainer.values.get!UNIT_FIELD_MAXPOWER1(power) > 0
-            ? multiplier(aura.spell, i) : 0.0f;
+            ? effects.multiplier(aura.spell, i) : 0.0f;
         periodicLog(player.guid, aura, i, drained, power, 0, factor);
         const gain = cast(uint)(drained * factor);
         if (gain == 0)

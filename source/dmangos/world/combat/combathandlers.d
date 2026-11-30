@@ -516,7 +516,7 @@ package(dmangos.world):
             return updateMeleeAgainstPlayer(other);
         }
         const self = me.player.fighter;
-        if (me.extraAttacks)
+        if (me.effects.extraAttacks)
             swingExtraAttacks(victim);
         const dualWield = self.dualWield;
         if (attackTimer[AttackType.mainHand] && !(dualWield && attackTimer[AttackType.offHand] == 0))
@@ -589,12 +589,12 @@ package(dmangos.world):
         const self = me.player.fighter, target = victim.fighter;
         if (!canReachWithMelee(self, target) || !victim.alive || !canAttack(relatingNow, relatingOf(victim), me.env.clientData))
             return;
-        me.extraAttacksExecuting = true;
+        me.effects.extraAttacksExecuting = true;
         scope (exit)
-            me.extraAttacksExecuting = false;
-        for (; me.extraAttacks && victim.alive; --me.extraAttacks)
+            me.effects.extraAttacksExecuting = false;
+        for (; me.effects.extraAttacks && victim.alive; --me.effects.extraAttacks)
             swing(victim, AttackType.mainHand);
-        me.extraAttacks = 0;
+        me.effects.extraAttacks = 0;
     }
 
     /**

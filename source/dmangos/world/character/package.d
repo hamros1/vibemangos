@@ -46,7 +46,7 @@ import dmangos.world.spells.aurahandlers : AuraHandlers;
 import dmangos.world.spells.classspells : ClassSpells;
 import dmangos.world.spells.physicalclasses : PhysicalClassRules;
 import dmangos.world.spells.procs : Procs;
-import dmangos.world.spells.effecthandlers : EffectHandlers;
+import dmangos.world.spells.effecthandlers : SpellEffects;
 import dmangos.world.social.tradehandlers : Trading;
 import dmangos.world.combat.duelhandlers : Dueling;
 import dmangos.world.character.questhandlers : QuestHandlers;
@@ -128,7 +128,7 @@ final class Character : OnlinePlayer, Looter
     /// The connection its client talks through (here, or relaying to its home node).
     WorldSession connection;
 
-    mixin PacketDispatch!(Handles, "taxi", "mailbox", "auctioneer", "reputations", "talents", "trading", "dueling", "channels", "contacts", "enchanting", "professions", "homebind", "guardians", "crowdControl", "mounting", "pvp", "rituals", "durability", "grouping", "explorer", "itemUse", "procs", "moveOrders", "surroundings", "death", "looting", "melee", "travel", "objects", "guild", "zonePvp", "battlefield");
+    mixin PacketDispatch!(Handles, "taxi", "mailbox", "auctioneer", "reputations", "talents", "trading", "dueling", "channels", "contacts", "enchanting", "professions", "homebind", "guardians", "crowdControl", "mounting", "pvp", "rituals", "durability", "grouping", "explorer", "itemUse", "procs", "moveOrders", "surroundings", "death", "looting", "effects", "melee", "travel", "objects", "guild", "zonePvp", "battlefield");
 
     Taxi taxi; /// flight masters and the flight under way (`dmangos.world.character.taxihandlers`)
     Surroundings surroundings; /// the player in its surroundings: water, lava and slime, falls, the breath and fatigue bars
@@ -167,6 +167,7 @@ final class Character : OnlinePlayer, Looter
     ObjectUse objects; /// using game objects: chests, doors, chairs, meeting stones, locks and their loot (`dmangos.world.objects.gameobjecthandlers`)
     Travel travel; /// teleports near and far, the far teleport's arrival, ships and the loading screen (`dmangos.world.character.teleport`)
     Melee melee; /// melee from the player's side: auto-attack, the swing timers, its blows and their outcome (`dmangos.world.combat.combathandlers`)
+    SpellEffects effects; /// spell effects beyond damage, healing and auras: threat, charges, leaps, drains, traps, getting unstuck (`dmangos.world.spells.effecthandlers`)
     Looting looting; /// loot windows, rolls, kill rewards and items stored from loot (`dmangos.world.character.loothandlers`)
 
     // `Looter`: what loot asks of the player, done by its looting part.
@@ -307,6 +308,7 @@ final class Character : OnlinePlayer, Looter
         grouping = new Grouping(this);
         death = new Death(this);
         looting = new Looting(this);
+        effects = new SpellEffects(this);
         melee = new Melee(this);
         travel = new Travel(this);
         objects = new ObjectUse(this);
@@ -547,7 +549,7 @@ final class Character : OnlinePlayer, Looter
             if (landed && canRetaliate)
                 damageShields(attacker, blow.retaliate);
             if (blow.melee.outcome == MeleeHitOutcome.block && canRetaliate)
-                blockDamageProcs(attacker, blow.retaliate);
+                effects.blockDamageProcs(attacker, blow.retaliate);
             if (player !is null && player.alive)
                 procAuras(ProcFlag.takeMeleeSwing, attacker, ProcHit(null, procExOfSwing(sittingCrit ? MeleeHitOutcome.normal : blow.melee.outcome), damage,
                     cast(ubyte) blow.melee.type, damage != 0));
@@ -604,7 +606,7 @@ final class Character : OnlinePlayer, Looter
     /// See `UnitRef`.
     @property bool untouchable()
     {
-        return invincible || feigningDeath;
+        return invincible || effects.feigningDeath;
     }
 
     /// See `UnitRef`.
@@ -1073,7 +1075,6 @@ private:
     mixin AuraHandlers;
     mixin ClassSpells;
     mixin PhysicalClassRules;
-    mixin EffectHandlers;
     mixin QuestHandlers;
     mixin HonorHandlers;
     mixin SessionScripting;
