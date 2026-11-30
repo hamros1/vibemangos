@@ -1687,7 +1687,7 @@ final class RemoteSpells
             return;
         if (caster.player.alive)
         {
-            caster.swinging.enterCombatFor(imported!"dmangos.world.combat.combathandlers".Swinging.combatLinger);
+            caster.melee.enterCombatFor(imported!"dmangos.world.combat.combathandlers".Melee.combatLinger);
             if (message.targetPvP)
                 caster.pvp.attackedFlaggedPlayer();
             if (peer && message.damage && !message.groundTick)
@@ -1934,7 +1934,7 @@ final class RemoteSpells
             {
                 const helper = copy.playerRelations(env.clientData);
                 const threat = cast(uint) max(0, restored * message.threatFactor + message.threatFlat);
-                result.causedThreat = imported!"dmangos.world.creatures.ai".assistThreat(target.currentMap, target.swinging.threateners,
+                result.causedThreat = imported!"dmangos.world.creatures.ai".assistThreat(target.currentMap, target.melee.threateners,
                     UnitRef.observed(copy, target.currentMap), threat, *spell, &helper);
             }
         result.landed = true;
@@ -1961,7 +1961,7 @@ final class RemoteSpells
             return;
         caster.pvp.pvpAssisted(message.pvp, message.contested, message.inPvPCombat);
         if (message.causedThreat && caster.player.alive)
-            caster.swinging.enterCombatFor(imported!"dmangos.world.combat.combathandlers".Swinging.combatLinger);
+            caster.melee.enterCombatFor(imported!"dmangos.world.combat.combathandlers".Melee.combatLinger);
         caster.flushPlayerChanges();
         caster.currentMap.sendToWatchers(caster, healLog(message.target, message.caster, message.spell, message.amount, message.critical), true);
         if (message.suppressProcs)

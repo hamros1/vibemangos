@@ -169,7 +169,7 @@ package(dmangos.world):
     Corpse corpse;                 // the body, while there is one (`Character.ownCorpse`)
     private enum ubyte releaseTimer = 0x08; // PLAYER_FIELD_BYTE_RELEASE_TIMER
 
-    void writeDeathHandoff(ref ByteWriter writer)
+    void writeHandoff(ref ByteWriter writer)
     {
         writer.put(cast(ubyte) me.player.deathState);
         if (me.player.deathState == DeathState.corpse)
@@ -185,7 +185,7 @@ package(dmangos.world):
         }
     }
 
-    void readDeathHandoff(ref ByteReader reader)
+    void readHandoff(ref ByteReader reader)
     {
         me.player.deathState = cast(DeathState) reader.read!ubyte;
         if (me.player.deathState == DeathState.corpse)
@@ -207,7 +207,7 @@ package(dmangos.world):
     }
 
     /// Transfer the representation with its player while keeping the corpse's original location.
-    void corpseLeavingForHandoff()
+    void corpseLeaving()
     {
         if (corpse is null)
             return;
@@ -217,7 +217,7 @@ package(dmangos.world):
         corpse = null;
     }
 
-    void corpseArrivingFromHandoff()
+    void corpseArriving()
     {
         if (corpse !is null && (!corpse.instanceId || me.dungeons.hostsDungeon(corpse.map)))
             me.maps.map(corpse.map, corpse.instanceId).addObject(corpse);
@@ -241,11 +241,11 @@ package(dmangos.world):
         me.player.values.set!PLAYER_SELF_RES_SPELL(selfResurrectionSpell());
         me.petsOnLeave(); // the pet goes with its owner's death, and comes back with its life
         me.spellsOnLeave(false);
-        me.zonePvp.worldPvpDied(); // Silithyst falls where its carrier does
+        me.zonePvp.died(); // Silithyst falls where its carrier does
         me.removeAurasOnDeath();
         me.player.setDrunk(0); // death sobers (`SetDeathState`)
         me.trading.cancelTrade(true);
-        me.swinging.stopAttack(false);
+        me.melee.stop(false);
         if (byCreature)
         {
             me.durability.durabilityLossAll(0.10, false);
@@ -330,7 +330,7 @@ package(dmangos.world):
         const at = me.player.position;
         uint[2] zoneAndArea = [me.player.data.zone, me.player.area];
         me.explorer.serverZoneAndArea(zoneAndArea);
-        auto grave = me.zonePvp.worldPvpGraveyard(zoneAndArea[1]);
+        auto grave = me.zonePvp.graveyard(zoneAndArea[1]);
         if (grave is null)
             grave = closestGraveyard(me.env.worldData, me.env.clientData, me.player.data.map, at, teamId,
                 zoneAndArea[0], zoneAndArea[1], me.battlefield.battlegroundGraveyards());
@@ -705,7 +705,7 @@ package(dmangos.world):
         import dmangos.world.character.corpse : corpseDynLootable;
         import dmangos.world.character.loot : Loot, Looter;
 
-        auto copy = me.battlefield.currentBattleground();
+        auto copy = me.battlefield.current();
         if (copy is null)
             return;
         bool repop;
@@ -741,7 +741,7 @@ package(dmangos.world):
     }
 
     /// The death timer: a body not released in six minutes is released.
-    void updateDeath(Duration elapsed)
+    void update(Duration elapsed)
     {
         if (me.player.deathState != DeathState.corpse || deathTimer <= 0)
             return;
@@ -757,7 +757,7 @@ package(dmangos.world):
      * corpse where it lay; one saved dead without being released (it never was: logging out releases)
      * comes back to life.
      */
-    void deathOnLogin()
+    void onLogin()
     {
         if (!(me.player.data.playerFlags & PlayerFlags.ghost))
             return;
@@ -783,7 +783,7 @@ package(dmangos.world):
     }
 
     /// On logout: a body not released is released (and goes to its graveyard) before the save.
-    void deathOnLogout()
+    void onLogout()
     {
         if (me.player.deathState != DeathState.corpse)
             return;

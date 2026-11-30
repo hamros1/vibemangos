@@ -476,9 +476,9 @@ map flushes its fields and, when a consumable one is used up
 `gameobject_respawn` and makes it anew when that time comes (`gameObjectsDue`). It is a `PerViewer`
 for `GAMEOBJECT_DYN_FLAGS`: a quest object (`WorldContext.isQuestObject`) sparkles for those whose
 quests need it (`activatesFor`, asking the viewer's session). `gameobjecthandlers.d` is the
-session's side: `CMSG_GAMEOBJ_USE` and `useGameObject` (what using means for each type), the open-lock
-spell effect (`canOpenLock` in `checkGameObjectTarget` at the cast's checks, `openLock` at its
-effect, with `updateGatherSkill`), and a chest's loot (`makeGameObjectLoot`: the same `Loot` as a
+session's side: `CMSG_GAMEOBJ_USE` and `ObjectUse.use` (what using means for each type), the open-lock
+spell effect (`canOpenLock` in `ObjectUse.checkTarget` at the cast's checks, `openLock` at its
+effect, with `updateGatherSkill`), and a chest's loot (`ObjectUse.makeLoot`: the same `Loot` as a
 corpse's, with `setLootRights` from the object's place).
 
 ### Creature movement
@@ -552,7 +552,7 @@ pending keeps ticking out of combat. A creature's script state is written at the
 (called by the map) frees a creature's script state when it leaves the map for good, and dropping a dungeon copy
 frees its scripts. `InstanceScript.raise` saves the dungeon script's state (hex, after
 `dmangos-script:`) in `instance.data` whenever an event changed it. Game objects get their script
-in `makeGameObject`; `useGameObject` raises `ObjectUsed` through `WorldContext.gameObjectUsed`
+in `makeGameObject`; `ObjectUse.use` raises `ObjectUsed` through `WorldContext.gameObjectUsed`
 (one reused `GameObjectHost`) before the usual use, and a game object's script state ends its
 `saveState`. The session raises `GossipHello`/`GossipSelect` before the usual gossip, and
 `QuestAccepted`/`QuestRewarded` after the quest is taken or rewarded, through

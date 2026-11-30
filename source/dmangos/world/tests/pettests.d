@@ -272,7 +272,7 @@ unittest
     assert(pet.values.getByte!UNIT_FIELD_BYTES_0(3) == 2 && pet.values.get!UNIT_FIELD_MAXPOWER1(2) == maxFocus);
     // The beast fought the hunter through the channel; gone, it holds the hunter in combat no more.
     tick(6000);
-    assert(!session.swinging.inCombat, "out of combat once the tamed beast is gone");
+    assert(!session.melee.inCombat, "out of combat once the tamed beast is gone");
     rexxar.read();
     // Its owner cannot attack it: the swing is refused (found in a real-client test: it was allowed).
     {

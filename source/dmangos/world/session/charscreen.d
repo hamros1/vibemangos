@@ -369,7 +369,7 @@ mixin template CharacterLogin()
             group.updatePlayerOnlineStatus(this, true);
         }
         updateLeaderFlag(); // as saved, or not
-        death.deathOnLogin();
+        death.onLogin();
         // Timed items that run in real time lose the time logged out.
         readRecords(RecordsRead.inWorld, player.data.logoutTime > 0 ? env.unixTime - player.data.logoutTime : 0,
             recovered);
@@ -385,7 +385,7 @@ mixin template CharacterLogin()
             return leaveIfUnread(); // back to the character screen, its records as saved
         if (!player.gmInvisible) // restored `.invisible`: its friends keep seeing it offline
             contacts.announceToFriends(true);
-        guilding.guildLogin();
+        guild.login();
         // An interrupted battleground can send the character straight to another node.
         battlefield.battlegroundOnLogin();
         if (player is null)

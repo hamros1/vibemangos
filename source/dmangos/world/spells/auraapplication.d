@@ -134,7 +134,7 @@ void applyAura(ref Caster caster, const(SpellInfo)* spell, size_t i, UnitRef tar
         if (p !is null)
         {
             if (isNew && (spell.id == 21794 || spell.id == 21866))
-                if (auto copy = p.battlefield.currentBattleground())
+                if (auto copy = p.battlefield.current())
                 {
                     import dmangos.world.instances.alterac : AlteracRules;
                     if (auto rules = cast(AlteracRules) copy.rules)
@@ -206,7 +206,7 @@ void applyAura(ref Caster caster, const(SpellInfo)* spell, size_t i, UnitRef tar
         if (hostile && p !is null)
             p.scorpidStingLanded(given, target); // Improved Scorpid Sting (dmangos.world.spells.physicalclasses)
         if (!hostile && !self) // a buff on one fighting: those it fights fight its caster too
-            imported!"dmangos.world.creatures.ai".assistThreat(map, who.swinging.threateners, caster.unit, 0, *spell);
+            imported!"dmangos.world.creatures.ai".assistThreat(map, who.melee.threateners, caster.unit, 0, *spell);
         return;
     }
     }

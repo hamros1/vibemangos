@@ -869,7 +869,7 @@ bool handleGuildCreateCommand(Character gm, Rest name = Rest.init)
     auto target = gm.selectedCharacter(true);
     if (target is null)
         return false;
-    if (target.guilding.ownGuild() !is null)
+    if (target.guild.current() !is null)
     {
         gm.redSystemMessage(format!"%s is already in a guild."(target.player.data.name));
         return true;

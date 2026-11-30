@@ -216,7 +216,7 @@ unittest
         me.player.values.set!UNIT_FIELD_MINDAMAGE(300.0f);
         me.player.values.set!UNIT_FIELD_MAXDAMAGE(400.0f);
         paladin.read();
-        me.swinging.swing(creatureOf(w, hogger), AttackType.mainHand);
+        me.melee.swing(creatureOf(w, hogger), AttackType.mainHand);
         foreach (l; spellLogs(paladin, Opcode.SMSG_SPELLNONMELEEDAMAGELOG))
             if (l[0] == 25742)
                 struck ~= l[1];

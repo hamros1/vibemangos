@@ -522,7 +522,7 @@ private:
                         expired));
         }
         if (battlefield.battleground_.instance)
-            if (auto copy = battlefield.currentBattleground())
+            if (auto copy = battlefield.current())
                 copy.rules.auraLost(copy, player.guid, aura.spell.id); // a flag's: it falls
     }
 
@@ -761,7 +761,7 @@ private:
             case AuraType.modPacify:
                 crowdControlChanged(apply, false);
                 if (apply)
-                    swinging.stopAttack(false);
+                    melee.stop(false);
                 break;
             case AuraType.modDisarm:
                 crowdControlChanged(apply, false);
@@ -1321,7 +1321,7 @@ private:
                 int threat = health + healed > maxHealth ? maxHealth - health : healed;
                 if (healer.kind == imported!"dmangos.world.combat.unit".UnitKind.player) // less by the healer's talents
                     threat = healer.session.spellMod(SpellModOp.threat, aura.spell, threat);
-                imported!"dmangos.world.creatures.ai".assistThreat(map, swinging.threateners, healer, threat > 0 ? threat : 0,
+                imported!"dmangos.world.creatures.ai".assistThreat(map, melee.threateners, healer, threat > 0 ? threat : 0,
                     *aura.spell);
             }
     }

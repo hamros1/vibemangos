@@ -188,7 +188,7 @@ unittest
 
     // Not flagged for PvP: in range (the bar), but not counted.
     w.pass(2);
-    assert(me(a).zonePvp.worldPvpTower == Tower.plaguewood && !me(a).zonePvp.worldPvpCounted);
+    assert(me(a).zonePvp.tower == Tower.plaguewood && !me(a).zonePvp.counted);
     assert(told(a).states.get(stateBarShown, 0) == 1, "the capture bar shown");
     w.pass(20);
     assert(w.served.towers[Tower.plaguewood].slider == sliderStart);
@@ -277,13 +277,13 @@ unittest
     auto alliance = closestGraveyard(w.context.data, w.context.client, towersMap, near, 469, zoneEasternPlaguelands, 0,
         teams);
     assert(horde !is null && horde.id == crownGuardGraveyard && alliance !is null && alliance.id != crownGuardGraveyard);
-    assert(me(h).zonePvp.worldPvpGraveyard(areaFungalVale).id == crownGuardGraveyard);
+    assert(me(h).zonePvp.graveyard(areaFungalVale).id == crownGuardGraveyard);
     w.served.towers[Tower.crownGuard].holder = Holder.none;
     w.context.services.local!WorldPvpHost().start();
     const closed = w.context.worldPvp.graveyardTeams;
     horde = closestGraveyard(w.context.data, w.context.client, towersMap, near, 67, zoneEasternPlaguelands, 0, closed);
     assert(horde.id != crownGuardGraveyard, "nobody's: closed");
-    assert(me(h).zonePvp.worldPvpGraveyard(areaFungalVale) is null);
+    assert(me(h).zonePvp.graveyard(areaFungalVale) is null);
 }
 
 /// Silithyst: a geyser gives it (and the PvP flag); the Horde's camp takes it from a Horde player (Traces of Silithyst,
@@ -300,7 +300,7 @@ unittest
     w.pass(1);
     auto geysers = w.objects(silithusMap, geyserAt, 5, silithystGeyser);
     assert(geysers.length == 1);
-    me(h).objectUse.useGameObject(geysers[0]);
+    me(h).objects.use(geysers[0]);
     {
         import dmangos.world.core.defines : UnitFlags;
         import dmangos.world.objects.updatefields : UNIT_FIELD_FLAGS;
@@ -334,14 +334,14 @@ unittest
     auto other = w.objects(silithusMap, Position(-7135.93f, 780.037f, 7.27633f, 0), 5, silithystGeyser);
     assert(other.length == 1);
     dusty.movement.position = Position(-7135, 780, 7.3f, 0);
-    me(h).objectUse.useGameObject(other[0]);
+    me(h).objects.use(other[0]);
     assert(h.has(spellSilithyst));
     me(h).death.playerDied(false);
     assert(!h.has(spellSilithyst));
     auto mounds = w.objects(silithusMap, dusty.position, 6, silithystMound);
     assert(mounds.length == 1, "a mound where it fell");
     (cast(Player) a.session.character).movement.position = dusty.position;
-    me(a).objectUse.useGameObject(mounds[0]);
+    me(a).objects.use(mounds[0]);
     assert(a.has(spellSilithyst), "anyone may pick it up");
 }
 
@@ -359,7 +359,7 @@ unittest
     w.pass(1);
     w.served.silithus.collected = [199, 150];
     w.context.services.local!WorldPvpHost().start(); // told
-    me(a).battlefield.battlegroundCastHere(spellSilithyst);
+    me(a).battlefield.castHere(spellSilithyst);
     assert(a.has(spellSilithyst));
     a.write(Opcode.CMSG_AREATRIGGER, imported!"dmangos.world.session.packets".ClientAreaTrigger(turnInTriggers[PvpTeam.alliance]));
     assert(w.context.worldPvp.state.silithus.favored == Holder.alliance);
@@ -391,7 +391,7 @@ unittest
 
     void turnIn()
     {
-        me(a).battlefield.battlegroundCastHere(spellSilithyst);
+        me(a).battlefield.castHere(spellSilithyst);
         a.write(Opcode.CMSG_AREATRIGGER, imported!"dmangos.world.session.packets".ClientAreaTrigger(turnInTriggers[PvpTeam.alliance]));
     }
 
@@ -418,7 +418,7 @@ unittest
     // A carrier logging out: the Silithyst falls where it stood, and does not go with it.
     auto anduin = cast(Player) a.session.character;
     anduin.movement.position = Position(-7135, 780, 7.3f, 0);
-    me(a).battlefield.battlegroundCastHere(spellSilithyst);
+    me(a).battlefield.castHere(spellSilithyst);
     assert(a.has(spellSilithyst));
     a.write(Opcode.CMSG_LOGOUT_REQUEST, null); // at once: the test world's logout delay is 0
     assert(w.objects(silithusMap, Position(-7135, 780, 7.3f, 0), 6, silithystMound).length == 1, "a mound");

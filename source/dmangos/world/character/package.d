@@ -37,7 +37,7 @@ import dmangos.world.gm.commands : ChatCommands;
 import dmangos.world.gm.actions : GmActions;
 import dmangos.world.gm.access : GmAccess, readGmAccess;
 import dmangos.world.gm.targets : GmTargets;
-import dmangos.world.combat.combathandlers : Swinging;
+import dmangos.world.combat.combathandlers : Melee;
 import dmangos.world.character.death : Death;
 import dmangos.world.character.loothandlers : killValueAt, Looting, lootedOutNow, prepareBodyLootFor, rewardCreatureExperience,
     rewardCreatureKillFor, setLootRightsFor;
@@ -128,7 +128,7 @@ final class Character : OnlinePlayer, Looter
     /// The connection its client talks through (here, or relaying to its home node).
     WorldSession connection;
 
-    mixin PacketDispatch!(Handles, "taxi", "mailbox", "auctioneer", "reputations", "talents", "trading", "dueling", "channels", "contacts", "enchanting", "professions", "homebind", "guardians", "crowdControl", "mounting", "pvp", "rituals", "durability", "grouping", "explorer", "itemUse", "procs", "moveOrders", "surroundings", "death", "looting", "swinging", "travel", "objectUse", "guilding", "zonePvp", "battlefield");
+    mixin PacketDispatch!(Handles, "taxi", "mailbox", "auctioneer", "reputations", "talents", "trading", "dueling", "channels", "contacts", "enchanting", "professions", "homebind", "guardians", "crowdControl", "mounting", "pvp", "rituals", "durability", "grouping", "explorer", "itemUse", "procs", "moveOrders", "surroundings", "death", "looting", "melee", "travel", "objects", "guild", "zonePvp", "battlefield");
 
     Taxi taxi; /// flight masters and the flight under way (`dmangos.world.character.taxihandlers`)
     Surroundings surroundings; /// the player in its surroundings: water, lava and slime, falls, the breath and fatigue bars
@@ -163,10 +163,10 @@ final class Character : OnlinePlayer, Looter
     Death death; /// dying, the spirit, the corpse and coming back (`dmangos.world.character.death`)
     Battlefield battlefield; /// battlemasters, queues, the battleground it is in and its scoreboard (`dmangos.world.instances.battleground`)
     ZonePvp zonePvp; /// outdoor PvP objectives: Silithyst, the towers and their world states (`dmangos.world.events.worldpvp`)
-    Guilding guilding; /// the guild: invites, ranks, the roster, the charter and the tabard (`dmangos.world.social.guildhandlers`)
-    ObjectUse objectUse; /// using game objects: chests, doors, chairs, meeting stones, locks and their loot (`dmangos.world.objects.gameobjecthandlers`)
+    Guilding guild; /// the guild: invites, ranks, the roster, the charter and the tabard (`dmangos.world.social.guildhandlers`)
+    ObjectUse objects; /// using game objects: chests, doors, chairs, meeting stones, locks and their loot (`dmangos.world.objects.gameobjecthandlers`)
     Travel travel; /// teleports near and far, the far teleport's arrival, ships and the loading screen (`dmangos.world.character.teleport`)
-    Swinging swinging; /// melee from the player's side: auto-attack, the swing timers, its blows and their outcome (`dmangos.world.combat.combathandlers`)
+    Melee melee; /// melee from the player's side: auto-attack, the swing timers, its blows and their outcome (`dmangos.world.combat.combathandlers`)
     Looting looting; /// loot windows, rolls, kill rewards and items stored from loot (`dmangos.world.character.loothandlers`)
 
     // `Looter`: what loot asks of the player, done by its looting part.
@@ -307,10 +307,10 @@ final class Character : OnlinePlayer, Looter
         grouping = new Grouping(this);
         death = new Death(this);
         looting = new Looting(this);
-        swinging = new Swinging(this);
+        melee = new Melee(this);
         travel = new Travel(this);
-        objectUse = new ObjectUse(this);
-        guilding = new Guilding(this);
+        objects = new ObjectUse(this);
+        guild = new Guilding(this);
         zonePvp = new ZonePvp(this);
         battlefield = new Battlefield(this);
     }
@@ -339,7 +339,7 @@ final class Character : OnlinePlayer, Looter
                 connection.kick("guild action could not be committed");
             }
             else
-                guilding.guildResult(GuildCommand.create, "", GuildError.internal);
+                guild.result(GuildCommand.create, "", GuildError.internal);
         }
         return result;
     }
@@ -492,7 +492,7 @@ final class Character : OnlinePlayer, Looter
     /// See `UnitRef`.
     Relating relating()
     {
-        return swinging.relatingNow();
+        return melee.relatingNow();
     }
 
     /// The map the player is on (null when not in the world).
@@ -523,7 +523,7 @@ final class Character : OnlinePlayer, Looter
         // but defender procs evaluate it as an ordinary landed swing.
         const sittingCrit = blow.kind == BlowKind.melee && blow.melee.outcome == MeleeHitOutcome.crit
             && player !is null && player.values.getByte!UNIT_FIELD_BYTES_1(0) != 0;
-        swinging.takeBlow(attacker, damage, blow);
+        melee.takeBlow(attacker, damage, blow);
         if (damage && player !is null && player.alive) // a hold the damage breaks (a fear, a root)
         {
             import dmangos.world.combat.unit : brokenByDamage;
@@ -566,7 +566,7 @@ final class Character : OnlinePlayer, Looter
     /// See `UnitRef`. The player's pet joins in.
     void threatAdded(ulong creature)
     {
-        swinging.addThreatener(creature);
+        melee.addThreatener(creature);
         petAssistAgainst(creature);
     }
 
@@ -658,7 +658,7 @@ final class Character : OnlinePlayer, Looter
     void battlegroundLeave(bool teleport)
     {
         if (player !is null)
-            battlefield.leaveBattleground(teleport);
+            battlefield.leave(teleport);
     }
 
     /// Its battleground's spirit guides' pulse brought it back.
@@ -692,7 +692,7 @@ final class Character : OnlinePlayer, Looter
     void battlegroundRemoveAura(uint spell)
     {
         if (player !is null)
-            battlefield.battlegroundRemoveAuraHere(spell);
+            battlefield.removeAuraHere(spell);
     }
 
     /// A spell its battleground casts on it (a quest's credit).
@@ -703,8 +703,8 @@ final class Character : OnlinePlayer, Looter
 
         Guild made;
         const saved = context.guildWriter.commit(context, {
-            if (guilding.ownGuild() is null)
-                made = guilding.foundGuild(name);
+            if (guild.current() is null)
+                made = guild.foundGuild(name);
         });
         return saved ? made : null;
     }
@@ -713,8 +713,8 @@ final class Character : OnlinePlayer, Looter
     package(dmangos.world) void gmLeaveGuild()
     {
         context.guildWriter.commit(context, {
-            if (auto g = guilding.ownGuild())
-                guilding.removeGuildMember(g, player.data.guid);
+            if (auto g = guild.current())
+                guild.removeGuildMember(g, player.data.guid);
         });
     }
 
@@ -722,8 +722,8 @@ final class Character : OnlinePlayer, Looter
     package(dmangos.world) void gmDisbandGuild()
     {
         context.guildWriter.commit(context, {
-            if (auto g = guilding.ownGuild())
-                guilding.disbandGuild(g);
+            if (auto g = guild.current())
+                guild.disbandGuild(g);
         });
     }
 
@@ -819,7 +819,7 @@ final class Character : OnlinePlayer, Looter
     void battlegroundCast(uint spell)
     {
         if (player !is null)
-            battlefield.battlegroundCastHere(spell);
+            battlefield.castHere(spell);
     }
 
     /// The player's honor rank, as the battleground scoreboard shows it.
@@ -1154,9 +1154,9 @@ unittest
     auto thrall = loggedIn(context, db, 9, "Thrall", Position(0, 0, 0), AccountLevel.player, raceOrc);
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(2, 0, 0));
     auto orc = thrall.session.inWorld, human = anduin.session.inWorld;
-    assert(!canAttack(orc.swinging.relatingNow(), human.swinging.relatingNow(), context.client), "not flagged: not a target");
+    assert(!canAttack(orc.melee.relatingNow(), human.melee.relatingNow(), context.client), "not flagged: not a target");
     anduin.write(Opcode.CMSG_TOGGLE_PVP, null);
-    assert(canAttack(orc.swinging.relatingNow(), human.swinging.relatingNow(), context.client), "flagged: a target");
+    assert(canAttack(orc.melee.relatingNow(), human.melee.relatingNow(), context.client), "flagged: a target");
     assert(!pvpFlagged(thrall));
     human.pvp.pvpHitBy(orc, orc.pvp.isPvP);
     assert(pvpFlagged(thrall) && orc.pvp.isPvPContested, "the attacker: flagged and contested");
@@ -1195,7 +1195,7 @@ unittest
     assert(horde.player.values.get!UNIT_FIELD_FACTIONTEMPLATE == original);
     thrall.write(Opcode.CMSG_TOGGLE_PVP, null);
     anduin.write(Opcode.CMSG_ATTACKSWING, ClientGuid(horde.player.guid));
-    assert(ally.swinging.attacking == 0 && ally.enemyPlayer(horde.player.guid) is null);
+    assert(ally.melee.attacking == 0 && ally.enemyPlayer(horde.player.guid) is null);
     group.disband();
     foreach (packet; anduin.read())
         if (packet.opcode == Opcode.SMSG_UPDATE_OBJECT || packet.opcode == Opcode.SMSG_COMPRESSED_UPDATE_OBJECT)
@@ -1212,7 +1212,7 @@ unittest
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(0, 0, 0));
     auto jaina = loggedIn(context, db, 8, "Jaina", Position(2, 0, 0));
     anduin.write(Opcode.CMSG_TOGGLE_PVP, null);
-    assert(pvpFlagged(anduin) && !pvpFlagged(jaina) && !anduin.session.inWorld.swinging.inCombat);
+    assert(pvpFlagged(anduin) && !pvpFlagged(jaina) && !anduin.session.inWorld.melee.inCombat);
     jaina.session.inWorld.pvp.pvpAssisted(anduin.session.inWorld);
     assert(pvpFlagged(jaina));
 }

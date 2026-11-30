@@ -427,7 +427,7 @@ mixin template ClassSpells()
     /// Whether `unit` is one this player may attack (an enemy, not a friend).
     private bool hostileTo(UnitRef unit)
     {
-        return unit && unit.combatGuid != player.guid && canAttack(swinging.relatingNow(), unit.relating(), env.clientData,
+        return unit && unit.combatGuid != player.guid && canAttack(melee.relatingNow(), unit.relating(), env.clientData,
             groups.sameGroup(player.guid, unit.combatGuid)); // as the target checks (design audit A7)
     }
 
@@ -638,7 +638,7 @@ mixin template ClassSpells()
                 import core.time : msecs;
                 import dmangos.world.spells.casting : duration;
 
-                swinging.enterCombatFor(duration(*spell, env.clientData, player.data.level).msecs);
+                melee.enterCombatFor(duration(*spell, env.clientData, player.data.level).msecs);
                 return true;
             }
             return false;

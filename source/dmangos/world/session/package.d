@@ -860,7 +860,7 @@ package(dmangos.world):
                 return context.relayToOwner(ownerNode, account.id, cast(ushort) Opcode.CMSG_NAME_QUERY, query.data);
             }
             if (inWorld !is null)
-                if (auto copy = inWorld.battlefield.currentBattleground())
+                if (auto copy = inWorld.battlefield.current())
                 {
                     ServerNameQueryResponse response;
                     if (copy.foreignName(inWorld.player.guid, request.guid, response))
@@ -1677,7 +1677,7 @@ unittest
     assert(mesh.log == ["migrate 1->2"], "moved to the creature's node");
     auto there = mesh.remotes[2][c.account];
     there.update(50.msecs);
-    assert(there.inWorld.swinging.attacking == innkeeper && owned.ai.inCombat, "fighting there");
+    assert(there.inWorld.melee.attacking == innkeeper && owned.ai.inCombat, "fighting there");
 
     // The ground is node 1's, but the fight keeps the player on node 2.
     now += 11.seconds;

@@ -101,7 +101,7 @@ final class ItemUse
             return EquipError(InventoryResult.itemNotFound, item);
         if (const result = me.player.inventory.canUse(item))
             return EquipError(result, item);
-        if (me.swinging.inCombat)
+        if (me.melee.inCombat)
             foreach (ref use; item.proto.details.spells)
                 if (const spell = env.worldData.spells.spell(use.id))
                     if (spell.attributes & spellAttrNotInCombat)
