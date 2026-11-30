@@ -534,6 +534,30 @@ final class CharacterStatements
         prepareGroupLootTurns();
         prepareLootCoins();
         prepareLootAwards();
+        prepareCharacterNames();
+    }
+
+    /**
+     * The names in use, one row each (`claimName`): a name is claimed in one statement, so that two nodes (or two
+     * sessions before the first one's character is written behind) cannot both take it. The characters' own names
+     * are added at each start; a character deleted (or unlinked) frees its name.
+     */
+    private void prepareCharacterNames()
+    {
+        characters.execute!("CREATE TABLE IF NOT EXISTS dmangos_character_name ("
+            ~ "name VARCHAR(12) NOT NULL, guid INT UNSIGNED NOT NULL, PRIMARY KEY (name), KEY (guid)"
+            ~ ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_general_ci "
+            ~ "COMMENT='dmangos: the character names in use, claimed one statement at a time'")();
+        characters.execute!("INSERT IGNORE INTO dmangos_character_name (name, guid) "
+            ~ "SELECT name, guid FROM characters WHERE name <> ''")();
+    }
+
+    /// See `WorldDatabase.claimName`.
+    bool claimName(string name, uint guid)
+    {
+        characters.execute!"INSERT IGNORE INTO dmangos_character_name (name, guid) VALUES (?, ?)"(name, guid);
+        const rows = characters.query!"SELECT guid FROM dmangos_character_name WHERE name = ?"(name);
+        return rows.length && rows[0].get!uint(0) == guid;
     }
 
     private void prepareGuildRevision()
@@ -1793,6 +1817,8 @@ final class CharacterStatements
     {
         // A rename asked for at login (`at_login` 1) is done with it.
         characters.execute!"UPDATE characters SET name = ?, at_login = at_login & ~1 WHERE guid = ?"(newName, guid);
+        // Its old name is free again (the new one was claimed: `claimName`).
+        characters.execute!"DELETE FROM dmangos_character_name WHERE guid = ? AND name <> ?"(guid, newName);
     }
 
     /// See `WorldDatabase.saveGift`.
@@ -2677,6 +2703,8 @@ final class CharacterStatements
     /// for returned mail.
     void deleteCharacter(uint guid, uint accountId, DeleteOptions options, uint delegate() nextMailId)
     {
+        // Deleted or unlinked, its name is free (`claimName`); an unlinked one restored claims it again.
+        characters.execute!"DELETE FROM dmangos_character_name WHERE guid = ?"(guid);
         uint method = options.method;
         const level = characters.query!"SELECT level FROM characters WHERE guid = ?"(guid);
         if (level.length == 0 || level[0].get!uint(0) < options.minLevel)

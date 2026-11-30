@@ -1240,7 +1240,7 @@ bool handleRenameCommand(Character gm, string oldName, string wanted)
         return true;
     }
     const newName = normalizedName(wanted);
-    if (gm.env.worldDatabase.nameTaken(newName))
+    if (gm.env.worldDatabase.nameTaken(newName) || !gm.env.worldDatabase.claimName(newName, guid))
     {
         gm.redSystemMessage("Player found with this name in use already.");
         return true;
