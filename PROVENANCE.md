@@ -656,7 +656,7 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
 * Projects: Blizzard, CMaNGOS
 * Constants: `CMSG_AUTH_SESSION`, `SMSG_ADDON_INFO`
 
-## world/alterac.d
+## world/instances/alterac.d
 
 * Projects: CMaNGOS
 * Files: `BattleGroundAV.cpp`, `BattleGroundAV.h`
@@ -667,7 +667,7 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
   spawns' data; docs/FORMULAS.md, "Alterac Valley's turn-ins"); vmangos's `BattleGroundAV::HandleQuestComplete`
   (20 scraps a turn-in, 500 an upgrade, 28418 .. 28420) compared afterwards
 * Not from an emulator: the bonus honor units of the general, captain and towers (Wowpedia "Honor system (pre-2.0 formulas)")
-* Not from an emulator: five minutes to take a node (patch 2.3.0's notes: down from 5 to 4); Arathi Basin's reputation every 200 resources, 150 on the holiday (WoWWiki "Arathi Basin", 2006, in world/arathi.d)
+* Not from an emulator: five minutes to take a node (patch 2.3.0's notes: down from 5 to 4); Arathi Basin's reputation every 200 resources, 150 on the holiday (WoWWiki "Arathi Basin", 2006, in world/instances/arathi.d)
 
 ## world/auctionhandlers.d
 
@@ -715,7 +715,7 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
 * Also: `Aura::HandleAuraModStalked` (`UNIT_DYNFLAG_TRACK_UNIT`), `Unit::SetFeignDeath` (`UNIT_DYNFLAG_DEAD`), `Aura::HandleAuraUntrackable` (`UNIT_VIS_FLAG_UNTRACKABLE`), `Aura::HandleAuraModScale` (`ApplyPercentModFloatValue`), `Aura::HandleInvisibilityDetect` (the strongest detection of a type)
 * Also: `SpellStacker::IsSpellStackableWithSpellForDifferentCasters`, `SpellStacker::IsStackableAuraEffect`, `SpellAuraHolder::ModStackAmount`, `SpellAuraHolder::SetStackAmount` (the same spell from two casters)
 
-## world/battleground.d
+## world/instances/battleground.d
 
 * Projects: ArcEmu, CMaNGOS, MaNGOS
 * Files: `BattleGroundHandler.cpp`
@@ -724,7 +724,7 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
 * Configuration: `Battleground.ScoreStatistics` (`EndBattleGround`'s `pvpstats_battlegrounds`, `pvpstats_players`)
 * Not from an emulator: `bonusHonor`, a bonus honor unit by the player's bracket (Wowpedia "Honor system (pre-2.0 formulas)"; docs/FORMULAS.md, "Honor"); the units of Warsong Gulch (warsong.d) and Arathi Basin (arathi.d) from the same page
 
-## world/bgqueue.d
+## world/instances/bgqueue.d
 
 * Projects: ArcEmu, CMaNGOS
 * Files: `BattleGroundHandler.cpp`

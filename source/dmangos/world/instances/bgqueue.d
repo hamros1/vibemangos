@@ -7,7 +7,7 @@
  * battleground has room, the first groups that fit are invited to it; when enough of both teams wait
  * (`battleground_template.MinPlayersPerTeam`), a new copy is made for them. An invitation lasts 80 s, with a reminder at
  * 60 s; accepting it (`CMSG_BATTLEFIELD_PORT`) gives the player's node what it needs to send the player
- * in. The copies themselves run on the node hosting their map (`dmangos.world.battleground`), which
+ * in. The copies themselves run on the node hosting their map (`dmangos.world.instances.battleground`), which
  * tells the queue who leaves and how the copy is doing.
  *
  * Invitations fill greedily (the first groups that fit), and premade groups get no matching of
@@ -18,7 +18,7 @@
  * `SMSG_BATTLEFIELD_LIST`) goes to the player's node. On a planned move the queue state follows
  * the service, including its running copies and pending invitations.
  */
-module dmangos.world.bgqueue;
+module dmangos.world.instances.bgqueue;
 
 import core.time : Duration, MonoTime, hnsecs, msecs, seconds;
 

@@ -136,7 +136,7 @@ void applyAura(ref Caster caster, const(SpellInfo)* spell, size_t i, UnitRef tar
             if (isNew && (spell.id == 21794 || spell.id == 21866))
                 if (auto copy = p.currentBattleground())
                 {
-                    import dmangos.world.alterac : AlteracRules;
+                    import dmangos.world.instances.alterac : AlteracRules;
                     if (auto rules = cast(AlteracRules) copy.rules)
                         rules.collar(copy, p, creature, spell.id);
                 }

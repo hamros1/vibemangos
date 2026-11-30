@@ -78,7 +78,7 @@ final class ObjectRespawns
         const imported!"dmangos.world.loot".LootItem claimed = null, ulong looter = 0)
     {
         import dmangos.bytes : ByteWriter;
-        import dmangos.world.instancescripting : toHex;
+        import dmangos.world.instances.instancescripting : toHex;
 
         if (!go.instanceId)
         {
@@ -125,7 +125,7 @@ final class ObjectRespawns
         import dmangos.bytes : ByteReader, PacketException;
         import dmangos.log : warning;
         import dmangos.world.gameobject : GoLootState;
-        import dmangos.world.instancescripting : fromHex;
+        import dmangos.world.instances.instancescripting : fromHex;
         import dmangos.world.loot : Loot;
         import std.algorithm.searching : all;
 
@@ -161,7 +161,7 @@ final class ObjectRespawns
     package void restoreOutdoorChest(GameObject go, const ref InstanceChestRecord chest)
     {
         import dmangos.log : warning;
-        import dmangos.world.instancescripting : fromHex;
+        import dmangos.world.instances.instancescripting : fromHex;
 
         if (!canCheckpointChest(go))
             return;

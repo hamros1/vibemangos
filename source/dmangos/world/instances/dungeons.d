@@ -3,7 +3,7 @@
  * saved state (its dead, its used-up objects, its script's data), raid resets, a dungeon's copies handed between
  * nodes, and copies unloaded when empty (`WorldContext.dungeons`).
  */
-module dmangos.world.dungeons;
+module dmangos.world.instances.dungeons;
 
 import dmangos.bytes : ByteReader, ByteWriter;
 import core.time : MonoTime;
@@ -13,9 +13,9 @@ import dmangos.world.movement : Position;
 import dmangos.world.cluster.migration : Migrant, MigrantKind;
 import dmangos.world.grid : cellKeyAt;
 import dmangos.world.objects : HighGuid, makeGuid, temporaryCounterStart;
-import dmangos.world.bgqueue : battlegroundOfMap;
+import dmangos.world.instances.bgqueue : battlegroundOfMap;
 import dmangos.script.api : EntityRef;
-import dmangos.world.instancescripting : InstanceScript;
+import dmangos.world.instances.instancescripting : InstanceScript;
 import dmangos.world.data.database : DungeonFightCheckpoint, InstanceChestRecord, InstanceCorpseRecord, PickpocketRecord,
     QuestActorCheckpoint, WorldDatabase;
 import dmangos.world.map : Map, MapObject;
@@ -55,10 +55,10 @@ final class Dungeons
         long[uint] trashRespawns;         /// Molten Core trash deadlines, by spawn
     }
 
-    package Map[uint] instanceMaps;            // instance id -> its map
-    package InstanceState[uint] instances;     // instance id -> its state
-    package uint[uint][ulong] playerBinds;     // player guid -> map id -> instance (`character_instance`)
-    package uint[uint][ulong] groupBinds;      // group leader guid -> map id -> instance (`group_instance`)
+    package(dmangos.world) Map[uint] instanceMaps;            // instance id -> its map
+    package(dmangos.world) InstanceState[uint] instances;     // instance id -> its state
+    package(dmangos.world) uint[uint][ulong] playerBinds;     // player guid -> map id -> instance (`character_instance`)
+    package(dmangos.world) uint[uint][ulong] groupBinds;      // group leader guid -> map id -> instance (`group_instance`)
 
     /**
      * Whether map `mapId` is a dungeon whose groups each get a copy of it.
@@ -221,8 +221,8 @@ final class Dungeons
     }
 
     /// The instances saved: their rows, binds and dead, read at start-up.
-    package long[uint] raidResets_;   /// each raid map's next reset (Unix time), as `instance_reset` keeps it
-    package bool raidResetsRead;
+    package(dmangos.world) long[uint] raidResets_;   /// each raid map's next reset (Unix time), as `instance_reset` keeps it
+    package(dmangos.world) bool raidResetsRead;
 
     /**
      * When the raid `mapId`'s copies next reset, all together: at `instance_reset_time_hour` every
@@ -282,13 +282,13 @@ final class Dungeons
         return 0;
     }
 
-    package void loadInstances()
+    package(dmangos.world) void loadInstances()
     {
         loadInstancesOf((uint) => true);
     }
 
     /// The saved instances of the maps `which` accepts, read anew (replacing what was known of them).
-    package void loadInstancesOf(scope bool delegate(uint mapId) which)
+    package(dmangos.world) void loadInstancesOf(scope bool delegate(uint mapId) which)
     {
         import std.algorithm.comparison : max;
         import dmangos.cluster.ownership : IdKind;
@@ -347,7 +347,7 @@ final class Dungeons
      * from memory (not from the database, which the new host reads). A copy with players in it stays
      * until they have moved on (`unloadEmptyInstances`).
      */
-    package void dungeonLost(uint mapId)
+    package(dmangos.world) void dungeonLost(uint mapId)
     {
         if (battlegroundOfMap(mapId))
             world.battlegrounds.forgetMap(mapId);
@@ -361,7 +361,7 @@ final class Dungeons
     }
 
     /// This node hosts dungeon `mapId` now: its copies, binds and dead as the last host saved them.
-    package void dungeonGained(uint mapId)
+    package(dmangos.world) void dungeonGained(uint mapId)
     {
         import dmangos.log : info;
 
@@ -377,11 +377,11 @@ final class Dungeons
     }
 
     /// The copies of dungeon `mapId` and their pending database actions for the next owner.
-    package const(ubyte)[] dungeonCopiesOut(uint mapId, ushort next)
+    package(dmangos.world) const(ubyte)[] dungeonCopiesOut(uint mapId, ushort next)
     {
         import dmangos.bytes : ByteWriter;
         import dmangos.log : info;
-        import dmangos.world.battlegroundstate : BattlegroundState;
+        import dmangos.world.instances.battlegroundstate : BattlegroundState;
         import dmangos.world.cluster.migration : encodeBundle;
         import std.algorithm.searching : canFind;
 
@@ -435,12 +435,12 @@ final class Dungeons
     }
 
     /// A copy being made for `dungeonCopiesIn` (its script's `Restored` is not raised: its creatures come along).
-    package bool copyArriving;
+    package(dmangos.world) bool copyArriving;
 
     /// The same object and match data used for a clean handoff, captured without releasing the live map.
-    package const(ubyte)[] snapshotBattleground(imported!"dmangos.world.battleground".Battleground copy)
+    package(dmangos.world) const(ubyte)[] snapshotBattleground(imported!"dmangos.world.instances.battleground".Battleground copy)
     {
-        import dmangos.world.battlegroundstate : BattlegroundState;
+        import dmangos.world.instances.battlegroundstate : BattlegroundState;
         import dmangos.world.cluster.migration : encodeBundle;
 
         auto m = world.existingMap(copy.mapId, copy.instance);
@@ -466,9 +466,9 @@ final class Dungeons
         return w.data;
     }
 
-    package void restoreBattleground(uint mapId, uint id, const(ubyte)[] bytes, uint formatVersion = 3)
+    package(dmangos.world) void restoreBattleground(uint mapId, uint id, const(ubyte)[] bytes, uint formatVersion = 3)
     {
-        import dmangos.world.battlegroundstate : BattlegroundState;
+        import dmangos.world.instances.battlegroundstate : BattlegroundState;
 
         auto r = ByteReader(bytes);
         auto match = ByteReader(r.readBytes(r.read!uint));
@@ -487,11 +487,11 @@ final class Dungeons
     }
 
     /// What `dungeonCopiesOut` sent: each copy made here and its objects as they were.
-    package void dungeonCopiesIn(uint mapId, const(ubyte)[] copies)
+    package(dmangos.world) void dungeonCopiesIn(uint mapId, const(ubyte)[] copies)
     {
         import dmangos.bytes : ByteReader;
         import dmangos.log : info;
-        import dmangos.world.battlegroundstate : BattlegroundState;
+        import dmangos.world.instances.battlegroundstate : BattlegroundState;
 
         if (copies.length < 4)
             return;
@@ -526,7 +526,7 @@ final class Dungeons
         }
     }
 
-    package size_t restoreDungeonCopy(uint mapId, uint id, const(ubyte)[] bundle)
+    package(dmangos.world) size_t restoreDungeonCopy(uint mapId, uint id, const(ubyte)[] bundle)
     {
         import dmangos.world.gameobject : GameObject;
 
@@ -563,7 +563,7 @@ final class Dungeons
         return restored;
     }
 
-    package static struct ArrivedObject
+    package(dmangos.world) static struct ArrivedObject
     {
         ulong guid;
         MigrantKind kind;
@@ -575,7 +575,7 @@ final class Dungeons
      * reference answer again. A summon is told only if the encounter keeps it in its checkpoint, as when it comes
      * back from one (`InstanceScript.restorePendingSummons`).
      */
-    package void copyObjectsArrived(uint id, const(ArrivedObject)[] arrived)
+    package(dmangos.world) void copyObjectsArrived(uint id, const(ArrivedObject)[] arrived)
     {
         import dmangos.script.api : CreatureLoaded, EntityRef, ObjectLoaded;
 
@@ -608,7 +608,7 @@ final class Dungeons
     }
 
     /// An instance gone from this node's memory only (another node hosts it).
-    package void forgetInstance(uint id)
+    package(dmangos.world) void forgetInstance(uint id)
     {
         instances.remove(id);
         dropInstanceMap(id);
@@ -630,7 +630,7 @@ final class Dungeons
         return false;
     }
 
-    package bool entryKilledInInstance(uint instance, uint entry)
+    package(dmangos.world) bool entryKilledInInstance(uint instance, uint entry)
     {
         if (auto state = instance in instances)
             foreach (guid; state.dead.byKey)
@@ -640,7 +640,7 @@ final class Dungeons
         return false;
     }
 
-    package void respawnKilledInCopy(Map map, uint entry)
+    package(dmangos.world) void respawnKilledInCopy(Map map, uint entry)
     {
         if (auto state = map.instanceId in instances)
             foreach (guid; state.dead.keys)
@@ -658,7 +658,7 @@ final class Dungeons
         return instances.length;
     }
 
-    package bool groupSpawnAllowed(Map where, uint type, uint guid)
+    package(dmangos.world) bool groupSpawnAllowed(Map where, uint type, uint guid)
     {
         if (const gate = guid in env.worldData.spawnConditions[type])
             return where !is null && world.mapConditionMet(where, gate.condition)
@@ -667,7 +667,7 @@ final class Dungeons
     }
 
     /// Activate or retire conditional placements in owned, already-loaded cells.
-    package void refreshConditionalSpawns()
+    package(dmangos.world) void refreshConditionalSpawns()
     {
         void refresh(Map where)
         {
@@ -736,7 +736,7 @@ final class Dungeons
     }
 
     /// A cell of an instance loading: the cell's spawns but those killed or used up in it.
-    package MapObject[] spawnCellIn(uint mapId, uint instance, ulong cell)
+    package(dmangos.world) MapObject[] spawnCellIn(uint mapId, uint instance, ulong cell)
     {
         import dmangos.world.gameobject : GameObject;
 
@@ -798,7 +798,7 @@ final class Dungeons
         return spawned;
     }
 
-    package GameObject spawnGameObjectInCopy(uint mapId, uint instance, const ref GameObjectSpawn spawn)
+    package(dmangos.world) GameObject spawnGameObjectInCopy(uint mapId, uint instance, const ref GameObjectSpawn spawn)
     {
         if (auto script = world.instanceScripts.get(instance, null))
             if (script.restoringEntity(EntityRef(makeGuid(HighGuid.gameObject, spawn.entry, spawn.guid))))
@@ -827,7 +827,7 @@ final class Dungeons
     }
 
     /// After `Instance.UnloadDelay` empty, an instance's map is unloaded, and its binds go with it.
-    package void unloadEmptyInstances(MonoTime now)
+    package(dmangos.world) void unloadEmptyInstances(MonoTime now)
     {
         import core.time : seconds;
         import dmangos.log : info;
@@ -848,7 +848,7 @@ final class Dungeons
                 continue;
             }
             if (battlegroundOfMap(state.mapId))
-                continue; // a battleground's copy closes when it is over and empty (`dmangos.world.battleground`)
+                continue; // a battleground's copy closes when it is over and empty (`dmangos.world.instances.battleground`)
             if (state.emptySince == MonoTime.init)
                 state.emptySince = now;
             if (state.resetAt && time >= state.resetAt)
@@ -928,7 +928,7 @@ final class Dungeons
      * A copy's map goes from memory (unloaded, reset, shut down, another node's now): its scripts too. `keep`: the
      * copy goes on (unloaded or shut down, its objects still here), so its script saves its state first.
      */
-    package void dropInstanceMap(uint id, bool keep = false)
+    package(dmangos.world) void dropInstanceMap(uint id, bool keep = false)
     {
         if (keep)
             if (auto script = world.instanceScripts.get(id, null))

@@ -3,7 +3,7 @@ module dmangos.world.data.worldstateexpression;
 
 import dmangos.bytes : ByteReader, IncompletePacketException;
 import dmangos.world.data.conditions : compareConditionOperands;
-import dmangos.world.instancescripting : fromHex;
+import dmangos.world.instances.instancescripting : fromHex;
 
 struct WorldStateExpressions
 {

@@ -54,8 +54,8 @@ unittest
 {
     if (!haveRealData())
         return;
-    import dmangos.world.battleground : bonusHonor;
-    import dmangos.world.bgqueue : BattlegroundType;
+    import dmangos.world.instances.battleground : bonusHonor;
+    import dmangos.world.instances.bgqueue : BattlegroundType;
 
     auto w = RealWorld.make();
     const warsong = cast(ubyte) BattlegroundType.warsongGulch in w.context.data.battlegroundTemplates;

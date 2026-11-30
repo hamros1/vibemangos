@@ -45,12 +45,12 @@ private string[] scoreColumns(uint map)
 /// `MSG_PVP_LOG_DATA` sends (`extraScores`), in the order the rules count them.
 unittest
 {
-    import dmangos.world.alterac : scoreGravesAssaulted, scoreGravesDefended, scoreLeaders, scoreMines, scoreSecondary,
+    import dmangos.world.instances.alterac : scoreGravesAssaulted, scoreGravesDefended, scoreLeaders, scoreMines, scoreSecondary,
         scoreTowersAssaulted, scoreTowersDefended;
-    import dmangos.world.arathi : scoreAssaulted, scoreDefended;
-    import dmangos.world.battleground : extraScores;
-    import dmangos.world.bgqueue : BattlegroundType;
-    import dmangos.world.warsong : scoreCaptures, scoreReturns;
+    import dmangos.world.instances.arathi : scoreAssaulted, scoreDefended;
+    import dmangos.world.instances.battleground : extraScores;
+    import dmangos.world.instances.bgqueue : BattlegroundType;
+    import dmangos.world.instances.warsong : scoreCaptures, scoreReturns;
 
     if (!haveRealData())
         return;
@@ -72,7 +72,7 @@ unittest
 /// captains and generals, each of its side's faction (1216, 1534 the Stormpike's; 1214 the Frostwolf's).
 unittest
 {
-    import dmangos.world.alterac : officers;
+    import dmangos.world.instances.alterac : officers;
 
     if (!haveRealData())
         return;
@@ -187,8 +187,8 @@ unittest
 unittest
 {
     import std.algorithm.searching : canFind;
-    import dmangos.world.alterac;
-    import dmangos.world.bgqueue : BattlegroundType;
+    import dmangos.world.instances.alterac;
+    import dmangos.world.instances.bgqueue : BattlegroundType;
     import dmangos.world.creature : Creature;
     import dmangos.world.movement : Position;
     import dmangos.world.spellids : AuraType;
@@ -246,7 +246,7 @@ unittest
     const vanndar = copy.summonAt(npcVanndar, 722.43f, -10.998f, 50.70f, 0);
     assert(vanndar);
     copy.testing = true;
-    copy.members[7] = imported!"dmangos.world.battleground".Battleground.Member(0);
+    copy.members[7] = imported!"dmangos.world.instances.battleground".Battleground.Member(0);
     copy.start();
     foreach (_; 0 .. 25)
         rules.questRewarded(copy, 7, questsScraps[ownerAlliance][0]);
@@ -263,8 +263,8 @@ unittest
         return;
     import core.time : msecs;
     import std.format : format;
-    import dmangos.world.alterac;
-    import dmangos.world.bgqueue : BattlegroundEntry, BattlegroundType;
+    import dmangos.world.instances.alterac;
+    import dmangos.world.instances.bgqueue : BattlegroundEntry, BattlegroundType;
     import dmangos.world.gameobject : GameObject;
     import dmangos.world.grid : cellKeyAt;
     import dmangos.world.map : MapObject;

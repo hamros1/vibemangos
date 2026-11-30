@@ -9,7 +9,7 @@ import std.typecons : Nullable;
 import dmangos.serialization;
 import dmangos.bytes : ByteWriter;
 import dmangos.protocol.packet : Packet;
-import dmangos.world.bgqueue : battlegroundMaps, BattlegroundStatus, BattlegroundType;
+import dmangos.world.instances.bgqueue : battlegroundMaps, BattlegroundStatus, BattlegroundType;
 import dmangos.world.opcodes : Opcode;
 
 /**

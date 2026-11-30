@@ -1657,7 +1657,7 @@ mixin template PetHandlers()
     /// Save transient effects for this gateway login. A pending removal is still on the map during its callback.
     package bool checkpointSummons(bool immediate = false, ulong removed = 0, bool savePosition = false)
     {
-        import dmangos.world.instancescripting : toHex;
+        import dmangos.world.instances.instancescripting : toHex;
 
         const home = connection.gatewayHome;
         if (!home.node || detachingSummons)
@@ -1714,7 +1714,7 @@ mixin template PetHandlers()
     private void openSummonCheckpoint(scope const(imported!"dmangos.world.session".GatewayRecoveryCheckpoints)* checkpoints)
     {
         import dmangos.log : warning;
-        import dmangos.world.instancescripting : fromHex;
+        import dmangos.world.instances.instancescripting : fromHex;
 
         if (!env.settings.cluster.enabled)
             return;

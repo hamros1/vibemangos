@@ -56,7 +56,7 @@ enum TrainerSpellState : ubyte
 /// See the module documentation.
 mixin template NpcHandlers()
 {
-    import dmangos.world.bgqueue : BattlegroundType;
+    import dmangos.world.instances.bgqueue : BattlegroundType;
     import dmangos.world.player : DeathState;
     import std.algorithm.comparison : max;
     import std.algorithm.searching : any, canFind;
@@ -204,7 +204,7 @@ private:
         prepareGossipMenu(creature, creature.npcTemplate.gossipMenuId);
         if (auto copy = currentBattleground())
         {
-            import dmangos.world.alterac : AlteracRules;
+            import dmangos.world.instances.alterac : AlteracRules;
             if (auto rules = cast(AlteracRules) copy.rules)
                 if (auto npc = cast(Creature) map.findObject(request.guid))
                     foreach (choice; rules.orderChoices(copy, this, npc))
@@ -415,8 +415,8 @@ private:
         const item = gossipItems[index];
         if (item.optionId >= assaultGossipBase)
         {
-            import dmangos.world.alterac : AlteracRules;
-            import dmangos.world.alteracassaults : ValleyOrder;
+            import dmangos.world.instances.alterac : AlteracRules;
+            import dmangos.world.instances.alteracassaults : ValleyOrder;
             if (creature.guid == assaultGossipSource)
                 if (auto copy = currentBattleground())
                     if (auto rules = cast(AlteracRules) copy.rules)

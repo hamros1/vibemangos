@@ -219,7 +219,7 @@ WorldData testWorldData(const ClientData client)
     world.gameObjectCells[mapEasternKingdoms][cellKeyAt(-8940, -140)] = [0];
     // Warsong Gulch (`battleground_template`, `world_safe_locs`, `mangos_string`).
     {
-        import dmangos.world.bgqueue : BattlegroundTemplate, BattlegroundType;
+        import dmangos.world.instances.bgqueue : BattlegroundTemplate, BattlegroundType;
         import dmangos.world.data.worlddata : SafeLocation;
 
         world.battlegroundTemplates[BattlegroundType.warsongGulch] = BattlegroundTemplate(2, 5, 10, 10, 60, [769, 770],

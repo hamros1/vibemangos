@@ -1,10 +1,10 @@
 /// The six imprisoned wing commanders, their escape, supplies, beacons and air strikes.
-module dmangos.world.alteracair;
+module dmangos.world.instances.alteracair;
 
 import core.time : Duration, minutes, seconds;
 import dmangos.frozen : StaticMap;
-import dmangos.world.alteracassaults : ValleyChoice, ValleyOrder;
-import dmangos.world.battleground : Battleground;
+import dmangos.world.instances.alteracassaults : ValleyChoice, ValleyOrder;
+import dmangos.world.instances.battleground : Battleground;
 import dmangos.world.character : Character;
 import dmangos.world.creature : Creature, CreatureSpawn, TempSpawnType;
 import dmangos.world.gameobject : GameObject, GameObjectTemplate;
@@ -65,10 +65,10 @@ void completeBeaconTemplates(ref StaticMap!(uint, GameObjectTemplate) templates)
 
 mixin template ValleyAir()
 {
-    import dmangos.world.alteracair;
-    import dmangos.world.alteracassaults : ValleyChoice, ValleyOrder;
+    import dmangos.world.instances.alteracair;
+    import dmangos.world.instances.alteracassaults : ValleyChoice, ValleyOrder;
     import dmangos.world.creature : TempSpawnType;
-    import dmangos.world.alterac : factions, generals;
+    import dmangos.world.instances.alterac : factions, generals;
     import dmangos.world.relations : canAttack, ReputationRank;
     import dmangos.script.api : Location;
 
@@ -91,7 +91,7 @@ mixin template ValleyAir()
     }
     private Patrol[] patrols;
 
-    private void transferAirState(ref imported!"dmangos.world.battlegroundstate".BattlegroundState state)
+    private void transferAirState(ref imported!"dmangos.world.instances.battlegroundstate".BattlegroundState state)
     {
         state.transfer(rescues, patrols);
     }

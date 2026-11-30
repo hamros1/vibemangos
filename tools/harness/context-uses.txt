@@ -1,9 +1,9 @@
 # The world context uses each module may have (tools/harness/context-lint.py): only ever lowered.
-world/alterac.d 6
-world/alteracair.d 11
-world/alteracassaults.d 6
-world/battleground.d 72
-world/bgqueue.d 9
+world/instances/alterac.d 6
+world/instances/alteracair.d 11
+world/instances/alteracassaults.d 6
+world/instances/battleground.d 72
+world/instances/bgqueue.d 9
 world/caster.d 1
 world/channelhandlers.d 1
 world/channelservice.d 11
@@ -35,7 +35,7 @@ world/grouphandlers.d 7
 world/groupservice.d 5
 world/guildhandlers.d 18
 world/honorweek.d 6
-world/instancescripting.d 15
+world/instances/instancescripting.d 15
 world/inworld.d 17
 world/itemhandlers.d 1
 world/loothandlers.d 4

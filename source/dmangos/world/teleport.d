@@ -314,7 +314,7 @@ private:
             instanceId_ = instance;
             if (mapEntry.isBattleground && instance == battleground_.instance) // the copy starts with its first player
             {
-                import dmangos.world.bgqueue : battlegroundOfMap;
+                import dmangos.world.instances.bgqueue : battlegroundOfMap;
 
                 battlegrounds.open(instance, battlegroundOfMap(mapId));
             }
@@ -1124,10 +1124,10 @@ unittest
     // The schedule: the first a period after today at the hour, then a period on from the last.
     enum long day = 86_400;
     const now = 20_000 * day + 10 * 3600; // 10:00
-    assert(imported!"dmangos.world.dungeons".Dungeons.nextRaidReset(0, now, 7, 4) == 20_007 * day + 4 * 3600);
-    assert(imported!"dmangos.world.dungeons".Dungeons.nextRaidReset(20_000 * day + 4 * 3600, now, 7, 4) == 20_007 * day + 4 * 3600,
+    assert(imported!"dmangos.world.instances.dungeons".Dungeons.nextRaidReset(0, now, 7, 4) == 20_007 * day + 4 * 3600);
+    assert(imported!"dmangos.world.instances.dungeons".Dungeons.nextRaidReset(20_000 * day + 4 * 3600, now, 7, 4) == 20_007 * day + 4 * 3600,
         "this morning's past: a week on");
-    assert(imported!"dmangos.world.dungeons".Dungeons.nextRaidReset(19_990 * day + 4 * 3600, now, 3, 4) == 20_002 * day + 4 * 3600, "missed ones skipped");
+    assert(imported!"dmangos.world.instances.dungeons".Dungeons.nextRaidReset(19_990 * day + 4 * 3600, now, 3, 4) == 20_002 * day + 4 * 3600, "missed ones skipped");
 
     auto db = newDatabase();
     auto context = newCreationContext(db);

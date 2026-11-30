@@ -1379,7 +1379,7 @@ unittest
     state.pyramidKept = false;
     import dmangos.bytes : ByteWriter;
     import dmangos.script.state : saveScript;
-    import dmangos.world.instancescripting : instanceDataPrefix, toHex;
+    import dmangos.world.instances.instancescripting : instanceDataPrefix, toHex;
 
     ByteWriter w;
     saveScript(state, w);
@@ -2785,7 +2785,7 @@ unittest
         return;
     import std.algorithm.searching : findSplit;
     import dmangos.scripts.diremaul : DireMaul;
-    import dmangos.world.instancescripting : fromHex, toHex;
+    import dmangos.world.instances.instancescripting : fromHex, toHex;
     import dmangos.world.cluster.migration : Migrant, decodeBundle, encodeBundle;
 
     enum uint king = 11501, mizzle = 14353, keeper = 14501, jeevee = 14500, imp = 14482, guard = 14483, bell = 179674;

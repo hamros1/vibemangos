@@ -11,7 +11,7 @@ import dmangos.world.creature : Creature, CreatureSpawn, TempSpawnType;
 import dmangos.world.cluster.migration : Migrant, encodeBundle;
 import dmangos.world.grid : cellKeyAt;
 import dmangos.world.objects : temporaryCounterStart;
-import dmangos.world.bgqueue : battlegroundOfMap;
+import dmangos.world.instances.bgqueue : battlegroundOfMap;
 import dmangos.world.data.database : DungeonFightCheckpoint, InstanceChestRecord, InstanceCorpseRecord, PickpocketRecord,
     QuestActorCheckpoint, WorldDatabase;
 import dmangos.world.loot : Loot, LootItem;
@@ -160,7 +160,7 @@ final class DeadCreatures
 
     package PickpocketRecord checkpointPickpocket(Creature creature, const LootItem claimed = null, ulong looter = 0)
     {
-        import dmangos.world.instancescripting : toHex;
+        import dmangos.world.instances.instancescripting : toHex;
         import std.algorithm.searching : all;
 
         ByteWriter state;
@@ -174,7 +174,7 @@ final class DeadCreatures
 
     package void restorePickpocket(Map map, Creature creature)
     {
-        import dmangos.world.instancescripting : fromHex;
+        import dmangos.world.instances.instancescripting : fromHex;
         import dmangos.world.loothandlers : bindCreatureLoot;
 
         if (!canCheckpointPickpocket(creature))
@@ -191,7 +191,7 @@ final class DeadCreatures
 
     package InstanceCorpseRecord checkpointCorpse(Creature creature, const LootItem claimed = null, ulong looter = 0)
     {
-        import dmangos.world.instancescripting : toHex;
+        import dmangos.world.instances.instancescripting : toHex;
 
         const expiresAt = env.unixTime + (creature.corpseTimer + 999L) / 1000;
         const record = InstanceCorpseRecord(creature.instanceId, creature.spawn.guid, expiresAt,
@@ -224,7 +224,7 @@ final class DeadCreatures
     {
         import dmangos.log : warning;
         import dmangos.serialization : deserialize;
-        import dmangos.world.instancescripting : fromHex;
+        import dmangos.world.instances.instancescripting : fromHex;
         import dmangos.world.cluster.migration : MigrantKind;
 
         const state = map.instanceId in world.dungeons.instances;

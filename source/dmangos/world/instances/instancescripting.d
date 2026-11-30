@@ -4,7 +4,7 @@
  * creatures that die there; after every event its state is saved in the copy's `instance.data`, so
  * it outlives a restart and goes with the dungeon when another node comes to host it.
  */
-module dmangos.world.instancescripting;
+module dmangos.world.instances.instancescripting;
 
 import dmangos.bytes : ByteReader, ByteWriter;
 import dmangos.log : info;
@@ -24,7 +24,7 @@ private enum string instanceSummonPrefix = ":summons1:";
 private enum string instanceScriptRunsPrefix = ":steps1:";
 
 /// The script bytes from a row written by a dungeon script, including older rows without summons.
-package ubyte[] instanceScriptBytes(string data)
+package(dmangos.world) ubyte[] instanceScriptBytes(string data)
 {
     import std.algorithm.searching : findSplit;
 
@@ -946,7 +946,7 @@ final class InstanceScript : InstanceHost
     }
 }
 
-package string toHex(const(ubyte)[] bytes)
+package(dmangos.world) string toHex(const(ubyte)[] bytes)
 {
     static immutable digits = "0123456789abcdef";
     auto text = new char[bytes.length * 2];
@@ -958,7 +958,7 @@ package string toHex(const(ubyte)[] bytes)
     return cast(string) text;
 }
 
-package ubyte[] fromHex(const(char)[] text)
+package(dmangos.world) ubyte[] fromHex(const(char)[] text)
 {
     static int value(char c)
     {

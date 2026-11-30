@@ -894,7 +894,7 @@ before the rate).
 
 ## Alterac Valley's turn-ins
 
-**What:** what the battle's repeatable quests bring about (world/alterac.d).
+**What:** what the battle's repeatable quests bring about (world/instances/alterac.d).
 
 **Source: the data.** The quests (`quest_template`, zone 2597) take 20 Armor Scraps (17422: Murgot Deepforge's 7223,
 6781; Smith Regzar's 7224, 6741), one or five Storm Crystals (17423: Arch Druid Renferal's 6881, 7386) or Stormpike

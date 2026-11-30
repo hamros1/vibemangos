@@ -115,7 +115,7 @@ unittest
 {
     import dmangos.scripts.deadmines : factoryDoor, rhahkZor;
     import dmangos.world.context : WorldContext;
-    import dmangos.world.instancescripting : instanceDataPrefix;
+    import dmangos.world.instances.instancescripting : instanceDataPrefix;
     import dmangos.world.packets : ClientGuid;
 
     auto db = newDatabase();
@@ -1797,7 +1797,7 @@ unittest
     import dmangos.script.api : CreatureDied, EntityRef;
     import dmangos.script.registry : ScriptRuntime;
     import dmangos.scripts.deadmines : rhahkZor;
-    import dmangos.world.instancescripting : InstanceScript;
+    import dmangos.world.instances.instancescripting : InstanceScript;
     import dmangos.world.objects : HighGuid, makeGuid;
 
     bool[] checkpoints;

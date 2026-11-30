@@ -7,10 +7,10 @@
 module dmangos.world.data.worldconditions;
 
 import core.time : MonoTime;
-import dmangos.world.battleground : Battlegrounds;
-import dmangos.world.dungeons : Dungeons;
+import dmangos.world.instances.battleground : Battlegrounds;
+import dmangos.world.instances.dungeons : Dungeons;
 import dmangos.world.events.gameevents : EventCalendar;
-import dmangos.world.instancescripting : InstanceScript;
+import dmangos.world.instances.instancescripting : InstanceScript;
 import dmangos.world.map : Map;
 import dmangos.world.events.scourge : InvasionFollower;
 import dmangos.world.events.wareffort : WarEffortFollower;
