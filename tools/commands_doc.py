@@ -14,7 +14,7 @@ WORLD = ROOT / "source" / "dmangos" / "world"
 
 
 def command_catalog():
-    source = (WORLD / "commandtable.d").read_text()
+    source = (WORLD / "gm" / "commandtable.d").read_text()
     tables = {}
     def capability(node):
         if isinstance(node, ast.Name):
