@@ -1024,11 +1024,13 @@ A node must never write over a character that has since played elsewhere.
 * That time is on the host's boot clock (`CLOCK_BOOTTIME`), never the wall clock, so stepping the wall
   clock back (NTP, an operator) cannot let a fenced node's queued writes through. The log records
   which boot wrote each entry; after the machine restarts, entries made under a lease are dropped.
-* Before an account is released to the coordinator and before a player moves to another node, the node
-  waits until everything queued has been written: the next node loads the character from the database.
-  While the database stalls, that wait does not stop the game loop: the release, a gateway player's
-  departure and the move wait for the writes instead, and the node keeps its heartbeats and its lease
-  meanwhile. Its queued writes stay fenced by that lease: they are written only while it holds.
+* Before an account is released to the coordinator, the node waits until everything queued has been
+  written: the next node loads the character from the database. While the database stalls, that wait does
+  not stop the game loop: the release and a gateway player's departure wait for the writes instead, and the
+  node keeps its heartbeats and its lease meanwhile. Its queued writes stay fenced by that lease: they are
+  written only while it holds.
+* A player moving to another node waits for its saves at the next node, not at this one (2026-11-30): see
+  "A move waits at the next node" below.
 
 ### Characters fenced in the database
 
@@ -1036,7 +1038,7 @@ The lease is a fence in time; the database keeps one by character too (2026-11-3
 holds, for each character, the write stream of the node that plays it (realm and node, as the ledger numbers
 writes: `WriteLedger`). A node claims the character as it loads it to play (`WorldDatabase.claimCharacter`, at
 login, at a gateway's recovery and as it arrives from another node), through its writer, so the claim is written
-after the earlier owner's last saves (settled before the handoff) and before its own. Each write of a character's
+after the earlier owner's last saves (written before the arrival goes on) and before its own. Each write of a character's
 own state (`@OwnedBy` on the interface: its progress, recovery state, auras, cooldowns, spells, skills,
 inventory, quests, reputation, action buttons, talent reset) reads that row in its transaction, locking it
 (`SELECT ... FOR UPDATE`), and is rolled back if the character is another stream's: a node that lost the
@@ -1045,11 +1047,29 @@ clock said. A character no node has claimed yet takes any node's writes. Writes 
 does not play (loot awarded to a group member elsewhere, mail, social) are not fenced this way. A standalone
 server claims for its single stream, and its replay after a restart is its own.
 
+### A move waits at the next node
+
+A player moving to another node (`Character.migrateTo`) is saved and leaves at once: no game loop waits for the
+database. Its state ends with the node it comes from and the number of the newest write that node had queued
+(`HandoffWrites`, `Writer.mark`), its saves and its leaving among them. The next node loads the character from
+the database, so it holds the arrival (`ClusterBridge.holdArrival`), and whatever comes for the account after it,
+in order, until the node it came from says it has written everything up to that number
+(`PlayerMessageKind.writesDone`, which a node sends each tick to the nodes it sent players to, once its writer
+has passed their number, and only while its lease holds). The notice may come before the arrival (through a
+gateway, it does not travel with it): each node keeps the latest number each incarnation said it had written.
+
+If the node the player came from leaves the cluster's view, or starts anew, before it says so, its writes still
+queued are never written once its lease has run out (`Writer.leaseLapsed`): the arrival then waits for that, the
+lease and its margin from when the node was seen gone, and goes on with what the database holds, as after a crash
+of that node. The arrival's claim of the character (`claimCharacter`) fences any write of the old node still in
+flight. A move does not start while the node's own database is stalled (below), so a duel, a trade, a channel or
+a charm is not ended for a move that cannot go on.
+
 ### A worker whose database stalls
 
 A worker whose database takes none of its writes (its connection to it is broken, or a lock on its rows
 holds its saves) cannot hand its players over: the next node loads them from the database, so a move
-waits until their saves are written. It keeps its links and its lease meanwhile (the game loop does not
+does not start, and one that started waits at the next node until their saves are written. It keeps its links and its lease meanwhile (the game loop does not
 wait for the database), and the cluster limits what is lost:
 
 * **Reported.** Every heartbeat says how long the sender's database has taken none of its writes

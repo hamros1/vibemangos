@@ -83,12 +83,19 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
         context.cluster.announcePresence = &announcePresence;
     }
 
+    /// Whether this node may write (its lease holds: `WorldContext.canWrite`).
+    private @property bool writable()
+    {
+        return context.canWrite();
+    }
+
     /// Sends what each map's players became near and left since the last tick, and once a second what changed of them.
     void tick()
     {
         const now = context.clock();
         gatewayTick(now);
         retryDepartures();
+        sendWritesDone();
         releaseHeldArrivals();
         if (stockWaiting.length || stockAbandoned.length)
         {
@@ -148,7 +155,7 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
         departures = null;
     }
 
-    /// A player message held with an arrival while this node's database stalls (`holdArrival`).
+    /// A player message held with an arrival (`holdArrival`).
     private static struct HeldArrival
     {
         ushort peer;
@@ -158,32 +165,145 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
         immutable(ubyte)[] data;
     }
 
-    private HeldArrival[][uint] heldArrivals; // by account, in order
+    /// An account's arrival held, and what came for the account after it, in order.
+    private static struct HeldAccount
+    {
+        SimulationOwner writer; // the node whose writes it waits for (`HandoffWrites`); none: it waits for none
+        ulong mark;             // ... up to this number
+        MonoTime writerGone;    // when `writer` was first seen gone from the view
+        MonoTime since;         // when the arrival came
+        HeldArrival[] messages;
+    }
+
+    /**
+     * The nodes this node sent players to, and the number of the newest write queued when the last of them went
+     * (`HandoffWrites`): once those are written (`Writer.writtenThrough`) the node is told (`writesDone`).
+     */
+    private ulong[ushort] writesPromised;
+
+    /// The writes other nodes said they have written, by incarnation: everything up to the number (`writesDone`).
+    private ulong[SimulationOwner] writesDone;
+
+    /// A player's state went to `target`: it is told when the writes its sender queued before it are written.
+    private void promiseWrites(ushort target, const(ubyte)[] state)
+    {
+        const writes = Character.migrationWrites(state);
+        if (!writes.mark || target == node.id)
+            return;
+        auto promised = &writesPromised.require(target, 0);
+        if (writes.mark > *promised)
+            *promised = writes.mark;
+    }
+
+    /// Tells each node players went to what of their writes is written now.
+    private void sendWritesDone()
+    {
+        if (!writesPromised.length || !writable)
+            return; // a lapsed lease drops writes: they are not "written", and the next nodes wait for its end
+        import dmangos.plaindata : encode;
+
+        ushort[] told;
+        foreach (target, mark; writesPromised)
+            if (node.writtenThrough is null || node.writtenThrough(mark))
+            {
+                ubyte[] body;
+                encode(body, mark);
+                if (node.sendTo(target, PlayerMessage(PlayerMessageKind.writesDone, 0, 0, body)))
+                    told ~= target;
+            }
+        foreach (target; told)
+            writesPromised.remove(target);
+    }
+
+    /// `peer` has written everything it queued up to `mark`.
+    private void receiveWritesDone(ushort peer, const(ubyte)[] data)
+    {
+        import dmangos.plaindata : decode;
+
+        const writer = linkedOwner(peer, true);
+        if (!writer.node || data.length != ulong.sizeof)
+            return;
+        ulong mark;
+        decode(data, mark);
+        auto done = &writesDone.require(writer, 0);
+        if (mark > *done)
+            *done = mark;
+        // Earlier incarnations of the node write nothing more.
+        SimulationOwner[] earlier;
+        foreach (owner, _; writesDone)
+            if (owner.node == writer.node && owner.incarnation != writer.incarnation)
+                earlier ~= owner;
+        foreach (owner; earlier)
+            writesDone.remove(owner);
+        releaseHeldArrivals(); // now, not at the next tick: the players wait for nothing else
+    }
+
+    /**
+     * Whether the writes an arrival waits for can no longer stop it: written, or never to be: the node that queued
+     * them left the cluster (its view) or started anew, and its lease has run out since, so none of them is
+     * written from then on (`Writer.leaseLapsed`); the arrival's own claim fences any still in flight
+     * (`WorldDatabase.claimCharacter`).
+     */
+    private bool writesSettled(ref HeldAccount held, MonoTime now)
+    {
+        if (!held.mark || writesDone.get(held.writer, 0) >= held.mark)
+            return true;
+        if (node.simulationOwner(held.writer.node) == held.writer)
+        {
+            held.writerGone = MonoTime.init;
+            return false;
+        }
+        if (held.writerGone == MonoTime.init)
+        {
+            held.writerGone = now;
+            info!"cluster: node %s, whose writes an arrival waits for, is gone: the arrival waits for its lease to run out"(
+                held.writer.node);
+        }
+        import dmangos.cluster.ownership : leaseMargin;
+
+        return now - held.writerGone >= context.config.cluster.leaseMs.msecs + leaseMargin;
+    }
+
+    private HeldAccount[uint] heldArrivals; // by account
     private size_t heldArrivalPackets;
 
     /// The most client packets held with arrivals; beyond them they are dropped (and the drop logged).
     enum maxHeldArrivalPackets = 4096;
 
     /**
-     * While this node's database takes none of its writes (`WorldContext.databaseStalled`), a player arriving
-     * here (from another node, or handed here by a gateway) waits: loading it would read past this node's own
-     * unwritten saves, and its own saves could not be written. Whatever comes for its account after the arrival
-     * waits with it, in order, and all goes on once the database takes writes again. If this node is fenced out
-     * meanwhile (`forgetHeldArrivals`), the arrival is dropped and the player is restored elsewhere, as with
-     * every player it simulated. True if the message was held.
+     * A player arriving here (from another node, or handed here by a gateway) waits while it cannot be loaded yet:
+     *
+     * $(UL
+     * $(LI while the node it comes from has not said the writes it queued before it are written (`HandoffWrites`,
+     *   `writesDone`): its saves among them, which this node loads it from;)
+     * $(LI while this node's database takes none of its writes (`WorldContext.databaseStalled`): loading it
+     *   would read past this node's own unwritten saves, and its own saves could not be written.)
+     * )
+     *
+     * Whatever comes for its account after the arrival waits with it, in order, and all goes on once it can be
+     * loaded. If this node is fenced out meanwhile (`forgetHeldArrivals`), the arrival is dropped and the player is
+     * restored elsewhere, as with every player it simulated. True if the message was held.
      */
     private bool holdArrival(ushort peer, PlayerMessageKind kind, uint account, ushort opcode, const(ubyte)[] data)
     {
         auto held = account in heldArrivals;
         if (held is null)
         {
-            const arrival = kind == PlayerMessageKind.migrate || kind == PlayerMessageKind.gatewayArrival
-                || kind == PlayerMessageKind.gatewayRecover;
-            if (!arrival || !context.databaseStalled)
+            HeldAccount waits;
+            if (kind == PlayerMessageKind.migrate)
+                waits = arrivalWrites(data);
+            else if (kind == PlayerMessageKind.gatewayArrival && data.length >= ulong.sizeof)
+                waits = arrivalWrites(data[ulong.sizeof .. $]); // after the gateway's route token
+            else if (kind != PlayerMessageKind.gatewayRecover)
                 return false;
-            info!"cluster: account %s's arrival from node %s waits: this node's database takes none of its writes"(
-                account, peer);
-            heldArrivals[account] = null;
+            const stalled = context.databaseStalled;
+            if (!stalled && writesSettled(waits, MonoTime.currTime))
+                return false;
+            if (stalled)
+                info!"cluster: account %s's arrival from node %s waits: this node's database takes none of its writes"(
+                    account, peer);
+            waits.since = MonoTime.currTime;
+            heldArrivals[account] = waits;
             held = account in heldArrivals;
         }
         const packet = kind == PlayerMessageKind.toOwner;
@@ -196,25 +316,51 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
         }
         if (packet)
             ++heldArrivalPackets;
-        *held ~= HeldArrival(peer, linkedOwner(peer, true).incarnation, kind, opcode, data.idup);
+        held.messages ~= HeldArrival(peer, linkedOwner(peer, true).incarnation, kind, opcode, data.idup);
         return true;
     }
 
-    /// The database takes writes again: the arrivals held, and what followed them, go on in order.
+    /// The writes a player's state waits for: its sender's, up to the number it ends with (`HandoffWrites`).
+    private HeldAccount arrivalWrites(const(ubyte)[] state)
+    {
+        const writes = Character.migrationWrites(state);
+        HeldAccount waits;
+        if (writes.mark && writes.writer && writes.writer != node.id)
+        {
+            // Its incarnation in the view; a node not in it (incarnation 0) is gone already: its lease is waited out.
+            waits.writer = SimulationOwner(writes.writer, node.simulationOwner(writes.writer).incarnation);
+            waits.mark = writes.mark;
+        }
+        return waits;
+    }
+
+    /// The arrivals that can be loaded now, and what followed them, go on in order.
     private void releaseHeldArrivals()
     {
         if (!heldArrivals.length || context.databaseStalled)
             return;
-        auto held = heldArrivals;
-        heldArrivals = null;
-        heldArrivalPackets = 0;
-        foreach (account, messages; held)
+        const now = MonoTime.currTime;
+        uint[] ready;
+        foreach (account, ref held; heldArrivals)
+            if (writesSettled(held, now))
+                ready ~= account;
+        foreach (account; ready)
         {
-            info!"cluster: account %s's arrival goes on: this node's database takes its writes again"(account);
-            foreach (m; messages)
+            const held = heldArrivals[account];
+            heldArrivals.remove(account);
+            foreach (m; held.messages)
+                if (m.kind == PlayerMessageKind.toOwner && heldArrivalPackets)
+                    --heldArrivalPackets;
+            // A move waits a tick or two for the writes before it: only a longer wait is told.
+            if (now - held.since >= 500.msecs)
+                info!"cluster: account %s's arrival goes on after %s ms: node %s's writes before it are written (or its lease ran out), and this node's database takes its writes"(
+                    account, (now - held.since).total!"msecs", held.writer.node);
+            foreach (m; held.messages)
                 if (linkedOwner(m.peer, true).incarnation == m.incarnation)
-                    player(m.peer, m.kind, account, m.opcode, m.data);
+                    deliverPlayer(m.peer, m.kind, account, m.opcode, m.data);
         }
+        if (!heldArrivals.length)
+            heldArrivalPackets = 0;
     }
 
     /// The arrivals held of a fenced-out incarnation, or of an ended term: their players are restored elsewhere.
@@ -230,7 +376,7 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
     /// Run before processing world ticks so an expired worker cannot keep a gateway's simulation alive.
     void fenceGatewaySimulations()
     {
-        if (context.canWrite())
+        if (writable)
             return;
         WorldSession[] expired;
         foreach (session; remote)
@@ -587,7 +733,7 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
 
     void partyQuest(ushort peer, const ref PartyQuest message)
     {
-        if (context.canWrite())
+        if (writable)
             context.groupRelay.receivePartyQuest(message);
     }
 
@@ -984,7 +1130,7 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
         if (auto session = remote.get(account, null))
             if (session.gatewayHome.node)
             {
-                if (context.canWrite())
+                if (writable)
                     node.sendToGateway(session.gatewayHome, message);
                 return;
             }
@@ -1011,16 +1157,21 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
     void migrate(ushort target, uint account, const(ubyte)[] state)
     {
         if (context.config.cluster.gateway)
+        {
+            promiseWrites(target, state);
             return startGatewayMove(account, target, state, node.id);
+        }
         if (auto session = remote.get(account, null))
             if (session.gatewayHome.node)
             {
+                promiseWrites(target, state);
                 node.sendTo(session.home, PlayerMessage(PlayerMessageKind.gatewayMove, account, target,
                     cast(ubyte[]) state));
                 // The client's packets the gateway relays before it hears go back to it, to follow the player.
                 returnToGateway[account] = MovedOnGateway(session.gatewayHome, MonoTime.currTime);
                 return;
             }
+        promiseWrites(target, state);
         node.sendTo(target, PlayerMessage(PlayerMessageKind.migrate, account, 0, cast(ubyte[]) state));
         if (account in remote)
             movedOn[account] = MovedOn(target, MonoTime.currTime); // the client's packets still on their way
@@ -1089,7 +1240,7 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
                 // loads them. Until then (a database stall, a lapsed lease) the departure waits for the tick.
                 const departure = Departure(session.gatewayHome, session.gatewayCharacter, session.gatewayToken,
                     account, toCharacterScreen, node.messageTerm(), session.gatewayFenced);
-                if (!context.canWrite() || !context.settleWrites() || !reportDeparture(departure))
+                if (!writable || !context.settleWrites() || !reportDeparture(departure))
                 {
                     departures[account] = departure;
                     info!"cluster: account %s left before its saves were written; its departure waits for them"(account);
@@ -1124,7 +1275,7 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
         if (!departures.length)
             return;
         const term = node.messageTerm();
-        const settled = context.canWrite() && (context.writer is null || context.writer.settled);
+        const settled = writable && (context.writer is null || context.writer.settled);
         uint[] done;
         foreach (account, ref departure; departures)
             if (departure.term != term)
@@ -1147,8 +1298,15 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
 
     void player(ushort peer, PlayerMessageKind kind, uint account, ushort opcode, const(ubyte)[] data)
     {
-        if (holdArrival(peer, kind, account, opcode, data))
-            return;
+        if (kind == PlayerMessageKind.writesDone)
+            return receiveWritesDone(peer, data);
+        if (!holdArrival(peer, kind, account, opcode, data))
+            deliverPlayer(peer, kind, account, opcode, data);
+    }
+
+    /// A player message that need not wait (`holdArrival`), or one that waited.
+    private void deliverPlayer(ushort peer, PlayerMessageKind kind, uint account, ushort opcode, const(ubyte)[] data)
+    {
         final switch (kind)
         {
         case PlayerMessageKind.migrate:
@@ -1264,6 +1422,8 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
             return;
         case PlayerMessageKind.gatewayArrival, PlayerMessageKind.gatewayRecover:
             return receiveGatewayPlayer(peer, kind, account, data);
+        case PlayerMessageKind.writesDone:
+            return; // above
         }
     }
 

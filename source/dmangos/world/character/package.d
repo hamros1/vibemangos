@@ -1838,8 +1838,9 @@ unittest
     assert(canFind(rejection, cast(const(ubyte)[]) "serverside flood protection"));
 }
 
-/// A database that does not take the writes stops a move to another node before it does anything: nothing is saved,
-/// ended or dismissed, and the player stays, simulated here, until the writes go through.
+/// A database that takes none of the writes (stalled) stops a move to another node before it does anything: nothing
+/// is saved, ended or dismissed, and the player stays. One that takes them, however slowly, does not hold the move:
+/// the state goes at once with the number of the newest write queued, which the next node waits for.
 unittest
 {
     import dmangos.world.tests.testclient : TestPlayerRelay, loggedIn, newCreationContext, newDatabase;
@@ -1852,24 +1853,30 @@ unittest
     auto writer = new Writer(db, null, false); // not started: what is queued waits, as for a database away
     scope (exit)
         writer.stop();
-    writer.stalledWaitMs = 0;
     first.writer = writer;
     first.database = new WriteBehind(db, writer, null);
     first.database.setMuteTime(1, 5); // one write waiting
+    bool stalled = true;
+    first.cluster.writesStalled = () => stalled;
     const queued = writer.statistics.waiting;
     auto staying = client.session.inWorld;
 
-    assert(!staying.migrateTo(second.nodeId), "the writes do not settle: the move does not go on");
+    assert(!staying.migrateTo(second.nodeId), "the database is stalled: the move does not go on");
     assert(relay.remote is null && client.session.inWorld is staying && staying.player !is null);
     assert(writer.statistics.waiting == queued, "nothing of the move was done: not even its saves were queued");
 
+    stalled = false;
+    assert(staying.migrateTo(second.nodeId), "the database takes writes: the move goes on without waiting for them");
+    assert(client.session.inWorld is null && relay.remote is null, "left here; held there for its saves");
+    assert(writer.statistics.waiting > queued, "the player's saves are queued, not written");
+    const writes = Character.migrationWrites(relay.lastState);
+    assert(writes.writer == first.nodeId && writes.mark == writer.mark, "the next node waits for every write queued");
+    assert(!relay.arriveHeld());
     writer.start();
-    writer.stalledWaitMs = 1_000;
     foreach (_; 0 .. 200)
-        if (writer.statistics.waiting)
+        if (!writer.writtenThrough(writes.mark))
             imported!"core.thread".Thread.sleep(imported!"core.time".msecs(10));
-    assert(staying.migrateTo(second.nodeId), "the database is back: the move goes on");
-    assert(relay.remote !is null && client.session.inWorld is null);
+    assert(relay.arriveHeld() && relay.remote.inWorld !is null, "its saves written, it arrives");
 }
 
 /// A database read that fails as a player arrives from another node lets the account go, not a half-made session

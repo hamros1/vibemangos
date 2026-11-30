@@ -26,7 +26,7 @@ import dmangos.serialization : deserialize, LengthPrefix, serialize;
 @safe: // the compiler checks every function here
 
 /// Changes whenever a message changes; nodes speaking another version are turned away.
-enum ushort protocolVersion = 133; // a player's handoff header as plain data (`HandoffAccount`, `HandoffCarried`)
+enum ushort protocolVersion = 134; // a player's move waits at the next node for its sender's writes (`writesDone`)
 
 /// Size of a frame header.
 enum frameHeaderSize = 16;
@@ -746,6 +746,9 @@ enum PlayerMessageKind : ubyte
     gatewayFlush = 11, /// to the old owner: the gateway relays it nothing more for the player; it answers gatewayFlushed
     gatewayFlushed = 12, /// to the gateway: the old owner has sent back every client packet it had for the player
     gatewayStopped = 13, /// the owner lost its lease and discarded this gateway simulation (data: route token)
+    /// the sender has written every write it queued up to a number (data: it, a ulong; account 0): the players it
+    /// sent the receiver wait for those before them (`HandoffWrites`)
+    writesDone = 14,
 }
 
 /// See `PlayerMessageKind`. Players are known by their account: one session per account in the cluster.
@@ -1454,7 +1457,7 @@ private enum ulong protocolFingerprint = () {
 }();
 
 /// The protocol version whose messages `protocolFingerprint` was recorded for, and the fingerprint.
-private enum recordedVersion = 133, recordedFingerprint = 0x4b16007f868bbeb4UL;
+private enum recordedVersion = 134, recordedFingerprint = 0x4a0061468be6e52dUL;
 
 static assert(protocolVersion == recordedVersion && protocolFingerprint == recordedFingerprint,
     "the cluster messages (or protocolVersion) changed: if the messages changed, raise protocolVersion; then record "

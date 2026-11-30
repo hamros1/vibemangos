@@ -496,6 +496,12 @@ final class Writer
         thread.start();
     }
 
+    /// Whether its thread runs (`start`): what is queued gets written.
+    @property bool running()
+    {
+        return thread.isRunning;
+    }
+
     /// Queues a write; with `replaces`, the queued one with that key (and signature) is skipped.
     void put(Write write, bool replaces, ulong key)
     {

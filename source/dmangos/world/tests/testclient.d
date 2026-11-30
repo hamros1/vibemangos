@@ -51,11 +51,46 @@ final class TestPlayerRelay : PlayerRelay
         home.playerRelay = owner.playerRelay = this;
     }
 
+    immutable(ubyte)[] lastState; /// the last `migrate` state sent
+    immutable(ubyte)[] held;      /// a state whose sender's writes are not written yet (`arriveHeld`)
+
+    /// The player arrives at once, unless the writes queued before its state are not written yet: then it waits,
+    /// as the cluster holds it (`ClusterBridge.holdArrival`), until `arriveHeld`.
     void migrate(ushort target, uint, const(ubyte)[] state)
+    {
+        assert(target == owner.nodeId && remote is null && held is null);
+        lastState = state.idup;
+        // A running writer writes them in moments: the arrival waits for that, as the cluster's does.
+        foreach (_; 0 .. 500)
+            if (!written(state) && home.writer.running)
+                imported!"core.thread".Thread.sleep(imported!"core.time".msecs(10));
+        if (!written(state))
+            held = state.idup;
+        else
+            arrive(state);
+    }
+
+    /// The held arrival, once its sender's writes are written: true if it arrived.
+    bool arriveHeld()
+    {
+        if (held is null || !written(held))
+            return false;
+        arrive(held);
+        held = null;
+        return true;
+    }
+
+    private bool written(const(ubyte)[] state)
     {
         import dmangos.world.character : Character;
 
-        assert(target == owner.nodeId && remote is null);
+        return home.writer is null || home.writer.writtenThrough(Character.migrationWrites(state).mark);
+    }
+
+    private void arrive(const(ubyte)[] state)
+    {
+        import dmangos.world.character : Character;
+
         remote = new WorldSession(owner, Character.migrationAccount(state), env.node);
         assert(remote.arrive(state));
     }

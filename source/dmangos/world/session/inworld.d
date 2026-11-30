@@ -46,6 +46,17 @@ struct HandoffAccount
     uint character;   /// the character's guid
 }
 
+/**
+ * The end of a player's handoff, before its home: the node that sent it and the number of the newest write it had
+ * queued (`Writer.mark`), the player's saves among them. The next node loads the character from the database, so
+ * the arrival waits until that node says it has written them (`writtenThrough`); 0: nothing to wait for.
+ */
+struct HandoffWrites
+{
+    ushort writer;
+    ulong mark;
+}
+
 /// What a player's handoff carries after its movement block (`MovementInfo.write`): plain data, read whole.
 struct HandoffCarried
 {
@@ -69,7 +80,7 @@ mixin template InWorldHandlers()
     import dmangos.protocol.spell : ClientUnlearnSkill;
     import dmangos.protocol.ticket : ClientBug, ClientTicketCreate, ClientTicketUpdate;
     import core.time : Duration;
-    import dmangos.world.session.inworld : ArrivalAction, HandoffAccount, HandoffCarried;
+    import dmangos.world.session.inworld : ArrivalAction, HandoffAccount, HandoffCarried, HandoffWrites;
 
     private ArrivalAction pendingArrival; // what a player moved here for does at its first tick
     private bool battlegroundCheckDue;    // arrived on a battleground's map: is its copy still here?
@@ -341,11 +352,13 @@ private:
      * client already has, so the client sees nothing of it. The client stays connected to its home,
      * whose id the state ends with (0: this node, when the player leaves home).
      *
-     * False if the player stays: this node may not write, the gateway is out of reach, or the database does not
-     * take the writes the move needs (`WorldContext.settleWrites`). The writes queued before are settled first, so
-     * a database that is slow or away stops the move before it ends a duel, a trade, a channel or a charm, or
-     * dismisses the pet: those happen only once the move can go on (a stall in the instants between them and the
-     * move's own writes still leaves the player here without them).
+     * False if the player stays: this node may not write, the gateway is out of reach, or this node's database takes
+     * none of its writes (`WorldContext.databaseStalled`), so the move stops before it ends a duel, a trade, a
+     * channel or a charm, or dismisses the pet.
+     *
+     * Nothing here waits for the database: the state goes at once, with the number of the newest write queued
+     * (`HandoffWrites`), its saves among them. The next node loads the character from the database, so it holds the
+     * arrival until this node says those writes are written (`ClusterBridge`, `PlayerMessageKind.writesDone`).
      */
     package(dmangos.world) bool migrateTo(ushort target, ArrivalAction action = ArrivalAction.init)
     {
@@ -353,7 +366,7 @@ private:
             return false;
         if (connection.gatewayHome.node && (cluster.gatewayReachable is null || !cluster.gatewayReachable(homeNode)))
             return false;
-        if (!context.settleWrites())
+        if (context.databaseStalled)
             return false;
         dueling.end(DuelEnd.fled); // a forced move (such as draining) ends it for both players
         trading.cancelTrade(true);
@@ -366,22 +379,6 @@ private:
         crowdControl.releaseNpcCharm();
         savePlayerDetails();
         checkpointSummons();
-        if (!context.settleWrites())
-        {
-            // The new owner must load the completed writes before processing packets: the player stays here,
-            // and the pet set aside for the move comes back, as after a teleport.
-            if (!petControl.guid)
-            {
-                import dmangos.mysql : DatabaseException;
-
-                try
-                    petsOnArrival();
-                catch (DatabaseException error)
-                    imported!"dmangos.log".warning!"%s: the pet set aside for a move that did not happen did not come back: %s"(
-                        player.data.name, error.msg);
-            }
-            return false;
-        }
 
         if (petControl.guid)
             detachPossessedPetForHandoff();
@@ -427,12 +424,18 @@ private:
         writeQuestOffer(w);
         rituals.writeSummonOffer(w);
         writePetPossession(w, petControl);
-        w.put(homeNode); // last: `migrationHome` reads it there
 
         info!"%s: '%s' moves to node %s (at map %s %.1f %.1f)"(remoteAddress, player.data.name, target,
             player.data.map, player.position.x, player.position.y);
         corpseLeavingForHandoff();
         context.leaveWorldForMigration(this, target);
+        // Every write queued so far, the player's saves and its leaving among them: the next node waits for them.
+        plain = null;
+        auto writer = context.writer;
+        const writes = HandoffWrites(env.node, writer is null ? 0 : writer.mark);
+        encode(plain, writes);
+        w.putBytes(plain);
+        w.put(homeNode); // last: `migrationHome` reads it there
         connection.gatewayCharacter = player.data.guid;
         player = null;
         migratedAt = env.now();
@@ -454,6 +457,20 @@ private:
             connection.playing = null;
         }
         return true;
+    }
+
+    /// The writes a `migrateTo` state waits for: those its sender queued before it (`HandoffWrites`).
+    package(dmangos.world) static HandoffWrites migrationWrites(const(ubyte)[] state)
+    {
+        import dmangos.plaindata : decode;
+
+        enum size = ushort.sizeof + ulong.sizeof;
+        HandoffWrites writes;
+        if (state.length < size + 2)
+            return writes;
+        const(ubyte)[] tail = state[$ - 2 - size .. $ - 2];
+        decode(tail, writes);
+        return writes;
     }
 
     /// The account a `migrateTo` state is for, to make the session on the node it arrives at.

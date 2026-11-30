@@ -4,7 +4,7 @@ A read-only review of the code for missing abstractions, duplication, drift betw
 in four areas: spells, the world core, persistence and the cluster, gameplay systems and scripts. Tests were left
 out. What was already planned is not repeated here: the world context's remaining uses (docs/ARCHITECTURE.md), packets
 built outside `dmangos.protocol` (docs/PROTOCOL.md), the cluster hooks' null checks, and the persistence changes
-(an owner check in the database, snapshot handoff, more frequent saves).
+(an owner check in the database, a move that waits at the next node, more frequent saves).
 
 Each finding: where, what is wrong, the abstraction that fixes it, payoff / risk / size. Line numbers are as of
 commit 713e022. Counts marked ✓ were checked again by hand.
@@ -143,8 +143,7 @@ Copies of one rule that have already come apart; each is a behaviour difference,
 3. **Hand-rolled positional serialization of handoffs and recovery state:** the player handoff (`inworld.d:365-542`,
    17 `ArrivalAction` fields one by one, the header re-parsed twice), spell and pet recovery headers (about 12
    places), three encoders mixed. Fix: `HandoffHeader`, `RecoveryHeader`, `ChannelSnapshot` structs through
-   `plaindata` (whose layout check catches two builds that disagree). Goes with the snapshot handoff of the
-   persistence plan. **In part** (2026-11-30): the player handoff's header is two plain-data structs around its movement
+   `plaindata` (whose layout check catches two builds that disagree). **In part** (2026-11-30): the player handoff's header is two plain-data structs around its movement
    block (`HandoffAccount`, `HandoffCarried`: the arrival action, the dungeon entry, the client, the speeds), one
    `encode` and one `decode` for some 90 lines written and read by hand (cluster protocol 133). The parts' own
    handoffs after it, and the spell and pet recovery headers, are left.
