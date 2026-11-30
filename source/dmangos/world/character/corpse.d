@@ -33,8 +33,10 @@ enum uint corpseDynLootable = 0x01;
 /// How long bones lie before they go (CMaNGOS's `Corpse::IsExpired`), in seconds.
 enum long bonesLifetime = 60 * 60;
 
-/// How near its corpse a ghost must be to come back to life there.
-enum float corpseReclaimRadius = 39;
+/// How near its corpse a ghost must be to come back to life there: 40 yards, inclusive. The 1.12.1 client offers the
+/// reclaim within its squared 40.0 (and Blizzard's April 2004 notes give "40 yards"); 39 refused what it offered
+/// (docs/research/rules-second-pass.md, 497).
+enum float corpseReclaimRadius = 40;
 
 /// See the module documentation.
 final class Corpse : Replicable
