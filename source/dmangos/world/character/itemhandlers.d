@@ -465,7 +465,7 @@ private:
     void handleBuyBankSlot(const ClientNpcGuid request)
     {
         // The banker must be near. No GM command opens the bank from afar, so the player's own guid is not accepted.
-        if (interactableNpc(request.guid, NpcFlag.banker) is null)
+        if (npcs.interactable(request.guid, NpcFlag.banker) is null)
             return;
         const slot = inventory.bankBagSlots + 1;
         if (slot > bankBagSlotEnd - bankBagSlotStart)
@@ -490,7 +490,7 @@ private:
     {
         if (request.item == 0)
             return;
-        auto vendor = interactableNpc(request.vendor, NpcFlag.vendor);
+        auto vendor = npcs.interactable(request.vendor, NpcFlag.vendor);
         if (vendor is null)
             return sendSellError(SellResult.cantFindVendor, null, request.item);
         auto item = inventory.byGuid(request.item);
@@ -534,7 +534,7 @@ private:
     @Handles(Opcode.CMSG_BUYBACK_ITEM, WorldState.inWorld)
     void handleBuybackItem(const ClientBuybackItem request)
     {
-        auto vendor = interactableNpc(request.vendor, NpcFlag.vendor);
+        auto vendor = npcs.interactable(request.vendor, NpcFlag.vendor);
         if (vendor is null)
             return sendSellError(SellResult.cantFindVendor, null, 0);
         auto item = inventory.buyback(request.slot);
@@ -612,17 +612,17 @@ private:
         const proto = entry in env.worldData.items;
         if (proto is null)
             return sendBuyError(BuyResult.cantFindItem, null, 0);
-        auto vendor = interactableNpc(vendorGuid, NpcFlag.vendor);
+        auto vendor = npcs.interactable(vendorGuid, NpcFlag.vendor);
         if (vendor is null)
             return sendBuyError(BuyResult.distanceTooFar, null, 0);
-        const wares = vendorItems(vendor);
+        const wares = npcs.vendorItems(vendor);
         if (wares.length == 0)
             return sendBuyError(BuyResult.cantFindItem, vendor, 0);
         const vendorSlot = wares.countUntil!(ware => ware.item == entry);
         if (vendorSlot < 0)
             return sendBuyError(BuyResult.cantFindItem, vendor, 0);
         const ware = wares[vendorSlot];
-        if (!canSeeVendorItem(vendor, ware, *proto))
+        if (!npcs.canSeeVendorItem(vendor, ware, *proto))
             return sendBuyError(BuyResult.cantFindItem, vendor, vendorSlot);
 
         const totalCount = proto.buyCount * count;
@@ -703,7 +703,7 @@ private:
     @Handles(Opcode.CMSG_REPAIR_ITEM, WorldState.inWorld)
     void handleRepairItem(const ClientRepairItem request)
     {
-        auto npc = interactableNpc(request.npc, NpcFlag.repair);
+        auto npc = npcs.interactable(request.npc, NpcFlag.repair);
         if (npc is null)
             return;
         const discount = reputations.repairDiscount(npc.npcValues.get!UNIT_FIELD_FACTIONTEMPLATE);

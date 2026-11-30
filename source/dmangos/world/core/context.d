@@ -2820,7 +2820,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
         auto c = onlinePlayer(player);
         if (c is null || c.player is null)
             return false;
-        return c.conditionMet(id);
+        return c.npcs.conditionMet(id);
     }
 
     /// The zone and area at `at` on map `map`; zeros where the terrain is not known.

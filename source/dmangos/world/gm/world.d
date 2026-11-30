@@ -238,7 +238,7 @@ bool handleAddTrainerSpellCommand(Character gm, uint spell, uint cost = 0, ubyte
         return true;
     }
     const entry = creature.template_.entry;
-    if (gm.trainerSpells(creature).canFind!(existing => existing.learnedSpell == lesson.learnedSpell))
+    if (gm.npcs.trainerSpells(creature).canFind!(existing => existing.learnedSpell == lesson.learnedSpell))
     {
         gm.redSystemMessage("The trainer already offers that lesson.");
         return true;

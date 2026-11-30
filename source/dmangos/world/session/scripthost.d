@@ -317,9 +317,9 @@ mixin template SessionScripting()
     public void scriptOpenWindow(ulong npc, bool training)
     {
         if (training)
-            sendTrainerList(npc);
+            npcs.sendTrainerList(npc);
         else
-            sendListInventory(npc);
+            npcs.sendListInventory(npc);
     }
 
     /// This player casts `spell` at `target` (itself if nothing) for a creature's script.

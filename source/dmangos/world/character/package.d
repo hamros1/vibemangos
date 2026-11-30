@@ -81,7 +81,7 @@ import dmangos.world.character.environment : Surroundings;
 import dmangos.world.character.moveorders : MoveOrders;
 import dmangos.world.session.inworld : InWorldHandlers;
 import dmangos.world.character.itemhandlers : ItemHandlers;
-import dmangos.world.creatures.npchandlers : NpcHandlers;
+import dmangos.world.creatures.npchandlers : NpcServices;
 import dmangos.world.character.teleport : Teleport, Travel;
 import dmangos.world.core.context : Kickable, WorldContext;
 import dmangos.world.data.database : WorldAccount;
@@ -128,7 +128,7 @@ final class Character : OnlinePlayer, Looter
     /// The connection its client talks through (here, or relaying to its home node).
     WorldSession connection;
 
-    mixin PacketDispatch!(Handles, "taxi", "mailbox", "auctioneer", "reputations", "talents", "trading", "dueling", "channels", "contacts", "enchanting", "professions", "homebind", "guardians", "crowdControl", "mounting", "pvp", "rituals", "durability", "grouping", "explorer", "itemUse", "procs", "moveOrders", "surroundings", "death", "looting", "effects", "melee", "travel", "objects", "guild", "zonePvp", "battlefield");
+    mixin PacketDispatch!(Handles, "taxi", "mailbox", "auctioneer", "reputations", "talents", "trading", "dueling", "channels", "contacts", "enchanting", "professions", "homebind", "guardians", "crowdControl", "mounting", "pvp", "rituals", "durability", "grouping", "explorer", "itemUse", "procs", "moveOrders", "surroundings", "death", "looting", "npcs", "effects", "melee", "travel", "objects", "guild", "zonePvp", "battlefield");
 
     Taxi taxi; /// flight masters and the flight under way (`dmangos.world.character.taxihandlers`)
     Surroundings surroundings; /// the player in its surroundings: water, lava and slime, falls, the breath and fatigue bars
@@ -168,6 +168,7 @@ final class Character : OnlinePlayer, Looter
     Travel travel; /// teleports near and far, the far teleport's arrival, ships and the loading screen (`dmangos.world.character.teleport`)
     Melee melee; /// melee from the player's side: auto-attack, the swing timers, its blows and their outcome (`dmangos.world.combat.combathandlers`)
     SpellEffects effects; /// spell effects beyond damage, healing and auras: threat, charges, leaps, drains, traps, getting unstuck (`dmangos.world.spells.effecthandlers`)
+    NpcServices npcs; /// NPC services: gossip, trainers, vendors, bankers, innkeepers and their conditions (`dmangos.world.creatures.npchandlers`)
     Looting looting; /// loot windows, rolls, kill rewards and items stored from loot (`dmangos.world.character.loothandlers`)
 
     // `Looter`: what loot asks of the player, done by its looting part.
@@ -308,6 +309,7 @@ final class Character : OnlinePlayer, Looter
         grouping = new Grouping(this);
         death = new Death(this);
         looting = new Looting(this);
+        npcs = new NpcServices(this);
         effects = new SpellEffects(this);
         melee = new Melee(this);
         travel = new Travel(this);
@@ -631,9 +633,9 @@ final class Character : OnlinePlayer, Looter
         auto creature = context.npcFor(map.findObject(npc));
         if (creature is null)
             return;
-        prepareGossipMenu(creature, menu);
+        npcs.prepareGossipMenu(creature, menu);
         questMenu = null;
-        sendPreparedGossip(creature);
+        npcs.sendPreparedGossip(creature);
     }
 
 
@@ -836,7 +838,7 @@ final class Character : OnlinePlayer, Looter
     void showScriptGossip(ulong npc, uint textId, const(MenuOption)[] options, bool withQuests)
     {
         if (player !is null)
-            sendScriptGossip(npc, textId, options, withQuests);
+            npcs.sendScriptGossip(npc, textId, options, withQuests);
     }
 
 
@@ -1057,7 +1059,6 @@ private:
     mixin CharacterLogin;
     mixin imported!"dmangos.world.character.records".SavedRecords;
     mixin InWorldHandlers;
-    mixin NpcHandlers;
     mixin ItemHandlers;
     package(dmangos.world) GmAccess gmAccess;
 

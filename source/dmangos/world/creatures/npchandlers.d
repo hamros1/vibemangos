@@ -67,8 +67,21 @@ struct GossipItem
 }
 
 /// See the module documentation.
-mixin template NpcHandlers()
+final class NpcServices
 {
+    import dmangos.world.spells.auras : AuraInterrupt;
+    import dmangos.world.character : Character;
+    import dmangos.world.session : Handles, WorldState;
+    import dmangos.bytes;
+
+    private Character me;
+
+    ///
+    this(Character me)
+    {
+        this.me = me;
+    }
+
     import dmangos.world.creatures.npchandlers : GossipItem;
     import dmangos.world.instances.bgqueue : BattlegroundType;
     import dmangos.world.character.player : DeathState;
@@ -89,7 +102,7 @@ mixin template NpcHandlers()
     import dmangos.world.objects.updatefields;
     import dmangos.world.data.worlddata : ItemTemplate;
 
-private:
+package(dmangos.world):
     /// The interaction distance, in yards, to which both units' combat reach is added.
     enum float interactionDistance = 5;
 
@@ -113,23 +126,23 @@ private:
     // -----------------------------------------------------------------------
 
     /// The creature `guid` on the player's map, if it has one of `npcFlags` (0: any) and is close enough.
-    package(dmangos.world) Npc interactableNpc(ulong guid, uint npcFlags)
+    package(dmangos.world) Npc interactable(ulong guid, uint npcFlags)
     {
-        if (transferring || !map.questSpawnVisible(player, guid))
+        if (me.transferring || !me.map.questSpawnVisible(me.player, guid))
             return null;
-        auto creature = context.npcFor(map.findObject(guid)); // a creature, or another node's
+        auto creature = me.context.npcFor(me.map.findObject(guid)); // a creature, or another node's
         if (creature is null)
             return null;
-        interruptAuras(AuraInterrupt.interacting); // talking to it (CMaNGOS's `DoInteraction`), even if it fails
+        me.interruptAuras(AuraInterrupt.interacting); // talking to it (CMaNGOS's `DoInteraction`), even if it fails
         if (npcFlags && !(creature.npcValues.get!UNIT_NPC_FLAGS & npcFlags))
             return null;
         // The dead talk only to spirit healers and guides.
         enum uint spiritServices = 0x20 | 0x40; // UNIT_NPC_FLAG_SPIRITHEALER, _SPIRITGUIDE
-        if (player.deathState != DeathState.alive && !(creature.npcValues.get!UNIT_NPC_FLAGS & spiritServices))
+        if (me.player.deathState != DeathState.alive && !(creature.npcValues.get!UNIT_NPC_FLAGS & spiritServices))
             return null;
         // Close enough: the interaction distance plus both combat reaches.
-        const a = player.position, b = creature.position;
-        const reach = interactionDistance + player.values.get!UNIT_FIELD_COMBATREACH
+        const a = me.player.position, b = creature.position;
+        const reach = interactionDistance + me.player.values.get!UNIT_FIELD_COMBATREACH
             + creature.npcValues.get!UNIT_FIELD_COMBATREACH;
         if (a.distanceSq(b) >= reach ^^ 2)
             return null;
@@ -141,8 +154,8 @@ private:
     {
         bool creatureInRange(uint entry, float range)
         {
-            foreach (object; map.objectsNear(source.position, range))
-                if (auto other = context.npcFor(object))
+            foreach (object; me.map.objectsNear(source.position, range))
+                if (auto other = me.context.npcFor(object))
                     if (other.npcTemplate.entry == entry && other.guid != source.guid)
                         return true;
             return false;
@@ -150,8 +163,8 @@ private:
 
         import dmangos.world.creatures.motion : WaypointMovement;
 
-        ConditionSubject subject = { player: player };
-        subject.worldCondition = &scripting.conditionWorldScript;
+        ConditionSubject subject = { player: me.player };
+        subject.worldCondition = &me.scripting.conditionWorldScript;
         if (source !is null)
         {
             subject.creatureInRange = &creatureInRange;
@@ -159,11 +172,11 @@ private:
                 if (auto path = cast(WaypointMovement) creature.generator)
                     subject.waypoint = path.lastWaypoint;
         }
-        if (auto where = map)
+        if (auto where = me.map)
         {
-            subject.worldState = &zonePvp.conditionWorldState;
-            subject.completedEncounter = (uint encounter) => scripting.conditionEncounterCompleted(where, encounter);
-            if (auto copy = scripting.instanceScript(where.instanceId))
+            subject.worldState = &me.zonePvp.conditionWorldState;
+            subject.completedEncounter = (uint encounter) => me.scripting.conditionEncounterCompleted(where, encounter);
+            if (auto copy = me.scripting.instanceScript(where.instanceId))
                 subject.instanceCondition = &copy.condition;
         }
         return subject;
@@ -173,13 +186,13 @@ private:
     package(dmangos.world) bool conditionMet(uint condition)
     {
         const subject = conditionSubject(null);
-        return env.worldData.npcs.conditions.satisfied(condition, subject, env.clientData);
+        return me.env.worldData.npcs.conditions.satisfied(condition, subject, me.env.clientData);
     }
 
     package(dmangos.world) bool conditionMet(uint conditionId, Npc source)
     {
         const subject = conditionSubject(source);
-        return env.worldData.npcs.conditions.satisfied(conditionId, subject, env.clientData);
+        return me.env.worldData.npcs.conditions.satisfied(conditionId, subject, me.env.clientData);
     }
 
     static bool isFemale(Npc creature)
@@ -194,29 +207,29 @@ private:
     @Handles(Opcode.CMSG_GOSSIP_HELLO, WorldState.inWorld)
     void handleGossipHello(const ClientNpcGuid request)
     {
-        auto creature = interactableNpc(request.guid, 0);
+        auto creature = interactable(request.guid, 0);
         if (creature is null)
             return;
         // A battleground's spirit guide (`npc_spirit_guide`): the dead queue at it, and see its time.
-        if ((creature.npcValues.get!UNIT_NPC_FLAGS & NpcFlag.spiritGuide) && battlefield.current() !is null)
-            return battlefield.queueAtSpiritGuide(request.guid);
+        if ((creature.npcValues.get!UNIT_NPC_FLAGS & NpcFlag.spiritGuide) && me.battlefield.current() !is null)
+            return me.battlefield.queueAtSpiritGuide(request.guid);
         scriptGossipShown = false;
         assaultGossipSource = 0;
         // Its script first (`GossipHello`): it may show its own menu.
-        if (auto scripted = cast(Creature) map.findObject(request.guid))
+        if (auto scripted = cast(Creature) me.map.findObject(request.guid))
         {
             import dmangos.scripting.api : EntityRef, GossipHello;
 
-            if (scripted.ai.raiseFrom(map, GossipHello(EntityRef(player.guid))))
+            if (scripted.ai.raiseFrom(me.map, GossipHello(EntityRef(me.player.guid))))
                 return;
         }
         prepareGossipMenu(creature, creature.npcTemplate.gossipMenuId);
-        if (auto copy = battlefield.current())
+        if (auto copy = me.battlefield.current())
         {
             import dmangos.world.instances.alterac : AlteracRules;
             if (auto rules = cast(AlteracRules) copy.rules)
-                if (auto npc = cast(Creature) map.findObject(request.guid))
-                    foreach (choice; rules.orderChoices(copy, this, npc))
+                if (auto npc = cast(Creature) me.map.findObject(request.guid))
+                    foreach (choice; rules.orderChoices(copy, me, npc))
                     {
                         assaultGossipSource = npc.guid;
                         gossipItems ~= GossipItem(0, choice.text, assaultGossipBase + choice.order);
@@ -224,35 +237,35 @@ private:
         }
         // The menu's quests; without gossip of its own a quest giver shows them alone.
         enum uint gossipFlag = 0x1;
-        questMenu = null;
+        me.questMenu = null;
         const flags = creature.npcValues.get!UNIT_NPC_FLAGS;
         if (flags & NpcFlag.questGiver)
-            prepareQuestMenu(giverOf(creature));
-        if (!(flags & gossipFlag) && questMenu.length && !assaultGossipSource)
-            return sendPreparedQuest(giverOf(creature));
+            me.prepareQuestMenu(me.giverOf(creature));
+        if (!(flags & gossipFlag) && me.questMenu.length && !assaultGossipSource)
+            return me.sendPreparedQuest(me.giverOf(creature));
         sendPreparedGossip(creature);
     }
 
     @Handles(Opcode.CMSG_GOSSIP_SELECT_OPTION, WorldState.inWorld)
     void handleGossipSelectOption(const ClientGossipSelectOption request)
     {
-        if (!map.questSpawnVisible(player, request.guid))
+        if (!me.map.questSpawnVisible(me.player, request.guid))
             return;
         // A game object's menu (one within reach).
         {
             import dmangos.world.objects.gameobject : GameObject;
 
-            if (auto go = cast(GameObject) map.findObject(request.guid))
+            if (auto go = cast(GameObject) me.map.findObject(request.guid))
             {
-                const p = go.position, me = player.position;
-                if (p.distanceSq(me) <= 10.0f * 10.0f)
-                    objects.onGossipSelect(go, request.option);
+                const p = go.position, here = me.player.position;
+                if (p.distanceSq(here) <= 10.0f * 10.0f)
+                    me.objects.onGossipSelect(go, request.option);
                 return;
             }
         }
-        if (auto creature = interactableNpc(request.guid, 0))
+        if (auto creature = interactable(request.guid, 0))
         {
-            if (auto scripted = cast(Creature) map.findObject(request.guid))
+            if (auto scripted = cast(Creature) me.map.findObject(request.guid))
             {
                 import dmangos.scripting.api : EntityRef, GossipSelect;
 
@@ -260,11 +273,11 @@ private:
                 if (scriptGossipShown)
                 {
                     if (request.option < scriptGossipActions.length)
-                        scripted.ai.raiseFrom(map, GossipSelect(EntityRef(player.guid), 0, request.option,
+                        scripted.ai.raiseFrom(me.map, GossipSelect(EntityRef(me.player.guid), 0, request.option,
                             scriptGossipActions[request.option]));
                     return;
                 }
-                if (scripted.ai.raiseFrom(map, GossipSelect(EntityRef(player.guid), gossipMenuId, request.option)))
+                if (scripted.ai.raiseFrom(me.map, GossipSelect(EntityRef(me.player.guid), gossipMenuId, request.option)))
                     return;
             }
             onGossipSelect(creature, request.option);
@@ -274,7 +287,7 @@ private:
     /// Prepares menu `menuId` of `creature`: the options whose conditions are met and whose services exist.
     void prepareGossipMenu(Npc creature, uint menuId)
     {
-        const npcs = env.worldData.npcs;
+        const npcs = me.env.worldData.npcs;
         gossipMenuId = menuId;
         gossipItems = null;
         const(GossipMenuOption)[] options = npcs.options.get(menuId, null);
@@ -311,7 +324,7 @@ private:
         case GossipOption.taxiVendor, GossipOption.auctioneer, GossipOption.spiritGuide:
             return true;
         case GossipOption.spiritHealer:
-            return player.deathState != DeathState.alive; // only the dead are brought back
+            return me.player.deathState != DeathState.alive; // only the dead are brought back
         case GossipOption.gossip, GossipOption.innkeeper, GossipOption.banker:
             return true;
         case GossipOption.vendor:
@@ -325,21 +338,21 @@ private:
         case GossipOption.battlefield:
             // Whether the battlemaster would talk to the player, without telling why not.
         {
-            const type = battlefield.battlemasterType(creature);
-            return type != BattlegroundType.none && battlefield.canTalkToBattlemaster(type, false);
+            const type = me.battlefield.battlemasterType(creature);
+            return type != BattlegroundType.none && me.battlefield.canTalkToBattlemaster(type, false);
         }
         case GossipOption.stablePet:
             // The stable master's option: for hunters.
-            return player.data.classId == 3;
+            return me.player.data.classId == 3;
         case GossipOption.unlearnPetSkills:
             // A hunters' pet trainer, for a hunter whose pet knows more than one spell.
             enum uint trainerTypePets = 3, hunter = 3;
             return creature.npcTemplate.trainerType == trainerTypePets && creature.npcTemplate.trainerClass == hunter
-                && petMayUntrain();
+                && me.petMayUntrain();
         case GossipOption.unlearnTalents:
             // A class trainer of the player's own class, from the level talents begin.
             return creature.npcTemplate.trainerType == TrainerType.classes
-                && creature.npcTemplate.trainerClass == player.data.classId && player.data.level >= 10;
+                && creature.npcTemplate.trainerClass == me.player.data.classId && me.player.data.level >= 10;
         default:
             return false; // quests, flight masters, auctions, stables, ... come later
         }
@@ -351,19 +364,19 @@ private:
         ServerGossipMessage message;
         message.guid = creature.guid;
         message.textId = gossipMenuId ? gossipTextId(gossipMenuId, creature)
-            : env.worldData.npcs.npcGossip.get(creature.spawnId, defaultGossipMessage);
+            : me.env.worldData.npcs.npcGossip.get(creature.spawnId, defaultGossipMessage);
         foreach (i, ref item; gossipItems)
             message.items ~= GossipMessageItem(cast(uint) i, cast(ubyte) item.icon, item.coded, item.message);
-        message.quests = questMenu.dup;
-        send(message);
+        message.quests = me.questMenu.dup;
+        me.send(message);
     }
 
     import dmangos.scripting.api : MenuOption;
 
     /// A menu a creature's script built from its options, under `npc_text` `textId`.
-    package void sendScriptGossip(ulong npc, uint textId, const(MenuOption)[] options, bool withQuests)
+    package(dmangos.world) void sendScriptGossip(ulong npc, uint textId, const(MenuOption)[] options, bool withQuests)
     {
-        auto creature = context.npcFor(map.findObject(npc));
+        auto creature = me.context.npcFor(me.map.findObject(npc));
         if (creature is null)
             return;
         gossipMenuId = 0;
@@ -378,18 +391,18 @@ private:
             scriptGossipActions ~= o.action;
         }
         scriptGossipShown = true;
-        questMenu = null;
+        me.questMenu = null;
         if (withQuests && (creature.npcValues.get!UNIT_NPC_FLAGS & NpcFlag.questGiver))
-            prepareQuestMenu(giverOf(creature));
+            me.prepareQuestMenu(me.giverOf(creature));
         ServerGossipMessage message;
         message.guid = creature.guid;
         message.textId = textId ? textId : creature.npcTemplate.gossipMenuId
             ? gossipTextId(creature.npcTemplate.gossipMenuId, creature)
-            : env.worldData.npcs.npcGossip.get(creature.spawnId, defaultGossipMessage);
+            : me.env.worldData.npcs.npcGossip.get(creature.spawnId, defaultGossipMessage);
         foreach (i, ref item; gossipItems)
             message.items ~= GossipMessageItem(cast(uint) i, cast(ubyte) item.icon, item.coded, item.message);
-        message.quests = questMenu.dup;
-        send(message);
+        message.quests = me.questMenu.dup;
+        me.send(message);
     }
 
     /**
@@ -402,7 +415,7 @@ private:
         import dmangos.world.creatures.dbscripts : DbScriptType, ScriptUnique;
 
         uint textId = defaultGossipMessage, lastCondition, scriptId;
-        foreach (ref text; env.worldData.npcs.menus.get(menuId, null))
+        foreach (ref text; me.env.worldData.npcs.menus.get(menuId, null))
             if ((!text.conditionId && !lastCondition)
                 || (text.conditionId > lastCondition && conditionMet(text.conditionId, creature)))
             {
@@ -411,7 +424,7 @@ private:
                 scriptId = text.scriptId;
             }
         if (scriptId)
-            scripting.startScript(DbScriptType.gossip, scriptId, map, player.guid,
+            me.scripting.startScript(DbScriptType.gossip, scriptId, me.map, me.player.guid,
                 creature !is null ? creature.guid : source, ScriptUnique.byTarget);
         return textId;
     }
@@ -427,10 +440,10 @@ private:
             import dmangos.world.instances.alterac : AlteracRules;
             import dmangos.world.instances.alteracassaults : ValleyOrder;
             if (creature.guid == assaultGossipSource)
-                if (auto copy = battlefield.current())
+                if (auto copy = me.battlefield.current())
                     if (auto rules = cast(AlteracRules) copy.rules)
-                        if (auto npc = cast(Creature) map.findObject(creature.guid))
-                            rules.order(copy, this, npc, cast(ValleyOrder)(item.optionId - assaultGossipBase));
+                        if (auto npc = cast(Creature) me.map.findObject(creature.guid))
+                            rules.order(copy, me, npc, cast(ValleyOrder)(item.optionId - assaultGossipBase));
             assaultGossipSource = 0;
             return closeGossip();
         }
@@ -439,7 +452,7 @@ private:
         {
             import dmangos.world.creatures.dbscripts : DbScriptType, ScriptUnique;
 
-            scripting.startScript(DbScriptType.gossip, item.actionScript, map, creature.guid, player.guid,
+            me.scripting.startScript(DbScriptType.gossip, item.actionScript, me.map, creature.guid, me.player.guid,
                 ScriptUnique.bySource);
         }
         switch (item.optionId)
@@ -455,7 +468,7 @@ private:
             else if (item.actionMenu < 0)
             {
                 closeGossip();
-                talkedToCreature(creature.npcTemplate.entry, creature.guid); // a "speak to" objective (`TalkedToCreature`)
+                me.talkedToCreature(creature.npcTemplate.entry, creature.guid); // a "speak to" objective (`TalkedToCreature`)
             }
             break;
         case GossipOption.vendor:
@@ -466,61 +479,61 @@ private:
             break;
         case GossipOption.unlearnTalents:
             closeGossip();
-            talents.offerTalentWipe(creature.guid);
+            me.talents.offerTalentWipe(creature.guid);
             break;
         case GossipOption.unlearnPetSkills:
             closeGossip();
-            offerPetUntrain();
+            me.offerPetUntrain();
             break;
         case GossipOption.petitioner:
             closeGossip();
-            guild.handlePetitionShowList(ClientGuid(creature.guid));
+            me.guild.handlePetitionShowList(ClientGuid(creature.guid));
             break;
         case GossipOption.stablePet:
             closeGossip();
-            sendStableList(creature.guid);
+            me.sendStableList(creature.guid);
             break;
         case GossipOption.battlefield:
         {
-            const type = battlefield.battlemasterType(creature);
-            if (type == BattlegroundType.none || !battlefield.canTalkToBattlemaster(type, true))
+            const type = me.battlefield.battlemasterType(creature);
+            if (type == BattlegroundType.none || !me.battlefield.canTalkToBattlemaster(type, true))
             {
                 closeGossip();
                 break;
             }
-            battlefield.sendList(creature.guid, type);
+            me.battlefield.sendList(creature.guid, type);
             break;
         }
         case GossipOption.tabardDesigner:
             closeGossip();
-            guild.handleTabardVendorActivate(ClientGuid(creature.guid));
+            me.guild.handleTabardVendorActivate(ClientGuid(creature.guid));
             break;
         case GossipOption.innkeeper:
             closeGossip();
-            send(ServerBinderConfirm(creature.guid)); // the client asks the player to be sure
+            me.send(ServerBinderConfirm(creature.guid)); // the client asks the player to be sure
             break;
         case GossipOption.taxiVendor:
             closeGossip();
-            taxi.handleTaxiQueryAvailableNodes(ClientGuid(creature.guid)); // a new node learned, or the map
+            me.taxi.handleTaxiQueryAvailableNodes(ClientGuid(creature.guid)); // a new node learned, or the map
             break;
         case GossipOption.auctioneer:
             closeGossip();
-            auctioneer.sendAuctionHello(creature.guid);
+            me.auctioneer.sendAuctionHello(creature.guid);
             break;
         case GossipOption.spiritHealer:
         {
             closeGossip();
-            if (player.deathState == DeathState.alive)
+            if (me.player.deathState == DeathState.alive)
                 break;
-            deliver(imported!"dmangos.protocol.npc".spiritHealerConfirm(creature.guid)); // the client asks
+            me.deliver(imported!"dmangos.protocol.npc".spiritHealerConfirm(creature.guid)); // the client asks
             break;
         }
         case GossipOption.spiritGuide:
             closeGossip();
-            battlefield.queueAtSpiritGuide(creature.guid);
+            me.battlefield.queueAtSpiritGuide(creature.guid);
             break;
         case GossipOption.banker:
-            send(ServerShowBank(creature.guid));
+            me.send(ServerShowBank(creature.guid));
             break;
         default:
             break;
@@ -530,20 +543,20 @@ private:
     /// Closes the gossip window (also `UnitRef`'s, for scripts).
     public void closeGossip()
     {
-        if (player !is null)
-            send(ServerGossipComplete());
+        if (me.player !is null)
+            me.send(ServerGossipComplete());
     }
 
     /// Marks point of interest `id` (`points_of_interest`) on the player's map.
     package(dmangos.world) void sendPointOfInterest(uint id)
     {
-        const poi = id in env.worldData.npcs.pointsOfInterest;
+        const poi = id in me.env.worldData.npcs.pointsOfInterest;
         if (poi is null)
         {
             warning!"points_of_interest %s does not exist"(id);
             return;
         }
-        send(ServerGossipPoi(poi.flags, poi.x, poi.y, poi.icon, poi.data, poi.name));
+        me.send(ServerGossipPoi(poi.flags, poi.x, poi.y, poi.icon, poi.data, poi.name));
     }
 
     /// The client asks for a text: the eight options of an `npc_text`, or the client's default.
@@ -552,7 +565,7 @@ private:
     {
         ServerNpcTextUpdate update;
         update.textId = request.textId;
-        const npcs = env.worldData.npcs;
+        const npcs = me.env.worldData.npcs;
         if (const text = request.textId in npcs.texts)
             foreach (i, ref option; text.options)
             {
@@ -576,7 +589,7 @@ private:
                 option.text0 = "Greetings $N";
                 option.text1 = "Greetings $N";
             }
-        send(update);
+        me.send(update);
     }
 
     // -----------------------------------------------------------------------
@@ -587,28 +600,28 @@ private:
     @Handles(Opcode.CMSG_BINDER_ACTIVATE, WorldState.inWorld)
     void handleBinderActivate(const ClientNpcGuid request)
     {
-        auto innkeeper = interactableNpc(request.guid, NpcFlag.innkeeper);
+        auto innkeeper = interactable(request.guid, NpcFlag.innkeeper);
         if (innkeeper is null)
             return;
-        const mapEntry = env.clientData.maps.lookup(player.data.map);
+        const mapEntry = me.env.clientData.maps.lookup(me.player.data.map);
         if (mapEntry is null || mapEntry.isDungeon || mapEntry.isBattleground)
             return;
         // What the Bind spell's effect does. Without map data, the zone stands for the area.
-        const at = player.position;
-        const bind = HomeBind(player.data.map, player.data.zone, at.x, at.y, at.z);
-        player.data.homeBind = bind;
-        env.worldDatabase.updateHomeBind(player.data.guid, bind);
-        send(ServerBindPointUpdate(bind.x, bind.y, bind.z, bind.map, bind.zone));
-        send(ServerPlayerBound(innkeeper.guid, bind.zone));
-        send(ServerTrainerBuySucceeded(innkeeper.guid, bindSpell));
+        const at = me.player.position;
+        const bind = HomeBind(me.player.data.map, me.player.data.zone, at.x, at.y, at.z);
+        me.player.data.homeBind = bind;
+        me.env.worldDatabase.updateHomeBind(me.player.data.guid, bind);
+        me.send(ServerBindPointUpdate(bind.x, bind.y, bind.z, bind.map, bind.zone));
+        me.send(ServerPlayerBound(innkeeper.guid, bind.zone));
+        me.send(ServerTrainerBuySucceeded(innkeeper.guid, bindSpell));
         closeGossip();
     }
 
     @Handles(Opcode.CMSG_BANKER_ACTIVATE, WorldState.inWorld)
     void handleBankerActivate(const ClientNpcGuid request)
     {
-        if (interactableNpc(request.guid, NpcFlag.banker) !is null)
-            send(ServerShowBank(request.guid));
+        if (interactable(request.guid, NpcFlag.banker) !is null)
+            me.send(ServerShowBank(request.guid));
     }
 
     // -----------------------------------------------------------------------
@@ -624,7 +637,7 @@ private:
     /// A trainer's spells: its own (`npc_trainer`), then its template's.
     package(dmangos.world) const(TrainerSpell)[] trainerSpells(Npc trainer)
     {
-        const npcs = env.worldData.npcs;
+        const npcs = me.env.worldData.npcs;
         return npcs.trainers.get(trainer.npcTemplate.entry, null)
             ~ npcs.trainerTemplates.get(trainer.npcTemplate.trainerTemplateId, null);
     }
@@ -633,7 +646,7 @@ private:
      * Whether this trainer teaches the player. With `tell`, the trainer says why not, with the
      * `npc_text` for that kind of trainer.
      */
-    package bool isTrainerOf(Npc trainer, bool tell)
+    package(dmangos.world) bool isTrainerOf(Npc trainer, bool tell)
     {
         if (!(trainer.npcValues.get!UNIT_NPC_FLAGS & NpcFlag.trainer) || trainerSpells(trainer).length == 0)
             return false;
@@ -642,7 +655,7 @@ private:
         switch (t.trainerType)
         {
         case TrainerType.classes:
-            if (player.data.classId != t.trainerClass)
+            if (me.player.data.classId != t.trainerClass)
             {
                 static immutable uint[12] texts = [0, 4985, 1635, 10090, 4797, 4436, 0, 5003, 328, 5836, 0, 4913];
                 refusal = t.trainerClass < texts.length ? texts[t.trainerClass] : 0;
@@ -651,11 +664,11 @@ private:
             }
             break;
         case TrainerType.pets:
-            if (player.data.classId != PlayerClass.hunter)
+            if (me.player.data.classId != PlayerClass.hunter)
                 refusal = 3620;
             break;
         case TrainerType.mounts:
-            if (t.trainerRace && player.data.race != t.trainerRace)
+            if (t.trainerRace && me.player.data.race != t.trainerRace)
             {
                 // The text is picked by `trainerClass` here, which holds the race for these trainers.
                 static immutable uint[9] texts = [0, 5861, 5863, 5865, 5862, 624, 5864, 4881, 5816];
@@ -665,7 +678,7 @@ private:
             }
             break;
         case TrainerType.tradeskills:
-            if (t.trainerSpell && !player.hasSpell(t.trainerSpell))
+            if (t.trainerSpell && !me.player.hasSpell(t.trainerSpell))
                 refusal = 11031;
             break;
         default:
@@ -677,7 +690,7 @@ private:
         {
             gossipMenuId = 0;
             gossipItems = null;
-            send(ServerGossipMessage(trainer.guid, refusal));
+            me.send(ServerGossipMessage(trainer.guid, refusal));
         }
         return false;
     }
@@ -685,8 +698,8 @@ private:
     /// Whether the player's race and class may learn the spell, and from what level.
     bool spellFitsClassAndRace(uint spell, out uint requiredLevel)
     {
-        const raceMask = 1u << (player.data.race - 1), classMask = 1u << (player.data.classId - 1);
-        const abilities = env.clientData.abilitiesForSpell(spell);
+        const raceMask = 1u << (me.player.data.race - 1), classMask = 1u << (me.player.data.classId - 1);
+        const abilities = me.env.clientData.abilitiesForSpell(spell);
         if (abilities.length == 0)
             return true;
         foreach (ability; abilities)
@@ -694,7 +707,7 @@ private:
             if ((ability.raceMask && !(ability.raceMask & raceMask))
                 || (ability.classMask && !(ability.classMask & classMask)))
                 continue;
-            foreach (entry; env.clientData.raceClassInfo(ability.skillId))
+            foreach (entry; me.env.clientData.raceClassInfo(ability.skillId))
                 if ((entry.raceMask & raceMask) && (entry.classMask & classMask))
                 {
                     enum uint skillFlagNotTrainable = 0x100;
@@ -715,11 +728,11 @@ private:
     bool isProfessionSpell(uint id, bool primaryOnly)
     {
         enum uint skillFishing = 356, skillCooking = 185, skillFirstAid = 129;
-        const spell = env.worldData.spells.spell(id);
+        const spell = me.env.worldData.spells.spell(id);
         if (spell is null || spell.effect[1] != SpellEffect.skill)
             return false;
         const skill = cast(uint) spell.miscValue[1];
-        const line = env.clientData.skillLines.lookup(skill);
+        const line = me.env.clientData.skillLines.lookup(skill);
         const primary = line !is null && line.categoryId == SkillCategory.profession;
         return primary || (!primaryOnly && (skill == skillFishing || skill == skillCooking || skill == skillFirstAid));
     }
@@ -727,7 +740,7 @@ private:
     /// Whether the spell is the first rank of a primary profession.
     bool isPrimaryProfessionFirstRank(uint id)
     {
-        return isProfessionSpell(id, true) && env.worldData.spells.rank(id) == 1;
+        return isProfessionSpell(id, true) && me.env.worldData.spells.rank(id) == 1;
     }
 
     /// How a trainer's spell shows for the player: known (gray), learnable (green), or not yet (red).
@@ -736,22 +749,22 @@ private:
         const learned = trainerSpell.learnedSpell;
         if (!learned)
             return TrainerSpellState.red;
-        if (player.hasSpell(learned))
+        if (me.player.hasSpell(learned))
             return TrainerSpellState.gray;
         uint ignored;
-        if (!spellFitsClassAndRace(learned, ignored) || player.data.level < requiredLevel)
+        if (!spellFitsClassAndRace(learned, ignored) || me.player.data.level < requiredLevel)
             return TrainerSpellState.red;
-        if (const chain = learned in env.worldData.spells.chains)
-            if ((chain.prev && !player.hasSpell(chain.prev)) || (chain.req && !player.hasSpell(chain.req)))
+        if (const chain = learned in me.env.worldData.spells.chains)
+            if ((chain.prev && !me.player.hasSpell(chain.prev)) || (chain.req && !me.player.hasSpell(chain.req)))
                 return TrainerSpellState.red;
-        if (trainerSpell.reqSkill && player.skillValue(trainerSpell.reqSkill)[0] < trainerSpell.reqSkillValue)
+        if (trainerSpell.reqSkill && me.player.skillValue(trainerSpell.reqSkill)[0] < trainerSpell.reqSkillValue)
             return TrainerSpellState.red;
         foreach (required; trainerSpell.reqAbility)
-            if (required && !player.hasSpell(required))
+            if (required && !me.player.hasSpell(required))
                 return TrainerSpellState.red;
         if (!isProfessionSpell(learned, true))
             return TrainerSpellState.green;
-        if (isPrimaryProfessionFirstRank(learned) && player.values.get!PLAYER_CHARACTER_POINTS2 == 0)
+        if (isPrimaryProfessionFirstRank(learned) && me.player.values.get!PLAYER_CHARACTER_POINTS2 == 0)
             return TrainerSpellState.greenDisabled;
         return TrainerSpellState.green;
     }
@@ -765,13 +778,13 @@ private:
     /// Sends the trainer's list: each spell with its cost, level, requirements and state.
     void sendTrainerList(ulong guid)
     {
-        auto trainer = interactableNpc(guid, NpcFlag.trainer);
+        auto trainer = interactable(guid, NpcFlag.trainer);
         if (trainer is null || !isTrainerOf(trainer, true))
             return;
         ServerTrainerList list;
         list.trainer = guid;
-        const discount = reputations.reputationPriceDiscount(trainer.npcValues.get!UNIT_FIELD_FACTIONTEMPLATE);
-        const spells = env.worldData.spells;
+        const discount = me.reputations.reputationPriceDiscount(trainer.npcValues.get!UNIT_FIELD_FACTIONTEMPLATE);
+        const spells = me.env.worldData.spells;
         foreach (ref trainerSpell; trainerSpells(trainer))
         {
             uint fitLevel;
@@ -801,16 +814,16 @@ private:
             if (isProfessionSpell(trainerSpell.learnedSpell, false))
                 list.trainerType = TrainerType.tradeskills; // a list teaching professions shows as one
         }
-        list.greeting = env.worldData.npcs.trainerGreetings.get(trainer.npcTemplate.entry,
+        list.greeting = me.env.worldData.npcs.trainerGreetings.get(trainer.npcTemplate.entry,
             "Hello! Ready for some training?");
-        send(list);
+        me.send(list);
     }
 
     /// The player buys a lesson: checked, paid for, and the spell learned.
     @Handles(Opcode.CMSG_TRAINER_BUY_SPELL, WorldState.inWorld)
     void handleTrainerBuySpell(const ClientTrainerBuySpell request)
     {
-        auto trainer = interactableNpc(request.trainer, NpcFlag.trainer);
+        auto trainer = interactable(request.trainer, NpcFlag.trainer);
         if (trainer is null || !isTrainerOf(trainer, true))
             return;
         const(TrainerSpell)* found;
@@ -825,14 +838,14 @@ private:
             return;
         if (trainerSpellState(*found, trainerRequiredLevel(*found, fitLevel)) != TrainerSpellState.green)
             return;
-        const money = player.values.get!PLAYER_FIELD_COINAGE;
-        const cost = cast(uint) floor(found.cost * reputations.reputationPriceDiscount(trainer.npcValues.get!UNIT_FIELD_FACTIONTEMPLATE));
+        const money = me.player.values.get!PLAYER_FIELD_COINAGE;
+        const cost = cast(uint) floor(found.cost * me.reputations.reputationPriceDiscount(trainer.npcValues.get!UNIT_FIELD_FACTIONTEMPLATE));
         if (money < cost)
             return;
-        player.values.set!PLAYER_FIELD_COINAGE(money - cost);
-        send(ServerPlaySpellVisual(trainer.guid, 0xB3));      // on the trainer
-        send(ServerPlaySpellImpact(player.guid, 0x016A));     // on the player
-        send(ServerTrainerBuySucceeded(trainer.guid, request.spell));
+        me.player.values.set!PLAYER_FIELD_COINAGE(money - cost);
+        me.send(ServerPlaySpellVisual(trainer.guid, 0xB3));      // on the trainer
+        me.send(ServerPlaySpellImpact(me.player.guid, 0x016A));     // on the player
+        me.send(ServerTrainerBuySucceeded(trainer.guid, request.spell));
         // The trainer casts its spell on the player, whose effect teaches the spell.
         learnSpellInWorld(found.learnedSpell);
     }
@@ -844,13 +857,13 @@ private:
     void learnSpellInWorld(uint spell)
     {
         NewSkill[] currentSkills;
-        foreach (skill; player.skillList)
+        foreach (skill; me.player.skillList)
             currentSkills ~= NewSkill(skill[0], skill[1], skill[2]);
         KnownAbilities loaded;
-        auto builder = new CharacterBuilder(env.worldData, env.clientData, context.creationSettings,
-            &ids.nextItemGuid);
-        if (!builder.loadAbilities(player.data.race, player.data.classId, player.data.level, security,
-            currentSkills, player.data.spells, loaded))
+        auto builder = new CharacterBuilder(me.env.worldData, me.env.clientData, me.context.creationSettings,
+            &me.ids.nextItemGuid);
+        if (!builder.loadAbilities(me.player.data.race, me.player.data.classId, me.player.data.level, me.security,
+            currentSkills, me.player.data.spells, loaded))
             return;
         const result = builder.learnInWorld(spell);
 
@@ -858,36 +871,36 @@ private:
             final switch (event.kind)
             {
             case LearnEvent.Kind.learned:
-                send(ServerLearnedSpell(event.spell));
+                me.send(ServerLearnedSpell(event.spell));
                 break;
             case LearnEvent.Kind.superseded:
-                send(ServerSupercededSpell(cast(ushort) event.spell, cast(ushort) event.newSpell));
+                me.send(ServerSupercededSpell(cast(ushort) event.spell, cast(ushort) event.newSpell));
                 break;
             }
-        const guid = player.data.guid;
+        const guid = me.player.data.guid;
         foreach (row; result.savedSpells)
         {
-            env.worldDatabase.saveSpell(guid, row.spell, row.active, row.disabled);
-            player.recordSpellRow(row);
+            me.env.worldDatabase.saveSpell(guid, row.spell, row.active, row.disabled);
+            me.player.recordSpellRow(row);
         }
         foreach (id; result.removedSpells)
         {
-            env.worldDatabase.deleteSpell(guid, id);
-            player.forgetSpellRow(id);
+            me.env.worldDatabase.deleteSpell(guid, id);
+            me.player.forgetSpellRow(id);
         }
         foreach (row; result.savedSkills)
         {
-            env.worldDatabase.saveSkill(guid, row.skill, row.value, row.max);
-            player.recordSkillRow(row);
+            me.env.worldDatabase.saveSkill(guid, row.skill, row.value, row.max);
+            me.player.recordSkillRow(row);
         }
-        if (player.applyAbilities(result.abilities, env.worldData, env.clientData))
+        if (me.player.applyAbilities(result.abilities, me.env.worldData, me.env.clientData))
         {
-            send(ServerSetProficiency(2, player.proficiency[0])); // ITEM_CLASS_WEAPON
-            send(ServerSetProficiency(4, player.proficiency[1])); // ITEM_CLASS_ARMOR
+            me.send(ServerSetProficiency(2, me.player.proficiency[0])); // ITEM_CLASS_WEAPON
+            me.send(ServerSetProficiency(4, me.player.proficiency[1])); // ITEM_CLASS_ARMOR
         }
-        if (allowsStaff("staff.support"))
-            player.learnGmLanguages();
-        flushPlayerChanges();
+        if (me.allowsStaff("staff.support"))
+            me.player.learnGmLanguages();
+        me.flushPlayerChanges();
     }
 
     // -----------------------------------------------------------------------
@@ -897,7 +910,7 @@ private:
     /// A vendor's items: its own (`npc_vendor`), then its template's, as the slots number them.
     const(VendorItem)[] vendorItems(Npc vendor)
     {
-        const npcs = env.worldData.npcs;
+        const npcs = me.env.worldData.npcs;
         return npcs.vendors.get(vendor.npcTemplate.entry, null)
             ~ npcs.vendorTemplates.get(vendor.npcTemplate.vendorTemplateId, null);
     }
@@ -913,7 +926,7 @@ private:
     {
         enum uint bindWhenPickedUp = 1;
         enum uint rankNeutral = 3; // no reputation yet: every faction is neutral
-        const classMask = 1u << (player.data.classId - 1), raceMask = 1u << (player.data.race - 1);
+        const classMask = 1u << (me.player.data.classId - 1), raceMask = 1u << (me.player.data.race - 1);
         if (!(proto.allowableClass & classMask) && proto.bonding == bindWhenPickedUp)
             return false;
         if (!(proto.allowableRace & raceMask))
@@ -932,11 +945,11 @@ private:
 
         enum maxVendorItems = 128; // the most items a vendor list holds
         const request = ++vendorListRequest;
-        auto vendor = interactableNpc(guid, NpcFlag.vendor);
+        auto vendor = interactable(guid, NpcFlag.vendor);
         if (vendor is null)
             return;
         const standIn = cast(NpcStandIn) vendor;
-        const owner = standIn is null || cluster.reserveStock is null ? ushort(0) : standIn.owner;
+        const owner = standIn is null || me.cluster.reserveStock is null ? ushort(0) : standIn.owner;
         struct StockRead
         {
             size_t row;
@@ -945,10 +958,10 @@ private:
         StockRead[] reads;
         ServerListInventory list;
         list.vendor = guid;
-        const discount = reputations.reputationPriceDiscount(vendor.npcValues.get!UNIT_FIELD_FACTIONTEMPLATE);
+        const discount = me.reputations.reputationPriceDiscount(vendor.npcValues.get!UNIT_FIELD_FACTIONTEMPLATE);
         foreach (i, ref vendorItem; vendorItems(vendor))
         {
-            const proto = vendorItem.item in env.worldData.items;
+            const proto = vendorItem.item in me.env.worldData.items;
             if (proto is null || !canSeeVendorItem(vendor, vendorItem, *proto))
                 continue;
             uint available = uint.max;
@@ -961,7 +974,7 @@ private:
                 }
                 else
                     available = vendor.vendorItemCount(vendorItem.item, vendorItem.maxCount, vendorItem.incrTime,
-                        proto.buyCount, env.unixTime);
+                        proto.buyCount, me.env.unixTime);
             }
             list.items ~= VendorListItem(cast(uint) i + 1, vendorItem.item, proto.displayId, available,
                 cast(uint) floor(proto.details.buyPrice * discount), proto.maxDurability, proto.buyCount);
@@ -971,25 +984,25 @@ private:
         if (list.items.length == 0)
             list.error = [0]; // "Vendor has no inventory"
         if (!reads.length)
-            return send(list);
+            return me.send(list);
 
         auto remaining = reads.length;
         void readStock(StockRead read)
         {
             const item = list.items[read.row];
-            cluster.reserveStock(owner, map.id, guid, item.item, read.maxCount, read.incrTime, item.buyCount,
+            me.cluster.reserveStock(owner, me.map.id, guid, item.item, read.maxCount, read.incrTime, item.buyCount,
                 0, (bool found, uint count) {
                     if (found)
                         list.items[read.row].available = count;
-                    if (--remaining || player is null || transferring || request != vendorListRequest)
+                    if (--remaining || me.player is null || me.transferring || request != vendorListRequest)
                         return;
-                    auto current = interactableNpc(guid, NpcFlag.vendor);
+                    auto current = interactable(guid, NpcFlag.vendor);
                     if (current is null)
                         return;
                     const replica = cast(NpcStandIn) current;
                     if (retry && (replica is null || replica.owner != owner))
                         return sendListInventory(guid, false);
-                    send(list);
+                    me.send(list);
                 });
         }
         foreach (read; reads)

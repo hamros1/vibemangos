@@ -194,8 +194,8 @@ package(dmangos.world):
             me.deliver(imported!"dmangos.protocol.spell".talentWipeConfirm(0, 0));
         }
 
-        auto trainer = me.interactableNpc(request.guid, NpcFlag.trainer);
-        if (trainer is null || !me.isTrainerOf(trainer, false))
+        auto trainer = me.npcs.interactable(request.guid, NpcFlag.trainer);
+        if (trainer is null || !me.npcs.isTrainerOf(trainer, false))
             return refuse();
         if (talentRanksKnown() == 0)
         {
@@ -221,7 +221,7 @@ package(dmangos.world):
     }
 
     /// The trainer's "unlearn talents" option: the price, for the client to ask the player.
-    package void offerTalentWipe(ulong trainer)
+    package(dmangos.world) void offerTalentWipe(ulong trainer)
     {
         me.deliver(imported!"dmangos.protocol.spell".talentWipeConfirm(trainer, talentResetCost()));
     }

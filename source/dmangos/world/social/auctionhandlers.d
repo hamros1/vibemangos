@@ -60,7 +60,7 @@ final class Auctioneer
     /// The house of an auctioneer near; null if none.
     const(AuctionHouseEntry)* auctionHouseOf(ulong auctioneer)
     {
-        auto npc = me.interactableNpc(auctioneer, NpcFlag.auctioneer);
+        auto npc = me.npcs.interactable(auctioneer, NpcFlag.auctioneer);
         if (npc is null)
             return null;
         const factionTemplate = npc.npcValues.get!UNIT_FIELD_FACTIONTEMPLATE;

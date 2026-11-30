@@ -345,14 +345,14 @@ package(dmangos.world):
             {
                 bool meets(uint condition)
                 {
-                    return me.conditionMet(condition);
+                    return me.npcs.conditionMet(condition);
                 }
 
                 bool allowed(ulong, const LootItem it)
                 {
                     if (it.quest)
                         return me.hasQuestForItem(it.itemId);
-                    return it.condition == 0 || me.conditionMet(it.condition);
+                    return it.condition == 0 || me.npcs.conditionMet(it.condition);
                 }
 
                 loot.fill(template_, me.env.worldData.loot, me.env.worldData.items, me.map.random, &meets, &allowed);
@@ -464,7 +464,7 @@ package(dmangos.world):
             recheckQuestLoot(loot);
         const type = item.slotTypeFor(me.player.guid, loot);
         if (item.blocked || type == LootSlotType.none
-            || (type == LootSlotType.master && item.condition && !me.conditionMet(item.condition)))
+            || (type == LootSlotType.master && item.condition && !me.npcs.conditionMet(item.condition)))
             return loot.release(me);
         loot.sendItem(me, item);
     }
@@ -487,7 +487,7 @@ package(dmangos.world):
     void recheckRemoteMasterLoot(Loot loot)
     {
         if (loot.masterStartsRemote && me.player.guid == loot.masterLooter)
-            loot.checkMasterConditions(&me.conditionMet);
+            loot.checkMasterConditions(&me.npcs.conditionMet);
     }
 
     /// The client closes the loot window.
@@ -515,12 +515,12 @@ package(dmangos.world):
         if (item is null)
             return me.sendEquipError(InventoryResult.itemNotFound);
         if (item.remoteAward || item.slotTypeFor(me.player.guid, loot) != LootSlotType.master
-            || (item.condition && !me.conditionMet(item.condition)))
+            || (item.condition && !me.npcs.conditionMet(item.condition)))
             return sendLootError(request.loot, LootError.masterOther);
         if (auto target = cast(Character) loot.find(request.target))
         {
             if ((request.target in item.allowed || request.target in loot.remoteMembers)
-                && (!item.condition || target.conditionMet(item.condition)))
+                && (!item.condition || target.npcs.conditionMet(item.condition)))
             {
                 item.blocked = false;
                 return loot.notifyMasterAwardError(loot.sendItem(target, item, false));
@@ -645,7 +645,7 @@ package(dmangos.world):
     {
         if (offer.voted || offer.expires < me.env.unixTime)
             return;
-        if (offer.message.condition && !me.conditionMet(offer.message.condition))
+        if (offer.message.condition && !me.npcs.conditionMet(offer.message.condition))
             vote = RollVote.notValid;
         else if (offer.message.needBeforeGreed && vote != RollVote.pass && !canUseItem(offer.message.item))
             vote = RollVote.pass;
@@ -679,7 +679,7 @@ package(dmangos.world):
                 return;
         }
         remoteLootOffers[key] = RemoteLootOffer(message, node, me.env.unixTime + lootRollSeconds + 30);
-        if ((message.condition && !me.conditionMet(message.condition))
+        if ((message.condition && !me.npcs.conditionMet(message.condition))
             || (message.needBeforeGreed && !canUseItem(message.item)))
             voteOnRemoteLoot(remoteLootOffers[key], RollVote.pass);
         else
@@ -1129,7 +1129,7 @@ package void prepareBodyLootFor(MapWorld world, Map map, Creature victim, ulong 
             if (item.condition == 0)
                 return true;
             auto owner = world.onlinePlayer(guid);
-            return owner !is null && owner.conditionMet(item.condition);
+            return owner !is null && owner.npcs.conditionMet(item.condition);
         }
 
         loot.fill(template_, world.worldData.loot, world.worldData.items, map.random, &meets, &allowed);

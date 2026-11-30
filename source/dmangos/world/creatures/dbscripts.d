@@ -2290,7 +2290,7 @@ mixin template DbScriptRunner()
 
     private bool scriptConditionMet(Map map, uint id, Character player)
     {
-        return player is null ? mapConditionMet(map, id) : player.conditionMet(id);
+        return player is null ? mapConditionMet(map, id) : player.npcs.conditionMet(id);
     }
 
     /// Carries out a step's command; true if the script should stop.

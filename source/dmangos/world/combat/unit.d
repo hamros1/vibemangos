@@ -508,7 +508,7 @@ struct UnitRef
     void closeGossip()
     {
         if (kind == UnitKind.player)
-            session.closeGossip();
+            session.npcs.closeGossip();
     }
 }
 

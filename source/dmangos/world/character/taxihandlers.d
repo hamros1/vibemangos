@@ -95,7 +95,7 @@ final class Taxi
     @Handles(Opcode.CMSG_TAXIQUERYAVAILABLENODES, WorldState.inWorld)
     void handleTaxiQueryAvailableNodes(const ClientGuid request)
     {
-        auto npc = me.interactableNpc(request.guid, NpcFlag.flightMaster);
+        auto npc = me.npcs.interactable(request.guid, NpcFlag.flightMaster);
         if (npc is null)
             return;
         const node = taxiNodeOf(npc);
@@ -125,7 +125,7 @@ final class Taxi
     {
         const guid = request.flightMaster;
         const uint[2] nodes = request.nodes;
-        auto npc = me.interactableNpc(guid, NpcFlag.flightMaster);
+        auto npc = me.npcs.interactable(guid, NpcFlag.flightMaster);
         if (npc is null)
             return;
         if (!knowsNode(me.player.data.taxiMask, nodes[0]) || !knowsNode(me.player.data.taxiMask, nodes[1]))
@@ -139,7 +139,7 @@ final class Taxi
     {
         const guid = request.flightMaster;
         const count = request.nodes.length;
-        auto npc = me.interactableNpc(guid, NpcFlag.flightMaster);
+        auto npc = me.npcs.interactable(guid, NpcFlag.flightMaster);
         if (npc is null || count > 64)
             return;
         uint[] nodes;
