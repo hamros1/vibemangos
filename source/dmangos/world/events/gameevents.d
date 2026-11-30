@@ -39,6 +39,7 @@ import dmangos.world.data.worlddata : EventCreature, EventMail, PoolMember, Ship
 import dmangos.world.core.context : WorldContext;
 
 import std.datetime : Date, DateTime, SysTime, UTC, LocalTime, dur;
+import std.typecons : Nullable;
 
 /// `game_event.schedule_type`
 enum ScheduleType : uint
@@ -378,6 +379,89 @@ unittest
     assert(faireMonday(ScheduleType.faire1, Date(2026, 11, 18)) == Date(2027, 1, 4));
 }
 
+/// A Darkmoon Faire row of the world database: where, and which of its stages (`faireRow`).
+struct FaireRow
+{
+    bool mulgore;  /// Mulgore; else Elwynn Forest
+    ubyte stage;   /// 0: open; 1, 2: its building stages
+}
+
+/// The Faire row `description` names (`game_event.description`: "Darkmoon Faire (Mulgore) - ... - Building Stage 1");
+/// null if it is not one.
+Nullable!FaireRow faireRow(string description) pure @safe
+{
+    import std.algorithm.searching : canFind, startsWith;
+
+    Nullable!FaireRow row;
+    if (!description.startsWith("Darkmoon Faire ("))
+        return row;
+    const mulgore = description.canFind("(Mulgore)");
+    if (!mulgore && !description.canFind("(Elwynn Forest)"))
+        return row;
+    const stage = description.canFind("Building Stage 1") ? 1 : description.canFind("Building Stage 2") ? 2
+        : description.canFind("Open") ? 0 : -1;
+    if (stage >= 0)
+        row = FaireRow(mulgore, cast(ubyte) stage);
+    return row;
+}
+
+/**
+ * The Faire's window for `row` around `today`: its first day and how many days it lasts. In 1.12 the Faire went
+ * between Mulgore (the odd months) and Elwynn Forest (the even ones) each month, opening the first Monday for seven
+ * days, through Sunday, set up from the Friday before (Blizzard 2005: "It changes locations between Mulgore and Elwynn
+ * Forrest each month"; 2006 calendars: Mulgore March 6 and November 6, Elwynn December 4;
+ * docs/research/rules-followup.md, 5). The world database's rows repeat every 60 days instead, in Classic's phase.
+ */
+Date faireStart(FaireRow row, Date today, out int days) pure @safe
+{
+    import core.time : days_ = days;
+    import std.datetime : DayOfWeek;
+
+    static Date firstMonday(Date month)
+    {
+        auto d = Date(month.year, month.month, 1);
+        while (d.dayOfWeek != DayOfWeek.mon)
+            d += 1.days_;
+        return d;
+    }
+
+    auto month = Date(today.year, today.month, 1);
+    if ((month.month % 2 == 1) != row.mulgore)
+        month.add!"months"(1);
+    auto monday = firstMonday(month);
+    if (today >= monday + 7.days_) // this one is over: the place's next, two months on
+    {
+        month.add!"months"(2);
+        monday = firstMonday(month);
+    }
+    final switch (row.stage)
+    {
+    case 0:
+        days = 7;
+        return monday;
+    case 1:
+        days = 3;
+        return monday - 3.days_; // the Friday
+    case 2:
+        days = 2;
+        return monday - 2.days_; // the Saturday
+    }
+}
+
+unittest
+{
+    int days;
+    assert(faireStart(FaireRow(true, 0), Date(2006, 11, 1), days) == Date(2006, 11, 6) && days == 7, "Mulgore, Nov 6");
+    assert(faireStart(FaireRow(false, 0), Date(2006, 11, 20), days) == Date(2006, 12, 4), "Elwynn, Dec 4");
+    assert(faireStart(FaireRow(true, 0), Date(2006, 3, 1), days) == Date(2006, 3, 6), "Mulgore, Mar 6");
+    assert(faireStart(FaireRow(true, 1), Date(2006, 3, 1), days) == Date(2006, 3, 3) && days == 3, "set up from Friday");
+    assert(faireStart(FaireRow(true, 0), Date(2006, 3, 20), days) == Date(2006, 5, 1), "after March's: May's");
+    assert(faireStart(FaireRow(false, 0), Date(2006, 3, 20), days) == Date(2006, 4, 3), "Elwynn in April");
+    assert(faireRow("Darkmoon Faire (Mulgore) - June 2020 - Building Stage 2").get == FaireRow(true, 2));
+    assert(faireRow("Darkmoon Faire (Elwynn Forest) - July 2020 - Darkmoon Faire Open").get == FaireRow(false, 0));
+    assert(faireRow("Hallow's End").isNull);
+}
+
 /**
  * The window of event `e` for the year `today` is in: a yearly event's dates moved to this year, Easter
  * week's this year's; others as they are.
@@ -398,16 +482,21 @@ void scheduleFor(ref GameEvent e, long today)
     }
     case ScheduleType.easter:
     {
+        // Noblegarden: Easter Sunday alone ("A one-day holiday"; 2006: April 16 only, as Blizzard's calendar was
+        // corrected): docs/research/rules-followup.md, 5.
         const sunday = easterSunday(now.year);
         e.start = SysTime(DateTime(sunday), LocalTime()).toUnixTime;
-        e.end = (SysTime(DateTime(sunday), LocalTime()) + dur!"days"(7)).toUnixTime;
+        e.end = (SysTime(DateTime(sunday), LocalTime()) + dur!"days"(1)).toUnixTime;
         break;
     }
     case ScheduleType.lunarNewYear:
     {
+        // The Lunar Festival: from two days before the Lunar New Year, 19 days (2006: January 27 to February 14, the
+        // New Year on the 29th; Blizzard's dates): docs/research/rules-followup.md, 5.
         const day = lunarNewYear(now.year);
-        e.start = SysTime(DateTime(day), LocalTime()).toUnixTime;
-        e.end = (SysTime(DateTime(day), LocalTime()) + dur!"days"(21)).toUnixTime;
+        const from = SysTime(DateTime(day), LocalTime()) - dur!"days"(2);
+        e.start = from.toUnixTime;
+        e.end = (from + dur!"days"(19)).toUnixTime;
         break;
     }
     case ScheduleType.faire1, ScheduleType.faire2, ScheduleType.faireBuilding1First,
@@ -426,6 +515,15 @@ void scheduleFor(ref GameEvent e, long today)
         e.start = e.end = 0; // never by schedule
         break;
     case ScheduleType.date:
+        // The Darkmoon Faire's rows: 1.12's monthly round, not the rows' own dates (`faireStart`).
+        if (const row = faireRow(e.description))
+        {
+            int days;
+            const first = faireStart(row.get, cast(Date) now, days);
+            e.start = SysTime(DateTime(first), LocalTime()).toUnixTime;
+            e.end = (SysTime(DateTime(first), LocalTime()) + dur!"days"(days)).toUnixTime;
+            e.length = e.occurence = days * 24 * 60;
+        }
         break;
     }
 }
