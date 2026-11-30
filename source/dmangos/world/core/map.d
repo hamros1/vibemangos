@@ -197,11 +197,25 @@ PlayerView viewOf(const Player p)
 {
     import dmangos.world.character.player : PlayerFlags;
 
+    return PlayerView(p.guid, p.deathState == DeathState.alive, p.deathState == DeathState.ghost,
+        p.hasFlag(PlayerFlags.gm), p.gmInvisible, hiddenByAura(p));
+}
+
+/// Under Stealth or Prowl (`MOD_STEALTH`), or invisible (`MOD_INVISIBILITY`): seen only by those who detect it.
+bool hiddenByAura(const Player p)
+{
     import dmangos.world.spells.spellids : AuraType;
 
-    return PlayerView(p.guid, p.deathState == DeathState.alive, p.deathState == DeathState.ghost,
-        p.hasFlag(PlayerFlags.gm), p.gmInvisible, p.auras.hasType(AuraType.modStealth)
-        || p.auras.hasType(AuraType.modInvisibility));
+    return p.auras.hasType(AuraType.modStealth) || p.auras.hasType(AuraType.modInvisibility);
+}
+
+/**
+ * Seen one way: a ghost, an invisible game master, a player hidden by an aura (`hiddenByAura`); a far-seeing one
+ * too (`farSeeing`: it sees from one place and is seen at another). Who sees such a player is not who it sees.
+ */
+bool seenOneWay(const Player p, bool farSeeing)
+{
+    return p.deathState == DeathState.ghost || p.gmInvisible || hiddenByAura(p) || farSeeing;
 }
 
 /// A player replica's `PlayerView`, from its fields.
@@ -356,7 +370,7 @@ private struct Entity
     ulong[] interest;           // cells a local player or fighting creature needs to observe
 
     // A player's own.
-    bool ghost;                 // released, as of its last `updateVisibility` (which each death and life runs)
+    bool oneWay;                // `seenOneWay`, as of its last `updateVisibility` (which each death and life runs)
     bool farSeeing;             // it sees from `eye`, not where it stands (Far Sight, Eagle Eye, Mind Vision)
     Position eye;               // where it sees from, while `farSeeing`
     SlotBits known;             // the slots its client has: players and objects
@@ -572,7 +586,7 @@ final class Map : MotionWorld
         bool stealthed, invisible;
     }
     private ConcealedTrap[ulong] concealedTraps;
-    private uint ghosts; // players here released (`Entity.ghost`): with none, who sees whom is symmetric
+    private uint oneWays; // players here seen one way (`seenOneWay`): with none, who sees whom is symmetric
     private bool updatingVisibility;
 
     private uint[] borrowList()
@@ -1212,7 +1226,7 @@ final class Map : MotionWorld
     /// Whether the player in `viewer` sees the one in `seen`, both on this map.
     private bool playerSeesSlot(uint viewer, uint seen)
     {
-        if (!at(viewer).ghost && !at(seen).ghost)
+        if (!at(viewer).oneWay && !at(seen).oneWay)
             return true; // the common case, from the map's own memory (`playerSees` would say so too)
         const a = at(viewer).player.character, b = at(seen).player.character;
         return playerSees(viewOf(a), viewOf(b), () => factsOf(a.guid, b.guid, b.position));
@@ -1242,7 +1256,7 @@ final class Map : MotionWorld
         // A stealthed player is seen or lost as enemies come near it, turn and step away: who sees it is worked
         // out again once a second (stealth's detection range is a few yards, not the 10 a relocation waits for).
         // So is what a far-seeing player sees (its eye may move, and what comes near the eye is not told it).
-        if ((ghosts || concealedTraps.length) && (stealthCheck -= diff) <= 0)
+        if ((oneWays || concealedTraps.length) && (stealthCheck -= diff) <= 0)
         {
             import dmangos.world.spells.spellids : AuraType;
             import dmangos.world.objects.updatefields : PLAYER_FARSIGHT;
@@ -1252,7 +1266,7 @@ final class Map : MotionWorld
                 if (auto trap = findObject(guid))
                     updateObjectVisibility(trap);
             foreach (who; playersNow())
-                if (who.character.auras.hasType(AuraType.modStealth) || at(slotFor(who.character.guid)).farSeeing
+                if (hiddenByAura(who.character) || at(slotFor(who.character.guid)).farSeeing
                         || who.character.values.get!PLAYER_FARSIGHT)
                     updateVisibility(who);
         }
@@ -2903,8 +2917,8 @@ final class Map : MotionWorld
                 unsee(v, slot);
                 deliverPacket(at(v).player, ServerDestroyObject(guid));
             }
-        if (at(slot).ghost)
-            --ghosts;
+        if (at(slot).oneWay)
+            --oneWays;
         lingerUntil.remove(guid);
         dropEntity(slot);
     }
@@ -3415,23 +3429,17 @@ private:
         }
         else
             at(slot).eyeGuid = 0;
-        // One way: a ghost, an invisible game master, a stealthed player (the slot's `ghost` stands for all three).
-        import dmangos.world.spells.spellids : AuraType;
-
-        // A far-seeing player too: it sees from one place and is seen at another.
-        const ghost = who.character.deathState == DeathState.ghost || who.character.gmInvisible
-            || who.character.auras.hasType(AuraType.modStealth) || who.character.auras.hasType(AuraType.modInvisibility)
-            || far;
-        const turned = ghost != at(slot).ghost;
+        const oneWay = seenOneWay(who.character, far);
+        const turned = oneWay != at(slot).oneWay;
         if (turned)
         {
-            at(slot).ghost = ghost;
-            ghost ? ++ghosts : --ghosts;
+            at(slot).oneWay = oneWay;
+            oneWay ? ++oneWays : --oneWays;
         }
         // No ghost on the map: everyone in sight sees each other, so what `who` knows is what knows `who`: no rule
         // to ask, no other player's set to read (a cache miss each, in a crowd), no pass over those who see it.
         // Not when `who` has just died or lived (its sets are still one way from before).
-        const symmetric = ghosts == 0 && !turned;
+        const symmetric = oneWays == 0 && !turned;
         updateInterest(slot, who.character.position); // for peers, and for unloading idle cells
 
         // Who is in sight: a set kept by the map (its memory reused), emptied again on the way out. Not
@@ -3777,6 +3785,38 @@ unittest
     map.remove(bob);
     assert(carol.take() == [Opcode.SMSG_DESTROY_OBJECT] && alice.take() == [] && map.population == 2);
     assert(map.find(2) is null && map.find(1) is alice);
+}
+
+/// An invisible player is worked out again once a second, as a stealthed one is: an enemy who comes to see through
+/// it (See Invisibility) without moving sees it within the second (design audit A2).
+unittest
+{
+    import core.time : msecs;
+    import dmangos.world.spells.auras : makeAura;
+    import dmangos.world.spells.spellids : AuraType, SpellEffect;
+    import dmangos.world.spells : SpellInfo;
+
+    auto map = new Map(0, MapSettings.init, () => 1000u);
+    auto alice = new Watcher(1, Position(0, 0, 0));
+    auto bob = new Watcher(2, Position(5, 0, 0));
+    map.add(alice);
+    map.add(bob);
+    bool detected;
+    map.visibilityFacts = (ulong viewer, ulong seen, Position seenAt) => VisibilityFacts(false, false,
+        float.infinity, detected);
+
+    auto invisibility = SpellInfo(11392);
+    invisibility.effect[0] = SpellEffect.applyAura;
+    invisibility.casting.applyAuraName[0] = AuraType.modInvisibility;
+    bool isNew;
+    alice.player.auras.apply(makeAura(&invisibility, alice.player.guid, 60, -1, true, [100, 0, 0]),
+        alice.player.values, isNew);
+    map.refreshVisibility(alice);
+    assert(!map.seeEachOther(2, 1) && map.seeEachOther(1, 2), "bob does not see her; she sees him");
+
+    detected = true; // bob sees through it now, neither moving
+    map.update(1100.msecs);
+    assert(map.seeEachOther(2, 1), "worked out again within the second");
 }
 
 /// Far Sight: a player sees from its eye (here a player far off), and is still seen where it stands.
