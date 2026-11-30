@@ -235,21 +235,13 @@ final class Reputations
     }
 
     /**
-     * The repair discount: the reputation's, and at a PvP-flagged vendor 5% from rank byte 6 (Corporal,
-     * Grunt) and 5% more from 8 (Master Sergeant, Senior Sergeant).
+     * The repair discount: as a purchase's (`buyPriceDiscount`). Blizzard's rank table gives rank 3 a "10% discount
+     * on goods and repairs from faction NPCs" (docs/research/rules-verification.md, 666 and 670); it gave 5% from
+     * rank byte 6 and 5% more from 8, at a PvP-flagged repairer only.
      */
-    package float repairDiscount(uint factionTemplate, bool vendorFlagged)
+    package float repairDiscount(uint factionTemplate)
     {
-        float discount = reputationPriceDiscount(factionTemplate);
-        if (vendorFlagged)
-        {
-            const rank = me.player.values.getByte!PLAYER_BYTES_3(3);
-            if (rank >= 6)
-                discount -= 0.05f;
-            if (rank >= 8)
-                discount -= 0.05f;
-        }
-        return discount;
+        return buyPriceDiscount(factionTemplate);
     }
 
     /// Whether the player is within the standings the quest asks for.
