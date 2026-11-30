@@ -32,9 +32,9 @@ final class MySqlLoginDatabase : LoginDatabase
     /// Account columns plus the ban counts, as the logon challenge needs them.
     private enum selectAccounts = "SELECT a.id, a.username, a.v, a.s, a.sessionkey, a.locked, "
         ~ "a.lockedIp, a.failed_logins, "
-        ~ "(SELECT COUNT(*) FROM account_banned WHERE account_id = a.id AND active = 1 AND expires_at = banned_at), "
-        ~ "(SELECT COUNT(*) FROM account_banned WHERE account_id = a.id AND active = 1 "
-        ~ "AND expires_at <> banned_at AND expires_at > UNIX_TIMESTAMP()) "
+        ~ "(SELECT COUNT(*) FROM account_banned WHERE account_id = a.id AND active = 1 AND " ~ permanentBanSql ~ "), "
+        ~ "(SELECT COUNT(*) FROM account_banned WHERE account_id = a.id AND active = 1 AND "
+        ~ unexpiredTemporaryBanSql ~ ") "
         ~ "FROM account a";
 
     /// One row of `selectAccounts`.

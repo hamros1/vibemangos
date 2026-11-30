@@ -121,8 +121,6 @@ immutable uint[2] stringMines = [766, 767];
 immutable uint[nodeCount] stringNodes = [768, 771, 773, 775, 777, 779, 782, 769, 770, 772, 774, 776, 778, 780, 781];
 /// ditto
 immutable uint[2] stringGeneralDead = [790, 789], stringSides = [650, 651];
-/// "Only the Alliance (the Horde) can use that portal"
-enum uint stringOnlyAlliancePortal = 752, stringOnlyHordePortal = 753;
 
 /// The sounds: an assault by a side, a side's good news, a tower defended, near losing.
 immutable uint[2] soundAssaults = [8212, 8174], soundGood = [8173, 8213];
@@ -434,10 +432,7 @@ final class AlteracRules : BattlegroundRules
             side = ownerHorde;
         else
             return false;
-        if (m.team != side)
-            copy.notify(who, side == ownerAlliance ? stringOnlyAlliancePortal : stringOnlyHordePortal);
-        else
-            copy.sendOut(who);
+        copy.exitPortal(who, m.team == side, side == ownerAlliance);
         return true;
     }
 

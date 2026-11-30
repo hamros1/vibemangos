@@ -87,8 +87,6 @@ immutable uint[nodeCount] stringNodes = [652, 653, 654, 655, 656];
 enum uint stringTaken = 657, stringDefended = 658, stringAssaulted = 659, stringClaimed = 660;
 /// ditto
 immutable uint[2] stringNearVictory = [664, 665];
-/// "Only the Alliance (the Horde) can use that portal"
-enum uint stringOnlyAlliancePortal = 752, stringOnlyHordePortal = 753;
 
 /// The sounds: a base claimed; captured by a side; assaulted by a side; a side near victory.
 enum uint soundClaimed = 8192;
@@ -300,10 +298,7 @@ final class ArathiRules : BattlegroundRules
         if (m is null || (trigger != triggerAllianceExit && trigger != triggerHordeExit))
             return false;
         const side = trigger == triggerAllianceExit ? 0 : 1;
-        if (m.team != side)
-            copy.notify(who, side == 0 ? stringOnlyAlliancePortal : stringOnlyHordePortal);
-        else
-            copy.sendOut(who);
+        copy.exitPortal(who, m.team == side, side == 0);
         return true;
     }
 

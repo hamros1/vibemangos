@@ -140,6 +140,17 @@ struct Fighter
     /// `HandleInvisibilityDetect`: Detect Invisibility's 200 and a Magic Potion's 200 see 200, not Fade's 500).
     int[invisibilityTypes] invisibility, invisibilityDetect;
 
+    /// Fills `stealthed`, `stealth` and `stealthDetect` from `auras` (a player's and a creature's alike).
+    void stealthFrom(A)(const ref A auras)
+    {
+        import dmangos.world.spells.spellids : AuraType;
+
+        stealthed = auras.has(AuraType.modStealth);
+        if (stealthed)
+            stealth = auras.total(AuraType.modStealth) + auras.total(AuraType.modStealthLevel);
+        stealthDetect = auras.totalByMisc(AuraType.modStealthDetect, 0);
+    }
+
     /// Fills `invisibility` and `invisibilityDetect` from `auras`.
     void invisibilityFrom(A)(const ref A auras)
     {
