@@ -10,14 +10,7 @@ module dmangos.content.moltencore;
 import core.time : Duration;
 
 import dmangos.scripting;
-
-/// Where `who` is, as `ctx` sees it (`Location.init` if it is not here).
-private Location where(C)(ref C ctx, EntityRef who)
-{
-    Location at;
-    ctx.locationOf(who, at);
-    return at;
-}
+import dmangos.scripting.encounter : between, retry, where;
 
 /// The encounters, in the order of the copy's state (CMaNGOS's `TYPE_*`).
 enum Encounter : ubyte
@@ -112,15 +105,6 @@ enum McSignal : uint
     lavaBombMana = 109,
     saveRagnaros = 110, /// Ragnaros to the copy: a phase or a timer of his fight changed (checkpoint me)
 }
-
-/// A random length between `low` and `high` milliseconds.
-private Duration between(ref CreatureContext me, uint low, uint high)
-{
-    return (low + me.random(high - low + 1)).msecs;
-}
-
-/// A step whose cast failed is tried again this soon.
-private enum retry = 400.msecs;
 
 /**
  * What the copy remembers: its encounters (saved in `instance.data`). While Ragnaros' fight is under way he and his

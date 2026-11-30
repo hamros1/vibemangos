@@ -14,15 +14,8 @@ module dmangos.content.blackwinglair;
 import core.time : Duration;
 
 import dmangos.scripting;
+import dmangos.scripting.encounter : between, retry, where;
 import dmangos.scripting.state : appended, AppendedSince;
-
-/// Where `who` is, as `ctx` sees it (`Location.init` if it is not here).
-private Location where(C)(ref C ctx, EntityRef who)
-{
-    Location at;
-    ctx.locationOf(who, at);
-    return at;
-}
 
 /// The copy's encounters (CMaNGOS's `TYPE_*`).
 enum BwlEncounter : ubyte
@@ -132,15 +125,6 @@ enum BwlSignal : uint
     suppressionShutdown = 108, /// Lashlayer died
     saveBossCombat = 109, /// a combat step advanced
 }
-
-/// A random length between `low` and `high` milliseconds.
-private Duration between(ref CreatureContext me, uint low, uint high)
-{
-    return (low + me.random(high - low + 1)).msecs;
-}
-
-/// A step whose cast failed is tried again this soon.
-private enum retry = 400.msecs;
 
 private void nextCombatStep(E)(ref CreatureContext me, ref Schedule!E steps, E step, bool casted, lazy Duration delay)
 {

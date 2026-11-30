@@ -28,10 +28,10 @@ source/dmangos/protocol/    the client protocol (docs/PROTOCOL.md), a module per
                               mail.d, auction.d, battleground.d, instance.d, teleport.d, death.d, environment.d, ticket.d, gameobject.d, taxi.d, trade.d,
                               worldstate.d; grunt.d, the
                               login server's protocol
-source/dmangos/scripting/      the scripting framework (docs/SCRIPTING.md): api.d (handles, events, contexts,
+source/dmangos/scripting/   the scripting framework (docs/SCRIPTING.md): api.d (handles, events, contexts,
                               host interfaces), registry.d (UDAs, compile-time discovery, generated dispatch,
                               pools), schedule.d (timers as data), state.d (state saved by reflection),
-                              escort.d (the escort component)
+                              escort.d (the escort component), encounter.d (what the raid scripts share)
 source/dmangos/content/     the gameplay scripts, one module per dungeon or area (deadmines.d, westfall.d,
                               stormwind.d, ungoro.d, shadowfang.d, wailingcaverns.d) and spells.d
 source/dmangos/auth/        the login server

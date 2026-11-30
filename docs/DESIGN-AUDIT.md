@@ -93,9 +93,11 @@ Copies of one rule that have already come apart; each is a behaviour difference,
    (creature.d), its eight local copies gone.
 3. **Raid script kit copied into 7 modules:** `where`, `between` and `retry = 400.msecs` each 7 times ✓; the
    `encounterOf` string mixin in four diverged versions. Fix: `dmangos.scripting.encounter` (helpers, an `Interval`,
-   one encounter component; watch the script layout fingerprint).
+   one encounter component; watch the script layout fingerprint). **In part** (2026-11-30): `where`, `between` and `retry` are
+   `dmangos.scripting.encounter`'s, imported by the seven raids. The four `encounterOf` mixins are left.
 4. **"Cast, else retry" by hand about 121 times** in the scripts. Fix: `Schedule.retry(step, result, onOk,
-   onFail = 400.msecs)` and `castAtRandomPlayer(spell)`.
+   onFail = 400.msecs)` and `castAtRandomPlayer(spell)`. **Kept** (2026-11-30): most are one line already
+   (`steps.after(step, cast == ok ? next : retry)`); a helper would save little.
 5. **The movement auras (water walk, feather fall, hover) as two hand lists** (player `moveorders.d:257-282`, creature
    `creature.d:930`). Fix: one `movementAuras` table, with A4.
 6. **`Position` has no geometry:** three private `distanceSquared`, one `distance` that returns the square

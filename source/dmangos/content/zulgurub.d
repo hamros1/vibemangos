@@ -12,14 +12,7 @@ module dmangos.content.zulgurub;
 import core.time : Duration;
 
 import dmangos.scripting;
-
-/// Where `who` is, as `ctx` sees it (`Location.init` if it is not here).
-private Location where(C)(ref C ctx, EntityRef who)
-{
-    Location at;
-    ctx.locationOf(who, at);
-    return at;
-}
+import dmangos.scripting.encounter : between, retry, where;
 
 /// The copy's encounters (CMaNGOS's `TYPE_*`).
 enum ZgEncounter : ubyte
@@ -82,15 +75,6 @@ enum ZgSignal : uint
 
 private static immutable float[3] mandokirDownstairs = [-12196.30f, -1948.37f, 130.31f];
 private static immutable float[3] arlokkWallShield = [-11494.76f, -1627.56f, 41.30f];
-
-/// A random length between `low` and `high` milliseconds.
-private Duration between(ref CreatureContext me, uint low, uint high)
-{
-    return (low + me.random(high - low + 1)).msecs;
-}
-
-/// A step whose cast failed is tried again this soon.
-private enum retry = 400.msecs;
 
 /**
  * What the copy remembers: its encounters (saved in `instance.data`). While Arlokk's fight is under way she and her

@@ -13,15 +13,8 @@ module dmangos.content.templeofahnqiraj;
 import core.time : Duration;
 
 import dmangos.scripting;
+import dmangos.scripting.encounter : between, retry, where;
 import dmangos.scripting.state : AppendedSince, appended;
-
-/// Where `who` is, as `ctx` sees it (`Location.init` if it is not here).
-private Location where(C)(ref C ctx, EntityRef who)
-{
-    Location at;
-    ctx.locationOf(who, at);
-    return at;
-}
 
 /// The copy's encounters (CMaNGOS's `TYPE_*`).
 enum Aq40Encounter : ubyte
@@ -98,15 +91,6 @@ private enum uint triggerTwinEmperors = 4047, triggerSartura = 4052;
 
 /// C'Thun's Check Reset spell's event (`event_cthun_reset`).
 private enum uint cthunResetEvent = 9738;
-
-/// A random length between `low` and `high` milliseconds.
-private Duration between(ref CreatureContext me, uint low, uint high)
-{
-    return (low + me.random(high - low + 1)).msecs;
-}
-
-/// A step whose cast failed is tried again this soon.
-private enum retry = 400.msecs;
 
 /// What every boss of the copy shares: its encounter under way, failed (home again), done.
 private enum encounterOf(string which) = `
