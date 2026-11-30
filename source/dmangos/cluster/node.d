@@ -366,6 +366,23 @@ final class ClusterNode : LinkOwner
         return false;
     }
 
+    /// Whether a message to `peer` would go on a link that stays: linked, and the link not closing.
+    bool canSend(ushort peer)
+    {
+        auto link = linkTo(peer);
+        return link !is null && !link.wantsClose;
+    }
+
+    /**
+     * Sends a message to node `peer` only on a link that stays (`canSend`); false otherwise. For a sender with
+     * something else to do when it cannot go (handle it here, try another way); `sendTo` still sends on a closing
+     * link, whose queue may yet be flushed, for those without (docs/DESIGN-AUDIT.md, A9).
+     */
+    bool trySend(M)(ushort peer, auto ref const M message)
+    {
+        return canSend(peer) && sendTo(peer, message);
+    }
+
     /// A world node requests a loan, return, or retirement from the coordinator.
     void creatureLoan(CreatureLoan request)
     {
