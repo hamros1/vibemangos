@@ -58,7 +58,7 @@ import std.typecons : AutoImplement;
 
 import dmangos.plaindata : decode, encode, isPlainData, layout;
 import dmangos.log : error, info, warning;
-import dmangos.world.data.database : DatabaseRead, DatabaseWrite, Replaces, WorldDatabase, WriteLedger;
+import dmangos.world.data.database : DatabaseRead, DatabaseWrite, OwnedBy, Replaces, WorldDatabase, WriteLedger;
 
 // ---------------------------------------------------------------------------------------------------
 // The arguments as bytes
@@ -129,11 +129,30 @@ private void carryOut(alias fun)(WorldDatabase db, const(ubyte)[] bytes)
     __traits(getMember, db, __traits(identifier, fun))(values);
 }
 
-/// What a queued call is, by its `signature`: its name, and how to carry it out.
+/// The character a queued call of `fun` writes the own state of (`OwnedBy`), from its arguments; 0: none.
+private uint ownerOf(alias fun)(const(ubyte)[] bytes)
+{
+    static if (hasUDA!(fun, OwnedBy))
+    {
+        import std.traits : getUDAs, ParameterIdentifierTuple;
+
+        staticMap!(Unqual, Parameters!fun) values;
+        static foreach (i; 0 .. values.length)
+            decode(bytes, values[i]);
+        static foreach (i, name; ParameterIdentifierTuple!fun)
+            mixin("auto ref " ~ name ~ " = values[" ~ i.stringof ~ "];");
+        return mixin(getUDAs!(fun, OwnedBy)[0].character);
+    }
+    else
+        return 0;
+}
+
+/// What a queued call is, by its `signature`: its name, how to carry it out, whose own state it writes.
 private struct Method
 {
     string name;
     void function(WorldDatabase, const(ubyte)[]) carryOut;
+    uint function(const(ubyte)[]) owner; /// `ownerOf`; null: no character's own
 }
 
 private immutable Method[ulong] bySignature;
@@ -197,7 +216,8 @@ shared static this()
         static if (isQueued!fun)
         {
             assert(signature!fun !in table, "two queued methods with one signature: " ~ __traits(identifier, fun));
-            table[signature!fun] = Method(__traits(identifier, fun), &carryOut!fun);
+            table[signature!fun] = Method(__traits(identifier, fun), &carryOut!fun,
+                hasUDA!(fun, OwnedBy) ? &ownerOf!fun : null);
         }
     static foreach (fun; AliasSeq!(LegacyAuraWrites.saveAuras, LegacyAuraWrites.savePetAuras))
         table[signature!fun] = Method(__traits(identifier, fun), &replayLegacyAuras!fun);
@@ -292,6 +312,15 @@ private enum Outcome
     fenced,  /// the lease lapsed before the write was committed: rolled back, and never written
 }
 
+/// Thrown in a write's transaction when the character whose own state it writes is another stream's (`OwnedBy`).
+private final class NotTheOwner : Exception
+{
+    this()
+    {
+        super("the character is another node's");
+    }
+}
+
 /// Thrown in a write's transaction, just before its commit, when the lease that allowed the write has lapsed.
 private final class LeaseLapsedAtCommit : Exception
 {
@@ -324,7 +353,13 @@ private Outcome carryOutLogged(WorldDatabase db, WriteLedger ledger, uint stream
     try
     {
         if (ledger !is null && w.seq)
-            ledger.applying(stream, w.seq, { method.carryOut(db, w.args); }, {
+            ledger.applying(stream, w.seq, {
+                if (method.owner !is null)
+                    if (const character = method.owner(w.args))
+                        if (!ledger.writesFor(stream, character))
+                            throw new NotTheOwner;
+                method.carryOut(db, w.args);
+            }, {
                 if (lapsed !is null && lapsed())
                     throw new LeaseLapsedAtCommit;
             });
@@ -334,6 +369,11 @@ private Outcome carryOutLogged(WorldDatabase db, WriteLedger ledger, uint stream
     }
     catch (LeaseLapsedAtCommit)
         return Outcome.fenced;
+    catch (NotTheOwner)
+    {
+        warning!"a queued '%s' was not written: its character is another node's now"(method.name);
+        return Outcome.fenced;
+    }
     catch (DatabaseException e)
     {
         if (e.transient)
@@ -1158,6 +1198,34 @@ unittest
     assert(s.replaced == 1 && s.failed == 1, "the older save of 7 was skipped");
 }
 
+// A character's own state is written only by the stream it was claimed for (`OwnedBy`): a node that lost it to
+// another writes none, a character no stream has claimed yet takes anyone's.
+unittest
+{
+    import dmangos.world.data.database : AuraRecord;
+
+    auto inner = newDatabase();
+    auto writer = new Writer(inner, null, false, 1);
+    scope (exit)
+        writer.stop();
+    writer.start();
+    auto db = new WriteBehind(inner, writer, null);
+    AuraRecord a;
+    a.spell = 1;
+    inner.claimCharacter(7, 2); // another node plays it now
+    db.saveAuras(7, [a]);
+    db.saveAuras(8, [a]); // no node's yet
+    assert(db.loadAuras(7).length == 0, "not this stream's: not written");
+    assert(db.loadAuras(8).length == 1);
+    assert(writer.statistics.refused == 1);
+
+    db.claimCharacter(7, 1); // it comes back here
+    db.saveAuras(7, [a]);
+    assert(db.loadAuras(7).length == 1, "this stream's again");
+    db.setMuteTime(db.findAccount("PLAYER").get.id, 5); // no character's own: never fenced
+    assert(db.findAccount("PLAYER").get.muteTime == 5);
+}
+
 // A write reached after the lease lapsed is dropped.
 unittest
 {
@@ -1251,6 +1319,7 @@ version (unittest)
 
         void prepareLedger() {}
         ulong appliedUpTo(uint stream) { return inner.appliedUpTo(stream); }
+        bool writesFor(uint stream, uint character) { return inner.writesFor(stream, character); }
         shared int commitHoldMs; // each transaction waits this long before its commit, as one held by a lock does
 
         void applying(uint stream, ulong seq, scope void delegate() work, scope void delegate() beforeCommit)

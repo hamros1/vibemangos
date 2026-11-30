@@ -554,6 +554,8 @@ private:
         if (loaded.isNull || loaded.get.account != account.id)
             return false;
         auto character = loaded.get;
+        // Played here: claimed before any save of it (`OwnedBy`).
+        env.worldDatabase.claimCharacter(guid, imported!"dmangos.world.core.config".writeStreamOf(env.settings));
         character.position = movement.position;
         // In a dungeon this node hosts: its copy, if this node knows it (its last host saved it);
         // else the one the player is bound to, or a new one (it logged in there on another node).

@@ -556,6 +556,19 @@ struct Replaces
 {
 }
 
+/**
+ * On a write of one character's own state (its progress, auras, spells, inventory): the character it is, as an
+ * expression over the method's parameters (`"player"`, `"progress.guid"`). The writer carries it out only while
+ * the character is its stream's (`WriteLedger.writesFor`, in the write's transaction): a node that lost the
+ * character, or the replay of its log after another node took the character, writes none of it (docs/CLUSTER.md,
+ * "Characters fenced in the database"). Writes a node makes for a character it does not play (loot awarded to a
+ * member elsewhere, mail) are not marked.
+ */
+struct OwnedBy
+{
+    string character;
+}
+
 /// A database method that returns or fills in data without changing durable game state.
 struct DatabaseRead
 {
@@ -590,6 +603,13 @@ interface WriteLedger
      * is rolled back (nothing of the write is in the database) and the exception goes on to the caller.
      */
     void applying(uint stream, ulong seq, scope void delegate() work, scope void delegate() beforeCommit);
+
+    /**
+     * In `applying`'s work: whether `stream` may write `character`'s own state, the character being its, or no
+     * stream's yet (`WorldDatabase.claimCharacter`). Holds the claim until the transaction ends, so that another
+     * stream's claim waits for it.
+     */
+    bool writesFor(uint stream, uint character);
 }
 
 /// A `gm_tickets` row: a player's request for help.
@@ -682,14 +702,20 @@ interface WorldDatabase
     /// Marks a character (and its account, on this realm) as online or offline.
     void setOnline(uint guid, uint accountId, bool online, uint realmId);
 
+    /**
+     * The character `guid` is played by the node writing as `stream` from now on (`OwnedBy`): queued, so it is
+     * written before that node's saves of it and after the earlier owner's (which settled them before the handoff).
+     */
+    void claimCharacter(uint guid, uint stream);
+
     /// At start-up: marks every character and account of this realm as offline.
     void markAllOffline(uint realmId);
 
     /// Saves where a character is and what changed while it played.
-    @Replaces void saveProgress(const ref CharacterProgress progress);
+    @OwnedBy("progress.guid") @Replaces void saveProgress(const ref CharacterProgress progress);
 
     /// Sets (or, with action 0, clears) an action bar button.
-    void setActionButton(uint guid, ubyte button, uint action, ubyte type);
+    @OwnedBy("guid") void setActionButton(uint guid, ubyte button, uint action, ubyte type);
 
     /// Saves the account's tutorial flags.
     void saveTutorials(uint accountId, const uint[tutorialFields] tutorials);
@@ -717,7 +743,7 @@ interface WorldDatabase
         uint exhaustedChest = 0);
 
     /// The player's auras, replacing those saved before.
-    @Replaces void saveAuras(uint player, const(AuraRecord)[] auras);
+    @OwnedBy("player") @Replaces void saveAuras(uint player, const(AuraRecord)[] auras);
 
     /// Every guild, with its ranks and members; one guild alone.
     @DatabaseRead GuildRecord[] loadGuilds();
@@ -761,12 +787,12 @@ interface WorldDatabase
     @DatabaseRead bool isIgnoring(uint player, uint other);
 
     /// `characters.resettalents_cost` and `resettalents_time`: what the last talent reset cost, and when.
-    void saveTalentReset(uint player, uint cost, long time);
+    @OwnedBy("player") void saveTalentReset(uint player, uint cost, long time);
     /// ditto
     @DatabaseRead void loadTalentReset(uint player, out uint cost, out long time);
 
     /// `character_spell_cooldown`: the player's cooldowns still running, all of them (the old rows go).
-    @Replaces void saveCooldowns(uint player, const(CooldownRecord)[] cooldowns);
+    @OwnedBy("player") @Replaces void saveCooldowns(uint player, const(CooldownRecord)[] cooldowns);
 
     /// ditto, as saved
     @DatabaseRead CooldownRecord[] loadCooldowns(uint player);
@@ -776,7 +802,7 @@ interface WorldDatabase
     @DatabaseRead string loadPlayerSummons(uint player);
     @Replaces void savePlayerSummons(uint player, string state);
     /// Update position and active effects atomically when they describe the same transition.
-    void savePlayerRecovery(const ref CharacterProgress progress, string state);
+    @OwnedBy("progress.guid") void savePlayerRecovery(const ref CharacterProgress progress, string state);
     /// `dmangos_gm_session`: a gateway login's GM toggles, for its recovery after a crash (hex; empty: none).
     @DatabaseRead string loadGmSession(uint player);
     /// ditto; empty deletes the row
@@ -800,7 +826,7 @@ interface WorldDatabase
     @DatabaseRead AuraRecord[] loadAuras(uint player);
 
     /// The player's reputation: these factions' rows replaced.
-    void saveReputation(uint player, const(ReputationRecord)[] rows);
+    @OwnedBy("player") void saveReputation(uint player, const(ReputationRecord)[] rows);
 
     /// The player's `character_reputation` rows.
     @DatabaseRead ReputationRecord[] loadReputation(uint player);
@@ -846,7 +872,7 @@ interface WorldDatabase
     void foldHonorPoints(uint day);
 
     /// The quests that changed (a status of none, never rewarded, deletes the row).
-    void saveQuestStatus(uint player, const(QuestStatus)[] quests);
+    @OwnedBy("player") void saveQuestStatus(uint player, const(QuestStatus)[] quests);
 
     /// A mail sent: the mail and its item row.
     void sendMail(const ref MailRecord mail);
@@ -1171,20 +1197,20 @@ interface WorldDatabase
     void deleteTicket(uint id); /// ditto
 
     /// One spell learned, or changed (a higher rank made it inactive).
-    void saveSpell(uint guid, uint spell, bool active, bool disabled);
+    @OwnedBy("guid") void saveSpell(uint guid, uint spell, bool active, bool disabled);
 
     /// A spell forgotten: its row is deleted.
-    void deleteSpell(uint guid, uint spell);
+    @OwnedBy("guid") void deleteSpell(uint guid, uint spell);
 
     /// One skill's value and maximum; a `max` of 0 removes it.
-    void saveSkill(uint guid, uint skill, uint value, uint max);
+    @OwnedBy("guid") void saveSkill(uint guid, uint skill, uint value, uint max);
 
     /**
      * Inventory changes with the money and `playerBytes2` (the bank bag slots bought) that
      * paid for them, in one transaction: each item's `character_inventory` and
      * `item_instance` rows written or deleted.
      */
-    void saveInventory(uint owner, uint money, uint playerBytes2, const(ItemChange)[] changes);
+    @OwnedBy("owner") void saveInventory(uint owner, uint money, uint playerBytes2, const(ItemChange)[] changes);
 
     /// Commits the inventory award and the remaining chest loot together.
     void saveChestAward(uint owner, uint money, uint playerBytes2, const(ItemChange)[] changes,
@@ -1309,6 +1335,9 @@ abstract class MySqlWorldDatabaseBase : WorldDatabase, WriteLedger
         statements.prepareGmSessions();
         statements.preparePartySummonOffers();
         statements.prepareLootAwards();
+        characterDb.execute!("CREATE TABLE IF NOT EXISTS `dmangos_character_owner` ("
+            ~ "`guid` INT UNSIGNED NOT NULL, `stream` INT UNSIGNED NOT NULL, PRIMARY KEY (`guid`)"
+            ~ ") ENGINE=InnoDB DEFAULT CHARSET=utf8 COMMENT='dmangos: the write stream that plays each character'")();
         characterDb.execute!("CREATE TABLE IF NOT EXISTS `dmangos_write_applied` ("
             ~ "`stream` INT UNSIGNED NOT NULL, `seq` BIGINT UNSIGNED NOT NULL, PRIMARY KEY (`stream`)"
             ~ ") ENGINE=InnoDB DEFAULT CHARSET=utf8 COMMENT='dmangos: the newest write of each stream carried out'")();
@@ -1328,6 +1357,20 @@ abstract class MySqlWorldDatabaseBase : WorldDatabase, WriteLedger
                 ~ "ON DUPLICATE KEY UPDATE seq = VALUES(seq)")(stream, seq);
             beforeCommit();
         });
+    }
+
+    bool writesFor(uint stream, uint character)
+    {
+        auto rows = characterDb.query!"SELECT stream FROM dmangos_character_owner WHERE guid = ? FOR UPDATE"(character);
+        foreach (row; rows)
+            return row.get!uint(0) == stream;
+        return true; // no stream's yet
+    }
+
+    void claimCharacter(uint guid, uint stream)
+    {
+        characterDb.execute!("INSERT INTO dmangos_character_owner (guid, stream) VALUES (?, ?) "
+            ~ "ON DUPLICATE KEY UPDATE stream = VALUES(stream)")(guid, stream);
     }
 
     Nullable!CharacterOwner characterOwner(uint guid) { return statements.owner(guid); }
@@ -2054,6 +2097,16 @@ final class MemoryWorldDatabase : WorldDatabase, WriteLedger
         work(); // a write that throws records nothing
         appliedWrites[stream] = seq;
     }
+
+    bool writesFor(uint stream, uint character)
+    {
+        const claimed = character in characterOwners;
+        return claimed is null || *claimed == stream;
+    }
+
+    void claimCharacter(uint guid, uint stream) { characterOwners[guid] = stream; }
+
+    uint[uint] characterOwners; /// the stream that plays each character (`claimCharacter`)
 
     WorldAccount[string] accounts;        /// by canonical name
     CharacterRecord[][uint] characterLists; /// by account id
