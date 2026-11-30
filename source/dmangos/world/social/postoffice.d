@@ -35,7 +35,7 @@ final class PostOffice
      */
     void postMail(MailRecord mail, uint delay)
     {
-        import dmangos.world.opcodes : Opcode;
+        import dmangos.world.session.opcodes : Opcode;
 
         const now = env.unixTime;
         mail.id = ids.nextMailId();
@@ -95,7 +95,7 @@ final class PostOffice
     void auctionSold(const ref AuctionRecord a)
     {
         import std.format : format;
-        import dmangos.world.opcodes : Opcode;
+        import dmangos.world.session.opcodes : Opcode;
 
         const house = auctionHouse(a.houseId);
         const cut = house is null ? 0 : a.cut(*house, env.settings.rateAuctionCut);
@@ -109,7 +109,7 @@ final class PostOffice
     /// An auction expired: nobody bid; the item goes back to the seller.
     void auctionExpired(const ref AuctionRecord a)
     {
-        import dmangos.world.opcodes : Opcode;
+        import dmangos.world.session.opcodes : Opcode;
 
         players.deliverTo(a.owner, imported!"dmangos.protocol.auction".ownerNotification(a, false));
         auctionMail(a.owner, a, AuctionMail.expired, 0, true);
@@ -118,7 +118,7 @@ final class PostOffice
     /// Outbid: the bid of `old` (the auction as it was) back to its bidder.
     void auctionOutbid(const ref AuctionRecord old)
     {
-        import dmangos.world.opcodes : Opcode;
+        import dmangos.world.session.opcodes : Opcode;
 
         players.deliverTo(old.bidder, imported!"dmangos.protocol.auction".bidderNotification(old, false));
         auctionMail(old.bidder, old, AuctionMail.outbidded, old.bid, false);

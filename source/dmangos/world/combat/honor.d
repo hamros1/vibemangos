@@ -374,11 +374,11 @@ mixin template HonorHandlers()
 {
     import dmangos.bytes : ByteReader, ByteWriter;
     import dmangos.world.data.database : HonorColumns, HonorPointRecord;
-    import dmangos.world.experience : isGray;
+    import dmangos.world.character.experience : isGray;
     import dmangos.world.combat.honor;
     import dmangos.world.combat.pvp : spellHonorlessTarget;
     import dmangos.world.defines : UnitFlags;
-    import dmangos.world.player : DeathState;
+    import dmangos.world.character.player : DeathState;
     import dmangos.world.creatures.creature : Creature;
     import dmangos.world.gm.commands : nextWord, Rest;
     import dmangos.world.objects.updatefields;
@@ -529,7 +529,7 @@ mixin template HonorHandlers()
 
     package(dmangos.world) void playerKilledByMe(const HonorVictim victim, uint mapId, uint instance)
     {
-        import dmangos.world.experience : groupXpDistance;
+        import dmangos.world.character.experience : groupXpDistance;
 
         auto group = groups.of(player.guid);
         if (group is null)

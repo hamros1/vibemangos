@@ -9,7 +9,7 @@ version (unittest):
 
 import dmangos.world.character : Character;
 import dmangos.world.creatures.creature : Creature, TempSpawnType;
-import dmangos.world.player : Player;
+import dmangos.world.character.player : Player;
 import dmangos.world.realspelltests : classWarriorId, haveRealData, RealWorld;
 import dmangos.world.testclient;
 import dmangos.world.testdata : raceOrc;
@@ -92,8 +92,8 @@ unittest
 {
     if (!haveRealData())
         return;
-    import dmangos.world.opcodes : Opcode;
-    import dmangos.world.packets : ClientGroupName;
+    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.world.session.packets : ClientGroupName;
 
     enum uint bootyBay = 21;
     auto w = RealWorld.make();

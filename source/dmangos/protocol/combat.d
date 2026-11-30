@@ -8,10 +8,10 @@ import std.typecons : Nullable;
 import dmangos.serialization;
 import dmangos.bytes;
 import dmangos.protocol.packet : Packet;
-import dmangos.world.opcodes : Opcode;
+import dmangos.world.session.opcodes : Opcode;
 import dmangos.world.spells.auras : Aura, AuraType;
 import dmangos.world.combat : MeleeDamage;
-import dmangos.world.environment : EnvironmentalDamage;
+import dmangos.world.character.environment : EnvironmentalDamage;
 
 /// `SMSG_ATTACKERSTATEUPDATE`: one damage line, no debug block.
 Packet attackerStateUpdate(const ref MeleeDamage d)

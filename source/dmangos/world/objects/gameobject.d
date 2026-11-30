@@ -22,7 +22,7 @@ import std.math : cos, sin;
 
 import dmangos.bytes : ByteReader, ByteWriter;
 import dmangos.world.objects.elevators : ElevatorMotion, ElevatorPath;
-import dmangos.world.loot : Loot;
+import dmangos.world.character.loot : Loot;
 import dmangos.world.map : MapObject, Moving, PerViewer;
 import dmangos.world.creatures.motion : MotionWorld;
 import dmangos.world.cluster.replication : Replicable;
@@ -538,7 +538,7 @@ final class GameObject : Replicable, Moving, PerViewer
 
     /// Its fields and pending door, goober or trap state, for its next owner (docs/CLUSTER.md).
     void saveState(ref ByteWriter w, uint now, long expires = 0,
-        const imported!"dmangos.world.loot".LootItem claimed = null, ulong looter = 0) const
+        const imported!"dmangos.world.character.loot".LootItem claimed = null, ulong looter = 0) const
     {
         w.put(cast(ushort) values.length);
         foreach (slot; 0 .. values.length)

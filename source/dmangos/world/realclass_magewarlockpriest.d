@@ -17,7 +17,7 @@ import dmangos.world.spells.auras : Aura, AuraType, makeAura;
 import dmangos.world.character : Character;
 import dmangos.world.creatures.creature : Creature;
 import dmangos.world.defines : PlayerClass, Power;
-import dmangos.world.opcodes : Opcode;
+import dmangos.world.session.opcodes : Opcode;
 import dmangos.world.realspelltests : haveRealData, RealWorld;
 import dmangos.world.spells.spellcast : SpellCastResult;
 import dmangos.world.spells.spellmods : SpellModOp;
@@ -1882,7 +1882,7 @@ unittest
  */
 unittest
 {
-    import dmangos.world.player : DeathState;
+    import dmangos.world.character.player : DeathState;
     import dmangos.world.combat.unit : Blow, UnitRef;
 
     if (!haveRealData())

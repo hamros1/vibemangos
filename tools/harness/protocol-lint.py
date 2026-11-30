@@ -26,7 +26,7 @@ OPCODE = re.compile(r'(?<!@Handles\()(?<!== )(?<!!= )(?<!case )\bOpcode\.(?:SMSG
 WRITER = re.compile(r'\bByteWriter\b')
 RAW_HANDLER = re.compile(r'void handle\w+\(ref ByteReader\b')  # a game handler reading its packet by hand
 USE = re.compile(OPCODE.pattern + '|' + WRITER.pattern)
-EXEMPT = {'world/opcodes.d'}  # the opcode numbers themselves
+EXEMPT = {'world/session/opcodes.d'}  # the opcode numbers themselves
 
 
 def body(text):

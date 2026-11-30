@@ -24,12 +24,12 @@ import dmangos.world.defines : UnitFlags;
 import dmangos.world.creatures.motion : habitatDestination, IdleMovement, launch, launchHabitatPath, launchShoreLeg,
     MotionWorld, MovementGenerator, readMovement, saveMovement, selectMovement, stopMoving, WaypointStore;
 import dmangos.world.objects.movement : MovementFlags, Position;
-import dmangos.world.opcodes : Opcode;
+import dmangos.world.session.opcodes : Opcode;
 import dmangos.world.combat.relations;
 import dmangos.world.spells.auras : Aura, AuraType;
 import dmangos.world.data.clientdata : ClientData;
 import dmangos.world.creatures.npcdata : BroadcastText;
-import dmangos.world.opcodes : ChatType;
+import dmangos.world.session.opcodes : ChatType;
 import dmangos.world.spells : SpellInfo;
 import dmangos.world.data.worlddata : SpellListEntry;
 import dmangos.world.creatures.eventai : Scripted;
@@ -1787,8 +1787,8 @@ unittest
     import dmangos.world.data.clientdata : factionTemplateFormat;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
-    import dmangos.world.packets : ClientGuid;
-    import dmangos.world.teleport : moveTo;
+    import dmangos.world.session.packets : ClientGuid;
+    import dmangos.world.character.teleport : moveTo;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
 
@@ -1867,7 +1867,7 @@ unittest
     import dmangos.world.data.clientdata : factionTemplateFormat;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
-    import dmangos.world.packets : ClientGuid;
+    import dmangos.world.session.packets : ClientGuid;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
 
@@ -1922,7 +1922,7 @@ unittest
     import dmangos.vmap.math : Vector3;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
-    import dmangos.world.packets : ClientGuid;
+    import dmangos.world.session.packets : ClientGuid;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
 

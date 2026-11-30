@@ -26,7 +26,7 @@ import std.uni : toLower;
 
 import dmangos.protocol.channel : channelNotify;
 import dmangos.world.data.clientdata : ChatChannelsEntry, ClientData, Team;
-import dmangos.world.opcodes : ChatType, Language, Opcode;
+import dmangos.world.session.opcodes : ChatType, Language, Opcode;
 import dmangos.protocol.chat : chatPacket;
 
 /// The code of an `SMSG_CHANNEL_NOTIFY`: what happened, or why a request failed.

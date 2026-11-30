@@ -449,7 +449,7 @@ private void setDamage(ref PetStats s, float ap) pure nothrow @nogc @safe
 }
 
 /**
- * A pet's stats with its auras, as a player's are made of its own (`dmangos.world.stats.computeStats`): its stats
+ * A pet's stats with its auras, as a player's are made of its own (`dmangos.world.character.stats.computeStats`): its stats
  * by `MOD_STAT` and the percentages of them; health by `MOD_INCREASE_HEALTH` and 10 for each point of stamina above
  * its level's, times `MOD_INCREASE_HEALTH_PERCENT` (Endurance Training's, Fel Stamina's); mana by 15 for each point
  * of intellect above and `MOD_INCREASE_ENERGY`, times `MOD_INCREASE_ENERGY_PERCENT` (Fel Intellect's); armor by 2 for

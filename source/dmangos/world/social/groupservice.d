@@ -22,8 +22,8 @@ import dmangos.world.map : packetBody;
 import dmangos.world.social.meetingstone;
 import core.time : Duration, MonoTime, msecs;
 import dmangos.world.online : OnlinePlayer;
-import dmangos.world.opcodes : Opcode;
-import dmangos.world.packets;
+import dmangos.world.session.opcodes : Opcode;
+import dmangos.world.session.packets;
 
 struct LootTurnRequest
 {
@@ -82,7 +82,7 @@ struct LootTurnHost
 
 unittest
 {
-    import dmangos.world.characterdb : GroupMemberRecord, GroupRecord;
+    import dmangos.world.character.characterdb : GroupMemberRecord, GroupRecord;
     import dmangos.world.config : WorldConfig;
     import dmangos.world.testclient : newCreationContext, newDatabase;
 

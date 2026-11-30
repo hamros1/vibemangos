@@ -31,7 +31,7 @@ import dmangos.vmap.math : Vector3;
 import dmangos.world.creatures.creature : Creature, CreatureSpawn;
 import dmangos.world.objects.elevators : DockRoute;
 import dmangos.world.objects.movement : MovementFlags, MoveType, Position;
-import dmangos.world.opcodes : Opcode;
+import dmangos.world.session.opcodes : Opcode;
 import dmangos.protocol.movement : monsterMove, monsterStop;
 import dmangos.world.objects.spline;
 

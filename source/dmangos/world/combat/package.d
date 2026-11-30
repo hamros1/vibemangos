@@ -15,7 +15,7 @@ import std.random : Random, uniform;
 
 import dmangos.bytes : ByteWriter;
 import dmangos.world.objects.movement : Position;
-public import dmangos.world.stats : AttackType;
+public import dmangos.world.character.stats : AttackType;
 
 /// Flags of a swing in `SMSG_ATTACKERSTATEUPDATE`.
 enum HitInfo : uint

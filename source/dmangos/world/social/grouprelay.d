@@ -12,7 +12,7 @@ import dmangos.world.creatures.creature : Creature, CreatureParts, CreatureSpawn
 import dmangos.world.objects.gameobject : GameObject, GameObjectSpawn, GameObjectTemplate, GameObjectType, GoLootState;
 import dmangos.cluster.protocol : AreaDamage, CreatureLoan, CreatureSwing, GameObjectSpell, GmRemote, GroupCommand, GroupLootRoll,
     KillShare, LootCoinShare, PartyHeal, PeriodicResult, QuestLootCheck, ScriptSignal, SwingRetaliation;
-import dmangos.world.loot : Loot, LootItem, maxLootItems;
+import dmangos.world.character.loot : Loot, LootItem, maxLootItems;
 import dmangos.cluster.protocol : PartySummon;
 import dmangos.world.context : IdsExhausted, WorldContext;
 
@@ -154,8 +154,8 @@ final class GroupRelay
     {
         import dmangos.log : warning;
         import dmangos.mysql : DatabaseException;
-        import dmangos.world.inventory : InventoryResult;
-        import dmangos.world.loot : lootAwardKey;
+        import dmangos.world.character.inventory : InventoryResult;
+        import dmangos.world.character.loot : lootAwardKey;
 
         const key = lootAwardKey(message);
         if (world.cluster.sendRemoteGroupLoot is null || !key.player || ids.playerGuid(key.player) != message.player
@@ -237,7 +237,7 @@ final class GroupRelay
     {
         import dmangos.log : warning;
         import dmangos.mysql : DatabaseException;
-        import dmangos.world.loot : tellLootCoinShare;
+        import dmangos.world.character.loot : tellLootCoinShare;
         import dmangos.world.objects.updatefields : PLAYER_FIELD_COINAGE;
 
         auto player = world.onlinePlayer(ids.playerGuid(guid));

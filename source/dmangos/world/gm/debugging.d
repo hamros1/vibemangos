@@ -19,8 +19,8 @@ import dmangos.world.gm.commands;
 import dmangos.world.creatures.creature : Creature;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.objects : UpdateValues;
-import dmangos.world.opcodes;
-import dmangos.world.packets;
+import dmangos.world.session.opcodes;
+import dmangos.world.session.packets;
 import dmangos.world.objects.updatefields;
 import dmangos.world.data.worlddata : GameTele;
 
@@ -750,8 +750,8 @@ unittest
     import dmangos.world.creatures.creature : Creature;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
-    import dmangos.world.opcodes;
-    import dmangos.world.packets : ClientGuid;
+    import dmangos.world.session.opcodes;
+    import dmangos.world.session.packets : ClientGuid;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
 

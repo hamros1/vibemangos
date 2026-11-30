@@ -129,8 +129,8 @@ unittest
 {
     import dmangos.bytes : ByteReader;
     import dmangos.world.defines : inventorySlotBag0;
-    import dmangos.world.opcodes : Opcode;
-    import dmangos.world.packets : ClientItemPos;
+    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.world.session.packets : ClientItemPos;
     import dmangos.world.combat.relations : ReputationRank;
     import dmangos.world.testclient : bodyOf;
 
@@ -269,8 +269,8 @@ unittest
     import dmangos.world.grid : cellKeyAt;
     import dmangos.world.map : MapObject;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.opcodes : Opcode;
-    import dmangos.world.packets : ClientGuid, ClientTeleportAck;
+    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.world.session.packets : ClientGuid, ClientTeleportAck;
     import dmangos.world.testclient : TestClient;
 
     foreach (ubyte side; 0 .. 2)

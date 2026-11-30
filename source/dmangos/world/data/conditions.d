@@ -14,7 +14,7 @@ import dmangos.world.spells.spellids;
 
 import dmangos.log;
 import dmangos.world.data.clientdata : ClientData, Team;
-import dmangos.world.player : Player;
+import dmangos.world.character.player : Player;
 
 /// What a condition checks: the `conditions.type` column's values.
 enum ConditionType : int
@@ -235,7 +235,7 @@ private:
             return (c.value1 in player.data.rewardedQuests) !is null;
         case questTaken:
             // The quest is in the log: 1 incomplete, 2 complete and not rewarded, else either.
-            import dmangos.world.quests : QuestState;
+            import dmangos.world.character.quests : QuestState;
 
             const q = c.value1 in player.questStatus;
             if (q is null)
@@ -281,7 +281,7 @@ private:
             return player.data.gender == c.value1;
         case deadOrAway:
             // The player dead (its distance from the source is not part of the subject; groups not yet).
-            import dmangos.world.player : DeathState;
+            import dmangos.world.character.player : DeathState;
 
             return c.value1 == 0 && player.deathState != DeathState.alive;
         case isInCombat:
@@ -363,8 +363,8 @@ private:
 
 unittest
 {
-    import dmangos.world.player : CharacterData;
-    import dmangos.world.playercreate : KnownAbilities;
+    import dmangos.world.character.player : CharacterData;
+    import dmangos.world.character.playercreate : KnownAbilities;
     import dmangos.world.testdata : raceHuman, testClientData, testItemGuids, testWorldData;
 
     auto client = testClientData();

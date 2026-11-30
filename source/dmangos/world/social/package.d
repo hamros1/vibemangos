@@ -75,8 +75,8 @@ final class Contacts
     }
 
     import dmangos.bytes : ByteReader;
-    import dmangos.world.opcodes;
-    import dmangos.world.packets : ClientGuid;
+    import dmangos.world.session.opcodes;
+    import dmangos.world.session.packets : ClientGuid;
     import dmangos.world.social : FriendInfo, friendLimit, FriendsResult, FriendStatus,
         ignoreLimit, SocialFlag;
 
@@ -124,7 +124,7 @@ final class Contacts
     /// (or a game master hiding from this player).
     FriendInfo friendInfo(ulong guid)
     {
-        import dmangos.world.player : PlayerFlags;
+        import dmangos.world.character.player : PlayerFlags;
         import dmangos.world.character : Character;
 
         if (auto other = me.players.onlinePlayer(guid))
@@ -252,7 +252,7 @@ final class Contacts
 
     private FriendInfo friendInfoOfSelf()
     {
-        import dmangos.world.player : PlayerFlags;
+        import dmangos.world.character.player : PlayerFlags;
 
         const status = me.player.hasFlag(PlayerFlags.afk) ? FriendStatus.afk
             : me.player.hasFlag(PlayerFlags.dnd) ? FriendStatus.dnd : FriendStatus.online;
@@ -288,8 +288,8 @@ unittest
     import dmangos.auth.accounts : AccountLevel;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
-    import dmangos.world.opcodes;
-    import dmangos.world.packets : ClientGroupName, ClientGuid, ClientPlayerLogin;
+    import dmangos.world.session.opcodes;
+    import dmangos.world.session.packets : ClientGroupName, ClientGuid, ClientPlayerLogin;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
 

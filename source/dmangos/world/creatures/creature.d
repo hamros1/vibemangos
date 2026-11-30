@@ -15,7 +15,7 @@ import dmangos.world.creatures.pet : PetState;
 
 import dmangos.world.combat : Fighter;
 import dmangos.world.spells.auras : AuraSet, AuraTick, Aura, AuraType;
-import dmangos.world.loot : Loot, LootItem;
+import dmangos.world.character.loot : Loot, LootItem;
 import dmangos.world.creatures.creatureai : CreatureAI;
 import dmangos.world.map : Map;
 import dmangos.world.data.clientdata : FactionTemplateEntry;
@@ -888,7 +888,7 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
         import dmangos.bytes : ByteWriter;
         import dmangos.world.spells.auras : AuraType;
         import dmangos.world.creatures.motion : stopMoving;
-        import dmangos.world.opcodes : Opcode;
+        import dmangos.world.session.opcodes : Opcode;
 
         const factor = (1 + auras.strongest(AuraType.modIncreaseSpeed, true) / 100.0f)
             * (1 + auras.strongest(AuraType.modDecreaseSpeed, false) / 100.0f);
@@ -1187,7 +1187,7 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
     private void selfTick(Map world, Aura aura, size_t i)
     {
         import dmangos.bytes : ByteWriter;
-        import dmangos.world.opcodes : Opcode;
+        import dmangos.world.session.opcodes : Opcode;
         import dmangos.world.spells.spellids : AuraType;
 
         const amount = aura.amount[i] > 0 ? aura.amount[i] : 0;

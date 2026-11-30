@@ -23,8 +23,8 @@ import dmangos.world.creatures.creature : Creature, TempSpawnType;
 import dmangos.world.objects.gameobject : GameObject;
 import dmangos.world.map : Map;
 import dmangos.world.objects.movement : Position;
-import dmangos.world.opcodes : ChatType, Opcode;
-import dmangos.world.player : Player;
+import dmangos.world.session.opcodes : ChatType, Opcode;
+import dmangos.world.character.player : Player;
 import dmangos.world.realspelltests : RealWorld;
 import dmangos.world.testclient : TestClient;
 import dmangos.world.combat.unit : Blow, dealDamage, UnitRef;
@@ -82,7 +82,7 @@ final class Scene
     this(uint mapId, Position at, const(ubyte)[] classes, uint level = 60, uint seed = 20_261_120, bool withTerrain = false,
         bool cluster = false)
     {
-        import dmangos.world.packets : ClientTeleportAck;
+        import dmangos.world.session.packets : ClientTeleportAck;
 
         w = RealWorld.make(seed, withTerrain);
         if (cluster)
@@ -209,7 +209,7 @@ final class Scene
     /// Character `k` moved (a teleport on the map) to two yards off `at`.
     void moveHero(size_t k, Position at)
     {
-        import dmangos.world.packets : ClientTeleportAck;
+        import dmangos.world.session.packets : ClientTeleportAck;
 
         auto me = heroes[k].session.inWorld;
         auto to = at;
@@ -388,7 +388,7 @@ final class Scene
     /// Every character moves to `at` (a teleport on the map), the others a yard apart.
     void moveHeroes(Position at)
     {
-        import dmangos.world.packets : ClientTeleportAck;
+        import dmangos.world.session.packets : ClientTeleportAck;
 
         foreach (k, ref h; heroes)
         {
@@ -534,7 +534,7 @@ final class Scene
     /// The first character speaks to `c` and picks, in turn, the options at `options` of its menus.
     void gossip(Creature c, const(uint)[] options)
     {
-        import dmangos.world.packets : ClientGossipSelectOption, ClientNpcGuid;
+        import dmangos.world.session.packets : ClientGossipSelectOption, ClientNpcGuid;
 
         heroes[0].write(Opcode.CMSG_GOSSIP_HELLO, ClientNpcGuid(c.guid));
         listen();
@@ -574,7 +574,7 @@ final class Scene
     /// The first character walks into area trigger `id` (`AreaTrigger.dbc`): moved to its middle, its client says so.
     void enterTrigger(uint id)
     {
-        import dmangos.world.packets : ClientTeleportAck;
+        import dmangos.world.session.packets : ClientTeleportAck;
 
         const entry = w.context.client.areaTriggers.lookup(id);
         assert(entry !is null && entry.mapId == mapId, format!"no area trigger %s on map %s"(id, mapId));
@@ -611,7 +611,7 @@ final class Scene
     /// The first character uses the game object `go` (it must be within reach).
     void use(GameObject go)
     {
-        import dmangos.world.packets : ClientGuid;
+        import dmangos.world.session.packets : ClientGuid;
 
         heroes[0].write(Opcode.CMSG_GAMEOBJ_USE, ClientGuid(go.guid));
         listen();
@@ -636,7 +636,7 @@ final class Scene
     ubyte useCarriedItem(uint entry, const imported!"dmangos.world.spells.spellcast".SpellTargets targets)
     {
         import dmangos.bytes : ByteWriter;
-        import dmangos.world.inventory : Item, isInventoryPos;
+        import dmangos.world.character.inventory : Item, isInventoryPos;
 
         auto me = heroes[0].session.inWorld;
         Item carried;
@@ -711,7 +711,7 @@ final class Scene
     /// One character of the given race, class and level at `at`, in a new copy for a dungeon.
     this(uint mapId, Position at, Race race, ubyte classId = classWarrior, uint level = 60, uint seed = 20_261_120)
     {
-        import dmangos.world.packets : ClientTeleportAck;
+        import dmangos.world.session.packets : ClientTeleportAck;
 
         w = RealWorld.make(seed);
         this.mapId = mapId;
@@ -732,11 +732,11 @@ final class Scene
     }
 
     /// The first character's state in `quest` (`QuestState.none` if it has none).
-    imported!"dmangos.world.quests".QuestState questState(uint quest)
+    imported!"dmangos.world.character.quests".QuestState questState(uint quest)
     {
         if (auto q = quest in heroes[0].session.inWorld.player.questStatus)
             return q.status;
-        return imported!"dmangos.world.quests".QuestState.none;
+        return imported!"dmangos.world.character.quests".QuestState.none;
     }
 
     /**
@@ -747,7 +747,7 @@ final class Scene
     bool takeQuest(Creature giver, uint quest)
     {
         import dmangos.bytes : ByteWriter;
-        import dmangos.world.quests : QuestState, QuestStatus;
+        import dmangos.world.character.quests : QuestState, QuestStatus;
 
         auto me = heroes[0].session.inWorld;
         const q = w.context.data.quests.quest(quest);
@@ -786,7 +786,7 @@ final class Scene
     /// The first character on `quest` (as if taken from its giver), and with it `complete` if asked (its objectives done).
     void giveQuest(uint quest, bool complete = false)
     {
-        import dmangos.world.quests : QuestState;
+        import dmangos.world.character.quests : QuestState;
 
         auto me = heroes[0].session.inWorld;
         const q = w.context.data.quests.quest(quest);

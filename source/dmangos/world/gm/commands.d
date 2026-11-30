@@ -332,7 +332,7 @@ mixin template ChatCommands()
     import dmangos.world.gm.commandtable : ChatCommand, commandTable;
     import dmangos.world.creatures.creature : Creature;
     import dmangos.world.objects : HighGuid, highGuidOf;
-    import dmangos.world.opcodes : ChatType, Language;
+    import dmangos.world.session.opcodes : ChatType, Language;
     import dmangos.protocol.chat : chatPacket;
     import dmangos.world.objects.updatefields : UNIT_END, UNIT_FIELD_MINDAMAGE, UNIT_FIELD_STAT1, UNIT_FIELD_TARGET;
 
@@ -770,8 +770,8 @@ version (unittest)
     import std.algorithm.searching : canFind;
     import dmangos.auth.accounts : AccountLevel;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.opcodes;
-    import dmangos.world.player : PlayerFlags;
+    import dmangos.world.session.opcodes;
+    import dmangos.world.character.player : PlayerFlags;
     import dmangos.world.testclient;
     import dmangos.world.objects.updatefields;
 }
@@ -839,7 +839,7 @@ unittest
 
     // Levels raise the caps of the skills that go with the level, not their values.
     {
-        import dmangos.world.player : Player;
+        import dmangos.world.character.player : Player;
 
         auto me = cast(Player) gm.session.character;
         const swordsBefore = me.skillValue(skillSwords);

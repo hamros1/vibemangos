@@ -217,7 +217,7 @@ mixin template PetAuraRules()
      */
     package(dmangos.world) void updatePetAreaAuras()
     {
-        import dmangos.world.player : DeathState;
+        import dmangos.world.character.player : DeathState;
 
         if (player is null)
             return;

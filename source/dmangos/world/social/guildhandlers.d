@@ -39,8 +39,8 @@ mixin template GuildHandlers()
     import dmangos.world.data.database : GuildMemberRecord, GuildRankRecord, GuildRecord;
     import dmangos.world.social.guild;
     import dmangos.world.social.guildhandlers;
-    import dmangos.world.opcodes;
-    import dmangos.world.packets : ClientGuid;
+    import dmangos.world.session.opcodes;
+    import dmangos.world.session.packets : ClientGuid;
     import dmangos.world.objects.updatefields : ITEM_FIELD_ENCHANTMENT, PLAYER_GUILDID, PLAYER_GUILDRANK;
 
     private uint guildInvited;     // the guild that invited this player
@@ -297,7 +297,7 @@ mixin template GuildHandlers()
     @Handles(Opcode.CMSG_PETITION_BUY, WorldState.inWorld)
     void handlePetitionBuy(const ClientPetitionBuy request)
     {
-        import dmangos.world.inventory : InventoryResult, ItemPosCount;
+        import dmangos.world.character.inventory : InventoryResult, ItemPosCount;
         import dmangos.world.defines : nullBag, nullSlot;
         import dmangos.world.creatures.npchandlers : NpcFlag;
 
@@ -922,7 +922,7 @@ unittest
     import dmangos.auth.accounts : AccountLevel;
     import dmangos.world.social.guild;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.opcodes;
+    import dmangos.world.session.opcodes;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
     import dmangos.world.objects.updatefields : PLAYER_GUILDID, PLAYER_GUILDRANK;
@@ -1028,9 +1028,9 @@ unittest
     import dmangos.world.creatures.creature : CreatureSpawn;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
-    import dmangos.world.opcodes;
-    import dmangos.world.packets : ClientGuid;
-    import dmangos.world.player : Player;
+    import dmangos.world.session.opcodes;
+    import dmangos.world.session.packets : ClientGuid;
+    import dmangos.world.character.player : Player;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
 
@@ -1083,7 +1083,7 @@ unittest
     assert(me.money == Copper(4000), "ten silver");
     assert(me.hasItem(guildCharter), "the charter");
     import dmangos.world.defines : inventorySlotBag0, inventorySlotItemEnd;
-    import dmangos.world.inventory : Item;
+    import dmangos.world.character.inventory : Item;
 
     Item charterItem;
     foreach (ubyte slot; 0 .. inventorySlotItemEnd)

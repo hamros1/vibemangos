@@ -18,7 +18,7 @@ import dmangos.bytes : ByteWriter;
 import dmangos.protocol.packet : Packet;
 import dmangos.vmap.math : putVector;
 import dmangos.world.objects.movement : MovementInfo, MoveType, Position;
-import dmangos.world.opcodes : Opcode;
+import dmangos.world.session.opcodes : Opcode;
 import dmangos.world.objects.spline : MonsterMoveType, MoveSpline, packXYZ, SplineFlags;
 
 /// The orders that only name the player and count, which its client acknowledges.

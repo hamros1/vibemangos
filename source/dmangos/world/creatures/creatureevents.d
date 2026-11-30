@@ -467,8 +467,8 @@ version (unittest)
     import dmangos.world.creatures.creature : Creature;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
-    import dmangos.world.opcodes : Opcode;
-    import dmangos.world.packets : ClientGuid;
+    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.world.session.packets : ClientGuid;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
     import dmangos.world.objects.updatefields;
@@ -477,7 +477,7 @@ version (unittest)
     void walkTo(ref TestClient client, Position to, scope void delegate(int ms) tick)
     {
         import std.math : sqrt;
-        import dmangos.world.teleport : moveTo;
+        import dmangos.world.character.teleport : moveTo;
 
         const from = client.session.inWorld.character.position;
         const dx = to.x - from.x, dy = to.y - from.y, dz = to.z - from.z;
@@ -500,7 +500,7 @@ unittest
     import dmangos.world.spells.auras : AuraType, makeAura;
     import dmangos.world.creatures.creature : CreatureSpawn, CreatureTemplate;
     import dmangos.world.grid : cellKeyAt;
-    import dmangos.world.teleport : moveTo;
+    import dmangos.world.character.teleport : moveTo;
     import dmangos.auth.accounts : AccountLevel;
 
     auto db = newDatabase();
@@ -623,7 +623,7 @@ unittest
 {
     import std.algorithm.searching : canFind;
     import dmangos.world.creatures.eventai;
-    import dmangos.world.teleport : moveTo;
+    import dmangos.world.character.teleport : moveTo;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);

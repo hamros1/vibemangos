@@ -247,7 +247,7 @@ struct ItemRandomPropertiesEntry
 
 enum itemRandomPropertiesFormat = "nxiiixxxxxxxxxxx"; ///
 
-/// `SpellItemEnchantment.dbc`: an enchantment's effects (`dmangos.world.enchantments`).
+/// `SpellItemEnchantment.dbc`: an enchantment's effects (`dmangos.world.character.enchantments`).
 struct SpellItemEnchantmentEntry
 {
     uint id;

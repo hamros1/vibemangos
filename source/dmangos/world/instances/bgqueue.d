@@ -24,7 +24,7 @@ import core.time : Duration, MonoTime, hnsecs, msecs, seconds;
 
 import dmangos.bytes : ByteWriter;
 import dmangos.cluster.services : Call, Service, ServiceKind;
-import dmangos.world.opcodes : Opcode;
+import dmangos.world.session.opcodes : Opcode;
 import dmangos.world.cluster.servicecheckpoint : RealmServiceCheckpoint;
 
 /// A battleground type: the index of `BattlemasterList.dbc` and of `battleground_template`.

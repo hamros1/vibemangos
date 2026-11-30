@@ -74,7 +74,7 @@ final class Rituals
     import dmangos.cluster.protocol : PartySummon;
     import dmangos.world.objects.gameobject : GameObject, GameObjectSpawn, GameObjectType;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.opcodes : Opcode;
+    import dmangos.world.session.opcodes : Opcode;
     import dmangos.world.objects.rituals : RitualData, summonAcceptSeconds;
     import dmangos.world.spells.spellcast : duration, SpellTargets, TargetFlags;
     import dmangos.world.spells : SpellInfo;
@@ -460,7 +460,7 @@ final class Rituals
      * summon is answered the same way (`dmangos.world.gm.admin`).
      */
     @Handles(Opcode.CMSG_SUMMON_RESPONSE, WorldState.inWorld)
-    void handleSummonResponse(const imported!"dmangos.world.packets".ClientSummonResponse response)
+    void handleSummonResponse(const imported!"dmangos.world.session.packets".ClientSummonResponse response)
     {
         import dmangos.log : warning;
         import dmangos.mysql : DatabaseException;
@@ -542,7 +542,7 @@ unittest
     import dmangos.world.data.clientdata : spellDurationFormat;
     import dmangos.world.creatures.creature : TempSpawnType;
     import dmangos.world.grid : cellKeyAt;
-    import dmangos.world.inworld : ArrivalAction;
+    import dmangos.world.session.inworld : ArrivalAction;
     import dmangos.world.cluster.replication : encodeState;
     import dmangos.world.objects.gameobject : GameObject, GameObjectTemplate, GameObjectType;
     import dmangos.world.spells.spellcast : SpellTargets, TargetFlags;
@@ -673,7 +673,7 @@ unittest
     import dmangos.cluster.protocol : GroupMemberState, GroupState, PartySummon, PresenceEntry;
     import dmangos.world.creatures.creature : TempSpawnType;
     import dmangos.world.grid : cellKeyAt;
-    import dmangos.world.inworld : ArrivalAction;
+    import dmangos.world.session.inworld : ArrivalAction;
     import dmangos.world.cluster.replication : encodeState;
     import dmangos.world.testclient;
 

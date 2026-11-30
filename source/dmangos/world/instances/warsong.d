@@ -20,7 +20,7 @@ import core.time : Duration, seconds;
 import dmangos.bytes : ByteWriter;
 import dmangos.world.instances.battleground;
 import dmangos.world.objects.gameobject : GameObject;
-import dmangos.world.opcodes : ChatType;
+import dmangos.world.session.opcodes : ChatType;
 
 /// `BG_WS_MAX_TEAM_SCORE`, `BG_WS_FLAG_RESPAWN_TIME`, `BG_WS_FLAG_DROP_TIME`
 enum uint maxCaptures = 3;
@@ -461,7 +461,7 @@ unittest
     import dmangos.world.grid : cellKeyAt;
     import dmangos.world.map : MapObject;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.opcodes : Opcode;
+    import dmangos.world.session.opcodes : Opcode;
     import dmangos.world.testclient;
     import dmangos.world.testdata : mapWarsongGulch, raceOrc;
 

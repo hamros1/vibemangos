@@ -59,7 +59,7 @@ through. A part takes what it uses when it is made, wired once where it is made,
 | role | module | what it gives |
 |---|---|---|
 | `WorldEnvironment` | world/worldenvironment.d | the client's and the world's data, the settings, the time, the node, whether it may write, the database |
-| `PlayerDirectory` | world/character.d | the players here (by guid or name, all of them), and where another node's are |
+| `PlayerDirectory` | world/character/package.d | the players here (by guid or name, all of them), and where another node's are |
 | `MapDirectory` | world/map.d | a map, or a copy of one, by id |
 | `IdSource` | world/idsource.d | new ids: item guids, mail ids, temporary counters, the gameplay sequence |
 | `ScriptWorld` | world/scriptworld.d | the scripts of spells, area triggers, items and dungeons; database scripts; signals; conditions |

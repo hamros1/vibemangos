@@ -75,7 +75,7 @@ final class ObjectRespawns
     }
 
     package(dmangos.world) InstanceChestRecord checkpointReward(Map map, GameObject go,
-        const imported!"dmangos.world.loot".LootItem claimed = null, ulong looter = 0)
+        const imported!"dmangos.world.character.loot".LootItem claimed = null, ulong looter = 0)
     {
         import dmangos.bytes : ByteWriter;
         import dmangos.world.instances.instancescripting : toHex;
@@ -126,7 +126,7 @@ final class ObjectRespawns
         import dmangos.log : warning;
         import dmangos.world.objects.gameobject : GoLootState;
         import dmangos.world.instances.instancescripting : fromHex;
-        import dmangos.world.loot : Loot;
+        import dmangos.world.character.loot : Loot;
         import std.algorithm.searching : all;
 
         const remaining = reward.expiresAt - env.unixTime;

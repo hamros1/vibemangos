@@ -33,7 +33,7 @@ import std.algorithm.searching : canFind;
 import std.format : format;
 import dmangos.world.creatures.creature : Creature, TempSpawnType;
 import dmangos.world.objects.movement : Position;
-import dmangos.world.opcodes : Opcode;
+import dmangos.world.session.opcodes : Opcode;
 import dmangos.world.realspelltests : haveRealData, RealWorld;
 import dmangos.world.realspellsweep : auraMeasureName, auraMeasureOn, harms, isImmunityMeasure, hasDispellable, objectNear, summoned,
     summonsCreature, summonsObject, Who, whoOf;
@@ -391,7 +391,7 @@ private final class NpcSweeper
         import dmangos.world.creatures.creaturecasting : isArcaneMissilesChannel;
         import dmangos.world.creatures.eventai : castForceTargetSelf;
         import dmangos.world.objects.movement : jumpGravity, MovementFlags, MovementInfo;
-        import dmangos.world.packets : ClientTeleportAck;
+        import dmangos.world.session.packets : ClientTeleportAck;
         import dmangos.world.combat.relations : canAttack;
         import dmangos.world.spells.spellcast : castTime, isNextMeleeSwingSpell, radius, range;
 
@@ -1178,7 +1178,7 @@ private final class NpcSweeper
     private TestClient player(uint guid, ubyte classId, uint level, Position at)
     {
         import dmangos.auth.accounts : AccountLevel;
-        import dmangos.world.player : CharacterData, Player;
+        import dmangos.world.character.player : CharacterData, Player;
         import dmangos.world.testclient : loggedIn;
 
         auto clock = &w.now;

@@ -19,8 +19,8 @@ import dmangos.world.config : WorldConfig;
 import dmangos.world.context : WorldContext;
 import dmangos.world.data.database : MemoryWorldDatabase;
 import dmangos.world.objects.movement : Position;
-import dmangos.world.opcodes : Opcode;
-import dmangos.world.player : CharacterData, Player;
+import dmangos.world.session.opcodes : Opcode;
+import dmangos.world.character.player : CharacterData, Player;
 import dmangos.world.spells.spellcast : SpellCastResult, SpellTargets, TargetFlags;
 import dmangos.world.testclient;
 import dmangos.world.testdata : raceHuman, raceOrc;
@@ -494,7 +494,7 @@ unittest
     import dmangos.world.creatures.creature : TempSpawnType;
     import dmangos.world.objects.dynobject : DynamicObject;
     import dmangos.world.grid : cellKeyAt;
-    import dmangos.world.inworld : ArrivalAction;
+    import dmangos.world.session.inworld : ArrivalAction;
     import dmangos.world.cluster.replication : encodeState;
     import dmangos.world.objects.updatefields : UNIT_CHANNEL_SPELL, UNIT_FIELD_HEALTH;
 
@@ -961,7 +961,7 @@ unittest
 {
     import dmangos.world.creatures.creature : TempSpawnType;
     import dmangos.world.grid : cellKeyAt;
-    import dmangos.world.inworld : ArrivalAction;
+    import dmangos.world.session.inworld : ArrivalAction;
     import dmangos.world.cluster.replication : encodeState;
     import dmangos.world.spells.spellcast : castTime;
     import dmangos.world.objects.updatefields : UNIT_FIELD_POWER1;
@@ -1007,7 +1007,7 @@ unittest
     import dmangos.world.creatures.creature : TempSpawnType;
     import dmangos.world.objects.dynobject : DynamicObject;
     import dmangos.world.grid : cellKeyAt;
-    import dmangos.world.inworld : ArrivalAction;
+    import dmangos.world.session.inworld : ArrivalAction;
     import dmangos.world.cluster.replication : encodeState;
     import dmangos.world.objects.updatefields : PLAYER_FARSIGHT, UNIT_CHANNEL_SPELL;
 
@@ -1060,7 +1060,7 @@ unittest
     import std.format : format;
     import dmangos.cluster.protocol : MindVisionTarget, PresenceEntry;
     import dmangos.world.grid : cellKeyAt;
-    import dmangos.world.playercreate : NewSpell;
+    import dmangos.world.character.playercreate : NewSpell;
     import dmangos.world.objects.updatefields : PLAYER_FARSIGHT, UNIT_CHANNEL_SPELL, UNIT_FIELD_POWER1;
 
     if (!haveRealData())
@@ -1139,7 +1139,7 @@ unittest
 {
     import dmangos.cluster.protocol : GroupMemberState, GroupState, TotemWeaponEnchant;
     import dmangos.world.defines : equipmentSlotMainhand, inventorySlotBag0;
-    import dmangos.world.enchantments : EnchantmentSlot;
+    import dmangos.world.character.enchantments : EnchantmentSlot;
     import dmangos.world.grid : cellKeyAt;
     import dmangos.world.social.group : GroupType;
     import dmangos.world.cluster.replication : encodePlayerState, encodeState;
@@ -1211,7 +1211,7 @@ unittest
 {
     import dmangos.world.creatures.creature : TempSpawnType;
     import dmangos.world.grid : cellKeyAt;
-    import dmangos.world.inworld : ArrivalAction;
+    import dmangos.world.session.inworld : ArrivalAction;
     import dmangos.world.cluster.replication : encodeState;
     import dmangos.world.objects.updatefields : UNIT_FIELD_HEALTH, UNIT_FIELD_MAXHEALTH;
 
@@ -1263,7 +1263,7 @@ unittest
     import dmangos.cluster.regions : CellRect, Region, RegionState;
     import dmangos.world.spells.auras : AuraType;
     import dmangos.world.grid : cellCoordinate, cellKeyAt;
-    import dmangos.world.inworld : ArrivalAction;
+    import dmangos.world.session.inworld : ArrivalAction;
     import dmangos.world.objects.updatefields : UNIT_CHANNEL_SPELL, UNIT_FIELD_HEALTH, UNIT_FIELD_MAXHEALTH;
 
     if (!haveRealData())
@@ -1396,7 +1396,7 @@ unittest
     import dmangos.world.spells.classspells : CustomValues;
     import dmangos.world.creatures.creature : TempSpawnType;
     import dmangos.world.grid : cellCoordinate, cellKeyAt;
-    import dmangos.world.inworld : ArrivalAction;
+    import dmangos.world.session.inworld : ArrivalAction;
     import dmangos.world.cluster.replication : encodePlayerState, encodeState;
     import dmangos.world.objects.updatefields : UNIT_FIELD_HEALTH, UNIT_FIELD_MAXHEALTH;
 
@@ -1693,7 +1693,7 @@ unittest
     import dmangos.cluster.protocol : AreaDamage;
     import dmangos.cluster.regions : CellRect, Region, RegionState;
     import dmangos.world.creatures.creature : TempSpawnType;
-    import dmangos.world.inworld : ArrivalAction;
+    import dmangos.world.session.inworld : ArrivalAction;
     import dmangos.world.defines : inventorySlotBag0;
     import dmangos.world.grid : cellCoordinate, cellKeyAt, cellSize;
     import dmangos.world.cluster.replication : encodePlayerState, encodeState;
@@ -2319,7 +2319,7 @@ unittest
 private void wield(ref TestClient who, uint entry)
 {
     import dmangos.world.defines : inventorySlotBag0;
-    import dmangos.world.packets : ClientItemPos;
+    import dmangos.world.session.packets : ClientItemPos;
 
     auto me = who.session.inWorld;
     me.storeLoot(entry, 1, 0, false);
@@ -2340,7 +2340,7 @@ private void wield(ref TestClient who, uint entry)
  */
 unittest
 {
-    import dmangos.world.player : DeathState;
+    import dmangos.world.character.player : DeathState;
     import dmangos.world.combat.unit : Blow, UnitRef;
     import dmangos.world.objects.updatefields : PLAYER_SELF_RES_SPELL;
 

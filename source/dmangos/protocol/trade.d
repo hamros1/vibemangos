@@ -6,7 +6,7 @@ module dmangos.protocol.trade;
 import dmangos.serialization;
 import dmangos.bytes : ByteWriter;
 import dmangos.protocol.packet : Packet;
-import dmangos.world.opcodes : Opcode;
+import dmangos.world.session.opcodes : Opcode;
 import dmangos.world.social.tradehandlers : TradeStatus;
 
 /// `SMSG_TRADE_STATUS`: the trade's state; with `trader` when it begins, the result when the window closes.

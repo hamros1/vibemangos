@@ -391,8 +391,8 @@ unittest
         goFlagLocked, goStateActiveAlternative, goStateReady;
     import dmangos.world.creatures.eventai : castTriggered;
     import dmangos.world.grid : cellKeyAt;
-    import dmangos.world.player : Player;
-    import dmangos.world.quests : Quest, QuestState, QuestStatus, specialKillOrCast;
+    import dmangos.world.character.player : Player;
+    import dmangos.world.character.quests : Quest, QuestState, QuestStatus, specialKillOrCast;
     import dmangos.world.cluster.replication : encodePlayerState, encodeState;
     import dmangos.world.spells.spellhandlers : testSpell;
     import dmangos.world.testclient;
@@ -611,8 +611,8 @@ unittest
     import dmangos.world.creatures.creature : Creature, CreatureSpawn;
     import dmangos.world.creatures.eventai : castTriggered;
     import dmangos.world.grid : cellKeyAt;
-    import dmangos.world.inworld : ArrivalAction;
-    import dmangos.world.player : Player;
+    import dmangos.world.session.inworld : ArrivalAction;
+    import dmangos.world.character.player : Player;
     import dmangos.world.cluster.replication : encodeState, Replicator;
     import dmangos.world.spells.spellcast : SpellMissInfo, SpellTargets, TargetFlags, spellAttrEx2CantCrit,
         spellAttrEx3AlwaysHit;
@@ -911,8 +911,8 @@ unittest
     import dmangos.world.data.clientdata : spellDurationFormat;
     import dmangos.world.creatures.creature : Creature, CreatureSpawn;
     import dmangos.world.grid : cellCoordinate, cellKeyAt;
-    import dmangos.world.player : Player;
-    import dmangos.world.quests : Quest, QuestState, QuestStatus, specialKillOrCast;
+    import dmangos.world.character.player : Player;
+    import dmangos.world.character.quests : Quest, QuestState, QuestStatus, specialKillOrCast;
     import dmangos.world.cluster.replication : encodePlayerState, encodeState;
     import dmangos.world.spells.spellhandlers : testSpell;
     import dmangos.world.spells.spellids : AuraType;
@@ -1245,7 +1245,7 @@ unittest
     import dmangos.world.creatures.dbscripts : DbScriptStep, DbScriptType, ScriptCommand, ScriptFlag;
     import dmangos.world.creatures.eventai : castTriggered;
     import dmangos.world.grid : cellKeyAt;
-    import dmangos.world.player : Player;
+    import dmangos.world.character.player : Player;
     import dmangos.world.cluster.replication : encodePlayerState, encodeState;
     import dmangos.world.spells.spellcast : SpellMissInfo, spellAttrEx3AlwaysHit;
     import dmangos.world.spells.spellhandlers : testSpell;

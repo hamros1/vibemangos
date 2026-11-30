@@ -7,7 +7,7 @@ import dmangos.protocol.packet : ServerPacket;
 import dmangos.serialization;
 import dmangos.bytes : ByteWriter;
 import dmangos.protocol.packet : Packet;
-import dmangos.world.opcodes : ChatType, Language, Opcode;
+import dmangos.world.session.opcodes : ChatType, Language, Opcode;
 
 /**
  * `SMSG_MESSAGECHAT` for the message types a player sends, and the server's own (`CHAT_MSG_SYSTEM`, a

@@ -9,8 +9,8 @@ import std.exception : enforce;
 import dmangos.bytes;
 import dmangos.protocol.packet : Packet, ServerPacket;
 import dmangos.serialization;
-import dmangos.world.opcodes;
-import dmangos.world.packets; // the other groups' types
+import dmangos.world.session.opcodes;
+import dmangos.world.session.packets; // the other groups' types
 
 /// `CMSG_NAME_QUERY`
 struct ClientNameQuery
@@ -37,7 +37,7 @@ struct ClientItemQuerySingle
     ulong guid;
 }
 
-/// `SMSG_ITEM_QUERY_SINGLE_RESPONSE`; the body is built by `dmangos.world.queries`.
+/// `SMSG_ITEM_QUERY_SINGLE_RESPONSE`; the body is built by `dmangos.world.session.queries`.
 struct ServerItemQueryResponse
 {
     mixin ServerPacket!(Opcode.SMSG_ITEM_QUERY_SINGLE_RESPONSE);

@@ -13,7 +13,7 @@ import std.format : format;
 import dmangos.bytes : ByteWriter;
 import dmangos.world.gm.commands;
 import dmangos.world.data.database : TicketRecord;
-import dmangos.world.opcodes : Opcode;
+import dmangos.world.session.opcodes : Opcode;
 
 /// Reads the numeric ticket prefix used by the legacy GM client.
 long leadingNumber(string text)

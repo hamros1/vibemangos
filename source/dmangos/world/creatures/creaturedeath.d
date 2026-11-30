@@ -14,7 +14,7 @@ import dmangos.world.objects : temporaryCounterStart;
 import dmangos.world.instances.bgqueue : battlegroundOfMap;
 import dmangos.world.data.database : DungeonFightCheckpoint, InstanceChestRecord, InstanceCorpseRecord, PickpocketRecord,
     QuestActorCheckpoint, WorldDatabase;
-import dmangos.world.loot : Loot, LootItem;
+import dmangos.world.character.loot : Loot, LootItem;
 import dmangos.world.map : Map, MapObject;
 import dmangos.world.objects : HighGuid, makeGuid;
 import dmangos.world.data.worlddata : PoolMember;
@@ -175,7 +175,7 @@ final class DeadCreatures
     package(dmangos.world) void restorePickpocket(Map map, Creature creature)
     {
         import dmangos.world.instances.instancescripting : fromHex;
-        import dmangos.world.loothandlers : bindCreatureLoot;
+        import dmangos.world.character.loothandlers : bindCreatureLoot;
 
         if (!canCheckpointPickpocket(creature))
             return;

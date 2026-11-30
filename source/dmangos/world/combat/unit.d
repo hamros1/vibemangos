@@ -18,7 +18,7 @@ import dmangos.world.spells.auras : Aura, AuraSet, makeAura;
 import dmangos.world.combat : Fighter, MeleeDamage, MeleeHitOutcome, VictimState;
 import dmangos.world.creatures.creature : Creature;
 import dmangos.world.map : Map;
-import dmangos.world.opcodes : Opcode;
+import dmangos.world.session.opcodes : Opcode;
 import dmangos.world.combat.relations : Relating;
 import dmangos.world.character : Character;
 import dmangos.world.spells : SpellInfo;
@@ -782,7 +782,7 @@ private void deathProcs(Creature creature, Map map)
 private void deathItems(Creature creature, Map map)
 {
     import dmangos.world.spells.auras : AuraType;
-    import dmangos.world.experience : grayLevel;
+    import dmangos.world.character.experience : grayLevel;
     import dmangos.world.objects.updatefields : UNIT_FIELD_LEVEL;
 
     enum uint soulShard = 6265;

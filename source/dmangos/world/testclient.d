@@ -18,8 +18,8 @@ public import dmangos.serialization : deserialize, serialize;
 public import dmangos.world.config : WorldConfig;
 public import dmangos.world.data.database : CharacterRecord, MemoryWorldDatabase;
 public import dmangos.world.names : CharNameResult;
-public import dmangos.world.opcodes;
-public import dmangos.world.packets;
+public import dmangos.world.session.opcodes;
+public import dmangos.world.session.packets;
 public import dmangos.world.session : WorldSession, WorldState;
 public import dmangos.world.testdata;
 
@@ -27,12 +27,12 @@ import std.bitmanip : bigEndianToNative, littleEndianToNative, nativeToBigEndian
 
 import dmangos.crypto.hash : sha1;
 import dmangos.log;
-import dmangos.world.addons : ClientAddon, makeAddonBlock, standardAddonCrc;
-import dmangos.world.crypt : CipherState;
+import dmangos.world.session.addons : ClientAddon, makeAddonBlock, standardAddonCrc;
+import dmangos.world.session.crypt : CipherState;
 import dmangos.world.context : PlayerRelay;
 import dmangos.world.data.database : WorldAccount;
 import dmangos.world.data.worlddata : ItemTemplate, PlayerInfo, WorldData;
-import dmangos.world.player : CharacterData;
+import dmangos.world.character.player : CharacterData;
 
 /// An in-memory link for a test that moves one player from its home to another node.
 final class TestPlayerRelay : PlayerRelay
@@ -398,7 +398,7 @@ TestClient loggedIn(WorldContext context, MemoryWorldDatabase db, uint guid, str
 void assertSeesItself(ref TestClient client, string file = __FILE__, size_t line = __LINE__)
 {
     import std.format : format;
-    import dmangos.world.player : Player;
+    import dmangos.world.character.player : Player;
     import dmangos.world.objects.updatefields : PLAYER_END, TypeId, typeMaskOf, updateFields;
 
     string nameOf(size_t slot)

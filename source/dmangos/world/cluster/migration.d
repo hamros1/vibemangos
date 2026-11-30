@@ -12,7 +12,7 @@ import dmangos.world.creatures.creature : Creature, CreatureParts, CreatureSpawn
 import dmangos.world.objects.gameobject : GameObject, GameObjectSpawn, GameObjectTemplate, GameObjectType, GoLootState;
 import dmangos.world.grid : cellKeyAt;
 import dmangos.world.objects : HighGuid, highGuidOf, makeGuid, temporaryCounterStart, UpdateValues;
-import dmangos.world.loot : Loot, LootItem, maxLootItems;
+import dmangos.world.character.loot : Loot, LootItem, maxLootItems;
 import dmangos.world.map : Inhabitant, Map, MapObject, MapSettings, VisibilityFacts;
 import dmangos.world.context : WorldContext;
 
@@ -365,8 +365,8 @@ final class MigrantKeeper
     package(dmangos.world) void bindMigrantLoot(MapObject restored, Map destination)
     {
         import dmangos.world.objects.gameobjecthandlers : bindChestLoot;
-        import dmangos.world.loothandlers : bindCreatureLoot, bindLootDelivery;
-        import dmangos.world.loot : Loot, LootRule;
+        import dmangos.world.character.loothandlers : bindCreatureLoot, bindLootDelivery;
+        import dmangos.world.character.loot : Loot, LootRule;
 
         Loot loot;
         if (auto chest = cast(GameObject) restored)

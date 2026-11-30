@@ -186,7 +186,7 @@ unittest
     import core.time : MonoTime, msecs;
     import std.algorithm.searching : canFind;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.opcodes : Opcode;
+    import dmangos.world.session.opcodes : Opcode;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
     import dmangos.world.events.weatherservice : WeatherHost;

@@ -33,7 +33,7 @@ for a fresh install and [live tests](#live-tests-against-real-data) for the scri
 
 ### Handle a new client packet
 
-1. **Opcode.** Add it to `world/opcodes.d`, in value order, with the
+1. **Opcode.** Add it to `world/session/opcodes.d`, in value order, with the
    opcode's conventional upper-case name (`CMSG_...`, `SMSG_...`, `MSG_...`) and its value in the
    1.12 client's protocol.
 2. **Layout.** Add the packet struct to its group in `protocol/` (docs/PROTOCOL.md). A client packet is a plain struct:
@@ -90,8 +90,8 @@ module dmangos.world.groups;
 /// Group handlers, mixed into Character.
 mixin template GroupHandlers()
 {
-    import dmangos.world.opcodes;
-    import dmangos.world.packets;
+    import dmangos.world.session.opcodes;
+    import dmangos.world.session.packets;
 private:
     @Handles(Opcode.CMSG_GROUP_INVITE, WorldState.inWorld)
     void handleGroupInvite(const ClientGroupInvite request) { ... }
@@ -135,7 +135,7 @@ column → field pairs that the loader is generated from. Validate the rows as t
 ### Read or write the characters database
 
 1. Declare the method in the `WorldDatabase` interface (`world/data/database.d`).
-2. Write the SQL in `CharacterStatements` (`world/characterdb.d`), against the schema's columns
+2. Write the SQL in `CharacterStatements` (`world/character/characterdb.d`), against the schema's columns
    exactly (the rows must stay readable by any server on the same schema), and forward to it from
    `MySqlWorldDatabase`.
 3. Implement it in `MemoryWorldDatabase`, so tests can see what was written.
@@ -227,7 +227,7 @@ used. Test a script with the world in memory (`scripttests.d` has a boss and a d
 
 ### Teleport a player
 
-Call `teleportTo(map, Position(x, y, z, o))` (`world/teleport.d`). It checks the destination and,
+Call `teleportTo(map, Position(x, y, z, o))` (`world/character/teleport.d`). It checks the destination and,
 for another map, the map's entrance requirements; it returns false if the player may not go.
 Never set `player.data.map` yourself: the client must load the map first.
 

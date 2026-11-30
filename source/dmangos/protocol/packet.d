@@ -4,7 +4,7 @@
  */
 module dmangos.protocol.packet;
 
-import dmangos.world.opcodes : Opcode;
+import dmangos.world.session.opcodes : Opcode;
 
 /// One server packet: what a sink (`deliver`, `sendToObservers`, ...) sends.
 struct Packet

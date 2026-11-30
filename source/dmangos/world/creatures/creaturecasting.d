@@ -91,7 +91,7 @@ mixin template CreatureCasting()
         weaponSpellMiss;
     import dmangos.world.creatures.eventai;
     import dmangos.world.creatures.motion : launch, stopMoving;
-    import dmangos.world.opcodes : ChatType, Language, Opcode;
+    import dmangos.world.session.opcodes : ChatType, Language, Opcode;
     import dmangos.protocol.chat : monsterChatPacket;
     import dmangos.world.combat.relations : canAttack;
     import dmangos.world.spells.spellcast : castTime, duration, effectValue, isNextMeleeSwingSpell, powerCost, radius, range, SpellMissInfo, SpellTargets, TargetFlags, TargetResult, preventionPacify, preventionSilence;
@@ -2193,7 +2193,7 @@ mixin template CreatureCasting()
     void scriptMelee(bool on)
     {
         import dmangos.protocol.combat : attackStartPacket;
-        import dmangos.world.opcodes : Opcode;
+        import dmangos.world.session.opcodes : Opcode;
 
         meleeEnabled = on;
         if (!on)
@@ -2691,8 +2691,8 @@ unittest
     import dmangos.world.objects.movement : Position;
     import dmangos.world.creatures.npcdata : BroadcastText;
     import dmangos.world.objects : HighGuid, makeGuid;
-    import dmangos.world.opcodes;
-    import dmangos.world.packets : ClientGuid;
+    import dmangos.world.session.opcodes;
+    import dmangos.world.session.packets : ClientGuid;
     import dmangos.world.spells.spellhandlers : testSpell;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
@@ -2807,7 +2807,7 @@ unittest
 
     // A bolt begun, and the player's interrupt (Pummel's effect): it stops.
     import dmangos.bytes : ByteWriter;
-    import dmangos.world.player : Player;
+    import dmangos.world.character.player : Player;
     import dmangos.world.spells.spellcast : SpellTargets, TargetFlags;
 
     keeper.values.set!UNIT_FIELD_POWER1(120u);
@@ -2861,8 +2861,8 @@ unittest
     import dmangos.world.creatures.creature : Creature;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
-    import dmangos.world.opcodes;
-    import dmangos.world.packets : ClientGuid;
+    import dmangos.world.session.opcodes;
+    import dmangos.world.session.packets : ClientGuid;
     import dmangos.world.spells.spellhandlers : testSpell;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
@@ -2987,7 +2987,7 @@ unittest
     import dmangos.world.creatures.eventai : castTriggered;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
-    import dmangos.world.opcodes;
+    import dmangos.world.session.opcodes;
     import dmangos.world.spells.spellhandlers : testSpell;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
@@ -3044,7 +3044,7 @@ unittest
     import dmangos.world.map : MapObject;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
-    import dmangos.world.opcodes;
+    import dmangos.world.session.opcodes;
     import dmangos.world.spells.spellhandlers : testSpell;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
@@ -3093,7 +3093,7 @@ unittest
         return n;
     }
 
-    import dmangos.world.packets : ClientGuid;
+    import dmangos.world.session.packets : ClientGuid;
 
     anduin.write(Opcode.CMSG_ATTACKSWING, ClientGuid(keeper.guid)); // it fights, and knows its map
     now += 50.msecs;

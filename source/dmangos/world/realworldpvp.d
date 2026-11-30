@@ -12,8 +12,8 @@ import dmangos.auth.accounts : AccountLevel;
 import dmangos.world.character : Character;
 import dmangos.world.objects.gameobject : GameObject;
 import dmangos.world.objects.movement : Position;
-import dmangos.world.opcodes : Opcode;
-import dmangos.world.player : CharacterData, Player;
+import dmangos.world.session.opcodes : Opcode;
+import dmangos.world.character.player : CharacterData, Player;
 import dmangos.world.realspelltests : haveRealData, RealWorld;
 import dmangos.world.testclient;
 import dmangos.world.testdata : raceHuman, raceOrc;
@@ -77,7 +77,7 @@ Told told(ref TestClient c)
         }
         else if (p.opcode == Opcode.SMSG_MESSAGECHAT)
         {
-            import dmangos.world.opcodes : ChatType;
+            import dmangos.world.session.opcodes : ChatType;
 
             const type = cast(ChatType) r.read!ubyte;
             if (type != ChatType.CHAT_MSG_MONSTER_SAY && type != ChatType.CHAT_MSG_MONSTER_YELL)
@@ -252,7 +252,7 @@ unittest
 /// Fungal Vale its holder's dead go there.
 unittest
 {
-    import dmangos.world.death : closestGraveyard;
+    import dmangos.world.character.death : closestGraveyard;
 
     if (!haveRealData())
         return;
@@ -314,7 +314,7 @@ unittest
     auto dusty = cast(Player) h.session.character;
     const allianceCamp = w.context.client.areaTriggers.lookup(turnInTriggers[PvpTeam.alliance]);
     dusty.movement.position = Position(allianceCamp.x, allianceCamp.y, allianceCamp.z, 0);
-    h.write(Opcode.CMSG_AREATRIGGER, imported!"dmangos.world.packets".ClientAreaTrigger(turnInTriggers[PvpTeam.alliance]));
+    h.write(Opcode.CMSG_AREATRIGGER, imported!"dmangos.world.session.packets".ClientAreaTrigger(turnInTriggers[PvpTeam.alliance]));
     assert(h.has(spellSilithyst));
 
     // Its own: turned in.
@@ -323,7 +323,7 @@ unittest
     dusty.movement.position = Position(camp.x, camp.y, camp.z, 0);
     told(a);
     h.read();
-    h.write(Opcode.CMSG_AREATRIGGER, imported!"dmangos.world.packets".ClientAreaTrigger(turnInTriggers[PvpTeam.horde]));
+    h.write(Opcode.CMSG_AREATRIGGER, imported!"dmangos.world.session.packets".ClientAreaTrigger(turnInTriggers[PvpTeam.horde]));
     assert(!h.has(spellSilithyst) && h.has(spellTracesOfSilithyst));
     assert(dusty.reputation.standingWith(factionCenarionCircle) == reputation + silithystReputation);
     assert(told(h).honor == 198, "a bonus honor unit at 60");
@@ -361,7 +361,7 @@ unittest
     w.context.services.local!WorldPvpHost().start(); // told
     me(a).battlegroundCastHere(spellSilithyst);
     assert(a.has(spellSilithyst));
-    a.write(Opcode.CMSG_AREATRIGGER, imported!"dmangos.world.packets".ClientAreaTrigger(turnInTriggers[PvpTeam.alliance]));
+    a.write(Opcode.CMSG_AREATRIGGER, imported!"dmangos.world.session.packets".ClientAreaTrigger(turnInTriggers[PvpTeam.alliance]));
     assert(w.context.worldPvp.state.silithus.favored == Holder.alliance);
     assert(w.context.worldPvp.state.silithus.collected == [0, 0], "a new race");
     assert(told(h).states.get(stateSilithystCollected[PvpTeam.horde], 99) == 0);
@@ -392,7 +392,7 @@ unittest
     void turnIn()
     {
         me(a).battlegroundCastHere(spellSilithyst);
-        a.write(Opcode.CMSG_AREATRIGGER, imported!"dmangos.world.packets".ClientAreaTrigger(turnInTriggers[PvpTeam.alliance]));
+        a.write(Opcode.CMSG_AREATRIGGER, imported!"dmangos.world.session.packets".ClientAreaTrigger(turnInTriggers[PvpTeam.alliance]));
     }
 
     w.served.silithus.collected = [48, 0];

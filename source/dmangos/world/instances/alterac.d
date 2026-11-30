@@ -41,7 +41,7 @@ import dmangos.world.objects.gameobject : GameObject;
 import dmangos.world.creatures.creature : Creature;
 import dmangos.world.character : Character;
 import dmangos.world.objects.movement : Position;
-import dmangos.world.opcodes : ChatType;
+import dmangos.world.session.opcodes : ChatType;
 
 /// The nodes (`AVNodeIds`): graveyards 0 to 6, towers 7 to 14.
 enum ubyte nodeFirstAid = 0, nodeStormpikeGrave = 1, nodeStoneheartGrave = 2, nodeSnowfall = 3,

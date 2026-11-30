@@ -13,7 +13,7 @@ import dmangos.bytes : ByteReader;
 import dmangos.world.spells.auras : makeAura;
 import dmangos.world.creatures.creature : Creature;
 import dmangos.world.defines : PlayerClass, Power;
-import dmangos.world.opcodes : Opcode;
+import dmangos.world.session.opcodes : Opcode;
 import dmangos.world.realspelltests : haveRealData, RealWorld;
 import dmangos.world.spells.spellcast : SpellCastResult;
 import dmangos.world.testclient;

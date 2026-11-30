@@ -1,6 +1,6 @@
 /**
  * The world packets of the 1.12 client for experience (docs/PROTOCOL.md). Moved as they were from
- * `dmangos.world.packets`, which imports them publicly while the game modules still name them there.
+ * `dmangos.world.session.packets`, which imports them publicly while the game modules still name them there.
  */
 module dmangos.protocol.experience;
 
@@ -10,9 +10,9 @@ import std.exception : enforce;
 import dmangos.bytes;
 import dmangos.protocol.packet : Packet, ServerPacket;
 import dmangos.serialization;
-import dmangos.world.crypt : HeaderCrypt, serverHeaderLength;
-import dmangos.world.opcodes;
-import dmangos.world.packets; // the other groups' types, while they move
+import dmangos.world.session.crypt : HeaderCrypt, serverHeaderLength;
+import dmangos.world.session.opcodes;
+import dmangos.world.session.packets; // the other groups' types, while they move
 
 // ---------------------------------------------------------------------------
 // Experience

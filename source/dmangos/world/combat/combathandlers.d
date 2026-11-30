@@ -22,11 +22,11 @@ mixin template CombatHandlers()
     import dmangos.world.combat;
     import dmangos.world.creatures.creature : Creature;
     import dmangos.world.defines : Power, UnitFlags;
-    import dmangos.world.opcodes;
-    import dmangos.world.packets : ClientGuid;
+    import dmangos.world.session.opcodes;
+    import dmangos.world.session.packets : ClientGuid;
     import dmangos.world.combat.relations : canAttack, canAttackNow, Relating;
-    import dmangos.world.playercreate : NewSkill;
-    import dmangos.world.inworld : ArrivalAction;
+    import dmangos.world.character.playercreate : NewSkill;
+    import dmangos.world.session.inworld : ArrivalAction;
     import dmangos.world.objects.updatefields;
     import dmangos.world.combat.unit : Blow, BlowKind, dealDamage, UnitKind, UnitRef;
 
@@ -669,7 +669,7 @@ private:
             }
             if (!weaponSlot || slot != own)
                 continue;
-            import dmangos.world.enchantments : EnchantmentType, enchantmentSlots;
+            import dmangos.world.character.enchantments : EnchantmentType, enchantmentSlots;
 
             foreach (e; 0 .. enchantmentSlots)
             {
@@ -744,7 +744,7 @@ private:
     {
         import dmangos.world.spells.aurahandlers : ProcFlag;
         import dmangos.world.character : Character;
-        import dmangos.world.experience : grayLevel;
+        import dmangos.world.character.experience : grayLevel;
 
         // A kill worth experience: auras that proc on a kill.
         if (victim.values.get!UNIT_FIELD_LEVEL > grayLevel(player.data.level))
@@ -794,8 +794,8 @@ unittest
     import dmangos.world.defines : UnitFlags;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
-    import dmangos.world.opcodes;
-    import dmangos.world.packets : ClientGuid;
+    import dmangos.world.session.opcodes;
+    import dmangos.world.session.packets : ClientGuid;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
     import dmangos.world.objects.updatefields;
@@ -910,7 +910,7 @@ unittest
     import dmangos.world.combat : HitInfo;
     import dmangos.world.creatures.creature : CreatureSpawn, VirtualItem;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.opcodes : Opcode;
+    import dmangos.world.session.opcodes : Opcode;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
     import dmangos.world.objects.updatefields;
@@ -994,11 +994,11 @@ unittest
     import dmangos.world.defines : equipmentSlotOffhand, inventorySlotBag0, InventoryType, UnitFlags;
     import dmangos.world.creatures.eventai : castTriggered;
     import dmangos.world.grid : cellKeyAt;
-    import dmangos.world.inworld : ArrivalAction;
-    import dmangos.world.inventory : itemPos, ItemPosCount;
+    import dmangos.world.session.inworld : ArrivalAction;
+    import dmangos.world.character.inventory : itemPos, ItemPosCount;
     import dmangos.world.map : Map;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.opcodes : Opcode;
+    import dmangos.world.session.opcodes : Opcode;
     import dmangos.world.cluster.replication : encodePlayerState, Replicator;
     import dmangos.world.spells.spellcast : spellAttrEx2CantCrit, spellAttrEx3AlwaysHit, spellAttrOnNextSwing1, SpellMissInfo;
     import dmangos.world.spells.spellhandlers : testSpell;

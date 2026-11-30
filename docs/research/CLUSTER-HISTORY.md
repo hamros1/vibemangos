@@ -570,7 +570,7 @@ local; what crosses nodes is what happens near a region border, and whispers.
   the others what changed of the players it simulates (name, race, class, level, gender, zone, the GM
   tag, away and busy with their message, whether it has GM permissions), and a node that links gets
   them all. A lost node's players are forgotten with it.
-* **Whispers** (`dmangos.world.whisper`) are checked and delivered where the receiver is simulated:
+* **Whispers** (`dmangos.world.session.whisper`) are checked and delivered where the receiver is simulated:
   a whisper to another node's player goes there (`Whisper`, with the sender's guid, race, permissions
   and chat tag), which runs the same `deliverWhisper` as for a local one (the GM tag against its own
   `.gm allowwhispers` list, factions) and sends the sender's copy, the away or busy reply or the

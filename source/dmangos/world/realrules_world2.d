@@ -9,7 +9,7 @@ version (unittest):
 
 import std.math : isClose;
 import dmangos.world.defines : PlayerClass, Stat;
-import dmangos.world.player : Player;
+import dmangos.world.character.player : Player;
 import dmangos.world.realspelltests : haveRealData, RealWorld;
 import dmangos.world.objects.updatefields;
 
@@ -166,7 +166,7 @@ unittest
 /// a rogue 29 and 14.5, a hunter 53 and 26.5.
 unittest
 {
-    import dmangos.world.stats : ChanceInputs, meleeChances;
+    import dmangos.world.character.stats : ChanceInputs, meleeChances;
 
     void check(ubyte classId, float crit, float dodge)
     {
@@ -203,8 +203,8 @@ unittest
 /// with no roll window; the warrior, who can wear mail, rolls for it.
 unittest
 {
-    import dmangos.world.loot : Loot, LootItem, LootRoll, LootRule, Looter;
-    import dmangos.world.opcodes : Opcode;
+    import dmangos.world.character.loot : Loot, LootItem, LootRoll, LootRule, Looter;
+    import dmangos.world.session.opcodes : Opcode;
     import std.algorithm.searching : canFind;
 
     if (!haveRealData())

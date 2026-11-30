@@ -28,7 +28,7 @@ module dmangos.world.social.meetingstone;
 
 import std.sumtype : SumType;
 
-import dmangos.world.opcodes : Opcode;
+import dmangos.world.session.opcodes : Opcode;
 
 /// The roles a player can fill, as bits.
 enum Role : ubyte

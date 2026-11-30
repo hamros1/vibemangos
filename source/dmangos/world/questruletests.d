@@ -1,5 +1,5 @@
 /**
- * Session tests of the quest rules CMaNGOS keeps and `dmangos.world.questhandlers` follows: "each of all"
+ * Session tests of the quest rules CMaNGOS keeps and `dmangos.world.character.questhandlers` follows: "each of all"
  * exclusive groups, spell-cast and quest-complete-effect credit, the source item taken back, quests failed on
  * release, raid groups, and what the client is told of quest items it receives.
  */
@@ -13,9 +13,9 @@ import dmangos.bytes : ByteReader, ByteWriter;
 import dmangos.world.creatures.creature : Creature;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.objects : HighGuid, makeGuid;
-import dmangos.world.opcodes;
-import dmangos.world.player : Player;
-import dmangos.world.quests;
+import dmangos.world.session.opcodes;
+import dmangos.world.character.player : Player;
+import dmangos.world.character.quests;
 import dmangos.world.spells.spellcast : SpellTargets, TargetFlags;
 import dmangos.world.spells.spellhandlers : testSpell;
 import dmangos.world.spells.spellids : DamageClass, ImplicitTarget;
@@ -89,7 +89,7 @@ unittest
  */
 unittest
 {
-    import dmangos.world.packets : ServerItemPushResult;
+    import dmangos.world.session.packets : ServerItemPushResult;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -222,7 +222,7 @@ unittest
 /// In a raid group, kills count only for raid quests (`QUEST_TYPE_RAID`); out of it, for all.
 unittest
 {
-    import dmangos.world.loothandlers : killIt, lootableInnkeeper;
+    import dmangos.world.character.loothandlers : killIt, lootableInnkeeper;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);

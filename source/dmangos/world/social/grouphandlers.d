@@ -31,8 +31,8 @@ final class Grouping
     import dmangos.world.map : packetBody;
     import dmangos.world.names : normalizedName;
     import dmangos.world.online : OnlinePlayer;
-    import dmangos.world.opcodes;
-    import dmangos.world.packets;
+    import dmangos.world.session.opcodes;
+    import dmangos.world.session.packets;
 
 package(dmangos.world):
     /// `SMSG_PARTY_COMMAND_RESULT`: how a group command went.

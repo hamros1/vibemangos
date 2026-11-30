@@ -7,7 +7,7 @@ module dmangos.protocol.ticket;
 import dmangos.bytes : ByteWriter;
 import dmangos.protocol.packet : Packet;
 import dmangos.serialization : CString;
-import dmangos.world.opcodes : Opcode;
+import dmangos.world.session.opcodes : Opcode;
 
 /// Which ticket answer.
 enum TicketAnswer : ubyte

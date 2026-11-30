@@ -34,7 +34,7 @@ final class CrowdControl
     import dmangos.world.spells.auras : Aura, AuraType;
     import dmangos.world.defines : UnitFlags;
     import dmangos.world.objects.movement : MovementFlags, MoveType, Position;
-    import dmangos.world.opcodes : Opcode;
+    import dmangos.world.session.opcodes : Opcode;
     import dmangos.protocol.movement : monsterMove, monsterStop;
     import dmangos.world.objects.spline : MoveSpline, SplineFlags;
     import dmangos.world.objects.updatefields : UNIT_FIELD_FLAGS;
@@ -173,7 +173,7 @@ final class CrowdControl
         // Curse of Recklessness (`PREVENTS_FLEEING`) keeps a feared player in control (`HandlePreventFleeing`).
         const feared = me.player.auras.hasType(AuraType.modFear) && !me.player.auras.hasType(AuraType.preventsFleeing);
         const confused = me.player.auras.hasType(AuraType.modConfuse);
-        if ((!feared && !confused && !npcCharmer) || me.player.deathState != imported!"dmangos.world.player".DeathState.alive)
+        if ((!feared && !confused && !npcCharmer) || me.player.deathState != imported!"dmangos.world.character.player".DeathState.alive)
         {
             if (controlLost)
                 regainControl();
@@ -315,8 +315,8 @@ unittest
     import dmangos.world.spells.auras : makeAura, AuraType;
     import dmangos.world.defines : UnitFlags;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.opcodes : Opcode;
-    import dmangos.world.player : Player;
+    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.world.character.player : Player;
     import dmangos.world.spells.spellcast : SpellCastResult, SpellTargets, TargetFlags;
     import dmangos.world.spells.spellids : SpellEffect, ImplicitTarget;
     import dmangos.world.spells : SpellInfo;

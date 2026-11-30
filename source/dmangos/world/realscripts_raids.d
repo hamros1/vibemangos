@@ -755,8 +755,8 @@ unittest
     s.run(1.seconds);
     s.moveHero(2, Position(-7643, -1080, 409)); // an observer by Nefarian's troops (their emotes are heard 25 yards off)
     s.forget();
-    import dmangos.world.opcodes : Opcode;
-    import dmangos.world.packets : ClientGuid;
+    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.world.session.packets : ClientGuid;
     auto orb = s.objects(177808)[0];
     auto eggs = s.objects(egg);
     const eggCount = eggs.length;
@@ -2490,7 +2490,7 @@ unittest
         return;
     import dmangos.bytes : ByteReader, ByteWriter;
     import dmangos.world.objects.movement : jumpGravity, MovementFlags, MovementInfo;
-    import dmangos.world.opcodes : Opcode;
+    import dmangos.world.session.opcodes : Opcode;
     import dmangos.world.combat.unit : Blow, dealDamage;
     import std.algorithm.comparison : min;
 
@@ -2996,7 +2996,7 @@ unittest
     assert(s.hero(1).values.get!UNIT_FIELD_HEALTH == 400);
     assert(s.hero(2).values.get!UNIT_FIELD_HEALTH == 500);
     import dmangos.bytes : ByteReader;
-    import dmangos.world.opcodes : Opcode;
+    import dmangos.world.session.opcodes : Opcode;
     bool logged;
     foreach (packet; s.heroes[0].read())
         if (packet.opcode == Opcode.SMSG_SPELLNONMELEEDAMAGELOG)
@@ -3358,7 +3358,7 @@ unittest
 private void orderControlled(Scene s, Creature controlled, uint spell, ulong target, size_t owner = 0)
 {
     import dmangos.bytes : ByteWriter;
-    import dmangos.world.opcodes : Opcode;
+    import dmangos.world.session.opcodes : Opcode;
     import dmangos.world.spells.spellcast : SpellTargets, TargetFlags;
 
     ByteWriter command;

@@ -1,5 +1,5 @@
 /**
- * Session tests of what items and professions do (`dmangos.world.itemuse`, `dmangos.world.professions`): the
+ * Session tests of what items and professions do (`dmangos.world.character.itemuse`, `dmangos.world.character.professions`): the
  * packets and errors the client gets, as CMaNGOS sends them.
  */
 module dmangos.world.itemtests;
@@ -11,11 +11,11 @@ import std.algorithm.searching : canFind;
 import dmangos.bytes : ByteReader, ByteWriter;
 import dmangos.world.defines : inventorySlotBag0;
 import dmangos.world.objects.gameobject : GameObject, GameObjectSpawn, GameObjectTemplate, GameObjectType;
-import dmangos.world.loot : lootRow;
+import dmangos.world.character.loot : lootRow;
 import dmangos.world.objects.movement : Position;
-import dmangos.world.opcodes;
-import dmangos.world.packets : ClientGuid, ClientItemPos;
-import dmangos.world.player : Player;
+import dmangos.world.session.opcodes;
+import dmangos.world.session.packets : ClientGuid, ClientItemPos;
+import dmangos.world.character.player : Player;
 import dmangos.world.spells.spellcast : SpellCastResult, SpellTargets, TargetFlags;
 import dmangos.world.spells.spellhandlers : testSpell;
 import dmangos.world.spells.spellids : DamageClass;
@@ -166,7 +166,7 @@ unittest
 {
     import dmangos.dbc : buildDbc;
     import dmangos.world.data.clientdata : lockFormat;
-    import dmangos.world.inventory : itemDynFlagUnlocked;
+    import dmangos.world.character.inventory : itemDynFlagUnlocked;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -304,7 +304,7 @@ unittest
  */
 unittest
 {
-    import dmangos.world.inventory : itemDynFlagBound;
+    import dmangos.world.character.inventory : itemDynFlagBound;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);

@@ -18,7 +18,7 @@ import dmangos.world.creatures.motion : MotionWorld;
 import dmangos.world.objects.elevators : ElevatorMotion, ElevatorPath;
 import dmangos.world.objects.movement : MovementFlags, MovementInfo, MoveType, Position;
 import dmangos.world.objects;
-import dmangos.world.player : Player;
+import dmangos.world.character.player : Player;
 import dmangos.world.combat.relations : Relating;
 import dmangos.world.objects.spline : MoveSpline;
 import dmangos.world.objects.updatefields : TypeId, UNIT_DYNAMIC_FLAGS;

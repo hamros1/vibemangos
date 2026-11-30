@@ -1,7 +1,7 @@
 /// Client commands that must read the current guild under the same lock as their writes.
 module dmangos.world.social.guildmutation;
 
-import dmangos.world.opcodes : Opcode;
+import dmangos.world.session.opcodes : Opcode;
 
 package(dmangos.world) bool mutatesGuild(Opcode opcode)
 {

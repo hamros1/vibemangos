@@ -147,13 +147,13 @@ mixin template PetHandlers()
     import dmangos.world.creatures.creature : classStatsKey, Creature;
     import dmangos.world.creatures.creatureai : ReactState;
     import dmangos.world.combat.unit : UnitRef;
-    import dmangos.world.experience : KillValue;
+    import dmangos.world.character.experience : KillValue;
     import dmangos.world.data.database : AuraRecord, PetRecord, PetSpellRecord;
     import dmangos.world.defines : UnitFlags;
     import dmangos.world.objects.movement : baseMoveSpeed, MovementInfo, MoveType, Position;
     import dmangos.world.creatures.npchandlers : NpcFlag;
-    import dmangos.world.opcodes;
-    import dmangos.world.player : PlayerFlags;
+    import dmangos.world.session.opcodes;
+    import dmangos.world.character.player : PlayerFlags;
     import dmangos.world.creatures.pet;
     import dmangos.world.creatures.petai : isAutocastable;
     import dmangos.world.creatures.pethandlers;
@@ -1288,7 +1288,7 @@ mixin template PetHandlers()
      */
     package(dmangos.world) void petGainsKillXp(const KillValue value, float share = 1, bool halved = false)
     {
-        import dmangos.world.experience : killGain;
+        import dmangos.world.character.experience : killGain;
         import std.math : round;
 
         if (pet_ is null)
@@ -1856,7 +1856,7 @@ mixin template PetHandlers()
     /// At login, after a teleport or move, and on coming back to life: the pet saved out with the player comes back (not to the dead).
     package(dmangos.world) void petsOnArrival(const PetPossessionHandoff handoff = PetPossessionHandoff.init)
     {
-        import dmangos.world.player : DeathState;
+        import dmangos.world.character.player : DeathState;
 
         // Not in flight: it comes back at the landing (`Player::IsPetNeedBeTemporaryUnsummoned`).
         if (pet_ !is null || player is null || player.deathState != DeathState.alive || taxi.flying)
@@ -2226,7 +2226,7 @@ mixin template PetHandlers()
         const(SpellInfo)* spell, size_t effect, uint ms)
     {
         import dmangos.cluster.protocol : TotemWeaponEnchant;
-        import dmangos.world.player : DeathState;
+        import dmangos.world.character.player : DeathState;
         import dmangos.world.cluster.replication : Replica;
         import dmangos.world.spells.spellcast : radius;
 
@@ -2320,7 +2320,7 @@ mixin template PetHandlers()
     @Handles(Opcode.CMSG_PET_UNLEARN, WorldState.inWorld)
     void handlePetUnlearn(const ClientGuid request)
     {
-        import dmangos.world.inventory : BuyResult;
+        import dmangos.world.character.inventory : BuyResult;
 
         auto pet = ownPetNamed(request.guid);
         if (pet is null || !petMayUntrain())
