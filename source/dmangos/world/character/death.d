@@ -325,7 +325,7 @@ package(dmangos.world):
     }
 
     /// The ghost goes to the nearest graveyard of the player's team; where it is if there is none.
-    package void repopAtGraveyard()
+    package(dmangos.world) void repopAtGraveyard()
     {
         const at = me.player.position;
         uint[2] zoneAndArea = [me.player.data.zone, me.player.area];

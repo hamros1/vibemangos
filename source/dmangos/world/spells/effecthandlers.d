@@ -76,8 +76,20 @@ unittest
 }
 
 /// See the module documentation.
-mixin template EffectHandlers()
+final class SpellEffects
 {
+    import dmangos.world.character : Character;
+    import dmangos.world.session : Handles, WorldState;
+    import dmangos.bytes;
+
+    private Character me;
+
+    ///
+    this(Character me)
+    {
+        this.me = me;
+    }
+
     import std.math : atan2, cos, isNaN, sin, sqrt;
     import dmangos.bytes : ByteWriter;
     import dmangos.world.spells.auras : Aura, AuraType;
@@ -102,23 +114,23 @@ mixin template EffectHandlers()
         import dmangos.world.spells.caster : Caster;
         static import dmangos.world.spells.damage;
 
-        auto me = Caster.of(this);
-        dmangos.world.spells.damage.logExecute(me, spell, i, targetData);
+        auto caster = Caster.of(me);
+        dmangos.world.spells.damage.logExecute(caster, spell, i, targetData);
     }
 
     /// The player `guid` on this map: this one, or another online here; null if neither.
-    private typeof(this) playerHere(ulong guid)
+    private typeof(me) playerHere(ulong guid)
     {
-        if (guid == player.guid)
-            return this;
-        auto other = players.onlinePlayer(guid);
-        return other !is null && other.player !is null && other.map is map ? other : null;
+        if (guid == me.player.guid)
+            return me;
+        auto other = me.players.onlinePlayer(guid);
+        return other !is null && other.player !is null && other.map is me.map ? other : null;
     }
 
     /// The living creature `guid` here, with its AI; null if none.
     private Creature livingCreature(ulong guid)
     {
-        auto creature = cast(Creature) map.findObject(guid);
+        auto creature = cast(Creature) me.map.findObject(guid);
         return creature !is null && creature.alive && creature.ai !is null ? creature : null;
     }
 
@@ -134,21 +146,21 @@ mixin template EffectHandlers()
     package(dmangos.world) void threatEffect(const(SpellInfo)* spell, size_t i, ulong target, int value)
     {
         auto creature = livingCreature(target);
-        if (creature is null || creature.petOwner || !player.alive)
+        if (creature is null || creature.petOwner || !me.player.alive)
             return;
         const school = spell.casting.school;
-        const amount = value * (school < 7 ? player.damageMods.threat[school] : 1);
-        const had = creature.ai.threatOf(player.guid);
+        const amount = value * (school < 7 ? me.player.damageMods.threat[school] : 1);
+        const had = creature.ai.threatOf(me.player.guid);
         if (amount > 0)
         {
-            creature.ai.attackedBy(unit, map);
-            creature.ai.addThreat(unit, amount);
+            creature.ai.attackedBy(me.unit, me.map);
+            creature.ai.addThreat(me.unit, amount);
         }
         else if (had > 0)
-            creature.ai.addThreat(unit, amount < -had ? -had : amount);
+            creature.ai.addThreat(me.unit, amount < -had ? -had : amount);
         else
             return;
-        map.wake(creature.guid);
+        me.map.wake(creature.guid);
         logExecute(spell, i, executeTarget(target));
     }
 
@@ -158,19 +170,19 @@ mixin template EffectHandlers()
      */
     package(dmangos.world) void leaveAllFights()
     {
-        melee.stop(false);
-        foreach (guid; melee.threatenedBy.keys)
+        me.melee.stop(false);
+        foreach (guid; me.melee.threatenedBy.keys)
             if (auto creature = livingCreature(guid))
-                creature.ai.forget(player.guid, map);
-        melee.threatenedBy = null;
-        melee.combatUntil = env.now();
-        const flags = player.values.get!UNIT_FIELD_FLAGS;
+                creature.ai.forget(me.player.guid, me.map);
+        me.melee.threatenedBy = null;
+        me.melee.combatUntil = me.env.now();
+        const flags = me.player.values.get!UNIT_FIELD_FLAGS;
         if (flags & UnitFlags.inCombat)
         {
-            player.values.set!UNIT_FIELD_FLAGS(flags & ~UnitFlags.inCombat);
-            pvp.pvpLeftCombat();
+            me.player.values.set!UNIT_FIELD_FLAGS(flags & ~UnitFlags.inCombat);
+            me.pvp.pvpLeftCombat();
         }
-        flushPlayerChanges();
+        me.flushPlayerChanges();
     }
 
     /**
@@ -178,32 +190,32 @@ mixin template EffectHandlers()
      * or a player's cast or channel at it; with `inFlight` (Vanish, Divine Intervention) a player's missiles on
      * their way to it too.
      */
-    package void interruptCastsAtMe(bool inFlight)
+    package(dmangos.world) void interruptCastsAtMe(bool inFlight)
     {
         import dmangos.world.combat.relations : canAttack;
         import dmangos.world.spells.casting : SpellCastResult;
 
         enum float reach = 100;
-        const me = melee.relatingNow();
-        foreach (creature; map.creaturesNear(player.position, reach))
-            if (creature.alive && creature.ai !is null && creature.ai.castingAt(player.guid)
-                    && canAttack(me, creature.ai.relatingOf, env.clientData))
+        const mine = me.melee.relatingNow(); // the player's relating
+        foreach (creature; me.map.creaturesNear(me.player.position, reach))
+            if (creature.alive && creature.ai !is null && creature.ai.castingAt(me.player.guid)
+                    && canAttack(mine, creature.ai.relatingOf, me.env.clientData))
                 creature.ai.interruptCast();
-        foreach (u; map.playersNear(player.position, reach))
+        foreach (u; me.map.playersNear(me.player.position, reach))
         {
             auto other = u.session;
-            if (other is null || other is this || other.player is null || !canAttack(me, other.melee.relatingNow(), env.clientData))
+            if (other is null || other is me || other.player is null || !canAttack(mine, other.melee.relatingNow(), me.env.clientData))
                 continue;
-            if (other.generic.active && other.generic.targets.unit == player.guid)
+            if (other.generic.active && other.generic.targets.unit == me.player.guid)
                 other.interruptCast(SpellCastResult.interrupted);
-            if (other.channelSpell !is null && other.channelTarget == player.guid)
+            if (other.channelSpell !is null && other.channelTarget == me.player.guid)
                 other.endChannel(true);
             if (inFlight)
             {
                 import std.algorithm.iteration : filter;
                 import std.array : array;
 
-                other.pendingHits = other.pendingHits.filter!(h => h.target != player.guid).array;
+                other.pendingHits = other.pendingHits.filter!(h => h.target != me.player.guid).array;
             }
         }
     }
@@ -213,15 +225,15 @@ mixin template EffectHandlers()
      * at it stop, even those on their way; Vanish frees its rogue of what roots it as well (CMaNGOS's
      * `EffectSanctuary`).
      */
-    package(dmangos.world) void sanctuaryEffect(const(SpellInfo)* spell, size_t i, ulong target)
+    package(dmangos.world) void sanctuary(const(SpellInfo)* spell, size_t i, ulong target)
     {
         enum uint familyRogue = 8;
         enum ulong vanish = 0x800;
         auto who = playerHere(target);
         if (who is null)
             return;
-        who.interruptCastsAtMe(true);
-        who.leaveAllFights();
+        who.effects.interruptCastsAtMe(true);
+        who.effects.leaveAllFights();
         if (spell.casting.spellFamilyName == familyRogue && (spell.casting.spellFamilyFlags & vanish))
             foreach (aura; who.player.auras.list.dup)
                 if (aura.has(AuraType.modRoot))
@@ -232,7 +244,7 @@ mixin template EffectHandlers()
     /// A creature's `SPELL_EFFECT_SANCTUARY` at this player (Aspect of Arlokk): it leaves every fight (`EffectSanctuary`).
     package(dmangos.world) void sanctuaryByCreature(const(SpellInfo)* spell, size_t i, ulong caster)
     {
-        if (player is null)
+        if (me.player is null)
             return;
         interruptCastsAtMe(true);
         leaveAllFights();
@@ -255,27 +267,27 @@ mixin template EffectHandlers()
 
         if (!apply)
         {
-            if (!player.auras.has(AuraType.feignDeath))
+            if (!me.player.auras.has(AuraType.feignDeath))
                 feigningDeath = false;
             return;
         }
-        if (map is null) // loaded with the character: nobody fights it yet
+        if (me.map is null) // loaded with the character: nobody fights it yet
             return cast(void)(feigningDeath = true);
         float resist = 0;
-        foreach (guid; melee.threatenedBy.keys)
+        foreach (guid; me.melee.threatenedBy.keys)
             if (auto creature = livingCreature(guid))
                 if (!creature.petOwner)
                 {
-                    const chance = spellMissChance(player.data.level, creature.values.get!UNIT_FIELD_LEVEL, false);
+                    const chance = spellMissChance(me.player.data.level, creature.values.get!UNIT_FIELD_LEVEL, false);
                     resist = chance > resist ? chance : resist;
                 }
-        if (generic.active)
-            interruptCast(SpellCastResult.interrupted);
-        stopAutoRepeat();
-        if (uniform01(map.random) * 100 < resist)
+        if (me.generic.active)
+            me.interruptCast(SpellCastResult.interrupted);
+        me.stopAutoRepeat();
+        if (uniform01(me.map.random) * 100 < resist)
         {
-            deliver(imported!"dmangos.protocol.spell".feignDeathResisted());
-            melee.stop(false);
+            me.deliver(imported!"dmangos.protocol.spell".feignDeathResisted());
+            me.melee.stop(false);
             return;
         }
         feigningDeath = true;
@@ -292,27 +304,27 @@ mixin template EffectHandlers()
      */
     void fadeThreat(const Aura aura, size_t i, bool apply)
     {
-        if (player is null || map is null || aura.caster != player.guid)
+        if (me.player is null || me.map is null || aura.caster != me.player.guid)
             return;
         if (apply)
         {
-            foreach (guid; melee.threatenedBy.keys)
+            foreach (guid; me.melee.threatenedBy.keys)
                 if (auto creature = livingCreature(guid))
                 {
-                    const had = creature.ai.threatOf(player.guid);
+                    const had = creature.ai.threatOf(me.player.guid);
                     const want = -float(aura.amount[i]);
                     const take = want < had ? want : had;
                     if (take <= 0)
                         continue;
-                    creature.ai.addThreat(unit, -take);
+                    creature.ai.addThreat(me.unit, -take);
                     fadedThreat[guid] = fadedThreat.get(guid, 0) + take;
                 }
             return;
         }
         foreach (guid, took; fadedThreat)
             if (auto creature = livingCreature(guid))
-                if ((player.guid in creature.ai.threatList) !is null)
-                    creature.ai.addThreat(unit, took);
+                if ((me.player.guid in creature.ai.threatList) !is null)
+                    creature.ai.addThreat(me.unit, took);
         fadedThreat = null;
     }
 
@@ -326,8 +338,8 @@ mixin template EffectHandlers()
         if (aura.type(i) == AuraType.trackStealthed) // Track Hidden: `PLAYER_FIELD_BYTE_TRACK_STEALTHED`
         {
             enum ubyte trackStealthed = 0x02;
-            const bytes = player.values.getByte!PLAYER_FIELD_BYTES(0);
-            player.values.setByte!PLAYER_FIELD_BYTES(0, cast(ubyte)(player.auras.has(AuraType.trackStealthed)
+            const bytes = me.player.values.getByte!PLAYER_FIELD_BYTES(0);
+            me.player.values.setByte!PLAYER_FIELD_BYTES(0, cast(ubyte)(me.player.auras.has(AuraType.trackStealthed)
                 ? bytes | trackStealthed : bytes & ~trackStealthed));
             return;
         }
@@ -337,13 +349,13 @@ mixin template EffectHandlers()
         const bit = 1u << (misc - 1);
         if (aura.type(i) == AuraType.trackCreatures)
         {
-            const now = player.values.get!PLAYER_TRACK_CREATURES;
-            player.values.set!PLAYER_TRACK_CREATURES(apply ? now | bit : now & ~bit);
+            const now = me.player.values.get!PLAYER_TRACK_CREATURES;
+            me.player.values.set!PLAYER_TRACK_CREATURES(apply ? now | bit : now & ~bit);
         }
         else
         {
-            const now = player.values.get!PLAYER_TRACK_RESOURCES;
-            player.values.set!PLAYER_TRACK_RESOURCES(apply ? now | bit : now & ~bit);
+            const now = me.player.values.get!PLAYER_TRACK_RESOURCES;
+            me.player.values.set!PLAYER_TRACK_RESOURCES(apply ? now | bit : now & ~bit);
         }
     }
 
@@ -353,10 +365,10 @@ mixin template EffectHandlers()
      */
     void unattackableAura(bool apply)
     {
-        if (apply && map !is null)
+        if (apply && me.map !is null)
             leaveAllFights();
-        const flags = player.values.get!UNIT_FIELD_FLAGS;
-        player.values.set!UNIT_FIELD_FLAGS(player.auras.has(AuraType.modUnattackable) ? flags | UnitFlags.untargetable
+        const flags = me.player.values.get!UNIT_FIELD_FLAGS;
+        me.player.values.set!UNIT_FIELD_FLAGS(me.player.auras.has(AuraType.modUnattackable) ? flags | UnitFlags.untargetable
             : flags & ~UnitFlags.untargetable);
     }
 
@@ -379,23 +391,23 @@ mixin template EffectHandlers()
     // -----------------------------------------------------------------------
 
     /// A tick of this player's leech on `victim` (`dmangos.world.spells.auraapplication.leechTick`).
-    package void leechTick(UnitRef victim, Aura aura, size_t i, uint damage)
+    package(dmangos.world) void leechTick(UnitRef victim, Aura aura, size_t i, uint damage)
     {
         import dmangos.world.spells.caster : Caster;
         static import dmangos.world.spells.auraapplication;
 
-        auto me = Caster.of(this);
-        dmangos.world.spells.auraapplication.leechTick(me, victim, aura, i, damage);
+        auto caster = Caster.of(me);
+        dmangos.world.spells.auraapplication.leechTick(caster, victim, aura, i, damage);
     }
 
     /// A tick of this player's mana leech on `victim` (`dmangos.world.spells.auraapplication.manaLeechTick`).
-    package void manaLeechTick(UnitRef victim, Aura aura, size_t i, uint amount)
+    package(dmangos.world) void manaLeechTick(UnitRef victim, Aura aura, size_t i, uint amount)
     {
         import dmangos.world.spells.caster : Caster;
         static import dmangos.world.spells.auraapplication;
 
-        auto me = Caster.of(this);
-        dmangos.world.spells.auraapplication.manaLeechTick(me, victim, aura, i, amount);
+        auto caster = Caster.of(me);
+        dmangos.world.spells.auraapplication.manaLeechTick(caster, victim, aura, i, amount);
     }
 
     // -----------------------------------------------------------------------
@@ -408,7 +420,7 @@ mixin template EffectHandlers()
      * chance and hurts the attacker by its amount in its spell's school (`SMSG_SPELLNONMELEEDAMAGELOG`), a charge
      * used (CMaNGOS's `HandleProcTriggerDamageAuraProc`).
      */
-    package void blockDamageProcs(UnitRef attacker,
+    package(dmangos.world) void blockDamageProcs(UnitRef attacker,
         scope imported!"dmangos.world.combat.unit".SwingRetaliationReply reply = null)
     {
         import std.random : uniform01;
@@ -419,10 +431,10 @@ mixin template EffectHandlers()
         import dmangos.world.spells.classspells : ofFamily, SpellFamily;
 
         enum uint holyShieldIcon = 453;
-        if (!attacker || player is null)
+        if (!attacker || me.player is null)
             return;
         Aura[] spent;
-        foreach (aura; player.auras.list.dup)
+        foreach (aura; me.player.auras.list.dup)
         {
             if (!(aura.spell.casting.procFlags & ProcFlag.takeMeleeSwing))
                 continue;
@@ -430,7 +442,7 @@ mixin template EffectHandlers()
             {
                 if (!(aura.effects & (1 << i)) || aura.type(i) != AuraType.procTriggerDamage || aura.amount[i] <= 0)
                     continue;
-                if (uniform01(map.random) * 100 >= aura.spell.casting.procChance || !attacker.alive)
+                if (uniform01(me.map.random) * 100 >= aura.spell.casting.procChance || !attacker.alive)
                     continue;
                 const school = aura.spell.casting.school;
                 const damage = cast(uint) aura.amount[i];
@@ -440,21 +452,21 @@ mixin template EffectHandlers()
                     blow.threat = 1.2f;
                 if (reply !is null)
                 {
-                    const threat = school < 7 ? player.damageMods.threat[school] : 1;
+                    const threat = school < 7 ? me.player.damageMods.threat[school] : 1;
                     reply(damage, school, aura.spell.id, blow.threat * threat);
                 }
                 else
                 {
-                    tellAround(attacker.combatGuid, nonMeleeDamageLog(
-                        attacker.combatGuid, player.guid, aura.spell.id, damage, school, 0, 0, false, 0, false));
-                    dealDamage(unit, attacker, damage, blow);
+                    me.tellAround(attacker.combatGuid, nonMeleeDamageLog(
+                        attacker.combatGuid, me.player.guid, aura.spell.id, damage, school, 0, 0, false, 0, false));
+                    dealDamage(me.unit, attacker, damage, blow);
                 }
                 if (aura.charges && --aura.charges == 0)
                     spent ~= aura;
             }
         }
         foreach (aura; spent)
-            removeAura(aura);
+            me.removeAura(aura);
     }
 
     /**
@@ -462,17 +474,17 @@ mixin template EffectHandlers()
      * to hit it, up to each aura's amount goes to the aura's caster instead, if it is another player here and
      * alive (logged as the protected player's damage to it: CMaNGOS's split damage). Returns what was split off.
      */
-    package uint splitDamage(uint school, ref uint damage)
+    package(dmangos.world) uint splitDamage(uint school, ref uint damage)
     {
         import dmangos.protocol.spell : nonMeleeDamageLog;
         import dmangos.world.combat.unit : Blow, dealDamage;
 
         uint split;
-        foreach (aura; player.auras.list.dup)
+        foreach (aura; me.player.auras.list.dup)
             foreach (i; 0 .. 3)
             {
                 if (damage == 0 || !(aura.effects & (1 << i)) || aura.type(i) != AuraType.splitDamageFlat
-                        || !(aura.misc(i) & (1 << school)) || aura.amount[i] <= 0 || aura.caster == player.guid)
+                        || !(aura.misc(i) & (1 << school)) || aura.amount[i] <= 0 || aura.caster == me.player.guid)
                     continue;
                 auto caster = playerHere(aura.caster);
                 if (caster is null || !caster.player.alive)
@@ -480,8 +492,8 @@ mixin template EffectHandlers()
                 const take = damage < cast(uint) aura.amount[i] ? damage : cast(uint) aura.amount[i];
                 damage -= take;
                 split += take;
-                tellAround(caster.player.guid, nonMeleeDamageLog(caster.player.guid,
-                    player.guid, aura.spell.id, take, school, 0, 0, false, 0, false));
+                me.tellAround(caster.player.guid, nonMeleeDamageLog(caster.player.guid,
+                    me.player.guid, aura.spell.id, take, school, 0, 0, false, 0, false));
                 dealDamage(UnitRef.init, caster.unit, take, Blow.spell(school));
             }
         return split;
@@ -505,37 +517,37 @@ mixin template EffectHandlers()
         import dmangos.protocol.movement : monsterMove;
         import dmangos.world.objects.spline : MoveSpline, SplineFlags;
 
-        auto victim = map.unit(target);
-        if (!victim || target == player.guid || !player.alive)
+        auto victim = me.map.unit(target);
+        if (!victim || target == me.player.guid || !me.player.alive)
             return;
-        const from = player.position;
-        const end = chargeEnd(map, from, victim);
+        const from = me.player.position;
+        const end = chargeEnd(me.map, from, victim);
         if (end.distanceSq2d(from) >= 0.01f)
         {
-            auto path = map.pathBetween(Vector3(from.x, from.y, from.z), Vector3(end.x, end.y, end.z));
+            auto path = me.map.pathBetween(Vector3(from.x, from.y, from.z), Vector3(end.x, end.y, end.z));
             if (path.length < 2)
                 path = [Vector3(from.x, from.y, from.z), Vector3(end.x, end.y, end.z)];
             path[0] = Vector3(from.x, from.y, from.z);
             const speed = spell.casting.speed > 0 ? spell.casting.speed : baseChargeSpeed;
             auto spline = MoveSpline(path, SplineFlags.runMode | SplineFlags.finalAngle, speed, nextSplineId(),
                 end.orientation);
-            map.sendToWatchers(this, monsterMove(player.guid, spline), true);
+            me.map.sendToWatchers(me, monsterMove(me.player.guid, spline), true);
         }
         arriveAt(end);
         if (victim.kind == UnitKind.creature)
-            melee.attack(victim.creature);
+            me.melee.attack(victim.creature);
         else if (auto other = playerHere(target))
-            if (canAttack(melee.relatingNow(), other.melee.relatingNow(), env.clientData))
-                melee.attackPlayer(other);
+            if (canAttack(me.melee.relatingNow(), other.melee.relatingNow(), me.env.clientData))
+                me.melee.attackPlayer(other);
     }
 
     /// The server moved the player to `at` on its map (a charge): there for the map, and for its movement check.
     private void arriveAt(Position at)
     {
-        player.movement.position = at;
-        checkpoint = at;
-        checkpointTime = env.now();
-        map.relocated(this);
+        me.player.movement.position = at;
+        me.checkpoint = at;
+        me.checkpointTime = me.env.now();
+        me.map.relocated(me);
     }
 
     /**
@@ -543,43 +555,43 @@ mixin template EffectHandlers()
      * what is built and where the ground falls away or climbs too steeply (`leapDestination`); without map
      * data the ground is taken as level.
      */
-    package(dmangos.world) void leapEffect(const(SpellInfo)* spell, size_t i)
+    package(dmangos.world) void leap(const(SpellInfo)* spell, size_t i)
     {
         import dmangos.world.spells.casting : radius;
         import dmangos.world.spells.landing : blinkEnd;
 
-        const distance = spellMod(SpellModOp.radius, spell, radius(*spell, i, env.clientData));
-        travel.commandTeleport(player.data.map, blinkEnd(map, player.position, distance));
+        const distance = me.spellMod(SpellModOp.radius, spell, radius(*spell, i, me.env.clientData));
+        me.travel.commandTeleport(me.player.data.map, blinkEnd(me.map, me.player.position, distance));
     }
 
     /**
      * `SPELL_EFFECT_STUCK` (Stuck, from the help menu): a ghost goes to its graveyard; the living hearth home if
      * the Hearthstone is in the bags and ready, else are nudged ten yards ahead (CMaNGOS's `EffectStuck`).
      */
-    package(dmangos.world) void stuckEffect()
+    package(dmangos.world) void stuck()
     {
         import dmangos.world.character.player : DeathState;
 
         enum uint hearthstoneSpell = 8690, hearthstoneItem = 6948;
-        if (taxi.flying)
+        if (me.taxi.flying)
             return;
-        if (player.deathState == DeathState.ghost)
-            return death.repopAtGraveyard();
-        if (spellIsReady(hearthstoneSpell) && player.inventory.count(hearthstoneItem) > 0)
-            if (const hearth = env.worldData.spells.spell(hearthstoneSpell))
+        if (me.player.deathState == DeathState.ghost)
+            return me.death.repopAtGraveyard();
+        if (me.spellIsReady(hearthstoneSpell) && me.player.inventory.count(hearthstoneItem) > 0)
+            if (const hearth = me.env.worldData.spells.spell(hearthstoneSpell))
             {
-                castSpell(hearth, SpellTargets(TargetFlags.self, player.guid), true, 0);
+                me.castSpell(hearth, SpellTargets(TargetFlags.self, me.player.guid), true, 0);
                 return;
             }
-        auto at = player.position;
+        auto at = me.player.position;
         at.x += 10 * cos(at.orientation);
         at.y += 10 * sin(at.orientation);
-        const ground = map.groundHeight(at.x, at.y, at.z + 5, false);
+        const ground = me.map.groundHeight(at.x, at.y, at.z + 5, false);
         import dmangos.world.core.terrain : invalidHeight;
 
         if (ground > invalidHeight)
             at.z = ground;
-        travel.commandTeleport(player.data.map, at);
+        me.travel.commandTeleport(me.player.data.map, at);
     }
 
     // -----------------------------------------------------------------------
@@ -600,14 +612,14 @@ mixin template EffectHandlers()
         import dmangos.world.spells.caster : Caster;
         import dmangos.world.spells.damage : changeUnitPower;
 
-        auto me = Caster.of(this);
-        changeUnitPower(me, who, power, -cast(int) amount);
+        auto caster = Caster.of(me);
+        changeUnitPower(caster, who, power, -cast(int) amount);
     }
 
     /// The effect's multiplier (`EffectMultipleValue`) as the caster's talents make it (`SPELLMOD_MULTIPLE_VALUE`).
-    private float multiplier(const(SpellInfo)* spell, size_t i)
+    package(dmangos.world) float multiplier(const(SpellInfo)* spell, size_t i)
     {
-        return spellMod(SpellModOp.multipleValue, spell, spell.casting.multipleValue[i]);
+        return me.spellMod(SpellModOp.multipleValue, spell, spell.casting.multipleValue[i]);
     }
 
 
@@ -616,13 +628,13 @@ mixin template EffectHandlers()
      * Health back to this player from its own spell (a leech's), as much as it lacks, and the heal log
      * (CMaNGOS's `DealHeal`): no spell power, no crit; what heals it less (`healingTaken`) does.
      */
-    package void healSelf(const(SpellInfo)* spell, uint amount)
+    package(dmangos.world) void healSelf(const(SpellInfo)* spell, uint amount)
     {
         import dmangos.world.spells.caster : Caster;
         import dmangos.world.spells.damage : SpellHeal, spellHeal;
 
-        auto me = Caster.of(this);
-        spellHeal(me, spell, unit, cast(int) amount, SpellHeal(true));
+        auto caster = Caster.of(me);
+        spellHeal(caster, spell, me.unit, cast(int) amount, SpellHeal(true));
     }
 
 
@@ -641,14 +653,14 @@ mixin template EffectHandlers()
      * `SPELL_EFFECT_DISTRACT` (Distract): a creature out of combat stops, faces the spot thrown at and stands
      * so for `value` seconds (`CreatureAI.distract`; CMaNGOS's `EffectDistract`).
      */
-    package(dmangos.world) void distractEffect(const(SpellInfo)* spell, size_t i, ulong target, int value, const ref SpellTargets targets)
+    package(dmangos.world) void distract(const(SpellInfo)* spell, size_t i, ulong target, int value, const ref SpellTargets targets)
     {
         auto creature = livingCreature(target);
         if (creature is null || creature.ai.inCombat)
             return;
         const at = (targets.mask & TargetFlags.destLocation)
-            ? Position(targets.dest[0], targets.dest[1], targets.dest[2]) : player.position;
-        creature.ai.distract(at, value * 1000, map);
+            ? Position(targets.dest[0], targets.dest[1], targets.dest[2]) : me.player.position;
+        creature.ai.distract(at, value * 1000, me.map);
         logExecute(spell, i, executeTarget(target));
     }
 
@@ -659,7 +671,7 @@ mixin template EffectHandlers()
     package(dmangos.world) ulong[4] trapSlots;   /// this player's traps by slot (fire, frost, nature, ...): their guids
     private int[4] trapTimes;     /// ... and ms each lasts yet
 
-    private const(ubyte)[] playerTrapState(ulong removed)
+    package(dmangos.world) const(ubyte)[] playerTrapState(ulong removed)
     {
         import dmangos.serialization : serialize;
 
@@ -668,11 +680,11 @@ mixin template EffectHandlers()
         ubyte count;
         foreach (slot, guid; trapSlots)
             if (guid && guid != removed)
-                if (auto trap = map.gameObjectAt(guid))
+                if (auto trap = me.map.gameObjectAt(guid))
                 {
                     ByteWriter object;
                     serialize(object, trap.spawn);
-                    trap.saveState(object, fleet.transportNow());
+                    trap.saveState(object, me.fleet.transportNow());
                     state.put(cast(ubyte) slot);
                     state.put(trapTimes[slot]);
                     state.put(cast(uint) object.length);
@@ -685,7 +697,7 @@ mixin template EffectHandlers()
         return state.data;
     }
 
-    private void restorePlayerTraps(ref ByteReader state, int elapsed)
+    package(dmangos.world) void restorePlayerTraps(ref ByteReader state, int elapsed)
     {
         import dmangos.serialization : deserialize;
         import dmangos.world.objects.gameobject : GameObjectSpawn, GameObjectType;
@@ -701,18 +713,18 @@ mixin template EffectHandlers()
             if (slot >= trapSlots.length || trapSlots[slot] || left <= elapsed)
                 continue;
             const spawn = deserialize!GameObjectSpawn(object);
-            const proto = spawn.entry in env.worldData.gameObjectTemplates;
+            const proto = spawn.entry in me.env.worldData.gameObjectTemplates;
             if (proto is null || proto.type != GameObjectType.trap || spawn.guid < temporaryCounterStart
-                || spawn.guid > 0xFF_FFFF || spawn.map != map.id
-                || !env.clientData.isValidMapCoord(spawn.map, spawn.x, spawn.y, spawn.z, spawn.orientation))
+                || spawn.guid > 0xFF_FFFF || spawn.map != me.map.id
+                || !me.env.clientData.isValidMapCoord(spawn.map, spawn.x, spawn.y, spawn.z, spawn.orientation))
                 continue;
             auto trap = new GameObject(spawn, proto);
-            trap.owner = player.guid;
-            trap.instanceId = map.instanceId;
-            trap.loadState(object, fleet.transportNow());
+            trap.owner = me.player.guid;
+            trap.instanceId = me.map.instanceId;
+            trap.loadState(object, me.fleet.transportNow());
             trapSlots[slot] = trap.guid;
             trapTimes[slot] = left == int.max ? left : left - elapsed;
-            map.addObject(trap);
+            me.map.addObject(trap);
         }
     }
 
@@ -722,51 +734,51 @@ mixin template EffectHandlers()
      * radius ahead), owned by the player and of its level, for the spell's duration; the slot's old one goes
      * (CMaNGOS's `EffectSummonObject`). It springs on the first enemy within its radius (`updateTraps`).
      */
-    package(dmangos.world) void summonTrapEffect(const(SpellInfo)* spell, size_t i, const ref SpellTargets targets)
+    package(dmangos.world) void summonTrap(const(SpellInfo)* spell, size_t i, const ref SpellTargets targets)
     {
         import dmangos.world.objects.gameobject : GameObjectSpawn;
         import dmangos.world.spells.casting : duration, radius;
 
         const slot = cast(size_t)(spell.effect[i] - SpellEffect.summonObjectSlot1);
         const entry = cast(uint) spell.miscValue[i];
-        const t = entry in env.worldData.gameObjectTemplates;
+        const t = entry in me.env.worldData.gameObjectTemplates;
         if (slot >= trapSlots.length || t is null)
             return;
         removeTrap(slot);
-        auto at = player.position;
+        auto at = me.player.position;
         if (targets.mask & TargetFlags.destLocation)
             at = Position(targets.dest[0], targets.dest[1], targets.dest[2], at.orientation);
-        else if (const r = radius(*spell, i, env.clientData))
+        else if (const r = radius(*spell, i, me.env.clientData))
         {
             at.x += r * cos(at.orientation);
             at.y += r * sin(at.orientation);
         }
-        GameObjectSpawn spawn = {guid: ids.nextTemporaryCounter(), entry: entry, map: map.id, x: at.x, y: at.y,
+        GameObjectSpawn spawn = {guid: me.ids.nextTemporaryCounter(), entry: entry, map: me.map.id, x: at.x, y: at.y,
             z: at.z, orientation: at.orientation, respawnSeconds: -1};
         spawn.rotation = [0, 0, sin(at.orientation / 2), cos(at.orientation / 2)];
         auto go = new GameObject(spawn, t);
-        go.owner = player.guid;
-        go.instanceId = map.instanceId;
-        go.values.set!OBJECT_FIELD_CREATED_BY(player.guid);
-        go.values.set!GAMEOBJECT_LEVEL(player.data.level);
-        map.addObject(go);
-        map.sendToObservers(go.guid, imported!"dmangos.protocol.gameobject".gameObjectSpawnAnim(go.guid));
-        const ms = modDuration(spell, duration(*spell, env.clientData, player.data.level));
+        go.owner = me.player.guid;
+        go.instanceId = me.map.instanceId;
+        go.values.set!OBJECT_FIELD_CREATED_BY(me.player.guid);
+        go.values.set!GAMEOBJECT_LEVEL(me.player.data.level);
+        me.map.addObject(go);
+        me.map.sendToObservers(go.guid, imported!"dmangos.protocol.gameobject".gameObjectSpawnAnim(go.guid));
+        const ms = me.modDuration(spell, duration(*spell, me.env.clientData, me.player.data.level));
         trapSlots[slot] = go.guid;
         trapTimes[slot] = ms > 0 ? ms : int.max;
-        checkpointSummons(true);
+        me.checkpointSummons(true);
     }
 
     /// The trap of `slot` goes (if any).
     private void removeTrap(size_t slot)
     {
-        if (trapSlots[slot] && map !is null)
-            map.removeObject(trapSlots[slot]);
+        if (trapSlots[slot] && me.map !is null)
+            me.map.removeObject(trapSlots[slot]);
         trapSlots[slot] = 0;
     }
 
     /// The player's traps go (it left the map, or logs out).
-    package void removeTraps()
+    package(dmangos.world) void removeTraps()
     {
         foreach (slot; 0 .. trapSlots.length)
             removeTrap(slot);
@@ -779,7 +791,7 @@ mixin template EffectHandlers()
      * its cooldown (4 seconds if none) and goes after its charges (CMaNGOS's trap `GameObject::Update` and
      * `Use`).
      */
-    package void updateTraps(int diff)
+    package(dmangos.world) void updateTraps(int diff)
     {
         import dmangos.world.objects.gameobject : GoLootState;
 
@@ -787,7 +799,7 @@ mixin template EffectHandlers()
         {
             if (!guid)
                 continue;
-            auto go = cast(GameObject) map.findObject(guid);
+            auto go = cast(GameObject) me.map.findObject(guid);
             if (go is null || (trapTimes[slot] != int.max && (trapTimes[slot] -= diff) <= 0))
             {
                 removeTrap(slot);
@@ -795,15 +807,15 @@ mixin template EffectHandlers()
             }
             const radius = go.trapRadius;
             const spellId = go.template_.trap.spell;
-            if (radius <= 0 || spellId == 0 || env.unixTime < go.trapReadyAt || go.lootState != GoLootState.ready)
+            if (radius <= 0 || spellId == 0 || me.env.unixTime < go.trapReadyAt || go.lootState != GoLootState.ready)
                 continue;
             const victim = trapVictim(go.position, radius);
             if (!victim)
                 continue;
             const oldReady = go.trapReadyAt;
             const oldUses = go.trapUses;
-            const spent = go.springTrapCharge(env.unixTime);
-            if (!checkpointSummons(true, spent ? guid : 0))
+            const spent = go.springTrapCharge(me.env.unixTime);
+            if (!me.checkpointSummons(true, spent ? guid : 0))
             {
                 go.trapReadyAt = oldReady;
                 go.trapUses = oldUses;
@@ -818,12 +830,12 @@ mixin template EffectHandlers()
     /// The first enemy of this player within `radius` of `at`: a creature, else a player; 0 if none.
     private ulong trapVictim(Position at, float radius)
     {
-        foreach (creature; map.creaturesNear(at, radius))
-            if (creature.alive && creature.ai !is null && !creature.ai.evading && spellEnemy(creature)
+        foreach (creature; me.map.creaturesNear(at, radius))
+            if (creature.alive && creature.ai !is null && !creature.ai.evading && me.spellEnemy(creature)
                     && creature.position.distanceSq2d(at) <= radius * radius)
                 return creature.guid;
-        foreach (who; map.near(at, radius))
-            if (auto other = enemyPlayer(who.character.guid))
+        foreach (who; me.map.near(at, radius))
+            if (auto other = me.enemyPlayer(who.character.guid))
                 if (other.player !is null && other.player.alive)
                     return other.player.guid;
         return 0;
@@ -832,13 +844,13 @@ mixin template EffectHandlers()
     /// The trap's spell, cast by its owner at `victim` from the trap's place.
     private void springTrap(GameObject go, uint spellId, ulong victim)
     {
-        const spell = env.worldData.spells.spell(spellId);
+        const spell = me.env.worldData.spells.spell(spellId);
         if (spell is null)
             return;
         auto targets = SpellTargets(cast(ushort)(TargetFlags.unit | TargetFlags.sourceLocation | TargetFlags.destLocation),
             victim);
         targets.source = targets.dest = [go.position.x, go.position.y, go.position.z];
-        castSpell(spell, targets, true, 0);
+        me.castSpell(spell, targets, true, 0);
     }
 }
 
@@ -1114,10 +1126,10 @@ unittest
     a.tick(10);
     a.hero.read();
     a.cast_(sword);
-    assert(a.hero.session.inWorld.extraAttacks == 1);
+    assert(a.hero.session.inWorld.effects.extraAttacks == 1);
     assert(Arena.bodies(a.hero.read(), Opcode.SMSG_SPELLLOGEXECUTE).length == 1);
     a.tick(10);
-    assert(a.hero.session.inWorld.extraAttacks == 0);
+    assert(a.hero.session.inWorld.effects.extraAttacks == 0);
     assert(Arena.bodies(a.hero.read(), Opcode.SMSG_ATTACKERSTATEUPDATE).length >= 1, "swung");
 }
 
@@ -1198,20 +1210,20 @@ unittest
     s.casting.durationIndex = 1;
     a.cast_(feign);
     assert(a.me.values.get!UNIT_DYNAMIC_FLAGS & AuraSet.dynDead, "it looks dead");
-    if (session.feigningDeath)
+    if (session.effects.feigningDeath)
         assert((a.me.guid in a.keeper.ai.threatList) is null && session.unit.untouchable);
     session.removeAura(a.me.auras.find(feign));
-    assert(a.me.alive && !(a.me.values.get!UNIT_DYNAMIC_FLAGS & AuraSet.dynDead) && !session.feigningDeath);
+    assert(a.me.alive && !(a.me.values.get!UNIT_DYNAMIC_FLAGS & AuraSet.dynDead) && !session.effects.feigningDeath);
 
-    session.leaveAllFights();
+    session.effects.leaveAllFights();
     a.cast_(feign);
-    assert(session.feigningDeath);
+    assert(session.effects.feigningDeath);
     a.hero.read();
     a.tick(1);
     assert(opcodesOf(a.hero.read()).canFind(Opcode.SMSG_START_MIRROR_TIMER));
     a.tick(10_000);
     const expired = opcodesOf(a.hero.read());
-    assert(!a.me.alive && !session.feigningDeath && expired.canFind(Opcode.SMSG_STOP_MIRROR_TIMER));
+    assert(!a.me.alive && !session.effects.feigningDeath && expired.canFind(Opcode.SMSG_STOP_MIRROR_TIMER));
     assert(!expired.canFind(Opcode.SMSG_DURABILITY_DAMAGE_DEATH));
 }
 
@@ -1264,7 +1276,7 @@ unittest
     a.me.movement.position = at;
     a.cast_(trapSpell);
     auto session = a.hero.session.inWorld;
-    const first = session.trapSlots[0];
+    const first = session.effects.trapSlots[0];
     assert(first && cast(GameObject) a.map.findObject(first) !is null);
     import dmangos.dbc : buildDbc;
     import dmangos.world.data.clientdata : lockFormat;
@@ -1306,13 +1318,13 @@ unittest
     rogue.objects.openLock(disarm, 0, first, 0);
     assert(a.map.findObject(first) is null);
     a.cast_(trapSpell);
-    assert(session.trapSlots[0] != first && a.map.findObject(first) is null, "the slot's old trap gone");
+    assert(session.effects.trapSlots[0] != first && a.map.findObject(first) is null, "the slot's old trap gone");
     a.tick(100);
     assert(a.keeper.auras.find(freeze) is null, "nobody near it yet");
     a.keeper.movement.position = at;
     a.tick(100);
     assert(a.keeper.auras.find(freeze) !is null, "sprung on the creature");
-    assert(session.trapSlots[0] == 0, "its one charge used");
+    assert(session.effects.trapSlots[0] == 0, "its one charge used");
 }
 
 /// Drains over time: Drain Life's ticks heal the caster by their damage; Drain Mana's give it the mana.
@@ -1464,7 +1476,7 @@ unittest
     s.casting.durationIndex = 1;
     a.cast_(mark, a.keeper.guid);
     assert(a.keeper.values.get!UNIT_DYNAMIC_FLAGS & AuraSet.dynTrackUnit, "tracked on the minimap");
-    assert(a.hero.session.inWorld.rangedAttackerBonus(a.map.unitOf(a.keeper)) == 140);
+    assert(a.hero.session.inWorld.effects.rangedAttackerBonus(a.map.unitOf(a.keeper)) == 140);
 
     s = a.spell(aspect, SpellEffect.applyAura, ImplicitTarget.caster, 0);
     s.casting.applyAuraName[0] = AuraType.untrackable;

@@ -572,7 +572,7 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
         break;
     case SpellEffect.threat: // SPELL_EFFECT_THREAT: Distracting Shot, Cower, Feint
         if (p !is null)
-            p.threatEffect(spell, i, target, value);
+            p.effects.threatEffect(spell, i, target, value);
         else if (target != caster.guid) // a creature's on a creature (a pet's Torment, Suffering)
             if (auto other = map.creatureAt(target))
                 if (other.alive && other.ai !is null)
@@ -596,19 +596,19 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
     }
     case SpellEffect.sanctuary: // SPELL_EFFECT_SANCTUARY: Vanish, Divine Intervention
         if (p !is null)
-            p.sanctuaryEffect(spell, i, target);
+            p.effects.sanctuary(spell, i, target);
         else if (auto who = cast(typeof(p)) context.onlinePlayer(target)) // Aspect of Arlokk's: the player forgotten
-            who.sanctuaryByCreature(spell, i, caster.guid);
+            who.effects.sanctuaryByCreature(spell, i, caster.guid);
         break;
     case SpellEffect.charge: // SPELL_EFFECT_CHARGE: Charge, Intercept, Feral Charge; a creature's rush
         if (p !is null)
-            p.chargeEffect(spell, target != caster.guid ? target : c.targets.unit);
+            p.effects.chargeEffect(spell, target != caster.guid ? target : c.targets.unit);
         else if (target != caster.guid)
             ai.chargeAt(spell, map.unit(target));
         break;
     case SpellEffect.leap: // SPELL_EFFECT_LEAP: Blink
         if (p !is null)
-            p.leapEffect(spell, i);
+            p.effects.leap(spell, i);
         else if (target == caster.guid)
         {
             import dmangos.scripting.api : Location;
@@ -622,7 +622,7 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
         }
         break;
     case SpellEffect.stuck: // SPELL_EFFECT_STUCK: the help menu's Stuck
-        p.stuckEffect();
+        p.effects.stuck();
         break;
     case SpellEffect.powerBurn: // SPELL_EFFECT_POWER_BURN: Mana Burn
     {
@@ -660,7 +660,7 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
             import dmangos.world.spells.damage : logExecute;
             import dmangos.world.spells.casting : executeTarget;
 
-            ubyte* owed = p !is null ? &p.extraAttacks : &ai.extraAttacks;
+            ubyte* owed = p !is null ? &p.effects.extraAttacks : &ai.extraAttacks;
             *owed = cast(ubyte)(*owed + value > 5 ? 5 : *owed + value);
             logExecute(caster, spell, i, executeTarget(target, cast(uint) value));
         }
@@ -684,7 +684,7 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
         break;
     }
     case SpellEffect.distract: // SPELL_EFFECT_DISTRACT: Distract
-        p.distractEffect(spell, i, target, value, c.targets);
+        p.effects.distract(spell, i, target, value, c.targets);
         break;
     case SpellEffect.summonObjectSlot1, SpellEffect.summonObjectSlot2, SpellEffect.summonObjectSlot3,
             SpellEffect.summonObjectSlot4: // SPELL_EFFECT_SUMMON_OBJECT_SLOT1 .. 4: the hunters' traps
@@ -696,7 +696,7 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
                 summonCreatureTrap(caster, spell, i, c.targets);
         }
         else if (target == caster.guid)
-            p.summonTrapEffect(spell, i, c.targets);
+            p.effects.summonTrap(spell, i, c.targets);
         break;
     case SpellEffect.detect: // SPELL_EFFECT_DETECT: Detect's marker; CMaNGOS does nothing with it either
         break;

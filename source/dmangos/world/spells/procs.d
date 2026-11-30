@@ -429,7 +429,7 @@ final class Procs
                 return false;
             const trigger = env.worldData.spells.spell(c.spell);
             // An extra swing grants no more of them (CMaNGOS's `m_extraAttacksExecuting`).
-            if (trigger is null || (me.extraAttacksExecuting && trigger.hasEffect(SpellEffect.addExtraAttacks)))
+            if (trigger is null || (me.effects.extraAttacksExecuting && trigger.hasEffect(SpellEffect.addExtraAttacks)))
                 return false;
             casts ~= c;
             return true;

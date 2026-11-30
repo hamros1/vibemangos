@@ -738,18 +738,18 @@ unittest
         enum tries = 100;
         foreach (_; 0 .. tries)
         {
-            me.extraAttacks = 0;
+            me.effects.extraAttacks = 0;
             refresh(w, paladin);
             struck(w, paladin, hogger, MeleeHitOutcome.crit);
-            extra += me.extraAttacks;
+            extra += me.effects.extraAttacks;
             paladin.read();
         }
         const want = 20 * (rank + 1);
         assert(extra >= want - 20 && extra <= want + 20, format!"Reckoning %s: %s of %s"(talent, extra, tries));
         // A plain hit: none.
-        me.extraAttacks = 0;
+        me.effects.extraAttacks = 0;
         struck(w, paladin, hogger, MeleeHitOutcome.normal);
-        assert(me.extraAttacks == 0, "only a crit");
+        assert(me.effects.extraAttacks == 0, "only a crit");
     }
     // Redoubt: the block aura of the rank, 5 blocks.
     static immutable uint[2][] redoubt = [[20127, 20128], [20130, 20131], [20135, 20132], [20136, 20133], [20137, 20134]];

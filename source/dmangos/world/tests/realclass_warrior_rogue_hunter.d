@@ -1033,8 +1033,8 @@ unittest
         uint extra;
         enum n = 1000;
         landSwings(w, who, hogger, n, () {
-            extra += me.extraAttacks != 0;
-            me.extraAttacks = 0;
+            extra += me.effects.extraAttacks != 0;
+            me.effects.extraAttacks = 0;
         });
         near(extra, n, 5, "Sword Specialization");
         auto mace = w.character(guid++, "NoSword", PlayerClass.warrior, 60, []);
@@ -1043,7 +1043,7 @@ unittest
         const kobold = foe(w, mace, 448);
         extra = 0;
         landSwings(w, mace, kobold, 200, () {
-            extra += mace.session.inWorld.extraAttacks != 0;
+            extra += mace.session.inWorld.effects.extraAttacks != 0;
         });
         assert(extra == 0, "not with a mace");
     }
@@ -1705,7 +1705,7 @@ unittest
             me.clearComboPoints();
             w.now += 12.seconds;
             setPower(who, Power.energy, 100);
-            me.leaveAllFights(); // (Stealth: out of combat)
+            me.effects.leaveAllFights(); // (Stealth: out of combat)
             assert(w.cast_(who, stealth) == SpellCastResult.ok);
             who.read();
             w.castAt(who, cheapShot, kobold);
@@ -1787,7 +1787,7 @@ unittest
                 me.removeAura(s);
             w.now += 12.seconds;
             setPower(who, Power.energy, 100);
-            me.leaveAllFights(); // (Stealth: out of combat)
+            me.effects.leaveAllFights(); // (Stealth: out of combat)
             assert(w.cast_(who, stealth) == SpellCastResult.ok);
             who.read();
             w.castAt(who, sap, hogger);
@@ -1868,8 +1868,8 @@ unittest
     uint extra;
     enum n = 1000;
     landSwings(w, who, hogger, n, () {
-        extra += me.extraAttacks != 0;
-        me.extraAttacks = 0;
+        extra += me.effects.extraAttacks != 0;
+        me.effects.extraAttacks = 0;
     });
     assert(fitsChance(extra, n, 5), format!"Sword Specialization: %s of %s"(extra, n));
 
@@ -2185,7 +2185,7 @@ unittest
     foreach (_; 0 .. 20)
     {
         w.now += 121.seconds;
-        me.leaveAllFights();
+        me.effects.leaveAllFights();
         w.castAt(who, wyvernSting, hogger);
         w.now += 1.seconds; // its flight
         me.update(1.seconds);
