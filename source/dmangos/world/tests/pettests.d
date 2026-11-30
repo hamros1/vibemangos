@@ -520,7 +520,7 @@ unittest
 
     session.sufferDamage(UnitRef.init, 1_000_000, Blow.spell());
     assert(session.ownPet is null, "gone with its owner");
-    session.bringBack(1.0f);
+    session.death.bringBack(1.0f);
     assert(session.ownPet !is null && session.ownPet.template_.entry == wolf, "back with its owner");
 }
 

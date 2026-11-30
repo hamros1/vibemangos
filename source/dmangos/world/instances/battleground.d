@@ -910,7 +910,7 @@ final class Battleground
         // Its insignia may be taken from its body (`removedInsignia`).
         if (auto dead = cast(imported!"dmangos.world.character".Character) memberSession(victim))
             if (dead.player !is null)
-                dead.markInsignia();
+                dead.death.markInsignia();
     }
 
     /**
@@ -2421,7 +2421,7 @@ mixin template BattlegroundHandlers()
         battleground_ = d;
         saveBattleground();
         if (player.deathState != DeathState.alive)
-            bringBack(1.0f);
+            death.bringBack(1.0f);
         info!"%s: '%s' goes into %s (copy %s)"(remoteAddress, player.data.name, cast(BattlegroundType) e.type,
             e.instance);
         teleportTo(start.map, Position(start.x, start.y, start.z, start.orientation), null, e.instance, false,
@@ -2573,7 +2573,7 @@ mixin template BattlegroundHandlers()
     package void battlegroundEndedHere(uint markSpell)
     {
         if (player.deathState != DeathState.alive)
-            bringBack(1.0f);
+            death.bringBack(1.0f);
         battlegroundCastHere(markSpell);
     }
 
@@ -2833,8 +2833,8 @@ mixin template BattlegroundHandlers()
     {
         if (player.deathState == DeathState.alive)
             return;
-        bringBack(1.0f);
-        spawnCorpseBones();
+        death.bringBack(1.0f);
+        death.spawnCorpseBones();
         if (auto waiting = player.auras.find(spellWaitingToResurrect))
             removeAura(waiting);
     }
@@ -3304,11 +3304,11 @@ unittest
 
         auto dead = context.onlinePlayer(8), looter = context.onlinePlayer(7);
         dead.player.values.set!UNIT_FIELD_HEALTH(0u);
-        dead.playerDied(false);
+        dead.death.playerDied(false);
         assert(dead.player.values.get!UNIT_FIELD_FLAGS & UnitFlags.skinnable, "marked for his insignia");
         thrall.read();
         anduin.read();
-        dead.removedInsignia(looter);
+        dead.death.removedInsignia(looter);
         assert(dead.player.deathState == DeathState.ghost, "released");
         assert(thrall.read().canFind!(p => p.opcode == Opcode.SMSG_PLAYER_SKINNED));
         Corpse bones;

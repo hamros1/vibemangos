@@ -241,8 +241,8 @@ bool handleReviveCommand(Character gm)
     target.sendMovementOrder(imported!"dmangos.protocol.movement".MoveOrder.unroot);
     if (target.player.deathState != DeathState.alive)
     {
-        target.bringBack(1);
-        target.spawnCorpseBones();
+        target.death.bringBack(1);
+        target.death.spawnCorpseBones();
     }
     ref values = target.player.values;
     values.set!UNIT_FIELD_HEALTH(values.get!UNIT_FIELD_MAXHEALTH);

@@ -464,7 +464,7 @@ mixin template SessionScripting()
             player.values.set!UNIT_FIELD_HEALTH(amount >= health ? 0 : health - amount);
             flushPlayerChanges();
             if (amount >= health)
-                playerDied(false);
+                death.playerDied(false);
             return ActionResult.ok;
         }
         if (auto other = sessionHere(target))

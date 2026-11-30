@@ -336,7 +336,7 @@ unittest
     dusty.movement.position = Position(-7135, 780, 7.3f, 0);
     me(h).useGameObject(other[0]);
     assert(h.has(spellSilithyst));
-    me(h).playerDied(false);
+    me(h).death.playerDied(false);
     assert(!h.has(spellSilithyst));
     auto mounds = w.objects(silithusMap, dusty.position, 6, silithystMound);
     assert(mounds.length == 1, "a mound where it fell");

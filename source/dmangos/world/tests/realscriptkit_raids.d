@@ -234,7 +234,7 @@ final class Scene
         {
             if (hero(k).alive)
                 continue;
-            h.session.inWorld.resurrectRequested(1, mapId, hero(k).position,
+            h.session.inWorld.death.resurrectRequested(1, mapId, hero(k).position,
                 hero(k).values.get!UNIT_FIELD_MAXHEALTH, 0, false);
             ByteWriter b;
             b.put(ulong(1));

@@ -564,7 +564,7 @@ mixin template EffectHandlers()
         if (taxi.flying)
             return;
         if (player.deathState == DeathState.ghost)
-            return repopAtGraveyard();
+            return death.repopAtGraveyard();
         if (spellIsReady(hearthstoneSpell) && player.inventory.count(hearthstoneItem) > 0)
             if (const hearth = env.worldData.spells.spell(hearthstoneSpell))
             {
