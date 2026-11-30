@@ -585,8 +585,14 @@ float magicMissChance(const Fighter caster, const Fighter victim, const ref Spel
         chance += victim.mechanicResist[spell.casting.mechanic];
     if (spell.casting.dmgClass == DamageClass.magic && spell.casting.school > 1)
     {
+        // A second chance: the spell that was not missed may still be resisted whole. Blizzard's resistance guide
+        // gives the spell "two chances to resist": the two independent, failing as one roll does at
+        // miss + (100 - miss) x resist (docs/research/rules-verification.md, 231); they were added (4% and 37.5%
+        // made 41.5% for 40%).
         const binary = isBinarySpell(spell);
-        chance += fullResistChance(resistance, caster.level, victim.level, binary, !victim.player && !binary);
+        const resist = fullResistChance(resistance, caster.level, victim.level, binary, !victim.player && !binary);
+        const landed = chance < 100 ? 100 - chance : 0;
+        chance += landed * resist / 100;
     }
     return chance;
 }
