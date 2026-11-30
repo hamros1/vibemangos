@@ -1280,7 +1280,7 @@ private:
         foreach (ref slot; group.members)
             if (auto member = players.onlinePlayer(slot.guid))
                 if (member.player !is null && member.player.deathState != DeathState.ghost
-                        && (member is this || member.atGroupRewardDistance(map, at)))
+                        && (member is this || member.looting.atGroupRewardDistance(map, at)))
                     member.creditCreatureOrGo(target, spell, guid);
     }
 

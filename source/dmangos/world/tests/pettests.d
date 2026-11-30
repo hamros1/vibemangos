@@ -357,7 +357,7 @@ unittest
         KillShare share = {target: session.character.guid, victim: 1, entry: 0, level: 3};
         share.withPetValue(KillValue(3), 0.5f, false);
         const had = pet.values.get!UNIT_FIELD_PETEXPERIENCE;
-        session.killShared(share);
+        session.looting.killShared(share);
         assert(pet.values.get!UNIT_FIELD_PETEXPERIENCE == had + cast(uint) imported!"std.math".round(killGain(3, KillValue(3)) * 0.5f));
     }
     (cast() session.character).data.level = 1;

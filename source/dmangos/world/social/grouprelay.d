@@ -45,7 +45,7 @@ final class GroupRelay
         case GroupLootRoll.Action.offer:
             if (auto player = world.onlinePlayer(message.player))
                 if (player.character !is null && player.currentMap.id == message.map)
-                    player.offerRemoteLoot(peer, message);
+                    player.looting.offerRemoteLoot(peer, message);
             return;
         case GroupLootRoll.Action.award:
         case GroupLootRoll.Action.masterAward:
@@ -175,7 +175,7 @@ final class GroupRelay
             const localDrop = localLoot !is null && localLoot.hasPendingRemoteAward(message);
             if (peer == env.node && !localDrop)
                 return;
-            if (!master && !player.acceptRemoteLootAward(peer, message, localDrop))
+            if (!master && !player.looting.acceptRemoteLootAward(peer, message, localDrop))
                 return;
 
             GroupLootRoll result = message;
@@ -185,7 +185,7 @@ final class GroupRelay
             // refuses a player who is in no group at all.
             if (!master || (world.groups.of(message.player) !is null
                 && (!message.condition || player.conditionMet(message.condition))))
-                result.inventoryError = cast(ubyte) player.lootItemFits(message.item, message.count, !master);
+                result.inventoryError = cast(ubyte) player.looting.lootItemFits(message.item, message.count, !master);
             // The token is claimed before the item exists: the loot's node may expire the award at any moment,
             // and only one of the two can record it. Its refusal first: nothing is stored. The claim is not the
             // result: the item's rows turn it into stored (`saveLootAward`), so a claim whose item was never written
@@ -193,7 +193,7 @@ final class GroupRelay
             if (result.inventoryError == InventoryResult.ok)
             {
                 if (earlier.claimed || env.worldDatabase.claimLootAward(key, env.unixTime))
-                    result.inventoryError = cast(ubyte) player.storeLootItem(message.item, message.count,
+                    result.inventoryError = cast(ubyte) player.looting.storeLootItem(message.item, message.count,
                         message.randomProperty, !master, award: key);
                 else
                 {

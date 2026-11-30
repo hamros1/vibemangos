@@ -203,7 +203,7 @@ private:
         case Carried.environment:
             return surroundings.writeEnvironmentHandoff(w);
         case Carried.remoteLoot:
-            return writeRemoteLootHandoff(w);
+            return looting.writeRemoteLootHandoff(w);
         case Carried.questOffer:
             return writeQuestOffer(w);
         case Carried.summonOffer:
@@ -251,7 +251,7 @@ private:
         case Carried.environment:
             return surroundings.readEnvironmentHandoff(r);
         case Carried.remoteLoot:
-            return readRemoteLootHandoff(r);
+            return looting.readRemoteLootHandoff(r);
         case Carried.questOffer:
             return readQuestOffer(r);
         case Carried.summonOffer:
@@ -282,7 +282,7 @@ private:
         worldPvpLeaving();
         if (how == Leaving.loggingOut)
             interruptAuras(AuraInterrupt.leaveWorld);
-        releaseLootOnLeave();
+        looting.releaseLootOnLeave();
         spellsOnLeave();
         if (how == Leaving.farTeleport)
             trading.cancelTrade(true);
@@ -442,7 +442,7 @@ private:
                     castSpell(spell, SpellTargets(TargetFlags.unit, action.spellTarget), false, 0, playerHandoff);
                 }
         if (action.loot)
-            handleLoot(ClientGuid(action.loot));
+            looting.handleLoot(ClientGuid(action.loot));
         if (action.useObject)
             handleGameObjectUse(ClientGuid(action.useObject));
         if (action.spell && action.castObject)
@@ -1078,7 +1078,7 @@ private:
         {
             explorer.checkZone();
             worldPvpCheck(); // the towers' capture bar, the zones' buffs, the Silithyst (`dmangos.world.events.worldpvp`)
-            updateRemoteLootOffers();
+            looting.updateRemoteLootOffers();
             if (const target = migrationTarget())
                 if (migrateTo(target))
                     return; // the player is simulated there from now on; otherwise the next check tries again

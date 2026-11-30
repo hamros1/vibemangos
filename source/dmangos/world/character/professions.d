@@ -238,7 +238,7 @@ final class Professions
         if (item is null || !item.proto.details.disenchantId)
             return;
         me.enchanting.updateCraftSkill(spell.id);
-        me.showItemLoot(item, true);
+        me.looting.showItemLoot(item, true);
     }
 
     /**
@@ -255,12 +255,12 @@ final class Professions
         int required, value;
         if (me.canOpenLock(spell, i, item.proto.details.lockId, castItem, skillId, required, value) != SpellCastResult.ok)
             return;
-        if (skillId && !castItem && itemGuid !in me.itemLoots)
+        if (skillId && !castItem && itemGuid !in me.looting.itemLoots)
             if (const pure_ = me.player.skillValue(skillId)[0])
                 me.updateGatherSkill(skillId, pure_, required);
         item.values.set!ITEM_FIELD_FLAGS(item.values[ITEM_FIELD_FLAGS] | itemDynFlagUnlocked);
         me.player.inventory.setState(item, ItemState.changed);
         me.flushInventory();
-        me.showItemLoot(item);
+        me.looting.showItemLoot(item);
     }
 }

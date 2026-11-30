@@ -679,7 +679,7 @@ private void creatureDamaged(UnitRef attacker, UnitRef victim, uint damage, cons
     }
     auto credited = creditedPlayer(attacker);
     if (credited !is null && !creature.petOwner)
-        credited.tapCreature(creature);
+        credited.looting.tapCreature(creature);
     const killed = creature.takeDamage(damage);
     // Its auras that proc as it is struck (Frost Armor's chill on the one who strikes it), as a player's do
     // (`Character.sufferDamage`); one from another node's blow procs there (`WorldContext`'s remote spell damage).

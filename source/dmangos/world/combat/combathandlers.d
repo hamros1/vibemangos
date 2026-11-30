@@ -765,7 +765,7 @@ private:
         }
         victim.die(map, env.unixTime);
         map.creatureDeaths.put(victim); // its dungeon's script and its respawn: the tick's deaths phase
-        rewardKill(victim);
+        looting.rewardKill(victim);
         // The creature's death script (`dbscripts_on_creature_death`, by entry): the creature the source, the killer the target.
         {
             import dmangos.world.creatures.dbscripts : DbScriptType;

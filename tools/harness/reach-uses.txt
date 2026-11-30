@@ -6,9 +6,10 @@ world/character/environment.d 18 absorbIncoming castTriggeredAt checkpointSummon
 world/character/exploration.d 14 applyLevel context deliver flushPlayerChanges groups lastPositionCheck pendingZone player pvp send sendInitWorldStates surroundings zoneTimer zoneUpdatePending
 world/character/homebind.d 5 deliver instanceId player teleportTo teleporting
 world/character/itemuse.d 11 categoryReadyAt checkpointCooldowns cooldownCategory cooldownCheat cooldownItem deliver flushInventory inCombat map player spellReadyAt
+world/character/loothandlers.d 24 actAtReplica cluster conditionMet context deadCreatures deliver env explorer flushInventory flushPlayerChanges groups hasQuestForItem interruptAuras killedMonster map maps petGainsKillXp player players reputations send sendEquipError trading transferring
 world/character/mounting.d 4 deliver ownPet player removeAura
 world/character/moveorders.d 10 deliver moveOrderCounter movedOn player relayMovement remoteAddress resetMovementCheck spellPull surroundings takeMovement
-world/character/professions.d 9 canOpenLock enchanting flushInventory itemLoots map player showItemLoot trading updateGatherSkill
+world/character/professions.d 8 canOpenLock enchanting flushInventory looting map player trading updateGatherSkill
 world/character/reputationhandlers.d 11 attacking canCompleteQuest completeQuest deliver flushPlayerChanges honorRank map player relatingNow stopAttack threateners
 world/character/talenthandlers.d 13 addAura castSpell classFormPassives deliver effectMod flushPlayerChanges interactableNpc isTrainerOf learn player remoteAddress removeAura unlearn
 world/character/taxihandlers.d 19 deliver flushPlayerChanges generic inCombat interactableNpc interruptCast loggingOut map ownPet petsOnArrival player pvp remoteAddress removeAura reputations stopAttack teleportTo trading unsummonPet

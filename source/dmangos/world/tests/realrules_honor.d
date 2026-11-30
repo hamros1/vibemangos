@@ -80,7 +80,7 @@ unittest
     auto orc = w.character(203, "Pirate", classWarriorId, 60, [], raceOrc);
     auto me = cast(Player) orc.session.character;
     const before = me.reputation.standingWith(bootyBay);
-    orc.session.inWorld.rewardAtKill(spawnNear(w, orc, 2548));
+    orc.session.inWorld.looting.rewardAtKill(spawnNear(w, orc, 2548));
     assert(me.reputation.standingWith(bootyBay) - before == 5);
 }
 
@@ -104,7 +104,7 @@ unittest
     assert(w.context.groups.of(204) !is null && w.context.groups.of(204) is w.context.groups.of(205));
     auto a = cast(Player) first.session.character, b = cast(Player) second.session.character;
     const beforeA = a.reputation.standingWith(bootyBay), beforeB = b.reputation.standingWith(bootyBay);
-    first.session.inWorld.rewardAtKill(spawnNear(w, first, 2548));
+    first.session.inWorld.looting.rewardAtKill(spawnNear(w, first, 2548));
     assert(a.reputation.standingWith(bootyBay) - beforeA == 25);
     assert(b.reputation.standingWith(bootyBay) - beforeB == 25);
 }
