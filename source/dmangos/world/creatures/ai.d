@@ -631,17 +631,19 @@ private:
     }
 
     /**
-     * Taunted by `who` (`SPELL_EFFECT_ATTACK_ME`, CMaNGOS's `EffectTaunt`): its threat raised to the
-     * highest in the list and attacked at once. Its taunt aura, if any, then holds it there (`tauntedBy`).
+     * Taunted by `who` (`SPELL_EFFECT_ATTACK_ME`): its threat raised to that of the one it attacks now, for good, and
+     * attacked at once. Kenco's threat guide (2006): "You are given threat equal to the mob's previous aggro target,
+     * permanently" (docs/research/rules-followup.md, 4): with its target at 100 and another at 109, the taunter gets
+     * 100, not 109. Its taunt aura, if any, then holds it there (`tauntedBy`). With no target, the highest threat.
      */
     public void taunt(UnitRef who, Map world)
     {
         if (!me.alive || evadingHome || me.petOwner)
             return;
         world_ = world;
-        const top = highestThreat();
+        const aggro = currentVictim && (currentVictim in threat) !is null ? threatOf(currentVictim) : highestThreat();
         const own = threatOf(who.combatGuid);
-        addThreat(who, top > own ? top - own : 0);
+        addThreat(who, aggro > own ? aggro - own : 0);
         attackStart(who, world);
     }
 
