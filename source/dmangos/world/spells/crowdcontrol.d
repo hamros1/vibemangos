@@ -171,7 +171,7 @@ final class CrowdControl
         if (me.player is null || me.map is null)
             return;
         // Curse of Recklessness (`PREVENTS_FLEEING`) keeps a feared player in control (`HandlePreventFleeing`).
-        const feared = me.player.auras.has(AuraType.modFear) && !me.player.auras.has(AuraType.preventsFleeing);
+        const feared = me.player.auras.feared;
         const confused = me.player.auras.has(AuraType.modConfuse);
         if ((!feared && !confused && !npcCharmer) || me.player.deathState != imported!"dmangos.world.character.player".DeathState.alive)
         {
@@ -368,6 +368,17 @@ unittest
     priest.session.update(100.msecs);
     priest.session.update(1000.msecs);
     assert(me.position != stoppedAt, "fleeing continues if the stun expires before the fear");
+
+    // An aura that prevents fleeing holds the fear off, on a player as on a creature (design audit A4).
+    auto steady = SpellInfo(90003);
+    steady.effect[0] = SpellEffect.applyAura;
+    steady.casting.applyAuraName[0] = AuraType.preventsFleeing;
+    context.data.spells.spells[90003] = steady;
+    auto held = makeAura((90003 in context.data.spells.spells), 0, 10, 4000, true, [0, 0, 0]);
+    session.addAura(held);
+    assert(!(me.values.get!UNIT_FIELD_FLAGS & UnitFlags.fleeing), "not fleeing while it cannot");
+    session.removeAura(held);
+    assert(me.values.get!UNIT_FIELD_FLAGS & UnitFlags.fleeing, "fleeing again");
 
     session.removeAura(fear);
     assert(!(me.values.get!UNIT_FIELD_FLAGS & UnitFlags.fleeing));
