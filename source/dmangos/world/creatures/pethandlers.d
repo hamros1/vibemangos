@@ -2234,7 +2234,7 @@ mixin template PetHandlers()
         const at = totem.position;
         bool near(Position where)
         {
-            return (at.x - where.x) ^^ 2 + (at.y - where.y) ^^ 2 + (at.z - where.z) ^^ 2 <= reach * reach;
+            return at.distanceSq(where) <= reach * reach;
         }
         const enchantment = cast(uint) spell.miscValue[effect];
         if (near(player.position))

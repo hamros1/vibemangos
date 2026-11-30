@@ -617,7 +617,7 @@ struct Kernobee
             return;
         }
         const at = me.location;
-        if ((at.x - endPlace.x) ^^ 2 + (at.y - endPlace.y) ^^ 2 + (at.z - endPlace.z) ^^ 2 < 10 * 10)
+        if (at.distanceSq(endPlace) < 10 * 10)
         {
             done = true;
             steps.clear();

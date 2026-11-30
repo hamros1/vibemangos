@@ -349,7 +349,7 @@ package(dmangos.world) bool channelAuraActive(UnitRef victim, Aura aura, bool al
     import dmangos.world.objects.updatefields : TypeId, UNIT_CHANNEL_SPELL, UNIT_FIELD_CHANNEL_OBJECT, UNIT_FIELD_HEALTH;
     import dmangos.world.combat.unit : UnitKind;
 
-    if (!(aura.spell.attributesEx & (0x04 | 0x40)) || aura.detachedChannel)
+    if (!aura.spell.isChannelled || aura.detachedChannel)
         return true;
     if (victim.map is null)
         return false;

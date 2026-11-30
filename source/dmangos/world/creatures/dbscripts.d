@@ -1640,7 +1640,7 @@ mixin template DbScriptRunner()
 
     private static float distanceSq(Position a, Position b)
     {
-        return (a.x - b.x) ^^ 2 + (a.y - b.y) ^^ 2 + (a.z - b.z) ^^ 2;
+        return a.distanceSq(b);
     }
 
     /// Runs the step for each source and target it comes to; true if the script stops here.

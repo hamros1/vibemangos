@@ -760,7 +760,7 @@ mixin template CreatureScripting()
         if (world_ is null || !world_.positionOf(who.guid, there))
             return float.infinity;
         const here = me.position;
-        return sqrt((here.x - there.x) ^^ 2 + (here.y - there.y) ^^ 2 + (here.z - there.z) ^^ 2);
+        return sqrt(here.distanceSq(there));
     }
 
     bool hostAlive(EntityRef who)
@@ -1261,7 +1261,7 @@ mixin template CreatureScripting()
             Position at;
             if (!world_.positionOf(player.combatGuid, at))
                 continue;
-            const d = (at.x - here.x) ^^ 2 + (at.y - here.y) ^^ 2 + (at.z - here.z) ^^ 2;
+            const d = at.distanceSq(here);
             if (d < bestDistance)
             {
                 bestDistance = d;
@@ -1320,7 +1320,7 @@ mixin template CreatureScripting()
             Position at;
             if (!world_.positionOf(guid, at))
                 return float.infinity;
-            return (at.x - me.position.x) ^^ 2 + (at.y - me.position.y) ^^ 2 + (at.z - me.position.z) ^^ 2;
+            return at.distanceSq(me.position);
         }
         final switch (pick)
         {

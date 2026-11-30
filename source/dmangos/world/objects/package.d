@@ -58,6 +58,17 @@ ulong makePetGuid(uint number, uint counter) pure nothrow @nogc @safe
     return ulong(HighGuid.pet) << 48 | ulong(number & 0xFF_FFFF) << 24 | (counter & 0xFF_FFFF);
 }
 
+/// A player's guid: not 0, and no high part (a player's is 0; a creature's, an object's, an item's are not).
+bool isPlayerGuid(ulong guid) pure nothrow @nogc @safe
+{
+    return guid != 0 && guid <= uint.max;
+}
+
+unittest
+{
+    assert(isPlayerGuid(7) && !isPlayerGuid(0) && !isPlayerGuid(makeGuid(HighGuid.unit, 1, 1)));
+}
+
 /// The kind of object a guid names.
 HighGuid highGuidOf(ulong guid) pure nothrow @nogc @safe
 {

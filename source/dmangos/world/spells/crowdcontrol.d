@@ -117,7 +117,7 @@ final class CrowdControl
             // Another the same master holds is on its side (CMaNGOS: the charmer's faction, a friend).
             if (who.session.player !is null && who.session.player.values.get!(imported!"dmangos.world.objects.updatefields".UNIT_FIELD_CHARMEDBY) == npcCharmer)
                 continue;
-            const d = (at.x - who.position.x) ^^ 2 + (at.y - who.position.y) ^^ 2 + (at.z - who.position.z) ^^ 2;
+            const d = at.distanceSq(who.position);
             if (d < best)
             {
                 best = d;
@@ -148,7 +148,7 @@ final class CrowdControl
             return;
         if (me.attacking != enemy.combatGuid)
             me.attackPlayer(enemy.session);
-        if (canReachWithMelee(me.player.fighter, enemy.fighter) || me.player.auras.hasType(AuraType.modRoot))
+        if (canReachWithMelee(me.player.fighter, enemy.fighter) || me.player.auras.has(AuraType.modRoot))
             return;
         const speed = me.player.speeds[MoveType.run];
         if (speed <= 0 || best <= 1)
@@ -171,8 +171,8 @@ final class CrowdControl
         if (me.player is null || me.map is null)
             return;
         // Curse of Recklessness (`PREVENTS_FLEEING`) keeps a feared player in control (`HandlePreventFleeing`).
-        const feared = me.player.auras.hasType(AuraType.modFear) && !me.player.auras.hasType(AuraType.preventsFleeing);
-        const confused = me.player.auras.hasType(AuraType.modConfuse);
+        const feared = me.player.auras.has(AuraType.modFear) && !me.player.auras.has(AuraType.preventsFleeing);
+        const confused = me.player.auras.has(AuraType.modConfuse);
         if ((!feared && !confused && !npcCharmer) || me.player.deathState != imported!"dmangos.world.character.player".DeathState.alive)
         {
             if (controlLost)
@@ -187,7 +187,7 @@ final class CrowdControl
             loseControl();
         }
         const immobilized = (me.player.values.get!UNIT_FIELD_FLAGS & UnitFlags.stunned)
-            || me.player.auras.hasType(AuraType.modRoot);
+            || me.player.auras.has(AuraType.modRoot);
         if (immobilized && !controlledWalk.finalized)
         {
             stopControlledWalk();

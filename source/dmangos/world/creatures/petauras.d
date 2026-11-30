@@ -232,7 +232,7 @@ mixin template PetAuraRules()
             if (r <= 0)
                 return true;
             const a = player.position, b = pet.position;
-            return (a.x - b.x) ^^ 2 + (a.y - b.y) ^^ 2 + (a.z - b.z) ^^ 2 <= r * r;
+            return a.distanceSq(b) <= r * r;
         }
         // The pet's, on this player.
         foreach (aura; player.auras.list.dup)

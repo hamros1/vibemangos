@@ -201,7 +201,7 @@ unittest
     foreach (_; 0 .. 20)
         tick(200);
     const p = pet.position, o = session.character.position;
-    assert((p.x - o.x) ^^ 2 + (p.y - o.y) ^^ 2 < 9, "beside its owner");
+    assert(p.distanceSq2d(o) < 9, "beside its owner");
 
     // Dismissed from its bar: set aside, its bar gone.
     {
@@ -1386,8 +1386,8 @@ unittest
         if (auto go = cast(GameObject) o)
             if (go.template_.entry == rocketEntry)
             {
-                const dl = (go.position.x - launcher.position.x) ^^ 2 + (go.position.y - launcher.position.y) ^^ 2;
-                const dc = (go.position.x - caster.position.x) ^^ 2 + (go.position.y - caster.position.y) ^^ 2;
+                const dl = go.position.distanceSq2d(launcher.position);
+                const dc = go.position.distanceSq2d(caster.position);
                 atLauncher |= dl < 1;
                 beforeCaster |= dc < 4;
             }

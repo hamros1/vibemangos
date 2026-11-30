@@ -334,8 +334,7 @@ private:
     {
         import std.algorithm.comparison : among;
 
-        enum uint channels = 0x04 | 0x40;
-        if ((spell.attributesEx & channels) || isNextMeleeSwingSpell(spell) || autoRepeats(&spell))
+        if (spell.isChannelled || isNextMeleeSwingSpell(spell) || autoRepeats(&spell))
             return false;
         bool friendly, hostile;
         foreach (i, effect; spell.effect)
@@ -1238,7 +1237,7 @@ private:
         const at = target.position, from = player.position;
         const reach = namedCreatureRange(*channelSpell, env.clientData) + player.fighter.combatReach
             + target.fighter.combatReach;
-        if (!target.alive || (at.x - from.x) ^^ 2 + (at.y - from.y) ^^ 2 + (at.z - from.z) ^^ 2 > reach * reach
+        if (!target.alive || at.distanceSq(from) > reach * reach
             || !map.inLineOfSight(from, at))
             return endChannel(true);
         const ushort peer = target.replica is null ? 0 : target.replica.owner;
@@ -1578,7 +1577,7 @@ private:
     /// A missile's flight time, in milliseconds: to `target` at the spell's speed (yards a second); 0: at once.
     int flightTime(const(SpellInfo)* spell, ulong target)
     {
-        if (spell.casting.speed <= 0 || (spell.attributesEx & (0x04 | 0x40)) || target == player.guid)
+        if (spell.casting.speed <= 0 || spell.isChannelled || target == player.guid)
             return 0;
         Position to;
         if (auto creature = cast(Creature) map.findObject(target))
@@ -1597,7 +1596,7 @@ private:
         if (spell.casting.speed <= 0)
             return 0;
         const at = player.position;
-        const distance = sqrt((to.x - at.x) ^^ 2 + (to.y - at.y) ^^ 2 + (to.z - at.z) ^^ 2);
+        const distance = sqrt(to.distanceSq(at));
         return cast(int)(distance / spell.casting.speed * 1000);
     }
 
@@ -1678,7 +1677,7 @@ private:
                 if (h.type == GameObjectType.fishingHole)
                 {
                     const p = h.position, b = go.position;
-                    const d = (p.x - b.x) ^^ 2 + (p.y - b.y) ^^ 2 + (p.z - b.z) ^^ 2;
+                    const d = p.distanceSq(b);
                     if (d <= nearest)
                     {
                         nearest = d;
@@ -2683,7 +2682,7 @@ private:
                     if (!terrain.isOutdoors(p.x, p.y, p.z + 2.0f))
                         return SpellCastResult.onlyOutdoors;
                 }
-        if ((spell.attributes & onlyStealthed) && !player.auras.hasType(AuraType.modStealth))
+        if ((spell.attributes & onlyStealthed) && !player.auras.has(AuraType.modStealth))
             return SpellCastResult.onlyStealthed;
         if (spell.casting.attributesEx3 & requiresMainHand)
         {
@@ -2956,7 +2955,7 @@ private:
         auto r = range(*spell, env.clientData);
         r[1] = spellMod(SpellModOp.range, spell, r[1]);
         const p = player.position;
-        const distance = ((p.x - at.x) ^^ 2 + (p.y - at.y) ^^ 2 + (p.z - at.z) ^^ 2) ^^ 0.5f;
+        const distance = (p.distanceSq(at)) ^^ 0.5f;
         import dmangos.world.spells.spelldamage : spellRangeResult;
 
         const inRange = spellRangeResult(*spell, r[0], r[1], distance, player.values.get!UNIT_FIELD_COMBATREACH, reach);
@@ -3793,7 +3792,7 @@ private:
             marked = (victim.player.values.get!UNIT_FIELD_FLAGS & UnitFlags.skinnable) != 0;
         }
         const p = player.position;
-        if (marked && (p.x - at.x) ^^ 2 + (p.y - at.y) ^^ 2 + (p.z - at.z) ^^ 2 <= 10.0f ^^ 2)
+        if (marked && p.distanceSq(at) <= 10.0f ^^ 2)
             victim.removedInsignia(this);
     }
 
@@ -4439,7 +4438,7 @@ private:
         const coneDegrees = spellCone(env.worldData, spell.id);
         bool within(Position p)
         {
-            if ((p.x - center.x) ^^ 2 + (p.y - center.y) ^^ 2 + (p.z - center.z) ^^ 2 > r * r)
+            if (p.distanceSq(center) > r * r)
                 return false;
             if (kind != ImplicitTarget.enemiesInCone)
                 return true;
@@ -4607,7 +4606,7 @@ private:
             float best = spellJumpRadius ^^ 2;
             void consider(ulong guid, Position p, ushort peer = 0)
             {
-                const d = (p.x - at.x) ^^ 2 + (p.y - at.y) ^^ 2 + (p.z - at.z) ^^ 2;
+                const d = p.distanceSq(at);
                 if (d <= best && guid !in taken)
                 {
                     best = d;

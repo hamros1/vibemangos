@@ -197,7 +197,7 @@ void totemsAct(ref Caster owner, imported!"dmangos.world.creatures.creature".Cre
         void consider(UnitRef u)
         {
             const p = u.position;
-            const d = (p.x - totem.position.x) ^^ 2 + (p.y - totem.position.y) ^^ 2;
+            const d = p.distanceSq2d(totem.position);
             if (d <= best && u.alive && owner.hostileTo(u))
             {
                 best = d;

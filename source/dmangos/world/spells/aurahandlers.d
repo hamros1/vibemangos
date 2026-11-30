@@ -119,7 +119,7 @@ private:
 
     private static bool inPartyAuraRange(Position at, Position source, float radius)
     {
-        return (at.x - source.x) ^^ 2 + (at.y - source.y) ^^ 2 + (at.z - source.z) ^^ 2 <= radius * radius;
+        return at.distanceSq(source) <= radius * radius;
     }
 
     package(dmangos.world) void renewPartyAreaAura(const(SpellInfo)* spell, const ref PartyAreaAura renewal)
@@ -696,7 +696,7 @@ private:
                     interruptAuras(AuraInterrupt.stealthInvisCancels, aura);
                 enum ubyte invisibilityGlow = 0x40; // PLAYER_FIELD_BYTE2_INVISIBILITY_GLOW
                 const bytes = player.values.getByte!PLAYER_FIELD_BYTES2(1);
-                const glowing = player.auras.hasType(AuraType.modInvisibility);
+                const glowing = player.auras.has(AuraType.modInvisibility);
                 player.values.setByte!PLAYER_FIELD_BYTES2(1, cast(ubyte)(glowing ? bytes | invisibilityGlow
                     : bytes & ~invisibilityGlow));
                 if (map !is null)
@@ -879,7 +879,7 @@ private:
     private void crowdControlFlag(uint flag, AuraType type, bool apply, bool stopsCasting)
     {
         const flags = player.values.get!UNIT_FIELD_FLAGS;
-        const on = player.auras.hasType(type);
+        const on = player.auras.has(type);
         player.values.set!UNIT_FIELD_FLAGS(on ? flags | flag : flags & ~flag);
         if (apply && stopsCasting)
         {
@@ -1226,7 +1226,7 @@ private:
                             : caster.manaLeechTick(unit, aura, i, amount);
             if (aura.type(i) == AuraType.periodicManaLeech)
             {
-                if (aura.caster && aura.caster != player.guid && aura.caster <= uint.max)
+                if (aura.caster != player.guid && imported!"dmangos.world.objects".isPlayerGuid(aura.caster))
                     return imported!"dmangos.world.spells.spellauras".remoteManaLeechTick(context, unit, aura, i);
                 return creatureManaLeechTick(aura, i, amount);
             }
@@ -1240,7 +1240,8 @@ private:
             if (aura.spell.casting.school == 0)
                 damage = cast(uint) armorReducedDamage(aura.casterLevel, player.fighter.armor, damage);
             auto attacker = map.unit(aura.caster);
-            if (aura.type(i) == AuraType.periodicLeech && !attacker && aura.caster && aura.caster <= uint.max)
+            if (aura.type(i) == AuraType.periodicLeech && !attacker
+                && imported!"dmangos.world.objects".isPlayerGuid(aura.caster))
                 return imported!"dmangos.world.spells.spellauras".remoteLeechTick(context, unit, aura, i, damage);
             const absorbed = absorbIncoming(aura.spell.casting.school, damage);
             import dmangos.world.combat.unit : Blow, dealDamage;
@@ -1248,7 +1249,7 @@ private:
             if (aura.type(i) != AuraType.periodicLeech)
             {
                 periodicLog(player.guid, aura, i, damage, 0, absorbed);
-                if (!attacker && aura.caster && aura.caster <= uint.max)
+                if (!attacker && imported!"dmangos.world.objects".isPlayerGuid(aura.caster))
                     return remoteSpells.dealRemotePeriodicDamage(unit, aura, damage, i);
                 return dealDamage(attacker, unit, damage, Blow.periodic());
             }

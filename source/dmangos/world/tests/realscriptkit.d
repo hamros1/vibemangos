@@ -431,7 +431,7 @@ final class Dungeon
         if (c is null)
             return;
         const at = c.position, me = player.position;
-        if (((me.x - at.x) ^^ 2 + (me.y - at.y) ^^ 2 + (me.z - at.z) ^^ 2) > within ^^ 2)
+        if ((me.distanceSq(at)) > within ^^ 2)
             goTo(Position(at.x + 1, at.y, at.z));
     }
 

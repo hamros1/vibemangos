@@ -55,6 +55,18 @@ struct SpellInfo
     uint spellLevel;            /// `SpellLevel`: the level a trainer teaches it from
     SpellCastInfo casting;      /// what casting it needs (`dmangos.world.spells.spellcast`)
 
+    /// Channelled (`SPELL_ATTR_EX_CHANNELED_1` 0x04 or `_2` 0x40): it lasts while the caster keeps it up.
+    bool isChannelled() const pure nothrow @nogc @safe
+    {
+        return (attributesEx & (0x04 | 0x40)) != 0;
+    }
+
+    /// Lands whatever the target is immune to (`SPELL_ATTR_NO_IMMUNITIES`, 0x20000000).
+    bool ignoresImmunities() const pure nothrow @nogc @safe
+    {
+        return (attributes & 0x2000_0000) != 0;
+    }
+
     /// Whether the spell is passive.
     bool isPassive() const pure nothrow @nogc @safe
     {

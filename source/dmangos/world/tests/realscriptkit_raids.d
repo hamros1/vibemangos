@@ -203,7 +203,7 @@ final class Scene
     /// The distance between two places.
     static float distance(Position a, Position b)
     {
-        return ((a.x - b.x) ^^ 2 + (a.y - b.y) ^^ 2 + (a.z - b.z) ^^ 2) ^^ 0.5f;
+        return (a.distanceSq(b)) ^^ 0.5f;
     }
 
     /// Character `k` moved (a teleport on the map) to two yards off `at`.
@@ -346,7 +346,7 @@ final class Scene
         float bestDistance = float.max;
         foreach (c; all(entry))
         {
-            const d = (c.position.x - hero.position.x) ^^ 2 + (c.position.y - hero.position.y) ^^ 2;
+            const d = c.position.distanceSq2d(hero.position);
             if (d < bestDistance)
             {
                 best = c;

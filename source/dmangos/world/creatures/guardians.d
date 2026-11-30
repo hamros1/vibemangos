@@ -370,5 +370,5 @@ unittest
     });
     assert(found !is null && found.owner == 0);
     const p = found.position, at = me.player.position;
-    assert((p.x - at.x) ^^ 2 + (p.y - at.y) ^^ 2 < 4);
+    assert(p.distanceSq2d(at) < 4);
 }

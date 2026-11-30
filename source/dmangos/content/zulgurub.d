@@ -1388,7 +1388,7 @@ struct Mandokir
             if (s && me.alive(s))
             {
                 const there = where(me, s);
-                const d = (there.x - at.x) ^^ 2 + (there.y - at.y) ^^ 2;
+                const d = there.distanceSq2d(at);
                 if (d < nearest * nearest)
                 {
                     nearest = d ^^ 0.5f;

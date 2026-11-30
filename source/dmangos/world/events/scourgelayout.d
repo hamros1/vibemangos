@@ -36,7 +36,7 @@ final class InvasionLayout
 
     private static float distance(Position a, Position b)
     {
-        return (a.x - b.x) ^^ 2 + (a.y - b.y) ^^ 2 + (a.z - b.z) ^^ 2;
+        return a.distanceSq(b);
     }
 
     static const(InvasionSite)* nearest(const(InvasionSite)[] sites, uint map, Position at, int zone = -1)

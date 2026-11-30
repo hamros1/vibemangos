@@ -118,7 +118,7 @@ final class RemoteSpells
             return null;
         const child = env.worldData.spells.spell(spell.triggerSpell[effect]);
         if (child is null || (child.casting.speed != 0 && child.id != crystalPrisonCompletion)
-            || (child.attributesEx & (0x04 | 0x40))
+            || child.isChannelled
             || child.effect[0] != SpellEffect.dummy || child.effect[1] || child.effect[2]
             || namedCreatureShape(*child, 0) != ImplicitTarget.unitScriptNearCaster || child.casting.chainTarget[0] > 1
             || !world.spellScriptTargets(child.id, 0).length || scripting.spellScript(child.id)
@@ -261,7 +261,7 @@ final class RemoteSpells
         if (!namedGameObjectGeometry(map_, spell, effect, shape, origin, center, reach))
             return false;
         const at = object.position;
-        if (!((at.x - center.x) ^^ 2 + (at.y - center.y) ^^ 2 + (at.z - center.z) ^^ 2 <= reach ^^ 2))
+        if (!(at.distanceSq(center) <= reach ^^ 2))
             return false;
         const animation = namedGameObjectAnimation(*spell, effect);
         if (animation >= 0 && spell.casting.speed > 0)
@@ -456,7 +456,7 @@ final class RemoteSpells
         if (child.casting.speed > 0 && map_.positionOf(target, at))
         {
             const from = caster.position;
-            const yards = sqrt((at.x - from.x) ^^ 2 + (at.y - from.y) ^^ 2 + (at.z - from.z) ^^ 2);
+            const yards = sqrt(at.distanceSq(from));
             delay = cast(int) (max(5.0f, yards) / child.casting.speed * 1000);
         }
         if (local && delay == 0)
@@ -573,7 +573,7 @@ final class RemoteSpells
                     to = from;
                     from = caster.position;
                 }
-                const time = sqrt((to.x - from.x) ^^ 2 + (to.y - from.y) ^^ 2 + (to.z - from.z) ^^ 2)
+                const time = sqrt(to.distanceSq(from))
                     / spell.casting.speed * 1000;
                 if (!isFinite(time) || time >= int.max)
                     return false;
@@ -1030,7 +1030,7 @@ final class RemoteSpells
                 return;
             const origin = caster.fighter;
             const at = origin.position;
-            const distance = sqrt((p.x - at.x) ^^ 2 + (p.y - at.y) ^^ 2 + (p.z - at.z) ^^ 2);
+            const distance = sqrt(p.distanceSq(at));
             if ((!message.namedCreature && !hostile) || !attacker.alive || victim.untouchable
                 || !isFinite(message.radius) || message.radius <= 0
                 || distance > message.radius + origin.combatReach + victim.fighter.combatReach
@@ -1367,7 +1367,7 @@ final class RemoteSpells
             return;
         const from = caster.position, to = victim.position;
         const reach = namedCreatureRange(*spell, env.clientData) + caster.fighter.combatReach + victim.fighter.combatReach;
-        if (!((from.x - to.x) ^^ 2 + (from.y - to.y) ^^ 2 + (from.z - to.z) ^^ 2 <= reach ^^ 2)
+        if (!(from.distanceSq(to) <= reach ^^ 2)
             || !victim.map.inLineOfSight(from, to))
             return;
         if (!victim.creature.consumeChannelCompletion(spell.id, caster.combatGuid, token,
@@ -1551,7 +1551,7 @@ final class RemoteSpells
         if (source is null || source.player is null || !source.player.alive || spell is null
             || message.effect >= spell.effect.length || message.target == message.caster)
             return;
-        if ((spell.attributesEx & (0x04 | 0x40)) && !message.detached
+        if (spell.isChannelled && !message.detached
             && source.channelledAt(spell) != message.target)
             return;
         foreach (ref benefit; message.benefits)
@@ -1648,7 +1648,7 @@ final class RemoteSpells
             return;
         }
         if ((message.triggered || message.creatureCast || message.groundTick || message.namedCreature)
-            && message.caster > uint.max)
+            && !imported!"dmangos.world.objects".isPlayerGuid(message.caster))
             return creatureProcLanded(peer, message);
         auto caster = world.onlinePlayer(message.caster);
         if (caster is null || caster.player is null || caster.transferring
@@ -1694,7 +1694,7 @@ final class RemoteSpells
             if (peer && message.damage && !message.groundTick)
                 caster.itemUse.wearOnHit();
         }
-        if (peer && message.killed && message.target <= uint.max)
+        if (peer && message.killed && imported!"dmangos.world.objects".isPlayerGuid(message.target))
             caster.playerKilledByMe(HonorVictim(message.target, message.targetLevel, message.targetRace,
                 message.targetRank, message.targetVisualRank, message.honorless, Position(message.x, message.y, message.z)));
         else if (peer && !message.triggered && !message.suppressProcs && message.killed
@@ -1837,7 +1837,7 @@ final class RemoteSpells
         auto reply = MindVisionTarget(message.caster, message.target, message.sequence, message.map, message.instance, true);
         if (auto target = world.onlinePlayer(message.target))
             if (target.player !is null && !target.transferring && target.player.alive && !target.player.gmInvisible
-                && !target.player.auras.hasType(AuraType.modStealth) && !target.player.auras.hasType(AuraType.modInvisibility)
+                && !target.player.auras.has(AuraType.modStealth) && !target.player.auras.has(AuraType.modInvisibility)
                 && target.currentMap.id == message.map && target.currentMap.instanceId == message.instance)
                 reply.state = encodePlayerState(target.player, 0).dup;
         world.cluster.sendMindVisionTarget(peer, reply);
@@ -1878,7 +1878,7 @@ final class RemoteSpells
             return;
         const reach = radius(*spell, pulse.weaponEffect, env.clientData);
         const at = totem.position, where = member.player.position;
-        if ((at.x - where.x) ^^ 2 + (at.y - where.y) ^^ 2 + (at.z - where.z) ^^ 2 <= reach * reach)
+        if (at.distanceSq(where) <= reach * reach)
             member.enchanting.enchantWeaponFromTotem(spell.miscValue[pulse.weaponEffect], duration);
     }
 
@@ -1922,9 +1922,8 @@ final class RemoteSpells
         else if (!isPartyHealEffect(*spell, message.effect)
             || group.subGroupOf(message.caster) != group.subGroupOf(message.target))
             return;
-        enum uint noImmunities = 0x20000000;
         const immune = target.unit.fighter.immune;
-        if (!(spell.attributes & noImmunities) && immune.any && immune.toEffect(SpellEffect.heal,
+        if (!spell.ignoresImmunities && immune.any && immune.toEffect(SpellEffect.heal,
             spell.casting.effectMechanic[message.effect], spell.casting.applyAuraName[message.effect]))
             return;
         PartyHeal result = message;
@@ -1984,13 +1983,12 @@ final class RemoteSpells
         const i = message.effect;
         const school = spell.casting.school;
         const target = victim.fighter;
-        enum uint noImmunities = 0x20000000;
-        if (!(spell.attributes & noImmunities) && (target.immune.toSpell(school, spell.casting.dispel, spell.casting.mechanic)
+        if (!spell.ignoresImmunities && (target.immune.toSpell(school, spell.casting.dispel, spell.casting.mechanic)
             || target.immune.toEffect(spell.effect[i], spell.casting.effectMechanic[i], spell.casting.applyAuraName[i])))
             return world.remoteSpells.replyCreatureCast(peer, message, SpellMissInfo.immune);
         if (hostile && !message.alwaysHits)
         {
-            const player = message.caster <= uint.max;
+            const player = imported!"dmangos.world.objects".isPlayerGuid(message.caster);
             const caster = Fighter(guid: message.caster, player: player, playerControlled: player, level: message.casterLevel);
             const miss = rollSpellHit(caster, target, *spell, victim.resistance(school), message.hitBonus, victim.map.random());
             if (miss)
@@ -2015,8 +2013,7 @@ final class RemoteSpells
         const i = message.effect;
         const school = spell.casting.school;
         const immune = victim.fighter.immune;
-        enum uint noImmunities = 0x20000000;
-        const checksImmunity = !(spell.attributes & noImmunities);
+        const checksImmunity = !spell.ignoresImmunities;
         if (checksImmunity && immune.toSpell(school, spell.casting.dispel, spell.casting.mechanic))
             return world.remoteSpells.replyCreatureCast(peer, message, SpellMissInfo.immune);
         if (spell.effect[i] == SpellEffect.heal)
@@ -2044,7 +2041,7 @@ final class RemoteSpells
         }
         if (hostile && !message.alwaysHits)
         {
-            const isPlayer = message.caster <= uint.max;
+            const isPlayer = imported!"dmangos.world.objects".isPlayerGuid(message.caster);
             const caster = Fighter(guid: message.caster, player: isPlayer, playerControlled: isPlayer,
                 level: message.casterLevel);
             if (school >= 7)
@@ -2055,7 +2052,8 @@ final class RemoteSpells
                 return world.remoteSpells.replyCreatureCast(peer, message, missed);
         }
         int lasts = message.auraMs;
-        if (hostile && lasts > 0 && message.caster <= uint.max && victim.kind == UnitKind.player)
+        if (hostile && lasts > 0 && imported!"dmangos.world.objects".isPlayerGuid(message.caster)
+            && victim.kind == UnitKind.player)
         {
             lasts = victim.session.diminishedDuration(spell, lasts);
             if (!lasts)

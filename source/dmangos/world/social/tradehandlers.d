@@ -232,7 +232,7 @@ package(dmangos.world):
         if (env.clientData.teamForRace(me.player.data.race) != env.clientData.teamForRace(other.player.data.race))
             return sendTradeStatus(TradeStatus.wrongFaction);
         const a = me.player.position, b = other.player.position;
-        if ((a.x - b.x) ^^ 2 + (a.y - b.y) ^^ 2 + (a.z - b.z) ^^ 2 > tradeDistance ^^ 2)
+        if (a.distanceSq(b) > tradeDistance ^^ 2)
             return sendTradeStatus(TradeStatus.targetTooFar);
         tradeSide = new TradeSide;
         tradeSide.trader = other.player.guid;
@@ -258,7 +258,7 @@ package(dmangos.world):
             != env.clientData.teamForRace(replica.fields.getByte!UNIT_FIELD_BYTES_0(0)))
             return sendTradeStatus(TradeStatus.wrongFaction);
         const a = me.player.position, b = replica.position;
-        if ((a.x - b.x) ^^ 2 + (a.y - b.y) ^^ 2 + (a.z - b.z) ^^ 2 > tradeDistance ^^ 2)
+        if (a.distanceSq(b) > tradeDistance ^^ 2)
             return sendTradeStatus(TradeStatus.targetTooFar);
         ArrivalAction action;
         action.tradeTarget = target;
@@ -377,7 +377,7 @@ package(dmangos.world):
         auto mine = tradeSide, his = partner.tradeSide;
         mine.accepted = true;
         const a = me.player.position, b = partner.me.player.position;
-        if ((a.x - b.x) ^^ 2 + (a.y - b.y) ^^ 2 + (a.z - b.z) ^^ 2 > tradeDistance ^^ 2)
+        if (a.distanceSq(b) > tradeDistance ^^ 2)
         {
             sendTradeStatus(TradeStatus.targetTooFar);
             mine.accepted = false;

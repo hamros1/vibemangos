@@ -472,7 +472,7 @@ final class ObjectScripts
                 if (g.template_.entry == entry && g.guid != except)
                 {
                     const p = g.position;
-                    const d = (p.x - center.x) ^^ 2 + (p.y - center.y) ^^ 2 + (p.z - center.z) ^^ 2;
+                    const d = p.distanceSq(center);
                     if (d <= range * range && d < bestDistance)
                     {
                         bestDistance = d;

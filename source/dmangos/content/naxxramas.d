@@ -973,7 +973,7 @@ struct Naxxramas
             if (encounters[NaxxEncounter.gothik] != EncounterState.special
                 && (at.y <= gothikDividerY) != (from.y <= gothikDividerY))
                 continue;
-            const distance = (at.x - from.x) ^^ 2 + (at.y - from.y) ^^ 2 + (at.z - from.z) ^^ 2;
+            const distance = at.distanceSq(from);
             if (distance < nearest)
             {
                 nearest = distance;
@@ -3271,7 +3271,7 @@ struct Kelthuzad
         foreach (alcove; alcoves[0 .. me.creaturesNearby(npcWorldTrigger, 120, alcoves[])])
         {
             const there = where(me, alcove);
-            if ((at.x - there.x) ^^ 2 + (at.y - there.y) ^^ 2 <= 16 * 16)
+            if (at.distanceSq2d(there) <= 16 * 16)
                 return true;
         }
         return false;

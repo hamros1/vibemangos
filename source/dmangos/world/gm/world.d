@@ -60,7 +60,7 @@ GameObject selectedGameObject(Character gm, bool showError)
 float distanceToObject(Character gm, GameObject go)
 {
     const at = go.position, here = gm.player.position;
-    return sqrt((at.x - here.x) ^^ 2 + (at.y - here.y) ^^ 2 + (at.z - here.z) ^^ 2);
+    return sqrt(at.distanceSq(here));
 }
 
 /// The selected creature, or null after "No selection." or "Select a creature first.".
@@ -151,7 +151,7 @@ bool handleNpcSelectCommand(Character gm)
         if (creature is null || !gm.map.seesObject(gm.player.guid, creature.guid))
             continue;
         const at = creature.position;
-        const squared = (at.x - here.x) ^^ 2 + (at.y - here.y) ^^ 2;
+        const squared = at.distanceSq2d(here);
         if (squared < nearestSquared)
         {
             nearest = creature;

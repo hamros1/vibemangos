@@ -257,7 +257,7 @@ struct RuinsOfAhnQiraj
         if (!crystals[0] && triggerCount)
         {
             const at = where(copy, e.object), entrance = where(copy, triggers[0]);
-            if ((at.x - entrance.x) ^^ 2 + (at.y - entrance.y) ^^ 2 < 25)
+            if (at.distanceSq2d(entrance) < 25)
                 slot = 0; // the one by the entrance
         }
         if (slot < crystals.length)
@@ -334,7 +334,7 @@ struct RuinsOfAhnQiraj
         foreach (t; triggers[0 .. triggerCount])
         {
             const l = where(copy, t);
-            const d = ((l.x - at.x) ^^ 2 + (l.y - at.y) ^^ 2) ^^ 0.5f;
+            const d = (l.distanceSq2d(at)) ^^ 0.5f;
             if (d < best)
             {
                 best = d;

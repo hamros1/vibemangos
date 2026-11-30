@@ -206,7 +206,7 @@ bool hiddenByAura(const Player p)
 {
     import dmangos.world.spells.spellids : AuraType;
 
-    return p.auras.hasType(AuraType.modStealth) || p.auras.hasType(AuraType.modInvisibility);
+    return p.auras.has(AuraType.modStealth) || p.auras.has(AuraType.modInvisibility);
 }
 
 /**
@@ -1209,7 +1209,7 @@ final class Map : MotionWorld
             // An invisible creature (a ghost of a quest, an unseen spirit): only to who sees through it, or a game master.
             import dmangos.world.spells.spellids : AuraType;
 
-            if (creature.auras.hasType(AuraType.modInvisibility)
+            if (creature.auras.has(AuraType.modInvisibility)
                     && !who.character.hasFlag(imported!"dmangos.world.character.player".PlayerFlags.gm))
                 return who.character.auras.seesThroughInvisibility(creature.auras);
             return true;
@@ -3670,7 +3670,7 @@ private:
 
     static float distanceSquared(Position a, Position b) pure nothrow @nogc @safe
     {
-        return (a.x - b.x) ^^ 2 + (a.y - b.y) ^^ 2 + (a.z - b.z) ^^ 2;
+        return a.distanceSq(b);
     }
 }
 

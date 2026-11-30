@@ -640,7 +640,7 @@ private:
             if (c is null || c.currentMap !is map || !c.character.alive)
                 return null;
             const p = c.character.position, at = go.position;
-            return (p.x - at.x) ^^ 2 + (p.y - at.y) ^^ 2 + (p.z - at.z) ^^ 2 <= 25 ? c : null;
+            return p.distanceSq(at) <= 25 ? c : null;
         }
         auto newcomer = participant(who);
         if (newcomer is null)

@@ -298,7 +298,7 @@ struct Stratholme
         case crimsonInitiate, crimsonGallant, crimsonGuardsman, crimsonConjurer, crimsonBattleMage:
             Location at;
             if (!timmyCalled && strat.locationOf(e.creature, at)
-                && (at.x - timmyCourtyard.x) ^^ 2 + (at.y - timmyCourtyard.y) ^^ 2 < 40 * 40)
+                && at.distanceSq2d(timmyCourtyard) < 40 * 40)
                 courtyard.add(e.creature);
             break;
         default:
@@ -568,7 +568,7 @@ struct Stratholme
                 {
                     Location at;
                     const place = gateTrapPlaces[t];
-                    if (strat.locationOf(who, at) && (at.x - place.x) ^^ 2 + (at.y - place.y) ^^ 2 <= 5.5f * 5.5f)
+                    if (strat.locationOf(who, at) && at.distanceSq2d(place) <= 5.5f * 5.5f)
                     {
                         // Sprung: the portcullises drop; the swarm comes in two seconds; they open in twenty.
                         foreach (gate; gateTrapRefs[t])
@@ -667,7 +667,7 @@ struct Stratholme
         foreach (who; acolyteCandidates)
             if (strat.locationOf(who, at))
                 foreach (i, door; zigguratDoors)
-                    if ((at.x - door.x) ^^ 2 + (at.y - door.y) ^^ 2 < 35 * 35)
+                    if (at.distanceSq2d(door) < 35 * 35)
                     {
                         acolytes[i].add(who);
                         break;
@@ -675,7 +675,7 @@ struct Stratholme
         foreach (who; crystalCandidates)
             if (strat.locationOf(who, at))
                 foreach (i, door; zigguratDoors)
-                    if ((at.x - door.x) ^^ 2 + (at.y - door.y) ^^ 2 < 50 * 50)
+                    if (at.distanceSq2d(door) < 50 * 50)
                     {
                         crystals[i] = who;
                         break;

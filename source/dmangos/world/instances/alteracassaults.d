@@ -128,7 +128,7 @@ mixin template ValleyAssaults()
                 if (auto beast = who.currentMap.creatureAt(*id))
                 {
                     const p = beast.position, q = npc.position;
-                    if (beast.alive && (p.x - q.x) ^^ 2 + (p.y - q.y) ^^ 2 + (p.z - q.z) ^^ 2 <= 100)
+                    if (beast.alive && p.distanceSq(q) <= 100)
                         return [ValleyChoice(ValleyOrder.deliverMount, "I have brought a mount for the stables.")];
                 }
         if (who.player.reputationRank(factions[side]) < ReputationRank.honored)

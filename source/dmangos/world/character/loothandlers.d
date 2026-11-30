@@ -388,7 +388,7 @@ private:
         if (auto bones = cast(imported!"dmangos.world.character.corpse".Corpse) map.findObject(request.guid))
         {
             const a = player.position, b = bones.position;
-            if ((a.x - b.x) ^^ 2 + (a.y - b.y) ^^ 2 + (a.z - b.z) ^^ 2 > 10.0f ^^ 2)
+            if (a.distanceSq(b) > 10.0f ^^ 2)
                 return sendLootError(request.guid, LootError.tooFar);
             if (bones.loot is null)
             {
@@ -409,7 +409,7 @@ private:
         const range = max(5.0f, creature.values.get!UNIT_FIELD_COMBATREACH + 4.0f / 3
             + player.values.get!UNIT_FIELD_COMBATREACH);
         const a = player.position, b = creature.position;
-        if ((a.x - b.x) ^^ 2 + (a.y - b.y) ^^ 2 + (a.z - b.z) ^^ 2 > range ^^ 2)
+        if (a.distanceSq(b) > range ^^ 2)
             return sendLootError(request.guid, LootError.tooFar);
         if (creature.alive || creature.loot is null)
         {
@@ -790,7 +790,7 @@ private:
             if (entry.isDungeon)
                 return true;
         const a = player.position;
-        return (a.x - b.x) ^^ 2 + (a.y - b.y) ^^ 2 + (a.z - b.z) ^^ 2 <= groupXpDistance ^^ 2;
+        return a.distanceSq(b) <= groupXpDistance ^^ 2;
     }
 
     /**
@@ -1012,7 +1012,7 @@ package(dmangos.world) void rewardCreatureExperience(MapWorld world, Map map, Cr
             {
                 const p = replica.position, v = victim.position;
                 const dungeon_ = world.clientData.maps.lookup(map.id) !is null && world.clientData.maps.lookup(map.id).isDungeon;
-                if (dungeon_ || (p.x - v.x) ^^ 2 + (p.y - v.y) ^^ 2 + (p.z - v.z) ^^ 2 <= groupXpDistance ^^ 2)
+                if (dungeon_ || p.distanceSq(v) <= groupXpDistance ^^ 2)
                     members ~= Near(null, slot.guid, replica.owner, replica.fields().get!UNIT_FIELD_LEVEL,
                         replica.fields().get!UNIT_FIELD_HEALTH > 0);
             }
@@ -1195,7 +1195,7 @@ package(dmangos.world) void setLootRightsFor(MapWorld world, Map map, ulong tapp
                 {
                     const b = remote.position;
                     if (remote.fields.type == TypeId.player && remote.owner != world.node
-                        && ((at.x - b.x) ^^ 2 + (at.y - b.y) ^^ 2 + (at.z - b.z) ^^ 2 <= groupXpDistance ^^ 2
+                        && (at.distanceSq(b) <= groupXpDistance ^^ 2
                             || fought(guid)))
                         loot.remoteMembers[guid] = remote.owner;
                 }
