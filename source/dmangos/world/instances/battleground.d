@@ -873,7 +873,7 @@ final class Battleground
                 if (auto mate = memberSession(guid))
                 {
                     const a = mate.character.position, b = dead.character.position;
-                    if ((a.x - b.x) ^^ 2 + (a.y - b.y) ^^ 2 + (a.z - b.z) ^^ 2 <= groupXpDistance ^^ 2)
+                    if (a.distanceSq(b) <= groupXpDistance ^^ 2)
                         ++m.honorableKills;
                 }
             }

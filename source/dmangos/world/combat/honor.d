@@ -477,7 +477,7 @@ mixin template HonorHandlers()
     package(dmangos.world) HonorVictim describeHonorVictim()
     {
         const noCredit = player.auras.find(spellHonorlessTarget) !is null
-            || player.auras.hasType(imported!"dmangos.world.spells.spellids".AuraType.noPvpCredit);
+            || player.auras.has(imported!"dmangos.world.spells.spellids".AuraType.noPvpCredit);
         return HonorVictim(player.guid, player.data.level, player.data.race, honorRank.rank, honorRank.visualRank,
             noCredit, player.position);
     }
@@ -542,7 +542,7 @@ mixin template HonorHandlers()
                     && member.map.instanceId == instance)
                 {
                     const p = member.player.position;
-                    if ((p.x - v.x) ^^ 2 + (p.y - v.y) ^^ 2 + (p.z - v.z) ^^ 2 <= groupXpDistance ^^ 2
+                    if (p.distanceSq(v) <= groupXpDistance ^^ 2
                         && (member.player.deathState == DeathState.alive || member is this))
                         near ~= member;
                 }
@@ -668,7 +668,7 @@ mixin template HonorHandlers()
         if (other is null || other.player is null || other.map !is map)
             return;
         const p = player.position, q = other.player.position;
-        if ((p.x - q.x) ^^ 2 + (p.y - q.y) ^^ 2 > 28.0f ^^ 2)
+        if (p.distanceSq2d(q) > 28.0f ^^ 2)
             return;
         if (other !is this && canAttack(relatingNow(), other.relatingNow(), env.clientData))
             return;

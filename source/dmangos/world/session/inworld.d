@@ -245,7 +245,7 @@ private:
                             castSpell(spell, action.castTargets, false, 0);
                         return;
                     }
-                    const playerHandoff = action.spellTarget != 0 && action.spellTarget <= uint.max
+                    const playerHandoff = imported!"dmangos.world.objects".isPlayerGuid(action.spellTarget)
                         && isPlayerHandoffSpell(*spell);
                     castSpell(spell, SpellTargets(TargetFlags.unit, action.spellTarget), false, 0, playerHandoff);
                 }
@@ -272,7 +272,7 @@ private:
             return true;
         if (pendingArrival.spell && pendingArrival.namedCreature)
             return true;
-        if (!pendingArrival.spell || !pendingArrival.spellTarget || pendingArrival.spellTarget > uint.max)
+        if (!pendingArrival.spell || !imported!"dmangos.world.objects".isPlayerGuid(pendingArrival.spellTarget))
             return false;
         const spell = env.worldData.spells.spell(pendingArrival.spell);
         return spell !is null && (isPlayerHandoffSpell(*spell) || isMindVision(spell.id));
@@ -1156,7 +1156,7 @@ private:
             // The client may have reported the same offset from a slightly earlier phase of the path.
             const allowance = 5.0f + 0.4f * maxSpeed;
             const p = move.position;
-            if ((current.x - p.x) ^^ 2 + (current.y - p.y) ^^ 2 + (current.z - p.z) ^^ 2 > allowance ^^ 2)
+            if (current.distanceSq(p) > allowance ^^ 2)
                 return;
             alignedElevator = move.transportGuid;
         }
@@ -1242,7 +1242,7 @@ private:
     {
         import std.math : sqrt;
 
-        return sqrt((a.x - b.x) ^^ 2 + (a.y - b.y) ^^ 2);
+        return sqrt(a.distanceSq2d(b));
     }
 
     // -----------------------------------------------------------------------
@@ -1586,7 +1586,7 @@ private:
         if (other is null || other.player is null || other.map !is map)
             return;
         const a = player.position, b = other.player.position;
-        if ((a.x - b.x) ^^ 2 + (a.y - b.y) ^^ 2 + (a.z - b.z) ^^ 2 > 28.0f ^^ 2)
+        if (a.distanceSq(b) > 28.0f ^^ 2)
             return;
         if (env.clientData.teamForRace(player.data.race) != env.clientData.teamForRace(other.player.data.race)
             || (other !is this && canAttack(relatingNow(), other.relatingNow(), env.clientData)))

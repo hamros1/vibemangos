@@ -510,7 +510,7 @@ mixin template EffectHandlers()
             return;
         const from = player.position;
         const end = chargeEnd(map, from, victim);
-        if ((end.x - from.x) ^^ 2 + (end.y - from.y) ^^ 2 >= 0.01f)
+        if (end.distanceSq2d(from) >= 0.01f)
         {
             auto path = map.pathBetween(Vector3(from.x, from.y, from.z), Vector3(end.x, end.y, end.z));
             if (path.length < 2)
@@ -822,7 +822,7 @@ mixin template EffectHandlers()
     {
         foreach (creature; map.creaturesNear(at, radius))
             if (creature.alive && creature.ai !is null && !creature.ai.evading && spellEnemy(creature)
-                    && (creature.position.x - at.x) ^^ 2 + (creature.position.y - at.y) ^^ 2 <= radius * radius)
+                    && creature.position.distanceSq2d(at) <= radius * radius)
                 return creature.guid;
         foreach (who; map.near(at, radius))
             if (auto other = enemyPlayer(who.character.guid))
@@ -1035,7 +1035,7 @@ unittest
     auto r = ByteReader(moves[0]);
     assert(r.readPackedGuid == a.me.guid, "its own client runs it");
     const at = a.me.position, to = a.keeper.position;
-    const apart = sqrt((at.x - to.x) ^^ 2 + (at.y - to.y) ^^ 2);
+    const apart = sqrt(at.distanceSq2d(to));
     assert(abs(apart - a.keeper.values.get!UNIT_FIELD_COMBATREACH) < 0.01f, "at its reach");
     assert(a.hero.session.inWorld.attacking == a.keeper.guid, "and attacking it");
 }

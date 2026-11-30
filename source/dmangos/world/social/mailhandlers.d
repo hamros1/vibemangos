@@ -102,7 +102,7 @@ package(dmangos.world):
         if (box is null || box.template_.type != typeMailbox)
             return false;
         const a = me.player.position, b = box.position;
-        return (a.x - b.x) ^^ 2 + (a.y - b.y) ^^ 2 + (a.z - b.z) ^^ 2 <= 10.0f ^^ 2;
+        return a.distanceSq(b) <= 10.0f ^^ 2;
     }
 
     /// Tells the client how a mail action went.

@@ -269,7 +269,7 @@ struct Uldaman
                 Location at;
                 if (!ulda.hasAura(who, stoned) || !ulda.locationOf(who, at))
                     continue;
-                const distance = (at.x - boss.x) ^^ 2 + (at.y - boss.y) ^^ 2 + (at.z - boss.z) ^^ 2;
+                const distance = at.distanceSq(boss);
                 if (distance < nearestDistance)
                 {
                     nearest = who;

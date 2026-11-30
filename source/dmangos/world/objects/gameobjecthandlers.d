@@ -133,7 +133,7 @@ mixin template GameObjectHandlers()
         const base = go.type == GameObjectType.fishingNode || go.type == GameObjectType.chair ? 100.0f
             : interactionDistance;
         const reach = base + more + go.template_.size;
-        return (a.x - b.x) ^^ 2 + (a.y - b.y) ^^ 2 + (a.z - b.z) ^^ 2 <= reach * reach;
+        return a.distanceSq(b) <= reach * reach;
     }
 
     /// The client uses a game object: checked (near, usable), then used.
@@ -611,7 +611,7 @@ mixin template GameObjectHandlers()
                 if (other !is go && other.spawn.entry == trapEntry)
                 {
                     const p = other.position;
-                    if ((p.x - at.x) ^^ 2 + (p.y - at.y) ^^ 2 + (p.z - at.z) ^^ 2 <= 0.25f)
+                    if (p.distanceSq(at) <= 0.25f)
                     {
                         trap = other;
                         break;

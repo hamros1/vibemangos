@@ -351,7 +351,7 @@ private:
         if (corpse.map != player.data.map || corpse.instanceId != instanceId_)
             return;
         const d = corpse.at, p = player.position;
-        if ((d.x - p.x) ^^ 2 + (d.y - p.y) ^^ 2 + (d.z - p.z) ^^ 2 > corpseReclaimRadius ^^ 2)
+        if (d.distanceSq(p) > corpseReclaimRadius ^^ 2)
             return;
         bringBack(0.5f);
         spawnCorpseBones();

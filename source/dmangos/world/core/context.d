@@ -640,7 +640,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
         }
         if (share.entry)
             return player.killShared(share);
-        if (share.victim && share.victim <= uint.max && share.victim != share.target)
+        if (imported!"dmangos.world.objects".isPlayerGuid(share.victim) && share.victim != share.target)
             player.playerKilledByMe(HonorVictim(share.victim, share.level, share.race, share.rank, share.visualRank,
                 share.honorless, Position(share.x, share.y, share.z)), share.map, share.instance);
     }
@@ -1313,7 +1313,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
         if (auto local = onlinePlayer(viewer))
             if (const body_ = local.ownCorpse())
                 if (body_.map == map_.id)
-                    f.corpseDistance = ((body_.at.x - seenAt.x) ^^ 2 + (body_.at.y - seenAt.y) ^^ 2
+                    f.corpseDistance = (body_.at.distanceSq2d(seenAt)
                         + (body_.at.z - seenAt.z) ^^ 2) ^^ 0.5f;
         return f;
     }
@@ -2510,7 +2510,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
         float radius = template_.detection - levelDiff;
         if (radius < 5)
             radius = 5;
-        if ((at.x - from.x) ^^ 2 + (at.y - from.y) ^^ 2 + (at.z - from.z) ^^ 2 > radius * radius)
+        if (at.distanceSq(from) > radius * radius)
             return;
         auto map_ = existingMap(session.character.data.map);
         if (map_ is null || !map_.inLineOfSight(from, at))

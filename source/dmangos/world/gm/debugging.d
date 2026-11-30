@@ -354,7 +354,7 @@ bool handleDistanceCommand(Character gm)
     if (!gm.selectedPosition(at))
         return true;
     const me = gm.player.position;
-    gm.systemMessage(format!"Distance is: %g"(sqrt((at.x - me.x) ^^ 2 + (at.y - me.y) ^^ 2 + (at.z - me.z) ^^ 2)));
+    gm.systemMessage(format!"Distance is: %g"(sqrt(at.distanceSq(me))));
     return true;
 }
 

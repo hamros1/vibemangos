@@ -66,7 +66,9 @@ Copies of one rule that have already come apart; each is a behaviour difference,
    `noImmunities = 0x20000000` defined 7 times ✓, 133 local `enum uint x = 0x...`; `preventionType == 1`,
    `spellFamilyName == 11` beside existing enums; "is a player's guid" as `guid <= uint.max` 13 times ✓. Fix:
    `SpellAttr`/`SpellAttrEx..Ex3` enums and predicates on `SpellInfo` (`isChannelled`, `ignoresImmunities`, ...),
-   `isPlayerGuid`. About 150 sites.
+   `isPlayerGuid`. About 150 sites. **In part** (2026-11-30): `SpellInfo.isChannelled` and `ignoresImmunities`
+   (every channelled and no-immunities test), `isPlayerGuid` (all 15; a guid of 0 is not a player's, where three
+   tests without a zero check counted it as one). The other attribute bits are left.
 2. **Flag constants redeclared** instead of their enums: creature extra flags (8 places), NPC flags beside `NpcFlag`
    (3), spawn flags, `releaseTimer`, `skillUnarmed`; class ids beside `PlayerClass`; the team links 469/67 three
    times. Fix: `CreatureExtraFlag`, `SpawnFlag`, and the existing enums used.
@@ -79,13 +81,15 @@ Copies of one rule that have already come apart; each is a behaviour difference,
    `creature.d:930`). Fix: one `movementAuras` table, with A4.
 6. **`Position` has no geometry:** three private `distanceSquared`, one `distance` that returns the square
    (`scourgelayout.d:37`), about 21 inline `(a.x - b.x) ^^ 2`. Fix: `distanceSq`, `distanceSq2d` on `Position`.
+   **Done** (2026-11-30): on `Position` and the scripts' `Location`; 96 written-out distances use them. Those on
+   other types (database rows, vectors, cluster messages) are left as they are.
 7. **`GameObjectTemplate.data[24]` read by raw index about 100 times.** Fix: typed views (`TrapData`, chest, goober,
    door) as `RitualData.of` already does, and `type` as `GameObjectType`.
 8. **`MySqlWorldDatabase` forwards 149 methods by hand** where its siblings (`fencing.d`, `writebehind.d`) generate
    theirs. Fix: a forwarding mixin over the interface; the record structs into their own module. About 300 lines.
 9. **The six id kinds spelled out as fields** (`GuidCounters`, `IdReport`, six `raise` calls twice). Fix: arrays
    indexed by `IdKind` (wire-compatible: plaindata writes static arrays without a length).
-10. **Smaller:** `AuraSet.has` and `hasType` are one query under two names; `fighter()`'s aura tail is written for
+10. **Smaller:** `AuraSet.has` and `hasType` are one query under two names (**done**: `has`); `fighter()`'s aura tail is written for
     players and creatures alike; the battleground exit portals and early winners are copied (3 and 2 times);
     `scriptGiveItem` copies `giveItem`; "active ban" SQL in the login and world servers; `Creature` takes a
     `MotionWorld` and casts it to `Map` 12 times (5 for a method the interface has).

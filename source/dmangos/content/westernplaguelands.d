@@ -49,7 +49,7 @@ struct ScourgeCauldron
         float bestDistance = float.max;
         foreach (i, ref c; cauldrons)
         {
-            const d = (c.at.x - here.x) ^^ 2 + (c.at.y - here.y) ^^ 2;
+            const d = c.at.distanceSq2d(here);
             if (d < bestDistance)
             {
                 bestDistance = d;

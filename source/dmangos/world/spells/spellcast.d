@@ -660,8 +660,7 @@ SpellMissInfo rollSpellHit(Rng)(const Fighter caster, const Fighter victim, cons
     if (victim.evading)
         return SpellMissInfo.evade;
     // Immune to it (its school, dispel type or mechanic): "Immune", unless it ignores immunities (Charge).
-    enum uint noImmunities = 0x20000000; // SPELL_ATTR_NO_IMMUNITIES
-    if (!(spell.attributes & noImmunities)
+    if (!spell.ignoresImmunities
             && victim.immune.toSpell(spell.casting.school, spell.casting.dispel, spell.casting.mechanic))
         return SpellMissInfo.immune;
     if ((spell.casting.attributesEx3 & spellAttrEx3AlwaysHit) || spell.casting.dmgClass == DamageClass.none)

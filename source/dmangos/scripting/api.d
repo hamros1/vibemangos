@@ -54,6 +54,18 @@ struct EntityRef
 struct Location
 {
     float x = 0, y = 0, z = 0, orientation = 0;
+
+    /// The square of the distance to `other` (compared with a range squared: no square root).
+    float distanceSq(const Location other) const pure nothrow @nogc @safe
+    {
+        return (x - other.x) ^^ 2 + (y - other.y) ^^ 2 + (z - other.z) ^^ 2;
+    }
+
+    /// ditto, on the ground (heights left out).
+    float distanceSq2d(const Location other) const pure nothrow @nogc @safe
+    {
+        return (x - other.x) ^^ 2 + (y - other.y) ^^ 2;
+    }
 }
 
 /// How an action went.

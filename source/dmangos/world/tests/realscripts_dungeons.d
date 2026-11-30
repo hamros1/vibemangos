@@ -231,7 +231,7 @@ unittest
     assert(d.heard(-1036002), "phase two's line\n" ~ d.story);
     assert(boss.auras.find(nimbleReflexes) is null, "the reflexes gone");
     const chest = d.objectOf(144111).position;
-    float distance(Position a, Position b) { return ((a.x - b.x) ^^ 2 + (a.y - b.y) ^^ 2) ^^ 0.5f; }
+    float distance(Position a, Position b) { return (a.distanceSq2d(b)) ^^ 0.5f; }
     assert(d.runUntil(() => distance(boss.position, chest) < 4, 15.seconds), format!"to his chest: he is at %s, it at %s\n%s"(boss.position, chest, d.story));
     d.run(6.seconds);
     const axe = d.w.context.virtualItem(2183).display;
@@ -327,7 +327,7 @@ unittest
         if (auto me = d.find(ashcrombe))
         {
             const at = me.position;
-            if (((d.player.position.x - at.x) ^^ 2 + (d.player.position.y - at.y) ^^ 2) > 100)
+            if ((d.player.position.distanceSq2d(at)) > 100)
             {
                 d.goTo(Position(at.x + 1, at.y, at.z));
                 if (Dungeon.trace) imported!"std.stdio".stderr.writefln("ash at %s, moving %s", at, me.movement);
@@ -910,7 +910,7 @@ unittest
     const at = d.all(trainee)[0].position;
     d.run(10.seconds);
     const now = d.all(trainee)[0].position;
-    assert((now.x - at.x) ^^ 2 + (now.y - at.y) ^^ 2 > 25, "they come down the hall");
+    assert(now.distanceSq2d(at) > 25, "they come down the hall");
 }
 
 /**
@@ -1248,7 +1248,7 @@ unittest
             if ([7787u, 7788, 7789, 8876, 8877].canFind(c.template_.entry) && c.alive)
             {
                 const p = c.position, b = sergeant.position;
-                near += (p.x - b.x) ^^ 2 + (p.y - b.y) ^^ 2 < 15 ^^ 2;
+                near += p.distanceSq2d(b) < 15 ^^ 2;
             }
     });
     assert(near > 0, "the Sandfury come up to Bly\n" ~ d.story);
@@ -1341,7 +1341,7 @@ unittest
     // Sandfury the checkpoint lost (gone, never slain) do not hold up the siege: of the last one left in the world,
     // the siege sends that one up the steps.
     {
-        float distance(Position a, Position b) { return ((a.x - b.x) ^^ 2 + (a.y - b.y) ^^ 2) ^^ 0.5f; }
+        float distance(Position a, Position b) { return (a.distanceSq2d(b)) ^^ 0.5f; }
         Creature last;
         foreach (entry; [7787u, 7788, 7789, 8876, 8877])
             foreach (c; d.all(entry))
@@ -1832,7 +1832,7 @@ unittest
     assert(d.runUntil(&ported, 60.seconds), "his Shadow Portal\n" ~ d.story);
     d.run(3.seconds);
     const after = d.player.position;
-    assert((after.x - before.x) ^^ 2 + (after.y - before.y) ^^ 2 > 100, "sent off to a room");
+    assert(after.distanceSq2d(before) > 100, "sent off to a room");
     d.forget();
     auto bones = d.spawned(rattlegore, 0, 40);
     d.kill(bones);

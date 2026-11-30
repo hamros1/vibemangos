@@ -268,7 +268,7 @@ struct ZulFarrak
             foreach (grave; graves)
                 if (zf.locationOf(grave, at))
                 {
-                    const d = (at.x - boss.x) ^^ 2 + (at.y - boss.y) ^^ 2;
+                    const d = at.distanceSq2d(boss);
                     if (d < bestDistance)
                     {
                         bestDistance = d;

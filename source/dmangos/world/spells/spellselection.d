@@ -37,9 +37,8 @@ package(dmangos.world) ImplicitTarget namedGameObjectShape(const ref SpellInfo s
 {
     import std.algorithm.comparison : among;
 
-    enum uint channels = 0x04 | 0x40;
     if (effect >= spell.effect.length || spell.effect[effect] != SpellEffect.activateObject
-        || (spell.casting.speed > 0 && namedGameObjectAnimation(spell, effect) < 0) || (spell.attributesEx & channels))
+        || (spell.casting.speed > 0 && namedGameObjectAnimation(spell, effect) < 0) || spell.isChannelled)
         return ImplicitTarget.none;
     const action = cast(GameObjectAction) spell.miscValue[effect];
     // Disturb sets off a trap (or uses a button); open uses a door, a button or a goober; despawn takes it away.
@@ -241,7 +240,7 @@ package(dmangos.world) UnitRef nearestNamedCreature(Map world, Position center, 
 
 private float distanceSquared(Position a, Position b)
 {
-    return (a.x - b.x) ^^ 2 + (a.y - b.y) ^^ 2 + (a.z - b.z) ^^ 2;
+    return a.distanceSq(b);
 }
 
 private void visitNamedCreatures(Map world, Position center, float reach, const(uint)[] entries, ulong exclude,
@@ -283,7 +282,7 @@ package(dmangos.world) ulong[] unitsInArea(Map map, Position center, float r, bo
 {
     bool inside(Position p)
     {
-        return (p.x - center.x) ^^ 2 + (p.y - center.y) ^^ 2 + (p.z - center.z) ^^ 2 <= r * r
+        return p.distanceSq(center) <= r * r
             && (!cone || inSpellCone(coneFrom, p, coneDegrees));
     }
     ulong[] found;
@@ -322,7 +321,7 @@ package(dmangos.world) ulong[] chainFrom(Map map, ulong first, uint count, bool 
         void consider(UnitRef u)
         {
             const p = u.position;
-            const d = (p.x - at.x) ^^ 2 + (p.y - at.y) ^^ 2 + (p.z - at.z) ^^ 2;
+            const d = p.distanceSq(at);
             if (d > spellJumpRadius ^^ 2 || u.combatGuid in taken || !takes(u))
                 return;
             if (mostHurt)
@@ -373,7 +372,7 @@ package(dmangos.world) ulong[] mostAffected(Map map, ulong[] found, uint most, u
         if (!u && object is null)
             return double.infinity;
         const p = u ? u.position : object.position;
-        return (p.x - center.x) ^^ 2 + (p.y - center.y) ^^ 2 + (p.z - center.z) ^^ 2;
+        return p.distanceSq(center);
     }
     found.sort!((x, y) => away(x) < away(y) || (away(x) == away(y) && x < y));
     return found[0 .. most];

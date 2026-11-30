@@ -168,9 +168,8 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
     if (target != caster.guid)
         if (auto other = map.unit(target))
         {
-            enum uint noImmunities = 0x20000000; // SPELL_ATTR_NO_IMMUNITIES
             const immune = other.fighter.immune;
-            if (immune.any && !(spell.attributes & noImmunities) && immune.toEffect(effect,
+            if (immune.any && !spell.ignoresImmunities && immune.toEffect(effect,
                     spell.casting.effectMechanic[i], spell.casting.applyAuraName[i]))
                 return;
         }

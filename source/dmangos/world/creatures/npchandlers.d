@@ -129,7 +129,7 @@ private:
         const a = player.position, b = creature.position;
         const reach = interactionDistance + player.values.get!UNIT_FIELD_COMBATREACH
             + creature.npcValues.get!UNIT_FIELD_COMBATREACH;
-        if ((a.x - b.x) ^^ 2 + (a.y - b.y) ^^ 2 + (a.z - b.z) ^^ 2 >= reach ^^ 2)
+        if (a.distanceSq(b) >= reach ^^ 2)
             return null;
         return creature;
     }
@@ -236,7 +236,7 @@ private:
             if (auto go = cast(GameObject) map.findObject(request.guid))
             {
                 const p = go.position, me = player.position;
-                if ((p.x - me.x) ^^ 2 + (p.y - me.y) ^^ 2 + (p.z - me.z) ^^ 2 <= 10.0f * 10.0f)
+                if (p.distanceSq(me) <= 10.0f * 10.0f)
                     onGameObjectGossipSelect(go, request.option);
                 return;
             }

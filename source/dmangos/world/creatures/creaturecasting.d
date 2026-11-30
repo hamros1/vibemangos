@@ -533,7 +533,7 @@ mixin template CreatureCasting()
         if (!named)
             return isMissileTarget(target) && creatureTargetInRange(spell, me.fighter, target.fighter, lore.clientData);
         const reach = namedCreatureRange(*spell, lore.clientData) + me.fighter.combatReach + target.fighter.combatReach;
-        return (at.x - from.x) ^^ 2 + (at.y - from.y) ^^ 2 + (at.z - from.z) ^^ 2 <= reach ^^ 2;
+        return at.distanceSq(from) <= reach ^^ 2;
     }
 
     private bool isMissileTarget(UnitRef target)
@@ -1646,7 +1646,7 @@ mixin template CreatureCasting()
             return;
         const end = chargeEnd(world_, me.position, victim);
         const speed = spell.casting.speed > 0 ? spell.casting.speed : baseChargeSpeed;
-        if ((end.x - me.position.x) ^^ 2 + (end.y - me.position.y) ^^ 2 >= 0.01f)
+        if (end.distanceSq2d(me.position) >= 0.01f)
             launch(me, world_, [Vector3(me.position.x, me.position.y, me.position.z), Vector3(end.x, end.y, end.z)],
                 false, end.orientation, true, speed);
         attackStart(victim, world_);
@@ -2115,7 +2115,7 @@ mixin template CreatureCasting()
             return false;
         const from = me.position, to = target.position;
         const reach = namedCreatureRange(*spell, lore.clientData);
-        return (from.x - to.x) ^^ 2 + (from.y - to.y) ^^ 2 + (from.z - to.z) ^^ 2 <= reach ^^ 2
+        return from.distanceSq(to) <= reach ^^ 2
             && world_.inLineOfSight(from, to);
     }
 

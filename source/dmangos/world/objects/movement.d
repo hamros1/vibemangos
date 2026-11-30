@@ -58,6 +58,24 @@ struct Position
     {
         return .isFinite(x) && .isFinite(y) && .isFinite(z) && .isFinite(orientation);
     }
+
+    /// The square of the distance to `other` (compared with a range squared: no square root).
+    float distanceSq(const Position other) const pure nothrow @nogc @safe
+    {
+        return (x - other.x) ^^ 2 + (y - other.y) ^^ 2 + (z - other.z) ^^ 2;
+    }
+
+    /// ditto, on the ground (heights left out).
+    float distanceSq2d(const Position other) const pure nothrow @nogc @safe
+    {
+        return (x - other.x) ^^ 2 + (y - other.y) ^^ 2;
+    }
+}
+
+unittest
+{
+    assert(Position(0, 0, 0).distanceSq(Position(1, 2, 2)) == 9);
+    assert(Position(0, 0, 0).distanceSq2d(Position(3, 4, 9)) == 25, "heights left out");
 }
 
 /// Client projectile gravity, in yards per second squared.

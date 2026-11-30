@@ -202,7 +202,7 @@ private bool isDirectMagicDamageEffect(const ref SpellInfo spell, size_t i)
 
 private bool instantaneous(const ref SpellInfo spell)
 {
-    return !(spell.attributesEx & (0x04 | 0x40)) && spell.casting.speed <= 0;
+    return !spell.isChannelled && spell.casting.speed <= 0;
 }
 
 /// The instant magical area effects that can be split between nodes.
@@ -223,7 +223,7 @@ bool isHostileChainEffect(const ref SpellInfo spell, size_t i)
 {
     import std.algorithm.searching : count;
 
-    return !(spell.attributesEx & (0x04 | 0x40)) && isDirectMagicDamageEffect(spell, i)
+    return !spell.isChannelled && isDirectMagicDamageEffect(spell, i)
         && spell.effect[].count(SpellEffect.none) == spell.effect.length - 1
         && spell.implicitTargetA[i] == ImplicitTarget.enemy && spell.casting.implicitTargetB[i] == ImplicitTarget.none
         && spell.casting.chainTarget[i] > 1;
@@ -273,8 +273,7 @@ ubyte remoteTargetAuraEffects(const ref SpellInfo spell, size_t first)
 /// Keep the aura effects that the recipient can receive after the spell hits.
 package(dmangos.world) ubyte unblockedAuraEffects(const ref SpellInfo spell, ubyte effects, const ref Immunities immune)
 {
-    enum uint noImmunities = 0x20000000;
-    if (!(spell.attributes & noImmunities) && immune.any)
+    if (!spell.ignoresImmunities && immune.any)
         foreach (i; 0 .. spell.effect.length)
             if ((effects & (1 << i)) && immune.toEffect(SpellEffect.applyAura, spell.casting.effectMechanic[i],
                 spell.casting.applyAuraName[i]))
@@ -316,7 +315,7 @@ package(dmangos.world) size_t namedCreatureEffect(const ref SpellInfo spell)
 {
     import dmangos.world.spells.classspells : SpellFamily;
 
-    if (spell.attributesEx & (0x04 | 0x40))
+    if (spell.isChannelled)
         return noEffect; // channels need their own lifetime and interrupt routing
     size_t first = noEffect;
     foreach (i, effect; spell.effect)
@@ -352,7 +351,7 @@ package(dmangos.world) size_t namedCreatureEffect(const ref SpellInfo spell)
 /// Drains whose entire channel aura can run on one hostile target.
 package(dmangos.world) bool isRemoteLeechChannel(const ref SpellInfo spell)
 {
-    if (!(spell.attributesEx & (0x04 | 0x40)) || spell.casting.speed > 0)
+    if (!spell.isChannelled || spell.casting.speed > 0)
         return false;
     bool drains;
     foreach (i, effect; spell.effect)
@@ -392,7 +391,7 @@ package(dmangos.world) size_t namedCreatureChannelEffect(const ref SpellInfo spe
 {
     import std.algorithm.comparison : among;
 
-    if (!(spell.attributesEx & (0x04 | 0x40)))
+    if (!spell.isChannelled)
         return noEffect;
     // The prison's three effects share the Doomguard Commander. The periodic aura
     // carries the channel token, the immunity shares its hit, and the opening effect adds threat.
@@ -501,7 +500,7 @@ bool creatureTargetInRange(const(SpellInfo)* spell, const imported!"dmangos.worl
 
     const r = range(*spell, client);
     const a = caster.position, b = target.position;
-    const distance = ((a.x - b.x) ^^ 2 + (a.y - b.y) ^^ 2 + (a.z - b.z) ^^ 2) ^^ 0.5f;
+    const distance = (a.distanceSq(b)) ^^ 0.5f;
     return spellRangeResult(*spell, r[0], r[1], distance, caster.combatReach, target.combatReach)
         == SpellCastResult.ok;
 }
@@ -552,11 +551,10 @@ void rollRemoteAreaDamage(ref AreaDamage hit, const(SpellInfo)* spell, UnitRef v
     import dmangos.world.combat : armorAgainst, armorReducedDamage, Fighter, partiallyResisted;
     import dmangos.world.spells.spellcast : isBinarySpell, rollSpellHit, SpellMissInfo;
 
-    enum uint noImmunities = 0x20000000;
     const school = spell.casting.school;
     auto target = victim.fighter;
     const immune = target.immune;
-    if (!hit.groundTick && !(spell.attributes & noImmunities)
+    if (!hit.groundTick && !spell.ignoresImmunities
         && (immune.toSpell(school, spell.casting.dispel, spell.casting.mechanic)
             || immune.toEffect(SpellEffect.schoolDamage, spell.casting.effectMechanic[hit.effect],
                 spell.casting.applyAuraName[hit.effect])))
@@ -568,7 +566,7 @@ void rollRemoteAreaDamage(ref AreaDamage hit, const(SpellInfo)* spell, UnitRef v
     auto rng = &victim.map.random();
     if (!hit.groundTick && !hit.alwaysHits)
     {
-        const isPlayer = hit.caster <= uint.max;
+        const isPlayer = imported!"dmangos.world.objects".isPlayerGuid(hit.caster);
         const caster = Fighter(guid: hit.caster, player: isPlayer, playerControlled: isPlayer, level: hit.casterLevel);
         hit.miss = rollSpellHit(caster, target, *spell, resistance, hit.hitBonus, *rng);
         if (hit.miss)
@@ -611,12 +609,11 @@ bool isChainHealEffect(const ref SpellInfo spell, size_t i)
 {
     import std.algorithm.searching : count;
 
-    enum uint channels = 0x04 | 0x40;
     return i < spell.effect.length && spell.effect[i] == SpellEffect.heal
         && spell.effect[].count(SpellEffect.none) == spell.effect.length - 1
         && spell.implicitTargetA[i] == ImplicitTarget.unitFriendChainHeal
         && spell.casting.implicitTargetB[i] == ImplicitTarget.none && spell.casting.chainTarget[i] > 1
-        && spell.casting.speed == 0 && !(spell.attributesEx & channels);
+        && spell.casting.speed == 0 && !spell.isChannelled;
 }
 
 /// A direct party heal is centered on the caster and selects their own party or raid subgroup.
@@ -625,8 +622,7 @@ bool isPartyHealEffect(const ref SpellInfo spell, size_t i)
     import std.algorithm.comparison : among;
     import dmangos.world.spells.spellids : ImplicitTarget, SpellEffect;
 
-    enum uint channels = 0x04 | 0x40;
-    if (i >= spell.effect.length || spell.effect[i] != SpellEffect.heal || (spell.attributesEx & channels)
+    if (i >= spell.effect.length || spell.effect[i] != SpellEffect.heal || spell.isChannelled
         || spell.casting.speed > 0 || spell.casting.chainTarget[i] > 1)
         return false;
     with (ImplicitTarget)

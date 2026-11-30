@@ -1147,7 +1147,7 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
             selfTick(world, tick.aura, tick.effect); // what heals or gives it power, whoever cast it
             if (auto caster = world.unit(tick.aura.caster)) // (and its caster's rules: Improved Mend Pet)
                 caster.auraTick(this, tick.aura, tick.effect);
-            else if (tick.aura.caster && tick.aura.caster <= uint.max
+            else if (imported!"dmangos.world.objects".isPlayerGuid(tick.aura.caster)
                 && tick.aura.type(tick.effect).among(AuraType.periodicDamage, AuraType.periodicLeech, AuraType.periodicManaLeech))
             {
                 auto victim = world.unitOf(this);
@@ -1394,7 +1394,7 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
                 import dmangos.world.spells.spellids : AuraType;
 
                 DamageMods.of(auras, (ubyte) => -1, (AttackType) => uint(template_.damageSchool)).into(f);
-                f.stealthed = auras.hasType(AuraType.modStealth);
+                f.stealthed = auras.has(AuraType.modStealth);
                 if (f.stealthed)
                     f.stealth = auras.total(AuraType.modStealth) + auras.total(AuraType.modStealthLevel);
                 f.stealthDetect = auras.totalByMisc(AuraType.modStealthDetect, 0);

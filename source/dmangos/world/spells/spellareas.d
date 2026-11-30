@@ -27,7 +27,7 @@ bool damagingGroundEffect(const ref SpellInfo spell, size_t effect)
 
 bool withinGroundArea(Position target, Position center, float radius)
 {
-    return radius > 0 && (target.x - center.x) ^^ 2 + (target.y - center.y) ^^ 2
+    return radius > 0 && target.distanceSq2d(center)
         + (target.z - center.z) ^^ 2 <= radius ^^ 2;
 }
 

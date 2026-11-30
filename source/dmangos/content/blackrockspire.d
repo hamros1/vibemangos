@@ -561,7 +561,7 @@ struct BlackrockSpire
                 continue;
             }
             foreach (who; roomCandidates)
-                if (brs.locationOf(who, mob) && (mob.x - rune.x) ^^ 2 + (mob.y - rune.y) ^^ 2 + (mob.z - rune.z) ^^ 2 < 100)
+                if (brs.locationOf(who, mob) && mob.distanceSq(rune) < 100)
                     roomMobs[i].add(who);
         }
         rooms = Fight.inProgress;

@@ -285,7 +285,7 @@ final class Replica : Replicable, Moving, PerViewer
         if (!controller && (highGuidOf(guid_) == HighGuid.pet
             || values_.getByte!UNIT_FIELD_BYTES_2(1) == guardianMiscFlags))
             controller = values_.get!UNIT_FIELD_SUMMONEDBY;
-        return controller <= uint.max ? controller : 0;
+        return imported!"dmangos.world.objects".isPlayerGuid(controller) ? controller : 0;
     }
 
     @property Position position() const
@@ -328,7 +328,8 @@ final class Replica : Replicable, Moving, PerViewer
         if (!isPlayer)
             return Relating(values_.get!UNIT_FIELD_FLAGS,
                 client.factionTemplates.lookup(values_.get!UNIT_FIELD_FACTIONTEMPLATE),
-                alive: values_.get!UNIT_FIELD_HEALTH != 0, playerOwned: owner != 0 && owner <= uint.max,
+                alive: values_.get!UNIT_FIELD_HEALTH != 0,
+                playerOwned: imported!"dmangos.world.objects".isPlayerGuid(owner),
                 controller: owner);
         const race = values_.getByte!UNIT_FIELD_BYTES_0(0);
         const classId = values_.getByte!UNIT_FIELD_BYTES_0(1);

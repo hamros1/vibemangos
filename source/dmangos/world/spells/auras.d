@@ -67,7 +67,7 @@ enum uint spellAttrNoAuraCancel = 0x80000000;
 bool stacksAcrossCasters(const ref SpellInfo spell, bool positive, bool targetPlayerControlled) pure nothrow @nogc @safe
 {
     enum uint passiveAttr = 0x40, noAuraCancel = 0x80000000, auraUnique = 0x800, dotStackingRule = 0x80,
-        notAnAction = 0x10000000, channelled = 0x04 | 0x40;
+        notAnAction = 0x10000000;
     const c = &spell.casting;
     if (c.attributesEx3 & dotStackingRule)
         return true;
@@ -77,7 +77,7 @@ bool stacksAcrossCasters(const ref SpellInfo spell, bool positive, bool targetPl
         return true;
     const family = c.spellFamilyName != 0;
     const multirank = family && c.spellFamilyFlags != 0; // `related && siblings && player`: it is itself
-    const isChannelled = (spell.attributesEx & channelled) != 0;
+    const isChannelled = spell.isChannelled != 0;
     foreach (i; 0 .. 3)
     {
         const aura = c.applyAuraName[i];
@@ -404,8 +404,7 @@ struct AuraSet
     {
         // The same caster's again; or another's of a spell that stacks (`StackAmount`) but not side by side: one
         // stack for them all, now the new caster's (Sunder Armor from two warriors: `SetStackAmount`).
-        enum uint channelled = 0x04 | 0x40;
-        const shared_ = aura.spell.casting.stackAmount && !aura.passive && !(aura.spell.attributesEx & channelled)
+        const shared_ = aura.spell.casting.stackAmount && !aura.passive && !aura.spell.isChannelled
             && !stacksAcrossCasters(*aura.spell, aura.positive, playerControlled(values));
         foreach (existing; list)
             if (existing.spell.id == aura.spell.id && (existing.caster == aura.caster || (shared_ && !existing.passive)))
@@ -656,17 +655,6 @@ struct AuraSet
             }
         }
     }
-
-    /// Whether an effect of `type` is on, whatever its amount.
-    bool hasType(AuraType type) const
-    {
-        foreach (aura; list)
-            foreach (i; 0 .. 3)
-                if ((aura.effects & (1 << i)) && aura.type(i) == type)
-                    return true;
-        return false;
-    }
-
     /// The sum of the amounts of every effect of `type`.
     int total(AuraType type) const
     {

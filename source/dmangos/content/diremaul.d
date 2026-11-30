@@ -583,7 +583,7 @@ struct DireMaul
         foreach (who; guardCandidates)
             if (dm.locationOf(who, at))
                 foreach (i, place; generatorPlaces)
-                    if ((at.x - place.x) ^^ 2 + (at.y - place.y) ^^ 2 < 20 * 20)
+                    if (at.distanceSq2d(place) < 20 * 20)
                     {
                         pylonGuards[i].add(who);
                         break;
@@ -631,7 +631,7 @@ struct MizzleTheCrafty
         {
             const at = me.location;
             // The delayed gossip step may have been lost while the herald was preparing the chest.
-            if ((at.x - throne.x) ^^ 2 + (at.y - throne.y) ^^ 2 + (at.z - throne.z) ^^ 2 < 1)
+            if (at.distanceSq(throne) < 1)
                 me.npcFlags(questGiverFlag | gossipFlag);
         }
     }

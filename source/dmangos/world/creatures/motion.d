@@ -874,7 +874,7 @@ final class FollowMovement : MovementGenerator
         // Set off again only when the leader moved on since the last setting off.
         const movedZ = vertical ? at.z - followedTo.z : 0.0f;
         if (following && !creature.spline.finalized
-            && (at.x - followedTo.x) ^^ 2 + (at.y - followedTo.y) ^^ 2 + movedZ * movedZ < 1)
+            && at.distanceSq2d(followedTo) + movedZ * movedZ < 1)
             return;
         followedTo = at;
         following = true;

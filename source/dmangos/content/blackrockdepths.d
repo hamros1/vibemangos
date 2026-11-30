@@ -794,7 +794,7 @@ struct BlackrockDepths
         vault = Fight.inProgress;
         Location at;
         foreach (construct; constructs)
-            if (brd.locationOf(construct, at) && (at.x - vaultPlace.x) ^^ 2 + (at.y - vaultPlace.y) ^^ 2 < 20 * 20)
+            if (brd.locationOf(construct, at) && at.distanceSq2d(vaultPlace) < 20 * 20)
             {
                 vaultGuards.add(construct);
                 brd.removeAura(construct, 10255);
