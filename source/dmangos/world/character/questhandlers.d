@@ -1208,11 +1208,15 @@ private:
     /**
      * Whether `quest` progresses here: not in a raid group, or a raid quest (`QUEST_TYPE_RAID`; CMaNGOS
      * `Quest::IsAllowedInRaid`, `Quests.IgnoreRaid` off). In a raid group kills, quest drops and quest objects
-     * count only for raid quests.
+     * count only for raid quests. In a copy it has to leave (out of the group it belongs to, the countdown on), none
+     * counts: the player "can't complete quest objectives" until it rejoins (a 2006 guide; patch 1.3.1 keeps a raid's
+     * copy raid-only "regardless of whether you are currently in that raid group": docs/research/rules-followup.md, 6).
      */
     bool questAllowedHere(const ref Quest quest)
     {
         enum uint questTypeRaid = 62;
+        if (!homebind.welcomeHere)
+            return false;
         if (quest.type == questTypeRaid)
             return true;
         auto group = groups.of(player.guid);

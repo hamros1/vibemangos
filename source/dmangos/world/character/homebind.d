@@ -61,6 +61,13 @@ final class Homebind
     private bool instanceValid = true; /// welcome in the copy it is in (`m_InstanceValid`)
     private int homebindTimer;         /// the countdown under way, in milliseconds; 0: none
 
+    /// Whether the player is welcome in the copy it is in: false while it waits to be sent out, having left the group
+    /// the copy belongs to (`instanceValidityOnGroupChange`).
+    package(dmangos.world) @property bool welcomeHere() const
+    {
+        return instanceValid;
+    }
+
     /// In a dungeon or raid copy (not a battleground).
     private bool inDungeonCopy()
     {
