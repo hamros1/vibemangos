@@ -61,6 +61,17 @@ struct SpellInfo
         return (attributesEx & (0x04 | 0x40)) != 0;
     }
 
+    /**
+     * A bleed (`MECHANIC_BLEED`, 15: Rend, Rupture, Garrote, Deep Wound): its damage goes through armor. "isn't
+     * mitigated by armor in any way" (Rend and Deep Wounds, 2006); "not reduced by armour" (Garrote, 2005)
+     * (docs/research/rules-followup.md, 1).
+     */
+    bool isBleed() const pure nothrow @nogc @safe
+    {
+        enum uint mechanicBleed = 15;
+        return casting.mechanic == mechanicBleed;
+    }
+
     /// Takes the ranged slot's weapon (`SPELL_ATTR_USES_RANGED_SLOT`, 0x2: a wand's Shoot, a bow's shot).
     bool usesRangedSlot() const pure nothrow @nogc @safe
     {

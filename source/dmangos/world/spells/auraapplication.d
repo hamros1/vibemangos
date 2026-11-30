@@ -376,7 +376,7 @@ private uint creaturePeriodicDamage(UnitRef victim, const(SpellInfo)* spell, uin
 
     const school = spell.casting.school;
     if (school == 0)
-        return cast(uint) armorReducedDamage(level, victim.fighter.armor, amount);
+        return spell.isBleed ? amount : cast(uint) armorReducedDamage(level, victim.fighter.armor, amount);
     if (school == 1)
         return amount;
     return partiallyResisted(amount, resistance, level, victim.fighter, isBinarySpell(*spell),

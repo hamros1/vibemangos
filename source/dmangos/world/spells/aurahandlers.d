@@ -1248,11 +1248,11 @@ private:
             goto case AuraType.periodicDamage; // a creature's: damage over time
         case AuraType.periodicDamage:
         {
-            // A creature's damage over time (armor takes off physical).
+            // A creature's damage over time (armor takes off physical, but for a bleed's).
             if (aura.caster == player.guid || amount == 0)
                 return;
             uint damage = amount;
-            if (aura.spell.casting.school == 0)
+            if (aura.spell.casting.school == 0 && !aura.spell.isBleed)
                 damage = cast(uint) armorReducedDamage(aura.casterLevel, player.fighter.armor, damage);
             auto attacker = map.unit(aura.caster);
             if (aura.type(i) == AuraType.periodicLeech && !attacker
