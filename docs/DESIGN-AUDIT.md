@@ -25,7 +25,9 @@ Copies of one rule that have already come apart; each is a behaviour difference,
    map.d serve all three; the slot's field is `oneWay`; the re-check covers invisibility (a test fails without it).
 3. **Traps spring by three copies with different rearm times.** `traps.d:56` and `effecthandlers.d:807` rearm after
    4 s by default, `traps.d:88` after 1 s ✓. Fix: a typed `TrapData.of(template)` and
-   `GameObject.spendTrapCharge(now, defaultCooldown)`, the default decided once (and sourced). Small.
+   `GameObject.spendTrapCharge(now, defaultCooldown)`, the default decided once (and sourced). Small. **Fixed**
+   (2026-11-30): `GameObject.springTrapCharge` for all three; the default, `trapDefaultCooldown`, is 4 s: no 1.12
+   source gives it, CMaNGOS's `GameObject::Update` waits 4, the world traps' 1 s had no source.
 4. **Crowd control as unit flags: the player's and the creature's rules differ.** The creature recomputes all six
    flags from its auras (`creature.d:972-998`, honouring `PREVENTS_FLEEING`); the player sets them one aura at a
    time (`aurahandlers.d:743-770`, `crowdControlFlag` at 884); "feared" is written out in three places
@@ -47,7 +49,8 @@ Copies of one rule that have already come apart; each is a behaviour difference,
 8. **The far teleport leaves the world by a different list.** `leaveWorld` (`inworld.d:78`), the far branch of
    `teleportTo` (`teleport.d:299`) and `migrateTo` (`inworld.d:331`) each call their own subset of the parts'
    leave steps; the far teleport skips three (`dueling.end`, `releaseNpcCharm`, `taxi.onLeave`): to check whether on
-   purpose. (The structural fix is C1.)
+   purpose. (The structural fix is C1.) **Fixed** (2026-11-30): it ended the duel already; not on purpose, the other
+   three: an NPC's charm released, a flight ended, a Silithyst dropped, before the player leaves the map.
 9. **"Can I send" means two things in the cluster bridge.** `ClusterNode.sendTo` does not check a closing link;
    12 bridge wrappers do; `sendPeriodicResult` and `sendScriptQuestCredit` call `sendTo` directly. Fix:
    `ClusterNode.trySend` and one generic bridge `send`. Low risk; one explicit decision. **Fixed** (2026-11-30):
