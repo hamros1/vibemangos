@@ -163,6 +163,16 @@ bool isWeaponDamage(SpellEffect effect) pure nothrow @nogc @safe
 }
 
 /**
+ * An effect that deals damage of its own (its school's, its weapon's, a drain's, a burn's, the environment's): a
+ * spell with one procs as its hits do, not as a spell that deals none (design audit A6).
+ */
+bool dealsDamage(SpellEffect effect) pure nothrow @nogc @safe
+{
+    return isWeaponDamage(effect) || effect == SpellEffect.schoolDamage || effect == SpellEffect.healthLeech
+        || effect == SpellEffect.powerBurn || effect == SpellEffect.environmentalDamage;
+}
+
+/**
  * Every aura type of 1.12 (a spell effect's `EffectApplyAuraName`), numbered as the client numbers them.
  * Members with a comment naming the reference's constant were added from its list; whether the server does
  * something with each is decided where auras are applied.
