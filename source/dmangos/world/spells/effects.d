@@ -368,7 +368,7 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
         if (p is null) // a creature opens none (`EffectOpenLock`: "No Player Caster")
             break;
         if (c.targets.gameObject)
-            p.openLock(spell, i, c.targets.gameObject, c.castItemEntry);
+            p.objectUse.openLock(spell, i, c.targets.gameObject, c.castItemEntry);
         else if (c.targets.item)
             p.professions.openItemLock(spell, i, c.targets.item, c.castItemEntry);
         break;

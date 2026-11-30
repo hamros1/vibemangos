@@ -23,6 +23,7 @@ import dmangos.world.spells.ids;
 /// See the module documentation.
 mixin template SpellHandlers()
 {
+    import dmangos.world.objects.gameobject : GameObjectType;
     import dmangos.protocol.spell : ClientCastSpell, ClientSpellId, ClientUseItem;
     import dmangos.world.spells.ids;
     import dmangos.world.spells.modifiers : applySpellMod, effectOp, SpellModOp;
@@ -1619,7 +1620,7 @@ private:
      * catch may raise the skill (`professions.fishingSkillUpChance`; a fish that got away gives none, docs/FORMULAS.md
      * "Fishing"); a catch is looted from `fishing_loot_template`, else the fish escaped.
      */
-    package void useBobber(GameObject go)
+    package(dmangos.world) void useBobber(GameObject go)
     {
         import std.random : uniform;
         import dmangos.world.character.professions : fishingSkillUpChance;
@@ -1646,7 +1647,7 @@ private:
         const chance = skill - zoneSkill + 5;
         const success = skill >= zoneSkill && chance >= uniform!"[]"(1, 100, map.random);
         if (success)
-            updateSkillPro(skillFishing, fishingSkillUpChance(player.skillValue(skillFishing)[0]), 1);
+            objectUse.updateSkillPro(skillFishing, fishingSkillUpChance(player.skillValue(skillFishing)[0]), 1);
         else
         {
             // Junk, if the server gives it (`fishing_loot_template` entry 0); else the fish escaped.
@@ -1657,7 +1658,7 @@ private:
                 deliver(imported!"dmangos.protocol.gameobject".fishEscaped());
                 return endChannel(false);
             }
-            auto loot = makeGameObjectLoot(go);
+            auto loot = objectUse.makeGameObjectLoot(go);
             loot.fill(junk, env.worldData.loot, env.worldData.items, map.random, (uint c) => conditionMet(c),
                 &allowsCatch);
             loot.lootedForAll = () { removeBobber(); };
@@ -1690,7 +1691,7 @@ private:
                 const least = hole.template_.data[2], most = hole.template_.data[3];
                 hole.holeMaxCatches = most > least ? uniform!"[]"(least, most, map.random) : (least > 0 ? least : 1);
             }
-            auto fromHole = makeGameObjectLoot(hole);
+            auto fromHole = objectUse.makeGameObjectLoot(hole);
             fromHole.lootedForAll = () {
                 hole.loot = null;
                 if (++hole.holeCatches >= hole.holeMaxCatches)
@@ -1706,7 +1707,7 @@ private:
         auto template_ = env.worldData.loot.fishing is null ? null : env.worldData.loot.fishing[area];
         if (template_ is null && env.worldData.loot.fishing !is null)
             template_ = env.worldData.loot.fishing[zone];
-        auto loot = makeGameObjectLoot(go);
+        auto loot = objectUse.makeGameObjectLoot(go);
         if (template_ !is null)
         {
             bool meets(uint condition)
@@ -2551,7 +2552,7 @@ private:
                 return skinResult;
         }
         // A game object: near, free, its lock opened.
-        const goResult = checkGameObjectTarget(spell, targets, itemEntry);
+        const goResult = objectUse.checkGameObjectTarget(spell, targets, itemEntry);
         if (goResult != SpellCastResult.ok)
             return goResult;
         // An item: disenchanted, its lock picked (`dmangos.world.character.professions`).
@@ -2763,7 +2764,7 @@ private:
         const required = skinningSkillFor(cast(int) creature.values.get!UNIT_FIELD_LEVEL);
         const skill = creature.skinningSkill;
         enum uint rankNormal = 0, rankRare = 4;
-        updateGatherSkill(skill, player.skillValue(skill)[0], required,
+        objectUse.updateGatherSkill(skill, player.skillValue(skill)[0], required,
             t.rank != rankNormal && t.rank != rankRare ? 2 : 1);
         creature.values.set!UNIT_FIELD_FLAGS(creature.values.get!UNIT_FIELD_FLAGS & ~Creature.unitFlagSkinnable);
         creature.skinned = true;

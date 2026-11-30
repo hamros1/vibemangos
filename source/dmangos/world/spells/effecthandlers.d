@@ -1303,7 +1303,7 @@ unittest
     a.context.client.locks = typeof(a.context.client.locks).parse(buildDbc(lockFormat, [lock]), "Lock.dbc");
     auto disarm = a.spell(1842, SpellEffect.openLock, ImplicitTarget.caster, 200);
     disarm.miscValue[0] = 4;
-    rogue.openLock(disarm, 0, first, 0);
+    rogue.objectUse.openLock(disarm, 0, first, 0);
     assert(a.map.findObject(first) is null);
     a.cast_(trapSpell);
     assert(session.trapSlots[0] != first && a.map.findObject(first) is null, "the slot's old trap gone");

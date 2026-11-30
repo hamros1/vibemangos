@@ -217,7 +217,7 @@ final class Professions
                     return SpellCastResult.alreadyOpen;
                 uint skillId;
                 int required, value;
-                const result = me.canOpenLock(spell, i, lockId, castItem, skillId, required, value);
+                const result = me.objectUse.canOpenLock(spell, i, lockId, castItem, skillId, required, value);
                 if (result != SpellCastResult.ok)
                     return result;
                 // An orange lock may resist as the cast completes (lockpicking may fail even at the most skill).
@@ -253,11 +253,11 @@ final class Professions
             return;
         uint skillId;
         int required, value;
-        if (me.canOpenLock(spell, i, item.proto.details.lockId, castItem, skillId, required, value) != SpellCastResult.ok)
+        if (me.objectUse.canOpenLock(spell, i, item.proto.details.lockId, castItem, skillId, required, value) != SpellCastResult.ok)
             return;
         if (skillId && !castItem && itemGuid !in me.looting.itemLoots)
             if (const pure_ = me.player.skillValue(skillId)[0])
-                me.updateGatherSkill(skillId, pure_, required);
+                me.objectUse.updateGatherSkill(skillId, pure_, required);
         item.values.set!ITEM_FIELD_FLAGS(item.values[ITEM_FIELD_FLAGS] | itemDynFlagUnlocked);
         me.player.inventory.setState(item, ItemState.changed);
         me.flushInventory();

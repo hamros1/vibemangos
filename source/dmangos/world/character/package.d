@@ -53,7 +53,7 @@ import dmangos.world.character.questhandlers : QuestHandlers;
 import dmangos.world.character.talenthandlers : Talents;
 import dmangos.world.social.mailhandlers : Mailbox;
 import dmangos.world.character.reputationhandlers : Reputations;
-import dmangos.world.objects.gameobjecthandlers : GameObjectHandlers;
+import dmangos.world.objects.gameobjecthandlers : ObjectUse;
 import dmangos.world.social.auctionhandlers : Auctioneer;
 import dmangos.world.character.taxihandlers : Taxi;
 import dmangos.world.spells.crowdcontrol : CrowdControl;
@@ -127,7 +127,7 @@ final class Character : OnlinePlayer, Looter
     /// The connection its client talks through (here, or relaying to its home node).
     WorldSession connection;
 
-    mixin PacketDispatch!(Handles, "taxi", "mailbox", "auctioneer", "reputations", "talents", "trading", "dueling", "channels", "contacts", "enchanting", "professions", "homebind", "guardians", "crowdControl", "mounting", "pvp", "rituals", "durability", "grouping", "explorer", "itemUse", "procs", "moveOrders", "surroundings", "death", "looting", "guilding", "zonePvp", "battlefield");
+    mixin PacketDispatch!(Handles, "taxi", "mailbox", "auctioneer", "reputations", "talents", "trading", "dueling", "channels", "contacts", "enchanting", "professions", "homebind", "guardians", "crowdControl", "mounting", "pvp", "rituals", "durability", "grouping", "explorer", "itemUse", "procs", "moveOrders", "surroundings", "death", "looting", "objectUse", "guilding", "zonePvp", "battlefield");
 
     Taxi taxi; /// flight masters and the flight under way (`dmangos.world.character.taxihandlers`)
     Surroundings surroundings; /// the player in its surroundings: water, lava and slime, falls, the breath and fatigue bars
@@ -163,6 +163,7 @@ final class Character : OnlinePlayer, Looter
     Battlefield battlefield; /// battlemasters, queues, the battleground it is in and its scoreboard (`dmangos.world.instances.battleground`)
     ZonePvp zonePvp; /// outdoor PvP objectives: Silithyst, the towers and their world states (`dmangos.world.events.worldpvp`)
     Guilding guilding; /// the guild: invites, ranks, the roster, the charter and the tabard (`dmangos.world.social.guildhandlers`)
+    ObjectUse objectUse; /// using game objects: chests, doors, chairs, meeting stones, locks and their loot (`dmangos.world.objects.gameobjecthandlers`)
     Looting looting; /// loot windows, rolls, kill rewards and items stored from loot (`dmangos.world.character.loothandlers`)
 
     // `Looter`: what loot asks of the player, done by its looting part.
@@ -303,6 +304,7 @@ final class Character : OnlinePlayer, Looter
         grouping = new Grouping(this);
         death = new Death(this);
         looting = new Looting(this);
+        objectUse = new ObjectUse(this);
         guilding = new Guilding(this);
         zonePvp = new ZonePvp(this);
         battlefield = new Battlefield(this);
@@ -1070,7 +1072,6 @@ private:
     mixin PhysicalClassRules;
     mixin EffectHandlers;
     mixin QuestHandlers;
-    mixin GameObjectHandlers;
     mixin HonorHandlers;
     mixin SessionScripting;
 }

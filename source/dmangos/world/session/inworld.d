@@ -444,7 +444,7 @@ private:
         if (action.loot)
             looting.handleLoot(ClientGuid(action.loot));
         if (action.useObject)
-            handleGameObjectUse(ClientGuid(action.useObject));
+            objectUse.handleGameObjectUse(ClientGuid(action.useObject));
         if (action.spell && action.castObject)
             if (const spell = env.worldData.spells.spell(action.spell))
                 if (player.knowsSpell(action.spell))

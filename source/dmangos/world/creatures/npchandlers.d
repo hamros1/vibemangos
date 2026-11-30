@@ -53,9 +53,23 @@ enum TrainerSpellState : ubyte
     greenDisabled = 10,
 }
 
+/// One line of the prepared gossip menu, with what selecting it does.
+struct GossipItem
+{
+    uint icon;
+    string message;
+    uint optionId;
+    string boxMessage;
+    bool coded;
+    int actionMenu;
+    uint actionPoi;
+    uint actionScript;
+}
+
 /// See the module documentation.
 mixin template NpcHandlers()
 {
+    import dmangos.world.creatures.npchandlers : GossipItem;
     import dmangos.world.instances.bgqueue : BattlegroundType;
     import dmangos.world.character.player : DeathState;
     import std.algorithm.comparison : max;
@@ -85,24 +99,12 @@ private:
     /// The spell an innkeeper casts to bind the hearthstone (`Bind`).
     enum uint bindSpell = 3286;
 
-    /// One line of the prepared gossip menu, with what selecting it does.
-    struct GossipItem
-    {
-        uint icon;
-        string message;
-        uint optionId;
-        string boxMessage;
-        bool coded;
-        int actionMenu;
-        uint actionPoi;
-        uint actionScript;
-    }
 
     // The menu last sent.
-    uint gossipMenuId;
-    GossipItem[] gossipItems;
+    package(dmangos.world) uint gossipMenuId;
+    package(dmangos.world) GossipItem[] gossipItems;
     uint[] scriptGossipActions; // the menu shown is a script's: its options' actions
-    bool scriptGossipShown;
+    package(dmangos.world) bool scriptGossipShown;
     ulong assaultGossipSource;
     enum uint assaultGossipBase = 0x10000;
 
@@ -174,7 +176,7 @@ private:
         return env.worldData.npcs.conditions.satisfied(condition, subject, env.clientData);
     }
 
-    bool conditionMet(uint conditionId, Npc source)
+    package(dmangos.world) bool conditionMet(uint conditionId, Npc source)
     {
         const subject = conditionSubject(source);
         return env.worldData.npcs.conditions.satisfied(conditionId, subject, env.clientData);
@@ -244,7 +246,7 @@ private:
             {
                 const p = go.position, me = player.position;
                 if (p.distanceSq(me) <= 10.0f * 10.0f)
-                    onGameObjectGossipSelect(go, request.option);
+                    objectUse.onGameObjectGossipSelect(go, request.option);
                 return;
             }
         }
@@ -395,7 +397,7 @@ private:
      * player as the source and the creature or game object (`source`) as the target, once while it runs for
      * that target (`Player::GetGossipTextId`).
      */
-    uint gossipTextId(uint menuId, Npc creature, ulong source = 0)
+    package(dmangos.world) uint gossipTextId(uint menuId, Npc creature, ulong source = 0)
     {
         import dmangos.world.creatures.dbscripts : DbScriptType, ScriptUnique;
 
@@ -533,7 +535,7 @@ private:
     }
 
     /// Marks point of interest `id` (`points_of_interest`) on the player's map.
-    void sendPointOfInterest(uint id)
+    package(dmangos.world) void sendPointOfInterest(uint id)
     {
         const poi = id in env.worldData.npcs.pointsOfInterest;
         if (poi is null)

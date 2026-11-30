@@ -18,9 +18,18 @@ module dmangos.world.character.questhandlers;
 
 import dmangos.world.core.money : Copper;
 
+/// A quest giver as the dialogs need it: a creature's or a game object's guid and quests.
+struct QuestGiver
+{
+    ulong guid;
+    const(uint)[] starts, ends;
+    uint itemEntry;          /// an item in the bags that begins a quest (`startquest`); 0 otherwise
+}
+
 /// See the module documentation.
 mixin template QuestHandlers()
 {
+    import dmangos.world.character.questhandlers : QuestGiver;
     import dmangos.protocol.quest : ClientQuestId, ClientQuestLogRemoveQuest, ClientQuestLogSwapQuest,
         ClientQuestPushResult, ClientQuestgiverChooseReward, ClientQuestgiverQuest;
     import dmangos.world.core.money : Copper;
@@ -38,14 +47,14 @@ mixin template QuestHandlers()
     import dmangos.world.objects.updatefields;
 
 private:
-    GossipQuestItem[] questMenu; // what the last quest giver offered
+    package(dmangos.world) GossipQuestItem[] questMenu; // what the last quest giver offered
 
     // -----------------------------------------------------------------------
     // The status and the log
     // -----------------------------------------------------------------------
 
     /// The state of quest `id` for this player; `none` if it never took it.
-    QuestState questState(uint id)
+    package(dmangos.world) QuestState questState(uint id)
     {
         if (auto q = id in player.questStatus)
             return q.status;
@@ -350,13 +359,6 @@ private:
     // Quest givers
     // -----------------------------------------------------------------------
 
-    /// A quest giver as the dialogs need it: a creature's or a game object's guid and quests.
-    struct QuestGiver
-    {
-        ulong guid;
-        const(uint)[] starts, ends;
-        uint itemEntry;          /// an item in the bags that begins a quest (`startquest`); 0 otherwise
-    }
 
     /// A creature as a quest giver.
     package QuestGiver giverOf(Npc npc)
@@ -370,7 +372,7 @@ private:
      * The quest giver `guid` this player may talk to: a creature it can interact with that has
      * `npcFlags`, or a game object within reach; false if none.
      */
-    package bool questGiverNear(ulong guid, uint npcFlags, out QuestGiver giver)
+    package(dmangos.world) bool questGiverNear(ulong guid, uint npcFlags, out QuestGiver giver)
     {
         import dmangos.world.objects.gameobject : GameObject;
 
@@ -391,7 +393,7 @@ private:
             return true;
         }
         auto go = cast(GameObject) map.findObject(guid);
-        if (go is null || transferring || player.deathState != DeathState.alive || !withinInteraction(go, 2))
+        if (go is null || transferring || player.deathState != DeathState.alive || !objectUse.withinInteraction(go, 2))
             return false;
         const entry = go.template_.entry;
         giver = QuestGiver(go.guid, env.worldData.quests.gameObjectStarts.get(entry, null),
@@ -472,7 +474,7 @@ private:
     }
 
     /// The quests the giver takes back or gives, for this player.
-    package void prepareQuestMenu(const QuestGiver giver)
+    package(dmangos.world) void prepareQuestMenu(const QuestGiver giver)
     {
         questMenu = null;
         foreach (id; giver.ends)
@@ -497,7 +499,7 @@ private:
     }
 
     /// Shows the quest menu: one quest opens at once; several are listed.
-    package void sendPreparedQuest(const QuestGiver giver)
+    package(dmangos.world) void sendPreparedQuest(const QuestGiver giver)
     {
         import dmangos.world.objects : HighGuid, highGuidOf;
 
@@ -1227,7 +1229,7 @@ private:
      * The player's talk with `entry` (a gossip menu closed by its option): "speak to" objectives, which name the
      * creature with no spell, count it (CMaNGOS `Player::TalkedToCreature`).
      */
-    package void talkedToCreature(uint entry, ulong guid)
+    package(dmangos.world) void talkedToCreature(uint entry, ulong guid)
     {
         creditCreatureOrGo(cast(int) entry, 0, guid);
     }
@@ -1368,7 +1370,7 @@ private:
     }
 
     /// Whether a quest under way still needs `target` (as `creditCreatureOrGo` counts it).
-    package bool needsCreatureOrGo(int target)
+    package(dmangos.world) bool needsCreatureOrGo(int target)
     {
         foreach (id, ref q; player.questStatus)
         {

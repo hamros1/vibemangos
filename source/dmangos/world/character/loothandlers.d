@@ -244,7 +244,7 @@ final class Looting
 package(dmangos.world):
 
     /// The loot `guid` holds on this map (a creature's corpse, an open chest); null if none.
-    package Loot lootOf(ulong guid)
+    package(dmangos.world) Loot lootOf(ulong guid)
     {
         import dmangos.world.objects.gameobject : GameObject;
 

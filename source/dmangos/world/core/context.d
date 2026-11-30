@@ -3013,7 +3013,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
         if (isQuestObject(go))
             go.activatesFor = (ulong viewer) {
                 auto session = onlinePlayer(viewer);
-                return session !is null && session.gameObjectActivatesForQuest(go);
+                return session !is null && session.objectUse.gameObjectActivatesForQuest(go);
             };
         if (const name = spawn.entry in data.gameObjectScriptNames)
             if (scripts !is null && scripts.serves(ScriptKind.gameObject, *name))
