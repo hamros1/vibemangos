@@ -118,20 +118,43 @@ private:
      * Saves the character and leaves the world, its channels and
      * (logging out normally, from a party) its group. `loggingOut` is false for a lost connection.
      */
-    void leaveWorld(string why, bool loggingOut)
+    /// How the player leaves its map (`leaveMap`).
+    package(dmangos.world) enum Leaving
     {
-        // The map it is on: `deathOnLogout` may put its saved place at a graveyard of another map.
+        world,      /// out of the world, not by logging out (a kick, the client gone)
+        loggingOut, /// out of the world by logging out
+        farTeleport, /// to another map, on this node
+    }
+
+    /**
+     * What leaving its map ends, whichever way it leaves this node's world (design audit A8, C1): an NPC's charm
+     * (its charmer stays behind), a flight (it would arrive flying, on the taxi's mount), a Silithyst carried (it
+     * falls here), loot open, spells under way, a trade, a duel, the pet (which comes out again after a teleport)
+     * and a companion (which does not). A move to another node (`migrateTo`) carries most of these instead.
+     */
+    package(dmangos.world) void leaveMap(Leaving how)
+    {
         crowdControl.releaseNpcCharm();
-        auto leaving = map;
-        worldPvpLeaving(); // a Silithyst carrier's falls here
-        if (loggingOut)
+        taxi.onLeave();
+        worldPvpLeaving();
+        if (how == Leaving.loggingOut)
             interruptAuras(AuraInterrupt.leaveWorld);
         releaseLootOnLeave();
         spellsOnLeave();
+        if (how == Leaving.farTeleport)
+            trading.cancelTrade(true);
+        else
+            trading.cancelTrade(false, TradeStatus.targetLogout);
+        dueling.end(DuelEnd.fled);
         petsOnLeave();
         dismissCompanion();
-        trading.cancelTrade(false, TradeStatus.targetLogout);
-        dueling.end(DuelEnd.fled);
+    }
+
+    void leaveWorld(string why, bool loggingOut)
+    {
+        // The map it is on: `deathOnLogout` may put its saved place at a graveyard of another map.
+        auto leaving = map;
+        leaveMap(loggingOut ? Leaving.loggingOut : Leaving.world);
         if (!savedUnread) // the records it could not read stay as saved (`readSaved`)
             saveRecords(SaveOccasion.leaving); // all but the battleground's, saved once it has left it (below)
         // A fenced simulation can be replaced behind a gateway. Its queue and channel state
@@ -142,7 +165,6 @@ private:
         if (!savedUnread)
             saveRecord(Record.battleground, SaveOccasion.leaving);
         deathOnLogout();
-        taxi.onLeave();
         const progress = player.progress(secondsInWorld());
         if (saveProgressOnLeave)
             env.worldDatabase.saveProgress(progress);

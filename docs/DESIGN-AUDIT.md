@@ -135,7 +135,7 @@ Copies of one rule that have already come apart; each is a behaviour difference,
    character's row are one list (`character/records.d`: `Record`, each record's read and save in one `final switch`
    each, so neither can be left out), read in its order at login (in three groups, as its packets need them) and at
    an arrival (all at once; an arrival read the auras before the cooldowns, login the cooldowns first), and saved by
-   the periodic save and on leaving (two lists before). The leave sequences and the handoff pairs are left.
+   the periodic save and on leaving (two lists before). Logging out and a far teleport end the same things through one `leaveMap` (an NPC's charm, a flight, a Silithyst, loot, spells, a trade, a duel, the pet, a companion), in one order. The handoff pairs are left.
 2. **The cluster's message dispatch is a 513-line if-chain** ✓ (47 `if (type == MessageType.X)` ✓ in
    `ClusterNode.received`; also `replicate` and `session`), and a replication message is written in about five
    places (the handler interface's 45 methods, 12 send wrappers, 20 receive forwarders). Fix: dispatch generated from
