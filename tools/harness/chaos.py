@@ -36,6 +36,7 @@ import ragnaros_recovery
 import sapphiron_recovery
 import stall_release
 import standby_bundle
+import single_node_cluster
 import standby_login
 import stratholme_recovery
 import worker_rejoin
@@ -76,6 +77,7 @@ CASES = (
     ("aq40-viscidus-recovery", ahnqiraj_recovery.viscidus),
     ("loot-award-crash", loot_award_crash.main),
     ("migration-stall", migration_stall.run),
+    ("single-node-cluster", single_node_cluster.run),
     ("standby-login", standby_login.run),
     ("standby-bundle", standby_bundle.run),
 )
