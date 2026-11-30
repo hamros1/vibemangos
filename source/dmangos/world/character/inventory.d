@@ -58,9 +58,23 @@ enum : uint
     skillFistWeapons = 473,
 }
 
-/// Keyring slots by (level - 1) / 10: Blizzard's 1.11 announcement (WoWWiki "Keyring", 2006-11): "Level 1-40 = 4 slots,
-/// Level 41-50 = 8 slots, Level 51-60 = 12 slots" (it went by level / 10: 8 at 40, 12 at 50).
+/// Keyring slots by level / 10: Blizzard's 1.11.0 release notes (the US patch page, archived 2006-07-03), "Level 1-39
+/// = 4 slots", "Level 40-49 = 8 slots", "Level 50-60 = 12 slots" (docs/research/rules-followup.md, 7). The April 2006
+/// preview's 1-40, 41-50 and 51-60, which WoWWiki quoted, are not what was released.
 private immutable uint[7] keyringSizeByLevel = [4, 4, 4, 4, 8, 12, 12];
+
+/// The keyring slots a character of `level` has (above 60, every slot: a GM's level).
+uint keyringSlotsAt(uint level, uint allSlots) pure nothrow @nogc @safe
+{
+    return level <= 60 ? keyringSizeByLevel[level / 10] : allSlots;
+}
+
+unittest
+{
+    assert(keyringSlotsAt(1, 32) == 4 && keyringSlotsAt(39, 32) == 4, "1-39: 4");
+    assert(keyringSlotsAt(40, 32) == 8 && keyringSlotsAt(49, 32) == 8, "40-49: 8");
+    assert(keyringSlotsAt(50, 32) == 12 && keyringSlotsAt(60, 32) == 12, "50-60: 12");
+}
 
 /// The client's equip errors (`SMSG_INVENTORY_CHANGE_FAILURE`); values are on the wire.
 enum InventoryResult : ubyte
@@ -840,7 +854,7 @@ final class Inventory
     @property uint keyringSize() const
     {
         const level = owner.ownerLevel;
-        return level <= 60 ? keyringSizeByLevel[level > 0 ? (level - 1) / 10 : 0] : keyringSlotEnd - keyringSlotStart;
+        return keyringSlotsAt(level, keyringSlotEnd - keyringSlotStart);
     }
 
     /// Whether the position can exist; without `explicitPos`, "anywhere" may be meant.
@@ -2344,7 +2358,7 @@ unittest
         owner.level = level;
         return inventory.keyringSize;
     }
-    assert(at(1) == 4 && at(40) == 4 && at(41) == 8 && at(50) == 8 && at(51) == 12 && at(60) == 12);
+    assert(at(1) == 4 && at(39) == 4 && at(40) == 8 && at(49) == 8 && at(50) == 12 && at(60) == 12); // 1.11.0 as released
 }
 
 /// Storing: onto stacks first, then free backpack slots; special bags take what belongs in them.
