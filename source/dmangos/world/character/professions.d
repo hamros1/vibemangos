@@ -86,7 +86,7 @@ unittest
     import dmangos.world.core.grid : cellKeyAt;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.cluster.replication : encodeState;
-    import dmangos.world.spells.spellcast : SpellCastResult;
+    import dmangos.world.spells.casting : SpellCastResult;
     import dmangos.world.spells : SpellInfo;
     import dmangos.world.tests.testclient;
 
@@ -145,8 +145,8 @@ final class Professions
     import dmangos.world.objects.gameobject : GameObject, GameObjectTemplate, GameObjectType;
     import dmangos.world.character.inventory : Item, ItemState, itemDynFlagUnlocked;
     import dmangos.world.character.professions : focusInReach, lockResists;
-    import dmangos.world.spells.spellcast : SpellCastResult, SpellTargets;
-    import dmangos.world.spells.spellids : SpellEffect;
+    import dmangos.world.spells.casting : SpellCastResult, SpellTargets;
+    import dmangos.world.spells.ids : SpellEffect;
     import dmangos.world.spells : SpellInfo;
     import dmangos.world.objects.updatefields;
 

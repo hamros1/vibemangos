@@ -23,11 +23,11 @@
  * is made again at once and is no longer counted dead there (a boss's wipe brings its adds back). Links
  * between creatures simulated on different nodes of a cluster do nothing (the two are rarely far apart).
  */
-module dmangos.world.creatures.creaturelinking;
+module dmangos.world.creatures.linking;
 
 import dmangos.world.creatures.creature : Creature, CreatureParts, CreatureSpawn, CreatureTemplate, Npc, NpcStandIn, TempSpawn, TempSpawnType, VirtualItem;
 import dmangos.world.objects.movement : Position;
-import dmangos.world.creatures.creatureai : LinkEvent;
+import dmangos.world.creatures.ai : LinkEvent;
 import dmangos.world.objects : HighGuid, highGuidOf, makeGuid, temporaryCounterStart, UpdateValues;
 import dmangos.world.combat.unit : UnitKind, UnitRef;
 import dmangos.world.core.map : Map;
@@ -381,7 +381,7 @@ final class Linking
     package(dmangos.world) void arrangeFormation(Map m, uint group)
     {
         import std.algorithm.sorting : sort;
-        import dmangos.world.creatures.creaturelinking : formationPlace;
+        import dmangos.world.creatures.linking : formationPlace;
         import dmangos.world.creatures.motion : FollowMovement, WaypointMovement;
 
         if (formationMembers is null)

@@ -735,7 +735,7 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
 
 * Projects: CMaNGOS, vmangos
 * Functions: `Unit::GetSpellModOwner`, `Unit::GetCritChance` (a creature's 5% base), `Unit::SpellCriticalDamageBonus`, `Unit::SpellBaseDamageBonusDone`, `Unit::SpellBaseHealingBonusDone`
-* Moved here (2026-11-20): a player's damage factors, crit chance and damage, target resistance and hit bonus hooks from `spellhandlers.d`; a pet's and a totem's owner's modifiers from `creaturecasting.d` (`petModOwner`, the totem's `effectMod`)
+* Moved here (2026-11-20): a player's damage factors, crit chance and damage, target resistance and hit bonus hooks from `spellhandlers.d`; a pet's and a totem's owner's modifiers from `creatures/casting.d` (`petModOwner`, the totem's `effectMod`)
 
 ## world/social/channel.d
 
@@ -756,13 +756,13 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
 * Functions: `Player::CooldownCheat`, `Player::LeaveBattleground`, `Player::TriggerpassCheat`, `Player::UpdateGroupLeaderFlag`, `Player::m_teleport_dest`, `Player::m_zoneUpdateTimer`, `WorldSession::CanUseCommand`, `WorldSession::GetPermissionCount`, `WorldSession::HasGMPermissions`, `WorldSession::LogoutPlayer`, `WorldSession::SendNotification`, `WorldSession::floodLines`, `WorldSession::permissions`
 * Constants: `MSG_MOVE_WORLDPORT_ACK`, `PLAYER_GUILDID`, `SMSG_NEW_WORLD`
 
-## world/character/characterdb.d
+## world/character/store.d
 
 * Projects: CMaNGOS
 * Functions: `AuctionHouseMgr::RemovePlayerAuctions`, `Group::Create`, `Group::Disband`, `Group::LoadGroupFromDB`, `Group::RemoveMember`, `Group::_addMember`, `Group::_removeMember`, `Group::_setAssistantFlag`, `Guild::DelMember`, `GuildMgr::GetGuildByLeader`, `MailDraft::SendMailTo`, `MailDraft::SendReturnToSender`, `ObjectMgr::GetPlayerGuidByName`, `ObjectMgr::LoadGroups`, `ObjectMgr::SetHighestGuids`, `Pet::DeleteFromDB`, `Player::DeleteFromDB`, `Player::LoadFromDB`, `Player::RemovePetitionsAndSigns`, `Player::SaveToDB`, `Player::SetHomebindToLocation`, `Player::_SaveActions`, `Player::_SaveSkills`, `Player::_SaveSpells`, `World::UpdateRealmCharCount`, `WorldSession::SaveTutorialsData`
 * Constants: `SMSG_NAME_QUERY_RESPONSE`
 
-## world/character/characters.d
+## world/character/charenum.d
 
 * Projects: CMaNGOS
 * Functions: `Player::BuildEnumData`
@@ -911,14 +911,14 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
 * Constants: `DEFAULT_COLLISION_HEIGHT`, `FACTION_TEMPLATE_FLAG_ASSIST_PLAYERS`, `HIGHGUID_PET`, `NO_LOOT`, `NO_XP`, `PLAYER_FLAGS`, `UNIT_DYNFLAG_LOOTABLE`, `UNIT_DYNFLAG_TAPPED`, `UNIT_MOD_DAMAGE_OFFHAND`
 * Not from an emulator: crit, dodge, parry and block chances from its auras; a pet's stats from its auras (`showPetStats`); the ticks that heal it or give it power, whoever cast them (`selfTick`: Mend Pet, Spirit Bond, Consume Shadows)
 
-## world/creatures/creatureprocs.d
+## world/creatures/procs.d
 
 * Projects: CMaNGOS (the proc checks it shares with world/spells/procs.d: `SpellMgr::IsSpellProcEventCanTriggeredBy`,
   `Aura::CanProcFrom`; `spell_proc_event`)
 * Not from an emulator: a pet's Proc Trigger Spell auras on its swings and spell hits, their chance by its owner's
   `SPELLMOD_CHANCE_OF_SUCCESS` (Frenzy's tooltip and data)
 
-## world/creatures/creatureai.d
+## world/creatures/ai.d
 
 * Projects: CMaNGOS, mangosd
 * Files: `CombatManager.cpp`, `CreatureAI.cpp`, `ThreatManager.cpp`, `UnitAI.cpp`
@@ -927,14 +927,14 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
 * Also: `Spell::EffectTaunt`, `ThreatManager::TauntUpdate` and the taunt states (`taunt`, `tauntedBy`), `Unit::CombatStop`'s deleted hostile references (`forget`), `MotionMaster::MoveDistract` (`distract`)
 * Not from an emulator: `aggroRadius` (Warcraft Wiki "Aggro radius": 5 to 45 yards, a yard a level), `pursuitTime` (the leash time by level, measured on Classic Era) (docs/FORMULAS.md)
 
-## world/creatures/creatureevents.d
+## world/creatures/senses.d
 
 * Projects: CMaNGOS, EventAI
 * Files: `CreatureEventAI.cpp`, `GridNotifiers.h`, `Object.cpp`, `SpellMgr.h`, `UnitAI.cpp`
 * Functions: `CreatureEventAI::GetTargetByType`, `FriendlyEligibleDispelInRangeCheck`, `FriendlyMissingBuffInRangeInCombatCheck`, `FriendlyMissingBuffInRangeNotInCombatCheck`, `IsSpellRemovedOnEvade`, `Spell::CalculatePowerCost`, `Unit::SelectAttackingTarget`, `UnitAI::DoFindFriendlyEligibleDispel`, `UnitAI::DoFindFriendlyMissingBuff`, `Unit::isInBackInMap`, `Unit::isInFrontInMap`, `WorldObject::CalculateSpellEffectValue`
 * Constants: `SELECT_FLAG_NOT_IN_MELEE_RANGE`, `SELECT_FLAG_POWER_MANA`, `SELECT_FLAG_RANGE_RANGE`, `SELECT_FLAG_USE_EFFECT_RADIUS`, `SPELL_ATTR_EX_AURA_STAYS_AFTER_COMBAT`, `SPELL_ATTR_SCALES_WITH_CREATURE_LEVEL`, `SPELL_ATTR_SS_IGNORE_EVADE`
 
-## world/creatures/creaturecasting.d
+## world/creatures/casting.d
 
 * Projects: CMaNGOS, EventAI
 * Functions: `Spell::CheckRange`, `Spell::cast`, `Spell::prepare`, `UnitAI::DoCastSpellIfCan`, `UnitAI::DoFlee`, `Unit::SetFleeing`, `Unit::SetInCombatWith` (the critter flee), `CreatureAI::CreatureAI`, `CreatureAI::TimedFleeingEnded`, `PanicMovementGenerator::Update`
@@ -947,7 +947,7 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
 * Also: vmangos's `Spell::CheckPower` (a creature without a mana pool casts its mana spells; no creature pays another power)
 * Also: `Spell::DoSpellHitOnUnit` (a creature hit by a creature's spell: its AI's `SpellHit`), `CHAT_TYPE_ZONE_YELL`
   (`DoScriptText`: heard in the whole zone; a dungeon's copy)
-* Moved out (2026-11-20): its effect switch to `spelleffects.d`, its damage, heals and drains to `spelldamage.d`, its auras to `spellauras.d`
+* Moved out (2026-11-20): its effect switch to `spells/effects.d`, its damage, heals and drains to `spells/damage.d`, its auras to `spells/auraapplication.d`
 
 ## world/session/crypt.d
 
@@ -1538,21 +1538,21 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
 * Functions: `PlayerSocial::HasIgnore`, `PlayerSocial::LoadFromDB`, `PlayerSocial::SendFriendList`
 * Constants: `CHAT_MSG_IGNORED`, `SMSG_FRIEND_STATUS`, `SOCIALMGR_FRIEND_LIMIT`, `SOCIALMGR_IGNORE_LIMIT`
 
-## world/spells/spellareas.d
+## world/spells/persistentareas.d
 
 * Projects: CMaNGOS
 * Functions: `Spell::EffectPersistentAA`, `PersistentAreaAura`, `DynamicObject::Update`
 * Moved here (2026-11-20): the persistent areas of `spellhandlers.d` (`makePersistentArea`, `areaTick`, `updatePersistentAreas`, `loseAreaAura`), now for a creature's casts too
 
-## world/spells/spellauras.d
+## world/spells/auraapplication.d
 
 * Projects: CMaNGOS
 * Files: `SpellAuras.cpp`, `SpellEffects.cpp`
 * Functions: `Spell::EffectApplyAura`, `Aura::PeriodicTick` (`SPELL_AURA_PERIODIC_DAMAGE`, `_LEECH`, `_MANA_LEECH`), `Unit::SendPeriodicAuraLog`, `Aura::HandleAuraTransform`, `Spell::EffectDispel`, `Spell::EffectDispelMechanic`
 * Constants: `SMSG_PERIODICAURALOG`, `SMSG_SPELLDISPELLOG`, `SPELLMOD_DOT`, `SPELLMOD_CHARGES`, `SPELL_ATTR_HEARTBEAT_RESIST`
-* Moved here (2026-11-20): `applyAuraEffect`, `auraTick` and `periodicLog` of `aurahandlers.d`, `leechTick` and `manaLeechTick` and `dispelMechanicEffect` of `effecthandlers.d`, `dispelEffect` of `spellhandlers.d`, `auraOn` of `creaturecasting.d`, `auraFrom` of `character.d` and `unit.d`
+* Moved here (2026-11-20): `applyAuraEffect`, `auraTick` and `periodicLog` of `aurahandlers.d`, `leechTick` and `manaLeechTick` and `dispelMechanicEffect` of `effecthandlers.d`, `dispelEffect` of `spellhandlers.d`, `auraOn` of `creatures/casting.d`, `auraFrom` of `character.d` and `unit.d`
 
-## world/spells/spellcast.d
+## world/spells/casting.d
 
 * Projects: CMaNGOS
 * Files: `Spell.cpp`
@@ -1566,20 +1566,20 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
   a debuff rides on it; docs/FORMULAS.md, "Spell resistance"). `spellMissChance`'s level table is documented
   research (Wowpedia), as CMaNGOS has it.
 
-## world/spells/spelldamage.d
+## world/spells/damage.d
 
 * Projects: CMaNGOS
 * Files: `SpellEffects.cpp`, `Unit.cpp`
 * Functions: `Unit::SpellNonMeleeDamageLog`, `Unit::CalculateSpellDamage`, `Unit::SpellDamageBonusDone`, `Unit::SpellHealingBonusDone`, `Unit::DealHeal`, `Spell::EffectHeal`, `Spell::EffectEnergize`, `Spell::EffectPowerBurn`, `Spell::EffectPowerDrain`, `Spell::EffectHealthLeech`, `Spell::EffectHealMaxHealth`
 * Constants: `SMSG_SPELLNONMELEEDAMAGELOG`, `SMSG_SPELLHEALLOG`, `SMSG_SPELLENERGIZELOG`, `SMSG_SPELLLOGEXECUTE`, `SPELL_ATTR_EX2_CANT_CRIT`, `SPELLMOD_MULTIPLE_VALUE`, `SPELLMOD_THREAT`
-* Moved here (2026-11-20): `spellDamage`, `spellDamageToPlayer`, `spellDamageBonus`, `healingBonus`, `directCoefficient`, `heal`, `energize` of `spellhandlers.d`; `powerBurnEffect`, `powerDrainEffect`, `healthLeechEffect`, `healMaxHealthEffect`, `healSelf`, `powerOf`, `takePower` of `effecthandlers.d`; `spellDamageTo`, `healCreature` and the drains of `creaturecasting.d`
+* Moved here (2026-11-20): `spellDamage`, `spellDamageToPlayer`, `spellDamageBonus`, `healingBonus`, `directCoefficient`, `heal`, `energize` of `spellhandlers.d`; `powerBurnEffect`, `powerDrainEffect`, `healthLeechEffect`, `healMaxHealthEffect`, `healSelf`, `powerOf`, `takePower` of `effecthandlers.d`; `spellDamageTo`, `healCreature` and the drains of `creatures/casting.d`
 
-## world/spells/spelleffects.d
+## world/spells/effects.d
 
 * Projects: CMaNGOS
 * Files: `SpellEffects.cpp`
 * Functions: `Spell::HandleEffects`, `Spell::EffectLearnSpell` (a creature's at a player), `Spell::DoCreateItem` (a creature's for a player), `Spell::EffectAddComboPoints` (a player's only), `Spell::EffectSpawn`, `Spell::EffectAddExtraAttacks`, `Spell::EffectSummonPet` (a creature's), `Unit::SpellHitResult`
-* Moved here (2026-11-20): the effect switches of `spellhandlers.d` (`doEffect`) and `creaturecasting.d` (`go`), and the player's hit roll (`rollHit`)
+* Moved here (2026-11-20): the effect switches of `spellhandlers.d` (`doEffect`) and `creatures/casting.d` (`go`), and the player's hit roll (`rollHit`)
 
 ## world/spells/spellhandlers.d
 
@@ -1603,19 +1603,19 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
   `Spell::FillTargetMap` in `Spell::cast`, `Spell::EffectTransmitted` (`GAMEOBJECT_TYPE_SPELLCASTER`),
   `PersistentAreaAura` (the dynamic object's duration, lost on leaving)
 
-## world/spells/spellmoves.d
+## world/spells/landing.d
 
 * Projects: CMaNGOS
 * Functions: `Spell::EffectCharge`, `MotionMaster::MoveCharge`
 * Moved here (2026-11-20): the end of a charge from `effecthandlers.d` (`chargeEffect`), now for a creature's too
 
-## world/spells/spellscripting.d
+## world/spells/scriptactions.d
 
 * Projects: CMaNGOS
 * Files: `Spells/Scripts/SpellScript.h`, `Grids/GridNotifiers.h`
 * Functions: `WorldObject::PlaySpellVisual`, `MaNGOS::AnyUnfriendlyUnitInObjectRangeCheck`, `Unit::IsEnemy`
 
-## world/spells/spellmods.d
+## world/spells/modifiers.d
 
 * Functions: `Player::ApplySpellMod`, `SpellModifier::isAffectedOnSpell`
 * Constants: `SPELL_AURA_ADD_FLAT_MODIFIER`, `SPELL_AURA_ADD_PCT_MODIFIER`
@@ -1628,7 +1628,7 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
 * Constants: `SPELL_ATTR_DO_NOT_DISPLAY`, `SPELL_ATTR_EX2_ALLOW_WHILE_NOT_SHAPESHIFTED`, `SPELL_ATTR_EX_CAST_WHEN_LEARNED`, `SPELL_ATTR_PASSIVE`, `TARGET_UNIT_CASTER_PET`
 * Also: `SpellMgr::LoadSpellAffects` (`doForHighRanks`: `spell_affect` for every rank)
 
-## world/spells/spellsummons.d
+## world/spells/spawning.d
 
 * Projects: CMaNGOS
 * Functions: `Spell::EffectSummonObjectWild`, `Spell::EffectTransmitted`, `Spell::EffectSummonTotem`, `TotemAI::UpdateAI`

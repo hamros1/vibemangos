@@ -14,7 +14,7 @@
  */
 module dmangos.world.character;
 
-import dmangos.world.spells.spellids;
+import dmangos.world.spells.ids;
 
 import dmangos.world.combat.honor : HonorHandlers;
 import dmangos.world.combat.pvp : PvP;
@@ -69,7 +69,7 @@ import dmangos.world.creatures.creature : Creature;
 import dmangos.world.character.loot : Looter;
 import dmangos.world.combat : Fighter, MeleeDamage;
 import dmangos.world.combat.relations : Relating;
-import dmangos.world.session.sessionscripting : SessionScripting;
+import dmangos.world.session.scripthost : SessionScripting;
 import dmangos.world.social : FriendInfo, Contacts;
 import dmangos.world.social.guildhandlers : GuildHandlers;
 import dmangos.world.creatures.pethandlers : PetHandlers;
@@ -170,7 +170,7 @@ final class Character : OnlinePlayer, Looter
         imported!"dmangos.world.core.map".MapDirectory maps; /// the maps of this node (the world context's role)
         imported!"dmangos.world.core.idsource".IdSource ids; /// where its new ids come from (the world context's role)
         imported!"dmangos.world.core.scriptworld".ScriptWorld scripting; /// the scripts' side of the world (ditto)
-        imported!"dmangos.world.cluster.clusterhooks".ClusterHooks cluster; /// how it reaches other nodes (null hooks alone)
+        imported!"dmangos.world.cluster.hooks".ClusterHooks cluster; /// how it reaches other nodes (null hooks alone)
         imported!"dmangos.world.gm.ticketdesk".TicketDesk tickets; /// what the GM ticket system keeps
         imported!"dmangos.world.social.group".Groups groups; /// the world context's, given at construction
         imported!"dmangos.world.spells.remotespells".RemoteSpells remoteSpells; /// the world context's, given at construction
@@ -178,7 +178,7 @@ final class Character : OnlinePlayer, Looter
         imported!"dmangos.cluster.services".ServiceHost services; /// the world context's, given at construction
         imported!"dmangos.world.objects.ships".Ships fleet; /// the world context's, given at construction
         imported!"dmangos.world.instances.battleground".Battlegrounds battlegrounds; /// the world context's, given at construction
-        imported!"dmangos.world.creatures.creaturedeath".DeadCreatures deadCreatures; /// the world context's, given at construction
+        imported!"dmangos.world.creatures.deaths".DeadCreatures deadCreatures; /// the world context's, given at construction
         imported!"dmangos.world.social.grouprelay".GroupRelay groupRelay; /// the world context's, given at construction
         imported!"dmangos.scripting.registry".ScriptRuntime scripts; /// the world context's, given at construction
         imported!"dmangos.world.events.worldpvp".WorldPvpFollower worldPvp; /// the world context's, given at construction
@@ -821,7 +821,7 @@ final class Character : OnlinePlayer, Looter
     /// See `UnitRef`.
     void castInterruptedBy(ulong by, int lockMs = 0)
     {
-        import dmangos.world.spells.spellcast : isInterruptible, SpellCastResult;
+        import dmangos.world.spells.casting : isInterruptible, SpellCastResult;
 
         // The cast and the channel (Arcane Missiles, Mind Flay, Drain Life) alike, if interruptible.
         if (generic.active && isInterruptible(*generic.spell))
@@ -1191,7 +1191,7 @@ unittest
     import dmangos.bytes : ByteReader;
     import dmangos.world.combat.honor : HonorType;
     import dmangos.world.combat.pvp : spellHonorlessTarget;
-    import dmangos.world.spells.spellcast : SpellTargets, TargetFlags;
+    import dmangos.world.spells.casting : SpellTargets, TargetFlags;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -1294,7 +1294,7 @@ unittest
     import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.session.opcodes : Opcode;
-    import dmangos.world.spells.spellcast : SpellCastResult;
+    import dmangos.world.spells.casting : SpellCastResult;
     import dmangos.world.tests.testclient;
     import dmangos.world.tests.testdata;
     import dmangos.world.objects.updatefields;
@@ -1568,7 +1568,7 @@ unittest
     import dmangos.world.objects.movement : Position;
     import dmangos.world.session.opcodes : Opcode;
     import dmangos.world.character.player : DeathState, Player;
-    import dmangos.world.spells.spellcast : ImplicitTarget;
+    import dmangos.world.spells.casting : ImplicitTarget;
     import dmangos.world.spells.spellhandlers : testSpell;
     import dmangos.world.tests.testclient;
     import dmangos.world.tests.testdata;
@@ -1607,7 +1607,7 @@ unittest
     import dmangos.world.objects.movement : Position;
     import dmangos.world.session.opcodes : Opcode;
     import dmangos.world.character.player : DeathState, Player;
-    import dmangos.world.spells.spellcast : ImplicitTarget;
+    import dmangos.world.spells.casting : ImplicitTarget;
     import dmangos.world.spells.spellhandlers : testSpell;
     import dmangos.world.tests.testclient;
     import dmangos.world.tests.testdata;
@@ -1641,7 +1641,7 @@ unittest
     import dmangos.world.character.player : Player;
     import dmangos.world.creatures.creature : Creature;
     import dmangos.world.session.opcodes : Opcode;
-    import dmangos.world.spells.spellcast : SpellCastResult;
+    import dmangos.world.spells.casting : SpellCastResult;
     import dmangos.world.objects.updatefields;
 
     if (!haveRealData())
@@ -1681,7 +1681,7 @@ unittest
     import dmangos.world.character.player : Player;
     import dmangos.world.creatures.creature : Creature;
     import dmangos.world.session.opcodes : Opcode;
-    import dmangos.world.spells.spellcast : SpellCastResult;
+    import dmangos.world.spells.casting : SpellCastResult;
     import dmangos.world.objects.updatefields;
 
     if (!haveRealData())

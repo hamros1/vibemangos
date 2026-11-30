@@ -4,7 +4,7 @@
  * loop, and a swing's damage, mixed into `dmangos.world.character.Character`. The formulas are in
  * `dmangos.world.combat`.
  *
- * Players fight creatures this node simulates, which fight back (`dmangos.world.creatures.creatureai`), and
+ * Players fight creatures this node simulates, which fight back (`dmangos.world.creatures.ai`), and
  * each other in duels. Damage goes through `dmangos.world.combat.unit.dealDamage`, the rules every unit
  * shares; `takeBlow` is the player's side of it.
  */
@@ -690,7 +690,7 @@ private:
                         chance = speed * (type == AttackType.offHand ? 1.6f : 1.8f) / 1000.0f;
                     // Its spell's chance modifiers (`SPELLMOD_CHANCE_OF_SUCCESS`: Improved Poisons' "increases the
                     // chance to apply poisons to your target by 10%").
-                    chance = spellMod(imported!"dmangos.world.spells.spellmods".SpellModOp.chanceOfSuccess, env.worldData.spells.spell(effect.arg), chance);
+                    chance = spellMod(imported!"dmangos.world.spells.modifiers".SpellModOp.chanceOfSuccess, env.worldData.spells.spell(effect.arg), chance);
                     if (uniform01(map.random) * 100 < chance)
                         procs ~= effect.arg;
                 }
@@ -1000,9 +1000,9 @@ unittest
     import dmangos.world.objects.movement : Position;
     import dmangos.world.session.opcodes : Opcode;
     import dmangos.world.cluster.replication : encodePlayerState, Replicator;
-    import dmangos.world.spells.spellcast : spellAttrEx2CantCrit, spellAttrEx3AlwaysHit, spellAttrOnNextSwing1, SpellMissInfo;
+    import dmangos.world.spells.casting : spellAttrEx2CantCrit, spellAttrEx3AlwaysHit, spellAttrOnNextSwing1, SpellMissInfo;
     import dmangos.world.spells.spellhandlers : testSpell;
-    import dmangos.world.spells.spellids : ImplicitTarget, SpellEffect;
+    import dmangos.world.spells.ids : ImplicitTarget, SpellEffect;
     import dmangos.world.spells : SpellInfo;
     import dmangos.world.tests.testclient;
     import dmangos.world.tests.testdata;

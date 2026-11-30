@@ -10,7 +10,7 @@
  */
 module dmangos.world.data.conditions;
 
-import dmangos.world.spells.spellids;
+import dmangos.world.spells.ids;
 
 import dmangos.log;
 import dmangos.world.data.clientdata : ClientData, Team;

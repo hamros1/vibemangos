@@ -166,7 +166,7 @@ final class Dungeon
     S saved(S)()
     {
         import dmangos.scripting.state : loadScript;
-        import dmangos.world.instances.instancescripting : instanceDataPrefix, instanceScriptBytes;
+        import dmangos.world.instances.scripthost : instanceDataPrefix, instanceScriptBytes;
 
         S state;
         const text = data;

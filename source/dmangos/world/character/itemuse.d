@@ -73,7 +73,7 @@ final class ItemUse
     import dmangos.world.character.inventory : EquipError, InventoryResult, Item, ItemState;
     import dmangos.world.character.itemuse : chargesAfterUse, secondsLeftAfter;
     import dmangos.world.session.opcodes : Opcode;
-    import dmangos.world.spells.spellcast : SpellCastResult;
+    import dmangos.world.spells.casting : SpellCastResult;
     import dmangos.protocol.spell : castResultPacket;
     import dmangos.world.spells : SpellInfo;
     import dmangos.world.objects.updatefields;
@@ -95,7 +95,7 @@ final class ItemUse
     package(dmangos.world) EquipError useItemError(Item item)
     {
         import dmangos.world.core.defines : InventoryType;
-        import dmangos.world.spells.spellcast : spellAttrNotInCombat;
+        import dmangos.world.spells.casting : spellAttrNotInCombat;
 
         if (item.proto.inventoryType != InventoryType.nonEquip && !item.isEquipped)
             return EquipError(InventoryResult.itemNotFound, item);

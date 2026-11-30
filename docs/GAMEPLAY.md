@@ -626,7 +626,7 @@ See the [roadmap](ROADMAP.md) for open work, the [spell audit](SPELLS.md) for sp
   far as those auras are done; those bound to a kind of weapon are not applied yet). Talents that
   are spell modifiers (`SPELL_AURA_ADD_FLAT_MODIFIER`, `ADD_PCT_MODIFIER`) change the spells of
   their family and mask: damage and healing, damage over time, cost, cast time, cooldowns,
-  durations, range, radius, effect values and crit chance (`spellmods.d`). A class trainer of the
+  durations, range, radius, effect values and crit chance (`spells/modifiers.d`). A class trainer of the
   player's class offers to unlearn them from level 10, for 1 gold, 5, 10, then 5
   more each time up to 50, 5 less for each month without a reset, saved with the character.
 * **Mail:** at a mailbox, letters to a character of the faction

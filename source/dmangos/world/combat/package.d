@@ -143,7 +143,7 @@ struct Fighter
     /// Fills `stealthed`, `stealth` and `stealthDetect` from `auras` (a player's and a creature's alike).
     void stealthFrom(A)(const ref A auras)
     {
-        import dmangos.world.spells.spellids : AuraType;
+        import dmangos.world.spells.ids : AuraType;
 
         stealthed = auras.has(AuraType.modStealth);
         if (stealthed)
@@ -154,7 +154,7 @@ struct Fighter
     /// Fills `invisibility` and `invisibilityDetect` from `auras`.
     void invisibilityFrom(A)(const ref A auras)
     {
-        import dmangos.world.spells.spellids : AuraType;
+        import dmangos.world.spells.ids : AuraType;
 
         if (!auras.has(AuraType.modInvisibility) && !auras.has(AuraType.modInvisibilityDetection))
             return; // the common case: nothing to sum
@@ -177,7 +177,7 @@ struct Fighter
     /// Fills `attackerCrit` and `attackerHit` from `auras`.
     void attackerChancesFrom(A)(const ref A auras)
     {
-        import dmangos.world.spells.spellids : AuraType;
+        import dmangos.world.spells.ids : AuraType;
 
         attackerCrit = [auras.total(AuraType.modAttackerMeleeCritChance), auras.total(AuraType.modAttackerRangedCritChance),
             auras.total(AuraType.modAttackerSpellCritChance)];
@@ -256,7 +256,7 @@ struct DamageMods
     static DamageMods of(A)(const ref A auras, scope int delegate(ubyte slot) weaponOf,
         scope uint delegate(AttackType) schoolOf)
     {
-        import dmangos.world.spells.spellids : AuraType;
+        import dmangos.world.spells.ids : AuraType;
 
         DamageMods m;
         if (auras.list.length == 0)
@@ -351,7 +351,7 @@ struct Immunities
     static Immunities of(A)(const ref A auras, uint mechanicMask = 0, uint schoolMask = 0,
         const Immunities base = Immunities.init)
     {
-        import dmangos.world.spells.spellids : AuraType;
+        import dmangos.world.spells.ids : AuraType;
 
         Immunities m = base;
         m.mechanics |= mechanicMask;

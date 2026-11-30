@@ -67,7 +67,7 @@ def as_float(u):
 
 
 def enum_names(name):
-    text = open(os.path.join(SOURCE, 'world', 'spells', 'spellids.d')).read()
+    text = open(os.path.join(SOURCE, 'world', 'spells', 'spells/ids.d')).read()
     start = text.index('enum ' + name)
     names = {}
     for line in text[start:text.index('}', start)].split('\n'):
@@ -222,7 +222,7 @@ def main():
 
     code = {}
     for path in glob.glob(os.path.join(SOURCE, '**', '*.d'), recursive=True):
-        if not path.endswith('spellids.d'):
+        if not path.endswith('spells/ids.d'):
             code[os.path.relpath(path, REPO)] = open(path).read()
     real_tests = ''.join(t for p, t in code.items() if re.match(r'real(spell|classspell)tests\.d$|realclass_\w+\.d$', os.path.basename(p)))
 

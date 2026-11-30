@@ -19,8 +19,8 @@ import dmangos.world.creatures.creature : Creature;
 import dmangos.world.core.defines : PlayerClass, Power;
 import dmangos.world.session.opcodes : Opcode;
 import dmangos.world.tests.realspelltests : haveRealData, RealWorld;
-import dmangos.world.spells.spellcast : SpellCastResult;
-import dmangos.world.spells.spellmods : SpellModOp;
+import dmangos.world.spells.casting : SpellCastResult;
+import dmangos.world.spells.modifiers : SpellModOp;
 import dmangos.world.spells : SpellInfo;
 import dmangos.world.tests.testclient;
 import dmangos.world.objects.updatefields;
@@ -76,7 +76,7 @@ private const(SpellInfo)* spellOf(ref RealWorld w, uint id)
 /// An aura of the real spell `id` on the character, as its own (`amount` its first effect's; the data's if none).
 private Aura giveAura(ref RealWorld w, ref TestClient who, uint id, int amount = int.min, uint stacks = 1)
 {
-    import dmangos.world.spells.spellcast : effectValue;
+    import dmangos.world.spells.casting : effectValue;
 
     auto me = who.session.inWorld;
     const s = spellOf(w, id);
@@ -277,7 +277,7 @@ private ulong toughEnemy(ref RealWorld w, ref TestClient who, float yards = 2, u
     assert(creature !is null);
     creature.values.set!UNIT_FIELD_MAXHEALTH(10_000_000u);
     creature.values.set!UNIT_FIELD_HEALTH(10_000_000u);
-    import dmangos.world.creatures.creatureai : ReactState;
+    import dmangos.world.creatures.ai : ReactState;
 
     creature.ai.react = ReactState.passive; // it stands: no blows to push casts back
     who.read();
@@ -315,7 +315,7 @@ private void novaUntilFrozen(ref RealWorld w, ref TestClient who, ulong kobold)
 /// The least and the most effect `i` of `spell` rolls at level 60.
 private int[2] rolls(ref RealWorld w, uint spell, size_t i)
 {
-    import dmangos.world.spells.spellcast : effectValue;
+    import dmangos.world.spells.casting : effectValue;
 
     const s = spellOf(w, spell);
     return [effectValue(*s, i, 60, 0), effectValue(*s, i, 60, 0.999)];
@@ -448,7 +448,7 @@ unittest
             format!"%s: 10%% of %s to %s with the spell power"(h, r[0] + bonus, r[1] + bonus));
     }
     // Pyroblast rank 8's damage over time: its 3-second ticks, the spell power's share in them, 10% more.
-    import dmangos.world.spells.spellcast : bonusCoefficient;
+    import dmangos.world.spells.casting : bonusCoefficient;
 
     w.now += 2.seconds;
     who.read();
@@ -605,7 +605,7 @@ private Aura auraOn(ref RealWorld w, ulong guid, uint spell)
 /// A persistent area spell (Blizzard) cast at the spot of `target`.
 private SpellCastResult castAtSpot(ref RealWorld w, ref TestClient who, uint spell, ulong target)
 {
-    import dmangos.world.spells.spellcast : SpellTargets, TargetFlags;
+    import dmangos.world.spells.casting : SpellTargets, TargetFlags;
 
     const at = creatureOf(w, target).position;
     SpellTargets t;
@@ -1654,7 +1654,7 @@ unittest
         }
     }
     // What each heals: its own spell's (the improved Minor ones 110, 120).
-    import dmangos.world.spells.spellcast : effectValue;
+    import dmangos.world.spells.casting : effectValue;
 
     assert(rolls(w, 23468, 0)[0] == 110 && rolls(w, 23469, 0)[0] == 120 && rolls(w, 6262, 0)[0] == 100);
 }
@@ -2085,7 +2085,7 @@ unittest
     foreach (k, rank; [11094u, 13043, 11189, 28332])
     {
         const s = spellOf(w, rank);
-        const i = s.effect[0] == imported!"dmangos.world.spells.spellids".SpellEffect.dummy ? 0 : 1;
+        const i = s.effect[0] == imported!"dmangos.world.spells.ids".SpellEffect.dummy ? 0 : 1;
         assert(rolls(w, rank, i)[0] == [10, 20, 10, 20][k], "10% a rank to reflect");
     }
 }

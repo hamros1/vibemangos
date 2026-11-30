@@ -42,7 +42,7 @@ final class Talents
     import dmangos.world.spells.auras : Aura, makeAura;
     import dmangos.world.data.clientdata : maxTalentRank;
     import dmangos.world.session.opcodes;
-    import dmangos.world.spells.spellcast : effectValue;
+    import dmangos.world.spells.casting : effectValue;
     import dmangos.world.spells : SpellInfo;
     import dmangos.world.objects.updatefields;
 
@@ -213,7 +213,7 @@ package(dmangos.world):
         // Spell 14867, "Untalent Visual Effect", on the player, where the server has it.
         if (const visual = env.worldData.spells.spell(14_867))
         {
-            import dmangos.world.spells.spellcast : SpellTargets, TargetFlags;
+            import dmangos.world.spells.casting : SpellTargets, TargetFlags;
 
             me.castSpell(visual, SpellTargets(TargetFlags.self, me.player.guid), true, 0);
         }

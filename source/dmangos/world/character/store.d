@@ -4,7 +4,7 @@
  * auctions, honor and instances. The tables and columns are the CMaNGOS-classic `characters` and
  * `realmd` schemas, which this server reads and writes unchanged.
  */
-module dmangos.world.character.characterdb;
+module dmangos.world.character.store;
 
 import dmangos.cluster.protocol : ScriptQuestCredit;
 import dmangos.world.combat.honorweek : HonorWeekEntry;
@@ -1099,7 +1099,7 @@ final class CharacterStatements
     {
         import dmangos.bytes : ByteReader;
         import dmangos.world.data.database : GameObjectPoolPlacement, GameObjectPoolState;
-        import dmangos.world.instances.instancescripting : fromHex;
+        import dmangos.world.instances.scripthost : fromHex;
 
         GameObjectPoolState[uint] states;
         foreach (row; characters.query!("SELECT pool, revision, placements FROM dmangos_gameobject_pool "
@@ -1118,7 +1118,7 @@ final class CharacterStatements
     bool updateGameObjectPoolState(uint realm, uint pool, const ref imported!"dmangos.world.data.database".GameObjectPoolState state)
     {
         import dmangos.bytes : ByteWriter;
-        import dmangos.world.instances.instancescripting : toHex;
+        import dmangos.world.instances.scripthost : toHex;
 
         ByteWriter bytes;
         foreach (placement; state.placements)

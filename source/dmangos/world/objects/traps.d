@@ -10,7 +10,7 @@ import dmangos.world.instances.battleground : Battlegrounds;
 import dmangos.world.character : Character;
 import dmangos.world.objects.gameobject : GameObject;
 import dmangos.world.core.map : Inhabitant, Map;
-import dmangos.world.objects.objectscripts : ObjectScripts;
+import dmangos.world.objects.scriptrunner : ObjectScripts;
 import dmangos.world.combat.unit : UnitRef;
 import dmangos.world.core.worldenvironment : WorldEnvironment;
 

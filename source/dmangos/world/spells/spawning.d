@@ -3,11 +3,11 @@
  * A player's pets, guardians, companions and totems keep their owner's bookkeeping in `pethandlers.d` and
  * `guardians.d`; what needs no more than a caster is here.
  */
-module dmangos.world.spells.spellsummons;
+module dmangos.world.spells.spawning;
 
 import dmangos.world.spells.caster : Caster;
 import dmangos.world.objects.movement : Position;
-import dmangos.world.spells.spellcast : SpellTargets;
+import dmangos.world.spells.casting : SpellTargets;
 import dmangos.world.spells : SpellInfo;
 
 /**
@@ -50,7 +50,7 @@ package(dmangos.world) OutdoorObjectCast commitWildObjectCast(ref Caster caster,
 private Position wildObjectDestination(ref Caster caster, const ref SpellTargets targets)
 {
     import std.math : cos, sin;
-    import dmangos.world.spells.spellcast : TargetFlags;
+    import dmangos.world.spells.casting : TargetFlags;
 
     const me = caster.position;
     auto at = Position(me.x + cos(me.orientation), me.y + sin(me.orientation), me.z, me.orientation);
@@ -67,7 +67,7 @@ private Position wildObjectDestination(ref Caster caster, const ref SpellTargets
 
 private uint wildObjectDuration(ref Caster caster, const(SpellInfo)* spell)
 {
-    import dmangos.world.spells.spellcast : duration;
+    import dmangos.world.spells.casting : duration;
 
     const ms = caster.modDuration(spell, duration(*spell, caster.lore.clientData, caster.level));
     return ms > 0 ? cast(uint)(ms / 1000) : 0;
@@ -87,11 +87,11 @@ imported!"dmangos.world.creatures.creature".Creature summonTotem(ref Caster cast
     import std.math : cos, PI, sin;
     import dmangos.world.spells.auras : makeAura;
     import dmangos.world.creatures.creature : TempSpawnType;
-    import dmangos.world.creatures.creatureai : ReactState;
+    import dmangos.world.creatures.ai : ReactState;
     import dmangos.world.core.defines : UnitFlags;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.spells.spellcast : castTime, duration, effectValue;
-    import dmangos.world.spells.spellmods : SpellModOp;
+    import dmangos.world.spells.casting : castTime, duration, effectValue;
+    import dmangos.world.spells.modifiers : SpellModOp;
     import dmangos.world.objects.updatefields;
 
     auto context = caster.lore;
@@ -165,7 +165,7 @@ imported!"dmangos.world.creatures.creature".Creature summonTotem(ref Caster cast
 void totemsAct(ref Caster owner, imported!"dmangos.world.creatures.creature".Creature[] totems)
 {
     import std.algorithm.searching : any;
-    import dmangos.world.spells.spellcast : range;
+    import dmangos.world.spells.casting : range;
     import dmangos.world.combat.unit : UnitKind, UnitRef;
 
     auto map = owner.map;

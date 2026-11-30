@@ -102,7 +102,7 @@ final class Guardians
         resummonsGuardians;
     import dmangos.world.creatures.motion : FollowMovement;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.spells.spellcast : duration, radius, SpellTargets, TargetFlags;
+    import dmangos.world.spells.casting : duration, radius, SpellTargets, TargetFlags;
     import dmangos.world.spells : SpellInfo;
     import dmangos.world.objects.updatefields;
 
@@ -275,11 +275,11 @@ final class Guardians
         }
     }
 
-    /// `SPELL_EFFECT_SUMMON_OBJECT_WILD` by this player (`dmangos.world.spells.spellsummons.summonWildObject`).
+    /// `SPELL_EFFECT_SUMMON_OBJECT_WILD` by this player (`dmangos.world.spells.spawning.summonWildObject`).
     package(dmangos.world) void summonWildObjectEffect(const(SpellInfo)* spell, size_t i, const ref SpellTargets targets)
     {
         import dmangos.world.spells.caster : Caster;
-        import dmangos.world.spells.spellsummons : summonWildObject;
+        import dmangos.world.spells.spawning : summonWildObject;
 
         auto caster = Caster.of(me);
         summonWildObject(caster, spell, i, targets);
@@ -297,9 +297,9 @@ unittest
     import dmangos.world.core.defines : UnitFlags;
     import dmangos.world.creatures.motion : FollowMovement;
     import dmangos.world.objects : HighGuid, makeGuid;
-    import dmangos.world.spells.spellcast : SpellTargets, TargetFlags;
+    import dmangos.world.spells.casting : SpellTargets, TargetFlags;
     import dmangos.world.spells.spellhandlers : testSpell;
-    import dmangos.world.spells.spellids : SpellEffect;
+    import dmangos.world.spells.ids : SpellEffect;
     import dmangos.world.tests.testclient;
     import dmangos.world.objects.updatefields;
 

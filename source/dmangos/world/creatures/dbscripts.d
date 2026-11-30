@@ -23,7 +23,7 @@
  */
 module dmangos.world.creatures.dbscripts;
 
-import dmangos.world.spells.spellids;
+import dmangos.world.spells.ids;
 
 import dmangos.mysql : MySqlConnection;
 import dmangos.world.character : Character;
@@ -469,7 +469,7 @@ package(dmangos.world) struct OutdoorScriptStep
 mixin template DbScriptRunner()
 {
     import dmangos.cluster.protocol : ScriptCreatureStep, ScriptGameObject, ScriptQuestCredit;
-    import dmangos.world.spells.spellids;
+    import dmangos.world.spells.ids;
     import std.random : uniform;
     import dmangos.log : trace;
     import dmangos.world.creatures.dbscripts;
@@ -635,7 +635,7 @@ mixin template DbScriptRunner()
 
     private OutdoorScriptCheckpoint outdoorScriptState(ScriptRun run, Map map, bool localPlayers = true)
     {
-        import dmangos.world.instances.instancescripting : toHex;
+        import dmangos.world.instances.scripthost : toHex;
 
         ByteWriter state;
         state.put(cast(ubyte) run.type);
@@ -784,7 +784,7 @@ mixin template DbScriptRunner()
         import dmangos.log : warning;
         import dmangos.mysql : DatabaseException;
         import dmangos.world.data.database : OutdoorScriptCheckpoint;
-        import dmangos.world.instances.instancescripting : fromHex;
+        import dmangos.world.instances.scripthost : fromHex;
         import std.algorithm.comparison : clamp;
         import std.algorithm.searching : any;
 
@@ -1098,7 +1098,7 @@ mixin template DbScriptRunner()
     {
         import dmangos.log : warning;
         import dmangos.world.core.grid : cellKeyAt;
-        import dmangos.world.instances.instancescripting : fromHex;
+        import dmangos.world.instances.scripthost : fromHex;
         import dmangos.serialization : deserialize;
 
         if (request.kind == OutdoorSummonKind.relay)
@@ -1201,7 +1201,7 @@ mixin template DbScriptRunner()
         import dmangos.scripting.api : Location;
         import dmangos.serialization : deserialize;
         import dmangos.world.core.grid : cellKeyAt;
-        import dmangos.world.instances.instancescripting : fromHex;
+        import dmangos.world.instances.scripthost : fromHex;
 
         OutdoorObjectPayload payload;
         try
@@ -1233,7 +1233,7 @@ mixin template DbScriptRunner()
         import dmangos.serialization : deserialize;
         import dmangos.world.objects.gameobject : GameObjectType;
         import dmangos.world.core.grid : cellKeyAt;
-        import dmangos.world.instances.instancescripting : fromHex;
+        import dmangos.world.instances.scripthost : fromHex;
         import dmangos.world.objects : counterOf;
 
         OutdoorScriptedObject action;
@@ -1331,7 +1331,7 @@ mixin template DbScriptRunner()
         import dmangos.log : warning;
         import dmangos.serialization : deserialize, serialize;
         import dmangos.world.objects.gameobject : goStateReady;
-        import dmangos.world.instances.instancescripting : fromHex, toHex;
+        import dmangos.world.instances.scripthost : fromHex, toHex;
 
         OutdoorOpenableAction action;
         try
@@ -1379,7 +1379,7 @@ mixin template DbScriptRunner()
         import dmangos.log : warning;
         import dmangos.world.objects.gameobject : GameObjectType;
         import dmangos.world.core.grid : cellKeyAt;
-        import dmangos.world.instances.instancescripting : fromHex;
+        import dmangos.world.instances.scripthost : fromHex;
         import dmangos.world.objects : counterOf;
         import std.algorithm.comparison : clamp;
 
@@ -1990,7 +1990,7 @@ mixin template DbScriptRunner()
         import dmangos.serialization : serialize;
         import dmangos.world.objects.gameobject : GameObjectType;
         import dmangos.world.core.grid : cellKeyAt;
-        import dmangos.world.instances.instancescripting : toHex;
+        import dmangos.world.instances.scripthost : toHex;
         import dmangos.world.objects : counterOf;
         import std.algorithm.comparison : among, max;
 
@@ -2025,7 +2025,7 @@ mixin template DbScriptRunner()
     {
         import dmangos.serialization : serialize;
         import dmangos.world.core.grid : cellKeyAt;
-        import dmangos.world.instances.instancescripting : toHex;
+        import dmangos.world.instances.scripthost : toHex;
         import dmangos.world.objects : counterOf;
 
         const counter = counterOf(guid);
@@ -2159,7 +2159,7 @@ mixin template DbScriptRunner()
     {
         import dmangos.serialization : serialize;
         import dmangos.world.core.grid : cellKeyAt;
-        import dmangos.world.instances.instancescripting : toHex;
+        import dmangos.world.instances.scripthost : toHex;
 
         if (!canWrite() || !client.isValidMapCoord(map.id, at.x, at.y, at.z, at.orientation))
             return false;
@@ -2194,7 +2194,7 @@ mixin template DbScriptRunner()
     {
         import dmangos.serialization : serialize;
         import dmangos.world.core.grid : cellKeyAt;
-        import dmangos.world.instances.instancescripting : toHex;
+        import dmangos.world.instances.scripthost : toHex;
 
         if (!canWrite() || step.datalong !in data.creatureTemplates
             || !client.isValidMapCoord(map.id, at.x, at.y, at.z, at.orientation))

@@ -5,7 +5,7 @@
  */
 module dmangos.world.tests.scripttests;
 
-import dmangos.world.spells.spellids;
+import dmangos.world.spells.ids;
 
 version (unittest):
 
@@ -115,7 +115,7 @@ unittest
 {
     import dmangos.content.deadmines : factoryDoor, rhahkZor;
     import dmangos.world.core.context : WorldContext;
-    import dmangos.world.instances.instancescripting : instanceDataPrefix;
+    import dmangos.world.instances.scripthost : instanceDataPrefix;
     import dmangos.world.session.packets : ClientGuid;
 
     auto db = newDatabase();
@@ -431,7 +431,7 @@ unittest
 /// Life Tap (`spell_life_tap`): the warlock's health becomes as much mana; a tap that would kill does nothing.
 unittest
 {
-    import dmangos.world.spells.spellcast : SpellTargets, TargetFlags;
+    import dmangos.world.spells.casting : SpellTargets, TargetFlags;
     import dmangos.world.spells : SpellInfo;
 
     auto db = newDatabase();
@@ -642,7 +642,7 @@ unittest
     import dmangos.world.session.inworld : ArrivalAction;
     import dmangos.world.character.quests : Quest, QuestState, QuestStatus;
     import dmangos.world.cluster.replication : encodeState;
-    import dmangos.world.spells.spellauras : applyAura;
+    import dmangos.world.spells.auraapplication : applyAura;
     import dmangos.world.spells : SpellInfo;
 
     auto db = newDatabase();
@@ -813,8 +813,8 @@ unittest
     import dmangos.cluster.protocol : AreaDamage;
     import dmangos.world.data.clientdata : factionTemplateFormat, spellRangeFormat;
     import dmangos.world.cluster.replication : encodePlayerState;
-    import dmangos.world.spells.spellcast : spellAttrEx3AlwaysHit, SpellCastResult, SpellTargets, TargetFlags;
-    import dmangos.world.spells.spellids : ImplicitTarget;
+    import dmangos.world.spells.casting : spellAttrEx3AlwaysHit, SpellCastResult, SpellTargets, TargetFlags;
+    import dmangos.world.spells.ids : ImplicitTarget;
 
     enum uint channelled = 91_076;
     enum uint hostile = 14;
@@ -1663,7 +1663,7 @@ unittest
     import dmangos.world.spells.auras : makeAura;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.spells.spellhandlers : testSpell;
-    import dmangos.world.spells.spellids : AuraType, SpellEffect;
+    import dmangos.world.spells.ids : AuraType, SpellEffect;
     import dmangos.world.tests.testclient;
 
     auto db = newDatabase();
@@ -1713,7 +1713,7 @@ unittest
     import dmangos.world.spells.auras : makeAura;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.spells.spellhandlers : testSpell;
-    import dmangos.world.spells.spellids : AuraType, SpellEffect;
+    import dmangos.world.spells.ids : AuraType, SpellEffect;
     import dmangos.world.tests.testclient;
 
     auto db = newDatabase();
@@ -1760,7 +1760,7 @@ unittest
     import dmangos.world.spells.auras : makeAura;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.spells.spellhandlers : testSpell;
-    import dmangos.world.spells.spellids : AuraType, SpellEffect;
+    import dmangos.world.spells.ids : AuraType, SpellEffect;
     import dmangos.world.tests.testclient;
 
     auto db = newDatabase();
@@ -1797,7 +1797,7 @@ unittest
     import dmangos.scripting.api : CreatureDied, EntityRef;
     import dmangos.scripting.registry : ScriptRuntime;
     import dmangos.content.deadmines : rhahkZor;
-    import dmangos.world.instances.instancescripting : InstanceScript;
+    import dmangos.world.instances.scripthost : InstanceScript;
     import dmangos.world.objects : HighGuid, makeGuid;
 
     bool[] checkpoints;

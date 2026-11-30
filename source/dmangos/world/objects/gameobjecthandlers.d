@@ -14,7 +14,7 @@
  */
 module dmangos.world.objects.gameobjecthandlers;
 
-import dmangos.world.spells.spellids;
+import dmangos.world.spells.ids;
 import dmangos.world.core.context : WorldContext;
 import dmangos.world.objects.gameobject : GameObject;
 import dmangos.world.character.loot : Loot, Looter;
@@ -88,7 +88,7 @@ private bool refillVein(imported!"dmangos.world.core.worldenvironment".WorldEnvi
 /// See the module documentation.
 mixin template GameObjectHandlers()
 {
-    import dmangos.world.spells.spellids;
+    import dmangos.world.spells.ids;
     import std.random : uniform;
     import dmangos.log : info;
     import dmangos.world.data.clientdata : LockEntry;
@@ -98,7 +98,7 @@ mixin template GameObjectHandlers()
     import dmangos.world.session.packets : ClientGuid;
     import dmangos.world.character.player : DeathState;
     import dmangos.world.character.quests : QuestState;
-    import dmangos.world.spells.spellcast : SpellCastResult, SpellTargets, TargetFlags;
+    import dmangos.world.spells.casting : SpellCastResult, SpellTargets, TargetFlags;
     import dmangos.world.spells : SpellInfo;
     import dmangos.world.objects.updatefields;
 
@@ -369,7 +369,7 @@ mixin template GameObjectHandlers()
     package(dmangos.world) SpellCastResult canOpenLock(const(SpellInfo)* spell, size_t i, uint lockId, uint castItem, out uint skillId,
         out int required, out int skillValue)
     {
-        import dmangos.world.spells.spellcast : effectValue;
+        import dmangos.world.spells.casting : effectValue;
 
         if (!lockId)
             return SpellCastResult.ok;
@@ -751,7 +751,7 @@ unittest
     import dmangos.world.session.packets : ClientGuid;
     import dmangos.world.character.player : Player;
     import dmangos.world.character.quests : Quest, QuestState, QuestStatus, specialKillOrCast;
-    import dmangos.world.spells.spellcast : SpellCastResult, SpellTargets, TargetFlags;
+    import dmangos.world.spells.casting : SpellCastResult, SpellTargets, TargetFlags;
     import dmangos.protocol.spell : castResultPacket;
     import dmangos.world.spells.spellhandlers : testSpell;
     import dmangos.world.tests.testclient;

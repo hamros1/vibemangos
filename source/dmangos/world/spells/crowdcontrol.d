@@ -52,7 +52,7 @@ final class CrowdControl
     package(dmangos.world) void npcCharmChanged(Aura aura, bool apply)
     {
         import dmangos.world.objects.updatefields : UNIT_FIELD_CHARMEDBY, UNIT_FIELD_FACTIONTEMPLATE;
-        import dmangos.world.spells.spellcast : SpellCastResult;
+        import dmangos.world.spells.casting : SpellCastResult;
         if (apply)
         {
             auto caster = me.map is null ? null : me.map.creatureAt(aura.caster);
@@ -96,7 +96,7 @@ final class CrowdControl
         import std.math : atan2, sqrt;
         import dmangos.world.combat : canReachWithMelee;
         import dmangos.world.combat.relations : canAttack;
-        import dmangos.world.spells.spellcast : SpellTargets, TargetFlags, SpellCastResult;
+        import dmangos.world.spells.casting : SpellTargets, TargetFlags, SpellCastResult;
         import dmangos.world.spells : ImplicitTarget, SpellEffect, SpellInfo;
         import dmangos.world.combat.unit : UnitRef;
         auto master = me.map.creatureAt(npcCharmer);
@@ -317,8 +317,8 @@ unittest
     import dmangos.world.objects.movement : Position;
     import dmangos.world.session.opcodes : Opcode;
     import dmangos.world.character.player : Player;
-    import dmangos.world.spells.spellcast : SpellCastResult, SpellTargets, TargetFlags;
-    import dmangos.world.spells.spellids : SpellEffect, ImplicitTarget;
+    import dmangos.world.spells.casting : SpellCastResult, SpellTargets, TargetFlags;
+    import dmangos.world.spells.ids : SpellEffect, ImplicitTarget;
     import dmangos.world.spells : SpellInfo;
     import dmangos.world.tests.testclient;
     import dmangos.world.tests.testdata;

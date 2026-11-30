@@ -7,7 +7,7 @@
  * a value no member names (an id this list lacks, or a broken row): a `final switch` over one must be
  * preceded by a check that the value is a member.
  */
-module dmangos.world.spells.spellids;
+module dmangos.world.spells.ids;
 
 /// No effect of a spell: what a function looking for one of a spell's three effects returns when none is it.
 enum size_t noEffect = size_t.max;

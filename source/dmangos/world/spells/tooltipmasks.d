@@ -1,6 +1,6 @@
 /**
  * Talent masks the tooltips contradict. A modifier's spells are its effect's family mask (`spell_affect`, else
- * `EffectItemType`: `dmangos.world.spells.spellmods.affects`); where the world database's mask leaves out spells the 1.12.1
+ * `EffectItemType`: `dmangos.world.spells.modifiers.affects`); where the world database's mask leaves out spells the 1.12.1
  * tooltip names, the tooltip wins and the missing family flags are added here, for every rank of the talent (the
  * rows name its first). Each row says which spells and why; none of them comes from an emulator.
  */

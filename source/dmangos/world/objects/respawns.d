@@ -3,11 +3,11 @@
  * chest checkpointed as opened or still unopened and restored so after a crash or handoff; a used-up object's
  * respawn time (`gameobject_respawn`); the objects and pool rolls that come due each update.
  */
-module dmangos.world.objects.objectrespawns;
+module dmangos.world.objects.respawns;
 
 import dmangos.bytes : ByteReader, ByteWriter;
 import dmangos.world.objects.gameobject : GameObject, GameObjectSpawn, GameObjectTemplate, GameObjectType, GoLootState;
-import dmangos.world.objects.gameobjectpools : GameObjectPools;
+import dmangos.world.objects.pools : GameObjectPools;
 import dmangos.world.core.grid : cellKeyAt;
 import dmangos.world.objects : HighGuid, highGuidOf, makeGuid, temporaryCounterStart, UpdateValues;
 import dmangos.world.core.map : Map;
@@ -78,7 +78,7 @@ final class ObjectRespawns
         const imported!"dmangos.world.character.loot".LootItem claimed = null, ulong looter = 0)
     {
         import dmangos.bytes : ByteWriter;
-        import dmangos.world.instances.instancescripting : toHex;
+        import dmangos.world.instances.scripthost : toHex;
 
         if (!go.instanceId)
         {
@@ -125,7 +125,7 @@ final class ObjectRespawns
         import dmangos.bytes : ByteReader, PacketException;
         import dmangos.log : warning;
         import dmangos.world.objects.gameobject : GoLootState;
-        import dmangos.world.instances.instancescripting : fromHex;
+        import dmangos.world.instances.scripthost : fromHex;
         import dmangos.world.character.loot : Loot;
         import std.algorithm.searching : all;
 
@@ -161,7 +161,7 @@ final class ObjectRespawns
     package(dmangos.world) void restoreOutdoorChest(GameObject go, const ref InstanceChestRecord chest)
     {
         import dmangos.log : warning;
-        import dmangos.world.instances.instancescripting : fromHex;
+        import dmangos.world.instances.scripthost : fromHex;
 
         if (!canCheckpointChest(go))
             return;

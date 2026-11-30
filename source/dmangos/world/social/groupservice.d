@@ -82,7 +82,7 @@ struct LootTurnHost
 
 unittest
 {
-    import dmangos.world.character.characterdb : GroupMemberRecord, GroupRecord;
+    import dmangos.world.character.store : GroupMemberRecord, GroupRecord;
     import dmangos.world.core.config : WorldConfig;
     import dmangos.world.tests.testclient : newCreationContext, newDatabase;
 

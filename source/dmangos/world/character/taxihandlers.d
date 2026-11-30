@@ -27,7 +27,7 @@ final class Taxi
 {
     import dmangos.world.character : Character;
     import dmangos.world.session : Handles, WorldState;
-    import dmangos.world.spells.spellcast : SpellCastResult;
+    import dmangos.world.spells.casting : SpellCastResult;
 
     import dmangos.world.core.worldenvironment : WorldEnvironment;
 

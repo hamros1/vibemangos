@@ -242,7 +242,7 @@ private struct TriageTreatment
 
     void bandageNext(Scene scene, Creature doctor)
     {
-        import dmangos.world.spells.spellcast : SpellTargets, TargetFlags;
+        import dmangos.world.spells.casting : SpellTargets, TargetFlags;
 
         const now = scene.elapsedMs;
         Creature next;
@@ -280,7 +280,7 @@ string runEscort(const EscortCase c, bool leave, out long ms, bool only = false)
     import dmangos.content.npcs : questTriageAlliance, questTriageHorde;
     import dmangos.content.stormwind : ReginaldWindsor, SquireRowe, questGreatMasquerade, questStormwindRendezvous;
     import dmangos.world.character.quests : QuestStatus;
-    import dmangos.world.spells.spellcast : SpellTargets, TargetFlags;
+    import dmangos.world.spells.casting : SpellTargets, TargetFlags;
     import dmangos.world.objects.updatefields : UNIT_NPC_FLAGS;
     import dmangos.world.data.worlddata : PoolMember;
 
@@ -734,7 +734,7 @@ unittest
 {
     import dmangos.bytes : ByteWriter;
     import dmangos.world.session.opcodes : Opcode;
-    import dmangos.world.spells.spellcast : SpellTargets, TargetFlags;
+    import dmangos.world.spells.casting : SpellTargets, TargetFlags;
 
     if (!haveRealData() || realData.gameObjectScriptNames.get(177526, "") != "go_darrowshire_relic_bundle")
         return;

@@ -15,7 +15,7 @@ import dmangos.world.core.grid : cellKeyAt;
 import dmangos.world.objects : HighGuid, makeGuid, temporaryCounterStart;
 import dmangos.world.instances.bgqueue : battlegroundOfMap;
 import dmangos.scripting.api : EntityRef;
-import dmangos.world.instances.instancescripting : InstanceScript;
+import dmangos.world.instances.scripthost : InstanceScript;
 import dmangos.world.data.database : DungeonFightCheckpoint, InstanceChestRecord, InstanceCorpseRecord, PickpocketRecord,
     QuestActorCheckpoint, WorldDatabase;
 import dmangos.world.core.map : Map, MapObject;

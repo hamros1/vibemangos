@@ -478,7 +478,7 @@ final class Surroundings
     import dmangos.world.objects.movement : MovementFlags, MovementInfo;
     import dmangos.world.session.opcodes : Opcode;
     import dmangos.world.character.player : DeathState, PlayerFlags;
-    import dmangos.world.spells.spellids : AuraType;
+    import dmangos.world.spells.ids : AuraType;
     import dmangos.world.core.terrain : LiquidData, LiquidStatus;
     import dmangos.world.objects.updatefields;
 
@@ -988,7 +988,7 @@ unittest
     import dmangos.world.character.player : DeathState;
     import dmangos.world.cluster.replication : encodeState;
     import dmangos.world.spells.spellhandlers : testSpell;
-    import dmangos.world.spells.spellids : AuraType;
+    import dmangos.world.spells.ids : AuraType;
     import dmangos.world.core.terrain : pointAt;
     import dmangos.world.tests.testclient;
     import dmangos.world.tests.testdata;

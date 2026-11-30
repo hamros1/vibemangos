@@ -15,9 +15,9 @@ Before this work a spell had a pipeline per kind of caster:
   targets, hit rolls, `SMSG_SPELL_GO`, the effect switch `doEffect`), `effecthandlers.d` (threat, charges,
   drains, extra attacks, ...), `aurahandlers.d` (auras on players and on the creatures players cast at,
   their ticks), `classspells.d` and `physicalclasses.d` (the class rules), `procs.d` (the proc engine).
-* **A creature's**: `creaturecasting.d` (mixed into `CreatureAI`) with a `go` and an effect switch of its
+* **A creature's**: `creatures/casting.d` (mixed into `CreatureAI`) with a `go` and an effect switch of its
   own, two dozen effects done and the rest in an explicit list of effects "not done by a creature's cast
-  yet"; `creatureprocs.d` (a pet's procs only).
+  yet"; `creatures/procs.d` (a pet's procs only).
 * **A pet's and a totem's**: the creature's, with their owner's talents patched in at each use.
 
 Every fix had to be made twice, and creatures lacked most of what players had. The NPC sweep
@@ -75,9 +75,9 @@ movement), the code branches on the target's `UnitRef`, not on the caster.
 | Module | What it is |
 |---|---|
 | `caster.d` | `Caster`: the caster abstraction and its hooks |
-| `spelleffects.d` | the effect stage: `applyEffect`, the one `final switch` over `SpellEffect` for every caster, and the effects that need no more than a caster and units (damage, heals, power, auras, threat, interrupts, dispels, summons, movement, teleports, ...) |
+| `spells/effects.d` | the effect stage: `applyEffect`, the one `final switch` over `SpellEffect` for every caster, and the effects that need no more than a caster and units (damage, heals, power, auras, threat, interrupts, dispels, summons, movement, teleports, ...) |
 | `spellhandlers.d` | the player's side of the stages that stay its own: the opcodes, `checkCast`, cooldowns, `go`'s costs and client packets; it calls the shared stages |
-| `creaturecasting.d` | the creature's side: its cast flags and checks, cast time, mana, its script's notifications; it calls the shared stages |
+| `creatures/casting.d` | the creature's side: its cast flags and checks, cast time, mana, its script's notifications; it calls the shared stages |
 | `effecthandlers.d`, `aurahandlers.d`, `classspells.d`, `physicalclasses.d`, `procs.d` | what is a player's own: its auras' effects on its stats, its class rules, its proc engine's class hooks |
 
 ## Steps
@@ -87,7 +87,7 @@ Each step passes the whole test suite: the unit tests, the real-data tests (`rea
 sweep with no new failure.
 
 1. **The caster and one effect switch.** `Caster`; the player's `doEffect` and the creature's switch
-   become one `applyEffect` in `spelleffects.d`. For the effects both had, both bodies first sit in the
+   become one `applyEffect` in `spells/effects.d`. For the effects both had, both bodies first sit in the
    one case behind the caster's kind, then are merged one by one into a body written once.
 2. **Damage, heals and power, once.** Spell damage to a unit (`spellDamage`: the caster's spell power,
    modifiers, the victim's, crit, armor or resistance, absorbs, the log, `dealDamage`, procs) replaces the
@@ -208,8 +208,8 @@ primary sources (docs/FORMULAS.md); CMaNGOS and vmangos are second opinions.
 | 3. auras and their ticks | done | 556 |
 | 4. what creatures lacked: wild objects, persistent areas, pets, items, spells taught, spawn, dispels, charges, extra attacks, totems, mana; the hit roll shared | done | 204 (101 with no creature to cast them) |
 | 4b. the rest of the sweep's: object open, disturb and despawn, resurrection, quest credit, sanctuary, traps, Infernals, flights, drunkenness, Thundercrash, the cone of 54; the sweep's own misreadings (its player dying, debuffs seen as friendly, stunned casters) | done | 107: 101 with no creature to cast them, and six rockets whose object (180856) is not in the world database |
-| 5. targets once | in part: one walk of an area's units (`unitsInArea`), one cone (`spellCone`, `inSpellCone`) and one target limit (`mostAffected`), one reach (`spellRangeResult`) and chains (`chainFrom`) for every caster, each saying only whom its spell is for; friends' areas for creatures; a creature still resolves its other implicit targets in `creaturecasting.d` (`targetsFor`), a player in `spellhandlers.d` (`go`, `areaTargets`) |  |
-| 6. procs once | in part: every creature's auras proc now (a mob's Thrash, not only a pet's), through `creatureprocs.d`; a player's are `procs.d`'s, with its class rules, cooldowns and weapon checks |  |
+| 5. targets once | in part: one walk of an area's units (`unitsInArea`), one cone (`spellCone`, `inSpellCone`) and one target limit (`mostAffected`), one reach (`spellRangeResult`) and chains (`chainFrom`) for every caster, each saying only whom its spell is for; friends' areas for creatures; a creature still resolves its other implicit targets in `creatures/casting.d` (`targetsFor`), a player in `spellhandlers.d` (`go`, `areaTargets`) |  |
+| 6. procs once | in part: every creature's auras proc now (a mob's Thrash, not only a pet's), through `creatures/procs.d`; a player's are `procs.d`'s, with its class rules, cooldowns and weapon checks |  |
 
 Performance: the 500-player crowd (`tools/harness/bench.sh LABEL crowd 500`, release builds, run in turn
 three times each on a machine with no compiler running) is the same before and after: loop busy 7.5, 7.5,

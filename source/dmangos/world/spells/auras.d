@@ -13,9 +13,9 @@ module dmangos.world.spells.auras;
 
 import dmangos.bytes : ByteReader, ByteWriter;
 import dmangos.world.spells.tooltipeffects : hiddenEffectsOf;
-import dmangos.world.spells.spellids;
+import dmangos.world.spells.ids;
 
-public import dmangos.world.spells.spellids : AuraType;
+public import dmangos.world.spells.ids : AuraType;
 
 import dmangos.world.objects : UpdateValues;
 import dmangos.world.spells : SpellInfo;

@@ -85,7 +85,7 @@ unittest
     import dmangos.content.blackwinglair : BlackwingLair, BwlEncounter, SuppressionDevice;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.session.opcodes : Opcode;
-    import dmangos.world.spells.spellcast : SpellCastResult, TargetFlags;
+    import dmangos.world.spells.casting : SpellCastResult, TargetFlags;
     import dmangos.world.tests.testclient : bodyOf;
 
     enum uint device = 179784, suppression = 22247, disarm = 1842, broodlord = 12017;
@@ -624,7 +624,7 @@ unittest
     const before = spawnedTubers();
     auto pet = d.summon(gopher, Position(row.x + 8, row.y, row.z));
     const info = d.w.context.data.spells.spell(command);
-    import dmangos.world.spells.spellcast : SpellTargets, TargetFlags;
+    import dmangos.world.spells.casting : SpellTargets, TargetFlags;
 
     d.party[0].session.inWorld.castSpell(info, SpellTargets(TargetFlags.unit, pet.guid), true, 0);
     d.run(10.seconds);
@@ -1379,7 +1379,7 @@ unittest
     state.pyramidKept = false;
     import dmangos.bytes : ByteWriter;
     import dmangos.scripting.state : saveScript;
-    import dmangos.world.instances.instancescripting : instanceDataPrefix, toHex;
+    import dmangos.world.instances.scripthost : instanceDataPrefix, toHex;
 
     ByteWriter w;
     saveScript(state, w);
@@ -2283,7 +2283,7 @@ unittest
     import dmangos.bytes : ByteWriter;
     import dmangos.world.character.loothandlers : ClientLootSlot;
     import dmangos.world.session.opcodes : Opcode;
-    import dmangos.world.spells.spellcast : TargetFlags;
+    import dmangos.world.spells.casting : TargetFlags;
 
     enum uint doomrel = 9039, tombEnter = 170576, tombExit = 170577, reward = 169243, opening = 3365;
     auto d = Dungeon.enter(230, 55);
@@ -2785,7 +2785,7 @@ unittest
         return;
     import std.algorithm.searching : findSplit;
     import dmangos.content.diremaul : DireMaul;
-    import dmangos.world.instances.instancescripting : fromHex, toHex;
+    import dmangos.world.instances.scripthost : fromHex, toHex;
     import dmangos.world.cluster.migration : Migrant, decodeBundle, encodeBundle;
 
     enum uint king = 11501, mizzle = 14353, keeper = 14501, jeevee = 14500, imp = 14482, guard = 14483, bell = 179674;
@@ -2931,7 +2931,7 @@ unittest
     import dmangos.world.creatures.motion : WaypointMovement;
     import dmangos.world.session.opcodes : Opcode;
     import dmangos.world.session.packets : ClientGuid;
-    import dmangos.world.spells.spellcast : SpellCastResult, TargetFlags;
+    import dmangos.world.spells.casting : SpellCastResult, TargetFlags;
     import dmangos.world.tests.testclient : bodyOf;
 
     enum uint king = 11501, mizzle = 14353, tribute = 179564, coronation = 22799, opening = 3365;

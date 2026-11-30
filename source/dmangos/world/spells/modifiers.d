@@ -4,9 +4,9 @@
  * spells of its own family whose family flags meet its mask (the effect's `EffectItemType`): flat
  * amounts are added first, then the percentages (`applySpellMod`).
  */
-module dmangos.world.spells.spellmods;
+module dmangos.world.spells.modifiers;
 
-import dmangos.world.spells.spellids;
+import dmangos.world.spells.ids;
 
 import dmangos.world.spells.auras : Aura, AuraType;
 import dmangos.world.spells : SpellInfo;

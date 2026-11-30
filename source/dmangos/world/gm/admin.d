@@ -1193,7 +1193,7 @@ bool handleNullFollowCommand(Character gm)
  */
 bool handleForceRenameCommand(Character gm, string name)
 {
-    import dmangos.world.character.characters : AtLoginFlags;
+    import dmangos.world.character.charenum : AtLoginFlags;
     import dmangos.world.data.worlddata : toLowerName;
 
     if (name.length > 100)

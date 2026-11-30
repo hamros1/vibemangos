@@ -10,7 +10,7 @@ import core.time : MonoTime;
 import dmangos.world.instances.battleground : Battlegrounds;
 import dmangos.world.instances.dungeons : Dungeons;
 import dmangos.world.events.gameevents : EventCalendar;
-import dmangos.world.instances.instancescripting : InstanceScript;
+import dmangos.world.instances.scripthost : InstanceScript;
 import dmangos.world.core.map : Map;
 import dmangos.world.events.scourge : InvasionFollower;
 import dmangos.world.events.wareffort : WarEffortFollower;

@@ -34,8 +34,8 @@ import dmangos.world.objects.movement : Position;
 import dmangos.world.session.opcodes : Opcode;
 import dmangos.world.character.player : Player;
 import dmangos.world.tests.realspelltests : haveRealData, RealWorld;
-import dmangos.world.spells.spellcast : isNextMeleeSwingSpell, SpellCastResult, SpellTargets, TargetFlags;
-import dmangos.world.spells.spellids : AuraType, ImplicitTarget, SpellEffect;
+import dmangos.world.spells.casting : isNextMeleeSwingSpell, SpellCastResult, SpellTargets, TargetFlags;
+import dmangos.world.spells.ids : AuraType, ImplicitTarget, SpellEffect;
 import dmangos.world.spells : SpellInfo;
 import dmangos.world.tests.testclient : TestClient;
 import dmangos.world.combat.unit : UnitRef;
@@ -495,7 +495,7 @@ private struct Sweeper
 
     private Outcome once(const Sweepable sw, ubyte race, ubyte classId, uint fishingBobber)
     {
-        import dmangos.world.spells.spellcast : castTime, duration, range;
+        import dmangos.world.spells.casting : castTime, duration, range;
 
         auto context = w.context;
         auto map = context.map(0);
@@ -1041,7 +1041,7 @@ private struct Sweeper
         import dmangos.bytes : ByteReader, ByteWriter;
         import dmangos.world.objects.gameobject : GameObject;
         import dmangos.world.session.packets : ClientGuid, ClientTeleportAck;
-        import dmangos.world.spells.spellcast : castTime, duration;
+        import dmangos.world.spells.casting : castTime, duration;
         import dmangos.world.core.terrain : invalidHeight;
 
         auto me = hero.session.inWorld;
@@ -1271,7 +1271,7 @@ package(dmangos.world) bool hasDispellable(UnitRef unit, int type)
 private void putAura(Character me, UnitRef unit, const(SpellInfo)* spell)
 {
     import dmangos.world.spells.auras : makeAura;
-    import dmangos.world.spells.spellcast : effectValue;
+    import dmangos.world.spells.casting : effectValue;
 
     const positive = !harms(*spell);
     auto aura = makeAura(spell, me.player.guid, 60, 60_000, positive,

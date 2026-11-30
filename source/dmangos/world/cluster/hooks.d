@@ -4,7 +4,7 @@
  * them (`WorldContext.cluster`); a part takes them with the rest of what it uses (docs/ARCHITECTURE.md,
  * "Dependencies").
  */
-module dmangos.world.cluster.clusterhooks;
+module dmangos.world.cluster.hooks;
 
 import dmangos.cluster.protocol;
 import dmangos.cluster.regions : Region;

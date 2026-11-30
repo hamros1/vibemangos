@@ -13,7 +13,7 @@ import dmangos.world.core.defines : nullBag, nullSlot, Power, inventorySlotBag0;
 import dmangos.world.character.inventory : InventoryResult, ItemPosCount;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.objects : makeGuid, HighGuid;
-import dmangos.world.spells.spellcast : SpellCastResult;
+import dmangos.world.spells.casting : SpellCastResult;
 import dmangos.world.session.opcodes : Opcode;
 import dmangos.world.session.packets : ClientStandStateChange, ClientSwapInvItem;
 import dmangos.world.character.player : Copper;
@@ -70,7 +70,7 @@ unittest
         auto fear = makeAura(w.context.data.spells.spell(5782), 61500, 60, 10_000, false, [0, 0, 0]);
         assert(mob.receiveAura(fear, w.context.map(0), added) is fear && added);
         assert(mob.auras.list.length == 16 && mob.auras.find(5782) is fear);
-        import dmangos.world.spells.spellareas : admitGroundDamage;
+        import dmangos.world.spells.persistentareas : admitGroundDamage;
         auto ground = w.context.data.spells.spell(10); // Blizzard rank 1
         auto unit = w.context.map(0).unit(target);
         // A peer DoT can be displaced, but the visible crowd control remains.
@@ -439,7 +439,7 @@ unittest
     import dmangos.world.combat : canReachWithMelee;
     import dmangos.world.tests.realscriptkit_raids : Scene, classWarrior;
     import dmangos.world.tests.realscripts_raids : Boss, setUp;
-    import dmangos.world.spells.spellcast : SpellTargets;
+    import dmangos.world.spells.casting : SpellTargets;
 
     enum uint patchwerk = 16028, hatefulStrike = 28308;
     enum size_t players = 6;
@@ -555,7 +555,7 @@ unittest
     import core.time : seconds;
     import dmangos.world.spells.auras : makeAura;
     import dmangos.world.core.defines : PlayerClass;
-    import dmangos.world.spells.spellcast : SpellTargets, TargetFlags;
+    import dmangos.world.spells.casting : SpellTargets, TargetFlags;
 
     enum uint flamestrike = 2120;
     auto world = RealWorld.make();

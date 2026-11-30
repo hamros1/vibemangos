@@ -145,7 +145,7 @@ mixin template PetHandlers()
     import dmangos.bytes : ByteReader, ByteWriter;
     import dmangos.cluster.ownership : IdKind;
     import dmangos.world.creatures.creature : classStatsKey, Creature;
-    import dmangos.world.creatures.creatureai : ReactState;
+    import dmangos.world.creatures.ai : ReactState;
     import dmangos.world.combat.unit : UnitRef;
     import dmangos.world.character.experience : KillValue;
     import dmangos.world.data.database : AuraRecord, PetRecord, PetSpellRecord;
@@ -157,7 +157,7 @@ mixin template PetHandlers()
     import dmangos.world.creatures.pet;
     import dmangos.world.creatures.petai : isAutocastable;
     import dmangos.world.creatures.pethandlers;
-    import dmangos.world.spells.spellcast : SpellCastResult, SpellTargets, TargetFlags;
+    import dmangos.world.spells.casting : SpellCastResult, SpellTargets, TargetFlags;
     import dmangos.protocol.spell : castResultPacket;
     import dmangos.world.spells : SpellEffect, SpellInfo;
     import dmangos.world.objects.updatefields;
@@ -1657,7 +1657,7 @@ mixin template PetHandlers()
     /// Save transient effects for this gateway login. A pending removal is still on the map during its callback.
     package(dmangos.world) bool checkpointSummons(bool immediate = false, ulong removed = 0, bool savePosition = false)
     {
-        import dmangos.world.instances.instancescripting : toHex;
+        import dmangos.world.instances.scripthost : toHex;
 
         const home = connection.gatewayHome;
         if (!home.node || detachingSummons)
@@ -1714,7 +1714,7 @@ mixin template PetHandlers()
     private void openSummonCheckpoint(scope const(imported!"dmangos.world.session".GatewayRecoveryCheckpoints)* checkpoints)
     {
         import dmangos.log : warning;
-        import dmangos.world.instances.instancescripting : fromHex;
+        import dmangos.world.instances.scripthost : fromHex;
 
         if (!env.settings.cluster.enabled)
             return;
@@ -1787,7 +1787,7 @@ mixin template PetHandlers()
     {
         import core.time : msecs;
         import dmangos.world.spells.auras : AuraType;
-        import dmangos.world.creatures.creatureai : ReactState;
+        import dmangos.world.creatures.ai : ReactState;
         import dmangos.world.cluster.migration : Migrant, MigrantKind;
 
         if (state.empty || state.read!uint != map.id || state.read!uint != map.instanceId)
@@ -2095,12 +2095,12 @@ mixin template PetHandlers()
         writePet(PetSlot.current);
     }
 
-    /// `SPELL_EFFECT_SUMMON_TOTEM` by this player (`dmangos.world.spells.spellsummons.summonTotem`): the one in its slot goes,
+    /// `SPELL_EFFECT_SUMMON_TOTEM` by this player (`dmangos.world.spells.spawning.summonTotem`): the one in its slot goes,
     /// the new one is kept in it.
     package(dmangos.world) void summonTotem(const(SpellInfo)* spell, size_t i, int value)
     {
         import dmangos.world.spells.caster : Caster;
-        static import dmangos.world.spells.spellsummons;
+        static import dmangos.world.spells.spawning;
 
         enum uint slotFirst = 87;
         const effect = spell.effect[i];
@@ -2108,7 +2108,7 @@ mixin template PetHandlers()
         if (slot != uint.max)
             unsummonTotem(slot);
         auto me = Caster.of(this);
-        auto totem = dmangos.world.spells.spellsummons.summonTotem(me, spell, i, value, slot);
+        auto totem = dmangos.world.spells.spawning.summonTotem(me, spell, i, value, slot);
         if (totem is null)
             return;
         if (slot != uint.max)
@@ -2147,11 +2147,11 @@ mixin template PetHandlers()
 
     private ulong loneTotem; /// a totem of no slot
 
-    /// Each tick: its active totems cast at its enemies (`dmangos.world.spells.spellsummons.totemsAct`).
+    /// Each tick: its active totems cast at its enemies (`dmangos.world.spells.spawning.totemsAct`).
     package(dmangos.world) void updateTotems()
     {
         import dmangos.world.spells.caster : Caster;
-        import dmangos.world.spells.spellsummons : totemsAct;
+        import dmangos.world.spells.spawning : totemsAct;
 
         auto mine = ownTotems();
         if (!mine.length)
@@ -2228,7 +2228,7 @@ mixin template PetHandlers()
         import dmangos.cluster.protocol : TotemWeaponEnchant;
         import dmangos.world.character.player : DeathState;
         import dmangos.world.cluster.replication : Replica;
-        import dmangos.world.spells.spellcast : radius;
+        import dmangos.world.spells.casting : radius;
 
         const reach = radius(*spell, effect, env.clientData);
         const at = totem.position;

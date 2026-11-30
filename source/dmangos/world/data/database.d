@@ -16,8 +16,8 @@ import dmangos.crypto.srp6 : sessionKeyLength;
 import dmangos.mysql : DatabaseException, MySqlConnection;
 import dmangos.world.gm.access : GmAccess;
 import dmangos.auth.accounts : canonicalAccountName, decodeBigNumberHex;
-import dmangos.world.character.characterdb : CharacterOwner, CharacterStatements, DeleteOptions, GuidCounters, NameInfo;
-public import dmangos.world.character.characterdb : GroupMemberRecord, GroupRecord;
+import dmangos.world.character.store : CharacterOwner, CharacterStatements, DeleteOptions, GuidCounters, NameInfo;
+public import dmangos.world.character.store : GroupMemberRecord, GroupRecord;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.creatures.motion : MotionType, WaypointNode;
 import dmangos.world.creatures.creature : CreatureSpawn;
@@ -1018,7 +1018,7 @@ interface WorldDatabase
 
     @DatabaseWrite bool saveSpawnWaypoints(uint spawn, MotionType mode, const(WaypointNode)[] nodes);
 
-    @DatabaseWrite bool saveGmSpawnLink(uint follower, const ref imported!"dmangos.world.creatures.creaturelinking".CreatureLink link);
+    @DatabaseWrite bool saveGmSpawnLink(uint follower, const ref imported!"dmangos.world.creatures.linking".CreatureLink link);
     @DatabaseWrite bool addGmNpcSpell(uint list, uint spell, int target, uint repeatMs);
     @DatabaseWrite bool setGmTransportPeriod(uint entry, uint period);
 
@@ -1614,7 +1614,7 @@ abstract class MySqlWorldDatabaseBase : WorldDatabase, WriteLedger
         return saved;
     }
 
-    bool saveGmSpawnLink(uint follower, const ref imported!"dmangos.world.creatures.creaturelinking".CreatureLink link)
+    bool saveGmSpawnLink(uint follower, const ref imported!"dmangos.world.creatures.linking".CreatureLink link)
     {
         const leader = link.masterGuid;
         if (!follower || leader == follower)
@@ -3698,16 +3698,16 @@ final class MemoryWorldDatabase : WorldDatabase, WriteLedger
         return true;
     }
 
-    imported!"dmangos.world.creatures.creaturelinking".CreatureLink[uint] gmSpawnLinks;
+    imported!"dmangos.world.creatures.linking".CreatureLink[uint] gmSpawnLinks;
 
-    bool saveGmSpawnLink(uint follower, const ref imported!"dmangos.world.creatures.creaturelinking".CreatureLink link)
+    bool saveGmSpawnLink(uint follower, const ref imported!"dmangos.world.creatures.linking".CreatureLink link)
     {
         if (!follower || follower == link.masterGuid || follower !in creatureSpawnRows
             || (link.masterGuid && (link.masterGuid !in creatureSpawnRows
                 || creatureSpawnRows[link.masterGuid].map != creatureSpawnRows[follower].map)))
             return false;
         bool[uint] visited;
-        for (uint next = link.masterGuid; next; next = gmSpawnLinks.get(next, imported!"dmangos.world.creatures.creaturelinking".CreatureLink.init).masterGuid)
+        for (uint next = link.masterGuid; next; next = gmSpawnLinks.get(next, imported!"dmangos.world.creatures.linking".CreatureLink.init).masterGuid)
         {
             if (next == follower || next in visited)
                 return false;

@@ -59,7 +59,7 @@ Nullable!T`; a layout that depends on what came before has its own `read` (`read
 buttons). Enforced (2026-11-30): no game handler takes a `ByteReader` (`protocol-lint.py`); the login server's
 handlers read theirs, its protocol being `dmangos.protocol.grunt`'s alone. A request too short for its struct is
 malformed, and the session disconnects it, as before for any read past the end. Still in `dmangos.world`: the spell
-targets' layout (`SpellTargets.read`, world/spells/spellcast.d), the movement block's (world/objects/movement.d).
+targets' layout (`SpellTargets.read`, world/spells/casting.d), the movement block's (world/objects/movement.d).
 
 Done so far:
 

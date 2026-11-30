@@ -5,8 +5,8 @@
  * extra swings, removing a mechanic's auras, distracting, the hunters' traps, and getting unstuck.
  *
  * Each does what CMaNGOS's `Spell::Effect...` does, and tells the clients as it does: the combat log's
- * `SMSG_SPELLLOGEXECUTE` (`dmangos.world.spells.spellcast.executeLog`), the damage and heal logs, a charge's
- * `SMSG_MONSTER_MOVE`. A creature's half (its threat list, its taunts) is `dmangos.world.creatures.creatureai`'s.
+ * `SMSG_SPELLLOGEXECUTE` (`dmangos.world.spells.casting.executeLog`), the damage and heal logs, a charge's
+ * `SMSG_MONSTER_MOVE`. A creature's half (its threat list, its taunts) is `dmangos.world.creatures.ai`'s.
  */
 module dmangos.world.spells.effecthandlers;
 
@@ -85,25 +85,25 @@ mixin template EffectHandlers()
     import dmangos.world.creatures.creature : Creature;
     import dmangos.world.core.defines : Power, UnitFlags;
     import dmangos.world.combat.relations : canAttack;
-    import dmangos.world.spells.spellmods : SpellModOp;
+    import dmangos.world.spells.modifiers : SpellModOp;
     import dmangos.world.objects.gameobject : GameObject;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.session.opcodes : Opcode;
-    import dmangos.world.spells.spellcast : executeTarget, SpellCastResult, SpellTargets, TargetFlags;
+    import dmangos.world.spells.casting : executeTarget, SpellCastResult, SpellTargets, TargetFlags;
     import dmangos.protocol.spell : executeLog, healLog, energizeLog;
-    import dmangos.world.spells.spellids;
+    import dmangos.world.spells.ids;
     import dmangos.world.spells : SpellInfo;
     import dmangos.world.combat.unit : UnitKind, UnitRef;
     import dmangos.world.objects.updatefields;
 
-    /// The combat log's line of effect `i` of `spell` on its target (`dmangos.world.spells.spelldamage.logExecute`).
+    /// The combat log's line of effect `i` of `spell` on its target (`dmangos.world.spells.damage.logExecute`).
     private void logExecute(const(SpellInfo)* spell, size_t i, const(ubyte)[] targetData)
     {
         import dmangos.world.spells.caster : Caster;
-        static import dmangos.world.spells.spelldamage;
+        static import dmangos.world.spells.damage;
 
         auto me = Caster.of(this);
-        dmangos.world.spells.spelldamage.logExecute(me, spell, i, targetData);
+        dmangos.world.spells.damage.logExecute(me, spell, i, targetData);
     }
 
     /// The player `guid` on this map: this one, or another online here; null if neither.
@@ -181,7 +181,7 @@ mixin template EffectHandlers()
     package(dmangos.world) void interruptCastsAtMe(bool inFlight)
     {
         import dmangos.world.combat.relations : canAttack;
-        import dmangos.world.spells.spellcast : SpellCastResult;
+        import dmangos.world.spells.casting : SpellCastResult;
 
         enum float reach = 100;
         const me = relatingNow();
@@ -251,7 +251,7 @@ mixin template EffectHandlers()
     void feignDeathAura(const Aura aura, bool apply)
     {
         import std.random : uniform01;
-        import dmangos.world.spells.spellcast : spellMissChance;
+        import dmangos.world.spells.casting : spellMissChance;
 
         if (!apply)
         {
@@ -378,24 +378,24 @@ mixin template EffectHandlers()
     // Drains over time
     // -----------------------------------------------------------------------
 
-    /// A tick of this player's leech on `victim` (`dmangos.world.spells.spellauras.leechTick`).
+    /// A tick of this player's leech on `victim` (`dmangos.world.spells.auraapplication.leechTick`).
     package(dmangos.world) void leechTick(UnitRef victim, Aura aura, size_t i, uint damage)
     {
         import dmangos.world.spells.caster : Caster;
-        static import dmangos.world.spells.spellauras;
+        static import dmangos.world.spells.auraapplication;
 
         auto me = Caster.of(this);
-        dmangos.world.spells.spellauras.leechTick(me, victim, aura, i, damage);
+        dmangos.world.spells.auraapplication.leechTick(me, victim, aura, i, damage);
     }
 
-    /// A tick of this player's mana leech on `victim` (`dmangos.world.spells.spellauras.manaLeechTick`).
+    /// A tick of this player's mana leech on `victim` (`dmangos.world.spells.auraapplication.manaLeechTick`).
     package(dmangos.world) void manaLeechTick(UnitRef victim, Aura aura, size_t i, uint amount)
     {
         import dmangos.world.spells.caster : Caster;
-        static import dmangos.world.spells.spellauras;
+        static import dmangos.world.spells.auraapplication;
 
         auto me = Caster.of(this);
-        dmangos.world.spells.spellauras.manaLeechTick(me, victim, aura, i, amount);
+        dmangos.world.spells.auraapplication.manaLeechTick(me, victim, aura, i, amount);
     }
 
     // -----------------------------------------------------------------------
@@ -501,7 +501,7 @@ mixin template EffectHandlers()
     {
         import dmangos.vmap.math : Vector3;
         import dmangos.world.creatures.motion : nextSplineId;
-        import dmangos.world.spells.spellmoves : chargeEnd;
+        import dmangos.world.spells.landing : chargeEnd;
         import dmangos.protocol.movement : monsterMove;
         import dmangos.world.objects.spline : MoveSpline, SplineFlags;
 
@@ -545,8 +545,8 @@ mixin template EffectHandlers()
      */
     package(dmangos.world) void leapEffect(const(SpellInfo)* spell, size_t i)
     {
-        import dmangos.world.spells.spellcast : radius;
-        import dmangos.world.spells.spellmoves : blinkEnd;
+        import dmangos.world.spells.casting : radius;
+        import dmangos.world.spells.landing : blinkEnd;
 
         const distance = spellMod(SpellModOp.radius, spell, radius(*spell, i, env.clientData));
         commandTeleport(player.data.map, blinkEnd(map, player.position, distance));
@@ -586,10 +586,10 @@ mixin template EffectHandlers()
     // Power and health
     // -----------------------------------------------------------------------
 
-    /// A unit's power of `power` now, and whether that is its power at all (`dmangos.world.spells.spelldamage.unitPower`).
+    /// A unit's power of `power` now, and whether that is its power at all (`dmangos.world.spells.damage.unitPower`).
     private bool powerOf(UnitRef who, Power power, out uint now)
     {
-        import dmangos.world.spells.spelldamage : unitPower;
+        import dmangos.world.spells.damage : unitPower;
 
         return unitPower(who, power, now);
     }
@@ -598,7 +598,7 @@ mixin template EffectHandlers()
     private void takePower(UnitRef who, Power power, uint amount)
     {
         import dmangos.world.spells.caster : Caster;
-        import dmangos.world.spells.spelldamage : changeUnitPower;
+        import dmangos.world.spells.damage : changeUnitPower;
 
         auto me = Caster.of(this);
         changeUnitPower(me, who, power, -cast(int) amount);
@@ -619,7 +619,7 @@ mixin template EffectHandlers()
     package(dmangos.world) void healSelf(const(SpellInfo)* spell, uint amount)
     {
         import dmangos.world.spells.caster : Caster;
-        import dmangos.world.spells.spelldamage : SpellHeal, spellHeal;
+        import dmangos.world.spells.damage : SpellHeal, spellHeal;
 
         auto me = Caster.of(this);
         spellHeal(me, spell, unit, cast(int) amount, SpellHeal(true));
@@ -725,7 +725,7 @@ mixin template EffectHandlers()
     package(dmangos.world) void summonTrapEffect(const(SpellInfo)* spell, size_t i, const ref SpellTargets targets)
     {
         import dmangos.world.objects.gameobject : GameObjectSpawn;
-        import dmangos.world.spells.spellcast : duration, radius;
+        import dmangos.world.spells.casting : duration, radius;
 
         const slot = cast(size_t)(spell.effect[i] - SpellEffect.summonObjectSlot1);
         const entry = cast(uint) spell.miscValue[i];
@@ -853,8 +853,8 @@ version (unittest)
     import dmangos.world.core.map : Map;
     import dmangos.world.session.opcodes : Opcode;
     import dmangos.world.character.player : Player;
-    import dmangos.world.spells.spellcast : SpellTargets, TargetFlags;
-    import dmangos.world.spells.spellids;
+    import dmangos.world.spells.casting : SpellTargets, TargetFlags;
+    import dmangos.world.spells.ids;
     import dmangos.world.spells : SpellInfo;
     import dmangos.world.tests.testclient : ServerPacketRead, TestClient;
 

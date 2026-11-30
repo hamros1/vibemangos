@@ -15,7 +15,7 @@ module dmangos.world.session.inworld;
 
     import dmangos.world.objects.movement : baseMoveSpeed, MovementFlags, MovementInfo, MoveType, movingOrTurning, Position;
     import dmangos.world.creatures.creature : Creature;
-import dmangos.world.spells.spellcast : SpellTargets;
+import dmangos.world.spells.casting : SpellTargets;
 /// What a player moving to another node does on arrival (`performArrivalAction`).
 struct ArrivalAction
 {
@@ -250,7 +250,7 @@ private:
     {
         pendingArrival = ArrivalAction.init;
         import dmangos.world.session.packets : ClientGuid;
-        import dmangos.world.spells.spellcast : SpellTargets, TargetFlags;
+        import dmangos.world.spells.casting : SpellTargets, TargetFlags;
 
         if (action.teleportMap != uint.max)
         {
@@ -768,7 +768,7 @@ private:
      */
     package(dmangos.world) void checkpointGmSession(bool full)
     {
-        import dmangos.world.instances.instancescripting : toHex;
+        import dmangos.world.instances.scripthost : toHex;
 
         const home = connection.gatewayHome;
         if (!home.node || player is null)
@@ -806,7 +806,7 @@ private:
      */
     package(dmangos.world) void restoreGmSession(scope const(imported!"dmangos.world.session".GatewayRecoveryCheckpoints)* checkpoints)
     {
-        import dmangos.world.instances.instancescripting : fromHex;
+        import dmangos.world.instances.scripthost : fromHex;
 
         gmSessionKnown = false;
         if (checkpoints is null || !checkpoints.gmSession.length)
@@ -1741,7 +1741,7 @@ private:
         else
         {
             // Curse of Tongues: `SPELL_AURA_MOD_LANGUAGE` makes it speak the aura's tongue (CMaNGOS's `HandleMessagechatOpcode`).
-            import dmangos.world.spells.spellids : AuraType;
+            import dmangos.world.spells.ids : AuraType;
 
             foreach (aura; player.auras.list)
                 foreach (i; 0 .. 3)
@@ -2589,7 +2589,7 @@ unittest
     import dmangos.world.data.clientdata : skillLineAbilityFormat, skillLineFormat, skillRaceClassInfoFormat;
     import dmangos.world.spells : SpellChainNode;
     import dmangos.world.spells.spellhandlers : testSpell;
-    import dmangos.world.spells.spellids : SpellEffect;
+    import dmangos.world.spells.ids : SpellEffect;
     import dmangos.world.tests.testclient;
     import dmangos.world.objects.updatefields : PLAYER_CHARACTER_POINTS2;
 

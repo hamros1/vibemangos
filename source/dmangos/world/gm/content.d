@@ -12,7 +12,7 @@ import std.format : format;
 import std.math : isFinite, PI;
 import dmangos.mysql : DatabaseException;
 import dmangos.world.creatures.creature : Creature;
-import dmangos.world.creatures.creaturelinking : CreatureLink, LinkFlag;
+import dmangos.world.creatures.linking : CreatureLink, LinkFlag;
 import dmangos.world.objects : HighGuid, highGuidOf, counterOf, temporaryCounterStart;
 import dmangos.world.data.worlddata : SpellListEntry;
 

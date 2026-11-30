@@ -16,7 +16,7 @@ import dmangos.world.creatures.pet : PetState;
 import dmangos.world.combat : Fighter;
 import dmangos.world.spells.auras : AuraSet, AuraTick, Aura, AuraType;
 import dmangos.world.character.loot : Loot, LootItem;
-import dmangos.world.creatures.creatureai : CreatureAI;
+import dmangos.world.creatures.ai : CreatureAI;
 import dmangos.world.core.map : Map;
 import dmangos.world.data.clientdata : FactionTemplateEntry;
 import dmangos.world.core.defines : UnitFlags;
@@ -1032,7 +1032,7 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
     }
 
     /**
-     * `aura`, made by whoever cast it (`dmangos.world.spells.spellauras.applyAura`), on it: another's of the same spell that
+     * `aura`, made by whoever cast it (`dmangos.world.spells.auraapplication.applyAura`), on it: another's of the same spell that
      * may not stay beside it goes, and it shows what it does to its look. Returns the aura it has now (the one it had,
      * one stack more: `isNew` false).
      */
@@ -1061,7 +1061,7 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
 
     /**
      * The model it shows: its newest transform's (a harmful one first: Hex over a shape it took), else its own
-     * (CMaNGOS's `RestoreDisplayId`); a transform's model is in its amount (`spellauras.transformLook`).
+     * (CMaNGOS's `RestoreDisplayId`); a transform's model is in its amount (`auraapplication.transformLook`).
      */
     void refreshLook()
     {
@@ -1129,9 +1129,9 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
         import std.algorithm.mutation : remove;
         import std.algorithm.searching : canFind;
         import std.random : uniform01;
-        import dmangos.world.spells.spellauras : channelAuraActive;
-        import dmangos.world.spells.spelldamage : crystalPrison, namedChannelTriggerEffect, namedCreatureChannelEffect;
-        import dmangos.world.spells.spellids : noEffect;
+        import dmangos.world.spells.auraapplication : channelAuraActive;
+        import dmangos.world.spells.damage : crystalPrison, namedChannelTriggerEffect, namedCreatureChannelEffect;
+        import dmangos.world.spells.ids : noEffect;
 
         AuraTick[] ticks;
         Aura[] expired, heartbeats;
@@ -1154,7 +1154,7 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
             {
                 auto victim = world.unitOf(this);
                 if (victim.map.world !is null) // its caster left this map: the tick is resolved for it
-                    imported!"dmangos.world.spells.spellauras".remotePeriodicCreatureTick(victim.map.world, victim, tick.aura,
+                    imported!"dmangos.world.spells.auraapplication".remotePeriodicCreatureTick(victim.map.world, victim, tick.aura,
                         tick.effect);
             }
         }
@@ -1190,7 +1190,7 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
     {
         import dmangos.bytes : ByteWriter;
         import dmangos.world.session.opcodes : Opcode;
-        import dmangos.world.spells.spellids : AuraType;
+        import dmangos.world.spells.ids : AuraType;
 
         const amount = aura.amount[i] > 0 ? aura.amount[i] : 0;
         const type = aura.type(i);
@@ -1273,7 +1273,7 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
             : skinning;
     }
 
-    /// Its fighting mind (`dmangos.world.creatures.creatureai`).
+    /// Its fighting mind (`dmangos.world.creatures.ai`).
     CreatureAI ai;
 
     /// The client data (factions, for its relations), and its faction template (null if unknown).
@@ -1303,7 +1303,7 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
     void refreshAuraStats()
     {
         import std.algorithm.comparison : max;
-        import dmangos.world.spells.spellids : AuraType;
+        import dmangos.world.spells.ids : AuraType;
 
         if (petData !is null || statsAuraChanges == auras.changes)
             return;
@@ -1392,7 +1392,7 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
 
             if (auras.list.length) // its own auras: an enrage's damage, a curse's damage taken; stealth
             {
-                import dmangos.world.spells.spellids : AuraType;
+                import dmangos.world.spells.ids : AuraType;
 
                 DamageMods.of(auras, (ubyte) => -1, (AttackType) => uint(template_.damageSchool)).into(f);
                 f.stealthFrom(auras);
@@ -1412,7 +1412,7 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
         f.crit = f.dodge = f.parry = f.block = 5;
         if (auras.list.length)
         {
-            import dmangos.world.spells.spellids : AuraType;
+            import dmangos.world.spells.ids : AuraType;
 
             f.crit += auras.total(AuraType.modCritPercent);
             f.hitBonus += auras.total(AuraType.modHitChance); // Insect Swarm's less

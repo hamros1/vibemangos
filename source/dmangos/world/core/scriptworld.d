@@ -9,7 +9,7 @@ module dmangos.world.core.scriptworld;
 import dmangos.scripting.api : ActionResult, EntityRef;
 import dmangos.scripting.registry : ScriptHandle;
 import dmangos.world.creatures.dbscripts : DbScriptType, ScriptUnique;
-import dmangos.world.instances.instancescripting : InstanceScript;
+import dmangos.world.instances.scripthost : InstanceScript;
 import dmangos.world.core.map : Map;
 
 /// See the module documentation.

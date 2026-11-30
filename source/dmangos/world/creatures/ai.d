@@ -3,11 +3,11 @@
  * and leash, chasing its victim and going home, and a creature's half of melee.
  *
  * Every creature gets this AI; one with a script (`creature_ai_scripts`, `dmangos.world.creatures.eventai`)
- * runs it from here, and casts its spells with `dmangos.world.creatures.creaturecasting`. A creature with
+ * runs it from here, and casts its spells with `dmangos.world.creatures.casting`. A creature with
  * `CREATURE_EXTRA_FLAG_NO_AGGRO_ON_SIGHT` is defensive: it fights back but attacks nobody on sight.
  * Creatures call allies near them for help, and chase in straight lines (no movement maps).
  */
-module dmangos.world.creatures.creatureai;
+module dmangos.world.creatures.ai;
 
 import dmangos.protocol.combat : attackStartPacket, attackStopPacket, attackerStateUpdate;
 import dmangos.world.core.map : Map;
@@ -110,10 +110,10 @@ import dmangos.scripting.api : ScourgeCampHost;
 
 final class CreatureAI : Scripted, CreatureHost, ScourgeCampHost
 {
-    import dmangos.world.creatures.creaturecasting : CreatureCasting;
-    import dmangos.world.creatures.creaturescripting : CreatureScripting;
+    import dmangos.world.creatures.casting : CreatureCasting;
+    import dmangos.world.creatures.scripthost : CreatureScripting;
 
-    import dmangos.world.creatures.creatureevents : CreatureEvents;
+    import dmangos.world.creatures.senses : CreatureEvents;
 
     mixin CreatureCasting;
     mixin CreatureScripting;
@@ -121,7 +121,7 @@ final class CreatureAI : Scripted, CreatureHost, ScourgeCampHost
     import dmangos.world.creatures.petai : PetBehaviour;
 
     mixin PetBehaviour;
-    import dmangos.world.creatures.creatureprocs : CreatureProcs;
+    import dmangos.world.creatures.procs : CreatureProcs;
 
     mixin CreatureProcs;
 
@@ -776,7 +776,7 @@ private:
             if (script !is null)
                 script.combatStarted(this, guid);
             raiseScript(EnteredCombat(EntityRef(guid)));
-            critterFleeAtAggro(who); // after its aggro hooks, which may cast (`creaturecasting`)
+            critterFleeAtAggro(who); // after its aggro hooks, which may cast (`casting`)
             if (lore !is null && me.instanceId) // its dungeon's script: an encounter may begin
                 lore.dungeonFight(me.instanceId, EntityRef(me.guid), EntityRef(guid));
             // `CREATURE_EXTRA_FLAG_AGGRO_ZONE`: a boss pulled by a player in a dungeon fights everyone in it.
@@ -1306,7 +1306,7 @@ private:
                 if (e.flags & 2)
                     if (const info = lore.spellInfo(e.spell))
                     {
-                        import dmangos.world.spells.spellcast : range;
+                        import dmangos.world.spells.casting : range;
 
                         const r = range(*info, lore.clientData)[1];
                         if (r > 5)
@@ -1620,12 +1620,12 @@ private:
 
     /**
      * Evading, it loses its auras (CMaNGOS's `RemoveAllAurasOnEvade`): its enemies' debuffs and damage over time
-     * and its own buffs, but not its passives (`creatureevents.removedOnEvade`). Its health comes back as it does
+     * and its own buffs, but not its passives (`senses.removedOnEvade`). Its health comes back as it does
      * out of combat, a third every five seconds, from the moment it turns for home.
      */
     void removeAurasOnEvade(Map world)
     {
-        import dmangos.world.creatures.creatureevents : removedOnEvade;
+        import dmangos.world.creatures.senses : removedOnEvade;
 
         foreach (aura; me.auras.list.dup)
             if (aura.spell !is null && removedOnEvade(*aura.spell))

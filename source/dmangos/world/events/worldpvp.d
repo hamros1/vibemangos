@@ -1177,7 +1177,7 @@ mixin template WorldPvpHandlers()
     {
         import dmangos.world.core.defines : UnitFlags;
         import dmangos.world.character.player : DeathState;
-        import dmangos.world.spells.spellids : AuraType;
+        import dmangos.world.spells.ids : AuraType;
         import dmangos.world.objects.updatefields : UNIT_FIELD_FLAGS;
 
         if (player is null)

@@ -483,11 +483,11 @@ package(dmangos.world):
      * A spell cast at the trade window (`Spell::CheckCast`, last): only while trading, at the "will not be traded"
      * slot; remembered for when the trade goes through (`dontReport`: nothing cast now).
      */
-    package(dmangos.world) imported!"dmangos.world.spells.spellcast".SpellCastResult tradeSpellCheck(
-        const(imported!"dmangos.world.spells".SpellInfo)* spell, const ref imported!"dmangos.world.spells.spellcast".SpellTargets targets,
+    package(dmangos.world) imported!"dmangos.world.spells.casting".SpellCastResult tradeSpellCheck(
+        const(imported!"dmangos.world.spells".SpellInfo)* spell, const ref imported!"dmangos.world.spells.casting".SpellTargets targets,
         uint castItemEntry)
     {
-        import dmangos.world.spells.spellcast : SpellCastResult;
+        import dmangos.world.spells.casting : SpellCastResult;
 
         if (tradeSpellCompleting)
             return SpellCastResult.ok;
@@ -500,9 +500,9 @@ package(dmangos.world):
     }
 
     /// The trade's spell as the targets will have it: the other's "will not be traded" item, by its guid.
-    private imported!"dmangos.world.spells.spellcast".SpellTargets tradeSpellTargets(typeof(this) partner)
+    private imported!"dmangos.world.spells.casting".SpellTargets tradeSpellTargets(typeof(this) partner)
     {
-        import dmangos.world.spells.spellcast : SpellTargets, TargetFlags;
+        import dmangos.world.spells.casting : SpellTargets, TargetFlags;
 
         auto t = SpellTargets(TargetFlags.tradeItem);
         t.item = partner.tradeSide.items[tradeSlotTradedCount];
@@ -512,7 +512,7 @@ package(dmangos.world):
     /// Whether this side's spell (if any) may be cast as the trade goes through; if not it is forgotten.
     private bool tradeSpellReady(typeof(this) partner)
     {
-        import dmangos.world.spells.spellcast : SpellCastResult;
+        import dmangos.world.spells.casting : SpellCastResult;
         import dmangos.protocol.spell : castResultPacket;
 
         if (!tradeSide.spell)
@@ -555,10 +555,10 @@ package(dmangos.world):
     }
 
     /// An enchantment a spell puts on its item target: the caster's own, or (at the trade window) the other's.
-    package(dmangos.world) void enchantTarget(const ref imported!"dmangos.world.spells.spellcast".SpellTargets targets, uint enchantment,
+    package(dmangos.world) void enchantTarget(const ref imported!"dmangos.world.spells.casting".SpellTargets targets, uint enchantment,
         bool temporary, int durationSeconds)
     {
-        import dmangos.world.spells.spellcast : TargetFlags;
+        import dmangos.world.spells.casting : TargetFlags;
 
         if (!(targets.mask & TargetFlags.tradeItem))
             return me.enchanting.enchantItem(targets.item, enchantment, temporary, durationSeconds);
@@ -621,7 +621,7 @@ unittest
     assert(a.inventory.canStoreNew(nullBag, nullSlot, dest, itemJerky, 5) == InventoryResult.ok);
     auto jerky = a.inventory.storeNew(dest, itemJerky);
     import dmangos.world.spells.spellhandlers : testSpell;
-    import dmangos.world.spells.spellids : ImplicitTarget, SpellEffect;
+    import dmangos.world.spells.ids : ImplicitTarget, SpellEffect;
     import dmangos.world.character.inventory : Item;
     import dmangos.world.objects.updatefields : ITEM_FIELD_CREATOR;
     enum tailor = 96517;
@@ -787,10 +787,10 @@ unittest
     import dmangos.world.objects.movement : Position;
     import dmangos.world.session.opcodes;
     import dmangos.world.character.player : Player;
-    import dmangos.world.spells.spellcast : SpellCastResult, SpellTargets, TargetFlags;
+    import dmangos.world.spells.casting : SpellCastResult, SpellTargets, TargetFlags;
     import dmangos.protocol.spell : castResultPacket;
     import dmangos.world.spells.spellhandlers : testSpell;
-    import dmangos.world.spells.spellids : SpellEffect;
+    import dmangos.world.spells.ids : SpellEffect;
     import dmangos.world.tests.testclient;
     import dmangos.world.tests.testdata;
     import dmangos.world.objects.updatefields : ITEM_FIELD_ENCHANTMENT;

@@ -135,7 +135,7 @@ column → field pairs that the loader is generated from. Validate the rows as t
 ### Read or write the characters database
 
 1. Declare the method in the `WorldDatabase` interface (`world/data/database.d`).
-2. Write the SQL in `CharacterStatements` (`world/character/characterdb.d`), against the schema's columns
+2. Write the SQL in `CharacterStatements` (`world/character/store.d`), against the schema's columns
    exactly (the rows must stay readable by any server on the same schema), and forward to it from
    `MySqlWorldDatabase`.
 3. Implement it in `MemoryWorldDatabase`, so tests can see what was written.

@@ -3,7 +3,7 @@
  * objects go out through the cluster's links, replication messages from other nodes go to the map
  * they are about, and every tick each map's interest changes go to every linked node.
  */
-module dmangos.world.cluster.clusterbridge;
+module dmangos.world.cluster.bridge;
 
 import dmangos.cluster.protocol : AreaDamage, CreatureSwing, GameObjectSpell, GroupLootRoll, LootCoinShare, PartyHeal, PeriodicResult,
     GroupCatalog, PartyAreaAura, PartyQuest, PartySummon, QuestLootCheck, ScriptCreatureStep, ScriptGameObject, ScriptQuestCredit, TotemWeaponEnchant;

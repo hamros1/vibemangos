@@ -13,15 +13,15 @@ import dmangos.world.spells.auras : AuraSet;
 import dmangos.world.character : Character;
 import dmangos.world.combat : Fighter;
 import dmangos.world.core.context : WorldContext;
-import dmangos.world.creatures.creaturelore : CreatureLore;
+import dmangos.world.creatures.lore : CreatureLore;
 import dmangos.world.creatures.creature : Creature;
-import dmangos.world.creatures.creatureai : CreatureAI;
+import dmangos.world.creatures.ai : CreatureAI;
 import dmangos.world.core.map : Map;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.objects : UpdateValues;
 import dmangos.world.session.opcodes : Opcode;
 import dmangos.world.combat.relations : Relating;
-import dmangos.world.spells.spellids : DamageClass;
+import dmangos.world.spells.ids : DamageClass;
 import dmangos.world.spells : SpellInfo;
 import dmangos.world.combat.unit : UnitKind, UnitRef;
 
@@ -195,7 +195,7 @@ struct Caster
     void castTriggered(const(SpellInfo)* spell, ulong target)
     {
         import dmangos.world.creatures.eventai : castTriggered;
-        import dmangos.world.spells.spellcast : SpellTargets, TargetFlags;
+        import dmangos.world.spells.casting : SpellTargets, TargetFlags;
 
         final switch (kind)
         {
@@ -216,7 +216,7 @@ struct Caster
 
     /// Its modifier `op` of `spell` on `value` (`SPELLMOD_*`): a player's talents, a pet's or a totem's owner's
     /// (Improved Imp, Call of Flame); none for any other creature.
-    T spellMod(T)(imported!"dmangos.world.spells.spellmods".SpellModOp op, const(SpellInfo)* spell, T value)
+    T spellMod(T)(imported!"dmangos.world.spells.modifiers".SpellModOp op, const(SpellInfo)* spell, T value)
     {
         final switch (kind)
         {
@@ -236,9 +236,9 @@ struct Caster
     /// Affinity) and its `spell_threat` multiplier (Mind Blast's double: CMaNGOS's `GetSpellThreatMultiplier`).
     float threatFactor(const(SpellInfo)* spell)
     {
-        import dmangos.world.spells.spellmods : SpellModOp;
+        import dmangos.world.spells.modifiers : SpellModOp;
 
-        import dmangos.world.creatures.creatureai : spellAttrExNoThreat;
+        import dmangos.world.creatures.ai : spellAttrExNoThreat;
 
         // A spell that angers no one (`SPELL_ATTR_EX_NO_THREAT`: Twin Empathy, Elune's Candle): its damage none either
         // (CMaNGOS's `HandleDamageDealt`).
@@ -318,7 +318,7 @@ struct Caster
     float spellCritChance(const(SpellInfo)* spell)
     {
         import dmangos.world.spells.auras : AuraType;
-        import dmangos.world.spells.spellmods : SpellModOp;
+        import dmangos.world.spells.modifiers : SpellModOp;
 
         final switch (kind)
         {
@@ -338,7 +338,7 @@ struct Caster
     float critChance(const(SpellInfo)* spell, UnitRef victim)
     {
         import dmangos.world.combat : AttackType, meleeCritChance = critChance;
-        import dmangos.world.spells.spellmods : SpellModOp;
+        import dmangos.world.spells.modifiers : SpellModOp;
 
         final switch (kind)
         {
@@ -368,7 +368,7 @@ struct Caster
     uint critDamage(const(SpellInfo)* spell, uint damage, uint victimType = 0)
     {
         import dmangos.world.combat : creatureTypes;
-        import dmangos.world.spells.spellmods : SpellModOp;
+        import dmangos.world.spells.modifiers : SpellModOp;
 
         const versus = victimType && victimType < creatureTypes ? fighter.critVersus[victimType] : 0;
         const multiplier = (weaponCrit(spell) ? 2.0f : 1.5f) * (1 + versus / 100);
@@ -391,7 +391,7 @@ struct Caster
     float hitBonus(const(SpellInfo)* spell)
     {
         import dmangos.world.spells.auras : AuraType;
-        import dmangos.world.spells.spellmods : SpellModOp;
+        import dmangos.world.spells.modifiers : SpellModOp;
 
         final switch (kind)
         {
@@ -419,7 +419,7 @@ struct Caster
 
     /**
      * Its spell `spell` hurt `victim` for `damage` (`periodic`: a tick): its procs and the victim's (a player's proc
-     * engine; a pet's, `dmangos.world.creatures.creatureprocs`); a creature's script hears of a kill.
+     * engine; a pet's, `dmangos.world.creatures.procs`); a creature's script hears of a kill.
      */
     void damageDealt(const(SpellInfo)* spell, UnitRef victim, bool crit, uint damage, bool periodic)
     {
@@ -459,7 +459,7 @@ struct Caster
     /// combo points; a pet's or a totem's owner's: Improved Succubus).
     int modDuration(const(SpellInfo)* spell, int ms)
     {
-        import dmangos.world.spells.spellmods : SpellModOp;
+        import dmangos.world.spells.modifiers : SpellModOp;
 
         final switch (kind)
         {
