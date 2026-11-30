@@ -582,7 +582,8 @@ final class RegionRecoverer
         return spawn.guid < temporaryCounterStart && spawn.respawnSeconds < 0
             && (proto.type.among(GameObjectType.generic, GameObjectType.spellFocus, GameObjectType.questGiver,
                     GameObjectType.goober, GameObjectType.button)
-                || (proto.type == GameObjectType.chest && proto.data[3] && !proto.data[4] && !proto.data[5]));
+                || (proto.type == GameObjectType.chest && proto.chest.consumable && !proto.chest.minRestock
+                    && !proto.chest.maxRestock));
     }
 
     package(dmangos.world) QuestActorCheckpoint outdoorObjectCheckpoint(Map map, GameObject go, long expires)

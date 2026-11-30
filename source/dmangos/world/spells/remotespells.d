@@ -339,12 +339,12 @@ final class RemoteSpells
         const proto = object.template_;
         if (proto.type != GameObjectType.trap || object.lootState != GoLootState.ready)
             return false;
-        const spell = env.worldData.spells.spell(cast(uint) proto.data[3]);
+        const spell = env.worldData.spells.spell(proto.trap.spell);
         if (spell is null)
             return false;
         if (spell.effect[0] == SpellEffect.summonObjectWild)
         {
-            const ms = duration(*spell, env.clientData, cast(uint) proto.data[1]);
+            const ms = duration(*spell, env.clientData, proto.trap.level);
             if (world.summonWildGameObject(map_, cast(uint) spell.miscValue[0], object.position,
                     ms > 0 ? cast(uint)(ms / 1000) : 0) is null)
                 return false;
@@ -365,8 +365,7 @@ final class RemoteSpells
         }
         if (proto.extraFlags & 1)
             map_.sendToObservers(object.guid, gameObjectAnimation(object.guid, 0));
-        object.trapReadyAt = env.unixTime + (proto.data[5] > 0 ? proto.data[5] : 4);
-        if (proto.data[4] > 0 && ++object.trapUses >= proto.data[4])
+        if (object.springTrapCharge(env.unixTime)) // the one re-arm rule (design audit A3)
             map_.gameObjectUsedUp(object);
         return true;
     }

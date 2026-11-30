@@ -180,7 +180,7 @@ final class ObjectScripts
             import dmangos.world.spells.spellcast : duration, effectValue, radius;
             import dmangos.world.spells.spellids : SpellEffect;
 
-            const spell = env.worldData.spells.spell(cast(uint) go.template_.data[3]);
+            const spell = env.worldData.spells.spell(go.template_.trap.spell);
             if (spell is null)
                 return;
             // Suppression Aura targets enemies around its caster's location. The device is the

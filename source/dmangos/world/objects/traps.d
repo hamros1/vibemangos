@@ -41,7 +41,7 @@ final class Traps
 
         if (env.unixTime < trap.trapReadyAt || trap.lootState != GoLootState.ready)
             return;
-        const spell = cast(uint) trap.template_.data[3];
+        const spell = trap.template_.trap.spell;
         if (trap.owner)
         {
             import dmangos.world.combat.relations : canAttack;
