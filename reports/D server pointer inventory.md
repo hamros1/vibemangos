@@ -1334,7 +1334,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 1260 | addr, deref, type | <code>[[1u, *cast(const uint*) &amp;tenYards, 0u, 0u]]), "SpellRadius.dbc");</code> | U |
 | 1325 | lookup | <code>victim.addAura(makeAura(id in owner.data.spells.spells, playerGuid, 20, -1, true, [amount, 0, 0]));</code> | A |
 
-### `source/dmangos/world/commands.d`
+### `source/dmangos/world/gm/commands.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -2136,13 +2136,13 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 958 | addr | <code>auto go = context.makeGameObject(&amp;context.data.gameObjectSpawns[$ - 1]);</code> | GO |
 | 986 | addr | <code>linked[i] = context.makeGameObject(&amp;context.data.gameObjectSpawns[$ - 3 + i]);</code> | GO |
 
-### `source/dmangos/world/gmactions.d`
+### `source/dmangos/world/gm/actions.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
 | 151 | addr | <code>if (player.inventory.canStoreNew(nullBag, nullSlot, dest, entry, count, &amp;noSpace) != InventoryResult.ok)</code> | OPT |
 
-### `source/dmangos/world/gminstance.d`
+### `source/dmangos/world/gm/instance.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -2206,7 +2206,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 2182 | addr | <code>auto v = &amp;crt.values;</code> | P |
 | 2332 | lookup | <code>anduin.session.inWorld.addAura(makeAura((sickness in context.data.spells.spells), victim.guid, 1, 600_000, false, [-75, 0, 0]));</code> | A |
 
-### `source/dmangos/world/gmquest.d`
+### `source/dmangos/world/gm/quest.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -2232,7 +2232,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 539 | addr | <code>auto q = &amp;statusOf(id);</code> | P |
 | 554 | addr | <code>auto q = &amp;statusOf(quest.id);</code> | P |
 
-### `source/dmangos/world/gmtargets.d`
+### `source/dmangos/world/gm/targets.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|

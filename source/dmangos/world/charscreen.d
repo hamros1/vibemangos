@@ -83,7 +83,7 @@ private:
 
     private AccountLevel accountRankForCharacterScreen()
     {
-        import dmangos.world.gmaccess : readGmAccess;
+        import dmangos.world.gm.access : readGmAccess;
 
         return readGmAccess(env.worldDatabase, account.id).rank();
     }

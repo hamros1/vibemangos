@@ -2,7 +2,7 @@
  * Spawns made and deleted by game masters (`.npc spawn`, `.gobject spawn`, their deletes and moves): put on the
  * map, registered in the world data, saved to the world database, and erased again (`WorldContext.spawnEditor`).
  */
-module dmangos.world.spawnediting;
+module dmangos.world.gm.spawnediting;
 
 import dmangos.world.creature : Creature, CreatureSpawn;
 import dmangos.world.gameobject : GameObject, GameObjectSpawn, GameObjectType;
@@ -27,7 +27,7 @@ final class SpawnEditor
         this.world = world;
     }
 
-    package bool[uint] unsavedGameObjectSpawns;
+    package(dmangos.world) bool[uint] unsavedGameObjectSpawns;
 
     /**
      * A new `creature` row of `entry` at `at` on `map` (saved, in the world data and its cell, so that
@@ -62,7 +62,7 @@ final class SpawnEditor
         return creature;
     }
 
-    package size_t registerCreatureSpawn(const ref CreatureSpawn spawn)
+    package(dmangos.world) size_t registerCreatureSpawn(const ref CreatureSpawn spawn)
     {
         const index = env.worldData.creatureSpawns.length;
         env.worldData.creatureSpawns ~= spawn;
@@ -135,7 +135,7 @@ final class SpawnEditor
         return go;
     }
 
-    package size_t registerGameObjectSpawn(const ref GameObjectSpawn spawn)
+    package(dmangos.world) size_t registerGameObjectSpawn(const ref GameObjectSpawn spawn)
     {
         const index = env.worldData.gameObjectSpawns.length;
         env.worldData.gameObjectSpawns ~= spawn;
@@ -186,7 +186,7 @@ final class SpawnEditor
     }
 
     /// Adjust a saved spawn and its cell index together, on a GM edit or at region arrival.
-    package void replaceGameObjectSpawn(size_t at, const ref GameObjectSpawn changed)
+    package(dmangos.world) void replaceGameObjectSpawn(size_t at, const ref GameObjectSpawn changed)
     {
         import std.algorithm.mutation : remove;
 
@@ -236,7 +236,7 @@ final class SpawnEditor
         return true;
     }
 
-    package bool eraseSavedSpawn(uint guid, bool gameObject)
+    package(dmangos.world) bool eraseSavedSpawn(uint guid, bool gameObject)
     {
         import dmangos.log : warning;
         import dmangos.mysql : DatabaseException;

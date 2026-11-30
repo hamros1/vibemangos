@@ -672,7 +672,7 @@ the coordinator; what follows describes their behaviour, which is unchanged.
   `.summon`, `.appear`, `.playerinfo`, `.kill` by name, `.ban character` (the account is banned where
   the GM is; the player is kicked where it is) and `.rename` (the database renamed where the GM is;
   the player renamed where it is). What each does to its player is a method of the player's session
-  (`dmangos.world.gmtargets`), the same one a GM on the player's node uses, with a `GmSink` for the
+  (`dmangos.world.gm.targets`), the same one a GM on the player's node uses, with a `GmSink` for the
   GM's messages, which go back to the GM's node. `.appear` sends the player's place back
   (`appearAt`) and the GM teleports there. `.gm allowwhispers` and `.gm blockwhispers` find the
   player through presence, and `.gm list` and `.info` count the GMs and players presence reports

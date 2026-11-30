@@ -2,9 +2,9 @@
  * Command discovery and player support information.
  *
  * Each command's action is a function here taking first the player who typed it (`gm`); the catalog
- * (`dmangos.world.commandtable`) names it and `dmangos.world.commands` calls it.
+ * (`dmangos.world.gm.commandtable`) names it and `dmangos.world.gm.commands` calls it.
  */
-module dmangos.world.gmhelp;
+module dmangos.world.gm.help;
 
 import dmangos.world.character : Character;
 
@@ -13,7 +13,7 @@ import std.algorithm.searching : countUntil;
 import std.format : format;
 import std.math : sqrt;
 import std.uni : toLower;
-import dmangos.world.commands : ChatColor, Rest, trimSpaces;
+import dmangos.world.gm.commands : ChatColor, Rest, trimSpaces;
 import dmangos.world.context : PresenceFlags;
 import dmangos.world.movement : Position;
 import dmangos.world.updatefields : UNIT_FIELD_MOUNTDISPLAYID, UNIT_FIELD_TARGET;

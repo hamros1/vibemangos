@@ -2,9 +2,9 @@
  * Draft and save a native spawn's waypoint route.
  *
  * Each command's action is a function here taking first the player who typed it (`gm`); the catalog
- * (`dmangos.world.commandtable`) names it and `dmangos.world.commands` calls it.
+ * (`dmangos.world.gm.commandtable`) names it and `dmangos.world.gm.commands` calls it.
  */
-module dmangos.world.gmwaypoint;
+module dmangos.world.gm.waypoint;
 
 import dmangos.world.character : Character;
 
@@ -12,7 +12,7 @@ import std.algorithm.searching : countUntil;
 import std.algorithm.sorting : sort;
 import std.format : format;
 import dmangos.mysql : DatabaseException;
-import dmangos.world.commands : ChatColor, colored;
+import dmangos.world.gm.commands : ChatColor, colored;
 import dmangos.world.creature : Creature, TempSpawnType;
 import dmangos.world.motion : MotionType, WaypointGait, WaypointNode;
 import dmangos.world.objects : temporaryCounterStart;

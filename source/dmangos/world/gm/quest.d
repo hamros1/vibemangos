@@ -6,16 +6,16 @@
  * likewise, and spawns from `creature`.
  *
  * Each command's action is a function here taking first the player who typed it (`gm`); the catalog
- * (`dmangos.world.commandtable`) names it and `dmangos.world.commands` calls it.
+ * (`dmangos.world.gm.commandtable`) names it and `dmangos.world.gm.commands` calls it.
  */
-module dmangos.world.gmquest;
+module dmangos.world.gm.quest;
 
 import dmangos.world.character : Character;
-import dmangos.world.gmstaff : itemLink;
+import dmangos.world.gm.staff : itemLink;
 
 import std.algorithm.searching : canFind;
 import std.format : format;
-import dmangos.world.commands;
+import dmangos.world.gm.commands;
 import dmangos.world.creature : Creature;
 import dmangos.world.npchandlers : NpcFlag;
 import dmangos.world.opcodes : Opcode;

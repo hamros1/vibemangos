@@ -2,9 +2,9 @@
  * World editing and live game administration.
  *
  * Each command's action is a function here taking first the player who typed it (`gm`); the catalog
- * (`dmangos.world.commandtable`) names it and `dmangos.world.commands` calls it.
+ * (`dmangos.world.gm.commandtable`) names it and `dmangos.world.gm.commands` calls it.
  */
-module dmangos.world.gmworld;
+module dmangos.world.gm.world;
 
 import dmangos.world.character : Character;
 import dmangos.world.gameobject : GameObject;
@@ -13,10 +13,10 @@ import dmangos.world.movement : Position;
 import core.time : MonoTime;
 import std.format : format;
 import std.math : sqrt;
-import dmangos.world.commands : ChatColor, colored, Rest;
+import dmangos.world.gm.commands : ChatColor, colored, Rest;
 import dmangos.world.creature : Creature;
-import dmangos.world.gmadmin : msecsSince, numberAtStart;
-import dmangos.world.gmtargets : GmRemoteOp;
+import dmangos.world.gm.admin : msecsSince, numberAtStart;
+import dmangos.world.gm.targets : GmRemoteOp;
 import dmangos.world.inventory : ItemState;
 import dmangos.world.opcodes : ChatType, Language, Opcode;
 import dmangos.world.player : DeathState;
@@ -981,7 +981,7 @@ unittest
     import std.algorithm.searching : canFind;
     import std.format : format;
     import dmangos.auth.accounts : AccountLevel;
-    import dmangos.world.commands : ChatColor, colored;
+    import dmangos.world.gm.commands : ChatColor, colored;
     import dmangos.world.creature : Creature;
     import dmangos.world.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
@@ -1124,7 +1124,7 @@ unittest
 {
     import std.algorithm.searching : canFind, startsWith;
     import dmangos.auth.accounts : AccountLevel;
-    import dmangos.world.commands : ChatColor, colored;
+    import dmangos.world.gm.commands : ChatColor, colored;
     import dmangos.world.gameobject : GameObject, GameObjectSpawn, GameObjectTemplate, GameObjectType;
     import dmangos.world.movement : Position;
     import dmangos.world.testclient;
@@ -1163,7 +1163,7 @@ unittest
     import std.algorithm.searching : canFind, startsWith;
     import std.format : format;
     import dmangos.auth.accounts : AccountLevel;
-    import dmangos.world.commands : ChatColor, colored;
+    import dmangos.world.gm.commands : ChatColor, colored;
     import dmangos.world.creature : Creature;
     import dmangos.world.gameobject : GameObjectTemplate, GameObjectType;
     import dmangos.world.movement : Position;

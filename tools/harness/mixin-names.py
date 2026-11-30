@@ -62,11 +62,12 @@ KEYWORDS = {'const', 'immutable', 'shared', 'inout', 'scope', 'delegate', 'funct
 # Defined twice on purpose: overloads with different parameters, which D merges into one overload set.
 OVERLOADS = {'conditionMet'}  # (uint) in LootHandlers, (uint, Npc) in NpcHandlers
 
-character = strip(open(os.path.join(root, 'character.d')).read())
+sources = glob.glob(os.path.join(root, '**', '*.d'), recursive=True)
+character = strip(next(open(f).read() for f in sources if re.search(r'^final class Character\b', open(f).read(), re.M)))
 cls = body_of(character, character.index('final class Character'))
 mixed = re.findall(r'^    mixin (\w+)(?:!\([^)]*\))?;', cls, re.M)
 templates = {}
-for f in glob.glob(os.path.join(root, '*.d')):
+for f in sources:
     text = strip(open(f).read())
     for m in re.finditer(r'^mixin template (\w+)\(\)', text, re.M):
         templates[m.group(1)] = members(body_of(text, m.end()))

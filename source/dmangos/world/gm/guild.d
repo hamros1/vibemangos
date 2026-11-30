@@ -4,14 +4,14 @@
  * `.guild`: the selected player's guild renamed, listed, left or disbanded.
  *
  * Each command's action is a function here taking first the player who typed it (`gm`); the catalog
- * (`dmangos.world.commandtable`) names it and `dmangos.world.commands` calls it.
+ * (`dmangos.world.gm.commandtable`) names it and `dmangos.world.gm.commands` calls it.
  */
-module dmangos.world.gmguild;
+module dmangos.world.gm.guild;
 
 import dmangos.world.character : Character;
 
 import std.format : format;
-import dmangos.world.commands : Rest;
+import dmangos.world.gm.commands : Rest;
 
 /// The selected player (oneself without a selection) if it is in a guild; null if not.
 Character selectedGuildMember(Character gm)

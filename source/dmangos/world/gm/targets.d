@@ -4,7 +4,7 @@
  * cluster on another (docs/CLUSTER.md), the GM's messages then going back to its node.
  * The GM's side (finding the player, logging) stays in the command handlers.
  */
-module dmangos.world.gmtargets;
+module dmangos.world.gm.targets;
 
 public import dmangos.cluster.protocol : GmRemoteOp; // a cluster message's field
 
@@ -51,13 +51,13 @@ mixin template GmTargets()
     import std.format : format;
     import dmangos.cluster.protocol : GmRemote;
     import dmangos.world.chatstyle : ChatColor, colored;
-    import dmangos.world.gmtargets : GmRemoteOp, GmSink;
+    import dmangos.world.gm.targets : GmRemoteOp, GmSink;
     import dmangos.world.movement : Position;
     import dmangos.world.player : DeathState;
     import dmangos.world.updatefields : UNIT_FIELD_HEALTH, UNIT_FIELD_MAXHEALTH;
 
     /// This GM's messages, for the target-side methods when the target is here.
-    package GmSink gmSink()
+    package(dmangos.world) GmSink gmSink()
     {
         return GmSink(&systemMessage);
     }
@@ -82,7 +82,7 @@ mixin template GmTargets()
     }
 
     /// Sends `op` to the node simulating `name`, if another node does; false if none.
-    package bool gmElsewhere(string name, GmRemoteOp op, string text = null)
+    package(dmangos.world) bool gmElsewhere(string name, GmRemoteOp op, string text = null)
     {
         if (cluster.gmRemote is null)
             return false;
@@ -97,7 +97,7 @@ mixin template GmTargets()
 
     /// A GM's command from another node for this player: done here, the GM told through `gm`; `reply`
     /// sends a command back to the GM's node (`appearAt`).
-    package void gmTargeted(const ref GmRemote order, GmSink gm, void delegate(GmRemote) reply)
+    package(dmangos.world) void gmTargeted(const ref GmRemote order, GmSink gm, void delegate(GmRemote) reply)
     {
         const at = Position(order.x, order.y, order.z, order.orientation);
         final switch (order.op) // the deserializer refused any other value
@@ -145,12 +145,12 @@ mixin template GmTargets()
             try
                 zone = order.text.to!uint;
             catch (ConvException) {}
-            return imported!"dmangos.world.gmadmin".summonRequest(this, order.gm, zone, order.map, at);
+            return imported!"dmangos.world.gm.admin".summonRequest(this, order.gm, zone, order.map, at);
         }
     }
 
     /// `op` for every other node of a cluster (`everywhere`), with this GM's place; how many nodes it went to.
-    package size_t gmEverywhere(GmRemoteOp op, string text = null)
+    package(dmangos.world) size_t gmEverywhere(GmRemoteOp op, string text = null)
     {
         if (cluster.gmRemote is null)
             return 0;
@@ -162,7 +162,7 @@ mixin template GmTargets()
     }
 
     /// `.kill`'s part on a player: health 0, and it dies; it is told who did it.
-    package void killedByGm(string gmName)
+    package(dmangos.world) void killedByGm(string gmName)
     {
         if (player.deathState != DeathState.alive)
             return;
@@ -172,7 +172,7 @@ mixin template GmTargets()
     }
 
     /// `.killplr`'s part on the player (`name`: its name as the GM typed it).
-    package void killedByName(GmSink gm, string gmName, string name)
+    package(dmangos.world) void killedByName(GmSink gm, string gmName, string name)
     {
         if (player.deathState != DeathState.alive)
             return gm.red(format!"Player %s is already dead."(name));
@@ -183,7 +183,7 @@ mixin template GmTargets()
     }
 
     /// `.reviveplr`'s part on the player (`name`: its name as the GM typed it): `remoteRevive`.
-    package void revivedByName(GmSink gm, string name)
+    package(dmangos.world) void revivedByName(GmSink gm, string name)
     {
         if (player.deathState == DeathState.alive)
             return gm.green(format!"Player %s is not dead."(name));
@@ -192,7 +192,7 @@ mixin template GmTargets()
     }
 
     /// Resurrected, unrooted, with full health; its corpse turns to bones.
-    package void remoteRevive()
+    package(dmangos.world) void remoteRevive()
     {
         bringBack(1);
         spawnCorpseBones();
@@ -201,7 +201,7 @@ mixin template GmTargets()
     }
 
     /// `.kick`'s part on the player: administrators may only be kicked by other administrators.
-    package void kickedBy(GmSink gm, string gmName, bool gmCanKickGms, string reason)
+    package(dmangos.world) void kickedBy(GmSink gm, string gmName, bool gmCanKickGms, string reason)
     {
         const name = player.data.name;
         gm.blue(format!"Attempting to kick %s from the server for \"%s\"."(name, reason));
@@ -214,7 +214,7 @@ mixin template GmTargets()
     }
 
     /// `.summon`'s part on the player.
-    package void summonedBy(GmSink gm, string gmName, uint map, Position at, uint instance = uint.max)
+    package(dmangos.world) void summonedBy(GmSink gm, string gmName, uint map, Position at, uint instance = uint.max)
     {
         if (transferring)
             return gm.system(format!"%s is already being teleported."(player.data.name));
@@ -224,7 +224,7 @@ mixin template GmTargets()
     }
 
     /// `.appear`'s part on the player: where it is, for `goThere` to take the GM.
-    package void appearedToBy(GmSink gm, string gmName,
+    package(dmangos.world) void appearedToBy(GmSink gm, string gmName,
         scope void delegate(uint map, Position at, uint instance) goThere)
     {
         if (transferring)
@@ -235,7 +235,7 @@ mixin template GmTargets()
     }
 
     /// `.kill`-by-name's part on the session: the player is disconnected.
-    package void disconnectedBy(GmSink gm, string gmName)
+    package(dmangos.world) void disconnectedBy(GmSink gm, string gmName)
     {
         gm.system(format!"Disconnecting user with account `%s` IP `%s` Player `%s`."(account.username, address,
             player is null ? "noplayer" : player.data.name));
@@ -243,14 +243,14 @@ mixin template GmTargets()
     }
 
     /// `.ban character`'s part on the player, once its account is banned.
-    package void bannedBy(GmSink gm, string gmName)
+    package(dmangos.world) void bannedBy(GmSink gm, string gmName)
     {
         gm.system(format!"Kicking %s."(player.data.name));
         kick(format!"banned by %s"(gmName));
     }
 
     /// `.rename`'s part on the player, once the database has the new name.
-    package void renamedBy(GmSink gm, string gmName, string newName)
+    package(dmangos.world) void renamedBy(GmSink gm, string gmName, string newName)
     {
         const oldName = player.data.name;
         player.data.name = newName;
@@ -260,7 +260,7 @@ mixin template GmTargets()
     }
 
     /// `.playerinfo`: who the player is, for the GM.
-    package void describeTo(GmSink gm)
+    package(dmangos.world) void describeTo(GmSink gm)
     {
         static immutable string[12] classes = ["None", "Warrior", "Paladin", "Hunter", "Rogue", "Priest", "None",
             "Shaman", "Mage", "Warlock", "None", "Druid"];
@@ -273,8 +273,8 @@ mixin template GmTargets()
         gm.green(format!"%s is a %s %s %s"(data.name, female ? "Female" : "Male",
             races[data.race < races.length ? data.race : 0],
             classes[data.classId < classes.length ? data.classId : 0]));
-        gm.blue(format!"%s has played %s at this level"(pronoun, imported!"dmangos.world.gmadmin".playedText(progress.levelTime)));
-        gm.blue(format!"and %s overall"(imported!"dmangos.world.gmadmin".playedText(progress.totalTime)));
+        gm.blue(format!"%s has played %s at this level"(pronoun, imported!"dmangos.world.gm.admin".playedText(progress.levelTime)));
+        gm.blue(format!"and %s overall"(imported!"dmangos.world.gm.admin".playedText(progress.totalTime)));
         gm.blue(format!"%s is connecting from account '%s'[%u] with permissions '%s'"(pronoun, account.username,
             account.id, staffRoles));
         gm.blue(format!"%s uses %s (build %u)"(pronoun, "WoW", build));

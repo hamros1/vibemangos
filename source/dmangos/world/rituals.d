@@ -457,7 +457,7 @@ final class Rituals
 
     /**
      * The client accepts a summons (`HandleSummonResponseOpcode`, `Player::SummonIfPossible`); a game master's mass
-     * summon is answered the same way (`dmangos.world.gmadmin`).
+     * summon is answered the same way (`dmangos.world.gm.admin`).
      */
     @Handles(Opcode.CMSG_SUMMON_RESPONSE, WorldState.inWorld)
     void handleSummonResponse(const imported!"dmangos.world.packets".ClientSummonResponse response)
@@ -466,7 +466,7 @@ final class Rituals
         import dmangos.mysql : DatabaseException;
         import dmangos.world.defines : UnitFlags;
 
-        if (imported!"dmangos.world.gmadmin".acceptGmSummonOffer(me))
+        if (imported!"dmangos.world.gm.admin".acceptGmSummonOffer(me))
             return;
         const summoner = response.summoner;
         if (!me.player.alive || me.inCombat)

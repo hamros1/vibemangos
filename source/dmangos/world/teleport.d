@@ -978,8 +978,8 @@ unittest
     // `.instance info` of the copy from node 1: sent to node 2, which hosts it, and answered from there.
     {
         import dmangos.cluster.protocol : GmRemote;
-        import dmangos.world.gminstance : describeInstance;
-        import dmangos.world.gmtargets : GmRemoteOp, GmSink;
+        import dmangos.world.gm.instance : describeInstance;
+        import dmangos.world.gm.targets : GmRemoteOp, GmSink;
 
         GmRemote asked;
         ushort askedNode;

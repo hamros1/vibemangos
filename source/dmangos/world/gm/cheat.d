@@ -4,14 +4,14 @@
  * `.cheat`: testing toggles, flight paths, exploration and aura stacks for the selected player.
  *
  * Each command's action is a function here taking first the player who typed it (`gm`); the catalog
- * (`dmangos.world.commandtable`) names it and `dmangos.world.commands` calls it.
+ * (`dmangos.world.gm.commandtable`) names it and `dmangos.world.gm.commands` calls it.
  */
-module dmangos.world.gmcheat;
+module dmangos.world.gm.cheat;
 
 import dmangos.world.character : Character;
 
 import std.format : format;
-import dmangos.world.commands : ChatColor, colored, Nullable, OnOff;
+import dmangos.world.gm.commands : ChatColor, colored, Nullable, OnOff;
 import dmangos.world.defines : exploredZonesSize;
 import dmangos.world.updatefields : PLAYER_EXPLORED_ZONES_1;
 

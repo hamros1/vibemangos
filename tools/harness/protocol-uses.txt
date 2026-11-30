@@ -32,10 +32,10 @@ world/eventai.d 2
 world/exploration.d 1
 world/gameobject.d 3
 world/gatewaysessions.d 2
-world/gmactions.d 1
-world/gmdebug.d 1
-world/gmquest.d 1
-world/gmticket.d 1
+world/gm/actions.d 1
+world/gm/debugging.d 1
+world/gm/quest.d 1
+world/gm/ticket.d 1
 world/group.d 1
 world/grouphandlers.d 1
 world/honor.d 1
