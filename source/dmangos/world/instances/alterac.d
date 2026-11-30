@@ -107,7 +107,16 @@ enum uint spellGeneralDead = 23658;
 enum uint honorBoss = 4, honorCaptain = 1, honorTower = 1;
 /// ditto
 immutable int[2] repBoss = [350, 525], repCaptain = [125, 185], repTower = [12, 18], repOwnedGrave = [12, 18],
-    repOwnedMine = [24, 36];
+    repOwnedMine = [12, 18];
+/**
+ * At the end, in bonus honor units: each intact tower of a side, each graveyard and each mine it holds 1, its captain
+ * alive at its victory 2. Blizzard Europe's Alterac Valley guide (captured 2006-11-11): "2 Bonus Kills" for the
+ * captain, 1 for each of the others; the reputation 12 each and 125 for the captain (Harper, 2006-08-11; the vanilla
+ * archive) (docs/research/rules-followup.md, 2). The guide pays less for mines and graveyards in a match under an
+ * hour, without saying how much: here they pay in full. Player logs of 2006 suggest 1 for the captain: here the
+ * published 2.
+ */
+enum uint honorEndTower = 1, honorEndCaptain = 2, honorEndGrave = 1, honorEndMine = 1;
 /// ditto: the battle's completion, to both sides.
 immutable uint[2] honorMapComplete = [0, 4];
 
@@ -442,26 +451,34 @@ final class AlteracRules : BattlegroundRules
         return homeTowers[0] > homeTowers[1] ? Winner.alliance : homeTowers[1] > homeTowers[0] ? Winner.horde : Winner.none;
     }
 
-    /// The end: the graveyards and mines held, the battle's completion (no reward for towers and captains standing:
-    /// that came with patch 2.3.0).
+    /**
+     * The end, to each side: its towers still standing, the graveyards and mines it holds, its captain alive if it won
+     * (patch 1.6.0: "additional bonus honor if their towers are not destroyed", extra points "for a captain surviving
+     * to victory"; 1.7.0: "honor for owning graveyards"), each in honor and reputation (`honorEndTower`); and the
+     * battle's completion on a holiday weekend.
+     */
     override void ending(Battleground copy, Winner winner)
     {
         const weekend = copy.weekend ? 1 : 0;
         uint[2] graves, mines;
-        foreach (ref node; nodes)
-            if (node.state == stateHeld && node.owner != ownerNeutral)
-                ++graves[node.owner]; // as CMaNGOS counts them: every node held (towers too)
+        foreach (n, ref node; nodes)
+            if (!isTower(n) && node.state == stateHeld && node.owner != ownerNeutral)
+                ++graves[node.owner]; // graveyards: the towers are counted standing, below
         foreach (owner; mineOwner)
             if (owner != ownerNeutral)
                 ++mines[owner];
         foreach (ubyte side; 0 .. 2)
         {
-            if (graves[side])
-                copy.rewardReputationToTeam(factions[side], graves[side] * repOwnedGrave[weekend], sideOf(side));
-            if (mines[side])
-                copy.rewardReputationToTeam(factions[side], mines[side] * repOwnedMine[weekend], sideOf(side));
-            if (honorMapComplete[weekend])
-                copy.rewardHonorToTeam(honorMapComplete[weekend], sideOf(side));
+            const team = sideOf(side);
+            const captain = !captainDead[side] && winner == Battleground.winnerOf(team);
+            const honor = homeTowers[side] * honorEndTower + graves[side] * honorEndGrave + mines[side] * honorEndMine
+                + (captain ? honorEndCaptain : 0) + honorMapComplete[weekend];
+            const reputation = homeTowers[side] * repTower[weekend] + graves[side] * repOwnedGrave[weekend]
+                + mines[side] * repOwnedMine[weekend] + (captain ? repCaptain[weekend] : 0);
+            if (reputation)
+                copy.rewardReputationToTeam(factions[side], reputation, team);
+            if (honor)
+                copy.rewardHonorToTeam(honor, team);
         }
     }
 
