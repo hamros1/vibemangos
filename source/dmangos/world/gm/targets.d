@@ -167,7 +167,7 @@ mixin template GmTargets()
         if (player.deathState != DeathState.alive)
             return;
         player.values.set!UNIT_FIELD_HEALTH(0u);
-        playerDied(false);
+        death.playerDied(false);
         blueSystemMessage(format!"%s killed you with a GM command."(gmName));
     }
 
@@ -177,7 +177,7 @@ mixin template GmTargets()
         if (player.deathState != DeathState.alive)
             return gm.red(format!"Player %s is already dead."(name));
         player.values.set!UNIT_FIELD_HEALTH(0u);
-        playerDied(false);
+        death.playerDied(false);
         blueSystemMessage(format!"You were killed by %s with a GM command."(gmName));
         gm.green(format!"Killed player %s."(name));
     }
@@ -194,8 +194,8 @@ mixin template GmTargets()
     /// Resurrected, unrooted, with full health; its corpse turns to bones.
     package void remoteRevive()
     {
-        bringBack(1);
-        spawnCorpseBones();
+        death.bringBack(1);
+        death.spawnCorpseBones();
         player.values.set!UNIT_FIELD_HEALTH(player.values.get!UNIT_FIELD_MAXHEALTH);
         flushPlayerChanges();
     }

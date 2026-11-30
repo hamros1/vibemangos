@@ -364,7 +364,7 @@ mixin template CharacterLogin()
             group.updatePlayerOnlineStatus(this, true);
         }
         updateLeaderFlag(); // as saved, or not
-        deathOnLogin();
+        death.deathOnLogin();
         // Timed items that run in real time lose the time logged out.
         readRecords(RecordsRead.inWorld, player.data.logoutTime > 0 ? env.unixTime - player.data.logoutTime : 0,
             recovered);

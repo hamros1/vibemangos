@@ -1315,7 +1315,7 @@ mixin template ClassSpells()
                 removeAura(other);
         player.values.set!UNIT_FIELD_HEALTH(0u);
         flushPlayerChanges();
-        playerDied(false);
+        death.playerDied(false);
     }
 
     // -----------------------------------------------------------------------

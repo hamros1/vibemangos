@@ -139,7 +139,7 @@ mixin template CombatHandlers()
             // a battleground (`Unit::DealDamage`: `!responsiblePlayer && !InBattleGround()`).
             const byPlayerSide = blow.remotePlayer != 0 || attacker.kind == UnitKind.player || (attacker.kind == UnitKind.creature
                 && (attacker.creature.petOwner || attacker.creature.totemOwner || attacker.creature.guardianOwner));
-            playerDied(!byPlayerSide && currentBattleground() is null);
+            death.playerDied(!byPlayerSide && currentBattleground() is null);
         }
     }
 
@@ -182,7 +182,7 @@ private:
      */
     void playerKilled()
     {
-        playerDied(true);
+        death.playerDied(true);
     }
     package(dmangos.world) ulong attacking;       // the creature attacked
     bool meleeAttacking;           // swinging in melee (the client was sent `SMSG_ATTACKSTART`)

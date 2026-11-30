@@ -178,7 +178,7 @@ private:
         case Carried.session:
             return writeSessionHandoff(w);
         case Carried.death:
-            return writeDeathHandoff(w);
+            return death.writeDeathHandoff(w);
         case Carried.pvp:
             return pvp.writePvPHandoff(w);
         case Carried.replicaImpacts:
@@ -228,7 +228,7 @@ private:
         case Carried.session:
             return readSessionHandoff(r);
         case Carried.death:
-            return readDeathHandoff(r);
+            return death.readDeathHandoff(r);
         case Carried.pvp:
             return pvp.readPvPHandoff(r);
         case Carried.replicaImpacts:
@@ -307,7 +307,7 @@ private:
             battlegroundLoggedOut();
         if (!savedUnread)
             saveRecord(Record.battleground, SaveOccasion.leaving);
-        deathOnLogout();
+        death.deathOnLogout();
         const progress = player.progress(secondsInWorld());
         if (saveProgressOnLeave)
             env.worldDatabase.saveProgress(progress);
@@ -565,7 +565,7 @@ private:
 
         info!"%s: '%s' moves to node %s (at map %s %.1f %.1f)"(remoteAddress, player.data.name, target,
             player.data.map, player.position.x, player.position.y);
-        corpseLeavingForHandoff();
+        death.corpseLeavingForHandoff();
         context.leaveWorldForMigration(this, target);
         // Every write queued so far, the player's saves and its leaving among them: the next node waits for them.
         plain = null;
@@ -696,7 +696,7 @@ private:
         state_ = WorldState.inWorld;
         connection.playing = this; // in the world from here on
         context.enterWorldMigrated(this, known);
-        corpseArrivingFromHandoff();
+        death.corpseArrivingFromHandoff();
         readCarried(CarriedRead.inWorld, r);
         // Its saved records, all at once (`RecordsRead`): it was never offline.
         readRecords(RecordsRead.beforeSpellbook);
@@ -1036,7 +1036,7 @@ private:
         homebind.update(cast(int) elapsed.total!"msecs");
         dueling.update();
         pvp.update(cast(int) elapsed.total!"msecs");
-        updateDeath(elapsed);
+        death.updateDeath(elapsed);
         if (regenTimer.update(elapsed))
         {
             const ms = cast(uint) regenTimer.takeAll().total!"msecs";

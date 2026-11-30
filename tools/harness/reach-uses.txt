@@ -1,7 +1,8 @@
 # The Character members each part reaches as `me.x` (tools/harness/reach-lint.py): only ever lowered.
+world/character/death.d 37 battlegroundGraveyards castSpell commandTeleport context currentBattleground deliver dungeons durability effectMod env explorer failQuestsOnDeath flushInventory flushPlayerChanges groups ids instanceId_ interactableNpc map maps moveOrders petsOnArrival petsOnLeave player remoteAddress removeAurasOnDeath savePlayer sendAuraDuration sendMovementOrder spellIsReady spellsOnLeave startCooldown stopAttack teleportTo trading worldPvpDied worldPvpGraveyard
 world/character/durability.d 3 flushInventory map player
 world/character/enchanting.d 4 deliver flushInventory player updateSkillPro
-world/character/environment.d 20 absorbIncoming buildPlayerRepop castTriggeredAt checkpointSummons connection context currentBattleground deliver feigningDeath fleet flushPlayerChanges godModeCheat groups interruptAuras map player playerDied removeAura repopAtGraveyard taxi
+world/character/environment.d 18 absorbIncoming castTriggeredAt checkpointSummons connection context currentBattleground death deliver feigningDeath fleet flushPlayerChanges godModeCheat groups interruptAuras map player removeAura taxi
 world/character/exploration.d 14 applyLevel context deliver flushPlayerChanges groups lastPositionCheck pendingZone player pvp send sendInitWorldStates surroundings zoneTimer zoneUpdatePending
 world/character/homebind.d 5 deliver instanceId player teleportTo teleporting
 world/character/itemuse.d 11 categoryReadyAt checkpointCooldowns cooldownCategory cooldownCheat cooldownItem deliver flushInventory inCombat map player spellReadyAt

@@ -38,7 +38,7 @@ import dmangos.world.gm.actions : GmActions;
 import dmangos.world.gm.access : GmAccess, readGmAccess;
 import dmangos.world.gm.targets : GmTargets;
 import dmangos.world.combat.combathandlers : CombatHandlers;
-import dmangos.world.character.death : DeathHandlers;
+import dmangos.world.character.death : Death;
 import dmangos.world.character.loothandlers : killValueAt, LootHandlers, lootedOutNow, prepareBodyLootFor, rewardCreatureExperience,
     rewardCreatureKillFor, setLootRightsFor;
 import dmangos.world.spells.spellhandlers : SpellHandlers;
@@ -127,7 +127,7 @@ final class Character : OnlinePlayer, Looter
     /// The connection its client talks through (here, or relaying to its home node).
     WorldSession connection;
 
-    mixin PacketDispatch!(Handles, "taxi", "mailbox", "auctioneer", "reputations", "talents", "trading", "dueling", "channels", "contacts", "enchanting", "professions", "homebind", "guardians", "crowdControl", "mounting", "pvp", "rituals", "durability", "grouping", "explorer", "itemUse", "procs", "moveOrders", "surroundings");
+    mixin PacketDispatch!(Handles, "taxi", "mailbox", "auctioneer", "reputations", "talents", "trading", "dueling", "channels", "contacts", "enchanting", "professions", "homebind", "guardians", "crowdControl", "mounting", "pvp", "rituals", "durability", "grouping", "explorer", "itemUse", "procs", "moveOrders", "surroundings", "death");
 
     Taxi taxi; /// flight masters and the flight under way (`dmangos.world.character.taxihandlers`)
     Surroundings surroundings; /// the player in its surroundings: water, lava and slime, falls, the breath and fatigue bars
@@ -159,6 +159,7 @@ final class Character : OnlinePlayer, Looter
     Reputations reputations; /// factions: standing, at war, inactive, watched (`dmangos.world.character.reputationhandlers`)
     Auctioneer auctioneer; /// the auction house: listing, bidding and buying out (`dmangos.world.social.auctionhandlers`)
     Mailbox mailbox; /// the mailbox: letters sent, read and taken (`dmangos.world.social.mailhandlers`)
+    Death death; /// dying, the spirit, the corpse and coming back (`dmangos.world.character.death`)
 
     package(dmangos.world)
     {
@@ -272,6 +273,7 @@ final class Character : OnlinePlayer, Looter
         itemUse = new ItemUse(this, context);
         explorer = new Explorer(this, context);
         grouping = new Grouping(this);
+        death = new Death(this);
     }
 
     /// One of the player's packets (the connection's protocol state `state`): handled here, or not one of its.
@@ -413,10 +415,10 @@ final class Character : OnlinePlayer, Looter
         return faction ? faction + 2 : 1;
     }
 
-    /// The player's body while it is dead and released (`DeathHandlers`); null otherwise.
+    /// The player's body while it is dead and released (`Death`); null otherwise.
     package(dmangos.world) const(imported!"dmangos.world.character.corpse".Corpse) ownCorpse() const
     {
-        return corpse;
+        return death.corpse;
     }
 
     /// One tick of the world update; see `InWorldHandlers.updateInWorld`.
@@ -1031,7 +1033,6 @@ private:
     mixin PetHandlers;
     mixin PetAuraRules;
     mixin CombatHandlers;
-    mixin DeathHandlers;
     mixin LootHandlers;
     mixin SpellHandlers;
     mixin AuraHandlers;
@@ -1524,7 +1525,7 @@ unittest
             AccountLevel.player, 1, 0, level);
         c.read();
         auto me = c.session.inWorld;
-        me.applyResurrectionSickness();
+        me.death.applyResurrectionSickness();
         auto aura = me.player.auras.find(15007);
         return aura is null ? 0 : cast(uint)(aura.maxDuration / 60_000);
     }

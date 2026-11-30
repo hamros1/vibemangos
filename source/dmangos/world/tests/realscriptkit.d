@@ -488,7 +488,7 @@ final class Dungeon
         foreach (i, ref c; party)
         {
             auto me = c.session.inWorld;
-            me.resurrectRequested(1, mapId, player(i).position, player(i).values.get!UNIT_FIELD_MAXHEALTH, 0, false);
+            me.death.resurrectRequested(1, mapId, player(i).position, player(i).values.get!UNIT_FIELD_MAXHEALTH, 0, false);
             ByteWriter b;
             b.put(ulong(1));
             b.put(ubyte(1));

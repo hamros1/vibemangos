@@ -1747,7 +1747,7 @@ private:
     }
 
     /// Death, logging out, a far teleport: casts end.
-    void spellsOnLeave(bool leavingMap = true)
+    package(dmangos.world) void spellsOnLeave(bool leavingMap = true)
     {
         areaAurasOnLeave();
         if (generic.active)
@@ -3783,7 +3783,7 @@ private:
         }
         auto victim = owner ? playerOnMap(owner) : null;
         if (victim is null || victim is this
-                || victim.player.deathState == DeathState.alive || victim.teamId == teamId)
+                || victim.player.deathState == DeathState.alive || victim.death.teamId == death.teamId)
             return;
         if (!targets.corpse)
         {
@@ -3792,7 +3792,7 @@ private:
         }
         const p = player.position;
         if (marked && p.distanceSq(at) <= 10.0f ^^ 2)
-            victim.removedInsignia(this);
+            victim.death.removedInsignia(this);
     }
 
     /// An instant kill: `SMSG_SPELLINSTAKILLLOG` around, and damage of all the target's health.
@@ -4286,7 +4286,7 @@ private:
             health = cast(uint)(ulong(v.get!UNIT_FIELD_MAXHEALTH) * share / 100);
             mana = cast(uint)(ulong(v.get!UNIT_FIELD_MAXPOWER1(0)) * share / 100);
         }
-        other.resurrectRequested(player.guid, player.data.map, player.position, health, mana,
+        other.death.resurrectRequested(player.guid, player.data.map, player.position, health, mana,
             !spell.noResurrectTimer);
     }
 

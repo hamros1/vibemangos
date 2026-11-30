@@ -795,7 +795,7 @@ final class Surroundings
                 environmentalDamage(EnvironmentalDamage.exhausted,
                     suffocationDamage(maxHealth, uniform(0, level, me.map.random)));
             else if (me.player.deathState == DeathState.ghost)
-                me.repopAtGraveyard();
+                me.death.repopAtGraveyard();
             break;
         case MirrorTimerType.breath:
             environmentalDamage(EnvironmentalDamage.drowning, suffocationDamage(maxHealth, uniform(0, level, me.map.random)));
@@ -900,7 +900,7 @@ final class Surroundings
             // Dying costs a tenth of what it wears but killed by a player or by itself (WoWWiki "Death", 2006-07: the
             // exceptions PvP and "self-inflicted death"; a ghost dying of fatigue loses it too): drowning, fatigue and
             // lava cost it as a fall does (docs/FORMULAS.md "Durability"). Not a fall through the world.
-            me.playerDied(type != EnvironmentalDamage.fallToVoid);
+            me.death.playerDied(type != EnvironmentalDamage.fallToVoid);
         }
         return damage;
     }
@@ -962,8 +962,8 @@ final class Surroundings
         if (me.player.deathState == DeathState.alive)
             environmentalDamage(EnvironmentalDamage.fallToVoid, me.player.values.get!UNIT_FIELD_MAXHEALTH);
         if (me.player.deathState == DeathState.corpse)
-            me.buildPlayerRepop();
-        me.repopAtGraveyard(); // a game master spared too, as in CMaNGOS
+            me.death.buildPlayerRepop();
+        me.death.repopAtGraveyard(); // a game master spared too, as in CMaNGOS
     }
 }
 
@@ -1177,13 +1177,13 @@ unittest
     assert(opcodesOf(died).canFind(Opcode.SMSG_DURABILITY_DAMAGE_DEATH));
 
     // Drowned: the same tenth (it cost none; WoWWiki "Death": only PvP and self-inflicted deaths are free).
-    me.bringBack(1);
+    me.death.bringBack(1);
     anduin.read();
     me.surroundings.environmentalDamage(EnvironmentalDamage.drowning, 10_000);
     assert(player.deathState == DeathState.corpse && opcodesOf(anduin.read()).canFind(Opcode.SMSG_DURABILITY_DAMAGE_DEATH));
 
     // Back to life, then under the world: dead at once (shown as a fall), and a ghost.
-    me.bringBack(1);
+    me.death.bringBack(1);
     anduin.read();
     move(Opcode.MSG_MOVE_HEARTBEAT, at(100, -600));
     assert(hurt(anduin.read()) == [[2, 10_000]] && player.deathState == DeathState.ghost);

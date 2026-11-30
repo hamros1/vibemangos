@@ -342,14 +342,14 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
             ai.summonTotem(spell, i, value);
         break;
     case SpellEffect.selfResurrect: // SPELL_EFFECT_SELF_RESURRECT
-        p.selfResurrect(spell, i, value);
+        p.death.selfResurrect(spell, i, value);
         break;
     case SpellEffect.resurrect, SpellEffect.resurrectNew: // SPELL_EFFECT_RESURRECT (a share of health and mana), SPELL_EFFECT_RESURRECT_NEW (amounts)
         if (p !is null)
             p.resurrectEffect(spell, i, target, value, c);
         else // a creature's at a dead player (Mandokir's chained spirits): offered to come back beside the creature
             if (auto who = cast(typeof(p)) context.onlinePlayer(target))
-                who.resurrectedByCreature(spell, i, value, map.id, caster.position, caster.guid);
+                who.death.resurrectedByCreature(spell, i, value, map.id, caster.position, caster.guid);
         break;
     case SpellEffect.dispel: // SPELL_EFFECT_DISPEL
     {
