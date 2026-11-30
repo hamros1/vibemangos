@@ -290,8 +290,8 @@ unittest
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.session.opcodes;
     import dmangos.world.session.packets : ClientGroupName, ClientGuid, ClientPlayerLogin;
-    import dmangos.world.testclient;
-    import dmangos.world.testdata;
+    import dmangos.world.tests.testclient;
+    import dmangos.world.tests.testdata;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);

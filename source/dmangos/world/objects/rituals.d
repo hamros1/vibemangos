@@ -548,7 +548,7 @@ unittest
     import dmangos.world.spells.spellcast : SpellTargets, TargetFlags;
     import dmangos.world.spells.spellhandlers : testSpell;
     import dmangos.world.spells.spellids : SpellEffect;
-    import dmangos.world.testclient;
+    import dmangos.world.tests.testclient;
     import dmangos.world.objects.updatefields : UNIT_CHANNEL_SPELL, UNIT_FIELD_CHANNEL_OBJECT;
 
     auto db = newDatabase();
@@ -675,7 +675,7 @@ unittest
     import dmangos.world.core.grid : cellKeyAt;
     import dmangos.world.session.inworld : ArrivalAction;
     import dmangos.world.cluster.replication : encodeState;
-    import dmangos.world.testclient;
+    import dmangos.world.tests.testclient;
 
     auto db = newDatabase();
     auto casterNode = newCreationContext(db), calledNode = newCreationContext(db), next = newCreationContext(db);

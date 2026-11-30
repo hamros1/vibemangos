@@ -1789,8 +1789,8 @@ unittest
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.session.packets : ClientGuid;
     import dmangos.world.character.teleport : moveTo;
-    import dmangos.world.testclient;
-    import dmangos.world.testdata;
+    import dmangos.world.tests.testclient;
+    import dmangos.world.tests.testdata;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -1868,8 +1868,8 @@ unittest
     import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.session.packets : ClientGuid;
-    import dmangos.world.testclient;
-    import dmangos.world.testdata;
+    import dmangos.world.tests.testclient;
+    import dmangos.world.tests.testdata;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -1923,8 +1923,8 @@ unittest
     import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.session.packets : ClientGuid;
-    import dmangos.world.testclient;
-    import dmangos.world.testdata;
+    import dmangos.world.tests.testclient;
+    import dmangos.world.tests.testdata;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -1992,8 +1992,8 @@ unittest
     import std.format : format;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
-    import dmangos.world.testclient;
-    import dmangos.world.testdata;
+    import dmangos.world.tests.testclient;
+    import dmangos.world.tests.testdata;
     import dmangos.world.objects.updatefields;
 
     auto db = newDatabase();

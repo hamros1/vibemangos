@@ -166,8 +166,8 @@ unittest
 {
     import core.time : MonoTime, seconds;
     import dmangos.world.core.config : WorldConfig;
-    import dmangos.world.testclient : newCreationContext, newDatabase;
-    import dmangos.world.testdata : creatureInnkeeper, itemJerky;
+    import dmangos.world.tests.testclient : newCreationContext, newDatabase;
+    import dmangos.world.tests.testdata : creatureInnkeeper, itemJerky;
     import dmangos.world.data.worlddata : GameTele;
 
     auto db = newDatabase();

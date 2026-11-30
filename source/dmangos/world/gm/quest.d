@@ -550,8 +550,8 @@ unittest
     import dmangos.world.session.packets : ClientGuid;
     import dmangos.world.character.player : Player;
     import dmangos.world.character.quests : Quest, QuestState;
-    import dmangos.world.testclient;
-    import dmangos.world.testdata;
+    import dmangos.world.tests.testclient;
+    import dmangos.world.tests.testdata;
     import dmangos.world.objects.updatefields;
 
     auto db = newDatabase();

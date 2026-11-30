@@ -990,8 +990,8 @@ unittest
     import dmangos.world.character.player : DeathState, Player;
     import dmangos.world.spells.spellhandlers : testSpell;
     import dmangos.world.spells.spellids : DamageClass;
-    import dmangos.world.testclient;
-    import dmangos.world.testdata;
+    import dmangos.world.tests.testclient;
+    import dmangos.world.tests.testdata;
     import dmangos.world.objects.updatefields;
 
     auto db = newDatabase();
@@ -1103,8 +1103,8 @@ unittest
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.session.opcodes;
     import dmangos.world.session.packets : ClientGuid;
-    import dmangos.world.testclient;
-    import dmangos.world.testdata;
+    import dmangos.world.tests.testclient;
+    import dmangos.world.tests.testdata;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -1127,8 +1127,8 @@ unittest
     import dmangos.world.gm.commands : ChatColor, colored;
     import dmangos.world.objects.gameobject : GameObject, GameObjectSpawn, GameObjectTemplate, GameObjectType;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.testclient;
-    import dmangos.world.testdata;
+    import dmangos.world.tests.testclient;
+    import dmangos.world.tests.testdata;
     import dmangos.world.objects.updatefields;
 
     auto db = newDatabase();
@@ -1169,8 +1169,8 @@ unittest
     import dmangos.world.objects.movement : Position;
     import dmangos.world.session.opcodes;
     import dmangos.world.session.packets : ClientGuid;
-    import dmangos.world.testclient;
-    import dmangos.world.testdata;
+    import dmangos.world.tests.testclient;
+    import dmangos.world.tests.testdata;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -1273,8 +1273,8 @@ unittest
     import dmangos.world.session.opcodes : Opcode;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.session.packets : ClientGuid;
-    import dmangos.world.testclient;
-    import dmangos.world.testdata : creatureInnkeeper, innkeeperSpawn;
+    import dmangos.world.tests.testclient;
+    import dmangos.world.tests.testdata : creatureInnkeeper, innkeeperSpawn;
     import dmangos.world.objects.updatefields;
 
     auto db = newDatabase();

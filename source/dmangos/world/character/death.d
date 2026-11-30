@@ -786,7 +786,7 @@ unittest
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.character.player : DeathState, Player;
     import dmangos.world.cluster.replication : Replicator;
-    import dmangos.world.testclient;
+    import dmangos.world.tests.testclient;
     import dmangos.world.objects.updatefields : PLAYER_SELF_RES_SPELL, UNIT_FIELD_HEALTH;
 
     static final class CorpseReplicas : Replicator
@@ -863,8 +863,8 @@ unittest
     import dmangos.world.session.packets : ClientGuid, ClientTeleportAck;
     import dmangos.world.character.player : DeathState, PlayerFlags;
     import dmangos.world.character.teleport : moveTo;
-    import dmangos.world.testclient;
-    import dmangos.world.testdata;
+    import dmangos.world.tests.testclient;
+    import dmangos.world.tests.testdata;
     import dmangos.world.objects.updatefields;
     import dmangos.world.data.worlddata : GraveyardLink;
 
@@ -988,8 +988,8 @@ unittest
     import dmangos.world.session.opcodes;
     import dmangos.world.session.packets : ClientGuid;
     import dmangos.world.character.player : CharacterData, DeathState, PlayerFlags;
-    import dmangos.world.testclient;
-    import dmangos.world.testdata;
+    import dmangos.world.tests.testclient;
+    import dmangos.world.tests.testdata;
     import dmangos.world.objects.updatefields;
 
     auto db = newDatabase();
@@ -1030,8 +1030,8 @@ unittest
     import dmangos.world.session.packets : ClientGroupName, ClientGuid;
     import dmangos.world.character.player : DeathState;
     import dmangos.world.character.teleport : moveTo;
-    import dmangos.world.testclient;
-    import dmangos.world.testdata;
+    import dmangos.world.tests.testclient;
+    import dmangos.world.tests.testdata;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);

@@ -1,6 +1,6 @@
 /**
  * Every spell a creature casts in the data, cast by a creature that casts it, on the real data, each effect checked
- * against what the data says it does: the NPC side of `dmangos.world.realspellsweep`.
+ * against what the data says it does: the NPC side of `dmangos.world.tests.realspellsweep`.
  *
  * The spells, read from the world database at the run: `creature_ai_scripts` (the cast action, 11: its first
  * parameter), `creature_spell_list` (by the creatures whose `SpellList` names it), `creature_template_spells`
@@ -23,7 +23,7 @@
  * (ids, comma separated) sweeps only those, and says what each did; `DMANGOS_NPC_SWEEP_REPORT` names a file the
  * outcome of every spell is written to (`id<TAB>outcome<TAB>source<TAB>casters`).
  */
-module dmangos.world.realnpcsweep;
+module dmangos.world.tests.realnpcsweep;
 
 version (unittest):
 
@@ -34,12 +34,12 @@ import std.format : format;
 import dmangos.world.creatures.creature : Creature, TempSpawnType;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.session.opcodes : Opcode;
-import dmangos.world.realspelltests : haveRealData, RealWorld;
-import dmangos.world.realspellsweep : auraMeasureName, auraMeasureOn, harms, isImmunityMeasure, hasDispellable, objectNear, summoned,
+import dmangos.world.tests.realspelltests : haveRealData, RealWorld;
+import dmangos.world.tests.realspellsweep : auraMeasureName, auraMeasureOn, harms, isImmunityMeasure, hasDispellable, objectNear, summoned,
     summonsCreature, summonsObject, Who, whoOf;
 import dmangos.world.spells.spellids : AuraType, ImplicitTarget, SpellEffect;
 import dmangos.world.spells : SpellInfo;
-import dmangos.world.testclient : TestClient;
+import dmangos.world.tests.testclient : TestClient;
 import dmangos.world.combat.unit : UnitKind, UnitRef;
 import dmangos.world.objects.updatefields;
 import dmangos.world.data.worlddata : WorldData;
@@ -245,7 +245,7 @@ private uint[][string] scriptSpells(const WorldData data)
     }
 
     uint[][string] result;
-    const dir = buildNormalizedPath(dirName(__FILE_FULL_PATH__), "..", "scripts");
+    const dir = buildNormalizedPath(dirName(__FILE_FULL_PATH__), "..", "..", "scripts");
     foreach (file; dirEntries(dir, "*.d", SpanMode.shallow))
     {
         const text = readText(file.name);
@@ -1179,7 +1179,7 @@ private final class NpcSweeper
     {
         import dmangos.auth.accounts : AccountLevel;
         import dmangos.world.character.player : CharacterData, Player;
-        import dmangos.world.testclient : loggedIn;
+        import dmangos.world.tests.testclient : loggedIn;
 
         auto clock = &w.now;
         w.context.clock = () => *clock;
@@ -1276,7 +1276,7 @@ private string[uint] knownFailures()
     import std.path : buildNormalizedPath, dirName;
     import std.string : indexOf, lineSplitter, strip;
 
-    const path = buildNormalizedPath(dirName(__FILE_FULL_PATH__), "..", "..", "..", "tools", "harness",
+    const path = buildNormalizedPath(dirName(__FILE_FULL_PATH__), "..", "..", "..", "..", "tools", "harness",
         "realnpc-known.txt");
     string[uint] known;
     if (!path.exists)

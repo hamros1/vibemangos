@@ -971,12 +971,12 @@ package(dmangos.world):
 }
 
 // ---------------------------------------------------------------------------
-// Tests (the scripted client is in dmangos.world.testclient)
+// Tests (the scripted client is in dmangos.world.tests.testclient)
 // ---------------------------------------------------------------------------
 
 version (unittest)
 {
-    import dmangos.world.testclient;
+    import dmangos.world.tests.testclient;
 }
 
 /// A successful handshake, then the character list, a ping and an attempt to enter the world with a character
@@ -1183,7 +1183,7 @@ unittest
 unittest
 {
     import dmangos.world.objects : HighGuid, makeGuid;
-    import dmangos.world.testclient : TestPlayerRelay, loggedIn, newCreationContext;
+    import dmangos.world.tests.testclient : TestPlayerRelay, loggedIn, newCreationContext;
 
     auto db = newDatabase();
     auto home = newCreationContext(db), owner = newCreationContext(db);
@@ -1324,7 +1324,7 @@ unittest
 {
     import std.typecons : BlackHole;
     import dmangos.world.core.context : PlayerRelay;
-    import dmangos.world.testclient;
+    import dmangos.world.tests.testclient;
 
     auto client = TestClient(new WorldSession(newContext(newDatabase()), "127.0.0.1"), testKey);
     authenticate(client);
@@ -1586,8 +1586,8 @@ unittest
     import dmangos.world.session.packets : ClientGuid, ClientPlayerLogin;
     import dmangos.world.character.player : CharacterData;
     import dmangos.world.cluster.replication : encodeState, Replica;
-    import dmangos.world.testclient;
-    import dmangos.world.testdata;
+    import dmangos.world.tests.testclient;
+    import dmangos.world.tests.testdata;
     import dmangos.world.objects.updatefields;
 
     auto db = newDatabase();
@@ -1705,8 +1705,8 @@ unittest
     import dmangos.world.session.packets : ClientGuid, ClientPlayerLogin;
     import dmangos.world.character.player : CharacterData;
     import dmangos.world.cluster.replication : encodeState, Replica;
-    import dmangos.world.testclient;
-    import dmangos.world.testdata;
+    import dmangos.world.tests.testclient;
+    import dmangos.world.tests.testdata;
     import dmangos.world.objects.updatefields;
 
     auto db = newDatabase();

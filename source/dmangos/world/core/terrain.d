@@ -842,7 +842,7 @@ version (unittest)
 /// Heights between the points, areas per cell, holes and water, read back from the extractor's files.
 unittest
 {
-    import dmangos.world.testdata : testClientData;
+    import dmangos.world.tests.testdata : testClientData;
 
     const client = testClientData();
     const ushort[uint] flags = [12: 5, 40: 7];
@@ -904,7 +904,7 @@ unittest
 unittest
 {
     import std.file : mkdirRecurse, rmdirRecurse, tempDir, write;
-    import dmangos.world.testdata;
+    import dmangos.world.tests.testdata;
 
     const client = testClientData();
     const dir = buildPath(tempDir, imported!"std.format".format!"dmangos-terrain-test-%s"(imported!"std.process".thisProcessID));
@@ -938,7 +938,7 @@ void writeTestHouseVmaps(string dir)
     import dmangos.extractor.assembler : assembleVmaps;
     import dmangos.vmap.math : putBox, putVector, Vector3, AABox;
     import dmangos.vmap.model : modHasBound, putTag, rawVmapMagic;
-    import dmangos.world.testdata;
+    import dmangos.world.tests.testdata;
 
     mkdirRecurse(buildPath(dir, "Buildings"));
 
@@ -997,7 +997,7 @@ void writeTestHouseVmaps(string dir)
 unittest
 {
     import std.file : rmdirRecurse, tempDir;
-    import dmangos.world.testdata;
+    import dmangos.world.tests.testdata;
 
     const dir = buildPath(tempDir, imported!"std.format".format!"dmangos-vmap-test-%s"(imported!"std.process".thisProcessID));
     scope (exit)
@@ -1046,7 +1046,7 @@ unittest
     import std.conv : to;
     import dmangos.extractor.maps : buildTestAdt, convertAdt, TestTerrain;
     import dmangos.extractor.mmaps : buildGridTile;
-    import dmangos.world.testdata : testClientData;
+    import dmangos.world.tests.testdata : testClientData;
     import dmangos.bytes : ByteWriter;
 
     const dir = buildPath(tempDir, "dmangos-navload-" ~ thisProcessID.to!string);
@@ -1091,7 +1091,7 @@ unittest
     import dmangos.world.creatures.motion : FollowMovement, followSpline, launch, PointMovement, WaypointMovement, WaypointNode;
     import dmangos.world.objects.movement : MovementFlags, MoveType, Position;
     import dmangos.world.creatures.pet : PetState;
-    import dmangos.world.testdata : testClientData;
+    import dmangos.world.tests.testdata : testClientData;
     import dmangos.world.combat.unit : UnitRef;
 
     const directory = buildPath(tempDir, "dmangos-swim-path-" ~ thisProcessID.to!string);

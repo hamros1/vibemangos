@@ -220,7 +220,7 @@ package(dmangos.world):
 version (unittest)
 {
     import std.zlib : uncompress;
-    import dmangos.world.testclient;
+    import dmangos.world.tests.testclient;
     import dmangos.world.objects.updatefields : UNIT_FIELD_HEALTH;
 
     /// The decompressed body of an `SMSG_COMPRESSED_UPDATE_OBJECT`.

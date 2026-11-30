@@ -187,8 +187,8 @@ unittest
     import std.algorithm.searching : canFind;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.session.opcodes : Opcode;
-    import dmangos.world.testclient;
-    import dmangos.world.testdata;
+    import dmangos.world.tests.testclient;
+    import dmangos.world.tests.testdata;
     import dmangos.world.events.weatherservice : WeatherHost;
 
     auto db = newDatabase();

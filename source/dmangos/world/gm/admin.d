@@ -1514,8 +1514,8 @@ unittest
     import dmangos.world.session.opcodes;
     import dmangos.world.session.packets : ClientGuid;
     import dmangos.world.character.player : Player;
-    import dmangos.world.testclient;
-    import dmangos.world.testdata;
+    import dmangos.world.tests.testclient;
+    import dmangos.world.tests.testdata;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -1555,8 +1555,8 @@ unittest
     import dmangos.world.character.player : Player;
     import dmangos.world.character.playercreate : NewCharacter;
     import dmangos.world.spells.spellhandlers : testSpell;
-    import dmangos.world.testclient;
-    import dmangos.world.testdata;
+    import dmangos.world.tests.testclient;
+    import dmangos.world.tests.testdata;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -1654,7 +1654,7 @@ unittest
 unittest
 {
     import dmangos.world.gm.commands : ChatColor;
-    import dmangos.world.testclient;
+    import dmangos.world.tests.testclient;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -1688,7 +1688,7 @@ unittest
 {
     import dmangos.auth.accounts : BanState;
     import dmangos.world.gm.commands : ChatColor;
-    import dmangos.world.testclient;
+    import dmangos.world.tests.testclient;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);

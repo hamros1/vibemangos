@@ -10,7 +10,7 @@
 #   tools/harness/check.sh --quick    without the regression
 #   tools/harness/check.sh --fast [MODULE ...]
 #       the loop of one change (about a minute): every module compiled, the unit tests and real-data tests of the
-#       modules named (all of them if none: dmangos.world.realscripts_raids, or a prefix such as dmangos.cluster.),
+#       modules named (all of them if none: dmangos.world.tests.realscripts_raids, or a prefix such as dmangos.cluster.),
 #       and unoptimized servers in $BUILD/fastbin for a chaos case:
 #       WORLDSERVER=$BUILD/fastbin/worldserver AUTHSERVER=$BUILD/fastbin/authserver python3 tools/harness/chaos.py CASE
 #
@@ -72,7 +72,7 @@ if [ $mode != fast ]; then
     python3 "$REPO/tools/harness/spell-audit.py" env LD_LIBRARY_PATH="$(dirname "$MYSQL_LIB")" "$MARIADB_ROOT/usr/bin/mariadb" \
         -S "$SOCK" -u root classicmangos -- "$CLIENT_DATA/dbc" || { echo "FAIL: a learnable spell does what the server does not"; kill $servers_pid $unit_pid 2>/dev/null; exit 1; }
 fi
-stage "the tests on the real data (dmangos.world.realspelltests, the sweeps of every learnable spell and every"
+stage "the tests on the real data (dmangos.world.tests.realspelltests, the sweeps of every learnable spell and every"
 echo "   spell a creature casts, their known failures in tools/harness/realspell-known.txt and realnpc-known.txt)"
 shards=${CHECK_REAL_SHARDS:-$(jobs_for 2)}
 [ "$shards" -gt 12 ] && shards=12

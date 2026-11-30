@@ -772,7 +772,7 @@ version (unittest)
     import dmangos.world.objects.movement : Position;
     import dmangos.world.session.opcodes;
     import dmangos.world.character.player : PlayerFlags;
-    import dmangos.world.testclient;
+    import dmangos.world.tests.testclient;
     import dmangos.world.objects.updatefields;
 }
 
@@ -987,7 +987,7 @@ unittest
 {
     import std.algorithm.searching : count;
     import dmangos.world.objects.movement : MoveType;
-    import dmangos.world.testdata : itemJerky;
+    import dmangos.world.tests.testdata : itemJerky;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);

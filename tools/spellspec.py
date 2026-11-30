@@ -3,7 +3,7 @@
 description, with the numbers the spell's data gives filled in), and how it does it: what in it the data alone
 does not say, so the server's own code must (a dummy or script effect, a dummy aura, a proc, a class script, an
 aura state, a modifier of other spells). Each such spell is listed with where the server does it and whether a test
-casts it on the real data (source/dmangos/world/realspelltests.d, realclassspelltests.d, realclass_*.d). Writes docs/spells/.
+casts it on the real data (source/dmangos/world/tests/realspelltests.d, realclassspelltests.d, realclass_*.d). Writes docs/spells/.
 
     tools/spellspec.py MYSQL_COMMAND... -- DBC_DIR
 
@@ -301,7 +301,7 @@ def main():
                  'edit. Each spell a %s can learn (or that one of them casts, procs or triggers), its tooltip with the '
                  'numbers of its highest rank, and what the data alone does not say. **code**: the source files that '
                  'name one of its ranks; **real test**: a test casts it on the real data '
-                 '(source/dmangos/world/realspelltests.d, realclassspelltests.d, realclass_*.d).' % klass, '']
+                 '(source/dmangos/world/tests/realspelltests.d, realclassspelltests.d, realclass_*.d).' % klass, '']
         scripted = done = coded = 0
         plain = []
         for name, ids in entries:

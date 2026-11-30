@@ -359,8 +359,8 @@ unittest
     import dmangos.world.objects.movement : MovementFlags, MovementInfo, Position;
     import dmangos.world.spells.spellhandlers : testSpell;
     import dmangos.world.spells.spellids : SpellEffect;
-    import dmangos.world.testclient;
-    import dmangos.world.testdata;
+    import dmangos.world.tests.testclient;
+    import dmangos.world.tests.testdata;
     import dmangos.world.objects.updatefields;
 
     auto db = newDatabase();
@@ -524,8 +524,8 @@ unittest
     import dmangos.auth.accounts : AccountLevel;
     import dmangos.world.core.config : WorldConfig;
     import dmangos.world.objects.movement : MovementFlags, Position;
-    import dmangos.world.testclient;
-    import dmangos.world.testdata;
+    import dmangos.world.tests.testclient;
+    import dmangos.world.tests.testdata;
 
     enum Report { onPath, unacknowledged, offPath, expired }
     foreach (knockback; [false, true])

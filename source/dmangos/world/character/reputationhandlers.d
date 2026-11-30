@@ -356,8 +356,8 @@ unittest
     import dmangos.world.character.quests : Quest;
     import dmangos.world.combat.relations : ReputationRank;
     import dmangos.world.character.reputation : FactionFlag;
-    import dmangos.world.testclient;
-    import dmangos.world.testdata;
+    import dmangos.world.tests.testclient;
+    import dmangos.world.tests.testdata;
     import dmangos.world.objects.updatefields;
     import dmangos.world.data.worlddata : OnKillReputation;
 
@@ -437,7 +437,7 @@ unittest
     import dmangos.world.spells.spellcast : SpellTargets, TargetFlags;
     import dmangos.world.spells.spellhandlers : testSpell;
     import dmangos.world.spells.spellids : ImplicitTarget, SpellEffect;
-    import dmangos.world.testclient;
+    import dmangos.world.tests.testclient;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -471,7 +471,7 @@ unittest
     import dmangos.world.spells.auras : AuraType, makeAura;
     import dmangos.world.combat.relations : ReputationRank;
     import dmangos.world.spells.spellhandlers : testSpell;
-    import dmangos.world.testclient;
+    import dmangos.world.tests.testclient;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);

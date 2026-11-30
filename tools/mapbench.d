@@ -16,7 +16,7 @@ import dmangos.world.objects : makeGuid, HighGuid, UpdateData, UpdateValues;
 import dmangos.world.session.opcodes : Opcode;
 import dmangos.world.character.player : CharacterData, Player;
 import dmangos.world.character.playercreate : CharacterBuilder, CreationSettings, KnownAbilities;
-import dmangos.world.testdata;
+import dmangos.world.tests.testdata;
 import dmangos.world.objects.updatefields : TypeId;
 
 final class Viewer : Inhabitant

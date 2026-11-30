@@ -3,7 +3,7 @@
  * food's chewing at the heartbeat, an opening that calls the enemies near, a capture refused at the wrong
  * creature, a statue's stone skin, a hex that ends in its curses, the Wondervolt's shapes and hate halved.
  */
-module dmangos.world.worldspelltests;
+module dmangos.world.tests.worldspelltests;
 
 version (unittest):
 
@@ -17,8 +17,8 @@ import dmangos.world.session.opcodes : Opcode;
 import dmangos.world.spells.spellcast : SpellCastResult, SpellTargets, TargetFlags;
 import dmangos.world.spells.spellids;
 import dmangos.world.spells : SpellInfo;
-import dmangos.world.testclient;
-import dmangos.world.testdata;
+import dmangos.world.tests.testclient;
+import dmangos.world.tests.testdata;
 import dmangos.world.objects.updatefields;
 
 private enum Position here = Position(-8949.95f, -132.49f, 83.53f);
@@ -302,7 +302,7 @@ unittest
 unittest
 {
     import dmangos.script.api : ActionResult;
-    import dmangos.world.realspelltests : classWarriorId, haveRealData, RealWorld;
+    import dmangos.world.tests.realspelltests : classWarriorId, haveRealData, RealWorld;
 
     if (!haveRealData())
         return;

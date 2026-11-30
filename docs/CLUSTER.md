@@ -1566,7 +1566,7 @@ Frostwyrm Lair, where they spring his birth. It kills the worker that hosts Naxx
 | `ground`, second crash | After his death, on the worker that took over | Sapphiron dead and the waterfall to Kel'Thuzad open. The first worker is restarted beforehand so that the voters keep a majority |
 | `air` | After his first Icebolt froze one member and before Frost Breath began. The other two stood within 10 yards of the frozen member, so no other was frozen; one then moved behind the ice block and one into the open | The same Sapphiron in the air and the same single ice block GUID. The frozen member still had Icebolt and its immunity. The breath began 12 s after recovery, as the saved timer left, and landed once. It struck the member in the open for about 80,000 to 110,000 and did not hit the member behind the block. He landed and the block melted |
 
-The real-data tests in `source/dmangos/world/realscripts_raids.d` cover the same crash points in
+The real-data tests in `source/dmangos/world/tests/realscripts_raids.d` cover the same crash points in
 cluster mode. They add a crash with the breath begun, where the cast resumes and lands once, and a
 wipe in the air phase followed by a crash, after which one Sapphiron waits at home and can be
 fought again.
@@ -1585,7 +1585,7 @@ who see 80 yards, and the four take them on. The test kills the worker that host
 | `kills`, second crash | After Korth'azz's death, just after the checkpoint of Zeliek's, on the worker that took over | Before the crash no chest stood after the third death, and with the fourth the door and the quarter's portal opened and one chest came. After recovery the same single chest (GUID 5330075), the four dead and the door open. The first worker is restarted beforehand so that the voters keep a majority |
 | `wipe` | Blaumeux and Mograine slain, then the raid killed with `.killplr`. The crash came just after the checkpoint of the wipe, with the two slain home again | The four alive at home with their GUIDs, no spirit, and the door open. Pulled again, the door shut. Slain, they left one chest |
 
-The real-data tests in `source/dmangos/world/realscripts_raids.d` cover the same crash points in
+The real-data tests in `source/dmangos/world/tests/realscripts_raids.d` cover the same crash points in
 cluster mode. They add a crash with the last death saved and the checkpoint after it lost: the
 copy comes back with the encounter done, the door open and the same single chest.
 ### Stratholme's crash points
@@ -1601,12 +1601,12 @@ points:
 | `ysida` | The leader, on "Dead Man's Plea", opened the gauntlet's gate: the Baron's run began and Ysida came to her cage | The same Ysida (same GUID), caged and out of reach. The leader came back at the gate, where the checkpoint saved him |
 | `ysida`, second crash | The Baron slain: the quest's objective done and her cage open, on the worker that took over | The same Ysida, free, by her open cage. The leader handed the quest in to her, and it was saved rewarded |
 
-The real-data tests in `source/dmangos/world/realscripts_dungeons.d` cover the same crash points in
+The real-data tests in `source/dmangos/world/tests/realscripts_dungeons.d` cover the same crash points in
 cluster mode, with Timmy and the Postmaster, and a save without Ysida, which calls her again. They
 also cover Tuten'kash and the waves before him, Gahz'rilla, the pyramid's siege, the Disciple of
 Naralex at his first corner, Emi with Grubbis out and after his death, and Mograine fallen with
 Whitemane on her way, each with a crash. The real-data tests in
-`source/dmangos/world/realscripts_raids.d` cover Thaddius after a handoff during his adds' fight,
+`source/dmangos/world/tests/realscripts_raids.d` cover Thaddius after a handoff during his adds' fight,
 after a crash in his ten seconds, with the checkpoint after the adds' deaths lost, with the second
 death's write lost, and in his own fight, his door shut throughout.
 
@@ -1622,7 +1622,7 @@ with `SIGKILL`, just after an encounter checkpoint, at these points:
 | `waves`, second crash | After the raid left his chamber (a wipe in his first phase), on the worker that took over | Back in his chamber: Kel'Thuzad at home and touchable, no minion and the chamber open. The trigger began his fight again, and the alcoves' 63 soldiers came 4 s later, once each. The first worker is restarted beforehand so that the voters keep a majority |
 | `guardians` | In his last phase, after he called for aid below 40%: two Guardians of Icecrown come, one shackled by the leader (a priest), just after his next checkpoint | The same Kel'Thuzad at the saved health, within 1%, with the chamber shut. The same two guardians (same GUIDs), the shackled one still carrying Shackle Undead. The third came on the saved timer, counted without the outage, and five came in all, each once. Slain, he opened his chamber |
 
-The real-data tests in `source/dmangos/world/realscripts_raids.d` cover the same crash points in
+The real-data tests in `source/dmangos/world/tests/realscripts_raids.d` cover the same crash points in
 cluster mode, with exact counts: twelve abominations and ten soul weavers come in his first phase
 across the crash, and he fights 5:25 into it. They add his Chains: crashed two seconds after the
 Chains took five of six raiders, the five come back under his control (charmed by him, not in
@@ -1647,7 +1647,7 @@ checkpoint, at these points:
 | `majordomo`, second crash | After his surrender was saved, on the worker that took over (the first restarted beforehand) | Neither Majordomo (he waits by Ragnaros' lair) nor a guard where he fought; his encounter still done |
 | `wipe` | The members killed with `.killplr` while he fought, just after the wipe was saved (his encounter failed) | No Ragnaros, and Majordomo by the lair again (another GUID). Asked, he summoned Ragnaros anew (another GUID), who fought the members |
 
-The real-data tests in `source/dmangos/world/realscripts_raids.d` cover the same crash points in
+The real-data tests in `source/dmangos/world/tests/realscripts_raids.d` cover the same crash points in
 cluster mode. They add a crash under the lava with three of his sons slain: the same five come back
 and he stays under until they are slain. Majordomo crashed with three guards slain and him at 80%
 comes back at his health with the same five. A crash between the summoning and the pull brings
@@ -1665,7 +1665,7 @@ points:
 | `arlokk`, second crash | After her death, just after its checkpoint, on the worker that took over | The forcefield open, no Arlokk, and the gong, struck again, called none |
 | `mandokir` | The leader slew the Vilebranch Speaker, and Mandokir set off down from his perch: just after the checkpoint of the Speaker's death, before he was down | Mandokir on his perch, untouchable, with the same GUID. He came down and attacked the members about 5 s after recovery |
 
-The real-data tests in `source/dmangos/world/realscripts_raids.d` cover the same crash points in
+The real-data tests in `source/dmangos/world/tests/realscripts_raids.d` cover the same crash points in
 cluster mode. They add a crash in the gong's ten seconds, before Arlokk comes: her fight fails, the
 forcefield opens and the gong calls her again. High Priest Thekal's test crashes the worker with
 Zealot Zath down: he comes back down, rises on his saved timer, and the three brought down together
@@ -1687,7 +1687,7 @@ encounter checkpoint, at these points:
 | `viscidus`, second crash | After his death, on the worker that had taken the copy over (the first restarted beforehand) | No Viscidus |
 | `army` | In the Ruins, Kurinnaxx slain, General Andorov had walked to the gates and been asked to lead the attack; the first two waves were beaten, and Captain Drenn's, the third, charged. The crash came just after the checkpoint of that charge. The members do not strike back, so Drenn was never hurt | The same Andorov (same GUID) where he fights and the same four Kaldorei. Drenn, with no snapshot of a hurt creature, was back home, and his wave, the one under way, charged once more with Rajaxx's yell; the two beaten did not come again. The next four followed; Rajaxx came, fell, and Andorov traded |
 
-The real-data tests in `source/dmangos/world/realscripts_raids.d` cover the same crash points in
+The real-data tests in `source/dmangos/world/tests/realscripts_raids.d` cover the same crash points in
 cluster mode, and those the chaos suite cannot reach. The army's third wave with Captain Drenn
 struck: he fought on after the crash, and his wave did not charge again. Viscidus shattered with two
 globs slain: he rose within seconds with the share of the eight lost with the worker, and slain, his

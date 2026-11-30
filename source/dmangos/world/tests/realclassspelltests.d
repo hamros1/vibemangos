@@ -1,9 +1,9 @@
 /**
  * The class abilities (`dmangos.world.spells.classspells`, `dmangos.world.spells.procs`, `dmangos.scripts.spells`) tested on the
- * real data (`dmangos.world.realspelltests`): the spells as the client's DBC files and the world database have them,
+ * real data (`dmangos.world.tests.realspelltests`): the spells as the client's DBC files and the world database have them,
  * cast by characters of their class. Each test here names what a test with invented fields missed.
  */
-module dmangos.world.realclassspelltests;
+module dmangos.world.tests.realclassspelltests;
 
 version (unittest):
 
@@ -14,9 +14,9 @@ import dmangos.world.spells.auras : makeAura;
 import dmangos.world.creatures.creature : Creature;
 import dmangos.world.core.defines : PlayerClass, Power;
 import dmangos.world.session.opcodes : Opcode;
-import dmangos.world.realspelltests : haveRealData, RealWorld;
+import dmangos.world.tests.realspelltests : haveRealData, RealWorld;
 import dmangos.world.spells.spellcast : SpellCastResult;
-import dmangos.world.testclient;
+import dmangos.world.tests.testclient;
 import dmangos.world.objects.updatefields;
 
 /// The spell logs of `opcode` (damage, heal, energize: each a target, a caster, the spell, then its amount; an

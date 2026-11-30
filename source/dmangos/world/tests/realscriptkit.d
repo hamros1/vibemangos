@@ -1,5 +1,5 @@
 /**
- * What a test of a dungeon's scripts on the real data needs (`dmangos.world.realscripts_dungeons`): a character in a
+ * What a test of a dungeon's scripts on the real data needs (`dmangos.world.tests.realscripts_dungeons`): a character in a
  * copy of the real map, the real creatures of its world database spawns (or the scripts' own summons), the world's
  * tick run for a while, and what the client was told meanwhile: the creatures' lines (`script_texts`), their casts
  * (`SMSG_SPELL_START`, `SMSG_SPELL_GO`), the creatures summoned, the doors' states, the copy's saved `instance.data`.
@@ -7,9 +7,9 @@
  * A dungeon is entered as a player enters it (`teleportTo`, the client's `MSG_MOVE_WORLDPORT_ACK`), its entrance's
  * requirements aside; its cells load around the character, as they do for a player. The character is kept alive
  * (its health topped up each step: "god-like", so a fight can be watched to its end) unless a test wants a wipe.
- * Run only where `DMANGOS_REAL_DATA` names the data (`dmangos.world.realspelltests`).
+ * Run only where `DMANGOS_REAL_DATA` names the data (`dmangos.world.tests.realspelltests`).
  */
-module dmangos.world.realscriptkit;
+module dmangos.world.tests.realscriptkit;
 
 version (unittest):
 
@@ -23,12 +23,12 @@ import dmangos.world.core.map : Map, MapObject;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.session.opcodes : ChatType, Opcode;
 import dmangos.world.character.player : Player;
-import dmangos.world.realspelltests : haveRealData, RealWorld;
-import dmangos.world.testclient : TestClient;
+import dmangos.world.tests.realspelltests : haveRealData, RealWorld;
+import dmangos.world.tests.testclient : TestClient;
 import dmangos.world.combat.unit : Blow, dealDamage, UnitRef;
 import dmangos.world.objects.updatefields;
 
-public import dmangos.world.realspelltests : haveRealData;
+public import dmangos.world.tests.realspelltests : haveRealData;
 
 /// A creature's line the client was told (`SMSG_MESSAGECHAT`).
 struct Said

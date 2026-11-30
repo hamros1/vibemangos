@@ -97,7 +97,7 @@ unittest
     import dmangos.world.core.config : WorldConfig;
     import dmangos.world.data.database : WorldDatabase;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.testclient : newCreationContext, newDatabase;
+    import dmangos.world.tests.testclient : newCreationContext, newDatabase;
     import std.typecons : AutoImplement;
 
     static abstract class FailsFirstRead : WorldDatabase

@@ -300,8 +300,8 @@ unittest
     import dmangos.world.character.player : Player;
     import dmangos.world.character.teleport : moveTo;
     import dmangos.world.core.terrain : pointAt;
-    import dmangos.world.testclient;
-    import dmangos.world.testdata;
+    import dmangos.world.tests.testclient;
+    import dmangos.world.tests.testdata;
     import dmangos.world.objects.updatefields;
 
     // One tile: Elwynn in its first eight rows of cells, Goldshire beyond.
@@ -367,7 +367,7 @@ unittest
     import dmangos.dbc : buildDbc;
     import dmangos.world.data.clientdata : mailTemplateFormat;
     import dmangos.world.character.player : Player;
-    import dmangos.world.testclient;
+    import dmangos.world.tests.testclient;
     import dmangos.world.objects.updatefields : PLAYER_NEXT_LEVEL_XP, PLAYER_XP;
     import dmangos.world.data.worlddata : LevelRewardMail;
 

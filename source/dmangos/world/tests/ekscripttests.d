@@ -3,7 +3,7 @@
  * ambush until its summoned ambushers are dead (`SummonedDied`), and a creature that fights a player
  * on a quest until it gives up (its faction, death prevention and evading).
  */
-module dmangos.world.ekscripttests;
+module dmangos.world.tests.ekscripttests;
 
 version (unittest):
 
@@ -16,8 +16,8 @@ import dmangos.world.creatures.creature : Creature, CreatureSpawn;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.session.opcodes : Opcode;
 import dmangos.world.character.quests : Quest, QuestState;
-import dmangos.world.testclient;
-import dmangos.world.testdata;
+import dmangos.world.tests.testclient;
+import dmangos.world.tests.testdata;
 import dmangos.world.objects.updatefields;
 
 /// Miran: walks, stops for the Dark Iron ambush, goes on when both raiders are dead, and completes the quest.

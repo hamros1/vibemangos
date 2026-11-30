@@ -2,10 +2,10 @@
  * The combat rules (docs/FORMULAS.md, "The melee attack table", "Spell resistance", "Procs", "Diminishing
  * returns") on the real data: characters, creatures, spells and Blizzard's proc data as the world database, the
  * client's DBC files and data/procs.csv have them. Each test names the sourced number and what the rule before gave.
- * They run only with `DMANGOS_REAL_DATA` (`dmangos.world.realspelltests`); the proc tests only with data/procs.csv
+ * They run only with `DMANGOS_REAL_DATA` (`dmangos.world.tests.realspelltests`); the proc tests only with data/procs.csv
  * (tools/fetch-procs.py).
  */
-module dmangos.world.realrules_combat;
+module dmangos.world.tests.realrules_combat;
 
 version (unittest):
 
@@ -17,10 +17,10 @@ import dmangos.world.character : Character;
 import dmangos.world.combat;
 import dmangos.world.creatures.creature : Creature, TempSpawnType;
 import dmangos.world.character.player : Player;
-import dmangos.world.realspelltests : classMageId, classWarriorId, haveRealData, RealWorld;
+import dmangos.world.tests.realspelltests : classMageId, classWarriorId, haveRealData, RealWorld;
 import dmangos.world.spells : SpellInfo;
-import dmangos.world.testclient;
-import dmangos.world.testdata : raceOrc;
+import dmangos.world.tests.testclient;
+import dmangos.world.tests.testdata : raceOrc;
 
 /// `entry` spawned two yards east of `who`, facing it.
 private Creature spawnNear(ref RealWorld w, ref TestClient who, uint entry)

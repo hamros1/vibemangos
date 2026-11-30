@@ -388,8 +388,8 @@ unittest
     import dmangos.world.core.defines : equipmentSlotMainhand, inventorySlotBag0;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.spells : SpellInfo;
-    import dmangos.world.testclient;
-    import dmangos.world.testdata : itemSword;
+    import dmangos.world.tests.testclient;
+    import dmangos.world.tests.testdata : itemSword;
     import dmangos.world.character.inventory : itemPos;
 
     auto db = newDatabase();

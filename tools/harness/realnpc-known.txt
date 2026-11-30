@@ -1,4 +1,4 @@
-# Spells creatures cast that the NPC sweep (source/dmangos/world/realnpcsweep.d) casts on the real data and that
+# Spells creatures cast that the NPC sweep (source/dmangos/world/tests/realnpcsweep.d) casts on the real data and that
 # do not yet do what their data says, each with why: "id: cause". The sweep fails at a failure not listed here, and
 # says which listed ones pass now (take them off). Generated from the sweep's own classification
 # (DMANGOS_NPC_SWEEP_REPORT); the causes: "not done: <effect>" (dmangos.world.spells.spelleffects.doneBy says a creature's

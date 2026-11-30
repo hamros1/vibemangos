@@ -1,9 +1,9 @@
 /**
  * World PvP (`dmangos.world.events.worldpvp`) on the real data: the towers of the Eastern Plaguelands and Silithus's Silithyst,
  * with the client's DBC files and the world database's capture points, spells, game objects, scripts and quests. Run
- * only where `DMANGOS_REAL_DATA` names the data (`dmangos.world.realspelltests`).
+ * only where `DMANGOS_REAL_DATA` names the data (`dmangos.world.tests.realspelltests`).
  */
-module dmangos.world.realworldpvp;
+module dmangos.world.tests.realworldpvp;
 
 version (unittest):
 
@@ -14,9 +14,9 @@ import dmangos.world.objects.gameobject : GameObject;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.session.opcodes : Opcode;
 import dmangos.world.character.player : CharacterData, Player;
-import dmangos.world.realspelltests : haveRealData, RealWorld;
-import dmangos.world.testclient;
-import dmangos.world.testdata : raceHuman, raceOrc;
+import dmangos.world.tests.realspelltests : haveRealData, RealWorld;
+import dmangos.world.tests.testclient;
+import dmangos.world.tests.testdata : raceHuman, raceOrc;
 import dmangos.world.events.worldpvp;
 
 private:

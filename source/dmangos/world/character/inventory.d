@@ -2302,7 +2302,7 @@ private:
 
 version (unittest)
 {
-    import dmangos.world.testdata;
+    import dmangos.world.tests.testdata;
 
     /// A warrior who knows swords, staves and bows.
     private final class TestOwner : InventoryOwner

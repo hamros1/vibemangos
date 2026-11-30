@@ -858,7 +858,7 @@ version (unittest)
     import dmangos.world.spells.spellcast : SpellTargets, TargetFlags;
     import dmangos.world.spells.spellids;
     import dmangos.world.spells : SpellInfo;
-    import dmangos.world.testclient : ServerPacketRead, TestClient;
+    import dmangos.world.tests.testclient : ServerPacketRead, TestClient;
 
     /**
      * A world for the effects' tests: Anduin, a human warrior of level 60 with 3000 health, beside the innkeeper,
@@ -884,8 +884,8 @@ version (unittest)
             import dmangos.world.data.clientdata : factionTemplateFormat, spellCastTimesFormat, spellDurationFormat,
                 spellRadiusFormat, spellRangeFormat;
             import dmangos.world.objects : HighGuid, makeGuid;
-            import dmangos.world.testclient : loggedIn, newCreationContext, newDatabase;
-            import dmangos.world.testdata : creatureInnkeeper, innkeeperSpawn;
+            import dmangos.world.tests.testclient : loggedIn, newCreationContext, newDatabase;
+            import dmangos.world.tests.testdata : creatureInnkeeper, innkeeperSpawn;
             import dmangos.world.objects.updatefields;
 
             db = newDatabase();
@@ -988,7 +988,7 @@ unittest
 unittest
 {
     import dmangos.world.spells.auras : AuraType;
-    import dmangos.world.testclient : loggedIn;
+    import dmangos.world.tests.testclient : loggedIn;
 
     auto a = new Arena;
     auto other = loggedIn(a.context, a.db, 8, "Varian", Position(-8950.5f, -131.5f, 83.53f, 1.97f));
@@ -1063,7 +1063,7 @@ unittest
 unittest
 {
     import std.algorithm.searching : canFind;
-    import dmangos.world.testclient : opcodesOf;
+    import dmangos.world.tests.testclient : opcodesOf;
     import dmangos.world.objects.updatefields;
 
     auto a = new Arena;
@@ -1152,7 +1152,7 @@ unittest
     import dmangos.world.spells.auras : AuraSet, AuraType;
     import dmangos.world.core.defines : UnitFlags;
     import dmangos.world.session.packets : ClientGuid;
-    import dmangos.world.testclient : opcodesOf;
+    import dmangos.world.tests.testclient : opcodesOf;
     import std.algorithm.searching : canFind;
     import dmangos.world.objects.updatefields;
 
@@ -1271,7 +1271,7 @@ unittest
     import dmangos.dbc : buildDbc;
     import dmangos.world.data.clientdata : lockFormat;
     import dmangos.world.spells.auras : makeAura;
-    import dmangos.world.testclient : loggedIn, newCreationContext;
+    import dmangos.world.tests.testclient : loggedIn, newCreationContext;
     import dmangos.world.cluster.replication : encodeState;
     import dmangos.world.core.grid : cellKeyAt;
 
@@ -1322,7 +1322,7 @@ unittest
 {
     import std.algorithm.searching : canFind;
     import dmangos.world.spells.auras : AuraType;
-    import dmangos.world.testclient : opcodesOf;
+    import dmangos.world.tests.testclient : opcodesOf;
     import dmangos.world.objects.updatefields;
 
     auto a = new Arena;
@@ -1372,7 +1372,7 @@ unittest
     import std.algorithm.searching : count;
     import std.random : Random;
     import dmangos.world.spells.auras : AuraType;
-    import dmangos.world.testdata : creatureInnkeeper;
+    import dmangos.world.tests.testdata : creatureInnkeeper;
     import dmangos.world.combat.unit : Blow, dealDamage;
     import dmangos.world.objects.updatefields;
 

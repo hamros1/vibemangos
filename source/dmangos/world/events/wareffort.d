@@ -899,7 +899,7 @@ version (unittest)
         import dmangos.world.events.gameevents : GameEvent, ScheduleType;
         import dmangos.world.objects.gameobject : GameObjectSpawn;
         import dmangos.world.core.grid : cellKeyAt;
-        import dmangos.world.testdata : testClientData, testWorldData;
+        import dmangos.world.tests.testdata : testClientData, testWorldData;
 
         auto client = testClientData();
         auto data = testWorldData(client);
@@ -934,7 +934,7 @@ unittest
 {
     import dmangos.world.character : Character;
     import dmangos.world.character.player : CharacterData;
-    import dmangos.world.testclient;
+    import dmangos.world.tests.testclient;
 
     auto db = newDatabase();
     auto context = warEffortWorld(db, "1 0");
@@ -976,7 +976,7 @@ unittest
 unittest
 {
     import dmangos.cluster.protocol : ServiceCall, ServiceNews, ServiceReply;
-    import dmangos.world.testclient : newDatabase;
+    import dmangos.world.tests.testclient : newDatabase;
 
     auto dbA = newDatabase(), dbB = newDatabase();
     auto a = warEffortWorld(dbA, "1 0 5"), b = warEffortWorld(dbB, "");

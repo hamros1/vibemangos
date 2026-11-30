@@ -1339,7 +1339,7 @@ version (unittest)
 
     private Creature testCreature(CreatureSpawn spawn, uint extraFlags = 0, uint habitat = 1)
     {
-        import dmangos.world.testdata : testClientData;
+        import dmangos.world.tests.testdata : testClientData;
 
         auto t = new CreatureTemplate;
         t.entry = spawn.entry;

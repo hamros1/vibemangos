@@ -1891,7 +1891,7 @@ uint chooseLevel(const ref CreatureTemplate t, ref Random rng)
 
 unittest
 {
-    import dmangos.world.testdata : testClientData;
+    import dmangos.world.tests.testdata : testClientData;
 
     CreatureTemplate hogger;
     hogger.entry = 448;

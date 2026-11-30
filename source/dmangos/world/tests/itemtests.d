@@ -2,7 +2,7 @@
  * Session tests of what items and professions do (`dmangos.world.character.itemuse`, `dmangos.world.character.professions`): the
  * packets and errors the client gets, as CMaNGOS sends them.
  */
-module dmangos.world.itemtests;
+module dmangos.world.tests.itemtests;
 
 version (unittest):
 
@@ -19,8 +19,8 @@ import dmangos.world.character.player : Player;
 import dmangos.world.spells.spellcast : SpellCastResult, SpellTargets, TargetFlags;
 import dmangos.world.spells.spellhandlers : testSpell;
 import dmangos.world.spells.spellids : DamageClass;
-import dmangos.world.testclient;
-import dmangos.world.testdata;
+import dmangos.world.tests.testclient;
+import dmangos.world.tests.testdata;
 import dmangos.world.objects.updatefields;
 
 /// What `SMSG_CAST_RESULT` says: the reason (`ok` for success) and the number after it, if any.

@@ -348,7 +348,7 @@ unittest
     import dmangos.world.objects.movement : Position;
     import dmangos.world.session.opcodes : Opcode;
     import dmangos.world.session.packets : ClientGuid;
-    import dmangos.world.testclient;
+    import dmangos.world.tests.testclient;
     import dmangos.world.objects : HighGuid, makeGuid;
 
     auto db = newDatabase();

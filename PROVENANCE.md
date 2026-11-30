@@ -798,7 +798,7 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
   `spell_judgement_of_wisdom_intermediate`, `spell_swiftmend`, `spell_curse_of_doom`, `spell_power_infusion`,
   `spell_shatter_mage`, `spell_retaliation_warrior`, `spell_blessing_of_light`, `spell_healing_way`, `spell_seal_of_the_crusader`, `spell_shadowguard`, `spell_blizzard`
 * Constants: `IsSealSpell`, `REACTIVE_TIMER_START`, `SPELL_ATTR_EX_DRAIN_ALL_POWER`, `TRIGGERED_IGNORE_HIT_CALCULATION`
-* Not from an emulator (2026-11-20, from the 1.12 tooltips and data; tested in world/realclass_paladin_shaman_druid.d):
+* Not from an emulator (2026-11-20, from the 1.12 tooltips and data; tested in world/tests/realclass_paladin_shaman_druid.d):
   Seal of Righteousness' swing damage (the tooltip's expression: its amount by the weapon's speed in hundredths) and
   Improved Seal of Righteousness on it; Blessing of Light by the heal spell's own coefficient; Eye for an Eye (its
   share of a spell's crit, at most half the paladin's health); a spell's `TargetCreatureType` at its target; a dummy
@@ -819,7 +819,7 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
   (`summonPossessedEffect`)
 * Not from an emulator: Add Target Trigger talents roll once a target, the caster only alone (Relentless Strikes' tooltip); Ruthlessness and Seal Fate cast once, after the finishing move
 
-## world/classspelltests.d
+## world/tests/classspelltests.d
 
 * Projects: CMaNGOS (the spells' fields as the world database has them)
 
@@ -1399,12 +1399,12 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
   Mastery's rage kept by its script number's rank, Improved Sap's stealth, Pathfinding on the aspects' speed, Entrapment on a trap's effect only.
 * Not from an emulator: Improved Mend Pet (24406, its tooltip's, at its amount's chance a tick) and Improved Scorpid Sting (its tooltip's 10% a rank of the strength reduced, as 19486)
 
-## world/realclass_pets.d
+## world/tests/realclass_pets.d
 
 * Not from an emulator: tests of the 1.12.1 tooltips' claims of the warlock's and the hunter's pet talents on the
   client's DBC files and the classic world database.
 
-## world/realclass_warrior_rogue_hunter.d
+## world/tests/realclass_warrior_rogue_hunter.d
 
 * Not from an emulator: tests of the 1.12.1 tooltips' claims on the client's DBC files and the classic world database.
 
@@ -1443,26 +1443,26 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
 * Not from an emulator: `questXp`, from 1.12's quest money and Wowpedia's falloff (docs/FORMULAS.md, "Quest experience")
 * Constants: `MAX_QUEST_LOG_SIZE`, `QUEST_OBJECTIVES_COUNT`, `QUEST_REWARDS_COUNT`, `QUEST_REWARD_CHOICES_COUNT`, `SMSG_QUESTGIVER_QUEST_INVALID`
 
-## world/realscriptkit.d
+## world/tests/realscriptkit.d
 
 * Not from an emulator: a harness for tests of the scripts on the client's DBC files and the classic world database.
 
-## world/realscripts_dungeons.d
+## world/tests/realscripts_dungeons.d
 
 * Not from an emulator: tests of the five-player dungeons' scripts on the client's DBC files and the classic world
   database; the expectations from the data, then Wowpedia's and warcraft.wiki.gg's pages of the encounters, with
   ScriptDev2's scripts (`AI/ScriptDevAI/scripts`) as a second opinion.
 
-## world/realclassspelltests.d
+## world/tests/realclassspelltests.d
 
 * Projects: CMaNGOS (the client's DBC files and its classic world database, as the server runs on them)
 
-## world/realrules_world2.d
+## world/tests/realrules_world2.d
 
 * Not from an emulator: tests of the stats and regeneration rules, loot, the economy and the timers of docs/FORMULAS.md
   on the client's DBC files and the classic world database.
 
-## world/realrules_combat.d
+## world/tests/realrules_combat.d
 
 * Not from an emulator: tests of the attack table, spell resistance, Blizzard's proc data and diminishing returns
   on the client's DBC files, the classic world database and data/procs.csv.
@@ -1473,29 +1473,29 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
 * Files: `Master.cpp`, `World.cpp`
 * Constants: `REALM_FLAG_OFFLINE`
 
-## world/realscriptkit_raids.d
+## world/tests/realscriptkit_raids.d
 
 * Not from an emulator: a test harness (a raid's copy or a place on a continent, god-like characters, what their
   client was sent) on the client's DBC files and the classic world database.
 
-## world/realscripts_raids.d
+## world/tests/realscripts_raids.d
 
 * Not from an emulator: tests of the raids' scripts on the client's DBC files and the classic world database; what
   each encounter must do from its data (`creature_template`, `script_texts`, the spells' rows), the encounters as
   Wowpedia and warcraft.wiki.gg describe them, and the scripts' own documentation (CMaNGOS ScriptDev only as a
   second opinion).
 
-## world/realscripts_world.d
+## world/tests/realscripts_world.d
 
 * Not from an emulator: tests of the world's scripts (the escort quests the scripts start, found in their sources)
   on the client's DBC files and the classic world database: `quest_template`, `script_waypoint` and
   `waypoint_path`, `script_texts`; CMaNGOS ScriptDev's escort AI (`MAX_PLAYER_DISTANCE`) as a second opinion.
 
-## world/realsystems.d
+## world/tests/realsystems.d
 
 * Projects: none (the 1.12.1 client's data and the world database; docs/FORMULAS.md)
 
-## world/realspellsweep.d
+## world/tests/realspellsweep.d
 
 * Projects: CMaNGOS (cross-checked against)
 * Functions: `CalculateSpellDuration` (the oracle's durations), `Player::AddCooldown` (no `SMSG_SPELL_COOLDOWN` for a

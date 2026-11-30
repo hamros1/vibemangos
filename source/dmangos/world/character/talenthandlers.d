@@ -459,8 +459,8 @@ unittest
     import dmangos.world.session.opcodes;
     import dmangos.world.character.player : Player;
     import dmangos.world.spells.spellhandlers : testSpell;
-    import dmangos.world.testclient;
-    import dmangos.world.testdata;
+    import dmangos.world.tests.testclient;
+    import dmangos.world.tests.testdata;
     import dmangos.world.objects.updatefields;
 
     auto db = newDatabase();
@@ -541,8 +541,8 @@ unittest
     import dmangos.world.session.packets : ClientItemPos, ClientSwapInvItem;
     import dmangos.world.character.player : Player;
     import dmangos.world.spells.spellhandlers : testSpell;
-    import dmangos.world.testclient;
-    import dmangos.world.testdata;
+    import dmangos.world.tests.testclient;
+    import dmangos.world.tests.testdata;
     import dmangos.world.objects.updatefields;
 
     auto db = newDatabase();

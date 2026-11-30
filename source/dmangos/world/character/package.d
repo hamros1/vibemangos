@@ -1049,8 +1049,8 @@ version (unittest)
     import core.time : MonoTime, msecs;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.session.opcodes : Opcode;
-    import dmangos.world.testclient;
-    import dmangos.world.testdata;
+    import dmangos.world.tests.testclient;
+    import dmangos.world.tests.testdata;
     import dmangos.world.core.defines : UnitFlags;
     import dmangos.world.combat.relations : PlayerFlagsPvP;
     import dmangos.world.objects.updatefields;
@@ -1294,8 +1294,8 @@ unittest
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.session.opcodes : Opcode;
     import dmangos.world.spells.spellcast : SpellCastResult;
-    import dmangos.world.testclient;
-    import dmangos.world.testdata;
+    import dmangos.world.tests.testclient;
+    import dmangos.world.tests.testdata;
     import dmangos.world.objects.updatefields;
 
     auto db = newDatabase();
@@ -1338,8 +1338,8 @@ unittest
     import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.session.opcodes : Opcode;
-    import dmangos.world.testclient;
-    import dmangos.world.testdata;
+    import dmangos.world.tests.testclient;
+    import dmangos.world.tests.testdata;
     import dmangos.world.objects.updatefields;
 
     auto db = newDatabase();
@@ -1378,8 +1378,8 @@ unittest
     import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.session.opcodes : Opcode;
-    import dmangos.world.testclient;
-    import dmangos.world.testdata;
+    import dmangos.world.tests.testclient;
+    import dmangos.world.tests.testdata;
     import dmangos.world.objects.updatefields : UNIT_FIELD_LEVEL;
 
     auto db = newDatabase();
@@ -1436,8 +1436,8 @@ unittest
     import dmangos.world.character.enchantments : EnchantmentEffect, EnchantmentType, RandomEnchantment;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.character.stats : Stat;
-    import dmangos.world.testclient;
-    import dmangos.world.testdata;
+    import dmangos.world.tests.testclient;
+    import dmangos.world.tests.testdata;
     import dmangos.world.objects.updatefields;
 
     auto db = newDatabase();
@@ -1466,8 +1466,8 @@ unittest
     import dmangos.world.objects.movement : Position;
     import dmangos.world.session.opcodes : Opcode;
     import dmangos.world.character.stats : Stat;
-    import dmangos.world.testclient;
-    import dmangos.world.testdata;
+    import dmangos.world.tests.testclient;
+    import dmangos.world.tests.testdata;
     import dmangos.world.objects.updatefields;
 
     auto db = newDatabase();
@@ -1505,7 +1505,7 @@ unittest
     import core.time : minutes;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.spells : SpellEffect, SpellInfo;
-    import dmangos.world.testclient;
+    import dmangos.world.tests.testclient;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -1536,7 +1536,7 @@ unittest
     import dmangos.world.events.gameevents : GameEvent, ScheduleType;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.character.quests : Quest;
-    import dmangos.world.testclient;
+    import dmangos.world.tests.testclient;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -1569,8 +1569,8 @@ unittest
     import dmangos.world.character.player : DeathState, Player;
     import dmangos.world.spells.spellcast : ImplicitTarget;
     import dmangos.world.spells.spellhandlers : testSpell;
-    import dmangos.world.testclient;
-    import dmangos.world.testdata;
+    import dmangos.world.tests.testclient;
+    import dmangos.world.tests.testdata;
     import dmangos.world.combat.unit : Blow, UnitRef;
     import dmangos.world.objects.updatefields;
 
@@ -1608,8 +1608,8 @@ unittest
     import dmangos.world.character.player : DeathState, Player;
     import dmangos.world.spells.spellcast : ImplicitTarget;
     import dmangos.world.spells.spellhandlers : testSpell;
-    import dmangos.world.testclient;
-    import dmangos.world.testdata;
+    import dmangos.world.tests.testclient;
+    import dmangos.world.tests.testdata;
     import dmangos.world.combat.unit : Blow, UnitRef;
     import dmangos.world.objects.updatefields;
 
@@ -1632,11 +1632,11 @@ unittest
     assert(me.values.get!UNIT_FIELD_HEALTH == me.values.get!UNIT_FIELD_MAXHEALTH * 20 / 100, "with a fifth of its health");
 }
 
-// The real data's (docs/FORMULAS.md; the other rules' are in `dmangos.world.realrules_world`).
+// The real data's (docs/FORMULAS.md; the other rules' are in `dmangos.world.tests.realrules_world`).
 /// Skinning: a creature of level 10 or less asks for skill 1, of level 15 for 50, of level 25 for 125 (5 a level).
 unittest
 {
-    import dmangos.world.realspelltests : haveRealData, RealWorld;
+    import dmangos.world.tests.realspelltests : haveRealData, RealWorld;
     import dmangos.world.character.player : Player;
     import dmangos.world.creatures.creature : Creature;
     import dmangos.world.session.opcodes : Opcode;
@@ -1676,7 +1676,7 @@ unittest
 {
     import dmangos.world.objects.gameobject : GameObject, GameObjectSpawn;
 
-    import dmangos.world.realspelltests : haveRealData, RealWorld;
+    import dmangos.world.tests.realspelltests : haveRealData, RealWorld;
     import dmangos.world.character.player : Player;
     import dmangos.world.creatures.creature : Creature;
     import dmangos.world.session.opcodes : Opcode;
@@ -1737,8 +1737,8 @@ unittest
     import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.character.player : CharacterData;
-    import dmangos.world.testclient;
-    import dmangos.world.testdata;
+    import dmangos.world.tests.testclient;
+    import dmangos.world.tests.testdata;
     import dmangos.world.data.worlddata : ItemTemplate;
 
     auto db = newDatabase();
@@ -1789,7 +1789,7 @@ unittest
     import std.algorithm.searching : canFind;
     import dmangos.world.core.config : WorldConfig;
     import dmangos.world.character.player : PlayerFlags, RestType;
-    import dmangos.world.testclient : TestPlayerRelay, bodyOf, loggedIn, newCreationContext, newDatabase, say;
+    import dmangos.world.tests.testclient : TestPlayerRelay, bodyOf, loggedIn, newCreationContext, newDatabase, say;
 
     void floodProtection(ref WorldConfig config)
     {
@@ -1841,7 +1841,7 @@ unittest
 /// ended or dismissed, and the player stays, simulated here, until the writes go through.
 unittest
 {
-    import dmangos.world.testclient : TestPlayerRelay, loggedIn, newCreationContext, newDatabase;
+    import dmangos.world.tests.testclient : TestPlayerRelay, loggedIn, newCreationContext, newDatabase;
     import dmangos.world.core.writebehind : WriteBehind, Writer;
 
     auto db = newDatabase();
@@ -1880,7 +1880,7 @@ unittest
     import dmangos.world.data.database : AuraRecord, WorldDatabase;
     import dmangos.world.character.player : CharacterData;
     import dmangos.world.session : WorldSession;
-    import dmangos.world.testclient : loggedIn, newCreationContext, newDatabase;
+    import dmangos.world.tests.testclient : loggedIn, newCreationContext, newDatabase;
     import std.typecons : AutoImplement, Nullable;
 
     static final class Capturing : PlayerRelay

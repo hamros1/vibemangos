@@ -129,8 +129,8 @@ unittest
     import dmangos.world.session.opcodes : ChatType, Language;
     import dmangos.world.session.packets : ClientTextEmote;
     import dmangos.world.combat.pvp : pvpFlagMs;
-    import dmangos.world.testclient;
-    import dmangos.world.testdata : mapEasternKingdoms, mapWarsongGulch, testClientData, testWorldData;
+    import dmangos.world.tests.testclient;
+    import dmangos.world.tests.testdata : mapEasternKingdoms, mapWarsongGulch, testClientData, testWorldData;
 
     auto pool = new Battlegroup;
     auto client = testClientData();
@@ -352,11 +352,11 @@ unittest
 /// Real battlemasters, opposite factions and the actual end-of-match reward spells.
 unittest
 {
-    import dmangos.world.realspelltests : haveRealData, RealWorld;
+    import dmangos.world.tests.realspelltests : haveRealData, RealWorld;
     if (!haveRealData()) return;
     import dmangos.world.instances.battleground : winnerAlliance;
     import dmangos.world.instances.bgqueue : BattlegroundType;
-    import dmangos.world.testclient;
+    import dmangos.world.tests.testclient;
     import dmangos.world.objects : HighGuid, makeGuid;
 
     auto fixture = RealWorld.make();

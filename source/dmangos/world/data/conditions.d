@@ -365,7 +365,7 @@ unittest
 {
     import dmangos.world.character.player : CharacterData;
     import dmangos.world.character.playercreate : KnownAbilities;
-    import dmangos.world.testdata : raceHuman, testClientData, testItemGuids, testWorldData;
+    import dmangos.world.tests.testdata : raceHuman, testClientData, testItemGuids, testWorldData;
 
     auto client = testClientData();
     const rows = [
@@ -408,7 +408,7 @@ unittest
 /// Map and realm script conditions also work when no player is involved.
 unittest
 {
-    import dmangos.world.testdata : testClientData;
+    import dmangos.world.tests.testdata : testClientData;
 
     auto client = testClientData();
     auto conditions = new Conditions([

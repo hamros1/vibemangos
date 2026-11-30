@@ -84,7 +84,7 @@ unittest
 {
     import dmangos.world.character.characterdb : GroupMemberRecord, GroupRecord;
     import dmangos.world.core.config : WorldConfig;
-    import dmangos.world.testclient : newCreationContext, newDatabase;
+    import dmangos.world.tests.testclient : newCreationContext, newDatabase;
 
     void clustered(ref WorldConfig config) { config.cluster.nodeId = 1; }
     auto db = newDatabase();
@@ -700,7 +700,7 @@ unittest
     import dmangos.cluster.protocol : PresenceEntry;
     import dmangos.world.core.config : WorldConfig;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.testclient : newCreationContext, newDatabase;
+    import dmangos.world.tests.testclient : newCreationContext, newDatabase;
 
     foreach (created; [false, true])
     {
@@ -771,7 +771,7 @@ unittest
     import std.algorithm.searching : canFind;
     import dmangos.cluster.protocol : GroupState, PresenceEntry;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.testclient;
+    import dmangos.world.tests.testclient;
 
     // The coordinator, node 1, with Anduin; Jaina is on node 2.
     auto db = newDatabase();
@@ -840,7 +840,7 @@ unittest
     import core.time : seconds;
     import std.algorithm.searching : canFind;
     import dmangos.cluster.protocol : PresenceEntry;
-    import dmangos.world.testclient;
+    import dmangos.world.tests.testclient;
 
     auto db = newDatabase();
     auto coordinator = newCreationContext(db);

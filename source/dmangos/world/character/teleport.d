@@ -591,7 +591,7 @@ private:
 version (unittest)
 {
     import core.time : MonoTime, seconds;
-    import dmangos.world.testclient;
+    import dmangos.world.tests.testclient;
 
     /// A movement packet body at `position`.
     ubyte[] moveTo(Position position, uint flags = 0)

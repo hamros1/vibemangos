@@ -1299,7 +1299,7 @@ bool validateAppearance(const ClientData client, ubyte race, ubyte gender, ubyte
 
 version (unittest)
 {
-    import dmangos.world.testdata;
+    import dmangos.world.tests.testdata;
 
     private NewCharacter build(ubyte race, ubyte classId, AccountLevel level = AccountLevel.player)
     {

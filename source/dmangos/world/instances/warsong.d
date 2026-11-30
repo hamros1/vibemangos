@@ -462,8 +462,8 @@ unittest
     import dmangos.world.core.map : MapObject;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.session.opcodes : Opcode;
-    import dmangos.world.testclient;
-    import dmangos.world.testdata : mapWarsongGulch, raceOrc;
+    import dmangos.world.tests.testclient;
+    import dmangos.world.tests.testdata : mapWarsongGulch, raceOrc;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);

@@ -173,7 +173,7 @@ private void replayLegacyAuras(alias fun)(WorldDatabase db, const(ubyte)[] bytes
 unittest
 {
     import dmangos.world.data.database : AuraRecord;
-    import dmangos.world.testclient : newDatabase;
+    import dmangos.world.tests.testclient : newDatabase;
 
     auto db = newDatabase();
     LegacyAuraRecord row;
@@ -1115,7 +1115,7 @@ unittest
 
 version (unittest)
 {
-    import dmangos.world.testclient : newDatabase;
+    import dmangos.world.tests.testclient : newDatabase;
 }
 
 // Writes return at once and are written in order; a read waits for them.

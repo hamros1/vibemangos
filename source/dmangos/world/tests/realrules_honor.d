@@ -1,18 +1,18 @@
 /**
  * The honor and reputation rules (docs/FORMULAS.md, "Honor", "Reputation") on the real data: characters, creatures,
  * factions and battlegrounds as the world database and the client's DBC files have them. Each test names the sourced
- * number and what the rule before gave. They run only with `DMANGOS_REAL_DATA` (`dmangos.world.realspelltests`).
+ * number and what the rule before gave. They run only with `DMANGOS_REAL_DATA` (`dmangos.world.tests.realspelltests`).
  */
-module dmangos.world.realrules_honor;
+module dmangos.world.tests.realrules_honor;
 
 version (unittest):
 
 import dmangos.world.character : Character;
 import dmangos.world.creatures.creature : Creature, TempSpawnType;
 import dmangos.world.character.player : Player;
-import dmangos.world.realspelltests : classWarriorId, haveRealData, RealWorld;
-import dmangos.world.testclient;
-import dmangos.world.testdata : raceOrc;
+import dmangos.world.tests.realspelltests : classWarriorId, haveRealData, RealWorld;
+import dmangos.world.tests.testclient;
+import dmangos.world.tests.testdata : raceOrc;
 import dmangos.world.objects.updatefields;
 
 /// `entry` spawned two yards east of `who`.

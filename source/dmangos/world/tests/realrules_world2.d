@@ -1,16 +1,16 @@
 /**
  * The rules of docs/FORMULAS.md for stats and regeneration, loot, the economy and the timers of death and PvP,
  * tested on the real data (the client's DBC files, the world database's level stats, spells and items), asserting
- * the sourced numbers. Run only where `DMANGOS_REAL_DATA` names the data (`dmangos.world.realspelltests`).
+ * the sourced numbers. Run only where `DMANGOS_REAL_DATA` names the data (`dmangos.world.tests.realspelltests`).
  */
-module dmangos.world.realrules_world2;
+module dmangos.world.tests.realrules_world2;
 
 version (unittest):
 
 import std.math : isClose;
 import dmangos.world.core.defines : PlayerClass, Stat;
 import dmangos.world.character.player : Player;
-import dmangos.world.realspelltests : haveRealData, RealWorld;
+import dmangos.world.tests.realspelltests : haveRealData, RealWorld;
 import dmangos.world.objects.updatefields;
 
 private enum ubyte raceNightElf = 4, raceDwarf = 3;

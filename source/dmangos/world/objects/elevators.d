@@ -186,7 +186,7 @@ unittest
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.session.opcodes : Opcode;
     import dmangos.world.cluster.replication : encodeState;
-    import dmangos.world.testclient;
+    import dmangos.world.tests.testclient;
 
     auto db = newDatabase();
     auto owner = newCreationContext(db), viewer = newCreationContext(db);

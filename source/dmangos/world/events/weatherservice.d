@@ -268,7 +268,7 @@ unittest
     import dmangos.cluster.protocol : ServiceCall, ServiceNews, ServiceReply;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.session.opcodes : Opcode;
-    import dmangos.world.testclient : loggedIn, newCreationContext, newDatabase;
+    import dmangos.world.tests.testclient : loggedIn, newCreationContext, newDatabase;
     import dmangos.world.events.weather : SeasonChances, ZoneChances, fineWeatherPacket;
 
     auto db = newDatabase();
@@ -363,8 +363,8 @@ unittest
     import core.time : MonoTime, msecs, seconds;
     import dmangos.world.core.config : WorldConfig;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.testclient : newCreationContext, newDatabase;
-    import dmangos.world.testdata : zoneElwynn;
+    import dmangos.world.tests.testclient : newCreationContext, newDatabase;
+    import dmangos.world.tests.testdata : zoneElwynn;
     import dmangos.world.events.weather : SeasonChances, ZoneChances;
 
     auto db = newDatabase();

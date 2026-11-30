@@ -249,7 +249,7 @@ channel the player may talk in.
 ### Unit tests
 
 `dub test` runs every module's tests: 156 modules. Session tests use
-`world/testclient.d`. Importing it gives you a scripted client (`TestClient`), a pre-filled
+`world/tests/testclient.d`. Importing it gives you a scripted client (`TestClient`), a pre-filled
 in-memory database (`newDatabase`), contexts (`newContext`, `newCreationContext`),
 `authenticate`, and for tests in the world `loggedIn` (an account and a character, logged in),
 `chatBody`, `opcodesOf` and `bodyOf`. To let time pass, replace `context.clock`, as the movement
@@ -271,7 +271,7 @@ the databases (so load tests never touch a dev server's characters):
 tools/harness/setup.sh SOURCE_DATADIR   # once: copies a stopped MariaDB data directory, writes configs
 tools/harness/check.sh --fast [MODULE ...]  # one change's loop, about a minute: every module compiled, the
                                         # unit and real-data tests of the modules named (all if none; a name
-                                        # or a prefix, dmangos.world.realscripts_raids, dmangos.cluster.),
+                                        # or a prefix, dmangos.world.tests.realscripts_raids, dmangos.cluster.),
                                         # and unoptimized servers in $DMANGOS_HARNESS/fastbin for chaos cases
 tools/harness/check.sh                  # the gate before a push, about 8 minutes: unit tests, release
                                         # builds (`-b release-fast`) while the spell audit and the real-data

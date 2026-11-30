@@ -3,7 +3,7 @@
  * (docs/spells/warrior.md, rogue.md, hunter.md; the hidden numbers in docs/FORMULAS.md). Mixed into
  * `dmangos.world.character.Character` beside `dmangos.world.spells.classspells.ClassSpells`, which calls in here for these
  * classes' dummy effects, procs and stance changes. Tested on the real data in
- * `dmangos.world.realclass_warrior_rogue_hunter`.
+ * `dmangos.world.tests.realclass_warrior_rogue_hunter`.
  */
 module dmangos.world.spells.physicalclasses;
 

@@ -1083,7 +1083,7 @@ version (unittest)
     import dmangos.world.objects : UpdateData;
     import dmangos.world.character.player : CharacterData;
     import dmangos.world.character.playercreate : CharacterBuilder, CreationSettings, KnownAbilities;
-    import dmangos.world.testdata;
+    import dmangos.world.tests.testdata;
 
     /// An online player that records what it is sent.
     final class FakePlayer : OnlinePlayer

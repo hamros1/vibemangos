@@ -3672,7 +3672,7 @@ version (unittest)
     import dmangos.auth.accounts : AccountLevel;
     import dmangos.world.character.player : CharacterData;
     import dmangos.world.character.playercreate : CharacterBuilder, CreationSettings, KnownAbilities;
-    import dmangos.world.testdata;
+    import dmangos.world.tests.testdata;
 
     /// A player that records what it is sent.
     private final class Watcher : Inhabitant
@@ -4796,8 +4796,8 @@ unittest
     import dmangos.dbc : buildDbc;
     import dmangos.world.data.clientdata : factionTemplateFormat;
     import dmangos.world.objects : HighGuid, makeGuid;
-    import dmangos.world.testclient;
-    import dmangos.world.testdata;
+    import dmangos.world.tests.testclient;
+    import dmangos.world.tests.testdata;
     import dmangos.world.objects.updatefields;
 
     auto db = newDatabase();

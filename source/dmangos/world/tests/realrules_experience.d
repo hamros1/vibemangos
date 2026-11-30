@@ -1,17 +1,17 @@
 /**
  * The experience rules (docs/FORMULAS.md, "Experience", "Quest experience") on the real data: creatures and quests as
  * the world database has them, the levels' experience as `player_xp_for_level` has it. Each test names the sourced
- * number and what the rule before gave. They run only with `DMANGOS_REAL_DATA` (`dmangos.world.realspelltests`).
+ * number and what the rule before gave. They run only with `DMANGOS_REAL_DATA` (`dmangos.world.tests.realspelltests`).
  */
-module dmangos.world.realrules_experience;
+module dmangos.world.tests.realrules_experience;
 
 version (unittest):
 
 import dmangos.world.creatures.creature : Creature, TempSpawnType;
 import dmangos.world.character.player : Player;
-import dmangos.world.realspelltests : classWarriorId, haveRealData, RealWorld;
-import dmangos.world.testclient;
-import dmangos.world.testdata : raceOrc;
+import dmangos.world.tests.realspelltests : classWarriorId, haveRealData, RealWorld;
+import dmangos.world.tests.testclient;
+import dmangos.world.tests.testdata : raceOrc;
 import dmangos.world.objects.updatefields;
 
 /// `entry` spawned two yards east of `who`.

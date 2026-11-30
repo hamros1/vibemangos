@@ -10,7 +10,7 @@
  *
  * Runs only with the real data (`DMANGOS_REAL_DATA`).
  */
-module dmangos.world.realscripts_world;
+module dmangos.world.tests.realscripts_world;
 
 version (unittest):
 
@@ -20,9 +20,9 @@ import std.format : format;
 import dmangos.world.creatures.creature : Creature;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.character.quests : QuestState;
-import dmangos.world.realscriptkit_raids;
-import dmangos.world.realscripts_raids : realData;
-import dmangos.world.realspelltests : haveRealData;
+import dmangos.world.tests.realscriptkit_raids;
+import dmangos.world.tests.realscripts_raids : realData;
+import dmangos.world.tests.realspelltests : haveRealData;
 import dmangos.world.data.worlddata : WorldData;
 
 /// An escort quest a script runs: the script's name, its creature, the quest that starts it.
@@ -64,7 +64,7 @@ EscortCase[] escortCases(const WorldData data)
     }
 
     EscortCase[] cases;
-    const dir = buildNormalizedPath(dirName(__FILE_FULL_PATH__), "..", "scripts");
+    const dir = buildNormalizedPath(dirName(__FILE_FULL_PATH__), "..", "..", "scripts");
     foreach (file; dirEntries(dir, "*.d", SpanMode.shallow))
     {
         const text = readText(file.name);

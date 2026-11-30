@@ -267,7 +267,7 @@ bool canAttackNow(const Relating self, const Relating unit, const ClientData cli
 
 unittest
 {
-    import dmangos.world.testdata : testClientData;
+    import dmangos.world.tests.testdata : testClientData;
 
     auto client = testClientData();
     // Templates: 1 Alliance players, 2 Horde players, 3 a hostile beast, 4 a neutral beast, 5 a Stormwind guard.
@@ -314,7 +314,7 @@ unittest
 // pet carries its owner's flag). Another player's flagged pet can be, by a flagged player.
 unittest
 {
-    import dmangos.world.testdata : testClientData;
+    import dmangos.world.tests.testdata : testClientData;
 
     auto client = testClientData();
     const alliance = client.factionTemplates.lookup(1);

@@ -1,11 +1,11 @@
 /**
- * The mage's, the warlock's and the priest's spells and talents on the real data (`dmangos.world.realspelltests`):
+ * The mage's, the warlock's and the priest's spells and talents on the real data (`dmangos.world.tests.realspelltests`):
  * each test asserts what the spell's 1.12.1 tooltip says (docs/spells/mage.md, warlock.md, priest.md), for every
  * rank, on characters of the class. The talents that only modify other spells are tables (`ModRow`): the spells the
  * tooltip names, by the modifier the talent's data gives; each kind of modifier is then shown to do its work in a
  * cast (a cast time, a cooldown, a cost, a range, a crit's damage).
  */
-module dmangos.world.realclass_magewarlockpriest;
+module dmangos.world.tests.realclass_magewarlockpriest;
 
 version (unittest):
 
@@ -18,11 +18,11 @@ import dmangos.world.character : Character;
 import dmangos.world.creatures.creature : Creature;
 import dmangos.world.core.defines : PlayerClass, Power;
 import dmangos.world.session.opcodes : Opcode;
-import dmangos.world.realspelltests : haveRealData, RealWorld;
+import dmangos.world.tests.realspelltests : haveRealData, RealWorld;
 import dmangos.world.spells.spellcast : SpellCastResult;
 import dmangos.world.spells.spellmods : SpellModOp;
 import dmangos.world.spells : SpellInfo;
-import dmangos.world.testclient;
+import dmangos.world.tests.testclient;
 import dmangos.world.objects.updatefields;
 
 // ---------------------------------------------------------------------------------------------------------------

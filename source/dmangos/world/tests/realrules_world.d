@@ -1,17 +1,17 @@
 /**
  * The rules of docs/FORMULAS.md for creatures, instances and professions, tested on the real data (the client's DBC
  * files, Blizzard's tables beside them, the world database): real recipes, creatures and dungeons, asserting the
- * sourced numbers. Run only where `DMANGOS_REAL_DATA` names the data (`dmangos.world.realspelltests`). Skinning's
+ * sourced numbers. Run only where `DMANGOS_REAL_DATA` names the data (`dmangos.world.tests.realspelltests`). Skinning's
  * and fishing's, which reach into a character's own state, are in `dmangos.world.character`.
  */
-module dmangos.world.realrules_world;
+module dmangos.world.tests.realrules_world;
 
 version (unittest):
 
 import core.time : minutes;
 import dmangos.world.creatures.creature : Creature;
 import dmangos.world.session.opcodes : Opcode;
-import dmangos.world.realspelltests : haveRealData, RealWorld;
+import dmangos.world.tests.realspelltests : haveRealData, RealWorld;
 import dmangos.world.objects.updatefields;
 
 enum ubyte classWarriorId = 1;
@@ -173,7 +173,7 @@ unittest
         return;
     import core.time : msecs;
     import std.algorithm.searching : canFind;
-    import dmangos.world.testdata : raceOrc;
+    import dmangos.world.tests.testdata : raceOrc;
 
     enum uint lesserInvisibility = 3680, detectLesser = 132;
     auto w = RealWorld.make();
