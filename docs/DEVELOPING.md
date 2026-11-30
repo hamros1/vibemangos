@@ -433,11 +433,16 @@ item's write waits. The award must stay claimed, not stored. The gateway restore
 another worker, and the award sent again must store exactly one copy of the prize.
 
 Run `python3 tools/harness/migration_stall.py` to teleport a gateway player to the other continent,
-simulated by another worker, while a second MariaDB session holds the character's row. The client
-must get a transfer abort and stay on its worker, with no link timeout and no lease lapse. Once the
-row is free, the same teleport moves the player, and it plays on there.
+simulated by another worker, while a second MariaDB session holds the character's row. The old worker
+must not wait for the save: the player leaves it at once, and the next worker holds the arrival, with no
+link timeout and no lease lapse. Once the row is free, the save is written, the player arrives there, and
+it plays on.
 
-Both set `innodb_lock_wait_timeout` to one second for their run, as `departure_retry.py` does.
+Run `python3 tools/harness/migration_sender_lost.py` for the same move with the old worker killed
+(`SIGKILL`) while the next one holds the arrival for its save. The next worker must see the old one gone,
+wait for its lease and the margin to run out, then load the player from the database; the player plays on.
+
+The three set `innodb_lock_wait_timeout` to one second for their run, as `departure_retry.py` does.
 Run `python3 tools/harness/standby_login.py` in single-standby mode (a coordinator, its standby, two
 workers): while an account plays on one worker, the coordinator is killed and the account logs in on the
 other at once. Watching both workers' logs every 50 ms, the case fails if the second login enters the

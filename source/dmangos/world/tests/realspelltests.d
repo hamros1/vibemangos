@@ -1905,7 +1905,8 @@ unittest
     }
 }
 
-/// A move to another node whose own saves do not settle leaves the hunter where it was, its pet out again.
+/// A move to another node whose saves are not written yet goes at once; the next node waits for them, and the hunter
+/// arrives there with its pet as saved.
 unittest
 {
     import dmangos.world.data.database : PetRecord;
@@ -1933,17 +1934,21 @@ unittest
     auto hunter = client.session.inWorld;
     assert(hunter.ownPet !is null);
 
-    // Nothing waits before the move, so it begins; the saves it queues are not written (the writer is not
-    // started), so it does not go on.
+    // The saves the move queues are not written (the writer is not started): the hunter leaves, and waits.
     auto writer = new Writer(source.db, null, false);
     scope (exit)
         writer.stop();
-    writer.stalledWaitMs = 0;
     source.context.writer = writer;
     source.context.database = new WriteBehind(source.db, writer, null);
-    assert(!hunter.migrateTo(destination.context.nodeId), "its saves do not settle: the move does not go on");
-    assert(relay.remote is null && client.session.inWorld is hunter);
-    assert(hunter.ownPet !is null && hunter.ownPet.spawn.entry == 3099, "the pet set aside for the move is back");
+    assert(hunter.migrateTo(destination.context.nodeId), "the move does not wait for its saves");
+    assert(relay.remote is null && client.session.inWorld is null && !relay.arriveHeld());
+    writer.start();
+    foreach (_; 0 .. 200)
+        if (!relay.arriveHeld())
+            imported!"core.thread".Thread.sleep(imported!"core.time".msecs(10));
+    auto moved = relay.remote.inWorld;
+    assert(moved !is null && moved.ownPet !is null && moved.ownPet.spawn.entry == 3099,
+        "its saves written, the hunter arrives with its pet");
 }
 
 /// Eyes of the Beast keeps the hunter's pet and its original mover through a clean handoff.

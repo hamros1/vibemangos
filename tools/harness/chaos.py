@@ -37,6 +37,7 @@ import sapphiron_recovery
 import stall_release
 import standby_bundle
 import single_node_cluster
+import migration_sender_lost
 import standby_login
 import stratholme_recovery
 import worker_rejoin
@@ -78,12 +79,13 @@ CASES = (
     ("loot-award-crash", loot_award_crash.main),
     ("migration-stall", migration_stall.run),
     ("single-node-cluster", single_node_cluster.run),
+    ("migration-sender-lost", migration_sender_lost.run),
     ("standby-login", standby_login.run),
     ("standby-bundle", standby_bundle.run),
 )
 
 # They set the database server's GLOBAL innodb_lock_wait_timeout for their run and restore it after.
-LOCKWAIT = {"departure-retry", "stall-release", "loot-award-crash", "migration-stall"}
+LOCKWAIT = {"departure-retry", "stall-release", "loot-award-crash", "migration-stall", "migration-sender-lost"}
 
 
 def default_jobs():

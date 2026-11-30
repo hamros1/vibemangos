@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""A move to another worker while the database stalls is refused, not dropped, and goes through once it is back.
+"""A move to another worker whose save cannot be written yet waits at the next worker, and goes on once it is.
 
 A gateway player teleports to the other continent, which another worker simulates (the move a Hearthstone or
 a summons to another worker's ground makes: `migrateTo`). A second MariaDB session holds the character's row,
-so the move's own save cannot be written: the worker must answer the client with a transfer abort and keep
-simulating the player, with its links and lease intact. Once the row is free, the same teleport moves the
-player, and it plays on there.
+so the move's own save cannot be written. The old worker does not wait for it (its game loop goes on, with its
+links and lease intact): the state goes at once, and the next worker holds the arrival until the old one says the
+writes before it are written (docs/CLUSTER.md, "A move waits at the next node"). Once the row is free, the player
+arrives there, from its save, and plays on.
 """
 
 import time
@@ -28,7 +29,8 @@ def arrived(fixture, name, offsets=None, besides=""):
                 "")
 
 
-def exercise(fixture):
+def choose_move(fixture):
+    """A started cluster and a teleport between two workers: (start_cluster's values, the move)."""
     characters, names, guid, client, nodes, _ = start_cluster(
         fixture, new_party=True, cluster={"balance_interval_seconds": 600})
     name = names[0]
@@ -59,10 +61,15 @@ def exercise(fixture):
     print(f"moving from {host} (map {map_id}) to {there} (map {to_map})", flush=True)
     fixture.query(f"UPDATE characters SET map={map_id},position_x={x},position_y={y},position_z={z} "
                   f"WHERE guid={guid}", characters)
+    return (characters, names, guid, client, nodes), (to_map, tx, ty, tz), host, there
 
+
+def exercise(fixture):
+    (characters, names, guid, client, nodes), (to_map, tx, ty, tz), host, there = choose_move(fixture)
+    name = names[0]
     stalled, retry = fixture.directory / "stalled", fixture.directory / "retry"
     go = f"cmd:.go coords {to_map} {tx} {ty} {tz}"
-    player = client("player", 0, f"login:{name}", "cmd:.cheat god", wait(stalled), go, "listen:4", wait(retry), go,
+    player = client("player", 0, f"login:{name}", "cmd:.cheat god", wait(stalled), go, "listen:4", wait(retry),
                     "listen:4", "say:after the stall", "logout")
     offsets = {tag: len(fixture.log(tag)) for tag in VOTERS}
     wait_for("the player on its first worker", lambda: arrived(fixture, name, offsets) == host, 30)
@@ -71,24 +78,26 @@ def exercise(fixture):
     release = hold_row(fixture, characters, guid)
     try:
         stalled.touch()
-        wait_for("the client to be told the move cannot be made now", lambda: ABORTED in fixture.log("player"), 20)
-        time.sleep(2)
-        assert not arrived(fixture, name, offsets, besides=host), "the player moved while its save could not be written"
-        assert player.poll() is None, "the client was dropped while the database stalled"
+        wait_for("the player to leave its first worker", lambda: f"'{name}' moves to node" in fixture.log(host)[offsets[host]:], 20)
+        time.sleep(3)
+        assert not arrived(fixture, name, offsets, besides=host), "the player arrived before its save was written"
+        assert ABORTED not in fixture.log("player"), "the move was refused: it waits at the next worker instead"
+        assert player.poll() is None, "the client was dropped while its save waited"
     finally:
         release()
 
-    retry.touch()
-    wait_for("the same teleport to move the player once the database is back",
+    wait_for("the player to arrive at the next worker once its save is written",
              lambda: arrived(fixture, name, offsets, besides=host) == there, 30)
+    assert "arrival goes on after" in fixture.log(there)[offsets[there]:], "the next worker did not hold the arrival"
+    retry.touch()
     if player.wait(timeout=30):
         raise RuntimeError(fixture.log("player")[-2500:])
     assert "heard: 'after the stall'" in fixture.log("player"), "the player could not play on after the move"
     assert all(process.poll() is None for process in nodes.values()), "a node exited"
     assert not any("closed: heartbeats stopped" in fixture.log(tag)[offsets[tag]:] for tag in VOTERS), \
-        "a link timed out while the database stalled"
-    assert "lease LAPSED" not in fixture.log(host)[offsets[host]:], "the worker's lease lapsed while the database stalled"
-    print(f"PASS: the move from {host} to {there} was refused while the database stalled, then went through")
+        "a link timed out while the save waited"
+    assert "lease LAPSED" not in fixture.log(host)[offsets[host]:], "the worker's lease lapsed while the save waited"
+    print(f"PASS: the move from {host} to {there} waited at {there} for its save, then went on")
 
 
 def run(fixture):
