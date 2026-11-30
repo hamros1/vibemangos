@@ -219,7 +219,7 @@ mixin template GameObjectHandlers()
                 return copy.pvpActive(player.guid);
         }
         // World PvP's (Silithyst, Northpass's shrines).
-        if (worldPvpObjectUsed(go))
+        if (zonePvp.worldPvpObjectUsed(go))
             return;
         // Its script first: it may handle the use itself.
         if (context.objectScripts.gameObjectUsed(go, map, player.guid))

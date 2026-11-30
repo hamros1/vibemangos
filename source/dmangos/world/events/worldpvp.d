@@ -819,7 +819,7 @@ final class WorldPvpFollower
         const first = !heardOnce;
         heardOnce = true;
         foreach (session; players)
-            session.worldPvpHeard(before);
+            session.zonePvp.worldPvpHeard(before);
         bool holdersChanged = first;
         foreach (i, ref t; now.towers)
         {
@@ -896,8 +896,8 @@ final class WorldPvpFollower
         dressFlightMaster();
         uint[towerCount * 2] counts;
         foreach (session; players)
-            if (session.worldPvpCounted)
-                ++counts[session.worldPvpTower * 2 + session.worldPvpTeam];
+            if (session.zonePvp.worldPvpCounted)
+                ++counts[session.zonePvp.worldPvpTower * 2 + session.zonePvp.worldPvpTeam];
         bool any;
         foreach (n; counts)
             any = any || n;
@@ -1008,8 +1008,8 @@ final class WorldPvpFollower
         import dmangos.world.creatures.dbscripts : DbScriptType;
 
         foreach (session; players)
-            if (session.worldPvpTower == tower && session.worldPvpCounted && session.worldPvpTeam == team)
-                session.worldPvpRewardCapture(towers[tower].questCredit);
+            if (session.zonePvp.worldPvpTower == tower && session.zonePvp.worldPvpCounted && session.zonePvp.worldPvpTeam == team)
+                session.zonePvp.worldPvpRewardCapture(towers[tower].questCredit);
         defenseNotice(towers[tower].takenText[team]);
         if (all)
             defenseNotice(allTowersText[team]);
@@ -1135,8 +1135,21 @@ unittest
 // ---------------------------------------------------------------------------------------------------
 
 /// World PvP on the player's side: `Character` mixes it in.
-mixin template WorldPvpHandlers()
+final class ZonePvp
 {
+    import dmangos.world.character.reputationhandlers : Reputations;
+    import dmangos.world.character : Character;
+    import dmangos.world.session : Handles, WorldState;
+    import dmangos.bytes;
+
+    private Character me;
+
+    ///
+    this(Character me)
+    {
+        this.me = me;
+    }
+
     import dmangos.world.events.worldpvp;
 
     /// The tower whose capture bar the player sees (in range of it), -1 for none; and whether it counts there (alive,
@@ -1152,59 +1165,59 @@ mixin template WorldPvpHandlers()
     {
         import dmangos.world.data.clientdata : Team;
 
-        return env.clientData.teamForRace(player.data.race) == Team.horde ? PvpTeam.horde : PvpTeam.alliance;
+        return me.env.clientData.teamForRace(me.player.data.race) == Team.horde ? PvpTeam.horde : PvpTeam.alliance;
     }
 
     /// World PvP's world states for this player in `zone` (`SMSG_INIT_WORLD_STATES`).
     package(dmangos.world) uint[2][] worldPvpStates(uint zone)
     {
-        return worldPvp.state.worldStates(zone, zone == zoneEasternPlaguelands ? worldPvpTower : -1);
+        return me.worldPvp.state.worldStates(zone, zone == zoneEasternPlaguelands ? worldPvpTower : -1);
     }
 
-    package int conditionWorldState(uint id)
+    package(dmangos.world) int conditionWorldState(uint id)
     {
-        foreach (field; worldPvpStates(player.data.zone))
+        foreach (field; worldPvpStates(me.player.data.zone))
             if (field[0] == id)
                 return cast(int) field[1];
-        return scripting.conditionMapWorldState(map, id);
+        return me.scripting.conditionMapWorldState(me.map, id);
     }
 
     /**
      * Each second (the zone check): the tower in range and the capture bar, the zones' buffs, and the Silithyst (the
      * PvP flag while it is carried; a mound where it was lost otherwise than at its camp).
      */
-    package void worldPvpCheck()
+    package(dmangos.world) void worldPvpCheck()
     {
         import dmangos.world.core.defines : UnitFlags;
         import dmangos.world.character.player : DeathState;
         import dmangos.world.spells.ids : AuraType;
         import dmangos.world.objects.updatefields : UNIT_FIELD_FLAGS;
 
-        if (player is null)
+        if (me.player is null)
             return;
-        const p = player.position;
-        const alive = player.deathState == DeathState.alive;
-        const near = player.data.map == towersMap && player.data.zone == zoneEasternPlaguelands
+        const p = me.player.position;
+        const alive = me.player.deathState == DeathState.alive;
+        const near = me.player.data.map == towersMap && me.player.data.zone == zoneEasternPlaguelands
             ? towerInRange(p.x, p.y, p.z) : -1;
         if (near != worldPvpTower)
         {
-            const before = worldPvp.state.worldStates(zoneEasternPlaguelands, worldPvpTower);
+            const before = me.worldPvp.state.worldStates(zoneEasternPlaguelands, worldPvpTower);
             worldPvpTower = near;
-            if (player.data.zone == zoneEasternPlaguelands)
-                sendWorldPvpChanges(before, worldPvp.state.worldStates(zoneEasternPlaguelands, near));
+            if (me.player.data.zone == zoneEasternPlaguelands)
+                sendWorldPvpChanges(before, me.worldPvp.state.worldStates(zoneEasternPlaguelands, near));
         }
-        const flying = (player.values.get!UNIT_FIELD_FLAGS & UnitFlags.taxiFlight) != 0;
-        worldPvpCounted = near >= 0 && alive && pvp.isPvP && !flying && !player.auras.has(AuraType.modStealth)
-            && !player.auras.has(AuraType.modInvisibility);
+        const flying = (me.player.values.get!UNIT_FIELD_FLAGS & UnitFlags.taxiFlight) != 0;
+        worldPvpCounted = near >= 0 && alive && me.pvp.isPvP && !flying && !me.player.auras.has(AuraType.modStealth)
+            && !me.player.auras.has(AuraType.modInvisibility);
         worldPvpBuffs();
 
-        const carrying = player.auras.find(spellSilithyst) !is null;
+        const carrying = me.player.auras.find(spellSilithyst) !is null;
         if (carrying)
         {
-            pvp.updatePvP(true);
-            flushPlayerChanges();
+            me.pvp.updatePvP(true);
+            me.flushPlayerChanges();
         }
-        else if (carriedSilithyst && player.data.zone == zoneSilithus)
+        else if (carriedSilithyst && me.player.data.zone == zoneSilithus)
             dropSilithyst(); // mounting (or stealth, an immunity) took it: it falls here
         carriedSilithyst = carrying;
     }
@@ -1212,9 +1225,9 @@ mixin template WorldPvpHandlers()
     /// The service's news: what changed in this player's zone, and its buffs.
     package(dmangos.world) void worldPvpHeard(const ref WorldPvp before)
     {
-        const zone = player.data.zone;
+        const zone = me.player.data.zone;
         const tower = zone == zoneEasternPlaguelands ? worldPvpTower : -1;
-        sendWorldPvpChanges(before.worldStates(zone, tower), worldPvp.state.worldStates(zone, tower));
+        sendWorldPvpChanges(before.worldStates(zone, tower), me.worldPvp.state.worldStates(zone, tower));
         worldPvpBuffs();
     }
 
@@ -1229,7 +1242,7 @@ mixin template WorldPvpHandlers()
             was[s[0]] = s[1];
         foreach (s; now)
             if (was.get(s[0], uint.max) != s[1])
-                deliver(imported!"dmangos.protocol.worldstate".updateWorldState(s[0], s[1]));
+                me.deliver(imported!"dmangos.protocol.worldstate".updateWorldState(s[0], s[1]));
     }
 
     /// Echoes of Lordaeron and Cenarion Favor as the state and the player's zone say: the rank it should have on (if
@@ -1238,22 +1251,22 @@ mixin template WorldPvpHandlers()
     {
         import dmangos.world.character.player : DeathState;
 
-        const state = &worldPvp.state;
-        const team = worldPvpTeam, zone = player.data.zone;
-        const alive = player.deathState == DeathState.alive;
+        const state = &me.worldPvp.state;
+        const team = worldPvpTeam, zone = me.player.data.zone;
+        const alive = me.player.deathState == DeathState.alive;
         const echoes = state.echoes(team, zone);
         foreach (ref ranks; echoesOfLordaeron)
             foreach (spell; ranks)
-                if (spell != echoes && player.auras.find(spell) !is null)
-                    battlefield.battlegroundRemoveAuraHere(spell);
-        if (echoes && alive && player.auras.find(echoes) is null)
-            battlefield.battlegroundCastHere(echoes);
+                if (spell != echoes && me.player.auras.find(spell) !is null)
+                    me.battlefield.battlegroundRemoveAuraHere(spell);
+        if (echoes && alive && me.player.auras.find(echoes) is null)
+            me.battlefield.battlegroundCastHere(echoes);
         const favor = state.favor(team, zone);
-        const hasFavor = player.auras.find(spellCenarionFavor) !is null;
+        const hasFavor = me.player.auras.find(spellCenarionFavor) !is null;
         if (hasFavor && !favor)
-            battlefield.battlegroundRemoveAuraHere(spellCenarionFavor);
+            me.battlefield.battlegroundRemoveAuraHere(spellCenarionFavor);
         else if (favor && !hasFavor && alive)
-            battlefield.battlegroundCastHere(spellCenarionFavor);
+            me.battlefield.battlegroundCastHere(spellCenarionFavor);
     }
 
     /// `team` took the tower the player was counted at: bonus honor and the quest credit.
@@ -1261,9 +1274,9 @@ mixin template WorldPvpHandlers()
     {
         import dmangos.world.combat.honor : HonorType;
 
-        addHonorPoints(captureHonor, HonorType.honorable);
-        scriptKillCredit(questCredit, 0);
-        flushPlayerChanges();
+        me.addHonorPoints(captureHonor, HonorType.honorable);
+        me.scriptKillCredit(questCredit, 0);
+        me.flushPlayerChanges();
     }
 
     /**
@@ -1271,19 +1284,19 @@ mixin template WorldPvpHandlers()
      * Silithus without it (true: nothing happens otherwise); a Lordaeron Shrine serves its side only. Whether the use is
      * done with.
      */
-    package bool worldPvpObjectUsed(imported!"dmangos.world.objects.gameobject".GameObject go)
+    package(dmangos.world) bool worldPvpObjectUsed(imported!"dmangos.world.objects.gameobject".GameObject go)
     {
         const entry = go.spawn.entry;
         if (entry == silithystGeyser || entry == silithystMound)
         {
-            if (player.data.zone != zoneSilithus || player.auras.find(spellSilithyst) !is null)
+            if (me.player.data.zone != zoneSilithus || me.player.auras.find(spellSilithyst) !is null)
                 return true;
-            battlefield.battlegroundCastHere(spellSilithyst);
-            if (player.auras.find(spellSilithyst) is null)
+            me.battlefield.battlegroundCastHere(spellSilithyst);
+            if (me.player.auras.find(spellSilithyst) is null)
                 return true;
             carriedSilithyst = true;
-            pvp.updatePvP(true);
-            flushPlayerChanges();
+            me.pvp.updatePvP(true);
+            me.flushPlayerChanges();
             return false; // the goober's own use follows: it is used up
         }
         foreach (team, shrine; shrineEntries)
@@ -1294,7 +1307,7 @@ mixin template WorldPvpHandlers()
 
     /// The player walked into an area trigger: at its side's camp, its Silithyst is turned in. Whether it was a
     /// camp's.
-    package bool worldPvpAreaTrigger(uint id)
+    package(dmangos.world) bool worldPvpAreaTrigger(uint id)
     {
         import dmangos.world.combat.honor : HonorType;
 
@@ -1305,18 +1318,18 @@ mixin template WorldPvpHandlers()
         const team = worldPvpTeam;
         if (id != turnInTriggers[0] && id != turnInTriggers[1])
             return false;
-        if (id != turnInTriggers[team] || player.deathState != DeathState.alive
-                || player.auras.find(spellSilithyst) is null)
+        if (id != turnInTriggers[team] || me.player.deathState != DeathState.alive
+                || me.player.auras.find(spellSilithyst) is null)
             return true;
         carriedSilithyst = false;
-        battlefield.battlegroundRemoveAuraHere(spellSilithyst);
-        battlefield.battlegroundCastHere(spellTracesOfSilithyst);
-        reputations.modifyReputation(factionCenarionCircle, reputations.reputationGain(Reputations.ReputationSource.spell, silithystReputation,
+        me.battlefield.battlegroundRemoveAuraHere(spellSilithyst);
+        me.battlefield.battlegroundCastHere(spellTracesOfSilithyst);
+        me.reputations.modifyReputation(factionCenarionCircle, me.reputations.reputationGain(Reputations.ReputationSource.spell, silithystReputation,
             factionCenarionCircle, 0));
-        addHonorPoints(silithystHonorUnits * round(rankOneHonorAt(player.data.level)), HonorType.honorable);
-        scriptKillCredit(turnInCredit[team], 0);
-        flushPlayerChanges();
-        services.call!(WorldPvpHost.silithyst)(SilithystTurnIn(team));
+        me.addHonorPoints(silithystHonorUnits * round(rankOneHonorAt(me.player.data.level)), HonorType.honorable);
+        me.scriptKillCredit(turnInCredit[team], 0);
+        me.flushPlayerChanges();
+        me.services.call!(WorldPvpHost.silithyst)(SilithystTurnIn(team));
         return true;
     }
 
@@ -1325,18 +1338,18 @@ mixin template WorldPvpHandlers()
      * was, a mound for anyone, and goes from the player (its aura ends on leaving the world: `AuraInterruptFlags`
      * 0x80000; a lost connection must not keep it either).
      */
-    package void worldPvpLeaving()
+    package(dmangos.world) void worldPvpLeaving()
     {
-        if (player is null || player.auras.find(spellSilithyst) is null)
+        if (me.player is null || me.player.auras.find(spellSilithyst) is null)
             return;
         dropSilithyst();
-        battlefield.battlegroundRemoveAuraHere(spellSilithyst);
+        me.battlefield.battlegroundRemoveAuraHere(spellSilithyst);
     }
 
     /// The player dies (before its auras go): its Silithyst falls where it does.
-    package void worldPvpDied()
+    package(dmangos.world) void worldPvpDied()
     {
-        if (player.auras.find(spellSilithyst) !is null)
+        if (me.player.auras.find(spellSilithyst) !is null)
             dropSilithyst();
     }
 
@@ -1344,7 +1357,7 @@ mixin template WorldPvpHandlers()
     private void dropSilithyst()
     {
         carriedSilithyst = false;
-        battlefield.battlegroundCastHere(spellSilithystDrop);
+        me.battlefield.battlegroundCastHere(spellSilithystDrop);
     }
 
     /**
@@ -1353,8 +1366,8 @@ mixin template WorldPvpHandlers()
      */
     package(dmangos.world) const(imported!"dmangos.world.data.clientdata".WorldSafeLocsEntry)* worldPvpGraveyard(uint area)
     {
-        if (area != areaFungalVale || worldPvp.state.towers[Tower.crownGuard].holder != holderOf(worldPvpTeam))
+        if (area != areaFungalVale || me.worldPvp.state.towers[Tower.crownGuard].holder != holderOf(worldPvpTeam))
             return null;
-        return env.clientData.worldSafeLocs.lookup(crownGuardGraveyard);
+        return me.env.clientData.worldSafeLocs.lookup(crownGuardGraveyard);
     }
 }

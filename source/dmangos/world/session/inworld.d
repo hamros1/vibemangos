@@ -279,7 +279,7 @@ private:
     {
         crowdControl.releaseNpcCharm();
         taxi.onLeave();
-        worldPvpLeaving();
+        zonePvp.worldPvpLeaving();
         if (how == Leaving.loggingOut)
             interruptAuras(AuraInterrupt.leaveWorld);
         looting.releaseLootOnLeave();
@@ -1077,7 +1077,7 @@ private:
         if (zoneTimer.update(elapsed) && zoneTimer.consume())
         {
             explorer.checkZone();
-            worldPvpCheck(); // the towers' capture bar, the zones' buffs, the Silithyst (`dmangos.world.events.worldpvp`)
+            zonePvp.worldPvpCheck(); // the towers' capture bar, the zones' buffs, the Silithyst (`dmangos.world.events.worldpvp`)
             looting.updateRemoteLootOffers();
             if (const target = migrationTarget())
                 if (migrateTo(target))

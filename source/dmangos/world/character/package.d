@@ -19,7 +19,7 @@ import dmangos.world.spells.ids;
 import dmangos.world.combat.honor : HonorHandlers;
 import dmangos.world.combat.pvp : PvP;
 import dmangos.world.instances.battleground : Battlefield;
-import dmangos.world.events.worldpvp : WorldPvpHandlers;
+import dmangos.world.events.worldpvp : ZonePvp;
 import dmangos.world.character.enchanting : Enchanting;
 import dmangos.world.character.itemuse : ItemUse;
 import dmangos.world.character.professions : Professions;
@@ -127,7 +127,7 @@ final class Character : OnlinePlayer, Looter
     /// The connection its client talks through (here, or relaying to its home node).
     WorldSession connection;
 
-    mixin PacketDispatch!(Handles, "taxi", "mailbox", "auctioneer", "reputations", "talents", "trading", "dueling", "channels", "contacts", "enchanting", "professions", "homebind", "guardians", "crowdControl", "mounting", "pvp", "rituals", "durability", "grouping", "explorer", "itemUse", "procs", "moveOrders", "surroundings", "death", "looting", "battlefield");
+    mixin PacketDispatch!(Handles, "taxi", "mailbox", "auctioneer", "reputations", "talents", "trading", "dueling", "channels", "contacts", "enchanting", "professions", "homebind", "guardians", "crowdControl", "mounting", "pvp", "rituals", "durability", "grouping", "explorer", "itemUse", "procs", "moveOrders", "surroundings", "death", "looting", "zonePvp", "battlefield");
 
     Taxi taxi; /// flight masters and the flight under way (`dmangos.world.character.taxihandlers`)
     Surroundings surroundings; /// the player in its surroundings: water, lava and slime, falls, the breath and fatigue bars
@@ -161,6 +161,7 @@ final class Character : OnlinePlayer, Looter
     Mailbox mailbox; /// the mailbox: letters sent, read and taken (`dmangos.world.social.mailhandlers`)
     Death death; /// dying, the spirit, the corpse and coming back (`dmangos.world.character.death`)
     Battlefield battlefield; /// battlemasters, queues, the battleground it is in and its scoreboard (`dmangos.world.instances.battleground`)
+    ZonePvp zonePvp; /// outdoor PvP objectives: Silithyst, the towers and their world states (`dmangos.world.events.worldpvp`)
     Looting looting; /// loot windows, rolls, kill rewards and items stored from loot (`dmangos.world.character.loothandlers`)
 
     // `Looter`: what loot asks of the player, done by its looting part.
@@ -301,6 +302,7 @@ final class Character : OnlinePlayer, Looter
         grouping = new Grouping(this);
         death = new Death(this);
         looting = new Looting(this);
+        zonePvp = new ZonePvp(this);
         battlefield = new Battlefield(this);
     }
 
@@ -1068,7 +1070,6 @@ private:
     mixin EffectHandlers;
     mixin QuestHandlers;
     mixin GameObjectHandlers;
-    mixin WorldPvpHandlers;
     mixin HonorHandlers;
     mixin SessionScripting;
 }
