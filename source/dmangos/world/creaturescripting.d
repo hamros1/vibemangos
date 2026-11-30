@@ -1155,7 +1155,7 @@ mixin template CreatureScripting()
 
     ActionResult hostObjectUsable(EntityRef object, bool usable)
     {
-        import dmangos.world.updatefields : GAMEOBJECT_FLAGS;
+        import dmangos.world.objects.updatefields : GAMEOBJECT_FLAGS;
 
         enum uint goFlagNoInteract = 0x10;
         auto go = world_ is null ? null : world_.gameObjectAt(object.guid);
@@ -1202,7 +1202,7 @@ mixin template CreatureScripting()
 
     void hostEmoteState(uint emote)
     {
-        import dmangos.world.updatefields : UNIT_NPC_EMOTESTATE;
+        import dmangos.world.objects.updatefields : UNIT_NPC_EMOTESTATE;
 
         me.values.set!UNIT_NPC_EMOTESTATE(emote);
         if (world_ !is null)
@@ -1430,7 +1430,7 @@ mixin template CreatureScripting()
     void hostFlying(bool on)
     {
         import dmangos.world.motion : fallToGround;
-        import dmangos.world.movement : MovementFlags;
+        import dmangos.world.objects.movement : MovementFlags;
 
         const wasFlying = me.flyingMovement;
         me.scriptFlying = on;
@@ -1532,7 +1532,7 @@ mixin template CreatureScripting()
 
     uint hostLevelOf(EntityRef who)
     {
-        import dmangos.world.updatefields : UNIT_FIELD_LEVEL;
+        import dmangos.world.objects.updatefields : UNIT_FIELD_LEVEL;
 
         if (who.guid == me.guid)
             return me.values.get!UNIT_FIELD_LEVEL;

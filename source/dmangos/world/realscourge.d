@@ -9,7 +9,7 @@ import dmangos.world.events.scourge;
 import dmangos.world.testclient;
 import dmangos.world.creature : Creature;
 import dmangos.world.unit : Blow, dealDamage;
-import dmangos.world.updatefields : UNIT_FIELD_HEALTH, UNIT_FIELD_MAXHEALTH;
+import dmangos.world.objects.updatefields : UNIT_FIELD_HEALTH, UNIT_FIELD_MAXHEALTH;
 
 unittest
 {

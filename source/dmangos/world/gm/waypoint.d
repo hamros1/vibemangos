@@ -345,7 +345,7 @@ unittest
 {
     import dmangos.auth.accounts : AccountLevel;
     import dmangos.world.motion : MotionType;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.opcodes : Opcode;
     import dmangos.world.packets : ClientGuid;
     import dmangos.world.testclient;

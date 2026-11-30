@@ -56,7 +56,7 @@ mixin template AuraHandlers()
     import dmangos.world.auras;
     import dmangos.world.creature : Creature;
     import dmangos.world.defines : Power, UnitFlags;
-    import dmangos.world.movement : baseMoveSpeed, MoveType;
+    import dmangos.world.objects.movement : baseMoveSpeed, MoveType;
     import dmangos.world.opcodes;
     import dmangos.world.player : DeathState;
     import dmangos.world.relations : canAttack;
@@ -64,7 +64,7 @@ mixin template AuraHandlers()
     import dmangos.world.combat : armorReducedDamage;
     import dmangos.world.packets : ServerStandStateUpdate;
     import dmangos.world.spells : SpellInfo;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
 
 private:
     float manaFromDrink = 0; // drink's mana not yet whole
@@ -1385,7 +1385,7 @@ unittest
         spellRangeFormat;
     import dmangos.world.creature : Creature;
     import dmangos.world.defines : Stat;
-    import dmangos.world.movement : MoveType, Position;
+    import dmangos.world.objects.movement : MoveType, Position;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.opcodes;
     import dmangos.world.packets : ClientStandStateChange;
@@ -1394,7 +1394,7 @@ unittest
     import dmangos.world.spellhandlers : testSpell;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -1530,13 +1530,13 @@ unittest
     import dmangos.world.auras : AuraType;
     import dmangos.world.data.clientdata : spellDurationFormat;
     import dmangos.world.data.database : AuraRecord;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.opcodes;
     import dmangos.world.player : Player;
     import dmangos.world.spellhandlers : testSpell;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -1572,12 +1572,12 @@ unittest
 unittest
 {
     import dmangos.world.auras : AuraType, makeAura;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.player : Player;
     import dmangos.world.spellhandlers : testSpell;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -1619,7 +1619,7 @@ unittest
     import dmangos.dbc : buildDbc;
     import dmangos.world.auras : AuraType;
     import dmangos.world.data.clientdata : spellRadiusFormat;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.opcodes : Opcode;
     import dmangos.world.packets : ClientGroupName;
     import dmangos.world.player : Player;
@@ -1667,7 +1667,7 @@ unittest
 {
     import dmangos.cluster.protocol : SimulationOwner;
     import dmangos.world.auras : makeAura;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.spellhandlers : testSpell;
     import dmangos.world.spellids : AuraType, SpellEffect;
     import dmangos.world.testclient;
@@ -1734,7 +1734,7 @@ unittest
 unittest
 {
     import dmangos.world.data.database : AuraRecord;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.spells : SpellEffect, SpellInfo;
     import dmangos.world.testclient;
 

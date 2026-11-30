@@ -14,7 +14,7 @@ import std.math : atan2, PI, round;
 import std.random : Random, uniform;
 
 import dmangos.bytes : ByteWriter;
-import dmangos.world.movement : Position;
+import dmangos.world.objects.movement : Position;
 public import dmangos.world.stats : AttackType;
 
 /// Flags of a swing in `SMSG_ATTACKERSTATEUPDATE`.

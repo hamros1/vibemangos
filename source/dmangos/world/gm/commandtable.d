@@ -1,7 +1,7 @@
 /// The in-game command catalog. Each action declares its syntax, description and access policy.
 module dmangos.world.gm.commandtable;
 
-import dmangos.world.updatefields;
+import dmangos.world.objects.updatefields;
 
 /// Who may run an action.
 struct CommandPermission

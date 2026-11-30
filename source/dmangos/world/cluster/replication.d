@@ -15,13 +15,13 @@ import dmangos.world.data.clientdata : ClientData;
 import dmangos.world.creature : Creature;
 import dmangos.world.map : MapObject, Moving, PerViewer;
 import dmangos.world.motion : MotionWorld;
-import dmangos.world.elevators : ElevatorMotion, ElevatorPath;
-import dmangos.world.movement : MovementFlags, MovementInfo, MoveType, Position;
+import dmangos.world.objects.elevators : ElevatorMotion, ElevatorPath;
+import dmangos.world.objects.movement : MovementFlags, MovementInfo, MoveType, Position;
 import dmangos.world.objects;
 import dmangos.world.player : Player;
 import dmangos.world.relations : Relating;
-import dmangos.world.spline : MoveSpline;
-import dmangos.world.updatefields : TypeId, UNIT_DYNAMIC_FLAGS;
+import dmangos.world.objects.spline : MoveSpline;
+import dmangos.world.objects.updatefields : TypeId, UNIT_DYNAMIC_FLAGS;
 
 /// Sends replicas of a map's own objects to the nodes that want them.
 interface Replicator
@@ -277,7 +277,7 @@ final class Replica : Replicable, Moving, PerViewer
         import dmangos.world.defines : UnitFlags;
         import dmangos.world.guardians : guardianMiscFlags;
         import dmangos.world.objects : HighGuid, highGuidOf;
-        import dmangos.world.updatefields;
+        import dmangos.world.objects.updatefields;
 
         if (values_.type != TypeId.unit || !(values_.get!UNIT_FIELD_FLAGS & UnitFlags.playerControlled))
             return 0;
@@ -307,7 +307,7 @@ final class Replica : Replicable, Moving, PerViewer
     /// The public geometry of a replica. The owner supplies its actual combat stats.
     package(dmangos.world) imported!"dmangos.world.combat".Fighter meleeGeometry() const
     {
-        import dmangos.world.updatefields : UNIT_FIELD_COMBATREACH, UNIT_FIELD_HEALTH, UNIT_FIELD_LEVEL;
+        import dmangos.world.objects.updatefields : UNIT_FIELD_COMBATREACH, UNIT_FIELD_HEALTH, UNIT_FIELD_LEVEL;
 
         enum running = MovementFlags.forward | MovementFlags.backward | MovementFlags.strafeLeft | MovementFlags.strafeRight;
         return typeof(return)(guid: guid, level: values_.get!UNIT_FIELD_LEVEL, position: position,
@@ -320,7 +320,7 @@ final class Replica : Replicable, Moving, PerViewer
     /// The public fields used to check relations against a unit on another node.
     Relating unitRelations(const ClientData client) const
     {
-        import dmangos.world.updatefields;
+        import dmangos.world.objects.updatefields;
 
         const isPlayer = values_.type == TypeId.player;
         const owner = values_.get!UNIT_FIELD_CHARMEDBY ? values_.get!UNIT_FIELD_CHARMEDBY
@@ -397,8 +397,8 @@ final class Replica : Replicable, Moving, PerViewer
 unittest
 {
     import dmangos.vmap.math : Vector3;
-    import dmangos.world.spline : SplineFlags;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.spline : SplineFlags;
+    import dmangos.world.objects.updatefields;
 
     // A walking unit, written and read back.
     MovementBlock block;
@@ -423,8 +423,8 @@ unittest
 unittest
 {
     import dmangos.vmap.math : Vector3;
-    import dmangos.world.spline : SplineFlags;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.spline : SplineFlags;
+    import dmangos.world.objects.updatefields;
 
     // An owner's object, as a test stands in for a creature.
     static final class Walker : Replicable
@@ -479,8 +479,8 @@ unittest
 {
     import dmangos.bytes : ByteReader, ByteWriter;
     import dmangos.vmap.math : Vector3;
-    import dmangos.world.spline : SplineFlags;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.spline : SplineFlags;
+    import dmangos.world.objects.updatefields;
 
     MovementBlock block;
     block.flags = UpdateFlags.all | UpdateFlags.living | UpdateFlags.hasPosition;

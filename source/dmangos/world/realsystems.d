@@ -190,7 +190,7 @@ unittest
     import dmangos.world.instances.alterac;
     import dmangos.world.instances.bgqueue : BattlegroundType;
     import dmangos.world.creature : Creature;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.spellids : AuraType;
 
     if (!haveRealData())
@@ -265,10 +265,10 @@ unittest
     import std.format : format;
     import dmangos.world.instances.alterac;
     import dmangos.world.instances.bgqueue : BattlegroundEntry, BattlegroundType;
-    import dmangos.world.gameobject : GameObject;
+    import dmangos.world.objects.gameobject : GameObject;
     import dmangos.world.grid : cellKeyAt;
     import dmangos.world.map : MapObject;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.opcodes : Opcode;
     import dmangos.world.packets : ClientGuid, ClientTeleportAck;
     import dmangos.world.testclient : TestClient;

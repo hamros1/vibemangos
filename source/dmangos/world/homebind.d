@@ -53,7 +53,7 @@ final class Homebind
 
     import dmangos.protocol.instance : raidGroupOnly;
     import dmangos.world.homebind : homebindDelayMs;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.opcodes : Opcode;
     import dmangos.world.teleport : Teleport;
     import dmangos.world.player : PlayerFlags;

@@ -15,13 +15,13 @@ import std.algorithm.searching : canFind;
 import dmangos.auth.accounts : AccountLevel;
 import dmangos.bytes : ByteReader, ByteWriter, floatBits;
 import dmangos.world.creature : Creature, CreatureSpawn;
-import dmangos.world.gameobject : GameObject, GameObjectSpawn, GameObjectTemplate;
+import dmangos.world.objects.gameobject : GameObject, GameObjectSpawn, GameObjectTemplate;
 import dmangos.world.grid : cellKeyAt;
-import dmangos.world.movement : Position;
+import dmangos.world.objects.movement : Position;
 import dmangos.world.opcodes : Opcode;
 import dmangos.world.testclient;
 import dmangos.world.testdata;
-import dmangos.world.updatefields;
+import dmangos.world.objects.updatefields;
 import dmangos.script.api : ActionResult;
 import dmangos.world.player : Player;
 
@@ -1661,7 +1661,7 @@ unittest
     import dmangos.cluster.protocol : SimulationOwner;
     import dmangos.scripts.naxxramas : Sapphiron;
     import dmangos.world.auras : makeAura;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.spellhandlers : testSpell;
     import dmangos.world.spellids : AuraType, SpellEffect;
     import dmangos.world.testclient;
@@ -1711,7 +1711,7 @@ unittest
     import dmangos.cluster.protocol : SimulationOwner;
     import dmangos.scripts.naxxramas : Kelthuzad;
     import dmangos.world.auras : makeAura;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.spellhandlers : testSpell;
     import dmangos.world.spellids : AuraType, SpellEffect;
     import dmangos.world.testclient;
@@ -1758,7 +1758,7 @@ unittest
     import dmangos.cluster.protocol : SimulationOwner;
     import dmangos.scripts.naxxramas : markOfKorthazz;
     import dmangos.world.auras : makeAura;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.spellhandlers : testSpell;
     import dmangos.world.spellids : AuraType, SpellEffect;
     import dmangos.world.testclient;

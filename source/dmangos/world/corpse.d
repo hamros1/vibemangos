@@ -9,11 +9,11 @@
 module dmangos.world.corpse;
 
 import dmangos.bytes : ByteReader, ByteWriter;
-import dmangos.world.movement : Position;
+import dmangos.world.objects.movement : Position;
 import dmangos.world.objects;
 import dmangos.world.player : Player, PlayerFlags;
 import dmangos.world.cluster.replication : Replicable;
-import dmangos.world.updatefields;
+import dmangos.world.objects.updatefields;
 
 /// What a corpse is: bones, or a body to come back to (from a death in PvE or PvP).
 enum CorpseType : ubyte

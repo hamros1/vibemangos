@@ -139,7 +139,7 @@ private struct CharacterRow
     {
         import std.array : split;
         import std.conv : to, ConvException;
-        import dmangos.world.movement : Position;
+        import dmangos.world.objects.movement : Position;
 
         CharacterData c;
         static foreach (field; ["guid", "account", "name", "race", "classId", "gender", "level", "xp", "money",

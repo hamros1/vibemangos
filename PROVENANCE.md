@@ -993,7 +993,7 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
 * Functions: `Player::DuelComplete`, `Player::Update`, `Player::UpdateDuelFlag`, `Player::duel`, `Spell::EffectDuel`, `Unit::DealDamage`
 * Constants: `EMOTE_ONESHOT_BEG`, `PLAYER_DUEL_ARBITER`, `PLAYER_DUEL_TEAM`
 
-## world/dynobject.d
+## world/objects/dynobject.d
 
 * Projects: Blizzard, CMaNGOS
 * Files: `DynamicObject.cpp`
@@ -1035,7 +1035,7 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
 * Functions: `ObjectMgr::GetBaseXP`, `Player::CheckAreaExploreAndOutdoor`, `Player::GetZoneAndAreaId`, `Player::GiveLevel`, `Player::GiveXP`, `Player::SetPosition`, `Player::Update`, `Player::UpdateArea`, `Player::UpdateZone`, `WorldSession::HandleZoneUpdateOpcode`
 * Constants: `AREA_FLAG_CAPITAL`, `CMSG_ZONEUPDATE`, `SMSG_INIT_WORLD_STATES`
 
-## world/gameobject.d
+## world/objects/gameobject.d
 
 * Projects: CMaNGOS
 * Files: `GameObject.cpp`
@@ -1043,7 +1043,7 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
 * Constants: `GAMEOBJECT_DYN_FLAGS`, `GAMEOBJECT_TYPE_GOOBER`, `GAMEOBJECT_TYPE_MO_TRANSPORT`, `GO_DYNFLAG_LO_ACTIVATE`, `GO_JUST_DEACTIVATED`
 * Also: `GAMEOBJECT_TYPE_SPELLCASTER`
 
-## world/gameobjecthandlers.d
+## world/objects/gameobjecthandlers.d
 
 * Projects: CMaNGOS
 * Functions: `GameObject::ActivateToQuest`, `GameObject::Use`, `Loot::Loot`, `Loot::Release`, `Player::GetSpellRank`, `Player::UpdateGatherSkill`, `Player::UpdateSkillPro`, `Spell::CanOpenLock`, `Spell::EffectOpenLock`, `Spell::SendLoot`
@@ -1160,7 +1160,7 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
 * Functions: `Player::DurabilityLossAll`, `Player::DurabilityLoss`, `Player::DurabilityPointsLossAll`, `Player::DurabilityPointsLoss`, `Spell::EffectDurabilityDamage`, `Spell::EffectDurabilityDamagePCT`, `SpellLog::AddLog`
 * Constants: `SPELL_EFFECT_DURABILITY_DAMAGE`, `SPELL_EFFECT_DURABILITY_DAMAGE_PCT`, `SMSG_SPELLLOGEXECUTE`, `INVENTORY_SLOT_BAG_START`, `INVENTORY_SLOT_ITEM_START`
 
-## world/rituals.d
+## world/objects/rituals.d
 
 * Projects: CMaNGOS
 * Files: `SpellEffects.cpp`, `GameObject.cpp`, `GameObject.h`, `MovementHandler.cpp`, `Player.cpp`, `Player.h`
@@ -1281,7 +1281,7 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
 * Functions: `Unit::UpdateSpeed`, `Unit::SetSpeedRate`, `Unit::SetWaterWalk`, `Unit::SetFeatherFall`, `Unit::SetHover`, `Unit::Mount`, `Unit::Unmount`, `Aura::HandleAuraModIncreaseSpeed`, `Aura::HandleAuraModDecreaseSpeed`, `Aura::HandleAuraModUseNormalSpeed`, `Aura::HandleAuraGhost`, `WorldSession::HandleForceSpeedChangeAckOpcodes`, `WorldSession::HandleMoveRootAck`, `WorldSession::HandleMoveKnockBackAck`, `WorldSession::HandleMoveFlagChangeOpcode`, `WorldSession::SendKnockBack`
 * Constants: `MOVEFLAG_WATERWALKING`, `SPELL_AURA_MOD_SPEED_ALWAYS`, `SPELL_AURA_MOD_MOUNTED_SPEED_ALWAYS`, `SPELL_AURA_MOD_SPEED_NOT_STACK`, `SPELL_AURA_MOD_MOUNTED_SPEED_NOT_STACK`, `SPELL_AURA_USE_NORMAL_MOVEMENT_SPEED`
 
-## world/movement.d
+## world/objects/movement.d
 
 * Projects: CMaNGOS, MaNGOS
 * Files: `Unit.cpp`
@@ -1306,7 +1306,7 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
 * Functions: `Creature::CanInteractWithBattleMaster`, `Creature::IsTrainerOf`, `ObjectMgr::LoadTrainers`, `Player::CanSeeVendorItem`, `Player::GetGossipTextId`, `Player::GetNPCIfCanInteractWith`, `Player::GetTrainerSpellState`, `Player::IsSpellFitByClassAndRace`, `Player::OnGossipSelect`, `Player::PrepareGossipMenu`, `Player::SendPreparedGossip`, `Player::SetBindPoint`, `Player::learnSpell`, `PlayerMenu::CloseGossip`, `PlayerMenu::SendPointOfInterest`, `Spell::EffectBind`, `Spell::EffectLearnSpell`, `SpellMgr::IsPrimaryProfessionFirstRankSpell`, `SpellMgr::IsProfessionSpell`, `WorldObject::IsWithinDistInMap`, `WorldSession::HandleBinderActivateOpcode`, `WorldSession::HandleNpcTextQueryOpcode`, `WorldSession::HandleTrainerBuySpellOpcode`, `WorldSession::SendListInventory`, `WorldSession::SendTrainerList`
 * Constants: `ADD_GOSSIP_ITEM`, `DEFAULT_GOSSIP_MESSAGE`, `GOSSIP_OPTION_STABLEPET`, `INTERACTION_DISTANCE`, `SEND_GOSSIP_MENU`, `UNIT_NPC_FLAGS`
 
-## world/objects.d
+## world/objects/package.d
 
 * Projects: CMaNGOS, mangosd
 * Files: `Object.cpp`, `UpdateData.cpp`, `UpdateMask.h`
@@ -1634,7 +1634,7 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
 * Functions: `Spell::EffectSummonObjectWild`, `Spell::EffectTransmitted`, `Spell::EffectSummonTotem`, `TotemAI::UpdateAI`
 * Moved here (2026-11-20): `summonWildObjectEffect` of `guardians.d`, `summonTotem` and `updateTotems` of `pethandlers.d`, now for a creature's casts too
 
-## world/spline.d
+## world/objects/spline.d
 
 * Projects: CMaNGOS, G3D
 * Files: `MoveSpline.cpp`, `MoveSplineInit.cpp`
@@ -1709,7 +1709,7 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
 
 * Not from an emulator: the talents' tooltips against the world database's `spell_affect` masks (docs/FORMULAS.md)
 
-## world/updatefields.d
+## world/objects/updatefields.d
 
 * Projects: CMaNGOS
 * Files: `UpdateFields.cpp`

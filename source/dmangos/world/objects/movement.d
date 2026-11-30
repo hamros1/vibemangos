@@ -6,7 +6,7 @@
  * else. The same structure starts the "living" part of a unit's create
  * block, followed by the unit's six speeds.
  */
-module dmangos.world.movement;
+module dmangos.world.objects.movement;
 
 import core.time : MonoTime;
 import std.math : isFinite;
@@ -61,10 +61,10 @@ struct Position
 }
 
 /// Client projectile gravity, in yards per second squared.
-package enum float jumpGravity = 19.291105f;
+package(dmangos.world) enum float jumpGravity = 19.291105f;
 
 /// A pull the server sent, bounded by its launch time and path.
-package struct SpellPullMotion
+package(dmangos.world) struct SpellPullMotion
 {
     Position start;
     float directionX, directionY;

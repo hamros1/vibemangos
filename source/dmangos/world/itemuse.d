@@ -76,7 +76,7 @@ final class ItemUse
     import dmangos.world.spellcast : SpellCastResult;
     import dmangos.protocol.spell : castResultPacket;
     import dmangos.world.spells : SpellInfo;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
 
     /// The item being used while its spell is cast (`CMSG_USE_ITEM`): the cast takes its charges.
     package ulong usingItemGuid;
@@ -386,7 +386,7 @@ unittest
 {
     import dmangos.cluster.protocol : SimulationOwner;
     import dmangos.world.defines : equipmentSlotMainhand, inventorySlotBag0;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.spells : SpellInfo;
     import dmangos.world.testclient;
     import dmangos.world.testdata : itemSword;

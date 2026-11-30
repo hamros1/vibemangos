@@ -867,7 +867,7 @@ final class WorldPvpFollower
     /// The camp's announcer of `team`, where this node simulates it, says `broadcast_text` `text`.
     private void announcerSays(PvpTeam team, uint text)
     {
-        import dmangos.world.movement : Position;
+        import dmangos.world.objects.movement : Position;
 
         auto map = context.existingMap(silithusMap);
         if (map is null)
@@ -941,9 +941,9 @@ final class WorldPvpFollower
     /// Turns the banners this node simulates on the towers' map to their holders' colours.
     private void dressBanners()
     {
-        import dmangos.world.gameobject : GameObject;
-        import dmangos.world.movement : Position;
-        import dmangos.world.updatefields : GAMEOBJECT_ARTKIT;
+        import dmangos.world.objects.gameobject : GameObject;
+        import dmangos.world.objects.movement : Position;
+        import dmangos.world.objects.updatefields : GAMEOBJECT_ARTKIT;
 
         auto map = context.existingMap(towersMap);
         if (map is null)
@@ -965,8 +965,8 @@ final class WorldPvpFollower
     /// Plaguewood's flight master, where this node simulates him, serves the tower's holder.
     private void dressFlightMaster()
     {
-        import dmangos.world.movement : Position;
-        import dmangos.world.updatefields : UNIT_FIELD_FACTIONTEMPLATE;
+        import dmangos.world.objects.movement : Position;
+        import dmangos.world.objects.updatefields : UNIT_FIELD_FACTIONTEMPLATE;
 
         const holder = state.towers[Tower.plaguewood].holder;
         auto map = context.existingMap(towersMap);
@@ -986,8 +986,8 @@ final class WorldPvpFollower
     /// The capture point of `tower`, if this node simulates it.
     private auto capturePoint(Tower tower)
     {
-        import dmangos.world.gameobject : GameObject;
-        import dmangos.world.movement : Position;
+        import dmangos.world.objects.gameobject : GameObject;
+        import dmangos.world.objects.movement : Position;
 
         GameObject found;
         if (auto map = context.existingMap(towersMap))
@@ -1021,7 +1021,7 @@ final class WorldPvpFollower
     private void towerLost(Tower tower, PvpTeam team)
     {
         import dmangos.world.creature : Creature;
-        import dmangos.world.movement : Position;
+        import dmangos.world.objects.movement : Position;
 
         auto map = context.existingMap(towersMap);
         if (map is null)
@@ -1178,7 +1178,7 @@ mixin template WorldPvpHandlers()
         import dmangos.world.defines : UnitFlags;
         import dmangos.world.player : DeathState;
         import dmangos.world.spellids : AuraType;
-        import dmangos.world.updatefields : UNIT_FIELD_FLAGS;
+        import dmangos.world.objects.updatefields : UNIT_FIELD_FLAGS;
 
         if (player is null)
             return;
@@ -1271,7 +1271,7 @@ mixin template WorldPvpHandlers()
      * Silithus without it (true: nothing happens otherwise); a Lordaeron Shrine serves its side only. Whether the use is
      * done with.
      */
-    package(dmangos.world) bool worldPvpObjectUsed(imported!"dmangos.world.gameobject".GameObject go)
+    package(dmangos.world) bool worldPvpObjectUsed(imported!"dmangos.world.objects.gameobject".GameObject go)
     {
         const entry = go.spawn.entry;
         if (entry == silithystGeyser || entry == silithystMound)

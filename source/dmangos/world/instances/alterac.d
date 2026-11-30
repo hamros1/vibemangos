@@ -37,10 +37,10 @@ module dmangos.world.instances.alterac;
 import core.time : Duration, minutes, msecs, seconds;
 
 import dmangos.world.instances.battleground;
-import dmangos.world.gameobject : GameObject;
+import dmangos.world.objects.gameobject : GameObject;
 import dmangos.world.creature : Creature;
 import dmangos.world.character : Character;
-import dmangos.world.movement : Position;
+import dmangos.world.objects.movement : Position;
 import dmangos.world.opcodes : ChatType;
 
 /// The nodes (`AVNodeIds`): graveyards 0 to 6, towers 7 to 14.
@@ -624,7 +624,7 @@ private:
     private void joinLordRitual(Battleground copy, ubyte side, GameObject go, ulong who)
     {
         import std.algorithm.searching : canFind;
-        import dmangos.world.rituals : RitualData;
+        import dmangos.world.objects.rituals : RitualData;
         auto map = copy.context.existingMap(copy.mapId, copy.instance);
         if (map is null || lordCalled[side])
             return;
@@ -779,7 +779,7 @@ unittest
 {
     import core.time : MonoTime, minutes, seconds;
     import dmangos.world.instances.bgqueue : BattlegroundStatus, BattlegroundType;
-    import dmangos.world.gameobject : GameObjectSpawn, GameObjectTemplate;
+    import dmangos.world.objects.gameobject : GameObjectSpawn, GameObjectTemplate;
     import dmangos.world.testclient;
 
     auto db = newDatabase();

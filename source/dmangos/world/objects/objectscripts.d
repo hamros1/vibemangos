@@ -3,10 +3,10 @@
  * one; its arrival in the world (`Spawned`); the scripts still busy, ticked each update; and `GoHost`, through which
  * a script acts on its object and the world.
  */
-module dmangos.world.objectscripts;
+module dmangos.world.objects.objectscripts;
 
-import dmangos.world.gameobject : GameObject, GameObjectSpawn, GameObjectTemplate, GameObjectType, GoLootState;
-import dmangos.world.movement : Position;
+import dmangos.world.objects.gameobject : GameObject, GameObjectSpawn, GameObjectTemplate, GameObjectType, GoLootState;
+import dmangos.world.objects.movement : Position;
 import dmangos.world.events.wareffort : WarEffort, WarEffortHost;
 import dmangos.world.opcodes : ChatType, Language, Opcode;
 import dmangos.world.map : Map;
@@ -76,17 +76,17 @@ final class ObjectScripts
     }
 
 
-    package bool[imported!"dmangos.world.map".GameObjectOnMap] tickingObjects;
-    package GameObjectArrival[] objectArrivals; // scripted game objects put in the world, for `Spawned`
+    package(dmangos.world) bool[imported!"dmangos.world.map".GameObjectOnMap] tickingObjects;
+    package(dmangos.world) GameObjectArrival[] objectArrivals; // scripted game objects put in the world, for `Spawned`
 
-    package static struct GameObjectArrival
+    package(dmangos.world) static struct GameObjectArrival
     {
         GameObject go;
         Map map;
     }
 
     /// Raises `event` for game object `go`'s script on `map`; whether the script consumed it.
-    package bool raiseObject(E)(GameObject go, Map map, const E event)
+    package(dmangos.world) bool raiseObject(E)(GameObject go, Map map, const E event)
     {
         import dmangos.script.api : GameObjectContext;
 
@@ -105,7 +105,7 @@ final class ObjectScripts
     }
 
     /// A game object's script with steps pending ticks from now on.
-    package void noteTickingObject(GameObject go, Map map)
+    package(dmangos.world) void noteTickingObject(GameObject go, Map map)
     {
         if (go.behaviour && world.scripts.busy(go.behaviour))
             tickingObjects[imported!"dmangos.world.map".GameObjectOnMap(map, go.guid)] = true;
@@ -129,7 +129,7 @@ final class ObjectScripts
 
     /// The scripted game objects put in the world since the last tick hear `Spawned` (once their cell has
     /// loaded: what is near them is there), and those with steps pending tick `ms` on.
-    package void gameObjectScriptsTick(int ms)
+    package(dmangos.world) void gameObjectScriptsTick(int ms)
     {
         import dmangos.script.api : GameObjectContext, Spawned;
 
@@ -164,7 +164,7 @@ final class ObjectScripts
         }
     }
 
-    package final class GoHost : GameObjectHost
+    package(dmangos.world) final class GoHost : GameObjectHost
     {
         GameObject go;
         Map map;
@@ -372,7 +372,7 @@ final class ObjectScripts
 
         ActionResult hostObjectFlags(EntityRef object, uint flags, bool set)
         {
-            import dmangos.world.updatefields : GAMEOBJECT_FLAGS;
+            import dmangos.world.objects.updatefields : GAMEOBJECT_FLAGS;
 
             auto other = cast(GameObject) map.findObject(object.guid);
             if (other is null)
@@ -463,7 +463,7 @@ final class ObjectScripts
     }
 
     /// The guid of the nearest game object of `entry` within `range` yards of `center` (not `except`); 0 if none.
-    package static ulong nearestGameObject(Map map, Position center, uint entry, float range, ulong except = 0)
+    package(dmangos.world) static ulong nearestGameObject(Map map, Position center, uint entry, float range, ulong except = 0)
     {
         ulong best;
         float bestDistance = float.max;
@@ -500,8 +500,8 @@ final class ObjectScripts
         return ActionResult.ok;
     }
 
-    package GoHost goHost_;
-    package @property GoHost goHost()
+    package(dmangos.world) GoHost goHost_;
+    package(dmangos.world) @property GoHost goHost()
     {
         if (goHost_ is null)
             goHost_ = new GoHost;

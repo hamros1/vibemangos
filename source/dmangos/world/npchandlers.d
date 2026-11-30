@@ -72,7 +72,7 @@ mixin template NpcHandlers()
     import dmangos.world.player : HomeBind;
     import dmangos.world.playercreate : CharacterBuilder, KnownAbilities, LearnEvent, NewSkill;
     import dmangos.world.spells : SpellEffect;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
     import dmangos.world.data.worlddata : ItemTemplate;
 
 private:
@@ -231,7 +231,7 @@ private:
             return;
         // A game object's menu (one within reach).
         {
-            import dmangos.world.gameobject : GameObject;
+            import dmangos.world.objects.gameobject : GameObject;
 
             if (auto go = cast(GameObject) map.findObject(request.guid))
             {
@@ -997,13 +997,13 @@ version (unittest)
     import std.algorithm.searching : canFind;
     import dmangos.bytes : ByteReader;
     import dmangos.serialization : deserialize;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.opcodes;
     import dmangos.world.packets;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
 
     T packet(T)(const(ServerPacketRead)[] packets)
     {

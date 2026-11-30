@@ -106,7 +106,7 @@ final class Mounting
     import dmangos.world.defines : UnitFlags;
     import dmangos.world.mounting : mountedCastError, petModeDisableActions, usableMounted;
     import dmangos.world.spellcast : SpellCastResult;
-    import dmangos.world.updatefields : UNIT_FIELD_FLAGS, UNIT_FIELD_MOUNTDISPLAYID;
+    import dmangos.world.objects.updatefields : UNIT_FIELD_FLAGS, UNIT_FIELD_MOUNTDISPLAYID;
 
     /// Whether the player rides: on a mount, or a flight's (`Unit::GetMountID`).
     package @property bool mounted()
@@ -132,9 +132,9 @@ final class Mounting
     }
 
     /// Using `go` by hand: off the mount first, unless it is usable mounted (`GameObject::Use`, not for traps).
-    package void dismountToUse(const imported!"dmangos.world.gameobject".GameObject go)
+    package void dismountToUse(const imported!"dmangos.world.objects.gameobject".GameObject go)
     {
-        import dmangos.world.gameobject : GameObjectType;
+        import dmangos.world.objects.gameobject : GameObjectType;
 
         if (go.type != GameObjectType.trap && !usableMounted(go.type, go.template_.data[]))
             dismount();
@@ -169,13 +169,13 @@ final class Mounting
 unittest
 {
     import dmangos.world.auras : AuraType, makeAura;
-    import dmangos.world.gameobject : GameObjectSpawn, GameObjectTemplate, GameObjectType;
+    import dmangos.world.objects.gameobject : GameObjectSpawn, GameObjectTemplate, GameObjectType;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.spellcast : SpellTargets, TargetFlags;
     import dmangos.protocol.spell : castResultPacket;
     import dmangos.world.spellhandlers : testSpell;
     import dmangos.world.testclient;
-    import dmangos.world.updatefields : UNIT_FIELD_MOUNTDISPLAYID;
+    import dmangos.world.objects.updatefields : UNIT_FIELD_MOUNTDISPLAYID;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);

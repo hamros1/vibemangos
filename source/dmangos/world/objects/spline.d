@@ -6,13 +6,13 @@
  * The server tracks progress along the segments. Flying packets carry the full path for the client's
  * Catmull-Rom interpolation.
  */
-module dmangos.world.spline;
+module dmangos.world.objects.spline;
 
 import std.math : atan2, PI;
 
 import dmangos.bytes : ByteReader, ByteWriter;
 import dmangos.vmap.math : Vector3;
-import dmangos.world.movement : jumpGravity, Position;
+import dmangos.world.objects.movement : jumpGravity, Position;
 
 /// The spline flags of `SMSG_MONSTER_MOVE`.
 enum SplineFlags : uint

@@ -13,7 +13,7 @@
 module dmangos.world.inworld;
 
 
-    import dmangos.world.movement : baseMoveSpeed, MovementFlags, MovementInfo, MoveType, movingOrTurning, Position;
+    import dmangos.world.objects.movement : baseMoveSpeed, MovementFlags, MovementInfo, MoveType, movingOrTurning, Position;
     import dmangos.world.creature : Creature;
 import dmangos.world.spellcast : SpellTargets;
 /// What a player moving to another node does on arrival (`performArrivalAction`).
@@ -59,7 +59,7 @@ mixin template InWorldHandlers()
     import dmangos.world.data.database : TicketRecord;
     import dmangos.world.social.group : GroupUpdate;
     import dmangos.world.map : packetBody;
-    import dmangos.world.movement : baseMoveSpeed, MovementFlags, MovementInfo, MoveType, movingOrTurning, Position;
+    import dmangos.world.objects.movement : baseMoveSpeed, MovementFlags, MovementInfo, MoveType, movingOrTurning, Position;
     import dmangos.world.opcodes;
     import dmangos.world.packets;
     import dmangos.world.auras : AuraInterrupt;
@@ -72,7 +72,7 @@ mixin template InWorldHandlers()
         itemQueryResponse;
     import dmangos.world.data.clientdata : EmotesTextEntry;
     import dmangos.world.teleport : Teleport;
-    import dmangos.world.updatefields : PLAYER_FIELD_BYTES, UNIT_FIELD_BYTES_1, UNIT_FIELD_TARGET;
+    import dmangos.world.objects.updatefields : PLAYER_FIELD_BYTES, UNIT_FIELD_BYTES_1, UNIT_FIELD_TARGET;
     import dmangos.world.data.worlddata : CreateAction;
 
 private:
@@ -1127,7 +1127,7 @@ private:
         import core.time : msecs;
         import std.math : abs;
         import dmangos.world.objects : highGuidOf, HighGuid;
-        import dmangos.world.transports : passengerPosition;
+        import dmangos.world.objects.transports : passengerPosition;
 
         auto move = &player.movement;
         if (map is null || teleporting != Teleport.none || !move.has(MovementFlags.onTransport)
@@ -1545,7 +1545,7 @@ private:
     void handleToggleHelm()
     {
         import dmangos.world.player : PlayerFlags;
-        import dmangos.world.updatefields : PLAYER_FLAGS;
+        import dmangos.world.objects.updatefields : PLAYER_FLAGS;
 
         player.values.set!PLAYER_FLAGS(player.values.get!PLAYER_FLAGS ^ PlayerFlags.hideHelm);
         flushPlayerChanges();
@@ -1556,7 +1556,7 @@ private:
     void handleToggleCloak()
     {
         import dmangos.world.player : PlayerFlags;
-        import dmangos.world.updatefields : PLAYER_FLAGS;
+        import dmangos.world.objects.updatefields : PLAYER_FLAGS;
 
         player.values.set!PLAYER_FLAGS(player.values.get!PLAYER_FLAGS ^ PlayerFlags.hideCloak);
         flushPlayerChanges();
@@ -2060,7 +2060,7 @@ version (unittest)
 unittest
 {
     import std.zlib : uncompress;
-    import dmangos.world.movement : MovementInfo, Position;
+    import dmangos.world.objects.movement : MovementInfo, Position;
     import dmangos.world.objects : lowGuid;
     import dmangos.world.player : CharacterData, ItemRecord;
     import dmangos.world.playercreate : NewSkill, NewSpell;
@@ -2185,7 +2185,7 @@ unittest
     import dmangos.dbc : buildDbc;
     import dmangos.world.data.clientdata : emotesFormat, emotesTextFormat;
     import dmangos.world.data.database : WorldAccount;
-    import dmangos.world.movement : MovementFlags, MovementInfo, Position;
+    import dmangos.world.objects.movement : MovementFlags, MovementInfo, Position;
     import dmangos.world.player : CharacterData;
 
     auto db = newDatabase();
@@ -2316,7 +2316,7 @@ unittest
 {
     import core.time : Duration, MonoTime, seconds;
     import dmangos.world.player : Player, PlayerFlags, RestType;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
 
     auto db = newDatabase();
     auto context = newCreationContext(db, (ref WorldConfig c) { c.logoutDelay = 20; c.playerSaveInterval = 60; });
@@ -2427,7 +2427,7 @@ unittest
 {
     import std.algorithm.searching : count;
     import dmangos.bytes : ByteWriter;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.opcodes : Opcode;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
@@ -2452,12 +2452,12 @@ unittest
 {
     import std.algorithm.searching : canFind;
     import dmangos.bytes : ByteWriter;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.opcodes : Opcode;
     import dmangos.world.player : PlayerFlags;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
-    import dmangos.world.updatefields : PLAYER_FLAGS;
+    import dmangos.world.objects.updatefields : PLAYER_FLAGS;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -2498,7 +2498,7 @@ unittest
 {
     import std.algorithm.searching : canFind;
     import dmangos.bytes : ByteWriter;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.opcodes : Opcode;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
@@ -2536,7 +2536,7 @@ unittest
 {
     import std.zlib : compress, uncompress;
     import dmangos.bytes : ByteReader, ByteWriter;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.opcodes : Opcode;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
@@ -2571,7 +2571,7 @@ unittest
     import dmangos.world.spellhandlers : testSpell;
     import dmangos.world.spellids : SpellEffect;
     import dmangos.world.testclient;
-    import dmangos.world.updatefields : PLAYER_CHARACTER_POINTS2;
+    import dmangos.world.objects.updatefields : PLAYER_CHARACTER_POINTS2;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);

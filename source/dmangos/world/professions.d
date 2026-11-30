@@ -82,9 +82,9 @@ unittest
 unittest
 {
     import dmangos.world.character : Character;
-    import dmangos.world.gameobject : GameObjectSpawn, GameObjectTemplate, GameObjectType;
+    import dmangos.world.objects.gameobject : GameObjectSpawn, GameObjectTemplate, GameObjectType;
     import dmangos.world.grid : cellKeyAt;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.cluster.replication : encodeState;
     import dmangos.world.spellcast : SpellCastResult;
     import dmangos.world.spells : SpellInfo;
@@ -142,13 +142,13 @@ final class Professions
     }
 
     import std.random : uniform;
-    import dmangos.world.gameobject : GameObject, GameObjectTemplate, GameObjectType;
+    import dmangos.world.objects.gameobject : GameObject, GameObjectTemplate, GameObjectType;
     import dmangos.world.inventory : Item, ItemState, itemDynFlagUnlocked;
     import dmangos.world.professions : focusInReach, lockResists;
     import dmangos.world.spellcast : SpellCastResult, SpellTargets;
     import dmangos.world.spellids : SpellEffect;
     import dmangos.world.spells : SpellInfo;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
 
     /// The spell's focus near (see the module documentation), or `SPELL_FAILED_REQUIRES_SPELL_FOCUS`.
     package SpellCastResult checkSpellFocus(const(SpellInfo)* spell)

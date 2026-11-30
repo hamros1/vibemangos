@@ -5,7 +5,7 @@
 module dmangos.world.spellmoves;
 
 import dmangos.world.map : Map;
-import dmangos.world.movement : Position;
+import dmangos.world.objects.movement : Position;
 import dmangos.world.unit : UnitRef;
 
 /**

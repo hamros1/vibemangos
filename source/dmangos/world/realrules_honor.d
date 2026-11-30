@@ -13,7 +13,7 @@ import dmangos.world.player : Player;
 import dmangos.world.realspelltests : classWarriorId, haveRealData, RealWorld;
 import dmangos.world.testclient;
 import dmangos.world.testdata : raceOrc;
-import dmangos.world.updatefields;
+import dmangos.world.objects.updatefields;
 
 /// `entry` spawned two yards east of `who`.
 private Creature spawnNear(ref RealWorld w, ref TestClient who, uint entry)

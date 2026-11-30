@@ -37,7 +37,7 @@ The original Scourge Invasion needs its zone encounters. Cross-realm battlegroun
 
 ### Gaps
 
-- This was a source and database audit. The annual/event schedules, auction pricing and every transport itinerary were not exhaustively replayed. Taxi route code rejects cross-map paths, but the live client DBC shows many such paths are boats or zeppelins, served by a separate working implementation. The two cross-map non-transport-labelled paths 312/314 involve Dun Baldar and would need era evidence for public availability before filing an ordinary flight-path bug. [Flight planning](https://github.com/hamros1/vibemangos/blob/780ff1948f923d735e4abef929b4d026e9278fee/source/dmangos/world/taxi.d#L218) · [Transport paths](https://github.com/hamros1/vibemangos/blob/780ff1948f923d735e4abef929b4d026e9278fee/source/dmangos/world/transports.d#L7)
+- This was a source and database audit. The annual/event schedules, auction pricing and every transport itinerary were not exhaustively replayed. Taxi route code rejects cross-map paths, but the live client DBC shows many such paths are boats or zeppelins, served by a separate working implementation. The two cross-map non-transport-labelled paths 312/314 involve Dun Baldar and would need era evidence for public availability before filing an ordinary flight-path bug. [Flight planning](https://github.com/hamros1/vibemangos/blob/780ff1948f923d735e4abef929b4d026e9278fee/source/dmangos/world/taxi.d#L218) · [Transport paths](https://github.com/hamros1/vibemangos/blob/780ff1948f923d735e4abef929b4d026e9278fee/source/dmangos/world/objects/transports.d#L7)
 
 ## What smaller rules differ and what old backlog entries should be retired?
 

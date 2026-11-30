@@ -13,12 +13,12 @@ mixin template GmActions()
     import dmangos.bytes : ByteWriter;
     import dmangos.world.social.group : GroupUpdate;
     import dmangos.world.map : packetBody;
-    import dmangos.world.movement : MovementInfo, MoveType;
+    import dmangos.world.objects.movement : MovementInfo, MoveType;
     import dmangos.world.opcodes;
     import dmangos.world.packets;
     import dmangos.world.playercreate : NewSkill, NewSpell;
     import dmangos.protocol.chat : chatPacket;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
 
 private:
     /// The player at `level`: the new level's stats, `SMSG_LEVELUP_INFO`, and the group told.

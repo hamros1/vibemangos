@@ -20,7 +20,7 @@ import dmangos.world.creature : Creature;
 import dmangos.world.npchandlers : NpcFlag;
 import dmangos.world.opcodes : Opcode;
 import dmangos.world.quests : Quest, QuestState, maxQuestLogSize, questXp;
-import dmangos.world.updatefields : PLAYER_QUEST_LOG_1_1, UNIT_FIELD_TARGET, UNIT_NPC_FLAGS;
+import dmangos.world.objects.updatefields : PLAYER_QUEST_LOG_1_1, UNIT_FIELD_TARGET, UNIT_NPC_FLAGS;
 
 
 /// `.quest load`: the quest catalog read again from the world database.
@@ -438,7 +438,7 @@ bool handleQuestFinisherCommand(Character gm, uint questId = 0)
 /// `.quest spawn`: to the first spawn of the quest's lowest-entry starter creature.
 bool handleQuestSpawnCommand(Character gm, uint questId = 0)
 {
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
 
     if (questId == 0)
         return false;
@@ -545,14 +545,14 @@ unittest
     import std.format : format;
     import dmangos.auth.accounts : AccountLevel;
     import dmangos.world.social.chatstyle : ChatColor, colored;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.opcodes;
     import dmangos.world.packets : ClientGuid;
     import dmangos.world.player : Player;
     import dmangos.world.quests : Quest, QuestState;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);

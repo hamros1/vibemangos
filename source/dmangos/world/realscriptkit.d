@@ -18,15 +18,15 @@ import std.algorithm.searching : canFind;
 import std.format : format;
 import dmangos.bytes : ByteReader;
 import dmangos.world.creature : Creature, TempSpawnType;
-import dmangos.world.gameobject : GameObject;
+import dmangos.world.objects.gameobject : GameObject;
 import dmangos.world.map : Map, MapObject;
-import dmangos.world.movement : Position;
+import dmangos.world.objects.movement : Position;
 import dmangos.world.opcodes : ChatType, Opcode;
 import dmangos.world.player : Player;
 import dmangos.world.realspelltests : haveRealData, RealWorld;
 import dmangos.world.testclient : TestClient;
 import dmangos.world.unit : Blow, dealDamage, UnitRef;
-import dmangos.world.updatefields;
+import dmangos.world.objects.updatefields;
 
 public import dmangos.world.realspelltests : haveRealData;
 
@@ -287,7 +287,7 @@ final class Dungeon
     }
 
     /// The world database's spawn of game object `entry` on this map.
-    const(imported!"dmangos.world.gameobject".GameObjectSpawn)* objectRow(uint entry, size_t n = 0)
+    const(imported!"dmangos.world.objects.gameobject".GameObjectSpawn)* objectRow(uint entry, size_t n = 0)
     {
         foreach (ref s; w.context.data.gameObjectSpawns)
             if (s.map == mapId && s.entry == entry && n-- == 0)
@@ -687,7 +687,7 @@ final class Dungeon
     /// Whether the door (game object) `go` is open.
     static bool isOpen(const GameObject go)
     {
-        import dmangos.world.gameobject : goStateActive;
+        import dmangos.world.objects.gameobject : goStateActive;
 
         return go.goState == goStateActive;
     }

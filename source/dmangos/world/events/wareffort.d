@@ -897,7 +897,7 @@ version (unittest)
     {
         import dmangos.world.config : WorldConfig;
         import dmangos.world.events.gameevents : GameEvent, ScheduleType;
-        import dmangos.world.gameobject : GameObjectSpawn;
+        import dmangos.world.objects.gameobject : GameObjectSpawn;
         import dmangos.world.grid : cellKeyAt;
         import dmangos.world.testdata : testClientData, testWorldData;
 
@@ -916,7 +916,7 @@ version (unittest)
     // Whether the pile of spawn `guid` is in map 0.
     private bool pileHere(WorldContext context, uint guid)
     {
-        import dmangos.world.gameobject : GameObject;
+        import dmangos.world.objects.gameobject : GameObject;
         import dmangos.world.map : MapObject;
 
         bool found;

@@ -9,7 +9,7 @@ module dmangos.world.cluster.migration;
 
 import dmangos.bytes : ByteReader, ByteWriter;
 import dmangos.world.creature : Creature, CreatureParts, CreatureSpawn, CreatureTemplate, Npc, NpcStandIn, TempSpawn, TempSpawnType, VirtualItem;
-import dmangos.world.gameobject : GameObject, GameObjectSpawn, GameObjectTemplate, GameObjectType, GoLootState;
+import dmangos.world.objects.gameobject : GameObject, GameObjectSpawn, GameObjectTemplate, GameObjectType, GoLootState;
 import dmangos.world.grid : cellKeyAt;
 import dmangos.world.objects : HighGuid, highGuidOf, makeGuid, temporaryCounterStart, UpdateValues;
 import dmangos.world.loot : Loot, LootItem, maxLootItems;
@@ -123,7 +123,7 @@ final class MigrantKeeper
     {
         import dmangos.bytes : ByteWriter;
         import dmangos.serialization : serialize;
-        import dmangos.world.gameobject : GameObject;
+        import dmangos.world.objects.gameobject : GameObject;
         import dmangos.world.cluster.migration : MigrantKind;
 
         ByteWriter w;
@@ -200,7 +200,7 @@ final class MigrantKeeper
     {
         import dmangos.bytes : ByteReader;
         import dmangos.log : warning;
-        import dmangos.world.gameobject : GameObject;
+        import dmangos.world.objects.gameobject : GameObject;
         import dmangos.world.cluster.migration : MigrantKind;
 
         world.indexSpawns();
@@ -229,7 +229,7 @@ final class MigrantKeeper
 
     package(dmangos.world) void loadMigrantCreature(Creature creature, uint instance, uint now, ref ByteReader reader)
     {
-        import dmangos.world.updatefields : UNIT_FIELD_FACTIONTEMPLATE;
+        import dmangos.world.objects.updatefields : UNIT_FIELD_FACTIONTEMPLATE;
 
         auto state = ByteReader(reader.readBytes(reader.read!uint));
         creature.instanceId = instance;
@@ -364,7 +364,7 @@ final class MigrantKeeper
 
     package(dmangos.world) void bindMigrantLoot(MapObject restored, Map destination)
     {
-        import dmangos.world.gameobjecthandlers : bindChestLoot;
+        import dmangos.world.objects.gameobjecthandlers : bindChestLoot;
         import dmangos.world.loothandlers : bindCreatureLoot, bindLootDelivery;
         import dmangos.world.loot : Loot, LootRule;
 

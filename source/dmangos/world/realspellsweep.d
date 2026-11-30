@@ -30,7 +30,7 @@ import dmangos.world.unit : UnitKind, UnitRef;
 import dmangos.world.data.clientdata : ClientData;
 import dmangos.world.creature : Creature, TempSpawnType;
 import dmangos.world.defines : Power;
-import dmangos.world.movement : Position;
+import dmangos.world.objects.movement : Position;
 import dmangos.world.opcodes : Opcode;
 import dmangos.world.player : Player;
 import dmangos.world.realspelltests : haveRealData, RealWorld;
@@ -39,7 +39,7 @@ import dmangos.world.spellids : AuraType, ImplicitTarget, SpellEffect;
 import dmangos.world.spells : SpellInfo;
 import dmangos.world.testclient : TestClient;
 import dmangos.world.unit : UnitRef;
-import dmangos.world.updatefields;
+import dmangos.world.objects.updatefields;
 import dmangos.world.data.worlddata : WorldData;
 
 /// A spell the sweep casts: of which class, and whether it is only ever triggered (a proc, a talent's effect).
@@ -1039,7 +1039,7 @@ private struct Sweeper
     private Outcome fish(ref TestClient hero, const ref SpellInfo spell, uint fishingBobber)
     {
         import dmangos.bytes : ByteReader, ByteWriter;
-        import dmangos.world.gameobject : GameObject;
+        import dmangos.world.objects.gameobject : GameObject;
         import dmangos.world.packets : ClientGuid, ClientTeleportAck;
         import dmangos.world.spellcast : castTime, duration;
         import dmangos.world.terrain : invalidHeight;
@@ -1111,7 +1111,7 @@ private struct Sweeper
      */
     private string useSpellCaster(ref TestClient hero, int entry)
     {
-        import dmangos.world.gameobject : GameObject, GameObjectType;
+        import dmangos.world.objects.gameobject : GameObject, GameObjectType;
         import dmangos.world.packets : ClientGuid;
 
         auto me = hero.session.inWorld;
@@ -1305,7 +1305,7 @@ package bool summonsObject(SpellEffect effect)
 /// Whether a game object of `entry` stands near `at`.
 package bool objectNear(imported!"dmangos.world.map".Map map, Position at, int entry)
 {
-    import dmangos.world.gameobject : GameObject;
+    import dmangos.world.objects.gameobject : GameObject;
 
     foreach (o; map.objectsNear(at, 40))
         if (auto go = cast(GameObject) o)
@@ -1504,7 +1504,7 @@ float auraMeasure(Character who, AuraType type, int misc)
         return -cast(float) p.stats.attackTime[0];
     case modIncreaseSpeed, modSpeedAlways, modSpeedNotStack, modDecreaseSpeed: // its run (Sprint, Hamstring)
     {
-        import dmangos.world.movement : MoveType;
+        import dmangos.world.objects.movement : MoveType;
 
         return p.speeds[MoveType.run];
     }
@@ -1516,7 +1516,7 @@ float auraMeasure(Character who, AuraType type, int misc)
         return misc > 0 && p.skillSlot(misc) >= 0 ? p.skillWithBonus(misc) : float.nan;
     case modScale: // its size (Enlarge, a giant's growth)
     {
-        import dmangos.world.updatefields : OBJECT_FIELD_SCALE_X;
+        import dmangos.world.objects.updatefields : OBJECT_FIELD_SCALE_X;
 
         return p.values.get!OBJECT_FIELD_SCALE_X;
     }
@@ -1535,7 +1535,7 @@ float auraMeasure(Character who, AuraType type, int misc)
 float auraMeasureOn(UnitRef unit, AuraType type, int misc)
 {
     import core.bitop : bsf;
-    import dmangos.world.updatefields : UNIT_FIELD_BASEATTACKTIME, UNIT_FIELD_RESISTANCES;
+    import dmangos.world.objects.updatefields : UNIT_FIELD_BASEATTACKTIME, UNIT_FIELD_RESISTANCES;
 
     if (unit.kind == UnitKind.player)
         return auraMeasure(unit.session, type, misc);
@@ -1553,7 +1553,7 @@ float auraMeasureOn(UnitRef unit, AuraType type, int misc)
         return misc > 0 ? f.damageTakenFlat[bsf(misc)] : float.nan;
     case modScale:
     {
-        import dmangos.world.updatefields : OBJECT_FIELD_SCALE_X;
+        import dmangos.world.objects.updatefields : OBJECT_FIELD_SCALE_X;
 
         return c.values.get!OBJECT_FIELD_SCALE_X;
     }
@@ -1571,7 +1571,7 @@ float auraMeasureOn(UnitRef unit, AuraType type, int misc)
         return f.damage[0][1];
     case modDecreaseSpeed, modIncreaseSpeed: // its run (Hamstring, Frostbolt's chill)
     {
-        import dmangos.world.movement : MoveType;
+        import dmangos.world.objects.movement : MoveType;
 
         return c.speeds[MoveType.run];
     }
@@ -1612,7 +1612,7 @@ uint controlFlag(AuraType type)
 /// 1 if the unit's flags show what a crowd control aura of `type` puts on, else 0.
 float controlMeasure(V)(const ref V values, AuraType type)
 {
-    import dmangos.world.updatefields : UNIT_FIELD_FLAGS;
+    import dmangos.world.objects.updatefields : UNIT_FIELD_FLAGS;
 
     return (values.get!UNIT_FIELD_FLAGS & controlFlag(type)) ? 1 : 0;
 }

@@ -40,7 +40,7 @@ final class Explorer
     import dmangos.world.packets;
     import dmangos.world.player : RestType;
     import dmangos.world.terrain : Terrain;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
 
 package:
     /// The `AreaTable.dbc` flag of a capital city.
@@ -294,7 +294,7 @@ unittest
     import dmangos.extractor.maps : buildTestAdt, convertAdt, TestTerrain;
     import dmangos.serialization : deserialize;
     import dmangos.world.config : WorldConfig;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.opcodes;
     import dmangos.world.packets;
     import dmangos.world.player : Player;
@@ -302,7 +302,7 @@ unittest
     import dmangos.world.terrain : pointAt;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
 
     // One tile: Elwynn in its first eight rows of cells, Goldshire beyond.
     const dir = buildPath(tempDir, imported!"std.format".format!"dmangos-exploration-test-%s"(imported!"std.process".thisProcessID));
@@ -368,7 +368,7 @@ unittest
     import dmangos.world.data.clientdata : mailTemplateFormat;
     import dmangos.world.player : Player;
     import dmangos.world.testclient;
-    import dmangos.world.updatefields : PLAYER_NEXT_LEVEL_XP, PLAYER_XP;
+    import dmangos.world.objects.updatefields : PLAYER_NEXT_LEVEL_XP, PLAYER_XP;
     import dmangos.world.data.worlddata : LevelRewardMail;
 
     auto db = newDatabase();

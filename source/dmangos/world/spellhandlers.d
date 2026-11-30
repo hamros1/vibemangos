@@ -39,11 +39,11 @@ mixin template SpellHandlers()
     import dmangos.world.inventory : Item;
     import dmangos.world.creature : Creature;
     import dmangos.world.unit : UnitKind, UnitRef;
-    import dmangos.world.gameobject : GameObject;
+    import dmangos.world.objects.gameobject : GameObject;
     import dmangos.world.social.group : Group;
     import dmangos.world.loot : LootItem;
     import dmangos.world.defines : maxPowers, Power, Stat;
-    import dmangos.world.movement : MovementFlags, Position;
+    import dmangos.world.objects.movement : MovementFlags, Position;
     import dmangos.world.opcodes;
     import dmangos.world.player : DeathState;
     import dmangos.world.relations : canAttack, isEnemy, isFriend;
@@ -51,7 +51,7 @@ mixin template SpellHandlers()
     import dmangos.world.spellcast;
     import dmangos.protocol.spell;
     import dmangos.world.spells : SpellEffect, SpellInfo;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
 
 private:
     /// A spell being cast or waiting for the next swing (`dmangos.world.spelleffects`).
@@ -773,7 +773,7 @@ private:
             return;
         enum uint movingCancels = 0x08; // AURA_INTERRUPT_FLAG_MOVING
         enum int windUpMs = 500, retryMs = 500;
-        import dmangos.world.movement : MovementFlags;
+        import dmangos.world.objects.movement : MovementFlags;
 
         enum uint moving = MovementFlags.forward | MovementFlags.backward | MovementFlags.strafeLeft
             | MovementFlags.strafeRight | MovementFlags.fallingFar; // not just turning
@@ -1286,7 +1286,7 @@ private:
     /// until the channel ends (it is the channel's object).
     package void makeFarSightSpot(const(SpellInfo)* spell, size_t i, const ref SpellTargets targets)
     {
-        import dmangos.world.dynobject : DynamicObject;
+        import dmangos.world.objects.dynobject : DynamicObject;
         import dmangos.world.spellcast : radius;
 
         Position at = player.position;
@@ -1307,7 +1307,7 @@ private:
      */
     void seeFrom(ulong eye)
     {
-        import dmangos.world.updatefields : PLAYER_FARSIGHT;
+        import dmangos.world.objects.updatefields : PLAYER_FARSIGHT;
 
         if (player.values.get!PLAYER_FARSIGHT == eye)
             return;
@@ -1430,9 +1430,9 @@ private:
      * waits 5 seconds more for the angler.
      */
     /// Whether `t` is a fishing bobber's template.
-    package static bool isFishingBobber(const(imported!"dmangos.world.gameobject".GameObjectTemplate)* t)
+    package static bool isFishingBobber(const(imported!"dmangos.world.objects.gameobject".GameObjectTemplate)* t)
     {
-        return t !is null && t.type == imported!"dmangos.world.gameobject".GameObjectType.fishingNode;
+        return t !is null && t.type == imported!"dmangos.world.objects.gameobject".GameObjectType.fishingNode;
     }
 
     /**
@@ -1474,7 +1474,7 @@ private:
     {
         import std.math : cos, sin;
         import std.random : uniform, uniform01;
-        import dmangos.world.gameobject : GameObject, GameObjectSpawn, GameObjectType;
+        import dmangos.world.objects.gameobject : GameObject, GameObjectSpawn, GameObjectType;
         import dmangos.world.objects : HighGuid, makeGuid;
         import dmangos.world.spellcast : duration, range;
 
@@ -1519,7 +1519,7 @@ private:
     /// The bobber's time: the fish bites (the bobber splashes); later, it got away (`SMSG_FISH_NOT_HOOKED`).
     void updateBobber(int diff)
     {
-        import dmangos.world.gameobject : GameObject;
+        import dmangos.world.objects.gameobject : GameObject;
 
         auto go = cast(GameObject) map.findObject(bobber);
         if (go is null)
@@ -1818,7 +1818,7 @@ private:
     private void restoreCameraHandoff(ref ByteReader reader)
     {
         import dmangos.serialization : deserialize;
-        import dmangos.world.dynobject : DynamicObject;
+        import dmangos.world.objects.dynobject : DynamicObject;
         import dmangos.world.objects : counterOf, highGuidOf, HighGuid, temporaryCounterStart;
         import dmangos.world.spellcast : radius;
 
@@ -1939,7 +1939,7 @@ private:
     private bool restoreFishingState(ref ByteReader state, ulong target, int elapsed = 0)
     {
         import dmangos.serialization : deserialize;
-        import dmangos.world.gameobject : GameObjectSpawn, GameObjectType;
+        import dmangos.world.objects.gameobject : GameObjectSpawn, GameObjectType;
         import dmangos.world.objects : temporaryCounterStart;
 
         if (state.empty)
@@ -4689,7 +4689,7 @@ private:
      */
     int spellPowerFromSpirit(AuraType type, int schoolMask)
     {
-        import dmangos.world.updatefields : UNIT_FIELD_STAT0;
+        import dmangos.world.objects.updatefields : UNIT_FIELD_STAT0;
 
         const percent = schoolMask == -1 ? player.auras.total(type) : player.auras.totalByMiscMask(type, schoolMask);
         if (percent <= 0)
@@ -4944,9 +4944,9 @@ private:
         import dmangos.script.api : EntityRef, Reaction;
         import dmangos.world.creature : TempSpawnType;
         import dmangos.world.defines : UnitFlags;
-        import dmangos.world.movement : Position;
+        import dmangos.world.objects.movement : Position;
         import dmangos.world.spellcast : duration;
-        import dmangos.world.updatefields;
+        import dmangos.world.objects.updatefields;
 
         const entry = cast(uint) spell.miscValue[i];
         if (entry == 0)
@@ -5049,7 +5049,7 @@ unittest
     import dmangos.world.data.clientdata : chrRacesFormat, factionTemplateFormat, spellRadiusFormat;
     import dmangos.world.defines : Power;
     import dmangos.world.grid : cellKeyAt;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.opcodes : Opcode;
     import dmangos.world.player : Player;
     import dmangos.world.playercreate : NewSpell;
@@ -5059,7 +5059,7 @@ unittest
     import dmangos.protocol.spell;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
 
     auto db = newDatabase();
     auto origin = newCreationContext(db), owner = newCreationContext(db);
@@ -5215,7 +5215,7 @@ unittest
     import dmangos.world.data.clientdata : chrRacesFormat, factionTemplateFormat, spellCastTimesFormat, spellRangeFormat;
     import dmangos.world.defines : Power;
     import dmangos.world.grid : cellKeyAt;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.opcodes : Opcode;
     import dmangos.world.player : Player;
     import dmangos.world.playercreate : NewSpell;
@@ -5225,7 +5225,7 @@ unittest
     import dmangos.protocol.spell;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
 
     AreaDamage roundTrip(const ref AreaDamage hit)
     {
@@ -5413,7 +5413,7 @@ unittest
     import dmangos.world.defines : Power;
     import dmangos.world.grid : cellKeyAt;
     import dmangos.world.social.group : RemoveMethod;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.opcodes : Opcode;
     import dmangos.world.player : Player;
     import dmangos.world.playercreate : NewSpell;
@@ -5422,7 +5422,7 @@ unittest
     import dmangos.protocol.spell;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
 
     PartyHeal roundTrip(const ref PartyHeal heal)
     {
@@ -5599,7 +5599,7 @@ unittest
     import dmangos.world.defines : Power;
     import dmangos.world.grid : cellKeyAt;
     import dmangos.world.social.group : RemoveMethod;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.opcodes : Opcode;
     import dmangos.world.player : Player;
     import dmangos.world.playercreate : NewSpell;
@@ -5608,7 +5608,7 @@ unittest
     import dmangos.protocol.spell;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
 
     auto db = newDatabase();
     GroupRecord party;
@@ -5794,7 +5794,7 @@ unittest
     import dmangos.world.data.clientdata : spellRadiusFormat;
     import dmangos.world.defines : Power;
     import dmangos.world.grid : cellKeyAt;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.opcodes : Opcode;
     import dmangos.world.player : Player;
     import dmangos.world.playercreate : NewSpell;
@@ -5803,7 +5803,7 @@ unittest
     import dmangos.protocol.spell;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
 
     auto db = newDatabase();
     GroupRecord party;
@@ -5950,7 +5950,7 @@ unittest
         spellRangeFormat;
     import dmangos.world.config : WorldConfig;
     import dmangos.world.defines : Power, UnitFlags;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.opcodes : Opcode;
     import dmangos.world.player : Player;
     import dmangos.world.playercreate : NewSpell;
@@ -5962,7 +5962,7 @@ unittest
     import dmangos.world.terrain : writeTestHouseVmaps;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
     import dmangos.world.grid : cellKeyAt;
 
     const directory = buildPath(tempDir, imported!"std.format".format!"dmangos-spell-handoff-test-%s"(imported!"std.process".thisProcessID));
@@ -6202,7 +6202,7 @@ unittest
     import dmangos.dbc : buildDbc;
     import dmangos.world.data.clientdata : factionTemplateFormat, spellCastTimesFormat, spellRangeFormat;
     import dmangos.world.creature : Creature;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.opcodes;
     import dmangos.world.packets : ClientGuid, ClientTeleportAck;
@@ -6211,7 +6211,7 @@ unittest
     import dmangos.world.teleport : moveTo;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
     import dmangos.bytes : ByteWriter;
 
     auto db = newDatabase();
@@ -6397,14 +6397,14 @@ unittest
     import dmangos.world.auras : AuraType;
     import dmangos.world.data.clientdata : spellCastTimesFormat, spellDurationFormat, spellRangeFormat;
     import dmangos.world.creature : Creature;
-    import dmangos.world.movement : MovementInfo, Position;
+    import dmangos.world.objects.movement : MovementInfo, Position;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.opcodes;
     import dmangos.world.player : Player;
     import dmangos.world.spellcast : SpellTargets, TargetFlags;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -6482,16 +6482,16 @@ unittest
     import dmangos.bytes : ByteWriter;
     import dmangos.dbc : buildDbc;
     import dmangos.world.data.clientdata : spellCastTimesFormat, spellDurationFormat, spellRangeFormat;
-    import dmangos.world.gameobject : GameObject, GameObjectTemplate, GameObjectType;
+    import dmangos.world.objects.gameobject : GameObject, GameObjectTemplate, GameObjectType;
     import dmangos.world.loot : lootRow, LootStore;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.opcodes;
     import dmangos.world.packets : ClientGuid;
     import dmangos.world.player : Player;
     import dmangos.world.spellcast : SpellTargets, TargetFlags;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -6581,7 +6581,7 @@ unittest
     assert(opcodesOf(caught).canFind(Opcode.SMSG_LOOT_RESPONSE), "a catch");
 
     // A school of fish where the bobber lands: the catch is its own, and it is counted.
-    import dmangos.world.gameobject : GameObjectSpawn;
+    import dmangos.world.objects.gameobject : GameObjectSpawn;
 
     GameObjectTemplate school = {entry: 9031, type: GameObjectType.fishingHole, displayId: 1, name: "School"};
     school.data[1] = 777; // its loot
@@ -6681,14 +6681,14 @@ unittest
     import dmangos.world.data.clientdata : factionTemplateFormat, spellCastTimesFormat, spellRadiusFormat,
         spellRangeFormat;
     import dmangos.world.creature : Creature;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.opcodes;
     import dmangos.world.player : Player;
     import dmangos.world.spellcast : ImplicitTarget, SpellTargets, TargetFlags;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -6847,15 +6847,15 @@ unittest
     import dmangos.world.data.clientdata : factionTemplateFormat, spellCastTimesFormat, spellDurationFormat,
         spellRadiusFormat, spellRangeFormat;
     import dmangos.world.creature : Creature;
-    import dmangos.world.dynobject : DynamicObject;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.dynobject : DynamicObject;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.opcodes;
     import dmangos.world.player : Player;
     import dmangos.world.spellcast : ImplicitTarget, SpellTargets, TargetFlags;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -6940,7 +6940,7 @@ unittest
     import dmangos.auth.accounts : AccountLevel;
     import dmangos.bytes : ByteReader;
     import dmangos.serialization : deserialize;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.opcodes : Opcode;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
@@ -6990,14 +6990,14 @@ unittest
     import core.time : MonoTime, seconds;
     import dmangos.auth.accounts : AccountLevel;
     import dmangos.world.auras : makeAura;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.player : Player;
     import dmangos.world.spellcast : SpellCastResult, SpellTargets, TargetFlags;
     import dmangos.world.spellmods : SpellModOp;
     import dmangos.world.spells : SpellInfo;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
-    import dmangos.world.updatefields : UNIT_FIELD_POWER1;
+    import dmangos.world.objects.updatefields : UNIT_FIELD_POWER1;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -7067,13 +7067,13 @@ unittest
     import dmangos.world.combat : MeleeDamage, MeleeHitOutcome;
     import dmangos.world.creature : Creature;
     import dmangos.world.spellcast : ImplicitTarget;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.player : Player;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
     import dmangos.world.unit : Blow;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -7158,7 +7158,7 @@ unittest
     import dmangos.world.spells : SpellInfo;
     import dmangos.world.auras : AuraType, makeAura;
     import dmangos.world.creature : Creature;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.player : Player;
     import dmangos.world.spellcast : ImplicitTarget;
@@ -7208,7 +7208,7 @@ unittest
 /// A player's resistance takes its share of a spell's damage, as a creature's does (with no level bonus).
 unittest
 {
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
 
@@ -7236,14 +7236,14 @@ unittest
     import dmangos.dbc : buildDbc;
     import dmangos.world.data.clientdata : spellCastTimesFormat, spellRangeFormat;
     import dmangos.world.creature : Creature;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.opcodes : Opcode;
     import dmangos.world.player : Player;
     import dmangos.world.spellcast : ImplicitTarget, SpellTargets, TargetFlags;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -7317,14 +7317,14 @@ unittest
     import dmangos.dbc : buildDbc;
     import dmangos.world.data.clientdata : spellCastTimesFormat, spellRangeFormat;
     import dmangos.world.creature : Creature;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.opcodes : Opcode;
     import dmangos.world.player : Player;
     import dmangos.world.spellcast : ImplicitTarget, SpellTargets, TargetFlags;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -7391,7 +7391,7 @@ unittest
 unittest
 {
     import core.time : MonoTime, msecs;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.opcodes : Opcode;
     import dmangos.world.player : Player;
     import dmangos.world.spellcast : ImplicitTarget, SpellCastResult, SpellTargets, TargetFlags;
@@ -7452,12 +7452,12 @@ unittest
     import core.time : MonoTime, msecs;
     import dmangos.dbc : buildDbc;
     import dmangos.world.data.clientdata : spellCastTimesFormat, spellDurationFormat;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.player : Player;
     import dmangos.world.opcodes : Opcode;
     import dmangos.world.spellcast : ImplicitTarget, SpellCastResult, SpellTargets, TargetFlags;
     import dmangos.world.testclient;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -7525,7 +7525,7 @@ unittest
 {
     import core.time : MonoTime, minutes;
     import dmangos.world.auras : AuraType, makeAura;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.opcodes : Opcode;
     import dmangos.world.player : DeathState, Player;
     import dmangos.world.spellcast : ImplicitTarget;
@@ -7533,7 +7533,7 @@ unittest
     import dmangos.world.testclient;
     import dmangos.world.testdata;
     import dmangos.world.unit : Blow, UnitRef;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -7587,11 +7587,11 @@ unittest
  */
 unittest
 {
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.player : Player;
     import dmangos.world.spellcast : ImplicitTarget, powerHealth, SpellCastResult, SpellTargets, TargetFlags;
     import dmangos.world.testclient;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -7624,11 +7624,11 @@ unittest
     import core.time : MonoTime, msecs;
     import dmangos.dbc : buildDbc;
     import dmangos.world.data.clientdata : spellDurationFormat;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.player : Player;
     import dmangos.world.spellcast : ImplicitTarget, powerHealth, SpellCastResult, SpellTargets, TargetFlags;
     import dmangos.world.testclient;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
 
     import dmangos.world.config : WorldConfig;
 
@@ -7677,11 +7677,11 @@ unittest
 {
     import core.time : MonoTime;
     import dmangos.world.auras : AuraType, makeAura;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.player : Player;
     import dmangos.world.spellcast : ImplicitTarget;
     import dmangos.world.testclient;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -7716,11 +7716,11 @@ unittest
 unittest
 {
     import core.time : MonoTime;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.player : Player;
     import dmangos.world.spellcast : ImplicitTarget;
     import dmangos.world.testclient;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -7751,13 +7751,13 @@ unittest
     import dmangos.dbc : buildDbc;
     import dmangos.world.data.clientdata : spellRangeFormat;
     import dmangos.world.creature : Creature;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.opcodes;
     import dmangos.world.player : Player;
     import dmangos.world.spellcast : SpellTargets, TargetFlags;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -7798,7 +7798,7 @@ unittest
     import core.time : MonoTime, seconds;
     import dmangos.auth.accounts : AccountLevel;
     import dmangos.world.auras : AuraInterrupt, makeAura;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.player : Player;
     import dmangos.world.spellcast : SpellCastResult, SpellTargets, TargetFlags;
     import dmangos.world.spells : SpellInfo;
@@ -7844,7 +7844,7 @@ unittest
     import core.time : MonoTime, seconds;
     import dmangos.auth.accounts : AccountLevel;
     import dmangos.world.auras : makeAura;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.opcodes : Opcode;
     import dmangos.world.player : Player;
     import dmangos.world.spellcast : SpellCastResult, SpellTargets, TargetFlags;
@@ -7889,7 +7889,7 @@ unittest
 {
     import dmangos.auth.accounts : AccountLevel;
     import dmangos.world.auras : makeAura;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.opcodes : Opcode;
     import dmangos.world.spells : SpellInfo;
     import dmangos.world.spellmods : SpellModOp;
@@ -7927,7 +7927,7 @@ unittest
     import dmangos.auth.accounts : AccountLevel;
     import dmangos.dbc : buildDbc;
     import dmangos.world.data.clientdata : spellCastTimesFormat;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.opcodes : Opcode;
     import dmangos.world.spellcast : SpellCastResult, SpellTargets, TargetFlags;
     import dmangos.world.spells : SpellInfo;
@@ -7968,7 +7968,7 @@ unittest
     import dmangos.auth.accounts : AccountLevel;
     import dmangos.world.auras : makeAura;
     import dmangos.world.creature : Creature;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.spells : SpellInfo;
     import dmangos.world.testclient;
@@ -8007,14 +8007,14 @@ unittest
     import std.algorithm.searching : canFind;
     import dmangos.auth.accounts : AccountLevel;
     import dmangos.world.creature : Creature;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.opcodes : Opcode;
     import dmangos.world.spellcast : SpellCastResult, SpellTargets, TargetFlags;
     import dmangos.world.spells : SpellInfo;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
-    import dmangos.world.updatefields : UNIT_FIELD_CHARMEDBY, UNIT_FIELD_FACTIONTEMPLATE;
+    import dmangos.world.objects.updatefields : UNIT_FIELD_CHARMEDBY, UNIT_FIELD_FACTIONTEMPLATE;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -8050,13 +8050,13 @@ unittest
     import dmangos.world.data.clientdata : spellDurationFormat;
     import dmangos.world.defines : Power;
     import dmangos.world.cluster.fencing : FencedDatabase;
-    import dmangos.world.gameobject : GameObjectTemplate, GameObjectType;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.gameobject : GameObjectTemplate, GameObjectType;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.playercreate : NewSpell;
     import dmangos.world.spellcast : SpellCastResult, SpellTargets, TargetFlags;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
 
     auto db = newDatabase();
     auto context = newCreationContext(db, (ref WorldConfig c) { c.cluster.nodeId = 1; });
@@ -8096,7 +8096,7 @@ unittest
 // periodic save does not give back a transmute's day while its bar stays. A short one waits for that save.
 unittest
 {
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.spells : SpellEffect, SpellInfo;
     import dmangos.world.testclient;
     import dmangos.world.testdata;

@@ -12,19 +12,19 @@
  * it respawns may raise the gathering skill. A chest is gone once emptied (or 5 minutes after it
  * was opened) if consumable. Quest givers among game objects, traps and fishing come later.
  */
-module dmangos.world.gameobjecthandlers;
+module dmangos.world.objects.gameobjecthandlers;
 
 import dmangos.world.spellids;
 import dmangos.world.context : WorldContext;
-import dmangos.world.gameobject : GameObject;
+import dmangos.world.objects.gameobject : GameObject;
 import dmangos.world.loot : Loot, Looter;
 import dmangos.world.map : Map;
 
 /// Bind the chest's loot to the map that owns it, including when it changed owners.
-package void bindChestLoot(WorldContext context, Map map, GameObject chest, Loot loot)
+package(dmangos.world) void bindChestLoot(WorldContext context, Map map, GameObject chest, Loot loot)
 {
     import dmangos.world.character : Character;
-    import dmangos.world.gameobject : GoLootState;
+    import dmangos.world.objects.gameobject : GoLootState;
 
     loot.find = (ulong guid) {
         auto session = context.onlinePlayer(guid);
@@ -92,7 +92,7 @@ mixin template GameObjectHandlers()
     import std.random : uniform;
     import dmangos.log : info;
     import dmangos.world.data.clientdata : LockEntry;
-    import dmangos.world.gameobject : GameObject, GameObjectType, goFlagLocked, goStateReady, GoLootState;
+    import dmangos.world.objects.gameobject : GameObject, GameObjectType, goFlagLocked, goStateReady, GoLootState;
     import dmangos.world.loot : Loot, LootItem, Looter, questItems;
     import dmangos.world.opcodes;
     import dmangos.world.packets : ClientGuid;
@@ -100,7 +100,7 @@ mixin template GameObjectHandlers()
     import dmangos.world.quests : QuestState;
     import dmangos.world.spellcast : SpellCastResult, SpellTargets, TargetFlags;
     import dmangos.world.spells : SpellInfo;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
 
     /// How near (yards) a player must be to use most things.
     enum float interactionDistance = 5;
@@ -202,7 +202,7 @@ mixin template GameObjectHandlers()
     }
 
     /// This player uses a game object: what happens depends on its type.
-    package void useGameObject(GameObject go)
+    package(dmangos.world) void useGameObject(GameObject go)
     {
         if (go.type == GameObjectType.fishingNode)
             return useBobber(go);
@@ -248,7 +248,7 @@ mixin template GameObjectHandlers()
             return;
         case GameObjectType.chair:
             return sitOnChair(go);
-        case GameObjectType.summoningRitual: // `dmangos.world.rituals`
+        case GameObjectType.summoningRitual: // `dmangos.world.objects.rituals`
             return rituals.joinRitual(go);
         case GameObjectType.meetingStone:
             return rituals.useMeetingStoneToSummon(go);
@@ -348,7 +348,7 @@ mixin template GameObjectHandlers()
                 bestY = y;
             }
         }
-        import dmangos.world.movement : Position;
+        import dmangos.world.objects.movement : Position;
 
         teleportTo(player.data.map, Position(bestX, bestY, at.z, at.orientation)); // a teleport on the same map
         const state = cast(ubyte)(standStateSitLowChair + t.data[1]);
@@ -366,7 +366,7 @@ mixin template GameObjectHandlers()
      * or the lock type the effect opens and enough of its skill (the effect's points at the skill's rank). Gives the
      * skill and the values the skill-up needs.
      */
-    package SpellCastResult canOpenLock(const(SpellInfo)* spell, size_t i, uint lockId, uint castItem, out uint skillId,
+    package(dmangos.world) SpellCastResult canOpenLock(const(SpellInfo)* spell, size_t i, uint lockId, uint castItem, out uint skillId,
         out int required, out int skillValue)
     {
         import dmangos.world.spellcast : effectValue;
@@ -410,7 +410,7 @@ mixin template GameObjectHandlers()
     }
 
     /// Whether a spell may be cast at a game object: there, near, not in use, and its lock opened.
-    package SpellCastResult checkGameObjectTarget(const(SpellInfo)* spell, const ref SpellTargets targets,
+    package(dmangos.world) SpellCastResult checkGameObjectTarget(const(SpellInfo)* spell, const ref SpellTargets targets,
         uint castItem)
     {
         enum uint openLock = 33, openLockItem = 59;
@@ -441,7 +441,7 @@ mixin template GameObjectHandlers()
     }
 
     /// A spell opens a game object's lock: a skill-up the first time, then `sendGameObjectLoot`.
-    package void openLock(const(SpellInfo)* spell, size_t i, ulong target, uint castItem)
+    package(dmangos.world) void openLock(const(SpellInfo)* spell, size_t i, ulong target, uint castItem)
     {
         auto go = cast(GameObject) map.findObject(target);
         if (go is null || !map.questSpawnVisible(player, target))
@@ -511,7 +511,7 @@ mixin template GameObjectHandlers()
      * A game object's gossip menu `menuId` (a quest giver's `gossipID`): its text (by its conditions), the
      * options whose conditions are met (only talk and quest options serve a game object), and its quests.
      */
-    package void sendGameObjectGossip(GameObject go, uint menuId, const(QuestGiver)* giver)
+    package(dmangos.world) void sendGameObjectGossip(GameObject go, uint menuId, const(QuestGiver)* giver)
     {
         import dmangos.world.npcdata : GossipOption;
         import dmangos.world.packets : GossipMessageItem, ServerGossipMessage;
@@ -547,7 +547,7 @@ mixin template GameObjectHandlers()
     }
 
     /// The player picked option `index` of a game object's menu: its script, its next menu or point of interest.
-    package void onGameObjectGossipSelect(GameObject go, uint index)
+    package(dmangos.world) void onGameObjectGossipSelect(GameObject go, uint index)
     {
         import dmangos.world.dbscripts : DbScriptType, ScriptUnique;
         import dmangos.world.npcdata : GossipOption;
@@ -627,7 +627,7 @@ mixin template GameObjectHandlers()
     Loot makeGameObjectLoot(GameObject go)
     {
         import dmangos.world.character : Character;
-        import dmangos.world.gameobjecthandlers : bindChestLoot;
+        import dmangos.world.objects.gameobjecthandlers : bindChestLoot;
 
         auto loot = new Loot(go.guid, null);
         go.gatherSkill = player.skillValue(skillMining)[0];
@@ -660,7 +660,7 @@ mixin template GameObjectHandlers()
      * nearer the skill is to the lock's (with the grey, green and yellow levels
      * 100, 50 and 25 above it).
      */
-    package void updateGatherSkill(uint skill, uint value, int redLevel, int multiplier = 1)
+    package(dmangos.world) void updateGatherSkill(uint skill, uint value, int redLevel, int multiplier = 1)
     {
         enum uint skillSkinning = 393;
         if (skill != skillHerbalism && skill != skillLockpicking && skill != skillMining && skill != skillSkinning)
@@ -681,7 +681,7 @@ mixin template GameObjectHandlers()
     }
 
     /// A skill-up: by `chance` in a thousand, `step` more up to its maximum (and saved).
-    package bool updateSkillPro(uint skill, int chance, uint step)
+    package(dmangos.world) bool updateSkillPro(uint skill, int chance, uint step)
     {
         if (chance <= 0)
             return false;
@@ -703,7 +703,7 @@ mixin template GameObjectHandlers()
      * Whether a game object is active for this player's quests: a chest with loot one of them asks for, or a
      * goober whose quest is under way (or one that counts for a quest's objective).
      */
-    package bool gameObjectActivatesForQuest(const GameObject go)
+    package(dmangos.world) bool gameObjectActivatesForQuest(const GameObject go)
     {
         if (player is null)
             return false;
@@ -744,9 +744,9 @@ unittest
     import dmangos.bytes : ByteWriter;
     import dmangos.dbc : buildDbc;
     import dmangos.world.data.clientdata : lockFormat;
-    import dmangos.world.gameobject;
+    import dmangos.world.objects.gameobject;
     import dmangos.world.loot : lootRow;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.opcodes;
     import dmangos.world.packets : ClientGuid;
     import dmangos.world.player : Player;
@@ -756,7 +756,7 @@ unittest
     import dmangos.world.spellhandlers : testSpell;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -1021,8 +1021,8 @@ unittest
 unittest
 {
     import std.algorithm.searching : canFind;
-    import dmangos.world.gameobject : GameObject, GameObjectSpawn, GameObjectTemplate, GameObjectType;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.gameobject : GameObject, GameObjectSpawn, GameObjectTemplate, GameObjectType;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.opcodes;
     import dmangos.world.player : Player;
     import dmangos.world.spellhandlers : testSpell;

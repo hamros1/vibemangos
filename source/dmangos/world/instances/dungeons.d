@@ -8,8 +8,8 @@ module dmangos.world.instances.dungeons;
 import dmangos.bytes : ByteReader, ByteWriter;
 import core.time : MonoTime;
 import dmangos.world.creature : Creature;
-import dmangos.world.gameobject : GameObject, GameObjectSpawn;
-import dmangos.world.movement : Position;
+import dmangos.world.objects.gameobject : GameObject, GameObjectSpawn;
+import dmangos.world.objects.movement : Position;
 import dmangos.world.cluster.migration : Migrant, MigrantKind;
 import dmangos.world.grid : cellKeyAt;
 import dmangos.world.objects : HighGuid, makeGuid, temporaryCounterStart;
@@ -528,7 +528,7 @@ final class Dungeons
 
     package(dmangos.world) size_t restoreDungeonCopy(uint mapId, uint id, const(ubyte)[] bundle)
     {
-        import dmangos.world.gameobject : GameObject;
+        import dmangos.world.objects.gameobject : GameObject;
 
         Map m;
         {
@@ -738,7 +738,7 @@ final class Dungeons
     /// A cell of an instance loading: the cell's spawns but those killed or used up in it.
     package(dmangos.world) MapObject[] spawnCellIn(uint mapId, uint instance, ulong cell)
     {
-        import dmangos.world.gameobject : GameObject;
+        import dmangos.world.objects.gameobject : GameObject;
 
         auto state = instance in instances;
         auto script = world.instanceScripts.get(instance, null);

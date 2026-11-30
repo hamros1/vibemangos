@@ -1089,7 +1089,7 @@ unittest
     import dmangos.world.creature : Creature, CreatureParts, CreatureSpawn, CreatureTemplate;
     import dmangos.world.map : Map, MapSettings;
     import dmangos.world.motion : FollowMovement, followSpline, launch, PointMovement, WaypointMovement, WaypointNode;
-    import dmangos.world.movement : MovementFlags, MoveType, Position;
+    import dmangos.world.objects.movement : MovementFlags, MoveType, Position;
     import dmangos.world.pet : PetState;
     import dmangos.world.testdata : testClientData;
     import dmangos.world.unit : UnitRef;

@@ -15,8 +15,8 @@ import std.math : sqrt;
 import std.uni : toLower;
 import dmangos.world.gm.commands : ChatColor, Rest, trimSpaces;
 import dmangos.world.context : PresenceFlags;
-import dmangos.world.movement : Position;
-import dmangos.world.updatefields : UNIT_FIELD_MOUNTDISPLAYID, UNIT_FIELD_TARGET;
+import dmangos.world.objects.movement : Position;
+import dmangos.world.objects.updatefields : UNIT_FIELD_MOUNTDISPLAYID, UNIT_FIELD_TARGET;
 
 /// `.help [command]`: a command's syntax and description, or a group's actions.
 bool handleHelpCommand(Character gm, Rest command = Rest.init)

@@ -1479,7 +1479,7 @@ unittest
 
     import dmangos.bytes : ByteReader;
     import dmangos.world.config : WorldConfig;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.testclient : newCreationContext, newDatabase;
 
     void clustered(ref WorldConfig config) { config.cluster.nodeId = 1; }

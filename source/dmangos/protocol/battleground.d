@@ -184,7 +184,7 @@ unittest
 /// `MSG_INSPECT_HONOR_STATS`: player `guid`'s honor, from its fields `v`, and its highest rank's `visualRank`.
 Packet inspectHonorStats(ulong guid, const ref imported!"dmangos.world.objects".UpdateValues v, ubyte visualRank)
 {
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
 
     ByteWriter w;
     w.put(guid);

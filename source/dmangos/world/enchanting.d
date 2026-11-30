@@ -62,7 +62,7 @@ final class Enchanting
     import dmangos.world.enchanting : craftSkillChance;
     import dmangos.world.inventory : Item, ItemState;
     import dmangos.world.opcodes : Opcode;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
 
     /// Temporary enchantments' time left, by item guid (items carried with one).
     package Duration[ulong] enchantmentsLeft;

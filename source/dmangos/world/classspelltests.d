@@ -26,7 +26,7 @@ import dmangos.world.creature : Creature, TempSpawnType;
 import dmangos.world.data.database : MemoryWorldDatabase;
 import dmangos.world.defines : PlayerClass;
 import dmangos.world.map : Map;
-import dmangos.world.movement : Position;
+import dmangos.world.objects.movement : Position;
 import dmangos.world.opcodes : Opcode;
 import dmangos.world.player : Player;
 import dmangos.world.spellcast : SpellCastResult, SpellTargets, TargetFlags;
@@ -34,7 +34,7 @@ import dmangos.world.spells : SpellInfo, SpellProcEvent;
 import dmangos.world.testclient;
 import dmangos.world.testdata;
 import dmangos.world.unit : Blow, dealDamage;
-import dmangos.world.updatefields;
+import dmangos.world.objects.updatefields;
 
 /// A player of a class, level 60, beside a hostile creature (level 1, 10000 health, no armor) facing it.
 private final class Arena

@@ -221,7 +221,7 @@ version (unittest)
 {
     import std.zlib : uncompress;
     import dmangos.world.testclient;
-    import dmangos.world.updatefields : UNIT_FIELD_HEALTH;
+    import dmangos.world.objects.updatefields : UNIT_FIELD_HEALTH;
 
     /// The decompressed body of an `SMSG_COMPRESSED_UPDATE_OBJECT`.
     const(ubyte)[] inflate(const(ubyte)[] body_)

@@ -22,7 +22,7 @@ module dmangos.world.honor;
 
 
 import std.datetime.date : Date, DayOfWeek;
-import dmangos.world.movement : Position;
+import dmangos.world.objects.movement : Position;
 
 // ---------------------------------------------------------------------------------------------------
 // Days
@@ -381,7 +381,7 @@ mixin template HonorHandlers()
     import dmangos.world.player : DeathState;
     import dmangos.world.creature : Creature;
     import dmangos.world.gm.commands : nextWord, Rest;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
 
     private
     {

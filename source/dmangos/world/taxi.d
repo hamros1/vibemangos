@@ -8,7 +8,7 @@ module dmangos.world.taxi;
 
 import dmangos.vmap.math : Vector3;
 import dmangos.world.data.clientdata : ClientData, Team, TaxiNodesEntry;
-import dmangos.world.movement : Position;
+import dmangos.world.objects.movement : Position;
 
 /// How fast a player flies, in yards a second.
 enum float flightSpeed = 32;

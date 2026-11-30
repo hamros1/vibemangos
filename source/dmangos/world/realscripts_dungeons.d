@@ -14,10 +14,10 @@ import core.time : minutes, msecs, seconds;
 import std.algorithm.searching : canFind;
 import std.format : format;
 import dmangos.world.creature : Creature;
-import dmangos.world.gameobject : GameObject;
-import dmangos.world.movement : Position;
+import dmangos.world.objects.gameobject : GameObject;
+import dmangos.world.objects.movement : Position;
 import dmangos.world.realscriptkit;
-import dmangos.world.updatefields;
+import dmangos.world.objects.updatefields;
 
 /// Onyxia's saved airborne fight keeps the boss and surviving whelps in the original copy.
 unittest
@@ -1158,7 +1158,7 @@ unittest
     if (!haveRealData())
         return;
     import dmangos.script.api : EntityRef, EventHappened;
-    import dmangos.world.updatefields : UNIT_FIELD_HEALTH;
+    import dmangos.world.objects.updatefields : UNIT_FIELD_HEALTH;
 
     enum uint keeper = 4857, stoned = 10255, upper = 124367, archaedas = 2748;
     auto d = Dungeon.enter(70, 45);
@@ -1582,7 +1582,7 @@ unittest
 unittest
 {
     import dmangos.scripts.sunkentemple : Fight, SunkenTemple;
-    import dmangos.world.updatefields : UNIT_FIELD_HEALTH;
+    import dmangos.world.objects.updatefields : UNIT_FIELD_HEALTH;
 
     if (!haveRealData())
         return;
@@ -1687,7 +1687,7 @@ unittest
 {
     import dmangos.scripts.sunkentemple : Fight, SunkenTemple;
     import dmangos.script.api : ObjectFlag;
-    import dmangos.world.updatefields : GAMEOBJECT_FLAGS, UNIT_FIELD_HEALTH;
+    import dmangos.world.objects.updatefields : GAMEOBJECT_FLAGS, UNIT_FIELD_HEALTH;
 
     if (!haveRealData())
         return;
@@ -2111,7 +2111,7 @@ unittest
 unittest
 {
     import dmangos.scripts.blackrockdepths : BlackrockDepths, Fight;
-    import dmangos.world.updatefields : UNIT_FIELD_HEALTH;
+    import dmangos.world.objects.updatefields : UNIT_FIELD_HEALTH;
 
     if (!haveRealData())
         return;

@@ -1,14 +1,14 @@
 /**
  * The ships, zeppelins and elevators this node runs: the ships at sea on their schedules
- * (`dmangos.world.transports`), the clock they keep, and each elevator's home and path (`WorldContext.fleet`).
+ * (`dmangos.world.objects.transports`), the clock they keep, and each elevator's home and path (`WorldContext.fleet`).
  */
-module dmangos.world.ships;
+module dmangos.world.objects.ships;
 
-import dmangos.world.movement : Position;
+import dmangos.world.objects.movement : Position;
 import dmangos.world.objects : UpdateValues;
 import dmangos.world.map : Map;
-import dmangos.world.transports : ShipObject, mapAt, transportClock;
-import dmangos.world.elevators : ElevatorPath;
+import dmangos.world.objects.transports : ShipObject, mapAt, transportClock;
+import dmangos.world.objects.elevators : ElevatorPath;
 import dmangos.world.character : Character;
 import dmangos.world.data.worlddata : Ship;
 import dmangos.world.context : WorldContext;
@@ -28,14 +28,14 @@ final class Ships
     }
 
     /// A ship sailing: its schedule, its object, and the map it is on now (`uint.max`: not placed yet).
-    package struct ShipAtSea
+    package(dmangos.world) struct ShipAtSea
     {
         const(Ship)* ship;
         ShipObject object;
         uint map = uint.max;
     }
 
-    package ShipAtSea[] ships;
+    package(dmangos.world) ShipAtSea[] ships;
 
     /// The transport clock now: the wall clock's milliseconds, moving with `clock`.
     uint transportNow()
@@ -43,21 +43,21 @@ final class Ships
         return transportClock(world.startUnixMillis + (env.now() - world.startClock).total!"msecs");
     }
 
-    package struct ElevatorAnimation
+    package(dmangos.world) struct ElevatorAnimation
     {
         uint entry;
         float[4] rotation;
         ElevatorPath path;
     }
 
-    package ElevatorAnimation[ulong] elevatorAnimations;
+    package(dmangos.world) ElevatorAnimation[ulong] elevatorAnimations;
 
-    package bool[ulong][uint] longElevatorHomes;
+    package(dmangos.world) bool[ulong][uint] longElevatorHomes;
 
     /// Keep routes longer than a grid cell available while this map is active.
-    package bool[ulong] elevatorHomesFor(uint mapId)
+    package(dmangos.world) bool[ulong] elevatorHomesFor(uint mapId)
     {
-        import dmangos.world.gameobject : GameObjectType;
+        import dmangos.world.objects.gameobject : GameObjectType;
         import dmangos.world.grid : cellSize;
 
         if (auto homes = mapId in longElevatorHomes)
@@ -81,16 +81,16 @@ final class Ships
         return homes;
     }
 
-    package void refreshElevatorHomes(Map map_)
+    package(dmangos.world) void refreshElevatorHomes(Map map_)
     {
         longElevatorHomes.remove(map_.id);
         map_.elevatorHomes = elevatorHomesFor(map_.id);
     }
 
-    package ElevatorPath elevatorPathOf(ulong guid, const ref UpdateValues fields)
+    package(dmangos.world) ElevatorPath elevatorPathOf(ulong guid, const ref UpdateValues fields)
     {
-        import dmangos.world.gameobject : GameObjectType;
-        import dmangos.world.updatefields;
+        import dmangos.world.objects.gameobject : GameObjectType;
+        import dmangos.world.objects.updatefields;
 
         if (fields.type != TypeId.gameObject || fields.get!GAMEOBJECT_TYPE_ID != GameObjectType.transport
             || fields.get!GAMEOBJECT_LEVEL != 0)
@@ -109,9 +109,9 @@ final class Ships
     }
 
     /// The current pose of a loaded elevator (local object or replica).
-    package bool elevatorPose(Map map_, ulong guid, out Position at, out float maxSpeed)
+    package(dmangos.world) bool elevatorPose(Map map_, ulong guid, out Position at, out float maxSpeed)
     {
-        import dmangos.world.updatefields;
+        import dmangos.world.objects.updatefields;
 
         auto platform = map_.findObject(guid);
         if (platform is null)
@@ -133,10 +133,10 @@ final class Ships
      * players forget it) for the new one (its players get it), and the players aboard cross with it.
      * Ships on dungeon maps are not sailed.
      */
-    package void updateShips()
+    package(dmangos.world) void updateShips()
     {
         import dmangos.log : info;
-        import dmangos.world.movement : MovementFlags, Position;
+        import dmangos.world.objects.movement : MovementFlags, Position;
 
         if (ships.length == 0 && env.worldData.ships.length)
             foreach (ref ship; env.worldData.ships)

@@ -1,5 +1,5 @@
 /// Shared selections and respawn deadlines for outdoor game-object pools.
-module dmangos.world.gameobjectpools;
+module dmangos.world.objects.gameobjectpools;
 
 import std.algorithm.searching : all, any;
 import std.random : Random;
@@ -8,7 +8,7 @@ import dmangos.mysql : DatabaseException;
 import dmangos.world.data.database : GameObjectPoolPlacement, GameObjectPoolState, WorldDatabase;
 import dmangos.world.data.worlddata : PoolChooser, PoolMember, WorldData;
 
-package final class GameObjectPools
+package(dmangos.world) final class GameObjectPools
 {
     private WorldDatabase delegate() database;
     private uint realm;

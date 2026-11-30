@@ -20,15 +20,15 @@ import std.algorithm.searching : canFind, count;
 import std.format : format;
 import dmangos.bytes : ByteReader;
 import dmangos.world.creature : Creature, TempSpawnType;
-import dmangos.world.gameobject : GameObject;
+import dmangos.world.objects.gameobject : GameObject;
 import dmangos.world.map : Map;
-import dmangos.world.movement : Position;
+import dmangos.world.objects.movement : Position;
 import dmangos.world.opcodes : ChatType, Opcode;
 import dmangos.world.player : Player;
 import dmangos.world.realspelltests : RealWorld;
 import dmangos.world.testclient : TestClient;
 import dmangos.world.unit : Blow, dealDamage, UnitRef;
-import dmangos.world.updatefields;
+import dmangos.world.objects.updatefields;
 
 enum ubyte classWarrior = 1, classPaladin = 2, classPriest = 5, classMage = 8;
 
@@ -601,7 +601,7 @@ final class Scene
     /// Whether the (first) door of `entry` on the map stands open; asserts there is one.
     bool doorOpen(uint entry)
     {
-        import dmangos.world.gameobject : goStateActive;
+        import dmangos.world.objects.gameobject : goStateActive;
 
         auto found = objects(entry);
         assert(found.length, format!"no door %s on the map"(entry));

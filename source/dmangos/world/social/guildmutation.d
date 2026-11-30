@@ -179,7 +179,7 @@ unittest
     import dmangos.world.config : WorldConfig;
     import dmangos.world.data.database : GuildRecord;
     import dmangos.world.social.guild : Guild;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.testclient : loggedIn, newCreationContext, newDatabase;
 
     auto db = newDatabase();

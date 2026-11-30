@@ -33,7 +33,7 @@ mixin template ItemHandlers()
     import dmangos.world.opcodes;
     import dmangos.world.player : Viewer;
     import dmangos.world.packets;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
 
 private:
     /// `ERR_BANKSLOT_*`
@@ -762,14 +762,14 @@ version (unittest)
     import dmangos.serialization : deserialize;
     import dmangos.world.defines;
     import dmangos.world.inventory;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.opcodes;
     import dmangos.world.packets;
     import dmangos.world.player : CharacterData;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
     import dmangos.auth.accounts : AccountLevel;
 
     private T packet(T)(const(ServerPacketRead)[] packets)

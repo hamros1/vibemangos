@@ -127,7 +127,7 @@ unittest
 {
     import dmangos.world.creature : Creature;
     import dmangos.world.map : MapObject;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
 

@@ -29,12 +29,12 @@ import dmangos.world.map : Idler, Moving, PerViewer;
 import dmangos.world.cluster.replication : Replica, Replicable;
 import dmangos.vmap.math : Vector3;
 import dmangos.world.motion : fallToGround, followSpline, IdleMovement, MotionWorld, MovementGenerator, readMovement, saveMovement, WaypointStore;
-import dmangos.world.movement : baseMoveSpeed, MovementFlags, MovementInfo, MoveType, Position;
+import dmangos.world.objects.movement : baseMoveSpeed, MovementFlags, MovementInfo, MoveType, Position;
 import dmangos.bytes : ByteReader, ByteWriter;
-import dmangos.world.spline : MoveSpline, SplineFlags;
+import dmangos.world.objects.spline : MoveSpline, SplineFlags;
 import dmangos.world.spells : SpellInfo;
 import dmangos.world.objects;
-import dmangos.world.updatefields;
+import dmangos.world.objects.updatefields;
 
 /// The `creature_template` columns the server uses, in this order.
 struct CreatureTemplate

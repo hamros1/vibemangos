@@ -5,10 +5,10 @@
  * use for its time; a chest opened holds its loot until emptied (or 5 minutes);
  * a consumable chest or goober, and a generic object used, goes once done and
  * comes back after its spawn's respawn time. What using them does is
- * `dmangos.world.gameobjecthandlers`. Boats and zeppelins
- * (`GAMEOBJECT_TYPE_MO_TRANSPORT`) are not spawns: `dmangos.world.transports` sails them.
+ * `dmangos.world.objects.gameobjecthandlers`. Boats and zeppelins
+ * (`GAMEOBJECT_TYPE_MO_TRANSPORT`) are not spawns: `dmangos.world.objects.transports` sails them.
  */
-module dmangos.world.gameobject;
+module dmangos.world.objects.gameobject;
 
 import dmangos.world.map : Map;
 
@@ -21,14 +21,14 @@ uint delegate() transportClockSource;
 import std.math : cos, sin;
 
 import dmangos.bytes : ByteReader, ByteWriter;
-import dmangos.world.elevators : ElevatorMotion, ElevatorPath;
+import dmangos.world.objects.elevators : ElevatorMotion, ElevatorPath;
 import dmangos.world.loot : Loot;
 import dmangos.world.map : MapObject, Moving, PerViewer;
 import dmangos.world.motion : MotionWorld;
 import dmangos.world.cluster.replication : Replicable;
-import dmangos.world.movement : Position;
+import dmangos.world.objects.movement : Position;
 import dmangos.world.objects;
-import dmangos.world.updatefields;
+import dmangos.world.objects.updatefields;
 
 /// Game object types the server treats specially.
 enum GameObjectType : uint
@@ -48,7 +48,7 @@ enum GameObjectType : uint
     camera = 13,
     moTransport = 15,   /// ships and zeppelins
     fishingNode = 17,   /// the bobber
-    summoningRitual = 18, /// a ritual's portal (`dmangos.world.rituals`)
+    summoningRitual = 18, /// a ritual's portal (`dmangos.world.objects.rituals`)
     mailbox = 19,
     spellCaster = 22,   /// casts its spell on whoever uses it (a mage's portal, a Lightwell): data 0 the spell,
                         /// 1 its charges (0: unlimited), 2 for its owner's party only
@@ -95,13 +95,13 @@ struct GameObjectSpawn
     int respawnSeconds;
 
     /// The static speed, restoration and berserking pickups in the two battlegrounds.
-    package @property bool battlegroundPowerUp() const
+    package(dmangos.world) @property bool battlegroundPowerUp() const
     {
         return (map == 489 || map == 529) && (entry == 179871 || entry == 179904 || entry == 179905);
     }
 
     /// The world rotation, deriving a quaternion from the facing when the spawn has none.
-    package @property float[4] worldRotation() const
+    package(dmangos.world) @property float[4] worldRotation() const
     {
         float[4] result = rotation;
         if (result[2] == 0 && result[3] == 0)
@@ -127,7 +127,7 @@ enum : uint
 }
 
 /// State-changing actions of SPELL_EFFECT_ACTIVATE_OBJECT.
-package enum GameObjectAction : uint
+package(dmangos.world) enum GameObjectAction : uint
 {
     disturb = 5,
     unlock = 6,
@@ -165,9 +165,9 @@ final class GameObject : Replicable, Moving, PerViewer
     uint gatherSkill;            /// the opener's mining skill, used if this loot refills
     int despawnTimer;            /// ms until a chest opened but not emptied goes; 0: none
     private int forcedDespawnMs;
-    package long carriedExpiry;  /// lifetime read from a region handoff
+    package(dmangos.world) long carriedExpiry;  /// lifetime read from a region handoff
     bool[ulong] skilledUp;       /// those it gave a skill-up: once until it respawns
-    uint ritualSpell;            /// a summoning portal's: the spell that made it (`dmangos.world.rituals`)
+    uint ritualSpell;            /// a summoning portal's: the spell that made it (`dmangos.world.objects.rituals`)
     ulong[] ritualUsers;         /// ... those who joined, the caster first
     ulong ritualTarget;          /// ... the player to summon
     /// Whether it is usable for `viewer`'s quests; null: for nobody.
@@ -203,7 +203,7 @@ final class GameObject : Replicable, Moving, PerViewer
         return cast(GameObjectType) template_.type;
     }
 
-    package @property bool doorOrButton() const
+    package(dmangos.world) @property bool doorOrButton() const
     {
         return type == GameObjectType.door || type == GameObjectType.button;
     }
@@ -283,13 +283,13 @@ final class GameObject : Replicable, Moving, PerViewer
         useDoorOrButton(world, restoreMs);
     }
 
-    package bool canScriptToggleOpenable(bool open) const
+    package(dmangos.world) bool canScriptToggleOpenable(bool open) const
     {
         return doorOrButton && lootState == GoLootState.ready && goState != (open ? goStateActive : goStateReady);
     }
 
     /// Installs the state of a saved timed toggle on an outdoor door or button.
-    package void installOpenableState(bool open, int remainingMs)
+    package(dmangos.world) void installOpenableState(bool open, int remainingMs)
     {
         const active = remainingMs > 0;
         const flags = values.get!GAMEOBJECT_FLAGS;
@@ -300,7 +300,7 @@ final class GameObject : Replicable, Moving, PerViewer
     }
 
     /// Apply a state-only spell action. No normal use event, trap, or loot is triggered.
-    package bool applySpellState(Map world, GameObjectAction action)
+    package(dmangos.world) bool applySpellState(Map world, GameObjectAction action)
     {
         switch (action)
         {
@@ -363,7 +363,7 @@ final class GameObject : Replicable, Moving, PerViewer
         world.flushGameObject(this);
     }
 
-    package void forceDespawn(Map world, uint delayMs)
+    package(dmangos.world) void forceDespawn(Map world, uint delayMs)
     {
         import std.algorithm.comparison : min;
 
@@ -490,13 +490,13 @@ final class GameObject : Replicable, Moving, PerViewer
     }
 
     /// The spawn position, which the client uses as its animation origin.
-    package @property Position stationaryPosition() const
+    package(dmangos.world) @property Position stationaryPosition() const
     {
         return Position(spawn.x, spawn.y, spawn.z, spawn.orientation);
     }
 
     /// The stationary transform from the live fields, which may be newer than the receiving node's spawn row.
-    package static GameObjectSpawn migrantPlacement(const ref GameObjectSpawn spawn, const(ubyte)[] state)
+    package(dmangos.world) static GameObjectSpawn migrantPlacement(const ref GameObjectSpawn spawn, const(ubyte)[] state)
     {
         auto reader = ByteReader(state);
         const count = reader.read!ushort;
@@ -520,7 +520,7 @@ final class GameObject : Replicable, Moving, PerViewer
         return placed;
     }
 
-    package void setElevator(ElevatorPath path, uint delegate() clock)
+    package(dmangos.world) void setElevator(ElevatorPath path, uint delegate() clock)
     {
         elevator = ElevatorMotion(path, clock);
         if (elevator.active)

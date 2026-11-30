@@ -18,7 +18,7 @@ import dmangos.world.data.clientdata : ClientData;
 import dmangos.world.config : WorldConfig;
 import dmangos.world.context : WorldContext;
 import dmangos.world.data.database : MemoryWorldDatabase;
-import dmangos.world.movement : Position;
+import dmangos.world.objects.movement : Position;
 import dmangos.world.opcodes : Opcode;
 import dmangos.world.player : CharacterData, Player;
 import dmangos.world.spellcast : SpellCastResult, SpellTargets, TargetFlags;
@@ -99,7 +99,7 @@ struct RealWorld
             level, (ref CharacterData c) { c.classId = classId; });
         auto me = cast(Player) client.session.character;
         {
-            import dmangos.world.updatefields : UNIT_FIELD_MAXPOWER1, UNIT_FIELD_POWER1;
+            import dmangos.world.objects.updatefields : UNIT_FIELD_MAXPOWER1, UNIT_FIELD_POWER1;
 
             foreach (power; 0 .. 5) // full, as a rested character is (the record in memory saved none)
                 me.values.set!UNIT_FIELD_POWER1(power, me.values.get!UNIT_FIELD_MAXPOWER1(power));
@@ -219,7 +219,7 @@ unittest
 unittest
 {
     import dmangos.world.eventai : castTriggered;
-    import dmangos.world.updatefields : UNIT_FIELD_HEALTH, UNIT_FIELD_MAXHEALTH;
+    import dmangos.world.objects.updatefields : UNIT_FIELD_HEALTH, UNIT_FIELD_MAXHEALTH;
 
     if (!haveRealData())
         return;
@@ -277,7 +277,7 @@ unittest
     import dmangos.bytes : ByteReader;
     import dmangos.script.api : ActionResult;
     import std.format : format;
-    import dmangos.world.updatefields : UNIT_CHANNEL_SPELL, UNIT_FIELD_CHANNEL_OBJECT, UNIT_FIELD_MAXPOWER1,
+    import dmangos.world.objects.updatefields : UNIT_CHANNEL_SPELL, UNIT_FIELD_CHANNEL_OBJECT, UNIT_FIELD_MAXPOWER1,
         UNIT_FIELD_POWER1;
 
     if (!haveRealData())
@@ -357,7 +357,7 @@ unittest
     import dmangos.world.creature : TempSpawnType;
     import dmangos.world.grid : cellCoordinate, cellKeyAt, cellSize;
     import dmangos.world.cluster.replication : encodePlayerState, encodeState;
-    import dmangos.world.updatefields : UNIT_FIELD_CHANNEL_OBJECT;
+    import dmangos.world.objects.updatefields : UNIT_FIELD_CHANNEL_OBJECT;
 
     if (!haveRealData())
         return;
@@ -449,7 +449,7 @@ unittest
 {
     import dmangos.world.creature : TempSpawnType;
     import dmangos.world.defines : inventorySlotBag0;
-    import dmangos.world.gameobject : GameObjectSpawn;
+    import dmangos.world.objects.gameobject : GameObjectSpawn;
     import dmangos.world.grid : cellKeyAt;
     import dmangos.world.cluster.replication : encodeState;
 
@@ -492,11 +492,11 @@ unittest
 unittest
 {
     import dmangos.world.creature : TempSpawnType;
-    import dmangos.world.dynobject : DynamicObject;
+    import dmangos.world.objects.dynobject : DynamicObject;
     import dmangos.world.grid : cellKeyAt;
     import dmangos.world.inworld : ArrivalAction;
     import dmangos.world.cluster.replication : encodeState;
-    import dmangos.world.updatefields : UNIT_CHANNEL_SPELL, UNIT_FIELD_HEALTH;
+    import dmangos.world.objects.updatefields : UNIT_CHANNEL_SPELL, UNIT_FIELD_HEALTH;
 
     if (!haveRealData())
         return;
@@ -630,7 +630,7 @@ unittest
     import dmangos.cluster.protocol : ScriptGameObject;
     import dmangos.world.creature : TempSpawnType;
     import dmangos.world.dbscripts : DbScriptType;
-    import dmangos.world.gameobject : goStateActive, goStateReady;
+    import dmangos.world.objects.gameobject : goStateActive, goStateReady;
     import dmangos.world.grid : cellKeyAt, cellSize;
     import dmangos.world.objects : makeGuid, HighGuid;
     import std.algorithm.searching : find;
@@ -693,7 +693,7 @@ unittest
     import dmangos.world.dbscripts : DbScriptType, ScriptCommand;
     import dmangos.world.grid : cellCoordinate, cellKeyAt;
     import dmangos.world.objects : HighGuid, makeGuid;
-    import dmangos.world.updatefields : UNIT_FIELD_HEALTH;
+    import dmangos.world.objects.updatefields : UNIT_FIELD_HEALTH;
 
     if (!haveRealData())
         return;
@@ -787,10 +787,10 @@ unittest
     import dmangos.cluster.protocol : ScriptCreatureStep;
     import dmangos.world.creature : TempSpawnType;
     import dmangos.world.dbscripts : DbScriptType;
-    import dmangos.world.dynobject : DynamicObject;
+    import dmangos.world.objects.dynobject : DynamicObject;
     import dmangos.world.grid : cellKeyAt;
     import dmangos.world.cluster.replication : encodeState;
-    import dmangos.world.updatefields : DYNAMICOBJECT_CASTER, DYNAMICOBJECT_SPELLID, UNIT_NPC_FLAGS;
+    import dmangos.world.objects.updatefields : DYNAMICOBJECT_CASTER, DYNAMICOBJECT_SPELLID, UNIT_NPC_FLAGS;
 
     if (!haveRealData())
         return;
@@ -850,7 +850,7 @@ unittest
     import dmangos.world.grid : cellKeyAt, cellSize;
     import dmangos.world.cluster.replication : encodeState;
     import dmangos.world.spelldamage : namedVisualLifetimeMs;
-    import dmangos.world.updatefields : UNIT_CHANNEL_SPELL, UNIT_FIELD_CHANNEL_OBJECT;
+    import dmangos.world.objects.updatefields : UNIT_CHANNEL_SPELL, UNIT_FIELD_CHANNEL_OBJECT;
 
     if (!haveRealData())
         return;
@@ -907,10 +907,10 @@ unittest
 {
     import dmangos.cluster.regions : CellRect, Region, RegionState;
     import dmangos.world.creature : TempSpawnType;
-    import dmangos.world.dynobject : DynamicObject;
+    import dmangos.world.objects.dynobject : DynamicObject;
     import dmangos.world.grid : cellCoordinate, cellKeyAt;
     import dmangos.world.spellcast : castTime;
-    import dmangos.world.updatefields : UNIT_FIELD_HEALTH, UNIT_FIELD_LEVEL, UNIT_FIELD_MAXHEALTH, UNIT_FIELD_POWER1,
+    import dmangos.world.objects.updatefields : UNIT_FIELD_HEALTH, UNIT_FIELD_LEVEL, UNIT_FIELD_MAXHEALTH, UNIT_FIELD_POWER1,
         UNIT_FIELD_MAXPOWER1;
 
     if (!haveRealData())
@@ -964,7 +964,7 @@ unittest
     import dmangos.world.inworld : ArrivalAction;
     import dmangos.world.cluster.replication : encodeState;
     import dmangos.world.spellcast : castTime;
-    import dmangos.world.updatefields : UNIT_FIELD_POWER1;
+    import dmangos.world.objects.updatefields : UNIT_FIELD_POWER1;
 
     if (!haveRealData())
         return;
@@ -1005,11 +1005,11 @@ unittest
 {
     import dmangos.bytes : ByteWriter;
     import dmangos.world.creature : TempSpawnType;
-    import dmangos.world.dynobject : DynamicObject;
+    import dmangos.world.objects.dynobject : DynamicObject;
     import dmangos.world.grid : cellKeyAt;
     import dmangos.world.inworld : ArrivalAction;
     import dmangos.world.cluster.replication : encodeState;
-    import dmangos.world.updatefields : PLAYER_FARSIGHT, UNIT_CHANNEL_SPELL;
+    import dmangos.world.objects.updatefields : PLAYER_FARSIGHT, UNIT_CHANNEL_SPELL;
 
     if (!haveRealData())
         return;
@@ -1061,7 +1061,7 @@ unittest
     import dmangos.cluster.protocol : MindVisionTarget, PresenceEntry;
     import dmangos.world.grid : cellKeyAt;
     import dmangos.world.playercreate : NewSpell;
-    import dmangos.world.updatefields : PLAYER_FARSIGHT, UNIT_CHANNEL_SPELL, UNIT_FIELD_POWER1;
+    import dmangos.world.objects.updatefields : PLAYER_FARSIGHT, UNIT_CHANNEL_SPELL, UNIT_FIELD_POWER1;
 
     if (!haveRealData())
         return;
@@ -1213,7 +1213,7 @@ unittest
     import dmangos.world.grid : cellKeyAt;
     import dmangos.world.inworld : ArrivalAction;
     import dmangos.world.cluster.replication : encodeState;
-    import dmangos.world.updatefields : UNIT_FIELD_HEALTH, UNIT_FIELD_MAXHEALTH;
+    import dmangos.world.objects.updatefields : UNIT_FIELD_HEALTH, UNIT_FIELD_MAXHEALTH;
 
     if (!haveRealData())
         return;
@@ -1264,7 +1264,7 @@ unittest
     import dmangos.world.auras : AuraType;
     import dmangos.world.grid : cellCoordinate, cellKeyAt;
     import dmangos.world.inworld : ArrivalAction;
-    import dmangos.world.updatefields : UNIT_CHANNEL_SPELL, UNIT_FIELD_HEALTH, UNIT_FIELD_MAXHEALTH;
+    import dmangos.world.objects.updatefields : UNIT_CHANNEL_SPELL, UNIT_FIELD_HEALTH, UNIT_FIELD_MAXHEALTH;
 
     if (!haveRealData())
         return;
@@ -1398,7 +1398,7 @@ unittest
     import dmangos.world.grid : cellCoordinate, cellKeyAt;
     import dmangos.world.inworld : ArrivalAction;
     import dmangos.world.cluster.replication : encodePlayerState, encodeState;
-    import dmangos.world.updatefields : UNIT_FIELD_HEALTH, UNIT_FIELD_MAXHEALTH;
+    import dmangos.world.objects.updatefields : UNIT_FIELD_HEALTH, UNIT_FIELD_MAXHEALTH;
 
     if (!haveRealData())
         return;
@@ -1494,7 +1494,7 @@ unittest
     import dmangos.world.grid : cellCoordinate, cellKeyAt, cellSize;
     import dmangos.world.map : Map;
     import dmangos.world.cluster.replication : encodePlayerState, encodeState, Replica, Replicator;
-    import dmangos.world.updatefields : OBJECT_FIELD_SCALE_X, UNIT_CHANNEL_SPELL, UNIT_FIELD_CHANNEL_OBJECT,
+    import dmangos.world.objects.updatefields : OBJECT_FIELD_SCALE_X, UNIT_CHANNEL_SPELL, UNIT_FIELD_CHANNEL_OBJECT,
         UNIT_FIELD_HEALTH, UNIT_FIELD_MAXHEALTH;
 
     if (!haveRealData())
@@ -1697,7 +1697,7 @@ unittest
     import dmangos.world.defines : inventorySlotBag0;
     import dmangos.world.grid : cellCoordinate, cellKeyAt, cellSize;
     import dmangos.world.cluster.replication : encodePlayerState, encodeState;
-    import dmangos.world.updatefields : UNIT_CHANNEL_SPELL, UNIT_FIELD_CHANNEL_OBJECT, UNIT_FIELD_FACTIONTEMPLATE;
+    import dmangos.world.objects.updatefields : UNIT_CHANNEL_SPELL, UNIT_FIELD_CHANNEL_OBJECT, UNIT_FIELD_FACTIONTEMPLATE;
 
     if (!haveRealData())
         return;
@@ -1826,7 +1826,7 @@ unittest
     import dmangos.world.grid : cellCoordinate, cellKeyAt, cellSize;
     import dmangos.world.cluster.replication : encodeState;
     import dmangos.world.spellcast : castTime;
-    import dmangos.world.updatefields : UNIT_CHANNEL_SPELL, UNIT_FIELD_CHARM, UNIT_FIELD_CHARMEDBY,
+    import dmangos.world.objects.updatefields : UNIT_CHANNEL_SPELL, UNIT_FIELD_CHARM, UNIT_FIELD_CHARMEDBY,
         UNIT_FIELD_HEALTH, UNIT_FIELD_MAXHEALTH;
 
     if (!haveRealData())
@@ -1956,7 +1956,7 @@ unittest
     import dmangos.world.pethandlers : spellEyesOfTheBeast;
     import dmangos.world.spellcast : castTime;
     import dmangos.world.testdata : classHunter;
-    import dmangos.world.updatefields : PLAYER_FARSIGHT, UNIT_CHANNEL_SPELL, UNIT_FIELD_CHARMEDBY, UNIT_FIELD_HEALTH;
+    import dmangos.world.objects.updatefields : PLAYER_FARSIGHT, UNIT_CHANNEL_SPELL, UNIT_FIELD_CHARMEDBY, UNIT_FIELD_HEALTH;
 
     if (!haveRealData())
         return;
@@ -2031,10 +2031,10 @@ unittest
     import dmangos.cluster.protocol : AreaDamage;
     import dmangos.world.creature : TempSpawnType;
     import dmangos.world.defines : inventorySlotBag0;
-    import dmangos.world.gameobject : GameObject;
+    import dmangos.world.objects.gameobject : GameObject;
     import dmangos.world.grid : cellKeyAt, cellSize;
     import dmangos.world.cluster.replication : encodePlayerState, encodeState;
-    import dmangos.world.updatefields : UNIT_CHANNEL_SPELL, UNIT_FIELD_CHANNEL_OBJECT;
+    import dmangos.world.objects.updatefields : UNIT_CHANNEL_SPELL, UNIT_FIELD_CHANNEL_OBJECT;
 
     if (!haveRealData())
         return;
@@ -2203,7 +2203,7 @@ unittest
         return;
     import dmangos.bytes : ByteWriter;
     import dmangos.world.defines : inventorySlotBag0;
-    import dmangos.world.updatefields : UNIT_FIELD_HEALTH;
+    import dmangos.world.objects.updatefields : UNIT_FIELD_HEALTH;
 
     auto w = RealWorld.make();
     enum uint majorHealing = 13446, swiftness = 2459, speed = 2379;
@@ -2276,7 +2276,7 @@ unittest
     import dmangos.world.auras : AuraSet, makeAura;
     import dmangos.world.spellcast : effectValue;
     import dmangos.world.objects : UpdateValues;
-    import dmangos.world.updatefields : TypeId;
+    import dmangos.world.objects.updatefields : TypeId;
 
     auto w = RealWorld.make();
     auto hiddenValues = UpdateValues(TypeId.unit), seeingValues = UpdateValues(TypeId.unit);
@@ -2342,7 +2342,7 @@ unittest
 {
     import dmangos.world.player : DeathState;
     import dmangos.world.unit : Blow, UnitRef;
-    import dmangos.world.updatefields : PLAYER_SELF_RES_SPELL;
+    import dmangos.world.objects.updatefields : PLAYER_SELF_RES_SPELL;
 
     if (!haveRealData())
         return;
@@ -2419,7 +2419,7 @@ unittest
 /// Bloodrage (2687) costs a fifth of the base health (`PowerType` -2, `ManaCostPercentage` 20), taken as health.
 unittest
 {
-    import dmangos.world.updatefields : UNIT_FIELD_HEALTH;
+    import dmangos.world.objects.updatefields : UNIT_FIELD_HEALTH;
 
     if (!haveRealData())
         return;
@@ -2435,7 +2435,7 @@ unittest
 /// An interrupt stops a channel too, and locks its school out: Arcane Missiles (5143) channelled at a kobold.
 unittest
 {
-    import dmangos.world.updatefields : UNIT_CHANNEL_SPELL;
+    import dmangos.world.objects.updatefields : UNIT_CHANNEL_SPELL;
 
     if (!haveRealData())
         return;

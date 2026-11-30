@@ -13,7 +13,7 @@ import dmangos.world.opcodes : Opcode;
 import dmangos.world.packets : ClientGroupName, ClientGuid, ClientNpcGuid, ClientTrainerBuySpell, ServerTrainerList;
 import dmangos.world.realspelltests : haveRealData, RealWorld;
 import dmangos.world.spellcast : SpellCastResult;
-import dmangos.world.updatefields;
+import dmangos.world.objects.updatefields;
 
 unittest
 {

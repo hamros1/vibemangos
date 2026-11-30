@@ -286,7 +286,7 @@ unittest
     import dmangos.bytes : ByteWriter;
     import core.time : seconds;
     import dmangos.auth.accounts : AccountLevel;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.opcodes;
     import dmangos.world.packets : ClientGroupName, ClientGuid, ClientPlayerLogin;

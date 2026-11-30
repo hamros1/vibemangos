@@ -36,7 +36,7 @@
 module dmangos.world.environment;
 
 import dmangos.bytes : ByteWriter;
-import dmangos.world.movement : MovementInfo;
+import dmangos.world.objects.movement : MovementInfo;
 import dmangos.world.opcodes : Opcode;
 import dmangos.world.terrain : LiquidData, LiquidStatus;
 
@@ -428,7 +428,7 @@ struct FallStart
 
 unittest
 {
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
 
     MovementInfo at(float z, uint fallTime)
     {
@@ -475,12 +475,12 @@ final class Surroundings
     import std.random : uniform;
     import dmangos.bytes : ByteReader, ByteWriter;
     import dmangos.world.environment;
-    import dmangos.world.movement : MovementFlags, MovementInfo;
+    import dmangos.world.objects.movement : MovementFlags, MovementInfo;
     import dmangos.world.opcodes : Opcode;
     import dmangos.world.player : DeathState, PlayerFlags;
     import dmangos.world.spellids : AuraType;
     import dmangos.world.terrain : LiquidData, LiquidStatus;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
 
     private
     {
@@ -984,7 +984,7 @@ unittest
     import dmangos.world.creature : CreatureSpawn;
     import dmangos.world.grid : cellKeyAt;
     import dmangos.world.inworld : ArrivalAction;
-    import dmangos.world.movement : MovementInfo, Position;
+    import dmangos.world.objects.movement : MovementInfo, Position;
     import dmangos.world.player : DeathState;
     import dmangos.world.cluster.replication : encodeState;
     import dmangos.world.spellhandlers : testSpell;
@@ -992,7 +992,7 @@ unittest
     import dmangos.world.terrain : pointAt;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
 
     // Rows 0-31: the open sea, 32-63 a lake, both 40 deep (to 100); 64-79 lava a yard deep; beyond, dry land at 60.
     const dir = buildPath(tempDir, imported!"std.format".format!"dmangos-environment-test-%s"(imported!"std.process".thisProcessID));

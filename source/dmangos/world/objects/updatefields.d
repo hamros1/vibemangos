@@ -18,7 +18,7 @@
  * `PLAYER_FIELD_MOD_DAMAGE_DONE_PCT` is a float (1.0 = 100%), though the
  * generated field list calls it an integer: it is stored and sent as a float.
  */
-module dmangos.world.updatefields;
+module dmangos.world.objects.updatefields;
 
 /// `TypeMask`, sent in `OBJECT_FIELD_TYPE`.
 enum TypeMask : uint

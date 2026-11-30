@@ -59,7 +59,7 @@ Nullable!T`; a layout that depends on what came before has its own `read` (`read
 buttons). Enforced (2026-11-30): no game handler takes a `ByteReader` (`protocol-lint.py`); the login server's
 handlers read theirs, its protocol being `dmangos.protocol.grunt`'s alone. A request too short for its struct is
 malformed, and the session disconnects it, as before for any read past the end. Still in `dmangos.world`: the spell
-targets' layout (`SpellTargets.read`, world/spellcast.d), the movement block's (world/movement.d).
+targets' layout (`SpellTargets.read`, world/spellcast.d), the movement block's (world/objects/movement.d).
 
 Done so far:
 
@@ -72,10 +72,10 @@ Done so far:
   `SMSG_PERIODICAURALOG`, `SMSG_ENVIRONMENTALDAMAGELOG`, `SMSG_PARTYKILLLOG`, `SMSG_DURABILITY_DAMAGE_DEATH`);
 - loot (`dmangos.protocol.loot`: the window, its errors, slots and coins taken, the master's list, the rolls);
 - object updates (`update`: the update packet's blocks, the movement part, `UpdateData` and `UpdatePacket` with its
-  compression, moved from world/objects.d, which imports them publicly; `UpdatePacket.packet` chooses the plain or the
+  compression, moved from world/objects/package.d, which imports them publicly; `UpdatePacket.packet` chooses the plain or the
   compressed opcode), the values part of a block (`writeValues`: `UpdateValues` says which slots a viewer is told,
   as a mask, the protocol writes them) and a walk's spline in a create block (`writeSplineCreate`, from
-  world/spline.d). What the update packets still take from the build is its field table (`updatefields.d`,
+  world/objects/spline.d). What the update packets still take from the build is its field table (`updatefields.d`,
   generated: each field's slot and size), the one table per build of "What differs by client version";
 - the scattered rest: the honor inspection, a zone attacked and the defense channel (`battleground`), the talent
   reset and a feign death resisted (`spell`), the spirit healer, the raid's group check (`instance`, moved from

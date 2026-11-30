@@ -11,7 +11,7 @@ import dmangos.world.combat : AttackType, HitInfo, MeleeHitOutcome, calculateMel
 import dmangos.world.creature : Creature;
 import dmangos.world.defines : nullBag, nullSlot, Power, inventorySlotBag0;
 import dmangos.world.inventory : InventoryResult, ItemPosCount;
-import dmangos.world.movement : Position;
+import dmangos.world.objects.movement : Position;
 import dmangos.world.objects : makeGuid, HighGuid;
 import dmangos.world.spellcast : SpellCastResult;
 import dmangos.world.opcodes : Opcode;
@@ -21,7 +21,7 @@ import dmangos.world.realspelltests : RealWorld, haveRealData;
 import dmangos.world.testclient;
 import dmangos.world.testdata;
 import dmangos.world.unit : Blow, dealDamage;
-import dmangos.world.updatefields;
+import dmangos.world.objects.updatefields;
 
 unittest
 {

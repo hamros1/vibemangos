@@ -9,7 +9,7 @@ module dmangos.world.social.grouprelay;
 import dmangos.cluster.protocol : PartyQuest;
 import core.time : Duration, minutes, MonoTime, msecs, seconds;
 import dmangos.world.creature : Creature, CreatureParts, CreatureSpawn, CreatureTemplate, Npc, NpcStandIn, TempSpawn, TempSpawnType, VirtualItem;
-import dmangos.world.gameobject : GameObject, GameObjectSpawn, GameObjectTemplate, GameObjectType, GoLootState;
+import dmangos.world.objects.gameobject : GameObject, GameObjectSpawn, GameObjectTemplate, GameObjectType, GoLootState;
 import dmangos.cluster.protocol : AreaDamage, CreatureLoan, CreatureSwing, GameObjectSpell, GmRemote, GroupCommand, GroupLootRoll,
     KillShare, LootCoinShare, PartyHeal, PeriodicResult, QuestLootCheck, ScriptSignal, SwingRetaliation;
 import dmangos.world.loot : Loot, LootItem, maxLootItems;
@@ -99,7 +99,7 @@ final class GroupRelay
 
     package(dmangos.world) void routePartySummon(const ref PartySummon message, ushort peer = 0)
     {
-        import dmangos.world.rituals : summonAcceptSeconds;
+        import dmangos.world.objects.rituals : summonAcceptSeconds;
 
         const now = env.unixTime;
         if (!env.canWrite() || !message.sequence || !message.summoner || message.summoner == message.target
@@ -238,7 +238,7 @@ final class GroupRelay
         import dmangos.log : warning;
         import dmangos.mysql : DatabaseException;
         import dmangos.world.loot : tellLootCoinShare;
-        import dmangos.world.updatefields : PLAYER_FIELD_COINAGE;
+        import dmangos.world.objects.updatefields : PLAYER_FIELD_COINAGE;
 
         auto player = world.onlinePlayer(ids.playerGuid(guid));
         if (player is null || player.player is null || player.transferring || !env.canWrite())

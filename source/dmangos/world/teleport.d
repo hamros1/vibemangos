@@ -53,7 +53,7 @@ mixin template TeleportHandlers()
     import dmangos.world.data.clientdata : MapEntry;
     import dmangos.world.social.group : GroupUpdate;
     import dmangos.world.map : packetBody;
-    import dmangos.world.movement : MovementFlags, MovementInfo, Position;
+    import dmangos.world.objects.movement : MovementFlags, MovementInfo, Position;
     import dmangos.world.player : DeathState;
     import dmangos.world.quests : QuestState;
     import dmangos.world.opcodes;
@@ -74,7 +74,7 @@ private:
      */
     public void rideShipAcross(uint mapId, Position shipAt, ulong shipGuid, uint shipEntry)
     {
-        import dmangos.world.transports : passengerPosition;
+        import dmangos.world.objects.transports : passengerPosition;
 
         const offset = player.movement.transportOffset;
         float x, y, z, o;
@@ -1037,7 +1037,7 @@ unittest
     import dmangos.script.api : Location;
     import dmangos.world.creature : CreatureSpawn;
     import dmangos.world.motion : PointMovement, WaypointMovement, WaypointNode;
-    import dmangos.world.updatefields : UNIT_FIELD_HEALTH;
+    import dmangos.world.objects.updatefields : UNIT_FIELD_HEALTH;
 
     CreatureSpawn defias = {guid: 79998, entry: creatureInnkeeper, map: mapDeadmines, x: -16, y: -383, z: 61};
     a.data.creatureSpawns ~= defias;

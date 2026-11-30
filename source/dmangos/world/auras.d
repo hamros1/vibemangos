@@ -19,7 +19,7 @@ public import dmangos.world.spellids : AuraType;
 
 import dmangos.world.objects : UpdateValues;
 import dmangos.world.spells : SpellInfo;
-import dmangos.world.updatefields;
+import dmangos.world.objects.updatefields;
 
 
 /// Visible aura slots, and how many of them are for positive auras.
@@ -973,7 +973,7 @@ package void enableAuraEffect(Aura aura, size_t i, int value)
 
 unittest
 {
-    import dmangos.world.updatefields : TypeId;
+    import dmangos.world.objects.updatefields : TypeId;
 
     auto values = UpdateValues(TypeId.unit);
     SpellInfo dot;
@@ -1021,7 +1021,7 @@ unittest
 unittest
 {
     import dmangos.world.combat : Fighter, seesThrough;
-    import dmangos.world.updatefields : TypeId;
+    import dmangos.world.objects.updatefields : TypeId;
 
     SpellInfo[4] spells;
     foreach (n, row; [[10228, AuraType.modInvisibility], [132, AuraType.modInvisibilityDetection],
@@ -1054,7 +1054,7 @@ unittest
 // An aura for one kind of weapon counts only with it in hand.
 unittest
 {
-    import dmangos.world.updatefields : TypeId;
+    import dmangos.world.objects.updatefields : TypeId;
 
     auto values = UpdateValues(TypeId.unit);
     SpellInfo axes; // +5% crit with axes (subclasses 0 and 1)
@@ -1081,7 +1081,7 @@ unittest
 {
     import std.math : isClose;
     import dmangos.world.combat : AttackType, DamageMods;
-    import dmangos.world.updatefields : TypeId;
+    import dmangos.world.objects.updatefields : TypeId;
 
     auto values = UpdateValues(TypeId.unit);
     SpellInfo defiance; // +15% threat, every school
@@ -1120,7 +1120,7 @@ unittest
 unittest
 {
     import std.math : isClose;
-    import dmangos.world.updatefields : TypeId;
+    import dmangos.world.objects.updatefields : TypeId;
 
     auto values = UpdateValues(TypeId.unit);
     SpellInfo sliceAndDice, thunderClap, rapidFire;
@@ -1150,7 +1150,7 @@ unittest
 unittest
 {
     import std.math : isClose;
-    import dmangos.world.updatefields : TypeId;
+    import dmangos.world.objects.updatefields : TypeId;
 
     auto values = UpdateValues(TypeId.unit);
     SpellInfo tongues;
@@ -1167,7 +1167,7 @@ unittest
 /// Heartbeat resistance: a root of 8 s gets a heartbeat each 4 s (at least one a second); a timer at exactly none stops.
 unittest
 {
-    import dmangos.world.updatefields : TypeId;
+    import dmangos.world.objects.updatefields : TypeId;
 
     auto values = UpdateValues(TypeId.unit);
     SpellInfo root;
@@ -1202,7 +1202,7 @@ unittest
  */
 unittest
 {
-    import dmangos.world.updatefields : TypeId;
+    import dmangos.world.objects.updatefields : TypeId;
 
     auto values = UpdateValues(TypeId.unit);
     // As spell_template has them: Sunder Armor (11597) MOD_RESISTANCE, PreventionType 2, StackAmount 5; Corruption
@@ -1250,7 +1250,7 @@ unittest
 unittest
 {
     import dmangos.world.defines : UnitFlags;
-    import dmangos.world.updatefields : TypeId;
+    import dmangos.world.objects.updatefields : TypeId;
 
     auto values = UpdateValues(TypeId.unit);
     values.set!UNIT_FIELD_FLAGS(UnitFlags.pvp);

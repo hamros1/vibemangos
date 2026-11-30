@@ -16,7 +16,7 @@ import std.stdio : stderr;
 import dmangos.cluster.link : LoadReport;
 import dmangos.cluster.node : ClusterNode, CoordinatorSetup;
 import dmangos.world.cluster.clusterbridge : ClusterBridge;
-import dmangos.world.movement : Position;
+import dmangos.world.objects.movement : Position;
 import dmangos.world.cluster.fencing : FencedDatabase;
 import dmangos.world.writebehind : replayLog, WriteBehind, Writer;
 import dmangos.log;

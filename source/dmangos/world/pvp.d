@@ -114,7 +114,7 @@ final class PvP
     import dmangos.world.data.clientdata : Team;
     import dmangos.world.defines : UnitFlags;
     import dmangos.world.social.group : GroupUpdate;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
     import dmangos.world.relations : PlayerFlagsPvP;
     import dmangos.world.pvp;
 

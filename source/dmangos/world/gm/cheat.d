@@ -13,7 +13,7 @@ import dmangos.world.character : Character;
 import std.format : format;
 import dmangos.world.gm.commands : ChatColor, colored, Nullable, OnOff;
 import dmangos.world.defines : exploredZonesSize;
-import dmangos.world.updatefields : PLAYER_EXPLORED_ZONES_1;
+import dmangos.world.objects.updatefields : PLAYER_EXPLORED_ZONES_1;
 
 /// `.cheat status`: which testing toggles the selected player has on.
 bool handleShowCheatsCommand(Character gm)

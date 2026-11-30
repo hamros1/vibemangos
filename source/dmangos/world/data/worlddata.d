@@ -14,7 +14,7 @@ import std.random : Random;
 
 import dmangos.log;
 import dmangos.mysql : Column, MySqlConnection, Row;
-import dmangos.world.movement : Position;
+import dmangos.world.objects.movement : Position;
 import dmangos.world.data.clientdata : ClientData, maskOf, maxSkillStep, playableClassMask, playableRaceMask;
 import dmangos.world.eventai : EventAiData;
 import dmangos.world.pet : PetData;
@@ -23,7 +23,7 @@ import dmangos.world.data.worldstateexpression : WorldStateExpressions;
 import dmangos.world.reputation : Spillover;
 import dmangos.world.creature : CreatureAddon, CreatureClassStats, CreatureSpawn, CreatureTemplate, classStatsKey,
     creatureTemplateQuery, parseAddonAuras;
-import dmangos.world.gameobject : GameObjectSpawn, GameObjectTemplate, GameObjectType;
+import dmangos.world.objects.gameobject : GameObjectSpawn, GameObjectTemplate, GameObjectType;
 import dmangos.world.instances.bgqueue : BattlegroundTemplate, BattlegroundType;
 import dmangos.world.enchantments : EnchantmentEffect, EnchantmentType, RandomEnchantment;
 import dmangos.world.events.gameevents : GameEvent, ScheduleType;
@@ -418,7 +418,7 @@ struct EventCreature
 /// A ship or zeppelin: its game object template, a round's length in milliseconds and its schedule.
 struct Ship
 {
-    import dmangos.world.transports : KeyFrame;
+    import dmangos.world.objects.transports : KeyFrame;
 
     uint entry;
     string name;
@@ -1280,8 +1280,8 @@ final class WorldData
      */
     void loadTransports(MySqlConnection world, const ClientData client)
     {
-        import dmangos.world.gameobject : GameObjectType;
-        import dmangos.world.transports : PathNode, generatePath, roundTime;
+        import dmangos.world.objects.gameobject : GameObjectType;
+        import dmangos.world.objects.transports : PathNode, generatePath, roundTime;
 
         ships = null;
         foreach (row; world.query!"SELECT entry, name, period FROM transports"())

@@ -99,7 +99,7 @@ mixin template CreatureProcs()
 
     private bool sendCreatureTargetSpell(CreatureLore context,
         const(SpellInfo)* spell, UnitRef other, bool triggered, bool auraAbsent, int areaEffect = -1,
-        imported!"dmangos.world.movement".Position center = imported!"dmangos.world.movement".Position.init,
+        imported!"dmangos.world.objects.movement".Position center = imported!"dmangos.world.objects.movement".Position.init,
         float areaRadius = 0, bool namedCreature = false, ulong channelSequence = 0)
     {
         import std.algorithm.comparison : max;

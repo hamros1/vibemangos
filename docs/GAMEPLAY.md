@@ -216,7 +216,7 @@ See the [roadmap](ROADMAP.md) for open work, the [spell audit](SPELLS.md) for sp
     of its races (and, if it names a quest, rewarded for it) gets its templated letter from its creature,
     with the first item the template's loot gives. Sent by one node; `game_event_status` remembers which
     events were on, so a restart sends nothing for one still on.
-* **Ships and zeppelins** (`transports`, `world/transports.d`): each sails its taxi path round, on the
+* **Ships and zeppelins** (`transports`, `world/objects/transports.d`): each sails its taxi path round, on the
   schedule the client computes too (its speed, acceleration, stops and crossings), from the wall
   clock, so every node of a cluster agrees. A ship is seen from anywhere on its map. At a crossing it
   leaves for the other continent, and the players aboard go with it (the loading screen names the

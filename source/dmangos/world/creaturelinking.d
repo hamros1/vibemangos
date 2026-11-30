@@ -26,7 +26,7 @@
 module dmangos.world.creaturelinking;
 
 import dmangos.world.creature : Creature, CreatureParts, CreatureSpawn, CreatureTemplate, Npc, NpcStandIn, TempSpawn, TempSpawnType, VirtualItem;
-import dmangos.world.movement : Position;
+import dmangos.world.objects.movement : Position;
 import dmangos.world.creatureai : LinkEvent;
 import dmangos.world.objects : HighGuid, highGuidOf, makeGuid, temporaryCounterStart, UpdateValues;
 import dmangos.world.unit : UnitKind, UnitRef;
@@ -318,7 +318,7 @@ final class Linking
             }
             if (links[i].flags & LinkFlag.selfKillOnDeath)
             {
-                import dmangos.world.updatefields : UNIT_FIELD_HEALTH;
+                import dmangos.world.objects.updatefields : UNIT_FIELD_HEALTH;
 
                 slave.values.set!UNIT_FIELD_HEALTH(0u);
                 m.creatureDeath(slave);

@@ -5,7 +5,7 @@ import dmangos.world.instances.alterac;
 import dmangos.world.instances.battleground : Battleground;
 import dmangos.world.character : Character;
 import dmangos.world.creature : Creature;
-import dmangos.world.movement : Position;
+import dmangos.world.objects.movement : Position;
 import dmangos.script.api : EntityRef, Location, QuestProgress;
 import core.time : Duration, minutes;
 
@@ -93,7 +93,7 @@ mixin template ValleyAssaults()
         if (handler.player.guid in capturedMount || capturedMount.values.canFind(beast.guid))
             return;
         import dmangos.script.api : Reaction;
-        import dmangos.world.updatefields : UNIT_FIELD_FACTIONTEMPLATE;
+        import dmangos.world.objects.updatefields : UNIT_FIELD_FACTIONTEMPLATE;
         auto map = handler.currentMap;
         beast.ai.petStopAttack(map);
         beast.ai.dropThreat(map);

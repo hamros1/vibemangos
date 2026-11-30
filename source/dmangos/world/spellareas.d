@@ -10,8 +10,8 @@
 module dmangos.world.spellareas;
 
 import dmangos.world.caster : Caster;
-import dmangos.world.dynobject : DynamicObject;
-import dmangos.world.movement : Position;
+import dmangos.world.objects.dynobject : DynamicObject;
+import dmangos.world.objects.movement : Position;
 import dmangos.world.spellcast : SpellTargets;
 import dmangos.world.spells : SpellInfo;
 import dmangos.world.unit : UnitRef;
@@ -256,7 +256,7 @@ private void tickReplicas(ref Caster caster, const ref PersistentArea area, bool
     import dmangos.world.cluster.replication : Replica;
     import dmangos.world.spellmods : SpellModOp;
     import dmangos.world.unit : UnitRef, combatRelations;
-    import dmangos.world.updatefields : OBJECT_FIELD_ENTRY, TypeId;
+    import dmangos.world.objects.updatefields : OBJECT_FIELD_ENTRY, TypeId;
 
     auto context = caster.context;
     const at = area.spot.position;
@@ -471,7 +471,7 @@ unittest
     import dmangos.world.spellhandlers : testSpell;
     import dmangos.world.spellids : AuraType, ImplicitTarget, SpellEffect;
     import dmangos.world.testclient;
-    import dmangos.world.updatefields : UNIT_CHANNEL_SPELL, UNIT_FIELD_HEALTH, UNIT_FIELD_MAXHEALTH;
+    import dmangos.world.objects.updatefields : UNIT_CHANNEL_SPELL, UNIT_FIELD_HEALTH, UNIT_FIELD_MAXHEALTH;
 
     auto db = newDatabase();
     auto oldOwner = newCreationContext(db), casterNode = newCreationContext(db);

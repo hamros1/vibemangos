@@ -150,7 +150,7 @@ mixin template PetHandlers()
     import dmangos.world.experience : KillValue;
     import dmangos.world.data.database : AuraRecord, PetRecord, PetSpellRecord;
     import dmangos.world.defines : UnitFlags;
-    import dmangos.world.movement : baseMoveSpeed, MovementInfo, MoveType, Position;
+    import dmangos.world.objects.movement : baseMoveSpeed, MovementInfo, MoveType, Position;
     import dmangos.world.npchandlers : NpcFlag;
     import dmangos.world.opcodes;
     import dmangos.world.player : PlayerFlags;
@@ -160,7 +160,7 @@ mixin template PetHandlers()
     import dmangos.world.spellcast : SpellCastResult, SpellTargets, TargetFlags;
     import dmangos.protocol.spell : castResultPacket;
     import dmangos.world.spells : SpellEffect, SpellInfo;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
 
     private Creature pet_;          // the pet out, alive or dead; null if none
     private uint stableSlots_;      // the stable slots bought

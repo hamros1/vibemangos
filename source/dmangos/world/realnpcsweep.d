@@ -32,7 +32,7 @@ import std.algorithm.comparison : among, clamp, max, min;
 import std.algorithm.searching : canFind;
 import std.format : format;
 import dmangos.world.creature : Creature, TempSpawnType;
-import dmangos.world.movement : Position;
+import dmangos.world.objects.movement : Position;
 import dmangos.world.opcodes : Opcode;
 import dmangos.world.realspelltests : haveRealData, RealWorld;
 import dmangos.world.realspellsweep : auraMeasureName, auraMeasureOn, harms, isImmunityMeasure, hasDispellable, objectNear, summoned,
@@ -41,7 +41,7 @@ import dmangos.world.spellids : AuraType, ImplicitTarget, SpellEffect;
 import dmangos.world.spells : SpellInfo;
 import dmangos.world.testclient : TestClient;
 import dmangos.world.unit : UnitKind, UnitRef;
-import dmangos.world.updatefields;
+import dmangos.world.objects.updatefields;
 import dmangos.world.data.worlddata : WorldData;
 
 /// A spell creatures cast: who casts it (the first is the sweep's caster), with what cast flags, named where.
@@ -390,7 +390,7 @@ private final class NpcSweeper
         import dmangos.bytes : ByteReader, ByteWriter;
         import dmangos.world.creaturecasting : isArcaneMissilesChannel;
         import dmangos.world.eventai : castForceTargetSelf;
-        import dmangos.world.movement : jumpGravity, MovementFlags, MovementInfo;
+        import dmangos.world.objects.movement : jumpGravity, MovementFlags, MovementInfo;
         import dmangos.world.packets : ClientTeleportAck;
         import dmangos.world.relations : canAttack;
         import dmangos.world.spellcast : castTime, isNextMeleeSwingSpell, radius, range;
@@ -919,7 +919,7 @@ private final class NpcSweeper
                         displayChanged = true;
                 }
             foreach (o; map.objectsNear(spot, 60))
-                if (auto spotOf = cast(imported!"dmangos.world.dynobject".DynamicObject) o)
+                if (auto spotOf = cast(imported!"dmangos.world.objects.dynobject".DynamicObject) o)
                     areaSeen |= spotOf.values.get!DYNAMICOBJECT_SPELLID == sp.id;
         }
 

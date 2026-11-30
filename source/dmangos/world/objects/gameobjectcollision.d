@@ -1,17 +1,17 @@
 /// Collision with loaded doors and elevator platforms in one map copy.
-module dmangos.world.gameobjectcollision;
+module dmangos.world.objects.gameobjectcollision;
 
 import std.algorithm.comparison : clamp, max;
 import std.math : isFinite;
 import dmangos.vmap.gameobjectmodels : GameObjectModels, GameObjectShape;
 import dmangos.vmap.math : AABox, Ray, Vector3;
 import dmangos.world.data.clientdata : ClientData;
-import dmangos.world.elevators : DockRoute, ElevatorPath;
-import dmangos.world.gameobject : GameObjectType;
+import dmangos.world.objects.elevators : DockRoute, ElevatorPath;
+import dmangos.world.objects.gameobject : GameObjectType;
 import dmangos.world.grid : cellCoordinate, cellKey, cellSize;
-import dmangos.world.movement : Position;
+import dmangos.world.objects.movement : Position;
 import dmangos.world.objects : UpdateValues;
-import dmangos.world.updatefields;
+import dmangos.world.objects.updatefields;
 
 /// Cells covered by the horizontal projection of a box.
 private struct CoveredCells
@@ -51,7 +51,7 @@ private struct CoveredCells
 }
 
 /// Meshes indexed by the cells they can intersect. The map owns each slot's current door state.
-package final class GameObjectCollision
+package(dmangos.world) final class GameObjectCollision
 {
     private struct Placement
     {
@@ -413,12 +413,12 @@ unittest
     import dmangos.vmap.model : gameObjectModels, GroupModel, MeshTriangle, WorldModel;
     import dmangos.world.data.clientdata : transportAnimationFormat;
     import dmangos.world.creature : Creature, CreatureParts, CreatureSpawn, CreatureTemplate;
-    import dmangos.world.gameobject : GameObject, GameObjectSpawn, GameObjectTemplate;
+    import dmangos.world.objects.gameobject : GameObject, GameObjectSpawn, GameObjectTemplate;
     import dmangos.world.grid : cellKeyAt;
     import dmangos.world.map : Map, MapObject, MapSettings;
     import dmangos.world.cluster.migration : Migrant, MigrantKind;
     import dmangos.world.motion : launch, WaypointMovement, WaypointNode;
-    import dmangos.world.movement : MoveType;
+    import dmangos.world.objects.movement : MoveType;
     import dmangos.world.cluster.replication : encodeSlots, encodeState;
 
     const directory = buildPath(tempDir, "dmangos-door-collision-" ~ thisProcessID.to!string);

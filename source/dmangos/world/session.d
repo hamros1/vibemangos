@@ -1581,14 +1581,14 @@ unittest
     import dmangos.world.context : PlayerRelay, WorldContext;
     import dmangos.world.creature : Creature;
     import dmangos.world.grid : cellKeyAt;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.packets : ClientGuid, ClientPlayerLogin;
     import dmangos.world.player : CharacterData;
     import dmangos.world.cluster.replication : encodeState, Replica;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
 
     auto db = newDatabase();
     WorldContext[ushort] nodes;
@@ -1700,14 +1700,14 @@ unittest
     import dmangos.world.context : PlayerRelay, WorldContext;
     import dmangos.world.creature : Creature;
     import dmangos.world.grid : cellKeyAt;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.packets : ClientGuid, ClientPlayerLogin;
     import dmangos.world.player : CharacterData;
     import dmangos.world.cluster.replication : encodeState, Replica;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
 
     auto db = newDatabase();
     WorldContext[ushort] nodes;

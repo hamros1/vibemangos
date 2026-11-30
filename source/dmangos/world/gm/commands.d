@@ -334,7 +334,7 @@ mixin template ChatCommands()
     import dmangos.world.objects : HighGuid, highGuidOf;
     import dmangos.world.opcodes : ChatType, Language;
     import dmangos.protocol.chat : chatPacket;
-    import dmangos.world.updatefields : UNIT_END, UNIT_FIELD_MINDAMAGE, UNIT_FIELD_STAT1, UNIT_FIELD_TARGET;
+    import dmangos.world.objects.updatefields : UNIT_END, UNIT_FIELD_MINDAMAGE, UNIT_FIELD_STAT1, UNIT_FIELD_TARGET;
 
 private:
     enum methods = commandMethods(commandTable);
@@ -769,11 +769,11 @@ version (unittest)
 {
     import std.algorithm.searching : canFind;
     import dmangos.auth.accounts : AccountLevel;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.opcodes;
     import dmangos.world.player : PlayerFlags;
     import dmangos.world.testclient;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
 }
 
 /// Who may use commands, how words are matched, and what a refusal or a sub-table looks like.
@@ -986,7 +986,7 @@ unittest
 unittest
 {
     import std.algorithm.searching : count;
-    import dmangos.world.movement : MoveType;
+    import dmangos.world.objects.movement : MoveType;
     import dmangos.world.testdata : itemJerky;
 
     auto db = newDatabase();

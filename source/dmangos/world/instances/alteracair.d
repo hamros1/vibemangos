@@ -7,8 +7,8 @@ import dmangos.world.instances.alteracassaults : ValleyChoice, ValleyOrder;
 import dmangos.world.instances.battleground : Battleground;
 import dmangos.world.character : Character;
 import dmangos.world.creature : Creature, CreatureSpawn, TempSpawnType;
-import dmangos.world.gameobject : GameObject, GameObjectTemplate;
-import dmangos.world.movement : Position;
+import dmangos.world.objects.gameobject : GameObject, GameObjectTemplate;
+import dmangos.world.objects.movement : Position;
 
 struct Wing
 {

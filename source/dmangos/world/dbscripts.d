@@ -31,7 +31,7 @@ import dmangos.world.creature : Creature;
 import dmangos.world.data.database : OutdoorQuestUpdate, OutdoorScriptCheckpoint, OutdoorSummonRequest, OutdoorWorldState,
     QuestActorCheckpoint;
 import dmangos.world.grid : noCell;
-import dmangos.world.movement : Position;
+import dmangos.world.objects.movement : Position;
 import dmangos.world.quests : QuestStatus;
 
 /// Which table a script comes from.
@@ -277,10 +277,10 @@ final class DbScriptData
 struct ScriptThing
 {
     import dmangos.world.creature : Creature;
-    import dmangos.world.gameobject : GameObject;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.gameobject : GameObject;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.cluster.replication : Replica;
-    import dmangos.world.updatefields : TypeId;
+    import dmangos.world.objects.updatefields : TypeId;
 
     ulong guid;
     Position position;
@@ -477,10 +477,10 @@ mixin template DbScriptRunner()
         OutdoorScriptStep, ScriptCreatureSpawn, ScriptQuestEffect, ScriptSummonPayload;
     import dmangos.world.creature : Creature;
     import dmangos.world.data.database : OutdoorScriptCheckpoint, OutdoorSummonKind, OutdoorSummonRequest, OutdoorWorldState, QuestActorCheckpoint;
-    import dmangos.world.gameobject : GameObject;
+    import dmangos.world.objects.gameobject : GameObject;
     import dmangos.world.grid : noCell;
     import dmangos.world.map : GameObjectOnMap, Map;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.cluster.replication : Replica;
 
     private ScriptRun[] scriptRuns;
@@ -1231,7 +1231,7 @@ mixin template DbScriptRunner()
     {
         import dmangos.log : warning;
         import dmangos.serialization : deserialize;
-        import dmangos.world.gameobject : GameObjectType;
+        import dmangos.world.objects.gameobject : GameObjectType;
         import dmangos.world.grid : cellKeyAt;
         import dmangos.world.instances.instancescripting : fromHex;
         import dmangos.world.objects : counterOf;
@@ -1304,7 +1304,7 @@ mixin template DbScriptRunner()
 
     private void commitOutdoorGameObject(Map where, ref OutdoorSummonRequest request, GameObject object, long expires)
     {
-        import dmangos.world.gameobject : GameObjectType;
+        import dmangos.world.objects.gameobject : GameObjectType;
 
         bool published;
         scope (exit)
@@ -1330,7 +1330,7 @@ mixin template DbScriptRunner()
     {
         import dmangos.log : warning;
         import dmangos.serialization : deserialize, serialize;
-        import dmangos.world.gameobject : goStateReady;
+        import dmangos.world.objects.gameobject : goStateReady;
         import dmangos.world.instances.instancescripting : fromHex, toHex;
 
         OutdoorOpenableAction action;
@@ -1377,7 +1377,7 @@ mixin template DbScriptRunner()
     package void restoreOutdoorOpenable(Map where, const ref QuestActorCheckpoint checkpoint)
     {
         import dmangos.log : warning;
-        import dmangos.world.gameobject : GameObjectType;
+        import dmangos.world.objects.gameobject : GameObjectType;
         import dmangos.world.grid : cellKeyAt;
         import dmangos.world.instances.instancescripting : fromHex;
         import dmangos.world.objects : counterOf;
@@ -1494,7 +1494,7 @@ mixin template DbScriptRunner()
             ScriptCommand.openDoor, ScriptCommand.closeDoor))
             return scriptGameObjectBuddies(step, map, source, target, buddies);
         import dmangos.world.objects : counterOf;
-        import dmangos.world.updatefields : OBJECT_FIELD_ENTRY, UNIT_FIELD_HEALTH;
+        import dmangos.world.objects.updatefields : OBJECT_FIELD_ENTRY, UNIT_FIELD_HEALTH;
 
         const deadOk = (step.dataFlags & ScriptFlag.buddyIsDespawned) != 0;
         const observeOtherNodes = !map.instanceId && sendScriptCreatureStep !is null
@@ -1586,7 +1586,7 @@ mixin template DbScriptRunner()
         import dmangos.world.objects : makeGuid, HighGuid;
         import std.algorithm.comparison : max, min;
 
-        void found(const ref imported!"dmangos.world.gameobject".GameObjectSpawn spawn)
+        void found(const ref imported!"dmangos.world.objects.gameobject".GameObjectSpawn spawn)
         {
             const guid = makeGuid(HighGuid.gameObject, spawn.entry, spawn.guid);
             // An inactive spawn has no map object. Its position and GUID still select it as a buddy.
@@ -1754,7 +1754,7 @@ mixin template DbScriptRunner()
                         found = true;
                 if (!found && !map.instanceId)
                 {
-                    import dmangos.world.updatefields : OBJECT_FIELD_ENTRY, UNIT_FIELD_HEALTH;
+                    import dmangos.world.objects.updatefields : OBJECT_FIELD_ENTRY, UNIT_FIELD_HEALTH;
 
                     foreach (mirror; map.creatureReplicasNear(at, step.datalong2))
                         if (mirror.guid != searcher.guid && mirror.fields[OBJECT_FIELD_ENTRY] == step.datalong
@@ -1841,7 +1841,7 @@ mixin template DbScriptRunner()
         import dmangos.vmap.math : Vector3;
         import dmangos.world.motion : launch, PointMovement, stopMoving;
         import dmangos.protocol.movement : monsterStop;
-        import dmangos.world.spline : MoveSpline;
+        import dmangos.world.objects.spline : MoveSpline;
         import dmangos.world.opcodes : Opcode;
 
         const here = creature.spline.finalized ? creature.position : creature.spline.position;
@@ -1926,7 +1926,7 @@ mixin template DbScriptRunner()
      */
     private void scriptSpawnGameObject(Map map, uint spawnGuid, GameObject go, uint despawnSeconds)
     {
-        import dmangos.world.gameobject : GameObjectType;
+        import dmangos.world.objects.gameobject : GameObjectType;
         import dmangos.world.objects : makeGuid, HighGuid;
 
         if (go !is null)
@@ -1988,7 +1988,7 @@ mixin template DbScriptRunner()
     private void scriptOpenable(Map map, ulong guid, uint delay, bool open, OutdoorScriptStep* planned)
     {
         import dmangos.serialization : serialize;
-        import dmangos.world.gameobject : GameObjectType;
+        import dmangos.world.objects.gameobject : GameObjectType;
         import dmangos.world.grid : cellKeyAt;
         import dmangos.world.instances.instancescripting : toHex;
         import dmangos.world.objects : counterOf;
@@ -2104,7 +2104,7 @@ mixin template DbScriptRunner()
             }
             break;
         case ScriptGameObject.Action.open, ScriptGameObject.Action.close:
-            import dmangos.world.gameobject : GameObjectType;
+            import dmangos.world.objects.gameobject : GameObjectType;
 
             if (go !is null && (go.type == GameObjectType.door || go.type == GameObjectType.button))
             {
@@ -2297,7 +2297,7 @@ mixin template DbScriptRunner()
     private bool executeScriptCommand(DbScriptType type, const ref DbScriptStep step, Map map, ScriptThing source,
         ScriptThing target, bool conditionChecked = false, OutdoorScriptStep* planned = null)
     {
-        import dmangos.world.updatefields;
+        import dmangos.world.objects.updatefields;
 
         auto player = scriptPlayer(source, target);
         if (!conditionChecked && step.conditionId && !scriptConditionMet(map, step.conditionId, player))
@@ -2710,10 +2710,10 @@ unittest
     import dmangos.world.creature : TempSpawnType;
     import dmangos.world.grid : cellCoordinate;
     import dmangos.world.motion : PointMovement;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.testclient : newCreationContext, newDatabase;
     import dmangos.world.testdata : creatureInnkeeper;
-    import dmangos.world.updatefields : UNIT_NPC_FLAGS;
+    import dmangos.world.objects.updatefields : UNIT_NPC_FLAGS;
 
     auto db = newDatabase();
     auto source = newCreationContext(db), destination = newCreationContext(db);
@@ -2786,7 +2786,7 @@ unittest
 {
     import std.algorithm.searching : canFind;
     import dmangos.world.creature : Creature;
-    import dmangos.world.movement : Position;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.npcdata : BroadcastText;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.opcodes;
@@ -2794,7 +2794,7 @@ unittest
     import dmangos.world.player : Player;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
-    import dmangos.world.updatefields;
+    import dmangos.world.objects.updatefields;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
