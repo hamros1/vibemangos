@@ -1,11 +1,11 @@
 /// Fields that move with a running battleground. Clock values are relative to the snapshot time.
-module dmangos.world.battlegroundstate;
+module dmangos.world.instances.battlegroundstate;
 
 import core.time : Duration, MonoTime, hnsecs;
 import dmangos.bytes : ByteReader, ByteWriter;
 import std.traits : isAssociativeArray, isDynamicArray, isStaticArray, KeyType, OriginalType, ValueType;
 
-package struct BattlegroundState
+package(dmangos.world) struct BattlegroundState
 {
     MonoTime now;
     ByteWriter* writer;

@@ -13,12 +13,12 @@
  * flag, 1 the Horde's, 2 the spirit guides). Until the start each side's graveyard is in its flag
  * room; then it is the main one.
  */
-module dmangos.world.warsong;
+module dmangos.world.instances.warsong;
 
 import core.time : Duration, seconds;
 
 import dmangos.bytes : ByteWriter;
-import dmangos.world.battleground;
+import dmangos.world.instances.battleground;
 import dmangos.world.gameobject : GameObject;
 import dmangos.world.opcodes : ChatType;
 
@@ -110,7 +110,7 @@ final class WarsongRules : BattlegroundRules
     bool[2] respawning;       /// side i's flag is back after a capture ...
     Duration[2] respawnLeft;  /// ... in this long
 
-    override void transferState(ref imported!"dmangos.world.battlegroundstate".BattlegroundState state)
+    override void transferState(ref imported!"dmangos.world.instances.battlegroundstate".BattlegroundState state)
     {
         state.transfer(carrier, dropped, dropLeft, respawning, respawnLeft);
     }
@@ -191,7 +191,7 @@ final class WarsongRules : BattlegroundRules
 
     override bool areaTrigger(Battleground copy, ulong who, uint trigger)
     {
-        import dmangos.world.bgqueue : BattlegroundStatus;
+        import dmangos.world.instances.bgqueue : BattlegroundStatus;
 
         if (copy.status != BattlegroundStatus.inProgress)
             return false;
@@ -261,7 +261,7 @@ private:
     /// `ProcessFlagPickUpFromBase`: the enemy's flag taken from its base.
     void pickUpFromBase(Battleground copy, ulong who, ubyte team)
     {
-        import dmangos.world.bgqueue : BattlegroundStatus;
+        import dmangos.world.instances.bgqueue : BattlegroundStatus;
 
         const other = cast(ubyte)(1 - team);
         if (copy.status != BattlegroundStatus.inProgress || copy.worldStates.get(flagStates[other], 0) != flagOnBase
@@ -279,7 +279,7 @@ private:
     /// `ProcessDroppedFlagActions`: a dropped flag touched: one's own goes home, the enemy's is taken up.
     void droppedFlagUsed(Battleground copy, ulong who, ubyte team, GameObject go)
     {
-        import dmangos.world.bgqueue : BattlegroundStatus;
+        import dmangos.world.instances.bgqueue : BattlegroundStatus;
 
         if (copy.status != BattlegroundStatus.inProgress || !copy.memberAlive(who))
             return;
@@ -341,7 +341,7 @@ private:
     /// `HandlePlayerDroppedFlag`: the flag `who` carries falls where it is.
     void dropFlagOf(Battleground copy, ulong who)
     {
-        import dmangos.world.bgqueue : BattlegroundStatus;
+        import dmangos.world.instances.bgqueue : BattlegroundStatus;
 
         foreach (ubyte side; 0 .. 2)
         {
@@ -456,7 +456,7 @@ unittest
 {
     import core.time : MonoTime, seconds;
     import dmangos.auth.accounts : AccountLevel;
-    import dmangos.world.bgqueue : BattlegroundStatus, BattlegroundType, battlegroundMaps;
+    import dmangos.world.instances.bgqueue : BattlegroundStatus, BattlegroundType, battlegroundMaps;
     import dmangos.world.gameobject : GameObjectSpawn, GameObjectTemplate;
     import dmangos.world.grid : cellKeyAt;
     import dmangos.world.map : MapObject;

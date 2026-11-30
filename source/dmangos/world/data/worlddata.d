@@ -24,7 +24,7 @@ import dmangos.world.reputation : Spillover;
 import dmangos.world.creature : CreatureAddon, CreatureClassStats, CreatureSpawn, CreatureTemplate, classStatsKey,
     creatureTemplateQuery, parseAddonAuras;
 import dmangos.world.gameobject : GameObjectSpawn, GameObjectTemplate, GameObjectType;
-import dmangos.world.bgqueue : BattlegroundTemplate, BattlegroundType;
+import dmangos.world.instances.bgqueue : BattlegroundTemplate, BattlegroundType;
 import dmangos.world.enchantments : EnchantmentEffect, EnchantmentType, RandomEnchantment;
 import dmangos.world.events.gameevents : GameEvent, ScheduleType;
 import dmangos.world.creaturelinking : CreatureLinks, Formation;
@@ -867,7 +867,7 @@ final class WorldData
             t.extraFlags = row.get!uint(31);
             gameObjectTemplates[t.entry] = t;
         }
-        import dmangos.world.alteracair : completeBeaconTemplates, placePrisoner;
+        import dmangos.world.instances.alteracair : completeBeaconTemplates, placePrisoner;
         completeBeaconTemplates(gameObjectTemplates);
         quests = QuestData.load(world);
         foreach (row; world.query!("SELECT creature_id, RewOnKillRepFaction1, RewOnKillRepFaction2, MaxStanding1, "

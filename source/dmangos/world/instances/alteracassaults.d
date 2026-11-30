@@ -1,8 +1,8 @@
 /** Alterac Valley's stables, quartermasters and assault orders. Each copy owns its supplies and troops. */
-module dmangos.world.alteracassaults;
+module dmangos.world.instances.alteracassaults;
 
-import dmangos.world.alterac;
-import dmangos.world.battleground : Battleground;
+import dmangos.world.instances.alterac;
+import dmangos.world.instances.battleground : Battleground;
 import dmangos.world.character : Character;
 import dmangos.world.creature : Creature;
 import dmangos.world.movement : Position;
@@ -21,9 +21,9 @@ immutable Position[2] muster = [Position(-243.75f, -431.32f, 20, 2.59f), Positio
 
 mixin template ValleyAssaults()
 {
-    import dmangos.world.alteracassaults;
+    import dmangos.world.instances.alteracassaults;
     import dmangos.world.relations : ReputationRank;
-    import dmangos.world.bgqueue : BattlegroundStatus;
+    import dmangos.world.instances.bgqueue : BattlegroundStatus;
     import dmangos.script.api : EntityRef, Location, QuestProgress;
     import std.algorithm.searching : canFind;
     import std.math : PI;
@@ -41,7 +41,7 @@ mixin template ValleyAssaults()
     private Assault[2][2] assaults;
     private ulong[2] fieldCommander;
 
-    private void transferAssaultState(ref imported!"dmangos.world.battlegroundstate".BattlegroundState state)
+    private void transferAssaultState(ref imported!"dmangos.world.instances.battlegroundstate".BattlegroundState state)
     {
         state.transfer(mineSupplies, mounts, hides, capturedMount, assaults, fieldCommander);
     }

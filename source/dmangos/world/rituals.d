@@ -125,7 +125,7 @@ final class Rituals
     {
         import dmangos.log : warning;
         import dmangos.serialization : deserialize;
-        import dmangos.world.instancescripting : fromHex;
+        import dmangos.world.instances.instancescripting : fromHex;
 
         if (!me.env.settings.cluster.enabled)
             return;
@@ -411,7 +411,7 @@ final class Rituals
         import dmangos.log : warning;
         import dmangos.mysql : DatabaseException;
         import dmangos.serialization : serialize;
-        import dmangos.world.instancescripting : toHex;
+        import dmangos.world.instances.instancescripting : toHex;
 
         if (offer.action == PartySummon.Action.finishRitual)
         {

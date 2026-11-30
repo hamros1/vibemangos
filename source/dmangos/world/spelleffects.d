@@ -279,7 +279,7 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
         if (p !is null)
             if (auto copy = p.currentBattleground())
             {
-                import dmangos.world.alterac : AlteracRules;
+                import dmangos.world.instances.alterac : AlteracRules;
                 if (auto rules = cast(AlteracRules) copy.rules)
                     if (rules.plantBeacon(copy, p, spell.id))
                         break;

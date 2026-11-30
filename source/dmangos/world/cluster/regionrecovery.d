@@ -13,7 +13,7 @@ import dmangos.world.gameobject : GameObject, GameObjectSpawn, GameObjectTemplat
 import dmangos.world.cluster.migration : Migrant, MigrantKind, encodeBundle;
 import dmangos.world.grid : cellKeyAt;
 import dmangos.world.objects : HighGuid, highGuidOf, makeGuid, temporaryCounterStart;
-import dmangos.world.bgqueue : battlegroundOfMap;
+import dmangos.world.instances.bgqueue : battlegroundOfMap;
 import dmangos.script.api : EntityRef;
 import dmangos.world.data.database : DungeonFightCheckpoint, InstanceChestRecord, InstanceCorpseRecord, PickpocketRecord,
     QuestActorCheckpoint, WorldDatabase;
@@ -286,7 +286,7 @@ final class RegionRecoverer
 
     package(dmangos.world) void checkpointQuestActor(Map map, Creature creature, ulong player, bool immediate)
     {
-        import dmangos.world.instancescripting : toHex;
+        import dmangos.world.instances.instancescripting : toHex;
 
         if (!creature.alive)
             return discardQuestActor(creature);
@@ -379,7 +379,7 @@ final class RegionRecoverer
 
     package(dmangos.world) void checkpointDungeonFight(Map where, Creature creature)
     {
-        import dmangos.world.instancescripting : toHex;
+        import dmangos.world.instances.instancescripting : toHex;
         import dmangos.world.updatefields : UNIT_FIELD_HEALTH, UNIT_FIELD_MAXHEALTH;
 
         const spawn = creature.spawn.guid, instance = where.instanceId;
@@ -434,7 +434,7 @@ final class RegionRecoverer
     {
         import dmangos.log : warning;
         import dmangos.mysql : DatabaseException;
-        import dmangos.world.instancescripting : fromHex;
+        import dmangos.world.instances.instancescripting : fromHex;
 
         const instance = where.instanceId;
         DungeonFightCheckpoint[] records;
@@ -611,7 +611,7 @@ final class RegionRecoverer
 
     package(dmangos.world) QuestActorCheckpoint outdoorScriptActorState(uint map, ulong guid, ref Migrant migrant)
     {
-        import dmangos.world.instancescripting : toHex;
+        import dmangos.world.instances.instancescripting : toHex;
 
         return QuestActorCheckpoint(map, guid, migrant.home, 0, env.unixTime,
             toHex(encodeBundle(null, [migrant])));
@@ -807,7 +807,7 @@ final class RegionRecoverer
         scope bool delegate(ulong) ownsHome)
     {
         import dmangos.log : warning;
-        import dmangos.world.instancescripting : fromHex;
+        import dmangos.world.instances.instancescripting : fromHex;
         import dmangos.world.objects : counterOf;
 
         const spawn = counterOf(actor.actor);
@@ -939,7 +939,7 @@ final class RegionRecoverer
     {
         import dmangos.log : warning;
         import dmangos.serialization : deserialize;
-        import dmangos.world.instancescripting : fromHex;
+        import dmangos.world.instances.instancescripting : fromHex;
 
         if (corpse.spawn < temporaryCounterStart)
         {
@@ -965,7 +965,7 @@ final class RegionRecoverer
 
     package(dmangos.world) static Migrant outdoorCorpseMigrant(const ref CreatureSpawn spawn, const ref InstanceCorpseRecord corpse)
     {
-        import dmangos.world.instancescripting : fromHex;
+        import dmangos.world.instances.instancescripting : fromHex;
 
         const kind = corpse.spawn < temporaryCounterStart ? MigrantKind.creature : MigrantKind.summonedCreature;
         return Migrant(kind, corpse.spawn, cellKeyAt(spawn.x, spawn.y), fromHex(corpse.state));

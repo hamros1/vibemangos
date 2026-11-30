@@ -6,7 +6,7 @@
 module dmangos.world.traps;
 
 import dmangos.script.api : EntityRef;
-import dmangos.world.battleground : Battlegrounds;
+import dmangos.world.instances.battleground : Battlegrounds;
 import dmangos.world.character : Character;
 import dmangos.world.gameobject : GameObject;
 import dmangos.world.map : Inhabitant, Map;

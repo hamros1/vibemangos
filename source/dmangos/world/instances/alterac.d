@@ -32,11 +32,11 @@
  * defenders also event1 = 15 + the node, event2 = owner * 4; the mines' creatures 50 + the mine and their
  * bosses 46 + the mine, event2 the owner; the marshals 52 to 59; a captain's death 63, 64.
  */
-module dmangos.world.alterac;
+module dmangos.world.instances.alterac;
 
 import core.time : Duration, minutes, msecs, seconds;
 
-import dmangos.world.battleground;
+import dmangos.world.instances.battleground;
 import dmangos.world.gameobject : GameObject;
 import dmangos.world.creature : Creature;
 import dmangos.world.character : Character;
@@ -202,9 +202,9 @@ bool isTower(size_t n) pure nothrow @nogc @safe
 /// See the module documentation.
 final class AlteracRules : BattlegroundRules
 {
-    import dmangos.world.alteracassaults : ValleyAssaults;
+    import dmangos.world.instances.alteracassaults : ValleyAssaults;
     mixin ValleyAssaults;
-    import dmangos.world.alteracair : ValleyAir;
+    import dmangos.world.instances.alteracair : ValleyAir;
     mixin ValleyAir;
 
     override void started(Battleground copy)
@@ -237,7 +237,7 @@ final class AlteracRules : BattlegroundRules
     Procession[2] processions;
     bool[2] lordCalled;             /// once a battle
 
-    override void transferState(ref imported!"dmangos.world.battlegroundstate".BattlegroundState state)
+    override void transferState(ref imported!"dmangos.world.instances.battlegroundstate".BattlegroundState state)
     {
         state.transfer(nodes, mineOwner, mineHeldLeft, homeTowers, captainDead, scraps, upgrades, warcryLeft,
             offerings, processions, lordCalled);
@@ -279,7 +279,7 @@ final class AlteracRules : BattlegroundRules
 
     override void tick(Battleground copy, Duration elapsed)
     {
-        import dmangos.world.bgqueue : BattlegroundStatus;
+        import dmangos.world.instances.bgqueue : BattlegroundStatus;
 
         if (copy.status != BattlegroundStatus.inProgress)
             return;
@@ -327,7 +327,7 @@ final class AlteracRules : BattlegroundRules
     /// The turn-ins: armor scraps upgrade the defenders; the offerings call the lord.
     override void questRewarded(Battleground copy, ulong who, uint quest)
     {
-        import dmangos.world.bgqueue : BattlegroundStatus;
+        import dmangos.world.instances.bgqueue : BattlegroundStatus;
 
         if (copy.status != BattlegroundStatus.inProgress || who !in copy.members)
             return;
@@ -356,7 +356,7 @@ final class AlteracRules : BattlegroundRules
     /// `HandleKillUnit`: the generals, the captains, the mines' bosses.
     override void creatureKilled(Battleground copy, uint entry, ulong killer)
     {
-        import dmangos.world.bgqueue : BattlegroundStatus;
+        import dmangos.world.instances.bgqueue : BattlegroundStatus;
 
         if (copy.status != BattlegroundStatus.inProgress)
             return;
@@ -396,7 +396,7 @@ final class AlteracRules : BattlegroundRules
     /// `HandlePlayerClickedOnFlag`: a node's banner opened: an assault, or a defence.
     override bool objectUsed(Battleground copy, ulong who, GameObject go)
     {
-        import dmangos.world.bgqueue : BattlegroundStatus;
+        import dmangos.world.instances.bgqueue : BattlegroundStatus;
 
         if (disruptBeacon(copy, who, go))
             return true;
@@ -778,7 +778,7 @@ private:
 unittest
 {
     import core.time : MonoTime, minutes, seconds;
-    import dmangos.world.bgqueue : BattlegroundStatus, BattlegroundType;
+    import dmangos.world.instances.bgqueue : BattlegroundStatus, BattlegroundType;
     import dmangos.world.gameobject : GameObjectSpawn, GameObjectTemplate;
     import dmangos.world.testclient;
 
@@ -857,7 +857,7 @@ unittest
 unittest
 {
     import core.time : MonoTime, seconds;
-    import dmangos.world.bgqueue : BattlegroundStatus, BattlegroundType;
+    import dmangos.world.instances.bgqueue : BattlegroundStatus, BattlegroundType;
     import dmangos.world.testclient;
 
     auto db = newDatabase();
@@ -929,7 +929,7 @@ unittest
 unittest
 {
     import core.time : MonoTime, seconds;
-    import dmangos.world.bgqueue : BattlegroundType;
+    import dmangos.world.instances.bgqueue : BattlegroundType;
     import dmangos.world.testclient;
 
     auto db = newDatabase();

@@ -4,7 +4,7 @@ module dmangos.world.cluster.battlegroup;
 
 import core.time : seconds;
 
-import dmangos.world.bgqueue : BattlegroundQueue;
+import dmangos.world.instances.bgqueue : BattlegroundQueue;
 import dmangos.world.context : WorldContext;
 import dmangos.world.group : GroupDirectory, Groups, memberStatus;
 import dmangos.world.online : OnlinePlayer;
@@ -122,8 +122,8 @@ final class Battlegroup : GroupDirectory
 unittest
 {
     import dmangos.dbc : buildDbc;
-    import dmangos.world.bgqueue : BattlegroundType, BattlegroundQueueHost, BattlegroundJoin;
-    import dmangos.world.battleground : winnerAlliance;
+    import dmangos.world.instances.bgqueue : BattlegroundType, BattlegroundQueueHost, BattlegroundJoin;
+    import dmangos.world.instances.battleground : winnerAlliance;
     import dmangos.world.data.clientdata : emotesFormat, emotesTextDataFormat, emotesTextFormat;
     import dmangos.world.group : GroupUpdate, MemberStatus;
     import dmangos.world.opcodes : ChatType, Language;
@@ -354,8 +354,8 @@ unittest
 {
     import dmangos.world.realspelltests : haveRealData, RealWorld;
     if (!haveRealData()) return;
-    import dmangos.world.battleground : winnerAlliance;
-    import dmangos.world.bgqueue : BattlegroundType;
+    import dmangos.world.instances.battleground : winnerAlliance;
+    import dmangos.world.instances.bgqueue : BattlegroundType;
     import dmangos.world.testclient;
     import dmangos.world.objects : HighGuid, makeGuid;
 

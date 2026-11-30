@@ -18,7 +18,7 @@ import dmangos.world.spellids;
 
 import dmangos.world.honor : HonorHandlers;
 import dmangos.world.pvp : PvP;
-import dmangos.world.battleground : BattlegroundHandlers;
+import dmangos.world.instances.battleground : BattlegroundHandlers;
 import dmangos.world.events.worldpvp : WorldPvpHandlers;
 import dmangos.world.enchanting : Enchanting;
 import dmangos.world.itemuse : ItemUse;
@@ -174,10 +174,10 @@ final class Character : OnlinePlayer, Looter
         imported!"dmangos.world.gm.ticketdesk".TicketDesk tickets; /// what the GM ticket system keeps
         imported!"dmangos.world.group".Groups groups; /// the world context's, given at construction
         imported!"dmangos.world.remotespells".RemoteSpells remoteSpells; /// the world context's, given at construction
-        imported!"dmangos.world.dungeons".Dungeons dungeons; /// the world context's, given at construction
+        imported!"dmangos.world.instances.dungeons".Dungeons dungeons; /// the world context's, given at construction
         imported!"dmangos.cluster.services".ServiceHost services; /// the world context's, given at construction
         imported!"dmangos.world.ships".Ships fleet; /// the world context's, given at construction
-        imported!"dmangos.world.battleground".Battlegrounds battlegrounds; /// the world context's, given at construction
+        imported!"dmangos.world.instances.battleground".Battlegrounds battlegrounds; /// the world context's, given at construction
         imported!"dmangos.world.creaturedeath".DeadCreatures deadCreatures; /// the world context's, given at construction
         imported!"dmangos.world.grouprelay".GroupRelay groupRelay; /// the world context's, given at construction
         imported!"dmangos.script.registry".ScriptRuntime scripts; /// the world context's, given at construction

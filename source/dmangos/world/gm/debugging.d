@@ -610,7 +610,7 @@ bool handleRecallPortPlayerCommand(Character gm, string name, string location)
 /// Starts every queued battleground: a copy for whoever waits, however few.
 bool handleInitializeAllQueuedBattlegroundsCommand(Character gm)
 {
-    import dmangos.world.bgqueue : BattlegroundInstance, BattlegroundQueueHost;
+    import dmangos.world.instances.bgqueue : BattlegroundInstance, BattlegroundQueueHost;
 
     gm.systemMessage("Starting queued battlegrounds.");
     gm.services.call!(BattlegroundQueueHost.forceStart)(BattlegroundInstance(0));
@@ -674,7 +674,7 @@ bool handleBattlegroundCommand(Character gm)
 /// `.bg queue`: the battlegroup's queued players and matches, as the queue host counts them.
 bool handleGetBattlegroundQueueCommand(Character gm)
 {
-    import dmangos.world.bgqueue : BattlegroundPlayer, BattlegroundQueueHost, BattlegroundQueueStats;
+    import dmangos.world.instances.bgqueue : BattlegroundPlayer, BattlegroundQueueHost, BattlegroundQueueStats;
 
     gm.services.call!(BattlegroundQueueHost.stats)(BattlegroundPlayer(gm.player.guid, gm.env.node),
         (BattlegroundQueueStats report) {
@@ -694,9 +694,9 @@ bool handleSetBattlefieldStatusCommand(Character gm, string action)
 /// `.bg score`: a team's score in Warsong Gulch or Arathi Basin, short of a win.
 bool handleSetBGScoreCommand(Character gm, string teamName, uint score)
 {
-    import dmangos.world.arathi : resourceStates, maxResources;
-    import dmangos.world.bgqueue : BattlegroundStatus, BattlegroundType;
-    import dmangos.world.warsong : captureStates, maxCaptures;
+    import dmangos.world.instances.arathi : resourceStates, maxResources;
+    import dmangos.world.instances.bgqueue : BattlegroundStatus, BattlegroundType;
+    import dmangos.world.instances.warsong : captureStates, maxCaptures;
 
     if (teamName != "alliance" && teamName != "horde")
         return false;

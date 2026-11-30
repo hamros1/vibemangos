@@ -5,10 +5,10 @@ version (unittest):
 import core.time : msecs;
 import std.format : format;
 import dmangos.bytes : ByteReader, ByteWriter;
-import dmangos.world.alterac;
-import dmangos.world.alteracassaults;
-import dmangos.world.battleground : Battleground;
-import dmangos.world.bgqueue : BattlegroundEntry, BattlegroundType;
+import dmangos.world.instances.alterac;
+import dmangos.world.instances.alteracassaults;
+import dmangos.world.instances.battleground : Battleground;
+import dmangos.world.instances.bgqueue : BattlegroundEntry, BattlegroundType;
 import dmangos.world.creature : Creature;
 import dmangos.world.movement : Position;
 import dmangos.world.opcodes : Opcode;
@@ -239,7 +239,7 @@ unittest
 unittest
 {
     if (!haveRealData()) return;
-    import dmangos.world.alteracair : wings;
+    import dmangos.world.instances.alteracair : wings;
     import dmangos.world.gameobject : GameObject;
     import dmangos.world.defines : inventorySlotBag0, inventorySlotItemStart, inventorySlotItemEnd;
     import dmangos.world.spellcast : SpellTargets, TargetFlags;

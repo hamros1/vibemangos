@@ -8,7 +8,7 @@ module dmangos.world.summons;
 import std.random : Random;
 import dmangos.world.creature : Creature, CreatureSpawn, TempSpawn, TempSpawnType;
 import dmangos.world.idsource : IdSource;
-import dmangos.world.instancescripting : InstanceScript;
+import dmangos.world.instances.instancescripting : InstanceScript;
 import dmangos.world.gameobject : GameObject, GameObjectSpawn;
 import dmangos.world.map : GameObjectOnMap, Map;
 import dmangos.script.api : Location;

@@ -46,13 +46,13 @@ import dmangos.world.cluster.replication : Replica, Replicator;
 import dmangos.world.channel : ChannelSettings;
 import dmangos.world.grid : cellKeyAt;
 import dmangos.world.channelservice : channelCommand, ChannelCall, ChannelOp, ChannelService, ChannelsHost;
-import dmangos.world.battleground : Battlegrounds;
+import dmangos.world.instances.battleground : Battlegrounds;
 import dmangos.world.events.gameevents : GameEvents, scheduleFor;
 import dmangos.world.creaturelinking : CreatureLink, inLinkRange, LinkFlag;
 import dmangos.world.creatureai : LinkEvent;
 import dmangos.world.objects : HighGuid, highGuidOf, makeGuid, temporaryCounterStart, UpdateValues;
 import dmangos.world.unit : UnitKind, UnitRef;
-import dmangos.world.bgqueue : battlegroundOfMap, BattlegroundQueue, BattlegroundQueueHost;
+import dmangos.world.instances.bgqueue : battlegroundOfMap, BattlegroundQueue, BattlegroundQueueHost;
 import dmangos.world.events.scourge : InvasionHost, InvasionState;
 import dmangos.world.events.wareffort : WarEffort, WarEffortHost;
 import dmangos.world.events.worldpvp : WorldPvp, WorldPvpFollower, WorldPvpHost;
@@ -66,7 +66,7 @@ import dmangos.world.spells : SpellInfo;
 import dmangos.script.api : ActionResult, EntityRef, GameObjectHost, Location, QuestProgress, Waypoint;
 import dmangos.script.registry : ScriptHandle, ScriptKind, ScriptRuntime;
 import dmangos.scripts : scriptModules;
-import dmangos.world.instancescripting : InstanceScript;
+import dmangos.world.instances.instancescripting : InstanceScript;
 import dmangos.world.guild : Guilds, Guild, GuildRight;
 import dmangos.world.characterdb : DeleteOptions, GuidCounters;
 import dmangos.world.transports : ShipObject, mapAt, transportClock;
@@ -328,9 +328,9 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
     /// See `dmangos.world.postoffice`.
     PostOffice postOffice;
 
-    import dmangos.world.dungeons : Dungeons;
+    import dmangos.world.instances.dungeons : Dungeons;
 
-    /// The dungeon copies this node hosts and the binds to them (`dmangos.world.dungeons`).
+    /// The dungeon copies this node hosts and the binds to them (`dmangos.world.instances.dungeons`).
     Dungeons dungeons;
 
     import dmangos.world.dbscripts : DbScriptRunner;
@@ -4038,12 +4038,12 @@ unittest
 unittest
 {
     import dmangos.cluster.regions : CellRect;
-    import dmangos.world.battleground : Battleground;
-    import dmangos.world.bgqueue : BattlegroundType, BattlegroundStatus;
+    import dmangos.world.instances.battleground : Battleground;
+    import dmangos.world.instances.bgqueue : BattlegroundType, BattlegroundStatus;
     import dmangos.world.gameobject : GameObjectTemplate;
     import dmangos.world.testclient : newCreationContext, newDatabase;
     import dmangos.world.testdata : mapWarsongGulch;
-    import dmangos.world.warsong : WarsongRules;
+    import dmangos.world.instances.warsong : WarsongRules;
 
     enum instance = 123;
     auto db = newDatabase();
@@ -4094,11 +4094,11 @@ unittest
 // A cold map grant restores the same snapshot without touching the running map or accepting its stale writes.
 unittest
 {
-    import dmangos.world.bgqueue : BattlegroundType, BattlegroundStatus;
+    import dmangos.world.instances.bgqueue : BattlegroundType, BattlegroundStatus;
     import dmangos.world.gameobject : GameObjectTemplate;
     import dmangos.world.testclient : newCreationContext, newDatabase;
     import dmangos.world.testdata : mapWarsongGulch;
-    import dmangos.world.warsong : WarsongRules, flagOnGround, stateCapturesAlliance, stateFlagHorde;
+    import dmangos.world.instances.warsong : WarsongRules, flagOnGround, stateCapturesAlliance, stateFlagHorde;
 
     enum instance = 123;
     auto db = newDatabase();

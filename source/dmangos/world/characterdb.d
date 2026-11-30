@@ -1058,7 +1058,7 @@ final class CharacterStatements
     {
         import dmangos.bytes : ByteReader;
         import dmangos.world.data.database : GameObjectPoolPlacement, GameObjectPoolState;
-        import dmangos.world.instancescripting : fromHex;
+        import dmangos.world.instances.instancescripting : fromHex;
 
         GameObjectPoolState[uint] states;
         foreach (row; characters.query!("SELECT pool, revision, placements FROM dmangos_gameobject_pool "
@@ -1077,7 +1077,7 @@ final class CharacterStatements
     bool updateGameObjectPoolState(uint realm, uint pool, const ref imported!"dmangos.world.data.database".GameObjectPoolState state)
     {
         import dmangos.bytes : ByteWriter;
-        import dmangos.world.instancescripting : toHex;
+        import dmangos.world.instances.instancescripting : toHex;
 
         ByteWriter bytes;
         foreach (placement; state.placements)
@@ -2016,7 +2016,7 @@ final class CharacterStatements
     private static string encodeBattleResult(T)(T value)
     {
         import dmangos.bytes : ByteWriter;
-        import dmangos.world.battlegroundstate : BattlegroundState;
+        import dmangos.world.instances.battlegroundstate : BattlegroundState;
         import std.base64 : Base64;
 
         ByteWriter bytes;
@@ -2047,7 +2047,7 @@ final class CharacterStatements
     BattlegroundReward[] pendingBattlegroundRewards()
     {
         import dmangos.bytes : ByteReader;
-        import dmangos.world.battlegroundstate : BattlegroundState;
+        import dmangos.world.instances.battlegroundstate : BattlegroundState;
         import std.base64 : Base64;
 
         prepareBattlegroundRewards();
@@ -2066,7 +2066,7 @@ final class CharacterStatements
     BattlegroundEventReward[] pendingBattlegroundEventRewards()
     {
         import dmangos.bytes : ByteReader;
-        import dmangos.world.battlegroundstate : BattlegroundState;
+        import dmangos.world.instances.battlegroundstate : BattlegroundState;
         import std.base64 : Base64;
 
         prepareBattlegroundRewards();

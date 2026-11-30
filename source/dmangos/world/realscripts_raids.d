@@ -3731,7 +3731,7 @@ unittest
     import dmangos.cluster.protocol : SimulationOwner;
     import dmangos.script.api : ActionResult;
     import dmangos.scripts.naxxramas : Kelthuzad, npcKelthuzad, DetonateManaKelthuzad;
-    import dmangos.world.instancescripting : toHex;
+    import dmangos.world.instances.instancescripting : toHex;
     import dmangos.world.defines : Power;
 
     auto s = new Scene(533, kelthuzadChamber(), [classMage, classWarrior, classPriest, classMage], cluster: true);

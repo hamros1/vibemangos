@@ -229,7 +229,7 @@ private:
     {
         if (auto bg = currentBattleground())
         {
-            import dmangos.world.alterac : AlteracRules;
+            import dmangos.world.instances.alterac : AlteracRules;
             if (auto rules = cast(AlteracRules) bg.rules)
                 if (player.guid in bg.members && !rules.airQuestAllowed(quest.id, bg.members[player.guid].team))
                     return false;
@@ -320,8 +320,8 @@ private:
     /// Whether `quest` may be turned in: complete (or completing itself), not rewarded, the items carried.
     bool canRewardQuest(const ref Quest quest)
     {
-        import dmangos.world.alterac : AlteracRules;
-        import dmangos.world.alteracassaults : groundQuest;
+        import dmangos.world.instances.alterac : AlteracRules;
+        import dmangos.world.instances.alteracassaults : groundQuest;
         if (auto bg = currentBattleground())
             if (auto rules = cast(AlteracRules) bg.rules)
                 if (player.guid in bg.members && !rules.airQuestAllowed(quest.id, bg.members[player.guid].team))

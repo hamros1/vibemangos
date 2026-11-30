@@ -14,11 +14,11 @@
  * seconds after a change. A base's graveyard is its holder's; the sides' own graveyards are theirs from
  * the start, their start rooms' until then.
  */
-module dmangos.world.arathi;
+module dmangos.world.instances.arathi;
 
 import core.time : Duration, msecs, seconds;
 
-import dmangos.world.battleground;
+import dmangos.world.instances.battleground;
 import dmangos.world.gameobject : GameObject;
 import dmangos.world.opcodes : ChatType;
 
@@ -116,7 +116,7 @@ final class ArathiRules : BattlegroundRules
     /// Whether a player may open a banner (`CanUseBattleGroundObject`): alive; tests stand in for it.
     bool delegate(ulong) alive;
 
-    override void transferState(ref imported!"dmangos.world.battlegroundstate".BattlegroundState state)
+    override void transferState(ref imported!"dmangos.world.instances.battlegroundstate".BattlegroundState state)
     {
         state.transfer(status, previous, captureLeft, bannerLeft, bannerStatus, icon, sinceTick,
             towardsHonor, towardsReputation, warned);
@@ -218,7 +218,7 @@ final class ArathiRules : BattlegroundRules
     /// `HandlePlayerClickedOnFlag`: a base's banner opened.
     override bool objectUsed(Battleground copy, ulong who, GameObject go)
     {
-        import dmangos.world.bgqueue : BattlegroundStatus;
+        import dmangos.world.instances.bgqueue : BattlegroundStatus;
 
         const event = copy.eventOf(go);
         if (event is null || (*event)[0] >= nodeCount)
@@ -373,7 +373,7 @@ private:
 unittest
 {
     import core.time : MonoTime, minutes, seconds;
-    import dmangos.world.bgqueue : BattlegroundStatus, BattlegroundType;
+    import dmangos.world.instances.bgqueue : BattlegroundStatus, BattlegroundType;
     import dmangos.world.gameobject : GameObjectSpawn, GameObjectTemplate;
     import dmangos.world.testclient;
 

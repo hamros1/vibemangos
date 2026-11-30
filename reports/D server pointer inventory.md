@@ -92,8 +92,8 @@ These are pointer results crossing function scope. “Owner-backed” marks an e
 | `source/dmangos/store.d:56` | `opIndex` | Backing array owner. Reacquire after growth, removal or slot reuse. |
 | `source/dmangos/store.d:140` | `opIndex` | Backing array owner. Reacquire after growth, removal or slot reuse. |
 | `source/dmangos/world/auctionhandlers.d:32` | `auctionHouseOf` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
-| `source/dmangos/world/battleground.d:244` | `template_` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
-| `source/dmangos/world/battleground.d:756` | `eventOf` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
+| `source/dmangos/world/instances/battleground.d:244` | `template_` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
+| `source/dmangos/world/instances/battleground.d:756` | `eventOf` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
 | `source/dmangos/world/caster.d:106` | `fields` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
 | `source/dmangos/world/caster.d:117` | `auras` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
 | `source/dmangos/world/channel.d:200` | `channelEntry` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
@@ -859,7 +859,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 352 | deref | <code>++*count;</code> | D |
 | 390 | located instance | <code>return info.instance.liquidLevel(pos, info, level);</code> | M |
 
-### `source/dmangos/world/alterac.d`
+### `source/dmangos/world/instances/alterac.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -879,7 +879,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 634 | lookup | <code>return new GameObject(spawn, 178940 in context.data.gameObjectTemplates);</code> | A |
 | 650 | lookup | <code>assert((eventMarshals + 4) !in copy.activeEvents, "its warmaster went");</code> | B |
 
-### `source/dmangos/world/arathi.d`
+### `source/dmangos/world/instances/arathi.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -964,7 +964,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 1067 | addr | <code>auto other = makeAura(&amp;fortitude, 2, 60, 1_800_000, true, [54, 0, 0]);</code> | P |
 | 1069 | addr | <code>assert(set.displacedBy(makeAura(&amp;corruption, 3, 60, 18_000, false, [100, 0, 0]), values) is null);</code> | P |
 
-### `source/dmangos/world/battleground.d`
+### `source/dmangos/world/instances/battleground.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -1035,7 +1035,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 2216 | addr, deref, type | <code>uint bits(float f) { return *cast(uint*) &amp;f; }</code> | U |
 | 2290 | addr | <code>auto copy = enterWarsong(context, [&amp;anduin, &amp;varian, &amp;thrall], [7, 9, 8], [0, 0, 1]);</code> | P |
 
-### `source/dmangos/world/bgqueue.d`
+### `source/dmangos/world/instances/bgqueue.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -4036,7 +4036,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 715 | addr | <code>host.provide!WarEffortHost(&amp;make);</code> | F |
 | 744 | addr | <code>other.provide!WarEffortHost(&amp;make);</code> | F |
 
-### `source/dmangos/world/warsong.d`
+### `source/dmangos/world/instances/warsong.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|

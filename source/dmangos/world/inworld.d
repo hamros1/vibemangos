@@ -176,7 +176,7 @@ private:
     package ushort migrationTarget()
     {
         import core.time : seconds;
-        import dmangos.world.bgqueue : battlegroundOfMap;
+        import dmangos.world.instances.bgqueue : battlegroundOfMap;
 
         if (cluster.regionOwnerAround is null || teleporting != Teleport.none || loggingOut || transferring)
             return 0;
@@ -783,7 +783,7 @@ private:
      */
     package void checkpointGmSession(bool full)
     {
-        import dmangos.world.instancescripting : toHex;
+        import dmangos.world.instances.instancescripting : toHex;
 
         const home = connection.gatewayHome;
         if (!home.node || player is null)
@@ -821,7 +821,7 @@ private:
      */
     package void restoreGmSession(scope const(imported!"dmangos.world.session".GatewayRecoveryCheckpoints)* checkpoints)
     {
-        import dmangos.world.instancescripting : fromHex;
+        import dmangos.world.instances.instancescripting : fromHex;
 
         gmSessionKnown = false;
         if (checkpoints is null || !checkpoints.gmSession.length)
@@ -2022,7 +2022,7 @@ private:
     /// How an onlooker or the target sees a built-in emote, from the extracted client strings.
     string observerEmote(const ref EmotesTextEntry entry, string speaker, string target, bool targetsViewer)
     {
-        import dmangos.world.battleground : formatServerString;
+        import dmangos.world.instances.battleground : formatServerString;
 
         enum untargeted = 4, targeted = 0, atYou = 1, femaleOffset = 8;
         string patternFor(size_t index)

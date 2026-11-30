@@ -5,9 +5,9 @@ world/addons.d 3
 world/auctionhandlers.d 1
 world/aurahandlers.d 3
 world/auras.d 3
-world/battleground.d 2
-world/battlegroundstate.d 2
-world/bgqueue.d 1
+world/instances/battleground.d 2
+world/instances/battlegroundstate.d 2
+world/instances/bgqueue.d 1
 world/characterdb.d 4
 world/charscreen.d 1
 world/cluster/clusterbridge.d 2
@@ -24,7 +24,7 @@ world/creaturescripting.d 3
 world/crowdcontrol.d 1
 world/dbscripts.d 12
 world/death.d 2
-world/dungeons.d 6
+world/instances/dungeons.d 6
 world/effecthandlers.d 3
 world/enchanting.d 1
 world/environment.d 4
@@ -39,7 +39,7 @@ world/gm/ticket.d 1
 world/group.d 1
 world/grouphandlers.d 1
 world/honor.d 1
-world/instancescripting.d 3
+world/instances/instancescripting.d 3
 world/inworld.d 5
 world/itemuse.d 1
 world/loot.d 2
@@ -72,5 +72,5 @@ world/spline.d 2
 world/talenthandlers.d 1
 world/taxihandlers.d 1
 world/tradehandlers.d 1
-world/warsong.d 1
+world/instances/warsong.d 1
 world/events/worldpvp.d 1
