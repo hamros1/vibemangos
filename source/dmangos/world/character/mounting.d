@@ -132,7 +132,7 @@ final class Mounting
     }
 
     /// Using `go` by hand: off the mount first, unless it is usable mounted (`GameObject::Use`, not for traps).
-    package void dismountToUse(const imported!"dmangos.world.objects.gameobject".GameObject go)
+    package(dmangos.world) void dismountToUse(const imported!"dmangos.world.objects.gameobject".GameObject go)
     {
         import dmangos.world.objects.gameobject : GameObjectType;
 

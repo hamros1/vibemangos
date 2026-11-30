@@ -86,8 +86,54 @@ private bool refillVein(imported!"dmangos.world.core.worldenvironment".WorldEnvi
 }
 
 /// See the module documentation.
-mixin template GameObjectHandlers()
+final class ObjectUse
 {
+
+
+
+
+
+
+
+
+
+    import dmangos.world.spells.auras : AuraInterrupt;
+    import dmangos.protocol.unit : ServerStandStateUpdate;
+    import dmangos.protocol.login : ServerTriggerCinematic;
+    import dmangos.world.character.questhandlers : QuestGiver;
+    import dmangos.world.creatures.npchandlers : GossipItem;
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+    import dmangos.world.character : Character;
+    import dmangos.world.session : Handles, WorldState;
+    import dmangos.bytes;
+
+    private Character me;
+
+    ///
+    this(Character me)
+    {
+        this.me = me;
+    }
+
     import dmangos.world.spells.ids;
     import std.random : uniform;
     import dmangos.log : info;
@@ -126,9 +172,9 @@ mixin template GameObjectHandlers()
     /// Within `interactionDistance` of the object (a little more for its size).
     bool withinInteraction(const GameObject go, float more = 0)
     {
-        if (!map.questSpawnVisible(player, go.guid))
+        if (!me.map.questSpawnVisible(me.player, go.guid))
             return false;
-        const a = player.position, b = go.position;
+        const a = me.player.position, b = go.position;
         // A fishing bobber (and a chair) may be used from a hundred yards.
         const base = go.type == GameObjectType.fishingNode || go.type == GameObjectType.chair ? 100.0f
             : interactionDistance;
@@ -141,10 +187,10 @@ mixin template GameObjectHandlers()
     void handleGameObjectUse(const ClientGuid request)
     {
         enum uint goFlagNoInteract = 0x10;
-        if (player.deathState != DeathState.alive || transferring || crowdControl.npcCharmer
-            || !map.questSpawnVisible(player, request.guid))
+        if (me.player.deathState != DeathState.alive || me.transferring || me.crowdControl.npcCharmer
+            || !me.map.questSpawnVisible(me.player, request.guid))
             return;
-        auto go = cast(GameObject) map.findObject(request.guid);
+        auto go = cast(GameObject) me.map.findObject(request.guid);
         if (go is null)
         {
             // Another node's object (its replica here): used there.
@@ -152,21 +198,21 @@ mixin template GameObjectHandlers()
 
             ArrivalAction action;
             action.useObject = request.guid;
-            actAtReplica(request.guid, action);
+            me.actAtReplica(request.guid, action);
             return;
         }
-        interruptAuras(AuraInterrupt.interacting); // using it (CMaNGOS's `DoInteraction`)
+        me.interruptAuras(AuraInterrupt.interacting); // using it (CMaNGOS's `DoInteraction`)
         if (!withinInteraction(go, 2))
             return;
         // Never for these: generic objects are used by spells, and some may not be touched.
         const flags = go.values.get!GAMEOBJECT_FLAGS;
         if (go.type == GameObjectType.generic || (flags & goFlagNoInteract) || (go.doorOrButton && (flags & goFlagLocked)))
             return;
-        mounting.dismountToUse(go); // by hand, off the mount unless usable mounted (`dmangos.world.character.mounting`)
+        me.mounting.dismountToUse(go); // by hand, off the mount unless usable mounted (`dmangos.world.character.mounting`)
         import dmangos.world.instances.alterac : AlteracRules;
-        if (auto copy = battlefield.currentBattleground())
+        if (auto copy = me.battlefield.currentBattleground())
             if (auto valley = cast(AlteracRules) copy.rules)
-                if (valley.beginBeaconUse(copy, this, go))
+                if (valley.beginBeaconUse(copy, me, go))
                     return;
         useGameObject(go);
     }
@@ -177,14 +223,14 @@ mixin template GameObjectHandlers()
     {
         import dmangos.world.social.groupservice : GroupOp;
 
-        auto go = cast(GameObject) map.findObject(request.guid);
+        auto go = cast(GameObject) me.map.findObject(request.guid);
         if (go is null || go.type != GameObjectType.meetingStone || !withinInteraction(go, 2))
             return;
         // Within the stone's levels (data 0 and 1: patch 1.5.0 raised them; docs/research/rules-verification.md, 612).
         const minLevel = cast(uint) go.template_.data[0], maxLevel = cast(uint) go.template_.data[1];
-        if (player.data.level < minLevel || (maxLevel && player.data.level > maxLevel))
+        if (me.player.data.level < minLevel || (maxLevel && me.player.data.level > maxLevel))
             return;
-        grouping.groupCommand(GroupOp.meetingStoneJoin, 0, null, null, go.template_.data[2], player.data.classId);
+        me.grouping.groupCommand(GroupOp.meetingStoneJoin, 0, null, null, go.template_.data[2], me.player.data.classId);
     }
 
     /// Out of the meeting stone's queue.
@@ -193,7 +239,7 @@ mixin template GameObjectHandlers()
     {
         import dmangos.world.social.groupservice : GroupOp;
 
-        grouping.groupCommand(GroupOp.meetingStoneLeave);
+        me.grouping.groupCommand(GroupOp.meetingStoneLeave);
     }
 
     /// The stone's window asks how this player stands in the queue.
@@ -202,58 +248,58 @@ mixin template GameObjectHandlers()
     {
         import dmangos.world.social.groupservice : GroupOp;
 
-        grouping.groupCommand(GroupOp.meetingStoneInfo);
+        me.grouping.groupCommand(GroupOp.meetingStoneInfo);
     }
 
     /// This player uses a game object: what happens depends on its type.
     package(dmangos.world) void useGameObject(GameObject go)
     {
         if (go.type == GameObjectType.fishingNode)
-            return useBobber(go);
+            return me.useBobber(go);
         // A battleground's objective (a flag, a banner): its rules first.
-        if (auto copy = battlefield.currentBattleground())
+        if (auto copy = me.battlefield.currentBattleground())
         {
             if (copy.paused)
-                return systemMessage("This battleground is paused.");
-            if (copy.rules.objectUsed(copy, player.guid, go))
-                return copy.pvpActive(player.guid);
+                return me.systemMessage("This battleground is paused.");
+            if (copy.rules.objectUsed(copy, me.player.guid, go))
+                return copy.pvpActive(me.player.guid);
         }
         // World PvP's (Silithyst, Northpass's shrines).
-        if (zonePvp.worldPvpObjectUsed(go))
+        if (me.zonePvp.worldPvpObjectUsed(go))
             return;
         // Its script first: it may handle the use itself.
-        if (context.objectScripts.gameObjectUsed(go, map, player.guid))
+        if (me.context.objectScripts.gameObjectUsed(go, me.map, me.player.guid))
             return;
         import dmangos.world.creatures.dbscripts : DbScriptType;
 
         // Its scripts: the template's, and (doors, buttons, goobers) the spawn's; the user the source.
-        scripting.startScript(DbScriptType.goTemplateUse, go.spawn.entry, map, player.guid, go.guid);
+        me.scripting.startScript(DbScriptType.goTemplateUse, go.spawn.entry, me.map, me.player.guid, go.guid);
         if (go.type == GameObjectType.door || go.type == GameObjectType.button || go.type == GameObjectType.goober)
-            scripting.startScript(DbScriptType.goUse, go.spawn.guid, map, player.guid, go.guid);
+            me.scripting.startScript(DbScriptType.goUse, go.spawn.guid, me.map, me.player.guid, go.guid);
         springLinkedTrap(go);
         uint spellId;
         switch (go.type)
         {
         case GameObjectType.door, GameObjectType.button:
-            go.useDoorOrButton(map);
-            map.wake(go.guid);
+            go.useDoorOrButton(me.map);
+            me.map.wake(go.guid);
             return;
         case GameObjectType.chest:
             // Its loot comes with the spell that opens it (`sendGameObjectLoot`); one without a lock is just done.
             if (!go.lockId && go.lootState == GoLootState.ready)
             {
                 go.lootState = GoLootState.justDeactivated;
-                map.wake(go.guid);
+                me.map.wake(go.guid);
             }
             return;
         case GameObjectType.generic:
             go.lootState = GoLootState.justDeactivated;
-            map.wake(go.guid);
+            me.map.wake(go.guid);
             return;
         case GameObjectType.chair:
             return sitOnChair(go);
         case GameObjectType.summoningRitual: // `dmangos.world.objects.rituals`
-            return rituals.joinRitual(go);
+            return me.rituals.joinRitual(go);
         case GameObjectType.meetingStone:
             // The client opens the stone's window and joins its queue (`handleMeetingStoneJoin`). A stone summoning a
             // group mate is patch 2.0.1's ("Meeting Stones now function similar to a Warlock Summon spell"), not 1.12's
@@ -263,31 +309,31 @@ mixin template GameObjectHandlers()
         {
             // Its own gossip menu (`gossipID`, data 3) with its quests; without one, its quests alone.
             QuestGiver giver;
-            const hasQuests = questGiverNear(go.guid, 0, giver);
+            const hasQuests = me.questGiverNear(go.guid, 0, giver);
             if (const menu = go.template_.data[3])
                 return sendGameObjectGossip(go, menu, hasQuests ? &giver : null);
             if (hasQuests)
             {
-                prepareQuestMenu(giver);
-                sendPreparedQuest(giver);
+                me.prepareQuestMenu(giver);
+                me.sendPreparedQuest(giver);
             }
             return;
         }
         case GameObjectType.goober:
         {
             const t = go.template_;
-            go.activateGoober(map);
-            map.wake(go.guid);
+            go.activateGoober(me.map);
+            me.map.wake(go.guid);
             if (const event = t.data[2]) // its event (`eventId`): the dungeon's script, the event's database script
-                scripting.scriptedEvent(event, map, player.guid, go.guid);
+                me.scripting.scriptedEvent(event, me.map, me.player.guid, go.guid);
             if (const page = t.data[7]) // show the page
             {
-                deliver(imported!"dmangos.protocol.gameobject".gameObjectPageText(go.guid));
+                me.deliver(imported!"dmangos.protocol.gameobject".gameObjectPageText(go.guid));
             }
             // A quest objective: only while the quest it is for is under way.
             const questId = t.data[1];
-            if (questId > 0 && env.worldData.quests.quest(questId) !is null
-                && questState(questId) != QuestState.incomplete)
+            if (questId > 0 && me.env.worldData.quests.quest(questId) !is null
+                && me.questState(questId) != QuestState.incomplete)
                 return;
             rewardAtCast(go);
             spellId = t.data[10];
@@ -300,20 +346,20 @@ mixin template GameObjectHandlers()
             const t = go.template_;
             if (go.values.get!GAMEOBJECT_FLAGS & goFlagLocked)
                 return;
-            if (t.data[2] && go.owner != player.guid && !context.sameGroup(go.owner, player.guid))
+            if (t.data[2] && go.owner != me.player.guid && !me.context.sameGroup(go.owner, me.player.guid))
                 return;
             spellId = t.data[0];
             if (t.data[1] > 0 && ++go.casterUses >= t.data[1])
             {
                 go.values.set!GAMEOBJECT_FLAGS(go.values.get!GAMEOBJECT_FLAGS | goFlagLocked);
-                map.flushGameObject(go);
+                me.map.flushGameObject(go);
             }
             break;
         }
         case GameObjectType.camera:
             if (const cinematic = go.template_.data[1])
             {
-                deliver(imported!"dmangos.protocol.packet".packet(ServerTriggerCinematic(cinematic)));
+                me.deliver(imported!"dmangos.protocol.packet".packet(ServerTriggerCinematic(cinematic)));
             }
             return;
         default:
@@ -321,14 +367,14 @@ mixin template GameObjectHandlers()
         }
         // The spell it casts on its user.
         if (spellId)
-            if (const spell = env.worldData.spells.spell(spellId))
-                castSpell(spell, SpellTargets(TargetFlags.unit, player.guid), true, 0);
+            if (const spell = me.env.worldData.spells.spell(spellId))
+                me.castSpell(spell, SpellTargets(TargetFlags.unit, me.player.guid), true, 0);
     }
 
     /// A game object used counts for its quest objective, for the group near it too.
     void rewardAtCast(GameObject go)
     {
-        rewardPlayerAndGroupAtCast(go.guid, 0);
+        me.rewardPlayerAndGroupAtCast(go.guid, 0);
     }
 
     /// A chair (`GAMEOBJECT_TYPE_CHAIR`): to the nearest of its slots, sitting at its height.
@@ -347,7 +393,7 @@ mixin template GameObjectHandlers()
         {
             const offset = slots == 1 ? 0 : (i - (slots - 1) / 2.0f) * width / slots;
             const x = at.x + offset * cos(at.orientation + PI / 2), y = at.y + offset * sin(at.orientation + PI / 2);
-            const d = (player.position.x - x) ^^ 2 + (player.position.y - y) ^^ 2;
+            const d = (me.player.position.x - x) ^^ 2 + (me.player.position.y - y) ^^ 2;
             if (d < best)
             {
                 best = d;
@@ -357,11 +403,11 @@ mixin template GameObjectHandlers()
         }
         import dmangos.world.objects.movement : Position;
 
-        teleportTo(player.data.map, Position(bestX, bestY, at.z, at.orientation)); // a teleport on the same map
+        me.teleportTo(me.player.data.map, Position(bestX, bestY, at.z, at.orientation)); // a teleport on the same map
         const state = cast(ubyte)(standStateSitLowChair + t.data[1]);
-        player.values.setByte!UNIT_FIELD_BYTES_1(0, state);
-        deliver(imported!"dmangos.protocol.packet".packet(ServerStandStateUpdate(state)));
-        flushPlayerChanges();
+        me.player.values.setByte!UNIT_FIELD_BYTES_1(0, state);
+        me.deliver(imported!"dmangos.protocol.packet".packet(ServerStandStateUpdate(state)));
+        me.flushPlayerChanges();
     }
 
     // -----------------------------------------------------------------------
@@ -373,14 +419,14 @@ mixin template GameObjectHandlers()
      * or the lock type the effect opens and enough of its skill (the effect's points at the skill's rank). Gives the
      * skill and the values the skill-up needs.
      */
-    package SpellCastResult canOpenLock(const(SpellInfo)* spell, size_t i, uint lockId, uint castItem, out uint skillId,
+    package(dmangos.world) SpellCastResult canOpenLock(const(SpellInfo)* spell, size_t i, uint lockId, uint castItem, out uint skillId,
         out int required, out int skillValue)
     {
         import dmangos.world.spells.casting : effectValue;
 
         if (!lockId)
             return SpellCastResult.ok;
-        const lock = env.clientData.locks.lookup(lockId);
+        const lock = me.env.clientData.locks.lookup(lockId);
         if (lock is null)
             return SpellCastResult.badTargets;
         bool needsKey;
@@ -404,7 +450,7 @@ mixin template GameObjectHandlers()
                     // (`Player::GetSpellRank`): about the skill itself. Pick Lock (1804: 4 + 5 a level from 1) at
                     // lockpicking 150 is 150, Mining (2575: 0 + 5 a level) at mining 1 is 0, not the character's
                     // level's 300. A key (an item's cast) is its own value alone.
-                    const rank = castItem ? 0 : player.skillValue(skillId)[0];
+                    const rank = castItem ? 0 : me.player.skillValue(skillId)[0];
                     skillValue = effectValue(*spell, i, rank / 5, 0);
                     if (skillValue < required)
                         return SpellCastResult.lowCastLevel;
@@ -417,19 +463,19 @@ mixin template GameObjectHandlers()
     }
 
     /// Whether a spell may be cast at a game object: there, near, not in use, and its lock opened.
-    package SpellCastResult checkGameObjectTarget(const(SpellInfo)* spell, const ref SpellTargets targets,
+    package(dmangos.world) SpellCastResult checkGameObjectTarget(const(SpellInfo)* spell, const ref SpellTargets targets,
         uint castItem)
     {
         enum uint openLock = 33, openLockItem = 59;
         if (!targets.gameObject)
             return SpellCastResult.ok;
-        auto go = cast(GameObject) map.findObject(targets.gameObject);
+        auto go = cast(GameObject) me.map.findObject(targets.gameObject);
         if (go is null)
             return SpellCastResult.badTargets;
         import dmangos.scripting.api : ObjectFlag;
 
         if (go.type == GameObjectType.trap && ((go.values.get!GAMEOBJECT_FLAGS & ObjectFlag.noInteract)
-            || !map.seesTrap(player, go.guid, go.position)))
+            || !me.map.seesTrap(me.player, go.guid, go.position)))
             return SpellCastResult.badTargets;
         if (!withinInteraction(go, 5))
             return SpellCastResult.outOfRange;
@@ -450,31 +496,31 @@ mixin template GameObjectHandlers()
     /// A spell opens a game object's lock: a skill-up the first time, then `sendGameObjectLoot`.
     package(dmangos.world) void openLock(const(SpellInfo)* spell, size_t i, ulong target, uint castItem)
     {
-        auto go = cast(GameObject) map.findObject(target);
-        if (go is null || !map.questSpawnVisible(player, target))
+        auto go = cast(GameObject) me.map.findObject(target);
+        if (go is null || !me.map.questSpawnVisible(me.player, target))
             return;
         uint skillId;
         int required, value;
         if (canOpenLock(spell, i, go.lockId, castItem, skillId, required, value) != SpellCastResult.ok)
             return;
-        if (skillId && go.loot is null && player.guid !in go.skilledUp)
-            if (const pure_ = player.skillValue(skillId)[0])
+        if (skillId && go.loot is null && me.player.guid !in go.skilledUp)
+            if (const pure_ = me.player.skillValue(skillId)[0])
             {
                 updateGatherSkill(skillId, pure_, required);
-                go.skilledUp[player.guid] = true;
+                go.skilledUp[me.player.guid] = true;
             }
         enum disarmTrap = 4; // LockType from Lock.dbc
         if (go.type == GameObjectType.trap && spell.miscValue[i] == disarmTrap)
         {
             import dmangos.scripting.api : ObjectFlag;
 
-            if ((go.values.get!GAMEOBJECT_FLAGS & ObjectFlag.noInteract) || !map.seesTrap(player, go.guid, go.position)
-                || context.gameObjectTrapDisarmed(go, map, player.guid))
+            if ((go.values.get!GAMEOBJECT_FLAGS & ObjectFlag.noInteract) || !me.map.seesTrap(me.player, go.guid, go.position)
+                || me.context.gameObjectTrapDisarmed(go, me.map, me.player.guid))
                 return;
             if (go.owner)
-                map.removeObject(go.guid);
+                me.map.removeObject(go.guid);
             else
-                map.gameObjectUsedUp(go);
+                me.map.gameObjectUsedUp(go);
             return;
         }
         sendGameObjectLoot(go);
@@ -500,94 +546,94 @@ mixin template GameObjectHandlers()
                 return;
             go.loot = makeGameObjectLoot(go);
             go.lootState = GoLootState.activated;
-            context.objectRespawns.saveOpenedChest(map, go);
-            map.wake(go.guid);
-            go.loot.beginQuestLootChecks(map.id, &ids.nextGameplaySequence, cluster.sendQuestLootCheck);
+            me.context.objectRespawns.saveOpenedChest(me.map, go);
+            me.map.wake(go.guid);
+            go.loot.beginQuestLootChecks(me.map.id, &me.ids.nextGameplaySequence, me.cluster.sendQuestLootCheck);
             if (go.loot is null)
                 return;
         }
-        if (looting.lootTarget && looting.lootTarget != go.guid)
-            if (auto other = looting.lootOf(looting.lootTarget))
-                other.release(this);
-        looting.recheckQuestLoot(go.loot);
-        looting.recheckRemoteMasterLoot(go.loot);
-        go.loot.showContentTo(this);
+        if (me.looting.lootTarget && me.looting.lootTarget != go.guid)
+            if (auto other = me.looting.lootOf(me.looting.lootTarget))
+                other.release(me);
+        me.looting.recheckQuestLoot(go.loot);
+        me.looting.recheckRemoteMasterLoot(go.loot);
+        go.loot.showContentTo(me);
     }
 
     /**
      * A game object's gossip menu `menuId` (a quest giver's `gossipID`): its text (by its conditions), the
      * options whose conditions are met (only talk and quest options serve a game object), and its quests.
      */
-    package void sendGameObjectGossip(GameObject go, uint menuId, const(QuestGiver)* giver)
+    package(dmangos.world) void sendGameObjectGossip(GameObject go, uint menuId, const(QuestGiver)* giver)
     {
         import dmangos.world.creatures.npcdata : GossipOption;
         import dmangos.world.session.packets : GossipMessageItem, ServerGossipMessage;
 
-        const npcs = env.worldData.npcs;
-        gossipMenuId = menuId;
-        gossipItems = null;
-        scriptGossipShown = false;
+        const npcs = me.env.worldData.npcs;
+        me.gossipMenuId = menuId;
+        me.gossipItems = null;
+        me.scriptGossipShown = false;
         foreach (ref option; npcs.options.get(menuId, null))
         {
             if (option.optionId != GossipOption.gossip && option.optionId != GossipOption.questGiver)
                 continue;
-            if (option.conditionId && !conditionMet(option.conditionId, null))
+            if (option.conditionId && !me.conditionMet(option.conditionId, null))
                 continue;
             string text = option.text, box = option.boxText;
             if (const broadcast = option.broadcastText in npcs.broadcastTexts)
                 text = broadcast.text(false);
             if (const broadcast = option.boxBroadcastText in npcs.broadcastTexts)
                 box = broadcast.text(false);
-            gossipItems ~= GossipItem(option.icon, text, option.optionId, box, option.boxCoded, option.actionMenuId,
+            me.gossipItems ~= GossipItem(option.icon, text, option.optionId, box, option.boxCoded, option.actionMenuId,
                 option.actionPoiId, option.actionScriptId);
         }
-        questMenu = null;
+        me.questMenu = null;
         if (giver !is null)
-            prepareQuestMenu(*giver);
+            me.prepareQuestMenu(*giver);
         ServerGossipMessage message;
         message.guid = go.guid;
-        message.textId = gossipTextId(menuId, null, go.guid);
-        foreach (i, ref item; gossipItems)
+        message.textId = me.gossipTextId(menuId, null, go.guid);
+        foreach (i, ref item; me.gossipItems)
             message.items ~= GossipMessageItem(cast(uint) i, cast(ubyte) item.icon, item.coded, item.message);
-        message.quests = questMenu.dup;
-        send(message);
+        message.quests = me.questMenu.dup;
+        me.send(message);
     }
 
     /// The player picked option `index` of a game object's menu: its script, its next menu or point of interest.
-    package void onGameObjectGossipSelect(GameObject go, uint index)
+    package(dmangos.world) void onGameObjectGossipSelect(GameObject go, uint index)
     {
         import dmangos.world.creatures.dbscripts : DbScriptType, ScriptUnique;
         import dmangos.world.creatures.npcdata : GossipOption;
 
-        if (index >= gossipItems.length)
+        if (index >= me.gossipItems.length)
             return;
-        const item = gossipItems[index];
+        const item = me.gossipItems[index];
         // The player the source, the object the target (`Player::OnGossipSelect`).
         if (item.actionScript)
-            scripting.startScript(DbScriptType.gossip, item.actionScript, map, player.guid, go.guid,
+            me.scripting.startScript(DbScriptType.gossip, item.actionScript, me.map, me.player.guid, go.guid,
                 ScriptUnique.byTarget);
         if (item.optionId == GossipOption.questGiver)
         {
             QuestGiver giver;
-            if (questGiverNear(go.guid, 0, giver))
+            if (me.questGiverNear(go.guid, 0, giver))
             {
-                prepareQuestMenu(giver);
-                sendPreparedQuest(giver);
+                me.prepareQuestMenu(giver);
+                me.sendPreparedQuest(giver);
             }
             return;
         }
         if (item.actionPoi)
-            sendPointOfInterest(item.actionPoi);
+            me.sendPointOfInterest(item.actionPoi);
         if (item.actionMenu > 0)
         {
             QuestGiver giver;
-            const hasQuests = go.type == GameObjectType.questGiver && questGiverNear(go.guid, 0, giver);
+            const hasQuests = go.type == GameObjectType.questGiver && me.questGiverNear(go.guid, 0, giver);
             sendGameObjectGossip(go, item.actionMenu, hasQuests ? &giver : null);
         }
         else if (item.actionMenu < 0)
         {
-            closeGossip();
-            talkedToCreature(go.template_.entry, go.guid); // as CMaNGOS does for any gossip source
+            me.closeGossip();
+            me.talkedToCreature(go.template_.entry, go.guid); // as CMaNGOS does for any gossip source
         }
     }
 
@@ -608,12 +654,12 @@ mixin template GameObjectHandlers()
         case GameObjectType.goober: trapEntry = go.template_.data[12]; break;
         default: return;
         }
-        const trapTemplate = trapEntry ? trapEntry in env.worldData.gameObjectTemplates : null;
+        const trapTemplate = trapEntry ? trapEntry in me.env.worldData.gameObjectTemplates : null;
         if (trapTemplate is null || trapTemplate.type != GameObjectType.trap)
             return;
         GameObject trap;
         const at = go.position;
-        foreach (o; map.objectsNear(at, 1))
+        foreach (o; me.map.objectsNear(at, 1))
             if (auto other = cast(GameObject) o)
                 if (other !is go && other.spawn.entry == trapEntry)
                 {
@@ -625,9 +671,9 @@ mixin template GameObjectHandlers()
                     }
                 }
         if (trap !is null)
-            return context.trapSprung(map, this, trap);
+            return me.context.trapSprung(me.map, me, trap);
         if (const spell = trapTemplate.data[3])
-            castTriggeredAt(spell, player.guid);
+            me.castTriggeredAt(spell, me.player.guid);
     }
 
     /// A chest's loot: its template's items, with the loot rights of a group as a corpse has them.
@@ -637,26 +683,26 @@ mixin template GameObjectHandlers()
         import dmangos.world.objects.gameobjecthandlers : bindChestLoot;
 
         auto loot = new Loot(go.guid, null);
-        go.gatherSkill = player.skillValue(skillMining)[0];
-        bindChestLoot(context, map, go, loot);
-        looting.setLootRights(loot, go.position);
+        go.gatherSkill = me.player.skillValue(skillMining)[0];
+        bindChestLoot(me.context, me.map, go, loot);
+        me.looting.setLootRights(loot, go.position);
         if (const id = go.lootId)
-            if (const template_ = env.worldData.loot.gameObject[id])
+            if (const template_ = me.env.worldData.loot.gameObject[id])
             {
                 bool meets(uint condition)
                 {
-                    return conditionMet(condition);
+                    return me.conditionMet(condition);
                 }
 
                 bool allowed(ulong guid, const LootItem item)
                 {
-                    auto owner = players.onlinePlayer(guid);
+                    auto owner = me.players.onlinePlayer(guid);
                     if (item.quest)
                         return owner !is null && owner.hasQuestForItem(item.itemId);
                     return item.condition == 0 || (owner !is null && owner.conditionMet(item.condition));
                 }
 
-                loot.fill(template_, env.worldData.loot, env.worldData.items, map.random, &meets, &allowed);
+                loot.fill(template_, me.env.worldData.loot, me.env.worldData.items, me.map.random, &meets, &allowed);
             }
         go.despawnTimer = 5 * 60 * 1000; // gone 5 minutes after opening even if not emptied
         return loot;
@@ -667,7 +713,7 @@ mixin template GameObjectHandlers()
      * nearer the skill is to the lock's (with the grey, green and yellow levels
      * 100, 50 and 25 above it).
      */
-    package void updateGatherSkill(uint skill, uint value, int redLevel, int multiplier = 1)
+    package(dmangos.world) void updateGatherSkill(uint skill, uint value, int redLevel, int multiplier = 1)
     {
         enum uint skillSkinning = 393;
         if (skill != skillHerbalism && skill != skillLockpicking && skill != skillMining && skill != skillSkinning)
@@ -688,17 +734,17 @@ mixin template GameObjectHandlers()
     }
 
     /// A skill-up: by `chance` in a thousand, `step` more up to its maximum (and saved).
-    package bool updateSkillPro(uint skill, int chance, uint step)
+    package(dmangos.world) bool updateSkillPro(uint skill, int chance, uint step)
     {
         if (chance <= 0)
             return false;
-        const current = player.skillValue(skill);
+        const current = me.player.skillValue(skill);
         if (!current[1] || !current[0] || current[0] >= current[1])
             return false;
-        if (uniform!"[]"(1, 1000, map.random) > chance)
+        if (uniform!"[]"(1, 1000, me.map.random) > chance)
             return false;
         const value = cast(ushort)(current[0] + step > current[1] ? current[1] : current[0] + step);
-        applySkill(skill, value, current[1]);
+        me.applySkill(skill, value, current[1]);
         return true;
     }
 
@@ -712,22 +758,22 @@ mixin template GameObjectHandlers()
      */
     package(dmangos.world) bool gameObjectActivatesForQuest(const GameObject go)
     {
-        if (player is null)
+        if (me.player is null)
             return false;
         const t = go.template_;
         switch (go.type)
         {
         case GameObjectType.chest:
             if (const id = go.lootId)
-                if (const template_ = env.worldData.loot.gameObject[id])
+                if (const template_ = me.env.worldData.loot.gameObject[id])
                     foreach (item; questItems(template_))
-                        if (hasQuestForItem(item))
+                        if (me.hasQuestForItem(item))
                             return true;
             return false;
         case GameObjectType.goober:
-            if (t.data[1] > 0 && questState(t.data[1]) == QuestState.incomplete)
+            if (t.data[1] > 0 && me.questState(t.data[1]) == QuestState.incomplete)
                 return true;
-            return needsCreatureOrGo(-cast(int) t.entry);
+            return me.needsCreatureOrGo(-cast(int) t.entry);
         default:
             return false;
         }
@@ -966,11 +1012,11 @@ unittest
     context.data.quests.quests[9100] = q;
     me.questStatus[9100] = QuestStatus(9100, QuestState.incomplete);
     me.values.set!PLAYER_QUEST_LOG_1_1(9100u);
-    assert(anduin.session.inWorld.gameObjectActivatesForQuest(gos[2]));
+    assert(anduin.session.inWorld.objectUse.gameObjectActivatesForQuest(gos[2]));
     anduin.read();
     anduin.write(Opcode.CMSG_GAMEOBJ_USE, ClientGuid(gos[2].guid));
     assert(opcodesOf(anduin.read()).canFind(Opcode.SMSG_QUESTUPDATE_ADD_KILL));
-    assert(me.questStatus[9100].mobCount[0] == 1 && !anduin.session.inWorld.gameObjectActivatesForQuest(gos[2]));
+    assert(me.questStatus[9100].mobCount[0] == 1 && !anduin.session.inWorld.objectUse.gameObjectActivatesForQuest(gos[2]));
 
     // A wanted poster: it gives its quest, which is taken from it.
     GameObjectTemplate poster = {entry: 9004, type: GameObjectType.questGiver, displayId: 4, name: "Wanted!"};

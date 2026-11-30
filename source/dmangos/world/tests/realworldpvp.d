@@ -300,7 +300,7 @@ unittest
     w.pass(1);
     auto geysers = w.objects(silithusMap, geyserAt, 5, silithystGeyser);
     assert(geysers.length == 1);
-    me(h).useGameObject(geysers[0]);
+    me(h).objectUse.useGameObject(geysers[0]);
     {
         import dmangos.world.core.defines : UnitFlags;
         import dmangos.world.objects.updatefields : UNIT_FIELD_FLAGS;
@@ -334,14 +334,14 @@ unittest
     auto other = w.objects(silithusMap, Position(-7135.93f, 780.037f, 7.27633f, 0), 5, silithystGeyser);
     assert(other.length == 1);
     dusty.movement.position = Position(-7135, 780, 7.3f, 0);
-    me(h).useGameObject(other[0]);
+    me(h).objectUse.useGameObject(other[0]);
     assert(h.has(spellSilithyst));
     me(h).death.playerDied(false);
     assert(!h.has(spellSilithyst));
     auto mounds = w.objects(silithusMap, dusty.position, 6, silithystMound);
     assert(mounds.length == 1, "a mound where it fell");
     (cast(Player) a.session.character).movement.position = dusty.position;
-    me(a).useGameObject(mounds[0]);
+    me(a).objectUse.useGameObject(mounds[0]);
     assert(a.has(spellSilithyst), "anyone may pick it up");
 }
 
