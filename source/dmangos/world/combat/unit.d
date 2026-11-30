@@ -566,7 +566,7 @@ void dealDamage(UnitRef attacker, UnitRef victim, uint damage, const Blow blow)
     if (damage)
     {
         if (attacker.kind == UnitKind.player && attacker != victim)
-            attacker.session.itemUse.wearOnHit();
+            attacker.session.itemUse.wearOnHit(blow.kind == BlowKind.melee);
         if (victim.kind == UnitKind.player)
             victim.session.itemUse.wearOnHit();
     }
