@@ -4,8 +4,8 @@
  * `dmangos.world.character.Character` (`Character.death`), which owns the death timer, the corpse and an offered
  * resurrection.
  *
- * Dead, a player lies rooted where it fell; released (or after six minutes, or logging out), it is a
- * ghost at the nearest graveyard of its team, its corpse left behind. Back within 39 yards of the
+ * Dead, a player lies rooted where it fell; released (or after six minutes outside instances, or logging out), it
+ * is a ghost at the nearest graveyard of its team, its corpse left behind. Back within 40 yards of the
  * corpse, after a delay (30 seconds, longer for deaths close together), it comes back to life there
  * with half its health and mana; or the spirit healer brings it back at once, at the price of a
  * quarter of its gear's durability. Dying costs a tenth of what it wears.
@@ -194,7 +194,8 @@ package(dmangos.world):
             me.player.values.set!PLAYER_SELF_RES_SPELL(reader.read!uint);
             me.player.values.set!UNIT_FIELD_HEALTH(0u);
             me.player.values.set!UNIT_DYNAMIC_FLAGS(0u);
-            me.player.values.setByte!PLAYER_FIELD_BYTES(0, me.player.values.getByte!PLAYER_FIELD_BYTES(0) | releaseTimer);
+            if (deathTimer > 0) // none in an instance (`playerDied`)
+                me.player.values.setByte!PLAYER_FIELD_BYTES(0, me.player.values.getByte!PLAYER_FIELD_BYTES(0) | releaseTimer);
         }
         else if (me.player.deathState == DeathState.ghost)
         {
@@ -226,6 +227,13 @@ package(dmangos.world):
      * The player died: a tenth of what it wears is worn out (killed
      * by a creature), it stops fighting, and lies rooted where it fell until it releases its spirit.
      */
+    /// On a dungeon, raid or battleground map.
+    private bool inInstance()
+    {
+        const entry = me.env.clientData.maps.lookup(me.player.data.map);
+        return entry !is null && (entry.isDungeon || entry.isBattleground);
+    }
+
     package(dmangos.world) void playerDied(bool byCreature)
     {
         info!"%s: '%s' died"(me.remoteAddress, me.player.data.name);
@@ -247,8 +255,16 @@ package(dmangos.world):
         me.player.deathState = DeathState.corpse;
         me.sendMovementOrder(imported!"dmangos.protocol.movement".MoveOrder.root);
         me.player.values.set!UNIT_DYNAMIC_FLAGS(0u);
-        me.player.values.setByte!PLAYER_FIELD_BYTES(0, me.player.values.getByte!PLAYER_FIELD_BYTES(0) | releaseTimer);
-        deathTimer = autoReleaseMs;
+        // Released anyway after six minutes, but in a dungeon, a raid or a battleground: patch 1.11 "removed" the
+        // release timers "from instances"; the 1.12.1 client counts down only with the release-timer bit
+        // (docs/research/rules-second-pass.md, 505).
+        if (!inInstance())
+        {
+            me.player.values.setByte!PLAYER_FIELD_BYTES(0, me.player.values.getByte!PLAYER_FIELD_BYTES(0) | releaseTimer);
+            deathTimer = autoReleaseMs;
+        }
+        else
+            deathTimer = 0;
         me.player.data.deathExpireTime = nextDeathExpireTime(me.player.data.deathExpireTime, me.env.unixTime);
         me.flushPlayerChanges();
         if (auto group = me.groups.of(me.player.guid))

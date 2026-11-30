@@ -395,7 +395,7 @@ See the [roadmap](ROADMAP.md) for open work, the [spell audit](SPELLS.md) for sp
   logs out). Released, it is a ghost at the nearest graveyard of its team (`game_graveyard_zone`:
   the area's, else the zone's, else the map's; an instance's from its entrance), 25% faster (night
   elves a wisp, 50%), walking on water, and its corpse lies where it fell, saved in `corpse`. Within
-  39 yards of the corpse, after 30 seconds (60 and 120 for deaths less than five minutes apart), it
+  40 yards of the corpse, after 30 seconds (60 and 120 for deaths less than five minutes apart), it
   takes its body back with half its health and mana; or a spirit healer, whom only the dead see,
   brings it back at once for a quarter of its gear's durability and, from level 11
   (`death_sickness_level`), resurrection sickness: a minute for each level from 11, ten minutes from
