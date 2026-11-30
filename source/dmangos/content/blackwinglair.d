@@ -388,18 +388,16 @@ struct BlackwingLair
                 copy.door(d, doorOpen(i));
     }
 
-    /// The breaths and tunnels this copy has, drawn once.
+    /// The breaths and tunnels this copy has, drawn once, by the copy's rolls (`random`): a generator seeded on its
+    /// own made every run of a test draw anew, and with them which creatures the copy spawns and so every roll after.
     private void draw(ref InstanceContext copy)
     {
-        import std.random : uniform, Random, unpredictableSeed;
-
         if (leftBreath)
             return;
-        auto rng = Random(unpredictableSeed);
-        leftBreath = leftBreaths[uniform(0, 5, rng)];
-        rightBreath = rightBreaths[uniform(0, 5, rng)];
-        leftTunnel = spawners[uniform(0, 5, rng)];
-        rightTunnel = spawners[uniform(0, 5, rng)];
+        leftBreath = leftBreaths[copy.random(5)];
+        rightBreath = rightBreaths[copy.random(5)];
+        leftTunnel = spawners[copy.random(5)];
+        rightTunnel = spawners[copy.random(5)];
     }
 
     void on(ref InstanceContext copy, const ref CreatureLoaded e)

@@ -51,7 +51,7 @@ bool haveRealData()
     auto world = new MySqlConnection(ConnectionInfo.parse(parts[2]), parts[1]);
     scope (exit)
         world.close();
-    realWorldData = WorldData.load(world, realClient);
+    realWorldData = WorldData.load(world, realClient, 20_261_120); // the same pools and spawn groups at every run
     realLoaded = true;
     return true;
 }
@@ -83,6 +83,7 @@ struct RealWorld
             import std.random : rndGen;
 
             w.context.map(0).random.seed(seed);
+            w.context.spawnRandom.seed(seed); // the creatures' levels and models
             rndGen.seed(seed);
         }
         return w;
