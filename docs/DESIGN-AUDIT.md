@@ -134,11 +134,16 @@ Copies of one rule that have already come apart; each is a behaviour difference,
    17 `ArrivalAction` fields one by one, the header re-parsed twice), spell and pet recovery headers (about 12
    places), three encoders mixed. Fix: `HandoffHeader`, `RecoveryHeader`, `ChannelSnapshot` structs through
    `plaindata` (whose layout check catches two builds that disagree). Goes with the snapshot handoff of the
-   persistence plan.
+   persistence plan. **In part** (2026-11-30): the player handoff's header is two plain-data structs around its movement
+   block (`HandoffAccount`, `HandoffCarried`: the arrival action, the dungeon entry, the client, the speeds), one
+   `encode` and one `decode` for some 90 lines written and read by hand (cluster protocol 133). The parts' own
+   handoffs after it, and the spell and pet recovery headers, are left.
 4. **Rows mapped by position 202 times** in `characterdb.d` though a typed `select!` with `@Column` exists; the aura
    tables' load and save differ (plain `INSERT` without a transaction for characters, `INSERT IGNORE` in one for
    pets); "replace an owner's rows" hand-written five times. Fix: `@Column` records, `replaceOwned!(T, table,
-   owner)`, `scalar!`. Table by table, tested on the real database. Goes with the persistence work.
+   owner)`, `scalar!`. Table by table, tested on the real database. Goes with the persistence work. **In part**
+   (2026-11-30): the character's and the pet's auras are replaced by one `replaceAuras`, in a transaction, a
+   duplicate row skipped (a character's was inserted plainly: one duplicate refused the whole save).
 5. **Overlong functions doing several jobs:** player `go` (`spellhandlers.d:2989`, 565 lines; its target selection a
    185-line chain), creature `go` (374), `teleportTo` (251, with `transferAbortNotFound` declared five times beside
    `TransferAbortReason`), `updateVisibility` (217), `executeScriptCommand` (390, a `uint` command beside the
