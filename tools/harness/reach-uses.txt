@@ -1,9 +1,9 @@
 # The Character members each part reaches as `me.x` (tools/harness/reach-lint.py): only ever lowered.
-world/character/death.d 37 battlegroundGraveyards castSpell commandTeleport context currentBattleground deliver dungeons durability effectMod env explorer failQuestsOnDeath flushInventory flushPlayerChanges groups ids instanceId_ interactableNpc map maps moveOrders petsOnArrival petsOnLeave player remoteAddress removeAurasOnDeath savePlayer sendAuraDuration sendMovementOrder spellIsReady spellsOnLeave startCooldown stopAttack teleportTo trading worldPvpDied worldPvpGraveyard
+world/character/death.d 36 battlefield castSpell commandTeleport context deliver dungeons durability effectMod env explorer failQuestsOnDeath flushInventory flushPlayerChanges groups ids instanceId_ interactableNpc map maps moveOrders petsOnArrival petsOnLeave player remoteAddress removeAurasOnDeath savePlayer sendAuraDuration sendMovementOrder spellIsReady spellsOnLeave startCooldown stopAttack teleportTo trading worldPvpDied worldPvpGraveyard
 world/character/durability.d 3 flushInventory map player
 world/character/enchanting.d 4 deliver flushInventory player updateSkillPro
-world/character/environment.d 18 absorbIncoming castTriggeredAt checkpointSummons connection context currentBattleground death deliver feigningDeath fleet flushPlayerChanges godModeCheat groups interruptAuras map player removeAura taxi
-world/character/exploration.d 14 applyLevel context deliver flushPlayerChanges groups lastPositionCheck pendingZone player pvp send sendInitWorldStates surroundings zoneTimer zoneUpdatePending
+world/character/environment.d 18 absorbIncoming battlefield castTriggeredAt checkpointSummons connection context death deliver feigningDeath fleet flushPlayerChanges godModeCheat groups interruptAuras map player removeAura taxi
+world/character/exploration.d 14 applyLevel battlefield context deliver flushPlayerChanges groups lastPositionCheck pendingZone player pvp send surroundings zoneTimer zoneUpdatePending
 world/character/homebind.d 5 deliver instanceId player teleportTo teleporting
 world/character/itemuse.d 11 categoryReadyAt checkpointCooldowns cooldownCategory cooldownCheat cooldownItem deliver flushInventory inCombat map player spellReadyAt
 world/character/loothandlers.d 24 actAtReplica cluster conditionMet context deadCreatures deliver env explorer flushInventory flushPlayerChanges groups hasQuestForItem interruptAuras killedMonster map maps petGainsKillXp player players reputations send sendEquipError trading transferring
@@ -14,8 +14,9 @@ world/character/reputationhandlers.d 11 attacking canCompleteQuest completeQuest
 world/character/talenthandlers.d 13 addAura castSpell classFormPassives deliver effectMod flushPlayerChanges interactableNpc isTrainerOf learn player remoteAddress removeAura unlearn
 world/character/taxihandlers.d 19 deliver flushPlayerChanges generic inCombat interactableNpc interruptCast loggingOut map ownPet petsOnArrival player pvp remoteAddress removeAura reputations stopAttack teleportTo trading unsummonPet
 world/combat/duelhandlers.d 7 deliver flushPlayerChanges map player remoteAddress removeAura stopAttack
-world/combat/pvp.d 9 castSpell currentBattleground dueling flushPlayerChanges guardians interruptAuras map ownPet player
+world/combat/pvp.d 9 battlefield castSpell dueling flushPlayerChanges guardians interruptAuras map ownPet player
 world/creatures/guardians.d 5 checkpointSummons map modDuration ownPet player
+world/instances/battleground.d 36 addHonorPoints allowsStaff battlegrounds castSpell connection context death deliver dungeons env flushInventory flushPlayerChanges groupChanged grouping groups ids instanceId_ interactableNpc invasionHere loadHonor player players pvp remoteAddress removeAura reputations saveHonor scriptKillCredit secondsInWorld sendNewItem services state_ teleportTo transferring worldPvp worldPvpStates
 world/objects/rituals.d 20 castSpell channelObject channelSpell channelTarget connection context deliver endChannel env fleet groupRelay groups ids inCombat map player players startChannel taxi teleportTo
 world/social/auctionhandlers.d 9 account canUseItem deliver flushInventory flushPlayerChanges interactableNpc player remoteAddress trading
 world/social/channelhandlers.d 4 context deliver env isStaff

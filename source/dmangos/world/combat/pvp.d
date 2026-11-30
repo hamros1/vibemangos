@@ -244,7 +244,7 @@ final class PvP
     package(dmangos.world) void update(int diff)
     {
         const kept = pvpInCombat || pvpEnforcedArea || hasPlayerFlag(PlayerFlagsPvP.desired);
-        if (!kept && pvpTimer > 0 && me.currentBattleground() is null)
+        if (!kept && pvpTimer > 0 && me.battlefield.currentBattleground() is null)
             pvpTimer = pvpTimer > diff ? pvpTimer - diff : 0;
         if (!pvpInCombat && pvpContestedTimer > 0)
             pvpContestedTimer = pvpContestedTimer > diff ? pvpContestedTimer - diff : 0;

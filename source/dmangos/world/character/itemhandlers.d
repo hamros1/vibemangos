@@ -84,7 +84,7 @@ private:
     }
 
     /// "You receive item: ...". `received`: from an NPC; `created`: made ("You create: ..."); `showInChat`: a chat line.
-    void sendNewItem(const Item item, uint count, bool received, bool created, bool showInChat = true)
+    package(dmangos.world) void sendNewItem(const Item item, uint count, bool received, bool created, bool showInChat = true)
     {
         send(ServerItemPushResult(player.guid, received, created, showInChat, item.bagSlot,
             item.count == count ? item.slot : uint.max, item.entry, 0,

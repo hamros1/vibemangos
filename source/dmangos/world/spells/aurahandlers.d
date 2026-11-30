@@ -521,8 +521,8 @@ private:
                     spellScriptEvent(aura.spell, AuraEnded(EntityRef(aura.caster), EntityRef(player.guid), cast(ubyte) i,
                         expired));
         }
-        if (battleground_.instance)
-            if (auto copy = currentBattleground())
+        if (battlefield.battleground_.instance)
+            if (auto copy = battlefield.currentBattleground())
                 copy.rules.auraLost(copy, player.guid, aura.spell.id); // a flag's: it falls
     }
 

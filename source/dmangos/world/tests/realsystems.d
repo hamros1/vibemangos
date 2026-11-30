@@ -286,7 +286,7 @@ unittest
         void arrive(size_t i, ubyte team)
         {
             auto client = w.character(cast(uint)(700 + i), format!"Raid%s"(cast(char)('a' + i)), 1, 60, [], team == 0 ? 1 : 2);
-            client.session.inWorld.enterBattleground(BattlegroundEntry(true, instance, team, BattlegroundType.alteracValley));
+            client.session.inWorld.battlefield.enterBattleground(BattlegroundEntry(true, instance, team, BattlegroundType.alteracValley));
             client.write(Opcode.MSG_MOVE_WORLDPORT_ACK, null);
             client.session.inWorld.godModeCheat = true;
             assert(client.session.inWorld.currentMap is map && (client.session.inWorld.player.guid in copy.members));

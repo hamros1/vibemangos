@@ -132,14 +132,14 @@ mixin template CombatHandlers()
                 killer = playerOnMap(attacker.creature.petOwner);
             if (killer !is null && killer !is this)
                 killer.playerKilledByMe(this);
-            if (auto copy = currentBattleground()) // the battleground counts the death and the kill
+            if (auto copy = battlefield.currentBattleground()) // the battleground counts the death and the kill
                 copy.playerKilled(victim: player.guid,
                     killer: killer !is null && killer !is this ? killer.player.guid : blow.remotePlayer);
             // Gear wears by a tenth unless a player's side killed (the player, its pet, totem or guardian), nor in
             // a battleground (`Unit::DealDamage`: `!responsiblePlayer && !InBattleGround()`).
             const byPlayerSide = blow.remotePlayer != 0 || attacker.kind == UnitKind.player || (attacker.kind == UnitKind.creature
                 && (attacker.creature.petOwner || attacker.creature.totemOwner || attacker.creature.guardianOwner));
-            death.playerDied(!byPlayerSide && currentBattleground() is null);
+            death.playerDied(!byPlayerSide && battlefield.currentBattleground() is null);
         }
     }
 

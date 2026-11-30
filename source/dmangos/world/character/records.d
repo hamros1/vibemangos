@@ -93,7 +93,7 @@ mixin template SavedRecords()
         case Record.social:
             return contacts.loadSocial();
         case Record.battleground:
-            return loadBattleground();
+            return battlefield.loadBattleground();
         case Record.auras:
             return loadAuras(recovered);
         case Record.honor:
@@ -117,7 +117,7 @@ mixin template SavedRecords()
         case Record.talentReset, Record.social:
             return; // written as they change (`saveTalentReset`, the social packets)
         case Record.battleground:
-            return saveBattleground();
+            return battlefield.saveBattleground();
         case Record.auras:
             // Leaving dead, its auras are not saved: the rows saved while it lived stay (as since auras were saved).
             if (occasion == SaveOccasion.leaving && player.deathState != imported!"dmangos.world.character.player".DeathState.alive)

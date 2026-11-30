@@ -103,7 +103,7 @@ auto vmapTerrain(Character gm)
 /// The battleground the player is in; null after "Join a battleground first.".
 auto joinedBattleground(Character gm)
 {
-    auto copy = gm.currentBattleground();
+    auto copy = gm.battlefield.currentBattleground();
     if (copy is null)
         gm.redSystemMessage("Join a battleground first.");
     return copy;
@@ -622,7 +622,7 @@ bool handleInitializeAllQueuedBattlegroundsCommand(Character gm)
 bool handleBattlegroundExitCommand(Character gm)
 {
     if (gm.joinedBattleground() !is null)
-        gm.leaveBattleground(true);
+        gm.battlefield.leaveBattleground(true);
     return true;
 }
 
@@ -701,7 +701,7 @@ bool handleSetBGScoreCommand(Character gm, string teamName, uint score)
     if (teamName != "alliance" && teamName != "horde")
         return false;
     const team = teamName == "alliance" ? 0 : 1;
-    auto copy = gm.currentBattleground();
+    auto copy = gm.battlefield.currentBattleground();
     if (copy is null || copy.status != BattlegroundStatus.inProgress)
     {
         gm.redSystemMessage("Join a match in progress first.");

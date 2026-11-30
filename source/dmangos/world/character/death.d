@@ -317,7 +317,7 @@ package(dmangos.world):
         auto grave = me.worldPvpGraveyard(zoneAndArea[1]);
         if (grave is null)
             grave = closestGraveyard(me.env.worldData, me.env.clientData, me.player.data.map, at, teamId,
-                zoneAndArea[0], zoneAndArea[1], me.battlegroundGraveyards());
+                zoneAndArea[0], zoneAndArea[1], me.battlefield.battlegroundGraveyards());
         deathTimer = 0;
         if (grave !is null)
             me.commandTeleport(grave.map, Position(grave.x, grave.y, grave.z, 0));
@@ -390,7 +390,7 @@ package(dmangos.world):
         {
             corpseGrave = closestGraveyard(me.env.worldData, me.env.clientData, corpse.map, corpse.at, teamId, 0, 0);
             ghostGrave = closestGraveyard(me.env.worldData, me.env.clientData, me.player.data.map, me.player.position, teamId, 0, 0,
-                me.battlegroundGraveyards());
+                me.battlefield.battlegroundGraveyards());
         }
         spawnCorpseBones();
         if (corpseGrave !is null && corpseGrave !is ghostGrave)
@@ -689,7 +689,7 @@ package(dmangos.world):
         import dmangos.world.character.corpse : corpseDynLootable;
         import dmangos.world.character.loot : Loot, Looter;
 
-        auto copy = me.currentBattleground();
+        auto copy = me.battlefield.currentBattleground();
         if (copy is null)
             return;
         bool repop;
@@ -776,7 +776,7 @@ package(dmangos.world):
         uint[2] zoneAndArea = [me.player.data.zone, me.player.area];
         me.explorer.serverZoneAndArea(zoneAndArea);
         if (const grave = closestGraveyard(me.env.worldData, me.env.clientData, me.player.data.map, at, teamId,
-                zoneAndArea[0], zoneAndArea[1], me.battlegroundGraveyards()))
+                zoneAndArea[0], zoneAndArea[1], me.battlefield.battlegroundGraveyards()))
         {
             // No teleport while leaving: the save puts the ghost at its graveyard.
             me.player.data.map = grave.map;

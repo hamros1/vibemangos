@@ -1156,7 +1156,7 @@ mixin template WorldPvpHandlers()
     }
 
     /// World PvP's world states for this player in `zone` (`SMSG_INIT_WORLD_STATES`).
-    package uint[2][] worldPvpStates(uint zone)
+    package(dmangos.world) uint[2][] worldPvpStates(uint zone)
     {
         return worldPvp.state.worldStates(zone, zone == zoneEasternPlaguelands ? worldPvpTower : -1);
     }
@@ -1245,15 +1245,15 @@ mixin template WorldPvpHandlers()
         foreach (ref ranks; echoesOfLordaeron)
             foreach (spell; ranks)
                 if (spell != echoes && player.auras.find(spell) !is null)
-                    battlegroundRemoveAuraHere(spell);
+                    battlefield.battlegroundRemoveAuraHere(spell);
         if (echoes && alive && player.auras.find(echoes) is null)
-            battlegroundCastHere(echoes);
+            battlefield.battlegroundCastHere(echoes);
         const favor = state.favor(team, zone);
         const hasFavor = player.auras.find(spellCenarionFavor) !is null;
         if (hasFavor && !favor)
-            battlegroundRemoveAuraHere(spellCenarionFavor);
+            battlefield.battlegroundRemoveAuraHere(spellCenarionFavor);
         else if (favor && !hasFavor && alive)
-            battlegroundCastHere(spellCenarionFavor);
+            battlefield.battlegroundCastHere(spellCenarionFavor);
     }
 
     /// `team` took the tower the player was counted at: bonus honor and the quest credit.
@@ -1278,7 +1278,7 @@ mixin template WorldPvpHandlers()
         {
             if (player.data.zone != zoneSilithus || player.auras.find(spellSilithyst) !is null)
                 return true;
-            battlegroundCastHere(spellSilithyst);
+            battlefield.battlegroundCastHere(spellSilithyst);
             if (player.auras.find(spellSilithyst) is null)
                 return true;
             carriedSilithyst = true;
@@ -1309,8 +1309,8 @@ mixin template WorldPvpHandlers()
                 || player.auras.find(spellSilithyst) is null)
             return true;
         carriedSilithyst = false;
-        battlegroundRemoveAuraHere(spellSilithyst);
-        battlegroundCastHere(spellTracesOfSilithyst);
+        battlefield.battlegroundRemoveAuraHere(spellSilithyst);
+        battlefield.battlegroundCastHere(spellTracesOfSilithyst);
         reputations.modifyReputation(factionCenarionCircle, reputations.reputationGain(Reputations.ReputationSource.spell, silithystReputation,
             factionCenarionCircle, 0));
         addHonorPoints(silithystHonorUnits * round(rankOneHonorAt(player.data.level)), HonorType.honorable);
@@ -1330,7 +1330,7 @@ mixin template WorldPvpHandlers()
         if (player is null || player.auras.find(spellSilithyst) is null)
             return;
         dropSilithyst();
-        battlegroundRemoveAuraHere(spellSilithyst);
+        battlefield.battlegroundRemoveAuraHere(spellSilithyst);
     }
 
     /// The player dies (before its auras go): its Silithyst falls where it does.
@@ -1344,7 +1344,7 @@ mixin template WorldPvpHandlers()
     private void dropSilithyst()
     {
         carriedSilithyst = false;
-        battlegroundCastHere(spellSilithystDrop);
+        battlefield.battlegroundCastHere(spellSilithystDrop);
     }
 
     /**
