@@ -180,6 +180,10 @@ mixin template GameObjectHandlers()
         auto go = cast(GameObject) map.findObject(request.guid);
         if (go is null || go.type != GameObjectType.meetingStone || !withinInteraction(go, 2))
             return;
+        // Within the stone's levels (data 0 and 1: patch 1.5.0 raised them; docs/research/rules-verification.md, 612).
+        const minLevel = cast(uint) go.template_.data[0], maxLevel = cast(uint) go.template_.data[1];
+        if (player.data.level < minLevel || (maxLevel && player.data.level > maxLevel))
+            return;
         grouping.groupCommand(GroupOp.meetingStoneJoin, 0, null, null, go.template_.data[2], player.data.classId);
     }
 
@@ -251,7 +255,10 @@ mixin template GameObjectHandlers()
         case GameObjectType.summoningRitual: // `dmangos.world.objects.rituals`
             return rituals.joinRitual(go);
         case GameObjectType.meetingStone:
-            return rituals.useMeetingStoneToSummon(go);
+            // The client opens the stone's window and joins its queue (`handleMeetingStoneJoin`). A stone summoning a
+            // group mate is patch 2.0.1's ("Meeting Stones now function similar to a Warlock Summon spell"), not 1.12's
+            // (docs/research/rules-verification.md, 594).
+            return;
         case GameObjectType.questGiver:
         {
             // Its own gossip menu (`gossipID`, data 3) with its quests; without one, its quests alone.
@@ -632,7 +639,7 @@ mixin template GameObjectHandlers()
         auto loot = new Loot(go.guid, null);
         go.gatherSkill = player.skillValue(skillMining)[0];
         bindChestLoot(context, map, go, loot);
-        looting.setLootRights(loot, go.position, (ulong) => false);
+        looting.setLootRights(loot, go.position);
         if (const id = go.lootId)
             if (const template_ = env.worldData.loot.gameObject[id])
             {
