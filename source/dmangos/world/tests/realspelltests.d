@@ -2531,3 +2531,45 @@ unittest
     assert(sunders() == 1, "one Sunder Armor");
     assert(creature.auras.find(sunder).stacks == 2, "of both warriors' stacks");
 }
+
+/// Feeding a hunter's pet: no happiness at once; Feed Pet Effect (1539) on it, a tenth of the food's benefit each
+/// 2 seconds over 20 (docs/research/rules-followup.md, 3).
+unittest
+{
+    import dmangos.world.data.database : PetRecord;
+    import dmangos.world.creatures.pet : PetType;
+    import dmangos.world.tests.testdata : classHunter;
+    import dmangos.world.objects.updatefields : UNIT_FIELD_POWER1;
+
+    if (!haveRealData())
+        return;
+
+    auto w = RealWorld.make();
+    PetRecord saved;
+    saved.id = 12;
+    saved.entry = 3099; // a boar
+    saved.owner = 7;
+    saved.type = PetType.hunter;
+    saved.name = "Bristle";
+    saved.level = 60;
+    saved.health = 150;
+    saved.happiness = 300_000;
+    w.db.savePet(saved);
+    auto client = w.character(7, "Tracker", classHunter, 60, null, raceOrc);
+    auto hunter = client.session.inWorld;
+    auto pet = hunter.ownPet;
+    assert(pet !is null);
+    enum uint roastedQuail = 8952; // item level 55: the best a level 60 pet takes (35,000)
+    hunter.storeLoot(roastedQuail, 1, 0, false);
+    ulong food;
+    foreach (item; hunter.player.inventory.all())
+        if (item.proto.entry == roastedQuail)
+            food = item.fullGuid;
+    assert(food);
+    const before = pet.values.get!UNIT_FIELD_POWER1(4);
+    hunter.feedPet(food);
+    assert(pet.values.get!UNIT_FIELD_POWER1(4) == before, "nothing at once");
+    auto aura = pet.auras.find(1539);
+    assert(aura !is null && aura.amount[0] == 3500 && aura.period[0] == 2000 && aura.maxDuration == 20_000,
+        "ten ticks of a tenth, one each 2 seconds over 20");
+}
