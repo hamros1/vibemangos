@@ -1054,9 +1054,13 @@ database. Its state ends with the node it comes from and the number of the newes
 (`HandoffWrites`, `Writer.mark`), its saves and its leaving among them. The next node loads the character from
 the database, so it holds the arrival (`ClusterBridge.holdArrival`), and whatever comes for the account after it,
 in order, until the node it came from says it has written everything up to that number
-(`PlayerMessageKind.writesDone`, which a node sends each tick to the nodes it sent players to, once its writer
-has passed their number, and only while its lease holds). The notice may come before the arrival (through a
-gateway, it does not travel with it): each node keeps the latest number each incarnation said it had written.
+(`PlayerMessageKind.writesDone`, which a node sends each tick to the nodes it sent players to while its writes
+have not reached their number, and only while its lease holds: how far they have come, `Writer.writtenUpTo`, so a
+player waits for its own writes, not for those of a player sent after it). The notice may come before the arrival
+(through a gateway, it does not travel with it): each node keeps the latest number each incarnation said it had
+written. A write the database refused counts as dealt with (it is kept in the sender's file of failed writes): the
+notice also carries the newest refused write, and the next node logs an error when one falls among the writes an
+arrival waited for, since the character then arrives without it, as after a crash.
 
 If the node the player came from leaves the cluster's view, or starts anew, before it says so, its writes still
 queued are never written once its lease has run out (`Writer.leaseLapsed`): the arrival then waits for that, the
