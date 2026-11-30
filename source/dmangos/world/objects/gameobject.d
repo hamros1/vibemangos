@@ -141,6 +141,13 @@ package(dmangos.world) enum GameObjectAction : uint
     closeAndLock = 18,
 }
 
+/**
+ * Seconds a trap whose template gives no cooldown waits before it springs again. No 1.12 source gives it; CMaNGOS
+ * waits 4 ("template or 4 seconds", `GameObject::Update`), and so does every trap here (world traps waited 1 until
+ * 2026-11-30, from nothing; docs/RULES-AUDIT.md).
+ */
+enum int trapDefaultCooldown = 4;
+
 /// See the module documentation.
 import dmangos.scripting.registry : ScriptHandle, ScriptRuntime;
 
@@ -438,6 +445,19 @@ final class GameObject : Replicable, Moving, PerViewer
         world.flushGameObject(this);
         if (consumable || type == GameObjectType.generic)
             world.gameObjectUsedUp(this);
+    }
+
+    /**
+     * A trap sprung at `now` (Unix time): it springs again after its template's cooldown (`trap.cooldown`, data5),
+     * or `trapDefaultCooldown` when the template gives none; true if that was its last charge (`trap.charges`,
+     * data4; 0: never used up), unless `spendsCharge` is false (a trap only its script answers, casting nothing).
+     * One rule for every trap, whoever owns it (design audit A3).
+     */
+    bool springTrapCharge(long now, bool spendsCharge = true)
+    {
+        trapReadyAt = now + (template_.data[5] > 0 ? template_.data[5] : trapDefaultCooldown);
+        const charges = template_.data[4];
+        return spendsCharge && charges > 0 && ++trapUses >= charges;
     }
 
     /// A trap's activation radius (`trap.diameter` / 2; the hunters' traps, lock 12, use it whole); 0: none.

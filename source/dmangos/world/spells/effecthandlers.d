@@ -802,9 +802,7 @@ mixin template EffectHandlers()
                 continue;
             const oldReady = go.trapReadyAt;
             const oldUses = go.trapUses;
-            go.trapReadyAt = env.unixTime + (go.template_.data[5] > 0 ? go.template_.data[5] : 4);
-            const charges = go.template_.data[4];
-            const spent = charges > 0 && ++go.trapUses >= charges;
+            const spent = go.springTrapCharge(env.unixTime);
             if (!checkpointSummons(true, spent ? guid : 0))
             {
                 go.trapReadyAt = oldReady;
