@@ -40,7 +40,7 @@ world/social/group.d 1
 world/social/grouphandlers.d 1
 world/combat/honor.d 1
 world/instances/scripthost.d 3
-world/session/inworld.d 5
+world/session/inworld.d 6
 world/character/itemuse.d 1
 world/character/loot.d 2
 world/character/loothandlers.d 1
