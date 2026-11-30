@@ -210,11 +210,11 @@ final class ObjectUse
             return;
         me.mounting.dismountToUse(go); // by hand, off the mount unless usable mounted (`dmangos.world.character.mounting`)
         import dmangos.world.instances.alterac : AlteracRules;
-        if (auto copy = me.battlefield.currentBattleground())
+        if (auto copy = me.battlefield.current())
             if (auto valley = cast(AlteracRules) copy.rules)
                 if (valley.beginBeaconUse(copy, me, go))
                     return;
-        useGameObject(go);
+        use(go);
     }
 
     /// At a meeting stone: this player, or its party, waits for the stone's dungeon (`dmangos.world.social.meetingstone`).
@@ -252,12 +252,12 @@ final class ObjectUse
     }
 
     /// This player uses a game object: what happens depends on its type.
-    package(dmangos.world) void useGameObject(GameObject go)
+    package(dmangos.world) void use(GameObject go)
     {
         if (go.type == GameObjectType.fishingNode)
             return me.useBobber(go);
         // A battleground's objective (a flag, a banner): its rules first.
-        if (auto copy = me.battlefield.currentBattleground())
+        if (auto copy = me.battlefield.current())
         {
             if (copy.paused)
                 return me.systemMessage("This battleground is paused.");
@@ -265,7 +265,7 @@ final class ObjectUse
                 return copy.pvpActive(me.player.guid);
         }
         // World PvP's (Silithyst, Northpass's shrines).
-        if (me.zonePvp.worldPvpObjectUsed(go))
+        if (me.zonePvp.objectUsed(go))
             return;
         // Its script first: it may handle the use itself.
         if (me.context.objectScripts.gameObjectUsed(go, me.map, me.player.guid))
@@ -463,7 +463,7 @@ final class ObjectUse
     }
 
     /// Whether a spell may be cast at a game object: there, near, not in use, and its lock opened.
-    package(dmangos.world) SpellCastResult checkGameObjectTarget(const(SpellInfo)* spell, const ref SpellTargets targets,
+    package(dmangos.world) SpellCastResult checkTarget(const(SpellInfo)* spell, const ref SpellTargets targets,
         uint castItem)
     {
         enum uint openLock = 33, openLockItem = 59;
@@ -533,9 +533,9 @@ final class ObjectUse
         {
         case GameObjectType.door, GameObjectType.button, GameObjectType.questGiver, GameObjectType.spellFocus,
                 GameObjectType.goober:
-            return useGameObject(go);
+            return use(go);
         case GameObjectType.chest:
-            useGameObject(go);
+            use(go);
             break;
         default:
             return;
@@ -544,7 +544,7 @@ final class ObjectUse
         {
             if (go.lootState != GoLootState.ready)
                 return;
-            go.loot = makeGameObjectLoot(go);
+            go.loot = makeLoot(go);
             go.lootState = GoLootState.activated;
             me.context.objectRespawns.saveOpenedChest(me.map, go);
             me.map.wake(go.guid);
@@ -600,7 +600,7 @@ final class ObjectUse
     }
 
     /// The player picked option `index` of a game object's menu: its script, its next menu or point of interest.
-    package(dmangos.world) void onGameObjectGossipSelect(GameObject go, uint index)
+    package(dmangos.world) void onGossipSelect(GameObject go, uint index)
     {
         import dmangos.world.creatures.dbscripts : DbScriptType, ScriptUnique;
         import dmangos.world.creatures.npcdata : GossipOption;
@@ -677,7 +677,7 @@ final class ObjectUse
     }
 
     /// A chest's loot: its template's items, with the loot rights of a group as a corpse has them.
-    Loot makeGameObjectLoot(GameObject go)
+    Loot makeLoot(GameObject go)
     {
         import dmangos.world.character : Character;
         import dmangos.world.objects.gameobjecthandlers : bindChestLoot;
@@ -756,7 +756,7 @@ final class ObjectUse
      * Whether a game object is active for this player's quests: a chest with loot one of them asks for, or a
      * goober whose quest is under way (or one that counts for a quest's objective).
      */
-    package(dmangos.world) bool gameObjectActivatesForQuest(const GameObject go)
+    package(dmangos.world) bool activatesForQuest(const GameObject go)
     {
         if (me.player is null)
             return false;
@@ -1012,11 +1012,11 @@ unittest
     context.data.quests.quests[9100] = q;
     me.questStatus[9100] = QuestStatus(9100, QuestState.incomplete);
     me.values.set!PLAYER_QUEST_LOG_1_1(9100u);
-    assert(anduin.session.inWorld.objectUse.gameObjectActivatesForQuest(gos[2]));
+    assert(anduin.session.inWorld.objects.activatesForQuest(gos[2]));
     anduin.read();
     anduin.write(Opcode.CMSG_GAMEOBJ_USE, ClientGuid(gos[2].guid));
     assert(opcodesOf(anduin.read()).canFind(Opcode.SMSG_QUESTUPDATE_ADD_KILL));
-    assert(me.questStatus[9100].mobCount[0] == 1 && !anduin.session.inWorld.objectUse.gameObjectActivatesForQuest(gos[2]));
+    assert(me.questStatus[9100].mobCount[0] == 1 && !anduin.session.inWorld.objects.activatesForQuest(gos[2]));
 
     // A wanted poster: it gives its quest, which is taken from it.
     GameObjectTemplate poster = {entry: 9004, type: GameObjectType.questGiver, displayId: 4, name: "Wanted!"};

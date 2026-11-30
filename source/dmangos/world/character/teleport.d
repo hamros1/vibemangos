@@ -147,7 +147,7 @@ package(dmangos.world):
         // Leaving a battleground's map for another: out of the copy.
         if (me.player.data.map != mapId && me.battlefield.battleground_.instance && client.maps.lookup(me.player.data.map) !is null
             && client.maps.lookup(me.player.data.map).isBattleground)
-            me.battlefield.leaveBattleground(false);
+            me.battlefield.leave(false);
 
         if (me.player.data.map != mapId && trigger is null && !checked)
             trigger = me.env.worldData.mapEntranceTrigger(mapId, client);
@@ -543,11 +543,11 @@ package(dmangos.world):
             return trace!"%s: '%s' is too far from area trigger %s"(me.remoteAddress, me.player.data.name, request.id);
 
         // A battleground's own triggers (its flag rooms, exit portals) first.
-        if (auto copy = me.battlefield.currentBattleground())
+        if (auto copy = me.battlefield.current())
             if (copy.paused || copy.rules.areaTrigger(copy, me.player.guid, request.id))
                 return;
         // World PvP's (Silithus's camps, where Silithyst is turned in).
-        if (me.zonePvp.worldPvpAreaTrigger(request.id))
+        if (me.zonePvp.areaTrigger(request.id))
             return;
 
         // Its script first (`scripted_areatrigger`): it may handle the trigger itself.

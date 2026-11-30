@@ -126,7 +126,7 @@ not on wago.tools). These are the measured values of emulator projects, with no 
    matches.
 8. **Profession skill-ups and gathering** (**done** except the gathering failure rate: FORMULAS.md "Crafting
    skill-ups", "Skinning", "Fishing"): enchanting.d `craftSkillChance` (the green midpoint is assumed),
-   gameobjecthandlers.d `updateGatherSkill`, `checkGameObjectTarget` (gathering never fails), spellhandlers.d
+   gameobjecthandlers.d `updateGatherSkill`, `checkTarget` (gathering never fails), spellhandlers.d
    `checkSkinning` (two formulas that disagree), `useBobber`. Source: SkillLineAbility TrivialSkillLineRankHigh/Low
    (1.12 DBC and DB2), Lock.dbc Skill; measured Classic Era for the failure chance.
 9. **Creature evade and aggro** (**done** but call for help, no source: FORMULAS.md "Aggro radius", "Leash",
@@ -434,7 +434,7 @@ risk.
 | spellhandlers.d:checkSkinning / skinCreature | Required skill skill<100 ? (lvl−10)×10 : lvl×5; skill-up requirement formula differs | CheckCast skinning, UpdateGatherSkill | Wowpedia "Skinning" (1 / 10L−100 / 5L) | H. **Done:** one formula (FORMULAS.md "Skinning") |
 | player.d:updateSkillsForLevel | Weapon/defense max = 5×level | UpdateSkillsForLevel | SkillRaceClassInfo flags; SkillTiers.dbc | H: feeds combat table. **Sourced (2026-11-29):** Wowhead's Classic "weapon skill" article (the cap 5 a level, 300 at 60); defense 5 a level as the attack-table research uses it (Magey "Attack-table", a level-60 player's 300 defense) |
 | gameobjecthandlers.d:updateGatherSkill | Gather skill-up chance vs required: grey 0, green 25%, yellow 75%, orange 100% (+100/+50/+25 bands) | UpdateGatherSkill | Warcraft Wiki "Forever mining techniques" (checked: veins 1/25/50/100, Tin 65/90/115/165: the +25/+50/+100 bands); Lock.dbc Skill | H: bands match; the 75%/25% chances have no source (left) |
-| gameobjecthandlers.d:checkGameObjectTarget / openLock | Herb/mining nodes never fail (CMaNGOS has an orange failure roll) | CheckCast (open lock) | Patch 3.1.0 notes ("You can no longer fail when Mining, Herbing, and Skinning": failing existed); no failure rate found | H. **Left:** no source for the chance |
+| gameobjecthandlers.d:checkTarget / openLock | Herb/mining nodes never fail (CMaNGOS has an orange failure roll) | CheckCast (open lock) | Patch 3.1.0 notes ("You can no longer fail when Mining, Herbing, and Skinning": failing existed); no failure rate found | H. **Left:** no source for the chance |
 | enchanting.d:craftSkillChance / updateCraftSkill | Craft skill-up: ≥grey 0, ≥green ((grey+yellow)/2) 25%, ≥yellow 75%, else 100% | UpdateCraftSkill | SkillLineAbility TrivialSkillLineRankHigh/Low (DBC/DB2); in-between chance: community formula only | H. **Done:** (grey−skill)/(grey−yellow) (FORMULAS.md "Crafting skill-ups") |
 | spellhandlers.d:castBobber / updateBobber | Bobber placement; bite at duration − {3,7,13,17} s; 5 s hook | EffectTransmitted | none found | M |
 | playercreate.d:learnDefaultSkills | Starting skill values: languages 300, level-range 1/5×L, tiered from SkillTiers | Player::Create | SkillTiers.dbc, SkillRaceClassInfo.dbc | M |
@@ -502,7 +502,7 @@ risk.
 | pvp.d:pvpHitBy | Hitting flagged player flags attacker; flagged attacker flags victim | SetInCombatWith(Aggressor) | none found | HH. **Agrees with CMaNGOS (2026-11-28; a cross-check, not a 1.12 source)** (`SetInCombatWithAggressor`, `SetInCombatWithVictim`): the same, for players and their pets. Changed: attacking a flagged player's pet flags (and contests) its attacker too (CMaNGOS only: no 1.12 source found; the pet carries its owner's flag) (unit.d `flaggedPetAttacked`) |
 | pvp.d:pvpAssisted | Healing/buffing a flagged player in combat flags helper | SetInCombatWithAssisted | none found | H. **Done:** a heal flags the healer in combat or not (was: only when the healed was in combat); buffs left (FORMULAS.md "The PvP flag") |
 | combathandlers.d:enterCombatFor / updateMelee | In combat until 5 s after last swing/hit and no creature has it on threat | Unit::Update | none found | M |
-| death.d:autoReleaseMs / deathOnLogout | Unreleased body auto-released after 6 min | Player::Update | Wowpedia "Death" (verify) | M. Checked: no number found; kept. **Fixed 2026-11-30:** no release timer in a dungeon, raid or battleground: patch 1.11 "removed" them "from instances", and the 1.12.1 client counts down only with the release-timer bit (docs/research/rules-second-pass.md, 505); the six minutes elsewhere stay unsourced |
+| death.d:autoReleaseMs / onLogout | Unreleased body auto-released after 6 min | Player::Update | Wowpedia "Death" (verify) | M. Checked: no number found; kept. **Fixed 2026-11-30:** no release timer in a dungeon, raid or battleground: patch 1.11 "removed" them "from instances", and the 1.12.1 client counts down only with the release-timer bit (docs/research/rules-second-pass.md, 505); the six minutes elsewhere stay unsourced |
 | death.d:closestGraveyard | Nearest own-team graveyard by area→zone→map links; instance: nearest the entrance | GetClosestGraveYard | WorldSafeLocs.dbc (positions); links none found (game_graveyard_zone is emulator data) | M |
 | itemuse.d:applyEquipCooldowns | Equipping an on-use item: 30 s cooldown | ApplyEquipCooldown | none found | M |
 | duelhandlers.d:handleDuelAccepted | 3 s countdown | Player::Update (duel) | Wowpedia "Duel" (verify) | M Checked (2026-11-30; read by a fetcher, quoted): Wowpedia "Dueling" says only that a countdown starts (patch 1.2.0: "a short countdown"); no length given; kept. |
@@ -579,7 +579,7 @@ risk.
 | loothandlers.d:handleLootMasterGive | Master gives to allowed owners only | LOOT_MASTER_GIVE | none found | L |
 | loothandlers.d:prepareBodyLoot | NO_LOOT flag; no template → looted out | NO_LOOT | none found | L |
 | loothandlers.d:handleOpenItem | Opening needs required level; skill locks need picking | Item::m_loot | Lock.dbc | L |
-| gameobjecthandlers.d:makeGameObjectLoot | Chest despawns 5 min after opening | GameObject::Use | none found | L |
+| gameobjecthandlers.d:makeLoot | Chest despawns 5 min after opening | GameObject::Use | none found | L |
 | enchantments.d:chooseRandomProperty | Random property by item_enchantment_template chance | GetItemEnchantMod | ItemRandomProperties (DBC/DB2); chances none found (emulator table) | L |
 
 ### Instances/battlegrounds (41)
@@ -591,7 +591,7 @@ risk.
 | death.d:removedInsignia | Insignia gold = rand(50..150)×0.016×(level/5.76)^2.5 | RemovedInsignia | none found | M: arbitrary formula |
 | mounting.d:dismountOnArrival | Dungeon with mountAllowed=0 dismounts | Map::IsMountAllowed | none found (instance_template) | M |
 | homebind.d:update | Ungrouped player in instance ported out after 60 s | UpdateHomebindTime | Wowpedia "Instance" (verify) | M |
-| gameobjecthandlers.d:useGameObject (meeting stone) | A meeting stone used: no summons; joining its queue within its levels | MEETINGSTONE | Blizzard 1.3.0, 1.5.0 and 2.0.1 notes (docs/research/rules-verification.md, 594, 612) | M. **Fixed 2026-11-30:** the stone's summons (ritual 23598) was patch 2.0.1's ("Meeting Stones now function similar to a Warlock Summon spell"): removed; joining its queue now checks the stone's levels (1.5.0 raised them) |
+| gameobjecthandlers.d:use (meeting stone) | A meeting stone used: no summons; joining its queue within its levels | MEETINGSTONE | Blizzard 1.3.0, 1.5.0 and 2.0.1 notes (docs/research/rules-verification.md, 594, 612) | M. **Fixed 2026-11-30:** the stone's summons (ritual 23598) was patch 2.0.1's ("Meeting Stones now function similar to a Warlock Summon spell"): removed; joining its queue now checks the stone's levels (1.5.0 raised them) |
 | battleground.d:end | 2 min end delay; mark spells winner/loser | EndBattleGround | Spell.dbc 24950–24955 | M |
 | battleground.d:checkPrematureEnd | Under min players 300 s → ends | BattleGround::Update | none found | M. **Done:** 5 minutes agrees (WoWWiki "Warsong Gulch") |
 | battleground.d:spiritHealInterval | Spirit guide resurrects every 30 s | BG spirit healer | Wowpedia "Spirit Guide" (verify) | M. **Done:** 30 s agrees (WoWWiki "Warsong Gulch") |
@@ -713,7 +713,7 @@ risk.
 | npchandlers.d:interactableNpc | NPC range 5 yd + reaches; GO gossip 10 yd | INTERACTION_DISTANCE | none found | L |
 | inworld.d:handleInspect | Inspect within 28 yd | inspect distance | none found | L |
 | inworld.d:whisper | Same-faction whispers | Player::Whisper | none needed (client) | L |
-| gameobjecthandlers.d:useGameObject | Goober quest credit; spellcaster party-only and charges | GameObject::Use | none found (GO data) | L |
+| gameobjecthandlers.d:use | Goober quest credit; spellcaster party-only and charges | GameObject::Use | none found (GO data) | L |
 | gameobjecthandlers.d:sitOnChair | Nearest chair slot | CHAIR | none found | L |
 | inventory.d:keyringSlotsAt | Keyring slots by level [4,4,4,4,8,12,12] | GetMaxKeyringClientSize | Blizzard 1.11.0 release notes, archived 2006-07-03 (docs/research/rules-followup.md, 7) | L. **Fixed 2026-11-30:** 8 slots from level 40, 12 from 50, as released ("Level 40-49 = 8 slots"); the April preview's 41 and 51, which the code had followed, were not |
 | taxi.d:taxiMountCreature | Mount by node and team | GetNearestTaxiNode | TaxiNodes.MountCreatureID | L |

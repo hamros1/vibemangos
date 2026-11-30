@@ -1178,7 +1178,7 @@ mixin template PetHandlers()
             pet_ = null;
             deliver(imported!"dmangos.protocol.pet".noPetSpellsPacket());
             if (charmSpell && creature.alive && creature.ai !is null
-                && canAttack(creature.ai.relatingOf(), swinging.relatingNow(), env.clientData))
+                && canAttack(creature.ai.relatingOf(), melee.relatingNow(), env.clientData))
                 creature.ai.attackedBy(unit, map); // it remembers who held it
         }
         map.flushObjectChanges(creature);

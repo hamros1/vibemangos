@@ -2658,7 +2658,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
     {
         foreach (session; onlinePlayers)
             if (session.character !is null)
-                session.guilding.refreshGuildFields();
+                session.guild.refreshGuildFields();
     }
 
     /// Another node changed guild `id`: read again (gone if it is gone), its members' fields here updated.
@@ -2674,7 +2674,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
     {
         if (auto session = onlinePlayer(target))
             if (session.character !is null)
-                session.guilding.guildInvite(guild, inviter, inviterName, guildName);
+                session.guild.invite(guild, inviter, inviterName, guildName);
     }
 
 
@@ -3013,7 +3013,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
         if (isQuestObject(go))
             go.activatesFor = (ulong viewer) {
                 auto session = onlinePlayer(viewer);
-                return session !is null && session.objectUse.gameObjectActivatesForQuest(go);
+                return session !is null && session.objects.activatesForQuest(go);
             };
         if (const name = spawn.entry in data.gameObjectScriptNames)
             if (scripts !is null && scripts.serves(ScriptKind.gameObject, *name))

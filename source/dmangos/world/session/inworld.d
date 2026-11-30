@@ -186,7 +186,7 @@ private:
         case Carried.session:
             return writeSessionHandoff(w);
         case Carried.death:
-            return death.writeDeathHandoff(w);
+            return death.writeHandoff(w);
         case Carried.pvp:
             return pvp.writePvPHandoff(w);
         case Carried.replicaImpacts:
@@ -236,7 +236,7 @@ private:
         case Carried.session:
             return readSessionHandoff(r);
         case Carried.death:
-            return death.readDeathHandoff(r);
+            return death.readHandoff(r);
         case Carried.pvp:
             return pvp.readPvPHandoff(r);
         case Carried.replicaImpacts:
@@ -279,7 +279,7 @@ private:
     {
         crowdControl.releaseNpcCharm();
         taxi.onLeave();
-        zonePvp.worldPvpLeaving();
+        zonePvp.leaving();
         if (how == Leaving.loggingOut)
             interruptAuras(AuraInterrupt.leaveWorld);
         looting.releaseLootOnLeave();
@@ -295,7 +295,7 @@ private:
 
     void leaveWorld(string why, bool loggingOut)
     {
-        // The map it is on: `deathOnLogout` may put its saved place at a graveyard of another map.
+        // The map it is on: `Death.onLogout` may put its saved place at a graveyard of another map.
         auto leaving = map;
         leaveMap(loggingOut ? Leaving.loggingOut : Leaving.world);
         if (!savedUnread) // the records it could not read stay as saved (`readSaved`)
@@ -307,7 +307,7 @@ private:
             battlefield.battlegroundLoggedOut();
         if (!savedUnread)
             saveRecord(Record.battleground, SaveOccasion.leaving);
-        death.deathOnLogout();
+        death.onLogout();
         const progress = player.progress(secondsInWorld());
         if (saveProgressOnLeave)
             env.worldDatabase.saveProgress(progress);
@@ -326,13 +326,13 @@ private:
         else
             warning!"%s: '%s' left the world (%s); '%s' NOT saved: this node may no longer write (cluster lease lapsed)"(
                 remoteAddress, account.username, why, player.data.name);
-        if (swinging.attacking)
-            swinging.stopAttack(false);
+        if (melee.attacking)
+            melee.stop(false);
         grouping.leaveGroupsOnLogout(loggingOut);
         if (authoritative)
             context.channelCommand(this, ChannelOp.leaveAll, null);
         contacts.announceToFriends(false);
-        guilding.guildLogout();
+        guild.logout();
         auto group = groups.of(player.guid);
         context.leaveWorld(this, leaving);
         // The others see the player offline; a party it left tells them itself (in a cluster, the
@@ -389,7 +389,7 @@ private:
             return 0;
         // Combat and control of another unit stay with that unit's simulation. Ordinary balancing
         // lets a taxi flight finish on its current node.
-        if (swinging.inCombat || taxi.flying || dueling.duel !is null || trading.tradeSide !is null || charmed !is null || crowdControl.npcCharmer)
+        if (melee.inCombat || taxi.flying || dueling.duel !is null || trading.tradeSide !is null || charmed !is null || crowdControl.npcCharmer)
             return 0;
         // A gateway owns no ground, including the edge between two world nodes.
         const margin = env.settings.cluster.gateway ? 0 : migrationMargin;
@@ -420,7 +420,7 @@ private:
         }
 
         if (action.attack)
-            swinging.handleAttackSwing(ClientGuid(action.attack));
+            melee.handleAttackSwing(ClientGuid(action.attack));
         if (action.tradeTarget)
             trading.initiateTrade(action.tradeTarget, false);
         if (action.noticedBy)
@@ -444,7 +444,7 @@ private:
         if (action.loot)
             looting.handleLoot(ClientGuid(action.loot));
         if (action.useObject)
-            objectUse.handleGameObjectUse(ClientGuid(action.useObject));
+            objects.handleGameObjectUse(ClientGuid(action.useObject));
         if (action.spell && action.castObject)
             if (const spell = env.worldData.spells.spell(action.spell))
                 if (player.knowsSpell(action.spell))
@@ -565,7 +565,7 @@ private:
 
         info!"%s: '%s' moves to node %s (at map %s %.1f %.1f)"(remoteAddress, player.data.name, target,
             player.data.map, player.position.x, player.position.y);
-        death.corpseLeavingForHandoff();
+        death.corpseLeaving();
         context.leaveWorldForMigration(this, target);
         // Every write queued so far, the player's saves and its leaving among them: the next node waits for them.
         plain = null;
@@ -696,13 +696,13 @@ private:
         state_ = WorldState.inWorld;
         connection.playing = this; // in the world from here on
         context.enterWorldMigrated(this, known);
-        death.corpseArrivingFromHandoff();
+        death.corpseArriving();
         readCarried(CarriedRead.inWorld, r);
         // Its saved records, all at once (`RecordsRead`): it was never offline.
         readRecords(RecordsRead.beforeSpellbook);
         readRecords(RecordsRead.beforeMap);
         readRecords(RecordsRead.inWorld);
-        guilding.refreshGuildFields();
+        guild.refreshGuildFields();
         talents.applyPassiveSpells();
         readCarried(CarriedRead.afterRecords, r);
         checkpointSummons();
@@ -1011,7 +1011,7 @@ private:
         updateElevatorPassenger();
         if (player is null)
             return;
-        swinging.updateMelee(elapsed);
+        melee.updateMelee(elapsed);
         if (player is null)
             return;
         updateSpells(elapsed);
@@ -1036,13 +1036,13 @@ private:
         homebind.update(cast(int) elapsed.total!"msecs");
         dueling.update();
         pvp.update(cast(int) elapsed.total!"msecs");
-        death.updateDeath(elapsed);
+        death.update(elapsed);
         if (regenTimer.update(elapsed))
         {
             const ms = cast(uint) regenTimer.takeAll().total!"msecs";
             // Only the living regenerate.
             if (player.deathState == DeathState.alive && player.regenerate(ms, config.rateHealth, config.rateMana, config.rateRageLoss, config.rateEnergy,
-                    swinging.inCombat))
+                    melee.inCombat))
             {
                 flushPlayerChanges();
                 if (auto group = groups.of(player.guid))
@@ -1077,7 +1077,7 @@ private:
         if (zoneTimer.update(elapsed) && zoneTimer.consume())
         {
             explorer.checkZone();
-            zonePvp.worldPvpCheck(); // the towers' capture bar, the zones' buffs, the Silithyst (`dmangos.world.events.worldpvp`)
+            zonePvp.check(); // the towers' capture bar, the zones' buffs, the Silithyst (`dmangos.world.events.worldpvp`)
             looting.updateRemoteLootOffers();
             if (const target = migrationTarget())
                 if (migrateTo(target))
@@ -1700,7 +1700,7 @@ private:
         if (a.distanceSq(b) > 28.0f ^^ 2)
             return;
         if (env.clientData.teamForRace(player.data.race) != env.clientData.teamForRace(other.player.data.race)
-            || (other !is this && canAttack(swinging.relatingNow(), other.swinging.relatingNow(), env.clientData)))
+            || (other !is this && canAttack(melee.relatingNow(), other.melee.relatingNow(), env.clientData)))
             return;
         deliver(imported!"dmangos.protocol.unit".inspect(request.guid));
     }
@@ -1948,11 +1948,11 @@ private:
         case ChatType.CHAT_MSG_BATTLEGROUND, ChatType.CHAT_MSG_BATTLEGROUND_LEADER:
             if (parseCommands(chat.text))
                 return;
-            if (auto copy = battlefield.currentBattleground())
+            if (auto copy = battlefield.current())
                 copy.teamChat(player.guid, chat.type, language, chat.text, player.chatTag);
             break;
         case ChatType.CHAT_MSG_GUILD, ChatType.CHAT_MSG_OFFICER:
-            guilding.guildChat(chat.type == ChatType.CHAT_MSG_OFFICER, language, chat.text);
+            guild.chat(chat.type == ChatType.CHAT_MSG_OFFICER, language, chat.text);
             break;
         default:
             trace!"%s: chat type %s is not supported yet"(remoteAddress, chat.type);
@@ -1991,7 +1991,7 @@ private:
         if (teleporting == Teleport.far)
             return;
         const said = chatPacket(type, language, player.guid, text, player.chatTag);
-        auto copy = type == ChatType.CHAT_MSG_EMOTE ? battlefield.currentBattleground() : null;
+        auto copy = type == ChatType.CHAT_MSG_EMOTE ? battlefield.current() : null;
         if (copy is null || !copy.crossRealm)
             return map.sendInRange(player.position, range, said);
 
@@ -2018,7 +2018,7 @@ private:
         import dmangos.world.core.online : OnlinePlayer;
         OnlinePlayer target = players.onlinePlayer(to);
         if (target is null)
-            if (auto copy = battlefield.currentBattleground())
+            if (auto copy = battlefield.current())
                 target = copy.alliedWhisperTarget(player.guid, to);
         if (target !is null)
             return deliverWhisper(target, from, text, env.settings.allowTwoSideInteractionChat,
@@ -2093,7 +2093,7 @@ private:
 
         // "<player> waves at <target>." for everyone within the text emote range.
         string targetName;
-        auto copy = battlefield.currentBattleground();
+        auto copy = battlefield.current();
         const crossRealm = copy !is null && copy.crossRealm;
         if (const target = crossRealm ? copy.memberSession(request.target) : players.onlinePlayer(request.target))
             targetName = target.character.data.name;

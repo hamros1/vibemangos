@@ -17,7 +17,7 @@ import dmangos.world.gm.commands : Rest;
 Character selectedGuildMember(Character gm)
 {
     auto target = gm.selectedCharacter(true);
-    return target is null || target.guilding.ownGuild() is null ? null : target;
+    return target is null || target.guild.current() is null ? null : target;
 }
 
 /// `.guild rename <name>`: the selected player's guild is renamed in the database, for the next start.
@@ -31,7 +31,7 @@ bool handleRenameGuildCommand(Character gm, Rest name = Rest.init)
         gm.redSystemMessage(format!"Guild name %s is already taken."(name));
         return true;
     }
-    const guild = target.guilding.ownGuild();
+    const guild = target.guild.current();
     gm.greenSystemMessage(format!"Changed guild name of %s to %s. This will take effect next restart."(guild.name,
         name));
     gm.env.worldDatabase.renameGuild(guild.id, name);
@@ -44,7 +44,7 @@ bool handleGuildMembersCommand(Character gm)
     auto target = gm.selectedGuildMember();
     if (target is null)
         return false;
-    const guild = target.guilding.ownGuild();
+    const guild = target.guild.current();
     gm.greenSystemMessage(format!"Now showing guild members for %s"(guild.name));
     foreach (ref member; guild.members)
     {
@@ -61,9 +61,9 @@ bool handleGuildMembersCommand(Character gm)
 bool handleGuildRemovePlayerCommand(Character gm)
 {
     auto target = gm.selectedGuildMember();
-    if (target is null || target.guilding.ownGuild().leader == target.player.data.guid)
+    if (target is null || target.guild.current().leader == target.player.data.guid)
         return false;
-    const guildName = target.guilding.ownGuild().name;
+    const guildName = target.guild.current().name;
     gm.greenSystemMessage(format!"Removed %s from %s."(target.player.data.name, guildName));
     if (target !is gm)
         gm.gmLog(format!"Kicked %s from Guild %s"(target.player.data.name, guildName));
@@ -77,7 +77,7 @@ bool handleGuildDisbandCommand(Character gm)
     auto target = gm.selectedGuildMember();
     if (target is null)
         return false;
-    const guildName = target.guilding.ownGuild().name;
+    const guildName = target.guild.current().name;
     gm.greenSystemMessage(format!"Disbanded Guild: %s"(guildName));
     gm.gmLog(format!"Disbanded guild %s"(guildName));
     target.gmDisbandGuild();

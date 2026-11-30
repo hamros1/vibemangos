@@ -265,7 +265,7 @@ struct UnitRef
     void threatRemoved(ulong creature)
     {
         if (kind == UnitKind.player)
-            session.swinging.threatRemoved(creature);
+            session.melee.threatRemoved(creature);
     }
 
     /// An aura this unit cast on `target` ticked: its effect, done by its caster (`dmangos.world.spells.auraapplication.periodicTick`).
@@ -583,7 +583,7 @@ void dealDamage(UnitRef attacker, UnitRef victim, uint damage, const Blow blow)
         case UnitKind.none:
             break;
         case UnitKind.player:
-            victim.session.swinging.parried();
+            victim.session.melee.parried();
             break;
         case UnitKind.creature:
             if (victim.creature.ai !is null)
@@ -712,7 +712,7 @@ private void creatureDamaged(UnitRef attacker, UnitRef victim, uint damage, cons
         return;
     }
     if (credited !is null)
-        return credited.swinging.killedCreature(creature); // the player's kill: its rewards
+        return credited.melee.killedCreature(creature); // the player's kill: its rewards
     map.creatureDeath(creature);
 }
 

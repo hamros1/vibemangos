@@ -276,7 +276,7 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
         break;
     case SpellEffect.sendEvent: // SPELL_EFFECT_SEND_EVENT: the event's script, the caster its source and a game object its target
         if (p !is null)
-            if (auto copy = p.battlefield.currentBattleground())
+            if (auto copy = p.battlefield.current())
             {
                 import dmangos.world.instances.alterac : AlteracRules;
                 if (auto rules = cast(AlteracRules) copy.rules)
@@ -368,7 +368,7 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
         if (p is null) // a creature opens none (`EffectOpenLock`: "No Player Caster")
             break;
         if (c.targets.gameObject)
-            p.objectUse.openLock(spell, i, c.targets.gameObject, c.castItemEntry);
+            p.objects.openLock(spell, i, c.targets.gameObject, c.castItemEntry);
         else if (c.targets.item)
             p.professions.openItemLock(spell, i, c.targets.item, c.castItemEntry);
         break;

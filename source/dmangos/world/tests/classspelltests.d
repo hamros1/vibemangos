@@ -338,7 +338,7 @@ unittest
     a.hero.read();
     foreach (attempt; 0 .. 30)
     {
-        a.me.swinging.swing(a.foe, imported!"dmangos.world.combat".AttackType.mainHand);
+        a.me.melee.swing(a.foe, imported!"dmangos.world.combat".AttackType.mainHand);
         if (a.damageLogs().canFind!(l => l[0] == 25741 && l[1] > 0))
             break;
         assert(attempt < 29, "a swing lands");
@@ -1225,7 +1225,7 @@ unittest
             a.player.values.set!UNIT_FIELD_MINDAMAGE(300.0f);
             a.player.values.set!UNIT_FIELD_MAXDAMAGE(400.0f);
             a.hero.read();
-            a.me.swinging.swing(a.foe, imported!"dmangos.world.combat".AttackType.mainHand);
+            a.me.melee.swing(a.foe, imported!"dmangos.world.combat".AttackType.mainHand);
             foreach (l; a.damageLogs())
                 if (l[0] == 25742)
                     return l[1];
@@ -1344,7 +1344,7 @@ unittest
     {
         if (!a.hasAura(12292)) // (its strikes may miss, and its charges run out)
             a.cast_(12292);
-        a.me.swinging.swing(a.foe, imported!"dmangos.world.combat".AttackType.mainHand);
+        a.me.melee.swing(a.foe, imported!"dmangos.world.combat".AttackType.mainHand);
         if (second.values.get!UNIT_FIELD_HEALTH < 10_000)
             break;
     }
@@ -1451,7 +1451,7 @@ unittest
     uint[2][] logs;
     foreach (attempt; 0 .. 60)
     {
-        a.me.swinging.swing(a.foe, imported!"dmangos.world.combat".AttackType.mainHand);
+        a.me.melee.swing(a.foe, imported!"dmangos.world.combat".AttackType.mainHand);
         logs = a.damageLogs();
         if (logs.canFind!(l => l[0] == 20424))
             break;

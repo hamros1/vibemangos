@@ -709,7 +709,7 @@ private bool swingUntil(ref RealWorld w, ref TestClient who, ulong target, scope
         auto creature = creatureOf(w, target);
         creature.values.set!UNIT_FIELD_HEALTH(creature.values.get!UNIT_FIELD_MAXHEALTH);
         me.player.values.set!UNIT_FIELD_HEALTH(me.player.values.get!UNIT_FIELD_MAXHEALTH);
-        me.swinging.swing(creature, AttackType.mainHand);
+        me.melee.swing(creature, AttackType.mainHand);
         if (done())
             return true;
         w.now += 4.seconds;
@@ -916,7 +916,7 @@ unittest
             paladin.read();
             auto creature = creatureOf(w, hogger);
             creature.values.set!UNIT_FIELD_HEALTH(creature.values.get!UNIT_FIELD_MAXHEALTH);
-            me.swinging.swing(creature, AttackType.mainHand);
+            me.melee.swing(creature, AttackType.mainHand);
             ++swings;
             const lo = me.player.values.get!UNIT_FIELD_MINDAMAGE * 0.7f, hi = me.player.values.get!UNIT_FIELD_MAXDAMAGE * 0.7f;
             foreach (d; damageOf(paladin, 20424))
@@ -967,7 +967,7 @@ unittest
             auto creature = creatureOf(w, hogger);
             creature.values.set!UNIT_FIELD_HEALTH(creature.values.get!UNIT_FIELD_MAXHEALTH);
             me.player.values.set!UNIT_FIELD_HEALTH(100u);
-            me.swinging.swing(creature, AttackType.mainHand);
+            me.melee.swing(creature, AttackType.mainHand);
             if (row[1] == 20170)
                 seen = creature.auras.find(20170) !is null;
             else
@@ -1010,7 +1010,7 @@ unittest
                 paladin.read();
                 auto creature = creatureOf(w, hogger);
                 creature.values.set!UNIT_FIELD_HEALTH(creature.values.get!UNIT_FIELD_MAXHEALTH);
-                me.swinging.swing(creature, AttackType.mainHand);
+                me.melee.swing(creature, AttackType.mainHand);
                 foreach (p; paladin.read())
                     if (p.opcode == Opcode.SMSG_SPELLHEALLOG || p.opcode == Opcode.SMSG_SPELLENERGIZELOG)
                     {
@@ -1980,7 +1980,7 @@ unittest
     auto totem = summoned(w, who, searingTotem);
     pass(w, who, 1000.msecs);
     assert(!totem.ai.castingNow, "idle creatures and unrelated fights leave the totem idle");
-    assert(!me.swinging.inCombat, "the totem cannot pull a creature on the shaman");
+    assert(!me.melee.inCombat, "the totem cannot pull a creature on the shaman");
 
     engaged.ai.react = ReactState.defensive;
     dealDamage(ally.session.inWorld.unit, map.unitOf(engaged), 0, Blow.spell());

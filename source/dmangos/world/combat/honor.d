@@ -508,7 +508,7 @@ mixin template HonorHandlers()
             return;
         const flagged = (victim.values.get!UNIT_FIELD_FLAGS & UnitFlags.pvp) != 0;
         const gray = isGray(player.data.level, victim.values.get!UNIT_FIELD_LEVEL);
-        if (victim.template_.civilian && flagged && gray && isEnemy(victim.ai.relatingOf(), swinging.relatingNow(), env.clientData))
+        if (victim.template_.civilian && flagged && gray && isEnemy(victim.ai.relatingOf(), melee.relatingNow(), env.clientData))
             addHonorPoints(dishonorableKillPoints(player.data.level), HonorType.dishonorable, 3,
                 victim.template_.entry, victim.guid, 0);
         else if (victim.template_.racialLeader)
@@ -673,7 +673,7 @@ mixin template HonorHandlers()
         const p = player.position, q = other.player.position;
         if (p.distanceSq2d(q) > 28.0f ^^ 2)
             return;
-        if (other !is this && canAttack(swinging.relatingNow(), other.swinging.relatingNow(), env.clientData))
+        if (other !is this && canAttack(melee.relatingNow(), other.melee.relatingNow(), env.clientData))
             return;
         deliver(imported!"dmangos.protocol.battleground".inspectHonorStats(request.guid, other.player.values,
             cast(ubyte) rankInfo(cast(ubyte) other.honorStored.highestRank).visualRank));

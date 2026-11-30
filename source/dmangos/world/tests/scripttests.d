@@ -277,7 +277,7 @@ unittest
     auto cannon = cast(GameObject) map.findObject(makeDoorGuid(cannonEntry, 90010));
     auto door = cast(GameObject) map.findObject(makeDoorGuid(ironCladDoor, 90011));
     assert(cannon !is null && cannon.behaviour && door.goState == 1);
-    hero.session.inWorld.objectUse.useGameObject(cannon);
+    hero.session.inWorld.objects.use(cannon);
     assert(door.goState == 1, "not at once");
     context.update(now);
     now += 600.msecs;
@@ -1266,7 +1266,7 @@ unittest
         return n;
     }
 
-    hero.session.inWorld.objectUse.useGameObject(theGong);
+    hero.session.inWorld.objects.use(theGong);
     assert(fiends == 8, "the first wave");
     assert(theGong.values.get!GAMEOBJECT_FLAGS & 0x10, "the gong is silent while they live");
 }
@@ -1378,12 +1378,12 @@ unittest
         }
     }
 
-    hero.session.inWorld.objectUse.useGameObject(theFire);
+    hero.session.inWorld.objects.use(theFire);
     run(5);
     assert(theFire.goState == 1 && snapjaws == 0, "not while Kelris lives");
     boss.die(map, context.unixTime);
     context.deadCreatures.creatureDied(boss);
-    hero.session.inWorld.objectUse.useGameObject(theFire);
+    hero.session.inWorld.objects.use(theFire);
     run(5);
     assert(theFire.goState == 0 && snapjaws == 3, "lit: the first wave comes");
 }

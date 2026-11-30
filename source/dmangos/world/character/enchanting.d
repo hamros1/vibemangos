@@ -197,7 +197,7 @@ final class Enchanting
                 const skill = me.player.skillValue(ability.skillId);
                 if (skill[1] == 0)
                     return; // not known
-                me.objectUse.updateSkillPro(ability.skillId, craftSkillChance(skill[0], ability.maxValue, ability.minValue), 1);
+                me.objects.updateSkillPro(ability.skillId, craftSkillChance(skill[0], ability.maxValue, ability.minValue), 1);
                 return;
             }
     }

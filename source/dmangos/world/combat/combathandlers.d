@@ -12,7 +12,7 @@ module dmangos.world.combat.combathandlers;
 
 
 /// See the module documentation.
-final class Swinging
+final class Melee
 {
     import dmangos.world.social.group : GroupUpdate;
     import dmangos.protocol.unit : ServerStandStateUpdate;
@@ -147,14 +147,14 @@ final class Swinging
                 killer = playerOnMap(attacker.creature.petOwner);
             if (killer !is null && killer !is me)
                 killer.playerKilledByMe(me);
-            if (auto copy = me.battlefield.currentBattleground()) // the battleground counts the death and the kill
+            if (auto copy = me.battlefield.current()) // the battleground counts the death and the kill
                 copy.playerKilled(victim: me.player.guid,
                     killer: killer !is null && killer !is me ? killer.player.guid : blow.remotePlayer);
             // Gear wears by a tenth unless a player's side killed (the player, its pet, totem or guardian), nor in
             // a battleground (`Unit::DealDamage`: `!responsiblePlayer && !InBattleGround()`).
             const byPlayerSide = blow.remotePlayer != 0 || attacker.kind == UnitKind.player || (attacker.kind == UnitKind.creature
                 && (attacker.creature.petOwner || attacker.creature.totemOwner || attacker.creature.guardianOwner));
-            me.death.playerDied(!byPlayerSide && me.battlefield.currentBattleground() is null);
+            me.death.playerDied(!byPlayerSide && me.battlefield.current() is null);
         }
     }
 
@@ -221,7 +221,7 @@ package(dmangos.world):
             auto other = playerOnMap(request.guid);
             if (other !is null && other !is me)
             {
-                if (!canAttackNow(relatingNow, other.swinging.relatingNow, me.env.clientData,
+                if (!canAttackNow(relatingNow, other.melee.relatingNow, me.env.clientData,
                     me.groups.sameGroup(me.player.guid, other.player.guid)))
                     return me.map.sendToWatchers(me, attackStopPacket(me.player.guid, other.player.guid,
                         false), true);
@@ -250,7 +250,7 @@ package(dmangos.world):
         if (me.crowdControl.npcCharmer)
             return;
         const meleeOn = meleeAttacking && attacking != 0;
-        stopAttack(true);
+        stop(true);
         if (!meleeOn)
             me.map.sendToWatchers(me, attackStopPacket(me.player.guid, 0, false), true);
     }
@@ -292,7 +292,7 @@ package(dmangos.world):
                 meleeAttackStart(victim);
                 return true;
             }
-            stopAttack(false, true);
+            stop(false, true);
         }
         attacking = victim.guid;
         victim.attackers[me.player.guid] = true;
@@ -326,7 +326,7 @@ package(dmangos.world):
         if (!me.player.alive || me.mounting.mounted)
             return;
         if (attacking && attacking != other.player.guid)
-            stopAttack(false, true);
+            stop(false, true);
         attacking = other.player.guid;
         if (me.player.fighter.dualWield)
             attackTimer[AttackType.offHand] = me.player.stats.attackTime[AttackType.offHand] / 2;
@@ -402,7 +402,7 @@ package(dmangos.world):
      * Stops attacking. Unless the client asked, it is told to stop swinging
      * (`SMSG_CANCEL_COMBAT`); `targetSwitch` is set when another target follows at once.
      */
-    package(dmangos.world) void stopAttack(bool clientInitiated, bool targetSwitch = false)
+    package(dmangos.world) void stop(bool clientInitiated, bool targetSwitch = false)
     {
         if (me.player is null)
             return;
@@ -464,9 +464,9 @@ package(dmangos.world):
             error = SwingError.badFacing;
         else if (!target.alive)
             error = SwingError.targetNotAlive;
-        else if (!canAttack(relatingNow, other.swinging.relatingNow, me.env.clientData,
+        else if (!canAttack(relatingNow, other.melee.relatingNow, me.env.clientData,
             me.groups.sameGroup(me.player.guid, other.player.guid)))
-            return stopAttack(false); // the duel is over
+            return stop(false); // the duel is over
         else
         {
             if (attackTimer[AttackType.mainHand] == 0)
@@ -512,7 +512,7 @@ package(dmangos.world):
         {
             auto other = playerOnMap(attacking);
             if (other is null)
-                return stopAttack(false);
+                return stop(false);
             return updateMeleeAgainstPlayer(other);
         }
         const self = me.player.fighter;
@@ -768,8 +768,8 @@ package(dmangos.world):
         foreach (guid, _; victim.attackers)
             if (auto other = playerOnMap(guid))
                 if (other !is me)
-                    other.swinging.stopAttack(false);
-        stopAttack(false);
+                    other.melee.stop(false);
+        stop(false);
         if (victim.petOwner)
         {
             // Another's pet (a kill by a spell or a GM): dead for its owner, no reward.
@@ -1276,7 +1276,7 @@ unittest
     assert(victim.player.values.get!UNIT_FIELD_HEALTH == 100 && !replies.length, "only the creature owner can send");
     owner.remoteSpells.creatureSwingArrived(1, first);
     owner.remoteSpells.creatureSwingArrived(1, first);
-    assert(victim.player.values.get!UNIT_FIELD_HEALTH == afterFirst && victim.swinging.inCombat && !victim.hasAuraOf(shield));
+    assert(victim.player.values.get!UNIT_FIELD_HEALTH == afterFirst && victim.melee.inCombat && !victim.hasAuraOf(shield));
     assert(replies.length == 1 && replies[0].damage == damage - 7 && replies[0].retaliation.length == 1);
     assert(opcodesOf(client.read()).count(Opcode.SMSG_ATTACKERSTATEUPDATE) == 1);
     const confirmation = throughWire(replies[0]);
@@ -1528,16 +1528,16 @@ unittest
     MeleeDamage hit;
     hit.outcome = MeleeHitOutcome.normal;
     hit.damage = 20;
-    assert(me.swinging.swingRage(hit, AttackType.mainHand) == rageReward(level, 20, true));
+    assert(me.melee.swingRage(hit, AttackType.mainHand) == rageReward(level, 20, true));
     const range = me.player.stats.damage[AttackType.mainHand];
     const average = cast(uint)((range.min + range.max) / 2);
     assert(average > 0);
     MeleeDamage dodged;
     dodged.outcome = MeleeHitOutcome.dodge;
-    assert(me.swinging.swingRage(dodged, AttackType.mainHand) == rageReward(level, average, true) * 3 / 4);
+    assert(me.melee.swingRage(dodged, AttackType.mainHand) == rageReward(level, average, true) * 3 / 4);
     dodged.outcome = MeleeHitOutcome.parry;
-    assert(me.swinging.swingRage(dodged, AttackType.mainHand) == rageReward(level, average, true) * 3 / 4);
+    assert(me.melee.swingRage(dodged, AttackType.mainHand) == rageReward(level, average, true) * 3 / 4);
     MeleeDamage missed;
     missed.outcome = MeleeHitOutcome.miss;
-    assert(me.swinging.swingRage(missed, AttackType.mainHand) == 0);
+    assert(me.melee.swingRage(missed, AttackType.mainHand) == 0);
 }

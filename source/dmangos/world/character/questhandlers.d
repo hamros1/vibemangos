@@ -236,7 +236,7 @@ private:
     /// Whether this player may take `quest` now: every requirement met.
     package(dmangos.world) bool canTakeQuest(const ref Quest quest)
     {
-        if (auto bg = battlefield.currentBattleground())
+        if (auto bg = battlefield.current())
         {
             import dmangos.world.instances.alterac : AlteracRules;
             if (auto rules = cast(AlteracRules) bg.rules)
@@ -331,13 +331,13 @@ private:
     {
         import dmangos.world.instances.alterac : AlteracRules;
         import dmangos.world.instances.alteracassaults : groundQuest;
-        if (auto bg = battlefield.currentBattleground())
+        if (auto bg = battlefield.current())
             if (auto rules = cast(AlteracRules) bg.rules)
                 if (player.guid in bg.members && !rules.airQuestAllowed(quest.id, bg.members[player.guid].team))
                     return false;
         if (quest.id == groundQuest[0] || quest.id == groundQuest[1])
         {
-            auto bg = battlefield.currentBattleground();
+            auto bg = battlefield.current();
             if (bg is null || player.guid !in bg.members)
                 return false;
             const side = bg.members[player.guid].team;
@@ -393,7 +393,7 @@ private:
             return true;
         }
         auto go = cast(GameObject) map.findObject(guid);
-        if (go is null || transferring || player.deathState != DeathState.alive || !objectUse.withinInteraction(go, 2))
+        if (go is null || transferring || player.deathState != DeathState.alive || !objects.withinInteraction(go, 2))
             return false;
         const entry = go.template_.entry;
         giver = QuestGiver(go.guid, env.worldData.quests.gameObjectStarts.get(entry, null),
@@ -926,11 +926,11 @@ private:
 
     void rewardQuest(const ref Quest quest, uint reward)
     {
-        if (auto copy = battlefield.currentBattleground())
+        if (auto copy = battlefield.current())
             if (copy.paused)
                 return systemMessage("This battleground is paused.");
         scope (success) // a battleground's turn-ins (Alterac Valley's armor scraps, its offerings)
-            if (auto copy = battlefield.currentBattleground())
+            if (auto copy = battlefield.current())
             {
                 copy.rules.questRewarded(copy, player.guid, quest.id);
                 copy.objectiveChanged();
