@@ -113,6 +113,7 @@ mixin template CreatureCasting()
         int castTimer;                 // until it goes off
         bool castAuraMustBeAbsent;
         bool castAtSelectedChannelTarget;
+        imported!"dmangos.world.spells.classspells".CustomValues castCustom; // its values, kept until it goes off
         const(SpellInfo)* nextSwing;   // a spell on its next swing
         bool combatMovement_ = true;   // it chases its victim
         bool rangedModeSet;            // its script keeps it at a distance to cast
@@ -190,6 +191,11 @@ mixin template CreatureCasting()
             writer.put(castTimer);
             writer.put(castAuraMustBeAbsent);
             writer.put(castAtSelectedChannelTarget);
+            foreach (value; castCustom.values)
+                writer.put(value);
+            writer.put(castCustom.which);
+            writer.put(castCustom.alwaysHits);
+            writer.put(castCustom.by is null ? 0u : castCustom.by.id);
         }
     }
 
@@ -204,6 +210,12 @@ mixin template CreatureCasting()
             castTimer = reader.read!int;
             castAuraMustBeAbsent = reader.read!bool;
             castAtSelectedChannelTarget = reader.read!bool;
+            foreach (ref value; castCustom.values)
+                value = reader.read!int;
+            castCustom.which = reader.read!ubyte;
+            castCustom.alwaysHits = reader.read!bool;
+            const by = reader.read!uint;
+            castCustom.by = by ? lore.spellInfo(by) : null;
         }
     }
 
@@ -764,6 +776,7 @@ mixin template CreatureCasting()
         castTimer = time;
         castAuraMustBeAbsent = (flags & castAuraNotPresent) != 0;
         castAtSelectedChannelTarget = selectedChannelTarget;
+        castCustom = custom;
         world_.wake(me.guid);
         if (!me.spline.finalized)
             stopMoving(me, world_);
@@ -805,7 +818,7 @@ mixin template CreatureCasting()
             return;
         auto spell = casting_;
         casting_ = null;
-        go(spell, castTarget, true, castAuraMustBeAbsent, null, CustomValues.init, castAtSelectedChannelTarget);
+        go(spell, castTarget, true, castAuraMustBeAbsent, null, castCustom, castAtSelectedChannelTarget);
     }
 
     private int[7] schoolLockMs; /// each school's lockout left (an interrupt's), in milliseconds
@@ -3031,6 +3044,56 @@ unittest
     assert(went == tries, "every cast went");
     assert(told > 0, "some casts missed, dodged or parried");
     assert(told < tries / 2, "most land");
+}
+
+// A creature's spell with a cast time goes off with the values it was cast with (design audit A1).
+unittest
+{
+    import core.time : MonoTime;
+    import dmangos.dbc : buildDbc;
+    import dmangos.world.data.clientdata : factionTemplateFormat, spellCastTimesFormat, spellRangeFormat;
+    import dmangos.world.creatures.creature : Creature;
+    import dmangos.world.objects.movement : Position;
+    import dmangos.world.objects : HighGuid, makeGuid;
+    import dmangos.world.spells.classspells : CustomValues;
+    import dmangos.world.spells.spellhandlers : testSpell;
+    import dmangos.world.tests.testclient;
+    import dmangos.world.tests.testdata;
+    import dmangos.world.objects.updatefields;
+
+    auto db = newDatabase();
+    auto context = newCreationContext(db);
+    auto now = MonoTime.currTime;
+    context.clock = () => now;
+    import dmangos.bytes : bits = floatBits;
+    context.client.spellRanges = typeof(context.client.spellRanges).parse(buildDbc(spellRangeFormat,
+        [[1u, bits(0), bits(30), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]]), "SpellRange.dbc");
+    context.client.spellCastTimes = typeof(context.client.spellCastTimes).parse(buildDbc(spellCastTimesFormat,
+        [[2u, 1500, 0, 1500]]), "SpellCastTimes.dbc"); // a second and a half
+    enum uint bolt = 95302;
+    context.data.spells.spells[bolt] = testSpell(bolt, 2, 6, 10, 2); // 10 damage at an enemy, cast in 1.5 s
+    auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f, 1.97f));
+    anduin.read();
+    auto map = context.map(0);
+    auto keeper = cast(Creature) map.findObject(makeGuid(HighGuid.unit, creatureInnkeeper, innkeeperSpawn));
+    enum uint players = 1, monsters = 8;
+    auto me = anduin.session.inWorld.player;
+    const humans = me.values.get!UNIT_FIELD_FACTIONTEMPLATE;
+    context.client.factionTemplates = typeof(context.client.factionTemplates).parse(buildDbc(factionTemplateFormat,
+        [[humans, 1, 0, players | 2, 2, monsters, 0, 0, 0, 0, 0, 0, 0, 0], [14u, 14, 0, monsters, 0, players, 0, 0, 0,
+        0, 0, 0, 0, 0]]), "FactionTemplate.dbc");
+    keeper.factionTemplate = context.client.factionTemplates.lookup(14);
+    me.values.set!UNIT_FIELD_MAXHEALTH(5000u);
+    me.values.set!UNIT_FIELD_HEALTH(5000u);
+
+    keeper.ai.moveInLineOfSight(map.unit(me.guid), map);
+    auto custom = CustomValues.first(321);
+    custom.alwaysHits = true;
+    assert(keeper.ai.castSpell(bolt in context.data.spells.spells, me.guid, 0, custom));
+    const before = me.values.get!UNIT_FIELD_HEALTH;
+    keeper.ai.update(map, 1600);
+    const taken = before - me.values.get!UNIT_FIELD_HEALTH;
+    assert(taken >= 100, "the custom 321 (less what is resisted), not the spell's 10 (and a swing)");
 }
 
 // A creature's summons (a wild summon's two beside it), its knockback on a player, its drain of a player's power.
