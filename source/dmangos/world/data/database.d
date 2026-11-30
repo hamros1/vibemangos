@@ -1272,13 +1272,16 @@ struct LookupResult
 /// `account_logons.loginSource` for connections to the world server.
 enum uint loginSourceMangosd = 1;
 
-/// `WorldDatabase` on the MySQL login and characters databases.
-final class MySqlWorldDatabase : WorldDatabase, WriteLedger
+/**
+ * `WorldDatabase` on the MySQL login and characters databases: the methods that do more than one statement's work
+ * here, the rest forwarded to the statements of the same name (`MySqlWorldDatabase`, generated).
+ */
+abstract class MySqlWorldDatabaseBase : WorldDatabase, WriteLedger
 {
     private MySqlConnection login;
     private MySqlConnection characterDb;
     private MySqlConnection world;
-    private CharacterStatements statements;
+    protected CharacterStatements statements;
     private bool temporaryCounterReady;
     private WorldCatalogJournal catalog;
 
@@ -1327,36 +1330,7 @@ final class MySqlWorldDatabase : WorldDatabase, WriteLedger
         });
     }
 
-    GuidCounters highestGuids() { return statements.highestGuids(); }
-    bool nameTaken(string name) { return statements.nameTaken(name); }
-    uint accountCharacterTotal(uint accountId) { return statements.accountCharacterTotal(accountId); }
-    uint realmCharacterCount(uint accountId) { return statements.realmCharacterCount(accountId); }
-    ubyte[] characterRaces(uint accountId) { return statements.characterRaces(accountId); }
-    bool hasTutorialData(uint accountId) { return statements.hasTutorialData(accountId); }
     Nullable!CharacterOwner characterOwner(uint guid) { return statements.owner(guid); }
-    bool isGuildLeader(uint guid) { return statements.isGuildLeader(guid); }
-    Nullable!CharacterData loadCharacter(uint guid) { return statements.loadCharacter(guid); }
-    void insertHomeBind(uint guid, const HomeBind bind) { statements.insertHomeBind(guid, bind); }
-    void updateHomeBind(uint guid, const HomeBind bind) { statements.updateHomeBind(guid, bind); }
-    void setOnline(uint guid, uint accountId, bool online, uint realmId)
-    {
-        statements.setOnline(guid, accountId, online, realmId);
-    }
-    void markAllOffline(uint realmId) { statements.markAllOffline(realmId); }
-    void saveProgress(const ref CharacterProgress progress) { statements.saveProgress(progress); }
-    void setActionButton(uint guid, ubyte button, uint action, ubyte type)
-    {
-        statements.setActionButton(guid, button, action, type);
-    }
-    void saveTutorials(uint accountId, const uint[tutorialFields] tutorials)
-    {
-        statements.saveTutorials(accountId, tutorials);
-    }
-    void saveCorpse(const ref CorpseRecord c) { statements.saveCorpse(c); }
-    void deleteCorpse(uint player) { statements.deleteCorpse(player); }
-    Nullable!CorpseRecord loadCorpse(uint player) { return statements.loadCorpse(player); }
-    void saveCreatureRespawn(uint spawnGuid, long respawnTime) { statements.saveCreatureRespawn(spawnGuid, respawnTime); }
-    CreaturePoolState[uint] loadCreaturePoolStates(uint realm) { return statements.loadCreaturePoolStates(realm); }
     bool updateCreaturePoolState(uint realm, uint pool, ulong revision, uint spawn, long due,
         const InstanceCorpseRecord corpse = InstanceCorpseRecord.init)
     {
@@ -1375,8 +1349,6 @@ final class MySqlWorldDatabase : WorldDatabase, WriteLedger
         return changed;
     }
 
-    GameObjectPoolState[uint] loadGameObjectPoolStates(uint realm) { return statements.loadGameObjectPoolStates(realm); }
-
     bool updateGameObjectPoolState(uint realm, uint pool, const ref GameObjectPoolState state, uint exhaustedChest = 0)
     {
         if (!exhaustedChest)
@@ -1389,43 +1361,10 @@ final class MySqlWorldDatabase : WorldDatabase, WriteLedger
         });
         return changed;
     }
-    void saveAuras(uint player, const(AuraRecord)[] auras) { statements.saveAuras(player, auras); }
-    void saveCooldowns(uint player, const(CooldownRecord)[] cooldowns) { statements.saveCooldowns(player, cooldowns); }
-    void saveTalentReset(uint player, uint cost, long time) { statements.saveTalentReset(player, cost, time); }
-    SocialRow[] loadSocial(uint player) { return statements.loadSocial(player); }
-    GuildRecord[] loadGuilds() { return statements.loadGuilds(); }
-    Nullable!GuildRecord loadGuild(uint id) { return statements.loadGuild(id); }
-    ulong guildRevision() { return statements.guildRevision(); }
     ulong commitGuildChange(scope bool delegate(WorldDatabase db, ulong revision) change)
     {
         return statements.commitGuildChange((ulong revision) => change(this, revision));
     }
-    uint nextGuildId() { return statements.nextGuildId(); }
-    void saveGuild(const ref GuildRecord guild) { statements.saveGuild(guild); }
-    void saveGuildRanks(uint guild, const(GuildRankRecord)[] ranks) { statements.saveGuildRanks(guild, ranks); }
-    void saveGuildMember(uint guild, uint member, uint rank, string publicNote, string officerNote)
-    {
-        statements.saveGuildMember(guild, member, rank, publicNote, officerNote);
-    }
-    void deleteGuildMember(uint member) { statements.deleteGuildMember(member); }
-    void saveGuildEvent(uint guild, const ref GuildEventRecord event) { statements.saveGuildEvent(guild, event); }
-    void deleteGuild(uint guild) { statements.deleteGuild(guild); }
-    Nullable!PetitionRecord loadPetition(uint petition) { return statements.loadPetition(petition); }
-    void createPetition(uint owner, uint petition, string name) { statements.createPetition(owner, petition, name); }
-    void signPetition(uint owner, uint petition, uint player, uint account)
-    {
-        statements.signPetition(owner, petition, player, account);
-    }
-    bool accountSignedPetition(uint account, uint petition) { return statements.accountSignedPetition(account, petition); }
-    void deletePetition(uint petition) { statements.deletePetition(petition); }
-    void deletePetitionsOf(uint player) { statements.deletePetitionsOf(player); }
-    void saveSocial(uint player, uint other, ubyte flags) { statements.saveSocial(player, other, flags); }
-    bool isIgnoring(uint player, uint other) { return statements.isIgnoring(player, other); }
-    void loadTalentReset(uint player, out uint cost, out long time) { statements.loadTalentReset(player, cost, time); }
-    CooldownRecord[] loadCooldowns(uint player) { return statements.loadCooldowns(player); }
-    PetRecord[] loadPets(uint owner) { return statements.loadPets(owner); }
-    string loadPlayerSummons(uint player) { return statements.loadPlayerSummons(player); }
-    void savePlayerSummons(uint player, string state) { statements.savePlayerSummons(player, state); }
     void savePlayerRecovery(const ref CharacterProgress progress, string state)
     {
         characterDb.transaction({
@@ -1433,80 +1372,7 @@ final class MySqlWorldDatabase : WorldDatabase, WriteLedger
             statements.savePlayerSummons(progress.guid, state);
         });
     }
-    string loadGmSession(uint player) { return statements.loadGmSession(player); }
-    void saveGmSession(uint player, string state) { statements.saveGmSession(player, state); }
-    PartySummonCheckpoint loadPartySummonOffer(uint player) { return statements.loadPartySummonOffer(player); }
-    bool publishPartySummonOffer(uint player, ulong sequence, string state)
-    {
-        return statements.publishPartySummonOffer(player, sequence, state);
-    }
-    bool consumePartySummonOffer(uint player, ulong sequence)
-    {
-        return statements.consumePartySummonOffer(player, sequence);
-    }
-    void deletePartySummonOffer(uint player) { statements.deletePartySummonOffer(player); }
-    void savePet(const ref PetRecord pet) { statements.savePet(pet); }
-    void setPetSlot(uint owner, uint pet, uint slot) { statements.setPetSlot(owner, pet, slot); }
-    void deletePet(uint owner, uint pet) { statements.deletePet(owner, pet); }
-    uint loadStableSlots(uint player) { return statements.loadStableSlots(player); }
-    void saveStableSlots(uint player, uint slots) { statements.saveStableSlots(player, slots); }
-    AuraRecord[] loadAuras(uint player) { return statements.loadAuras(player); }
-    void saveReputation(uint player, const(ReputationRecord)[] rows) { statements.saveReputation(player, rows); }
-    ReputationRecord[] loadReputation(uint player) { return statements.loadReputation(player); }
-    HonorRecord loadHonor(uint player) { return statements.loadHonor(player); }
-    BattlegroundData loadBattlegroundData(uint player) { return statements.loadBattlegroundData(player); }
-    void saveBattlegroundData(uint player, const BattlegroundData data) { statements.saveBattlegroundData(player, data); }
-    void savePvpStats(const PvpStatsBattleground battle, const(PvpStatsPlayer)[] players)
-    {
-        statements.savePvpStats(battle, players);
-    }
-    void saveHonor(uint player, const HonorColumns columns, const(HonorPointRecord)[] added)
-    {
-        statements.saveHonor(player, columns, added);
-    }
-    uint nextHonorMaintenance() { return statements.nextHonorMaintenance(); }
-    void setNextHonorMaintenance(uint day) { statements.setNextHonorMaintenance(day); }
-    uint oldestHonorDay() { return statements.oldestHonorDay(); }
-    HonorWeekEntry[] honorWeek(uint from, uint until) { return statements.honorWeek(from, until); }
-    void setHonorRating(uint player, float rating, uint standing, bool setStanding)
-    {
-        statements.setHonorRating(player, rating, standing, setStanding);
-    }
-    void clearHonorStandings() { statements.clearHonorStandings(); }
-    void foldHonorPoints(uint day) { statements.foldHonorPoints(day); }
-    void saveQuestStatus(uint player, const(QuestStatus)[] quests) { statements.saveQuestStatus(player, quests); }
     void sendMail(const ref MailRecord mail) { statements.sendMailRecord(mail); }
-    MailRecord[] loadMail(uint receiver) { return statements.loadMail(receiver); }
-    Nullable!MailRecord mailById(uint id) { return statements.mailById(id); }
-    void updateMail(const ref MailRecord mail) { statements.updateMail(mail); }
-    void deleteMail(uint id) { statements.deleteMail(id); }
-    MailRecord[] expiredMail(long now) { return statements.expiredMail(now); }
-    void deleteLooseItem(uint guid) { statements.deleteLooseItem(guid); }
-    void saveItemText(uint id, string text) { statements.saveItemText(id, text); }
-    string itemText(uint id) { return statements.itemText(id); }
-    void saveLooseItem(const ref ItemRecord item, uint owner) { statements.saveLooseItem(item, owner); }
-    Nullable!ItemRecord looseItem(uint guid) { return statements.looseItem(guid); }
-    uint[2] characterRaceAccount(uint guid) { return statements.characterRaceAccount(guid); }
-    long[uint] loadCreatureRespawns() { return statements.loadCreatureRespawns(); }
-    void insertAuction(const ref AuctionRecord auction) { statements.insertAuction(auction); }
-    AuctionRecord[] loadAuctions(uint houseId) { return statements.loadAuctions(houseId); }
-    Nullable!AuctionRecord auctionById(uint id) { return statements.auctionById(id); }
-    bool bidOnAuction(uint id, uint oldBidder, uint oldBid, uint bidder, uint bid)
-    {
-        return statements.bidOnAuction(id, oldBidder, oldBid, bidder, bid);
-    }
-    bool deleteAuction(uint id, uint bid) { return statements.deleteAuction(id, bid); }
-    AuctionRecord[] expiredAuctions(long now) { return statements.expiredAuctions(now); }
-    uint maxAuctionId() { return statements.maxAuctionId(); }
-    void saveGameObjectRespawn(uint spawnGuid, long respawnTime) { statements.saveGameObjectRespawn(spawnGuid, respawnTime); }
-    long[uint] loadGameObjectRespawns() { return statements.loadGameObjectRespawns(); }
-    InstanceRecords loadInstances() { return statements.loadInstances(); }
-    void saveInstance(uint id, uint map, long resetTime) { statements.saveInstance(id, map, resetTime); }
-    void deleteInstance(uint id) { statements.deleteInstance(id); }
-    void saveInstanceData(uint id, string data) { statements.saveInstanceData(id, data); }
-    void saveInstanceChest(const InstanceChestRecord chest) { statements.saveInstanceChest(chest); }
-    InstanceChestRecord[] loadOutdoorChests() { return statements.loadOutdoorChests(); }
-    InstanceChestRecord loadOutdoorChest(uint spawn) { return statements.loadOutdoorChest(spawn); }
     void finishOutdoorChest(uint spawn, long respawnAt)
     {
         characterDb.transaction({
@@ -1533,22 +1399,6 @@ final class MySqlWorldDatabase : WorldDatabase, WriteLedger
             });
         else
             statements.saveInstanceCorpse(corpse);
-    }
-    void deleteInstanceCorpse(uint instance, uint spawn) { statements.deleteInstanceCorpse(instance, spawn); }
-    void purgeExpiredOutdoorCorpses(long before) { statements.purgeExpiredOutdoorCorpses(before); }
-    InstanceCorpseRecord[] loadOutdoorCorpses() { return statements.loadOutdoorCorpses(); }
-    PickpocketRecord loadPickpocket(uint instance, uint spawn) { return statements.loadPickpocket(instance, spawn); }
-    void savePickpocket(const PickpocketRecord pocket) { statements.savePickpocket(pocket); }
-    QuestActorCheckpoint[] loadQuestActors(uint realm) { return statements.loadQuestActors(realm); }
-    void saveQuestActor(uint realm, const QuestActorCheckpoint actor) { statements.saveQuestActor(realm, actor); }
-    void deleteQuestActor(uint realm, ulong actor) { statements.deleteQuestActor(realm, actor); }
-    DungeonFightCheckpoint[] loadDungeonFights(uint instance) { return statements.loadDungeonFights(instance); }
-    void saveDungeonFight(uint instance, const DungeonFightCheckpoint fight) { statements.saveDungeonFight(instance, fight); }
-    void deleteDungeonFight(uint instance, uint spawn) { statements.deleteDungeonFight(instance, spawn); }
-    OutdoorScriptCheckpoint[] loadOutdoorScripts(uint realm) { return statements.loadOutdoorScripts(realm); }
-    bool beginOutdoorScript(uint realm, const ref OutdoorScriptCheckpoint script)
-    {
-        return statements.beginOutdoorScript(realm, script);
     }
     bool advanceOutdoorScript(uint realm, ushort origin, ulong sequence, uint cursor, bool finished,
         const(OutdoorQuestUpdate)[] updates = null, const(QuestActorCheckpoint)[] summons = null,
@@ -1593,33 +1443,10 @@ final class MySqlWorldDatabase : WorldDatabase, WriteLedger
         return true;
     }
 
-    ScriptQuestCredit[] pendingScriptQuestCredits(uint realm) { return statements.pendingScriptQuestCredits(realm); }
-
-    bool consumeScriptQuestCredit(uint realm, const ref ScriptQuestCredit credit, const(QuestStatus)[] quests)
-    {
-        return statements.consumeScriptQuestCredit(realm, credit, quests);
-    }
-
-    ulong reserveGameplaySequences(uint realm, ushort node, ulong floor, uint count)
-    {
-        return statements.reserveGameplaySequences(realm, node, floor, count);
-    }
-
-    OutdoorWorldState[] loadOutdoorWorldStates(uint realm) { return statements.loadOutdoorWorldStates(realm); }
-    void saveOutdoorWorldState(uint realm, const ref OutdoorWorldState state)
-    {
-        statements.saveOutdoorWorldState(realm, state);
-    }
-
-    OutdoorSummonRequest[] loadOutdoorSummons(uint realm) { return statements.loadOutdoorSummons(realm); }
     bool enqueueOutdoorSummon(uint realm, const ref OutdoorSummonRequest request)
     {
         statements.insertOutdoorSummon(realm, request);
         return true;
-    }
-    bool outdoorSummonsPending(uint realm, ushort origin, ulong sequence)
-    {
-        return statements.outdoorSummonsPending(realm, origin, sequence);
     }
 
     bool commitOutdoorSummon(uint realm, const ref OutdoorSummonRequest request,
@@ -1636,11 +1463,6 @@ final class MySqlWorldDatabase : WorldDatabase, WriteLedger
             saved = true;
         });
         return saved;
-    }
-
-    bool retireOutdoorSummon(uint realm, const ref OutdoorSummonRequest request)
-    {
-        return statements.retireOutdoorSummon(realm, request);
     }
 
     bool commitOutdoorDespawn(uint realm, const ref OutdoorSummonRequest request, ulong actor, uint chest = 0,
@@ -1661,8 +1483,6 @@ final class MySqlWorldDatabase : WorldDatabase, WriteLedger
         });
         return removed;
     }
-    uint instanceMapOf(uint id) { return statements.instanceMapOf(id); }
-    uint[uint] instanceBindsOf(uint player) { return statements.instanceBindsOf(player); }
     bool instanceLimitReached(uint account, uint instance, long now)
     {
         import dmangos.world.core.context : InstanceEntry, tooManyInstances;
@@ -1691,16 +1511,6 @@ final class MySqlWorldDatabase : WorldDatabase, WriteLedger
         });
         return allowed;
     }
-    void saveInstanceBind(bool group, uint owner, uint instance, bool permanent)
-    {
-        statements.saveInstanceBind(group, owner, instance, permanent);
-    }
-    void saveInstanceRespawn(bool gameObject, uint spawnGuid, uint instance, long until)
-    {
-        statements.saveInstanceRespawn(gameObject, spawnGuid, instance, until);
-    }
-    void deleteInstanceRespawn(uint spawnGuid, uint instance) { statements.deleteInstanceRespawn(spawnGuid, instance); }
-    void deleteInstanceBind(uint guid, uint instance) { statements.deleteInstanceBind(guid, instance); }
     uint createCreatureSpawn(const ref CreatureSpawn s)
     {
         return worldSpawnId!"creature"(storeCreatureSpawn!true(s));
@@ -1992,32 +1802,6 @@ final class MySqlWorldDatabase : WorldDatabase, WriteLedger
         return 0;
     }
     void deleteGameObjectSpawn(uint guid) { world.execute!"DELETE FROM gameobject WHERE guid = ?"(guid); }
-    Nullable!NameInfo nameInfo(uint guid) { return statements.nameInfo(guid); }
-    GroupRecord[] loadGroups() { return statements.loadGroups(); }
-    GroupLootRotation loadGroupLootRotation(uint group, ushort node, ulong drop)
-    {
-        return statements.loadGroupLootRotation(group, node, drop);
-    }
-    bool recordGroupLootRotation(uint group, ushort node, ulong drop, const ref GroupLootRotation turn, long now)
-    {
-        return statements.recordGroupLootRotation(group, node, drop, turn, now);
-    }
-    bool saveLootCoinSplit(ushort issuer, ulong token, const(LootCoinCredit)[] shares)
-    {
-        return statements.saveLootCoinSplit(issuer, token, shares);
-    }
-    uint[] pendingLootCoinPlayers() { return statements.pendingLootCoinPlayers(); }
-    LootCoinRedemption redeemLootCoins(uint player, uint wallet, long now)
-    {
-        return statements.redeemLootCoins(player, wallet, now);
-    }
-    void createGroup(const ref GroupRecord group) { statements.createGroup(group); }
-    void updateGroup(const ref GroupRecord group) { statements.updateGroup(group); }
-    void deleteGroup(uint groupId) { statements.deleteGroup(groupId); }
-    void addGroupMember(uint groupId, const GroupMemberRecord member) { statements.addGroupMember(groupId, member); }
-    void updateGroupMember(const GroupMemberRecord member) { statements.updateGroupMember(member); }
-    void removeGroupMember(uint guid) { statements.removeGroupMember(guid); }
-    uint characterGuid(string name) { return statements.characterGuid(name); }
     GmNameReview[] gmNamesToReview()
     {
         return characterDb.queryAs!(GmNameReview, "SELECT guid,name FROM characters "
@@ -2030,95 +1814,16 @@ final class MySqlWorldDatabase : WorldDatabase, WriteLedger
             ~ "WHERE guid=? AND BINARY name=? AND account<>0 AND online=0 AND (at_login&1)=0")(guid, name) != 0;
     }
 
-    void renameCharacter(uint guid, string newName) { statements.renameCharacter(guid, newName); }
-    void addAtLoginFlags(uint guid, uint flags) { statements.addAtLoginFlags(guid, flags); }
-    void renameGuild(uint guildId, string name) { statements.renameGuild(guildId, name); }
-    void moveOfflineCharacter(uint guid, uint map, float x, float y, float z, uint zone)
-    {
-        statements.moveOfflineCharacter(guid, map, x, y, z, zone);
-    }
-    TicketRecord[] tickets(bool all) { return statements.tickets(all); }
-    void saveBugReport(string type, string content) { statements.saveBugReport(type, content); }
-    ushort[] gameEventStatus() { return statements.gameEventStatus(); }
-    void savePetAuras(uint pet, const(AuraRecord)[] auras) { statements.savePetAuras(pet, auras); }
-    long[uint] loadRaidResets() { return statements.loadRaidResets(); }
-    void saveGift(uint owner, uint item, uint entry, uint flags) { statements.saveGift(owner, item, entry, flags); }
-    bool loadGift(uint item, out uint entry, out uint flags) { return statements.loadGift(item, entry, flags); }
-    void deleteGift(uint item) { statements.deleteGift(item); }
-    void saveRaidReset(uint map, long time) { statements.saveRaidReset(map, time); }
-    AuraRecord[] loadPetAuras(uint pet) { return statements.loadPetAuras(pet); }
-    void savePetCooldowns(uint pet, const(ulong[2])[] cooldowns) { statements.savePetCooldowns(pet, cooldowns); }
-    ulong[2][] loadPetCooldowns(uint pet) { return statements.loadPetCooldowns(pet); }
-    void setGameEventStatus(ushort event, bool on) { statements.setGameEventStatus(event, on); }
-    uint[] charactersFor(uint raceMask, uint quest) { return statements.charactersFor(raceMask, quest); }
-    string worldState(uint id) { return statements.worldState(id); }
-    void saveWorldState(uint id, string data) { statements.saveWorldState(id, data); }
-    ServiceCheckpoint loadServiceCheckpoint(ServiceKind kind, uint realm) { return statements.loadServiceCheckpoint(kind, realm); }
-    bool saveServiceCheckpoint(ServiceKind kind, uint realm, const ref ServiceCheckpoint checkpoint)
-    {
-        return statements.saveServiceCheckpoint(kind, realm, checkpoint);
-    }
-    BattlegroundCheckpoint[] loadBattlegroundCheckpoints(uint realm, uint map, long since)
-    {
-        return statements.loadBattlegroundCheckpoints(realm, map, since);
-    }
-    bool saveBattlegroundCheckpoint(uint realm, uint map, const ref BattlegroundCheckpoint checkpoint)
-    {
-        return statements.saveBattlegroundCheckpoint(realm, map, checkpoint);
-    }
-
     bool publishBattlegroundResult(uint realm, uint match, const PvpStatsBattleground result,
         const(PvpStatsPlayer)[] scores, const(BattlegroundReward)[] rewards, bool keepStatistics)
     {
         return statements.publishBattlegroundResult(realm, match, result, scores, rewards, keepStatistics);
     }
 
-    BattlegroundReward[] pendingBattlegroundRewards()
-    {
-        return statements.pendingBattlegroundRewards();
-    }
-
-    bool payBattlegroundReward(const ref BattlegroundReward reward, const ref BattlegroundPayment payment)
-    {
-        return statements.payBattlegroundReward(reward, payment);
-    }
-
     bool saveBattlegroundCheckpoint(uint realm, uint map, const ref BattlegroundCheckpoint checkpoint,
         const(BattlegroundEventReward)[] rewards)
     {
         return statements.saveBattlegroundCheckpoint(realm, map, checkpoint, rewards);
-    }
-
-    BattlegroundEventReward[] pendingBattlegroundEventRewards()
-    {
-        return statements.pendingBattlegroundEventRewards();
-    }
-
-    bool payBattlegroundEventReward(const ref BattlegroundEventReward reward, const ref BattlegroundPayment payment)
-    {
-        return statements.payBattlegroundEventReward(reward, payment);
-    }
-    void saveAccountData(bool perCharacter, uint owner, uint type, long time, const(ubyte)[] data)
-    {
-        statements.saveAccountData(perCharacter, owner, type, time, data);
-    }
-    const(ubyte)[] accountData(bool perCharacter, uint owner, uint type)
-    {
-        return statements.accountData(perCharacter, owner, type);
-    }
-    uint addTicket(TicketRecord ticket) { return statements.addTicket(ticket); }
-    void updateTicketText(uint id, string text, long now) { statements.updateTicketText(id, text, now); }
-    void closeTicket(uint id) { statements.closeTicket(id); }
-    void deleteTicket(uint id) { statements.deleteTicket(id); }
-    void saveSpell(uint guid, uint spell, bool active, bool disabled)
-    {
-        statements.saveSpell(guid, spell, active, disabled);
-    }
-    void deleteSpell(uint guid, uint spell) { statements.deleteSpell(guid, spell); }
-    void saveSkill(uint guid, uint skill, uint value, uint max) { statements.saveSkill(guid, skill, value, max); }
-    void saveInventory(uint owner, uint money, uint playerBytes2, const(ItemChange)[] changes)
-    {
-        statements.saveInventory(owner, money, playerBytes2, changes);
     }
 
     void saveChestAward(uint owner, uint money, uint playerBytes2, const(ItemChange)[] changes,
@@ -2146,21 +1851,6 @@ final class MySqlWorldDatabase : WorldDatabase, WriteLedger
             statements.saveInventory(owner, money, playerBytes2, changes);
             statements.savePickpocket(pocket);
         });
-    }
-
-    LootAwardResult loadLootAward(const ref LootAwardKey key)
-    {
-        return statements.loadLootAward(key);
-    }
-
-    bool claimLootAward(const ref LootAwardKey key, long now)
-    {
-        return statements.claimLootAward(key, now);
-    }
-
-    void expireLootAward(const ref LootAwardKey key, long now)
-    {
-        statements.expireLootAward(key, now);
     }
 
     void saveLootAward(const ref LootAwardKey key, ubyte error, long now, uint money, uint playerBytes2,
@@ -2268,11 +1958,6 @@ final class MySqlWorldDatabase : WorldDatabase, WriteLedger
         });
     }
 
-    void deleteCharacter(uint guid, uint accountId, DeleteOptions options, uint delegate() nextMailId)
-    {
-        statements.deleteCharacter(guid, accountId, options, nextMailId);
-    }
-
     private static struct AccountRow
     {
         uint id;
@@ -2348,6 +2033,12 @@ final class MySqlWorldDatabase : WorldDatabase, WriteLedger
     /// `character_pet.slot` of the pet currently with its owner.
     private enum uint petSaveAsCurrent = 0;
 }
+
+private enum forwardToStatements(C, alias fun) = "return statements." ~ __traits(identifier, fun) ~ "(args);";
+
+/// See `MySqlWorldDatabaseBase`.
+alias MySqlWorldDatabase = imported!"std.typecons".AutoImplement!(MySqlWorldDatabaseBase, forwardToStatements);
+
 
 /// A `WorldDatabase` for tests.
 final class MemoryWorldDatabase : WorldDatabase, WriteLedger
