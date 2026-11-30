@@ -84,8 +84,6 @@ immutable uint[2] stringCaptured = [606, 605], stringDropped = [608, 607], strin
     stringPickedUp = [612, 611], stringPlacedOne = [614, 615];
 /// "The flags are now placed at their bases."
 enum uint stringPlaced = 613;
-/// "Only the Alliance (the Horde) can use that portal"
-enum uint stringOnlyAlliancePortal = 752, stringOnlyHordePortal = 753;
 
 /// The sounds: side i's flag picked up; side i captured; returned; the flags back.
 immutable uint[2] soundPickedUp = [8174, 8212], soundCaptured = [8173, 8213];
@@ -441,9 +439,7 @@ private:
     /// An exit portal: its own side leaves (a deserter while the battle is on); the other is told no.
     void portal(Battleground copy, ulong who, ubyte team, ubyte side)
     {
-        if (team != side)
-            return copy.notify(who, side == 0 ? stringOnlyAlliancePortal : stringOnlyHordePortal);
-        copy.sendOut(who);
+        copy.exitPortal(who, team == side, side == 0);
     }
 }
 

@@ -18,6 +18,14 @@ import dmangos.crypto.random : secureRandom;
 import dmangos.crypto.srp6 : computeVerifier, keyLength, normalizeCredential, saltLength, sessionKeyLength;
 import dmangos.hex : parseHex, toHex;
 
+/**
+ * An `account_banned` (or `ip_banned`) row in force, as SQL over its columns: permanent (`expires_at = banned_at`),
+ * or a temporary ban not yet expired. The login server and the world server ask the same (design audit B10).
+ */
+enum string permanentBanSql = "expires_at = banned_at";
+enum string unexpiredTemporaryBanSql = "expires_at <> banned_at AND expires_at > UNIX_TIMESTAMP()"; /// ditto
+enum string banInForceSql = "(" ~ permanentBanSql ~ " OR expires_at > UNIX_TIMESTAMP())"; /// ditto
+
 /// Longest account name, in characters.
 enum maxAccountNameLength = 16;
 

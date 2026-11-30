@@ -1395,10 +1395,7 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
                 import dmangos.world.spells.spellids : AuraType;
 
                 DamageMods.of(auras, (ubyte) => -1, (AttackType) => uint(template_.damageSchool)).into(f);
-                f.stealthed = auras.has(AuraType.modStealth);
-                if (f.stealthed)
-                    f.stealth = auras.total(AuraType.modStealth) + auras.total(AuraType.modStealthLevel);
-                f.stealthDetect = auras.totalByMisc(AuraType.modStealthDetect, 0);
+                f.stealthFrom(auras);
             }
             import dmangos.world.combat : Immunities;
 

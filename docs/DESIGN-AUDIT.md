@@ -117,8 +117,9 @@ Copies of one rule that have already come apart; each is a behaviour difference,
 9. **The six id kinds spelled out as fields** (`GuidCounters`, `IdReport`, six `raise` calls twice). Fix: arrays
    indexed by `IdKind` (wire-compatible: plaindata writes static arrays without a length).
 10. **Smaller:** `AuraSet.has` and `hasType` are one query under two names (**done**: `has`); `fighter()`'s aura tail is written for
-    players and creatures alike; the battleground exit portals and early winners are copied (3 and 2 times);
-    `scriptGiveItem` copies `giveItem`; "active ban" SQL in the login and world servers; `Creature` takes a
+    players and creatures alike (**done** in part: `Fighter.stealthFrom` beside `invisibilityFrom` and
+    `attackerChancesFrom`, for both); the battleground exit portals and early winners are copied (3 and 2 times; the portals **done**: `Battleground.exitPortal`);
+    `scriptGiveItem` copies `giveItem` (**done**: it calls it); "active ban" SQL in the login and world servers (**done**: `banInForceSql` and its parts, auth/accounts.d); `Creature` takes a
     `MotionWorld` and casts it to `Map` 12 times (5 for a method the interface has). **In part** (2026-11-30): the four
     casts made only to flush the creature call `MotionWorld.flushCreature`; the rest need the map itself.
 

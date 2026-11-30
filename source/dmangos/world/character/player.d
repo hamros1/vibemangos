@@ -1355,10 +1355,7 @@ private:
         f.shieldBlock = chances.shieldBlock;
         f.armor = stats.resistances[0] > 0 ? stats.resistances[0] : 0;
         damageMods.into(f);
-        f.stealthed = auras.has(AuraType.modStealth);
-        if (f.stealthed)
-            f.stealth = auras.total(AuraType.modStealth) + auras.total(AuraType.modStealthLevel);
-        f.stealthDetect = auras.totalByMisc(AuraType.modStealthDetect, 0);
+        f.stealthFrom(auras);
         if (auras.list.length)
         {
             import dmangos.world.combat : Immunities;

@@ -2043,10 +2043,10 @@ abstract class MySqlWorldDatabaseBase : WorldDatabase, WriteLedger
 
     bool isBanned(uint accountId, string ip)
     {
-        return login.query!("SELECT 1 FROM account_banned WHERE account_id = ? AND active = 1 "
-            ~ "AND (expires_at > UNIX_TIMESTAMP() OR expires_at = banned_at) "
-            ~ "UNION SELECT 1 FROM ip_banned WHERE (expires_at = banned_at OR expires_at > UNIX_TIMESTAMP()) "
-            ~ "AND ip = ?")(accountId, ip).length > 0;
+        import dmangos.auth.accounts : banInForceSql;
+
+        return login.query!("SELECT 1 FROM account_banned WHERE account_id = ? AND active = 1 AND " ~ banInForceSql
+            ~ " UNION SELECT 1 FROM ip_banned WHERE " ~ banInForceSql ~ " AND ip = ?")(accountId, ip).length > 0;
     }
 
     void recordLogon(uint accountId, string ip)

@@ -144,23 +144,9 @@ mixin template SessionScripting()
     /// fit (as a quest's reward is given). How many it got.
     public uint scriptGiveItem(uint entry, uint count)
     {
-        import dmangos.world.character.inventory : InventoryResult, ItemPosCount;
-        import dmangos.world.core.defines : nullBag, nullSlot;
-
         if (player is null || count == 0)
             return 0;
-        ItemPosCount[] dest;
-        uint noSpace;
-        if (player.inventory.canStoreNew(nullBag, nullSlot, dest, entry, count, &noSpace) != InventoryResult.ok)
-            count -= noSpace;
-        if (count == 0 || dest.length == 0)
-            return 0;
-        auto made = player.inventory.storeNew(dest, entry);
-        if (made is null)
-            return 0;
-        sendNewItem(made, count, true, false);
-        flushInventory();
-        return count;
+        return giveItem(entry, count, true, false); // received, not created: as a quest's (design audit B10)
     }
 
     /// Where this player stands with `quest` (`UnitRef.questStatusOf`).

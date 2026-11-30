@@ -1124,6 +1124,20 @@ final class Battleground
             }
     }
 
+    /**
+     * A player at an exit portal of the `allianceSide` (or the Horde's): its own side's sends it out, the other's
+     * tells it the portal is not its (`LANG_BG_ONLY_ALLIANCE_USE` / `_HORDE_`). One rule for every battleground
+     * (design audit B10); the caller says whether it is the player's side, in its own team encoding.
+     */
+    void exitPortal(ulong who, bool ownSide, bool allianceSide)
+    {
+        enum uint onlyAlliance = 752, onlyHorde = 753; // "Only the Alliance (the Horde) can use that portal"
+        if (ownSide)
+            sendOut(who);
+        else
+            notify(who, allianceSide ? onlyAlliance : onlyHorde);
+    }
+
     /// Member `guid` out, back where it came from.
     void sendOut(ulong guid)
     {
