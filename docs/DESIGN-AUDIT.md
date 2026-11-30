@@ -88,6 +88,8 @@ Copies of one rule that have already come apart; each is a behaviour difference,
    door) as `RitualData.of` already does, and `type` as `GameObjectType`.
 8. **`MySqlWorldDatabase` forwards 149 methods by hand** where its siblings (`fencing.d`, `writebehind.d`) generate
    theirs. Fix: a forwarding mixin over the interface; the record structs into their own module. About 300 lines.
+   **Done** in part (2026-11-30): `MySqlWorldDatabase` is `AutoImplement` over `MySqlWorldDatabaseBase`, which
+   keeps only the methods doing more than one statement's work; 186 forwarders gone. The records stay.
 9. **The six id kinds spelled out as fields** (`GuidCounters`, `IdReport`, six `raise` calls twice). Fix: arrays
    indexed by `IdKind` (wire-compatible: plaindata writes static arrays without a length).
 10. **Smaller:** `AuraSet.has` and `hasType` are one query under two names (**done**: `has`); `fighter()`'s aura tail is written for
