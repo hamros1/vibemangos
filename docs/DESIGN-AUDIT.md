@@ -167,7 +167,11 @@ Copies of one rule that have already come apart; each is a behaviour difference,
 6. **Battleground teams are bare `ubyte`s with opposite encodings** (team 0 = Alliance, winner 0 = Horde), 52
    parameters, about 75 side-indexed arrays; Arathi Basin keeps its bases as parallel arrays and writes the contest
    transition three times. Fix: `enum Team`, `Winner`, `PerTeam!T`, a shared `CapturePoint` (keeping the stored
-   layout).
+   layout). **In part** (2026-11-30): `Winner` (the Horde 0, as the scoreboard has it) and `Side` (the Alliance 0, the
+   copies' index; `dmangos.world.data.clientdata.Team` is a third encoding) type the winner everywhere and the
+   team in `Battleground`'s and Warsong Gulch's calls, a stored or indexed byte converted by `sideOf`. Left: the
+   queue's message structs (a cluster protocol change), Alterac's owners (a third value, neutral), the per-team
+   arrays and Arathi Basin's bases.
 7. **Hidden fields as implicit parameters** (`effectCustom`, `procAuraSpell`, `castCombo`), saved and restored
    differently by each path. Fix: pass `ref const SpellCast` to the class hooks.
 8. **Smaller structural:** two proc engines (creatures' has no cooldown or PPM; docs/SPELLS.md already says so);
