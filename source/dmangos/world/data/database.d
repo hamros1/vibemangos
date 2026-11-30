@@ -1324,17 +1324,8 @@ abstract class MySqlWorldDatabaseBase : WorldDatabase, WriteLedger
 
     void prepareLedger()
     {
-        statements.prepareInstanceChests();
-        statements.prepareInstanceCorpses();
-        statements.preparePickpockets();
-        statements.prepareGameObjectPools();
-        statements.prepareQuestActors();
-        statements.prepareDungeonFights();
-        statements.prepareOutdoorScripts();
-        statements.preparePlayerSummons();
-        statements.prepareGmSessions();
-        statements.preparePartySummonOffers();
-        statements.prepareLootAwards();
+        statements.prepareSchema();
+        prepareTemporaryCounters();
         characterDb.execute!("CREATE TABLE IF NOT EXISTS `dmangos_character_owner` ("
             ~ "`guid` INT UNSIGNED NOT NULL, `stream` INT UNSIGNED NOT NULL, PRIMARY KEY (`guid`)"
             ~ ") ENGINE=InnoDB DEFAULT CHARSET=utf8 COMMENT='dmangos: the write stream that plays each character'")();
@@ -1559,15 +1550,19 @@ abstract class MySqlWorldDatabaseBase : WorldDatabase, WriteLedger
         return worldSpawnId!"creature"(storeCreatureSpawn!true(s));
     }
 
+    private void prepareTemporaryCounters()
+    {
+        if (temporaryCounterReady)
+            return;
+        characterDb.execute!("CREATE TABLE IF NOT EXISTS dmangos_temporary_counter ("
+            ~ "realm INT UNSIGNED NOT NULL, next_counter BIGINT UNSIGNED NOT NULL, PRIMARY KEY (realm)"
+            ~ ") ENGINE=InnoDB")();
+        temporaryCounterReady = true;
+    }
+
     Nullable!ulong reserveTemporaryCounters(uint realm, uint count)
     {
-        if (!temporaryCounterReady)
-        {
-            characterDb.execute!("CREATE TABLE IF NOT EXISTS dmangos_temporary_counter ("
-                ~ "realm INT UNSIGNED NOT NULL, next_counter BIGINT UNSIGNED NOT NULL, PRIMARY KEY (realm)"
-                ~ ") ENGINE=InnoDB")();
-            temporaryCounterReady = true;
-        }
+        prepareTemporaryCounters();
         ulong first;
         characterDb.transaction({
             characterDb.execute!("INSERT INTO dmangos_temporary_counter (realm, next_counter) VALUES (?, ?) "

@@ -41,11 +41,17 @@ Copies of one rule that have already come apart; each is a behaviour difference,
 6. **Effect categories are hand lists that disagree.** The weapon-damage sets (`creaturecasting.d:45`, 1347,
    `spellhandlers.d:4788`, 4803 without `weaponPercentDamage`, `spellcast.d:506`) and the "deals damage" sets
    (`harmlessHitProcs` vs `landedWithoutDamageProcs`). Fix: a `spelltraits` module of compile-time tables
-   (`spelleffects.d:127` already builds one), each divergence decided once. Low risk.
+   (`spelleffects.d:127` already builds one), each divergence decided once. Low risk. **In part** (2026-11-30): the
+   weapon-damage set is `isWeaponDamage` (spellids.d), used by the six copies. The one divergence, decided: a
+   player's spell of normalized weapon damage at an enemy on another node is handed off like the other three
+   (it was left out of `isPlayerHandoffSpell`, though the same weapon damage code serves all four). The two
+   "deals damage" proc sets are left.
 7. **Hostility is computed about six ways,** some group-aware and some not (`Caster.hostileTo`,
    `classspells.hostileTo`, `spellEnemy`, `enemyPlayer`, `assistable`, inline `canAttack` with `sameGroup` in
    `checkTarget`): a cast's hit roll and its proc checks can disagree about one target. Fix: one
-   `SpellRelation spellRelation(UnitRef)` on `Caster`. Medium.
+   `SpellRelation spellRelation(UnitRef)` on `Caster`. Medium. **In part** (2026-11-30): the two `hostileTo` (the caster's, the class
+   spells') are group-aware as the target checks are, so a group member in a free-for-all is no enemy to a hit
+   roll or a proc either. One `spellRelation` is left.
 8. **The far teleport leaves the world by a different list.** `leaveWorld` (`inworld.d:78`), the far branch of
    `teleportTo` (`teleport.d:299`) and `migrateTo` (`inworld.d:331`) each call their own subset of the parts'
    leave steps; the far teleport skips three (`dueling.end`, `releaseNpcCharm`, `taxi.onLeave`): to check whether on
@@ -61,7 +67,10 @@ Copies of one rule that have already come apart; each is a behaviour difference,
     (eager in `prepareLedger`, lazy with ready flags at each method; some both, some neither). A lazy `CREATE
     TABLE` reached from a queued write would commit the write ledger's transaction; a failed `prepareLedger` only
     turns the ledger off. Fix: one `immutable SchemaTable[]` applied at start-up before the writer, a failure
-    stopping it. Low-medium risk, a safety gain.
+    stopping it. Low-medium risk, a safety gain. **Fixed** in part (2026-11-30): the writer makes every table of the
+    characters database before its first write (`CharacterStatements.prepareSchema`, from `prepareLedger`), and a
+    failure stops the server, as without its ledger a write would be neither recorded nor fenced by its character.
+    The world catalog's and the battlegroup lease's tables (other databases) are still made where used.
 
 ## B. Mechanical, high payoff, low risk
 

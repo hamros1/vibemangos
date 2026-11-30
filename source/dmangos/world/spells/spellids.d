@@ -152,6 +152,17 @@ enum SpellEffect : uint
 }
 
 /**
+ * An effect that deals its caster's weapon damage (`SPELL_EFFECT_WEAPON_DAMAGE_NOSCHOOL`, `_WEAPON_PERCENT_DAMAGE`,
+ * `_WEAPON_DAMAGE`, `_NORMALIZED_WEAPON_DMG`): the first of a spell's deals the swing, the others add to it. One
+ * list for players and creatures, the cast and its handoff (design audit A6).
+ */
+bool isWeaponDamage(SpellEffect effect) pure nothrow @nogc @safe
+{
+    return effect == SpellEffect.weaponDamageNoschool || effect == SpellEffect.weaponPercentDamage
+        || effect == SpellEffect.weaponDamage || effect == SpellEffect.normalizedWeaponDmg;
+}
+
+/**
  * Every aura type of 1.12 (a spell effect's `EffectApplyAuraName`), numbered as the client numbers them.
  * Members with a comment naming the reference's constant were added from its list; whether the server does
  * something with each is decided where auras are applied.

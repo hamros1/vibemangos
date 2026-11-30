@@ -165,7 +165,7 @@ package(dmangos.world) PersistentArea[] readGroundAreas(ref Caster caster, ref i
     foreach (_; 0 .. reader.read!uint)
     {
         const counter = reader.read!uint;
-        const spell = caster.context.spellInfo(reader.read!uint);
+        const spell = caster.lore.spellInfo(reader.read!uint);
         const effect = reader.read!ubyte;
         const radius = reader.read!float;
         const at = deserialize!Position(reader);
@@ -200,7 +200,7 @@ void makePersistentArea(ref Caster caster, ref PersistentArea[] areas, const(Spe
     import dmangos.world.spells.spellcast : duration, radius, TargetFlags;
     import dmangos.world.spells.spellmods : SpellModOp;
 
-    auto context = caster.context;
+    auto context = caster.lore;
     const r = caster.spellMod(SpellModOp.radius, spell, radius(*spell, i, context.clientData)),
         ms = caster.modDuration(spell, duration(*spell, context.clientData, caster.level));
     if (r <= 0 || ms <= 0)
@@ -242,7 +242,7 @@ private uint areaTick(ref Caster caster, const ref PersistentArea area)
     if (school != 0)
         if (const done = caster.spellPower(1 << school))
             if (done > 0)
-                tick += cast(int)(done * bonusCoefficient(*area.spell, area.effect, caster.context.clientData, caster.level));
+                tick += cast(int)(done * bonusCoefficient(*area.spell, area.effect, caster.lore.clientData, caster.level));
     tick = caster.spellMod(SpellModOp.dot, area.spell, tick);
     return tick > 0 ? tick : 0;
 }
@@ -258,7 +258,7 @@ private void tickReplicas(ref Caster caster, const ref PersistentArea area, bool
     import dmangos.world.combat.unit : UnitRef, combatRelations;
     import dmangos.world.objects.updatefields : OBJECT_FIELD_ENTRY, TypeId;
 
-    auto context = caster.context;
+    auto context = caster.lore;
     const at = area.spot.position;
     const spell = area.spell;
     const school = spell.casting.school;
@@ -316,7 +316,7 @@ void updatePersistentAreas(ref Caster caster, ref PersistentArea[] areas, int di
     import dmangos.world.combat.unit : Blow, dealDamage, UnitKind;
 
     auto map = caster.map;
-    const clustered = caster.context.cluster.sendAreaDamage !is null;
+    const clustered = caster.lore.cluster.sendAreaDamage !is null;
     foreach_reverse (k, ref area; areas)
     {
         area.timer -= min(diff, area.left);
@@ -332,7 +332,7 @@ void updatePersistentAreas(ref Caster caster, ref PersistentArea[] areas, int di
             const damage = hurts ? areaTick(caster, area) : 0;
             // Renewal tolerates two world updates of delivery jitter. Expiry bounds the aura even
             // if the victim moves to a node outside the caster's view, or the caster vanishes.
-            const grace = 2 * cast(long) caster.context.settings.updateIntervalMs;
+            const grace = 2 * cast(long) caster.lore.settings.updateIntervalMs;
             const holdMs = clustered ? cast(int) min(area.left, area.amplitude + grace)
                 : area.left > area.amplitude ? area.left : area.amplitude;
             bool[ulong] inArea;

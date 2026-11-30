@@ -346,9 +346,8 @@ private:
             const target = spell.implicitTargetA[i];
             if (target == ImplicitTarget.enemy)
             {
-                if (!effect.among(SpellEffect.schoolDamage, SpellEffect.applyAura, SpellEffect.healthLeech,
-                    SpellEffect.weaponDamageNoschool, SpellEffect.weaponPercentDamage, SpellEffect.weaponDamage,
-                    SpellEffect.powerDrain, SpellEffect.powerBurn, SpellEffect.interruptCast))
+                if (!isWeaponDamage(effect) && !effect.among(SpellEffect.schoolDamage, SpellEffect.applyAura,
+                    SpellEffect.healthLeech, SpellEffect.powerDrain, SpellEffect.powerBurn, SpellEffect.interruptCast))
                     return false;
                 hostile = true;
                 continue;
@@ -4761,7 +4760,7 @@ private:
     {
         // Only the first weapon damage effect deals the damage; the others add to it.
         foreach (j; 0 .. i)
-            if (spell.effect[j] == SpellEffect.weaponDamageNoschool || spell.effect[j] == SpellEffect.weaponDamage || spell.effect[j] == SpellEffect.normalizedWeaponDmg || spell.effect[j] == SpellEffect.weaponPercentDamage)
+            if (isWeaponDamage(spell.effect[j]))
                 return;
         const me = player.fighter, it = victim.fighter;
         enum uint spellAttrRanged = 0x2; // SPELL_ATTR_RANGED: the ranged slot's weapon (a wand's Shoot too)
@@ -4776,10 +4775,10 @@ private:
         foreach (j; i .. 3)
         {
             const v = j == i ? value : effectMod(spell, j, effectValue(*spell, j, player.data.level, uniform01(map.random)));
-            if (spell.effect[j] == SpellEffect.weaponDamageNoschool || spell.effect[j] == SpellEffect.weaponDamage || spell.effect[j] == SpellEffect.normalizedWeaponDmg)
-                fixed += v;
-            else if (spell.effect[j] == SpellEffect.weaponPercentDamage)
+            if (spell.effect[j] == SpellEffect.weaponPercentDamage)
                 percent = v;
+            else if (isWeaponDamage(spell.effect[j]))
+                fixed += v;
         }
         // The fixed bonus is by the weapon percentage too, but Ambush's by its own (`EffectWeaponDmg`).
         const bonusFactor = classWeaponBonusFactor(spell);

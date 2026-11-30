@@ -163,7 +163,7 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
     if (!doneBy(caster.kind, *spell, i) && effect != SpellEffect.none)
         return notDone(caster, spell, i);
     auto map = caster.map;
-    auto context = caster.context;
+    auto context = caster.lore;
     // An effect the target is immune to (a stun on a boss, beside the damage it still takes) does nothing.
     if (target != caster.guid)
         if (auto other = map.unit(target))

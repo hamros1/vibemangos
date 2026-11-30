@@ -42,8 +42,7 @@ package(dmangos.world) int nextWeaponSwingEffect(const ref SpellInfo spell)
     {
         if (effect == SpellEffect.none)
             continue;
-        if (weapon >= 0 || !effect.among(SpellEffect.weaponDamageNoschool, SpellEffect.weaponDamage,
-                SpellEffect.weaponPercentDamage, SpellEffect.normalizedWeaponDmg)
+        if (weapon >= 0 || !isWeaponDamage(effect)
             || spell.implicitTargetA[i] != ImplicitTarget.enemy
             || spell.casting.implicitTargetB[i] != ImplicitTarget.none)
             return -1;
@@ -1357,8 +1356,7 @@ mixin template CreatureCasting()
         MeleeDamage[ulong] weaponRolls;
         bool weapon;
         foreach (i; 0 .. 3)
-            weapon |= spell.effect[i] == SpellEffect.weaponDamageNoschool || spell.effect[i] == SpellEffect.weaponPercentDamage
-                || spell.effect[i] == SpellEffect.weaponDamage || spell.effect[i] == SpellEffect.normalizedWeaponDmg;
+            weapon |= isWeaponDamage(spell.effect[i]);
         imported!"dmangos.world.combat.unit".UnitRef[] reflectedBy, resistedBy;
         foreach (guid; inOrder)
         {

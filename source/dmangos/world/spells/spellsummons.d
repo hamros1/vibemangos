@@ -17,7 +17,7 @@ import dmangos.world.spells : SpellInfo;
  */
 void summonWildObject(ref Caster caster, const(SpellInfo)* spell, size_t i, const ref SpellTargets targets)
 {
-    auto context = caster.context;
+    auto context = caster.lore;
     const entry = cast(uint) spell.miscValue[i];
     if (entry !in context.worldData.gameObjectTemplates)
         return;
@@ -30,7 +30,7 @@ void summonCreatureTrap(ref Caster caster, const(SpellInfo)* spell, size_t i, co
     auto creature = caster.creature;
     if (creature is null)
         return;
-    caster.context.summonCreatureTrap(caster.map, creature, cast(uint) spell.miscValue[i],
+    caster.lore.summonCreatureTrap(caster.map, creature, cast(uint) spell.miscValue[i],
         wildObjectDestination(caster, targets), wildObjectDuration(caster, spell));
 }
 
@@ -41,9 +41,9 @@ package(dmangos.world) OutdoorObjectCast commitWildObjectCast(ref Caster caster,
 {
     const entry = cast(uint) spell.miscValue[0];
     const seconds = wildObjectDuration(caster, spell);
-    if (!caster.context.usesOutdoorObjectQueue(caster.map, entry, seconds))
+    if (!caster.lore.usesOutdoorObjectQueue(caster.map, entry, seconds))
         return OutdoorObjectCast.ordinary;
-    return caster.context.queueOutdoorObject(caster.map, entry, wildObjectDestination(caster, targets), seconds)
+    return caster.lore.queueOutdoorObject(caster.map, entry, wildObjectDestination(caster, targets), seconds)
         ? OutdoorObjectCast.committed : OutdoorObjectCast.failed;
 }
 
@@ -69,7 +69,7 @@ private uint wildObjectDuration(ref Caster caster, const(SpellInfo)* spell)
 {
     import dmangos.world.spells.spellcast : duration;
 
-    const ms = caster.modDuration(spell, duration(*spell, caster.context.clientData, caster.level));
+    const ms = caster.modDuration(spell, duration(*spell, caster.lore.clientData, caster.level));
     return ms > 0 ? cast(uint)(ms / 1000) : 0;
 }
 
@@ -94,7 +94,7 @@ imported!"dmangos.world.creatures.creature".Creature summonTotem(ref Caster cast
     import dmangos.world.spells.spellmods : SpellModOp;
     import dmangos.world.objects.updatefields;
 
-    auto context = caster.context;
+    auto context = caster.lore;
     auto map = caster.map;
     const entry = cast(uint) spell.miscValue[i];
     if (entry !in context.worldData.creatureTemplates)
@@ -169,7 +169,7 @@ void totemsAct(ref Caster owner, imported!"dmangos.world.creatures.creature".Cre
     import dmangos.world.combat.unit : UnitKind, UnitRef;
 
     auto map = owner.map;
-    auto context = owner.context;
+    auto context = owner.lore;
     const ownerGuid = owner.guid;
     auto group = owner.kind == UnitKind.player ? context.groups.of(ownerGuid) : null;
     bool fightingOwnerOrGroup(ulong guid)

@@ -427,7 +427,8 @@ mixin template ClassSpells()
     /// Whether `unit` is one this player may attack (an enemy, not a friend).
     private bool hostileTo(UnitRef unit)
     {
-        return unit && unit.combatGuid != player.guid && canAttack(relatingNow(), unit.relating(), env.clientData);
+        return unit && unit.combatGuid != player.guid && canAttack(relatingNow(), unit.relating(), env.clientData,
+            groups.sameGroup(player.guid, unit.combatGuid)); // as the target checks (design audit A7)
     }
 
     /// The effect index of `spell`'s first effect that applies an aura of `type`; 3 if none.
