@@ -36,6 +36,30 @@ struct ArrivalAction
     SpellTargets castTargets;
 }
 
+/// The start of a player's handoff to another node (`migrateTo`): whose session it is (design audit C3).
+struct HandoffAccount
+{
+    uint account;
+    string username;
+    ubyte reserved;   /// 0: a field of the envelope kept for its layout
+    long muteTime;
+    uint character;   /// the character's guid
+}
+
+/// What a player's handoff carries after its movement block (`MovementInfo.write`): plain data, read whole.
+struct HandoffCarried
+{
+    ulong[] known;           /// the objects its client has (`Map.knownTo`)
+    ArrivalAction action;    /// what it does as it arrives
+    uint instanceId;         /// the dungeon copy it is in ...
+    uint entryMap;           /// ... and where it came into it from (`.instance exit`)
+    Position entryPoint;
+    string address;          /// its client's, for `.playerinfo` there
+    uint build;              /// its client's
+    uint moveOrderCounter;   /// the next number of a movement order its client acknowledges
+    float[MoveType.max + 1] speeds; /// `.modify speed` included
+}
+
 mixin template InWorldHandlers()
 {
     import dmangos.protocol.chat : ClientEmote;
@@ -45,7 +69,7 @@ mixin template InWorldHandlers()
     import dmangos.protocol.spell : ClientUnlearnSkill;
     import dmangos.protocol.ticket : ClientBug, ClientTicketCreate, ClientTicketUpdate;
     import core.time : Duration;
-    import dmangos.world.session.inworld : ArrivalAction;
+    import dmangos.world.session.inworld : ArrivalAction, HandoffAccount, HandoffCarried;
 
     private ArrivalAction pendingArrival; // what a player moved here for does at its first tick
     private bool battlegroundCheckDue;    // arrived on a battleground's map: is its copy still here?
@@ -369,60 +393,21 @@ private:
         const fishing = takeFishingHandoff();
         const ritual = rituals.takeRitualHandoff();
         const summons = takeSummonsOnHandoff();
-        ByteWriter w;
-        w.put(account.id);
-        w.put(cast(uint) account.username.length);
-        w.putBytes(cast(const(ubyte)[]) account.username);
-        w.put(ubyte(0)); // reserved field in the handoff envelope
-        w.put(account.muteTime);
-        w.put(player.data.guid);
-        player.movement.write(w);
-        const known = map.knownTo(player.guid);
-        w.put(cast(uint) known.length);
-        foreach (k; known)
-            w.put(k);
-        w.put(action.attack);
-        w.put(action.spell);
-        w.put(action.spellTarget);
-        w.put(action.loot);
-        w.put(action.useObject);
-        w.put(action.castObject);
-        w.put(action.noticedBy);
-        w.put(action.teleportMap);
-        w.put(action.teleportTo.x);
-        w.put(action.teleportTo.y);
-        w.put(action.teleportTo.z);
-        w.put(action.teleportTo.orientation);
-        w.put(action.teleportInstance);
-        w.put(action.requiresLiveBattleground);
-        w.put(action.tradeTarget);
-        w.put(action.useItem);
-        w.put(action.namedCreature);
-        if (action.useItem || action.namedCreature)
-        {
-            import dmangos.plaindata : encode;
+        import dmangos.plaindata : encode;
 
-            ubyte[] targets;
-            encode(targets, action.castTargets);
-            w.put(cast(uint) targets.length);
-            w.putBytes(targets);
-        }
-        // The dungeon copy it is in, and where it came into it from (`.instance exit`).
-        w.put(instanceId_);
-        w.put(entryMap);
-        w.put(entryPoint.x);
-        w.put(entryPoint.y);
-        w.put(entryPoint.z);
-        w.put(entryPoint.orientation);
-        // The client's address and build, for `.playerinfo` there.
-        w.put(cast(uint) address.length);
-        w.putBytes(cast(const(ubyte)[]) address);
-        w.put(build);
-        // The client numbers the movement orders it is sent (teleports, speed changes) and acknowledges
-        // them by number: the next one goes on from there. And its speeds (`.modify speed` included).
-        w.put(moveOrderCounter);
-        foreach (speed; player.speeds)
-            w.put(speed);
+        ByteWriter w;
+        ubyte[] plain;
+        const who = HandoffAccount(account.id, account.username, 0, account.muteTime, player.data.guid);
+        encode(plain, who);
+        w.putBytes(plain);
+        player.movement.write(w);
+        // The client numbers the movement orders it is sent (teleports, speed changes) and acknowledges them by
+        // number: the next one goes on from there.
+        plain = null;
+        const carried = HandoffCarried(map.knownTo(player.guid), action, instanceId_, entryMap, entryPoint, address,
+            build, moveOrderCounter, player.speeds);
+        encode(plain, carried);
+        w.putBytes(plain);
         writeSessionHandoff(w);
         writeDeathHandoff(w);
         pvp.writePvPHandoff(w);
@@ -504,47 +489,27 @@ private:
     /// The player's simulation arrives here (`migrateTo`'s state): false if its character cannot be loaded.
     package(dmangos.world) bool arrive(const(ubyte)[] state)
     {
-        auto r = ByteReader(state);
-        r.read!uint;
-        r.readString(r.read!uint);
-        r.read!ubyte;
-        r.read!long;
-        const guid = r.read!uint;
-        const movement = MovementInfo.read(r);
-        auto known = new ulong[r.read!uint];
-        foreach (ref k; known)
-            k = r.read!ulong;
-        ArrivalAction action;
-        action.attack = r.read!ulong;
-        action.spell = r.read!uint;
-        action.spellTarget = r.read!ulong;
-        action.loot = r.read!ulong;
-        action.useObject = r.read!ulong;
-        action.castObject = r.read!ulong;
-        action.noticedBy = r.read!ulong;
-        action.teleportMap = r.read!uint;
-        action.teleportTo = Position(r.read!float, r.read!float, r.read!float, r.read!float);
-        action.teleportInstance = r.read!uint;
-        action.requiresLiveBattleground = r.read!bool;
-        action.tradeTarget = r.read!ulong;
-        action.useItem = r.read!ulong;
-        action.namedCreature = r.read!ulong;
-        if (action.useItem || action.namedCreature)
-        {
-            import dmangos.plaindata : decode;
+        import dmangos.plaindata : decode;
 
-            auto targets = r.readBytes(r.read!uint);
-            decode(targets, action.castTargets);
-        }
-        instanceId_ = r.read!uint;
-        entryMap = r.read!uint;
-        entryPoint = Position(r.read!float, r.read!float, r.read!float, r.read!float);
-        carriedAddress = r.readString(r.read!uint).idup;
-        build = r.read!uint;
-        moveOrderCounter = r.read!uint;
-        typeof(Player.speeds) speeds;
-        foreach (ref speed; speeds)
-            speed = r.read!float;
+        const(ubyte)[] plain = state;
+        HandoffAccount who;
+        decode(plain, who);
+        const guid = who.character;
+        auto moving = ByteReader(plain);
+        const movement = MovementInfo.read(moving);
+        plain = plain[moving.position .. $];
+        HandoffCarried carried;
+        decode(plain, carried);
+        auto r = ByteReader(plain);
+        auto known = carried.known;
+        auto action = carried.action;
+        instanceId_ = carried.instanceId;
+        entryMap = carried.entryMap;
+        entryPoint = carried.entryPoint;
+        carriedAddress = carried.address;
+        build = carried.build;
+        moveOrderCounter = carried.moveOrderCounter;
+        const speeds = carried.speeds;
 
         import std.typecons : Nullable;
 
