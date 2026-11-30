@@ -2771,8 +2771,8 @@ private:
         bindCreatureLoot(context, map, creature, loot);
         deadCreatures.saveCorpseLoot(creature);
         map.flushObjectChanges(creature);
-        if (lootTarget && lootTarget != creature.guid)
-            if (auto other = lootOf(lootTarget))
+        if (looting.lootTarget && looting.lootTarget != creature.guid)
+            if (auto other = looting.lootOf(looting.lootTarget))
                 other.release(this);
         loot.showContentTo(this);
     }
@@ -2824,8 +2824,8 @@ private:
         }
         if (creature.loot.checkpoint !is null && !creature.loot.checkpoint())
             return;
-        if (lootTarget && lootTarget != creature.guid)
-            if (auto other = lootOf(lootTarget))
+        if (looting.lootTarget && looting.lootTarget != creature.guid)
+            if (auto other = looting.lootOf(looting.lootTarget))
                 other.release(this);
         creature.loot.showContentTo(this);
     }

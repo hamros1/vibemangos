@@ -135,7 +135,7 @@ private:
     }
 
     /// What conditions are checked for: this player, next to `source`.
-    ConditionSubject conditionSubject(Npc source)
+    package(dmangos.world) ConditionSubject conditionSubject(Npc source)
     {
         bool creatureInRange(uint entry, float range)
         {
@@ -165,6 +165,13 @@ private:
                 subject.instanceCondition = &copy.condition;
         }
         return subject;
+    }
+
+    /// Whether the condition `condition` holds for this player (no source).
+    package(dmangos.world) bool conditionMet(uint condition)
+    {
+        const subject = conditionSubject(null);
+        return env.worldData.npcs.conditions.satisfied(condition, subject, env.clientData);
     }
 
     bool conditionMet(uint conditionId, Npc source)

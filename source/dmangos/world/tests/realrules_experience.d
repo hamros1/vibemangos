@@ -39,7 +39,7 @@ unittest
     auto me = cast(Player) hunter.session.character;
     const before = me.values[PLAYER_XP];
     auto hogger = spawnNear(w, hunter, 448);
-    hunter.session.inWorld.rewardAtKill(hogger);
+    hunter.session.inWorld.looting.rewardAtKill(hogger);
     assert(me.values[PLAYER_XP] - before == 200, "an open-world elite: double");
 }
 
@@ -64,7 +64,7 @@ unittest
     me.setRestBonus(1000, 60);
     const before = me.values[PLAYER_XP];
     auto hogger = spawnNear(w, orc, 448); // a level 11 elite to a level 11: 200
-    orc.session.inWorld.rewardAtKill(hogger);
+    orc.session.inWorld.looting.rewardAtKill(hogger);
     assert(me.values[PLAYER_XP] - before == 400, "doubled by the rest");
     assert(me.restBonus == 800, "the bonus spent");
 }

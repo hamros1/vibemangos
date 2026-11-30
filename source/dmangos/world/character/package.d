@@ -39,7 +39,7 @@ import dmangos.world.gm.access : GmAccess, readGmAccess;
 import dmangos.world.gm.targets : GmTargets;
 import dmangos.world.combat.combathandlers : CombatHandlers;
 import dmangos.world.character.death : Death;
-import dmangos.world.character.loothandlers : killValueAt, LootHandlers, lootedOutNow, prepareBodyLootFor, rewardCreatureExperience,
+import dmangos.world.character.loothandlers : killValueAt, Looting, lootedOutNow, prepareBodyLootFor, rewardCreatureExperience,
     rewardCreatureKillFor, setLootRightsFor;
 import dmangos.world.spells.spellhandlers : SpellHandlers;
 import dmangos.world.spells.aurahandlers : AuraHandlers;
@@ -127,7 +127,7 @@ final class Character : OnlinePlayer, Looter
     /// The connection its client talks through (here, or relaying to its home node).
     WorldSession connection;
 
-    mixin PacketDispatch!(Handles, "taxi", "mailbox", "auctioneer", "reputations", "talents", "trading", "dueling", "channels", "contacts", "enchanting", "professions", "homebind", "guardians", "crowdControl", "mounting", "pvp", "rituals", "durability", "grouping", "explorer", "itemUse", "procs", "moveOrders", "surroundings", "death");
+    mixin PacketDispatch!(Handles, "taxi", "mailbox", "auctioneer", "reputations", "talents", "trading", "dueling", "channels", "contacts", "enchanting", "professions", "homebind", "guardians", "crowdControl", "mounting", "pvp", "rituals", "durability", "grouping", "explorer", "itemUse", "procs", "moveOrders", "surroundings", "death", "looting");
 
     Taxi taxi; /// flight masters and the flight under way (`dmangos.world.character.taxihandlers`)
     Surroundings surroundings; /// the player in its surroundings: water, lava and slime, falls, the breath and fatigue bars
@@ -160,6 +160,31 @@ final class Character : OnlinePlayer, Looter
     Auctioneer auctioneer; /// the auction house: listing, bidding and buying out (`dmangos.world.social.auctionhandlers`)
     Mailbox mailbox; /// the mailbox: letters sent, read and taken (`dmangos.world.social.mailhandlers`)
     Death death; /// dying, the spirit, the corpse and coming back (`dmangos.world.character.death`)
+    Looting looting; /// loot windows, rolls, kill rewards and items stored from loot (`dmangos.world.character.loothandlers`)
+
+    // `Looter`: what loot asks of the player, done by its looting part.
+    uint storeLoot(uint item, uint count, int randomPropertyId, bool sendError)
+    {
+        return looting.storeLoot(item, count, randomPropertyId, sendError);
+    }
+
+    /// ditto
+    void receiveMoney(uint copper)
+    {
+        looting.receiveMoney(copper);
+    }
+
+    /// ditto
+    bool canUseItem(uint item)
+    {
+        return looting.canUseItem(item);
+    }
+
+    /// ditto
+    void lootWindow(ulong target, bool open)
+    {
+        looting.lootWindow(target, open);
+    }
 
     package(dmangos.world)
     {
@@ -274,6 +299,7 @@ final class Character : OnlinePlayer, Looter
         explorer = new Explorer(this, context);
         grouping = new Grouping(this);
         death = new Death(this);
+        looting = new Looting(this);
     }
 
     /// One of the player's packets (the connection's protocol state `state`): handled here, or not one of its.
@@ -1033,7 +1059,6 @@ private:
     mixin PetHandlers;
     mixin PetAuraRules;
     mixin CombatHandlers;
-    mixin LootHandlers;
     mixin SpellHandlers;
     mixin AuraHandlers;
     mixin ClassSpells;
@@ -1318,7 +1343,7 @@ unittest
     auto me = anduin.session.inWorld;
     assert(me.checkSkinning(victim.guid) == SpellCastResult.targetNotDead);
     victim.values.set!UNIT_FIELD_HEALTH(0u);
-    me.prepareBodyLoot(victim);
+    me.looting.prepareBodyLoot(victim);
     assert(victim.skinnable, "nothing to loot, a skin to take: skinnable at once");
     assert(me.checkSkinning(victim.guid) == SpellCastResult.lowCastLevel, "a level 1 creature asks for skill 1");
     me.player.setSkill(393, 1, 75);

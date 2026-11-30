@@ -35,7 +35,7 @@ package(dmangos.world) void bindChestLoot(WorldContext context, Map map, GameObj
     {
         loot.storeReward = (Looter looter, imported!"dmangos.world.character.loot".LootItem item, bool sendError) {
             auto player = cast(Character) looter;
-            return player.storeLootItem(item.itemId, item.count, item.randomPropertyId, sendError,
+            return player.looting.storeLootItem(item.itemId, item.count, item.randomPropertyId, sendError,
                 () => context.objectRespawns.checkpointReward(map, chest, item, looter.looterGuid));
         };
         loot.checkpoint = () {
@@ -499,11 +499,11 @@ mixin template GameObjectHandlers()
             if (go.loot is null)
                 return;
         }
-        if (lootTarget && lootTarget != go.guid)
-            if (auto other = lootOf(lootTarget))
+        if (looting.lootTarget && looting.lootTarget != go.guid)
+            if (auto other = looting.lootOf(looting.lootTarget))
                 other.release(this);
-        recheckQuestLoot(go.loot);
-        recheckRemoteMasterLoot(go.loot);
+        looting.recheckQuestLoot(go.loot);
+        looting.recheckRemoteMasterLoot(go.loot);
         go.loot.showContentTo(this);
     }
 
@@ -632,7 +632,7 @@ mixin template GameObjectHandlers()
         auto loot = new Loot(go.guid, null);
         go.gatherSkill = player.skillValue(skillMining)[0];
         bindChestLoot(context, map, go, loot);
-        setLootRights(loot, go.position, (ulong) => false);
+        looting.setLootRights(loot, go.position, (ulong) => false);
         if (const id = go.lootId)
             if (const template_ = env.worldData.loot.gameObject[id])
             {

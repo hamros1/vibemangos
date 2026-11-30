@@ -49,7 +49,7 @@ private:
     }
 
     /// Sends `SMSG_INVENTORY_CHANGE_FAILURE` for an error; `ok` sends nothing.
-    void sendEquipError(const EquipError error)
+    package(dmangos.world) void sendEquipError(const EquipError error)
     {
         if (!error)
             return;
@@ -66,7 +66,7 @@ private:
     }
 
     /// ditto
-    void sendEquipError(InventoryResult result, const Item item = null, const Item other = null, ubyte bagSlot = 0)
+    package(dmangos.world) void sendEquipError(InventoryResult result, const Item item = null, const Item other = null, ubyte bagSlot = 0)
     {
         sendEquipError(EquipError(result, item, other, bagSlot));
     }
