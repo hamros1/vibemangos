@@ -94,6 +94,11 @@ uses the context (`context.`, outside its tests), `check.sh` fails a module that
 less lowers its line. The count only goes down. (It counts `context.` only: a subsystem whose field is `world` is
 read by its `world.` uses.)
 
+`tools/harness/reach-lint.py` does the same for Character's parts (the classes holding `Character me`: the taxi,
+rituals, trading and the rest). tools/harness/reach-uses.txt records which members of Character each part reaches
+as `me.x`, and how many; a part that reaches more fails, and one that reaches fewer lowers its line. A part should
+take what it needs when it is made, as the context's users do (design audit C1).
+
 ## The life of a packet
 
 Sessions do no I/O ("sans-I/O"). `net/server.d` owns the sockets. It hands each session the bytes
