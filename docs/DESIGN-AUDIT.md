@@ -16,11 +16,13 @@ Copies of one rule that have already come apart; each is a behaviour difference,
 1. **A creature's timed cast loses its custom values.** `creaturecasting.d:808`: `updateCasting` calls
    `go(..., CustomValues.init, ...)`; `prepareCast` (612) never kept `custom` for a cast with a cast time. ✓
    Fix: keep the pending cast as the `SpellCast` struct the player already uses (`go(ref SpellCast)`), which holds
-   it. Small, low risk.
+   it. Small, low risk. **Fixed** (2026-11-30): the pending cast keeps its values (`castCustom`), handed over with
+   the cast to another node (cluster protocol 132); a test in creaturecasting.d fails without it.
 2. **Stealth and invisibility: three versions of "hidden".** `map.d:203` counts `MOD_STEALTH` or
    `MOD_INVISIBILITY`; the once-a-second re-check (`map.d:1255`) only `MOD_STEALTH` ✓; the one-way slot
    (`map.d:3421`) adds ghosts and invisible GMs. The slot field `ghost` means "seen one way". Fix: one
-   `seenOneWay(const Player)`, the field renamed. Small.
+   `seenOneWay(const Player)`, the field renamed. Small. **Fixed** (2026-11-30): `hiddenByAura` and `seenOneWay` in
+   map.d serve all three; the slot's field is `oneWay`; the re-check covers invisibility (a test fails without it).
 3. **Traps spring by three copies with different rearm times.** `traps.d:56` and `effecthandlers.d:807` rearm after
    4 s by default, `traps.d:88` after 1 s ✓. Fix: a typed `TrapData.of(template)` and
    `GameObject.spendTrapCharge(now, defaultCooldown)`, the default decided once (and sourced). Small.
@@ -48,7 +50,10 @@ Copies of one rule that have already come apart; each is a behaviour difference,
    purpose. (The structural fix is C1.)
 9. **"Can I send" means two things in the cluster bridge.** `ClusterNode.sendTo` does not check a closing link;
    12 bridge wrappers do; `sendPeriodicResult` and `sendScriptQuestCredit` call `sendTo` directly. Fix:
-   `ClusterNode.trySend` and one generic bridge `send`. Low risk; one explicit decision.
+   `ClusterNode.trySend` and one generic bridge `send`. Low risk; one explicit decision. **Fixed** (2026-11-30):
+   `ClusterNode.canSend` / `trySend` (linked, not closing). Decision: a sender with a fallback (the 13 wrappers that
+   return whether it went, and the mind vision request) uses `trySend`; one without (a periodic result, a script's
+   quest credit, replication) keeps `sendTo`, as a closing link's queue may still be flushed.
 10. **Schema creation is scattered, with a transaction hazard kept by memory.** About 28 `prepare*` in two styles
     (eager in `prepareLedger`, lazy with ready flags at each method; some both, some neither). A lazy `CREATE
     TABLE` reached from a queued write would commit the write ledger's transaction; a failed `prepareLedger` only

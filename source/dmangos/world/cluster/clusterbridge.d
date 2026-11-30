@@ -557,8 +557,7 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
 
     bool sendGroupLootRoll(ushort peer, const ref GroupLootRoll message)
     {
-        auto link = node.linkTo(peer);
-        return link !is null && !link.wantsClose && node.sendTo(peer, message);
+        return node.trySend(peer, message);
     }
 
     void groupLootRoll(ushort peer, const ref GroupLootRoll message)
@@ -568,13 +567,12 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
 
     bool canSendLootCoins(ushort peer)
     {
-        auto link = node.linkTo(peer);
-        return link !is null && !link.wantsClose;
+        return node.canSend(peer);
     }
 
     bool sendLootCoinShare(ushort peer, const ref LootCoinShare message)
     {
-        return canSendLootCoins(peer) && node.sendTo(peer, message);
+        return node.trySend(peer, message);
     }
 
     void lootCoinShare(ushort peer, const ref LootCoinShare message)
@@ -584,8 +582,7 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
 
     bool sendPartyQuest(ushort peer, const ref PartyQuest message)
     {
-        auto link = node.linkTo(peer);
-        return link !is null && !link.wantsClose && node.sendTo(peer, message);
+        return node.trySend(peer, message);
     }
 
     void partyQuest(ushort peer, const ref PartyQuest message)
@@ -596,8 +593,7 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
 
     bool sendQuestLootCheck(ushort peer, const ref QuestLootCheck message)
     {
-        auto link = node.linkTo(peer);
-        return link !is null && !link.wantsClose && node.sendTo(peer, message);
+        return node.trySend(peer, message);
     }
 
     void questLootCheck(ushort peer, const ref QuestLootCheck message)
@@ -607,8 +603,7 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
 
     bool sendPartyHeal(ushort peer, const ref PartyHeal message)
     {
-        auto link = node.linkTo(peer);
-        return link !is null && !link.wantsClose && node.sendTo(peer, message);
+        return node.trySend(peer, message);
     }
 
     void partyHeal(ushort peer, const ref PartyHeal message)
@@ -618,8 +613,7 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
 
     bool sendAreaDamage(ushort peer, const ref AreaDamage message)
     {
-        auto link = node.linkTo(peer);
-        return link !is null && !link.wantsClose && node.sendTo(peer, message);
+        return node.trySend(peer, message);
     }
 
     void areaDamage(ushort peer, const ref AreaDamage message)
@@ -629,8 +623,7 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
 
     bool sendGameObjectSpell(ushort peer, const ref GameObjectSpell message)
     {
-        auto link = node.linkTo(peer);
-        return link !is null && !link.wantsClose && node.sendTo(peer, message);
+        return node.trySend(peer, message);
     }
 
     void gameObjectSpell(ushort peer, const ref GameObjectSpell message)
@@ -640,8 +633,7 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
 
     bool sendScriptGameObject(ushort peer, const ref ScriptGameObject message)
     {
-        auto link = node.linkTo(peer);
-        return link !is null && !link.wantsClose && node.sendTo(peer, message);
+        return node.trySend(peer, message);
     }
 
     void scriptGameObject(ushort peer, const ref ScriptGameObject message)
@@ -651,8 +643,7 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
 
     bool sendPartySummon(ushort peer, const ref PartySummon message)
     {
-        auto link = node.linkTo(peer);
-        return link !is null && !link.wantsClose && node.sendTo(peer, message);
+        return node.trySend(peer, message);
     }
 
     void partySummon(ushort peer, const ref PartySummon message)
@@ -662,8 +653,7 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
 
     bool sendScriptCreatureStep(ushort peer, const ref ScriptCreatureStep message)
     {
-        auto link = node.linkTo(peer);
-        return link !is null && !link.wantsClose && node.sendTo(peer, message);
+        return node.trySend(peer, message);
     }
 
     void scriptCreatureStep(ushort peer, const ref ScriptCreatureStep message)
@@ -673,8 +663,7 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
 
     bool sendTotemWeaponEnchant(ushort peer, const ref TotemWeaponEnchant message)
     {
-        auto link = node.linkTo(peer);
-        return link !is null && !link.wantsClose && node.sendTo(peer, message);
+        return node.trySend(peer, message);
     }
 
     void totemWeaponEnchant(ushort peer, const ref TotemWeaponEnchant message)
@@ -686,7 +675,7 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
 
     bool sendMindVisionTarget(ushort peer, const ref MindVisionTarget message)
     {
-        return node.sendTo(peer, message);
+        return node.trySend(peer, message); // refused at once, not after waiting for an answer on a closing link
     }
 
     void mindVisionTarget(ushort peer, const ref MindVisionTarget message)
@@ -696,8 +685,7 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
 
     bool sendPartyAreaAura(ushort peer, const ref PartyAreaAura message)
     {
-        auto link = node.linkTo(peer);
-        return link !is null && !link.wantsClose && node.sendTo(peer, message);
+        return node.trySend(peer, message);
     }
 
     void partyAreaAura(ushort peer, const ref PartyAreaAura message)
@@ -707,8 +695,7 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
 
     bool sendCreatureSwing(ushort peer, const ref CreatureSwing message)
     {
-        auto link = node.linkTo(peer);
-        return link !is null && !link.wantsClose && node.sendTo(peer, message);
+        return node.trySend(peer, message);
     }
 
     void creatureSwing(ushort peer, const ref CreatureSwing message)
