@@ -975,7 +975,11 @@ package void rewardCreatureExperience(MapWorld world, Map map, Creature victim, 
             local.rewardHonorForCreature(victim);
             local.killedMonster(victim.template_.entry, victim.guid);
             const xp = killGain(local.player.data.level, value);
-            local.petGainsKillXp(value); // the pet's, of its level, before its owner perhaps passes its level
+            // The pet's, of its level, before its owner perhaps passes its level; only for a kill that gives its
+            // owner experience: "the Hunter must still kill creatures from which he/she will gain experience"
+            // (patch 1.7.0; docs/research/rules-verification.md, 472 and 475).
+            if (xp)
+                local.petGainsKillXp(value);
             return local.explorer.giveXP(xp, victim.guid, 1.0f);
         }
         if (world.cluster.killShareElsewhere !is null)
@@ -983,9 +987,10 @@ package void rewardCreatureExperience(MapWorld world, Map map, Creature victim, 
             const owner = world.remoteKillRecipient(tapper, map);
             if (owner.node)
             {
-                auto share = KillShare(tapper, victim.guid, victim.template_.entry, value.level,
-                    killGain(owner.level, value), 1, 1);
-                share.withPetValue(value, 1, false);
+                const xp = killGain(owner.level, value);
+                auto share = KillShare(tapper, victim.guid, victim.template_.entry, value.level, xp, 1, 1);
+                if (xp) // as here: the pet only for a kill that gives its owner experience
+                    share.withPetValue(value, 1, false);
                 world.cluster.killShareElsewhere(owner.node, share);
             }
         }
