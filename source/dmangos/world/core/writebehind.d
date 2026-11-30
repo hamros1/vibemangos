@@ -3,8 +3,9 @@
  *
  * `WriteBehind` wraps the world server's `WorldDatabase`:
  * $(UL
- *   $(LI A write (a method that returns nothing, with arguments that are plain data) is copied into
- *        bytes and queued, and the call returns at once. A thread of its own, with its own database
+ *   $(LI A write marked `@Queued` on `WorldDatabase` (which it may be only if it returns nothing and its
+ *        arguments are plain data: `canQueue`) is copied into bytes and queued, and the call returns at once.
+ *        Every write says how it is carried out, `@Queued` or `@Immediate`: the build fails otherwise. A thread of its own, with its own database
  *        connections, carries the queue out in the order it was made.)
  *   $(LI Every other call (a read, or a write that hands over a delegate or an `out` argument) first
  *        waits for the queue to be written, so it sees everything written before it, as it did when
@@ -59,7 +60,8 @@ import std.typecons : AutoImplement;
 
 import dmangos.plaindata : decode, encode, isPlainData, layout;
 import dmangos.log : error, info, warning;
-import dmangos.world.data.database : DatabaseRead, DatabaseWrite, OwnedBy, Replaces, WorldDatabase, WriteLedger;
+import dmangos.world.data.database : DatabaseRead, DatabaseWrite, Immediate, OwnedBy, Queued, Replaces, WorldDatabase,
+    WriteLedger;
 
 // ---------------------------------------------------------------------------------------------------
 // The arguments as bytes
@@ -69,10 +71,21 @@ import dmangos.world.data.database : DatabaseRead, DatabaseWrite, OwnedBy, Repla
 // Which methods are queued
 // ---------------------------------------------------------------------------------------------------
 
-/// Whether a call of `fun` is queued: it returns nothing, and its arguments are plain data passed in.
+/// Whether a call of `fun` is queued: it says so (`Queued`), which it may only if it can be (`canQueue`).
 template isQueued(alias fun)
 {
-    enum isQueued = () {
+    static assert(!hasUDA!(fun, Queued) || canQueue!fun, __traits(identifier, fun)
+        ~ " is @Queued, but cannot be queued: it returns something, or takes an argument that is not plain data in");
+    static assert(hasUDA!(fun, DatabaseRead) ^ hasUDA!(fun, Queued) ^ hasUDA!(fun, Immediate)
+        && !(hasUDA!(fun, Queued) && hasUDA!(fun, Immediate)), __traits(identifier, fun)
+        ~ ": a write of WorldDatabase says how it is carried out, @Queued or @Immediate (a read, @DatabaseRead)");
+    enum isQueued = hasUDA!(fun, Queued);
+}
+
+/// Whether a call of `fun` can be queued: it returns nothing, and its arguments are plain data passed in.
+template canQueue(alias fun)
+{
+    enum canQueue = () {
         static if (!is(ReturnType!fun == void) || hasUDA!(fun, DatabaseRead))
             return false;
         else
