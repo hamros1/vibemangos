@@ -1,0 +1,25 @@
+# The Character members each part reaches as `me.x` (tools/harness/reach-lint.py): only ever lowered.
+world/character/durability.d 3 flushInventory map player
+world/character/enchanting.d 4 deliver flushInventory player updateSkillPro
+world/character/environment.d 20 absorbIncoming buildPlayerRepop castTriggeredAt checkpointSummons connection context currentBattleground deliver feigningDeath fleet flushPlayerChanges godModeCheat groups interruptAuras map player playerDied removeAura repopAtGraveyard taxi
+world/character/exploration.d 14 applyLevel context deliver flushPlayerChanges groups lastPositionCheck pendingZone player pvp send sendInitWorldStates surroundings zoneTimer zoneUpdatePending
+world/character/homebind.d 5 deliver instanceId player teleportTo teleporting
+world/character/itemuse.d 11 categoryReadyAt checkpointCooldowns cooldownCategory cooldownCheat cooldownItem deliver flushInventory inCombat map player spellReadyAt
+world/character/mounting.d 4 deliver ownPet player removeAura
+world/character/moveorders.d 10 deliver moveOrderCounter movedOn player relayMovement remoteAddress resetMovementCheck spellPull surroundings takeMovement
+world/character/professions.d 9 canOpenLock enchanting flushInventory itemLoots map player showItemLoot trading updateGatherSkill
+world/character/reputationhandlers.d 11 attacking canCompleteQuest completeQuest deliver flushPlayerChanges honorRank map player relatingNow stopAttack threateners
+world/character/talenthandlers.d 13 addAura castSpell classFormPassives deliver effectMod flushPlayerChanges interactableNpc isTrainerOf learn player remoteAddress removeAura unlearn
+world/character/taxihandlers.d 19 deliver flushPlayerChanges generic inCombat interactableNpc interruptCast loggingOut map ownPet petsOnArrival player pvp remoteAddress removeAura reputations stopAttack teleportTo trading unsummonPet
+world/combat/duelhandlers.d 7 deliver flushPlayerChanges map player remoteAddress removeAura stopAttack
+world/combat/pvp.d 9 castSpell currentBattleground dueling flushPlayerChanges guardians interruptAuras map ownPet player
+world/creatures/guardians.d 5 checkpointSummons map modDuration ownPet player
+world/objects/rituals.d 20 castSpell channelObject channelSpell channelTarget connection context deliver endChannel env fleet groupRelay groups ids inCombat map player players startChannel taxi teleportTo
+world/social/auctionhandlers.d 9 account canUseItem deliver flushInventory flushPlayerChanges interactableNpc player remoteAddress trading
+world/social/channelhandlers.d 4 context deliver env isStaff
+world/social/grouphandlers.d 7 context deliver groups instanceId_ player players send
+world/social/mailhandlers.d 8 account deliver flushInventory isStaff map player remoteAddress trading
+world/social/package.d 7 context deliver env ids isStaff player players
+world/social/tradehandlers.d 13 actAtReplica castSpell checkCast deliver enchanting flushInventory inCombat itemUse loggingOut map player remoteAddress taxi
+world/spells/crowdcontrol.d 12 attackPlayer attacking castSpell castingSpell deliver interruptCast map player relatingNow removeAura resetMovementCheck stopAttack
+world/spells/procs.d 14 castCustom castProcAtReplica classDummyProc classHasteProc classProcTrigger classScriptProc extraAttacksExecuting map player procAuraSpell procAuras removeAura spellMod victimAuraProcs
