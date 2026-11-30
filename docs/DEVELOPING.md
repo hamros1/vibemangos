@@ -82,26 +82,34 @@ send(ServerStandStateUpdate(1));
 
 ### Add a handler group
 
-For a new area, such as spells, groups or guilds, create `world/<area>.d`:
+A new area of a player in the world (spells, groups, guilds) is a part of `Character`: a final class in the area's
+directory, holding its handlers and its own state, which takes what it needs when it is made. `Mailbox`
+(`world/social/mailhandlers.d`) is the model:
 
 ```d
-module dmangos.world.groups;
-
-/// Group handlers, mixed into Character.
-mixin template GroupHandlers()
+/// The mailbox: letters sent, read and taken.
+final class Mailbox
 {
-    import dmangos.world.session.opcodes;
-    import dmangos.world.session.packets;
-private:
-    @Handles(Opcode.CMSG_GROUP_INVITE, WorldState.inWorld)
-    void handleGroupInvite(const ClientGroupInvite request) { ... }
+    private Character me;
+    private WorldEnvironment env;
+    private PostOffice postOffice;
+    private uint delegate() nextMailId;
+
+    this(Character me, WorldEnvironment env, PostOffice postOffice, uint delegate() nextMailId) { ... }
+
+    @Handles(Opcode.CMSG_GET_MAIL_LIST, WorldState.inWorld)
+    void handleGetMailList(const ClientGuid request) { ... }
 }
 ```
 
-Then add `import dmangos.world.groups : GroupHandlers;` and `mixin GroupHandlers;` to
-`Character` in `character.d` (a handler of the character screen goes to `WorldSession` in
-`session.d` instead). The handlers can use every character member (`context`, `player`, `send`,
-and the connection's `account`, ...).
+Then make it in `Character`'s constructor (`mailbox = new Mailbox(this, env, context.postOffice, &ids.nextMailId)`),
+add a field for it, and name the field in `Character`'s `PacketDispatch` list, which routes the packets of its
+`@Handles` methods (a handler of the character screen goes to `WorldSession` instead).
+
+Its constructor's parameters are its dependencies, in plain sight in review. What it still reaches through `me` is
+counted by `tools/harness/reach-lint.py`: each part's members of `Character` are recorded in
+tools/harness/reach-uses.txt, and may only go down. Do not add a `mixin template` to `Character`: a mixin sees and can
+change everything the character has, and the ones left are being made parts (docs/DESIGN-AUDIT.md, C1).
 
 ### Read another DBC file
 

@@ -519,8 +519,9 @@ final class Map : MotionWorld
     private uint newEntity(Entity e)
     {
         e.idler = cast(Idler) e.object;
-        const slot = entities.add(e).slot;
-        slotOf[e.guid] = slot;
+        const guid = e.guid; // read before `e` is moved into the store, which leaves it empty
+        const slot = entities.add(imported!"std.algorithm.mutation".move(e)).slot;
+        slotOf[guid] = slot;
         return slot;
     }
 

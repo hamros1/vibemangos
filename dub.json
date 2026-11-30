@@ -16,7 +16,8 @@
 	],
 	"buildTypes": {
 		"release-fast": {
-			"buildOptions": ["releaseMode", "optimize"]
+			"buildOptions": ["releaseMode", "optimize"],
+			"dflags": ["-boundscheck=on"]
 		},
 		"profile": {
 			"buildOptions": ["releaseMode", "optimize", "debugInfo"]

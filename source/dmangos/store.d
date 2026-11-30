@@ -34,19 +34,21 @@ struct Store(T)
     private size_t freeCount;
     private size_t live;
 
-    /// Puts `value` in a free slot (or a new one).
+    /// Puts `value` in a free slot (or a new one), moved there.
     Ref!T add(T value) pure nothrow @safe
     {
+        import std.algorithm.mutation : move;
+
         uint slot;
         if (freeCount)
             slot = free[--freeCount];
         else
         {
             slot = cast(uint) items.length;
-            items ~= T.init;
+            items.length += 1; // a new slot, default-initialized (T may not be copyable)
             generations ~= 0;
         }
-        items[slot] = value;
+        move(value, items[slot]);
         ++generations[slot];
         ++live;
         return Ref!T(slot, generations[slot]);
@@ -116,11 +118,23 @@ struct Store(T)
     }
 }
 
-/// A set of slots, one bit each.
+/// A set of slots, one bit each. Not copied by assignment: a copy would share the bits but not the count, so a change
+/// through one would leave the other's count wrong. `dup` makes an independent set.
 struct SlotBits
 {
     private ulong[] words;
     private size_t count_;
+
+    @disable this(this);
+
+    /// An independent copy.
+    SlotBits dup() const pure nothrow @safe
+    {
+        SlotBits copy;
+        copy.words = words.dup;
+        copy.count_ = count_;
+        return copy;
+    }
 
     /// Whether `slot` is in it.
     bool opIndex(uint slot) const pure nothrow @nogc @safe
