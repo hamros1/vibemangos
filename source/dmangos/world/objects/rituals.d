@@ -1,9 +1,9 @@
 /**
- * Summoning a player: the warlocks' Ritual of Summoning, the meeting stones' summons, and the request the summoned
- * player answers (CMaNGOS's `Spell::EffectTransmitted` for `GAMEOBJECT_TYPE_SUMMONING_RITUAL`, `GameObject::Use` and
+ * Summoning a player: the warlocks' Ritual of Summoning and the request the summoned player answers (a meeting stone
+ * summons no one in 1.12: that came with patch 2.0.1) (CMaNGOS's `Spell::EffectTransmitted` for `GAMEOBJECT_TYPE_SUMMONING_RITUAL`, `GameObject::Use` and
  * `TriggerSummoningRitual`, `Spell::EffectSummonPlayer`, `Player::SummonIfPossible`).
  *
- * The ritual's spell (698; a meeting stone's 23598) is channelled; its portal stands where the caster does, owned by
+ * The ritual's spell (698) is channelled; its portal stands where the caster does, owned by
  * it, with the caster as its first participant and the caster's target as the one to summon. Others of the
  * caster's group click it (`CMSG_GAMEOBJ_USE`, while the caster still channels, not in combat if its spell is not
  * for combat): each joins once and channels the ritual too (or casts the portal's own animation spell). With as
@@ -15,9 +15,6 @@
  * answer; the summoner's place is kept. The client accepts with `CMSG_SUMMON_RESPONSE` (the summoner's guid; it
  * says nothing to decline, the request just runs out): alive, out of combat, within the two minutes and for that
  * summoner, the player stops any flight and is teleported there.
- *
- * A meeting stone (`GAMEOBJECT_TYPE_MEETINGSTONE`) used with a group mate targeted, both within its levels, starts
- * the meeting stones' ritual (two participants: the user and one more).
  */
 module dmangos.world.objects.rituals;
 
@@ -501,34 +498,6 @@ final class Rituals
         if (!me.teleportTo(point.map, Position(point.x, point.y, point.z, me.player.position.orientation),
             null, point.instance) && me.player !is null && !me.context.settleWrites())
             showPartySummon(point); // the move to another node waits on the database: the offer is accepted again
-    }
-
-    /**
-     * A meeting stone used (`GAMEOBJECT_TYPE_MEETINGSTONE`): with a group mate targeted, both within the stone's
-     * levels (data 0 and 1), the user casts the meeting stones' ritual (23598) at itself.
-     */
-    package(dmangos.world) void useMeetingStoneToSummon(GameObject go)
-    {
-        enum uint meetingStoneRitual = 23598;
-        const target = me.player.values.get!UNIT_FIELD_TARGET;
-        if (!target || target == me.player.guid || !me.groups.sameGroup(me.player.guid, target))
-            return;
-        uint mateLevel;
-        if (auto mate = me.players.onlinePlayer(target))
-        {
-            if (mate.character !is null)
-                mateLevel = mate.character.data.level;
-        }
-        else if (const presence = me.players.remotePlayer(target))
-            mateLevel = presence.entry.level;
-        if (!mateLevel)
-            return;
-        const minLevel = cast(uint) go.template_.data[0], maxLevel = cast(uint) go.template_.data[1];
-        foreach (level; [me.player.data.level, mateLevel])
-            if (level < minLevel || level > maxLevel)
-                return;
-        if (const spell = me.env.worldData.spells.spell(meetingStoneRitual))
-            me.castSpell(spell, SpellTargets(TargetFlags.unit, me.player.guid), false, 0);
     }
 }
 

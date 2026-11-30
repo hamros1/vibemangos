@@ -816,10 +816,10 @@ package(dmangos.world):
         prepareBodyLootFor(me.context, me.map, victim, me.player.guid);
     }
 
-    /// Who may loot: for loot at `at`; `fought` says who fought for it (a creature's threat list).
-    package(dmangos.world) void setLootRights(Loot loot, Position at, scope bool delegate(ulong guid) fought)
+    /// Who may loot: for loot at `at`, the members within reach of it (`setLootRightsFor`).
+    package(dmangos.world) void setLootRights(Loot loot, Position at)
     {
-        setLootRightsFor(me.context, me.map, me.player.guid, loot, at, fought);
+        setLootRightsFor(me.context, me.map, me.player.guid, loot, at);
     }
 
     // -----------------------------------------------------------------------
@@ -1106,7 +1106,7 @@ package void prepareBodyLootFor(MapWorld world, Map map, Creature victim, ulong 
         return lootedOutNow(world, map, victim);
     auto loot = new Loot(victim.guid, null);
     bindCreatureLoot(world, map, victim, loot);
-    setLootRightsFor(world, map, tapper, loot, victim.position, (ulong guid) => victim.ai.threatOf(guid) > 0);
+    setLootRightsFor(world, map, tapper, loot, victim.position);
 
     const(LootTemplate) template_ = t.lootId ? world.worldData.loot.creature[t.lootId] : null;
     if (template_ is null && t.maxLootGold == 0)
@@ -1162,8 +1162,12 @@ package void lootedOutNow(MapWorld world, Map map, Creature victim)
     map.flushObjectChanges(victim);
 }
 
-package void setLootRightsFor(MapWorld world, Map map, ulong tapper, Loot loot,
-    Position at, scope bool delegate(ulong guid) fought)
+/**
+ * Who may loot `loot`, at `at`: the tapper's group's members within its reward distance of it, by the group's method.
+ * A member out of reach has no part, though it fought: "will not receive a share of any gold" and cannot roll (WoWWiki
+ * "Party", 2006-11; docs/research/rules-verification.md, 559).
+ */
+package void setLootRightsFor(MapWorld world, Map map, ulong tapper, Loot loot, Position at)
 {
     import dmangos.world.character : Character;
     import dmangos.world.social.groupservice : LootTurnHost, LootTurnReply, LootTurnRequest;
@@ -1206,13 +1210,12 @@ package void setLootRightsFor(MapWorld world, Map map, ulong tapper, Loot loot,
                 {
                     const b = remote.position;
                     if (remote.fields.type == TypeId.player && remote.owner != world.node
-                        && (at.distanceSq(b) <= groupXpDistance ^^ 2
-                            || fought(guid)))
+                        && at.distanceSq(b) <= groupXpDistance ^^ 2)
                         loot.remoteMembers[guid] = remote.owner;
                 }
             continue;
         }
-        if (looter.looting.atGroupRewardDistance(map, at) || fought(guid))
+        if (looter.looting.atGroupRewardDistance(map, at))
             loot.owners[guid] = true;
     }
     if (loot.rule == LootRule.masterLoot)
