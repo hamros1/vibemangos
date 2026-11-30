@@ -3535,16 +3535,13 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
         {
             if (cluster.releaseSession !is null)
             {
-                // Another node may load the account's characters next: they are saved first. While the
-                // database stalls, the release waits for the writes (`releaseSettledSessions`), not the game.
-                if (releasesAfterWrites.length || !settleWrites())
-                {
-                    releasesAfterWrites ~= PendingRelease(accountId, *serial);
-                    imported!"dmangos.log".info!"account %s left before its saves were written; its release waits for them"(
-                        accountId);
-                }
-                else
+                // Another node may load the account's characters next: they are saved first. The release waits
+                // for the writes queued until now (`releaseSettledSessions`), not the game loop, and not for
+                // writes queued after it.
+                if (writer is null || writer.writtenThrough(writer.mark))
                     cluster.releaseSession(accountId, *serial);
+                else
+                    releasesAfterWrites ~= PendingRelease(accountId, *serial, writer.mark, MonoTime.currTime);
             }
             grantedSerials.remove(*serial);
             serials.remove(session);
@@ -3555,21 +3552,28 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
     {
         uint account;
         ulong serial;
+        ulong mark;    // the newest write queued as it left (`Writer.mark`): its saves among them
+        MonoTime left; // when it left
     }
     private PendingRelease[] releasesAfterWrites;
 
-    /// Releases, in order, the accounts `removeSession` kept once nothing written for them waits.
+    /// Releases each account `removeSession` kept once the writes queued as it left are written.
     private void releaseSettledSessions()
     {
-        if (!releasesAfterWrites.length || (writer !is null && !writer.settled))
+        if (!releasesAfterWrites.length)
             return;
-        auto pending = releasesAfterWrites;
-        releasesAfterWrites = null;
-        foreach (release; pending)
-        {
-            imported!"dmangos.log".info!"account %s released now that its saves are written"(release.account);
-            cluster.releaseSession(release.account, release.serial);
-        }
+        PendingRelease[] waiting;
+        foreach (release; releasesAfterWrites)
+            if (writer is null || writer.writtenThrough(release.mark))
+            {
+                // A release waits a tick or two for its saves: only a longer wait is told.
+                if (MonoTime.currTime - release.left >= 500.msecs)
+                    imported!"dmangos.log".info!"account %s released now that its saves are written"(release.account);
+                cluster.releaseSession(release.account, release.serial);
+            }
+            else
+                waiting ~= release;
+        releasesAfterWrites = waiting;
     }
 
     /**
