@@ -508,6 +508,8 @@ final class ClusterNode : LinkOwner
     ulong delegate() writeMark;
     /// ditto
     bool delegate(ulong) writtenThrough;
+    /// ditto: the number up to which every write queued is written, and the newest one the database refused (0: none)
+    ulong delegate() writtenUpTo, lastRefusedWrite;
 
     /// The incarnation in the coordinator's latest view, including this process.
     SimulationOwner simulationOwner(ushort node) const

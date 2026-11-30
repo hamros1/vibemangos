@@ -345,6 +345,8 @@ private int run(WorldConfig config, string configPath, Battlegroup pool = null, 
         // A region's release (with its objects) waits for what this node wrote of it: its next owner reads it.
         cluster.writeMark = () => writer.mark;
         cluster.writtenThrough = (ulong mark) => writer.writtenThrough(mark);
+        cluster.writtenUpTo = () => writer.writtenUpTo;
+        cluster.lastRefusedWrite = () => writer.statistics.lastRefused;
         context.incarnation = incarnation;
         if (config.battlegroupStandbyNode)
         {

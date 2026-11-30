@@ -172,17 +172,27 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
         ulong mark;             // ... up to this number
         MonoTime writerGone;    // when `writer` was first seen gone from the view
         MonoTime since;         // when the arrival came
+        size_t packets;         // the client packets among `messages` (`heldArrivalPackets`)
         HeldArrival[] messages;
     }
 
     /**
-     * The nodes this node sent players to, and the number of the newest write queued when the last of them went
-     * (`HandoffWrites`): once those are written (`Writer.writtenThrough`) the node is told (`writesDone`).
+     * The nodes this node sent players to, each with the number of the newest write queued when the last of them went
+     * (`HandoffWrites`), and how far it has been told (`writesDone`): each tick it is told how far the writes have
+     * come (`Writer.writtenUpTo`), so a player waits for its own writes only, not for those of a player sent later.
      */
-    private ulong[ushort] writesPromised;
+    private struct Promised
+    {
+        ulong mark; // the newest write any player sent there waits for
+        ulong told; // the number it was last told
+    }
+    private Promised[ushort] writesPromised;
 
     /// The writes other nodes said they have written, by incarnation: everything up to the number (`writesDone`).
     private ulong[SimulationOwner] writesDone;
+
+    /// The newest write each incarnation said its database refused, and the newest of those already logged here.
+    private ulong[SimulationOwner] writesRefused, refusalsLogged;
 
     /// A player's state went to `target`: it is told when the writes its sender queued before it are written.
     private void promiseWrites(ushort target, const(ubyte)[] state)
@@ -190,52 +200,82 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
         const writes = Character.migrationWrites(state);
         if (!writes.mark || target == node.id)
             return;
-        auto promised = &writesPromised.require(target, 0);
-        if (writes.mark > *promised)
-            *promised = writes.mark;
+        auto promised = &writesPromised.require(target, Promised.init);
+        if (writes.mark > promised.mark)
+            promised.mark = writes.mark;
     }
 
-    /// Tells each node players went to what of their writes is written now.
+    /// Tells each node players went to how far this node's writes have come (and the newest one refused).
     private void sendWritesDone()
     {
         if (!writesPromised.length || !writable)
             return; // a lapsed lease drops writes: they are not "written", and the next nodes wait for its end
         import dmangos.plaindata : encode;
 
-        ushort[] told;
-        foreach (target, mark; writesPromised)
-            if (node.writtenThrough is null || node.writtenThrough(mark))
-            {
-                ubyte[] body;
-                encode(body, mark);
-                if (node.sendTo(target, PlayerMessage(PlayerMessageKind.writesDone, 0, 0, body)))
-                    told ~= target;
-            }
-        foreach (target; told)
+        const upTo = node.writtenUpTo is null ? ulong.max : node.writtenUpTo();
+        const refused = node.lastRefusedWrite is null ? 0 : node.lastRefusedWrite();
+        ushort[] done;
+        foreach (target, ref promised; writesPromised)
+        {
+            const now = upTo < promised.mark ? upTo : promised.mark;
+            if (now <= promised.told)
+                continue;
+            ubyte[] body;
+            encode(body, now);
+            encode(body, refused);
+            if (!node.sendTo(target, PlayerMessage(PlayerMessageKind.writesDone, 0, 0, body)))
+                continue;
+            promised.told = now;
+            if (now >= promised.mark)
+                done ~= target;
+        }
+        foreach (target; done)
             writesPromised.remove(target);
     }
 
-    /// `peer` has written everything it queued up to `mark`.
+    /// `peer` has written everything it queued up to a number; and the newest write its database refused.
     private void receiveWritesDone(ushort peer, const(ubyte)[] data)
     {
         import dmangos.plaindata : decode;
 
         const writer = linkedOwner(peer, true);
-        if (!writer.node || data.length != ulong.sizeof)
+        if (!writer.node || data.length != 2 * ulong.sizeof)
             return;
-        ulong mark;
+        ulong mark, refused;
         decode(data, mark);
+        decode(data, refused);
         auto done = &writesDone.require(writer, 0);
         if (mark > *done)
             *done = mark;
+        if (refused > writesRefused.get(writer, 0))
+            writesRefused[writer] = refused;
         // Earlier incarnations of the node write nothing more.
         SimulationOwner[] earlier;
         foreach (owner, _; writesDone)
             if (owner.node == writer.node && owner.incarnation != writer.incarnation)
                 earlier ~= owner;
         foreach (owner; earlier)
+        {
             writesDone.remove(owner);
+            writesRefused.remove(owner);
+            refusalsLogged.remove(owner);
+        }
         releaseHeldArrivals(); // now, not at the next tick: the players wait for nothing else
+    }
+
+    /**
+     * A refused write of the node `held` waited for falls among the writes it waited for: the player arrives as the
+     * database has it, without that write (kept in the sender's file of failed writes), as after a crash of that node
+     * (docs/CLUSTER.md, "A move waits at the next node"). Told once for each refused write.
+     */
+    private void logRefusedBefore(uint account, const ref HeldAccount held)
+    {
+        const refused = writesRefused.get(held.writer, 0);
+        if (!refused || refused > held.mark || refused <= refusalsLogged.get(held.writer, 0))
+            return;
+        refusalsLogged[held.writer] = refused;
+        error!"cluster: account %s arrives from node %s after its database refused write %s (kept in that node's file of failed writes): if it was this character's, the character arrives without it"(
+            account, held.writer.node, refused);
     }
 
     /**
@@ -265,7 +305,8 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
     }
 
     private HeldAccount[uint] heldArrivals; // by account
-    private size_t heldArrivalPackets;
+    private size_t heldArrivalPackets; // the client packets held, all arrivals together
+    private bool droppingHeldPackets;  // over `maxHeldArrivalPackets`: told once until it is under again
 
     /// The most client packets held with arrivals; beyond them they are dropped (and the drop logged).
     enum maxHeldArrivalPackets = 4096;
@@ -309,13 +350,17 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
         const packet = kind == PlayerMessageKind.toOwner;
         if (packet && heldArrivalPackets >= maxHeldArrivalPackets)
         {
-            if (heldArrivalPackets++ == maxHeldArrivalPackets)
+            if (!droppingHeldPackets)
                 warning!"cluster: over %s client packets wait with arrivals: those that follow are dropped"(
                     maxHeldArrivalPackets);
+            droppingHeldPackets = true;
             return true;
         }
         if (packet)
+        {
             ++heldArrivalPackets;
+            ++held.packets;
+        }
         held.messages ~= HeldArrival(peer, linkedOwner(peer, true).incarnation, kind, opcode, data.idup);
         return true;
     }
@@ -348,9 +393,10 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
         {
             const held = heldArrivals[account];
             heldArrivals.remove(account);
-            foreach (m; held.messages)
-                if (m.kind == PlayerMessageKind.toOwner && heldArrivalPackets)
-                    --heldArrivalPackets;
+            heldArrivalPackets -= held.packets;
+            if (heldArrivalPackets < maxHeldArrivalPackets)
+                droppingHeldPackets = false;
+            logRefusedBefore(account, held);
             // A move waits a tick or two for the writes before it: only a longer wait is told.
             if (now - held.since >= 500.msecs)
                 info!"cluster: account %s's arrival goes on after %s ms: node %s's writes before it are written (or its lease ran out), and this node's database takes its writes"(
@@ -359,8 +405,6 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
                 if (linkedOwner(m.peer, true).incarnation == m.incarnation)
                     deliverPlayer(m.peer, m.kind, account, m.opcode, m.data);
         }
-        if (!heldArrivals.length)
-            heldArrivalPackets = 0;
     }
 
     /// The arrivals held of a fenced-out incarnation, or of an ended term: their players are restored elsewhere.
@@ -371,6 +415,7 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
                 heldArrivals.length);
         heldArrivals = null;
         heldArrivalPackets = 0;
+        droppingHeldPackets = false;
     }
 
     /// Run before processing world ticks so an expired worker cannot keep a gateway's simulation alive.

@@ -8,7 +8,8 @@
  *        connections, carries the queue out in the order it was made.)
  *   $(LI Every other call (a read, or a write that hands over a delegate or an `out` argument) first
  *        waits for the queue to be written, so it sees everything written before it, as it did when
- *        writes were immediate.)
+ *        writes were immediate. If the writer gives up waiting (below) with writes still queued, the call
+ *        fails (`WritesBehind`, a transient `DatabaseException`) instead of answering past them.)
  *   $(LI A write marked `@Replaces` (a character's whole progress, its auras, its cooldowns) makes a
  *        queued one with the same key pointless: the writer skips the older one.)
  * )
@@ -298,6 +299,7 @@ struct WriterStats
     ulong replaced;  /// skipped: replaced by a later one
     ulong refused;   /// dropped: after the time this node could write
     ulong failed;    /// the database refused them (each kept in the file of failed writes)
+    ulong lastRefused; /// the number of the newest write the database refused (0: none)
     ulong retried;   /// tried again because the database was away
     size_t waiting;  /// in the queue or being written now
     bool stalled;    /// the database is away: the writer waits to try again
@@ -618,6 +620,17 @@ final class Writer
         return lastSeq;
     }
 
+    /// The number up to which every write queued is written (or dropped): `writtenThrough` it, not past it.
+    @property ulong writtenUpTo()
+    {
+        lock.lock_nothrow();
+        scope (exit)
+            lock.unlock_nothrow();
+        if (inFlight)
+            return inFlightFrom - 1;
+        return queue.length ? queue[0].seq - 1 : lastSeq;
+    }
+
     /// Whether every write queued up to `mark` `upTo` is written (or dropped); later ones may still wait.
     bool writtenThrough(ulong upTo)
     {
@@ -759,7 +772,7 @@ private:
                     }
                     if (outcome == Outcome.failed)
                     {
-                        count((ref s) { ++s.failed; progressAt = databaseAt = MonoTime.currTime; });
+                        count((ref s) { ++s.failed; s.lastRefused = w.seq; progressAt = databaseAt = MonoTime.currTime; });
                         keepFailed(w);
                         break;
                     }
@@ -914,7 +927,14 @@ private void appendToLog(string path, const(Write)[] batch)
             file.rawWrite(logMagic[]);
         file.rawWrite(bytes);
         file.flush();
-        fdatasync(file.fileno);
+        if (fdatasync(file.fileno) != 0) // not on the disk: a crash before the writes are done would lose them
+        {
+            import core.stdc.errno : errno;
+            import core.stdc.string : strerror;
+            import std.string : fromStringz;
+
+            throw new Exception(strerror(errno).fromStringz.idup);
+        }
     }
     catch (Exception e)
         error!"cannot log queued writes in %s (they are written, but a crash before would lose them): %s"(path,
@@ -1125,6 +1145,13 @@ abstract class WriteBehindBase : WorldDatabase
         return writableUntil is null || writer.now < writableUntil();
     }
 
+    /// Waits for the writes queued so far (`Writer.settle`); throws `WritesBehind` if some are still not written.
+    protected void settleOrThrow()
+    {
+        if (!writer.settle() && !writer.settled)
+            throw new WritesBehind(writer.statistics.waiting);
+    }
+
     protected void enqueue(alias fun, Args...)(auto ref Args args)
     {
         Write w;
@@ -1141,10 +1168,26 @@ abstract class WriteBehindBase : WorldDatabase
     }
 }
 
-// Every method: queued if it can be, otherwise after the queue is written.
+/**
+ * A read, or a write whose answer is wanted at once, while writes queued before it are still not written (the writer
+ * gave up waiting on a database that stalls): answered past them, it would read what they had not yet changed, or
+ * write before them. It fails instead, as the database being away fails it (transient: lock wait timeout's code).
+ */
+class WritesBehind : imported!"dmangos.mysql".DatabaseException
+{
+    this(size_t waiting, string file = __FILE__, size_t line = __LINE__)
+    {
+        import std.format : format;
+
+        super(format!"%s queued write(s) not written yet: not answered past them"(waiting), file, line);
+        code = 1205;
+    }
+}
+
+// Every method: queued if it can be, otherwise after the queue is written (or failing: `WritesBehind`).
 private enum string behind(C, alias fun) = isQueued!fun
     ? "enqueue!parent(args);"
-    : "writer.settle(); " ~ (hasUDA!(fun, DatabaseWrite)
+    : "settleOrThrow(); " ~ (hasUDA!(fun, DatabaseWrite)
         ? "if (!leaseStillHolds()) return typeof(return).init; "
         : "") ~ "return reader." ~ __traits(identifier, fun) ~ "(args);";
 
@@ -1569,7 +1612,12 @@ unittest
     foreach (i; 0 .. 5)
     {
         assert(!writer.settle());
-        db.findAccount("PLAYER"); // a read waits for the queue: not again
+        bool behind;
+        try
+            db.findAccount("PLAYER"); // a read waits for the queue: not again; and is not answered past it
+        catch (WritesBehind)
+            behind = true;
+        assert(behind, "a read behind the held write fails");
     }
     assert(MonoTime.currTime - start < 50.msecs, "the later settles do not wait again");
     atomicStore(flaky.holdMs, 0);
@@ -1745,4 +1793,28 @@ unittest
     atomicStore(flaky.holdMs, 2_000);
     db.setMuteTime(id, 51); // queued after the mark
     assert(writer.writtenThrough(mark) && !writer.writtenThrough(writer.mark));
+}
+
+// A read while writes queued before it are not written (the writer gave up on a stalled database) fails, and does not
+// answer past them; once they are written, it is answered again.
+unittest
+{
+    auto inner = new MemoryWorldDatabase;
+    auto writer = new Writer(inner, null, false); // not started: what is queued waits
+    scope (exit)
+        writer.stop();
+    writer.stalledWaitMs = 0;
+    auto db = new WriteBehind(inner, writer, null);
+    db.setMuteTime(1, 5);
+    bool failed;
+    try
+        db.nameTaken("Anduin");
+    catch (WritesBehind e)
+        failed = e.transient;
+    assert(failed, "a read behind unwritten writes fails, as a database away does");
+    writer.start();
+    foreach (_; 0 .. 200) // the writer gave up once: the next read does not wait, so wait here
+        if (!writer.settled)
+            imported!"core.thread".Thread.sleep(imported!"core.time".msecs(10));
+    assert(!db.nameTaken("Anduin"), "written: answered again");
 }
