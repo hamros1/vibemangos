@@ -15,6 +15,15 @@ import dmangos.cluster.config : ClusterConfig;
 import dmangos.json;
 import dmangos.log : LogLevel;
 
+/**
+ * The stream a server's writes are numbered in (`WriteLedger`): one per realm and node. The characters the server
+ * plays are claimed for it (`WorldDatabase.claimCharacter`, docs/CLUSTER.md "Characters fenced in the database").
+ */
+uint writeStreamOf(const ref WorldConfig config) pure nothrow @nogc @safe
+{
+    return config.realmId << 16 | (config.cluster.enabled ? config.cluster.nodeId : 0);
+}
+
 /// Settings for the world server.
 struct WorldConfig
 {

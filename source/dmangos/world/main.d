@@ -25,7 +25,7 @@ import dmangos.mysql : ConnectionInfo, MySqlConnection;
 import dmangos.auth.mysqldb : MySqlLoginDatabase;
 import dmangos.net.server : installShutdownHandlers, NetSession, requestShutdown, ServerOptions, TcpServer;
 import dmangos.world.data.clientdata : ClientData;
-import dmangos.world.core.config : loadWorldConfig, WorldConfig;
+import dmangos.world.core.config : loadWorldConfig, WorldConfig, writeStreamOf;
 import dmangos.world.core.context : WorldContext;
 import dmangos.world.cluster.battlegroup : Battlegroup;
 import dmangos.world.cluster.battlegrouplease : battlegroupMaps, BattlegroupHostLease;
@@ -235,7 +235,7 @@ private int run(WorldConfig config, string configPath, Battlegroup pool = null, 
     }
     auto writerDatabase = new MySqlWorldDatabase(writerLogin, writerCharacters, writerWorld);
     // The stream of writes this server's ledger row counts (`WriteLedger`): one per realm and node.
-    const uint writeStream = config.realmId << 16 | (config.cluster.enabled ? config.cluster.nodeId : 0);
+    const uint writeStream = writeStreamOf(config);
     if (config.writeLog.length)
         replayLog(config.writeLog, writerDatabase, writeStream);
     auto writer = new Writer(writerDatabase, config.writeLog, false, writeStream);

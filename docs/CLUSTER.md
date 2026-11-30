@@ -1030,6 +1030,21 @@ A node must never write over a character that has since played elsewhere.
   departure and the move wait for the writes instead, and the node keeps its heartbeats and its lease
   meanwhile. Its queued writes stay fenced by that lease: they are written only while it holds.
 
+### Characters fenced in the database
+
+The lease is a fence in time; the database keeps one by character too (2026-11-30). `dmangos_character_owner`
+holds, for each character, the write stream of the node that plays it (realm and node, as the ledger numbers
+writes: `WriteLedger`). A node claims the character as it loads it to play (`WorldDatabase.claimCharacter`, at
+login, at a gateway's recovery and as it arrives from another node), through its writer, so the claim is written
+after the earlier owner's last saves (settled before the handoff) and before its own. Each write of a character's
+own state (`@OwnedBy` on the interface: its progress, recovery state, auras, cooldowns, spells, skills,
+inventory, quests, reputation, action buttons, talent reset) reads that row in its transaction, locking it
+(`SELECT ... FOR UPDATE`), and is rolled back if the character is another stream's: a node that lost the
+character, or the replay of its log after another node took the character, writes none of it, whatever its
+clock said. A character no node has claimed yet takes any node's writes. Writes a node makes for a character it
+does not play (loot awarded to a group member elsewhere, mail, social) are not fenced this way. A standalone
+server claims for its single stream, and its replay after a restart is its own.
+
 ### A worker whose database stalls
 
 A worker whose database takes none of its writes (its connection to it is broken, or a lock on its rows
