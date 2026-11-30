@@ -706,8 +706,7 @@ private:
         auto npc = interactableNpc(request.npc, NpcFlag.repair);
         if (npc is null)
             return;
-        const discount = reputations.repairDiscount(npc.npcValues.get!UNIT_FIELD_FACTIONTEMPLATE,
-            (npc.npcValues.get!UNIT_FIELD_FLAGS & UnitFlags.pvp) != 0);
+        const discount = reputations.repairDiscount(npc.npcValues.get!UNIT_FIELD_FACTIONTEMPLATE);
         if (request.item)
         {
             if (auto item = inventory.byGuid(request.item))
