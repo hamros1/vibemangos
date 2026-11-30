@@ -23,7 +23,7 @@
  */
 module dmangos.world.creatures.dbscripts;
 
-import dmangos.world.spellids;
+import dmangos.world.spells.spellids;
 
 import dmangos.mysql : MySqlConnection;
 import dmangos.world.character : Character;
@@ -469,7 +469,7 @@ package(dmangos.world) struct OutdoorScriptStep
 mixin template DbScriptRunner()
 {
     import dmangos.cluster.protocol : ScriptCreatureStep, ScriptGameObject, ScriptQuestCredit;
-    import dmangos.world.spellids;
+    import dmangos.world.spells.spellids;
     import std.random : uniform;
     import dmangos.log : trace;
     import dmangos.world.creatures.dbscripts;
@@ -2917,7 +2917,7 @@ unittest
 
     // A player's spells: a dummy effect runs the spell's script (the place explored); a wild summon summons.
     {
-        import dmangos.world.spellhandlers : testSpell;
+        import dmangos.world.spells.spellhandlers : testSpell;
 
         enum uint ritual = 95200, call = 95201, rite = 9402;
         Quest r = {id: rite, method: 2, maxLevel: 60, title: "Rite", specialFlags: 0x02};

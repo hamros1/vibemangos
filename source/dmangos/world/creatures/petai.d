@@ -273,7 +273,7 @@ mixin template PetBehaviour()
         int recovery = info.recoveryTime, categoryRecovery = info.categoryRecoveryTime;
         if (auto modOwner = petModOwner()) // its owner's talents (Improved Lash of Pain)
         {
-            import dmangos.world.spellmods : SpellModOp;
+            import dmangos.world.spells.spellmods : SpellModOp;
 
             recovery = modOwner.petSpellMod(SpellModOp.cooldown, info, recovery, me);
             categoryRecovery = modOwner.petSpellMod(SpellModOp.cooldown, info, categoryRecovery, me);

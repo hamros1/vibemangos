@@ -3,7 +3,7 @@
  * session, or creature): a creature acted on is acted on through its own script host, by the rules its
  * own script follows; a player through the unit it is on the map.
  */
-module dmangos.world.spellscripting;
+module dmangos.world.spells.spellscripting;
 
 import dmangos.script.api : ActionResult, CreatureHost, EntityRef;
 import dmangos.world.map : Map;
@@ -175,7 +175,7 @@ mixin template SpellScriptActions()
     }
 
     import dmangos.script.api : ActionResult, EntityRef;
-    static import dmangos.world.spellscripting;
+    static import dmangos.world.spells.spellscripting;
 
     uint hostRandom(uint below)
     {
@@ -187,7 +187,7 @@ mixin template SpellScriptActions()
 
     ActionResult hostAddThreat(EntityRef creature, EntityRef target, float amount)
     {
-        auto h = dmangos.world.spellscripting.creatureHost(scriptWorld(), creature);
+        auto h = dmangos.world.spells.spellscripting.creatureHost(scriptWorld(), creature);
         if (h is null)
             return ActionResult.notHere;
         h.hostAddThreat(target, amount);
@@ -196,34 +196,34 @@ mixin template SpellScriptActions()
 
     ActionResult hostSay(EntityRef speaker, int entry, EntityRef target)
     {
-        auto h = dmangos.world.spellscripting.creatureHost(scriptWorld(), speaker);
+        auto h = dmangos.world.spells.spellscripting.creatureHost(scriptWorld(), speaker);
         return h is null ? ActionResult.notHere : h.hostSay(entry, target);
     }
 
     ActionResult hostPlayVisual(EntityRef who, uint kit)
     {
-        return dmangos.world.spellscripting.playVisual(scriptWorld(), who, kit);
+        return dmangos.world.spells.spellscripting.playVisual(scriptWorld(), who, kit);
     }
 
     size_t hostEnemiesNear(EntityRef of, float range, EntityRef[] into)
     {
-        return dmangos.world.spellscripting.enemiesNear(scriptWorld(), of, range, into);
+        return dmangos.world.spells.spellscripting.enemiesNear(scriptWorld(), of, range, into);
     }
 
     ActionResult hostAttack(EntityRef creature, EntityRef victim)
     {
-        auto h = dmangos.world.spellscripting.creatureHost(scriptWorld(), creature);
+        auto h = dmangos.world.spells.spellscripting.creatureHost(scriptWorld(), creature);
         return h is null ? ActionResult.notHere : h.hostAttackBy(creature, victim);
     }
 
     bool hostInCombat(EntityRef who)
     {
-        return dmangos.world.spellscripting.inCombat(scriptWorld(), who);
+        return dmangos.world.spells.spellscripting.inCombat(scriptWorld(), who);
     }
 
     ActionResult hostUnitFlags(EntityRef creature, uint flags, bool set)
     {
-        auto h = dmangos.world.spellscripting.creatureHost(scriptWorld(), creature);
+        auto h = dmangos.world.spells.spellscripting.creatureHost(scriptWorld(), creature);
         if (h is null)
             return ActionResult.notHere;
         h.hostUnitFlags(flags, set);
@@ -232,7 +232,7 @@ mixin template SpellScriptActions()
 
     ActionResult hostRooted(EntityRef creature, bool on)
     {
-        auto h = dmangos.world.spellscripting.creatureHost(scriptWorld(), creature);
+        auto h = dmangos.world.spells.spellscripting.creatureHost(scriptWorld(), creature);
         if (h is null)
             return ActionResult.notHere;
         h.hostRooted(on);
@@ -241,7 +241,7 @@ mixin template SpellScriptActions()
 
     ActionResult hostArmed(EntityRef creature, bool armed)
     {
-        auto h = dmangos.world.spellscripting.creatureHost(scriptWorld(), creature);
+        auto h = dmangos.world.spells.spellscripting.creatureHost(scriptWorld(), creature);
         if (h is null)
             return ActionResult.notHere;
         if (armed)
@@ -253,22 +253,22 @@ mixin template SpellScriptActions()
 
     ActionResult hostRemoveAura(EntityRef who, uint spell)
     {
-        return dmangos.world.spellscripting.removeAura(scriptWorld(), who, spell);
+        return dmangos.world.spells.spellscripting.removeAura(scriptWorld(), who, spell);
     }
 
     int hostPower(EntityRef who, ubyte kind)
     {
-        return dmangos.world.spellscripting.power(scriptWorld(), who, kind);
+        return dmangos.world.spells.spellscripting.power(scriptWorld(), who, kind);
     }
 
     uint hostNativeDisplay(EntityRef who)
     {
-        return dmangos.world.spellscripting.nativeDisplay(scriptWorld(), who);
+        return dmangos.world.spells.spellscripting.nativeDisplay(scriptWorld(), who);
     }
 
     ActionResult hostSayBroadcast(EntityRef speaker, uint text, EntityRef target)
     {
-        auto h = dmangos.world.spellscripting.creatureHost(scriptWorld(), speaker);
+        auto h = dmangos.world.spells.spellscripting.creatureHost(scriptWorld(), speaker);
         return h is null ? ActionResult.notHere : h.hostSayBroadcast(speaker, text, target);
     }
 
@@ -280,22 +280,22 @@ mixin template SpellScriptActions()
 
     ubyte hostRaceOf(EntityRef who)
     {
-        return dmangos.world.spellscripting.playerByte(scriptWorld(), who, 0, 0);
+        return dmangos.world.spells.spellscripting.playerByte(scriptWorld(), who, 0, 0);
     }
 
     ubyte hostGenderOf(EntityRef who)
     {
-        return dmangos.world.spellscripting.playerByte(scriptWorld(), who, 2, 2);
+        return dmangos.world.spells.spellscripting.playerByte(scriptWorld(), who, 2, 2);
     }
 
     ActionResult hostPlaySound(EntityRef player, uint sound)
     {
-        return dmangos.world.spellscripting.playSound(scriptWorld(), player, sound);
+        return dmangos.world.spells.spellscripting.playSound(scriptWorld(), player, sound);
     }
 
     ActionResult hostDespawn(EntityRef creature, uint delayMs)
     {
-        auto h = dmangos.world.spellscripting.creatureHost(scriptWorld(), creature);
+        auto h = dmangos.world.spells.spellscripting.creatureHost(scriptWorld(), creature);
         if (h is null)
             return ActionResult.notHere;
         h.hostDespawn(delayMs);
@@ -304,6 +304,6 @@ mixin template SpellScriptActions()
 
     ActionResult hostTransformModel(EntityRef who, uint model)
     {
-        return dmangos.world.spellscripting.transformModel(scriptWorld(), who, hostSpellId(), model);
+        return dmangos.world.spells.spellscripting.transformModel(scriptWorld(), who, hostSpellId(), model);
     }
 }

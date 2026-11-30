@@ -891,7 +891,7 @@ final class Battleground
      */
     void pvpActive(ulong who)
     {
-        import dmangos.world.auras : AuraInterrupt;
+        import dmangos.world.spells.auras : AuraInterrupt;
 
         if (auto c = cast(imported!"dmangos.world.character".Character) memberSession(who))
             c.interruptAuras(AuraInterrupt.pvpActiveCancels);
@@ -2289,7 +2289,7 @@ mixin template BattlegroundHandlers()
      */
     package(dmangos.world) void leaveBattleground(bool teleport)
     {
-        import dmangos.world.spellcast : SpellTargets, TargetFlags;
+        import dmangos.world.spells.spellcast : SpellTargets, TargetFlags;
 
         if (battleground_.instance == 0)
             return;
@@ -2586,7 +2586,7 @@ mixin template BattlegroundHandlers()
         import dmangos.world.defines : nullBag, nullSlot, inventorySlotBag0;
         import dmangos.world.inventory : Inventory, Item, ItemChange, ItemPosCount, ItemState, itemDynFlagBound;
         import dmangos.world.reputation : Reputation;
-        import dmangos.world.spellids : SpellEffect;
+        import dmangos.world.spells.spellids : SpellEffect;
 
         BattlegroundPayment payment;
         payment.quests = quests;
@@ -2730,7 +2730,7 @@ mixin template BattlegroundHandlers()
     /// Casts `spell` on the player itself, triggered, if the spell exists.
     package(dmangos.world) void battlegroundCastHere(uint spell)
     {
-        import dmangos.world.spellcast : SpellTargets, TargetFlags;
+        import dmangos.world.spells.spellcast : SpellTargets, TargetFlags;
 
         if (spell)
             if (const info = env.worldData.spells.spell(spell))

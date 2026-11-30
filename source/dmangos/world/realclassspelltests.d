@@ -1,5 +1,5 @@
 /**
- * The class abilities (`dmangos.world.classspells`, `dmangos.world.procs`, `dmangos.scripts.spells`) tested on the
+ * The class abilities (`dmangos.world.spells.classspells`, `dmangos.world.spells.procs`, `dmangos.scripts.spells`) tested on the
  * real data (`dmangos.world.realspelltests`): the spells as the client's DBC files and the world database have them,
  * cast by characters of their class. Each test here names what a test with invented fields missed.
  */
@@ -10,12 +10,12 @@ version (unittest):
 import core.time : Duration, msecs, seconds;
 import std.algorithm.searching : canFind;
 import dmangos.bytes : ByteReader;
-import dmangos.world.auras : makeAura;
+import dmangos.world.spells.auras : makeAura;
 import dmangos.world.creatures.creature : Creature;
 import dmangos.world.defines : PlayerClass, Power;
 import dmangos.world.opcodes : Opcode;
 import dmangos.world.realspelltests : haveRealData, RealWorld;
-import dmangos.world.spellcast : SpellCastResult;
+import dmangos.world.spells.spellcast : SpellCastResult;
 import dmangos.world.testclient;
 import dmangos.world.objects.updatefields;
 
@@ -305,7 +305,7 @@ unittest
 /// without a set, both.
 unittest
 {
-    import dmangos.world.spellids : AuraType, SpellEffect;
+    import dmangos.world.spells.spellids : AuraType, SpellEffect;
 
     if (!haveRealData())
         return;
@@ -326,8 +326,8 @@ unittest
 /// (8042), not Lightning Bolt (403). None without it.
 unittest
 {
-    import dmangos.world.caster : Caster;
-    import dmangos.world.spelldamage : relicBonus;
+    import dmangos.world.spells.caster : Caster;
+    import dmangos.world.spells.spelldamage : relicBonus;
     enum ubyte raceOrc = 2;
 
     if (!haveRealData())
@@ -598,7 +598,7 @@ unittest
 }
 
 /**
- * Barkskin (22812) as its tooltip says, beyond its data (`dmangos.world.tooltipeffects`): "Physical damage taken is
+ * Barkskin (22812) as its tooltip says, beyond its data (`dmangos.world.spells.tooltipeffects`): "Physical damage taken is
  * reduced by 20%" and "melee combat is slowed by 25%"; no other school's damage less.
  */
 unittest

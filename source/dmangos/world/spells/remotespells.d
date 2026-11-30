@@ -4,7 +4,7 @@
  * result and a spell's impact on a replica, each sent to the unit's node and the result sent back. The links
  * themselves (`sendAreaDamage` and the like) stay on the context, set by the cluster bridge.
  */
-module dmangos.world.remotespells;
+module dmangos.world.spells.remotespells;
 
 import dmangos.protocol.combat : attackerStateUpdate, damageShieldLog;
 import dmangos.bytes : ByteReader, ByteWriter;
@@ -22,7 +22,7 @@ import dmangos.script.api : ActionResult, EntityRef, GameObjectHost, Location, Q
 import dmangos.cluster.protocol : AreaDamage, CreatureLoan, CreatureSwing, GameObjectSpell, GmRemote, GroupCommand, GroupLootRoll,
     KillShare, LootCoinShare, PartyHeal, PeriodicResult, QuestLootCheck, ScriptSignal, SwingRetaliation;
 import dmangos.world.character : Character;
-import dmangos.world.spellids : ImplicitTarget, SpellEffect, noEffect;
+import dmangos.world.spells.spellids : ImplicitTarget, SpellEffect, noEffect;
 import dmangos.cluster.protocol : MindVisionTarget, TotemWeaponEnchant;
 import dmangos.world.context : WorldContext;
 
@@ -44,12 +44,12 @@ final class RemoteSpells
         this.world = world;
     }
 
-    package ulong[ushort] lastAreaDamage, lastAreaDamageReply;
+    package(dmangos.world) ulong[ushort] lastAreaDamage, lastAreaDamageReply;
 
     /// The first named effect with an implementation available on the chosen target's node.
-    package size_t namedCreatureRouting(const(SpellInfo)* spell)
+    package(dmangos.world) size_t namedCreatureRouting(const(SpellInfo)* spell)
     {
-        import dmangos.world.spelldamage : databaseSpellEffect, namedCreatureEffect;
+        import dmangos.world.spells.spelldamage : databaseSpellEffect, namedCreatureEffect;
 
         const effect = namedCreatureEffect(*spell);
         if (effect == noEffect || !world.spellScriptTargets(spell.id).length || scripting.spellScript(spell.id))
@@ -60,9 +60,9 @@ final class RemoteSpells
     }
 
     /// The first applicable effect in a shared target group, including auras when damage is excluded.
-    package size_t namedCreatureEffectFor(const(SpellInfo)* spell, size_t first, uint entry)
+    package(dmangos.world) size_t namedCreatureEffectFor(const(SpellInfo)* spell, size_t first, uint entry)
     {
-        import dmangos.world.spelldamage : remoteTargetAuraEffects;
+        import dmangos.world.spells.spelldamage : remoteTargetAuraEffects;
 
         if (first == noEffect)
             return noEffect;
@@ -79,7 +79,7 @@ final class RemoteSpells
         return noEffect;
     }
 
-    package const(uint)[] namedCreatureEntries(const(SpellInfo)* spell, size_t first)
+    package(dmangos.world) const(uint)[] namedCreatureEntries(const(SpellInfo)* spell, size_t first)
     {
         const entries = world.spellScriptTargets(spell.id);
         if (spell.id !in env.worldData.spellScriptTargetMasks)
@@ -91,10 +91,10 @@ final class RemoteSpells
         return eligible;
     }
 
-    package size_t namedCreatureChannel(const(SpellInfo)* spell)
+    package(dmangos.world) size_t namedCreatureChannel(const(SpellInfo)* spell)
     {
-        import dmangos.world.spellcast : duration;
-        import dmangos.world.spelldamage : namedChannelTriggerEffect, namedCreatureChannelEffect,
+        import dmangos.world.spells.spellcast : duration;
+        import dmangos.world.spells.spelldamage : namedChannelTriggerEffect, namedCreatureChannelEffect,
             permanentNamedCreatureVisual;
 
         const effect = namedCreatureChannelEffect(*spell);
@@ -106,12 +106,12 @@ final class RemoteSpells
     }
 
     /// A single terminal dummy hit with no spell script of its own can run where its creature is owned.
-    package const(SpellInfo)* namedChannelCompletionSpell(const(SpellInfo)* spell)
+    package(dmangos.world) const(SpellInfo)* namedChannelCompletionSpell(const(SpellInfo)* spell)
     {
         import dmangos.world.creatures.dbscripts : DbScriptType;
-        import dmangos.world.spellcast : duration;
-        import dmangos.world.spelldamage : crystalPrisonCompletion, namedChannelTriggerEffect, namedCreatureShape;
-        import dmangos.world.spellids : SpellEffect;
+        import dmangos.world.spells.spellcast : duration;
+        import dmangos.world.spells.spelldamage : crystalPrisonCompletion, namedChannelTriggerEffect, namedCreatureShape;
+        import dmangos.world.spells.spellids : SpellEffect;
 
         const effect = namedChannelTriggerEffect(*spell);
         if (effect == noEffect || spell.casting.amplitude[effect] != duration(*spell, env.clientData, spell.spellLevel))
@@ -127,9 +127,9 @@ final class RemoteSpells
         return child;
     }
 
-    package ImplicitTarget namedGameObjectRouting(const(SpellInfo)* spell, size_t effect)
+    package(dmangos.world) ImplicitTarget namedGameObjectRouting(const(SpellInfo)* spell, size_t effect)
     {
-        import dmangos.world.spellselection : namedGameObjectShape;
+        import dmangos.world.spells.spellselection : namedGameObjectShape;
 
         const shape = namedGameObjectShape(*spell, effect);
         if (shape != ImplicitTarget.none && !scripting.spellScript(spell.id) && env.worldData.spellScriptObjects.get(spell.id, null).length)
@@ -137,7 +137,7 @@ final class RemoteSpells
         return ImplicitTarget.none;
     }
 
-    package bool onlyNamedGameObjectEffects(const(SpellInfo)* spell)
+    package(dmangos.world) bool onlyNamedGameObjectEffects(const(SpellInfo)* spell)
     {
         bool found;
         foreach (i, effect; spell.effect)
@@ -151,14 +151,14 @@ final class RemoteSpells
         return found;
     }
 
-    package ulong[ushort] lastGameObjectSpell, lastGameObjectSpellReply;
+    package(dmangos.world) ulong[ushort] lastGameObjectSpell, lastGameObjectSpellReply;
 
-    package bool namedGameObjectGeometry(Map map_, const(SpellInfo)* spell, size_t effect, ImplicitTarget shape,
+    package(dmangos.world) bool namedGameObjectGeometry(Map map_, const(SpellInfo)* spell, size_t effect, ImplicitTarget shape,
         Position origin, out Position center, out float reach)
     {
         import std.math : isFinite;
-        import dmangos.world.spellcast : radius;
-        import dmangos.world.spellselection : namedCreatureRange;
+        import dmangos.world.spells.spellcast : radius;
+        import dmangos.world.spells.spellselection : namedCreatureRange;
 
         center = origin;
         if (spell.implicitTargetA[effect] == ImplicitTarget.database)
@@ -173,10 +173,10 @@ final class RemoteSpells
         return isFinite(reach) && reach > 0 && env.clientData.isValidMapCoord(map_.id, center.x, center.y, center.z);
     }
 
-    package ulong[] namedGameObjectTargets(Map map_, const(SpellInfo)* spell, size_t effect, ImplicitTarget shape,
+    package(dmangos.world) ulong[] namedGameObjectTargets(Map map_, const(SpellInfo)* spell, size_t effect, ImplicitTarget shape,
         Position origin, out Position center, scope bool delegate(ulong) visible = null)
     {
-        import dmangos.world.spellselection : namedGameObjectsInArea, nearestNamedGameObject;
+        import dmangos.world.spells.spellselection : namedGameObjectsInArea, nearestNamedGameObject;
 
         float reach;
         if (!namedGameObjectGeometry(map_, spell, effect, shape, origin, center, reach))
@@ -190,7 +190,7 @@ final class RemoteSpells
         return object is null ? null : [object.guid];
     }
 
-    package void activateNamedGameObject(UnitRef caster, const(SpellInfo)* spell, size_t effect, ulong guid,
+    package(dmangos.world) void activateNamedGameObject(UnitRef caster, const(SpellInfo)* spell, size_t effect, ulong guid,
         Position origin, bool triggered)
     {
         import dmangos.world.cluster.replication : Replica;
@@ -211,18 +211,18 @@ final class RemoteSpells
             applyNamedGameObject(map_, spell, effect, shape, object, origin, caster.combatGuid);
     }
 
-    package struct ObjectAnimationImpact
+    package(dmangos.world) struct ObjectAnimationImpact
     {
         MonoTime arrives;
         Map map;
         GameObject object;
         uint animation;
     }
-    package ObjectAnimationImpact[] objectAnimations;
+    package(dmangos.world) ObjectAnimationImpact[] objectAnimations;
 
     /// A trap (game object `entry`) at `at` on `map` for `seconds`, its fuse lit for `fuseMs` (0: none); false if it
     /// could not be made.
-    package bool placeFusedTrap(Map map, uint entry, Position at, uint seconds, uint fuseMs)
+    package(dmangos.world) bool placeFusedTrap(Map map, uint entry, Position at, uint seconds, uint fuseMs)
     {
         auto trap = world.summonWildGameObject(map, entry, at, seconds);
         if (trap is null)
@@ -235,7 +235,7 @@ final class RemoteSpells
         return true;
     }
 
-    package void landObjectAnimations(MonoTime now)
+    package(dmangos.world) void landObjectAnimations(MonoTime now)
     {
         import dmangos.protocol.gameobject : gameObjectAnimation;
         size_t kept;
@@ -247,12 +247,12 @@ final class RemoteSpells
         objectAnimations.length = kept;
     }
 
-    package bool applyNamedGameObject(Map map_, const(SpellInfo)* spell, size_t effect, ImplicitTarget shape,
+    package(dmangos.world) bool applyNamedGameObject(Map map_, const(SpellInfo)* spell, size_t effect, ImplicitTarget shape,
         GameObject object, Position origin, ulong casterGuid)
     {
         import dmangos.protocol.gameobject : gameObjectAnimation;
         import dmangos.world.objects.gameobject : GameObjectAction;
-        import dmangos.world.spellselection : namedGameObjectAnimation, namedGameObjectEntry;
+        import dmangos.world.spells.spellselection : namedGameObjectAnimation, namedGameObjectEntry;
 
         if (!namedGameObjectEntry(env.worldData.spellScriptObjects.get(spell.id, null), effect, object.spawn.entry))
             return false;
@@ -307,7 +307,7 @@ final class RemoteSpells
      * the player's own (quest credit, page, the goober's spell on its user): its script, its use scripts, and a
      * button's or a goober's own use with its event.
      */
-    package void usedBySpell(GameObject object, Map map_, ulong casterGuid)
+    package(dmangos.world) void usedBySpell(GameObject object, Map map_, ulong casterGuid)
     {
         import dmangos.world.creatures.dbscripts : DbScriptType;
 
@@ -328,12 +328,12 @@ final class RemoteSpells
 
     /// Cast a dungeon trap's spell at the trap. The egg creates a second proximity trap and each
     /// plague fissure casts its own short-range Eruption at its location on the floor.
-    package bool disturbEncounterTrap(Map map_, GameObject object)
+    package(dmangos.world) bool disturbEncounterTrap(Map map_, GameObject object)
     {
         import dmangos.world.defines : UnitFlags;
         import dmangos.protocol.gameobject : gameObjectAnimation;
         import dmangos.world.objects.gameobject : GoLootState;
-        import dmangos.world.spellcast : duration;
+        import dmangos.world.spells.spellcast : duration;
         import dmangos.world.objects.updatefields : UNIT_FIELD_FACTIONTEMPLATE, UNIT_FIELD_FLAGS;
 
         const proto = object.template_;
@@ -425,7 +425,7 @@ final class RemoteSpells
         }
     }
 
-    package struct ReplicaSpellImpact
+    package(dmangos.world) struct ReplicaSpellImpact
     {
         MonoTime due;
         AreaDamage hit;
@@ -434,11 +434,11 @@ final class RemoteSpells
         bool retired; // omitted from checkpoints before committing the impact
     }
 
-    package enum replicaImpactGrace = 2.seconds;
-    package ReplicaSpellImpact[] replicaSpellImpacts;
+    package(dmangos.world) enum replicaImpactGrace = 2.seconds;
+    package(dmangos.world) ReplicaSpellImpact[] replicaSpellImpacts;
 
     /// Only a caster that completed its channel can authorize its terminal spell.
-    package void completeNamedChannel(Map map_, UnitRef caster, ulong target, const(SpellInfo)* spell, ulong token)
+    package(dmangos.world) void completeNamedChannel(Map map_, UnitRef caster, ulong target, const(SpellInfo)* spell, ulong token)
     {
         import std.algorithm.comparison : max;
         import std.math : sqrt;
@@ -469,7 +469,7 @@ final class RemoteSpells
     }
 
     /// Move queued impacts with the caster. The deadlines use the shared node clock.
-    package void writeReplicaImpacts(ulong caster, ref ByteWriter writer, bool departing = true)
+    package(dmangos.world) void writeReplicaImpacts(ulong caster, ref ByteWriter writer, bool departing = true)
     {
         import dmangos.serialization : serialize;
 
@@ -496,7 +496,7 @@ final class RemoteSpells
         }
     }
 
-    package uint replicaImpactCount(ulong caster) const
+    package(dmangos.world) uint replicaImpactCount(ulong caster) const
     {
         uint count;
         foreach (ref impact; replicaSpellImpacts)
@@ -505,7 +505,7 @@ final class RemoteSpells
         return count;
     }
 
-    package bool discardReplicaImpacts(ulong caster)
+    package(dmangos.world) bool discardReplicaImpacts(ulong caster)
     {
         bool discarded;
         foreach (ref impact; replicaSpellImpacts)
@@ -518,7 +518,7 @@ final class RemoteSpells
     }
 
     /// Adopt impacts for the caster on the same map and instance from which they were launched.
-    package void readReplicaImpacts(ulong caster, uint mapId, uint instance, ref ByteReader reader)
+    package(dmangos.world) void readReplicaImpacts(ulong caster, uint mapId, uint instance, ref ByteReader reader)
     {
         import std.algorithm.comparison : max;
         import dmangos.serialization : deserialize;
@@ -547,11 +547,11 @@ final class RemoteSpells
     }
 
     /// Commit a cross-node effect now, or when its projectile reaches the target.
-    package bool sendReplicaSpell(Map map_, ushort peer, const(SpellInfo)* spell, AreaDamage hit)
+    package(dmangos.world) bool sendReplicaSpell(Map map_, ushort peer, const(SpellInfo)* spell, AreaDamage hit)
     {
         import std.math : isFinite, sqrt;
-        import dmangos.world.spelldamage : namedCreatureShape;
-        import dmangos.world.spellids : ImplicitTarget;
+        import dmangos.world.spells.spelldamage : namedCreatureShape;
+        import dmangos.world.spells.spellids : ImplicitTarget;
 
         if (world.cluster.sendAreaDamage is null || !env.canWrite())
             return false;
@@ -586,14 +586,14 @@ final class RemoteSpells
         return sendReplicaSpellImpact(map_, peer, hit);
     }
 
-    package void queueReplicaSpellImpact(ReplicaSpellImpact impact)
+    package(dmangos.world) void queueReplicaSpellImpact(ReplicaSpellImpact impact)
     {
         replicaSpellImpacts ~= impact;
         if (auto caster = world.onlinePlayer(impact.hit.caster))
             caster.checkpointSummons(true);
     }
 
-    package bool sendReplicaSpellImpact(Map map_, ushort peer, AreaDamage hit, bool projectile = false)
+    package(dmangos.world) bool sendReplicaSpellImpact(Map map_, ushort peer, AreaDamage hit, bool projectile = false)
     {
         import std.algorithm.comparison : max;
 
@@ -609,7 +609,7 @@ final class RemoteSpells
         return world.cluster.sendAreaDamage(peer, hit);
     }
 
-    package void deliverReplicaSpells(MonoTime now)
+    package(dmangos.world) void deliverReplicaSpells(MonoTime now)
     {
         import std.algorithm.mutation : SwapStrategy, remove;
         import dmangos.world.combat.unit : UnitKind;
@@ -677,9 +677,9 @@ final class RemoteSpells
         replicaSpellImpacts = replicaSpellImpacts.remove!(impact => impact.retired, SwapStrategy.stable);
     }
 
-    package ulong[ushort] lastCreatureSwing, lastCreatureSwingReply;
+    package(dmangos.world) ulong[ushort] lastCreatureSwing, lastCreatureSwingReply;
 
-    package bool queueCreatureSwing(Creature attacker, UnitRef target, uint spell, int spellValue, float spellThreat,
+    package(dmangos.world) bool queueCreatureSwing(Creature attacker, UnitRef target, uint spell, int spellValue, float spellThreat,
         bool secondary, bool offHand = false)
     {
         import dmangos.world.combat : creatureTypeHumanoid;
@@ -719,7 +719,7 @@ final class RemoteSpells
         import dmangos.world.defines : UnitFlags;
         import dmangos.world.combat.honor : HonorVictim;
         import dmangos.world.combat.relations : canAttackNow;
-        import dmangos.world.spelldamage : creatureTargetInRange, weaponRolledAmount;
+        import dmangos.world.spells.spelldamage : creatureTargetInRange, weaponRolledAmount;
         import dmangos.world.combat.unit : Blow, combatRelations, dealDamage;
         import dmangos.world.objects.updatefields : OBJECT_FIELD_ENTRY, TypeId;
 
@@ -850,13 +850,13 @@ final class RemoteSpells
         }
     }
 
-    package void creatureSwingReply(ushort peer, const ref CreatureSwing reply)
+    package(dmangos.world) void creatureSwingReply(ushort peer, const ref CreatureSwing reply)
     {
         import std.math : isFinite;
         import dmangos.bytes : ByteWriter;
         import dmangos.world.combat : MeleeHitOutcome;
         import dmangos.world.objects : highGuidOf;
-        import dmangos.world.spellcast : SpellMissInfo, SpellTargets, TargetFlags, TargetResult;
+        import dmangos.world.spells.spellcast : SpellMissInfo, SpellTargets, TargetFlags, TargetResult;
         import dmangos.protocol.spell : nonMeleeDamageLog, spellGoPacket, spellMissLog;
         import dmangos.world.combat.unit : Blow;
 
@@ -932,23 +932,23 @@ final class RemoteSpells
     }
 
     /// Resolve a prepared hit using the target now owned here. Peer zero is a local projectile impact.
-    package void applyAreaDamage(ushort peer, Map map_, const ref AreaDamage message)
+    package(dmangos.world) void applyAreaDamage(ushort peer, Map map_, const ref AreaDamage message)
     {
         import std.math : isFinite, PI, sqrt;
         import dmangos.world.combat : hasInArc;
         import dmangos.world.defines : UnitFlags;
         import dmangos.world.combat.honor : HonorVictim;
-        import dmangos.world.procs : ProcEx, ProcHit, spellProcFlags;
+        import dmangos.world.spells.procs : ProcEx, ProcHit, spellProcFlags;
         import dmangos.world.combat.relations : canAttack;
         import dmangos.world.cluster.replication : Replica;
-        import dmangos.world.spellareas : admitGroundDamage, damagingGroundEffect, refreshGroundAura;
-        import dmangos.world.spellcast : radius, SpellMissInfo;
-        import dmangos.world.spelldamage : creatureAreaShape, creatureTargetInRange, databaseSpellEffect,
+        import dmangos.world.spells.spellareas : admitGroundDamage, damagingGroundEffect, refreshGroundAura;
+        import dmangos.world.spells.spellcast : radius, SpellMissInfo;
+        import dmangos.world.spells.spelldamage : creatureAreaShape, creatureTargetInRange, databaseSpellEffect,
             isCreatureTargetEffect, isHostileAreaEffect, isHostileChainEffect, isRemoteLeechChannel, isTargetedProcEffect,
             namedCreatureShape, remoteTargetAuraEffects, rollRemoteAreaDamage, spellJumpRadius, unblockedAuraEffects;
-        import dmangos.world.spellselection : inSpellCone, namedCreatureCenter, spellCone,
+        import dmangos.world.spells.spellselection : inSpellCone, namedCreatureCenter, spellCone,
             namedCreatureRadius;
-        import dmangos.world.spellids : ImplicitTarget, SpellEffect;
+        import dmangos.world.spells.spellids : ImplicitTarget, SpellEffect;
         import dmangos.world.combat.unit : Blow, UnitKind, UnitRef, combatRelations;
         import dmangos.world.objects.updatefields : TypeId, UNIT_CHANNEL_SPELL, UNIT_FIELD_CHANNEL_OBJECT, UNIT_FIELD_LEVEL;
 
@@ -1002,7 +1002,7 @@ final class RemoteSpells
         if (message.channelled)
         {
             import std.algorithm.searching : canFind;
-            import dmangos.world.spellselection : namedCreatureRange;
+            import dmangos.world.spells.spellselection : namedCreatureRange;
 
             const named = message.namedCreature ? namedCreatureChannel(spell) : noEffect;
             const actorCanChannel = attacker.player ? !message.creatureCast : message.creatureCast && message.namedCreature;
@@ -1036,7 +1036,7 @@ final class RemoteSpells
                 || distance > message.radius + origin.combatReach + victim.fighter.combatReach
                 || !map_.inLineOfSight(caster.position, victim.position))
                 return replyCreatureCast(peer, message, SpellMissInfo.evade);
-            const capture = spell.id == imported!"dmangos.world.spelldamage".crystalPrison;
+            const capture = spell.id == imported!"dmangos.world.spells.spelldamage".crystalPrison;
             if (capture && !hostile)
                 return replyCreatureCast(peer, message, SpellMissInfo.evade);
             return remoteProcEffect(peer, message, spell, victim, !message.namedCreature || capture,
@@ -1125,8 +1125,8 @@ final class RemoteSpells
                 return;
             auto origin = caster.position;
             origin.orientation = message.facing;
-            if (shape == ImplicitTarget.enemiesInCone && !imported!"dmangos.world.spellselection".inSpellCone(origin,
-                    victim.position, imported!"dmangos.world.spellselection".spellCone(env.worldData, spell.id)))
+            if (shape == ImplicitTarget.enemiesInCone && !imported!"dmangos.world.spells.spellselection".inSpellCone(origin,
+                    victim.position, imported!"dmangos.world.spells.spellselection".spellCone(env.worldData, spell.id)))
                 return;
             if (message.auraAbsent && victim.hasAuraOf(spell.id))
                 return;
@@ -1206,7 +1206,7 @@ final class RemoteSpells
             {
                 const hit = ProcHit(spell, result.critical ? ProcEx.criticalHit : ProcEx.normalHit, result.damage);
                 const flags = message.groundTick
-                    ? imported!"dmangos.world.aurahandlers".ProcFlag.takeHarmfulPeriodic
+                    ? imported!"dmangos.world.spells.aurahandlers".ProcFlag.takeHarmfulPeriodic
                     : spellProcFlags(*spell, false, true);
                 if (victim.kind == UnitKind.player)
                     victim.session.procAuras(flags, caster, hit);
@@ -1232,10 +1232,10 @@ final class RemoteSpells
         finishAreaDamage(peer, result);
     }
 
-    package static bool validGroundTick(const(SpellInfo)* spell, const ref AreaDamage message)
+    package(dmangos.world) static bool validGroundTick(const(SpellInfo)* spell, const ref AreaDamage message)
     {
         import std.math : isFinite;
-        import dmangos.world.spellids : SpellEffect;
+        import dmangos.world.spells.spellids : SpellEffect;
 
         return spell !is null && message.effect < spell.effect.length
             && spell.effect[message.effect] == SpellEffect.persistentAreaAura && spell.casting.school < 7
@@ -1243,7 +1243,7 @@ final class RemoteSpells
     }
 
     // The old owner declines without applying the impact. Only the source can issue a second request.
-    package void redirectAreaImpact(ushort peer, Map map_, const ref AreaDamage message)
+    package(dmangos.world) void redirectAreaImpact(ushort peer, Map map_, const ref AreaDamage message)
     {
         if (world.cluster.sendAreaDamage is null)
             return;
@@ -1260,10 +1260,10 @@ final class RemoteSpells
         world.cluster.sendAreaDamage(peer, redirect);
     }
 
-    package void retryGroundTick(ushort peer, const ref AreaDamage message)
+    package(dmangos.world) void retryGroundTick(ushort peer, const ref AreaDamage message)
     {
-        import dmangos.world.caster : Caster;
-        import dmangos.world.spellareas : admitGroundDamage, damagingGroundEffect, hitGroundTarget, refreshGroundAura, withinGroundArea;
+        import dmangos.world.spells.caster : Caster;
+        import dmangos.world.spells.spellareas : admitGroundDamage, damagingGroundEffect, hitGroundTarget, refreshGroundAura, withinGroundArea;
         import dmangos.world.combat.unit : UnitKind;
 
         auto map_ = world.existingMap(message.map, message.instance);
@@ -1303,10 +1303,10 @@ final class RemoteSpells
                 message.auraMs, message.auraValues);
     }
 
-    package void applyRemoteChannelUpdate(ushort peer, const ref AreaDamage message,
+    package(dmangos.world) void applyRemoteChannelUpdate(ushort peer, const ref AreaDamage message,
         AreaDamage.ChannelUpdate operation, UnitRef caster, UnitRef victim, const(SpellInfo)* spell)
     {
-        import dmangos.world.spellcast : SpellMissInfo;
+        import dmangos.world.spells.spellcast : SpellMissInfo;
         import dmangos.world.objects.updatefields : UNIT_CHANNEL_SPELL, UNIT_FIELD_CHANNEL_OBJECT;
 
         final switch (operation)
@@ -1331,7 +1331,7 @@ final class RemoteSpells
         }
     }
 
-    package bool updateRemoteChannelAura(UnitRef victim, const ref AreaDamage message, bool cancel)
+    package(dmangos.world) bool updateRemoteChannelAura(UnitRef victim, const ref AreaDamage message, bool cancel)
     {
         auto aura = victim.auraSet.find(message.spell, message.caster);
         if (aura is null || aura.detachedChannel || (message.namedCreature && aura.channelToken != message.channelToken))
@@ -1347,7 +1347,7 @@ final class RemoteSpells
             }
         }
         else if (aura.duration > message.auraMs
-            || (message.namedCreature && imported!"dmangos.world.spelldamage".permanentNamedCreatureVisual(message.spell)))
+            || (message.namedCreature && imported!"dmangos.world.spells.spelldamage".permanentNamedCreatureVisual(message.spell)))
         {
             aura.duration = message.auraMs;
             if (victim.kind == UnitKind.player)
@@ -1356,11 +1356,11 @@ final class RemoteSpells
         return true;
     }
 
-    package void applyNamedChannelCompletion(UnitRef caster, UnitRef victim, const(SpellInfo)* spell, ulong token)
+    package(dmangos.world) void applyNamedChannelCompletion(UnitRef caster, UnitRef victim, const(SpellInfo)* spell, ulong token)
     {
         import std.algorithm.searching : canFind;
-        import dmangos.world.spelldamage : namedChannelTriggerEffect;
-        import dmangos.world.spellselection : namedCreatureRange;
+        import dmangos.world.spells.spelldamage : namedChannelTriggerEffect;
+        import dmangos.world.spells.spellselection : namedCreatureRange;
 
         const child = namedChannelCompletionSpell(spell);
         if (child is null || !world.spellScriptTargets(child.id, 0).canFind(victim.creature.spawn.entry))
@@ -1373,7 +1373,7 @@ final class RemoteSpells
         if (!victim.creature.consumeChannelCompletion(spell.id, caster.combatGuid, token,
                 namedChannelTriggerEffect(*spell), world.fleet.transportNow(), victim.map))
             return;
-        import dmangos.world.spelldamage : crystalPrisonCompletion, crystalPrisonConjure;
+        import dmangos.world.spells.spelldamage : crystalPrisonCompletion, crystalPrisonConjure;
 
         auto creature = victim.creature;
         if (child.id == crystalPrisonCompletion && !creature.petOwner)
@@ -1391,8 +1391,8 @@ final class RemoteSpells
             creature.ai.spellHitBy(caster.combatGuid, child.id, 1u << child.casting.school, victim.map);
     }
 
-    package void replyCreatureCast(ushort peer, const ref AreaDamage message,
-        imported!"dmangos.world.spellcast".SpellMissInfo miss)
+    package(dmangos.world) void replyCreatureCast(ushort peer, const ref AreaDamage message,
+        imported!"dmangos.world.spells.spellcast".SpellMissInfo miss)
     {
         if (!message.creatureCast && !message.namedCreature && !message.playerProjectile && !(message.channelled && miss))
             return;
@@ -1402,7 +1402,7 @@ final class RemoteSpells
         finishAreaDamage(peer, result);
     }
 
-    package void finishAreaDamage(ushort peer, AreaDamage result)
+    package(dmangos.world) void finishAreaDamage(ushort peer, AreaDamage result)
     {
         result.redirectOwner = 0;
         if (!peer)
@@ -1412,12 +1412,12 @@ final class RemoteSpells
     }
 
     /// Apply damage only at the target's authority. A lethal creature hit settles its tap once here.
-    package bool dealRemoteDamage(UnitRef victim, uint damage, const ref imported!"dmangos.world.combat.unit".Blow blow)
+    package(dmangos.world) bool dealRemoteDamage(UnitRef victim, uint damage, const ref imported!"dmangos.world.combat.unit".Blow blow)
     {
         return dealRemoteDamage(UnitRef.init, victim, damage, blow);
     }
 
-    package bool dealRemoteDamage(UnitRef attacker, UnitRef victim, uint damage,
+    package(dmangos.world) bool dealRemoteDamage(UnitRef attacker, UnitRef victim, uint damage,
         const ref imported!"dmangos.world.combat.unit".Blow blow)
     {
         import dmangos.world.creatures.dbscripts : DbScriptType;
@@ -1444,13 +1444,13 @@ final class RemoteSpells
     }
 
     /// A damage aura keeps the player who applied it as its source after their handoff.
-    package void dealRemotePeriodicDamage(UnitRef victim, imported!"dmangos.world.auras".Aura aura, uint damage,
+    package(dmangos.world) void dealRemotePeriodicDamage(UnitRef victim, imported!"dmangos.world.spells.auras".Aura aura, uint damage,
         size_t effect = 0, uint drained = 0)
     {
         import dmangos.world.defines : UnitFlags;
         import dmangos.world.combat.honor : HonorVictim;
-        import dmangos.world.aurahandlers : ProcFlag;
-        import dmangos.world.procs : ProcEx, ProcHit;
+        import dmangos.world.spells.aurahandlers : ProcFlag;
+        import dmangos.world.spells.procs : ProcEx, ProcHit;
         import dmangos.world.combat.unit : Blow;
         import dmangos.world.objects.updatefields : TypeId, UNIT_FIELD_FLAGS;
 
@@ -1489,7 +1489,7 @@ final class RemoteSpells
         reportRemotePlayerKill(aura.caster, honor, victim.map);
     }
 
-    package void reportRemotePlayerKill(ulong attacker, const ref imported!"dmangos.world.combat.honor".HonorVictim honor, Map map_)
+    package(dmangos.world) void reportRemotePlayerKill(ulong attacker, const ref imported!"dmangos.world.combat.honor".HonorVictim honor, Map map_)
     {
         const share = KillShare(target: attacker, victim: honor.guid, level: honor.level,
             map: map_.id, instance: map_.instanceId, x: honor.position.x, y: honor.position.y,
@@ -1502,9 +1502,9 @@ final class RemoteSpells
                 world.cluster.killShareElsewhere(owner, share);
     }
 
-    package ulong[ushort] lastPeriodicResult;
+    package(dmangos.world) ulong[ushort] lastPeriodicResult;
 
-    package void reportPeriodicResult(UnitRef victim, imported!"dmangos.world.auras".Aura aura, size_t effect,
+    package(dmangos.world) void reportPeriodicResult(UnitRef victim, imported!"dmangos.world.spells.auras".Aura aura, size_t effect,
         uint damage, uint drained, imported!"dmangos.cluster.protocol".RemoteSpellBenefit[] benefits = null)
     {
         if ((!damage && !drained) || !env.canWrite())
@@ -1537,13 +1537,13 @@ final class RemoteSpells
             }
     }
 
-    package void applyPeriodicResult(const ref PeriodicResult message)
+    package(dmangos.world) void applyPeriodicResult(const ref PeriodicResult message)
     {
-        import dmangos.world.auras : AuraType;
-        import dmangos.world.caster : Caster;
+        import dmangos.world.spells.auras : AuraType;
+        import dmangos.world.spells.caster : Caster;
         import dmangos.world.defines : Power;
-        import dmangos.world.spelldamage : changeUnitPower, effectMultiplier, SpellHeal, spellHeal;
-        import dmangos.world.spellmods : SpellModOp;
+        import dmangos.world.spells.spelldamage : changeUnitPower, effectMultiplier, SpellHeal, spellHeal;
+        import dmangos.world.spells.spellmods : SpellModOp;
         import dmangos.world.objects.updatefields : UNIT_FIELD_MAXPOWER1;
 
         auto source = world.onlinePlayer(message.caster);
@@ -1605,23 +1605,23 @@ final class RemoteSpells
     }
 
 
-    package static void namedCreatureHit(UnitRef victim, const ref AreaDamage message, const(SpellInfo)* spell)
+    package(dmangos.world) static void namedCreatureHit(UnitRef victim, const ref AreaDamage message, const(SpellInfo)* spell)
     {
         if (victim.creature.alive)
             victim.creature.ai.spellHitBy(message.caster, spell.id, 1u << spell.casting.school, victim.map);
     }
 
-    package void areaDamageLanded(ushort peer, const ref AreaDamage message)
+    package(dmangos.world) void areaDamageLanded(ushort peer, const ref AreaDamage message)
     {
-        import dmangos.world.aurahandlers : ProcFlag;
+        import dmangos.world.spells.aurahandlers : ProcFlag;
         import dmangos.world.experience : grayLevel;
         import dmangos.world.combat.honor : HonorVictim;
-        import dmangos.world.procs : ProcEx, ProcHit, spellProcFlags;
+        import dmangos.world.spells.procs : ProcEx, ProcHit, spellProcFlags;
         import dmangos.world.cluster.replication : Replica;
-        import dmangos.world.spellcast : SpellMissInfo;
+        import dmangos.world.spells.spellcast : SpellMissInfo;
         import dmangos.protocol.spell : healLog, nonMeleeDamageLog, spellMissLog;
-        import dmangos.world.spellids : SpellEffect;
-        import dmangos.world.spelldamage : databaseSpellEffect;
+        import dmangos.world.spells.spellids : SpellEffect;
+        import dmangos.world.spells.spelldamage : databaseSpellEffect;
         import dmangos.world.combat.unit : UnitRef;
 
         if (peer)
@@ -1729,7 +1729,7 @@ final class RemoteSpells
             }
     }
 
-    package static UnitRef spellImpactTarget(Map map_, ushort peer, ulong guid)
+    package(dmangos.world) static UnitRef spellImpactTarget(Map map_, ushort peer, ulong guid)
     {
         import dmangos.world.cluster.replication : Replica;
 
@@ -1741,11 +1741,11 @@ final class RemoteSpells
         return UnitRef.init;
     }
 
-    package void creatureProcLanded(ushort peer, const ref AreaDamage message)
+    package(dmangos.world) void creatureProcLanded(ushort peer, const ref AreaDamage message)
     {
-        import dmangos.world.spellcast : SpellMissInfo, SpellTargets, TargetFlags, TargetResult;
+        import dmangos.world.spells.spellcast : SpellMissInfo, SpellTargets, TargetFlags, TargetResult;
         import dmangos.protocol.spell : healLog, nonMeleeDamageLog, spellGoPacket, spellMissLog;
-        import dmangos.world.spellids : SpellEffect;
+        import dmangos.world.spells.spellids : SpellEffect;
 
         auto map_ = world.existingMap(message.map, message.instance);
         if (map_ is null || map_.id != message.map)
@@ -1787,7 +1787,7 @@ final class RemoteSpells
 
     private ulong[ushort] lastPartyHeal, lastPartyHealReply;
 
-    package bool sameAuraSubgroup(ulong controller, ulong recipient, uint groupId)
+    package(dmangos.world) bool sameAuraSubgroup(ulong controller, ulong recipient, uint groupId)
     {
         auto group = world.groups.of(recipient);
         return group !is null && group.id == groupId && group.isMember(controller)
@@ -1822,7 +1822,7 @@ final class RemoteSpells
     void mindVisionTargetArrived(ushort peer, const ref MindVisionTarget message)
     {
         import dmangos.world.cluster.replication : encodePlayerState;
-        import dmangos.world.spellids : AuraType;
+        import dmangos.world.spells.spellids : AuraType;
 
         if (!peer || !message.sequence || !message.caster || !message.target || !env.canWrite())
             return;
@@ -1846,8 +1846,8 @@ final class RemoteSpells
     void totemWeaponEnchantArrived(ushort peer, const ref TotemWeaponEnchant pulse)
     {
         import dmangos.world.cluster.replication : Replica;
-        import dmangos.world.spellcast : radius;
-        import dmangos.world.spellids : AuraType;
+        import dmangos.world.spells.spellcast : radius;
+        import dmangos.world.spells.spellids : AuraType;
         import dmangos.world.objects.updatefields : OBJECT_FIELD_ENTRY, TypeId, UNIT_FIELD_HEALTH, UNIT_FIELD_SUMMONEDBY;
 
         if (!peer || !env.canWrite() || pulse.auraEffect >= 3 || pulse.weaponEffect >= 3
@@ -1886,9 +1886,9 @@ final class RemoteSpells
     {
         import std.algorithm.comparison : max;
         import dmangos.world.cluster.replication : Replica;
-        import dmangos.world.spelldamage : applyHealAmount, isChainHealEffect, isPartyHealEffect, spellJumpRadius,
+        import dmangos.world.spells.spelldamage : applyHealAmount, isChainHealEffect, isPartyHealEffect, spellJumpRadius,
             withinPartyHealRadius;
-        import dmangos.world.spellids : SpellEffect;
+        import dmangos.world.spells.spellids : SpellEffect;
         import dmangos.world.combat.unit : UnitRef;
         import dmangos.world.objects.updatefields : TypeId;
 
@@ -1949,7 +1949,7 @@ final class RemoteSpells
 
     private void partyHealLanded(ushort peer, const ref PartyHeal message)
     {
-        import dmangos.world.procs : ProcEx, ProcHit, spellProcFlags;
+        import dmangos.world.spells.procs : ProcEx, ProcHit, spellProcFlags;
         import dmangos.world.cluster.replication : Replica;
         import dmangos.protocol.spell : healLog;
         import dmangos.world.combat.unit : UnitRef;
@@ -1975,11 +1975,11 @@ final class RemoteSpells
                         ProcHit(spell, message.critical ? ProcEx.criticalHit : ProcEx.normalHit, message.amount,
                             0, message.amount != 0));
     }
-    package void applyRemoteSpellScript(ushort peer, const ref AreaDamage message, const(SpellInfo)* spell,
+    package(dmangos.world) void applyRemoteSpellScript(ushort peer, const ref AreaDamage message, const(SpellInfo)* spell,
         UnitRef victim, bool hostile)
     {
         import dmangos.world.combat : Fighter;
-        import dmangos.world.spellcast : rollSpellHit, SpellMissInfo;
+        import dmangos.world.spells.spellcast : rollSpellHit, SpellMissInfo;
 
         const i = message.effect;
         const school = spell.casting.school;
@@ -2002,14 +2002,14 @@ final class RemoteSpells
         world.remoteSpells.replyCreatureCast(peer, message, SpellMissInfo.none);
     }
 
-    package void remoteProcEffect(ushort peer, const ref AreaDamage message, const(SpellInfo)* spell,
+    package(dmangos.world) void remoteProcEffect(ushort peer, const ref AreaDamage message, const(SpellInfo)* spell,
         UnitRef victim, bool hostile, bool casterPvP)
     {
         import std.algorithm.comparison : max;
         import dmangos.world.combat : Fighter;
-        import dmangos.world.spellcast : rollSpellHit, SpellMissInfo;
-        import dmangos.world.spelldamage : applyHealAmount, remoteTargetAuraEffects, unblockedAuraEffects;
-        import dmangos.world.spellids : SpellEffect;
+        import dmangos.world.spells.spellcast : rollSpellHit, SpellMissInfo;
+        import dmangos.world.spells.spelldamage : applyHealAmount, remoteTargetAuraEffects, unblockedAuraEffects;
+        import dmangos.world.spells.spellids : SpellEffect;
         import dmangos.world.combat.unit : UnitKind;
 
         const i = message.effect;
@@ -2068,7 +2068,7 @@ final class RemoteSpells
         if (!effects)
             return world.remoteSpells.replyCreatureCast(peer, message, SpellMissInfo.immune);
         installRemoteAura(victim, message, spell, hostile, casterPvP, lasts, effects);
-        if (message.namedCreature && spell.id == imported!"dmangos.world.spelldamage".crystalPrison
+        if (message.namedCreature && spell.id == imported!"dmangos.world.spells.spelldamage".crystalPrison
             && victim.kind == UnitKind.creature && !victim.creature.petOwner && message.amount > 0)
         {
             auto ai = victim.creature.ai;
@@ -2089,10 +2089,10 @@ final class RemoteSpells
         world.remoteSpells.replyCreatureCast(peer, message, SpellMissInfo.none);
     }
 
-    package static void installRemoteAura(UnitRef victim, const ref AreaDamage message, const(SpellInfo)* spell,
+    package(dmangos.world) static void installRemoteAura(UnitRef victim, const ref AreaDamage message, const(SpellInfo)* spell,
         bool hostile, bool casterPvP, int lasts, ubyte effects)
     {
-        import dmangos.world.auras : AuraType, makeAura;
+        import dmangos.world.spells.auras : AuraType, makeAura;
         import dmangos.world.combat.unit : UnitKind;
 
         auto aura = makeAura(spell, message.caster, message.casterLevel, lasts, !hostile, message.auraValues);

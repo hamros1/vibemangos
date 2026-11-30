@@ -6,13 +6,13 @@
  * (its spell power, crit, modifiers: `Caster`'s hooks) and the victim's (its auras, armor, resistances, shields)
  * meet here, the combat log is told, and the blow goes the one way damage goes (`dealDamage`).
  */
-module dmangos.world.spelldamage;
+module dmangos.world.spells.spelldamage;
 
 import dmangos.cluster.protocol : AreaDamage, PartyHeal;
-import dmangos.world.caster : Caster;
+import dmangos.world.spells.caster : Caster;
 import dmangos.world.combat : Fighter, Immunities;
 import dmangos.world.objects.movement : Position;
-import dmangos.world.spellids;
+import dmangos.world.spells.spellids;
 import dmangos.world.spells : SpellInfo;
 import dmangos.world.combat.unit : UnitKind, UnitRef;
 
@@ -51,7 +51,7 @@ enum uint spellAttrEx2CantCrit = 0x20000000;
 /// The coefficient (`bonusCoefficient`) of `spell`'s direct damage effect (`heal`: its heal), its first.
 float directCoefficient(ref Caster caster, const(SpellInfo)* spell, bool heal)
 {
-    import dmangos.world.spellcast : bonusCoefficient;
+    import dmangos.world.spells.spellcast : bonusCoefficient;
 
     foreach (i; 0 .. 3)
         if (heal ? spell.effect[i] == SpellEffect.heal
@@ -92,7 +92,7 @@ private immutable uint[] relicHealing = [27855, 28851, 28853, 28856], relicDamag
 int relicBonus(ref Caster caster, const(SpellInfo)* spell, bool heal)
 {
     import std.algorithm.searching : canFind;
-    import dmangos.world.procs : affectMaskOf;
+    import dmangos.world.spells.procs : affectMaskOf;
 
     auto auras = caster.unit.auraSet;
     if (auras is null || !spell.casting.spellFamilyFlags)
@@ -110,13 +110,13 @@ int relicBonus(ref Caster caster, const(SpellInfo)* spell, bool heal)
 /// schools of its misc value: Winter's Chill's frost only).
 float spellCritTaken(A)(const ref A auras, uint school)
 {
-    import dmangos.world.auras : AuraType;
+    import dmangos.world.spells.auras : AuraType;
 
     return school < 7 ? auras.totalByMiscMask(AuraType.modAttackerSpellCritChance, 1 << school) : 0;
 }
 
 /// The victim's spell damage multiplier for a weapon ability that has already rolled its attack.
-package uint weaponRolledAmount(uint damage, uint school, const ref Fighter target)
+package(dmangos.world) uint weaponRolledAmount(uint damage, uint school, const ref Fighter target)
 {
     return school < 7 ? cast(uint)(damage * target.damageTaken[school]) : damage;
 }
@@ -134,9 +134,9 @@ uint spellDamage(ref Caster caster, const(SpellInfo)* spell, UnitRef victim, uin
     import dmangos.world.combat : armorAgainst, armorReducedDamage, partiallyResisted;
     import dmangos.world.creatures.creatureai : spellAttrEx2NoInitialThreat;
     import dmangos.world.opcodes : Opcode;
-    import dmangos.world.spellcast : isBinarySpell;
+    import dmangos.world.spells.spellcast : isBinarySpell;
     import dmangos.protocol.spell : nonMeleeDamageLog;
-    import dmangos.world.spellmods : SpellModOp;
+    import dmangos.world.spells.spellmods : SpellModOp;
     import dmangos.world.combat.unit : Blow, dealDamage;
 
     if (!victim || !caster)
@@ -249,7 +249,7 @@ bool isTargetedProcEffect(const ref SpellInfo spell, size_t i)
 }
 
 /// Aura effects sharing a single explicit target and therefore one duration, slot and application.
-package enum uint crystalPrison = 23015, crystalPrisonCompletion = 23019, crystalPrisonConjure = 23022;
+package(dmangos.world) enum uint crystalPrison = 23015, crystalPrisonCompletion = 23019, crystalPrisonConjure = 23022;
 
 ubyte remoteTargetAuraEffects(const ref SpellInfo spell, size_t first)
 {
@@ -271,7 +271,7 @@ ubyte remoteTargetAuraEffects(const ref SpellInfo spell, size_t first)
 }
 
 /// Keep the aura effects that the recipient can receive after the spell hits.
-package ubyte unblockedAuraEffects(const ref SpellInfo spell, ubyte effects, const ref Immunities immune)
+package(dmangos.world) ubyte unblockedAuraEffects(const ref SpellInfo spell, ubyte effects, const ref Immunities immune)
 {
     enum uint noImmunities = 0x20000000;
     if (!(spell.attributes & noImmunities) && immune.any)
@@ -290,7 +290,7 @@ bool isCreatureTargetEffect(const ref SpellInfo spell, size_t i)
 }
 
 /// The position or area used for a spell selecting creatures by database entry.
-package ImplicitTarget namedCreatureShape(const ref SpellInfo spell, size_t i)
+package(dmangos.world) ImplicitTarget namedCreatureShape(const ref SpellInfo spell, size_t i)
 {
     const a = spell.implicitTargetA[i], b = spell.casting.implicitTargetB[i];
     with (ImplicitTarget)
@@ -306,15 +306,15 @@ package ImplicitTarget namedCreatureShape(const ref SpellInfo spell, size_t i)
 }
 
 /// Whether this effect can run a database spell script.
-package bool databaseSpellEffect(SpellEffect effect)
+package(dmangos.world) bool databaseSpellEffect(SpellEffect effect)
 {
     return effect == SpellEffect.dummy || effect == SpellEffect.scriptEffect;
 }
 
 /// The first effect in a spell arriving at its named creature.
-package size_t namedCreatureEffect(const ref SpellInfo spell)
+package(dmangos.world) size_t namedCreatureEffect(const ref SpellInfo spell)
 {
-    import dmangos.world.classspells : SpellFamily;
+    import dmangos.world.spells.classspells : SpellFamily;
 
     if (spell.attributesEx & (0x04 | 0x40))
         return noEffect; // channels need their own lifetime and interrupt routing
@@ -350,7 +350,7 @@ package size_t namedCreatureEffect(const ref SpellInfo spell)
 }
 
 /// Drains whose entire channel aura can run on one hostile target.
-package bool isRemoteLeechChannel(const ref SpellInfo spell)
+package(dmangos.world) bool isRemoteLeechChannel(const ref SpellInfo spell)
 {
     if (!(spell.attributesEx & (0x04 | 0x40)) || spell.casting.speed > 0)
         return false;
@@ -370,7 +370,7 @@ package bool isRemoteLeechChannel(const ref SpellInfo spell)
 }
 
 /// Known named dummy auras that only show a channel and need no effect on its caster.
-package bool namedCreatureVisual(uint spell) pure nothrow @nogc @safe
+package(dmangos.world) bool namedCreatureVisual(uint spell) pure nothrow @nogc @safe
 {
     import std.algorithm.comparison : among;
 
@@ -378,17 +378,17 @@ package bool namedCreatureVisual(uint spell) pure nothrow @nogc @safe
 }
 
 /// Keep the target visual for this long without a renewal from the caster.
-package enum namedVisualLifetimeMs = 2_500;
-package enum namedVisualRenewalMs = 1_000;
+package(dmangos.world) enum namedVisualLifetimeMs = 2_500;
+package(dmangos.world) enum namedVisualRenewalMs = 1_000;
 
 /// These channels run until the caster aborts, dies or loses the target.
-package bool permanentNamedCreatureVisual(uint spell) pure nothrow @nogc @safe
+package(dmangos.world) bool permanentNamedCreatureVisual(uint spell) pure nothrow @nogc @safe
 {
     return spell != 24217 && namedCreatureVisual(spell);
 }
 
 /// A named-target aura whose effects can all run on the same creature.
-package size_t namedCreatureChannelEffect(const ref SpellInfo spell)
+package(dmangos.world) size_t namedCreatureChannelEffect(const ref SpellInfo spell)
 {
     import std.algorithm.comparison : among;
 
@@ -433,7 +433,7 @@ package size_t namedCreatureChannelEffect(const ref SpellInfo spell)
 }
 
 /// The potential completion effect. The world also checks its timing and the child spell.
-package size_t namedChannelTriggerEffect(const ref SpellInfo spell)
+package(dmangos.world) size_t namedChannelTriggerEffect(const ref SpellInfo spell)
 {
     foreach (i, trigger; spell.triggerSpell)
         if (trigger && spell.effect[i] == SpellEffect.applyAura
@@ -467,7 +467,7 @@ unittest
     assert(namedCreatureChannelEffect(channel) == noEffect);
 }
 
-package ImplicitTarget creatureAreaShape(const ref SpellInfo spell, size_t i)
+package(dmangos.world) ImplicitTarget creatureAreaShape(const ref SpellInfo spell, size_t i)
 {
     import std.algorithm.comparison : among;
 
@@ -497,7 +497,7 @@ package ImplicitTarget creatureAreaShape(const ref SpellInfo spell, size_t i)
 bool creatureTargetInRange(const(SpellInfo)* spell, const imported!"dmangos.world.combat".Fighter caster,
     const imported!"dmangos.world.combat".Fighter target, const imported!"dmangos.world.data.clientdata".ClientData client)
 {
-    import dmangos.world.spellcast : range, SpellCastResult;
+    import dmangos.world.spells.spellcast : range, SpellCastResult;
 
     const r = range(*spell, client);
     const a = caster.position, b = target.position;
@@ -514,11 +514,11 @@ bool creatureTargetInRange(const(SpellInfo)* spell, const imported!"dmangos.worl
  * class) reaches as far as a melee swing does, 5 yards at least. `outOfRange`, `tooClose`, or `ok`. A range of 0 at
  * another unit (Black Arrow) reaches as far as the two reaches.
  */
-imported!"dmangos.world.spellcast".SpellCastResult spellRangeResult(const ref SpellInfo spell, float minRange,
+imported!"dmangos.world.spells.spellcast".SpellCastResult spellRangeResult(const ref SpellInfo spell, float minRange,
     float maxRange, float distance, float ownReach, float targetReach) pure nothrow @nogc @safe
 {
-    import dmangos.world.spellcast : SpellCastResult;
-    import dmangos.world.spellids : DamageClass;
+    import dmangos.world.spells.spellcast : SpellCastResult;
+    import dmangos.world.spells.spellids : DamageClass;
 
     const melee = maxRange > 0 && maxRange <= 5 && spell.casting.dmgClass == DamageClass.melee;
     const reach = melee ? (ownReach + targetReach + 4.0f / 3 > 5 ? ownReach + targetReach + 4.0f / 3 : 5)
@@ -534,7 +534,7 @@ imported!"dmangos.world.spellcast".SpellCastResult spellRangeResult(const ref Sp
 // players (1.5 yards' reach each) reaches from 11 to 38 yards, so the dead zone past a 5-yard swing is 5 to 11.
 unittest
 {
-    import dmangos.world.spellcast : SpellCastResult;
+    import dmangos.world.spells.spellcast : SpellCastResult;
 
     SpellInfo shot;
     assert(spellRangeResult(shot, 8, 35, 10.9f, 1.5f, 1.5f) == SpellCastResult.tooClose);
@@ -550,7 +550,7 @@ void rollRemoteAreaDamage(ref AreaDamage hit, const(SpellInfo)* spell, UnitRef v
     import std.random : uniform, uniform01;
     import dmangos.world.character : Character;
     import dmangos.world.combat : armorAgainst, armorReducedDamage, Fighter, partiallyResisted;
-    import dmangos.world.spellcast : isBinarySpell, rollSpellHit, SpellMissInfo;
+    import dmangos.world.spells.spellcast : isBinarySpell, rollSpellHit, SpellMissInfo;
 
     enum uint noImmunities = 0x20000000;
     const school = spell.casting.school;
@@ -623,7 +623,7 @@ bool isChainHealEffect(const ref SpellInfo spell, size_t i)
 bool isPartyHealEffect(const ref SpellInfo spell, size_t i)
 {
     import std.algorithm.comparison : among;
-    import dmangos.world.spellids : ImplicitTarget, SpellEffect;
+    import dmangos.world.spells.spellids : ImplicitTarget, SpellEffect;
 
     enum uint channels = 0x04 | 0x40;
     if (i >= spell.effect.length || spell.effect[i] != SpellEffect.heal || (spell.attributesEx & channels)
@@ -648,7 +648,7 @@ uint rollHealing(ref Caster caster, const(SpellInfo)* spell, int value, out bool
     SpellBounce bounce = SpellBounce.init)
 {
     import std.random : uniform01;
-    import dmangos.world.auras : AuraType;
+    import dmangos.world.spells.auras : AuraType;
 
     value += healingBonus(caster, spell);
     value = cast(int)(value * caster.auras.multiplier(AuraType.modHealingDonePercent));
@@ -684,7 +684,7 @@ uint spellHeal(ref Caster caster, const(SpellInfo)* spell, UnitRef target, int v
 {
     import dmangos.world.opcodes : Opcode;
     import dmangos.protocol.spell : healLog;
-    import dmangos.world.spellmods : SpellModOp;
+    import dmangos.world.spells.spellmods : SpellModOp;
     import dmangos.world.objects.updatefields : UNIT_FIELD_HEALTH, UNIT_FIELD_MAXHEALTH;
 
     if (value <= 0 || !target || !caster)
@@ -714,7 +714,7 @@ uint spellHeal(ref Caster caster, const(SpellInfo)* spell, UnitRef target, int v
     flushUnit(caster, target);
     if (how.plain)
         return healed;
-    import dmangos.world.procs : ProcEx, ProcHit, spellProcFlags;
+    import dmangos.world.spells.procs : ProcEx, ProcHit, spellProcFlags;
 
     const hit = ProcHit(spell, crit ? ProcEx.criticalHit : ProcEx.normalHit, amount, 0, amount != 0);
     final switch (caster.kind)
@@ -806,7 +806,7 @@ void energize(ref Caster caster, const(SpellInfo)* spell, size_t i, UnitRef targ
 /// The effect's multiplier (`EffectMultipleValue`) as the caster's talents make it (`SPELLMOD_MULTIPLE_VALUE`).
 float effectMultiplier(ref Caster caster, const(SpellInfo)* spell, size_t i)
 {
-    import dmangos.world.spellmods : SpellModOp;
+    import dmangos.world.spells.spellmods : SpellModOp;
 
     return caster.spellMod(SpellModOp.multipleValue, spell, spell.casting.multipleValue[i]);
 }
@@ -867,7 +867,7 @@ void powerDrain(ref Caster caster, const(SpellInfo)* spell, size_t i, UnitRef vi
 {
     import dmangos.world.defines : Power;
     import dmangos.world.opcodes : Opcode;
-    import dmangos.world.spellcast : executeTarget;
+    import dmangos.world.spells.spellcast : executeTarget;
     import dmangos.protocol.spell : energizeLog;
 
     const kind = spell.miscValue[i];
@@ -913,7 +913,7 @@ void healthLeech(ref Caster caster, const(SpellInfo)* spell, size_t i, UnitRef v
 void healMaxHealth(ref Caster caster, const(SpellInfo)* spell, UnitRef target)
 {
     import dmangos.world.opcodes : Opcode;
-    import dmangos.world.procs : ProcEx, ProcHit, spellProcFlags;
+    import dmangos.world.spells.procs : ProcEx, ProcHit, spellProcFlags;
     import dmangos.protocol.spell : healLog;
     import dmangos.world.objects.updatefields : UNIT_FIELD_HEALTH, UNIT_FIELD_MAXHEALTH;
 

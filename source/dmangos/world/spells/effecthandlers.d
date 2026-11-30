@@ -1,14 +1,14 @@
 /**
- * The spell effects of a player's cast beyond damage, healing and auras (`dmangos.world.spellhandlers`
+ * The spell effects of a player's cast beyond damage, healing and auras (`dmangos.world.spells.spellhandlers`
  * keeps those), mixed into `dmangos.world.character.Character`: what a fight is about (threat, taunts,
  * leaving every fight), moving at once (charging, leaping), taking power and health (burns, drains, leeches),
  * extra swings, removing a mechanic's auras, distracting, the hunters' traps, and getting unstuck.
  *
  * Each does what CMaNGOS's `Spell::Effect...` does, and tells the clients as it does: the combat log's
- * `SMSG_SPELLLOGEXECUTE` (`dmangos.world.spellcast.executeLog`), the damage and heal logs, a charge's
+ * `SMSG_SPELLLOGEXECUTE` (`dmangos.world.spells.spellcast.executeLog`), the damage and heal logs, a charge's
  * `SMSG_MONSTER_MOVE`. A creature's half (its threat list, its taunts) is `dmangos.world.creatures.creatureai`'s.
  */
-module dmangos.world.effecthandlers;
+module dmangos.world.spells.effecthandlers;
 
 import dmangos.world.objects.movement : Position;
 
@@ -80,30 +80,30 @@ mixin template EffectHandlers()
 {
     import std.math : atan2, cos, isNaN, sin, sqrt;
     import dmangos.bytes : ByteWriter;
-    import dmangos.world.auras : Aura, AuraType;
-    import dmangos.world.effecthandlers : baseChargeSpeed;
+    import dmangos.world.spells.auras : Aura, AuraType;
+    import dmangos.world.spells.effecthandlers : baseChargeSpeed;
     import dmangos.world.creatures.creature : Creature;
     import dmangos.world.defines : Power, UnitFlags;
     import dmangos.world.combat.relations : canAttack;
-    import dmangos.world.spellmods : SpellModOp;
+    import dmangos.world.spells.spellmods : SpellModOp;
     import dmangos.world.objects.gameobject : GameObject;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.opcodes : Opcode;
-    import dmangos.world.spellcast : executeTarget, SpellCastResult, SpellTargets, TargetFlags;
+    import dmangos.world.spells.spellcast : executeTarget, SpellCastResult, SpellTargets, TargetFlags;
     import dmangos.protocol.spell : executeLog, healLog, energizeLog;
-    import dmangos.world.spellids;
+    import dmangos.world.spells.spellids;
     import dmangos.world.spells : SpellInfo;
     import dmangos.world.combat.unit : UnitKind, UnitRef;
     import dmangos.world.objects.updatefields;
 
-    /// The combat log's line of effect `i` of `spell` on its target (`dmangos.world.spelldamage.logExecute`).
+    /// The combat log's line of effect `i` of `spell` on its target (`dmangos.world.spells.spelldamage.logExecute`).
     private void logExecute(const(SpellInfo)* spell, size_t i, const(ubyte)[] targetData)
     {
-        import dmangos.world.caster : Caster;
-        static import dmangos.world.spelldamage;
+        import dmangos.world.spells.caster : Caster;
+        static import dmangos.world.spells.spelldamage;
 
         auto me = Caster.of(this);
-        dmangos.world.spelldamage.logExecute(me, spell, i, targetData);
+        dmangos.world.spells.spelldamage.logExecute(me, spell, i, targetData);
     }
 
     /// The player `guid` on this map: this one, or another online here; null if neither.
@@ -131,7 +131,7 @@ mixin template EffectHandlers()
      * `value`, times the player's threat auras for the spell's school (`MOD_THREAT`). Threat added pulls it into a
      * fight; threat taken never leaves less than none, and a creature not fighting the player is left alone.
      */
-    package void threatEffect(const(SpellInfo)* spell, size_t i, ulong target, int value)
+    package(dmangos.world) void threatEffect(const(SpellInfo)* spell, size_t i, ulong target, int value)
     {
         auto creature = livingCreature(target);
         if (creature is null || creature.petOwner || !player.alive)
@@ -156,7 +156,7 @@ mixin template EffectHandlers()
      * Out of every fight at once (CMaNGOS's `CombatStop`: Vanish, Divine Intervention, a successful Feign
      * Death): the player stops attacking, every creature fighting it forgets it, and it is out of combat.
      */
-    package void leaveAllFights()
+    package(dmangos.world) void leaveAllFights()
     {
         stopAttack(false);
         foreach (guid; threatenedBy.keys)
@@ -178,10 +178,10 @@ mixin template EffectHandlers()
      * or a player's cast or channel at it; with `inFlight` (Vanish, Divine Intervention) a player's missiles on
      * their way to it too.
      */
-    package void interruptCastsAtMe(bool inFlight)
+    package(dmangos.world) void interruptCastsAtMe(bool inFlight)
     {
         import dmangos.world.combat.relations : canAttack;
-        import dmangos.world.spellcast : SpellCastResult;
+        import dmangos.world.spells.spellcast : SpellCastResult;
 
         enum float reach = 100;
         const me = relatingNow();
@@ -213,7 +213,7 @@ mixin template EffectHandlers()
      * at it stop, even those on their way; Vanish frees its rogue of what roots it as well (CMaNGOS's
      * `EffectSanctuary`).
      */
-    package void sanctuaryEffect(const(SpellInfo)* spell, size_t i, ulong target)
+    package(dmangos.world) void sanctuaryEffect(const(SpellInfo)* spell, size_t i, ulong target)
     {
         enum uint familyRogue = 8;
         enum ulong vanish = 0x800;
@@ -230,7 +230,7 @@ mixin template EffectHandlers()
     }
 
     /// A creature's `SPELL_EFFECT_SANCTUARY` at this player (Aspect of Arlokk): it leaves every fight (`EffectSanctuary`).
-    package void sanctuaryByCreature(const(SpellInfo)* spell, size_t i, ulong caster)
+    package(dmangos.world) void sanctuaryByCreature(const(SpellInfo)* spell, size_t i, ulong caster)
     {
         if (player is null)
             return;
@@ -239,7 +239,7 @@ mixin template EffectHandlers()
     }
 
     /// A successful Feign Death lasts: creatures leave the player alone (`untouchable`).
-    package bool feigningDeath;
+    package(dmangos.world) bool feigningDeath;
 
     /**
      * `SPELL_AURA_FEIGN_DEATH` began (`apply`) or ended (CMaNGOS's `HandleFeignDeath`, `SetFeignDeath`). It may
@@ -251,7 +251,7 @@ mixin template EffectHandlers()
     void feignDeathAura(const Aura aura, bool apply)
     {
         import std.random : uniform01;
-        import dmangos.world.spellcast : spellMissChance;
+        import dmangos.world.spells.spellcast : spellMissChance;
 
         if (!apply)
         {
@@ -361,7 +361,7 @@ mixin template EffectHandlers()
     }
 
     /// The attack power `victim`'s auras give a ranged attack at it (Hunter's Mark).
-    package int rangedAttackerBonus(UnitRef victim)
+    package(dmangos.world) int rangedAttackerBonus(UnitRef victim)
     {
         final switch (victim.kind)
         {
@@ -378,24 +378,24 @@ mixin template EffectHandlers()
     // Drains over time
     // -----------------------------------------------------------------------
 
-    /// A tick of this player's leech on `victim` (`dmangos.world.spellauras.leechTick`).
-    package void leechTick(UnitRef victim, Aura aura, size_t i, uint damage)
+    /// A tick of this player's leech on `victim` (`dmangos.world.spells.spellauras.leechTick`).
+    package(dmangos.world) void leechTick(UnitRef victim, Aura aura, size_t i, uint damage)
     {
-        import dmangos.world.caster : Caster;
-        static import dmangos.world.spellauras;
+        import dmangos.world.spells.caster : Caster;
+        static import dmangos.world.spells.spellauras;
 
         auto me = Caster.of(this);
-        dmangos.world.spellauras.leechTick(me, victim, aura, i, damage);
+        dmangos.world.spells.spellauras.leechTick(me, victim, aura, i, damage);
     }
 
-    /// A tick of this player's mana leech on `victim` (`dmangos.world.spellauras.manaLeechTick`).
-    package void manaLeechTick(UnitRef victim, Aura aura, size_t i, uint amount)
+    /// A tick of this player's mana leech on `victim` (`dmangos.world.spells.spellauras.manaLeechTick`).
+    package(dmangos.world) void manaLeechTick(UnitRef victim, Aura aura, size_t i, uint amount)
     {
-        import dmangos.world.caster : Caster;
-        static import dmangos.world.spellauras;
+        import dmangos.world.spells.caster : Caster;
+        static import dmangos.world.spells.spellauras;
 
         auto me = Caster.of(this);
-        dmangos.world.spellauras.manaLeechTick(me, victim, aura, i, amount);
+        dmangos.world.spells.spellauras.manaLeechTick(me, victim, aura, i, amount);
     }
 
     // -----------------------------------------------------------------------
@@ -408,15 +408,15 @@ mixin template EffectHandlers()
      * chance and hurts the attacker by its amount in its spell's school (`SMSG_SPELLNONMELEEDAMAGELOG`), a charge
      * used (CMaNGOS's `HandleProcTriggerDamageAuraProc`).
      */
-    package void blockDamageProcs(UnitRef attacker,
+    package(dmangos.world) void blockDamageProcs(UnitRef attacker,
         scope imported!"dmangos.world.combat.unit".SwingRetaliationReply reply = null)
     {
         import std.random : uniform01;
-        import dmangos.world.aurahandlers : ProcFlag;
+        import dmangos.world.spells.aurahandlers : ProcFlag;
         import dmangos.protocol.spell : nonMeleeDamageLog;
         import dmangos.world.combat.unit : Blow, dealDamage;
 
-        import dmangos.world.classspells : ofFamily, SpellFamily;
+        import dmangos.world.spells.classspells : ofFamily, SpellFamily;
 
         enum uint holyShieldIcon = 453;
         if (!attacker || player is null)
@@ -462,7 +462,7 @@ mixin template EffectHandlers()
      * to hit it, up to each aura's amount goes to the aura's caster instead, if it is another player here and
      * alive (logged as the protected player's damage to it: CMaNGOS's split damage). Returns what was split off.
      */
-    package uint splitDamage(uint school, ref uint damage)
+    package(dmangos.world) uint splitDamage(uint school, ref uint damage)
     {
         import dmangos.protocol.spell : nonMeleeDamageLog;
         import dmangos.world.combat.unit : Blow, dealDamage;
@@ -497,11 +497,11 @@ mixin template EffectHandlers()
      * (`SMSG_MONSTER_MOVE` of the player, which its own client follows too), and the player is where it ends.
      * At an enemy it starts attacking (CMaNGOS's `EffectCharge`, `MoveCharge`).
      */
-    package void chargeEffect(const(SpellInfo)* spell, ulong target)
+    package(dmangos.world) void chargeEffect(const(SpellInfo)* spell, ulong target)
     {
         import dmangos.vmap.math : Vector3;
         import dmangos.world.creatures.motion : nextSplineId;
-        import dmangos.world.spellmoves : chargeEnd;
+        import dmangos.world.spells.spellmoves : chargeEnd;
         import dmangos.protocol.movement : monsterMove;
         import dmangos.world.objects.spline : MoveSpline, SplineFlags;
 
@@ -543,10 +543,10 @@ mixin template EffectHandlers()
      * what is built and where the ground falls away or climbs too steeply (`leapDestination`); without map
      * data the ground is taken as level.
      */
-    package void leapEffect(const(SpellInfo)* spell, size_t i)
+    package(dmangos.world) void leapEffect(const(SpellInfo)* spell, size_t i)
     {
-        import dmangos.world.spellcast : radius;
-        import dmangos.world.spellmoves : blinkEnd;
+        import dmangos.world.spells.spellcast : radius;
+        import dmangos.world.spells.spellmoves : blinkEnd;
 
         const distance = spellMod(SpellModOp.radius, spell, radius(*spell, i, env.clientData));
         commandTeleport(player.data.map, blinkEnd(map, player.position, distance));
@@ -556,7 +556,7 @@ mixin template EffectHandlers()
      * `SPELL_EFFECT_STUCK` (Stuck, from the help menu): a ghost goes to its graveyard; the living hearth home if
      * the Hearthstone is in the bags and ready, else are nudged ten yards ahead (CMaNGOS's `EffectStuck`).
      */
-    package void stuckEffect()
+    package(dmangos.world) void stuckEffect()
     {
         import dmangos.world.player : DeathState;
 
@@ -586,10 +586,10 @@ mixin template EffectHandlers()
     // Power and health
     // -----------------------------------------------------------------------
 
-    /// A unit's power of `power` now, and whether that is its power at all (`dmangos.world.spelldamage.unitPower`).
+    /// A unit's power of `power` now, and whether that is its power at all (`dmangos.world.spells.spelldamage.unitPower`).
     private bool powerOf(UnitRef who, Power power, out uint now)
     {
-        import dmangos.world.spelldamage : unitPower;
+        import dmangos.world.spells.spelldamage : unitPower;
 
         return unitPower(who, power, now);
     }
@@ -597,8 +597,8 @@ mixin template EffectHandlers()
     /// Takes `amount` of a unit's `power` (it has as much).
     private void takePower(UnitRef who, Power power, uint amount)
     {
-        import dmangos.world.caster : Caster;
-        import dmangos.world.spelldamage : changeUnitPower;
+        import dmangos.world.spells.caster : Caster;
+        import dmangos.world.spells.spelldamage : changeUnitPower;
 
         auto me = Caster.of(this);
         changeUnitPower(me, who, power, -cast(int) amount);
@@ -616,10 +616,10 @@ mixin template EffectHandlers()
      * Health back to this player from its own spell (a leech's), as much as it lacks, and the heal log
      * (CMaNGOS's `DealHeal`): no spell power, no crit; what heals it less (`healingTaken`) does.
      */
-    package void healSelf(const(SpellInfo)* spell, uint amount)
+    package(dmangos.world) void healSelf(const(SpellInfo)* spell, uint amount)
     {
-        import dmangos.world.caster : Caster;
-        import dmangos.world.spelldamage : SpellHeal, spellHeal;
+        import dmangos.world.spells.caster : Caster;
+        import dmangos.world.spells.spelldamage : SpellHeal, spellHeal;
 
         auto me = Caster.of(this);
         spellHeal(me, spell, unit, cast(int) amount, SpellHeal(true));
@@ -631,8 +631,8 @@ mixin template EffectHandlers()
     // Extra swings, mechanics, distraction
     // -----------------------------------------------------------------------
 
-    package ubyte extraAttacks;          /// swings owed by Sword Specialization, Reckoning (`updateMeleeAttackingState`)
-    package bool extraAttacksExecuting;  /// ... being swung: they grant no more of them
+    package(dmangos.world) ubyte extraAttacks;          /// swings owed by Sword Specialization, Reckoning (`updateMeleeAttackingState`)
+    package(dmangos.world) bool extraAttacksExecuting;  /// ... being swung: they grant no more of them
 
 
 
@@ -641,7 +641,7 @@ mixin template EffectHandlers()
      * `SPELL_EFFECT_DISTRACT` (Distract): a creature out of combat stops, faces the spot thrown at and stands
      * so for `value` seconds (`CreatureAI.distract`; CMaNGOS's `EffectDistract`).
      */
-    package void distractEffect(const(SpellInfo)* spell, size_t i, ulong target, int value, const ref SpellTargets targets)
+    package(dmangos.world) void distractEffect(const(SpellInfo)* spell, size_t i, ulong target, int value, const ref SpellTargets targets)
     {
         auto creature = livingCreature(target);
         if (creature is null || creature.ai.inCombat)
@@ -656,7 +656,7 @@ mixin template EffectHandlers()
     // The hunters' traps (`SPELL_EFFECT_SUMMON_OBJECT_SLOT1` .. 4)
     // -----------------------------------------------------------------------
 
-    package ulong[4] trapSlots;   /// this player's traps by slot (fire, frost, nature, ...): their guids
+    package(dmangos.world) ulong[4] trapSlots;   /// this player's traps by slot (fire, frost, nature, ...): their guids
     private int[4] trapTimes;     /// ... and ms each lasts yet
 
     private const(ubyte)[] playerTrapState(ulong removed)
@@ -722,10 +722,10 @@ mixin template EffectHandlers()
      * radius ahead), owned by the player and of its level, for the spell's duration; the slot's old one goes
      * (CMaNGOS's `EffectSummonObject`). It springs on the first enemy within its radius (`updateTraps`).
      */
-    package void summonTrapEffect(const(SpellInfo)* spell, size_t i, const ref SpellTargets targets)
+    package(dmangos.world) void summonTrapEffect(const(SpellInfo)* spell, size_t i, const ref SpellTargets targets)
     {
         import dmangos.world.objects.gameobject : GameObjectSpawn;
-        import dmangos.world.spellcast : duration, radius;
+        import dmangos.world.spells.spellcast : duration, radius;
 
         const slot = cast(size_t)(spell.effect[i] - SpellEffect.summonObjectSlot1);
         const entry = cast(uint) spell.miscValue[i];
@@ -766,7 +766,7 @@ mixin template EffectHandlers()
     }
 
     /// The player's traps go (it left the map, or logs out).
-    package void removeTraps()
+    package(dmangos.world) void removeTraps()
     {
         foreach (slot; 0 .. trapSlots.length)
             removeTrap(slot);
@@ -779,7 +779,7 @@ mixin template EffectHandlers()
      * its cooldown (4 seconds if none) and goes after its charges (CMaNGOS's trap `GameObject::Update` and
      * `Use`).
      */
-    package void updateTraps(int diff)
+    package(dmangos.world) void updateTraps(int diff)
     {
         import dmangos.world.objects.gameobject : GoLootState;
 
@@ -855,8 +855,8 @@ version (unittest)
     import dmangos.world.map : Map;
     import dmangos.world.opcodes : Opcode;
     import dmangos.world.player : Player;
-    import dmangos.world.spellcast : SpellTargets, TargetFlags;
-    import dmangos.world.spellids;
+    import dmangos.world.spells.spellcast : SpellTargets, TargetFlags;
+    import dmangos.world.spells.spellids;
     import dmangos.world.spells : SpellInfo;
     import dmangos.world.testclient : ServerPacketRead, TestClient;
 
@@ -928,7 +928,7 @@ version (unittest)
         /// A spell of one effect at `target` (an `ImplicitTarget`), that always hits and never crits.
         SpellInfo* spell(uint id, uint effect, uint target, int value)
         {
-            import dmangos.world.spellhandlers : testSpell;
+            import dmangos.world.spells.spellhandlers : testSpell;
 
             context.data.spells.spells[id] = testSpell(id, effect, target, value);
             auto s = context.data.spells.spells.edit(id);
@@ -987,7 +987,7 @@ unittest
 /// again.
 unittest
 {
-    import dmangos.world.auras : AuraType;
+    import dmangos.world.spells.auras : AuraType;
     import dmangos.world.testclient : loggedIn;
 
     auto a = new Arena;
@@ -1126,7 +1126,7 @@ unittest
 /// Escape Artist frees the player of its rooting auras (by mechanic), not of the others.
 unittest
 {
-    import dmangos.world.auras : AuraType, makeAura;
+    import dmangos.world.spells.auras : AuraType, makeAura;
 
     auto a = new Arena;
     enum uint net = 96011, buff = 96012, escape = 96013;
@@ -1149,7 +1149,7 @@ unittest
 /// threat while it lasts; Feign Death looks dead, and unless seen through leaves the fight.
 unittest
 {
-    import dmangos.world.auras : AuraSet, AuraType;
+    import dmangos.world.spells.auras : AuraSet, AuraType;
     import dmangos.world.defines : UnitFlags;
     import dmangos.world.packets : ClientGuid;
     import dmangos.world.testclient : opcodesOf;
@@ -1243,7 +1243,7 @@ unittest
 /// and with one charge it is gone; a second of the same slot replaces the first.
 unittest
 {
-    import dmangos.world.auras : AuraType;
+    import dmangos.world.spells.auras : AuraType;
     import dmangos.world.objects.gameobject : GameObject, GameObjectTemplate, GameObjectType;
 
     auto a = new Arena;
@@ -1270,7 +1270,7 @@ unittest
     assert(first && cast(GameObject) a.map.findObject(first) !is null);
     import dmangos.dbc : buildDbc;
     import dmangos.world.data.clientdata : lockFormat;
-    import dmangos.world.auras : makeAura;
+    import dmangos.world.spells.auras : makeAura;
     import dmangos.world.testclient : loggedIn, newCreationContext;
     import dmangos.world.cluster.replication : encodeState;
     import dmangos.world.grid : cellKeyAt;
@@ -1321,7 +1321,7 @@ unittest
 unittest
 {
     import std.algorithm.searching : canFind;
-    import dmangos.world.auras : AuraType;
+    import dmangos.world.spells.auras : AuraType;
     import dmangos.world.testclient : opcodesOf;
     import dmangos.world.objects.updatefields;
 
@@ -1371,7 +1371,7 @@ unittest
     import std.algorithm.iteration : filter;
     import std.algorithm.searching : count;
     import std.random : Random;
-    import dmangos.world.auras : AuraType;
+    import dmangos.world.spells.auras : AuraType;
     import dmangos.world.testdata : creatureInnkeeper;
     import dmangos.world.combat.unit : Blow, dealDamage;
     import dmangos.world.objects.updatefields;
@@ -1413,7 +1413,7 @@ unittest
 /// the creature it is on is healed by as much (CMaNGOS's `PERIODIC_HEALTH_FUNNEL`, a leech the other way round).
 unittest
 {
-    import dmangos.world.auras : AuraType;
+    import dmangos.world.spells.auras : AuraType;
     import dmangos.world.objects.updatefields;
 
     auto a = new Arena;
@@ -1439,7 +1439,7 @@ unittest
 unittest
 {
     import std.math : isClose;
-    import dmangos.world.auras : AuraSet, AuraType;
+    import dmangos.world.spells.auras : AuraSet, AuraType;
     import dmangos.world.objects.updatefields;
 
     auto a = new Arena;
@@ -1491,7 +1491,7 @@ unittest
 unittest
 {
     import std.math : isClose;
-    import dmangos.world.auras : AuraType, makeAura;
+    import dmangos.world.spells.auras : AuraType, makeAura;
     import dmangos.world.defines : Power, Stat;
     import dmangos.world.objects.updatefields;
 
@@ -1550,7 +1550,7 @@ unittest
 /// Track Hidden's flag while it lasts; Divine Intervention's untargetable flag, and out of the fight.
 unittest
 {
-    import dmangos.world.auras : AuraType;
+    import dmangos.world.spells.auras : AuraType;
     import dmangos.world.defines : UnitFlags;
     import dmangos.world.objects.updatefields;
 

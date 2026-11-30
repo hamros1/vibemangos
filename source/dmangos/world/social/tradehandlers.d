@@ -483,11 +483,11 @@ package(dmangos.world):
      * A spell cast at the trade window (`Spell::CheckCast`, last): only while trading, at the "will not be traded"
      * slot; remembered for when the trade goes through (`dontReport`: nothing cast now).
      */
-    package(dmangos.world) imported!"dmangos.world.spellcast".SpellCastResult tradeSpellCheck(
-        const(imported!"dmangos.world.spells".SpellInfo)* spell, const ref imported!"dmangos.world.spellcast".SpellTargets targets,
+    package(dmangos.world) imported!"dmangos.world.spells.spellcast".SpellCastResult tradeSpellCheck(
+        const(imported!"dmangos.world.spells".SpellInfo)* spell, const ref imported!"dmangos.world.spells.spellcast".SpellTargets targets,
         uint castItemEntry)
     {
-        import dmangos.world.spellcast : SpellCastResult;
+        import dmangos.world.spells.spellcast : SpellCastResult;
 
         if (tradeSpellCompleting)
             return SpellCastResult.ok;
@@ -500,9 +500,9 @@ package(dmangos.world):
     }
 
     /// The trade's spell as the targets will have it: the other's "will not be traded" item, by its guid.
-    private imported!"dmangos.world.spellcast".SpellTargets tradeSpellTargets(typeof(this) partner)
+    private imported!"dmangos.world.spells.spellcast".SpellTargets tradeSpellTargets(typeof(this) partner)
     {
-        import dmangos.world.spellcast : SpellTargets, TargetFlags;
+        import dmangos.world.spells.spellcast : SpellTargets, TargetFlags;
 
         auto t = SpellTargets(TargetFlags.tradeItem);
         t.item = partner.tradeSide.items[tradeSlotTradedCount];
@@ -512,7 +512,7 @@ package(dmangos.world):
     /// Whether this side's spell (if any) may be cast as the trade goes through; if not it is forgotten.
     private bool tradeSpellReady(typeof(this) partner)
     {
-        import dmangos.world.spellcast : SpellCastResult;
+        import dmangos.world.spells.spellcast : SpellCastResult;
         import dmangos.protocol.spell : castResultPacket;
 
         if (!tradeSide.spell)
@@ -555,10 +555,10 @@ package(dmangos.world):
     }
 
     /// An enchantment a spell puts on its item target: the caster's own, or (at the trade window) the other's.
-    package(dmangos.world) void enchantTarget(const ref imported!"dmangos.world.spellcast".SpellTargets targets, uint enchantment,
+    package(dmangos.world) void enchantTarget(const ref imported!"dmangos.world.spells.spellcast".SpellTargets targets, uint enchantment,
         bool temporary, int durationSeconds)
     {
-        import dmangos.world.spellcast : TargetFlags;
+        import dmangos.world.spells.spellcast : TargetFlags;
 
         if (!(targets.mask & TargetFlags.tradeItem))
             return me.enchanting.enchantItem(targets.item, enchantment, temporary, durationSeconds);
@@ -620,8 +620,8 @@ unittest
     ItemPosCount[] dest;
     assert(a.inventory.canStoreNew(nullBag, nullSlot, dest, itemJerky, 5) == InventoryResult.ok);
     auto jerky = a.inventory.storeNew(dest, itemJerky);
-    import dmangos.world.spellhandlers : testSpell;
-    import dmangos.world.spellids : ImplicitTarget, SpellEffect;
+    import dmangos.world.spells.spellhandlers : testSpell;
+    import dmangos.world.spells.spellids : ImplicitTarget, SpellEffect;
     import dmangos.world.inventory : Item;
     import dmangos.world.objects.updatefields : ITEM_FIELD_CREATOR;
     enum tailor = 96517;
@@ -787,10 +787,10 @@ unittest
     import dmangos.world.objects.movement : Position;
     import dmangos.world.opcodes;
     import dmangos.world.player : Player;
-    import dmangos.world.spellcast : SpellCastResult, SpellTargets, TargetFlags;
+    import dmangos.world.spells.spellcast : SpellCastResult, SpellTargets, TargetFlags;
     import dmangos.protocol.spell : castResultPacket;
-    import dmangos.world.spellhandlers : testSpell;
-    import dmangos.world.spellids : SpellEffect;
+    import dmangos.world.spells.spellhandlers : testSpell;
+    import dmangos.world.spells.spellids : SpellEffect;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
     import dmangos.world.objects.updatefields : ITEM_FIELD_ENCHANTMENT;

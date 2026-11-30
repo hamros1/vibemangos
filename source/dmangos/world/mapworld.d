@@ -19,7 +19,7 @@ import dmangos.world.map : Inhabitant, Map, MapObject;
 import dmangos.world.objects.objectrespawns : ObjectRespawns;
 import dmangos.world.objects.objectscripts : ObjectScripts;
 import dmangos.world.player : Player;
-import dmangos.world.remotespells : RemoteSpells;
+import dmangos.world.spells.remotespells : RemoteSpells;
 import dmangos.world.cluster.replication : Replica;
 import dmangos.world.scriptworld : ScriptWorld;
 import dmangos.world.objects : UpdateValues;

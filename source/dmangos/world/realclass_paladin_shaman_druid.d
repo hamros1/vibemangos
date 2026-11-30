@@ -13,13 +13,13 @@ import core.time : Duration, msecs, seconds;
 import std.algorithm.searching : canFind;
 import std.format : format;
 import dmangos.bytes : ByteReader;
-import dmangos.world.auras : Aura, AuraType, makeAura;
+import dmangos.world.spells.auras : Aura, AuraType, makeAura;
 import dmangos.world.combat : AttackType, MeleeDamage, MeleeHitOutcome;
 import dmangos.world.creatures.creature : Creature;
 import dmangos.world.defines : PlayerClass, Power;
 import dmangos.world.opcodes : Opcode;
 import dmangos.world.realspelltests : haveRealData, RealWorld;
-import dmangos.world.spellcast : SpellCastResult;
+import dmangos.world.spells.spellcast : SpellCastResult;
 import dmangos.world.spells : SpellInfo;
 import dmangos.world.testclient;
 import dmangos.world.combat.unit : Blow, dealDamage, UnitRef;
@@ -225,8 +225,8 @@ private struct ModClaim
 /// What `who` observes of `c.spell` now.
 private long observe(ref RealWorld w, ref TestClient who, const ref ModClaim c)
 {
-    import dmangos.world.spellcast : range;
-    import dmangos.world.spellmods : SpellModOp;
+    import dmangos.world.spells.spellcast : range;
+    import dmangos.world.spells.spellmods : SpellModOp;
 
     auto me = who.session.inWorld;
     const spell = spellOf(w, c.spell);
@@ -243,11 +243,11 @@ private long observe(ref RealWorld w, ref TestClient who, const ref ModClaim c)
     case Observed.range:
         return cast(long) me.spellMod(SpellModOp.range, spell, range(*spell, w.context.client)[1]);
     case Observed.duration:
-        import dmangos.world.spellcast : duration;
+        import dmangos.world.spells.spellcast : duration;
 
         return me.modDuration(spell, duration(*spell, w.context.client, me.player.data.level));
     case Observed.castTime:
-        import dmangos.world.spellcast : castTime;
+        import dmangos.world.spells.spellcast : castTime;
 
         return me.spellMod(SpellModOp.castingTime, spell, castTime(*spell, w.context.client, me.player.data.level));
     case Observed.cooldown:
@@ -257,7 +257,7 @@ private long observe(ref RealWorld w, ref TestClient who, const ref ModClaim c)
             if (!aura.passive)
                 me.removeAura(aura);
         const target = spell.implicitTargetA[0] == 6 ? foe(w, who) : me.player.guid;
-        if (spell.casterAuraState == imported!"dmangos.world.aurastate".AuraState.judgement) // Judgement: a seal on
+        if (spell.casterAuraState == imported!"dmangos.world.spells.aurastate".AuraState.judgement) // Judgement: a seal on
             me.castCustom(20154, me.player.guid);
         const r = target == me.player.guid ? w.cast_(who, c.spell) : w.castAt(who, c.spell, target);
         assert(r == SpellCastResult.ok, format!"%s: %s cast: %s"(c.name, c.spell, r));
@@ -386,7 +386,7 @@ private uint[2][] healsOf(ref RealWorld w, ref TestClient who, uint spell, ulong
 /// The range of effect `i` of `spell` at `level` (its die: lowest and highest).
 private int[2] valueRange(ref RealWorld w, uint spell, size_t i, uint level)
 {
-    import dmangos.world.spellcast : effectValue;
+    import dmangos.world.spells.spellcast : effectValue;
 
     const s = spellOf(w, spell);
     return [effectValue(*s, i, level, 0), effectValue(*s, i, level, 0.99999f)];
@@ -596,13 +596,13 @@ unittest
     const hogger = foe(w, paladin);
     refresh(w, paladin);
     // No seal: the client greys it out (its caster aura state, which the server keeps); cast anyway, it judges nothing.
-    assert(!me.hasAuraState(imported!"dmangos.world.aurastate".AuraState.judgement));
+    assert(!me.hasAuraState(imported!"dmangos.world.spells.aurastate".AuraState.judgement));
     w.castAt(paladin, 20271, hogger);
     assert(spellLogs(paladin, Opcode.SMSG_SPELLNONMELEEDAMAGELOG).length == 0);
     w.now += 11.seconds;
     assert(w.cast_(paladin, 20293) == SpellCastResult.ok);
     w.now += 2.seconds;
-    assert(me.hasAuraState(imported!"dmangos.world.aurastate".AuraState.judgement), "a seal on: its state");
+    assert(me.hasAuraState(imported!"dmangos.world.spells.aurastate".AuraState.judgement), "a seal on: its state");
     assert(w.castAt(paladin, 20271, hogger) == SpellCastResult.ok);
     assert(me.player.auras.find(20293) is null, "the seal spent");
     // Judgement of Righteousness, rank 8 (20286): the tooltip's 162 to 178.
@@ -689,7 +689,7 @@ unittest
             me.storeLoot(21177, 5, 0, false); // Symbol of Kings
             w.castAt(paladin, blessing, me.player.guid);
             assert(me.player.auras.find(blessing) !is null, format!"%s on"(blessing));
-            import dmangos.world.spellcast : bonusCoefficient;
+            import dmangos.world.spells.spellcast : bonusCoefficient;
             const heal = k == 0 ? 19968u : 19993u;
             const bonus = cast(int)(valueRange(w, blessing, k, 60)[0] * bonusCoefficient(*spellOf(w, heal), 0, w.context.client, 60));
             const range = valueRange(w, spell, 0, 60);
@@ -1158,7 +1158,7 @@ unittest
 /// The milliseconds `spell`'s aura lasts at level 60.
 private int valueDuration(ref RealWorld w, uint spell)
 {
-    import dmangos.world.spellcast : duration;
+    import dmangos.world.spells.spellcast : duration;
 
     return duration(*spellOf(w, spell), w.context.client, 60);
 }
@@ -1558,7 +1558,7 @@ unittest
         struck(w, who, hogger, MeleeHitOutcome.crit);
         if (rank == 2)
         {
-            import dmangos.world.spellmods : SpellModOp;
+            import dmangos.world.spells.spellmods : SpellModOp;
 
             assert(me.spellMod(SpellModOp.notLoseCastingTime, spellOf(w, healingWave), 100) == 200, "no time lost");
         }
@@ -1643,7 +1643,7 @@ unittest
     foreach (talentRank, talent; [0u, 16261, 16290, 16291])
         foreach (spell; talent ? ranks[$ - 1 .. $] : ranks)
         {
-            import dmangos.world.classspells : lightningShieldDamage, rankSpell;
+            import dmangos.world.spells.classspells : lightningShieldDamage, rankSpell;
 
             auto w = RealWorld.make();
             auto who = shaman(w, 362, [spell]);
@@ -1757,7 +1757,7 @@ private ulong mainHand(ref TestClient who)
 /// `who` imbues its main hand weapon with `spell`.
 private void imbue(ref RealWorld w, ref TestClient who, uint spell)
 {
-    import dmangos.world.spellcast : SpellTargets, TargetFlags;
+    import dmangos.world.spells.spellcast : SpellTargets, TargetFlags;
 
     SpellTargets targets;
     targets.mask = TargetFlags.item;
@@ -2449,7 +2449,7 @@ unittest
             pass(w, who, 1000.msecs);
         assert(me.player.auras.find(16886) !is null, "Nature's Grace after a crit");
         {
-            import dmangos.world.spellmods : SpellModOp;
+            import dmangos.world.spells.spellmods : SpellModOp;
 
             const quicker = me.spellMod(SpellModOp.castingTime, spellOf(w, wrath), 2000);
             assert(quicker == 2000 - 500, format!"0.5 seconds quicker: %s"(quicker));
@@ -2835,7 +2835,7 @@ unittest
  */
 unittest
 {
-    import dmangos.world.spellmods : SpellModOp;
+    import dmangos.world.spells.spellmods : SpellModOp;
 
     if (!haveRealData())
         return;
@@ -3001,7 +3001,7 @@ unittest
  */
 unittest
 {
-    import dmangos.world.spellcast : SpellTargets, TargetFlags;
+    import dmangos.world.spells.spellcast : SpellTargets, TargetFlags;
 
     if (!haveRealData())
         return;

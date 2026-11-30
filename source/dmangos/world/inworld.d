@@ -15,7 +15,7 @@ module dmangos.world.inworld;
 
     import dmangos.world.objects.movement : baseMoveSpeed, MovementFlags, MovementInfo, MoveType, movingOrTurning, Position;
     import dmangos.world.creatures.creature : Creature;
-import dmangos.world.spellcast : SpellTargets;
+import dmangos.world.spells.spellcast : SpellTargets;
 /// What a player moving to another node does on arrival (`performArrivalAction`).
 struct ArrivalAction
 {
@@ -62,7 +62,7 @@ mixin template InWorldHandlers()
     import dmangos.world.objects.movement : baseMoveSpeed, MovementFlags, MovementInfo, MoveType, movingOrTurning, Position;
     import dmangos.world.opcodes;
     import dmangos.world.packets;
-    import dmangos.world.auras : AuraInterrupt;
+    import dmangos.world.spells.auras : AuraInterrupt;
     import dmangos.world.social.tradehandlers : TradeStatus;
     import dmangos.world.combat.duelhandlers : DuelEnd;
     import dmangos.world.player : DeathState, PlayerFlags, RestType;
@@ -215,7 +215,7 @@ private:
     {
         pendingArrival = ArrivalAction.init;
         import dmangos.world.packets : ClientGuid;
-        import dmangos.world.spellcast : SpellTargets, TargetFlags;
+        import dmangos.world.spells.spellcast : SpellTargets, TargetFlags;
 
         if (action.teleportMap != uint.max)
         {
@@ -1750,7 +1750,7 @@ private:
         else
         {
             // Curse of Tongues: `SPELL_AURA_MOD_LANGUAGE` makes it speak the aura's tongue (CMaNGOS's `HandleMessagechatOpcode`).
-            import dmangos.world.spellids : AuraType;
+            import dmangos.world.spells.spellids : AuraType;
 
             foreach (aura; player.auras.list)
                 foreach (i; 0 .. 3)
@@ -2568,8 +2568,8 @@ unittest
     import dmangos.dbc : buildDbc;
     import dmangos.world.data.clientdata : skillLineAbilityFormat, skillLineFormat, skillRaceClassInfoFormat;
     import dmangos.world.spells : SpellChainNode;
-    import dmangos.world.spellhandlers : testSpell;
-    import dmangos.world.spellids : SpellEffect;
+    import dmangos.world.spells.spellhandlers : testSpell;
+    import dmangos.world.spells.spellids : SpellEffect;
     import dmangos.world.testclient;
     import dmangos.world.objects.updatefields : PLAYER_CHARACTER_POINTS2;
 

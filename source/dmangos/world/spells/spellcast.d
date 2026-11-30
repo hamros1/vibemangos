@@ -2,13 +2,13 @@
  * The parts of casting a spell that need no session or map: cast
  * targets as the client sends them, the cast time, duration and range from the DBCs, an effect's
  * value at a level, the power a cast costs, the spell hit roll, and the packets that show a cast.
- * `dmangos.world.spellhandlers` puts them to work.
+ * `dmangos.world.spells.spellhandlers` puts them to work.
  */
-module dmangos.world.spellcast;
+module dmangos.world.spells.spellcast;
 
-import dmangos.world.spellids;
+import dmangos.world.spells.spellids;
 
-public import dmangos.world.spellids : ImplicitTarget, DamageClass;
+public import dmangos.world.spells.spellids : ImplicitTarget, DamageClass;
 
 import dmangos.bytes : ByteReader, ByteWriter;
 import dmangos.world.data.clientdata : ClientData;
@@ -642,7 +642,7 @@ bool isReflectable(const ref SpellInfo spell) pure nothrow @nogc @safe
  */
 int reflectChance(A)(const ref A auras, uint school)
 {
-    import dmangos.world.spellids : AuraType;
+    import dmangos.world.spells.spellids : AuraType;
 
     return auras.total(AuraType.reflectSpells) + (school < 7 ? auras.totalByMiscMask(AuraType.reflectSpellsSchool,
         1 << school) : 0);

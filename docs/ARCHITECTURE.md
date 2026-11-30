@@ -75,7 +75,7 @@ use in their constructor (a `Mailbox` the environment, the `PostOffice` and wher
 subsystems hold the environment beside their context.
 
 What the context did itself moves into services it makes and forwards to: `WorldConditions`
-(world/data/worldconditions.d: the world states and world script conditions), `Summons` (world/summons.d: summoned
+(world/data/worldconditions.d: the world states and world script conditions), `Summons` (world/spells/summons.d: summoned
 creatures and game objects, pets' creatures), `ScriptLookup` (world/data/scriptlookup.d: the scripts of spells, area
 triggers, events and items), `SpawnIndex` (world/objects/spawnindex.d: where each spawn is in the world data),
 `Traps` (world/objects/traps.d: the traps players step near), `TicketDesk` (world/gm/ticketdesk.d: the GM tickets' state beside their

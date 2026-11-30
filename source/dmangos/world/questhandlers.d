@@ -34,7 +34,7 @@ mixin template QuestHandlers()
     import dmangos.world.packets : GossipQuestItem;
     import dmangos.protocol.quest;
     import dmangos.world.quests;
-    import dmangos.world.spellcast : SpellTargets, TargetFlags;
+    import dmangos.world.spells.spellcast : SpellTargets, TargetFlags;
     import dmangos.world.objects.updatefields;
 
 private:

@@ -14,7 +14,7 @@
  */
 module dmangos.world.objects.gameobjecthandlers;
 
-import dmangos.world.spellids;
+import dmangos.world.spells.spellids;
 import dmangos.world.context : WorldContext;
 import dmangos.world.objects.gameobject : GameObject;
 import dmangos.world.loot : Loot, Looter;
@@ -88,7 +88,7 @@ private bool refillVein(imported!"dmangos.world.worldenvironment".WorldEnvironme
 /// See the module documentation.
 mixin template GameObjectHandlers()
 {
-    import dmangos.world.spellids;
+    import dmangos.world.spells.spellids;
     import std.random : uniform;
     import dmangos.log : info;
     import dmangos.world.data.clientdata : LockEntry;
@@ -98,7 +98,7 @@ mixin template GameObjectHandlers()
     import dmangos.world.packets : ClientGuid;
     import dmangos.world.player : DeathState;
     import dmangos.world.quests : QuestState;
-    import dmangos.world.spellcast : SpellCastResult, SpellTargets, TargetFlags;
+    import dmangos.world.spells.spellcast : SpellCastResult, SpellTargets, TargetFlags;
     import dmangos.world.spells : SpellInfo;
     import dmangos.world.objects.updatefields;
 
@@ -369,7 +369,7 @@ mixin template GameObjectHandlers()
     package(dmangos.world) SpellCastResult canOpenLock(const(SpellInfo)* spell, size_t i, uint lockId, uint castItem, out uint skillId,
         out int required, out int skillValue)
     {
-        import dmangos.world.spellcast : effectValue;
+        import dmangos.world.spells.spellcast : effectValue;
 
         if (!lockId)
             return SpellCastResult.ok;
@@ -751,9 +751,9 @@ unittest
     import dmangos.world.packets : ClientGuid;
     import dmangos.world.player : Player;
     import dmangos.world.quests : Quest, QuestState, QuestStatus, specialKillOrCast;
-    import dmangos.world.spellcast : SpellCastResult, SpellTargets, TargetFlags;
+    import dmangos.world.spells.spellcast : SpellCastResult, SpellTargets, TargetFlags;
     import dmangos.protocol.spell : castResultPacket;
-    import dmangos.world.spellhandlers : testSpell;
+    import dmangos.world.spells.spellhandlers : testSpell;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
     import dmangos.world.objects.updatefields;
@@ -1025,7 +1025,7 @@ unittest
     import dmangos.world.objects.movement : Position;
     import dmangos.world.opcodes;
     import dmangos.world.player : Player;
-    import dmangos.world.spellhandlers : testSpell;
+    import dmangos.world.spells.spellhandlers : testSpell;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
 

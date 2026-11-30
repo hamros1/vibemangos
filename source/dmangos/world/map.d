@@ -197,7 +197,7 @@ PlayerView viewOf(const Player p)
 {
     import dmangos.world.player : PlayerFlags;
 
-    import dmangos.world.spellids : AuraType;
+    import dmangos.world.spells.spellids : AuraType;
 
     return PlayerView(p.guid, p.deathState == DeathState.alive, p.deathState == DeathState.ghost,
         p.hasFlag(PlayerFlags.gm), p.gmInvisible, p.auras.hasType(AuraType.modStealth)
@@ -1147,7 +1147,7 @@ final class Map : MotionWorld
     {
         import dmangos.world.combat : Fighter, detects;
         import dmangos.world.player : PlayerFlags;
-        import dmangos.world.spellids : AuraType;
+        import dmangos.world.spells.spellids : AuraType;
 
         const trap = guid in concealedTraps;
         if (trap is null || trap.owner == viewer.guid || viewer.hasFlag(PlayerFlags.gm)
@@ -1193,7 +1193,7 @@ final class Map : MotionWorld
             if ((creature.template_.npcFlags & (spiritHealer | spiritGuide)) && who.character.deathState == DeathState.alive)
                 return false;
             // An invisible creature (a ghost of a quest, an unseen spirit): only to who sees through it, or a game master.
-            import dmangos.world.spellids : AuraType;
+            import dmangos.world.spells.spellids : AuraType;
 
             if (creature.auras.hasType(AuraType.modInvisibility)
                     && !who.character.hasFlag(imported!"dmangos.world.player".PlayerFlags.gm))
@@ -1244,7 +1244,7 @@ final class Map : MotionWorld
         // So is what a far-seeing player sees (its eye may move, and what comes near the eye is not told it).
         if ((ghosts || concealedTraps.length) && (stealthCheck -= diff) <= 0)
         {
-            import dmangos.world.spellids : AuraType;
+            import dmangos.world.spells.spellids : AuraType;
             import dmangos.world.objects.updatefields : PLAYER_FARSIGHT;
 
             stealthCheck = 1000;
@@ -3416,7 +3416,7 @@ private:
         else
             at(slot).eyeGuid = 0;
         // One way: a ghost, an invisible game master, a stealthed player (the slot's `ghost` stands for all three).
-        import dmangos.world.spellids : AuraType;
+        import dmangos.world.spells.spellids : AuraType;
 
         // A far-seeing player too: it sees from one place and is seen at another.
         const ghost = who.character.deathState == DeathState.ghost || who.character.gmInvisible

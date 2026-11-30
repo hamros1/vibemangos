@@ -7,19 +7,19 @@
  * enemies of the caster inside take the tick's damage, or (another aura: Flare's, a slow) have its aura for as long
  * as they stay (CMaNGOS's `PersistentAreaAura`).
  */
-module dmangos.world.spellareas;
+module dmangos.world.spells.spellareas;
 
-import dmangos.world.caster : Caster;
+import dmangos.world.spells.caster : Caster;
 import dmangos.world.objects.dynobject : DynamicObject;
 import dmangos.world.objects.movement : Position;
-import dmangos.world.spellcast : SpellTargets;
+import dmangos.world.spells.spellcast : SpellTargets;
 import dmangos.world.spells : SpellInfo;
 import dmangos.world.combat.unit : UnitRef;
 
 /// Persistent effects that strike directly on each area tick.
 bool damagingGroundEffect(const ref SpellInfo spell, size_t effect)
 {
-    import dmangos.world.auras : AuraType;
+    import dmangos.world.spells.auras : AuraType;
 
     const type = spell.casting.applyAuraName[effect];
     return type == 0 || type == AuraType.periodicDamage;
@@ -33,7 +33,7 @@ bool withinGroundArea(Position target, Position center, float radius)
 
 void hitGroundTarget(ref Caster caster, const(SpellInfo)* spell, UnitRef target, uint damage)
 {
-    import dmangos.world.spelldamage : spellDamage, SpellDamage;
+    import dmangos.world.spells.spelldamage : spellDamage, SpellDamage;
 
     spellDamage(caster, spell, target, damage, spell.casting.school, SpellDamage(false, -1, true));
     if (auto player = caster.character)
@@ -44,7 +44,7 @@ void hitGroundTarget(ref Caster caster, const(SpellInfo)* spell, UnitRef target,
 /// debuff slot without scheduling a second damage tick.
 bool admitGroundDamage(UnitRef target, const(SpellInfo)* spell, ulong caster, uint level, int remaining)
 {
-    import dmangos.world.auras : hiddenTargetDebuff, makeAura;
+    import dmangos.world.spells.auras : hiddenTargetDebuff, makeAura;
     import dmangos.world.combat.unit : UnitKind;
 
     if (!hiddenTargetDebuff(*spell))
@@ -96,8 +96,8 @@ bool refreshGroundAura(UnitRef victim, const(SpellInfo)* spell, size_t effect, u
 private auto makeGroundAura(const(SpellInfo)* spell, size_t effect, ulong caster, uint level,
     int remaining, const int[3] values)
 {
-    import dmangos.world.auras : enableAuraEffect, makeAura;
-    import dmangos.world.spellids : SpellEffect;
+    import dmangos.world.spells.auras : enableAuraEffect, makeAura;
+    import dmangos.world.spells.spellids : SpellEffect;
 
     auto aura = makeAura(spell, caster, level, remaining, false, values);
     aura.effects = 0;
@@ -123,7 +123,7 @@ struct PersistentArea
 }
 
 /// Record active ground objects and their timers for their caster's next owner.
-package void writeGroundAreas(const(PersistentArea)[] areas, ref imported!"dmangos.bytes".ByteWriter writer)
+package(dmangos.world) void writeGroundAreas(const(PersistentArea)[] areas, ref imported!"dmangos.bytes".ByteWriter writer)
 {
     import dmangos.serialization : serialize;
     import dmangos.world.objects : counterOf;
@@ -147,7 +147,7 @@ package void writeGroundAreas(const(PersistentArea)[] areas, ref imported!"dmang
 }
 
 /// Remove the old caster's objects while their effects continue under the new owner.
-package void detachGroundAreas(imported!"dmangos.world.map".Map map, ref PersistentArea[] areas)
+package(dmangos.world) void detachGroundAreas(imported!"dmangos.world.map".Map map, ref PersistentArea[] areas)
 {
     foreach (ref area; areas)
         map.removeObject(area.spot.guid);
@@ -155,11 +155,11 @@ package void detachGroundAreas(imported!"dmangos.world.map".Map map, ref Persist
 }
 
 /// Recreate ground objects with their original GUID, duration and next tick time.
-package PersistentArea[] readGroundAreas(ref Caster caster, ref imported!"dmangos.bytes".ByteReader reader,
+package(dmangos.world) PersistentArea[] readGroundAreas(ref Caster caster, ref imported!"dmangos.bytes".ByteReader reader,
     int elapsed = 0)
 {
     import dmangos.serialization : deserialize;
-    import dmangos.world.spellids : SpellEffect;
+    import dmangos.world.spells.spellids : SpellEffect;
 
     PersistentArea[] areas;
     foreach (_; 0 .. reader.read!uint)
@@ -197,8 +197,8 @@ package PersistentArea[] readGroundAreas(ref Caster caster, ref imported!"dmango
 void makePersistentArea(ref Caster caster, ref PersistentArea[] areas, const(SpellInfo)* spell, size_t i,
     const ref SpellTargets targets, int value)
 {
-    import dmangos.world.spellcast : duration, radius, TargetFlags;
-    import dmangos.world.spellmods : SpellModOp;
+    import dmangos.world.spells.spellcast : duration, radius, TargetFlags;
+    import dmangos.world.spells.spellmods : SpellModOp;
 
     auto context = caster.context;
     const r = caster.spellMod(SpellModOp.radius, spell, radius(*spell, i, context.clientData)),
@@ -219,7 +219,7 @@ void makePersistentArea(ref Caster caster, ref PersistentArea[] areas, const(Spe
 private int[3] areaAuraValues(ref Caster caster, const ref PersistentArea area)
 {
     import std.random : uniform01;
-    import dmangos.world.spellcast : effectValue;
+    import dmangos.world.spells.spellcast : effectValue;
 
     int[3] values;
     foreach (j; 0 .. 3)
@@ -234,8 +234,8 @@ private int[3] areaAuraValues(ref Caster caster, const ref PersistentArea area)
  */
 private uint areaTick(ref Caster caster, const ref PersistentArea area)
 {
-    import dmangos.world.spellcast : bonusCoefficient;
-    import dmangos.world.spellmods : SpellModOp;
+    import dmangos.world.spells.spellcast : bonusCoefficient;
+    import dmangos.world.spells.spellmods : SpellModOp;
 
     int tick = area.value;
     const school = area.spell.casting.school;
@@ -250,11 +250,11 @@ private uint areaTick(ref Caster caster, const ref PersistentArea area)
 private void tickReplicas(ref Caster caster, const ref PersistentArea area, bool hurts, uint damage, int holdMs)
 {
     import dmangos.cluster.protocol : AreaDamage;
-    import dmangos.world.auras : AuraType;
+    import dmangos.world.spells.auras : AuraType;
     import dmangos.world.combat : creatureTypeHumanoid, creatureTypes;
     import dmangos.world.combat.relations : canAttack;
     import dmangos.world.cluster.replication : Replica;
-    import dmangos.world.spellmods : SpellModOp;
+    import dmangos.world.spells.spellmods : SpellModOp;
     import dmangos.world.combat.unit : UnitRef, combatRelations;
     import dmangos.world.objects.updatefields : OBJECT_FIELD_ENTRY, TypeId;
 
@@ -342,7 +342,7 @@ void updatePersistentAreas(ref Caster caster, ref PersistentArea[] areas, int di
                     return;
                 if (hurts)
                 {
-                    import dmangos.world.auras : hiddenTargetDebuff;
+                    import dmangos.world.spells.auras : hiddenTargetDebuff;
 
                     if (hiddenTargetDebuff(*area.spell))
                     {
@@ -467,9 +467,9 @@ unittest
     import dmangos.world.player : Player;
     import dmangos.world.playercreate : NewSpell;
     import dmangos.world.cluster.replication : encodePlayerState;
-    import dmangos.world.spellcast : TargetFlags;
-    import dmangos.world.spellhandlers : testSpell;
-    import dmangos.world.spellids : AuraType, ImplicitTarget, SpellEffect;
+    import dmangos.world.spells.spellcast : TargetFlags;
+    import dmangos.world.spells.spellhandlers : testSpell;
+    import dmangos.world.spells.spellids : AuraType, ImplicitTarget, SpellEffect;
     import dmangos.world.testclient;
     import dmangos.world.objects.updatefields : UNIT_CHANNEL_SPELL, UNIT_FIELD_HEALTH, UNIT_FIELD_MAXHEALTH;
 

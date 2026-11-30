@@ -11,14 +11,14 @@ import core.time : Duration, msecs, seconds;
 import std.algorithm.searching : canFind;
 import std.format : format;
 import dmangos.bytes : ByteReader;
-import dmangos.world.auras : Aura, makeAura;
+import dmangos.world.spells.auras : Aura, makeAura;
 import dmangos.world.combat : AttackType, MeleeDamage, MeleeHitOutcome;
 import dmangos.world.creatures.creature : Creature;
 import dmangos.world.defines : PlayerClass, Power;
 import dmangos.world.opcodes : Opcode;
 import dmangos.world.realspelltests : haveRealData, RealWorld;
-import dmangos.world.spellcast : SpellCastResult;
-import dmangos.world.spellmods : applySpellMod, SpellModOp;
+import dmangos.world.spells.spellcast : SpellCastResult;
+import dmangos.world.spells.spellmods : applySpellMod, SpellModOp;
 import dmangos.world.spells : SpellInfo;
 import dmangos.world.testclient;
 import dmangos.world.objects.updatefields;
@@ -69,7 +69,7 @@ private const(SpellInfo)* spellOf(ref RealWorld w, uint id)
 /// An aura of the real spell `id` on the character, as its own (a talent bound to a weapon too).
 private Aura giveAura(ref RealWorld w, ref TestClient who, uint id, int amount = int.min)
 {
-    import dmangos.world.spellcast : effectValue;
+    import dmangos.world.spells.spellcast : effectValue;
 
     auto me = who.session.inWorld;
     const spell = spellOf(w, id);

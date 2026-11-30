@@ -9,7 +9,7 @@ import dmangos.serialization;
 import dmangos.bytes;
 import dmangos.protocol.packet : Packet;
 import dmangos.world.opcodes : Opcode;
-import dmangos.world.auras : Aura, AuraType;
+import dmangos.world.spells.auras : Aura, AuraType;
 import dmangos.world.combat : MeleeDamage;
 import dmangos.world.environment : EnvironmentalDamage;
 

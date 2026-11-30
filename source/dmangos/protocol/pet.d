@@ -8,7 +8,7 @@ import dmangos.serialization;
 import dmangos.bytes : ByteReader, ByteWriter;
 import dmangos.protocol.packet : Packet;
 import dmangos.world.opcodes : Opcode;
-import dmangos.world.spellcast : SpellTargets;
+import dmangos.world.spells.spellcast : SpellTargets;
 import dmangos.world.creatures.creatureai : ReactState;
 import dmangos.world.data.database : PetSpellRecord;
 import dmangos.world.creatures.pet : ActionBar, actionButton, CommandState, PetCooldown, StableEntry;

@@ -8,12 +8,12 @@
  * target's own (a player's stats and forms: `aurahandlers.d`; a creature's movement, flags and look: `creature.d`).
  * `periodicTick` is a tick of damage, a drain or a leech, done for its caster whatever it is.
  */
-module dmangos.world.spellauras;
+module dmangos.world.spells.spellauras;
 
 import dmangos.protocol.combat : dispelLog, periodicAuraLog;
-import dmangos.world.auras : Aura, AuraType;
-import dmangos.world.caster : Caster;
-import dmangos.world.spellids;
+import dmangos.world.spells.auras : Aura, AuraType;
+import dmangos.world.spells.caster : Caster;
+import dmangos.world.spells.spellids;
 import dmangos.world.spells : SpellInfo;
 import dmangos.world.combat.unit : UnitKind, UnitRef;
 
@@ -39,8 +39,8 @@ struct AuraCast
  */
 AuraCast auraCast(ref Caster caster, const(SpellInfo)* spell, ubyte effects)
 {
-    import dmangos.world.spellcast : bonusCoefficient, duration;
-    import dmangos.world.spellmods : SpellModOp;
+    import dmangos.world.spells.spellcast : bonusCoefficient, duration;
+    import dmangos.world.spells.spellmods : SpellModOp;
 
     AuraCast a;
     foreach (j; 0 .. 3)
@@ -77,9 +77,9 @@ AuraCast auraCast(ref Caster caster, const(SpellInfo)* spell, ubyte effects)
  */
 void applyAura(ref Caster caster, const(SpellInfo)* spell, size_t i, UnitRef target, ubyte effects, bool detached = false)
 {
-    import dmangos.world.auras : makeAura;
-    import dmangos.world.spellcast : heartbeatResistChance;
-    import dmangos.world.spellmods : SpellModOp;
+    import dmangos.world.spells.auras : makeAura;
+    import dmangos.world.spells.spellcast : heartbeatResistChance;
+    import dmangos.world.spells.spellmods : SpellModOp;
     import dmangos.world.combat.unit : Blow, dealDamage;
     import dmangos.world.objects.updatefields : UNIT_FIELD_RESISTANCES;
 
@@ -142,7 +142,7 @@ void applyAura(ref Caster caster, const(SpellInfo)* spell, size_t i, UnitRef tar
                 }
             if (isNew)
                 p.classCreatureAuraApplied(creature, applied); // the sting or curse it replaces
-            p.scorpidStingLanded(applied, target); // Improved Scorpid Sting (dmangos.world.physicalclasses)
+            p.scorpidStingLanded(applied, target); // Improved Scorpid Sting (dmangos.world.spells.physicalclasses)
             map.flushObjectChanges(creature);
             foreach (j; 0 .. 3)
                 if (isAuraEffect(spell, j, effects))
@@ -204,7 +204,7 @@ void applyAura(ref Caster caster, const(SpellInfo)* spell, size_t i, UnitRef tar
             && spell.implicitTargetA[i] == ImplicitTarget.friend)
             who.outsideQuestAid(caster.guid);
         if (hostile && p !is null)
-            p.scorpidStingLanded(given, target); // Improved Scorpid Sting (dmangos.world.physicalclasses)
+            p.scorpidStingLanded(given, target); // Improved Scorpid Sting (dmangos.world.spells.physicalclasses)
         if (!hostile && !self) // a buff on one fighting: those it fights fight its caster too
             imported!"dmangos.world.creatures.creatureai".assistThreat(map, who.threateners, caster.unit, 0, *spell);
         return;
@@ -244,7 +244,7 @@ void periodicLog(ref Caster caster, ulong target, const Aura aura, size_t i, uin
 }
 
 /// The target's node resolves a player's damage tick when the caster is no longer on this map.
-package void remotePeriodicCreatureTick(imported!"dmangos.world.mapworld".MapWorld context, UnitRef victim,
+package(dmangos.world) void remotePeriodicCreatureTick(imported!"dmangos.world.mapworld".MapWorld context, UnitRef victim,
     Aura aura, size_t i)
 {
     import std.algorithm.comparison : max;
@@ -276,7 +276,7 @@ package void remotePeriodicCreatureTick(imported!"dmangos.world.mapworld".MapWor
     context.remoteSpells.dealRemotePeriodicDamage(victim, aura, damage, i);
 }
 
-package void remoteLeechTick(imported!"dmangos.world.mapworld".MapWorld context, UnitRef victim, Aura aura,
+package(dmangos.world) void remoteLeechTick(imported!"dmangos.world.mapworld".MapWorld context, UnitRef victim, Aura aura,
     size_t i, uint damage)
 {
     import std.algorithm.comparison : min;
@@ -296,7 +296,7 @@ package void remoteLeechTick(imported!"dmangos.world.mapworld".MapWorld context,
     context.remoteSpells.dealRemotePeriodicDamage(victim, aura, damage, i, min(damage, victim.health));
 }
 
-package void remoteManaLeechTick(imported!"dmangos.world.mapworld".MapWorld context, UnitRef victim, Aura aura,
+package(dmangos.world) void remoteManaLeechTick(imported!"dmangos.world.mapworld".MapWorld context, UnitRef victim, Aura aura,
     size_t i)
 {
     import std.algorithm.comparison : min;
@@ -304,7 +304,7 @@ package void remoteManaLeechTick(imported!"dmangos.world.mapworld".MapWorld cont
     import dmangos.world.defines : Power;
     import dmangos.world.opcodes : Opcode;
     import dmangos.world.cluster.replication : Replica;
-    import dmangos.world.spelldamage : changeUnitPower, unitPower;
+    import dmangos.world.spells.spelldamage : changeUnitPower, unitPower;
     import dmangos.world.objects.updatefields : UNIT_FIELD_HEALTH;
 
     const kind = aura.misc(i);
@@ -342,7 +342,7 @@ package void remoteManaLeechTick(imported!"dmangos.world.mapworld".MapWorld cont
 }
 
 /// A channel's caster must still be channeling it at this target.
-package bool channelAuraActive(UnitRef victim, Aura aura, bool allowFinalTick = false)
+package(dmangos.world) bool channelAuraActive(UnitRef victim, Aura aura, bool allowFinalTick = false)
 {
     import dmangos.world.objects : UpdateValues;
     import dmangos.world.cluster.replication : Replica;
@@ -372,7 +372,7 @@ private uint creaturePeriodicDamage(UnitRef victim, const(SpellInfo)* spell, uin
 {
     import std.random : uniform;
     import dmangos.world.combat : armorReducedDamage, partiallyResisted;
-    import dmangos.world.spellcast : isBinarySpell;
+    import dmangos.world.spells.spellcast : isBinarySpell;
 
     const school = spell.casting.school;
     if (school == 0)
@@ -418,7 +418,7 @@ void periodicTick(ref Caster caster, imported!"dmangos.world.creatures.creature"
         periodicLog(caster, target.guid, aura, i, damage, school);
         if (target.alive)
         {
-            import dmangos.world.spellmods : SpellModOp;
+            import dmangos.world.spells.spellmods : SpellModOp;
 
             caster.enteredCombat(damage);
             auto blow = Blow.periodic(school);
@@ -468,8 +468,8 @@ void periodicTick(ref Caster caster, imported!"dmangos.world.creatures.creature"
 void leechTick(ref Caster caster, UnitRef victim, Aura aura, size_t i, uint damage)
 {
     import dmangos.protocol.spell : nonMeleeDamageLog;
-    import dmangos.world.spelldamage : SpellHeal, spellHeal;
-    import dmangos.world.spellmods : SpellModOp;
+    import dmangos.world.spells.spelldamage : SpellHeal, spellHeal;
+    import dmangos.world.spells.spellmods : SpellModOp;
     import dmangos.world.opcodes : Opcode;
     import dmangos.world.combat.unit : Blow, dealDamage;
 
@@ -502,7 +502,7 @@ void leechTick(ref Caster caster, UnitRef victim, Aura aura, size_t i, uint dama
 void funnelTick(ref Caster caster, UnitRef beneficiary, Aura aura, size_t i, uint amount)
 {
     import dmangos.protocol.spell : nonMeleeDamageLog;
-    import dmangos.world.spelldamage : SpellHeal, spellHeal;
+    import dmangos.world.spells.spelldamage : SpellHeal, spellHeal;
     import dmangos.world.opcodes : Opcode;
     import dmangos.world.combat.unit : Blow, dealDamage;
 
@@ -529,7 +529,7 @@ void funnelTick(ref Caster caster, UnitRef beneficiary, Aura aura, size_t i, uin
 void manaLeechTick(ref Caster caster, UnitRef victim, Aura aura, size_t i, uint amount)
 {
     import dmangos.world.defines : Power;
-    import dmangos.world.spelldamage : changeUnitPower, effectMultiplier, unitPower;
+    import dmangos.world.spells.spelldamage : changeUnitPower, effectMultiplier, unitPower;
     import dmangos.world.objects.updatefields : UNIT_FIELD_MAXPOWER1;
 
     const kind = aura.misc(i);
@@ -644,8 +644,8 @@ bool ofMechanic(const Aura aura, uint mechanic) pure nothrow @nogc @safe
 void dispelMechanic(ref Caster caster, const(SpellInfo)* spell, size_t i, UnitRef target, int value)
 {
     import std.random : uniform;
-    import dmangos.world.spelldamage : logExecute;
-    import dmangos.world.spellcast : executeTarget;
+    import dmangos.world.spells.spelldamage : logExecute;
+    import dmangos.world.spells.spellcast : executeTarget;
 
     const mechanic = cast(uint) spell.miscValue[i];
     if (mechanic == 0 || !target || !target.alive)

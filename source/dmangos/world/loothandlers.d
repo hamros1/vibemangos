@@ -2437,8 +2437,8 @@ unittest
     import dmangos.world.player : CharacterData;
     import dmangos.world.playercreate : NewSkill, NewSpell;
     import dmangos.world.cluster.replication : encodePlayerState, encodeState;
-    import dmangos.world.spellcast : SpellTargets, TargetFlags;
-    import dmangos.world.spellhandlers : testSpell;
+    import dmangos.world.spells.spellcast : SpellTargets, TargetFlags;
+    import dmangos.world.spells.spellhandlers : testSpell;
 
     enum Scenario { localRecipient, remoteRecipient, outOfRange, chest, masterFailsCondition }
     foreach (scenario; [Scenario.localRecipient, Scenario.remoteRecipient, Scenario.outOfRange,

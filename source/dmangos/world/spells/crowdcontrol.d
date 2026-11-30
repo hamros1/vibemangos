@@ -8,7 +8,7 @@
  *
  * Neither state lets the player cast (`SPELL_FAILED_FLEEING`, `_CONFUSED`) or swing; both are on its unit flags.
  */
-module dmangos.world.crowdcontrol;
+module dmangos.world.spells.crowdcontrol;
 
 /// See the module documentation.
 final class CrowdControl
@@ -31,7 +31,7 @@ final class CrowdControl
 
     import dmangos.bytes : ByteWriter;
     import dmangos.vmap.math : Vector3;
-    import dmangos.world.auras : Aura, AuraType;
+    import dmangos.world.spells.auras : Aura, AuraType;
     import dmangos.world.defines : UnitFlags;
     import dmangos.world.objects.movement : MovementFlags, MoveType, Position;
     import dmangos.world.opcodes : Opcode;
@@ -45,14 +45,14 @@ final class CrowdControl
     private int controlledRelocate;      // until the map is next told where it is, in milliseconds
     private int controlledRetry;         // delay before trying a blocked route again
 
-    package ulong npcCharmer;
+    package(dmangos.world) ulong npcCharmer;
     private uint factionBeforeCharm;
     private int charmDecision;
 
-    package void npcCharmChanged(Aura aura, bool apply)
+    package(dmangos.world) void npcCharmChanged(Aura aura, bool apply)
     {
         import dmangos.world.objects.updatefields : UNIT_FIELD_CHARMEDBY, UNIT_FIELD_FACTIONTEMPLATE;
-        import dmangos.world.spellcast : SpellCastResult;
+        import dmangos.world.spells.spellcast : SpellCastResult;
         if (apply)
         {
             auto caster = me.map is null ? null : me.map.creatureAt(aura.caster);
@@ -82,7 +82,7 @@ final class CrowdControl
         }
     }
 
-    package void releaseNpcCharm()
+    package(dmangos.world) void releaseNpcCharm()
     {
         if (npcCharmer)
             foreach (aura; me.player.auras.list.dup)
@@ -96,7 +96,7 @@ final class CrowdControl
         import std.math : atan2, sqrt;
         import dmangos.world.combat : canReachWithMelee;
         import dmangos.world.combat.relations : canAttack;
-        import dmangos.world.spellcast : SpellTargets, TargetFlags, SpellCastResult;
+        import dmangos.world.spells.spellcast : SpellTargets, TargetFlags, SpellCastResult;
         import dmangos.world.spells : ImplicitTarget, SpellEffect, SpellInfo;
         import dmangos.world.combat.unit : UnitRef;
         auto master = me.map.creatureAt(npcCharmer);
@@ -160,7 +160,7 @@ final class CrowdControl
     }
 
     /// Whether the client has control of its character (not feared, not disoriented).
-    package @property bool inControl() const
+    package(dmangos.world) @property bool inControl() const
     {
         return !controlLost;
     }
@@ -312,13 +312,13 @@ unittest
     import core.time : msecs;
     import std.algorithm.searching : canFind;
     import dmangos.auth.accounts : AccountLevel;
-    import dmangos.world.auras : makeAura, AuraType;
+    import dmangos.world.spells.auras : makeAura, AuraType;
     import dmangos.world.defines : UnitFlags;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.opcodes : Opcode;
     import dmangos.world.player : Player;
-    import dmangos.world.spellcast : SpellCastResult, SpellTargets, TargetFlags;
-    import dmangos.world.spellids : SpellEffect, ImplicitTarget;
+    import dmangos.world.spells.spellcast : SpellCastResult, SpellTargets, TargetFlags;
+    import dmangos.world.spells.spellids : SpellEffect, ImplicitTarget;
     import dmangos.world.spells : SpellInfo;
     import dmangos.world.testclient;
     import dmangos.world.testdata;

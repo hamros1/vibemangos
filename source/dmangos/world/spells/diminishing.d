@@ -12,7 +12,7 @@
  * Charge; grenades, 1.11.0), which the stuns of talents and seals that procs cast "no longer diminish or [are]
  * diminished by" (1.9.0); Freezing Trap (1.10.0). Blizzard’s Classic Era clarifications also group Scatter Shot and Wyvern Sting with Freezing Trap.
  */
-module dmangos.world.diminishing;
+module dmangos.world.spells.diminishing;
 
 import core.time : MonoTime, msecs, seconds;
 

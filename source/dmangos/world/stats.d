@@ -76,7 +76,7 @@ struct StatInputs
     LevelStats levelStats;
     ClassLevelStats classStats;
     const(ItemTemplate)*[equipmentSlotEnd] equipment; /// null where nothing is equipped
-    AuraMods auras;      /// what auras add (`dmangos.world.auras`)
+    AuraMods auras;      /// what auras add (`dmangos.world.spells.auras`)
     EnchantmentBonus enchantments; /// what the worn items' enchantments add (`dmangos.world.enchantments`)
     const(ItemTemplate)* ammo; /// the ammunition set (`PLAYER_AMMO_ID`); null if none
 }

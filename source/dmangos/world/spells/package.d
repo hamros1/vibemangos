@@ -8,7 +8,7 @@
  */
 module dmangos.world.spells;
 
-public import dmangos.world.spellids : AuraType, DamageClass, ImplicitTarget, SpellEffect;
+public import dmangos.world.spells.spellids : AuraType, DamageClass, ImplicitTarget, SpellEffect;
 
 import dmangos.frozen : StaticMap;
 import std.algorithm.searching : canFind;
@@ -53,7 +53,7 @@ struct SpellInfo
     int equippedItemClass = -1;
     int equippedItemSubClassMask;
     uint spellLevel;            /// `SpellLevel`: the level a trainer teaches it from
-    SpellCastInfo casting;      /// what casting it needs (`dmangos.world.spellcast`)
+    SpellCastInfo casting;      /// what casting it needs (`dmangos.world.spells.spellcast`)
 
     /// Whether the spell is passive.
     bool isPassive() const pure nothrow @nogc @safe
@@ -476,7 +476,7 @@ final class SpellData
      */
     uint forgetUnknownIds()
     {
-        import dmangos.world.spellids : knownOr;
+        import dmangos.world.spells.spellids : knownOr;
 
         uint[] ids;
         foreach (id, ref const spell; spells)
@@ -504,7 +504,7 @@ final class SpellData
         buildChains(client, chainRows);
         buildLearnSpells(client, learnRows);
         spreadAffectMasks();
-        imported!"dmangos.world.tooltipmasks".fixAffectMasks(this);
+        imported!"dmangos.world.spells.tooltipmasks".fixAffectMasks(this);
     }
 
 private:

@@ -94,11 +94,11 @@ These are pointer results crossing function scope. “Owner-backed” marks an e
 | `source/dmangos/world/social/auctionhandlers.d:32` | `auctionHouseOf` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
 | `source/dmangos/world/instances/battleground.d:244` | `template_` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
 | `source/dmangos/world/instances/battleground.d:756` | `eventOf` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
-| `source/dmangos/world/caster.d:106` | `fields` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
-| `source/dmangos/world/caster.d:117` | `auras` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
+| `source/dmangos/world/spells/caster.d:106` | `fields` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
+| `source/dmangos/world/spells/caster.d:117` | `auras` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
 | `source/dmangos/world/social/channel.d:200` | `channelEntry` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
-| `source/dmangos/world/classspells.d:377` | `aurasOf` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
-| `source/dmangos/world/classspells.d:1547` | `illuminatedSpell` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
+| `source/dmangos/world/spells/classspells.d:377` | `aurasOf` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
+| `source/dmangos/world/spells/classspells.d:1547` | `illuminatedSpell` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
 | `source/dmangos/world/classspelltests.d:99` | `spell` | Test helper returns a world-data row. Keep fixture alive for its consumers. |
 | `source/dmangos/world/data/clientdata.d:962` | `areaByFlag` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
 | `source/dmangos/world/data/clientdata.d:992` | `charSection` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
@@ -126,7 +126,7 @@ These are pointer results crossing function scope. “Owner-backed” marks an e
 | `source/dmangos/world/creatures/creaturelinking.d:80` | `linkOf` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
 | `source/dmangos/world/death.d:42` | `closestGraveyard` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
 | `source/dmangos/world/death.d:45` | `fromLinks` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
-| `source/dmangos/world/effecthandlers.d:847` | `spell` | Test helper returns a world-data row. Keep fixture alive for its consumers. |
+| `source/dmangos/world/spells/effecthandlers.d:847` | `spell` | Test helper returns a world-data row. Keep fixture alive for its consumers. |
 | `source/dmangos/world/gmlevel2.d:668` | `spellNamed` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
 | `source/dmangos/world/social/guild.d:127` | `member` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
 | `source/dmangos/world/social/guild.d:136` | `memberNamed` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
@@ -151,10 +151,10 @@ These are pointer results crossing function scope. “Owner-backed” marks an e
 | `source/dmangos/world/realscriptkit.d:615` | `line` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
 | `source/dmangos/world/realspellsweep.d:331` | `dispellable` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
 | `source/dmangos/world/reputation.d:103` | `stateOf` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
-| `source/dmangos/world/spellhandlers.d:5801` | `s` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
-| `source/dmangos/world/spells.d:286` | `procEvent` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
-| `source/dmangos/world/spells.d:296` | `spell` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
-| `source/dmangos/world/spells.d:336` | `learnedSkill` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
+| `source/dmangos/world/spells/spellhandlers.d:5801` | `s` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
+| `source/dmangos/world/spells/package.d:286` | `procEvent` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
+| `source/dmangos/world/spells/package.d:296` | `spell` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
+| `source/dmangos/world/spells/package.d:336` | `learnedSkill` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
 | `source/dmangos/world/combat/unit.d:204` | `auraSet` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
 | `source/dmangos/world/combat/unit.d:215` | `fields` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
 | `source/dmangos/world/data/worlddata.d:508` | `mapEntranceTrigger` | Owner-backed lookup. No explicit result lifetime marker in this declaration. |
@@ -904,7 +904,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 332 | lookup | <code>const proto = a.itemEntry in context.data.items;</code> | A |
 | 408 | addr | <code>foreach (c; [&amp;anduin, &amp;jaina, &amp;varian])</code> | P |
 
-### `source/dmangos/world/aurahandlers.d`
+### `source/dmangos/world/spells/aurahandlers.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -915,7 +915,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 182 | lookup | <code>if (key !in current)</code> | B |
 | 406 | type | <code>package int diminishedDuration(const(SpellInfo)* spell, int ms)</code> | P |
 | 411 | deref | <code>return diminishing.apply(drCategory(*spell), ms, context.clock(), level);</code> | D |
-| 418 | deref | <code>diminishing.ended(imported!"dmangos.world.diminishing".drCategory(*aura.spell), context.clock());</code> | D |
+| 418 | deref | <code>diminishing.ended(imported!"dmangos.world.spells.diminishing".drCategory(*aura.spell), context.clock());</code> | D |
 | 516 | lookup | <code>const t = cast(uint) misc in context.data.creatureTemplates;</code> | A |
 | 517 | deref | <code>aura.amount[i] = t is null ? pinkPig : cast(int) chooseDisplay(*t, map.random);</code> | D |
 | 529 | lookup | <code>if (const t = cast(uint) aura.misc(i) in context.data.creatureTemplates)</code> | A |
@@ -929,7 +929,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 1355 | lookup | <code>session.addAura(makeAura(manaShield in context.data.spells.spells, me.guid, 1, -1, true, [100, 0, 0]));</code> | A |
 | 1381 | addr, deref, type | <code>uint bits(float f) { return *cast(uint*) &amp;f; }</code> | U |
 
-### `source/dmangos/world/auras.d`
+### `source/dmangos/world/spells/auras.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -1084,7 +1084,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 808 | deref | <code>foreach (g; (*lists)[team])</code> | D |
 | 850 | lookup | <code>while (id in taken)</code> | A |
 
-### `source/dmangos/world/caster.d`
+### `source/dmangos/world/spells/caster.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -1095,7 +1095,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 122 | addr | <code>case UnitKind.player: return &amp;character.player.auras;</code> | R |
 | 123 | addr | <code>case UnitKind.creature: return &amp;creature.auras;</code> | R |
 | 191 | type | <code>void castTriggered(const(SpellInfo)* spell, ulong target)</code> | P |
-| 215 | type | <code>T spellMod(T)(imported!"dmangos.world.spellmods".SpellModOp op, const(SpellInfo)* spell, T value)</code> | P |
+| 215 | type | <code>T spellMod(T)(imported!"dmangos.world.spells.spellmods".SpellModOp op, const(SpellInfo)* spell, T value)</code> | P |
 | 289 | type | <code>float spellCritChance(const(SpellInfo)* spell)</code> | P |
 | 309 | type | <code>float critChance(const(SpellInfo)* spell, UnitRef victim)</code> | P |
 | 329 | type | <code>static bool weaponCrit(const(SpellInfo)* spell) pure nothrow @nogc @safe</code> | P |
@@ -1182,7 +1182,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 396 | addr | <code>const c = &amp;player.data;</code> | P |
 | 442 | addr | <code>const c = &amp;player.data;</code> | P |
 
-### `source/dmangos/world/classspells.d`
+### `source/dmangos/world/spells/classspells.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -1886,7 +1886,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 1224 | type | <code>amount = percent &lt;= -100 ? 0 : amount * (100 + percent) / 100.0f;</code> | P |
 | 1227 | lookup | <code>if (target.guid !in threat)</code> | B |
 
-### `source/dmangos/world/crowdcontrol.d`
+### `source/dmangos/world/spells/crowdcontrol.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -1994,7 +1994,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 846 | lookup | <code>assert(innkeeperSpawn !in db.creatureRespawns);</code> | B |
 | 917 | lookup | <code>return (guid in viewer.view.fields) !is null;</code> | A |
 
-### `source/dmangos/world/diminishing.d`
+### `source/dmangos/world/spells/diminishing.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -2014,7 +2014,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 |---:|---|---|---|
 | 100 | type | <code>package void durabilityDamageEffect(const(imported!"dmangos.world.spells".SpellInfo)* spell, size_t i,</code> | P |
 
-### `source/dmangos/world/effecthandlers.d`
+### `source/dmangos/world/spells/effecthandlers.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -2855,7 +2855,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 1035 | deref | <code>with (*context.data.spells.spells.edit(id))</code> | D |
 | 1043 | addr | <code>session.summonPetEffect(&amp;summonImp, 0);</code> | P |
 
-### `source/dmangos/world/physicalclasses.d`
+### `source/dmangos/world/spells/physicalclasses.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -2912,7 +2912,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 1317 | return, type | <code>private const(NewItem)* itemOf(const ref NewCharacter character, uint entry)</code> | L |
 | 1321 | addr | <code>return &amp;item;</code> | L |
 
-### `source/dmangos/world/procs.d`
+### `source/dmangos/world/spells/procs.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -3513,7 +3513,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 363 | addr | <code>assert(statusResult(&amp;jaina) == FriendsResult.ignoreAdded);</code> | P |
 | 377 | addr | <code>assert(statusResult(&amp;jaina) == FriendsResult.ignoreRemoved &amp;&amp; db.loadSocial(8).length == 0);</code> | P |
 
-### `source/dmangos/world/spellareas.d`
+### `source/dmangos/world/spells/spellareas.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -3529,7 +3529,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 176 | type | <code>private void loseAreaAura(ref Caster caster, ulong guid, const(SpellInfo)* spell)</code> | P |
 | 202 | type | <code>void endPersistentAreas(ref Caster caster, ref PersistentArea[] areas, const(SpellInfo)* spell = null)</code> | P |
 
-### `source/dmangos/world/spellauras.d`
+### `source/dmangos/world/spells/spellauras.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -3547,7 +3547,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 539 | type | <code>void dispel(ref Caster caster, const(SpellInfo)* spell, size_t i, UnitRef target, int count)</code> | P |
 | 602 | type | <code>void dispelMechanic(ref Caster caster, const(SpellInfo)* spell, size_t i, UnitRef target, int value)</code> | P |
 
-### `source/dmangos/world/spellcast.d`
+### `source/dmangos/world/spells/spellcast.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -3559,7 +3559,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 398 | type | <code>cost += cast(int) c.manaCostPerLevel * (rankLevel / 5 - cast(int) c.baseLevel);</code> | P |
 | 455 | type | <code>ubyte[] castResultPacket(uint spell, SpellCastResult result, const SpellInfo* info = null)</code> | P |
 
-### `source/dmangos/world/spelldamage.d`
+### `source/dmangos/world/spells/spelldamage.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -3595,12 +3595,12 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 678 | deref | <code>p.procAuras(spellProcFlags(*spell, true, false), target, hit);</code> | D |
 | 680 | deref | <code>caster.ai.procAuras(spellProcFlags(*spell, true, false), target, hit);</code> | D |
 
-### `source/dmangos/world/spelleffects.d`
+### `source/dmangos/world/spells/spelleffects.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
 | 22 | type | <code>const(SpellInfo)* spell;</code> | P |
-| 69 | type | <code>imported!"dmangos.world.spellcast".SpellMissInfo rollHit(ref Caster caster, const(SpellInfo)* spell, UnitRef target)</code> | P |
+| 69 | type | <code>imported!"dmangos.world.spells.spellcast".SpellMissInfo rollHit(ref Caster caster, const(SpellInfo)* spell, UnitRef target)</code> | P |
 | 76 | deref | <code>return rollSpellHit(caster.fighter, target.fighter, *spell, caster.targetResistance(target.resistance(school),</code> | D |
 | 120 | type | <code>private void notDone(ref Caster caster, const(SpellInfo)* spell, size_t i)</code> | P |
 | 126 | lookup | <code>if (effect in told[caster.kind])</code> | A |
@@ -3614,7 +3614,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 525 | addr, type | <code>ubyte* owed = p !is null ? &amp;p.extraAttacks : &amp;ai.extraAttacks;</code> | P |
 | 526 | deref | <code>*owed = cast(ubyte)(*owed + value &gt; 5 ? 5 : *owed + value);</code> | D |
 
-### `source/dmangos/world/spellhandlers.d`
+### `source/dmangos/world/spells/spellhandlers.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -3691,7 +3691,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 2137 | deref | <code>castCombo = !c.triggered &amp;&amp; usesComboPoints(*spell) ? comboPoints : 0;</code> | D |
 | 2187 | deref | <code>if (!(spell.attributesEx &amp; (channeled &#124; selfChanneled)) &amp;&amp; !autoRepeats(spell) &amp;&amp; !isNextMeleeSwingSpell(*spell))</code> | D |
 | 2207 | deref | <code>procAuras(spellProcFlags(*spell, !harmful, false), first, ProcHit(spell, ProcEx.castEnd, 0, 0, harmful));</code> | D |
-| 2270 | addr | <code>return dmangos.world.spelleffects.rollHit(me, &amp;spell, target == player.guid ? UnitRef.init : map.unit(target));</code> | R |
+| 2270 | addr | <code>return dmangos.world.spells.spelleffects.rollHit(me, &amp;spell, target == player.guid ? UnitRef.init : map.unit(target));</code> | R |
 | 2291 | type | <code>private void sendRolledAreaDamage(const(SpellInfo)* spell, const ref Casting c, ref RemoteAreaDamage remote)</code> | P |
 | 2300 | addr | <code>auto hit = &amp;remote.hit;</code> | P |
 | 2308 | lookup | <code>if (const proto = copy.fields.get!OBJECT_FIELD_ENTRY in context.data.creatureTemplates)</code> | A |
@@ -3846,14 +3846,14 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 6612 | lookup | <code>session.addAura(makeAura((90072 in context.data.spells.spells), 7, 60, 60_000, true, [300, 0, 0]));</code> | A |
 | 6647 | lookup | <code>session.applyAuraEffect((1098 in context.data.spells.spells), 0, keeper.guid);</code> | A |
 
-### `source/dmangos/world/spellmods.d`
+### `source/dmangos/world/spells/spellmods.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
 | 101 | addr | <code>auto talent = makeAura(&amp;improved, 1, 60, -1, true, [-200, 0, 0]);</code> | P |
 | 108 | addr | <code>auto cheaper = makeAura(&amp;clearcasting, 1, 60, -1, true, [-50, 0, 0]);</code> | P |
 
-### `source/dmangos/world/spells.d`
+### `source/dmangos/world/spells/package.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -3879,7 +3879,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 | 580 | lookup | <code>if (auto prevNode = prevId in chains)</code> | A |
 | 599 | lookup | <code>const entry = (id in spells);</code> | A |
 
-### `source/dmangos/world/spellsummons.d`
+### `source/dmangos/world/spells/spellsummons.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -3997,7 +3997,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 |---:|---|---|---|
 | 162 | addr, deref, type | <code>return *cast(uint*)&amp;value;</code> | U |
 
-### `source/dmangos/world/tooltipmasks.d`
+### `source/dmangos/world/spells/tooltipmasks.d`
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
@@ -4007,7 +4007,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
-| 496 | type | <code>const(imported!"dmangos.world.spells".SpellInfo)* spell, const ref imported!"dmangos.world.spellcast".SpellTargets targets,</code> | P |
+| 496 | type | <code>const(imported!"dmangos.world.spells".SpellInfo)* spell, const ref imported!"dmangos.world.spells.spellcast".SpellTargets targets,</code> | P |
 | 659 | lookup | <code>assert(jerky.guid in db.itemRows, "saved again under its taker");</code> | A |
 
 ### `source/dmangos/world/objects/transports.d`
@@ -4021,7 +4021,7 @@ Paths in headings are relative to the workspace. Each line number resolves again
 
 | Line | Operations | Source | Verdict key |
 |---:|---|---|---|
-| 204 | return, type | <code>@property imported!"dmangos.world.auras".AuraSet* auraSet()</code> | R |
+| 204 | return, type | <code>@property imported!"dmangos.world.spells.auras".AuraSet* auraSet()</code> | R |
 | 209 | addr | <code>case UnitKind.player: return session.player is null ? null : &amp;session.player.auras;</code> | R |
 | 210 | addr | <code>case UnitKind.creature: return &amp;creature.auras;</code> | R |
 | 215 | return, type | <code>@property imported!"dmangos.world.objects".UpdateValues* fields()</code> | R |

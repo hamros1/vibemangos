@@ -7,10 +7,10 @@
  * check them again at the cast).
  *
  * Who sets which: the health rule here, for every unit as its health changes (`UpdateValues`); the defensive
- * states as a swing is dodged, parried or blocked (`dmangos.world.classspells`, for four seconds: the
+ * states as a swing is dodged, parried or blocked (`dmangos.world.spells.classspells`, for four seconds: the
  * reactive timers); Judgement's while a seal is on (also there); frozen while a frost root or stun is.
  */
-module dmangos.world.aurastate;
+module dmangos.world.spells.aurastate;
 
 /// CMaNGOS's `AuraState` (1.12 has these; 6 is unused, and 7 is the hunter's parry).
 enum AuraState : ubyte

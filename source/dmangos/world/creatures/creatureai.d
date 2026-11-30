@@ -26,7 +26,7 @@ import dmangos.world.creatures.motion : habitatDestination, IdleMovement, launch
 import dmangos.world.objects.movement : MovementFlags, Position;
 import dmangos.world.opcodes : Opcode;
 import dmangos.world.combat.relations;
-import dmangos.world.auras : Aura, AuraType;
+import dmangos.world.spells.auras : Aura, AuraType;
 import dmangos.world.data.clientdata : ClientData;
 import dmangos.world.creatures.npcdata : BroadcastText;
 import dmangos.world.opcodes : ChatType;
@@ -1312,7 +1312,7 @@ private:
                 if (e.flags & 2)
                     if (const info = lore.spellInfo(e.spell))
                     {
-                        import dmangos.world.spellcast : range;
+                        import dmangos.world.spells.spellcast : range;
 
                         const r = range(*info, lore.clientData)[1];
                         if (r > 5)
@@ -1540,8 +1540,8 @@ private:
 
     private void swingEffects(UnitRef target, MeleeHitOutcome outcome, uint damage, bool killed = false)
     {
-        import dmangos.world.aurahandlers : ProcFlag;
-        import dmangos.world.procs : procExOfSwing, ProcHit;
+        import dmangos.world.spells.aurahandlers : ProcFlag;
+        import dmangos.world.spells.procs : procExOfSwing, ProcHit;
 
         procAuras(ProcFlag.dealMeleeSwing, target, ProcHit(null, procExOfSwing(outcome), damage, 0, damage != 0));
         if (target.replica is null)

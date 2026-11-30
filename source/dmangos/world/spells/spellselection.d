@@ -1,5 +1,5 @@
 /// Select the creatures and game objects named by spell_script_target.
-module dmangos.world.spellselection;
+module dmangos.world.spells.spellselection;
 
 import std.algorithm.comparison : max;
 import std.algorithm.searching : canFind;
@@ -8,15 +8,15 @@ import dmangos.world.map : Map;
 import dmangos.world.objects.gameobject : GameObjectAction;
 import dmangos.world.map : Map, MapObject;
 import dmangos.world.objects.movement : Position;
-import dmangos.world.spellcast : radius, range, SpellTargets, TargetFlags;
-import dmangos.world.spelldamage : namedCreatureShape;
-import dmangos.world.spellids : ImplicitTarget, SpellEffect;
+import dmangos.world.spells.spellcast : radius, range, SpellTargets, TargetFlags;
+import dmangos.world.spells.spelldamage : namedCreatureShape;
+import dmangos.world.spells.spellids : ImplicitTarget, SpellEffect;
 import dmangos.world.spells : SpellInfo;
 import dmangos.world.combat.unit : UnitRef;
 import dmangos.world.data.worlddata : SpellScriptObject, SpellTarget, WorldData;
 
 /// Intimidating Shout's selected enemy cowers; only the surrounding enemies flee.
-package ulong excludedAreaTarget(uint spell, size_t effect, ulong primary) pure nothrow @nogc @safe
+package(dmangos.world) ulong excludedAreaTarget(uint spell, size_t effect, ulong primary) pure nothrow @nogc @safe
 {
     return spell == 5246 && effect != 0 ? primary : 0;
 }
@@ -25,7 +25,7 @@ package ulong excludedAreaTarget(uint spell, size_t effect, ulong primary) pure 
 private enum uint firstObjectAnimation = 1, lastObjectAnimation = 4;
 
 /// Onyxia's Eruption uses the disturb action to animate a crack in the floor.
-package int namedGameObjectAnimation(const ref SpellInfo spell, size_t effect) pure nothrow @nogc @safe
+package(dmangos.world) int namedGameObjectAnimation(const ref SpellInfo spell, size_t effect) pure nothrow @nogc @safe
 {
     const action = spell.miscValue[effect];
     if (action >= firstObjectAnimation && action <= lastObjectAnimation)
@@ -33,7 +33,7 @@ package int namedGameObjectAnimation(const ref SpellInfo spell, size_t effect) p
     return spell.id == 17731 && action == 5 ? 0 : -1;
 }
 
-package ImplicitTarget namedGameObjectShape(const ref SpellInfo spell, size_t effect) pure nothrow @nogc @safe
+package(dmangos.world) ImplicitTarget namedGameObjectShape(const ref SpellInfo spell, size_t effect) pure nothrow @nogc @safe
 {
     import std.algorithm.comparison : among;
 
@@ -59,7 +59,7 @@ package ImplicitTarget namedGameObjectShape(const ref SpellInfo spell, size_t ef
     return ImplicitTarget.none;
 }
 
-package bool namedGameObjectEntry(const(SpellScriptObject)[] entries, size_t effect, uint entry)
+package(dmangos.world) bool namedGameObjectEntry(const(SpellScriptObject)[] entries, size_t effect, uint entry)
 {
     foreach (ref row; entries)
         if (row.entry == entry && !(row.inverseEffectMask & (1U << effect)))
@@ -67,7 +67,7 @@ package bool namedGameObjectEntry(const(SpellScriptObject)[] entries, size_t eff
     return false;
 }
 
-package MapObject nearestNamedGameObject(Map map, Position center, float reach, size_t effect,
+package(dmangos.world) MapObject nearestNamedGameObject(Map map, Position center, float reach, size_t effect,
     const(SpellScriptObject)[] entries, bool acrossNodes, scope bool delegate(ulong) visible = null)
 {
     import std.math : isFinite;
@@ -94,7 +94,7 @@ package MapObject nearestNamedGameObject(Map map, Position center, float reach, 
     return nearest;
 }
 
-package ulong[] namedGameObjectsInArea(Map map, Position center, float reach, size_t effect,
+package(dmangos.world) ulong[] namedGameObjectsInArea(Map map, Position center, float reach, size_t effect,
     const(SpellScriptObject)[] entries, bool acrossNodes, uint maxTargets, scope bool delegate(ulong) visible = null)
 {
     import std.algorithm.sorting : sort;
@@ -125,20 +125,20 @@ package ulong[] namedGameObjectsInArea(Map map, Position center, float reach, si
     return targets;
 }
 
-package float namedCreatureRange(const ref SpellInfo spell, const ClientData client)
+package(dmangos.world) float namedCreatureRange(const ref SpellInfo spell, const ClientData client)
 {
     return max(5.0f, range(spell, client)[1]);
 }
 
 /// A nearest target uses the spell's range, an area uses the effect's radius.
-package float namedCreatureRadius(const ref SpellInfo spell, size_t effect, const ClientData client)
+package(dmangos.world) float namedCreatureRadius(const ref SpellInfo spell, size_t effect, const ClientData client)
 {
     return namedCreatureShape(spell, effect) == ImplicitTarget.unitScriptNearCaster
         ? namedCreatureRange(spell, client) : radius(spell, effect, client);
 }
 
 /// The center of a named area, including any destination specified by the spell or its cast.
-package bool namedCreatureCenter(const ref SpellInfo spell, size_t effect, const ClientData client, uint map,
+package(dmangos.world) bool namedCreatureCenter(const ref SpellInfo spell, size_t effect, const ClientData client, uint map,
     Position caster, const(SpellTarget)* database, const(SpellTargets)* targets, out Position center)
 {
     center = caster;
@@ -166,7 +166,7 @@ package bool namedCreatureCenter(const ref SpellInfo spell, size_t effect, const
  * cone a spell targets, a player's (Cone of Cold) or a creature's (a breath), is this wide. Classic's default is a
  * 60-degree cone in front.
  */
-package int spellCone(const WorldData data, uint spell)
+package(dmangos.world) int spellCone(const WorldData data, uint spell)
 {
     if (data is null)
         return 60;
@@ -176,7 +176,7 @@ package int spellCone(const WorldData data, uint spell)
 }
 
 /// Whether `target` is in the cone of `degrees` (`spellCone`) the caster at `origin` faces.
-package bool inSpellCone(Position origin, Position target, int degrees)
+package(dmangos.world) bool inSpellCone(Position origin, Position target, int degrees)
 {
     import std.math : PI;
     import dmangos.world.combat : hasInArc;
@@ -192,7 +192,7 @@ package bool inSpellCone(Position origin, Position target, int degrees)
 }
 
 /// The template used to select and validate a named creature.
-package uint namedCreatureEntry(UnitRef candidate)
+package(dmangos.world) uint namedCreatureEntry(UnitRef candidate)
 {
     import dmangos.world.objects.updatefields : OBJECT_FIELD_ENTRY;
 
@@ -200,7 +200,7 @@ package uint namedCreatureEntry(UnitRef candidate)
 }
 
 /// Select across the caster's owned and observed creatures, sharing any target limit between them.
-package UnitRef[] namedCreaturesInArea(Map world, Position center, float reach, const(uint)[] entries,
+package(dmangos.world) UnitRef[] namedCreaturesInArea(Map world, Position center, float reach, const(uint)[] entries,
     bool acrossNodes, uint maxTargets, ImplicitTarget shape, int cone, scope bool delegate(ulong) visible = null)
 {
     import std.algorithm.sorting : sort;
@@ -223,7 +223,7 @@ package UnitRef[] namedCreaturesInArea(Map world, Position center, float reach, 
 }
 
 /// Compare owned and observed creatures by distance, with a stable tie break.
-package UnitRef nearestNamedCreature(Map world, Position center, float reach, const(uint)[] entries,
+package(dmangos.world) UnitRef nearestNamedCreature(Map world, Position center, float reach, const(uint)[] entries,
     ulong caster, bool acrossNodes, scope bool delegate(ulong) visible = null)
 {
     UnitRef nearest;
@@ -278,7 +278,7 @@ private void visitNamedCreatures(Map world, Position center, float reach, const(
  * for a cone, in the cone of `coneDegrees` the caster at `coneFrom` faces), not `excluded`, that `takes` (who the
  * caster's spell is for: its enemies, its friends). The caller limits them (`mostAffected`).
  */
-package ulong[] unitsInArea(Map map, Position center, float r, bool cone, int coneDegrees, Position coneFrom,
+package(dmangos.world) ulong[] unitsInArea(Map map, Position center, float r, bool cone, int coneDegrees, Position coneFrom,
     ulong excluded, scope bool delegate(UnitRef) takes)
 {
     bool inside(Position p)
@@ -302,9 +302,9 @@ package ulong[] unitsInArea(Map map, Position center, float r, bool cone, int co
  * was not struck yet, or (`mostHurt`: a heal's chain) the most hurt such unit. Here only: another node's units are
  * the player's chain's own to reach.
  */
-package ulong[] chainFrom(Map map, ulong first, uint count, bool mostHurt, scope bool delegate(UnitRef) takes)
+package(dmangos.world) ulong[] chainFrom(Map map, ulong first, uint count, bool mostHurt, scope bool delegate(UnitRef) takes)
 {
-    import dmangos.world.spelldamage : spellJumpRadius;
+    import dmangos.world.spells.spelldamage : spellJumpRadius;
     import dmangos.world.objects.updatefields : UNIT_FIELD_HEALTH, UNIT_FIELD_MAXHEALTH;
 
     auto start = map.unit(first);
@@ -358,7 +358,7 @@ package ulong[] chainFrom(Map map, ulong first, uint count, bool mostHurt, scope
  * Thunder Clap's "up to 4 targets"; 0: no limit), any caster's: the one aimed at (`aimed`) among them, then the
  * nearest to `center`, the same for each of its effects.
  */
-package ulong[] mostAffected(Map map, ulong[] found, uint most, ulong aimed, Position center)
+package(dmangos.world) ulong[] mostAffected(Map map, ulong[] found, uint most, ulong aimed, Position center)
 {
     import std.algorithm.sorting : sort;
 
@@ -394,7 +394,7 @@ unittest
     import dmangos.world.player : Player;
     import dmangos.world.quests : Quest, QuestState, QuestStatus, specialKillOrCast;
     import dmangos.world.cluster.replication : encodePlayerState, encodeState;
-    import dmangos.world.spellhandlers : testSpell;
+    import dmangos.world.spells.spellhandlers : testSpell;
     import dmangos.world.testclient;
     import dmangos.world.objects.updatefields : GAMEOBJECT_FLAGS, PLAYER_QUEST_LOG_1_1, UNIT_FIELD_HEALTH;
 
@@ -614,10 +614,10 @@ unittest
     import dmangos.world.inworld : ArrivalAction;
     import dmangos.world.player : Player;
     import dmangos.world.cluster.replication : encodeState, Replicator;
-    import dmangos.world.spellcast : SpellMissInfo, SpellTargets, TargetFlags, spellAttrEx2CantCrit,
+    import dmangos.world.spells.spellcast : SpellMissInfo, SpellTargets, TargetFlags, spellAttrEx2CantCrit,
         spellAttrEx3AlwaysHit;
-    import dmangos.world.spellhandlers : testSpell;
-    import dmangos.world.spellids : AuraType, SpellEffect;
+    import dmangos.world.spells.spellhandlers : testSpell;
+    import dmangos.world.spells.spellids : AuraType, SpellEffect;
     import dmangos.world.testclient;
     import dmangos.world.objects.updatefields : UNIT_FIELD_HEALTH, UNIT_FIELD_MAXHEALTH;
 
@@ -907,15 +907,15 @@ unittest
     import dmangos.bytes : ByteWriter;
     import dmangos.cluster.protocol : AreaDamage;
     import dmangos.dbc : buildDbc;
-    import dmangos.world.auras : makeAura;
+    import dmangos.world.spells.auras : makeAura;
     import dmangos.world.data.clientdata : spellDurationFormat;
     import dmangos.world.creatures.creature : Creature, CreatureSpawn;
     import dmangos.world.grid : cellCoordinate, cellKeyAt;
     import dmangos.world.player : Player;
     import dmangos.world.quests : Quest, QuestState, QuestStatus, specialKillOrCast;
     import dmangos.world.cluster.replication : encodePlayerState, encodeState;
-    import dmangos.world.spellhandlers : testSpell;
-    import dmangos.world.spellids : AuraType;
+    import dmangos.world.spells.spellhandlers : testSpell;
+    import dmangos.world.spells.spellids : AuraType;
     import dmangos.world.testclient;
     import dmangos.world.objects.updatefields : OBJECT_FIELD_SCALE_X, PLAYER_QUEST_LOG_1_1, UNIT_CHANNEL_SPELL,
         UNIT_FIELD_CHANNEL_OBJECT, UNIT_FIELD_HEALTH, UNIT_FIELD_MAXHEALTH;
@@ -1119,9 +1119,9 @@ unittest
     import dmangos.world.creatures.eventai : castTriggered;
     import dmangos.world.grid : cellKeyAt;
     import dmangos.world.cluster.replication : encodeState;
-    import dmangos.world.spellcast : SpellMissInfo, spellAttrEx2CantCrit, spellAttrEx3AlwaysHit;
-    import dmangos.world.spellhandlers : testSpell;
-    import dmangos.world.spellids : AuraType, SpellEffect;
+    import dmangos.world.spells.spellcast : SpellMissInfo, spellAttrEx2CantCrit, spellAttrEx3AlwaysHit;
+    import dmangos.world.spells.spellhandlers : testSpell;
+    import dmangos.world.spells.spellids : AuraType, SpellEffect;
     import dmangos.world.spells : SpellChainNode;
     import dmangos.world.testclient;
     import dmangos.world.objects.updatefields : UNIT_FIELD_HEALTH;
@@ -1247,9 +1247,9 @@ unittest
     import dmangos.world.grid : cellKeyAt;
     import dmangos.world.player : Player;
     import dmangos.world.cluster.replication : encodePlayerState, encodeState;
-    import dmangos.world.spellcast : SpellMissInfo, spellAttrEx3AlwaysHit;
-    import dmangos.world.spellhandlers : testSpell;
-    import dmangos.world.spellids : AuraType, SpellEffect;
+    import dmangos.world.spells.spellcast : SpellMissInfo, spellAttrEx3AlwaysHit;
+    import dmangos.world.spells.spellhandlers : testSpell;
+    import dmangos.world.spells.spellids : AuraType, SpellEffect;
     import dmangos.world.testclient;
 
     auto db = newDatabase();

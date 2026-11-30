@@ -34,7 +34,7 @@ public import dmangos.world.money : Copper; // the purse is Copper
 import dmangos.world.playercreate : KnownAbilities, KnownSkill, NewSkill, NewSpell;
 import dmangos.world.spells : SpellEffect;
 import dmangos.world.stats;
-import dmangos.world.auras : AuraSet, AuraType;
+import dmangos.world.spells.auras : AuraSet, AuraType;
 import dmangos.world.quests : QuestData, QuestStatus;
 import dmangos.world.reputation : Reputation;
 import dmangos.world.combat.relations : ReputationRank;
@@ -194,7 +194,7 @@ final class Player : InventoryOwner
     PlayerStats stats;
     MeleeChances chances;                /// own melee chances (`meleeChances`), for the combat rolls
     DamageMods damageMods;               /// what its auras do to damage it deals and takes (`computeDerived`)
-    AuraSet auras;                       /// its auras (`dmangos.world.auras`)
+    AuraSet auras;                       /// its auras (`dmangos.world.spells.auras`)
     Reputation reputation;               /// its standing with factions (`dmangos.world.reputation`); null until loaded
     QuestStatus[uint] questStatus;       /// its progress in quests, by quest (`mQuestStatus`)
     DeathState deathState;               /// alive, a body, or a ghost (`dmangos.world.death`)

@@ -21,7 +21,7 @@ of every effect. Classic Era was built from the 1.12 game data, and its values a
 
 `tools/fetch-coefficients.py DATA_DIR` takes them from the public export of that table (wago.tools, one pinned build)
 into `DATA_DIR/coefficients.csv`, beside `dbc/`. It is Blizzard's data, so it is not committed. The server
-(`ClientData.spellCoefficients`, `bonusCoefficient` in world/spellcast.d) uses an effect's coefficient only where
+(`ClientData.spellCoefficients`, `bonusCoefficient` in world/spells/spellcast.d) uses an effect's coefficient only where
 Classic Era has the effect as 1.12 has it (same effect and aura type).
 
 **Fallback, without the file or for a rebuilt effect:** the 1.12 rules as Blizzard described them (cast time over 3.5,
@@ -48,7 +48,7 @@ hit, by the speed of the weapon.
 says "an additional `$/87;20286s3` to `$/25;20286s3` Holy damage. Slower weapons cause more", and Flametongue Weapon's
 "`$/77;16344m1` to `$/25;16344M1` additional Fire damage, based on the speed of the weapon": the amount divided by 100
 over the speed, from the fastest weapon (1.15 and 1.3 seconds: 100/87, 100/77) to the slowest (4.0: 100/25). So each
-is the amount times the speed in seconds, over 100 (`sealOfRighteousnessAmount`, `flametongue` in world/classspells.d;
+is the amount times the speed in seconds, over 100 (`sealOfRighteousnessAmount`, `flametongue` in world/spells/classspells.d;
 a fist swings at 2.0). Rank 8's 1786 is 20.5 a swing with a 1.15 weapon, 71.4 with a 4.0 one. Spell power comes on top
 by the damage spell's own coefficient (above).
 
@@ -93,7 +93,7 @@ Until 2026-11-20 a druid had a warrior's three a level as well.
 ## Heart of the Wild in the forms
 
 **What:** its percent of stamina in Bear and Dire Bear Form, of strength in Cat Form: its effects of no amount of their
-own, 24899 and 24900, by the talent's (`classFormPassives` in world/classspells.d). **Source: the tooltip** ("while in
+own, 24899 and 24900, by the talent's (`classFormPassives` in world/spells/classspells.d). **Source: the tooltip** ("while in
 Bear or Dire Bear Form your Stamina is increased by 20% and while in Cat Form your Strength"); the talent's own data has
 only the intellect.
 
@@ -120,7 +120,7 @@ warlock's and the priest's talents (source/dmangos/world/realclass_magewarlockpr
   Cone of Cold's) or its only one (Curse of Exhaustion's): Permafrost, Improved Curse of Exhaustion and Amplify Curse
   "reduce the target's speed", so their amount goes to the slow, never to the damage (`classEffectMod`).
 - Masks of the world database that leave out spells a tooltip names are completed by the tooltip
-  (`world/tooltipmasks.d`): Arcane Instability's spell damage (the fire spells), Elemental Precision and Combustion
+  (`world/spells/tooltipmasks.d`): Arcane Instability's spell damage (the fire spells), Elemental Precision and Combustion
   (Blast Wave), Shadow Mastery (Death Coil; Curse of Doom's and Drain Soul's ticks), Suppression (Drain Soul).
 
 ## Ticks of a persistent area
@@ -416,7 +416,7 @@ character database. Admissions for one account are serialized. Re-entry preserve
 
 ## Warrior, rogue and hunter rules
 
-**What:** what these classes' tooltips claim that the data does not compute (world/physicalclasses.d and the cast
+**What:** what these classes' tooltips claim that the data does not compute (world/spells/physicalclasses.d and the cast
 pipeline; each tested in world/realclass_warrior_rogue_hunter.d). **Source: the 1.12.1 tooltips and the spell data**
 (docs/spells/warrior.md, rogue.md, hunter.md); none from an emulator.
 
@@ -465,7 +465,7 @@ pipeline; each tested in world/realclass_warrior_rogue_hunter.d). **Source: the 
 ## Effects only a tooltip gives
 
 Some auras do more than their 1.12 data has room for: Blizzard's server added the rest. Where the tooltip states it
-plainly, `dmangos.world.tooltipeffects` adds it as a hidden effect of the aura, counted by the aura totals as if the
+plainly, `dmangos.world.spells.tooltipeffects` adds it as a hidden effect of the aura, counted by the aura totals as if the
 data had it, quoting the tooltip:
 
 - Barkskin (22812): "Physical damage taken is reduced by 20%" and "melee combat is slowed by 25%". Its data has only
@@ -706,7 +706,7 @@ Mace Specialization: "a 40% chance"), and Blizzard's `ProcChance` agrees (8% to 
 since 1.12 (2335 of 3060 effect masks differ from 1.12's `EffectItemType`). Translated through the spells each names
 (SpellClassOptions) back to 1.12's flags, 70 of the 132 `spell_affect` rows agree and 62 do not, both ways (Fire
 Power's would take in Frostbolt, Polymorph and the conjures, whose 1.12 flag 0x40000000 a fire spell shares, and lose Ignite's 0x8000000). It is no source for 1.12's masks;
-`spell_affect` and the tooltip fixes (`world/tooltipmasks.d`) stay.
+`spell_affect` and the tooltip fixes (`world/spells/tooltipmasks.d`) stay.
 
 ## Diminishing returns
 
@@ -975,7 +975,7 @@ dmangos has it (paladin / 5 + 15, its comment "the above addvalue are given per 
 
 ## Spell crit from intellect
 
-**What:** a player's spell crit, base + intellect / (a + b × level) by class (world/spellhandlers.d `spellCrit`).
+**What:** a player's spell crit, base + intellect / (a + b × level) by class (world/spells/spellhandlers.d `spellCrit`).
 
 **Source: Blizzard's statement** (the community manager Tseric, 2006, quoted on WoWWiki "Attributes (pre-6.0)",
 revision 462389, 2006-11-13; the post: forums.worldofwarcraft.com thread 8532806): "exact figures at level 60 for

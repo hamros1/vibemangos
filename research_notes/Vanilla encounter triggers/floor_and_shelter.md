@@ -35,7 +35,7 @@ Three floor sections erupt while one remains safe. The safe section moves 1, 2, 
 
 ### Inferences
 
-A reproducible four-character test can use these actual fissure centers. On the indicated safe wave the nearest active fissure is more than six yards away. On each other wave an active fissure is centered on that character. Coordinates come from joining map 533 game objects with the type-zero spell_script_target rows for spells 30116–30119. Compare the cast/animation, each character’s health and the next safe section. Repeat across the platform transition, then verify reset clears scheduled waves. [Classic-DB](https://github.com/cmangos/classic-db) · [Target-mask logic](https://github.com/hamros1/vibemangos/blob/780ff1948f923d735e4abef929b4d026e9278fee/source/dmangos/world/spellselection.d#L54)
+A reproducible four-character test can use these actual fissure centers. On the indicated safe wave the nearest active fissure is more than six yards away. On each other wave an active fissure is centered on that character. Coordinates come from joining map 533 game objects with the type-zero spell_script_target rows for spells 30116–30119. Compare the cast/animation, each character’s health and the next safe section. Repeat across the platform transition, then verify reset clears scheduled waves. [Classic-DB](https://github.com/cmangos/classic-db) · [Target-mask logic](https://github.com/hamros1/vibemangos/blob/780ff1948f923d735e4abef929b4d026e9278fee/source/dmangos/world/spells/spellselection.d#L54)
 
 | Safe wave | Player position (x, y, z) | Distance to closest active fissure |
 |---|---|---:|

@@ -40,7 +40,7 @@ A cast goes through the same stages whoever casts it:
 
 ## The caster
 
-`dmangos.world.caster.Caster` is a value naming who casts, as `UnitRef` names a unit: its kind, the
+`dmangos.world.spells.caster.Caster` is a value naming who casts, as `UnitRef` names a unit: its kind, the
 `Character` or the `CreatureAI` (with its `Creature`), its map and the world (`WorldContext`). It is made
 where a cast needs it (`Caster.of(character)`, `Caster.of(ai)`) and never kept. Like `UnitRef`, what
 differs by kind is a method with a `final switch`, so the compiler says when a kind is missing; there

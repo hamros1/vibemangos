@@ -39,10 +39,10 @@ final class Talents
     import dmangos.world.money : Copper;
     import dmangos.bytes : ByteReader;
     import dmangos.log : info;
-    import dmangos.world.auras : Aura, makeAura;
+    import dmangos.world.spells.auras : Aura, makeAura;
     import dmangos.world.data.clientdata : maxTalentRank;
     import dmangos.world.opcodes;
-    import dmangos.world.spellcast : effectValue;
+    import dmangos.world.spells.spellcast : effectValue;
     import dmangos.world.spells : SpellInfo;
     import dmangos.world.objects.updatefields;
 
@@ -213,7 +213,7 @@ package:
         // Spell 14867, "Untalent Visual Effect", on the player, where the server has it.
         if (const visual = env.worldData.spells.spell(14_867))
         {
-            import dmangos.world.spellcast : SpellTargets, TargetFlags;
+            import dmangos.world.spells.spellcast : SpellTargets, TargetFlags;
 
             me.castSpell(visual, SpellTargets(TargetFlags.self, me.player.guid), true, 0);
         }
@@ -452,13 +452,13 @@ unittest
 {
     import dmangos.bytes : ByteWriter;
     import dmangos.dbc : buildDbc;
-    import dmangos.world.auras : AuraType;
+    import dmangos.world.spells.auras : AuraType;
     import dmangos.world.data.clientdata : talentFormat, talentTabFormat;
     import dmangos.world.defines : Stat;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.opcodes;
     import dmangos.world.player : Player;
-    import dmangos.world.spellhandlers : testSpell;
+    import dmangos.world.spells.spellhandlers : testSpell;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
     import dmangos.world.objects.updatefields;
@@ -534,13 +534,13 @@ unittest
 /// An item's spell on equip: its aura while the item is worn, gone when it is taken off.
 unittest
 {
-    import dmangos.world.auras : AuraType;
+    import dmangos.world.spells.auras : AuraType;
     import dmangos.world.defines : equipmentSlotMainhand, inventorySlotBag0, Stat;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.opcodes;
     import dmangos.world.packets : ClientItemPos, ClientSwapInvItem;
     import dmangos.world.player : Player;
-    import dmangos.world.spellhandlers : testSpell;
+    import dmangos.world.spells.spellhandlers : testSpell;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
     import dmangos.world.objects.updatefields;

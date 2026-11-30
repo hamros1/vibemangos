@@ -25,10 +25,10 @@
 module dmangos.world.moveorders;
 
 import dmangos.bytes : ByteReader, ByteWriter;
-import dmangos.world.auras : AuraSet;
+import dmangos.world.spells.auras : AuraSet;
 import dmangos.world.objects.movement : baseMoveSpeed, MovementInfo, MoveType;
 import dmangos.world.opcodes : Opcode;
-import dmangos.world.spellids : AuraType;
+import dmangos.world.spells.spellids : AuraType;
 
 import dmangos.protocol.movement : forceSpeedChange, MoveOrder, movementOrder, moveTypeOfAck, rootRelayOpcode,
     speedAckOpcodes, speedRelayOpcode;
@@ -84,9 +84,9 @@ float speedRate(MoveType type, const ref AuraSet auras, bool mounted)
 
 unittest
 {
-    import dmangos.world.auras : Aura, makeAura;
+    import dmangos.world.spells.auras : Aura, makeAura;
     import dmangos.world.spells : SpellInfo;
-    import dmangos.world.spellids : SpellEffect;
+    import dmangos.world.spells.spellids : SpellEffect;
 
     AuraSet auras;
     SpellInfo[] spells;
@@ -210,7 +210,7 @@ final class MoveOrders
     import dmangos.world.objects.movement : baseMoveSpeed, MovementFlags, MoveType;
     import dmangos.world.opcodes : Opcode;
     import dmangos.world.player : DeathState, PlayerFlags;
-    import dmangos.world.spellids : AuraType;
+    import dmangos.world.spells.spellids : AuraType;
     import dmangos.world.objects.updatefields : PLAYER_FLAGS, UNIT_FIELD_MOUNTDISPLAYID;
 
     private
@@ -355,10 +355,10 @@ final class MoveOrders
  */
 unittest
 {
-    import dmangos.world.auras : makeAura;
+    import dmangos.world.spells.auras : makeAura;
     import dmangos.world.objects.movement : MovementFlags, MovementInfo, Position;
-    import dmangos.world.spellhandlers : testSpell;
-    import dmangos.world.spellids : SpellEffect;
+    import dmangos.world.spells.spellhandlers : testSpell;
+    import dmangos.world.spells.spellids : SpellEffect;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
     import dmangos.world.objects.updatefields;

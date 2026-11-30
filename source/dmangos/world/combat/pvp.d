@@ -92,7 +92,7 @@ final class PvP
     import dmangos.world.character : Character;
     import dmangos.world.session : Handles, WorldState;
     import dmangos.world.opcodes : Opcode;
-    import dmangos.world.spellcast : SpellTargets, TargetFlags;
+    import dmangos.world.spells.spellcast : SpellTargets, TargetFlags;
 
     import dmangos.world.worldenvironment : WorldEnvironment;
 
@@ -356,7 +356,7 @@ final class PvP
     package(dmangos.world) void attackedFlaggedPlayer()
     {
         // Fighting a flagged player ends Stealth, Divine Shield and the like (`PVP_ACTIVE_CANCELS`).
-        import dmangos.world.auras : AuraInterrupt;
+        import dmangos.world.spells.auras : AuraInterrupt;
 
         me.interruptAuras(AuraInterrupt.pvpActiveCancels);
         pvpInCombat = true;
