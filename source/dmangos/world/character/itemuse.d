@@ -197,9 +197,11 @@ final class ItemUse
     /**
      * Damage dealt or taken: a chance in two hundred (`DurabilityLossChance.Damage`, 0.5%) that a worn item of a
      * random equipment slot loses a point of durability; broken, its stats go (CMaNGOS `Unit::DealDamage`,
-     * `Player::DurabilityPointLossForEquipSlot`).
+     * `Player::DurabilityPointLossForEquipSlot`). A melee blow the player deals (`meleeDealt`) does not wear the
+     * ranged weapon: patch 1.3.0 fixed "melee weapon abilities ... causing durability damage to ranged weapons"
+     * (docs/research/rules-verification.md, 661).
      */
-    package(dmangos.world) void wearOnHit()
+    package(dmangos.world) void wearOnHit(bool meleeDealt = false)
     {
         import std.random : uniform, uniform01;
         import dmangos.world.core.defines : equipmentSlotEnd;
@@ -207,7 +209,24 @@ final class ItemUse
         enum float chancePercent = 0.5f;
         if (me.player is null || uniform01(me.map.random) * 100 >= chancePercent)
             return;
-        loseDurability(cast(ubyte) uniform(0, equipmentSlotEnd, me.map.random), 1);
+        loseDurability(wornSlot(meleeDealt, uniform(0, equipmentSlotEnd - (meleeDealt ? 1 : 0), me.map.random)), 1);
+    }
+
+    /// The equipment slot a wear roll `drawn` (0 .. the slots, less the ranged one for a melee blow dealt) picks.
+    package static ubyte wornSlot(bool meleeDealt, uint drawn) pure nothrow @nogc @safe
+    {
+        import dmangos.world.core.defines : equipmentSlotRanged;
+
+        return cast(ubyte)(meleeDealt && drawn >= equipmentSlotRanged ? drawn + 1 : drawn);
+    }
+
+    unittest
+    {
+        import dmangos.world.core.defines : equipmentSlotEnd, equipmentSlotRanged;
+
+        foreach (uint drawn; 0 .. equipmentSlotEnd - 1)
+            assert(wornSlot(true, drawn) != equipmentSlotRanged && wornSlot(true, drawn) < equipmentSlotEnd);
+        assert(wornSlot(false, equipmentSlotRanged) == equipmentSlotRanged, "taken, or a ranged blow: any slot");
     }
 
     /// The worn item in `slot` loses `points` of durability (not below 0); broken, its stats go.
