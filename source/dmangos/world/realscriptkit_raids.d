@@ -27,7 +27,7 @@ import dmangos.world.opcodes : ChatType, Opcode;
 import dmangos.world.player : Player;
 import dmangos.world.realspelltests : RealWorld;
 import dmangos.world.testclient : TestClient;
-import dmangos.world.unit : Blow, dealDamage, UnitRef;
+import dmangos.world.combat.unit : Blow, dealDamage, UnitRef;
 import dmangos.world.objects.updatefields;
 
 enum ubyte classWarrior = 1, classPaladin = 2, classPriest = 5, classMage = 8;
@@ -801,7 +801,7 @@ final class Scene
     size_t killAttackers(Creature ward, float range = 60, uint spareEntry = 0)
     {
         size_t n;
-        import dmangos.world.relations : canAttack;
+        import dmangos.world.combat.relations : canAttack;
 
         // Who the character stands by: itself, the ward, and the ward's summons friendly to it (Tirion come to help).
         bool[ulong] friends = [hero.guid: true];

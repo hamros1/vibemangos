@@ -22,7 +22,7 @@ import dmangos.world.realspelltests : haveRealData, RealWorld;
 import dmangos.world.spellcast : SpellCastResult;
 import dmangos.world.spells : SpellInfo;
 import dmangos.world.testclient;
-import dmangos.world.unit : Blow, dealDamage, UnitRef;
+import dmangos.world.combat.unit : Blow, dealDamage, UnitRef;
 import dmangos.world.objects.updatefields;
 
 private enum ubyte raceHuman = 1, raceOrc = 2, raceDwarf = 3, raceNightElf = 4, raceTauren = 6, raceTroll = 8;
@@ -146,7 +146,7 @@ private void wear(ref TestClient who, uint entry)
 /// disguise makes them), lest the guards kill it while a test's time passes.
 private void guestOfStormwind(ref TestClient who)
 {
-    import dmangos.world.relations : ReputationRank;
+    import dmangos.world.combat.relations : ReputationRank;
 
     auto me = who.session.inWorld;
     foreach (c; me.currentMap.creaturesNear(me.player.position, 200))

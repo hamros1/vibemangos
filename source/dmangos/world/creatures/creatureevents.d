@@ -14,7 +14,7 @@ module dmangos.world.creatures.creatureevents;
 mixin template CreatureEvents()
 {
     import dmangos.world.creatures.eventai : EventTarget, Scripted;
-    import dmangos.world.relations : isEnemy;
+    import dmangos.world.combat.relations : isEnemy;
     import dmangos.world.objects.updatefields;
 
     private
@@ -130,7 +130,7 @@ mixin template CreatureEvents()
         import dmangos.world.combat : canReachWithMelee;
         import dmangos.world.creatures.eventai : castAuraNotPresent, castForceCast, castForceTargetSelf, castTriggered;
         import dmangos.world.spellcast : radius;
-        import dmangos.world.unit : UnitKind;
+        import dmangos.world.combat.unit : UnitKind;
 
         switch (type)
         {
@@ -326,7 +326,7 @@ mixin template CreatureEvents()
         const d = sqrt(dx * dx + dy * dy + dz * dz);
         if (d > 100 || !world.inLineOfSight(me.position, at))
             return;
-        import dmangos.world.unit : UnitKind;
+        import dmangos.world.combat.unit : UnitKind;
 
         const enemy = isEnemy(relating, who.relating, me.client);
         script.seen(this, who.combatGuid, enemy, who.kind == UnitKind.player, d);

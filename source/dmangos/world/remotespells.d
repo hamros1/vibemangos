@@ -14,7 +14,7 @@ import dmangos.world.objects.gameobject : GameObject, GameObjectSpawn, GameObjec
 import dmangos.world.objects.movement : Position;
 import dmangos.world.cluster.replication : Replica, Replicator;
 import dmangos.world.objects : HighGuid, highGuidOf, makeGuid, temporaryCounterStart, UpdateValues;
-import dmangos.world.unit : UnitKind, UnitRef;
+import dmangos.world.combat.unit : UnitKind, UnitRef;
 import dmangos.world.opcodes : ChatType, Language, Opcode;
 import dmangos.world.map : Map;
 import dmangos.world.spells : SpellInfo;
@@ -612,7 +612,7 @@ final class RemoteSpells
     package void deliverReplicaSpells(MonoTime now)
     {
         import std.algorithm.mutation : SwapStrategy, remove;
-        import dmangos.world.unit : UnitKind;
+        import dmangos.world.combat.unit : UnitKind;
 
         const queued = replicaSpellImpacts.length;
         if (!queued)
@@ -717,10 +717,10 @@ final class RemoteSpells
         import dmangos.protocol.combat : attackerStateUpdate;
         import dmangos.world.creatures.creaturecasting : creatureWeaponSpellDamage, nextWeaponSwingEffect, weaponSpellMiss;
         import dmangos.world.defines : UnitFlags;
-        import dmangos.world.honor : HonorVictim;
-        import dmangos.world.relations : canAttackNow;
+        import dmangos.world.combat.honor : HonorVictim;
+        import dmangos.world.combat.relations : canAttackNow;
         import dmangos.world.spelldamage : creatureTargetInRange, weaponRolledAmount;
-        import dmangos.world.unit : Blow, combatRelations, dealDamage;
+        import dmangos.world.combat.unit : Blow, combatRelations, dealDamage;
         import dmangos.world.objects.updatefields : OBJECT_FIELD_ENTRY, TypeId;
 
         if (!peer || !request.sequence || !env.canWrite())
@@ -858,7 +858,7 @@ final class RemoteSpells
         import dmangos.world.objects : highGuidOf;
         import dmangos.world.spellcast : SpellMissInfo, SpellTargets, TargetFlags, TargetResult;
         import dmangos.protocol.spell : nonMeleeDamageLog, spellGoPacket, spellMissLog;
-        import dmangos.world.unit : Blow;
+        import dmangos.world.combat.unit : Blow;
 
         if (reply.destination != peer || reply.sequence <= lastCreatureSwingReply.get(peer, 0)
             || reply.outcome > MeleeHitOutcome.max)
@@ -937,9 +937,9 @@ final class RemoteSpells
         import std.math : isFinite, PI, sqrt;
         import dmangos.world.combat : hasInArc;
         import dmangos.world.defines : UnitFlags;
-        import dmangos.world.honor : HonorVictim;
+        import dmangos.world.combat.honor : HonorVictim;
         import dmangos.world.procs : ProcEx, ProcHit, spellProcFlags;
-        import dmangos.world.relations : canAttack;
+        import dmangos.world.combat.relations : canAttack;
         import dmangos.world.cluster.replication : Replica;
         import dmangos.world.spellareas : admitGroundDamage, damagingGroundEffect, refreshGroundAura;
         import dmangos.world.spellcast : radius, SpellMissInfo;
@@ -949,7 +949,7 @@ final class RemoteSpells
         import dmangos.world.spellselection : inSpellCone, namedCreatureCenter, spellCone,
             namedCreatureRadius;
         import dmangos.world.spellids : ImplicitTarget, SpellEffect;
-        import dmangos.world.unit : Blow, UnitKind, UnitRef, combatRelations;
+        import dmangos.world.combat.unit : Blow, UnitKind, UnitRef, combatRelations;
         import dmangos.world.objects.updatefields : TypeId, UNIT_CHANNEL_SPELL, UNIT_FIELD_CHANNEL_OBJECT, UNIT_FIELD_LEVEL;
 
         auto victim = map_.unit(message.target);
@@ -1264,7 +1264,7 @@ final class RemoteSpells
     {
         import dmangos.world.caster : Caster;
         import dmangos.world.spellareas : admitGroundDamage, damagingGroundEffect, hitGroundTarget, refreshGroundAura, withinGroundArea;
-        import dmangos.world.unit : UnitKind;
+        import dmangos.world.combat.unit : UnitKind;
 
         auto map_ = world.existingMap(message.map, message.instance);
         const spell = env.worldData.spells.spell(message.spell);
@@ -1412,16 +1412,16 @@ final class RemoteSpells
     }
 
     /// Apply damage only at the target's authority. A lethal creature hit settles its tap once here.
-    package bool dealRemoteDamage(UnitRef victim, uint damage, const ref imported!"dmangos.world.unit".Blow blow)
+    package bool dealRemoteDamage(UnitRef victim, uint damage, const ref imported!"dmangos.world.combat.unit".Blow blow)
     {
         return dealRemoteDamage(UnitRef.init, victim, damage, blow);
     }
 
     package bool dealRemoteDamage(UnitRef attacker, UnitRef victim, uint damage,
-        const ref imported!"dmangos.world.unit".Blow blow)
+        const ref imported!"dmangos.world.combat.unit".Blow blow)
     {
         import dmangos.world.creatures.dbscripts : DbScriptType;
-        import dmangos.world.unit : dealDamage;
+        import dmangos.world.combat.unit : dealDamage;
 
         if (!victim.alive)
             return false;
@@ -1448,10 +1448,10 @@ final class RemoteSpells
         size_t effect = 0, uint drained = 0)
     {
         import dmangos.world.defines : UnitFlags;
-        import dmangos.world.honor : HonorVictim;
+        import dmangos.world.combat.honor : HonorVictim;
         import dmangos.world.aurahandlers : ProcFlag;
         import dmangos.world.procs : ProcEx, ProcHit;
-        import dmangos.world.unit : Blow;
+        import dmangos.world.combat.unit : Blow;
         import dmangos.world.objects.updatefields : TypeId, UNIT_FIELD_FLAGS;
 
         if (!victim.alive || !env.canWrite())
@@ -1489,7 +1489,7 @@ final class RemoteSpells
         reportRemotePlayerKill(aura.caster, honor, victim.map);
     }
 
-    package void reportRemotePlayerKill(ulong attacker, const ref imported!"dmangos.world.honor".HonorVictim honor, Map map_)
+    package void reportRemotePlayerKill(ulong attacker, const ref imported!"dmangos.world.combat.honor".HonorVictim honor, Map map_)
     {
         const share = KillShare(target: attacker, victim: honor.guid, level: honor.level,
             map: map_.id, instance: map_.instanceId, x: honor.position.x, y: honor.position.y,
@@ -1615,14 +1615,14 @@ final class RemoteSpells
     {
         import dmangos.world.aurahandlers : ProcFlag;
         import dmangos.world.experience : grayLevel;
-        import dmangos.world.honor : HonorVictim;
+        import dmangos.world.combat.honor : HonorVictim;
         import dmangos.world.procs : ProcEx, ProcHit, spellProcFlags;
         import dmangos.world.cluster.replication : Replica;
         import dmangos.world.spellcast : SpellMissInfo;
         import dmangos.protocol.spell : healLog, nonMeleeDamageLog, spellMissLog;
         import dmangos.world.spellids : SpellEffect;
         import dmangos.world.spelldamage : databaseSpellEffect;
-        import dmangos.world.unit : UnitRef;
+        import dmangos.world.combat.unit : UnitRef;
 
         if (peer)
         {
@@ -1889,7 +1889,7 @@ final class RemoteSpells
         import dmangos.world.spelldamage : applyHealAmount, isChainHealEffect, isPartyHealEffect, spellJumpRadius,
             withinPartyHealRadius;
         import dmangos.world.spellids : SpellEffect;
-        import dmangos.world.unit : UnitRef;
+        import dmangos.world.combat.unit : UnitRef;
         import dmangos.world.objects.updatefields : TypeId;
 
         if (!peer || !message.sequence || !env.canWrite())
@@ -1952,7 +1952,7 @@ final class RemoteSpells
         import dmangos.world.procs : ProcEx, ProcHit, spellProcFlags;
         import dmangos.world.cluster.replication : Replica;
         import dmangos.protocol.spell : healLog;
-        import dmangos.world.unit : UnitRef;
+        import dmangos.world.combat.unit : UnitRef;
 
         if (message.sequence <= lastPartyHealReply.get(peer, 0))
             return;
@@ -2010,7 +2010,7 @@ final class RemoteSpells
         import dmangos.world.spellcast : rollSpellHit, SpellMissInfo;
         import dmangos.world.spelldamage : applyHealAmount, remoteTargetAuraEffects, unblockedAuraEffects;
         import dmangos.world.spellids : SpellEffect;
-        import dmangos.world.unit : UnitKind;
+        import dmangos.world.combat.unit : UnitKind;
 
         const i = message.effect;
         const school = spell.casting.school;
@@ -2093,7 +2093,7 @@ final class RemoteSpells
         bool hostile, bool casterPvP, int lasts, ubyte effects)
     {
         import dmangos.world.auras : AuraType, makeAura;
-        import dmangos.world.unit : UnitKind;
+        import dmangos.world.combat.unit : UnitKind;
 
         auto aura = makeAura(spell, message.caster, message.casterLevel, lasts, !hostile, message.auraValues);
         aura.effects = effects;

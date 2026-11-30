@@ -14,7 +14,7 @@ import dmangos.world.combat : Fighter, Immunities;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.spellids;
 import dmangos.world.spells : SpellInfo;
-import dmangos.world.unit : UnitKind, UnitRef;
+import dmangos.world.combat.unit : UnitKind, UnitRef;
 
 enum float spellJumpRadius = 10;
 
@@ -137,7 +137,7 @@ uint spellDamage(ref Caster caster, const(SpellInfo)* spell, UnitRef victim, uin
     import dmangos.world.spellcast : isBinarySpell;
     import dmangos.protocol.spell : nonMeleeDamageLog;
     import dmangos.world.spellmods : SpellModOp;
-    import dmangos.world.unit : Blow, dealDamage;
+    import dmangos.world.combat.unit : Blow, dealDamage;
 
     if (!victim || !caster)
         return 0;

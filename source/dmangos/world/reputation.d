@@ -10,7 +10,7 @@
 module dmangos.world.reputation;
 
 import dmangos.world.data.clientdata : ClientData, FactionEntry;
-import dmangos.world.relations : ReputationRank, reputationToRank;
+import dmangos.world.combat.relations : ReputationRank, reputationToRank;
 
 /// A faction's flags in the reputation list.
 enum FactionFlag : uint

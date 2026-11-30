@@ -135,7 +135,7 @@ private void equip(ref TestClient who, uint entry)
 private void struck(ref RealWorld w, ref TestClient who, ulong attacker, MeleeHitOutcome outcome, uint damage = 5)
 {
     import dmangos.world.combat : VictimState;
-    import dmangos.world.unit : Blow, dealDamage;
+    import dmangos.world.combat.unit : Blow, dealDamage;
 
     auto me = who.session.inWorld;
     MeleeDamage d;
@@ -1197,7 +1197,7 @@ unittest
 unittest
 {
     import dmangos.world.combat : MeleeDamage;
-    import dmangos.world.unit : Blow, dealDamage;
+    import dmangos.world.combat.unit : Blow, dealDamage;
 
     if (!haveRealData())
         return;

@@ -12,14 +12,14 @@
  * spell or an aura's tick, with what follows from it on each side (fighting back, threat, tapping,
  * rage, the combat state, death and who it is credited to).
  */
-module dmangos.world.unit;
+module dmangos.world.combat.unit;
 
 import dmangos.world.auras : Aura, AuraSet, makeAura;
 import dmangos.world.combat : Fighter, MeleeDamage, MeleeHitOutcome, VictimState;
 import dmangos.world.creatures.creature : Creature;
 import dmangos.world.map : Map;
 import dmangos.world.opcodes : Opcode;
-import dmangos.world.relations : Relating;
+import dmangos.world.combat.relations : Relating;
 import dmangos.world.character : Character;
 import dmangos.world.spells : SpellInfo;
 import dmangos.script.api : MenuOption, QuestProgress;
@@ -345,7 +345,7 @@ struct UnitRef
     }
 
     /// A school shield or mana shield takes damage up to its capacity, then the aura expires.
-    package uint absorbShields(uint school, ref uint damage)
+    package(dmangos.world) uint absorbShields(uint school, ref uint damage)
     {
         import std.algorithm.comparison : min;
         import dmangos.world.auras : AuraType;
@@ -513,7 +513,7 @@ struct UnitRef
 }
 
 /// Use observed fields for a remote unit, including its melee controller's player flags when visible.
-package Relating combatRelations(UnitRef unit, const imported!"dmangos.world.data.clientdata".ClientData client)
+package(dmangos.world) Relating combatRelations(UnitRef unit, const imported!"dmangos.world.data.clientdata".ClientData client)
 {
     import dmangos.world.cluster.replication : Replica;
     import dmangos.world.objects.updatefields : TypeId;

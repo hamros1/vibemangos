@@ -41,9 +41,9 @@ mixin template PetBehaviour()
     import dmangos.world.objects.movement : MovementFlags, Position;
     import dmangos.world.creatures.pet : ActiveState, CommandState, PetState;
     import dmangos.world.creatures.petai : isAutocastable, petFollowAngle, petFollowDistance;
-    import dmangos.world.relations : canAttack;
+    import dmangos.world.combat.relations : canAttack;
     import dmangos.world.spells : SpellInfo;
-    import dmangos.world.unit : combatRelations;
+    import dmangos.world.combat.unit : combatRelations;
 
     /// Its spells' cooldowns left, in milliseconds (saved with the pet).
     int[uint] petCooldowns;
@@ -210,7 +210,7 @@ mixin template PetBehaviour()
      */
     private bool petLookAround(Map world)
     {
-        import dmangos.world.relations : isEnemy;
+        import dmangos.world.combat.relations : isEnemy;
 
         Creature best;
         float bestDistance = float.max;

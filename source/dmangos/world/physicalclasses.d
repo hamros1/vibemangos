@@ -28,7 +28,7 @@ mixin template PhysicalClassRules()
     import dmangos.world.creatures.creature : Creature;
     import dmangos.world.defines : PlayerClass, Power;
     import dmangos.world.spells : SpellInfo;
-    import dmangos.world.unit : UnitRef;
+    import dmangos.world.combat.unit : UnitRef;
     import dmangos.world.objects.updatefields;
 
     /**

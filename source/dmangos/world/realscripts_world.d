@@ -505,7 +505,7 @@ string runEscort(const EscortCase c, bool leave, out long ms, bool only = false)
             // One that fights the character (a challenge, a capture) is fought: a twentieth of its health a second.
             if (s.elapsedMs % 1000 == 0 && npc.alive && npc.ai.inCombat && npc.ai.hostVictim().guid == s.hero.guid)
             {
-                import dmangos.world.unit : Blow, dealDamage;
+                import dmangos.world.combat.unit : Blow, dealDamage;
                 import dmangos.world.objects.updatefields : UNIT_FIELD_MAXHEALTH;
 
                 dealDamage(s.heroUnit, s.map.unitOf(npc), npc.values.get!UNIT_FIELD_MAXHEALTH / 20, Blow.spell());

@@ -288,7 +288,7 @@ private ulong toughEnemy(ref RealWorld w, ref TestClient who, float yards = 2, u
 private void swingAt(ref RealWorld w, ref TestClient who, ulong attacker, uint damage, bool crit = false)
 {
     import dmangos.world.combat : MeleeDamage, MeleeHitOutcome;
-    import dmangos.world.unit : Blow, dealDamage;
+    import dmangos.world.combat.unit : Blow, dealDamage;
 
     auto me = who.session.inWorld;
     MeleeDamage d;
@@ -572,7 +572,7 @@ unittest
 /// Improved Mana Shield rank 2 (12605): Mana Shield (10193) drains 1.6 mana a point absorbed, not 2.
 unittest
 {
-    import dmangos.world.unit : Blow, UnitRef;
+    import dmangos.world.combat.unit : Blow, UnitRef;
 
     if (!haveRealData())
         return;
@@ -1859,7 +1859,7 @@ unittest
 unittest
 {
     import std.math : isClose;
-    import dmangos.world.unit : UnitRef;
+    import dmangos.world.combat.unit : UnitRef;
 
     if (!haveRealData())
         return;
@@ -1883,7 +1883,7 @@ unittest
 unittest
 {
     import dmangos.world.player : DeathState;
-    import dmangos.world.unit : Blow, UnitRef;
+    import dmangos.world.combat.unit : Blow, UnitRef;
 
     if (!haveRealData())
         return;

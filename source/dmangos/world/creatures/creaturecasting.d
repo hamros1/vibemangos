@@ -93,11 +93,11 @@ mixin template CreatureCasting()
     import dmangos.world.creatures.motion : launch, stopMoving;
     import dmangos.world.opcodes : ChatType, Language, Opcode;
     import dmangos.protocol.chat : monsterChatPacket;
-    import dmangos.world.relations : canAttack;
+    import dmangos.world.combat.relations : canAttack;
     import dmangos.world.spellcast : castTime, duration, effectValue, isNextMeleeSwingSpell, powerCost, radius, range, SpellMissInfo, SpellTargets, TargetFlags, TargetResult, preventionPacify, preventionSilence;
     import dmangos.protocol.spell : healLog, spellMissLog, nonMeleeDamageLog, spellGoPacket, spellStartPacket;
     import dmangos.world.spells : SpellInfo;
-    import dmangos.world.unit : combatRelations;
+    import dmangos.world.combat.unit : combatRelations;
     import dmangos.world.objects.updatefields;
     import dmangos.world.creatures.npcdata : BroadcastText;
     import dmangos.script.api : AuraRemoved, EntityRef, KilledUnit, SpellHit;
@@ -240,7 +240,7 @@ mixin template CreatureCasting()
                     const kind = info.casting.applyAuraName[i];
                     if (kind == AuraType.modCharm || kind == AuraType.modPossess || kind == AuraType.modPossessPet)
                         if (auto charmer = world.unit(caster))
-                            if (charmer.kind == imported!"dmangos.world.unit".UnitKind.player)
+                            if (charmer.kind == imported!"dmangos.world.combat.unit".UnitKind.player)
                                 charmer.session.endCharm();
                 }
         raiseScript(AuraRemoved(EntityRef(caster), spell));
@@ -642,7 +642,7 @@ mixin template CreatureCasting()
         // caster is the target), triggered: a Death Talon Captain's Mark of Detonation on a player marks the player.
         if ((flags & castForceTargetSelf) && target && target != me.guid)
         {
-            import dmangos.world.unit : UnitKind;
+            import dmangos.world.combat.unit : UnitKind;
 
             auto other = world_.unit(target);
             if (!other || !other.alive)
@@ -869,7 +869,7 @@ mixin template CreatureCasting()
         if (!me.petOwner || world_ is null)
             return null;
         auto owner = world_.unit(me.petOwner);
-        return owner.kind == imported!"dmangos.world.unit".UnitKind.player && owner.session.player !is null
+        return owner.kind == imported!"dmangos.world.combat.unit".UnitKind.player && owner.session.player !is null
             ? owner.session : null;
     }
 
@@ -1053,7 +1053,7 @@ mixin template CreatureCasting()
         // spell says (CMaNGOS's `SPELL_TARGETS_ASSISTABLE`). A party of its own it has none: a party spell is its own.
         {
             import std.algorithm.comparison : among;
-            import dmangos.world.relations : isEnemy, isFriend;
+            import dmangos.world.combat.relations : isEnemy, isFriend;
             import dmangos.world.spellselection : mostAffected;
 
             with (ImplicitTarget)
@@ -1135,7 +1135,7 @@ mixin template CreatureCasting()
         if (spell.casting.chainTarget[i] > 1 && target != me.guid
             && (a == ImplicitTarget.enemy || a == ImplicitTarget.unitFriendChainHeal))
         {
-            import dmangos.world.relations : isEnemy, isFriend;
+            import dmangos.world.combat.relations : isEnemy, isFriend;
             import dmangos.world.spellselection : chainFrom;
 
             const hostile = a == ImplicitTarget.enemy;
@@ -1346,7 +1346,7 @@ mixin template CreatureCasting()
         foreach (i; 0 .. 3)
             weapon |= spell.effect[i] == SpellEffect.weaponDamageNoschool || spell.effect[i] == SpellEffect.weaponPercentDamage
                 || spell.effect[i] == SpellEffect.weaponDamage || spell.effect[i] == SpellEffect.normalizedWeaponDmg;
-        imported!"dmangos.world.unit".UnitRef[] reflectedBy, resistedBy;
+        imported!"dmangos.world.combat.unit".UnitRef[] reflectedBy, resistedBy;
         foreach (guid; inOrder)
         {
             auto miss = SpellMissInfo.none;
@@ -1376,7 +1376,7 @@ mixin template CreatureCasting()
                         miss = imported!"dmangos.world.spelleffects".rollHit(caster, spell, other);
                         // A player's ward may send it back (Fire Ward, Frost Ward); a whole resist is the player's
                         // to proc on (Magic Absorption).
-                        if (other.kind == imported!"dmangos.world.unit".UnitKind.player)
+                        if (other.kind == imported!"dmangos.world.combat.unit".UnitKind.player)
                         {
                             if (miss == SpellMissInfo.none && !sendingBack && other.session.reflectsSpell(spell))
                             {
@@ -1544,7 +1544,7 @@ mixin template CreatureCasting()
         import dmangos.world.cluster.replication : Replica;
         import dmangos.world.spelldamage : creatureAreaShape;
         import dmangos.world.spellselection : excludedAreaTarget;
-        import dmangos.world.unit : combatRelations;
+        import dmangos.world.combat.unit : combatRelations;
 
         auto context = lore;
         auto map = world_;
@@ -1886,7 +1886,7 @@ mixin template CreatureCasting()
         import dmangos.world.combat : creatureSwingInReach;
         import dmangos.world.cluster.replication : Replica;
         import dmangos.world.spelldamage : spellJumpRadius;
-        import dmangos.world.unit : UnitKind, combatRelations;
+        import dmangos.world.combat.unit : UnitKind, combatRelations;
 
         if (cap <= 1)
             return [primary];
@@ -2092,7 +2092,7 @@ mixin template CreatureCasting()
     {
         import std.algorithm.searching : canFind;
         import dmangos.world.spellselection : namedCreatureEntry, namedCreatureRange;
-        import dmangos.world.unit : combatRelations;
+        import dmangos.world.combat.unit : combatRelations;
 
         if (!target.alive || target.combatGuid == me.guid || (target.creature is null
             && (target.replica is null || target.replica.fields.type != TypeId.unit)))

@@ -16,8 +16,8 @@ module dmangos.world.character;
 
 import dmangos.world.spellids;
 
-import dmangos.world.honor : HonorHandlers;
-import dmangos.world.pvp : PvP;
+import dmangos.world.combat.honor : HonorHandlers;
+import dmangos.world.combat.pvp : PvP;
 import dmangos.world.instances.battleground : BattlegroundHandlers;
 import dmangos.world.events.worldpvp : WorldPvpHandlers;
 import dmangos.world.enchanting : Enchanting;
@@ -37,7 +37,7 @@ import dmangos.world.gm.commands : ChatCommands;
 import dmangos.world.gm.actions : GmActions;
 import dmangos.world.gm.access : GmAccess, readGmAccess;
 import dmangos.world.gm.targets : GmTargets;
-import dmangos.world.combathandlers : CombatHandlers;
+import dmangos.world.combat.combathandlers : CombatHandlers;
 import dmangos.world.death : DeathHandlers;
 import dmangos.world.loothandlers : killValueAt, LootHandlers, lootedOutNow, prepareBodyLootFor, rewardCreatureExperience,
     rewardCreatureKillFor, setLootRightsFor;
@@ -48,7 +48,7 @@ import dmangos.world.physicalclasses : PhysicalClassRules;
 import dmangos.world.procs : Procs;
 import dmangos.world.effecthandlers : EffectHandlers;
 import dmangos.world.social.tradehandlers : Trading;
-import dmangos.world.duelhandlers : Dueling;
+import dmangos.world.combat.duelhandlers : Dueling;
 import dmangos.world.questhandlers : QuestHandlers;
 import dmangos.world.talenthandlers : Talents;
 import dmangos.world.social.mailhandlers : Mailbox;
@@ -62,13 +62,13 @@ import dmangos.world.creatures.guardians : Guardians;
 import dmangos.world.durability : Durability;
 import dmangos.world.objects.rituals : Rituals;
 import dmangos.world.homebind : Homebind;
-import dmangos.world.unit : Blow, UnitRef;
+import dmangos.world.combat.unit : Blow, UnitRef;
 import dmangos.world.auras : Aura, makeAura;
 import dmangos.world.spells : SpellInfo;
 import dmangos.world.creatures.creature : Creature;
 import dmangos.world.loot : Looter;
 import dmangos.world.combat : Fighter, MeleeDamage;
-import dmangos.world.relations : Relating;
+import dmangos.world.combat.relations : Relating;
 import dmangos.world.sessionscripting : SessionScripting;
 import dmangos.world.social : FriendInfo, Contacts;
 import dmangos.world.social.guildhandlers : GuildHandlers;
@@ -138,7 +138,7 @@ final class Character : OnlinePlayer, Looter
     Grouping grouping; /// the group packets: invites, leaders, loot methods, raids, ready checks
     Durability durability; /// worn items' durability: lost to hits, death and repair (`dmangos.world.durability`)
     Rituals rituals; /// summoning rituals: the portal, its clickers and the summoned (`dmangos.world.objects.rituals`)
-    PvP pvp; /// the PvP flag (`dmangos.world.pvp`)
+    PvP pvp; /// the PvP flag (`dmangos.world.combat.pvp`)
     Mounting mounting; /// mounts (`dmangos.world.mounting`)
     CrowdControl crowdControl; /// fear, charm and mind control (`dmangos.world.crowdcontrol`)
     Guardians guardians; /// guardians and companions summoned (`dmangos.world.creatures.guardians`)
@@ -153,7 +153,7 @@ final class Character : OnlinePlayer, Looter
         return contacts.ignores(guid);
     }
     Channels channels; /// chat channels joined, left and spoken in (`dmangos.world.social.channelhandlers`)
-    Dueling dueling; /// a duel asked, under way and ended (`dmangos.world.duelhandlers`)
+    Dueling dueling; /// a duel asked, under way and ended (`dmangos.world.combat.duelhandlers`)
     Trading trading; /// trading with another player (`dmangos.world.social.tradehandlers`)
     Talents talents; /// talents learned and reset (`dmangos.world.talenthandlers`)
     Reputations reputations; /// factions: standing, at war, inactive, watched (`dmangos.world.reputationhandlers`)
@@ -426,7 +426,7 @@ final class Character : OnlinePlayer, Looter
     }
 
     // -----------------------------------------------------------------------
-    // The player as a unit (`dmangos.world.unit`): what creatures and the rules of units see of it
+    // The player as a unit (`dmangos.world.combat.unit`): what creatures and the rules of units see of it
     // -----------------------------------------------------------------------
 
     /// See `UnitRef`.
@@ -484,14 +484,14 @@ final class Character : OnlinePlayer, Looter
         takeBlow(attacker, damage, blow);
         if (damage && player !is null && player.alive) // a hold the damage breaks (a fear, a root)
         {
-            import dmangos.world.unit : brokenByDamage;
+            import dmangos.world.combat.unit : brokenByDamage;
 
             foreach (aura; brokenByDamage(player.auras, blow, map.random))
                 removeAura(aura);
         }
         if (damage && player !is null && player.alive) // a cast under way pushed back, a channel cut short
             damagedWhileCasting(blow.kind == BlowKind.periodic,
-                attacker.kind == imported!"dmangos.world.unit".UnitKind.player && attacker.session is this);
+                attacker.kind == imported!"dmangos.world.combat.unit".UnitKind.player && attacker.session is this);
         // A swing that landed: its damage shields strike back. Its auras may proc on it, and on a dodge, a parry or a
         // block (those that ask for one: `dmangos.world.procs`).
         if (blow.kind == BlowKind.melee && attacker && player !is null && player.alive
@@ -1052,7 +1052,7 @@ version (unittest)
     import dmangos.world.testclient;
     import dmangos.world.testdata;
     import dmangos.world.defines : UnitFlags;
-    import dmangos.world.relations : PlayerFlagsPvP;
+    import dmangos.world.combat.relations : PlayerFlagsPvP;
     import dmangos.world.objects.updatefields;
 
     private bool pvpFlagged(TestClient c)
@@ -1061,7 +1061,7 @@ version (unittest)
     }
 }
 
-// The PvP flag (`dmangos.world.pvp`). `/pvp`: on at once; off five minutes after it is turned off, not before.
+// The PvP flag (`dmangos.world.combat.pvp`). `/pvp`: on at once; off five minutes after it is turned off, not before.
 unittest
 {
     auto db = newDatabase();
@@ -1112,7 +1112,7 @@ unittest
 // cannot be attacked at all.
 unittest
 {
-    import dmangos.world.relations : canAttack;
+    import dmangos.world.combat.relations : canAttack;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -1182,14 +1182,14 @@ unittest
     assert(pvpFlagged(jaina));
 }
 
-// Honor (`dmangos.world.honor`): a kill of an enemy player, its credit and the fields; kept over a save.
+// Honor (`dmangos.world.combat.honor`): a kill of an enemy player, its credit and the fields; kept over a save.
 unittest
 {
     import std.algorithm.iteration : filter;
     import std.array : array;
     import dmangos.bytes : ByteReader;
-    import dmangos.world.honor : HonorType;
-    import dmangos.world.pvp : spellHonorlessTarget;
+    import dmangos.world.combat.honor : HonorType;
+    import dmangos.world.combat.pvp : spellHonorlessTarget;
     import dmangos.world.spellcast : SpellTargets, TargetFlags;
 
     auto db = newDatabase();
@@ -1235,7 +1235,7 @@ unittest
     assert(orc.player.values.get!PLAYER_FIELD_THIS_WEEK_CONTRIBUTION == 47); // 25 + 22.5
 }
 
-// What ranks bring (`dmangos.world.honor`): the rank from rank points, the highest kept, a vendor's
+// What ranks bring (`dmangos.world.combat.honor`): the rank from rank points, the highest kept, a vendor's
 // discount, the halls.
 unittest
 {
@@ -1571,7 +1571,7 @@ unittest
     import dmangos.world.spellhandlers : testSpell;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
-    import dmangos.world.unit : Blow, UnitRef;
+    import dmangos.world.combat.unit : Blow, UnitRef;
     import dmangos.world.objects.updatefields;
 
     auto db = newDatabase();
@@ -1610,7 +1610,7 @@ unittest
     import dmangos.world.spellhandlers : testSpell;
     import dmangos.world.testclient;
     import dmangos.world.testdata;
-    import dmangos.world.unit : Blow, UnitRef;
+    import dmangos.world.combat.unit : Blow, UnitRef;
     import dmangos.world.objects.updatefields;
 
     auto db = newDatabase();

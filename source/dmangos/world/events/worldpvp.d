@@ -1259,7 +1259,7 @@ mixin template WorldPvpHandlers()
     /// `team` took the tower the player was counted at: bonus honor and the quest credit.
     package(dmangos.world) void worldPvpRewardCapture(uint questCredit)
     {
-        import dmangos.world.honor : HonorType;
+        import dmangos.world.combat.honor : HonorType;
 
         addHonorPoints(captureHonor, HonorType.honorable);
         scriptKillCredit(questCredit, 0);
@@ -1296,10 +1296,10 @@ mixin template WorldPvpHandlers()
     /// camp's.
     package(dmangos.world) bool worldPvpAreaTrigger(uint id)
     {
-        import dmangos.world.honor : HonorType;
+        import dmangos.world.combat.honor : HonorType;
 
         import std.math : round;
-        import dmangos.world.honor : rankOneHonorAt;
+        import dmangos.world.combat.honor : rankOneHonorAt;
         import dmangos.world.player : DeathState;
 
         const team = worldPvpTeam;

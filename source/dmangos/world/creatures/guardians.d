@@ -261,8 +261,8 @@ final class Guardians
     /// The owner fights `enemy`: each guardian not fighting yet joins in (`GuardianAI::UpdateAI`).
     package(dmangos.world) void guardiansAssist(ulong enemy)
     {
-        import dmangos.world.relations : canAttack;
-        import dmangos.world.unit : combatRelations;
+        import dmangos.world.combat.relations : canAttack;
+        import dmangos.world.combat.unit : combatRelations;
 
         foreach (g; ownGuardians())
         {

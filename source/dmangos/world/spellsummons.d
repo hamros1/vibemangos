@@ -125,7 +125,7 @@ imported!"dmangos.world.creatures.creature".Creature summonTotem(ref Caster cast
     v.set!UNIT_CREATED_BY_SPELL(spell.id);
     v.set!UNIT_FIELD_SUMMONEDBY(caster.guid);
     v.set!UNIT_FIELD_CREATEDBY(caster.guid);
-    if (caster.kind == imported!"dmangos.world.unit".UnitKind.player) // a player's is player-controlled (PvP)
+    if (caster.kind == imported!"dmangos.world.combat.unit".UnitKind.player) // a player's is player-controlled (PvP)
         v.set!UNIT_FIELD_FLAGS(v.get!UNIT_FIELD_FLAGS | UnitFlags.playerControlled);
     totem.totemOwner = caster.guid;
     totem.ai.react = ReactState.passive; // it stands and casts; it does not fight
@@ -166,7 +166,7 @@ void totemsAct(ref Caster owner, imported!"dmangos.world.creatures.creature".Cre
 {
     import std.algorithm.searching : any;
     import dmangos.world.spellcast : range;
-    import dmangos.world.unit : UnitKind, UnitRef;
+    import dmangos.world.combat.unit : UnitKind, UnitRef;
 
     auto map = owner.map;
     auto context = owner.context;

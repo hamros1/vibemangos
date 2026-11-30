@@ -484,7 +484,7 @@ mixin template SessionScripting()
         if (auto other = sessionHere(target))
         {
             {
-                import dmangos.world.unit : Blow, dealDamage;
+                import dmangos.world.combat.unit : Blow, dealDamage;
 
                 dealDamage(unit, other.unit, amount, Blow.spell());
             }
@@ -579,7 +579,7 @@ mixin template SessionScripting()
     ActionResult hostTeleportPlayer(EntityRef who, Location at)
     {
         import dmangos.world.objects.movement : Position;
-        import dmangos.world.unit : UnitKind;
+        import dmangos.world.combat.unit : UnitKind;
 
         if (map is null)
             return ActionResult.notHere;

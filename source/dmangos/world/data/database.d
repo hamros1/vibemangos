@@ -8,7 +8,7 @@
 module dmangos.world.data.database;
 
 import dmangos.cluster.protocol : ScriptQuestCredit;
-import dmangos.world.honorweek : HonorWeekEntry;
+import dmangos.world.combat.honorweek : HonorWeekEntry;
 import dmangos.cluster.services : ServiceKind;
 import std.typecons : Nullable, nullable;
 
@@ -822,7 +822,7 @@ interface WorldDatabase
      */
     void saveHonor(uint player, const HonorColumns columns, const(HonorPointRecord)[] added);
 
-    // --- the honor week (`dmangos.world.honorweek`) ---
+    // --- the honor week (`dmangos.world.combat.honorweek`) ---
 
     /// `saved_variables.NextMaintenanceDate`: the next maintenance day; 0 if never set.
     @DatabaseRead uint nextHonorMaintenance();
@@ -3285,7 +3285,7 @@ final class MemoryWorldDatabase : WorldDatabase, WriteLedger
     void setNextHonorMaintenance(uint day) { nextMaintenance = day; }
     uint oldestHonorDay()
     {
-        import dmangos.world.honor : dateOfHonorDay;
+        import dmangos.world.combat.honor : dateOfHonorDay;
 
         uint oldest;
         foreach (ref r; honorRows)
@@ -3296,7 +3296,7 @@ final class MemoryWorldDatabase : WorldDatabase, WriteLedger
     }
     HonorWeekEntry[] honorWeek(uint from, uint until)
     {
-        import dmangos.world.honor : dateOfHonorDay;
+        import dmangos.world.combat.honor : dateOfHonorDay;
 
         HonorWeekEntry[] found;
         foreach (guid, ref r; honorRows)
@@ -3335,7 +3335,7 @@ final class MemoryWorldDatabase : WorldDatabase, WriteLedger
     }
     void foldHonorPoints(uint day)
     {
-        import dmangos.world.honor : dateOfHonorDay;
+        import dmangos.world.combat.honor : dateOfHonorDay;
 
         foreach (ref r; honorRows)
         {

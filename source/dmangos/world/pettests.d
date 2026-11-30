@@ -124,7 +124,7 @@ unittest
 /// `SetInCombatWithVictim`); an unflagged one's pet flags no one.
 unittest
 {
-    import dmangos.world.unit : Blow, dealDamage;
+    import dmangos.world.combat.unit : Blow, dealDamage;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -398,7 +398,7 @@ unittest
 
     pet.ai.petStopAttack(map);
     {
-        import dmangos.world.unit : Blow, dealDamage, UnitRef;
+        import dmangos.world.combat.unit : Blow, dealDamage, UnitRef;
 
         dealDamage(UnitRef.init, map.unitOf(pet), 10_000, Blow.spell());
     }
@@ -516,7 +516,7 @@ unittest
     assert(session.ownPet !is null);
     rexxar.read();
 
-    import dmangos.world.unit : Blow, UnitRef;
+    import dmangos.world.combat.unit : Blow, UnitRef;
 
     session.sufferDamage(UnitRef.init, 1_000_000, Blow.spell());
     assert(session.ownPet is null, "gone with its owner");
@@ -994,7 +994,7 @@ unittest
     import dmangos.world.player : Player;
     import dmangos.world.spellcast : ImplicitTarget;
     import dmangos.world.spellhandlers : testSpell;
-    import dmangos.world.unit : Blow, UnitRef;
+    import dmangos.world.combat.unit : Blow, UnitRef;
     import dmangos.world.objects.updatefields;
 
     auto db = newDatabase();
@@ -1478,7 +1478,7 @@ unittest
     import dmangos.world.spellhandlers : testSpell;
     import dmangos.world.spellids : ImplicitTarget, SpellEffect;
     import std.format : format;
-    import dmangos.world.unit : Blow, dealDamage;
+    import dmangos.world.combat.unit : Blow, dealDamage;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);

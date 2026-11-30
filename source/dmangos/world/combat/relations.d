@@ -8,7 +8,7 @@
  * reputation with every faction, and is at war with those `Faction.dbc` starts it at war with.
  * Duels, free-for-all PvP and reactions forced by auras come with their systems.
  */
-module dmangos.world.relations;
+module dmangos.world.combat.relations;
 
 import dmangos.world.data.clientdata : ClientData, FactionEntry, FactionTemplateEntry;
 import dmangos.world.defines : UnitFlags;

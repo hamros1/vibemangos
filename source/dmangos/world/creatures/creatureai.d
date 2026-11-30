@@ -25,7 +25,7 @@ import dmangos.world.creatures.motion : habitatDestination, IdleMovement, launch
     MotionWorld, MovementGenerator, readMovement, saveMovement, selectMovement, stopMoving, WaypointStore;
 import dmangos.world.objects.movement : MovementFlags, Position;
 import dmangos.world.opcodes : Opcode;
-import dmangos.world.relations;
+import dmangos.world.combat.relations;
 import dmangos.world.auras : Aura, AuraType;
 import dmangos.world.data.clientdata : ClientData;
 import dmangos.world.creatures.npcdata : BroadcastText;
@@ -37,7 +37,7 @@ import dmangos.script.registry : ScriptHandle, ScriptRuntime;
 import dmangos.script.api : ActionResult, MenuOption, QuestProgress, Waypoint, CreatureHost, Damaged, Died, EnteredCombat, EntityRef, Evaded, KilledUnit, Reset, UnitInSight;
 import dmangos.world.objects.updatefields;
 import dmangos.vmap.math : Vector3;
-import dmangos.world.unit : combatRelations, UnitKind, UnitRef;
+import dmangos.world.combat.unit : combatRelations, UnitKind, UnitRef;
 
 
 /// How far a creature's call for help reaches (yards), how long its allies take to come (ms), and
@@ -1717,7 +1717,7 @@ enum uint spellAttrExNoThreat = 0x00000400, spellAttrEx2NoInitialThreat = 0x0040
 bool assistThreat(Map world, const(ulong)[] fightingHelped, UnitRef helper, uint amount,
     const ref SpellInfo spell, const Relating* remote = null, float share = 0.5f)
 {
-    import dmangos.world.relations : canAttack;
+    import dmangos.world.combat.relations : canAttack;
 
     if (!helper || fightingHelped.length == 0 || spell.attributesEx & spellAttrExNoThreat
             || spell.attributesEx2 & spellAttrEx2NoInitialThreat)

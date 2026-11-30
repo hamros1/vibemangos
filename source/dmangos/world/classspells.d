@@ -40,7 +40,7 @@ import dmangos.world.aurastate;
 import dmangos.world.combat : MeleeDamage, MeleeHitOutcome;
 import dmangos.world.defines : PlayerClass;
 import dmangos.world.spells : SpellInfo;
-import dmangos.world.unit : UnitKind, UnitRef;
+import dmangos.world.combat.unit : UnitKind, UnitRef;
 
 /// `SpellFamilyName`.
 enum SpellFamily : uint
@@ -239,10 +239,10 @@ mixin template ClassSpells()
     import dmangos.world.creatures.creature : Creature;
     import dmangos.world.defines : PlayerClass;
     import dmangos.world.procs : ProcEx, ProcHit;
-    import dmangos.world.relations : canAttack;
+    import dmangos.world.combat.relations : canAttack;
     import dmangos.world.spellcast : SpellCastResult, SpellMissInfo, SpellTargets, TargetFlags;
     import dmangos.world.spells : SpellInfo;
-    import dmangos.world.unit : UnitKind, UnitRef;
+    import dmangos.world.combat.unit : UnitKind, UnitRef;
     import dmangos.world.objects.updatefields;
 
     // -----------------------------------------------------------------------

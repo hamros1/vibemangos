@@ -64,7 +64,7 @@ mixin template InWorldHandlers()
     import dmangos.world.packets;
     import dmangos.world.auras : AuraInterrupt;
     import dmangos.world.social.tradehandlers : TradeStatus;
-    import dmangos.world.duelhandlers : DuelEnd;
+    import dmangos.world.combat.duelhandlers : DuelEnd;
     import dmangos.world.player : DeathState, PlayerFlags, RestType;
     import dmangos.world.social.channelservice : ChannelOp;
     import dmangos.protocol.chat : chatPacket;
@@ -1580,7 +1580,7 @@ private:
     @Handles(Opcode.CMSG_INSPECT, WorldState.inWorld)
     void handleInspect(const ClientGuid request)
     {
-        import dmangos.world.relations : canAttack;
+        import dmangos.world.combat.relations : canAttack;
 
         auto other = players.onlinePlayer(request.guid);
         if (other is null || other.player is null || other.map !is map)

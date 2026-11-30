@@ -2341,7 +2341,7 @@ private void wield(ref TestClient who, uint entry)
 unittest
 {
     import dmangos.world.player : DeathState;
-    import dmangos.world.unit : Blow, UnitRef;
+    import dmangos.world.combat.unit : Blow, UnitRef;
     import dmangos.world.objects.updatefields : PLAYER_SELF_RES_SPELL;
 
     if (!haveRealData())

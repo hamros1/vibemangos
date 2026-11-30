@@ -307,7 +307,7 @@ struct TransportAnimationEntry
 
 enum transportAnimationFormat = "niifffx"; ///
 
-/// `FactionTemplate.dbc`: how a unit of a faction stands to others (`dmangos.world.relations`).
+/// `FactionTemplate.dbc`: how a unit of a faction stands to others (`dmangos.world.combat.relations`).
 struct FactionTemplateEntry
 {
     uint id;

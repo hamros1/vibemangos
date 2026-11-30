@@ -1092,7 +1092,7 @@ unittest
     import dmangos.world.objects.movement : MovementFlags, MoveType, Position;
     import dmangos.world.creatures.pet : PetState;
     import dmangos.world.testdata : testClientData;
-    import dmangos.world.unit : UnitRef;
+    import dmangos.world.combat.unit : UnitRef;
 
     const directory = buildPath(tempDir, "dmangos-swim-path-" ~ thisProcessID.to!string);
     const maps = buildPath(directory, "maps"), mmaps = buildPath(directory, "mmaps");

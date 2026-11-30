@@ -15,7 +15,7 @@ import dmangos.world.auras : Aura, AuraType;
 import dmangos.world.caster : Caster;
 import dmangos.world.spellids;
 import dmangos.world.spells : SpellInfo;
-import dmangos.world.unit : UnitKind, UnitRef;
+import dmangos.world.combat.unit : UnitKind, UnitRef;
 
 /// Whether effect `j` of `spell` is an aura effect among `effects` (bits; 0: all).
 bool isAuraEffect(const(SpellInfo)* spell, size_t j, ubyte effects = 0) pure nothrow @nogc @safe
@@ -80,7 +80,7 @@ void applyAura(ref Caster caster, const(SpellInfo)* spell, size_t i, UnitRef tar
     import dmangos.world.auras : makeAura;
     import dmangos.world.spellcast : heartbeatResistChance;
     import dmangos.world.spellmods : SpellModOp;
-    import dmangos.world.unit : Blow, dealDamage;
+    import dmangos.world.combat.unit : Blow, dealDamage;
     import dmangos.world.objects.updatefields : UNIT_FIELD_RESISTANCES;
 
     foreach (j; 0 .. i)
@@ -347,7 +347,7 @@ package bool channelAuraActive(UnitRef victim, Aura aura, bool allowFinalTick = 
     import dmangos.world.objects : UpdateValues;
     import dmangos.world.cluster.replication : Replica;
     import dmangos.world.objects.updatefields : TypeId, UNIT_CHANNEL_SPELL, UNIT_FIELD_CHANNEL_OBJECT, UNIT_FIELD_HEALTH;
-    import dmangos.world.unit : UnitKind;
+    import dmangos.world.combat.unit : UnitKind;
 
     if (!(aura.spell.attributesEx & (0x04 | 0x40)) || aura.detachedChannel)
         return true;
@@ -391,7 +391,7 @@ private uint creaturePeriodicDamage(UnitRef victim, const(SpellInfo)* spell, uin
  */
 void periodicTick(ref Caster caster, imported!"dmangos.world.creatures.creature".Creature target, Aura aura, size_t i)
 {
-    import dmangos.world.unit : Blow, dealDamage;
+    import dmangos.world.combat.unit : Blow, dealDamage;
 
     if (!target.alive || !caster)
         return;
@@ -471,7 +471,7 @@ void leechTick(ref Caster caster, UnitRef victim, Aura aura, size_t i, uint dama
     import dmangos.world.spelldamage : SpellHeal, spellHeal;
     import dmangos.world.spellmods : SpellModOp;
     import dmangos.world.opcodes : Opcode;
-    import dmangos.world.unit : Blow, dealDamage;
+    import dmangos.world.combat.unit : Blow, dealDamage;
 
     if (!victim || !victim.alive)
         return;
@@ -504,7 +504,7 @@ void funnelTick(ref Caster caster, UnitRef beneficiary, Aura aura, size_t i, uin
     import dmangos.protocol.spell : nonMeleeDamageLog;
     import dmangos.world.spelldamage : SpellHeal, spellHeal;
     import dmangos.world.opcodes : Opcode;
-    import dmangos.world.unit : Blow, dealDamage;
+    import dmangos.world.combat.unit : Blow, dealDamage;
 
     if (!beneficiary || !beneficiary.alive || !caster.alive || amount == 0)
         return;

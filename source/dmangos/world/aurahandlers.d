@@ -59,7 +59,7 @@ mixin template AuraHandlers()
     import dmangos.world.objects.movement : baseMoveSpeed, MoveType;
     import dmangos.world.opcodes;
     import dmangos.world.player : DeathState;
-    import dmangos.world.relations : canAttack;
+    import dmangos.world.combat.relations : canAttack;
     import dmangos.world.spellcast : duration, effectValue, heartbeatResistChance, SpellTargets, TargetFlags;
     import dmangos.world.combat : armorReducedDamage;
     import dmangos.world.packets : ServerStandStateUpdate;
@@ -385,10 +385,10 @@ private:
      * amount, in its spell's school (`SMSG_SPELLDAMAGESHIELD`).
      */
     package void damageShields(UnitRef attacker,
-        scope imported!"dmangos.world.unit".SwingRetaliationReply reply = null)
+        scope imported!"dmangos.world.combat.unit".SwingRetaliationReply reply = null)
     {
         import dmangos.bytes : ByteWriter;
-        import dmangos.world.unit : Blow, dealDamage;
+        import dmangos.world.combat.unit : Blow, dealDamage;
 
         if (player is null || !attacker)
             return;
@@ -1243,7 +1243,7 @@ private:
             if (aura.type(i) == AuraType.periodicLeech && !attacker && aura.caster && aura.caster <= uint.max)
                 return imported!"dmangos.world.spellauras".remoteLeechTick(context, unit, aura, i, damage);
             const absorbed = absorbIncoming(aura.spell.casting.school, damage);
-            import dmangos.world.unit : Blow, dealDamage;
+            import dmangos.world.combat.unit : Blow, dealDamage;
 
             if (aura.type(i) != AuraType.periodicLeech)
             {
@@ -1276,7 +1276,7 @@ private:
         }
         if (aura.type(i) == AuraType.periodicHeal) // what the healer's class rules do at its ticks
             if (auto healer = map.unit(aura.caster))
-                if (healer.kind == imported!"dmangos.world.unit".UnitKind.player)
+                if (healer.kind == imported!"dmangos.world.combat.unit".UnitKind.player)
                     healer.session.classHealed(aura.spell, unit);
         const health = v.get!UNIT_FIELD_HEALTH, maxHealth = v.get!UNIT_FIELD_MAXHEALTH;
         if (health >= maxHealth)
@@ -1290,7 +1290,7 @@ private:
                 import dmangos.world.spellmods : SpellModOp;
 
                 int threat = health + healed > maxHealth ? maxHealth - health : healed;
-                if (healer.kind == imported!"dmangos.world.unit".UnitKind.player) // less by the healer's talents
+                if (healer.kind == imported!"dmangos.world.combat.unit".UnitKind.player) // less by the healer's talents
                     threat = healer.session.spellMod(SpellModOp.threat, aura.spell, threat);
                 imported!"dmangos.world.creatures.creatureai".assistThreat(map, threateners, healer, threat > 0 ? threat : 0,
                     *aura.spell);

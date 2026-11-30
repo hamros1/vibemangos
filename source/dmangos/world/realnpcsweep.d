@@ -40,7 +40,7 @@ import dmangos.world.realspellsweep : auraMeasureName, auraMeasureOn, harms, isI
 import dmangos.world.spellids : AuraType, ImplicitTarget, SpellEffect;
 import dmangos.world.spells : SpellInfo;
 import dmangos.world.testclient : TestClient;
-import dmangos.world.unit : UnitKind, UnitRef;
+import dmangos.world.combat.unit : UnitKind, UnitRef;
 import dmangos.world.objects.updatefields;
 import dmangos.world.data.worlddata : WorldData;
 
@@ -307,7 +307,7 @@ private uint[][string] scriptSpells(const WorldData data)
 private bool notDoneByCreatures(const ref SpellInfo spell, size_t effect)
 {
     import dmangos.world.spelleffects : doneBy;
-    import dmangos.world.unit : UnitKind;
+    import dmangos.world.combat.unit : UnitKind;
 
     return !doneBy(UnitKind.creature, spell, effect);
 }
@@ -392,7 +392,7 @@ private final class NpcSweeper
         import dmangos.world.creatures.eventai : castForceTargetSelf;
         import dmangos.world.objects.movement : jumpGravity, MovementFlags, MovementInfo;
         import dmangos.world.packets : ClientTeleportAck;
-        import dmangos.world.relations : canAttack;
+        import dmangos.world.combat.relations : canAttack;
         import dmangos.world.spellcast : castTime, isNextMeleeSwingSpell, radius, range;
 
         auto context = w.context;
@@ -651,7 +651,7 @@ private final class NpcSweeper
         const raisesHero = s.hasEffect(SpellEffect.resurrect) || s.hasEffect(SpellEffect.resurrectNew);
         if (raisesHero)
         {
-            import dmangos.world.unit : Blow;
+            import dmangos.world.combat.unit : Blow;
 
             me.sufferDamage(UnitRef.init, 100_000_000, Blow.spell());
         }
@@ -1248,7 +1248,7 @@ private void putAura(UnitRef unit, const(SpellInfo)* spell, ulong caster)
 {
     import dmangos.world.auras : makeAura;
     import dmangos.world.spellcast : effectValue;
-    import dmangos.world.unit : UnitKind;
+    import dmangos.world.combat.unit : UnitKind;
 
     auto aura = makeAura(spell, caster, 60, 60_000, !harms(*spell),
         [effectValue(*spell, 0, 60, 0), effectValue(*spell, 1, 60, 0), effectValue(*spell, 2, 60, 0)]);

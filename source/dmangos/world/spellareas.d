@@ -14,7 +14,7 @@ import dmangos.world.objects.dynobject : DynamicObject;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.spellcast : SpellTargets;
 import dmangos.world.spells : SpellInfo;
-import dmangos.world.unit : UnitRef;
+import dmangos.world.combat.unit : UnitRef;
 
 /// Persistent effects that strike directly on each area tick.
 bool damagingGroundEffect(const ref SpellInfo spell, size_t effect)
@@ -45,7 +45,7 @@ void hitGroundTarget(ref Caster caster, const(SpellInfo)* spell, UnitRef target,
 bool admitGroundDamage(UnitRef target, const(SpellInfo)* spell, ulong caster, uint level, int remaining)
 {
     import dmangos.world.auras : hiddenTargetDebuff, makeAura;
-    import dmangos.world.unit : UnitKind;
+    import dmangos.world.combat.unit : UnitKind;
 
     if (!hiddenTargetDebuff(*spell))
         return true;
@@ -67,7 +67,7 @@ bool admitGroundDamage(UnitRef target, const(SpellInfo)* spell, ulong caster, ui
 bool refreshGroundAura(UnitRef victim, const(SpellInfo)* spell, size_t effect, ulong caster, uint level,
     int remaining, const int[3] values)
 {
-    import dmangos.world.unit : UnitKind;
+    import dmangos.world.combat.unit : UnitKind;
 
     if (remaining <= 0)
         return false;
@@ -252,10 +252,10 @@ private void tickReplicas(ref Caster caster, const ref PersistentArea area, bool
     import dmangos.cluster.protocol : AreaDamage;
     import dmangos.world.auras : AuraType;
     import dmangos.world.combat : creatureTypeHumanoid, creatureTypes;
-    import dmangos.world.relations : canAttack;
+    import dmangos.world.combat.relations : canAttack;
     import dmangos.world.cluster.replication : Replica;
     import dmangos.world.spellmods : SpellModOp;
-    import dmangos.world.unit : UnitRef, combatRelations;
+    import dmangos.world.combat.unit : UnitRef, combatRelations;
     import dmangos.world.objects.updatefields : OBJECT_FIELD_ENTRY, TypeId;
 
     auto context = caster.context;
@@ -313,7 +313,7 @@ private void tickReplicas(ref Caster caster, const ref PersistentArea area, bool
 void updatePersistentAreas(ref Caster caster, ref PersistentArea[] areas, int diff)
 {
     import std.algorithm.comparison : min;
-    import dmangos.world.unit : Blow, dealDamage, UnitKind;
+    import dmangos.world.combat.unit : Blow, dealDamage, UnitKind;
 
     auto map = caster.map;
     const clustered = caster.context.cluster.sendAreaDamage !is null;
@@ -418,7 +418,7 @@ void updatePersistentAreas(ref Caster caster, ref PersistentArea[] areas, int di
 /// `guid` loses `caster`'s aura of the persistent area of `spell`.
 private void loseAreaAura(ref Caster caster, ulong guid, const(SpellInfo)* spell)
 {
-    import dmangos.world.unit : UnitKind;
+    import dmangos.world.combat.unit : UnitKind;
 
     auto unit = caster.map.unit(guid);
     final switch (unit.kind)

@@ -22,7 +22,7 @@ immutable Position[2] muster = [Position(-243.75f, -431.32f, 20, 2.59f), Positio
 mixin template ValleyAssaults()
 {
     import dmangos.world.instances.alteracassaults;
-    import dmangos.world.relations : ReputationRank;
+    import dmangos.world.combat.relations : ReputationRank;
     import dmangos.world.instances.bgqueue : BattlegroundStatus;
     import dmangos.script.api : EntityRef, Location, QuestProgress;
     import std.algorithm.searching : canFind;

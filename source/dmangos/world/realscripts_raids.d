@@ -2491,7 +2491,7 @@ unittest
     import dmangos.bytes : ByteReader, ByteWriter;
     import dmangos.world.objects.movement : jumpGravity, MovementFlags, MovementInfo;
     import dmangos.world.opcodes : Opcode;
-    import dmangos.world.unit : Blow, dealDamage;
+    import dmangos.world.combat.unit : Blow, dealDamage;
     import std.algorithm.comparison : min;
 
     enum uint stalagg = 15_929, feugen = 15_930;
@@ -3411,7 +3411,7 @@ unittest
     if (!haveRealData())
         return;
     import dmangos.script.api : ActionResult;
-    import dmangos.world.relations : canAttack;
+    import dmangos.world.combat.relations : canAttack;
     import dmangos.world.objects.updatefields : UNIT_FIELD_CHARMEDBY, UNIT_FIELD_FACTIONTEMPLATE;
     const at = spawnOf(533, 15990);
     auto s = new Scene(533, Position(at.x, at.y, at.z),
@@ -4553,7 +4553,7 @@ unittest
         s.all(npcChainedSpirit).length, spirits));
     // A player he slays a spirit brings back, though none of them is one he remembers summoning.
     {
-        import dmangos.world.unit : Blow, dealDamage;
+        import dmangos.world.combat.unit : Blow, dealDamage;
 
         mortal(s);
         dealDamage(s.map.unitOf(mandokir), s.heroUnit(1), s.hero(1).values.get!UNIT_FIELD_HEALTH + 1, Blow.spell());

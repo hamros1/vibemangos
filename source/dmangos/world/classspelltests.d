@@ -33,7 +33,7 @@ import dmangos.world.spellcast : SpellCastResult, SpellTargets, TargetFlags;
 import dmangos.world.spells : SpellInfo, SpellProcEvent;
 import dmangos.world.testclient;
 import dmangos.world.testdata;
-import dmangos.world.unit : Blow, dealDamage;
+import dmangos.world.combat.unit : Blow, dealDamage;
 import dmangos.world.objects.updatefields;
 
 /// A player of a class, level 60, beside a hostile creature (level 1, 10000 health, no armor) facing it.

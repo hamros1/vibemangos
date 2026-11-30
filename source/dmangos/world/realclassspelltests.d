@@ -409,7 +409,7 @@ unittest
 unittest
 {
     import dmangos.world.combat : MeleeDamage, MeleeHitOutcome;
-    import dmangos.world.unit : Blow, dealDamage;
+    import dmangos.world.combat.unit : Blow, dealDamage;
 
     if (!haveRealData())
         return;
@@ -440,7 +440,7 @@ unittest
 unittest
 {
     import dmangos.world.combat : MeleeDamage, MeleeHitOutcome;
-    import dmangos.world.unit : Blow, dealDamage;
+    import dmangos.world.combat.unit : Blow, dealDamage;
 
     if (!haveRealData())
         return;

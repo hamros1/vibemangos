@@ -421,7 +421,7 @@ Decisions taken on 2026-11-17:
    * Change: `Unit` in players and creatures; melee, spells, auras and death as functions over
      units; `Combatant` and `CreatureCombatant` go.
    * Gate: the combat, pet, duel and script tests pass unchanged. This step is what PvP needs.
-   * Done (2026-11-17) as `dmangos.world.unit`. A `UnitRef` value (a session or a creature, and its
+   * Done (2026-11-17) as `dmangos.world.combat.unit`. A `UnitRef` value (a session or a creature, and its
      map) replaces the interface and the adapter. `dealDamage` replaces six paths: three to a player
      (`hitByCreature`, `takeDamageFrom`, `hitByCreatureSpell`) and three to a creature (the player's
      swing, `spellAttacked`, `CreatureCombatant.takeHit`).

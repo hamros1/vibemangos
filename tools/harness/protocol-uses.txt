@@ -11,8 +11,8 @@ world/instances/bgqueue.d 1
 world/characterdb.d 4
 world/charscreen.d 1
 world/cluster/clusterbridge.d 2
-world/combat.d 1
-world/combathandlers.d 1
+world/combat/package.d 1
+world/combat/combathandlers.d 1
 world/context.d 3
 world/corpse.d 2
 world/creatures/creature.d 4
@@ -38,7 +38,7 @@ world/gm/quest.d 1
 world/gm/ticket.d 1
 world/social/group.d 1
 world/social/grouphandlers.d 1
-world/honor.d 1
+world/combat/honor.d 1
 world/instances/instancescripting.d 3
 world/inworld.d 5
 world/itemuse.d 1
@@ -54,7 +54,7 @@ world/moveorders.d 3
 world/objects/objectrespawns.d 4
 world/objects/objectscripts.d 1
 world/creatures/pethandlers.d 4
-world/pvp.d 2
+world/combat/pvp.d 2
 world/queries.d 3
 world/questhandlers.d 2
 world/cluster/regionrecovery.d 2

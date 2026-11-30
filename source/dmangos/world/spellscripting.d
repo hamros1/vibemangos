@@ -23,7 +23,7 @@ ActionResult playVisual(Map world, EntityRef who, uint kit)
 {
     import dmangos.bytes : ByteWriter;
     import dmangos.world.opcodes : Opcode;
-    import dmangos.world.unit : UnitKind;
+    import dmangos.world.combat.unit : UnitKind;
 
     if (world is null)
         return ActionResult.notHere;
@@ -43,8 +43,8 @@ ActionResult playVisual(Map world, EntityRef who, uint kit)
 /// `AnyUnfriendlyUnitInObjectRangeCheck` and `IsEnemy`), as many as `into` holds.
 size_t enemiesNear(Map world, EntityRef of, float range, EntityRef[] into)
 {
-    import dmangos.world.relations : isEnemy;
-    import dmangos.world.unit : UnitKind;
+    import dmangos.world.combat.relations : isEnemy;
+    import dmangos.world.combat.unit : UnitKind;
 
     enum uint critter = 8; // CREATURE_TYPE_CRITTER
     if (world is null)
@@ -80,7 +80,7 @@ bool inCombat(Map world, EntityRef who)
 /// A unit's aura of `spell` goes.
 ActionResult removeAura(Map world, EntityRef who, uint spell)
 {
-    import dmangos.world.unit : UnitKind;
+    import dmangos.world.combat.unit : UnitKind;
 
     if (world is null)
         return ActionResult.notHere;
@@ -114,7 +114,7 @@ uint nativeDisplay(Map world, EntityRef who)
 /// The transform aura of `spell` on a player shows `model`: its model now, and again when a newer one goes.
 ActionResult transformModel(Map world, EntityRef who, uint spell, uint model)
 {
-    import dmangos.world.unit : UnitKind;
+    import dmangos.world.combat.unit : UnitKind;
 
     if (world is null)
         return ActionResult.notHere;
@@ -127,7 +127,7 @@ ActionResult transformModel(Map world, EntityRef who, uint spell, uint model)
 /// Byte `index` of a player's `UNIT_FIELD_BYTES_0` (0 its race, 2 its sex); `otherwise` for anything else.
 ubyte playerByte(Map world, EntityRef who, uint index, ubyte otherwise)
 {
-    import dmangos.world.unit : UnitKind;
+    import dmangos.world.combat.unit : UnitKind;
 
     if (world is null)
         return otherwise;
@@ -141,7 +141,7 @@ ActionResult playSound(Map world, EntityRef player, uint sound)
 {
     import dmangos.bytes : ByteWriter;
     import dmangos.world.opcodes : Opcode;
-    import dmangos.world.unit : UnitKind;
+    import dmangos.world.combat.unit : UnitKind;
 
     if (world is null)
         return ActionResult.notHere;

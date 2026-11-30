@@ -487,7 +487,7 @@ mixin template CreatureScripting()
                     return other.ai.castFor(world_, spellId, target.guid, triggered);
                 // A player its spell made cast one back (Blood Siphon's: the raider's blood into Hakkar), triggered.
                 auto unit = world_.unit(caster.guid);
-                if (unit.kind == imported!"dmangos.world.unit".UnitKind.player && triggered)
+                if (unit.kind == imported!"dmangos.world.combat.unit".UnitKind.player && triggered)
                 {
                     if (!unit.alive)
                         return ActionResult.notAllowed;
@@ -1033,7 +1033,7 @@ mixin template CreatureScripting()
 
     ActionResult hostTeleportPlayer(EntityRef who, Location at)
     {
-        import dmangos.world.unit : UnitKind;
+        import dmangos.world.combat.unit : UnitKind;
 
         auto map = world_;
         if (map is null)
@@ -1227,7 +1227,7 @@ mixin template CreatureScripting()
 
     uint hostItemCount(EntityRef player, uint item)
     {
-        import dmangos.world.unit : UnitKind;
+        import dmangos.world.combat.unit : UnitKind;
 
         auto unit = world_ is null ? UnitRef.init : world_.unit(player.guid);
         if (!unit || unit.kind != UnitKind.player || unit.session.player is null)
@@ -1237,7 +1237,7 @@ mixin template CreatureScripting()
 
     uint hostGiveItem(EntityRef player, uint item, uint count)
     {
-        import dmangos.world.unit : UnitKind;
+        import dmangos.world.combat.unit : UnitKind;
 
         auto unit = world_ is null ? UnitRef.init : world_.unit(player.guid);
         if (!unit || unit.kind != UnitKind.player || unit.session.player is null || count == 0)
@@ -1284,7 +1284,7 @@ mixin template CreatureScripting()
         import std.algorithm.sorting : sort;
         import std.random : uniform;
         import dmangos.world.defines : Power;
-        import dmangos.world.unit : UnitKind;
+        import dmangos.world.combat.unit : UnitKind;
 
         if (world_ is null || threat.length == 0)
             return EntityRef.init;
@@ -1499,7 +1499,7 @@ mixin template CreatureScripting()
 
     ubyte hostClassOf(EntityRef who)
     {
-        import dmangos.world.unit : UnitKind;
+        import dmangos.world.combat.unit : UnitKind;
 
         if (world_ is null || !who.isPlayer)
             return 0;
@@ -1522,7 +1522,7 @@ mixin template CreatureScripting()
     /// The session of a player on its map; null if `who` is no player here.
     private auto playerSession(EntityRef who)
     {
-        import dmangos.world.unit : UnitKind;
+        import dmangos.world.combat.unit : UnitKind;
 
         if (world_ is null || !who.isPlayer)
             return null;

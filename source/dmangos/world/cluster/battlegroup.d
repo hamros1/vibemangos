@@ -128,7 +128,7 @@ unittest
     import dmangos.world.social.group : GroupUpdate, MemberStatus;
     import dmangos.world.opcodes : ChatType, Language;
     import dmangos.world.packets : ClientTextEmote;
-    import dmangos.world.pvp : pvpFlagMs;
+    import dmangos.world.combat.pvp : pvpFlagMs;
     import dmangos.world.testclient;
     import dmangos.world.testdata : mapEasternKingdoms, mapWarsongGulch, testClientData, testWorldData;
 
