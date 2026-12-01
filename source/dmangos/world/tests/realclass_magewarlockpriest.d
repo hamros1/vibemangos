@@ -2152,3 +2152,115 @@ unittest
     assert(me.player.inventory.count(6265) == 1, "a Soul Shard");
     assert(me.player.auras.find(18371) !is null, "Soul Siphon");
 }
+
+/// The amounts of the periodic logs of `spell` on `target` `who` was sent since the last read.
+private uint[] periodicAmounts(ref TestClient who, ulong target, uint spell)
+{
+    uint[] amounts;
+    foreach (p; who.read())
+        if (p.opcode == Opcode.SMSG_PERIODICAURALOG)
+        {
+            auto r = ByteReader(p.body_);
+            if (r.readPackedGuid() != target)
+                continue;
+            r.readPackedGuid();
+            if (r.read!uint != spell)
+                continue;
+            r.read!uint; // the count
+            r.read!uint; // the aura type
+            amounts ~= r.read!uint;
+        }
+    return amounts;
+}
+
+/// Two players flagged, as two fighting are.
+private void bothFlagged(Character a, Character b)
+{
+    import dmangos.world.core.defines : UnitFlags;
+
+    foreach (who; [a.player, b.player])
+        who.values.set!UNIT_FIELD_FLAGS(who.values.get!UNIT_FIELD_FLAGS | UnitFlags.pvp);
+}
+
+/// Curse of Agony (980) on a player: its ticks grow as on a creature (its script: weak first, strong last), not twelve
+/// equal ones (audit 2026-12-01, R03).
+unittest
+{
+    if (!haveRealData())
+        return;
+    enum uint agony = 980;
+    auto w = RealWorld.make();
+    auto who = w.character(1120, "Cursor", warlock, 60, [agony], raceOrc);
+    auto human = w.character(1121, "Tirion", PlayerClass.warrior, 60, []);
+    auto me = who.session.inWorld, victim = human.session.inWorld;
+    uint[] ticks;
+    foreach (_; 0 .. 10) // (a curse may miss)
+    {
+        bothFlagged(me, victim);
+        topUp(who);
+        w.now += 2.seconds;
+        w.castAt(who, agony, victim.player.guid);
+        if (victim.player.auras.find(agony) is null)
+            continue;
+        who.read();
+        foreach (__; 0 .. 26)
+        {
+            victim.player.values.set!UNIT_FIELD_HEALTH(victim.player.values.get!UNIT_FIELD_MAXHEALTH);
+            w.now += 1.seconds;
+            human.session.update(1.seconds); // its auras tick in its own session
+            ticks ~= periodicAmounts(who, victim.player.guid, agony);
+        }
+        break;
+    }
+    assert(ticks.length >= 10 && ticks[0] < ticks[$ - 1], format!"its ticks grow: %s"(ticks));
+}
+
+/// Hellfire (1949) hurts its caster too, as its own effect says (audit 2026-12-01, R04).
+unittest
+{
+    if (!haveRealData())
+        return;
+    enum uint hellfire = 1949;
+    auto w = RealWorld.make();
+    auto who = w.character(1122, "Burner", warlock, 60, [hellfire]);
+    auto me = who.session.inWorld;
+    topUp(who);
+    const before = me.player.values.get!UNIT_FIELD_HEALTH;
+    assert(w.cast_(who, hellfire) == SpellCastResult.ok);
+    pass(w, who, 3.seconds);
+    assert(me.player.values.get!UNIT_FIELD_HEALTH < before, "the warlock burns too");
+}
+
+/// Shadow Word: Pain (589) ticking on a player heals its priest under Vampiric Embrace (15286) there, as on a creature:
+/// the caster's procs on its own damage over time (audit 2026-12-01, R02).
+unittest
+{
+    if (!haveRealData())
+        return;
+    enum uint pain = 589, embrace = 15286;
+    auto w = RealWorld.make();
+    auto who = w.character(1123, "Shade", priest, 60, [pain, embrace], 8); // a troll (an orc may be no priest)
+    auto human = w.character(1124, "Bolvar", PlayerClass.warrior, 60, []);
+    auto me = who.session.inWorld, victim = human.session.inWorld;
+    bool healed;
+    foreach (_; 0 .. 10) // (a spell may miss)
+    {
+        bothFlagged(me, victim);
+        topUp(who);
+        w.now += 2.seconds;
+        w.castAt(who, embrace, victim.player.guid);
+        w.now += 2.seconds;
+        w.castAt(who, pain, victim.player.guid);
+        if (victim.player.auras.find(embrace) is null || victim.player.auras.find(pain) is null)
+            continue;
+        me.player.values.set!UNIT_FIELD_HEALTH(100u);
+        foreach (__; 0 .. 7)
+        {
+            w.now += 1.seconds;
+            human.session.update(1.seconds);
+        }
+        healed = me.player.values.get!UNIT_FIELD_HEALTH > 100;
+        break;
+    }
+    assert(healed, "Vampiric Embrace's heal from the pain's ticks");
+}

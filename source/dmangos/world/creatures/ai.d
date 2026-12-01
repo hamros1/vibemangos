@@ -593,6 +593,8 @@ private:
         r.controller = me.meleeController;
         r.playerOwned = r.controller != 0;
         r.playerFlags = me.controllerPlayerFlags;
+        r.duelTeam = me.controllerDuelTeam; // its controller's duel (audit 2026-12-01, R12)
+        r.duelArbiter = me.controllerDuelArbiter;
         return r;
     }
 

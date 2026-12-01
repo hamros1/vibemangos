@@ -228,6 +228,7 @@ final class Guardians
         g.generator = new FollowMovement(me.player.guid, guardianFollowDistance, guardianFollowAngle);
         me.map.flushObjectChanges(g);
         guardians_ ~= g.guid;
+        imported!"dmangos.world.combat.duelhandlers".Dueling.duelToCreatures(me); // its owner's duel, if one is on
         return true;
     }
 

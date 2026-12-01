@@ -76,6 +76,29 @@ package(dmangos.world):
     }
 
     /// Whether this player is in a duel that has begun with `guid`.
+    /**
+     * `side`'s pet and guardians carry its duel (its team and flag) for the relations, so that they fight its opponent
+     * and are fought by it as `side` is (audit 2026-12-01, R12).
+     */
+    package(dmangos.world) static void duelToCreatures(Character side)
+    {
+        import dmangos.world.objects.updatefields : PLAYER_DUEL_ARBITER, PLAYER_DUEL_TEAM;
+
+        if (side is null || side.player is null)
+            return;
+        const team = side.player.values.get!PLAYER_DUEL_TEAM, arbiter = side.player.values.get!PLAYER_DUEL_ARBITER;
+        if (auto pet = side.pets.ownPet)
+        {
+            pet.controllerDuelTeam = team;
+            pet.controllerDuelArbiter = arbiter;
+        }
+        foreach (guardian; side.guardians.ownGuardians())
+        {
+            guardian.controllerDuelTeam = team;
+            guardian.controllerDuelArbiter = arbiter;
+        }
+    }
+
     package(dmangos.world) bool duelingWith(ulong guid)
     {
         return duel !is null && duel.startTime != 0 && duel.opponent == guid;
@@ -124,6 +147,7 @@ package(dmangos.world):
             side.dueling.duel = state;
             side.player.values.set!PLAYER_DUEL_ARBITER(arbiter);
             side.flushPlayerChanges();
+            duelToCreatures(side);
         }
     }
 
@@ -172,6 +196,8 @@ package(dmangos.world):
             {
                 me.player.values.set!PLAYER_DUEL_TEAM(1u);
                 other.me.player.values.set!PLAYER_DUEL_TEAM(2u);
+                duelToCreatures(me);
+                duelToCreatures(other.me);
                 duel.startTimer = other.duel.startTimer = 0;
                 duel.startTime = other.duel.startTime = now;
                 me.flushPlayerChanges();
@@ -252,6 +278,7 @@ package(dmangos.world):
                     side.me.auras.removeAura(aura);
             side.me.player.values.set!PLAYER_DUEL_ARBITER(0UL);
             side.me.player.values.set!PLAYER_DUEL_TEAM(0u);
+            duelToCreatures(side.me);
             side.duel = null;
             side.me.flushPlayerChanges();
         }

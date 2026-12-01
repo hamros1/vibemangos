@@ -407,6 +407,7 @@ final class Pets
         me.map.addObject(creature);
         me.map.wake(creature.guid);
         pet_ = creature;
+        imported!"dmangos.world.combat.duelhandlers".Dueling.duelToCreatures(me); // its owner's duel, if one is on
         // What only its owner sees, now that it is there.
         if (state.type == PetType.hunter)
         {

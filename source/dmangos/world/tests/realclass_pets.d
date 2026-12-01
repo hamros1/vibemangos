@@ -917,3 +917,55 @@ unittest
     }
     assert(struck, "the kobold took Thunderstomp's damage");
 }
+
+/// A pet's relations are its owner's: a flagged ally may not attack it nor it the ally; an enemy faction's flagged
+/// player may; in a duel, its owner's opponent is its enemy (audit 2026-12-01, R12).
+unittest
+{
+    if (!haveRealData())
+        return;
+    import dmangos.world.combat.duelhandlers : Dueling;
+    import dmangos.world.combat.relations : canAttack;
+
+    auto w = RealWorld.make();
+    auto owner = w.character(21, "Gul'dan", classWarlock, 60, []);
+    auto imp = warlockWith(w, owner, summonImp);
+    auto ally = w.character(22, "Medivh", classWarlock, 60, []);
+    auto orc = w.character(23, "Ner'zhul", classWarlock, 60, [], raceOrc);
+    flagBoth(owner, ally);
+    flagBoth(owner, orc);
+    imp.values.set!UNIT_FIELD_FLAGS(imp.values.get!UNIT_FIELD_FLAGS | imported!"dmangos.world.core.defines".UnitFlags.pvp);
+    const client = w.context.clientData;
+    auto a = ally.session.inWorld, o = orc.session.inWorld, me = owner.session.inWorld;
+    assert(!canAttack(a.melee.relatingNow(), imp.ai.relatingOf(), client), "an ally may not attack the pet");
+    assert(!canAttack(imp.ai.relatingOf(), a.melee.relatingNow(), client), "nor the pet the ally");
+    assert(canAttack(o.melee.relatingNow(), imp.ai.relatingOf(), client), "an enemy may");
+    // A duel between the two allies: the pet fights its owner's opponent.
+    me.player.values.set!PLAYER_DUEL_ARBITER(77UL);
+    a.player.values.set!PLAYER_DUEL_ARBITER(77UL);
+    me.player.values.set!PLAYER_DUEL_TEAM(1u);
+    a.player.values.set!PLAYER_DUEL_TEAM(2u);
+    Dueling.duelToCreatures(me);
+    assert(canAttack(imp.ai.relatingOf(), a.melee.relatingNow(), client), "in the duel, the opponent");
+}
+
+/// Chain Heal (1064) jumps to an injured pet beside its first target, as to a player (audit 2026-12-01, R08).
+unittest
+{
+    if (!haveRealData())
+        return;
+    enum uint chainHeal = 1064;
+    enum ubyte classShaman = 7;
+    auto w = RealWorld.make();
+    auto warlock = w.character(24, "Gul'dan", classWarlock, 60, [], raceOrc);
+    auto imp = warlockWith(w, warlock, summonImp);
+    auto shaman = w.character(25, "Thrall", classShaman, 60, [chainHeal], raceOrc);
+    auto me = warlock.session.inWorld;
+    imp.values.set!UNIT_FIELD_HEALTH(1u);
+    me.player.values.set!UNIT_FIELD_HEALTH(me.player.values.get!UNIT_FIELD_MAXHEALTH - 100);
+    shaman.session.inWorld.player.values.set!UNIT_FIELD_POWER1(0, 10_000u);
+    w.now += 2.seconds;
+    assert(w.castAt(shaman, chainHeal, me.player.guid) == imported!"dmangos.world.spells.casting".SpellCastResult.ok);
+    pass(w, shaman, 3.seconds);
+    assert(imp.values.get!UNIT_FIELD_HEALTH > 1, "the imp healed by the jump");
+}
