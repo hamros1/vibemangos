@@ -1465,7 +1465,7 @@ mixin template PetHandlers()
             return;
         player.inventory.destroyCount(food.proto.entry, 1);
         flushInventory();
-        castCustom(feedPetEffect, pet_.guid, CustomValues.first(benefit / ticks));
+        classRules.castCustom(feedPetEffect, pet_.guid, CustomValues.first(benefit / ticks));
     }
 
     /// The owner reaches a new level: a demon rises with its master.

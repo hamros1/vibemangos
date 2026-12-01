@@ -176,10 +176,10 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
     auto p = caster.character; // a player's cast: what is its own
     auto ai = caster.ai;       // a creature's
     if (p !is null)
-        p.effectCustom = c.custom;
+        p.classRules.effectCustom = c.custom;
     scope (exit)
         if (p !is null)
-            p.effectCustom = typeof(p.effectCustom).init;
+            p.classRules.effectCustom = typeof(p.classRules.effectCustom).init;
     const value = p !is null ? p.effectAmount(spell, i)
         : c.custom.has(i) ? c.custom.values[i] : ai.effectAmount(spell, i);
     final switch (effect) // every effect decided: done, or listed as not done below
@@ -199,7 +199,7 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
         if (!atFriends && !mayHurt(caster, victim))
             break;
         // (its modifiers, `SPELLMOD_DAMAGE`, on the damage with the spell power)
-        auto damage = p !is null ? p.classSchoolDamage(spell, i, target, value) : value;
+        auto damage = p !is null ? p.classRules.schoolDamage(spell, i, target, value) : value;
         if (p is null) // a creature's: its spell's script may set the amount (`EffectDamage`: Thundercrash)
             damage = ai.effectDamageScript(spell, i, target, damage);
         spellDamage(caster, spell, victim, damage > 0 ? damage : 0, spell.casting.school,
@@ -216,7 +216,7 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
 
         if (p !is null)
         {
-            if (p.classDummyEffect(spell, i, target, value, c.castItemEntry) || p.spellEffectScript(spell, i, target, value))
+            if (p.classRules.dummyEffect(spell, i, target, value, c.castItemEntry) || p.spellEffectScript(spell, i, target, value))
                 break;
             context.startScript(DbScriptType.spell, spell.id, map, caster.guid, target ? target : c.targets.gameObject);
         }
@@ -730,7 +730,7 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
         break;
     case SpellEffect.summonPossessed: // SPELL_EFFECT_SUMMON_POSSESSED: a creature the caster becomes (Eye of Kilrogg)
         if (c.once(i))
-            p.summonPossessedEffect(spell, i);
+            p.classRules.summonPossessedEffect(spell, i);
         break;
     case SpellEffect.summonPlayer: // SPELL_EFFECT_SUMMON_PLAYER: the target asked to come (`dmangos.world.objects.rituals`)
         if (c.once(i))

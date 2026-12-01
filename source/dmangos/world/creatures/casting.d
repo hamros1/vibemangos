@@ -1389,7 +1389,7 @@ mixin template CreatureCasting()
                         // to proc on (Magic Absorption).
                         if (other.kind == imported!"dmangos.world.combat.unit".UnitKind.player)
                         {
-                            if (miss == SpellMissInfo.none && !sendingBack && other.session.reflectsSpell(spell))
+                            if (miss == SpellMissInfo.none && !sendingBack && other.session.classRules.reflectsSpell(spell))
                             {
                                 miss = SpellMissInfo.reflect;
                                 reflectedBy ~= other;
@@ -1402,9 +1402,9 @@ mixin template CreatureCasting()
             results ~= TargetResult(guid, miss);
         }
         foreach (other; reflectedBy)
-            other.session.reflectBack(spell, me.guid);
+            other.session.classRules.reflectBack(spell, me.guid);
         foreach (other; resistedBy)
-            other.session.spellResistedBy(spell, world_.unit(me.guid));
+            other.session.classRules.spellResistedBy(spell, world_.unit(me.guid));
         auto targets = targetsOf(target);
         if (namedShape == ImplicitTarget.enumUnitsScriptAoeAtDestLoc && hasNamedCenter)
         {

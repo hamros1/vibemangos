@@ -47,7 +47,7 @@ AuraCast auraCast(ref Caster caster, const(SpellInfo)* spell, ubyte effects)
         if (isAuraEffect(spell, j, effects))
             a.values[j] = caster.effectAmount(spell, j);
     if (auto p = caster.character)
-        p.classAuraValues(spell, a.values); // Rip's and Rupture's attack power, Mana Shield's spell power
+        p.classRules.auraValues(spell, a.values); // Rip's and Rupture's attack power, Mana Shield's spell power
     a.ms = caster.modDuration(spell, duration(*spell, caster.lore.clientData, caster.level));
     foreach (j; 0 .. 3)
         if (isAuraEffect(spell, j, effects) && spell.casting.amplitude[j] > 0 && a.ms > 0)
@@ -141,7 +141,7 @@ void applyAura(ref Caster caster, const(SpellInfo)* spell, size_t i, UnitRef tar
                         rules.collar(copy, p, creature, spell.id);
                 }
             if (isNew)
-                p.classCreatureAuraApplied(creature, applied); // the sting or curse it replaces
+                p.classRules.creatureAuraApplied(creature, applied); // the sting or curse it replaces
             p.scorpidStingLanded(applied, target); // Improved Scorpid Sting (dmangos.world.spells.physicalclasses)
             map.flushObjectChanges(creature);
             foreach (j; 0 .. 3)
@@ -541,7 +541,7 @@ void manaLeechTick(ref Caster caster, UnitRef victim, Aura aura, size_t i, uint 
     const drained = now < amount ? now : amount;
     changeUnitPower(caster, victim, power, -cast(int) drained);
     if (auto p = caster.character)
-        p.classManaDrained(victim, aura, drained); // Improved Drain Mana
+        p.classRules.manaDrained(victim, aura, drained); // Improved Drain Mana
     const gainFactor = caster.fields.get!UNIT_FIELD_MAXPOWER1(power) > 0 ? effectMultiplier(caster, aura.spell, i) : 0.0f;
     periodicLog(caster, victim.combatGuid, aura, i, drained, power, 0, gainFactor);
     const gain = cast(int)(drained * gainFactor);

@@ -601,7 +601,7 @@ package(dmangos.world):
     {
         bool speeds, movement, movementAuras, breathing;
         bool stats = changesStats(aura);
-        me.classAuraChanged(aura, apply); // a seal
+        me.classRules.auraChanged(aura, apply); // a seal
         me.petOwnerAuraChanged(aura, apply); // a talent of its pet's (`dmangos.world.creatures.petauras`)
         foreach (i; 0 .. 3)
         {
@@ -733,7 +733,7 @@ package(dmangos.world):
                     interrupt(AuraInterrupt.shapeshifting, aura);
                 me.talents.refreshFormBoundPassives(); // the form's own passives, its talents'
                 if (apply)
-                    me.classShapeshifted(cast(ubyte) aura.misc(i));
+                    me.classRules.shapeshifted(cast(ubyte) aura.misc(i));
                 if (apply && me.map !is null) // (in the world: a stance taken, not one put back at login)
                     me.warriorStanceTaken();
                 break;
@@ -1216,7 +1216,7 @@ package(dmangos.world):
                 me.player.modifyPower(cast(Power) aura.misc(i), amount);
             return periodicLog(me.player.guid, aura, i, amount, cast(uint) aura.misc(i));
         case AuraType.periodicTriggerSpell:
-            if (me.classPeriodicTrigger(aura, i)) // Frenzied Regeneration
+            if (me.classRules.periodicTrigger(aura, i)) // Frenzied Regeneration
                 return;
             if (aura.caster != me.player.guid && me.creatureAuraTickScript(aura, i)) // Kel'Thuzad's Detonate Mana
                 return;
@@ -1321,7 +1321,7 @@ package(dmangos.world):
         if (aura.type(i) == AuraType.periodicHeal) // what the healer's class rules do at its ticks
             if (auto healer = me.map.unit(aura.caster))
                 if (healer.kind == imported!"dmangos.world.combat.unit".UnitKind.player)
-                    healer.session.classHealed(aura.spell, me.unit);
+                    healer.session.classRules.classHealed(aura.spell, me.unit);
         const health = v.get!UNIT_FIELD_HEALTH, maxHealth = v.get!UNIT_FIELD_MAXHEALTH;
         if (health >= maxHealth)
             return;

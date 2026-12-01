@@ -258,7 +258,7 @@ private long observe(ref RealWorld w, ref TestClient who, const ref ModClaim c)
                 me.auras.removeAura(aura);
         const target = spell.implicitTargetA[0] == 6 ? foe(w, who) : me.player.guid;
         if (spell.casterAuraState == imported!"dmangos.world.spells.aurastate".AuraState.judgement) // Judgement: a seal on
-            me.castCustom(20154, me.player.guid);
+            me.classRules.castCustom(20154, me.player.guid);
         const r = target == me.player.guid ? w.cast_(who, c.spell) : w.castAt(who, c.spell, target);
         assert(r == SpellCastResult.ok, format!"%s: %s cast: %s"(c.name, c.spell, r));
         // Tenths of a second until it is ready again.
@@ -596,13 +596,13 @@ unittest
     const hogger = foe(w, paladin);
     refresh(w, paladin);
     // No seal: the client greys it out (its caster aura state, which the server keeps); cast anyway, it judges nothing.
-    assert(!me.hasAuraState(imported!"dmangos.world.spells.aurastate".AuraState.judgement));
+    assert(!me.classRules.hasAuraState(imported!"dmangos.world.spells.aurastate".AuraState.judgement));
     w.castAt(paladin, 20271, hogger);
     assert(spellLogs(paladin, Opcode.SMSG_SPELLNONMELEEDAMAGELOG).length == 0);
     w.now += 11.seconds;
     assert(w.cast_(paladin, 20293) == SpellCastResult.ok);
     w.now += 2.seconds;
-    assert(me.hasAuraState(imported!"dmangos.world.spells.aurastate".AuraState.judgement), "a seal on: its state");
+    assert(me.classRules.hasAuraState(imported!"dmangos.world.spells.aurastate".AuraState.judgement), "a seal on: its state");
     assert(w.castAt(paladin, 20271, hogger) == SpellCastResult.ok);
     assert(me.player.auras.find(20293) is null, "the seal spent");
     // Judgement of Righteousness, rank 8 (20286): the tooltip's 162 to 178.

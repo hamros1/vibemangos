@@ -43,7 +43,7 @@ import dmangos.world.character.loothandlers : killValueAt, Looting, lootedOutNow
     rewardCreatureKillFor, setLootRightsFor;
 import dmangos.world.spells.spellhandlers : SpellHandlers;
 import dmangos.world.spells.aurahandlers : PlayerAuras;
-import dmangos.world.spells.classspells : ClassSpells;
+import dmangos.world.spells.classspells : ClassRules;
 import dmangos.world.spells.physicalclasses : PhysicalClassRules;
 import dmangos.world.spells.procs : Procs;
 import dmangos.world.spells.effecthandlers : SpellEffects;
@@ -128,7 +128,7 @@ final class Character : OnlinePlayer, Looter
     /// The connection its client talks through (here, or relaying to its home node).
     WorldSession connection;
 
-    mixin PacketDispatch!(Handles, "taxi", "mailbox", "auctioneer", "reputations", "talents", "trading", "dueling", "channels", "contacts", "enchanting", "professions", "homebind", "guardians", "crowdControl", "mounting", "pvp", "rituals", "durability", "grouping", "explorer", "itemUse", "procs", "moveOrders", "surroundings", "death", "looting", "auras", "quests", "npcs", "effects", "melee", "travel", "objects", "guild", "zonePvp", "battlefield");
+    mixin PacketDispatch!(Handles, "taxi", "mailbox", "auctioneer", "reputations", "talents", "trading", "dueling", "channels", "contacts", "enchanting", "professions", "homebind", "guardians", "crowdControl", "mounting", "pvp", "rituals", "durability", "grouping", "explorer", "itemUse", "procs", "moveOrders", "surroundings", "death", "looting", "classRules", "auras", "quests", "npcs", "effects", "melee", "travel", "objects", "guild", "zonePvp", "battlefield");
 
     Taxi taxi; /// flight masters and the flight under way (`dmangos.world.character.taxihandlers`)
     Surroundings surroundings; /// the player in its surroundings: water, lava and slime, falls, the breath and fatigue bars
@@ -171,6 +171,7 @@ final class Character : OnlinePlayer, Looter
     NpcServices npcs; /// NPC services: gossip, trainers, vendors, bankers, innkeepers and their conditions (`dmangos.world.creatures.npchandlers`)
     QuestLog quests; /// quests: the log, givers' dialogs, objectives and their credit, rewards, sharing (`dmangos.world.character.questhandlers`)
     PlayerAuras auras; /// auras on the player: added, ticked, removed, saved, area auras, heartbeats, spell modifiers (`dmangos.world.spells.aurahandlers`)
+    ClassRules classRules; /// class rules of spells: procs, dummy effects, talents' effects, reactive states, seals, script hooks (`dmangos.world.spells.classspells`)
     Looting looting; /// loot windows, rolls, kill rewards and items stored from loot (`dmangos.world.character.loothandlers`)
 
     // `Looter`: what loot asks of the player, done by its looting part.
@@ -311,6 +312,7 @@ final class Character : OnlinePlayer, Looter
         grouping = new Grouping(this);
         death = new Death(this);
         looting = new Looting(this);
+        classRules = new ClassRules(this);
         auras = new PlayerAuras(this);
         quests = new QuestLog(this);
         npcs = new NpcServices(this);
@@ -1077,7 +1079,6 @@ private:
     mixin PetHandlers;
     mixin PetAuraRules;
     mixin SpellHandlers;
-    mixin ClassSpells;
     mixin PhysicalClassRules;
     mixin HonorHandlers;
     mixin SessionScripting;

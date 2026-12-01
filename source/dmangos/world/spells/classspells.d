@@ -221,14 +221,28 @@ enum int reactiveTime = 4000;
 void swingReactions(UnitRef attacker, UnitRef victim, const ref MeleeDamage d)
 {
     if (victim.kind == UnitKind.player)
-        victim.session.swingDefended(d.outcome);
+        victim.session.classRules.swingDefended(d.outcome);
     if (attacker.kind == UnitKind.player && victim)
-        attacker.session.swingDodgedBy(victim.combatGuid, d.outcome);
+        attacker.session.classRules.swingDodgedBy(victim.combatGuid, d.outcome);
 }
 
 /// See the module documentation.
-mixin template ClassSpells()
+final class ClassRules
 {
+    import dmangos.world.spells.ids : SpellEffect;
+    import dmangos.world.spells.procs : Procs;
+    import dmangos.world.character : Character;
+    import dmangos.world.session : Handles, WorldState;
+    import dmangos.bytes;
+
+    private Character me;
+
+    ///
+    this(Character me)
+    {
+        this.me = me;
+    }
+
     import std.algorithm.comparison : min;
     import std.algorithm.searching : canFind;
     import std.random : uniform01;
@@ -249,9 +263,9 @@ mixin template ClassSpells()
     // Aura states and the reactive timers
     // -----------------------------------------------------------------------
 
-    private int[3] reactiveLeft; // ms left of each `ReactiveKind`
+    package(dmangos.world) int[3] reactiveLeft; // ms left of each `ReactiveKind`
 
-    private enum ReactiveKind
+    package(dmangos.world) enum ReactiveKind
     {
         defense,
         hunterParry,
@@ -261,7 +275,7 @@ mixin template ClassSpells()
     /// Whether this player has `state` now.
     package(dmangos.world) bool hasAuraState(AuraState state)
     {
-        return (player.values.get!UNIT_FIELD_AURASTATE & auraStateFlag(state)) != 0;
+        return (me.player.values.get!UNIT_FIELD_AURASTATE & auraStateFlag(state)) != 0;
     }
 
     /**
@@ -270,24 +284,24 @@ mixin template ClassSpells()
      */
     package(dmangos.world) void modifyAuraState(AuraState state, bool on)
     {
-        const before = player.values.get!UNIT_FIELD_AURASTATE, after = withAuraState(before, state, on);
+        const before = me.player.values.get!UNIT_FIELD_AURASTATE, after = withAuraState(before, state, on);
         if (before == after)
             return;
-        player.values.set!UNIT_FIELD_AURASTATE(after);
+        me.player.values.set!UNIT_FIELD_AURASTATE(after);
         if (!on)
-            foreach (aura; player.auras.list.dup)
+            foreach (aura; me.player.auras.list.dup)
                 if (aura.spell.casterAuraState == state)
-                    auras.removeAura(aura);
-        flushPlayerChanges();
+                    me.auras.removeAura(aura);
+        me.flushPlayerChanges();
     }
 
     /// A swing at this player was dodged, parried or blocked: see `swingReactions`.
     package(dmangos.world) void swingDefended(MeleeHitOutcome outcome)
     {
-        if (player is null)
+        if (me.player is null)
             return;
-        const classId = player.data.classId;
-        if ((outcome == MeleeHitOutcome.dodge && classId != PlayerClass.rogue) // the rogue's Riposte is not this
+        const classId = me.player.data.classId;
+        if ((outcome == MeleeHitOutcome.dodge && classId != PlayerClass.rogue) // the rogue's Riposte is not me
                 || (outcome == MeleeHitOutcome.parry && classId != PlayerClass.hunter) || outcome == MeleeHitOutcome.block)
             startReactive(ReactiveKind.defense);
         else if (outcome == MeleeHitOutcome.parry)
@@ -297,9 +311,9 @@ mixin template ClassSpells()
     /// This player's swing at `victim` had `outcome`: see `swingReactions`.
     package(dmangos.world) void swingDodgedBy(ulong victim, MeleeHitOutcome outcome)
     {
-        if (player is null || outcome != MeleeHitOutcome.dodge || player.data.classId != PlayerClass.warrior)
+        if (me.player is null || outcome != MeleeHitOutcome.dodge || me.player.data.classId != PlayerClass.warrior)
             return;
-        addComboPoints(victim, 1);
+        me.addComboPoints(victim, 1);
         reactiveLeft[ReactiveKind.overpower] = reactiveTime;
     }
 
@@ -312,9 +326,9 @@ mixin template ClassSpells()
     /// Each tick: the reactive states' time (`Unit::UpdateReactives`: each ends four seconds on; all at death).
     package(dmangos.world) void updateReactives(int ms)
     {
-        if (player is null)
+        if (me.player is null)
             return;
-        const dead = !player.alive;
+        const dead = !me.player.alive;
         foreach (kind; 0 .. reactiveLeft.length)
         {
             if (reactiveLeft[kind] <= 0)
@@ -331,8 +345,8 @@ mixin template ClassSpells()
                 modifyAuraState(AuraState.hunterParry, false);
                 break;
             case ReactiveKind.overpower:
-                if (player.data.classId == PlayerClass.warrior)
-                    clearComboPoints();
+                if (me.player.data.classId == PlayerClass.warrior)
+                    me.clearComboPoints();
                 break;
             }
         }
@@ -342,7 +356,7 @@ mixin template ClassSpells()
     // Casts with their own amounts (`CastCustomSpell`)
     // -----------------------------------------------------------------------
 
-    package CustomValues pendingCustom; /// for the next `Casting` made (`castSpell`)
+    package(dmangos.world) CustomValues pendingCustom; /// for the next `Casting` made (`castSpell`)
     package(dmangos.world) CustomValues effectCustom;  /// the cast whose effects are being done has these
 
     /// `spell` cast triggered at `targets`, its effects' amounts `custom`'s where it has them.
@@ -351,16 +365,16 @@ mixin template ClassSpells()
         pendingCustom = custom;
         scope (exit)
             pendingCustom = CustomValues.init;
-        return castSpell(spell, targets, true, 0);
+        return me.castSpell(spell, targets, true, 0);
     }
 
     /// ditto, by id, at a unit (0: itself).
     package(dmangos.world) SpellCastResult castCustom(uint spellId, ulong target, CustomValues custom = CustomValues.init)
     {
-        const spell = env.worldData.spells.spell(spellId);
-        if (spell is null || player is null)
+        const spell = me.env.worldData.spells.spell(spellId);
+        if (spell is null || me.player is null)
             return SpellCastResult.unknown;
-        return castCustom(spell, SpellTargets(TargetFlags.unit, target ? target : player.guid), custom);
+        return castCustom(spell, SpellTargets(TargetFlags.unit, target ? target : me.player.guid), custom);
     }
 
     // -----------------------------------------------------------------------
@@ -391,8 +405,8 @@ mixin template ClassSpells()
         case UnitKind.player:
             return unit.session.auras.removeAura(aura);
         case UnitKind.creature:
-            unit.creature.loseAura(aura, map);
-            map.flushObjectChanges(unit.creature);
+            unit.creature.loseAura(aura, me.map);
+            me.map.flushObjectChanges(unit.creature);
             return;
         }
     }
@@ -425,10 +439,10 @@ mixin template ClassSpells()
     }
 
     /// Whether `unit` is one this player may attack (an enemy, not a friend).
-    private bool hostileTo(UnitRef unit)
+    package(dmangos.world) bool hostileTo(UnitRef unit)
     {
-        return unit && unit.combatGuid != player.guid && canAttack(melee.relatingNow(), unit.relating(), env.clientData,
-            groups.sameGroup(player.guid, unit.combatGuid)); // as the target checks (design audit A7)
+        return unit && unit.combatGuid != me.player.guid && canAttack(me.melee.relatingNow(), unit.relating(), me.env.clientData,
+            me.groups.sameGroup(me.player.guid, unit.combatGuid)); // as the target checks (design audit A7)
     }
 
     /// The effect index of `spell`'s first effect that applies an aura of `type`; 3 if none.
@@ -461,13 +475,13 @@ mixin template ClassSpells()
      * a player, Power Infusion on someone under Arcane Power; a dispel at someone with nothing to dispel; a helpful
      * spell its target is immune to (Power Word: Shield under Weakened Soul, a second Divine Shield under Forbearance).
      */
-    package SpellCastResult classCastCheck(const(SpellInfo)* spell, const ref SpellTargets targets)
+    package(dmangos.world) SpellCastResult castCheck(const(SpellInfo)* spell, const ref SpellTargets targets)
     {
-        auto target = targets.unit && targets.unit != player.guid ? map.unit(targets.unit) : UnitRef.of(this);
+        auto target = targets.unit && targets.unit != me.player.guid ? me.map.unit(targets.unit) : UnitRef.of(me);
         // Only at the creature types it names (`TargetCreatureType`: Turn Undead at the undead, Hibernate at beasts and
         // dragonkin); a player is a humanoid.
         if (const types = spell.casting.targetCreatureType)
-            if (target && target.combatGuid != player.guid)
+            if (target && target.combatGuid != me.player.guid)
             {
                 const type = target.fighter.creatureType;
                 if (type && !(types & (1u << (type - 1))))
@@ -477,19 +491,19 @@ mixin template ClassSpells()
         enum uint cantTargetTapped = 0x40;
         if ((spell.attributesEx2 & cantTargetTapped) && target.kind == UnitKind.creature && target.creature.lootRecipient)
         {
-            auto group = groups.of(player.guid);
-            if (!target.creature.tappedBy(player.guid, group is null ? 0 : group.id))
+            auto group = me.groups.of(me.player.guid);
+            if (!target.creature.tappedBy(me.player.guid, group is null ? 0 : group.id))
                 return SpellCastResult.cantCastOnTapped;
         }
         // Conflagrate
         if (ofFamily(spell, SpellFamily.warlock, 0x200) && spell.hasEffect(SpellEffect.schoolDamage))
-            if (familyAuraOn(target, SpellFamily.warlock, 0x4, AuraType.periodicDamage, player.guid) is null)
+            if (familyAuraOn(target, SpellFamily.warlock, 0x4, AuraType.periodicDamage, me.player.guid) is null)
                 return SpellCastResult.targetAuraState;
         // Hammer of Wrath (its visual: CMaNGOS's way of telling it)
         enum uint hammerOfWrathVisual = 7250;
         if (spell.casting.spellVisual == hammerOfWrathVisual && spell.hasEffect(SpellEffect.schoolDamage))
         {
-            if (!target || target.combatGuid == player.guid)
+            if (!target || target.combatGuid == me.player.guid)
                 return SpellCastResult.badImplicitTargets;
             const health = healthOf(target);
             if (health[0] > health[1] / 5)
@@ -539,31 +553,31 @@ mixin template ClassSpells()
      * power; Shield Slam adds the shield's block value; Ferocious Bite turns the energy left into damage, and the
      * attack power by the combo points; Conflagrate consumes the Immolate it needs.
      */
-    package(dmangos.world) int classSchoolDamage(const(SpellInfo)* spell, size_t i, ulong targetGuid, int damage)
+    package(dmangos.world) int schoolDamage(const(SpellInfo)* spell, size_t i, ulong targetGuid, int damage)
     {
         import dmangos.world.core.defines : Power;
 
         // Bloodthirst
         if (ofFamily(spell, SpellFamily.warrior, 0x2000000) && spell.casting.spellIconId == 38)
-            return damage * player.stats.attackPower / 100;
+            return damage * me.player.stats.attackPower / 100;
         // Shield Slam (the same family flag): its damage and the shield's block value.
         if (ofFamily(spell, SpellFamily.warrior, 0x2000000) && spell.casting.spellIconId == 413)
-            return damage + cast(int) player.fighter.shieldBlock;
+            return damage + cast(int) me.player.fighter.shieldBlock;
         // Ferocious Bite
         enum uint ferociousBiteVisual = 6587;
         if (ofFamily(spell, SpellFamily.druid, 0x800000) && spell.casting.spellVisual == ferociousBiteVisual)
         {
-            const energy = cast(int) player.values.get!UNIT_FIELD_POWER1(Power.energy);
+            const energy = cast(int) me.player.values.get!UNIT_FIELD_POWER1(Power.energy);
             damage += cast(int)(energy * spell.casting.dmgMultiplier[i]);
-            player.modifyPower(Power.energy, -energy);
-            damage += cast(int)(player.stats.attackPower * 0.03f * castCombo);
+            me.player.modifyPower(Power.energy, -energy);
+            damage += cast(int)(me.player.stats.attackPower * 0.03f * me.castCombo);
             return damage;
         }
         // Judgement of Command (`spell_judgement_of_command`): half, unless its target is stunned. Its damage spells
         // (what the judgement's dummy names) are of no family.
         if (judgementOfCommandDamage.canFind(spell.id))
         {
-            auto target = map.unit(targetGuid);
+            auto target = me.map.unit(targetGuid);
             if (auto set = aurasOf(target))
                 if (!set.has(AuraType.modStun))
                     return damage / 2;
@@ -572,8 +586,8 @@ mixin template ClassSpells()
         // Conflagrate
         if (ofFamily(spell, SpellFamily.warlock, 0x200))
         {
-            auto target = map.unit(targetGuid);
-            if (auto immolate = familyAuraOn(target, SpellFamily.warlock, 0x4, AuraType.periodicDamage, player.guid))
+            auto target = me.map.unit(targetGuid);
+            if (auto immolate = familyAuraOn(target, SpellFamily.warlock, 0x4, AuraType.periodicDamage, me.player.guid))
                 takeAuraFrom(target, immolate);
         }
         return damage;
@@ -583,9 +597,9 @@ mixin template ClassSpells()
      * A dummy or script effect of a class spell (`EffectDummy`, `EffectScriptEffect`): what it does; true if it is
      * one (the spell's scripts then do not run).
      */
-    package(dmangos.world) bool classDummyEffect(const(SpellInfo)* spell, size_t i, ulong targetGuid, int value, uint castItemEntry)
+    package(dmangos.world) bool dummyEffect(const(SpellInfo)* spell, size_t i, ulong targetGuid, int value, uint castItemEntry)
     {
-        auto target = map.unit(targetGuid);
+        auto target = me.map.unit(targetGuid);
         const outer = castingFor;
         castingFor = spell;
         scope (exit)
@@ -601,9 +615,9 @@ mixin template ClassSpells()
                     castCustom(damage, targetGuid);
             return true;
         }
-        if (physicalClassDummy(spell, i, target, value)) // the warrior's, rogue's, hunter's (dmangos.world.spells.physicalclasses)
+        if (me.physicalClassDummy(spell, i, target, value)) // the warrior's, rogue's, hunter's (dmangos.world.spells.physicalclasses)
             return true;
-        if (petAuraDummy(spell, targetGuid)) // Soul Link (dmangos.world.creatures.petauras)
+        if (me.petAuraDummy(spell, targetGuid)) // Soul Link (dmangos.world.creatures.petauras)
             return true;
         switch (cast(SpellFamily) spell.casting.spellFamilyName)
         {
@@ -632,13 +646,13 @@ mixin template ClassSpells()
             {
                 // Less armor while enraged: 16% in Dire Bear Form, 27% in Bear Form: 25503's second effect (its first
                 // is none).
-                const reduction = player.auras.find(direBearForm) !is null ? -16 : -27;
-                castCustom(enrageArmor, player.guid, CustomValues([0, reduction, 0], 0b10));
+                const reduction = me.player.auras.find(direBearForm) !is null ? -16 : -27;
+                castCustom(enrageArmor, me.player.guid, CustomValues([0, reduction, 0], 0b10));
                 // "The druid is considered in combat for the duration" (its tooltip): no rage lost meanwhile.
                 import core.time : msecs;
                 import dmangos.world.spells.casting : duration;
 
-                melee.enterCombatFor(duration(*spell, env.clientData, player.data.level).msecs);
+                me.melee.enterCombatFor(duration(*spell, me.env.clientData, me.player.data.level).msecs);
                 return true;
             }
             return false;
@@ -666,15 +680,15 @@ mixin template ClassSpells()
             // without a hit roll.
             if (!target.alive)
                 return true;
-            foreach (seal; player.auras.list)
+            foreach (seal; me.player.auras.list)
             {
-                if (!isSeal(seal.spell) || seal.caster != player.guid || !(seal.effects & 0b100)
+                if (!isSeal(seal.spell) || seal.caster != me.player.guid || !(seal.effects & 0b100)
                         || seal.type(2) != AuraType.dummy)
                     continue;
                 const judged = seal.spell.simpleValue(2);
                 if (judged <= 1)
                     continue;
-                auras.removeAura(seal);
+                me.auras.removeAura(seal);
                 auto custom = CustomValues.init;
                 custom.alwaysHits = true;
                 castCustom(cast(uint) judged, target.combatGuid, custom);
@@ -726,7 +740,7 @@ mixin template ClassSpells()
             return false;
         if (!target)
             return true;
-        const item = player.inventory.equipped(procHand == AttackType.offHand ? equipmentSlotOffhand : equipmentSlotMainhand);
+        const item = me.player.inventory.equipped(procHand == AttackType.offHand ? equipmentSlotOffhand : equipmentSlotMainhand);
         if (item is null || item.proto is null)
             return true;
         const speed = item.proto.details.delay / 1000.0f;
@@ -757,45 +771,45 @@ mixin template ClassSpells()
      * druid's level; the tooltip: "Increases your melee attack power in Cat, Bear and Dire Bear Forms by 150% of your
      * level").
      */
-    package FormPassive[] classFormPassives()
+    package(dmangos.world) FormPassive[] formPassives()
     {
-        if (player.data.classId != PlayerClass.druid)
+        if (me.player.data.classId != PlayerClass.druid)
             return null;
         enum uint leaderOfThePack = 17007, packAura = 24932, predatoryStrikesAttackPower = 24868, bearThreat = 21178;
         enum uint bearForms = 1u << (5 - 1) | 1u << (8 - 1);
         static immutable uint[] predatoryStrikes = [16972, 16974, 16975];
         FormPassive[] passives;
-        if (const pack = env.worldData.spells.spell(packAura))
-            passives ~= FormPassive(packAura, player.knowsSpell(leaderOfThePack), [pack.simpleValue(0), 0, 0]);
+        if (const pack = me.env.worldData.spells.spell(packAura))
+            passives ~= FormPassive(packAura, me.player.knowsSpell(leaderOfThePack), [pack.simpleValue(0), 0, 0]);
         int share;
         foreach (rank; predatoryStrikes)
-            if (player.knowsSpell(rank))
-                if (const talent = env.worldData.spells.spell(rank))
+            if (me.player.knowsSpell(rank))
+                if (const talent = me.env.worldData.spells.spell(rank))
                     share = talent.simpleValue(0);
         passives ~= FormPassive(predatoryStrikesAttackPower, share != 0,
-            [cast(int)(player.data.level * share / 100), 0, 0]);
+            [cast(int)(me.player.data.level * share / 100), 0, 0]);
         // Heart of the Wild's forms (its tooltip: "while in Bear or Dire Bear Form your Stamina is increased by 20% and
         // while in Cat Form your Strength"): its effects of no amount, 24899 and 24900, by the talent's.
         static immutable uint[] heartOfTheWild = [17003, 17004, 17005, 17006, 24894];
         enum uint heartBear = 24899, heartCat = 24900;
         int heart;
         foreach (rank; heartOfTheWild)
-            if (player.knowsSpell(rank))
-                if (const talent = env.worldData.spells.spell(rank))
+            if (me.player.knowsSpell(rank))
+                if (const talent = me.env.worldData.spells.spell(rank))
                     heart = talent.simpleValue(0);
         passives ~= FormPassive(heartBear, heart != 0, [heart, 0, 0]);
         passives ~= FormPassive(heartCat, heart != 0, [heart, 0, 0]);
         // Travel Form's speed (5419, of no `Stances`): Travel Form's.
         enum uint travelSpeed = 5419;
-        if (const travel = env.worldData.spells.spell(travelSpeed))
-            passives ~= FormPassive(travelSpeed, player.knowsSpell(travelSpeed), [travel.simpleValue(0), 0, 0], 1u << (3 - 1));
+        if (const travel = me.env.worldData.spells.spell(travelSpeed))
+            passives ~= FormPassive(travelSpeed, me.player.knowsSpell(travelSpeed), [travel.simpleValue(0), 0, 0], 1u << (3 - 1));
         // Moonkin Aura (24907: the party's 3% spell crit), which a druid learns with its Balance skill, not passive.
         enum uint moonkinAura = 24907;
-        if (const aura = env.worldData.spells.spell(moonkinAura))
-            passives ~= FormPassive(moonkinAura, player.knowsSpell(moonkinAura), [aura.simpleValue(0), 0, 0]);
+        if (const aura = me.env.worldData.spells.spell(moonkinAura))
+            passives ~= FormPassive(moonkinAura, me.player.knowsSpell(moonkinAura), [aura.simpleValue(0), 0, 0]);
         // Bear Form (Passive2)'s 30% more threat, of no `Stances`: the bear forms' (Feral Instinct adds to it).
-        if (const threat = env.worldData.spells.spell(bearThreat))
-            passives ~= FormPassive(bearThreat, player.knowsSpell(bearThreat), [effectMod(threat, 0, threat.simpleValue(0)),
+        if (const threat = me.env.worldData.spells.spell(bearThreat))
+            passives ~= FormPassive(bearThreat, me.player.knowsSpell(bearThreat), [me.effectMod(threat, 0, threat.simpleValue(0)),
                 0, 0], bearForms);
         return passives;
     }
@@ -804,54 +818,54 @@ mixin template ClassSpells()
      * A druid took a form (`form`, `ShapeshiftForm`): its rage or energy starts at none; Furor's chance (17056 .. 17061: 20% a rank) of 10 rage in Bear or
      * Dire Bear Form (17057), of 40 energy in Cat Form (17099).
      */
-    package(dmangos.world) void classShapeshifted(ubyte form)
+    package(dmangos.world) void shapeshifted(ubyte form)
     {
         enum ubyte cat = 1, bear = 5, direBear = 8;
         enum uint furorRage = 17057, furorEnergy = 17099;
         static immutable uint[] furor = [17056, 17058, 17059, 17060, 17061];
-        if (player.data.classId != PlayerClass.druid || (form != cat && form != bear && form != direBear))
+        if (me.player.data.classId != PlayerClass.druid || (form != cat && form != bear && form != direBear))
             return;
         // A form's own power starts at none (what made "powershifting" with Furor worth it).
         import dmangos.world.core.defines : Power;
 
-        player.modifyPower(form == cat ? Power.energy : Power.rage,
-            -cast(int) player.values.get!UNIT_FIELD_POWER1(form == cat ? Power.energy : Power.rage));
-        foreach (aura; player.auras.list)
+        me.player.modifyPower(form == cat ? Power.energy : Power.rage,
+            -cast(int) me.player.values.get!UNIT_FIELD_POWER1(form == cat ? Power.energy : Power.rage));
+        foreach (aura; me.player.auras.list)
             if (furor.canFind(aura.spell.id))
             {
-                if (uniform01(map.random) * 100 < aura.amount[0])
-                    castCustom(form == cat ? furorEnergy : furorRage, player.guid);
+                if (uniform01(me.map.random) * 100 < aura.amount[0])
+                    castCustom(form == cat ? furorEnergy : furorRage, me.player.guid);
                 break;
             }
     }
 
     package(dmangos.world) AttackType procHand; /// the hand whose swing set the current item procs off
     /// The spell whose dummy or script effect is under way (what it casts spends its charged modifiers as its own).
-    package const(SpellInfo)* castingFor;
+    package(dmangos.world) const(SpellInfo)* castingFor;
 
     /**
      * The player's cooldowns end on its spells of `family` that have one (and of a school in `schoolMask`, if
      * given), but `except` (`Player::RemoveSomeCooldown`): Cold Snap, Preparation. How many ended.
      */
-    package uint resetCooldowns(uint family, uint schoolMask, uint except)
+    package(dmangos.world) uint resetCooldowns(uint family, uint schoolMask, uint except)
     {
         // The spells cooling down by their own time or their category's (Ice Block has only a category's).
         bool[uint] cooling;
-        foreach (id; spellReadyAt.keys)
+        foreach (id; me.spellReadyAt.keys)
             cooling[id] = true;
-        foreach (id; cooldownCategory.keys)
+        foreach (id; me.cooldownCategory.keys)
             cooling[id] = true;
         uint ended;
         foreach (id; cooling.keys)
         {
-            const spell = env.worldData.spells.spell(id);
+            const spell = me.env.worldData.spells.spell(id);
             if (spell is null || id == except || spell.casting.spellFamilyName != family)
                 continue;
             if (schoolMask && !(schoolMask & (1u << spell.casting.school)))
                 continue;
-            if ((spell.recoveryTime == 0 && spell.categoryRecoveryTime == 0) || spellIsReady(id))
+            if ((spell.recoveryTime == 0 && spell.categoryRecoveryTime == 0) || me.spellIsReady(id))
                 continue;
-            clearCooldownFor(id);
+            me.clearCooldownFor(id);
             ++ended;
         }
         return ended;
@@ -863,15 +877,15 @@ mixin template ClassSpells()
      * immunities they give would otherwise refuse), a melee ability dodged (Overpower's point), and procs held for
      * after a finishing move (Ruthlessness, Seal Fate).
      */
-    package void classAfterEffects(const(SpellInfo)* spell, const(ulong)[] hit, const(ulong)[] dodgedBy)
+    package(dmangos.world) void afterEffects(const(SpellInfo)* spell, const(ulong)[] hit, const(ulong)[] dodgedBy)
     {
         enum uint mechanicBandage = 16, mechanicInvulnerability = 25;
         if (hit.length)
         {
             if (const aura = rankSpell(bloodthirstAura, spell.id))
-                castCustom(aura, player.guid);
+                castCustom(aura, me.player.guid);
             if (const heal = rankSpell(holyNovaHeal, spell.id)) // (its caster is among them, an enemy near or not)
-                castCustom(heal, player.guid);
+                castCustom(heal, me.player.guid);
         }
         uint precast;
         if (ofFamily(spell, SpellFamily.priest, 0x1)) // Power Word: Shield
@@ -889,7 +903,7 @@ mixin template ClassSpells()
         // (a missile's targets when it lands: `missileLanded`)
         ulong[] reached;
         foreach (target; hit)
-            if (!missileOnTheWay(spell, target))
+            if (!me.missileOnTheWay(spell, target))
                 reached ~= target;
         targetTriggers(spell, reached);
         foreach (target; hit)
@@ -901,7 +915,7 @@ mixin template ClassSpells()
             castCustom(c.spell, c.target, c.custom);
     }
 
-    private procs.ProcCast[] heldProcs; // procs that wait for the end of the cast (`Spell::AddTriggeredSpell`)
+    private Procs.ProcCast[] heldProcs; // procs that wait for the end of the cast (`Spell::AddTriggeredSpell`)
 
     /**
      * `Spell::ProcSpellAuraTriggers`: each of the caster's Add Target Trigger auras that affects `spell` (Frostbite,
@@ -913,8 +927,8 @@ mixin template ClassSpells()
         import dmangos.world.spells.modifiers : affects;
 
         enum uint relentlessStrikesEnergy = 14181;
-        procs.ProcCast[] casts;
-        foreach (aura; player.auras.list)
+        Procs.ProcCast[] casts;
+        foreach (aura; me.player.auras.list)
             foreach (k; 0 .. 3)
             {
                 if (!(aura.effects & (1 << k)) || aura.type(k) != AuraType.addTargetTrigger || !aura.spell.triggerSpell[k]
@@ -923,25 +937,25 @@ mixin template ClassSpells()
                 const trigger = aura.spell.triggerSpell[k];
                 // Relentless Strikes restores the rogue's own energy even if the finisher killed its target.
                 const returnsEnergy = trigger == relentlessStrikesEnergy;
-                const chance = aura.amount[k] + aura.spell.casting.pointsPerComboPoint[k] * castCombo;
+                const chance = aura.amount[k] + aura.spell.casting.pointsPerComboPoint[k] * me.castCombo;
                 foreach (target; hit)
                 {
                     // Once for each it struck: the caster, an effect of its own on it (Eviscerate's), only if it
                     // struck no other (Relentless Strikes' "20% chance per combo point", not twice that).
-                    if (target == player.guid && hit.canFind!(t => t != player.guid))
+                    if (target == me.player.guid && hit.canFind!(t => t != me.player.guid))
                         continue;
-                    auto unit = target == player.guid ? UnitRef.of(this) : map.unit(target);
+                    auto unit = target == me.player.guid ? UnitRef.of(me) : me.map.unit(target);
                     if (!unit && target == remote.combatGuid)
                         unit = remote;
-                    if (unit && (unit.alive || (returnsEnergy && player.alive)) && uniform01(map.random) * 100 < chance)
-                        casts ~= procs.ProcCast(trigger, returnsEnergy ? player.guid : target);
+                    if (unit && (unit.alive || (returnsEnergy && me.player.alive)) && uniform01(me.map.random) * 100 < chance)
+                        casts ~= Procs.ProcCast(trigger, returnsEnergy ? me.player.guid : target);
                 }
             }
         foreach (c; casts)
             if (remote.replica !is null && c.target == remote.combatGuid)
             {
-                if (const trigger = env.worldData.spells.spell(c.spell))
-                    castProcAtReplica(trigger, remote.replica, c.custom);
+                if (const trigger = me.env.worldData.spells.spell(c.spell))
+                    me.castProcAtReplica(trigger, remote.replica, c.custom);
             }
             else
                 castCustom(c.spell, c.target, c.custom);
@@ -954,7 +968,7 @@ mixin template ClassSpells()
      * are their first), and nothing of Curse of Exhaustion (its slow is its only effect). Their amount goes to the
      * spell's slow, wherever it is, and never to its damage: Permafrost, Improved Curse of Exhaustion, Amplify Curse.
      */
-    package int classEffectMod(const(SpellInfo)* spell, size_t i, int value)
+    package(dmangos.world) int classEffectMod(const(SpellInfo)* spell, size_t i, int value)
     {
         import dmangos.world.spells.modifiers : affects, SpellModOp;
 
@@ -962,7 +976,7 @@ mixin template ClassSpells()
         if (spell.casting.spellFamilyName != SpellFamily.mage && spell.casting.spellFamilyName != SpellFamily.warlock)
             return value;
         const slow = spell.casting.applyAuraName[i] == AuraType.modDecreaseSpeed;
-        foreach (aura; player.auras.list)
+        foreach (aura; me.player.auras.list)
         {
             const first = chainFirstRank(aura.spell.id);
             if (!slowTalents.canFind(first ? first : aura.spell.id))
@@ -982,7 +996,7 @@ mixin template ClassSpells()
         enum uint improvedEnslaveDemon = 18821;
         enum int attackSpeedOp = 24;
         if (spell.casting.applyAuraName[i] == AuraType.modMeleeHaste)
-            foreach (aura; player.auras.list)
+            foreach (aura; me.player.auras.list)
                 if (chainFirstRank(aura.spell.id) == improvedEnslaveDemon)
                     foreach (k; 0 .. 3)
                         if ((aura.effects & (1 << k)) && aura.misc(k) == attackSpeedOp && affects(aura, k, *spell))
@@ -994,18 +1008,18 @@ mixin template ClassSpells()
      * The amounts of an aura of `spell` about to go on (`Aura` creation's class cases): Rip and Rupture take a share
      * of the attack power for each combo point (at most four, and three); Mana Shield half the spell power.
      */
-    package(dmangos.world) void classAuraValues(const(SpellInfo)* spell, ref int[3] values)
+    package(dmangos.world) void auraValues(const(SpellInfo)* spell, ref int[3] values)
     {
-        physicalClassAuraValues(spell, values); // Pathfinding (dmangos.world.spells.physicalclasses)
+        me.physicalClassAuraValues(spell, values); // Pathfinding (dmangos.world.spells.physicalclasses)
         foreach (i; 0 .. 3)
         {
             const type = spell.casting.applyAuraName[i];
-            if (type == AuraType.periodicDamage && castCombo)
+            if (type == AuraType.periodicDamage && me.castCombo)
             {
                 if (ofFamily(spell, SpellFamily.druid, 0x800000)) // Rip
-                    values[i] += player.stats.attackPower * (castCombo > 4 ? 4 : castCombo) / 100;
+                    values[i] += me.player.stats.attackPower * (me.castCombo > 4 ? 4 : me.castCombo) / 100;
                 else if (ofFamily(spell, SpellFamily.rogue, 0x100000)) // Rupture
-                    values[i] += player.stats.attackPower * (castCombo > 3 ? 3 : castCombo) / 100;
+                    values[i] += me.player.stats.attackPower * (me.castCombo > 3 ? 3 : me.castCombo) / 100;
             }
         }
     }
@@ -1014,7 +1028,7 @@ mixin template ClassSpells()
      * An aura on this player begins (`apply`) or ends: the auras it replaces go (`replacedBy`); a seal lets it judge
      * (`AURA_STATE_JUDGEMENT`) while one lasts.
      */
-    package(dmangos.world) void classAuraChanged(Aura aura, bool apply)
+    package(dmangos.world) void auraChanged(Aura aura, bool apply)
     {
         // Shadow Trance (Nightfall's): "the casting time of your next Shadow Bolt"; its data gives it no charge to be
         // spent by it, as Presence of Mind's has.
@@ -1027,21 +1041,21 @@ mixin template ClassSpells()
             possessedSummonEnded(aura);
         }
         if (apply)
-            foreach (other; replacedBy(player.auras, aura))
-                auras.removeAura(other);
-        if (!isSeal(aura.spell) || aura.caster != player.guid)
+            foreach (other; replacedBy(me.player.auras, aura))
+                me.auras.removeAura(other);
+        if (!isSeal(aura.spell) || aura.caster != me.player.guid)
             return;
         if (apply)
             modifyAuraState(AuraState.judgement, true);
-        else if (!player.auras.list.canFind!(a => a !is aura && isSeal(a.spell)))
+        else if (!me.player.auras.list.canFind!(a => a !is aura && isSeal(a.spell)))
             modifyAuraState(AuraState.judgement, false);
     }
 
     /// An aura of this player's went on `target`: the auras it replaces there go (a sting, a curse).
-    package(dmangos.world) void classCreatureAuraApplied(Creature target, Aura aura)
+    package(dmangos.world) void creatureAuraApplied(Creature target, Aura aura)
     {
         foreach (other; replacedBy(target.auras, aura))
-            takeAuraFrom(map.unitOf(target), other);
+            takeAuraFrom(me.map.unitOf(target), other);
     }
 
     /**
@@ -1072,7 +1086,7 @@ mixin template ClassSpells()
     /// The first rank of `id`'s chain (itself if it is the first); 0 if it is in none.
     private uint chainFirstRank(uint id)
     {
-        if (const node = id in env.worldData.spells.chains)
+        if (const node = id in me.env.worldData.spells.chains)
             return node.first ? node.first : id;
         return 0;
     }
@@ -1082,32 +1096,32 @@ mixin template ClassSpells()
      * `spell_curse_of_doom`: "`urand(0, 100) > 95`") calls a Doomguard (11859) beside it, a demon of its own, at the
      * warlock's level, for an hour or until slain (CMaNGOS's `EffectSummonDemon`).
      */
-    package(dmangos.world) void classCreatureDiedWith(Creature target, Aura aura)
+    package(dmangos.world) void creatureDiedWith(Creature target, Aura aura)
     {
         import std.random : uniform;
         import dmangos.world.creatures.creature : TempSpawnType;
 
         enum uint curseOfDoom = 603, doomEffect = 18662;
-        if (aura.spell.id != curseOfDoom || player is null || !player.alive || uniform!"[]"(0, 100, map.random) <= 95)
+        if (aura.spell.id != curseOfDoom || me.player is null || !me.player.alive || uniform!"[]"(0, 100, me.map.random) <= 95)
             return;
-        const effect = env.worldData.spells.spell(doomEffect);
+        const effect = me.env.worldData.spells.spell(doomEffect);
         if (effect is null || effect.effect[0] != SpellEffect.summonDemon || !effect.miscValue[0])
             return;
         auto at = target.position;
-        if (auto demon = context.summonCreature(map, cast(uint) effect.miscValue[0], at, TempSpawnType.timedOrDead,
-                3_600_000, player.guid))
+        if (auto demon = me.context.summonCreature(me.map, cast(uint) effect.miscValue[0], at, TempSpawnType.timedOrDead,
+                3_600_000, me.player.guid))
         {
             import dmangos.world.objects.updatefields : UNIT_FIELD_LEVEL;
 
-            demon.values.set!UNIT_FIELD_LEVEL(player.data.level);
-            map.flushCreature(demon);
+            demon.values.set!UNIT_FIELD_LEVEL(me.player.data.level);
+            me.map.flushCreature(demon);
         }
     }
 
     /// This player's aura on `target` ended: Wyvern Sting's sleep leaves its poison.
-    package(dmangos.world) void classCreatureAuraLost(Creature target, Aura aura)
+    package(dmangos.world) void creatureAuraLost(Creature target, Aura aura)
     {
-        scorpidStingLost(target, aura); // Improved Scorpid Sting's stamina with it (dmangos.world.spells.physicalclasses)
+        me.scorpidStingLost(target, aura); // Improved Scorpid Sting's stamina with it (dmangos.world.spells.physicalclasses)
         if (!target.alive || !ofFamily(aura.spell, SpellFamily.hunter, 0x10000) || !aura.has(AuraType.modStun))
             return;
         if (const poison = rankSpell(wyvernStingPoison, aura.spell.id))
@@ -1115,7 +1129,7 @@ mixin template ClassSpells()
     }
 
     /// The factor of a weapon ability's fixed bonus instead of its weapon percentage (`EffectWeaponDmg`): Ambush's.
-    package float classWeaponBonusFactor(const(SpellInfo)* spell)
+    package(dmangos.world) float weaponBonusFactor(const(SpellInfo)* spell)
     {
         return ofFamily(spell, SpellFamily.rogue, 0x200) ? 2.5f : 0;
     }
@@ -1144,7 +1158,7 @@ mixin template ClassSpells()
                 return value;
             const i = effectOfAura(shortest.spell, AuraType.periodicHeal);
             const period = shortest.spell.casting.amplitude[i];
-            const ticks = period ? duration(*shortest.spell, env.clientData, shortest.casterLevel) / period : 0;
+            const ticks = period ? duration(*shortest.spell, me.env.clientData, shortest.casterLevel) / period : 0;
             value += shortest.amount[i] * ticks;
             takeAuraFrom(target, shortest);
             return value;
@@ -1164,7 +1178,7 @@ mixin template ClassSpells()
                 {
                     import dmangos.world.spells.casting : bonusCoefficient;
 
-                    value += cast(int)(aura.amount[which] * bonusCoefficient(*spell, 0, env.clientData, player.data.level));
+                    value += cast(int)(aura.amount[which] * bonusCoefficient(*spell, 0, me.env.clientData, me.player.data.level));
                 }
             }
             else if (aura.spell.id == healingWay && ofFamily(spell, SpellFamily.shaman, 0x40)) // by its stacks (3 at most)
@@ -1185,7 +1199,7 @@ mixin template ClassSpells()
         enum uint blessingOfTheClaw = 28750;
         if (!ofFamily(spell, SpellFamily.druid, 0x40) || !target || !target.alive)
             return;
-        foreach (aura; player.auras.list)
+        foreach (aura; me.player.auras.list)
             foreach (i; 0 .. 3)
                 if ((aura.effects & (1 << i)) && aura.type(i) == AuraType.overrideClassScripts
                         && aura.misc(i) == dreamwalkerRegrowth)
@@ -1199,7 +1213,7 @@ mixin template ClassSpells()
      * A tick of this player's persistent area (`spell`) hurt `target`: Blizzard chills it with Improved Blizzard
      * (`spell_blizzard`: the talent's override script names its rank).
      */
-    package(dmangos.world) void classAreaTick(const(SpellInfo)* spell, UnitRef target)
+    package(dmangos.world) void areaTick(const(SpellInfo)* spell, UnitRef target)
     {
         static immutable uint[2][] improvedBlizzardChill = [[836, 12484], [988, 12485], [989, 12486]];
         if (target && target.alive)
@@ -1207,7 +1221,7 @@ mixin template ClassSpells()
         if (!ofFamily(spell, SpellFamily.mage, 0x80) || !target || !target.alive)
             return;
         uint chill;
-        foreach (aura; player.auras.list)
+        foreach (aura; me.player.auras.list)
             foreach (i; 0 .. 3)
                 if ((aura.effects & (1 << i)) && aura.type(i) == AuraType.overrideClassScripts)
                     if (const ranked = rankSpell(improvedBlizzardChill, cast(uint) aura.misc(i)))
@@ -1222,8 +1236,8 @@ mixin template ClassSpells()
     {
         if (replica is null)
             castCustom(spellId, target);
-        else if (const spell = env.worldData.spells.spell(spellId))
-            castProcAtReplica(spell, replica, CustomValues.init);
+        else if (const spell = me.env.worldData.spells.spell(spellId))
+            me.castProcAtReplica(spell, replica, CustomValues.init);
     }
 
     /**
@@ -1240,13 +1254,13 @@ mixin template ClassSpells()
             return false;
         // Its reflects' chances, summed and rolled once (CMaNGOS's `GetReflectChance`): a Sheen of Zanza's, and the
         // ward of the spell's school with its talent's.
-        int chance = reflectChance(player.auras, spell.casting.school);
-        foreach (aura; player.auras.list)
+        int chance = reflectChance(me.player.auras, spell.casting.school);
+        foreach (aura; me.player.auras.list)
             foreach (k; 0 .. 3)
                 if ((aura.effects & (1 << k)) && aura.type(k) == AuraType.reflectSpellsSchool
                         && (aura.misc(k) & (1 << spell.casting.school)))
                     chance += wardTalentChance(aura.spell);
-        return chance > 0 && uniform01(map.random) * 100 < chance;
+        return chance > 0 && uniform01(me.map.random) * 100 < chance;
     }
 
     /// The reflect chance a mage's talent gives `ward` (Fire Ward: Improved Fire Ward; Frost Ward: Frost Warding).
@@ -1259,11 +1273,11 @@ mixin template ClassSpells()
             : ofFamily(ward, SpellFamily.mage, 0x100) ? frostWarding : null;
         int chance;
         foreach (id; ranks)
-            if (player.knowsSpell(id))
-                if (const talent = env.worldData.spells.spell(id))
+            if (me.player.knowsSpell(id))
+                if (const talent = me.env.worldData.spells.spell(id))
                     foreach (i; 0 .. 3)
                         if (talent.effect[i] == SpellEffect.dummy)
-                            chance = effectValue(*talent, i, player.data.level, 0);
+                            chance = effectValue(*talent, i, me.player.data.level, 0);
         return chance;
     }
 
@@ -1279,7 +1293,7 @@ mixin template ClassSpells()
         import dmangos.world.spells.aurahandlers : ProcFlag;
         import dmangos.world.spells.procs : ProcEx, ProcHit;
 
-        auras.procAuras(ProcFlag.takeHarmfulSpell, caster, ProcHit(spell, ProcEx.resist, 0, 0, false));
+        me.auras.procAuras(ProcFlag.takeHarmfulSpell, caster, ProcHit(spell, ProcEx.resist, 0, 0, false));
     }
 
     // -----------------------------------------------------------------------
@@ -1290,32 +1304,32 @@ mixin template ClassSpells()
      * Spirit of Redemption (20711, a dummy aura): "Upon death, the priest becomes the Spirit of Redemption for 10
      * sec." A blow that would kill a priest with it leaves the priest at 1 health in the spirit's form (27827: 10 sec),
      * which cannot move or attack, nor be attacked, and heals free (27792, 27795); true if so. Its end is the death
-     * (`classAuraChanged`).
+     * (`auraChanged`).
      */
     package(dmangos.world) bool spiritOfRedemption()
     {
         enum uint talent = 20711, form = 27827, unattackable = 27792, pacified = 27795;
-        if (player.auras.find(talent) is null || player.auras.find(form) !is null)
+        if (me.player.auras.find(talent) is null || me.player.auras.find(form) !is null)
             return false;
-        player.values.set!UNIT_FIELD_HEALTH(1u);
+        me.player.values.set!UNIT_FIELD_HEALTH(1u);
         foreach (spell; [form, unattackable, pacified])
-            castCustom(spell, player.guid);
-        flushPlayerChanges();
-        return player.auras.find(form) !is null;
+            castCustom(spell, me.player.guid);
+        me.flushPlayerChanges();
+        return me.player.auras.find(form) !is null;
     }
 
     /// The Spirit of Redemption's form ended (`spiritOfRedemption`): the rest of it goes, and the priest dies.
     private void spiritOfRedemptionEnded(Aura aura)
     {
         enum uint form = 27827, unattackable = 27792, pacified = 27795;
-        if (aura.spell.id != form || player is null || !player.alive)
+        if (aura.spell.id != form || me.player is null || !me.player.alive)
             return;
         foreach (spell; [unattackable, pacified])
-            if (auto other = player.auras.find(spell))
-                auras.removeAura(other);
-        player.values.set!UNIT_FIELD_HEALTH(0u);
-        flushPlayerChanges();
-        death.playerDied(false);
+            if (auto other = me.player.auras.find(spell))
+                me.auras.removeAura(other);
+        me.player.values.set!UNIT_FIELD_HEALTH(0u);
+        me.flushPlayerChanges();
+        me.death.playerDied(false);
     }
 
     // -----------------------------------------------------------------------
@@ -1335,17 +1349,17 @@ mixin template ClassSpells()
         import dmangos.world.spells.casting : duration;
 
         const entry = cast(uint) spell.miscValue[i];
-        const ms = modDuration(spell, duration(*spell, env.clientData, player.data.level));
+        const ms = me.modDuration(spell, duration(*spell, me.env.clientData, me.player.data.level));
         if (!entry || ms <= 0)
             return;
-        auto at = player.position;
+        auto at = me.player.position;
         at.x += 2 * cos(at.orientation);
         at.y += 2 * sin(at.orientation);
-        auto creature = context.summonCreature(map, entry, at, TempSpawnType.timedOrCorpse, ms, player.guid);
+        auto creature = me.context.summonCreature(me.map, entry, at, TempSpawnType.timedOrCorpse, ms, me.player.guid);
         if (creature is null)
             return;
         possessedSummon = creature.guid;
-        takeCharm(creature, spell, true);
+        me.takeCharm(creature, spell, true);
     }
 
     private ulong possessedSummon; // the creature of a `summonPossessedEffect`, while possessed
@@ -1355,12 +1369,12 @@ mixin template ClassSpells()
     {
         if (!possessedSummon || !aura.spell.hasEffect(SpellEffect.summonPossessed))
             return;
-        auto creature = cast(Creature) map.findObject(possessedSummon);
+        auto creature = cast(Creature) me.map.findObject(possessedSummon);
         possessedSummon = 0;
-        if (creature !is null && charmed is creature)
-            endCharm();
+        if (creature !is null && me.charmed is creature)
+            me.endCharm();
         if (creature !is null)
-            map.removeObject(creature.guid);
+            me.map.removeObject(creature.guid);
     }
 
     /**
@@ -1374,9 +1388,9 @@ mixin template ClassSpells()
         foreach (i; 0 .. 3)
             if ((aura.effects & (1 << i)) && aura.type(i) == AuraType.procTriggerSpell && aura.spell.triggerSpell[i])
             {
-                const chance = spellMod(SpellModOp.chanceOfSuccess, aura.spell, cast(float) aura.spell.casting.procChance);
-                if (chance > 0 && uniform01(map.random) * 100 < chance)
-                    castCustom(aura.spell.triggerSpell[i], player.guid);
+                const chance = me.spellMod(SpellModOp.chanceOfSuccess, aura.spell, cast(float) aura.spell.casting.procChance);
+                if (chance > 0 && uniform01(me.map.random) * 100 < chance)
+                    castCustom(aura.spell.triggerSpell[i], me.player.guid);
             }
     }
 
@@ -1394,9 +1408,9 @@ mixin template ClassSpells()
         foreach (ref row; stones)
             if (row[0] == spell.id)
             {
-                const rank = player.auras.find(improvedRank2) !is null ? 2 : player.auras.find(improvedRank1) !is null
+                const rank = me.player.auras.find(improvedRank2) !is null ? 2 : me.player.auras.find(improvedRank1) !is null
                     ? 1 : 0;
-                storeLoot(row[1 + rank], 1, 0, false);
+                me.storeLoot(row[1 + rank], 1, 0, false);
                 return true;
             }
         return false;
@@ -1414,26 +1428,26 @@ mixin template ClassSpells()
         import dmangos.world.spells.casting : castTime, duration;
 
         enum uint stun = 18093, hellfire = 1949;
-        if (!ofFamily(spell, SpellFamily.warlock, 0x20 | 0x40) || target == player.guid)
+        if (!ofFamily(spell, SpellFamily.warlock, 0x20 | 0x40) || target == me.player.guid)
             return;
         // Its ticks: of its own area (Rain of Fire), of Hellfire's channel (its Hellfire Effect is instant), none.
         int ticks = 1;
         const(SpellInfo)* periodic = ofFamily(spell, SpellFamily.warlock, 0x20) ? spell
-            : castTime(*spell, env.clientData, player.data.level) == 0 ? env.worldData.spells.spell(hellfire) : null;
+            : castTime(*spell, me.env.clientData, me.player.data.level) == 0 ? me.env.worldData.spells.spell(hellfire) : null;
         if (periodic !is null)
             foreach (i; 0 .. 3)
                 if (periodic.casting.amplitude[i] > 0)
                 {
-                    ticks = duration(*periodic, env.clientData, player.data.level) / periodic.casting.amplitude[i];
+                    ticks = duration(*periodic, me.env.clientData, me.player.data.level) / periodic.casting.amplitude[i];
                     break;
                 }
-        foreach (aura; player.auras.list)
+        foreach (aura; me.player.auras.list)
             foreach (i; 0 .. 3)
                 if ((aura.effects & (1 << i)) && aura.type(i) == AuraType.overrideClassScripts)
                 {
                     const script = cast(int) aura.misc(i);
                     const chance = (script == 2188 ? 13.0f : script == 2189 ? 26.0f : 0) / (ticks > 0 ? ticks : 1);
-                    if (chance > 0 && uniform01(map.random) * 100 < chance)
+                    if (chance > 0 && uniform01(me.map.random) * 100 < chance)
                         castAreaTickTrigger(stun, target, replica);
                 }
     }
@@ -1442,12 +1456,12 @@ mixin template ClassSpells()
      * Improved Drain Mana (override scripts 2028, 2029: 15%, 30%): a share of the mana Drain Mana drained from
      * `victim` damages it.
      */
-    package(dmangos.world) void classManaDrained(UnitRef victim, Aura aura, uint drained)
+    package(dmangos.world) void manaDrained(UnitRef victim, Aura aura, uint drained)
     {
         if (!ofFamily(aura.spell, SpellFamily.warlock, 0x10) || !victim || !victim.alive || !drained)
             return;
         int share;
-        foreach (a; player.auras.list)
+        foreach (a; me.player.auras.list)
             foreach (i; 0 .. 3)
                 if ((a.effects & (1 << i)) && a.type(i) == AuraType.overrideClassScripts)
                     share = a.misc(i) == 2028 ? 15 : a.misc(i) == 2029 ? 30 : share;
@@ -1455,9 +1469,9 @@ mixin template ClassSpells()
             return;
         const damage = drained * share / 100;
         if (victim.kind == UnitKind.creature)
-            spellDamage(aura.spell, victim.creature, damage, aura.spell.casting.school, false, -1, true); // (a tick's)
-        else if (auto other = enemyPlayer(victim.combatGuid))
-            spellDamageToPlayer(aura.spell, other, damage, false);
+            me.spellDamage(aura.spell, victim.creature, damage, aura.spell.casting.school, false, -1, true); // (a tick's)
+        else if (auto other = me.enemyPlayer(victim.combatGuid))
+            me.spellDamageToPlayer(aura.spell, other, damage, false);
     }
 
     /**
@@ -1468,31 +1482,31 @@ mixin template ClassSpells()
     private void arcaneConcentrationTick()
     {
         enum uint clearcasting = 12536;
-        foreach (aura; player.auras.list)
+        foreach (aura; me.player.auras.list)
             foreach (i; 0 .. 3)
                 if ((aura.effects & (1 << i)) && aura.type(i) == AuraType.overrideClassScripts)
                 {
                     const script = cast(int) aura.misc(i);
-                    if (script >= 1388 && script <= 1392 && uniform01(map.random) * 100 < aura.spell.casting.procChance)
+                    if (script >= 1388 && script <= 1392 && uniform01(me.map.random) * 100 < aura.spell.casting.procChance)
                     {
-                        castCustom(clearcasting, player.guid);
+                        castCustom(clearcasting, me.player.guid);
                         return;
                     }
                 }
     }
 
     /// The crit chance a class rule adds to `spell` against `target`: Shatter's against a frozen one.
-    package float classCritBonus(const(SpellInfo)* spell, UnitRef target)
+    package(dmangos.world) float critBonus(const(SpellInfo)* spell, UnitRef target)
     {
         return target && frozenForSpellCrit(target) ? frozenTargetCritBonus(spell) : 0;
     }
 
-    package float frozenTargetCritBonus(const(SpellInfo)* spell)
+    package(dmangos.world) float frozenTargetCritBonus(const(SpellInfo)* spell)
     {
         if (spell.casting.spellFamilyName != SpellFamily.mage)
             return 0;
         float bonus = 0;
-        foreach (aura; player.auras.list)
+        foreach (aura; me.player.auras.list)
             foreach (i; 0 .. 3)
                 if ((aura.effects & (1 << i)) && aura.type(i) == AuraType.overrideClassScripts)
                     bonus += rankSpell(shatterCrit, cast(uint) aura.misc(i));
@@ -1503,7 +1517,7 @@ mixin template ClassSpells()
      * Frenzied Regeneration's tick (`Aura::TriggerSpell`): up to ten rage turned into health, by its rate; true if it
      * is this aura's (its own trigger spell, which the data leaves empty, is not cast).
      */
-    package(dmangos.world) bool classPeriodicTrigger(Aura aura, size_t i)
+    package(dmangos.world) bool periodicTrigger(Aura aura, size_t i)
     {
         import dmangos.world.core.defines : Power;
 
@@ -1511,9 +1525,9 @@ mixin template ClassSpells()
         if (!ofFamily(aura.spell, SpellFamily.druid) || aura.spell.casting.spellIconId != 50 || aura.type(i)
                 != AuraType.periodicTriggerSpell)
             return false;
-        const rage = cast(int) player.values.get!UNIT_FIELD_POWER1(Power.rage), taken = rage > 100 ? 100 : rage;
-        player.modifyPower(Power.rage, -taken);
-        castCustom(frenziedHeal, player.guid, CustomValues.first(taken * aura.amount[i] / 10));
+        const rage = cast(int) me.player.values.get!UNIT_FIELD_POWER1(Power.rage), taken = rage > 100 ? 100 : rage;
+        me.player.modifyPower(Power.rage, -taken);
+        castCustom(frenziedHeal, me.player.guid, CustomValues.first(taken * aura.amount[i] / 10));
         return true;
     }
 
@@ -1529,11 +1543,11 @@ mixin template ClassSpells()
      * Shield's damage is its rank's; Illumination gives back the mana of the heal that crit; Blessed Recovery heals a
      * share of the blow; Ruthlessness and Seal Fate wait for the end of the finishing move.
      */
-    package(dmangos.world) bool classProcTrigger(Aura aura, size_t i, const ref ProcHit hit, UnitRef other, ref procs.ProcCast c)
+    package(dmangos.world) bool procTrigger(Aura aura, size_t i, const ref ProcHit hit, UnitRef other, ref Procs.ProcCast c)
     {
         // The warrior's, rogue's and hunter's (dmangos.world.spells.physicalclasses): Improved Sap's stealth.
         bool casts;
-        if (physicalClassProcTrigger(aura, c, casts))
+        if (me.physicalClassProcTrigger(aura, c, casts))
             return casts;
         const spell = aura.spell;
         enum uint pyroclasmFirst = 18096;
@@ -1548,15 +1562,15 @@ mixin template ClassSpells()
                 return false;
             enum uint deepWound = 12721;
             const offHand = hit.hand == AttackType.offHand;
-            const average = (player.values.get!UNIT_FIELD_MINDAMAGE + player.values.get!UNIT_FIELD_MAXDAMAGE) / 2;
-            const offAverage = (player.values.get!UNIT_FIELD_MINOFFHANDDAMAGE + player.values.get!UNIT_FIELD_MAXOFFHANDDAMAGE) / 2;
+            const average = (me.player.values.get!UNIT_FIELD_MINDAMAGE + me.player.values.get!UNIT_FIELD_MAXDAMAGE) / 2;
+            const offAverage = (me.player.values.get!UNIT_FIELD_MINOFFHANDDAMAGE + me.player.values.get!UNIT_FIELD_MAXOFFHANDDAMAGE) / 2;
             // The share over its 12 seconds: each of its ticks (every 3 seconds) a part.
             import dmangos.world.spells.casting : duration;
 
-            const bleed = env.worldData.spells.spell(deepWound);
+            const bleed = me.env.worldData.spells.spell(deepWound);
             const ticks = bleed is null || bleed.casting.amplitude[0] <= 0 ? 4
-                : duration(*bleed, env.clientData, player.data.level) / bleed.casting.amplitude[0];
-            c = procs.ProcCast(deepWound, other.combatGuid,
+                : duration(*bleed, me.env.clientData, me.player.data.level) / bleed.casting.amplitude[0];
+            c = Procs.ProcCast(deepWound, other.combatGuid,
                 CustomValues.first(cast(int)((offHand ? offAverage : average) * share / 100 / ticks)));
             return true;
         }
@@ -1574,7 +1588,7 @@ mixin template ClassSpells()
             const healed = hit.spell is null ? null : illuminatedSpell(hit.spell);
             if (healed is null)
                 return false;
-            c = procs.ProcCast(illuminationMana, player.guid, CustomValues.first(cast(int) healed.casting.manaCost));
+            c = Procs.ProcCast(illuminationMana, me.player.guid, CustomValues.first(cast(int) healed.casting.manaCost));
             return true;
         }
         // Blessed Recovery: a third of a share of the blow each tick.
@@ -1583,16 +1597,16 @@ mixin template ClassSpells()
             const heal = rankSpell(blessedRecoveryHeal, spell.id);
             if (!heal)
                 return false;
-            c = procs.ProcCast(heal, player.guid, CustomValues.first(cast(int)(hit.damage * aura.amount[i] / 100 / 3)));
+            c = Procs.ProcCast(heal, me.player.guid, CustomValues.first(cast(int)(hit.damage * aura.amount[i] / 100 / 3)));
             return true;
         }
         // Ruthlessness, Seal Fate: their point after the finishing move (else it would be spent with the others).
         enum uint ruthlessness = 14157, sealFate = 14189;
         if (c.spell == ruthlessness || c.spell == sealFate)
         {
-            if (!other || other.combatGuid == player.guid)
+            if (!other || other.combatGuid == me.player.guid)
                 return false;
-            if (castCombo)
+            if (me.castCombo)
             {
                 heldProcs ~= c;
                 return false; // (cast then, not now as well)
@@ -1607,9 +1621,9 @@ mixin template ClassSpells()
     {
         foreach (ref row; holyShockHeal)
             if (row[1] == heal.id)
-                return env.worldData.spells.spell(row[0]);
+                return me.env.worldData.spells.spell(row[0]);
         if (effectCustom.has(1) && effectCustom.values[1] > 0)
-            return env.worldData.spells.spell(cast(uint) effectCustom.values[1]);
+            return me.env.worldData.spells.spell(cast(uint) effectCustom.values[1]);
         return heal;
     }
 
@@ -1618,7 +1632,7 @@ mixin template ClassSpells()
      * share of a fire crit; Combustion's growing crit chance (gone at the last charge's crit); Master of Elements'
      * mana back. True if it did something.
      */
-    package(dmangos.world) bool classDummyProc(Aura aura, size_t i, const ref ProcHit hit, UnitRef other, ref procs.ProcCast[] casts)
+    package(dmangos.world) bool dummyProc(Aura aura, size_t i, const ref ProcHit hit, UnitRef other, ref Procs.ProcCast[] casts)
     {
         const spell = aura.spell;
         // Sweeping Strikes: the blow again at another enemy near (Whirlwind's, and Execute's at one over a fifth of its
@@ -1633,11 +1647,11 @@ mixin template ClassSpells()
                 return false;
             enum uint whirlwind = 1680;
             const execute = hit.spell !is null && hit.spell.casting.targetAuraState == AuraState.healthless20Percent;
-            auto unit = map.unit(second);
+            auto unit = me.map.unit(second);
             if (hit.spell !is null && (hit.spell.id == whirlwind || execute && !(healthOf(unit)[0] * 5 < healthOf(unit)[1])))
-                casts ~= procs.ProcCast(sweepingWeapon, second);
+                casts ~= Procs.ProcCast(sweepingWeapon, second);
             else
-                casts ~= procs.ProcCast(sweepingDamage, second, CustomValues.first(cast(int) hit.damage));
+                casts ~= Procs.ProcCast(sweepingDamage, second, CustomValues.first(cast(int) hit.damage));
             return true;
         }
         // Retaliation: a strike back at each swing that does not come from behind.
@@ -1647,11 +1661,11 @@ mixin template ClassSpells()
         {
             import dmangos.world.combat : hasInArc;
 
-            if (!other || !hasInArc(player.position, other.position))
+            if (!other || !hasInArc(me.player.position, other.position))
                 return false;
             auto always = CustomValues.init;
             always.alwaysHits = true; // TRIGGERED_IGNORE_HIT_CALCULATION
-            casts ~= procs.ProcCast(retaliationStrike, other.combatGuid, always);
+            casts ~= Procs.ProcCast(retaliationStrike, other.combatGuid, always);
             return true;
         }
         if (paladinDummyProc(aura, i, hit, other, casts))
@@ -1662,7 +1676,7 @@ mixin template ClassSpells()
             const damage = rankSpell(sealOfRighteousnessDamage, spell.id);
             if (!damage || !other)
                 return false;
-            casts ~= procs.ProcCast(damage, other.combatGuid, CustomValues.first(sealOfRighteousnessAmount(aura.amount[i],
+            casts ~= Procs.ProcCast(damage, other.combatGuid, CustomValues.first(sealOfRighteousnessAmount(aura.amount[i],
                 spell)));
             return true;
         }
@@ -1672,7 +1686,7 @@ mixin template ClassSpells()
             enum uint igniteBurn = 12654;
             if (!other || !(hit.procEx & ProcEx.criticalHit))
                 return false;
-            casts ~= procs.ProcCast(igniteBurn, other.combatGuid, CustomValues.first(cast(int)(hit.damage * share / 100)));
+            casts ~= Procs.ProcCast(igniteBurn, other.combatGuid, CustomValues.first(cast(int)(hit.damage * share / 100)));
             return true;
         }
         // Combustion: each fire spell adds to the crit chance, a crit uses a charge; the last one ends it.
@@ -1682,11 +1696,11 @@ mixin template ClassSpells()
             const crit = (hit.procEx & ProcEx.criticalHit) != 0;
             if (crit && aura.charges <= 1)
             {
-                if (auto stacks = player.auras.find(combustionCrit))
-                    auras.removeAura(stacks);
+                if (auto stacks = me.player.auras.find(combustionCrit))
+                    me.auras.removeAura(stacks);
                 return true;
             }
-            casts ~= procs.ProcCast(combustionCrit, player.guid);
+            casts ~= Procs.ProcCast(combustionCrit, me.player.guid);
             return crit;
         }
         // Magic Absorption: a spell resisted whole gives back a share of the mana (29442), once a second at most
@@ -1698,8 +1712,8 @@ mixin template ClassSpells()
 
             if (!(hit.procEx & ProcEx.resist))
                 return false;
-            const mana = cast(int)(player.values.get!UNIT_FIELD_MAXPOWER1(Power.mana) * aura.amount[i] / 100);
-            casts ~= procs.ProcCast(magicAbsorptionMana, player.guid, CustomValues.first(mana));
+            const mana = cast(int)(me.player.values.get!UNIT_FIELD_MAXPOWER1(Power.mana) * aura.amount[i] / 100);
+            casts ~= Procs.ProcCast(magicAbsorptionMana, me.player.guid, CustomValues.first(mana));
             return true;
         }
         // Master of Elements
@@ -1709,10 +1723,10 @@ mixin template ClassSpells()
             if (hit.spell is null)
                 return false;
             const cost = cast(int)(hit.spell.casting.manaCost + hit.spell.casting.manaCostPercentage
-                * player.stats.baseMana / 100) * aura.amount[i] / 100;
+                * me.player.stats.baseMana / 100) * aura.amount[i] / 100;
             if (cost <= 0)
                 return false;
-            casts ~= procs.ProcCast(manaBack, player.guid, CustomValues.first(cost));
+            casts ~= Procs.ProcCast(manaBack, me.player.guid, CustomValues.first(cost));
             return true;
         }
         return false;
@@ -1722,7 +1736,7 @@ mixin template ClassSpells()
      * A paladin's dummy aura procced: Eye for an Eye deals its share of a spell's crit back to the caster (25997), never
      * more than half the paladin's health (its tooltip).
      */
-    private bool paladinDummyProc(Aura aura, size_t i, const ref ProcHit hit, UnitRef other, ref procs.ProcCast[] casts)
+    private bool paladinDummyProc(Aura aura, size_t i, const ref ProcHit hit, UnitRef other, ref Procs.ProcCast[] casts)
     {
         static immutable uint[] eyeForAnEye = [9799, 25988];
         enum uint eyeForAnEyeDamage = 25997;
@@ -1730,9 +1744,9 @@ mixin template ClassSpells()
             return false;
         if (!other || !other.alive || !(hit.procEx & ProcEx.criticalHit) || !hit.damage)
             return false;
-        const half = player.values.get!UNIT_FIELD_MAXHEALTH / 2;
+        const half = me.player.values.get!UNIT_FIELD_MAXHEALTH / 2;
         const back = cast(int) min(hit.damage * aura.amount[i] / 100, half);
-        casts ~= procs.ProcCast(eyeForAnEyeDamage, other.combatGuid, CustomValues.first(back));
+        casts ~= Procs.ProcCast(eyeForAnEyeDamage, other.combatGuid, CustomValues.first(back));
         return back > 0;
     }
 
@@ -1740,7 +1754,7 @@ mixin template ClassSpells()
      * A haste aura procced (`HandleHasteAuraProc`): Blade Flurry strikes another enemy near for the swing's damage; true
      * if it did (a charge, as for the others, goes then).
      */
-    package(dmangos.world) bool classHasteProc(Aura aura, size_t i, const ref ProcHit hit, UnitRef other, ref procs.ProcCast[] casts)
+    package(dmangos.world) bool hasteProc(Aura aura, size_t i, const ref ProcHit hit, UnitRef other, ref Procs.ProcCast[] casts)
     {
         enum uint bladeFlurry = 13877, bladeFlurryStrike = 22482;
         if (aura.spell.id != bladeFlurry)
@@ -1748,7 +1762,7 @@ mixin template ClassSpells()
         const second = anotherEnemyNear(other);
         if (!second)
             return false;
-        casts ~= procs.ProcCast(bladeFlurryStrike, second, CustomValues.first(cast(int) hit.damage));
+        casts ~= Procs.ProcCast(bladeFlurryStrike, second, CustomValues.first(cast(int) hit.damage));
         return true;
     }
 
@@ -1758,15 +1772,15 @@ mixin template ClassSpells()
         import dmangos.world.combat : canReachWithMelee;
 
         ulong[] near;
-        foreach (creature; map.creaturesNear(player.position, 10))
-            if (creature.guid != victim.combatGuid && spellEnemy(creature)
-                    && canReachWithMelee(player.fighter, creature.fighter))
+        foreach (creature; me.map.creaturesNear(me.player.position, 10))
+            if (creature.guid != victim.combatGuid && me.spellEnemy(creature)
+                    && canReachWithMelee(me.player.fighter, creature.fighter))
                 near ~= creature.guid;
         if (near.length == 0)
             return 0;
         import std.random : uniform;
 
-        return near[uniform(0, near.length, map.random)];
+        return near[uniform(0, near.length, me.map.random)];
     }
 
     /**
@@ -1780,7 +1794,7 @@ mixin template ClassSpells()
         import dmangos.world.core.defines : equipmentSlotMainhand;
 
         enum uint unarmed = 2000; // a fist's swing
-        const item = player.inventory.equipped(equipmentSlotMainhand);
+        const item = me.player.inventory.equipped(equipmentSlotMainhand);
         const speed = (item is null || item.proto is null || !item.proto.details.delay ? unarmed
             : item.proto.details.delay) / 1000.0f;
         return cast(int)(amount * speed / 100 * (100 + improvedSealOfRighteousness()) / 100);
@@ -1796,7 +1810,7 @@ mixin template ClassSpells()
 
         enum ulong judgementOfRighteousness = 0x400;
         int percent;
-        foreach (aura; player.auras.list)
+        foreach (aura; me.player.auras.list)
             foreach (k; 0 .. 3)
                 if ((aura.effects & (1 << k)) && aura.type(k) == AuraType.addPctModifier
                         && aura.spell.casting.spellFamilyName == SpellFamily.paladin
@@ -1806,7 +1820,7 @@ mixin template ClassSpells()
     }
 
     /// An override class script aura procced: Nightfall's Shadow Trance on a Corruption or Drain Life tick.
-    package(dmangos.world) bool classScriptProc(Aura aura, size_t i, const ref ProcHit hit, UnitRef other, ref procs.ProcCast[] casts)
+    package(dmangos.world) bool scriptProc(Aura aura, size_t i, const ref ProcHit hit, UnitRef other, ref Procs.ProcCast[] casts)
     {
         enum int nightfall = 4309;
         enum uint shadowTrance = 17941;
@@ -1814,7 +1828,7 @@ mixin template ClassSpells()
             return false;
         if (aura.misc(i) == nightfall)
         {
-            casts ~= procs.ProcCast(shadowTrance, player.guid);
+            casts ~= Procs.ProcCast(shadowTrance, me.player.guid);
             return true;
         }
         return false;
@@ -1828,7 +1842,7 @@ mixin template ClassSpells()
      */
     package(dmangos.world) void victimAuraProcs(UnitRef victim, uint flags, const ref ProcHit hit)
     {
-        foreach (benefit; benefitsFromVictim(victim, player.guid, flags, hit))
+        foreach (benefit; benefitsFromVictim(victim, me.player.guid, flags, hit))
             applySpellBenefit(benefit);
     }
 
@@ -1865,7 +1879,7 @@ mixin template ClassSpells()
     package(dmangos.world) void applySpellBenefit(const ref imported!"dmangos.cluster.protocol".RemoteSpellBenefit benefit)
     {
         enum vampiricHeal = 15290;
-        castCustom(benefit.spell, player.guid,
+        castCustom(benefit.spell, me.player.guid,
             benefit.spell == vampiricHeal ? CustomValues.first(benefit.amount) : CustomValues.init);
     }
 
@@ -1876,33 +1890,33 @@ mixin template ClassSpells()
     import dmangos.scripting.api : ActionResult, EntityRef;
 
     /// This player cast `spell` at `target` (before its hits are rolled): the spell's script hears of it (`OnCast`).
-    package void spellCastScript(const(SpellInfo)* spell, ulong target)
+    package(dmangos.world) void spellCastScript(const(SpellInfo)* spell, ulong target)
     {
         import dmangos.scripting.api : SpellCast;
 
-        spellScriptEvent(spell, SpellCast(EntityRef(player.guid), EntityRef(target)));
+        me.spellScriptEvent(spell, SpellCast(EntityRef(me.player.guid), EntityRef(target)));
     }
 
     /// This player's `spell` reached `target`, or `missed` it: the spell's script hears of it (`OnHit`).
-    package void spellLandedScript(const(SpellInfo)* spell, ulong target, bool missed)
+    package(dmangos.world) void spellLandedScript(const(SpellInfo)* spell, ulong target, bool missed)
     {
         import dmangos.scripting.api : SpellLanded;
 
-        spellScriptEvent(spell, SpellLanded(EntityRef(player.guid), EntityRef(target), missed));
+        me.spellScriptEvent(spell, SpellLanded(EntityRef(me.player.guid), EntityRef(target), missed));
     }
 
     ActionResult hostCastCustom(EntityRef caster, uint spellId, EntityRef target, int[3] values, ubyte which)
     {
-        if (caster.guid != player.guid)
+        if (caster.guid != me.player.guid)
         {
             // A creature's aura on this player whose tick its script runs here (Frost Blast): that creature casts.
             import dmangos.world.creatures.eventai : castTriggered;
 
-            auto creature = caster.isCreature && map !is null ? map.creatureAt(caster.guid) : null;
+            auto creature = caster.isCreature && me.map !is null ? me.map.creatureAt(caster.guid) : null;
             if (creature is null || creature.ai is null || !creature.alive)
                 return ActionResult.notHere;
-            creature.ai.bind(map);
-            return creature.ai.castSpell(env.worldData.spells.spell(spellId), target.guid, castTriggered,
+            creature.ai.bind(me.map);
+            return creature.ai.castSpell(me.env.worldData.spells.spell(spellId), target.guid, castTriggered,
                 CustomValues(values, which)) ? ActionResult.ok : ActionResult.notAllowed;
         }
         const result = castCustom(spellId, target.guid, CustomValues(values, which));
@@ -1914,19 +1928,19 @@ mixin template ClassSpells()
     {
         import dmangos.world.core.defines : Power;
 
-        if (who.guid != player.guid || power > Power.happiness)
+        if (who.guid != me.player.guid || power > Power.happiness)
             return 0;
-        return cast(int) player.values.get!UNIT_FIELD_POWER1(cast(Power) power);
+        return cast(int) me.player.values.get!UNIT_FIELD_POWER1(cast(Power) power);
     }
 
     ActionResult hostSetPower(EntityRef who, ubyte power, int value)
     {
         import dmangos.world.core.defines : Power;
 
-        if (who.guid != player.guid || power > Power.happiness)
+        if (who.guid != me.player.guid || power > Power.happiness)
             return ActionResult.notAllowed;
-        player.modifyPower(cast(Power) power, value - classPower(who, power));
-        flushPlayerChanges();
+        me.player.modifyPower(cast(Power) power, value - classPower(who, power));
+        me.flushPlayerChanges();
         return ActionResult.ok;
     }
 
@@ -1934,13 +1948,13 @@ mixin template ClassSpells()
     /// itself (its cooldown ended first, if asked).
     ActionResult hostCastHighestRank(EntityRef who, uint firstRank, bool resetCooldown)
     {
-        if (who.guid != player.guid)
+        if (who.guid != me.player.guid)
             return ActionResult.notAllowed;
         uint best;
         ubyte bestRank;
-        foreach (id; player.spells)
+        foreach (id; me.player.spells)
         {
-            const node = id in env.worldData.spells.chains;
+            const node = id in me.env.worldData.spells.chains;
             if ((id == firstRank || (node !is null && node.first == firstRank)) && (node is null ? 1 : node.rank) >= bestRank)
             {
                 best = id;
@@ -1949,25 +1963,25 @@ mixin template ClassSpells()
         }
         if (!best)
             return ActionResult.failed;
-        if (resetCooldown && !spellIsReady(best))
-            clearCooldownFor(best);
-        return castCustom(best, player.guid) == SpellCastResult.ok ? ActionResult.ok : ActionResult.notAllowed;
+        if (resetCooldown && !me.spellIsReady(best))
+            me.clearCooldownFor(best);
+        return castCustom(best, me.player.guid) == SpellCastResult.ok ? ActionResult.ok : ActionResult.notAllowed;
     }
 
     uint hostResetCooldowns(EntityRef who, uint family, uint schoolMask, uint except)
     {
-        return who.guid == player.guid ? resetCooldowns(family, schoolMask, except) : 0;
+        return who.guid == me.player.guid ? resetCooldowns(family, schoolMask, except) : 0;
     }
 
     /// The amounts of this player's auras of `auraType` that affect `spell` (`Aura::isAffectedOnSpell`).
-    package int affectingAuraTotal(EntityRef who, const(SpellInfo)* spell, ubyte auraType)
+    package(dmangos.world) int affectingAuraTotal(EntityRef who, const(SpellInfo)* spell, ubyte auraType)
     {
         import dmangos.world.spells.modifiers : affects;
 
-        if (who.guid != player.guid)
+        if (who.guid != me.player.guid)
             return 0;
         int total;
-        foreach (aura; player.auras.list)
+        foreach (aura; me.player.auras.list)
             foreach (k; 0 .. 3)
                 if ((aura.effects & (1 << k)) && aura.type(k) == auraType && affects(aura, k, *spell))
                     total += aura.amount[k];

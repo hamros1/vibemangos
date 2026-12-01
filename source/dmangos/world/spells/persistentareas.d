@@ -37,7 +37,7 @@ void hitGroundTarget(ref Caster caster, const(SpellInfo)* spell, UnitRef target,
 
     spellDamage(caster, spell, target, damage, spell.casting.school, SpellDamage(false, -1, true));
     if (auto player = caster.character)
-        player.classAreaTick(spell, target);
+        player.classRules.areaTick(spell, target);
 }
 
 /// Damage is delivered by the ground timer. Its hidden target aura occupies one

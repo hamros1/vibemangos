@@ -1029,7 +1029,7 @@ private:
         taxi.update(cast(int) elapsed.total!"msecs");
         player.soberUp(cast(int) elapsed.total!"msecs");
         crowdControl.updateCrowdControl(cast(int) elapsed.total!"msecs");
-        updateReactives(cast(int) elapsed.total!"msecs");
+        classRules.updateReactives(cast(int) elapsed.total!"msecs");
         quests.updateTimed();
         quests.refreshObjects();
         travel.updateRaidReset();
@@ -1798,10 +1798,10 @@ private:
     @Handles(Opcode.CMSG_SET_SELECTION, WorldState.inWorld)
     void handleSetSelection(const ClientSetSelection request)
     {
-        if (reactiveLeft[ReactiveKind.overpower] > 0 && comboTarget && request.guid != comboTarget
+        if (classRules.reactiveLeft[imported!"dmangos.world.spells.classspells".ClassRules.ReactiveKind.overpower] > 0 && comboTarget && request.guid != comboTarget
                 && request.guid != player.values.get!UNIT_FIELD_TARGET)
         {
-            reactiveLeft[ReactiveKind.overpower] = 0;
+            classRules.reactiveLeft[imported!"dmangos.world.spells.classspells".ClassRules.ReactiveKind.overpower] = 0;
             clearComboPoints();
         }
         player.setTarget(request.guid); // others see whom the player has targeted

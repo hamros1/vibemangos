@@ -1211,7 +1211,7 @@ final class RemoteSpells
                     victim.session.auras.procAuras(flags, caster, hit);
                 else
                     victim.creature.ai.procAuras(flags, caster, hit);
-                result.benefits = Character.benefitsFromVictim(victim, message.caster, flags >> 1, hit);
+                result.benefits = imported!"dmangos.world.spells.classspells".ClassRules.benefitsFromVictim(victim, message.caster, flags >> 1, hit);
             }
             if (message.namedCreature)
             {
@@ -1480,7 +1480,7 @@ final class RemoteSpells
                 else if (victim.creature.ai !is null)
                     victim.creature.ai.procAuras(ProcFlag.takeHarmfulPeriodic, source, hit);
             }
-            benefits = Character.benefitsFromVictim(victim, aura.caster, ProcFlag.dealHarmfulPeriodic, hit);
+            benefits = imported!"dmangos.world.spells.classspells".ClassRules.benefitsFromVictim(victim, aura.caster, ProcFlag.dealHarmfulPeriodic, hit);
         }
         reportPeriodicResult(victim, aura, effect, damage, drained, benefits);
         if (!killed || victim.kind != UnitKind.player)
@@ -1554,7 +1554,7 @@ final class RemoteSpells
             && source.channelledAt(spell) != message.target)
             return;
         foreach (ref benefit; message.benefits)
-            source.applySpellBenefit(benefit);
+            source.classRules.applySpellBenefit(benefit);
         auto caster = Caster.of(source);
         const i = message.effect;
         switch (spell.casting.applyAuraName[i])
@@ -1704,7 +1704,7 @@ final class RemoteSpells
         if (message.groundTick)
         {
             foreach (ref benefit; message.benefits)
-                caster.applySpellBenefit(benefit);
+                caster.classRules.applySpellBenefit(benefit);
             if (!message.killed)
                 if (auto copy = cast(Replica) map_.findObject(message.target))
                     if (copy.owner == peer)
@@ -1712,7 +1712,7 @@ final class RemoteSpells
                         auto target = UnitRef.observed(copy, map_);
                         caster.auras.procAuras(ProcFlag.dealHarmfulPeriodic, target,
                             ProcHit(spell, ProcEx.normalHit, message.damage, 0, message.damage != 0));
-                        caster.classAreaTick(spell, target);
+                        caster.classRules.areaTick(spell, target);
                     }
             return;
         }
@@ -1723,8 +1723,8 @@ final class RemoteSpells
                     ProcHit(spell, message.critical ? ProcEx.criticalHit : ProcEx.normalHit, message.damage,
                         0, message.damage != 0));
                 foreach (ref benefit; message.benefits)
-                    caster.applySpellBenefit(benefit);
-                caster.targetTriggers(spell, [message.target], other);
+                    caster.classRules.applySpellBenefit(benefit);
+                caster.classRules.targetTriggers(spell, [message.target], other);
             }
     }
 

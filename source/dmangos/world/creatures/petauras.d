@@ -326,7 +326,7 @@ mixin template PetAuraRules()
      * A dummy effect of this player's spell at its pet that `spell_pet_auras` gives the pet an aura for (Soul Link:
      * "Lasts as long as the demon is active"): the pet casts it on itself. True if it was one.
      */
-    package bool petAuraDummy(const(SpellInfo)* spell, ulong target)
+    package(dmangos.world) bool petAuraDummy(const(SpellInfo)* spell, ulong target)
     {
         import dmangos.world.objects.updatefields : UNIT_FIELD_LEVEL;
 

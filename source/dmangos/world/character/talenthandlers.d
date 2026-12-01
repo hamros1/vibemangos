@@ -236,7 +236,7 @@ package(dmangos.world):
         // (`refreshEquipBoundPassives`, `refreshFormBoundPassives`).
         if (spell.equippedItemClass >= 0 || formBound(spell))
             return;
-        foreach (ref granted; me.classFormPassives())
+        foreach (ref granted; me.classRules.formPassives())
             if (granted.spell == spell.id)
                 return;
         int[3] values;
@@ -384,7 +384,7 @@ package(dmangos.world):
                     values[i] = me.effectMod(spell, i, effectValue(*spell, i, me.player.data.level, 0));
             set(spell, form && (spell.stances & (1u << (form - 1))), values);
         }
-        foreach (ref granted; me.classFormPassives())
+        foreach (ref granted; me.classRules.formPassives())
             if (const spell = env.worldData.spells.spell(granted.spell))
                 set(spell, form && ((granted.forms ? granted.forms : spell.stances) & (1u << (form - 1))) && granted.known,
                     granted.values);

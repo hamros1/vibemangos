@@ -576,7 +576,7 @@ void rollRemoteAreaDamage(ref AreaDamage hit, const(SpellInfo)* spell, UnitRef v
         victim.hostileSpellLanded();
     target = victim.fighter;
     uint damage = cast(uint) max(0, (hit.amount + target.damageTakenFlat[school]) * target.damageTaken[school]);
-    const frozenBonus = Character.frozenForSpellCrit(victim) ? hit.frozenCritBonus : 0;
+    const frozenBonus = imported!"dmangos.world.spells.classspells".ClassRules.frozenForSpellCrit(victim) ? hit.frozenCritBonus : 0;
     hit.critical = !hit.groundTick && !(spell.attributesEx2 & spellAttrEx2CantCrit)
         && uniform01(*rng) * 100 < hit.critChance + frozenBonus + spellCritTaken(*victim.auraSet, school);
     if (hit.critical)
@@ -698,7 +698,7 @@ uint spellHeal(ref Caster caster, const(SpellInfo)* spell, UnitRef target, int v
         if (p !is null && target.kind == UnitKind.player && !self)
             p.pvp.pvpAssisted(target.session);
         if (p !is null)
-            value = p.classHeal(spell, target, value); // Swiftmend, Blessing of Light, Healing Way
+            value = p.classRules.classHeal(spell, target, value); // Swiftmend, Blessing of Light, Healing Way
         rolled = rollHealing(caster, spell, value, crit, how.bounce);
     }
     uint healed;
