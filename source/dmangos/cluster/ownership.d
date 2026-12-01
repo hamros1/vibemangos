@@ -785,6 +785,11 @@ final class RegionView
         MonoTime quorumUntil;
         Region[uint] owned;           // regions this node treats as its own, as they were granted
         ulong[uint] releaseSent;      // region id -> epoch whose release went out
+        // A coordinator taken over from another: the grants its table brings that this node does not simulate wait
+        // out a lease from the first `refresh` after (`adoptedAt`), so that a grant the old coordinator moved on is
+        // not taken up while its next owner's lease from it may still hold (audit 2026-12-01, cluster finding 1).
+        bool adoptPending;
+        MonoTime adoptedAt;
     }
 
     /// Optional extra lease for selected maps that need permission from another authority.
@@ -848,6 +853,8 @@ final class RegionView
         {
             revokeLease(); // a lease from another coordinator counts for nothing
             releaseSent = null;
+            if (tableCoordinator != 0) // not the first table: the one before was another coordinator's
+                adoptPending = true;
         }
         tableNode = node;
         tableCoordinator = coordinator;
@@ -912,9 +919,17 @@ final class RegionView
     void refresh(MonoTime now, out Region[] gained, out Region[] lost)
     {
         const holds = leaseHolds(now);
+        if (adoptPending)
+        {
+            adoptPending = false;
+            adoptedAt = now;
+        }
+        // Within a lease of a takeover, only what it simulates already: a grant it gave up may have gone to another.
+        const settling = adoptedAt != MonoTime.init && now < adoptedAt + lease;
         bool[uint] nowOwned;
         foreach (ref r; table)
-            if (holds && r.owner == self && r.state == RegionState.granted && (allowMap is null || allowMap(r.map)))
+            if (holds && r.owner == self && r.state == RegionState.granted && (allowMap is null || allowMap(r.map))
+                && (!settling || r.id in owned))
             {
                 nowOwned[r.id] = true;
                 if (auto had = r.id in owned)
@@ -1563,3 +1578,41 @@ unittest
     authority.tick();
     assert(authority.grantedAfter(1) == 4, "to the next owner the table named, after the lease");
 }
+
+// A standby's table may still grant a region its owner gave up, and the old coordinator gave on: the former owner does
+// not take it up while the next one's lease from the old coordinator may still hold (audit 2026-12-01, cluster
+// finding 1). Two views, A (node 2) and B (node 3), of region 1.
+unittest
+{
+    import core.time : seconds;
+
+    auto now = MonoTime.currTime;
+    auto a = new RegionView(2, false, 5.seconds), b = new RegionView(3, false, 5.seconds);
+    Region[] gained, lost;
+    // The coordinator (incarnation 9 on node 1) grants it to A, then, A having released it, to B.
+    assert(a.take(9, 1, [Region(1, 0, CellRect(0, 0, 10, 10), 2, 100, RegionState.granted)], 1));
+    a.confirm(now);
+    a.refresh(now, gained, lost);
+    assert(gained.length == 1 && a.ownsCell(0, 0));
+    const toB = [Region(1, 0, CellRect(0, 0, 10, 10), 3, 101, RegionState.granted)];
+    assert(a.take(9, 2, toB.dup, 1) && b.take(9, 2, toB.dup, 1));
+    a.refresh(now, gained, lost);
+    b.confirm(now);
+    b.refresh(now, gained, lost);
+    assert(!a.ownsCell(0, 0) && b.ownsCell(0, 0));
+
+    // The coordinator dies; the standby (incarnation 10 on node 4) has only the first table, A still granted it.
+    assert(a.take(10, 1, [Region(1, 0, CellRect(0, 0, 10, 10), 2, 100, RegionState.granted)], 4));
+    now += 1.seconds;
+    a.confirm(now);
+    a.refresh(now, gained, lost);
+    b.refresh(now, gained, lost);
+    assert(!a.ownsCell(0, 0) && b.ownsCell(0, 0), "B may still own it: A does not take it up");
+    // A lease on, B's from the old coordinator is over: what the standby's table says holds.
+    now += 6.seconds;
+    a.confirm(now);
+    a.refresh(now, gained, lost);
+    b.refresh(now, gained, lost);
+    assert(a.ownsCell(0, 0) && !b.ownsCell(0, 0));
+}
+
