@@ -336,7 +336,7 @@ unittest
     assert(pulses(missile, target.combatGuid) == 0);
     assert(target.health < targetHealth && decoy.health == decoyHealth);
 
-    first.session.inWorld.godModeCheat = true;
+    first.session.inWorld.gmSession.godModeCheat = true;
     foreach (variant; [15735u, 15790u, 22272u])
     {
         invoker.values.set!UNIT_FIELD_POWER1(invoker.values.get!UNIT_FIELD_MAXPOWER1);

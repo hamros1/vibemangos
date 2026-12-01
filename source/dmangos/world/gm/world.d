@@ -850,7 +850,7 @@ bool handleInvisibleCommand(Character gm)
 {
     const on = !gm.player.gmInvisible;
     gm.player.gmInvisible = on;
-    gm.invincible = on;
+    gm.gmSession.invincible = on;
     gm.contacts.announceToFriends(!on);
     gm.map.refreshVisibility(gm);
     // Two spaces before ON or OFF, as players have always seen it.
@@ -905,10 +905,10 @@ bool handleInvincibleCommand(Character gm)
         gm.redSystemMessage("Select a player or yourself first.");
         return true;
     }
-    target.invincible = !target.invincible;
+    target.gmSession.invincible = !target.gmSession.invincible;
     if (target !is gm)
         gm.gmLog("toggled invincibility on " ~ target.player.data.name);
-    gm.greenSystemMessage("Invincibility is now " ~ (target.invincible
+    gm.greenSystemMessage("Invincibility is now " ~ (target.gmSession.invincible
         ? "ON. You may have to leave and re-enter this zone for changes to take effect."
         : "OFF. Exit and re-enter this zone for this change to take effect."));
     return true;

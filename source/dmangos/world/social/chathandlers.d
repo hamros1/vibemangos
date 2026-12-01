@@ -40,6 +40,9 @@ final class Chat
     private Groups groups;
     private PlayerDirectory players;
 
+    package(dmangos.world) uint floodLines;          // flood protection: chat lines counted until `floodTime`
+    package(dmangos.world) long floodTime;
+
     ///
     this(Character me,
          ClusterHooks cluster,
@@ -94,16 +97,16 @@ final class Chat
         const now = env.unixTime;
         if (!me.isStaff && config.floodLines && config.floodSeconds)
         {
-            if (now >= me.floodTime)
+            if (now >= floodTime)
             {
-                me.floodLines = 0;
-                me.floodTime = now + config.floodSeconds;
+                floodLines = 0;
+                floodTime = now + config.floodSeconds;
             }
-            if (++me.floodLines > config.floodLines)
+            if (++floodLines > config.floodLines)
             {
                 if (config.floodMessage)
                     me.systemMessage(format!("Your message has triggered serverside flood protection. "
-                        ~ "You can speak again in %s seconds.")(me.floodTime - now));
+                        ~ "You can speak again in %s seconds.")(floodTime - now));
                 return;
             }
         }
@@ -302,7 +305,7 @@ final class Chat
     /// Whether this player, a GM with its tag on, hears whispers from `sender` (`.gm allowwhispers`).
     package(dmangos.world) bool allowsWhispersFrom(ulong sender)
     {
-        return (sender in me.gmTargets) !is null;
+        return (sender in me.gmSession.allowedWhispers) !is null;
     }
 
     /**

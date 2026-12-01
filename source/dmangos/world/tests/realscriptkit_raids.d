@@ -162,7 +162,7 @@ final class Scene
                     deaths ~= [p.guid, elapsedMs];
                 continue;
             }
-            h.session.inWorld.godModeCheat = godlike; // no blow hurts it (a pack's swings in one tick could)
+            h.session.inWorld.gmSession.godModeCheat = godlike; // no blow hurts it (a pack's swings in one tick could)
             if (godlike && p.values.get!UNIT_FIELD_MAXHEALTH < 1_000_000)
                 p.values.set!UNIT_FIELD_MAXHEALTH(1_000_000);
             p.values.set!UNIT_FIELD_HEALTH(p.values.get!UNIT_FIELD_MAXHEALTH);
@@ -675,7 +675,7 @@ final class Scene
         godlike = false;
         foreach (k, ref h; heroes)
         {
-            h.session.inWorld.godModeCheat = false;
+            h.session.inWorld.gmSession.godModeCheat = false;
             dealDamage(map.unitOf(by), heroUnit(k), hero(k).values.get!UNIT_FIELD_HEALTH + 1, Blow.spell());
         }
         listen();

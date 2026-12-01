@@ -38,6 +38,11 @@ final class PlayerMovement
     private Ships fleet;
     private Groups groups;
 
+    // The movement check: where the player was, and when.
+    package(dmangos.world) Position checkpoint;
+    package(dmangos.world) MonoTime checkpointTime;
+    package(dmangos.world) Position groupPositionAt; // where group members out of sight last heard the player was
+
     ///
     this(Character me, WorldEnvironment env, Ships fleet, Groups groups)
     {
@@ -102,7 +107,7 @@ final class PlayerMovement
             me.surroundings.landed(movement);
         // On a ship or an elevator the player moves with it: not checked, and checked afresh once off.
         if (movement.has(MovementFlags.onTransport))
-            me.checkpoint = p, me.checkpointTime = env.now();
+            checkpoint = p, checkpointTime = env.now();
         else if (!followsSpellPull(movement, opcode) && !passesSpeedCheck(p))
             return false;
         alignedElevator = 0; // a fresh client position or offset must be checked before following it
@@ -146,8 +151,8 @@ final class PlayerMovement
         const limit = min(me.spellPull.distance, me.spellPull.speed * (elapsed + networkSlackSeconds));
         if (forward < -positionSlack || forward > limit + positionSlack || abs(sideways) > positionSlack)
             return false;
-        me.checkpoint = motion.position;
-        me.checkpointTime = now;
+        checkpoint = motion.position;
+        checkpointTime = now;
         if (landing)
             me.spellPull = typeof(me.spellPull).init;
         return true;
@@ -227,9 +232,9 @@ final class PlayerMovement
             return;
 
         move.position = current;
-        me.checkpoint = current;
+        checkpoint = current;
         const now = env.now();
-        me.checkpointTime = now;
+        checkpointTime = now;
         if (now - lastElevatorMotion >= 250.msecs)
         {
             lastElevatorMotion = now;
@@ -248,10 +253,10 @@ final class PlayerMovement
             return; // a replica noticed the player and the new node owns it
 
         // Group members who do not see the player follow it on their map.
-        if (distance2d(me.groupPositionAt, p) >= env.settings.visibilityRelocationLimit)
+        if (distance2d(groupPositionAt, p) >= env.settings.visibilityRelocationLimit)
             if (auto group = groups.of(me.player.guid))
             {
-                me.groupPositionAt = p;
+                groupPositionAt = p;
                 group.updatePlayerOutOfRange(me, GroupUpdate.position);
             }
         me.explorer.afterMove();
@@ -273,22 +278,22 @@ final class PlayerMovement
         if (!env.settings.movementSpeedCheck || me.isStaff)
             return true;
         const now = env.now();
-        const elapsed = (now - me.checkpointTime).total!"msecs" / 1000.0;
+        const elapsed = (now - checkpointTime).total!"msecs" / 1000.0;
         // This window can include movement before entering or leaving water.
         const fastest = max(me.player.speeds[MoveType.run], me.player.speeds[MoveType.swim]);
         const allowed = fastest * env.settings.movementSpeedTolerance * elapsed + env.settings.movementSpeedSlack;
-        const moved = distance2d(me.checkpoint, position);
+        const moved = distance2d(checkpoint, position);
         if (moved > allowed)
         {
             warning!"%s: '%s' moved %.1f yards in %.1f seconds (at most %.1f allowed); put back"(me.remoteAddress,
                 me.player.data.name, moved, elapsed, allowed);
-            me.travel.teleportTo(me.player.data.map, me.checkpoint);
+            me.travel.teleportTo(me.player.data.map, checkpoint);
             return false;
         }
-        if (now - me.checkpointTime >= 2.seconds)
+        if (now - checkpointTime >= 2.seconds)
         {
-            me.checkpoint = position;
-            me.checkpointTime = now;
+            checkpoint = position;
+            checkpointTime = now;
         }
         return true;
     }
@@ -296,9 +301,9 @@ final class PlayerMovement
     /// Starts the movement check afresh at the player's position: at login and after teleports.
     package(dmangos.world) void resetMovementCheck()
     {
-        me.checkpoint = me.player.position;
-        me.checkpointTime = env.now();
-        me.groupPositionAt = me.player.position;
+        checkpoint = me.player.position;
+        checkpointTime = env.now();
+        groupPositionAt = me.player.position;
     }
 
     static float distance2d(Position a, Position b)

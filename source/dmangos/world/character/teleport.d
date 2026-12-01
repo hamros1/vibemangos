@@ -392,7 +392,7 @@ package(dmangos.world):
     {
         if (mapEntry is null)
             return AreaLockStatus.unknownError;
-        if (me.triggerpassCheat) // only `.cheat triggerpass` skips the requirements
+        if (me.gmSession.triggerpassCheat) // only `.cheat triggerpass` skips the requirements
             return AreaLockStatus.ok;
         if (me.player.data.level < trigger.requiredLevel && !env.settings.instanceIgnoreLevel)
         {
@@ -606,7 +606,7 @@ package(dmangos.world):
         const trigger = request.id in env.worldData.areaTriggers;
         if (trigger is null)
             return;
-        if (trigger.conditionId && !me.triggerpassCheat && !me.npcs.conditionMet(trigger.conditionId))
+        if (trigger.conditionId && !me.gmSession.triggerpassCheat && !me.npcs.conditionMet(trigger.conditionId))
         {
             if (trigger.failedText.length)
                 me.send(ServerAreaTriggerMessage(trigger.failedText));

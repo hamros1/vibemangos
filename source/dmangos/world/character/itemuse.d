@@ -275,7 +275,7 @@ final class ItemUse
                 // nothing if either is still running.
                 const running = (spell.id in me.spells.spellReadyAt && me.spells.spellReadyAt[spell.id] > now)
                     || (spell.category && spell.category in me.spells.categoryReadyAt && me.spells.categoryReadyAt[spell.category] > now);
-                if (!running && !me.cooldownCheat)
+                if (!running && !me.gmSession.cooldownCheat)
                 {
                     me.spells.spellReadyAt[spell.id] = now + 30.seconds;
                     const categoryMs = spell.category ? spell.categoryRecoveryTime : 0;

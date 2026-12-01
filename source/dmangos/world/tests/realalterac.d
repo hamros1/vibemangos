@@ -35,7 +35,7 @@ private class Valley
         player = w.character(17, "Raider", 1, 60, [], side ? 2 : 1);
         me.battlefield.enterBattleground(BattlegroundEntry(true, copy.instance, side, BattlegroundType.alteracValley));
         player.write(Opcode.MSG_MOVE_WORLDPORT_ACK, null);
-        me.godModeCheat = true;
+        me.gmSession.godModeCheat = true;
     }
 
     auto me() { return player.session.inWorld; }
@@ -106,7 +106,7 @@ private class Valley
         auto enemy = opponent.session.inWorld;
         enemy.battlefield.enterBattleground(BattlegroundEntry(true, copy.instance, cast(ubyte)(1-side), BattlegroundType.alteracValley));
         opponent.write(Opcode.MSG_MOVE_WORLDPORT_ACK, null);
-        enemy.godModeCheat = true;
+        enemy.gmSession.godModeCheat = true;
         enemy.travel.teleportTo(30, pos, null, copy.instance, true);
         opponent.write(Opcode.MSG_MOVE_TELEPORT_ACK, ClientTeleportAck(enemy.player.guid, 0, 0));
         return opponent;

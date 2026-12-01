@@ -525,7 +525,7 @@ final class Dungeon
             auto me = c.session.inWorld;
             if (me is null || me.player is null)
                 continue;
-            me.godModeCheat = keepAlive;
+            me.gmSession.godModeCheat = keepAlive;
             auto p = me.player;
             if (keepAlive && p.values.get!UNIT_FIELD_HEALTH)
             {

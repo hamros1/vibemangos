@@ -1561,7 +1561,7 @@ unittest
     }
     whisperTo(&gm);
     assert(back == [Opcode.SMSG_MESSAGECHAT] && gm.read().length == 0, "the GM's automatic reply, back to the sender");
-    gm.session.inWorld.gmTargets[0x99] = true;
+    gm.session.inWorld.gmSession.allowedWhispers[0x99] = true;
     whisperTo(&gm);
     assert(gm.read().length == 1 && back == [Opcode.SMSG_MESSAGECHAT], "allowed: the GM hears it, the sender gets its copy");
 }
@@ -1836,8 +1836,8 @@ unittest
     foreach (command; [".cheat god on", ".cheat triggerpass on", ".gm on", ".invisible"])
         client.say(command);
     auto gm = client.session.inWorld;
-    gm.gmTargets[8] = true; // `.gm allowwhispers Jaina`
-    assert(gm.godModeCheat && gm.triggerpassCheat && gm.player.gmTagOn && gm.player.gmInvisible && gm.invincible);
+    gm.gmSession.allowedWhispers[8] = true; // `.gm allowwhispers Jaina`
+    assert(gm.gmSession.godModeCheat && gm.gmSession.triggerpassCheat && gm.player.gmTagOn && gm.player.gmInvisible && gm.gmSession.invincible);
     client.session.update(50.msecs);
     assert(db.loadGmSession(7).length, "the toggles are checkpointed as they are set");
 
@@ -1856,15 +1856,15 @@ unittest
     }
 
     auto back = restore();
-    assert(back.godModeCheat && back.triggerpassCheat && !back.powerCheat, "the cheats it had, and no others");
+    assert(back.gmSession.godModeCheat && back.gmSession.triggerpassCheat && !back.gmSession.powerCheat, "the cheats it had, and no others");
     assert(back.player.gmTagOn && back.player.hasFlag(PlayerFlags.gm), "GM mode");
-    assert(back.player.gmInvisible && back.invincible, "invisible");
-    assert(8 in back.gmTargets);
+    assert(back.player.gmInvisible && back.gmSession.invincible, "invisible");
+    assert(8 in back.gmSession.allowedWhispers);
 
     // Its staff role is taken away before it is restored again: nothing comes back.
     db.gmAccessRows.remove(client.session.account.id);
     auto demoted = restore();
-    assert(!demoted.godModeCheat && !demoted.triggerpassCheat && !demoted.invincible, "no cheat it may not have");
+    assert(!demoted.gmSession.godModeCheat && !demoted.gmSession.triggerpassCheat && !demoted.gmSession.invincible, "no cheat it may not have");
     assert(!demoted.player.gmTagOn && !demoted.player.hasFlag(PlayerFlags.gm) && !demoted.player.gmInvisible);
-    assert(demoted.gmTargets.length == 0);
+    assert(demoted.gmSession.allowedWhispers.length == 0);
 }
