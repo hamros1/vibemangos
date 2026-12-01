@@ -603,7 +603,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
         auto effect = ScriptQuestEffect(player, kind, credit.quest, credit.rewarder);
         QuestStatus[uint] proposed;
         effect.apply(&proposed);
-        player.saveQuests();
+        player.quests.save();
         if (!settleWrites())
             return;
         try
@@ -1358,7 +1358,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
                                 if (auto session = cast(Character) who)
                                 {
                                     if (!session.savedUnread)
-                                        session.saveQuests();
+                                        session.quests.save();
                                     const progress = who.character.progress(session.secondsInWorld());
                                     database.saveProgress(progress);
                                 }
@@ -5271,8 +5271,8 @@ unittest
     scripted.data.dbScripts.add(DbScriptType.relay, DbScriptStep(relay, 0, 0, ScriptCommand.killCredit, credited));
     scripted.data.dbScripts.add(DbScriptType.relay, DbScriptStep(explore, 0, 0, ScriptCommand.questExplored, area));
     auto anduin = loggedIn(elsewhere, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f, 1.97f));
-    anduin.session.inWorld.addQuest(elsewhere.data.quests.quests[questId]);
-    anduin.session.inWorld.addQuest(elsewhere.data.quests.quests[area]);
+    anduin.session.inWorld.quests.add(elsewhere.data.quests.quests[questId]);
+    anduin.session.inWorld.quests.add(elsewhere.data.quests.quests[area]);
     const player = anduin.session.character.guid;
 
     ScriptQuestCredit[] sent;

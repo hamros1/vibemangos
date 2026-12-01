@@ -351,7 +351,7 @@ package(dmangos.world):
                 bool allowed(ulong, const LootItem it)
                 {
                     if (it.quest)
-                        return me.hasQuestForItem(it.itemId);
+                        return me.quests.hasForItem(it.itemId);
                     return it.condition == 0 || me.npcs.conditionMet(it.condition);
                 }
 
@@ -474,11 +474,11 @@ package(dmangos.world):
     {
         import dmangos.world.character : Character;
 
-        bool changed = loot.recheckQuestLooter(me.player.guid, (const LootItem item) => me.hasQuestForItem(item.itemId));
+        bool changed = loot.recheckQuestLooter(me.player.guid, (const LootItem item) => me.quests.hasForItem(item.itemId));
         if (loot.currentLooter && loot.currentLooter != me.player.guid)
             if (auto current = cast(Character) loot.find(loot.currentLooter))
                 changed |= loot.recheckQuestLooter(current.looterGuid,
-                    (const LootItem item) => current.hasQuestForItem(item.itemId));
+                    (const LootItem item) => current.quests.hasForItem(item.itemId));
         if (changed && loot.changed !is null)
             loot.changed();
     }
@@ -771,7 +771,7 @@ package(dmangos.world):
     {
         import dmangos.world.character.experience : KillPlace, KillValue;
 
-        me.killedMonster(share.entry, share.victim);
+        me.quests.killedMonster(share.entry, share.victim);
         if (share.reputationRate > 0)
             me.reputations.rewardKillReputation(share.entry, share.level, share.reputationRate);
         if (share.petShare > 0) // its pet's, before it perhaps passes its pet's level
@@ -973,7 +973,7 @@ package void rewardCreatureExperience(MapWorld world, Map map, Creature victim, 
         {
             local.reputations.rewardKillReputation(victim, 1);
             local.rewardHonorForCreature(victim);
-            local.killedMonster(victim.template_.entry, victim.guid);
+            local.quests.killedMonster(victim.template_.entry, victim.guid);
             const xp = killGain(local.player.data.level, value);
             // The pet's, of its level, before its owner perhaps passes its level; only for a kill that gives its
             // owner experience: "the Hunter must still kill creatures from which he/she will gain experience"
@@ -1071,7 +1071,7 @@ package void rewardCreatureExperience(MapWorld world, Map map, Creature victim, 
     {
         if (m.here !is null)
         {
-            m.here.killedMonster(entry, victim.guid);
+            m.here.quests.killedMonster(entry, victim.guid);
             if (m.alive)
                 m.here.rewardHonorForCreature(victim);
             if (m.reputationRate > 0)
@@ -1124,7 +1124,7 @@ package void prepareBodyLootFor(MapWorld world, Map map, Creature victim, ulong 
             {
                 // A quest item: only for one whose quest still asks for it.
                 auto owner = world.onlinePlayer(guid);
-                return owner !is null && owner.hasQuestForItem(item.itemId);
+                return owner !is null && owner.quests.hasForItem(item.itemId);
             }
             if (item.condition == 0)
                 return true;

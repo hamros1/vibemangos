@@ -72,14 +72,14 @@ unittest
     const quests = context.data.quests;
 
     done(a.id);
-    assert(!session.canTakeQuest(*quests.quest(next.id)), "one of the two done: not yet");
+    assert(!session.quests.canTake(*quests.quest(next.id)), "one of the two done: not yet");
     done(b.id);
-    assert(session.canTakeQuest(*quests.quest(next.id)), "both done");
+    assert(session.quests.canTake(*quests.quest(next.id)), "both done");
 
-    assert(session.canTakeQuest(*quests.quest(other.id)));
+    assert(session.quests.canTake(*quests.quest(other.id)));
     done(one.id);
-    assert(session.canTakeQuest(*quests.quest(after.id)), "one of all: one done is enough");
-    assert(!session.canTakeQuest(*quests.quest(other.id)), "and the other is shut");
+    assert(session.quests.canTake(*quests.quest(after.id)), "one of all: one done is enough");
+    assert(!session.quests.canTake(*quests.quest(other.id)), "and the other is shut");
 }
 
 /**
@@ -119,8 +119,8 @@ unittest
     auto session = client.session.inWorld;
     auto me = cast(Player) client.session.character;
     me.spells ~= [sprinkle, finish];
-    session.addQuest(*context.data.quests.quest(cast_.id));
-    session.addQuest(*context.data.quests.quest(event.id));
+    session.quests.add(*context.data.quests.quest(cast_.id));
+    session.quests.add(*context.data.quests.quest(event.id));
     const given = client.read();
     assert(me.inventory.count(itemJerky) == 2);
     const push = bodyOf(given, Opcode.SMSG_ITEM_PUSH_RESULT);
@@ -162,7 +162,7 @@ unittest
         }
 
     // Abandoned: the source item goes back.
-    session.addQuest(*context.data.quests.quest(cast_.id)); // (rewarded, but taken again for the test)
+    session.quests.add(*context.data.quests.quest(cast_.id)); // (rewarded, but taken again for the test)
     client.read();
     const jerky = me.inventory.count(itemJerky);
     assert(jerky >= 2);
@@ -204,8 +204,8 @@ unittest
     auto client = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f, 1.97f));
     auto session = client.session.inWorld;
     auto me = cast(Player) client.session.character;
-    session.addQuest(*context.data.quests.quest(alive.id));
-    session.addQuest(*context.data.quests.quest(any.id));
+    session.quests.add(*context.data.quests.quest(alive.id));
+    session.quests.add(*context.data.quests.quest(any.id));
     client.read();
 
     MeleeDamage blow;
@@ -240,17 +240,17 @@ unittest
     auto client = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f, 1.97f));
     auto session = client.session.inWorld;
     auto me = cast(Player) client.session.character;
-    session.addQuest(*context.data.quests.quest(party.id));
-    session.addQuest(*context.data.quests.quest(raid.id));
+    session.quests.add(*context.data.quests.quest(party.id));
+    session.quests.add(*context.data.quests.quest(raid.id));
     client.read();
 
-    session.killedMonster(creatureInnkeeper, 1);
+    session.quests.killedMonster(creatureInnkeeper, 1);
     assert(me.questStatus[party.id].mobCount[0] == 1 && me.questStatus[raid.id].mobCount[0] == 1, "no group: both");
     auto group = context.groups.newGroup();
     group.addLeaderInvite(me.guid, me.data.name);
     group.create();
     group.convertToRaid();
     assert(context.groups.of(me.guid) is group && group.isRaid);
-    session.killedMonster(creatureInnkeeper, 1);
+    session.quests.killedMonster(creatureInnkeeper, 1);
     assert(me.questStatus[party.id].mobCount[0] == 1 && me.questStatus[raid.id].mobCount[0] == 2, "a raid: the raid quest only");
 }

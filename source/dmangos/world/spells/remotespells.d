@@ -391,7 +391,7 @@ final class RemoteSpells
             lastGameObjectSpellReply[peer] = message.sequence;
             if (auto caster = map_.unit(message.caster))
                 if (caster.kind == UnitKind.player && !caster.session.transferring)
-                    caster.session.rewardPlayerAndGroupAtCast(message.target, message.spell, peer);
+                    caster.session.quests.rewardPlayerAndGroupAtCast(message.target, message.spell, peer);
             return;
         }
         if (message.sequence <= lastGameObjectSpell.get(peer, 0))
@@ -1672,7 +1672,7 @@ final class RemoteSpells
         }
         if (message.namedCreature && !message.miss && message.effect < spell.effect.length)
         {
-            caster.rewardPlayerAndGroupAtCast(message.target, spell.id, peer);
+            caster.quests.rewardPlayerAndGroupAtCast(message.target, spell.id, peer);
             if (spell.effect[message.effect] == SpellEffect.applyAura || databaseSpellEffect(spell.effect[message.effect]))
                 return;
         }
@@ -2028,7 +2028,7 @@ final class RemoteSpells
             {
                 if (restored && (spell.implicitTargetA[i] == ImplicitTarget.friend
                     || (spell.implicitTargetA[i] == ImplicitTarget.unitFriendChainHeal && spell.casting.chainTarget[i] <= 1)))
-                    victim.session.outsideQuestAid(message.caster);
+                    victim.session.quests.outsideQuestAid(message.caster);
                 victim.session.flushPlayerChanges();
             }
             else

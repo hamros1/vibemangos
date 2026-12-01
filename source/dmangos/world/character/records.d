@@ -130,7 +130,7 @@ mixin template SavedRecords()
         case Record.itemDurations:
             return itemUse.saveItemDurations();
         case Record.quests:
-            return saveQuests();
+            return quests.save();
         case Record.reputation:
             return reputations.saveReputation();
         }

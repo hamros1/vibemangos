@@ -126,8 +126,8 @@ final class Reputations
         foreach (id, ref q; me.player.questStatus)
             if (q.status == QuestState.incomplete)
                 if (const quest = env.worldData.quests.quest(id))
-                    if (quest.repObjectiveFaction == faction && me.canCompleteQuest(id))
-                        me.completeQuest(id);
+                    if (quest.repObjectiveFaction == faction && me.quests.canComplete(id))
+                        me.quests.completeQuest(id);
     }
 
     /// The reputation `rep` from `source` is worth to this player: less for low levels, scaled by the rates.

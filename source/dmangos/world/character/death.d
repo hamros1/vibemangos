@@ -309,7 +309,7 @@ package(dmangos.world):
         me.sendMovementOrder(imported!"dmangos.protocol.movement".MoveOrder.unroot);
         sendReclaimDelay();
         me.flushPlayerChanges();
-        me.failQuestsOnDeath(); // on release, as CMaNGOS confirms
+        me.quests.failOnDeath(); // on release, as CMaNGOS confirms
     }
 
     /// Tells the client how long until the ghost may take its body back, in milliseconds.

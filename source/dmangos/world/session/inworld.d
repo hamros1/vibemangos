@@ -213,7 +213,7 @@ private:
         case Carried.remoteLoot:
             return looting.writeRemoteLootHandoff(w);
         case Carried.questOffer:
-            return writeQuestOffer(w);
+            return quests.writeOffer(w);
         case Carried.summonOffer:
             return rituals.writeSummonOffer(w);
         case Carried.petPossession:
@@ -261,7 +261,7 @@ private:
         case Carried.remoteLoot:
             return looting.readRemoteLootHandoff(r);
         case Carried.questOffer:
-            return readQuestOffer(r);
+            return quests.readOffer(r);
         case Carried.summonOffer:
             return rituals.readSummonOffer(r);
         case Carried.petPossession:
@@ -1030,8 +1030,8 @@ private:
         player.soberUp(cast(int) elapsed.total!"msecs");
         crowdControl.updateCrowdControl(cast(int) elapsed.total!"msecs");
         updateReactives(cast(int) elapsed.total!"msecs");
-        updateTimedQuests();
-        refreshQuestObjects();
+        quests.updateTimed();
+        quests.refreshObjects();
         travel.updateRaidReset();
         homebind.update(cast(int) elapsed.total!"msecs");
         dueling.update();

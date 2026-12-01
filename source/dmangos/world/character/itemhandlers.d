@@ -113,7 +113,7 @@ private:
         // Quest objectives that count items, first: a quest they complete changes the log's fields, which go
         // out in the same update as the items.
         if (inventory.hasChanges)
-            questItemsChanged();
+            quests.itemsChanged();
         UpdateData update;
         inventory.writeUpdates(update);
         player.addChanges(update, Viewer.self);

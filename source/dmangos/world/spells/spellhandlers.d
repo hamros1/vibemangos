@@ -23,6 +23,7 @@ import dmangos.world.spells.ids;
 /// See the module documentation.
 mixin template SpellHandlers()
 {
+    import dmangos.world.character.inventory : InventoryResult;
     import dmangos.world.objects.gameobject : GameObjectType;
     import dmangos.protocol.spell : ClientCastSpell, ClientSpellId, ClientUseItem;
     import dmangos.world.spells.ids;
@@ -1390,7 +1391,7 @@ private:
         if (!cancelled && spell.id == imported!"dmangos.world.creatures.pethandlers".spellTameBeast)
             tameBeastChannelDone(channelTarget);
         if (!cancelled && channelTarget && canCredit)
-            rewardPlayerAndGroupAtCast(channelTarget, spell.id, creditPeer); // a channel at a quest's creature or object
+            quests.rewardPlayerAndGroupAtCast(channelTarget, spell.id, creditPeer); // a channel at a quest's creature or object
         // A channel cancelled: its spots go with it.
         if (cancelled && persistentAreas.length)
         {
@@ -1637,7 +1638,7 @@ private:
             return;
         bool allowsCatch(ulong guid, const LootItem item)
         {
-            return (!item.quest || hasQuestForItem(item.itemId)) && (item.condition == 0 || npcs.conditionMet(item.condition));
+            return (!item.quest || quests.hasForItem(item.itemId)) && (item.condition == 0 || npcs.conditionMet(item.condition));
         }
         const area = player.area, zone = player.data.zone;
         int zoneSkill = env.worldData.fishingBaseSkill.get(area, 0);
@@ -3460,7 +3461,7 @@ private:
         if (!(spell.attributesEx & (channeled | selfChanneled)) && !autoRepeats(spell) && !isNextMeleeSwingSpell(*spell))
             foreach (r; results)
                 if (r.miss == SpellMissInfo.none)
-                    rewardPlayerAndGroupAtCast(r.guid, spell.id);
+                    quests.rewardPlayerAndGroupAtCast(r.guid, spell.id);
         // The cast is over: the procs that wait for that (`PROC_EX_CAST_END`: Elemental Focus), on a harmful spell at an
         // enemy as such, else as a helpful one.
         if (!c.triggered && results.length)

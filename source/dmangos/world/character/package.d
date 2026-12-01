@@ -49,7 +49,7 @@ import dmangos.world.spells.procs : Procs;
 import dmangos.world.spells.effecthandlers : SpellEffects;
 import dmangos.world.social.tradehandlers : Trading;
 import dmangos.world.combat.duelhandlers : Dueling;
-import dmangos.world.character.questhandlers : QuestHandlers;
+import dmangos.world.character.questhandlers : QuestLog;
 import dmangos.world.character.talenthandlers : Talents;
 import dmangos.world.social.mailhandlers : Mailbox;
 import dmangos.world.character.reputationhandlers : Reputations;
@@ -128,7 +128,7 @@ final class Character : OnlinePlayer, Looter
     /// The connection its client talks through (here, or relaying to its home node).
     WorldSession connection;
 
-    mixin PacketDispatch!(Handles, "taxi", "mailbox", "auctioneer", "reputations", "talents", "trading", "dueling", "channels", "contacts", "enchanting", "professions", "homebind", "guardians", "crowdControl", "mounting", "pvp", "rituals", "durability", "grouping", "explorer", "itemUse", "procs", "moveOrders", "surroundings", "death", "looting", "npcs", "effects", "melee", "travel", "objects", "guild", "zonePvp", "battlefield");
+    mixin PacketDispatch!(Handles, "taxi", "mailbox", "auctioneer", "reputations", "talents", "trading", "dueling", "channels", "contacts", "enchanting", "professions", "homebind", "guardians", "crowdControl", "mounting", "pvp", "rituals", "durability", "grouping", "explorer", "itemUse", "procs", "moveOrders", "surroundings", "death", "looting", "quests", "npcs", "effects", "melee", "travel", "objects", "guild", "zonePvp", "battlefield");
 
     Taxi taxi; /// flight masters and the flight under way (`dmangos.world.character.taxihandlers`)
     Surroundings surroundings; /// the player in its surroundings: water, lava and slime, falls, the breath and fatigue bars
@@ -169,6 +169,7 @@ final class Character : OnlinePlayer, Looter
     Melee melee; /// melee from the player's side: auto-attack, the swing timers, its blows and their outcome (`dmangos.world.combat.combathandlers`)
     SpellEffects effects; /// spell effects beyond damage, healing and auras: threat, charges, leaps, drains, traps, getting unstuck (`dmangos.world.spells.effecthandlers`)
     NpcServices npcs; /// NPC services: gossip, trainers, vendors, bankers, innkeepers and their conditions (`dmangos.world.creatures.npchandlers`)
+    QuestLog quests; /// quests: the log, givers' dialogs, objectives and their credit, rewards, sharing (`dmangos.world.character.questhandlers`)
     Looting looting; /// loot windows, rolls, kill rewards and items stored from loot (`dmangos.world.character.loothandlers`)
 
     // `Looter`: what loot asks of the player, done by its looting part.
@@ -309,6 +310,7 @@ final class Character : OnlinePlayer, Looter
         grouping = new Grouping(this);
         death = new Death(this);
         looting = new Looting(this);
+        quests = new QuestLog(this);
         npcs = new NpcServices(this);
         effects = new SpellEffects(this);
         melee = new Melee(this);
@@ -615,14 +617,14 @@ final class Character : OnlinePlayer, Looter
     void questEventHappened(uint quest)
     {
         if (player !is null)
-            areaExploredOrEventHappens(quest);
+            quests.areaExploredOrEventHappens(quest);
     }
 
     /// See `UnitRef`.
     void questFailedBy(uint quest)
     {
         if (player !is null)
-            failQuest(quest);
+            quests.failQuest(quest);
     }
 
     /// See `UnitRef`.
@@ -634,7 +636,7 @@ final class Character : OnlinePlayer, Looter
         if (creature is null)
             return;
         npcs.prepareGossipMenu(creature, menu);
-        questMenu = null;
+        quests.questMenu = null;
         npcs.sendPreparedGossip(creature);
     }
 
@@ -817,7 +819,7 @@ final class Character : OnlinePlayer, Looter
     void battlegroundKillCredit(uint entry)
     {
         if (player !is null)
-            scriptKillCredit(entry, 0);
+            quests.scriptKillCredit(entry, 0);
     }
 
     void battlegroundCast(uint spell)
@@ -846,7 +848,7 @@ final class Character : OnlinePlayer, Looter
     void killCreditFrom(uint entry, ulong creature)
     {
         if (player !is null)
-            scriptKillCredit(entry, creature);
+            quests.scriptKillCredit(entry, creature);
     }
 
     /// See `UnitRef`.
@@ -1076,7 +1078,6 @@ private:
     mixin AuraHandlers;
     mixin ClassSpells;
     mixin PhysicalClassRules;
-    mixin QuestHandlers;
     mixin HonorHandlers;
     mixin SessionScripting;
 }
@@ -1587,13 +1588,13 @@ unittest
     auto me = anduin.session.inWorld;
     ushort[] started, stopped;
     context.calendar.gameEvents.update(now, started, stopped);
-    assert(!me.questInSeason(q), "out of season");
+    assert(!me.quests.inSeason(q), "out of season");
     context.calendar.gameEvents.events[9].start = now - 60;
     context.calendar.gameEvents.update(now, started, stopped);
-    assert(me.questInSeason(q), "in season");
+    assert(me.quests.inSeason(q), "in season");
     Quest other;
     other.id = 7001;
-    assert(me.questInSeason(other), "a quest of no event is always given");
+    assert(me.quests.inSeason(other), "a quest of no event is always given");
 }
 
 /// Resurrection by another player: the dead are offered it, and accepting brings them back with the spell's share.

@@ -77,7 +77,7 @@ bool finished(Character character, uint id)
 /// Whether the quest `id` is in `character`'s log.
 bool onQuest(Character character, uint id)
 {
-    return character.questSlot(id) < maxQuestLogSize;
+    return character.quests.questSlot(id) < maxQuestLogSize;
 }
 
 /// The lowest entry of `relations` that has the quest; 0 if none.
@@ -120,7 +120,7 @@ bool handleQuestStartCommand(Character gm, uint questId = 0)
         gm.redSystemMessage("Player has already completed that quest.");
     else if (onQuest(target, questId))
         gm.redSystemMessage("Player is currently on that quest.");
-    else if (target.questSlot(0) >= maxQuestLogSize)
+    else if (target.quests.questSlot(0) >= maxQuestLogSize)
     {
         target.deliver(imported!"dmangos.protocol.quest".questLogFull());
         gm.redSystemMessage("Player's quest log is full.");
@@ -128,7 +128,7 @@ bool handleQuestStartCommand(Character gm, uint questId = 0)
     else
     {
         gm.gmLog(format!"started quest %u [%s] for player %s"(quest.id, quest.title, target.player.data.name));
-        target.addQuest(*quest); // its source item with it
+        target.quests.add(*quest); // its source item with it
         target.flushInventory(true);
         target.flushPlayerChanges();
         gm.greenSystemMessage("Quest has been added to the player's quest log.");
@@ -502,34 +502,34 @@ void gmFinishQuest(Character gm, const ref Quest quest)
         gm.explorer.giveXP(xp);
     gm.deliver(imported!"dmangos.protocol.quest".questComplete(quest.id,
         gm.player.data.level < gm.env.settings.maxPlayerLevel ? xp : 0u, 0u));
-    const slot = gm.questSlot(quest.id);
+    const slot = gm.quests.questSlot(quest.id);
     if (slot < maxQuestLogSize)
-        gm.setQuestSlot(slot, 0);
+        gm.quests.setSlot(slot, 0);
     gm.flushPlayerChanges();
 }
 
 /// The quest `id` marked complete and rewarded, and saved.
 void markQuestFinished(Character gm, uint id)
 {
-    auto progress = &gm.statusOf(id);
+    auto progress = &gm.quests.statusOf(id);
     progress.status = QuestState.complete;
     progress.rewarded = true;
     progress.changed = true;
-    gm.saveQuests();
+    gm.quests.save();
 }
 
 /// A quest dropped by a GM: out of the log, with what its giver gave.
 void gmDropQuest(Character gm, const ref Quest quest)
 {
-    const slot = gm.questSlot(quest.id);
+    const slot = gm.quests.questSlot(quest.id);
     if (slot < maxQuestLogSize)
-        gm.setQuestSlot(slot, 0);
+        gm.quests.setSlot(slot, 0);
     if (quest.srcItemId)
         gm.player.inventory.destroyCount(quest.srcItemId, quest.srcItemCount ? quest.srcItemCount : 1);
-    auto progress = &gm.statusOf(quest.id);
+    auto progress = &gm.quests.statusOf(quest.id);
     progress.status = QuestState.none;
     progress.changed = true;
-    gm.saveQuests();
+    gm.quests.save();
     gm.flushInventory(true);
     gm.flushPlayerChanges();
 }

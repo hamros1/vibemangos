@@ -516,13 +516,13 @@ mixin template SessionScripting()
     void hostQuestEvent(EntityRef who, uint quest)
     {
         if (auto other = sessionHere(who))
-            other.areaExploredOrEventHappens(quest);
+            other.quests.areaExploredOrEventHappens(quest);
     }
 
     void hostKillCredit(EntityRef who, uint entry)
     {
         if (auto other = sessionHere(who))
-            other.scriptKillCredit(entry, 0);
+            other.quests.scriptKillCredit(entry, 0);
     }
 
     EntityRef hostSummonAt(uint entry, Location at, uint despawnMs, EntityRef attack)

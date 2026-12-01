@@ -2010,7 +2010,7 @@ unittest
     assert(left - d.saved!Stratholme.runLeftMs < 5000, "the run's clock does not count the outage");
 
     // The leader is on "Dead Man's Plea": her rescue is its objective, kept with the checkpoint of the Baron's death.
-    d.party[0].session.inWorld.addQuest(*d.w.context.data.quests.quest(plea));
+    d.party[0].session.inWorld.quests.add(*d.w.context.data.quests.quest(plea));
     d.kill(d.spawned(baron, 0, 20));
     d.run(1.seconds);
     assert(d.saved!Stratholme.run == Fight.done && Dungeon.isOpen(d.objectOf(cage)), "saved\n" ~ d.story);

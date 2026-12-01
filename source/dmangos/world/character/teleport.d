@@ -560,8 +560,8 @@ package(dmangos.world):
 
         // The place a quest under way asks for.
         if (const quest = request.id in me.env.worldData.quests.triggerQuests)
-            if (me.player.deathState == DeathState.alive && me.questState(*quest) == QuestState.incomplete)
-                me.areaExploredOrEventHappens(*quest);
+            if (me.player.deathState == DeathState.alive && me.quests.questState(*quest) == QuestState.incomplete)
+                me.quests.areaExploredOrEventHappens(*quest);
 
         // An inn: rested XP while inside (a city's rest wins). Area trigger scripts are not handled yet.
         if (request.id in me.env.worldData.taverns)

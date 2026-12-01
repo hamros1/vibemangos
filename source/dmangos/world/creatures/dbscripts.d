@@ -366,9 +366,9 @@ package(dmangos.world) struct ScriptQuestEffect
     {
         final switch (kind)
         {
-        case Kind.explored: player.areaExploredOrEventHappens(id, proposed); break;
-        case Kind.failed: player.failQuest(id, proposed); break;
-        case Kind.kill: player.scriptKillCredit(id, rewarder, proposed); break;
+        case Kind.explored: player.quests.areaExploredOrEventHappens(id, proposed); break;
+        case Kind.failed: player.quests.failQuest(id, proposed); break;
+        case Kind.kill: player.quests.scriptKillCredit(id, rewarder, proposed); break;
         }
     }
 }
@@ -663,7 +663,7 @@ mixin template DbScriptRunner()
                 if (auto session = onlinePlayer(guid))
                     if (session.character !is null && session.currentMap is map && !session.transferring)
                     {
-                        session.saveQuests();
+                        session.quests.save();
                         const progress = session.character.progress(session.secondsInWorld());
                         database.saveProgress(progress);
                     }
@@ -2813,7 +2813,7 @@ unittest
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f, 1.97f));
     auto map = context.map(0);
     auto keeper = cast(Creature) map.findObject(makeGuid(HighGuid.unit, creatureInnkeeper, innkeeperSpawn));
-    anduin.session.inWorld.addQuest(context.data.quests.quests[questId]);
+    anduin.session.inWorld.quests.add(context.data.quests.quests[questId]);
     anduin.read();
     const flags = keeper.values.get!UNIT_NPC_FLAGS;
 
@@ -2840,7 +2840,7 @@ unittest
     c.reqCreatureOrGoId[0] = 12345;
     c.reqCreatureOrGoCount[0] = 1;
     context.data.quests.quests[credit] = c;
-    anduin.session.inWorld.addQuest(context.data.quests.quests[credit]);
+    anduin.session.inWorld.quests.add(context.data.quests.quests[credit]);
     context.data.dbScripts.add(DbScriptType.relay, DbScriptStep(sit, 0, 0, ScriptCommand.standState, 1));
     EventAiEvent greeted = {id: 1, type: EventType.receiveEmote, chance: 100, params: [wave, 0, 0, 0, 0, 0]};
     greeted.actions[0] = EventAiAction(ActionType.killedMonster, [12345, EventTarget.actionInvoker, 0]);
@@ -2922,7 +2922,7 @@ unittest
         enum uint ritual = 95200, call = 95201, rite = 9402;
         Quest r = {id: rite, method: 2, maxLevel: 60, title: "Rite", specialFlags: 0x02};
         context.data.quests.quests[rite] = r;
-        anduin.session.inWorld.addQuest(context.data.quests.quests[rite]);
+        anduin.session.inWorld.quests.add(context.data.quests.quests[rite]);
         context.data.spells.spells[ritual] = testSpell(ritual, 3, 1, 0);
         context.data.spells.spells.edit(ritual).casting.dmgClass = DamageClass.none;
         context.data.dbScripts.add(DbScriptType.spell, DbScriptStep(ritual, 0, 0, ScriptCommand.questExplored, rite));

@@ -489,7 +489,7 @@ unittest
 
     hunter.write(Opcode.CMSG_AREATRIGGER, ClientAreaTrigger(triggerInn));
     assert(mates == 0, "not on the quest");
-    hunter.session.inWorld.addQuest(context.data.quests.quests[q.id]);
+    hunter.session.inWorld.quests.add(context.data.quests.quests[q.id]);
     hunter.write(Opcode.CMSG_AREATRIGGER, ClientAreaTrigger(triggerInn));
     assert(mates == 1, "it comes out");
     hunter.write(Opcode.CMSG_AREATRIGGER, ClientAreaTrigger(triggerInn));
@@ -524,7 +524,7 @@ unittest
     map.addObject(her);
     hero.read();
 
-    hero.session.inWorld.addQuest(context.data.quests.quests[q.id]);
+    hero.session.inWorld.quests.add(context.data.quests.quests[q.id]);
     hero.write(Opcode.CMSG_GOSSIP_HELLO, ClientNpcGuid(her.guid));
     auto menu = hero.read();
     assert(opcodesOf(menu) == [Opcode.SMSG_GOSSIP_MESSAGE]);
@@ -1622,7 +1622,7 @@ unittest
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f, 1.97f));
     auto map = context.map(0);
     auto keeper = cast(Creature) map.findObject(makeGuid(HighGuid.unit, creatureInnkeeper, innkeeperSpawn));
-    anduin.session.inWorld.addQuest(context.data.quests.quests[questId]);
+    anduin.session.inWorld.quests.add(context.data.quests.quests[questId]);
     anduin.read();
     auto flaky = new Flaky(db);
     flaky.loseNext = true;
