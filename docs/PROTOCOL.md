@@ -12,7 +12,7 @@ that keep it. Nothing but 1.12 is implemented yet.
 - **Update fields:** each field's slot and size (`updatefields.d`, generated per build). Game code already reaches
   fields by name only (`get!UNIT_FIELD_HEALTH`), so a second build is a second table.
 - **Client data:** the DBC formats (`clientdata.d`'s format strings).
-- **World database schema:** CMaNGOS-classic's columns; tbc and wotlk differ.
+- **Database schemas:** CMaNGOS-classic's columns; tbc and wotlk differ (docs/VERSIONS.md compares 1.12 and 2.4.3).
 - **Rules:** what changed between patches (docs/FORMULAS.md and RULES-AUDIT.md say which patch each source covers).
 - **Content:** the scripts of each expansion's places, as modules on the one script API (docs/SCRIPTING.md).
 
