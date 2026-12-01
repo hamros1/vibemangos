@@ -479,6 +479,31 @@ final class WarEffortFollower
     /// The war effort as this node last heard it from its service: the events, piles and capitals follow it.
     WarEffort warEffort;
 
+    // Its service's state and answers, saved in a cluster as they change (`ServiceHost.checkpointNow`), so that a
+    // host starting cold answers a hand-in sent again from memory (audit 2026-12-01, cluster finding 3).
+    private imported!"dmangos.world.cluster.servicecheckpoint".RealmServiceCheckpoint durable;
+    private bool recoveredNow; // `durable` was made for the start under way, by `recovered`
+
+    /// What the service last saved with its answers (`ServiceHost.recover`): a cold start's; null if none.
+    package(dmangos.world) const(ubyte)[] recovered()
+    {
+        import core.time : Duration;
+        import dmangos.cluster.services : ServiceKind;
+        import dmangos.world.cluster.servicecheckpoint : RealmServiceCheckpoint;
+
+        durable = RealmServiceCheckpoint(world, ServiceKind.warEffort);
+        recoveredNow = true;
+        ushort previous;
+        Duration age;
+        return durable.load(true, previous, age);
+    }
+
+    /// Saves the service's state and answers (`ServiceHost.checkpoint`).
+    package(dmangos.world) void checkpoint(const(ubyte)[] saved)
+    {
+        durable.save(true, () => saved.dup);
+    }
+
     /// The war effort's service, on the node the cluster places it on: from the state it moved with, or
     /// from the characters database's row.
     package(dmangos.world) WarEffortHost newWarEffortHost(const(ubyte)[] moved)
@@ -487,6 +512,12 @@ final class WarEffortFollower
         import dmangos.plaindata : decode;
         import dmangos.world.events.wareffort : saveId;
 
+        import dmangos.cluster.services : ServiceKind;
+        import dmangos.world.cluster.servicecheckpoint : RealmServiceCheckpoint;
+
+        if (!recoveredNow) // (moved here: no cold start read it)
+            durable = RealmServiceCheckpoint(world, ServiceKind.warEffort);
+        recoveredNow = false;
         WarEffortHost host;
         if (moved.length)
             decode(moved, host.state);
@@ -499,7 +530,10 @@ final class WarEffortFollower
                 info!"the war effort: phase %s"(host.state.phase);
         }
         host.clock = () => env.unixTime;
-        host.save = (string text) { env.worldDatabase.saveWorldState(saveId, text); };
+        host.save = (string text) {
+            env.worldDatabase.saveWorldState(saveId, text);
+            world.services.checkpointNow(ServiceKind.warEffort);
+        };
         host.announce = (const ref WarEffort w) { world.services.announce!WarEffortHost(w); };
         return host;
     }
@@ -1002,4 +1036,42 @@ unittest
     assert(dbA.worldStateRows[saveId].startsWith("1 0 25 ") && dbB.worldStateRows.get(saveId, "") == "",
         "saved by the service's node only");
     assert(a.warEffortHere.warEffort.killedBosses == 1, "a Colossus's fall is remembered whatever the phase");
+}
+
+/// A hand-in its host counted, and fell before it answered: the host that starts cold from the war effort's saved
+/// state counts it once, though it is sent again (audit 2026-12-01, cluster finding 3).
+unittest
+{
+    import dmangos.cluster.protocol : ServiceCall, ServiceReply;
+    import dmangos.cluster.services : ServiceHost, ServiceKind;
+    import dmangos.world.core.config : WorldConfig;
+    import dmangos.world.objects.movement : Position;
+    import dmangos.world.tests.testclient : newCreationContext, newDatabase;
+
+    auto db = newDatabase();
+    auto old = newCreationContext(db, (ref WorldConfig c) { c.cluster.nodeId = 1; });
+    auto next = newCreationContext(db, (ref WorldConfig c) { c.cluster.nodeId = 1; }); // the same node, started again
+    foreach (host; [old, next])
+    {
+        host.services.stop(ServiceKind.warEffort);
+        host.cluster.regionOwnerAround = (uint, Position, float) => ushort(1);
+        host.clock = old.clock;
+    }
+    assert(old.services.start(ServiceKind.warEffort));
+    old.services.local!WarEffortHost().state.enter(AqPhase.gathering, old.unixTime);
+    auto caller = new ServiceHost;
+    caller.self = 3;
+    caller.placement = (ServiceKind) => ushort(1);
+    ServiceCall sent;
+    caller.sendCall = (ushort, const ref ServiceCall call) {
+        sent = ServiceCall(call.kind, call.call, call.origin, call.sequence, call.request.dup);
+        old.services.receiveCall(3, call); // counted there; its answer lost
+        return true;
+    };
+    caller.call!(WarEffortHost.contribute)(WarEffortContribution(AqResource.linenBandage, 20));
+    assert(old.services.local!WarEffortHost().state.counters[AqResource.linenBandage] == 20);
+
+    assert(next.services.start(ServiceKind.warEffort)); // cold: nothing moved with it
+    next.services.receiveCall(3, sent);
+    assert(next.services.local!WarEffortHost().state.counters[AqResource.linenBandage] == 20, "counted once");
 }
