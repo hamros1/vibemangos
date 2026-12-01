@@ -305,8 +305,10 @@ method is handled without anyone remembering to.
   `dmangos_write_applied` (a table dmangos adds, made at start-up if missing) to its number; the
   replay skips what that row says MySQL has. A write that inserts rows (honour kills) is so never
   written twice. Statements a write makes on the login or world database are outside that
-  transaction; they are `UPDATE`s and the like, harmless if made twice. Without the table (no right
-  to create it), the server writes as before and says so at start-up.
+  transaction; they are `UPDATE`s and the like, harmless if made twice, but not fenced either: a GM's mute
+  (`setMuteTime`) made just as the lease lapses may land (the login database's `account` table is MyISAM,
+  so no transaction would hold it back). Without the table (no right to create it), the server does not
+  start (design audit A10).
 * **When the database is away.** A write that fails because MySQL is unavailable (the connection
   lost or refused, a lock wait timeout, a deadlock) is tried again, the same one so that the order
   holds, after 0.25 s, then twice as long each time up to 5 s; the batch stays in the log meanwhile.
@@ -324,9 +326,11 @@ method is handled without anyone remembering to.
 * **Refused writes.** A write MySQL refuses outright (a bad value, a duplicate key) would be refused
   again: it is logged and kept in `<write_log>.failed` (the log's format), counted as dealt with, and
   the writer goes on. `settle` reports it to its callers.
-* **Ordering.** In a cluster, saves are written before an account is released and before a player
-  moves to another node (`WorldContext.settleWrites`), because the next node loads the character from
-  MySQL. `.reload` waits for them too.
+* **Ordering.** In a cluster, saves are written before an account is released (`WorldContext.settleWrites`),
+  because the next node loads the character from MySQL. A player moving to another node does not wait for
+  them: the node it leaves sends where its writes stand (`HandoffWrites`, the writer's mark), and the node it
+  goes to holds its arrival until they are written (`ClusterBridge.holdArrival`, docs/CLUSTER.md). `.reload`
+  waits for them too.
 * **Leases.** In a cluster each write carries the time until which the node's lease held when it was
   made. The writer drops a write it reaches after the newest such time, and so does the replay of the
   log at start-up, so a node that lost its regions never writes over their new owner. `fencing.d`
