@@ -10,7 +10,7 @@ world/character/itemuse.d 7 cooldownCheat deliver flushInventory map melee playe
 world/character/loothandlers.d 23 actAtReplica auras bags cluster context deadCreatures deliver env explorer flushInventory flushPlayerChanges groups map maps npcs pets player players quests reputations send trading transferring
 world/character/mounting.d 4 auras deliver pets player
 world/character/moveorders.d 7 deliver moveOrderCounter movement player remoteAddress spellPull surroundings
-world/character/professions.d 7 enchanting flushInventory looting map objects player trading
+world/character/professions.d 9 enchanting flushInventory flushPlayerChanges gmActions looting map objects player trading
 world/character/questhandlers.d 26 bags battlefield context deliver env explorer flushInventory flushPlayerChanges gmActions groupRelay groups homebind instanceId_ map npcs objects player players remoteAddress reputations scripting scripts spells systemMessage trading transferring
 world/character/reputationhandlers.d 7 deliver flushPlayerChanges honor map melee player quests
 world/character/talenthandlers.d 9 auras classRules deliver flushPlayerChanges gmActions npcs player remoteAddress spells

@@ -81,7 +81,6 @@ struct HandoffCarried
 
 mixin template InWorldHandlers()
 {
-    import dmangos.protocol.spell : ClientUnlearnSkill;
     import core.time : Duration;
     import dmangos.world.session.inworld : ArrivalAction, HandoffAccount, HandoffCarried, HandoffWrites, Leaving;
     import dmangos.world.character.records : Record, RecordsRead, SaveOccasion;
@@ -100,7 +99,7 @@ mixin template InWorldHandlers()
     import dmangos.world.character.player : DeathState, PlayerFlags, RestType;
     import dmangos.world.social.channelservice : ChannelOp;
     import dmangos.world.character.teleport : Teleport;
-    import dmangos.world.objects.updatefields : UNIT_FIELD_BYTES_1, UNIT_FIELD_TARGET;
+    import dmangos.world.objects.updatefields : UNIT_FIELD_BYTES_1;
     import dmangos.world.data.worlddata : CreateAction;
 
 private:
@@ -947,69 +946,12 @@ private:
     // The character's own state
     // -----------------------------------------------------------------------
 
-    /**
-     * The client resets the player's dungeons (alone, or its group's as the leader): `SMSG_INSTANCE_RESET`
-     * for each reset, `SMSG_INSTANCE_RESET_FAILED` (players still inside) for each that is not.
-     */
-    @Handles(Opcode.CMSG_RESET_INSTANCES, WorldState.inWorld)
-    void handleResetInstances()
-    {
-        uint[] reset, busy;
-        dungeons.resetDungeonsOf(player.guid, reset, busy);
-        foreach (mapId; reset)
-        {
-            deliver(imported!"dmangos.protocol.instance".instanceReset(mapId));
-        }
-        foreach (mapId; busy)
-        {
-            enum uint playersInside = 0;
-            deliver(imported!"dmangos.protocol.instance".instanceResetFailed(playersInside, mapId));
-        }
-    }
 
     // -----------------------------------------------------------------------
     // GM tickets: the player's side
     // -----------------------------------------------------------------------
 
-    /**
-     * The client unlearns a skill (a profession): one its race and class may unlearn
-     * (`SkillRaceClassInfo.dbc`'s flag 0x20) goes, with the spells it taught by itself.
-     */
-    @Handles(Opcode.CMSG_UNLEARN_SKILL, WorldState.inWorld)
-    void handleUnlearnSkill(const ClientUnlearnSkill request)
-    {
-        enum uint canUnlearn = 0x20;
-        if (request.skill == 0 || request.skill > ushort.max || player.skillValue(request.skill)[1] == 0)
-            return;
-        const raceMask = 1u << (player.data.race - 1), classMask = 1u << (player.data.classId - 1);
-        bool may;
-        foreach (ref info; env.clientData.skillRaceClassInfos.rows)
-            if (info.skillId == request.skill && (info.raceMask == 0 || (info.raceMask & raceMask))
-                    && (info.classMask == 0 || (info.classMask & classMask)) && (info.flags & canUnlearn))
-                may = true;
-        if (!may)
-            return;
-        player.setSkill(request.skill, 0, 0);
-        env.worldDatabase.saveSkill(player.data.guid, request.skill, 0, 0);
-        // Every spell of the skill goes, however it was learned (`UpdateSkillTrainedSpells` removing the skill): the
-        // profession's own rank spells too, which gives a primary profession's slot back (`unlearn`).
-        foreach (ability; env.clientData.abilitiesForSkill(request.skill))
-            gmActions.unlearn(ability.spellId);
-        flushPlayerChanges();
-    }
 
-    @Handles(Opcode.CMSG_SET_SELECTION, WorldState.inWorld)
-    void handleSetSelection(const ClientSetSelection request)
-    {
-        if (classRules.reactiveLeft[imported!"dmangos.world.spells.classspells".ClassRules.ReactiveKind.overpower] > 0 && spells.comboTarget && request.guid != spells.comboTarget
-                && request.guid != player.values.get!UNIT_FIELD_TARGET)
-        {
-            classRules.reactiveLeft[imported!"dmangos.world.spells.classspells".ClassRules.ReactiveKind.overpower] = 0;
-            spells.clearComboPoints();
-        }
-        player.setTarget(request.guid); // others see whom the player has targeted
-        flushPlayerChanges();
-    }
 
     // -----------------------------------------------------------------------
     // Chat

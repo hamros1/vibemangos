@@ -149,6 +149,35 @@ final class Professions
     import dmangos.world.spells.ids : SpellEffect;
     import dmangos.world.spells : SpellInfo;
     import dmangos.world.objects.updatefields;
+    import dmangos.protocol.spell : ClientUnlearnSkill;
+    import dmangos.world.session.opcodes : Opcode;
+
+    /**
+     * The client unlearns a skill (a profession): one its race and class may unlearn
+     * (`SkillRaceClassInfo.dbc`'s flag 0x20) goes, with the spells it taught by itself.
+     */
+    @Handles(Opcode.CMSG_UNLEARN_SKILL, WorldState.inWorld)
+    void handleUnlearnSkill(const ClientUnlearnSkill request)
+    {
+        enum uint canUnlearn = 0x20;
+        if (request.skill == 0 || request.skill > ushort.max || me.player.skillValue(request.skill)[1] == 0)
+            return;
+        const raceMask = 1u << (me.player.data.race - 1), classMask = 1u << (me.player.data.classId - 1);
+        bool may;
+        foreach (ref info; env.clientData.skillRaceClassInfos.rows)
+            if (info.skillId == request.skill && (info.raceMask == 0 || (info.raceMask & raceMask))
+                    && (info.classMask == 0 || (info.classMask & classMask)) && (info.flags & canUnlearn))
+                may = true;
+        if (!may)
+            return;
+        me.player.setSkill(request.skill, 0, 0);
+        env.worldDatabase.saveSkill(me.player.data.guid, request.skill, 0, 0);
+        // Every spell of the skill goes, however it was learned (`UpdateSkillTrainedSpells` removing the skill): the
+        // profession's own rank spells too, which gives a primary profession's slot back (`unlearn`).
+        foreach (ability; env.clientData.abilitiesForSkill(request.skill))
+            me.gmActions.unlearn(ability.spellId);
+        me.flushPlayerChanges();
+    }
 
     /// The spell's focus near (see the module documentation), or `SPELL_FAILED_REQUIRES_SPELL_FOCUS`.
     package(dmangos.world) SpellCastResult checkSpellFocus(const(SpellInfo)* spell)
