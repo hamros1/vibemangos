@@ -301,7 +301,7 @@ final class ClassRules
         if (me.player is null)
             return;
         const classId = me.player.data.classId;
-        if ((outcome == MeleeHitOutcome.dodge && classId != PlayerClass.rogue) // the rogue's Riposte is not me
+        if ((outcome == MeleeHitOutcome.dodge && classId != PlayerClass.rogue) // the rogue's Riposte is not this
                 || (outcome == MeleeHitOutcome.parry && classId != PlayerClass.hunter) || outcome == MeleeHitOutcome.block)
             startReactive(ReactiveKind.defense);
         else if (outcome == MeleeHitOutcome.parry)

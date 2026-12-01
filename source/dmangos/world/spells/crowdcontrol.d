@@ -230,7 +230,7 @@ final class CrowdControl
         controlLost = false;
         stopControlledWalk();
         controlledRetry = 0;
-        me.resetMovementCheck();
+        me.movement.resetMovementCheck();
         me.map.relocated(me);
         sendClientControl(true);
     }

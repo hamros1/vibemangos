@@ -228,7 +228,7 @@ unittest
     auto moved = left.session.inWorld.player.movement;
     moved.position.x += 500;
     left.session.inWorld.player.movement = moved;
-    left.session.inWorld.movedOn(moved, Opcode.MSG_MOVE_HEARTBEAT);
+    left.session.inWorld.movement.movedOn(moved, Opcode.MSG_MOVE_HEARTBEAT);
     assert(!pool.seeEachOther(l, scout));
     teammate.read();
     teammate.write(Opcode.CMSG_REQUEST_PARTY_MEMBER_STATS, ClientGuid(l));
@@ -267,7 +267,7 @@ unittest
         auto motion = who.player.movement;
         motion.position = at;
         who.player.movement = motion;
-        who.movedOn(motion, Opcode.MSG_MOVE_HEARTBEAT);
+        who.movement.movedOn(motion, Opcode.MSG_MOVE_HEARTBEAT);
     }
     const near = teammate.session.inWorld.player.position;
     place(left, near);

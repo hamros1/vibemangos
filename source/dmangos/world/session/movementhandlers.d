@@ -1,0 +1,320 @@
+/**
+ * A player's movement: its packets checked (speed, falls) and relayed, the unit it moves, elevators it rides.
+ */
+module dmangos.world.session.movementhandlers;
+
+
+final class PlayerMovement
+{
+    import dmangos.log;
+    import dmangos.world.social.group : GroupUpdate;
+    import dmangos.world.objects.movement : MovementFlags, MovementInfo, MoveType, movingOrTurning, Position;
+    import dmangos.world.session.opcodes;
+    import dmangos.world.session.packets;
+    import dmangos.world.spells.auras : AuraInterrupt;
+    import dmangos.world.character.teleport : Teleport;
+    import dmangos.world.objects.updatefields : UNIT_FIELD_BYTES_1;
+    import dmangos.log : warning;
+    import dmangos.protocol.unit : ServerStandStateUpdate;
+    import dmangos.world.creatures.creature : Creature;
+    import dmangos.world.objects.movement : MovementFlags;
+    import dmangos.world.session.opcodes : movementOpcodes;
+    import dmangos.protocol.unit : ClientStandStateChange;
+    import core.time : MonoTime;
+    import dmangos.world.objects.movement : MovementInfo;
+    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.world.objects.movement : Position;
+    import dmangos.world.character : Character;
+    import dmangos.world.session : Handles, WorldState;
+    import dmangos.bytes;
+
+    private Character me;
+
+    ///
+    this(Character me)
+    {
+        this.me = me;
+    }
+
+    private ulong alignedElevator;       // the latest client position agreed with this platform
+
+    private MonoTime lastElevatorMotion;
+
+    @Handles(movementOpcodes, WorldState.inWorld)
+    void handleMovement(const MovementInfo movement, Opcode opcode)
+    {
+        // Possessing a creature (Mind Control, Eyes of the Beast), the client moves it, not the player.
+        if (me.pets.activeMover)
+            return moveMover(movement, opcode);
+        if (!takeMovement(movement, opcode))
+            return;
+        // Those who see the player see it move: the same opcode, with the mover's guid and the server's time.
+        relayMovement(opcode, movement);
+        movedOn(movement, opcode);
+    }
+
+    /**
+     * `CMSG_MOVE_FALL_RESET`: a jump that hit something on the way up comes down sooner. Taken like any move,
+     * but not shown to others: their clients have no handler for it (CMaNGOS).
+     */
+    @Handles(Opcode.CMSG_MOVE_FALL_RESET, WorldState.inWorld)
+    void handleMoveFallReset(const MovementInfo movement)
+    {
+        if (takeMovement(movement, Opcode.CMSG_MOVE_FALL_RESET))
+            movedOn(movement, Opcode.CMSG_MOVE_FALL_RESET);
+    }
+
+    /**
+     * The first half of taking a client's move (its movement packets, and the acknowledgements that carry one:
+     * CMaNGOS `ProcessMovementInfo`): checked, a landing's fall damage, then the player's movement. False if it
+     * is not taken (nothing more is done with it). After showing it to others, `movedOn` does the rest.
+     */
+    package(dmangos.world) bool takeMovement(const MovementInfo movement, Opcode opcode)
+    {
+        // In flight, feared or disoriented the server moves the player (the client may still send heartbeats).
+        if (me.taxi.flying || !me.crowdControl.inControl)
+            return false;
+        // A position the client cannot be at.
+        const p = movement.position;
+        if (!me.env.clientData.isValidMapCoord(me.player.data.map, p.x, p.y, p.z, p.orientation))
+        {
+            warning!"%s: '%s' sent an invalid position; disconnecting"(me.remoteAddress, me.player.data.name);
+            me.disconnect();
+            return false;
+        }
+        // Until the client confirms a teleport, its movement packets are from before it; a player
+        // logging out is rooted.
+        if (me.teleporting != Teleport.none || me.loggingOut)
+            return false;
+        // The fall it ends, judged before anything else (`dmangos.world.character.environment`).
+        if (opcode == Opcode.MSG_MOVE_FALL_LAND)
+            me.surroundings.landed(movement);
+        // On a ship or an elevator the player moves with it: not checked, and checked afresh once off.
+        if (movement.has(MovementFlags.onTransport))
+            me.checkpoint = p, me.checkpointTime = me.env.now();
+        else if (!followsSpellPull(movement, opcode) && !passesSpeedCheck(p))
+            return false;
+        alignedElevator = 0; // a fresh client position or offset must be checked before following it
+        me.player.movement = movement;
+        me.spells.spellsOnMovement(movement.flags);
+
+        // Moving stands the player up and ends a looping emote.
+        if (movement.flags & movingOrTurning)
+        {
+            if (me.player.values.getByte!UNIT_FIELD_BYTES_1(0) != me.standStateStand)
+                me.player.setStandState(me.standStateStand);
+            me.player.setEmoteState(0);
+            me.flushPlayerChanges();
+        }
+        return true;
+    }
+
+    /// Short, directional speed allowance for an acknowledged pull the server ordered.
+    private bool followsSpellPull(const ref MovementInfo motion, Opcode opcode)
+    {
+        import std.algorithm.comparison : min;
+        import std.math : abs;
+
+        if (me.spellPull.speed == 0)
+            return false;
+        const now = me.env.now();
+        const elapsed = (now - me.spellPull.sentAt).total!"msecs" / 1000.0f;
+        enum float networkSlackSeconds = 0.5f, positionSlack = 1;
+        if (elapsed > me.spellPull.distance / me.spellPull.speed + networkSlackSeconds)
+        {
+            me.spellPull = typeof(me.spellPull).init;
+            return false;
+        }
+        const landing = opcode == Opcode.MSG_MOVE_FALL_LAND;
+        if (!me.spellPull.acknowledged || (!landing && !motion.has(MovementFlags.jumping)
+            && !motion.has(MovementFlags.fallingFar)))
+            return false;
+        const dx = motion.position.x - me.spellPull.start.x, dy = motion.position.y - me.spellPull.start.y;
+        const forward = dx * me.spellPull.directionX + dy * me.spellPull.directionY;
+        const sideways = dx * me.spellPull.directionY - dy * me.spellPull.directionX;
+        const limit = min(me.spellPull.distance, me.spellPull.speed * (elapsed + networkSlackSeconds));
+        if (forward < -positionSlack || forward > limit + positionSlack || abs(sideways) > positionSlack)
+            return false;
+        me.checkpoint = motion.position;
+        me.checkpointTime = now;
+        if (landing)
+            me.spellPull = typeof(me.spellPull).init;
+        return true;
+    }
+
+    /// Shows the player's move to those who see it: `opcode`, its guid, the move at the server's time, then `extra`.
+    /// The possessed creature moves where the client says, as those who see it are shown.
+    private void moveMover(const MovementInfo movement, Opcode opcode)
+    {
+        auto creature = cast(Creature) me.map.findObject(me.pets.activeMover);
+        if (creature is null || !creature.alive)
+            return;
+        const p = movement.position;
+        if (!me.env.clientData.isValidMapCoord(me.player.data.map, p.x, p.y, p.z, p.orientation))
+            return;
+        creature.movement.position = p;
+        creature.movement.flags = movement.flags;
+        MovementInfo relayed = movement;
+        relayed.time = me.serverTime();
+        me.map.sendToObservers(creature.guid, imported!"dmangos.protocol.movement".movementRelay(opcode, creature.guid, relayed));
+        me.map.objectRelocated(creature);
+    }
+
+    /// The client says which unit it moves (as possession begins and ends): the server already knows.
+    @Handles(Opcode.CMSG_SET_ACTIVE_MOVER, WorldState.inWorld)
+    void handleSetActiveMover()
+    {
+    }
+
+    package(dmangos.world) void relayMovement(Opcode opcode, const MovementInfo movement, scope const(ubyte)[] extra = null)
+    {
+        MovementInfo relayed = movement;
+        relayed.time = me.serverTime();
+        me.map.sendToWatchers(me, imported!"dmangos.protocol.movement".movementRelay(opcode, me.player.guid, relayed, extra));
+    }
+
+    /// Move a passenger between client heartbeats using the same path as the elevator's mesh.
+    package(dmangos.world) void updateElevatorPassenger()
+    {
+        import core.time : msecs;
+        import std.math : abs;
+        import dmangos.world.objects : highGuidOf, HighGuid;
+        import dmangos.world.objects.transports : passengerPosition;
+
+        auto move = &me.player.movement;
+        if (me.map is null || me.teleporting != Teleport.none || !move.has(MovementFlags.onTransport)
+            || highGuidOf(move.transportGuid) != HighGuid.gameObject)
+        {
+            alignedElevator = 0;
+            return;
+        }
+
+        const offset = move.transportOffset;
+        Position elevator, current;
+        float maxSpeed;
+        if (!offset.isFinite || abs(offset.x) > 100 || abs(offset.y) > 100 || abs(offset.z) > 100
+            || !me.fleet.elevatorPose(me.map, move.transportGuid, elevator, maxSpeed))
+        {
+            alignedElevator = 0;
+            return;
+        }
+        passengerPosition(elevator.x, elevator.y, elevator.z, elevator.orientation,
+            offset.x, offset.y, offset.z, offset.orientation, current.x, current.y, current.z, current.orientation);
+        if (!me.env.clientData.isValidMapCoord(me.player.data.map, current.x, current.y, current.z, current.orientation))
+            return;
+
+        if (alignedElevator != move.transportGuid)
+        {
+            // The client may have reported the same offset from a slightly earlier phase of the path.
+            const allowance = 5.0f + 0.4f * maxSpeed;
+            const p = move.position;
+            if (current.distanceSq(p) > allowance ^^ 2)
+                return;
+            alignedElevator = move.transportGuid;
+        }
+        if (move.position == current)
+            return;
+
+        move.position = current;
+        me.checkpoint = current;
+        const now = me.env.now();
+        me.checkpointTime = now;
+        if (now - lastElevatorMotion >= 250.msecs)
+        {
+            lastElevatorMotion = now;
+            relayMovement(imported!"dmangos.protocol.movement".heartbeat, *move);
+        }
+        movedOn(*move, imported!"dmangos.protocol.movement".heartbeat);
+    }
+
+    /// The second half of taking a move (see `takeMovement`): where the player is now, for the map, the group,
+    /// its zone and surroundings, and its fall.
+    package(dmangos.world) void movedOn(const MovementInfo movement, Opcode opcode)
+    {
+        const p = movement.position;
+        me.map.relocated(me);
+        if (me.player is null)
+            return; // a replica noticed the player and the new node owns it
+
+        // Group members who do not see the player follow it on their map.
+        if (distance2d(me.groupPositionAt, p) >= me.env.settings.visibilityRelocationLimit)
+            if (auto group = me.groups.of(me.player.guid))
+            {
+                me.groupPositionAt = p;
+                group.updatePlayerOutOfRange(me, GroupUpdate.position);
+            }
+        me.explorer.afterMove();
+        me.surroundings.trackFall(movement, opcode);
+        if (p.z < -500)
+            me.surroundings.fellUnderMap();
+    }
+
+    /**
+     * Whether the player can reach the reported position at its server-authorized speeds, with
+     * the configured tolerance. A rejected move returns the player to the checkpoint.
+     */
+    bool passesSpeedCheck(Position position)
+    {
+        import core.time : seconds;
+        import std.algorithm.comparison : max;
+
+        // Accounts with permissions skip the speed check.
+        if (!me.env.settings.movementSpeedCheck || me.isStaff)
+            return true;
+        const now = me.env.now();
+        const elapsed = (now - me.checkpointTime).total!"msecs" / 1000.0;
+        // This window can include movement before entering or leaving water.
+        const fastest = max(me.player.speeds[MoveType.run], me.player.speeds[MoveType.swim]);
+        const allowed = fastest * me.env.settings.movementSpeedTolerance * elapsed + me.env.settings.movementSpeedSlack;
+        const moved = distance2d(me.checkpoint, position);
+        if (moved > allowed)
+        {
+            warning!"%s: '%s' moved %.1f yards in %.1f seconds (at most %.1f allowed); put back"(me.remoteAddress,
+                me.player.data.name, moved, elapsed, allowed);
+            me.travel.teleportTo(me.player.data.map, me.checkpoint);
+            return false;
+        }
+        if (now - me.checkpointTime >= 2.seconds)
+        {
+            me.checkpoint = position;
+            me.checkpointTime = now;
+        }
+        return true;
+    }
+
+    /// Starts the movement check afresh at the player's position: at login and after teleports.
+    package(dmangos.world) void resetMovementCheck()
+    {
+        me.checkpoint = me.player.position;
+        me.checkpointTime = me.env.now();
+        me.groupPositionAt = me.player.position;
+    }
+
+    static float distance2d(Position a, Position b)
+    {
+        import std.math : sqrt;
+
+        return sqrt(a.distanceSq2d(b));
+    }
+
+    /// The player's mount rears up: those around see it.
+    @Handles(Opcode.CMSG_MOUNTSPECIAL_ANIM, WorldState.inWorld)
+    void handleMountSpecialAnim()
+    {
+        me.map.sendToWatchers(me, imported!"dmangos.protocol.unit".mountSpecialAnim(me.player.guid));
+    }
+
+    @Handles(Opcode.CMSG_STANDSTATECHANGE, WorldState.inWorld)
+    void handleStandStateChange(const ClientStandStateChange request)
+    {
+        enum : uint { stand = 0, sit = 1, sleep = 3, kneel = 8 }
+        if (request.state != stand && request.state != sit && request.state != sleep && request.state != kneel)
+            return;
+        me.auras.interrupt(AuraInterrupt.animCancels);
+        me.player.setStandState(cast(ubyte) request.state);
+        if (request.state == stand)
+            me.auras.interrupt(AuraInterrupt.standingCancels); // food and drink end
+        me.flushPlayerChanges();
+        me.send(ServerStandStateUpdate(cast(ubyte) request.state));
+    }
+}

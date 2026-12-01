@@ -148,11 +148,11 @@ package(dmangos.world):
 
     package(dmangos.world) const(SpellInfo)* channelSpell;  // the spell being channelled, if any
     package(dmangos.world) ulong channelObject;             // an object the channel is at (a fishing bobber)
-    package(dmangos.world) ulong bobber;                    // me angler's fishing bobber, while it floats
+    package(dmangos.world) ulong bobber;                    // this angler's fishing bobber, while it floats
     int bobberAge, bobberBite, bobberGone; // ms since cast; when the fish bites; when the bobber goes
     bool bobberLooted;               // the catch is being looted: the bobber stays until then
     bool channelFailed;              // an effect of the spell failed (not fishable): no channel
-    package(dmangos.world) PersistentArea[] persistentAreas; // me caster's spots of persistent area auras
+    package(dmangos.world) PersistentArea[] persistentAreas; // this caster's spots of persistent area auras
     package(dmangos.world) PendingHit[] pendingHits;         // missiles on their way: their effects when they arrive
     MissileSpend[] missileSpends;     // casts whose charged modifiers wait for their missiles to land
 

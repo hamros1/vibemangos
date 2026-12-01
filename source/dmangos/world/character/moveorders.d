@@ -231,7 +231,7 @@ final class MoveOrders
         me.player.speeds[type] = speed;
         ++pendingSpeedAcks[type];
         me.deliver(forceSpeedChange(type, me.player.guid, me.moveOrderCounter++, speed));
-        me.resetMovementCheck();
+        me.movement.resetMovementCheck();
     }
 
     /// Run, run back and swim speeds by the player's auras and mount (`speedRate`), and its being a ghost; each changed one ordered.
@@ -289,12 +289,12 @@ final class MoveOrders
     {
         const type = moveTypeOfAck(opcode);
         const ack = &answer.ack;
-        if (ack.guid != me.player.guid || !me.takeMovement(ack.movement, opcode))
+        if (ack.guid != me.player.guid || !me.movement.takeMovement(ack.movement, opcode))
             return;
         ByteWriter speed;
         speed.put(answer.speed);
-        me.relayMovement(speedRelayOpcode(type), ack.movement, speed.data);
-        me.movedOn(ack.movement, opcode);
+        me.movement.relayMovement(speedRelayOpcode(type), ack.movement, speed.data);
+        me.movement.movedOn(ack.movement, opcode);
         if (me.player is null)
             return;
         if (pendingSpeedAcks[type] > 0 && --pendingSpeedAcks[type] > 0)
@@ -312,17 +312,17 @@ final class MoveOrders
         // Only a change: freed while not rooted, or rooted while already, is nothing to show.
         if (ack.guid != me.player.guid || me.player.movement.has(MovementFlags.root) != unroot)
             return;
-        if (!me.takeMovement(ack.movement, opcode))
+        if (!me.movement.takeMovement(ack.movement, opcode))
             return;
-        me.relayMovement(rootRelayOpcode(!unroot), ack.movement);
-        me.movedOn(ack.movement, opcode);
+        me.movement.relayMovement(rootRelayOpcode(!unroot), ack.movement);
+        me.movement.movedOn(ack.movement, opcode);
     }
 
     /// Thrown (CMaNGOS `HandleMoveKnockBackAck`): those who see the player see it fly, its launch after the move.
     @Handles(Opcode.CMSG_MOVE_KNOCK_BACK_ACK, WorldState.inWorld)
     void handleMoveKnockBackAck(const ClientMoveAck ack)
     {
-        if (ack.guid != me.player.guid || !me.takeMovement(ack.movement, Opcode.CMSG_MOVE_KNOCK_BACK_ACK))
+        if (ack.guid != me.player.guid || !me.movement.takeMovement(ack.movement, Opcode.CMSG_MOVE_KNOCK_BACK_ACK))
             return;
         if (me.spellPull.speed > 0 && ack.counter == me.spellPull.order)
             me.spellPull.acknowledged = true;
@@ -332,8 +332,8 @@ final class MoveOrders
         launch.put(m.jumpSin);
         launch.put(m.jumpXySpeed);
         launch.put(m.jumpVelocity);
-        me.relayMovement(imported!"dmangos.protocol.movement".knockBackRelay, ack.movement, launch.data);
-        me.movedOn(ack.movement, Opcode.CMSG_MOVE_KNOCK_BACK_ACK);
+        me.movement.relayMovement(imported!"dmangos.protocol.movement".knockBackRelay, ack.movement, launch.data);
+        me.movement.movedOn(ack.movement, Opcode.CMSG_MOVE_KNOCK_BACK_ACK);
     }
 
     /// Water walking, slow fall or hover on or off (CMaNGOS `HandleMoveFlagChangeOpcode`): shown with the move.
@@ -342,10 +342,10 @@ final class MoveOrders
     void handleMoveFlagAck(const ClientMoveFlagAck answer, Opcode opcode)
     {
         const ack = &answer.ack;
-        if (ack.guid != me.player.guid || !me.takeMovement(ack.movement, opcode))
+        if (ack.guid != me.player.guid || !me.movement.takeMovement(ack.movement, opcode))
             return;
-        me.relayMovement(imported!"dmangos.protocol.movement".moveFlagRelay(opcode), ack.movement);
-        me.movedOn(ack.movement, opcode);
+        me.movement.relayMovement(imported!"dmangos.protocol.movement".moveFlagRelay(opcode), ack.movement);
+        me.movement.movedOn(ack.movement, opcode);
     }
 }
 
@@ -565,7 +565,7 @@ unittest
         if (report == Report.offPath)
             move.position.y += 15;
         move.flags = MovementFlags.jumping;
-        assert(me.takeMovement(move, Opcode.MSG_MOVE_HEARTBEAT) == (report == Report.onPath));
+        assert(me.movement.takeMovement(move, Opcode.MSG_MOVE_HEARTBEAT) == (report == Report.onPath));
     }
 
     auto db = newDatabase();
@@ -582,7 +582,7 @@ unittest
     now += 1000.msecs;
     MovementInfo move;
     move.position = Position(start.x + 12, start.y, start.z);
-    assert(me.takeMovement(move, Opcode.MSG_MOVE_HEARTBEAT));
+    assert(me.movement.takeMovement(move, Opcode.MSG_MOVE_HEARTBEAT));
     move.position.x = start.x + 15;
-    assert(!me.takeMovement(move, Opcode.MSG_MOVE_HEARTBEAT));
+    assert(!me.movement.takeMovement(move, Opcode.MSG_MOVE_HEARTBEAT));
 }
