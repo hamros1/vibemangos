@@ -81,7 +81,6 @@ struct HandoffCarried
 
 mixin template InWorldHandlers()
 {
-    import dmangos.protocol.session : ClientRequestAccountData, ClientUpdateAccountData;
     import dmangos.protocol.spell : ClientUnlearnSkill;
     import core.time : Duration;
     import dmangos.world.session.inworld : ArrivalAction, HandoffAccount, HandoffCarried, HandoffWrites, Leaving;
@@ -93,7 +92,6 @@ mixin template InWorldHandlers()
     private MonoTime lastElevatorMotion;
     import dmangos.bytes : ByteWriter;
     import dmangos.log;
-    import dmangos.world.core.defines : maxActionButtons;
     import dmangos.world.social.group : GroupUpdate;
     import dmangos.world.objects.movement : baseMoveSpeed, MovementFlags, MovementInfo, MoveType, movingOrTurning, Position;
     import dmangos.world.session.opcodes;
@@ -104,7 +102,7 @@ mixin template InWorldHandlers()
     import dmangos.world.character.player : DeathState, PlayerFlags, RestType;
     import dmangos.world.social.channelservice : ChannelOp;
     import dmangos.world.character.teleport : Teleport;
-    import dmangos.world.objects.updatefields : PLAYER_FIELD_BYTES, UNIT_FIELD_BYTES_1, UNIT_FIELD_TARGET;
+    import dmangos.world.objects.updatefields : UNIT_FIELD_BYTES_1, UNIT_FIELD_TARGET;
     import dmangos.world.data.worlddata : CreateAction;
 
 private:
@@ -1376,77 +1374,11 @@ private:
     // GM tickets: the player's side
     // -----------------------------------------------------------------------
 
-    /// Whether the client's settings of `type` are the character's (else the account's): types 1, 3, 5, 6, 7.
-    private static bool perCharacterData(uint type) pure nothrow @nogc @safe
-    {
-        enum uint perCharacterMask = 0xEA;
-        return ((1u << type) & perCharacterMask) != 0;
-    }
-
-    /// The client saves its settings of a type (zlib-compressed; an empty size erases them).
-    @Handles(Opcode.CMSG_UPDATE_ACCOUNT_DATA, WorldState.inWorld)
-    void handleUpdateAccountData(const ClientUpdateAccountData request)
-    {
-        import std.zlib : uncompress;
-
-        const type = request.type, size = request.size;
-        if (type >= 8 || size > 0xFFFF)
-            return;
-        const perCharacter = perCharacterData(type);
-        const owner = perCharacter ? cast(uint) player.guid : account.id;
-        const(ubyte)[] data;
-        if (size)
-        {
-            try
-                data = cast(const(ubyte)[]) uncompress(request.data, size);
-            catch (Exception e)
-                return;
-            // Kept as the text it is, without its final NUL.
-            while (data.length && data[$ - 1] == 0)
-                data = data[0 .. $ - 1];
-        }
-        env.worldDatabase.saveAccountData(perCharacter, owner, type, env.unixTime, data);
-    }
-
-    /// The client asks for its settings of a type: `SMSG_UPDATE_ACCOUNT_DATA`, compressed.
-    @Handles(Opcode.CMSG_REQUEST_ACCOUNT_DATA, WorldState.inWorld)
-    void handleRequestAccountData(const ClientRequestAccountData request)
-    {
-        if (request.type >= 8)
-            return;
-        const perCharacter = perCharacterData(request.type);
-        const owner = perCharacter ? cast(uint) player.guid : account.id;
-        const data = env.worldDatabase.accountData(perCharacter, owner, request.type);
-        deliver(imported!"dmangos.protocol.client".updateAccountData(request.type, data));
-    }
-
     /// The player's mount rears up: those around see it.
     @Handles(Opcode.CMSG_MOUNTSPECIAL_ANIM, WorldState.inWorld)
     void handleMountSpecialAnim()
     {
         map.sendToWatchers(this, imported!"dmangos.protocol.unit".mountSpecialAnim(player.guid));
-    }
-
-    /// The client hides or shows the player's helm, or its cloak.
-    @Handles(Opcode.CMSG_TOGGLE_HELM, WorldState.inWorld)
-    void handleToggleHelm()
-    {
-        import dmangos.world.character.player : PlayerFlags;
-        import dmangos.world.objects.updatefields : PLAYER_FLAGS;
-
-        player.values.set!PLAYER_FLAGS(player.values.get!PLAYER_FLAGS ^ PlayerFlags.hideHelm);
-        flushPlayerChanges();
-    }
-
-    /// ditto
-    @Handles(Opcode.CMSG_TOGGLE_CLOAK, WorldState.inWorld)
-    void handleToggleCloak()
-    {
-        import dmangos.world.character.player : PlayerFlags;
-        import dmangos.world.objects.updatefields : PLAYER_FLAGS;
-
-        player.values.set!PLAYER_FLAGS(player.values.get!PLAYER_FLAGS ^ PlayerFlags.hideCloak);
-        flushPlayerChanges();
     }
 
     /**
@@ -1488,55 +1420,6 @@ private:
             auras.interrupt(AuraInterrupt.standingCancels); // food and drink end
         flushPlayerChanges();
         send(ServerStandStateUpdate(cast(ubyte) request.state));
-    }
-
-    @Handles(Opcode.CMSG_SET_ACTION_BUTTON, WorldState.inWorld)
-    void handleSetActionButton(const ClientSetActionButton request)
-    {
-        if (request.button >= maxActionButtons)
-            return;
-        const action = request.packed & 0x00FF_FFFF;
-        const type = cast(ubyte)(request.packed >> 24);
-        if (request.packed != 0 && !env.worldData.isActionButtonDataValid(CreateAction(request.button, action, type)))
-        {
-            warning!"%s: '%s' tried to put invalid action %s (type %s) on button %s"(remoteAddress,
-                player.data.name, action, type, request.button);
-            return;
-        }
-        player.actionButtons[request.button] = request.packed;
-        env.worldDatabase.setActionButton(player.data.guid, request.button, action, type);
-    }
-
-    @Handles(Opcode.CMSG_SET_ACTIONBAR_TOGGLES, WorldState.inWorld)
-    void handleSetActionBarToggles(const ClientSetActionBarToggles request)
-    {
-        player.values.setByte!PLAYER_FIELD_BYTES(2, request.toggles);
-        player.values.clearChanges(); // the client already shows it
-    }
-
-    @Handles(Opcode.CMSG_TUTORIAL_FLAG, WorldState.inWorld)
-    void handleTutorialFlag(const ClientTutorialFlag request)
-    {
-        if (request.flag >= 32 * player.data.tutorials.length)
-            return;
-        player.data.tutorials[request.flag / 32] |= 1u << (request.flag % 32);
-        env.worldDatabase.saveTutorials(account.id, player.data.tutorials);
-    }
-
-    /// Marks every tutorial as seen.
-    @Handles(Opcode.CMSG_TUTORIAL_CLEAR, WorldState.inWorld)
-    void handleTutorialClear()
-    {
-        player.data.tutorials[] = uint.max;
-        env.worldDatabase.saveTutorials(account.id, player.data.tutorials);
-    }
-
-    /// Shows every tutorial again.
-    @Handles(Opcode.CMSG_TUTORIAL_RESET, WorldState.inWorld)
-    void handleTutorialReset()
-    {
-        player.data.tutorials[] = 0;
-        env.worldDatabase.saveTutorials(account.id, player.data.tutorials);
     }
 
     @Handles(Opcode.CMSG_SET_SELECTION, WorldState.inWorld)
