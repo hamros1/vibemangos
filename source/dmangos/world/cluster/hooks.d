@@ -70,6 +70,7 @@ final class ClusterHooks
     ushort delegate(uint map, Position at, float radius) regionOwnerAround;
 
     bool delegate(ushort) gatewayReachable; /// whether a gateway can receive a saved handoff
+    bool delegate(ushort) nodeReachable;    /// whether a node can receive a player moving to it (a link that stays)
 
     void delegate(imported!"dmangos.world.character".Character, bool) announcePresence;
 

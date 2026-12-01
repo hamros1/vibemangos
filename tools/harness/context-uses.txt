@@ -41,7 +41,7 @@ world/objects/gameobjecthandlers.d 15
 world/objects/rituals.d 2
 world/objects/scriptrunner.d 2
 world/session/charscreen.d 16
-world/session/inworld.d 14
+world/session/inworld.d 15
 world/session/package.d 20
 world/session/scripthost.d 2
 world/social/channelhandlers.d 1

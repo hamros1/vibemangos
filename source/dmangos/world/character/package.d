@@ -2057,6 +2057,7 @@ unittest
     assert(writer.statistics.waiting > queued, "the player's saves are queued, not written");
     const writes = Character.migrationWrites(relay.lastState);
     assert(writes.writer == first.nodeId && writes.mark == writer.mark, "the next node waits for every write queued");
+    assert(writes.incarnation == first.incarnation, "its writer's process, not whatever runs on its node later");
     assert(!relay.arriveHeld());
     writer.start();
     foreach (_; 0 .. 200)
