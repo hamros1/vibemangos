@@ -39,6 +39,7 @@ import dmangos.world.gm.access : GmAccess, readGmAccess;
 import dmangos.world.gm.targets : GmTargets;
 import dmangos.world.combat.combathandlers : Melee;
 import dmangos.world.character.death : Death;
+import dmangos.world.gm.gmsession : GmSession;
 import dmangos.world.session.movementhandlers : PlayerMovement;
 import dmangos.world.session.settinghandlers : ClientSettings;
 import dmangos.world.session.queryhandlers : Queries;
@@ -135,7 +136,7 @@ final class Character : OnlinePlayer, Looter
     /// The connection its client talks through (here, or relaying to its home node).
     WorldSession connection;
 
-    mixin PacketDispatch!(Handles, "taxi", "mailbox", "auctioneer", "reputations", "talents", "trading", "dueling", "channels", "contacts", "enchanting", "professions", "homebind", "guardians", "crowdControl", "mounting", "pvp", "rituals", "durability", "grouping", "explorer", "itemUse", "procs", "moveOrders", "surroundings", "death", "looting", "movement", "settings", "queries", "tickets", "chat", "asGmTarget", "gmActions", "commands", "bags", "honor", "physicalClasses", "spells", "petAuras", "pets", "scriptHooks", "classRules", "auras", "quests", "npcs", "effects", "melee", "travel", "objects", "guild", "zonePvp", "battlefield");
+    mixin PacketDispatch!(Handles, "taxi", "mailbox", "auctioneer", "reputations", "talents", "trading", "dueling", "channels", "contacts", "enchanting", "professions", "homebind", "guardians", "crowdControl", "mounting", "pvp", "rituals", "durability", "grouping", "explorer", "itemUse", "procs", "moveOrders", "surroundings", "death", "looting", "gmSession", "movement", "settings", "queries", "tickets", "chat", "asGmTarget", "gmActions", "commands", "bags", "honor", "physicalClasses", "spells", "petAuras", "pets", "scriptHooks", "classRules", "auras", "quests", "npcs", "effects", "melee", "travel", "objects", "guild", "zonePvp", "battlefield");
 
     Taxi taxi; /// flight masters and the flight under way (`dmangos.world.character.taxihandlers`)
     Surroundings surroundings; /// the player in its surroundings: water, lava and slime, falls, the breath and fatigue bars
@@ -194,6 +195,7 @@ final class Character : OnlinePlayer, Looter
     Queries queries; /// queries: creatures, objects, items, pages, the time, played time, inspecting (`dmangos.world.session.queryhandlers`)
     ClientSettings settings; /// the client's settings: account data, tutorials, action buttons and bars, cloak and helm (`dmangos.world.session.settinghandlers`)
     PlayerMovement movement; /// movement: the client's packets checked and relayed, the mover, elevators (`dmangos.world.session.movementhandlers`)
+    GmSession gmSession; /// a GM's session: its toggles, kept across a handoff and a crash (`dmangos.world.gm.gmsession`)
     Looting looting; /// loot windows, rolls, kill rewards and items stored from loot (`dmangos.world.character.loothandlers`)
 
     // `Looter`: what loot asks of the player, done by its looting part.
@@ -334,6 +336,7 @@ final class Character : OnlinePlayer, Looter
         grouping = new Grouping(this);
         death = new Death(this);
         looting = new Looting(this);
+        gmSession = new GmSession(this);
         movement = new PlayerMovement(this);
         settings = new ClientSettings(this);
         queries = new Queries(this);
