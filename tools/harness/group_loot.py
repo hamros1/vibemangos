@@ -48,8 +48,8 @@ def round_positions(log, ownership):
 
 
 def run(fixture, migrate):
-    login = fixture.fresh_schema("login", "classicrealmd.sql")
-    characters = fixture.fresh_schema("characters", "classiccharacters.sql")
+    login = fixture.fresh_schema("login", "login")
+    characters = fixture.fresh_schema("characters", "characters")
     world = world_with_chest(fixture)
     count = 3 if migrate else 2
     ports = available_ports(count * 2 + 1)

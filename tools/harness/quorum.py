@@ -20,8 +20,8 @@ WORLD_PACKET = re.compile(r"^(\S+) < (SMSG_NEW_WORLD|SMSG_INITIAL_SPELLS) ", re.
 
 def run(fixture):
     base = dict(fixture.base, bind_address="127.0.0.1", realm_id=1, metrics_interval_seconds=1)
-    base["login_database"] = fixture.fresh_schema("login", "classicrealmd.sql")
-    base["character_database"] = fixture.fresh_schema("chars", "classiccharacters.sql")
+    base["login_database"] = fixture.fresh_schema("login", "login")
+    base["character_database"] = fixture.fresh_schema("chars", "characters")
     ports = available_ports(8)
     voters = [{"node_id": node, "address": f"127.0.0.1:{ports[node + 3]}"} for node in VOTERS]
     nodes = {}

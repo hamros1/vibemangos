@@ -15,8 +15,8 @@ def run(fixture, active_match=False):
         from battleground_recovery import run as run_match_recovery
 
         return run_match_recovery(fixture)
-    login = fixture.fresh_schema("login", "classicrealmd.sql")
-    chars = fixture.fresh_schema("chars", "classiccharacters.sql")
+    login = fixture.fresh_schema("login", "login")
+    chars = fixture.fresh_schema("chars", "characters")
     base = dict(fixture.base, bind_address="127.0.0.1", realm_id=1, metrics_interval_seconds=1, idle_timeout=240,
                 login_database=login, character_database=chars)
     realm = fixture.query("SELECT name FROM realmlist WHERE id=1", login)

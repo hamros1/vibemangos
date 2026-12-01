@@ -15,8 +15,8 @@ ulimit -n 8192 2>/dev/null
 mkdir -p "$H/bench"
 WORLDSERVER="$BIN" LOADGEN="$LOADGEN" CONFIG="$H/world.json" WORLD=127.0.0.1:38085 \
     REPORT="$H/bench/$LABEL.md" WORKDIR="$H/bench/work" \
-    LOGIN_DB="$(db_info classicrealmd)" CHARACTER_DB="$(db_info classiccharacters)" \
-    WORLD_DB="$(db_info classicmangos)" MYSQL_LIBRARY="$MYSQL_LIB" \
+    LOGIN_DB="$(db_info "$LOGIN_DB_NAME")" CHARACTER_DB="$(db_info "$CHARACTER_DB_NAME")" \
+    WORLD_DB="$(db_info "$WORLD_DB_NAME")" MYSQL_LIBRARY="$MYSQL_LIB" \
     sh "$REPO/tools/bench.sh" "$SCENARIO" "$BOTS" --duration 60 --warmup 10 --seed 7 > "$H/bench/$LABEL-$SCENARIO-$BOTS.out" 2>&1
 status=$?
 pid="$(cat "$H/bench/work/world.pid" 2>/dev/null)"

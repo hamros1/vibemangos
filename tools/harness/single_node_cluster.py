@@ -24,8 +24,8 @@ NODE = 1
 
 
 def run(fixture):
-    login = fixture.fresh_schema("login", "classicrealmd.sql")
-    characters = fixture.fresh_schema("chars", "classiccharacters.sql")
+    login = fixture.fresh_schema("login", "login")
+    characters = fixture.fresh_schema("chars", "characters")
     world_port, cluster_port, auth_port = available_ports(3)
     config = dict(fixture.base, realm_id=REALM, login_database=login, character_database=characters,
                   bind_address="127.0.0.1", idle_timeout=240, port=world_port, write_log="node1.writes")

@@ -29,8 +29,8 @@ MEMBER_NAMES = ("Ringkeeper", "Ringwatcher", "Ringhelper", "Ringguard", "Ringwar
 def start_cluster(fixture, new_party, *, world=None, leader_appearance=(1, 1), extra_member=False, cluster=None,
                   raid=False, members=None):
     """`members`: how many characters (two by default, three with `extra_member`, at most six)."""
-    login = fixture.fresh_schema("login", "classicrealmd.sql")
-    characters = fixture.fresh_schema("chars", "classiccharacters.sql")
+    login = fixture.fresh_schema("login", "login")
+    characters = fixture.fresh_schema("chars", "characters")
     ports = available_ports(9)
     base = dict(fixture.base, realm_id=1, login_database=login, character_database=characters,
                 bind_address="127.0.0.1", idle_timeout=240)

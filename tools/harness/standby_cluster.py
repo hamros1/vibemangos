@@ -25,8 +25,8 @@ class StandbyCluster:
     def __init__(self, fixture, proxy, world_ports, auth_port, name, *, gateway, account, password):
         self.fixture, self.proxy, self.world_ports, self.auth_port = fixture, proxy, world_ports, auth_port
         self.account, self.password = account, password
-        self.login = fixture.fresh_schema("login", "classicrealmd.sql")
-        self.chars = fixture.fresh_schema("chars", "classiccharacters.sql")
+        self.login = fixture.fresh_schema("login", "login")
+        self.chars = fixture.fresh_schema("chars", "characters")
         base = dict(fixture.base, bind_address="127.0.0.1", realm_id=1, idle_timeout=180,
                     metrics_interval_seconds=1, login_database=self.login, character_database=self.chars)
         coordinator = f"{proxy.ADDRESS}:{proxy.ports[COORDINATOR]}"
