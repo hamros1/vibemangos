@@ -1085,6 +1085,8 @@ private:
     // Selections
     // -----------------------------------------------------------------------
 
+    import dmangos.world.objects.updatefields : UNIT_FIELD_TARGET;
+
     /// The selected player on this map, oneself if nothing is selected; null (with an error message if
     /// `showError`) if the selection is not a player here.
     package(dmangos.world) Character selectedCharacter(bool showError)

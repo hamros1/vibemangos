@@ -41,6 +41,7 @@ final class Spells
     import dmangos.world.character.inventory : InventoryResult;
     import dmangos.world.objects.gameobject : GameObjectType;
     import dmangos.protocol.spell : ClientCastSpell, ClientSpellId, ClientUseItem;
+    import dmangos.protocol.unit : ClientSetSelection;
     import dmangos.world.spells.ids;
     import dmangos.world.spells.modifiers : applySpellMod, effectOp, SpellModOp;
     import std.algorithm.comparison : max;
@@ -409,6 +410,20 @@ package(dmangos.world):
             }
         }
         me.deliver(castResultPacket(spell.id, result, spell));
+    }
+
+    /// The player selects a target: overpower's window and the combo points end on another (CMaNGOS `Player::SetSelection`).
+    @Handles(Opcode.CMSG_SET_SELECTION, WorldState.inWorld)
+    void handleSetSelection(const ClientSetSelection request)
+    {
+        if (me.classRules.reactiveLeft[typeof(me.classRules).ReactiveKind.overpower] > 0 && comboTarget && request.guid != comboTarget
+                && request.guid != me.player.values.get!UNIT_FIELD_TARGET)
+        {
+            me.classRules.reactiveLeft[typeof(me.classRules).ReactiveKind.overpower] = 0;
+            clearComboPoints();
+        }
+        me.player.setTarget(request.guid); // others see whom the player has targeted
+        me.flushPlayerChanges();
     }
 
     /// The client cancels the cast in progress.

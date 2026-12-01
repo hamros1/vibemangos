@@ -96,6 +96,26 @@ final class Homebind
             instanceValid = true;
     }
 
+    /**
+     * The client resets the player's dungeons (alone, or its group's as the leader): `SMSG_INSTANCE_RESET`
+     * for each reset, `SMSG_INSTANCE_RESET_FAILED` (players still inside) for each that is not.
+     */
+    @Handles(Opcode.CMSG_RESET_INSTANCES, WorldState.inWorld)
+    void handleResetInstances()
+    {
+        uint[] reset, busy;
+        dungeons.resetDungeonsOf(me.player.guid, reset, busy);
+        foreach (mapId; reset)
+        {
+            me.deliver(imported!"dmangos.protocol.instance".instanceReset(mapId));
+        }
+        foreach (mapId; busy)
+        {
+            enum uint playersInside = 0;
+            me.deliver(imported!"dmangos.protocol.instance".instanceResetFailed(playersInside, mapId));
+        }
+    }
+
     /// Each tick (`Player::UpdateHomebindTime`): the countdown started, run, or cancelled.
     package void update(int ms)
     {
