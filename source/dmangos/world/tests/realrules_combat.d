@@ -376,3 +376,38 @@ unittest
     foreach (_; 0 .. 4)
         assert(feared(118) == 20_000, "Polymorph: no category");
 }
+
+/**
+ * A hostile spell that misses a player still puts both in combat ("failed hostile spell hits count as attack made
+ * against target": CMaNGOS's `CasterHitTargetWithSpell`), as one that misses a creature draws it in (audit 2026-12-01).
+ * A level-10 mage's Fire Blast at a level-60 warrior is resisted nearly always.
+ */
+unittest
+{
+    if (!haveRealData())
+        return;
+    import dmangos.world.core.defines : UnitFlags;
+    import dmangos.world.objects.updatefields : UNIT_FIELD_FLAGS, UNIT_FIELD_HEALTH;
+    import dmangos.world.spells.casting : SpellCastResult;
+
+    enum uint fireBlast = 2136;
+    auto w = RealWorld.make();
+    bool missed;
+    foreach (attempt; 0 .. 10) // until the first cast at a fresh foe misses
+    {
+        auto mage = w.character(520 + attempt * 2, "Jaina" ~ cast(char)('a' + attempt), classMageId, 10, [fireBlast]);
+        auto orc = w.character(521 + attempt * 2, "Grom" ~ cast(char)('a' + attempt), classWarriorId, 60, [], raceOrc);
+        auto caster = cast(Character) mage.session.inWorld, victim = cast(Character) orc.session.inWorld;
+        foreach (fighter; [victim.player, caster.player])
+            fighter.values.set!UNIT_FIELD_FLAGS(fighter.values.get!UNIT_FIELD_FLAGS | UnitFlags.pvp);
+        assert(!victim.melee.inCombat);
+        const before = victim.player.values.get!UNIT_FIELD_HEALTH;
+        assert(w.castAt(mage, fireBlast, victim.player.guid) == SpellCastResult.ok);
+        if (victim.player.values.get!UNIT_FIELD_HEALTH < before)
+            continue; // it hit: no miss to see
+        missed = true;
+        assert(victim.melee.inCombat && caster.melee.inCombat, "missed, and both fight all the same");
+        break;
+    }
+    assert(missed, "no cast missed");
+}
