@@ -181,7 +181,17 @@ Copies of one rule that have already come apart; each is a behaviour difference,
    on one context struct each; **In part** (2026-12-01): the player's `go` is nine phases on a `GoState` (`checkGo`,
    `payForCast`, `findNamedCreatures`, `pickTargets`, `targetsOf`, `rollHits`, `commitCast`, `showCast`, `applyEffects`,
    `goOnChanneling`, `finishCast`); the player and creature `go` share their target resolution first (duplicated blocks
-   listed in the spells review: named-creature routing, aura-effect masks, display targets, miss logs).
+   listed in the spells review: named-creature routing, aura-effect masks, display targets, miss logs). **Done**
+   (2026-12-01) for the list above: the creature `go` is nine phases on a `CreatureGo` (`aimChannel` .. `finishGo`);
+   `executeScriptCommand` dispatches to one function per command (`talkCommand` ..) taking a `ScriptCall` by value;
+   `teleportTo` is `mayGo`, `enterOnHost`, `moveToOwner`, `pickInstance`, `teleportNear`, `teleportFar` (the five
+   aborts one `refuse`); `updateVisibility` is `updateEye`, `updatePlayerSight`, `updateObjectSight`;
+   `handleMessageChat` is `flooding`, `muted`, `spokenLanguage`, `sendChat`; `Writer.run` is `takeBatch`, `writeOne`,
+   `abandon`, `batchDone`; `updateOwnership` is `coordinate`, `announceRegions`, `forgetAnsweredReleases`,
+   `sendReleases`; `bringPet` was under the limit already. `tools/harness/length-lint.py` holds the 29 functions still
+   over 120 lines (tools/harness/length-uses.txt, only lowered; a new one fails). The longest left are tables, not
+   sequences: `applyEffect` (one short arm per effect), `ClusterNode.received` (the message dispatch, C2) and the
+   world's `main`.
 6. **Battleground teams are bare `ubyte`s with opposite encodings** (team 0 = Alliance, winner 0 = Horde), 52
    parameters, about 75 side-indexed arrays; Arathi Basin keeps its bases as parallel arrays and writes the contest
    transition three times. Fix: `enum Team`, `Winner`, `PerTeam!T`, a shared `CapturePoint` (keeping the stored
