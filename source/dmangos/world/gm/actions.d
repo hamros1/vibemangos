@@ -79,7 +79,7 @@ package(dmangos.world):
 
     /// `.modify speed`: the run, swim and run-back speeds; the player is told with
     /// forced changes, those around it with moves. Swimming backwards keeps its speed.
-    package(dmangos.world) void applySpeed(float speed)
+    package void applySpeed(float speed)
     {
         me.player.speeds[MoveType.run] = speed;
         me.player.speeds[MoveType.swim] = speed;
@@ -210,32 +210,32 @@ package(dmangos.world):
     }
 
     /// A system message to everyone in the world.
-    package(dmangos.world) void sendWorldText(string text)
+    package void sendWorldText(string text)
     {
         toEveryone(chatPacket(ChatType.CHAT_MSG_SYSTEM, Language.LANG_UNIVERSAL, 0, text));
     }
 
     /// A system message to staff announcement recipients.
-    package(dmangos.world) void sendGmWorldText(string text)
+    package void sendGmWorldText(string text)
     {
         context.toEveryone(chatPacket(ChatType.CHAT_MSG_SYSTEM, Language.LANG_UNIVERSAL, 0,
             text), true);
     }
 
     /// `SMSG_AREA_TRIGGER_MESSAGE` to everyone, in the middle of the screen.
-    package(dmangos.world) void sendWorldWideScreenText(string text)
+    package void sendWorldWideScreenText(string text)
     {
         toEveryone(imported!"dmangos.protocol.packet".packet(ServerAreaTriggerMessage(text)));
     }
 
     /// Sends a body to everyone in the world, on every node.
-    package(dmangos.world) void toEveryone(Opcode opcode, const(ubyte)[] body_)
+    package void toEveryone(Opcode opcode, const(ubyte)[] body_)
     {
         context.toEveryone(opcode, body_);
     }
 
     /// ditto, a packet of `dmangos.protocol`
-    package(dmangos.world) void toEveryone(const imported!"dmangos.protocol.packet".Packet packet)
+    package void toEveryone(const imported!"dmangos.protocol.packet".Packet packet)
     {
         context.toEveryone(packet);
     }

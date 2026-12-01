@@ -338,7 +338,7 @@ package(dmangos.world):
         return false;
     }
 
-    package(dmangos.world) void mindVisionTargetFound(ushort peer, const ref MindVisionTarget message)
+    package void mindVisionTargetFound(ushort peer, const ref MindVisionTarget message)
     {
         const asked = mindVisionAsked;
         if (!asked.spell || peer != asked.node || message.sequence != asked.request.sequence
@@ -823,7 +823,7 @@ package(dmangos.world):
     }
 
     /// The server stops the shooting: the client is told (`SMSG_CANCEL_AUTO_REPEAT`), or its button stays lit.
-    package(dmangos.world) void stopAutoRepeat()
+    package void stopAutoRepeat()
     {
         if (autoRepeat is null)
             return;
@@ -1268,12 +1268,12 @@ package(dmangos.world):
         return spell !is null && (channelSpell is spell || lastChannelSpell is spell) ? channelTarget : 0;
     }
 
-    package(dmangos.world) bool channelActiveAt(const(SpellInfo)* spell, ulong target)
+    package bool channelActiveAt(const(SpellInfo)* spell, ulong target)
     {
         return channelSpell is spell && channelTarget == target;
     }
 
-    package(dmangos.world) void remoteChannelAccepted(const(SpellInfo)* spell, ulong target, ushort peer)
+    package void remoteChannelAccepted(const(SpellInfo)* spell, ulong target, ushort peer)
     {
         if (channelActiveAt(spell, target) && namedChannelPeer == peer)
         {
@@ -1282,7 +1282,7 @@ package(dmangos.world):
         }
     }
 
-    package(dmangos.world) bool namedChannelActiveAt(const(SpellInfo)* spell, ulong target, ulong sequence)
+    package bool namedChannelActiveAt(const(SpellInfo)* spell, ulong target, ulong sequence)
     {
         return sequence && sequence == namedChannelSequence && channelActiveAt(spell, target);
     }
@@ -1360,7 +1360,7 @@ package(dmangos.world):
 
     /// Far Sight's spot (`SPELL_EFFECT_ADD_FARSIGHT`): a dynamic object at the spell's destination, seen from
     /// until the channel ends (it is the channel's object).
-    package(dmangos.world) void makeFarSightSpot(const(SpellInfo)* spell, size_t i, const ref SpellTargets targets)
+    package void makeFarSightSpot(const(SpellInfo)* spell, size_t i, const ref SpellTargets targets)
     {
         import dmangos.world.objects.dynobject : DynamicObject;
         import dmangos.world.spells.casting : radius;
@@ -1516,7 +1516,7 @@ package(dmangos.world):
      * portal, a Lightwell, at the spot thrown at, else its radius ahead, else somewhere in its range ahead; the
      * caster's, of its level, for the spell's duration.
      */
-    package(dmangos.world) void transmitObject(const(SpellInfo)* spell, size_t i, const ref SpellTargets targets)
+    package void transmitObject(const(SpellInfo)* spell, size_t i, const ref SpellTargets targets)
     {
         import std.math : cos, sin;
         import std.random : uniform01;
@@ -1546,7 +1546,7 @@ package(dmangos.world):
         me.map.flushGameObject(go);
     }
 
-    package(dmangos.world) void castBobber(const(SpellInfo)* spell, size_t i)
+    package void castBobber(const(SpellInfo)* spell, size_t i)
     {
         import std.math : cos, sin;
         import std.random : uniform, uniform01;
@@ -1623,7 +1623,7 @@ package(dmangos.world):
     }
 
     /// A persistent area aura's spot (`dmangos.world.spells.persistentareas.makePersistentArea`).
-    package(dmangos.world) void makePersistentArea(const(SpellInfo)* spell, size_t i, const ref SpellTargets targets, int value)
+    package void makePersistentArea(const(SpellInfo)* spell, size_t i, const ref SpellTargets targets, int value)
     {
         import dmangos.world.spells.caster : Caster;
         static import dmangos.world.spells.persistentareas;
@@ -2327,7 +2327,7 @@ package(dmangos.world):
     }
 
     /// Channels whose timed effect runs on the caster can recover their periodic aura with the cast.
-    package(dmangos.world) bool recoverableChannelAura(const ref SpellInfo spell)
+    package bool recoverableChannelAura(const ref SpellInfo spell)
     {
         import std.algorithm.comparison : among;
 
@@ -3868,7 +3868,7 @@ package(dmangos.world):
     }
 
     /// A proc's effects on a named target are applied where that target is simulated.
-    package(dmangos.world) void castProcAtReplica(const(SpellInfo)* spell, Replica target,
+    package void castProcAtReplica(const(SpellInfo)* spell, Replica target,
         imported!"dmangos.world.spells.classspells".CustomValues custom, bool channelled = false)
     {
         import dmangos.world.spells.damage : isTargetedProcEffect;
@@ -3975,7 +3975,7 @@ package(dmangos.world):
      * for each combo point of a finishing move (`EffectPointsPerComboPoint`; Eviscerate 3% of the attack power a
      * point too: CMaNGOS's `EffectSchoolDMG`), with its modifiers (`effectMod`).
      */
-    package(dmangos.world) int effectAmount(const(SpellInfo)* spell, size_t i)
+    package int effectAmount(const(SpellInfo)* spell, size_t i)
     {
         int base = me.classRules.effectCustom.has(i) ? me.classRules.effectCustom.values[i] : effectValue(*spell, i, me.player.data.level, uniform01(me.map.random));
         if (castCombo)
@@ -3994,7 +3994,7 @@ package(dmangos.world):
      * `SPELL_EFFECT_SKIN_PLAYER_CORPSE` (Remove Insignia): a dead enemy's corpse (`TARGET_FLAG_PVP_CORPSE`), or its
      * body not yet released, within reach and marked for it.
      */
-    package(dmangos.world) void removeInsigniaEffect(const ref SpellTargets targets)
+    package void removeInsigniaEffect(const ref SpellTargets targets)
     {
         import dmangos.world.character.corpse : Corpse, CorpseFlags;
         import dmangos.world.core.defines : UnitFlags;
@@ -4023,7 +4023,7 @@ package(dmangos.world):
     }
 
     /// An instant kill: `SMSG_SPELLINSTAKILLLOG` around, and damage of all the target's health.
-    package(dmangos.world) void instakill(const(SpellInfo)* spell, ulong target)
+    package void instakill(const(SpellInfo)* spell, ulong target)
     {
         const killLog = imported!"dmangos.protocol.spell".instakillLog(target, spell.id);
         if (auto creature = cast(Creature) me.map.findObject(target))
@@ -4235,7 +4235,7 @@ package(dmangos.world):
     /// The combo points (0 to 5) on `comboTarget`, built by Sinister Strike and the like, spent by finishing moves.
     package(dmangos.world) ubyte comboPoints;
     package(dmangos.world) ulong comboTarget;     /// ditto: whom they are on
-    package(dmangos.world) ubyte castCombo; // the points the finishing move being cast uses (its value, its duration)
+    package ubyte castCombo; // the points the finishing move being cast uses (its value, its duration)
 
     /// A finishing move: it uses the combo points (`SPELL_ATTR_EX_FINISHING_MOVE_DAMAGE`, `_DURATION`).
     package(dmangos.world) static bool usesComboPoints(const ref SpellInfo spell) pure nothrow @nogc @safe
@@ -4285,7 +4285,7 @@ package(dmangos.world):
     }
 
     /// A retaining aura ran out (`AURA_REMOVE_BY_EXPIRE`): its points go.
-    package(dmangos.world) void retainedComboPointsExpired(int points)
+    package void retainedComboPointsExpired(int points)
     {
         if (!droppingRetained && comboTarget && points > 0)
             addComboPoints(comboTarget, -points);
@@ -4299,7 +4299,7 @@ package(dmangos.world):
     }
 
     /// `spell` held in use until its aura ends (`cooldownEvent`), as after a login with the aura on.
-    package(dmangos.world) void holdForCooldownEvent(const(SpellInfo)* spell)
+    package void holdForCooldownEvent(const(SpellInfo)* spell)
     {
         if (spell.id !in eventCooldowns)
             eventCooldowns[spell.id] = 0;
@@ -4313,7 +4313,7 @@ package(dmangos.world):
      * The aura of a spell whose cooldown starts on an event ended: its cooldown starts now, and the client's
      * (`SMSG_COOLDOWN_EVENT`, CMaNGOS's `SendCooldownEvent`).
      */
-    package(dmangos.world) void cooldownEvent(const(SpellInfo)* spell)
+    package void cooldownEvent(const(SpellInfo)* spell)
     {
         const item = spell.id in eventCooldowns;
         if (item is null)
@@ -4488,7 +4488,7 @@ package(dmangos.world):
      * player, with the effect's share (effect 18) or amounts (113: the value its health, the misc value
      * its mana) of health and mana.
      */
-    package(dmangos.world) void resurrectEffect(const(SpellInfo)* spell, size_t i, ulong target, int value, const ref Casting c)
+    package void resurrectEffect(const(SpellInfo)* spell, size_t i, ulong target, int value, const ref Casting c)
     {
         import dmangos.world.character.corpse : Corpse;
         import dmangos.world.character.player : DeathState;
@@ -4609,7 +4609,7 @@ package(dmangos.world):
 
     /// Whether this player may hurt the creature with an area or chained spell (alive,
     /// attackable, neutral ones too).
-    package(dmangos.world) bool spellEnemy(Creature creature)
+    package bool spellEnemy(Creature creature)
     {
         return creature.alive && creature.ai !is null && canAttack(me.melee.relatingNow(), me.melee.relatingOf(creature), env.clientData);
     }
@@ -4863,7 +4863,7 @@ package(dmangos.world):
     }
 
     /// A school's damage to a player (`dmangos.world.spells.damage.spellDamage`). Returns the damage dealt.
-    package(dmangos.world) uint spellDamageToPlayer(const(SpellInfo)* spell, typeof(me) other, uint damage, bool withBonus = true,
+    package uint spellDamageToPlayer(const(SpellInfo)* spell, typeof(me) other, uint damage, bool withBonus = true,
         int modOp = -1)
     {
         import dmangos.world.spells.caster : Caster;
@@ -4943,7 +4943,7 @@ package(dmangos.world):
      * `damage` with what auras make of it: the caster's for its school and the victim's creature type
      * (`MOD_DAMAGE_PERCENT_DONE`, `MOD_DAMAGE_DONE_VERSUS`), the victim's for the school (`taken`).
      */
-    package(dmangos.world) uint spellDamageFactors(uint damage, uint school, uint victimType, const ref float[7] taken,
+    package uint spellDamageFactors(uint damage, uint school, uint victimType, const ref float[7] taken,
         const ref int[7] takenFlat)
     {
         import dmangos.world.combat : creatureTypes;
@@ -4982,7 +4982,7 @@ package(dmangos.world):
      * Weapon damage: the weapon's damage, plus the effect's bonus (or times its percentage),
      * less armor; a crit is double (the melee crit chance); a block takes off what the shield stops.
      */
-    package(dmangos.world) void weaponSpellDamage(const(SpellInfo)* spell, size_t i, UnitRef victim, int value)
+    package void weaponSpellDamage(const(SpellInfo)* spell, size_t i, UnitRef victim, int value)
     {
         // Only the first weapon damage effect deals the damage; the others add to it.
         foreach (j; 0 .. i)
@@ -5079,7 +5079,7 @@ package(dmangos.world):
 
     /// This player's damaging spell (`spell`) hit `victim` for `damage`: its procs and the victim's
     /// (`dmangos.world.spells.procs`, `victimAuraProcs`).
-    package(dmangos.world) void spellHitProcs(const(SpellInfo)* spell, UnitRef victim, bool crit, uint damage, ubyte hand = 0)
+    package void spellHitProcs(const(SpellInfo)* spell, UnitRef victim, bool crit, uint damage, ubyte hand = 0)
     {
         import dmangos.world.spells.procs : ProcEx, ProcHit, spellProcFlags;
 
@@ -5152,7 +5152,7 @@ package(dmangos.world):
      * passive, immune to players and creatures, following it, for the spell's time (none: until sent away). The
      * same companion again sends it away; another takes its place.
      */
-    package(dmangos.world) void summonCompanion(const(SpellInfo)* spell, size_t i)
+    package void summonCompanion(const(SpellInfo)* spell, size_t i)
     {
         import std.math : PI;
         import dmangos.scripting.api : EntityRef, Reaction;
@@ -5203,7 +5203,7 @@ package(dmangos.world):
     }
 
     /// A teleport: to the home bind (the hearthstone), or where the client chose.
-    package(dmangos.world) void teleportUnits(const(SpellInfo)* spell, size_t i, ref Casting c)
+    package void teleportUnits(const(SpellInfo)* spell, size_t i, ref Casting c)
     {
         const b = spell.casting.implicitTargetB[i];
         if (b == ImplicitTarget.homeBind || spell.implicitTargetA[i] == ImplicitTarget.homeBind)

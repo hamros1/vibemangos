@@ -314,7 +314,7 @@ final class Rituals
      * A player clicks the portal `go` (`GameObject::Use`): it joins the ritual once, and when enough have joined
      * the ritual is done.
      */
-    package(dmangos.world) void joinRitual(GameObject go)
+    package void joinRitual(GameObject go)
     {
         const r = RitualData.of(go.template_.data[]);
         enum uint notInCombat = 0x10000000; // SPELL_ATTR_NOT_IN_COMBAT_ONLY_PEACEFUL

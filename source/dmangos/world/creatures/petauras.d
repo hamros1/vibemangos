@@ -137,7 +137,7 @@ final class PetAuras
      * `pet` casts its passive auras on itself again, with this owner's modifiers as they are now (see the module
      * documentation); the ones it had of them go first. Its stats follow (`showPetStats`, at its next tick).
      */
-    package(dmangos.world) void refreshPassives(Creature pet)
+    package void refreshPassives(Creature pet)
     {
         import dmangos.world.creatures.petauras : familyPassives;
         import dmangos.world.spells.casting : effectValue;
@@ -376,7 +376,7 @@ final class PetAuras
     }
 
     /// A demon is summoned: a sacrifice's effect is cancelled ("The effect is canceled if any Demon is summoned").
-    package(dmangos.world) void demonSummoned()
+    package void demonSummoned()
     {
         import dmangos.world.spells.tooltipeffects : isSacrificeAura;
 

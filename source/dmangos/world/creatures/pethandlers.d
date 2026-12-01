@@ -2352,14 +2352,14 @@ final class Pets
     }
 
     /// Whether a pet trainer would untrain the pet: a hunter's, knowing more than one spell.
-    package(dmangos.world) bool mayUntrain()
+    package bool mayUntrain()
     {
         auto state = petState();
         return state !is null && state.type == PetType.hunter && state.spells.length > 1;
     }
 
     /// The pet trainer offers to untrain the pet: `SMSG_PET_UNLEARN_CONFIRM` with its cost.
-    package(dmangos.world) void offerUntrain()
+    package void offerUntrain()
     {
         if (!mayUntrain())
             return;
@@ -2459,7 +2459,7 @@ final class Pets
     }
 
     /// The stable list: the pet out (or those set aside), then the stabled ones.
-    package(dmangos.world) void sendStableList(ulong npc)
+    package void sendStableList(ulong npc)
     {
         StableEntry[] list;
         auto state = petState();

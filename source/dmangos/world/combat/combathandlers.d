@@ -348,7 +348,7 @@ package(dmangos.world):
 
     /// It parried a swing: its own next one comes sooner (`combat.parryHasted`): the off hand's if that one is
     /// the nearer, else the main hand's.
-    package(dmangos.world) void parried()
+    package void parried()
     {
         import dmangos.world.combat : parryHasted;
 

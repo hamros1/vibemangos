@@ -344,7 +344,7 @@ final class PvP
             attacker.pvp.attackedFlaggedPlayer();
     }
 
-    package(dmangos.world) void flagFromPvPHit(bool attackerFlagged)
+    package void flagFromPvPHit(bool attackerFlagged)
     {
         if (attackerFlagged)
         {

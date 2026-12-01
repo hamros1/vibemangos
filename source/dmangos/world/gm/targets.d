@@ -79,7 +79,7 @@ final class GmTargets
     import dmangos.world.objects.updatefields : UNIT_FIELD_HEALTH, UNIT_FIELD_MAXHEALTH;
 
     /// This GM's messages, for the target-side methods when the target is here.
-    package(dmangos.world) GmSink gmSink()
+    package GmSink gmSink()
     {
         return GmSink(&me.systemMessage);
     }
@@ -104,7 +104,7 @@ final class GmTargets
     }
 
     /// Sends `op` to the node simulating `name`, if another node does; false if none.
-    package(dmangos.world) bool gmElsewhere(string name, GmRemoteOp op, string text = null)
+    package bool gmElsewhere(string name, GmRemoteOp op, string text = null)
     {
         if (cluster.gmRemote is null)
             return false;
@@ -172,7 +172,7 @@ final class GmTargets
     }
 
     /// `op` for every other node of a cluster (`everywhere`), with this GM's place; how many nodes it went to.
-    package(dmangos.world) size_t gmEverywhere(GmRemoteOp op, string text = null)
+    package size_t gmEverywhere(GmRemoteOp op, string text = null)
     {
         if (cluster.gmRemote is null)
             return 0;
@@ -184,7 +184,7 @@ final class GmTargets
     }
 
     /// `.kill`'s part on a player: health 0, and it dies; it is told who did it.
-    package(dmangos.world) void killedByGm(string gmName)
+    package void killedByGm(string gmName)
     {
         if (me.player.deathState != DeathState.alive)
             return;
@@ -194,7 +194,7 @@ final class GmTargets
     }
 
     /// `.killplr`'s part on the player (`name`: its name as the GM typed it).
-    package(dmangos.world) void killedByName(GmSink gm, string gmName, string name)
+    package void killedByName(GmSink gm, string gmName, string name)
     {
         if (me.player.deathState != DeathState.alive)
             return gm.red(format!"Player %s is already dead."(name));
@@ -205,7 +205,7 @@ final class GmTargets
     }
 
     /// `.reviveplr`'s part on the player (`name`: its name as the GM typed it): `remoteRevive`.
-    package(dmangos.world) void revivedByName(GmSink gm, string name)
+    package void revivedByName(GmSink gm, string name)
     {
         if (me.player.deathState == DeathState.alive)
             return gm.green(format!"Player %s is not dead."(name));
@@ -223,7 +223,7 @@ final class GmTargets
     }
 
     /// `.kick`'s part on the player: administrators may only be kicked by other administrators.
-    package(dmangos.world) void kickedBy(GmSink gm, string gmName, bool gmCanKickGms, string reason)
+    package void kickedBy(GmSink gm, string gmName, bool gmCanKickGms, string reason)
     {
         const name = me.player.data.name;
         gm.blue(format!"Attempting to kick %s from the server for \"%s\"."(name, reason));
@@ -236,7 +236,7 @@ final class GmTargets
     }
 
     /// `.summon`'s part on the player.
-    package(dmangos.world) void summonedBy(GmSink gm, string gmName, uint map, Position at, uint instance = uint.max)
+    package void summonedBy(GmSink gm, string gmName, uint map, Position at, uint instance = uint.max)
     {
         if (me.transferring)
             return gm.system(format!"%s is already being teleported."(me.player.data.name));
@@ -246,7 +246,7 @@ final class GmTargets
     }
 
     /// `.appear`'s part on the player: where it is, for `goThere` to take the GM.
-    package(dmangos.world) void appearedToBy(GmSink gm, string gmName,
+    package void appearedToBy(GmSink gm, string gmName,
         scope void delegate(uint map, Position at, uint instance) goThere)
     {
         if (me.transferring)
@@ -265,14 +265,14 @@ final class GmTargets
     }
 
     /// `.ban character`'s part on the player, once its account is banned.
-    package(dmangos.world) void bannedBy(GmSink gm, string gmName)
+    package void bannedBy(GmSink gm, string gmName)
     {
         gm.system(format!"Kicking %s."(me.player.data.name));
         me.kick(format!"banned by %s"(gmName));
     }
 
     /// `.rename`'s part on the player, once the database has the new name.
-    package(dmangos.world) void renamedBy(GmSink gm, string gmName, string newName)
+    package void renamedBy(GmSink gm, string gmName, string newName)
     {
         const oldName = me.player.data.name;
         me.player.data.name = newName;
@@ -282,7 +282,7 @@ final class GmTargets
     }
 
     /// `.playerinfo`: who the player is, for the GM.
-    package(dmangos.world) void describeTo(GmSink gm)
+    package void describeTo(GmSink gm)
     {
         static immutable string[12] classes = ["None", "Warrior", "Paladin", "Hunter", "Rogue", "Priest", "None",
             "Shaman", "Mage", "Warlock", "None", "Druid"];

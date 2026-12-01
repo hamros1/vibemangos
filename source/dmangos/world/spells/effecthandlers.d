@@ -156,7 +156,7 @@ final class SpellEffects
      * `value`, times the player's threat auras for the spell's school (`MOD_THREAT`). Threat added pulls it into a
      * fight; threat taken never leaves less than none, and a creature not fighting the player is left alone.
      */
-    package(dmangos.world) void threatEffect(const(SpellInfo)* spell, size_t i, ulong target, int value)
+    package void threatEffect(const(SpellInfo)* spell, size_t i, ulong target, int value)
     {
         auto creature = livingCreature(target);
         if (creature is null || creature.petOwner || !me.player.alive)
@@ -238,7 +238,7 @@ final class SpellEffects
      * at it stop, even those on their way; Vanish frees its rogue of what roots it as well (CMaNGOS's
      * `EffectSanctuary`).
      */
-    package(dmangos.world) void sanctuary(const(SpellInfo)* spell, size_t i, ulong target)
+    package void sanctuary(const(SpellInfo)* spell, size_t i, ulong target)
     {
         enum uint familyRogue = 8;
         enum ulong vanish = 0x800;
@@ -255,7 +255,7 @@ final class SpellEffects
     }
 
     /// A creature's `SPELL_EFFECT_SANCTUARY` at this player (Aspect of Arlokk): it leaves every fight (`EffectSanctuary`).
-    package(dmangos.world) void sanctuaryByCreature(const(SpellInfo)* spell, size_t i, ulong caster)
+    package void sanctuaryByCreature(const(SpellInfo)* spell, size_t i, ulong caster)
     {
         if (me.player is null)
             return;
@@ -386,7 +386,7 @@ final class SpellEffects
     }
 
     /// The attack power `victim`'s auras give a ranged attack at it (Hunter's Mark).
-    package(dmangos.world) int rangedAttackerBonus(UnitRef victim)
+    package int rangedAttackerBonus(UnitRef victim)
     {
         final switch (victim.kind)
         {
@@ -404,7 +404,7 @@ final class SpellEffects
     // -----------------------------------------------------------------------
 
     /// A tick of this player's leech on `victim` (`dmangos.world.spells.auraapplication.leechTick`).
-    package(dmangos.world) void leechTick(UnitRef victim, Aura aura, size_t i, uint damage)
+    package void leechTick(UnitRef victim, Aura aura, size_t i, uint damage)
     {
         import dmangos.world.spells.caster : Caster;
         static import dmangos.world.spells.auraapplication;
@@ -414,7 +414,7 @@ final class SpellEffects
     }
 
     /// A tick of this player's mana leech on `victim` (`dmangos.world.spells.auraapplication.manaLeechTick`).
-    package(dmangos.world) void manaLeechTick(UnitRef victim, Aura aura, size_t i, uint amount)
+    package void manaLeechTick(UnitRef victim, Aura aura, size_t i, uint amount)
     {
         import dmangos.world.spells.caster : Caster;
         static import dmangos.world.spells.auraapplication;
@@ -487,7 +487,7 @@ final class SpellEffects
      * to hit it, up to each aura's amount goes to the aura's caster instead, if it is another player here and
      * alive (logged as the protected player's damage to it: CMaNGOS's split damage). Returns what was split off.
      */
-    package(dmangos.world) uint splitDamage(uint school, ref uint damage)
+    package uint splitDamage(uint school, ref uint damage)
     {
         import dmangos.protocol.spell : nonMeleeDamageLog;
         import dmangos.world.combat.unit : Blow, dealDamage;
@@ -522,7 +522,7 @@ final class SpellEffects
      * (`SMSG_MONSTER_MOVE` of the player, which its own client follows too), and the player is where it ends.
      * At an enemy it starts attacking (CMaNGOS's `EffectCharge`, `MoveCharge`).
      */
-    package(dmangos.world) void chargeEffect(const(SpellInfo)* spell, ulong target)
+    package void chargeEffect(const(SpellInfo)* spell, ulong target)
     {
         import dmangos.vmap.math : Vector3;
         import dmangos.world.creatures.motion : nextSplineId;
@@ -568,7 +568,7 @@ final class SpellEffects
      * what is built and where the ground falls away or climbs too steeply (`leapDestination`); without map
      * data the ground is taken as level.
      */
-    package(dmangos.world) void leap(const(SpellInfo)* spell, size_t i)
+    package void leap(const(SpellInfo)* spell, size_t i)
     {
         import dmangos.world.spells.casting : radius;
         import dmangos.world.spells.landing : blinkEnd;
@@ -581,7 +581,7 @@ final class SpellEffects
      * `SPELL_EFFECT_STUCK` (Stuck, from the help menu): a ghost goes to its graveyard; the living hearth home if
      * the Hearthstone is in the bags and ready, else are nudged ten yards ahead (CMaNGOS's `EffectStuck`).
      */
-    package(dmangos.world) void stuck()
+    package void stuck()
     {
         import dmangos.world.character.player : DeathState;
 
@@ -630,7 +630,7 @@ final class SpellEffects
     }
 
     /// The effect's multiplier (`EffectMultipleValue`) as the caster's talents make it (`SPELLMOD_MULTIPLE_VALUE`).
-    package(dmangos.world) float multiplier(const(SpellInfo)* spell, size_t i)
+    package float multiplier(const(SpellInfo)* spell, size_t i)
     {
         return me.spells.spellMod(SpellModOp.multipleValue, spell, spell.casting.multipleValue[i]);
     }
@@ -666,7 +666,7 @@ final class SpellEffects
      * `SPELL_EFFECT_DISTRACT` (Distract): a creature out of combat stops, faces the spot thrown at and stands
      * so for `value` seconds (`CreatureAI.distract`; CMaNGOS's `EffectDistract`).
      */
-    package(dmangos.world) void distract(const(SpellInfo)* spell, size_t i, ulong target, int value, const ref SpellTargets targets)
+    package void distract(const(SpellInfo)* spell, size_t i, ulong target, int value, const ref SpellTargets targets)
     {
         auto creature = livingCreature(target);
         if (creature is null || creature.ai.inCombat)
@@ -747,7 +747,7 @@ final class SpellEffects
      * radius ahead), owned by the player and of its level, for the spell's duration; the slot's old one goes
      * (CMaNGOS's `EffectSummonObject`). It springs on the first enemy within its radius (`updateTraps`).
      */
-    package(dmangos.world) void summonTrap(const(SpellInfo)* spell, size_t i, const ref SpellTargets targets)
+    package void summonTrap(const(SpellInfo)* spell, size_t i, const ref SpellTargets targets)
     {
         import dmangos.world.objects.gameobject : GameObjectSpawn;
         import dmangos.world.spells.casting : duration, radius;
@@ -804,7 +804,7 @@ final class SpellEffects
      * its cooldown (4 seconds if none) and goes after its charges (CMaNGOS's trap `GameObject::Update` and
      * `Use`).
      */
-    package(dmangos.world) void updateTraps(int diff)
+    package void updateTraps(int diff)
     {
         import dmangos.world.objects.gameobject : GoLootState;
 

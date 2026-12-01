@@ -49,7 +49,7 @@ final class CrowdControl
     private uint factionBeforeCharm;
     private int charmDecision;
 
-    package(dmangos.world) void npcCharmChanged(Aura aura, bool apply)
+    package void npcCharmChanged(Aura aura, bool apply)
     {
         import dmangos.world.objects.updatefields : UNIT_FIELD_CHARMEDBY, UNIT_FIELD_FACTIONTEMPLATE;
         import dmangos.world.spells.casting : SpellCastResult;
