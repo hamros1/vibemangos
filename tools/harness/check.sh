@@ -66,6 +66,8 @@ stage "Character members its parts reach back to, against tools/harness/reach-us
 python3 "$REPO/tools/harness/reach-lint.py" || { echo "FAIL: the members of Character its parts reach changed (docs/DESIGN-AUDIT.md, C1)"; kill $servers_pid $unit_pid 2>/dev/null; exit 1; }
 stage "no server opcode sent outside dmangos.protocol; its writers against tools/harness/protocol-uses.txt"
 python3 "$REPO/tools/harness/protocol-lint.py" || { echo "FAIL: the packets built outside dmangos.protocol changed (docs/PROTOCOL.md, \"The packet rule\")"; kill $servers_pid $unit_pid 2>/dev/null; exit 1; }
+stage "functions over 120 lines, against tools/harness/length-uses.txt"
+python3 "$REPO/tools/harness/length-lint.py" || { echo "FAIL: a function grew past its recorded length (docs/DESIGN-AUDIT.md, C5)"; kill $servers_pid $unit_pid 2>/dev/null; exit 1; }
 stage "names defined twice in Character"
 python3 "$REPO/tools/harness/mixin-names.py" || { echo "FAIL: a name is defined twice in Character"; kill $servers_pid $unit_pid 2>/dev/null; exit 1; }
 db_start || exit 1
