@@ -79,6 +79,8 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
     private MonoTime nextPresence;
 
     /// `leaseMs`: the cluster's lease, which a lost owner certainly stopped within.
+    private MonoTime delegate() clock; // the world's
+
     this(ClusterNode node, WorldContext context, uint leaseMs)
     {
         this(node, context);
@@ -94,6 +96,7 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
         maps = context;
         players = context;
         cluster = context.cluster;
+        clock = () => context.clock(); // (read each time: a test sets the world's clock later)
         groups = context.groups;
         groupRelay = context.groupRelay;
         remoteSpells = context.remoteSpells;
@@ -114,7 +117,7 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
     /// Sends what each map's players became near and left since the last tick, and once a second what changed of them.
     void tick()
     {
-        const now = context.clock();
+        const now = clock();
         gatewayTick(now);
         retryDepartures();
         sendWritesDone();
@@ -522,20 +525,33 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
         context.presenceLost(peer);
         foreach (map; context.allMaps)
             map.peerGone(peer);
-        // Stock asked of it: no answer comes (what it reserved went with it).
+        // Stock asked of it: the buyer is answered now. A purchase is kept as abandoned: the link may come back to
+        // the same process, whose reply then gives its reservation back (audit 2026-12-01, cluster finding 11); a
+        // process that is gone took what it reserved with it, and the entry lapses.
         uint[] unanswered;
         foreach (request, ref pending; stockWaiting)
             if (pending.owner == peer)
                 unanswered ~= request;
         foreach (request; unanswered)
         {
-            auto callback = stockWaiting[request].then;
+            auto pending = stockWaiting[request];
             stockWaiting.remove(request);
-            callback(false, 0);
+            if (pending.wanted)
+            {
+                pending.expires = clock() + 60.seconds;
+                stockAbandoned[request] = pending;
+            }
+            pending.then(false, 0);
         }
-        foreach (request; stockAbandoned.keys)
-            if (stockAbandoned[request].owner == peer)
-                stockAbandoned.remove(request);
+        // Dungeon entries asked of it: no answer comes; refused, the player may ask again (audit 2026-12-01, cluster
+        // finding 13).
+        foreach (request; entryWaiting.keys)
+            if (entryWaiting[request].host == peer)
+            {
+                auto callback = entryWaiting[request].then;
+                entryWaiting.remove(request);
+                callback(0x02);
+            }
         // Players it held the clients of: they leave the world here, saved (it cannot say they did).
         WorldSession[] orphans;
         foreach (account, session; remote)
@@ -551,7 +567,7 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
                     if (accountGatewayPaused(session))
                         continue;
                     session.kick("the server simulating this character was lost");
-                    releaseAt[session] = context.clock() + (leaseMs + 500).msecs;
+                    releaseAt[session] = clock() + (leaseMs + 500).msecs;
                 }
     }
 
@@ -598,7 +614,7 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
             return then(false, 0);
         // A purchase times out too: the buyer is answered, and a reservation the reply makes after that is given
         // back (`stockReply`), not kept from everyone until the vendor restocks.
-        const expiry = context.clock() + env.settings.cluster.failureTimeoutMs.msecs;
+        const expiry = clock() + env.settings.cluster.failureTimeoutMs.msecs;
         stockWaiting[request] = PendingStock(owner, expiry, then, map, creature, item, maxCount, wanted);
     }
 
@@ -1007,7 +1023,13 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
     }
 
     private uint nextEntryRequest = 1;
-    private void delegate(ubyte)[uint] entryWaiting;
+    private struct EntryWaiting
+    {
+        ushort host;
+        void delegate(ubyte) then;
+    }
+
+    private EntryWaiting[uint] entryWaiting; // dungeon entries asked, by request: their host, and what is done then
 
     /// For the context: asks the node hosting dungeon `map` whether `player` may go in.
     void askDungeonEntry(ushort host, ulong player, uint map, uint instance, bool gameMaster,
@@ -1016,7 +1038,7 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
         const request = nextEntryRequest++;
         if (!node.sendTo(host, DungeonEntryRequest(request, player, map, instance, gameMaster)))
             return then(0x02);
-        entryWaiting[request] = then;
+        entryWaiting[request] = EntryWaiting(host, then);
     }
 
     /// See `ReplicationHandler.dungeonEntryRequest`.
@@ -1029,12 +1051,13 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
     /// See `ReplicationHandler.dungeonEntryReply`.
     void dungeonEntryReply(ushort peer, const ref DungeonEntryReply m)
     {
-        if (auto then = m.request in entryWaiting)
-        {
-            auto callback = *then;
-            entryWaiting.remove(m.request);
-            callback(m.abort);
-        }
+        if (auto waiting = m.request in entryWaiting)
+            if (waiting.host == peer)
+            {
+                auto callback = waiting.then;
+                entryWaiting.remove(m.request);
+                callback(m.abort);
+            }
     }
 
     /// For the context: a script's signal for a creature another node simulates.

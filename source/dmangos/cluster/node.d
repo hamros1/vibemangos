@@ -1029,9 +1029,15 @@ final class ClusterNode : LinkOwner
         if (auto old = peer in links)
             if (*old !is link)
             {
-                if (isCoordinator && (*old).peer.incarnation != link.peer.incarnation)
+                const restarted = (*old).peer.incarnation != link.peer.incarnation;
+                if (isCoordinator && restarted)
                     noteLostProcess(*old);
                 old.close("replaced by a newer link");
+                // Another process of the node: what the old one had here (its replicas, its players' presence, the
+                // clients it held) goes, as when a link is lost, before the new one says what it has (audit
+                // 2026-12-01, cluster finding 9). Its link's close is then that of a replaced link, which does not.
+                if (restarted && replication !is null)
+                    replication.peerLost(peer);
             }
         links[peer] = link;
         if (quorumId)
@@ -2532,10 +2538,20 @@ unittest
     assert(stale.fenced && coordinator.view[1].incarnation == 20);
     assert(stale.describe()[0].length > 0);
 
-    // A newer start replaces a live one.
+    // A newer start replaces a live one: what the old one had here goes (audit 2026-12-01, cluster finding 9).
+    import std.typecons : BlackHole;
+
+    static final class Losses : BlackHole!ReplicationHandler
+    {
+        ushort[] lost;
+        override void peerLost(ushort peer) { lost ~= peer; }
+    }
+    auto losses = new Losses;
+    coordinator.replication = losses;
     auto newer = cluster.add(2, 9001, 30);
     cluster.run(500, coordinator, newer, fresh);
     assert(coordinator.view[1].incarnation == 30 && coordinator.linkTo(2).peer.incarnation == 30);
+    assert(losses.lost == [2], "the old start's replicas and players went");
 }
 
 /// Sequences: a frame delivered twice is applied once, also across a reconnect to the same incarnation.
@@ -3982,4 +3998,59 @@ unittest
     foreach (ref r; coordinator.regions.latestTable)
         assert(r.owner != b.id, "released once they are");
     assert(b.ownsNothing);
+}
+
+/// Stock reserved for a purchase whose link dropped before the reply: the reply, come after all, gives the stock back
+/// (audit 2026-12-01, cluster finding 11).
+unittest
+{
+    import dmangos.world.cluster.bridge : ClusterBridge;
+    import dmangos.world.cluster.fencing : FencedDatabase;
+    import dmangos.world.creatures.creature : TempSpawnType;
+    import dmangos.world.objects.movement : Position;
+    import dmangos.world.tests.testclient;
+    import dmangos.world.tests.testdata : creatureInnkeeper;
+
+    auto cluster = new TestCluster;
+    auto coordinator = cluster.add(1, 9000);
+    auto owner = cluster.add(2, 9001);
+    auto db = newDatabase();
+    imported!"dmangos.world.core.context".WorldContext[ushort] worlds;
+    ClusterBridge[ushort] bridges;
+    foreach (bound; [coordinator, owner])
+    {
+        auto world = newCreationContext(db);
+        world.clock = () => cluster.now;
+        world.nodeId = bound.id;
+        auto bridge = new ClusterBridge(bound, world, 5000);
+        bound.replication = bridge;
+        world.replicator = bridge;
+        worlds[bound.id] = world;
+        bridges[bound.id] = bridge;
+    }
+    void ticks(int ms)
+    {
+        foreach (_; 0 .. ms / 50)
+        {
+            cluster.run(50, coordinator, owner);
+            foreach (id; [ushort(1), ushort(2)])
+                bridges[id].tick();
+            cluster.pump();
+        }
+    }
+    ticks(2000);
+    auto vendor = worlds[2].summonCreature(worlds[2].map(0), creatureInnkeeper, Position(-8949, -132, 83.5f),
+        TempSpawnType.manual, 0, 0);
+    enum uint item = 159, most = 5;
+    const now = worlds[2].unixTime;
+    assert(vendor.vendorItemCount(item, most, 3600, 1, now) == most);
+    bool answered, bought;
+    bridges[1].reserveStock(2, 0, vendor.guid, item, most, 3600, 1, 1, (bool reserved, uint) {
+        answered = true;
+        bought = reserved;
+    });
+    bridges[1].peerLost(2); // the link drops (and comes back) before the reply
+    assert(answered && !bought, "the buyer is told at once");
+    ticks(500);
+    assert(vendor.vendorItemCount(item, most, 3600, 1, now) == most, "the late reservation given back");
 }

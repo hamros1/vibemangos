@@ -201,6 +201,48 @@ struct ShutdownTimer
 }
 
 /**
+ * The script signals applied from one node (`ScriptSignal.sequence`): each once, in whatever order they come (one
+ * may come straight, another, sent before it, by way of a node it was passed on from: audit 2026-12-01, cluster
+ * finding 12). Below `floor`, all are taken as seen; above it, those in `above` are. The window is bounded: past
+ * `window` numbers above the floor, the floor rises to the lowest half's top.
+ */
+struct SignalsSeen
+{
+    enum window = 4096;
+    ulong floor;
+    bool[ulong] above;
+
+    /// Whether `sequence` comes for the first time (it is then recorded).
+    bool first(ulong sequence)
+    {
+        import std.algorithm.sorting : sort;
+
+        if (sequence <= floor || sequence in above)
+            return false;
+        above[sequence] = true;
+        if (above.length > window)
+        {
+            auto numbers = above.keys;
+            numbers.sort();
+            floor = numbers[$ / 2];
+            foreach (n; numbers[0 .. $ / 2 + 1])
+                above.remove(n);
+        }
+        return true;
+    }
+}
+
+/// A signal sent before another but come after it is applied too; each once.
+unittest
+{
+    SignalsSeen seen;
+    assert(seen.first(5) && seen.first(4) && !seen.first(5) && !seen.first(4) && seen.first(6));
+    foreach (n; 10UL .. 10 + SignalsSeen.window + 2)
+        seen.first(n);
+    assert(!seen.first(4) && seen.above.length <= SignalsSeen.window && !seen.first(11));
+}
+
+/**
  * Configuration, databases, static data and the authenticated sessions.
  *
  * The server runs a single-threaded event loop, so none of this needs locking.
@@ -2275,7 +2317,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
 
 
     private ulong signalSequence; // set at start-up above anything an earlier run of this node sent
-    private ulong[ushort] signalsSeen; // node -> the highest sequence applied from it
+    private SignalsSeen[ushort] signalsSeen; // node -> the sequences applied from it
 
     /// A script's signal from another node (`ScriptSignal`): applied once (a resent one is dropped),
     /// passed on if its creature has moved on again.
@@ -2284,9 +2326,8 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
         import dmangos.scripting.api : EntityRef;
         import dmangos.world.cluster.replication : Replica;
 
-        if (m.sequence <= signalsSeen.get(m.origin, 0))
+        if (!signalsSeen.require(m.origin, SignalsSeen.init).first(m.sequence))
             return;
-        signalsSeen[m.origin] = m.sequence;
         auto map = existingMap(m.map, m.instance);
         if (map is null)
             return;
