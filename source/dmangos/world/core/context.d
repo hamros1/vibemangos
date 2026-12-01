@@ -410,6 +410,9 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
     /// The players other nodes simulate, and where one was last heard of (`dmangos.world.core.remoteplayers`).
     imported!"dmangos.world.core.remoteplayers".RemotePlayers remotePlayers;
 
+    /// Quest credit scripts on other nodes gave players here (`dmangos.world.core.scriptcredits`).
+    imported!"dmangos.world.core.scriptcredits".ScriptCredits scriptCredits;
+
 
 
     /// Accounts and bans in the login database, as the login server manages them (GM commands).
@@ -532,67 +535,6 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
     }
 
 
-    private MonoTime nextScriptCreditPoll;
-
-    /// The message speeds up delivery. The realm's character database keeps the credit until its owner applies it.
-    package(dmangos.world) void scriptQuestCreditArrived(const ref imported!"dmangos.cluster.protocol".ScriptQuestCredit credit)
-    {
-        auto player = onlinePlayer(credit.player);
-        if (player is null || player.player is null || player.transferring || !canWrite())
-            return;
-        applyScriptCredit(player, credit);
-    }
-
-    private void pollScriptCredits(MonoTime now)
-    {
-        import dmangos.log : warning;
-        import dmangos.mysql : DatabaseException;
-
-        if (!online.length || now < nextScriptCreditPoll || !canWrite())
-            return;
-        nextScriptCreditPoll = now + 1.seconds;
-        try
-        {
-            foreach (ref credit; database.pendingScriptQuestCredits(config.realmId))
-                scriptQuestCreditArrived(credit);
-        }
-        catch (DatabaseException error)
-            warning!"could not deliver a script quest credit: %s"(error.msg);
-    }
-
-    private void applyScriptCredit(Character player, const ref imported!"dmangos.cluster.protocol".ScriptQuestCredit credit)
-    {
-        import dmangos.cluster.protocol : ScriptQuestCredit;
-        import dmangos.mysql : DatabaseException;
-        import dmangos.world.creatures.dbscripts : ScriptQuestEffect;
-        import dmangos.world.character.quests : QuestStatus;
-
-        if (player.savedUnread)
-            return;
-        alias Kind = ScriptQuestEffect.Kind;
-        const kind = credit.kind == ScriptQuestCredit.Kind.explored ? Kind.explored
-            : credit.kind == ScriptQuestCredit.Kind.failed ? Kind.failed : Kind.kill;
-        auto effect = ScriptQuestEffect(player, kind, credit.quest, credit.rewarder);
-        QuestStatus[uint] proposed;
-        effect.apply(&proposed);
-        player.quests.save();
-        if (!settleWrites())
-            return;
-        try
-        {
-            if (!database.consumeScriptQuestCredit(config.realmId, credit, proposed.values))
-                return;
-        }
-        catch (DatabaseException error)
-        {
-            // A lost reply may hide a successful payment. Re-read the durable quest log on login.
-            player.connection.kick("lost the connection while saving quest credit");
-            throw error;
-        }
-        effect.apply();
-        player.flushPlayerChanges();
-    }
-
     package(dmangos.world) void killShareArrived(const ref KillShare share)
     {
         import dmangos.world.combat.honor : HonorVictim;
@@ -680,6 +622,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
         cluster_ = new imported!"dmangos.world.cluster.hooks".ClusterHooks;
         sessions = new imported!"dmangos.world.core.sessions".Sessions(cluster_, () => writer);
         remotePlayers = new imported!"dmangos.world.core.remoteplayers".RemotePlayers;
+        scriptCredits = new imported!"dmangos.world.core.scriptcredits".ScriptCredits(this, this, &settleWrites);
         tickets = new imported!"dmangos.world.gm.ticketdesk".TicketDesk;
         objectRespawns_ = new ObjectRespawns(this);
         objectScripts_ = new ObjectScripts(this);
@@ -3079,7 +3022,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
         checkHonorWeek(now);
         services.tick(elapsed);
         groupRelay.pollLootCoinCredits(now);
-        pollScriptCredits(now);
+        scriptCredits.poll(now);
         sessions.releaseSettled();
         groupRelay.pollBattlegroundRewards(now);
         worldPvp.tick(elapsed);
@@ -4875,14 +4818,14 @@ unittest
     assert(sent[0].kind == ScriptQuestCredit.Kind.kill && sent[0].quest == credited);
     assert(sent[1].kind == ScriptQuestCredit.Kind.explored && sent[1].quest == area);
     // The direct notification overtakes the older one after a handoff.
-    elsewhere.scriptQuestCreditArrived(sent[1]);
-    elsewhere.scriptQuestCreditArrived(sent[0]);
+    elsewhere.scriptCredits.arrived(sent[1]);
+    elsewhere.scriptCredits.arrived(sent[0]);
     const me = anduin.session.character;
     assert(me.questStatus[questId].mobCount[0] == 1, "the kill, credited where the player plays");
     assert(me.questStatus[area].status == QuestState.complete, "and the explored area");
 
     // Sent again (a resend after a reconnect), the kill is not counted twice.
-    elsewhere.scriptQuestCreditArrived(sent[0]);
+    elsewhere.scriptCredits.arrived(sent[0]);
     assert(me.questStatus[questId].mobCount[0] == 1 && me.questStatus[questId].status != QuestState.complete);
 
     // A delayed step is checkpointed outdoors. Lose the sender's notification after its final cursor commits.
@@ -4896,10 +4839,10 @@ unittest
     const pending = db.pendingScriptQuestCredits(scripted.config.realmId);
     assert(pending.length == 1 && sent.length == 3 && sent[2] == pending[0]);
     elsewhere.cluster.scriptQuestCreditElsewhere = scripted.cluster.scriptQuestCreditElsewhere;
-    elsewhere.pollScriptCredits(MonoTime.currTime);
+    elsewhere.scriptCredits.poll(MonoTime.currTime);
     assert(me.questStatus[questId].mobCount[0] == 2 && me.questStatus[questId].status == QuestState.complete);
     assert(db.questRows[7][questId].mobCount[0] == 2 && !db.pendingScriptQuestCredits(scripted.config.realmId).length);
-    elsewhere.scriptQuestCreditArrived(sent[2]);
+    elsewhere.scriptCredits.arrived(sent[2]);
     assert(!db.consumeScriptQuestCredit(scripted.config.realmId, sent[2], null));
 }
 
