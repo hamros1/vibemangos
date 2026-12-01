@@ -395,7 +395,10 @@ package(dmangos.world):
         {
             import dmangos.world.spells.aurahandlers : ProcFlag;
 
-            swingProcs(other.unit, d, type);
+            // The weapon's combat spells (poisons, Crusader) on a player as on a creature (audit 2026-12-01, F1).
+            castItemCombatSpells(other.unit, type);
+            if (other.player !is null && other.player.alive)
+                swingProcs(other.unit, d, type);
         }
     }
 
@@ -467,6 +470,8 @@ package(dmangos.world):
     void updateMeleeAgainstPlayer(typeof(me) other)
     {
         const self = me.player.fighter, target = other.player.fighter;
+        if (me.effects.extraAttacks)
+            swingExtraAttacksAtPlayer(other);
         const dualWield = self.dualWield;
         if (attackTimer[AttackType.mainHand] && !(dualWield && attackTimer[AttackType.offHand] == 0))
             return;
@@ -610,6 +615,21 @@ package(dmangos.world):
         me.effects.extraAttacks = 0;
     }
 
+    /// ditto, at a player (a duel's, an enemy's): the extra swings at whom it is fighting (audit 2026-12-01, F2).
+    void swingExtraAttacksAtPlayer(typeof(me) other)
+    {
+        const self = me.player.fighter, target = other.player.fighter;
+        if (!canReachWithMelee(self, target) || !target.alive || !canAttack(relatingNow, other.melee.relatingNow,
+                env.clientData, groups.sameGroup(me.player.guid, other.player.guid)))
+            return;
+        me.effects.extraAttacksExecuting = true;
+        scope (exit)
+            me.effects.extraAttacksExecuting = false;
+        for (; me.effects.extraAttacks && other.player.alive; --me.effects.extraAttacks)
+            swingAtPlayer(other, AttackType.mainHand);
+        me.effects.extraAttacks = 0;
+    }
+
     /**
      * One swing at `victim`, shown to everyone who sees
      * the player; then its damage, the rage it earns, and the victim's death if it kills.
@@ -648,7 +668,7 @@ package(dmangos.world):
         {
             import dmangos.world.spells.aurahandlers : ProcFlag;
 
-            castItemCombatSpells(victim, type);
+            castItemCombatSpells(target, type);
             if (victim.alive)
                 swingProcs(target, d, type);
         }
@@ -664,7 +684,7 @@ package(dmangos.world):
      * amount as a percent, else the weapon's normal chance (its speed in seconds times 1.8, 1.6 off hand).
      * Each spell picks its own targets: a buff lands on the player, a poison on the victim.
      */
-    package(dmangos.world) void castItemCombatSpells(Creature victim, AttackType type)
+    package(dmangos.world) void castItemCombatSpells(UnitRef victim, AttackType type)
     {
         import std.random : uniform01;
         import dmangos.world.core.defines : equipmentSlotEnd, equipmentSlotMainhand, equipmentSlotOffhand,
@@ -726,7 +746,7 @@ package(dmangos.world):
         }
         foreach (id; procs)
             if (victim.alive)
-                me.spells.castTriggeredAt(id, victim.guid);
+                me.spells.castTriggeredAt(id, victim.combatGuid);
     }
 
     /**
