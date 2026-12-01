@@ -272,7 +272,7 @@ final class EventCalendar
                                 || (spawn.respawnSeconds < 0 && !eventActivatesObject(spawn.guid))
                                 || !world.upInPool(PoolMember.Kind.gameObject, spawn.guid))
                                 continue;
-                            auto go = world.makeGameObject(*spawn);
+                            auto go = world.objectFactory.make(*spawn);
                             if (go.guid in present)
                                 continue;
                             go.instanceId = m.instanceId;

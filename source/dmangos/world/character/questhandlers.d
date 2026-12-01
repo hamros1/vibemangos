@@ -1549,7 +1549,7 @@ unittest
     context.data.gameObjectTemplates[prop] = GameObjectTemplate(entry: prop, type: GameObjectType.questGiver);
     auto map = context.map(0);
     const spawn = GameObjectSpawn(guid: prop, entry: prop, x: at.x, y: at.y, z: at.z);
-    auto object = context.makeGameObject(spawn);
+    auto object = context.objectFactory.make(spawn);
     map.addObject(object);
     const trainer = makeGuid(HighGuid.unit, creatureTrainer, trainerSpawn);
     auto alice = loggedIn(context, db, 7, "Alice", at);

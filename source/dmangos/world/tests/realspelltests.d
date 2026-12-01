@@ -472,7 +472,7 @@ unittest
     auto targetMap = owner.context.map(0);
     auto target = owner.context.summonCreature(targetMap, targetEntry, at, TempSpawnType.manual, 0, 0);
     const focus = GameObjectSpawn(5000, 148503, 0, at.x, at.y, at.z);
-    targetMap.addObject(owner.context.makeGameObject(focus));
+    targetMap.addObject(owner.context.objectFactory.make(focus));
     source.context.map(0).replicaCreated(2, cellKeyAt(at.x, at.y), target.guid, encodeState(target, 0));
 
     ByteWriter use;
@@ -657,7 +657,7 @@ unittest
     auto gate = to.gameObjectAt(guid);
     if (gate is null)
     {
-        gate = owner.context.makeGameObject(rows[0]);
+        gate = owner.context.objectFactory.make(rows[0]);
         to.addObject(gate);
     }
     gate.setDoorOpen(true);

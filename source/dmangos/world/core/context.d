@@ -604,6 +604,9 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
     /// Makes creatures from their spawns, and other entries or levels of them (`dmangos.world.creatures.factory`).
     imported!"dmangos.world.creatures.factory".CreatureFactory creatureFactory;
 
+    /// Makes game objects from their spawns (`dmangos.world.objects.factory`).
+    imported!"dmangos.world.objects.factory".GameObjectFactory objectFactory;
+
     /// The time source sessions use (ping pacing); tests replace it.
     MonoTime delegate() clock;
 
@@ -661,7 +664,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
         this.spawnRandom = Random(unpredictableSeed);
         summons = new imported!"dmangos.world.spells.summons".Summons(this, this,
             (const(CreatureSpawn)* spawn, uint pet) => creatureFactory.make(spawn, pet), &instanceScript, &spawnRandom,
-            (scope const ref GameObjectSpawn spawn) => makeGameObject(spawn), &scriptedGameObjects);
+            (scope const ref GameObjectSpawn spawn) => objectFactory.make(spawn), &scriptedGameObjects);
         {
             import std.datetime.systime : Clock;
 
@@ -690,6 +693,8 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
         scripts_ = ScriptRuntime.of!scriptModules();
         creatureFactory = new imported!"dmangos.world.creatures.factory".CreatureFactory(data, client, calendar, scripts_,
             this, &spawnRandom, &terrain);
+        objectFactory = new imported!"dmangos.world.objects.factory".GameObjectFactory(data, fleet_, this, scripts_,
+            () => worldPvp);
         scriptLookup = new imported!"dmangos.world.data.scriptlookup".ScriptLookup(this, scripts_);
         spawns = new imported!"dmangos.world.objects.spawnindex".SpawnIndex(this);
         reportScripts();
@@ -1788,7 +1793,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
             || !calendar.gameObjectInEvents(spawn.guid) || !upInPool(PoolMember.Kind.gameObject, spawn.guid)
             || !dungeons.groupSpawnAllowed(existingMap(spawn.map), 1, spawn.guid))
             return null;
-        auto object = makeGameObject(spawn);
+        auto object = objectFactory.make(spawn);
         if (const saved = spawn.guid in objectRespawns.outdoorChests)
             objectRespawns.restoreOutdoorChest(object, *saved);
         return object;
@@ -2650,54 +2655,6 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
     }
 
 
-    /// A game object from its spawn, with what it needs to show players their quests' objects.
-    GameObject makeGameObject(scope const ref GameObjectSpawn spawn)
-    {
-        auto go = new GameObject(spawn, spawn.entry in data.gameObjectTemplates);
-        // A door or button its spawn's addon has open or shut (`gameobject_addon.state`, -1 its template's way).
-        if (const state = spawn.guid in data.gameObjectAddonStates)
-            if (go.template_ !is null && (go.template_.type == GameObjectType.door || go.template_.type == GameObjectType.button))
-            {
-                import dmangos.world.objects.updatefields : GAMEOBJECT_STATE;
-
-                go.values.set!GAMEOBJECT_STATE(*state);
-                go.values.clearChanges();
-            }
-        go.setElevator(fleet.elevatorPathOf(go.guid, go.fields), &fleet.transportNow);
-        if (const kit = worldPvp is null ? 0 : worldPvp.artKitOf(spawn.entry, spawn.x, spawn.y, spawn.z))
-        {
-            import dmangos.world.objects.updatefields : GAMEOBJECT_ARTKIT;
-
-            go.values.set!GAMEOBJECT_ARTKIT(kit); // a tower's banner in its holder's colours
-        }
-        if (isQuestObject(go))
-            go.activatesFor = (ulong viewer) {
-                auto session = onlinePlayer(viewer);
-                return session !is null && session.objects.activatesForQuest(go);
-            };
-        if (const name = spawn.entry in data.gameObjectScriptNames)
-            if (scripts !is null && scripts.serves(ScriptKind.gameObject, *name))
-            {
-                go.scripts = scripts;
-                go.behaviour = scripts.create(ScriptKind.gameObject, *name);
-            }
-        return go;
-    }
-
-    /// Whether a quest may need the object: a goober with a quest, or one an objective names; a chest with quest loot.
-    bool isQuestObject(const GameObject go)
-    {
-        import dmangos.world.objects.gameobject : GameObjectType;
-        import dmangos.world.character.loot : questItems;
-
-        const t = go.template_;
-        if (go.type == GameObjectType.goober)
-            return t.goober.quest > 0 || data.quests.namesGameObject(t.entry);
-        if (go.type == GameObjectType.chest && go.lootId)
-            if (const template_ = data.loot.gameObject[go.lootId])
-                return questItems(template_).length > 0;
-        return false;
-    }
 
 
     /// `GroupDirectory.local`
@@ -4031,7 +3988,7 @@ unittest
     auto source = from.map(0);
     const oldHome = cellKeyAt(original.x, original.y);
     source.loadCell(oldHome);
-    auto old = source.gameObjectAt(from.makeGameObject(original).guid);
+    auto old = source.gameObjectAt(from.objectFactory.make(original).guid);
     assert(old !is null);
     GameObjectSpawn changed = original;
     changed.x += 80;

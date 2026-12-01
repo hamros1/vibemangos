@@ -1349,7 +1349,7 @@ final class Battleground
             || !spawnAllowed(guid in env.worldData.gameObjectBattleEvents)
             || map.gameObjectAt(makeGuid(HighGuid.gameObject, spawn.entry, guid)) !is null)
             return;
-        auto go = context.makeGameObject(*spawn);
+        auto go = context.objectFactory.make(*spawn);
         go.instanceId = instance;
         map.addObject(go);
     }
@@ -2010,7 +2010,7 @@ final class Battlegrounds
             }
         foreach (index; eventObjects.get(eventKey(mapId, pair), null))
         {
-            auto go = context.makeGameObject(env.worldData.gameObjectSpawns[index]);
+            auto go = context.objectFactory.make(env.worldData.gameObjectSpawns[index]);
             go.instanceId = instance;
             made ~= go;
         }

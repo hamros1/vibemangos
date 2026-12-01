@@ -411,7 +411,7 @@ unittest
     GameObject spawn(uint guid, uint entry, float x)
     {
         const row = GameObjectSpawn(guid: guid, entry: entry, x: x, y: origin.y, z: origin.z);
-        auto object = context.makeGameObject(row);
+        auto object = context.objectFactory.make(row);
         map.addObject(object);
         return object;
     }
@@ -454,7 +454,7 @@ unittest
     owner.data.spellScriptObjects[animation] = context.data.spellScriptObjects[animation];
     owner.data.gameObjectTemplates[eligible] = context.data.gameObjectTemplates[eligible];
     const remoteSpawn = GameObjectSpawn(guid: 10, entry: eligible, x: 101, y: origin.y, z: origin.z);
-    auto remote = owner.makeGameObject(remoteSpawn);
+    auto remote = owner.objectFactory.make(remoteSpawn);
     auto to = owner.map(0);
     to.addObject(remote);
     const cell = cellKeyAt(origin.x, origin.y);

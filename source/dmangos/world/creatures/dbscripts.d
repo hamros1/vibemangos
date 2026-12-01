@@ -1282,7 +1282,7 @@ mixin template DbScriptRunner()
                     return;
                 }
                 if (action.seconds && where.findObject(action.guid) is null)
-                    return commitOutdoorGameObject(where, request, makeGameObject(*spawn), unixTime + action.seconds);
+                    return commitOutdoorGameObject(where, request, objectFactory.make(*spawn), unixTime + action.seconds);
             }
         }
         database.retireOutdoorSummon(config.realmId, request);
@@ -1408,7 +1408,7 @@ mixin template DbScriptRunner()
                         && cellKeyAt(spawn.x, spawn.y) == checkpoint.home
                         && scriptGameObjectGuid(spawn.guid, where.id) == checkpoint.actor)
                     {
-                        door = makeGameObject(*spawn);
+                        door = objectFactory.make(*spawn);
                         publish = true;
                     }
         if ((!state.expiresAt || state.expiresAt > unixTime) && door !is null && door.doorOrButton
@@ -1949,7 +1949,7 @@ mixin template DbScriptRunner()
             if (const state = map.instanceId in dungeons.instances)
                 if (spawn.guid in state.usedUp || spawn.guid in state.chests)
                     return;
-        auto made = makeGameObject(*spawn);
+        auto made = objectFactory.make(*spawn);
         made.instanceId = map.instanceId;
         // A static spawn just comes back; one that is not there by default goes again after a while.
         if (spawn.respawnSeconds < 0)

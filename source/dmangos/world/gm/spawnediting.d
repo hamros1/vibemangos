@@ -127,7 +127,7 @@ final class SpawnEditor
         }
         map.loadCell(cellKeyAt(spawn.x, spawn.y));
         const index = registerGameObjectSpawn(spawn);
-        auto go = world.makeGameObject(env.worldData.gameObjectSpawns[index]);
+        auto go = world.objectFactory.make(env.worldData.gameObjectSpawns[index]);
         go.instanceId = map.instanceId;
         if (go.type == GameObjectType.transport)
             world.fleet.refreshElevatorHomes(map);
@@ -177,7 +177,7 @@ final class SpawnEditor
             map.loadCell(home);
         replaceGameObjectSpawn(*at, changed);
         map.removeObject(go.guid);
-        auto made = world.makeGameObject(env.worldData.gameObjectSpawns[*at]);
+        auto made = world.objectFactory.make(env.worldData.gameObjectSpawns[*at]);
         made.instanceId = map.instanceId;
         if (made.type == GameObjectType.transport)
             world.fleet.refreshElevatorHomes(map);

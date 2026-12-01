@@ -814,7 +814,7 @@ final class Dungeons
         const event = spawn.guid in env.worldData.gameObjectBattleEvents;
         if (!available || (copy !is null && !copy.spawnAllowed(event)))
             return null;
-        auto go = world.makeGameObject(spawn);
+        auto go = world.objectFactory.make(spawn);
         go.instanceId = instance;
         if (reward !is null && !world.objectRespawns.restoreReward(go, *reward))
         {

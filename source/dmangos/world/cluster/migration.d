@@ -222,7 +222,7 @@ final class MigrantKeeper
             warning!"migration: game object spawn %s is not known here"(m.spawn);
             return null;
         }
-        auto gameObject = world.makeGameObject(env.worldData.gameObjectSpawns[*at]);
+        auto gameObject = world.objectFactory.make(env.worldData.gameObjectSpawns[*at]);
         gameObject.loadState(r, world.fleet.transportNow());
         return gameObject;
     }
@@ -263,7 +263,7 @@ final class MigrantKeeper
                 || !atHome(spawn.map, spawn.x, spawn.y, spawn.z)
                 || !env.clientData.isValidMapCoord(spawn.map, spawn.x, spawn.y, spawn.z, spawn.orientation))
                 return null;
-            auto restored = world.makeGameObject(spawn);
+            auto restored = world.objectFactory.make(spawn);
             restored.instanceId = destination.instanceId;
             restored.loadState(state, world.fleet.transportNow());
             if (!registerMigratedExpiry(restored, destination, !destination.instanceId))
