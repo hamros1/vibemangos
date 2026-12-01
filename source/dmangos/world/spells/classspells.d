@@ -617,7 +617,7 @@ final class ClassRules
         }
         if (me.physicalClassDummy(spell, i, target, value)) // the warrior's, rogue's, hunter's (dmangos.world.spells.physicalclasses)
             return true;
-        if (me.petAuraDummy(spell, targetGuid)) // Soul Link (dmangos.world.creatures.petauras)
+        if (me.petAuras.petAuraDummy(spell, targetGuid)) // Soul Link (dmangos.world.creatures.petauras)
             return true;
         switch (cast(SpellFamily) spell.casting.spellFamilyName)
         {

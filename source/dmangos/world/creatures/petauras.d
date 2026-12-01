@@ -4,8 +4,8 @@
  * $(LI Its passive auras: those of its family's skill lines (`CreatureFamily.dbc`; the "learned on getting the skill"
  *   spells of `SkillLineAbility.dbc`: a hunter pet's "Tamed Pet Passive" 8875, 19580 .. 19591, 20784; a demon's 18727
  *   .. 18742), the passive spells it knows (Great Stamina), and those its owner's spells give it (`spell_pet_auras`:
- *   Master Demonologist, Spirit Bond). Cast by the pet on itself (`refreshPetPassives`), at its level.)
- * $(LI Its owner's spell modifiers (talents) on its spells and auras (`petSpellMod`, `petEffectMod`; CMaNGOS's
+ *   Master Demonologist, Spirit Bond). Cast by the pet on itself (`refreshPassives`), at its level.)
+ * $(LI Its owner's spell modifiers (talents) on its spells and auras (`spellMod`, `effectMod`; CMaNGOS's
  *   `GetSpellModOwner`): most pet talents are modifiers of all the effects of those passives (Endurance Training
  *   adds 15 to "Max Health increased by 0%", Unleashed Fury 20 to "Damage increased by 0%", Fel Stamina, Fel Intellect,
  *   Unholy Power, Thick Hide, Ferocity, Bestial Swiftness, Bestial Discipline; Frenzy to its proc's chance), so the
@@ -49,8 +49,21 @@ uint[] familyPassives(const ClientData client, uint family, scope bool delegate(
 }
 
 /// See the module documentation.
-mixin template PetAuraRules()
+final class PetAuras
 {
+    import dmangos.world.combat.unit : UnitRef;
+    import dmangos.world.character : Character;
+    import dmangos.world.session : Handles, WorldState;
+    import dmangos.bytes;
+
+    private Character me;
+
+    ///
+    this(Character me)
+    {
+        this.me = me;
+    }
+
     import dmangos.world.spells.auras : Aura, AuraType, makeAura;
     import dmangos.world.creatures.creature : Creature;
     import dmangos.world.spells.ids : SpellEffect;
@@ -63,7 +76,7 @@ mixin template PetAuraRules()
         enum uint onlyOutdoors = 0x8000; // SPELL_ATTR_OUTDOORS_ONLY
         bool outdoors = true, checked;
         const(Aura)[] mods;
-        foreach (aura; player.auras.list)
+        foreach (aura; me.player.auras.list)
         {
             if (!aura.has(AuraType.addFlatModifier) && !aura.has(AuraType.addPctModifier))
                 continue;
@@ -87,7 +100,7 @@ mixin template PetAuraRules()
     {
         if (pet is null)
             return true;
-        if (auto terrain = map.collision)
+        if (auto terrain = me.map.collision)
             if (terrain.hasVmaps)
             {
                 const p = pet.position;
@@ -97,59 +110,59 @@ mixin template PetAuraRules()
     }
 
     /// `value` of `spell`'s property `op` as `pet` casts it: with this owner's modifiers (its talents).
-    package(dmangos.world) T petSpellMod(T)(SpellModOp op, const(SpellInfo)* spell, T value, Creature pet)
+    package(dmangos.world) T spellMod(T)(SpellModOp op, const(SpellInfo)* spell, T value, Creature pet)
     {
-        if (player is null)
+        if (me.player is null)
             return value;
         return applySpellMod(petModifiers(pet), op, *spell, value);
     }
 
     /// The value of effect `i` of `pet`'s `spell`, with this owner's modifiers of its index and of all effects.
-    package(dmangos.world) int petEffectMod(const(SpellInfo)* spell, size_t i, int value, Creature pet)
+    package(dmangos.world) int effectMod(const(SpellInfo)* spell, size_t i, int value, Creature pet)
     {
-        if (player is null)
+        if (me.player is null)
             return value;
         const mods = petModifiers(pet);
         return applySpellMod(mods, SpellModOp.allEffects, *spell, applySpellMod(mods, effectOp(i), *spell, value));
     }
 
-    private bool petOutdoorsWas = true; // where the pet was at its passives' last casting
+    private bool outdoorsWas = true; // where the pet was at its passives' last casting
 
     /**
      * `pet` casts its passive auras on itself again, with this owner's modifiers as they are now (see the module
      * documentation); the ones it had of them go first. Its stats follow (`showPetStats`, at its next tick).
      */
-    package(dmangos.world) void refreshPetPassives(Creature pet)
+    package(dmangos.world) void refreshPassives(Creature pet)
     {
         import dmangos.world.creatures.petauras : familyPassives;
         import dmangos.world.spells.casting : effectValue;
         import dmangos.world.objects.updatefields : UNIT_FIELD_LEVEL;
 
         auto state = pet is null ? null : pet.petData;
-        if (state is null || player is null || pet is pets.charmed_ || !pet.alive)
+        if (state is null || me.player is null || pet is me.pets.charmed_ || !pet.alive)
             return;
         foreach (id; state.passives)
             foreach (aura; pet.auras.list.dup)
                 if (aura.spell.id == id && aura.caster == pet.guid)
                     pet.auras.remove(aura, pet.values);
         state.passives = null;
-        uint[] spells = familyPassives(env.clientData, pet.template_.family, (uint id) {
-            const s = env.worldData.spells.spell(id);
+        uint[] spells = familyPassives(me.env.clientData, pet.template_.family, (uint id) {
+            const s = me.env.worldData.spells.spell(id);
             return s !is null && s.isPassive;
         });
         foreach (s; state.spells)
-            if (const info = env.worldData.spells.spell(s.spell))
+            if (const info = me.env.worldData.spells.spell(s.spell))
                 if (info.isPassive && info.hasEffect(SpellEffect.applyAura))
                     spells ~= s.spell;
-        foreach (aura; player.auras.list) // the owner's talents' (`spell_pet_auras`)
-            if (aura.caster == player.guid)
-                if (const given = env.worldData.pets.petAuraOf(aura.spell.id, pet.template_.entry))
+        foreach (aura; me.player.auras.list) // the owner's talents' (`spell_pet_auras`)
+            if (aura.caster == me.player.guid)
+                if (const given = me.env.worldData.pets.petAuraOf(aura.spell.id, pet.template_.entry))
                     spells ~= given;
         const level = pet.values.get!UNIT_FIELD_LEVEL;
-        petOutdoorsWas = petOutdoors(pet);
+        outdoorsWas = petOutdoors(pet);
         foreach (id; spells)
         {
-            const spell = env.worldData.spells.spell(id);
+            const spell = me.env.worldData.spells.spell(id);
             if (spell is null || pet.auras.find(id) !is null)
                 continue;
             castOnPet(pet, spell, level);
@@ -168,28 +181,28 @@ mixin template PetAuraRules()
         foreach (j; 0 .. 3)
             if (spell.effect[j] == SpellEffect.applyAura || spell.effect[j] == SpellEffect.applyAreaAuraParty
                     || spell.effect[j] == SpellEffect.applyAreaAuraPet)
-                values[j] = petEffectMod(spell, j, effectValue(*spell, j, level, uniform01(map.random)), pet);
-        const ms = duration(*spell, env.clientData, level);
+                values[j] = effectMod(spell, j, effectValue(*spell, j, level, uniform01(me.map.random)), pet);
+        const ms = duration(*spell, me.env.clientData, level);
         bool isNew;
         auto aura = pet.auras.apply(makeAura(spell, pet.guid, level, ms, true, values), pet.values, isNew);
-        if (map.findObject(pet.guid) is pet) // (not while it is being made)
-            map.flushObjectChanges(pet);
+        if (me.map.findObject(pet.guid) is pet) // (not while it is being made)
+            me.map.flushObjectChanges(pet);
         return aura;
     }
 
     /// An aura of this player's began or ended: a modifier (a talent) or a pet aura's spell changes its pet's passives.
-    package(dmangos.world) void petOwnerAuraChanged(Aura aura, bool apply)
+    package(dmangos.world) void ownerAuraChanged(Aura aura, bool apply)
     {
-        auto pet = pets.ownPet;
+        auto pet = me.pets.ownPet;
         if (pet is null || pet.petData is null || !pet.alive)
             return;
         if (aura.has(AuraType.addFlatModifier) || aura.has(AuraType.addPctModifier)
-                || aura.spell.id in env.worldData.pets.petAuras)
-            refreshPetPassives(pet);
+                || aura.spell.id in me.env.worldData.pets.petAuras)
+            refreshPassives(pet);
     }
 
     /// Whether `spell` has an effect of `SPELL_EFFECT_APPLY_AREA_AURA_PET`; its mask.
-    private static ubyte petAreaEffects(const(SpellInfo)* spell)
+    private static ubyte areaEffects(const(SpellInfo)* spell)
     {
         ubyte mask;
         foreach (i; 0 .. 3)
@@ -199,13 +212,13 @@ mixin template PetAuraRules()
     }
 
     /// The radius of `spell`'s pet area aura (0: anywhere on the map).
-    private float petAreaRadius(const(SpellInfo)* spell)
+    private float areaRadius(const(SpellInfo)* spell)
     {
         import dmangos.world.spells.casting : radius;
 
         foreach (i; 0 .. 3)
             if (spell.effect[i] == SpellEffect.applyAreaAuraPet)
-                return radius(*spell, i, env.clientData);
+                return radius(*spell, i, me.env.clientData);
         return 0;
     }
 
@@ -219,75 +232,75 @@ mixin template PetAuraRules()
     {
         import dmangos.world.character.player : DeathState;
 
-        if (player is null)
+        if (me.player is null)
             return;
-        auto pet = pets.ownPet;
-        const petHere = pet !is null && pet !is pets.charmed_ && pet.alive && map.findObject(pet.guid) is pet;
-        const alive = player.deathState == DeathState.alive;
-        if (petHere && pet.petData !is null && petOutdoors(pet) != petOutdoorsWas)
-            return refreshPetPassives(pet); // (which comes back here)
+        auto pet = me.pets.ownPet;
+        const petHere = pet !is null && pet !is me.pets.charmed_ && pet.alive && me.map.findObject(pet.guid) is pet;
+        const alive = me.player.deathState == DeathState.alive;
+        if (petHere && pet.petData !is null && petOutdoors(pet) != outdoorsWas)
+            return refreshPassives(pet); // (which comes back here)
         bool near(const(SpellInfo)* spell)
         {
-            const r = petAreaRadius(spell);
+            const r = areaRadius(spell);
             if (r <= 0)
                 return true;
-            const a = player.position, b = pet.position;
+            const a = me.player.position, b = pet.position;
             return a.distanceSq(b) <= r * r;
         }
         // The pet's, on this player.
-        foreach (aura; player.auras.list.dup)
-            if (aura.caster != player.guid && petAreaEffects(aura.spell))
+        foreach (aura; me.player.auras.list.dup)
+            if (aura.caster != me.player.guid && areaEffects(aura.spell))
             {
                 Aura source = petHere && aura.caster == pet.guid ? pet.auras.find(aura.spell.id) : null;
                 if (source is null || source.caster != pet.guid || !alive || !near(aura.spell))
-                    auras.removeAura(aura);
+                    me.auras.removeAura(aura);
             }
         if (petHere && alive)
             foreach (source; pet.auras.list.dup)
-                if (source.caster == pet.guid && petAreaEffects(source.spell) && near(source.spell))
+                if (source.caster == pet.guid && areaEffects(source.spell) && near(source.spell))
                 {
-                    if (auto had = player.auras.find(source.spell.id))
+                    if (auto had = me.player.auras.find(source.spell.id))
                     {
                         if (had.caster != pet.guid || had.amount == source.amount)
                             continue;
-                        auras.removeAura(had); // its amounts changed (its owner's talents)
+                        me.auras.removeAura(had); // its amounts changed (its owner's talents)
                     }
                     auto copy = makeAura(source.spell, pet.guid, source.casterLevel, -1, true, source.amount);
-                    copy.effects &= petAreaEffects(source.spell);
-                    auras.add(copy);
+                    copy.effects &= areaEffects(source.spell);
+                    me.auras.add(copy);
                 }
         // This player's, on its pet.
         if (!petHere)
             return;
         bool changed;
         foreach (aura; pet.auras.list.dup)
-            if (aura.caster == player.guid && petAreaEffects(aura.spell))
+            if (aura.caster == me.player.guid && areaEffects(aura.spell))
             {
-                auto source = player.auras.find(aura.spell.id);
-                if (source is null || source.caster != player.guid || !alive || !near(aura.spell))
+                auto source = me.player.auras.find(aura.spell.id);
+                if (source is null || source.caster != me.player.guid || !alive || !near(aura.spell))
                 {
-                    pet.loseAura(aura, map);
+                    pet.loseAura(aura, me.map);
                     changed = true;
                 }
             }
         if (alive)
-            foreach (source; player.auras.list)
-                if (source.caster == player.guid && petAreaEffects(source.spell) && near(source.spell))
+            foreach (source; me.player.auras.list)
+                if (source.caster == me.player.guid && areaEffects(source.spell) && near(source.spell))
                 {
                     if (auto had = pet.auras.find(source.spell.id))
                     {
-                        if (had.caster != player.guid || had.amount == source.amount)
+                        if (had.caster != me.player.guid || had.amount == source.amount)
                             continue;
-                        pet.loseAura(had, map);
+                        pet.loseAura(had, me.map);
                     }
-                    auto copy = makeAura(source.spell, player.guid, source.casterLevel, -1, true, source.amount);
-                    copy.effects &= petAreaEffects(source.spell);
+                    auto copy = makeAura(source.spell, me.player.guid, source.casterLevel, -1, true, source.amount);
+                    copy.effects &= areaEffects(source.spell);
                     bool isNew;
                     pet.auras.apply(copy, pet.values, isNew);
                     changed = true;
                 }
         if (changed)
-            map.flushObjectChanges(pet);
+            me.map.flushObjectChanges(pet);
     }
 
     /**
@@ -301,13 +314,13 @@ mixin template PetAuraRules()
         import dmangos.world.combat.unit : Blow, dealDamage;
 
         uint split;
-        foreach (aura; player.auras.list.dup)
+        foreach (aura; me.player.auras.list.dup)
             foreach (i; 0 .. 3)
             {
                 if (damage == 0 || !(aura.effects & (1 << i)) || aura.type(i) != AuraType.splitDamagePct
-                        || !(aura.misc(i) & (1 << school)) || aura.amount[i] <= 0 || aura.caster == player.guid)
+                        || !(aura.misc(i) & (1 << school)) || aura.amount[i] <= 0 || aura.caster == me.player.guid)
                     continue;
-                auto caster = map.unit(aura.caster);
+                auto caster = me.map.unit(aura.caster);
                 if (!caster || !caster.alive)
                     continue;
                 const take = cast(uint)(ulong(damage) * aura.amount[i] / 100);
@@ -315,8 +328,8 @@ mixin template PetAuraRules()
                     continue;
                 damage -= take;
                 split += take;
-                auras.tellAround(aura.caster, nonMeleeDamageLog(aura.caster,
-                    player.guid, aura.spell.id, take, school, 0, 0, false, 0, false));
+                me.auras.tellAround(aura.caster, nonMeleeDamageLog(aura.caster,
+                    me.player.guid, aura.spell.id, take, school, 0, 0, false, 0, false));
                 dealDamage(UnitRef.init, caster, take, Blow.spell(school));
             }
         return split;
@@ -330,13 +343,13 @@ mixin template PetAuraRules()
     {
         import dmangos.world.objects.updatefields : UNIT_FIELD_LEVEL;
 
-        auto pet = pets.ownPet;
-        if (pet is null || pet.guid != target || !pet.alive || pet is pets.charmed_)
+        auto pet = me.pets.ownPet;
+        if (pet is null || pet.guid != target || !pet.alive || pet is me.pets.charmed_)
             return false;
-        const id = env.worldData.pets.petAuraOf(spell.id, pet.template_.entry);
+        const id = me.env.worldData.pets.petAuraOf(spell.id, pet.template_.entry);
         if (!id)
             return false;
-        if (const aura = env.worldData.spells.spell(id))
+        if (const aura = me.env.worldData.spells.spell(id))
         {
             if (auto had = pet.auras.find(id))
                 pet.auras.remove(had, pet.values);
@@ -348,11 +361,11 @@ mixin template PetAuraRules()
 
     /// `spell` (Demonic Sacrifice) is about to kill this player's pet: what it gives for that demon, after (the
     /// aura's spell; 0: nothing).
-    package uint petSacrificed(const(SpellInfo)* spell, Creature pet)
+    package(dmangos.world) uint sacrificed(const(SpellInfo)* spell, Creature pet)
     {
         import dmangos.world.spells.tooltipeffects : sacrificeAuraOf;
 
-        if (pet is null || pet !is pets.ownPet || pet is pets.charmed_)
+        if (pet is null || pet !is me.pets.ownPet || pet is me.pets.charmed_)
             return 0;
         return sacrificeAuraOf(spell.id, pet.template_.entry);
     }
@@ -362,8 +375,8 @@ mixin template PetAuraRules()
     {
         import dmangos.world.spells.tooltipeffects : isSacrificeAura;
 
-        foreach (aura; player.auras.list.dup)
+        foreach (aura; me.player.auras.list.dup)
             if (isSacrificeAura(aura.spell.id))
-                auras.removeAura(aura);
+                me.auras.removeAura(aura);
     }
 }

@@ -223,7 +223,7 @@ package(dmangos.world):
             return;
         sinceAreaAuras = Duration.zero;
         expirePartyAreaAuras();
-        me.updatePetAreaAuras(); // (`dmangos.world.creatures.petauras`)
+        me.petAuras.updatePetAreaAuras(); // (`dmangos.world.creatures.petauras`)
         struct Source
         {
             ulong guid;
@@ -371,7 +371,7 @@ package(dmangos.world):
             return 0;
         const absorbed = me.unit.absorbShields(school, damage);
         me.effects.splitDamage(school, damage); // Blessing of Sacrifice: a share to its paladin
-        me.splitDamagePct(school, damage); // Soul Link: a share to the demon (`dmangos.world.creatures.petauras`)
+        me.petAuras.splitDamagePct(school, damage); // Soul Link: a share to the demon (`dmangos.world.creatures.petauras`)
         if (absorbed)
             me.flushPlayerChanges();
         return absorbed;
@@ -602,7 +602,7 @@ package(dmangos.world):
         bool speeds, movement, movementAuras, breathing;
         bool stats = changesStats(aura);
         me.classRules.auraChanged(aura, apply); // a seal
-        me.petOwnerAuraChanged(aura, apply); // a talent of its pet's (`dmangos.world.creatures.petauras`)
+        me.petAuras.ownerAuraChanged(aura, apply); // a talent of its pet's (`dmangos.world.creatures.petauras`)
         foreach (i; 0 .. 3)
         {
             if (!(aura.effects & (1 << i)))

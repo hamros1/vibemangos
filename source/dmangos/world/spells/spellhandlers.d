@@ -3806,7 +3806,7 @@ private:
             if (!creature.alive)
                 return;
             map.sendToWatchers(this, killLog, true);
-            const given = petSacrificed(spell, creature); // Demonic Sacrifice (dmangos.world.creatures.petauras)
+            const given = petAuras.sacrificed(spell, creature); // Demonic Sacrifice (dmangos.world.creatures.petauras)
             spellAttacked(creature, creature.values.get!UNIT_FIELD_HEALTH);
             if (given)
                 if (const aura = env.worldData.spells.spell(given))

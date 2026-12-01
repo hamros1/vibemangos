@@ -275,8 +275,8 @@ mixin template PetBehaviour()
         {
             import dmangos.world.spells.modifiers : SpellModOp;
 
-            recovery = modOwner.petSpellMod(SpellModOp.cooldown, info, recovery, me);
-            categoryRecovery = modOwner.petSpellMod(SpellModOp.cooldown, info, categoryRecovery, me);
+            recovery = modOwner.petAuras.spellMod(SpellModOp.cooldown, info, recovery, me);
+            categoryRecovery = modOwner.petAuras.spellMod(SpellModOp.cooldown, info, categoryRecovery, me);
         }
         const cooldown = recovery > categoryRecovery ? recovery : categoryRecovery;
         if (cooldown <= 0)

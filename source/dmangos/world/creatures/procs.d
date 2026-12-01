@@ -68,7 +68,7 @@ mixin template CreatureProcs()
                 continue;
             float chance = event !is null && event.customChance ? event.customChance : aura.spell.casting.procChance;
             if (owner !is null)
-                chance = owner.petSpellMod(SpellModOp.chanceOfSuccess, aura.spell, chance, me);
+                chance = owner.petAuras.spellMod(SpellModOp.chanceOfSuccess, aura.spell, chance, me);
             // (no roll for none or a certainty: a hunter pet without Frenzy rolls nothing at its crits)
             if (chance <= 0 || (chance < 100 && uniform01(world_.random) * 100 >= chance))
                 continue;
