@@ -101,6 +101,7 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
         dungeons = context.dungeons;
         groupService = context.groupService;
         cluster.gatewayReachable = (ushort home) => linkedOwner(home).node != 0;
+        cluster.nodeReachable = (ushort target) => node.canSend(target);
         cluster.announcePresence = &announcePresence;
     }
 
@@ -393,11 +394,26 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
         HeldAccount waits;
         if (writes.mark && writes.writer && writes.writer != node.id)
         {
-            // Its incarnation in the view; a node not in it (incarnation 0) is gone already: its lease is waited out.
-            waits.writer = SimulationOwner(writes.writer, node.simulationOwner(writes.writer).incarnation);
+            // The process that queued them, as the state says (audit 2026-12-01, cluster finding 6: the view's at
+            // arrival may be a later start of it, which never says it wrote them). Gone from the view, it is lost:
+            // its lease is waited out.
+            waits.writer = SimulationOwner(writes.writer, writes.incarnation);
             waits.mark = writes.mark;
         }
         return waits;
+    }
+
+    /**
+     * Whether a sender of the held messages is only away for now: unlinked, but in the view as the same process. Its
+     * arrival waits for the link to come back rather than going (audit 2026-12-01, cluster finding 5); a sender gone
+     * from the view, or replaced by another process, is not waited for: its messages are dropped as they come up.
+     */
+    private bool senderAway(const ref HeldAccount held)
+    {
+        foreach (ref m; held.messages)
+            if (!linkedOwner(m.peer, true).incarnation && node.simulationOwner(m.peer).incarnation == m.incarnation)
+                return true;
+        return false;
     }
 
     /// The arrivals that can be loaded now, and what followed them, go on in order.
@@ -408,7 +424,7 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
         const now = MonoTime.currTime;
         uint[] ready;
         foreach (account, ref held; heldArrivals)
-            if (writesSettled(held, now))
+            if (writesSettled(held, now) && !senderAway(held))
                 ready ~= account;
         foreach (account; ready)
         {

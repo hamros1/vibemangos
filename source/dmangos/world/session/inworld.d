@@ -55,6 +55,7 @@ struct HandoffWrites
 {
     ushort writer;
     ulong mark;
+    ulong incarnation; /// the writer's process: an arrival waits for its writes, not a later start's (audit 2026-12-01)
 }
 
 /// How the player leaves its map (`leaveMap`).
@@ -506,6 +507,10 @@ private:
             return false;
         if (connection.gatewayHome.node && (cluster.gatewayReachable is null || !cluster.gatewayReachable(homeNode)))
             return false;
+        // Straight to the next node, the state goes on a link that stays: with none, the player stays here, rather
+        // than leave for a node that never hears of it (audit 2026-12-01, cluster finding 4).
+        if (!connection.gatewayHome.node && cluster.nodeReachable !is null && !cluster.nodeReachable(target))
+            return false;
         if (context.databaseStalled)
             return false;
         dueling.end(DuelEnd.fled); // a forced move (such as draining) ends it for both players
@@ -553,7 +558,7 @@ private:
         // Every write queued so far, the player's saves and its leaving among them: the next node waits for them.
         plain = null;
         auto writer = context.writer;
-        const writes = HandoffWrites(env.node, writer is null ? 0 : writer.mark);
+        const writes = HandoffWrites(env.node, writer is null ? 0 : writer.mark, context.incarnation);
         encode(plain, writes);
         w.putBytes(plain);
         w.put(homeNode); // last: `migrationHome` reads it there
@@ -585,7 +590,7 @@ private:
     {
         import dmangos.plaindata : decode;
 
-        enum size = ushort.sizeof + ulong.sizeof;
+        enum size = ushort.sizeof + ulong.sizeof + ulong.sizeof;
         HandoffWrites writes;
         if (state.length < size + 2)
             return writes;

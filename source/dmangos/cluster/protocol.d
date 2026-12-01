@@ -26,7 +26,7 @@ import dmangos.serialization : deserialize, LengthPrefix, serialize;
 @safe: // the compiler checks every function here
 
 /// Changes whenever a message changes; nodes speaking another version are turned away.
-enum ushort protocolVersion = 135; // `writesDone` says how far the writes have come, and the newest refused
+enum ushort protocolVersion = 136; // a handoff's writes name their writer's process (`HandoffWrites.incarnation`)
 
 /// Size of a frame header.
 enum frameHeaderSize = 16;
@@ -1457,7 +1457,7 @@ private enum ulong protocolFingerprint = () {
 }();
 
 /// The protocol version whose messages `protocolFingerprint` was recorded for, and the fingerprint.
-private enum recordedVersion = 135, recordedFingerprint = 0x4a0061468be6e52dUL;
+private enum recordedVersion = 136, recordedFingerprint = 0x4a0061468be6e52dUL;
 
 static assert(protocolVersion == recordedVersion && protocolFingerprint == recordedFingerprint,
     "the cluster messages (or protocolVersion) changed: if the messages changed, raise protocolVersion; then record "
