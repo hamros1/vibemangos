@@ -1129,14 +1129,17 @@ final class ClassRules
         }
     }
 
-    /// This player's aura on `target` ended: Wyvern Sting's sleep leaves its poison.
-    package(dmangos.world) void creatureAuraLost(Creature target, Aura aura)
+    /**
+     * This player's aura on `target`, a creature or a player, ended: Wyvern Sting's sleep leaves its poison ("when the
+     * target wakes up, the Sting causes ... Nature damage"), on a player as on a creature (audit 2026-12-01).
+     */
+    package(dmangos.world) void auraLostOn(UnitRef target, Aura aura)
     {
         me.physicalClasses.scorpidStingLost(target, aura); // Improved Scorpid Sting's stamina with it (dmangos.world.spells.physicalclasses)
-        if (!target.alive || !ofFamily(aura.spell, SpellFamily.hunter, 0x10000) || !aura.has(AuraType.modStun))
+        if (!target || !target.alive || !ofFamily(aura.spell, SpellFamily.hunter, 0x10000) || !aura.has(AuraType.modStun))
             return;
         if (const poison = rankSpell(wyvernStingPoison, aura.spell.id))
-            castCustom(poison, target.guid);
+            castCustom(poison, target.combatGuid);
     }
 
     /// The factor of a weapon ability's fixed bonus instead of its weapon percentage (`EffectWeaponDmg`): Ambush's.
