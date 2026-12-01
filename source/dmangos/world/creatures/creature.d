@@ -714,6 +714,9 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
     ushort eventShape;          /// the game event whose `game_event_creature_data` it was made with (0: none)
     /// The controller's `PLAYER_FLAGS` (free-for-all, contested), for the relations (`dmangos.world.combat.pvp`).
     uint controllerPlayerFlags;
+    /// The controller's duel, for the relations: its `PLAYER_DUEL_TEAM` and `PLAYER_DUEL_ARBITER` (0: none).
+    uint controllerDuelTeam;
+    ulong controllerDuelArbiter; /// ditto
     /// The pet's own state (`dmangos.world.creatures.pet`); null for any other creature.
     PetState petData;
 

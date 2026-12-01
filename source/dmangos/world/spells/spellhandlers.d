@@ -4774,7 +4774,7 @@ package(dmangos.world):
         ushort peer;
     }
 
-    /// From `first`, jump to the most injured eligible player within reach of the previous target.
+    /// From `first`, jump to the most injured eligible player (or pet of one) within reach of the previous target.
     SpellJump[] friendlyChainTargets(ulong first, uint count, Group group)
     {
         import dmangos.world.spells.damage : spellJumpRadius;
@@ -4804,6 +4804,16 @@ package(dmangos.world):
                 if (guid in taken || (group !is null && !group.isMember(guid)) || !assistable(guid))
                     continue;
                 consider(SpellJump(guid, other.position), other.session.player.missingHealth);
+            }
+            // The pets of those it may jump to, as they are (audit 2026-12-01, R08).
+            foreach (creature; me.map.creaturesNear(at, spellJumpRadius))
+            {
+                const owner = creature.petOwner;
+                if (!owner || !creature.alive || creature.guid in taken || (group !is null && !group.isMember(owner))
+                        || !assistable(owner) || !assistable(creature.guid))
+                    continue;
+                const most = creature.values.get!UNIT_FIELD_MAXHEALTH, left = creature.values.get!UNIT_FIELD_HEALTH;
+                consider(SpellJump(creature.guid, creature.position), most > left ? most - left : 0);
             }
             if (group !is null && cluster.sendPartyHeal !is null)
                 foreach (object; me.map.objectsNear(at, spellJumpRadius))

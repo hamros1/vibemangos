@@ -177,7 +177,9 @@ ReputationRank reactionTo(const Relating self, const Relating unit, const Client
     {
         if (unit.playerControlled)
         {
-            if (!self.player || !unit.player)
+            // Two players, or what they control: their players' duel, group and free-for-all, then their factions
+            // (a flagged ally's pet is no enemy: audit 2026-12-01, R12); something no player controls, neutral.
+            if (!self.hasControllingPlayer || !unit.hasControllingPlayer)
                 return ReputationRank.neutral;
             // Duelists: enemies of each other while their duel lasts.
             if (self.duelTeam && unit.duelTeam && self.duelArbiter == unit.duelArbiter)

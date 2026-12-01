@@ -763,6 +763,7 @@ unittest
     auto opponent = loggedIn(second, db, 9, "Anduin", at);
     auto defender = opponent.session.inWorld;
     const enemy = defender.player.guid;
+    apart(home, hunter, pet, defender);
     const flags = defender.player.values.get!UNIT_FIELD_FLAGS;
     defender.player.values.set!UNIT_FIELD_FLAGS(flags | UnitFlags.pvp);
     here.replicaCreated(second.nodeId, cell, enemy, encodePlayerState(defender.player, 0));
@@ -943,6 +944,7 @@ unittest
         opponent.write(Opcode.CMSG_TOGGLE_PVP, cast(const(ubyte)[]) [1]);
         auto enemy = opponent.session.inWorld;
         const enemyGuid = enemy.player.guid;
+        apart(home, player, attacker, enemy);
         here.replicaCreated(second.nodeId, cell, enemyGuid, encodePlayerState(enemy.player, 0));
         if (charm)
             commandAttack(enemyGuid);
@@ -1687,4 +1689,26 @@ unittest
     assert(caster.ai.castFor(map, lightning, session.player.guid, true) == ActionResult.ok);
     assert(session.player.values.get!UNIT_FIELD_HEALTH < heroHealth, "the player struck");
     assert(pet.values.get!UNIT_FIELD_HEALTH < petHealth, "and the pet the chain jumped to");
+}
+
+/**
+ * `owner` (and `controlled`) Horde, `enemy` Alliance, enemies of each other: the test data gives every race one
+ * faction template, and a flagged ally is no target for a pet (audit 2026-12-01, R12).
+ */
+private void apart(imported!"dmangos.world.core.context".WorldContext context,
+    imported!"dmangos.world.character".Character owner, imported!"dmangos.world.creatures.creature".Creature controlled,
+    imported!"dmangos.world.character".Character enemy)
+{
+    import dmangos.dbc : buildDbc;
+    import dmangos.world.data.clientdata : factionTemplateFormat;
+    import dmangos.world.objects.updatefields : UNIT_FIELD_FACTIONTEMPLATE;
+
+    enum uint players = 1, alliance = 2, horde = 4, monsters = 8, allianceTemplate = 901;
+    const own = owner.player.values.get!UNIT_FIELD_FACTIONTEMPLATE;
+    context.client.factionTemplates = typeof(context.client.factionTemplates).parse(buildDbc(factionTemplateFormat,
+        [[own, 2, 0, players | horde, horde, alliance | monsters, 0, 0, 0, 0, 0, 0, 0, 0],
+        [allianceTemplate, 1, 0, players | alliance, alliance, horde | monsters, 0, 0, 0, 0, 0, 0, 0, 0]]),
+        "FactionTemplate.dbc");
+    controlled.factionTemplate = context.client.factionTemplates.lookup(own);
+    enemy.player.values.set!UNIT_FIELD_FACTIONTEMPLATE(allianceTemplate);
 }

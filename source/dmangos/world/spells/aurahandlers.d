@@ -1239,6 +1239,37 @@ package(dmangos.world):
                     me.scriptHooks.spellEvent(aura.spell, AuraHeartbeat(EntityRef(aura.caster), EntityRef(me.player.guid), cast(ubyte) i));
     }
 
+    /**
+     * A tick of a player's aura on this one, its caster's doing, as on a creature: another player's drain or mana
+     * drain (a duel, world PvP); a player's damage over time, this one's own too (Hellfire's), by
+     * `auraapplication.periodicTick` (its script's amount, a partial resist, its caster's procs: audit 2026-12-01,
+     * R02 to R04). False if it is not one: the tick goes on as a creature's.
+     */
+    private bool tickedByPlayer(Aura aura, size_t i, uint amount)
+    {
+        import dmangos.world.spells.caster : Caster;
+
+        const type = aura.type(i);
+        const own = aura.caster == me.player.guid;
+        if (own && type != AuraType.periodicDamage)
+            return false;
+        auto by = own ? me : players.onlinePlayer(aura.caster);
+        if (by is null || by.map !is me.map || by.player is null)
+            return false;
+        if (type == AuraType.periodicLeech)
+            by.effects.leechTick(me.unit, aura, i, amount);
+        else if (type == AuraType.periodicManaLeech)
+            by.effects.manaLeechTick(me.unit, aura, i, amount);
+        else if (type == AuraType.periodicDamage)
+        {
+            auto caster = Caster.of(by);
+            imported!"dmangos.world.spells.auraapplication".periodicTick(caster, me.unit, aura, i);
+        }
+        else
+            return false;
+        return true;
+    }
+
     /// One periodic tick of an aura on this player.
     void selfTick(Aura aura, size_t i)
     {
@@ -1289,12 +1320,8 @@ package(dmangos.world):
             }
             return;
         case AuraType.periodicLeech, AuraType.periodicManaLeech:
-            // Another player's drain (a duel, world PvP): its caster's doing, as on a creature.
-            if (aura.caster != me.player.guid)
-                if (auto caster = players.onlinePlayer(aura.caster))
-                    if (caster.map is me.map && caster.player !is null)
-                        return aura.type(i) == AuraType.periodicLeech ? caster.effects.leechTick(me.unit, aura, i, amount)
-                            : caster.effects.manaLeechTick(me.unit, aura, i, amount);
+            if (tickedByPlayer(aura, i, amount)) // another player's drain: its caster's doing, as on a creature
+                return;
             if (aura.type(i) == AuraType.periodicManaLeech)
             {
                 if (aura.caster != me.player.guid && imported!"dmangos.world.objects".isPlayerGuid(aura.caster))
@@ -1313,6 +1340,8 @@ package(dmangos.world):
             goto case AuraType.periodicDamage; // a creature's: damage over time
         case AuraType.periodicDamage:
         {
+            if (tickedByPlayer(aura, i, amount)) // a player's, this one's own too (Hellfire's)
+                return;
             // A creature's damage over time (armor takes off physical, but for a bleed's).
             if (aura.caster == me.player.guid || amount == 0)
                 return;

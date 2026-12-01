@@ -391,16 +391,26 @@ private uint creaturePeriodicDamage(UnitRef victim, const(SpellInfo)* spell, uin
  */
 void periodicTick(ref Caster caster, imported!"dmangos.world.creatures.creature".Creature target, Aura aura, size_t i)
 {
-    import dmangos.world.combat.unit : Blow, dealDamage;
-
     if (!target.alive || !caster)
         return;
-    auto map = caster.map;
-    auto victim = map.unitOf(target);
+    periodicTick(caster, caster.map.unitOf(target), aura, i);
+}
+
+/**
+ * Ditto, on any unit: a player's damage over time on a player too, the tick a creature's is (its script's amount:
+ * Curse of Agony's; armor or a partial resist; the caster's procs on it: Nightfall, Vampiric Embrace; Hellfire's on
+ * its caster), a player's absorbs taking their share first (audit 2026-12-01, R02 to R04).
+ */
+void periodicTick(ref Caster caster, UnitRef victim, Aura aura, size_t i)
+{
+    import dmangos.world.combat.unit : Blow, dealDamage;
+
+    if (!victim || !victim.alive || !caster)
+        return;
     int scripted = aura.amount[i];
     if (auto p = caster.character)
         if (aura.period[i] > 0 && aura.maxDuration > 0)
-            scripted = p.scriptHooks.auraTick(aura.spell, i, target.guid, (aura.maxDuration - aura.duration) / aura.period[i],
+            scripted = p.scriptHooks.auraTick(aura.spell, i, victim.combatGuid, (aura.maxDuration - aura.duration) / aura.period[i],
                 aura.maxDuration / aura.period[i], aura.amount[i]);
     const amount = scripted > 0 ? cast(uint) scripted : 0;
     switch (aura.type(i))
@@ -411,12 +421,13 @@ void periodicTick(ref Caster caster, imported!"dmangos.world.creatures.creature"
         break;
     case AuraType.periodicDamage, AuraType.periodicLeech:
         const school = aura.spell.casting.school;
-        const damage = creaturePeriodicDamage(victim, aura.spell, caster.level, amount,
+        uint damage = creaturePeriodicDamage(victim, aura.spell, caster.level, amount,
             caster.targetResistance(victim.resistance(school), school));
         if (aura.type(i) == AuraType.periodicLeech)
             return leechTick(caster, victim, aura, i, damage);
-        periodicLog(caster, target.guid, aura, i, damage, school);
-        if (target.alive)
+        const absorbed = victim.kind == UnitKind.player ? victim.session.auras.absorbIncoming(school, damage) : 0;
+        periodicLog(caster, victim.combatGuid, aura, i, damage, school, absorbed);
+        if (victim.alive)
         {
             import dmangos.world.spells.modifiers : SpellModOp;
 
@@ -432,7 +443,7 @@ void periodicTick(ref Caster caster, imported!"dmangos.world.creatures.creature"
     case AuraType.periodicHealthFunnel:
         return funnelTick(caster, victim, aura, i, amount);
     case AuraType.periodicTriggerSpell:
-        if (caster.kind == UnitKind.creature && caster.creature is target)
+        if (caster.kind == UnitKind.creature && caster.creature is victim.creature)
         {
             import dmangos.world.creatures.eventai : EventTarget, castBesideCurrent, castTriggered;
 
