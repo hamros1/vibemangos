@@ -920,7 +920,7 @@ final class Surroundings
      * The client landed (`MSG_MOVE_FALL_LAND`, before its movement is taken): the fall's damage
      * (CMaNGOS `Player::HandleFall`). The flags looked at are those of the move before.
      */
-    package void landed(const MovementInfo movement)
+    package(dmangos.world) void landed(const MovementInfo movement)
     {
         if (me.taxi.flying || me.player.deathState != DeathState.alive || spared
             || me.player.movement.has(MovementFlags.onTransport) || me.player.auras.has(AuraType.hover)
@@ -934,7 +934,7 @@ final class Surroundings
     }
 
     /// After a movement packet: the fall's start (not after a knockback's acknowledgement).
-    package void trackFall(const MovementInfo movement, Opcode opcode)
+    package(dmangos.world) void trackFall(const MovementInfo movement, Opcode opcode)
     {
         if (opcode == Opcode.CMSG_MOVE_KNOCK_BACK_ACK)
             return;
@@ -957,7 +957,7 @@ final class Surroundings
      * Fell under the world (CMaNGOS `HandleMoverRelocation`, below -500): killed (as a fall, without the
      * durability), released, and at the graveyard.
      */
-    package void fellUnderMap()
+    package(dmangos.world) void fellUnderMap()
     {
         if (me.player.deathState == DeathState.alive)
             environmentalDamage(EnvironmentalDamage.fallToVoid, me.player.values.get!UNIT_FIELD_MAXHEALTH);

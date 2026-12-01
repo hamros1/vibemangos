@@ -39,7 +39,7 @@ package(dmangos.world):
         const changed = level != me.player.data.level;
         const info = me.player.changeLevel(level, me.env.worldData, me.env.clientData);
         if (changed)
-            me.player.restartLevelTime(me.secondsInWorld()); // the time played at me level starts again
+            me.player.restartLevelTime(me.secondsInWorld()); // the time played at this level starts again
         me.send(info);
         if (changed)
             levelRewardLetter(level);
@@ -84,7 +84,7 @@ package(dmangos.world):
                 now.time = me.serverTime();
                 me.map.sendToWatchers(me, speedSet(type, me.player.guid, now, speed));
             }
-        me.resetMovementCheck();
+        me.movement.resetMovementCheck();
     }
 
     /// An order that only names the player: root, unroot, water walk, land walk.

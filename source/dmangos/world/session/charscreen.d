@@ -359,7 +359,7 @@ mixin template CharacterLogin()
         sendLoginPackets(recovered);
         context.enterWorld(this, true); // after the player's own create block: now others see it, and it sees them
         env.worldDatabase.setOnline(guid, account.id, true, env.settings.realmId);
-        resetMovementCheck();
+        movement.resetMovementCheck();
         surroundings.startFallAt(player.position.z);
 
         // The group, which the character may have been in while offline.

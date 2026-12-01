@@ -1801,7 +1801,7 @@ unittest
     auto moving = client.session.inWorld;
     nodes[1].map(0).refreshVisibility(moving);
     const movement = moving.character.movement;
-    moving.movedOn(movement, Opcode.MSG_MOVE_HEARTBEAT);
+    moving.movement.movedOn(movement, Opcode.MSG_MOVE_HEARTBEAT);
     assert(mesh.log == ["migrate 1->2"], "moved to the creature's node");
     auto there = mesh.remotes[2][c.account];
     there.update(50.msecs);

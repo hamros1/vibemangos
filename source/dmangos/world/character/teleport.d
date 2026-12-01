@@ -448,7 +448,7 @@ package(dmangos.world):
         me.player.inventory.markAllSent();
         me.map.add(me, true);
         me.sendInitialPacketsAfterAddToMap();
-        me.resetMovementCheck();
+        me.movement.resetMovementCheck();
         me.surroundings.startFallAt(me.player.position.z);
         me.mounting.dismountOnArrival(); // a dungeon without mounts
         me.homebind.instanceValidityOnArrival(); // out of a dungeon: welcome again (`dmangos.world.character.homebind`)
@@ -521,7 +521,7 @@ package(dmangos.world):
         if (me.teleporting != Teleport.near || ack.guid != me.player.guid)
             return;
         me.teleporting = Teleport.none;
-        me.resetMovementCheck();
+        me.movement.resetMovementCheck();
         me.surroundings.startFallAt(me.player.position.z);
         me.pvp.pvpArrived();
         if (auto group = me.groups.of(me.player.guid))

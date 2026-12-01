@@ -1756,7 +1756,7 @@ unittest
         auto movement = me.player.movement;
         movement.position = at;
         me.player.movement = movement;
-        me.movedOn(movement, Opcode.MSG_MOVE_HEARTBEAT);
+        me.movement.movedOn(movement, Opcode.MSG_MOVE_HEARTBEAT);
         user.read();
     }
 
