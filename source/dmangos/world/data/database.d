@@ -1361,6 +1361,21 @@ abstract class MySqlWorldDatabaseBase : WorldDatabase, WriteLedger
             ~ ") ENGINE=InnoDB DEFAULT CHARSET=utf8 COMMENT='dmangos: the newest write of each stream carried out'")();
     }
 
+    /**
+     * The character tables the server writes whose engine takes no transaction (CMaNGOS ships them MyISAM): a write
+     * to one is not rolled back when its lease lapses before the commit (audit 2026-12-01, C3).
+     * `sql/character-innodb.sql` converts them.
+     */
+    string[] nonTransactionalTables()
+    {
+        string[] found;
+        foreach (row; characterDb.query!("SELECT table_name FROM information_schema.tables WHERE table_schema = "
+            ~ "DATABASE() AND engine <> 'InnoDB' AND table_name IN ('character_spell_cooldown', "
+            ~ "'character_forgotten_skills', 'game_event_status')")())
+            found ~= row.get!string(0);
+        return found;
+    }
+
     ulong appliedUpTo(uint stream)
     {
         auto rows = characterDb.query!"SELECT seq FROM dmangos_write_applied WHERE stream = ?"(stream);

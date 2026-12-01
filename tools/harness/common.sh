@@ -63,6 +63,8 @@ db_migrate() {
         LD_LIBRARY_PATH="$(dirname "$MYSQL_LIB")" "$MARIADB_ROOT/usr/bin/mariadb" -S "$SOCK" -u root "$LOGIN_DB_NAME" \
             < "$REPO/sql/$script" || { echo "the harness could not apply sql/$script" >&2; return 1; }
     done
+    LD_LIBRARY_PATH="$(dirname "$MYSQL_LIB")" "$MARIADB_ROOT/usr/bin/mariadb" -S "$SOCK" -u root "$CHARACTER_DB_NAME" \
+        < "$REPO/sql/character-innodb.sql" || { echo "the harness could not apply sql/character-innodb.sql" >&2; return 1; }
 }
 
 db_stop() {
