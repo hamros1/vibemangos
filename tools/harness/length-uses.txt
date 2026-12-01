@@ -16,7 +16,6 @@ world/core/map.d updateVisibility 209
 world/core/writebehind.d run 147
 world/creatures/casting.d prepareCast 159
 world/creatures/casting.d targetsFor 188
-world/creatures/dbscripts.d executeScriptCommand 385
 world/creatures/eventai.d act 229
 world/data/conditions.d evaluate 135
 world/data/worlddata.d load 134
