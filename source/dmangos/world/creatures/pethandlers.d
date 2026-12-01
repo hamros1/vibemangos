@@ -289,7 +289,7 @@ final class Pets
         v.set!UNIT_FIELD_POWER1(1, 0u);
         if (s.scale > 0)
             v.set!OBJECT_FIELD_SCALE_X(s.scale);
-        me.refreshPetPassives(creature); // its family's passive auras and its owner's talents' (`dmangos.world.creatures.petauras`)
+        me.petAuras.refreshPassives(creature); // its family's passive auras and its owner's talents' (`dmangos.world.creatures.petauras`)
         showPetStats(creature, full);
     }
 
@@ -554,7 +554,7 @@ final class Pets
         if (me.map.findObject(pet_.guid) is pet_)
             me.map.removeObject(pet_.guid);
         pet_ = null;
-        me.updatePetAreaAuras(); // what it gave its owner goes (dmangos.world.creatures.petauras)
+        me.petAuras.updatePetAreaAuras(); // what it gave its owner goes (dmangos.world.creatures.petauras)
         if (me.player !is null)
         {
             me.player.values.set!UNIT_FIELD_SUMMON(0UL);
@@ -1032,7 +1032,7 @@ final class Pets
                 load(*r);
             return;
         }
-        me.demonSummoned(); // a Demonic Sacrifice's effect is cancelled (dmangos.world.creatures.petauras)
+        me.petAuras.demonSummoned(); // a Demonic Sacrifice's effect is cancelled (dmangos.world.creatures.petauras)
         if (pet_ !is null)
             unsummon(PetSlot.notInSlot);
         foreach (r; savedPets())

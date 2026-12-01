@@ -763,7 +763,7 @@ mixin template CreatureCasting()
             {
                 import dmangos.world.spells.modifiers : SpellModOp;
 
-                time = owner.petSpellMod(SpellModOp.castingTime, spell, time, me);
+                time = owner.petAuras.spellMod(SpellModOp.castingTime, spell, time, me);
             }
         if (time <= 0)
         {
@@ -1612,7 +1612,7 @@ mixin template CreatureCasting()
     {
         int value = levelScaled(spell, i, effectValue(*spell, i, me.values.get!UNIT_FIELD_LEVEL, uniform01(world_.random)));
         if (auto owner = petModOwner())
-            value = owner.petEffectMod(spell, i, value, me);
+            value = owner.petAuras.effectMod(spell, i, value, me);
         else if (me.totemOwner)
             if (auto owner = world_.unit(me.totemOwner))
                 if (owner.session !is null && owner.session.player !is null)

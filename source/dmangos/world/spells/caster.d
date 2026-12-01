@@ -228,7 +228,7 @@ struct Caster
             auto owner = modOwner();
             if (owner is null)
                 return value;
-            return creature.petOwner ? owner.petSpellMod(op, spell, value, creature) : owner.spellMod(op, spell, value);
+            return creature.petOwner ? owner.petAuras.spellMod(op, spell, value, creature) : owner.spellMod(op, spell, value);
         }
     }
 

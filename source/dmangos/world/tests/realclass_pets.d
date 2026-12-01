@@ -413,8 +413,8 @@ unittest
             }
         }
         assert(seduced[with_] > 0, "Seduction landed");
-        lash[with_] = me.petEffectMod(spellOf(w, lashOfPain), 0, 1000, succubus);
-        kiss[with_] = me.petEffectMod(spellOf(w, soothingKiss), 0, -1000, succubus);
+        lash[with_] = me.petAuras.effectMod(spellOf(w, lashOfPain), 0, 1000, succubus);
+        kiss[with_] = me.petAuras.effectMod(spellOf(w, soothingKiss), 0, -1000, succubus);
     }
     assert(invisible[1] == cast(int)(invisible[0] * 1.3) && seduced[1] == cast(int)(seduced[0] * 1.3),
         format!"durations %s %s"(invisible, seduced));
