@@ -26,7 +26,7 @@ import dmangos.serialization : deserialize, LengthPrefix, serialize;
 @safe: // the compiler checks every function here
 
 /// Changes whenever a message changes; nodes speaking another version are turned away.
-enum ushort protocolVersion = 137; // a player's presence and replica name its ownership generation
+enum ushort protocolVersion = 138; // a service's news names its host's grant and its place in that host's news
 
 /// Size of a frame header.
 enum frameHeaderSize = 16;
@@ -1343,6 +1343,11 @@ struct ServiceNews
     ushort kind;       /// `ServiceKind`
     ulong news;        /// `newsId`
     @LengthPrefix!uint ubyte[] body_;
+    /// The grant of the service's region its host runs it under (0: none known), and the news's number among that
+    /// host's: news older than a node heard already (an earlier host's, late) is dropped (audit 2026-12-01, cluster
+    /// finding 10).
+    ulong epoch;
+    ulong sequence; /// ditto
 }
 
 // A reply's status is checked as it is read: a peer cannot put an unknown one in front of a final switch.
@@ -1462,7 +1467,7 @@ private enum ulong protocolFingerprint = () {
 }();
 
 /// The protocol version whose messages `protocolFingerprint` was recorded for, and the fingerprint.
-private enum recordedVersion = 137, recordedFingerprint = 0x290bd8a3c6ed794fUL;
+private enum recordedVersion = 138, recordedFingerprint = 0x2e33ba94a4090683UL;
 
 static assert(protocolVersion == recordedVersion && protocolFingerprint == recordedFingerprint,
     "the cluster messages (or protocolVersion) changed: if the messages changed, raise protocolVersion; then record "

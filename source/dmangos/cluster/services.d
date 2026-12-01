@@ -291,18 +291,22 @@ final class ServiceHost
         return starters.keys;
     }
 
-    /// Starts the service of `kind` here (granted to this node), from `state`; false if it cannot.
-    bool start(ServiceKind kind, const(ubyte)[] state = null)
+    /// Starts the service of `kind` here (granted to this node, under the grant `epoch` of its region), from
+    /// `state`; false if it cannot.
+    bool start(ServiceKind kind, const(ubyte)[] state = null, ulong epoch = 0)
     {
         auto starter = kind in starters;
         if (starter is null)
             return false;
         ServiceHandoff handoff;
+        if (!state.length && recover !is null)
+            state = recover(kind); // a cold start: what it last saved, its answers with it, if it saves any
         if (state.length)
             decode(state, handoff);
         if (auto old = kind in hosted)
             old.stop();
         hosted[kind] = (*starter)(handoff.state);
+        newsFrom[kind] = NewsMark(epoch, 0);
         foreach (ref answer; handoff.answers)
             if (answer.key.kind == kind)
                 rememberAnswer(answer.key, answer.reply);
@@ -315,17 +319,45 @@ final class ServiceHost
         auto h = kind in hosted;
         if (h is null)
             return null;
+        auto bytes = snapshot(kind);
+        h.stop();
+        hosted.remove(kind);
+        return bytes;
+    }
+
+    /// The service of `kind` here as `start` takes it up: its state and the answers it gave; null if not here.
+    ubyte[] snapshot(ServiceKind kind)
+    {
+        auto h = kind in hosted;
+        if (h is null)
+            return null;
         ServiceHandoff handoff;
         handoff.state = h.save();
         foreach (ref key; answeredOrder)
             if (key.kind == kind)
                 handoff.answers ~= SavedAnswer(key, answered[key]);
-        h.stop();
-        hosted.remove(kind);
         ubyte[] bytes;
         encode(bytes, handoff);
         return bytes;
     }
+
+    /**
+     * Saves the service of `kind` here with its answers (`snapshot`), where `checkpoint` keeps it: done by the
+     * service as its state changes, and here as it answers a call from another node, before the answer goes. A
+     * host that starts cold (`recover`) then answers a call sent again from memory, not by running it twice (audit
+     * 2026-12-01, cluster finding 3).
+     */
+    void checkpointNow(ServiceKind kind)
+    {
+        if (checkpoint !is null)
+            if (const bytes = snapshot(kind))
+                checkpoint(kind, bytes);
+    }
+
+    /// Where `checkpointNow` saves a service (a service it does not save is left alone); null: nowhere.
+    void delegate(ServiceKind kind, const(ubyte)[] saved) checkpoint;
+    /// What `checkpointNow` saved of a service, for a cold `start`; null (or empty) if none.
+    const(ubyte)[] delegate(ServiceKind kind) recover;
 
     /// Hosts `service` here, from now on; calls to its kind run here.
     void host(S)(S service)
@@ -546,6 +578,8 @@ final class ServiceHost
         if (remote)
             ++counts.served;
         rememberAnswer(key, reply);
+        if (remote)
+            checkpointNow(key.kind); // the answer with the state it made, before it goes
         return ServiceStatus.ok;
     }
 
@@ -608,6 +642,14 @@ final class ServiceHost
 
     private Listener[][ulong] listeners; // by `newsId`
 
+    private static struct NewsMark
+    {
+        ulong epoch, sequence;
+    }
+
+    private NewsMark[ServiceKind] newsFrom;  // the news this node's services gave: their grant, and how many
+    private NewsMark[ServiceKind] newsHeard; // the newest news heard of each service from elsewhere
+
     /**
      * `hear` gets every `News` the service `S` announces, wherever it runs: what each node must follow
      * of a service's state (the war effort's phase, say). A node listens from its start, before it knows
@@ -640,7 +682,8 @@ final class ServiceHost
             return;
         ubyte[] bytes;
         encode(bytes, news);
-        const message = ServiceNews(kindOf!S, id, bytes);
+        auto mark = &newsFrom.require(kindOf!S, NewsMark.init);
+        const message = ServiceNews(kindOf!S, id, bytes, mark.epoch, ++mark.sequence);
         sendNews(message);
     }
 
@@ -648,6 +691,15 @@ final class ServiceHost
     void receiveNews(ushort from, const ref ServiceNews news)
     {
         ++counts.heard;
+        // Older than what was heard of the service: an earlier host's, late (audit 2026-12-01, cluster finding 10).
+        // News of no known grant (a coordinator's own service, a test) is taken as it comes.
+        if (news.epoch)
+        {
+            auto newest = &newsHeard.require(cast(ServiceKind) news.kind, NewsMark.init);
+            if (news.epoch < newest.epoch || (news.epoch == newest.epoch && news.sequence <= newest.sequence))
+                return;
+            *newest = NewsMark(news.epoch, news.sequence);
+        }
         foreach (ref l; listeners.get(news.news, null))
             l.decoded(news.body_);
     }
@@ -962,4 +1014,89 @@ unittest
     a.announce!Counter(Other(5));
     assert(heardA.length == 1 && heardB.length == 1, "nobody listens for that");
     static assert(newsId!(Counter, Weather) != newsId!(Counter, Other));
+}
+
+// News of a service from its earlier host, come late, does not roll back what its later host said (audit
+// 2026-12-01, cluster finding 10); repeated news is heard once.
+unittest
+{
+    static struct Weather
+    {
+        uint zone;
+        string sky;
+    }
+
+    ServiceNews news(ulong epoch, ulong sequence, string sky)
+    {
+        ubyte[] bytes;
+        const weather = Weather(1, sky);
+        encode(bytes, weather);
+        return ServiceNews(kindOf!Counter, newsId!(Counter, Weather), bytes, epoch, sequence);
+    }
+
+    auto b = new ServiceHost;
+    b.self = 2;
+    string[] heard;
+    b.listen!(Counter, Weather)((const ref Weather w) { heard ~= w.sky; });
+    { const n = news(8, 1, "later host"); b.receiveNews(3, n); }
+    { const n = news(7, 5, "earlier host"); b.receiveNews(1, n); } // late
+    { const n = news(8, 1, "later host"); b.receiveNews(3, n); } // again
+    { const n = news(8, 2, "later still"); b.receiveNews(3, n); }
+    assert(heard == ["later host", "later still"]);
+}
+
+// A host that answered a call and fell before its reply came back starts cold from what it saved with the answer:
+// the call sent again is answered from memory, not run twice (audit 2026-12-01, cluster finding 3).
+unittest
+{
+    import core.time : msecs;
+
+    @Service(ServiceKind.example)
+    static struct Tally
+    {
+        uint count;
+        @Call uint bump(const ref Add request) { return count += request.amount; }
+        ubyte[] saveState() { ubyte[] b; encode(b, count); return b; }
+    }
+
+    Tally make(const(ubyte)[] state)
+    {
+        Tally t;
+        if (state.length)
+            decode(state, t.count);
+        return t;
+    }
+
+    const(ubyte)[] saved;
+    auto host = new ServiceHost, caller = new ServiceHost;
+    host.self = 1;
+    caller.self = 3;
+    host.peerIncarnation = (ushort id) => 30;
+    host.provide!Tally(&make);
+    host.checkpoint = (ServiceKind, const(ubyte)[] bytes) { saved = bytes.dup; };
+    assert(host.start(ServiceKind.example));
+    caller.placement = (ServiceKind) => ushort(1);
+    ServiceCall sent;
+    caller.sendCall = (ushort, const ref ServiceCall call) {
+        sent = ServiceCall(call.kind, call.call, call.origin, call.sequence, call.request.dup);
+        host.receiveCall(3, call); // run there; its reply is lost as the host falls
+        return true;
+    };
+    uint seen;
+    caller.call!(Tally.bump)(Add(3), (uint n) { seen = n; });
+    assert(host.local!Tally().count == 3 && saved.length && seen == 0);
+
+    // The same node starts again, cold: from what it saved.
+    auto again = new ServiceHost;
+    again.self = 1;
+    again.peerIncarnation = (ushort id) => 30;
+    again.provide!Tally(&make);
+    again.recover = (ServiceKind) => saved;
+    assert(again.start(ServiceKind.example) && again.local!Tally().count == 3);
+    again.sendReply = (ushort, const ref ServiceReply reply) {
+        caller.receiveReply(1, reply);
+        return true;
+    };
+    again.receiveCall(3, sent); // sent again
+    assert(again.local!Tally().count == 3 && seen == 3, "answered from memory: 3, not 6");
 }

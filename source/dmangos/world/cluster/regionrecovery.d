@@ -73,7 +73,7 @@ final class RegionRecoverer
                 info!"services: %s moves %s"(serviceOfMap(r.map), r.next ? format!"to node %s"(r.next) : "off");
             }
         foreach (ref r; gained)
-            if (isServiceMap(r.map) && world.services.start(serviceOfMap(r.map), arriving.get(r.id, null)))
+            if (isServiceMap(r.map) && world.services.start(serviceOfMap(r.map), arriving.get(r.id, null), r.epoch))
                 info!"services: %s runs here"(serviceOfMap(r.map));
 
         // A dungeon's region: its copies' creatures and objects go along, copy by copy, before what was
