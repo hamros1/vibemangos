@@ -81,6 +81,21 @@ triggers, events and items), `SpawnIndex` (world/objects/spawnindex.d: where eac
 `Traps` (world/objects/traps.d: the traps players step near), `TicketDesk` (world/gm/ticketdesk.d: the GM tickets' state beside their
 table), `ClusterHooks` (below).
 
+Since 2026-12-01 the context's own work has its own classes too, each built in the context's constructor from what
+it uses and reached as a field: `Sessions` (world/core/sessions.d: the node's sessions, the cluster node's
+`SessionHandler`), `RemotePlayers` (world/core/remoteplayers.d: what other nodes say of their players, and the hints
+that route to one until they do), `ScriptCredits` (world/core/scriptcredits.d: quest credit scripts on other nodes
+gave), `CreatureFactory` and `GameObjectFactory` (world/creatures/factory.d, world/objects/factory.d: making them
+from their spawns) and `Spawner` (world/core/spawner.d: which of a cell's spawns come up). Where a role declares one
+of their methods (`changeEntry`, `spawnDataFor`, `remotePlayer`, `heardFrom`), the context keeps a one-line forward.
+
+**What stays in the context, and why.** It is the composition root: it makes the subsystems and hands each its roles,
+and it runs the tick's phases (`update`: maps, deaths, the world). Making a map (`makeMap`) stays with it: most of it
+connects a new map and its dungeon script to a dozen subsystems, which is wiring. The roles' implementations stay
+with it where they read the context's own tables (the players online, the maps): a class of their own would only
+forward to it. A class is carved out when it is a subject someone would look for by name, not to lower a line
+count.
+
 The rules themselves (combat.d, experience.d, the spell formulas) take what they need as parameters, and stay so.
 
 Left on the context on purpose: the composition (world/main.d), the cluster bridge (world/cluster/bridge.d), which
