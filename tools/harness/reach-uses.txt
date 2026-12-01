@@ -31,6 +31,7 @@ world/gm/targets.d 20 account address allowsStaff blueSystemMessage build cluste
 world/instances/battleground.d 34 allowsStaff auras bags battlegrounds connection context death deliver dungeons env flushInventory flushPlayerChanges groupChanged grouping groups honor ids instanceId_ invasionHere npcs player players pvp quests remoteAddress reputations secondsInWorld services spells state_ transferring travel worldPvp zonePvp
 world/objects/gameobjecthandlers.d 27 actAtReplica auras battlefield cluster context crowdControl deliver env flushPlayerChanges gmActions grouping ids looting map mounting npcs player players quests rituals scripting send spells systemMessage transferring travel zonePvp
 world/objects/rituals.d 15 connection context deliver env fleet groupRelay groups ids map melee player players spells taxi travel
+world/session/queryhandlers.d 9 bags deliver env map melee player players secondsInWorld send
 world/session/scripthost.d 16 classRules context death env flushPlayerChanges gmActions instanceId_ map npcs player players remoteSpells scripting scripts spells unit
 world/social/auctionhandlers.d 9 account canUseItem deliver flushInventory flushPlayerChanges npcs player remoteAddress trading
 world/social/channelhandlers.d 4 context deliver env isStaff

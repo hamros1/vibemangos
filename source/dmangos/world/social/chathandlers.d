@@ -5,6 +5,7 @@ module dmangos.world.social.chathandlers;
 
 final class Chat
 {
+    import dmangos.protocol.chat : ClientEmote;
     import std.format : format;
     import dmangos.log;
     import dmangos.world.social.group : GroupUpdate;
@@ -34,8 +35,6 @@ final class Chat
     {
         this.me = me;
     }
-
-    import dmangos.protocol.chat : ClientEmote;
 
     /// The client tells a player who whispered this one that they are ignored (`CHAT_MSG_IGNORED`).
     @Handles(Opcode.CMSG_CHAT_IGNORED, WorldState.inWorld)

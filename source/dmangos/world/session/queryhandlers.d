@@ -1,0 +1,130 @@
+/**
+ * A player's queries: creatures', objects', items' and pages' texts, the time, its played time, inspecting another.
+ */
+module dmangos.world.session.queryhandlers;
+
+final class Queries
+{
+    import dmangos.protocol.item : ClientReadItem;
+    import dmangos.protocol.query : ClientItemNameQuery, ClientPageTextQuery;
+    import dmangos.world.session.queries : creatureQueryResponse, gameObjectQueryResponse, itemQueryResponse;
+    import dmangos.protocol.query : ServerCreatureQueryResponse;
+    import dmangos.protocol.query : ServerGameObjectQueryResponse;
+    import dmangos.protocol.query : ServerItemQueryResponse;
+    import dmangos.protocol.query : ServerPlayedTime;
+    import dmangos.protocol.query : ServerQueryTimeResponse;
+    import dmangos.protocol.packet : ClientGuid;
+    import dmangos.protocol.query : ClientItemQuerySingle;
+    import dmangos.protocol.query : ClientObjectQuery;
+    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.world.character : Character;
+    import dmangos.world.session : Handles, WorldState;
+    import dmangos.bytes;
+
+    private Character me;
+
+    ///
+    this(Character me)
+    {
+        this.me = me;
+    }
+
+    /// The client asks for a page (a book's, a letter's, a plaque's): it and each page after it, in turn.
+    @Handles(Opcode.CMSG_PAGE_TEXT_QUERY, WorldState.inWorld)
+    void handlePageTextQuery(const ClientPageTextQuery request)
+    {
+        uint page = request.page;
+        foreach (_; 0 .. 64) // a chain of pages, not a loop
+        {
+            if (page == 0)
+                break;
+            import dmangos.protocol.query : pageTextQueryResponse;
+
+            if (const p = page in me.env.worldData.pageTexts)
+            {
+                me.deliver(pageTextQueryResponse(page, p.text, p.next));
+                page = p.next;
+            }
+            else
+            {
+                me.deliver(pageTextQueryResponse(page, "Item page missing.", 0));
+                page = 0;
+            }
+        }
+    }
+
+    /// The client reads a carried item (one with pages): `SMSG_READ_ITEM_OK` and its guid; none there, not found.
+    @Handles(Opcode.CMSG_READ_ITEM, WorldState.inWorld)
+    void handleReadItem(const ClientReadItem request)
+    {
+        import dmangos.world.character.inventory : InventoryResult;
+
+        auto item = me.player.inventory[request.bag, request.slot];
+        if (item is null || item.proto is null || item.proto.details.pageText == 0)
+            return me.bags.sendEquipError(InventoryResult.itemNotFound);
+        me.deliver(imported!"dmangos.protocol.item".readItemOk(item.fullGuid));
+    }
+
+    @Handles(Opcode.CMSG_ITEM_QUERY_SINGLE, WorldState.inWorld)
+    void handleItemQuery(const ClientItemQuerySingle request)
+    {
+        me.send(ServerItemQueryResponse(itemQueryResponse(request.entry, request.entry in me.env.worldData.items,
+            me.env.worldData.spells)));
+    }
+
+    @Handles(Opcode.CMSG_CREATURE_QUERY, WorldState.inWorld)
+    void handleCreatureQuery(const ClientObjectQuery request)
+    {
+        me.send(ServerCreatureQueryResponse(creatureQueryResponse(request.entry,
+            request.entry in me.env.worldData.creatureTemplates)));
+    }
+
+    @Handles(Opcode.CMSG_GAMEOBJECT_QUERY, WorldState.inWorld)
+    void handleGameObjectQuery(const ClientObjectQuery request)
+    {
+        me.send(ServerGameObjectQueryResponse(gameObjectQueryResponse(request.entry,
+            request.entry in me.env.worldData.gameObjectTemplates)));
+    }
+
+    @Handles(Opcode.CMSG_QUERY_TIME, WorldState.inWorld)
+    void handleQueryTime()
+    {
+        me.send(ServerQueryTimeResponse(cast(uint) me.env.unixTime));
+    }
+
+    @Handles(Opcode.CMSG_PLAYED_TIME, WorldState.inWorld)
+    void handlePlayedTime()
+    {
+        const progress = me.player.progress(me.secondsInWorld());
+        me.send(ServerPlayedTime(progress.totalTime, progress.levelTime));
+    }
+
+    /// The client asks for an item's name (and its inventory type).
+    @Handles(Opcode.CMSG_ITEM_NAME_QUERY, WorldState.inWorld)
+    void handleItemNameQuery(const ClientItemNameQuery request)
+    {
+        const item = request.entry in me.env.worldData.items;
+        if (item is null)
+            return;
+        me.deliver(imported!"dmangos.protocol.query".itemNameQueryResponse(request.entry, item.details.name,
+            cast(uint) item.inventoryType));
+    }
+
+    /// The client inspects a player: one it may not attack, within 28 yards, is shown (`SMSG_INSPECT`).
+    @Handles(Opcode.CMSG_INSPECT, WorldState.inWorld)
+    void handleInspect(const ClientGuid request)
+    {
+        import dmangos.world.combat.relations : canAttack;
+
+        auto other = me.players.onlinePlayer(request.guid);
+        if (other is null || other.player is null || other.map !is me.map)
+            return;
+        const a = me.player.position, b = other.player.position;
+        if (a.distanceSq(b) > 28.0f ^^ 2)
+            return;
+        if (me.env.clientData.teamForRace(me.player.data.race) != me.env.clientData.teamForRace(other.player.data.race)
+            || (other !is me && canAttack(me.melee.relatingNow(), other.melee.relatingNow(), me.env.clientData)))
+            return;
+        me.deliver(imported!"dmangos.protocol.unit".inspect(request.guid));
+    }
+}
