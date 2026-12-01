@@ -607,6 +607,9 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
     /// Makes game objects from their spawns (`dmangos.world.objects.factory`).
     imported!"dmangos.world.objects.factory".GameObjectFactory objectFactory;
 
+    /// Which spawns of a cell come up as it loads (`dmangos.world.core.spawner`).
+    imported!"dmangos.world.core.spawner".Spawner spawner;
+
     /// The time source sessions use (ping pacing); tests replace it.
     MonoTime delegate() clock;
 
@@ -695,6 +698,8 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
             this, &spawnRandom, &terrain);
         objectFactory = new imported!"dmangos.world.objects.factory".GameObjectFactory(data, fleet_, this, scripts_,
             () => worldPvp);
+        spawner = new imported!"dmangos.world.core.spawner".Spawner(data, this, this, creatureFactory, objectFactory, loans_,
+            deadCreatures_, recovery, objectRespawns_, creaturePools, calendar, dungeons, links_);
         scriptLookup = new imported!"dmangos.world.data.scriptlookup".ScriptLookup(this, scripts_);
         spawns = new imported!"dmangos.world.objects.spawnindex".SpawnIndex(this);
         reportScripts();
@@ -853,15 +858,6 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
 
 
 
-    /// Whether a spawn is up in its pool (`pool_*`): in none, or rolled.
-    bool upInPool(PoolMember.Kind kind, uint guid)
-    {
-        if (kind == PoolMember.Kind.creature && creaturePools.manages(guid))
-            return creaturePools.selected(guid);
-        if (kind == PoolMember.Kind.gameObject && objectRespawns.gameObjectPools.manages(guid))
-            return objectRespawns.gameObjectPools.selected(guid);
-        return data.pools is null || data.pools.spawns(kind, guid);
-    }
 
     /**
      * A pooled spawn's respawn time is up: its pool rolls again (CMaNGOS's `UpdatePool`). True if it comes back
@@ -1197,13 +1193,13 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
             cluster.owns = (ulong cell) => cluster.ownsCell(id, cell) && !recovery.recoveryHolds(id, cell);
         else if (config.cluster.enabled)
             cluster.owns = (ulong cell) => !recovery.recoveryHolds(id, cell);
-        MapObject[] delegate(uint, ulong) spawner = &spawnCell;
+        MapObject[] delegate(uint, ulong) fill = &spawner.cell;
         if (instance)
-            spawner = (uint m, ulong cell) => dungeons.spawnCellIn(m, instance, cell);
+            fill = (uint m, ulong cell) => dungeons.spawnCellIn(m, instance, cell);
         auto mapTerrain = terrain(id);
         auto created = new Map(id, MapSettings(config.visibilityDistance, config.visibilityRelocationLimit,
             config.gridCleanUpDelay * 1000),
-            &serverTime, spawner, mapTerrain, cluster.owns, gameObjectModels is null ? null :
+            &serverTime, fill, mapTerrain, cluster.owns, gameObjectModels is null ? null :
                 new GameObjectCollision(gameObjectModels, client, &fleet.transportNow));
         created.instanceId = instance;
         created.questSpawnPhases = data.questSpawnPhases;
@@ -1731,73 +1727,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
         }
     }
 
-    /**
-     * The creatures and game objects of one cell, as it loads: each spawn's object, with a
-     * level and model chosen, its addon, equipment and model data looked up.
-     */
-    MapObject[] spawnCell(uint mapId, ulong cell)
-    {
-        import dmangos.world.objects.gameobject : GameObject;
 
-        MapObject[] spawned;
-        if (auto cells = mapId in data.creatureCells)
-            foreach (index; (*cells).get(cell, null))
-            {
-                const spawn = &data.creatureSpawns[index];
-                if (loans.creatureOnLoan(spawn.guid))
-                    continue;
-                if (const corpse = spawn.guid in deadCreatures.outdoorCorpses)
-                    if (corpse.expiresAt > unixTime)
-                    {
-                        auto where = existingMap(mapId);
-                        if (where is null || where.creatureAt(loans.loanGuid(spawn)) !is null)
-                            continue;
-                        try
-                        {
-                            const migrant = recovery.outdoorCorpseMigrant(*spawn, *corpse);
-                            if (auto restored = deadCreatures.restoreSavedCorpse(where, migrant))
-                            {
-                                spawned ~= restored;
-                                continue;
-                            }
-                        }
-                        catch (Exception error)
-                        {
-                            import dmangos.log : warning;
-                            warning!"map %s: could not read outdoor corpse %s: %s"(mapId, spawn.guid, error.msg);
-                        }
-                    }
-                if (deadCreatures.awaitingRespawn(spawn.guid))
-                    continue; // dead: it comes back when its time is up
-                if (!calendar.creatureInEvents(spawn.guid) || !dungeons.groupSpawnAllowed(existingMap(mapId), 0, spawn.guid))
-                    continue; // its game event or spawn group says it is away
-                if (!upInPool(PoolMember.Kind.creature, spawn.guid))
-                    continue; // another of its pool is up
-                if (auto creature = creatureFactory.make(spawn))
-                {
-                    spawned ~= creature;
-                    links.queueLinked(mapId, 0, creature);
-                }
-            }
-        if (auto cells = mapId in data.gameObjectCells)
-            foreach (index; (*cells).get(cell, null))
-                if (auto object = spawnWorldGameObject(data.gameObjectSpawns[index]))
-                    spawned ~= object;
-        return spawned;
-    }
-
-    package(dmangos.world) GameObject spawnWorldGameObject(const ref GameObjectSpawn spawn)
-    {
-        // Negative respawn times reserve the spawn for an event, a script or world PvP.
-        if ((spawn.respawnSeconds < 0 && !calendar.eventActivatesObject(spawn.guid)) || objectRespawns.gameObjectAwaitingRespawn(spawn.guid)
-            || !calendar.gameObjectInEvents(spawn.guid) || !upInPool(PoolMember.Kind.gameObject, spawn.guid)
-            || !dungeons.groupSpawnAllowed(existingMap(spawn.map), 1, spawn.guid))
-            return null;
-        auto object = objectFactory.make(spawn);
-        if (const saved = spawn.guid in objectRespawns.outdoorChests)
-            objectRespawns.restoreOutdoorChest(object, *saved);
-        return object;
-    }
 
 
 
@@ -4236,7 +4166,7 @@ unittest
             oldOwner.config.cluster.nodeId = 1;
             winner.config.cluster.nodeId = 2;
         }
-        const first = oldOwner.upInPool(kind, placements[0].guid) ? 0 : 1;
+        const first = oldOwner.spawner.upInPool(kind, placements[0].guid) ? 0 : 1;
         const second = 1 - first;
         const start = placements[first].guid, alternate = placements[second].guid;
         const startingGuid = makeGuid(HighGuid.unit, creatureInnkeeper, start);
@@ -4342,7 +4272,7 @@ unittest
         finalOwner.deadCreatures.respawnDue(clock);
         auto destination = finalOwner.map(0);
         destination.loadCell(homes[second]);
-        assert(!finalOwner.upInPool(kind, start) && finalOwner.deadCreatures.awaitingRespawn(alternate));
+        assert(!finalOwner.spawner.upInPool(kind, start) && finalOwner.deadCreatures.awaitingRespawn(alternate));
         assert(destination.creatureAt(alternateGuid) is null);
 
         clock += 11.seconds;
@@ -4363,11 +4293,11 @@ unittest
     // Upgrade from a pre-pool-state database whose pending spawn disagrees with the fresh seed.
     auto legacy = newDatabase();
     auto seeded = newNode(legacy);
-    const unseeded = seeded.upInPool(kind, placements[0].guid) ? placements[1].guid : placements[0].guid;
+    const unseeded = seeded.spawner.upInPool(kind, placements[0].guid) ? placements[1].guid : placements[0].guid;
     const inherited = seeded.unixTime + 10;
     legacy.saveCreatureRespawn(unseeded, inherited);
     auto upgraded = newNode(legacy);
-    assert(upgraded.upInPool(kind, unseeded) && upgraded.deadCreatures.awaitingRespawn(unseeded));
+    assert(upgraded.spawner.upInPool(kind, unseeded) && upgraded.deadCreatures.awaitingRespawn(unseeded));
     assert(legacy.loadCreaturePoolStates(realm)[pool].due == inherited);
 }
 
@@ -4422,7 +4352,7 @@ unittest
     auto original = worker(1), other = worker(2);
     GameObjectSpawn[] active;
     foreach (spawn; placements)
-        if (original.upInPool(kind, spawn.guid))
+        if (original.spawner.upInPool(kind, spawn.guid))
             active ~= spawn;
     assert(active.length == 2);
     GameObject place(WorldContext node, const ref GameObjectSpawn spawn)

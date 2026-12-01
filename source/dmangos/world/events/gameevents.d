@@ -252,7 +252,7 @@ final class EventCalendar
                         {
                             const spawn = &env.worldData.creatureSpawns[index];
                             if (spawn.guid !in env.worldData.creatureGameEvents || !creatureInEvents(spawn.guid)
-                                    || !world.dungeons.groupSpawnAllowed(m, 0, spawn.guid) || !world.upInPool(PoolMember.Kind.creature, spawn.guid))
+                                    || !world.dungeons.groupSpawnAllowed(m, 0, spawn.guid) || !world.spawner.upInPool(PoolMember.Kind.creature, spawn.guid))
                                 continue;
                             if (world.deadCreatures.awaitingRespawn(spawn.guid) || world.loans.creatureOnLoan(spawn.guid))
                                 continue;
@@ -270,7 +270,7 @@ final class EventCalendar
                             const spawn = &env.worldData.gameObjectSpawns[index];
                             if (!eventObject(spawn.guid) || !gameObjectInEvents(spawn.guid)
                                 || (spawn.respawnSeconds < 0 && !eventActivatesObject(spawn.guid))
-                                || !world.upInPool(PoolMember.Kind.gameObject, spawn.guid))
+                                || !world.spawner.upInPool(PoolMember.Kind.gameObject, spawn.guid))
                                 continue;
                             auto go = world.objectFactory.make(*spawn);
                             if (go.guid in present)

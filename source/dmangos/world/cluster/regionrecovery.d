@@ -144,7 +144,7 @@ final class RegionRecoverer
                 }
                 const home = cellKeyAt(spawn.x, spawn.y);
                 if (m.cellLoaded(home) && world.cluster.ownsCell(spawn.map, home))
-                    if (auto object = world.spawnWorldGameObject(*spawn))
+                    if (auto object = world.spawner.gameObject(*spawn))
                         m.addObject(object);
             }
         }
@@ -453,7 +453,7 @@ final class RegionRecoverer
         {
             const spawn = world.creatureSpawnOf(saved.spawn);
             if (spawn is null || spawn.map != where.id || world.dungeons.deadInInstance(instance, saved.spawn)
-                || !world.calendar.creatureInEvents(saved.spawn) || !world.upInPool(PoolMember.Kind.creature, saved.spawn)
+                || !world.calendar.creatureInEvents(saved.spawn) || !world.spawner.upInPool(PoolMember.Kind.creature, saved.spawn)
                 || world.cantSpawnWhileBossDead(*spawn, instance in world.dungeons.instances))
             {
                 env.worldDatabase.deleteDungeonFight(instance, saved.spawn);
@@ -756,7 +756,7 @@ final class RegionRecoverer
             if (highGuidOf(actor.actor) != HighGuid.gameObject
                 && ((actor.player && actor.savedAt + 300 <= env.unixTime) || world.deadCreatures.awaitingRespawn(spawn) || spawn in world.deadCreatures.outdoorCorpses
                 || (nativeFight && (world.loans.creatureOnLoan(spawn) || !world.calendar.creatureInEvents(spawn)
-                    || !world.upInPool(PoolMember.Kind.creature, spawn)))))
+                    || !world.spawner.upInPool(PoolMember.Kind.creature, spawn)))))
             {
                 env.worldDatabase.deleteQuestActor(env.settings.realmId, actor.actor);
                 continue;

@@ -174,7 +174,7 @@ final class CreatureLoans
             if (world.recovery.hasOutdoorRespawn(spawn.guid) && restoreLoanCorpse(map_, *spawn))
                 return;
             if (!world.deadCreatures.awaitingRespawn(spawn.guid) && world.calendar.creatureInEvents(spawn.guid)
-                && world.dungeons.groupSpawnAllowed(map_, 0, spawn.guid) && world.upInPool(PoolMember.Kind.creature, spawn.guid))
+                && world.dungeons.groupSpawnAllowed(map_, 0, spawn.guid) && world.spawner.upInPool(PoolMember.Kind.creature, spawn.guid))
                 if (auto creature = world.creatureFactory.make(spawn))
                     map_.addObject(creature);
         }
