@@ -548,6 +548,13 @@ final class CharacterStatements
             ~ "COMMENT='dmangos: the character names in use, claimed one statement at a time'")();
         characters.execute!("INSERT IGNORE INTO dmangos_character_name (name, guid) "
             ~ "SELECT name, guid FROM characters WHERE name <> ''")();
+        // A claim whose character never came (a crash after the claim, before the queued character was written:
+        // audit 2026-12-01, C5) frees its name a day on; a node's queue (its log, written at its next start) is
+        // never that old.
+        characters.execute!("ALTER TABLE dmangos_character_name ADD COLUMN IF NOT EXISTS "
+            ~ "claimed_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP")();
+        characters.execute!("DELETE n FROM dmangos_character_name n LEFT JOIN characters c ON c.guid = n.guid "
+            ~ "WHERE c.guid IS NULL AND n.claimed_at < NOW() - INTERVAL 1 DAY")();
     }
 
     /// See `WorldDatabase.claimName`.

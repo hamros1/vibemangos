@@ -146,8 +146,9 @@ private:
                 if (!allowTwoSide && (races[0] == 0
                     || env.clientData.teamForRace(races[0]) != env.clientData.teamForRace(request.race)))
                     return R.CHAR_CREATE_PVP_TEAMS_VIOLATION;
-                // The first row is only used for the faction check above.
-                haveSameRace = config.skipCinematics == 1 && races[1 .. $].canFind(request.race);
+                // Any of its characters (CMaNGOS's loop starts at the second row: the first one's race was missed,
+                // audit 2026-12-01).
+                haveSameRace = config.skipCinematics == 1 && races.canFind(request.race);
             }
         }
 
