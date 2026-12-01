@@ -264,15 +264,13 @@ final class CharacterStatements
         characters.transaction({
             characters.execute!"DELETE FROM characters WHERE guid = ?"(c.guid);
             characters.execute!("INSERT INTO characters (guid, account, name, race, class, gender, level, xp, money, "
-                ~ "playerBytes, playerBytes2, playerFlags, map, position_x, position_y, position_z, orientation, "
-                ~ "taximask, online, cinematic, totaltime, leveltime, rest_bonus, logout_time, is_logout_resting, "
-                ~ "resettalents_cost, resettalents_time, trans_x, trans_y, trans_z, trans_o, transguid, extra_flags, "
-                ~ "stable_slots, at_login, zone, death_expire_time, taxi_path, honor_highest_rank, honor_standing, "
-                ~ "stored_honor_rating, stored_dishonorable_kills, stored_honorable_kills, watchedFaction, drunk, "
-                ~ "health, power1, power2, power3, power4, power5, exploredZones, equipmentCache, ammoId, actionBars, "
-                ~ "fishingSteps) VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, 0, 0, 0, ?, 0, 0, "
-                ~ "0, 0, 0, 0, 0, 0, 0, 0, ?, ?, 0, '', 0, 0, 0, 0, 0, 4294967295, "
-                ~ "0, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0)")(
+                ~ "playerBytes, playerBytes2, playerFlags, map, position_x, position_y, position_z, orientation, taximask, online, "
+                ~ "cinematic, totaltime, leveltime, rest_bonus, logout_time, is_logout_resting, resettalents_cost, "
+                ~ "resettalents_time, trans_x, trans_y, trans_z, trans_o, transguid, extra_flags, stable_slots, "
+                ~ "at_login, zone, death_expire_time, taxi_path, watchedFaction, drunk, health, power1, power2, power3, "
+                ~ "power4, power5, exploredZones, equipmentCache, ammoId, actionBars, fishingSteps) VALUES (?, ?, ?, ?, "
+                ~ "?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, 0, 0, 0, ?, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, ?, ?, 0, "
+                ~ "'', 4294967295, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0)")(
                 c.guid, c.account, c.name, c.race, c.classId, c.gender, c.level, c.money, c.playerBytes,
                 c.playerBytes2, c.playerFlags, c.map, c.x, c.y, c.z, c.orientation, c.taxiMaskText, c.cinematic, now,
                 c.atLogin, c.zone, c.health, c.power[0], c.power[1], c.power[2], c.power[3], c.power[4],
