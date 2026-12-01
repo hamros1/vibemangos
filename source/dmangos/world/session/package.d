@@ -1556,7 +1556,7 @@ unittest
     {
         back = null;
         deliverWhisper(target.session.inWorld, from, "help", false,
-            (ulong sender) => target.session.inWorld.allowsWhispersFrom(sender),
+            (ulong sender) => target.session.inWorld.chat.allowsWhispersFrom(sender),
             (ubyte race) => cast(uint) context.client.teamForRace(race), (Opcode op, const(ubyte)[]) { back ~= op; });
     }
     whisperTo(&gm);

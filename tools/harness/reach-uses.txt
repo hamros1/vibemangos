@@ -34,6 +34,7 @@ world/objects/rituals.d 15 connection context deliver env fleet groupRelay group
 world/session/scripthost.d 16 classRules context death env flushPlayerChanges gmActions instanceId_ map npcs player players remoteSpells scripting scripts spells unit
 world/social/auctionhandlers.d 9 account canUseItem deliver flushInventory flushPlayerChanges npcs player remoteAddress trading
 world/social/channelhandlers.d 4 context deliver env isStaff
+world/social/chathandlers.d 25 account allowsStaff auras battlefield cluster commands context deliver env floodLines floodTime flushPlayerChanges gmTargets grouping groups guild isStaff map player players remoteAddress security send systemMessage teleporting
 world/social/grouphandlers.d 7 context deliver groups instanceId_ player players send
 world/social/guildhandlers.d 14 account cluster context deliver env flushInventory flushPlayerChanges ids isStaff npcs player players remoteAddress trading
 world/social/mailhandlers.d 8 account deliver flushInventory isStaff map player remoteAddress trading
