@@ -79,6 +79,8 @@ final class Travel
     private Groups groups;
     private MapDirectory maps;
 
+    package(dmangos.world) Teleport teleporting; /// the teleport under way: its destination and state
+
     ///
     this(Character me,
          Battlegrounds battlegrounds,
@@ -229,7 +231,7 @@ package(dmangos.world):
                 (ubyte abort) {
                     me.dungeonEntryAsked = MonoTime.init;
                     if (me.player is null || me.player.guid != asked || me.state_ != WorldState.inWorld || me.transferring
-                        || me.teleporting != Teleport.none)
+                        || teleporting != Teleport.none)
                         return;
                     if (abort)
                         return me.deliver(transferAborted(cast(TransferAbortReason) abort));
@@ -319,14 +321,14 @@ package(dmangos.world):
         }
         else if (entersCopy && (!instance || !admit(instance)))
             return false;
-        me.spellPull = typeof(me.spellPull).init;
+        me.moveOrders.spellPull = typeof(me.moveOrders.spellPull).init;
         if (me.player.data.map == mapId && instance == me.instanceId_)
         {
-            me.teleporting = Teleport.near;
+            teleporting = Teleport.near;
             me.player.movement.position = destination;
             MovementInfo order = me.player.movement;
             order.time = env.serverTime();
-            me.deliver(imported!"dmangos.protocol.movement".teleportAck(me.player.guid, me.moveOrderCounter++, order));
+            me.deliver(imported!"dmangos.protocol.movement".teleportAck(me.player.guid, me.moveOrders.counter++, order));
 
             // The others see the jump; then visibility at the new place.
             me.map.sendToWatchers(me, imported!"dmangos.protocol.movement".teleportSeen(me.player.guid, order));
@@ -353,7 +355,7 @@ package(dmangos.world):
             me.auras.interrupt(AuraInterrupt.leaveWorld | AuraInterrupt.moving | AuraInterrupt.turning);
             me.map.remove(me);
             // From here on the character is saved at its destination (a dungeon: its instance).
-            me.teleporting = Teleport.far;
+            teleporting = Teleport.far;
             // Where it was before going into an instance, for `.instance exit`.
             if (instance && me.instanceId_ == 0)
             {
@@ -467,9 +469,9 @@ package(dmangos.world):
     @Handles(Opcode.MSG_MOVE_WORLDPORT_ACK, WorldState.inWorld)
     void handleWorldportAck()
     {
-        if (me.teleporting != Teleport.far)
+        if (teleporting != Teleport.far)
             return;
-        me.teleporting = Teleport.none;
+        teleporting = Teleport.none;
         me.auras.interrupt(AuraInterrupt.enterWorld);
         me.sendInitialPacketsBeforeAddToMap();
         me.showShipsHere(); // before the player's own create block, as at login
@@ -518,7 +520,7 @@ package(dmangos.world):
      */
     package(dmangos.world) void updateRaidReset()
     {
-        if (me.instanceId == 0 || me.teleporting != Teleport.none)
+        if (me.instanceId == 0 || teleporting != Teleport.none)
             return;
         const at = dungeons.instanceResetAt(me.instanceId);
         if (at == 0)
@@ -548,9 +550,9 @@ package(dmangos.world):
     @Handles(Opcode.MSG_MOVE_TELEPORT_ACK, WorldState.inWorld)
     void handleTeleportAck(const ClientTeleportAck ack)
     {
-        if (me.teleporting != Teleport.near || ack.guid != me.player.guid)
+        if (teleporting != Teleport.near || ack.guid != me.player.guid)
             return;
-        me.teleporting = Teleport.none;
+        teleporting = Teleport.none;
         me.movement.resetMovementCheck();
         me.surroundings.startFallAt(me.player.position.z);
         me.pvp.pvpArrived();
@@ -562,7 +564,7 @@ package(dmangos.world):
     @Handles(Opcode.CMSG_AREATRIGGER, WorldState.inWorld)
     void handleAreaTrigger(const ClientAreaTrigger request)
     {
-        if (me.teleporting != Teleport.none)
+        if (teleporting != Teleport.none)
             return;
         const entry = env.clientData.areaTriggers.lookup(request.id);
         if (entry is null)
@@ -627,7 +629,7 @@ package(dmangos.world):
     /// The teleport GM commands use: nothing happens while a teleport is under way.
     package(dmangos.world) bool commandTeleport(uint mapId, Position destination, uint toInstance = uint.max)
     {
-        if (me.teleporting != Teleport.none)
+        if (teleporting != Teleport.none)
             return false;
         return teleportTo(mapId, destination, null, toInstance);
     }

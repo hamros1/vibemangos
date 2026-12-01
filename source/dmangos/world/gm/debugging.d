@@ -431,7 +431,7 @@ bool handleKnockBackCommand(Character gm, float speed = 5)
     const strength = speed == 0 ? 5 : speed;
     const facing = gm.player.position.orientation;
     // The packet: cos, sin, the speed, and two thirds of it upwards.
-    gm.send(ServerKnockBack(gm.player.guid, gm.moveOrderCounter++, cos(facing), sin(facing), strength, strength * 0.66f));
+    gm.send(ServerKnockBack(gm.player.guid, gm.moveOrders.counter++, cos(facing), sin(facing), strength, strength * 0.66f));
     gm.movement.resetMovementCheck();
     return true;
 }

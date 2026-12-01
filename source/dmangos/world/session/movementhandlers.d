@@ -100,7 +100,7 @@ final class PlayerMovement
         }
         // Until the client confirms a teleport, its movement packets are from before it; a player
         // logging out is rooted.
-        if (me.teleporting != Teleport.none || me.loggingOut)
+        if (me.travel.teleporting != Teleport.none || me.loggingOut)
             return false;
         // The fall it ends, judged before anything else (`dmangos.world.character.environment`).
         if (opcode == Opcode.MSG_MOVE_FALL_LAND)
@@ -131,30 +131,30 @@ final class PlayerMovement
         import std.algorithm.comparison : min;
         import std.math : abs;
 
-        if (me.spellPull.speed == 0)
+        if (me.moveOrders.spellPull.speed == 0)
             return false;
         const now = env.now();
-        const elapsed = (now - me.spellPull.sentAt).total!"msecs" / 1000.0f;
+        const elapsed = (now - me.moveOrders.spellPull.sentAt).total!"msecs" / 1000.0f;
         enum float networkSlackSeconds = 0.5f, positionSlack = 1;
-        if (elapsed > me.spellPull.distance / me.spellPull.speed + networkSlackSeconds)
+        if (elapsed > me.moveOrders.spellPull.distance / me.moveOrders.spellPull.speed + networkSlackSeconds)
         {
-            me.spellPull = typeof(me.spellPull).init;
+            me.moveOrders.spellPull = typeof(me.moveOrders.spellPull).init;
             return false;
         }
         const landing = opcode == Opcode.MSG_MOVE_FALL_LAND;
-        if (!me.spellPull.acknowledged || (!landing && !motion.has(MovementFlags.jumping)
+        if (!me.moveOrders.spellPull.acknowledged || (!landing && !motion.has(MovementFlags.jumping)
             && !motion.has(MovementFlags.fallingFar)))
             return false;
-        const dx = motion.position.x - me.spellPull.start.x, dy = motion.position.y - me.spellPull.start.y;
-        const forward = dx * me.spellPull.directionX + dy * me.spellPull.directionY;
-        const sideways = dx * me.spellPull.directionY - dy * me.spellPull.directionX;
-        const limit = min(me.spellPull.distance, me.spellPull.speed * (elapsed + networkSlackSeconds));
+        const dx = motion.position.x - me.moveOrders.spellPull.start.x, dy = motion.position.y - me.moveOrders.spellPull.start.y;
+        const forward = dx * me.moveOrders.spellPull.directionX + dy * me.moveOrders.spellPull.directionY;
+        const sideways = dx * me.moveOrders.spellPull.directionY - dy * me.moveOrders.spellPull.directionX;
+        const limit = min(me.moveOrders.spellPull.distance, me.moveOrders.spellPull.speed * (elapsed + networkSlackSeconds));
         if (forward < -positionSlack || forward > limit + positionSlack || abs(sideways) > positionSlack)
             return false;
         checkpoint = motion.position;
         checkpointTime = now;
         if (landing)
-            me.spellPull = typeof(me.spellPull).init;
+            me.moveOrders.spellPull = typeof(me.moveOrders.spellPull).init;
         return true;
     }
 
@@ -198,7 +198,7 @@ final class PlayerMovement
         import dmangos.world.objects.transports : passengerPosition;
 
         auto move = &me.player.movement;
-        if (me.map is null || me.teleporting != Teleport.none || !move.has(MovementFlags.onTransport)
+        if (me.map is null || me.travel.teleporting != Teleport.none || !move.has(MovementFlags.onTransport)
             || highGuidOf(move.transportGuid) != HighGuid.gameObject)
         {
             alignedElevator = 0;

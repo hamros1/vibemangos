@@ -249,10 +249,6 @@ final class Character : OnlinePlayer, Looter
         Player player;           // while in the world
         MonoTime enteredWorld;
 
-        // Teleports (the destination and the teleport's state) and the order counter of
-        // MSG_MOVE_TELEPORT_ACK.
-        Teleport teleporting;
-        uint moveOrderCounter;
         imported!"dmangos.world.gm.state".GmState gmState; // what its commands keep between one and the next
 
         // The update tick: the 20-second logout, regeneration, rest, saving.
@@ -263,7 +259,6 @@ final class Character : OnlinePlayer, Looter
         IntervalTimer saveTimer;
         IntervalTimer progressSaveTimer; // the progress alone, between full saves (`playerProgressSaveInterval`)
 
-        imported!"dmangos.world.objects.movement".SpellPullMotion spellPull; // a spell's pull under way
     }
 
     ///
@@ -779,10 +774,10 @@ final class Character : OnlinePlayer, Looter
         if (horizontal > 0)
         {
             const airtime = 1 + max(0.0f, 2 * vertical / jumpGravity);
-            spellPull = SpellPullMotion(p, x, y, horizontal, horizontal * airtime, env.now(), moveOrderCounter);
+            moveOrders.spellPull = SpellPullMotion(p, x, y, horizontal, horizontal * airtime, env.now(), moveOrders.counter);
         }
         else
-            spellPull = typeof(spellPull).init;
+            moveOrders.spellPull = typeof(moveOrders.spellPull).init;
         launchKnockback(x, y, horizontal, vertical);
     }
 
@@ -792,7 +787,7 @@ final class Character : OnlinePlayer, Looter
         import std.math : sqrt;
         import dmangos.world.objects.movement : jumpGravity, SpellPullMotion;
 
-        if (player is null || taxi.flying || !crowdControl.inControl || teleporting != Teleport.none)
+        if (player is null || taxi.flying || !crowdControl.inControl || travel.teleporting != Teleport.none)
             return;
         const start = player.position;
         const dx = caster.x - start.x, dy = caster.y - start.y;
@@ -801,8 +796,8 @@ final class Character : OnlinePlayer, Looter
             return;
         const time = distance / speed;
         const rise = (caster.z - start.z) / time + jumpGravity * time / 2;
-        spellPull = SpellPullMotion(start, dx / apart, dy / apart, speed, distance, env.now(), moveOrderCounter);
-        launchKnockback(spellPull.directionX, spellPull.directionY, speed, rise);
+        moveOrders.spellPull = SpellPullMotion(start, dx / apart, dy / apart, speed, distance, env.now(), moveOrders.counter);
+        launchKnockback(moveOrders.spellPull.directionX, moveOrders.spellPull.directionY, speed, rise);
     }
 
     private void launchKnockback(float cosine, float sine, float horizontal, float vertical)
@@ -811,7 +806,7 @@ final class Character : OnlinePlayer, Looter
 
         // The vertical speed is sent negated: the client counts upwards as negative, as in its jumps (CMaNGOS
         // `SendKnockBack`). Its acknowledgement shows the throw to others (`dmangos.world.character.moveorders`).
-        send(ServerKnockBack(player.guid, moveOrderCounter++, cosine, sine, horizontal, -vertical));
+        send(ServerKnockBack(player.guid, moveOrders.counter++, cosine, sine, horizontal, -vertical));
     }
 
     /// Up to `amount` of power `type` taken (a creature's drain or burn): what was taken.
@@ -948,7 +943,7 @@ final class Character : OnlinePlayer, Looter
     /// Between `SMSG_NEW_WORLD` and the client's `MSG_MOVE_WORLDPORT_ACK`.
     @property bool transferring() const
     {
-        return teleporting == Teleport.far;
+        return travel.teleporting == Teleport.far;
     }
 
     package(dmangos.world) uint instanceId_; // the dungeon instance it is in (0: none)

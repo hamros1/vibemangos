@@ -198,6 +198,9 @@ final class MoveOrders
 
     private Character me;
 
+    package(dmangos.world) uint counter; /// the number of the next movement order (its client acknowledges each, `MSG_MOVE_TELEPORT_ACK` among them)
+    package(dmangos.world) imported!"dmangos.world.objects.movement".SpellPullMotion spellPull; /// a spell's pull under way
+
     ///
     this(Character me)
     {
@@ -222,7 +225,7 @@ final class MoveOrders
     /// An order that names the player and counts (water walk, ...), chosen at run time.
     private void sendCountedOrder(MoveOrder order)
     {
-        me.deliver(movementOrder(order, me.player.guid, me.moveOrderCounter++));
+        me.deliver(movementOrder(order, me.player.guid, counter++));
     }
 
     /// `SMSG_FORCE_*_SPEED_CHANGE`: the player's speed for one kind of movement, which its client acknowledges.
@@ -230,7 +233,7 @@ final class MoveOrders
     {
         me.player.speeds[type] = speed;
         ++pendingSpeedAcks[type];
-        me.deliver(forceSpeedChange(type, me.player.guid, me.moveOrderCounter++, speed));
+        me.deliver(forceSpeedChange(type, me.player.guid, counter++, speed));
         me.movement.resetMovementCheck();
     }
 
@@ -324,8 +327,8 @@ final class MoveOrders
     {
         if (ack.guid != me.player.guid || !me.movement.takeMovement(ack.movement, Opcode.CMSG_MOVE_KNOCK_BACK_ACK))
             return;
-        if (me.spellPull.speed > 0 && ack.counter == me.spellPull.order)
-            me.spellPull.acknowledged = true;
+        if (spellPull.speed > 0 && ack.counter == spellPull.order)
+            spellPull.acknowledged = true;
         const m = &ack.movement;
         ByteWriter launch;
         launch.put(m.jumpCos);
@@ -545,7 +548,7 @@ unittest
             me.knockedBack(Position(start.x - 10, start.y, start.z), 30, 5);
         else
             me.pulledToward(goal, 1, 30);
-        assert(me.spellPull.speed == 30);
+        assert(me.moveOrders.spellPull.speed == 30);
         if (report != Report.unacknowledged)
         {
             MovementInfo launch;
@@ -553,10 +556,10 @@ unittest
             launch.flags = MovementFlags.jumping;
             ByteWriter ack;
             ack.put(me.player.guid);
-            ack.put(me.spellPull.order);
+            ack.put(me.moveOrders.spellPull.order);
             launch.write(ack);
             client.write(Opcode.CMSG_MOVE_KNOCK_BACK_ACK, ack.data);
-            assert(me.spellPull.acknowledged);
+            assert(me.moveOrders.spellPull.acknowledged);
         }
         now += (report == Report.expired ? 2500 : 600).msecs;
         MovementInfo move;

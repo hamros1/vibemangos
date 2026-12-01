@@ -119,7 +119,7 @@ final class Homebind
     /// Each tick (`Player::UpdateHomebindTime`): the countdown started, run, or cancelled.
     package void update(int ms)
     {
-        if (me.player is null || me.teleporting != Teleport.none)
+        if (me.player is null || me.travel.teleporting != Teleport.none)
             return;
         if (instanceValid || me.player.hasFlag(PlayerFlags.gm))
         {
