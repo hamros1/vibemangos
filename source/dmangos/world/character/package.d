@@ -80,7 +80,7 @@ import dmangos.world.character.exploration : Explorer;
 import dmangos.world.character.environment : Surroundings;
 import dmangos.world.character.moveorders : MoveOrders;
 import dmangos.world.session.inworld : InWorldHandlers;
-import dmangos.world.character.itemhandlers : ItemHandlers;
+import dmangos.world.character.itemhandlers : Bags;
 import dmangos.world.creatures.npchandlers : NpcServices;
 import dmangos.world.character.teleport : Teleport, Travel;
 import dmangos.world.core.context : Kickable, WorldContext;
@@ -128,7 +128,7 @@ final class Character : OnlinePlayer, Looter
     /// The connection its client talks through (here, or relaying to its home node).
     WorldSession connection;
 
-    mixin PacketDispatch!(Handles, "taxi", "mailbox", "auctioneer", "reputations", "talents", "trading", "dueling", "channels", "contacts", "enchanting", "professions", "homebind", "guardians", "crowdControl", "mounting", "pvp", "rituals", "durability", "grouping", "explorer", "itemUse", "procs", "moveOrders", "surroundings", "death", "looting", "honor", "physicalClasses", "spells", "petAuras", "pets", "scriptHooks", "classRules", "auras", "quests", "npcs", "effects", "melee", "travel", "objects", "guild", "zonePvp", "battlefield");
+    mixin PacketDispatch!(Handles, "taxi", "mailbox", "auctioneer", "reputations", "talents", "trading", "dueling", "channels", "contacts", "enchanting", "professions", "homebind", "guardians", "crowdControl", "mounting", "pvp", "rituals", "durability", "grouping", "explorer", "itemUse", "procs", "moveOrders", "surroundings", "death", "looting", "bags", "honor", "physicalClasses", "spells", "petAuras", "pets", "scriptHooks", "classRules", "auras", "quests", "npcs", "effects", "melee", "travel", "objects", "guild", "zonePvp", "battlefield");
 
     Taxi taxi; /// flight masters and the flight under way (`dmangos.world.character.taxihandlers`)
     Surroundings surroundings; /// the player in its surroundings: water, lava and slime, falls, the breath and fatigue bars
@@ -178,6 +178,7 @@ final class Character : OnlinePlayer, Looter
     Spells spells; /// the player's casting: casts, channels, ground areas, cooldowns, the effects' stage and the cast's recovery (`dmangos.world.spells.spellhandlers`)
     PhysicalClasses physicalClasses; /// the physical classes' rules: warriors' stances, hunters' stings, traps and heals (`dmangos.world.spells.physicalclasses`)
     Honor honor; /// honor: kills, points, ranks and their days (`dmangos.world.combat.honor`)
+    Bags bags; /// the player's bags: moving, splitting, destroying and wrapping items, the bank, buying, selling and repairs (`dmangos.world.character.itemhandlers`)
     Looting looting; /// loot windows, rolls, kill rewards and items stored from loot (`dmangos.world.character.loothandlers`)
 
     // `Looter`: what loot asks of the player, done by its looting part.
@@ -318,6 +319,7 @@ final class Character : OnlinePlayer, Looter
         grouping = new Grouping(this);
         death = new Death(this);
         looting = new Looting(this);
+        bags = new Bags(this);
         honor = new Honor(this);
         physicalClasses = new PhysicalClasses(this);
         spells = new Spells(this);
@@ -1000,6 +1002,60 @@ private:
         flushPlayerChanges();
     }
 
+    /// The character's inventory (its player's).
+    package(dmangos.world) @property imported!"dmangos.world.character.inventory".Inventory inventory()
+    {
+        return player.inventory;
+    }
+
+    /**
+     * Sends what the request changed and saves it; see the module documentation. One
+     * update carries it all: new and changed items, then the player's fields that point at them, then
+     * the items gone.
+     */
+    package(dmangos.world) void flushInventory(bool moneyChanged = false,
+        const imported!"dmangos.world.data.database".InstanceChestRecord chest = imported!"dmangos.world.data.database".InstanceChestRecord.init,
+        const imported!"dmangos.world.data.database".LootAwardKey award = imported!"dmangos.world.data.database".LootAwardKey.init, bool alreadySaved = false,
+        const imported!"dmangos.world.data.database".InstanceCorpseRecord corpse = imported!"dmangos.world.data.database".InstanceCorpseRecord.init,
+        const imported!"dmangos.world.data.database".PickpocketRecord pocket = imported!"dmangos.world.data.database".PickpocketRecord.init)
+    {
+        import dmangos.world.objects.updatefields : PLAYER_BYTES_2;
+
+        if (inventory.equipmentChanged)
+        {
+            talents.refreshEquipSpells(); // their equip spells on or off
+            talents.refreshEquipBoundPassives(); // the talents bound to a weapon or a shield
+            player.refreshEquipmentStats(env.worldData);
+        }
+        if (inventory.justEquipped.length)
+            itemUse.applyEquipCooldowns();
+        // Quest objectives that count items, first: a quest they complete changes the log's fields, which go
+        // out in the same update as the items.
+        if (inventory.hasChanges)
+            quests.itemsChanged();
+        UpdateData update;
+        inventory.writeUpdates(update);
+        player.addChanges(update, Viewer.self);
+        inventory.writeForgotten(update);
+        if (update.blockCount)
+            sendUpdate(update);
+        const changes = inventory.takeChanges();
+        flushPlayerChanges(false);
+        if (chest.spawn)
+            env.worldDatabase.saveChestAward(player.data.guid, player.money.amount, player.values[PLAYER_BYTES_2], changes, chest);
+        else if (corpse.spawn)
+            env.worldDatabase.saveCorpseAward(player.data.guid, player.money.amount, player.values[PLAYER_BYTES_2], changes, corpse);
+        else if (pocket.spawn)
+            env.worldDatabase.savePickpocketAward(player.data.guid, player.money.amount, player.values[PLAYER_BYTES_2], changes,
+                pocket);
+        else if (award.token)
+            env.worldDatabase.saveLootAward(award, 0, env.unixTime, player.money.amount, player.values[PLAYER_BYTES_2],
+                changes);
+        else if (!alreadySaved && (changes.length || moneyChanged))
+            env.worldDatabase.saveInventory(player.data.guid, player.money.amount, player.values[PLAYER_BYTES_2], changes);
+        bags.mailItemsAway();
+    }
+
     /**
      * Sends the player's changed fields to itself (unless `toSelf` is false: they were sent already),
      * and to each player who sees it the fields it may see: group mates and strangers see different
@@ -1077,7 +1133,6 @@ private:
     mixin CharacterLogin;
     mixin imported!"dmangos.world.character.records".SavedRecords;
     mixin InWorldHandlers;
-    mixin ItemHandlers;
     package(dmangos.world) GmAccess gmAccess;
 
     private void refreshGmAccess()

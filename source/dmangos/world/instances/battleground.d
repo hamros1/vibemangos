@@ -2764,7 +2764,7 @@ final class Battlefield
             delivered = inventory.store(destinations[i .. i + 1], item);
         if (delivered !is null)
         {
-            me.sendNewItem(delivered, carried, true, true);
+            me.bags.sendNewItem(delivered, carried, true, true);
             me.flushInventory(alreadySaved: true);
         }
         if (payment.mail.id)

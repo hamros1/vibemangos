@@ -1392,7 +1392,7 @@ private:
 
         auto item = player.inventory[request.bag, request.slot];
         if (item is null || item.proto is null || item.proto.details.pageText == 0)
-            return sendEquipError(InventoryResult.itemNotFound);
+            return bags.sendEquipError(InventoryResult.itemNotFound);
         deliver(imported!"dmangos.protocol.item".readItemOk(item.fullGuid));
     }
 

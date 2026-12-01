@@ -898,7 +898,7 @@ package(dmangos.world):
                 full |= me.player.inventory.canStoreNew(nullBag, nullSlot, dest, quest.rewItemId[i], quest.rewItemCount[i])
                     != InventoryResult.ok;
         if (full)
-            me.sendEquipError(InventoryResult.inventoryFull);
+            me.bags.sendEquipError(InventoryResult.inventoryFull);
         return !full;
     }
 
