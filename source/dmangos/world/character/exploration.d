@@ -19,6 +19,8 @@ final class Explorer
     import dmangos.world.social.group : Groups;
     import dmangos.world.session : Handles, WorldState;
     import dmangos.bytes : ByteWriter;
+    import dmangos.timer : IntervalTimer;
+    import core.time : seconds;
 
     import dmangos.world.core.worldenvironment : WorldEnvironment;
 
@@ -29,6 +31,13 @@ final class Explorer
     // What it uses of the world, handed at construction.
     private WorldContext context;
     private Groups groups;
+
+    // Zones: the once-a-second check, a zone the client announced (checked after its next move),
+    // and the 100 ms position checks.
+    package(dmangos.world) IntervalTimer zoneTimer = IntervalTimer(1.seconds);
+    package(dmangos.world) bool zoneUpdatePending;
+    package(dmangos.world) uint pendingZone;
+    package(dmangos.world) uint lastPositionCheck; // server time
 
     ///
     this(Character me, WorldEnvironment env, WorldContext context, Groups groups)
@@ -84,8 +93,8 @@ package(dmangos.world):
         }
         else
             me.player.area = me.player.data.zone;
-        me.zoneTimer.reset();
-        me.lastPositionCheck = env.serverTime() - 100; // the first move is checked
+        zoneTimer.reset();
+        lastPositionCheck = env.serverTime() - 100; // the first move is checked
     }
 
     /// The client thinks it entered `zone`; the next move tells.
@@ -99,8 +108,8 @@ package(dmangos.world):
                 updateZone(request.zone, request.zone);
             return;
         }
-        me.zoneUpdatePending = true;
-        me.pendingZone = request.zone;
+        zoneUpdatePending = true;
+        pendingZone = request.zone;
     }
 
     /**
@@ -109,21 +118,21 @@ package(dmangos.world):
      */
     void afterMove()
     {
-        if (me.zoneUpdatePending)
+        if (zoneUpdatePending)
         {
-            me.zoneUpdatePending = false;
+            zoneUpdatePending = false;
             uint[2] found;
             if (serverZoneAndArea(found))
             {
-                if (found[0] != me.pendingZone)
-                    trace!"'%s' announced zone %s, the map says %s"(me.player.data.name, me.pendingZone, found[0]);
+                if (found[0] != pendingZone)
+                    trace!"'%s' announced zone %s, the map says %s"(me.player.data.name, pendingZone, found[0]);
                 updateZone(found[0], found[1]);
             }
         }
         const now = env.serverTime();
-        if (now - me.lastPositionCheck >= 100) // a tenth of a second
+        if (now - lastPositionCheck >= 100) // a tenth of a second
         {
-            me.lastPositionCheck = now;
+            lastPositionCheck = now;
             checkAreaExplore();
             me.surroundings.updateEnvironment(); // water, lava (`dmangos.world.character.environment`)
         }
@@ -158,7 +167,7 @@ package(dmangos.world):
             if (const zoneName = env.clientData.areaName(zone))
                 context.channelCommand(me, ChannelOp.zoneChanged, null, zoneName);
         }
-        me.zoneTimer.reset();
+        zoneTimer.reset();
         updateArea(area);
         me.pvp.pvpZoneChanged(zone);
 

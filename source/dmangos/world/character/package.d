@@ -253,16 +253,7 @@ final class Character : OnlinePlayer, Looter
         // MSG_MOVE_TELEPORT_ACK.
         Teleport teleporting;
         uint moveOrderCounter;
-        bool triggerpassCheat;    // `.cheat triggerpass`: area triggers pass
-        bool cooldownCheat;       // `.cheat cooldown`: no cooldowns
-        bool castTimeCheat;       // `.cheat casttime`: every cast instant
-        bool godModeCheat;        // `.cheat god`: no damage taken
-        bool powerCheat;          // `.cheat power`: spells cost nothing
-        bool invincible;          // `.invincible`: creatures do not attack it
         imported!"dmangos.world.gm.state".GmState gmState; // what its commands keep between one and the next
-        bool[ulong] gmTargets;    // `.gm allowwhispers`: players who may whisper while the GM tag is on
-        uint floodLines;          // flood protection: chat lines counted until `floodTime`
-        long floodTime;
 
         // The update tick: the 20-second logout, regeneration, rest, saving.
         bool loggingOut;
@@ -272,18 +263,7 @@ final class Character : OnlinePlayer, Looter
         IntervalTimer saveTimer;
         IntervalTimer progressSaveTimer; // the progress alone, between full saves (`playerProgressSaveInterval`)
 
-        // Zones: the once-a-second check, a zone the client announced (checked after its next move),
-        // and the 100 ms position checks.
-        IntervalTimer zoneTimer = IntervalTimer(1.seconds);
-        bool zoneUpdatePending;
-        uint pendingZone;
-        uint lastPositionCheck; // server time
-
-        // The movement check: where the player was, and when.
-        Position checkpoint;
-        MonoTime checkpointTime;
-        imported!"dmangos.world.objects.movement".SpellPullMotion spellPull;
-        Position groupPositionAt; // where group members out of sight last heard the player was
+        imported!"dmangos.world.objects.movement".SpellPullMotion spellPull; // a spell's pull under way
     }
 
     ///
@@ -654,7 +634,7 @@ final class Character : OnlinePlayer, Looter
     /// See `UnitRef`.
     @property bool untouchable()
     {
-        return invincible || effects.feigningDeath;
+        return gmSession.invincible || effects.feigningDeath;
     }
 
     /// See `UnitRef`.
@@ -2018,17 +1998,17 @@ unittest
     client.say("Two");
     client.read();
     auto previous = client.session.inWorld;
-    const floodUntil = previous.floodTime, countedAt = first.unixTime - 6;
-    assert(previous.floodLines == 2);
+    const floodUntil = previous.chat.floodTime, countedAt = first.unixTime - 6;
+    assert(previous.chat.floodLines == 2);
     previous.regenTimer.elapsed = 1500.msecs;
     previous.restTimer.elapsed = 800.msecs;
-    previous.zoneTimer.elapsed = 400.msecs;
+    previous.explorer.zoneTimer.elapsed = 400.msecs;
     previous.player.setRestType(RestType.city, countedAt);
-    previous.zoneUpdatePending = true;
-    previous.pendingZone = 1519;
-    previous.triggerpassCheat = true;
-    previous.godModeCheat = true;
-    previous.gmTargets[8] = true;
+    previous.explorer.zoneUpdatePending = true;
+    previous.explorer.pendingZone = 1519;
+    previous.gmSession.triggerpassCheat = true;
+    previous.gmSession.godModeCheat = true;
+    previous.gmSession.allowedWhispers[8] = true;
     previous.player.gmTagOn = true; // `.gm on`, `.invisible`
     previous.player.setFlag(PlayerFlags.gm, true);
     previous.player.gmInvisible = true;
@@ -2038,10 +2018,10 @@ unittest
     const current = relay.remote.inWorld;
     assert(current.regenTimer.elapsed == 1500.msecs && current.restTimer.elapsed == 800.msecs);
     assert(current.player.restType == RestType.city && current.player.restCountedAt == countedAt);
-    assert(current.zoneTimer.elapsed == 400.msecs && current.zoneUpdatePending && current.pendingZone == 1519);
-    assert(current.triggerpassCheat && current.godModeCheat && !current.powerCheat && 8 in current.gmTargets);
+    assert(current.explorer.zoneTimer.elapsed == 400.msecs && current.explorer.zoneUpdatePending && current.explorer.pendingZone == 1519);
+    assert(current.gmSession.triggerpassCheat && current.gmSession.godModeCheat && !current.gmSession.powerCheat && 8 in current.gmSession.allowedWhispers);
     assert(current.player.gmTagOn && current.player.hasFlag(PlayerFlags.gm) && current.player.gmInvisible);
-    assert(current.floodLines == 2 && current.floodTime == floodUntil);
+    assert(current.chat.floodLines == 2 && current.chat.floodTime == floodUntil);
 
     client.read();
     client.say("Three");

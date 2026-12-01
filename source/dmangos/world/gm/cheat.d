@@ -28,11 +28,11 @@ bool handleShowCheatsCommand(Character gm)
         gm.systemMessage(name ~ "  " ~ state);
     }
 
-    status("No cooldowns", target.cooldownCheat);
-    status("Instant casts", target.castTimeCheat);
-    status("Damage immunity", target.godModeCheat);
-    status("Free casts", target.powerCheat);
-    status("Skip area requirements", target.triggerpassCheat);
+    status("No cooldowns", target.gmSession.cooldownCheat);
+    status("Instant casts", target.gmSession.castTimeCheat);
+    status("Damage immunity", target.gmSession.godModeCheat);
+    status("Free casts", target.gmSession.powerCheat);
+    status("Skip area requirements", target.gmSession.triggerpassCheat);
     return true;
 }
 
@@ -139,13 +139,13 @@ bool handleAuraStackCommand(Character gm, uint spell, uint stacks)
 /// `.cheat casttime [on|off]`.
 bool handleCastTimeCheatCommand(Character gm, Nullable!OnOff state)
 {
-    return gm.toggleCheat(state, "Instant casts", (Character c) => &c.castTimeCheat);
+    return gm.toggleCheat(state, "Instant casts", (Character c) => &c.gmSession.castTimeCheat);
 }
 
 /// `.cheat cooldown [on|off]`: on, every known spell's cooldown is cleared too.
 bool handleCooldownCheatCommand(Character gm, Nullable!OnOff state)
 {
-    return gm.toggleCheat(state, "No cooldowns", (Character c) => &c.cooldownCheat,
+    return gm.toggleCheat(state, "No cooldowns", (Character c) => &c.gmSession.cooldownCheat,
         (Character c) {
             foreach (spell; c.player.spells)
                 c.spells.clearCooldownFor(spell);
@@ -155,18 +155,18 @@ bool handleCooldownCheatCommand(Character gm, Nullable!OnOff state)
 /// `.cheat god [on|off]`.
 bool handleGodModeCommand(Character gm, Nullable!OnOff state)
 {
-    return gm.toggleCheat(state, "Damage immunity", (Character c) => &c.godModeCheat);
+    return gm.toggleCheat(state, "Damage immunity", (Character c) => &c.gmSession.godModeCheat);
 }
 
 /// `.cheat power [on|off]`.
 bool handlePowerCheatCommand(Character gm, Nullable!OnOff state)
 {
-    return gm.toggleCheat(state, "Free casts", (Character c) => &c.powerCheat);
+    return gm.toggleCheat(state, "Free casts", (Character c) => &c.gmSession.powerCheat);
 }
 
 /// `.cheat triggerpass [on|off]`.
 bool handleTriggerpassCheatCommand(Character gm, Nullable!OnOff state)
 {
-    return gm.toggleCheat(state, "Skip area requirements", (Character c) => &c.triggerpassCheat);
+    return gm.toggleCheat(state, "Skip area requirements", (Character c) => &c.gmSession.triggerpassCheat);
 }
 

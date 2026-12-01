@@ -739,14 +739,14 @@ private:
     {
         state.put(regenTimer.elapsed.total!"msecs");
         state.put(restTimer.elapsed.total!"msecs");
-        state.put(zoneTimer.elapsed.total!"msecs");
+        state.put(explorer.zoneTimer.elapsed.total!"msecs");
         state.put(cast(ubyte) player.restType);
         state.put(player.restCountedAt);
         state.put(player.innTrigger);
-        state.put(zoneUpdatePending);
-        state.put(pendingZone);
-        state.put(floodLines);
-        state.put(floodTime);
+        state.put(explorer.zoneUpdatePending);
+        state.put(explorer.pendingZone);
+        state.put(chat.floodLines);
+        state.put(chat.floodTime);
         gmSession.writeGmSession(state);
     }
 
@@ -763,15 +763,15 @@ private:
             throw new PacketException("invalid player session timer in handoff");
         regenTimer.elapsed = regen.msecs;
         restTimer.elapsed = rest.msecs;
-        zoneTimer.elapsed = zone.msecs;
+        explorer.zoneTimer.elapsed = zone.msecs;
         player.setRestType(restType, restCountedAt, inn);
-        zoneUpdatePending = state.read!bool;
-        pendingZone = state.read!uint;
-        floodLines = state.read!uint;
-        floodTime = state.read!long;
+        explorer.zoneUpdatePending = state.read!bool;
+        explorer.pendingZone = state.read!uint;
+        chat.floodLines = state.read!uint;
+        chat.floodTime = state.read!long;
         gmSession.readGmSession(state, false); // as they were there, for this session
         // The old node wrote the gateway's checkpoint of them before the move; with none to keep, nothing is there.
-        gmSessionKnown = gmSession.gmToggles() == 0 && gmTargets.length == 0;
+        gmSessionKnown = gmSession.gmToggles() == 0 && gmSession.allowedWhispers.length == 0;
         gmSession.gmSessionWritten = null;
         gmSession.gmTogglesWritten = 0;
     }
@@ -913,7 +913,7 @@ private:
             }
         }
 
-        if (zoneTimer.update(elapsed) && zoneTimer.consume())
+        if (explorer.zoneTimer.update(elapsed) && explorer.zoneTimer.consume())
         {
             explorer.checkZone();
             zonePvp.check(); // the towers' capture bar, the zones' buffs, the Silithyst (`dmangos.world.events.worldpvp`)

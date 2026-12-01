@@ -2957,7 +2957,7 @@ unittest
     {
         foreach (k; 0 .. tiles.length)
         {
-            s.heroes[k].session.inWorld.godModeCheat = false;
+            s.heroes[k].session.inWorld.gmSession.godModeCheat = false;
             s.hero(k).values.set!UNIT_FIELD_MAXHEALTH(100_000);
             s.hero(k).values.set!UNIT_FIELD_HEALTH(100_000);
         }
@@ -2983,7 +2983,7 @@ unittest
     const uint[3] initialHealth = [6_000, 400, 10_000];
     foreach (k, health; initialHealth)
     {
-        s.heroes[k].session.inWorld.godModeCheat = false;
+        s.heroes[k].session.inWorld.gmSession.godModeCheat = false;
         s.hero(k).values.set!UNIT_FIELD_MAXHEALTH(10_000);
         s.hero(k).values.set!UNIT_FIELD_HEALTH(health);
     }
@@ -3035,7 +3035,7 @@ unittest
         "the block intercepts only the sheltered player's ray");
     foreach (k; 0 .. 2)
     {
-        s.heroes[k].session.inWorld.godModeCheat = false;
+        s.heroes[k].session.inWorld.gmSession.godModeCheat = false;
         s.hero(k).values.set!UNIT_FIELD_MAXHEALTH(200_000);
         s.hero(k).values.set!UNIT_FIELD_HEALTH(200_000);
     }
@@ -3053,7 +3053,7 @@ private void mortal(Scene s)
     s.godlike = false;
     foreach (k; 0 .. s.heroes.length)
     {
-        s.heroes[k].session.inWorld.godModeCheat = false;
+        s.heroes[k].session.inWorld.gmSession.godModeCheat = false;
         s.hero(k).values.set!UNIT_FIELD_MAXHEALTH(1_000_000);
         s.hero(k).values.set!UNIT_FIELD_HEALTH(1_000_000);
     }
@@ -3748,7 +3748,7 @@ unittest
     s.moveHero(3, far);
     s.godlike = false;
     foreach (hero; s.heroes)
-        hero.session.inWorld.godModeCheat = false;
+        hero.session.inWorld.gmSession.godModeCheat = false;
     uint hp(size_t i) { return s.hero(i).values.get!UNIT_FIELD_HEALTH; }
     const full = hp(0), mana = s.hero(0).values.get!UNIT_FIELD_POWER1(Power.mana);
     auto kt = s.the(npcKelthuzad);

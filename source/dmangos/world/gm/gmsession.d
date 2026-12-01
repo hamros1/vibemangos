@@ -17,6 +17,14 @@ final class GmSession
     // What it uses of the world, handed at construction.
     private WorldEnvironment env;
 
+    package(dmangos.world) bool triggerpassCheat;    // `.cheat triggerpass`: area triggers pass
+    package(dmangos.world) bool cooldownCheat;       // `.cheat cooldown`: no cooldowns
+    package(dmangos.world) bool castTimeCheat;       // `.cheat casttime`: every cast instant
+    package(dmangos.world) bool godModeCheat;        // `.cheat god`: no damage taken
+    package(dmangos.world) bool powerCheat;          // `.cheat power`: spells cost nothing
+    package(dmangos.world) bool invincible;          // `.invincible`: creatures do not attack it
+    package(dmangos.world) bool[ulong] allowedWhispers; // `.gm allowwhispers`: players who may whisper while the GM tag is on
+
     ///
     this(Character me, WorldEnvironment env)
     {
@@ -53,12 +61,12 @@ final class GmSession
                 bits |= 1 << bit;
         }
 
-        flag(0, me.triggerpassCheat);
-        flag(1, me.cooldownCheat);
-        flag(2, me.castTimeCheat);
-        flag(3, me.godModeCheat);
-        flag(4, me.powerCheat);
-        flag(5, me.invincible);
+        flag(0, triggerpassCheat);
+        flag(1, cooldownCheat);
+        flag(2, castTimeCheat);
+        flag(3, godModeCheat);
+        flag(4, powerCheat);
+        flag(5, invincible);
         flag(6, me.player.gmTagOn);
         flag(7, me.player.hasFlag(PlayerFlags.gm));
         flag(8, me.player.gmInvisible);
@@ -68,8 +76,8 @@ final class GmSession
     package(dmangos.world) void writeGmSession(ref ByteWriter state) const
     {
         state.put(gmToggles());
-        state.put(cast(uint) me.gmTargets.length);
-        foreach (guid; me.gmTargets.byKey)
+        state.put(cast(uint) allowedWhispers.length);
+        foreach (guid; allowedWhispers.byKey)
             state.put(guid);
     }
 
@@ -89,24 +97,24 @@ final class GmSession
             return (bits & (1 << bit)) && (!allowedOnly || me.allowsStaff(gmToggleCapabilities[bit]));
         }
 
-        me.triggerpassCheat = on(0);
-        me.cooldownCheat = on(1);
-        me.castTimeCheat = on(2);
-        me.godModeCheat = on(3);
-        me.powerCheat = on(4);
-        me.invincible = on(5);
+        triggerpassCheat = on(0);
+        cooldownCheat = on(1);
+        castTimeCheat = on(2);
+        godModeCheat = on(3);
+        powerCheat = on(4);
+        invincible = on(5);
         me.player.gmTagOn = on(6);
         me.player.setFlag(PlayerFlags.gm, on(7));
         me.player.gmInvisible = on(8);
         const allowed = state.read!uint;
         if (allowed > state.remaining / ulong.sizeof)
             throw new PacketException("invalid GM whisper list");
-        me.gmTargets = null;
+        allowedWhispers = null;
         foreach (_; 0 .. allowed)
         {
             const guid = state.read!ulong;
             if (!allowedOnly || me.allowsStaff("staff.support"))
-                me.gmTargets[guid] = true;
+                allowedWhispers[guid] = true;
         }
     }
 
@@ -126,7 +134,7 @@ final class GmSession
         if (me.gmSessionKnown && !full && toggles == gmTogglesWritten)
             return;
         string state;
-        if (toggles || me.gmTargets.length)
+        if (toggles || allowedWhispers.length)
         {
             ByteWriter checkpoint;
             checkpoint.put(gmSessionVersion);

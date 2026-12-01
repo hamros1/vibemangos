@@ -957,7 +957,7 @@ package(dmangos.world):
         }
         if (!triggered)
         {
-            c.timer = me.castTimeCheat || me.trading.tradeSpellCompleting ? 0 : max(0, cast(int)(spellMod(SpellModOp.castingTime, spell,
+            c.timer = me.gmSession.castTimeCheat || me.trading.tradeSpellCompleting ? 0 : max(0, cast(int)(spellMod(SpellModOp.castingTime, spell,
                 castTime(*spell, env.clientData, me.player.data.level)) * me.player.auras.castTimeFactor()));
             c.castTime = c.timer;
             pushbacks = 0;
@@ -2574,7 +2574,7 @@ package(dmangos.world):
         {
             if (generic.active)
                 return SpellCastResult.spellInProgress;
-            if (!me.cooldownCheat)
+            if (!me.gmSession.cooldownCheat)
                 if (const at = spell.id in spellReadyAt)
                     if (*at > now)
                         return SpellCastResult.notReady;
@@ -2582,14 +2582,14 @@ package(dmangos.world):
             // healing potions' 4, though its spell has none: `Player::IsSpellReady` with the item).
             if (const category = me.itemUse.cooldownCategoryOf(spell, itemEntry))
                 if (const at = category in categoryReadyAt)
-                    if (*at > now && !me.cooldownCheat)
+                    if (*at > now && !me.gmSession.cooldownCheat)
                         return SpellCastResult.notReady;
-            if (spell.casting.startRecoveryCategory == 133 && gcdReadyAt > now && !me.cooldownCheat)
+            if (spell.casting.startRecoveryCategory == 133 && gcdReadyAt > now && !me.gmSession.cooldownCheat)
                 return SpellCastResult.notReady;
             // Its school locked out by an interrupt: only a spell that silence stops (`PreventionType`), not
             // Arcane Shot or a Serpent Sting (`WorldObject::IsSpellReady`).
             if (spell.casting.preventionType == 1 && spell.casting.school < schoolLockedUntil.length
-                    && schoolLockedUntil[spell.casting.school] > now && !me.cooldownCheat)
+                    && schoolLockedUntil[spell.casting.school] > now && !me.gmSession.cooldownCheat)
                 return SpellCastResult.notReady;
             if ((spell.attributes & spellAttrNotInCombat) && me.melee.inCombat)
                 return SpellCastResult.affectingCombat;
@@ -2911,7 +2911,7 @@ package(dmangos.world):
     /// The power `spell` costs this player.
     package(dmangos.world) int costOf(const ref SpellInfo spell)
     {
-        if (me.powerCheat)
+        if (me.gmSession.powerCheat)
             return 0;
         const level = me.player.data.level;
         const createMana = me.player.stats.baseMana, createHealth = me.player.stats.baseHealth;
@@ -3173,7 +3173,7 @@ package(dmangos.world):
             // Nature's Swiftness: `SPELL_ATTR_COOLDOWN_ON_EVENT`) when its aura ends (`cooldownEvent`), the spell
             // held in use until then.
             enum uint cooldownOnEvent = 0x02000000;
-            if (spell.attributes & cooldownOnEvent && !me.cooldownCheat)
+            if (spell.attributes & cooldownOnEvent && !me.gmSession.cooldownCheat)
             {
                 eventCooldowns[spell.id] = c.castItemEntry;
                 spellReadyAt[spell.id] = MonoTime.max;
@@ -4190,7 +4190,7 @@ package(dmangos.world):
                     }
         recovery = spellMod(SpellModOp.cooldown, spell, recovery);
         categoryRecovery = spellMod(SpellModOp.cooldown, spell, categoryRecovery);
-        if (me.cooldownCheat || (recovery <= 0 && (!category || categoryRecovery <= 0)))
+        if (me.gmSession.cooldownCheat || (recovery <= 0 && (!category || categoryRecovery <= 0)))
             return false;
         if (recovery > 0)
             spellReadyAt[spell.id] = now + recovery.msecs;

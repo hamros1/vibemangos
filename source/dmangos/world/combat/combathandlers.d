@@ -95,7 +95,7 @@ final class Melee
      */
     package(dmangos.world) void takeBlow(UnitRef attacker, uint damage, const Blow blow)
     {
-        if (me.player is null || me.player.values.get!UNIT_FIELD_HEALTH == 0 || me.godModeCheat)
+        if (me.player is null || me.player.values.get!UNIT_FIELD_HEALTH == 0 || me.gmSession.godModeCheat)
             return;
         const swing = blow.kind == BlowKind.melee;
         if (swing && blow.melee.outcome == MeleeHitOutcome.evade)

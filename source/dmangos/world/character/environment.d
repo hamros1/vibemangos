@@ -584,7 +584,7 @@ final class Surroundings
     /// Game masters with their tag on (CMaNGOS `IsGameMaster`) and `.cheat god` take no environmental damage.
     private bool spared()
     {
-        return me.player.gmTagOn || me.godModeCheat;
+        return me.player.gmTagOn || me.gmSession.godModeCheat;
     }
 
     /// How tall the player is, for how deep it is in water: its own model's (not a mount's or a form's).

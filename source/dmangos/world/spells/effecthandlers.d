@@ -558,8 +558,8 @@ final class SpellEffects
     private void arriveAt(Position at)
     {
         me.player.movement.position = at;
-        me.checkpoint = at;
-        me.checkpointTime = env.now();
+        me.movement.checkpoint = at;
+        me.movement.checkpointTime = env.now();
         me.map.relocated(me);
     }
 

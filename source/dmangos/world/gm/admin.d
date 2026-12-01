@@ -1034,7 +1034,7 @@ bool handleAllowWhispersCommand(Character gm, Rest name)
     string found;
     if (!gm.findPlayerAnywhere(name, guid, found))
         return true;
-    gm.gmTargets[guid] = true;
+    gm.gmSession.allowedWhispers[guid] = true;
     gm.blueSystemMessage(format!"Now accepting whispers from %s."(found));
     return true;
 }
@@ -1048,7 +1048,7 @@ bool handleBlockWhispersCommand(Character gm, Rest name)
     string found;
     if (!gm.findPlayerAnywhere(name, guid, found))
         return true;
-    gm.gmTargets.remove(guid);
+    gm.gmSession.allowedWhispers.remove(guid);
     gm.blueSystemMessage(format!"Now blocking whispers from %s."(found));
     return true;
 }
