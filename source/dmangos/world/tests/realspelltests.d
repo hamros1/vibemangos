@@ -1505,7 +1505,7 @@ unittest
     {
         ushort owner;
         Map[ushort] peers;
-        void create(ushort peer, uint map, ulong cell, ulong guid, const(ubyte)[] state)
+        void create(ushort peer, uint map, ulong cell, ulong guid, const(ubyte)[] state, ulong ownership)
         {
             peers[peer].replicaCreated(owner, cell, guid, state);
         }

@@ -34,6 +34,10 @@ final class RemotePlayers
         auto players = &remoteByNode.require(node, null);
         foreach (ref e; entries)
         {
+            // Another node has it under a later ownership: this is news from before it left here (audit 2026-12-01,
+            // cluster finding 7).
+            if (laterElsewhere(node, e))
+                continue;
             foreach (peer, ref known; remoteByNode)
                 if (peer != node)
                     known.remove(e.guid);
@@ -42,6 +46,16 @@ final class RemotePlayers
         }
         foreach (guid; gone)
             (*players).remove(guid);
+    }
+
+    private bool laterElsewhere(ushort node, const ref PresenceEntry e)
+    {
+        foreach (peer, ref known; remoteByNode)
+            if (peer != node)
+                if (auto held = e.guid in known)
+                    if (held.entry.ownership > e.ownership)
+                        return true;
+        return false;
     }
 
     /// Node `node` is gone, and its players with it.
@@ -123,4 +137,20 @@ final class RemotePlayers
     {
         lastHeard[guid] = Heard(node, MonoTime.currTime, level);
     }
+}
+
+/// A player's presence from the node it left, late, does not take it from the node it went to (audit 2026-12-01,
+/// cluster finding 7); a later login or handoff anywhere does.
+unittest
+{
+    import dmangos.cluster.protocol : PresenceEntry;
+
+    auto players = new RemotePlayers;
+    players.presence(3, false, [PresenceEntry(guid: 9, name: "Jaina", ownership: 6)], null); // the new owner, first
+    players.presence(2, false, [PresenceEntry(guid: 9, name: "Jaina", ownership: 5)], null); // the old owner, late
+    assert(players.find(9) !is null && players.find(9).node == 3, "the later owner's");
+    players.presence(2, false, null, [9]); // the old owner's `gone`: not the new owner's player
+    assert(players.find(9) !is null && players.find(9).node == 3);
+    players.presence(2, false, [PresenceEntry(guid: 9, name: "Jaina", ownership: 7)], null); // back there, later
+    assert(players.find(9).node == 2);
 }

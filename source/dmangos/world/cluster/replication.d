@@ -26,8 +26,9 @@ import dmangos.world.objects.updatefields : TypeId, UNIT_DYNAMIC_FLAGS;
 /// Sends replicas of a map's own objects to the nodes that want them.
 interface Replicator
 {
-    /// `peer` now holds a replica of `guid`, in cell `cell`, with this state (`encodeState`).
-    void create(ushort peer, uint map, ulong cell, ulong guid, const(ubyte)[] state);
+    /// `peer` now holds a replica of `guid`, in cell `cell`, with this state (`encodeState`); a player's, its
+    /// ownership generation (`Player.ownership`; 0: none).
+    void create(ushort peer, uint map, ulong cell, ulong guid, const(ubyte)[] state, ulong ownership);
 
     /// Fields of `guid` changed (`encodeSlots`).
     void values(ushort peer, uint map, ulong guid, const(ubyte)[] slots);
@@ -190,6 +191,7 @@ final class Replica : Replicable, Moving, PerViewer
 {
     immutable ulong guid_;
     immutable ushort owner;     /// the node that simulates the real object
+    ulong ownership;            /// a player's ownership generation there (`ReplicaCreate.ownership`); 0: none
     private
     {
         UpdateValues values_;

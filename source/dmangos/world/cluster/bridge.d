@@ -473,9 +473,9 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
 
     // Replicator: this node's objects, to the nodes that want them.
 
-    void create(ushort peer, uint map, ulong cell, ulong guid, const(ubyte)[] state)
+    void create(ushort peer, uint map, ulong cell, ulong guid, const(ubyte)[] state, ulong ownership)
     {
-        node.sendTo(peer, ReplicaCreate(map, cell, guid, cast(ubyte[]) state));
+        node.sendTo(peer, ReplicaCreate(map, cell, guid, cast(ubyte[]) state, ownership));
     }
 
     void values(ushort peer, uint map, ulong guid, const(ubyte)[] slots)
@@ -1162,7 +1162,7 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
             flags |= PresenceFlags.staff;
         return PresenceEntry(p.guid, p.data.name, p.data.account, p.data.race, p.data.classId,
             cast(ubyte) p.data.level, p.data.gender, p.data.zone, flags, cast(ubyte) who.security, p.autoReply,
-            who.isStaff ? who.staffRoles : null);
+            who.isStaff ? who.staffRoles : null, p.ownership);
     }
 
     /// Publish a player's arrival or departure before other actions can use their presence.
@@ -1565,9 +1565,9 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
         maps.map(map).peerInterest(peer, added, removed);
     }
 
-    void replicaCreate(ushort peer, uint map, ulong cell, ulong guid, const(ubyte)[] state)
+    void replicaCreate(ushort peer, uint map, ulong cell, ulong guid, const(ubyte)[] state, ulong ownership)
     {
-        maps.map(map).replicaCreated(owner: peer, cell: cell, guid: guid, state);
+        maps.map(map).replicaCreated(owner: peer, cell: cell, guid: guid, state, ownership);
     }
 
     void replicaValues(ushort peer, uint map, ulong guid, const(ubyte)[] slots)

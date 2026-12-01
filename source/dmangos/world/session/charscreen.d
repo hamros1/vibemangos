@@ -423,6 +423,7 @@ mixin template CharacterLogin()
             character.spells, abilities);
         auto made = new Player(character, abilities, env.worldData, env.clientData, &ids.nextItemGuid,
             ids.playerGuid(character.guid));
+        made.ownership = cast(ulong) env.unixTime << 20; // a later login: later (a handoff raises it from there)
         if (allowsStaff("staff.support"))
             made.learnGmLanguages();
         const offline = offlineRest && character.logoutTime > 0 ? env.unixTime - character.logoutTime : 0;

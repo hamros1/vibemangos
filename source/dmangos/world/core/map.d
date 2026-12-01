@@ -1874,15 +1874,24 @@ final class Map : MotionWorld
     }
 
     /// A replica of `guid`, simulated by node `owner`, in `cell` (`encodeState`).
-    void replicaCreated(ushort owner, ulong cell, ulong guid, const(ubyte)[] state)
+    void replicaCreated(ushort owner, ulong cell, ulong guid, const(ubyte)[] state, ulong ownership = 0)
     {
-        auto replica = makeReplica(guid, owner, state);
-        const at_ = cellKeyAt(replica.position.x, replica.position.y);
         auto slot = slotFor(guid);
         if (slot != uint.max)
         {
             if (!at(slot).replica)
                 return; // this node simulates it now: the message is from before the change
+            // A player's from an earlier owner than its replica's: news from before the change (audit 2026-12-01,
+            // cluster finding 8).
+            if (auto held = cast(Replica) at(slot).object)
+                if (held.owner != owner && ownership < held.ownership)
+                    return;
+        }
+        auto replica = makeReplica(guid, owner, state);
+        replica.ownership = ownership;
+        const at_ = cellKeyAt(replica.position.x, replica.position.y);
+        if (slot != uint.max)
+        {
             // A newer replica of it, in its slot: its viewers keep seeing it.
             auto e = &at(slot);
             e.object = replica;
@@ -3165,7 +3174,7 @@ private:
                 if (state is null)
                     state = makeState();
                 at(slot).replicatedTo ~= peer;
-                replicator.create(peer, id, cell, guid, state);
+                replicator.create(peer, id, cell, guid, state, ownershipOf(slot));
             }
     }
 
@@ -3193,7 +3202,14 @@ private:
             : encodeState(source, serverTime());
         if (!known)
             e.replicatedTo ~= peer;
-        replicator.create(peer, id, e.cell, guid, state);
+        replicator.create(peer, id, e.cell, guid, state, ownershipOf(slot));
+    }
+
+    /// A local player's ownership generation (`Player.ownership`) for its replicas; 0 for anything else.
+    private ulong ownershipOf(uint slot)
+    {
+        auto player = at(slot).player;
+        return player is null || player.character is null ? 0 : player.character.ownership;
     }
 
     private bool hasCasterReplica(ulong guid, ushort peer) const
@@ -4139,7 +4155,7 @@ unittest
     {
         Map[ushort] node;
         ushort from;
-        void create(ushort peer, uint, ulong cell, ulong guid, const(ubyte)[] state) { node[peer].replicaCreated(owner: from, cell: cell, guid: guid, state); }
+        void create(ushort peer, uint, ulong cell, ulong guid, const(ubyte)[] state, ulong ownership) { node[peer].replicaCreated(owner: from, cell: cell, guid: guid, state, ownership); }
         void values(ushort peer, uint, ulong guid, const(ubyte)[] slots) { node[peer].replicaValues(from, guid, slots); }
         void move(ushort peer, uint, ulong guid, ushort op, const(ubyte)[] b, const(ubyte)[] m) { node[peer].replicaMoved(from, guid, op, b, m); }
         void remove(ushort peer, uint, ulong guid) { node[peer].replicaRemoved(from, guid); }
@@ -4264,7 +4280,7 @@ unittest
     {
         Map to;
         ushort from;
-        void create(ushort, uint, ulong cell, ulong guid, const(ubyte)[] state) { to.replicaCreated(owner: from, cell: cell, guid: guid, state); }
+        void create(ushort, uint, ulong cell, ulong guid, const(ubyte)[] state, ulong ownership) { to.replicaCreated(owner: from, cell: cell, guid: guid, state, ownership); }
         void values(ushort, uint, ulong guid, const(ubyte)[] slots) { to.replicaValues(from, guid, slots); }
         void move(ushort, uint, ulong guid, ushort op, const(ubyte)[] b, const(ubyte)[] m) { to.replicaMoved(from, guid, op, b, m); }
         void remove(ushort, uint, ulong guid) { to.replicaRemoved(from, guid); }
@@ -4377,7 +4393,7 @@ unittest
     {
         Map[ushort] node;
         ushort from;
-        void create(ushort peer, uint, ulong cell, ulong guid, const(ubyte)[] state) { node[peer].replicaCreated(owner: from, cell: cell, guid: guid, state); }
+        void create(ushort peer, uint, ulong cell, ulong guid, const(ubyte)[] state, ulong ownership) { node[peer].replicaCreated(owner: from, cell: cell, guid: guid, state, ownership); }
         void values(ushort peer, uint, ulong guid, const(ubyte)[] slots) { node[peer].replicaValues(from, guid, slots); }
         void move(ushort peer, uint, ulong guid, ushort op, const(ubyte)[] b, const(ubyte)[] m) { node[peer].replicaMoved(from, guid, op, b, m); }
         void remove(ushort peer, uint, ulong guid) { node[peer].replicaRemoved(from, guid); }
@@ -4545,7 +4561,7 @@ unittest
     {
         Map to;
         ushort from;
-        void create(ushort, uint, ulong cell, ulong guid, const(ubyte)[] state) { to.replicaCreated(owner: from, cell: cell, guid: guid, state); }
+        void create(ushort, uint, ulong cell, ulong guid, const(ubyte)[] state, ulong ownership) { to.replicaCreated(owner: from, cell: cell, guid: guid, state, ownership); }
         void values(ushort, uint, ulong guid, const(ubyte)[] slots) { to.replicaValues(from, guid, slots); }
         void move(ushort, uint, ulong guid, ushort op, const(ubyte)[] b, const(ubyte)[] m) { to.replicaMoved(from, guid, op, b, m); }
         void remove(ushort, uint, ulong guid) { to.replicaRemoved(from, guid); }
@@ -4614,7 +4630,7 @@ unittest
     {
         Map to;
         ushort from;
-        void create(ushort, uint, ulong cell, ulong guid, const(ubyte)[] state) { to.replicaCreated(owner: from, cell: cell, guid: guid, state); }
+        void create(ushort, uint, ulong cell, ulong guid, const(ubyte)[] state, ulong ownership) { to.replicaCreated(owner: from, cell: cell, guid: guid, state, ownership); }
         void values(ushort, uint, ulong guid, const(ubyte)[] slots) { to.replicaValues(from, guid, slots); }
         void move(ushort, uint, ulong guid, ushort op, const(ubyte)[] b, const(ubyte)[] m) { to.replicaMoved(from, guid, op, b, m); }
         void remove(ushort, uint, ulong guid) { to.replicaRemoved(from, guid); }
@@ -4901,4 +4917,22 @@ unittest
     escortee.totemOwner = 0;
     moved();
     assert(monster.ai.currentVictim == escortee.guid, "the monster falls on the escorted");
+}
+
+/// A player's replica from the node it left, late, does not replace the replica from the node it went to; one from a
+/// later owner does (audit 2026-12-01, cluster finding 8). (A game object stands in for the player's state here.)
+unittest
+{
+    import dmangos.world.objects.gameobject : GameObjectSpawn;
+
+    const template_ = GameObjectTemplate(entry: 1, type: GameObjectType.door, displayId: 1, size: 1);
+    const spawn = GameObjectSpawn(guid: 1, entry: 1);
+    auto source = new GameObject(spawn, &template_);
+    const guid = source.guid;
+    auto map = new Map(0, MapSettings.init, () => 0);
+    map.replicaCreated(3, cellKeyAt(0, 0), guid, encodeState(source, 0), 6); // the new owner's, first
+    map.replicaCreated(2, cellKeyAt(0, 0), guid, encodeState(source, 0), 5); // the old owner's, late
+    assert((cast(Replica) map.findObject(guid)).owner == 3);
+    map.replicaCreated(2, cellKeyAt(0, 0), guid, encodeState(source, 0), 7); // a later owner
+    assert((cast(Replica) map.findObject(guid)).owner == 2);
 }
