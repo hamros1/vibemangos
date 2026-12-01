@@ -922,7 +922,7 @@ final class Battleground
         import dmangos.world.spells.auras : AuraInterrupt;
 
         if (auto c = cast(imported!"dmangos.world.character".Character) memberSession(who))
-            c.interruptAuras(AuraInterrupt.pvpActiveCancels);
+            c.auras.interrupt(AuraInterrupt.pvpActiveCancels);
     }
 
     /// `units` bonus honor units to everyone of `team` here, each by its bracket (`bonusHonor`), on their scores.
@@ -2799,7 +2799,7 @@ final class Battlefield
     package(dmangos.world) void removeAuraHere(uint spell)
     {
         if (auto aura = me.player.auras.find(spell))
-            me.removeAura(aura);
+            me.auras.removeAura(aura);
     }
 
     /// Bonus honor on the scoreboard: `honor` gained from no kill; whether it counted.
@@ -2852,7 +2852,7 @@ final class Battlefield
         me.death.bringBack(1.0f);
         me.death.spawnCorpseBones();
         if (auto waiting = me.player.auras.find(spellWaitingToResurrect))
-            me.removeAura(waiting);
+            me.auras.removeAura(waiting);
     }
 
     /// `SMSG_INIT_WORLD_STATES` for `zone`: on a battleground's map, its copy's states; elsewhere the

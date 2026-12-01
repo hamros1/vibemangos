@@ -128,7 +128,7 @@ final class Mounting
             return;
         foreach (aura; me.player.auras.list.dup)
             if (aura.has(AuraType.mounted))
-                me.removeAura(aura);
+                me.auras.removeAura(aura);
     }
 
     /// Using `go` by hand: off the mount first, unless it is usable mounted (`GameObject::Use`, not for traps).
@@ -149,7 +149,7 @@ final class Mounting
     }
 
     /// The mount's aura began (`apply`) or ended: the pet's bar greyed out, or its own mode back (`SMSG_PET_MODE`).
-    package void petModeAtMount(bool apply)
+    package(dmangos.world) void petModeAtMount(bool apply)
     {
         import dmangos.bytes : ByteWriter;
         import dmangos.world.session.opcodes : Opcode;
@@ -205,7 +205,7 @@ unittest
     map.addObject(loot);
     map.addObject(box);
     anduin.read();
-    me.addAura(makeAura(context.data.spells.spell(horse), me.player.guid, 1, -1, true, [0, 0, 0]));
+    me.auras.add(makeAura(context.data.spells.spell(horse), me.player.guid, 1, -1, true, [0, 0, 0]));
     assert(me.mounting.mounted && me.player.values.get!UNIT_FIELD_MOUNTDISPLAYID != 0);
     anduin.read();
     ubyte[] castAt(uint spell)

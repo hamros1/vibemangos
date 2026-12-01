@@ -80,7 +80,7 @@ private Aura giveAura(ref RealWorld w, ref TestClient who, uint id, int amount =
         values[0] = amount;
     auto aura = makeAura(spell, me.player.guid, 60, -1, true, values);
     aura.passive = spell.isPassive;
-    me.addAura(aura);
+    me.auras.add(aura);
     return me.player.auras.find(id);
 }
 
@@ -99,7 +99,7 @@ private void drop(ref TestClient who, uint id)
 {
     auto me = who.session.inWorld;
     while (auto aura = me.player.auras.find(id))
-        me.removeAura(aura);
+        me.auras.removeAura(aura);
 }
 
 /// `who` takes the item `entry` and puts it on.
@@ -781,7 +781,7 @@ unittest
         assert(aura !is null, "Flurry after a crit");
         assert(aura.amount[0] == rank[2] && aura.charges == 3, format!"rank %s: %s%% %s swings"(r + 1,
             aura.amount[0], aura.charges));
-        me.removeAura(reckless);
+        me.auras.removeAura(reckless);
         // Three swings (no crit among them to renew it; a miss counts as well) and it is gone.
         uint swings;
         while (me.player.auras.find(rank[1]) !is null && swings < 50)
@@ -1124,7 +1124,7 @@ unittest
     assert(me.player.values.get!UNIT_FIELD_MAXHEALTH == max + max * 30 / 100,
         format!"%s more of %s"(me.player.values.get!UNIT_FIELD_MAXHEALTH - max, max));
     assert(me.player.values.get!UNIT_FIELD_HEALTH == max + max * 30 / 100, "granted: the health too");
-    me.removeAura(aura);
+    me.auras.removeAura(aura);
     assert(me.player.values.get!UNIT_FIELD_MAXHEALTH == max && me.player.values.get!UNIT_FIELD_HEALTH <= max, "lost");
 }
 
@@ -1488,7 +1488,7 @@ unittest
         const snd = me.player.auras.find(sliceAndDice);
         assert(snd.maxDuration == (6 + 3 * points) * 1000 && snd.amount[1] == 30,
             format!"Slice and Dice, %s points: %s ms"(points, snd.maxDuration));
-        me.removeAura(me.player.auras.find(sliceAndDice));
+        me.auras.removeAura(me.player.auras.find(sliceAndDice));
         finisher(w, who, kidneyShot, kobold, points);
         if (auto stun = target.auras.find(kidneyShot))
             assert(stun.maxDuration == (1 + points) * 1000, format!"Kidney Shot, %s points: %s"(points, stun.maxDuration));
@@ -1784,7 +1784,7 @@ unittest
         {
             const hogger = foe(w, who, 448);
             if (auto s = me.player.auras.find(stealth))
-                me.removeAura(s);
+                me.auras.removeAura(s);
             w.now += 12.seconds;
             setPower(who, Power.energy, 100);
             me.effects.leaveAllFights(); // (Stealth: out of combat)
@@ -1904,12 +1904,12 @@ unittest
     auto me = who.session.inWorld;
     assert(w.cast_(who, stealth) == SpellCastResult.ok);
     const plain = me.player.auras.find(stealth).amount[1];
-    me.removeAura(me.player.auras.find(stealth));
+    me.auras.removeAura(me.player.auras.find(stealth));
     w.now += 11.seconds;
     talent(w, who, 14065);
     assert(w.cast_(who, stealth) == SpellCastResult.ok);
     assert(me.player.auras.find(stealth).amount[1] == plain + 15, format!"%s, %s"(plain, me.player.auras.find(stealth).amount[1]));
-    me.removeAura(me.player.auras.find(stealth));
+    me.auras.removeAura(me.player.auras.find(stealth));
     w.now += 5100.msecs;
     assert(me.spellIsReady(stealth), "ready 5 sec after, not 10");
 
@@ -2158,7 +2158,7 @@ unittest
         struck(w, who, hogger, MeleeHitOutcome.normal);
         auto daze = me.player.auras.find(15571);
         assert(daze !is null && daze.maxDuration == 4000, "dazed when struck");
-        me.removeAura(me.player.auras.find(aspect));
+        me.auras.removeAura(me.player.auras.find(aspect));
         talent(w, who, 19560);
         w.now += 2.seconds;
         assert(w.cast_(who, aspect) == SpellCastResult.ok);
@@ -2258,7 +2258,7 @@ unittest
             {
                 ++quick;
                 assert(q.amount[0] == 30 && q.maxDuration == 12_000);
-                me.removeAura(q);
+                me.auras.removeAura(q);
             }
         }
         assert(shots > 200, format!"%s shots"(shots));

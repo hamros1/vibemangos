@@ -189,7 +189,7 @@ unittest
     {
         source.now += 1.seconds;
         owner.now += 1.seconds;
-        caster.updateAreaAuras(1.seconds);
+        caster.auras.updateArea(1.seconds);
     }
 
     refresh();
@@ -201,18 +201,18 @@ unittest
     assert(aura !is null && aura.amount == caster.player.auras.find(devotion).amount);
     refresh();
     assert(member.player.auras.find(devotion, 7) is aura, "renewal keeps the same aura instance");
-    member.saveAuras();
+    member.auras.saveAuras();
     assert(!owner.db.auraRows.get(8, null).length, "an inherited party aura is recalculated after login");
 
     member.player.movement.position.x += 1000;
     refresh();
-    member.updateAreaAuras(1.seconds);
+    member.auras.updateArea(1.seconds);
     assert(member.player.auras.find(devotion) is null, "the real recipient position decides distance");
     member.player.movement.position = there;
     refresh();
     assert(member.player.auras.find(devotion, 7) !is null);
     owner.now += 3.seconds;
-    member.updateAreaAuras(3.seconds);
+    member.auras.updateArea(3.seconds);
     assert(member.player.auras.find(devotion) is null, "without a renewal it cannot persist after owner loss");
 }
 
@@ -2156,7 +2156,7 @@ unittest
     assert(!me.spellIsReady(iceBlock), "Ice Block cooling down");
     // Out of the block (it stuns its mage: no Cold Snap inside it), past the global cooldown.
     if (auto aura = me.player.auras.find(iceBlock))
-        me.removeAura(aura);
+        me.auras.removeAura(aura);
     w.now += 2.seconds;
     mage.read();
     assert(w.cast_(mage, coldSnap) == SpellCastResult.ok);

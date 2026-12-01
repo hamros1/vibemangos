@@ -95,7 +95,7 @@ unittest
 
     assert(chews(10) == [], "not eating");
     auto session = eater.session.inWorld;
-    session.addAura(makeAura(food, session.player.guid, 10, 60_000, true, [10, 0, 0]));
+    session.auras.add(makeAura(food, session.player.guid, 10, 60_000, true, [10, 0, 0]));
     assert(chews(5) == [406], "it chews at the heartbeat");
     assert(chews(10) == [406, 406], "every five seconds");
 }
@@ -179,10 +179,10 @@ unittest
     hero.read();
     auto session = hero.session.inWorld;
     auto jammalan = creatureBeside(context, 5710, 90105);
-    session.addAura(makeAura(hex, jammalan.guid, 54, 10_000, false, [0, 0, 0]));
-    session.removeAura(session.player.auras.find(12479));
+    session.auras.add(makeAura(hex, jammalan.guid, 54, 10_000, false, [0, 0, 0]));
+    session.auras.removeAura(session.player.auras.find(12479));
     assert(!session.hasAuraOf(12480), "taken off: no curse");
-    session.addAura(makeAura(hex, jammalan.guid, 54, 10_000, false, [0, 0, 0]));
+    session.auras.add(makeAura(hex, jammalan.guid, 54, 10_000, false, [0, 0, 0]));
     foreach (_; 0 .. 11)
     {
         now += 1000.msecs;
@@ -217,7 +217,7 @@ unittest
         shapes += session.hasAuraOf(shape);
     assert(shapes == 1);
     assert(v.get!UNIT_FIELD_DISPLAYID == 16358, "a creature the world lacks: the pink pig, as CMaNGOS shows");
-    session.removeAura(session.player.auras.find(taken));
+    session.auras.removeAura(session.player.auras.find(taken));
     assert(v.get!UNIT_FIELD_DISPLAYID == own, "itself again");
 }
 
@@ -235,7 +235,7 @@ unittest
     v.set!UNIT_FIELD_DISPLAYID(49u);
     session.castSpell(orb, SpellTargets(TargetFlags.self, 0), true, 0);
     assert(v.get!UNIT_FIELD_DISPLAYID == 10137);
-    session.removeAura(session.player.auras.find(16739));
+    session.auras.removeAura(session.player.auras.find(16739));
     assert(v.get!UNIT_FIELD_DISPLAYID == 49);
 }
 
@@ -269,7 +269,7 @@ unittest
 
     second(); // the session's clock starts
     v.set!UNIT_FIELD_POWER1(Power.mana, top);
-    session.addAura(makeAura(mark, kazzak.guid, 63, 60_000, false, [40, 0, 0]));
+    session.auras.add(makeAura(mark, kazzak.guid, 63, 60_000, false, [40, 0, 0]));
 
     second();
     assert(v.get!UNIT_FIELD_POWER1(Power.mana) < top, "drained");
@@ -385,7 +385,7 @@ unittest
     session.castSpell(tribute, SpellTargets(TargetFlags.self, 0), true, 0);
     assert(session.hasAuraOf(24105), "a human's blessing");
 
-    session.addAura(makeAura(bronze, session.player.guid, 63, 60_000, false, [0, 0, 0]));
+    session.auras.add(makeAura(bronze, session.player.guid, 63, 60_000, false, [0, 0, 0]));
     session.castSpell(sand, SpellTargets(TargetFlags.self, 0), true, 0);
     assert(!session.hasAuraOf(23170), "the affliction gone");
 }

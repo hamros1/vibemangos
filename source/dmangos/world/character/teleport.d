@@ -320,7 +320,7 @@ package(dmangos.world):
             }
             else
                 me.send(ServerTransferPending(mapId));
-            me.interruptAuras(AuraInterrupt.leaveWorld | AuraInterrupt.moving | AuraInterrupt.turning);
+            me.auras.interrupt(AuraInterrupt.leaveWorld | AuraInterrupt.moving | AuraInterrupt.turning);
             me.map.remove(me);
             // From here on the character is saved at its destination (a dungeon: its instance).
             me.teleporting = Teleport.far;
@@ -440,7 +440,7 @@ package(dmangos.world):
         if (me.teleporting != Teleport.far)
             return;
         me.teleporting = Teleport.none;
-        me.interruptAuras(AuraInterrupt.enterWorld);
+        me.auras.interrupt(AuraInterrupt.enterWorld);
         me.sendInitialPacketsBeforeAddToMap();
         me.showShipsHere(); // before the player's own create block, as at login
         const self = me.player.createForSelf(me.env.serverTime());

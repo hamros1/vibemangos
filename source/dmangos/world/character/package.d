@@ -42,7 +42,7 @@ import dmangos.world.character.death : Death;
 import dmangos.world.character.loothandlers : killValueAt, Looting, lootedOutNow, prepareBodyLootFor, rewardCreatureExperience,
     rewardCreatureKillFor, setLootRightsFor;
 import dmangos.world.spells.spellhandlers : SpellHandlers;
-import dmangos.world.spells.aurahandlers : AuraHandlers;
+import dmangos.world.spells.aurahandlers : PlayerAuras;
 import dmangos.world.spells.classspells : ClassSpells;
 import dmangos.world.spells.physicalclasses : PhysicalClassRules;
 import dmangos.world.spells.procs : Procs;
@@ -128,7 +128,7 @@ final class Character : OnlinePlayer, Looter
     /// The connection its client talks through (here, or relaying to its home node).
     WorldSession connection;
 
-    mixin PacketDispatch!(Handles, "taxi", "mailbox", "auctioneer", "reputations", "talents", "trading", "dueling", "channels", "contacts", "enchanting", "professions", "homebind", "guardians", "crowdControl", "mounting", "pvp", "rituals", "durability", "grouping", "explorer", "itemUse", "procs", "moveOrders", "surroundings", "death", "looting", "quests", "npcs", "effects", "melee", "travel", "objects", "guild", "zonePvp", "battlefield");
+    mixin PacketDispatch!(Handles, "taxi", "mailbox", "auctioneer", "reputations", "talents", "trading", "dueling", "channels", "contacts", "enchanting", "professions", "homebind", "guardians", "crowdControl", "mounting", "pvp", "rituals", "durability", "grouping", "explorer", "itemUse", "procs", "moveOrders", "surroundings", "death", "looting", "auras", "quests", "npcs", "effects", "melee", "travel", "objects", "guild", "zonePvp", "battlefield");
 
     Taxi taxi; /// flight masters and the flight under way (`dmangos.world.character.taxihandlers`)
     Surroundings surroundings; /// the player in its surroundings: water, lava and slime, falls, the breath and fatigue bars
@@ -170,6 +170,7 @@ final class Character : OnlinePlayer, Looter
     SpellEffects effects; /// spell effects beyond damage, healing and auras: threat, charges, leaps, drains, traps, getting unstuck (`dmangos.world.spells.effecthandlers`)
     NpcServices npcs; /// NPC services: gossip, trainers, vendors, bankers, innkeepers and their conditions (`dmangos.world.creatures.npchandlers`)
     QuestLog quests; /// quests: the log, givers' dialogs, objectives and their credit, rewards, sharing (`dmangos.world.character.questhandlers`)
+    PlayerAuras auras; /// auras on the player: added, ticked, removed, saved, area auras, heartbeats, spell modifiers (`dmangos.world.spells.aurahandlers`)
     Looting looting; /// loot windows, rolls, kill rewards and items stored from loot (`dmangos.world.character.loothandlers`)
 
     // `Looter`: what loot asks of the player, done by its looting part.
@@ -310,6 +311,7 @@ final class Character : OnlinePlayer, Looter
         grouping = new Grouping(this);
         death = new Death(this);
         looting = new Looting(this);
+        auras = new PlayerAuras(this);
         quests = new QuestLog(this);
         npcs = new NpcServices(this);
         effects = new SpellEffects(this);
@@ -535,7 +537,7 @@ final class Character : OnlinePlayer, Looter
             import dmangos.world.combat.unit : brokenByDamage;
 
             foreach (aura; brokenByDamage(player.auras, blow, map.random))
-                removeAura(aura);
+                auras.removeAura(aura);
         }
         if (damage && player !is null && player.alive) // a cast under way pushed back, a channel cut short
             damagedWhileCasting(blow.kind == BlowKind.periodic,
@@ -551,18 +553,18 @@ final class Character : OnlinePlayer, Looter
                 && blow.melee.outcome != MeleeHitOutcome.parry;
             const canRetaliate = attacker.replica is null || blow.retaliate !is null;
             if (landed && canRetaliate)
-                damageShields(attacker, blow.retaliate);
+                auras.damageShields(attacker, blow.retaliate);
             if (blow.melee.outcome == MeleeHitOutcome.block && canRetaliate)
                 effects.blockDamageProcs(attacker, blow.retaliate);
             if (player !is null && player.alive)
-                procAuras(ProcFlag.takeMeleeSwing, attacker, ProcHit(null, procExOfSwing(sittingCrit ? MeleeHitOutcome.normal : blow.melee.outcome), damage,
+                auras.procAuras(ProcFlag.takeMeleeSwing, attacker, ProcHit(null, procExOfSwing(sittingCrit ? MeleeHitOutcome.normal : blow.melee.outcome), damage,
                     cast(ubyte) blow.melee.type, damage != 0));
         }
         else if (blow.kind == BlowKind.spell && damage && attacker && player !is null && player.alive)
         {
             import dmangos.world.spells.procs : ProcEx, ProcHit;
 
-            procAuras(ProcFlag.takeHarmfulSpell, attacker, ProcHit(null, blow.crit ? ProcEx.criticalHit : ProcEx.normalHit,
+            auras.procAuras(ProcFlag.takeHarmfulSpell, attacker, ProcHit(null, blow.crit ? ProcEx.criticalHit : ProcEx.normalHit,
                 damage));
         }
     }
@@ -862,7 +864,7 @@ final class Character : OnlinePlayer, Looter
     {
         if (player !is null)
             if (auto aura = player.auras.find(spell))
-                removeAura(aura);
+                auras.removeAura(aura);
     }
 
     /// See `UnitRef`.
@@ -1075,7 +1077,6 @@ private:
     mixin PetHandlers;
     mixin PetAuraRules;
     mixin SpellHandlers;
-    mixin AuraHandlers;
     mixin ClassSpells;
     mixin PhysicalClassRules;
     mixin HonorHandlers;
@@ -1660,7 +1661,7 @@ unittest
     context.data.spells.spells[soulstone] = testSpell(soulstone, 6, ImplicitTarget.caster, 0);
     context.data.spells.spells.edit(soulstone).casting.applyAuraName[0] = AuraType.dummy;
     context.data.spells.spells[rise] = testSpell(rise, 94, ImplicitTarget.caster, 20);
-    anduin.session.inWorld.addAura(makeAura(soulstone in context.data.spells.spells, me.guid, 1, -1, true, [0, 0, 0]));
+    anduin.session.inWorld.auras.add(makeAura(soulstone in context.data.spells.spells, me.guid, 1, -1, true, [0, 0, 0]));
 
     anduin.session.inWorld.sufferDamage(UnitRef.init, 1_000_000, Blow.spell());
     assert(me.deathState != DeathState.alive && me.values.get!PLAYER_SELF_RES_SPELL == rise, "offered its way back");

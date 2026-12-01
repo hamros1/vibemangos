@@ -410,7 +410,7 @@ package(dmangos.world):
             if (lootTarget && lootTarget != request.guid)
                 if (auto other = lootOf(lootTarget))
                     other.release(me);
-            me.interruptAuras(AuraInterrupt.looting);
+            me.auras.interrupt(AuraInterrupt.looting);
             return bones.loot.showContentTo(me);
         }
         auto creature = cast(Creature) me.map.findObject(request.guid);
@@ -431,7 +431,7 @@ package(dmangos.world):
         if (lootTarget && lootTarget != request.guid)
             if (auto other = lootOf(lootTarget))
                 other.release(me);
-        me.interruptAuras(AuraInterrupt.looting); // CMaNGOS's `DoLoot`
+        me.auras.interrupt(AuraInterrupt.looting); // CMaNGOS's `DoLoot`
         recheckQuestLoot(creature.loot);
         recheckRemoteMasterLoot(creature.loot);
         creature.inspectingLoot();

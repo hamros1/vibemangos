@@ -55,7 +55,7 @@ private void giveAura(ref RealWorld w, ref TestClient who, uint id, int amount =
 {
     auto me = who.session.inWorld;
     foreach (_; 0 .. stacks)
-        me.addAura(makeAura(w.context.data.spells.spell(id), me.player.guid, 60, -1, true, [amount, 0, 0]));
+        me.auras.add(makeAura(w.context.data.spells.spell(id), me.player.guid, 60, -1, true, [amount, 0, 0]));
 }
 
 /// Ice Barrier (11426) and Frost Ward (6143) share every frost spell's flag (0x80000) with Ice Armor (7302): they are
@@ -177,7 +177,7 @@ unittest
     auto me = mage.session.inWorld;
     assert(w.cast_(mage, 1463) == SpellCastResult.ok);
     const plain = me.player.auras.find(1463).amount[0];
-    me.removeAura(me.player.auras.find(1463));
+    me.auras.removeAura(me.player.auras.find(1463));
     giveAura(w, mage, 24659, 17, 3);
     w.now += 2.seconds;
     assert(w.cast_(mage, 1463) == SpellCastResult.ok);
@@ -617,6 +617,6 @@ unittest
     assert(me.player.damageMods.taken[2] == 1.0f, "fire: as before");
     const slowed = me.player.values.get!UNIT_FIELD_BASEATTACKTIME(0);
     assert(slowed == cast(uint)(swing * 1.25f), "melee 25% slower");
-    me.removeAura(me.player.auras.find(22812));
+    me.auras.removeAura(me.player.auras.find(22812));
     assert(me.player.damageMods.taken[0] == 1.0f && me.player.values.get!UNIT_FIELD_BASEATTACKTIME(0) == swing, "and back");
 }

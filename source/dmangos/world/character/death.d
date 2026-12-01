@@ -242,7 +242,7 @@ package(dmangos.world):
         me.petsOnLeave(); // the pet goes with its owner's death, and comes back with its life
         me.spellsOnLeave(false);
         me.zonePvp.died(); // Silithyst falls where its carrier does
-        me.removeAurasOnDeath();
+        me.auras.removeOnDeath();
         me.player.setDrunk(0); // death sobers (`SetDeathState`)
         me.trading.cancelTrade(true);
         me.melee.stop(false);
@@ -435,7 +435,7 @@ package(dmangos.world):
             if (auto aura = me.player.auras.find(resurrectionSickness))
             {
                 aura.duration = aura.maxDuration = cast(int)((level - start + 1).minutes.total!"msecs");
-                me.sendAuraDuration(aura);
+                me.auras.sendDuration(aura);
             }
     }
 

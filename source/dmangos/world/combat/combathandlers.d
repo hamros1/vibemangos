@@ -122,7 +122,7 @@ final class Melee
             if (const template_ = attacker.replica.fields.get!OBJECT_FIELD_ENTRY in me.env.worldData.creatureTemplates)
                 updateCombatSkills(template_.creatureType, AttackType.mainHand, true);
         if (damage)
-            me.interruptAuras(0x2 | 0x01000000); // AURA_INTERRUPT_FLAG_DAMAGE, _NON_PERIODIC_DAMAGE
+            me.auras.interrupt(0x2 | 0x01000000); // AURA_INTERRUPT_FLAG_DAMAGE, _NON_PERIODIC_DAMAGE
         const health = me.player.values.get!UNIT_FIELD_HEALTH;
         if (damage >= health && attacker.kind == UnitKind.player && me.dueling.duelingWith(attacker.combatGuid))
         {
@@ -315,7 +315,7 @@ package(dmangos.world):
     {
         if (meleeAttacking)
             return;
-        me.interruptAuras(0x00001000); // AURA_INTERRUPT_FLAG_ATTACKING
+        me.auras.interrupt(0x00001000); // AURA_INTERRUPT_FLAG_ATTACKING
         meleeAttacking = true;
         me.map.sendToWatchers(me, attackStartPacket(me.player.guid, victim), true);
     }
@@ -370,7 +370,7 @@ package(dmangos.world):
         auto attacker = me.player.fighter;
         attacker.queuedMeleeSpell = me.nextSwing.active;
         auto d = calculateMeleeDamage(attacker, other.player.fighter, type, me.map.random);
-        if ((d.absorbed = other.absorbIncoming(d.school, d.damage)) != 0)
+        if ((d.absorbed = other.auras.absorbIncoming(d.school, d.damage)) != 0)
             d.hitInfo |= HitInfo.absorb;
         me.map.sendToWatchers(me, attackerStateUpdate(d), true);
         enterCombatFor(combatLinger);
@@ -393,7 +393,7 @@ package(dmangos.world):
         import dmangos.world.spells.procs : ProcHit, procExOfSwing;
 
         const hit = ProcHit(null, procExOfSwing(d.outcome), d.damage, cast(ubyte) hand);
-        me.procAuras(ProcFlag.dealMeleeSwing, victim, hit);
+        me.auras.procAuras(ProcFlag.dealMeleeSwing, victim, hit);
         if (victim.alive)
             me.victimAuraProcs(victim, ProcFlag.dealMeleeSwing, hit);
     }
@@ -763,7 +763,7 @@ package(dmangos.world):
 
         // A kill worth experience: auras that proc on a kill.
         if (victim.values.get!UNIT_FIELD_LEVEL > grayLevel(me.player.data.level))
-            me.procAuras(ProcFlag.kill, UnitRef.init);
+            me.auras.procAuras(ProcFlag.kill, UnitRef.init);
 
         foreach (guid, _; victim.attackers)
             if (auto other = playerOnMap(guid))
@@ -1257,9 +1257,9 @@ unittest
         spell.miscValue[0] = 1; // physical
         owner.data.spells.spells[id] = spell;
     }
-    victim.addAura(makeAura(hitChance in owner.data.spells.spells, playerGuid, 20, -1, true, [100, 0, 0]));
-    victim.addAura(makeAura(shield in owner.data.spells.spells, playerGuid, 20, -1, true, [7, 0, 0]));
-    victim.addAura(makeAura(thorns in owner.data.spells.spells, playerGuid, 20, -1, true, [9, 0, 0]));
+    victim.auras.add(makeAura(hitChance in owner.data.spells.spells, playerGuid, 20, -1, true, [100, 0, 0]));
+    victim.auras.add(makeAura(shield in owner.data.spells.spells, playerGuid, 20, -1, true, [7, 0, 0]));
+    victim.auras.add(makeAura(thorns in owner.data.spells.spells, playerGuid, 20, -1, true, [9, 0, 0]));
     victim.player.values.set!UNIT_FIELD_MAXHEALTH(100u);
     victim.player.values.set!UNIT_FIELD_HEALTH(100u);
     victim.player.stats.resistances[0] = 1000;
@@ -1453,7 +1453,7 @@ unittest
             retaliation.casting.procCharges = 4;
         }
         owner.data.spells.spells[id] = retaliation;
-        victim.addAura(makeAura(id in owner.data.spells.spells, playerGuid, 20, -1, true, [amount, 0, 0]));
+        victim.auras.add(makeAura(id in owner.data.spells.spells, playerGuid, 20, -1, true, [amount, 0, 0]));
     }
     creature.values.set!UNIT_FIELD_MAXHEALTH(500u);
     creature.values.set!UNIT_FIELD_HEALTH(500u);

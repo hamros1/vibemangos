@@ -45,8 +45,23 @@ enum ProcFlag : uint
     takeHarmfulPeriodic = 0x80000, /// a damage over time ticked on it
 }
 
-mixin template AuraHandlers()
+final class PlayerAuras
 {
+    import dmangos.world.spells.casting : SpellCastResult;
+    import dmangos.world.objects.movement : Position;
+    import dmangos.world.combat.unit : UnitRef;
+    import dmangos.world.character : Character;
+    import dmangos.world.session : Handles, WorldState;
+    import dmangos.bytes;
+
+    private Character me;
+
+    ///
+    this(Character me)
+    {
+        this.me = me;
+    }
+
     import dmangos.protocol.spell : ClientCancelAura;
     import dmangos.protocol.combat : damageShieldLog;
     import dmangos.world.spells.ids;
@@ -66,7 +81,7 @@ mixin template AuraHandlers()
     import dmangos.world.spells : SpellInfo;
     import dmangos.world.objects.updatefields;
 
-private:
+package(dmangos.world):
     float manaFromDrink = 0; // drink's mana not yet whole
 
     /// `SPELL_EFFECT_APPLY_AURA` by this player at `target` (`dmangos.world.spells.auraapplication.applyAura`).
@@ -75,8 +90,8 @@ private:
         import dmangos.world.spells.caster : Caster;
         import dmangos.world.spells.auraapplication : applyAura;
 
-        auto me = Caster.of(this);
-        applyAura(me, spell, i, map.unit(target), effects);
+        auto caster = Caster.of(me);
+        applyAura(caster, spell, i, me.map.unit(target), effects);
     }
 
     // -----------------------------------------------------------------------
@@ -126,20 +141,20 @@ private:
     {
         import std.math : isFinite;
 
-        const expiresIn = cast(int)(renewal.deadline - fleet.transportNow());
+        const expiresIn = cast(int)(renewal.deadline - me.fleet.transportNow());
         if (expiresIn <= 0 || expiresIn > PartyAreaAura.lifetime + 500 || renewal.radius <= 0
-            || !isFinite(renewal.radius) || !env.clientData.isValidMapCoord(renewal.map, renewal.x, renewal.y, renewal.z)
-            || !inPartyAuraRange(player.position, Position(renewal.x, renewal.y, renewal.z), renewal.radius)
-            || dueling.duelingWith(renewal.controller))
+            || !isFinite(renewal.radius) || !me.env.clientData.isValidMapCoord(renewal.map, renewal.x, renewal.y, renewal.z)
+            || !inPartyAuraRange(me.player.position, Position(renewal.x, renewal.y, renewal.z), renewal.radius)
+            || me.dueling.duelingWith(renewal.controller))
             return;
         const effects = renewal.effects & partyAuraEffects(spell);
         if (!effects)
             return;
         const key = AreaAuraKey(renewal.source, renewal.spell);
         if (const previous = key in receivedAreaAuras)
-            if (cast(int)(renewal.deadline - previous.renewal.deadline) <= 0 && previous.aura is player.auras.find(spell.id))
+            if (cast(int)(renewal.deadline - previous.renewal.deadline) <= 0 && previous.aura is me.player.auras.find(spell.id))
                 return;
-        auto aura = player.auras.find(spell.id);
+        auto aura = me.player.auras.find(spell.id);
         if (aura !is null && aura.caster != renewal.source)
             return;
         if (aura !is null && (aura.amount != renewal.values || aura.effects != effects))
@@ -151,25 +166,25 @@ private:
         {
             aura = makeAura(spell, renewal.source, renewal.level, -1, true, renewal.values);
             aura.effects = cast(ubyte) effects;
-            addAura(aura);
+            add(aura);
         }
-        if (player.auras.find(spell.id, renewal.source) is aura)
+        if (me.player.auras.find(spell.id, renewal.source) is aura)
             receivedAreaAuras[key] = ReceivedAreaAura(renewal, aura);
     }
 
     private void expirePartyAreaAuras()
     {
-        const now = fleet.transportNow();
+        const now = me.fleet.transportNow();
         foreach (key; receivedAreaAuras.keys)
         {
             auto row = receivedAreaAuras[key];
             const r = &row.renewal;
-            if (cast(int)(r.deadline - now) > 0 && player.alive && map.id == r.map && map.instanceId == r.instance
-                && remoteSpells.sameAuraSubgroup(r.controller, player.guid, r.group) && !dueling.duelingWith(r.controller)
-                && inPartyAuraRange(player.position, Position(r.x, r.y, r.z), r.radius))
+            if (cast(int)(r.deadline - now) > 0 && me.player.alive && me.map.id == r.map && me.map.instanceId == r.instance
+                && me.remoteSpells.sameAuraSubgroup(r.controller, me.player.guid, r.group) && !me.dueling.duelingWith(r.controller)
+                && inPartyAuraRange(me.player.position, Position(r.x, r.y, r.z), r.radius))
                 continue;
             receivedAreaAuras.remove(key);
-            if (player.auras.find(key.spell, key.source) is row.aura)
+            if (me.player.auras.find(key.spell, key.source) is row.aura)
                 removeAura(row.aura);
         }
     }
@@ -184,7 +199,7 @@ private:
             {
                 import dmangos.world.spells.modifiers : SpellModOp;
 
-                return spellMod(SpellModOp.radius, spell, radius(*spell, i, env.clientData));
+                return me.spellMod(SpellModOp.radius, spell, radius(*spell, i, me.env.clientData));
             }
         return 0;
     }
@@ -195,7 +210,7 @@ private:
      * player too), as the source's aura (its caster the source); those who left the radius or the group, or
      * whose source lost it, lose it.
      */
-    package(dmangos.world) void updateAreaAuras(Duration elapsed)
+    package(dmangos.world) void updateArea(Duration elapsed)
     {
         import core.time : seconds;
         import dmangos.world.cluster.replication : Replica;
@@ -204,11 +219,11 @@ private:
         import dmangos.world.character.player : DeathState;
 
         sinceAreaAuras += elapsed;
-        if (sinceAreaAuras < 1.seconds || player is null)
+        if (sinceAreaAuras < 1.seconds || me.player is null)
             return;
         sinceAreaAuras = Duration.zero;
         expirePartyAreaAuras();
-        updatePetAreaAuras(); // (`dmangos.world.creatures.petauras`)
+        me.updatePetAreaAuras(); // (`dmangos.world.creatures.petauras`)
         struct Source
         {
             ulong guid;
@@ -219,13 +234,13 @@ private:
         Source[] sources;
         {
             Aura[] own;
-            if (player.deathState == DeathState.alive)
-                foreach (aura; player.auras.list)
-                    if (aura.caster == player.guid && partyAreaAura(aura.spell))
+            if (me.player.deathState == DeathState.alive)
+                foreach (aura; me.player.auras.list)
+                    if (aura.caster == me.player.guid && partyAreaAura(aura.spell))
                         own ~= aura;
-            sources ~= Source(player.guid, player.position, own, false);
+            sources ~= Source(me.player.guid, me.player.position, own, false);
         }
-        foreach (totem; ownTotems())
+        foreach (totem; me.ownTotems())
         {
             Aura[] given;
             foreach (aura; totem.auras.list)
@@ -234,8 +249,8 @@ private:
             sources ~= Source(totem.guid, totem.position, given, true);
         }
         // Its pet's (an imp's Blood Pact, a felhunter's Paranoia), as a totem's.
-        if (auto pet = ownPet)
-            if (pet !is charmed_ && map.findObject(pet.guid) is pet)
+        if (auto pet = me.ownPet)
+            if (pet !is me.charmed_ && me.map.findObject(pet.guid) is pet)
             {
                 Aura[] given;
                 if (pet.alive)
@@ -244,20 +259,20 @@ private:
                             given ~= aura;
                 sources ~= Source(pet.guid, pet.position, given, true);
             }
-        typeof(this)[] members = [this];
+        typeof(me)[] members = [me];
         Replica[] remote;
-        auto group = groups.of(player.guid);
+        auto group = me.groups.of(me.player.guid);
         if (group !is null)
             foreach (ref m; group.members)
-                if (m.guid != player.guid && m.subGroup == group.subGroupOf(player.guid))
+                if (m.guid != me.player.guid && m.subGroup == group.subGroupOf(me.player.guid))
                 {
-                    if (auto s = players.onlinePlayer(m.guid))
+                    if (auto s = me.players.onlinePlayer(m.guid))
                     {
-                        if (s.player !is null && s.map is map)
+                        if (s.player !is null && s.map is me.map)
                             members ~= s;
                     }
-                    else if (cluster.sendPartyAreaAura !is null && env.canWrite())
-                        if (auto copy = cast(Replica) map.findObject(m.guid))
+                    else if (me.cluster.sendPartyAreaAura !is null && me.env.canWrite())
+                        if (auto copy = cast(Replica) me.map.findObject(m.guid))
                             remote ~= copy;
                 }
         // Sources that lost an aura (or are gone) take it back first, so a replacing source's is given now.
@@ -283,18 +298,18 @@ private:
                 ulong[] given;
                 foreach (m; members)
                 {
-                    if ((m is this && !src.toOwner) || m.player.deathState != DeathState.alive
-                        || m.dueling.duelingWith(player.guid))
+                    if ((m is me && !src.toOwner) || m.player.deathState != DeathState.alive
+                        || m.dueling.duelingWith(me.player.guid))
                         continue;
                     if (!inPartyAuraRange(m.player.position, src.at, r))
                         continue;
                     given ~= m.player.guid;
-                    m.receivedAreaAuras.remove(key);
+                    m.auras.receivedAreaAuras.remove(key);
                     if (m.player.auras.find(aura.spell.id) is null)
                     {
                         auto granted = makeAura(aura.spell, src.guid, aura.casterLevel, -1, true, aura.amount);
                         granted.effects = cast(ubyte) effects;
-                        m.addAura(granted);
+                        m.auras.add(granted);
                     }
                 }
                 foreach (recipient; remote)
@@ -302,11 +317,11 @@ private:
                     {
                         const ms = aura.duration < 0 ? PartyAreaAura.lifetime
                             : min(cast(uint) aura.duration, PartyAreaAura.lifetime);
-                        const renewal = PartyAreaAura(src.guid, player.guid, recipient.guid, group.id, aura.spell.id,
-                            map.id, map.instanceId, fleet.transportNow() + ms, aura.casterLevel,
+                        const renewal = PartyAreaAura(src.guid, me.player.guid, recipient.guid, group.id, aura.spell.id,
+                            me.map.id, me.map.instanceId, me.fleet.transportNow() + ms, aura.casterLevel,
                             src.at.x, src.at.y, src.at.z, r, aura.amount, cast(ubyte) effects);
-                        map.holdCasterReplica(src.guid, recipient.owner, ms + 1_000);
-                        cluster.sendPartyAreaAura(recipient.owner, renewal);
+                        me.map.holdCasterReplica(src.guid, recipient.owner, ms + 1_000);
+                        me.cluster.sendPartyAreaAura(recipient.owner, renewal);
                     }
                 foreach (g; areaAuraGiven.get(key, null))
                     if (!given.canFind(g))
@@ -316,13 +331,13 @@ private:
     }
 
     /// The area auras this player gives go from everyone it gave them to (it leaves, dies, logs out).
-    package void areaAurasOnLeave()
+    package(dmangos.world) void areaOnLeave()
     {
         foreach (key, given; areaAuraGiven)
             takeAreaAuraKey(key, given);
         areaAuraGiven = null;
         foreach (key, received; receivedAreaAuras)
-            if (player.auras.find(key.spell, key.source) is received.aura)
+            if (me.player.auras.find(key.spell, key.source) is received.aura)
                 removeAura(received.aura);
         receivedAreaAuras = null;
     }
@@ -336,12 +351,12 @@ private:
     /// Player `member` loses the aura of `spell` that `source` gave it.
     private void takeAreaAura(ulong member, uint spell, ulong source)
     {
-        auto s = member == player.guid ? this : players.onlinePlayer(member);
+        auto s = member == me.player.guid ? me : me.players.onlinePlayer(member);
         if (s is null || s.player is null)
             return;
         foreach (aura; s.player.auras.list.dup)
             if (aura.spell.id == spell && aura.caster == source)
-                s.removeAura(aura);
+                s.auras.removeAura(aura);
     }
 
     /**
@@ -352,13 +367,13 @@ private:
      */
     public uint absorbIncoming(uint school, ref uint damage)
     {
-        if (player is null || damage == 0)
+        if (me.player is null || damage == 0)
             return 0;
-        const absorbed = unit.absorbShields(school, damage);
-        effects.splitDamage(school, damage); // Blessing of Sacrifice: a share to its paladin
-        splitDamagePct(school, damage); // Soul Link: a share to the demon (`dmangos.world.creatures.petauras`)
+        const absorbed = me.unit.absorbShields(school, damage);
+        me.effects.splitDamage(school, damage); // Blessing of Sacrifice: a share to its paladin
+        me.splitDamagePct(school, damage); // Soul Link: a share to the demon (`dmangos.world.creatures.petauras`)
         if (absorbed)
-            flushPlayerChanges();
+            me.flushPlayerChanges();
         return absorbed;
     }
 
@@ -372,28 +387,28 @@ private:
     package(dmangos.world) void procAuras(uint flags, UnitRef other, imported!"dmangos.world.spells.procs".ProcHit hit
         = imported!"dmangos.world.spells.procs".ProcHit.init)
     {
-        if (player is null || !player.alive || inProc)
+        if (me.player is null || !me.player.alive || inProc)
             return;
         inProc = true;
         scope (exit)
             inProc = false;
-        procs.runProcs(flags, other, hit);
+        me.procs.runProcs(flags, other, hit);
     }
 
     /**
      * A melee swing of `attacker`'s hit this player: each damage shield (Thorns) hurts the attacker by its
      * amount, in its spell's school (`SMSG_SPELLDAMAGESHIELD`).
      */
-    package void damageShields(UnitRef attacker,
+    package(dmangos.world) void damageShields(UnitRef attacker,
         scope imported!"dmangos.world.combat.unit".SwingRetaliationReply reply = null)
     {
         import dmangos.bytes : ByteWriter;
         import dmangos.world.combat.unit : Blow, dealDamage;
 
-        if (player is null || !attacker)
+        if (me.player is null || !attacker)
             return;
         uint[2][] hits; // damage, school
-        foreach (aura; player.auras.list)
+        foreach (aura; me.player.auras.list)
             foreach (i; 0 .. 3)
                 if ((aura.effects & (1 << i)) && aura.type(i) == AuraType.damageShield && aura.amount[i] > 0)
                     hits ~= [cast(uint) aura.amount[i], aura.spell.casting.school];
@@ -406,46 +421,46 @@ private:
                 reply(hit[0], hit[1], 0, 1);
                 continue;
             }
-            map.sendToWatchers(this, damageShieldLog(player.guid, attacker.combatGuid, hit[0], hit[1]), true);
-            dealDamage(unit, attacker, hit[0], Blow.spell());
+            me.map.sendToWatchers(me, damageShieldLog(me.player.guid, attacker.combatGuid, hit[0], hit[1]), true);
+            dealDamage(me.unit, attacker, hit[0], Blow.spell());
         }
     }
 
     /// The aura on this player: its effects begin (if new), its duration shown.
-    package(dmangos.world) bool addAura(Aura aura)
+    package(dmangos.world) bool add(Aura aura)
     {
         bool isNew;
-        if (auto displaced = player.auras.displacedBy(aura, player.values)) // another's that may not stay beside it
+        if (auto displaced = me.player.auras.displacedBy(aura, me.player.values)) // another's that may not stay beside it
             removeAura(displaced);
-        const had = player.auras.find(aura.spell.id, aura.caster);
+        const had = me.player.auras.find(aura.spell.id, aura.caster);
         const stacksBefore = had is null ? 0 : had.stacks;
-        auto applied = player.auras.apply(aura, player.values, isNew);
+        auto applied = me.player.auras.apply(aura, me.player.values, isNew);
         if (applied is null)
             return false;
         if (isNew)
             auraEffects(applied, true);
         else if (changesStats(applied)) // one more stack (Blessing of the Claw's health): the stats of its amounts again
-            player.refreshEquipmentStats(env.worldData);
+            me.player.refreshEquipmentStats(me.env.worldData);
         checkpointEncounterAura(applied);
-        sendAuraDuration(applied);
-        flushPlayerChanges();
+        sendDuration(applied);
+        me.flushPlayerChanges();
         if (isNew) // its spell's script hears of each of its effects (whoever cast it)
         {
             import dmangos.scripting.api : AuraApplied, EntityRef;
 
             foreach (i; 0 .. 3)
                 if (applied.effects & (1 << i))
-                    spellScriptEvent(applied.spell, AuraApplied(EntityRef(applied.caster), EntityRef(player.guid),
+                    me.spellScriptEvent(applied.spell, AuraApplied(EntityRef(applied.caster), EntityRef(me.player.guid),
                         cast(ubyte) i, applied.amount[i]));
         }
         else if (applied.stacks > stacksBefore && stacksBefore) // a creature's, one more stack: its script hears
         {
             import dmangos.scripting.api : AuraStacked, EntityRef;
 
-            if (auto caster = map.creatureAt(applied.caster))
+            if (auto caster = me.map.creatureAt(applied.caster))
                 if (caster.ai !is null)
                     caster.ai.spellScriptEvent(applied.spell, AuraStacked(EntityRef(caster.guid),
-                        EntityRef(player.guid), applied.stacks), map);
+                        EntityRef(me.player.guid), applied.stacks), me.map);
         }
         return true;
     }
@@ -456,11 +471,11 @@ private:
      */
     private void restoreDisplay()
     {
-        if (player.deathState != DeathState.alive)
+        if (me.player.deathState != DeathState.alive)
             return;
         int model;
         bool harmful;
-        foreach (aura; player.auras.list)
+        foreach (aura; me.player.auras.list)
             foreach (i; 0 .. 3)
                 if ((aura.effects & (1 << i)) && aura.type(i) == AuraType.transform && aura.amount[i] > 0
                         && (!harmful || !aura.positive))
@@ -468,21 +483,21 @@ private:
                     model = aura.amount[i];
                     harmful = !aura.positive;
                 }
-        player.values.set!UNIT_FIELD_DISPLAYID(model > 0 ? cast(uint) model : player.values.get!UNIT_FIELD_NATIVEDISPLAYID);
+        me.player.values.set!UNIT_FIELD_DISPLAYID(model > 0 ? cast(uint) model : me.player.values.get!UNIT_FIELD_NATIVEDISPLAYID);
     }
 
     /// The transform aura of `spell` on this player shows `model` (a script's: the Orb of Deception's); false if it
     /// has no such aura.
     package(dmangos.world) bool transformModel(uint spell, uint model)
     {
-        auto aura = player is null || model == 0 ? null : player.auras.find(spell);
+        auto aura = me.player is null || model == 0 ? null : me.player.auras.find(spell);
         if (aura is null)
             return false;
         foreach (i; 0 .. 3)
             if ((aura.effects & (1 << i)) && aura.type(i) == AuraType.transform)
                 aura.amount[i] = cast(int) model;
         restoreDisplay();
-        flushPlayerChanges();
+        me.flushPlayerChanges();
         return true;
     }
 
@@ -499,49 +514,49 @@ private:
         import dmangos.world.spells.diminishing : drCategory;
 
         uint level;
-        return diminishing.apply(drCategory(*spell), ms, env.now(), level);
+        return diminishing.apply(drCategory(*spell), ms, me.env.now(), level);
     }
 
     /// The aura ends (`expired`: its time ran out): its slot empties, its effects end.
     package(dmangos.world) void removeAura(Aura aura, bool expired = false)
     {
         if (!aura.positive) // a diminished one's 15 seconds count from its end, broken early or not
-            diminishing.ended(imported!"dmangos.world.spells.diminishing".drCategory(*aura.spell), env.now());
-        player.auras.remove(aura, player.values);
+            diminishing.ended(imported!"dmangos.world.spells.diminishing".drCategory(*aura.spell), me.env.now());
+        me.player.auras.remove(aura, me.player.values);
         auraEffects(aura, false);
-        if (aura.caster == player.guid)
-            cooldownEvent(aura.spell); // Presence of Mind's cooldown starts now
+        if (aura.caster == me.player.guid)
+            me.cooldownEvent(aura.spell); // Presence of Mind's cooldown starts now
         checkpointEncounterAura(aura);
-        flushPlayerChanges();
+        me.flushPlayerChanges();
         {
             import dmangos.scripting.api : AuraEnded, EntityRef;
 
             foreach (i; 0 .. 3)
                 if (aura.effects & (1 << i))
-                    spellScriptEvent(aura.spell, AuraEnded(EntityRef(aura.caster), EntityRef(player.guid), cast(ubyte) i,
+                    me.spellScriptEvent(aura.spell, AuraEnded(EntityRef(aura.caster), EntityRef(me.player.guid), cast(ubyte) i,
                         expired));
         }
-        if (battlefield.battleground_.instance)
-            if (auto copy = battlefield.current())
-                copy.rules.auraLost(copy, player.guid, aura.spell.id); // a flag's: it falls
+        if (me.battlefield.battleground_.instance)
+            if (auto copy = me.battlefield.current())
+                copy.rules.auraLost(copy, me.player.guid, aura.spell.id); // a flag's: it falls
     }
 
     /// The negative auras go, and with `positive` the positive ones too (not the passive).
     package(dmangos.world) void dispelAll(bool positive)
     {
-        if (player is null)
+        if (me.player is null)
             return;
-        foreach (aura; player.auras.list.dup)
+        foreach (aura; me.player.auras.list.dup)
             if (!aura.passive && (positive || !aura.positive))
                 removeAura(aura);
     }
 
     /// `SMSG_UPDATE_AURA_DURATION`: how long the aura in its slot lasts, for the client's buff bar.
-    package(dmangos.world) void sendAuraDuration(const Aura aura)
+    package(dmangos.world) void sendDuration(const Aura aura)
     {
         if (aura.slot == noSlot || aura.passive)
             return;
-        deliver(imported!"dmangos.protocol.spell".updateAuraDuration(aura.slot, cast(uint) aura.duration));
+        me.deliver(imported!"dmangos.protocol.spell".updateAuraDuration(aura.slot, cast(uint) aura.duration));
     }
 
     /**
@@ -586,8 +601,8 @@ private:
     {
         bool speeds, movement, movementAuras, breathing;
         bool stats = changesStats(aura);
-        classAuraChanged(aura, apply); // a seal
-        petOwnerAuraChanged(aura, apply); // a talent of its pet's (`dmangos.world.creatures.petauras`)
+        me.classAuraChanged(aura, apply); // a seal
+        me.petOwnerAuraChanged(aura, apply); // a talent of its pet's (`dmangos.world.creatures.petauras`)
         foreach (i; 0 .. 3)
         {
             if (!(aura.effects & (1 << i)))
@@ -595,7 +610,7 @@ private:
             switch (aura.type(i))
             {
             case AuraType.aoeCharm:
-                crowdControl.npcCharmChanged(aura, apply);
+                me.crowdControl.npcCharmChanged(aura, apply);
                 break;
             // Speeds (`dmangos.world.character.moveorders`: `speedRate`).
             case AuraType.modIncreaseSpeed, AuraType.modDecreaseSpeed, AuraType.modIncreaseSwimSpeed,
@@ -610,7 +625,7 @@ private:
                 breathing = true;
                 break;
             case AuraType.forceReaction: // a disguise: `dmangos.world.character.reputationhandlers`
-                reputations.forceReaction(cast(uint) aura.misc(i), aura.amount[i], apply);
+                me.reputations.forceReaction(cast(uint) aura.misc(i), aura.amount[i], apply);
                 break;
             // A transform (the Wondervolt's shapes, a hex): the model of its misc value's creature (a script's for none:
             // the Orb of Deception's), until it goes and the newest left shows (CMaNGOS's `HandleAuraTransform`).
@@ -623,11 +638,11 @@ private:
                     aura.amount[i] = 0;
                     if (const misc = aura.misc(i))
                     {
-                        const t = cast(uint) misc in env.worldData.creatureTemplates;
-                        aura.amount[i] = t is null ? pinkPig : cast(int) chooseDisplay(*t, map.random);
+                        const t = cast(uint) misc in me.env.worldData.creatureTemplates;
+                        aura.amount[i] = t is null ? pinkPig : cast(int) chooseDisplay(*t, me.map.random);
                     }
-                    if (aura.amount[i] > 0 && player.deathState == DeathState.alive)
-                        player.values.set!UNIT_FIELD_DISPLAYID(aura.amount[i]);
+                    if (aura.amount[i] > 0 && me.player.deathState == DeathState.alive)
+                        me.player.values.set!UNIT_FIELD_DISPLAYID(aura.amount[i]);
                 }
                 else
                     restoreDisplay();
@@ -636,11 +651,11 @@ private:
                 speeds = true; // mounted, the mount's speed counts instead of the speed on foot
                 uint display;
                 if (apply)
-                    if (const t = cast(uint) aura.misc(i) in env.worldData.creatureTemplates)
+                    if (const t = cast(uint) aura.misc(i) in me.env.worldData.creatureTemplates)
                         display = t.modelId1;
-                player.values.set!UNIT_FIELD_MOUNTDISPLAYID(display);
-                interruptAuras(apply ? AuraInterrupt.mounting : AuraInterrupt.dismount, aura);
-                mounting.petModeAtMount(apply); // the pet's bar greyed out while riding (`dmangos.world.character.mounting`)
+                me.player.values.set!UNIT_FIELD_MOUNTDISPLAYID(display);
+                interrupt(apply ? AuraInterrupt.mounting : AuraInterrupt.dismount, aura);
+                me.mounting.petModeAtMount(apply); // the pet's bar greyed out while riding (`dmangos.world.character.mounting`)
                 break;
             // An immunity purges what ends with one (a carried flag: `AURA_INTERRUPT_FLAG_INVULNERABILITY_BUFF_CANCELS`):
             // an effect immunity that helps, a school immunity with `SPELL_ATTR_EX_IMMUNITY_PURGES_EFFECT`.
@@ -648,7 +663,7 @@ private:
                 enum uint invulnerabilityCancels = 0x00200000, immunityPurges = 0x00008000;
                 if (apply && (aura.type(i) == AuraType.effectImmunity ? aura.positive
                         : (aura.spell.attributesEx & immunityPurges) != 0))
-                    interruptAuras(invulnerabilityCancels, aura); // not itself (Silithyst, 29519, has both)
+                    interrupt(invulnerabilityCancels, aura); // not itself (Silithyst, 29519, has both)
                 break;
             // A mechanic's immunity that purges (Berserker Rage and fear, Blessing of Freedom and roots): the
             // player's auras of that mechanic go (CMaNGOS's `RemoveAurasAtMechanicImmunity`).
@@ -671,73 +686,73 @@ private:
                                 return true;
                         return false;
                     }
-                    foreach (other; player.auras.list.dup)
+                    foreach (other; me.player.auras.list.dup)
                         if (other !is aura && !other.passive && hasMechanic(other))
                             removeAura(other);
                 }
                 break;
             case AuraType.retainComboPoints: // Premeditation ran out: its combo points with it
                 if (!apply)
-                    retainedComboPointsExpired(aura.amount[i]);
+                    me.retainedComboPointsExpired(aura.amount[i]);
                 break;
             case AuraType.addFlatModifier, AuraType.addPctModifier: // talents: the client's numbers
-                if (map !is null) // in the world (at login they all go at once: `sendAllSpellMods`)
+                if (me.map !is null) // in the world (at login they all go at once: `sendAllSpellMods`)
                     spellModChanged(aura, i);
                 break;
             case AuraType.modStealth: // who sees it changes (`Map`'s `playerSees`); a carried flag falls
                 if (apply)
-                    interruptAuras(AuraInterrupt.stealthInvisCancels, aura);
-                if (map !is null)
-                    map.refreshVisibility(this);
+                    interrupt(AuraInterrupt.stealthInvisCancels, aura);
+                if (me.map !is null)
+                    me.map.refreshVisibility(me);
                 break;
             case AuraType.modInvisibility: // the glow it sees itself with; who sees it changes
             {
                 if (apply)
-                    interruptAuras(AuraInterrupt.stealthInvisCancels, aura);
+                    interrupt(AuraInterrupt.stealthInvisCancels, aura);
                 enum ubyte invisibilityGlow = 0x40; // PLAYER_FIELD_BYTE2_INVISIBILITY_GLOW
-                const bytes = player.values.getByte!PLAYER_FIELD_BYTES2(1);
-                const glowing = player.auras.has(AuraType.modInvisibility);
-                player.values.setByte!PLAYER_FIELD_BYTES2(1, cast(ubyte)(glowing ? bytes | invisibilityGlow
+                const bytes = me.player.values.getByte!PLAYER_FIELD_BYTES2(1);
+                const glowing = me.player.auras.has(AuraType.modInvisibility);
+                me.player.values.setByte!PLAYER_FIELD_BYTES2(1, cast(ubyte)(glowing ? bytes | invisibilityGlow
                     : bytes & ~invisibilityGlow));
-                if (map !is null)
-                    map.refreshVisibility(this);
+                if (me.map !is null)
+                    me.map.refreshVisibility(me);
                 break;
             }
             case AuraType.modInvisibilityDetection: // what it sees changes
-                if (map !is null)
-                    map.refreshVisibility(this);
+                if (me.map !is null)
+                    me.map.refreshVisibility(me);
                 break;
             case AuraType.modShapeshift:
                 // One form, one stance at a time: the one it was in ends first.
                 if (apply)
-                    foreach (other; player.auras.list.dup)
+                    foreach (other; me.player.auras.list.dup)
                         if (other !is aura && other.has(AuraType.modShapeshift))
                             removeAura(other);
-                player.values.setByte!UNIT_FIELD_BYTES_1(2, apply ? cast(ubyte) aura.misc(i) : 0);
+                me.player.values.setByte!UNIT_FIELD_BYTES_1(2, apply ? cast(ubyte) aura.misc(i) : 0);
                 if (apply)
-                    interruptAuras(AuraInterrupt.shapeshifting, aura);
-                talents.refreshFormBoundPassives(); // the form's own passives, its talents'
+                    interrupt(AuraInterrupt.shapeshifting, aura);
+                me.talents.refreshFormBoundPassives(); // the form's own passives, its talents'
                 if (apply)
-                    classShapeshifted(cast(ubyte) aura.misc(i));
-                if (apply && map !is null) // (in the world: a stance taken, not one put back at login)
-                    warriorStanceTaken();
+                    me.classShapeshifted(cast(ubyte) aura.misc(i));
+                if (apply && me.map !is null) // (in the world: a stance taken, not one put back at login)
+                    me.warriorStanceTaken();
                 break;
             case AuraType.modRoot:
                 movement = true;
                 break;
             case AuraType.feignDeath: // creatures let the player be, if it is not seen through
-                effects.feignDeathAura(aura, apply);
+                me.effects.feignDeathAura(aura, apply);
                 break;
             case AuraType.modTotalThreat: // Fade: less threat with every creature, while it lasts
-                effects.fadeThreat(aura, i, apply);
+                me.effects.fadeThreat(aura, i, apply);
                 break;
             // Tracking: the minimap's creature types and resources (`PLAYER_TRACK_CREATURES`, `_RESOURCES`), a bit
             // for each type (the misc value, from 1).
             case AuraType.trackCreatures, AuraType.trackResources, AuraType.trackStealthed:
-                effects.trackingAura(aura, i, apply);
+                me.effects.trackingAura(aura, i, apply);
                 break;
             case AuraType.modUnattackable: // Divine Intervention: out of every fight, and nothing may target it
-                effects.unattackableAura(apply);
+                me.effects.unattackableAura(apply);
                 break;
             // Crowd control (CMaNGOS's `SetStunned`, `SetFleeing`, `SetConfused`, silence, pacify, disarm): on the
             // unit's flags while any such aura lasts; as it begins, what it stops stops.
@@ -753,15 +768,15 @@ private:
                 break;
             case AuraType.modSilence:
                 crowdControlChanged(apply, false);
-                if (apply && generic.active && generic.spell.casting.preventionType == 1)
-                    interruptCast(SpellCastResult.interrupted);
-                if (apply && channelSpell !is null && channelSpell.casting.preventionType == 1)
-                    endChannel(true);
+                if (apply && me.generic.active && me.generic.spell.casting.preventionType == 1)
+                    me.interruptCast(SpellCastResult.interrupted);
+                if (apply && me.channelSpell !is null && me.channelSpell.casting.preventionType == 1)
+                    me.endChannel(true);
                 break;
             case AuraType.modPacify:
                 crowdControlChanged(apply, false);
                 if (apply)
-                    melee.stop(false);
+                    me.melee.stop(false);
                 break;
             case AuraType.modDisarm:
                 crowdControlChanged(apply, false);
@@ -775,50 +790,50 @@ private:
         }
         // Food and drink sit down.
         if (apply && (aura.spell.casting.auraInterruptFlags & AuraInterrupt.standingCancels)
-            && player.values.getByte!UNIT_FIELD_BYTES_1(0) == 0)
+            && me.player.values.getByte!UNIT_FIELD_BYTES_1(0) == 0)
         {
-            player.setStandState(1);
-            send(ServerStandStateUpdate(1));
+            me.player.setStandState(1);
+            me.send(ServerStandStateUpdate(1));
         }
         // The health Last Stand's aura grants (12976, `MOD_INCREASE_HEALTH`: "grants you 30% of your maximum hit
         // points... After the effect expires, the hit points are lost"): the health itself, not only its maximum.
         enum uint lastStandHealth = 12976;
         int granted;
         foreach (i; 0 .. 3)
-            if ((aura.effects & (1 << i)) && aura.type(i) == AuraType.modIncreaseHealth && map !is null
+            if ((aura.effects & (1 << i)) && aura.type(i) == AuraType.modIncreaseHealth && me.map !is null
                     && aura.spell.id == lastStandHealth)
                 granted += aura.amount[i];
-        const healthBefore = cast(int) player.values.get!UNIT_FIELD_HEALTH;
+        const healthBefore = cast(int) me.player.values.get!UNIT_FIELD_HEALTH;
         if (stats)
-            player.refreshEquipmentStats(env.worldData);
-        if (granted && player.alive)
+            me.player.refreshEquipmentStats(me.env.worldData);
+        if (granted && me.player.alive)
         {
-            const max = cast(int) player.values.get!UNIT_FIELD_MAXHEALTH;
+            const max = cast(int) me.player.values.get!UNIT_FIELD_MAXHEALTH;
             int health = apply ? healthBefore + granted : healthBefore - granted;
             health = health < 1 ? 1 : health > max ? max : health;
-            player.values.set!UNIT_FIELD_HEALTH(cast(uint) health);
+            me.player.values.set!UNIT_FIELD_HEALTH(cast(uint) health);
         }
         if (speeds)
-            moveOrders.refreshSpeeds();
+            me.moveOrders.refreshSpeeds();
         if (movement)
             refreshRooted();
         if (movementAuras)
-            moveOrders.refreshMovementAuras();
+            me.moveOrders.refreshMovementAuras();
         if (breathing)
-            surroundings.refreshWaterBreathing();
+            me.surroundings.refreshWaterBreathing();
     }
 
     /// Rooted while any root or stun lasts (and stunned while a stun does).
     void refreshRooted()
     {
-        const stunned = player.auras.has(AuraType.modStun);
-        const rooted = stunned || player.auras.has(AuraType.modRoot);
-        const flags = player.values.get!UNIT_FIELD_FLAGS;
-        player.values.set!UNIT_FIELD_FLAGS(stunned ? flags | UnitFlags.stunned : flags & ~UnitFlags.stunned);
+        const stunned = me.player.auras.has(AuraType.modStun);
+        const rooted = stunned || me.player.auras.has(AuraType.modRoot);
+        const flags = me.player.values.get!UNIT_FIELD_FLAGS;
+        me.player.values.set!UNIT_FIELD_FLAGS(stunned ? flags | UnitFlags.stunned : flags & ~UnitFlags.stunned);
         if (rooted)
-            sendMovementOrder(imported!"dmangos.protocol.movement".MoveOrder.root);
-        else if (player.deathState != DeathState.corpse)
-            sendMovementOrder(imported!"dmangos.protocol.movement".MoveOrder.unroot);
+            me.sendMovementOrder(imported!"dmangos.protocol.movement".MoveOrder.root);
+        else if (me.player.deathState != DeathState.corpse)
+            me.sendMovementOrder(imported!"dmangos.protocol.movement".MoveOrder.unroot);
     }
 
     // -----------------------------------------------------------------------
@@ -834,7 +849,7 @@ private:
     private int spellModTotal(AuraType type, int op, uint bit)
     {
         int total;
-        foreach (aura; player.auras.list)
+        foreach (aura; me.player.auras.list)
             foreach (i; 0 .. 3)
                 if ((aura.effects & (1 << i)) && aura.type(i) == type && aura.misc(i) == op
                         && (aura.spell.itemType[i] & (1u << bit)))
@@ -844,7 +859,7 @@ private:
 
     private void sendSpellMod(AuraType type, uint bit, int op, int value)
     {
-        deliver(imported!"dmangos.protocol.spell".spellModifier(type == AuraType.addFlatModifier, cast(ubyte) bit,
+        me.deliver(imported!"dmangos.protocol.spell".spellModifier(type == AuraType.addFlatModifier, cast(ubyte) bit,
             cast(ubyte) op, value));
     }
 
@@ -858,12 +873,12 @@ private:
     }
 
     /// Every modifier total the player has, for a client logging in or arriving after a far teleport.
-    package void sendAllSpellMods()
+    package(dmangos.world) void sendAllSpellMods()
     {
         foreach (type; [AuraType.addFlatModifier, AuraType.addPctModifier])
         {
             uint[int] masks; // op: the bits any modifier of it has
-            foreach (aura; player.auras.list)
+            foreach (aura; me.player.auras.list)
                 foreach (i; 0 .. 3)
                     if ((aura.effects & (1 << i)) && aura.type(i) == type)
                         masks[aura.misc(i)] |= aura.spell.itemType[i];
@@ -885,22 +900,22 @@ private:
         import dmangos.world.spells.auras : crowdControlUnitFlags;
 
         // All of them again from the auras, as a creature's (a fear held off by `PREVENTS_FLEEING` too).
-        const flags = player.values.get!UNIT_FIELD_FLAGS;
-        player.values.set!UNIT_FIELD_FLAGS((flags & ~crowdControlUnitFlags) | player.auras.crowdControlFlags);
+        const flags = me.player.values.get!UNIT_FIELD_FLAGS;
+        me.player.values.set!UNIT_FIELD_FLAGS((flags & ~crowdControlUnitFlags) | me.player.auras.crowdControlFlags);
         if (apply && stopsCasting)
         {
-            interruptCast(SpellCastResult.interrupted);
-            if (channelSpell !is null)
-                endChannel(true);
+            me.interruptCast(SpellCastResult.interrupted);
+            if (me.channelSpell !is null)
+                me.endChannel(true);
         }
     }
 
     /// What standing up, moving, damage, casting or attacking ends (`except`: the aura that causes it, kept).
-    package(dmangos.world) void interruptAuras(uint flags, const Aura except = null)
+    package(dmangos.world) void interrupt(uint flags, const Aura except = null)
     {
-        if (player is null)
+        if (me.player is null)
             return;
-        foreach (aura; player.auras.interruptedBy(flags))
+        foreach (aura; me.player.auras.interruptedBy(flags))
             if (aura !is except)
                 removeAura(aura);
     }
@@ -910,15 +925,15 @@ private:
      * this player, Stealth for a spell allowed while stealthed (Pick Pocket, Distract), and invisibility for one
      * allowed while invisible.
      */
-    package void interruptAurasOnCast(uint flag, const(SpellInfo)* spell)
+    package(dmangos.world) void interruptOnCast(uint flag, const(SpellInfo)* spell)
     {
         enum uint dispelStealth = 5, dispelInvisibility = 6;
         enum uint allowWhileStealthed = 0x00000020, allowWhileInvisible = 0x00004000; // attributes ex, ex 2
-        if (player is null)
+        if (me.player is null)
             return;
-        foreach (aura; player.auras.interruptedBy(flag))
+        foreach (aura; me.player.auras.interruptedBy(flag))
         {
-            if (aura.spell.id == spell.id && aura.caster == player.guid)
+            if (aura.spell.id == spell.id && aura.caster == me.player.guid)
                 continue;
             if (aura.spell.casting.dispel == dispelStealth && (spell.attributesEx & allowWhileStealthed))
                 continue;
@@ -929,10 +944,10 @@ private:
     }
 
     /// Every aura goes on death but the passive ones and those that last through it (CMaNGOS `RemoveAllAurasOnDeath`).
-    package void removeAurasOnDeath()
+    package(dmangos.world) void removeOnDeath()
     {
         enum uint allowAuraWhileDead = 0x00100000; // SPELL_ATTR_EX3_ALLOW_AURA_WHILE_DEAD: flasks, Deserter, sickness
-        foreach (aura; player.auras.list.dup)
+        foreach (aura; me.player.auras.list.dup)
             if (!aura.passive && !(aura.spell.casting.attributesEx3 & allowAuraWhileDead))
                 removeAura(aura);
     }
@@ -943,11 +958,11 @@ private:
         import dmangos.world.data.database : AuraRecord;
 
         AuraRecord[] rows;
-        foreach (aura; player.auras.list)
-            if (!aura.passive && aura.duration != 0 && (!partyAreaAura(aura.spell) || aura.caster == player.guid))
+        foreach (aura; me.player.auras.list)
+            if (!aura.passive && aura.duration != 0 && (!partyAreaAura(aura.spell) || aura.caster == me.player.guid))
                 rows ~= AuraRecord(aura.caster, aura.spell.id, aura.stacks, aura.amount, aura.periodTimer,
                     aura.maxDuration, aura.duration, aura.savedEffectMask, aura.charges);
-        env.worldDatabase.saveAuras(player.data.guid, rows);
+        me.env.worldDatabase.saveAuras(me.player.data.guid, rows);
     }
 
     private bool loadingSavedAuras;
@@ -955,26 +970,26 @@ private:
     /// Whether an aura of `spell` is part of its raid's crash checkpoint (its script module's `SpellRule`).
     private bool recoverableEncounterAura(uint spell)
     {
-        return scripts.rule(spell).keptThroughCrash;
+        return me.scripts.rule(spell).keptThroughCrash;
     }
 
     private void checkpointEncounterAura(const Aura aura)
     {
-        if (!loadingSavedAuras && connection.gatewayHome.node && recoverableEncounterAura(aura.spell.id))
-            checkpointSummons(true);
+        if (!loadingSavedAuras && me.connection.gatewayHome.node && recoverableEncounterAura(aura.spell.id))
+            me.checkpointSummons(true);
     }
 
     package(dmangos.world) const(ubyte)[] encounterAuraRecoveryState()
     {
         ByteWriter state;
-        foreach (aura; player.auras.list)
+        foreach (aura; me.player.auras.list)
             if (recoverableEncounterAura(aura.spell.id))
             {
                 if (!state.length)
                 {
-                    state.put(map.id);
-                    state.put(map.instanceId);
-                    state.put(fleet.transportNow());
+                    state.put(me.map.id);
+                    state.put(me.map.instanceId);
+                    state.put(me.fleet.transportNow());
                 }
                 aura.saveState(state);
             }
@@ -985,19 +1000,19 @@ private:
     {
         import std.algorithm.comparison : max;
 
-        if (state.empty || state.read!uint != map.id || state.read!uint != map.instanceId)
+        if (state.empty || state.read!uint != me.map.id || state.read!uint != me.map.instanceId)
             return;
-        const elapsed = max(0, cast(int)(fleet.transportNow() - state.read!uint));
+        const elapsed = max(0, cast(int)(me.fleet.transportNow() - state.read!uint));
         loadingSavedAuras = true;
         scope (exit) loadingSavedAuras = false;
         while (!state.empty)
         {
-            auto aura = Aura.loadState(state, (uint id) => env.worldData.spells.spell(id));
+            auto aura = Aura.loadState(state, (uint id) => me.env.worldData.spells.spell(id));
             if (aura.spell is null || !recoverableEncounterAura(aura.spell.id))
                 continue;
             // Sapphiron's freeze waits with his air phase, which a crash pauses, and Kel'Thuzad's Frost Blast and Detonate
             // Mana with his fight: they keep the time they had.
-            const lost = scripts.rule(aura.spell.id).pausesWithFight ? 0 : elapsed;
+            const lost = me.scripts.rule(aura.spell.id).pausesWithFight ? 0 : elapsed;
             if (aura.duration >= 0 && aura.duration <= lost)
                 continue;
             if (aura.duration > 0)
@@ -1009,29 +1024,29 @@ private:
                     aura.periodTimer[i] = due > 0 ? due : period - (-due % period);
                 }
             aura.slot = noSlot;
-            addAura(aura);
+            add(aura);
         }
     }
 
     /// Loads the auras saved at the last logout, with the time they had left.
-    package(dmangos.world) void loadAuras(bool recovered = false)
+    package(dmangos.world) void load(bool recovered = false)
     {
         import dmangos.world.spells.auras : enableAuraEffect;
 
         loadingSavedAuras = true;
         scope (exit) loadingSavedAuras = false;
-        foreach (ref row; env.worldDatabase.loadAuras(player.data.guid))
+        foreach (ref row; me.env.worldDatabase.loadAuras(me.player.data.guid))
         {
-            const spell = env.worldData.spells.spell(row.spell);
-            if (spell is null || row.remaining == 0 || (partyAreaAura(spell) && row.caster != player.guid))
+            const spell = me.env.worldData.spells.spell(row.spell);
+            if (spell is null || row.remaining == 0 || (partyAreaAura(spell) && row.caster != me.player.guid))
                 continue;
-            if (recovered && row.caster == player.guid && recoverableChannelAura(*spell))
+            if (recovered && row.caster == me.player.guid && me.recoverableChannelAura(*spell))
                 continue; // the gateway's channel checkpoint supplies its current timing
             if (ownChannelGone(*spell, row))
                 continue; // the channel it belonged to ended with the session it ran in
             if (recovered && recoverableEncounterAura(row.spell))
                 continue; // the gateway checkpoint also records dispels since the last periodic save
-            auto aura = makeAura(spell, row.caster, player.data.level, row.maxDuration,
+            auto aura = makeAura(spell, row.caster, me.player.data.level, row.maxDuration,
                 Aura.savedPositive(*spell, row.effectMask), row.amount);
             ubyte groundEffects;
             foreach (i, effect; spell.effect)
@@ -1053,11 +1068,11 @@ private:
             foreach (i; 0 .. 3)
                 if (aura.period[i] > 0 && row.periodTimer[i] > 0)
                     aura.periodTimer[i] = row.periodTimer[i];
-            addAura(aura);
+            add(aura);
             // Its own Presence of Mind still on: the spell held in use again, its cooldown to start as it ends.
             enum uint cooldownOnEvent = 0x02000000; // SPELL_ATTR_COOLDOWN_ON_EVENT
-            if (row.caster == player.guid && (spell.attributes & cooldownOnEvent))
-                holdForCooldownEvent(spell);
+            if (row.caster == me.player.guid && (spell.attributes & cooldownOnEvent))
+                me.holdForCooldownEvent(spell);
         }
     }
 
@@ -1070,9 +1085,9 @@ private:
     private bool ownChannelGone(const ref SpellInfo spell, const ref imported!"dmangos.world.data.database".AuraRecord row)
     {
         enum uint channeled = 0x04, selfChanneled = 0x40;
-        if (row.caster != player.guid || !(spell.attributesEx & (channeled | selfChanneled)))
+        if (row.caster != me.player.guid || !(spell.attributesEx & (channeled | selfChanneled)))
             return false;
-        if (channelSpell !is null && channelSpell.id == spell.id)
+        if (me.channelSpell !is null && me.channelSpell.id == spell.id)
             return false;
         foreach (i, effect; spell.effect)
             if (effect == SpellEffect.persistentAreaAura && (row.effectMask & (1 << i)))
@@ -1084,7 +1099,7 @@ private:
     @Handles(Opcode.CMSG_CANCEL_AURA, WorldState.inWorld)
     void handleCancelAura(const ClientCancelAura request)
     {
-        if (auto aura = player.auras.find(request.spell))
+        if (auto aura = me.player.auras.find(request.spell))
             if (aura.positive && !(aura.spell.attributes & spellAttrNoAuraCancel))
             {
                 import dmangos.world.spells.classspells : ofFamily, SpellFamily;
@@ -1093,13 +1108,13 @@ private:
                 removeAura(aura);
                 if (cancelledStealth)
                     foreach (id; [11327u, 11329u]) // Vanish's enhanced stealth, ranks 1 and 2
-                        if (auto vanish = player.auras.find(id))
+                        if (auto vanish = me.player.auras.find(id))
                             removeAura(vanish);
             }
     }
 
     /// The auras' time passes: their ticks, then those that ended; drink's mana.
-    void updateAuras(Duration elapsed)
+    void update(Duration elapsed)
     {
         const ms = cast(int) elapsed.total!"msecs";
         if (ms <= 0)
@@ -1109,55 +1124,55 @@ private:
             heartbeatIn = heartbeatMs;
             auraHeartbeat();
         }
-        if (player.auras.list.length == 0)
+        if (me.player.auras.list.length == 0)
             return;
         AuraTick[] ticks;
         Aura[] expired, heartbeats;
 
         bool savedTick; // a tick its rule has saved with the raid's checkpoint (`SpellRule.savedEachTick`)
-        player.auras.update(ms, ticks, expired, heartbeats);
+        me.player.auras.update(ms, ticks, expired, heartbeats);
         foreach (tick; ticks)
         {
             import dmangos.scripting.api : AuraTickEnded, EntityRef;
 
             selfTick(tick.aura, tick.effect);
-            savedTick |= tick.aura.duration > 0 && scripts.rule(tick.aura.spell.id).savedEachTick;
-            if (player is null)
+            savedTick |= tick.aura.duration > 0 && me.scripts.rule(tick.aura.spell.id).savedEachTick;
+            if (me.player is null)
                 return;
-            spellScriptEvent(tick.aura.spell, AuraTickEnded(EntityRef(tick.aura.caster), EntityRef(player.guid),
+            me.spellScriptEvent(tick.aura.spell, AuraTickEnded(EntityRef(tick.aura.caster), EntityRef(me.player.guid),
                 cast(ubyte) tick.effect));
         }
         // A raid checkpoint can save this health before the next tick. Keep the remaining ticks with it.
-        if (savedTick && player.alive)
-            checkpointSummons(true);
+        if (savedTick && me.player.alive)
+            me.checkpointSummons(true);
         // Crowd control breaking early (`SPELL_ATTR_HEARTBEAT_RESIST`).
         foreach (aura; heartbeats)
         {
             import std.algorithm.searching : canFind;
 
-            if (!expired.canFind(aura) && uniform01(map.random) * 100 < aura.heartbeatChance)
+            if (!expired.canFind(aura) && uniform01(me.map.random) * 100 < aura.heartbeatChance)
                 expired ~= aura;
         }
         // Drink (`MOD_POWER_REGEN` of mana) adds its mana every 5 seconds' worth.
-        const drink = player.auras.totalByMisc(AuraType.modPowerRegen, Power.mana);
-        if (drink > 0 && player.deathState == DeathState.alive)
+        const drink = me.player.auras.totalByMisc(AuraType.modPowerRegen, Power.mana);
+        if (drink > 0 && me.player.deathState == DeathState.alive)
         {
             manaFromDrink += drink * ms / 5000.0f;
             if (manaFromDrink >= 1)
             {
-                player.modifyPower(Power.mana, cast(int) manaFromDrink);
+                me.player.modifyPower(Power.mana, cast(int) manaFromDrink);
                 manaFromDrink -= cast(int) manaFromDrink;
             }
         }
         foreach (aura; expired)
         {
-            if (aura.maxDuration > 0 && aura.duration <= 0 && aura.has(AuraType.feignDeath) && effects.feigningDeath
-                && player.deathState == DeathState.alive)
-                return death.playerDied(false);
+            if (aura.maxDuration > 0 && aura.duration <= 0 && aura.has(AuraType.feignDeath) && me.effects.feigningDeath
+                && me.player.deathState == DeathState.alive)
+                return me.death.playerDied(false);
             removeAura(aura, true);
         }
         if (ticks.length || drink > 0)
-            flushPlayerChanges();
+            me.flushPlayerChanges();
     }
 
     private enum int heartbeatMs = 5000; // CMaNGOS's `GetHeartbeatDuration`
@@ -1168,24 +1183,24 @@ private:
     {
         import dmangos.scripting.api : AuraHeartbeat, EntityRef;
 
-        foreach (aura; player.auras.list.dup)
+        foreach (aura; me.player.auras.list.dup)
             foreach (i; 0 .. 3)
                 if (aura.effects & (1 << i))
-                    spellScriptEvent(aura.spell, AuraHeartbeat(EntityRef(aura.caster), EntityRef(player.guid), cast(ubyte) i));
+                    me.spellScriptEvent(aura.spell, AuraHeartbeat(EntityRef(aura.caster), EntityRef(me.player.guid), cast(ubyte) i));
     }
 
     /// One periodic tick of an aura on this player.
     void selfTick(Aura aura, size_t i)
     {
-        if (player.deathState != DeathState.alive)
+        if (me.player.deathState != DeathState.alive)
             return;
-        ref v = player.values;
+        ref v = me.player.values;
         const amount = aura.amount[i] > 0 ? aura.amount[i] : 0;
         uint healed;
         switch (aura.type(i))
         {
         case AuraType.periodicHeal:
-            healed = player.auras.healingTaken(amount, aura.spell.casting.school);
+            healed = me.player.auras.healingTaken(amount, aura.spell.casting.school);
             break;
         case AuraType.modRegen:
             healed = amount;
@@ -1194,54 +1209,54 @@ private:
             healed = v.get!UNIT_FIELD_MAXHEALTH * amount / 100;
             break;
         case AuraType.obsModMana:
-            player.modifyPower(Power.mana, cast(int)(v.get!UNIT_FIELD_MAXPOWER1(Power.mana) * amount / 100));
-            return periodicLog(player.guid, aura, i, amount, Power.mana);
+            me.player.modifyPower(Power.mana, cast(int)(v.get!UNIT_FIELD_MAXPOWER1(Power.mana) * amount / 100));
+            return periodicLog(me.player.guid, aura, i, amount, Power.mana);
         case AuraType.periodicEnergize:
             if (aura.misc(i) >= 0 && aura.misc(i) <= Power.happiness)
-                player.modifyPower(cast(Power) aura.misc(i), amount);
-            return periodicLog(player.guid, aura, i, amount, cast(uint) aura.misc(i));
+                me.player.modifyPower(cast(Power) aura.misc(i), amount);
+            return periodicLog(me.player.guid, aura, i, amount, cast(uint) aura.misc(i));
         case AuraType.periodicTriggerSpell:
-            if (classPeriodicTrigger(aura, i)) // Frenzied Regeneration
+            if (me.classPeriodicTrigger(aura, i)) // Frenzied Regeneration
                 return;
-            if (aura.caster != player.guid && creatureAuraTickScript(aura, i)) // Kel'Thuzad's Detonate Mana
+            if (aura.caster != me.player.guid && me.creatureAuraTickScript(aura, i)) // Kel'Thuzad's Detonate Mana
                 return;
-            if (const spell = env.worldData.spells.spell(aura.spell.triggerSpell[i]))
+            if (const spell = me.env.worldData.spells.spell(aura.spell.triggerSpell[i]))
             {
                 // A channel's ticks (Arcane Missiles' missiles) go at what it is channelled at.
-                const channelled = aura.caster == player.guid ? channelledAt(aura.spell) : 0;
-                if (channelled && channelled != player.guid)
+                const channelled = aura.caster == me.player.guid ? me.channelledAt(aura.spell) : 0;
+                if (channelled && channelled != me.player.guid)
                 {
                     import dmangos.world.spells.classspells : CustomValues;
                     import dmangos.world.cluster.replication : Replica;
 
-                    if (auto replica = cast(Replica) map.findObject(channelled))
-                        castProcAtReplica(spell, replica, CustomValues.init);
+                    if (auto replica = cast(Replica) me.map.findObject(channelled))
+                        me.castProcAtReplica(spell, replica, CustomValues.init);
                     else
-                        castSpell(spell, SpellTargets(TargetFlags.unit, channelled), true, 0);
+                        me.castSpell(spell, SpellTargets(TargetFlags.unit, channelled), true, 0);
                 }
                 else
-                    castSpell(spell, SpellTargets(TargetFlags.self, player.guid), true, 0);
+                    me.castSpell(spell, SpellTargets(TargetFlags.self, me.player.guid), true, 0);
             }
             return;
         case AuraType.periodicLeech, AuraType.periodicManaLeech:
             // Another player's drain (a duel, world PvP): its caster's doing, as on a creature.
-            if (aura.caster != player.guid)
-                if (auto caster = players.onlinePlayer(aura.caster))
-                    if (caster.map is map && caster.player !is null)
-                        return aura.type(i) == AuraType.periodicLeech ? caster.effects.leechTick(unit, aura, i, amount)
-                            : caster.effects.manaLeechTick(unit, aura, i, amount);
+            if (aura.caster != me.player.guid)
+                if (auto caster = me.players.onlinePlayer(aura.caster))
+                    if (caster.map is me.map && caster.player !is null)
+                        return aura.type(i) == AuraType.periodicLeech ? caster.effects.leechTick(me.unit, aura, i, amount)
+                            : caster.effects.manaLeechTick(me.unit, aura, i, amount);
             if (aura.type(i) == AuraType.periodicManaLeech)
             {
-                if (aura.caster != player.guid && imported!"dmangos.world.objects".isPlayerGuid(aura.caster))
-                    return imported!"dmangos.world.spells.auraapplication".remoteManaLeechTick(context, unit, aura, i);
+                if (aura.caster != me.player.guid && imported!"dmangos.world.objects".isPlayerGuid(aura.caster))
+                    return imported!"dmangos.world.spells.auraapplication".remoteManaLeechTick(me.context, me.unit, aura, i);
                 // A creature's, here: the tick any caster's is (design audit A5).
-                if (auto drainer = cast(Creature) map.findObject(aura.caster))
+                if (auto drainer = cast(Creature) me.map.findObject(aura.caster))
                     if (drainer.alive && drainer.ai !is null)
                     {
                         import dmangos.world.spells.caster : Caster;
 
-                        auto by = Caster.of(drainer, map, context);
-                        return imported!"dmangos.world.spells.auraapplication".manaLeechTick(by, unit, aura, i, amount);
+                        auto by = Caster.of(drainer, me.map, me.context);
+                        return imported!"dmangos.world.spells.auraapplication".manaLeechTick(by, me.unit, aura, i, amount);
                     }
                 return creatureManaLeechTick(aura, i, amount);
             }
@@ -1249,26 +1264,26 @@ private:
         case AuraType.periodicDamage:
         {
             // A creature's damage over time (armor takes off physical, but for a bleed's).
-            if (aura.caster == player.guid || amount == 0)
+            if (aura.caster == me.player.guid || amount == 0)
                 return;
             uint damage = amount;
             if (aura.spell.casting.school == 0 && !aura.spell.isBleed)
-                damage = cast(uint) armorReducedDamage(aura.casterLevel, player.fighter.armor, damage);
-            auto attacker = map.unit(aura.caster);
+                damage = cast(uint) armorReducedDamage(aura.casterLevel, me.player.fighter.armor, damage);
+            auto attacker = me.map.unit(aura.caster);
             if (aura.type(i) == AuraType.periodicLeech && !attacker
                 && imported!"dmangos.world.objects".isPlayerGuid(aura.caster))
-                return imported!"dmangos.world.spells.auraapplication".remoteLeechTick(context, unit, aura, i, damage);
+                return imported!"dmangos.world.spells.auraapplication".remoteLeechTick(me.context, me.unit, aura, i, damage);
             if (aura.type(i) == AuraType.periodicLeech)
             {
                 // A creature's drain, the creature here: the tick any caster's is (combat, threat, its procs, the heal
                 // back by the heal rules), on the damage less armor (design audit A5).
-                if (auto drainer = cast(Creature) map.findObject(aura.caster))
+                if (auto drainer = cast(Creature) me.map.findObject(aura.caster))
                     if (drainer.alive && drainer.ai !is null)
                     {
                         import dmangos.world.spells.caster : Caster;
 
-                        auto by = Caster.of(drainer, map, context);
-                        return imported!"dmangos.world.spells.auraapplication".leechTick(by, unit, aura, i, damage);
+                        auto by = Caster.of(drainer, me.map, me.context);
+                        return imported!"dmangos.world.spells.auraapplication".leechTick(by, me.unit, aura, i, damage);
                     }
             }
             const absorbed = absorbIncoming(aura.spell.casting.school, damage);
@@ -1276,27 +1291,27 @@ private:
 
             if (aura.type(i) != AuraType.periodicLeech)
             {
-                periodicLog(player.guid, aura, i, damage, 0, absorbed);
+                periodicLog(me.player.guid, aura, i, damage, 0, absorbed);
                 if (!attacker && imported!"dmangos.world.objects".isPlayerGuid(aura.caster))
-                    return remoteSpells.dealRemotePeriodicDamage(unit, aura, damage, i);
-                return dealDamage(attacker, unit, damage, Blow.periodic());
+                    return me.remoteSpells.dealRemotePeriodicDamage(me.unit, aura, damage, i);
+                return dealDamage(attacker, me.unit, damage, Blow.periodic());
             }
             // Its creature gone: the periodic damage log (as CMaNGOS's leech sends), and the damage.
             import dmangos.protocol.spell : nonMeleeDamageLog;
 
             const school = aura.spell.casting.school;
-            tellAround(player.guid, nonMeleeDamageLog(player.guid, aura.caster,
+            tellAround(me.player.guid, nonMeleeDamageLog(me.player.guid, aura.caster,
                 aura.spell.id, damage, school, absorbed, 0, true, 0, false));
             const dealt = damage < v.get!UNIT_FIELD_HEALTH ? damage : v.get!UNIT_FIELD_HEALTH;
-            dealDamage(attacker, unit, damage, Blow.periodic(school));
-            if (auto drainer = cast(Creature) map.findObject(aura.caster))
+            dealDamage(attacker, me.unit, damage, Blow.periodic(school));
+            if (auto drainer = cast(Creature) me.map.findObject(aura.caster))
                 if (drainer.alive)
                 {
                     const factor = aura.spell.casting.multipleValue[i] > 0 ? aura.spell.casting.multipleValue[i] : 1;
                     const health = drainer.values.get!UNIT_FIELD_HEALTH, top = drainer.values.get!UNIT_FIELD_MAXHEALTH;
                     const back = cast(uint)(dealt * factor);
                     drainer.values.set!UNIT_FIELD_HEALTH(health + back > top ? top : health + back);
-                    map.flushObjectChanges(drainer);
+                    me.map.flushObjectChanges(drainer);
                 }
             return;
         }
@@ -1304,24 +1319,24 @@ private:
             return;
         }
         if (aura.type(i) == AuraType.periodicHeal) // what the healer's class rules do at its ticks
-            if (auto healer = map.unit(aura.caster))
+            if (auto healer = me.map.unit(aura.caster))
                 if (healer.kind == imported!"dmangos.world.combat.unit".UnitKind.player)
-                    healer.session.classHealed(aura.spell, unit);
+                    healer.session.classHealed(aura.spell, me.unit);
         const health = v.get!UNIT_FIELD_HEALTH, maxHealth = v.get!UNIT_FIELD_MAXHEALTH;
         if (health >= maxHealth)
             return;
         v.set!UNIT_FIELD_HEALTH(health + healed > maxHealth ? maxHealth : health + healed);
         if (aura.type(i) != AuraType.modRegen) // food shows no log
-            periodicLog(player.guid, aura, i, healed, 0);
+            periodicLog(me.player.guid, aura, i, healed, 0);
         if (aura.type(i) == AuraType.periodicHeal) // a heal over time angers as a heal does
-            if (auto healer = map.unit(aura.caster))
+            if (auto healer = me.map.unit(aura.caster))
             {
                 import dmangos.world.spells.modifiers : SpellModOp;
 
                 int threat = health + healed > maxHealth ? maxHealth - health : healed;
                 if (healer.kind == imported!"dmangos.world.combat.unit".UnitKind.player) // less by the healer's talents
                     threat = healer.session.spellMod(SpellModOp.threat, aura.spell, threat);
-                imported!"dmangos.world.creatures.ai".assistThreat(map, melee.threateners, healer, threat > 0 ? threat : 0,
+                imported!"dmangos.world.creatures.ai".assistThreat(me.map, me.melee.threateners, healer, threat > 0 ? threat : 0,
                     *aura.spell);
             }
     }
@@ -1336,22 +1351,22 @@ private:
         if (kind < 0 || kind > Power.happiness)
             return;
         const power = cast(Power) kind;
-        ref v = player.values;
+        ref v = me.player.values;
         if (v.get!UNIT_FIELD_MAXPOWER1(power) == 0)
             return;
         const now = v.get!UNIT_FIELD_POWER1(power);
         const drained = now < amount ? now : amount;
-        player.modifyPower(power, -cast(int) drained);
-        auto drainer = cast(Creature) map.findObject(aura.caster);
+        me.player.modifyPower(power, -cast(int) drained);
+        auto drainer = cast(Creature) me.map.findObject(aura.caster);
         const factor = drainer !is null && drainer.alive && drainer.values.get!UNIT_FIELD_MAXPOWER1(power) > 0
-            ? effects.multiplier(aura.spell, i) : 0.0f;
-        periodicLog(player.guid, aura, i, drained, power, 0, factor);
+            ? me.effects.multiplier(aura.spell, i) : 0.0f;
+        periodicLog(me.player.guid, aura, i, drained, power, 0, factor);
         const gain = cast(uint)(drained * factor);
         if (gain == 0)
             return;
         const top = drainer.values.get!UNIT_FIELD_MAXPOWER1(power), has = drainer.values.get!UNIT_FIELD_POWER1(power);
         drainer.values.set!UNIT_FIELD_POWER1(power, has + gain > top ? top : has + gain);
-        map.flushObjectChanges(drainer);
+        me.map.flushObjectChanges(drainer);
     }
 
     /// A periodic aura's log (`dmangos.world.spells.auraapplication.periodicLog`).
@@ -1361,8 +1376,8 @@ private:
         import dmangos.world.spells.caster : Caster;
         static import dmangos.world.spells.auraapplication;
 
-        auto me = Caster.of(this);
-        dmangos.world.spells.auraapplication.periodicLog(me, target, aura, i, amount, powerOrSchool, absorbed, gainMultiplier);
+        auto caster = Caster.of(me);
+        dmangos.world.spells.auraapplication.periodicLog(caster, target, aura, i, amount, powerOrSchool, absorbed, gainMultiplier);
     }
 
     /// A log about `target` (this player or another unit) for everyone who sees it, and for this player.
@@ -1374,11 +1389,11 @@ private:
     /// ditto
     package(dmangos.world) void tellAround(ulong target, Opcode opcode, const(ubyte)[] body_)
     {
-        if (target == player.guid)
-            return map.sendToWatchers(this, opcode, body_, true);
-        map.sendToObservers(target, opcode, body_);
-        if (!map.seesObject(player.guid, target))
-            deliver(opcode, body_);
+        if (target == me.player.guid)
+            return me.map.sendToWatchers(me, opcode, body_, true);
+        me.map.sendToObservers(target, opcode, body_);
+        if (!me.map.seesObject(me.player.guid, target))
+            me.deliver(opcode, body_);
     }
 
     /// See `UnitRef.auraTick` (`dmangos.world.spells.auraapplication.periodicTick`).
@@ -1387,10 +1402,10 @@ private:
         import dmangos.world.spells.caster : Caster;
         import dmangos.world.spells.auraapplication : periodicTick;
 
-        if (player is null)
+        if (me.player is null)
             return;
-        auto me = Caster.of(this);
-        periodicTick(me, target, aura, i);
+        auto caster = Caster.of(me);
+        periodicTick(caster, target, aura, i);
     }
 }
 
@@ -1531,13 +1546,13 @@ unittest
 
         auto bonus = makeAura((devotion in context.data.spells.spells), me.guid, 60, -1, true, [30, 0, 0]);
         bonus.passive = true;
-        anduin.session.inWorld.addAura(bonus);
+        anduin.session.inWorld.auras.add(bonus);
         now += 2.seconds;
         anduin.write(Opcode.CMSG_CAST_SPELL, castAt(gash, keeper.guid));
         foreach (_; 0 .. 10)
             tick(1000);
         assert(keeper.values.get!UNIT_FIELD_HEALTH == 485 - 3 * 11, "three ticks of 5 and 6");
-        anduin.session.inWorld.removeAura((cast(Player) me).auras.find(devotion));
+        anduin.session.inWorld.auras.removeAura((cast(Player) me).auras.find(devotion));
         anduin.read();
     }
 
@@ -1625,20 +1640,20 @@ unittest
         spells.edit(manaShield).casting.multipleValue[0] = 2;
     }
     auto me = cast(Player) jaina.session.character;
-    session.addAura(makeAura(shield in context.data.spells.spells, me.guid, 1, -1, true, [50, 0, 0]));
+    session.auras.add(makeAura(shield in context.data.spells.spells, me.guid, 1, -1, true, [50, 0, 0]));
     uint damage = 30;
-    assert(session.absorbIncoming(4, damage) == 30 && damage == 0, "fire, all of it");
+    assert(session.auras.absorbIncoming(4, damage) == 30 && damage == 0, "fire, all of it");
     damage = 30;
-    assert(session.absorbIncoming(0, damage) == 20 && damage == 10, "the last 20");
+    assert(session.auras.absorbIncoming(0, damage) == 20 && damage == 10, "the last 20");
     assert(!me.auras.has(AuraType.schoolAbsorb), "used up: gone");
 
     // A mana shield: 2 mana a point; with 30 mana it takes 15.
-    session.addAura(makeAura(manaShield in context.data.spells.spells, me.guid, 1, -1, true, [100, 0, 0]));
+    session.auras.add(makeAura(manaShield in context.data.spells.spells, me.guid, 1, -1, true, [100, 0, 0]));
     me.values.set!UNIT_FIELD_POWER1(0, 30u);
     damage = 40;
-    assert(session.absorbIncoming(0, damage) == 15 && damage == 25 && me.values.get!UNIT_FIELD_POWER1(0) == 0);
+    assert(session.auras.absorbIncoming(0, damage) == 15 && damage == 25 && me.values.get!UNIT_FIELD_POWER1(0) == 0);
     damage = 10;
-    assert(session.absorbIncoming(4, damage) == 0, "fire is not its school");
+    assert(session.auras.absorbIncoming(4, damage) == 0, "fire is not its school");
 }
 
 /// A party area aura: its caster's group members near get it, those who move away lose it, and all do when it ends.
@@ -1676,18 +1691,18 @@ unittest
     auto him = cast(Player) anduin.session.character;
     session.castTriggeredAt(devotion, 0);
     assert(him.auras.find(devotion) !is null, "on the paladin");
-    session.updateAreaAuras(1000.msecs);
+    session.auras.updateArea(1000.msecs);
     assert(her.auras.find(devotion) !is null, "and on the member near");
 
     her.movement.position = Position(-8800, -132.49f, 83.53f, 0); // far off
-    session.updateAreaAuras(1000.msecs);
+    session.auras.updateArea(1000.msecs);
     assert(her.auras.find(devotion) is null, "gone as she left");
     her.movement.position = Position(-8945, -132.49f, 83.53f, 0);
-    session.updateAreaAuras(1000.msecs);
+    session.auras.updateArea(1000.msecs);
     assert(her.auras.find(devotion) !is null, "back");
 
-    session.removeAura(him.auras.find(devotion));
-    session.updateAreaAuras(1000.msecs);
+    session.auras.removeAura(him.auras.find(devotion));
+    session.auras.updateArea(1000.msecs);
     assert(her.auras.find(devotion) is null, "gone with the paladin's");
 }
 
@@ -1710,12 +1725,12 @@ unittest
     auto session = client.session.inWorld;
     client.session.gatewayHome = SimulationOwner(4, 1);
     auto aura = makeAura(context.data.spells.spell(blue), 123, 60, 600_000, false, [10, 0, 0]);
-    assert(session.addAura(aura) && db.loadPlayerSummons(7).length, "the newly applied debuff was checkpointed");
-    session.saveAuras();
+    assert(session.auras.add(aura) && db.loadPlayerSummons(7).length, "the newly applied debuff was checkpointed");
+    session.auras.saveAuras();
     assert(db.loadAuras(7).length == 1);
-    session.removeAura(aura);
+    session.auras.removeAura(aura);
     assert(!db.loadPlayerSummons(7).length, "the last encounter aura was removed from the checkpoint");
-    session.loadAuras(true);
+    session.auras.load(true);
     assert(session.player.auras.find(blue) is null, "the old periodic save did not resurrect the dispelled aura");
 }
 

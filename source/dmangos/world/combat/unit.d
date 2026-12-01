@@ -276,7 +276,7 @@ struct UnitRef
         case UnitKind.none:
             return;
         case UnitKind.player:
-            return session.auraTick(target, aura, effect);
+            return session.auras.auraTick(target, aura, effect);
         case UnitKind.creature:
             if (creature.ai is null)
                 return;
@@ -341,7 +341,7 @@ struct UnitRef
     /// Damage of `school` (an index) about to hit it: what its shields absorb comes off `damage`.
     uint absorb(uint school, ref uint damage)
     {
-        return kind == UnitKind.player ? session.absorbIncoming(school, damage) : absorbShields(school, damage);
+        return kind == UnitKind.player ? session.auras.absorbIncoming(school, damage) : absorbShields(school, damage);
     }
 
     /// A school shield or mana shield takes damage up to its capacity, then the aura expires.
@@ -386,7 +386,7 @@ struct UnitRef
             }
         foreach (aura; spent)
             if (kind == UnitKind.player)
-                session.removeAura(aura);
+                session.auras.removeAura(aura);
             else
                 creature.loseAura(aura, map);
         if (absorbed && kind == UnitKind.creature)
@@ -426,7 +426,7 @@ struct UnitRef
         import dmangos.world.spells.auras : AuraInterrupt;
 
         if (kind == UnitKind.player)
-            session.interruptAuras(AuraInterrupt.hostileAction);
+            session.auras.interrupt(AuraInterrupt.hostileAction);
     }
 
     /// Its `UNIT_FIELD_FLAGS` (in combat, stunned, ...).

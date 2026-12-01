@@ -1074,7 +1074,7 @@ mixin template PetHandlers()
     // Charm: a creature made the player's for a while (Enslave Demon, Mind Control, Eyes of the Beast)
     // -----------------------------------------------------------------------
 
-    private Creature charmed_;         // the creature charmed, null if none
+    package(dmangos.world) Creature charmed_;         // the creature charmed, null if none
     private uint charmedFaction;       // its own faction, back when the charm ends
     private uint charmedFlags;         // its own unit flags, ditto
     private ReactState charmedReaction;
@@ -1674,7 +1674,7 @@ mixin template PetHandlers()
         const fishing = player.alive && bobber && bobber != removed ? fishingRecoveryState() : null;
         const ground = player.alive && persistentAreas.length ? groundRecoveryState() : null;
         const environmentState = player.alive ? surroundings.environmentRecoveryState() : null;
-        const encounterAuras = player.alive ? encounterAuraRecoveryState() : null;
+        const encounterAuras = player.alive ? auras.encounterAuraRecoveryState() : null;
         const casting = player.alive && (generic.active || pendingHits.length || remoteSpells.replicaImpactCount(player.guid)
             || activeRecoveryChannelAura() !is null || rituals.ritualChannelOwner || cameraChannel())
             ? castRecoveryState() : null;
@@ -1727,7 +1727,7 @@ mixin template PetHandlers()
         if (checkpoints is null)
         {
             env.worldDatabase.savePlayerSummons(player.data.guid, null);
-            if (connection.gatewayHome.node && player.alive && encounterAuraRecoveryState().length)
+            if (connection.gatewayHome.node && player.alive && auras.encounterAuraRecoveryState().length)
                 checkpointSummons();
             context.settleWrites();
             return;
@@ -1769,7 +1769,7 @@ mixin template PetHandlers()
                             if (version_ >= 7)
                             {
                                 auto encounterAuras = ByteReader(state.readBytes(state.read!uint));
-                                restoreEncounterAuraRecovery(encounterAuras);
+                                auras.restoreEncounterAuraRecovery(encounterAuras);
                             }
                             restoreCastRecovery(state, version_ >= 6);
                         }

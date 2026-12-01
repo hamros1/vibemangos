@@ -281,7 +281,7 @@ package(dmangos.world):
      * player as `rank`, the client told (`SMSG_SET_FORCED_REACTIONS`: each faction and rank). Friendly now, the
      * player and that faction's creatures stop fighting each other (`StopAttackFaction`).
      */
-    package void forceReaction(uint faction, int rank, bool apply)
+    package(dmangos.world) void forceReaction(uint faction, int rank, bool apply)
     {
         if (apply)
             forcedReactions[faction] = cast(ReputationRank) rank;
@@ -476,10 +476,10 @@ unittest
     anduin.read();
     auto aura = makeAura(context.data.spells.spell(disguise), me.player.guid, 1, -1, true,
         [int(ReputationRank.friendly), 0, 0]);
-    me.addAura(aura);
+    me.auras.add(aura);
     auto r = ByteReader(bodyOf(anduin.read(), Opcode.SMSG_SET_FORCED_REACTIONS));
     assert(r.read!uint == 1 && r.read!uint == defias && r.read!uint == ReputationRank.friendly);
     assert((*me.melee.relatingNow().forced).get(defias, ReputationRank.hated) == ReputationRank.friendly);
-    me.removeAura(me.player.auras.find(disguise));
+    me.auras.removeAura(me.player.auras.find(disguise));
     assert(bodyOf(anduin.read(), Opcode.SMSG_SET_FORCED_REACTIONS) == [0, 0, 0, 0], "none forced now");
 }

@@ -87,7 +87,7 @@ final class CrowdControl
         if (npcCharmer)
             foreach (aura; me.player.auras.list.dup)
                 if (aura.caster == npcCharmer && aura.has(AuraType.aoeCharm))
-                    me.removeAura(aura);
+                    me.auras.removeAura(aura);
     }
 
     /// A charmed raider can use its learned direct heals on its master or attack another raider.
@@ -345,7 +345,7 @@ unittest
     auto me = cast(Player) priest.session.character;
     session.currentMap.testGroundHeight = (float x, float y, float z) => 83.53f;
     auto fear = makeAura((8122 in context.data.spells.spells), 0, 10, 8000, false, [0, 0, 0]);
-    session.addAura(fear);
+    session.auras.add(fear);
     assert(me.values.get!UNIT_FIELD_FLAGS & UnitFlags.fleeing, "fleeing on its flags");
     assert(session.castSpell((90001 in context.data.spells.spells), SpellTargets(TargetFlags.self, 0), false, 0)
         == SpellCastResult.fleeing, "no casting while feared");
@@ -360,11 +360,11 @@ unittest
     assert(me.position.x != start.x || me.position.y != start.y, "the server moves it");
 
     auto cower = makeAura((90002 in context.data.spells.spells), 0, 10, 4000, false, [0, 0, 0]);
-    session.addAura(cower);
+    session.auras.add(cower);
     const stoppedAt = me.position;
     priest.session.update(1000.msecs);
     assert(me.position == stoppedAt, "a stun stops a fear spline at the player's current position");
-    session.removeAura(cower);
+    session.auras.removeAura(cower);
     priest.session.update(100.msecs);
     priest.session.update(1000.msecs);
     assert(me.position != stoppedAt, "fleeing continues if the stun expires before the fear");
@@ -375,12 +375,12 @@ unittest
     steady.casting.applyAuraName[0] = AuraType.preventsFleeing;
     context.data.spells.spells[90003] = steady;
     auto held = makeAura((90003 in context.data.spells.spells), 0, 10, 4000, true, [0, 0, 0]);
-    session.addAura(held);
+    session.auras.add(held);
     assert(!(me.values.get!UNIT_FIELD_FLAGS & UnitFlags.fleeing), "not fleeing while it cannot");
-    session.removeAura(held);
+    session.auras.removeAura(held);
     assert(me.values.get!UNIT_FIELD_FLAGS & UnitFlags.fleeing, "fleeing again");
 
-    session.removeAura(fear);
+    session.auras.removeAura(fear);
     assert(!(me.values.get!UNIT_FIELD_FLAGS & UnitFlags.fleeing));
     priest.read();
     priest.session.update(100.msecs);

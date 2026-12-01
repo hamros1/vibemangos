@@ -250,7 +250,7 @@ final class Taxi
             || form == shadow || form == stealth;
         foreach (aura; me.player.auras.list.dup)
             if (aura.has(AuraType.mounted) || (!keepsForm && aura.has(AuraType.modShapeshift)))
-                me.removeAura(aura);
+                me.auras.removeAura(aura);
         if (me.player is null)
             return false;
         me.interruptCast(SpellCastResult.interrupted);

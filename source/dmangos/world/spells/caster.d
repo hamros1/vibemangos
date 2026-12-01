@@ -481,7 +481,7 @@ struct Caster
         final switch (kind)
         {
         case UnitKind.none: return;
-        case UnitKind.player: return character.tellAround(target, opcode, body_);
+        case UnitKind.player: return character.auras.tellAround(target, opcode, body_);
         case UnitKind.creature: return map.sendToObservers(target, opcode, body_);
         }
     }

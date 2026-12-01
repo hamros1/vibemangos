@@ -277,7 +277,7 @@ mixin template ClassSpells()
         if (!on)
             foreach (aura; player.auras.list.dup)
                 if (aura.spell.casterAuraState == state)
-                    removeAura(aura);
+                    auras.removeAura(aura);
         flushPlayerChanges();
     }
 
@@ -389,7 +389,7 @@ mixin template ClassSpells()
         case UnitKind.none:
             return;
         case UnitKind.player:
-            return unit.session.removeAura(aura);
+            return unit.session.auras.removeAura(aura);
         case UnitKind.creature:
             unit.creature.loseAura(aura, map);
             map.flushObjectChanges(unit.creature);
@@ -674,7 +674,7 @@ mixin template ClassSpells()
                 const judged = seal.spell.simpleValue(2);
                 if (judged <= 1)
                     continue;
-                removeAura(seal);
+                auras.removeAura(seal);
                 auto custom = CustomValues.init;
                 custom.alwaysHits = true;
                 castCustom(cast(uint) judged, target.combatGuid, custom);
@@ -804,7 +804,7 @@ mixin template ClassSpells()
      * A druid took a form (`form`, `ShapeshiftForm`): its rage or energy starts at none; Furor's chance (17056 .. 17061: 20% a rank) of 10 rage in Bear or
      * Dire Bear Form (17057), of 40 energy in Cat Form (17099).
      */
-    package void classShapeshifted(ubyte form)
+    package(dmangos.world) void classShapeshifted(ubyte form)
     {
         enum ubyte cat = 1, bear = 5, direBear = 8;
         enum uint furorRage = 17057, furorEnergy = 17099;
@@ -1014,7 +1014,7 @@ mixin template ClassSpells()
      * An aura on this player begins (`apply`) or ends: the auras it replaces go (`replacedBy`); a seal lets it judge
      * (`AURA_STATE_JUDGEMENT`) while one lasts.
      */
-    package void classAuraChanged(Aura aura, bool apply)
+    package(dmangos.world) void classAuraChanged(Aura aura, bool apply)
     {
         // Shadow Trance (Nightfall's): "the casting time of your next Shadow Bolt"; its data gives it no charge to be
         // spent by it, as Presence of Mind's has.
@@ -1028,7 +1028,7 @@ mixin template ClassSpells()
         }
         if (apply)
             foreach (other; replacedBy(player.auras, aura))
-                removeAura(other);
+                auras.removeAura(other);
         if (!isSeal(aura.spell) || aura.caster != player.guid)
             return;
         if (apply)
@@ -1179,7 +1179,7 @@ mixin template ClassSpells()
      * will increase the maximum health of your target by up to 50, stacking up to 7 times") gives Blessing of the Claw
      * (28750).
      */
-    package void classHealed(const(SpellInfo)* spell, UnitRef target)
+    package(dmangos.world) void classHealed(const(SpellInfo)* spell, UnitRef target)
     {
         enum int dreamwalkerRegrowth = 4537;
         enum uint blessingOfTheClaw = 28750;
@@ -1279,7 +1279,7 @@ mixin template ClassSpells()
         import dmangos.world.spells.aurahandlers : ProcFlag;
         import dmangos.world.spells.procs : ProcEx, ProcHit;
 
-        procAuras(ProcFlag.takeHarmfulSpell, caster, ProcHit(spell, ProcEx.resist, 0, 0, false));
+        auras.procAuras(ProcFlag.takeHarmfulSpell, caster, ProcHit(spell, ProcEx.resist, 0, 0, false));
     }
 
     // -----------------------------------------------------------------------
@@ -1312,7 +1312,7 @@ mixin template ClassSpells()
             return;
         foreach (spell; [unattackable, pacified])
             if (auto other = player.auras.find(spell))
-                removeAura(other);
+                auras.removeAura(other);
         player.values.set!UNIT_FIELD_HEALTH(0u);
         flushPlayerChanges();
         death.playerDied(false);
@@ -1503,7 +1503,7 @@ mixin template ClassSpells()
      * Frenzied Regeneration's tick (`Aura::TriggerSpell`): up to ten rage turned into health, by its rate; true if it
      * is this aura's (its own trigger spell, which the data leaves empty, is not cast).
      */
-    package bool classPeriodicTrigger(Aura aura, size_t i)
+    package(dmangos.world) bool classPeriodicTrigger(Aura aura, size_t i)
     {
         import dmangos.world.core.defines : Power;
 
@@ -1683,7 +1683,7 @@ mixin template ClassSpells()
             if (crit && aura.charges <= 1)
             {
                 if (auto stacks = player.auras.find(combustionCrit))
-                    removeAura(stacks);
+                    auras.removeAura(stacks);
                 return true;
             }
             casts ~= procs.ProcCast(combustionCrit, player.guid);

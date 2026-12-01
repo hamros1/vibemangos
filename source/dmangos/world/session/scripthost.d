@@ -74,7 +74,7 @@ mixin template SessionScripting()
      * A periodic trigger of a creature's aura on this player ticks: its spell's script, if it has one, runs the tick
      * here (Detonate Mana, Frost Blast); true if it did (`SpellContext.consume`), and the trigger's own spell is not cast.
      */
-    package bool creatureAuraTickScript(imported!"dmangos.world.spells.auras".Aura aura, size_t i)
+    package(dmangos.world) bool creatureAuraTickScript(imported!"dmangos.world.spells.auras".Aura aura, size_t i)
     {
         import dmangos.scripting.api : AuraTicked;
 

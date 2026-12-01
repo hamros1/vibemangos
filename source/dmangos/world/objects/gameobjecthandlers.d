@@ -201,7 +201,7 @@ final class ObjectUse
             me.actAtReplica(request.guid, action);
             return;
         }
-        me.interruptAuras(AuraInterrupt.interacting); // using it (CMaNGOS's `DoInteraction`)
+        me.auras.interrupt(AuraInterrupt.interacting); // using it (CMaNGOS's `DoInteraction`)
         if (!withinInteraction(go, 2))
             return;
         // Never for these: generic objects are used by spells, and some may not be touched.

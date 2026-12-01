@@ -783,7 +783,7 @@ bool handleRemoveAurasCommand(Character gm)
     gm.blueSystemMessage("Removing all auras...");
     foreach (aura; target.player.auras.list.dup)
         if (!aura.passive)
-            target.removeAura(aura);
+            target.auras.removeAura(aura);
     if (target !is gm)
         gm.gmLog(format!"Removed all of %s's auras."(target.player.data.name));
     return true;
@@ -810,7 +810,7 @@ bool handleDispelAllCommand(Character gm, Rest args = Rest.init)
     gm.gmLog(format!"used dispelall command, pos %u"(positive));
     // The players of this node (those on another node of a cluster keep theirs).
     foreach (other; gm.players.onlinePlayers)
-        gm.grouping.sessionOf(other).dispelAll(positive != 0);
+        gm.grouping.sessionOf(other).auras.dispelAll(positive != 0);
     gm.gmLog("used mass dispel");
     gm.blueSystemMessage("Dispel action done.");
     return true;
@@ -938,7 +938,7 @@ bool handleRemoveResurrectionSicknessAuraCommand(Character gm)
         return false;
     gm.blueSystemMessage("Removed resurrection sickness.");
     if (auto aura = target.player.auras.find(resurrectionSickness))
-        target.removeAura(aura);
+        target.auras.removeAura(aura);
     if (target !is gm)
         gm.gmLog(format!"Removed resurrection sickness from %s"(target.player.data.name));
     return true;
@@ -1642,7 +1642,7 @@ unittest
         assert(context.data.creatureTemplates[creatureInnkeeper].scale == 2.0f);
     }
 
-    anduin.session.inWorld.addAura(makeAura((sickness in context.data.spells.spells), victim.guid, 1, 600_000, false, [-75, 0, 0]));
+    anduin.session.inWorld.auras.add(makeAura((sickness in context.data.spells.spells), victim.guid, 1, 600_000, false, [-75, 0, 0]));
     assert(victim.auras.find(sickness) !is null);
     gm.write(Opcode.CMSG_SET_SELECTION, ClientGuid(victim.guid));
     gm.say(".removesickness");

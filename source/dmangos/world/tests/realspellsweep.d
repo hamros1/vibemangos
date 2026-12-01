@@ -1022,7 +1022,7 @@ private struct Sweeper
             if (hasCooldown && (s.attributes & cooldownOnEvent))
                 if (auto aura = player.auras.find(sw.id))
                 {
-                    me.removeAura(aura);
+                    me.auras.removeAura(aura);
                     if (!hero.read().canFind!(p => p.opcode == Opcode.SMSG_COOLDOWN_EVENT))
                         problem("its aura gone, no SMSG_COOLDOWN_EVENT");
                     if (me.spellIsReady(sw.id))
@@ -1277,7 +1277,7 @@ private void putAura(Character me, UnitRef unit, const(SpellInfo)* spell)
     auto aura = makeAura(spell, me.player.guid, 60, 60_000, positive,
         [effectValue(*spell, 0, 60, 0), effectValue(*spell, 1, 60, 0), effectValue(*spell, 2, 60, 0)]);
     if (unit.kind == imported!"dmangos.world.combat.unit".UnitKind.player)
-        unit.session.addAura(aura);
+        unit.session.auras.add(aura);
     else
     {
         bool isNew;

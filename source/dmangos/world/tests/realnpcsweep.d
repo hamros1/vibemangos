@@ -1198,7 +1198,7 @@ private final class NpcSweeper
             hardy.id = uint.max - 1;
             hardy.effect[0] = SpellEffect.applyAura;
             hardy.casting.applyAuraName[0] = AuraType.modIncreaseHealth;
-            client.session.inWorld.addAura(makeAura(&hardy, guid, level, -1, true, [500_000, 0, 0]));
+            client.session.inWorld.auras.add(makeAura(&hardy, guid, level, -1, true, [500_000, 0, 0]));
         }
         me.values.set!UNIT_FIELD_HEALTH(me.values.get!UNIT_FIELD_MAXHEALTH);
         client.read();
@@ -1253,7 +1253,7 @@ private void putAura(UnitRef unit, const(SpellInfo)* spell, ulong caster)
     auto aura = makeAura(spell, caster, 60, 60_000, !harms(*spell),
         [effectValue(*spell, 0, 60, 0), effectValue(*spell, 1, 60, 0), effectValue(*spell, 2, 60, 0)]);
     if (unit.kind == UnitKind.player)
-        unit.session.addAura(aura);
+        unit.session.auras.add(aura);
     else
     {
         bool isNew;

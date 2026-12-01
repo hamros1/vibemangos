@@ -254,7 +254,7 @@ final class MoveOrders
      * when it begins and taken back when it ends (CMaNGOS `Unit::SetWaterWalk`, `SetFeatherFall`, `SetHover`).
      * The end of a slow fall starts the next fall where the player is.
      */
-    package void refreshMovementAuras()
+    package(dmangos.world) void refreshMovementAuras()
     {
         const ghost = (me.player.values.get!PLAYER_FLAGS & PlayerFlags.ghost) != 0;
         const walk = ghost || me.player.auras.has(AuraType.waterWalk);
@@ -439,7 +439,7 @@ unittest
 
     // Sprint: the run speed ordered; Jaina sees nothing until the client has it.
     auto running = aura(sprint, 50);
-    me.addAura(running);
+    me.auras.add(running);
     const sprinting = ordered(anduin.read(), Opcode.SMSG_FORCE_RUN_SPEED_CHANGE);
     assert(sprinting.length == 1 && sprinting[0][1] == 10.5f && told() == []);
     anduin.write(Opcode.CMSG_FORCE_RUN_SPEED_CHANGE_ACK, ack(cast(uint) sprinting[0][0], 0, floats(10.5f)));
@@ -452,22 +452,22 @@ unittest
 
     // A snare: running back and swimming slowed too.
     auto slowed = aura(snare, -50);
-    me.addAura(slowed);
+    me.auras.add(slowed);
     auto orders = anduin.read();
     assert(ordered(orders, Opcode.SMSG_FORCE_RUN_SPEED_CHANGE)[0][1] == 5.25f);
     assert(ordered(orders, Opcode.SMSG_FORCE_RUN_BACK_SPEED_CHANGE)[0][1] == 2.25f);
     assert(ordered(orders, Opcode.SMSG_FORCE_SWIM_SPEED_CHANGE).length == 1);
-    me.removeAura(slowed);
+    me.auras.removeAura(slowed);
     anduin.read();
 
     // Mounted: the mount's speed, not Sprint's; dismounted, Sprint's again.
     auto mount = aura(horse, 0, 60);
-    me.addAura(mount);
+    me.auras.add(mount);
     assert(player.values.get!UNIT_FIELD_MOUNTDISPLAYID != 0);
     assert(ordered(anduin.read(), Opcode.SMSG_FORCE_RUN_SPEED_CHANGE)[0][1] == 7.0f * 1.6f);
-    me.removeAura(mount);
+    me.auras.removeAura(mount);
     assert(ordered(anduin.read(), Opcode.SMSG_FORCE_RUN_SPEED_CHANGE)[0][1] == 10.5f);
-    me.removeAura(running);
+    me.auras.removeAura(running);
     assert(ordered(anduin.read(), Opcode.SMSG_FORCE_RUN_SPEED_CHANGE)[0][1] == 7.0f);
 
     // Rooted: shown once the client is; again is nothing new; freed.
@@ -508,12 +508,12 @@ unittest
 
     // Water Walking: ordered, shown once acknowledged, taken back when the aura ends.
     auto walking = aura(waterWalking, 0);
-    me.addAura(walking);
+    me.auras.add(walking);
     assert(opcodesOf(anduin.read()).canFind(Opcode.SMSG_MOVE_WATER_WALK));
     enum uint waterWalkFlag = 0x10000000; // MOVEFLAG_WATERWALKING
     anduin.write(Opcode.CMSG_MOVE_WATER_WALK_ACK, ack(24, waterWalkFlag, floats(1)));
     assert(told() == [Opcode.MSG_MOVE_WATER_WALK]);
-    me.removeAura(walking);
+    me.auras.removeAura(walking);
     assert(opcodesOf(anduin.read()).canFind(Opcode.SMSG_MOVE_LAND_WALK));
 }
 

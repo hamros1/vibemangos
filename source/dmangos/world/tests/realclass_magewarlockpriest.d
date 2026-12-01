@@ -86,7 +86,7 @@ private Aura giveAura(ref RealWorld w, ref TestClient who, uint id, int amount =
     if (amount != int.min)
         values[0] = amount;
     foreach (_; 0 .. stacks)
-        me.addAura(makeAura(s, me.player.guid, 60, -1, true, values));
+        me.auras.add(makeAura(s, me.player.guid, 60, -1, true, values));
     return me.player.auras.find(id);
 }
 
@@ -114,7 +114,7 @@ private void unlearn(ref TestClient who, uint talent)
 {
     auto me = who.session.inWorld;
     if (auto aura = me.player.auras.find(talent))
-        me.removeAura(aura);
+        me.auras.removeAura(aura);
 }
 
 /// A talent table's row: each rank of a talent changes property `op` of each of `spells` by the rank's `values` (a
@@ -584,7 +584,7 @@ unittest
     assert(w.cast_(who, 10193) == SpellCastResult.ok);
     const mana = me.player.values.get!UNIT_FIELD_POWER1(Power.mana);
     uint damage = 100;
-    assert(me.absorbIncoming(0, damage) == 100 && damage == 0, "absorbed");
+    assert(me.auras.absorbIncoming(0, damage) == 100 && damage == 0, "absorbed");
     assert(mana - me.player.values.get!UNIT_FIELD_POWER1(Power.mana) == 160, format!"%s mana"(mana
         - me.player.values.get!UNIT_FIELD_POWER1(Power.mana)));
 }
@@ -665,7 +665,7 @@ unittest
             pass(w, who, 9.seconds);
             if (auto c = me.player.auras.find(12536))
             {
-                me.removeAura(c);
+                me.auras.removeAura(c);
                 return true;
             }
         }

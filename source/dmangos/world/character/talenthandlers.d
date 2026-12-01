@@ -104,7 +104,7 @@ package(dmangos.world):
             if (talent.rankId[k] && me.player.knowsSpell(talent.rankId[k]))
             {
                 if (auto aura = me.player.auras.find(talent.rankId[k]))
-                    me.removeAura(aura);
+                    me.auras.removeAura(aura);
                 me.unlearn(talent.rankId[k]);
             }
         me.learn(spellId);
@@ -132,7 +132,7 @@ package(dmangos.world):
                     if (spell && me.player.knowsSpell(spell))
                     {
                         if (auto aura = me.player.auras.find(spell))
-                            me.removeAura(aura);
+                            me.auras.removeAura(aura);
                         me.unlearn(spell);
                     }
         me.player.values.set!PLAYER_CHARACTER_POINTS1(talentPointsForLevel(me.player.data.level));
@@ -251,7 +251,7 @@ package(dmangos.world):
             return;
         auto aura = makeAura(spell, me.player.guid, me.player.data.level, -1, true, values);
         aura.passive = true;
-        me.addAura(aura);
+        me.auras.add(aura);
     }
 
     /// Every passive spell known puts its auras on.
@@ -304,7 +304,7 @@ package(dmangos.world):
             if (wanted.get(id, 0) != count)
             {
                 if (auto aura = me.player.auras.find(id))
-                    me.removeAura(aura);
+                    me.auras.removeAura(aura);
                 equipSpells.remove(id);
             }
         foreach (id, count; wanted)
@@ -327,7 +327,7 @@ package(dmangos.world):
                 continue;
             auto aura = makeAura(spell, me.player.guid, me.player.data.level, -1, true, values);
             aura.passive = true;
-            me.addAura(aura);
+            me.auras.add(aura);
             equipSpells[id] = count;
         }
     }
@@ -365,12 +365,12 @@ package(dmangos.world):
         {
             auto on = me.player.auras.find(spell.id);
             if (on !is null && (!wanted || on.amount != values))
-                me.removeAura(on);
+                me.auras.removeAura(on);
             if (wanted && (on is null || on.amount != values))
             {
                 auto aura = makeAura(spell, me.player.guid, me.player.data.level, -1, true, values);
                 aura.passive = true;
-                me.addAura(aura);
+                me.auras.add(aura);
             }
         }
         foreach (id; me.player.spells)
@@ -419,7 +419,7 @@ package(dmangos.world):
             auto on = me.player.auras.find(id);
             const wanted = worn(spell);
             if (on !is null && !wanted)
-                me.removeAura(on);
+                me.auras.removeAura(on);
             else if (on is null && wanted)
             {
                 int[3] values;
@@ -434,7 +434,7 @@ package(dmangos.world):
                     continue;
                 auto aura = makeAura(spell, me.player.guid, me.player.data.level, -1, true, values);
                 aura.passive = true;
-                me.addAura(aura);
+                me.auras.add(aura);
             }
         }
     }

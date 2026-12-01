@@ -58,7 +58,7 @@ bool admitGroundDamage(UnitRef target, const(SpellInfo)* spell, ulong caster, ui
     marker.detachedChannel = true;
     marker.effects = 0;
     if (target.kind == UnitKind.player)
-        return target.session.addAura(marker);
+        return target.session.auras.add(marker);
     bool added;
     return target.creature.receiveAura(marker, target.map, added) !is null;
 }
@@ -76,13 +76,13 @@ bool refreshGroundAura(UnitRef victim, const(SpellInfo)* spell, size_t effect, u
         {
             aura.duration = remaining;
             if (victim.kind == UnitKind.player)
-                victim.session.sendAuraDuration(aura);
+                victim.session.auras.sendDuration(aura);
             return false;
         }
     auto aura = makeGroundAura(spell, effect, caster, level, remaining, values);
     if (victim.kind == UnitKind.player)
     {
-        return victim.session.addAura(aura);
+        return victim.session.auras.add(aura);
     }
     else
     {
@@ -387,7 +387,7 @@ void updatePersistentAreas(ref Caster caster, ref PersistentArea[] areas, int di
                     }
                     break;
                 case UnitKind.player:
-                    unit.session.addAura(aura);
+                    unit.session.auras.add(aura);
                     break;
                 }
             }
@@ -434,7 +434,7 @@ private void loseAreaAura(ref Caster caster, ulong guid, const(SpellInfo)* spell
         return;
     case UnitKind.player:
         if (auto aura = unit.session.player.auras.find(spell.id, caster.guid))
-            unit.session.removeAura(aura);
+            unit.session.auras.removeAura(aura);
         return;
     }
 }
