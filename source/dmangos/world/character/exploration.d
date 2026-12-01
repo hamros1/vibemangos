@@ -37,7 +37,7 @@ final class Explorer
     package(dmangos.world) IntervalTimer zoneTimer = IntervalTimer(1.seconds);
     package(dmangos.world) bool zoneUpdatePending;
     package(dmangos.world) uint pendingZone;
-    package(dmangos.world) uint lastPositionCheck; // server time
+    private uint lastPositionCheck; // server time
 
     ///
     this(Character me, WorldEnvironment env, WorldContext context, Groups groups)

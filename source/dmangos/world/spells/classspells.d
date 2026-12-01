@@ -307,7 +307,7 @@ final class ClassRules
     }
 
     /// A swing at this player was dodged, parried or blocked: see `swingReactions`.
-    package(dmangos.world) void swingDefended(MeleeHitOutcome outcome)
+    private void swingDefended(MeleeHitOutcome outcome)
     {
         if (me.player is null)
             return;
@@ -858,7 +858,7 @@ final class ClassRules
      * The player's cooldowns end on its spells of `family` that have one (and of a school in `schoolMask`, if
      * given), but `except` (`Player::RemoveSomeCooldown`): Cold Snap, Preparation. How many ended.
      */
-    package(dmangos.world) uint resetCooldowns(uint family, uint schoolMask, uint except)
+    private uint resetCooldowns(uint family, uint schoolMask, uint except)
     {
         // The spells cooling down by their own time or their category's (Ice Block has only a category's).
         bool[uint] cooling;

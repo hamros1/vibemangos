@@ -214,7 +214,7 @@ final class GmTargets
     }
 
     /// Resurrected, unrooted, with full health; its corpse turns to bones.
-    package(dmangos.world) void remoteRevive()
+    private void remoteRevive()
     {
         me.death.bringBack(1);
         me.death.spawnCorpseBones();
@@ -257,7 +257,7 @@ final class GmTargets
     }
 
     /// `.kill`-by-name's part on the session: the player is disconnected.
-    package(dmangos.world) void disconnectedBy(GmSink gm, string gmName)
+    private void disconnectedBy(GmSink gm, string gmName)
     {
         gm.system(format!"Disconnecting user with account `%s` IP `%s` Player `%s`."(me.account.username, me.address,
             me.player is null ? "noplayer" : me.player.data.name));

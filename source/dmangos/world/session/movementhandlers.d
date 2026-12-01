@@ -41,7 +41,7 @@ final class PlayerMovement
     // The movement check: where the player was, and when.
     package(dmangos.world) Position checkpoint;
     package(dmangos.world) MonoTime checkpointTime;
-    package(dmangos.world) Position groupPositionAt; // where group members out of sight last heard the player was
+    private Position groupPositionAt; // where group members out of sight last heard the player was
 
     ///
     this(Character me, WorldEnvironment env, Ships fleet, Groups groups)

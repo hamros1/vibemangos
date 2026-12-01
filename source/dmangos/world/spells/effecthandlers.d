@@ -203,7 +203,7 @@ final class SpellEffects
      * or a player's cast or channel at it; with `inFlight` (Vanish, Divine Intervention) a player's missiles on
      * their way to it too.
      */
-    package(dmangos.world) void interruptCastsAtMe(bool inFlight)
+    private void interruptCastsAtMe(bool inFlight)
     {
         import dmangos.world.combat.relations : canAttack;
         import dmangos.world.spells.casting : SpellCastResult;
@@ -641,7 +641,7 @@ final class SpellEffects
      * Health back to this player from its own spell (a leech's), as much as it lacks, and the heal log
      * (CMaNGOS's `DealHeal`): no spell power, no crit; what heals it less (`healingTaken`) does.
      */
-    package(dmangos.world) void healSelf(const(SpellInfo)* spell, uint amount)
+    private void healSelf(const(SpellInfo)* spell, uint amount)
     {
         import dmangos.world.spells.caster : Caster;
         import dmangos.world.spells.damage : SpellHeal, spellHeal;
@@ -681,7 +681,7 @@ final class SpellEffects
     // The hunters' traps (`SPELL_EFFECT_SUMMON_OBJECT_SLOT1` .. 4)
     // -----------------------------------------------------------------------
 
-    package(dmangos.world) ulong[4] trapSlots;   /// this player's traps by slot (fire, frost, nature, ...): their guids
+    private ulong[4] trapSlots;   /// this player's traps by slot (fire, frost, nature, ...): their guids
     private int[4] trapTimes;     /// ... and ms each lasts yet
 
     package(dmangos.world) const(ubyte)[] playerTrapState(ulong removed)

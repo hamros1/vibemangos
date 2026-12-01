@@ -50,7 +50,7 @@ final class Tickets
     }
 
     /// The player's open ticket, if any.
-    package(dmangos.world) bool openTicket(uint playerLow, out TicketRecord ticket)
+    private bool openTicket(uint playerLow, out TicketRecord ticket)
     {
         foreach (t; env.worldDatabase.tickets(false))
             if (t.player == playerLow)

@@ -589,7 +589,7 @@ final class ObjectUse
      * A game object's gossip menu `menuId` (a quest giver's `gossipID`): its text (by its conditions), the
      * options whose conditions are met (only talk and quest options serve a game object), and its quests.
      */
-    package(dmangos.world) void sendGameObjectGossip(GameObject go, uint menuId, const(QuestGiver)* giver)
+    private void sendGameObjectGossip(GameObject go, uint menuId, const(QuestGiver)* giver)
     {
         import dmangos.world.creatures.npcdata : GossipOption;
         import dmangos.world.session.packets : GossipMessageItem, ServerGossipMessage;

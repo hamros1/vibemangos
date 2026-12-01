@@ -1163,7 +1163,7 @@ package(dmangos.world):
     }
 
     /// Whether the player may share quest `id`: a sharable quest under way.
-    package(dmangos.world) bool canShare(uint id)
+    private bool canShare(uint id)
     {
         const quest = env.worldData.quests.quest(id);
         if (quest is null || !(quest.questFlags & questFlagSharable))
@@ -1341,7 +1341,7 @@ package(dmangos.world):
      * Credit for a kill, or a spell cast on a creature or game object: `target` (a creature's entry, or minus a game
      * object's) counts for the objectives that ask for it with `spell` (0: killed, or used).
      */
-    package(dmangos.world) void creditCreatureOrGo(int target, uint spell, ulong guid, bool kill = false,
+    private void creditCreatureOrGo(int target, uint spell, ulong guid, bool kill = false,
         QuestStatus[uint]* proposed = null)
     {
         foreach (slot; 0 .. maxQuestLogSize)
@@ -1388,7 +1388,7 @@ package(dmangos.world):
     }
 
     /// The quest objects the client has may sparkle otherwise now: set when the quests or their items change.
-    package(dmangos.world) bool objectsStale;
+    private bool objectsStale;
 
     /**
      * Each tick, if the quests changed: the quest objects (chests and goobers whose quests need them) the client

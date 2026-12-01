@@ -1843,7 +1843,7 @@ package(dmangos.world):
     }
 
     /// Ground casts end when the caster leaves this map or logs out.
-    package(dmangos.world) void endGroundCasts()
+    private void endGroundCasts()
     {
         if (channelSpell !is null && channelSpell.hasEffect(SpellEffect.persistentAreaAura))
             endChannel(true);
@@ -4376,7 +4376,7 @@ package(dmangos.world):
     }
 
     /// What a spell's threat is times (`Caster.threatFactor`): its threat modifiers, its `spell_threat` multiplier.
-    package(dmangos.world) float threatFactor(const(SpellInfo)* spell)
+    private float threatFactor(const(SpellInfo)* spell)
     {
         import dmangos.world.creatures.ai : spellAttrExNoThreat;
 
@@ -4456,7 +4456,7 @@ package(dmangos.world):
     }
 
     /// `SPELL_EFFECT_DISPEL` by this player at `target` (0: itself) (`dmangos.world.spells.auraapplication.dispel`).
-    package(dmangos.world) void dispelEffect(const(SpellInfo)* spell, size_t i, ulong target, int count)
+    private void dispelEffect(const(SpellInfo)* spell, size_t i, ulong target, int count)
     {
         import dmangos.world.spells.caster : Caster;
         import dmangos.world.spells.auraapplication : dispel;
@@ -4469,7 +4469,7 @@ package(dmangos.world):
      * A partial resist by a player of `level` with `resistance` (no level bonus, as a creature has): a share
      * of `damage` resisted (taken off it, and returned); a negative resistance adds to it instead.
      */
-    package(dmangos.world) uint partialResist(ref uint damage, int resistance, uint level)
+    private uint partialResist(ref uint damage, int resistance, uint level)
     {
         import std.random : uniform;
         import dmangos.world.combat : Fighter, partiallyResisted;
@@ -5132,7 +5132,7 @@ package(dmangos.world):
     }
 
     /// A heal of `target` (`dmangos.world.spells.damage.spellHeal`).
-    package(dmangos.world) void heal(const(SpellInfo)* spell, ulong target, int value)
+    private void heal(const(SpellInfo)* spell, ulong target, int value)
     {
         import dmangos.world.spells.caster : Caster;
         import dmangos.world.spells.damage : spellHeal;
