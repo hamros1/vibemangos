@@ -1,0 +1,405 @@
+/**
+ * A player's chat: messages, emotes, whispers, being away, the who list.
+ */
+module dmangos.world.social.chathandlers;
+
+final class Chat
+{
+    import std.format : format;
+    import dmangos.log;
+    import dmangos.world.social.group : GroupUpdate;
+    import dmangos.world.session.opcodes;
+    import dmangos.world.session.packets;
+    import dmangos.world.spells.auras : AuraInterrupt;
+    import dmangos.world.character.player : DeathState, PlayerFlags;
+    import dmangos.world.social.channelservice : ChannelOp;
+    import dmangos.protocol.chat : chatPacket;
+    import dmangos.world.session.queries : ClientChat, ClientWho, whoList, WhoEntry;
+    import dmangos.world.data.clientdata : EmotesTextEntry;
+    import dmangos.world.character.teleport : Teleport;
+    import dmangos.world.creatures.creature : Creature;
+    import dmangos.world.session.opcodes : ChatType;
+    import dmangos.protocol.packet : ClientGuid;
+    import dmangos.protocol.chat : ClientTextEmote;
+    import dmangos.world.session.opcodes : Language;
+    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.world.character : Character;
+    import dmangos.world.session : Handles, WorldState;
+    import dmangos.bytes;
+
+    private Character me;
+
+    ///
+    this(Character me)
+    {
+        this.me = me;
+    }
+
+    import dmangos.protocol.chat : ClientEmote;
+
+    /// The client tells a player who whispered this one that they are ignored (`CHAT_MSG_IGNORED`).
+    @Handles(Opcode.CMSG_CHAT_IGNORED, WorldState.inWorld)
+    void handleChatIgnored(const ClientGuid request)
+    {
+        if (auto other = me.players.onlinePlayer(request.guid))
+            if (other.player !is null)
+                other.deliver(chatPacket(ChatType.CHAT_MSG_IGNORED, Language.LANG_UNIVERSAL,
+                    me.player.guid, me.player.data.name));
+    }
+
+    /// The client's own emote (only none and the wave are allowed): those who see the player see it.
+    @Handles(Opcode.CMSG_EMOTE, WorldState.inWorld)
+    void handleEmote(const ClientEmote request)
+    {
+        import dmangos.world.character.player : DeathState;
+
+        enum uint emoteNone = 0, emoteWave = 3;
+        if (me.player.deathState != DeathState.alive || (request.emote != emoteNone && request.emote != emoteWave))
+            return;
+        me.auras.interrupt(AuraInterrupt.animCancels);
+        const emote = imported!"dmangos.protocol.packet".packet(ServerEmote(request.emote, me.player.guid));
+        me.map.sendToWatchers(me, emote, true);
+    }
+
+    /**
+     * A chat message, by its type. The GM parts: flood protection for
+     * players without permissions, the moderator's mute, commands in the chat types they are read
+     * from, everyone understanding staff with `staff.support`, and the GM tag.
+     */
+    @Handles(Opcode.CMSG_MESSAGECHAT, WorldState.inWorld)
+    void handleMessageChat(const ClientChat chat)
+    {
+        if (chat.language == Language.LANG_ADDON)
+            return; // addon messages are ignored
+        const config = me.env.settings;
+        const now = me.env.unixTime;
+        if (!me.isStaff && config.floodLines && config.floodSeconds)
+        {
+            if (now >= me.floodTime)
+            {
+                me.floodLines = 0;
+                me.floodTime = now + config.floodSeconds;
+            }
+            if (++me.floodLines > config.floodLines)
+            {
+                if (config.floodMessage)
+                    me.systemMessage(format!("Your message has triggered serverside flood protection. "
+                        ~ "You can speak again in %s seconds.")(me.floodTime - now));
+                return;
+            }
+        }
+        switch (chat.type)
+        {
+        case ChatType.CHAT_MSG_EMOTE, ChatType.CHAT_MSG_SAY, ChatType.CHAT_MSG_YELL, ChatType.CHAT_MSG_WHISPER,
+            ChatType.CHAT_MSG_CHANNEL:
+            if (me.account.muteTime && me.account.muteTime >= now) // `.account mute`
+                return me.systemMessage("Your voice is currently muted by a moderator.");
+            break;
+        default:
+            break;
+        }
+
+        // The `c` permission, and with shared chat everyone, are understood by all.
+        Language language = chat.language;
+        if (me.allowsStaff("staff.support") || config.allowTwoSideInteractionChat)
+            language = Language.LANG_UNIVERSAL;
+        else if (config.allowTwoSideInteractionGroup && (chat.type == ChatType.CHAT_MSG_PARTY
+            || chat.type == ChatType.CHAT_MSG_RAID || chat.type == ChatType.CHAT_MSG_RAID_LEADER
+            || chat.type == ChatType.CHAT_MSG_RAID_WARNING))
+            language = Language.LANG_UNIVERSAL;
+        else
+        {
+            // Curse of Tongues: `SPELL_AURA_MOD_LANGUAGE` makes it speak the aura's tongue (CMaNGOS's `HandleMessagechatOpcode`).
+            import dmangos.world.spells.ids : AuraType;
+
+            foreach (aura; me.player.auras.list)
+                foreach (i; 0 .. 3)
+                    if ((aura.effects & (1 << i)) && aura.type(i) == AuraType.modLanguage)
+                        language = cast(Language) aura.misc(i);
+        }
+
+        if (chat.type == ChatType.CHAT_MSG_AFK || chat.type == ChatType.CHAT_MSG_DND)
+            return setAway(chat.type, chat.text);
+        if (chat.text.length == 0)
+            return;
+        switch (chat.type)
+        {
+        case ChatType.CHAT_MSG_SAY, ChatType.CHAT_MSG_YELL, ChatType.CHAT_MSG_PARTY, ChatType.CHAT_MSG_RAID,
+            ChatType.CHAT_MSG_RAID_LEADER, ChatType.CHAT_MSG_RAID_WARNING, ChatType.CHAT_MSG_GUILD,
+            ChatType.CHAT_MSG_OFFICER, ChatType.CHAT_MSG_CHANNEL:
+            if (me.commands.parseCommands(chat.text))
+                return;
+            break;
+        default:
+            break;
+        }
+
+        switch (chat.type)
+        {
+        case ChatType.CHAT_MSG_SAY:
+            sayAround(chat.type, language, chat.text, config.listenRangeSay);
+            break;
+        case ChatType.CHAT_MSG_YELL:
+            sayAround(chat.type, language, chat.text, config.listenRangeYell);
+            break;
+        case ChatType.CHAT_MSG_EMOTE:
+            sayAround(chat.type, Language.LANG_UNIVERSAL, chat.text, config.listenRangeTextEmote);
+            break;
+        case ChatType.CHAT_MSG_WHISPER:
+            whisper(chat.target, chat.text);
+            break;
+        case ChatType.CHAT_MSG_PARTY:
+            if (auto group = me.groups.of(me.player.guid))
+                group.broadcast(chatPacket(chat.type, language, me.player.guid, chat.text,
+                    me.player.chatTag), group.subGroupOf(me.player.guid));
+            break;
+        case ChatType.CHAT_MSG_RAID:
+        case ChatType.CHAT_MSG_RAID_LEADER:
+            auto raid = me.groups.of(me.player.guid);
+            if (raid is null || !raid.isRaid
+                || chat.type == ChatType.CHAT_MSG_RAID_LEADER && !raid.isLeader(me.player.guid))
+                break;
+            raid.broadcast(chatPacket(chat.type, language, me.player.guid, chat.text,
+                me.player.chatTag));
+            break;
+        case ChatType.CHAT_MSG_RAID_WARNING:
+            auto group = me.groups.of(me.player.guid);
+            if (group is null)
+                break;
+            if (group.isRaid ? !group.isLeader(me.player.guid) && !group.isAssistant(me.player.guid)
+                : config.chatRestrictedRaidWarnings)
+                break;
+            group.broadcast(chatPacket(chat.type, language, me.player.guid, chat.text,
+                me.player.chatTag));
+            break;
+        case ChatType.CHAT_MSG_CHANNEL:
+        {
+            import dmangos.world.data.clientdata : Team;
+            import dmangos.world.session.opcodes : languageSkills;
+
+            if (!me.allowsStaff("staff.support") && !config.allowTwoSideInteractionChat)
+            {
+                if (chat.language != Language.LANG_UNIVERSAL)
+                {
+                    const skill = chat.language in languageSkills;
+                    if (skill is null)
+                        return me.systemMessage("Unknown language.");
+                    if (!me.player.skillValue(*skill)[1])
+                        return me.systemMessage("You have not learned that language.");
+                }
+                if (language == Language.LANG_UNIVERSAL)
+                    language = me.env.clientData.teamForRace(me.player.data.race) == Team.horde
+                        ? Language.LANG_ORCISH : Language.LANG_COMMON;
+            }
+            me.context.channelCommand(me, ChannelOp.say, chat.channel, chat.text, language);
+            break;
+        }
+        case ChatType.CHAT_MSG_BATTLEGROUND, ChatType.CHAT_MSG_BATTLEGROUND_LEADER:
+            if (me.commands.parseCommands(chat.text))
+                return;
+            if (auto copy = me.battlefield.current())
+                copy.teamChat(me.player.guid, chat.type, language, chat.text, me.player.chatTag);
+            break;
+        case ChatType.CHAT_MSG_GUILD, ChatType.CHAT_MSG_OFFICER:
+            me.guild.chat(chat.type == ChatType.CHAT_MSG_OFFICER, language, chat.text);
+            break;
+        default:
+            trace!"%s: chat type %s is not supported yet"(me.remoteAddress, chat.type);
+            break;
+        }
+    }
+
+    /// Who is online, on this node and (in a cluster) on the others.
+    @Handles(Opcode.CMSG_WHO, WorldState.inWorld)
+    void handleWho(const ClientWho request)
+    {
+        WhoEntry[] candidates;
+        foreach (who; me.players.onlinePlayers)
+        {
+            const p = who.character;
+            candidates ~= WhoEntry(p.data.name, "", p.data.level, p.data.classId, p.data.race, p.data.zone,
+                cast(uint) me.env.clientData.teamForRace(p.data.race), who.security);
+        }
+        foreach (ref r; me.context.remotePlayers)
+            candidates ~= WhoEntry(r.entry.name, "", r.entry.level, r.entry.classId, r.entry.race, r.entry.zone,
+                cast(uint) me.env.clientData.teamForRace(r.entry.race), r.entry.security);
+        const config = me.env.settings;
+        string areaName(uint zone)
+        {
+            if (const area = me.env.clientData.areas.lookup(zone))
+                return area.name[0];
+            return "";
+        }
+        me.deliver(whoList(request, candidates, cast(uint) me.env.clientData.teamForRace(me.player.data.race),
+            me.security, config.allowTwoSideWhoList, config.gmLevelInWhoList, config.maxWhoListReturns, &areaName));
+    }
+
+    /// Everyone within `range` yards hears it, the speaker included (say, yell, text emotes).
+    void sayAround(ChatType type, Language language, string text, float range)
+    {
+        if (me.teleporting == Teleport.far)
+            return;
+        const said = chatPacket(type, language, me.player.guid, text, me.player.chatTag);
+        auto copy = type == ChatType.CHAT_MSG_EMOTE ? me.battlefield.current() : null;
+        if (copy is null || !copy.crossRealm)
+            return me.map.sendInRange(me.player.position, range, said);
+
+        // A player emote normally gets its speaker from the name cache. Its emote formatter uses the bare name.
+        foreach (who; me.map.near(me.player.position, range))
+            if (const speaker = copy.foreignChatName(who.character.guid, me.player.guid))
+                who.deliver(chatPacket(ChatType.CHAT_MSG_TEXT_EMOTE, language, me.player.guid, speaker ~ " " ~ text,
+                    me.player.chatTag));
+            else
+                who.deliver(said);
+    }
+
+    /**
+     * A whisper: anyone online, of the same
+     * faction unless one of the two has GM permissions; an away or busy player's message comes back.
+     * A player whispering a GM with the GM tag on gets an automatic reply instead, unless the GM
+     * allowed it (`.gm allowwhispers`).
+     */
+    void whisper(string to, string text)
+    {
+        import dmangos.world.session.whisper : deliverWhisper, WhisperFrom;
+
+        const from = WhisperFrom(me.player.guid, me.player.data.race, me.isStaff, me.player.chatTag);
+        import dmangos.world.core.online : OnlinePlayer;
+        OnlinePlayer target = me.players.onlinePlayer(to);
+        if (target is null)
+            if (auto copy = me.battlefield.current())
+                target = copy.alliedWhisperTarget(me.player.guid, to);
+        if (target !is null)
+            return deliverWhisper(target, from, text, me.env.settings.allowTwoSideInteractionChat,
+                (ulong sender) => me.grouping.sessionOf(target).chat.allowsWhispersFrom(sender),
+                (ubyte race) => cast(uint) me.env.clientData.teamForRace(race), (Opcode op, const(ubyte)[] b) => me.deliver(op, b));
+        // Another node's player: its node checks and delivers, and answers this one.
+        const remote = me.players.remotePlayer(to);
+        if (remote is null || me.cluster.whisperRemote is null)
+            return me.send(ServerChatPlayerNotFound(to));
+        me.cluster.whisperRemote(remote.node, remote.entry.guid, from, text);
+    }
+
+    /// Whether this player, a GM with its tag on, hears whispers from `sender` (`.gm allowwhispers`).
+    package(dmangos.world) bool allowsWhispersFrom(ulong sender)
+    {
+        return (sender in me.gmTargets) !is null;
+    }
+
+    /**
+     * `/afk` and `/dnd`: set with a message, or
+     * the default one; the same command without a message clears it; the two exclude each other.
+     */
+    void setAway(ChatType type, string message)
+    {
+        const flag = type == ChatType.CHAT_MSG_AFK ? PlayerFlags.afk : PlayerFlags.dnd;
+        const other = flag == PlayerFlags.afk ? PlayerFlags.dnd : PlayerFlags.afk;
+        const defaultMessage = flag == PlayerFlags.afk ? "Away from Keyboard" : "Do not Disturb";
+        if (me.player.hasFlag(flag))
+        {
+            if (message.length == 0)
+                me.player.setFlag(flag, false);
+            else
+                me.player.autoReply = message;
+        }
+        else
+        {
+            me.player.autoReply = message.length ? message : defaultMessage;
+            me.player.setFlag(other, false);
+            me.player.setFlag(flag, true);
+        }
+        me.flushPlayerChanges();
+        if (auto group = me.groups.of(me.player.guid))
+            group.updatePlayerOutOfRange(me, GroupUpdate.status);
+    }
+
+    /// A text emote: the animation for those who see the player, the text for those in range.
+    @Handles(Opcode.CMSG_TEXT_EMOTE, WorldState.inWorld)
+    void handleTextEmote(const ClientTextEmote request)
+    {
+        if (me.teleporting == Teleport.far)
+            return;
+        enum : uint { oneshotNone = 0, stateSleep = 12, stateSit = 13, stateKneel = 68 }
+        const textEntry = me.env.clientData.emotesText.lookup(request.textEmote);
+        if (textEntry is null)
+            return;
+
+        // A one-shot animation, or a state that lasts until the player moves.
+        const emote = textEntry.emote;
+        if (emote != oneshotNone && emote != stateSleep && emote != stateSit && emote != stateKneel)
+            me.auras.interrupt(AuraInterrupt.animCancels);
+        if (emote != oneshotNone && emote != stateSleep && emote != stateSit && emote != stateKneel)
+            if (const entry = me.env.clientData.emotes.lookup(emote))
+            {
+                if (entry.emoteType)
+                {
+                    me.player.setEmoteState(emote);
+                    me.flushPlayerChanges();
+                }
+                else
+                    me.map.sendToWatchers(me, imported!"dmangos.protocol.packet".packet(ServerEmote(emote, me.player.guid)), true);
+            }
+
+        // "<player> waves at <target>." for everyone within the text emote range.
+        string targetName;
+        auto copy = me.battlefield.current();
+        const crossRealm = copy !is null && copy.crossRealm;
+        if (const target = crossRealm ? copy.memberSession(request.target) : me.players.onlinePlayer(request.target))
+            targetName = target.character.data.name;
+        else if (auto creature = cast(Creature) me.map.findObject(request.target))
+        {
+            targetName = creature.template_.name;
+            // Its script hears it.
+            if (creature.ai !is null && creature.alive)
+                creature.ai.receivedEmote(me.player.guid, request.textEmote, me.map);
+        }
+        const range = me.env.settings.listenRangeTextEmote;
+        import dmangos.protocol.chat : textEmote;
+
+        const basePacket = textEmote(me.player.guid, request.textEmote, request.emoteNum, targetName);
+        if (!crossRealm)
+            return me.map.sendInRange(me.player.position, range, basePacket);
+
+        // The 1.12 emote packet carries the target's name and the sender's GUID. FrameXML displays a text-emote
+        // chat line verbatim, allowing the foreign sender's realm to appear without changing the name cache.
+        foreach (who; me.map.near(me.player.position, range))
+        {
+            const viewer = who.character.guid;
+            const foreignTarget = copy.foreignChatName(viewer, request.target);
+            const name = foreignTarget.length ? foreignTarget : targetName;
+            if (const speaker = copy.foreignChatName(viewer, me.player.guid))
+                if (const line = observerEmote(*textEntry, speaker, name, viewer == request.target))
+                {
+                    who.deliver(chatPacket(ChatType.CHAT_MSG_TEXT_EMOTE,
+                        Language.LANG_UNIVERSAL, me.player.guid, line, me.player.chatTag));
+                    continue;
+                }
+            who.deliver(foreignTarget.length
+                ? textEmote(me.player.guid, request.textEmote, request.emoteNum, foreignTarget) : basePacket);
+        }
+    }
+
+    /// How an onlooker or the target sees a built-in emote, from the extracted client strings.
+    string observerEmote(const ref EmotesTextEntry entry, string speaker, string target, bool targetsViewer)
+    {
+        import dmangos.world.instances.battleground : formatServerString;
+
+        enum untargeted = 4, targeted = 0, atYou = 1, femaleOffset = 8;
+        string patternFor(size_t index)
+        {
+            if (me.player.data.gender != 0)
+                if (const female = me.env.clientData.emotesTextData.lookup(entry.text[index + femaleOffset]))
+                    if (const text = female.text)
+                        return text;
+            if (const row = me.env.clientData.emotesTextData.lookup(entry.text[index]))
+                return row.text;
+            return null;
+        }
+
+        const index = targetsViewer ? atYou : target.length ? targeted : untargeted;
+        auto pattern = patternFor(index);
+        if (!pattern.length && index != untargeted)
+            pattern = patternFor(untargeted);
+        return pattern.length ? formatServerString(pattern, [speaker, target]) : null;
+    }
+}

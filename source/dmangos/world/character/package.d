@@ -39,6 +39,7 @@ import dmangos.world.gm.access : GmAccess, readGmAccess;
 import dmangos.world.gm.targets : GmTargets;
 import dmangos.world.combat.combathandlers : Melee;
 import dmangos.world.character.death : Death;
+import dmangos.world.social.chathandlers : Chat;
 import dmangos.world.character.loothandlers : killValueAt, Looting, lootedOutNow, prepareBodyLootFor, rewardCreatureExperience,
     rewardCreatureKillFor, setLootRightsFor;
 import dmangos.world.spells.spellhandlers : Spells;
@@ -130,7 +131,7 @@ final class Character : OnlinePlayer, Looter
     /// The connection its client talks through (here, or relaying to its home node).
     WorldSession connection;
 
-    mixin PacketDispatch!(Handles, "taxi", "mailbox", "auctioneer", "reputations", "talents", "trading", "dueling", "channels", "contacts", "enchanting", "professions", "homebind", "guardians", "crowdControl", "mounting", "pvp", "rituals", "durability", "grouping", "explorer", "itemUse", "procs", "moveOrders", "surroundings", "death", "looting", "asGmTarget", "gmActions", "commands", "bags", "honor", "physicalClasses", "spells", "petAuras", "pets", "scriptHooks", "classRules", "auras", "quests", "npcs", "effects", "melee", "travel", "objects", "guild", "zonePvp", "battlefield");
+    mixin PacketDispatch!(Handles, "taxi", "mailbox", "auctioneer", "reputations", "talents", "trading", "dueling", "channels", "contacts", "enchanting", "professions", "homebind", "guardians", "crowdControl", "mounting", "pvp", "rituals", "durability", "grouping", "explorer", "itemUse", "procs", "moveOrders", "surroundings", "death", "looting", "chat", "asGmTarget", "gmActions", "commands", "bags", "honor", "physicalClasses", "spells", "petAuras", "pets", "scriptHooks", "classRules", "auras", "quests", "npcs", "effects", "melee", "travel", "objects", "guild", "zonePvp", "battlefield");
 
     Taxi taxi; /// flight masters and the flight under way (`dmangos.world.character.taxihandlers`)
     Surroundings surroundings; /// the player in its surroundings: water, lava and slime, falls, the breath and fatigue bars
@@ -184,6 +185,7 @@ final class Character : OnlinePlayer, Looter
     Commands commands; /// GM chat commands: matching, checking and running them, their help (`dmangos.world.gm.commands`)
     GmActions gmActions; /// what GM commands do to the player who typed them or names: levels, skills, items, spells, saves, world texts (`dmangos.world.gm.actions`)
     GmTargets asGmTarget; /// the player as a GM command's target: kicked, banned, summoned, revived, renamed (`dmangos.world.gm.targets`)
+    Chat chat; /// chat: messages, emotes, whispers, being away, the who list (`dmangos.world.social.chathandlers`)
     Looting looting; /// loot windows, rolls, kill rewards and items stored from loot (`dmangos.world.character.loothandlers`)
 
     // `Looter`: what loot asks of the player, done by its looting part.
@@ -324,6 +326,7 @@ final class Character : OnlinePlayer, Looter
         grouping = new Grouping(this);
         death = new Death(this);
         looting = new Looting(this);
+        chat = new Chat(this);
         asGmTarget = new GmTargets(this);
         gmActions = new GmActions(this);
         commands = new Commands(this);
