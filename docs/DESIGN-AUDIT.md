@@ -141,8 +141,17 @@ Copies of one rule that have already come apart; each is a behaviour difference,
    Character's own names down from 1 081 to 118. Three mixins stay: logging in (`CharacterLogin`), the saved records
    (`SavedRecords`) and the in-world lifecycle (arriving, moving between nodes, leaving, logging out: 33 members). What
    every part uses on the player stays Character's (`inventory`, `flushInventory`, the system messages, `gmLog`, the
-   selection). Left: the parts still reach back through `me` (796 members of Character in all; reach-uses.txt, only lowered): each should be handed
-   what it uses at construction; then their members narrowed from `package(dmangos.world)` to private.
+   selection). Then the world services Character held for its parts (the context and its roles, groups, the cluster
+   hooks, ids, ships, scripts, dungeons, battlegrounds...) went to each part at construction, and state only one part
+   uses moved into it (the GM's cheats to `gmSession`, the flood counters to `chat`, the zone checks to `explorer`,
+   the movement checkpoint to `movement`, the order counter and a spell's pull to `moveOrders`, the teleport under way
+   to `travel`): the parts reach 623 members of Character (were 796). What they still reach is the player itself
+   (`player`, `deliver`, `map`, `flushPlayerChanges`) and each other (`me.spells`, `me.auras`): Character is the
+   registry the parts find each other through, and handing each part its peers would need a second construction
+   step for the cycles (spells and auras use each other) without removing a dependency. The visibility pass tried
+   each part member as `private`, then as `package`, with every module compiled with its unittests: 37 are private,
+   135 `package`; the other 583 are used from other modules through the part, the parts' API to each other. **Done**
+   as far as it goes; the record still only lowers.
 2. **The cluster's message dispatch is a 513-line if-chain** ✓ (47 `if (type == MessageType.X)` ✓ in
    `ClusterNode.received`; also `replicate` and `session`), and a replication message is written in about five
    places (the handler interface's 45 methods, 12 send wrappers, 20 receive forwarders). Fix: dispatch generated from
