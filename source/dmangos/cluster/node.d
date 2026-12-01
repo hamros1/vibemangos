@@ -2979,7 +2979,7 @@ unittest
         world.database = new FencedDatabase(db, () => bound.regions.leaseHolds(cluster.now));
         bound.onOwnership = &world.recovery.regionsChanged;
         auto bridge = new ClusterBridge(bound, world, 5000);
-        bound.sessions = world;
+        bound.sessions = world.sessions;
         bound.players = bridge;
         bound.replication = bridge;
         world.replicator = bridge;
@@ -3122,7 +3122,7 @@ unittest
         world.database = new FencedDatabase(db, () => bound.regions.leaseHolds(cluster.now));
         bound.onOwnership = &world.recovery.regionsChanged;
         auto bridge = new ClusterBridge(bound, world, 5000);
-        bound.sessions = world;
+        bound.sessions = world.sessions;
         bound.players = bridge;
         bound.replication = bridge;
         world.replicator = bridge;
@@ -3233,7 +3233,7 @@ version (linux) unittest
         node.onOwnership = &world.recovery.regionsChanged;
         auto bridge = new ClusterBridge(node, world, 5000);
         node.onTermChanged = &bridge.fenceGatewaySimulations;
-        node.sessions = world;
+        node.sessions = world.sessions;
         node.players = bridge;
         node.replication = bridge;
         world.replicator = bridge;
@@ -3358,7 +3358,7 @@ unittest
             world.database = new FencedDatabase(db, () => node.regions.leaseHolds(cluster.now));
             node.onOwnership = &world.recovery.regionsChanged;
             auto bridge = new ClusterBridge(node, world, 5000);
-            node.sessions = world;
+            node.sessions = world.sessions;
             node.players = bridge;
             node.replication = bridge;
             world.replicator = bridge;

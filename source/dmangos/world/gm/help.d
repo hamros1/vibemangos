@@ -124,7 +124,7 @@ bool handleInfoCommand(Character gm)
 bool handleNetworkStatusCommand(Character gm)
 {
     gm.blueSystemMessage(format!"Local connections: %s active  ·  %s peak  ·  %s accepted"
-        (gm.context.sessionCount, gm.context.peakSessions, gm.context.acceptedSessions));
+        (gm.context.sessions.sessionCount, gm.context.sessions.peakSessions, gm.context.sessions.acceptedSessions));
     return true;
 }
 

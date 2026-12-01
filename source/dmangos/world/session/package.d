@@ -399,7 +399,7 @@ final class WorldSession : NetSession, ReusesOutput, BoundedOutput, Kickable
         {
             // The client is gone and the owner has saved the character: the account is free.
             if (registered)
-                context.removeSession(account.id, this);
+                context.sessions.removeSession(account.id, this);
             registered = false;
             state_ = WorldState.closed;
             return;
@@ -718,7 +718,7 @@ final class WorldSession : NetSession, ReusesOutput, BoundedOutput, Kickable
         if (playing !is null)
             playing.leave("disconnected", false);
         if (registered)
-            context.removeSession(account.id, this);
+            context.sessions.removeSession(account.id, this);
         registered = false;
         state_ = WorldState.closed;
     }
@@ -929,7 +929,7 @@ package(dmangos.world):
         send(ServerAddonInfo(buildAddonInfo(addons)));
         send(ServerAuthSuccess());
         state_ = WorldState.characterScreen;
-        context.addSession(account.id, this);
+        context.sessions.addSession(account.id, this);
         registered = true;
         info!"%s: '%s' entered the character screen (build %s, %s addons)"(remoteAddress, account.username, build,
             addons.length);
@@ -993,7 +993,7 @@ unittest
     assert(replies[1].opcode == Opcode.SMSG_AUTH_RESPONSE);
     assert(replies[1].body_ == [AuthResponse.AUTH_OK, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
     assert(client.session.state == WorldState.characterScreen);
-    assert(db.logons == ["4@127.0.0.1"] && context.sessionCount == 1);
+    assert(db.logons == ["4@127.0.0.1"] && context.sessions.sessionCount == 1);
 
     client.write(Opcode.CMSG_CHAR_ENUM, null);
     auto list = client.read();
@@ -1024,7 +1024,7 @@ unittest
     assert(!client.session.wantsClose);
 
     client.session.disconnected();
-    assert(context.sessionCount == 0);
+    assert(context.sessions.sessionCount == 0);
 }
 
 /// Packets split into single bytes, with each header decrypted exactly once.
@@ -1073,7 +1073,7 @@ unittest
 
     db.accounts["PLAYER"].hasSessionKey = false;
     assert(attempt(context, "PLAYER", testKey) == AuthResponse.AUTH_FAILED);
-    assert(context.sessionCount == 0 && db.logons.length == 0);
+    assert(context.sessions.sessionCount == 0 && db.logons.length == 0);
 }
 
 /// Anything but CMSG_AUTH_SESSION before authentication, or a malformed header, disconnects.
@@ -1132,7 +1132,7 @@ unittest
 
     assert(first.session.wantsClose && !second.session.wantsClose);
     first.session.disconnected();
-    assert(context.sessionCount == 1, "closing the kicked session must not remove its replacement");
+    assert(context.sessions.sessionCount == 1, "closing the kicked session must not remove its replacement");
 }
 
 
@@ -1163,16 +1163,16 @@ unittest
     client.write(Opcode.CMSG_CHAR_ENUM, null);
     client.write(Opcode.CMSG_PLAYER_LOGIN, ClientPlayerLogin(7));
     assert(client.read().length == 0, "the list and login both wait for the grant");
-    context.sessionGranted(c.account, lastSerial + 1);
+    context.sessions.sessionGranted(c.account, lastSerial + 1);
     assert(client.read().length == 0, "a grant for another session counts for nothing");
-    context.sessionGranted(c.account, lastSerial);
+    context.sessions.sessionGranted(c.account, lastSerial);
     const packets = opcodesOf(client.read());
     assert(packets[0] == Opcode.SMSG_CHAR_ENUM && packets.canFind(Opcode.SMSG_LOGIN_VERIFY_WORLD),
         "the client gets its list, then enters the world once granted");
     assert(client.session.character !is null);
 
     // Another node takes the account: this session is kicked, and on closing releases it.
-    context.sessionEvicted(c.account, lastSerial);
+    context.sessions.sessionEvicted(c.account, lastSerial);
     assert(client.session.wantsClose);
     client.session.disconnected();
     assert(released == [c.account]);
@@ -1200,7 +1200,7 @@ unittest
     assert(client.session.inWorld.migrateTo(owner.nodeId));
     assert(client.session.state == WorldState.elsewhere && owner.onlinePlayer(makeGuid(HighGuid.player, 7)) !is null);
 
-    home.sessionEvicted(account, home.sessionSerial(client.session));
+    home.sessions.sessionEvicted(account, home.sessions.sessionSerial(client.session));
     assert(client.session.wantsClose);
     client.session.disconnected();
     assert(owner.onlinePlayer(makeGuid(HighGuid.player, 7)) is null, "the kicked player left the world on its owner");
@@ -1229,7 +1229,7 @@ unittest
         string[] log;
         void toHome(ushort, uint account, ushort opcode, const(ubyte)[] body_)
         {
-            (cast(WorldSession) homeContext.sessionOf(account)).fromOwner(opcode, body_);
+            (cast(WorldSession) homeContext.sessions.sessionOf(account)).fromOwner(opcode, body_);
         }
         void toOwner(ushort, uint, ushort opcode, const(ubyte)[] body_)
         {
@@ -1245,7 +1245,7 @@ unittest
         void left(ushort, uint account, bool toCharacterScreen)
         {
             log ~= "left";
-            (cast(WorldSession) homeContext.sessionOf(account)).ownerLeft(toCharacterScreen);
+            (cast(WorldSession) homeContext.sessions.sessionOf(account)).ownerLeft(toCharacterScreen);
         }
         void remoteDone(uint) { log ~= "done"; }
         void moved(ushort, uint, ushort) { log ~= "moved"; }
@@ -1410,7 +1410,7 @@ unittest
         this(Mesh mesh, ushort self) { this.mesh = mesh; this.self = self; }
         void toHome(ushort home, uint account, ushort opcode, const(ubyte)[] body_)
         {
-            auto session = cast(WorldSession) mesh.nodes[home].sessionOf(account);
+            auto session = cast(WorldSession) mesh.nodes[home].sessions.sessionOf(account);
             if (session.state == WorldState.elsewhere && session.owner != self)
                 session.ownerMoved(self);
             session.fromOwner(opcode, body_);
@@ -1425,7 +1425,7 @@ unittest
         void migrate(ushort target, uint account, const(ubyte)[] state)
         {
             mesh.log ~= format!"migrate %s->%s"(self, target);
-            if (auto home = cast(WorldSession) mesh.nodes[target].sessionOf(account))
+            if (auto home = cast(WorldSession) mesh.nodes[target].sessions.sessionOf(account))
                 if (home.state == WorldState.elsewhere)
                 {
                     assert(home.arrive(state));
@@ -1439,13 +1439,13 @@ unittest
         }
         void left(ushort home, uint account, bool toCharacterScreen)
         {
-            (cast(WorldSession) mesh.nodes[home].sessionOf(account)).ownerLeft(toCharacterScreen);
+            (cast(WorldSession) mesh.nodes[home].sessions.sessionOf(account)).ownerLeft(toCharacterScreen);
         }
         void remoteDone(uint account) { mesh.remotes[self].remove(account); }
         void moved(ushort home, uint account, ushort next)
         {
             mesh.log ~= format!"moved %s"(next);
-            (cast(WorldSession) mesh.nodes[home].sessionOf(account)).ownerMoved(next);
+            (cast(WorldSession) mesh.nodes[home].sessions.sessionOf(account)).ownerMoved(next);
         }
     }
     auto mesh = new Mesh;
@@ -1610,7 +1610,7 @@ unittest
         this(Mesh mesh, ushort self) { this.mesh = mesh; this.self = self; }
         void toHome(ushort home, uint account, ushort opcode, const(ubyte)[] body_)
         {
-            auto session = cast(WorldSession) mesh.nodes[home].sessionOf(account);
+            auto session = cast(WorldSession) mesh.nodes[home].sessions.sessionOf(account);
             session.fromOwner(opcode, body_);
         }
         void toOwner(ushort owner, uint account, ushort opcode, const(ubyte)[] body_)
@@ -1729,7 +1729,7 @@ unittest
         this(Mesh mesh, ushort self) { this.mesh = mesh; this.self = self; }
         void toHome(ushort home, uint account, ushort opcode, const(ubyte)[] body_)
         {
-            auto session = cast(WorldSession) mesh.nodes[home].sessionOf(account);
+            auto session = cast(WorldSession) mesh.nodes[home].sessions.sessionOf(account);
             session.fromOwner(opcode, body_);
         }
         void toOwner(ushort owner, uint account, ushort opcode, const(ubyte)[] body_)

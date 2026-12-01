@@ -456,9 +456,9 @@ mixin template CharacterLogin()
             import std.conv : to;
 
             systemMessage(format!"Online Players: %s  ·  Peak: %s  ·  Accepted Connections: %s"(
-                colored(ChatColor.white, context.sessionCount.to!string),
-                colored(ChatColor.white, context.peakSessions.to!string),
-                colored(ChatColor.white, context.acceptedSessions.to!string)));
+                colored(ChatColor.white, context.sessions.sessionCount.to!string),
+                colored(ChatColor.white, context.sessions.peakSessions.to!string),
+                colored(ChatColor.white, context.sessions.acceptedSessions.to!string)));
         }
 
         sendInitialPacketsBeforeAddToMap();

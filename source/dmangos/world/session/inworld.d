@@ -1090,7 +1090,7 @@ unittest
     client.read();
     client.session.disconnected();
     assert(db.progressSaves.length == 2 && (7 in db.online) is null);
-    assert(client.session.state == WorldState.closed && context.sessionCount == 0);
+    assert(client.session.state == WorldState.closed && context.sessions.sessionCount == 0);
 }
 
 /// Two players on one map: they see each other, each other's moves, chat and emotes, and part again.

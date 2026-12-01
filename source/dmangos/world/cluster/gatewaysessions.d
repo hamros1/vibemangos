@@ -31,7 +31,7 @@ package mixin template GatewaySessions()
         GatewaySessionRoute[] saved;
         foreach (account, route; gatewayRoutes)
             if (route.ownerToken)
-                saved ~= GatewaySessionRoute(account, route.character, context.sessionSerial(route.client),
+                saved ~= GatewaySessionRoute(account, route.character, context.sessions.sessionSerial(route.client),
                     route.ownerToken, route.owner, route.ownerTerm);
         return saved;
     }
@@ -51,7 +51,7 @@ package mixin template GatewaySessions()
         auto route = gatewayRoutes.get(account, null);
         if (previous == node.id)
         {
-            auto client = cast(WorldSession) context.sessionOf(account);
+            auto client = cast(WorldSession) context.sessions.sessionOf(account);
             if (route !is null || client is null || !client.gatewayCharacter)
                 return;
             route = new GatewayRoute;
@@ -75,7 +75,7 @@ package mixin template GatewaySessions()
         route.client.gatewayPaused = true;
         route.requestedTerm = node.messageTerm();
         route.pending = SessionRoute(kind: kind, account: account, character: route.character,
-            serial: context.sessionSerial(route.client), token: context.nextGameplaySequence(), previous: route.owner,
+            serial: context.sessions.sessionSerial(route.client), token: context.nextGameplaySequence(), previous: route.owner,
             next: target);
         route.sendAt = MonoTime.init;
         route.granted = false;
@@ -227,7 +227,7 @@ package mixin template GatewaySessions()
                     if (route.coordinator != coordinator)
                     {
                         const report = SessionRoute(kind: SessionRouteKind.observe, account: account,
-                            character: route.character, serial: context.sessionSerial(route.client),
+                            character: route.character, serial: context.sessions.sessionSerial(route.client),
                             token: route.ownerToken, previous: route.owner, next: route.owner);
                         if (node.requestSessionRoute(report))
                             route.coordinator = coordinator;
