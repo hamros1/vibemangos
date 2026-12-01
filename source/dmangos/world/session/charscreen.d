@@ -346,7 +346,7 @@ mixin template CharacterLogin()
         env.worldDatabase.claimCharacter(guid, imported!"dmangos.world.core.config".writeStreamOf(env.settings));
         refreshGmAccess();
         player = makePlayer(character, !recovered);
-        restoreGmSession(checkpoints); // before the player is shown: the GM flag and `.invisible` are seen
+        gmSession.restoreGmSession(checkpoints); // before the player is shown: the GM flag and `.invisible` are seen
         readRecords(RecordsRead.beforeSpellbook);
         saveTimer = IntervalTimer(sessionSaveInterval());
         progressSaveTimer = IntervalTimer(env.settings.playerProgressSaveInterval.seconds);

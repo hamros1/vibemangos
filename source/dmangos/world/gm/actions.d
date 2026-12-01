@@ -192,7 +192,7 @@ package(dmangos.world):
     /// The separate player records needed for a periodic save or a handoff.
     package(dmangos.world) void savePlayerDetails()
     {
-        me.checkpointGmSession(true);
+        me.gmSession.checkpointGmSession(true);
         if (me.savedUnread)
             return; // what is in memory lacks records it could not read: the saved ones stay (`readSaved`)
         me.saveRecords(imported!"dmangos.world.character.records".SaveOccasion.periodic);
