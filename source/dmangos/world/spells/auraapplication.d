@@ -361,7 +361,7 @@ package(dmangos.world) bool channelAuraActive(UnitRef victim, Aura aura, bool al
     }
     if (auto caster = victim.map.unit(aura.caster))
         return caster.alive && (caster.kind == UnitKind.player
-            ? caster.session.channelledAt(aura.spell) == victim.combatGuid : allowFinalTick && channelMatches(caster.fields));
+            ? caster.session.spells.channelledAt(aura.spell) == victim.combatGuid : allowFinalTick && channelMatches(caster.fields));
     if (auto copy = cast(Replica) victim.map.findObject(aura.caster))
         return (copy.fieldsOf.type == TypeId.player || (allowFinalTick && copy.fieldsOf.type == TypeId.unit))
             && copy.fieldsOf.get!UNIT_FIELD_HEALTH && channelMatches(&copy.fieldsOf());

@@ -41,7 +41,7 @@ import dmangos.world.combat.combathandlers : Melee;
 import dmangos.world.character.death : Death;
 import dmangos.world.character.loothandlers : killValueAt, Looting, lootedOutNow, prepareBodyLootFor, rewardCreatureExperience,
     rewardCreatureKillFor, setLootRightsFor;
-import dmangos.world.spells.spellhandlers : SpellHandlers;
+import dmangos.world.spells.spellhandlers : Spells;
 import dmangos.world.spells.aurahandlers : PlayerAuras;
 import dmangos.world.spells.classspells : ClassRules;
 import dmangos.world.spells.physicalclasses : PhysicalClassRules;
@@ -128,7 +128,7 @@ final class Character : OnlinePlayer, Looter
     /// The connection its client talks through (here, or relaying to its home node).
     WorldSession connection;
 
-    mixin PacketDispatch!(Handles, "taxi", "mailbox", "auctioneer", "reputations", "talents", "trading", "dueling", "channels", "contacts", "enchanting", "professions", "homebind", "guardians", "crowdControl", "mounting", "pvp", "rituals", "durability", "grouping", "explorer", "itemUse", "procs", "moveOrders", "surroundings", "death", "looting", "petAuras", "pets", "scriptHooks", "classRules", "auras", "quests", "npcs", "effects", "melee", "travel", "objects", "guild", "zonePvp", "battlefield");
+    mixin PacketDispatch!(Handles, "taxi", "mailbox", "auctioneer", "reputations", "talents", "trading", "dueling", "channels", "contacts", "enchanting", "professions", "homebind", "guardians", "crowdControl", "mounting", "pvp", "rituals", "durability", "grouping", "explorer", "itemUse", "procs", "moveOrders", "surroundings", "death", "looting", "spells", "petAuras", "pets", "scriptHooks", "classRules", "auras", "quests", "npcs", "effects", "melee", "travel", "objects", "guild", "zonePvp", "battlefield");
 
     Taxi taxi; /// flight masters and the flight under way (`dmangos.world.character.taxihandlers`)
     Surroundings surroundings; /// the player in its surroundings: water, lava and slime, falls, the breath and fatigue bars
@@ -175,6 +175,7 @@ final class Character : OnlinePlayer, Looter
     ScriptHooks scriptHooks; /// the player's side of scripts: spell, aura, item, event and area trigger scripts and what they may do (`dmangos.world.session.scripthost`)
     Pets pets; /// the player's pets, charmed creatures, totems and stable (`dmangos.world.creatures.pethandlers`)
     PetAuras petAuras; /// the rules of pets' auras: their modifiers, passives, area effects and sacrifices (`dmangos.world.creatures.petauras`)
+    Spells spells; /// the player's casting: casts, channels, ground areas, cooldowns, the effects' stage and the cast's recovery (`dmangos.world.spells.spellhandlers`)
     Looting looting; /// loot windows, rolls, kill rewards and items stored from loot (`dmangos.world.character.loothandlers`)
 
     // `Looter`: what loot asks of the player, done by its looting part.
@@ -315,6 +316,7 @@ final class Character : OnlinePlayer, Looter
         grouping = new Grouping(this);
         death = new Death(this);
         looting = new Looting(this);
+        spells = new Spells(this);
         petAuras = new PetAuras(this);
         pets = new Pets(this);
         scriptHooks = new ScriptHooks(this);
@@ -548,7 +550,7 @@ final class Character : OnlinePlayer, Looter
                 auras.removeAura(aura);
         }
         if (damage && player !is null && player.alive) // a cast under way pushed back, a channel cut short
-            damagedWhileCasting(blow.kind == BlowKind.periodic,
+            spells.damagedWhileCasting(blow.kind == BlowKind.periodic,
                 attacker.kind == imported!"dmangos.world.combat.unit".UnitKind.player && attacker.session is this);
         // A swing that landed: its damage shields strike back. Its auras may proc on it, and on a dodge, a parry or a
         // block (those that ask for one: `dmangos.world.spells.procs`).
@@ -864,7 +866,7 @@ final class Character : OnlinePlayer, Looter
     /// See `UnitRef`.
     @property bool castingSpell()
     {
-        return generic.active;
+        return spells.generic.active;
     }
 
     /// See `UnitRef`.
@@ -881,17 +883,17 @@ final class Character : OnlinePlayer, Looter
         import dmangos.world.spells.casting : isInterruptible, SpellCastResult;
 
         // The cast and the channel (Arcane Missiles, Mind Flay, Drain Life) alike, if interruptible.
-        if (generic.active && isInterruptible(*generic.spell))
+        if (spells.generic.active && isInterruptible(*spells.generic.spell))
         {
-            const school = generic.spell.casting.school;
-            interruptCast(SpellCastResult.interrupted);
-            lockOutSchool(school, lockMs);
+            const school = spells.generic.spell.casting.school;
+            spells.interruptCast(SpellCastResult.interrupted);
+            spells.lockOutSchool(school, lockMs);
         }
-        if (channelSpell !is null && isInterruptible(*channelSpell))
+        if (spells.channelSpell !is null && isInterruptible(*spells.channelSpell))
         {
-            const school = channelSpell.casting.school;
-            endChannel(true);
-            lockOutSchool(school, lockMs);
+            const school = spells.channelSpell.casting.school;
+            spells.endChannel(true);
+            spells.lockOutSchool(school, lockMs);
         }
     }
 
@@ -1082,7 +1084,6 @@ private:
     mixin ChatCommands;
     mixin GmActions;
     mixin GmTargets;
-    mixin SpellHandlers;
     mixin PhysicalClassRules;
     mixin HonorHandlers;
 }
@@ -1203,13 +1204,13 @@ unittest
     assert(horde.player.values.get!UNIT_FIELD_FACTIONTEMPLATE == original);
     thrall.write(Opcode.CMSG_TOGGLE_PVP, null);
     anduin.write(Opcode.CMSG_ATTACKSWING, ClientGuid(horde.player.guid));
-    assert(ally.melee.attacking == 0 && ally.enemyPlayer(horde.player.guid) is null);
+    assert(ally.melee.attacking == 0 && ally.spells.enemyPlayer(horde.player.guid) is null);
     group.disband();
     foreach (packet; anduin.read())
         if (packet.opcode == Opcode.SMSG_UPDATE_OBJECT || packet.opcode == Opcode.SMSG_COMPRESSED_UPDATE_OBJECT)
             viewed.apply(packet.opcode, packet.body_);
     assert(viewed.fields[horde.player.guid][UNIT_FIELD_FACTIONTEMPLATE] == original);
-    assert(ally.enemyPlayer(horde.player.guid) is horde);
+    assert(ally.spells.enemyPlayer(horde.player.guid) is horde);
 }
 
 // Healing a flagged player flags the healer, though neither is fighting (it needed the flagged one in combat).
@@ -1260,7 +1261,7 @@ unittest
     // None for an Honorless Target, one of one's own side, or one grey to the killer.
     if (const spell = context.data.spells.spell(spellHonorlessTarget))
     {
-        human.castSpell(spell, SpellTargets(TargetFlags.self, 0), true, 0);
+        human.spells.castSpell(spell, SpellTargets(TargetFlags.self, 0), true, 0);
         orc.playerKilledByMe(human);
         assert(!thrall.read().canFind!(p => p.opcode == Opcode.SMSG_PVP_CREDIT), "honorless");
     }
@@ -1356,16 +1357,16 @@ unittest
     auto victim = cast(Creature) context.map(0).findObject(makeGuid(HighGuid.unit, creatureInnkeeper, innkeeperSpawn));
     victim.values.set!UNIT_FIELD_LEVEL(1u);
     auto me = anduin.session.inWorld;
-    assert(me.checkSkinning(victim.guid) == SpellCastResult.targetNotDead);
+    assert(me.spells.checkSkinning(victim.guid) == SpellCastResult.targetNotDead);
     victim.values.set!UNIT_FIELD_HEALTH(0u);
     me.looting.prepareBodyLoot(victim);
     assert(victim.skinnable, "nothing to loot, a skin to take: skinnable at once");
-    assert(me.checkSkinning(victim.guid) == SpellCastResult.lowCastLevel, "a level 1 creature asks for skill 1");
+    assert(me.spells.checkSkinning(victim.guid) == SpellCastResult.lowCastLevel, "a level 1 creature asks for skill 1");
     me.player.setSkill(393, 1, 75);
-    assert(me.checkSkinning(victim.guid) == SpellCastResult.ok);
-    me.skinCreature(victim.guid);
+    assert(me.spells.checkSkinning(victim.guid) == SpellCastResult.ok);
+    me.spells.skinCreature(victim.guid);
     assert(!victim.skinnable && victim.loot !is null && victim.skinned);
-    assert(me.checkSkinning(victim.guid) == SpellCastResult.targetUnskinnable, "once only");
+    assert(me.spells.checkSkinning(victim.guid) == SpellCastResult.targetUnskinnable, "once only");
     bool shown;
     foreach (p; anduin.read())
         shown = shown || p.opcode == Opcode.SMSG_LOOT_RESPONSE;
@@ -1394,7 +1395,7 @@ unittest
     anduin.read();
     auto victim = cast(Creature) context.map(0).findObject(makeGuid(HighGuid.unit, creatureInnkeeper, innkeeperSpawn));
     auto me = anduin.session.inWorld;
-    me.pickPocket(victim.guid);
+    me.spells.pickPocket(victim.guid);
     assert(victim.loot !is null && victim.loot.items.length == 1);
     bool response(ubyte expectedError)
     {
@@ -1405,10 +1406,10 @@ unittest
     }
     assert(response(0), "its pockets, shown");
     victim.loot.lootedForAll(); // all taken
-    me.pickPocket(victim.guid);
+    me.spells.pickPocket(victim.guid);
     assert(response(15), "already picked");
     victim.pocketsRestockAt = context.unixTime - 1;
-    me.pickPocket(victim.guid);
+    me.spells.pickPocket(victim.guid);
     assert(response(0) && !victim.pocketsEmptied, "full again after the restock delay");
 }
 
@@ -1442,7 +1443,7 @@ unittest
     auto first = loggedIn(original, db, 7, "Anduin", position);
     auto creature = original.map(0).creatureAt(guid);
     creature.values.set!UNIT_FIELD_LEVEL(1u);
-    first.session.inWorld.pickPocket(guid);
+    first.session.inWorld.spells.pickPocket(guid);
     assert(creature.loot.gold == 0 && creature.loot.items.length == 2);
     const firstSlot = creature.loot.items[0].slot;
     const remainingSlot = creature.loot.items[1].slot;
@@ -1451,12 +1452,12 @@ unittest
 
     auto replacement = worker(2);
     auto second = loggedIn(replacement, db, 7, "Anduin", position);
-    second.session.inWorld.pickPocket(guid);
+    second.session.inWorld.spells.pickPocket(guid);
     auto restored = replacement.map(0).creatureAt(guid);
     assert(restored.loot.items[0].allowed.length == 0 && 7 in restored.loot.items[1].allowed);
     second.write(Opcode.CMSG_AUTOSTORE_LOOT_ITEM, ClientLootSlot(firstSlot));
     assert(db.itemRows.length == 1);
-    second.session.inWorld.pickPocket(guid);
+    second.session.inWorld.spells.pickPocket(guid);
     second.write(Opcode.CMSG_AUTOSTORE_LOOT_ITEM, ClientLootSlot(remainingSlot));
     assert(db.itemRows.length == 2);
     const restockAt = db.loadPickpocket(0, innkeeperSpawn).restockAt;
@@ -1464,7 +1465,7 @@ unittest
 
     auto restarted = worker(3);
     auto third = loggedIn(restarted, db, 7, "Anduin", position);
-    third.session.inWorld.pickPocket(guid);
+    third.session.inWorld.spells.pickPocket(guid);
     auto emptied = restarted.map(0).creatureAt(guid);
     assert(emptied.pocketsEmptied && emptied.pocketsRestockAt == restockAt);
     emptied.values.set!UNIT_FIELD_HEALTH(0u);
@@ -1630,7 +1631,7 @@ unittest
 
     enum uint resurrection = 97100;
     context.data.spells.spells[resurrection] = testSpell(resurrection, 18, ImplicitTarget.friend, 35);
-    anduin.session.inWorld.castTriggeredAt(resurrection, her.guid);
+    anduin.session.inWorld.spells.castTriggeredAt(resurrection, her.guid);
     assert(opcodesOf(jaina.read()).canFind(Opcode.SMSG_RESURRECT_REQUEST), "offered");
 
     ByteWriter w;
@@ -1702,9 +1703,9 @@ unittest
     {
         boar.values.set!UNIT_FIELD_LEVEL(level);
         player.setSkill(skinning, cast(ushort)(skill - 1), 300);
-        assert(me.checkSkinning(boar.guid) == SpellCastResult.lowCastLevel, "one short");
+        assert(me.spells.checkSkinning(boar.guid) == SpellCastResult.lowCastLevel, "one short");
         player.setSkill(skinning, skill, 300);
-        assert(me.checkSkinning(boar.guid) == SpellCastResult.ok);
+        assert(me.spells.checkSkinning(boar.guid) == SpellCastResult.ok);
     }
     needs(10, 1);
     needs(15, 50);
@@ -1745,12 +1746,12 @@ unittest
         auto go = new GameObject(spawn, t);
         go.owner = player.guid;
         map.addObject(go);
-        me.bobber = go.guid;
-        me.bobberAge = me.bobberBite = 0;
-        me.bobberGone = 5000;
-        me.bobberLooted = false;
+        me.spells.bobber = go.guid;
+        me.spells.bobberAge = me.spells.bobberBite = 0;
+        me.spells.bobberGone = 5000;
+        me.spells.bobberLooted = false;
         angler.read();
-        me.useBobber(go);
+        me.spells.useBobber(go);
         bool gotAway;
         foreach (p; angler.read())
             gotAway = gotAway || p.opcode == Opcode.SMSG_FISH_ESCAPED;
@@ -1761,7 +1762,7 @@ unittest
         }
         else
             ++caught;
-        me.removeBobber();
+        me.spells.removeBobber();
     }
     assert(escaped > 0 && caught > 0, "some of each");
 }

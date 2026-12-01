@@ -124,7 +124,7 @@ private final class Arena
     /// The player casts `id` at `target` (0: itself), as the client asks.
     SpellCastResult cast_(uint id, ulong target = 0)
     {
-        return me.castSpell(id in context.data.spells.spells, target ? SpellTargets(TargetFlags.unit, target)
+        return me.spells.castSpell(id in context.data.spells.spells, target ? SpellTargets(TargetFlags.unit, target)
             : SpellTargets(TargetFlags.self, player.guid), false, 0);
     }
 
@@ -210,9 +210,9 @@ unittest
 
     // Overpower: the warrior's swing dodged: a point on the dodger, gone four seconds on.
     a.swing(false, MeleeHitOutcome.dodge);
-    assert(a.me.comboPoints == 1 && a.me.comboTarget == a.foe.guid);
+    assert(a.me.spells.comboPoints == 1 && a.me.spells.comboTarget == a.foe.guid);
     a.tick(4100);
-    assert(a.me.comboPoints == 0, "too late for Overpower");
+    assert(a.me.spells.comboPoints == 0, "too late for Overpower");
 
     // A hunter's parry is Counterattack's; a rogue's dodge is not Revenge's kind.
     a.player.data.classId = PlayerClass.hunter;
@@ -499,7 +499,7 @@ unittest
     a.cast_(2136);
     a.tick(1600);
     a.cast_(11958);
-    assert(!a.me.spellIsReady(122) && !a.me.spellIsReady(2136) && !a.me.spellIsReady(11958));
+    assert(!a.me.spells.spellIsReady(122) && !a.me.spells.spellIsReady(2136) && !a.me.spells.spellIsReady(11958));
     a.tick(1600);
     a.hero.read();
     a.cast_(12472);
@@ -509,7 +509,7 @@ unittest
             cleared ~= ByteReader(p.body_).read!uint;
     import std.algorithm.searching : canFind;
     assert(cleared.canFind(122) && cleared.canFind(11958) && !cleared.canFind(2136), "the client told, frost only");
-    assert(a.me.spellIsReady(122) && a.me.spellIsReady(11958) && !a.me.spellIsReady(2136), "frost only");
+    assert(a.me.spells.spellIsReady(122) && a.me.spells.spellIsReady(11958) && !a.me.spells.spellIsReady(2136), "frost only");
 }
 
 /// Preparation (`spell_preparation`): the rogue's other abilities are ready again.
@@ -536,9 +536,9 @@ unittest
     a.tick(1600);
     a.cast_(2094);
     a.tick(1600);
-    assert(!a.me.spellIsReady(1856) && !a.me.spellIsReady(2094));
+    assert(!a.me.spells.spellIsReady(1856) && !a.me.spells.spellIsReady(2094));
     a.cast_(14185);
-    assert(a.me.spellIsReady(1856) && a.me.spellIsReady(2094) && !a.me.spellIsReady(14185), "all but itself");
+    assert(a.me.spells.spellIsReady(1856) && a.me.spells.spellIsReady(2094) && !a.me.spells.spellIsReady(14185), "all but itself");
 }
 
 /**
@@ -755,8 +755,8 @@ unittest
         a.player.values.set!UNIT_FIELD_MAXPOWER1(Power.energy, 100u);
         a.player.values.set!UNIT_FIELD_POWER1(Power.energy, 75u);
         a.player.stats.attackPower = 100; // 3 a point
-        a.me.clearComboPoints(); // (one point, whatever a miss before left)
-        a.me.addComboPoints(a.foe.guid, 1);
+        a.me.spells.clearComboPoints(); // (one point, whatever a miss before left)
+        a.me.spells.addComboPoints(a.foe.guid, 1);
         a.hero.read();
         a.cast_(22568, a.foe.guid);
         logs = a.damageLogs();
@@ -1181,7 +1181,7 @@ unittest
     a.context.data.spellScriptNames[1856] = "spell_vanish";
     a.cast_(1785);
     a.me.auras.removeAura(a.player.auras.find(1785));
-    assert(!a.me.spellIsReady(1785));
+    assert(!a.me.spells.spellIsReady(1785));
     a.tick(1600);
     a.cast_(1856);
     assert(a.hasAura(1785) && !a.hasAura(1784), "stealthed by rank 2");

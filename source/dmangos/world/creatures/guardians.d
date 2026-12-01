@@ -155,7 +155,7 @@ final class Guardians
             level = guardianLevel(me.player.data.level, t.minLevel, t.maxLevel, trinket,
                 trinket ? me.player.skillRank(skillEngineering) : 0);
         }
-        const ms = me.modDuration(spell, duration(*spell, env.clientData, me.player.data.level));
+        const ms = me.spells.modDuration(spell, duration(*spell, env.clientData, me.player.data.level));
         const count = summonOne ? 1 : value > 0 ? value : 1;
         const spread = radius(*spell, i, env.clientData);
         foreach (n; 0 .. count)
@@ -329,7 +329,7 @@ unittest
     anduin.read();
     Creature cast_(bool triggered = false)
     {
-        me.castSpell(context.data.spells.spell(summon), SpellTargets(TargetFlags.self, 0), triggered, 0);
+        me.spells.castSpell(context.data.spells.spell(summon), SpellTargets(TargetFlags.self, 0), triggered, 0);
         auto out_ = me.guardians.ownGuardians();
         return out_.length ? out_[0] : null;
     }
@@ -361,7 +361,7 @@ unittest
     assert(me.guardians.ownGuardians().length == 0 && map.findObject(g.guid) is null);
 
     // A wild object: beside the caster, no one's.
-    me.castSpell(context.data.spells.spell(picnic), SpellTargets(TargetFlags.self, 0), false, 0);
+    me.spells.castSpell(context.data.spells.spell(picnic), SpellTargets(TargetFlags.self, 0), false, 0);
     GameObject found;
     map.forEachObject((imported!"dmangos.world.core.map".MapObject o) {
         if (auto go = cast(GameObject) o)

@@ -82,8 +82,8 @@ final class Rituals
     {
         if (auto spell = me.env.worldData.spells.spell(animation))
         {
-            me.channelObject = go.guid;
-            me.startChannel(spell, go.guid);
+            me.spells.channelObject = go.guid;
+            me.spells.startChannel(spell, go.guid);
             return channelsRitualAt(go.guid);
         }
         return false;
@@ -91,7 +91,7 @@ final class Rituals
 
     package(dmangos.world) bool channelsRitualAt(ulong guid)
     {
-        return me.channelSpell !is null && me.channelTarget == guid;
+        return me.spells.channelSpell !is null && me.spells.channelTarget == guid;
     }
 
     private ulong ritualPortal; /// the portal of the ritual this player channels; 0: none
@@ -181,7 +181,7 @@ final class Rituals
         go.values.set!GAMEOBJECT_LEVEL(me.player.data.level);
         me.map.addObject(go);
         ritualPortal = go.guid;
-        me.channelObject = go.guid; // the channel is at it
+        me.spells.channelObject = go.guid; // the channel is at it
     }
 
     /// The caster's channel ended: its portal goes (`Unit::RemoveGameObject` at the spell's end).
@@ -202,9 +202,9 @@ final class Rituals
     {
         import dmangos.world.cluster.replication : Replica;
 
-        if (auto go = me.map.gameObjectAt(me.channelTarget))
+        if (auto go = me.map.gameObjectAt(me.spells.channelTarget))
             return isRitualPortal(go.template_) ? go.owner : 0;
-        if (auto mirror = cast(Replica) me.map.findObject(me.channelTarget))
+        if (auto mirror = cast(Replica) me.map.findObject(me.spells.channelTarget))
             if (mirror.fields.type == TypeId.gameObject
                 && isRitualPortal(mirror.fields.get!OBJECT_FIELD_ENTRY in me.env.worldData.gameObjectTemplates))
                 return mirror.fields.get!OBJECT_FIELD_CREATED_BY;
@@ -243,7 +243,7 @@ final class Rituals
         auto state = ByteReader(reader.readBytes(reader.read!uint));
         if (!state.empty)
             restoreRitualPortal(state);
-        if (me.channelSpell !is null && !ritualChannelOwner)
+        if (me.spells.channelSpell !is null && !ritualChannelOwner)
             ritualChannelOwner = currentRitualOwner();
     }
 
@@ -252,7 +252,7 @@ final class Rituals
         import dmangos.serialization : deserialize;
         import dmangos.world.objects : temporaryCounterStart;
 
-        if (state.empty || me.channelSpell is null || state.read!uint != me.map.instanceId)
+        if (state.empty || me.spells.channelSpell is null || state.read!uint != me.map.instanceId)
             return false;
         const spawn = deserialize!GameObjectSpawn(state);
         const proto = spawn.entry in me.env.worldData.gameObjectTemplates;
@@ -260,12 +260,12 @@ final class Rituals
             || spawn.map != me.map.id || !me.env.clientData.isValidMapCoord(spawn.map, spawn.x, spawn.y, spawn.z, spawn.orientation))
             return false;
         auto go = new GameObject(spawn, proto);
-        if (go.guid != me.channelTarget)
+        if (go.guid != me.spells.channelTarget)
             return false;
         go.ritualSpell = state.read!uint;
         go.ritualTarget = state.read!ulong;
         const count = state.read!uint;
-        if (go.ritualSpell != me.channelSpell.id || !count || count > RitualData.of(proto.data[]).participants)
+        if (go.ritualSpell != me.spells.channelSpell.id || !count || count > RitualData.of(proto.data[]).participants)
             return false;
         foreach (_; 0 .. count)
             go.ritualUsers ~= state.read!ulong;
@@ -310,11 +310,11 @@ final class Rituals
             return;
         go.ritualUsers ~= me.player.guid;
         if (const anim = r.animSpell ? me.env.worldData.spells.spell(r.animSpell) : null)
-            me.castSpell(anim, SpellTargets(TargetFlags.self, 0), false, 0);
+            me.spells.castSpell(anim, SpellTargets(TargetFlags.self, 0), false, 0);
         else if (const ritual = me.env.worldData.spells.spell(go.ritualSpell))
         {
-            me.channelObject = go.guid; // the ritual's channel alone, without its effects (`TRIGGERED_CHANNEL_ONLY`)
-            me.startChannel(ritual, go.guid);
+            me.spells.channelObject = go.guid; // the ritual's channel alone, without its effects (`TRIGGERED_CHANNEL_ONLY`)
+            me.spells.startChannel(ritual, go.guid);
         }
         if (go.ritualUsers.length >= r.participants)
             completeRitual(go, r, owner);
@@ -360,7 +360,7 @@ final class Rituals
             if (auto user = me.players.onlinePlayer(guid))
             {
                 if (user.map is me.map && user.rituals.channelsRitualAt(go.guid))
-                    user.endChannel(false);
+                    user.spells.endChannel(false);
             }
             else if (owner !is null)
                 owner.rituals.sendRitualAction(PartySummon.Action.finishRitual, guid, go.guid);
@@ -377,7 +377,7 @@ final class Rituals
                 if (spell.hasEffect(SpellEffect.summonPlayer) && !me.map.unit(target))
                     caster.rituals.summonPlayerEffect(target);
                 else
-                    caster.castSpell(spell, SpellTargets(TargetFlags.unit, target), true, 0);
+                    caster.spells.castSpell(spell, SpellTargets(TargetFlags.unit, target), true, 0);
             }
     }
 
@@ -413,7 +413,7 @@ final class Rituals
         if (offer.action == PartySummon.Action.finishRitual)
         {
             if (offer.portal && me.map.id == offer.map && me.map.instanceId == offer.instance && channelsRitualAt(offer.portal))
-                me.endChannel(false);
+                me.spells.endChannel(false);
             return;
         }
         enum uint evilTwin = 23445;

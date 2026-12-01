@@ -218,7 +218,7 @@ private:
             return sendEquipError(InventoryResult.stackableCantBeWrapped);
         if (item.proto.maxCount > 0)
             return sendEquipError(InventoryResult.uniqueCantBeWrapped);
-        if (generic.active)
+        if (spells.generic.active)
             return sendEquipError(InventoryResult.cantDoRightNow);
         // The paper's wrapped kind.
         uint wrapped = gift.entry;

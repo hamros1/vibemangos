@@ -662,7 +662,7 @@ mixin template CreatureCasting()
                 return refuse(SpellCastResult.dontReport);
             if (other.kind == UnitKind.player)
             {
-                other.session.castForcedOnSelf(spell.id);
+                other.session.spells.castForcedOnSelf(spell.id);
                 return true;
             }
             auto creature = world_.creatureAt(target);
@@ -1616,7 +1616,7 @@ mixin template CreatureCasting()
         else if (me.totemOwner)
             if (auto owner = world_.unit(me.totemOwner))
                 if (owner.session !is null && owner.session.player !is null)
-                    value = owner.session.effectMod(spell, i, value);
+                    value = owner.session.spells.effectMod(spell, i, value);
         return value;
     }
 

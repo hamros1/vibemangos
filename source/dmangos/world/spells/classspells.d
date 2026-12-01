@@ -313,7 +313,7 @@ final class ClassRules
     {
         if (me.player is null || outcome != MeleeHitOutcome.dodge || me.player.data.classId != PlayerClass.warrior)
             return;
-        me.addComboPoints(victim, 1);
+        me.spells.addComboPoints(victim, 1);
         reactiveLeft[ReactiveKind.overpower] = reactiveTime;
     }
 
@@ -346,7 +346,7 @@ final class ClassRules
                 break;
             case ReactiveKind.overpower:
                 if (me.player.data.classId == PlayerClass.warrior)
-                    me.clearComboPoints();
+                    me.spells.clearComboPoints();
                 break;
             }
         }
@@ -365,7 +365,7 @@ final class ClassRules
         pendingCustom = custom;
         scope (exit)
             pendingCustom = CustomValues.init;
-        return me.castSpell(spell, targets, true, 0);
+        return me.spells.castSpell(spell, targets, true, 0);
     }
 
     /// ditto, by id, at a unit (0: itself).
@@ -570,7 +570,7 @@ final class ClassRules
             const energy = cast(int) me.player.values.get!UNIT_FIELD_POWER1(Power.energy);
             damage += cast(int)(energy * spell.casting.dmgMultiplier[i]);
             me.player.modifyPower(Power.energy, -energy);
-            damage += cast(int)(me.player.stats.attackPower * 0.03f * me.castCombo);
+            damage += cast(int)(me.player.stats.attackPower * 0.03f * me.spells.castCombo);
             return damage;
         }
         // Judgement of Command (`spell_judgement_of_command`): half, unless its target is stunned. Its damage spells
@@ -809,7 +809,7 @@ final class ClassRules
             passives ~= FormPassive(moonkinAura, me.player.knowsSpell(moonkinAura), [aura.simpleValue(0), 0, 0]);
         // Bear Form (Passive2)'s 30% more threat, of no `Stances`: the bear forms' (Feral Instinct adds to it).
         if (const threat = me.env.worldData.spells.spell(bearThreat))
-            passives ~= FormPassive(bearThreat, me.player.knowsSpell(bearThreat), [me.effectMod(threat, 0, threat.simpleValue(0)),
+            passives ~= FormPassive(bearThreat, me.player.knowsSpell(bearThreat), [me.spells.effectMod(threat, 0, threat.simpleValue(0)),
                 0, 0], bearForms);
         return passives;
     }
@@ -851,9 +851,9 @@ final class ClassRules
     {
         // The spells cooling down by their own time or their category's (Ice Block has only a category's).
         bool[uint] cooling;
-        foreach (id; me.spellReadyAt.keys)
+        foreach (id; me.spells.spellReadyAt.keys)
             cooling[id] = true;
-        foreach (id; me.cooldownCategory.keys)
+        foreach (id; me.spells.cooldownCategory.keys)
             cooling[id] = true;
         uint ended;
         foreach (id; cooling.keys)
@@ -863,9 +863,9 @@ final class ClassRules
                 continue;
             if (schoolMask && !(schoolMask & (1u << spell.casting.school)))
                 continue;
-            if ((spell.recoveryTime == 0 && spell.categoryRecoveryTime == 0) || me.spellIsReady(id))
+            if ((spell.recoveryTime == 0 && spell.categoryRecoveryTime == 0) || me.spells.spellIsReady(id))
                 continue;
-            me.clearCooldownFor(id);
+            me.spells.clearCooldownFor(id);
             ++ended;
         }
         return ended;
@@ -903,7 +903,7 @@ final class ClassRules
         // (a missile's targets when it lands: `missileLanded`)
         ulong[] reached;
         foreach (target; hit)
-            if (!me.missileOnTheWay(spell, target))
+            if (!me.spells.missileOnTheWay(spell, target))
                 reached ~= target;
         targetTriggers(spell, reached);
         foreach (target; hit)
@@ -937,7 +937,7 @@ final class ClassRules
                 const trigger = aura.spell.triggerSpell[k];
                 // Relentless Strikes restores the rogue's own energy even if the finisher killed its target.
                 const returnsEnergy = trigger == relentlessStrikesEnergy;
-                const chance = aura.amount[k] + aura.spell.casting.pointsPerComboPoint[k] * me.castCombo;
+                const chance = aura.amount[k] + aura.spell.casting.pointsPerComboPoint[k] * me.spells.castCombo;
                 foreach (target; hit)
                 {
                     // Once for each it struck: the caster, an effect of its own on it (Eviscerate's), only if it
@@ -955,7 +955,7 @@ final class ClassRules
             if (remote.replica !is null && c.target == remote.combatGuid)
             {
                 if (const trigger = me.env.worldData.spells.spell(c.spell))
-                    me.castProcAtReplica(trigger, remote.replica, c.custom);
+                    me.spells.castProcAtReplica(trigger, remote.replica, c.custom);
             }
             else
                 castCustom(c.spell, c.target, c.custom);
@@ -1014,12 +1014,12 @@ final class ClassRules
         foreach (i; 0 .. 3)
         {
             const type = spell.casting.applyAuraName[i];
-            if (type == AuraType.periodicDamage && me.castCombo)
+            if (type == AuraType.periodicDamage && me.spells.castCombo)
             {
                 if (ofFamily(spell, SpellFamily.druid, 0x800000)) // Rip
-                    values[i] += me.player.stats.attackPower * (me.castCombo > 4 ? 4 : me.castCombo) / 100;
+                    values[i] += me.player.stats.attackPower * (me.spells.castCombo > 4 ? 4 : me.spells.castCombo) / 100;
                 else if (ofFamily(spell, SpellFamily.rogue, 0x100000)) // Rupture
-                    values[i] += me.player.stats.attackPower * (me.castCombo > 3 ? 3 : me.castCombo) / 100;
+                    values[i] += me.player.stats.attackPower * (me.spells.castCombo > 3 ? 3 : me.spells.castCombo) / 100;
             }
         }
     }
@@ -1237,7 +1237,7 @@ final class ClassRules
         if (replica is null)
             castCustom(spellId, target);
         else if (const spell = me.env.worldData.spells.spell(spellId))
-            me.castProcAtReplica(spell, replica, CustomValues.init);
+            me.spells.castProcAtReplica(spell, replica, CustomValues.init);
     }
 
     /**
@@ -1349,7 +1349,7 @@ final class ClassRules
         import dmangos.world.spells.casting : duration;
 
         const entry = cast(uint) spell.miscValue[i];
-        const ms = me.modDuration(spell, duration(*spell, me.env.clientData, me.player.data.level));
+        const ms = me.spells.modDuration(spell, duration(*spell, me.env.clientData, me.player.data.level));
         if (!entry || ms <= 0)
             return;
         auto at = me.player.position;
@@ -1388,7 +1388,7 @@ final class ClassRules
         foreach (i; 0 .. 3)
             if ((aura.effects & (1 << i)) && aura.type(i) == AuraType.procTriggerSpell && aura.spell.triggerSpell[i])
             {
-                const chance = me.spellMod(SpellModOp.chanceOfSuccess, aura.spell, cast(float) aura.spell.casting.procChance);
+                const chance = me.spells.spellMod(SpellModOp.chanceOfSuccess, aura.spell, cast(float) aura.spell.casting.procChance);
                 if (chance > 0 && uniform01(me.map.random) * 100 < chance)
                     castCustom(aura.spell.triggerSpell[i], me.player.guid);
             }
@@ -1469,9 +1469,9 @@ final class ClassRules
             return;
         const damage = drained * share / 100;
         if (victim.kind == UnitKind.creature)
-            me.spellDamage(aura.spell, victim.creature, damage, aura.spell.casting.school, false, -1, true); // (a tick's)
-        else if (auto other = me.enemyPlayer(victim.combatGuid))
-            me.spellDamageToPlayer(aura.spell, other, damage, false);
+            me.spells.spellDamage(aura.spell, victim.creature, damage, aura.spell.casting.school, false, -1, true); // (a tick's)
+        else if (auto other = me.spells.enemyPlayer(victim.combatGuid))
+            me.spells.spellDamageToPlayer(aura.spell, other, damage, false);
     }
 
     /**
@@ -1606,7 +1606,7 @@ final class ClassRules
         {
             if (!other || other.combatGuid == me.player.guid)
                 return false;
-            if (me.castCombo)
+            if (me.spells.castCombo)
             {
                 heldProcs ~= c;
                 return false; // (cast then, not now as well)
@@ -1773,7 +1773,7 @@ final class ClassRules
 
         ulong[] near;
         foreach (creature; me.map.creaturesNear(me.player.position, 10))
-            if (creature.guid != victim.combatGuid && me.spellEnemy(creature)
+            if (creature.guid != victim.combatGuid && me.spells.spellEnemy(creature)
                     && canReachWithMelee(me.player.fighter, creature.fighter))
                 near ~= creature.guid;
         if (near.length == 0)
@@ -1963,8 +1963,8 @@ final class ClassRules
         }
         if (!best)
             return ActionResult.failed;
-        if (resetCooldown && !me.spellIsReady(best))
-            me.clearCooldownFor(best);
+        if (resetCooldown && !me.spells.spellIsReady(best))
+            me.spells.clearCooldownFor(best);
         return castCustom(best, me.player.guid) == SpellCastResult.ok ? ActionResult.ok : ActionResult.notAllowed;
     }
 

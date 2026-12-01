@@ -151,7 +151,7 @@ final class Professions
     import dmangos.world.objects.updatefields;
 
     /// The spell's focus near (see the module documentation), or `SPELL_FAILED_REQUIRES_SPELL_FOCUS`.
-    package SpellCastResult checkSpellFocus(const(SpellInfo)* spell)
+    package(dmangos.world) SpellCastResult checkSpellFocus(const(SpellInfo)* spell)
     {
         import dmangos.world.cluster.replication : Replica;
 
@@ -179,7 +179,7 @@ final class Professions
     }
 
     /// The spell's tools in the bags (see the module documentation), or `SPELL_FAILED_TOTEMS`.
-    package SpellCastResult checkTools(const(SpellInfo)* spell)
+    package(dmangos.world) SpellCastResult checkTools(const(SpellInfo)* spell)
     {
         foreach (tool; spell.casting.totems)
             if (tool && me.player.inventory.count(tool) == 0)
@@ -191,7 +191,7 @@ final class Professions
      * Whether a spell may work on the item aimed at (`targets.item`): disenchanting, or picking its lock.
      * `start`: the cast is starting (the chance that the lock resists is rolled as it completes).
      */
-    package SpellCastResult checkItemTarget(const(SpellInfo)* spell, const ref SpellTargets targets, uint castItem,
+    package(dmangos.world) SpellCastResult checkItemTarget(const(SpellInfo)* spell, const ref SpellTargets targets, uint castItem,
         bool start)
     {
         foreach (i; 0 .. 3)

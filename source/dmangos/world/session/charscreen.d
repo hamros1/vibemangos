@@ -491,10 +491,10 @@ mixin template CharacterLogin()
         send(ServerSetRestStart());
         send(ServerBindPointUpdate(c.homeBind.x, c.homeBind.y, c.homeBind.z, c.homeBind.map, c.homeBind.zone));
         send(ServerTutorialFlags(c.tutorials));
-        ServerInitialSpells spells;
-        spells.spells = player.spells.map!(id => InitialSpell(cast(ushort) id)).array;
-        spells.cooldowns = initialCooldowns();
-        send(spells);
+        ServerInitialSpells known;
+        known.spells = player.spells.map!(id => InitialSpell(cast(ushort) id)).array;
+        known.cooldowns = spells.initialCooldowns();
+        send(known);
         auras.sendAllSpellMods(); // the talents' modifiers, as the client adds them to its spells
         send(ServerActionButtons(player.actionButtons));
         deliver(reputations.initialReputations());

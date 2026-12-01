@@ -115,7 +115,7 @@ final class Mounting
     }
 
     /// Why this player may not cast `spell` mounted; `ok` if it may.
-    package SpellCastResult mountedCastRefusal(const(imported!"dmangos.world.spells".SpellInfo)* spell, bool triggered)
+    package(dmangos.world) SpellCastResult mountedCastRefusal(const(imported!"dmangos.world.spells".SpellInfo)* spell, bool triggered)
     {
         const onTaxi = (me.player.values.get!UNIT_FIELD_FLAGS & UnitFlags.taxiFlight) != 0;
         return mountedCastError(mounted, onTaxi, triggered, spell.isPassive, spell.attributes);
@@ -223,7 +223,7 @@ unittest
     assert(opcodesOf(anduin.read()).canFind(Opcode.SMSG_SPELL_GO), "allowed while mounted");
     assert(me.mounting.mounted, "the server does not dismount for a cast");
     // A triggered one is never refused.
-    assert(me.castSpell(context.data.spells.spell(bolt), SpellTargets(TargetFlags.self, 0), true, 0)
+    assert(me.spells.castSpell(context.data.spells.spell(bolt), SpellTargets(TargetFlags.self, 0), true, 0)
         == SpellCastResult.ok);
     anduin.read();
 

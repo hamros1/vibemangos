@@ -365,10 +365,10 @@ package(dmangos.world):
     void swingAtPlayer(typeof(me) other, AttackType type)
     {
         // A spell for the next swing (Heroic Strike) is cast instead of it, at a player as at a creature.
-        if (type == AttackType.mainHand && me.swingSpell(other.combatGuid))
+        if (type == AttackType.mainHand && me.spells.swingSpell(other.combatGuid))
             return;
         auto attacker = me.player.fighter;
-        attacker.queuedMeleeSpell = me.nextSwing.active;
+        attacker.queuedMeleeSpell = me.spells.nextSwing.active;
         auto d = calculateMeleeDamage(attacker, other.player.fighter, type, me.map.random);
         if ((d.absorbed = other.auras.absorbIncoming(d.school, d.damage)) != 0)
             d.hitInfo |= HitInfo.absorb;
@@ -604,10 +604,10 @@ package(dmangos.world):
     package(dmangos.world) void swing(Creature victim, AttackType type)
     {
         // A spell for the next swing (Heroic Strike) is cast instead of it.
-        if (type == AttackType.mainHand && me.swingSpell(victim.guid))
+        if (type == AttackType.mainHand && me.spells.swingSpell(victim.guid))
             return;
         auto attacker = me.player.fighter;
-        attacker.queuedMeleeSpell = me.nextSwing.active;
+        attacker.queuedMeleeSpell = me.spells.nextSwing.active;
         auto target = me.map.unitOf(victim);
         auto d = calculateMeleeDamage(attacker, target.fighter, type, me.map.random);
         if ((d.absorbed = target.absorb(d.school, d.damage)) != 0)
@@ -705,7 +705,7 @@ package(dmangos.world):
                         chance = speed * (type == AttackType.offHand ? 1.6f : 1.8f) / 1000.0f;
                     // Its spell's chance modifiers (`SPELLMOD_CHANCE_OF_SUCCESS`: Improved Poisons' "increases the
                     // chance to apply poisons to your target by 10%").
-                    chance = me.spellMod(imported!"dmangos.world.spells.modifiers".SpellModOp.chanceOfSuccess, me.env.worldData.spells.spell(effect.arg), chance);
+                    chance = me.spells.spellMod(imported!"dmangos.world.spells.modifiers".SpellModOp.chanceOfSuccess, me.env.worldData.spells.spell(effect.arg), chance);
                     if (uniform01(me.map.random) * 100 < chance)
                         procs ~= effect.arg;
                 }
@@ -713,7 +713,7 @@ package(dmangos.world):
         }
         foreach (id; procs)
             if (victim.alive)
-                me.castTriggeredAt(id, victim.guid);
+                me.spells.castTriggeredAt(id, victim.guid);
     }
 
     /**

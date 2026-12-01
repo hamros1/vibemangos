@@ -617,7 +617,7 @@ final class Surroundings
         if (status == LiquidStatus.underWater || status == LiquidStatus.inWater)
         {
             if (me.player.auras.find(spell) is null)
-                me.castTriggeredAt(spell, me.player.guid);
+                me.spells.castTriggeredAt(spell, me.player.guid);
         }
         else
             removeLiquidAura(spell);

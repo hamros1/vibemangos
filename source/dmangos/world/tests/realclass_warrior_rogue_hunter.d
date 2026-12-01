@@ -613,9 +613,9 @@ unittest
         assert(r == SpellCastResult.ok, format!"Taunt: %s"(r));
     }
     w.now += 7900.msecs;
-    assert(!me.spellIsReady(355), "Taunt not ready before 8 sec");
+    assert(!me.spells.spellIsReady(355), "Taunt not ready before 8 sec");
     w.now += 200.msecs;
-    assert(me.spellIsReady(355), "Taunt ready at 8 sec, not 10");
+    assert(me.spells.spellIsReady(355), "Taunt ready at 8 sec, not 10");
     assert(w.cast_(who, 871) == SpellCastResult.ok);
     assert(me.player.auras.find(871).maxDuration == 15_000, "Shield Wall: 15 sec");
     w.now += 2.seconds;
@@ -1359,14 +1359,14 @@ private Strike finisher(ref RealWorld w, ref TestClient who, uint spell, ulong t
     foreach (_; 0 .. 30)
     {
         healFull(w, target);
-        me.clearComboPoints();
-        me.addComboPoints(target, points);
+        me.spells.clearComboPoints();
+        me.spells.addComboPoints(target, points);
         setPower(who, Power.energy, 100);
         who.read();
         w.now += 2.seconds;
         const r = w.castAt(who, spell, target);
         assert(r == SpellCastResult.ok, format!"%s: %s"(spell, r));
-        if (me.comboPoints != points || me.comboTarget != target) // spent (Ruthlessness may give one back)
+        if (me.spells.comboPoints != points || me.spells.comboTarget != target) // spent (Ruthlessness may give one back)
         {
             foreach (s; strikes(who))
                 if (s.spell == spell)
@@ -1478,7 +1478,7 @@ unittest
     {
         const kobold = foe(w, who, 448);
         auto target = creatureOf(w, kobold);
-        me.addComboPoints(kobold, points);
+        me.spells.addComboPoints(kobold, points);
         setPower(who, Power.energy, 100);
         w.now += 2.seconds;
         {
@@ -1519,7 +1519,7 @@ unittest
     talent(w, who, 14169);
     const kobold = foe(w, who, 448);
     auto target = creatureOf(w, kobold);
-    me.addComboPoints(kobold, 1);
+    me.spells.addComboPoints(kobold, 1);
     w.now += 2.seconds;
     setPower(who, Power.energy, 100);
     assert(w.castAt(who, sliceAndDice, kobold) == SpellCastResult.ok);
@@ -1640,8 +1640,8 @@ unittest
             if (!s.damage)
                 continue;
             ++n;
-            points += me.comboPoints == 1 && me.comboTarget == hogger;
-            me.clearComboPoints();
+            points += me.spells.comboPoints == 1 && me.spells.comboTarget == hogger;
+            me.spells.clearComboPoints();
         }
         assert(fitsChance(points, n, 20.0 * (r + 1)), format!"Ruthlessness rank %s: %s of %s"(r + 1, points, n));
     }
@@ -1657,7 +1657,7 @@ unittest
         uint twice, n;
         foreach (_; 0 .. 150)
         {
-            me.clearComboPoints();
+            me.spells.clearComboPoints();
             healFull(w, hogger);
             setPower(who, Power.energy, 100);
             who.read();
@@ -1666,7 +1666,7 @@ unittest
             if (!strikes(who).canFind!(s => s.spell == sinisterStrike && s.crit))
                 continue;
             ++n;
-            twice += me.comboPoints == 2;
+            twice += me.spells.comboPoints == 2;
         }
         assert(n > 50 && fitsChance(twice, n, 20.0 * (r + 1)), format!"Seal Fate rank %s: %s of %s"(r + 1, twice, n));
     }
@@ -1702,7 +1702,7 @@ unittest
         foreach (_; 0 .. 120)
         {
             const kobold = foe(w, who, 448);
-            me.clearComboPoints();
+            me.spells.clearComboPoints();
             w.now += 12.seconds;
             setPower(who, Power.energy, 100);
             me.effects.leaveAllFights(); // (Stealth: out of combat)
@@ -1712,7 +1712,7 @@ unittest
             if (creatureOf(w, kobold).auras.find(cheapShot) is null)
                 continue;
             ++n;
-            three += me.comboPoints == 3;
+            three += me.spells.comboPoints == 3;
             creatureOf(w, kobold).values.set!UNIT_FIELD_HEALTH(0u); // (out of the way)
         }
         assert(fitsChance(three, n, 25.0 * (r + 1)), format!"Initiative rank %s: %s of %s"(r + 1, three, n));
@@ -1767,10 +1767,10 @@ unittest
         enum n = 300;
         foreach (_; 0 .. n)
         {
-            me.clearComboPoints();
+            me.spells.clearComboPoints();
             w.now += 1100.msecs; // past its recovery (SpellAuraOptions: 1 sec)
             struck(w, who, hogger, MeleeHitOutcome.dodge);
-            points += me.comboPoints == 1 && me.comboTarget == hogger;
+            points += me.spells.comboPoints == 1 && me.spells.comboTarget == hogger;
         }
         assert(fitsChance(points, n, 15.0 * (r + 1)), format!"Setup rank %s: %s of %s"(r + 1, points, n));
     }
@@ -1911,7 +1911,7 @@ unittest
     assert(me.player.auras.find(stealth).amount[1] == plain + 15, format!"%s, %s"(plain, me.player.auras.find(stealth).amount[1]));
     me.auras.removeAura(me.player.auras.find(stealth));
     w.now += 5100.msecs;
-    assert(me.spellIsReady(stealth), "ready 5 sec after, not 10");
+    assert(me.spells.spellIsReady(stealth), "ready 5 sec after, not 10");
 
     // Improved Poisons.
     foreach (r, rank; [0u, 14117])

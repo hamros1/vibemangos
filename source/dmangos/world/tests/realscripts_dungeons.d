@@ -626,7 +626,7 @@ unittest
     const info = d.w.context.data.spells.spell(command);
     import dmangos.world.spells.casting : SpellTargets, TargetFlags;
 
-    d.party[0].session.inWorld.castSpell(info, SpellTargets(TargetFlags.unit, pet.guid), true, 0);
+    d.party[0].session.inWorld.spells.castSpell(info, SpellTargets(TargetFlags.unit, pet.guid), true, 0);
     d.run(10.seconds);
     assert(spawnedTubers() > before, format!"a tuber dug up (%s before)"(before));
 }
@@ -2672,7 +2672,7 @@ unittest
     beast = d.map.creatureAt(guid);
     assert(beast !is null && beast.skinnable, "the remaining skin is available after worker loss");
 
-    d.party[0].session.inWorld.skinCreature(guid);
+    d.party[0].session.inWorld.spells.skinCreature(guid);
     assert(beast.skinned && beast.loot !is null && beast.loot.items.length == 1);
     const entry = beast.loot.items[0].itemId, count = beast.loot.items[0].count;
     d.restartAfterCrash();

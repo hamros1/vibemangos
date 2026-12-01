@@ -131,7 +131,7 @@ struct RealWorld
     {
         const info = context.data.spells.spell(spell);
         assert(info !is null, "no such spell in the world database");
-        return who.session.inWorld.castSpell(info, SpellTargets(TargetFlags.unit, target), false, 0);
+        return who.session.inWorld.spells.castSpell(info, SpellTargets(TargetFlags.unit, target), false, 0);
     }
 
     /// Casts `spell` (from the real data) on oneself.
@@ -139,7 +139,7 @@ struct RealWorld
     {
         const info = context.data.spells.spell(spell);
         assert(info !is null, "no such spell in the world database");
-        return who.session.inWorld.castSpell(info, SpellTargets(TargetFlags.self, 0), false, 0);
+        return who.session.inWorld.spells.castSpell(info, SpellTargets(TargetFlags.self, 0), false, 0);
     }
 }
 
@@ -1169,7 +1169,7 @@ unittest
     group.members[1].subGroup = 1;
     owner.context.groups.mirror(group);
 
-    caster.castTriggeredAt(windfury, caster.player.guid);
+    caster.spells.castTriggeredAt(windfury, caster.player.guid);
     assert(caster.pets.ownTotems().length == 1);
     auto totem = caster.pets.ownTotems()[0];
     uint pulses;
@@ -1227,8 +1227,8 @@ unittest
     auto caster = client.session.inWorld;
     const at = caster.player.position;
     auto from = source.context.map(0), to = owner.context.map(0);
-    caster.castTriggeredAt(stoneskin, caster.player.guid);
-    caster.castTriggeredAt(dragonling, caster.player.guid);
+    caster.spells.castTriggeredAt(stoneskin, caster.player.guid);
+    caster.spells.castTriggeredAt(dragonling, caster.player.guid);
     assert(caster.pets.ownTotems().length == 1 && caster.guardians.ownGuardians().length == 1);
     auto totem = caster.pets.ownTotems()[0], guardian = caster.guardians.ownGuardians()[0];
     const totemGuid = totem.guid, guardianGuid = guardian.guid;
@@ -1305,9 +1305,9 @@ unittest
     auto moved = relay.remote.inWorld.player.auras.find(missiles);
     assert(moved !is null && moved.periodTimer[pulse] == remaining);
     relay.remote.update((remaining - 1).msecs);
-    assert(!relay.remote.inWorld.missileOnTheWay(child, guid));
+    assert(!relay.remote.inWorld.spells.missileOnTheWay(child, guid));
     relay.remote.update(1.msecs);
-    assert(relay.remote.inWorld.missileOnTheWay(child, guid));
+    assert(relay.remote.inWorld.spells.missileOnTheWay(child, guid));
 
     ByteWriter cancel;
     cancel.put(missiles);
@@ -1425,7 +1425,7 @@ unittest
         const spell = source.context.spellInfo(frostbolt);
         const flight = cast(int)(18_000 / spell.casting.speed);
         const castResult = caster.classRules.castCustom(frostbolt, guid, CustomValues(alwaysHits: true));
-        assert(flight > 100 && castResult == SpellCastResult.ok && caster.missileOnTheWay(spell, guid));
+        assert(flight > 100 && castResult == SpellCastResult.ok && caster.spells.missileOnTheWay(spell, guid));
         client.session.update((flight / 2).msecs);
 
         const x = cellCoordinate(at.x), y = cellCoordinate(at.y), home = cellKeyAt(at.x, at.y);
@@ -1440,7 +1440,7 @@ unittest
         {
             assert(caster.actAtReplica(guid, ArrivalAction.init));
             spellSession = relay.remote;
-            assert(spellSession !is null && spellSession.inWorld.missileOnTheWay(spell, guid));
+            assert(spellSession !is null && spellSession.inWorld.spells.missileOnTheWay(spell, guid));
         }
         else
         {
@@ -1990,7 +1990,7 @@ unittest
     client.session.update(castTime(*spell, source.context.client, 60).msecs);
     assert(hunter.pets.charmed is pet && hunter.pets.activeMover == pet.guid);
     assert(hunter.player.values.get!UNIT_CHANNEL_SPELL == eyes && hunter.player.values.get!PLAYER_FARSIGHT == pet.guid);
-    assert(hunter.channelledAt(spell) == pet.guid, format!"channel target %s, pet %s"(hunter.channelledAt(spell), pet.guid));
+    assert(hunter.spells.channelledAt(spell) == pet.guid, format!"channel target %s, pet %s"(hunter.spells.channelledAt(spell), pet.guid));
 
     auto motion = pet.movement;
     motion.position.x += 70;
@@ -2153,14 +2153,14 @@ unittest
         import std.format : format;
         assert(r == SpellCastResult.ok, format!"Ice Block refused: %s"(r));
     }
-    assert(!me.spellIsReady(iceBlock), "Ice Block cooling down");
+    assert(!me.spells.spellIsReady(iceBlock), "Ice Block cooling down");
     // Out of the block (it stuns its mage: no Cold Snap inside it), past the global cooldown.
     if (auto aura = me.player.auras.find(iceBlock))
         me.auras.removeAura(aura);
     w.now += 2.seconds;
     mage.read();
     assert(w.cast_(mage, coldSnap) == SpellCastResult.ok);
-    assert(me.spellIsReady(iceBlock), "Cold Snap made Ice Block ready");
+    assert(me.spells.spellIsReady(iceBlock), "Cold Snap made Ice Block ready");
     assert(mage.read().canFind!(p => p.opcode == Opcode.SMSG_CLEAR_COOLDOWN), "the client told");
 }
 
@@ -2175,7 +2175,7 @@ unittest
     auto me = mage.session.inWorld;
     assert(w.cast_(mage, presenceOfMind) == SpellCastResult.ok);
     assert(me.player.auras.find(presenceOfMind) !is null, "its aura on");
-    assert(!me.spellIsReady(presenceOfMind), "held while its aura lasts");
+    assert(!me.spells.spellIsReady(presenceOfMind), "held while its aura lasts");
     mage.read();
     w.now += 2.seconds;
     // Its charge spent by the next spell with a cast time: the aura goes, the cooldown starts.
@@ -2184,7 +2184,7 @@ unittest
     assert(w.castAt(mage, frostbolt, kobold) == SpellCastResult.ok);
     assert(me.player.auras.find(presenceOfMind) is null, "spent by Frostbolt");
     assert(mage.read().canFind!(p => p.opcode == Opcode.SMSG_COOLDOWN_EVENT), "the client's cooldown starts");
-    assert(!me.spellIsReady(presenceOfMind));
+    assert(!me.spells.spellIsReady(presenceOfMind));
 }
 
 /// The first backpack slot holding item `entry`.
@@ -2261,12 +2261,12 @@ unittest
     t.item = me.inventory[inventorySlotBag0, backpackSlot(me, junkbox)].fullGuid;
     const info = w.context.data.spells.spell(pickLock);
     me.setSkill(lockpicking, 10, 300);
-    assert(rogue.session.inWorld.castSpell(info, t, false, 0) == SpellCastResult.lowCastLevel, "10 against 250");
+    assert(rogue.session.inWorld.spells.castSpell(info, t, false, 0) == SpellCastResult.lowCastLevel, "10 against 250");
     me.setSkill(lockpicking, 300, 300);
     {
         import std.format : format;
 
-        const r = rogue.session.inWorld.castSpell(info, t, false, 0);
+        const r = rogue.session.inWorld.spells.castSpell(info, t, false, 0);
         assert(r == SpellCastResult.ok, format!"300 against 250: %s"(r));
     }
 }
@@ -2364,11 +2364,11 @@ unittest
     assert(me.player.values.get!PLAYER_SELF_RES_SPELL == reincarnation, "offered");
     thrall.write(Opcode.CMSG_SELF_RES, null);
     assert(me.player.deathState == DeathState.alive, "back");
-    assert(!me.spellIsReady(reincarnation), "its category's cooldown started");
+    assert(!me.spells.spellIsReady(reincarnation), "its category's cooldown started");
     w.now += 39 * 60.seconds;
-    assert(!me.spellIsReady(reincarnation), "forty minutes with the talent");
+    assert(!me.spells.spellIsReady(reincarnation), "forty minutes with the talent");
     w.now += 2 * 60.seconds;
-    assert(me.spellIsReady(reincarnation), "not the hour: the talent's rank 2 counts");
+    assert(me.spells.spellIsReady(reincarnation), "not the hour: the talent's rank 2 counts");
 }
 
 /**
@@ -2478,7 +2478,7 @@ unittest
     foreach (attempt; 0 .. 20) // a kobold may dodge it: another (no diminishing) until one is stunned
     {
         const kobold = w.enemy(rogue);
-        me.addComboPoints(kobold, 2);
+        me.spells.addComboPoints(kobold, 2);
         w.now += 21.seconds; // its cooldown, the global one
         const result = w.castAt(rogue, kidneyShot, kobold);
         import std.format : format;

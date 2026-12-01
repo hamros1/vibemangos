@@ -242,7 +242,7 @@ final class ScriptHooks
         }
         ActionResult hostCastHighestRank(EntityRef who, uint firstRank, bool resetCooldown) { return this.outer.me.classRules.hostCastHighestRank(who, firstRank, resetCooldown); }
         int hostAffectingAuraTotal(EntityRef who, ubyte auraType) { return scriptSpell is null ? 0 : this.outer.me.classRules.affectingAuraTotal(who, scriptSpell, auraType); }
-        int hostSpellPower(EntityRef who) { return scriptSpell is null || who.guid != me.player.guid ? 0 : cast(int) me.spellDamageBonus(scriptSpell, scriptSpell.casting.school); }
+        int hostSpellPower(EntityRef who) { return scriptSpell is null || who.guid != me.player.guid ? 0 : cast(int) me.spells.spellDamageBonus(scriptSpell, scriptSpell.casting.school); }
         // Spell scripts of items, quests and the world (`dmangos.world.spells.scriptactions`):
         private imported!"dmangos.world.core.map".Map scriptWorld() { return me.map; }
         import dmangos.world.spells.scriptactions : SpellScriptActions;
@@ -297,9 +297,9 @@ final class ScriptHooks
             import dmangos.world.creatures.creature : Creature;
 
             auto c = sessionHere(who);
-            if (c is null || !c.companion || me.map is null)
+            if (c is null || !c.spells.companion || me.map is null)
                 return 0;
-            auto pet = cast(Creature) me.map.findObject(c.companion);
+            auto pet = cast(Creature) me.map.findObject(c.spells.companion);
             return pet is null ? 0 : pet.spawn.entry;
         }
 
@@ -448,7 +448,7 @@ final class ScriptHooks
         if (caster.guid == me.player.guid)
         {
             const self = !target || target.guid == me.player.guid;
-            const result = me.castSpell(spell, SpellTargets(self ? TargetFlags.self : TargetFlags.unit,
+            const result = me.spells.castSpell(spell, SpellTargets(self ? TargetFlags.self : TargetFlags.unit,
                 self ? me.player.guid : target.guid), triggered, 0);
             return result == SpellCastResult.ok ? ActionResult.ok : ActionResult.notAllowed;
         }
@@ -472,7 +472,7 @@ final class ScriptHooks
             if (health == 0)
                 return ActionResult.notAllowed;
             if (scriptSpell !is null) // less by its cost modifiers (28830: "Reduces health cost of your Life Tap")
-                amount = me.spellMod(imported!"dmangos.world.spells.modifiers".SpellModOp.cost, scriptSpell, amount);
+                amount = me.spells.spellMod(imported!"dmangos.world.spells.modifiers".SpellModOp.cost, scriptSpell, amount);
             me.player.values.set!UNIT_FIELD_HEALTH(amount >= health ? 0 : health - amount);
             me.flushPlayerChanges();
             if (amount >= health)
@@ -492,7 +492,7 @@ final class ScriptHooks
         {
             if (scriptSpell is null)
                 return ActionResult.failed;
-            me.spellDamage(scriptSpell, creature, amount, scriptSpell.casting.school);
+            me.spells.spellDamage(scriptSpell, creature, amount, scriptSpell.casting.school);
             return ActionResult.ok;
         }
         return ActionResult.notHere;

@@ -731,8 +731,8 @@ private final class NpcSweeper
             SpellTargets at;
             at.mask = TargetFlags.unit;
             at.unit = caster.guid;
-            const began = me.castSpell(data.spells.spell(frostbolt), at, false, 0);
-            playerCasting = began == SpellCastResult.ok && me.generic.active;
+            const began = me.spells.castSpell(data.spells.spell(frostbolt), at, false, 0);
+            playerCasting = began == SpellCastResult.ok && me.spells.generic.active;
         }
         if (playerCastAt == 0)
             beginPlayerCast();

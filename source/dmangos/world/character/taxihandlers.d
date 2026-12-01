@@ -174,7 +174,7 @@ final class Taxi
         if (form && form != battleStance && form != defensiveStance && form != berserkerStance && form != shadow
             && form != stealth)
             return sendTaxiReply(TaxiReply.shapeshifted);
-        if (me.generic.active)
+        if (me.spells.generic.active)
             return sendTaxiReply(TaxiReply.playerBusy);
         const start = env.clientData.taxiNodes.lookup(nodes[0]);
         if (start is null)
@@ -253,7 +253,7 @@ final class Taxi
                 me.auras.removeAura(aura);
         if (me.player is null)
             return false;
-        me.interruptCast(SpellCastResult.interrupted);
+        me.spells.interruptCast(SpellCastResult.interrupted);
         const mountCreature = taxiMountCreature(start, env.clientData.teamForRace(me.player.data.race));
         const mountTemplate = mountCreature in env.worldData.creatureTemplates;
         const display = mountTemplate is null ? 0 : chooseDisplay(*mountTemplate, me.map.random);

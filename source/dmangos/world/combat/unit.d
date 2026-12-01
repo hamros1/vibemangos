@@ -371,7 +371,7 @@ struct UnitRef
                 {
                     auto values = fields;
                     const perPoint = kind == UnitKind.player && aura.caster == combatGuid
-                        ? session.spellMod(SpellModOp.multipleValue, aura.spell, aura.spell.casting.multipleValue[i])
+                        ? session.spells.spellMod(SpellModOp.multipleValue, aura.spell, aura.spell.casting.multipleValue[i])
                         : aura.spell.casting.multipleValue[i];
                     const mana = values.get!UNIT_FIELD_POWER1(0);
                     if (perPoint > 0 && take * perPoint > mana)

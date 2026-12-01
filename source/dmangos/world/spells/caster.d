@@ -201,7 +201,7 @@ struct Caster
         {
         case UnitKind.none: return;
         case UnitKind.player:
-            character.castSpell(spell, SpellTargets(target ? TargetFlags.unit : TargetFlags.self,
+            character.spells.castSpell(spell, SpellTargets(target ? TargetFlags.unit : TargetFlags.self,
                 target ? target : character.player.guid), true, 0);
             return;
         case UnitKind.creature:
@@ -223,12 +223,12 @@ struct Caster
         case UnitKind.none:
             return value;
         case UnitKind.player:
-            return character.spellMod(op, spell, value);
+            return character.spells.spellMod(op, spell, value);
         case UnitKind.creature:
             auto owner = modOwner();
             if (owner is null)
                 return value;
-            return creature.petOwner ? owner.petAuras.spellMod(op, spell, value, creature) : owner.spellMod(op, spell, value);
+            return creature.petOwner ? owner.petAuras.spellMod(op, spell, value, creature) : owner.spells.spellMod(op, spell, value);
         }
     }
 
@@ -256,7 +256,7 @@ struct Caster
         final switch (kind)
         {
         case UnitKind.none: return 0;
-        case UnitKind.player: return character.spellPower(schoolMask);
+        case UnitKind.player: return character.spells.spellPower(schoolMask);
         case UnitKind.creature: return creature.auras.totalByMiscMask(AuraType.modDamageDone, cast(int) schoolMask);
         }
     }
@@ -269,7 +269,7 @@ struct Caster
         final switch (kind)
         {
         case UnitKind.none: return 0;
-        case UnitKind.player: return character.healingPower();
+        case UnitKind.player: return character.spells.healingPower();
         case UnitKind.creature: return creature.auras.total(AuraType.modHealingDone);
         }
     }
@@ -300,7 +300,7 @@ struct Caster
         case UnitKind.none:
             return damage;
         case UnitKind.player:
-            return character.spellDamageFactors(damage, school, victim.creatureType, victim.damageTaken,
+            return character.spells.spellDamageFactors(damage, school, victim.creatureType, victim.damageTaken,
                 victim.damageTakenFlat);
         case UnitKind.creature:
             const done = creature.auras.list.length
@@ -325,7 +325,7 @@ struct Caster
         case UnitKind.none:
             return 0;
         case UnitKind.player:
-            return character.spellCritOf(spell);
+            return character.spells.spellCritOf(spell);
         case UnitKind.creature:
             enum float creatureBase = 5;
             return creatureBase + spellMod(SpellModOp.critChance, spell, 0) + creature.auras.total(AuraType.modSpellCritChance)
@@ -345,7 +345,7 @@ struct Caster
         case UnitKind.none:
             return 0;
         case UnitKind.player:
-            return character.critChanceOf(spell, victim);
+            return character.spells.critChanceOf(spell, victim);
         case UnitKind.creature:
             if (victim && weaponCrit(spell))
                 return meleeCritChance(creature.fighter, victim.fighter, spell.casting.dmgClass == DamageClass.ranged
@@ -396,7 +396,7 @@ struct Caster
         final switch (kind)
         {
         case UnitKind.none: return 0;
-        case UnitKind.player: return character.spellHitBonusOf(spell);
+        case UnitKind.player: return character.spells.spellHitBonusOf(spell);
         case UnitKind.creature: return creature.auras.total(AuraType.modSpellHitChance) + spellMod(SpellModOp.resistMissChance, spell, 0);
         }
     }
@@ -433,7 +433,7 @@ struct Caster
             if (periodic)
                 character.procs.tickProcs(victim, spell, damage);
             else
-                character.spellHitProcs(spell, victim, crit, damage);
+                character.spells.spellHitProcs(spell, victim, crit, damage);
             return;
         case UnitKind.creature:
             return ai.spellDamageDealt(spell, victim, crit, damage);
@@ -450,7 +450,7 @@ struct Caster
         final switch (kind)
         {
         case UnitKind.none: return 0;
-        case UnitKind.player: return character.effectAmount(spell, i);
+        case UnitKind.player: return character.spells.effectAmount(spell, i);
         case UnitKind.creature: return ai.effectAmount(spell, i);
         }
     }
@@ -464,7 +464,7 @@ struct Caster
         final switch (kind)
         {
         case UnitKind.none: return ms;
-        case UnitKind.player: return character.modDuration(spell, ms);
+        case UnitKind.player: return character.spells.modDuration(spell, ms);
         case UnitKind.creature: return ms > 0 ? spellMod(SpellModOp.duration, spell, ms) : ms;
         }
     }

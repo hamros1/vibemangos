@@ -63,7 +63,7 @@ final class CrowdControl
             npcCharmer = caster.guid;
             me.player.values.set!UNIT_FIELD_CHARMEDBY(npcCharmer);
             me.player.values.set!UNIT_FIELD_FACTIONTEMPLATE(caster.values.get!UNIT_FIELD_FACTIONTEMPLATE);
-            me.interruptCast(SpellCastResult.interrupted);
+            me.spells.interruptCast(SpellCastResult.interrupted);
             me.melee.stop(false);
             if (!controlLost)
                 loseControl();
@@ -75,7 +75,7 @@ final class CrowdControl
             me.player.values.set!UNIT_FIELD_CHARMEDBY(0UL);
             me.player.values.set!UNIT_FIELD_FACTIONTEMPLATE(factionBeforeCharm);
             me.melee.stop(false);
-            me.interruptCast(SpellCastResult.interrupted);
+            me.spells.interruptCast(SpellCastResult.interrupted);
             if (controlLost)
                 regainControl();
             updateCrowdControl(0);
@@ -138,13 +138,13 @@ final class CrowdControl
                 attack = spell;
         }
         if (heal !is null && me.map.unitOf(master).healthPercent < 100
-            && me.castSpell(heal, SpellTargets(TargetFlags.unit, master.guid), false, 0) == SpellCastResult.ok)
+            && me.spells.castSpell(heal, SpellTargets(TargetFlags.unit, master.guid), false, 0) == SpellCastResult.ok)
             return;
         if (!enemy)
             return;
         auto to = enemy.position;
         me.player.movement.position.orientation = atan2(to.y - at.y, to.x - at.x);
-        if (attack !is null && me.castSpell(attack, SpellTargets(TargetFlags.unit, enemy.combatGuid), false, 0) == SpellCastResult.ok)
+        if (attack !is null && me.spells.castSpell(attack, SpellTargets(TargetFlags.unit, enemy.combatGuid), false, 0) == SpellCastResult.ok)
             return;
         if (me.melee.attacking != enemy.combatGuid)
             me.melee.attackPlayer(enemy.session);
@@ -347,7 +347,7 @@ unittest
     auto fear = makeAura((8122 in context.data.spells.spells), 0, 10, 8000, false, [0, 0, 0]);
     session.auras.add(fear);
     assert(me.values.get!UNIT_FIELD_FLAGS & UnitFlags.fleeing, "fleeing on its flags");
-    assert(session.castSpell((90001 in context.data.spells.spells), SpellTargets(TargetFlags.self, 0), false, 0)
+    assert(session.spells.castSpell((90001 in context.data.spells.spells), SpellTargets(TargetFlags.self, 0), false, 0)
         == SpellCastResult.fleeing, "no casting while feared");
     priest.read();
     priest.session.update(100.msecs);

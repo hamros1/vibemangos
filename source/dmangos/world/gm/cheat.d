@@ -148,7 +148,7 @@ bool handleCooldownCheatCommand(Character gm, Nullable!OnOff state)
     return gm.toggleCheat(state, "No cooldowns", (Character c) => &c.cooldownCheat,
         (Character c) {
             foreach (spell; c.player.spells)
-                c.clearCooldownFor(spell);
+                c.spells.clearCooldownFor(spell);
         });
 }
 

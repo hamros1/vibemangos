@@ -293,11 +293,11 @@ unittest
     auto who = w.character(20, "Muisek", PlayerClass.hunter, 60, [], 3);
     auto me = who.session.inWorld;
     const owlbeast = w.enemy(who, 2927), hogger = w.enemy(who, 448);
-    assert(!me.itemTargetAllowed(9618, owlbeast), "not at a live owlbeast");
-    assert(!me.itemTargetAllowed(9618, hogger) && !me.itemTargetAllowed(9618, 0), "nor at another, nor at none");
-    assert(me.itemTargetAllowed(6948, hogger) && me.itemTargetAllowed(6948, 0), "an item no row names: anything");
+    assert(!me.spells.itemTargetAllowed(9618, owlbeast), "not at a live owlbeast");
+    assert(!me.spells.itemTargetAllowed(9618, hogger) && !me.spells.itemTargetAllowed(9618, 0), "nor at another, nor at none");
+    assert(me.spells.itemTargetAllowed(6948, hogger) && me.spells.itemTargetAllowed(6948, 0), "an item no row names: anything");
     creatureOf(w, owlbeast).values.set!(imported!"dmangos.world.objects.updatefields".UNIT_FIELD_HEALTH)(0u); // slain
-    assert(me.itemTargetAllowed(9618, owlbeast), "at a slain one");
+    assert(me.spells.itemTargetAllowed(9618, owlbeast), "at a slain one");
 }
 
 /// A creature's immunity set (`creature_immunities`, set 0): Sneed's Shredder (642) takes no taunt (effect 114,
@@ -514,10 +514,10 @@ unittest
     auto rogue = w.character(24, "Garona", PlayerClass.rogue, 60, [5277, 14185]);
     auto me = rogue.session.inWorld;
     assert(w.cast_(rogue, 5277) == SpellCastResult.ok);
-    assert(!me.spellIsReady(5277));
+    assert(!me.spells.spellIsReady(5277));
     w.now += 2.seconds;
     assert(w.cast_(rogue, 14185) == SpellCastResult.ok);
-    assert(me.spellIsReady(5277), "Evasion ready");
+    assert(me.spells.spellIsReady(5277), "Evasion ready");
 }
 
 /// Enrage (5229) in Dire Bear Form (9634) takes 16% of the armor, not Bear Form's 27%: on 25503's second effect, the
@@ -556,7 +556,7 @@ unittest
     auto priest = w.character(30, "Faol", PlayerClass.priest, 60, [10894]);
     auto me = priest.session.inWorld;
     giveAura(w, priest, 17150, 100);
-    assert(me.spellDamageBonus(w.context.data.spells.spell(25304), 4) == 81, "Frostbolt: 0.814");
+    assert(me.spells.spellDamageBonus(w.context.data.spells.spell(25304), 4) == 81, "Frostbolt: 0.814");
     const kobold = w.enemy(priest);
     me.player.movement.position.orientation = 0;
     assert(w.castAt(priest, 10894, kobold) == SpellCastResult.ok);
@@ -569,8 +569,8 @@ unittest
     auto paladin = w.character(31, "Alonsus", PlayerClass.paladin, 60, [635, 10329]);
     auto pal = paladin.session.inWorld;
     giveAura(w, paladin, 7675, 100);
-    assert(pal.healingBonus(w.context.data.spells.spell(19968)) == 71, "Holy Light's heal: 0.714");
-    assert(pal.healingBonus(w.context.data.spells.spell(19982)) == 20, "rank 1's own: 0.205");
+    assert(pal.spells.healingBonus(w.context.data.spells.spell(19968)) == 71, "Holy Light's heal: 0.714");
+    assert(pal.spells.healingBonus(w.context.data.spells.spell(19982)) == 20, "rank 1's own: 0.205");
     // Rank 1 heals by 19982 (rank 7 by 19968): what the heal log names.
     uint healedBy(uint rank)
     {

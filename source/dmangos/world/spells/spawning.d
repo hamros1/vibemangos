@@ -142,7 +142,7 @@ imported!"dmangos.world.creatures.creature".Creature summonTotem(ref Caster cast
                 int[3] amounts;
                 foreach (j; 0 .. 3)
                     amounts[j] = caster.character !is null // (Enhancing Totems)
-                        ? caster.character.effectMod(info, j, effectValue(*info, j, level, 0))
+                        ? caster.character.spells.effectMod(info, j, effectValue(*info, j, level, 0))
                         : effectValue(*info, j, level, 0);
                 auto aura = makeAura(info, totem.guid, level, -1, true, amounts);
                 // Its first tick: sooner by the owner's talents (Improved Fire Totems: Fire Nova Totem's nova).

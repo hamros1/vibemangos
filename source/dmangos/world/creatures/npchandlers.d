@@ -784,7 +784,7 @@ package(dmangos.world):
         ServerTrainerList list;
         list.trainer = guid;
         const discount = me.reputations.reputationPriceDiscount(trainer.npcValues.get!UNIT_FIELD_FACTIONTEMPLATE);
-        const spells = me.env.worldData.spells;
+        const spellData = me.env.worldData.spells;
         foreach (ref trainerSpell; trainerSpells(trainer))
         {
             uint fitLevel;
@@ -794,8 +794,8 @@ package(dmangos.world):
                 continue;
             const requiredLevel = trainerRequiredLevel(trainerSpell, fitLevel);
             const state = trainerSpellState(trainerSpell, requiredLevel);
-            const triggerSpell = spells.spell(trainerSpell.spell).triggerSpell[0];
-            const chain = triggerSpell in spells.chains;
+            const triggerSpell = spellData.spell(trainerSpell.spell).triggerSpell[0];
+            const chain = triggerSpell in spellData.chains;
             // SendTrainerSpellHelper
             TrainerListSpell sent;
             sent.spell = trainerSpell.spell;

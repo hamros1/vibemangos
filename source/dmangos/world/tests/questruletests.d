@@ -131,13 +131,13 @@ unittest
 
     auto keeper = cast(Creature) context.map(0).findObject(makeGuid(HighGuid.unit, creatureInnkeeper, innkeeperSpawn));
     keeper.movement.position = Position(-8947.95f, -132.49f, 83.53f, 0);
-    session.castSpell(sprinkle in context.data.spells.spells, SpellTargets(TargetFlags.unit, keeper.guid), false, 0);
+    session.spells.castSpell(sprinkle in context.data.spells.spells, SpellTargets(TargetFlags.unit, keeper.guid), false, 0);
     assert(opcodesOf(client.read()).canFind(Opcode.SMSG_QUESTUPDATE_ADD_KILL) && me.questStatus[cast_.id].mobCount[0] == 1,
         "the cast counted");
     assert(me.questStatus[cast_.id].status == QuestState.complete);
 
     now += 2.seconds;
-    session.castSpell(finish in context.data.spells.spells, SpellTargets(TargetFlags.self, me.guid), false, 0);
+    session.spells.castSpell(finish in context.data.spells.spells, SpellTargets(TargetFlags.self, me.guid), false, 0);
     assert(opcodesOf(client.read()).canFind(Opcode.SMSG_QUESTUPDATE_COMPLETE) && me.questStatus[event.id].explored,
         "the effect completes it");
 
