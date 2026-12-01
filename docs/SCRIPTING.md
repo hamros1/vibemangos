@@ -260,6 +260,15 @@ registry, save every live script's state with the old one, and load it with the 
 (fingerprints deciding what is kept). D runtime and GC integration of unloaded libraries is the
 open question, and is to be designed before it is offered.
 
+## The API is frozen
+
+Scripts build on `dmangos.scripting` alone, and the scripts of a later expansion (docs/VERSIONS.md) are to build on
+the same API. So its public surface is recorded: `tools/harness/api-lint.py` has the compiler describe every public
+declaration of the framework (`dmd -X`: its kind, its type, its default arguments, an enum member's value) and
+compares them with `tools/harness/script-api.txt`. The check fails when a recorded declaration is gone or changed,
+and when a new one is not yet recorded. A change that breaks scripts is then made on purpose: the scripts it breaks
+fixed, and the record written again (`--write`) in the same commit. An addition only needs recording.
+
 ## Background
 
 A comparison of other scripting systems, made before the framework was designed, is archived in
