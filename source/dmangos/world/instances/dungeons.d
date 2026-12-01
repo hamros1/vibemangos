@@ -691,7 +691,7 @@ final class Dungeons
                 }
                 if (alive !is null || (instance ? deadInInstance(instance, spawn.guid)
                         : world.deadCreatures.awaitingRespawn(spawn.guid) || world.loans.creatureOnLoan(spawn.guid))
-                    || !world.calendar.creatureInEvents(spawn.guid) || !world.upInPool(PoolMember.Kind.creature, spawn.guid))
+                    || !world.calendar.creatureInEvents(spawn.guid) || !world.spawner.upInPool(PoolMember.Kind.creature, spawn.guid))
                     continue;
                 if (auto creature = world.creatureFactory.make(spawn))
                 {
@@ -716,7 +716,7 @@ final class Dungeons
                 {
                     if (!instance)
                     {
-                        if (auto object = world.spawnWorldGameObject(spawn))
+                        if (auto object = world.spawner.gameObject(spawn))
                             where.addObject(object);
                         continue;
                     }
@@ -759,7 +759,7 @@ final class Dungeons
                     continue;
                 if (!world.calendar.creatureInEvents(env.worldData.creatureSpawns[index].guid)
                         || !groupSpawnAllowed(world.existingMap(mapId, instance), 0, env.worldData.creatureSpawns[index].guid)
-                        || !world.upInPool(PoolMember.Kind.creature, env.worldData.creatureSpawns[index].guid))
+                        || !world.spawner.upInPool(PoolMember.Kind.creature, env.worldData.creatureSpawns[index].guid))
                     continue;
                 if (copy !is null && !copy.spawnAllowed(env.worldData.creatureSpawns[index].guid in env.worldData.creatureBattleEvents))
                     continue;
@@ -810,7 +810,7 @@ final class Dungeons
             return null;
         auto copy = battlegroundOfMap(mapId) ? world.battlegrounds.find(instance) : null;
         const available = copy !is null && spawn.battlegroundPowerUp ? copy.powerUpAvailable(spawn.guid)
-            : world.upInPool(PoolMember.Kind.gameObject, spawn.guid);
+            : world.spawner.upInPool(PoolMember.Kind.gameObject, spawn.guid);
         const event = spawn.guid in env.worldData.gameObjectBattleEvents;
         if (!available || (copy !is null && !copy.spawnAllowed(event)))
             return null;

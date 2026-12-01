@@ -290,7 +290,7 @@ final class ObjectRespawns
                         auto where = world.existingMap(spawn.map);
                         if (where !is null && where.cellLoaded(home) && world.cluster.ownsCell(spawn.map, home)
                             && where.gameObjectAt(makeGuid(HighGuid.gameObject, spawn.entry, spawn.guid)) is null)
-                            if (auto object = world.spawnWorldGameObject(*spawn))
+                            if (auto object = world.spawner.gameObject(*spawn))
                                 where.addObject(object);
                     }
         rollsInDoubt = null;
@@ -321,7 +321,7 @@ final class ObjectRespawns
                 if (!due)
                     if (auto where = world.existingMap(spawn.map))
                         if (where.cellLoaded(home))
-                            if (auto object = world.spawnWorldGameObject(*spawn))
+                            if (auto object = world.spawner.gameObject(*spawn))
                                 where.addObject(object);
                 break;
             }

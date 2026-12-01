@@ -1282,7 +1282,7 @@ final class Battleground
         const key = powerUpSlot(spawn);
         if (const slot = key in powerUps)
             return slot.readyAt == MonoTime.init && slot.spawn == spawn;
-        if (!fromCheckpoint && !context.upInPool(PoolMember.Kind.gameObject, spawn))
+        if (!fromCheckpoint && !context.spawner.upInPool(PoolMember.Kind.gameObject, spawn))
             return false;
         if (key >> 32)
         {
