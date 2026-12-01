@@ -253,7 +253,7 @@ package(dmangos.world):
         }
         me.player.values.set!UNIT_FIELD_HEALTH(0u);
         me.player.deathState = DeathState.corpse;
-        me.sendMovementOrder(imported!"dmangos.protocol.movement".MoveOrder.root);
+        me.gmActions.sendMovementOrder(imported!"dmangos.protocol.movement".MoveOrder.root);
         me.player.values.set!UNIT_DYNAMIC_FLAGS(0u);
         // Released anyway after six minutes, but in a dungeon, a raid or a battleground: patch 1.11 "removed" the
         // release timers "from instances"; the 1.12.1 client counts down only with the release-timer bit
@@ -306,7 +306,7 @@ package(dmangos.world):
             corpse.map, corpse.ghostTime, cast(ubyte) corpse.type);
         me.env.worldDatabase.saveCorpse(record);
         me.player.values.set!UNIT_FIELD_HEALTH(1u);
-        me.sendMovementOrder(imported!"dmangos.protocol.movement".MoveOrder.unroot);
+        me.gmActions.sendMovementOrder(imported!"dmangos.protocol.movement".MoveOrder.unroot);
         sendReclaimDelay();
         me.flushPlayerChanges();
         me.quests.failOnDeath(); // on release, as CMaNGOS confirms
@@ -644,7 +644,7 @@ package(dmangos.world):
         me.player.values.set!PLAYER_SELF_RES_SPELL(0u);
         deathTimer = 0;
         setGhost(false);
-        me.sendMovementOrder(imported!"dmangos.protocol.movement".MoveOrder.unroot);
+        me.gmActions.sendMovementOrder(imported!"dmangos.protocol.movement".MoveOrder.unroot);
         enum ubyte releaseTimer = 0x08;
         me.player.values.setByte!PLAYER_FIELD_BYTES(0, me.player.values.getByte!PLAYER_FIELD_BYTES(0) & ~releaseTimer);
         ref v = me.player.values;
@@ -683,7 +683,7 @@ package(dmangos.world):
         }
         me.env.worldDatabase.deleteCorpse(me.player.data.guid);
         corpse = null;
-        me.savePlayer();
+        me.gmActions.savePlayer();
         return bones;
     }
 

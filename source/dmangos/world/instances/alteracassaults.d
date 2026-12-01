@@ -161,7 +161,7 @@ mixin template ValleyAssaults()
             break;
         case ValleyOrder.collectOrders:
             if (ensureGroundCommander(copy, side))
-                who.giveItem(orderItems[side], 1, true, false);
+                who.gmActions.giveItem(orderItems[side], 1, true, false);
             break;
         case ValleyOrder.cavalry:
             if (deploy(copy, side, Column.cavalry, npc.position))

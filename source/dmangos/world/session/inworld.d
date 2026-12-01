@@ -534,7 +534,7 @@ private:
         if (spells.channelSpell !is null && !petControl.guid && !spells.carriesChannelOnHandoff())
             spells.endChannel(true);
         crowdControl.releaseNpcCharm();
-        savePlayerDetails();
+        gmActions.savePlayerDetails();
         pets.checkpointSummons();
 
         if (petControl.guid)
@@ -886,7 +886,7 @@ private:
      * so that the login restored from its checkpoint after a crash keeps them (`restoreGmSession`). `full` compares
      * the whole state, not only the toggles.
      */
-    package void checkpointGmSession(bool full)
+    package(dmangos.world) void checkpointGmSession(bool full)
     {
         import dmangos.world.instances.scripthost : toHex;
 
@@ -1086,7 +1086,7 @@ private:
 
         // A save starts the interval again: no catching up after a stall. Between full saves, the progress alone.
         if (saveTimer.update(elapsed))
-            savePlayer();
+            gmActions.savePlayer();
         else if (env.settings.playerProgressSaveInterval && progressSaveTimer.update(elapsed))
         {
             const progress = player.progress(secondsInWorld());
@@ -1728,7 +1728,7 @@ private:
         // Every spell of the skill goes, however it was learned (`UpdateSkillTrainedSpells` removing the skill): the
         // profession's own rank spells too, which gives a primary profession's slot back (`unlearn`).
         foreach (ability; env.clientData.abilitiesForSkill(request.skill))
-            unlearn(ability.spellId);
+            gmActions.unlearn(ability.spellId);
         flushPlayerChanges();
     }
 
@@ -1878,7 +1878,7 @@ private:
         case ChatType.CHAT_MSG_SAY, ChatType.CHAT_MSG_YELL, ChatType.CHAT_MSG_PARTY, ChatType.CHAT_MSG_RAID,
             ChatType.CHAT_MSG_RAID_LEADER, ChatType.CHAT_MSG_RAID_WARNING, ChatType.CHAT_MSG_GUILD,
             ChatType.CHAT_MSG_OFFICER, ChatType.CHAT_MSG_CHANNEL:
-            if (parseCommands(chat.text))
+            if (commands.parseCommands(chat.text))
                 return;
             break;
         default:
@@ -1946,7 +1946,7 @@ private:
             break;
         }
         case ChatType.CHAT_MSG_BATTLEGROUND, ChatType.CHAT_MSG_BATTLEGROUND_LEADER:
-            if (parseCommands(chat.text))
+            if (commands.parseCommands(chat.text))
                 return;
             if (auto copy = battlefield.current())
                 copy.teamChat(player.guid, chat.type, language, chat.text, player.chatTag);

@@ -831,9 +831,9 @@ package(dmangos.world):
         const flags = me.player.values.get!UNIT_FIELD_FLAGS;
         me.player.values.set!UNIT_FIELD_FLAGS(stunned ? flags | UnitFlags.stunned : flags & ~UnitFlags.stunned);
         if (rooted)
-            me.sendMovementOrder(imported!"dmangos.protocol.movement".MoveOrder.root);
+            me.gmActions.sendMovementOrder(imported!"dmangos.protocol.movement".MoveOrder.root);
         else if (me.player.deathState != DeathState.corpse)
-            me.sendMovementOrder(imported!"dmangos.protocol.movement".MoveOrder.unroot);
+            me.gmActions.sendMovementOrder(imported!"dmangos.protocol.movement".MoveOrder.unroot);
     }
 
     // -----------------------------------------------------------------------

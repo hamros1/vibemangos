@@ -328,7 +328,7 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
             auto other = map.unit(target);
             auto who = p !is null ? p : other.kind == UnitKind.player ? other.session : null;
             if (who !is null)
-                who.learn(learned);
+                who.gmActions.learn(learned);
         }
         break;
     }
@@ -507,12 +507,12 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
             break;
         if (p !is null)
         {
-            if (p.giveItem(spell.itemType[i], value > 0 ? value : 1, true, true, creator: p.player.guid)) // "You create"
+            if (p.gmActions.giveItem(spell.itemType[i], value > 0 ? value : 1, true, true, creator: p.player.guid)) // "You create"
                 p.enchanting.updateCraftSkill(spell.id); // made: a chance to learn from it
         }
         else if (auto other = map.unit(target))
             if (other.kind == UnitKind.player)
-                other.session.giveItem(spell.itemType[i], value > 0 ? value : 1, true, true, creator: target);
+                other.session.gmActions.giveItem(spell.itemType[i], value > 0 ? value : 1, true, true, creator: target);
         break;
     case SpellEffect.feedPet: // SPELL_EFFECT_FEED_PET
         p.pets.feedPet(c.targets.item);

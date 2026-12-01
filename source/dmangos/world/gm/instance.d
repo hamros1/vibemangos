@@ -80,7 +80,7 @@ bool handleResetInstanceCommand(Character gm, uint instanceId = 0)
         return true;
     if (!gm.instanceElsewhere(instanceId, GmRemoteOp.instanceReset, target.player.guid))
         resetInstanceHere(gm.context, instanceId, target.player.guid, target.player.data.name,
-            gm.allowsStaff("staff.admin"), gm.gmSink);
+            gm.allowsStaff("staff.admin"), gm.asGmTarget.gmSink);
     gm.gmLog(format!"used reset instance command on %s, instance %u,"(target.player.data.name, instanceId));
     return true;
 }
@@ -91,7 +91,7 @@ bool handleShutdownInstanceCommand(Character gm, uint instanceId = 0)
     if (instanceId == 0)
         return false;
     if (!gm.instanceElsewhere(instanceId, GmRemoteOp.instanceShutdown))
-        shutdownInstanceHere(gm.context, instanceId, gm.gmSink);
+        shutdownInstanceHere(gm.context, instanceId, gm.asGmTarget.gmSink);
     gm.gmLog(format!"used shutdown instance command on instance %u,"(instanceId));
     return true;
 }
@@ -117,7 +117,7 @@ bool handleGetInstanceInfoCommand(Character gm, uint instanceId = 0)
         gm.redSystemMessage(format!"Instance with id %u not found."(instanceId));
         return true;
     }
-    describeInstance(gm.context, instanceId, gm.gmSink);
+    describeInstance(gm.context, instanceId, gm.asGmTarget.gmSink);
     return true;
 }
 

@@ -270,7 +270,7 @@ package(dmangos.world):
         while (total >= next && level < maxLevel)
         {
             total -= next;
-            me.applyLevel(level + 1); // a level gained
+            me.gmActions.applyLevel(level + 1); // a level gained
             level = me.player.data.level;
             next = me.player.values[PLAYER_NEXT_LEVEL_XP];
         }

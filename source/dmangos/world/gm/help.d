@@ -36,17 +36,17 @@ bool browseCommands(Character gm, string query, bool help)
     if (query.length && query[0] == '.')
         query = query[1 .. $];
     string args = query;
-    const match = gm.readCommand(args, help);
+    const match = gm.commands.readCommand(args, help);
     if (!query.length)
-        gm.showCommandList(gm.CommandMatch.init);
+        gm.commands.showCommandList(imported!"dmangos.world.gm.commands".Commands.CommandMatch.init);
     else if (match.row is null && !help)
-        gm.showCommandList(gm.CommandMatch.init, query);
+        gm.commands.showCommandList(imported!"dmangos.world.gm.commands".Commands.CommandMatch.init, query);
     else if (match.row is null || trimSpaces(args).length)
-        gm.unknownCommand();
+        gm.commands.unknownCommand();
     else if (match.row.children.length)
-        gm.showCommandList(match);
+        gm.commands.showCommandList(match);
     else
-        gm.showCommandHelp(match);
+        gm.commands.showCommandHelp(match);
     return true;
 }
 
@@ -164,7 +164,7 @@ bool handleSaveCommand(Character gm)
         gm.redSystemMessage("You can only save once every 5 minutes.");
         return true;
     }
-    target.savePlayer();
+    target.gmActions.savePlayer();
     gm.greenSystemMessage(format!"Saved %s."(target.player.data.name));
     return true;
 }

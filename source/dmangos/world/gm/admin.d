@@ -132,7 +132,7 @@ bool handleModifyLevelCommand(Character gm, uint level = 0)
     gm.blueSystemMessage(format!"Setting the level of %s to %u."(target.player.data.name, level));
     target.greenSystemMessage(format!"%s set your level to %u."(gm.player.data.name, level));
     gm.gmLog(format!"used modify level on %s, level %u"(target.player.data.name, level));
-    target.applyLevel(level);
+    target.gmActions.applyLevel(level);
     return true;
 }
 
@@ -203,7 +203,7 @@ bool handleLevelUpCommand(Character gm, int levels = 1)
         target = gm;
     gm.gmLog(format!"used level up command on %s, with %u levels"(target.player.data.name, levels));
     const level = min(levels + target.player.data.level, gm.env.settings.maxPlayerLevel);
-    target.applyLevel(level);
+    target.gmActions.applyLevel(level);
     target.greenSystemMessage(format!"You have been leveled up to Level %d"(level));
     return true;
 }
@@ -221,13 +221,13 @@ bool handlePlayerInfoCommand(Character gm, Rest name = Rest.init)
     if (name.length < 2) // a name has two letters at least
     {
         if (auto target = gm.selectedCharacter(true))
-            target.describeTo(gm.gmSink);
+            target.asGmTarget.describeTo(gm.asGmTarget.gmSink);
         return true;
     }
     auto found = gm.players.onlinePlayer(name);
     if (found !is null)
-        gm.grouping.sessionOf(found).describeTo(gm.gmSink);
-    else if (!gm.gmElsewhere(name, GmRemoteOp.playerInfo))
+        gm.grouping.sessionOf(found).asGmTarget.describeTo(gm.asGmTarget.gmSink);
+    else if (!gm.asGmTarget.gmElsewhere(name, GmRemoteOp.playerInfo))
         gm.redSystemMessage(format!"Unable to locate player %s."(name));
     return true;
 }
@@ -238,7 +238,7 @@ bool handleReviveCommand(Character gm)
     auto target = gm.selectedCharacter(true);
     if (target is null)
         return true;
-    target.sendMovementOrder(imported!"dmangos.protocol.movement".MoveOrder.unroot);
+    target.gmActions.sendMovementOrder(imported!"dmangos.protocol.movement".MoveOrder.unroot);
     if (target.player.deathState != DeathState.alive)
     {
         target.death.bringBack(1);
@@ -286,9 +286,9 @@ bool rootSelectedPlayer(Character gm, bool root)
     target.blueSystemMessage(format!"You have been %s by %s."(done, gm.player.data.name));
     gm.gmLog(format!"%s player %s"(done, target.player.data.name));
     if (root)
-        target.sendMovementOrder(imported!"dmangos.protocol.movement".MoveOrder.root);
+        target.gmActions.sendMovementOrder(imported!"dmangos.protocol.movement".MoveOrder.root);
     else
-        target.sendMovementOrder(imported!"dmangos.protocol.movement".MoveOrder.unroot);
+        target.gmActions.sendMovementOrder(imported!"dmangos.protocol.movement".MoveOrder.unroot);
     return true;
 }
 
@@ -358,7 +358,7 @@ bool handleAccountUnmuteCommand(Character gm, string name)
 void disconnectSession(Character gm, WorldSession connection)
 {
     const name = connection.character is null ? "noplayer" : connection.character.data.name;
-    gm.gmSink.system(format!"Disconnecting user with account `%s` IP `%s` Player `%s`."(connection.account.username,
+    gm.asGmTarget.gmSink.system(format!"Disconnecting user with account `%s` IP `%s` Player `%s`."(connection.account.username,
         connection.address, name));
     connection.kick(format!"disconnected by %s"(gm.player.data.name));
 }
@@ -393,7 +393,7 @@ bool handleKillByPlayerCommand(Character gm, Rest name = Rest.init)
     }
     if (auto found = gm.players.onlinePlayer(name))
         gm.disconnectSession(gm.grouping.sessionOf(found).connection);
-    else if (!gm.gmElsewhere(name, GmRemoteOp.disconnect))
+    else if (!gm.asGmTarget.gmElsewhere(name, GmRemoteOp.disconnect))
         gm.redSystemMessage(format!"There is nobody online with the name [%s]"(name));
     gm.gmLog("disconnected player " ~ name);
     return true;
@@ -498,14 +498,14 @@ bool handleBanCharacterCommand(Character gm, string name, string duration, Rest 
     gm.context.accounts.banAccount(accountId, period, gm.player.data.name, reason);
     gm.systemMessage(format!"This ban is due to expire on %s."(dateTimeString(gm.env.unixTime + period)));
     if (online !is null)
-        gm.grouping.sessionOf(online).bannedBy(gm.gmSink, gm.player.data.name);
+        gm.grouping.sessionOf(online).asGmTarget.bannedBy(gm.asGmTarget.gmSink, gm.player.data.name);
     else if (elsewhere !is null)
-        gm.gmElsewhere(name, GmRemoteOp.banKick);
+        gm.asGmTarget.gmElsewhere(name, GmRemoteOp.banKick);
     const length = durationString(period);
     gm.gmLog(format!"banned %s, reason %s, for %s"(name, reason, length));
     const message = format!"GM: %s has been banned by %s for %s. Reason: %s"(name, gm.player.data.name, length,
         reason);
-    gm.sendWorldText(colored(ChatColor.red, message[0 .. min($, 187)]));
+    gm.gmActions.sendWorldText(colored(ChatColor.red, message[0 .. min($, 187)]));
     return true;
 }
 
@@ -604,8 +604,8 @@ bool handleRehashCommand(Character gm)
     import dmangos.world.core.config : loadWorldConfig;
 
     const message = format!"%s is rehashing config file."(gm.player.data.name);
-    gm.sendWorldWideScreenText(message);
-    gm.sendWorldText(message);
+    gm.gmActions.sendWorldWideScreenText(message);
+    gm.gmActions.sendWorldText(message);
     if (gm.context.configPath.length == 0)
         return true;
     try
@@ -628,7 +628,7 @@ bool handleDbReloadCommand(Character gm, string table)
     if (table.length < 3)
         return false;
     const started = MonoTime.currTime;
-    gm.sendWorldText(colored(ChatColor.softRed,
+    gm.gmActions.sendWorldText(colored(ChatColor.softRed,
         format!"%s started reloading table %s. The server may lag briefly."(gm.player.data.name, table)));
     const reloaded = sicmp(table, "areatrigger_teleport") == 0 || sicmp(table, "game_tele") == 0;
     if (reloaded)
@@ -637,10 +637,10 @@ bool handleDbReloadCommand(Character gm, string table)
             gm.env.clientData);
         if (gm.env.settings.cluster.nodeId)
             gm.env.worldDatabase.markWorldCatalogReload(WorldCatalogKey(WorldCatalog.teleports, 0));
-        gm.sendWorldText(colored(ChatColor.sky, format!"Database reload completed in %u ms."(msecsSince(started))));
+        gm.gmActions.sendWorldText(colored(ChatColor.sky, format!"Database reload completed in %u ms."(msecsSince(started))));
     }
     else
-        gm.sendWorldText(colored(ChatColor.softRed, "Database reload failed."));
+        gm.gmActions.sendWorldText(colored(ChatColor.softRed, "Database reload failed."));
     gm.gmLog("reloaded table " ~ table);
     return true;
 }
@@ -649,7 +649,7 @@ bool handleDbReloadCommand(Character gm, string table)
 void startShutdown(Character gm, uint delay, bool restart)
 {
     const what = restart ? "restart" : "shutdown";
-    gm.sendWorldText(colored(ChatColor.sky, format!"%s scheduled a server %s in %u seconds."(gm.player.data.name, what,
+    gm.gmActions.sendWorldText(colored(ChatColor.sky, format!"%s scheduled a server %s in %u seconds."(gm.player.data.name, what,
         delay)));
     gm.gmLog(format!"initiated server %s timer %u sec"(what, delay));
     ShutdownTimer timer;
@@ -678,7 +678,7 @@ bool handleCancelShutdownCommand(Character gm)
 {
     if (gm.context.shutdown.isNull)
         return false;
-    gm.sendWorldText(colored(ChatColor.sky, format!"%s cancelled the server %s."(gm.player.data.name,
+    gm.gmActions.sendWorldText(colored(ChatColor.sky, format!"%s cancelled the server %s."(gm.player.data.name,
         gm.context.shutdown.get.restart ? "restart" : "shutdown")));
     gm.context.shutdown.nullify();
     return true;
@@ -707,7 +707,7 @@ bool handleMassSummonCommand(Character gm)
         ++count;
     }
     // Every other node of a cluster asks its own.
-    if (gm.gmEverywhere(GmRemoteOp.massSummon, format!"%u"(gm.player.data.zone)))
+    if (gm.asGmTarget.gmEverywhere(GmRemoteOp.massSummon, format!"%u"(gm.player.data.zone)))
         count += cast(uint) gm.context.remotePlayers.length;
     gm.gmLog(format!"requested a mass summon of %u players."(count));
     return true;
@@ -737,7 +737,7 @@ bool handleGlobalPlaySoundCommand(Character gm, uint sound)
 {
     if (sound == 0)
         return false;
-    gm.toEveryone(imported!"dmangos.protocol.worldstate".playSound(sound));
+    gm.gmActions.toEveryone(imported!"dmangos.protocol.worldstate".playSound(sound));
     gm.blueSystemMessage(format!"Broadcasted sound %u to server."(sound));
     gm.gmLog(format!"used play all command soundid %u"(sound));
     return true;
@@ -849,10 +849,10 @@ bool handleIncreaseWeaponSkillCommand(Character gm, uint times = 1)
     if (current[1] == 0)
     {
         gm.systemMessage("The player does not know this skill. Adding it now.");
-        target.applySkill(skill, 1, 300);
+        target.gmActions.applySkill(skill, 1, 300);
     }
     else // up to the maximum
-        target.applySkill(skill, cast(ushort) min(current[0] + times, current[1]), current[1]);
+        target.gmActions.applySkill(skill, cast(ushort) min(current[0] + times, current[1]), current[1]);
     return true;
 }
 
@@ -879,10 +879,10 @@ bool handleResetSpellsCommand(Character gm)
     {
         foreach (spell; target.player.spells.dup)
             if (!fresh.spells.canFind!(known => known.spell == spell))
-                target.unlearn(spell);
+                target.gmActions.unlearn(spell);
         foreach (known; fresh.spells)
             if (known.active && !known.disabled)
-                target.learn(known.spell);
+                target.gmActions.learn(known.spell);
     }
     gm.greenSystemMessage(format!"Reset spells of %s to level 1."(target.player.data.name));
     target.blueSystemMessage(format!"%s reset all your spells to starting values."(gm.player.data.name));
@@ -901,12 +901,12 @@ bool handleResetSkillsCommand(Character gm)
         return true;
     foreach (skill; target.player.skillList())
         if (!fresh.skills.canFind!(known => known.skill == skill[0]))
-            target.applySkill(skill[0], 0, 0);
+            target.gmActions.applySkill(skill[0], 0, 0);
     foreach (known; fresh.skills)
-        target.applySkill(known.skill, cast(ushort) known.value, cast(ushort) known.max);
+        target.gmActions.applySkill(known.skill, cast(ushort) known.value, cast(ushort) known.max);
     target.player.updateSkillsForLevel(gm.env.clientData);
     foreach (skill; target.player.skillList())
-        target.applySkill(skill[0], cast(ushort) skill[1], cast(ushort) skill[2]); // saved with the new caps
+        target.gmActions.applySkill(skill[0], cast(ushort) skill[1], cast(ushort) skill[2]); // saved with the new caps
     gm.blueSystemMessage("Reset skills to default.");
     gm.gmLog(format!"reset skills of %s to default"(target.player.data.name));
     return true;
@@ -1066,7 +1066,7 @@ bool handleRemoveItemCommand(Character gm, uint itemId, int count = 1)
     if (target is null)
         return true;
     if (count > 0)
-        target.takeItem(itemId, count);
+        target.gmActions.takeItem(itemId, count);
     const item = itemId in gm.env.worldData.items;
     if (item is null)
     {
@@ -1110,7 +1110,7 @@ bool handleAddItemSetCommand(Character gm, uint setId = 0)
     const started = MonoTime.currTime;
     gm.gmLog(format!"used add item set command, set %u, target %s"(setId, target.player.data.name));
     foreach (entry; entries)
-        if (target.giveItem(entry, 1) == 0)
+        if (target.gmActions.giveItem(entry, 1) == 0)
         {
             gm.sendNotification("No free slots left!");
             return true;
@@ -1131,7 +1131,7 @@ bool handleAdvanceAllSkillsCommand(Character gm, uint amount = 0)
     if (target is null)
         return true;
     foreach (skill; target.player.skillList)
-        target.applySkill(skill[0], cast(ushort) min(skill[1] + amount, skill[2]), cast(ushort) skill[2]);
+        target.gmActions.applySkill(skill[0], cast(ushort) min(skill[1] + amount, skill[2]), cast(ushort) skill[2]);
     target.greenSystemMessage(format!"Advanced all your skill lines by %u points."(amount));
     gm.gmLog(format!"advanced all skills by %u on %s"(amount, target.player.data.name));
     return true;
@@ -1210,7 +1210,7 @@ bool handleForceRenameCommand(Character gm, string name)
     {
         auto target = gm.grouping.sessionOf(online);
         target.player.data.atLogin |= AtLoginFlags.rename;
-        target.savePlayer();
+        target.gmActions.savePlayer();
         target.blueSystemMessage(format!"%s forced your character to be renamed next logon."(gm.player.data.name));
     }
     else
@@ -1247,9 +1247,9 @@ bool handleRenameCommand(Character gm, string oldName, string wanted)
     }
     gm.env.worldDatabase.renameCharacter(guid, newName);
     if (auto online = gm.players.onlinePlayer(oldName))
-        gm.grouping.sessionOf(online).renamedBy(gm.gmSink, gm.player.data.name, newName);
+        gm.grouping.sessionOf(online).asGmTarget.renamedBy(gm.asGmTarget.gmSink, gm.player.data.name, newName);
     else
-        gm.gmElsewhere(oldName, GmRemoteOp.rename, newName);
+        gm.asGmTarget.gmElsewhere(oldName, GmRemoteOp.rename, newName);
     gm.greenSystemMessage(format!"Changed name of '%s' to '%s'."(oldName, wanted));
     gm.gmLog(format!"renamed character %s (GUID: %u) to %s"(oldName, guid, wanted));
     return true;

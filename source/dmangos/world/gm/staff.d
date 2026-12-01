@@ -55,7 +55,7 @@ bool handleAnnounceCommand(Character gm, Rest message = Rest.init)
         gm.redSystemMessage("Announcements require at least four characters and cannot contain a percent sign.");
         return true;
     }
-    gm.sendWorldText(gm.announcement(message, false));
+    gm.gmActions.sendWorldText(gm.announcement(message, false));
     gm.gmLog(format!"announced to the realm [%s]"(message));
     return true;
 }
@@ -64,7 +64,7 @@ bool handleAnnounceCommand(Character gm, Rest message = Rest.init)
 bool handleGmAnnounceCommand(Character gm, Rest message)
 {
     const author = colored(ChatColor.green, playerChatLink(gm.player.data.name));
-    gm.sendGmWorldText(colored(ChatColor.red, "[Team]") ~ " " ~ author ~ ": " ~ colored(ChatColor.yellow, message));
+    gm.gmActions.sendGmWorldText(colored(ChatColor.red, "[Team]") ~ " " ~ author ~ ": " ~ colored(ChatColor.yellow, message));
     gm.gmLog(format!"announced to staff [%s]"(message));
     return true;
 }
@@ -72,7 +72,7 @@ bool handleGmAnnounceCommand(Character gm, Rest message)
 /// `.wannounce <message>`: an on-screen announcement to the realm.
 bool handleScreenAnnounceCommand(Character gm, Rest message)
 {
-    gm.sendWorldWideScreenText(gm.announcement(message, true));
+    gm.gmActions.sendWorldWideScreenText(gm.announcement(message, true));
     gm.gmLog(format!"announced on screen [%s]"(message));
     return true;
 }
@@ -139,11 +139,11 @@ bool handleKickCommand(Character gm, string name, Rest reason = Rest("No reason"
     {
         auto target = gm.grouping.sessionOf(found);
         gm.gmLog(format!"Kicked player %s from the server for %s"(target.player.data.name, reason));
-        target.kickedBy(gm.gmSink, gm.player.data.name, gm.allowsStaff("staff.admin"), reason);
+        target.asGmTarget.kickedBy(gm.asGmTarget.gmSink, gm.player.data.name, gm.allowsStaff("staff.admin"), reason);
         return true;
     }
     const remote = gm.players.remotePlayer(name);
-    if (remote !is null && gm.gmElsewhere(name, GmRemoteOp.kick, reason))
+    if (remote !is null && gm.asGmTarget.gmElsewhere(name, GmRemoteOp.kick, reason))
         gm.gmLog(format!"Kicked player %s from the server for %s"(remote.entry.name, reason));
     else
         gm.redSystemMessage("Player is not online at the moment.");
@@ -165,7 +165,7 @@ bool handleAddInvItemCommand(Character gm, uint itemId, uint count = 1, int rand
     gm.gmLog(format!"used add item command, item id %u [%s] to %s"(itemId, item.details.name,
         target.player.data.name));
     // Gives `count`, in as many stacks as it takes, not one stack capped at the item's maximum.
-    if (target.giveItem(itemId, count == 0 ? 1 : count) == 0)
+    if (target.gmActions.giveItem(itemId, count == 0 ? 1 : count) == 0)
     {
         gm.sendNotification("No free slots were found in your inventory!");
         return true;
@@ -183,10 +183,10 @@ bool handleSummonCommand(Character gm, Rest name)
     gm.gmLog(format!"summoned %s on map %u, %f %f %f"(name, gm.player.data.map, at.x, at.y, at.z));
     if (auto found = gm.players.onlinePlayer(name))
     {
-        gm.grouping.sessionOf(found).summonedBy(gm.gmSink, gm.player.data.name, gm.player.data.map, at, gm.instanceId_);
+        gm.grouping.sessionOf(found).asGmTarget.summonedBy(gm.asGmTarget.gmSink, gm.player.data.name, gm.player.data.map, at, gm.instanceId_);
         return true;
     }
-    if (gm.gmElsewhere(name, GmRemoteOp.summon))
+    if (gm.asGmTarget.gmElsewhere(name, GmRemoteOp.summon))
         return true;
     const guid = gm.env.worldDatabase.characterGuid(normalizedName(name));
     if (guid == 0)
@@ -206,11 +206,11 @@ bool handleAppearCommand(Character gm, Rest name)
     auto found = gm.players.onlinePlayer(name);
     if (found is null)
     {
-        if (!gm.gmElsewhere(name, GmRemoteOp.appear))
+        if (!gm.asGmTarget.gmElsewhere(name, GmRemoteOp.appear))
             gm.redSystemMessage(format!"Player (%s) does not exist or is not logged in."(name));
         return true;
     }
-    gm.grouping.sessionOf(found).appearedToBy(gm.gmSink, gm.player.data.name,
+    gm.grouping.sessionOf(found).asGmTarget.appearedToBy(gm.asGmTarget.gmSink, gm.player.data.name,
         (uint map, Position at, uint instance) { gm.travel.commandTeleport(map, at, instance); });
     return true;
 }
@@ -230,7 +230,7 @@ bool handleModifySpeedCommand(Character gm, float speed)
         gm.gmLog(format!"modified speed of %s to %2.2f."(target.player.data.name, speed));
     gm.greenSystemMessage(format!"You set the speed of %s to %2.2f."(target.player.data.name, speed));
     target.systemMessage(format!"%s set your speed to %2.2f."(gm.player.data.name, speed));
-    target.applySpeed(speed);
+    target.gmActions.applySpeed(speed);
     return true;
 }
 
@@ -244,7 +244,7 @@ bool handleLearnSkillCommand(Character gm, uint skill, uint value, uint maximum 
         return false;
     gm.gmLog(format!"used add skill of %u %u %u on %s"(skill, value, maximum, target.player.data.name));
     const cap = max(maximum, value);
-    target.applySkill(skill, cast(ushort) min(value, ushort.max), cast(ushort) min(cap, ushort.max));
+    target.gmActions.applySkill(skill, cast(ushort) min(value, ushort.max), cast(ushort) min(cap, ushort.max));
     return true;
 }
 
@@ -260,10 +260,10 @@ bool handleModifySkillCommand(Character gm, uint skill, uint points = 1)
     if (current[1] == 0)
     {
         gm.systemMessage("The player does not know this skill. Adding it now.");
-        target.applySkill(skill, 1, 300);
+        target.gmActions.applySkill(skill, 1, 300);
     }
     else
-        target.applySkill(skill, cast(ushort) min(current[0] + points, current[1]), current[1]);
+        target.gmActions.applySkill(skill, cast(ushort) min(current[0] + points, current[1]), current[1]);
     return true;
 }
 
@@ -302,7 +302,7 @@ bool handleRemoveSkillCommand(Character gm, uint skill)
         gm.redSystemMessage(format!"Player doesn't have skill line %d"(skill));
         return true;
     }
-    target.applySkill(skill, 0, 0);
+    target.gmActions.applySkill(skill, 0, 0);
     gm.gmLog(format!"used remove skill of %u on %s"(skill, target.player.data.name));
     target.systemMessage(format!"%s removed skill line %d from you. "(gm.player.data.name, skill));
     return true;
@@ -391,7 +391,7 @@ bool handleUnlearnCommand(Character gm, uint spellId = 0)
     }
     target.greenSystemMessage(format!"Removed spell %u."(spellId));
     gm.greenSystemMessage(format!"Removed spell %u from %s."(spellId, target.player.data.name));
-    target.unlearn(spellId);
+    target.gmActions.unlearn(spellId);
     return true;
 }
 

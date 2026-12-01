@@ -744,7 +744,7 @@ final class ObjectUse
         if (uniform!"[]"(1, 1000, me.map.random) > chance)
             return false;
         const value = cast(ushort)(current[0] + step > current[1] ? current[1] : current[0] + step);
-        me.applySkill(skill, value, current[1]);
+        me.gmActions.applySkill(skill, value, current[1]);
         return true;
     }
 

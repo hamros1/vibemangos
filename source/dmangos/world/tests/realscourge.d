@@ -94,10 +94,10 @@ unittest
             auto cultist = near(site.position,16230);
             assert(cultist !is null);
             move(cultist.position);
-            assert(me.giveItem(22484,7,true,false));
+            assert(me.gmActions.giveItem(22484,7,true,false));
             gossip(cultist);
             assert(me.player.inventory.count(22484) == 7 && cultist.alive);
-            assert(me.giveItem(22484,1,true,false));
+            assert(me.gmActions.giveItem(22484,1,true,false));
             gossip(cultist);
             step(400);
             auto boss = near(site.position,16143, 25);
