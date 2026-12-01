@@ -25,12 +25,12 @@ MAPS = {
 def run(fixture, cross_realm=False, battleground="warsong", finish_phase=None):
     map_id, type_name, masters = MAPS[battleground]
     cross_realm_arathi = cross_realm and battleground == "arathi"
-    login = fixture.fresh_schema("login", "classicrealmd.sql")
-    databases = [fixture.fresh_schema("chars1", "classiccharacters.sql")]
+    login = fixture.fresh_schema("login", "login")
+    databases = [fixture.fresh_schema("chars1", "characters")]
     realms = ["First"]
     fixture.query("UPDATE realmlist SET name='First',port=0 WHERE id=1", login)
     if cross_realm:
-        databases.append(fixture.fresh_schema("chars2", "classiccharacters.sql"))
+        databases.append(fixture.fresh_schema("chars2", "characters"))
         realms.append("Second")
         fixture.query("INSERT INTO realmlist (id,name,address,port,icon,realmflags,timezone) "
                       "VALUES (2,'Second','127.0.0.1',0,1,2,1)", login)

@@ -76,7 +76,7 @@ db_start || exit 1
 if [ $mode != fast ]; then
     stage "spells a player can learn, against what the server does"
     python3 "$REPO/tools/harness/spell-audit.py" env LD_LIBRARY_PATH="$(dirname "$MYSQL_LIB")" "$MARIADB_ROOT/usr/bin/mariadb" \
-        -S "$SOCK" -u root classicmangos -- "$CLIENT_DATA/dbc" || { echo "FAIL: a learnable spell does what the server does not"; kill $servers_pid $unit_pid 2>/dev/null; exit 1; }
+        -S "$SOCK" -u root "$WORLD_DB_NAME" -- "$CLIENT_DATA/dbc" || { echo "FAIL: a learnable spell does what the server does not"; kill $servers_pid $unit_pid 2>/dev/null; exit 1; }
 fi
 stage "the tests on the real data (dmangos.world.tests.realspelltests, the sweeps of every learnable spell and every"
 echo "   spell a creature casts, their known failures in tools/harness/realspell-known.txt and realnpc-known.txt)"
@@ -86,7 +86,7 @@ shards=${CHECK_REAL_SHARDS:-$(jobs_for 2)}
 pids=""
 for i in $(seq 0 $((shards - 1))); do
     DMANGOS_TEST_MODULES="$modules" DMANGOS_TEST_SHARD="$i/$shards" \
-        DMANGOS_REAL_DATA="$CLIENT_DATA|$MYSQL_LIB|$(db_info classicmangos)" "$U/test" > "$U/real-$i.log" 2>&1 &
+        DMANGOS_REAL_DATA="$CLIENT_DATA|$MYSQL_LIB|$(db_info "$WORLD_DB_NAME")" "$U/test" > "$U/real-$i.log" 2>&1 &
     pids="$pids $!"
 done
 failed=0

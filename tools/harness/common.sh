@@ -6,7 +6,14 @@
 REPO="$(cd "$(dirname "$0")/../.." && pwd)"
 H="${DMANGOS_HARNESS:-$HOME/.cache/dmangos-harness}"
 MARIADB_ROOT="${MARIADB_ROOT:-$HOME/dmangos-server/mariadb}"
-CLIENT_DATA="${CLIENT_DATA:-$HOME/dmangos-server/data}"
+#   DMANGOS_CLIENT_VERSION  the client version tested (docs/VERSIONS.md): its databases and data. Only 1.12 exists yet.
+CLIENT_VERSION="${DMANGOS_CLIENT_VERSION:-1.12}"
+case "$CLIENT_VERSION" in
+    1.12) LOGIN_DB_NAME=classicrealmd CHARACTER_DB_NAME=classiccharacters WORLD_DB_NAME=classicmangos
+          DEFAULT_CLIENT_DATA="$HOME/dmangos-server/data" ;;
+    *) echo "the harness knows no client version $CLIENT_VERSION (DMANGOS_CLIENT_VERSION)" >&2; exit 2 ;;
+esac
+CLIENT_DATA="${CLIENT_DATA:-$DEFAULT_CLIENT_DATA}"
 WORLDSERVER="${WORLDSERVER:-$REPO/bin/worldserver}"
 LOADGEN="${LOADGEN:-$REPO/bin/loadgen}"
 MYSQL_LIB="$(find "$MARIADB_ROOT/usr/lib" -name 'libmariadb.so.3' 2>/dev/null | head -1)"
@@ -53,7 +60,7 @@ db_start() {
 # safe to apply again, so this runs at every start.
 db_migrate() {
     for script in gm-rbac.sql gm-role-upgrade.sql; do
-        LD_LIBRARY_PATH="$(dirname "$MYSQL_LIB")" "$MARIADB_ROOT/usr/bin/mariadb" -S "$SOCK" -u root classicrealmd \
+        LD_LIBRARY_PATH="$(dirname "$MYSQL_LIB")" "$MARIADB_ROOT/usr/bin/mariadb" -S "$SOCK" -u root "$LOGIN_DB_NAME" \
             < "$REPO/sql/$script" || { echo "the harness could not apply sql/$script" >&2; return 1; }
     done
 }
@@ -68,7 +75,7 @@ db_stop() {
 # Brings the harness's characters back to life (bots that died in a run log out dead and come back as ghosts,
 # and a crowd of ghosts is not what a benchmark means to measure): their corpses go, the ghost flag goes.
 revive_bots() {
-    LD_LIBRARY_PATH="$(dirname "$MYSQL_LIB")" "$MARIADB_ROOT/usr/bin/mariadb" -S "$SOCK" -u root classiccharacters \
+    LD_LIBRARY_PATH="$(dirname "$MYSQL_LIB")" "$MARIADB_ROOT/usr/bin/mariadb" -S "$SOCK" -u root "$CHARACTER_DB_NAME" \
         -e "DELETE FROM corpse; UPDATE characters SET playerFlags = playerFlags & ~16 WHERE playerFlags & 16;"
 }
 

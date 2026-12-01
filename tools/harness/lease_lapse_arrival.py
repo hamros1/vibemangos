@@ -36,8 +36,8 @@ def exercise(fixture, proxy, loop, world_ports, auth_port):
     def network(operation):
         return asyncio.run_coroutine_threadsafe(operation, loop).result(timeout=5)
 
-    login = fixture.fresh_schema("login", "classicrealmd.sql")
-    chars = fixture.fresh_schema("chars", "classiccharacters.sql")
+    login = fixture.fresh_schema("login", "login")
+    chars = fixture.fresh_schema("chars", "characters")
     base = dict(fixture.base, bind_address="127.0.0.1", realm_id=1, idle_timeout=180,
                 metrics_interval_seconds=1, login_database=login, character_database=chars)
     roster = [{"node_id": node, "address": f"{proxy.ADDRESS}:{proxy.ports[node]}"} for node in VOTERS]

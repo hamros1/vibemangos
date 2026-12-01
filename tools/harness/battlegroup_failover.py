@@ -11,9 +11,9 @@ from cluster_fixture import AUTH, REPO, WORLD, available_ports, run_test, wait_f
 
 
 def run(fixture):
-    login = fixture.fresh_schema("login", "classicrealmd.sql")
+    login = fixture.fresh_schema("login", "login")
     realms = ("First", "Silver Hand")
-    databases = [fixture.fresh_schema(f"chars{i}", "classiccharacters.sql") for i in (1, 2)]
+    databases = [fixture.fresh_schema(f"chars{i}", "characters") for i in (1, 2)]
     fixture.query("UPDATE realmlist SET name='First',port=0 WHERE id=1; "
                   "INSERT INTO realmlist (id,name,address,port,icon,realmflags,timezone) "
                   "VALUES (2,'Silver Hand','127.0.0.1',0,1,2,1)", login)

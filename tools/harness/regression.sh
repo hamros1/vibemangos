@@ -56,8 +56,8 @@ for log in "$R/node1.log" "$R/node2.log"; do
         echo "FAIL: no initial ownership lease in $log"; exit 1
     fi
 done
-"$LOADGEN" --world 127.0.0.1:38085 --login-db "$(db_info classicrealmd)" \
-    --character-db "$(db_info classiccharacters)" --world-db "$(db_info classicmangos)" \
+"$LOADGEN" --world 127.0.0.1:38085 --login-db "$(db_info "$LOGIN_DB_NAME")" \
+    --character-db "$(db_info "$CHARACTER_DB_NAME")" --world-db "$(db_info "$WORLD_DB_NAME")" \
     --mysql-library "$MYSQL_LIB" --bots "$BOTS" --scenario crowd --duration "$DURATION" --warmup 10 \
     --report "$R/report.md" > "$R/loadgen.out" 2>&1 &
 loadgen_pid=$!

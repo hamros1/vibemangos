@@ -18,6 +18,12 @@ WORLD = Path(os.environ.get("WORLDSERVER", REPO / "bin/worldserver")).resolve()
 AUTH = Path(os.environ.get("AUTHSERVER", REPO / "bin/authserver")).resolve()
 LOADGEN = Path(os.environ.get("LOADGEN", REPO / "bin/loadgen")).resolve()
 
+# The client version the harness tests (docs/VERSIONS.md): its databases' schemas. Only 1.12 exists yet.
+CLIENT_VERSION = os.environ.get("DMANGOS_CLIENT_VERSION", "1.12")
+SCHEMA_FILES = {
+    "1.12": {"login": "classicrealmd.sql", "characters": "classiccharacters.sql"},
+}[CLIENT_VERSION]
+
 
 # Ports handed out lately, by any case on this machine: a port is free when it is chosen but bound only when its
 # server starts, so two cases starting together (chaos.py -j, several sessions) could be given the same one.
@@ -102,11 +108,12 @@ class ClusterFixture:
         self.query("INSERT IGNORE INTO dmangos_gm_enrollment SELECT id FROM account; "
                    "INSERT IGNORE INTO dmangos_gm_account_role SELECT id, 'administrator' FROM account", login)
 
-    def fresh_schema(self, label, template):
+    def fresh_schema(self, label, kind):
+        """An empty database of `kind` ("login" or "characters") in the tested client version's schema."""
         name = self.directory.name.replace("-", "_") + "_" + label
         self.query(f"CREATE DATABASE `{name}`")
         self.schemas.append(name)
-        with (REPO / "sql" / template).open("rb") as source:
+        with (REPO / "sql" / SCHEMA_FILES[kind]).open("rb") as source:
             subprocess.run([*self.mysql, name], stdin=source, env=self.mysql_env, check=True)
         return f".;{self.socket};mangos;harness;{name}"
 

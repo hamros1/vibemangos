@@ -317,8 +317,9 @@ and schemas, so only one full check runs at a time.
 
 The harness lives in `~/.cache/dmangos-harness` (`DMANGOS_HARNESS`). It needs an unpacked MariaDB
 (`MARIADB_ROOT`, by default the dev server's in `~/dmangos-server/mariadb`) and extracted client data
-(`CLIENT_DATA`, used read-only). Its MariaDB listens on a private socket only and runs without grant
-tables. The regression requires all bots in the world at the end and both nodes still running.
+(`CLIENT_DATA`, used read-only). It tests one client version (`DMANGOS_CLIENT_VERSION`, 1.12, the only one yet;
+docs/VERSIONS.md), which names its three databases, the schemas the cluster tests make fresh copies of, and the
+default client data. Its MariaDB listens on a private socket only and runs without grant tables. The regression requires all bots in the world at the end and both nodes still running.
 It fails on crashes, lease lapses and writes refused by lease fencing. It records lease and write
 failures in `regression/lease-failures.log` before the deliberate shutdown. Runs with at least
 250 bots, 180 seconds of load and 60 seconds of idle time also require a region split, a region

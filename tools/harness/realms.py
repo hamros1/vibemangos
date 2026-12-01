@@ -10,8 +10,8 @@ from cluster_fixture import AUTH, REPO, available_ports, run_test, wait_for
 
 
 def run(fixture):
-    login = fixture.fresh_schema("login", "classicrealmd.sql")
-    characters = {realm: fixture.fresh_schema(f"chars{realm}", "classiccharacters.sql") for realm in (1, 2)}
+    login = fixture.fresh_schema("login", "login")
+    characters = {realm: fixture.fresh_schema(f"chars{realm}", "characters") for realm in (1, 2)}
     fixture.query("UPDATE realmlist SET port = 0 WHERE id = 1", login)
     fixture.query("INSERT INTO realmlist (id, name, address, port, icon, realmflags, timezone) "
                   "VALUES (2, 'Second realm', '127.0.0.1', 0, 1, 2, 1)", login)

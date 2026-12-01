@@ -26,7 +26,7 @@ if [ "$probe" = gameplay_probe ]; then
     }
     audit_sql "CREATE DATABASE $audit_db"
     trap 'audit_sql "DROP DATABASE $audit_db"; rm -rf "$work"' EXIT
-    audit_sql "CREATE TABLE $audit_db.account_instances_entered LIKE classiccharacters.account_instances_entered"
+    audit_sql "CREATE TABLE $audit_db.account_instances_entered LIKE $CHARACTER_DB_NAME.account_instances_entered"
     export DMANGOS_AUDIT_CHARACTERS="$(db_info "$audit_db")"
 fi
-DMANGOS_REAL_DATA="$CLIENT_DATA|$MYSQL_LIB|$(db_info classicmangos)" "$work/test"
+DMANGOS_REAL_DATA="$CLIENT_DATA|$MYSQL_LIB|$(db_info "$WORLD_DB_NAME")" "$work/test"

@@ -55,8 +55,8 @@ def adjacent_boundary(regions, worker, hub=(-8949.95, -132.49)):
 
 
 def run(fixture, abrupt=False):
-    login = fixture.fresh_schema("login", "classicrealmd.sql")
-    characters = fixture.fresh_schema("characters", "classiccharacters.sql")
+    login = fixture.fresh_schema("login", "login")
+    characters = fixture.fresh_schema("characters", "characters")
     world_source = fixture.base["world_database"].rsplit(";", 1)[-1]
     world_name = fixture.directory.name.replace("-", "_") + "_world"
     fixture.query(f"CREATE DATABASE `{world_name}`")
