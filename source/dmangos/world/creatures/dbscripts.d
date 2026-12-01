@@ -2297,113 +2297,30 @@ mixin template DbScriptRunner()
     private bool executeScriptCommand(DbScriptType type, const ref DbScriptStep step, Map map, ScriptThing source,
         ScriptThing target, bool conditionChecked = false, OutdoorScriptStep* planned = null)
     {
-        import dmangos.world.objects.updatefields;
-
         auto player = scriptPlayer(source, target);
         if (!conditionChecked && step.conditionId && !scriptConditionMet(map, step.conditionId, player))
             return false;
         auto creature = source.creature;
         if (planned is null && creature !is null && creature.ai !is null)
             creature.ai.bind(map);
+        auto call = ScriptCall(type, &step, map, source, target, player, creature, planned);
         switch (step.command)
         {
         case ScriptCommand.talk:
-        {
-            if (creature is null || creature.ai is null)
-                break;
-            int text = step.dataint[0];
-            if (step.datalong)
-            {
-                const group = data.eventAi.textGroups.get(step.datalong, null);
-                if (group.length == 0)
-                    break;
-                text = group[uniform(0, group.length)];
-            }
-            else if (step.dataint[1])
-            {
-                size_t filled = 1;
-                while (filled < 4 && step.dataint[filled])
-                    ++filled;
-                text = step.dataint[uniform(0, filled)];
-            }
-            if (text > 0)
-                creature.ai.scriptText(text, target.guid);
+            talkCommand(call);
             break;
-        }
         case ScriptCommand.emote:
-        {
-            if (creature is null || creature.ai is null)
-                break; // a player's emote: not yet
-            uint[] emotes = [step.datalong];
-            foreach (e; step.dataint)
-            {
-                if (!e)
-                    break;
-                emotes ~= cast(uint) e;
-            }
-            creature.ai.scriptEmote(emotes[uniform(0, emotes.length)]);
+            emoteCommand(call);
             break;
-        }
         case ScriptCommand.flagSet, ScriptCommand.flagRemove:
-        {
-            if (creature is null || step.datalong <= 3 || step.datalong >= UNIT_END)
-                break;
-            const now = creature.values[step.datalong];
-            creature.values.setSlot(step.datalong, step.command == ScriptCommand.flagSet ? now | step.datalong2
-                : now & ~step.datalong2);
-            map.flushCreature(creature);
+            flagSetCommand(call);
             break;
-        }
         case ScriptCommand.questExplored:
-        {
-            const place = source.creatureOrGo ? source : (target.creatureOrGo ? target : ScriptThing.init);
-            if (step.datalong2 && !place.exists)
-                break;
-            if (player is null)
-            {
-                // Another node may simulate the player: from its copy here, the distance can be checked.
-                const elsewhere = remoteScriptPlayer(source, target);
-                if (!elsewhere.guid || (step.datalong2 && elsewhere.mirror is null))
-                    break;
-                bool far = place.creature !is null && !place.creature.alive;
-                if (!far && step.datalong2)
-                    far = distanceSq(place.position, elsewhere.position) > float(step.datalong2) ^^ 2;
-                creditRemoteScriptPlayer(map, elsewhere.guid,
-                    far ? ScriptQuestCredit.Kind.failed : ScriptQuestCredit.Kind.explored, step.datalong, 0, planned);
-                break;
-            }
-            bool fail = place.creature !is null && !place.creature.alive;
-            if (!fail && step.datalong2)
-                fail = distanceSq(place.position, player.character.position) > float(step.datalong2) ^^ 2;
-            alias Kind = ScriptQuestEffect.Kind;
-            auto effect = ScriptQuestEffect(player, fail ? Kind.failed : Kind.explored, step.datalong);
-            if (planned !is null)
-                planned.add(effect);
-            else
-                effect.apply();
+            questExploredCommand(call);
             break;
-        }
         case ScriptCommand.killCredit:
-        {
-            auto rewarder = source.creature !is null ? source.creature : target.creature;
-            const entry = step.datalong ? step.datalong : (rewarder !is null ? rewarder.template_.entry : 0);
-            if (entry == 0)
-                break;
-            if (player is null)
-            {
-                const elsewhere = remoteScriptPlayer(source, target);
-                if (elsewhere.guid)
-                    creditRemoteScriptPlayer(map, elsewhere.guid, ScriptQuestCredit.Kind.kill, entry,
-                        rewarder !is null ? rewarder.guid : 0, planned);
-                break;
-            }
-            auto effect = ScriptQuestEffect(player, ScriptQuestEffect.Kind.kill, entry, rewarder !is null ? rewarder.guid : 0);
-            if (planned !is null)
-                planned.add(effect);
-            else
-                effect.apply();
+            killCreditCommand(call);
             break;
-        }
         case ScriptCommand.respawnGameObject:
             scriptObjectPlacement(map, step.datalong ? scriptGameObjectGuid(step.datalong, map.id) : source.guid,
                 step.datalong2, ScriptGameObject.Action.respawn, planned);
@@ -2419,14 +2336,8 @@ mixin template DbScriptRunner()
             break;
         }
         case ScriptCommand.openDoor, ScriptCommand.closeDoor:
-        {
-            import dmangos.world.objects : highGuidOf, HighGuid;
-
-            const guid = step.datalong ? scriptGameObjectGuid(step.datalong, map.id)
-                : highGuidOf(source.guid) == HighGuid.gameObject ? source.guid : target.guid;
-            scriptOpenable(map, guid, step.datalong2, step.command == ScriptCommand.openDoor, planned);
+            openDoorCommand(call);
             break;
-        }
         case ScriptCommand.removeAura:
             if (creature !is null && creature.ai !is null)
                 creature.ai.scriptRemoveAura(creature.guid, step.datalong);
@@ -2434,6 +2345,220 @@ mixin template DbScriptRunner()
                 session.auraRemovedBy(step.datalong);
             break;
         case ScriptCommand.castSpell:
+            castSpellCommand(call);
+            break;
+        case ScriptCommand.despawnSelf:
+            despawnSelfCommand(call);
+            break;
+        case ScriptCommand.setFaction:
+            setFactionCommand(call);
+            break;
+        case ScriptCommand.morphToEntryOrModel, ScriptCommand.mountToEntryOrModel:
+            morphToEntryOrModelCommand(call);
+            break;
+        case ScriptCommand.moveTo:
+            if (creature !is null)
+                scriptMoveTo(step, map, creature, target);
+            break;
+        case ScriptCommand.movement:
+            movementCommand(call);
+            break;
+        case ScriptCommand.pauseWaypoints:
+            import dmangos.world.creatures.motion : WaypointMovement;
+
+            if (creature !is null)
+                if (auto path = cast(WaypointMovement) creature.generator)
+                {
+                    path.paused = step.datalong != 0;
+                    map.wake(creature.guid);
+                }
+            break;
+        case ScriptCommand.sendAiEvent:
+            sendAiEventCommand(call);
+            break;
+        case ScriptCommand.standState:
+            if (creature !is null && creature.ai !is null)
+                creature.ai.scriptStandState(step.datalong);
+            break;
+        case ScriptCommand.modifyNpcFlags:
+            modifyNpcFlagsCommand(call);
+            break;
+        case ScriptCommand.setFacing:
+            setFacingCommand(call);
+            break;
+        case ScriptCommand.setWorldState:
+            setWorldStateCommand(call);
+            break;
+        case ScriptCommand.startRelayScript:
+            startRelayScriptCommand(call);
+            break;
+        default:
+            trace!"database script %s: command %s not handled"(step.id, step.command);
+            break;
+        }
+        return false;
+    }
+
+    /**
+     * What a step's command runs with (`executeScriptCommand`). Each command's function takes it by value: what
+     * a staged step does after the commit (`planned.afterCommit`) keeps its own copy.
+     */
+    private static struct ScriptCall
+    {
+        import dmangos.world.character : Character;
+
+        DbScriptType type;
+        const(DbScriptStep)* step; /// only while the command runs
+        Map map;
+        ScriptThing source;
+        ScriptThing target;
+        Character player; /// the player it began with, if one
+        Creature creature; /// the source, if a creature
+        OutdoorScriptStep* planned; /// a step outdoors on a node in a cluster: what it does, staged
+    }
+
+    /// `executeScriptCommand`'s `talk`.
+    private void talkCommand(ScriptCall call)
+    {
+        with (call)
+        {
+            if (creature is null || creature.ai is null)
+                return;
+            int text = step.dataint[0];
+            if (step.datalong)
+            {
+                const group = data.eventAi.textGroups.get(step.datalong, null);
+                if (group.length == 0)
+                    return;
+                text = group[uniform(0, group.length)];
+            }
+            else if (step.dataint[1])
+            {
+                size_t filled = 1;
+                while (filled < 4 && step.dataint[filled])
+                    ++filled;
+                text = step.dataint[uniform(0, filled)];
+            }
+            if (text > 0)
+                creature.ai.scriptText(text, target.guid);
+            return;
+        }
+    }
+
+    /// `executeScriptCommand`'s `emote`.
+    private void emoteCommand(ScriptCall call)
+    {
+        with (call)
+        {
+            if (creature is null || creature.ai is null)
+                return; // a player's emote: not yet
+            uint[] emotes = [step.datalong];
+            foreach (e; step.dataint)
+            {
+                if (!e)
+                    break;
+                emotes ~= cast(uint) e;
+            }
+            creature.ai.scriptEmote(emotes[uniform(0, emotes.length)]);
+            return;
+        }
+    }
+
+    /// `executeScriptCommand`'s `flagSet` and `flagRemove`.
+    private void flagSetCommand(ScriptCall call)
+    {
+        import dmangos.world.objects.updatefields;
+
+        with (call)
+        {
+            if (creature is null || step.datalong <= 3 || step.datalong >= UNIT_END)
+                return;
+            const now = creature.values[step.datalong];
+            creature.values.setSlot(step.datalong, step.command == ScriptCommand.flagSet ? now | step.datalong2
+                : now & ~step.datalong2);
+            map.flushCreature(creature);
+            return;
+        }
+    }
+
+    /// `executeScriptCommand`'s `questExplored`.
+    private void questExploredCommand(ScriptCall call)
+    {
+        with (call)
+        {
+            const place = source.creatureOrGo ? source : (target.creatureOrGo ? target : ScriptThing.init);
+            if (step.datalong2 && !place.exists)
+                return;
+            if (player is null)
+            {
+                // Another node may simulate the player: from its copy here, the distance can be checked.
+                const elsewhere = remoteScriptPlayer(source, target);
+                if (!elsewhere.guid || (step.datalong2 && elsewhere.mirror is null))
+                    return;
+                bool far = place.creature !is null && !place.creature.alive;
+                if (!far && step.datalong2)
+                    far = distanceSq(place.position, elsewhere.position) > float(step.datalong2) ^^ 2;
+                creditRemoteScriptPlayer(map, elsewhere.guid,
+                    far ? ScriptQuestCredit.Kind.failed : ScriptQuestCredit.Kind.explored, step.datalong, 0, planned);
+                return;
+            }
+            bool fail = place.creature !is null && !place.creature.alive;
+            if (!fail && step.datalong2)
+                fail = distanceSq(place.position, player.character.position) > float(step.datalong2) ^^ 2;
+            alias Kind = ScriptQuestEffect.Kind;
+            auto effect = ScriptQuestEffect(player, fail ? Kind.failed : Kind.explored, step.datalong);
+            if (planned !is null)
+                planned.add(effect);
+            else
+                effect.apply();
+            return;
+        }
+    }
+
+    /// `executeScriptCommand`'s `killCredit`.
+    private void killCreditCommand(ScriptCall call)
+    {
+        with (call)
+        {
+            auto rewarder = source.creature !is null ? source.creature : target.creature;
+            const entry = step.datalong ? step.datalong : (rewarder !is null ? rewarder.template_.entry : 0);
+            if (entry == 0)
+                return;
+            if (player is null)
+            {
+                const elsewhere = remoteScriptPlayer(source, target);
+                if (elsewhere.guid)
+                    creditRemoteScriptPlayer(map, elsewhere.guid, ScriptQuestCredit.Kind.kill, entry,
+                        rewarder !is null ? rewarder.guid : 0, planned);
+                return;
+            }
+            auto effect = ScriptQuestEffect(player, ScriptQuestEffect.Kind.kill, entry, rewarder !is null ? rewarder.guid : 0);
+            if (planned !is null)
+                planned.add(effect);
+            else
+                effect.apply();
+            return;
+        }
+    }
+
+    /// `executeScriptCommand`'s `openDoor` and `closeDoor`.
+    private void openDoorCommand(ScriptCall call)
+    {
+        with (call)
+        {
+            import dmangos.world.objects : highGuidOf, HighGuid;
+
+            const guid = step.datalong ? scriptGameObjectGuid(step.datalong, map.id)
+                : highGuidOf(source.guid) == HighGuid.gameObject ? source.guid : target.guid;
+            scriptOpenable(map, guid, step.datalong2, step.command == ScriptCommand.openDoor, planned);
+            return;
+        }
+    }
+
+    /// `executeScriptCommand`'s `castSpell`.
+    private void castSpellCommand(ScriptCall call)
+    {
+        with (call)
         {
             uint spell = step.datalong;
             size_t filled;
@@ -2453,9 +2578,14 @@ mixin template DbScriptRunner()
             }
             else if (auto session = cast(typeof(player)) onlinePlayer(source.guid))
                 session.spells.castTriggeredAt(spell, at.guid);
-            break;
+            return;
         }
-        case ScriptCommand.despawnSelf:
+    }
+
+    /// `executeScriptCommand`'s `despawnSelf`.
+    private void despawnSelfCommand(ScriptCall call)
+    {
+        with (call)
         {
             auto who = target.creature !is null ? target.creature : creature;
             if (who !is null && who.ai !is null)
@@ -2464,18 +2594,25 @@ mixin template DbScriptRunner()
                 who.ai.scriptDespawn(step.datalong);
                 map.wake(who.guid);
             }
-            break;
+            return;
         }
-        case ScriptCommand.setFaction:
+    }
+
+    /// `executeScriptCommand`'s `setFaction`.
+    private void setFactionCommand(ScriptCall call)
+    {
+        import dmangos.world.objects.updatefields;
+
+        with (call)
         {
             if (planned !is null && source.mirror !is null)
             {
-                const row = step;
+                const row = *step;
                 planned.afterCommit ~= () { dispatchScriptCommand(type, row, map, source, target); };
-                break;
+                return;
             }
             if (creature is null)
-                break;
+                return;
             const faction = step.datalong ? step.datalong : creature.template_.faction;
             void apply()
             {
@@ -2504,13 +2641,20 @@ mixin template DbScriptRunner()
                     apply();
                 };
             }
-            break;
+            return;
         }
-        case ScriptCommand.morphToEntryOrModel, ScriptCommand.mountToEntryOrModel:
+    }
+
+    /// `executeScriptCommand`'s `morphToEntryOrModel` and `mountToEntryOrModel`.
+    private void morphToEntryOrModelCommand(ScriptCall call)
+    {
+        import dmangos.world.objects.updatefields;
+
+        with (call)
         {
             // A model (with the additional flag), or the model of a creature entry; 0 puts its own back (or dismounts).
             if (creature is null)
-                break;
+                return;
             import dmangos.world.creatures.creature : chooseDisplay;
 
             uint display = step.datalong;
@@ -2519,7 +2663,7 @@ mixin template DbScriptRunner()
                 const t = step.datalong in data.creatureTemplates;
                 display = t is null ? 0 : chooseDisplay(*t, spawnRandom);
                 if (display == 0)
-                    break;
+                    return;
             }
             if (step.command == ScriptCommand.mountToEntryOrModel)
                 creature.values.set!UNIT_FIELD_MOUNTDISPLAYID(display);
@@ -2527,13 +2671,14 @@ mixin template DbScriptRunner()
                 creature.values.set!UNIT_FIELD_DISPLAYID(display ? display
                     : creature.values.get!UNIT_FIELD_NATIVEDISPLAYID);
             map.flushCreature(creature);
-            break;
+            return;
         }
-        case ScriptCommand.moveTo:
-            if (creature !is null)
-                scriptMoveTo(step, map, creature, target);
-            break;
-        case ScriptCommand.movement:
+    }
+
+    /// `executeScriptCommand`'s `movement`.
+    private void movementCommand(ScriptCall call)
+    {
+        with (call)
         {
             // `MovementType`: 0 standing, 1 wandering (so far, or as its spawn says), 2 a path round and round,
             // 4 a path there and back: path `datalong2` (0: its own), of `waypoint_path` if `datalong3` has 2.
@@ -2541,61 +2686,59 @@ mixin template DbScriptRunner()
             import dmangos.vmap.math : Vector3;
 
             if (creature is null)
-                break;
+                return;
             const s = creature.spawn;
             switch (step.datalong)
             {
             case MotionType.idle:
                 creature.generator = new IdleMovement;
-                break;
+                return;
             case MotionType.random:
                 creature.generator = new WanderMovement(Vector3(s.x, s.y, s.z),
                     step.datalong2 ? float(step.datalong2) : s.wanderDistance, false);
-                break;
+                return;
             case MotionType.waypoint, MotionType.linearWaypoint:
                 const fromTable = (step.datalong3 & 2) != 0;
                 const path = data.waypoints.pathFor(s.entry, s.guid, step.datalong2, fromTable);
                 if (path.length == 0)
-                    return false;
+                    return;
                 creature.generator = new WaypointMovement(path, step.datalong == MotionType.linearWaypoint,
                     step.datalong2, fromTable);
-                break;
+                return;
             default:
-                return false;
+                return;
             }
             creature.generator.initialize(creature, map);
             map.wake(creature.guid);
-            break;
+            return;
         }
-        case ScriptCommand.pauseWaypoints:
-            import dmangos.world.creatures.motion : WaypointMovement;
+    }
 
-            if (creature !is null)
-                if (auto path = cast(WaypointMovement) creature.generator)
-                {
-                    path.paused = step.datalong != 0;
-                    map.wake(creature.guid);
-                }
-            break;
-        case ScriptCommand.sendAiEvent:
+    /// `executeScriptCommand`'s `sendAiEvent`.
+    private void sendAiEventCommand(ScriptCall call)
+    {
+        with (call)
         {
             // An AI event of its type from the source: to the creatures around (within datalong2), or to the target.
             if (creature is null || creature.ai is null)
-                break;
+                return;
             if (step.datalong2)
                 creature.ai.scriptThrowAiEvent(step.datalong, step.datalong2, target.guid);
             else if (target.creature !is null && target.creature.ai !is null)
                 target.creature.ai.aiEventFrom(step.datalong, creature, target.guid, map);
-            break;
+            return;
         }
-        case ScriptCommand.standState:
-            if (creature !is null && creature.ai !is null)
-                creature.ai.scriptStandState(step.datalong);
-            break;
-        case ScriptCommand.modifyNpcFlags:
+    }
+
+    /// `executeScriptCommand`'s `modifyNpcFlags`.
+    private void modifyNpcFlagsCommand(ScriptCall call)
+    {
+        import dmangos.world.objects.updatefields;
+
+        with (call)
         {
             if (creature is null)
-                break;
+                return;
             const flags = creature.values.get!UNIT_NPC_FLAGS;
             uint changed = flags;
             if (step.datalong2 == 0)
@@ -2606,12 +2749,17 @@ mixin template DbScriptRunner()
                 changed ^= step.datalong;
             creature.values.set!UNIT_NPC_FLAGS(changed);
             map.flushCreature(creature);
-            break;
+            return;
         }
-        case ScriptCommand.setFacing:
+    }
+
+    /// `executeScriptCommand`'s `setFacing`.
+    private void setFacingCommand(ScriptCall call)
+    {
+        with (call)
         {
             if (creature is null || !target.exists)
-                break;
+                return;
             import std.math : atan2;
             import dmangos.vmap.math : Vector3;
             import dmangos.world.creatures.motion : launch;
@@ -2621,12 +2769,17 @@ mixin template DbScriptRunner()
             if (creature.spline.finalized
                 && launch(creature, map, [Vector3(from.x, from.y, from.z), Vector3(from.x, from.y, from.z)], true, facing))
                 map.wake(creature.guid);
-            break;
+            return;
         }
-        case ScriptCommand.setWorldState:
+    }
+
+    /// `executeScriptCommand`'s `setWorldState`.
+    private void setWorldStateCommand(ScriptCall call)
+    {
+        with (call)
         {
             if (step.dataint[0] <= 0)
-                break;
+                return;
             const state = OutdoorWorldState(map.id, cast(uint) step.dataint[0], step.dataint[1]);
             if (planned !is null)
                 planned.worldStates ~= state;
@@ -2637,9 +2790,14 @@ mixin template DbScriptRunner()
                 database.saveOutdoorWorldState(config.realmId, state);
                 conditions.outdoorWorldStates[map.id][state.id] = state.value;
             }
-            break;
+            return;
         }
-        case ScriptCommand.startRelayScript:
+    }
+
+    /// `executeScriptCommand`'s `startRelayScript`.
+    private void startRelayScriptCommand(ScriptCall call)
+    {
+        with (call)
         {
             ulong remoteHome = noCell;
             if (planned !is null && source.mirror !is null)
@@ -2647,14 +2805,14 @@ mixin template DbScriptRunner()
                 remoteHome = forwardedRelayHome(map, source);
                 if (remoteHome == noCell)
                 {
-                    const row = step;
+                    const row = *step;
                     planned.afterCommit ~= () { dispatchScriptCommand(type, row, map, source, target); };
-                    break;
+                    return;
                 }
             }
             const relay = step.datalong2 ? data.dbScripts.randomRelay(step.datalong2) : step.datalong;
             if (!relay)
-                break;
+                return;
             if (planned is null)
                 startScript(DbScriptType.relay, relay, map, source.guid, target.guid);
             else if (const steps = data.dbScripts.steps(DbScriptType.relay, relay))
@@ -2675,14 +2833,10 @@ mixin template DbScriptRunner()
                 if (remoteHome == noCell)
                     planned.relays ~= run;
             }
-            break;
+            return;
         }
-        default:
-            trace!"database script %s: command %s not handled"(step.id, step.command);
-            break;
-        }
-        return false;
     }
+
 }
 
 unittest
