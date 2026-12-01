@@ -259,7 +259,7 @@ final class Chat
     /// Everyone within `range` yards hears it, the speaker included (say, yell, text emotes).
     void sayAround(ChatType type, Language language, string text, float range)
     {
-        if (me.teleporting == Teleport.far)
+        if (me.travel.teleporting == Teleport.far)
             return;
         const said = chatPacket(type, language, me.player.guid, text, me.player.chatTag);
         auto copy = type == ChatType.CHAT_MSG_EMOTE ? me.battlefield.current() : null;
@@ -339,7 +339,7 @@ final class Chat
     @Handles(Opcode.CMSG_TEXT_EMOTE, WorldState.inWorld)
     void handleTextEmote(const ClientTextEmote request)
     {
-        if (me.teleporting == Teleport.far)
+        if (me.travel.teleporting == Teleport.far)
             return;
         enum : uint { oneshotNone = 0, stateSleep = 12, stateSit = 13, stateKneel = 68 }
         const textEntry = env.clientData.emotesText.lookup(request.textEmote);

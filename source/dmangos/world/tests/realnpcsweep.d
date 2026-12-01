@@ -884,7 +884,7 @@ private final class NpcSweeper
                 if (landing)
                 {
                     pullInFlight = false;
-                    pullLanded = me.player.position == report.position && me.spellPull.speed == 0;
+                    pullLanded = me.player.position == report.position && me.moveOrders.spellPull.speed == 0;
                 }
             }
             foreach (i; 0 .. 3)

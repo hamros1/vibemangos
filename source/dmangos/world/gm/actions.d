@@ -87,7 +87,7 @@ package(dmangos.world):
         import dmangos.protocol.movement : forceSpeedChange, speedSet;
 
         foreach (type; [MoveType.run, MoveType.swim, MoveType.runBack])
-            me.deliver(forceSpeedChange(type, me.player.guid, me.moveOrderCounter++, speed));
+            me.deliver(forceSpeedChange(type, me.player.guid, me.moveOrders.counter++, speed));
         if (!me.transferring)
             foreach (type; [MoveType.run, MoveType.swim, MoveType.runBack])
             {
@@ -101,7 +101,7 @@ package(dmangos.world):
     /// An order that only names the player: root, unroot, water walk, land walk.
     package(dmangos.world) void sendMovementOrder(imported!"dmangos.protocol.movement".MoveOrder order)
     {
-        me.deliver(imported!"dmangos.protocol.movement".movementOrder(order, me.player.guid, me.moveOrderCounter++));
+        me.deliver(imported!"dmangos.protocol.movement".movementOrder(order, me.player.guid, me.moveOrders.counter++));
     }
 
     /// A spell learned by a GM's command: the spellbook, `SMSG_LEARNED_SPELL`, and `character_spell`.

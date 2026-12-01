@@ -323,7 +323,7 @@ private:
         if (group !is null && (group.isRaid || !loggingOut))
             group.updatePlayerOnlineStatus(this, false);
         player = null;
-        teleporting = Teleport.none;
+        travel.teleporting = Teleport.none;
         state_ = WorldState.characterScreen;
         connection.playing = null; // the connection is back at the character screen
         if (homeNode) // simulated here for another node's client: it hears, and this session ends
@@ -353,7 +353,7 @@ private:
         import core.time : seconds;
         import dmangos.world.instances.bgqueue : battlegroundOfMap;
 
-        if (cluster.regionOwnerAround is null || teleporting != Teleport.none || loggingOut || transferring)
+        if (cluster.regionOwnerAround is null || travel.teleporting != Teleport.none || loggingOut || transferring)
             return 0;
         if (context.draining)
         {
@@ -480,7 +480,7 @@ private:
     {
         if (!owner || owner == env.node || context.playerRelay is null || !env.canWrite())
             return false;
-        if (teleporting != Teleport.none || loggingOut || transferring || dueling.duel !is null || trading.tradeSide !is null)
+        if (travel.teleporting != Teleport.none || loggingOut || transferring || dueling.duel !is null || trading.tradeSide !is null)
             return false;
         info!"%s: '%s' acts at %s, which node %s simulates: moving there"(remoteAddress, player.data.name,
             target & 0xFFFF_FFFF, owner);
@@ -540,7 +540,7 @@ private:
         // number: the next one goes on from there.
         plain = null;
         const carried = HandoffCarried(map.knownTo(player.guid), action, instanceId_, entryMap, entryPoint, address,
-            build, moveOrderCounter, player.speeds);
+            build, moveOrders.counter, player.speeds);
         encode(plain, carried);
         w.putBytes(plain);
         static foreach (part; imported!"std.traits".EnumMembers!Carried)
@@ -646,7 +646,7 @@ private:
         entryPoint = carried.entryPoint;
         carriedAddress = carried.address;
         build = carried.build;
-        moveOrderCounter = carried.moveOrderCounter;
+        moveOrders.counter = carried.moveOrderCounter;
         const speeds = carried.speeds;
 
         import std.typecons : Nullable;
@@ -799,7 +799,7 @@ private:
         logoutRequestedAt = env.now();
         loggingOut = true;
         player.setLogoutStun(true);
-        deliver(imported!"dmangos.protocol.movement".movementOrder(imported!"dmangos.protocol.movement".MoveOrder.root, player.guid, moveOrderCounter++));
+        deliver(imported!"dmangos.protocol.movement".movementOrder(imported!"dmangos.protocol.movement".MoveOrder.root, player.guid, moveOrders.counter++));
         flushPlayerChanges();
     }
 
@@ -811,7 +811,7 @@ private:
             return;
         loggingOut = false;
         player.setLogoutStun(false);
-        deliver(imported!"dmangos.protocol.movement".movementOrder(imported!"dmangos.protocol.movement".MoveOrder.unroot, player.guid, moveOrderCounter++));
+        deliver(imported!"dmangos.protocol.movement".movementOrder(imported!"dmangos.protocol.movement".MoveOrder.unroot, player.guid, moveOrders.counter++));
         flushPlayerChanges();
     }
 
