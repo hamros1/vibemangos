@@ -93,6 +93,31 @@ final class Chat
     {
         if (chat.language == Language.LANG_ADDON)
             return; // addon messages are ignored
+        if (flooding() || muted(chat.type))
+            return;
+        const language = spokenLanguage(chat);
+        if (chat.type == ChatType.CHAT_MSG_AFK || chat.type == ChatType.CHAT_MSG_DND)
+            return setAway(chat.type, chat.text);
+        if (chat.text.length == 0)
+            return;
+        switch (chat.type)
+        {
+        case ChatType.CHAT_MSG_SAY, ChatType.CHAT_MSG_YELL, ChatType.CHAT_MSG_PARTY, ChatType.CHAT_MSG_RAID,
+            ChatType.CHAT_MSG_RAID_LEADER, ChatType.CHAT_MSG_RAID_WARNING, ChatType.CHAT_MSG_GUILD,
+            ChatType.CHAT_MSG_OFFICER, ChatType.CHAT_MSG_CHANNEL:
+            if (me.commands.parseCommands(chat.text))
+                return;
+            break;
+        default:
+            break;
+        }
+        sendChat(chat, language);
+    }
+
+    /// Flood protection: a player without permissions who says more than `floodLines` in `floodSeconds` is told
+    /// to wait (`floodMessage`), and true.
+    private bool flooding()
+    {
         const config = env.settings;
         const now = env.unixTime;
         if (!me.isStaff && config.floodLines && config.floodSeconds)
@@ -107,20 +132,36 @@ final class Chat
                 if (config.floodMessage)
                     me.systemMessage(format!("Your message has triggered serverside flood protection. "
                         ~ "You can speak again in %s seconds.")(floodTime - now));
-                return;
+                return true;
             }
         }
-        switch (chat.type)
+        return false;
+    }
+
+    /// True (and told) if a moderator muted the player (`.account mute`) and the chat type is one the mute silences.
+    private bool muted(ChatType type)
+    {
+        const now = env.unixTime;
+        switch (type)
         {
         case ChatType.CHAT_MSG_EMOTE, ChatType.CHAT_MSG_SAY, ChatType.CHAT_MSG_YELL, ChatType.CHAT_MSG_WHISPER,
             ChatType.CHAT_MSG_CHANNEL:
             if (me.account.muteTime && me.account.muteTime >= now) // `.account mute`
-                return me.systemMessage("Your voice is currently muted by a moderator.");
+            {
+                me.systemMessage("Your voice is currently muted by a moderator.");
+                return true;
+            }
             break;
         default:
             break;
         }
+        return false;
+    }
 
+    /// The language a message goes out in: understood by all from staff and with shared chat, a curse's tongue.
+    private Language spokenLanguage(const ClientChat chat)
+    {
+        const config = env.settings;
         // The `c` permission, and with shared chat everyone, are understood by all.
         Language language = chat.language;
         if (me.allowsStaff("staff.support") || config.allowTwoSideInteractionChat)
@@ -139,23 +180,13 @@ final class Chat
                     if ((aura.effects & (1 << i)) && aura.type(i) == AuraType.modLanguage)
                         language = cast(Language) aura.misc(i);
         }
+        return language;
+    }
 
-        if (chat.type == ChatType.CHAT_MSG_AFK || chat.type == ChatType.CHAT_MSG_DND)
-            return setAway(chat.type, chat.text);
-        if (chat.text.length == 0)
-            return;
-        switch (chat.type)
-        {
-        case ChatType.CHAT_MSG_SAY, ChatType.CHAT_MSG_YELL, ChatType.CHAT_MSG_PARTY, ChatType.CHAT_MSG_RAID,
-            ChatType.CHAT_MSG_RAID_LEADER, ChatType.CHAT_MSG_RAID_WARNING, ChatType.CHAT_MSG_GUILD,
-            ChatType.CHAT_MSG_OFFICER, ChatType.CHAT_MSG_CHANNEL:
-            if (me.commands.parseCommands(chat.text))
-                return;
-            break;
-        default:
-            break;
-        }
-
+    /// The message to those who hear it, by its type.
+    private void sendChat(const ClientChat chat, Language language)
+    {
+        const config = env.settings;
         switch (chat.type)
         {
         case ChatType.CHAT_MSG_SAY:
@@ -195,27 +226,8 @@ final class Chat
                 me.player.chatTag));
             break;
         case ChatType.CHAT_MSG_CHANNEL:
-        {
-            import dmangos.world.data.clientdata : Team;
-            import dmangos.world.session.opcodes : languageSkills;
-
-            if (!me.allowsStaff("staff.support") && !config.allowTwoSideInteractionChat)
-            {
-                if (chat.language != Language.LANG_UNIVERSAL)
-                {
-                    const skill = chat.language in languageSkills;
-                    if (skill is null)
-                        return me.systemMessage("Unknown language.");
-                    if (!me.player.skillValue(*skill)[1])
-                        return me.systemMessage("You have not learned that language.");
-                }
-                if (language == Language.LANG_UNIVERSAL)
-                    language = env.clientData.teamForRace(me.player.data.race) == Team.horde
-                        ? Language.LANG_ORCISH : Language.LANG_COMMON;
-            }
-            context.channelCommand(me, ChannelOp.say, chat.channel, chat.text, language);
+            channelChat(chat, language);
             break;
-        }
         case ChatType.CHAT_MSG_BATTLEGROUND, ChatType.CHAT_MSG_BATTLEGROUND_LEADER:
             if (me.commands.parseCommands(chat.text))
                 return;
@@ -229,6 +241,29 @@ final class Chat
             trace!"%s: chat type %s is not supported yet"(me.remoteAddress, chat.type);
             break;
         }
+    }
+
+    /// A message to a channel: in a language the player knows, its own side's for one understood by all.
+    private void channelChat(const ClientChat chat, Language language)
+    {
+        import dmangos.world.data.clientdata : Team;
+        import dmangos.world.session.opcodes : languageSkills;
+
+        if (!me.allowsStaff("staff.support") && !env.settings.allowTwoSideInteractionChat)
+        {
+            if (chat.language != Language.LANG_UNIVERSAL)
+            {
+                const skill = chat.language in languageSkills;
+                if (skill is null)
+                    return me.systemMessage("Unknown language.");
+                if (!me.player.skillValue(*skill)[1])
+                    return me.systemMessage("You have not learned that language.");
+            }
+            if (language == Language.LANG_UNIVERSAL)
+                language = env.clientData.teamForRace(me.player.data.race) == Team.horde
+                    ? Language.LANG_ORCISH : Language.LANG_COMMON;
+        }
+        context.channelCommand(me, ChannelOp.say, chat.channel, chat.text, language);
     }
 
     /// Who is online, on this node and (in a cluster) on the others.

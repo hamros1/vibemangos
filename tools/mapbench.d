@@ -38,6 +38,7 @@ final class Viewer : Inhabitant
     UpdateData appearanceFor(const Inhabitant, uint t) const { return player.createForOthers(t, false); }
     uint appearanceKind(const Inhabitant) const { return 0; }
     void deliver(Opcode, const(ubyte)[]) { ++received; }
+    void deliver(const imported!"dmangos.protocol.packet".Packet) { ++received; }
 }
 
 final class Walker : Moving
