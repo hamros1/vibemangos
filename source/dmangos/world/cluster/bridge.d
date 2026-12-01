@@ -1064,13 +1064,13 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
             // For every player here.
             foreach (here; context.onlinePlayers)
                 if (here.character !is null)
-                    here.gmTargeted(m, sink, (GmRemote back) {});
+                    here.asGmTarget.gmTargeted(m, sink, (GmRemote back) {});
             return;
         }
         auto session = context.onlinePlayer(m.target);
         if (session is null || session.character is null)
             return sink.red("Player is not online at the moment.");
-        session.gmTargeted(m, sink, (GmRemote back) { node.sendTo(peer, back); });
+        session.asGmTarget.gmTargeted(m, sink, (GmRemote back) { node.sendTo(peer, back); });
     }
 
     /// On the coordinator: groups for the other nodes' mirrors.

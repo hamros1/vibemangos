@@ -323,8 +323,20 @@ unittest
 
 /// Commands typed in chat: matched against the catalog, checked against the player's access, run; and the
 /// system messages, selections and `.modify` field rows the handlers share.
-mixin template ChatCommands()
+final class Commands
 {
+    import dmangos.world.character : Character;
+    import dmangos.world.session : Handles, WorldState;
+    import dmangos.bytes;
+
+    private Character me;
+
+    ///
+    this(Character me)
+    {
+        this.me = me;
+    }
+
     import std.format : format;
     import dmangos.log : trace;
     import dmangos.world.social.chatstyle : systemChatText;
@@ -336,7 +348,7 @@ mixin template ChatCommands()
     import dmangos.protocol.chat : chatPacket;
     import dmangos.world.objects.updatefields : UNIT_END, UNIT_FIELD_MINDAMAGE, UNIT_FIELD_STAT1, UNIT_FIELD_TARGET;
 
-private:
+package(dmangos.world):
     enum methods = commandMethods(commandTable);
 
     /// A catalog row the typed words named, with its permission path and its preferred spelling.
@@ -362,10 +374,10 @@ private:
                     return true;
             return false;
         }
-        if (permission.alsoRequires.length && !gmAccess.allows(permission.alsoRequires))
+        if (permission.alsoRequires.length && !me.gmAccess.allows(permission.alsoRequires))
             return false;
-        return !permission.capability.length || gmAccess.allows(permission.capability)
-            || (permission.delegable && gmAccess.allows("command." ~ toLower(path)));
+        return !permission.capability.length || me.gmAccess.allows(permission.capability)
+            || (permission.delegable && me.gmAccess.allows("command." ~ toLower(path)));
     }
 
     /// The row of `table` named `word` (or abbreviated by it) that this player may run; null if none.
@@ -407,11 +419,11 @@ private:
     {
         if (!text.length || (text[0] != '!' && text[0] != '.') || (text.length > 1 && text[1] == '.'))
             return false;
-        refreshGmAccess();
-        const canOpen = gmAccess.grants.length != 0;
-        if (!canOpen && !env.settings.allowPlayerCommands)
+        me.refreshGmAccess();
+        const canOpen = me.gmAccess.grants.length != 0;
+        if (!canOpen && !me.env.settings.allowPlayerCommands)
             return false;
-        trace!"%s: '%s' (%s) typed %s"(remoteAddress, player.data.name, account.username, text);
+        trace!"%s: '%s' (%s) typed %s"(me.remoteAddress, me.player.data.name, me.account.username, text);
 
         string args = text[1 .. $];
         const match = readCommand(args);
@@ -423,7 +435,7 @@ private:
         {
             const row = actionFor(*match.row);
             if (row.unavailableReason.length)
-                redSystemMessage(row.unavailableReason);
+                me.redSystemMessage(row.unavailableReason);
             else if (!runCommand(*row, args))
                 showCommandHelp(match);
         }
@@ -456,7 +468,7 @@ private:
     /// The answer to a command that does not exist or this player may not use.
     package(dmangos.world) void unknownCommand()
     {
-        redSystemMessage("Command unavailable. Try .commands.");
+        me.redSystemMessage("Command unavailable. Try .commands.");
     }
 
     /// `.label` and the row's arguments.
@@ -469,11 +481,11 @@ private:
     package(dmangos.world) void showCommandHelp(const ref CommandMatch match)
     {
         const row = actionFor(*match.row);
-        blueSystemMessage(commandUsage(match.label, *row));
+        me.blueSystemMessage(commandUsage(match.label, *row));
         if (row.unavailableReason.length)
-            redSystemMessage(row.unavailableReason);
+            me.redSystemMessage(row.unavailableReason);
         else if (row.description.length)
-            systemMessage(row.description);
+            me.systemMessage(row.description);
     }
 
     /// The actions of the matched group (or the top-level commands, those starting with `filter`) this player
@@ -501,21 +513,21 @@ private:
         }
         if (!lines.length)
         {
-            redSystemMessage("No matching commands are available.");
+            me.redSystemMessage("No matching commands are available.");
             return;
         }
         lines.sort();
         if (match.row !is null)
         {
-            greenSystemMessage("." ~ match.label ~ " commands");
+            me.greenSystemMessage("." ~ match.label ~ " commands");
             foreach (line; lines)
-                systemMessage(line);
+                me.systemMessage(line);
         }
         else
         {
-            greenSystemMessage("Commands  ·  .help <command> for syntax");
+            me.greenSystemMessage("Commands  ·  .help <command> for syntax");
             foreach (chunk; lines.chunks(5))
-                systemMessage(chunk.join("  "));
+                me.systemMessage(chunk.join("  "));
         }
     }
 
@@ -542,9 +554,9 @@ private:
 
         // A handler is a function of a command module taking the player who typed it first (`commandHandler`), or
         // (honor's, which change the player's own standing) a method of its honor (`Honor`).
-        static if (__traits(hasMember, typeof(honor), member))
+        static if (__traits(hasMember, typeof(me.honor), member))
         {
-            alias method = __traits(getMember, typeof(honor), member);
+            alias method = __traits(getMember, typeof(me.honor), member);
             enum first = 0;
         }
         else
@@ -586,95 +598,9 @@ private:
             }
         }}
         static if (first)
-            return method(this, values);
+            return method(me, values);
         else
-            return __traits(getMember, honor, member)(values);
-    }
-
-    // -----------------------------------------------------------------------
-    // System messages
-    // -----------------------------------------------------------------------
-
-    /// A system message to this player, cut at 1023 bytes.
-    package(dmangos.world) void systemMessage(string text)
-    {
-        deliver(chatPacket(ChatType.CHAT_MSG_SYSTEM, Language.LANG_UNIVERSAL, 0, systemChatText(text)));
-    }
-
-    /// A system message in the colour `color`.
-    package(dmangos.world) void colorSystemMessage(ChatColor color, string text)
-    {
-        systemMessage(systemChatText(text, color));
-    }
-
-    /// A system message in light red.
-    package(dmangos.world) void redSystemMessage(string text)
-    {
-        colorSystemMessage(ChatColor.softRed, text);
-    }
-
-    /// A system message in green.
-    package(dmangos.world) void greenSystemMessage(string text)
-    {
-        colorSystemMessage(ChatColor.green, text);
-    }
-
-    /// A system message in light blue.
-    package(dmangos.world) void blueSystemMessage(string text)
-    {
-        colorSystemMessage(ChatColor.sky, text);
-    }
-
-    /// One system message per line of `text`.
-    package(dmangos.world) void sendMultilineMessage(string text)
-    {
-        import std.array : split;
-
-        auto lines = text.split('\n');
-        if (lines.length && lines[$ - 1].length == 0) // no message for the text after a final newline
-            lines = lines[0 .. $ - 1];
-        foreach (line; lines)
-            systemMessage(line);
-    }
-
-    /// A line in the GM command log, if there is one.
-    package(dmangos.world) void gmLog(string text)
-    {
-        context.writeGmLog(format!"Account %s [%s], IP %s, Player %s :: %s"(account.id, account.username,
-            remoteAddress, player is null ? "" : player.data.name, text));
-    }
-
-    // -----------------------------------------------------------------------
-    // Selections
-    // -----------------------------------------------------------------------
-
-    /// The selected player on this map, oneself if nothing is selected; null (with an error message if
-    /// `showError`) if the selection is not a player here.
-    package(dmangos.world) Character selectedCharacter(bool showError)
-    {
-        const guid = player.values.get!UNIT_FIELD_TARGET;
-        if (guid == 0)
-        {
-            if (showError)
-                greenSystemMessage("Targeting yourself.");
-            return this;
-        }
-        auto found = cast(Character) map.find(guid);
-        if (found is null && showError)
-            redSystemMessage("Select a player first.");
-        return found;
-    }
-
-    /// The selected creature, or null (with an error message if `showError`).
-    package(dmangos.world) Creature selectedCreature(bool showError)
-    {
-        const guid = player.values.get!UNIT_FIELD_TARGET;
-        Creature creature;
-        if (highGuidOf(guid) == HighGuid.unit)
-            creature = cast(Creature) map.findObject(guid);
-        if (creature is null && showError)
-            redSystemMessage("Select a creature first.");
-        return creature;
+            return __traits(getMember, me.honor, member)(values);
     }
 
     // -----------------------------------------------------------------------
@@ -708,7 +634,7 @@ private:
             const invalidValue = value == 0 && maximum > 0;
         if (invalidValue || hasMax && (maximum < value || maximum <= 0))
         {
-            redSystemMessage("Enter a valid value. A maximum must be positive and at least as large as the value.");
+            me.redSystemMessage("Enter a valid value. A maximum must be positive and at least as large as the value.");
             return true;
         }
 
@@ -732,31 +658,31 @@ private:
             const stored = slot == UNIT_FIELD_STAT1 ? value / 2 : value; // the agility row stores half the value
         else
             const stored = value;
-        if (auto target = selectedCharacter(false))
+        if (auto target = me.selectedCharacter(false))
         {
             const name = target.player.data.name;
-            gmLog(format!("used modify field value: %s, " ~ logFormat ~ " on %s")(fieldName, value, name));
-            greenSystemMessage(format!"You set the %s of %s to %s."(fieldName, name, shown));
-            target.greenSystemMessage(format!"%s set your %s to %s."(player.data.name, fieldName, shown));
+            me.gmLog(format!("used modify field value: %s, " ~ logFormat ~ " on %s")(fieldName, value, name));
+            me.greenSystemMessage(format!"You set the %s of %s to %s."(fieldName, name, shown));
+            target.greenSystemMessage(format!"%s set your %s to %s."(me.player.data.name, fieldName, shown));
             target.player.values.setSlot(slot, raw(stored));
             if (hasMax)
                 target.player.values.setSlot(maxSlot, raw(maximum));
             target.flushPlayerChanges();
         }
-        else if (auto creature = selectedCreature(false))
+        else if (auto creature = me.selectedCreature(false))
         {
             if (!(slot < UNIT_END && maxSlot < UNIT_END))
                 return false;
             const name = creature.template_.name;
-            greenSystemMessage(format!"Setting %s of %s to %s."(fieldName, name, shown));
-            gmLog(format!("used modify field value: [creature]%s, " ~ logFormat ~ " on %s")(fieldName, value, name));
+            me.greenSystemMessage(format!"Setting %s of %s to %s."(fieldName, name, shown));
+            me.gmLog(format!("used modify field value: [creature]%s, " ~ logFormat ~ " on %s")(fieldName, value, name));
             creature.values.setSlot(slot, raw(stored));
             if (hasMax)
                 creature.values.setSlot(maxSlot, raw(maximum));
-            map.flushObjectChanges(creature);
+            me.map.flushObjectChanges(creature);
         }
         else
-            redSystemMessage("Select a player or creature first.");
+            me.redSystemMessage("Select a player or creature first.");
         return true;
     }
 }

@@ -33,7 +33,7 @@ import dmangos.log;
 import dmangos.net.dispatch : DispatchResult, PacketDispatch;
 import dmangos.world.social.channelhandlers : Channels;
 import dmangos.world.session.charscreen : CharacterLogin;
-import dmangos.world.gm.commands : ChatCommands;
+import dmangos.world.gm.commands : Commands;
 import dmangos.world.gm.actions : GmActions;
 import dmangos.world.gm.access : GmAccess, readGmAccess;
 import dmangos.world.gm.targets : GmTargets;
@@ -91,6 +91,8 @@ import dmangos.world.objects.movement : Position;
 import dmangos.world.core.online : OnlinePlayer;
 import dmangos.world.character.player : DeathState, Player, PlayerFlags, Viewer;
 import dmangos.protocol.chat : chatPacket;
+import dmangos.world.objects : HighGuid, highGuidOf;
+import dmangos.world.social.chatstyle : ChatColor, systemChatText;
 import dmangos.world.session.opcodes;
 import dmangos.world.session.packets;
 
@@ -128,7 +130,7 @@ final class Character : OnlinePlayer, Looter
     /// The connection its client talks through (here, or relaying to its home node).
     WorldSession connection;
 
-    mixin PacketDispatch!(Handles, "taxi", "mailbox", "auctioneer", "reputations", "talents", "trading", "dueling", "channels", "contacts", "enchanting", "professions", "homebind", "guardians", "crowdControl", "mounting", "pvp", "rituals", "durability", "grouping", "explorer", "itemUse", "procs", "moveOrders", "surroundings", "death", "looting", "bags", "honor", "physicalClasses", "spells", "petAuras", "pets", "scriptHooks", "classRules", "auras", "quests", "npcs", "effects", "melee", "travel", "objects", "guild", "zonePvp", "battlefield");
+    mixin PacketDispatch!(Handles, "taxi", "mailbox", "auctioneer", "reputations", "talents", "trading", "dueling", "channels", "contacts", "enchanting", "professions", "homebind", "guardians", "crowdControl", "mounting", "pvp", "rituals", "durability", "grouping", "explorer", "itemUse", "procs", "moveOrders", "surroundings", "death", "looting", "asGmTarget", "gmActions", "commands", "bags", "honor", "physicalClasses", "spells", "petAuras", "pets", "scriptHooks", "classRules", "auras", "quests", "npcs", "effects", "melee", "travel", "objects", "guild", "zonePvp", "battlefield");
 
     Taxi taxi; /// flight masters and the flight under way (`dmangos.world.character.taxihandlers`)
     Surroundings surroundings; /// the player in its surroundings: water, lava and slime, falls, the breath and fatigue bars
@@ -179,6 +181,9 @@ final class Character : OnlinePlayer, Looter
     PhysicalClasses physicalClasses; /// the physical classes' rules: warriors' stances, hunters' stings, traps and heals (`dmangos.world.spells.physicalclasses`)
     Honor honor; /// honor: kills, points, ranks and their days (`dmangos.world.combat.honor`)
     Bags bags; /// the player's bags: moving, splitting, destroying and wrapping items, the bank, buying, selling and repairs (`dmangos.world.character.itemhandlers`)
+    Commands commands; /// GM chat commands: matching, checking and running them, their help (`dmangos.world.gm.commands`)
+    GmActions gmActions; /// what GM commands do to the player who typed them or names: levels, skills, items, spells, saves, world texts (`dmangos.world.gm.actions`)
+    GmTargets asGmTarget; /// the player as a GM command's target: kicked, banned, summoned, revived, renamed (`dmangos.world.gm.targets`)
     Looting looting; /// loot windows, rolls, kill rewards and items stored from loot (`dmangos.world.character.loothandlers`)
 
     // `Looter`: what loot asks of the player, done by its looting part.
@@ -319,6 +324,9 @@ final class Character : OnlinePlayer, Looter
         grouping = new Grouping(this);
         death = new Death(this);
         looting = new Looting(this);
+        asGmTarget = new GmTargets(this);
+        gmActions = new GmActions(this);
+        commands = new Commands(this);
         bags = new Bags(this);
         honor = new Honor(this);
         physicalClasses = new PhysicalClasses(this);
@@ -1002,6 +1010,92 @@ private:
         flushPlayerChanges();
     }
 
+    // -----------------------------------------------------------------------
+    // System messages
+    // -----------------------------------------------------------------------
+
+    /// A system message to this player, cut at 1023 bytes.
+    package(dmangos.world) void systemMessage(string text)
+    {
+        deliver(chatPacket(ChatType.CHAT_MSG_SYSTEM, Language.LANG_UNIVERSAL, 0, systemChatText(text)));
+    }
+
+    /// A system message in the colour `color`.
+    package(dmangos.world) void colorSystemMessage(ChatColor color, string text)
+    {
+        systemMessage(systemChatText(text, color));
+    }
+
+    /// A system message in light red.
+    package(dmangos.world) void redSystemMessage(string text)
+    {
+        colorSystemMessage(ChatColor.softRed, text);
+    }
+
+    /// A system message in green.
+    package(dmangos.world) void greenSystemMessage(string text)
+    {
+        colorSystemMessage(ChatColor.green, text);
+    }
+
+    /// A system message in light blue.
+    package(dmangos.world) void blueSystemMessage(string text)
+    {
+        colorSystemMessage(ChatColor.sky, text);
+    }
+
+    /// One system message per line of `text`.
+    package(dmangos.world) void sendMultilineMessage(string text)
+    {
+        import std.array : split;
+
+        auto lines = text.split('\n');
+        if (lines.length && lines[$ - 1].length == 0) // no message for the text after a final newline
+            lines = lines[0 .. $ - 1];
+        foreach (line; lines)
+            systemMessage(line);
+    }
+
+    /// A line in the GM command log, if there is one.
+    package(dmangos.world) void gmLog(string text)
+    {
+        context.writeGmLog(format!"Account %s [%s], IP %s, Player %s :: %s"(account.id, account.username,
+            remoteAddress, player is null ? "" : player.data.name, text));
+    }
+
+    // -----------------------------------------------------------------------
+    // Selections
+    // -----------------------------------------------------------------------
+
+    /// The selected player on this map, oneself if nothing is selected; null (with an error message if
+    /// `showError`) if the selection is not a player here.
+    package(dmangos.world) Character selectedCharacter(bool showError)
+    {
+        const guid = player.values.get!UNIT_FIELD_TARGET;
+        if (guid == 0)
+        {
+            if (showError)
+                greenSystemMessage("Targeting yourself.");
+            return this;
+        }
+        auto found = cast(Character) map.find(guid);
+        if (found is null && showError)
+            redSystemMessage("Select a player first.");
+        return found;
+    }
+
+    /// The selected creature, or null (with an error message if `showError`).
+    package(dmangos.world) Creature selectedCreature(bool showError)
+    {
+        const guid = player.values.get!UNIT_FIELD_TARGET;
+        Creature creature;
+        if (highGuidOf(guid) == HighGuid.unit)
+            creature = cast(Creature) map.findObject(guid);
+        if (creature is null && showError)
+            redSystemMessage("Select a creature first.");
+        return creature;
+    }
+
     /// The character's inventory (its player's).
     package(dmangos.world) @property imported!"dmangos.world.character.inventory".Inventory inventory()
     {
@@ -1103,7 +1197,7 @@ private:
     }
 
     /// Milliseconds on the server's clock, as movement packets carry them.
-    uint serverTime()
+    package(dmangos.world) uint serverTime()
     {
         return env.serverTime();
     }
@@ -1135,14 +1229,11 @@ private:
     mixin InWorldHandlers;
     package(dmangos.world) GmAccess gmAccess;
 
-    private void refreshGmAccess()
+    package(dmangos.world) void refreshGmAccess()
     {
         gmAccess = readGmAccess(env.worldDatabase, account.id);
     }
 
-    mixin ChatCommands;
-    mixin GmActions;
-    mixin GmTargets;
 }
 
 version (unittest)

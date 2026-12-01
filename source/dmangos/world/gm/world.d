@@ -34,15 +34,15 @@ bool handleSaveAllCommand(Character gm)
     uint count;
     foreach (other; gm.players.onlinePlayers)
     {
-        gm.grouping.sessionOf(other).savePlayer();
+        gm.grouping.sessionOf(other).gmActions.savePlayer();
         ++count;
     }
     // Every other node of a cluster saves its own (counted by presence).
-    if (gm.gmEverywhere(GmRemoteOp.saveAll))
+    if (gm.asGmTarget.gmEverywhere(GmRemoteOp.saveAll))
         count += cast(uint) gm.context.remotePlayers.length;
     const message = format!"Saved all %d online players in %d msec."(count, msecsSince(started));
-    gm.sendWorldText(message);
-    gm.sendWorldWideScreenText(message);
+    gm.gmActions.sendWorldText(message);
+    gm.gmActions.sendWorldWideScreenText(message);
     gm.gmLog("saved all players");
     return true;
 }
@@ -678,7 +678,7 @@ bool handleKillCommand(Character gm)
     {
         gm.gmLog("used kill command on PLAYER " ~ target.player.data.name);
         // Killed outright, not by damage: god mode does not stop it.
-        target.killedByGm(gm.player.data.name);
+        target.asGmTarget.killedByGm(gm.player.data.name);
         return true;
     }
     auto creature = cast(Creature) gm.map.findObject(guid);
@@ -703,7 +703,7 @@ bool handleKillByPlrCommand(Character gm, Rest name = Rest.init)
     if (found is null)
     {
         if (const remote = gm.players.remotePlayer(name))
-            if (gm.gmElsewhere(name, GmRemoteOp.kill, name))
+            if (gm.asGmTarget.gmElsewhere(name, GmRemoteOp.kill, name))
             {
                 gm.gmLog(format!"remote killed %s (Name: %s)"(remote.entry.guid, remote.entry.name));
                 return true;
@@ -713,7 +713,7 @@ bool handleKillByPlrCommand(Character gm, Rest name = Rest.init)
     }
     auto target = gm.grouping.sessionOf(found);
     const wasAlive = target.player.deathState == DeathState.alive;
-    target.killedByName(gm.gmSink, gm.player.data.name, name);
+    target.asGmTarget.killedByName(gm.asGmTarget.gmSink, gm.player.data.name, name);
     if (wasAlive)
         gm.gmLog(format!"remote killed %s (Name: %s)"(target.player.guid, target.player.data.name));
     return true;
@@ -725,7 +725,7 @@ bool handleReviveByNameCommand(Character gm, Rest name = Rest.init)
     auto found = gm.players.onlinePlayer(name);
     if (found is null)
     {
-        if (gm.players.remotePlayer(name) !is null && gm.gmElsewhere(name, GmRemoteOp.revive, name))
+        if (gm.players.remotePlayer(name) !is null && gm.asGmTarget.gmElsewhere(name, GmRemoteOp.revive, name))
         {
             gm.gmLog("revived player " ~ name);
             return true;
@@ -735,7 +735,7 @@ bool handleReviveByNameCommand(Character gm, Rest name = Rest.init)
     }
     auto target = gm.grouping.sessionOf(found);
     const wasDead = target.player.deathState != DeathState.alive;
-    target.revivedByName(gm.gmSink, name);
+    target.asGmTarget.revivedByName(gm.asGmTarget.gmSink, name);
     if (wasDead)
         gm.gmLog("revived player " ~ name);
     return true;

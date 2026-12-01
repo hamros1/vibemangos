@@ -158,7 +158,7 @@ final class ScriptHooks
     {
         if (me.player is null || count == 0)
             return 0;
-        return me.giveItem(entry, count, true, false); // received, not created: as a quest's (design audit B10)
+        return me.gmActions.giveItem(entry, count, true, false); // received, not created: as a quest's (design audit B10)
     }
 
     /// Where this player stands with `quest` (`UnitRef.questStatusOf`).
@@ -381,7 +381,7 @@ final class ScriptHooks
 
         if (me.player is null)
             return;
-        me.unlearn(spell);
+        me.gmActions.unlearn(spell);
         foreach (ref item; me.env.worldData.items)
         {
             if (item.requiredSpell != spell)
@@ -390,7 +390,7 @@ final class ScriptHooks
                 if (const teaching = use.id ? me.env.worldData.spells.spell(use.id) : null)
                     foreach (i; 0 .. 3)
                         if (teaching.effect[i] == SpellEffect.learnSpell && teaching.triggerSpell[i])
-                            me.unlearn(teaching.triggerSpell[i]);
+                            me.gmActions.unlearn(teaching.triggerSpell[i]);
         }
     }
 

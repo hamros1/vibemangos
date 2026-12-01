@@ -396,7 +396,7 @@ bool movementTest(imported!"dmangos.protocol.movement".MoveOrder order, Characte
         gm.redSystemMessage("No character selected.");
         return !failWithoutSelection;
     }
-    target.sendMovementOrder(order);
+    target.gmActions.sendMovementOrder(order);
     gm.greenSystemMessage(what ~ " Test Ran.");
     return true;
 }

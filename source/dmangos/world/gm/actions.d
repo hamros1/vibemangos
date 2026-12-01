@@ -8,8 +8,20 @@
 module dmangos.world.gm.actions;
 
 /// See the module documentation.
-mixin template GmActions()
+final class GmActions
 {
+    import dmangos.world.character : Character;
+    import dmangos.world.session : Handles, WorldState;
+    import dmangos.bytes;
+
+    private Character me;
+
+    ///
+    this(Character me)
+    {
+        this.me = me;
+    }
+
     import dmangos.bytes : ByteWriter;
     import dmangos.world.social.group : GroupUpdate;
     import dmangos.world.core.map : packetBody;
@@ -20,21 +32,21 @@ mixin template GmActions()
     import dmangos.protocol.chat : chatPacket;
     import dmangos.world.objects.updatefields;
 
-private:
+package(dmangos.world):
     /// The player at `level`: the new level's stats, `SMSG_LEVELUP_INFO`, and the group told.
     package(dmangos.world) void applyLevel(uint level)
     {
-        const changed = level != player.data.level;
-        const info = player.changeLevel(level, env.worldData, env.clientData);
+        const changed = level != me.player.data.level;
+        const info = me.player.changeLevel(level, me.env.worldData, me.env.clientData);
         if (changed)
-            player.restartLevelTime(secondsInWorld()); // the time played at this level starts again
-        send(info);
+            me.player.restartLevelTime(me.secondsInWorld()); // the time played at me level starts again
+        me.send(info);
         if (changed)
             levelRewardLetter(level);
-        flushPlayerChanges();
-        pets.ownerLevelChanged();
-        if (auto group = groups.of(player.guid))
-            group.updatePlayerOutOfRange(this, GroupUpdate.level | GroupUpdate.currentHealth | GroupUpdate.maxHealth
+        me.flushPlayerChanges();
+        me.pets.ownerLevelChanged();
+        if (auto group = me.groups.of(me.player.guid))
+            group.updatePlayerOutOfRange(me, GroupUpdate.level | GroupUpdate.currentHealth | GroupUpdate.maxHealth
                 | GroupUpdate.powerType);
     }
 
@@ -45,11 +57,11 @@ private:
      */
     void levelRewardLetter(uint level)
     {
-        const raceMask = 1u << (player.data.race - 1);
-        foreach (const ref reward; env.worldData.levelRewardMails.get(level, null))
-            if ((reward.raceMask & raceMask) && env.clientData.mailTemplates.lookup(reward.mailTemplate) !is null)
+        const raceMask = 1u << (me.player.data.race - 1);
+        foreach (const ref reward; me.env.worldData.levelRewardMails.get(level, null))
+            if ((reward.raceMask & raceMask) && me.env.clientData.mailTemplates.lookup(reward.mailTemplate) !is null)
             {
-                context.templateLetter(reward.mailTemplate, reward.sender, player.data.guid);
+                me.context.templateLetter(reward.mailTemplate, reward.sender, me.player.data.guid);
                 break; // one letter a level (`GetMailLevelReward`)
             }
     }
@@ -58,42 +70,42 @@ private:
     /// forced changes, those around it with moves. Swimming backwards keeps its speed.
     package(dmangos.world) void applySpeed(float speed)
     {
-        player.speeds[MoveType.run] = speed;
-        player.speeds[MoveType.swim] = speed;
-        player.speeds[MoveType.runBack] = speed;
+        me.player.speeds[MoveType.run] = speed;
+        me.player.speeds[MoveType.swim] = speed;
+        me.player.speeds[MoveType.runBack] = speed;
         import dmangos.protocol.movement : forceSpeedChange, speedSet;
 
         foreach (type; [MoveType.run, MoveType.swim, MoveType.runBack])
-            deliver(forceSpeedChange(type, player.guid, moveOrderCounter++, speed));
-        if (!transferring)
+            me.deliver(forceSpeedChange(type, me.player.guid, me.moveOrderCounter++, speed));
+        if (!me.transferring)
             foreach (type; [MoveType.run, MoveType.swim, MoveType.runBack])
             {
-                MovementInfo now = player.movement;
-                now.time = serverTime();
-                map.sendToWatchers(this, speedSet(type, player.guid, now, speed));
+                MovementInfo now = me.player.movement;
+                now.time = me.serverTime();
+                me.map.sendToWatchers(me, speedSet(type, me.player.guid, now, speed));
             }
-        resetMovementCheck();
+        me.resetMovementCheck();
     }
 
     /// An order that only names the player: root, unroot, water walk, land walk.
     package(dmangos.world) void sendMovementOrder(imported!"dmangos.protocol.movement".MoveOrder order)
     {
-        deliver(imported!"dmangos.protocol.movement".movementOrder(order, player.guid, moveOrderCounter++));
+        me.deliver(imported!"dmangos.protocol.movement".movementOrder(order, me.player.guid, me.moveOrderCounter++));
     }
 
     /// A spell learned by a GM's command: the spellbook, `SMSG_LEARNED_SPELL`, and `character_spell`.
     package(dmangos.world) bool learn(uint spell)
     {
-        if (player.knowsSpell(spell) || env.worldData.spells.spell(spell) is null)
+        if (me.player.knowsSpell(spell) || me.env.worldData.spells.spell(spell) is null)
             return false;
-        player.spells ~= spell;
-        send(ServerLearnedSpell(spell));
-        env.worldDatabase.saveSpell(player.data.guid, spell, true, false);
-        player.recordSpellRow(NewSpell(spell, true, false));
+        me.player.spells ~= spell;
+        me.send(ServerLearnedSpell(spell));
+        me.env.worldDatabase.saveSpell(me.player.data.guid, spell, true, false);
+        me.player.recordSpellRow(NewSpell(spell, true, false));
         // A primary profession takes one of the free slots, while there is one (`Player::learnSpell`).
-        const free = player.values.get!PLAYER_CHARACTER_POINTS2;
-        if (free && npcs.isPrimaryProfessionFirstRank(spell))
-            player.values.set!PLAYER_CHARACTER_POINTS2(free - 1);
+        const free = me.player.values.get!PLAYER_CHARACTER_POINTS2;
+        if (free && me.npcs.isPrimaryProfessionFirstRank(spell))
+            me.player.values.set!PLAYER_CHARACTER_POINTS2(free - 1);
         return true;
     }
 
@@ -102,20 +114,20 @@ private:
     {
         import std.algorithm.mutation : remove;
 
-        if (!player.knowsSpell(spell))
+        if (!me.player.knowsSpell(spell))
             return false;
-        player.spells = player.spells.remove!(id => id == spell);
-        send(ServerRemovedSpell(cast(ushort) spell));
-        env.worldDatabase.deleteSpell(player.data.guid, spell);
-        player.forgetSpellRow(spell);
+        me.player.spells = me.player.spells.remove!(id => id == spell);
+        me.send(ServerRemovedSpell(cast(ushort) spell));
+        me.env.worldDatabase.deleteSpell(me.player.data.guid, spell);
+        me.player.forgetSpellRow(spell);
         // A primary profession forgotten gives its slot back, up to the most (`Player::removeSpell`).
-        if (npcs.isPrimaryProfessionFirstRank(spell))
+        if (me.npcs.isPrimaryProfessionFirstRank(spell))
         {
-            const settings = context.creationSettings;
-            const most = cast(uint) security < settings.gmIgnoreMaxPrimarySkills ? settings.maxPrimaryTradeSkill : 10;
-            const free = player.values.get!PLAYER_CHARACTER_POINTS2 + 1;
+            const settings = me.context.creationSettings;
+            const most = cast(uint) me.security < settings.gmIgnoreMaxPrimarySkills ? settings.maxPrimaryTradeSkill : 10;
+            const free = me.player.values.get!PLAYER_CHARACTER_POINTS2 + 1;
             if (free <= most)
-                player.values.set!PLAYER_CHARACTER_POINTS2(free);
+                me.player.values.set!PLAYER_CHARACTER_POINTS2(free);
         }
         return true;
     }
@@ -123,11 +135,11 @@ private:
     /// A skill's value and maximum set, and its row saved; a maximum of 0 removes the skill.
     package(dmangos.world) bool applySkill(uint skill, ushort value, ushort maximum)
     {
-        if (!player.setSkill(skill, value, maximum))
+        if (!me.player.setSkill(skill, value, maximum))
             return false;
-        flushPlayerChanges();
-        env.worldDatabase.saveSkill(player.data.guid, skill, value, maximum);
-        player.recordSkillRow(NewSkill(skill, value, maximum));
+        me.flushPlayerChanges();
+        me.env.worldDatabase.saveSkill(me.player.data.guid, skill, value, maximum);
+        me.player.recordSkillRow(NewSkill(skill, value, maximum));
         return true;
     }
 
@@ -144,46 +156,46 @@ private:
 
         ItemPosCount[] dest;
         uint noSpace;
-        if (player.inventory.canStoreNew(nullBag, nullSlot, dest, entry, count, &noSpace) != InventoryResult.ok)
+        if (me.player.inventory.canStoreNew(nullBag, nullSlot, dest, entry, count, &noSpace) != InventoryResult.ok)
             count -= noSpace; // what fits is still placed in `dest`
         if (count == 0 || dest.length == 0)
             return 0;
-        auto item = player.inventory.storeNew(dest, entry, creator: creator);
+        auto item = me.player.inventory.storeNew(dest, entry, creator: creator);
         if (item is null)
             return 0;
-        bags.sendNewItem(item, count, received, created, showInChat);
-        flushInventory();
+        me.bags.sendNewItem(item, count, received, created, showInChat);
+        me.flushInventory();
         return count;
     }
 
     /// Takes up to `count` of `entry` away, the backpack first. Returns how many.
     package(dmangos.world) uint takeItem(uint entry, uint count)
     {
-        const left = player.inventory.destroyCount(entry, count);
-        flushInventory();
+        const left = me.player.inventory.destroyCount(entry, count);
+        me.flushInventory();
         return count - left;
     }
 
     /// The player saved, as far as this server saves.
     package(dmangos.world) void savePlayer()
     {
-        const progress = player.progress(secondsInWorld());
-        env.worldDatabase.saveProgress(progress);
+        const progress = me.player.progress(me.secondsInWorld());
+        me.env.worldDatabase.saveProgress(progress);
         savePlayerDetails();
-        if (env.settings.cluster.enabled)
-            pets.checkpointPet();
-        pets.checkpointSummons();
-        saveTimer.reset();
-        progressSaveTimer.reset();
+        if (me.env.settings.cluster.enabled)
+            me.pets.checkpointPet();
+        me.pets.checkpointSummons();
+        me.saveTimer.reset();
+        me.progressSaveTimer.reset();
     }
 
     /// The separate player records needed for a periodic save or a handoff.
-    private void savePlayerDetails()
+    package(dmangos.world) void savePlayerDetails()
     {
-        checkpointGmSession(true);
-        if (savedUnread)
+        me.checkpointGmSession(true);
+        if (me.savedUnread)
             return; // what is in memory lacks records it could not read: the saved ones stay (`readSaved`)
-        saveRecords(imported!"dmangos.world.character.records".SaveOccasion.periodic);
+        me.saveRecords(imported!"dmangos.world.character.records".SaveOccasion.periodic);
     }
 
     /// A system message to everyone in the world.
@@ -195,7 +207,7 @@ private:
     /// A system message to staff announcement recipients.
     package(dmangos.world) void sendGmWorldText(string text)
     {
-        context.toEveryone(chatPacket(ChatType.CHAT_MSG_SYSTEM, Language.LANG_UNIVERSAL, 0,
+        me.context.toEveryone(chatPacket(ChatType.CHAT_MSG_SYSTEM, Language.LANG_UNIVERSAL, 0,
             text), true);
     }
 
@@ -208,12 +220,12 @@ private:
     /// Sends a body to everyone in the world, on every node.
     package(dmangos.world) void toEveryone(Opcode opcode, const(ubyte)[] body_)
     {
-        context.toEveryone(opcode, body_);
+        me.context.toEveryone(opcode, body_);
     }
 
     /// ditto, a packet of `dmangos.protocol`
     package(dmangos.world) void toEveryone(const imported!"dmangos.protocol.packet".Packet packet)
     {
-        context.toEveryone(packet);
+        me.context.toEveryone(packet);
     }
 }

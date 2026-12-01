@@ -806,6 +806,6 @@ private void deathItems(Creature creature, Map map)
                     continue;
                 shardGiven[aura.caster] = true;
             }
-            caster.giveItem(item, aura.amount[i], true, true);
+            caster.gmActions.giveItem(item, aura.amount[i], true, true);
         }
 }

@@ -1643,7 +1643,7 @@ mixin template CreatureScripting()
         const rune = spell.reagents[0], count = spell.casting.reagentCount[0];
         if (rune <= 0 || !count || session.player.inventory.count(rune) < count) return false;
         if (session.scriptHooks.scriptCast(spell.id, me.guid, true) != ActionResult.ok) return false;
-        session.takeItem(rune, count);
+        session.gmActions.takeItem(rune, count);
         if (auto map = world_)
             if (const shield = hostObjectNearby(181142, 3))
                 map.removeObject(shield.guid);
