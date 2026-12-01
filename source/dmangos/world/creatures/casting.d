@@ -697,24 +697,9 @@ mixin template CreatureCasting()
         {
             if (other)
             {
-                // Only a resurrection is for the dead (Mandokir's chained spirits' Revive).
-                if (!other.alive && !spell.hasEffect(SpellEffect.resurrect) && !spell.hasEffect(SpellEffect.resurrectNew))
-                    return refuse(SpellCastResult.targetsDead);
-                if (other.alive && (spell.hasEffect(SpellEffect.resurrect) || spell.hasEffect(SpellEffect.resurrectNew)))
-                    return refuse(SpellCastResult.badTargets);
-                if ((flags & castAuraNotPresent) && other.hasAuraOf(spell.id))
-                    return refuse(SpellCastResult.dontReport);
-                if (other.replica !is null && !selectedChannelTarget && !missiles)
-                {
-                    import std.algorithm.searching : any;
-                    import std.range : iota;
-
-                    if (isNextMeleeSwingSpell(*spell) && !triggered
-                        ? nextWeaponSwingEffect(*spell) < 0
-                        : !iota(spell.effect.length).any!(i => isCreatureTargetEffect(*spell, i)
-                            || creatureAreaShape(*spell, i) != ImplicitTarget.none))
-                        return refuse(SpellCastResult.badTargets);
-                }
+                const refused = unitTargetRefusal(spell, other, flags, triggered, selectedChannelTarget, missiles);
+                if (refused != SpellCastResult.ok)
+                    return refuse(refused);
             }
             else if (auto friend = world_.creatureAt(target))
             {
@@ -950,6 +935,43 @@ mixin template CreatureCasting()
         return sqrt(dx * dx + dy * dy + dz * dz);
     }
 
+    /// `prepareCast`'s checks of a unit it is cast at: what refuses it, or `ok`.
+    private imported!"dmangos.world.spells.casting".SpellCastResult unitTargetRefusal(const(SpellInfo)* spell,
+        UnitRef other, uint flags, bool triggered, bool selectedChannelTarget, bool missiles)
+    {
+        import dmangos.world.spells.casting : SpellCastResult;
+        import dmangos.world.spells.damage : creatureAreaShape, isCreatureTargetEffect;
+
+        // Only a resurrection is for the dead (Mandokir's chained spirits' Revive).
+        if (!other.alive && !spell.hasEffect(SpellEffect.resurrect) && !spell.hasEffect(SpellEffect.resurrectNew))
+            return SpellCastResult.targetsDead;
+        if (other.alive && (spell.hasEffect(SpellEffect.resurrect) || spell.hasEffect(SpellEffect.resurrectNew)))
+            return SpellCastResult.badTargets;
+        if ((flags & castAuraNotPresent) && other.hasAuraOf(spell.id))
+            return SpellCastResult.dontReport;
+        // Only at the creature types the spell names (`TargetCreatureType`), as a player's cast is checked: a
+        // succubus' Seduction at humanoids, not at a beast (audit 2026-12-01, R14).
+        if (const types = spell.casting.targetCreatureType)
+            if (!triggered && (me.petOwner || me.guardianOwner)) // a player's demon or pet (the world's: as scripted)
+            {
+                const type = other.fighter.creatureType;
+                if (type && !(types & (1u << (type - 1))))
+                    return SpellCastResult.badTargets;
+            }
+        if (other.replica !is null && !selectedChannelTarget && !missiles)
+        {
+            import std.algorithm.searching : any;
+            import std.range : iota;
+
+            if (isNextMeleeSwingSpell(*spell) && !triggered
+                ? nextWeaponSwingEffect(*spell) < 0
+                : !iota(spell.effect.length).any!(i => isCreatureTargetEffect(*spell, i)
+                    || creatureAreaShape(*spell, i) != ImplicitTarget.none))
+                return SpellCastResult.badTargets;
+        }
+        return SpellCastResult.ok;
+    }
+
     /// A spell can reach observed units even on a map with no remote melee link.
     private UnitRef spellTarget(ulong guid)
     {
@@ -1024,8 +1046,8 @@ mixin template CreatureCasting()
             import dmangos.world.spells.scripttargets : mostAffected, unitsInArea;
 
             const r = radius(*spell, i, lore.clientData);
-            // Its enemies there: the players it may attack, and of the creatures what the players control (their pets,
-            // guardians and totems); a player's totem's (Fire Nova, Magma Totem) every creature its owner may fight.
+            // Its enemies there: the players it may attack, and the creatures players control; a player's totem's, pet's or
+            // guardian's (Magma Totem, a gorilla's Thunderstomp: audit 2026-12-01, R06) every creature it may fight.
             // Not one creature's area at another of the world's: an escort's fight (Isillien's Mana Burn at Taelan) is
             // scripted as it is.
             bool enemy(UnitRef u)
@@ -1035,8 +1057,8 @@ mixin template CreatureCasting()
                 if (u.kind == UnitKind.creature)
                 {
                     auto other = u.creature;
-                    if (other is me || other.ai is null || !canAttack(relating, other.ai.relatingOf, me.client)
-                        || !(me.totemOwner ? !other.totemOwner : other.ai.relatingOf.playerControlled))
+                    if (other is me || other.ai is null || !canAttack(relating, other.ai.relatingOf, me.client) || !(me.petOwner
+                        || me.guardianOwner || (me.totemOwner ? !other.totemOwner : other.ai.relatingOf.playerControlled)))
                         return false;
                 }
                 else if (!canAttack(relating, u.relating, me.client))

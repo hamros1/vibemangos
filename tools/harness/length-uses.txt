@@ -10,7 +10,7 @@ world/character/loothandlers.d rewardCreatureExperience 132
 world/character/playercreate.d addSpell 162
 world/cluster/regionrecovery.d regionsChanged 122
 world/core/context.d makeMap 148
-world/creatures/casting.d prepareCast 159
+world/creatures/casting.d prepareCast 144
 world/creatures/casting.d targetsFor 188
 world/creatures/eventai.d act 229
 world/data/conditions.d evaluate 135

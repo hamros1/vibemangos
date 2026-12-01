@@ -759,6 +759,47 @@ Aura[] brokenByDamage(R)(ref AuraSet auras, const Blow blow, ref R random)
 }
 
 /**
+ * A player dies under its auras: as a creature's do, the warlock's Drain Soul gives its Soul Shard (on a death that
+ * yields honor: the victim not grey to the warlock) and Improved Drain Soul its proc (audit 2026-12-01, R09). Before
+ * the death takes the auras away.
+ */
+package(dmangos.world) void playerDeathAuras(Character victim, Map map)
+{
+    import dmangos.world.spells.aurahandlers : ProcFlag;
+    import dmangos.world.spells.auras : AuraType;
+    import dmangos.world.character.experience : grayLevel;
+
+    enum uint soulShard = 6265;
+    if (victim is null || victim.player is null)
+        return;
+    bool[ulong] shardGiven;
+    foreach (aura; victim.player.auras.list.dup)
+    {
+        auto caster = cast(Character) map.find(aura.caster);
+        if (caster is null || caster is victim || caster.player is null)
+            continue;
+        foreach (i; 0 .. 3)
+        {
+            if (!(aura.effects & (1 << i)) || aura.type(i) != AuraType.channelDeathItem || aura.amount[i] <= 0)
+                continue;
+            const item = aura.spell.itemType[i];
+            if (item == 0)
+                continue;
+            if (item == soulShard)
+            {
+                if (victim.player.data.level <= grayLevel(caster.player.data.level) || aura.caster in shardGiven)
+                    continue;
+                shardGiven[aura.caster] = true;
+            }
+            caster.gmActions.giveItem(item, aura.amount[i], true, true);
+        }
+        if ((aura.spell.casting.procFlags & ProcFlag.kill) && aura.has(AuraType.procTriggerSpell)
+                && caster.player.alive)
+            caster.classRules.deathAuraProc(aura);
+    }
+}
+
+/**
  * A creature dies under an aura of a player's that procs on the kill (its proc flags: Drain Soul's Soul Siphon,
  * 18371): the caster's to roll (`Character.deathAuraProc`).
  */

@@ -576,6 +576,21 @@ package(dmangos.world):
                 caster.auraEndedOn(me.unit, aura);
     }
 
+    /**
+     * The player is in shapeshift form `form` (0: none): its `UNIT_FIELD_BYTES_1` byte, and the creature type the form
+     * makes it (`SpellShapeshiftForm.dbc`: a beast in Cat Form, which Hibernate may take: audit 2026-12-01, R13; none,
+     * a humanoid again).
+     */
+    private void takeForm(ubyte form)
+    {
+        me.player.values.setByte!UNIT_FIELD_BYTES_1(2, form);
+        me.player.formCreatureType = 0;
+        if (form)
+            if (const entry = env.clientData.spellShapeshiftForms.lookup(form))
+                if (entry.creatureType > 0)
+                    me.player.formCreatureType = entry.creatureType;
+    }
+
     /// The negative auras go, and with `positive` the positive ones too (not the passive).
     package(dmangos.world) void dispelAll(bool positive)
     {
@@ -763,7 +778,7 @@ package(dmangos.world):
                     foreach (other; me.player.auras.list.dup)
                         if (other !is aura && other.has(AuraType.modShapeshift))
                             removeAura(other);
-                me.player.values.setByte!UNIT_FIELD_BYTES_1(2, apply ? cast(ubyte) aura.misc(i) : 0);
+                takeForm(apply ? cast(ubyte) aura.misc(i) : 0);
                 if (apply)
                     interrupt(AuraInterrupt.shapeshifting, aura);
                 me.talents.refreshFormBoundPassives(); // the form's own passives, its talents'

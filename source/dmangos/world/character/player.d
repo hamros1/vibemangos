@@ -204,6 +204,7 @@ final class Player : InventoryOwner
     string autoReply;                    /// the AFK or DND message
     /// The GM tag in chat (`.gm on`, `.gm whisperblock`).
     bool gmTagOn;
+    uint formCreatureType;               /// the creature type its shapeshift form makes it (0: none, a humanoid)
     bool gmInvisible;                    /// `.invisible`: only game masters with their tag on (and its group) see it
     /// Whether the player can dual wield: a spell with `SPELL_EFFECT_DUAL_WIELD` is known.
     bool dualWield;
@@ -1294,6 +1295,8 @@ private:
         Fighter f;
         f.guid = guid;
         f.player = f.playerControlled = true;
+        if (formCreatureType)
+            f.creatureType = formCreatureType; // a beast in Cat Form
         f.level = data.level;
         f.classId = data.classId;
         f.position = movement.position;

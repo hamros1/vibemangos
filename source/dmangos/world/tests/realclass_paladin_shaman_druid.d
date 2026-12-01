@@ -3042,3 +3042,30 @@ unittest
     shift(w, who, 5487);
     assert(me.player.values.get!UNIT_FIELD_POWER1(Power.rage) == 0, "Bear Form's rage starts at none");
 }
+
+/// Hibernate (2637: beasts and dragonkin, its `TargetCreatureType`) may take an enemy druid in Cat Form, which makes
+/// its wearer a beast (`SpellShapeshiftForm.dbc`); not the druid in its own shape, a humanoid (audit 2026-12-01, R13).
+unittest
+{
+    if (!haveRealData())
+        return;
+    import dmangos.world.core.defines : UnitFlags;
+
+    enum uint hibernate = 2637;
+    auto w = RealWorld.make();
+    auto cat = druid(w, 390, [768], raceTauren);
+    auto other = w.character(391, "Cenarius", PlayerClass.druid, 60, [hibernate], raceNightElf); // (a name of its own)
+    const target = cat.session.inWorld.player.guid;
+    SpellCastResult at()
+    {
+        foreach (fighter; [cat.session.inWorld.player, other.session.inWorld.player]) // flagged, as two fighting are
+            fighter.values.set!UNIT_FIELD_FLAGS(fighter.values.get!UNIT_FIELD_FLAGS | UnitFlags.pvp);
+        refresh(w, other);
+        w.now += 2.seconds;
+        return w.castAt(other, hibernate, target);
+    }
+    assert(at() == SpellCastResult.badTargets, "a humanoid");
+    shift(w, cat, 768);
+    const asCat = at();
+    assert(asCat != SpellCastResult.badTargets, format!"a beast in Cat Form: %s"(asCat));
+}

@@ -359,9 +359,10 @@ struct SpellShapeshiftFormEntry
 {
     uint id;
     uint flags; /// `flags1`: 1 = a stance (battle, Shadowform, Stealth, Moonkin): spells are cast as unshifted
+    int creatureType; /// the creature type its wearer is (1, a beast: Cat, Bear, Travel Form, Ghost Wolf); 0 or -1 none
 }
 
-enum spellShapeshiftFormFormat = "nxxxxxxxxxxixx"; ///
+enum spellShapeshiftFormFormat = "nxxxxxxxxxxiix"; ///
 
 /// Whether being in `form` (0: none) counts as shapeshifted for spells (CMaNGOS's `GetErrorAtShapeshiftedCast`):
 /// Cat, Bear, Travel Form, Ghost Wolf do; the warrior's stances, Shadowform, Stealth and Moonkin Form do not.
