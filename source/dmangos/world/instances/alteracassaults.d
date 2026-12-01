@@ -88,7 +88,7 @@ mixin template ValleyAssaults()
             return;
         const side = m.team;
         if (beast.template_.entry != wildMounts[side] || spell != collarSpells[side]
-            || handler.questStatusOf(stableQuest[side]) != QuestProgress.incomplete)
+            || handler.scriptHooks.questStatusOf(stableQuest[side]) != QuestProgress.incomplete)
             return;
         if (handler.player.guid in capturedMount || capturedMount.values.canFind(beast.guid))
             return;
@@ -123,7 +123,7 @@ mixin template ValleyAssaults()
         const side = member.team, entry = npc.template_.entry;
         if (auto choices = airChoices(who, npc, side))
             return choices;
-        if (entry == stableMasters[side] && who.questStatusOf(stableQuest[side]) == QuestProgress.incomplete)
+        if (entry == stableMasters[side] && who.scriptHooks.questStatusOf(stableQuest[side]) == QuestProgress.incomplete)
             if (auto id = who.player.guid in capturedMount)
                 if (auto beast = who.currentMap.creatureAt(*id))
                 {
@@ -264,7 +264,7 @@ mixin template ValleyAssaults()
             auto beast = map.creatureAt(capturedMount[who]);
             auto handler = cast(Character) copy.onlinePlayerOf(who);
             if (who !in copy.members || handler is null || !handler.character.alive || beast is null || !beast.alive
-                || handler.questStatusOf(stableQuest[copy.members[who].team]) != QuestProgress.incomplete)
+                || handler.scriptHooks.questStatusOf(stableQuest[copy.members[who].team]) != QuestProgress.incomplete)
                 clearCaptured(copy, who);
         }
     }

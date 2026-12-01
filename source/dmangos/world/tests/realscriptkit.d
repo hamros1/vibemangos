@@ -223,7 +223,7 @@ final class Dungeon
     /// Character `i` is given `count` of item `item` (in its bags, as a quest's reward would put them); how many went in.
     uint give(uint item, uint count = 1, size_t i = 0)
     {
-        const got = party[i].session.inWorld.scriptGiveItem(item, count);
+        const got = party[i].session.inWorld.scriptHooks.giveItem(item, count);
         collect();
         return got;
     }

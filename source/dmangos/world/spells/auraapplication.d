@@ -146,7 +146,7 @@ void applyAura(ref Caster caster, const(SpellInfo)* spell, size_t i, UnitRef tar
             map.flushObjectChanges(creature);
             foreach (j; 0 .. 3)
                 if (isAuraEffect(spell, j, effects))
-                    p.auraAppliedScript(spell, j, target.combatGuid, a.values[j]);
+                    p.scriptHooks.auraApplied(spell, j, target.combatGuid, a.values[j]);
             // A charm (Enslave Demon) or a possession (Mind Control, Eyes of the Beast): the creature is the player's.
             foreach (j; 0 .. 3)
                 if (isAuraEffect(spell, j, effects))
@@ -400,7 +400,7 @@ void periodicTick(ref Caster caster, imported!"dmangos.world.creatures.creature"
     int scripted = aura.amount[i];
     if (auto p = caster.character)
         if (aura.period[i] > 0 && aura.maxDuration > 0)
-            scripted = p.auraTickScript(aura.spell, i, target.guid, (aura.maxDuration - aura.duration) / aura.period[i],
+            scripted = p.scriptHooks.auraTick(aura.spell, i, target.guid, (aura.maxDuration - aura.duration) / aura.period[i],
                 aura.maxDuration / aura.period[i], aura.amount[i]);
     const amount = scripted > 0 ? cast(uint) scripted : 0;
     switch (aura.type(i))

@@ -500,7 +500,7 @@ private:
             return deliver(castResultPacket(spell.id, SpellCastResult.badTargets, spell));
         }
         // Resolve the item's script once, where its target is authoritative.
-        if (itemScript(proto.entry, actual.unit ? actual.unit : actual.gameObject))
+        if (scriptHooks.itemScript(proto.entry, actual.unit ? actual.unit : actual.gameObject))
             return deliver(castResultPacket(spell.id, SpellCastResult.dontReport, spell));
         if (!itemUse.hasChargesLeft(item))
             return deliver(castResultPacket(spell.id, SpellCastResult.noChargesRemain, spell));
@@ -877,7 +877,7 @@ private:
         {
             import dmangos.scripting.api : CastStarted, EntityRef;
 
-            spellScriptEvent(spell, CastStarted(EntityRef(player.guid), EntityRef(targets.unit)));
+            scriptHooks.spellEvent(spell, CastStarted(EntityRef(player.guid), EntityRef(targets.unit)));
         }
         if (!triggered)
         {
@@ -2596,7 +2596,7 @@ private:
             import dmangos.scripting.api : CastChecked, CastRefusal, EntityRef;
 
             CastRefusal refusal;
-            if (spellScriptEvent(spell, CastChecked(EntityRef(player.guid), EntityRef(targets.unit)), refusal))
+            if (scriptHooks.spellEvent(spell, CastChecked(EntityRef(player.guid), EntityRef(targets.unit)), refusal))
                 return cast(SpellCastResult) refusal;
         }
         // At the trade window's "will not be traded" item: kept for the trade's end (`dmangos.world.social.tradehandlers`).

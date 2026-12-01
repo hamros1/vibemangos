@@ -216,7 +216,7 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
 
         if (p !is null)
         {
-            if (p.classRules.dummyEffect(spell, i, target, value, c.castItemEntry) || p.spellEffectScript(spell, i, target, value))
+            if (p.classRules.dummyEffect(spell, i, target, value, c.castItemEntry) || p.scriptHooks.spellEffect(spell, i, target, value))
                 break;
             context.startScript(DbScriptType.spell, spell.id, map, caster.guid, target ? target : c.targets.gameObject);
         }

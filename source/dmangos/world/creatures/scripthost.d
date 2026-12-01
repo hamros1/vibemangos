@@ -1145,7 +1145,7 @@ mixin template CreatureScripting()
         if (caster.isPlayer)
         {
             auto session = playerSession(caster);
-            return session is null ? ActionResult.notHere : session.scriptCast(spell, target.guid, triggered);
+            return session is null ? ActionResult.notHere : session.scriptHooks.scriptCast(spell, target.guid, triggered);
         }
         auto who = scriptCreature(caster);
         if (who is null)
@@ -1242,7 +1242,7 @@ mixin template CreatureScripting()
         auto unit = world_ is null ? UnitRef.init : world_.unit(player.guid);
         if (!unit || unit.kind != UnitKind.player || unit.session.player is null || count == 0)
             return 0;
-        return unit.session.scriptGiveItem(item, count);
+        return unit.session.scriptHooks.giveItem(item, count);
     }
 
     // Dungeon scripts:
@@ -1565,19 +1565,19 @@ mixin template CreatureScripting()
     bool hostWearsItemNeeding(EntityRef player, uint spell)
     {
         auto session = playerSession(player);
-        return session !is null && session.scriptWearsItemNeeding(spell);
+        return session !is null && session.scriptHooks.wearsItemNeeding(spell);
     }
 
     bool hostTakeMoney(EntityRef player, uint copper)
     {
         auto session = playerSession(player);
-        return session !is null && session.scriptTakeMoney(copper);
+        return session !is null && session.scriptHooks.takeMoney(copper);
     }
 
     void hostUnlearnSpell(EntityRef player, uint spell)
     {
         if (auto session = playerSession(player))
-            session.scriptUnlearnSpecialization(spell);
+            session.scriptHooks.unlearnSpecialization(spell);
     }
 
     void hostOpenWindow(EntityRef player, NpcWindow window)
@@ -1588,10 +1588,10 @@ mixin template CreatureScripting()
         final switch (window)
         {
         case NpcWindow.vendor:
-            session.scriptOpenWindow(me.guid, false);
+            session.scriptHooks.openWindow(me.guid, false);
             break;
         case NpcWindow.trainer:
-            session.scriptOpenWindow(me.guid, true);
+            session.scriptHooks.openWindow(me.guid, true);
             break;
         }
     }
@@ -1642,7 +1642,7 @@ mixin template CreatureScripting()
         if (spell is null) return false;
         const rune = spell.reagents[0], count = spell.casting.reagentCount[0];
         if (rune <= 0 || !count || session.player.inventory.count(rune) < count) return false;
-        if (session.scriptCast(spell.id, me.guid, true) != ActionResult.ok) return false;
+        if (session.scriptHooks.scriptCast(spell.id, me.guid, true) != ActionResult.ok) return false;
         session.takeItem(rune, count);
         if (auto map = world_)
             if (const shield = hostObjectNearby(181142, 3))

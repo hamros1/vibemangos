@@ -554,7 +554,7 @@ package(dmangos.world):
         {
             import dmangos.scripting.api : Location;
 
-            if (me.areaTriggerScript(request.id, Location(entry.x, entry.y, entry.z)))
+            if (me.scriptHooks.areaTrigger(request.id, Location(entry.x, entry.y, entry.z)))
                 return;
         }
 

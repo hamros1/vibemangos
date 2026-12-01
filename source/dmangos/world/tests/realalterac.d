@@ -164,7 +164,7 @@ unittest
         auto v = new Valley(side);
         auto master = v.meet(stableMasters[side]);
         v.quest(master, stableQuest[side], false);
-        assert(v.me.questStatusOf(stableQuest[side]) == QuestProgress.incomplete);
+        assert(v.me.scriptHooks.questStatusOf(stableQuest[side]) == QuestProgress.incomplete);
         assert(!v.select(master, "I have brought a mount for the stables."));
         const tool = side == 0 ? 17689u : 17626u;
         ubyte slot = inventorySlotItemStart;
@@ -182,7 +182,7 @@ unittest
         v.run(4000);
         assert(mount.generator.type == MotionType.follow, format!"mount did not follow, side %s result %s aura %s motion %s in combat %s, player %s beast %s"(side, result, mount.auras.find(collarSpells[side]) !is null, mount.generator.type, mount.ai.inCombat, v.me.player.position, mount.position));
         assert(v.select(master, "I have brought a mount for the stables."));
-        assert(v.me.questStatusOf(stableQuest[side]) == QuestProgress.complete);
+        assert(v.me.scriptHooks.questStatusOf(stableQuest[side]) == QuestProgress.complete);
         v.quest(master, stableQuest[side], true);
         assert(v.rules.mounts[side] == 1);
         auto chief = v.meet(cavalryChiefs[side]);

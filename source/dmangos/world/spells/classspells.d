@@ -1894,7 +1894,7 @@ final class ClassRules
     {
         import dmangos.scripting.api : SpellCast;
 
-        me.spellScriptEvent(spell, SpellCast(EntityRef(me.player.guid), EntityRef(target)));
+        me.scriptHooks.spellEvent(spell, SpellCast(EntityRef(me.player.guid), EntityRef(target)));
     }
 
     /// This player's `spell` reached `target`, or `missed` it: the spell's script hears of it (`OnHit`).
@@ -1902,7 +1902,7 @@ final class ClassRules
     {
         import dmangos.scripting.api : SpellLanded;
 
-        me.spellScriptEvent(spell, SpellLanded(EntityRef(me.player.guid), EntityRef(target), missed));
+        me.scriptHooks.spellEvent(spell, SpellLanded(EntityRef(me.player.guid), EntityRef(target), missed));
     }
 
     ActionResult hostCastCustom(EntityRef caster, uint spellId, EntityRef target, int[3] values, ubyte which)

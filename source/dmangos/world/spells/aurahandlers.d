@@ -450,7 +450,7 @@ package(dmangos.world):
 
             foreach (i; 0 .. 3)
                 if (applied.effects & (1 << i))
-                    me.spellScriptEvent(applied.spell, AuraApplied(EntityRef(applied.caster), EntityRef(me.player.guid),
+                    me.scriptHooks.spellEvent(applied.spell, AuraApplied(EntityRef(applied.caster), EntityRef(me.player.guid),
                         cast(ubyte) i, applied.amount[i]));
         }
         else if (applied.stacks > stacksBefore && stacksBefore) // a creature's, one more stack: its script hears
@@ -533,7 +533,7 @@ package(dmangos.world):
 
             foreach (i; 0 .. 3)
                 if (aura.effects & (1 << i))
-                    me.spellScriptEvent(aura.spell, AuraEnded(EntityRef(aura.caster), EntityRef(me.player.guid), cast(ubyte) i,
+                    me.scriptHooks.spellEvent(aura.spell, AuraEnded(EntityRef(aura.caster), EntityRef(me.player.guid), cast(ubyte) i,
                         expired));
         }
         if (me.battlefield.battleground_.instance)
@@ -1139,7 +1139,7 @@ package(dmangos.world):
             savedTick |= tick.aura.duration > 0 && me.scripts.rule(tick.aura.spell.id).savedEachTick;
             if (me.player is null)
                 return;
-            me.spellScriptEvent(tick.aura.spell, AuraTickEnded(EntityRef(tick.aura.caster), EntityRef(me.player.guid),
+            me.scriptHooks.spellEvent(tick.aura.spell, AuraTickEnded(EntityRef(tick.aura.caster), EntityRef(me.player.guid),
                 cast(ubyte) tick.effect));
         }
         // A raid checkpoint can save this health before the next tick. Keep the remaining ticks with it.
@@ -1186,7 +1186,7 @@ package(dmangos.world):
         foreach (aura; me.player.auras.list.dup)
             foreach (i; 0 .. 3)
                 if (aura.effects & (1 << i))
-                    me.spellScriptEvent(aura.spell, AuraHeartbeat(EntityRef(aura.caster), EntityRef(me.player.guid), cast(ubyte) i));
+                    me.scriptHooks.spellEvent(aura.spell, AuraHeartbeat(EntityRef(aura.caster), EntityRef(me.player.guid), cast(ubyte) i));
     }
 
     /// One periodic tick of an aura on this player.
@@ -1218,7 +1218,7 @@ package(dmangos.world):
         case AuraType.periodicTriggerSpell:
             if (me.classRules.periodicTrigger(aura, i)) // Frenzied Regeneration
                 return;
-            if (aura.caster != me.player.guid && me.creatureAuraTickScript(aura, i)) // Kel'Thuzad's Detonate Mana
+            if (aura.caster != me.player.guid && me.scriptHooks.creatureAuraTick(aura, i)) // Kel'Thuzad's Detonate Mana
                 return;
             if (const spell = me.env.worldData.spells.spell(aura.spell.triggerSpell[i]))
             {

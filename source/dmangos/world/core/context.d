@@ -2917,7 +2917,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
             auto player = onlinePlayer(source);
             if (player is null)
                 player = onlinePlayer(target);
-            if (player !is null && player.eventScript(handle, event, source, target))
+            if (player !is null && player.scriptHooks.eventScript(handle, event, source, target))
                 return; // the script did what the event does
         }
         if (map.instanceId)

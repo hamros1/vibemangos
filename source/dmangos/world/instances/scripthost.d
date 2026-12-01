@@ -699,7 +699,7 @@ final class InstanceScript : InstanceHost
     {
         if (caster.isPlayer && map !is null)
             if (auto unit = map.unit(caster.guid))
-                return unit.session.scriptCast(spell, target.guid, triggered);
+                return unit.session.scriptHooks.scriptCast(spell, target.guid, triggered);
         auto c = creatureOf(caster);
         if (c is null)
             return ActionResult.notHere;
