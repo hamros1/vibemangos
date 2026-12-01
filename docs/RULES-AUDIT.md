@@ -7,7 +7,8 @@ PROVENANCE.md and from reading the modules it names (2026-11-20). For each rule 
 does, and the best primary source found for re-deriving it: Blizzard's data (the 1.12.1 DBC files, Classic Era's DB2
 tables), Blizzard's statements, documented 1.12 research, or measured Classic Era behaviour. Rules with no source
 found stay as they are, documented here. It lists facts only, no fixes. docs/FORMULAS.md records what has been
-re-derived so far.
+re-derived so far. docs/VERSIONS.md ("The rules") says which of these rules changed by 2.4.3, from the 2.x patch
+notes: every rule here is a 1.12 rule until a 2.x source says it held.
 
 **Scope.** Items were split into:
 
