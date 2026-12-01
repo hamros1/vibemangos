@@ -1169,10 +1169,10 @@ private struct Sweeper
             auto at = me.player.position;
             at.y -= 3;
             auto beast = context.summonCreature(map, entry, at, TempSpawnType.manual, 0, 0);
-            me.tameBeastChannelDone(beast.guid);
+            me.pets.tameBeastChannelDone(beast.guid);
         }
         hero.read();
-        auto pet = me.ownPet;
+        auto pet = me.pets.ownPet;
         if (pet !is null)
             foreach (power; 0 .. 5)
                 pet.values.set!UNIT_FIELD_POWER1(power, pet.values.get!UNIT_FIELD_MAXPOWER1(power));
@@ -1240,7 +1240,7 @@ private UnitRef unitOf(Who who, Character me, imported!"dmangos.world.core.map".
     final switch (who)
     {
     case Who.nobody: return UnitRef.init;
-    case Who.pet: return me.ownPet is null ? UnitRef.init : map.unitOf(me.ownPet);
+    case Who.pet: return me.pets.ownPet is null ? UnitRef.init : map.unitOf(me.pets.ownPet);
     case Who.caster: return UnitRef.of(me);
     case Who.enemy: return enemy ? map.unit(enemy) : UnitRef.init;
     case Who.friend: return friend ? map.unit(friend) : UnitRef.init;

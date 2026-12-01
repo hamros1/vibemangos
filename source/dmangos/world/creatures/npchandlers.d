@@ -348,7 +348,7 @@ package(dmangos.world):
             // A hunters' pet trainer, for a hunter whose pet knows more than one spell.
             enum uint trainerTypePets = 3, hunter = 3;
             return creature.npcTemplate.trainerType == trainerTypePets && creature.npcTemplate.trainerClass == hunter
-                && me.petMayUntrain();
+                && me.pets.mayUntrain();
         case GossipOption.unlearnTalents:
             // A class trainer of the player's own class, from the level talents begin.
             return creature.npcTemplate.trainerType == TrainerType.classes
@@ -483,7 +483,7 @@ package(dmangos.world):
             break;
         case GossipOption.unlearnPetSkills:
             closeGossip();
-            me.offerPetUntrain();
+            me.pets.offerUntrain();
             break;
         case GossipOption.petitioner:
             closeGossip();
@@ -491,7 +491,7 @@ package(dmangos.world):
             break;
         case GossipOption.stablePet:
             closeGossip();
-            me.sendStableList(creature.guid);
+            me.pets.sendStableList(creature.guid);
             break;
         case GossipOption.battlefield:
         {

@@ -589,7 +589,7 @@ final class RemoteSpells
     {
         replicaSpellImpacts ~= impact;
         if (auto caster = world.onlinePlayer(impact.hit.caster))
-            caster.checkpointSummons(true);
+            caster.pets.checkpointSummons(true);
     }
 
     package bool sendReplicaSpellImpact(Map map_, ushort peer, AreaDamage hit, bool projectile = false)
@@ -626,7 +626,7 @@ final class RemoteSpells
             bool retire()
             {
                 replicaSpellImpacts[i].retired = true;
-                if (caster is null || caster.checkpointSummons(true))
+                if (caster is null || caster.pets.checkpointSummons(true))
                     return true;
                 replicaSpellImpacts[i].retired = false;
                 replicaSpellImpacts[i].due = now + 1.seconds;
@@ -671,7 +671,7 @@ final class RemoteSpells
             const retry = replicaSpellImpacts[i].retired;
             replicaSpellImpacts[i] = impact;
             if (retry && caster !is null)
-                caster.checkpointSummons(true);
+                caster.pets.checkpointSummons(true);
         }
         replicaSpellImpacts = replicaSpellImpacts.remove!(impact => impact.retired, SwapStrategy.stable);
     }

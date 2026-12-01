@@ -32,7 +32,7 @@ private:
         if (changed)
             levelRewardLetter(level);
         flushPlayerChanges();
-        petOwnerLevelChanged();
+        pets.ownerLevelChanged();
         if (auto group = groups.of(player.guid))
             group.updatePlayerOutOfRange(this, GroupUpdate.level | GroupUpdate.currentHealth | GroupUpdate.maxHealth
                 | GroupUpdate.powerType);
@@ -171,8 +171,8 @@ private:
         env.worldDatabase.saveProgress(progress);
         savePlayerDetails();
         if (env.settings.cluster.enabled)
-            checkpointPet();
-        checkpointSummons();
+            pets.checkpointPet();
+        pets.checkpointSummons();
         saveTimer.reset();
         progressSaveTimer.reset();
     }

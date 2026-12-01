@@ -1842,12 +1842,12 @@ unittest
 private Creature summoned(ref RealWorld w, ref TestClient who, uint spell)
 {
     auto me = who.session.inWorld;
-    me.unsummonTotems();
+    me.pets.unsummonTotems();
     refresh(w, who);
     const r = w.cast_(who, spell);
     assert(r == SpellCastResult.ok, format!"%s: %s"(spell, r));
     pass(w, who, 1100.msecs); // its aura given out
-    auto totems = me.ownTotems();
+    auto totems = me.pets.ownTotems();
     assert(totems.length == 1, format!"%s: a totem"(spell));
     return totems[0];
 }
@@ -2101,7 +2101,7 @@ unittest
         assert(got.length && (got[0] == 0 || got[0] == want || got[0] == want * 3 / 2),
             format!"Flametongue Totem +%s: %s, not %s"(rank, got, want));
         // Give the previous totem's weapon enchantment time to wear off before testing Windfury.
-        me.unsummonTotems();
+        me.pets.unsummonTotems();
         foreach (_; 0 .. 10)
             pass(w, who, 1000.msecs);
         assert(!me.player.inventory.equipped(15).enchantment(1));
@@ -2133,12 +2133,12 @@ unittest
             learnPassive(w, who, talent);
         const delay = 4000 - 1000 * cast(int) rank;
         // How long it stands: its timer.
-        me.unsummonTotems();
+        me.pets.unsummonTotems();
         refresh(w, who);
         assert(w.cast_(who, 11315) == SpellCastResult.ok);
-        const timer = me.ownTotems()[0].summon.timer;
+        const timer = me.pets.ownTotems()[0].summon.timer;
         assert(timer == delay + 1000, format!"Improved Fire Totems %s: it stands %s ms"(rank, timer));
-        me.unsummonTotems();
+        me.pets.unsummonTotems();
         // An enemy near: when it novas.
         const hogger = foe(w, who, 448, 4);
         w.now += 20.seconds;

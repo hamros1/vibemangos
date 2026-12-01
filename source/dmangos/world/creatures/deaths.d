@@ -293,7 +293,7 @@ final class DeadCreatures
         {
             if (auto owner = world.onlinePlayer(creature.petOwner))
                 if (owner.character !is null)
-                    owner.petCorpseGone(creature);
+                    owner.pets.corpseGone(creature);
             return;
         }
         if (creature.instanceId)

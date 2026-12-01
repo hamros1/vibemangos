@@ -193,7 +193,7 @@ final class PvP
             }
             creature.controllerPlayerFlags = playerFlags;
         }
-        if (auto pet = me.ownPet)
+        if (auto pet = me.pets.ownPet)
             carry(pet);
         foreach (guardian; me.guardians.ownGuardians())
             carry(guardian);

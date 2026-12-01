@@ -239,7 +239,7 @@ package(dmangos.world):
         info!"%s: '%s' died"(me.remoteAddress, me.player.data.name);
         // A way back of its own (a Soulstone, Reincarnation): the client offers it while it lies dead.
         me.player.values.set!PLAYER_SELF_RES_SPELL(selfResurrectionSpell());
-        me.petsOnLeave(); // the pet goes with its owner's death, and comes back with its life
+        me.pets.onLeave(); // the pet goes with its owner's death, and comes back with its life
         me.spellsOnLeave(false);
         me.zonePvp.died(); // Silithyst falls where its carrier does
         me.auras.removeOnDeath();
@@ -657,7 +657,7 @@ package(dmangos.world):
         }
         me.flushPlayerChanges();
         me.map.refreshVisibility(me); // the spirit healers go
-        me.petsOnArrival();
+        me.pets.onArrival();
         if (auto group = me.groups.of(me.player.guid))
             group.updatePlayerOutOfRange(me, GroupUpdate.status | GroupUpdate.currentHealth | GroupUpdate.currentPower);
         info!"%s: '%s' came back to life"(me.remoteAddress, me.player.data.name);

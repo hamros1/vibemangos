@@ -240,7 +240,7 @@ package(dmangos.world):
                         own ~= aura;
             sources ~= Source(me.player.guid, me.player.position, own, false);
         }
-        foreach (totem; me.ownTotems())
+        foreach (totem; me.pets.ownTotems())
         {
             Aura[] given;
             foreach (aura; totem.auras.list)
@@ -249,8 +249,8 @@ package(dmangos.world):
             sources ~= Source(totem.guid, totem.position, given, true);
         }
         // Its pet's (an imp's Blood Pact, a felhunter's Paranoia), as a totem's.
-        if (auto pet = me.ownPet)
-            if (pet !is me.charmed_ && me.map.findObject(pet.guid) is pet)
+        if (auto pet = me.pets.ownPet)
+            if (pet !is me.pets.charmed_ && me.map.findObject(pet.guid) is pet)
             {
                 Aura[] given;
                 if (pet.alive)
@@ -976,7 +976,7 @@ package(dmangos.world):
     private void checkpointEncounterAura(const Aura aura)
     {
         if (!loadingSavedAuras && me.connection.gatewayHome.node && recoverableEncounterAura(aura.spell.id))
-            me.checkpointSummons(true);
+            me.pets.checkpointSummons(true);
     }
 
     package(dmangos.world) const(ubyte)[] encounterAuraRecoveryState()
@@ -1144,7 +1144,7 @@ package(dmangos.world):
         }
         // A raid checkpoint can save this health before the next tick. Keep the remaining ticks with it.
         if (savedTick && me.player.alive)
-            me.checkpointSummons(true);
+            me.pets.checkpointSummons(true);
         // Crowd control breaking early (`SPELL_ATTR_HEARTBEAT_RESIST`).
         foreach (aura; heartbeats)
         {

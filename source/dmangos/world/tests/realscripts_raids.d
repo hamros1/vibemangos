@@ -769,13 +769,13 @@ unittest
     {
         for (size_t attempt; s.map.findObject(e.guid) !is null && attempt < 3; ++attempt)
         {
-            if (s.heroes[controller].session.inWorld.charmed !is razorgore)
+            if (s.heroes[controller].session.inWorld.pets.charmed !is razorgore)
             {
                 if (s.hero(controller).auras.find(23958) !is null)
                     controller = 1 - controller;
                 s.moveHero(controller, orb.position);
                 s.heroes[controller].write(Opcode.CMSG_GAMEOBJ_USE, ClientGuid(orb.guid));
-                assert(s.heroes[controller].session.inWorld.charmed is razorgore,
+                assert(s.heroes[controller].session.inWorld.pets.charmed is razorgore,
                     format!"the orb did not grant possession, raid state %s"(s.ask(0)));
                 assert(s.hero(controller).auras.find(23958) !is null && razorgore.petData.knows(19873));
             }
@@ -803,7 +803,7 @@ unittest
             import dmangos.world.objects.updatefields : UNIT_FIELD_HEALTH;
 
             auto defenders = s.all(legionnaire) ~ s.all(mage) ~ s.all(dragonspawn);
-            assert(defenders.length >= 2 && s.heroes[controller].session.inWorld.charmed is razorgore);
+            assert(defenders.length >= 2 && s.heroes[controller].session.inWorld.pets.charmed is razorgore);
             const defeated = defenders[0].guid, wounded = defenders[1].guid, bossGuid = razorgore.guid;
             s.hurtTo(defenders[1], 65);
             const health = defenders[1].values.get!UNIT_FIELD_HEALTH;
@@ -3378,7 +3378,7 @@ unittest
     auto worshipper = s.the(16506);
     auto priest = s.heroes[0].session.inWorld;
     priest.castTriggeredAt(10912, worshipper.guid);
-    assert(priest.charmed is worshipper && worshipper.petData.knows(28732));
+    assert(priest.pets.charmed is worshipper && worshipper.petData.knows(28732));
     assert(widow.ai.castFor(s.map, 28798, widow.guid, true) == ActionResult.ok);
     assert(widow.auras.find(28798) !is null);
     orderControlled(s, worshipper, 28732, worshipper.guid);
@@ -3397,7 +3397,7 @@ unittest
     auto student = s.the(16803);
     auto priest = s.heroes[0].session.inWorld;
     priest.castTriggeredAt(10912, student.guid);
-    assert(priest.charmed is student && student.petData.knows(29060) && student.petData.knows(29061));
+    assert(priest.pets.charmed is student && student.petData.knows(29060) && student.petData.knows(29061));
     instructor.ai.attackedBy(s.heroUnit, s.map);
     orderControlled(s, student, 29061, student.guid);
     assert(student.auras.find(29061) !is null);

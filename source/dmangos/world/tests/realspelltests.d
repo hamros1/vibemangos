@@ -1170,8 +1170,8 @@ unittest
     owner.context.groups.mirror(group);
 
     caster.castTriggeredAt(windfury, caster.player.guid);
-    assert(caster.ownTotems().length == 1);
-    auto totem = caster.ownTotems()[0];
+    assert(caster.pets.ownTotems().length == 1);
+    auto totem = caster.pets.ownTotems()[0];
     uint pulses;
     source.context.cluster.sendTotemWeaponEnchant = (ushort peer, const ref TotemWeaponEnchant pulse) {
         assert(peer == 2 && pulse.totem == totem.guid && pulse.controller == 7 && pulse.target == 8);
@@ -1181,7 +1181,7 @@ unittest
         owner.context.remoteSpells.totemWeaponEnchantArrived(1, pulse);
         return true;
     };
-    caster.updateTotemEnchants();
+    caster.pets.updateTotemEnchants();
     assert(pulses == 1 && !weapon.enchantment(EnchantmentSlot.temporary), "a different subgroup is rejected");
 
     group.members[1].subGroup = 0;
@@ -1189,19 +1189,19 @@ unittest
     ally.enchanting.enchantItem(weapon.fullGuid, flametongue, true, 15);
     source.now += 5.seconds;
     owner.now += 5.seconds;
-    caster.updateTotemEnchants();
+    caster.pets.updateTotemEnchants();
     assert(pulses == 2 && weapon.enchantment(EnchantmentSlot.temporary) == flametongue);
     ally.enchanting.setEnchantment(weapon, EnchantmentSlot.temporary, 0, 0);
 
     source.now += 5.seconds;
     owner.now += 5.seconds;
-    caster.updateTotemEnchants();
+    caster.pets.updateTotemEnchants();
     assert(pulses == 3 && weapon.enchantment(EnchantmentSlot.temporary) == related);
     ally.player.movement.position.x += 80; // The sender still sees the old position.
     source.now += 5.seconds;
     owner.now += 5.seconds;
     ally.enchanting.update(5.seconds);
-    caster.updateTotemEnchants();
+    caster.pets.updateTotemEnchants();
     assert(pulses == 4);
     ally.enchanting.update(5.seconds);
     assert(!weapon.enchantment(EnchantmentSlot.temporary), "an out-of-range pulse cannot renew Windfury");
@@ -1229,8 +1229,8 @@ unittest
     auto from = source.context.map(0), to = owner.context.map(0);
     caster.castTriggeredAt(stoneskin, caster.player.guid);
     caster.castTriggeredAt(dragonling, caster.player.guid);
-    assert(caster.ownTotems().length == 1 && caster.guardians.ownGuardians().length == 1);
-    auto totem = caster.ownTotems()[0], guardian = caster.guardians.ownGuardians()[0];
+    assert(caster.pets.ownTotems().length == 1 && caster.guardians.ownGuardians().length == 1);
+    auto totem = caster.pets.ownTotems()[0], guardian = caster.guardians.ownGuardians()[0];
     const totemGuid = totem.guid, guardianGuid = guardian.guid;
     const totemSpell = totem.totemSpell;
     const position = totem.position;
@@ -1245,9 +1245,9 @@ unittest
     assert(caster.actAtReplica(actor.guid, ArrivalAction.init));
     assert(relay.remote !is null && !from.creatureAt(totemGuid) && !from.creatureAt(guardianGuid));
     auto moved = relay.remote.inWorld;
-    assert(moved.ownTotems().length == 1, "the totem is still in its slot");
+    assert(moved.pets.ownTotems().length == 1, "the totem is still in its slot");
     assert(moved.guardians.ownGuardians().length == 1, "the guardian is still owned and alive");
-    auto nextTotem = moved.ownTotems()[0], nextGuardian = moved.guardians.ownGuardians()[0];
+    auto nextTotem = moved.pets.ownTotems()[0], nextGuardian = moved.guardians.ownGuardians()[0];
     assert(nextTotem.guid == totemGuid && nextTotem.position == position && nextTotem.totemOwner == 7);
     assert(nextTotem.totemSpell == totemSpell && nextTotem.auras.find(totemSpell, totemGuid) !is null);
     assert(nextGuardian.guid == guardianGuid && nextGuardian.guardianOwner == 7
@@ -1887,7 +1887,7 @@ unittest
             auto region = Region(82, 1, CellRect(x, y, x + 1, y + 1), 2, 1, RegionState.revoking, 3);
             ubyte[][uint] leaving, unused;
             owner.context.recovery.regionsChanged(null, [region], null, leaving);
-            assert(moved.charmed is null && !moved.player.values.get!UNIT_CHANNEL_SPELL);
+            assert(moved.pets.charmed is null && !moved.player.values.get!UNIT_CHANNEL_SPELL);
             assert(to.creatureAt(guid) is null && leaving.get(region.id, null).length,
                 "release must include the original creature in the region handoff");
 
@@ -1933,7 +1933,7 @@ unittest
     source.db.savePet(saved);
     auto client = source.character(7, "Tracker", classHunter, 60, null, raceOrc);
     auto hunter = client.session.inWorld;
-    assert(hunter.ownPet !is null);
+    assert(hunter.pets.ownPet !is null);
 
     // The saves the move queues are not written (the writer is not started): the hunter leaves, and waits.
     auto writer = new Writer(source.db, null, false);
@@ -1948,7 +1948,7 @@ unittest
         if (!relay.arriveHeld())
             imported!"core.thread".Thread.sleep(imported!"core.time".msecs(10));
     auto moved = relay.remote.inWorld;
-    assert(moved !is null && moved.ownPet !is null && moved.ownPet.spawn.entry == 3099,
+    assert(moved !is null && moved.pets.ownPet !is null && moved.pets.ownPet.spawn.entry == 3099,
         "its saves written, the hunter arrives with its pet");
 }
 
@@ -1983,12 +1983,12 @@ unittest
     source.db.savePet(saved);
     auto client = source.character(7, "Tracker", classHunter, 60, [eyes], raceOrc);
     auto hunter = client.session.inWorld;
-    auto pet = hunter.ownPet;
+    auto pet = hunter.pets.ownPet;
     assert(pet !is null && pet.spawn.entry == boar);
     assert(source.cast_(client, eyes) == SpellCastResult.ok);
     const spell = source.context.spellInfo(eyes);
     client.session.update(castTime(*spell, source.context.client, 60).msecs);
-    assert(hunter.charmed is pet && hunter.activeMover == pet.guid);
+    assert(hunter.pets.charmed is pet && hunter.pets.activeMover == pet.guid);
     assert(hunter.player.values.get!UNIT_CHANNEL_SPELL == eyes && hunter.player.values.get!PLAYER_FARSIGHT == pet.guid);
     assert(hunter.channelledAt(spell) == pet.guid, format!"channel target %s, pet %s"(hunter.channelledAt(spell), pet.guid));
 
@@ -2005,11 +2005,11 @@ unittest
     hunter.migrateTo(destination.context.nodeId);
     assert(relay.remote !is null && source.context.map(0).creatureAt(guid) is null);
     auto current = relay.remote.inWorld;
-    auto moved = current.ownPet;
+    auto moved = current.pets.ownPet;
     assert(moved !is null && moved.guid == guid && moved.position == position,
         format!"expected pet %s at %s, got %s at %s"(guid, position, moved is null ? 0 : moved.guid,
             moved is null ? Position.init : moved.position));
-    assert(current.charmed is moved && current.activeMover == guid && current.player.values.get!PLAYER_FARSIGHT == guid);
+    assert(current.pets.charmed is moved && current.pets.activeMover == guid && current.player.values.get!PLAYER_FARSIGHT == guid);
     assert(current.player.values.get!UNIT_CHANNEL_SPELL == eyes && moved.values.get!UNIT_FIELD_HEALTH == health);
     assert(moved.values.get!UNIT_FIELD_CHARMEDBY == current.player.guid);
     assert(moved.auras.find(eyes, current.player.guid).duration == duration);
@@ -2024,7 +2024,7 @@ unittest
     ByteWriter cancel;
     cancel.put(eyes);
     client.write(Opcode.CMSG_CANCEL_CHANNELLING, cancel.data);
-    assert(current.ownPet is moved && current.charmed is null && !current.activeMover);
+    assert(current.pets.ownPet is moved && current.pets.charmed is null && !current.pets.activeMover);
     assert(!current.player.values.get!PLAYER_FARSIGHT && !current.player.values.get!UNIT_CHANNEL_SPELL);
     assert(!moved.values.get!UNIT_FIELD_CHARMEDBY && !moved.auras.find(eyes, current.player.guid));
 }
@@ -2557,7 +2557,7 @@ unittest
     w.db.savePet(saved);
     auto client = w.character(7, "Tracker", classHunter, 60, null, raceOrc);
     auto hunter = client.session.inWorld;
-    auto pet = hunter.ownPet;
+    auto pet = hunter.pets.ownPet;
     assert(pet !is null);
     enum uint roastedQuail = 8952; // item level 55: the best a level 60 pet takes (35,000)
     hunter.storeLoot(roastedQuail, 1, 0, false);
@@ -2567,7 +2567,7 @@ unittest
             food = item.fullGuid;
     assert(food);
     const before = pet.values.get!UNIT_FIELD_POWER1(4);
-    hunter.feedPet(food);
+    hunter.pets.feedPet(food);
     assert(pet.values.get!UNIT_FIELD_POWER1(4) == before, "nothing at once");
     auto aura = pet.auras.find(1539);
     assert(aura !is null && aura.amount[0] == 3500 && aura.period[0] == 2000 && aura.maxDuration == 20_000,

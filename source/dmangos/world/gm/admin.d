@@ -84,7 +84,7 @@ bool petSpellCommand(Character gm, uint spell, bool teach)
     auto target = gm.selectedCharacter(false);
     if (target is null)
         return false;
-    if (target.ownPet is null)
+    if (target.pets.ownPet is null)
     {
         gm.redSystemMessage(format!"%s has no pet."(target.player.data.name));
         return true;
@@ -94,7 +94,7 @@ bool petSpellCommand(Character gm, uint spell, bool teach)
         gm.redSystemMessage(format!"Unknown spell ID %s."(spell));
         return true;
     }
-    target.petLearnsSpell(spell, teach);
+    target.pets.learnsSpell(spell, teach);
     gm.greenSystemMessage(format!"%s's pet %s spell %s."(target.player.data.name, teach ? "learned" : "forgot",
         spell));
     return true;
@@ -103,7 +103,7 @@ bool petSpellCommand(Character gm, uint spell, bool teach)
 /// `.pet renamepet <name>`: the player's own pet is renamed.
 bool handleRenamePetCommand(Character gm, Rest name = Rest.init)
 {
-    if (gm.ownPet is null)
+    if (gm.pets.ownPet is null)
     {
         gm.redSystemMessage("You have no pet.");
         return true;
@@ -114,7 +114,7 @@ bool handleRenamePetCommand(Character gm, Rest name = Rest.init)
         return true;
     }
     gm.greenSystemMessage(format!"Renamed your pet to %s."(name.text));
-    gm.renamePetTo(name.text);
+    gm.pets.renameTo(name.text);
     return true;
 }
 

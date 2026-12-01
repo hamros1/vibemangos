@@ -156,7 +156,7 @@ mixin template PetBehaviour()
         // The client's active mover is under direct possession. Only an ordered melee swing
         // and an already-started cast continue while the client drives the creature.
         if (auto controller = world.unit(me.petOwner))
-            if (controller.session !is null && controller.session.activeMover == me.guid)
+            if (controller.session !is null && controller.session.pets.activeMover == me.guid)
             {
                 if (victim && casting_ is null)
                     if (auto target = combatTarget(world, victim))
@@ -305,7 +305,7 @@ mixin template PetBehaviour()
                 // Its owner may learn from it (a hunter's teaching spells).
                 if (auto owner = world.unit(me.petOwner))
                     if (owner.session !is null)
-                        owner.session.petCastSpell(s.spell);
+                        owner.session.pets.castSpell(s.spell);
                 startPetCooldown(info, world);
                 return;
             }

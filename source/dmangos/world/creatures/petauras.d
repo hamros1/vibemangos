@@ -119,14 +119,14 @@ mixin template PetAuraRules()
      * `pet` casts its passive auras on itself again, with this owner's modifiers as they are now (see the module
      * documentation); the ones it had of them go first. Its stats follow (`showPetStats`, at its next tick).
      */
-    package void refreshPetPassives(Creature pet)
+    package(dmangos.world) void refreshPetPassives(Creature pet)
     {
         import dmangos.world.creatures.petauras : familyPassives;
         import dmangos.world.spells.casting : effectValue;
         import dmangos.world.objects.updatefields : UNIT_FIELD_LEVEL;
 
         auto state = pet is null ? null : pet.petData;
-        if (state is null || player is null || pet is charmed_ || !pet.alive)
+        if (state is null || player is null || pet is pets.charmed_ || !pet.alive)
             return;
         foreach (id; state.passives)
             foreach (aura; pet.auras.list.dup)
@@ -180,7 +180,7 @@ mixin template PetAuraRules()
     /// An aura of this player's began or ended: a modifier (a talent) or a pet aura's spell changes its pet's passives.
     package(dmangos.world) void petOwnerAuraChanged(Aura aura, bool apply)
     {
-        auto pet = ownPet;
+        auto pet = pets.ownPet;
         if (pet is null || pet.petData is null || !pet.alive)
             return;
         if (aura.has(AuraType.addFlatModifier) || aura.has(AuraType.addPctModifier)
@@ -221,8 +221,8 @@ mixin template PetAuraRules()
 
         if (player is null)
             return;
-        auto pet = ownPet;
-        const petHere = pet !is null && pet !is charmed_ && pet.alive && map.findObject(pet.guid) is pet;
+        auto pet = pets.ownPet;
+        const petHere = pet !is null && pet !is pets.charmed_ && pet.alive && map.findObject(pet.guid) is pet;
         const alive = player.deathState == DeathState.alive;
         if (petHere && pet.petData !is null && petOutdoors(pet) != petOutdoorsWas)
             return refreshPetPassives(pet); // (which comes back here)
@@ -330,8 +330,8 @@ mixin template PetAuraRules()
     {
         import dmangos.world.objects.updatefields : UNIT_FIELD_LEVEL;
 
-        auto pet = ownPet;
-        if (pet is null || pet.guid != target || !pet.alive || pet is charmed_)
+        auto pet = pets.ownPet;
+        if (pet is null || pet.guid != target || !pet.alive || pet is pets.charmed_)
             return false;
         const id = env.worldData.pets.petAuraOf(spell.id, pet.template_.entry);
         if (!id)
@@ -352,13 +352,13 @@ mixin template PetAuraRules()
     {
         import dmangos.world.spells.tooltipeffects : sacrificeAuraOf;
 
-        if (pet is null || pet !is ownPet || pet is charmed_)
+        if (pet is null || pet !is pets.ownPet || pet is pets.charmed_)
             return 0;
         return sacrificeAuraOf(spell.id, pet.template_.entry);
     }
 
     /// A demon is summoned: a sacrifice's effect is cancelled ("The effect is canceled if any Demon is summoned").
-    package void demonSummoned()
+    package(dmangos.world) void demonSummoned()
     {
         import dmangos.world.spells.tooltipeffects : isSacrificeAura;
 

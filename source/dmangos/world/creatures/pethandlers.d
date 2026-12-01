@@ -135,8 +135,23 @@ bool validPetName(string name) @safe
 }
 
 /// See the module documentation.
-mixin template PetHandlers()
+final class Pets
 {
+    import dmangos.world.character.player : DeathState;
+    import core.time : Duration;
+    import core.time : MonoTime;
+    import dmangos.world.character : Character;
+    import dmangos.world.session : Handles, WorldState;
+    import dmangos.bytes;
+
+    private Character me;
+
+    ///
+    this(Character me)
+    {
+        this.me = me;
+    }
+
     import dmangos.protocol.pet : ClientPetAction, ClientPetCancelAura, ClientPetCastSpell, ClientPetNameQuery,
         ClientPetRename, ClientPetSetAction, ClientPetSpellAutocast, ClientUnstablePet;
     import dmangos.protocol.packet : ClientGuid;
@@ -196,7 +211,7 @@ mixin template PetHandlers()
     {
         if (!stableSlotsRead)
         {
-            stableSlots_ = env.worldDatabase.loadStableSlots(player.data.guid);
+            stableSlots_ = me.env.worldDatabase.loadStableSlots(me.player.data.guid);
             stableSlotsRead = true;
         }
         return stableSlots_;
@@ -205,7 +220,7 @@ mixin template PetHandlers()
     /// The saved pets of this player.
     private PetRecord[] savedPets()
     {
-        return env.worldDatabase.loadPets(player.data.guid);
+        return me.env.worldDatabase.loadPets(me.player.data.guid);
     }
 
     /**
@@ -225,16 +240,16 @@ mixin template PetHandlers()
     }
 
     /// Where a pet comes out: beside its owner, a yard and a half to its left.
-    private Position petSpawnPosition()
+    private Position spawnPosition()
     {
         import std.math : cos, sin;
         import dmangos.world.creatures.petai : petFollowAngle, petFollowDistance;
 
-        const at = player.position;
+        const at = me.player.position;
         const angle = at.orientation + petFollowAngle;
         auto spot = Position(at.x + petFollowDistance * cos(angle), at.y + petFollowDistance * sin(angle), at.z,
             at.orientation);
-        const ground = map.groundHeight(spot.x, spot.y, at.z + 2, false);
+        const ground = me.map.groundHeight(spot.x, spot.y, at.z + 2, false);
         if (ground > -100_000)
             spot.z = ground;
         return spot;
@@ -244,23 +259,23 @@ mixin template PetHandlers()
      * The pet's level, health, power, armor, stats, attack
      * power and damage; `full`: at full health and power, else at most what it has.
      */
-    private void setPetLevel(Creature creature, uint level, bool full)
+    private void setLevel(Creature creature, uint level, bool full)
     {
         auto state = creature.petData;
         const t = creature.template_;
         const statsEntry = state.type == PetType.hunter ? 1 : t.entry;
-        const classStats = classStatsKey(level, t.unitClass) in env.worldData.creatureClassStats;
+        const classStats = classStatsKey(level, t.unitClass) in me.env.worldData.creatureClassStats;
         float minScale = 0, maxScale = 0;
         uint minScaleLevel, maxScaleLevel;
         if (state.type == PetType.hunter)
-            if (const family = env.clientData.creatureFamilies.lookup(t.family))
+            if (const family = me.env.clientData.creatureFamilies.lookup(t.family))
             {
                 minScale = family.minScale;
                 maxScale = family.maxScale;
                 minScaleLevel = family.minScaleLevel;
                 maxScaleLevel = family.maxScaleLevel;
             }
-        const s = petStats(state.type, *t, level, env.worldData.pets.statsFor(statsEntry, level), classStats,
+        const s = petStats(state.type, *t, level, me.env.worldData.pets.statsFor(statsEntry, level), classStats,
             minScale, minScaleLevel, maxScale, maxScaleLevel);
         ref v = creature.values;
         v.set!UNIT_FIELD_LEVEL(level);
@@ -274,14 +289,14 @@ mixin template PetHandlers()
         v.set!UNIT_FIELD_POWER1(1, 0u);
         if (s.scale > 0)
             v.set!OBJECT_FIELD_SCALE_X(s.scale);
-        refreshPetPassives(creature); // its family's passive auras and its owner's talents' (`dmangos.world.creatures.petauras`)
+        me.refreshPetPassives(creature); // its family's passive auras and its owner's talents' (`dmangos.world.creatures.petauras`)
         showPetStats(creature, full);
     }
 
     /// The experience a pet needs for its next level: a quarter of what a player needs.
-    private uint petXpForLevel(uint level)
+    private uint xpForLevel(uint level)
     {
-        return level < env.worldData.xpForNextLevel.length ? env.worldData.xpForNextLevel[level] / 4 : 0;
+        return level < me.env.worldData.xpForNextLevel.length ? me.env.worldData.xpForNextLevel[level] / 4 : 0;
     }
 
     /**
@@ -289,20 +304,20 @@ mixin template PetHandlers()
      * its pet with `state`, at `level`, with `health` and `mana`. New pets start full.
      * `restoreMana` preserves zero mana on a saved pet. Loading callers finish after restoring its effects.
      */
-    private Creature bringPet(PetState state, uint entry, uint modelId, uint level, uint exp, ReactState react,
+    private Creature bring(PetState state, uint entry, uint modelId, uint level, uint exp, ReactState react,
         uint health, uint mana, uint focus = maxFocus, const PetPossessionHandoff handoff = PetPossessionHandoff.init,
         bool restoreMana = false, bool loading = false)
     {
         import dmangos.world.objects : counterOf;
 
-        auto creature = context.makePetCreature(map, entry, state.number,
-            handoff.guid ? handoff.movement.position : petSpawnPosition(), handoff.guid ? counterOf(handoff.guid) : 0);
+        auto creature = me.context.makePetCreature(me.map, entry, state.number,
+            handoff.guid ? handoff.movement.position : spawnPosition(), handoff.guid ? counterOf(handoff.guid) : 0);
         if (creature is null)
             return null;
         if (handoff.guid)
             creature.movement = handoff.movement;
-        state.owner = player.guid;
-        creature.becomePet(player.guid, state);
+        state.owner = me.player.guid;
+        creature.becomePet(me.player.guid, state);
         ref v = creature.values;
         if (modelId)
         {
@@ -310,22 +325,22 @@ mixin template PetHandlers()
             v.set!UNIT_FIELD_NATIVEDISPLAYID(modelId);
         }
         // The owner's faction, and the flags of something a player controls.
-        const faction = player.values.get!UNIT_FIELD_FACTIONTEMPLATE;
+        const faction = me.player.values.get!UNIT_FIELD_FACTIONTEMPLATE;
         v.set!UNIT_FIELD_FACTIONTEMPLATE(faction);
-        creature.factionTemplate = env.clientData.factionTemplates.lookup(faction);
+        creature.factionTemplate = me.env.clientData.factionTemplates.lookup(faction);
         v.set!UNIT_NPC_FLAGS(0u);
         v.set!UNIT_DYNAMIC_FLAGS(0u);
-        uint flags = UnitFlags.playerControlled | (player.values.get!UNIT_FIELD_FLAGS & UnitFlags.pvp);
+        uint flags = UnitFlags.playerControlled | (me.player.values.get!UNIT_FIELD_FLAGS & UnitFlags.pvp);
         if (state.type == PetType.hunter)
             flags |= state.renamed ? unitFlagPetAbandon : unitFlagPetRename | unitFlagPetAbandon;
         v.set!UNIT_FIELD_FLAGS(flags);
         v.setByte!UNIT_FIELD_BYTES_2(1, petByte2Flags);
-        v.set!UNIT_FIELD_SUMMONEDBY(player.guid);
+        v.set!UNIT_FIELD_SUMMONEDBY(me.player.guid);
         // And made by it, as vmangos sets it (and as totems have it here): the 1.12 client showed an attack
         // cursor over a pet without it.
-        v.set!UNIT_FIELD_CREATEDBY(player.guid);
+        v.set!UNIT_FIELD_CREATEDBY(me.player.guid);
         v.set!UNIT_FIELD_PETNUMBER(state.number);
-        v.set!UNIT_FIELD_PET_NAME_TIMESTAMP(cast(uint) env.unixTime);
+        v.set!UNIT_FIELD_PET_NAME_TIMESTAMP(cast(uint) me.env.unixTime);
         v.set!UNIT_CREATED_BY_SPELL(state.createdBySpell);
         if (state.type == PetType.hunter)
         {
@@ -342,7 +357,7 @@ mixin template PetHandlers()
         // As fast as its owner, to follow it.
         creature.speeds[MoveType.walk] = baseMoveSpeed[MoveType.walk];
         creature.speeds[MoveType.run] = baseMoveSpeed[MoveType.run];
-        setPetLevel(creature, level, true);
+        setLevel(creature, level, true);
         if (health)
         {
             const most = v.get!UNIT_FIELD_MAXHEALTH;
@@ -357,36 +372,36 @@ mixin template PetHandlers()
         if (state.createdBySpell == spellSummonImp)
             creature.ai.petRangedAttacker(impAttackDistance);
         creature.values.clearChanges();
-        map.addObject(creature);
-        map.wake(creature.guid);
+        me.map.addObject(creature);
+        me.map.wake(creature.guid);
         pet_ = creature;
         // What only its owner sees, now that it is there.
         if (state.type == PetType.hunter)
         {
-            const atMost = level >= env.settings.maxPlayerLevel;
+            const atMost = level >= me.env.settings.maxPlayerLevel;
             v.set!UNIT_FIELD_PETEXPERIENCE(atMost ? 0 : exp);
-            v.set!UNIT_FIELD_PETNEXTLEVELEXP(atMost ? 1000 : petXpForLevel(level));
+            v.set!UNIT_FIELD_PETNEXTLEVELEXP(atMost ? 1000 : xpForLevel(level));
         }
         else
             v.set!UNIT_FIELD_PETNEXTLEVELEXP(1000u);
         v.set!UNIT_TRAINING_POINTS(shownTrainingPoints(state));
-        map.flushObjectChanges(creature);
-        player.values.set!UNIT_FIELD_SUMMON(creature.guid);
-        flushPlayerChanges();
+        me.map.flushObjectChanges(creature);
+        me.player.values.set!UNIT_FIELD_SUMMON(creature.guid);
+        me.flushPlayerChanges();
         if (!loading)
         {
-            writePet(PetSlot.current);
-            sendPetSpells();
+            write(PetSlot.current);
+            sendSpells();
         }
         return creature;
     }
 
     /// The saved pet `r` comes out. `fullHealth`: at full health and mana (a
     /// demon summoned again); `healthPercent`: a dead hunter pet revived with so much.
-    private bool loadPet(const PetRecord r, bool fullHealth = false, uint healthPercent = 0,
+    private bool load(const PetRecord r, bool fullHealth = false, uint healthPercent = 0,
         const PetPossessionHandoff handoff = PetPossessionHandoff.init)
     {
-        const t = r.entry in env.worldData.creatureTemplates;
+        const t = r.entry in me.env.worldData.creatureTemplates;
         if (t is null)
             return false;
         if (r.type == PetType.hunter && !isTameable(*t))
@@ -401,26 +416,26 @@ mixin template PetHandlers()
         }
         // A demon has its master's level; a beast no more than its owner's.
         uint level = r.level;
-        if (r.type == PetType.summon || level > player.data.level)
-            level = player.data.level;
-        const savedAuras = env.worldDatabase.loadPetAuras(r.id), savedCooldowns = env.worldDatabase.loadPetCooldowns(r.id);
-        auto state = PetState.from(r, player.guid);
-        auto creature = bringPet(state, r.entry, r.modelId, level, r.exp, cast(ReactState) r.reactState,
+        if (r.type == PetType.summon || level > me.player.data.level)
+            level = me.player.data.level;
+        const savedAuras = me.env.worldDatabase.loadPetAuras(r.id), savedCooldowns = me.env.worldDatabase.loadPetCooldowns(r.id);
+        auto state = PetState.from(r, me.player.guid);
+        auto creature = bring(state, r.entry, r.modelId, level, r.exp, cast(ReactState) r.reactState,
             r.health == 0 && healthPercent ? 1 : health, mana, focus, handoff,
             restoreMana: !fullHealth && r.health != 0, loading: true);
         if (creature is null)
             return false;
         if (r.health != 0 || fullHealth)
-            restorePetAurasAndCooldowns(savedAuras, savedCooldowns);
+            restoreAurasAndCooldowns(savedAuras, savedCooldowns);
         if (r.health == 0 && healthPercent)
         {
             const most = creature.values.get!UNIT_FIELD_MAXHEALTH;
             creature.values.set!UNIT_FIELD_HEALTH(cast(uint)(ulong(most) * healthPercent / 100 > 0
                 ? ulong(most) * healthPercent / 100 : 1));
-            map.flushObjectChanges(creature);
+            me.map.flushObjectChanges(creature);
         }
-        writePet(PetSlot.current);
-        sendPetSpells();
+        write(PetSlot.current);
+        sendSpells();
         return true;
     }
 
@@ -429,7 +444,7 @@ mixin template PetHandlers()
      * stable slot taken by another pet has that one set aside; a hunter has only one pet out or set
      * aside, so any other there goes.
      */
-    private void writePet(uint slot, bool reconcileSlots = true)
+    private void write(uint slot, bool reconcileSlots = true)
     {
         auto state = petState();
         if (state is null || (pet_ is charmed_ && state.type == PetType.guardian))
@@ -442,55 +457,55 @@ mixin template PetHandlers()
             state.happiness = v.get!UNIT_FIELD_POWER1(4);
         auto r = state.record(pet_.template_.entry, v.get!UNIT_FIELD_NATIVEDISPLAYID, v.get!UNIT_FIELD_LEVEL,
             v.get!UNIT_FIELD_PETEXPERIENCE, pet_.ai.react, pet_.alive ? v.get!UNIT_FIELD_HEALTH : 0, power, slot,
-            env.unixTime);
+            me.env.unixTime);
         if (reconcileSlots)
             foreach (other; savedPets())
             {
                 if (other.id == r.id)
                     continue;
                 if (slot >= PetSlot.firstStable && slot <= PetSlot.lastStable && other.slot == slot)
-                    env.worldDatabase.setPetSlot(player.data.guid, other.id, PetSlot.notInSlot);
+                    me.env.worldDatabase.setPetSlot(me.player.data.guid, other.id, PetSlot.notInSlot);
                 else if (state.type == PetType.hunter && (slot == PetSlot.current || slot > PetSlot.lastStable)
                     && (other.slot == PetSlot.current || other.slot > PetSlot.lastStable))
-                    env.worldDatabase.deletePet(player.data.guid, other.id);
+                    me.env.worldDatabase.deletePet(me.player.data.guid, other.id);
             }
-        env.worldDatabase.savePet(r);
-        savePetAurasAndCooldowns(r.id);
+        me.env.worldDatabase.savePet(r);
+        saveAurasAndCooldowns(r.id);
     }
 
-    package void checkpointPet()
+    package(dmangos.world) void checkpointPet()
     {
         if (pet_ !is null && pet_.alive)
-            writePet(PetSlot.current, false);
+            write(PetSlot.current, false);
     }
 
     /// The pet's auras that last and its cooldowns still running, saved with it (`pet_aura`, `pet_spell_cooldown`).
-    private void savePetAurasAndCooldowns(uint id)
+    private void saveAurasAndCooldowns(uint id)
     {
         AuraRecord[] rows;
         if (pet_.alive)
             foreach (aura; pet_.auras.list)
                 if (!aura.passive && aura.duration != 0
-                    && (pet_ !is charmed_ || aura.spell.id != charmSpell || aura.caster != player.guid))
+                    && (pet_ !is charmed_ || aura.spell.id != charmSpell || aura.caster != me.player.guid))
                     rows ~= AuraRecord(aura.caster, aura.spell.id, aura.stacks, aura.amount, aura.periodTimer,
                         aura.maxDuration, aura.duration, aura.savedEffectMask, aura.charges);
-        env.worldDatabase.savePetAuras(id, rows);
+        me.env.worldDatabase.savePetAuras(id, rows);
         ulong[2][] cooldowns;
-        const now = env.unixTime;
+        const now = me.env.unixTime;
         foreach (spell, ms; pet_.ai.petCooldowns)
             if (ms >= 1000)
                 cooldowns ~= [ulong(spell), cast(ulong)(now + ms / 1000)];
-        env.worldDatabase.savePetCooldowns(id, cooldowns);
+        me.env.worldDatabase.savePetCooldowns(id, cooldowns);
     }
 
     /// The pet's saved auras (with the time they had left) and cooldowns (read before it came: it is saved as it comes), on it.
-    private void restorePetAurasAndCooldowns(const(AuraRecord)[] auras, const(ulong[2])[] cooldowns)
+    private void restoreAurasAndCooldowns(const(AuraRecord)[] auras, const(ulong[2])[] cooldowns)
     {
         import dmangos.world.spells.auras : Aura, makeAura;
 
         foreach (ref row; auras)
         {
-            const spell = env.worldData.spells.spell(row.spell);
+            const spell = me.env.worldData.spells.spell(row.spell);
             if (spell is null || row.remaining == 0)
                 continue;
             auto aura = makeAura(spell, row.caster, pet_.values.get!UNIT_FIELD_LEVEL, row.maxDuration,
@@ -505,25 +520,25 @@ mixin template PetHandlers()
             bool isNew;
             pet_.auras.apply(aura, pet_.values, isNew);
         }
-        const now = env.unixTime;
+        const now = me.env.unixTime;
         foreach (c; cooldowns)
             if (c[1] > now)
             {
                 const left = cast(int)((c[1] - now) * 1000);
                 pet_.ai.petCooldowns[cast(uint) c[0]] = left;
                 // Its category waits as long (the spells sharing it), no longer than the category's own time.
-                if (const info = env.worldData.spells.spell(cast(uint) c[0]))
+                if (const info = me.env.worldData.spells.spell(cast(uint) c[0]))
                     if (info.category && info.categoryRecoveryTime)
                         pet_.ai.petCategoryCooldowns[info.category] = left < info.categoryRecoveryTime ? left
                             : info.categoryRecoveryTime;
             }
-        map.flushObjectChanges(pet_);
+        me.map.flushObjectChanges(pet_);
     }
 
     /**
      * The pet goes, saved in `slot` (`deleted`: forgotten), and its bar with it.
      */
-    package(dmangos.world) void unsummonPet(uint slot, bool deleted = false, bool save = true)
+    package(dmangos.world) void unsummon(uint slot, bool deleted = false, bool save = true)
     {
         if (pet_ is null)
             return;
@@ -531,25 +546,25 @@ mixin template PetHandlers()
             return endCharm();
         auto state = petState();
         if (deleted)
-            env.worldDatabase.deletePet(player.data.guid, state.number);
+            me.env.worldDatabase.deletePet(me.player.data.guid, state.number);
         else if (save)
-            writePet(slot);
+            write(slot);
         if (pet_.ai !is null && pet_.alive)
-            pet_.ai.petStopAttack(map);
-        if (map.findObject(pet_.guid) is pet_)
-            map.removeObject(pet_.guid);
+            pet_.ai.petStopAttack(me.map);
+        if (me.map.findObject(pet_.guid) is pet_)
+            me.map.removeObject(pet_.guid);
         pet_ = null;
-        updatePetAreaAuras(); // what it gave its owner goes (dmangos.world.creatures.petauras)
-        if (player !is null)
+        me.updatePetAreaAuras(); // what it gave its owner goes (dmangos.world.creatures.petauras)
+        if (me.player !is null)
         {
-            player.values.set!UNIT_FIELD_SUMMON(0UL);
-            flushPlayerChanges();
-            deliver(imported!"dmangos.protocol.pet".noPetSpellsPacket());
+            me.player.values.set!UNIT_FIELD_SUMMON(0UL);
+            me.flushPlayerChanges();
+            me.deliver(imported!"dmangos.protocol.pet".noPetSpellsPacket());
         }
     }
 
     /// The pet's bar and spellbook, sent to the owner.
-    package void sendPetSpells()
+    package(dmangos.world) void sendSpells()
     {
         auto state = petState();
         if (state is null)
@@ -559,48 +574,48 @@ mixin template PetHandlers()
         PetCooldown[] cooldowns;
         foreach (spell, ms; pet_.ai.petCooldowns)
             cooldowns ~= PetCooldown(spell, ms > 0 ? ms : 0, 0, 0);
-        deliver(imported!"dmangos.protocol.pet".petSpellsPacket(pet_.guid, pet_.ai.react, state.command, state.bar,
+        me.deliver(imported!"dmangos.protocol.pet".petSpellsPacket(pet_.guid, pet_.ai.react, state.command, state.bar,
             state.spells, cooldowns));
     }
 
     /// `SMSG_PET_TAME_FAILURE`
     private void sendTameFailure(PetTameFailure reason)
     {
-        deliver(imported!"dmangos.protocol.pet".petTameFailure(cast(ubyte) reason));
+        me.deliver(imported!"dmangos.protocol.pet".petTameFailure(cast(ubyte) reason));
     }
 
     /// `SMSG_PET_ACTION_FEEDBACK`
-    private void sendPetFeedback(PetFeedback feedback)
+    private void sendFeedback(PetFeedback feedback)
     {
-        deliver(imported!"dmangos.protocol.pet".petActionFeedback(cast(ubyte) feedback));
+        me.deliver(imported!"dmangos.protocol.pet".petActionFeedback(cast(ubyte) feedback));
     }
 
     /// The pet out learns (or forgets) `spell` (a game master's doing); its bar is sent again and it is saved.
-    package(dmangos.world) void petLearnsSpell(uint spell, bool learns)
+    package(dmangos.world) void learnsSpell(uint spell, bool learns)
     {
         auto state = petState();
-        const info = env.worldData.spells.spell(spell);
+        const info = me.env.worldData.spells.spell(spell);
         if (state is null || info is null)
             return;
         if (learns)
             state.learn(spell, info.isPassive, isAutocastable(*info));
         else
             state.unlearn(spell);
-        sendPetSpells();
-        writePet(PetSlot.current);
+        sendSpells();
+        write(PetSlot.current);
     }
 
     /// The pet out is named `name` (a game master's doing, without the client's name rules).
-    package(dmangos.world) void renamePetTo(string name)
+    package(dmangos.world) void renameTo(string name)
     {
         auto state = petState();
         if (state is null)
             return;
         state.name = name;
         state.renamed = true;
-        pet_.values.set!UNIT_FIELD_PET_NAME_TIMESTAMP(cast(uint) env.unixTime);
-        map.flushObjectChanges(pet_);
-        writePet(PetSlot.current);
+        pet_.values.set!UNIT_FIELD_PET_NAME_TIMESTAMP(cast(uint) me.env.unixTime);
+        me.map.flushObjectChanges(pet_);
+        write(PetSlot.current);
     }
 
     /**
@@ -612,7 +627,7 @@ mixin template PetHandlers()
     private void learnCreateSpells(PetState state, uint entry)
     {
         enum uint learnSpell = 36, learnPetSpell = 57;
-        const spells = entry in env.worldData.pets.createSpells;
+        const spells = entry in me.env.worldData.pets.createSpells;
         if (spells is null)
             return;
         int used;
@@ -620,20 +635,20 @@ mixin template PetHandlers()
         {
             if (!id)
                 break;
-            const info = env.worldData.spells.spell(id);
+            const info = me.env.worldData.spells.spell(id);
             if (info is null)
                 continue;
             uint learned = id;
             const teaches = info.effect[0] == learnSpell || info.effect[0] == learnPetSpell;
             if (teaches)
                 learned = info.triggerSpell[0];
-            const taught = env.worldData.spells.spell(learned);
+            const taught = me.env.worldData.spells.spell(learned);
             if (taught is null)
                 continue;
-            if (teaches && state.type == PetType.hunter && !player.knowsSpell(id))
+            if (teaches && state.type == PetType.hunter && !me.player.knowsSpell(id))
             {
                 if (taught.isPassive)
-                    learn(id);
+                    me.learn(id);
                 else
                     setTeachSpell(state, learned, id);
             }
@@ -647,7 +662,7 @@ mixin template PetHandlers()
     /// The training points `SkillLineAbility.dbc` asks for `spell` (0 if none).
     private int abilityTrainingPoints(uint spell)
     {
-        foreach (a; env.clientData.abilitiesForSpell(spell))
+        foreach (a; me.env.clientData.abilitiesForSpell(spell))
             return cast(int) a.reqTrainPoints;
         return 0;
     }
@@ -658,7 +673,7 @@ mixin template PetHandlers()
         uint s = spell;
         foreach (_; 0 .. 16)
         {
-            const prev = env.worldData.spells.prevInChain(s);
+            const prev = me.env.worldData.spells.prevInChain(s);
             if (!prev)
                 break;
             s = prev;
@@ -731,7 +746,7 @@ mixin template PetHandlers()
     }
 
     /// The pet used `spell`: one time in ten its owner learns the spell that teaches it (if it was noted).
-    public void petCastSpell(uint spell)
+    public void castSpell(uint spell)
     {
         import std.random : uniform;
 
@@ -741,21 +756,21 @@ mixin template PetHandlers()
         foreach (p; teachPairs(state))
             if (p[0] == spell)
             {
-                if (uniform(0, 100, map.random) >= 10)
+                if (uniform(0, 100, me.map.random) >= 10)
                     return;
-                learn(p[1]);
+                me.learn(p[1]);
                 setTeachSpell(state, spell, 0);
-                writePet(PetSlot.current);
+                write(PetSlot.current);
                 return;
             }
     }
 
     /// The pet is taught `spell` (a teaching spell cast at it): it costs its training points.
-    package(dmangos.world) void teachPet(uint spell)
+    package(dmangos.world) void teach(uint spell)
     {
         auto state = petState();
-        const info = env.worldData.spells.spell(spell);
-        if (canTeachPet(spell) != SpellCastResult.ok || state.knows(spell))
+        const info = me.env.worldData.spells.spell(spell);
+        if (canTeach(spell) != SpellCastResult.ok || state.knows(spell))
             return;
         state.trainingPoints -= trainingCost(state, spell);
         const first = firstRankOf(spell);
@@ -769,9 +784,9 @@ mixin template PetHandlers()
             }
         state.learn(spell, info.isPassive, isAutocastable(*info), replaces);
         pet_.values.set!UNIT_TRAINING_POINTS(shownTrainingPoints(state));
-        map.flushObjectChanges(pet_);
-        sendPetSpells();
-        writePet(PetSlot.current);
+        me.map.flushObjectChanges(pet_);
+        sendSpells();
+        write(PetSlot.current);
     }
 
     /// A higher rank uses the same active ability slot. Passives use none.
@@ -781,7 +796,7 @@ mixin template PetHandlers()
         bool[uint] active;
         foreach (known; state.spells)
         {
-            const info = env.worldData.spells.spell(known.spell);
+            const info = me.env.worldData.spells.spell(known.spell);
             if (info is null || info.isPassive)
                 continue;
             const chain = firstRankOf(known.spell);
@@ -796,15 +811,15 @@ mixin template PetHandlers()
     {
         import std.algorithm.searching : canFind;
 
-        const family = env.clientData.creatureFamilies.lookup(familyId);
+        const family = me.env.clientData.creatureFamilies.lookup(familyId);
         if (family is null)
             return true;
         bool familySkill;
-        foreach (ability; env.clientData.abilitiesForSpell(spell))
+        foreach (ability; me.env.clientData.abilitiesForSpell(spell))
         {
             if (ability.skillId && family.skillLines[].canFind(ability.skillId))
                 return true;
-            foreach (ref entry; env.clientData.creatureFamilies.rows)
+            foreach (ref entry; me.env.clientData.creatureFamilies.rows)
                 if (ability.skillId && entry.skillLines[].canFind(ability.skillId))
                 {
                     familySkill = true;
@@ -815,10 +830,10 @@ mixin template PetHandlers()
     }
 
     /// Whether the pet out can be taught `spell` now: there is a pet, it is of its level, it has the points.
-    package(dmangos.world) SpellCastResult canTeachPet(uint spell)
+    package(dmangos.world) SpellCastResult canTeach(uint spell)
     {
         auto state = petState();
-        const info = env.worldData.spells.spell(spell);
+        const info = me.env.worldData.spells.spell(spell);
         if (state is null || pet_ is null || !pet_.alive)
             return SpellCastResult.noPet;
         if (info is null)
@@ -827,7 +842,7 @@ mixin template PetHandlers()
             return SpellCastResult.badTargets;
         const first = firstRankOf(spell);
         foreach (known; state.spells)
-            if (firstRankOf(known.spell) == first && env.worldData.spells.rank(known.spell) > env.worldData.spells.rank(spell))
+            if (firstRankOf(known.spell) == first && me.env.worldData.spells.rank(known.spell) > me.env.worldData.spells.rank(spell))
                 return SpellCastResult.lowCastLevel;
         if (!info.isPassive && !hasPetSkillSlot(state, spell))
             return SpellCastResult.tooManySkills;
@@ -844,7 +859,7 @@ mixin template PetHandlers()
     // -----------------------------------------------------------------------
 
     /// The cast checks of the pet spells: summoning, calling, reviving, taming.
-    package(dmangos.world) SpellCastResult petCastCheck(const(SpellInfo)* spell, const ref SpellTargets targets)
+    package(dmangos.world) SpellCastResult castCheck(const(SpellInfo)* spell, const ref SpellTargets targets)
     {
         // A teaching spell: the pet must be there, of the spell's level, with the training points.
         enum uint learnSpellEffect = 36, learnPetSpellEffect = 57, targetPet = 5;
@@ -852,25 +867,25 @@ mixin template PetHandlers()
             if (spell.effect[i] == learnPetSpellEffect
                     || (spell.effect[i] == learnSpellEffect && spell.implicitTargetA[i] == targetPet))
             {
-                const result = canTeachPet(spell.triggerSpell[i]);
+                const result = canTeach(spell.triggerSpell[i]);
                 if (result != SpellCastResult.ok)
                     return result;
             }
-        enum uint summonPetEffect = 56, summonDeadPetEffect = 109;
+        enum uint summonEffect = 56, summonDeadPetEffect = 109;
         if (spell.id == spellTameBeast)
         {
             // Tame Beast
-            auto target = cast(Creature) map.findObject(targets.unit);
+            auto target = cast(Creature) me.map.findObject(targets.unit);
             if (target is null)
                 return SpellCastResult.badImplicitTargets;
-            if (target.values.get!UNIT_FIELD_LEVEL > player.data.level)
+            if (target.values.get!UNIT_FIELD_LEVEL > me.player.data.level)
                 return SpellCastResult.highLevel;
         }
         foreach (i; 0 .. 3)
         {
-            if (spell.effect[i] == summonPetEffect)
+            if (spell.effect[i] == summonEffect)
             {
-                if (player.data.classId == classHunter)
+                if (me.player.data.classId == classHunter)
                 {
                     if (pet_ !is null)
                     {
@@ -917,23 +932,23 @@ mixin template PetHandlers()
     /// The end of Tame Beast's channel: the beast is tamed.
     package(dmangos.world) void tameBeastChannelDone(ulong target)
     {
-        if (const spell = env.worldData.spells.spell(spellTameBeastDone))
-            castSpell(spell, SpellTargets(TargetFlags.unit, target), true, 0);
+        if (const spell = me.env.worldData.spells.spell(spellTameBeastDone))
+            me.castSpell(spell, SpellTargets(TargetFlags.unit, target), true, 0);
     }
 
     /// Creates a normal hunter pet from the template without consuming a world spawn.
     package(dmangos.world) bool createStaffPet(uint entry)
     {
-        if (player.data.classId != classHunter || !player.alive || pet_ !is null || !env.canWrite())
+        if (me.player.data.classId != classHunter || !me.player.alive || pet_ !is null || !me.env.canWrite())
             return false;
-        const template_ = entry in env.worldData.creatureTemplates;
+        const template_ = entry in me.env.worldData.creatureTemplates;
         if (template_ is null || !isTameable(*template_))
             return false;
         foreach (ref pet; savedPets())
             if (pet.slot == PetSlot.current || pet.slot == PetSlot.notInSlot)
                 return false; // leave the existing hunter pet callable
         uint number;
-        if (!ids.takeId(IdKind.pet, number))
+        if (!me.ids.takeId(IdKind.pet, number))
             return false;
         auto state = new PetState;
         state.number = number;
@@ -945,7 +960,7 @@ mixin template PetHandlers()
         state.loyalty = 1;
         state.loyaltyPoints = tamedLoyaltyPoints;
         learnCreateSpells(state, entry);
-        return bringPet(state, entry, 0, player.data.level, 0, ReactState.defensive, 0, 0) !is null;
+        return bring(state, entry, 0, me.player.data.level, 0, ReactState.defensive, 0, 0) !is null;
     }
 
     /**
@@ -954,15 +969,15 @@ mixin template PetHandlers()
      */
     package(dmangos.world) void tameCreature(const(SpellInfo)* spell, ulong target)
     {
-        auto beast = cast(Creature) map.findObject(target);
+        auto beast = cast(Creature) me.map.findObject(target);
         if (beast is null)
             return;
-        const gm = player.hasFlag(PlayerFlags.gm);
-        if (player.data.classId != classHunter && !gm)
+        const gm = me.player.hasFlag(PlayerFlags.gm);
+        if (me.player.data.classId != classHunter && !gm)
             return sendTameFailure(PetTameFailure.unitsCantTame);
         if (beast.petOwner)
             return sendTameFailure(PetTameFailure.creatureAlreadyOwned);
-        if (beast.values.get!UNIT_FIELD_LEVEL > player.data.level && !gm)
+        if (beast.values.get!UNIT_FIELD_LEVEL > me.player.data.level && !gm)
             return sendTameFailure(PetTameFailure.tooHighLevel);
         if (!isTameable(*beast.template_))
             return sendTameFailure(PetTameFailure.notTameable);
@@ -971,7 +986,7 @@ mixin template PetHandlers()
         if (!beast.alive)
             return sendTameFailure(PetTameFailure.dead);
         uint number;
-        if (!ids.takeId(IdKind.pet, number))
+        if (!me.ids.takeId(IdKind.pet, number))
             return sendTameFailure(PetTameFailure.internalError);
         auto state = new PetState;
         state.number = number;
@@ -989,16 +1004,16 @@ mixin template PetHandlers()
         const entry = beast.template_.entry, model = beast.values.get!UNIT_FIELD_DISPLAYID;
         // The beast goes, to come back after its respawn time; whoever it fought (the hunter, as it tamed it)
         // is no longer in combat with it.
-        beast.ai.dropThreat(map);
-        beast.ai.petStopAttack(map);
-        map.corpseExpired(beast);
-        auto creature = bringPet(state, entry, model, level, 0, ReactState.defensive, 0, 0);
+        beast.ai.dropThreat(me.map);
+        beast.ai.petStopAttack(me.map);
+        me.map.corpseExpired(beast);
+        auto creature = bring(state, entry, model, level, 0, ReactState.defensive, 0, 0);
         if (creature is null)
             return sendTameFailure(PetTameFailure.internalError);
         const most = creature.values.get!UNIT_FIELD_MAXHEALTH;
         creature.values.set!UNIT_FIELD_HEALTH(cast(uint)(ulong(most) * percent / 100 > 0 ? ulong(most) * percent / 100 : 1));
-        map.flushObjectChanges(creature);
-        writePet(PetSlot.current);
+        me.map.flushObjectChanges(creature);
+        write(PetSlot.current);
     }
 
     /**
@@ -1006,64 +1021,64 @@ mixin template PetHandlers()
      * out back to rest and brings the one of the spell's entry, as it was saved (at full health) or
      * new (with a generated name, its spells from `petcreateinfo_spell`).
      */
-    package(dmangos.world) void summonPetEffect(const(SpellInfo)* spell, size_t i)
+    package(dmangos.world) void summonEffect(const(SpellInfo)* spell, size_t i)
     {
         const entry = cast(uint) spell.miscValue[i];
-        if (player.data.classId == classHunter || entry == 0)
+        if (me.player.data.classId == classHunter || entry == 0)
         {
             if (pet_ !is null)
                 return;
             if (auto r = unstabledPet())
-                loadPet(*r);
+                load(*r);
             return;
         }
-        demonSummoned(); // a Demonic Sacrifice's effect is cancelled (dmangos.world.creatures.petauras)
+        me.demonSummoned(); // a Demonic Sacrifice's effect is cancelled (dmangos.world.creatures.petauras)
         if (pet_ !is null)
-            unsummonPet(PetSlot.notInSlot);
+            unsummon(PetSlot.notInSlot);
         foreach (r; savedPets())
             if (r.entry == entry && (r.slot == PetSlot.current || r.slot > PetSlot.lastStable))
-                if (loadPet(r, true))
+                if (load(r, true))
                     return;
-        const t = entry in env.worldData.creatureTemplates;
+        const t = entry in me.env.worldData.creatureTemplates;
         if (t is null)
             return;
         uint number;
-        if (!ids.takeId(IdKind.pet, number))
+        if (!me.ids.takeId(IdKind.pet, number))
             return;
         auto state = new PetState;
         state.number = number;
         state.type = PetType.summon;
         state.createdBySpell = spell.id;
-        state.name = env.worldData.pets.generateName(entry, t.name);
+        state.name = me.env.worldData.pets.generateName(entry, t.name);
         state.bar = ActionBar.initial();
         learnCreateSpells(state, entry);
-        bringPet(state, entry, 0, player.data.level, 0, ReactState.defensive, 0, 0);
+        bring(state, entry, 0, me.player.data.level, 0, ReactState.defensive, 0, 0);
     }
 
     /// `SPELL_EFFECT_DISMISS_PET`: the living pet goes back, set aside.
-    package(dmangos.world) void dismissPetEffect()
+    package(dmangos.world) void dismissEffect()
     {
         if (pet_ is null || !pet_.alive)
             return;
-        unsummonPet(PetSlot.notInSlot);
+        unsummon(PetSlot.notInSlot);
     }
 
     /**
      * `SPELL_EFFECT_SUMMON_DEAD_PET` (Revive Pet): the dead pet, lying here or set aside, lives again
      * with `percent` of its health.
      */
-    package(dmangos.world) void reviveDeadPet(int percent)
+    package(dmangos.world) void reviveDead(int percent)
     {
         const share = cast(uint)(percent > 0 ? percent : 1);
         if (pet_ !is null)
         {
             if (pet_.alive)
                 return;
-            unsummonPet(PetSlot.notInSlot);
+            unsummon(PetSlot.notInSlot);
         }
         if (auto r = unstabledPet())
             if (r.health == 0)
-                loadPet(*r, false, share);
+                load(*r, false, share);
     }
 
     // -----------------------------------------------------------------------
@@ -1101,7 +1116,7 @@ mixin template PetHandlers()
             endCharm();
         const ownPet = creature is pet_; // Eyes of the Beast: one's own pet, possessed
         if (pet_ !is null && !ownPet)
-            unsummonPet(PetSlot.current); // set aside, as CMaNGOS's `UnsummonPetTemporaryIfAny`
+            unsummon(PetSlot.current); // set aside, as CMaNGOS's `UnsummonPetTemporaryIfAny`
         charmSpell = spell is null ? 0 : spell.id; // GM possession creates no spell aura
         possessing = possess;
         if (!ownPet)
@@ -1109,43 +1124,43 @@ mixin template PetHandlers()
             charmedFaction = creature.values.get!UNIT_FIELD_FACTIONTEMPLATE;
             charmedFlags = creature.values.get!UNIT_FIELD_FLAGS;
             charmedReaction = creature.ai.react;
-            creature.ai.dropThreat(map);
-            creature.ai.petStopAttack(map);
+            creature.ai.dropThreat(me.map);
+            creature.ai.petStopAttack(me.map);
             auto state = new PetState;
-            state.type = PetType.guardian; // never saved: `writePet` keeps no charm
-            state.owner = player.guid;
+            state.type = PetType.guardian; // never saved: `write` keeps no charm
+            state.owner = me.player.guid;
             state.createdBySpell = charmSpell;
             state.name = creature.template_.name;
             state.bar = ActionBar.initial();
             // The possession bar and AI rotation can contain different spells (notably in raids).
-            if (const bar = creature.spawn.entry in env.worldData.creatureControlSpells)
+            if (const bar = creature.spawn.entry in me.env.worldData.creatureControlSpells)
             {
                 foreach (id; *bar)
-                    if (const info = env.worldData.spells.spell(id))
+                    if (const info = me.env.worldData.spells.spell(id))
                         state.learn(id, info.isPassive, isAutocastable(*info));
             }
-            else if (const list = creature.template_.spellList in env.worldData.creatureSpellLists)
+            else if (const list = creature.template_.spellList in me.env.worldData.creatureSpellLists)
                 foreach (entry; *list)
-                    if (const info = env.worldData.spells.spell(entry.spell))
+                    if (const info = me.env.worldData.spells.spell(entry.spell))
                         state.learn(entry.spell, info.isPassive, isAutocastable(*info));
-            creature.petOwner = player.guid;
+            creature.petOwner = me.player.guid;
             creature.petData = state;
-            creature.charmSequence = ids.nextGameplaySequence();
-            const faction = player.values.get!UNIT_FIELD_FACTIONTEMPLATE;
+            creature.charmSequence = me.ids.nextGameplaySequence();
+            const faction = me.player.values.get!UNIT_FIELD_FACTIONTEMPLATE;
             creature.values.set!UNIT_FIELD_FACTIONTEMPLATE(faction);
-            creature.factionTemplate = env.clientData.factionTemplates.lookup(faction);
+            creature.factionTemplate = me.env.clientData.factionTemplates.lookup(faction);
             creature.values.set!UNIT_FIELD_FLAGS((charmedFlags & ~UnitFlags.pvp) | UnitFlags.playerControlled
-                | (player.values.get!UNIT_FIELD_FLAGS & UnitFlags.pvp));
-            creature.controllerPlayerFlags = player.values.get!PLAYER_FLAGS;
+                | (me.player.values.get!UNIT_FIELD_FLAGS & UnitFlags.pvp));
+            creature.controllerPlayerFlags = me.player.values.get!PLAYER_FLAGS;
             creature.ai.react = ReactState.defensive;
             pet_ = creature;
         }
         charmed_ = creature;
-        creature.values.set!UNIT_FIELD_CHARMEDBY(player.guid);
-        player.values.set!UNIT_FIELD_CHARM(creature.guid);
-        map.flushObjectChanges(creature);
-        flushPlayerChanges();
-        sendPetSpells();
+        creature.values.set!UNIT_FIELD_CHARMEDBY(me.player.guid);
+        me.player.values.set!UNIT_FIELD_CHARM(creature.guid);
+        me.map.flushObjectChanges(creature);
+        me.flushPlayerChanges();
+        sendSpells();
         if (possess)
             possessBegins(creature);
     }
@@ -1162,38 +1177,38 @@ mixin template PetHandlers()
             possessEnds(creature);
         possessing = false;
         creature.values.set!UNIT_FIELD_CHARMEDBY(0UL);
-        player.values.set!UNIT_FIELD_CHARM(0UL);
-        if (creature.petData !is null && creature.petData.type == PetType.guardian && creature.petOwner == player.guid
+        me.player.values.set!UNIT_FIELD_CHARM(0UL);
+        if (creature.petData !is null && creature.petData.type == PetType.guardian && creature.petOwner == me.player.guid
                 && pet_ is creature)
         {
             if (creature.ai !is null && creature.alive)
-                creature.ai.petStopAttack(map);
+                creature.ai.petStopAttack(me.map);
             creature.petOwner = 0;
             creature.petData = null;
             creature.values.set!UNIT_FIELD_FACTIONTEMPLATE(charmedFaction);
-            creature.factionTemplate = env.clientData.factionTemplates.lookup(charmedFaction);
+            creature.factionTemplate = me.env.clientData.factionTemplates.lookup(charmedFaction);
             creature.values.set!UNIT_FIELD_FLAGS(charmedFlags & ~UnitFlags.playerControlled);
             if (creature.ai !is null)
                 creature.ai.react = charmedReaction;
             pet_ = null;
-            deliver(imported!"dmangos.protocol.pet".noPetSpellsPacket());
+            me.deliver(imported!"dmangos.protocol.pet".noPetSpellsPacket());
             if (charmSpell && creature.alive && creature.ai !is null
-                && canAttack(creature.ai.relatingOf(), melee.relatingNow(), env.clientData))
-                creature.ai.attackedBy(unit, map); // it remembers who held it
+                && imported!"dmangos.world.combat.relations".canAttack(creature.ai.relatingOf(), me.melee.relatingNow(), me.env.clientData))
+                creature.ai.attackedBy(me.unit, me.map); // it remembers who held it
         }
-        map.flushObjectChanges(creature);
-        flushPlayerChanges();
+        me.map.flushObjectChanges(creature);
+        me.flushPlayerChanges();
         // Its aura goes with the charm, whichever ended first.
         if (auto aura = creature.auras.find(charmSpell))
-            if (aura.caster == player.guid)
-                creature.loseAura(aura, map);
+            if (aura.caster == me.player.guid)
+                creature.loseAura(aura, me.map);
     }
 
     /// Release control while both the player and the native creature are still here.
     package(dmangos.world) void releaseCharmForHandoff()
     {
-        if (channelSpell !is null && channelSpell.id == charmSpell)
-            endChannel(true);
+        if (me.channelSpell !is null && me.channelSpell.id == charmSpell)
+            me.endChannel(true);
         endCharm();
     }
 
@@ -1201,77 +1216,77 @@ mixin template PetHandlers()
     private void possessBegins(Creature creature)
     {
         import dmangos.world.creatures.motion : stopMoving;
-        stopMoving(creature, map);
+        stopMoving(creature, me.map);
         activeMover = creature.guid;
-        deliver(imported!"dmangos.protocol.movement".clientControlUpdate(creature.guid, true));
-        seeFrom(creature.guid);
+        me.deliver(imported!"dmangos.protocol.movement".clientControlUpdate(creature.guid, true));
+        me.seeFrom(creature.guid);
     }
 
     /// ... and gives it back: the client moves the player again, and sees as it.
     private void possessEnds(Creature creature)
     {
         activeMover = 0;
-        deliver(imported!"dmangos.protocol.movement".clientControlUpdate(creature.guid, false));
-        seeFrom(0);
+        me.deliver(imported!"dmangos.protocol.movement".clientControlUpdate(creature.guid, false));
+        me.seeFrom(0);
     }
 
     /// The unit the client moves when it is not the player's own (a possessed creature); 0 for the player.
     package(dmangos.world) ulong activeMover;
 
     /// The pet died: a demon goes back at once; a beast lies dead a while, a third of its happiness lost (not in a battleground).
-    public void ownPetDied()
+    public void ownDied()
     {
         if (pet_ is null)
             return;
         if (petState().type != PetType.hunter)
-            return unsummonPet(PetSlot.notInSlot);
-        if (const entry = env.clientData.maps.lookup(map.id))
+            return unsummon(PetSlot.notInSlot);
+        if (const entry = me.env.clientData.maps.lookup(me.map.id))
             if (!entry.isBattleground)
             {
                 const now = pet_.values.get!UNIT_FIELD_POWER1(4);
                 pet_.values.set!UNIT_FIELD_POWER1(4, now > happinessLevel ? now - happinessLevel : 0u);
             }
         pet_.corpseTimer = petCorpseMs;
-        writePet(PetSlot.notInSlot);
+        write(PetSlot.notInSlot);
     }
 
     /// The pet's corpse went: it is set aside, dead.
-    public void petCorpseGone(Creature creature)
+    public void corpseGone(Creature creature)
     {
         if (pet_ !is creature)
             return;
-        writePet(PetSlot.notInSlot);
+        write(PetSlot.notInSlot);
         pet_ = null;
-        player.values.set!UNIT_FIELD_SUMMON(0UL);
-        flushPlayerChanges();
-        deliver(imported!"dmangos.protocol.pet".noPetSpellsPacket());
+        me.player.values.set!UNIT_FIELD_SUMMON(0UL);
+        me.flushPlayerChanges();
+        me.deliver(imported!"dmangos.protocol.pet".noPetSpellsPacket());
     }
 
     /// The owner attacks or is attacked: the pet joins its owner's fight against `enemy`.
-    package(dmangos.world) void petAssistAgainst(ulong enemy)
+    package(dmangos.world) void assistAgainst(ulong enemy)
     {
-        guardians.guardiansAssist(enemy); // and the guardians (`dmangos.world.creatures.guardians`)
+        me.guardians.guardiansAssist(enemy); // and the guardians (`dmangos.world.creatures.guardians`)
         if (pet_ is null || !pet_.alive || petState().command == CommandState.stay)
             return;
-        if (auto other = map.unit(enemy))
-            pet_.ai.petAssist(other, map);
-        else if (auto creature = map.creatureAt(enemy))
-            pet_.ai.petAssist(map.unitOf(creature), map);
+        if (auto other = me.map.unit(enemy))
+            pet_.ai.petAssist(other, me.map);
+        else if (auto creature = me.map.creatureAt(enemy))
+            pet_.ai.petAssist(me.map.unitOf(creature), me.map);
     }
 
     /**
      * A hunter pet's share of its owner's kill, up to its owner's level; each level
      * it gains brings it to full health.
      */
-    package(dmangos.world) void petGainsXp(uint xp)
+    package(dmangos.world) void gainsXp(uint xp)
     {
         if (pet_ is null || !pet_.alive || petState().type != PetType.hunter || xp == 0)
             return;
         ref v = pet_.values;
         uint level = v.get!UNIT_FIELD_LEVEL;
-        const most = player.data.level < env.settings.maxPlayerLevel ? player.data.level : env.settings.maxPlayerLevel;
+        const most = me.player.data.level < me.env.settings.maxPlayerLevel ? me.player.data.level : me.env.settings.maxPlayerLevel;
         if (level < most)
-            petLevelsUp(xp, level, most);
+            levelsUp(xp, level, most);
         // Its loyalty, at its owner's level too: experience counts towards the next level; a kill earns a little
         // (more at low levels).
         auto state = petState();
@@ -1286,7 +1301,7 @@ mixin template PetHandlers()
      * `value`: all of it alone (`share` 1), or in a group the share its owner had of the kill (`halved`: the half
      * and one of a group whose highest member is grey to the kill).
      */
-    package(dmangos.world) void petGainsKillXp(const KillValue value, float share = 1, bool halved = false)
+    package(dmangos.world) void gainsKillXp(const KillValue value, float share = 1, bool halved = false)
     {
         import dmangos.world.character.experience : killGain;
         import std.math : round;
@@ -1294,10 +1309,10 @@ mixin template PetHandlers()
         if (pet_ is null)
             return;
         const xp = killGain(pet_.values.get!UNIT_FIELD_LEVEL, value) * share;
-        petGainsXp(cast(uint) round(halved ? xp * 0.5f + 1.0f : xp));
+        gainsXp(cast(uint) round(halved ? xp * 0.5f + 1.0f : xp));
     }
 
-    private void petLevelsUp(uint xp, ref uint level, uint most)
+    private void levelsUp(uint xp, ref uint level, uint most)
     {
         ref v = pet_.values;
         uint next = v.get!UNIT_FIELD_PETNEXTLEVELEXP, current = v.get!UNIT_FIELD_PETEXPERIENCE + xp;
@@ -1305,16 +1320,16 @@ mixin template PetHandlers()
         {
             current -= next;
             ++level;
-            setPetLevel(pet_, level, true);
+            setLevel(pet_, level, true);
             // Each level brings training points: its loyalty level less one.
             auto st = petState();
             st.trainingPoints += cast(int)(st.loyalty > 0 ? st.loyalty - 1 : 0);
             v.set!UNIT_TRAINING_POINTS(shownTrainingPoints(st));
-            next = petXpForLevel(level);
-            v.set!UNIT_FIELD_PETNEXTLEVELEXP(level >= env.settings.maxPlayerLevel ? 1000 : next);
+            next = xpForLevel(level);
+            v.set!UNIT_FIELD_PETNEXTLEVELEXP(level >= me.env.settings.maxPlayerLevel ? 1000 : next);
         }
         v.set!UNIT_FIELD_PETEXPERIENCE(level < most ? current : 0);
-        map.flushObjectChanges(pet_);
+        me.map.flushObjectChanges(pet_);
     }
 
     // -----------------------------------------------------------------------
@@ -1328,7 +1343,7 @@ mixin template PetHandlers()
      * again in combat), and every 12 s its loyalty moves by its mood: up when happy or content, down when
      * unhappy.
      */
-    package(dmangos.world) void updatePetMood(Duration elapsed)
+    package(dmangos.world) void updateMood(Duration elapsed)
     {
         if (pet_ is null || !pet_.alive || petState() is null || petState().type != PetType.hunter)
             return;
@@ -1344,7 +1359,7 @@ mixin template PetHandlers()
             const now = pet_.values.get!UNIT_FIELD_POWER1(4);
             pet_.values.set!UNIT_FIELD_POWER1(4, now > loss ? now - loss : 0u);
             petState().happiness = pet_.values.get!UNIT_FIELD_POWER1(4);
-            map.flushObjectChanges(pet_);
+            me.map.flushObjectChanges(pet_);
         }
         loyaltyTimerMs -= ms;
         if (loyaltyTimerMs <= 0)
@@ -1394,26 +1409,26 @@ mixin template PetHandlers()
                 // aggressive; or it stays where it is, passive. In the last two its points start again at 500.
                 import std.random : uniform;
 
-                final switch (uniform(0, 3, map.random))
+                final switch (uniform(0, 3, me.map.random))
                 {
                 case 0:
-                    info!"%s: '%s''s pet ran away"(remoteAddress, player.data.name);
-                    deliver(imported!"dmangos.protocol.pet".petBroken());
+                    imported!"dmangos.log".info!"%s: '%s''s pet ran away"(me.remoteAddress, me.player.data.name);
+                    me.deliver(imported!"dmangos.protocol.pet".petBroken());
                     state.loyaltyPoints = 0;
-                    return unsummonPet(0, true);
+                    return unsummon(0, true);
                 case 1:
                     pet_.ai.react = ReactState.aggressive;
                     state.loyaltyPoints = 500;
                     break;
                 case 2:
-                    pet_.ai.petStopAttack(map);
+                    pet_.ai.petStopAttack(me.map);
                     pet_.ai.react = ReactState.passive;
                     state.command = CommandState.stay;
                     state.hasStay = false;
                     state.loyaltyPoints = 500;
                     break;
                 }
-                sendPetSpells(); // the bar shows its new mood
+                sendSpells(); // the bar shows its new mood
                 return;
             }
         }
@@ -1427,8 +1442,8 @@ mixin template PetHandlers()
         else
             return;
         pet_.values.set!UNIT_TRAINING_POINTS(shownTrainingPoints(state));
-        map.flushObjectChanges(pet_);
-        writePet(PetSlot.current);
+        me.map.flushObjectChanges(pet_);
+        write(PetSlot.current);
     }
 
     /// The pet's loyalty level, and the experience its next one asks for (5% of a level of its owner's).
@@ -1437,10 +1452,10 @@ mixin template PetHandlers()
         auto state = petState();
         state.loyalty = level;
         pet_.values.setByte!UNIT_FIELD_BYTES_1(1, cast(ubyte) level);
-        const ownerLevel = player.data.level;
-        const at = ownerLevel < env.settings.maxPlayerLevel ? ownerLevel : ownerLevel - 1;
+        const ownerLevel = me.player.data.level;
+        const at = ownerLevel < me.env.settings.maxPlayerLevel ? ownerLevel : ownerLevel - 1;
         state.xpForNextLoyalty = level >= 6 ? 0
-            : (at < env.worldData.xpForNextLevel.length ? env.worldData.xpForNextLevel[at] * 5 / 100 : 0);
+            : (at < me.env.worldData.xpForNextLevel.length ? me.env.worldData.xpForNextLevel[at] * 5 / 100 : 0);
     }
 
     /**
@@ -1457,70 +1472,70 @@ mixin template PetHandlers()
         enum uint feedPetEffect = 1539, ticks = 10;
         if (pet_ is null || !pet_.alive || petState().type != PetType.hunter)
             return;
-        auto food = player.inventory.byGuid(foodGuid);
+        auto food = me.player.inventory.byGuid(foodGuid);
         if (food is null || food.proto is null)
             return;
         const benefit = foodBenefit(pet_.values.get!UNIT_FIELD_LEVEL, food.proto.details.itemLevel);
         if (benefit == 0)
             return;
-        player.inventory.destroyCount(food.proto.entry, 1);
-        flushInventory();
-        classRules.castCustom(feedPetEffect, pet_.guid, CustomValues.first(benefit / ticks));
+        me.player.inventory.destroyCount(food.proto.entry, 1);
+        me.flushInventory();
+        me.classRules.castCustom(feedPetEffect, pet_.guid, CustomValues.first(benefit / ticks));
     }
 
     /// The owner reaches a new level: a demon rises with its master.
-    package void petOwnerLevelChanged()
+    package(dmangos.world) void ownerLevelChanged()
     {
         if (pet_ is null || !pet_.alive)
             return;
-        const level = player.data.level;
+        const level = me.player.data.level;
         const petLevel = pet_.values.get!UNIT_FIELD_LEVEL;
         if (petState().type == PetType.summon ? petLevel != level : petLevel > level)
         {
-            setPetLevel(pet_, level, true);
-            map.flushObjectChanges(pet_);
+            setLevel(pet_, level, true);
+            me.map.flushObjectChanges(pet_);
         }
     }
 
     /// At logout, a teleport to another map, or a move to another node: the pet goes, saved as out
     /// with its owner (or set aside if dead), to come back with it.
-    package void petsOnLeave(bool handoff = false)
+    package(dmangos.world) void onLeave(bool handoff = false)
     {
         endCharm(); // a charm stays where it is, its own again
         if (!handoff)
         {
-            guardians.removeGuardians(player is null || player.alive); // at its death, only those not fighting
+            me.guardians.removeGuardians(me.player is null || me.player.alive); // at its death, only those not fighting
             unsummonTotems();
-            if (player !is null && map !is null)
+            if (me.player !is null && me.map !is null)
                 checkpointSummons(true);
         }
         if (pet_ !is null)
-            unsummonPet(PetSlot.current);
+            unsummon(PetSlot.current);
     }
 
-    private PetPossessionHandoff preparePetHandoff(bool sameMap)
+    package(dmangos.world) PetPossessionHandoff prepareHandoff(bool sameMap)
     {
         if (sameMap && pet_ !is null && pet_ is charmed_ && pet_.alive && possessing
-            && petState().type == PetType.hunter && channelSpell !is null
-            && channelSpell.id == spellEyesOfTheBeast && channelTarget == pet_.guid && channelTimer > 0)
-            if (auto aura = pet_.auras.find(spellEyesOfTheBeast, player.guid))
+            && petState().type == PetType.hunter && me.channelSpell !is null
+            && me.channelSpell.id == spellEyesOfTheBeast && me.channelTarget == pet_.guid && me.channelTimer > 0)
+            if (auto aura = pet_.auras.find(spellEyesOfTheBeast, me.player.guid))
                 if (aura.duration > 0)
                 {
-                    writePet(PetSlot.current);
-                    return PetPossessionHandoff(pet_.guid, map.id, map.instanceId, pet_.movement,
+                    write(PetSlot.current);
+                    return PetPossessionHandoff(pet_.guid, me.map.id, me.map.instanceId, pet_.movement,
                         aura.duration, aura.maxDuration, aura.amount);
                 }
-        petsOnLeave(true);
+        onLeave(true);
         return PetPossessionHandoff.init;
     }
 
-    private void detachPossessedPetForHandoff()
+    package(dmangos.world) void detachPossessedForHandoff()
     {
         endCharm();
-        unsummonPet(PetSlot.current, save: false);
+        unsummon(PetSlot.current, save: false);
     }
 
-    private static void writePetPossession(ref ByteWriter state, const ref PetPossessionHandoff pet)
+    package(dmangos.world) static void writePossession(ref ByteWriter state, const ref PetPossessionHandoff pet)
     {
         state.put(pet.guid);
         if (!pet.guid)
@@ -1534,7 +1549,7 @@ mixin template PetHandlers()
             state.put(value);
     }
 
-    private static PetPossessionHandoff readPetPossession(ref ByteReader state)
+    package(dmangos.world) static PetPossessionHandoff readPossession(ref ByteReader state)
     {
         PetPossessionHandoff pet;
         pet.guid = state.read!ulong;
@@ -1551,37 +1566,37 @@ mixin template PetHandlers()
         return pet;
     }
 
-    private bool matchesPetPossession(const ref PetPossessionHandoff pet, const ref PetRecord record)
+    private bool matchesPossession(const ref PetPossessionHandoff pet, const ref PetRecord record)
     {
         import dmangos.world.objects : counterOf, makePetGuid, temporaryCounterStart;
 
         const at = pet.movement.position;
         const counter = counterOf(pet.guid);
-        return pet.guid && pet.map == map.id && pet.instance == map.instanceId && record.type == PetType.hunter
+        return pet.guid && pet.map == me.map.id && pet.instance == me.map.instanceId && record.type == PetType.hunter
             && record.health && counter >= temporaryCounterStart && pet.guid == makePetGuid(record.id, counter)
-            && channelSpell !is null && channelSpell.id == spellEyesOfTheBeast && channelTarget == pet.guid
-            && channelTimer > 0 && pet.remaining > 0 && pet.maxDuration >= pet.remaining
-            && env.clientData.isValidMapCoord(map.id, at.x, at.y, at.z, at.orientation);
+            && me.channelSpell !is null && me.channelSpell.id == spellEyesOfTheBeast && me.channelTarget == pet.guid
+            && me.channelTimer > 0 && pet.remaining > 0 && pet.maxDuration >= pet.remaining
+            && me.env.clientData.isValidMapCoord(me.map.id, at.x, at.y, at.z, at.orientation);
     }
 
-    private bool resumePetPossession(const ref PetPossessionHandoff pet, const ref PetRecord record)
+    private bool resumePossession(const ref PetPossessionHandoff pet, const ref PetRecord record)
     {
         import dmangos.world.spells.auras : makeAura;
 
-        if (map.findObject(pet.guid) !is null && !map.isReplica(pet.guid))
+        if (me.map.findObject(pet.guid) !is null && !me.map.isReplica(pet.guid))
         {
-            endChannel(true);
+            me.endChannel(true);
             return true; // the original GUID is already authoritative here
         }
-        if (!loadPet(record, false, 0, pet))
+        if (!load(record, false, 0, pet))
             return false;
-        auto aura = makeAura(channelSpell, player.guid, player.data.level, pet.maxDuration, true, pet.amount);
+        auto aura = makeAura(me.channelSpell, me.player.guid, me.player.data.level, pet.maxDuration, true, pet.amount);
         aura.duration = pet.remaining;
         bool added;
-        if (pet_.receiveAura(aura, map, added) !is null)
-            takeCharm(pet_, channelSpell, true);
+        if (pet_.receiveAura(aura, me.map, added) !is null)
+            takeCharm(pet_, me.channelSpell, true);
         else
-            endChannel(true);
+            me.endChannel(true);
         return true;
     }
 
@@ -1592,10 +1607,10 @@ mixin template PetHandlers()
     private const(ubyte)[] playerSummonState(bool departing, ulong removed = 0)
     {
         ByteWriter state;
-        state.put(map.id);
-        state.put(map.instanceId);
-        state.put(fleet.transportNow());
-        const now = env.now();
+        state.put(me.map.id);
+        state.put(me.map.instanceId);
+        state.put(me.fleet.transportNow());
+        const now = me.env.now();
         const countAt = state.length;
         state.put(0u);
         uint count;
@@ -1606,10 +1621,10 @@ mixin template PetHandlers()
 
             if (guid == removed)
                 return;
-            auto creature = map.creatureAt(guid);
+            auto creature = me.map.creatureAt(guid);
             if (creature is null || !creature.alive)
                 return;
-            const moved = context.migrants.savePlayerSummon(creature, departing);
+            const moved = me.context.migrants.savePlayerSummon(creature, departing);
             if (moved.kind != MigrantKind.summonedCreature)
                 return;
             state.put(slot);
@@ -1639,9 +1654,9 @@ mixin template PetHandlers()
                 carry(guid, cast(ubyte) slot);
         if (loneTotem)
             carry(loneTotem, loneTotemSlot);
-        foreach (guid; guardians.guardians_)
+        foreach (guid; me.guardians.guardians_)
             carry(guid, guardianSlot);
-        const traps = effects.playerTrapState(removed);
+        const traps = me.effects.playerTrapState(removed);
         if (!count && !traps.length)
             return null;
         state.patch(countAt, count);
@@ -1649,14 +1664,14 @@ mixin template PetHandlers()
         return state.data;
     }
 
-    private const(ubyte)[] takeSummonsOnHandoff()
+    package(dmangos.world) const(ubyte)[] takeSummonsOnHandoff()
     {
         const state = playerSummonState(true);
         detachingSummons = true;
         scope(exit) detachingSummons = false;
         unsummonTotems();
-        guardians.removeGuardians(true);
-        effects.removeTraps();
+        me.guardians.removeGuardians(true);
+        me.effects.removeTraps();
         return state;
     }
 
@@ -1665,19 +1680,19 @@ mixin template PetHandlers()
     {
         import dmangos.world.instances.scripthost : toHex;
 
-        const home = connection.gatewayHome;
+        const home = me.connection.gatewayHome;
         if (!home.node || detachingSummons)
             return true;
-        if (!env.canWrite())
+        if (!me.env.canWrite())
             return false;
-        const summons = player.alive ? playerSummonState(false, removed) : null;
-        const fishing = player.alive && bobber && bobber != removed ? fishingRecoveryState() : null;
-        const ground = player.alive && persistentAreas.length ? groundRecoveryState() : null;
-        const environmentState = player.alive ? surroundings.environmentRecoveryState() : null;
-        const encounterAuras = player.alive ? auras.encounterAuraRecoveryState() : null;
-        const casting = player.alive && (generic.active || pendingHits.length || remoteSpells.replicaImpactCount(player.guid)
-            || activeRecoveryChannelAura() !is null || rituals.ritualChannelOwner || cameraChannel())
-            ? castRecoveryState() : null;
+        const summons = me.player.alive ? playerSummonState(false, removed) : null;
+        const fishing = me.player.alive && me.bobber && me.bobber != removed ? me.fishingRecoveryState() : null;
+        const ground = me.player.alive && me.persistentAreas.length ? me.groundRecoveryState() : null;
+        const environmentState = me.player.alive ? me.surroundings.environmentRecoveryState() : null;
+        const encounterAuras = me.player.alive ? me.auras.encounterAuraRecoveryState() : null;
+        const casting = me.player.alive && (me.generic.active || me.pendingHits.length || me.remoteSpells.replicaImpactCount(me.player.guid)
+            || me.activeRecoveryChannelAura() !is null || me.rituals.ritualChannelOwner || me.cameraChannel())
+            ? me.castRecoveryState() : null;
         const active = summons.length || fishing.length || ground.length || casting.length || environmentState.length
             || encounterAuras.length;
         if (!active && !summonCheckpointExists)
@@ -1703,12 +1718,12 @@ mixin template PetHandlers()
         const state = active ? toHex(checkpoint.data) : null;
         if ((immediate || savePosition) && !removed)
         {
-            const progress = player.progress(secondsInWorld());
-            env.worldDatabase.savePlayerRecovery(progress, state);
+            const progress = me.player.progress(me.secondsInWorld());
+            me.env.worldDatabase.savePlayerRecovery(progress, state);
         }
         else
-            env.worldDatabase.savePlayerSummons(player.data.guid, state);
-        if (immediate && !context.settleWrites())
+            me.env.worldDatabase.savePlayerSummons(me.player.data.guid, state);
+        if (immediate && !me.context.settleWrites())
         {
             summonCheckpointExists = true;
             return false;
@@ -1717,19 +1732,19 @@ mixin template PetHandlers()
         return true;
     }
 
-    private void openSummonCheckpoint(scope const(imported!"dmangos.world.session".GatewayRecoveryCheckpoints)* checkpoints)
+    package(dmangos.world) void openSummonCheckpoint(scope const(imported!"dmangos.world.session".GatewayRecoveryCheckpoints)* checkpoints)
     {
         import dmangos.log : warning;
         import dmangos.world.instances.scripthost : fromHex;
 
-        if (!env.settings.cluster.enabled)
+        if (!me.env.settings.cluster.enabled)
             return;
         if (checkpoints is null)
         {
-            env.worldDatabase.savePlayerSummons(player.data.guid, null);
-            if (connection.gatewayHome.node && player.alive && auras.encounterAuraRecoveryState().length)
+            me.env.worldDatabase.savePlayerSummons(me.player.data.guid, null);
+            if (me.connection.gatewayHome.node && me.player.alive && me.auras.encounterAuraRecoveryState().length)
                 checkpointSummons();
-            context.settleWrites();
+            me.context.settleWrites();
             return;
         }
         try
@@ -1739,9 +1754,9 @@ mixin template PetHandlers()
             if (!summonCheckpointExists)
                 return;
             auto state = ByteReader(fromHex(saved));
-            const home = connection.gatewayHome;
+            const home = me.connection.gatewayHome;
             const version_ = state.read!ubyte;
-            if (state.read!ushort == home.node && state.read!ulong == home.incarnation && player.alive && !taxi.flying)
+            if (state.read!ushort == home.node && state.read!ulong == home.incarnation && me.player.alive && !me.taxi.flying)
             {
                 if (version_ == 1)
                     restorePlayerSummons(state, true);
@@ -1750,28 +1765,28 @@ mixin template PetHandlers()
                     auto summons = ByteReader(state.readBytes(state.read!uint));
                     restorePlayerSummons(summons, true);
                     if (version_ == 2)
-                        restoreFishingRecovery(state);
+                        me.restoreFishingRecovery(state);
                     else
                     {
                         auto fishing = ByteReader(state.readBytes(state.read!uint));
-                        restoreFishingRecovery(fishing);
+                        me.restoreFishingRecovery(fishing);
                         if (version_ == 3)
-                            restoreGroundRecovery(state);
+                            me.restoreGroundRecovery(state);
                         else
                         {
                             auto ground = ByteReader(state.readBytes(state.read!uint));
-                            restoreGroundRecovery(ground);
+                            me.restoreGroundRecovery(ground);
                             if (version_ >= 5)
                             {
                                 auto environmentState = ByteReader(state.readBytes(state.read!uint));
-                                surroundings.restoreEnvironmentRecovery(environmentState);
+                                me.surroundings.restoreEnvironmentRecovery(environmentState);
                             }
                             if (version_ >= 7)
                             {
                                 auto encounterAuras = ByteReader(state.readBytes(state.read!uint));
-                                auras.restoreEncounterAuraRecovery(encounterAuras);
+                                me.auras.restoreEncounterAuraRecovery(encounterAuras);
                             }
-                            restoreCastRecovery(state, version_ >= 6);
+                            me.restoreCastRecovery(state, version_ >= 6);
                         }
                     }
                 }
@@ -1779,10 +1794,10 @@ mixin template PetHandlers()
             checkpointSummons();
         }
         catch (Exception error)
-            warning!"could not restore temporary summons for player %s: %s"(player.data.guid, error.msg);
+            warning!"could not restore temporary summons for player %s: %s"(me.player.data.guid, error.msg);
     }
 
-    private void restoreSummonsOnHandoff(ref ByteReader reader)
+    package(dmangos.world) void restoreSummonsOnHandoff(ref ByteReader reader)
     {
         auto state = ByteReader(reader.readBytes(reader.read!uint));
         summonCheckpointExists = !state.empty;
@@ -1796,10 +1811,10 @@ mixin template PetHandlers()
         import dmangos.world.creatures.ai : ReactState;
         import dmangos.world.cluster.migration : Migrant, MigrantKind;
 
-        if (state.empty || state.read!uint != map.id || state.read!uint != map.instanceId)
+        if (state.empty || state.read!uint != me.map.id || state.read!uint != me.map.instanceId)
             return;
-        const elapsed = cast(int)(fleet.transportNow() - state.read!uint);
-        const now = env.now();
+        const elapsed = cast(int)(me.fleet.transportNow() - state.read!uint);
+        const now = me.env.now();
         const then = now - (elapsed > 0 ? elapsed : 0).msecs;
         foreach (_; 0 .. state.read!uint)
         {
@@ -1815,16 +1830,16 @@ mixin template PetHandlers()
                 || (slot < totems.length && totems[slot]))
                 continue;
             const moved = Migrant(MigrantKind.summonedCreature, spawn, home, bytes);
-            if (auto creature = context.migrants.restorePlayerSummon(map, moved, player.guid))
+            if (auto creature = me.context.migrants.restorePlayerSummon(me.map, moved, me.player.guid))
             {
                 if (slot == guardianSlot)
                 {
-                    creature.guardianOwner = player.guid;
-                    guardians.guardians_ ~= creature.guid;
+                    creature.guardianOwner = me.player.guid;
+                    me.guardians.guardians_ ~= creature.guid;
                 }
                 else
                 {
-                    creature.totemOwner = player.guid;
+                    creature.totemOwner = me.player.guid;
                     creature.totemSpell = spell;
                     creature.totemActive = active;
                     creature.ai.react = ReactState.passive;
@@ -1852,32 +1867,32 @@ mixin template PetHandlers()
                         totemTickAt[TotemTick(creature.guid, aura)] = deadline;
                     }
                 }
-                creature.controllerPlayerFlags = player.values.get!PLAYER_FLAGS;
-                map.addObject(creature);
+                creature.controllerPlayerFlags = me.player.values.get!PLAYER_FLAGS;
+                me.map.addObject(creature);
             }
         }
-        effects.restorePlayerTraps(state, elapsed > 0 ? elapsed : 0);
+        me.effects.restorePlayerTraps(state, elapsed > 0 ? elapsed : 0);
     }
 
     /// At login, after a teleport or move, and on coming back to life: the pet saved out with the player comes back (not to the dead).
-    package void petsOnArrival(const PetPossessionHandoff handoff = PetPossessionHandoff.init)
+    package(dmangos.world) void onArrival(const PetPossessionHandoff handoff = PetPossessionHandoff.init)
     {
         import dmangos.world.character.player : DeathState;
 
         // Not in flight: it comes back at the landing (`Player::IsPetNeedBeTemporaryUnsummoned`).
-        if (pet_ !is null || player is null || player.deathState != DeathState.alive || taxi.flying)
+        if (pet_ !is null || me.player is null || me.player.deathState != DeathState.alive || me.taxi.flying)
             return;
         foreach (r; savedPets())
             if (r.slot == PetSlot.current)
             {
-                if (handoff.guid && matchesPetPossession(handoff, r) && resumePetPossession(handoff, r))
+                if (handoff.guid && matchesPossession(handoff, r) && resumePossession(handoff, r))
                     return;
                 if (r.health || r.type == PetType.summon)
-                    loadPet(r);
+                    load(r);
                 break;
             }
-        if (handoff.guid && channelSpell !is null && channelSpell.id == spellEyesOfTheBeast)
-            endChannel(true);
+        if (handoff.guid && me.channelSpell !is null && me.channelSpell.id == spellEyesOfTheBeast)
+            me.endChannel(true);
     }
 
     // -----------------------------------------------------------------------
@@ -1885,9 +1900,9 @@ mixin template PetHandlers()
     // -----------------------------------------------------------------------
 
     /// The pet `guid` if it is this player's (out and here); null if not.
-    private Creature ownPetNamed(ulong guid)
+    private Creature ownNamed(ulong guid)
     {
-        if (pet_ is null || pet_.guid != guid || map.findObject(guid) !is pet_)
+        if (pet_ is null || pet_.guid != guid || me.map.findObject(guid) !is pet_)
             return null;
         return pet_;
     }
@@ -1899,11 +1914,11 @@ mixin template PetHandlers()
         import dmangos.world.combat.relations : canAttack;
         import dmangos.world.combat.unit : combatRelations;
 
-        auto pet = ownPetNamed(request.guid);
+        auto pet = ownNamed(request.guid);
         if (pet is null)
             return;
         if (!pet.alive)
-            return sendPetFeedback(PetFeedback.dead);
+            return sendFeedback(PetFeedback.dead);
         auto state = petState();
         const action = buttonAction(request.data);
         switch (buttonType(request.data))
@@ -1912,36 +1927,36 @@ mixin template PetHandlers()
             switch (action)
             {
             case CommandState.stay:
-                pet.ai.petStopAttack(map);
+                pet.ai.petStopAttack(me.map);
                 state.command = CommandState.stay;
                 state.hasStay = false;
                 break;
             case CommandState.follow:
-                pet.ai.petStopAttack(map);
+                pet.ai.petStopAttack(me.map);
                 state.command = CommandState.follow;
                 state.hasStay = false;
                 break;
             case CommandState.attack:
             {
-                auto target = pet.ai.combatTarget(map, request.targetGuid);
+                auto target = pet.ai.combatTarget(me.map, request.targetGuid);
                 if (!target)
-                    return sendPetFeedback(PetFeedback.nothingToAttack);
+                    return sendFeedback(PetFeedback.nothingToAttack);
                 if (target.combatGuid == pet.guid || !target.alive
-                    || !canAttack(pet.ai.relatingOf, target.combatRelations(env.clientData), env.clientData))
-                    return sendPetFeedback(PetFeedback.cantAttackTarget);
+                    || !canAttack(pet.ai.relatingOf, target.combatRelations(me.env.clientData), me.env.clientData))
+                    return sendFeedback(PetFeedback.cantAttackTarget);
                 if (pet.ai.currentVictim != target.combatGuid)
                 {
-                    pet.ai.petStopAttack(map);
-                    pet.ai.petAttack(target, map);
+                    pet.ai.petStopAttack(me.map);
+                    pet.ai.petAttack(target, me.map);
                     // The pet reacts with hostility.
-                    deliver(imported!"dmangos.protocol.combat".aiReaction(pet.guid, 2)); // AI_REACTION_HOSTILE
+                    me.deliver(imported!"dmangos.protocol.combat".aiReaction(pet.guid, 2)); // AI_REACTION_HOSTILE
                 }
                 break;
             }
             case CommandState.dismiss:
                 // A demon goes back; a beast is dismissed by its spell only.
                 if (state.type != PetType.hunter)
-                    unsummonPet(PetSlot.notInSlot);
+                    unsummon(PetSlot.notInSlot);
                 break;
             default:
                 break;
@@ -1951,11 +1966,11 @@ mixin template PetHandlers()
             if (action > ReactState.aggressive)
                 return;
             if (action == ReactState.passive)
-                pet.ai.petStopAttack(map);
+                pet.ai.petStopAttack(me.map);
             pet.ai.react = cast(ReactState) action;
             break;
         case ActiveState.disabled, ActiveState.passive, ActiveState.enabled:
-            petCastOrdered(pet, action, request.targetGuid);
+            castOrdered(pet, action, request.targetGuid);
             break;
         default:
             break;
@@ -1963,23 +1978,23 @@ mixin template PetHandlers()
     }
 
     /// A spell the owner has the pet cast at `target` (none: its victim, or itself).
-    private void petCastOrdered(Creature pet, uint spell, ulong target)
+    private void castOrdered(Creature pet, uint spell, ulong target)
     {
         auto state = petState();
         if (!state.knows(spell))
             return;
-        const info = env.worldData.spells.spell(spell);
+        const info = me.env.worldData.spells.spell(spell);
         if (info is null || info.isPassive)
             return;
         if (!pet.ai.petSpellReady(info))
             return; // not ready: nothing said (`HandlePetCastSpellOpcode`)
-        if (pet.ai.petCastByCommand(info, target, map))
+        if (pet.ai.petCastByCommand(info, target, me.map))
         {
-            petCastSpell(spell);
-            deliver(imported!"dmangos.protocol.combat".aiReaction(pet.guid, 2)); // AI_REACTION_HOSTILE
+            castSpell(spell);
+            me.deliver(imported!"dmangos.protocol.combat".aiReaction(pet.guid, 2)); // AI_REACTION_HOSTILE
         }
         else // why not, to the owner (`Spell::SendCastResult` of a pet's cast)
-            deliver(castResultPacket(spell, pet.ai.castRefusal, info));
+            me.deliver(castResultPacket(spell, pet.ai.castRefusal, info));
     }
 
     /// The client casts a spell from the pet's spellbook.
@@ -1988,10 +2003,10 @@ mixin template PetHandlers()
     {
         const guid = request.guid, spell = request.spell;
         const targets = request.targets;
-        auto pet = ownPetNamed(guid);
+        auto pet = ownNamed(guid);
         if (pet is null || !pet.alive)
             return;
-        petCastOrdered(pet, spell, targets.unit);
+        castOrdered(pet, spell, targets.unit);
     }
 
     /// The client moves a button, or a spell put on or taken off the bar.
@@ -2013,7 +2028,7 @@ mixin template PetHandlers()
                 moveCommand = true;
             }
         }
-        auto pet = ownPetNamed(guid);
+        auto pet = ownNamed(guid);
         if (pet is null)
             return;
         auto state = petState();
@@ -2032,15 +2047,15 @@ mixin template PetHandlers()
             if (forSpell && spell && !state.knows(spell))
                 continue;
             if (spell && (type == ActiveState.enabled || type == ActiveState.disabled))
-                setPetAutocast(state, spell, type == ActiveState.enabled);
+                setAutocast(state, spell, type == ActiveState.enabled);
             state.bar.buttons[position[i]] = data[i];
         }
     }
 
     /// Sets an autocastable spell of the pet to cast by itself, or not.
-    private void setPetAutocast(PetState state, uint spell, bool on)
+    private void setAutocast(PetState state, uint spell, bool on)
     {
-        if (const info = env.worldData.spells.spell(spell))
+        if (const info = me.env.worldData.spells.spell(spell))
             if (!isAutocastable(*info))
                 return;
         foreach (ref s; state.spells)
@@ -2054,16 +2069,16 @@ mixin template PetHandlers()
     {
         const guid = request.guid, spell = request.spell;
         const on = request.on != 0;
-        auto pet = ownPetNamed(guid);
+        auto pet = ownNamed(guid);
         if (pet is null)
             return;
         auto state = petState();
         if (!state.knows(spell))
             return;
-        if (const info = env.worldData.spells.spell(spell))
+        if (const info = me.env.worldData.spells.spell(spell))
             if (!isAutocastable(*info))
                 return;
-        setPetAutocast(state, spell, on);
+        setAutocast(state, spell, on);
         state.bar.setAutocast(spell, on);
     }
 
@@ -2071,11 +2086,11 @@ mixin template PetHandlers()
     @Handles(Opcode.CMSG_PET_NAME_QUERY, WorldState.inWorld)
     void handlePetNameQuery(const ClientPetNameQuery request)
     {
-        auto creature = map.creatureAt(request.guid);
+        auto creature = me.map.creatureAt(request.guid);
         auto state = creature is null ? null : creature.petData;
         if (state is null || state.number != request.number)
-            return deliver(imported!"dmangos.protocol.pet".petNameQueryResponse(request.number, null, 0));
-        deliver(imported!"dmangos.protocol.pet".petNameQueryResponse(request.number, state.name,
+            return me.deliver(imported!"dmangos.protocol.pet".petNameQueryResponse(request.number, null, 0));
+        me.deliver(imported!"dmangos.protocol.pet".petNameQueryResponse(request.number, state.name,
             creature.values.get!UNIT_FIELD_PET_NAME_TIMESTAMP));
     }
 
@@ -2085,20 +2100,20 @@ mixin template PetHandlers()
     {
         import dmangos.world.data.worlddata : toLowerName;
 
-        auto pet = ownPetNamed(request.guid);
+        auto pet = ownNamed(request.guid);
         if (pet is null || !(pet.values.get!UNIT_FIELD_FLAGS & unitFlagPetRename))
             return;
         auto state = petState();
         if (state.type != PetType.hunter)
             return;
-        if (!validPetName(request.name) || (toLowerName(request.name) in env.worldData.reservedNames) !is null)
-            return deliver(imported!"dmangos.protocol.pet".petNameInvalid());
+        if (!validPetName(request.name) || (toLowerName(request.name) in me.env.worldData.reservedNames) !is null)
+            return me.deliver(imported!"dmangos.protocol.pet".petNameInvalid());
         state.name = request.name;
         state.renamed = true;
         pet.values.set!UNIT_FIELD_FLAGS(pet.values.get!UNIT_FIELD_FLAGS & ~unitFlagPetRename);
-        pet.values.set!UNIT_FIELD_PET_NAME_TIMESTAMP(cast(uint) env.unixTime);
-        map.flushObjectChanges(pet);
-        writePet(PetSlot.current);
+        pet.values.set!UNIT_FIELD_PET_NAME_TIMESTAMP(cast(uint) me.env.unixTime);
+        me.map.flushObjectChanges(pet);
+        write(PetSlot.current);
     }
 
     /// `SPELL_EFFECT_SUMMON_TOTEM` by this player (`dmangos.world.spells.spawning.summonTotem`): the one in its slot goes,
@@ -2113,8 +2128,8 @@ mixin template PetHandlers()
         const slot = effect >= slotFirst && effect < slotFirst + 4 ? effect - slotFirst : uint.max;
         if (slot != uint.max)
             unsummonTotem(slot);
-        auto me = Caster.of(this);
-        auto totem = dmangos.world.spells.spawning.summonTotem(me, spell, i, value, slot);
+        auto caster = Caster.of(me);
+        auto totem = dmangos.world.spells.spawning.summonTotem(caster, spell, i, value, slot);
         if (totem is null)
             return;
         if (slot != uint.max)
@@ -2125,7 +2140,7 @@ mixin template PetHandlers()
     }
 
     /// The totem in `slot` goes.
-    package void unsummonTotem(uint slot)
+    package(dmangos.world) void unsummonTotem(uint slot)
     {
         if (slot >= totems.length || !totems[slot])
             return;
@@ -2145,7 +2160,7 @@ mixin template PetHandlers()
 
     private void forgetTotem(ulong guid)
     {
-        map.removeObject(guid);
+        me.map.removeObject(guid);
         foreach (key; totemTickAt.keys)
             if (key.totem == guid)
                 totemTickAt.remove(key);
@@ -2154,7 +2169,7 @@ mixin template PetHandlers()
     private ulong loneTotem; /// a totem of no slot
 
     /// Each tick: its active totems cast at its enemies (`dmangos.world.spells.spawning.totemsAct`).
-    package void updateTotems()
+    package(dmangos.world) void updateTotems()
     {
         import dmangos.world.spells.caster : Caster;
         import dmangos.world.spells.spawning : totemsAct;
@@ -2162,8 +2177,8 @@ mixin template PetHandlers()
         auto mine = ownTotems();
         if (!mine.length)
             return;
-        auto me = Caster.of(this);
-        totemsAct(me, mine);
+        auto caster = Caster.of(me);
+        totemsAct(caster, mine);
     }
 
     /**
@@ -2180,7 +2195,7 @@ mixin template PetHandlers()
         import dmangos.world.spells.auras : AuraType;
         import dmangos.world.spells : SpellEffect;
 
-        const now = env.now();
+        const now = me.env.now();
         bool initializedPulse;
         foreach (totem; ownTotems())
             foreach (aura; totem.auras.list)
@@ -2188,7 +2203,7 @@ mixin template PetHandlers()
                 {
                     if (!(aura.effects & (1 << k)) || aura.type(k) != AuraType.periodicTriggerSpell)
                         continue;
-                    const trigger = env.worldData.spells.spell(aura.spell.triggerSpell[k]);
+                    const trigger = me.env.worldData.spells.spell(aura.spell.triggerSpell[k]);
                     const period = aura.period[k];
                     if (trigger is null || period <= 0)
                         continue;
@@ -2236,36 +2251,36 @@ mixin template PetHandlers()
         import dmangos.world.cluster.replication : Replica;
         import dmangos.world.spells.casting : radius;
 
-        const reach = radius(*spell, effect, env.clientData);
+        const reach = radius(*spell, effect, me.env.clientData);
         const at = totem.position;
         bool near(Position where)
         {
             return at.distanceSq(where) <= reach * reach;
         }
         const enchantment = cast(uint) spell.miscValue[effect];
-        if (near(player.position))
-            enchanting.enchantWeaponFromTotem(enchantment, ms);
-        auto group = groups.of(player.guid);
+        if (near(me.player.position))
+            me.enchanting.enchantWeaponFromTotem(enchantment, ms);
+        auto group = me.groups.of(me.player.guid);
         if (group is null)
             return;
         foreach (ref member; group.members)
         {
-            if (member.guid == player.guid || group.subGroupOf(member.guid) != group.subGroupOf(player.guid))
+            if (member.guid == me.player.guid || group.subGroupOf(member.guid) != group.subGroupOf(me.player.guid))
                 continue;
-            if (auto local = players.onlinePlayer(member.guid))
+            if (auto local = me.players.onlinePlayer(member.guid))
             {
-                if (local.player !is null && local.map is map && local.player.deathState == DeathState.alive
-                    && !local.dueling.duelingWith(player.guid) && near(local.player.position))
+                if (local.player !is null && local.map is me.map && local.player.deathState == DeathState.alive
+                    && !local.dueling.duelingWith(me.player.guid) && near(local.player.position))
                     local.enchanting.enchantWeaponFromTotem(enchantment, ms);
             }
-            else if (cluster.sendTotemWeaponEnchant !is null)
-                if (auto mirror = cast(Replica) map.findObject(member.guid))
+            else if (me.cluster.sendTotemWeaponEnchant !is null)
+                if (auto mirror = cast(Replica) me.map.findObject(member.guid))
                     if (near(mirror.position))
                     {
-                        const pulse = TotemWeaponEnchant(totem.guid, player.guid, member.guid,
-                            group.id, aura, map.id, map.instanceId, fleet.transportNow() + ms,
+                        const pulse = TotemWeaponEnchant(totem.guid, me.player.guid, member.guid,
+                            group.id, aura, me.map.id, me.map.instanceId, me.fleet.transportNow() + ms,
                             cast(ubyte) auraEffect, cast(ubyte) effect);
-                        cluster.sendTotemWeaponEnchant(mirror.owner, pulse);
+                        me.cluster.sendTotemWeaponEnchant(mirror.owner, pulse);
                     }
         }
     }
@@ -2276,7 +2291,7 @@ mixin template PetHandlers()
         Creature[] found;
         foreach (guid; totems[] ~ loneTotem)
             if (guid)
-                if (auto c = cast(Creature) map.findObject(guid))
+                if (auto c = cast(Creature) me.map.findObject(guid))
                     if (c.alive)
                         found ~= c;
         return found;
@@ -2288,13 +2303,13 @@ mixin template PetHandlers()
      * What untraining the pet costs: 10 silver the first time (or a day after the last), then 50 silver, then
      * a gold, then a gold more each time, at most 10 gold.
      */
-    package uint petUntrainCost()
+    package(dmangos.world) uint untrainCost()
     {
         auto state = petState();
         if (state is null)
             return 0;
         enum uint silver = 100, gold = 10_000;
-        const days = (env.unixTime - state.resetTime) / 86_400;
+        const days = (me.env.unixTime - state.resetTime) / 86_400;
         if (state.resetCost < 10 * silver || days > 0)
             return 10 * silver;
         if (state.resetCost < 50 * silver)
@@ -2305,18 +2320,18 @@ mixin template PetHandlers()
     }
 
     /// Whether a pet trainer would untrain the pet: a hunter's, knowing more than one spell.
-    package(dmangos.world) bool petMayUntrain()
+    package(dmangos.world) bool mayUntrain()
     {
         auto state = petState();
         return state !is null && state.type == PetType.hunter && state.spells.length > 1;
     }
 
     /// The pet trainer offers to untrain the pet: `SMSG_PET_UNLEARN_CONFIRM` with its cost.
-    package(dmangos.world) void offerPetUntrain()
+    package(dmangos.world) void offerUntrain()
     {
-        if (!petMayUntrain())
+        if (!mayUntrain())
             return;
-        deliver(imported!"dmangos.protocol.pet".petUnlearnConfirm(pet_.guid, petUntrainCost()));
+        me.deliver(imported!"dmangos.protocol.pet".petUnlearnConfirm(pet_.guid, untrainCost()));
     }
 
     /**
@@ -2328,70 +2343,70 @@ mixin template PetHandlers()
     {
         import dmangos.world.character.inventory : BuyResult;
 
-        auto pet = ownPetNamed(request.guid);
-        if (pet is null || !petMayUntrain())
+        auto pet = ownNamed(request.guid);
+        if (pet is null || !mayUntrain())
             return;
-        const cost = Copper(petUntrainCost());
-        if (!player.canAfford(cost))
-            return sendBuyError(BuyResult.notEnoughMoney, null, 0);
+        const cost = Copper(untrainCost());
+        if (!me.player.canAfford(cost))
+            return me.sendBuyError(BuyResult.notEnoughMoney, null, 0);
         auto state = petState();
         foreach (s; state.spells.dup)
-            if (const info = env.worldData.spells.spell(s.spell))
+            if (const info = me.env.worldData.spells.spell(s.spell))
                 if (!info.isPassive)
                     state.unlearn(s.spell);
         state.trainingPoints = cast(int)(pet.values.get!UNIT_FIELD_LEVEL * (state.loyalty > 0 ? state.loyalty - 1 : 0));
         pet.values.set!UNIT_TRAINING_POINTS(shownTrainingPoints(state));
-        map.flushObjectChanges(pet);
+        me.map.flushObjectChanges(pet);
         state.resetCost = cost.amount;
-        state.resetTime = env.unixTime;
-        player.pay(cost);
-        flushPlayerChanges();
-        sendPetSpells();
-        writePet(PetSlot.current);
+        state.resetTime = me.env.unixTime;
+        me.player.pay(cost);
+        me.flushPlayerChanges();
+        sendSpells();
+        write(PetSlot.current);
     }
 
     /// The client tells the pet to stop attacking.
     @Handles(Opcode.CMSG_PET_STOP_ATTACK, WorldState.inWorld)
     void handlePetStopAttack(const ClientGuid request)
     {
-        auto pet = ownPetNamed(request.guid);
+        auto pet = ownNamed(request.guid);
         if (pet is null || !pet.alive || pet.ai is null)
             return;
-        pet.ai.petStopAttack(map);
+        pet.ai.petStopAttack(me.map);
     }
 
     /// The client abandons the pet: a beast is let go for good; a demon goes back.
     @Handles(Opcode.CMSG_PET_ABANDON, WorldState.inWorld)
     void handlePetAbandon(const ClientGuid request)
     {
-        auto pet = ownPetNamed(request.guid);
+        auto pet = ownNamed(request.guid);
         if (pet is null)
             return;
         if (petState().type == PetType.hunter)
-            unsummonPet(0, true);
+            unsummon(0, true);
         else
-            unsummonPet(PetSlot.notInSlot);
+            unsummon(PetSlot.notInSlot);
     }
 
     /// `CMSG_REQUEST_PET_INFO`: the bar again.
     @Handles(Opcode.CMSG_REQUEST_PET_INFO, WorldState.inWorld)
     void handleRequestPetInfo()
     {
-        sendPetSpells();
+        sendSpells();
     }
 
     /// `CMSG_PET_CANCEL_AURA`: one of the pet's auras taken off.
     @Handles(Opcode.CMSG_PET_CANCEL_AURA, WorldState.inWorld)
     void handlePetCancelAura(const ClientPetCancelAura request)
     {
-        auto pet = ownPetNamed(request.guid);
+        auto pet = ownNamed(request.guid);
         const spell = request.spell;
         if (pet is null)
             return;
         if (auto aura = pet.auras.find(spell))
         {
             pet.auras.remove(aura, pet.values);
-            map.flushObjectChanges(pet);
+            me.map.flushObjectChanges(pet);
         }
     }
 
@@ -2402,13 +2417,13 @@ mixin template PetHandlers()
     /// Whether `npc` is a stable master the player can talk to.
     private bool atStableMaster(ulong npc)
     {
-        return npcs.interactable(npc, NpcFlag.stableMaster) !is null;
+        return me.npcs.interactable(npc, NpcFlag.stableMaster) !is null;
     }
 
     /// `SMSG_STABLE_RESULT`
     private void sendStableResult(StableResult result)
     {
-        deliver(imported!"dmangos.protocol.pet".stableResult(cast(ubyte) result));
+        me.deliver(imported!"dmangos.protocol.pet".stableResult(cast(ubyte) result));
     }
 
     /// The stable list: the pet out (or those set aside), then the stabled ones.
@@ -2428,7 +2443,7 @@ mixin template PetHandlers()
         foreach (ref r; rows)
             if (r.slot >= PetSlot.firstStable && r.slot <= PetSlot.lastStable)
                 list ~= StableEntry(r.id, r.entry, r.level, r.name, r.loyalty, cast(ubyte)(r.slot + 1));
-        deliver(imported!"dmangos.protocol.pet".stableListPacket(npc, stableSlots, list));
+        me.deliver(imported!"dmangos.protocol.pet".stableListPacket(npc, stableSlots, list));
     }
 
     /// The client asks for the stable list.
@@ -2480,7 +2495,7 @@ mixin template PetHandlers()
     @Handles(Opcode.CMSG_STABLE_PET, WorldState.inWorld)
     void handleStablePet(const ClientGuid request)
     {
-        if (player.deathState != DeathState.alive || !atStableMaster(request.guid))
+        if (me.player.deathState != DeathState.alive || !atStableMaster(request.guid))
             return sendStableResult(StableResult.failed);
         PetRecord* setAside;
         if (!stablePetUsable(PetTameFailure.invalidCreature, setAside))
@@ -2496,9 +2511,9 @@ mixin template PetHandlers()
         if (free > stableSlots)
             return sendStableResult(StableResult.failed);
         if (pet_ !is null)
-            unsummonPet(free);
+            unsummon(free);
         else
-            env.worldDatabase.setPetSlot(player.data.guid, setAside.id, free);
+            me.env.worldDatabase.setPetSlot(me.player.data.guid, setAside.id, free);
         sendStableResult(StableResult.stabled);
     }
 
@@ -2517,20 +2532,20 @@ mixin template PetHandlers()
             }
         if (!found)
             return sendStableResult(StableResult.failed);
-        const t = wanted.entry in env.worldData.creatureTemplates;
+        const t = wanted.entry in me.env.worldData.creatureTemplates;
         if (t is null || !isTameable(*t))
             return sendStableResult(StableResult.failed);
         PetRecord* setAside;
         if (!stablePetUsable(PetTameFailure.anotherSummonActive, setAside))
             return sendStableResult(StableResult.failed);
         // The one out (or set aside) into the slot; the one wanted out of it.
-        env.worldDatabase.setPetSlot(player.data.guid, wanted.id, PetSlot.notInSlot);
+        me.env.worldDatabase.setPetSlot(me.player.data.guid, wanted.id, PetSlot.notInSlot);
         if (pet_ !is null)
-            unsummonPet(wanted.slot);
+            unsummon(wanted.slot);
         else if (setAside !is null)
-            env.worldDatabase.setPetSlot(player.data.guid, setAside.id, wanted.slot);
+            me.env.worldDatabase.setPetSlot(me.player.data.guid, setAside.id, wanted.slot);
         wanted.slot = PetSlot.notInSlot;
-        if (!loadPet(wanted))
+        if (!load(wanted))
             return sendStableResult(StableResult.failed);
         sendStableResult(StableResult.unstabled);
     }
@@ -2557,14 +2572,14 @@ mixin template PetHandlers()
             return sendStableResult(StableResult.failed);
         if (stableSlots >= maxStableSlots)
             return sendStableResult(StableResult.failed);
-        const price = env.clientData.stableSlotPrices.lookup(stableSlots + 1);
+        const price = me.env.clientData.stableSlotPrices.lookup(stableSlots + 1);
         const cost = Copper(price is null ? 0 : price.price);
-        if (!player.canAfford(cost))
+        if (!me.player.canAfford(cost))
             return sendStableResult(StableResult.notEnoughMoney);
         stableSlots_ = stableSlots + 1;
-        env.worldDatabase.saveStableSlots(player.data.guid, stableSlots_);
-        player.pay(cost);
-        flushPlayerChanges();
+        me.env.worldDatabase.saveStableSlots(me.player.data.guid, stableSlots_);
+        me.player.pay(cost);
+        me.flushPlayerChanges();
         sendStableResult(StableResult.slotBought);
     }
 

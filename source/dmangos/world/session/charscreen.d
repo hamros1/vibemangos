@@ -374,10 +374,10 @@ mixin template CharacterLogin()
         readRecords(RecordsRead.inWorld, player.data.logoutTime > 0 ? env.unixTime - player.data.logoutTime : 0,
             recovered);
         talents.applyPassiveSpells();
-        petsOnArrival(); // the saved current pet comes back
+        pets.onArrival(); // the saved current pet comes back
         taxi.resumeSavedFlight(); // logged out in flight: it flies on
         rituals.openPartySummonCheckpoint(checkpoints);
-        openSummonCheckpoint(checkpoints);
+        pets.openSummonCheckpoint(checkpoints);
         info!"%s: '%s' entered the world as '%s' (guid %s, map %s at %.1f %.1f %.1f)"(remoteAddress,
             account.username, character.name, guid, character.map, character.position.x, character.position.y,
             character.position.z);
