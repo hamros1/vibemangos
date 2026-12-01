@@ -1383,8 +1383,11 @@ mixin template CreatureCasting()
                         // As a player's spell is rolled (dmangos.world.spells.casting.rollSpellHit), whoever the target.
                         import dmangos.world.spells.casting : rollSpellHit;
 
+                        // A cast that ignores the roll (`alwaysHits`: `TRIGGERED_IGNORE_HIT_CALCULATION`) hits, as a
+                        // player's does.
                         auto caster = spellCaster();
-                        miss = imported!"dmangos.world.spells.effects".rollHit(caster, spell, other);
+                        miss = custom.alwaysHits ? SpellMissInfo.none
+                            : imported!"dmangos.world.spells.effects".rollHit(caster, spell, other);
                         // A player's ward may send it back (Fire Ward, Frost Ward); a whole resist is the player's
                         // to proc on (Magic Absorption).
                         if (other.kind == imported!"dmangos.world.combat.unit".UnitKind.player)
