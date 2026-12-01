@@ -51,7 +51,7 @@ unittest
     hero.read();
     CreatureSpawn spawn = {guid: 90030, entry: miranEntry, map: mapEasternKingdoms, x: at.x + 2, y: at.y, z: at.z};
     auto map = context.map(mapEasternKingdoms);
-    auto him = context.makeCreature(&spawn);
+    auto him = context.creatureFactory.make(&spawn);
     map.addObject(him);
 
     void run(int ticks)
@@ -113,7 +113,7 @@ unittest
     hero.read();
     CreatureSpawn spawn = {guid: 90031, entry: bartlebyEntry, map: mapEasternKingdoms, x: at.x + 2, y: at.y, z: at.z};
     auto map = context.map(mapEasternKingdoms);
-    auto him = context.makeCreature(&spawn);
+    auto him = context.creatureFactory.make(&spawn);
     map.addObject(him);
     const faction = him.values.get!UNIT_FIELD_FACTIONTEMPLATE;
 

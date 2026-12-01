@@ -1211,7 +1211,7 @@ unittest
     auto relay = new TestPlayerRelay(context, next);
     const beside = at(10, 90);
     const markerSpawn = CreatureSpawn(9000555, creatureInnkeeper, 0, beside.x + 1, beside.y, beside.z);
-    auto marker = next.makeCreature(&markerSpawn);
+    auto marker = next.creatureFactory.make(&markerSpawn);
     next.map(0).addObject(marker);
     context.map(0).replicaCreated(2, cellKeyAt(beside.x + 1, beside.y), marker.guid, encodeState(marker, 0));
     assert(diving.actAtReplica(marker.guid, ArrivalAction.init));

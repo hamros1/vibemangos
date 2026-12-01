@@ -385,7 +385,7 @@ final class DeadCreatures
                 continue;
             if (there is null || !there.cellLoaded(home) || !world.dungeons.groupSpawnAllowed(there, 0, spawn.guid))
                 continue;
-            if (auto creature = world.makeCreature(spawn))
+            if (auto creature = world.creatureFactory.make(spawn))
             {
                 there.addObject(creature);
                 world.links.linkedRespawn(there, creature);
@@ -460,7 +460,7 @@ final class DeadCreatures
             }
             if (there !is null && there.cellLoaded(home) && world.calendar.creatureInEvents(spawn.guid)
                 && world.dungeons.groupSpawnAllowed(there, 0, spawn.guid))
-                if (auto creature = world.makeCreature(spawn))
+                if (auto creature = world.creatureFactory.make(spawn))
                 {
                     there.addObject(creature);
                     world.links.linkedRespawn(there, creature);

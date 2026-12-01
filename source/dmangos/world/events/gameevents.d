@@ -237,7 +237,7 @@ final class EventCalendar
             foreach (guid; gone)
                 m.removeObject(guid);
             foreach (spawn; remade)
-                if (auto c = world.makeCreature(spawn))
+                if (auto c = world.creatureFactory.make(spawn))
                 {
                     c.instanceId = m.instanceId;
                     m.addObject(c);
@@ -256,7 +256,7 @@ final class EventCalendar
                                 continue;
                             if (world.deadCreatures.awaitingRespawn(spawn.guid) || world.loans.creatureOnLoan(spawn.guid))
                                 continue;
-                            auto c = world.makeCreature(spawn);
+                            auto c = world.creatureFactory.make(spawn);
                             if (c is null || c.guid in present)
                                 continue;
                             c.instanceId = m.instanceId;

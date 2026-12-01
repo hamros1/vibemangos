@@ -713,7 +713,7 @@ final class Terrain
     }
 
     /// Whether the point is inside a liquid deep enough for this creature to swim.
-    package bool swimmingVolume(Vector3 at, float minimumDepth, out LiquidData liquid)
+    package(dmangos.world) bool swimmingVolume(Vector3 at, float minimumDepth, out LiquidData liquid)
     {
         if (!client.isValidMapCoord(mapId, at.x, at.y, at.z))
             return false;

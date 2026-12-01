@@ -693,7 +693,7 @@ final class Dungeons
                         : world.deadCreatures.awaitingRespawn(spawn.guid) || world.loans.creatureOnLoan(spawn.guid))
                     || !world.calendar.creatureInEvents(spawn.guid) || !world.upInPool(PoolMember.Kind.creature, spawn.guid))
                     continue;
-                if (auto creature = world.makeCreature(spawn))
+                if (auto creature = world.creatureFactory.make(spawn))
                 {
                     creature.instanceId = instance;
                     where.addObject(creature);
@@ -765,7 +765,7 @@ final class Dungeons
                     continue;
                 if (world.cantSpawnWhileBossDead(env.worldData.creatureSpawns[index], state))
                     continue;
-                if (auto creature = world.makeCreature(&env.worldData.creatureSpawns[index]))
+                if (auto creature = world.creatureFactory.make(&env.worldData.creatureSpawns[index]))
                 {
                     creature.instanceId = instance;
                     spawned ~= creature;

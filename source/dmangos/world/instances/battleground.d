@@ -2003,7 +2003,7 @@ final class Battlegrounds
         const ubyte[2] pair = [event1, event2];
         MapObject[] made;
         foreach (index; eventCreatures.get(eventKey(mapId, pair), null))
-            if (auto c = context.makeCreature(&env.worldData.creatureSpawns[index]))
+            if (auto c = context.creatureFactory.make(&env.worldData.creatureSpawns[index]))
             {
                 c.instanceId = instance;
                 made ~= c;
