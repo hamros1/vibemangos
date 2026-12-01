@@ -298,6 +298,10 @@ package(dmangos.world):
                     return;
                 if (abort)
                     return me.deliver(transferAborted(cast(TransferAbortReason) abort));
+                // The node that said yes still hosts it: the copy it decided for is the one the player goes to (audit
+                // 2026-12-01, cluster finding 13).
+                if (dungeons.dungeonHost(mapId) != host)
+                    return me.deliver(transferAborted(TransferAbortReason.TRANSFER_ABORT_NOT_FOUND));
                 info!"%s: '%s' goes into map %s, which node %s hosts: moving there"(me.remoteAddress,
                     me.player.data.name, mapId, host);
                 if (!me.migrateTo(host, action))
@@ -1043,6 +1047,26 @@ unittest
     assert(opcodesOf(jaina.read()).canFind(Opcode.SMSG_TRANSFER_ABORTED));
     nodes[2].data.instanceMaxPlayers[mapDeadmines] = 10;
     now += 6.seconds;
+
+    // The host changes while its yes is on its way: that yes lets no one in (audit 2026-12-01, cluster finding 13).
+    {
+        auto ask = nodes[1].dungeons.askDungeonEntry;
+        auto hosts = nodes[1].cluster.regionOwnerAround;
+        void delegate(ubyte) answer;
+        nodes[1].dungeons.askDungeonEntry = (ushort, ulong, uint, uint, bool, void delegate(ubyte) then) {
+            answer = then;
+        };
+        jaina.read();
+        jaina.session.inWorld.travel.commandTeleport(mapDeadmines, Position(-16, -381, 61), copy);
+        assert(answer !is null);
+        nodes[1].cluster.regionOwnerAround = (uint m, Position, float) => m == mapDeadmines ? ushort(3) : ushort(1);
+        answer(0);
+        assert(mesh.log == ["migrate 1->2"] && jaina.session.state == WorldState.inWorld, "not to the old host");
+        assert(opcodesOf(jaina.read()).canFind(Opcode.SMSG_TRANSFER_ABORTED));
+        nodes[1].cluster.regionOwnerAround = hosts;
+        nodes[1].dungeons.askDungeonEntry = ask;
+        now += 6.seconds;
+    }
 
     // Four previous entries on node 1. The full-copy refusal consumed no slot.
     foreach (prior; 1001u .. 1005u)

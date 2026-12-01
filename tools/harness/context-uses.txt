@@ -7,7 +7,7 @@ world/character/loothandlers.d 4
 world/character/package.d 29
 world/character/questhandlers.d 6
 world/character/teleport.d 2
-world/cluster/bridge.d 42
+world/cluster/bridge.d 40
 world/cluster/gatewaysessions.d 9
 world/cluster/servicecheckpoint.d 11
 world/combat/combathandlers.d 1
