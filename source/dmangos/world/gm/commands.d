@@ -357,7 +357,7 @@ package(dmangos.world):
     enum methods = commandMethods(commandTable);
 
     /// A catalog row the typed words named, with its permission path and its preferred spelling.
-    package(dmangos.world) struct CommandMatch
+    package struct CommandMatch
     {
         const(ChatCommand)* row;
         string path;
@@ -402,7 +402,7 @@ package(dmangos.world):
     }
 
     /// The command the words of `text` name, which then holds the arguments; no row if none.
-    package(dmangos.world) CommandMatch readCommand(ref string text, bool abbreviations = true) const
+    package CommandMatch readCommand(ref string text, bool abbreviations = true) const
     {
         CommandMatch match;
         immutable(ChatCommand)[] table = commandTable;
@@ -471,7 +471,7 @@ package(dmangos.world):
     }
 
     /// The answer to a command that does not exist or this player may not use.
-    package(dmangos.world) void unknownCommand()
+    package void unknownCommand()
     {
         me.redSystemMessage("Command unavailable. Try .commands.");
     }
@@ -483,7 +483,7 @@ package(dmangos.world):
     }
 
     /// The matched action's usage and description, or why it is unavailable.
-    package(dmangos.world) void showCommandHelp(const ref CommandMatch match)
+    package void showCommandHelp(const ref CommandMatch match)
     {
         const row = actionFor(*match.row);
         me.blueSystemMessage(commandUsage(match.label, *row));
@@ -495,7 +495,7 @@ package(dmangos.world):
 
     /// The actions of the matched group (or the top-level commands, those starting with `filter`) this player
     /// may use.
-    package(dmangos.world) void showCommandList(CommandMatch match, string filter = null)
+    package void showCommandList(CommandMatch match, string filter = null)
     {
         import std.algorithm.sorting : sort;
         import std.array : join;

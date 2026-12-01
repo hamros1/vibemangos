@@ -274,9 +274,9 @@ final class ClassRules
     // Aura states and the reactive timers
     // -----------------------------------------------------------------------
 
-    package(dmangos.world) int[3] reactiveLeft; // ms left of each `ReactiveKind`
+    package int[3] reactiveLeft; // ms left of each `ReactiveKind`
 
-    package(dmangos.world) enum ReactiveKind
+    package enum ReactiveKind
     {
         defense,
         hunterParry,
@@ -367,8 +367,8 @@ final class ClassRules
     // Casts with their own amounts (`CastCustomSpell`)
     // -----------------------------------------------------------------------
 
-    package(dmangos.world) CustomValues pendingCustom; /// for the next `Casting` made (`castSpell`)
-    package(dmangos.world) CustomValues effectCustom;  /// the cast whose effects are being done has these
+    package CustomValues pendingCustom; /// for the next `Casting` made (`castSpell`)
+    package CustomValues effectCustom;  /// the cast whose effects are being done has these
 
     /// `spell` cast triggered at `targets`, its effects' amounts `custom`'s where it has them.
     package(dmangos.world) SpellCastResult castCustom(const(SpellInfo)* spell, SpellTargets targets, CustomValues custom)
@@ -450,7 +450,7 @@ final class ClassRules
     }
 
     /// Whether `unit` is one this player may attack (an enemy, not a friend).
-    package(dmangos.world) bool hostileTo(UnitRef unit)
+    package bool hostileTo(UnitRef unit)
     {
         return unit && unit.combatGuid != me.player.guid && canAttack(me.melee.relatingNow(), unit.relating(), env.clientData,
             groups.sameGroup(me.player.guid, unit.combatGuid)); // as the target checks (design audit A7)
@@ -466,7 +466,7 @@ final class ClassRules
     }
 
     /// Whether `unit` is frozen (`Unit::isFrozen`: rooted or stunned by a frost spell: Frost Nova, Freeze).
-    package(dmangos.world) static bool frozenForSpellCrit(UnitRef unit)
+    package static bool frozenForSpellCrit(UnitRef unit)
     {
         if (auto set = unit.auraSet)
             foreach (aura; set.list)
@@ -486,7 +486,7 @@ final class ClassRules
      * a player, Power Infusion on someone under Arcane Power; a dispel at someone with nothing to dispel; a helpful
      * spell its target is immune to (Power Word: Shield under Weakened Soul, a second Divine Shield under Forbearance).
      */
-    package(dmangos.world) SpellCastResult castCheck(const(SpellInfo)* spell, const ref SpellTargets targets)
+    package SpellCastResult castCheck(const(SpellInfo)* spell, const ref SpellTargets targets)
     {
         auto target = targets.unit && targets.unit != me.player.guid ? me.map.unit(targets.unit) : UnitRef.of(me);
         // Only at the creature types it names (`TargetCreatureType`: Turn Undead at the undead, Hibernate at beasts and
@@ -564,7 +564,7 @@ final class ClassRules
      * power; Shield Slam adds the shield's block value; Ferocious Bite turns the energy left into damage, and the
      * attack power by the combo points; Conflagrate consumes the Immolate it needs.
      */
-    package(dmangos.world) int schoolDamage(const(SpellInfo)* spell, size_t i, ulong targetGuid, int damage)
+    package int schoolDamage(const(SpellInfo)* spell, size_t i, ulong targetGuid, int damage)
     {
         import dmangos.world.core.defines : Power;
 
@@ -608,7 +608,7 @@ final class ClassRules
      * A dummy or script effect of a class spell (`EffectDummy`, `EffectScriptEffect`): what it does; true if it is
      * one (the spell's scripts then do not run).
      */
-    package(dmangos.world) bool dummyEffect(const(SpellInfo)* spell, size_t i, ulong targetGuid, int value, uint castItemEntry)
+    package bool dummyEffect(const(SpellInfo)* spell, size_t i, ulong targetGuid, int value, uint castItemEntry)
     {
         auto target = me.map.unit(targetGuid);
         const outer = castingFor;
@@ -829,7 +829,7 @@ final class ClassRules
      * A druid took a form (`form`, `ShapeshiftForm`): its rage or energy starts at none; Furor's chance (17056 .. 17061: 20% a rank) of 10 rage in Bear or
      * Dire Bear Form (17057), of 40 energy in Cat Form (17099).
      */
-    package(dmangos.world) void shapeshifted(ubyte form)
+    package void shapeshifted(ubyte form)
     {
         enum ubyte cat = 1, bear = 5, direBear = 8;
         enum uint furorRage = 17057, furorEnergy = 17099;
@@ -852,7 +852,7 @@ final class ClassRules
 
     package(dmangos.world) AttackType procHand; /// the hand whose swing set the current item procs off
     /// The spell whose dummy or script effect is under way (what it casts spends its charged modifiers as its own).
-    package(dmangos.world) const(SpellInfo)* castingFor;
+    package const(SpellInfo)* castingFor;
 
     /**
      * The player's cooldowns end on its spells of `family` that have one (and of a school in `schoolMask`, if
@@ -888,7 +888,7 @@ final class ClassRules
      * immunities they give would otherwise refuse), a melee ability dodged (Overpower's point), and procs held for
      * after a finishing move (Ruthlessness, Seal Fate).
      */
-    package(dmangos.world) void afterEffects(const(SpellInfo)* spell, const(ulong)[] hit, const(ulong)[] dodgedBy)
+    package void afterEffects(const(SpellInfo)* spell, const(ulong)[] hit, const(ulong)[] dodgedBy)
     {
         enum uint mechanicBandage = 16, mechanicInvulnerability = 25;
         if (hit.length)
@@ -933,7 +933,7 @@ final class ClassRules
      * Improved Scorch, Shadow Weaving, Relentless Strikes, Initiative) may cast its spell at each target hit, by its
      * amount as a chance (and its points a combo point).
      */
-    package(dmangos.world) void targetTriggers(const(SpellInfo)* spell, const(ulong)[] hit, UnitRef remote = UnitRef.init)
+    package void targetTriggers(const(SpellInfo)* spell, const(ulong)[] hit, UnitRef remote = UnitRef.init)
     {
         import dmangos.world.spells.modifiers : affects;
 
@@ -979,7 +979,7 @@ final class ClassRules
      * are their first), and nothing of Curse of Exhaustion (its slow is its only effect). Their amount goes to the
      * spell's slow, wherever it is, and never to its damage: Permafrost, Improved Curse of Exhaustion, Amplify Curse.
      */
-    package(dmangos.world) int classEffectMod(const(SpellInfo)* spell, size_t i, int value)
+    package int classEffectMod(const(SpellInfo)* spell, size_t i, int value)
     {
         import dmangos.world.spells.modifiers : affects, SpellModOp;
 
@@ -1019,7 +1019,7 @@ final class ClassRules
      * The amounts of an aura of `spell` about to go on (`Aura` creation's class cases): Rip and Rupture take a share
      * of the attack power for each combo point (at most four, and three); Mana Shield half the spell power.
      */
-    package(dmangos.world) void auraValues(const(SpellInfo)* spell, ref int[3] values)
+    package void auraValues(const(SpellInfo)* spell, ref int[3] values)
     {
         me.physicalClasses.auraValues(spell, values); // Pathfinding (dmangos.world.spells.physicalclasses)
         foreach (i; 0 .. 3)
@@ -1039,7 +1039,7 @@ final class ClassRules
      * An aura on this player begins (`apply`) or ends: the auras it replaces go (`replacedBy`); a seal lets it judge
      * (`AURA_STATE_JUDGEMENT`) while one lasts.
      */
-    package(dmangos.world) void auraChanged(Aura aura, bool apply)
+    package void auraChanged(Aura aura, bool apply)
     {
         // Shadow Trance (Nightfall's): "the casting time of your next Shadow Bolt"; its data gives it no charge to be
         // spent by it, as Presence of Mind's has.
@@ -1063,7 +1063,7 @@ final class ClassRules
     }
 
     /// An aura of this player's went on `target`: the auras it replaces there go (a sting, a curse).
-    package(dmangos.world) void creatureAuraApplied(Creature target, Aura aura)
+    package void creatureAuraApplied(Creature target, Aura aura)
     {
         foreach (other; replacedBy(target.auras, aura))
             takeAuraFrom(me.map.unitOf(target), other);
@@ -1140,7 +1140,7 @@ final class ClassRules
     }
 
     /// The factor of a weapon ability's fixed bonus instead of its weapon percentage (`EffectWeaponDmg`): Ambush's.
-    package(dmangos.world) float weaponBonusFactor(const(SpellInfo)* spell)
+    package float weaponBonusFactor(const(SpellInfo)* spell)
     {
         return ofFamily(spell, SpellFamily.rogue, 0x200) ? 2.5f : 0;
     }
@@ -1150,7 +1150,7 @@ final class ClassRules
      * all its ticks at once (`EffectHeal`); Blessing of Light adds to Holy Light and Flash of Light, Healing Way to
      * Healing Wave (`spell_blessing_of_light`, `spell_healing_way`).
      */
-    package(dmangos.world) int classHeal(const(SpellInfo)* spell, UnitRef target, int value)
+    package int classHeal(const(SpellInfo)* spell, UnitRef target, int value)
     {
         import dmangos.world.spells.casting : castTime, duration;
 
@@ -1204,7 +1204,7 @@ final class ClassRules
      * will increase the maximum health of your target by up to 50, stacking up to 7 times") gives Blessing of the Claw
      * (28750).
      */
-    package(dmangos.world) void classHealed(const(SpellInfo)* spell, UnitRef target)
+    package void classHealed(const(SpellInfo)* spell, UnitRef target)
     {
         enum int dreamwalkerRegrowth = 4537;
         enum uint blessingOfTheClaw = 28750;
@@ -1224,7 +1224,7 @@ final class ClassRules
      * A tick of this player's persistent area (`spell`) hurt `target`: Blizzard chills it with Improved Blizzard
      * (`spell_blizzard`: the talent's override script names its rank).
      */
-    package(dmangos.world) void areaTick(const(SpellInfo)* spell, UnitRef target)
+    package void areaTick(const(SpellInfo)* spell, UnitRef target)
     {
         static immutable uint[2][] improvedBlizzardChill = [[836, 12484], [988, 12485], [989, 12486]];
         if (target && target.alive)
@@ -1353,7 +1353,7 @@ final class ClassRules
      * moves it and sees as it). The caster's aura of the spell (its dummy: "Controlling Eye of Kilrogg") lasts as
      * long; as either ends, the other does and the creature goes (`possessedSummonEnded`).
      */
-    package(dmangos.world) void summonPossessedEffect(const(SpellInfo)* spell, size_t i)
+    package void summonPossessedEffect(const(SpellInfo)* spell, size_t i)
     {
         import std.math : cos, sin;
         import dmangos.world.creatures.creature : TempSpawnType;
@@ -1467,7 +1467,7 @@ final class ClassRules
      * Improved Drain Mana (override scripts 2028, 2029: 15%, 30%): a share of the mana Drain Mana drained from
      * `victim` damages it.
      */
-    package(dmangos.world) void manaDrained(UnitRef victim, Aura aura, uint drained)
+    package void manaDrained(UnitRef victim, Aura aura, uint drained)
     {
         if (!ofFamily(aura.spell, SpellFamily.warlock, 0x10) || !victim || !victim.alive || !drained)
             return;
@@ -1507,12 +1507,12 @@ final class ClassRules
     }
 
     /// The crit chance a class rule adds to `spell` against `target`: Shatter's against a frozen one.
-    package(dmangos.world) float critBonus(const(SpellInfo)* spell, UnitRef target)
+    package float critBonus(const(SpellInfo)* spell, UnitRef target)
     {
         return target && frozenForSpellCrit(target) ? frozenTargetCritBonus(spell) : 0;
     }
 
-    package(dmangos.world) float frozenTargetCritBonus(const(SpellInfo)* spell)
+    package float frozenTargetCritBonus(const(SpellInfo)* spell)
     {
         if (spell.casting.spellFamilyName != SpellFamily.mage)
             return 0;
@@ -1528,7 +1528,7 @@ final class ClassRules
      * Frenzied Regeneration's tick (`Aura::TriggerSpell`): up to ten rage turned into health, by its rate; true if it
      * is this aura's (its own trigger spell, which the data leaves empty, is not cast).
      */
-    package(dmangos.world) bool periodicTrigger(Aura aura, size_t i)
+    package bool periodicTrigger(Aura aura, size_t i)
     {
         import dmangos.world.core.defines : Power;
 
@@ -1546,7 +1546,7 @@ final class ClassRules
     // Procs (`HandleProcTriggerSpellAuraProc`, `HandleDummyAuraProc`, `HandleOverrideClassScriptAuraProc`)
     // -----------------------------------------------------------------------
 
-    package(dmangos.world) const(SpellInfo)* procAuraSpell; /// the aura whose proc is being cast (`m_triggeredByAuraSpell`)
+    package const(SpellInfo)* procAuraSpell; /// the aura whose proc is being cast (`m_triggeredByAuraSpell`)
 
     /**
      * A Proc Trigger Spell aura procced: what it casts by the class rules (`c` holds the spell's own: its trigger at
@@ -1554,7 +1554,7 @@ final class ClassRules
      * Shield's damage is its rank's; Illumination gives back the mana of the heal that crit; Blessed Recovery heals a
      * share of the blow; Ruthlessness and Seal Fate wait for the end of the finishing move.
      */
-    package(dmangos.world) bool procTrigger(Aura aura, size_t i, const ref ProcHit hit, UnitRef other, ref Procs.ProcCast c)
+    package bool procTrigger(Aura aura, size_t i, const ref ProcHit hit, UnitRef other, ref Procs.ProcCast c)
     {
         // The warrior's, rogue's and hunter's (dmangos.world.spells.physicalclasses): Improved Sap's stealth.
         bool casts;
@@ -1643,7 +1643,7 @@ final class ClassRules
      * share of a fire crit; Combustion's growing crit chance (gone at the last charge's crit); Master of Elements'
      * mana back. True if it did something.
      */
-    package(dmangos.world) bool dummyProc(Aura aura, size_t i, const ref ProcHit hit, UnitRef other, ref Procs.ProcCast[] casts)
+    package bool dummyProc(Aura aura, size_t i, const ref ProcHit hit, UnitRef other, ref Procs.ProcCast[] casts)
     {
         const spell = aura.spell;
         // Sweeping Strikes: the blow again at another enemy near (Whirlwind's, and Execute's at one over a fifth of its
@@ -1765,7 +1765,7 @@ final class ClassRules
      * A haste aura procced (`HandleHasteAuraProc`): Blade Flurry strikes another enemy near for the swing's damage; true
      * if it did (a charge, as for the others, goes then).
      */
-    package(dmangos.world) bool hasteProc(Aura aura, size_t i, const ref ProcHit hit, UnitRef other, ref Procs.ProcCast[] casts)
+    package bool hasteProc(Aura aura, size_t i, const ref ProcHit hit, UnitRef other, ref Procs.ProcCast[] casts)
     {
         enum uint bladeFlurry = 13877, bladeFlurryStrike = 22482;
         if (aura.spell.id != bladeFlurry)
@@ -1831,7 +1831,7 @@ final class ClassRules
     }
 
     /// An override class script aura procced: Nightfall's Shadow Trance on a Corruption or Drain Life tick.
-    package(dmangos.world) bool scriptProc(Aura aura, size_t i, const ref ProcHit hit, UnitRef other, ref Procs.ProcCast[] casts)
+    package bool scriptProc(Aura aura, size_t i, const ref ProcHit hit, UnitRef other, ref Procs.ProcCast[] casts)
     {
         enum int nightfall = 4309;
         enum uint shadowTrance = 17941;
@@ -1857,7 +1857,7 @@ final class ClassRules
             applySpellBenefit(benefit);
     }
 
-    package(dmangos.world) static imported!"dmangos.cluster.protocol".RemoteSpellBenefit[] benefitsFromVictim(UnitRef victim,
+    package static imported!"dmangos.cluster.protocol".RemoteSpellBenefit[] benefitsFromVictim(UnitRef victim,
         ulong caster, uint flags, const ref ProcHit hit)
     {
         import dmangos.cluster.protocol : RemoteSpellBenefit;
@@ -1887,7 +1887,7 @@ final class ClassRules
         return casts;
     }
 
-    package(dmangos.world) void applySpellBenefit(const ref imported!"dmangos.cluster.protocol".RemoteSpellBenefit benefit)
+    package void applySpellBenefit(const ref imported!"dmangos.cluster.protocol".RemoteSpellBenefit benefit)
     {
         enum vampiricHeal = 15290;
         castCustom(benefit.spell, me.player.guid,
@@ -1901,7 +1901,7 @@ final class ClassRules
     import dmangos.scripting.api : ActionResult, EntityRef;
 
     /// This player cast `spell` at `target` (before its hits are rolled): the spell's script hears of it (`OnCast`).
-    package(dmangos.world) void spellCastScript(const(SpellInfo)* spell, ulong target)
+    package void spellCastScript(const(SpellInfo)* spell, ulong target)
     {
         import dmangos.scripting.api : SpellCast;
 
@@ -1909,7 +1909,7 @@ final class ClassRules
     }
 
     /// This player's `spell` reached `target`, or `missed` it: the spell's script hears of it (`OnHit`).
-    package(dmangos.world) void spellLandedScript(const(SpellInfo)* spell, ulong target, bool missed)
+    package void spellLandedScript(const(SpellInfo)* spell, ulong target, bool missed)
     {
         import dmangos.scripting.api : SpellLanded;
 

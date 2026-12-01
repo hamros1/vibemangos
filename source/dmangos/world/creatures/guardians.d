@@ -106,7 +106,7 @@ final class Guardians
     import dmangos.world.spells : SpellInfo;
     import dmangos.world.objects.updatefields;
 
-    package(dmangos.world) ulong[] guardians_; /// the guardians out (`m_guardianPets`)
+    package ulong[] guardians_; /// the guardians out (`m_guardianPets`)
 
     /// The guardians out and alive here.
     package(dmangos.world) Creature[] ownGuardians()
@@ -259,7 +259,7 @@ final class Guardians
     }
 
     /// The owner fights `enemy`: each guardian not fighting yet joins in (`GuardianAI::UpdateAI`).
-    package(dmangos.world) void guardiansAssist(ulong enemy)
+    package void guardiansAssist(ulong enemy)
     {
         import dmangos.world.combat.relations : canAttack;
         import dmangos.world.combat.unit : combatRelations;

@@ -320,7 +320,7 @@ package(dmangos.world):
     }
 
     /// Timed quests: one whose time is up fails.
-    package(dmangos.world) void updateTimed()
+    package void updateTimed()
     {
         const now = env.unixTime;
         uint[] due;
@@ -341,7 +341,7 @@ package(dmangos.world):
     }
 
     /// Whether `quest` is complete: taken, and every objective met (kills, items, money).
-    package(dmangos.world) bool canComplete(uint id, const(QuestStatus)* proposed = null)
+    package bool canComplete(uint id, const(QuestStatus)* proposed = null)
     {
         const quest = env.worldData.quests.quest(id);
         if (quest is null)
@@ -732,7 +732,7 @@ package(dmangos.world):
     }
 
     /// The quest's objectives met; the log shows it complete.
-    package(dmangos.world) void completeQuest(uint id)
+    package void completeQuest(uint id)
     {
         objectsStale = true;
         auto q = &statusOf(id);
@@ -822,7 +822,7 @@ package(dmangos.world):
      * The player released its spirit: its quests that must be done alive (`QUEST_FLAGS_STAY_ALIVE`) and are not
      * yet complete fail (CMaNGOS `Player::FailQuestsOnDeath`, from `BuildPlayerRepop`).
      */
-    package(dmangos.world) void failOnDeath()
+    package void failOnDeath()
     {
         uint[] failing;
         foreach (id, ref q; me.player.questStatus)
@@ -1033,14 +1033,14 @@ package(dmangos.world):
 
     private PartyQuest pending;
 
-    package(dmangos.world) void writeOffer(ref ByteWriter w)
+    package void writeOffer(ref ByteWriter w)
     {
         import dmangos.serialization : serialize;
 
         serialize(w, pending);
     }
 
-    package(dmangos.world) void readOffer(ref ByteReader r)
+    package void readOffer(ref ByteReader r)
     {
         import dmangos.serialization : deserialize;
 
@@ -1394,7 +1394,7 @@ package(dmangos.world):
      * Each tick, if the quests changed: the quest objects (chests and goobers whose quests need them) the client
      * has are sent their sparkle (`GAMEOBJECT_DYN_FLAGS`) again, as it is for this player now.
      */
-    package(dmangos.world) void refreshObjects()
+    package void refreshObjects()
     {
         import dmangos.world.objects.gameobject : GameObject;
 
@@ -1440,7 +1440,7 @@ package(dmangos.world):
      * its quests ask for, as their counts; a quest whose items are all there is complete, and one that
      * lost some is not.
      */
-    package(dmangos.world) void itemsChanged()
+    package void itemsChanged()
     {
         if (me.player is null)
             return;

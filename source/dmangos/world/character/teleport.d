@@ -518,7 +518,7 @@ package(dmangos.world):
      * In a raid copy as its reset comes: warned an hour, 15, 5 and 1 minute(s) before; at the reset it is
      * sent to its home (the copy, empty, resets).
      */
-    package(dmangos.world) void updateRaidReset()
+    package void updateRaidReset()
     {
         if (me.instanceId == 0 || teleporting != Teleport.none)
             return;

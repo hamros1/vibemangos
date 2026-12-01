@@ -210,7 +210,7 @@ package(dmangos.world):
      * The opponent's blow would have killed this player in the duel: it keeps 1 health, both stop
      * fighting, it begs and loses.
      */
-    package(dmangos.world) void duelLost()
+    package void duelLost()
     {
         auto other = opponent();
         me.player.values.set!UNIT_FIELD_HEALTH(1u);

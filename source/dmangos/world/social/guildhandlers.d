@@ -906,7 +906,7 @@ final class Guilding
     // -----------------------------------------------------------------------
 
     /// `CHAT_MSG_GUILD` and `CHAT_MSG_OFFICER`: from a rank that may speak, to those that may listen.
-    package(dmangos.world) void chat(bool officer, uint language, string text)
+    package void chat(bool officer, uint language, string text)
     {
         import dmangos.protocol.chat : chatPacket;
 

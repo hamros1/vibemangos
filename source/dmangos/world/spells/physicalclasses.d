@@ -47,7 +47,7 @@ final class PhysicalClasses
      * A warrior's, rogue's or hunter's dummy effect: Last Stand ("temporarily grants you 30% of your maximum hit
      * points": 12976 by that amount). True if it is one.
      */
-    package(dmangos.world) bool physicalClassDummy(const(SpellInfo)* spell, size_t i, UnitRef target, int value)
+    package bool physicalClassDummy(const(SpellInfo)* spell, size_t i, UnitRef target, int value)
     {
         enum uint lastStand = 12975, lastStandHealth = 12976;
         if (spell.id == lastStand)
@@ -64,7 +64,7 @@ final class PhysicalClasses
      * theirs, `casts` then whether `c` is still cast. Improved Sap's "return to stealth mode": the highest Stealth
      * known, its cooldown over (its trigger, 14093, is no stealth).
      */
-    package(dmangos.world) bool procTrigger(Aura aura, ref imported!"dmangos.world.spells.procs".Procs.ProcCast c, out bool casts)
+    package bool procTrigger(Aura aura, ref imported!"dmangos.world.spells.procs".Procs.ProcCast c, out bool casts)
     {
         import dmangos.scripting.api : EntityRef;
 
@@ -82,7 +82,7 @@ final class PhysicalClasses
      * Aspect of the Cheetah and Aspect of the Pack by 6%" on their speed, the first effect (the talent's data names
      * the second, their daze's trigger).
      */
-    package(dmangos.world) void auraValues(const(SpellInfo)* spell, ref int[3] values)
+    package void auraValues(const(SpellInfo)* spell, ref int[3] values)
     {
         import dmangos.world.spells.classspells : ofFamily;
         import dmangos.world.spells.modifiers : SpellModOp;
@@ -97,7 +97,7 @@ final class PhysicalClasses
      * A hunter's trap effect (`spell`, cast by its trap) reached `landed`: Immolation, Explosive and Frost Trap's
      * effects set off what procs on a trap going off (Entrapment), at each target.
      */
-    package(dmangos.world) void trapEffectLanded(const(SpellInfo)* spell, const(ulong)[] landed)
+    package void trapEffectLanded(const(SpellInfo)* spell, const(ulong)[] landed)
     {
         import dmangos.world.spells.classspells : ofFamily;
         import dmangos.world.spells.procs : ProcEx, ProcHit;
@@ -116,7 +116,7 @@ final class PhysicalClasses
      * 50% chance of cleansing $24406s1 Curse, Disease, Magic or Poison effect from the pet each tick": its override
      * scripts 4086 and 4087, their amount the chance, on the spells of their mask) casts 24406, its tooltip's, at it.
      */
-    package(dmangos.world) void hunterHealTick(Aura heal, UnitRef target)
+    package void hunterHealTick(Aura heal, UnitRef target)
     {
         import std.random : uniform01;
         import dmangos.world.spells.modifiers : affects;
@@ -140,7 +140,7 @@ final class PhysicalClasses
      * by your Scorpid Sting by 10% of the amount of Strength reduced", 20%, 30%: its override scripts 2388, 2389,
      * 2390, whose data has no percentage) casts 19486, the stamina's ("Stamina reduced by $s1"), at it.
      */
-    package(dmangos.world) void scorpidStingLanded(Aura sting, UnitRef target)
+    package void scorpidStingLanded(Aura sting, UnitRef target)
     {
         import dmangos.world.spells.classspells : ofFamily;
 
@@ -166,7 +166,7 @@ final class PhysicalClasses
 
     /// This hunter's Scorpid Sting left `target`: the stamina Improved Scorpid Sting took goes with it ("targets
     /// affected by your Scorpid Sting").
-    package(dmangos.world) void scorpidStingLost(Creature target, Aura sting)
+    package void scorpidStingLost(Creature target, Aura sting)
     {
         import dmangos.world.spells.classspells : ofFamily;
 
@@ -182,7 +182,7 @@ final class PhysicalClasses
      * A warrior took a stance (`apply`): the rage goes but what Tactical Mastery keeps ("You retain up to 25 of your
      * rage points when you change stances": its override script numbers 831 to 835 are its ranks, 5 points each).
      */
-    package(dmangos.world) void warriorStanceTaken()
+    package void warriorStanceTaken()
     {
         if (me.player.data.classId != PlayerClass.warrior)
             return;

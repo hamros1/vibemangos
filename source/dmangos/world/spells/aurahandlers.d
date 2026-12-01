@@ -167,7 +167,7 @@ package(dmangos.world):
         return at.distanceSq(source) <= radius * radius;
     }
 
-    package(dmangos.world) void renewPartyAreaAura(const(SpellInfo)* spell, const ref PartyAreaAura renewal)
+    package void renewPartyAreaAura(const(SpellInfo)* spell, const ref PartyAreaAura renewal)
     {
         import std.math : isFinite;
 
@@ -518,7 +518,7 @@ package(dmangos.world):
 
     /// The transform aura of `spell` on this player shows `model` (a script's: the Orb of Deception's); false if it
     /// has no such aura.
-    package(dmangos.world) bool transformModel(uint spell, uint model)
+    package bool transformModel(uint spell, uint model)
     {
         auto aura = me.player is null || model == 0 ? null : me.player.auras.find(spell);
         if (aura is null)
@@ -539,7 +539,7 @@ package(dmangos.world):
      * player: diminished by the auras of its category before it (full, half, a quarter); 0 when it is immune to them
      * for now.
      */
-    package(dmangos.world) int diminishedDuration(const(SpellInfo)* spell, int ms)
+    package int diminishedDuration(const(SpellInfo)* spell, int ms)
     {
         import dmangos.world.spells.diminishing : drCategory;
 
@@ -955,7 +955,7 @@ package(dmangos.world):
      * this player, Stealth for a spell allowed while stealthed (Pick Pocket, Distract), and invisibility for one
      * allowed while invisible.
      */
-    package(dmangos.world) void interruptOnCast(uint flag, const(SpellInfo)* spell)
+    package void interruptOnCast(uint flag, const(SpellInfo)* spell)
     {
         enum uint dispelStealth = 5, dispelInvisibility = 6;
         enum uint allowWhileStealthed = 0x00000020, allowWhileInvisible = 0x00004000; // attributes ex, ex 2
