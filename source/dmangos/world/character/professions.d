@@ -109,7 +109,7 @@ unittest
     ulong observe(uint guid, uint entry, float z)
     {
         const spawn = GameObjectSpawn(guid: guid, entry: entry, x: at.x, y: at.y, z: z);
-        auto go = context.makeGameObject(spawn);
+        auto go = context.objectFactory.make(spawn);
         map.replicaCreated(2, cellKeyAt(at.x, at.y), go.guid, encodeState(go, 0));
         return go.guid;
     }

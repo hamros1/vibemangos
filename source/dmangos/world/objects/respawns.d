@@ -266,7 +266,7 @@ final class ObjectRespawns
                 continue;
             auto there = world.existingMap(spawn.map);
             if (there !is null && there.cellLoaded(cellKeyAt(spawn.x, spawn.y)))
-                there.addObject(world.makeGameObject(*spawn));
+                there.addObject(world.objectFactory.make(*spawn));
         }
     }
 

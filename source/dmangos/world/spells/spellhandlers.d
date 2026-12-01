@@ -6805,7 +6805,7 @@ unittest
     context.data.loot.gameObject.add(777, lootRow(itemSword, 100, 0, 1, 1, 0));
     const at = me.position;
     context.data.gameObjectSpawns ~= GameObjectSpawn(90031, 9031, 0, at.x + 15, at.y, 80, 0, [0, 0, 0, 0], 60);
-    auto hole = context.makeGameObject(context.data.gameObjectSpawns[$ - 1]);
+    auto hole = context.objectFactory.make(context.data.gameObjectSpawns[$ - 1]);
     map.addObject(hole);
     now += 2000.msecs;
     cast_();
