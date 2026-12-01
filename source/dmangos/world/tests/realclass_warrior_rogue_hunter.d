@@ -1037,6 +1037,31 @@ unittest
             me.effects.extraAttacks = 0;
         });
         near(extra, n, 5, "Sword Specialization");
+        // Owed at a player, the extra swing is at that player (audit 2026-12-01, F2).
+        {
+            import dmangos.world.core.defines : UnitFlags;
+            import dmangos.world.tests.testdata : raceOrc;
+
+            auto orc = w.character(guid++, "Peon", PlayerClass.warrior, 60, [], raceOrc);
+            auto v = orc.session.inWorld;
+            foreach (fighter; [v.player, me.player]) // both flagged, as two players fighting are
+                fighter.values.set!UNIT_FIELD_FLAGS(fighter.values.get!UNIT_FIELD_FLAGS | UnitFlags.pvp);
+            v.player.values.set!UNIT_FIELD_HEALTH(v.player.values.get!UNIT_FIELD_MAXHEALTH);
+            const before = v.player.values.get!UNIT_FIELD_HEALTH;
+            uint swung;
+            me.melee.attacking = v.player.guid; // fighting the orc: the melee update spends what it owes there
+            foreach (_; 0 .. 20) // until one of its swings lands (a miss or dodge spends it too)
+            {
+                me.effects.extraAttacks = 1;
+                me.melee.attackTimer = [10_000, 10_000]; // its weapons not ready: the extra swing is the only one
+                me.melee.updateMeleeAttackingState();
+                assert(me.effects.extraAttacks == 0, "spent at the player");
+                ++swung;
+                if (v.player.values.get!UNIT_FIELD_HEALTH < before)
+                    break;
+            }
+            assert(v.player.values.get!UNIT_FIELD_HEALTH < before, format!"no extra swing landed in %s"(swung));
+        }
         auto mace = w.character(guid++, "NoSword", PlayerClass.warrior, 60, []);
         equip(mace, wornMace);
         giveAura(w, mace, 12815);
@@ -1929,6 +1954,36 @@ unittest
                 poisoned += s.spell == 11337;
         });
         assert(fitsChance(poisoned, n, rank ? 30 : 20), format!"Instant Poison VI: %s of %s"(poisoned, n));
+    }
+
+    // On a player as on a creature (audit 2026-12-01, F1): a swing that lands on a flagged enemy rolls the poison.
+    {
+        import dmangos.world.core.defines : UnitFlags;
+        import dmangos.world.tests.testdata : raceOrc;
+
+        auto poisoner = rogue(w, 483, []);
+        auto p = poisoner.session.inWorld;
+        p.enchanting.setEnchantment(cast() p.player.inventory.equipped(15), 1, 625, 1_800_000);
+        auto orc = w.character(484, "Grunt", PlayerClass.warrior, 60, [], raceOrc);
+        auto v = orc.session.inWorld;
+        v.player.values.set!UNIT_FIELD_FLAGS(v.player.values.get!UNIT_FIELD_FLAGS | UnitFlags.pvp);
+        uint landed, poisoned;
+        foreach (_; 0 .. 1200)
+        {
+            v.player.values.set!UNIT_FIELD_HEALTH(v.player.values.get!UNIT_FIELD_MAXHEALTH);
+            poisoner.read();
+            w.now += 3100.msecs;
+            const before = v.player.values.get!UNIT_FIELD_HEALTH;
+            p.melee.swingAtPlayer(v, AttackType.mainHand);
+            if (v.player.values.get!UNIT_FIELD_HEALTH >= before)
+                continue;
+            ++landed;
+            foreach (s; strikes(poisoner))
+                poisoned += s.spell == 11337;
+            if (landed == 600)
+                break;
+        }
+        assert(landed == 600 && fitsChance(poisoned, landed, 20), format!"on a player: %s of %s"(poisoned, landed));
     }
 }
 

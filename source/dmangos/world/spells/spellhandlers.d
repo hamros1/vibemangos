@@ -7031,9 +7031,9 @@ unittest
         anduin.read();
         assert(me.inventory.equipped(equipmentSlotMainhand) !is null);
         const struck = keeper.values.get!UNIT_FIELD_HEALTH;
-        anduin.session.inWorld.melee.castItemCombatSpells(keeper, AttackType.mainHand);
+        anduin.session.inWorld.melee.castItemCombatSpells(anduin.session.inWorld.map.unitOf(keeper), AttackType.mainHand);
         assert(keeper.values.get!UNIT_FIELD_HEALTH == struck - 25, "the proc");
-        anduin.session.inWorld.melee.castItemCombatSpells(keeper, AttackType.offHand);
+        anduin.session.inWorld.melee.castItemCombatSpells(anduin.session.inWorld.map.unitOf(keeper), AttackType.offHand);
         assert(keeper.values.get!UNIT_FIELD_HEALTH == struck - 25, "not for the other hand");
 
         // An enchantment instead (a poison: its spell 100% of the time, by its amount): it procs too.
@@ -7047,7 +7047,7 @@ unittest
         anduin.session.inWorld.enchanting.enchantItem(sword.fullGuid, poison, true, 1800);
         anduin.read();
         const poisoned = keeper.values.get!UNIT_FIELD_HEALTH;
-        anduin.session.inWorld.melee.castItemCombatSpells(keeper, AttackType.mainHand);
+        anduin.session.inWorld.melee.castItemCombatSpells(anduin.session.inWorld.map.unitOf(keeper), AttackType.mainHand);
         assert(keeper.values.get!UNIT_FIELD_HEALTH == poisoned - 25, "the enchantment's proc");
     }
 }
