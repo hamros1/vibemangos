@@ -3575,6 +3575,17 @@ package(dmangos.world):
                         true);
                     if (auto creature = cast(Creature) me.map.findObject(r.guid))
                         spellAttacked(creature, 0);
+                    // A player too: "failed hostile spell hits count as attack made against target" (CMaNGOS's
+                    // `CasterHitTargetWithSpell`, `success` false): both fight, the flags as for a hit, nobody stood
+                    // up (audit 2026-12-01).
+                    else if (auto other = me.melee.playerOnMap(r.guid))
+                        if (canAttack(me.melee.relatingNow(), other.melee.relatingNow(), env.clientData,
+                            groups.sameGroup(me.player.guid, other.player.guid)))
+                        {
+                            other.pvp.pvpHitBy(me, me.pvp.isPvP);
+                            other.melee.enterCombatFor(other.melee.combatLinger);
+                            me.melee.enterCombatFor(me.melee.combatLinger);
+                        }
                 }
         }
     }

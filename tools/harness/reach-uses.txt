@@ -51,4 +51,4 @@ world/spells/crowdcontrol.d 8 auras castingSpell deliver map melee movement play
 world/spells/effecthandlers.d 16 auras data death deliver flushPlayerChanges map melee movement pets player pvp spells taxi travel unit values
 world/spells/physicalclasses.d 5 auras classRules map player spells
 world/spells/procs.d 6 auras classRules effects map player spells
-world/spells/spellhandlers.d 37 actAtOwner actAtReplica auras bags cancelPendingPlayerSpell classRules connection crowdControl death deliver dueling effects flushInventory flushPlayerChanges gmSession hasPendingPlayerSpell itemUse looting map melee mounting npcs objects petAuras pets physicalClasses player professions quests remoteAddress rituals savedUnread scriptHooks taxi trading travel unit
+world/spells/spellhandlers.d 38 actAtOwner actAtReplica auras bags cancelPendingPlayerSpell classRules connection crowdControl death deliver dueling effects flushInventory flushPlayerChanges gmSession hasPendingPlayerSpell itemUse looting map melee mounting npcs objects petAuras pets physicalClasses player professions pvp quests remoteAddress rituals savedUnread scriptHooks taxi trading travel unit
