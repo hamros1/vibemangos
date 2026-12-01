@@ -370,7 +370,7 @@ final class Procs
         }
         foreach (aura; spent)
             if (me.player.auras.list.canFind!(a => a is aura)) // (unless what it did took it away already)
-                me.removeAura(aura);
+                me.auras.removeAura(aura);
         foreach (c; casts)
             if (const spell = env.worldData.spells.spell(c.spell))
             {
@@ -413,7 +413,7 @@ final class Procs
         if (!victim || !victim.alive)
             return;
         const hit = ProcHit(spell, ProcEx.normalHit, damage, 0, damage != 0);
-        me.procAuras(ProcFlag.dealHarmfulPeriodic, victim, hit);
+        me.auras.procAuras(ProcFlag.dealHarmfulPeriodic, victim, hit);
         if (victim.alive)
             me.victimAuraProcs(victim, ProcFlag.dealHarmfulPeriodic, hit);
     }

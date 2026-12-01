@@ -621,7 +621,7 @@ unittest
     {
         aura.duration = 24_000 - tick * 2000;
         const before = victim.values.get!UNIT_FIELD_HEALTH;
-        warlock.session.inWorld.auraTick(victim, aura, 0);
+        warlock.session.inWorld.auras.auraTick(victim, aura, 0);
         dealt ~= before - victim.values.get!UNIT_FIELD_HEALTH;
     }
     assert(dealt == [3, 3, 3, 3, 7, 7, 7, 7, 11, 11, 11, 11], "a ramp, 84 in all");
@@ -698,7 +698,7 @@ unittest
     auto human = humanClient.session.inWorld;
     human.player.values.set!UNIT_FIELD_MAXHEALTH(7u);
     human.player.values.set!UNIT_FIELD_HEALTH(7u);
-    human.addAura(makeAura(pvpOwner.data.spells.spell(agonyId), guid, 20, duration, false, [7, 0, 0]));
+    human.auras.add(makeAura(pvpOwner.data.spells.spell(agonyId), guid, 20, duration, false, [7, 0, 0]));
     KillShare[] shares;
     source.cluster.killShareElsewhere = (ushort node, const ref KillShare share) {
         assert(node == 2 && share.target == guid);
@@ -773,7 +773,7 @@ unittest
     proc.triggerSpell[0] = procBuff;
     destination.data.spells.spells[procAura] = proc;
     auto procEffect = makeAura(destination.data.spells.spell(procAura), guid, 20, -1, true, [0, 0, 0]);
-    moved.addAura(procEffect);
+    moved.auras.add(procEffect);
     moved.player.values.set!UNIT_FIELD_MAXHEALTH(100u);
     moved.player.values.set!UNIT_FIELD_HEALTH(50u);
     moved.player.values.set!UNIT_FIELD_MAXPOWER1(Power.mana, 100u);
@@ -1680,18 +1680,18 @@ unittest
     auto session = client.session.inWorld;
     client.session.gatewayHome = SimulationOwner(4, 1);
     const sapphiron = 0xF130_0000_0000_0100UL | (ulong(15_989) << 24);
-    session.addAura(makeAura(context.data.spells.spell(Sapphiron.icebolt), sapphiron, 63, 25_000, false, [0, 0, 0]));
-    session.addAura(makeAura(context.data.spells.spell(Sapphiron.iceboltImmunity), 7, 60, 27_000, true, [127, 0, 0]));
-    session.addAura(makeAura(context.data.spells.spell(Sapphiron.lifeDrain), sapphiron, 63, 12_000, false, [100, 0, 0]));
+    session.auras.add(makeAura(context.data.spells.spell(Sapphiron.icebolt), sapphiron, 63, 25_000, false, [0, 0, 0]));
+    session.auras.add(makeAura(context.data.spells.spell(Sapphiron.iceboltImmunity), 7, 60, 27_000, true, [127, 0, 0]));
+    session.auras.add(makeAura(context.data.spells.spell(Sapphiron.lifeDrain), sapphiron, 63, 12_000, false, [100, 0, 0]));
     assert(db.loadPlayerSummons(7).length, "the freeze was not checkpointed as it came");
-    const saved = session.encounterAuraRecoveryState();
+    const saved = session.auras.encounterAuraRecoveryState();
     foreach (spell; [Sapphiron.icebolt, Sapphiron.iceboltImmunity, Sapphiron.lifeDrain])
-        session.removeAura(session.player.auras.find(spell));
+        session.auras.removeAura(session.player.auras.find(spell));
 
     // The worker is lost; the player comes back thirty seconds on (longer than any of the three lasts).
     now += 30.seconds;
     auto state = ByteReader(saved);
-    session.restoreEncounterAuraRecovery(state);
+    session.auras.restoreEncounterAuraRecovery(state);
     auto freeze = session.player.auras.find(Sapphiron.icebolt), immunity = session.player.auras.find(
         Sapphiron.iceboltImmunity);
     assert(freeze !is null && freeze.duration == 25_000 && freeze.caster == sapphiron,
@@ -1729,17 +1729,17 @@ unittest
     auto session = client.session.inWorld;
     client.session.gatewayHome = SimulationOwner(4, 1);
     const kelthuzad = 0xF130_0000_0000_0100UL | (ulong(15_990) << 24);
-    session.addAura(makeAura(context.data.spells.spell(Kelthuzad.frostBlast), kelthuzad, 63, 4_000, false, [0, 0, 0]));
-    session.addAura(makeAura(context.data.spells.spell(Kelthuzad.manaDetonation), kelthuzad, 63, 5_000, false,
+    session.auras.add(makeAura(context.data.spells.spell(Kelthuzad.frostBlast), kelthuzad, 63, 4_000, false, [0, 0, 0]));
+    session.auras.add(makeAura(context.data.spells.spell(Kelthuzad.manaDetonation), kelthuzad, 63, 5_000, false,
         [0, 0, 0]));
     assert(db.loadPlayerSummons(7).length, "the blast was not checkpointed as it came");
-    const saved = session.encounterAuraRecoveryState();
+    const saved = session.auras.encounterAuraRecoveryState();
     foreach (id; [Kelthuzad.frostBlast, Kelthuzad.manaDetonation])
-        session.removeAura(session.player.auras.find(id));
+        session.auras.removeAura(session.player.auras.find(id));
 
     now += 10.seconds; // the worker is lost; the player comes back ten seconds on (longer than either lasts)
     auto state = ByteReader(saved);
-    session.restoreEncounterAuraRecovery(state);
+    session.auras.restoreEncounterAuraRecovery(state);
     auto blast = session.player.auras.find(Kelthuzad.frostBlast);
     auto detonate = session.player.auras.find(Kelthuzad.manaDetonation);
     assert(blast !is null && blast.duration == 4_000 && blast.caster == kelthuzad,
@@ -1775,15 +1775,15 @@ unittest
     client.session.gatewayHome = SimulationOwner(4, 1);
     const thane = 0xF130_0000_0000_0100UL | (ulong(16_064) << 24);
     foreach (_; 0 .. 3)
-        session.addAura(makeAura(context.data.spells.spell(markOfKorthazz), thane, 63, 75_000, false, [0, 0, 0]));
+        session.auras.add(makeAura(context.data.spells.spell(markOfKorthazz), thane, 63, 75_000, false, [0, 0, 0]));
     assert(session.player.auras.find(markOfKorthazz).stacks == 3);
     assert(db.loadPlayerSummons(7).length, "the mark was not checkpointed as it stacked");
-    const saved = session.encounterAuraRecoveryState();
-    session.removeAura(session.player.auras.find(markOfKorthazz));
+    const saved = session.auras.encounterAuraRecoveryState();
+    session.auras.removeAura(session.player.auras.find(markOfKorthazz));
 
     now += 10.seconds; // the worker is lost; the player comes back ten seconds on
     auto state = ByteReader(saved);
-    session.restoreEncounterAuraRecovery(state);
+    session.auras.restoreEncounterAuraRecovery(state);
     auto mark = session.player.auras.find(markOfKorthazz);
     assert(mark !is null && mark.stacks == 3 && mark.caster == thane, "the marks did not come back with their stacks");
     assert(mark.duration <= 65_000 && mark.duration > 64_000, "the outage did not count against the mark");

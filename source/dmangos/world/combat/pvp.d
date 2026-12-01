@@ -358,7 +358,7 @@ final class PvP
         // Fighting a flagged player ends Stealth, Divine Shield and the like (`PVP_ACTIVE_CANCELS`).
         import dmangos.world.spells.auras : AuraInterrupt;
 
-        me.interruptAuras(AuraInterrupt.pvpActiveCancels);
+        me.auras.interrupt(AuraInterrupt.pvpActiveCancels);
         pvpInCombat = true;
         updatePvP(true);
         updatePvPContested(true);

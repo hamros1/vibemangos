@@ -281,7 +281,7 @@ private:
         taxi.onLeave();
         zonePvp.leaving();
         if (how == Leaving.loggingOut)
-            interruptAuras(AuraInterrupt.leaveWorld);
+            auras.interrupt(AuraInterrupt.leaveWorld);
         looting.releaseLootOnLeave();
         spellsOnLeave();
         if (how == Leaving.farTeleport)
@@ -540,7 +540,7 @@ private:
         if (petControl.guid)
             detachPossessedPetForHandoff();
 
-        areaAurasOnLeave();
+        auras.areaOnLeave();
         const camera = takeCameraHandoff();
         const fishing = takeFishingHandoff();
         const ritual = rituals.takeRitualHandoff();
@@ -1015,14 +1015,14 @@ private:
         if (player is null)
             return;
         updateSpells(elapsed);
-        updateAuras(elapsed);
+        auras.update(elapsed);
         surroundings.updateMirrorTimers(elapsed);
         if (player is null)
             return;
         enchanting.update(elapsed);
         itemUse.updateItemDurations(elapsed);
         updateAutoRepeat(elapsed);
-        updateAreaAuras(elapsed);
+        auras.updateArea(elapsed);
         updateTotems();
         updateTotemEnchants();
         updatePetMood(elapsed);
@@ -1682,7 +1682,7 @@ private:
         enum uint emoteNone = 0, emoteWave = 3;
         if (player.deathState != DeathState.alive || (request.emote != emoteNone && request.emote != emoteWave))
             return;
-        interruptAuras(AuraInterrupt.animCancels);
+        auras.interrupt(AuraInterrupt.animCancels);
         const emote = imported!"dmangos.protocol.packet".packet(ServerEmote(request.emote, player.guid));
         map.sendToWatchers(this, emote, true);
     }
@@ -1738,10 +1738,10 @@ private:
         enum : uint { stand = 0, sit = 1, sleep = 3, kneel = 8 }
         if (request.state != stand && request.state != sit && request.state != sleep && request.state != kneel)
             return;
-        interruptAuras(AuraInterrupt.animCancels);
+        auras.interrupt(AuraInterrupt.animCancels);
         player.setStandState(cast(ubyte) request.state);
         if (request.state == stand)
-            interruptAuras(AuraInterrupt.standingCancels); // food and drink end
+            auras.interrupt(AuraInterrupt.standingCancels); // food and drink end
         flushPlayerChanges();
         send(ServerStandStateUpdate(cast(ubyte) request.state));
     }
@@ -2078,7 +2078,7 @@ private:
         // A one-shot animation, or a state that lasts until the player moves.
         const emote = textEntry.emote;
         if (emote != oneshotNone && emote != stateSleep && emote != stateSit && emote != stateKneel)
-            interruptAuras(AuraInterrupt.animCancels);
+            auras.interrupt(AuraInterrupt.animCancels);
         if (emote != oneshotNone && emote != stateSleep && emote != stateSit && emote != stateKneel)
             if (const entry = env.clientData.emotes.lookup(emote))
             {

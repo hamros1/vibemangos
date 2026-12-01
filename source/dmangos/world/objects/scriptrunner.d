@@ -201,7 +201,7 @@ final class ObjectScripts
                 return;
             foreach (who; map.near(go.position, range))
                 if (auto session = world.trapTarget(go, who))
-                    session.addAura(makeAura(spell, go.guid, level, lasts, false, amounts));
+                    session.auras.add(makeAura(spell, go.guid, level, lasts, false, amounts));
         }
 
         void hostDoor(bool open)

@@ -96,7 +96,7 @@ mixin template PhysicalClassRules()
         foreach (target; landed)
             if (target != player.guid)
                 if (auto unit = map.unit(target))
-                    procAuras(procOnTrapActivation, unit, ProcHit(spell, ProcEx.normalHit, 0, 0, true));
+                    auras.procAuras(procOnTrapActivation, unit, ProcHit(spell, ProcEx.normalHit, 0, 0, true));
     }
 
     /**
@@ -170,7 +170,7 @@ mixin template PhysicalClassRules()
      * A warrior took a stance (`apply`): the rage goes but what Tactical Mastery keeps ("You retain up to 25 of your
      * rage points when you change stances": its override script numbers 831 to 835 are its ranks, 5 points each).
      */
-    package void warriorStanceTaken()
+    package(dmangos.world) void warriorStanceTaken()
     {
         if (player.data.classId != PlayerClass.warrior)
             return;

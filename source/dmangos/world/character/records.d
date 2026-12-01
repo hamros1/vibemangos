@@ -95,7 +95,7 @@ mixin template SavedRecords()
         case Record.battleground:
             return battlefield.load();
         case Record.auras:
-            return loadAuras(recovered);
+            return auras.load(recovered);
         case Record.honor:
             return loadHonor();
         case Record.enchantmentTimers:
@@ -122,7 +122,7 @@ mixin template SavedRecords()
             // Leaving dead, its auras are not saved: the rows saved while it lived stay (as since auras were saved).
             if (occasion == SaveOccasion.leaving && player.deathState != imported!"dmangos.world.character.player".DeathState.alive)
                 return;
-            return saveAuras();
+            return auras.saveAuras();
         case Record.honor:
             return saveHonor();
         case Record.enchantmentTimers:

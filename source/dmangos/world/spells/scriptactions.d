@@ -121,7 +121,7 @@ ActionResult transformModel(Map world, EntityRef who, uint spell, uint model)
     auto unit = world.unit(who.guid);
     if (unit.kind != UnitKind.player)
         return unit.kind == UnitKind.none ? ActionResult.notHere : ActionResult.notAllowed;
-    return unit.session.transformModel(spell, model) ? ActionResult.ok : ActionResult.failed;
+    return unit.session.auras.transformModel(spell, model) ? ActionResult.ok : ActionResult.failed;
 }
 
 /// Byte `index` of a player's `UNIT_FIELD_BYTES_0` (0 its race, 2 its sex); `otherwise` for anything else.

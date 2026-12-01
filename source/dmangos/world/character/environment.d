@@ -626,7 +626,7 @@ final class Surroundings
     private void removeLiquidAura(uint spell)
     {
         if (auto aura = me.player.auras.find(spell))
-            me.removeAura(aura);
+            me.auras.removeAura(aura);
     }
 
     /// One `SetEnvironmentFlags`: the flags, and what follows from each.
@@ -640,7 +640,7 @@ final class Surroundings
             return;
         // Entering water deep enough to swim ends what cannot be done there (a mount); leaving it, the reverse.
         if (change.flags & E.highLiquid)
-            me.interruptAuras(change.apply ? underwaterCancels : abovewaterCancels);
+            me.auras.interrupt(change.apply ? underwaterCancels : abovewaterCancels);
         if (change.flags & E.highSea)
             mirrorTimers[MirrorTimerType.fatigue].setScale(change.apply ? -1 : 10);
         if (change.flags & E.underwater)
@@ -659,7 +659,7 @@ final class Surroundings
      * `WATER_BREATHING` (Water Breathing, Unending Breath) or `MOD_WATER_BREATHING` (Underwater
      * Breathing's longer breath) began or ended (CMaNGOS `SetWaterBreathingIntervalMultiplier`).
      */
-    package void refreshWaterBreathing(bool forceTimerUpdate = false)
+    package(dmangos.world) void refreshWaterBreathing(bool forceTimerUpdate = false)
     {
         breathingMultiplier = me.player.auras.has(AuraType.waterBreathing) ? 0
             : me.player.auras.multiplier(AuraType.modWaterBreathing);
@@ -874,7 +874,7 @@ final class Surroundings
                 uniform!"[]"(1, 10_000, me.map.random));
             resisted = cast(int)(damage * share);
             damage = resisted >= cast(int) damage ? 0 : cast(uint)(damage - resisted);
-            absorbed = me.absorbIncoming(school, damage);
+            absorbed = me.auras.absorbIncoming(school, damage);
         }
         me.map.sendToWatchers(me, environmentalDamageLog(me.player.guid, type, damage, absorbed, resisted), true);
         if (me.player.values.getByte!UNIT_FIELD_BYTES_1(0) != 0) // any damage but a tick stands one up
@@ -1112,12 +1112,12 @@ unittest
         spells.edit(slowFall).casting.applyAuraName[0] = AuraType.featherFall;
     }
     auto waterBreathing = makeAura(context.data.spells.spell(breathing), 7, 1, -1, true, [0, 0, 0]);
-    me.addAura(waterBreathing);
+    me.auras.add(waterBreathing);
     move(Opcode.MSG_MOVE_HEARTBEAT, at(50, 90));
     foreach (_; 0 .. 70)
         tick(1000);
     assert(timers(anduin.read()) == [] && player.values.get!UNIT_FIELD_HEALTH == 6000);
-    me.removeAura(waterBreathing);
+    me.auras.removeAura(waterBreathing);
     tick(100);
     assert(timers(anduin.read()) == [[1, 60_000, 60_000, -1]], "without it, the breath runs out again");
     move(Opcode.MSG_MOVE_HEARTBEAT, at(50, 99));
@@ -1157,13 +1157,13 @@ unittest
     // Slow Fall: ordered, and no damage; when it ends the next fall starts where the player is.
     player.values.set!UNIT_FIELD_HEALTH(10_000u);
     auto slow = makeAura(context.data.spells.spell(slowFall), 7, 1, -1, true, [0, 0, 0]);
-    me.addAura(slow);
+    me.auras.add(slow);
     assert(opcodesOf(anduin.read()).canFind(Opcode.SMSG_MOVE_FEATHER_FALL));
     move(Opcode.MSG_MOVE_JUMP, at(100, 110));
     move(Opcode.MSG_MOVE_FALL_LAND, at(100, 60), 3000);
     assert(hurt(anduin.read()) == []);
     move(Opcode.MSG_MOVE_JUMP, at(100, 110));
-    me.removeAura(slow);
+    me.auras.removeAura(slow);
     assert(opcodesOf(anduin.read()).canFind(Opcode.SMSG_MOVE_NORMAL_FALL));
     move(Opcode.MSG_MOVE_FALL_LAND, at(100, 60), 3000);
     assert(hurt(anduin.read()) == [[2, fall]], "50 yards from where it ended");

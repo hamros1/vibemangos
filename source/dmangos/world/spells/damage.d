@@ -718,7 +718,7 @@ uint spellHeal(ref Caster caster, const(SpellInfo)* spell, UnitRef target, int v
     case UnitKind.none:
         break;
     case UnitKind.player:
-        p.procAuras(spellProcFlags(*spell, true, false), target, hit);
+        p.auras.procAuras(spellProcFlags(*spell, true, false), target, hit);
         break;
     case UnitKind.creature:
         caster.ai.procAuras(spellProcFlags(*spell, true, false), target, hit); // a pet's
@@ -929,7 +929,7 @@ void healMaxHealth(ref Caster caster, const(SpellInfo)* spell, UnitRef target)
         flushUnit(caster, target);
     const hit = ProcHit(spell, ProcEx.normalHit, amount, 0, true);
     if (p !is null)
-        p.procAuras(spellProcFlags(*spell, true, false), target, hit);
+        p.auras.procAuras(spellProcFlags(*spell, true, false), target, hit);
     else
         caster.ai.procAuras(spellProcFlags(*spell, true, false), target, hit);
 }

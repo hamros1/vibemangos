@@ -178,7 +178,7 @@ mixin template PetAuraRules()
     }
 
     /// An aura of this player's began or ended: a modifier (a talent) or a pet aura's spell changes its pet's passives.
-    package void petOwnerAuraChanged(Aura aura, bool apply)
+    package(dmangos.world) void petOwnerAuraChanged(Aura aura, bool apply)
     {
         auto pet = ownPet;
         if (pet is null || pet.petData is null || !pet.alive)
@@ -215,7 +215,7 @@ mixin template PetAuraRules()
      * (`updateAreaAuras`), and as the pet's auras change. A pet that went in or out of doors casts its passives
      * again (an outdoors-only talent: Bestial Swiftness).
      */
-    package void updatePetAreaAuras()
+    package(dmangos.world) void updatePetAreaAuras()
     {
         import dmangos.world.character.player : DeathState;
 
@@ -240,7 +240,7 @@ mixin template PetAuraRules()
             {
                 Aura source = petHere && aura.caster == pet.guid ? pet.auras.find(aura.spell.id) : null;
                 if (source is null || source.caster != pet.guid || !alive || !near(aura.spell))
-                    removeAura(aura);
+                    auras.removeAura(aura);
             }
         if (petHere && alive)
             foreach (source; pet.auras.list.dup)
@@ -250,11 +250,11 @@ mixin template PetAuraRules()
                     {
                         if (had.caster != pet.guid || had.amount == source.amount)
                             continue;
-                        removeAura(had); // its amounts changed (its owner's talents)
+                        auras.removeAura(had); // its amounts changed (its owner's talents)
                     }
                     auto copy = makeAura(source.spell, pet.guid, source.casterLevel, -1, true, source.amount);
                     copy.effects &= petAreaEffects(source.spell);
-                    addAura(copy);
+                    auras.add(copy);
                 }
         // This player's, on its pet.
         if (!petHere)
@@ -295,7 +295,7 @@ mixin template PetAuraRules()
      * share goes to the aura's caster instead, if that is another unit here and alive (Soul Link's copy: its demon),
      * logged as this player's damage to it. Returns what was split off.
      */
-    package uint splitDamagePct(uint school, ref uint damage)
+    package(dmangos.world) uint splitDamagePct(uint school, ref uint damage)
     {
         import dmangos.protocol.spell : nonMeleeDamageLog;
         import dmangos.world.combat.unit : Blow, dealDamage;
@@ -315,7 +315,7 @@ mixin template PetAuraRules()
                     continue;
                 damage -= take;
                 split += take;
-                tellAround(aura.caster, nonMeleeDamageLog(aura.caster,
+                auras.tellAround(aura.caster, nonMeleeDamageLog(aura.caster,
                     player.guid, aura.spell.id, take, school, 0, 0, false, 0, false));
                 dealDamage(UnitRef.init, caster, take, Blow.spell(school));
             }
@@ -364,6 +364,6 @@ mixin template PetAuraRules()
 
         foreach (aura; player.auras.list.dup)
             if (isSacrificeAura(aura.spell.id))
-                removeAura(aura);
+                auras.removeAura(aura);
     }
 }

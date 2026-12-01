@@ -1208,7 +1208,7 @@ final class RemoteSpells
                     ? imported!"dmangos.world.spells.aurahandlers".ProcFlag.takeHarmfulPeriodic
                     : spellProcFlags(*spell, false, true);
                 if (victim.kind == UnitKind.player)
-                    victim.session.procAuras(flags, caster, hit);
+                    victim.session.auras.procAuras(flags, caster, hit);
                 else
                     victim.creature.ai.procAuras(flags, caster, hit);
                 result.benefits = Character.benefitsFromVictim(victim, message.caster, flags >> 1, hit);
@@ -1338,7 +1338,7 @@ final class RemoteSpells
         if (cancel)
         {
             if (victim.kind == UnitKind.player)
-                victim.session.removeAura(aura);
+                victim.session.auras.removeAura(aura);
             else
             {
                 victim.creature.loseAura(aura, victim.map);
@@ -1350,7 +1350,7 @@ final class RemoteSpells
         {
             aura.duration = message.auraMs;
             if (victim.kind == UnitKind.player)
-                victim.session.sendAuraDuration(aura);
+                victim.session.auras.sendDuration(aura);
         }
         return true;
     }
@@ -1476,7 +1476,7 @@ final class RemoteSpells
             {
                 auto source = UnitRef.observed(copy, victim.map);
                 if (victim.kind == UnitKind.player)
-                    victim.session.procAuras(ProcFlag.takeHarmfulPeriodic, source, hit);
+                    victim.session.auras.procAuras(ProcFlag.takeHarmfulPeriodic, source, hit);
                 else if (victim.creature.ai !is null)
                     victim.creature.ai.procAuras(ProcFlag.takeHarmfulPeriodic, source, hit);
             }
@@ -1698,7 +1698,7 @@ final class RemoteSpells
                 message.targetRank, message.targetVisualRank, message.honorless, Position(message.x, message.y, message.z)));
         else if (peer && !message.triggered && !message.suppressProcs && message.killed
             && message.targetLevel > grayLevel(caster.player.data.level))
-            caster.procAuras(ProcFlag.kill, UnitRef.init);
+            caster.auras.procAuras(ProcFlag.kill, UnitRef.init);
         map_.sendToWatchers(caster, nonMeleeDamageLog(message.target, message.caster, message.spell, message.damage, spell.casting.school,
                 message.absorbed, message.resisted, false, 0, message.critical), true);
         if (message.groundTick)
@@ -1710,7 +1710,7 @@ final class RemoteSpells
                     if (copy.owner == peer)
                     {
                         auto target = UnitRef.observed(copy, map_);
-                        caster.procAuras(ProcFlag.dealHarmfulPeriodic, target,
+                        caster.auras.procAuras(ProcFlag.dealHarmfulPeriodic, target,
                             ProcHit(spell, ProcEx.normalHit, message.damage, 0, message.damage != 0));
                         caster.classAreaTick(spell, target);
                     }
@@ -1719,7 +1719,7 @@ final class RemoteSpells
         if (!message.triggered && !message.suppressProcs && !message.killed)
             if (auto other = spellImpactTarget(map_, peer, message.target))
             {
-                caster.procAuras(spellProcFlags(*spell, false, false), other,
+                caster.auras.procAuras(spellProcFlags(*spell, false, false), other,
                     ProcHit(spell, message.critical ? ProcEx.criticalHit : ProcEx.normalHit, message.damage,
                         0, message.damage != 0));
                 foreach (ref benefit; message.benefits)
@@ -1813,7 +1813,7 @@ final class RemoteSpells
             : source.fields.type != TypeId.unit || source.fields.get!UNIT_FIELD_SUMMONEDBY != renewal.controller)
             return;
         if (const spell = env.worldData.spells.spell(renewal.spell))
-            member.renewPartyAreaAura(spell, renewal);
+            member.auras.renewPartyAreaAura(spell, renewal);
     }
 
 
@@ -1969,7 +1969,7 @@ final class RemoteSpells
         if (const spell = env.worldData.spells.spell(message.spell))
             if (auto copy = cast(Replica) caster.currentMap.findObject(message.target))
                 if (copy.owner == peer)
-                    caster.procAuras(spellProcFlags(*spell, true, false), UnitRef.observed(copy, caster.currentMap),
+                    caster.auras.procAuras(spellProcFlags(*spell, true, false), UnitRef.observed(copy, caster.currentMap),
                         ProcHit(spell, message.critical ? ProcEx.criticalHit : ProcEx.normalHit, message.amount,
                             0, message.amount != 0));
     }
@@ -2054,7 +2054,7 @@ final class RemoteSpells
         if (hostile && lasts > 0 && imported!"dmangos.world.objects".isPlayerGuid(message.caster)
             && victim.kind == UnitKind.player)
         {
-            lasts = victim.session.diminishedDuration(spell, lasts);
+            lasts = victim.session.auras.diminishedDuration(spell, lasts);
             if (!lasts)
                 return;
         }
@@ -2106,7 +2106,7 @@ final class RemoteSpells
         {
             if (message.creatureCast)
                 victim.hostileSpellLanded();
-            victim.session.addAura(aura);
+            victim.session.auras.add(aura);
         }
         else
         {

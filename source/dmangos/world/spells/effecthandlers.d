@@ -237,7 +237,7 @@ final class SpellEffects
         if (spell.casting.spellFamilyName == familyRogue && (spell.casting.spellFamilyFlags & vanish))
             foreach (aura; who.player.auras.list.dup)
                 if (aura.has(AuraType.modRoot))
-                    who.removeAura(aura);
+                    who.auras.removeAura(aura);
         logExecute(spell, i, executeTarget(target));
     }
 
@@ -457,7 +457,7 @@ final class SpellEffects
                 }
                 else
                 {
-                    me.tellAround(attacker.combatGuid, nonMeleeDamageLog(
+                    me.auras.tellAround(attacker.combatGuid, nonMeleeDamageLog(
                         attacker.combatGuid, me.player.guid, aura.spell.id, damage, school, 0, 0, false, 0, false));
                     dealDamage(me.unit, attacker, damage, blow);
                 }
@@ -466,7 +466,7 @@ final class SpellEffects
             }
         }
         foreach (aura; spent)
-            me.removeAura(aura);
+            me.auras.removeAura(aura);
     }
 
     /**
@@ -492,7 +492,7 @@ final class SpellEffects
                 const take = damage < cast(uint) aura.amount[i] ? damage : cast(uint) aura.amount[i];
                 damage -= take;
                 split += take;
-                me.tellAround(caster.player.guid, nonMeleeDamageLog(caster.player.guid,
+                me.auras.tellAround(caster.player.guid, nonMeleeDamageLog(caster.player.guid,
                     me.player.guid, aura.spell.id, take, school, 0, 0, false, 0, false));
                 dealDamage(UnitRef.init, caster.unit, take, Blow.spell(school));
             }
@@ -1149,8 +1149,8 @@ unittest
     s = a.spell(escape, SpellEffect.dispelMechanic, ImplicitTarget.caster, 10);
     s.miscValue[0] = mechanicRoot;
     auto session = a.hero.session.inWorld;
-    session.addAura(makeAura((net in a.context.data.spells.spells), a.keeper.guid, 60, 10_000, false, [0, 0, 0]));
-    session.addAura(makeAura((buff in a.context.data.spells.spells), a.me.guid, 60, 10_000, true, [5, 0, 0]));
+    session.auras.add(makeAura((net in a.context.data.spells.spells), a.keeper.guid, 60, 10_000, false, [0, 0, 0]));
+    session.auras.add(makeAura((buff in a.context.data.spells.spells), a.me.guid, 60, 10_000, true, [5, 0, 0]));
     a.cast_(escape);
     assert(a.me.auras.find(net) is null && a.me.auras.find(buff) !is null);
 }
@@ -1212,7 +1212,7 @@ unittest
     assert(a.me.values.get!UNIT_DYNAMIC_FLAGS & AuraSet.dynDead, "it looks dead");
     if (session.effects.feigningDeath)
         assert((a.me.guid in a.keeper.ai.threatList) is null && session.unit.untouchable);
-    session.removeAura(a.me.auras.find(feign));
+    session.auras.removeAura(a.me.auras.find(feign));
     assert(a.me.alive && !(a.me.values.get!UNIT_DYNAMIC_FLAGS & AuraSet.dynDead) && !session.effects.feigningDeath);
 
     session.effects.leaveAllFights();
@@ -1528,16 +1528,16 @@ unittest
     bloodrage.id = 29131;
     bloodrage.casting.applyAuraName[0] = AuraType.interruptRegen;
     auto session = a.hero.session.inWorld;
-    session.addAura(makeAura(&duringCombat, me.guid, 60, -1, true, [30, 0, 0]));
+    session.auras.add(makeAura(&duringCombat, me.guid, 60, -1, true, [30, 0, 0]));
     assert(isClose(me.healthRegenPerFiveSeconds(1, true), base * 0.3f, 1e-6), "30% kept in combat");
-    session.addAura(makeAura(&regen, me.guid, 60, -1, true, [100, 0, 0]));
+    session.auras.add(makeAura(&regen, me.guid, 60, -1, true, [100, 0, 0]));
     assert(isClose(me.healthRegenPerFiveSeconds(1, false), base * 2), "twice as fast out of combat");
-    session.addAura(makeAura(&armor, me.guid, 60, -1, true, [3, 0, 0]));
+    session.auras.add(makeAura(&armor, me.guid, 60, -1, true, [3, 0, 0]));
     assert(isClose(me.healthRegenPerFiveSeconds(1, true), base * 0.3f + 3, 1e-6), "and 3 per five seconds always");
-    session.addAura(makeAura(&innervate, me.guid, 60, -1, true, [100, 0, 0]));
+    session.auras.add(makeAura(&innervate, me.guid, 60, -1, true, [100, 0, 0]));
     assert(me.powerRegenFactor(Power.energy) == 2 && me.powerRegenFactor(Power.mana) == 1);
     assert(!me.regenInterrupted);
-    session.addAura(makeAura(&bloodrage, me.guid, 60, -1, true, [0, 0, 0]));
+    session.auras.add(makeAura(&bloodrage, me.guid, 60, -1, true, [0, 0, 0]));
     assert(me.regenInterrupted, "Bloodrage: no regeneration as out of combat");
 }
 

@@ -139,7 +139,7 @@ unittest
     int[3] values;
     foreach (i; 0 .. 3)
         values[i] = effectValue(*song, i, 60, 0);
-    me.addAura(makeAura(song, me.player.guid, 60, 3_600_000, true, values));
+    me.auras.add(makeAura(song, me.player.guid, 60, 3_600_000, true, values));
     assert(me.player.auras.find(15366) !is null, "Songflower Serenade on");
     me.player.movement.position.orientation = 0;
     auto rag = spawnNear(w, who, 1840);
@@ -359,11 +359,11 @@ unittest
     victim.player.values.set!UNIT_FIELD_FLAGS(victim.player.values.get!UNIT_FIELD_FLAGS | UnitFlags.pvp);
     int feared(uint spell)
     {
-        caster.applyAuraEffect(spellOf(w, spell), 0, victim.player.guid);
+        caster.auras.applyAuraEffect(spellOf(w, spell), 0, victim.player.guid);
         auto aura = victim.player.auras.find(spell);
         const lasts = aura is null ? 0 : aura.maxDuration;
         if (aura !is null)
-            victim.removeAura(aura); // it ends (broken, say) at once
+            victim.auras.removeAura(aura); // it ends (broken, say) at once
         w.now += 1.seconds;
         return lasts;
     }

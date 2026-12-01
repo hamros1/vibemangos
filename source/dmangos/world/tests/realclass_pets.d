@@ -96,7 +96,7 @@ private void drop(ref RealWorld w, ref TestClient who, uint id)
 {
     auto me = who.session.inWorld;
     while (auto aura = me.player.auras.find(id))
-        me.removeAura(aura);
+        me.auras.removeAura(aura);
     pass(w, who, 100.msecs);
 }
 
@@ -522,7 +522,7 @@ unittest
     assert(isClose(me.player.damageMods.school[5], 1.03f) && isClose(voidwalker.fighter.damageDone[0], 1.03f), "3% more");
     const petHealth = voidwalker.values.get!UNIT_FIELD_HEALTH;
     uint damage = 1000;
-    me.absorbIncoming(0, damage);
+    me.auras.absorbIncoming(0, damage);
     assert(damage == 700 && voidwalker.values.get!UNIT_FIELD_HEALTH == petHealth - 300, "30% to the demon");
     // The demon's own link splits nothing: what hits it, it takes.
     voidwalker.values.set!UNIT_FIELD_HEALTH(petHealth);

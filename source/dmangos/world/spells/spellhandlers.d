@@ -838,7 +838,7 @@ private:
             import dmangos.world.spells.aurahandlers : ProcFlag;
 
             if (auto other = melee.playerOnMap(target))
-                other.procAuras(ProcFlag.takeRangedAttack, unit);
+                other.auras.procAuras(ProcFlag.takeRangedAttack, unit);
         }
         autoRepeatMs = cast(int) player.values.get!UNIT_FIELD_RANGEDATTACKTIME + cast(int) spell.recoveryTime;
     }
@@ -870,8 +870,8 @@ private:
         if (!triggered && !(spell.attributesEx2 & notAnAction))
         {
             if (itemEntry)
-                interruptAurasOnCast(AuraInterrupt.itemUse, spell);
-            interruptAurasOnCast(AuraInterrupt.action, spell);
+                auras.interruptOnCast(AuraInterrupt.itemUse, spell);
+            auras.interruptOnCast(AuraInterrupt.action, spell);
         }
         // The cast began: the spell's script hears of it before anything of it happens (`OnSuccessfulStart`).
         {
@@ -1114,7 +1114,7 @@ private:
                     if (aura.duration > 0)
                     {
                         aura.duration = aura.duration > delay ? aura.duration - delay : 1;
-                        other.sendAuraDuration(aura);
+                        other.auras.sendDuration(aura);
                     }
     }
 
@@ -1373,7 +1373,7 @@ private:
             else if (channelTarget == player.guid)
             {
                 if (auto aura = player.auras.find(spell.id))
-                    removeAura(aura);
+                    auras.removeAura(aura);
             }
             else if (auto other = map.unit(channelTarget))
                 other.auraRemovedBy(spell.id);
@@ -1381,7 +1381,7 @@ private:
             if (channelTarget != player.guid)
                 if (auto aura = player.auras.find(spell.id))
                     if (aura.caster == player.guid)
-                        removeAura(aura);
+                        auras.removeAura(aura);
             map.sendToWatchers(this, spellFailurePacket(player.guid, spell.id, SpellCastResult.interrupted), true);
         }
         if (bobber && !bobberLooted)
@@ -1743,15 +1743,15 @@ private:
             interruptCast(SpellCastResult.interrupted);
         enum uint turning = MovementFlags.turnLeft | MovementFlags.turnRight;
         if (movementFlags & moving)
-            interruptAuras(AuraInterrupt.moving);
+            auras.interrupt(AuraInterrupt.moving);
         else if (movementFlags & turning)
-            interruptAuras(AuraInterrupt.turning);
+            auras.interrupt(AuraInterrupt.turning);
     }
 
     /// Death, logging out, a far teleport: casts end.
     package(dmangos.world) void spellsOnLeave(bool leavingMap = true)
     {
-        areaAurasOnLeave();
+        auras.areaOnLeave();
         if (generic.active)
             interruptCast(SpellCastResult.interrupted);
         endChannel(true);
@@ -2251,7 +2251,7 @@ private:
     }
 
     /// Channels whose timed effect runs on the caster can recover their periodic aura with the cast.
-    private bool recoverableChannelAura(const ref SpellInfo spell)
+    package(dmangos.world) bool recoverableChannelAura(const ref SpellInfo spell)
     {
         import std.algorithm.comparison : among;
 
@@ -2297,7 +2297,7 @@ private:
         channelTimer = remaining;
         channelCostTimer = elapsed < nextCost ? nextCost - elapsed : 1000 - (elapsed - nextCost) % 1000;
         pushbacks = delays;
-        if (!addAura(aura))
+        if (!auras.add(aura))
         {
             channelSpell = null;
             return;
@@ -3320,7 +3320,7 @@ private:
         if (!c.triggered)
         {
             if (!(spell.attributesEx2 & notAnAction))
-                interruptAurasOnCast(AuraInterrupt.actionLate, spell); // what a cast ends as it completes
+                auras.interruptOnCast(AuraInterrupt.actionLate, spell); // what a cast ends as it completes
             if (cooldownStarted)
                 checkpointCooldowns();
         }
@@ -3365,7 +3365,7 @@ private:
                 if (auto other = melee.playerOnMap(r.guid))
                     if (canAttack(melee.relatingNow(), other.melee.relatingNow(), env.clientData,
                         groups.sameGroup(player.guid, other.player.guid)))
-                        other.interruptAuras(AuraInterrupt.hostileAction);
+                        other.auras.interrupt(AuraInterrupt.hostileAction);
         foreach (r; results)
             if (r.miss != SpellMissInfo.none)
             {
@@ -3479,7 +3479,7 @@ private:
                         if (!first)
                             first = u;
                     }
-            procAuras(spellProcFlags(*spell, !harmful, false), first, ProcHit(spell, ProcEx.castEnd, 0, 0, harmful));
+            auras.procAuras(spellProcFlags(*spell, !harmful, false), first, ProcHit(spell, ProcEx.castEnd, 0, 0, harmful));
         }
         // A missile's that change what it does where it lands (Elemental Mastery's crit) are spent as it lands; the
         // others (Presence of Mind's cast time) now.
@@ -4056,11 +4056,11 @@ private:
             droppingRetained = false;
         foreach (aura; player.auras.list.dup)
             if (aura.has(AuraType.retainComboPoints))
-                removeAura(aura);
+                auras.removeAura(aura);
     }
 
     /// A retaining aura ran out (`AURA_REMOVE_BY_EXPIRE`): its points go.
-    package void retainedComboPointsExpired(int points)
+    package(dmangos.world) void retainedComboPointsExpired(int points)
     {
         if (!droppingRetained && comboTarget && points > 0)
             addComboPoints(comboTarget, -points);
@@ -4074,7 +4074,7 @@ private:
     }
 
     /// `spell` held in use until its aura ends (`cooldownEvent`), as after a login with the aura on.
-    package void holdForCooldownEvent(const(SpellInfo)* spell)
+    package(dmangos.world) void holdForCooldownEvent(const(SpellInfo)* spell)
     {
         if (spell.id !in eventCooldowns)
             eventCooldowns[spell.id] = 0;
@@ -4088,7 +4088,7 @@ private:
      * The aura of a spell whose cooldown starts on an event ended: its cooldown starts now, and the client's
      * (`SMSG_COOLDOWN_EVENT`, CMaNGOS's `SendCooldownEvent`).
      */
-    package void cooldownEvent(const(SpellInfo)* spell)
+    package(dmangos.world) void cooldownEvent(const(SpellInfo)* spell)
     {
         const item = spell.id in eventCooldowns;
         if (item is null)
@@ -4220,7 +4220,7 @@ private:
             if (u.aura.charges > 1)
                 --u.aura.charges;
             else
-                removeAura(u.aura);
+                auras.removeAura(u.aura);
         }
     }
 
@@ -4848,7 +4848,7 @@ private:
             auto victim = map.unit(guid);
             if (!victim || !victim.alive || !hostileTo(victim))
                 continue;
-            procAuras(spellProcFlags(*spell, false, false), victim, ProcHit(spell, ProcEx.normalHit, 0, 0, false));
+            auras.procAuras(spellProcFlags(*spell, false, false), victim, ProcHit(spell, ProcEx.normalHit, 0, 0, false));
         }
     }
 
@@ -4862,7 +4862,7 @@ private:
             return;
         const hit = ProcHit(spell, crit ? ProcEx.criticalHit : ProcEx.normalHit, damage, hand, damage != 0);
         const flags = spellProcFlags(*spell, false, false);
-        procAuras(flags, victim, hit);
+        auras.procAuras(flags, victim, hit);
         if (victim.alive)
             victimAuraProcs(victim, flags, hit);
     }
@@ -4886,7 +4886,7 @@ private:
             auto other = target == player.guid ? unit : map.unit(target);
             if (target != player.guid && other && hostileTo(other))
                 continue; // a harmful one's: `harmlessHitProcs`
-            procAuras(spellProcFlags(*spell, true, false), other, ProcHit(spell, ProcEx.normalHit, 0, 0, false));
+            auras.procAuras(spellProcFlags(*spell, true, false), other, ProcHit(spell, ProcEx.normalHit, 0, 0, false));
         }
     }
 
@@ -5126,7 +5126,7 @@ unittest
         targets[guid] = target;
     }
     auto protectedTarget = targets[9].session.inWorld;
-    protectedTarget.addAura(makeAura(protection in owner.data.spells.spells, 9, 20, -1, true, [-50, 0, 0]));
+    protectedTarget.auras.add(makeAura(protection in owner.data.spells.spells, 9, 20, -1, true, [-50, 0, 0]));
     caster.read();
 
     AreaDamage[] requests, replies;
@@ -5155,7 +5155,7 @@ unittest
 
     targets[11].write(Opcode.CMSG_TOGGLE_PVP, [ubyte(0)]);
     targets[11].session.inWorld.pvp.update(pvpFlagMs);
-    targets[12].session.inWorld.addAura(makeAura(shield in owner.data.spells.spells, 12, 20, -1, true, [0, 0, 0]));
+    targets[12].session.inWorld.auras.add(makeAura(shield in owner.data.spells.spells, 12, 20, -1, true, [0, 0, 0]));
     auto moving = cast(Player) targets[13].session.character;
     moving.movement.position = Position(center.x + 40, center.y, center.z);
     owner.map(0).relocated(targets[13].session.inWorld);
@@ -5349,7 +5349,7 @@ unittest
             owner.map(0).relocated(second.session.inWorld);
         }
         if (scenario == Scenario.immune)
-            third.session.inWorld.addAura(makeAura(shield in owner.data.spells.spells, 10, 40, -1, true, [0, 0, 0]));
+            third.session.inWorld.auras.add(makeAura(shield in owner.data.spells.spells, 10, 40, -1, true, [0, 0, 0]));
         foreach (ref hit; requests)
         {
             owner.remoteSpells.areaDamageArrived(1, hit);
@@ -5492,7 +5492,7 @@ unittest
         (cast(Player) alternate.session.character).values.set!UNIT_FIELD_MAXHEALTH(100u);
         auto stranger = recipient(12, "Nazgrel", 9, 2, false);
         auto remoteStranger = recipient(13, "Rexxar", 17, 1, true);
-        second.session.inWorld.addAura(makeAura(reduced in owner.data.spells.spells, 9, 40, -1, false, [-50, 0, 0]));
+        second.session.inWorld.auras.add(makeAura(reduced in owner.data.spells.spells, 9, 40, -1, false, [-50, 0, 0]));
         caster.read();
 
         PartyHeal[] requests, replies;
@@ -5709,7 +5709,7 @@ unittest
     now += castMs.msecs;
     caster.session.update(castMs.msecs);
     assert(heals.length == 1 && healer.values.get!UNIT_FIELD_POWER1(Power.mana) == mana - cost);
-    caster.session.inWorld.addAura(makeAura(healProc in origin.data.spells.spells, 7, 20, -1, true, [0, 0, 0]));
+    caster.session.inWorld.auras.add(makeAura(healProc in origin.data.spells.spells, 7, 20, -1, true, [0, 0, 0]));
     owner.remoteSpells.partyHealArrived(1, heals[0]);
     owner.remoteSpells.partyHealArrived(1, heals[0]);
     assert(receipts.length == 1 && healed.values.get!UNIT_FIELD_HEALTH == 100u);
@@ -5736,7 +5736,7 @@ unittest
         return peer == 1;
     };
     owner.cluster.killShareElsewhere = (ushort node, const ref KillShare share) { assert(node == 1); shares ~= share; };
-    caster.session.inWorld.addAura(makeAura(echo in origin.data.spells.spells, 7, 20, -1, true, [0, 0, 0]));
+    caster.session.inWorld.auras.add(makeAura(echo in origin.data.spells.spells, 7, 20, -1, true, [0, 0, 0]));
     bool added;
     mob.receiveAura(makeAura(retaliation in owner.data.spells.spells, mob.guid, 20, -1, true, [0, 0, 0]),
         owner.map(0), added);
@@ -5861,8 +5861,8 @@ unittest
             origin.map(0).replicaCreated(2, cellKeyAt(p.x, p.y), player.guid, encodePlayerState(player, 0));
         }
     }
-    caster.session.inWorld.addAura(makeAura(healerAura in origin.data.spells.spells, healer.guid, 1, -1, true, [50, 0, 0]));
-    remote.session.inWorld.addAura(makeAura(reduced in owner.data.spells.spells, other.guid, 1, -1, false, [-50, 0, 0]));
+    caster.session.inWorld.auras.add(makeAura(healerAura in origin.data.spells.spells, healer.guid, 1, -1, true, [50, 0, 0]));
+    remote.session.inWorld.auras.add(makeAura(reduced in owner.data.spells.spells, other.guid, 1, -1, false, [-50, 0, 0]));
     remote.write(Opcode.CMSG_TOGGLE_PVP, [ubyte(1)]);
     caster.read();
 
@@ -6747,7 +6747,7 @@ unittest
         context.data.spells.spells.edit(fire).attributesEx2 |= 0x20000000; // no crit
         auto aura = makeAura((power in context.data.spells.spells), me.guid, 1, -1, true, [35, 0, 0]);
         aura.passive = true;
-        anduin.session.inWorld.addAura(aura);
+        anduin.session.inWorld.auras.add(aura);
         keeper.values.set!UNIT_FIELD_LEVEL(me.values.get!UNIT_FIELD_LEVEL); // no resist from levels
         const before = keeper.values.get!UNIT_FIELD_HEALTH;
         anduin.session.inWorld.castTriggeredAt(fire, keeper.guid);
@@ -6761,7 +6761,7 @@ unittest
         context.data.spells.spells.edit(mend).attributesEx2 |= 0x20000000; // no crit
         auto healAura = makeAura((healing in context.data.spells.spells), me.guid, 1, -1, true, [35, 0, 0]);
         healAura.passive = true;
-        anduin.session.inWorld.addAura(healAura);
+        anduin.session.inWorld.auras.add(healAura);
         me.values.set!UNIT_FIELD_MAXHEALTH(500u);
         me.values.set!UNIT_FIELD_HEALTH(100u);
         anduin.session.inWorld.castTriggeredAt(mend, me.guid);
@@ -7106,14 +7106,14 @@ unittest
     d.damage = 5;
     d.outcome = MeleeHitOutcome.normal;
 
-    session.addAura(makeAura(thorns in context.data.spells.spells, me.guid, 1, -1, true, [3, 0, 0]));
+    session.auras.add(makeAura(thorns in context.data.spells.spells, me.guid, 1, -1, true, [3, 0, 0]));
     session.sufferDamage(attacker, 5, Blow.swing(d));
     assert(keeper.values.get!UNIT_FIELD_HEALTH == 497, "thorns");
     d.outcome = MeleeHitOutcome.miss;
     session.sufferDamage(attacker, 0, Blow.swing(d));
     assert(keeper.values.get!UNIT_FIELD_HEALTH == 497, "a miss: nothing");
 
-    session.addAura(makeAura(shield in context.data.spells.spells, me.guid, 1, -1, true, [0, 0, 0]));
+    session.auras.add(makeAura(shield in context.data.spells.spells, me.guid, 1, -1, true, [0, 0, 0]));
     d.outcome = MeleeHitOutcome.normal;
     session.sufferDamage(attacker, 5, Blow.swing(d));
     assert(keeper.values.get!UNIT_FIELD_HEALTH == 497 - 3 - 10, "thorns and the shield's bolt");
@@ -7133,7 +7133,7 @@ unittest
         casting.procFlags = 0x10000;
         casting.procChance = 100;
     }
-    session.addAura(makeAura(echo in context.data.spells.spells, me.guid, 1, -1, true, [0, 0, 0]));
+    session.auras.add(makeAura(echo in context.data.spells.spells, me.guid, 1, -1, true, [0, 0, 0]));
     const before = keeper.values.get!UNIT_FIELD_HEALTH;
     session.castTriggeredAt(bolt, keeper.guid);
     assert(keeper.values.get!UNIT_FIELD_HEALTH == before - 20, "two bolts, not more");
@@ -7175,9 +7175,9 @@ unittest
         spells.edit(removeCurse).miscValue[0] = 2;
     }
     const(SpellInfo)* s(uint id) { return id in context.data.spells.spells; }
-    session.addAura(makeAura(s(hex), 1, 1, -1, false, [1, 0, 0]));
-    session.addAura(makeAura(s(blessing), me.guid, 1, -1, true, [1, 0, 0]));
-    session.addAura(makeAura(s(curse), 1, 1, -1, false, [1, 0, 0]));
+    session.auras.add(makeAura(s(hex), 1, 1, -1, false, [1, 0, 0]));
+    session.auras.add(makeAura(s(blessing), me.guid, 1, -1, true, [1, 0, 0]));
+    session.auras.add(makeAura(s(curse), 1, 1, -1, false, [1, 0, 0]));
     anduin.read();
     session.dispelEffect(s(dispelMagic), 0, me.guid, 2);
     assert(me.auras.find(hex) is null && me.auras.find(blessing) !is null && me.auras.find(curse) !is null,
@@ -7291,7 +7291,7 @@ unittest
         casting.procFlags = 0x40;
         casting.procChance = 100;
     }
-    session.addAura(makeAura(hawk in context.data.spells.spells, me.guid, 1, -1, true, [0, 0, 0]));
+    session.auras.add(makeAura(hawk in context.data.spells.spells, me.guid, 1, -1, true, [0, 0, 0]));
     session.castSpell(shot in context.data.spells.spells, SpellTargets(TargetFlags.unit, keeper.guid), false, 0);
     session.updateAutoRepeat(100.msecs);
     session.updateAutoRepeat(2100.msecs); // the weapon's time, which a restart does not cut short
@@ -7555,7 +7555,7 @@ unittest
     auto session = thrall.session.inWorld;
     auto me = cast(Player) session.character;
     me.spells ~= passive;
-    session.addAura(makeAura(improved in context.data.spells.spells, me.guid, 1, -1, true, [-600_000, 0, 0]));
+    session.auras.add(makeAura(improved in context.data.spells.spells, me.guid, 1, -1, true, [-600_000, 0, 0]));
     session.storeLoot(ankh, 2, 0, false);
     thrall.read();
 
@@ -7694,7 +7694,7 @@ unittest
     }
     auto aura = makeAura((power in context.data.spells.spells), anduin.session.character.guid, 1, -1, true, [35, 0, 0]);
     aura.passive = true;
-    anduin.session.inWorld.addAura(aura);
+    anduin.session.inWorld.auras.add(aura);
     j.values.set!UNIT_FIELD_MAXHEALTH(500u);
     j.values.set!UNIT_FIELD_HEALTH(500u);
     anduin.session.inWorld.spellDamageToPlayer(fire in context.data.spells.spells, jaina.session.inWorld, 20);
@@ -7862,7 +7862,7 @@ unittest
     now += 600.seconds;
     assert(!mage.session.inWorld.spellIsReady(12043), "held while its aura lasts");
     mage.read();
-    mage.session.inWorld.removeAura(aura);
+    mage.session.inWorld.auras.removeAura(aura);
     bool told;
     foreach (p; mage.read())
         told |= p.opcode == Opcode.SMSG_COOLDOWN_EVENT;
@@ -7898,7 +7898,7 @@ unittest
     auto mage = loggedIn(context, db, 7, "Jaina", Position(-8949.95f, -132.49f, 83.53f), AccountLevel.player);
     mage.read();
     auto session = mage.session.inWorld;
-    session.addAura(makeAura((29103 in context.data.spells.spells), 7, 10, -1, true, [-10, 0, 0]));
+    session.auras.add(makeAura((29103 in context.data.spells.spells), 7, 10, -1, true, [-10, 0, 0]));
     ubyte[][] mods;
     foreach (p; mage.read())
         if (p.opcode == Opcode.SMSG_SET_PCT_SPELL_MODIFIER)
@@ -7986,7 +7986,7 @@ unittest
     keeper.auras.apply(makeAura((90071 in context.data.spells.spells), 0, 60, -1, true, [300, 0, 0]), keeper.values, isNew);
     map.refreshVisibility(session);
     assert(!map.seesObject(7, keeper.guid), "invisible: gone from the player's sight");
-    session.addAura(makeAura((90072 in context.data.spells.spells), 7, 60, 60_000, true, [300, 0, 0]));
+    session.auras.add(makeAura((90072 in context.data.spells.spells), 7, 60, 60_000, true, [300, 0, 0]));
     assert(map.seesObject(7, keeper.guid), "seen through it");
 }
 
@@ -8021,7 +8021,7 @@ unittest
     auto map = context.map(0);
     auto keeper = cast(Creature) map.findObject(makeGuid(HighGuid.unit, creatureInnkeeper, innkeeperSpawn));
     const ownFaction = keeper.values.get!UNIT_FIELD_FACTIONTEMPLATE;
-    session.applyAuraEffect((1098 in context.data.spells.spells), 0, keeper.guid);
+    session.auras.applyAuraEffect((1098 in context.data.spells.spells), 0, keeper.guid);
     assert(session.charmed is keeper && keeper.petOwner == 7, "the player's");
     assert(keeper.values.get!UNIT_FIELD_CHARMEDBY == 7);
     assert(keeper.values.get!UNIT_FIELD_FACTIONTEMPLATE == session.player.values.get!UNIT_FIELD_FACTIONTEMPLATE);

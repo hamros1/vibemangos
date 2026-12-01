@@ -249,7 +249,7 @@ package(dmangos.world):
             const enemy = side is this ? (other is null ? 0 : other.me.player.guid) : me.player.guid;
             foreach (aura; side.me.player.auras.list.dup)
                 if (!aura.positive && aura.caster == enemy)
-                    side.me.removeAura(aura);
+                    side.me.auras.removeAura(aura);
             side.me.player.values.set!PLAYER_DUEL_ARBITER(0UL);
             side.me.player.values.set!PLAYER_DUEL_TEAM(0u);
             side.duel = null;

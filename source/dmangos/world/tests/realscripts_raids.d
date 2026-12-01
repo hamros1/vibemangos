@@ -3773,7 +3773,7 @@ unittest
         import std.range : retro;
         auto writes = s.w.db.progressSaves.retro.find!(saved => saved.guid == guid);
         assert(!writes.empty && writes.front.health == hp(1) && hp(1) < before);
-        assert(s.w.db.loadPlayerSummons(guid).canFind(toHex(target.inWorld.encounterAuraRecoveryState())),
+        assert(s.w.db.loadPlayerSummons(guid).canFind(toHex(target.inWorld.auras.encounterAuraRecoveryState())),
             "the saved health must have the remaining blast and its next tick");
     }
 }

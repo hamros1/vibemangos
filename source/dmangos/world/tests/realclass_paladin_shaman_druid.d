@@ -89,7 +89,7 @@ private Aura giveAura(ref RealWorld w, ref TestClient who, uint id, int[3] amoun
 {
     auto me = who.session.inWorld;
     foreach (_; 0 .. stacks)
-        me.addAura(makeAura(spellOf(w, id), me.player.guid, 60, -1, true, amounts));
+        me.auras.add(makeAura(spellOf(w, id), me.player.guid, 60, -1, true, amounts));
     return me.player.auras.find(id);
 }
 
@@ -255,7 +255,7 @@ private long observe(ref RealWorld w, ref TestClient who, const ref ModClaim c)
         refresh(w, who);
         foreach (aura; me.player.auras.list.dup) // (Forbearance)
             if (!aura.passive)
-                me.removeAura(aura);
+                me.auras.removeAura(aura);
         const target = spell.implicitTargetA[0] == 6 ? foe(w, who) : me.player.guid;
         if (spell.casterAuraState == imported!"dmangos.world.spells.aurastate".AuraState.judgement) // Judgement: a seal on
             me.castCustom(20154, me.player.guid);
@@ -277,7 +277,7 @@ private long observe(ref RealWorld w, ref TestClient who, const ref ModClaim c)
         auto aura = me.player.auras.find(c.spell);
         assert(aura !is null, format!"%s: %s's aura"(c.name, c.spell));
         const amount = aura.amount[c.effect];
-        me.removeAura(aura);
+        me.auras.removeAura(aura);
         return amount;
     }
 }
@@ -1548,7 +1548,7 @@ unittest
         foreach (_; 0 .. tries)
         {
             if (auto a = me.player.auras.find(29063))
-                me.removeAura(a);
+                me.auras.removeAura(a);
             refresh(w, who);
             struck(w, who, hogger, MeleeHitOutcome.crit);
             got += me.player.auras.find(29063) !is null;
@@ -1689,7 +1689,7 @@ unittest
         foreach (_; 0 .. tries)
         {
             if (auto a = me.player.auras.find(29203))
-                me.removeAura(a);
+                me.auras.removeAura(a);
             healsOf(w, who, 10396);
             stacked += me.player.auras.find(29203) !is null;
         }
@@ -2255,7 +2255,7 @@ private void shift(ref RealWorld w, ref TestClient who, uint spell)
     auto me = who.session.inWorld;
     foreach (aura; me.player.auras.list.dup)
         if (aura.has(AuraType.modShapeshift))
-            me.removeAura(aura);
+            me.auras.removeAura(aura);
     if (spell)
     {
         refresh(w, who);

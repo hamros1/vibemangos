@@ -1025,13 +1025,13 @@ unittest
     auto totem = cast(Creature) context.map(0).findObject(session.totems[1]);
     assert(totem !is null && totem.totemOwner == me.guid && totem.values.get!UNIT_FIELD_HEALTH == 5);
     assert(totem.values.get!UNIT_FIELD_LEVEL == me.data.level && totem.auras.find(totemAura) !is null);
-    session.updateAreaAuras(1000.msecs);
+    session.auras.updateArea(1000.msecs);
     auto given = me.auras.find(totemAura);
     assert(given !is null && given.caster == totem.guid, "its aura on its owner");
 
     session.castTriggeredAt(summon, 0);
     assert(context.map(0).findObject(totem.guid) is null && session.totems[1] != totem.guid, "replaced");
-    session.updateAreaAuras(1000.msecs);
+    session.auras.updateArea(1000.msecs);
     const second = session.totems[1];
     assert(me.auras.find(totemAura) !is null && me.auras.find(totemAura).caster == second, "the new one's");
 
@@ -1128,7 +1128,7 @@ unittest
     assert(gul.read().length == 0, "not ready: nothing said");
 
     // Mounted: the pet's bar greyed out; off the mount, its own mode again.
-    session.addAura(makeAura(context.data.spells.spell(horse), session.character.guid, 1, -1, true, [0, 0, 0]));
+    session.auras.add(makeAura(context.data.spells.spell(horse), session.character.guid, 1, -1, true, [0, 0, 0]));
     auto mode = ByteReader(bodyOf(gul.read(), Opcode.SMSG_PET_MODE));
     assert(mode.read!ulong == pet.guid && mode.read!uint == petModeDisableActions);
     session.mounting.dismount();
@@ -1495,7 +1495,7 @@ unittest
     bonus.casting.applyAuraName[0] = AuraType.modCriticalThreat;
     bonus.miscValue[0] = 0x7F; // every school
     context.data.spells.spells[plagueheart] = bonus;
-    me.addAura(makeAura(context.data.spells.spell(plagueheart), me.player.guid, 60, -1, true, [-25, 0, 0]));
+    me.auras.add(makeAura(context.data.spells.spell(plagueheart), me.player.guid, 60, -1, true, [-25, 0, 0]));
     uint threatOf(bool crit)
     {
         auto boar_ = context.summonCreature(map, boar, Position(-8945, -132.49f, 83.53f, 0), TempSpawnType.dead, 0, 0);
@@ -1546,7 +1546,7 @@ unittest
         return 100_000 - boar_.values.get!UNIT_FIELD_HEALTH;
     }
     const plain = struck();
-    me.addAura(makeAura(context.data.spells.spell(mightstone), me.player.guid, 60, -1, true, [100, 0, 0]));
+    me.auras.add(makeAura(context.data.spells.spell(mightstone), me.player.guid, 60, -1, true, [100, 0, 0]));
     const against = struck();
     assert(plain >= 30 && plain <= 45, format!"the bolt alone: %s"(plain));
     assert(against >= 130, format!"its bonus against the boar's type added: %s"(against));

@@ -193,12 +193,12 @@ void applyAura(ref Caster caster, const(SpellInfo)* spell, size_t i, UnitRef tar
         int lasts = a.ms;
         if (hostile && (caster.kind == UnitKind.player || caster.fighter.playerControlled))
         {
-            lasts = who.diminishedDuration(spell, a.ms);
+            lasts = who.auras.diminishedDuration(spell, a.ms);
             if (lasts == 0 && a.ms > 0)
                 return; // immune for now
         }
         auto given = made(lasts);
-        if (!who.addAura(given))
+        if (!who.auras.add(given))
             return;
         if (given.positive && !hostile && !self && p !is null && spell.effect[i] == SpellEffect.applyAura
             && spell.implicitTargetA[i] == ImplicitTarget.friend)
@@ -290,7 +290,7 @@ package(dmangos.world) void remoteLeechTick(imported!"dmangos.world.core.mapworl
     const log = nonMeleeDamageLog(victim.combatGuid, aura.caster, aura.spell.id, damage, school, absorbed, 0,
         true, 0, false);
     if (victim.kind == UnitKind.player)
-        victim.session.tellAround(victim.combatGuid, log);
+        victim.session.auras.tellAround(victim.combatGuid, log);
     else
         victim.map.sendToObservers(victim.combatGuid, log);
     context.remoteSpells.dealRemotePeriodicDamage(victim, aura, damage, i, min(damage, victim.health));
@@ -331,7 +331,7 @@ package(dmangos.world) void remoteManaLeechTick(imported!"dmangos.world.core.map
     const factor = aura.spell.casting.multipleValue[i];
     const log = periodicAuraLog(victim.combatGuid, aura, i, drained, power, 0, factor);
     if (victim.kind == UnitKind.player)
-        victim.session.tellAround(victim.combatGuid, log);
+        victim.session.auras.tellAround(victim.combatGuid, log);
     else
     {
         victim.map.sendToObservers(victim.combatGuid, log);
@@ -565,7 +565,7 @@ void loseAuraOf(imported!"dmangos.world.core.map".Map map, UnitRef unit, Aura au
         map.flushObjectChanges(unit.creature);
         return;
     case UnitKind.player:
-        unit.session.removeAura(aura);
+        unit.session.auras.removeAura(aura);
         return;
     }
 }
