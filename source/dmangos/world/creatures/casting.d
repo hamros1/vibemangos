@@ -1171,385 +1171,514 @@ mixin template CreatureCasting()
         return [target];
     }
 
-    /**
-     * The spell goes off (`SMSG_SPELL_GO` with who it hit and missed) and its effects
-     * happen to each target; its mana is spent.
-     */
-    private void go(const(SpellInfo)* spell, ulong target, bool takeMana, bool auraAbsent = false,
-        ulong[] selectedWeaponTargets = null, CustomValues custom = CustomValues.init, bool selectedChannelTarget = false)
+    /// The state the phases of a creature's cast going off (`go`) share.
+    private static struct CreatureGo
     {
-        import dmangos.scripting.api : CreatureCastFinished;
-        import dmangos.world.core.context : WorldContext;
-        import dmangos.world.spells.casting : SpellCastResult;
-        import dmangos.protocol.spell : spellFailurePacket;
-        import dmangos.world.spells.damage : creatureTargetInRange, databaseSpellEffect, namedCreatureShape;
-        import dmangos.world.spells.scripttargets : namedCreatureCenter, spellCone, namedCreatureRadius,
-            namedCreatureEntry, namedCreaturesInArea, nearestNamedCreature;
+        import dmangos.world.combat.unit : UnitRef;
+        import dmangos.world.objects.movement : Position;
+        import dmangos.world.spells.effects : SpellCast;
 
-        // EventAI may start a triggered cast from the death callback. A living caster killed
-        // during one of its own effects still stops at that effect.
-        const castOnDeath = !me.alive && !takeMana;
-        auto context = lore;
-        import dmangos.world.spells.damage : namedVisualLifetimeMs, permanentNamedCreatureVisual;
-
-        const channelEffect = (takeMana || permanentNamedCreatureVisual(spell.id)) && !me.meleeController
-            && selectedWeaponTargets is null && context !is null
-            ? context.remoteSpells.namedCreatureChannel(spell) : noEffect;
-        const missiles = takeMana && selectedWeaponTargets is null && isArcaneMissilesChannel(*spell);
-        if (selectedChannelTarget && channelEffect == noEffect)
-            return;
+        const(SpellInfo)* spell;
+        ulong target;
+        bool takeMana;
+        bool auraAbsent;
+        ulong[] selectedWeaponTargets;
+        imported!"dmangos.world.spells.classspells".CustomValues custom;
+        bool selectedChannelTarget;
+        bool castOnDeath; // a triggered cast started from the death callback (EventAI)
+        CreatureLore context;
+        // `aimChannel`: the named creature a channel is aimed at.
+        size_t channelEffect;
+        bool missiles;
         UnitRef channelTarget;
         size_t firstChannelEffect = noEffect;
         uint channelExclusions;
-        if (channelEffect != noEffect)
-        {
-            import dmangos.world.spells.scripttargets : namedCreatureRange;
-
-            if (selectedChannelTarget)
-            {
-                channelTarget = spellTarget(target);
-                if (!validChannelTarget(spell, channelEffect, channelTarget, context))
-                {
-                    world_.sendToObservers(me.guid, spellFailurePacket(me.guid, spell.id, SpellCastResult.badTargets));
-                    return;
-                }
-            }
-            else
-                channelTarget = nearestNamedCreature(world_, me.position, namedCreatureRange(*spell, lore.clientData),
-                    context.remoteSpells.namedCreatureEntries(spell, channelEffect), me.guid, context.cluster.sendAreaDamage !is null);
-            if (!channelTarget || !beginCreatureChannel(spell, channelTarget, true))
-                return;
-            const entry = namedCreatureEntry(channelTarget);
-            firstChannelEffect = context.remoteSpells.namedCreatureEffectFor(spell, channelEffect, entry);
-            channelExclusions = context.scriptTargetExclusions(spell.id, entry);
-        }
+        // `sendRemotePrimary`:
         bool remotePrimary, sentArea;
-        if (missiles)
-        {
-            auto other = spellTarget(target);
-            if (!isMissileTarget(other)
-                || !creatureTargetInRange(spell, me.fighter, other.fighter, lore.clientData)
-                || !beginCreatureChannel(spell, other, false))
-                return;
-            // The periodic aura is on the caster. Each missile routes to the target separately.
-            remotePrimary = other.replica !is null;
-        }
-        else if (selectedWeaponTargets is null && channelEffect == noEffect)
-        if (auto other = spellTarget(target))
-            if (other.replica !is null)
-            {
-                remotePrimary = true;
-                bool sentTarget;
-                if (context !is null && context.canWrite()
-                    && (!takeMana || (creatureTargetInRange(spell, me.fighter, other.fighter, lore.clientData)
-                        && world_.inLineOfSight(me.position, other.position))))
-                {
-                    sentTarget = sendCreatureTargetSpell(context, spell, other, !takeMana, auraAbsent);
-                    sentArea = sendCreatureAreaEffects(spell, target, !takeMana, auraAbsent);
-                }
-                if (!sentTarget && !sentArea)
-                {
-                    if (takeMana)
-                        world_.sendToObservers(me.guid, spellFailurePacket(me.guid, spell.id, SpellCastResult.outOfRange));
-                    return;
-                }
-            }
-        if (!remotePrimary && selectedWeaponTargets is null)
-            sentArea = sendCreatureAreaEffects(spell, target, !takeMana, auraAbsent);
-        if (takeMana)
-            spendSpellMana(spell);
-        const level = me.values.get!UNIT_FIELD_LEVEL;
-        // Who each effect reaches; a hostile target rolls once to be hit.
+        // `pickTargets`: who each effect reaches.
         ulong[][3] reached;
         bool[ulong] all;
         ulong[] inOrder; // each target once, in the order the effects found them (as the packet lists them)
         ulong[] remoteNamed;
-        const namedEffect = selectedWeaponTargets is null ? selectableNamedCreatureEffect(spell) : noEffect;
-        const namedEntries = context is null ? lore.spellScriptTargets(spell.id) : context.remoteSpells.namedCreatureEntries(spell, namedEffect);
-        const objectOrigin = me.position;
+        size_t namedEffect;
+        const(uint)[] namedEntries;
+        Position objectOrigin;
         Position objectDestination;
         bool hasObjectDestination;
-        const namedShape = namedEffect != noEffect ? namedCreatureShape(*spell, namedEffect) : ImplicitTarget.none;
-        const namedRange = namedEffect != noEffect ? namedCreatureRadius(*spell, namedEffect, lore.clientData) : 0;
-        const routeNamed = context !is null && context.cluster.sendAreaDamage !is null;
-        const namedArea = namedShape != ImplicitTarget.none && namedShape != ImplicitTarget.unitScriptNearCaster;
-        auto namedCenter = me.position;
+        ImplicitTarget namedShape;
+        float namedRange;
+        bool routeNamed;
+        bool namedArea;
+        Position namedCenter;
         bool hasNamedCenter;
         UnitRef[] named;
-        if (namedArea)
-        {
-            auto map = world_;
-            const database = context is null ? null : spell.id in context.worldData.spellTargets;
-            hasNamedCenter = namedCreatureCenter(*spell, namedEffect, lore.clientData, map is null ? me.spawn.map : map.id,
-                me.position, database, null, namedCenter);
-            if (hasNamedCenter)
-                named = namedCreaturesInArea(world_, namedCenter, namedRange, namedEntries, routeNamed,
-                    spell.casting.maxAffectedTargets, namedShape,
-                    spellCone(context is null ? null : context.worldData, spell.id));
-        }
-        else if (namedShape == ImplicitTarget.unitScriptNearCaster)
-            if (auto nearest = nearestNamedCreature(world_, me.position, namedRange, namedEntries, me.guid, routeNamed))
-                named = [nearest];
-        foreach (i; 0 .. 3)
-            if (spell.effect[i])
-            {
-                const objectShape = selectedWeaponTargets is null && context !is null
-                    ? context.remoteSpells.namedGameObjectRouting(spell, i) : ImplicitTarget.none;
-                if (channelEffect != noEffect)
-                {
-                    import dmangos.world.spells.scripttargets : namedCreatureRange;
-
-                    if (channelTarget.replica is null)
-                    {
-                        if (!(channelExclusions & (1u << i)))
-                            reached[i] = [channelTarget.combatGuid];
-                    }
-                    else if (i == firstChannelEffect)
-                    {
-                        if (!sendCreatureTargetSpell(context, spell, channelTarget, false, auraAbsent, cast(int) i,
-                                me.position, namedCreatureRange(*spell, lore.clientData), true, namedChannelSequence))
-                            return finishCreatureChannel(true);
-                        remoteNamed ~= channelTarget.combatGuid;
-                    }
-                }
-                else if (objectShape != ImplicitTarget.none)
-                {
-                    if (auto map = world_)
-                    {
-                        Position center;
-                        reached[i] = context.remoteSpells.namedGameObjectTargets(map, spell, i, objectShape, objectOrigin, center);
-                        if (objectShape == ImplicitTarget.enumGameobjectsScriptAoeAtDestLoc && reached[i].length)
-                        {
-                            objectDestination = center;
-                            hasObjectDestination = true;
-                        }
-                    }
-                }
-                else if (namedShape != ImplicitTarget.none && namedCreatureShape(*spell, i) == namedShape
-                    && (named.length || namedArea || !namedEntries.length || databaseSpellEffect(spell.effect[namedEffect])))
-                {
-                    foreach (other; named)
-                    {
-                        const entry = namedCreatureEntry(other);
-                        if (context !is null && (context.scriptTargetExclusions(spell.id, entry) & (1u << i)))
-                            continue;
-                        if (other.replica is null)
-                            reached[i] ~= other.combatGuid;
-                        else if (i == context.remoteSpells.namedCreatureEffectFor(spell, namedEffect, entry)
-                            && sendCreatureTargetSpell(context, spell, other, !takeMana, auraAbsent,
-                                cast(int) i, namedCenter, namedRange, true))
-                            remoteNamed ~= other.combatGuid;
-                    }
-                }
-                else
-                    reached[i] = scriptPicked(spell, i, selectedWeaponTargets is null
-                        ? targetsFor(spell, i, target) : selectedWeaponTargets);
-                foreach (guid; reached[i])
-                    if ((!remotePrimary || guid != target) && guid !in all)
-                    {
-                        all[guid] = true;
-                        inOrder ~= guid;
-                    }
-            }
+        // `rollHits`: a hostile target rolls once to be hit.
         TargetResult[] results;
         bool[ulong] attacked; // the targets it may attack (rolled)
         MeleeDamage[ulong] weaponRolls;
-        bool weapon;
-        foreach (i; 0 .. 3)
-            weapon |= isWeaponDamage(spell.effect[i]);
-        imported!"dmangos.world.combat.unit".UnitRef[] reflectedBy, resistedBy;
-        foreach (guid; inOrder)
+        UnitRef[] reflectedBy, resistedBy;
+        // `showGo`:
+        bool[ulong] missed;
+        // `prepareEffects`:
+        SpellCast c;
+    }
+
+
+    /**
+     * The spell goes off (`SMSG_SPELL_GO` with who it hit and missed) and its effects happen to each target, in
+     * phases: a channel aimed, a target on another node sent its part, the mana spent, the targets picked and
+     * rolled, everyone around shown, the effects done on each target hit, and the scripts told.
+     */
+    private void go(const(SpellInfo)* spell, ulong target, bool takeMana, bool auraAbsent = false,
+        ulong[] selectedWeaponTargets = null, CustomValues custom = CustomValues.init, bool selectedChannelTarget = false)
+    {
+        import dmangos.world.spells.damage : permanentNamedCreatureVisual;
+
+        CreatureGo s;
+        s.spell = spell;
+        s.target = target;
+        s.takeMana = takeMana;
+        s.auraAbsent = auraAbsent;
+        s.selectedWeaponTargets = selectedWeaponTargets;
+        s.custom = custom;
+        s.selectedChannelTarget = selectedChannelTarget;
+        // EventAI may start a triggered cast from the death callback. A living caster killed
+        // during one of its own effects still stops at that effect.
+        s.castOnDeath = !me.alive && !takeMana;
+        s.context = lore;
+        s.channelEffect = (takeMana || permanentNamedCreatureVisual(spell.id)) && !me.meleeController
+            && selectedWeaponTargets is null && s.context !is null
+            ? s.context.remoteSpells.namedCreatureChannel(spell) : noEffect;
+        s.missiles = takeMana && selectedWeaponTargets is null && isArcaneMissilesChannel(*spell);
+        if (selectedChannelTarget && s.channelEffect == noEffect)
+            return;
+        if (!aimChannel(s) || !sendRemotePrimary(s))
+            return;
+        if (takeMana)
+            spendSpellMana(spell);
+        if (!pickTargets(s))
+            return;
+        rollHits(s);
+        showGo(s);
+        prepareEffects(s);
+        if (!applyEffects(s))
+            return;
+        finishGo(s);
+    }
+
+    /// `go`'s first phase: a channel at a named creature aimed at it (the one selected, or the nearest), and begun; false if it may not go.
+    private bool aimChannel(ref CreatureGo s)
+    {
+        import dmangos.protocol.spell : spellFailurePacket;
+        import dmangos.world.spells.casting : SpellCastResult;
+        import dmangos.world.spells.scripttargets : namedCreatureEntry, nearestNamedCreature;
+
+        with (s)
         {
-            auto miss = SpellMissInfo.none;
-            if (guid != me.guid)
-                if (auto other = world_.unit(guid))
+            if (channelEffect != noEffect)
+            {
+                import dmangos.world.spells.scripttargets : namedCreatureRange;
+
+                if (selectedChannelTarget)
                 {
-                    // Only what it may attack rolls (a heal on a friend never misses).
-                    if (!canAttack(relating, other.relating, me.client))
+                    channelTarget = spellTarget(target);
+                    if (!validChannelTarget(spell, channelEffect, channelTarget, context))
                     {
-                        results ~= TargetResult(guid, miss);
-                        continue;
+                        world_.sendToObservers(me.guid, spellFailurePacket(me.guid, spell.id, SpellCastResult.badTargets));
+                        return false;
                     }
-                    attacked[guid] = true;
-                    const f = other.fighter;
-                    if (weapon)
+                }
+                else
+                    channelTarget = nearestNamedCreature(world_, me.position, namedCreatureRange(*spell, lore.clientData),
+                        context.remoteSpells.namedCreatureEntries(spell, channelEffect), me.guid, context.cluster.sendAreaDamage !is null);
+                if (!channelTarget || !beginCreatureChannel(spell, channelTarget, true))
+                    return false;
+                const entry = namedCreatureEntry(channelTarget);
+                firstChannelEffect = context.remoteSpells.namedCreatureEffectFor(spell, channelEffect, entry);
+                channelExclusions = context.scriptTargetExclusions(spell.id, entry);
+            }
+            return true;
+        }
+    }
+
+    /// A missile channel begun, or a target on another node sent its part of the spell (and the area effects there); false if it may not go.
+    private bool sendRemotePrimary(ref CreatureGo s)
+    {
+        import dmangos.protocol.spell : spellFailurePacket;
+        import dmangos.world.spells.casting : SpellCastResult;
+        import dmangos.world.spells.damage : creatureTargetInRange;
+
+        with (s)
+        {
+            if (missiles)
+            {
+                auto other = spellTarget(target);
+                if (!isMissileTarget(other)
+                    || !creatureTargetInRange(spell, me.fighter, other.fighter, lore.clientData)
+                    || !beginCreatureChannel(spell, other, false))
+                    return false;
+                // The periodic aura is on the caster. Each missile routes to the target separately.
+                remotePrimary = other.replica !is null;
+            }
+            else if (selectedWeaponTargets is null && channelEffect == noEffect)
+            if (auto other = spellTarget(target))
+                if (other.replica !is null)
+                {
+                    remotePrimary = true;
+                    bool sentTarget;
+                    if (context !is null && context.canWrite()
+                        && (!takeMana || (creatureTargetInRange(spell, me.fighter, other.fighter, lore.clientData)
+                            && world_.inLineOfSight(me.position, other.position))))
                     {
-                        const d = calculateMeleeDamage(me.fighter, f, AttackType.mainHand, world_.random);
-                        weaponRolls[guid] = d;
-                        miss = weaponSpellMiss(d);
+                        sentTarget = sendCreatureTargetSpell(context, spell, other, !takeMana, auraAbsent);
+                        sentArea = sendCreatureAreaEffects(spell, target, !takeMana, auraAbsent);
+                    }
+                    if (!sentTarget && !sentArea)
+                    {
+                        if (takeMana)
+                            world_.sendToObservers(me.guid, spellFailurePacket(me.guid, spell.id, SpellCastResult.outOfRange));
+                        return false;
+                    }
+                }
+            if (!remotePrimary && selectedWeaponTargets is null)
+                sentArea = sendCreatureAreaEffects(spell, target, !takeMana, auraAbsent);
+            return true;
+        }
+    }
+
+    /// Who each effect reaches: the named creatures and objects its spell names, the channel's target, or its own targets; false if a channel's remote target could not be sent its part.
+    private bool pickTargets(ref CreatureGo s)
+    {
+        import dmangos.world.spells.damage : databaseSpellEffect, namedCreatureShape;
+        import dmangos.world.spells.scripttargets : namedCreatureCenter, spellCone, namedCreatureRadius,
+            namedCreatureEntry, namedCreaturesInArea, nearestNamedCreature;
+
+        with (s)
+        {
+            namedEffect = selectedWeaponTargets is null ? selectableNamedCreatureEffect(spell) : noEffect;
+            namedEntries = context is null ? lore.spellScriptTargets(spell.id) : context.remoteSpells.namedCreatureEntries(spell, namedEffect);
+            objectOrigin = me.position;
+            namedShape = namedEffect != noEffect ? namedCreatureShape(*spell, namedEffect) : ImplicitTarget.none;
+            namedRange = namedEffect != noEffect ? namedCreatureRadius(*spell, namedEffect, lore.clientData) : 0;
+            routeNamed = context !is null && context.cluster.sendAreaDamage !is null;
+            namedArea = namedShape != ImplicitTarget.none && namedShape != ImplicitTarget.unitScriptNearCaster;
+            namedCenter = me.position;
+            if (namedArea)
+            {
+                auto map = world_;
+                const database = context is null ? null : spell.id in context.worldData.spellTargets;
+                hasNamedCenter = namedCreatureCenter(*spell, namedEffect, lore.clientData, map is null ? me.spawn.map : map.id,
+                    me.position, database, null, namedCenter);
+                if (hasNamedCenter)
+                    named = namedCreaturesInArea(world_, namedCenter, namedRange, namedEntries, routeNamed,
+                        spell.casting.maxAffectedTargets, namedShape,
+                        spellCone(context is null ? null : context.worldData, spell.id));
+            }
+            else if (namedShape == ImplicitTarget.unitScriptNearCaster)
+                if (auto nearest = nearestNamedCreature(world_, me.position, namedRange, namedEntries, me.guid, routeNamed))
+                    named = [nearest];
+            foreach (i; 0 .. 3)
+                if (spell.effect[i])
+                {
+                    const objectShape = selectedWeaponTargets is null && context !is null
+                        ? context.remoteSpells.namedGameObjectRouting(spell, i) : ImplicitTarget.none;
+                    if (channelEffect != noEffect)
+                    {
+                        import dmangos.world.spells.scripttargets : namedCreatureRange;
+
+                        if (channelTarget.replica is null)
+                        {
+                            if (!(channelExclusions & (1u << i)))
+                                reached[i] = [channelTarget.combatGuid];
+                        }
+                        else if (i == firstChannelEffect)
+                        {
+                            if (!sendCreatureTargetSpell(context, spell, channelTarget, false, auraAbsent, cast(int) i,
+                                    me.position, namedCreatureRange(*spell, lore.clientData), true, namedChannelSequence))
+                                {
+                        finishCreatureChannel(true);
+                        return false;
+                    }
+                            remoteNamed ~= channelTarget.combatGuid;
+                        }
+                    }
+                    else if (objectShape != ImplicitTarget.none)
+                    {
+                        if (auto map = world_)
+                        {
+                            Position center;
+                            reached[i] = context.remoteSpells.namedGameObjectTargets(map, spell, i, objectShape, objectOrigin, center);
+                            if (objectShape == ImplicitTarget.enumGameobjectsScriptAoeAtDestLoc && reached[i].length)
+                            {
+                                objectDestination = center;
+                                hasObjectDestination = true;
+                            }
+                        }
+                    }
+                    else if (namedShape != ImplicitTarget.none && namedCreatureShape(*spell, i) == namedShape
+                        && (named.length || namedArea || !namedEntries.length || databaseSpellEffect(spell.effect[namedEffect])))
+                    {
+                        foreach (other; named)
+                        {
+                            const entry = namedCreatureEntry(other);
+                            if (context !is null && (context.scriptTargetExclusions(spell.id, entry) & (1u << i)))
+                                continue;
+                            if (other.replica is null)
+                                reached[i] ~= other.combatGuid;
+                            else if (i == context.remoteSpells.namedCreatureEffectFor(spell, namedEffect, entry)
+                                && sendCreatureTargetSpell(context, spell, other, !takeMana, auraAbsent,
+                                    cast(int) i, namedCenter, namedRange, true))
+                                remoteNamed ~= other.combatGuid;
+                        }
                     }
                     else
-                    {
-                        // As a player's spell is rolled (dmangos.world.spells.casting.rollSpellHit), whoever the target.
-                        import dmangos.world.spells.casting : rollSpellHit;
-
-                        // A cast that ignores the roll (`alwaysHits`: `TRIGGERED_IGNORE_HIT_CALCULATION`) hits, as a
-                        // player's does.
-                        auto caster = spellCaster();
-                        miss = custom.alwaysHits ? SpellMissInfo.none
-                            : imported!"dmangos.world.spells.effects".rollHit(caster, spell, other);
-                        // A player's ward may send it back (Fire Ward, Frost Ward); a whole resist is the player's
-                        // to proc on (Magic Absorption).
-                        if (other.kind == imported!"dmangos.world.combat.unit".UnitKind.player)
+                        reached[i] = scriptPicked(spell, i, selectedWeaponTargets is null
+                            ? targetsFor(spell, i, target) : selectedWeaponTargets);
+                    foreach (guid; reached[i])
+                        if ((!remotePrimary || guid != target) && guid !in all)
                         {
-                            if (miss == SpellMissInfo.none && !sendingBack && other.session.classRules.reflectsSpell(spell))
+                            all[guid] = true;
+                            inOrder ~= guid;
+                        }
+                }
+            return true;
+        }
+    }
+
+    /// Each target it may attack rolls once to be hit (a weapon's swing, or the spell's roll); a player's ward may send it back.
+    private void rollHits(ref CreatureGo s)
+    {
+        with (s)
+        {
+            bool weapon;
+            foreach (i; 0 .. 3)
+                weapon |= isWeaponDamage(spell.effect[i]);
+            foreach (guid; inOrder)
+            {
+                auto miss = SpellMissInfo.none;
+                if (guid != me.guid)
+                    if (auto other = world_.unit(guid))
+                    {
+                        // Only what it may attack rolls (a heal on a friend never misses).
+                        if (!canAttack(relating, other.relating, me.client))
+                        {
+                            results ~= TargetResult(guid, miss);
+                            continue;
+                        }
+                        attacked[guid] = true;
+                        const f = other.fighter;
+                        if (weapon)
+                        {
+                            const d = calculateMeleeDamage(me.fighter, f, AttackType.mainHand, world_.random);
+                            weaponRolls[guid] = d;
+                            miss = weaponSpellMiss(d);
+                        }
+                        else
+                        {
+                            // As a player's spell is rolled (dmangos.world.spells.casting.rollSpellHit), whoever the target.
+                            import dmangos.world.spells.casting : rollSpellHit;
+
+                            // A cast that ignores the roll (`alwaysHits`: `TRIGGERED_IGNORE_HIT_CALCULATION`) hits, as a
+                            // player's does.
+                            auto caster = spellCaster();
+                            miss = custom.alwaysHits ? SpellMissInfo.none
+                                : imported!"dmangos.world.spells.effects".rollHit(caster, spell, other);
+                            // A player's ward may send it back (Fire Ward, Frost Ward); a whole resist is the player's
+                            // to proc on (Magic Absorption).
+                            if (other.kind == imported!"dmangos.world.combat.unit".UnitKind.player)
                             {
-                                miss = SpellMissInfo.reflect;
-                                reflectedBy ~= other;
+                                if (miss == SpellMissInfo.none && !sendingBack && other.session.classRules.reflectsSpell(spell))
+                                {
+                                    miss = SpellMissInfo.reflect;
+                                    reflectedBy ~= other;
+                                }
+                                else if (miss == SpellMissInfo.resist)
+                                    resistedBy ~= other;
                             }
-                            else if (miss == SpellMissInfo.resist)
-                                resistedBy ~= other;
                         }
                     }
-                }
-            results ~= TargetResult(guid, miss);
-        }
-        foreach (other; reflectedBy)
-            other.session.classRules.reflectBack(spell, me.guid);
-        foreach (other; resistedBy)
-            other.session.classRules.spellResistedBy(spell, world_.unit(me.guid));
-        auto targets = targetsOf(target);
-        if (namedShape == ImplicitTarget.enumUnitsScriptAoeAtDestLoc && hasNamedCenter)
-        {
-            targets.mask |= TargetFlags.destLocation;
-            targets.dest = [namedCenter.x, namedCenter.y, namedCenter.z];
-        }
-        else if (hasObjectDestination)
-        {
-            targets.mask |= TargetFlags.destLocation;
-            targets.dest = [objectDestination.x, objectDestination.y, objectDestination.z];
-        }
-        if (results.length || !remotePrimary || sentArea || remoteNamed.length)
-        {
-            auto displayed = results;
-            foreach (guid; remoteNamed)
-                displayed ~= TargetResult(guid, SpellMissInfo.none);
-            world_.sendToObservers(me.guid, spellGoPacket(me.guid, spell.id, displayed, targets));
-        }
-        foreach (r; results) // the combat log's line for each miss, as for a player's spell
-            if (r.miss != SpellMissInfo.none)
-                world_.sendToObservers(me.guid, spellMissLog(spell.id, me.guid, r.guid, r.miss));
-        // Creatures hit by a creature's spell hear of it, `SpellHit`, as they do of
-        // a player's; Whitemane's Scarlet Resurrection raising Mograine waits on it. Not the caster itself.
-        foreach (r; results)
-            if (r.miss == SpellMissInfo.none && r.guid != me.guid)
-                if (auto hit = world_.creatureAt(r.guid))
-                    if (hit.ai !is null)
-                        hit.ai.spellHitBy(me.guid, spell.id, 1u << spell.casting.school, world_);
-        bool[ulong] missed;
-        foreach (r; results)
-            if (r.miss != SpellMissInfo.none)
-                missed[r.guid] = true;
-            else if (r.guid in attacked) // a hostile spell landed: what that ends (`AURA_INTERRUPT_FLAG_HOSTILE_ACTION`)
-                if (auto other = world_.unit(r.guid))
-                    other.hostileSpellLanded();
-        // The effects on each target they reached (`dmangos.world.spells.effects`, as a player's): each target's aura
-        // has the aura effects at it.
-        import dmangos.world.spells.caster : Caster;
-        import dmangos.world.spells.effects : applyEffect, SpellCast;
-
-        SpellCast c;
-        c.custom = custom;
-        c.spell = spell;
-        c.targets = targetsOf(target);
-        c.triggered = !takeMana;
-        c.active = true;
-        c.weaponRolls = weaponRolls;
-        c.gameObjectOrigin = objectOrigin;
-        foreach (i; 0 .. 3)
-        {
-            if (spell.effect[i] == SpellEffect.applyAreaAuraParty || spell.effect[i] == SpellEffect.applyAreaAuraPet)
-                c.auraEffects[me.guid] |= cast(ubyte)(1 << i);
-            else if (spell.effect[i] == SpellEffect.applyAura)
-                foreach (guid; reached[i])
-                    c.auraEffects[guid] |= cast(ubyte)(1 << i);
-        }
-        // A persistent area is made once, wherever its destination is, whoever stands there yet (CMaNGOS's
-        // `EffectPersistentAA` at `m_destPos`): at the target's place for an area at the destination (a creature's
-        // Blizzard at a player), else at the caster (Starfall around it).
-        foreach (i; 0 .. 3)
-            if (spell.effect[i] == SpellEffect.persistentAreaAura && !reached[i].length)
-            {
-                reached[i] = [me.guid];
-                const a = spell.implicitTargetA[i];
-                if (!(c.targets.mask & TargetFlags.destLocation) && target != me.guid
-                    && a != ImplicitTarget.caster && a != ImplicitTarget.casterSource
-                    && a != ImplicitTarget.locationCasterDest)
-                    if (auto other = world_.unit(target))
-                    {
-                        c.targets.mask |= TargetFlags.destLocation;
-                        c.targets.dest = [other.position.x, other.position.y, other.position.z];
-                    }
+                results ~= TargetResult(guid, miss);
             }
-        // A destination at what its spell names nearest it (`TARGET_LOCATION_SCRIPT_NEAR_CASTER`, `spell_script_target`,
-        // a creature before an object: CMaNGOS's `CheckScriptTargeting`), within its range: what it summons comes there
-        // (Rockwing Gargoyles at their statue, a firework at its launcher). None named or near: before it, as before.
-        foreach (i; 0 .. 3)
-            if (spell.effect[i] && spell.implicitTargetA[i] == ImplicitTarget.locationScriptNearCaster
-                    && !(c.targets.mask & TargetFlags.destLocation) && lore !is null)
-            {
-                import dmangos.world.spells.scripttargets : namedCreatureRange, nearestNamedCreature, nearestNamedGameObject;
+            foreach (other; reflectedBy)
+                other.session.classRules.reflectBack(spell, me.guid);
+            foreach (other; resistedBy)
+                other.session.classRules.spellResistedBy(spell, world_.unit(me.guid));
+        }
+    }
 
-                const reach = namedCreatureRange(*spell, lore.clientData);
-                bool found;
-                Position at;
-                if (const entries = lore.spellScriptTargets(spell.id, i))
-                    if (auto nearest = nearestNamedCreature(world_, me.position, reach, entries, me.guid, false))
-                    {
-                        at = nearest.position;
-                        found = true;
-                    }
-                if (!found && context !is null)
-                    if (const objects = spell.id in context.worldData.spellScriptObjects)
-                        if (auto object = nearestNamedGameObject(world_, me.position, reach, i, *objects, false))
+    /// Everyone around is shown the cast going off and its misses; the creatures hit hear of it.
+    private void showGo(ref CreatureGo s)
+    {
+        with (s)
+        {
+            auto targets = targetsOf(target);
+            if (namedShape == ImplicitTarget.enumUnitsScriptAoeAtDestLoc && hasNamedCenter)
+            {
+                targets.mask |= TargetFlags.destLocation;
+                targets.dest = [namedCenter.x, namedCenter.y, namedCenter.z];
+            }
+            else if (hasObjectDestination)
+            {
+                targets.mask |= TargetFlags.destLocation;
+                targets.dest = [objectDestination.x, objectDestination.y, objectDestination.z];
+            }
+            if (results.length || !remotePrimary || sentArea || remoteNamed.length)
+            {
+                auto displayed = results;
+                foreach (guid; remoteNamed)
+                    displayed ~= TargetResult(guid, SpellMissInfo.none);
+                world_.sendToObservers(me.guid, spellGoPacket(me.guid, spell.id, displayed, targets));
+            }
+            foreach (r; results) // the combat log's line for each miss, as for a player's spell
+                if (r.miss != SpellMissInfo.none)
+                    world_.sendToObservers(me.guid, spellMissLog(spell.id, me.guid, r.guid, r.miss));
+            // Creatures hit by a creature's spell hear of it, `SpellHit`, as they do of
+            // a player's; Whitemane's Scarlet Resurrection raising Mograine waits on it. Not the caster itself.
+            foreach (r; results)
+                if (r.miss == SpellMissInfo.none && r.guid != me.guid)
+                    if (auto hit = world_.creatureAt(r.guid))
+                        if (hit.ai !is null)
+                            hit.ai.spellHitBy(me.guid, spell.id, 1u << spell.casting.school, world_);
+            foreach (r; results)
+                if (r.miss != SpellMissInfo.none)
+                    missed[r.guid] = true;
+                else if (r.guid in attacked) // a hostile spell landed: what that ends (`AURA_INTERRUPT_FLAG_HOSTILE_ACTION`)
+                    if (auto other = world_.unit(r.guid))
+                        other.hostileSpellLanded();
+        }
+    }
+
+    /// The effects' shared state: the aura effects at each target, where a persistent area and a destination near what the spell names are.
+    private void prepareEffects(ref CreatureGo s)
+    {
+        with (s)
+        {
+            // The effects on each target they reached (`dmangos.world.spells.effects`, as a player's): each target's aura
+            // has the aura effects at it.
+            c.custom = custom;
+            c.spell = spell;
+            c.targets = targetsOf(target);
+            c.triggered = !takeMana;
+            c.active = true;
+            c.weaponRolls = weaponRolls;
+            c.gameObjectOrigin = objectOrigin;
+            foreach (i; 0 .. 3)
+            {
+                if (spell.effect[i] == SpellEffect.applyAreaAuraParty || spell.effect[i] == SpellEffect.applyAreaAuraPet)
+                    c.auraEffects[me.guid] |= cast(ubyte)(1 << i);
+                else if (spell.effect[i] == SpellEffect.applyAura)
+                    foreach (guid; reached[i])
+                        c.auraEffects[guid] |= cast(ubyte)(1 << i);
+            }
+            // A persistent area is made once, wherever its destination is, whoever stands there yet (CMaNGOS's
+            // `EffectPersistentAA` at `m_destPos`): at the target's place for an area at the destination (a creature's
+            // Blizzard at a player), else at the caster (Starfall around it).
+            foreach (i; 0 .. 3)
+                if (spell.effect[i] == SpellEffect.persistentAreaAura && !reached[i].length)
+                {
+                    reached[i] = [me.guid];
+                    const a = spell.implicitTargetA[i];
+                    if (!(c.targets.mask & TargetFlags.destLocation) && target != me.guid
+                        && a != ImplicitTarget.caster && a != ImplicitTarget.casterSource
+                        && a != ImplicitTarget.locationCasterDest)
+                        if (auto other = world_.unit(target))
                         {
-                            at = object.position;
+                            c.targets.mask |= TargetFlags.destLocation;
+                            c.targets.dest = [other.position.x, other.position.y, other.position.z];
+                        }
+                }
+            // A destination at what its spell names nearest it (`TARGET_LOCATION_SCRIPT_NEAR_CASTER`, `spell_script_target`,
+            // a creature before an object: CMaNGOS's `CheckScriptTargeting`), within its range: what it summons comes there
+            // (Rockwing Gargoyles at their statue, a firework at its launcher). None named or near: before it, as before.
+            foreach (i; 0 .. 3)
+                if (spell.effect[i] && spell.implicitTargetA[i] == ImplicitTarget.locationScriptNearCaster
+                        && !(c.targets.mask & TargetFlags.destLocation) && lore !is null)
+                {
+                    import dmangos.world.spells.scripttargets : namedCreatureRange, nearestNamedCreature, nearestNamedGameObject;
+
+                    const reach = namedCreatureRange(*spell, lore.clientData);
+                    bool found;
+                    Position at;
+                    if (const entries = lore.spellScriptTargets(spell.id, i))
+                        if (auto nearest = nearestNamedCreature(world_, me.position, reach, entries, me.guid, false))
+                        {
+                            at = nearest.position;
                             found = true;
                         }
-                if (found)
-                {
-                    c.targets.mask |= TargetFlags.destLocation;
-                    c.targets.dest = [at.x, at.y, at.z];
+                    if (!found && context !is null)
+                        if (const objects = spell.id in context.worldData.spellScriptObjects)
+                            if (auto object = nearestNamedGameObject(world_, me.position, reach, i, *objects, false))
+                            {
+                                at = object.position;
+                                found = true;
+                            }
+                    if (found)
+                    {
+                        c.targets.mask |= TargetFlags.destLocation;
+                        c.targets.dest = [at.x, at.y, at.z];
+                    }
                 }
-            }
-        auto caster = spellCaster();
-        foreach (i; 0 .. 3)
-        {
-            if (spell.effect[i] == SpellEffect.none)
-                continue;
-            foreach (guid; reached[i])
-            {
-                if (guid in missed || (remotePrimary && guid == target))
-                    continue;
-                if (!me.alive && !castOnDeath)
-                    return;
-                // A chain's later targets are struck less, each by the spell's multiplier (`SpellBounce`).
-                import std.algorithm.searching : countUntil;
+        }
+    }
 
-                const bounce = spell.casting.chainTarget[i] > 1 ? reached[i].countUntil(guid) : 0;
-                applyEffect(caster, spell, i, guid, c, bounce > 0 ? cast(uint) bounce : 0);
-            }
-        }
-        foreach (r; results) // its script hears whom it hit, once the effects are done (`SpellHitTarget`)
-            if (r.miss == SpellMissInfo.none && script !is null && me.alive)
-                script.spellHitTarget(this, r.guid, spell.id, 1u << spell.casting.school);
-        if (channelTarget.creature !is null)
+    /// The effects on each target they reached; false if the caster died on the way (and was not casting at its death).
+    private bool applyEffects(ref CreatureGo s)
+    {
+        import dmangos.world.spells.effects : applyEffect;
+
+        with (s)
         {
-            if (auto aura = channelTarget.creature.auras.find(spell.id, me.guid))
+            auto caster = spellCaster();
+            foreach (i; 0 .. 3)
             {
-                aura.channelToken = namedChannelSequence;
-                if (permanentNamedCreatureVisual(spell.id))
+                if (spell.effect[i] == SpellEffect.none)
+                    continue;
+                foreach (guid; reached[i])
                 {
-                    aura.detachedChannel = false;
-                    aura.duration = aura.maxDuration = namedVisualLifetimeMs;
+                    if (guid in missed || (remotePrimary && guid == target))
+                        continue;
+                    if (!me.alive && !castOnDeath)
+                        return false;
+                    // A chain's later targets are struck less, each by the spell's multiplier (`SpellBounce`).
+                    import std.algorithm.searching : countUntil;
+
+                    const bounce = spell.casting.chainTarget[i] > 1 ? reached[i].countUntil(guid) : 0;
+                    applyEffect(caster, spell, i, guid, c, bounce > 0 ? cast(uint) bounce : 0);
                 }
             }
-            else
-                finishCreatureChannel(true);
+            return true;
         }
-        if (me.alive && behaviour && scripts_.handles!CreatureCastFinished(behaviour))
-            raiseScript(CreatureCastFinished(spell.id));
-        world_.flushCreature(me);
+    }
+
+    /// Its script hears whom it hit, a channel at a named creature goes on (or ends), and its script hears the cast finished.
+    private void finishGo(ref CreatureGo s)
+    {
+        import dmangos.scripting.api : CreatureCastFinished;
+        import dmangos.world.spells.damage : namedVisualLifetimeMs, permanentNamedCreatureVisual;
+
+        with (s)
+        {
+            foreach (r; results) // its script hears whom it hit, once the effects are done (`SpellHitTarget`)
+                if (r.miss == SpellMissInfo.none && script !is null && me.alive)
+                    script.spellHitTarget(this, r.guid, spell.id, 1u << spell.casting.school);
+            if (channelTarget.creature !is null)
+            {
+                if (auto aura = channelTarget.creature.auras.find(spell.id, me.guid))
+                {
+                    aura.channelToken = namedChannelSequence;
+                    if (permanentNamedCreatureVisual(spell.id))
+                    {
+                        aura.detachedChannel = false;
+                        aura.duration = aura.maxDuration = namedVisualLifetimeMs;
+                    }
+                }
+                else
+                    finishCreatureChannel(true);
+            }
+            if (me.alive && behaviour && scripts_.handles!CreatureCastFinished(behaviour))
+                raiseScript(CreatureCastFinished(spell.id));
+            world_.flushCreature(me);
+        }
     }
 
     private bool sendCreatureAreaEffects(const(SpellInfo)* spell, ulong target, bool triggered, bool auraAbsent)

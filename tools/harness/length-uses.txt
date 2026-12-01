@@ -14,7 +14,6 @@ world/cluster/regionrecovery.d regionsChanged 122
 world/core/context.d makeMap 148
 world/core/map.d updateVisibility 209
 world/core/writebehind.d run 147
-world/creatures/casting.d go 372
 world/creatures/casting.d prepareCast 159
 world/creatures/casting.d targetsFor 188
 world/creatures/dbscripts.d executeScriptCommand 385
