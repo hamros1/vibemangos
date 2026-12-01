@@ -1,0 +1,145 @@
+/**
+ * A player's GM tickets and bug reports.
+ */
+module dmangos.world.social.tickethandlers;
+
+final class Tickets
+{
+    import dmangos.log : info;
+    import std.format : format;
+    import dmangos.protocol.chat : chatPacket;
+    import dmangos.world.session.opcodes : ChatType, Language;
+    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.world.data.database : TicketRecord;
+    import dmangos.protocol.ticket : ClientBug, ClientTicketCreate, ClientTicketUpdate;
+    import dmangos.world.character : Character;
+    import dmangos.world.session : Handles, WorldState;
+    import dmangos.bytes;
+
+    private Character me;
+
+    ///
+    this(Character me)
+    {
+        this.me = me;
+    }
+
+    /// Says `text` in the GM channel (`gm_client_channel`): to everyone in it, or (`toAll` false) to this player only.
+    package(dmangos.world) void ticketChannelSay(string text, bool toAll)
+    {
+        import dmangos.world.social.channelservice : ChannelOp;
+
+        const channel = me.env.settings.gmClientChannel;
+        if (channel.length == 0)
+            return;
+        if (toAll)
+            me.context.channelCommand(me, ChannelOp.forcedSay, channel, text);
+        else
+            me.deliver(chatPacket(ChatType.CHAT_MSG_CHANNEL, Language.LANG_UNIVERSAL, me.player.guid,
+                text, 0, channel));
+    }
+
+    /// The player's open ticket, if any.
+    package(dmangos.world) bool openTicket(uint playerLow, out TicketRecord ticket)
+    {
+        foreach (t; me.env.worldDatabase.tickets(false))
+            if (t.player == playerLow)
+            {
+                ticket = t;
+                return true;
+            }
+        return false;
+    }
+
+    private void ticketResult(imported!"dmangos.protocol.ticket".TicketAnswer answer, uint result)
+    {
+        me.deliver(imported!"dmangos.protocol.ticket".ticketResult(answer, result));
+    }
+
+    /**
+     * The player asks for help: its pending ticket goes (closed), and a new one is made with its words and
+     * where it stands; the GM channel hears of it ("GmTicket:1:id:level:name").
+     */
+    @Handles(Opcode.CMSG_GMTICKET_CREATE, WorldState.inWorld)
+    void handleTicketCreate(const ClientTicketCreate request)
+    {
+        import std.format : format;
+
+        enum uint createSuccess = 2;
+        TicketRecord t;
+        t.map = request.map;
+        t.x = request.x;
+        t.y = request.y;
+        t.z = request.z;
+        t.text = request.text;
+        TicketRecord pending;
+        if (openTicket(cast(uint) me.player.guid, pending))
+            me.env.worldDatabase.closeTicket(pending.id);
+        t.player = cast(uint) me.player.guid;
+        t.name = me.player.data.name;
+        t.level = me.player.data.level;
+        t.created = me.env.unixTime;
+        t.id = me.env.worldDatabase.addTicket(t);
+        if (!t.id)
+            return;
+        ticketResult(imported!"dmangos.protocol.ticket".TicketAnswer.created, createSuccess);
+        ticketChannelSay(format!"GmTicket:1:%s:%s:%s"(t.id, t.level, t.name), true);
+    }
+
+    /// The player changes its ticket's words; the GM channel hears of it ("GmTicket:7:id").
+    @Handles(Opcode.CMSG_GMTICKET_UPDATETEXT, WorldState.inWorld)
+    void handleTicketUpdate(const ClientTicketUpdate request)
+    {
+
+        enum uint updateSuccess = 4, updateError = 5;
+        TicketRecord t;
+        if (!openTicket(cast(uint) me.player.guid, t))
+            return ticketResult(imported!"dmangos.protocol.ticket".TicketAnswer.textUpdated, updateError);
+        me.env.worldDatabase.updateTicketText(t.id, request.text, me.env.unixTime);
+        ticketResult(imported!"dmangos.protocol.ticket".TicketAnswer.textUpdated, updateSuccess);
+        ticketChannelSay(format!"GmTicket:7:%s"(t.id), true);
+    }
+
+    /// The player takes its ticket back; the GM channel hears of it ("GmTicket:6:id").
+    @Handles(Opcode.CMSG_GMTICKET_DELETETICKET, WorldState.inWorld)
+    void handleTicketDelete()
+    {
+
+        enum uint ticketDeleted = 9;
+        TicketRecord t;
+        const had = openTicket(cast(uint) me.player.guid, t);
+        if (had)
+            me.env.worldDatabase.closeTicket(t.id);
+        ticketResult(imported!"dmangos.protocol.ticket".TicketAnswer.deleted, ticketDeleted);
+        if (had)
+            ticketChannelSay(format!"GmTicket:6:%s"(t.id), true);
+    }
+
+    /// The client asks for the player's ticket: its words, and how long it has waited.
+    @Handles(Opcode.CMSG_GMTICKET_GETTICKET, WorldState.inWorld)
+    void handleTicketGet()
+    {
+        enum uint hasText = 6, noTicket = 10;
+        TicketRecord t;
+        if (!openTicket(cast(uint) me.player.guid, t))
+            return ticketResult(imported!"dmangos.protocol.ticket".TicketAnswer.got, noTicket);
+        const days = (me.env.unixTime - t.created) / 86_400.0f;
+        me.deliver(imported!"dmangos.protocol.ticket".ticketText(hasText, t.text, days));
+    }
+
+    /// The client asks whether tickets are taken (`.gmTicket toggle`).
+    @Handles(Opcode.CMSG_GMTICKET_SYSTEMSTATUS, WorldState.inWorld)
+    void handleTicketSystemStatus()
+    {
+        ticketResult(imported!"dmangos.protocol.ticket".TicketAnswer.systemStatus, me.ticketDesk.on ? 1 : 0);
+    }
+
+    /// The client reports a bug or makes a suggestion: kept in `bugreport`.
+    @Handles(Opcode.CMSG_BUG, WorldState.inWorld)
+    void handleBug(const ClientBug request)
+    {
+        info!"%s: '%s' %s (%s)"(me.remoteAddress, me.player.data.name,
+            request.suggestion ? "made a suggestion" : "reported a bug", request.type);
+        me.env.worldDatabase.saveBugReport(request.type, request.content);
+    }
+}
