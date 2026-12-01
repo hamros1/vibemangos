@@ -177,7 +177,7 @@ final class GmTargets
         if (cluster.gmRemote is null)
             return 0;
         const order = gmOrder(op, text);
-        const nodes = context.otherNodes();
+        const nodes = context.remotePlayers.otherNodes();
         foreach (node; nodes)
             cluster.gmRemote(node, order);
         return nodes.length;
@@ -333,7 +333,7 @@ unittest
     context.cluster.toEveryoneElsewhere = (ushort opcode, bool, const(ubyte)[]) { elsewhere ~= opcode; };
     auto gm = loggedIn(context, db, 9, "Jaina", Position(-8940, -132, 83.5f), AccountLevel.administrator);
     gm.read();
-    context.presence(2, true, [PresenceEntry(0x55, "Faraway", 5, 1, 1, 10, 0, 12, 0, 0, ""),
+    context.remotePlayers.presence(2, true, [PresenceEntry(0x55, "Faraway", 5, 1, 1, 10, 0, 12, 0, 0, ""),
         PresenceEntry(0x56, "Keeper", 6, 1, 1, 60, 0, 12, PresenceFlags.staff | PresenceFlags.gmTag, 3, "",
         "az")], null);
 

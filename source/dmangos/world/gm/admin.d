@@ -708,7 +708,7 @@ bool handleMassSummonCommand(Character gm)
     }
     // Every other node of a cluster asks its own.
     if (gm.asGmTarget.gmEverywhere(GmRemoteOp.massSummon, format!"%u"(gm.player.data.zone)))
-        count += cast(uint) gm.context.remotePlayers.length;
+        count += cast(uint) gm.context.remotePlayers.all.length;
     gm.gmLog(format!"requested a mass summon of %u players."(count));
     return true;
 }

@@ -277,7 +277,7 @@ final class Chat
             candidates ~= WhoEntry(p.data.name, "", p.data.level, p.data.classId, p.data.race, p.data.zone,
                 cast(uint) env.clientData.teamForRace(p.data.race), who.security);
         }
-        foreach (ref r; context.remotePlayers)
+        foreach (ref r; context.remotePlayers.all)
             candidates ~= WhoEntry(r.entry.name, "", r.entry.level, r.entry.classId, r.entry.race, r.entry.zone,
                 cast(uint) env.clientData.teamForRace(r.entry.race), r.entry.security);
         const config = env.settings;

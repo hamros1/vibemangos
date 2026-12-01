@@ -39,7 +39,7 @@ bool handleSaveAllCommand(Character gm)
     }
     // Every other node of a cluster saves its own (counted by presence).
     if (gm.asGmTarget.gmEverywhere(GmRemoteOp.saveAll))
-        count += cast(uint) gm.context.remotePlayers.length;
+        count += cast(uint) gm.context.remotePlayers.all.length;
     const message = format!"Saved all %d online players in %d msec."(count, msecsSince(started));
     gm.gmActions.sendWorldText(message);
     gm.gmActions.sendWorldWideScreenText(message);

@@ -558,7 +558,7 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
 
     void presence(ushort peer, bool full, const(PresenceEntry)[] entries, const(ulong)[] gone)
     {
-        context.presence(peer, full, entries, gone);
+        context.remotePlayers.presence(peer, full, entries, gone);
     }
 
     void deliverTo(ushort peer, ulong guid, ushort opcode, const(ubyte)[] body_)
@@ -928,14 +928,14 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
     /// For the context: guild news for every other node.
     void sendGuildReload(uint guild)
     {
-        foreach (peer; context.otherNodes())
+        foreach (peer; context.remotePlayers.otherNodes())
             node.sendTo(peer, GuildReload(guild));
     }
 
     /// ditto
     void sendGuildBroadcast(uint guild, uint right, ushort opcode, const(ubyte)[] body_)
     {
-        foreach (peer; context.otherNodes())
+        foreach (peer; context.remotePlayers.otherNodes())
             node.sendTo(peer, GuildBroadcast(guild, right, opcode, body_.dup));
     }
 
@@ -975,7 +975,7 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
     /// For the context: a player here logged in or out; every other node hears of it, for its friends.
     void announceFriend(ulong guid, bool online, ubyte status, uint area, uint level, uint classId)
     {
-        foreach (peer; context.otherNodes())
+        foreach (peer; context.remotePlayers.otherNodes())
             node.sendTo(peer, FriendStatusChange(guid, online, status, area, level, classId));
     }
 

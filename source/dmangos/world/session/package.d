@@ -1519,7 +1519,7 @@ unittest
         sentFrom = from;
         assert(text == "hello");
     };
-    context.presence(2, true, [PresenceEntry(0x77, "Faraway", 9, 2, 7, 10, 0, 12, PresenceFlags.afk, 0, "brb")], null);
+    context.remotePlayers.presence(2, true, [PresenceEntry(0x77, "Faraway", 9, 2, 7, 10, 0, 12, PresenceFlags.afk, 0, "brb")], null);
     auto client = loggedIn(context, db, 7, "Whisperer", Position(0, 0, 0), AccountLevel.player, raceOrc, 0, 1,
         (ref CharacterData c) { c.classId = 7; }); // an orc shaman: what `newContext` can load
     assert(client.session.state == WorldState.inWorld);
