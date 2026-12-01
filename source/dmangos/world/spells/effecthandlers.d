@@ -78,16 +78,29 @@ unittest
 /// See the module documentation.
 final class SpellEffects
 {
-    import dmangos.world.character : Character;
+    import dmangos.world.character : Character, PlayerDirectory;
+    import dmangos.world.core.idsource : IdSource;
+    import dmangos.world.core.worldenvironment : WorldEnvironment;
+    import dmangos.world.objects.ships : Ships;
     import dmangos.world.session : Handles, WorldState;
     import dmangos.bytes;
 
     private Character me;
 
+    // What it uses of the world, handed at construction.
+    private WorldEnvironment env;
+    private Ships fleet;
+    private IdSource ids;
+    private PlayerDirectory players;
+
     ///
-    this(Character me)
+    this(Character me, WorldEnvironment env, Ships fleet, IdSource ids, PlayerDirectory players)
     {
         this.me = me;
+        this.env = env;
+        this.fleet = fleet;
+        this.ids = ids;
+        this.players = players;
     }
 
     import std.math : atan2, cos, isNaN, sin, sqrt;
@@ -123,7 +136,7 @@ final class SpellEffects
     {
         if (guid == me.player.guid)
             return me;
-        auto other = me.players.onlinePlayer(guid);
+        auto other = players.onlinePlayer(guid);
         return other !is null && other.player !is null && other.map is me.map ? other : null;
     }
 
@@ -175,7 +188,7 @@ final class SpellEffects
             if (auto creature = livingCreature(guid))
                 creature.ai.forget(me.player.guid, me.map);
         me.melee.threatenedBy = null;
-        me.melee.combatUntil = me.env.now();
+        me.melee.combatUntil = env.now();
         const flags = me.player.values.get!UNIT_FIELD_FLAGS;
         if (flags & UnitFlags.inCombat)
         {
@@ -199,12 +212,12 @@ final class SpellEffects
         const mine = me.melee.relatingNow(); // the player's relating
         foreach (creature; me.map.creaturesNear(me.player.position, reach))
             if (creature.alive && creature.ai !is null && creature.ai.castingAt(me.player.guid)
-                    && canAttack(mine, creature.ai.relatingOf, me.env.clientData))
+                    && canAttack(mine, creature.ai.relatingOf, env.clientData))
                 creature.ai.interruptCast();
         foreach (u; me.map.playersNear(me.player.position, reach))
         {
             auto other = u.session;
-            if (other is null || other is me || other.player is null || !canAttack(mine, other.melee.relatingNow(), me.env.clientData))
+            if (other is null || other is me || other.player is null || !canAttack(mine, other.melee.relatingNow(), env.clientData))
                 continue;
             if (other.spells.generic.active && other.spells.generic.targets.unit == me.player.guid)
                 other.spells.interruptCast(SpellCastResult.interrupted);
@@ -537,7 +550,7 @@ final class SpellEffects
         if (victim.kind == UnitKind.creature)
             me.melee.attack(victim.creature);
         else if (auto other = playerHere(target))
-            if (canAttack(me.melee.relatingNow(), other.melee.relatingNow(), me.env.clientData))
+            if (canAttack(me.melee.relatingNow(), other.melee.relatingNow(), env.clientData))
                 me.melee.attackPlayer(other);
     }
 
@@ -546,7 +559,7 @@ final class SpellEffects
     {
         me.player.movement.position = at;
         me.checkpoint = at;
-        me.checkpointTime = me.env.now();
+        me.checkpointTime = env.now();
         me.map.relocated(me);
     }
 
@@ -560,7 +573,7 @@ final class SpellEffects
         import dmangos.world.spells.casting : radius;
         import dmangos.world.spells.landing : blinkEnd;
 
-        const distance = me.spells.spellMod(SpellModOp.radius, spell, radius(*spell, i, me.env.clientData));
+        const distance = me.spells.spellMod(SpellModOp.radius, spell, radius(*spell, i, env.clientData));
         me.travel.commandTeleport(me.player.data.map, blinkEnd(me.map, me.player.position, distance));
     }
 
@@ -578,7 +591,7 @@ final class SpellEffects
         if (me.player.deathState == DeathState.ghost)
             return me.death.repopAtGraveyard();
         if (me.spells.spellIsReady(hearthstoneSpell) && me.player.inventory.count(hearthstoneItem) > 0)
-            if (const hearth = me.env.worldData.spells.spell(hearthstoneSpell))
+            if (const hearth = env.worldData.spells.spell(hearthstoneSpell))
             {
                 me.spells.castSpell(hearth, SpellTargets(TargetFlags.self, me.player.guid), true, 0);
                 return;
@@ -684,7 +697,7 @@ final class SpellEffects
                 {
                     ByteWriter object;
                     serialize(object, trap.spawn);
-                    trap.saveState(object, me.fleet.transportNow());
+                    trap.saveState(object, fleet.transportNow());
                     state.put(cast(ubyte) slot);
                     state.put(trapTimes[slot]);
                     state.put(cast(uint) object.length);
@@ -713,15 +726,15 @@ final class SpellEffects
             if (slot >= trapSlots.length || trapSlots[slot] || left <= elapsed)
                 continue;
             const spawn = deserialize!GameObjectSpawn(object);
-            const proto = spawn.entry in me.env.worldData.gameObjectTemplates;
+            const proto = spawn.entry in env.worldData.gameObjectTemplates;
             if (proto is null || proto.type != GameObjectType.trap || spawn.guid < temporaryCounterStart
                 || spawn.guid > 0xFF_FFFF || spawn.map != me.map.id
-                || !me.env.clientData.isValidMapCoord(spawn.map, spawn.x, spawn.y, spawn.z, spawn.orientation))
+                || !env.clientData.isValidMapCoord(spawn.map, spawn.x, spawn.y, spawn.z, spawn.orientation))
                 continue;
             auto trap = new GameObject(spawn, proto);
             trap.owner = me.player.guid;
             trap.instanceId = me.map.instanceId;
-            trap.loadState(object, me.fleet.transportNow());
+            trap.loadState(object, fleet.transportNow());
             trapSlots[slot] = trap.guid;
             trapTimes[slot] = left == int.max ? left : left - elapsed;
             me.map.addObject(trap);
@@ -741,19 +754,19 @@ final class SpellEffects
 
         const slot = cast(size_t)(spell.effect[i] - SpellEffect.summonObjectSlot1);
         const entry = cast(uint) spell.miscValue[i];
-        const t = entry in me.env.worldData.gameObjectTemplates;
+        const t = entry in env.worldData.gameObjectTemplates;
         if (slot >= trapSlots.length || t is null)
             return;
         removeTrap(slot);
         auto at = me.player.position;
         if (targets.mask & TargetFlags.destLocation)
             at = Position(targets.dest[0], targets.dest[1], targets.dest[2], at.orientation);
-        else if (const r = radius(*spell, i, me.env.clientData))
+        else if (const r = radius(*spell, i, env.clientData))
         {
             at.x += r * cos(at.orientation);
             at.y += r * sin(at.orientation);
         }
-        GameObjectSpawn spawn = {guid: me.ids.nextTemporaryCounter(), entry: entry, map: me.map.id, x: at.x, y: at.y,
+        GameObjectSpawn spawn = {guid: ids.nextTemporaryCounter(), entry: entry, map: me.map.id, x: at.x, y: at.y,
             z: at.z, orientation: at.orientation, respawnSeconds: -1};
         spawn.rotation = [0, 0, sin(at.orientation / 2), cos(at.orientation / 2)];
         auto go = new GameObject(spawn, t);
@@ -763,7 +776,7 @@ final class SpellEffects
         go.values.set!GAMEOBJECT_LEVEL(me.player.data.level);
         me.map.addObject(go);
         me.map.sendToObservers(go.guid, imported!"dmangos.protocol.gameobject".gameObjectSpawnAnim(go.guid));
-        const ms = me.spells.modDuration(spell, duration(*spell, me.env.clientData, me.player.data.level));
+        const ms = me.spells.modDuration(spell, duration(*spell, env.clientData, me.player.data.level));
         trapSlots[slot] = go.guid;
         trapTimes[slot] = ms > 0 ? ms : int.max;
         me.pets.checkpointSummons(true);
@@ -807,14 +820,14 @@ final class SpellEffects
             }
             const radius = go.trapRadius;
             const spellId = go.template_.trap.spell;
-            if (radius <= 0 || spellId == 0 || me.env.unixTime < go.trapReadyAt || go.lootState != GoLootState.ready)
+            if (radius <= 0 || spellId == 0 || env.unixTime < go.trapReadyAt || go.lootState != GoLootState.ready)
                 continue;
             const victim = trapVictim(go.position, radius);
             if (!victim)
                 continue;
             const oldReady = go.trapReadyAt;
             const oldUses = go.trapUses;
-            const spent = go.springTrapCharge(me.env.unixTime);
+            const spent = go.springTrapCharge(env.unixTime);
             if (!me.pets.checkpointSummons(true, spent ? guid : 0))
             {
                 go.trapReadyAt = oldReady;
@@ -844,7 +857,7 @@ final class SpellEffects
     /// The trap's spell, cast by its owner at `victim` from the trap's place.
     private void springTrap(GameObject go, uint spellId, ulong victim)
     {
-        const spell = me.env.worldData.spells.spell(spellId);
+        const spell = env.worldData.spells.spell(spellId);
         if (spell is null)
             return;
         auto targets = SpellTargets(cast(ushort)(TargetFlags.unit | TargetFlags.sourceLocation | TargetFlags.destLocation),

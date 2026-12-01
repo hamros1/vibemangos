@@ -47,16 +47,26 @@ struct GmSink
 /// See the module documentation.
 final class GmTargets
 {
-    import dmangos.world.character : Character;
+    import dmangos.world.character : Character, PlayerDirectory;
+    import dmangos.world.cluster.hooks : ClusterHooks;
+    import dmangos.world.core.context : WorldContext;
     import dmangos.world.session : Handles, WorldState;
     import dmangos.bytes;
 
     private Character me;
 
+    // What it uses of the world, handed at construction.
+    private ClusterHooks cluster;
+    private WorldContext context;
+    private PlayerDirectory players;
+
     ///
-    this(Character me)
+    this(Character me, ClusterHooks cluster, WorldContext context, PlayerDirectory players)
     {
         this.me = me;
+        this.cluster = cluster;
+        this.context = context;
+        this.players = players;
     }
 
     import std.conv : ConvException, to;
@@ -96,14 +106,14 @@ final class GmTargets
     /// Sends `op` to the node simulating `name`, if another node does; false if none.
     package(dmangos.world) bool gmElsewhere(string name, GmRemoteOp op, string text = null)
     {
-        if (me.cluster.gmRemote is null)
+        if (cluster.gmRemote is null)
             return false;
-        const remote = me.players.remotePlayer(name);
+        const remote = players.remotePlayer(name);
         if (remote is null)
             return false;
         auto order = gmOrder(op, text);
         order.target = remote.entry.guid;
-        me.cluster.gmRemote(remote.node, order);
+        cluster.gmRemote(remote.node, order);
         return true;
     }
 
@@ -164,12 +174,12 @@ final class GmTargets
     /// `op` for every other node of a cluster (`everywhere`), with this GM's place; how many nodes it went to.
     package(dmangos.world) size_t gmEverywhere(GmRemoteOp op, string text = null)
     {
-        if (me.cluster.gmRemote is null)
+        if (cluster.gmRemote is null)
             return 0;
         const order = gmOrder(op, text);
-        const nodes = me.context.otherNodes();
+        const nodes = context.otherNodes();
         foreach (node; nodes)
-            me.cluster.gmRemote(node, order);
+            cluster.gmRemote(node, order);
         return nodes.length;
     }
 
@@ -266,7 +276,7 @@ final class GmTargets
     {
         const oldName = me.player.data.name;
         me.player.data.name = newName;
-        me.context.renamed(me, oldName);
+        context.renamed(me, oldName);
         me.blueSystemMessage(format!"%s changed your name to '%s'."(gmName, newName));
         me.gmActions.savePlayer();
     }

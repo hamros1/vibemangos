@@ -122,16 +122,41 @@ final class ObjectUse
 
 
 
-    import dmangos.world.character : Character;
+    import dmangos.world.character : Character, PlayerDirectory;
+    import dmangos.world.cluster.hooks : ClusterHooks;
+    import dmangos.world.core.context : WorldContext;
+    import dmangos.world.core.idsource : IdSource;
+    import dmangos.world.core.scriptworld : ScriptWorld;
+    import dmangos.world.core.worldenvironment : WorldEnvironment;
     import dmangos.world.session : Handles, WorldState;
     import dmangos.bytes;
 
     private Character me;
 
+    // What it uses of the world, handed at construction.
+    private ClusterHooks cluster;
+    private WorldContext context;
+    private WorldEnvironment env;
+    private IdSource ids;
+    private PlayerDirectory players;
+    private ScriptWorld scripting;
+
     ///
-    this(Character me)
+    this(Character me,
+         ClusterHooks cluster,
+         WorldContext context,
+         WorldEnvironment env,
+         IdSource ids,
+         PlayerDirectory players,
+         ScriptWorld scripting)
     {
         this.me = me;
+        this.cluster = cluster;
+        this.context = context;
+        this.env = env;
+        this.ids = ids;
+        this.players = players;
+        this.scripting = scripting;
     }
 
     import dmangos.world.spells.ids;
@@ -268,14 +293,14 @@ final class ObjectUse
         if (me.zonePvp.objectUsed(go))
             return;
         // Its script first: it may handle the use itself.
-        if (me.context.objectScripts.gameObjectUsed(go, me.map, me.player.guid))
+        if (context.objectScripts.gameObjectUsed(go, me.map, me.player.guid))
             return;
         import dmangos.world.creatures.dbscripts : DbScriptType;
 
         // Its scripts: the template's, and (doors, buttons, goobers) the spawn's; the user the source.
-        me.scripting.startScript(DbScriptType.goTemplateUse, go.spawn.entry, me.map, me.player.guid, go.guid);
+        scripting.startScript(DbScriptType.goTemplateUse, go.spawn.entry, me.map, me.player.guid, go.guid);
         if (go.type == GameObjectType.door || go.type == GameObjectType.button || go.type == GameObjectType.goober)
-            me.scripting.startScript(DbScriptType.goUse, go.spawn.guid, me.map, me.player.guid, go.guid);
+            scripting.startScript(DbScriptType.goUse, go.spawn.guid, me.map, me.player.guid, go.guid);
         springLinkedTrap(go);
         uint spellId;
         switch (go.type)
@@ -325,14 +350,14 @@ final class ObjectUse
             go.activateGoober(me.map);
             me.map.wake(go.guid);
             if (const event = t.data[2]) // its event (`eventId`): the dungeon's script, the event's database script
-                me.scripting.scriptedEvent(event, me.map, me.player.guid, go.guid);
+                scripting.scriptedEvent(event, me.map, me.player.guid, go.guid);
             if (const page = t.data[7]) // show the page
             {
                 me.deliver(imported!"dmangos.protocol.gameobject".gameObjectPageText(go.guid));
             }
             // A quest objective: only while the quest it is for is under way.
             const questId = t.data[1];
-            if (questId > 0 && me.env.worldData.quests.quest(questId) !is null
+            if (questId > 0 && env.worldData.quests.quest(questId) !is null
                 && me.quests.questState(questId) != QuestState.incomplete)
                 return;
             rewardAtCast(go);
@@ -346,7 +371,7 @@ final class ObjectUse
             const t = go.template_;
             if (go.values.get!GAMEOBJECT_FLAGS & goFlagLocked)
                 return;
-            if (t.data[2] && go.owner != me.player.guid && !me.context.sameGroup(go.owner, me.player.guid))
+            if (t.data[2] && go.owner != me.player.guid && !context.sameGroup(go.owner, me.player.guid))
                 return;
             spellId = t.data[0];
             if (t.data[1] > 0 && ++go.casterUses >= t.data[1])
@@ -367,7 +392,7 @@ final class ObjectUse
         }
         // The spell it casts on its user.
         if (spellId)
-            if (const spell = me.env.worldData.spells.spell(spellId))
+            if (const spell = env.worldData.spells.spell(spellId))
                 me.spells.castSpell(spell, SpellTargets(TargetFlags.unit, me.player.guid), true, 0);
     }
 
@@ -426,7 +451,7 @@ final class ObjectUse
 
         if (!lockId)
             return SpellCastResult.ok;
-        const lock = me.env.clientData.locks.lookup(lockId);
+        const lock = env.clientData.locks.lookup(lockId);
         if (lock is null)
             return SpellCastResult.badTargets;
         bool needsKey;
@@ -515,7 +540,7 @@ final class ObjectUse
             import dmangos.scripting.api : ObjectFlag;
 
             if ((go.values.get!GAMEOBJECT_FLAGS & ObjectFlag.noInteract) || !me.map.seesTrap(me.player, go.guid, go.position)
-                || me.context.gameObjectTrapDisarmed(go, me.map, me.player.guid))
+                || context.gameObjectTrapDisarmed(go, me.map, me.player.guid))
                 return;
             if (go.owner)
                 me.map.removeObject(go.guid);
@@ -546,9 +571,9 @@ final class ObjectUse
                 return;
             go.loot = makeLoot(go);
             go.lootState = GoLootState.activated;
-            me.context.objectRespawns.saveOpenedChest(me.map, go);
+            context.objectRespawns.saveOpenedChest(me.map, go);
             me.map.wake(go.guid);
-            go.loot.beginQuestLootChecks(me.map.id, &me.ids.nextGameplaySequence, me.cluster.sendQuestLootCheck);
+            go.loot.beginQuestLootChecks(me.map.id, &ids.nextGameplaySequence, cluster.sendQuestLootCheck);
             if (go.loot is null)
                 return;
         }
@@ -569,7 +594,7 @@ final class ObjectUse
         import dmangos.world.creatures.npcdata : GossipOption;
         import dmangos.world.session.packets : GossipMessageItem, ServerGossipMessage;
 
-        const npcs = me.env.worldData.npcs;
+        const npcs = env.worldData.npcs;
         me.npcs.gossipMenuId = menuId;
         me.npcs.gossipItems = null;
         me.npcs.scriptGossipShown = false;
@@ -610,7 +635,7 @@ final class ObjectUse
         const item = me.npcs.gossipItems[index];
         // The player the source, the object the target (`Player::OnGossipSelect`).
         if (item.actionScript)
-            me.scripting.startScript(DbScriptType.gossip, item.actionScript, me.map, me.player.guid, go.guid,
+            scripting.startScript(DbScriptType.gossip, item.actionScript, me.map, me.player.guid, go.guid,
                 ScriptUnique.byTarget);
         if (item.optionId == GossipOption.questGiver)
         {
@@ -654,7 +679,7 @@ final class ObjectUse
         case GameObjectType.goober: trapEntry = go.template_.data[12]; break;
         default: return;
         }
-        const trapTemplate = trapEntry ? trapEntry in me.env.worldData.gameObjectTemplates : null;
+        const trapTemplate = trapEntry ? trapEntry in env.worldData.gameObjectTemplates : null;
         if (trapTemplate is null || trapTemplate.type != GameObjectType.trap)
             return;
         GameObject trap;
@@ -671,7 +696,7 @@ final class ObjectUse
                     }
                 }
         if (trap !is null)
-            return me.context.trapSprung(me.map, me, trap);
+            return context.trapSprung(me.map, me, trap);
         if (const spell = trapTemplate.data[3])
             me.spells.castTriggeredAt(spell, me.player.guid);
     }
@@ -684,10 +709,10 @@ final class ObjectUse
 
         auto loot = new Loot(go.guid, null);
         go.gatherSkill = me.player.skillValue(skillMining)[0];
-        bindChestLoot(me.context, me.map, go, loot);
+        bindChestLoot(context, me.map, go, loot);
         me.looting.setLootRights(loot, go.position);
         if (const id = go.lootId)
-            if (const template_ = me.env.worldData.loot.gameObject[id])
+            if (const template_ = env.worldData.loot.gameObject[id])
             {
                 bool meets(uint condition)
                 {
@@ -696,13 +721,13 @@ final class ObjectUse
 
                 bool allowed(ulong guid, const LootItem item)
                 {
-                    auto owner = me.players.onlinePlayer(guid);
+                    auto owner = players.onlinePlayer(guid);
                     if (item.quest)
                         return owner !is null && owner.quests.hasForItem(item.itemId);
                     return item.condition == 0 || (owner !is null && owner.npcs.conditionMet(item.condition));
                 }
 
-                loot.fill(template_, me.env.worldData.loot, me.env.worldData.items, me.map.random, &meets, &allowed);
+                loot.fill(template_, env.worldData.loot, env.worldData.items, me.map.random, &meets, &allowed);
             }
         go.despawnTimer = 5 * 60 * 1000; // gone 5 minutes after opening even if not emptied
         return loot;
@@ -765,7 +790,7 @@ final class ObjectUse
         {
         case GameObjectType.chest:
             if (const id = go.lootId)
-                if (const template_ = me.env.worldData.loot.gameObject[id])
+                if (const template_ = env.worldData.loot.gameObject[id])
                     foreach (item; questItems(template_))
                         if (me.quests.hasForItem(item))
                             return true;

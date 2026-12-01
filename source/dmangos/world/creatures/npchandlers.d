@@ -71,15 +71,37 @@ final class NpcServices
 {
     import dmangos.world.spells.auras : AuraInterrupt;
     import dmangos.world.character : Character;
+    import dmangos.world.cluster.hooks : ClusterHooks;
+    import dmangos.world.core.context : WorldContext;
+    import dmangos.world.core.idsource : IdSource;
+    import dmangos.world.core.scriptworld : ScriptWorld;
+    import dmangos.world.core.worldenvironment : WorldEnvironment;
     import dmangos.world.session : Handles, WorldState;
     import dmangos.bytes;
 
     private Character me;
 
+    // What it uses of the world, handed at construction.
+    private ClusterHooks cluster;
+    private WorldContext context;
+    private WorldEnvironment env;
+    private IdSource ids;
+    private ScriptWorld scripting;
+
     ///
-    this(Character me)
+    this(Character me,
+         ClusterHooks cluster,
+         WorldContext context,
+         WorldEnvironment env,
+         IdSource ids,
+         ScriptWorld scripting)
     {
         this.me = me;
+        this.cluster = cluster;
+        this.context = context;
+        this.env = env;
+        this.ids = ids;
+        this.scripting = scripting;
     }
 
     import dmangos.world.creatures.npchandlers : GossipItem;
@@ -130,7 +152,7 @@ package(dmangos.world):
     {
         if (me.transferring || !me.map.questSpawnVisible(me.player, guid))
             return null;
-        auto creature = me.context.npcFor(me.map.findObject(guid)); // a creature, or another node's
+        auto creature = context.npcFor(me.map.findObject(guid)); // a creature, or another node's
         if (creature is null)
             return null;
         me.auras.interrupt(AuraInterrupt.interacting); // talking to it (CMaNGOS's `DoInteraction`), even if it fails
@@ -155,7 +177,7 @@ package(dmangos.world):
         bool creatureInRange(uint entry, float range)
         {
             foreach (object; me.map.objectsNear(source.position, range))
-                if (auto other = me.context.npcFor(object))
+                if (auto other = context.npcFor(object))
                     if (other.npcTemplate.entry == entry && other.guid != source.guid)
                         return true;
             return false;
@@ -164,7 +186,7 @@ package(dmangos.world):
         import dmangos.world.creatures.motion : WaypointMovement;
 
         ConditionSubject subject = { player: me.player };
-        subject.worldCondition = &me.scripting.conditionWorldScript;
+        subject.worldCondition = &scripting.conditionWorldScript;
         if (source !is null)
         {
             subject.creatureInRange = &creatureInRange;
@@ -175,8 +197,8 @@ package(dmangos.world):
         if (auto where = me.map)
         {
             subject.worldState = &me.zonePvp.conditionWorldState;
-            subject.completedEncounter = (uint encounter) => me.scripting.conditionEncounterCompleted(where, encounter);
-            if (auto copy = me.scripting.instanceScript(where.instanceId))
+            subject.completedEncounter = (uint encounter) => scripting.conditionEncounterCompleted(where, encounter);
+            if (auto copy = scripting.instanceScript(where.instanceId))
                 subject.instanceCondition = &copy.condition;
         }
         return subject;
@@ -186,13 +208,13 @@ package(dmangos.world):
     package(dmangos.world) bool conditionMet(uint condition)
     {
         const subject = conditionSubject(null);
-        return me.env.worldData.npcs.conditions.satisfied(condition, subject, me.env.clientData);
+        return env.worldData.npcs.conditions.satisfied(condition, subject, env.clientData);
     }
 
     package(dmangos.world) bool conditionMet(uint conditionId, Npc source)
     {
         const subject = conditionSubject(source);
-        return me.env.worldData.npcs.conditions.satisfied(conditionId, subject, me.env.clientData);
+        return env.worldData.npcs.conditions.satisfied(conditionId, subject, env.clientData);
     }
 
     static bool isFemale(Npc creature)
@@ -287,7 +309,7 @@ package(dmangos.world):
     /// Prepares menu `menuId` of `creature`: the options whose conditions are met and whose services exist.
     void prepareGossipMenu(Npc creature, uint menuId)
     {
-        const npcs = me.env.worldData.npcs;
+        const npcs = env.worldData.npcs;
         gossipMenuId = menuId;
         gossipItems = null;
         const(GossipMenuOption)[] options = npcs.options.get(menuId, null);
@@ -364,7 +386,7 @@ package(dmangos.world):
         ServerGossipMessage message;
         message.guid = creature.guid;
         message.textId = gossipMenuId ? gossipTextId(gossipMenuId, creature)
-            : me.env.worldData.npcs.npcGossip.get(creature.spawnId, defaultGossipMessage);
+            : env.worldData.npcs.npcGossip.get(creature.spawnId, defaultGossipMessage);
         foreach (i, ref item; gossipItems)
             message.items ~= GossipMessageItem(cast(uint) i, cast(ubyte) item.icon, item.coded, item.message);
         message.quests = me.quests.questMenu.dup;
@@ -376,7 +398,7 @@ package(dmangos.world):
     /// A menu a creature's script built from its options, under `npc_text` `textId`.
     package(dmangos.world) void sendScriptGossip(ulong npc, uint textId, const(MenuOption)[] options, bool withQuests)
     {
-        auto creature = me.context.npcFor(me.map.findObject(npc));
+        auto creature = context.npcFor(me.map.findObject(npc));
         if (creature is null)
             return;
         gossipMenuId = 0;
@@ -398,7 +420,7 @@ package(dmangos.world):
         message.guid = creature.guid;
         message.textId = textId ? textId : creature.npcTemplate.gossipMenuId
             ? gossipTextId(creature.npcTemplate.gossipMenuId, creature)
-            : me.env.worldData.npcs.npcGossip.get(creature.spawnId, defaultGossipMessage);
+            : env.worldData.npcs.npcGossip.get(creature.spawnId, defaultGossipMessage);
         foreach (i, ref item; gossipItems)
             message.items ~= GossipMessageItem(cast(uint) i, cast(ubyte) item.icon, item.coded, item.message);
         message.quests = me.quests.questMenu.dup;
@@ -415,7 +437,7 @@ package(dmangos.world):
         import dmangos.world.creatures.dbscripts : DbScriptType, ScriptUnique;
 
         uint textId = defaultGossipMessage, lastCondition, scriptId;
-        foreach (ref text; me.env.worldData.npcs.menus.get(menuId, null))
+        foreach (ref text; env.worldData.npcs.menus.get(menuId, null))
             if ((!text.conditionId && !lastCondition)
                 || (text.conditionId > lastCondition && conditionMet(text.conditionId, creature)))
             {
@@ -424,7 +446,7 @@ package(dmangos.world):
                 scriptId = text.scriptId;
             }
         if (scriptId)
-            me.scripting.startScript(DbScriptType.gossip, scriptId, me.map, me.player.guid,
+            scripting.startScript(DbScriptType.gossip, scriptId, me.map, me.player.guid,
                 creature !is null ? creature.guid : source, ScriptUnique.byTarget);
         return textId;
     }
@@ -452,7 +474,7 @@ package(dmangos.world):
         {
             import dmangos.world.creatures.dbscripts : DbScriptType, ScriptUnique;
 
-            me.scripting.startScript(DbScriptType.gossip, item.actionScript, me.map, creature.guid, me.player.guid,
+            scripting.startScript(DbScriptType.gossip, item.actionScript, me.map, creature.guid, me.player.guid,
                 ScriptUnique.bySource);
         }
         switch (item.optionId)
@@ -550,7 +572,7 @@ package(dmangos.world):
     /// Marks point of interest `id` (`points_of_interest`) on the player's map.
     package(dmangos.world) void sendPointOfInterest(uint id)
     {
-        const poi = id in me.env.worldData.npcs.pointsOfInterest;
+        const poi = id in env.worldData.npcs.pointsOfInterest;
         if (poi is null)
         {
             warning!"points_of_interest %s does not exist"(id);
@@ -565,7 +587,7 @@ package(dmangos.world):
     {
         ServerNpcTextUpdate update;
         update.textId = request.textId;
-        const npcs = me.env.worldData.npcs;
+        const npcs = env.worldData.npcs;
         if (const text = request.textId in npcs.texts)
             foreach (i, ref option; text.options)
             {
@@ -603,14 +625,14 @@ package(dmangos.world):
         auto innkeeper = interactable(request.guid, NpcFlag.innkeeper);
         if (innkeeper is null)
             return;
-        const mapEntry = me.env.clientData.maps.lookup(me.player.data.map);
+        const mapEntry = env.clientData.maps.lookup(me.player.data.map);
         if (mapEntry is null || mapEntry.isDungeon || mapEntry.isBattleground)
             return;
         // What the Bind spell's effect does. Without map data, the zone stands for the area.
         const at = me.player.position;
         const bind = HomeBind(me.player.data.map, me.player.data.zone, at.x, at.y, at.z);
         me.player.data.homeBind = bind;
-        me.env.worldDatabase.updateHomeBind(me.player.data.guid, bind);
+        env.worldDatabase.updateHomeBind(me.player.data.guid, bind);
         me.send(ServerBindPointUpdate(bind.x, bind.y, bind.z, bind.map, bind.zone));
         me.send(ServerPlayerBound(innkeeper.guid, bind.zone));
         me.send(ServerTrainerBuySucceeded(innkeeper.guid, bindSpell));
@@ -637,7 +659,7 @@ package(dmangos.world):
     /// A trainer's spells: its own (`npc_trainer`), then its template's.
     package(dmangos.world) const(TrainerSpell)[] trainerSpells(Npc trainer)
     {
-        const npcs = me.env.worldData.npcs;
+        const npcs = env.worldData.npcs;
         return npcs.trainers.get(trainer.npcTemplate.entry, null)
             ~ npcs.trainerTemplates.get(trainer.npcTemplate.trainerTemplateId, null);
     }
@@ -699,7 +721,7 @@ package(dmangos.world):
     bool spellFitsClassAndRace(uint spell, out uint requiredLevel)
     {
         const raceMask = 1u << (me.player.data.race - 1), classMask = 1u << (me.player.data.classId - 1);
-        const abilities = me.env.clientData.abilitiesForSpell(spell);
+        const abilities = env.clientData.abilitiesForSpell(spell);
         if (abilities.length == 0)
             return true;
         foreach (ability; abilities)
@@ -707,7 +729,7 @@ package(dmangos.world):
             if ((ability.raceMask && !(ability.raceMask & raceMask))
                 || (ability.classMask && !(ability.classMask & classMask)))
                 continue;
-            foreach (entry; me.env.clientData.raceClassInfo(ability.skillId))
+            foreach (entry; env.clientData.raceClassInfo(ability.skillId))
                 if ((entry.raceMask & raceMask) && (entry.classMask & classMask))
                 {
                     enum uint skillFlagNotTrainable = 0x100;
@@ -728,11 +750,11 @@ package(dmangos.world):
     bool isProfessionSpell(uint id, bool primaryOnly)
     {
         enum uint skillFishing = 356, skillCooking = 185, skillFirstAid = 129;
-        const spell = me.env.worldData.spells.spell(id);
+        const spell = env.worldData.spells.spell(id);
         if (spell is null || spell.effect[1] != SpellEffect.skill)
             return false;
         const skill = cast(uint) spell.miscValue[1];
-        const line = me.env.clientData.skillLines.lookup(skill);
+        const line = env.clientData.skillLines.lookup(skill);
         const primary = line !is null && line.categoryId == SkillCategory.profession;
         return primary || (!primaryOnly && (skill == skillFishing || skill == skillCooking || skill == skillFirstAid));
     }
@@ -740,7 +762,7 @@ package(dmangos.world):
     /// Whether the spell is the first rank of a primary profession.
     bool isPrimaryProfessionFirstRank(uint id)
     {
-        return isProfessionSpell(id, true) && me.env.worldData.spells.rank(id) == 1;
+        return isProfessionSpell(id, true) && env.worldData.spells.rank(id) == 1;
     }
 
     /// How a trainer's spell shows for the player: known (gray), learnable (green), or not yet (red).
@@ -754,7 +776,7 @@ package(dmangos.world):
         uint ignored;
         if (!spellFitsClassAndRace(learned, ignored) || me.player.data.level < requiredLevel)
             return TrainerSpellState.red;
-        if (const chain = learned in me.env.worldData.spells.chains)
+        if (const chain = learned in env.worldData.spells.chains)
             if ((chain.prev && !me.player.hasSpell(chain.prev)) || (chain.req && !me.player.hasSpell(chain.req)))
                 return TrainerSpellState.red;
         if (trainerSpell.reqSkill && me.player.skillValue(trainerSpell.reqSkill)[0] < trainerSpell.reqSkillValue)
@@ -784,7 +806,7 @@ package(dmangos.world):
         ServerTrainerList list;
         list.trainer = guid;
         const discount = me.reputations.reputationPriceDiscount(trainer.npcValues.get!UNIT_FIELD_FACTIONTEMPLATE);
-        const spellData = me.env.worldData.spells;
+        const spellData = env.worldData.spells;
         foreach (ref trainerSpell; trainerSpells(trainer))
         {
             uint fitLevel;
@@ -814,7 +836,7 @@ package(dmangos.world):
             if (isProfessionSpell(trainerSpell.learnedSpell, false))
                 list.trainerType = TrainerType.tradeskills; // a list teaching professions shows as one
         }
-        list.greeting = me.env.worldData.npcs.trainerGreetings.get(trainer.npcTemplate.entry,
+        list.greeting = env.worldData.npcs.trainerGreetings.get(trainer.npcTemplate.entry,
             "Hello! Ready for some training?");
         me.send(list);
     }
@@ -860,8 +882,8 @@ package(dmangos.world):
         foreach (skill; me.player.skillList)
             currentSkills ~= NewSkill(skill[0], skill[1], skill[2]);
         KnownAbilities loaded;
-        auto builder = new CharacterBuilder(me.env.worldData, me.env.clientData, me.context.creationSettings,
-            &me.ids.nextItemGuid);
+        auto builder = new CharacterBuilder(env.worldData, env.clientData, context.creationSettings,
+            &ids.nextItemGuid);
         if (!builder.loadAbilities(me.player.data.race, me.player.data.classId, me.player.data.level, me.security,
             currentSkills, me.player.data.spells, loaded))
             return;
@@ -880,20 +902,20 @@ package(dmangos.world):
         const guid = me.player.data.guid;
         foreach (row; result.savedSpells)
         {
-            me.env.worldDatabase.saveSpell(guid, row.spell, row.active, row.disabled);
+            env.worldDatabase.saveSpell(guid, row.spell, row.active, row.disabled);
             me.player.recordSpellRow(row);
         }
         foreach (id; result.removedSpells)
         {
-            me.env.worldDatabase.deleteSpell(guid, id);
+            env.worldDatabase.deleteSpell(guid, id);
             me.player.forgetSpellRow(id);
         }
         foreach (row; result.savedSkills)
         {
-            me.env.worldDatabase.saveSkill(guid, row.skill, row.value, row.max);
+            env.worldDatabase.saveSkill(guid, row.skill, row.value, row.max);
             me.player.recordSkillRow(row);
         }
-        if (me.player.applyAbilities(result.abilities, me.env.worldData, me.env.clientData))
+        if (me.player.applyAbilities(result.abilities, env.worldData, env.clientData))
         {
             me.send(ServerSetProficiency(2, me.player.proficiency[0])); // ITEM_CLASS_WEAPON
             me.send(ServerSetProficiency(4, me.player.proficiency[1])); // ITEM_CLASS_ARMOR
@@ -910,7 +932,7 @@ package(dmangos.world):
     /// A vendor's items: its own (`npc_vendor`), then its template's, as the slots number them.
     const(VendorItem)[] vendorItems(Npc vendor)
     {
-        const npcs = me.env.worldData.npcs;
+        const npcs = env.worldData.npcs;
         return npcs.vendors.get(vendor.npcTemplate.entry, null)
             ~ npcs.vendorTemplates.get(vendor.npcTemplate.vendorTemplateId, null);
     }
@@ -949,7 +971,7 @@ package(dmangos.world):
         if (vendor is null)
             return;
         const standIn = cast(NpcStandIn) vendor;
-        const owner = standIn is null || me.cluster.reserveStock is null ? ushort(0) : standIn.owner;
+        const owner = standIn is null || cluster.reserveStock is null ? ushort(0) : standIn.owner;
         struct StockRead
         {
             size_t row;
@@ -961,7 +983,7 @@ package(dmangos.world):
         const discount = me.reputations.reputationPriceDiscount(vendor.npcValues.get!UNIT_FIELD_FACTIONTEMPLATE);
         foreach (i, ref vendorItem; vendorItems(vendor))
         {
-            const proto = vendorItem.item in me.env.worldData.items;
+            const proto = vendorItem.item in env.worldData.items;
             if (proto is null || !canSeeVendorItem(vendor, vendorItem, *proto))
                 continue;
             uint available = uint.max;
@@ -974,7 +996,7 @@ package(dmangos.world):
                 }
                 else
                     available = vendor.vendorItemCount(vendorItem.item, vendorItem.maxCount, vendorItem.incrTime,
-                        proto.buyCount, me.env.unixTime);
+                        proto.buyCount, env.unixTime);
             }
             list.items ~= VendorListItem(cast(uint) i + 1, vendorItem.item, proto.displayId, available,
                 cast(uint) floor(proto.details.buyPrice * discount), proto.maxDurability, proto.buyCount);
@@ -990,7 +1012,7 @@ package(dmangos.world):
         void readStock(StockRead read)
         {
             const item = list.items[read.row];
-            me.cluster.reserveStock(owner, me.map.id, guid, item.item, read.maxCount, read.incrTime, item.buyCount,
+            cluster.reserveStock(owner, me.map.id, guid, item.item, read.maxCount, read.incrTime, item.buyCount,
                 0, (bool found, uint count) {
                     if (found)
                         list.items[read.row].available = count;

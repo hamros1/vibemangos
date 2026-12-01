@@ -455,6 +455,9 @@ unittest
 final class Surroundings
 {
     import dmangos.world.character : Character;
+    import dmangos.world.core.context : WorldContext;
+    import dmangos.world.objects.ships : Ships;
+    import dmangos.world.social.group : Groups;
     import dmangos.world.session : Handles, WorldState;
 
     import dmangos.world.core.worldenvironment : WorldEnvironment;
@@ -463,11 +466,19 @@ final class Surroundings
 
     private WorldEnvironment env;
 
+    // What it uses of the world, handed at construction.
+    private WorldContext context;
+    private Ships fleet;
+    private Groups groups;
+
     ///
-    this(Character me, WorldEnvironment env)
+    this(Character me, WorldEnvironment env, WorldContext context, Ships fleet, Groups groups)
     {
         this.me = me;
         this.env = env;
+        this.context = context;
+        this.fleet = fleet;
+        this.groups = groups;
     }
 
     import dmangos.protocol.combat : environmentalDamageLog;
@@ -542,7 +553,7 @@ final class Surroundings
         ByteWriter state;
         state.put(me.map.id);
         state.put(me.map.instanceId);
-        state.put(me.fleet.transportNow());
+        state.put(fleet.transportNow());
         writeEnvironmentHandoff(state);
         state.put(fallingAtCheckpoint);
         return state.data;
@@ -555,7 +566,7 @@ final class Surroundings
 
         if (state.empty || state.read!uint != me.map.id || state.read!uint != me.map.instanceId)
             return;
-        const elapsed = cast(uint) max(0, cast(int)(me.fleet.transportNow() - state.read!uint));
+        const elapsed = cast(uint) max(0, cast(int)(fleet.transportNow() - state.read!uint));
         auto snapshot = deserialize!EnvironmentHandoff(state);
         foreach (ref timer; snapshot.timers)
         {
@@ -592,7 +603,7 @@ final class Surroundings
     {
         enum ubyte allLiquids = 0x0F; // MAP_ALL_LIQUIDS
 
-        auto terrain = me.context.terrain(me.player.data.map);
+        auto terrain = context.terrain(me.player.data.map);
         const p = me.player.position;
         const height = playerCollisionHeight();
         LiquidData liquid;
@@ -891,7 +902,7 @@ final class Surroundings
         const died = damage >= health;
         me.player.values.set!UNIT_FIELD_HEALTH(died ? 0 : health - damage);
         me.flushPlayerChanges();
-        if (auto group = me.groups.of(me.player.guid))
+        if (auto group = groups.of(me.player.guid))
             group.updatePlayerOutOfRange(me, GroupUpdate.currentHealth);
         if (died)
         {

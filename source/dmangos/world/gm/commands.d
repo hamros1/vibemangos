@@ -326,15 +326,20 @@ unittest
 final class Commands
 {
     import dmangos.world.character : Character;
+    import dmangos.world.core.worldenvironment : WorldEnvironment;
     import dmangos.world.session : Handles, WorldState;
     import dmangos.bytes;
 
     private Character me;
 
+    // What it uses of the world, handed at construction.
+    private WorldEnvironment env;
+
     ///
-    this(Character me)
+    this(Character me, WorldEnvironment env)
     {
         this.me = me;
+        this.env = env;
     }
 
     import std.format : format;
@@ -421,7 +426,7 @@ package(dmangos.world):
             return false;
         me.refreshGmAccess();
         const canOpen = me.gmAccess.grants.length != 0;
-        if (!canOpen && !me.env.settings.allowPlayerCommands)
+        if (!canOpen && !env.settings.allowPlayerCommands)
             return false;
         trace!"%s: '%s' (%s) typed %s"(me.remoteAddress, me.player.data.name, me.account.username, text);
 

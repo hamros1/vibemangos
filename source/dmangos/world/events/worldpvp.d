@@ -1139,15 +1139,29 @@ final class ZonePvp
 {
     import dmangos.world.character.reputationhandlers : Reputations;
     import dmangos.world.character : Character;
+    import dmangos.cluster.services : ServiceHost;
+    import dmangos.world.core.scriptworld : ScriptWorld;
+    import dmangos.world.core.worldenvironment : WorldEnvironment;
+    import dmangos.world.events.worldpvp : WorldPvpFollower;
     import dmangos.world.session : Handles, WorldState;
     import dmangos.bytes;
 
     private Character me;
 
+    // What it uses of the world, handed at construction.
+    private WorldEnvironment env;
+    private ScriptWorld scripting;
+    private ServiceHost services;
+    private WorldPvpFollower worldPvp;
+
     ///
-    this(Character me)
+    this(Character me, WorldEnvironment env, ScriptWorld scripting, ServiceHost services, WorldPvpFollower worldPvp)
     {
         this.me = me;
+        this.env = env;
+        this.scripting = scripting;
+        this.services = services;
+        this.worldPvp = worldPvp;
     }
 
     import dmangos.world.events.worldpvp;
@@ -1165,13 +1179,13 @@ final class ZonePvp
     {
         import dmangos.world.data.clientdata : Team;
 
-        return me.env.clientData.teamForRace(me.player.data.race) == Team.horde ? PvpTeam.horde : PvpTeam.alliance;
+        return env.clientData.teamForRace(me.player.data.race) == Team.horde ? PvpTeam.horde : PvpTeam.alliance;
     }
 
     /// World PvP's world states for this player in `zone` (`SMSG_INIT_WORLD_STATES`).
     package(dmangos.world) uint[2][] states(uint zone)
     {
-        return me.worldPvp.state.worldStates(zone, zone == zoneEasternPlaguelands ? tower : -1);
+        return worldPvp.state.worldStates(zone, zone == zoneEasternPlaguelands ? tower : -1);
     }
 
     package(dmangos.world) int conditionWorldState(uint id)
@@ -1179,7 +1193,7 @@ final class ZonePvp
         foreach (field; states(me.player.data.zone))
             if (field[0] == id)
                 return cast(int) field[1];
-        return me.scripting.conditionMapWorldState(me.map, id);
+        return scripting.conditionMapWorldState(me.map, id);
     }
 
     /**
@@ -1201,10 +1215,10 @@ final class ZonePvp
             ? towerInRange(p.x, p.y, p.z) : -1;
         if (near != tower)
         {
-            const before = me.worldPvp.state.worldStates(zoneEasternPlaguelands, tower);
+            const before = worldPvp.state.worldStates(zoneEasternPlaguelands, tower);
             tower = near;
             if (me.player.data.zone == zoneEasternPlaguelands)
-                sendWorldPvpChanges(before, me.worldPvp.state.worldStates(zoneEasternPlaguelands, near));
+                sendWorldPvpChanges(before, worldPvp.state.worldStates(zoneEasternPlaguelands, near));
         }
         const flying = (me.player.values.get!UNIT_FIELD_FLAGS & UnitFlags.taxiFlight) != 0;
         counted = near >= 0 && alive && me.pvp.isPvP && !flying && !me.player.auras.has(AuraType.modStealth)
@@ -1227,7 +1241,7 @@ final class ZonePvp
     {
         const zone = me.player.data.zone;
         const tower = zone == zoneEasternPlaguelands ? this.tower : -1;
-        sendWorldPvpChanges(before.worldStates(zone, tower), me.worldPvp.state.worldStates(zone, tower));
+        sendWorldPvpChanges(before.worldStates(zone, tower), worldPvp.state.worldStates(zone, tower));
         buffs();
     }
 
@@ -1251,7 +1265,7 @@ final class ZonePvp
     {
         import dmangos.world.character.player : DeathState;
 
-        const state = &me.worldPvp.state;
+        const state = &worldPvp.state;
         const team = this.team, zone = me.player.data.zone;
         const alive = me.player.deathState == DeathState.alive;
         const echoes = state.echoes(team, zone);
@@ -1329,7 +1343,7 @@ final class ZonePvp
         me.honor.addPoints(silithystHonorUnits * round(rankOneHonorAt(me.player.data.level)), HonorType.honorable);
         me.quests.scriptKillCredit(turnInCredit[team], 0);
         me.flushPlayerChanges();
-        me.services.call!(WorldPvpHost.silithyst)(SilithystTurnIn(team));
+        services.call!(WorldPvpHost.silithyst)(SilithystTurnIn(team));
         return true;
     }
 
@@ -1366,8 +1380,8 @@ final class ZonePvp
      */
     package(dmangos.world) const(imported!"dmangos.world.data.clientdata".WorldSafeLocsEntry)* graveyard(uint area)
     {
-        if (area != areaFungalVale || me.worldPvp.state.towers[Tower.crownGuard].holder != holderOf(team))
+        if (area != areaFungalVale || worldPvp.state.towers[Tower.crownGuard].holder != holderOf(team))
             return null;
-        return me.env.clientData.worldSafeLocs.lookup(crownGuardGraveyard);
+        return env.clientData.worldSafeLocs.lookup(crownGuardGraveyard);
     }
 }

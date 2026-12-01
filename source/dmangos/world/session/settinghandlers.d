@@ -10,20 +10,23 @@ final class ClientSettings
     import dmangos.world.core.defines : maxActionButtons;
     import dmangos.world.objects.updatefields : PLAYER_FIELD_BYTES;
     import dmangos.world.data.worlddata : CreateAction;
-    import dmangos.protocol.client : ClientSetActionBarToggles;
-    import dmangos.protocol.client : ClientSetActionButton;
-    import dmangos.protocol.client : ClientTutorialFlag;
+    import dmangos.protocol.client : ClientSetActionBarToggles, ClientSetActionButton, ClientTutorialFlag;
     import dmangos.world.session.opcodes : Opcode;
     import dmangos.world.character : Character;
+    import dmangos.world.core.worldenvironment : WorldEnvironment;
     import dmangos.world.session : Handles, WorldState;
     import dmangos.bytes;
 
     private Character me;
 
+    // What it uses of the world, handed at construction.
+    private WorldEnvironment env;
+
     ///
-    this(Character me)
+    this(Character me, WorldEnvironment env)
     {
         this.me = me;
+        this.env = env;
     }
 
     /// Whether the client's settings of `type` are the character's (else the account's): types 1, 3, 5, 6, 7.
@@ -55,7 +58,7 @@ final class ClientSettings
             while (data.length && data[$ - 1] == 0)
                 data = data[0 .. $ - 1];
         }
-        me.env.worldDatabase.saveAccountData(perCharacter, owner, type, me.env.unixTime, data);
+        env.worldDatabase.saveAccountData(perCharacter, owner, type, env.unixTime, data);
     }
 
     /// The client asks for its settings of a type: `SMSG_UPDATE_ACCOUNT_DATA`, compressed.
@@ -66,7 +69,7 @@ final class ClientSettings
             return;
         const perCharacter = perCharacterData(request.type);
         const owner = perCharacter ? cast(uint) me.player.guid : me.account.id;
-        const data = me.env.worldDatabase.accountData(perCharacter, owner, request.type);
+        const data = env.worldDatabase.accountData(perCharacter, owner, request.type);
         me.deliver(imported!"dmangos.protocol.client".updateAccountData(request.type, data));
     }
 
@@ -99,14 +102,14 @@ final class ClientSettings
             return;
         const action = request.packed & 0x00FF_FFFF;
         const type = cast(ubyte)(request.packed >> 24);
-        if (request.packed != 0 && !me.env.worldData.isActionButtonDataValid(CreateAction(request.button, action, type)))
+        if (request.packed != 0 && !env.worldData.isActionButtonDataValid(CreateAction(request.button, action, type)))
         {
             warning!"%s: '%s' tried to put invalid action %s (type %s) on button %s"(me.remoteAddress,
                 me.player.data.name, action, type, request.button);
             return;
         }
         me.player.actionButtons[request.button] = request.packed;
-        me.env.worldDatabase.setActionButton(me.player.data.guid, request.button, action, type);
+        env.worldDatabase.setActionButton(me.player.data.guid, request.button, action, type);
     }
 
     @Handles(Opcode.CMSG_SET_ACTIONBAR_TOGGLES, WorldState.inWorld)
@@ -122,7 +125,7 @@ final class ClientSettings
         if (request.flag >= 32 * me.player.data.tutorials.length)
             return;
         me.player.data.tutorials[request.flag / 32] |= 1u << (request.flag % 32);
-        me.env.worldDatabase.saveTutorials(me.account.id, me.player.data.tutorials);
+        env.worldDatabase.saveTutorials(me.account.id, me.player.data.tutorials);
     }
 
     /// Marks every tutorial as seen.
@@ -130,7 +133,7 @@ final class ClientSettings
     void handleTutorialClear()
     {
         me.player.data.tutorials[] = uint.max;
-        me.env.worldDatabase.saveTutorials(me.account.id, me.player.data.tutorials);
+        env.worldDatabase.saveTutorials(me.account.id, me.player.data.tutorials);
     }
 
     /// Shows every tutorial again.
@@ -138,6 +141,6 @@ final class ClientSettings
     void handleTutorialReset()
     {
         me.player.data.tutorials[] = 0;
-        me.env.worldDatabase.saveTutorials(me.account.id, me.player.data.tutorials);
+        env.worldDatabase.saveTutorials(me.account.id, me.player.data.tutorials);
     }
 }

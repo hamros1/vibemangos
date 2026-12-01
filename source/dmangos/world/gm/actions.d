@@ -11,15 +11,26 @@ module dmangos.world.gm.actions;
 final class GmActions
 {
     import dmangos.world.character : Character;
+    import dmangos.world.core.context : WorldContext;
+    import dmangos.world.core.worldenvironment : WorldEnvironment;
+    import dmangos.world.social.group : Groups;
     import dmangos.world.session : Handles, WorldState;
     import dmangos.bytes;
 
     private Character me;
 
+    // What it uses of the world, handed at construction.
+    private WorldContext context;
+    private WorldEnvironment env;
+    private Groups groups;
+
     ///
-    this(Character me)
+    this(Character me, WorldContext context, WorldEnvironment env, Groups groups)
     {
         this.me = me;
+        this.context = context;
+        this.env = env;
+        this.groups = groups;
     }
 
     import dmangos.bytes : ByteWriter;
@@ -37,7 +48,7 @@ package(dmangos.world):
     package(dmangos.world) void applyLevel(uint level)
     {
         const changed = level != me.player.data.level;
-        const info = me.player.changeLevel(level, me.env.worldData, me.env.clientData);
+        const info = me.player.changeLevel(level, env.worldData, env.clientData);
         if (changed)
             me.player.restartLevelTime(me.secondsInWorld()); // the time played at this level starts again
         me.send(info);
@@ -45,7 +56,7 @@ package(dmangos.world):
             levelRewardLetter(level);
         me.flushPlayerChanges();
         me.pets.ownerLevelChanged();
-        if (auto group = me.groups.of(me.player.guid))
+        if (auto group = groups.of(me.player.guid))
             group.updatePlayerOutOfRange(me, GroupUpdate.level | GroupUpdate.currentHealth | GroupUpdate.maxHealth
                 | GroupUpdate.powerType);
     }
@@ -58,10 +69,10 @@ package(dmangos.world):
     void levelRewardLetter(uint level)
     {
         const raceMask = 1u << (me.player.data.race - 1);
-        foreach (const ref reward; me.env.worldData.levelRewardMails.get(level, null))
-            if ((reward.raceMask & raceMask) && me.env.clientData.mailTemplates.lookup(reward.mailTemplate) !is null)
+        foreach (const ref reward; env.worldData.levelRewardMails.get(level, null))
+            if ((reward.raceMask & raceMask) && env.clientData.mailTemplates.lookup(reward.mailTemplate) !is null)
             {
-                me.context.templateLetter(reward.mailTemplate, reward.sender, me.player.data.guid);
+                context.templateLetter(reward.mailTemplate, reward.sender, me.player.data.guid);
                 break; // one letter a level (`GetMailLevelReward`)
             }
     }
@@ -96,11 +107,11 @@ package(dmangos.world):
     /// A spell learned by a GM's command: the spellbook, `SMSG_LEARNED_SPELL`, and `character_spell`.
     package(dmangos.world) bool learn(uint spell)
     {
-        if (me.player.knowsSpell(spell) || me.env.worldData.spells.spell(spell) is null)
+        if (me.player.knowsSpell(spell) || env.worldData.spells.spell(spell) is null)
             return false;
         me.player.spells ~= spell;
         me.send(ServerLearnedSpell(spell));
-        me.env.worldDatabase.saveSpell(me.player.data.guid, spell, true, false);
+        env.worldDatabase.saveSpell(me.player.data.guid, spell, true, false);
         me.player.recordSpellRow(NewSpell(spell, true, false));
         // A primary profession takes one of the free slots, while there is one (`Player::learnSpell`).
         const free = me.player.values.get!PLAYER_CHARACTER_POINTS2;
@@ -118,12 +129,12 @@ package(dmangos.world):
             return false;
         me.player.spells = me.player.spells.remove!(id => id == spell);
         me.send(ServerRemovedSpell(cast(ushort) spell));
-        me.env.worldDatabase.deleteSpell(me.player.data.guid, spell);
+        env.worldDatabase.deleteSpell(me.player.data.guid, spell);
         me.player.forgetSpellRow(spell);
         // A primary profession forgotten gives its slot back, up to the most (`Player::removeSpell`).
         if (me.npcs.isPrimaryProfessionFirstRank(spell))
         {
-            const settings = me.context.creationSettings;
+            const settings = context.creationSettings;
             const most = cast(uint) me.security < settings.gmIgnoreMaxPrimarySkills ? settings.maxPrimaryTradeSkill : 10;
             const free = me.player.values.get!PLAYER_CHARACTER_POINTS2 + 1;
             if (free <= most)
@@ -138,7 +149,7 @@ package(dmangos.world):
         if (!me.player.setSkill(skill, value, maximum))
             return false;
         me.flushPlayerChanges();
-        me.env.worldDatabase.saveSkill(me.player.data.guid, skill, value, maximum);
+        env.worldDatabase.saveSkill(me.player.data.guid, skill, value, maximum);
         me.player.recordSkillRow(NewSkill(skill, value, maximum));
         return true;
     }
@@ -180,9 +191,9 @@ package(dmangos.world):
     package(dmangos.world) void savePlayer()
     {
         const progress = me.player.progress(me.secondsInWorld());
-        me.env.worldDatabase.saveProgress(progress);
+        env.worldDatabase.saveProgress(progress);
         savePlayerDetails();
-        if (me.env.settings.cluster.enabled)
+        if (env.settings.cluster.enabled)
             me.pets.checkpointPet();
         me.pets.checkpointSummons();
         me.saveTimer.reset();
@@ -207,7 +218,7 @@ package(dmangos.world):
     /// A system message to staff announcement recipients.
     package(dmangos.world) void sendGmWorldText(string text)
     {
-        me.context.toEveryone(chatPacket(ChatType.CHAT_MSG_SYSTEM, Language.LANG_UNIVERSAL, 0,
+        context.toEveryone(chatPacket(ChatType.CHAT_MSG_SYSTEM, Language.LANG_UNIVERSAL, 0,
             text), true);
     }
 
@@ -220,12 +231,12 @@ package(dmangos.world):
     /// Sends a body to everyone in the world, on every node.
     package(dmangos.world) void toEveryone(Opcode opcode, const(ubyte)[] body_)
     {
-        me.context.toEveryone(opcode, body_);
+        context.toEveryone(opcode, body_);
     }
 
     /// ditto, a packet of `dmangos.protocol`
     package(dmangos.world) void toEveryone(const imported!"dmangos.protocol.packet".Packet packet)
     {
-        me.context.toEveryone(packet);
+        context.toEveryone(packet);
     }
 }

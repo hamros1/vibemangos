@@ -138,18 +138,50 @@ bool validPetName(string name) @safe
 final class Pets
 {
     import dmangos.world.character.player : DeathState;
-    import core.time : Duration;
-    import core.time : MonoTime;
-    import dmangos.world.character : Character;
+    import core.time : Duration, MonoTime;
+    import dmangos.world.character : Character, PlayerDirectory;
+    import dmangos.world.cluster.hooks : ClusterHooks;
+    import dmangos.world.core.context : WorldContext;
+    import dmangos.world.core.idsource : IdSource;
+    import dmangos.world.core.worldenvironment : WorldEnvironment;
+    import dmangos.world.objects.ships : Ships;
+    import dmangos.world.social.group : Groups;
+    import dmangos.world.spells.remotespells : RemoteSpells;
     import dmangos.world.session : Handles, WorldState;
     import dmangos.bytes;
 
     private Character me;
 
+    // What it uses of the world, handed at construction.
+    private ClusterHooks cluster;
+    private WorldContext context;
+    private WorldEnvironment env;
+    private Ships fleet;
+    private Groups groups;
+    private IdSource ids;
+    private PlayerDirectory players;
+    private RemoteSpells remoteSpells;
+
     ///
-    this(Character me)
+    this(Character me,
+         ClusterHooks cluster,
+         WorldContext context,
+         WorldEnvironment env,
+         Ships fleet,
+         Groups groups,
+         IdSource ids,
+         PlayerDirectory players,
+         RemoteSpells remoteSpells)
     {
         this.me = me;
+        this.cluster = cluster;
+        this.context = context;
+        this.env = env;
+        this.fleet = fleet;
+        this.groups = groups;
+        this.ids = ids;
+        this.players = players;
+        this.remoteSpells = remoteSpells;
     }
 
     import dmangos.protocol.pet : ClientPetAction, ClientPetCancelAura, ClientPetCastSpell, ClientPetNameQuery,
@@ -211,7 +243,7 @@ final class Pets
     {
         if (!stableSlotsRead)
         {
-            stableSlots_ = me.env.worldDatabase.loadStableSlots(me.player.data.guid);
+            stableSlots_ = env.worldDatabase.loadStableSlots(me.player.data.guid);
             stableSlotsRead = true;
         }
         return stableSlots_;
@@ -220,7 +252,7 @@ final class Pets
     /// The saved pets of this player.
     private PetRecord[] savedPets()
     {
-        return me.env.worldDatabase.loadPets(me.player.data.guid);
+        return env.worldDatabase.loadPets(me.player.data.guid);
     }
 
     /**
@@ -264,18 +296,18 @@ final class Pets
         auto state = creature.petData;
         const t = creature.template_;
         const statsEntry = state.type == PetType.hunter ? 1 : t.entry;
-        const classStats = classStatsKey(level, t.unitClass) in me.env.worldData.creatureClassStats;
+        const classStats = classStatsKey(level, t.unitClass) in env.worldData.creatureClassStats;
         float minScale = 0, maxScale = 0;
         uint minScaleLevel, maxScaleLevel;
         if (state.type == PetType.hunter)
-            if (const family = me.env.clientData.creatureFamilies.lookup(t.family))
+            if (const family = env.clientData.creatureFamilies.lookup(t.family))
             {
                 minScale = family.minScale;
                 maxScale = family.maxScale;
                 minScaleLevel = family.minScaleLevel;
                 maxScaleLevel = family.maxScaleLevel;
             }
-        const s = petStats(state.type, *t, level, me.env.worldData.pets.statsFor(statsEntry, level), classStats,
+        const s = petStats(state.type, *t, level, env.worldData.pets.statsFor(statsEntry, level), classStats,
             minScale, minScaleLevel, maxScale, maxScaleLevel);
         ref v = creature.values;
         v.set!UNIT_FIELD_LEVEL(level);
@@ -296,7 +328,7 @@ final class Pets
     /// The experience a pet needs for its next level: a quarter of what a player needs.
     private uint xpForLevel(uint level)
     {
-        return level < me.env.worldData.xpForNextLevel.length ? me.env.worldData.xpForNextLevel[level] / 4 : 0;
+        return level < env.worldData.xpForNextLevel.length ? env.worldData.xpForNextLevel[level] / 4 : 0;
     }
 
     /**
@@ -310,7 +342,7 @@ final class Pets
     {
         import dmangos.world.objects : counterOf;
 
-        auto creature = me.context.makePetCreature(me.map, entry, state.number,
+        auto creature = context.makePetCreature(me.map, entry, state.number,
             handoff.guid ? handoff.movement.position : spawnPosition(), handoff.guid ? counterOf(handoff.guid) : 0);
         if (creature is null)
             return null;
@@ -327,7 +359,7 @@ final class Pets
         // The owner's faction, and the flags of something a player controls.
         const faction = me.player.values.get!UNIT_FIELD_FACTIONTEMPLATE;
         v.set!UNIT_FIELD_FACTIONTEMPLATE(faction);
-        creature.factionTemplate = me.env.clientData.factionTemplates.lookup(faction);
+        creature.factionTemplate = env.clientData.factionTemplates.lookup(faction);
         v.set!UNIT_NPC_FLAGS(0u);
         v.set!UNIT_DYNAMIC_FLAGS(0u);
         uint flags = UnitFlags.playerControlled | (me.player.values.get!UNIT_FIELD_FLAGS & UnitFlags.pvp);
@@ -340,7 +372,7 @@ final class Pets
         // cursor over a pet without it.
         v.set!UNIT_FIELD_CREATEDBY(me.player.guid);
         v.set!UNIT_FIELD_PETNUMBER(state.number);
-        v.set!UNIT_FIELD_PET_NAME_TIMESTAMP(cast(uint) me.env.unixTime);
+        v.set!UNIT_FIELD_PET_NAME_TIMESTAMP(cast(uint) env.unixTime);
         v.set!UNIT_CREATED_BY_SPELL(state.createdBySpell);
         if (state.type == PetType.hunter)
         {
@@ -378,7 +410,7 @@ final class Pets
         // What only its owner sees, now that it is there.
         if (state.type == PetType.hunter)
         {
-            const atMost = level >= me.env.settings.maxPlayerLevel;
+            const atMost = level >= env.settings.maxPlayerLevel;
             v.set!UNIT_FIELD_PETEXPERIENCE(atMost ? 0 : exp);
             v.set!UNIT_FIELD_PETNEXTLEVELEXP(atMost ? 1000 : xpForLevel(level));
         }
@@ -401,7 +433,7 @@ final class Pets
     private bool load(const PetRecord r, bool fullHealth = false, uint healthPercent = 0,
         const PetPossessionHandoff handoff = PetPossessionHandoff.init)
     {
-        const t = r.entry in me.env.worldData.creatureTemplates;
+        const t = r.entry in env.worldData.creatureTemplates;
         if (t is null)
             return false;
         if (r.type == PetType.hunter && !isTameable(*t))
@@ -418,7 +450,7 @@ final class Pets
         uint level = r.level;
         if (r.type == PetType.summon || level > me.player.data.level)
             level = me.player.data.level;
-        const savedAuras = me.env.worldDatabase.loadPetAuras(r.id), savedCooldowns = me.env.worldDatabase.loadPetCooldowns(r.id);
+        const savedAuras = env.worldDatabase.loadPetAuras(r.id), savedCooldowns = env.worldDatabase.loadPetCooldowns(r.id);
         auto state = PetState.from(r, me.player.guid);
         auto creature = bring(state, r.entry, r.modelId, level, r.exp, cast(ReactState) r.reactState,
             r.health == 0 && healthPercent ? 1 : health, mana, focus, handoff,
@@ -457,19 +489,19 @@ final class Pets
             state.happiness = v.get!UNIT_FIELD_POWER1(4);
         auto r = state.record(pet_.template_.entry, v.get!UNIT_FIELD_NATIVEDISPLAYID, v.get!UNIT_FIELD_LEVEL,
             v.get!UNIT_FIELD_PETEXPERIENCE, pet_.ai.react, pet_.alive ? v.get!UNIT_FIELD_HEALTH : 0, power, slot,
-            me.env.unixTime);
+            env.unixTime);
         if (reconcileSlots)
             foreach (other; savedPets())
             {
                 if (other.id == r.id)
                     continue;
                 if (slot >= PetSlot.firstStable && slot <= PetSlot.lastStable && other.slot == slot)
-                    me.env.worldDatabase.setPetSlot(me.player.data.guid, other.id, PetSlot.notInSlot);
+                    env.worldDatabase.setPetSlot(me.player.data.guid, other.id, PetSlot.notInSlot);
                 else if (state.type == PetType.hunter && (slot == PetSlot.current || slot > PetSlot.lastStable)
                     && (other.slot == PetSlot.current || other.slot > PetSlot.lastStable))
-                    me.env.worldDatabase.deletePet(me.player.data.guid, other.id);
+                    env.worldDatabase.deletePet(me.player.data.guid, other.id);
             }
-        me.env.worldDatabase.savePet(r);
+        env.worldDatabase.savePet(r);
         saveAurasAndCooldowns(r.id);
     }
 
@@ -489,13 +521,13 @@ final class Pets
                     && (pet_ !is charmed_ || aura.spell.id != charmSpell || aura.caster != me.player.guid))
                     rows ~= AuraRecord(aura.caster, aura.spell.id, aura.stacks, aura.amount, aura.periodTimer,
                         aura.maxDuration, aura.duration, aura.savedEffectMask, aura.charges);
-        me.env.worldDatabase.savePetAuras(id, rows);
+        env.worldDatabase.savePetAuras(id, rows);
         ulong[2][] cooldowns;
-        const now = me.env.unixTime;
+        const now = env.unixTime;
         foreach (spell, ms; pet_.ai.petCooldowns)
             if (ms >= 1000)
                 cooldowns ~= [ulong(spell), cast(ulong)(now + ms / 1000)];
-        me.env.worldDatabase.savePetCooldowns(id, cooldowns);
+        env.worldDatabase.savePetCooldowns(id, cooldowns);
     }
 
     /// The pet's saved auras (with the time they had left) and cooldowns (read before it came: it is saved as it comes), on it.
@@ -505,7 +537,7 @@ final class Pets
 
         foreach (ref row; auras)
         {
-            const spell = me.env.worldData.spells.spell(row.spell);
+            const spell = env.worldData.spells.spell(row.spell);
             if (spell is null || row.remaining == 0)
                 continue;
             auto aura = makeAura(spell, row.caster, pet_.values.get!UNIT_FIELD_LEVEL, row.maxDuration,
@@ -520,14 +552,14 @@ final class Pets
             bool isNew;
             pet_.auras.apply(aura, pet_.values, isNew);
         }
-        const now = me.env.unixTime;
+        const now = env.unixTime;
         foreach (c; cooldowns)
             if (c[1] > now)
             {
                 const left = cast(int)((c[1] - now) * 1000);
                 pet_.ai.petCooldowns[cast(uint) c[0]] = left;
                 // Its category waits as long (the spells sharing it), no longer than the category's own time.
-                if (const info = me.env.worldData.spells.spell(cast(uint) c[0]))
+                if (const info = env.worldData.spells.spell(cast(uint) c[0]))
                     if (info.category && info.categoryRecoveryTime)
                         pet_.ai.petCategoryCooldowns[info.category] = left < info.categoryRecoveryTime ? left
                             : info.categoryRecoveryTime;
@@ -546,7 +578,7 @@ final class Pets
             return endCharm();
         auto state = petState();
         if (deleted)
-            me.env.worldDatabase.deletePet(me.player.data.guid, state.number);
+            env.worldDatabase.deletePet(me.player.data.guid, state.number);
         else if (save)
             write(slot);
         if (pet_.ai !is null && pet_.alive)
@@ -594,7 +626,7 @@ final class Pets
     package(dmangos.world) void learnsSpell(uint spell, bool learns)
     {
         auto state = petState();
-        const info = me.env.worldData.spells.spell(spell);
+        const info = env.worldData.spells.spell(spell);
         if (state is null || info is null)
             return;
         if (learns)
@@ -613,7 +645,7 @@ final class Pets
             return;
         state.name = name;
         state.renamed = true;
-        pet_.values.set!UNIT_FIELD_PET_NAME_TIMESTAMP(cast(uint) me.env.unixTime);
+        pet_.values.set!UNIT_FIELD_PET_NAME_TIMESTAMP(cast(uint) env.unixTime);
         me.map.flushObjectChanges(pet_);
         write(PetSlot.current);
     }
@@ -627,7 +659,7 @@ final class Pets
     private void learnCreateSpells(PetState state, uint entry)
     {
         enum uint learnSpell = 36, learnPetSpell = 57;
-        const createSpells = entry in me.env.worldData.pets.createSpells;
+        const createSpells = entry in env.worldData.pets.createSpells;
         if (createSpells is null)
             return;
         int used;
@@ -635,14 +667,14 @@ final class Pets
         {
             if (!id)
                 break;
-            const info = me.env.worldData.spells.spell(id);
+            const info = env.worldData.spells.spell(id);
             if (info is null)
                 continue;
             uint learned = id;
             const teaches = info.effect[0] == learnSpell || info.effect[0] == learnPetSpell;
             if (teaches)
                 learned = info.triggerSpell[0];
-            const taught = me.env.worldData.spells.spell(learned);
+            const taught = env.worldData.spells.spell(learned);
             if (taught is null)
                 continue;
             if (teaches && state.type == PetType.hunter && !me.player.knowsSpell(id))
@@ -662,7 +694,7 @@ final class Pets
     /// The training points `SkillLineAbility.dbc` asks for `spell` (0 if none).
     private int abilityTrainingPoints(uint spell)
     {
-        foreach (a; me.env.clientData.abilitiesForSpell(spell))
+        foreach (a; env.clientData.abilitiesForSpell(spell))
             return cast(int) a.reqTrainPoints;
         return 0;
     }
@@ -673,7 +705,7 @@ final class Pets
         uint s = spell;
         foreach (_; 0 .. 16)
         {
-            const prev = me.env.worldData.spells.prevInChain(s);
+            const prev = env.worldData.spells.prevInChain(s);
             if (!prev)
                 break;
             s = prev;
@@ -769,7 +801,7 @@ final class Pets
     package(dmangos.world) void teach(uint spell)
     {
         auto state = petState();
-        const info = me.env.worldData.spells.spell(spell);
+        const info = env.worldData.spells.spell(spell);
         if (canTeach(spell) != SpellCastResult.ok || state.knows(spell))
             return;
         state.trainingPoints -= trainingCost(state, spell);
@@ -796,7 +828,7 @@ final class Pets
         bool[uint] active;
         foreach (known; state.spells)
         {
-            const info = me.env.worldData.spells.spell(known.spell);
+            const info = env.worldData.spells.spell(known.spell);
             if (info is null || info.isPassive)
                 continue;
             const chain = firstRankOf(known.spell);
@@ -811,15 +843,15 @@ final class Pets
     {
         import std.algorithm.searching : canFind;
 
-        const family = me.env.clientData.creatureFamilies.lookup(familyId);
+        const family = env.clientData.creatureFamilies.lookup(familyId);
         if (family is null)
             return true;
         bool familySkill;
-        foreach (ability; me.env.clientData.abilitiesForSpell(spell))
+        foreach (ability; env.clientData.abilitiesForSpell(spell))
         {
             if (ability.skillId && family.skillLines[].canFind(ability.skillId))
                 return true;
-            foreach (ref entry; me.env.clientData.creatureFamilies.rows)
+            foreach (ref entry; env.clientData.creatureFamilies.rows)
                 if (ability.skillId && entry.skillLines[].canFind(ability.skillId))
                 {
                     familySkill = true;
@@ -833,7 +865,7 @@ final class Pets
     package(dmangos.world) SpellCastResult canTeach(uint spell)
     {
         auto state = petState();
-        const info = me.env.worldData.spells.spell(spell);
+        const info = env.worldData.spells.spell(spell);
         if (state is null || pet_ is null || !pet_.alive)
             return SpellCastResult.noPet;
         if (info is null)
@@ -842,7 +874,7 @@ final class Pets
             return SpellCastResult.badTargets;
         const first = firstRankOf(spell);
         foreach (known; state.spells)
-            if (firstRankOf(known.spell) == first && me.env.worldData.spells.rank(known.spell) > me.env.worldData.spells.rank(spell))
+            if (firstRankOf(known.spell) == first && env.worldData.spells.rank(known.spell) > env.worldData.spells.rank(spell))
                 return SpellCastResult.lowCastLevel;
         if (!info.isPassive && !hasPetSkillSlot(state, spell))
             return SpellCastResult.tooManySkills;
@@ -932,23 +964,23 @@ final class Pets
     /// The end of Tame Beast's channel: the beast is tamed.
     package(dmangos.world) void tameBeastChannelDone(ulong target)
     {
-        if (const spell = me.env.worldData.spells.spell(spellTameBeastDone))
+        if (const spell = env.worldData.spells.spell(spellTameBeastDone))
             me.spells.castSpell(spell, SpellTargets(TargetFlags.unit, target), true, 0);
     }
 
     /// Creates a normal hunter pet from the template without consuming a world spawn.
     package(dmangos.world) bool createStaffPet(uint entry)
     {
-        if (me.player.data.classId != classHunter || !me.player.alive || pet_ !is null || !me.env.canWrite())
+        if (me.player.data.classId != classHunter || !me.player.alive || pet_ !is null || !env.canWrite())
             return false;
-        const template_ = entry in me.env.worldData.creatureTemplates;
+        const template_ = entry in env.worldData.creatureTemplates;
         if (template_ is null || !isTameable(*template_))
             return false;
         foreach (ref pet; savedPets())
             if (pet.slot == PetSlot.current || pet.slot == PetSlot.notInSlot)
                 return false; // leave the existing hunter pet callable
         uint number;
-        if (!me.ids.takeId(IdKind.pet, number))
+        if (!ids.takeId(IdKind.pet, number))
             return false;
         auto state = new PetState;
         state.number = number;
@@ -986,7 +1018,7 @@ final class Pets
         if (!beast.alive)
             return sendTameFailure(PetTameFailure.dead);
         uint number;
-        if (!me.ids.takeId(IdKind.pet, number))
+        if (!ids.takeId(IdKind.pet, number))
             return sendTameFailure(PetTameFailure.internalError);
         auto state = new PetState;
         state.number = number;
@@ -1039,17 +1071,17 @@ final class Pets
             if (r.entry == entry && (r.slot == PetSlot.current || r.slot > PetSlot.lastStable))
                 if (load(r, true))
                     return;
-        const t = entry in me.env.worldData.creatureTemplates;
+        const t = entry in env.worldData.creatureTemplates;
         if (t is null)
             return;
         uint number;
-        if (!me.ids.takeId(IdKind.pet, number))
+        if (!ids.takeId(IdKind.pet, number))
             return;
         auto state = new PetState;
         state.number = number;
         state.type = PetType.summon;
         state.createdBySpell = spell.id;
-        state.name = me.env.worldData.pets.generateName(entry, t.name);
+        state.name = env.worldData.pets.generateName(entry, t.name);
         state.bar = ActionBar.initial();
         learnCreateSpells(state, entry);
         bring(state, entry, 0, me.player.data.level, 0, ReactState.defensive, 0, 0);
@@ -1133,22 +1165,22 @@ final class Pets
             state.name = creature.template_.name;
             state.bar = ActionBar.initial();
             // The possession bar and AI rotation can contain different spells (notably in raids).
-            if (const bar = creature.spawn.entry in me.env.worldData.creatureControlSpells)
+            if (const bar = creature.spawn.entry in env.worldData.creatureControlSpells)
             {
                 foreach (id; *bar)
-                    if (const info = me.env.worldData.spells.spell(id))
+                    if (const info = env.worldData.spells.spell(id))
                         state.learn(id, info.isPassive, isAutocastable(*info));
             }
-            else if (const list = creature.template_.spellList in me.env.worldData.creatureSpellLists)
+            else if (const list = creature.template_.spellList in env.worldData.creatureSpellLists)
                 foreach (entry; *list)
-                    if (const info = me.env.worldData.spells.spell(entry.spell))
+                    if (const info = env.worldData.spells.spell(entry.spell))
                         state.learn(entry.spell, info.isPassive, isAutocastable(*info));
             creature.petOwner = me.player.guid;
             creature.petData = state;
-            creature.charmSequence = me.ids.nextGameplaySequence();
+            creature.charmSequence = ids.nextGameplaySequence();
             const faction = me.player.values.get!UNIT_FIELD_FACTIONTEMPLATE;
             creature.values.set!UNIT_FIELD_FACTIONTEMPLATE(faction);
-            creature.factionTemplate = me.env.clientData.factionTemplates.lookup(faction);
+            creature.factionTemplate = env.clientData.factionTemplates.lookup(faction);
             creature.values.set!UNIT_FIELD_FLAGS((charmedFlags & ~UnitFlags.pvp) | UnitFlags.playerControlled
                 | (me.player.values.get!UNIT_FIELD_FLAGS & UnitFlags.pvp));
             creature.controllerPlayerFlags = me.player.values.get!PLAYER_FLAGS;
@@ -1186,14 +1218,14 @@ final class Pets
             creature.petOwner = 0;
             creature.petData = null;
             creature.values.set!UNIT_FIELD_FACTIONTEMPLATE(charmedFaction);
-            creature.factionTemplate = me.env.clientData.factionTemplates.lookup(charmedFaction);
+            creature.factionTemplate = env.clientData.factionTemplates.lookup(charmedFaction);
             creature.values.set!UNIT_FIELD_FLAGS(charmedFlags & ~UnitFlags.playerControlled);
             if (creature.ai !is null)
                 creature.ai.react = charmedReaction;
             pet_ = null;
             me.deliver(imported!"dmangos.protocol.pet".noPetSpellsPacket());
             if (charmSpell && creature.alive && creature.ai !is null
-                && imported!"dmangos.world.combat.relations".canAttack(creature.ai.relatingOf(), me.melee.relatingNow(), me.env.clientData))
+                && imported!"dmangos.world.combat.relations".canAttack(creature.ai.relatingOf(), me.melee.relatingNow(), env.clientData))
                 creature.ai.attackedBy(me.unit, me.map); // it remembers who held it
         }
         me.map.flushObjectChanges(creature);
@@ -1240,7 +1272,7 @@ final class Pets
             return;
         if (petState().type != PetType.hunter)
             return unsummon(PetSlot.notInSlot);
-        if (const entry = me.env.clientData.maps.lookup(me.map.id))
+        if (const entry = env.clientData.maps.lookup(me.map.id))
             if (!entry.isBattleground)
             {
                 const now = pet_.values.get!UNIT_FIELD_POWER1(4);
@@ -1284,7 +1316,7 @@ final class Pets
             return;
         ref v = pet_.values;
         uint level = v.get!UNIT_FIELD_LEVEL;
-        const most = me.player.data.level < me.env.settings.maxPlayerLevel ? me.player.data.level : me.env.settings.maxPlayerLevel;
+        const most = me.player.data.level < env.settings.maxPlayerLevel ? me.player.data.level : env.settings.maxPlayerLevel;
         if (level < most)
             levelsUp(xp, level, most);
         // Its loyalty, at its owner's level too: experience counts towards the next level; a kill earns a little
@@ -1326,7 +1358,7 @@ final class Pets
             st.trainingPoints += cast(int)(st.loyalty > 0 ? st.loyalty - 1 : 0);
             v.set!UNIT_TRAINING_POINTS(shownTrainingPoints(st));
             next = xpForLevel(level);
-            v.set!UNIT_FIELD_PETNEXTLEVELEXP(level >= me.env.settings.maxPlayerLevel ? 1000 : next);
+            v.set!UNIT_FIELD_PETNEXTLEVELEXP(level >= env.settings.maxPlayerLevel ? 1000 : next);
         }
         v.set!UNIT_FIELD_PETEXPERIENCE(level < most ? current : 0);
         me.map.flushObjectChanges(pet_);
@@ -1453,9 +1485,9 @@ final class Pets
         state.loyalty = level;
         pet_.values.setByte!UNIT_FIELD_BYTES_1(1, cast(ubyte) level);
         const ownerLevel = me.player.data.level;
-        const at = ownerLevel < me.env.settings.maxPlayerLevel ? ownerLevel : ownerLevel - 1;
+        const at = ownerLevel < env.settings.maxPlayerLevel ? ownerLevel : ownerLevel - 1;
         state.xpForNextLoyalty = level >= 6 ? 0
-            : (at < me.env.worldData.xpForNextLevel.length ? me.env.worldData.xpForNextLevel[at] * 5 / 100 : 0);
+            : (at < env.worldData.xpForNextLevel.length ? env.worldData.xpForNextLevel[at] * 5 / 100 : 0);
     }
 
     /**
@@ -1576,7 +1608,7 @@ final class Pets
             && record.health && counter >= temporaryCounterStart && pet.guid == makePetGuid(record.id, counter)
             && me.spells.channelSpell !is null && me.spells.channelSpell.id == spellEyesOfTheBeast && me.spells.channelTarget == pet.guid
             && me.spells.channelTimer > 0 && pet.remaining > 0 && pet.maxDuration >= pet.remaining
-            && me.env.clientData.isValidMapCoord(me.map.id, at.x, at.y, at.z, at.orientation);
+            && env.clientData.isValidMapCoord(me.map.id, at.x, at.y, at.z, at.orientation);
     }
 
     private bool resumePossession(const ref PetPossessionHandoff pet, const ref PetRecord record)
@@ -1609,8 +1641,8 @@ final class Pets
         ByteWriter state;
         state.put(me.map.id);
         state.put(me.map.instanceId);
-        state.put(me.fleet.transportNow());
-        const now = me.env.now();
+        state.put(fleet.transportNow());
+        const now = env.now();
         const countAt = state.length;
         state.put(0u);
         uint count;
@@ -1624,7 +1656,7 @@ final class Pets
             auto creature = me.map.creatureAt(guid);
             if (creature is null || !creature.alive)
                 return;
-            const moved = me.context.migrants.savePlayerSummon(creature, departing);
+            const moved = context.migrants.savePlayerSummon(creature, departing);
             if (moved.kind != MigrantKind.summonedCreature)
                 return;
             state.put(slot);
@@ -1683,14 +1715,14 @@ final class Pets
         const home = me.connection.gatewayHome;
         if (!home.node || detachingSummons)
             return true;
-        if (!me.env.canWrite())
+        if (!env.canWrite())
             return false;
         const summons = me.player.alive ? playerSummonState(false, removed) : null;
         const fishing = me.player.alive && me.spells.bobber && me.spells.bobber != removed ? me.spells.fishingRecoveryState() : null;
         const ground = me.player.alive && me.spells.persistentAreas.length ? me.spells.groundRecoveryState() : null;
         const environmentState = me.player.alive ? me.surroundings.environmentRecoveryState() : null;
         const encounterAuras = me.player.alive ? me.auras.encounterAuraRecoveryState() : null;
-        const casting = me.player.alive && (me.spells.generic.active || me.spells.pendingHits.length || me.remoteSpells.replicaImpactCount(me.player.guid)
+        const casting = me.player.alive && (me.spells.generic.active || me.spells.pendingHits.length || remoteSpells.replicaImpactCount(me.player.guid)
             || me.spells.activeRecoveryChannelAura() !is null || me.rituals.ritualChannelOwner || me.spells.cameraChannel())
             ? me.spells.castRecoveryState() : null;
         const active = summons.length || fishing.length || ground.length || casting.length || environmentState.length
@@ -1719,11 +1751,11 @@ final class Pets
         if ((immediate || savePosition) && !removed)
         {
             const progress = me.player.progress(me.secondsInWorld());
-            me.env.worldDatabase.savePlayerRecovery(progress, state);
+            env.worldDatabase.savePlayerRecovery(progress, state);
         }
         else
-            me.env.worldDatabase.savePlayerSummons(me.player.data.guid, state);
-        if (immediate && !me.context.settleWrites())
+            env.worldDatabase.savePlayerSummons(me.player.data.guid, state);
+        if (immediate && !context.settleWrites())
         {
             summonCheckpointExists = true;
             return false;
@@ -1737,14 +1769,14 @@ final class Pets
         import dmangos.log : warning;
         import dmangos.world.instances.scripthost : fromHex;
 
-        if (!me.env.settings.cluster.enabled)
+        if (!env.settings.cluster.enabled)
             return;
         if (checkpoints is null)
         {
-            me.env.worldDatabase.savePlayerSummons(me.player.data.guid, null);
+            env.worldDatabase.savePlayerSummons(me.player.data.guid, null);
             if (me.connection.gatewayHome.node && me.player.alive && me.auras.encounterAuraRecoveryState().length)
                 checkpointSummons();
-            me.context.settleWrites();
+            context.settleWrites();
             return;
         }
         try
@@ -1813,8 +1845,8 @@ final class Pets
 
         if (state.empty || state.read!uint != me.map.id || state.read!uint != me.map.instanceId)
             return;
-        const elapsed = cast(int)(me.fleet.transportNow() - state.read!uint);
-        const now = me.env.now();
+        const elapsed = cast(int)(fleet.transportNow() - state.read!uint);
+        const now = env.now();
         const then = now - (elapsed > 0 ? elapsed : 0).msecs;
         foreach (_; 0 .. state.read!uint)
         {
@@ -1830,7 +1862,7 @@ final class Pets
                 || (slot < totems.length && totems[slot]))
                 continue;
             const moved = Migrant(MigrantKind.summonedCreature, spawn, home, bytes);
-            if (auto creature = me.context.migrants.restorePlayerSummon(me.map, moved, me.player.guid))
+            if (auto creature = context.migrants.restorePlayerSummon(me.map, moved, me.player.guid))
             {
                 if (slot == guardianSlot)
                 {
@@ -1942,7 +1974,7 @@ final class Pets
                 if (!target)
                     return sendFeedback(PetFeedback.nothingToAttack);
                 if (target.combatGuid == pet.guid || !target.alive
-                    || !canAttack(pet.ai.relatingOf, target.combatRelations(me.env.clientData), me.env.clientData))
+                    || !canAttack(pet.ai.relatingOf, target.combatRelations(env.clientData), env.clientData))
                     return sendFeedback(PetFeedback.cantAttackTarget);
                 if (pet.ai.currentVictim != target.combatGuid)
                 {
@@ -1983,7 +2015,7 @@ final class Pets
         auto state = petState();
         if (!state.knows(spell))
             return;
-        const info = me.env.worldData.spells.spell(spell);
+        const info = env.worldData.spells.spell(spell);
         if (info is null || info.isPassive)
             return;
         if (!pet.ai.petSpellReady(info))
@@ -2055,7 +2087,7 @@ final class Pets
     /// Sets an autocastable spell of the pet to cast by itself, or not.
     private void setAutocast(PetState state, uint spell, bool on)
     {
-        if (const info = me.env.worldData.spells.spell(spell))
+        if (const info = env.worldData.spells.spell(spell))
             if (!isAutocastable(*info))
                 return;
         foreach (ref s; state.spells)
@@ -2075,7 +2107,7 @@ final class Pets
         auto state = petState();
         if (!state.knows(spell))
             return;
-        if (const info = me.env.worldData.spells.spell(spell))
+        if (const info = env.worldData.spells.spell(spell))
             if (!isAutocastable(*info))
                 return;
         setAutocast(state, spell, on);
@@ -2106,12 +2138,12 @@ final class Pets
         auto state = petState();
         if (state.type != PetType.hunter)
             return;
-        if (!validPetName(request.name) || (toLowerName(request.name) in me.env.worldData.reservedNames) !is null)
+        if (!validPetName(request.name) || (toLowerName(request.name) in env.worldData.reservedNames) !is null)
             return me.deliver(imported!"dmangos.protocol.pet".petNameInvalid());
         state.name = request.name;
         state.renamed = true;
         pet.values.set!UNIT_FIELD_FLAGS(pet.values.get!UNIT_FIELD_FLAGS & ~unitFlagPetRename);
-        pet.values.set!UNIT_FIELD_PET_NAME_TIMESTAMP(cast(uint) me.env.unixTime);
+        pet.values.set!UNIT_FIELD_PET_NAME_TIMESTAMP(cast(uint) env.unixTime);
         me.map.flushObjectChanges(pet);
         write(PetSlot.current);
     }
@@ -2195,7 +2227,7 @@ final class Pets
         import dmangos.world.spells.auras : AuraType;
         import dmangos.world.spells : SpellEffect;
 
-        const now = me.env.now();
+        const now = env.now();
         bool initializedPulse;
         foreach (totem; ownTotems())
             foreach (aura; totem.auras.list)
@@ -2203,7 +2235,7 @@ final class Pets
                 {
                     if (!(aura.effects & (1 << k)) || aura.type(k) != AuraType.periodicTriggerSpell)
                         continue;
-                    const trigger = me.env.worldData.spells.spell(aura.spell.triggerSpell[k]);
+                    const trigger = env.worldData.spells.spell(aura.spell.triggerSpell[k]);
                     const period = aura.period[k];
                     if (trigger is null || period <= 0)
                         continue;
@@ -2251,7 +2283,7 @@ final class Pets
         import dmangos.world.cluster.replication : Replica;
         import dmangos.world.spells.casting : radius;
 
-        const reach = radius(*spell, effect, me.env.clientData);
+        const reach = radius(*spell, effect, env.clientData);
         const at = totem.position;
         bool near(Position where)
         {
@@ -2260,27 +2292,27 @@ final class Pets
         const enchantment = cast(uint) spell.miscValue[effect];
         if (near(me.player.position))
             me.enchanting.enchantWeaponFromTotem(enchantment, ms);
-        auto group = me.groups.of(me.player.guid);
+        auto group = groups.of(me.player.guid);
         if (group is null)
             return;
         foreach (ref member; group.members)
         {
             if (member.guid == me.player.guid || group.subGroupOf(member.guid) != group.subGroupOf(me.player.guid))
                 continue;
-            if (auto local = me.players.onlinePlayer(member.guid))
+            if (auto local = players.onlinePlayer(member.guid))
             {
                 if (local.player !is null && local.map is me.map && local.player.deathState == DeathState.alive
                     && !local.dueling.duelingWith(me.player.guid) && near(local.player.position))
                     local.enchanting.enchantWeaponFromTotem(enchantment, ms);
             }
-            else if (me.cluster.sendTotemWeaponEnchant !is null)
+            else if (cluster.sendTotemWeaponEnchant !is null)
                 if (auto mirror = cast(Replica) me.map.findObject(member.guid))
                     if (near(mirror.position))
                     {
                         const pulse = TotemWeaponEnchant(totem.guid, me.player.guid, member.guid,
-                            group.id, aura, me.map.id, me.map.instanceId, me.fleet.transportNow() + ms,
+                            group.id, aura, me.map.id, me.map.instanceId, fleet.transportNow() + ms,
                             cast(ubyte) auraEffect, cast(ubyte) effect);
-                        me.cluster.sendTotemWeaponEnchant(mirror.owner, pulse);
+                        cluster.sendTotemWeaponEnchant(mirror.owner, pulse);
                     }
         }
     }
@@ -2309,7 +2341,7 @@ final class Pets
         if (state is null)
             return 0;
         enum uint silver = 100, gold = 10_000;
-        const days = (me.env.unixTime - state.resetTime) / 86_400;
+        const days = (env.unixTime - state.resetTime) / 86_400;
         if (state.resetCost < 10 * silver || days > 0)
             return 10 * silver;
         if (state.resetCost < 50 * silver)
@@ -2351,14 +2383,14 @@ final class Pets
             return me.bags.sendBuyError(BuyResult.notEnoughMoney, null, 0);
         auto state = petState();
         foreach (s; state.spells.dup)
-            if (const info = me.env.worldData.spells.spell(s.spell))
+            if (const info = env.worldData.spells.spell(s.spell))
                 if (!info.isPassive)
                     state.unlearn(s.spell);
         state.trainingPoints = cast(int)(pet.values.get!UNIT_FIELD_LEVEL * (state.loyalty > 0 ? state.loyalty - 1 : 0));
         pet.values.set!UNIT_TRAINING_POINTS(shownTrainingPoints(state));
         me.map.flushObjectChanges(pet);
         state.resetCost = cost.amount;
-        state.resetTime = me.env.unixTime;
+        state.resetTime = env.unixTime;
         me.player.pay(cost);
         me.flushPlayerChanges();
         sendSpells();
@@ -2513,7 +2545,7 @@ final class Pets
         if (pet_ !is null)
             unsummon(free);
         else
-            me.env.worldDatabase.setPetSlot(me.player.data.guid, setAside.id, free);
+            env.worldDatabase.setPetSlot(me.player.data.guid, setAside.id, free);
         sendStableResult(StableResult.stabled);
     }
 
@@ -2532,18 +2564,18 @@ final class Pets
             }
         if (!found)
             return sendStableResult(StableResult.failed);
-        const t = wanted.entry in me.env.worldData.creatureTemplates;
+        const t = wanted.entry in env.worldData.creatureTemplates;
         if (t is null || !isTameable(*t))
             return sendStableResult(StableResult.failed);
         PetRecord* setAside;
         if (!stablePetUsable(PetTameFailure.anotherSummonActive, setAside))
             return sendStableResult(StableResult.failed);
         // The one out (or set aside) into the slot; the one wanted out of it.
-        me.env.worldDatabase.setPetSlot(me.player.data.guid, wanted.id, PetSlot.notInSlot);
+        env.worldDatabase.setPetSlot(me.player.data.guid, wanted.id, PetSlot.notInSlot);
         if (pet_ !is null)
             unsummon(wanted.slot);
         else if (setAside !is null)
-            me.env.worldDatabase.setPetSlot(me.player.data.guid, setAside.id, wanted.slot);
+            env.worldDatabase.setPetSlot(me.player.data.guid, setAside.id, wanted.slot);
         wanted.slot = PetSlot.notInSlot;
         if (!load(wanted))
             return sendStableResult(StableResult.failed);
@@ -2572,12 +2604,12 @@ final class Pets
             return sendStableResult(StableResult.failed);
         if (stableSlots >= maxStableSlots)
             return sendStableResult(StableResult.failed);
-        const price = me.env.clientData.stableSlotPrices.lookup(stableSlots + 1);
+        const price = env.clientData.stableSlotPrices.lookup(stableSlots + 1);
         const cost = Copper(price is null ? 0 : price.price);
         if (!me.player.canAfford(cost))
             return sendStableResult(StableResult.notEnoughMoney);
         stableSlots_ = stableSlots + 1;
-        me.env.worldDatabase.saveStableSlots(me.player.data.guid, stableSlots_);
+        env.worldDatabase.saveStableSlots(me.player.data.guid, stableSlots_);
         me.player.pay(cost);
         me.flushPlayerChanges();
         sendStableResult(StableResult.slotBought);

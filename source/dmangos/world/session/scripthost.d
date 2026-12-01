@@ -10,15 +10,41 @@ module dmangos.world.session.scripthost;
 final class ScriptHooks
 {
     import dmangos.world.character : Character;
+    import dmangos.scripting.registry : ScriptRuntime;
+    import dmangos.world.character : PlayerDirectory;
+    import dmangos.world.core.context : WorldContext;
+    import dmangos.world.core.scriptworld : ScriptWorld;
+    import dmangos.world.core.worldenvironment : WorldEnvironment;
+    import dmangos.world.spells.remotespells : RemoteSpells;
     import dmangos.world.session : Handles, WorldState;
     import dmangos.bytes;
 
     private Character me;
 
+    // What it uses of the world, handed at construction.
+    private WorldContext context;
+    private WorldEnvironment env;
+    private PlayerDirectory players;
+    private RemoteSpells remoteSpells;
+    private ScriptWorld scripting;
+    private ScriptRuntime scripts;
+
     ///
-    this(Character me)
+    this(Character me,
+         WorldContext context,
+         WorldEnvironment env,
+         PlayerDirectory players,
+         RemoteSpells remoteSpells,
+         ScriptWorld scripting,
+         ScriptRuntime scripts)
     {
         this.me = me;
+        this.context = context;
+        this.env = env;
+        this.players = players;
+        this.remoteSpells = remoteSpells;
+        this.scripting = scripting;
+        this.scripts = scripts;
     }
 
     import dmangos.scripting.api : ActionResult, AreaTriggerContext, AreaTriggerHost, CastRefusal, EventContext, EventStarted, EffectHit,
@@ -35,7 +61,7 @@ final class ScriptHooks
      */
     package(dmangos.world) bool spellEffect(const(SpellInfo)* spell, size_t i, ulong target, int value)
     {
-        auto handle = me.scripting.spellScript(spell.id);
+        auto handle = scripting.spellScript(spell.id);
         if (!handle)
             return false;
         const outer = scriptSpell; // (a script's cast runs scripts of its own)
@@ -43,7 +69,7 @@ final class ScriptHooks
         scope (exit)
             scriptSpell = outer;
         auto c = SpellContext(scriptHost);
-        me.scripts.raise(handle, c, EffectHit(EntityRef(me.player.guid), EntityRef(target), cast(ubyte) i, value));
+        scripts.raise(handle, c, EffectHit(EntityRef(me.player.guid), EntityRef(target), cast(ubyte) i, value));
         return c.consumed;
     }
 
@@ -52,7 +78,7 @@ final class ScriptHooks
     {
         import dmangos.scripting.api : AuraApplied;
 
-        auto handle = me.scripting.spellScript(spell.id);
+        auto handle = scripting.spellScript(spell.id);
         if (!handle)
             return;
         const outer = scriptSpell; // (a script's cast runs scripts of its own)
@@ -60,7 +86,7 @@ final class ScriptHooks
         scope (exit)
             scriptSpell = outer;
         auto c = SpellContext(scriptHost);
-        me.scripts.raise(handle, c, AuraApplied(EntityRef(me.player.guid), EntityRef(target), cast(ubyte) i, amount));
+        scripts.raise(handle, c, AuraApplied(EntityRef(me.player.guid), EntityRef(target), cast(ubyte) i, amount));
     }
 
     /// A periodic effect `i` of this player's aura ticks on `target`: what the tick does, as the
@@ -69,7 +95,7 @@ final class ScriptHooks
     {
         import dmangos.scripting.api : AuraTicked;
 
-        auto handle = me.scripting.spellScript(spell.id);
+        auto handle = scripting.spellScript(spell.id);
         if (!handle)
             return amount;
         const outer = scriptSpell; // (a script's cast runs scripts of its own)
@@ -77,7 +103,7 @@ final class ScriptHooks
         scope (exit)
             scriptSpell = outer;
         auto c = SpellContext(scriptHost);
-        me.scripts.raise(handle, c, AuraTicked(EntityRef(me.player.guid), EntityRef(target), cast(ubyte) i, tick,
+        scripts.raise(handle, c, AuraTicked(EntityRef(me.player.guid), EntityRef(target), cast(ubyte) i, tick,
             ticks, amount));
         return c.amountChanged ? c.amount : amount;
     }
@@ -90,7 +116,7 @@ final class ScriptHooks
     {
         import dmangos.scripting.api : AuraTicked;
 
-        auto handle = me.scripting.spellScript(aura.spell.id);
+        auto handle = scripting.spellScript(aura.spell.id);
         if (!handle || aura.period[i] <= 0)
             return false;
         const outer = scriptSpell;
@@ -100,7 +126,7 @@ final class ScriptHooks
         auto c = SpellContext(scriptHost);
         const ticks = aura.maxDuration > 0 ? aura.maxDuration / aura.period[i] : 0;
         const tick = aura.maxDuration > 0 ? (aura.maxDuration - aura.duration) / aura.period[i] : 0;
-        me.scripts.raise(handle, c, AuraTicked(EntityRef(aura.caster), EntityRef(me.player.guid), cast(ubyte) i,
+        scripts.raise(handle, c, AuraTicked(EntityRef(aura.caster), EntityRef(me.player.guid), cast(ubyte) i,
             tick, ticks, aura.amount[i]));
         return c.consumed;
     }
@@ -111,7 +137,7 @@ final class ScriptHooks
      */
     package(dmangos.world) bool spellEvent(E)(const(SpellInfo)* spell, const auto ref E event, out CastRefusal refusal)
     {
-        auto handle = me.scripting.spellScript(spell.id);
+        auto handle = scripting.spellScript(spell.id);
         if (!handle)
             return false;
         auto outer = scriptSpell;
@@ -119,7 +145,7 @@ final class ScriptHooks
         scope (exit)
             scriptSpell = outer;
         auto c = SpellContext(scriptHost);
-        me.scripts.raise(handle, c, event);
+        scripts.raise(handle, c, event);
         refusal = c.refusal;
         return c.refused;
     }
@@ -136,18 +162,18 @@ final class ScriptHooks
     package(dmangos.world) bool eventScript(ScriptHandle handle, uint event, ulong source, ulong target)
     {
         auto c = EventContext(scriptHost);
-        me.scripts.raise(handle, c, EventStarted(event, EntityRef(source), EntityRef(target)));
+        scripts.raise(handle, c, EventStarted(event, EntityRef(source), EntityRef(target)));
         return c.consumed;
     }
 
     /// The player walked into area trigger `id` (at `at`): its script hears of it; true if it consumed it.
     package(dmangos.world) bool areaTrigger(uint id, Location at)
     {
-        auto handle = me.scripting.areaTriggerScript(id);
+        auto handle = scripting.areaTriggerScript(id);
         if (!handle)
             return false;
         auto c = AreaTriggerContext(scriptHost);
-        me.scripts.raise(handle, c, TriggerEntered(EntityRef(me.player.guid), id, at));
+        scripts.raise(handle, c, TriggerEntered(EntityRef(me.player.guid), id, at));
         return c.consumed;
     }
 
@@ -214,7 +240,7 @@ final class ScriptHooks
 
             if (me.map is null)
                 return ActionResult.notHere;
-            return me.remoteSpells.placeFusedTrap(me.map, entry, Position(at.x, at.y, at.z, at.orientation), seconds, fuseMs)
+            return remoteSpells.placeFusedTrap(me.map, entry, Position(at.x, at.y, at.z, at.orientation), seconds, fuseMs)
                 ? ActionResult.ok : ActionResult.failed;
         }
         ActionResult hostSignalCreature(EntityRef to, uint id, int value) { return this.outer.hostSignalCreature(to, id, value); }
@@ -278,7 +304,7 @@ final class ScriptHooks
 
         uint hostRespawnObjectsNear(uint entry, Location at, float range, uint seconds)
         {
-            return me.map is null ? 0 : me.context.respawnObjectsNear(me.map, entry, at, range, seconds);
+            return me.map is null ? 0 : context.respawnObjectsNear(me.map, entry, at, range, seconds);
         }
 
         ActionResult hostAiEvent(EntityRef creature, uint type, EntityRef invoker)
@@ -382,12 +408,12 @@ final class ScriptHooks
         if (me.player is null)
             return;
         me.gmActions.unlearn(spell);
-        foreach (ref item; me.env.worldData.items)
+        foreach (ref item; env.worldData.items)
         {
             if (item.requiredSpell != spell)
                 continue;
             foreach (ref use; item.details.spells)
-                if (const teaching = use.id ? me.env.worldData.spells.spell(use.id) : null)
+                if (const teaching = use.id ? env.worldData.spells.spell(use.id) : null)
                     foreach (i; 0 .. 3)
                         if (teaching.effect[i] == SpellEffect.learnSpell && teaching.triggerSpell[i])
                             me.gmActions.unlearn(teaching.triggerSpell[i]);
@@ -402,11 +428,11 @@ final class ScriptHooks
     {
         import dmangos.scripting.api : ItemContext, ItemUsed;
 
-        auto handle = me.scripting.itemScript(entry);
+        auto handle = scripting.itemScript(entry);
         if (!handle)
             return false;
         auto c = ItemContext(scriptHost);
-        me.scripts.raise(handle, c, ItemUsed(EntityRef(me.player.guid), entry, EntityRef(target)));
+        scripts.raise(handle, c, ItemUsed(EntityRef(me.player.guid), entry, EntityRef(target)));
         return c.consumed;
     }
 
@@ -425,7 +451,7 @@ final class ScriptHooks
 
         if (me.player !is null && who.guid == me.player.guid)
             return me;
-        auto other = me.players.onlinePlayer(who.guid);
+        auto other = players.onlinePlayer(who.guid);
         return other !is null && other.player !is null && other.map is me.map ? other : null;
     }
 
@@ -442,7 +468,7 @@ final class ScriptHooks
     {
         import dmangos.world.spells.casting : SpellCastResult, SpellTargets, TargetFlags;
 
-        const spell = me.env.worldData.spells.spell(spellId);
+        const spell = env.worldData.spells.spell(spellId);
         if (spell is null)
             return ActionResult.failed;
         if (caster.guid == me.player.guid)
@@ -542,7 +568,7 @@ final class ScriptHooks
         import dmangos.world.creatures.creature : TempSpawnType;
         import dmangos.world.objects.movement : Position;
 
-        auto summoned = me.context.summonCreature(me.map, entry, Position(at.x, at.y, at.z, at.orientation),
+        auto summoned = context.summonCreature(me.map, entry, Position(at.x, at.y, at.z, at.orientation),
             despawnMs ? TempSpawnType.timedOutOfCombatOrDead : TempSpawnType.dead, despawnMs, me.player.guid);
         if (summoned is null)
             return EntityRef.init;
@@ -554,7 +580,7 @@ final class ScriptHooks
 
     ActionResult hostSignalCreature(EntityRef to, uint id, int value)
     {
-        return me.scripting.signalCreature(me.map, EntityRef(me.player.guid), to, id, value);
+        return scripting.signalCreature(me.map, EntityRef(me.player.guid), to, id, value);
     }
 
     /// See `AreaTriggerContext.hasItem`.
@@ -620,15 +646,15 @@ final class ScriptHooks
     void hostSignalDungeon(uint id, int value)
     {
         if (me.instanceId_)
-            me.scripting.signalDungeon(me.instanceId_, EntityRef(me.player.guid), id, value);
+            scripting.signalDungeon(me.instanceId_, EntityRef(me.player.guid), id, value);
         else if (me.map !is null) // the continent's script
-            me.scripting.signalWorld(me.map.id, EntityRef(me.player.guid), id, value);
+            scripting.signalWorld(me.map.id, EntityRef(me.player.guid), id, value);
     }
 
     /// See `AreaTriggerHost.hostAskDungeon`.
     int hostAskDungeon(uint id)
     {
-        return me.instanceId_ ? me.scripting.askDungeon(me.instanceId_, EntityRef(me.player.guid), id) : 0;
+        return me.instanceId_ ? scripting.askDungeon(me.instanceId_, EntityRef(me.player.guid), id) : 0;
     }
 
     void hostLog(string text)

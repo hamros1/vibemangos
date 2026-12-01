@@ -20,15 +20,26 @@ import dmangos.world.core.money : Copper;
 final class Bags
 {
     import dmangos.world.character : Character;
+    import dmangos.world.cluster.hooks : ClusterHooks;
+    import dmangos.world.core.context : WorldContext;
+    import dmangos.world.core.worldenvironment : WorldEnvironment;
     import dmangos.world.session : Handles, WorldState;
     import dmangos.bytes;
 
     private Character me;
 
+    // What it uses of the world, handed at construction.
+    private ClusterHooks cluster;
+    private WorldContext context;
+    private WorldEnvironment env;
+
     ///
-    this(Character me)
+    this(Character me, ClusterHooks cluster, WorldContext context, WorldEnvironment env)
     {
         this.me = me;
+        this.cluster = cluster;
+        this.context = context;
+        this.env = env;
     }
 
     import dmangos.protocol.item : ClientWrapItem;
@@ -64,7 +75,7 @@ package(dmangos.world):
         uint requiredLevel;
         if (levelError)
         {
-            const proto = error.item !is null ? error.item.proto : error.itemId in me.env.worldData.items;
+            const proto = error.item !is null ? error.item.proto : error.itemId in env.worldData.items;
             requiredLevel = proto is null ? 0 : proto.requiredLevel;
         }
         me.send(inventoryChangeFailure(error.result, levelError, requiredLevel,
@@ -115,16 +126,16 @@ package(dmangos.world):
         me.inventory.toMail = null;
         foreach (record; pending)
         {
-            me.env.worldDatabase.saveLooseItem(record, me.player.data.guid);
+            env.worldDatabase.saveLooseItem(record, me.player.data.guid);
             MailRecord mail;
             mail.stationery = stationeryGm;
             mail.sender = me.player.data.guid;
             mail.receiver = me.player.data.guid;
-            mail.subject = me.env.worldData.serverStrings.get(stringNotEquipped, "");
+            mail.subject = env.worldData.serverStrings.get(stringNotEquipped, "");
             mail.checked = mailCopied;
             mail.itemGuid = record.guid;
             mail.itemEntry = record.entry;
-            me.context.postOffice.postMail(mail, 0);
+            context.postOffice.postMail(mail, 0);
             info!"%s: '%s' had no room for item %s (guid %s); it was mailed"(me.remoteAddress, me.player.data.name,
                 record.entry, record.guid);
         }
@@ -193,10 +204,10 @@ package(dmangos.world):
         case 21830: wrapped = 21831; break;
         default: break;
         }
-        const to = wrapped in me.env.worldData.items;
+        const to = wrapped in env.worldData.items;
         if (to is null)
             return sendEquipError(InventoryResult.itemNotFound);
-        me.env.worldDatabase.saveGift(me.player.data.guid, item.guid, item.entry, item.values[ITEM_FIELD_FLAGS]);
+        env.worldDatabase.saveGift(me.player.data.guid, item.guid, item.entry, item.values[ITEM_FIELD_FLAGS]);
         item.changeEntry(to);
         item.values.set!ITEM_FIELD_GIFTCREATOR(me.player.guid);
         item.values.set!ITEM_FIELD_FLAGS(itemDynFlagWrapped);
@@ -417,7 +428,7 @@ package(dmangos.world):
                 return sendEquipError(EquipError(result, null, null, 0, request.item));
             me.player.values.set!PLAYER_AMMO_ID(request.item);
         }
-        me.player.refreshEquipmentStats(me.env.worldData); // the ammunition's damage in the ranged damage
+        me.player.refreshEquipmentStats(env.worldData); // the ammunition's damage in the ranged damage
         me.flushPlayerChanges();
     }
 
@@ -431,7 +442,7 @@ package(dmangos.world):
         const slot = me.inventory.bankBagSlots + 1;
         if (slot > bankBagSlotEnd - bankBagSlotStart)
             return;
-        const price = me.env.clientData.bankBagSlotPrices.lookup(slot);
+        const price = env.clientData.bankBagSlotPrices.lookup(slot);
         if (price is null)
             return me.send(ServerBuyBankSlotResult(bankSlotFailedTooMany));
         if (!me.player.canAfford(Copper(price.price)))
@@ -469,7 +480,7 @@ package(dmangos.world):
         if (item.proto.details.sellPrice == 0)
             return sendSellError(SellResult.cantSellItem, vendor, request.item);
 
-        const money = item.sellPrice(baseRepairCost(item, me.env.clientData)) * count;
+        const money = item.sellPrice(baseRepairCost(item, env.clientData)) * count;
         if (count < item.count)
         {
             auto sold = me.inventory.cloneOf(item, count);
@@ -564,13 +575,13 @@ package(dmangos.world):
 
         bool used;
         scope (exit)
-            if (reserved.held && !used && me.cluster.releaseStock !is null)
-                me.cluster.releaseStock(reserved.owner, reserved.map, vendorGuid, entry, reserved.maxCount, reserved.count);
+            if (reserved.held && !used && cluster.releaseStock !is null)
+                cluster.releaseStock(reserved.owner, reserved.map, vendorGuid, entry, reserved.maxCount, reserved.count);
         if (count < 1)
             count = 1;
         if (me.player is null || !me.player.alive)
             return;
-        const proto = entry in me.env.worldData.items;
+        const proto = entry in env.worldData.items;
         if (proto is null)
             return sendBuyError(BuyResult.cantFindItem, null, 0);
         auto vendor = me.npcs.interactable(vendorGuid, NpcFlag.vendor);
@@ -587,13 +598,13 @@ package(dmangos.world):
             return sendBuyError(BuyResult.cantFindItem, vendor, vendorSlot);
 
         const totalCount = proto.buyCount * count;
-        const now = me.env.unixTime;
+        const now = env.unixTime;
         auto standIn = cast(NpcStandIn) vendor;
-        if (ware.maxCount != 0 && standIn !is null && me.cluster.reserveStock !is null && !reserved.held)
+        if (ware.maxCount != 0 && standIn !is null && cluster.reserveStock !is null && !reserved.held)
         {
             // The stock is the creature's node's to count: ask it, and buy when it answers.
             auto reservation = StockReservation(true, standIn.owner, me.player.data.map, ware.maxCount, totalCount);
-            me.cluster.reserveStock(reservation.owner, reservation.map, vendorGuid, entry, ware.maxCount, ware.incrTime,
+            cluster.reserveStock(reservation.owner, reservation.map, vendorGuid, entry, ware.maxCount, ware.incrTime,
                 proto.buyCount, totalCount, (bool ok, uint left) {
                     if (!ok)
                     {
@@ -697,7 +708,7 @@ package(dmangos.world):
         const wasBroken = item.durability == 0;
         if (cost)
         {
-            const price = repairCost(item, me.env.clientData, discount);
+            const price = repairCost(item, env.clientData, discount);
             if (price > 0)
             {
                 if (!me.player.canAfford(Copper(price)))

@@ -15,6 +15,8 @@ module dmangos.world.character.exploration;
 final class Explorer
 {
     import dmangos.world.character : Character;
+    import dmangos.world.core.context : WorldContext;
+    import dmangos.world.social.group : Groups;
     import dmangos.world.session : Handles, WorldState;
     import dmangos.bytes : ByteWriter;
 
@@ -24,11 +26,17 @@ final class Explorer
 
     private WorldEnvironment env;
 
+    // What it uses of the world, handed at construction.
+    private WorldContext context;
+    private Groups groups;
+
     ///
-    this(Character me, WorldEnvironment env)
+    this(Character me, WorldEnvironment env, WorldContext context, Groups groups)
     {
         this.me = me;
         this.env = env;
+        this.context = context;
+        this.groups = groups;
     }
 
     import dmangos.world.social.channelservice : ChannelOp;
@@ -49,7 +57,7 @@ package(dmangos.world):
     /// The player's map's terrain, if it has data where the player is.
     Terrain mappedTerrain()
     {
-        auto terrain = me.context.terrain(me.player.data.map);
+        auto terrain = context.terrain(me.player.data.map);
         const p = me.player.position;
         return terrain.knows(p.x, p.y) ? terrain : null;
     }
@@ -146,9 +154,9 @@ package(dmangos.world):
         {
             me.player.data.zone = zone;
             me.battlefield.sendInitWorldStates(zone);
-            me.deliver(me.context.weather.packetFor(zone)); // the zone's weather
+            me.deliver(context.weather.packetFor(zone)); // the zone's weather
             if (const zoneName = env.clientData.areaName(zone))
-                me.context.channelCommand(me, ChannelOp.zoneChanged, null, zoneName);
+                context.channelCommand(me, ChannelOp.zoneChanged, null, zoneName);
         }
         me.zoneTimer.reset();
         updateArea(area);
@@ -174,7 +182,7 @@ package(dmangos.world):
         if (changed)
             me.pvp.pvpAreaChanged(area);
         if (changed)
-            if (auto group = me.groups.of(me.player.guid))
+            if (auto group = groups.of(me.player.guid))
                 group.updatePlayerOutOfRange(me, GroupUpdate.zone);
     }
 
