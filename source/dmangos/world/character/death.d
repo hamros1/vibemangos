@@ -240,7 +240,7 @@ package(dmangos.world):
         // A way back of its own (a Soulstone, Reincarnation): the client offers it while it lies dead.
         me.player.values.set!PLAYER_SELF_RES_SPELL(selfResurrectionSpell());
         me.pets.onLeave(); // the pet goes with its owner's death, and comes back with its life
-        me.spellsOnLeave(false);
+        me.spells.spellsOnLeave(false);
         me.zonePvp.died(); // Silithyst falls where its carrier does
         me.auras.removeOnDeath();
         me.player.setDrunk(0); // death sobers (`SetDeathState`)
@@ -430,7 +430,7 @@ package(dmangos.world):
         const spell = me.env.worldData.spells.spell(resurrectionSickness);
         if (spell is null)
             return;
-        me.castSpell(spell, SpellTargets(TargetFlags.self, me.player.guid), true, 0);
+        me.spells.castSpell(spell, SpellTargets(TargetFlags.self, me.player.guid), true, 0);
         if (level < start + 9)
             if (auto aura = me.player.auras.find(resurrectionSickness))
             {
@@ -490,7 +490,7 @@ package(dmangos.world):
         }
         if (spell)
             return spell;
-        if (me.player.knowsSpell(reincarnationPassive) && me.spellIsReady(reincarnation)
+        if (me.player.knowsSpell(reincarnationPassive) && me.spells.spellIsReady(reincarnation)
                 && me.player.inventory.count(ankh) > 0)
             return reincarnation;
         return 0;
@@ -511,7 +511,7 @@ package(dmangos.world):
             if (reagent > 0 && spell.casting.reagentCount[i])
                 me.player.inventory.destroyCount(reagent, spell.casting.reagentCount[i]);
         me.flushInventory();
-        me.startCooldown(spell);
+        me.spells.startCooldown(spell);
         // Its effect at once: the dead cannot cast, and the spell is nothing but the way back.
         import std.random : uniform01;
         import dmangos.world.spells.casting : effectValue;
@@ -519,7 +519,7 @@ package(dmangos.world):
         enum uint selfResurrectEffect = 94;
         foreach (i; 0 .. 3)
             if (spell.effect[i] == selfResurrectEffect)
-                selfResurrect(spell, i, me.effectMod(spell, i, effectValue(*spell, i, me.player.data.level, uniform01(me.map.random)))); // (Improved Reincarnation)
+                selfResurrect(spell, i, me.spells.effectMod(spell, i, effectValue(*spell, i, me.player.data.level, uniform01(me.map.random)))); // (Improved Reincarnation)
     }
 
     /// Spell effect 94: the player comes back by itself, with the effect's share (or, negative, amount) of health and mana.

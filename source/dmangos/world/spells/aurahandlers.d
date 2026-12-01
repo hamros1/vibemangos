@@ -199,7 +199,7 @@ package(dmangos.world):
             {
                 import dmangos.world.spells.modifiers : SpellModOp;
 
-                return me.spellMod(SpellModOp.radius, spell, radius(*spell, i, me.env.clientData));
+                return me.spells.spellMod(SpellModOp.radius, spell, radius(*spell, i, me.env.clientData));
             }
         return 0;
     }
@@ -525,7 +525,7 @@ package(dmangos.world):
         me.player.auras.remove(aura, me.player.values);
         auraEffects(aura, false);
         if (aura.caster == me.player.guid)
-            me.cooldownEvent(aura.spell); // Presence of Mind's cooldown starts now
+            me.spells.cooldownEvent(aura.spell); // Presence of Mind's cooldown starts now
         checkpointEncounterAura(aura);
         me.flushPlayerChanges();
         {
@@ -693,7 +693,7 @@ package(dmangos.world):
                 break;
             case AuraType.retainComboPoints: // Premeditation ran out: its combo points with it
                 if (!apply)
-                    me.retainedComboPointsExpired(aura.amount[i]);
+                    me.spells.retainedComboPointsExpired(aura.amount[i]);
                 break;
             case AuraType.addFlatModifier, AuraType.addPctModifier: // talents: the client's numbers
                 if (me.map !is null) // in the world (at login they all go at once: `sendAllSpellMods`)
@@ -768,10 +768,10 @@ package(dmangos.world):
                 break;
             case AuraType.modSilence:
                 crowdControlChanged(apply, false);
-                if (apply && me.generic.active && me.generic.spell.casting.preventionType == 1)
-                    me.interruptCast(SpellCastResult.interrupted);
-                if (apply && me.channelSpell !is null && me.channelSpell.casting.preventionType == 1)
-                    me.endChannel(true);
+                if (apply && me.spells.generic.active && me.spells.generic.spell.casting.preventionType == 1)
+                    me.spells.interruptCast(SpellCastResult.interrupted);
+                if (apply && me.spells.channelSpell !is null && me.spells.channelSpell.casting.preventionType == 1)
+                    me.spells.endChannel(true);
                 break;
             case AuraType.modPacify:
                 crowdControlChanged(apply, false);
@@ -904,9 +904,9 @@ package(dmangos.world):
         me.player.values.set!UNIT_FIELD_FLAGS((flags & ~crowdControlUnitFlags) | me.player.auras.crowdControlFlags);
         if (apply && stopsCasting)
         {
-            me.interruptCast(SpellCastResult.interrupted);
-            if (me.channelSpell !is null)
-                me.endChannel(true);
+            me.spells.interruptCast(SpellCastResult.interrupted);
+            if (me.spells.channelSpell !is null)
+                me.spells.endChannel(true);
         }
     }
 
@@ -1040,7 +1040,7 @@ package(dmangos.world):
             const spell = me.env.worldData.spells.spell(row.spell);
             if (spell is null || row.remaining == 0 || (partyAreaAura(spell) && row.caster != me.player.guid))
                 continue;
-            if (recovered && row.caster == me.player.guid && me.recoverableChannelAura(*spell))
+            if (recovered && row.caster == me.player.guid && me.spells.recoverableChannelAura(*spell))
                 continue; // the gateway's channel checkpoint supplies its current timing
             if (ownChannelGone(*spell, row))
                 continue; // the channel it belonged to ended with the session it ran in
@@ -1072,7 +1072,7 @@ package(dmangos.world):
             // Its own Presence of Mind still on: the spell held in use again, its cooldown to start as it ends.
             enum uint cooldownOnEvent = 0x02000000; // SPELL_ATTR_COOLDOWN_ON_EVENT
             if (row.caster == me.player.guid && (spell.attributes & cooldownOnEvent))
-                me.holdForCooldownEvent(spell);
+                me.spells.holdForCooldownEvent(spell);
         }
     }
 
@@ -1087,7 +1087,7 @@ package(dmangos.world):
         enum uint channeled = 0x04, selfChanneled = 0x40;
         if (row.caster != me.player.guid || !(spell.attributesEx & (channeled | selfChanneled)))
             return false;
-        if (me.channelSpell !is null && me.channelSpell.id == spell.id)
+        if (me.spells.channelSpell !is null && me.spells.channelSpell.id == spell.id)
             return false;
         foreach (i, effect; spell.effect)
             if (effect == SpellEffect.persistentAreaAura && (row.effectMask & (1 << i)))
@@ -1223,19 +1223,19 @@ package(dmangos.world):
             if (const spell = me.env.worldData.spells.spell(aura.spell.triggerSpell[i]))
             {
                 // A channel's ticks (Arcane Missiles' missiles) go at what it is channelled at.
-                const channelled = aura.caster == me.player.guid ? me.channelledAt(aura.spell) : 0;
+                const channelled = aura.caster == me.player.guid ? me.spells.channelledAt(aura.spell) : 0;
                 if (channelled && channelled != me.player.guid)
                 {
                     import dmangos.world.spells.classspells : CustomValues;
                     import dmangos.world.cluster.replication : Replica;
 
                     if (auto replica = cast(Replica) me.map.findObject(channelled))
-                        me.castProcAtReplica(spell, replica, CustomValues.init);
+                        me.spells.castProcAtReplica(spell, replica, CustomValues.init);
                     else
-                        me.castSpell(spell, SpellTargets(TargetFlags.unit, channelled), true, 0);
+                        me.spells.castSpell(spell, SpellTargets(TargetFlags.unit, channelled), true, 0);
                 }
                 else
-                    me.castSpell(spell, SpellTargets(TargetFlags.self, me.player.guid), true, 0);
+                    me.spells.castSpell(spell, SpellTargets(TargetFlags.self, me.player.guid), true, 0);
             }
             return;
         case AuraType.periodicLeech, AuraType.periodicManaLeech:
@@ -1335,7 +1335,7 @@ package(dmangos.world):
 
                 int threat = health + healed > maxHealth ? maxHealth - health : healed;
                 if (healer.kind == imported!"dmangos.world.combat.unit".UnitKind.player) // less by the healer's talents
-                    threat = healer.session.spellMod(SpellModOp.threat, aura.spell, threat);
+                    threat = healer.session.spells.spellMod(SpellModOp.threat, aura.spell, threat);
                 imported!"dmangos.world.creatures.ai".assistThreat(me.map, me.melee.threateners, healer, threat > 0 ? threat : 0,
                     *aura.spell);
             }
@@ -1689,7 +1689,7 @@ unittest
     auto session = anduin.session.inWorld;
     auto her = cast(Player) jaina.session.character;
     auto him = cast(Player) anduin.session.character;
-    session.castTriggeredAt(devotion, 0);
+    session.spells.castTriggeredAt(devotion, 0);
     assert(him.auras.find(devotion) !is null, "on the paladin");
     session.auras.updateArea(1000.msecs);
     assert(her.auras.find(devotion) !is null, "and on the member near");
@@ -1762,7 +1762,7 @@ unittest
     auto me = anduin.session.inWorld;
     const innkeeper = makeGuid(HighGuid.unit, creatureInnkeeper, innkeeperSpawn);
     auto keeper = cast(Creature) context.map(0).findObject(innkeeper);
-    me.castSpell(context.data.spells.spell(roots), SpellTargets(TargetFlags.unit, innkeeper), true, 0);
+    me.spells.castSpell(context.data.spells.spell(roots), SpellTargets(TargetFlags.unit, innkeeper), true, 0);
     auto aura = keeper.auras.find(roots);
     assert(aura !is null && aura.heartbeatChance > 0, "the chance to miss it, kept");
     aura.duration = 8000;

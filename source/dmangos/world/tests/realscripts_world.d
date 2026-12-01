@@ -820,20 +820,20 @@ unittest
         peasant = s.the(14485);
     peasant.values.set!UNIT_FIELD_HEALTH(1);
     auto helper = s.heroes[1].session.inWorld;
-    helper.castTriggeredAt(2054, peasant.guid);
+    helper.spells.castTriggeredAt(2054, peasant.guid);
     assert(peasant.values.get!UNIT_FIELD_HEALTH > 1 && s.all(14503).length == 0);
     auto priest = s.hero;
     priest.values.set!UNIT_FIELD_HEALTH(10);
-    s.heroes[0].session.inWorld.castTriggeredAt(2054, priest.guid);
+    s.heroes[0].session.inWorld.spells.castTriggeredAt(2054, priest.guid);
     assert(priest.values.get!UNIT_FIELD_HEALTH > 10 && s.all(14503).length == 0);
     priest.values.set!UNIT_FIELD_HEALTH(10);
-    helper.castTriggeredAt(2054, priest.guid);
+    helper.spells.castTriggeredAt(2054, priest.guid);
     assert(priest.values.get!UNIT_FIELD_HEALTH > 10, "the helper did not heal the initiating priest");
     assert(s.questState(7622) == QuestState.failed,
         format!"after the heal quest state %s, cleaners %s, Eris distance %s"(s.questState(7622),
             s.all(14503).length, Scene.distance(priest.position, eris.position)));
     auto cleaner = s.the(14503);
     assert(cleaner.ai.inCombat && s.all(14503).length == 1);
-    helper.castTriggeredAt(2054, priest.guid);
+    helper.spells.castTriggeredAt(2054, priest.guid);
     assert(s.all(14503).length == 1);
 }

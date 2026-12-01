@@ -78,14 +78,14 @@ mixin template PhysicalClassRules()
         enum ulong cheetahAndPack = 0x200000;
         if (ofFamily(spell, SpellFamily.hunter, cheetahAndPack)
                 && spell.casting.applyAuraName[0] == AuraType.modIncreaseSpeed)
-            values[0] += spellMod(SpellModOp.effect2, spell, 0);
+            values[0] += spells.spellMod(SpellModOp.effect2, spell, 0);
     }
 
     /**
      * A hunter's trap effect (`spell`, cast by its trap) reached `landed`: Immolation, Explosive and Frost Trap's
      * effects set off what procs on a trap going off (Entrapment), at each target.
      */
-    package void trapEffectLanded(const(SpellInfo)* spell, const(ulong)[] landed)
+    package(dmangos.world) void trapEffectLanded(const(SpellInfo)* spell, const(ulong)[] landed)
     {
         import dmangos.world.spells.classspells : ofFamily;
         import dmangos.world.spells.procs : ProcEx, ProcHit;

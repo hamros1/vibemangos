@@ -531,7 +531,7 @@ private struct Sweeper
 
             const form = cast(ubyte)(bsf(s.stances) + 1);
             if (const shift = form in choices.formSpell)
-                me.castSpell(context.data.spells.spell(*shift), SpellTargets(TargetFlags.self, 0), true, 0);
+                me.spells.castSpell(context.data.spells.spell(*shift), SpellTargets(TargetFlags.self, 0), true, 0);
             if (player.values.getByte!UNIT_FIELD_BYTES_1(2) != form)
                 problem(format!"no form %s"(form));
         }
@@ -540,7 +540,7 @@ private struct Sweeper
         {
             const stealth = classId == 11 ? "Prowl" : "Stealth";
             if (const id = stealth in choices.firstRankByName)
-                me.castSpell(context.data.spells.spell(*id), SpellTargets(TargetFlags.self, 0), true, 0);
+                me.spells.castSpell(context.data.spells.spell(*id), SpellTargets(TargetFlags.self, 0), true, 0);
         }
         // What it needs worn: its weapon (or shield), a weapon in the main hand, ammunition.
         enum uint requiresMainHand = 0x400;
@@ -572,7 +572,7 @@ private struct Sweeper
         // Its target: a hostile creature in range (its back to the caster), or a friend.
         const isHostile = hostile(*s), isFriendly = friendly(*s) || raises(*s);
         ulong enemy, friend;
-        if (isHostile || Character.usesComboPoints(*s))
+        if (isHostile || imported!"dmangos.world.spells.spellhandlers".Spells.usesComboPoints(*s))
         {
             const entry = choices.enemyFor(*s);
             if (!entry)
@@ -630,11 +630,11 @@ private struct Sweeper
         // What must be on its target first (`TargetAuraState` and the class rules): a Conflagrate's Immolate.
         if (const first = s.casting.name in prerequisites)
             if (const id = *first in choices.firstRankByName)
-                me.castSpell(context.data.spells.spell(*id), SpellTargets(TargetFlags.unit, enemy ? enemy : friend),
+                me.spells.castSpell(context.data.spells.spell(*id), SpellTargets(TargetFlags.unit, enemy ? enemy : friend),
                     true, 0);
         // Its combo points; the states it needs (the client asks them; the server keeps them).
-        if (Character.usesComboPoints(*s))
-            me.addComboPoints(enemy, 5);
+        if (imported!"dmangos.world.spells.spellhandlers".Spells.usesComboPoints(*s))
+            me.spells.addComboPoints(enemy, 5);
         if (s.casterAuraState)
         {
             import dmangos.world.spells.aurastate : AuraState;
@@ -757,8 +757,8 @@ private struct Sweeper
                 if (s.effect[i] == SpellEffect.dispel)
                     dispellableBefore[i] = hasDispellable(unit, s.miscValue[i]);
             }
-        const comboBefore = me.comboPoints;
-        const comboPointsUsed = Character.usesComboPoints(*s) ? me.comboPoints : 0;
+        const comboBefore = me.spells.comboPoints;
+        const comboPointsUsed = imported!"dmangos.world.spells.spellhandlers".Spells.usesComboPoints(*s) ? me.spells.comboPoints : 0;
 
         SpellCastResult result;
         if (petSpell)
@@ -775,7 +775,7 @@ private struct Sweeper
             result = pet.petData.knows(sw.id) ? SpellCastResult.ok : SpellCastResult.notKnown;
         }
         else
-            result = me.castSpell(s, targets, sw.triggered, 0);
+            result = me.spells.castSpell(s, targets, sw.triggered, 0);
         if (result != SpellCastResult.ok)
         {
             problems ~= format!"refused: %s"(result);
@@ -852,8 +852,8 @@ private struct Sweeper
                 if (s.miscValue[i] > 0 && !summonSeen[i])
                     summonSeen[i] = summonsObject(s.effect[i]) ? objectNear(map, placeBefore, s.miscValue[i])
                         : summonsCreature(s.effect[i]) && summoned(map, placeBefore, s.miscValue[i]);
-            coolingDown |= !me.spellIsReady(sw.id);
-            comboAdded |= me.comboPoints > comboBefore;
+            coolingDown |= !me.spells.spellIsReady(sw.id);
+            comboAdded |= me.spells.comboPoints > comboBefore;
         }
 
         if (hasFailedLater)
@@ -1008,7 +1008,7 @@ private struct Sweeper
         // What it costs, its cooldown (one that starts as its aura ends: then, and the client told).
         if (!sw.triggered && !petSpell)
         {
-            const cost = me.costOf(*s);
+            const cost = me.spells.costOf(*s);
             const givesItsPower = s.hasEffect(SpellEffect.energize);
             if (cost > 0 && powerType < 5 && !givesItsPower && leastOwnPower > powerBefore - min(cost, powerBefore))
                 problem(format!"cost %s of power %s not paid"(cost, powerType));
@@ -1025,7 +1025,7 @@ private struct Sweeper
                     me.auras.removeAura(aura);
                     if (!hero.read().canFind!(p => p.opcode == Opcode.SMSG_COOLDOWN_EVENT))
                         problem("its aura gone, no SMSG_COOLDOWN_EVENT");
-                    if (me.spellIsReady(sw.id))
+                    if (me.spells.spellIsReady(sw.id))
                         problem("its aura gone, no cooldown");
                 }
         }
@@ -1158,7 +1158,7 @@ private struct Sweeper
         auto context = w.context;
         auto map = context.map(0);
         if (classId == 9)
-            me.castSpell(context.data.spells.spell(summonImp), SpellTargets(TargetFlags.self, 0), true, 0);
+            me.spells.castSpell(context.data.spells.spell(summonImp), SpellTargets(TargetFlags.self, 0), true, 0);
         else if (classId == 3)
         {
             import dmangos.world.creatures.pethandlers : spellTameBeast;
@@ -1406,7 +1406,7 @@ unittest
         const caster = casterOf(data, client, *s, sw.classId);
         uint fishingBobber;
         foreach (i, effect; s.effect)
-            if (effect == SpellEffect.transDoor && Character.isFishingBobber(cast(uint) s.miscValue[i] in data.gameObjectTemplates))
+            if (effect == SpellEffect.transDoor && imported!"dmangos.world.spells.spellhandlers".Spells.isFishingBobber(cast(uint) s.miscValue[i] in data.gameObjectTemplates))
                 fishingBobber = cast(uint) s.miscValue[i];
         const key = (fishingBobber ? 1u << 16 : 0u) | (cast(uint) caster[0] << 8) | caster[1];
         if (key !in sweepers)
@@ -1468,9 +1468,9 @@ float auraMeasure(Character who, AuraType type, int misc)
     case modIncreaseHealth:
         return p.stats.maxHealth;
     case modDamageDone:
-        return misc > 0 ? who.spellPower(misc) : float.nan;
+        return misc > 0 ? who.spells.spellPower(misc) : float.nan;
     case modHealingDone:
-        return who.healingPower();
+        return who.spells.healingPower();
     case modMeleeDamageTaken:
         return who.unit.fighter.meleeTakenFlat;
     case modCritPercent:

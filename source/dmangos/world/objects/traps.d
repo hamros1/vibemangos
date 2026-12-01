@@ -67,7 +67,7 @@ final class Traps
                 if (auto player = cast(Character) who)
                     if (player.player !is null && env.worldData.spells.spell(spell) !is null
                         && copy.takePowerUp(map, trap, player.player.guid))
-                        player.castTriggeredAt(spell, player.player.guid);
+                        player.spells.castTriggeredAt(spell, player.player.guid);
             return;
         }
         auto session = target(trap, who);
@@ -87,7 +87,7 @@ final class Traps
         const spent = trap.springTrapCharge(env.unixTime, spell != 0);
         if (spell == 0)
             return;
-        session.castTriggeredAt(spell, session.character.guid);
+        session.spells.castTriggeredAt(spell, session.character.guid);
         if (spent)
             map.gameObjectUsedUp(trap);
     }

@@ -344,7 +344,7 @@ final class Procs
             float chance = rule.chance;
             if (!victim && rule.ppm && !flatChanceProcs.canFind(aura.spell.id))
                 chance = ppmChance(me.player.stats.attackTime[hit.hand < 3 ? hit.hand : 0], rule.ppm);
-            chance = me.spellMod(SpellModOp.chanceOfSuccess, aura.spell, chance);
+            chance = me.spells.spellMod(SpellModOp.chanceOfSuccess, aura.spell, chance);
             if (uniform01(me.map.random) * 100 >= chance)
                 continue;
             rolled ~= Rolled(aura, effects, rule);
@@ -384,7 +384,7 @@ final class Procs
                     if (procTargetsCaster(*spell))
                         me.classRules.castCustom(spell, SpellTargets(TargetFlags.unit, me.player.guid), custom);
                     else
-                        me.castProcAtReplica(spell, other.replica, custom);
+                        me.spells.castProcAtReplica(spell, other.replica, custom);
                 }
                 else
                     me.classRules.castCustom(spell, SpellTargets(TargetFlags.unit, c.target ? c.target : me.player.guid), custom);

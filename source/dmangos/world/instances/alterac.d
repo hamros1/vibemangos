@@ -678,7 +678,7 @@ private:
         processions[side].altar = 0;
         foreach (guid; go.ritualUsers)
             if (auto c = participant(guid))
-                c.endChannel(false);
+                c.spells.endChannel(false);
         map.removeObject(go.guid);
         copy.addScore(who, scoreSecondary);
     }

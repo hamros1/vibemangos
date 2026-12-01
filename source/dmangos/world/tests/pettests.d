@@ -1021,7 +1021,7 @@ unittest
     context.data.spells.spells.edit(summon).miscValue[0] = totemEntry;
     context.data.spells.spells.edit(summon).casting.durationIndex = 1;
 
-    session.castTriggeredAt(summon, 0);
+    session.spells.castTriggeredAt(summon, 0);
     auto totem = cast(Creature) context.map(0).findObject(session.pets.totems[1]);
     assert(totem !is null && totem.totemOwner == me.guid && totem.values.get!UNIT_FIELD_HEALTH == 5);
     assert(totem.values.get!UNIT_FIELD_LEVEL == me.data.level && totem.auras.find(totemAura) !is null);
@@ -1029,7 +1029,7 @@ unittest
     auto given = me.auras.find(totemAura);
     assert(given !is null && given.caster == totem.guid, "its aura on its owner");
 
-    session.castTriggeredAt(summon, 0);
+    session.spells.castTriggeredAt(summon, 0);
     assert(context.map(0).findObject(totem.guid) is null && session.pets.totems[1] != totem.guid, "replaced");
     session.auras.updateArea(1000.msecs);
     const second = session.pets.totems[1];
@@ -1465,7 +1465,7 @@ unittest
     bool added;
     boar_.receiveAura(makeAura(context.data.spells.spell(ward), boar_.guid, 10, -1, true, [100, 0, 0]), map, added);
     const myHealth = me.player.values.get!UNIT_FIELD_HEALTH, itsHealth = boar_.values.get!UNIT_FIELD_HEALTH;
-    me.castSpell(context.data.spells.spell(bolt), SpellTargets(TargetFlags.unit, boar_.guid), true, 0);
+    me.spells.castSpell(context.data.spells.spell(bolt), SpellTargets(TargetFlags.unit, boar_.guid), true, 0);
     assert(boar_.values.get!UNIT_FIELD_HEALTH == itsHealth, "the boar not struck");
     assert(me.player.values.get!UNIT_FIELD_HEALTH < myHealth, "the bolt back at Rexxar");
 }
@@ -1542,7 +1542,7 @@ unittest
         auto boar_ = context.summonCreature(map, boar, Position(-8945, -132.49f, 83.53f, 0), TempSpawnType.dead, 0, 0);
         boar_.values.set!UNIT_FIELD_MAXHEALTH(100_000u);
         boar_.values.set!UNIT_FIELD_HEALTH(100_000u);
-        me.castSpell(context.data.spells.spell(bolt), SpellTargets(TargetFlags.unit, boar_.guid), true, 0);
+        me.spells.castSpell(context.data.spells.spell(bolt), SpellTargets(TargetFlags.unit, boar_.guid), true, 0);
         return 100_000 - boar_.values.get!UNIT_FIELD_HEALTH;
     }
     const plain = struck();

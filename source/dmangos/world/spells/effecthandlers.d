@@ -206,16 +206,16 @@ final class SpellEffects
             auto other = u.session;
             if (other is null || other is me || other.player is null || !canAttack(mine, other.melee.relatingNow(), me.env.clientData))
                 continue;
-            if (other.generic.active && other.generic.targets.unit == me.player.guid)
-                other.interruptCast(SpellCastResult.interrupted);
-            if (other.channelSpell !is null && other.channelTarget == me.player.guid)
-                other.endChannel(true);
+            if (other.spells.generic.active && other.spells.generic.targets.unit == me.player.guid)
+                other.spells.interruptCast(SpellCastResult.interrupted);
+            if (other.spells.channelSpell !is null && other.spells.channelTarget == me.player.guid)
+                other.spells.endChannel(true);
             if (inFlight)
             {
                 import std.algorithm.iteration : filter;
                 import std.array : array;
 
-                other.pendingHits = other.pendingHits.filter!(h => h.target != me.player.guid).array;
+                other.spells.pendingHits = other.spells.pendingHits.filter!(h => h.target != me.player.guid).array;
             }
         }
     }
@@ -281,9 +281,9 @@ final class SpellEffects
                     const chance = spellMissChance(me.player.data.level, creature.values.get!UNIT_FIELD_LEVEL, false);
                     resist = chance > resist ? chance : resist;
                 }
-        if (me.generic.active)
-            me.interruptCast(SpellCastResult.interrupted);
-        me.stopAutoRepeat();
+        if (me.spells.generic.active)
+            me.spells.interruptCast(SpellCastResult.interrupted);
+        me.spells.stopAutoRepeat();
         if (uniform01(me.map.random) * 100 < resist)
         {
             me.deliver(imported!"dmangos.protocol.spell".feignDeathResisted());
@@ -560,7 +560,7 @@ final class SpellEffects
         import dmangos.world.spells.casting : radius;
         import dmangos.world.spells.landing : blinkEnd;
 
-        const distance = me.spellMod(SpellModOp.radius, spell, radius(*spell, i, me.env.clientData));
+        const distance = me.spells.spellMod(SpellModOp.radius, spell, radius(*spell, i, me.env.clientData));
         me.travel.commandTeleport(me.player.data.map, blinkEnd(me.map, me.player.position, distance));
     }
 
@@ -577,10 +577,10 @@ final class SpellEffects
             return;
         if (me.player.deathState == DeathState.ghost)
             return me.death.repopAtGraveyard();
-        if (me.spellIsReady(hearthstoneSpell) && me.player.inventory.count(hearthstoneItem) > 0)
+        if (me.spells.spellIsReady(hearthstoneSpell) && me.player.inventory.count(hearthstoneItem) > 0)
             if (const hearth = me.env.worldData.spells.spell(hearthstoneSpell))
             {
-                me.castSpell(hearth, SpellTargets(TargetFlags.self, me.player.guid), true, 0);
+                me.spells.castSpell(hearth, SpellTargets(TargetFlags.self, me.player.guid), true, 0);
                 return;
             }
         auto at = me.player.position;
@@ -619,7 +619,7 @@ final class SpellEffects
     /// The effect's multiplier (`EffectMultipleValue`) as the caster's talents make it (`SPELLMOD_MULTIPLE_VALUE`).
     package(dmangos.world) float multiplier(const(SpellInfo)* spell, size_t i)
     {
-        return me.spellMod(SpellModOp.multipleValue, spell, spell.casting.multipleValue[i]);
+        return me.spells.spellMod(SpellModOp.multipleValue, spell, spell.casting.multipleValue[i]);
     }
 
 
@@ -763,7 +763,7 @@ final class SpellEffects
         go.values.set!GAMEOBJECT_LEVEL(me.player.data.level);
         me.map.addObject(go);
         me.map.sendToObservers(go.guid, imported!"dmangos.protocol.gameobject".gameObjectSpawnAnim(go.guid));
-        const ms = me.modDuration(spell, duration(*spell, me.env.clientData, me.player.data.level));
+        const ms = me.spells.modDuration(spell, duration(*spell, me.env.clientData, me.player.data.level));
         trapSlots[slot] = go.guid;
         trapTimes[slot] = ms > 0 ? ms : int.max;
         me.pets.checkpointSummons(true);
@@ -831,11 +831,11 @@ final class SpellEffects
     private ulong trapVictim(Position at, float radius)
     {
         foreach (creature; me.map.creaturesNear(at, radius))
-            if (creature.alive && creature.ai !is null && !creature.ai.evading && me.spellEnemy(creature)
+            if (creature.alive && creature.ai !is null && !creature.ai.evading && me.spells.spellEnemy(creature)
                     && creature.position.distanceSq2d(at) <= radius * radius)
                 return creature.guid;
         foreach (who; me.map.near(at, radius))
-            if (auto other = me.enemyPlayer(who.character.guid))
+            if (auto other = me.spells.enemyPlayer(who.character.guid))
                 if (other.player !is null && other.player.alive)
                     return other.player.guid;
         return 0;
@@ -850,7 +850,7 @@ final class SpellEffects
         auto targets = SpellTargets(cast(ushort)(TargetFlags.unit | TargetFlags.sourceLocation | TargetFlags.destLocation),
             victim);
         targets.source = targets.dest = [go.position.x, go.position.y, go.position.z];
-        me.castSpell(spell, targets, true, 0);
+        me.spells.castSpell(spell, targets, true, 0);
     }
 }
 
@@ -950,7 +950,7 @@ version (unittest)
         /// The spell cast, triggered (no cost, no cooldown), at `target` (none: the player).
         void cast_(uint id, ulong target = 0)
         {
-            hero.session.inWorld.castTriggeredAt(id, target);
+            hero.session.inWorld.spells.castTriggeredAt(id, target);
         }
 
         /// `ms` pass for the player and its map.
@@ -1241,7 +1241,7 @@ unittest
     spot.y += 5;
     auto targets = SpellTargets(TargetFlags.destLocation, 0);
     targets.dest = [spot.x, spot.y, spot.z];
-    a.hero.session.inWorld.castSpell((distract in a.context.data.spells.spells), targets, true, 0);
+    a.hero.session.inWorld.spells.castSpell((distract in a.context.data.spells.spells), targets, true, 0);
     assert(cast(DistractMovement) a.keeper.generator !is null && !a.keeper.ai.inCombat);
     assert(abs(a.keeper.position.orientation - atan2(5.0f, 0.0f)) < 0.01f, "facing the spot");
     a.tick(5100);

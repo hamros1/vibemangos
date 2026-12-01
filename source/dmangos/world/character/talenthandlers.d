@@ -215,7 +215,7 @@ package(dmangos.world):
         {
             import dmangos.world.spells.casting : SpellTargets, TargetFlags;
 
-            me.castSpell(visual, SpellTargets(TargetFlags.self, me.player.guid), true, 0);
+            me.spells.castSpell(visual, SpellTargets(TargetFlags.self, me.player.guid), true, 0);
         }
         me.flushPlayerChanges();
     }
@@ -320,7 +320,7 @@ package(dmangos.world):
                 if (spell.effect[i] == applyAura)
                 {
                     // (with the player's talents: Elemental Weapons on Rockbiter Weapon's attack power)
-                    values[i] = me.effectMod(spell, i, effectValue(*spell, i, me.player.data.level, 0)) * cast(int) count;
+                    values[i] = me.spells.effectMod(spell, i, effectValue(*spell, i, me.player.data.level, 0)) * cast(int) count;
                     any = true;
                 }
             if (!any)
@@ -381,7 +381,7 @@ package(dmangos.world):
             int[3] values;
             foreach (i; 0 .. 3)
                 if (spell.effect[i] == applyAura)
-                    values[i] = me.effectMod(spell, i, effectValue(*spell, i, me.player.data.level, 0));
+                    values[i] = me.spells.effectMod(spell, i, effectValue(*spell, i, me.player.data.level, 0));
             set(spell, form && (spell.stances & (1u << (form - 1))), values);
         }
         foreach (ref granted; me.classRules.formPassives())

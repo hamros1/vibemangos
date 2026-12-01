@@ -233,23 +233,23 @@ private long observe(ref RealWorld w, ref TestClient who, const ref ModClaim c)
     final switch (c.observed)
     {
     case Observed.cost:
-        return me.costOf(*spell);
+        return me.spells.costOf(*spell);
     case Observed.critChance:
-        return cast(long)(me.critChanceOf(spell, UnitRef.init) * 100) / 100;
+        return cast(long)(me.spells.critChanceOf(spell, UnitRef.init) * 100) / 100;
     case Observed.damage:
-        return me.spellMod(SpellModOp.damage, spell, 1000);
+        return me.spells.spellMod(SpellModOp.damage, spell, 1000);
     case Observed.pushback:
-        return me.spellMod(SpellModOp.notLoseCastingTime, spell, 100) - 100;
+        return me.spells.spellMod(SpellModOp.notLoseCastingTime, spell, 100) - 100;
     case Observed.range:
-        return cast(long) me.spellMod(SpellModOp.range, spell, range(*spell, w.context.client)[1]);
+        return cast(long) me.spells.spellMod(SpellModOp.range, spell, range(*spell, w.context.client)[1]);
     case Observed.duration:
         import dmangos.world.spells.casting : duration;
 
-        return me.modDuration(spell, duration(*spell, w.context.client, me.player.data.level));
+        return me.spells.modDuration(spell, duration(*spell, w.context.client, me.player.data.level));
     case Observed.castTime:
         import dmangos.world.spells.casting : castTime;
 
-        return me.spellMod(SpellModOp.castingTime, spell, castTime(*spell, w.context.client, me.player.data.level));
+        return me.spells.spellMod(SpellModOp.castingTime, spell, castTime(*spell, w.context.client, me.player.data.level));
     case Observed.cooldown:
         w.now += 3600.seconds;
         refresh(w, who);
@@ -263,7 +263,7 @@ private long observe(ref RealWorld w, ref TestClient who, const ref ModClaim c)
         assert(r == SpellCastResult.ok, format!"%s: %s cast: %s"(c.name, c.spell, r));
         // Tenths of a second until it is ready again.
         long waited;
-        while (!me.spellIsReady(c.spell) && waited < 72_000)
+        while (!me.spells.spellIsReady(c.spell) && waited < 72_000)
         {
             w.now += 100.msecs;
             ++waited;
@@ -485,11 +485,11 @@ unittest
             format!"%s: a crit: %s, not %s to %s half again"(spell, healed, range[0], range[1]));
         assert(me.player.auras.find(divineFavor) is null, "the favor spent");
         assert(back == spellOf(w, spell).casting.manaCost, format!"%s: Illumination: %s back"(spell, back));
-        assert(!me.spellIsReady(divineFavor), "two minutes");
+        assert(!me.spells.spellIsReady(divineFavor), "two minutes");
         w.now += 112.seconds;
-        assert(!me.spellIsReady(divineFavor));
+        assert(!me.spells.spellIsReady(divineFavor));
         w.now += 10.seconds;
-        assert(me.spellIsReady(divineFavor));
+        assert(me.spells.spellIsReady(divineFavor));
         cast(void) mana;
     }
     // Illumination rank 1: a fifth of the crits.
@@ -1230,7 +1230,7 @@ unittest
         StatClaim("Two-Handed Weapon Specialization", [20111, 20112, 20113], 2, true,
             (Character m) => m.player.damageMods.swing[0], [5815]),
         StatClaim("Holy Power", [5923, 5924, 5925, 5926, 25829], 1, false,
-            (Character m) => m.critChanceOf(m.context.data.spells.spell(10329), UnitRef.init)),
+            (Character m) => m.spells.critChanceOf(m.context.data.spells.spell(10329), UnitRef.init)),
         StatClaim("Unyielding Faith", [9453, 25836], 5, false, (Character m) => m.player.damageMods.mechanicResist[5]),
     ];
     foreach (ref c; claims)
@@ -1466,7 +1466,7 @@ unittest
             refresh(w, who);
             creatureOf(w, hogger).values.set!UNIT_FIELD_HEALTH(creatureOf(w, hogger).values.get!UNIT_FIELD_MAXHEALTH);
             assert(w.cast_(who, elementalMastery) == SpellCastResult.ok);
-            assert(!me.spellIsReady(elementalMastery));
+            assert(!me.spells.spellIsReady(elementalMastery));
             w.now += 2.seconds;
             const mana = me.player.values.get!UNIT_FIELD_POWER1(Power.mana);
             assert(w.castAt(who, lightningBolt, hogger) == SpellCastResult.ok);
@@ -1534,7 +1534,7 @@ unittest
         assert(w.cast_(who, healingWave) == SpellCastResult.ok);
         assert(spellLogs(who, Opcode.SMSG_SPELLHEALLOG).length == 1, "instant");
         assert(me.player.auras.find(16188) is null, "spent");
-        assert(!me.spellIsReady(16188));
+        assert(!me.spells.spellIsReady(16188));
     }
     foreach (rank, talent; [29062u, 29064, 29065])
     {
@@ -1560,7 +1560,7 @@ unittest
         {
             import dmangos.world.spells.modifiers : SpellModOp;
 
-            assert(me.spellMod(SpellModOp.notLoseCastingTime, spellOf(w, healingWave), 100) == 200, "no time lost");
+            assert(me.spells.spellMod(SpellModOp.notLoseCastingTime, spellOf(w, healingWave), 100) == 200, "no time lost");
         }
     }
     static immutable uint[2][] devastation = [[30160, 30165], [29179, 29177], [29180, 29178]];
@@ -1729,7 +1729,7 @@ unittest
             break;
     }
     assert(storm !is null && storm.charges == 2 && storm.amount[1] == 20 && storm.duration <= 12_000, storm is null ? "no storm" : format!"%s %s %s"(storm.charges, storm.amount, storm.duration));
-    assert(!me.spellIsReady(17364));
+    assert(!me.spells.spellIsReady(17364));
     storm.duration = 120_000; // (its charges are what is tested here, not its 12 seconds)
     uint landed;
     foreach (bolt; 0 .. 8) // (a bolt may miss)
@@ -1763,7 +1763,7 @@ private void imbue(ref RealWorld w, ref TestClient who, uint spell)
     targets.mask = TargetFlags.item;
     targets.item = mainHand(who);
     refresh(w, who);
-    const r = who.session.inWorld.castSpell(spellOf(w, spell), targets, false, 0);
+    const r = who.session.inWorld.spells.castSpell(spellOf(w, spell), targets, false, 0);
     assert(r == SpellCastResult.ok, format!"%s: %s"(spell, r));
     pass(w, who, 4000.msecs);
 }
@@ -2451,7 +2451,7 @@ unittest
         {
             import dmangos.world.spells.modifiers : SpellModOp;
 
-            const quicker = me.spellMod(SpellModOp.castingTime, spellOf(w, wrath), 2000);
+            const quicker = me.spells.spellMod(SpellModOp.castingTime, spellOf(w, wrath), 2000);
             assert(quicker == 2000 - 500, format!"0.5 seconds quicker: %s"(quicker));
         }
     }
@@ -2786,12 +2786,12 @@ unittest
             who.read();
             const r = w.castAt(who, 9850, hogger);
             assert(r == SpellCastResult.ok, format!"Claw: %s"(r));
-            if (me.comboPoints == 2)
+            if (me.spells.comboPoints == 2)
             {
                 two = true;
                 break;
             }
-            me.clearComboPoints();
+            me.spells.clearComboPoints();
         }
         assert(two, "Blood Frenzy's point at a crit");
     }
@@ -2857,10 +2857,10 @@ unittest
         auto who = druid(w, 406, [9889, 22812]);
         auto me = who.session.inWorld;
         const touch = spellOf(w, 9889);
-        const plain = me.spellMod(SpellModOp.castingTime, touch, 3500);
+        const plain = me.spells.spellMod(SpellModOp.castingTime, touch, 3500);
         refresh(w, who);
         assert(w.cast_(who, 22812) == SpellCastResult.ok);
-        assert(me.spellMod(SpellModOp.castingTime, touch, 3500) == plain + 1000, "1 second more");
+        assert(me.spells.spellMod(SpellModOp.castingTime, touch, 3500) == plain + 1000, "1 second more");
         assert(me.player.auras.total(AuraType.resistPushback) >= 100, "no time lost");
     }
     foreach (rank, talent; [0u, 16858, 16859, 16860, 16861, 16862])
@@ -2921,13 +2921,13 @@ unittest
     wear(who, 15824); // a robe of 76 armor
     pass(w, who, 100.msecs);
     const armor = me.unit.fighter.armor;
-    const crit = me.critChanceOf(spellOf(w, 9912), UnitRef.init);
+    const crit = me.spells.critChanceOf(spellOf(w, 9912), UnitRef.init);
     assert(me.player.auras.find(24905) is null && me.player.auras.find(24907) is null);
     shift(w, who, 24858);
     pass(w, who, 1100.msecs);
     assert(me.player.auras.find(24905) !is null && me.player.auras.find(24907) !is null, "its passive and its aura");
     assert(me.unit.fighter.armor >= armor + 76 * 360 / 100 - 1, format!"armor %s -> %s"(armor, me.unit.fighter.armor));
-    const moonkinCrit = me.critChanceOf(spellOf(w, 9912), UnitRef.init);
+    const moonkinCrit = me.spells.critChanceOf(spellOf(w, 9912), UnitRef.init);
     assert(moonkinCrit > crit + 2.99f && moonkinCrit < crit + 3.01f, format!"spell crit %s -> %s"(crit, moonkinCrit));
     shift(w, who, 0);
     pass(w, who, 1100.msecs);
@@ -3015,7 +3015,7 @@ unittest
     SpellTargets at;
     at.mask = 0x40; // a place
     at.dest = [me.player.position.x + 20, me.player.position.y, me.player.position.z];
-    const r = me.castSpell(spellOf(w, 6196), at, false, 0);
+    const r = me.spells.castSpell(spellOf(w, 6196), at, false, 0);
     assert(r == SpellCastResult.ok, format!"Far Sight: %s"(r));
     foreach (_; 0 .. 3)
         pass(w, who, 1000.msecs);

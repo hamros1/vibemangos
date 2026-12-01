@@ -148,13 +148,13 @@ private void checkMods(ubyte classId, const(ModRow)[] rows)
             {
                 const expected = row.percent ? cast(int)(row.base * (100.0 + row.values[k]) / 100.0)
                     : row.base + row.values[k];
-                const got = me.spellMod!int(row.op, spellOf(w, id), row.base);
+                const got = me.spells.spellMod!int(row.op, spellOf(w, id), row.base);
                 if (got != expected)
                     wrong ~= format!"%s (%s) on %s (%s): %s, not %s"(row.talent, rank, spellOf(w, id).casting.name,
                         id, got, expected);
             }
             foreach (id; row.unaffected)
-                if (me.spellMod!int(row.op, spellOf(w, id), row.base) != row.base)
+                if (me.spells.spellMod!int(row.op, spellOf(w, id), row.base) != row.base)
                     wrong ~= format!"%s (%s) changes %s (%s)"(row.talent, rank, spellOf(w, id).casting.name, id);
             unlearn(who, rank);
         }
@@ -355,9 +355,9 @@ unittest
     topUp(who);
     assert(w.castAt(who, 10199, target) == SpellCastResult.ok);
     w.now += 6400.msecs;
-    assert(!me.spellIsReady(10199), "not yet at 6.4 sec");
+    assert(!me.spells.spellIsReady(10199), "not yet at 6.4 sec");
     w.now += 200.msecs;
-    assert(me.spellIsReady(10199), "ready at 6.6 sec");
+    assert(me.spells.spellIsReady(10199), "ready at 6.6 sec");
 }
 
 /// Frost Channeling rank 3 (12519): Frostbolt rank 10 (10181) costs 15% less mana; Arcane Power (12042) 30% more.
@@ -368,9 +368,9 @@ unittest
     auto w = RealWorld.make();
     auto who = w.character(1003, "Cheapfrost", mage, 60, [10181]);
     auto me = who.session.inWorld;
-    const full = me.costOf(*spellOf(w, 10181));
+    const full = me.spells.costOf(*spellOf(w, 10181));
     learn(w, who, 12519);
-    assert(me.costOf(*spellOf(w, 10181)) == cast(int)(full * 0.85), "15% less");
+    assert(me.spells.costOf(*spellOf(w, 10181)) == cast(int)(full * 0.85), "15% less");
     const mana = me.player.values.get!UNIT_FIELD_POWER1(Power.mana);
     const target = toughEnemy(w, who, 10);
     assert(w.castAt(who, 10181, target) == SpellCastResult.ok);
@@ -378,7 +378,7 @@ unittest
     assert(mana - me.player.values.get!UNIT_FIELD_POWER1(Power.mana) == cast(int)(full * 0.85), "paid");
     unlearn(who, 12519);
     giveAura(w, who, 12042);
-    assert(me.costOf(*spellOf(w, 10181)) == cast(int)(full * 1.3), "Arcane Power: 30% more");
+    assert(me.spells.costOf(*spellOf(w, 10181)) == cast(int)(full * 1.3), "Arcane Power: 30% more");
 }
 
 /// Flame Throwing rank 2 (12353): Fireball (10151, 35 yards) reaches a target 39 yards off.
@@ -425,7 +425,7 @@ unittest
     auto me = who.session.inWorld;
     giveAura(w, who, 17150, 1000); // Arcane Might: 1000 spell damage
     learn(w, who, 12400);
-    const bonus = me.spellDamageBonus(spellOf(w, 10199), 2);
+    const bonus = me.spells.spellDamageBonus(spellOf(w, 10199), 2);
     assert(bonus > 300);
     const r = rolls(w, 10199, 0);
     const target = toughEnemy(w, who, 10);
@@ -470,8 +470,8 @@ unittest
     auto who = w.character(1007, "Shards", mage, 60, []);
     auto me = who.session.inWorld;
     learn(w, who, 15053);
-    assert(me.critDamage(spellOf(w, 10181), 1000) == 2000, "double");
-    assert(me.critDamage(spellOf(w, 10151), 1000) == 1500, "fire: half again");
+    assert(me.spells.critDamage(spellOf(w, 10181), 1000) == 2000, "double");
+    assert(me.spells.critDamage(spellOf(w, 10151), 1000) == 1500, "fire: half again");
 }
 
 /// Humanoid Slaying rank 3 (19153: `MOD_CRIT_PERCENT_VERSUS` 3 at humanoids) makes a crit's multiplier 3% more there,
@@ -485,8 +485,8 @@ unittest
     auto who = w.character(1008, "Slayer", PlayerClass.hunter, 60, [], 3); // a dwarf
     auto me = who.session.inWorld;
     learn(w, who, 19153);
-    assert(me.critDamage(spellOf(w, 14287), 1000, 7) == 2060, "3% more at a humanoid");
-    assert(me.critDamage(spellOf(w, 14287), 1000, 1) == 2000, "not at a beast");
+    assert(me.spells.critDamage(spellOf(w, 14287), 1000, 7) == 2060, "3% more at a humanoid");
+    assert(me.spells.critDamage(spellOf(w, 14287), 1000, 1) == 2000, "not at a beast");
 }
 
 /// Elemental Precision rank 3 (29440) and Arcane Focus rank 5 (12842): the hit chance their spells are rolled with.
@@ -499,8 +499,8 @@ unittest
     auto me = who.session.inWorld;
     learn(w, who, 29440);
     learn(w, who, 12842);
-    assert(me.spellHitBonusOf(spellOf(w, 10181)) == 6 && me.spellHitBonusOf(spellOf(w, 10151)) == 6);
-    assert(me.spellHitBonusOf(spellOf(w, 10273)) == 10, "an arcane missile");
+    assert(me.spells.spellHitBonusOf(spellOf(w, 10181)) == 6 && me.spells.spellHitBonusOf(spellOf(w, 10151)) == 6);
+    assert(me.spells.spellHitBonusOf(spellOf(w, 10273)) == 10, "an arcane missile");
 }
 
 /// Frost Channeling rank 3 (12519): Frostbolt's threat 30% less (`MOD_THREAT` for frost).
@@ -545,7 +545,7 @@ unittest
         topUp(who);
         assert(w.castAt(who, 10212, target) == SpellCastResult.ok);
         foreach (_; 0 .. 5)
-            me.damagedWhileCasting(false, false);
+            me.spells.damagedWhileCasting(false, false);
         return who.read().canFind!(p => p.opcode == Opcode.MSG_CHANNEL_UPDATE);
     }
     assert(shortened(), "without the talent");
@@ -611,7 +611,7 @@ private SpellCastResult castAtSpot(ref RealWorld w, ref TestClient who, uint spe
     SpellTargets t;
     t.mask = TargetFlags.destLocation;
     t.dest = [at.x, at.y, at.z];
-    return who.session.inWorld.castSpell(spellOf(w, spell), t, false, 0);
+    return who.session.inWorld.spells.castSpell(spellOf(w, spell), t, false, 0);
 }
 
 /**
@@ -743,8 +743,8 @@ unittest
     auto chill = auraOn(w, target, 12579);
     assert(chill !is null && chill.stacks == 5, format!"five stacks: %s"(chill is null ? 0 : chill.stacks));
     auto c = creatureOf(w, target);
-    assert(Character.spellCritTaken(c.auras, 4) == 10, "frost: 10%");
-    assert(Character.spellCritTaken(c.auras, 2) == 0, "fire: none");
+    assert(imported!"dmangos.world.spells.spellhandlers".Spells.spellCritTaken(c.auras, 4) == 10, "frost: 10%");
+    assert(imported!"dmangos.world.spells.spellhandlers".Spells.spellCritTaken(c.auras, 2) == 0, "fire: none");
     // A second mage adds to the same debuff: still five stacks, still 10% (a raid needs one such mage).
     auto other = w.character(1025, "Shiver", mage, 60, [116]);
     learn(w, other, 28595);
@@ -759,7 +759,7 @@ unittest
     foreach (ref a; c.auras.list)
         chills += a.spell !is null && a.spell.id == 12579;
     assert(chills == 1, format!"one Winter's Chill for both mages: %s"(chills));
-    assert(Character.spellCritTaken(c.auras, 4) == 10, "frost: still 10%");
+    assert(imported!"dmangos.world.spells.spellhandlers".Spells.spellCritTaken(c.auras, 4) == 10, "frost: still 10%");
 }
 
 /// Frostbite (5% a rank): a chill (Frostbolt's) may freeze its target (12494) for 5 sec.
@@ -875,7 +875,7 @@ unittest
     w.now += 2.seconds;
     auto stacks = me.player.auras.find(28682);
     assert(stacks !is null && stacks.stacks == 1, "its first 10% at once");
-    const before = me.critChanceOf(spellOf(w, 10199), w.context.map(0).unit(target));
+    const before = me.spells.critChanceOf(spellOf(w, 10199), w.context.map(0).unit(target));
     foreach (_; 0 .. 5) // (until a Fire Blast lands)
         if (stacks.stacks == 1 && me.player.auras.find(11129).charges == 3)
         {
@@ -886,7 +886,7 @@ unittest
     assert(stacks.stacks == 2 || me.player.auras.find(11129).charges == 2, "a stack more, or a crit");
     import std.math : isClose;
 
-    assert(isClose(me.critChanceOf(spellOf(w, 10199), w.context.map(0).unit(target)), before + 10 * (stacks.stacks - 1),
+    assert(isClose(me.spells.critChanceOf(spellOf(w, 10199), w.context.map(0).unit(target)), before + 10 * (stacks.stacks - 1),
         0.01), "10% a stack");
     foreach (_; 0 .. 60)
     {
@@ -964,13 +964,13 @@ unittest
     novaUntilFrozen(w, who, kobold);
     assert(auraOn(w, kobold, 10230) !is null, "frozen");
     auto target = w.context.map(0).unit(kobold);
-    const plain = me.critChanceOf(spellOf(w, 10181), target);
+    const plain = me.spells.critChanceOf(spellOf(w, 10181), target);
     import std.math : isClose;
 
     foreach (k, rank; [11170u, 12982, 12983, 12984, 12985])
     {
         learn(w, who, rank);
-        assert(isClose(me.critChanceOf(spellOf(w, 10181), target), plain + 10 * (k + 1), 0.01), "10% a rank");
+        assert(isClose(me.spells.critChanceOf(spellOf(w, 10181), target), plain + 10 * (k + 1), 0.01), "10% a rank");
         unlearn(who, rank);
     }
 }
@@ -987,9 +987,9 @@ unittest
     auto who = w.character(1031, "Permafrosted", mage, 60, [116]);
     auto me = who.session.inWorld;
     learn(w, who, 12571);
-    assert(me.effectMod(spellOf(w, 116), 1, 100) == 100, "the damage untouched");
-    assert(me.effectMod(spellOf(w, 116), 0, -40) == -50, "10% slower");
-    assert(me.effectMod(spellOf(w, 6136), 1, -30) == -40, "Frost Armor's chill too");
+    assert(me.spells.effectMod(spellOf(w, 116), 1, 100) == 100, "the damage untouched");
+    assert(me.spells.effectMod(spellOf(w, 116), 0, -40) == -50, "10% slower");
+    assert(me.spells.effectMod(spellOf(w, 6136), 1, -30) == -40, "Frost Armor's chill too");
     const target = toughEnemy(w, who, 10);
     topUp(who);
     assert(w.castAt(who, 116, target) == SpellCastResult.ok);
@@ -1137,11 +1137,11 @@ unittest
     foreach (k, rank; [18310u, 18311, 18312, 18313])
     {
         learn(w, who, rank);
-        assert(me.effectMod(spellOf(w, 18223), 0, -10) == -10 - 5 * cast(int)(k + 1), format!"rank %s"(k + 1));
+        assert(me.spells.effectMod(spellOf(w, 18223), 0, -10) == -10 - 5 * cast(int)(k + 1), format!"rank %s"(k + 1));
         unlearn(who, rank);
     }
     giveAura(w, who, 18288);
-    assert(me.effectMod(spellOf(w, 18223), 0, -10) == -30, "Amplify Curse: 20% more");
+    assert(me.spells.effectMod(spellOf(w, 18223), 0, -10) == -30, "Amplify Curse: 20% more");
 }
 
 /// A creature casting `spell` at `who` (triggered: no cast time, no mana), as its own spell.
@@ -1292,7 +1292,7 @@ unittest
         const threat = creatureOf(w, target).ai.threatOf(me.player.guid);
         assert(isClose(threat, dealt * factor, 0.01), format!"%s: threat %s of %s"(spell, threat, dealt));
     }
-    assert(me.targetResistance(50, 4) == 40, "10 less resistance");
+    assert(me.spells.targetResistance(50, 4) == 40, "10 less resistance");
 }
 
 /// Arcane Mind (2% a rank) more mana; Arcane Resilience (28574) armor of half the intellect.
@@ -1866,10 +1866,10 @@ unittest
     auto w = RealWorld.make();
     auto who = w.character(1209, "Focused", priest, 60, [14751, 2061]);
     auto me = who.session.inWorld;
-    const crit = me.critChanceOf(spellOf(w, 2061), UnitRef.init);
+    const crit = me.spells.critChanceOf(spellOf(w, 2061), UnitRef.init);
     assert(w.cast_(who, 14751) == SpellCastResult.ok);
-    assert(me.costOf(*spellOf(w, 2061)) == 0, "free");
-    assert(isClose(me.critChanceOf(spellOf(w, 2061), UnitRef.init), crit + 25), "25% more crit");
+    assert(me.spells.costOf(*spellOf(w, 2061)) == 0, "free");
+    assert(isClose(me.spells.critChanceOf(spellOf(w, 2061), UnitRef.init), crit + 25), "25% more crit");
     w.now += 2.seconds;
     assert(w.cast_(who, 2061) == SpellCastResult.ok);
     pass(w, who, 2.seconds);
@@ -1893,7 +1893,7 @@ unittest
     learn(w, who, 20711);
     me.sufferDamage(UnitRef.init, 1_000_000, Blow.spell());
     assert(me.player.deathState == DeathState.alive && me.player.auras.find(27827) !is null, "the spirit");
-    assert(me.costOf(*spellOf(w, 2061)) == 0, "heals free");
+    assert(me.spells.costOf(*spellOf(w, 2061)) == 0, "heals free");
     assert(me.player.values.get!UNIT_FIELD_FLAGS & 0x00010000, "not to be attacked"); // UNIT_FLAG_UNTARGETABLE
     pass(w, who, 11.seconds);
     assert(me.player.deathState != DeathState.alive, "then dead");
@@ -2026,8 +2026,8 @@ unittest
     {
         learn(w, who, rank);
         const less = 2 * cast(int)(k + 1);
-        assert(me.effectMod(spellOf(w, 11726), 1, -40) == -40 + less, "the attack speed");
-        assert(me.effectMod(spellOf(w, 11726), 2, -30) == -30 + less, "the casting speed");
+        assert(me.spells.effectMod(spellOf(w, 11726), 1, -40) == -40 + less, "the attack speed");
+        assert(me.spells.effectMod(spellOf(w, 11726), 2, -30) == -30 + less, "the casting speed");
         unlearn(who, rank);
     }
     learn(w, who, 18775);

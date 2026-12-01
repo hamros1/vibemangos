@@ -3377,7 +3377,7 @@ unittest
     auto widow = s.the(15953);
     auto worshipper = s.the(16506);
     auto priest = s.heroes[0].session.inWorld;
-    priest.castTriggeredAt(10912, worshipper.guid);
+    priest.spells.castTriggeredAt(10912, worshipper.guid);
     assert(priest.pets.charmed is worshipper && worshipper.petData.knows(28732));
     assert(widow.ai.castFor(s.map, 28798, widow.guid, true) == ActionResult.ok);
     assert(widow.auras.find(28798) !is null);
@@ -3396,7 +3396,7 @@ unittest
     auto instructor = s.the(16061);
     auto student = s.the(16803);
     auto priest = s.heroes[0].session.inWorld;
-    priest.castTriggeredAt(10912, student.guid);
+    priest.spells.castTriggeredAt(10912, student.guid);
     assert(priest.pets.charmed is student && student.petData.knows(29060) && student.petData.knows(29061));
     instructor.ai.attackedBy(s.heroUnit, s.map);
     orderControlled(s, student, 29061, student.guid);

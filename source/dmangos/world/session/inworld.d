@@ -192,7 +192,7 @@ private:
         case Carried.replicaImpacts:
             return remoteSpells.writeReplicaImpacts(player.guid, w);
         case Carried.channelAndGround:
-            return writeChannelAndGroundHandoff(w);
+            return spells.writeChannelAndGroundHandoff(w);
         case Carried.camera:
             return serialize(w, camera);
         case Carried.fishing:
@@ -205,9 +205,9 @@ private:
             w.put(cast(uint) summons.length);
             return w.putBytes(summons);
         case Carried.spellCast:
-            return writeCastHandoff(w);
+            return spells.writeCastHandoff(w);
         case Carried.flight:
-            return writeFlightHandoff(w);
+            return spells.writeFlightHandoff(w);
         case Carried.environment:
             return surroundings.writeEnvironmentHandoff(w);
         case Carried.remoteLoot:
@@ -242,19 +242,19 @@ private:
         case Carried.replicaImpacts:
             return remoteSpells.readReplicaImpacts(player.guid, map.id, map.instanceId, r);
         case Carried.channelAndGround:
-            return readChannelAndGroundHandoff(r);
+            return spells.readChannelAndGroundHandoff(r);
         case Carried.camera:
-            return restoreCameraHandoff(r);
+            return spells.restoreCameraHandoff(r);
         case Carried.fishing:
-            return restoreFishingHandoff(r);
+            return spells.restoreFishingHandoff(r);
         case Carried.ritual:
             return rituals.restoreRitualHandoff(r);
         case Carried.summons:
             return pets.restoreSummonsOnHandoff(r);
         case Carried.spellCast:
-            return readCastHandoff(r);
+            return spells.readCastHandoff(r);
         case Carried.flight:
-            readFlightHandoff(r);
+            spells.readFlightHandoff(r);
             return resetMovementCheck(); // from where the flight leaves it, before the fall is restored
         case Carried.environment:
             return surroundings.readEnvironmentHandoff(r);
@@ -283,14 +283,14 @@ private:
         if (how == Leaving.loggingOut)
             auras.interrupt(AuraInterrupt.leaveWorld);
         looting.releaseLootOnLeave();
-        spellsOnLeave();
+        spells.spellsOnLeave();
         if (how == Leaving.farTeleport)
             trading.cancelTrade(true);
         else
             trading.cancelTrade(false, TradeStatus.targetLogout);
         dueling.end(DuelEnd.fled);
         pets.onLeave();
-        dismissCompanion();
+        spells.dismissCompanion();
     }
 
     void leaveWorld(string why, bool loggingOut)
@@ -433,13 +433,13 @@ private:
                 {
                     if (action.namedCreature)
                     {
-                        if (resumeNamedScriptCast(spell, action.namedCreature))
-                            castSpell(spell, action.castTargets, false, 0);
+                        if (spells.resumeNamedScriptCast(spell, action.namedCreature))
+                            spells.castSpell(spell, action.castTargets, false, 0);
                         return;
                     }
                     const playerHandoff = imported!"dmangos.world.objects".isPlayerGuid(action.spellTarget)
-                        && isPlayerHandoffSpell(*spell);
-                    castSpell(spell, SpellTargets(TargetFlags.unit, action.spellTarget), false, 0, playerHandoff);
+                        && spells.isPlayerHandoffSpell(*spell);
+                    spells.castSpell(spell, SpellTargets(TargetFlags.unit, action.spellTarget), false, 0, playerHandoff);
                 }
         if (action.loot)
             looting.handleLoot(ClientGuid(action.loot));
@@ -452,26 +452,26 @@ private:
                     SpellTargets t;
                     t.mask = TargetFlags.gameObject;
                     t.gameObject = action.castObject;
-                    castSpell(spell, t, false, 0);
+                    spells.castSpell(spell, t, false, 0);
                 }
         if (action.useItem)
-            useInventoryItem(player.inventory.byGuid(action.useItem), action.castTargets, false, action.namedCreature);
+            spells.useInventoryItem(player.inventory.byGuid(action.useItem), action.castTargets, false, action.namedCreature);
     }
 
-    bool hasPendingPlayerSpell()
+    package(dmangos.world) bool hasPendingPlayerSpell()
     {
-        if (mindVisionAsked.spell)
+        if (spells.mindVisionAsked.spell)
             return true;
         if (pendingArrival.spell && pendingArrival.namedCreature)
             return true;
         if (!pendingArrival.spell || !imported!"dmangos.world.objects".isPlayerGuid(pendingArrival.spellTarget))
             return false;
         const spell = env.worldData.spells.spell(pendingArrival.spell);
-        return spell !is null && (isPlayerHandoffSpell(*spell) || isMindVision(spell.id));
+        return spell !is null && (spells.isPlayerHandoffSpell(*spell) || spells.isMindVision(spell.id));
     }
 
     /// A cancel relayed before the first tick can still stop the pending spell from starting.
-    bool cancelPendingPlayerSpell(uint id)
+    package(dmangos.world) bool cancelPendingPlayerSpell(uint id)
     {
         if (pendingArrival.spell != id || !hasPendingPlayerSpell())
             return false;
@@ -493,7 +493,7 @@ private:
         return replica !is null && actAtOwner(replica.owner, target, action);
     }
 
-    private bool actAtOwner(ushort owner, ulong target, ArrivalAction action)
+    package(dmangos.world) bool actAtOwner(ushort owner, ulong target, ArrivalAction action)
     {
         if (!owner || owner == env.node || context.playerRelay is null || !env.canWrite())
             return false;
@@ -531,8 +531,8 @@ private:
         flushPlayerChanges();
         const progress = player.progress(secondsInWorld());
         env.worldDatabase.saveProgress(progress);
-        if (channelSpell !is null && !petControl.guid && !carriesChannelOnHandoff())
-            endChannel(true);
+        if (spells.channelSpell !is null && !petControl.guid && !spells.carriesChannelOnHandoff())
+            spells.endChannel(true);
         crowdControl.releaseNpcCharm();
         savePlayerDetails();
         pets.checkpointSummons();
@@ -541,8 +541,8 @@ private:
             pets.detachPossessedForHandoff();
 
         auras.areaOnLeave();
-        const camera = takeCameraHandoff();
-        const fishing = takeFishingHandoff();
+        const camera = spells.takeCameraHandoff();
+        const fishing = spells.takeFishingHandoff();
         const ritual = rituals.takeRitualHandoff();
         const summons = pets.takeSummonsOnHandoff();
         import dmangos.plaindata : encode;
@@ -1014,14 +1014,14 @@ private:
         melee.updateMelee(elapsed);
         if (player is null)
             return;
-        updateSpells(elapsed);
+        spells.update(elapsed);
         auras.update(elapsed);
         surroundings.updateMirrorTimers(elapsed);
         if (player is null)
             return;
         enchanting.update(elapsed);
         itemUse.updateItemDurations(elapsed);
-        updateAutoRepeat(elapsed);
+        spells.updateAutoRepeat(elapsed);
         auras.updateArea(elapsed);
         pets.updateTotems();
         pets.updateTotemEnchants();
@@ -1155,7 +1155,7 @@ private:
             return false;
         alignedElevator = 0; // a fresh client position or offset must be checked before following it
         player.movement = movement;
-        spellsOnMovement(movement.flags);
+        spells.spellsOnMovement(movement.flags);
 
         // Moving stands the player up and ends a looping emote.
         if (movement.flags & movingOrTurning)
@@ -1798,11 +1798,11 @@ private:
     @Handles(Opcode.CMSG_SET_SELECTION, WorldState.inWorld)
     void handleSetSelection(const ClientSetSelection request)
     {
-        if (classRules.reactiveLeft[imported!"dmangos.world.spells.classspells".ClassRules.ReactiveKind.overpower] > 0 && comboTarget && request.guid != comboTarget
+        if (classRules.reactiveLeft[imported!"dmangos.world.spells.classspells".ClassRules.ReactiveKind.overpower] > 0 && spells.comboTarget && request.guid != spells.comboTarget
                 && request.guid != player.values.get!UNIT_FIELD_TARGET)
         {
             classRules.reactiveLeft[imported!"dmangos.world.spells.classspells".ClassRules.ReactiveKind.overpower] = 0;
-            clearComboPoints();
+            spells.clearComboPoints();
         }
         player.setTarget(request.guid); // others see whom the player has targeted
         flushPlayerChanges();

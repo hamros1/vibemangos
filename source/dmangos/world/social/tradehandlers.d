@@ -526,7 +526,7 @@ package(dmangos.world):
             tradeSpellCompleting = true;
             scope (exit)
                 tradeSpellCompleting = false;
-            const result = me.checkCast(spell, targets, false, tradeSide.spellItemEntry, true);
+            const result = me.spells.checkCast(spell, targets, false, tradeSide.spellItemEntry, true);
             if (result != SpellCastResult.ok)
             {
                 me.deliver(castResultPacket(spell.id, result, spell));
@@ -549,7 +549,7 @@ package(dmangos.world):
             scope (exit)
                 tradeSpellCompleting = false;
             me.itemUse.usingItemGuid = tradeSide.spellItem;
-            me.castSpell(spell, tradeSpellTargets(partner), false, tradeSide.spellItemEntry);
+            me.spells.castSpell(spell, tradeSpellTargets(partner), false, tradeSide.spellItemEntry);
             me.itemUse.usingItemGuid = 0;
         }
     }
@@ -629,7 +629,7 @@ unittest
     context.data.spells.spells.edit(tailor).itemType[0] = itemShirt;
     dest = null;
     assert(a.inventory.canStoreNew(nullBag, nullSlot, dest, itemShirt, 1) == InventoryResult.ok);
-    anduin.session.inWorld.castTriggeredAt(tailor, a.guid);
+    anduin.session.inWorld.spells.castTriggeredAt(tailor, a.guid);
     auto shirt = a.inventory[dest[0].pos];
     assert(shirt !is null && shirt.values.get!ITEM_FIELD_CREATOR == a.guid);
     anduin.read();

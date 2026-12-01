@@ -146,21 +146,21 @@ final class PetAuras
                 if (aura.spell.id == id && aura.caster == pet.guid)
                     pet.auras.remove(aura, pet.values);
         state.passives = null;
-        uint[] spells = familyPassives(me.env.clientData, pet.template_.family, (uint id) {
+        uint[] passives = familyPassives(me.env.clientData, pet.template_.family, (uint id) {
             const s = me.env.worldData.spells.spell(id);
             return s !is null && s.isPassive;
         });
         foreach (s; state.spells)
             if (const info = me.env.worldData.spells.spell(s.spell))
                 if (info.isPassive && info.hasEffect(SpellEffect.applyAura))
-                    spells ~= s.spell;
+                    passives ~= s.spell;
         foreach (aura; me.player.auras.list) // the owner's talents' (`spell_pet_auras`)
             if (aura.caster == me.player.guid)
                 if (const given = me.env.worldData.pets.petAuraOf(aura.spell.id, pet.template_.entry))
-                    spells ~= given;
+                    passives ~= given;
         const level = pet.values.get!UNIT_FIELD_LEVEL;
         outdoorsWas = petOutdoors(pet);
-        foreach (id; spells)
+        foreach (id; passives)
         {
             const spell = me.env.worldData.spells.spell(id);
             if (spell is null || pet.auras.find(id) !is null)

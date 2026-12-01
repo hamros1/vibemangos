@@ -491,7 +491,7 @@ mixin template CreatureScripting()
                 {
                     if (!unit.alive)
                         return ActionResult.notAllowed;
-                    unit.session.castTriggeredAt(spellId, target.guid);
+                    unit.session.spells.castTriggeredAt(spellId, target.guid);
                     return ActionResult.ok;
                 }
             }

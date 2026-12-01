@@ -87,7 +87,7 @@ mixin template SavedRecords()
         final switch (record)
         {
         case Record.cooldowns:
-            return loadCooldowns();
+            return spells.loadCooldowns();
         case Record.talentReset:
             return talents.loadTalentReset();
         case Record.social:
@@ -113,7 +113,7 @@ mixin template SavedRecords()
         final switch (record)
         {
         case Record.cooldowns:
-            return saveCooldowns();
+            return spells.saveCooldowns();
         case Record.talentReset, Record.social:
             return; // written as they change (`saveTalentReset`, the social packets)
         case Record.battleground:

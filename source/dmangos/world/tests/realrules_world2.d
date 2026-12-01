@@ -151,9 +151,9 @@ unittest
         auto c = w.character(guid, "Caster", classId, 60, [], race);
         auto me = c.session.inWorld;
         const frostbolt = w.context.data.spells.spell(116);
-        const before = me.spellCritOf(frostbolt);
+        const before = me.spells.spellCritOf(frostbolt);
         me.player.values.set!UNIT_FIELD_STAT0(Stat.intellect, me.player.values.get!UNIT_FIELD_STAT0(Stat.intellect) + 595);
-        return 595 / (me.spellCritOf(frostbolt) - before);
+        return 595 / (me.spells.spellCritOf(frostbolt) - before);
     }
     assert(isClose(perPercent(PlayerClass.mage, 1, 1), 59.5f, 1e-3), "a mage: 59.5");
     assert(isClose(perPercent(PlayerClass.priest, 2, 1), 59.2f, 1e-2), "a priest: 59.2");

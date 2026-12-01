@@ -692,7 +692,7 @@ bool handleKillCommand(Character gm)
     const spell = gm.env.worldData.spells.spell(deathTouch);
     if (spell is null)
         return false;
-    gm.castSpell(spell, SpellTargets(TargetFlags.unit, creature.guid), true, 0);
+    gm.spells.castSpell(spell, SpellTargets(TargetFlags.unit, creature.guid), true, 0);
     return true;
 }
 
@@ -794,7 +794,7 @@ bool handleCastSpellCommand(Character gm, Rest args = Rest.init)
     if (spell is null)
         return id != 0; // no number at all: the usage too
     gm.blueSystemMessage(format!"Casting spell %d on target."(id));
-    gm.castSpell(spell, SpellTargets(TargetFlags.unit, gm.guidOf(target)), false, 0);
+    gm.spells.castSpell(spell, SpellTargets(TargetFlags.unit, gm.guidOf(target)), false, 0);
     gm.logCast("casted spell", id, target, target is gm);
     return true;
 }
@@ -835,7 +835,7 @@ bool handleCastSelfCommand(Character gm, Rest args = Rest.init)
         return id != 0; // no number at all: the usage too
     gm.blueSystemMessage(format!"Target is casting spell %d on himself."(id));
     if (auto character = cast(Character) target)
-        character.castSpell(spell, SpellTargets(TargetFlags.unit, character.player.guid), false, 0);
+        character.spells.castSpell(spell, SpellTargets(TargetFlags.unit, character.player.guid), false, 0);
     else if (auto creature = cast(Creature) target)
         creature.ai.castFromCommand(spell, gm.map);
     gm.logCast("used castself with spell", id, target, target is gm);

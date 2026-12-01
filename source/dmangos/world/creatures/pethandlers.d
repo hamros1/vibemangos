@@ -627,11 +627,11 @@ final class Pets
     private void learnCreateSpells(PetState state, uint entry)
     {
         enum uint learnSpell = 36, learnPetSpell = 57;
-        const spells = entry in me.env.worldData.pets.createSpells;
-        if (spells is null)
+        const createSpells = entry in me.env.worldData.pets.createSpells;
+        if (createSpells is null)
             return;
         int used;
-        foreach (id; *spells)
+        foreach (id; *createSpells)
         {
             if (!id)
                 break;
@@ -933,7 +933,7 @@ final class Pets
     package(dmangos.world) void tameBeastChannelDone(ulong target)
     {
         if (const spell = me.env.worldData.spells.spell(spellTameBeastDone))
-            me.castSpell(spell, SpellTargets(TargetFlags.unit, target), true, 0);
+            me.spells.castSpell(spell, SpellTargets(TargetFlags.unit, target), true, 0);
     }
 
     /// Creates a normal hunter pet from the template without consuming a world spawn.
@@ -1207,8 +1207,8 @@ final class Pets
     /// Release control while both the player and the native creature are still here.
     package(dmangos.world) void releaseCharmForHandoff()
     {
-        if (me.channelSpell !is null && me.channelSpell.id == charmSpell)
-            me.endChannel(true);
+        if (me.spells.channelSpell !is null && me.spells.channelSpell.id == charmSpell)
+            me.spells.endChannel(true);
         endCharm();
     }
 
@@ -1219,7 +1219,7 @@ final class Pets
         stopMoving(creature, me.map);
         activeMover = creature.guid;
         me.deliver(imported!"dmangos.protocol.movement".clientControlUpdate(creature.guid, true));
-        me.seeFrom(creature.guid);
+        me.spells.seeFrom(creature.guid);
     }
 
     /// ... and gives it back: the client moves the player again, and sees as it.
@@ -1227,7 +1227,7 @@ final class Pets
     {
         activeMover = 0;
         me.deliver(imported!"dmangos.protocol.movement".clientControlUpdate(creature.guid, false));
-        me.seeFrom(0);
+        me.spells.seeFrom(0);
     }
 
     /// The unit the client moves when it is not the player's own (a possessed creature); 0 for the player.
@@ -1516,8 +1516,8 @@ final class Pets
     package(dmangos.world) PetPossessionHandoff prepareHandoff(bool sameMap)
     {
         if (sameMap && pet_ !is null && pet_ is charmed_ && pet_.alive && possessing
-            && petState().type == PetType.hunter && me.channelSpell !is null
-            && me.channelSpell.id == spellEyesOfTheBeast && me.channelTarget == pet_.guid && me.channelTimer > 0)
+            && petState().type == PetType.hunter && me.spells.channelSpell !is null
+            && me.spells.channelSpell.id == spellEyesOfTheBeast && me.spells.channelTarget == pet_.guid && me.spells.channelTimer > 0)
             if (auto aura = pet_.auras.find(spellEyesOfTheBeast, me.player.guid))
                 if (aura.duration > 0)
                 {
@@ -1574,8 +1574,8 @@ final class Pets
         const counter = counterOf(pet.guid);
         return pet.guid && pet.map == me.map.id && pet.instance == me.map.instanceId && record.type == PetType.hunter
             && record.health && counter >= temporaryCounterStart && pet.guid == makePetGuid(record.id, counter)
-            && me.channelSpell !is null && me.channelSpell.id == spellEyesOfTheBeast && me.channelTarget == pet.guid
-            && me.channelTimer > 0 && pet.remaining > 0 && pet.maxDuration >= pet.remaining
+            && me.spells.channelSpell !is null && me.spells.channelSpell.id == spellEyesOfTheBeast && me.spells.channelTarget == pet.guid
+            && me.spells.channelTimer > 0 && pet.remaining > 0 && pet.maxDuration >= pet.remaining
             && me.env.clientData.isValidMapCoord(me.map.id, at.x, at.y, at.z, at.orientation);
     }
 
@@ -1585,18 +1585,18 @@ final class Pets
 
         if (me.map.findObject(pet.guid) !is null && !me.map.isReplica(pet.guid))
         {
-            me.endChannel(true);
+            me.spells.endChannel(true);
             return true; // the original GUID is already authoritative here
         }
         if (!load(record, false, 0, pet))
             return false;
-        auto aura = makeAura(me.channelSpell, me.player.guid, me.player.data.level, pet.maxDuration, true, pet.amount);
+        auto aura = makeAura(me.spells.channelSpell, me.player.guid, me.player.data.level, pet.maxDuration, true, pet.amount);
         aura.duration = pet.remaining;
         bool added;
         if (pet_.receiveAura(aura, me.map, added) !is null)
-            takeCharm(pet_, me.channelSpell, true);
+            takeCharm(pet_, me.spells.channelSpell, true);
         else
-            me.endChannel(true);
+            me.spells.endChannel(true);
         return true;
     }
 
@@ -1686,13 +1686,13 @@ final class Pets
         if (!me.env.canWrite())
             return false;
         const summons = me.player.alive ? playerSummonState(false, removed) : null;
-        const fishing = me.player.alive && me.bobber && me.bobber != removed ? me.fishingRecoveryState() : null;
-        const ground = me.player.alive && me.persistentAreas.length ? me.groundRecoveryState() : null;
+        const fishing = me.player.alive && me.spells.bobber && me.spells.bobber != removed ? me.spells.fishingRecoveryState() : null;
+        const ground = me.player.alive && me.spells.persistentAreas.length ? me.spells.groundRecoveryState() : null;
         const environmentState = me.player.alive ? me.surroundings.environmentRecoveryState() : null;
         const encounterAuras = me.player.alive ? me.auras.encounterAuraRecoveryState() : null;
-        const casting = me.player.alive && (me.generic.active || me.pendingHits.length || me.remoteSpells.replicaImpactCount(me.player.guid)
-            || me.activeRecoveryChannelAura() !is null || me.rituals.ritualChannelOwner || me.cameraChannel())
-            ? me.castRecoveryState() : null;
+        const casting = me.player.alive && (me.spells.generic.active || me.spells.pendingHits.length || me.remoteSpells.replicaImpactCount(me.player.guid)
+            || me.spells.activeRecoveryChannelAura() !is null || me.rituals.ritualChannelOwner || me.spells.cameraChannel())
+            ? me.spells.castRecoveryState() : null;
         const active = summons.length || fishing.length || ground.length || casting.length || environmentState.length
             || encounterAuras.length;
         if (!active && !summonCheckpointExists)
@@ -1765,17 +1765,17 @@ final class Pets
                     auto summons = ByteReader(state.readBytes(state.read!uint));
                     restorePlayerSummons(summons, true);
                     if (version_ == 2)
-                        me.restoreFishingRecovery(state);
+                        me.spells.restoreFishingRecovery(state);
                     else
                     {
                         auto fishing = ByteReader(state.readBytes(state.read!uint));
-                        me.restoreFishingRecovery(fishing);
+                        me.spells.restoreFishingRecovery(fishing);
                         if (version_ == 3)
-                            me.restoreGroundRecovery(state);
+                            me.spells.restoreGroundRecovery(state);
                         else
                         {
                             auto ground = ByteReader(state.readBytes(state.read!uint));
-                            me.restoreGroundRecovery(ground);
+                            me.spells.restoreGroundRecovery(ground);
                             if (version_ >= 5)
                             {
                                 auto environmentState = ByteReader(state.readBytes(state.read!uint));
@@ -1786,7 +1786,7 @@ final class Pets
                                 auto encounterAuras = ByteReader(state.readBytes(state.read!uint));
                                 me.auras.restoreEncounterAuraRecovery(encounterAuras);
                             }
-                            me.restoreCastRecovery(state, version_ >= 6);
+                            me.spells.restoreCastRecovery(state, version_ >= 6);
                         }
                     }
                 }
@@ -1891,8 +1891,8 @@ final class Pets
                     load(r);
                 break;
             }
-        if (handoff.guid && me.channelSpell !is null && me.channelSpell.id == spellEyesOfTheBeast)
-            me.endChannel(true);
+        if (handoff.guid && me.spells.channelSpell !is null && me.spells.channelSpell.id == spellEyesOfTheBeast)
+            me.spells.endChannel(true);
     }
 
     // -----------------------------------------------------------------------

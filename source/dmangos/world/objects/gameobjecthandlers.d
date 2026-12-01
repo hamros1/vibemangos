@@ -255,7 +255,7 @@ final class ObjectUse
     package(dmangos.world) void use(GameObject go)
     {
         if (go.type == GameObjectType.fishingNode)
-            return me.useBobber(go);
+            return me.spells.useBobber(go);
         // A battleground's objective (a flag, a banner): its rules first.
         if (auto copy = me.battlefield.current())
         {
@@ -368,7 +368,7 @@ final class ObjectUse
         // The spell it casts on its user.
         if (spellId)
             if (const spell = me.env.worldData.spells.spell(spellId))
-                me.castSpell(spell, SpellTargets(TargetFlags.unit, me.player.guid), true, 0);
+                me.spells.castSpell(spell, SpellTargets(TargetFlags.unit, me.player.guid), true, 0);
     }
 
     /// A game object used counts for its quest objective, for the group near it too.
@@ -673,7 +673,7 @@ final class ObjectUse
         if (trap !is null)
             return me.context.trapSprung(me.map, me, trap);
         if (const spell = trapTemplate.data[3])
-            me.castTriggeredAt(spell, me.player.guid);
+            me.spells.castTriggeredAt(spell, me.player.guid);
     }
 
     /// A chest's loot: its template's items, with the loot rights of a group as a corpse has them.

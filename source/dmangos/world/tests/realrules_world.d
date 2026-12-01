@@ -203,7 +203,7 @@ unittest
         import dmangos.world.spells.casting : SpellTargets, TargetFlags;
 
         auto seeker = orc.session.inWorld;
-        seeker.castSpell(w.context.data.spells.spell(detectLesser), SpellTargets(TargetFlags.self,
+        seeker.spells.castSpell(w.context.data.spells.spell(detectLesser), SpellTargets(TargetFlags.self,
             seeker.player.guid), true, 0); // a warlock's, given to the orc
     }
     settle();
@@ -231,7 +231,7 @@ unittest
     auto it = cast(Creature) map.findObject(w.enemy(rogue, lookout));
     it.tick(map, 100);
     auto me = rogue.session.inWorld;
-    me.castSpell(w.context.data.spells.spell(stealth), SpellTargets(TargetFlags.self, me.player.guid), true, 0);
+    me.spells.castSpell(w.context.data.spells.spell(stealth), SpellTargets(TargetFlags.self, me.player.guid), true, 0);
     assert(me.player.auras.find(stealth) !is null, "not stealthed");
     rogue.read();
     const facing = it.position.orientation;

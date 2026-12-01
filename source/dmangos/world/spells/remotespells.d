@@ -1551,7 +1551,7 @@ final class RemoteSpells
             || message.effect >= spell.effect.length || message.target == message.caster)
             return;
         if (spell.isChannelled && !message.detached
-            && source.channelledAt(spell) != message.target)
+            && source.spells.channelledAt(spell) != message.target)
             return;
         foreach (ref benefit; message.benefits)
             source.classRules.applySpellBenefit(benefit);
@@ -1659,15 +1659,15 @@ final class RemoteSpells
         auto map_ = caster.currentMap;
         if (message.channelled)
         {
-            if (message.namedCreature && !caster.namedChannelActiveAt(spell, message.target, message.channelToken))
+            if (message.namedCreature && !caster.spells.namedChannelActiveAt(spell, message.target, message.channelToken))
                 return;
-            if (message.miss && caster.channelActiveAt(spell, message.target))
+            if (message.miss && caster.spells.channelActiveAt(spell, message.target))
             {
                 map_.sendToWatchers(caster, spellMissLog(message.spell, message.caster, message.target, cast(SpellMissInfo) message.miss), true);
-                caster.endChannel(true);
+                caster.spells.endChannel(true);
             }
             else if (message.namedCreature && !message.miss)
-                caster.remoteChannelAccepted(spell, message.target, peer);
+                caster.spells.remoteChannelAccepted(spell, message.target, peer);
             return;
         }
         if (message.namedCreature && !message.miss && message.effect < spell.effect.length)
@@ -1828,7 +1828,7 @@ final class RemoteSpells
         if (message.reply)
         {
             if (auto caster = world.onlinePlayer(message.caster))
-                caster.mindVisionTargetFound(peer, message);
+                caster.spells.mindVisionTargetFound(peer, message);
             return;
         }
         if (message.state.length || world.cluster.sendMindVisionTarget is null)

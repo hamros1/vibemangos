@@ -180,7 +180,7 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
     scope (exit)
         if (p !is null)
             p.classRules.effectCustom = typeof(p.classRules.effectCustom).init;
-    const value = p !is null ? p.effectAmount(spell, i)
+    const value = p !is null ? p.spells.effectAmount(spell, i)
         : c.custom.has(i) ? c.custom.values[i] : ai.effectAmount(spell, i);
     final switch (effect) // every effect decided: done, or listed as not done below
     {
@@ -237,7 +237,7 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
             const entry = cast(uint) spell.miscValue[i];
             if (!entry)
                 break;
-            const ms = p.modDuration(spell, duration(*spell, context.clientData, caster.level));
+            const ms = p.spells.modDuration(spell, duration(*spell, context.clientData, caster.level));
             const count = value > 0 ? value : 1;
             foreach (n; 0 .. count)
             {
@@ -255,7 +255,7 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
         if (!c.once(i))
             break;
         if (p !is null)
-            p.makePersistentArea(spell, i, c.targets, value);
+            p.spells.makePersistentArea(spell, i, c.targets, value);
         else
             ai.makePersistentArea(spell, i, c.targets, value);
         break;
@@ -269,10 +269,10 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
         }
         else if (p.rituals.isRitualPortal(cast(uint) spell.miscValue[i] in context.worldData.gameObjectTemplates))
             p.rituals.openRitualPortal(spell, i); // `dmangos.world.objects.rituals`
-        else if (p.isFishingBobber(cast(uint) spell.miscValue[i] in context.worldData.gameObjectTemplates))
-            p.castBobber(spell, i);
+        else if (p.spells.isFishingBobber(cast(uint) spell.miscValue[i] in context.worldData.gameObjectTemplates))
+            p.spells.castBobber(spell, i);
         else
-            p.transmitObject(spell, i, c.targets); // a mage's portal, a Lightwell
+            p.spells.transmitObject(spell, i, c.targets); // a mage's portal, a Lightwell
         break;
     case SpellEffect.sendEvent: // SPELL_EFFECT_SEND_EVENT: the event's script, the caster its source and a game object its target
         if (p !is null)
@@ -308,7 +308,7 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
         break;
     case SpellEffect.instantKill: // SPELL_EFFECT_INSTAKILL
         if (p !is null)
-            p.instakill(spell, target);
+            p.spells.instakill(spell, target);
         else if (auto other = map.unit(target))
             if (other.alive)
             {
@@ -346,7 +346,7 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
         break;
     case SpellEffect.resurrect, SpellEffect.resurrectNew: // SPELL_EFFECT_RESURRECT (a share of health and mana), SPELL_EFFECT_RESURRECT_NEW (amounts)
         if (p !is null)
-            p.resurrectEffect(spell, i, target, value, c);
+            p.spells.resurrectEffect(spell, i, target, value, c);
         else // a creature's at a dead player (Mandokir's chained spirits): offered to come back beside the creature
             if (auto who = cast(typeof(p)) context.onlinePlayer(target))
                 who.death.resurrectedByCreature(spell, i, value, map.id, caster.position, caster.guid);
@@ -359,10 +359,10 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
         break;
     }
     case SpellEffect.pickpocket: // SPELL_EFFECT_PICKPOCKET
-        p.pickPocket(target);
+        p.spells.pickPocket(target);
         break;
     case SpellEffect.skinning: // SPELL_EFFECT_SKINNING
-        p.skinCreature(target);
+        p.spells.skinCreature(target);
         break;
     case SpellEffect.openLock, SpellEffect.openLockItem: // SPELL_EFFECT_OPEN_LOCK, _OPEN_LOCK_ITEM: a game object's lock, or an item's
         if (p is null) // a creature opens none (`EffectOpenLock`: "No Player Caster")
@@ -391,7 +391,7 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
         {
             if (auto creature = cast(Creature) map.findObject(target))
                 creature.ai.interruptedBySpell(lockMs);
-            else if (auto other = p.enemyPlayer(target))
+            else if (auto other = p.spells.enemyPlayer(target))
                 other.castInterruptedBy(caster.guid, lockMs);
         }
         else if (target != caster.guid)
@@ -406,7 +406,7 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
         if (p !is null)
         {
             if (auto victim = map.unit(target)) // a creature or a player (a duel, world PvP)
-                p.weaponSpellDamage(spell, i, victim, value);
+                p.spells.weaponSpellDamage(spell, i, victim, value);
         }
         else if (auto d = target in c.weaponRolls)
             ai.weaponSpellDamage(spell, i, target, *d, value);
@@ -424,18 +424,18 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
         break;
     }
     case SpellEffect.summonCritter: // SPELL_EFFECT_SUMMON_CRITTER: a companion; the same again sends it away
-        p.summonCompanion(spell, i);
+        p.spells.summonCompanion(spell, i);
         break;
     case SpellEffect.addComboPoints: // SPELL_EFFECT_ADD_COMBO_POINTS: Sinister Strike, Claw: a player's only
         // (CMaNGOS's `EffectAddComboPoints`: none for any other caster)
         if (p !is null && target != caster.guid)
-            p.addComboPoints(target, value);
+            p.spells.addComboPoints(target, value);
         break;
     case SpellEffect.skinPlayerCorpse: // SPELL_EFFECT_SKIN_PLAYER_CORPSE: Remove Insignia, a dead enemy's
-        p.removeInsigniaEffect(c.targets);
+        p.spells.removeInsigniaEffect(c.targets);
         break;
     case SpellEffect.addFarsight: // SPELL_EFFECT_ADD_FARSIGHT: Far Sight, Eagle Eye: a spot to see from
-        p.makeFarSightSpot(spell, i, c.targets);
+        p.spells.makeFarSightSpot(spell, i, c.targets);
         break;
     case SpellEffect.energize: // SPELL_EFFECT_ENERGIZE
     {
@@ -467,7 +467,7 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
         const facesCaster = effect == SpellEffect.teleportUnitsFaceCaster;
         if (!facesCaster && p !is null)
         {
-            p.teleportUnits(spell, i, c);
+            p.spells.teleportUnits(spell, i, c);
             break;
         }
         auto who = map.unit(target);
@@ -550,7 +550,7 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
         if (const triggered = context.worldData.spells.spell(spell.triggerSpell[i]))
         {
             if (p !is null)
-                p.castSpell(triggered, c.targets, true, 0);
+                p.spells.castSpell(triggered, c.targets, true, 0);
             else
                 caster.castTriggered(triggered, target);
         }

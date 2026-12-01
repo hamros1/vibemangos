@@ -194,7 +194,7 @@ bool handleCalcThreatCommand(Character gm, uint damage, uint spellId)
     if (spell is null || spell.casting.school >= gm.player.damageMods.threat.length)
         return false;
     const schoolFactor = gm.player.damageMods.threat[spell.casting.school];
-    const spellFactor = gm.spellMod(SpellModOp.threat, spell, 1.0f);
+    const spellFactor = gm.spells.spellMod(SpellModOp.threat, spell, 1.0f);
     gm.systemMessage(format!"%s damage gives %.2f threat with your current modifiers (school %.3f, spell %.3f)."
         (damage, damage * schoolFactor * spellFactor, schoolFactor, spellFactor));
     return true;

@@ -594,7 +594,7 @@ final class Scene
     /// many casts in a fight (a raid's frost on Viscidus).
     void castTriggered(size_t k, uint spell, ulong target)
     {
-        heroes[k].session.inWorld.castTriggeredAt(spell, target);
+        heroes[k].session.inWorld.spells.castTriggeredAt(spell, target);
         listen();
     }
 

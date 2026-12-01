@@ -2449,10 +2449,10 @@ mixin template DbScriptRunner()
             {
                 // A game object casts through its target, at itself.
                 if (auto session = cast(typeof(player)) onlinePlayer(target.guid))
-                    session.castTriggeredAt(spell, target.guid);
+                    session.spells.castTriggeredAt(spell, target.guid);
             }
             else if (auto session = cast(typeof(player)) onlinePlayer(source.guid))
-                session.castTriggeredAt(spell, at.guid);
+                session.spells.castTriggeredAt(spell, at.guid);
             break;
         }
         case ScriptCommand.despawnSelf:
@@ -2926,14 +2926,14 @@ unittest
         context.data.spells.spells[ritual] = testSpell(ritual, 3, 1, 0);
         context.data.spells.spells.edit(ritual).casting.dmgClass = DamageClass.none;
         context.data.dbScripts.add(DbScriptType.spell, DbScriptStep(ritual, 0, 0, ScriptCommand.questExplored, rite));
-        anduin.session.inWorld.castTriggeredAt(ritual, me.guid);
+        anduin.session.inWorld.spells.castTriggeredAt(ritual, me.guid);
         context.updateScripts(0);
         assert(me.questStatus[rite].status == QuestState.complete, "the spell's script");
 
         context.data.spells.spells[call] = testSpell(call, 41, 1, 0);
         context.data.spells.spells.edit(call).miscValue[0] = creatureTrainer;
         context.data.spells.spells.edit(call).casting.dmgClass = DamageClass.none;
-        anduin.session.inWorld.castTriggeredAt(call, me.guid);
+        anduin.session.inWorld.spells.castTriggeredAt(call, me.guid);
         bool found;
         foreach (near; map.creaturesNear(me.position, 5))
             if (near.summon.summoner == me.guid && near.template_.entry == creatureTrainer)

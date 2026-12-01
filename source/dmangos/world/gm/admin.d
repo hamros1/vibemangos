@@ -769,7 +769,7 @@ bool handleClearCooldownsCommand(Character gm)
     if (classId >= classNames.length || classNames[classId].length == 0)
         return true;
     foreach (line; treeLines[classId])
-        target.clearCooldownsOnLine(line, guid);
+        target.spells.clearCooldownsOnLine(line, guid);
     gm.blueSystemMessage(format!"Cleared all %s cooldowns."(classNames[classId]));
     return true;
 }
@@ -970,7 +970,7 @@ bool handleCastAllCommand(Character gm, Rest args = Rest.init)
     {
         auto target = gm.grouping.sessionOf(other);
         if (target.player !is null && !target.transferring)
-            target.castTriggeredAt(spellId, target.player.guid);
+            target.spells.castTriggeredAt(spellId, target.player.guid);
     }
     gm.blueSystemMessage(format!"Casted spell %u on all players!"(spellId));
     return true;

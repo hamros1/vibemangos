@@ -2368,7 +2368,7 @@ final class Battlefield
             deserted ? " (a deserter)" : "");
         if (deserted)
             if (const spell = me.env.worldData.spells.spell(spellDeserter))
-                me.castSpell(spell, SpellTargets(TargetFlags.self, me.player.guid), true, 0);
+                me.spells.castSpell(spell, SpellTargets(TargetFlags.self, me.player.guid), true, 0);
         if (teleport && battlegroundOfMap(me.player.data.map) != BattlegroundType.none)
             returnFromBattleground(back);
     }
@@ -2792,7 +2792,7 @@ final class Battlefield
 
         if (spell)
             if (const info = me.env.worldData.spells.spell(spell))
-                me.castSpell(info, SpellTargets(TargetFlags.self, me.player.guid), true, 0);
+                me.spells.castSpell(info, SpellTargets(TargetFlags.self, me.player.guid), true, 0);
     }
 
     /// Removes the player's aura of `spell`, if it has one.

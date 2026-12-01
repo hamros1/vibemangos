@@ -450,12 +450,12 @@ unittest
     auto v = &(cast(Player) warlock.session.character).values;
     v.set!UNIT_FIELD_POWER1(0u);
     const health = v.get!UNIT_FIELD_HEALTH;
-    warlock.session.inWorld.castSpell((1454 in context.data.spells.spells), SpellTargets(TargetFlags.self, 0), true, 0);
+    warlock.session.inWorld.spells.castSpell((1454 in context.data.spells.spells), SpellTargets(TargetFlags.self, 0), true, 0);
     const paid = health - v.get!UNIT_FIELD_HEALTH;
     assert(paid >= 20 && v.get!UNIT_FIELD_POWER1 == paid, "health into as much mana");
 
     v.set!UNIT_FIELD_HEALTH(5u);
-    warlock.session.inWorld.castSpell((1454 in context.data.spells.spells), SpellTargets(TargetFlags.self, 0), true, 0);
+    warlock.session.inWorld.spells.castSpell((1454 in context.data.spells.spells), SpellTargets(TargetFlags.self, 0), true, 0);
     assert(v.get!UNIT_FIELD_HEALTH == 5, "not to death");
 }
 
@@ -860,7 +860,7 @@ unittest
         source.remoteSpells.areaDamageArrived(2, hit);
         return true;
     };
-    assert(moved.castSpell(destination.data.spells.spell(channelled), SpellTargets(TargetFlags.unit, drained.guid),
+    assert(moved.spells.castSpell(destination.data.spells.spell(channelled), SpellTargets(TargetFlags.unit, drained.guid),
         false, 0) == SpellCastResult.ok);
     auto drainAura = drained.auras.find(channelled);
     assert(drainAura !is null && drainAura.stacks == 1 && drainAura.amount[0] == 20);
@@ -870,7 +870,7 @@ unittest
     destination.remoteSpells.periodicResultArrived(1, ticks[2]);
     destination.remoteSpells.periodicResultArrived(1, ticks[2]);
     assert(moved.player.values.get!UNIT_FIELD_HEALTH == 70);
-    moved.endChannel(true);
+    moved.spells.endChannel(true);
     assert(drained.auras.find(channelled) is null);
     map.replicaCreated(2, casterCell, guid, encodePlayerState(moved.player, 0));
     drained.updateAuras(map, period);

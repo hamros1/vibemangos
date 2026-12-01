@@ -92,7 +92,7 @@ final class ItemUse
      * Whether `item` may be used now (CMaNGOS `HandleUseItemOpcode`): worn if it is to be worn, usable by the
      * player, and no spell of it out of combat only while in combat. The error to send, or `ok`.
      */
-    package EquipError useItemError(Item item)
+    package(dmangos.world) EquipError useItemError(Item item)
     {
         import dmangos.world.core.defines : InventoryType;
         import dmangos.world.spells.casting : spellAttrNotInCombat;
@@ -110,7 +110,7 @@ final class ItemUse
     }
 
     /// An item used is bound if it binds on use (or on pickup, or is a quest item, and is not yet bound).
-    package void bindOnUse(Item item)
+    package(dmangos.world) void bindOnUse(Item item)
     {
         enum uint bindWhenPickedUp = 1, bindWhenUse = 3, bindQuestItem = 4;
         const bonding = item.proto.bonding;
@@ -123,7 +123,7 @@ final class ItemUse
     }
 
     /// Whether every spell with charges of `item` has some left; if not, the use fails (`NO_CHARGES_REMAIN`).
-    package bool hasChargesLeft(const Item item)
+    package(dmangos.world) bool hasChargesLeft(const Item item)
     {
         foreach (i, charges; item.proto.spellCharges)
             if (charges && item.proto.details.spells[i].id && item.values.get!ITEM_FIELD_SPELL_CHARGES(i) == 0)
@@ -136,7 +136,7 @@ final class ItemUse
      * item is destroyed when one with negative charges has none left (CMaNGOS `Spell::TakeCastItem`). Without
      * the item itself (a script's cast), one of `entry` with negative charges is used up.
      */
-    package void takeCastItem(uint entry, ulong guid)
+    package(dmangos.world) void takeCastItem(uint entry, ulong guid)
     {
         auto item = guid ? me.player.inventory.byGuid(guid) : null;
         if (item is null || item.entry != entry)
@@ -180,7 +180,7 @@ final class ItemUse
      * one their spell lacks or differs from, as the Swiftness Potion (2379: none; the item: 4, the healing
      * potions') and the Minor Healthstone (6262: 30; the item: 1153).
      */
-    package uint cooldownCategoryOf(const(SpellInfo)* spell, uint itemEntry)
+    package(dmangos.world) uint cooldownCategoryOf(const(SpellInfo)* spell, uint itemEntry)
     {
         if (itemEntry)
             if (const proto = itemEntry in env.worldData.items)
@@ -230,7 +230,7 @@ final class ItemUse
     }
 
     /// The worn item in `slot` loses `points` of durability (not below 0); broken, its stats go.
-    package void loseDurability(ubyte slot, uint points)
+    package(dmangos.world) void loseDurability(ubyte slot, uint points)
     {
         auto item = me.player.inventory[inventorySlotBag0, slot];
         if (item is null || !item.maxDurability || !item.durability)
@@ -259,7 +259,7 @@ final class ItemUse
         bool started;
         scope (exit)
             if (started)
-                me.checkpointCooldowns(); // a gateway's player keeps it through a worker crash, as a cast's
+                me.spells.checkpointCooldowns(); // a gateway's player keeps it through a worker crash, as a cast's
         foreach (item; items)
         {
             if (item.proto is null || (item.proto.flags & noEquipCooldown) || !item.isEquipped)
@@ -273,16 +273,16 @@ final class ItemUse
                     continue;
                 // `Player::AddCooldown` with a forced duration: the spell's 30 s, its category's own time, and
                 // nothing if either is still running.
-                const running = (spell.id in me.spellReadyAt && me.spellReadyAt[spell.id] > now)
-                    || (spell.category && spell.category in me.categoryReadyAt && me.categoryReadyAt[spell.category] > now);
+                const running = (spell.id in me.spells.spellReadyAt && me.spells.spellReadyAt[spell.id] > now)
+                    || (spell.category && spell.category in me.spells.categoryReadyAt && me.spells.categoryReadyAt[spell.category] > now);
                 if (!running && !me.cooldownCheat)
                 {
-                    me.spellReadyAt[spell.id] = now + 30.seconds;
+                    me.spells.spellReadyAt[spell.id] = now + 30.seconds;
                     const categoryMs = spell.category ? spell.categoryRecoveryTime : 0;
                     if (categoryMs)
-                        me.categoryReadyAt[spell.category] = now + (cast(long) categoryMs).msecs;
-                    me.cooldownCategory[spell.id] = categoryMs ? spell.category : 0;
-                    me.cooldownItem[spell.id] = 0;
+                        me.spells.categoryReadyAt[spell.category] = now + (cast(long) categoryMs).msecs;
+                    me.spells.cooldownCategory[spell.id] = categoryMs ? spell.category : 0;
+                    me.spells.cooldownItem[spell.id] = 0;
                     started = true;
                 }
                 me.deliver(imported!"dmangos.protocol.item".itemCooldown(item.fullGuid, use.id));

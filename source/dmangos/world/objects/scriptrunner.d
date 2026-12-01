@@ -456,7 +456,7 @@ final class ObjectScripts
             if (info is null)
                 return ActionResult.failed;
             const self = !target || target.guid == caster.guid;
-            const result = session.castSpell(info, SpellTargets(self ? TargetFlags.self : TargetFlags.unit,
+            const result = session.spells.castSpell(info, SpellTargets(self ? TargetFlags.self : TargetFlags.unit,
                 self ? caster.guid : target.guid), true, 0);
             return result == SpellCastResult.ok ? ActionResult.ok : ActionResult.notAllowed;
         }
