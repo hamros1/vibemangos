@@ -569,6 +569,11 @@ package(dmangos.world):
         if (me.battlefield.battleground_.instance)
             if (auto copy = me.battlefield.current())
                 copy.rules.auraLost(copy, me.player.guid, aura.spell.id); // a flag's: it falls
+        // Its caster's class rules, as a creature's aura tells them (Wyvern Sting's poison as it wakes, Improved
+        // Scorpid Sting's stamina with the sting): a player was never told (audit 2026-12-01).
+        if (aura.caster != me.player.guid && me.map !is null)
+            if (auto caster = me.map.unit(aura.caster))
+                caster.auraEndedOn(me.unit, aura);
     }
 
     /// The negative auras go, and with `positive` the positive ones too (not the passive).

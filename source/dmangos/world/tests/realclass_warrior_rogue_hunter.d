@@ -2354,3 +2354,37 @@ unittest
         assert(n > 200 && fitsChance(rooted, n, k ? 25 : 5), format!"Entrapment: %s of %s"(rooted, n));
     }
 }
+
+/// Wyvern Sting (19386) on a player: as its sleep wears off, its poison (24131) follows, as on a creature ("when the
+/// target wakes up, the Sting causes ... Nature damage"); a player's aura never told its caster it ended (audit
+/// 2026-12-01).
+unittest
+{
+    if (!haveRealData())
+        return;
+    import dmangos.world.core.defines : UnitFlags;
+
+    auto w = RealWorld.make();
+    auto who = hunter(w, 530, [19386]);
+    auto human = w.character(531, "Marcus", PlayerClass.warrior, 60, []);
+    auto me = who.session.inWorld, v = human.session.inWorld;
+    foreach (fighter; [v.player, me.player]) // both flagged, as two players fighting are
+        fighter.values.set!UNIT_FIELD_FLAGS(fighter.values.get!UNIT_FIELD_FLAGS | UnitFlags.pvp);
+    bool slept, poisoned;
+    foreach (attempt; 0 .. 30) // the poison is rolled as any spell at a player: a miss, again
+    {
+        w.now += 2.seconds;
+        me.auras.applyAuraEffect(spellOf(w, 19386), 0, v.player.guid);
+        auto sleep = v.player.auras.find(19386);
+        if (sleep is null)
+            continue;
+        slept = true;
+        v.auras.removeAura(sleep, true); // it wears off
+        if (v.player.auras.find(24131) !is null)
+        {
+            poisoned = true;
+            break;
+        }
+    }
+    assert(slept && poisoned, "asleep, then poisoned as it woke");
+}

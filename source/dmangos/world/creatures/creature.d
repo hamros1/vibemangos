@@ -1091,7 +1091,7 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
         if (aura.has(AuraType.transform))
             refreshLook();
         if (auto caster = world.unit(aura.caster)) // its caster's class rules (Wyvern Sting's poison as it wakes)
-            caster.auraEndedOn(this, aura);
+            caster.auraEndedOn(world.unitOf(this), aura);
         if (ai is null)
             return;
         ai.auraLost(aura.caster, aura.spell.id, world);

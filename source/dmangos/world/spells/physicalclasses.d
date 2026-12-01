@@ -166,16 +166,23 @@ final class PhysicalClasses
 
     /// This hunter's Scorpid Sting left `target`: the stamina Improved Scorpid Sting took goes with it ("targets
     /// affected by your Scorpid Sting").
-    package void scorpidStingLost(Creature target, Aura sting)
+    package void scorpidStingLost(UnitRef target, Aura sting)
     {
         import dmangos.world.spells.classspells : ofFamily;
 
         enum uint staminaReduced = 19486;
-        if (!ofFamily(sting.spell, SpellFamily.hunter, 0x8000) || sting.caster != me.player.guid)
+        if (!target || !ofFamily(sting.spell, SpellFamily.hunter, 0x8000) || sting.caster != me.player.guid)
             return;
-        foreach (aura; target.auras.list.dup)
-            if (aura.spell.id == staminaReduced && aura.caster == me.player.guid)
-                target.loseAura(aura, me.map);
+        if (auto creature = target.creature)
+        {
+            foreach (aura; creature.auras.list.dup)
+                if (aura.spell.id == staminaReduced && aura.caster == me.player.guid)
+                    creature.loseAura(aura, target.map);
+        }
+        else if (auto session = target.session) // on a player as on a creature (audit 2026-12-01)
+            foreach (aura; session.player.auras.list.dup)
+                if (aura.spell.id == staminaReduced && aura.caster == me.player.guid)
+                    session.auras.removeAura(aura);
     }
 
     /**

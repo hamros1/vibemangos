@@ -293,11 +293,11 @@ struct UnitRef
             session.classRules.creatureDiedWith(target, aura);
     }
 
-    /// An aura this unit cast on `target` ended.
-    void auraEndedOn(Creature target, Aura aura)
+    /// An aura this unit cast on `target` (a creature or a player) ended.
+    void auraEndedOn(UnitRef target, Aura aura)
     {
         if (kind == UnitKind.player)
-            session.classRules.creatureAuraLost(target, aura);
+            session.classRules.auraLostOn(target, aura);
     }
 
 
