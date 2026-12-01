@@ -708,7 +708,7 @@ unittest
         const decoded = decode!KillShare(payload.data);
         destination.killShareArrived(decoded);
     };
-    pvpOwner.presence(1, true, [PresenceEntry(guid: guid, level: 20)], null);
+    pvpOwner.remotePlayers.presence(1, true, [PresenceEntry(guid: guid, level: 20)], null);
     pvpOwner.cluster.killShareElsewhere = (ushort node, const ref KillShare share) {
         assert(node == 1 && !share.forwarded);
         source.killShareArrived(share);
@@ -731,7 +731,7 @@ unittest
     assert(!human.player.alive && shares.length == 1 && shares[0].victim == human.player.guid && shares[0].forwarded);
     assert(moved.player.values.get!PLAYER_FIELD_LIFETIME_HONORBALE_KILLS == 1);
 
-    source.presence(2, true, [PresenceEntry(guid: guid, level: 20)], null);
+    source.remotePlayers.presence(2, true, [PresenceEntry(guid: guid, level: 20)], null);
     const threat = mob.ai.threatOf(guid);
     mob.updateAuras(map, period);
     assert(mob.values.get!UNIT_FIELD_HEALTH == 78 && mob.ai.threatOf(guid) == threat + 6);

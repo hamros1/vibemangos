@@ -1247,7 +1247,7 @@ final class RemoteSpells
         if (world.cluster.sendAreaDamage is null)
             return;
         ushort owner;
-        if (const hint = world.recentHandoff(message.target))
+        if (const hint = world.remotePlayers.recentHandoff(message.target))
             owner = hint.node;
         else if (auto copy = cast(Replica) map_.findObject(message.target))
             owner = copy.owner;
@@ -1527,7 +1527,7 @@ final class RemoteSpells
         if (world.onlinePlayer(message.caster) !is null)
             return applyPeriodicResult(message);
         if (!message.forwarded && world.cluster.sendPeriodicResult !is null)
-            if (const hint = world.recentHandoff(message.caster))
+            if (const hint = world.remotePlayers.recentHandoff(message.caster))
             {
                 auto onward = cast(PeriodicResult) message;
                 onward.sequence = ids.nextGameplaySequence();

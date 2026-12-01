@@ -407,14 +407,8 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
 
 
 
-    private static struct Heard
-    {
-        ushort node;
-        MonoTime at;
-        uint level;  // known if the player just migrated from this node
-    }
-    private Heard[ulong] lastHeard;   // temporary routing until presence catches up with a player
-    package enum presenceGrace = 3.seconds; // presence says where a player is within a second or two
+    /// The players other nodes simulate, and where one was last heard of (`dmangos.world.core.remoteplayers`).
+    imported!"dmangos.world.core.remoteplayers".RemotePlayers remotePlayers;
 
 
 
@@ -473,15 +467,13 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
         import dmangos.world.data.worlddata : toLowerName;
 
         mapOf(who).removeForMigration(who, next);
-        lastHeard[who.character.guid] = Heard(next, MonoTime.currTime, who.character.data.level);
+        remotePlayers.leftFor(who.character.guid, next, who.character.data.level);
         online.remove(who.character.guid);
         onlineByName.remove(toLowerName(who.character.data.name));
         if (cluster.announcePresence !is null)
             cluster.announcePresence(who, false);
     }
 
-    // Players other nodes simulate: what each node said of its own.
-    private RemotePlayer[ulong][ushort] remoteByNode;
 
 
 
@@ -529,7 +521,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
         import dmangos.world.objects.updatefields : TypeId, UNIT_FIELD_LEVEL;
 
         alias Route = typeof(return);
-        if (const hint = recentHandoff(guid))
+        if (const hint = remotePlayers.recentHandoff(guid))
             return Route(hint.node, hint.level);
         if (const owner = remotePlayer(guid))
             return Route(owner.node, owner.entry.level);
@@ -539,13 +531,6 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
         return Route.init;
     }
 
-    package(dmangos.world) const(Heard)* recentHandoff(ulong guid)
-    {
-        if (const hint = guid in lastHeard)
-            if (hint.level && MonoTime.currTime - hint.at < presenceGrace)
-                return hint;
-        return null;
-    }
 
     private MonoTime nextScriptCreditPoll;
 
@@ -617,7 +602,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
         {
             // A peer sent the credit before its presence caught up with our handoff.
             if (!share.forwarded && cluster.killShareElsewhere !is null)
-                if (const hint = recentHandoff(share.target))
+                if (const hint = remotePlayers.recentHandoff(share.target))
                 {
                     auto onward = cast(KillShare) share;
                     onward.forwarded = true;
@@ -634,34 +619,11 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
 
 
 
-    /// What node `node` said of its players: all of them (`full`), or what changed and who left.
-    void presence(ushort node, bool full, const(PresenceEntry)[] entries, const(ulong)[] gone)
-    {
-        if (full)
-            remoteByNode.remove(node);
-        auto players = &remoteByNode.require(node, null);
-        foreach (ref e; entries)
-        {
-            foreach (peer, ref known; remoteByNode)
-                if (peer != node)
-                    known.remove(e.guid);
-            (*players)[e.guid] = RemotePlayer(node, e);
-            lastHeard.remove(e.guid); // presence knows where it is now
-        }
-        foreach (guid; gone)
-            (*players).remove(guid);
-    }
 
     /// Node `node` is gone, and its players with it.
     void presenceLost(ushort node)
     {
-        remoteByNode.remove(node);
-        ulong[] stale;
-        foreach (guid, ref hint; lastHeard)
-            if (hint.node == node)
-                stale ~= guid;
-        foreach (guid; stale)
-            lastHeard.remove(guid);
+        remotePlayers.nodeGone(node);
         if (auto channels = channelService)
             channels.nodeLost(node);
         if (battlegroup !is null)
@@ -671,41 +633,18 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
                 queue.nodeLost(0, node);
     }
 
-    /// The other nodes of the cluster that say who their players are (none standalone).
-    ushort[] otherNodes()
-    {
-        return remoteByNode.keys;
-    }
 
-    /// Every player other nodes simulate.
-    RemotePlayer[] remotePlayers()
-    {
-        RemotePlayer[] all;
-        foreach (node, players; remoteByNode)
-            all ~= players.values;
-        return all;
-    }
 
     /// A player another node simulates, by guid; null if none.
     const(RemotePlayer)* remotePlayer(ulong guid)
     {
-        foreach (node, ref players; remoteByNode)
-            if (auto p = guid in players)
-                return p;
-        return null;
+        return remotePlayers.find(guid);
     }
 
     /// A player another node simulates, by name (any case); null if none.
     const(RemotePlayer)* remotePlayer(string name)
     {
-        import dmangos.world.data.worlddata : toLowerName;
-
-        const wanted = toLowerName(name);
-        foreach (node, players; remoteByNode)
-            foreach (ref p; players)
-                if (toLowerName(p.entry.name) == wanted)
-                    return &p;
-        return null;
+        return remotePlayers.find(name);
     }
 
 
@@ -737,6 +676,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
     {
         cluster_ = new imported!"dmangos.world.cluster.hooks".ClusterHooks;
         sessions = new imported!"dmangos.world.core.sessions".Sessions(cluster_, () => writer);
+        remotePlayers = new imported!"dmangos.world.core.remoteplayers".RemotePlayers;
         tickets = new imported!"dmangos.world.gm.ticketdesk".TicketDesk;
         objectRespawns_ = new ObjectRespawns(this);
         objectScripts_ = new ObjectScripts(this);
@@ -3044,12 +2984,11 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
             cluster.deliverRemote(remote.node, guid, cast(ushort) opcode, body_);
             return true;
         }
-        if (auto hint = guid in lastHeard)
-            if (MonoTime.currTime - hint.at < presenceGrace && hint.node != nodeId)
-            {
-                cluster.deliverRemote(hint.node, guid, cast(ushort) opcode, body_);
-                return true;
-            }
+        if (const node = remotePlayers.heardOn(guid, nodeId))
+        {
+            cluster.deliverRemote(node, guid, cast(ushort) opcode, body_);
+            return true;
+        }
         return false;
     }
 
@@ -3067,17 +3006,15 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
                 status |= MemberStatus.dnd;
             return status;
         }
-        if (auto hint = guid in lastHeard)
-            if (MonoTime.currTime - hint.at < presenceGrace && hint.node != nodeId)
-                return MemberStatus.online;
+        if (remotePlayers.heardOn(guid, nodeId))
+            return MemberStatus.online;
         return MemberStatus.offline;
     }
 
     /// A command from `guid` came from `node`: it is there, until presence says otherwise.
     void heardFrom(ulong guid, ushort node)
     {
-        if (node != nodeId)
-            lastHeard[guid] = Heard(node, MonoTime.currTime);
+        remotePlayers.heardFrom(guid, node, nodeId);
     }
 
     /// A group command of `who`'s, run by the coordinator's groups (here, standalone or on it).
@@ -5128,7 +5065,7 @@ unittest
         to ~= node;
         sent ~= credit;
     };
-    scripted.lastHeard[player] = WorldContext.Heard(2, MonoTime.currTime, 10); // presence: the player is on node 2
+    scripted.remotePlayers.lastHeard[player] = typeof(scripted.remotePlayers).Heard(2, MonoTime.currTime, 10); // presence: the player is on node 2
     auto map = scripted.map(0);
     const spawn = scripted.loans.loanSpawn(innkeeperSpawn, 0);
     map.loadCell(cellKeyAt(spawn.x, spawn.y));

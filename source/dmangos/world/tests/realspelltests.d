@@ -1080,7 +1080,7 @@ unittest
     to.relocated(target);
     owner.context.database = source.db;
     auto relay = new TestPlayerRelay(source.context, owner.context);
-    source.context.presence(2, true, [PresenceEntry(8, "Scout")], null);
+    source.context.remotePlayers.presence(2, true, [PresenceEntry(8, "Scout")], null);
     assert(from.findObject(8) is null);
     const mana = caster.player.values.get!UNIT_FIELD_POWER1;
     source.db.loadable[7].power[0] = mana;

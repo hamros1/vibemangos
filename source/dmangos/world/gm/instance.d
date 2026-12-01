@@ -62,7 +62,7 @@ bool handleResetAllInstancesCommand(Character gm)
     if (gm.context.cluster.gmRemote !is null)
     {
         const request = gm.remoteRequest(GmRemoteOp.instanceResetAll, target.player.guid);
-        foreach (node; gm.context.otherNodes())
+        foreach (node; gm.context.remotePlayers.otherNodes())
             gm.context.cluster.gmRemote(node, request);
     }
     gm.systemMessage("...done");

@@ -116,7 +116,7 @@ final class GroupRelay
         if (world.cluster.sendPartySummon is null || message.forwarded)
             return;
         ushort owner;
-        if (const hint = world.recentHandoff(message.target))
+        if (const hint = world.remotePlayers.recentHandoff(message.target))
             owner = hint.node;
         else if (const presence = world.remotePlayer(message.target))
             owner = presence.node;

@@ -107,7 +107,7 @@ bool handleInfoCommand(Character gm)
         if (other.isStaff)
             ++staff;
     }
-    const elsewhere = gm.context.remotePlayers;
+    const elsewhere = gm.context.remotePlayers.all;
     foreach (ref remote; elsewhere)
         if (remote.entry.flags & PresenceFlags.staff)
             ++staff;
@@ -193,7 +193,7 @@ bool handleGmListCommand(Character gm)
     foreach (other; gm.players.onlinePlayers)
         if (other.isStaff)
             list(other.character.data.name, gm.grouping.sessionOf(other).staffRoles, other.character.gmTagOn);
-    foreach (ref remote; gm.context.remotePlayers)
+    foreach (ref remote; gm.context.remotePlayers.all)
         if (remote.entry.flags & PresenceFlags.staff)
             list(remote.entry.name, remote.entry.staffRoles, (remote.entry.flags & PresenceFlags.gmTag) != 0);
     if (first)

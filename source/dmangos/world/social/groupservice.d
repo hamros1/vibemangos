@@ -713,7 +713,7 @@ unittest
             PresenceEntry(9, "Lina", 9, 1, 8, 20, 0, 12, 0, 0, ""),
             PresenceEntry(10, "Quill", 10, 1, 8, 20, 0, 12, 0, 0, ""),
             PresenceEntry(11, "Mira", 11, 1, 5, 20, 0, 12, 0, 0, "")];
-        former.presence(3, true, players, null);
+        former.remotePlayers.presence(3, true, players, null);
         auto original = former.groupService;
         original.startCoordinator(false);
         ulong[] prompted;
@@ -741,7 +741,7 @@ unittest
         auto successor = newCreationContext(db, (ref WorldConfig c) { c.cluster.nodeId = 2; });
         successor.nodeId = 2;
         successor.cluster.regionOwnerAround = (uint, Position, float) => successor.nodeId;
-        successor.presence(3, true, players[0 .. 4], null);
+        successor.remotePlayers.presence(3, true, players[0 .. 4], null);
         auto current = successor.groupService;
         current.startCoordinator(true);
         assert(current.meetingStones.player(10).area == deadmines && current.meetingStones.offline[0].guid == 11);
@@ -756,7 +756,7 @@ unittest
         assert(!groupId || group.id == groupId);
         assert(!packets.canFind(Opcode.SMSG_GROUP_INVITE), "players can accept the original prompts");
 
-        successor.presence(3, true, players, null);
+        successor.remotePlayers.presence(3, true, players, null);
         current.run(GroupCommand(11, "Mira", 1, false, GroupOp.meetingStoneInfo), 3);
         assert(current.meetingStones.player(11).area == deadmines && !current.meetingStones.offline.length);
     }
@@ -787,7 +787,7 @@ unittest
     auto anduin = loggedIn(coordinator, db, 7, "Anduin", Position(0, 0, 0));
     anduin.read();
     enum ulong jainaGuid = 8;
-    coordinator.presence(2, true, [PresenceEntry(jainaGuid, "Jaina", 9, 1, 8, 10, 1, 12, 0, 0, "")], null);
+    coordinator.remotePlayers.presence(2, true, [PresenceEntry(jainaGuid, "Jaina", 9, 1, 8, 10, 1, 12, 0, 0, "")], null);
 
     anduin.write(Opcode.CMSG_GROUP_INVITE, ClientGroupName("jaina"));
     assert(sent.canFind(Sent(2, jainaGuid, Opcode.SMSG_GROUP_INVITE)), "the invitation goes to node 2");
@@ -808,7 +808,7 @@ unittest
         fromNode2 ~= Sent(node, guid, opcode);
     };
     node2.groups.clear();
-    node2.presence(1, true, [PresenceEntry(anduin.session.character.guid, "Anduin", 7, 1, 1, 1, 0, 12, 0, 0, "")],
+    node2.remotePlayers.presence(1, true, [PresenceEntry(anduin.session.character.guid, "Anduin", 7, 1, 1, 1, 0, 12, 0, 0, "")],
         null);
     auto jaina = loggedIn(node2, db2, 8, "Jaina", Position(5000, 0, 0));
     jaina.read();
@@ -856,7 +856,7 @@ unittest
     PresenceEntry[] entries;
     foreach (i, c; classes)
         entries ~= PresenceEntry(100 + i, "P" ~ cast(char)('a' + i), 9, 1, c, 20, 0, 1581, 0, 0, "");
-    coordinator.presence(2, true, entries, null);
+    coordinator.remotePlayers.presence(2, true, entries, null);
     auto service = coordinator.groupService;
     foreach (i, c; classes)
         service.run(GroupCommand(100 + i, entries[i].name, 1, false, GroupOp.meetingStoneJoin, 0, null, null,
@@ -882,7 +882,7 @@ unittest
     assert(service.meetingStones.players.length == 0);
 
     // Logging out keeps a place: four wait, one of them away; nothing forms without it (five must wait).
-    coordinator.presence(2, true, [PresenceEntry(300, "Ra", 9, 1, 8, 20, 0, 1581, 0, 0, ""),
+    coordinator.remotePlayers.presence(2, true, [PresenceEntry(300, "Ra", 9, 1, 8, 20, 0, 1581, 0, 0, ""),
         PresenceEntry(301, "Rb", 9, 1, 4, 20, 0, 1581, 0, 0, ""), PresenceEntry(302, "Rc", 9, 1, 1, 20, 0, 1581, 0, 0, ""),
         PresenceEntry(303, "Rd", 9, 1, 5, 20, 0, 1581, 0, 0, ""), PresenceEntry(304, "Re", 9, 1, 3, 20, 0, 1581, 0, 0, "")],
         null);

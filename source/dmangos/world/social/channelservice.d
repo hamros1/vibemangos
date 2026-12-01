@@ -418,7 +418,7 @@ unittest
     // Anduin, here, joins; Jaina, on node 2, joins too: both hear of each other.
     service.run(channelCommand(anduin.session.inWorld, ChannelOp.join, "Club"), 1);
     anduin.read();
-    context.presence(2, true, [PresenceEntry(0x40, "Jaina", 9, 1, 8, 10, 1, 12, 0, 0, "")], null);
+    context.remotePlayers.presence(2, true, [PresenceEntry(0x40, "Jaina", 9, 1, 8, 10, 1, 12, 0, 0, "")], null);
     auto jaina = ChannelCommand(0x40, "Jaina", 1, false, 0, ChannelOp.join, "club", "", 0);
     service.run(jaina, 2);
     assert(sent.length == 1 && sent[0] == Sent(2, 0x40, Opcode.SMSG_CHANNEL_NOTIFY, ChatNotify.youJoined));
@@ -436,7 +436,7 @@ unittest
     assert(service.channels.alliance.find("Club", null).flagsOf(0x40) & MemberFlags.moderator);
 
     // The player's former node is lost after she handed off. Her channel membership survives.
-    context.presence(3, true, [PresenceEntry(0x40, "Jaina", 9, 1, 8, 10, 1, 12, 0, 0, "")], null);
+    context.remotePlayers.presence(3, true, [PresenceEntry(0x40, "Jaina", 9, 1, 8, 10, 1, 12, 0, 0, "")], null);
     anduin.read();
     context.presenceLost(2);
     assert(service.channels.alliance.find("Club", null).isOn(0x40) && !anduin.read().length);
@@ -547,7 +547,7 @@ unittest
         heard = heard || p.opcode == Opcode.SMSG_MESSAGECHAT;
     assert(heard, "said on node 2, heard on node 1");
 
-    b.presence(1, true, [imported!"dmangos.cluster.protocol".PresenceEntry(
+    b.remotePlayers.presence(1, true, [imported!"dmangos.cluster.protocol".PresenceEntry(
         7, "Anduin", 9, 1, 8, 10, 1, 12, 0, 0, "")], null);
     auto service = b.channelService;
     service.run(channelCommand(anduin.session.inWorld, ChannelOp.password, "Club", "secret"), 1);
