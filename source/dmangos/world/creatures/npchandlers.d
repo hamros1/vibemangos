@@ -172,7 +172,7 @@ package(dmangos.world):
     }
 
     /// What conditions are checked for: this player, next to `source`.
-    package(dmangos.world) ConditionSubject conditionSubject(Npc source)
+    private ConditionSubject conditionSubject(Npc source)
     {
         bool creatureInRange(uint entry, float range)
         {

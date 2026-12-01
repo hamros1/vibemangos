@@ -1237,7 +1237,7 @@ final class ZonePvp
     }
 
     /// The service's news: what changed in this player's zone, and its buffs.
-    package(dmangos.world) void heard(const ref WorldPvp before)
+    private void heard(const ref WorldPvp before)
     {
         const zone = me.player.data.zone;
         const tower = zone == zoneEasternPlaguelands ? this.tower : -1;
@@ -1284,7 +1284,7 @@ final class ZonePvp
     }
 
     /// `team` took the tower the player was counted at: bonus honor and the quest credit.
-    package(dmangos.world) void rewardCapture(uint questCredit)
+    private void rewardCapture(uint questCredit)
     {
         import dmangos.world.combat.honor : HonorType;
 

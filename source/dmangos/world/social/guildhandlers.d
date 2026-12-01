@@ -119,13 +119,13 @@ final class Guilding
      * A packet to the guild: to the members online here
      * whose rank has `right` (0: everyone), and in a cluster to those on the other nodes.
      */
-    package(dmangos.world) void guildBroadcast(Guild g, const imported!"dmangos.protocol.packet".Packet packet, uint right = 0)
+    private void guildBroadcast(Guild g, const imported!"dmangos.protocol.packet".Packet packet, uint right = 0)
     {
         guildBroadcast(g, packet.opcode, packet.body_, right);
     }
 
     /// ditto
-    package(dmangos.world) void guildBroadcast(Guild g, Opcode opcode, const(ubyte)[] body_, uint right = 0)
+    private void guildBroadcast(Guild g, Opcode opcode, const(ubyte)[] body_, uint right = 0)
     {
         context.guildToMembersHere(g.id, opcode, body_, right);
         if (cluster.guildBroadcastElsewhere !is null)
@@ -143,7 +143,7 @@ final class Guilding
     }
 
     /// A guild changed: saved, its members' fields here brought up to date, the other nodes told.
-    package(dmangos.world) void guildChanged(Guild g)
+    private void guildChanged(Guild g)
     {
         context.guildWriter.changed(context, g.id);
     }
@@ -208,7 +208,7 @@ final class Guilding
     }
 
     /// The guild roster as this player sees it (officers' notes only with the right).
-    package(dmangos.world) imported!"dmangos.protocol.packet".Packet rosterOf(Guild g)
+    private imported!"dmangos.protocol.packet".Packet rosterOf(Guild g)
     {
         import dmangos.protocol.guild : guildRoster, RosterMember;
         import dmangos.world.objects : HighGuid, makeGuid;
@@ -275,7 +275,7 @@ final class Guilding
     }
 
     /// This player or another (online here or not) joins at `rank`.
-    package(dmangos.world) void addGuildMember(Guild g, uint member, uint rank)
+    private void addGuildMember(Guild g, uint member, uint rank)
     {
         GuildMemberRecord m;
         m.guid = member;

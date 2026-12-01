@@ -2327,7 +2327,7 @@ final class Battlefield
     }
 
     /// The player's team as the battlegrounds count it: 0 the Alliance, 1 the Horde.
-    package(dmangos.world) Side battlegroundTeam()
+    private Side battlegroundTeam()
     {
         import dmangos.world.data.clientdata : Team;
 
@@ -2343,13 +2343,13 @@ final class Battlefield
     }
 
     /// Whether the player may join a battleground: no Deserter.
-    package(dmangos.world) bool mayJoin()
+    private bool mayJoin()
     {
         return me.player.auras.find(spellDeserter) is null;
     }
 
     /// `SMSG_GROUP_JOINED_BATTLEGROUND`
-    package(dmangos.world) void sendGroupJoinedBattleground(int result)
+    private void sendGroupJoinedBattleground(int result)
     {
         me.deliver(imported!"dmangos.protocol.battleground".groupJoinedBattleground(result));
     }
@@ -2415,7 +2415,7 @@ final class Battlefield
     }
 
     /// Back to where it was when it went in (else its home).
-    package(dmangos.world) void returnFromBattleground(const BattlegroundData back)
+    private void returnFromBattleground(const BattlegroundData back)
     {
         if (back.joinMap != 0 || back.joinX != 0 || back.joinY != 0)
             if (me.travel.teleportTo(back.joinMap, Position(back.joinX, back.joinY, back.joinZ, back.joinO)))
@@ -2863,7 +2863,7 @@ final class Battlefield
     }
 
     /// `SMSG_AREA_SPIRIT_HEALER_TIME`: when spirit guide `guide`'s next pulse is.
-    package(dmangos.world) void sendSpiritHealerTime(ulong guide)
+    private void sendSpiritHealerTime(ulong guide)
     {
         if (auto copy = current())
         {
@@ -2924,7 +2924,7 @@ final class Battlefield
      * node), of the player's side and bracket, none a Deserter (of those here: another node's refuse at the
      * invitation), no more than a team. The queue checks their slots.
      */
-    package(dmangos.world) void joinBattlegroundAsGroup(BattlegroundType type, uint desired)
+    private void joinBattlegroundAsGroup(BattlegroundType type, uint desired)
     {
         import dmangos.world.data.clientdata : Team;
 

@@ -364,7 +364,7 @@ package(dmangos.world):
      * when normal melee attacks were parried, dodged, and blocked"): three quarters of an average hit's, as
      * WarriorSim has it for a dodge (no Blizzard number found).
      */
-    package(dmangos.world) uint swingRage(const MeleeDamage d, AttackType type)
+    private uint swingRage(const MeleeDamage d, AttackType type)
     {
         if (d.outcome == MeleeHitOutcome.dodge || d.outcome == MeleeHitOutcome.parry)
         {

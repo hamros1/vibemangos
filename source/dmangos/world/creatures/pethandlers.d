@@ -596,7 +596,7 @@ final class Pets
     }
 
     /// The pet's bar and spellbook, sent to the owner.
-    package(dmangos.world) void sendSpells()
+    private void sendSpells()
     {
         auto state = petState();
         if (state is null)
@@ -2172,7 +2172,7 @@ final class Pets
     }
 
     /// The totem in `slot` goes.
-    package(dmangos.world) void unsummonTotem(uint slot)
+    private void unsummonTotem(uint slot)
     {
         if (slot >= totems.length || !totems[slot])
             return;
@@ -2335,7 +2335,7 @@ final class Pets
      * What untraining the pet costs: 10 silver the first time (or a day after the last), then 50 silver, then
      * a gold, then a gold more each time, at most 10 gold.
      */
-    package(dmangos.world) uint untrainCost()
+    private uint untrainCost()
     {
         auto state = petState();
         if (state is null)
