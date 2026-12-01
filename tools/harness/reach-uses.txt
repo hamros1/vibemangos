@@ -5,12 +5,13 @@ world/character/enchanting.d 4 deliver flushInventory objects player
 world/character/environment.d 16 auras battlefield connection context death deliver effects fleet flushPlayerChanges godModeCheat groups map pets player spells taxi
 world/character/exploration.d 14 applyLevel battlefield context deliver flushPlayerChanges groups lastPositionCheck pendingZone player pvp send surroundings zoneTimer zoneUpdatePending
 world/character/homebind.d 5 deliver instanceId player teleporting travel
+world/character/itemhandlers.d 13 cluster context env flushInventory flushPlayerChanges inventory npcs player remoteAddress reputations secondsInWorld send spells
 world/character/itemuse.d 7 cooldownCheat deliver flushInventory map melee player spells
-world/character/loothandlers.d 23 actAtReplica auras cluster context deadCreatures deliver env explorer flushInventory flushPlayerChanges groups map maps npcs pets player players quests reputations send sendEquipError trading transferring
+world/character/loothandlers.d 23 actAtReplica auras bags cluster context deadCreatures deliver env explorer flushInventory flushPlayerChanges groups map maps npcs pets player players quests reputations send trading transferring
 world/character/mounting.d 4 auras deliver pets player
 world/character/moveorders.d 10 deliver moveOrderCounter movedOn player relayMovement remoteAddress resetMovementCheck spellPull surroundings takeMovement
 world/character/professions.d 7 enchanting flushInventory looting map objects player trading
-world/character/questhandlers.d 26 battlefield context deliver env explorer flushInventory flushPlayerChanges giveItem groupRelay groups homebind instanceId_ map npcs objects player players remoteAddress reputations scripting scripts sendEquipError spells systemMessage trading transferring
+world/character/questhandlers.d 26 bags battlefield context deliver env explorer flushInventory flushPlayerChanges giveItem groupRelay groups homebind instanceId_ map npcs objects player players remoteAddress reputations scripting scripts spells systemMessage trading transferring
 world/character/reputationhandlers.d 7 deliver flushPlayerChanges honor map melee player quests
 world/character/talenthandlers.d 10 auras classRules deliver flushPlayerChanges learn npcs player remoteAddress spells unlearn
 world/character/taxihandlers.d 15 auras deliver flushPlayerChanges loggingOut map melee npcs pets player pvp remoteAddress reputations spells trading travel
@@ -22,9 +23,9 @@ world/combat/pvp.d 9 auras battlefield dueling flushPlayerChanges guardians map 
 world/creatures/guardians.d 4 map pets player spells
 world/creatures/npchandlers.d 24 allowsStaff auctioneer auras battlefield cluster context deliver env flushPlayerChanges guild ids map objects pets player quests reputations scripting security send talents taxi transferring zonePvp
 world/creatures/petauras.d 5 auras env map pets player
-world/creatures/pethandlers.d 31 auras classRules cluster connection context deliver effects enchanting env fleet flushInventory flushPlayerChanges groups guardians ids learn map melee npcs petAuras player players remoteAddress remoteSpells rituals secondsInWorld sendBuyError spells surroundings taxi unit
+world/creatures/pethandlers.d 31 auras bags classRules cluster connection context deliver effects enchanting env fleet flushInventory flushPlayerChanges groups guardians ids learn map melee npcs petAuras player players remoteAddress remoteSpells rituals secondsInWorld spells surroundings taxi unit
 world/events/worldpvp.d 13 battlefield deliver env flushPlayerChanges honor map player pvp quests reputations scripting services worldPvp
-world/instances/battleground.d 34 allowsStaff auras battlegrounds connection context death deliver dungeons env flushInventory flushPlayerChanges groupChanged grouping groups honor ids instanceId_ invasionHere npcs player players pvp quests remoteAddress reputations secondsInWorld sendNewItem services spells state_ transferring travel worldPvp zonePvp
+world/instances/battleground.d 34 allowsStaff auras bags battlegrounds connection context death deliver dungeons env flushInventory flushPlayerChanges groupChanged grouping groups honor ids instanceId_ invasionHere npcs player players pvp quests remoteAddress reputations secondsInWorld services spells state_ transferring travel worldPvp zonePvp
 world/objects/gameobjecthandlers.d 27 actAtReplica applySkill auras battlefield cluster context crowdControl deliver env flushPlayerChanges grouping ids looting map mounting npcs player players quests rituals scripting send spells systemMessage transferring travel zonePvp
 world/objects/rituals.d 15 connection context deliver env fleet groupRelay groups ids map melee player players spells taxi travel
 world/session/scripthost.d 17 classRules context death env flushPlayerChanges giveItem instanceId_ map npcs player players remoteSpells scripting scripts spells unit unlearn
@@ -41,4 +42,4 @@ world/spells/crowdcontrol.d 8 auras castingSpell deliver map melee player resetM
 world/spells/effecthandlers.d 21 auras checkpoint checkpointTime data death deliver env fleet flushPlayerChanges ids map melee pets player players pvp spells taxi travel unit values
 world/spells/physicalclasses.d 5 auras classRules map player spells
 world/spells/procs.d 6 auras classRules effects map player spells
-world/spells/spellhandlers.d 50 actAtOwner actAtReplica auras cancelPendingPlayerSpell castTimeCheat classRules cluster connection context cooldownCheat crowdControl deadCreatures death deliver dueling effects env fleet flushInventory flushPlayerChanges groups hasPendingPlayerSpell ids itemUse looting map melee mounting npcs objects petAuras pets physicalClasses player players powerCheat professions quests remoteAddress remoteSpells rituals savedUnread scriptHooks scripting scripts sendEquipError taxi trading travel unit
+world/spells/spellhandlers.d 50 actAtOwner actAtReplica auras bags cancelPendingPlayerSpell castTimeCheat classRules cluster connection context cooldownCheat crowdControl deadCreatures death deliver dueling effects env fleet flushInventory flushPlayerChanges groups hasPendingPlayerSpell ids itemUse looting map melee mounting npcs objects petAuras pets physicalClasses player players powerCheat professions quests remoteAddress remoteSpells rituals savedUnread scriptHooks scripting scripts taxi trading travel unit

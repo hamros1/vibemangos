@@ -274,18 +274,18 @@ package(dmangos.world):
 
         auto item = me.player.inventory[request.bag, request.slot];
         if (item is null)
-            return me.sendEquipError(InventoryResult.itemNotFound);
+            return me.bags.sendEquipError(InventoryResult.itemNotFound);
         const proto = item.entry in me.env.worldData.items;
         if (proto is null)
-            return me.sendEquipError(InventoryResult.itemNotFound);
+            return me.bags.sendEquipError(InventoryResult.itemNotFound);
         if (proto.requiredLevel > me.player.data.level)
-            return me.sendEquipError(EquipError(InventoryResult.lootCantLootThatNow, item));
+            return me.bags.sendEquipError(EquipError(InventoryResult.lootCantLootThatNow, item));
         // A lock that needs picking (a `Lock.dbc` skill) stays shut.
         if (proto.details.lockId && !(item.values[ITEM_FIELD_FLAGS] & itemDynFlagUnlocked))
         {
             const lock = me.env.clientData.locks.lookup(proto.details.lockId);
             if (lock is null || lock.skill[0] || lock.skill[1])
-                return me.sendEquipError(EquipError(InventoryResult.itemLocked, item));
+                return me.bags.sendEquipError(EquipError(InventoryResult.itemLocked, item));
         }
         // A gift: unwrapped, what was in it (`character_gifts`) back as it was.
         {
@@ -457,7 +457,7 @@ package(dmangos.world):
         auto item = loot.itemInSlot(request.slot);
         if (item is null)
         {
-            me.sendEquipError(InventoryResult.itemNotFound);
+            me.bags.sendEquipError(InventoryResult.itemNotFound);
             return loot.release(me);
         }
         if (item.quest)
@@ -513,7 +513,7 @@ package(dmangos.world):
             return sendLootError(request.loot, LootError.didntKill);
         auto item = loot.itemInSlot(request.slot);
         if (item is null)
-            return me.sendEquipError(InventoryResult.itemNotFound);
+            return me.bags.sendEquipError(InventoryResult.itemNotFound);
         if (item.remoteAward || item.slotTypeFor(me.player.guid, loot) != LootSlotType.master
             || (item.condition && !me.npcs.conditionMet(item.condition)))
             return sendLootError(request.loot, LootError.masterOther);
@@ -838,7 +838,7 @@ package(dmangos.world):
         ItemPosCount[] dest;
         const result = me.player.inventory.canStoreNew(nullBag, nullSlot, dest, entry, count);
         if (result != InventoryResult.ok && sendError)
-            me.sendEquipError(EquipError(result, null, null, 0, entry));
+            me.bags.sendEquipError(EquipError(result, null, null, 0, entry));
         return result;
     }
 
@@ -853,7 +853,7 @@ package(dmangos.world):
         if (result != InventoryResult.ok)
         {
             if (sendError)
-                me.sendEquipError(EquipError(result, null, null, 0, entry));
+                me.bags.sendEquipError(EquipError(result, null, null, 0, entry));
             return result;
         }
         auto item = me.player.inventory.storeNew(dest, entry, randomPropertyId > 0 ? randomPropertyId : 0);

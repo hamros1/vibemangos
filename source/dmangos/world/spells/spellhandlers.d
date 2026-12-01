@@ -469,12 +469,12 @@ package(dmangos.world):
         if (me.crowdControl.npcCharmer)
             return;
         if (item is null)
-            return me.sendEquipError(InventoryResult.itemNotFound);
+            return me.bags.sendEquipError(InventoryResult.itemNotFound);
         const proto = item.proto;
         if (proto.requiredLevel > me.player.data.level)
-            return me.sendEquipError(InventoryResult.cantEquipLevel, item);
+            return me.bags.sendEquipError(InventoryResult.cantEquipLevel, item);
         if (const error = me.itemUse.useItemError(item))
-            return me.sendEquipError(error);
+            return me.bags.sendEquipError(error);
         enum uint triggerOnUse = 0;
         const(SpellInfo)* spell;
         foreach (ref use; proto.details.spells)
@@ -511,7 +511,7 @@ package(dmangos.world):
         // Only at the creatures `item_required_target` names, if it names any (CMaNGOS's `IsTargetValidForItemUse`).
         if (!itemTargetAllowed(proto.entry, actual.unit))
         {
-            me.sendEquipError(InventoryResult.ok, item); // (the item is let go: no longer grey)
+            me.bags.sendEquipError(InventoryResult.ok, item); // (the item is let go: no longer grey)
             return me.deliver(castResultPacket(spell.id, SpellCastResult.badTargets, spell));
         }
         // Resolve the item's script once, where its target is authoritative.

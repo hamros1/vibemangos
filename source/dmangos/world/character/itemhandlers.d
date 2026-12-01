@@ -17,8 +17,20 @@ module dmangos.world.character.itemhandlers;
 import dmangos.world.core.money : Copper;
 
 /// See the module documentation.
-mixin template ItemHandlers()
+final class Bags
 {
+    import dmangos.world.character : Character;
+    import dmangos.world.session : Handles, WorldState;
+    import dmangos.bytes;
+
+    private Character me;
+
+    ///
+    this(Character me)
+    {
+        this.me = me;
+    }
+
     import dmangos.protocol.item : ClientWrapItem;
     import dmangos.world.core.money : Copper;
     import dmangos.world.data.database : LootAwardKey;
@@ -35,17 +47,12 @@ mixin template ItemHandlers()
     import dmangos.world.session.packets;
     import dmangos.world.objects.updatefields;
 
-private:
+package(dmangos.world):
     /// `ERR_BANKSLOT_*`
     enum : uint
     {
         bankSlotFailedTooMany = 0,
         bankSlotInsufficientFunds = 1,
-    }
-
-    @property Inventory inventory()
-    {
-        return player.inventory;
     }
 
     /// Sends `SMSG_INVENTORY_CHANGE_FAILURE` for an error; `ok` sends nothing.
@@ -57,10 +64,10 @@ private:
         uint requiredLevel;
         if (levelError)
         {
-            const proto = error.item !is null ? error.item.proto : error.itemId in env.worldData.items;
+            const proto = error.item !is null ? error.item.proto : error.itemId in me.env.worldData.items;
             requiredLevel = proto is null ? 0 : proto.requiredLevel;
         }
-        send(inventoryChangeFailure(error.result, levelError, requiredLevel,
+        me.send(inventoryChangeFailure(error.result, levelError, requiredLevel,
             error.item is null ? 0 : error.item.fullGuid, error.other is null ? 0 : error.other.fullGuid,
             error.bagSlot));
     }
@@ -74,67 +81,21 @@ private:
     /// Sends `SMSG_BUY_FAILED`.
     package(dmangos.world) void sendBuyError(BuyResult result, const Npc vendor, size_t vendorSlot)
     {
-        send(ServerBuyFailed(vendor is null ? 0 : vendor.guid, cast(uint) vendorSlot + 1, result));
+        me.send(ServerBuyFailed(vendor is null ? 0 : vendor.guid, cast(uint) vendorSlot + 1, result));
     }
 
     /// Sends `SMSG_SELL_ITEM` with an error.
     void sendSellError(SellResult result, const Npc vendor, ulong item)
     {
-        send(ServerSellItem(vendor is null ? 0 : vendor.guid, item, result));
+        me.send(ServerSellItem(vendor is null ? 0 : vendor.guid, item, result));
     }
 
     /// "You receive item: ...". `received`: from an NPC; `created`: made ("You create: ..."); `showInChat`: a chat line.
     package(dmangos.world) void sendNewItem(const Item item, uint count, bool received, bool created, bool showInChat = true)
     {
-        send(ServerItemPushResult(player.guid, received, created, showInChat, item.bagSlot,
+        me.send(ServerItemPushResult(me.player.guid, received, created, showInChat, item.bagSlot,
             item.count == count ? item.slot : uint.max, item.entry, 0,
             cast(int) item.values[ITEM_FIELD_RANDOM_PROPERTIES_ID], count));
-    }
-
-    /**
-     * Sends what the request changed and saves it; see the module documentation. One
-     * update carries it all: new and changed items, then the player's fields that point at them, then
-     * the items gone.
-     */
-    package(dmangos.world) void flushInventory(bool moneyChanged = false,
-        const imported!"dmangos.world.data.database".InstanceChestRecord chest = imported!"dmangos.world.data.database".InstanceChestRecord.init,
-        const LootAwardKey award = LootAwardKey.init, bool alreadySaved = false,
-        const imported!"dmangos.world.data.database".InstanceCorpseRecord corpse = imported!"dmangos.world.data.database".InstanceCorpseRecord.init,
-        const imported!"dmangos.world.data.database".PickpocketRecord pocket = imported!"dmangos.world.data.database".PickpocketRecord.init)
-    {
-        if (inventory.equipmentChanged)
-        {
-            talents.refreshEquipSpells(); // their equip spells on or off
-            talents.refreshEquipBoundPassives(); // the talents bound to a weapon or a shield
-            player.refreshEquipmentStats(env.worldData);
-        }
-        if (inventory.justEquipped.length)
-            itemUse.applyEquipCooldowns();
-        // Quest objectives that count items, first: a quest they complete changes the log's fields, which go
-        // out in the same update as the items.
-        if (inventory.hasChanges)
-            quests.itemsChanged();
-        UpdateData update;
-        inventory.writeUpdates(update);
-        player.addChanges(update, Viewer.self);
-        inventory.writeForgotten(update);
-        if (update.blockCount)
-            sendUpdate(update);
-        const changes = inventory.takeChanges();
-        flushPlayerChanges(false);
-        if (chest.spawn)
-            env.worldDatabase.saveChestAward(player.data.guid, player.money.amount, player.values[PLAYER_BYTES_2], changes, chest);
-        else if (corpse.spawn)
-            env.worldDatabase.saveCorpseAward(player.data.guid, player.money.amount, player.values[PLAYER_BYTES_2], changes, corpse);
-        else if (pocket.spawn)
-            env.worldDatabase.savePickpocketAward(player.data.guid, player.money.amount, player.values[PLAYER_BYTES_2], changes,
-                pocket);
-        else if (award.token)
-            env.worldDatabase.saveLootAward(award, 0, env.unixTime, player.money.amount, player.values[PLAYER_BYTES_2],
-                changes);
-        else if (!alreadySaved && (changes.length || moneyChanged))
-            env.worldDatabase.saveInventory(player.data.guid, player.money.amount, player.values[PLAYER_BYTES_2], changes);
-        mailItemsAway();
     }
 
     /**
@@ -150,21 +111,21 @@ private:
         enum uint stringNotEquipped = 706;
         enum ubyte stationeryGm = 61;
         enum uint mailCopied = 0x04;
-        auto pending = inventory.toMail;
-        inventory.toMail = null;
+        auto pending = me.inventory.toMail;
+        me.inventory.toMail = null;
         foreach (record; pending)
         {
-            env.worldDatabase.saveLooseItem(record, player.data.guid);
+            me.env.worldDatabase.saveLooseItem(record, me.player.data.guid);
             MailRecord mail;
             mail.stationery = stationeryGm;
-            mail.sender = player.data.guid;
-            mail.receiver = player.data.guid;
-            mail.subject = env.worldData.serverStrings.get(stringNotEquipped, "");
+            mail.sender = me.player.data.guid;
+            mail.receiver = me.player.data.guid;
+            mail.subject = me.env.worldData.serverStrings.get(stringNotEquipped, "");
             mail.checked = mailCopied;
             mail.itemGuid = record.guid;
             mail.itemEntry = record.entry;
-            context.postOffice.postMail(mail, 0);
-            info!"%s: '%s' had no room for item %s (guid %s); it was mailed"(remoteAddress, player.data.name,
+            me.context.postOffice.postMail(mail, 0);
+            info!"%s: '%s' had no room for item %s (guid %s); it was mailed"(me.remoteAddress, me.player.data.name,
                 record.entry, record.guid);
         }
     }
@@ -180,12 +141,12 @@ private:
         const src = itemPos(request.srcBag, request.srcSlot), dst = itemPos(request.dstBag, request.dstSlot);
         if (src == dst || request.count == 0)
             return;
-        if (!inventory.isValidPos(request.srcBag, request.srcSlot, true))
+        if (!me.inventory.isValidPos(request.srcBag, request.srcSlot, true))
             return sendEquipError(InventoryResult.itemNotFound);
-        if (!inventory.isValidPos(request.dstBag, request.dstSlot, false)) // may mean "anywhere"
+        if (!me.inventory.isValidPos(request.dstBag, request.dstSlot, false)) // may mean "anywhere"
             return sendEquipError(InventoryResult.itemDoesntGoToSlot);
-        sendEquipError(inventory.split(src, dst, request.count));
-        flushInventory();
+        sendEquipError(me.inventory.split(src, dst, request.count));
+        me.flushInventory();
     }
 
     /**
@@ -200,10 +161,10 @@ private:
         import dmangos.world.character.inventory : itemDynFlagWrapped;
 
         enum uint itemFlagWrapper = 0x200;
-        auto gift = inventory[request.giftBag, request.giftSlot];
+        auto gift = me.inventory[request.giftBag, request.giftSlot];
         if (gift is null || !(gift.proto.flags & itemFlagWrapper) || gift.proto.stackable == 1)
             return sendEquipError(InventoryResult.itemNotFound);
-        auto item = inventory[request.itemBag, request.itemSlot];
+        auto item = me.inventory[request.itemBag, request.itemSlot];
         if (item is null)
             return sendEquipError(InventoryResult.itemNotFound);
         if (item is gift || item.values.get!ITEM_FIELD_GIFTCREATOR)
@@ -218,7 +179,7 @@ private:
             return sendEquipError(InventoryResult.stackableCantBeWrapped);
         if (item.proto.maxCount > 0)
             return sendEquipError(InventoryResult.uniqueCantBeWrapped);
-        if (spells.generic.active)
+        if (me.spells.generic.active)
             return sendEquipError(InventoryResult.cantDoRightNow);
         // The paper's wrapped kind.
         uint wrapped = gift.entry;
@@ -232,17 +193,17 @@ private:
         case 21830: wrapped = 21831; break;
         default: break;
         }
-        const to = wrapped in env.worldData.items;
+        const to = wrapped in me.env.worldData.items;
         if (to is null)
             return sendEquipError(InventoryResult.itemNotFound);
-        env.worldDatabase.saveGift(player.data.guid, item.guid, item.entry, item.values[ITEM_FIELD_FLAGS]);
+        me.env.worldDatabase.saveGift(me.player.data.guid, item.guid, item.entry, item.values[ITEM_FIELD_FLAGS]);
         item.changeEntry(to);
-        item.values.set!ITEM_FIELD_GIFTCREATOR(player.guid);
+        item.values.set!ITEM_FIELD_GIFTCREATOR(me.player.guid);
         item.values.set!ITEM_FIELD_FLAGS(itemDynFlagWrapped);
-        inventory.setState(item, ItemState.changed);
+        me.inventory.setState(item, ItemState.changed);
         uint one = 1;
-        inventory.destroyCount(gift, one);
-        flushInventory();
+        me.inventory.destroyCount(gift, one);
+        me.flushInventory();
     }
 
     /// Between two of the character's own slots.
@@ -251,13 +212,13 @@ private:
     {
         if (request.srcSlot == request.dstSlot)
             return;
-        if (!inventory.isValidPos(inventorySlotBag0, request.srcSlot, true))
+        if (!me.inventory.isValidPos(inventorySlotBag0, request.srcSlot, true))
             return sendEquipError(InventoryResult.itemNotFound);
-        if (!inventory.isValidPos(inventorySlotBag0, request.dstSlot, true))
+        if (!me.inventory.isValidPos(inventorySlotBag0, request.dstSlot, true))
             return sendEquipError(InventoryResult.itemDoesntGoToSlot);
-        sendEquipError(inventory.swap(itemPos(inventorySlotBag0, request.srcSlot),
+        sendEquipError(me.inventory.swap(itemPos(inventorySlotBag0, request.srcSlot),
             itemPos(inventorySlotBag0, request.dstSlot)));
-        flushInventory();
+        me.flushInventory();
     }
 
     /// Moves an item between any two slots, bags included.
@@ -267,12 +228,12 @@ private:
         const src = itemPos(request.srcBag, request.srcSlot), dst = itemPos(request.dstBag, request.dstSlot);
         if (src == dst)
             return;
-        if (!inventory.isValidPos(request.srcBag, request.srcSlot, true))
+        if (!me.inventory.isValidPos(request.srcBag, request.srcSlot, true))
             return sendEquipError(InventoryResult.itemNotFound);
-        if (!inventory.isValidPos(request.dstBag, request.dstSlot, true))
+        if (!me.inventory.isValidPos(request.dstBag, request.dstSlot, true))
             return sendEquipError(InventoryResult.itemDoesntGoToSlot);
-        sendEquipError(inventory.swap(src, dst));
-        flushInventory();
+        sendEquipError(me.inventory.swap(src, dst));
+        me.flushInventory();
     }
 
     /// An item dragged onto an equipment slot.
@@ -281,40 +242,40 @@ private:
     {
         if (!isEquipmentPos(inventorySlotBag0, request.dstSlot))
             return;
-        auto item = inventory.byGuid(request.item);
+        auto item = me.inventory.byGuid(request.item);
         const dst = itemPos(inventorySlotBag0, request.dstSlot);
         if (item is null || item.pos == dst)
             return;
-        sendEquipError(inventory.swap(item.pos, dst));
-        flushInventory();
+        sendEquipError(me.inventory.swap(item.pos, dst));
+        me.flushInventory();
     }
 
     /// Right-clicking an item to wear it.
     @Handles(Opcode.CMSG_AUTOEQUIP_ITEM, WorldState.inWorld)
     void handleAutoEquipItem(const ClientItemPos request)
     {
-        auto source = inventory[request.bag, request.slot];
+        auto source = me.inventory[request.bag, request.slot];
         if (source is null)
             return;
         ushort dest;
-        if (const result = inventory.canEquip(nullSlot, dest, source, !source.isBag))
+        if (const result = me.inventory.canEquip(nullSlot, dest, source, !source.isBag))
             return sendEquipError(result, source);
         const src = source.pos;
         if (dest == src)
             return;
 
-        auto worn = inventory[dest];
+        auto worn = me.inventory[dest];
         if (worn is null)
         {
-            inventory.remove(request.bag, request.slot);
-            inventory.equip(dest, source);
-            inventory.autoUnequipOffhand(request.bag);
+            me.inventory.remove(request.bag, request.slot);
+            me.inventory.equip(dest, source);
+            me.inventory.autoUnequipOffhand(request.bag);
         }
         else
         {
             // What is worn goes where the new item was: that slot, that bag, or anywhere.
             const wornBag = worn.bagSlot, wornSlot = worn.slot;
-            if (const result = inventory.canUnequip(dest, !source.isBag))
+            if (const result = me.inventory.canUnequip(dest, !source.isBag))
                 return sendEquipError(result, worn);
             ItemPosCount[] storeDest;
             ushort equipDest;
@@ -327,33 +288,33 @@ private:
                 foreach (attempt; tries)
                 {
                     storeDest = null;
-                    result = isInventoryPos(src) ? inventory.canStore(attempt[0], attempt[1], storeDest, worn, true, bagSlot)
-                        : inventory.canBank(attempt[0], attempt[1], storeDest, worn, true, bagSlot);
+                    result = isInventoryPos(src) ? me.inventory.canStore(attempt[0], attempt[1], storeDest, worn, true, bagSlot)
+                        : me.inventory.canBank(attempt[0], attempt[1], storeDest, worn, true, bagSlot);
                     if (result == InventoryResult.ok)
                         break;
                 }
             }
             else if (isEquipmentPos(src))
             {
-                result = inventory.canEquip(request.slot, equipDest, worn, true);
+                result = me.inventory.canEquip(request.slot, equipDest, worn, true);
                 if (result == InventoryResult.ok)
-                    result = inventory.canUnequip(equipDest, true);
+                    result = me.inventory.canUnequip(equipDest, true);
             }
             if (result != InventoryResult.ok)
                 return sendEquipError(result, worn, source, bagSlot);
 
-            inventory.remove(wornBag, wornSlot);
-            inventory.remove(request.bag, request.slot);
-            inventory.equip(dest, source);
+            me.inventory.remove(wornBag, wornSlot);
+            me.inventory.remove(request.bag, request.slot);
+            me.inventory.equip(dest, source);
             if (isInventoryPos(src) || isBankPos(src))
-                inventory.store(storeDest, worn);
+                me.inventory.store(storeDest, worn);
             else if (isEquipmentPos(src))
-                inventory.equip(equipDest, worn);
-            inventory.autoUnequipOffhand(request.bag);
+                me.inventory.equip(equipDest, worn);
+            me.inventory.autoUnequipOffhand(request.bag);
         }
-        flushInventory();
+        me.flushInventory();
         if (isBagPos(dest))
-            send(ServerOpenContainer(source.fullGuid));
+            me.send(ServerOpenContainer(source.fullGuid));
     }
 
     /// Destroys an item, or `count` of its stack.
@@ -362,9 +323,9 @@ private:
     {
         const pos = itemPos(request.bag, request.slot);
         if (isEquipmentPos(pos) || isBagPos(pos))
-            if (const result = inventory.canUnequip(pos, false))
-                return sendEquipError(result, inventory[pos]);
-        auto item = inventory[request.bag, request.slot];
+            if (const result = me.inventory.canUnequip(pos, false))
+                return sendEquipError(result, me.inventory[pos]);
+        auto item = me.inventory[request.bag, request.slot];
         if (item is null)
             return sendEquipError(InventoryResult.itemNotFound);
         if (item.proto.flags & itemFlagNoUserDestroy)
@@ -372,92 +333,92 @@ private:
         if (request.count)
         {
             uint count = request.count;
-            inventory.destroyCount(item, count);
+            me.inventory.destroyCount(item, count);
         }
         else
-            inventory.destroy(request.bag, request.slot);
-        flushInventory();
+            me.inventory.destroy(request.bag, request.slot);
+        me.flushInventory();
     }
 
     /// An item dropped onto a bag.
     @Handles(Opcode.CMSG_AUTOSTORE_BAG_ITEM, WorldState.inWorld)
     void handleAutoStoreBagItem(const ClientAutoStoreBagItem request)
     {
-        auto item = inventory[request.srcBag, request.srcSlot];
+        auto item = me.inventory[request.srcBag, request.srcSlot];
         if (item is null)
             return;
-        if (!inventory.isValidPos(request.dstBag, nullSlot, false))
+        if (!me.inventory.isValidPos(request.dstBag, nullSlot, false))
             return sendEquipError(InventoryResult.itemDoesntGoToSlot);
         const src = item.pos;
         if (isEquipmentPos(src) || isBagPos(src))
-            if (const result = inventory.canUnequip(src, !isBagPos(src)))
+            if (const result = me.inventory.canUnequip(src, !isBagPos(src)))
                 return sendEquipError(result, item);
         ItemPosCount[] dest;
         ubyte bagSlot;
-        if (const result = inventory.canStore(request.dstBag, nullSlot, dest, item, false, bagSlot))
+        if (const result = me.inventory.canStore(request.dstBag, nullSlot, dest, item, false, bagSlot))
             return sendEquipError(result, item, null, bagSlot);
         if (dest.length == 1 && dest[0].pos == src) // already there
             return sendEquipError(InventoryResult.none, item);
-        inventory.remove(request.srcBag, request.srcSlot);
-        inventory.store(dest, item);
-        flushInventory();
+        me.inventory.remove(request.srcBag, request.srcSlot);
+        me.inventory.store(dest, item);
+        me.flushInventory();
     }
 
     /// Right-clicking a carried item at the bank.
     @Handles(Opcode.CMSG_AUTOBANK_ITEM, WorldState.inWorld)
     void handleAutoBankItem(const ClientItemPos request)
     {
-        auto item = inventory[request.bag, request.slot];
+        auto item = me.inventory[request.bag, request.slot];
         if (item is null)
             return;
         ItemPosCount[] dest;
         ubyte bagSlot;
-        if (const result = inventory.canBank(nullBag, nullSlot, dest, item, false, bagSlot))
+        if (const result = me.inventory.canBank(nullBag, nullSlot, dest, item, false, bagSlot))
             return sendEquipError(result, item, null, bagSlot);
         if (dest.length == 1 && dest[0].pos == item.pos)
             return sendEquipError(InventoryResult.none, item);
-        inventory.remove(request.bag, request.slot);
-        inventory.store(dest, item);
-        flushInventory();
+        me.inventory.remove(request.bag, request.slot);
+        me.inventory.store(dest, item);
+        me.flushInventory();
     }
 
     /// Right-clicking a banked item, or a carried one.
     @Handles(Opcode.CMSG_AUTOSTORE_BANK_ITEM, WorldState.inWorld)
     void handleAutoStoreBankItem(const ClientItemPos request)
     {
-        auto item = inventory[request.bag, request.slot];
+        auto item = me.inventory[request.bag, request.slot];
         if (item is null)
             return;
         ItemPosCount[] dest;
         ubyte bagSlot;
         const result = isBankPos(request.bag, request.slot)
-            ? inventory.canStore(nullBag, nullSlot, dest, item, false, bagSlot)
-            : inventory.canBank(nullBag, nullSlot, dest, item, false, bagSlot);
+            ? me.inventory.canStore(nullBag, nullSlot, dest, item, false, bagSlot)
+            : me.inventory.canBank(nullBag, nullSlot, dest, item, false, bagSlot);
         if (result != InventoryResult.ok)
             return sendEquipError(result, item, null, bagSlot);
-        inventory.remove(request.bag, request.slot);
-        inventory.store(dest, item);
-        flushInventory();
+        me.inventory.remove(request.bag, request.slot);
+        me.inventory.store(dest, item);
+        me.flushInventory();
     }
 
     /// Sets the ammo the character shoots (0: none).
     @Handles(Opcode.CMSG_SET_AMMO, WorldState.inWorld)
     void handleSetAmmo(const ClientSetAmmo request)
     {
-        if (!player.alive)
+        if (!me.player.alive)
             return sendEquipError(InventoryResult.youAreDead);
         if (request.item == 0)
-            player.values.set!PLAYER_AMMO_ID(0u);
+            me.player.values.set!PLAYER_AMMO_ID(0u);
         else
         {
-            if (player.values[PLAYER_AMMO_ID] == request.item)
+            if (me.player.values[PLAYER_AMMO_ID] == request.item)
                 return;
-            if (const result = inventory.canUseAmmo(request.item))
+            if (const result = me.inventory.canUseAmmo(request.item))
                 return sendEquipError(EquipError(result, null, null, 0, request.item));
-            player.values.set!PLAYER_AMMO_ID(request.item);
+            me.player.values.set!PLAYER_AMMO_ID(request.item);
         }
-        player.refreshEquipmentStats(env.worldData); // the ammunition's damage in the ranged damage
-        flushPlayerChanges();
+        me.player.refreshEquipmentStats(me.env.worldData); // the ammunition's damage in the ranged damage
+        me.flushPlayerChanges();
     }
 
     /// Buys the next bank bag slot.
@@ -465,19 +426,19 @@ private:
     void handleBuyBankSlot(const ClientNpcGuid request)
     {
         // The banker must be near. No GM command opens the bank from afar, so the player's own guid is not accepted.
-        if (npcs.interactable(request.guid, NpcFlag.banker) is null)
+        if (me.npcs.interactable(request.guid, NpcFlag.banker) is null)
             return;
-        const slot = inventory.bankBagSlots + 1;
+        const slot = me.inventory.bankBagSlots + 1;
         if (slot > bankBagSlotEnd - bankBagSlotStart)
             return;
-        const price = env.clientData.bankBagSlotPrices.lookup(slot);
+        const price = me.env.clientData.bankBagSlotPrices.lookup(slot);
         if (price is null)
-            return send(ServerBuyBankSlotResult(bankSlotFailedTooMany));
-        if (!player.canAfford(Copper(price.price)))
-            return send(ServerBuyBankSlotResult(bankSlotInsufficientFunds));
-        inventory.bankBagSlots = cast(ubyte) slot;
-        player.pay(Copper(price.price));
-        flushInventory(true);
+            return me.send(ServerBuyBankSlotResult(bankSlotFailedTooMany));
+        if (!me.player.canAfford(Copper(price.price)))
+            return me.send(ServerBuyBankSlotResult(bankSlotInsufficientFunds));
+        me.inventory.bankBagSlots = cast(ubyte) slot;
+        me.player.pay(Copper(price.price));
+        me.flushInventory(true);
     }
 
     // -----------------------------------------------------------------------
@@ -490,13 +451,13 @@ private:
     {
         if (request.item == 0)
             return;
-        auto vendor = npcs.interactable(request.vendor, NpcFlag.vendor);
+        auto vendor = me.npcs.interactable(request.vendor, NpcFlag.vendor);
         if (vendor is null)
             return sendSellError(SellResult.cantFindVendor, null, request.item);
-        auto item = inventory.byGuid(request.item);
+        auto item = me.inventory.byGuid(request.item);
         if (item is null)
             return;
-        if (item.owner != player.guid)
+        if (item.owner != me.player.guid)
             return sendSellError(SellResult.youDontOwnThatItem, vendor, request.item);
         if (item.isBag && !item.isEmpty) // dragged onto the vendor's list
             return sendSellError(SellResult.onlyEmptyBag, vendor, request.item);
@@ -508,56 +469,56 @@ private:
         if (item.proto.details.sellPrice == 0)
             return sendSellError(SellResult.cantSellItem, vendor, request.item);
 
-        const money = item.sellPrice(baseRepairCost(item, env.clientData)) * count;
+        const money = item.sellPrice(baseRepairCost(item, me.env.clientData)) * count;
         if (count < item.count)
         {
-            auto sold = inventory.cloneOf(item, count);
+            auto sold = me.inventory.cloneOf(item, count);
             if (sold is null)
             {
                 error!"could not copy item %s to sell %s of them"(item.entry, count);
                 return sendSellError(SellResult.cantSellItem, vendor, request.item);
             }
             item.count = item.count - count;
-            inventory.setState(item, ItemState.changed);
-            inventory.addToBuyback(sold, money, secondsInWorld);
+            me.inventory.setState(item, ItemState.changed);
+            me.inventory.addToBuyback(sold, money, me.secondsInWorld);
         }
         else
         {
-            inventory.remove(item.bagSlot, item.slot);
-            inventory.addToBuyback(item, money, secondsInWorld);
+            me.inventory.remove(item.bagSlot, item.slot);
+            me.inventory.addToBuyback(item, money, me.secondsInWorld);
         }
-        player.receive(Copper(money));
-        flushInventory(true);
+        me.player.receive(Copper(money));
+        me.flushInventory(true);
     }
 
     /// Buys back an item sold.
     @Handles(Opcode.CMSG_BUYBACK_ITEM, WorldState.inWorld)
     void handleBuybackItem(const ClientBuybackItem request)
     {
-        auto vendor = npcs.interactable(request.vendor, NpcFlag.vendor);
+        auto vendor = me.npcs.interactable(request.vendor, NpcFlag.vendor);
         if (vendor is null)
             return sendSellError(SellResult.cantFindVendor, null, 0);
-        auto item = inventory.buyback(request.slot);
+        auto item = me.inventory.buyback(request.slot);
         if (item is null)
             return sendBuyError(BuyResult.cantFindItem, vendor, 0);
-        const price = Copper(inventory.buybackPrice(request.slot));
-        if (!player.canAfford(price))
+        const price = Copper(me.inventory.buybackPrice(request.slot));
+        if (!me.player.canAfford(price))
             return sendBuyError(BuyResult.notEnoughMoney, vendor, request.slot);
         ItemPosCount[] dest;
         ubyte bagSlot;
-        if (const result = inventory.canStore(nullBag, nullSlot, dest, item, false, bagSlot))
+        if (const result = me.inventory.canStore(nullBag, nullSlot, dest, item, false, bagSlot))
             return sendEquipError(result, item, null, bagSlot);
-        player.pay(price);
-        inventory.removeFromBuyback(request.slot, false);
-        inventory.store(dest, item);
-        flushInventory(true);
+        me.player.pay(price);
+        me.inventory.removeFromBuyback(request.slot, false);
+        me.inventory.store(dest, item);
+        me.flushInventory(true);
     }
 
     /// Buys into the first place that holds it.
     @Handles(Opcode.CMSG_BUY_ITEM, WorldState.inWorld)
     void handleBuyItem(const ClientBuyItem request)
     {
-        buyItemFromVendor(request.vendor, request.item, request.count, nullBag, nullSlot);
+        buyFromVendor(request.vendor, request.item, request.count, nullBag, nullSlot);
     }
 
     /// Buys an item dragged from the vendor into a slot.
@@ -565,11 +526,11 @@ private:
     void handleBuyItemInSlot(const ClientBuyItemInSlot request)
     {
         ubyte bag = nullBag; // an unknown bag guid
-        if (request.bag == player.guid)
+        if (request.bag == me.player.guid)
             bag = inventorySlotBag0;
         else
             foreach (ubyte i; inventorySlotBagStart .. inventorySlotBagEnd)
-                if (const container = inventory[inventorySlotBag0, i])
+                if (const container = me.inventory[inventorySlotBag0, i])
                     if (container.fullGuid == request.bag)
                     {
                         bag = i;
@@ -577,7 +538,7 @@ private:
                     }
         if (bag == nullBag)
             return;
-        buyItemFromVendor(request.vendor, request.item, request.count, bag, request.slot);
+        buyFromVendor(request.vendor, request.item, request.count, bag, request.slot);
     }
 
     /// Limited stock reserved on the node simulating a vendor this node serves through a stand-in.
@@ -596,52 +557,52 @@ private:
      * A limited item of a vendor another node simulates is reserved there first, and the purchase goes
      * on when the answer comes (`reserved`); stock it reserved but did not use goes back.
      */
-    void buyItemFromVendor(ulong vendorGuid, uint entry, ubyte count, ubyte bag, ubyte slot,
+    void buyFromVendor(ulong vendorGuid, uint entry, ubyte count, ubyte bag, ubyte slot,
         StockReservation reserved = StockReservation.init)
     {
         import dmangos.world.creatures.creature : NpcStandIn;
 
         bool used;
         scope (exit)
-            if (reserved.held && !used && cluster.releaseStock !is null)
-                cluster.releaseStock(reserved.owner, reserved.map, vendorGuid, entry, reserved.maxCount, reserved.count);
+            if (reserved.held && !used && me.cluster.releaseStock !is null)
+                me.cluster.releaseStock(reserved.owner, reserved.map, vendorGuid, entry, reserved.maxCount, reserved.count);
         if (count < 1)
             count = 1;
-        if (player is null || !player.alive)
+        if (me.player is null || !me.player.alive)
             return;
-        const proto = entry in env.worldData.items;
+        const proto = entry in me.env.worldData.items;
         if (proto is null)
             return sendBuyError(BuyResult.cantFindItem, null, 0);
-        auto vendor = npcs.interactable(vendorGuid, NpcFlag.vendor);
+        auto vendor = me.npcs.interactable(vendorGuid, NpcFlag.vendor);
         if (vendor is null)
             return sendBuyError(BuyResult.distanceTooFar, null, 0);
-        const wares = npcs.vendorItems(vendor);
+        const wares = me.npcs.vendorItems(vendor);
         if (wares.length == 0)
             return sendBuyError(BuyResult.cantFindItem, vendor, 0);
         const vendorSlot = wares.countUntil!(ware => ware.item == entry);
         if (vendorSlot < 0)
             return sendBuyError(BuyResult.cantFindItem, vendor, 0);
         const ware = wares[vendorSlot];
-        if (!npcs.canSeeVendorItem(vendor, ware, *proto))
+        if (!me.npcs.canSeeVendorItem(vendor, ware, *proto))
             return sendBuyError(BuyResult.cantFindItem, vendor, vendorSlot);
 
         const totalCount = proto.buyCount * count;
-        const now = env.unixTime;
+        const now = me.env.unixTime;
         auto standIn = cast(NpcStandIn) vendor;
-        if (ware.maxCount != 0 && standIn !is null && cluster.reserveStock !is null && !reserved.held)
+        if (ware.maxCount != 0 && standIn !is null && me.cluster.reserveStock !is null && !reserved.held)
         {
             // The stock is the creature's node's to count: ask it, and buy when it answers.
-            auto reservation = StockReservation(true, standIn.owner, player.data.map, ware.maxCount, totalCount);
-            cluster.reserveStock(reservation.owner, reservation.map, vendorGuid, entry, ware.maxCount, ware.incrTime,
+            auto reservation = StockReservation(true, standIn.owner, me.player.data.map, ware.maxCount, totalCount);
+            me.cluster.reserveStock(reservation.owner, reservation.map, vendorGuid, entry, ware.maxCount, ware.incrTime,
                 proto.buyCount, totalCount, (bool ok, uint left) {
                     if (!ok)
                     {
-                        if (player !is null)
+                        if (me.player !is null)
                             sendBuyError(BuyResult.itemAlreadySold, null, 0);
                         return;
                     }
                     reservation.left = left;
-                    buyItemFromVendor(vendorGuid, entry, count, bag, slot, reservation);
+                    buyFromVendor(vendorGuid, entry, count, bag, slot, reservation);
                 });
             return;
         }
@@ -649,50 +610,50 @@ private:
             && vendor.vendorItemCount(entry, ware.maxCount, ware.incrTime, proto.buyCount, now) < totalCount)
             return sendBuyError(BuyResult.itemAlreadySold, vendor, vendorSlot);
         // The reputation it needs, and the honor rank (the highest reached, and the level too).
-        if (proto.requiredReputationFaction && player.reputation !is null
-            && player.reputation.rankWith(proto.requiredReputationFaction) < proto.requiredReputationRank)
+        if (proto.requiredReputationFaction && me.player.reputation !is null
+            && me.player.reputation.rankWith(proto.requiredReputationFaction) < proto.requiredReputationRank)
             return sendBuyError(BuyResult.reputationRequired, vendor, vendorSlot);
-        if (proto.requiredHonorRank && (player.highestHonorRank < proto.requiredHonorRank
-            || player.data.level < proto.requiredLevel))
+        if (proto.requiredHonorRank && (me.player.highestHonorRank < proto.requiredHonorRank
+            || me.player.data.level < proto.requiredLevel))
             return sendBuyError(BuyResult.rankRequired, vendor, vendorSlot);
         import std.math : floor;
 
-        const price = Copper(cast(uint) floor(proto.details.buyPrice * count * reputations.buyPriceDiscount(vendor.npcValues.get!UNIT_FIELD_FACTIONTEMPLATE)));
-        if (!player.canAfford(price))
+        const price = Copper(cast(uint) floor(proto.details.buyPrice * count * me.reputations.buyPriceDiscount(vendor.npcValues.get!UNIT_FIELD_FACTIONTEMPLATE)));
+        if (!me.player.canAfford(price))
             return sendBuyError(BuyResult.notEnoughMoney, vendor, vendorSlot);
 
         Item item;
         if ((bag == nullBag && slot == nullSlot) || isInventoryPos(bag, slot))
         {
             ItemPosCount[] dest;
-            if (const result = inventory.canStoreNew(bag, slot, dest, entry, totalCount))
+            if (const result = me.inventory.canStoreNew(bag, slot, dest, entry, totalCount))
                 return sendEquipError(EquipError(result, null, null, 0, entry));
-            player.pay(price);
-            item = inventory.storeNew(dest, entry);
+            me.player.pay(price);
+            item = me.inventory.storeNew(dest, entry);
         }
         else if (isEquipmentPos(bag, slot))
         {
             if (totalCount != 1)
                 return sendEquipError(InventoryResult.itemCantBeEquipped);
             ushort dest;
-            if (const result = inventory.canEquipNew(slot, dest, entry, false))
+            if (const result = me.inventory.canEquipNew(slot, dest, entry, false))
                 return sendEquipError(EquipError(result, null, null, 0, entry));
-            player.pay(price);
-            item = inventory.equipNew(dest, entry);
+            me.player.pay(price);
+            item = me.inventory.equipNew(dest, entry);
             if (item !is null)
-                inventory.autoUnequipOffhand();
+                me.inventory.autoUnequipOffhand();
         }
         else
             return sendEquipError(InventoryResult.itemDoesntGoToSlot);
         if (item is null)
-            return flushInventory(true);
+            return me.flushInventory(true);
 
         used = true;
         const left = reserved.held ? reserved.left
             : vendor.takeVendorItems(entry, ware.maxCount, ware.incrTime, proto.buyCount, totalCount, now);
-        send(ServerBuyItem(vendor.guid, cast(uint) vendorSlot + 1, ware.maxCount > 0 ? left : uint.max, totalCount));
+        me.send(ServerBuyItem(vendor.guid, cast(uint) vendorSlot + 1, ware.maxCount > 0 ? left : uint.max, totalCount));
         sendNewItem(item, totalCount, true, false);
-        flushInventory(true);
+        me.flushInventory(true);
     }
 
     // -----------------------------------------------------------------------
@@ -703,18 +664,18 @@ private:
     @Handles(Opcode.CMSG_REPAIR_ITEM, WorldState.inWorld)
     void handleRepairItem(const ClientRepairItem request)
     {
-        auto npc = npcs.interactable(request.npc, NpcFlag.repair);
+        auto npc = me.npcs.interactable(request.npc, NpcFlag.repair);
         if (npc is null)
             return;
-        const discount = reputations.repairDiscount(npc.npcValues.get!UNIT_FIELD_FACTIONTEMPLATE);
+        const discount = me.reputations.repairDiscount(npc.npcValues.get!UNIT_FIELD_FACTIONTEMPLATE);
         if (request.item)
         {
-            if (auto item = inventory.byGuid(request.item))
+            if (auto item = me.inventory.byGuid(request.item))
                 durabilityRepair(item.pos, true, discount);
         }
         else
             durabilityRepairAll(true, discount);
-        flushInventory(true);
+        me.flushInventory(true);
     }
 
     /// Repairs what is worn, in the backpack, the bags themselves and what is in them.
@@ -730,24 +691,24 @@ private:
     /// Back to full durability, paid for if `cost` and the player has the money.
     void durabilityRepair(ushort pos, bool cost, float discount)
     {
-        auto item = inventory[pos];
+        auto item = me.inventory[pos];
         if (item is null || (item.values[ITEM_FIELD_FLAGS] & itemDynFlagWrapped) || item.maxDurability == 0)
             return;
         const wasBroken = item.durability == 0;
         if (cost)
         {
-            const price = repairCost(item, env.clientData, discount);
+            const price = repairCost(item, me.env.clientData, discount);
             if (price > 0)
             {
-                if (!player.canAfford(Copper(price)))
+                if (!me.player.canAfford(Copper(price)))
                     return;
-                player.pay(Copper(price));
+                me.player.pay(Copper(price));
             }
         }
         item.values.set!ITEM_FIELD_DURABILITY(item.maxDurability);
-        inventory.setState(item, ItemState.changed);
+        me.inventory.setState(item, ItemState.changed);
         if (isEquipmentPos(pos) && wasBroken) // a broken worn item gives its stats again
-            inventory.equipmentChanged = true;
+            me.inventory.equipmentChanged = true;
     }
 }
 

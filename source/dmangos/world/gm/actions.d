@@ -151,7 +151,7 @@ private:
         auto item = player.inventory.storeNew(dest, entry, creator: creator);
         if (item is null)
             return 0;
-        sendNewItem(item, count, received, created, showInChat);
+        bags.sendNewItem(item, count, received, created, showInChat);
         flushInventory();
         return count;
     }

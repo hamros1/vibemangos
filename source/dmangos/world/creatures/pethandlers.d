@@ -2348,7 +2348,7 @@ final class Pets
             return;
         const cost = Copper(untrainCost());
         if (!me.player.canAfford(cost))
-            return me.sendBuyError(BuyResult.notEnoughMoney, null, 0);
+            return me.bags.sendBuyError(BuyResult.notEnoughMoney, null, 0);
         auto state = petState();
         foreach (s; state.spells.dup)
             if (const info = me.env.worldData.spells.spell(s.spell))
