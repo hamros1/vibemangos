@@ -3032,7 +3032,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
 
         const t = go.template_;
         if (go.type == GameObjectType.goober)
-            return t.data[1] > 0 || data.quests.namesGameObject(t.entry);
+            return t.goober.quest > 0 || data.quests.namesGameObject(t.entry);
         if (go.type == GameObjectType.chest && go.lootId)
             if (const template_ = data.loot.gameObject[go.lootId])
                 return questItems(template_).length > 0;

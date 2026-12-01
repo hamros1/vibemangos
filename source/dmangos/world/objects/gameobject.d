@@ -91,6 +91,78 @@ struct GameObjectTemplate
     {
         return ChestData.of(data);
     }
+
+    /// A door's data (`GAMEOBJECT_TYPE_DOOR`).
+    @property DoorData door() const pure nothrow @nogc @safe
+    {
+        return DoorData.of(data);
+    }
+
+    /// A button's data (`GAMEOBJECT_TYPE_BUTTON`).
+    @property ButtonData button() const pure nothrow @nogc @safe
+    {
+        return ButtonData.of(data);
+    }
+
+    /// A quest giver's data (`GAMEOBJECT_TYPE_QUESTGIVER`).
+    @property QuestGiverData questGiver() const pure nothrow @nogc @safe
+    {
+        return QuestGiverData.of(data);
+    }
+
+    /// A chair's data (`GAMEOBJECT_TYPE_CHAIR`).
+    @property ChairData chair() const pure nothrow @nogc @safe
+    {
+        return ChairData.of(data);
+    }
+
+    /// A spell focus's data (`GAMEOBJECT_TYPE_SPELL_FOCUS`).
+    @property SpellFocusData spellFocus() const pure nothrow @nogc @safe
+    {
+        return SpellFocusData.of(data);
+    }
+
+    /// A goober's data (`GAMEOBJECT_TYPE_GOOBER`).
+    @property GooberData goober() const pure nothrow @nogc @safe
+    {
+        return GooberData.of(data);
+    }
+
+    /// An elevator's data (`GAMEOBJECT_TYPE_TRANSPORT`).
+    @property TransportData transport() const pure nothrow @nogc @safe
+    {
+        return TransportData.of(data);
+    }
+
+    /// A camera's data (`GAMEOBJECT_TYPE_CAMERA`).
+    @property CameraData camera() const pure nothrow @nogc @safe
+    {
+        return CameraData.of(data);
+    }
+
+    /// A ship's or zeppelin's data (`GAMEOBJECT_TYPE_MO_TRANSPORT`).
+    @property ShipData moTransport() const pure nothrow @nogc @safe
+    {
+        return ShipData.of(data);
+    }
+
+    /// A spellcaster's data (`GAMEOBJECT_TYPE_SPELLCASTER`: a mage's portal, a Lightwell).
+    @property SpellCasterData spellCaster() const pure nothrow @nogc @safe
+    {
+        return SpellCasterData.of(data);
+    }
+
+    /// A meeting stone's data (`GAMEOBJECT_TYPE_MEETINGSTONE`).
+    @property MeetingStoneData meetingStone() const pure nothrow @nogc @safe
+    {
+        return MeetingStoneData.of(data);
+    }
+
+    /// A fishing pool's data (`GAMEOBJECT_TYPE_FISHINGHOLE`).
+    @property FishingHoleData fishingHole() const pure nothrow @nogc @safe
+    {
+        return FishingHoleData.of(data);
+    }
 }
 
 /// `gameobject_template.data0..9` of a chest (`GAMEOBJECT_TYPE_CHEST`: a chest, an ore vein, a herb), by name.
@@ -136,6 +208,190 @@ struct TrapData
     {
         return TrapData(cast(uint) data[0], cast(uint) data[1], data[2], cast(uint) data[3], data[4], data[5], data[6],
             data[7], data[8] != 0, data[9] != 0, data[10] != 0, data[11] != 0);
+    }
+}
+
+// The other types' data by name, as far as the server reads them: the members of CMaNGOS's `GameObjectInfo` union, in
+// order (mangos-classic `GameObject.h`; design audit B7).
+
+/// `gameobject_template.data0..2` of a door (`GAMEOBJECT_TYPE_DOOR`).
+struct DoorData
+{
+    bool startOpen;     /// data0
+    uint lock;          /// data1: `lockId`
+    uint autoClose;     /// data2: seconds times 0x10000
+
+    /// From the template's data.
+    static DoorData of(const(int)[] data) pure nothrow @nogc @safe
+    {
+        return DoorData(data[0] != 0, cast(uint) data[1], cast(uint) data[2]);
+    }
+}
+
+/// `gameobject_template.data0..3` of a button (`GAMEOBJECT_TYPE_BUTTON`): a lever.
+struct ButtonData
+{
+    bool startOpen;     /// data0
+    uint lock;          /// data1: `lockId`
+    uint autoClose;     /// data2: seconds times 0x10000
+    uint linkedTrap;    /// data3: the trap sprung as it is used
+
+    /// From the template's data.
+    static ButtonData of(const(int)[] data) pure nothrow @nogc @safe
+    {
+        return ButtonData(data[0] != 0, cast(uint) data[1], cast(uint) data[2], cast(uint) data[3]);
+    }
+}
+
+/// `gameobject_template.data0..3` of a quest giver (`GAMEOBJECT_TYPE_QUESTGIVER`).
+struct QuestGiverData
+{
+    uint lock;          /// data0: `lockId`
+    uint questList;     /// data1
+    uint pageMaterial;  /// data2
+    uint gossip;        /// data3: `gossipID`, its own gossip menu
+
+    /// From the template's data.
+    static QuestGiverData of(const(int)[] data) pure nothrow @nogc @safe
+    {
+        return QuestGiverData(cast(uint) data[0], cast(uint) data[1], cast(uint) data[2], cast(uint) data[3]);
+    }
+}
+
+/// `gameobject_template.data0..1` of a chair (`GAMEOBJECT_TYPE_CHAIR`).
+struct ChairData
+{
+    uint slots;         /// data0: places side by side (0: one)
+    uint height;        /// data1: added to the low chair's stand state
+
+    /// From the template's data.
+    static ChairData of(const(int)[] data) pure nothrow @nogc @safe
+    {
+        return ChairData(cast(uint) data[0], cast(uint) data[1]);
+    }
+}
+
+/// `gameobject_template.data0..2` of a spell focus (`GAMEOBJECT_TYPE_SPELL_FOCUS`): an anvil, a forge, a fire.
+struct SpellFocusData
+{
+    uint focus;         /// data0: `focusId`, what a spell's `RequiresSpellFocus` names
+    uint distance;      /// data1: `dist`, its reach
+    uint linkedTrap;    /// data2
+
+    /// From the template's data.
+    static SpellFocusData of(const(int)[] data) pure nothrow @nogc @safe
+    {
+        return SpellFocusData(cast(uint) data[0], cast(uint) data[1], cast(uint) data[2]);
+    }
+}
+
+/// `gameobject_template.data0..12` of a goober (`GAMEOBJECT_TYPE_GOOBER`): a thing used once or now and then.
+struct GooberData
+{
+    uint lock;          /// data0: `lockId`
+    int quest;          /// data1: `questId`, the quest it is used for
+    uint event;         /// data2: `eventId`
+    uint autoClose;     /// data3: seconds times 0x10000
+    uint customAnim;    /// data4
+    bool consumable;    /// data5: goes once used
+    int cooldown;       /// data6
+    uint page;          /// data7: `pageId`, a page of text it shows
+    uint language;      /// data8
+    uint pageMaterial;  /// data9
+    uint spell;         /// data10: `spellId`, cast on its user
+    bool noDamageImmune; /// data11
+    uint linkedTrap;    /// data12
+
+    /// From the template's data.
+    static GooberData of(const(int)[] data) pure nothrow @nogc @safe
+    {
+        return GooberData(cast(uint) data[0], data[1], cast(uint) data[2], cast(uint) data[3], cast(uint) data[4],
+            data[5] != 0, data[6], cast(uint) data[7], cast(uint) data[8], cast(uint) data[9], cast(uint) data[10],
+            data[11] != 0, cast(uint) data[12]);
+    }
+}
+
+/// `gameobject_template.data0..2` of an elevator (`GAMEOBJECT_TYPE_TRANSPORT`).
+struct TransportData
+{
+    uint pause;         /// data0: shown as its level (`GAMEOBJECT_LEVEL`); one that pauses stays put
+    bool startOpen;     /// data1
+    uint autoClose;     /// data2: seconds times 0x10000
+
+    /// From the template's data.
+    static TransportData of(const(int)[] data) pure nothrow @nogc @safe
+    {
+        return TransportData(cast(uint) data[0], data[1] != 0, cast(uint) data[2]);
+    }
+}
+
+/// `gameobject_template.data0..1` of a camera (`GAMEOBJECT_TYPE_CAMERA`).
+struct CameraData
+{
+    uint lock;          /// data0: `lockId`
+    uint cinematic;     /// data1: `cinematicId`, played to its user
+
+    /// From the template's data.
+    static CameraData of(const(int)[] data) pure nothrow @nogc @safe
+    {
+        return CameraData(cast(uint) data[0], cast(uint) data[1]);
+    }
+}
+
+/// `gameobject_template.data0..2` of a ship or zeppelin (`GAMEOBJECT_TYPE_MO_TRANSPORT`).
+struct ShipData
+{
+    uint taxiPath;      /// data0: `taxiPathId`, its route
+    uint moveSpeed;     /// data1
+    uint accelRate;     /// data2
+
+    /// From the template's data.
+    static ShipData of(const(int)[] data) pure nothrow @nogc @safe
+    {
+        return ShipData(cast(uint) data[0], cast(uint) data[1], cast(uint) data[2]);
+    }
+}
+
+/// `gameobject_template.data0..2` of a spellcaster (`GAMEOBJECT_TYPE_SPELLCASTER`).
+struct SpellCasterData
+{
+    uint spell;         /// data0: `spellId`, cast on its user
+    int charges;        /// data1: uses before it is locked (0: never)
+    bool partyOnly;     /// data2: only its owner's group may use it
+
+    /// From the template's data.
+    static SpellCasterData of(const(int)[] data) pure nothrow @nogc @safe
+    {
+        return SpellCasterData(cast(uint) data[0], data[1], data[2] != 0);
+    }
+}
+
+/// `gameobject_template.data0..2` of a meeting stone (`GAMEOBJECT_TYPE_MEETINGSTONE`).
+struct MeetingStoneData
+{
+    uint minLevel;      /// data0
+    uint maxLevel;      /// data1: 0 none
+    uint area;          /// data2: `areaID`, the dungeon it gathers for
+
+    /// From the template's data.
+    static MeetingStoneData of(const(int)[] data) pure nothrow @nogc @safe
+    {
+        return MeetingStoneData(cast(uint) data[0], cast(uint) data[1], cast(uint) data[2]);
+    }
+}
+
+/// `gameobject_template.data0..3` of a fishing pool (`GAMEOBJECT_TYPE_FISHINGHOLE`).
+struct FishingHoleData
+{
+    uint radius;        /// data0: how close the bobber must land
+    uint loot;          /// data1: `lootId`
+    uint minOpens;      /// data2: `minSuccessOpens`, the least catches before it is fished out
+    uint maxOpens;      /// data3: `maxSuccessOpens`, the most
+
+    /// From the template's data.
+    static FishingHoleData of(const(int)[] data) pure nothrow @nogc @safe
+    {
+        return FishingHoleData(cast(uint) data[0], cast(uint) data[1], cast(uint) data[2], cast(uint) data[3]);
     }
 }
 
@@ -284,10 +540,18 @@ final class GameObject : Replicable, Moving, PerViewer
     {
         switch (type)
         {
-        case GameObjectType.door, GameObjectType.button:
-            return template_.data[1];
-        case GameObjectType.questGiver, GameObjectType.chest, GameObjectType.trap, GameObjectType.goober:
-            return template_.data[0];
+        case GameObjectType.door:
+            return template_.door.lock;
+        case GameObjectType.button:
+            return template_.button.lock;
+        case GameObjectType.questGiver:
+            return template_.questGiver.lock;
+        case GameObjectType.chest:
+            return template_.chest.lock;
+        case GameObjectType.trap:
+            return template_.trap.lock;
+        case GameObjectType.goober:
+            return template_.goober.lock;
         default:
             return 0;
         }
@@ -296,7 +560,8 @@ final class GameObject : Replicable, Moving, PerViewer
     /// Its `gameobject_loot_template` id (a chest's).
     @property uint lootId() const
     {
-        return type == GameObjectType.chest || type == GameObjectType.fishingHole ? template_.data[1] : 0; // `loot`
+        return type == GameObjectType.chest ? template_.chest.loot
+            : type == GameObjectType.fishingHole ? template_.fishingHole.loot : 0;
     }
 
     /// How long it stays open or in use, in milliseconds (the template's value is seconds times 0x10000).
@@ -305,11 +570,14 @@ final class GameObject : Replicable, Moving, PerViewer
         int raw;
         switch (type)
         {
-        case GameObjectType.door, GameObjectType.button:
-            raw = template_.data[2];
+        case GameObjectType.door:
+            raw = template_.door.autoClose;
+            break;
+        case GameObjectType.button:
+            raw = template_.button.autoClose;
             break;
         case GameObjectType.goober:
-            raw = template_.data[3];
+            raw = template_.goober.autoClose;
             break;
         default:
             return 0;
@@ -321,7 +589,7 @@ final class GameObject : Replicable, Moving, PerViewer
     @property bool consumable() const
     {
         return (type == GameObjectType.chest && template_.chest.consumable)
-            || (type == GameObjectType.goober && template_.data[5]); // goober.consumable
+            || (type == GameObjectType.goober && template_.goober.consumable);
     }
 
     /// Open (or closed) for its time, if it is not in use already.
@@ -751,12 +1019,12 @@ private:
         switch (t.type)
         {
         case GameObjectType.door, GameObjectType.button:
-            state = t.data[0] ? goStateActive : goStateReady; // startOpen
+            state = t.door.startOpen ? goStateActive : goStateReady; // a button's is the same place
             break;
         case GameObjectType.transport:
             flags |= goFlagTransport | goFlagNoDespawn;
-            values.set!GAMEOBJECT_LEVEL(cast(uint) t.data[1]); // transport.pause
-            state = t.data[2] ? goStateActive : goStateReady;  // transport.startOpen
+            values.set!GAMEOBJECT_LEVEL(t.transport.pause);
+            state = t.transport.startOpen ? goStateActive : goStateReady;
             break;
         default:
             break;

@@ -111,7 +111,12 @@ Copies of one rule that have already come apart; each is a behaviour difference,
 7. **`GameObjectTemplate.data[24]` read by raw index about 100 times.** Fix: typed views (`TrapData`, chest, goober,
    door) as `RitualData.of` already does, and `type` as `GameObjectType`. **In part** (2026-11-30):
    `GameObjectTemplate.trap` (`TrapData`) and `.chest` (`ChestData`), used where those fields were read by index
-   (traps, gathering, exhausted chests, recovery); the door's, goober's and the other types' are left.
+   (traps, gathering, exhausted chests, recovery); the door's, goober's and the other types' are left. **Done**
+   (2026-12-01): every type the server reads has a view, its members named and ordered as CMaNGOS's `GameObjectInfo`
+   union (mangos-classic `GameObject.h`): `door`, `button`, `questGiver`, `chair`, `spellFocus`, `goober`,
+   `transport`, `camera`, `moTransport` (`ShipData`), `spellCaster`, `meetingStone`, `fishingHole`; no engine code
+   reads the data by index (the tests and two data fixes write it). An elevator's `pause` and `startOpen` were read one
+   index too high (data1, data2; they are data0, data1): every elevator's are 0 in the data, so nothing changes now.
 8. **`MySqlWorldDatabase` forwards 149 methods by hand** where its siblings (`fencing.d`, `writebehind.d`) generate
    theirs. Fix: a forwarding mixin over the interface; the record structs into their own module. About 300 lines.
    **Done** in part (2026-11-30): `MySqlWorldDatabase` is `AutoImplement` over `MySqlWorldDatabaseBase`, which
