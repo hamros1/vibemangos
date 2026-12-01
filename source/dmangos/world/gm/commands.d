@@ -541,10 +541,10 @@ private:
         import std.traits : ParameterDefaults, Parameters;
 
         // A handler is a function of a command module taking the player who typed it first (`commandHandler`), or
-        // (honor's, which change the player's own standing) a method of the player's.
-        static if (__traits(hasMember, typeof(this), member))
+        // (honor's, which change the player's own standing) a method of its honor (`Honor`).
+        static if (__traits(hasMember, typeof(honor), member))
         {
-            alias method = __traits(getMember, typeof(this), member);
+            alias method = __traits(getMember, typeof(honor), member);
             enum first = 0;
         }
         else
@@ -588,7 +588,7 @@ private:
         static if (first)
             return method(this, values);
         else
-            return __traits(getMember, this, member)(values);
+            return __traits(getMember, honor, member)(values);
     }
 
     // -----------------------------------------------------------------------

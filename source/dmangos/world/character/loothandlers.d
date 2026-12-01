@@ -972,7 +972,7 @@ package void rewardCreatureExperience(MapWorld world, Map map, Creature victim, 
         if (auto local = world.onlinePlayer(tapper))
         {
             local.reputations.rewardKillReputation(victim, 1);
-            local.rewardHonorForCreature(victim);
+            local.honor.rewardForCreature(victim);
             local.quests.killedMonster(victim.template_.entry, victim.guid);
             const xp = killGain(local.player.data.level, value);
             // The pet's, of its level, before its owner perhaps passes its level; only for a kill that gives its
@@ -1073,7 +1073,7 @@ package void rewardCreatureExperience(MapWorld world, Map map, Creature victim, 
         {
             m.here.quests.killedMonster(entry, victim.guid);
             if (m.alive)
-                m.here.rewardHonorForCreature(victim);
+                m.here.honor.rewardForCreature(victim);
             if (m.reputationRate > 0)
                 m.here.reputations.rewardKillReputation(victim, m.reputationRate);
             if (m.xp)

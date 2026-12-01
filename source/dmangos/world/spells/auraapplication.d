@@ -142,7 +142,7 @@ void applyAura(ref Caster caster, const(SpellInfo)* spell, size_t i, UnitRef tar
                 }
             if (isNew)
                 p.classRules.creatureAuraApplied(creature, applied); // the sting or curse it replaces
-            p.scorpidStingLanded(applied, target); // Improved Scorpid Sting (dmangos.world.spells.physicalclasses)
+            p.physicalClasses.scorpidStingLanded(applied, target); // Improved Scorpid Sting (dmangos.world.spells.physicalclasses)
             map.flushObjectChanges(creature);
             foreach (j; 0 .. 3)
                 if (isAuraEffect(spell, j, effects))
@@ -204,7 +204,7 @@ void applyAura(ref Caster caster, const(SpellInfo)* spell, size_t i, UnitRef tar
             && spell.implicitTargetA[i] == ImplicitTarget.friend)
             who.quests.outsideQuestAid(caster.guid);
         if (hostile && p !is null)
-            p.scorpidStingLanded(given, target); // Improved Scorpid Sting (dmangos.world.spells.physicalclasses)
+            p.physicalClasses.scorpidStingLanded(given, target); // Improved Scorpid Sting (dmangos.world.spells.physicalclasses)
         if (!hostile && !self) // a buff on one fighting: those it fights fight its caster too
             imported!"dmangos.world.creatures.ai".assistThreat(map, who.melee.threateners, caster.unit, 0, *spell);
         return;
@@ -407,7 +407,7 @@ void periodicTick(ref Caster caster, imported!"dmangos.world.creatures.creature"
     {
     case AuraType.periodicHeal: // (the creature healed itself: `Creature.selfTick`) Improved Mend Pet
         if (auto p = caster.character)
-            p.hunterHealTick(aura, victim);
+            p.physicalClasses.hunterHealTick(aura, victim);
         break;
     case AuraType.periodicDamage, AuraType.periodicLeech:
         const school = aura.spell.casting.school;

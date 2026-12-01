@@ -370,8 +370,22 @@ HonorTally tallyHonor(const(HonorPoint)[] points, uint today, uint weekBegin, ui
 }
 
 /// Honor on the player's side: `Character` mixes it in.
-mixin template HonorHandlers()
+final class Honor
 {
+    import dmangos.protocol.packet : ClientGuid;
+    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.world.character : Character;
+    import dmangos.world.session : Handles, WorldState;
+    import dmangos.bytes;
+
+    private Character me;
+
+    ///
+    this(Character me)
+    {
+        this.me = me;
+    }
+
     import dmangos.bytes : ByteReader, ByteWriter;
     import dmangos.world.data.database : HonorColumns, HonorPointRecord;
     import dmangos.world.character.experience : isGray;
@@ -386,7 +400,7 @@ mixin template HonorHandlers()
     private
     {
         HonorPoint[] honorPoints;  // `m_honorCP`
-        HonorColumns honorStored;  // the `characters` columns: stored rating and kills, highest rank, standing
+        package(dmangos.world) HonorColumns honorStored;  // the `characters` columns: stored rating and kills, highest rank, standing
         HonorRank honorRank_;      // `m_honor_rank`
     }
 
@@ -396,25 +410,25 @@ mixin template HonorHandlers()
         return honorStored.storedRating;
     }
 
-    /// The player's rank, as last worked out by `updateHonor`.
-    package @property HonorRank honorRank() const
+    /// The player's rank, as last worked out by `update`.
+    package(dmangos.world) @property HonorRank honorRank() const
     {
         return honorRank_;
     }
 
     /// Loads the honor rows and the honor columns, at login or arrival.
-    package(dmangos.world) void loadHonor()
+    package(dmangos.world) void load()
     {
-        const loaded = env.worldDatabase.loadHonor(player.data.guid);
+        const loaded = me.env.worldDatabase.loadHonor(me.player.data.guid);
         honorStored = loaded.columns;
         honorPoints = null;
         foreach (ref p; loaded.points)
             honorPoints ~= HonorPoint(p, true);
-        updateHonor();
+        update();
     }
 
     /// Saves the new honor rows and the honor columns, with the character.
-    package(dmangos.world) void saveHonor()
+    package(dmangos.world) void save()
     {
         HonorPointRecord[] added;
         foreach (ref p; honorPoints)
@@ -423,21 +437,21 @@ mixin template HonorHandlers()
                 added ~= p.record;
                 p.saved = true;
             }
-        env.worldDatabase.saveHonor(player.data.guid, honorStored, added);
+        me.env.worldDatabase.saveHonor(me.player.data.guid, honorStored, added);
     }
 
     /**
      * Honor gained (or, dishonorable, rank points lost at once), the client told
      * (`SMSG_PVP_CREDIT`), the fields counted again. `victimType` 0 is honor from no kill.
      */
-    package(dmangos.world) void addHonorPoints(float honor, HonorType type, ubyte victimType = 0, uint victim = 0, ulong victimGuid = 0,
+    package(dmangos.world) void addPoints(float honor, HonorType type, ubyte victimType = 0, uint victim = 0, ulong victimGuid = 0,
         uint victimRank = 0)
     {
         if (honor == 0)
             return;
         HonorPointRecord r;
         r.victimType = victimType;
-        r.victim = victimType ? victim : player.data.guid;
+        r.victim = victimType ? victim : me.player.data.guid;
         r.honor = honor;
         r.date = honorDay(honorToday());
         r.type = type;
@@ -447,9 +461,9 @@ mixin template HonorHandlers()
             honorStored.storedRating = left > 0 ? left : 0;
         }
         honorPoints ~= HonorPoint(r, false);
-        deliver(imported!"dmangos.protocol.battleground".pvpCredit(
+        me.deliver(imported!"dmangos.protocol.battleground".pvpCredit(
             type == HonorType.dishonorable ? cast(uint)(-cast(int) honor) : cast(uint) honor, victimGuid, victimRank));
-        updateHonor();
+        update();
     }
 
     /// Kills of the player `victim` today, before this one.
@@ -467,31 +481,31 @@ mixin template HonorHandlers()
      * Honor for a player killed: unless it is an Honorless Target, of this side, or grey
      * to this player, honor by the formula, shared among `groupSize`.
      */
-    package(dmangos.world) void rewardHonorForPlayer(typeof(this) victim, uint groupSize)
+    package(dmangos.world) void rewardForPlayer(typeof(me) victim, uint groupSize)
     {
-        if (victim is null || victim is this || victim.player is null)
+        if (victim is null || victim is me || victim.player is null)
             return;
-        rewardHonorForPlayer(victim.describeHonorVictim(), groupSize);
+        rewardForPlayer(victim.honor.describeHonorVictim(), groupSize);
     }
 
     package(dmangos.world) HonorVictim describeHonorVictim()
     {
-        const noCredit = player.auras.find(spellHonorlessTarget) !is null
-            || player.auras.has(imported!"dmangos.world.spells.ids".AuraType.noPvpCredit);
-        return HonorVictim(player.guid, player.data.level, player.data.race, honorRank.rank, honorRank.visualRank,
-            noCredit, player.position);
+        const noCredit = me.player.auras.find(spellHonorlessTarget) !is null
+            || me.player.auras.has(imported!"dmangos.world.spells.ids".AuraType.noPvpCredit);
+        return HonorVictim(me.player.guid, me.player.data.level, me.player.data.race, honorRank.rank, honorRank.visualRank,
+            noCredit, me.player.position);
     }
 
-    private void rewardHonorForPlayer(const HonorVictim victim, uint groupSize)
+    private void rewardForPlayer(const HonorVictim victim, uint groupSize)
     {
-        if (victim.honorless || victim.guid == player.guid
-            || env.clientData.teamForRace(victim.race) == env.clientData.teamForRace(player.data.race))
+        if (victim.honorless || victim.guid == me.player.guid
+            || me.env.clientData.teamForRace(victim.race) == me.env.clientData.teamForRace(me.player.data.race))
             return;
-        if (isGray(player.data.level, victim.level))
+        if (isGray(me.player.data.level, victim.level))
             return;
-        const points = honorableKillPoints(player.data.level, victim.level, victim.visualRank,
+        const points = honorableKillPoints(me.player.data.level, victim.level, victim.visualRank,
             killsTodayOf(cast(uint) victim.guid), groupSize);
-        addHonorPoints(points, HonorType.honorable, 4, cast(uint) victim.guid, victim.guid, victim.rank);
+        addPoints(points, HonorType.honorable, 4, cast(uint) victim.guid, victim.guid, victim.rank);
     }
 
     /**
@@ -500,72 +514,72 @@ mixin template HonorHandlers()
      * level number"; patch 1.5.0, a "trivial" civilian (docs/research/rules-verification.md, 413). The client's "each
      * additional dishonorable kill in the same day has a larger effect" gives no amount: the cost stays the same.
      */
-    package void rewardHonorForCreature(Creature victim)
+    package(dmangos.world) void rewardForCreature(Creature victim)
     {
         import dmangos.world.combat.relations : isEnemy;
 
         if (victim.auras.find(spellHonorlessTarget) !is null)
             return;
         const flagged = (victim.values.get!UNIT_FIELD_FLAGS & UnitFlags.pvp) != 0;
-        const gray = isGray(player.data.level, victim.values.get!UNIT_FIELD_LEVEL);
-        if (victim.template_.civilian && flagged && gray && isEnemy(victim.ai.relatingOf(), melee.relatingNow(), env.clientData))
-            addHonorPoints(dishonorableKillPoints(player.data.level), HonorType.dishonorable, 3,
+        const gray = isGray(me.player.data.level, victim.values.get!UNIT_FIELD_LEVEL);
+        if (victim.template_.civilian && flagged && gray && isEnemy(victim.ai.relatingOf(), me.melee.relatingNow(), me.env.clientData))
+            addPoints(dishonorableKillPoints(me.player.data.level), HonorType.dishonorable, 3,
                 victim.template_.entry, victim.guid, 0);
         else if (victim.template_.racialLeader)
-            addHonorPoints(racialLeaderHonor, HonorType.honorable, 3, victim.template_.entry, victim.guid, 19);
+            addPoints(racialLeaderHonor, HonorType.honorable, 3, victim.template_.entry, victim.guid, 19);
     }
 
     /**
      * This player (or its pet) killed `victim`: honor to the living
      * members of its group near the kill, each a share; or all of it, alone.
      */
-    package(dmangos.world) void playerKilledByMe(typeof(this) victim)
+    package(dmangos.world) void playerKilledByMe(typeof(me) victim)
     {
-        if (victim !is null && victim !is this && victim.player !is null)
-            playerKilledByMe(victim.describeHonorVictim());
+        if (victim !is null && victim !is me && victim.player !is null)
+            playerKilledByMe(victim.honor.describeHonorVictim());
     }
 
     package(dmangos.world) void playerKilledByMe(const HonorVictim victim)
     {
-        playerKilledByMe(victim, map.id, map.instanceId);
+        playerKilledByMe(victim, me.map.id, me.map.instanceId);
     }
 
     package(dmangos.world) void playerKilledByMe(const HonorVictim victim, uint mapId, uint instance)
     {
         import dmangos.world.character.experience : groupXpDistance;
 
-        auto group = groups.of(player.guid);
+        auto group = me.groups.of(me.player.guid);
         if (group is null)
-            return rewardHonorForPlayer(victim, 1);
-        typeof(this)[] near;
+            return rewardForPlayer(victim, 1);
+        typeof(me)[] near;
         const v = victim.position;
         foreach (ref slot; group.members)
-            if (auto member = players.onlinePlayer(slot.guid))
+            if (auto member = me.players.onlinePlayer(slot.guid))
                 if (member.player !is null && member.map !is null && member.map.id == mapId
                     && member.map.instanceId == instance)
                 {
                     const p = member.player.position;
                     if (p.distanceSq(v) <= groupXpDistance ^^ 2
-                        && (member.player.deathState == DeathState.alive || member is this))
+                        && (member.player.deathState == DeathState.alive || member is me))
                         near ~= member;
                 }
         foreach (member; near)
             if (member.player.deathState == DeathState.alive)
-                member.rewardHonorForPlayer(victim, cast(uint) near.length);
+                member.honor.rewardForPlayer(victim, cast(uint) near.length);
     }
 
     /// The honor rank and every honor field, worked out again from the rows and the stored columns.
-    void updateHonor()
+    void update()
     {
         const today = honorDay(honorToday());
-        const weekBegin = lastMaintenanceDay(honorToday(), env.settings.honorMaintenanceDay);
+        const weekBegin = lastMaintenanceDay(honorToday(), me.env.settings.honorMaintenanceDay);
         const t = tallyHonor(honorPoints, today, weekBegin, cast(uint) honorStored.storedHonorableKills,
             cast(uint) honorStored.storedDishonorableKills);
         const rp = rankPoints;
         honorRank_ = rankOf(rp);
         if (honorRank_.visualRank > 0 && honorRank_.rank > honorStored.highestRank)
             honorStored.highestRank = honorRank_.rank;
-        ref v = player.values;
+        ref v = me.player.values;
         v.setByte!PLAYER_BYTES_3(3, honorRank_.rank);
         v.setByte!PLAYER_FIELD_BYTES(3, cast(ubyte) honorStored.highestRank);
         v.setByte!PLAYER_FIELD_BYTES2(0, cast(ubyte) rankBar(rp, honorRank_));
@@ -579,7 +593,7 @@ mixin template HonorHandlers()
         v.set!PLAYER_FIELD_YESTERDAY_CONTRIBUTION(cast(uint)(t.yesterdayHonor > 0 ? t.yesterdayHonor : 0));
         v.set!PLAYER_FIELD_LAST_WEEK_CONTRIBUTION(cast(uint)(t.lastWeekHonor > 0 ? t.lastWeekHonor : 0));
         v.set!PLAYER_FIELD_LAST_WEEK_RANK(honorStored.standing);
-        flushPlayerChanges();
+        me.flushPlayerChanges();
     }
 
     // -----------------------------------------------------------------------
@@ -592,12 +606,12 @@ mixin template HonorHandlers()
         import std.format : format;
 
         const amount = cast(uint) arcEmuAtol(args);
-        auto plr = selectedCharacter(true);
+        auto plr = me.selectedCharacter(true);
         if (plr is null)
             return true;
-        blueSystemMessage(format!"Adding %u honor to player %s."(amount, plr.player.data.name));
+        me.blueSystemMessage(format!"Adding %u honor to player %s."(amount, plr.player.data.name));
         plr.greenSystemMessage(format!"You have had %u honor points added to your character."(amount));
-        plr.addHonorPoints(amount, HonorType.honorable);
+        plr.honor.addPoints(amount, HonorType.honorable);
         return true;
     }
 
@@ -607,10 +621,10 @@ mixin template HonorHandlers()
         import std.format : format;
 
         const amount = cast(uint) arcEmuAtol(args);
-        auto plr = selectedCharacter(true);
+        auto plr = me.selectedCharacter(true);
         if (plr is null)
             return true;
-        blueSystemMessage(format!"Adding %u kills to player %s."(amount, plr.player.data.name));
+        me.blueSystemMessage(format!"Adding %u kills to player %s."(amount, plr.player.data.name));
         plr.greenSystemMessage(format!"You have had %u honor kills added to your character."(amount));
         return true;
     }
@@ -631,18 +645,18 @@ mixin template HonorHandlers()
         }
         catch (Exception)
         {
-            redSystemMessage("Command must be in format <rank> <points>.");
+            me.redSystemMessage("Command must be in format <rank> <points>.");
             return true;
         }
         points *= 10;
-        const guid = player.values.get!UNIT_FIELD_TARGET;
+        const guid = me.player.values.get!UNIT_FIELD_TARGET;
         if (guid == 0)
         {
-            redSystemMessage("A selection of a unit or player is required.");
+            me.redSystemMessage("A selection of a unit or player is required.");
             return true;
         }
-        blueSystemMessage(format!"Building packet with Rank %u, Points %u, GUID %016X."(rank, points, guid));
-        deliver(imported!"dmangos.protocol.battleground".pvpCredit(points, guid, rank));
+        me.blueSystemMessage(format!"Building packet with Rank %u, Points %u, GUID %016X."(rank, points, guid));
+        me.deliver(imported!"dmangos.protocol.battleground".pvpCredit(points, guid, rank));
         return true;
     }
 
@@ -667,15 +681,15 @@ mixin template HonorHandlers()
     {
         import dmangos.world.combat.relations : canAttack;
 
-        auto other = request.guid == player.guid ? this : players.onlinePlayer(request.guid);
-        if (other is null || other.player is null || other.map !is map)
+        auto other = request.guid == me.player.guid ? me : me.players.onlinePlayer(request.guid);
+        if (other is null || other.player is null || other.map !is me.map)
             return;
-        const p = player.position, q = other.player.position;
+        const p = me.player.position, q = other.player.position;
         if (p.distanceSq2d(q) > 28.0f ^^ 2)
             return;
-        if (other !is this && canAttack(melee.relatingNow(), other.melee.relatingNow(), env.clientData))
+        if (other !is me && canAttack(me.melee.relatingNow(), other.melee.relatingNow(), me.env.clientData))
             return;
-        deliver(imported!"dmangos.protocol.battleground".inspectHonorStats(request.guid, other.player.values,
-            cast(ubyte) rankInfo(cast(ubyte) other.honorStored.highestRank).visualRank));
+        me.deliver(imported!"dmangos.protocol.battleground".inspectHonorStats(request.guid, other.player.values,
+            cast(ubyte) rankInfo(cast(ubyte) other.honor.honorStored.highestRank).visualRank));
     }
 }

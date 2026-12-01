@@ -397,7 +397,7 @@ package(dmangos.world):
         }
         // The Hall of Champions and the Hall of Legends take a visual rank of 6.
         enum uint championsHall = 2532, hallOfLegends = 2527;
-        if ((trigger.id == championsHall || trigger.id == hallOfLegends) && me.honorRank.visualRank < 6)
+        if ((trigger.id == championsHall || trigger.id == hallOfLegends) && me.honor.honorRank.visualRank < 6)
             return AreaLockStatus.pvpRank;
         return AreaLockStatus.ok;
     }

@@ -20,8 +20,20 @@ enum uint procOnTrapActivation = 0x200000;
 static immutable uint[] trapActivationProcs = [19184, 19387, 19388, 19389, 19390];
 
 /// See the module documentation.
-mixin template PhysicalClassRules()
+final class PhysicalClasses
 {
+    import dmangos.world.character : Character;
+    import dmangos.world.session : Handles, WorldState;
+    import dmangos.bytes;
+
+    private Character me;
+
+    ///
+    this(Character me)
+    {
+        this.me = me;
+    }
+
     import dmangos.world.spells.physicalclasses : procOnTrapActivation;
     import dmangos.world.spells.auras : Aura, AuraType;
     import dmangos.world.spells.classspells : CustomValues, SpellFamily;
@@ -40,8 +52,8 @@ mixin template PhysicalClassRules()
         enum uint lastStand = 12975, lastStandHealth = 12976;
         if (spell.id == lastStand)
         {
-            const health = cast(int)(player.values.get!UNIT_FIELD_MAXHEALTH * 30 / 100);
-            classRules.castCustom(lastStandHealth, player.guid, CustomValues.first(health));
+            const health = cast(int)(me.player.values.get!UNIT_FIELD_MAXHEALTH * 30 / 100);
+            me.classRules.castCustom(lastStandHealth, me.player.guid, CustomValues.first(health));
             return true;
         }
         return false;
@@ -52,14 +64,14 @@ mixin template PhysicalClassRules()
      * theirs, `casts` then whether `c` is still cast. Improved Sap's "return to stealth mode": the highest Stealth
      * known, its cooldown over (its trigger, 14093, is no stealth).
      */
-    package(dmangos.world) bool physicalClassProcTrigger(Aura aura, ref procs.ProcCast c, out bool casts)
+    package(dmangos.world) bool procTrigger(Aura aura, ref imported!"dmangos.world.spells.procs".Procs.ProcCast c, out bool casts)
     {
         import dmangos.scripting.api : EntityRef;
 
         enum uint improvedSapStealth = 14093, stealthFirstRank = 1784;
         if (c.spell == improvedSapStealth)
         {
-            classRules.hostCastHighestRank(EntityRef(player.guid), stealthFirstRank, true);
+            me.classRules.hostCastHighestRank(EntityRef(me.player.guid), stealthFirstRank, true);
             return true;
         }
         return false;
@@ -70,7 +82,7 @@ mixin template PhysicalClassRules()
      * Aspect of the Cheetah and Aspect of the Pack by 6%" on their speed, the first effect (the talent's data names
      * the second, their daze's trigger).
      */
-    package(dmangos.world) void physicalClassAuraValues(const(SpellInfo)* spell, ref int[3] values)
+    package(dmangos.world) void auraValues(const(SpellInfo)* spell, ref int[3] values)
     {
         import dmangos.world.spells.classspells : ofFamily;
         import dmangos.world.spells.modifiers : SpellModOp;
@@ -78,7 +90,7 @@ mixin template PhysicalClassRules()
         enum ulong cheetahAndPack = 0x200000;
         if (ofFamily(spell, SpellFamily.hunter, cheetahAndPack)
                 && spell.casting.applyAuraName[0] == AuraType.modIncreaseSpeed)
-            values[0] += spells.spellMod(SpellModOp.effect2, spell, 0);
+            values[0] += me.spells.spellMod(SpellModOp.effect2, spell, 0);
     }
 
     /**
@@ -91,12 +103,12 @@ mixin template PhysicalClassRules()
         import dmangos.world.spells.procs : ProcEx, ProcHit;
 
         enum ulong entrapping = 0x4 | 0x10; // Immolation and Explosive Trap's effects, Frost Trap's
-        if (!ofFamily(spell, SpellFamily.hunter, entrapping) || player.data.classId != PlayerClass.hunter)
+        if (!ofFamily(spell, SpellFamily.hunter, entrapping) || me.player.data.classId != PlayerClass.hunter)
             return;
         foreach (target; landed)
-            if (target != player.guid)
-                if (auto unit = map.unit(target))
-                    auras.procAuras(procOnTrapActivation, unit, ProcHit(spell, ProcEx.normalHit, 0, 0, true));
+            if (target != me.player.guid)
+                if (auto unit = me.map.unit(target))
+                    me.auras.procAuras(procOnTrapActivation, unit, ProcHit(spell, ProcEx.normalHit, 0, 0, true));
     }
 
     /**
@@ -110,15 +122,15 @@ mixin template PhysicalClassRules()
         import dmangos.world.spells.modifiers : affects;
 
         enum uint cleansing = 24406;
-        if (!target || !target.alive || player.data.classId != PlayerClass.hunter)
+        if (!target || !target.alive || me.player.data.classId != PlayerClass.hunter)
             return;
-        foreach (aura; player.auras.list)
+        foreach (aura; me.player.auras.list)
             foreach (k; 0 .. 3)
                 if ((aura.effects & (1 << k)) && aura.type(k) == AuraType.overrideClassScripts
                         && (aura.misc(k) == 4086 || aura.misc(k) == 4087) && affects(aura, k, *heal.spell))
                 {
-                    if (uniform01(map.random) * 100 < aura.amount[k])
-                        classRules.castCustom(cleansing, target.combatGuid);
+                    if (uniform01(me.map.random) * 100 < aura.amount[k])
+                        me.classRules.castCustom(cleansing, target.combatGuid);
                     return;
                 }
     }
@@ -134,10 +146,10 @@ mixin template PhysicalClassRules()
 
         enum uint staminaReduced = 19486;
         enum ulong scorpidSting = 0x8000;
-        if (!target || !ofFamily(sting.spell, SpellFamily.hunter, scorpidSting) || sting.caster != player.guid)
+        if (!target || !ofFamily(sting.spell, SpellFamily.hunter, scorpidSting) || sting.caster != me.player.guid)
             return;
         int percent;
-        foreach (aura; player.auras.list)
+        foreach (aura; me.player.auras.list)
             foreach (k; 0 .. 3)
                 if ((aura.effects & (1 << k)) && aura.type(k) == AuraType.overrideClassScripts
                         && aura.misc(k) >= 2388 && aura.misc(k) <= 2390)
@@ -149,7 +161,7 @@ mixin template PhysicalClassRules()
             if ((sting.effects & (1 << k)) && sting.type(k) == AuraType.modStat && sting.misc(k) == 0)
                 strength = sting.amount[k];
         if (strength < 0)
-            classRules.castCustom(staminaReduced, target.combatGuid, CustomValues.first(strength * percent / 100));
+            me.classRules.castCustom(staminaReduced, target.combatGuid, CustomValues.first(strength * percent / 100));
     }
 
     /// This hunter's Scorpid Sting left `target`: the stamina Improved Scorpid Sting took goes with it ("targets
@@ -159,11 +171,11 @@ mixin template PhysicalClassRules()
         import dmangos.world.spells.classspells : ofFamily;
 
         enum uint staminaReduced = 19486;
-        if (!ofFamily(sting.spell, SpellFamily.hunter, 0x8000) || sting.caster != player.guid)
+        if (!ofFamily(sting.spell, SpellFamily.hunter, 0x8000) || sting.caster != me.player.guid)
             return;
         foreach (aura; target.auras.list.dup)
-            if (aura.spell.id == staminaReduced && aura.caster == player.guid)
-                target.loseAura(aura, map);
+            if (aura.spell.id == staminaReduced && aura.caster == me.player.guid)
+                target.loseAura(aura, me.map);
     }
 
     /**
@@ -172,16 +184,16 @@ mixin template PhysicalClassRules()
      */
     package(dmangos.world) void warriorStanceTaken()
     {
-        if (player.data.classId != PlayerClass.warrior)
+        if (me.player.data.classId != PlayerClass.warrior)
             return;
         int kept;
-        foreach (aura; player.auras.list)
+        foreach (aura; me.player.auras.list)
             foreach (k; 0 .. 3)
                 if ((aura.effects & (1 << k)) && aura.type(k) == AuraType.overrideClassScripts
                         && aura.misc(k) >= 831 && aura.misc(k) <= 835)
                     kept = (aura.misc(k) - 830) * 50; // rage in tenths
-        const rage = cast(int) player.values.get!UNIT_FIELD_POWER1(Power.rage);
+        const rage = cast(int) me.player.values.get!UNIT_FIELD_POWER1(Power.rage);
         if (rage > kept)
-            player.modifyPower(Power.rage, kept - rage);
+            me.player.modifyPower(Power.rage, kept - rage);
     }
 }

@@ -2744,7 +2744,7 @@ final class Battlefield
             payment.reputation = draft.takeChanged();
         }
         if (reward.honor)
-            me.saveHonor();
+            me.honor.save();
         if (!me.context.settleWrites())
             return false;
         try
@@ -2778,7 +2778,7 @@ final class Battlefield
         }
         if (reward.honor)
         {
-            me.loadHonor();
+            me.honor.load();
             me.deliver(imported!"dmangos.protocol.battleground".pvpCredit(reward.honor, 0, 0));
             me.flushPlayerChanges();
         }
@@ -2809,7 +2809,7 @@ final class Battlefield
 
         if (honor == 0)
             return false;
-        me.addHonorPoints(honor, HonorType.honorable);
+        me.honor.addPoints(honor, HonorType.honorable);
         return true;
     }
 

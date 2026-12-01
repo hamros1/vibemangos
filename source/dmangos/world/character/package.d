@@ -16,7 +16,7 @@ module dmangos.world.character;
 
 import dmangos.world.spells.ids;
 
-import dmangos.world.combat.honor : HonorHandlers;
+import dmangos.world.combat.honor : Honor;
 import dmangos.world.combat.pvp : PvP;
 import dmangos.world.instances.battleground : Battlefield;
 import dmangos.world.events.worldpvp : ZonePvp;
@@ -44,7 +44,7 @@ import dmangos.world.character.loothandlers : killValueAt, Looting, lootedOutNow
 import dmangos.world.spells.spellhandlers : Spells;
 import dmangos.world.spells.aurahandlers : PlayerAuras;
 import dmangos.world.spells.classspells : ClassRules;
-import dmangos.world.spells.physicalclasses : PhysicalClassRules;
+import dmangos.world.spells.physicalclasses : PhysicalClasses;
 import dmangos.world.spells.procs : Procs;
 import dmangos.world.spells.effecthandlers : SpellEffects;
 import dmangos.world.social.tradehandlers : Trading;
@@ -128,7 +128,7 @@ final class Character : OnlinePlayer, Looter
     /// The connection its client talks through (here, or relaying to its home node).
     WorldSession connection;
 
-    mixin PacketDispatch!(Handles, "taxi", "mailbox", "auctioneer", "reputations", "talents", "trading", "dueling", "channels", "contacts", "enchanting", "professions", "homebind", "guardians", "crowdControl", "mounting", "pvp", "rituals", "durability", "grouping", "explorer", "itemUse", "procs", "moveOrders", "surroundings", "death", "looting", "spells", "petAuras", "pets", "scriptHooks", "classRules", "auras", "quests", "npcs", "effects", "melee", "travel", "objects", "guild", "zonePvp", "battlefield");
+    mixin PacketDispatch!(Handles, "taxi", "mailbox", "auctioneer", "reputations", "talents", "trading", "dueling", "channels", "contacts", "enchanting", "professions", "homebind", "guardians", "crowdControl", "mounting", "pvp", "rituals", "durability", "grouping", "explorer", "itemUse", "procs", "moveOrders", "surroundings", "death", "looting", "honor", "physicalClasses", "spells", "petAuras", "pets", "scriptHooks", "classRules", "auras", "quests", "npcs", "effects", "melee", "travel", "objects", "guild", "zonePvp", "battlefield");
 
     Taxi taxi; /// flight masters and the flight under way (`dmangos.world.character.taxihandlers`)
     Surroundings surroundings; /// the player in its surroundings: water, lava and slime, falls, the breath and fatigue bars
@@ -176,6 +176,8 @@ final class Character : OnlinePlayer, Looter
     Pets pets; /// the player's pets, charmed creatures, totems and stable (`dmangos.world.creatures.pethandlers`)
     PetAuras petAuras; /// the rules of pets' auras: their modifiers, passives, area effects and sacrifices (`dmangos.world.creatures.petauras`)
     Spells spells; /// the player's casting: casts, channels, ground areas, cooldowns, the effects' stage and the cast's recovery (`dmangos.world.spells.spellhandlers`)
+    PhysicalClasses physicalClasses; /// the physical classes' rules: warriors' stances, hunters' stings, traps and heals (`dmangos.world.spells.physicalclasses`)
+    Honor honor; /// honor: kills, points, ranks and their days (`dmangos.world.combat.honor`)
     Looting looting; /// loot windows, rolls, kill rewards and items stored from loot (`dmangos.world.character.loothandlers`)
 
     // `Looter`: what loot asks of the player, done by its looting part.
@@ -316,6 +318,8 @@ final class Character : OnlinePlayer, Looter
         grouping = new Grouping(this);
         death = new Death(this);
         looting = new Looting(this);
+        honor = new Honor(this);
+        physicalClasses = new PhysicalClasses(this);
         spells = new Spells(this);
         petAuras = new PetAuras(this);
         pets = new Pets(this);
@@ -669,7 +673,7 @@ final class Character : OnlinePlayer, Looter
     void honorReckoned()
     {
         if (player !is null)
-            loadHonor();
+            honor.load();
     }
 
     /// Out of its battleground copy, back where it came from if `teleport`.
@@ -843,7 +847,7 @@ final class Character : OnlinePlayer, Looter
     /// The player's honor rank, as the battleground scoreboard shows it.
     @property uint visibleHonorRank()
     {
-        return player is null ? 4 : honorRank.rank;
+        return player is null ? 4 : honor.honorRank.rank;
     }
 
 
@@ -1084,8 +1088,6 @@ private:
     mixin ChatCommands;
     mixin GmActions;
     mixin GmTargets;
-    mixin PhysicalClassRules;
-    mixin HonorHandlers;
 }
 
 version (unittest)
@@ -1244,7 +1246,7 @@ unittest
     thrall.read();
 
     // Level 20 on level 20, no ranks (as rank 1): 24 at 19 by 41/24 a tenth up, 25.3: 25.
-    orc.playerKilledByMe(human);
+    orc.honor.playerKilledByMe(human);
     auto credit = thrall.read().filter!(p => p.opcode == Opcode.SMSG_PVP_CREDIT).array;
     assert(credit.length == 1);
     auto r = ByteReader(credit[0].body_);
@@ -1254,7 +1256,7 @@ unittest
     assert(v.get!PLAYER_FIELD_THIS_WEEK_CONTRIBUTION == 25 && v.get!PLAYER_FIELD_THIS_WEEK_KILLS == 1);
 
     // The second kill of the same victim the same day is worth a tenth less.
-    orc.playerKilledByMe(human);
+    orc.honor.playerKilledByMe(human);
     r = ByteReader(thrall.read().filter!(p => p.opcode == Opcode.SMSG_PVP_CREDIT).array[0].body_);
     assert(r.read!uint == 22, "90% of 25: 22.5");
 
@@ -1262,19 +1264,19 @@ unittest
     if (const spell = context.data.spells.spell(spellHonorlessTarget))
     {
         human.spells.castSpell(spell, SpellTargets(TargetFlags.self, 0), true, 0);
-        orc.playerKilledByMe(human);
+        orc.honor.playerKilledByMe(human);
         assert(!thrall.read().canFind!(p => p.opcode == Opcode.SMSG_PVP_CREDIT), "honorless");
     }
     auto jaina = loggedIn(context, db, 8, "Jaina", Position(4, 0, 0), AccountLevel.player, raceHuman, 0, 20);
     anduin.read();
-    human.playerKilledByMe(jaina.session.inWorld);
+    human.honor.playerKilledByMe(jaina.session.inWorld);
     assert(!anduin.read().canFind!(p => p.opcode == Opcode.SMSG_PVP_CREDIT), "one's own side");
 
     // Saved and loaded again: the same.
-    orc.saveHonor();
+    orc.honor.save();
     context.settleWrites();
     assert(db.honorRows[9].points.length == 2 && db.honorRows[9].points[0].type == HonorType.honorable);
-    orc.loadHonor();
+    orc.honor.load();
     assert(orc.player.values.get!PLAYER_FIELD_LIFETIME_HONORBALE_KILLS == 2);
     assert(orc.player.values.get!PLAYER_FIELD_THIS_WEEK_CONTRIBUTION == 47); // 25 + 22.5
 }
@@ -1290,13 +1292,13 @@ unittest
     auto context = newCreationContext(db);
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(0, 0, 0));
     auto me = anduin.session.inWorld;
-    me.honorStored.storedRating = 5000; // rank 7: Sergeant, visual rank 3
-    me.updateHonor();
-    assert(me.honorRank.rank == 7 && me.honorRank.visualRank == 3);
+    me.honor.honorStored.storedRating = 5000; // rank 7: Sergeant, visual rank 3
+    me.honor.update();
+    assert(me.honor.honorRank.rank == 7 && me.honor.honorRank.visualRank == 3);
     assert(me.player.values.getByte!PLAYER_BYTES_3(3) == 7 && me.player.highestHonorRank == 7);
-    me.honorStored.storedRating = 1000; // down to Private: the highest stays
-    me.updateHonor();
-    assert(me.honorRank.rank == 5 && me.player.highestHonorRank == 7);
+    me.honor.honorStored.storedRating = 1000; // down to Private: the highest stays
+    me.honor.update();
+    assert(me.honor.honorRank.rank == 5 && me.player.highestHonorRank == 7);
 
     // Sergeant (visual 3): 10% off at a vendor friendly to the Alliance (template 11, Stormwind).
     {
@@ -1309,11 +1311,11 @@ unittest
             [[humans, 1, 0, players | alliance, alliance, monsters, 0, 0, 0, 0, 0, 0, 0, 0],
             [11u, 11, 0, alliance, alliance, monsters, 0, 0, 0, 0, 0, 0, 0, 0]]), "FactionTemplate.dbc");
     }
-    me.honorStored.storedRating = 5000;
-    me.updateHonor();
+    me.honor.honorStored.storedRating = 5000;
+    me.honor.update();
     assert(me.reputations.buyPriceDiscount(11) < 0.95f);
-    me.honorStored.storedRating = 1000; // Private: no rank discount
-    me.updateHonor();
+    me.honor.honorStored.storedRating = 1000; // Private: no rank discount
+    me.honor.update();
     assert(me.reputations.buyPriceDiscount(11) > 0.95f);
 
     // The Hall of Champions takes a visual rank of 6.
@@ -1323,8 +1325,8 @@ unittest
     uint requirement;
     const mapEntry = context.client.maps.lookup(0);
     assert(me.travel.lockStatus(hall, mapEntry, requirement) == AreaLockStatus.pvpRank);
-    me.honorStored.storedRating = 25_000; // rank 11: visual 7
-    me.updateHonor();
+    me.honor.honorStored.storedRating = 25_000; // rank 11: visual 7
+    me.honor.update();
     assert(me.travel.lockStatus(hall, mapEntry, requirement) == AreaLockStatus.ok);
 }
 

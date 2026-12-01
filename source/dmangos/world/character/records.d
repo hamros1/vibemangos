@@ -97,7 +97,7 @@ mixin template SavedRecords()
         case Record.auras:
             return auras.load(recovered);
         case Record.honor:
-            return loadHonor();
+            return honor.load();
         case Record.enchantmentTimers:
             return enchanting.loadEnchantmentTimers();
         case Record.itemDurations:
@@ -124,7 +124,7 @@ mixin template SavedRecords()
                 return;
             return auras.saveAuras();
         case Record.honor:
-            return saveHonor();
+            return honor.save();
         case Record.enchantmentTimers:
             return enchanting.saveEnchantmentTimes();
         case Record.itemDurations:

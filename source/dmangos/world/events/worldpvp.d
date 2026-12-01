@@ -1274,7 +1274,7 @@ final class ZonePvp
     {
         import dmangos.world.combat.honor : HonorType;
 
-        me.addHonorPoints(captureHonor, HonorType.honorable);
+        me.honor.addPoints(captureHonor, HonorType.honorable);
         me.quests.scriptKillCredit(questCredit, 0);
         me.flushPlayerChanges();
     }
@@ -1326,7 +1326,7 @@ final class ZonePvp
         me.battlefield.castHere(spellTracesOfSilithyst);
         me.reputations.modifyReputation(factionCenarionCircle, me.reputations.reputationGain(Reputations.ReputationSource.spell, silithystReputation,
             factionCenarionCircle, 0));
-        me.addHonorPoints(silithystHonorUnits * round(rankOneHonorAt(me.player.data.level)), HonorType.honorable);
+        me.honor.addPoints(silithystHonorUnits * round(rankOneHonorAt(me.player.data.level)), HonorType.honorable);
         me.quests.scriptKillCredit(turnInCredit[team], 0);
         me.flushPlayerChanges();
         me.services.call!(WorldPvpHost.silithyst)(SilithystTurnIn(team));

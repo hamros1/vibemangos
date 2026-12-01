@@ -641,7 +641,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
         if (share.entry)
             return player.looting.killShared(share);
         if (imported!"dmangos.world.objects".isPlayerGuid(share.victim) && share.victim != share.target)
-            player.playerKilledByMe(HonorVictim(share.victim, share.level, share.race, share.rank, share.visualRank,
+            player.honor.playerKilledByMe(HonorVictim(share.victim, share.level, share.race, share.rank, share.visualRank,
                 share.honorless, Position(share.x, share.y, share.z)), share.map, share.instance);
     }
 
