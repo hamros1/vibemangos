@@ -2388,3 +2388,53 @@ unittest
     }
     assert(slept && poisoned, "asleep, then poisoned as it woke");
 }
+
+/// Sweeping Strikes (12292) strikes another enemy near as well: a player too, as a creature (audit 2026-12-01, R05).
+unittest
+{
+    if (!haveRealData())
+        return;
+    import dmangos.world.core.defines : UnitFlags;
+    import dmangos.world.tests.testdata : raceOrc;
+
+    auto w = RealWorld.make();
+    auto who = w.character(540, "Sweeper", PlayerClass.warrior, 60, [battleStance, 12292]);
+    auto me = who.session.inWorld;
+    equip(who, wornShortsword);
+    stance(w, who, battleStance);
+    const first = foe(w, who, 448);
+    auto orc = w.character(541, "Grunt", PlayerClass.warrior, 60, [], raceOrc);
+    auto v = orc.session.inWorld;
+    foreach (fighter; [v.player, me.player])
+        fighter.values.set!UNIT_FIELD_FLAGS(fighter.values.get!UNIT_FIELD_FLAGS | UnitFlags.pvp);
+    setPower(who, Power.rage, 1000);
+    assert(w.cast_(who, 12292) == SpellCastResult.ok);
+    uint atOrc;
+    landSwings(w, who, first, 5, () {
+        v.player.values.set!UNIT_FIELD_HEALTH(v.player.values.get!UNIT_FIELD_MAXHEALTH);
+        foreach (s; strikes(who))
+            atOrc += s.target == v.player.guid && s.spell == 12723;
+    });
+    assert(atOrc == 5, format!"five strikes at the orc: %s"(atOrc));
+}
+
+/// Cleave's (845) and Multi-Shot's second target a player too, as a creature (audit 2026-12-01, R01): the chain from a
+/// player to the enemy player beside it.
+unittest
+{
+    if (!haveRealData())
+        return;
+    import dmangos.world.core.defines : UnitFlags;
+    import dmangos.world.tests.testdata : raceOrc;
+
+    auto w = RealWorld.make();
+    auto who = w.character(542, "Cleaver", PlayerClass.warrior, 60, []);
+    auto me = who.session.inWorld;
+    auto a = w.character(543, "Grom", PlayerClass.warrior, 60, [], raceOrc);
+    auto b = w.character(544, "Garrosh", PlayerClass.warrior, 60, [], raceOrc);
+    foreach (fighter; [a.session.inWorld.player, b.session.inWorld.player, me.player])
+        fighter.values.set!UNIT_FIELD_FLAGS(fighter.values.get!UNIT_FIELD_FLAGS | UnitFlags.pvp);
+    const chain = me.spells.chainTargets(a.session.inWorld.player.guid, 1, false);
+    assert(chain.length == 2 && chain[1].target == b.session.inWorld.player.guid,
+        format!"the other orc second: %s"(chain));
+}

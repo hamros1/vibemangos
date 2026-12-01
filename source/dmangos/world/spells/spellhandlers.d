@@ -4825,13 +4825,17 @@ package(dmangos.world):
         return chain;
     }
 
-    /// Pick the closest eligible enemy to the last target, sharing the count across nodes.
-    SpellJump[] chainTargets(ulong first, uint count, bool includePlayers)
+    /**
+     * Pick the closest eligible enemy to the last target, sharing the count across nodes: creatures and players here
+     * (Cleave's and Multi-Shot's second target a player too: audit 2026-12-01, R01), and with `elsewhere` (a magic
+     * chain, which can go on across nodes: Chain Lightning) players other nodes simulate.
+     */
+    SpellJump[] chainTargets(ulong first, uint count, bool elsewhere)
     {
         import dmangos.world.spells.damage : spellJumpRadius;
 
         const initial = me.map.unit(first);
-        if (!initial || (!includePlayers && initial.kind != UnitKind.creature))
+        if (!initial)
             return null;
         SpellJump[] chain = [SpellJump(first, initial.position)];
         bool[ulong] taken = [first: true];
@@ -4852,11 +4856,11 @@ package(dmangos.world):
             foreach (creature; me.map.creaturesNear(at, spellJumpRadius))
                 if (spellEnemy(creature))
                     consider(creature.guid, creature.position);
-            if (includePlayers)
+            foreach (other; me.map.playersNear(at, spellJumpRadius))
+                if (other.alive && !other.session.transferring && enemyPlayer(other.combatGuid) !is null)
+                    consider(other.combatGuid, other.position);
+            if (elsewhere)
             {
-                foreach (other; me.map.playersNear(at, spellJumpRadius))
-                    if (other.alive && !other.session.transferring && enemyPlayer(other.combatGuid) !is null)
-                        consider(other.combatGuid, other.position);
                 if (cluster.sendAreaDamage !is null)
                     foreach (object; me.map.objectsNear(at, spellJumpRadius))
                     {

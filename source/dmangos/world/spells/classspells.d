@@ -1790,6 +1790,11 @@ final class ClassRules
             if (creature.guid != victim.combatGuid && me.spells.spellEnemy(creature)
                     && canReachWithMelee(me.player.fighter, creature.fighter))
                 near ~= creature.guid;
+        // And the players it may fight there, as the creatures (audit 2026-12-01, R05).
+        foreach (other; me.map.playersNear(me.player.position, 10))
+            if (other.combatGuid != victim.combatGuid && other.alive && me.spells.enemyPlayer(other.combatGuid) !is null
+                    && canReachWithMelee(me.player.fighter, other.fighter))
+                near ~= other.combatGuid;
         if (near.length == 0)
             return 0;
         import std.random : uniform;

@@ -2116,3 +2116,39 @@ unittest
     const threat = creatureOf(w, target).ai.threatOf(me.player.guid) - before;
     assert(isClose(threat, pain.amount[0] * 0.75f, 0.01), format!"%s threat of a tick of %s"(threat, pain.amount[0]));
 }
+
+/// Drain Soul (1120) on a player who dies under it, on a death that yields honor: a Soul Shard and, with Improved Drain
+/// Soul rank 2 (18372), Soul Siphon (18371), as from a creature (audit 2026-12-01, R09).
+unittest
+{
+    if (!haveRealData())
+        return;
+    import dmangos.world.core.defines : UnitFlags;
+
+    auto w = RealWorld.make();
+    auto who = w.character(1110, "Soulsucker", warlock, 60, [1120], raceOrc);
+    auto me = who.session.inWorld;
+    learn(w, who, 18372);
+    auto human = w.character(1111, "Marcus", PlayerClass.warrior, 60, []);
+    auto victim = human.session.inWorld;
+    foreach (_; 0 .. 5) // (a drain may miss)
+        if (victim.player.alive)
+        {
+            foreach (fighter; [victim.player, me.player]) // flagged, as two players fighting are
+                fighter.values.set!UNIT_FIELD_FLAGS(fighter.values.get!UNIT_FIELD_FLAGS | UnitFlags.pvp);
+            topUp(who);
+            w.castAt(who, 1120, victim.player.guid);
+            if (victim.player.auras.find(1120) is null)
+                continue;
+            foreach (__; 0 .. 4)
+            {
+                if (victim.player.alive)
+                    victim.player.values.set!UNIT_FIELD_HEALTH(1u); // (its regeneration outpaces a rank 1 drain)
+                pass(w, who, 1.seconds);
+                human.session.update(1.seconds); // its auras tick in its own session
+            }
+        }
+    assert(!victim.player.alive, "drained to death");
+    assert(me.player.inventory.count(6265) == 1, "a Soul Shard");
+    assert(me.player.auras.find(18371) !is null, "Soul Siphon");
+}

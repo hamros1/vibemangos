@@ -816,3 +816,104 @@ unittest
         assert(kobold.auras.find(staminaReduced) is null, "gone with the sting");
     }
 }
+
+/// Two flagged enemies of `a`'s and `b`'s, as two players fighting are.
+private void flagBoth(ref TestClient a, ref TestClient b)
+{
+    import dmangos.world.core.defines : UnitFlags;
+
+    foreach (who; [a.session.inWorld.player, b.session.inWorld.player])
+        who.values.set!UNIT_FIELD_FLAGS(who.values.get!UNIT_FIELD_FLAGS | UnitFlags.pvp);
+}
+
+/// Seduction (6358, "humanoids only": its `TargetCreatureType` 64) is refused at a beast, as a player's cast would be
+/// (audit 2026-12-01, R14).
+unittest
+{
+    if (!haveRealData())
+        return;
+    enum uint seduction = 6358;
+    auto w = RealWorld.make();
+    auto warlock = w.character(11, "Gul'dan", classWarlock, 60, []);
+    auto succubus = warlockWith(w, warlock, summonSuccubus);
+    auto at = warlock.session.inWorld.player.position;
+    at.x += 3;
+    auto boar = w.context.summonCreature(w.context.map(0), stonetuskBoar, at, TempSpawnType.manual, 0, 0);
+    assert(boar !is null && boar.template_.creatureType == 1, "a beast");
+    assert(!petCasts(w, succubus, seduction, boar.guid), "not at a beast");
+    assert(boar.auras.find(seduction) is null);
+}
+
+/// A defensive pet joins in when a player (an enemy's) strikes its owner, as when a creature does (audit 2026-12-01,
+/// R07).
+unittest
+{
+    if (!haveRealData())
+        return;
+    import dmangos.world.combat.unit : Blow, dealDamage, UnitRef;
+
+    auto w = RealWorld.make();
+    auto hunter = w.character(12, "Brann", classHunter, 60, [], raceDwarf);
+    auto pet = tamed(w, hunter);
+    pet.ai.react = imported!"dmangos.world.creatures.ai".ReactState.defensive;
+    auto orc = w.character(13, "Grunt", classWarlock, 60, [], raceOrc);
+    flagBoth(hunter, orc);
+    assert(pet.ai.currentVictim == 0);
+    dealDamage(UnitRef.of(orc.session.inWorld), UnitRef.of(hunter.session.inWorld), 50, Blow.spell(0));
+    assert(pet.ai.currentVictim == orc.session.inWorld.player.guid, "the pet attacks who struck its owner");
+}
+
+/// A duelist's pet striking the last blow ends the duel as its owner's would: the loser lives (audit 2026-12-01, R11).
+unittest
+{
+    if (!haveRealData())
+        return;
+    import dmangos.world.combat.duelhandlers : DuelState;
+    import dmangos.world.combat.unit : Blow, dealDamage, UnitRef;
+
+    auto w = RealWorld.make();
+    auto warlock = w.character(14, "Gul'dan", classWarlock, 60, []);
+    auto imp = warlockWith(w, warlock, summonImp);
+    auto rival = w.character(15, "Medivh", classWarlock, 60, []);
+    auto me = warlock.session.inWorld, them = rival.session.inWorld;
+    foreach (pair; [[me, them], [them, me]]) // a duel under way, each the other's opponent
+    {
+        auto d = new DuelState;
+        d.initiator = me.player.guid;
+        d.opponent = pair[1].player.guid;
+        d.startTime = 1;
+        pair[0].dueling.duel = d;
+    }
+    them.player.values.set!UNIT_FIELD_HEALTH(1u);
+    dealDamage(w.context.map(0).unitOf(imp), UnitRef.of(them), 50, Blow.spell(0));
+    assert(them.player.alive && them.player.values.get!UNIT_FIELD_HEALTH > 0, "lost the duel, and lives");
+}
+
+/// A hunter pet's area ability (Thunderstomp, 26090: "all enemies within 8 yards") strikes the creatures it may fight,
+/// not only what players control (audit 2026-12-01, R06).
+unittest
+{
+    if (!haveRealData())
+        return;
+    enum uint thunderstomp = 26090;
+    auto w = RealWorld.make();
+    auto hunter = w.character(16, "Brann", classHunter, 60, [], raceDwarf);
+    auto pet = tamed(w, hunter);
+    pet.ai.react = imported!"dmangos.world.creatures.ai".ReactState.passive; // (no melee of its own: the stomp alone)
+    auto kobold = w.context.summonCreature(w.context.map(0), 6, pet.position, TempSpawnType.manual, 0, 0); // a kobold
+    kobold.values.set!UNIT_FIELD_MAXHEALTH(1_000_000u);
+    kobold.values.set!UNIT_FIELD_HEALTH(1_000_000u);
+    const before = kobold.values.get!UNIT_FIELD_HEALTH;
+    bool struck;
+    foreach (_; 0 .. 20) // a miss, again
+    {
+        petCasts(w, pet, thunderstomp, kobold.guid);
+        pass(w, hunter, 500.msecs);
+        if (kobold.values.get!UNIT_FIELD_HEALTH < before)
+        {
+            struck = true;
+            break;
+        }
+    }
+    assert(struck, "the kobold took Thunderstomp's damage");
+}

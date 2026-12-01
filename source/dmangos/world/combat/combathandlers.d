@@ -108,6 +108,11 @@ final class Melee
                 (attacker.creature.values.get!UNIT_FIELD_FLAGS & UnitFlags.pvp) != 0);
         else if (blow.remotePlayer)
             me.pvp.flagFromPvPHit(blow.remotePlayerPvP);
+        // A player (or what one controls) attacking: the player's pet joins in, as against a creature that threatens
+        // it (`threatAdded`), by its stance (audit 2026-12-01, R07).
+        if (const by = responsiblePlayer(attacker))
+            if (by != me.player.guid)
+                me.pets.assistAgainst(attacker.combatGuid);
         if (blow.kind != BlowKind.periodic && me.player.values.getByte!UNIT_FIELD_BYTES_1(0) != 0)
         {
             me.player.values.setByte!UNIT_FIELD_BYTES_1(0, 0);
@@ -137,7 +142,9 @@ final class Melee
         if (damage)
             me.auras.interrupt(0x2 | 0x01000000); // AURA_INTERRUPT_FLAG_DAMAGE, _NON_PERIODIC_DAMAGE
         const health = me.player.values.get!UNIT_FIELD_HEALTH;
-        if (damage >= health && attacker.kind == UnitKind.player && me.dueling.duelingWith(attacker.combatGuid))
+        // The duel's last blow, by the opponent or what it controls (its pet, guardian or totem: audit 2026-12-01,
+        // R11): the loser lives.
+        if (damage >= health && me.dueling.duelingWith(responsiblePlayer(attacker)))
         {
             me.flushPlayerChanges();
             return me.dueling.duelLost();
@@ -152,6 +159,7 @@ final class Melee
             group.updatePlayerOutOfRange(me, GroupUpdate.currentHealth | GroupUpdate.currentPower);
         if (died)
         {
+            imported!"dmangos.world.combat.unit".playerDeathAuras(me, me.map); // a Soul Shard, Improved Drain Soul
             // The player died: honor to the player who killed (or whose pet did), and its group.
             typeof(me) killer;
             if (attacker.kind == UnitKind.player)
@@ -159,7 +167,16 @@ final class Melee
             else if (attacker.kind == UnitKind.creature && attacker.creature.petOwner)
                 killer = playerOnMap(attacker.creature.petOwner);
             if (killer !is null && killer !is me)
+            {
                 killer.honor.playerKilledByMe(me);
+                // A kill worth honor (not grey to its killer), as a creature's worth experience: the killer's auras
+                // that proc on a kill (Improved Drain Soul's Soul Siphon: audit 2026-12-01, R09).
+                import dmangos.world.character.experience : grayLevel;
+                import dmangos.world.spells.aurahandlers : ProcFlag;
+
+                if (me.player.data.level > grayLevel(killer.player.data.level))
+                    killer.auras.procAuras(ProcFlag.kill, UnitRef.init);
+            }
             if (auto copy = me.battlefield.current()) // the battleground counts the death and the kill
                 copy.playerKilled(victim: me.player.guid,
                     killer: killer !is null && killer !is me ? killer.player.guid : blow.remotePlayer);
@@ -464,6 +481,17 @@ package(dmangos.world):
     package(dmangos.world) @property bool inCombat() const
     {
         return me.player !is null && (me.player.values.get!UNIT_FIELD_FLAGS & UnitFlags.inCombat) != 0;
+    }
+
+    /// The player behind `attacker`: itself, or the owner of its pet, guardian or totem; 0 if none.
+    private static ulong responsiblePlayer(UnitRef attacker)
+    {
+        if (attacker.kind == UnitKind.player)
+            return attacker.combatGuid;
+        if (attacker.kind != UnitKind.creature)
+            return 0;
+        auto c = attacker.creature;
+        return c.petOwner ? c.petOwner : c.guardianOwner ? c.guardianOwner : c.totemOwner;
     }
 
     /// The swing loop against a player: the same checks, both hands as against a creature.
