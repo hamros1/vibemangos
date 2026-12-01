@@ -3413,12 +3413,53 @@ private:
     /// Who sees whom, for every player near `who`, both ways.
     void updateVisibility(Inhabitant who)
     {
+        const slot = slotFor(who.character.guid);
+        bool far;
+        bool symmetric;
+        const eye = updateEye(who, slot, far, symmetric);
+        updateInterest(slot, who.character.position); // for peers, and for unloading idle cells
+
+        // Who is in sight: sets kept by the map (their memory reused), emptied again on the way out. Not
+        // reentered: nothing it calls updates another player's visibility.
+        assert(!updatingVisibility, "updateVisibility reentered: its sets are the map's");
+        updatingVisibility = true;
+        scope (exit)
+            updatingVisibility = false;
+        const time = serverTime();
+        ulong[] gone; // what `who` forgets, in one block at the end
+        updatePlayerSight(who, slot, eye, far, symmetric, time, gone);
+        updateObjectSight(who, slot, eye, time, gone);
+
+        if (questSpawnPhases.length && at(slot).lingering.length)
+        {
+            import std.algorithm.mutation : SwapStrategy, remove;
+
+            at(slot).lingering = at(slot).lingering.remove!((ulong g) {
+                if (questSpawnVisible(who.character, g))
+                    return false;
+                gone ~= g;
+                return true;
+            }, SwapStrategy.unstable);
+        }
+
+        if (gone.length == 0)
+            return;
+        UpdateData forgetAll;
+        forgetAll.addOutOfRange(gone);
+        deliverUpdate(who, forgetAll);
+    }
+
+    /**
+     * `updateVisibility`'s first phase: where `who` sees from (its eye, `far` if that is not where it stands), and
+     * whether it sees one way (a ghost); `symmetric` if every player on the map sees alike, so what `who` knows is
+     * what knows `who`.
+     */
+    private Position updateEye(Inhabitant who, uint slot, out bool far, out bool symmetric)
+    {
         import dmangos.world.objects.updatefields : PLAYER_FARSIGHT;
 
         const guid = who.character.guid;
-        const slot = slotFor(guid);
         at(slot).visibilityAt = who.character.position;
-        bool far;
         const eye = eyeOf(who, far);
         at(slot).farSeeing = far;
         at(slot).eye = eye;
@@ -3440,15 +3481,17 @@ private:
         // No ghost on the map: everyone in sight sees each other, so what `who` knows is what knows `who`: no rule
         // to ask, no other player's set to read (a cache miss each, in a crowd), no pass over those who see it.
         // Not when `who` has just died or lived (its sets are still one way from before).
-        const symmetric = oneWays == 0 && !turned;
-        updateInterest(slot, who.character.position); // for peers, and for unloading idle cells
+        symmetric = oneWays == 0 && !turned;
+        return eye;
+    }
 
-        // Who is in sight: a set kept by the map (its memory reused), emptied again on the way out. Not
-        // reentered: nothing it calls updates another player's visibility.
-        assert(!updatingVisibility, "updateVisibility reentered: its sets are the map's");
-        updatingVisibility = true;
-        scope (exit)
-            updatingVisibility = false;
+    /**
+     * The players in sight of `who` and those who see it, each way on its own: newly in sight get each other's
+     * create blocks, those out of sight forget (`who` through `gone`).
+     */
+    private void updatePlayerSight(Inhabitant who, uint slot, Position eye, bool far, bool symmetric, uint time, ref ulong[] gone)
+    {
+        const guid = who.character.guid;
         auto near = borrowList();
         scope (exit)
             giveBackList(near);
@@ -3474,7 +3517,6 @@ private:
         // Newly in sight, each way on its own (a ghost and the living do not see each other alike,
         // `playerSees`): `who` gets the others' create blocks a packet's worth at a time; they get `who`'s,
         // built and compressed once for each kind of viewer (a crowd is one kind).
-        const time = serverTime();
         UpdateData received;
         UpdatePacket[uint] shown;
         void iSeeIt(uint o, bool iSee)
@@ -3525,7 +3567,6 @@ private:
 
         // Out of sight, or no longer seen: `who` forgets those in one block, and those who no longer see `who`
         // forget it.
-        ulong[] gone;
         auto knownPlayers = borrowList();
         scope (exit)
             giveBackList(knownPlayers);
@@ -3558,8 +3599,12 @@ private:
                         || !playerSeesSlot(v, slot))
                     forgetMe(v);
         }
+    }
 
-        // Creatures and game objects: those that came into sight, in packets of a few dozen, and those that left.
+    /// The creatures and game objects in sight of `who`'s eye: those newly in sight shown, those out of it in `gone`.
+    private void updateObjectSight(Inhabitant who, uint slot, Position eye, uint time, ref ulong[] gone)
+    {
+        // In packets of a few dozen.
         auto nearObjects = borrowList();
         scope (exit)
             giveBackList(nearObjects);
@@ -3604,24 +3649,6 @@ private:
                 gone ~= at(o).guid;
                 unsee(slot, o);
             }
-
-        if (questSpawnPhases.length && at(slot).lingering.length)
-        {
-            import std.algorithm.mutation : SwapStrategy, remove;
-
-            at(slot).lingering = at(slot).lingering.remove!((ulong g) {
-                if (questSpawnVisible(who.character, g))
-                    return false;
-                gone ~= g;
-                return true;
-            }, SwapStrategy.unstable);
-        }
-
-        if (gone.length == 0)
-            return;
-        UpdateData forgetAll;
-        forgetAll.addOutOfRange(gone);
-        deliverUpdate(who, forgetAll);
     }
 
     /// An object moved: players it came near get it, those it left lose it.
