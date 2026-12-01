@@ -487,7 +487,7 @@ struct UnitRef
     /// Where it stands with `quest`.
     QuestProgress questStatusOf(uint quest)
     {
-        return kind == UnitKind.player ? session.questStatusOf(quest) : QuestProgress.none;
+        return kind == UnitKind.player ? session.scriptHooks.questStatusOf(quest) : QuestProgress.none;
     }
 
     /// The gossip menu `menu` of `npc`.
