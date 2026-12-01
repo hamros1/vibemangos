@@ -36,7 +36,7 @@ world/instances/alteracassaults.d 6
 world/instances/battleground.d 72
 world/instances/bgqueue.d 9
 world/instances/scripthost.d 15
-world/main.d 111
+world/main.d 112
 world/objects/gameobjecthandlers.d 15
 world/objects/rituals.d 2
 world/objects/scriptrunner.d 2

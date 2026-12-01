@@ -974,7 +974,7 @@ unittest
         this(Mesh mesh, ushort self) { this.mesh = mesh; this.self = self; }
         void toHome(ushort home, uint account, ushort opcode, const(ubyte)[] body_)
         {
-            (cast(WorldSession) mesh.nodes[home].sessionOf(account)).fromOwner(opcode, body_);
+            (cast(WorldSession) mesh.nodes[home].sessions.sessionOf(account)).fromOwner(opcode, body_);
         }
         void toOwner(ushort owner, uint account, ushort opcode, const(ubyte)[] body_)
         {
@@ -985,7 +985,7 @@ unittest
         void migrate(ushort target, uint account, const(ubyte)[] state)
         {
             mesh.log ~= format!"migrate %s->%s"(self, target);
-            if (auto home = cast(WorldSession) mesh.nodes[target].sessionOf(account))
+            if (auto home = cast(WorldSession) mesh.nodes[target].sessions.sessionOf(account))
                 if (home.state == WorldState.elsewhere)
                 {
                     assert(home.arrive(state));
@@ -999,12 +999,12 @@ unittest
         }
         void left(ushort home, uint account, bool toCharacterScreen)
         {
-            (cast(WorldSession) mesh.nodes[home].sessionOf(account)).ownerLeft(toCharacterScreen);
+            (cast(WorldSession) mesh.nodes[home].sessions.sessionOf(account)).ownerLeft(toCharacterScreen);
         }
         void remoteDone(uint account) { mesh.remotes[self].remove(account); }
         void moved(ushort home, uint account, ushort next)
         {
-            (cast(WorldSession) mesh.nodes[home].sessionOf(account)).ownerMoved(next);
+            (cast(WorldSession) mesh.nodes[home].sessions.sessionOf(account)).ownerMoved(next);
         }
     }
     auto mesh = new Mesh;

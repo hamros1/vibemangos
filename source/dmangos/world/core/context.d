@@ -30,7 +30,6 @@ import std.typecons : Nullable, Tuple;
 
 import dmangos.auth.accounts : AccountLevel;
 import dmangos.auth.database : LoginDatabase, MemoryLoginDatabase;
-import dmangos.cluster.node : SessionHandler;
 import dmangos.cluster.ownership : IdCounters, IdKind, IdPool;
 import dmangos.cluster.protocol : PresenceEntry;
 import dmangos.world.session.whisper : WhisperFrom;
@@ -206,7 +205,7 @@ struct ShutdownTimer
  *
  * The server runs a single-threaded event loop, so none of this needs locking.
  */
-final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvironment, PlayerDirectory, MapDirectory,
+final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerDirectory, MapDirectory,
     IdSource, ScriptWorld, MapWorld, CreatureLore
 {
     /// How this node reaches the others of its cluster: each hook null when it runs alone (set by world/main.d;
@@ -376,8 +375,8 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
     /// Next free character, item and mail ids.
     GuidCounters next;
 
-    /// Authenticated sessions by account id; one per account.
-    private Kickable[uint] sessions;
+    /// The sessions authenticated on this node (`dmangos.world.core.sessions`).
+    imported!"dmangos.world.core.sessions".Sessions sessions;
 
     /// The maps that have players on them, by map id.
     package(dmangos.world) Map[uint] maps;
@@ -454,18 +453,6 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
     void relayDisconnect(ushort owner, uint account)
     {
         playerRelay.disconnect(owner, account);
-    }
-
-    /// The session of an account on this node, if any.
-    Kickable sessionOf(uint account)
-    {
-        return sessions.get(account, null);
-    }
-
-    /// Every session on this node.
-    Kickable[] allSessions()
-    {
-        return sessions.values;
     }
 
     /// A player arrives from another node: in the lists of who is online, and on its map.
@@ -721,8 +708,6 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
         return null;
     }
 
-    private ulong[Kickable] serials;   // each session's number on this node
-    private ulong nextSerial = 1;
 
     /// When `update` last ran.
     private MonoTime lastUpdate;
@@ -734,12 +719,6 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
 
     /// Chooses creatures' models and levels.
     package(dmangos.world) Random spawnRandom;
-
-    /// The most sessions that were online at once, for the `uptime` table.
-    size_t peakSessions;
-
-    /// Sessions authenticated since start-up.
-    size_t acceptedSessions;
 
     /// The time source sessions use (ping pacing); tests replace it.
     MonoTime delegate() clock;
@@ -757,6 +736,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
     in (database !is null && data !is null && client !is null)
     {
         cluster_ = new imported!"dmangos.world.cluster.hooks".ClusterHooks;
+        sessions = new imported!"dmangos.world.core.sessions".Sessions(cluster_, () => writer);
         tickets = new imported!"dmangos.world.gm.ticketdesk".TicketDesk;
         objectRespawns_ = new ObjectRespawns(this);
         objectScripts_ = new ObjectScripts(this);
@@ -3136,21 +3116,6 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
         return online.length;
     }
 
-    /// The sessions of the account, or those connected from the address (`.kick`).
-    Kickable sessionOfAccount(uint accountId)
-    {
-        return sessions.get(accountId, null);
-    }
-
-    /// ditto
-    Kickable[] sessionsFrom(string address)
-    {
-        import std.algorithm.iteration : filter;
-        import std.array : array;
-
-        return sessions.byValue.filter!(session => session.address == address).array;
-    }
-
     /**
      * Called every second by the server loop: runs the tick, and counts a shutdown down, warning
      * everyone as the time left passes each step. Returns true when the server should stop.
@@ -3381,7 +3346,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
         services.tick(elapsed);
         groupRelay.pollLootCoinCredits(now);
         pollScriptCredits(now);
-        releaseSettledSessions();
+        sessions.releaseSettled();
         groupRelay.pollBattlegroundRewards(now);
         worldPvp.tick(elapsed);
         if (battlegroup is null || battlegroup.host is this) battlegrounds.tick(elapsed);
@@ -3493,88 +3458,6 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
         return count;
     }
 
-    /// Number of authenticated sessions.
-    @property size_t sessionCount() const
-    {
-        return sessions.length;
-    }
-
-    /// The coordinator's serial for this particular login, even if a replacement is waiting.
-    package(dmangos.world) ulong sessionSerial(Kickable session)
-    {
-        return serials.get(session, 0);
-    }
-
-    /// Registers an authenticated session, kicking any earlier one of the same account.
-    void addSession(uint accountId, Kickable session)
-    {
-        if (auto previous = accountId in sessions)
-            if (*previous !is session)
-                previous.kick("logged in again from elsewhere");
-        sessions[accountId] = session;
-        ++acceptedSessions;
-        if (sessions.length > peakSessions)
-            peakSessions = sessions.length;
-        const serial = serials[session] = nextSerial++;
-        if (cluster.claimSession is null)
-            session.admit();
-        else
-            cluster.claimSession(accountId, serial, false);
-    }
-
-    /**
-     * Forgets a session, unless a newer one for the account has replaced it. In a cluster its
-     * account is released, whether or not a newer one replaced it: the newer one waits for that.
-     */
-    void removeSession(uint accountId, Kickable session)
-    {
-        if (auto current = accountId in sessions)
-            if (*current is session)
-                sessions.remove(accountId);
-        if (auto serial = session in serials)
-        {
-            if (cluster.releaseSession !is null)
-            {
-                // Another node may load the account's characters next: they are saved first. The release waits
-                // for the writes queued until now (`releaseSettledSessions`), not the game loop, and not for
-                // writes queued after it.
-                if (writer is null || writer.writtenThrough(writer.mark))
-                    cluster.releaseSession(accountId, *serial);
-                else
-                    releasesAfterWrites ~= PendingRelease(accountId, *serial, writer.mark, MonoTime.currTime);
-            }
-            grantedSerials.remove(*serial);
-            serials.remove(session);
-        }
-    }
-
-    private static struct PendingRelease
-    {
-        uint account;
-        ulong serial;
-        ulong mark;    // the newest write queued as it left (`Writer.mark`): its saves among them
-        MonoTime left; // when it left
-    }
-    private PendingRelease[] releasesAfterWrites;
-
-    /// Releases each account `removeSession` kept once the writes queued as it left are written.
-    private void releaseSettledSessions()
-    {
-        if (!releasesAfterWrites.length)
-            return;
-        PendingRelease[] waiting;
-        foreach (release; releasesAfterWrites)
-            if (writer is null || writer.writtenThrough(release.mark))
-            {
-                // A release waits a tick or two for its saves: only a longer wait is told.
-                if (MonoTime.currTime - release.left >= 500.msecs)
-                    imported!"dmangos.log".info!"account %s released now that its saves are written"(release.account);
-                cluster.releaseSession(release.account, release.serial);
-            }
-            else
-                waiting ~= release;
-        releasesAfterWrites = waiting;
-    }
 
     /**
      * Waits until every write queued so far is in the database (docs/DESIGN.md, step 6): before another
@@ -3601,26 +3484,6 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
     }
     private MonoTime lastSettleWarning;
 
-    /// See `SessionHandler.sessionGranted`.
-    void sessionGranted(uint account, ulong serial)
-    {
-        if (auto session = account in sessions)
-            if (serials.get(*session, 0) == serial)
-            {
-                grantedSerials[serial] = true;
-                session.admit();
-            }
-    }
-
-    private bool[ulong] grantedSerials; // the sessions a coordinator let into the world
-
-    /// See `SessionHandler.sessionEvicted`.
-    void sessionEvicted(uint account, ulong serial)
-    {
-        foreach (session, s; serials)
-            if (s == serial)
-                return session.kick("logged in on another node of the realm");
-    }
 
 
     /// ditto
@@ -3653,7 +3516,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
     {
         import dmangos.world.session : WorldSession;
 
-        foreach (session; sessions.values)
+        foreach (session; sessions.allSessions)
             if (auto world = cast(WorldSession) session)
                 if (auto character = world.inWorld)
                     character.honorReckoned();
@@ -3677,22 +3540,6 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
             runHonorMaintenance(this);
         catch (Exception e)
             error!"honor maintenance failed: %s"(e.msg);
-    }
-
-    void kickAll(string reason)
-    {
-        foreach (session; sessions.values)
-            session.kick(reason);
-    }
-
-    /// See `SessionHandler.claimAll`: every session of this node, again.
-    void claimAll()
-    {
-        if (cluster.claimSession is null)
-            return;
-        foreach (account, session; sessions)
-            if (auto serial = session in serials)
-                cluster.claimSession(account, *serial, (*serial in grantedSerials) !is null);
     }
 
     package(dmangos.world) CreaturePools creaturePools;

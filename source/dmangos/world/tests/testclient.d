@@ -97,14 +97,14 @@ final class TestPlayerRelay : PlayerRelay
 
     void toHome(ushort, uint account, ushort opcode, const(ubyte)[] body_)
     {
-        (cast(WorldSession) home.sessionOf(account)).fromOwner(opcode, body_);
+        (cast(WorldSession) home.sessions.sessionOf(account)).fromOwner(opcode, body_);
     }
 
     void toOwner(ushort, uint, ushort opcode, const(ubyte)[] body_) { remote.fromHome(opcode, body_); }
     void disconnect(ushort, uint) { remote.clientGone(); }
     void left(ushort, uint account, bool toCharacterScreen)
     {
-        (cast(WorldSession) home.sessionOf(account)).ownerLeft(toCharacterScreen);
+        (cast(WorldSession) home.sessions.sessionOf(account)).ownerLeft(toCharacterScreen);
     }
     void remoteDone(uint) {}
     void moved(ushort, uint, ushort) {}

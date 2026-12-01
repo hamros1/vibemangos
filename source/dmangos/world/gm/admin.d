@@ -301,7 +301,7 @@ bool rootSelectedPlayer(Character gm, bool root)
 WorldSession connectionOfAccountName(Character gm, string name)
 {
     const found = gm.context.accounts.findAccount(name);
-    return found.isNull ? null : cast(WorldSession) gm.context.sessionOfAccount(found.get.id);
+    return found.isNull ? null : cast(WorldSession) gm.context.sessions.sessionOfAccount(found.get.id);
 }
 
 /// ditto: its character, if it is in the world here.
@@ -366,7 +366,7 @@ void disconnectSession(Character gm, WorldSession connection)
 /// Disconnects every session from `ip`.
 void disconnectUsersWithIP(Character gm, string ip)
 {
-    auto sessions = gm.context.sessionsFrom(ip);
+    auto sessions = gm.context.sessions.sessionsFrom(ip);
     foreach (session; sessions)
         if (auto connection = cast(WorldSession) session)
             gm.disconnectSession(connection);

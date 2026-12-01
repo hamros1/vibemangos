@@ -321,7 +321,7 @@ private int run(WorldConfig config, string configPath, Battlegroup pool = null, 
         else
         {
             error!"cluster: this node's lease lapsed: every session ends, and nothing more is written"();
-            context.kickAll("this server lost contact with the rest of the realm");
+            context.sessions.kickAll("this server lost contact with the rest of the realm");
         }
         leaseHeld = false;
     }
@@ -337,7 +337,7 @@ private int run(WorldConfig config, string configPath, Battlegroup pool = null, 
         const incarnation = ClusterNode.newIncarnation(config.writeLog.length ? config.writeLog ~ ".incarnation" : null);
         cluster = new ClusterNode(config.cluster, incarnation, &clusterClock,
             (host, port, session) => server.connect(host, port, session, linkIdle),
-            () => LoadReport(cast(uint) tickAverageUs, cast(uint) context.sessionCount, cast(uint) context.objectCount,
+            () => LoadReport(cast(uint) tickAverageUs, cast(uint) context.sessions.sessionCount, cast(uint) context.objectCount,
                 cast(uint) min(writer.databaseSilentFor.total!"msecs", uint.max)),
             setup, config.realmId);
         // While its database takes none of its writes, the node refuses logins and holds arrivals.
@@ -486,7 +486,7 @@ private int run(WorldConfig config, string configPath, Battlegroup pool = null, 
             return writer.now + (ends > at ? (ends - at).total!"hnsecs" : -1);
         };
         // One login per account across the cluster, and members' ids from the coordinator's blocks.
-        cluster.sessions = context;
+        cluster.sessions = context.sessions;
         context.cluster.claimSession = (uint account, ulong serial, bool held) => cluster.claimSession(account, serial, held);
         context.cluster.releaseSession = (uint account, ulong serial) => cluster.releaseSession(account, serial);
         if (!cluster.isCoordinator)
@@ -599,7 +599,7 @@ private int run(WorldConfig config, string configPath, Battlegroup pool = null, 
                 lastMetrics = now;
                 const writes = writer.statistics;
                 info!"%s; world: %s players, %s objects, %s ticking; writes: %s waiting, %s written, %s replaced, %s failed, %s retried%s"(
-                    metrics.report(&server.busy), context.sessionCount, context.objectCount, context.tickingCount,
+                    metrics.report(&server.busy), context.sessions.sessionCount, context.objectCount, context.tickingCount,
                     writes.waiting, writes.written, writes.replaced, writes.failed, writes.retried,
                     writes.stalled ? " (the database is unavailable)" : "");
                 if (cluster !is null)
@@ -639,12 +639,12 @@ private int run(WorldConfig config, string configPath, Battlegroup pool = null, 
             if (ownsRealm() && now - lastPopulation >= 1.minutes)
             {
                 lastPopulation = now;
-                realm.updatePopulation(context.sessionCount, config.playerLimit);
+                realm.updatePopulation(context.sessions.sessionCount, config.playerLimit);
             }
             if (ownsRealm() && now - lastUptime >= uptimeInterval)
             {
                 lastUptime = now;
-                realm.updateUptime(cast(uint) context.peakSessions);
+                realm.updateUptime(cast(uint) context.sessions.peakSessions);
             }
         });
     if (cluster !is null && !cluster.isCoordinator)
@@ -698,7 +698,7 @@ private int run(WorldConfig config, string configPath, Battlegroup pool = null, 
     if (sharedLease !is null && sharedLease.fenced)
         return restartExitCode;
     if (ownsRealm())
-        realm.updateUptime(cast(uint) context.peakSessions);
+        realm.updateUptime(cast(uint) context.sessions.peakSessions);
     return context.restartRequested ? restartExitCode : 0;
 }
 
