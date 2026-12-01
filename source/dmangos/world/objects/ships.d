@@ -68,7 +68,7 @@ final class Ships
             {
                 const spawn = &env.worldData.gameObjectSpawns[index];
                 const proto = spawn.entry in env.worldData.gameObjectTemplates;
-                if (proto is null || proto.type != GameObjectType.transport || proto.data[1] || spawn.respawnSeconds < 0)
+                if (proto is null || proto.type != GameObjectType.transport || proto.transport.pause || spawn.respawnSeconds < 0)
                     continue;
                 const path = ElevatorPath(env.clientData.transportFrames(spawn.entry), spawn.worldRotation);
                 if (path.travelsAcross(cellSize))

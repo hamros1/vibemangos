@@ -252,10 +252,11 @@ final class ObjectUse
         if (go is null || go.type != GameObjectType.meetingStone || !withinInteraction(go, 2))
             return;
         // Within the stone's levels (data 0 and 1: patch 1.5.0 raised them; docs/research/rules-verification.md, 612).
-        const minLevel = cast(uint) go.template_.data[0], maxLevel = cast(uint) go.template_.data[1];
+        const stone = go.template_.meetingStone;
+        const minLevel = stone.minLevel, maxLevel = stone.maxLevel;
         if (me.player.data.level < minLevel || (maxLevel && me.player.data.level > maxLevel))
             return;
-        me.grouping.groupCommand(GroupOp.meetingStoneJoin, 0, null, null, go.template_.data[2], me.player.data.classId);
+        me.grouping.groupCommand(GroupOp.meetingStoneJoin, 0, null, null, stone.area, me.player.data.classId);
     }
 
     /// Out of the meeting stone's queue.
@@ -335,7 +336,7 @@ final class ObjectUse
             // Its own gossip menu (`gossipID`, data 3) with its quests; without one, its quests alone.
             QuestGiver giver;
             const hasQuests = me.quests.giverNear(go.guid, 0, giver);
-            if (const menu = go.template_.data[3])
+            if (const menu = go.template_.questGiver.gossip)
                 return sendGameObjectGossip(go, menu, hasQuests ? &giver : null);
             if (hasQuests)
             {
@@ -346,35 +347,35 @@ final class ObjectUse
         }
         case GameObjectType.goober:
         {
-            const t = go.template_;
+            const t = go.template_.goober;
             go.activateGoober(me.map);
             me.map.wake(go.guid);
-            if (const event = t.data[2]) // its event (`eventId`): the dungeon's script, the event's database script
+            if (const event = t.event) // the dungeon's script, the event's database script
                 scripting.scriptedEvent(event, me.map, me.player.guid, go.guid);
-            if (const page = t.data[7]) // show the page
+            if (t.page) // show the page
             {
                 me.deliver(imported!"dmangos.protocol.gameobject".gameObjectPageText(go.guid));
             }
             // A quest objective: only while the quest it is for is under way.
-            const questId = t.data[1];
+            const questId = t.quest;
             if (questId > 0 && env.worldData.quests.quest(questId) !is null
                 && me.quests.questState(questId) != QuestState.incomplete)
                 return;
             rewardAtCast(go);
-            spellId = t.data[10];
+            spellId = t.spell;
             break;
         }
         case GameObjectType.spellCaster:
         {
             // A mage's portal, a Lightwell: its spell on its user, of its owner's party if it says (CMaNGOS's
             // `GAMEOBJECT_TYPE_SPELLCASTER` use); its charges spent, it is locked.
-            const t = go.template_;
+            const t = go.template_.spellCaster;
             if (go.values.get!GAMEOBJECT_FLAGS & goFlagLocked)
                 return;
-            if (t.data[2] && go.owner != me.player.guid && !context.sameGroup(go.owner, me.player.guid))
+            if (t.partyOnly && go.owner != me.player.guid && !context.sameGroup(go.owner, me.player.guid))
                 return;
-            spellId = t.data[0];
-            if (t.data[1] > 0 && ++go.casterUses >= t.data[1])
+            spellId = t.spell;
+            if (t.charges > 0 && ++go.casterUses >= t.charges)
             {
                 go.values.set!GAMEOBJECT_FLAGS(go.values.get!GAMEOBJECT_FLAGS | goFlagLocked);
                 me.map.flushGameObject(go);
@@ -382,7 +383,7 @@ final class ObjectUse
             break;
         }
         case GameObjectType.camera:
-            if (const cinematic = go.template_.data[1])
+            if (const cinematic = go.template_.camera.cinematic)
             {
                 me.deliver(imported!"dmangos.protocol.packet".packet(ServerTriggerCinematic(cinematic)));
             }
@@ -409,7 +410,7 @@ final class ObjectUse
 
         enum ubyte standStateSitLowChair = 4;
         const t = go.template_;
-        const slots = t.data[0] > 0 ? t.data[0] : 1;
+        const slots = t.chair.slots > 0 ? t.chair.slots : 1;
         // The nearest slot: the slots side by side across its width (its size).
         const at = go.position;
         const width = t.size;
@@ -429,7 +430,7 @@ final class ObjectUse
         import dmangos.world.objects.movement : Position;
 
         me.travel.teleportTo(me.player.data.map, Position(bestX, bestY, at.z, at.orientation)); // a teleport on the same map
-        const state = cast(ubyte)(standStateSitLowChair + t.data[1]);
+        const state = cast(ubyte)(standStateSitLowChair + t.chair.height);
         me.player.values.setByte!UNIT_FIELD_BYTES_1(0, state);
         me.deliver(imported!"dmangos.protocol.packet".packet(ServerStandStateUpdate(state)));
         me.flushPlayerChanges();
@@ -673,10 +674,10 @@ final class ObjectUse
         uint trapEntry;
         switch (go.type)
         {
-        case GameObjectType.button: trapEntry = go.template_.data[3]; break;
+        case GameObjectType.button: trapEntry = go.template_.button.linkedTrap; break;
         case GameObjectType.chest: trapEntry = go.template_.chest.linkedTrap; break;
-        case GameObjectType.spellFocus: trapEntry = go.template_.data[2]; break;
-        case GameObjectType.goober: trapEntry = go.template_.data[12]; break;
+        case GameObjectType.spellFocus: trapEntry = go.template_.spellFocus.linkedTrap; break;
+        case GameObjectType.goober: trapEntry = go.template_.goober.linkedTrap; break;
         default: return;
         }
         const trapTemplate = trapEntry ? trapEntry in env.worldData.gameObjectTemplates : null;
@@ -697,7 +698,7 @@ final class ObjectUse
                 }
         if (trap !is null)
             return context.trapSprung(me.map, me, trap);
-        if (const spell = trapTemplate.data[3])
+        if (const spell = trapTemplate.trap.spell)
             me.spells.castTriggeredAt(spell, me.player.guid);
     }
 
@@ -796,7 +797,7 @@ final class ObjectUse
                             return true;
             return false;
         case GameObjectType.goober:
-            if (t.data[1] > 0 && me.quests.questState(t.data[1]) == QuestState.incomplete)
+            if (t.goober.quest > 0 && me.quests.questState(t.goober.quest) == QuestState.incomplete)
                 return true;
             return me.quests.needsCreatureOrGo(-cast(int) t.entry);
         default:

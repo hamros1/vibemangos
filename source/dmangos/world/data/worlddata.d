@@ -1294,15 +1294,16 @@ final class WorldData
                 continue;
             }
             PathNode[] path;
-            foreach (point; client.taxiPathPoints.get(cast(uint) t.data[0], null))
+            const ship = t.moTransport;
+            foreach (point; client.taxiPathPoints.get(ship.taxiPath, null))
                 path ~= PathNode(point.mapId, point.x, point.y, point.z, point.actionFlag, point.delay);
-            auto frames = generatePath(path, t.data[1], t.data[2], period);
+            auto frames = generatePath(path, ship.moveSpeed, ship.accelRate, period);
             if (frames.length == 0 || period == 0)
             {
-                warning!"transport %s (%s): taxi path %s gives no schedule"(entry, name, t.data[0]);
+                warning!"transport %s (%s): taxi path %s gives no schedule"(entry, name, ship.taxiPath);
                 continue;
             }
-            const minimum = roundTime(generatePath(path, t.data[1], t.data[2]));
+            const minimum = roundTime(generatePath(path, ship.moveSpeed, ship.accelRate));
             info!"transport %s (%s): %s path nodes, %s key frames, round %s ms (the path alone: %s ms)"(entry, name,
                 path.length, frames.length, period, minimum);
             ships ~= Ship(entry, name, period, frames, minimum);

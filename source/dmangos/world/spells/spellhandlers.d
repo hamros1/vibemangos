@@ -1765,7 +1765,7 @@ package(dmangos.world):
         {
             if (hole.holeMaxCatches == 0)
             {
-                const least = hole.template_.data[2], most = hole.template_.data[3];
+                const least = hole.template_.fishingHole.minOpens, most = hole.template_.fishingHole.maxOpens;
                 hole.holeMaxCatches = most > least ? uniform!"[]"(least, most, me.map.random) : (least > 0 ? least : 1);
             }
             auto fromHole = me.objects.makeLoot(hole);

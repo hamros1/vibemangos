@@ -201,7 +201,7 @@ final class Professions
                 continue;
             const p = object.position;
             const distance = (p.distanceSq(at)) ^^ 0.5f;
-            if (focusInReach(template_.type, template_.data[0], template_.data[1], focus, distance, reach))
+            if (focusInReach(template_.type, template_.spellFocus.focus, template_.spellFocus.distance, focus, distance, reach))
                 return SpellCastResult.ok;
         }
         return SpellCastResult.requiresSpellFocus;

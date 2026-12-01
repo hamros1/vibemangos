@@ -320,7 +320,7 @@ final class RemoteSpells
         else
         {
             object.activateGoober(map_);
-            if (const event = object.template_.data[2])
+            if (const event = object.template_.goober.event)
                 scripting.scriptedEvent(event, map_, casterGuid, object.guid);
         }
         map_.wake(object.guid);
