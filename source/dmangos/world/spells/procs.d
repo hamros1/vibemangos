@@ -374,20 +374,20 @@ final class Procs
         foreach (c; casts)
             if (const spell = env.worldData.spells.spell(c.spell))
             {
-                me.procAuraSpell = c.by;
+                me.classRules.procAuraSpell = c.by;
                 scope (exit)
-                    me.procAuraSpell = null;
+                    me.classRules.procAuraSpell = null;
                 auto custom = c.custom;
                 custom.by = c.by;
                 if (other.replica !is null && c.target == other.combatGuid && !me.map.unit(c.target))
                 {
                     if (procTargetsCaster(*spell))
-                        me.castCustom(spell, SpellTargets(TargetFlags.unit, me.player.guid), custom);
+                        me.classRules.castCustom(spell, SpellTargets(TargetFlags.unit, me.player.guid), custom);
                     else
                         me.castProcAtReplica(spell, other.replica, custom);
                 }
                 else
-                    me.castCustom(spell, SpellTargets(TargetFlags.unit, c.target ? c.target : me.player.guid), custom);
+                    me.classRules.castCustom(spell, SpellTargets(TargetFlags.unit, c.target ? c.target : me.player.guid), custom);
             }
     }
 
@@ -415,7 +415,7 @@ final class Procs
         const hit = ProcHit(spell, ProcEx.normalHit, damage, 0, damage != 0);
         me.auras.procAuras(ProcFlag.dealHarmfulPeriodic, victim, hit);
         if (victim.alive)
-            me.victimAuraProcs(victim, ProcFlag.dealHarmfulPeriodic, hit);
+            me.classRules.victimAuraProcs(victim, ProcFlag.dealHarmfulPeriodic, hit);
     }
 
     /// What effect `i` of an aura that procced does; true if it did anything (then a charge goes).
@@ -425,7 +425,7 @@ final class Procs
         {
         case AuraType.procTriggerSpell:
             auto c = ProcCast(aura.spell.triggerSpell[i], other ? other.combatGuid : me.player.guid);
-            if (!me.classProcTrigger(aura, i, hit, other, c))
+            if (!me.classRules.procTrigger(aura, i, hit, other, c))
                 return false;
             const trigger = env.worldData.spells.spell(c.spell);
             // An extra swing grants no more of them (CMaNGOS's `m_extraAttacksExecuting`).
@@ -434,13 +434,13 @@ final class Procs
             casts ~= c;
             return true;
         case AuraType.dummy:
-            return me.classDummyProc(aura, i, hit, other, casts);
+            return me.classRules.dummyProc(aura, i, hit, other, casts);
         case AuraType.overrideClassScripts:
-            return me.classScriptProc(aura, i, hit, other, casts);
+            return me.classRules.scriptProc(aura, i, hit, other, casts);
         case AuraType.addFlatModifier, AuraType.addPctModifier: // their charges go as the spells they change are cast
             return false;
         case AuraType.modMeleeHaste: // Blade Flurry, Flurry
-            return me.classHasteProc(aura, i, hit, other, casts);
+            return me.classRules.hasteProc(aura, i, hit, other, casts);
         default:
             return aura.charges != 0; // a proc that only counts (`HandleNULLProc`): a charge goes
         }

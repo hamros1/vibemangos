@@ -1424,7 +1424,7 @@ unittest
         target.values.set!UNIT_FIELD_HEALTH(1000u);
         const spell = source.context.spellInfo(frostbolt);
         const flight = cast(int)(18_000 / spell.casting.speed);
-        const castResult = caster.castCustom(frostbolt, guid, CustomValues(alwaysHits: true));
+        const castResult = caster.classRules.castCustom(frostbolt, guid, CustomValues(alwaysHits: true));
         assert(flight > 100 && castResult == SpellCastResult.ok && caster.missileOnTheWay(spell, guid));
         client.session.update((flight / 2).msecs);
 

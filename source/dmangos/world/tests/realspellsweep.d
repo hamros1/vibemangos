@@ -639,7 +639,7 @@ private struct Sweeper
         {
             import dmangos.world.spells.aurastate : AuraState;
 
-            me.modifyAuraState(cast(AuraState) s.casterAuraState, true);
+            me.classRules.modifyAuraState(cast(AuraState) s.casterAuraState, true);
         }
         enum uint healthless20Percent = 2;
         if (s.casting.targetAuraState == healthless20Percent && enemy)

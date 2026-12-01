@@ -672,7 +672,7 @@ unittest
         {
             healFull(w, hogger);
             setPower(who, Power.rage, 1000);
-            me.swingDodgedBy(hogger, MeleeHitOutcome.dodge); // the dodge Overpower needs
+            me.classRules.swingDodgedBy(hogger, MeleeHitOutcome.dodge); // the dodge Overpower needs
             who.read();
             w.now += 6.seconds;
             w.castAt(who, 11585, hogger);
@@ -883,7 +883,7 @@ unittest
         const r = w.castAt(who, 11601, kobold);
         assert(r == SpellCastResult.ok, format!"after a %s: %s"(outcome, r));
     }
-    me.updateReactives(4000); // four seconds on (no map update: Hogger would swing again)
+    me.classRules.updateReactives(4000); // four seconds on (no map update: Hogger would swing again)
     w.now += 6.seconds;
     assert(w.castAt(who, 11601, kobold) == SpellCastResult.casterAuraState, "the state lasts a while only");
 }
@@ -2056,7 +2056,7 @@ unittest
         const r = w.castAt(who, counterattack, hogger);
         assert(r == SpellCastResult.ok, format!"Counterattack after a parry: %s"(r));
     }
-    who.session.inWorld.updateReactives(5000);
+    who.session.inWorld.classRules.updateReactives(5000);
     struck(w, who, hogger, MeleeHitOutcome.dodge);
     w.now += 6.seconds;
     assert(w.castAt(who, counterattack, hogger) == SpellCastResult.casterAuraState, "Counterattack: not after a dodge");

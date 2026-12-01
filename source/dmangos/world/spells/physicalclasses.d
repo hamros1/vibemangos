@@ -35,13 +35,13 @@ mixin template PhysicalClassRules()
      * A warrior's, rogue's or hunter's dummy effect: Last Stand ("temporarily grants you 30% of your maximum hit
      * points": 12976 by that amount). True if it is one.
      */
-    package bool physicalClassDummy(const(SpellInfo)* spell, size_t i, UnitRef target, int value)
+    package(dmangos.world) bool physicalClassDummy(const(SpellInfo)* spell, size_t i, UnitRef target, int value)
     {
         enum uint lastStand = 12975, lastStandHealth = 12976;
         if (spell.id == lastStand)
         {
             const health = cast(int)(player.values.get!UNIT_FIELD_MAXHEALTH * 30 / 100);
-            castCustom(lastStandHealth, player.guid, CustomValues.first(health));
+            classRules.castCustom(lastStandHealth, player.guid, CustomValues.first(health));
             return true;
         }
         return false;
@@ -52,14 +52,14 @@ mixin template PhysicalClassRules()
      * theirs, `casts` then whether `c` is still cast. Improved Sap's "return to stealth mode": the highest Stealth
      * known, its cooldown over (its trigger, 14093, is no stealth).
      */
-    package bool physicalClassProcTrigger(Aura aura, ref procs.ProcCast c, out bool casts)
+    package(dmangos.world) bool physicalClassProcTrigger(Aura aura, ref procs.ProcCast c, out bool casts)
     {
         import dmangos.scripting.api : EntityRef;
 
         enum uint improvedSapStealth = 14093, stealthFirstRank = 1784;
         if (c.spell == improvedSapStealth)
         {
-            hostCastHighestRank(EntityRef(player.guid), stealthFirstRank, true);
+            classRules.hostCastHighestRank(EntityRef(player.guid), stealthFirstRank, true);
             return true;
         }
         return false;
@@ -70,7 +70,7 @@ mixin template PhysicalClassRules()
      * Aspect of the Cheetah and Aspect of the Pack by 6%" on their speed, the first effect (the talent's data names
      * the second, their daze's trigger).
      */
-    package void physicalClassAuraValues(const(SpellInfo)* spell, ref int[3] values)
+    package(dmangos.world) void physicalClassAuraValues(const(SpellInfo)* spell, ref int[3] values)
     {
         import dmangos.world.spells.classspells : ofFamily;
         import dmangos.world.spells.modifiers : SpellModOp;
@@ -118,7 +118,7 @@ mixin template PhysicalClassRules()
                         && (aura.misc(k) == 4086 || aura.misc(k) == 4087) && affects(aura, k, *heal.spell))
                 {
                     if (uniform01(map.random) * 100 < aura.amount[k])
-                        castCustom(cleansing, target.combatGuid);
+                        classRules.castCustom(cleansing, target.combatGuid);
                     return;
                 }
     }
@@ -149,12 +149,12 @@ mixin template PhysicalClassRules()
             if ((sting.effects & (1 << k)) && sting.type(k) == AuraType.modStat && sting.misc(k) == 0)
                 strength = sting.amount[k];
         if (strength < 0)
-            castCustom(staminaReduced, target.combatGuid, CustomValues.first(strength * percent / 100));
+            classRules.castCustom(staminaReduced, target.combatGuid, CustomValues.first(strength * percent / 100));
     }
 
     /// This hunter's Scorpid Sting left `target`: the stamina Improved Scorpid Sting took goes with it ("targets
     /// affected by your Scorpid Sting").
-    package void scorpidStingLost(Creature target, Aura sting)
+    package(dmangos.world) void scorpidStingLost(Creature target, Aura sting)
     {
         import dmangos.world.spells.classspells : ofFamily;
 

@@ -290,14 +290,14 @@ struct UnitRef
     void auraDiedWith(Creature target, Aura aura)
     {
         if (kind == UnitKind.player)
-            session.classCreatureDiedWith(target, aura);
+            session.classRules.creatureDiedWith(target, aura);
     }
 
     /// An aura this unit cast on `target` ended.
     void auraEndedOn(Creature target, Aura aura)
     {
         if (kind == UnitKind.player)
-            session.classCreatureAuraLost(target, aura);
+            session.classRules.creatureAuraLost(target, aura);
     }
 
 
@@ -771,7 +771,7 @@ private void deathProcs(Creature creature, Map map)
         if ((aura.spell.casting.procFlags & ProcFlag.kill) && aura.has(AuraType.procTriggerSpell))
             if (auto caster = cast(Character) map.find(aura.caster))
                 if (caster.player !is null && caster.player.alive)
-                    caster.deathAuraProc(aura);
+                    caster.classRules.deathAuraProc(aura);
 }
 
 /**

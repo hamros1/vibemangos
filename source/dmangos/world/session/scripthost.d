@@ -216,10 +216,10 @@ mixin template SessionScripting()
         bool hostHasAura(EntityRef who, uint spell) { return this.outer.hostHasAura(who, spell); }
         ActionResult hostModifyThreat(EntityRef creature, EntityRef target, int percent) { return this.outer.hostModifyThreat(creature, target, percent); }
         // Class spells (`dmangos.world.spells.classspells`):
-        ActionResult hostCastCustom(EntityRef caster, uint spellId, EntityRef target, int[3] values, ubyte which) { return this.outer.hostCastCustom(caster, spellId, target, values, which); }
-        ActionResult hostSetPower(EntityRef who, ubyte power, int value) { return this.outer.hostSetPower(who, power, value); }
+        ActionResult hostCastCustom(EntityRef caster, uint spellId, EntityRef target, int[3] values, ubyte which) { return this.outer.classRules.hostCastCustom(caster, spellId, target, values, which); }
+        ActionResult hostSetPower(EntityRef who, ubyte power, int value) { return this.outer.classRules.hostSetPower(who, power, value); }
         float hostDamageMultiplier(ubyte effect) { return scriptSpell is null || effect > 2 ? 1 : scriptSpell.casting.dmgMultiplier[effect]; }
-        uint hostResetCooldowns(EntityRef who, uint family, uint schoolMask, uint except) { return this.outer.hostResetCooldowns(who, family, schoolMask, except); }
+        uint hostResetCooldowns(EntityRef who, uint family, uint schoolMask, uint except) { return this.outer.classRules.hostResetCooldowns(who, family, schoolMask, except); }
         int hostEffectValue(ubyte effect)
         {
             import dmangos.world.spells.casting : effectValue;
@@ -228,8 +228,8 @@ mixin template SessionScripting()
             return scriptSpell is null || effect > 2 ? 0
                 : effectValue(*scriptSpell, effect, player.data.level, uniform01(map.random));
         }
-        ActionResult hostCastHighestRank(EntityRef who, uint firstRank, bool resetCooldown) { return this.outer.hostCastHighestRank(who, firstRank, resetCooldown); }
-        int hostAffectingAuraTotal(EntityRef who, ubyte auraType) { return scriptSpell is null ? 0 : this.outer.affectingAuraTotal(who, scriptSpell, auraType); }
+        ActionResult hostCastHighestRank(EntityRef who, uint firstRank, bool resetCooldown) { return this.outer.classRules.hostCastHighestRank(who, firstRank, resetCooldown); }
+        int hostAffectingAuraTotal(EntityRef who, ubyte auraType) { return scriptSpell is null ? 0 : this.outer.classRules.affectingAuraTotal(who, scriptSpell, auraType); }
         int hostSpellPower(EntityRef who) { return scriptSpell is null || who.guid != player.guid ? 0 : cast(int) spellDamageBonus(scriptSpell, scriptSpell.casting.school); }
         // Spell scripts of items, quests and the world (`dmangos.world.spells.scriptactions`):
         private imported!"dmangos.world.core.map".Map scriptWorld() { return map; }

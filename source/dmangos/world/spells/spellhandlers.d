@@ -172,9 +172,9 @@ private:
     package(dmangos.world) ulong channelTarget;             // ... at whom
     int channelTimer;                // ... for so many more milliseconds
     package(dmangos.world) Casting nextSwing;               // the spell waiting for the next main-hand swing, if any
-    package MonoTime[uint] spellReadyAt;     // when each spell's cooldown ends
+    package(dmangos.world) MonoTime[uint] spellReadyAt;     // when each spell's cooldown ends
     package MonoTime[uint] categoryReadyAt;  // ... and by category
-    package uint[uint] cooldownCategory;     // spell -> the category its cooldown started (to save and show it)
+    package(dmangos.world) uint[uint] cooldownCategory;     // spell -> the category its cooldown started (to save and show it)
     package uint[uint] cooldownItem;         // spell -> the item it was cast from
     MonoTime gcdReadyAt;             // when category 133's global cooldown ends
 
@@ -862,8 +862,8 @@ private:
         auto c = Casting(spell, targets, 0, itemEntry, triggered, true);
         c.playerHandoff = playerHandoff;
         c.castItemGuid = itemEntry ? itemUse.usingItemGuid : 0;
-        c.custom = pendingCustom; // a cast with amounts of its own (`castCustom`)
-        pendingCustom = typeof(pendingCustom).init;
+        c.custom = classRules.pendingCustom; // a cast with amounts of its own (`castCustom`)
+        classRules.pendingCustom = typeof(classRules.pendingCustom).init;
         // What a cast ends as it starts (`Spell::Prepare`): an item's use, then any action; not a triggered spell's,
         // nor one that is not an action (`SPELL_ATTR_EX2_NOT_AN_ACTION`).
         enum uint notAnAction = 0x10000000;
@@ -998,7 +998,7 @@ private:
                 foreach (other; local[k + 1 .. $])
                     last &= !(other.spell is hit.spell && other.target == hit.target);
                 if (last)
-                    targetTriggers(hit.spell, [hit.target]);
+                    classRules.targetTriggers(hit.spell, [hit.target]);
             }
             if (due.length)
                 flushPlayerChanges();
@@ -2471,7 +2471,7 @@ private:
 
         // What its caster needs of itself (`CasterAuraState`: Revenge, Riposte, Mongoose Bite after a block, a dodge
         // or a parry) and of its target (`TargetAuraState`: Execute under a fifth of its health).
-        if (!triggered && spell.casterAuraState && !hasAuraState(cast(AuraState) spell.casterAuraState))
+        if (!triggered && spell.casterAuraState && !classRules.hasAuraState(cast(AuraState) spell.casterAuraState))
             return SpellCastResult.casterAuraState;
         if (!triggered && spell.casting.targetAuraState && targets.unit && targets.unit != player.guid)
             if (auto other = map.unit(targets.unit))
@@ -2538,7 +2538,7 @@ private:
             return result;
         if (!triggered && !preflight)
         {
-            const classResult = classCastCheck(spell, targets); // `dmangos.world.spells.classspells`
+            const classResult = classRules.castCheck(spell, targets); // `dmangos.world.spells.classspells`
             if (classResult != SpellCastResult.ok)
                 return classResult;
         }
@@ -3358,7 +3358,7 @@ private:
         }
         map.sendToWatchers(this, spellGoPacket(player.guid, spell.id, displayedResults, displayTargets),
             true);
-        spellCastScript(spell, c.targets.unit ? c.targets.unit : player.guid); // `OnCast`
+        classRules.spellCastScript(spell, c.targets.unit ? c.targets.unit : player.guid); // `OnCast`
         // A hostile spell landed on another player (a duel, world PvP): what that ends (`HOSTILE_ACTION`).
         foreach (r; results)
             if (r.miss == SpellMissInfo.none && r.guid != player.guid)
@@ -3521,7 +3521,7 @@ private:
         ulong[] landed, dodgedBy;
         foreach (r; results)
         {
-            spellLandedScript(spell, r.guid, r.miss != SpellMissInfo.none);
+            classRules.spellLandedScript(spell, r.guid, r.miss != SpellMissInfo.none);
             if (r.miss == SpellMissInfo.none)
                 landed ~= r.guid;
             else if (r.miss == SpellMissInfo.dodge && spell.casting.dmgClass == DamageClass.melee)
@@ -3530,7 +3530,7 @@ private:
         spellThreatBonus(spell, landed, results.length);
         landedWithoutDamageProcs(spell, c.triggered, landed);
         trapEffectLanded(spell, landed); // Entrapment (dmangos.world.spells.physicalclasses)
-        classAfterEffects(spell, landed, dodgedBy);
+        classRules.afterEffects(spell, landed, dodgedBy);
         harmlessHitProcs(spell, landed);
         flushPlayerChanges();
         if (pendingHits.length > pendingBefore)
@@ -3573,7 +3573,7 @@ private:
 
         const school = spell.casting.school;
         auto hit = &remote.hit;
-        const value = classSchoolDamage(spell, hit.effect, hit.target, effectAmount(spell, hit.effect));
+        const value = classRules.schoolDamage(spell, hit.effect, hit.target, effectAmount(spell, hit.effect));
         const base = max(0, value) + spellDamageBonus(spell, school);
         const damage = SpellBounce(spell.casting.dmgMultiplier[hit.effect], remote.bounce)
             .scale(spellMod(SpellModOp.damage, spell, base));
@@ -3586,7 +3586,7 @@ private:
         hit.amount = damage * player.damageMods.school[school] * versus;
         hit.threatFactor = player.damageMods.threat[school] * threatFactor(spell);
         hit.critChance = spellCritOf(spell);
-        hit.frozenCritBonus = frozenTargetCritBonus(spell);
+        hit.frozenCritBonus = classRules.frozenTargetCritBonus(spell);
         hit.resistanceModifier = player.auras.totalByMiscMask(AuraType.modTargetResistance, 1 << school);
         hit.suppressProcs = c.custom.by !is null;
         hit.critBonusFlat = spellMod(SpellModOp.critDamageBonus, spell, 0.0f);
@@ -3601,10 +3601,10 @@ private:
 
         auto hit = &remote.hit;
         const i = hit.effect;
-        const outer = effectCustom;
-        effectCustom = c.custom;
+        const outer = classRules.effectCustom;
+        classRules.effectCustom = c.custom;
         scope (exit)
-            effectCustom = outer;
+            classRules.effectCustom = outer;
         auto me = Caster.of(this);
         hit.casterLevel = player.data.level;
         hit.hitBonus = spellHitBonusOf(spell);
@@ -3718,9 +3718,9 @@ private:
         import dmangos.world.spells.caster : Caster;
         import dmangos.world.spells.damage : rollHealing, SpellBounce;
 
-        effectCustom = c.custom;
+        classRules.effectCustom = c.custom;
         scope (exit)
-            effectCustom = typeof(effectCustom).init;
+            classRules.effectCustom = typeof(classRules.effectCustom).init;
         const value = spellMod(SpellModOp.damage, spell, effectAmount(spell, remote.heal.effect));
         if (value > 0)
         {
@@ -3752,7 +3752,7 @@ private:
      */
     package(dmangos.world) int effectAmount(const(SpellInfo)* spell, size_t i)
     {
-        int base = effectCustom.has(i) ? effectCustom.values[i] : effectValue(*spell, i, player.data.level, uniform01(map.random));
+        int base = classRules.effectCustom.has(i) ? classRules.effectCustom.values[i] : effectValue(*spell, i, player.data.level, uniform01(map.random));
         if (castCombo)
         {
             base += cast(int)(spell.casting.pointsPerComboPoint[i] * castCombo);
@@ -4010,7 +4010,7 @@ private:
     /// The combo points (0 to 5) on `comboTarget`, built by Sinister Strike and the like, spent by finishing moves.
     package(dmangos.world) ubyte comboPoints;
     package(dmangos.world) ulong comboTarget;     /// ditto: whom they are on
-    private ubyte castCombo; // the points the finishing move being cast uses (its value, its duration)
+    package(dmangos.world) ubyte castCombo; // the points the finishing move being cast uses (its value, its duration)
 
     /// A finishing move: it uses the combo points (`SPELL_ATTR_EX_FINISHING_MOVE_DAMAGE`, `_DURATION`).
     package(dmangos.world) static bool usesComboPoints(const ref SpellInfo spell) pure nothrow @nogc @safe
@@ -4188,7 +4188,7 @@ private:
                         && (aura.effects & (1 << i)) && affects(aura, i, *spell))
                 {
                     // (a spell a dummy effect casts is its caster's: Holy Light's heal spends Divine Favor)
-                    const owner = castingFor !is null ? castingFor.id : spell.id;
+                    const owner = classRules.castingFor !is null ? classRules.castingFor.id : spell.id;
                     if (!chargedModsUsed.canFind!(u => u.aura is aura && u.spell == owner))
                         chargedModsUsed ~= ChargedModUse(aura, owner);
                     break;
@@ -4227,7 +4227,7 @@ private:
     /// An effect's value with the modifiers of its own index and of all effects (and the class rules': Permafrost).
     package(dmangos.world) int effectMod(const(SpellInfo)* spell, size_t i, int value)
     {
-        return spellMod(SpellModOp.allEffects, spell, classEffectMod(spell, i, spellMod(effectOp(i), spell, value)));
+        return spellMod(SpellModOp.allEffects, spell, classRules.classEffectMod(spell, i, spellMod(effectOp(i), spell, value)));
     }
 
     /// `SPELL_EFFECT_DISPEL` by this player at `target` (0: itself) (`dmangos.world.spells.auraapplication.dispel`).
@@ -4317,7 +4317,7 @@ private:
         if (victim && (spell.casting.dmgClass == DamageClass.melee || spell.casting.dmgClass == DamageClass.ranged))
             chance = critChance(player.fighter, victim.fighter, spell.casting.dmgClass == DamageClass.ranged
                 ? AttackType.ranged : AttackType.mainHand) + spellMod(SpellModOp.critChance, spell, 0);
-        return chance + classCritBonus(spell, victim);
+        return chance + classRules.critBonus(spell, victim);
     }
 
     /// Whether `spell` is a melee or ranged ability: it crits as its weapon does.
@@ -4741,7 +4741,7 @@ private:
 
     /// A school's damage to a creature (`dmangos.world.spells.damage.spellDamage`; `periodic`: a persistent area's
     /// tick). Returns the damage dealt.
-    package uint spellDamage(const(SpellInfo)* spell, Creature victim, uint damage, uint school, bool withBonus = true,
+    package(dmangos.world) uint spellDamage(const(SpellInfo)* spell, Creature victim, uint damage, uint school, bool withBonus = true,
         int modOp = -1, bool periodic = false)
     {
         import dmangos.world.spells.caster : Caster;
@@ -4781,7 +4781,7 @@ private:
                 fixed += v;
         }
         // The fixed bonus is by the weapon percentage too, but Ambush's by its own (`EffectWeaponDmg`).
-        const bonusFactor = classWeaponBonusFactor(spell);
+        const bonusFactor = classRules.weaponBonusFactor(spell);
         damage = damage * percent / 100 + fixed * (bonusFactor ? bonusFactor : percent / 100);
         // The ability's damage modifiers (Aggression, Opportunity: "increases the damage of your Sinister Strike"),
         // then what the auras of both make of a blow of its school, as of a swing (Enrage's more, Hemorrhage's).
@@ -4846,7 +4846,7 @@ private:
             if (guid == player.guid)
                 continue;
             auto victim = map.unit(guid);
-            if (!victim || !victim.alive || !hostileTo(victim))
+            if (!victim || !victim.alive || !classRules.hostileTo(victim))
                 continue;
             auras.procAuras(spellProcFlags(*spell, false, false), victim, ProcHit(spell, ProcEx.normalHit, 0, 0, false));
         }
@@ -4864,7 +4864,7 @@ private:
         const flags = spellProcFlags(*spell, false, false);
         auras.procAuras(flags, victim, hit);
         if (victim.alive)
-            victimAuraProcs(victim, flags, hit);
+            classRules.victimAuraProcs(victim, flags, hit);
     }
 
     /**
@@ -4884,7 +4884,7 @@ private:
         foreach (target; landed)
         {
             auto other = target == player.guid ? unit : map.unit(target);
-            if (target != player.guid && other && hostileTo(other))
+            if (target != player.guid && other && classRules.hostileTo(other))
                 continue; // a harmful one's: `harmlessHitProcs`
             auras.procAuras(spellProcFlags(*spell, true, false), other, ProcHit(spell, ProcEx.normalHit, 0, 0, false));
         }

@@ -129,7 +129,7 @@ final class Melee
             me.flushPlayerChanges();
             return me.dueling.duelLost();
         }
-        if (damage && damage >= health && me.spiritOfRedemption()) // a priest's last breath (Spirit of Redemption)
+        if (damage && damage >= health && me.classRules.spiritOfRedemption()) // a priest's last breath (Spirit of Redemption)
             return;
         const died = damage && damage >= health;
         if (damage)
@@ -395,7 +395,7 @@ package(dmangos.world):
         const hit = ProcHit(null, procExOfSwing(d.outcome), d.damage, cast(ubyte) hand);
         me.auras.procAuras(ProcFlag.dealMeleeSwing, victim, hit);
         if (victim.alive)
-            me.victimAuraProcs(victim, ProcFlag.dealMeleeSwing, hit);
+            me.classRules.victimAuraProcs(victim, ProcFlag.dealMeleeSwing, hit);
     }
 
     /**
@@ -658,7 +658,7 @@ package(dmangos.world):
             equipmentSlotRanged;
 
         enum uint chanceOnHit = 2;
-        me.procHand = type; // Flametongue's speed is its weapon's
+        me.classRules.procHand = type; // Flametongue's speed is its weapon's
         uint[] procs;
         foreach (ubyte slot; 0 .. equipmentSlotEnd)
         {
