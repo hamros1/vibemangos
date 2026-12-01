@@ -72,7 +72,7 @@ private:
     }
 
     /// Sends `SMSG_BUY_FAILED`.
-    void sendBuyError(BuyResult result, const Npc vendor, size_t vendorSlot)
+    package(dmangos.world) void sendBuyError(BuyResult result, const Npc vendor, size_t vendorSlot)
     {
         send(ServerBuyFailed(vendor is null ? 0 : vendor.guid, cast(uint) vendorSlot + 1, result));
     }

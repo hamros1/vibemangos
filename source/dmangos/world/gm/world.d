@@ -531,20 +531,20 @@ bool handleNpcPossessCommand(Character gm)
     auto creature = gm.selectedCreature(true);
     if (creature is null)
         return true;
-    if (!gm.player.alive || !creature.alive || creature.ai is null || (creature.petOwner && creature !is gm.ownPet)
+    if (!gm.player.alive || !creature.alive || creature.ai is null || (creature.petOwner && creature !is gm.pets.ownPet)
         || creature.values.get!UNIT_FIELD_CHARMEDBY)
     {
         gm.redSystemMessage("This creature cannot be possessed.");
         return true;
     }
-    gm.takeCharm(creature, null, true);
+    gm.pets.takeCharm(creature, null, true);
     return true;
 }
 
 /// `.npc unpossess`: the possessed creature let go.
 bool handleNpcUnPossessCommand(Character gm)
 {
-    gm.releaseCharmForHandoff();
+    gm.pets.releaseCharmForHandoff();
     return true;
 }
 
@@ -1287,10 +1287,10 @@ unittest
     npc.ai.react = ReactState.passive;
     gm.write(Opcode.CMSG_SET_SELECTION, ClientGuid(guid));
     gm.say(".npc possess");
-    assert(session.activeMover == guid && npc.values.get!UNIT_FIELD_CHARMEDBY == session.player.guid);
+    assert(session.pets.activeMover == guid && npc.values.get!UNIT_FIELD_CHARMEDBY == session.player.guid);
     assert(gm.read().opcodesOf.canFind(Opcode.SMSG_CLIENT_CONTROL_UPDATE));
     gm.say(".npc unpossess");
-    assert(session.activeMover == 0 && npc.values.get!UNIT_FIELD_CHARMEDBY == 0);
+    assert(session.pets.activeMover == 0 && npc.values.get!UNIT_FIELD_CHARMEDBY == 0);
     assert(npc.values.get!UNIT_FIELD_FACTIONTEMPLATE == faction && !npc.ai.inCombat);
     assert(npc.ai.react == ReactState.passive);
 }

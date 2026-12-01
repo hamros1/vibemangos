@@ -775,7 +775,7 @@ package(dmangos.world):
         if (share.reputationRate > 0)
             me.reputations.rewardKillReputation(share.entry, share.level, share.reputationRate);
         if (share.petShare > 0) // its pet's, before it perhaps passes its pet's level
-            me.petGainsKillXp(KillValue(share.level, share.elite, cast(KillPlace) share.place, share.multiplier),
+            me.pets.gainsKillXp(KillValue(share.level, share.elite, cast(KillPlace) share.place, share.multiplier),
                 share.petShare, share.petHalved);
         if (share.xp)
             me.explorer.giveXP(share.xp, share.victim, share.rate);
@@ -979,7 +979,7 @@ package void rewardCreatureExperience(MapWorld world, Map map, Creature victim, 
             // owner experience: "the Hunter must still kill creatures from which he/she will gain experience"
             // (patch 1.7.0; docs/research/rules-verification.md, 472 and 475).
             if (xp)
-                local.petGainsKillXp(value);
+                local.pets.gainsKillXp(value);
             return local.explorer.giveXP(xp, victim.guid, 1.0f);
         }
         if (world.cluster.killShareElsewhere !is null)
@@ -1080,7 +1080,7 @@ package void rewardCreatureExperience(MapWorld world, Map map, Creature victim, 
             {
                 // Its pet: the experience of the pet's level, by the member's share (CMaNGOS's
                 // `RewardGroupAtKill_helper`, which applies the share twice: once here).
-                m.here.petGainsKillXp(value, m.share, highest !is highestNotGray);
+                m.here.pets.gainsKillXp(value, m.share, highest !is highestNotGray);
                 m.here.explorer.giveXP(m.xp, victim.guid, m.rate);
             }
         }

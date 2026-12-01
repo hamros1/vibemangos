@@ -72,7 +72,7 @@ import dmangos.world.combat.relations : Relating;
 import dmangos.world.session.scripthost : ScriptHooks;
 import dmangos.world.social : FriendInfo, Contacts;
 import dmangos.world.social.guildhandlers : Guilding;
-import dmangos.world.creatures.pethandlers : PetHandlers;
+import dmangos.world.creatures.pethandlers : Pets;
 import dmangos.world.creatures.petauras : PetAuraRules;
 import dmangos.scripting.api : MenuOption, QuestProgress;
 import dmangos.world.social.grouphandlers : Grouping;
@@ -128,7 +128,7 @@ final class Character : OnlinePlayer, Looter
     /// The connection its client talks through (here, or relaying to its home node).
     WorldSession connection;
 
-    mixin PacketDispatch!(Handles, "taxi", "mailbox", "auctioneer", "reputations", "talents", "trading", "dueling", "channels", "contacts", "enchanting", "professions", "homebind", "guardians", "crowdControl", "mounting", "pvp", "rituals", "durability", "grouping", "explorer", "itemUse", "procs", "moveOrders", "surroundings", "death", "looting", "scriptHooks", "classRules", "auras", "quests", "npcs", "effects", "melee", "travel", "objects", "guild", "zonePvp", "battlefield");
+    mixin PacketDispatch!(Handles, "taxi", "mailbox", "auctioneer", "reputations", "talents", "trading", "dueling", "channels", "contacts", "enchanting", "professions", "homebind", "guardians", "crowdControl", "mounting", "pvp", "rituals", "durability", "grouping", "explorer", "itemUse", "procs", "moveOrders", "surroundings", "death", "looting", "pets", "scriptHooks", "classRules", "auras", "quests", "npcs", "effects", "melee", "travel", "objects", "guild", "zonePvp", "battlefield");
 
     Taxi taxi; /// flight masters and the flight under way (`dmangos.world.character.taxihandlers`)
     Surroundings surroundings; /// the player in its surroundings: water, lava and slime, falls, the breath and fatigue bars
@@ -173,6 +173,7 @@ final class Character : OnlinePlayer, Looter
     PlayerAuras auras; /// auras on the player: added, ticked, removed, saved, area auras, heartbeats, spell modifiers (`dmangos.world.spells.aurahandlers`)
     ClassRules classRules; /// class rules of spells: procs, dummy effects, talents' effects, reactive states, seals, script hooks (`dmangos.world.spells.classspells`)
     ScriptHooks scriptHooks; /// the player's side of scripts: spell, aura, item, event and area trigger scripts and what they may do (`dmangos.world.session.scripthost`)
+    Pets pets; /// the player's pets, charmed creatures, totems and stable (`dmangos.world.creatures.pethandlers`)
     Looting looting; /// loot windows, rolls, kill rewards and items stored from loot (`dmangos.world.character.loothandlers`)
 
     // `Looter`: what loot asks of the player, done by its looting part.
@@ -313,6 +314,7 @@ final class Character : OnlinePlayer, Looter
         grouping = new Grouping(this);
         death = new Death(this);
         looting = new Looting(this);
+        pets = new Pets(this);
         scriptHooks = new ScriptHooks(this);
         classRules = new ClassRules(this);
         auras = new PlayerAuras(this);
@@ -579,7 +581,7 @@ final class Character : OnlinePlayer, Looter
     void threatAdded(ulong creature)
     {
         melee.addThreatener(creature);
-        petAssistAgainst(creature);
+        pets.assistAgainst(creature);
     }
 
 
@@ -1078,7 +1080,6 @@ private:
     mixin ChatCommands;
     mixin GmActions;
     mixin GmTargets;
-    mixin PetHandlers;
     mixin PetAuraRules;
     mixin SpellHandlers;
     mixin PhysicalClassRules;

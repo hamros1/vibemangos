@@ -1009,10 +1009,10 @@ final class RegionRecoverer
         const wholeMap = world.dungeons.instanceable(region.map);
         foreach (who; world.online.values)
             if (auto controller = cast(Character) who)
-                if (auto creature = controller.charmed)
+                if (auto creature = controller.pets.charmed)
                     if (highGuidOf(creature.guid) == HighGuid.unit && creature.spawn.map == region.map
                         && (wholeMap || region.rect.containsKey(cellKeyAt(creature.spawn.x, creature.spawn.y))))
-                        controller.releaseCharmForHandoff();
+                        controller.pets.releaseCharmForHandoff();
     }
 
     /// With no live bundle, refresh previously known placements before loading the gained cells.

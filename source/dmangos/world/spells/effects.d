@@ -292,19 +292,19 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
         p.dueling.startDuel(target);
         break;
     case SpellEffect.tamecreature: // SPELL_EFFECT_TAMECREATURE
-        p.tameCreature(spell, target ? target : c.targets.unit);
+        p.pets.tameCreature(spell, target ? target : c.targets.unit);
         break;
     case SpellEffect.summonPet: // SPELL_EFFECT_SUMMON_PET
         if (p !is null)
-            p.summonPetEffect(spell, i);
+            p.pets.summonEffect(spell, i);
         else if (c.once(i)) // a creature's (a cultist's imp): beside it, fighting its victim (`EffectSummonPet`)
             ai.summonBySpell(spell, i, 1);
         break;
     case SpellEffect.dismissPet: // SPELL_EFFECT_DISMISS_PET
-        p.dismissPetEffect();
+        p.pets.dismissEffect();
         break;
     case SpellEffect.summonDeadPet: // SPELL_EFFECT_SUMMON_DEAD_PET
-        p.reviveDeadPet(value);
+        p.pets.reviveDead(value);
         break;
     case SpellEffect.instantKill: // SPELL_EFFECT_INSTAKILL
         if (p !is null)
@@ -321,7 +321,7 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
     {
         const learned = spell.triggerSpell[i];
         if (p !is null && spell.implicitTargetA[i] == ImplicitTarget.unitCasterPet)
-            p.teachPet(learned);
+            p.pets.teach(learned);
         else if (learned)
         {
             // A creature's teaches the player it is aimed at (CMaNGOS's `EffectLearnSpell`: `unitTarget`'s).
@@ -333,11 +333,11 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
         break;
     }
     case SpellEffect.learnPetSpell: // SPELL_EFFECT_LEARN_PET_SPELL
-        p.teachPet(spell.triggerSpell[i]);
+        p.pets.teach(spell.triggerSpell[i]);
         break;
     case SpellEffect.summonTotem, SpellEffect.summonTotemSlot1, SpellEffect.summonTotemSlot2, SpellEffect.summonTotemSlot3, SpellEffect.summonTotemSlot4: // SPELL_EFFECT_SUMMON_TOTEM, _SLOT1 .. _SLOT4 (fire, earth, water, air)
         if (p !is null)
-            p.summonTotem(spell, i, value);
+            p.pets.summonTotem(spell, i, value);
         else if (c.once(i))
             ai.summonTotem(spell, i, value);
         break;
@@ -515,7 +515,7 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
                 other.session.giveItem(spell.itemType[i], value > 0 ? value : 1, true, true, creator: target);
         break;
     case SpellEffect.feedPet: // SPELL_EFFECT_FEED_PET
-        p.feedPet(c.targets.item);
+        p.pets.feedPet(c.targets.item);
         break;
     case SpellEffect.enchantItem: // SPELL_EFFECT_ENCHANT_ITEM (at the trade window: the other's item)
         p.trading.enchantTarget(c.targets, cast(uint) spell.miscValue[i], false, 0);

@@ -133,11 +133,11 @@ private:
 
     package(dmangos.world) const(SpellInfo)* channelSpell;  // the spell being channelled, if any
     package(dmangos.world) ulong channelObject;             // an object the channel is at (a fishing bobber)
-    ulong bobber;                    // this angler's fishing bobber, while it floats
+    package(dmangos.world) ulong bobber;                    // this angler's fishing bobber, while it floats
     int bobberAge, bobberBite, bobberGone; // ms since cast; when the fish bites; when the bobber goes
     bool bobberLooted;               // the catch is being looted: the bobber stays until then
     bool channelFailed;              // an effect of the spell failed (not fishable): no channel
-    PersistentArea[] persistentAreas; // this caster's spots of persistent area auras
+    package(dmangos.world) PersistentArea[] persistentAreas; // this caster's spots of persistent area auras
     package(dmangos.world) PendingHit[] pendingHits;         // missiles on their way: their effects when they arrive
     MissileSpend[] missileSpends;     // casts whose charged modifiers wait for their missiles to land
 
@@ -170,7 +170,7 @@ private:
         bool triggered;
     }
     package(dmangos.world) ulong channelTarget;             // ... at whom
-    int channelTimer;                // ... for so many more milliseconds
+    package(dmangos.world) int channelTimer;                // ... for so many more milliseconds
     package(dmangos.world) Casting nextSwing;               // the spell waiting for the next main-hand swing, if any
     package(dmangos.world) MonoTime[uint] spellReadyAt;     // when each spell's cooldown ends
     package MonoTime[uint] categoryReadyAt;  // ... and by category
@@ -899,7 +899,7 @@ private:
         if (c.timer <= 0)
             return go(c);
         generic = c;
-        checkpointSummons(true);
+        pets.checkpointSummons(true);
         return SpellCastResult.ok;
     }
 
@@ -955,7 +955,7 @@ private:
             }
             pendingHits = still;
             // A failed checkpoint holds only the landing back: the channel and the cast still count this tick.
-            if (due.length && !checkpointSummons(true))
+            if (due.length && !pets.checkpointSummons(true))
             {
                 foreach (ref hit; due)
                     hit.left = 1000;
@@ -1017,7 +1017,7 @@ private:
             return;
         auto c = generic;
         generic.active = false;
-        if (!checkpointSummons(true))
+        if (!pets.checkpointSummons(true))
         {
             generic = c;
             generic.timer = 1000;
@@ -1072,7 +1072,7 @@ private:
                     delay = generic.castTime - generic.timer;
                 generic.timer += delay;
                 if (delay)
-                    checkpointSummons();
+                    pets.checkpointSummons();
                 deliver(imported!"dmangos.protocol.spell".spellDelayed(player.guid, cast(uint) delay));
             }
         }
@@ -1089,7 +1089,7 @@ private:
             channelTimer -= delay;
             shortenChannelAuras(delay);
             if (activeRecoveryChannelAura() !is null)
-                checkpointSummons();
+                pets.checkpointSummons();
             deliver(imported!"dmangos.protocol.spell".channelUpdate(cast(uint) channelTimer));
         }
         else if (flags & channelDamage)
@@ -1125,7 +1125,7 @@ private:
             return;
         const id = generic.spell.id;
         generic.active = false;
-        checkpointSummons(true);
+        pets.checkpointSummons(true);
         map.sendToWatchers(this, spellFailurePacket(player.guid, id, reason), true);
         deliver(castResultPacket(id, reason));
     }
@@ -1151,8 +1151,8 @@ private:
         namedChannelPeer = 0;
         missingNamedChannelTarget = 0;
         // Eyes of the Beast also applies an aura to the hunter. The channel follows the pet it controls.
-        if (spell.id == imported!"dmangos.world.creatures.pethandlers".spellEyesOfTheBeast && charmed !is null && charmed is ownPet)
-            target = charmed.guid;
+        if (spell.id == imported!"dmangos.world.creatures.pethandlers".spellEyesOfTheBeast && pets.charmed !is null && pets.charmed is pets.ownPet)
+            target = pets.charmed.guid;
         channelTarget = channelObject ? channelObject : target ? target : player.guid;
         channelObject = 0;
         channelTimer = ms;
@@ -1160,7 +1160,7 @@ private:
         rituals.ritualChannelOwner = rituals.currentRitualOwner();
         if ((bobber && bobber == channelTarget) || (persistentAreas.length && spell.hasEffect(SpellEffect.persistentAreaAura))
             || activeRecoveryChannelAura() !is null || rituals.ritualChannelOwner)
-            checkpointSummons(true);
+            pets.checkpointSummons(true);
         showChannelStart();
         // Mind Vision (`SPELL_AURA_BIND_SIGHT`): the player sees through the channel's target while it lasts.
         import dmangos.world.spells.ids : AuraType;
@@ -1170,7 +1170,7 @@ private:
                     && channelTarget != player.guid)
                 seeFrom(channelTarget);
         if (cameraChannel())
-            checkpointSummons(true);
+            pets.checkpointSummons(true);
     }
 
     private void showChannelStart()
@@ -1305,7 +1305,7 @@ private:
      * The player sees from `eye` (an object or unit on its map: `Map.eyeOf`), or from where it stands again (0):
      * `PLAYER_FARSIGHT`, which the client moves its camera to, and the map's sight worked out from there.
      */
-    void seeFrom(ulong eye)
+    package(dmangos.world) void seeFrom(ulong eye)
     {
         import dmangos.world.objects.updatefields : PLAYER_FARSIGHT;
 
@@ -1337,7 +1337,7 @@ private:
         channelSpell = null;
         rituals.ritualChannelOwner = 0;
         if (checkpointedChannel)
-            checkpointSummons(true);
+            pets.checkpointSummons(true);
         const canCredit = !followingNamedCreature || namedChannelConfirmed;
         followingNamedCreature = false;
         namedChannelConfirmed = false;
@@ -1350,7 +1350,7 @@ private:
         // its other auras end as their time does (the last tick of Arcane Missiles, of Drain Life, with them).
         if (!cancelled)
             if (auto creature = cast(Creature) map.findObject(channelTarget))
-                if (creature is charmed)
+                if (creature is pets.charmed)
                     if (auto aura = creature.auras.find(spell.id))
                         if (aura.caster == player.guid)
                         {
@@ -1389,7 +1389,7 @@ private:
         rituals.closeRitualPortal(); // a ritual's portal goes with its caster's channel
         // Tame Beast's twenty seconds are up: the beast is tamed.
         if (!cancelled && spell.id == imported!"dmangos.world.creatures.pethandlers".spellTameBeast)
-            tameBeastChannelDone(channelTarget);
+            pets.tameBeastChannelDone(channelTarget);
         if (!cancelled && channelTarget && canCredit)
             quests.rewardPlayerAndGroupAtCast(channelTarget, spell.id, creditPeer); // a channel at a quest's creature or object
         // A channel cancelled: its spots go with it.
@@ -1402,7 +1402,7 @@ private:
             const count = persistentAreas.length;
             endPersistentAreas(me, persistentAreas, spell);
             if (count != persistentAreas.length)
-                checkpointSummons(true);
+                pets.checkpointSummons(true);
         }
         // Far Sight, Eagle Eye, Mind Vision: the camera comes back, the spot goes.
         seeFrom(0);
@@ -1556,7 +1556,7 @@ private:
         const count = persistentAreas.length;
         dmangos.world.spells.persistentareas.makePersistentArea(me, persistentAreas, spell, i, targets, value);
         if (count != persistentAreas.length)
-            checkpointSummons(true);
+            pets.checkpointSummons(true);
     }
 
 
@@ -1571,7 +1571,7 @@ private:
         const count = persistentAreas.length;
         dmangos.world.spells.persistentareas.updatePersistentAreas(me, persistentAreas, diff);
         if (count != persistentAreas.length)
-            checkpointSummons(true);
+            pets.checkpointSummons(true);
     }
 
 
@@ -1611,7 +1611,7 @@ private:
         bobber = 0;
         bobberLooted = false;
         if (!departing)
-            checkpointSummons(true, removed);
+            pets.checkpointSummons(true, removed);
     }
 
     /**
@@ -1634,7 +1634,7 @@ private:
             deliver(imported!"dmangos.protocol.gameobject".fishNotHooked());
             return endChannel(false);
         }
-        if (!checkpointSummons(true, go.guid))
+        if (!pets.checkpointSummons(true, go.guid))
             return;
         bool allowsCatch(ulong guid, const LootItem item)
         {
@@ -1761,7 +1761,7 @@ private:
         {
             pendingHits = null;
             missileSpends = null;
-            checkpointSummons(true);
+            pets.checkpointSummons(true);
         }
         nextSwing.active = false;
     }
@@ -1778,7 +1778,7 @@ private:
 
             auto me = Caster.of(this);
             endPersistentAreas(me, persistentAreas);
-            checkpointSummons(true);
+            pets.checkpointSummons(true);
         }
     }
 
@@ -1789,7 +1789,7 @@ private:
         bool owned;
     }
 
-    private bool cameraChannel()
+    package(dmangos.world) bool cameraChannel()
     {
         import std.algorithm.searching : canFind;
 
@@ -1901,7 +1901,7 @@ private:
             restoreFishingState(state, channelTarget);
     }
 
-    private const(ubyte)[] fishingRecoveryState()
+    package(dmangos.world) const(ubyte)[] fishingRecoveryState()
     {
         const fishing = fishingHandoffState();
         if (!fishing.length)
@@ -1917,7 +1917,7 @@ private:
         return state.data;
     }
 
-    private void restoreFishingRecovery(ref ByteReader state)
+    package(dmangos.world) void restoreFishingRecovery(ref ByteReader state)
     {
         import std.algorithm.comparison : max;
 
@@ -1967,7 +1967,7 @@ private:
         return true;
     }
 
-    private const(ubyte)[] groundRecoveryState()
+    package(dmangos.world) const(ubyte)[] groundRecoveryState()
     {
         import dmangos.world.spells.persistentareas : writeGroundAreas;
         import std.algorithm.searching : any;
@@ -1988,7 +1988,7 @@ private:
         return state.data;
     }
 
-    private void restoreGroundRecovery(ref ByteReader state)
+    package(dmangos.world) void restoreGroundRecovery(ref ByteReader state)
     {
         import dmangos.world.spells.caster : Caster;
         import dmangos.world.spells.persistentareas : readGroundAreas;
@@ -2134,7 +2134,7 @@ private:
             pushbacks = snapshot.pushbacks;
     }
 
-    private const(ubyte)[] castRecoveryState()
+    package(dmangos.world) const(ubyte)[] castRecoveryState()
     {
         import dmangos.serialization : serialize;
 
@@ -2171,7 +2171,7 @@ private:
         return state.data;
     }
 
-    private void restoreCastRecovery(ref ByteReader state, bool cameraFormat)
+    package(dmangos.world) void restoreCastRecovery(ref ByteReader state, bool cameraFormat)
     {
         if (state.empty || state.read!uint != map.id || state.read!uint != map.instanceId)
             return;
@@ -2266,7 +2266,7 @@ private:
         return false;
     }
 
-    private Aura activeRecoveryChannelAura()
+    package(dmangos.world) Aura activeRecoveryChannelAura()
     {
         if (channelSpell is null || !recoverableChannelAura(*channelSpell))
             return null;
@@ -2528,7 +2528,7 @@ private:
         }
         if (start && !triggered)
         {
-            const petResult = petCastCheck(spell, targets);
+            const petResult = pets.castCheck(spell, targets);
             if (petResult != SpellCastResult.ok)
                 return petResult;
         }
@@ -3135,9 +3135,9 @@ private:
                 targets = [player.guid];
             else if (a == ImplicitTarget.unitCasterPet) // TARGET_UNIT_CASTER_PET: Mend Pet, Health Funnel, Dark Pact
             {
-                if (ownPet is null || !ownPet.alive)
+                if (pets.ownPet is null || !pets.ownPet.alive)
                     continue;
-                targets = [ownPet.guid];
+                targets = [pets.ownPet.guid];
             }
             else if (a == ImplicitTarget.enemy || a == ImplicitTarget.unit || a == ImplicitTarget.friend)
             {
@@ -3534,7 +3534,7 @@ private:
         harmlessHitProcs(spell, landed);
         flushPlayerChanges();
         if (pendingHits.length > pendingBefore)
-            checkpointSummons(true);
+            pets.checkpointSummons(true);
         return SpellCastResult.ok;
     }
 
@@ -8022,13 +8022,13 @@ unittest
     auto keeper = cast(Creature) map.findObject(makeGuid(HighGuid.unit, creatureInnkeeper, innkeeperSpawn));
     const ownFaction = keeper.values.get!UNIT_FIELD_FACTIONTEMPLATE;
     session.auras.applyAuraEffect((1098 in context.data.spells.spells), 0, keeper.guid);
-    assert(session.charmed is keeper && keeper.petOwner == 7, "the player's");
+    assert(session.pets.charmed is keeper && keeper.petOwner == 7, "the player's");
     assert(keeper.values.get!UNIT_FIELD_CHARMEDBY == 7);
     assert(keeper.values.get!UNIT_FIELD_FACTIONTEMPLATE == session.player.values.get!UNIT_FIELD_FACTIONTEMPLATE);
     assert(opcodesOf(warlock.read()).canFind(Opcode.SMSG_PET_SPELLS), "its pet bar");
 
     keeper.loseAura(keeper.auras.find(1098), map);
-    assert(session.charmed is null && keeper.petOwner == 0 && keeper.petData is null, "its own again");
+    assert(session.pets.charmed is null && keeper.petOwner == 0 && keeper.petData is null, "its own again");
     assert(keeper.values.get!UNIT_FIELD_FACTIONTEMPLATE == ownFaction);
 }
 

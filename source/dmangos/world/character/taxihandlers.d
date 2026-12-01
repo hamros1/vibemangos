@@ -272,8 +272,8 @@ final class Taxi
         import dmangos.world.creatures.pet : PetSlot;
 
         // The pet stays behind until the landing (`Player::Mount` without an aura: `UnsummonPetTemporaryIfAny`).
-        if (me.ownPet !is null)
-            me.unsummonPet(PetSlot.current);
+        if (me.pets.ownPet !is null)
+            me.pets.unsummon(PetSlot.current);
         const at = me.player.position;
         me.player.values.set!UNIT_FIELD_MOUNTDISPLAYID(display);
         me.player.values.set!UNIT_FIELD_FLAGS(me.player.values.get!UNIT_FIELD_FLAGS | UnitFlags.taxiFlight);
@@ -389,7 +389,7 @@ final class Taxi
         me.pvp.pvpArrived();
         if (destination !is null)
             me.travel.teleportTo(me.map.id, Position(destination.x, destination.y, destination.z, me.player.position.orientation));
-        me.petsOnArrival(); // the pet comes back (`Player::Unmount`: `ResummonPetTemporaryUnSummonedIfAny`)
+        me.pets.onArrival(); // the pet comes back (`Player::Unmount`: `ResummonPetTemporaryUnSummonedIfAny`)
     }
 
     /**

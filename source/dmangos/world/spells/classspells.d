@@ -1359,7 +1359,7 @@ final class ClassRules
         if (creature is null)
             return;
         possessedSummon = creature.guid;
-        me.takeCharm(creature, spell, true);
+        me.pets.takeCharm(creature, spell, true);
     }
 
     private ulong possessedSummon; // the creature of a `summonPossessedEffect`, while possessed
@@ -1371,8 +1371,8 @@ final class ClassRules
             return;
         auto creature = cast(Creature) me.map.findObject(possessedSummon);
         possessedSummon = 0;
-        if (creature !is null && me.charmed is creature)
-            me.endCharm();
+        if (creature !is null && me.pets.charmed is creature)
+            me.pets.endCharm();
         if (creature !is null)
             me.map.removeObject(creature.guid);
     }

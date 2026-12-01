@@ -1520,7 +1520,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
             if (trap.type == GameObjectType.trap && trap.owner)
                 if (auto session = onlinePlayer(trap.owner))
                     if (session.currentMap is map)
-                        session.checkpointSummons(true, trap.guid);
+                        session.pets.checkpointSummons(true, trap.guid);
         objectGone(map, object);
     }
 
@@ -1701,7 +1701,7 @@ final class WorldContext : GroupDirectory, IdCounters, SessionHandler, WorldEnvi
         if (owner)
             if (auto session = onlinePlayer(owner))
                 if (session.currentMap is map)
-                    session.checkpointSummons(true, creature.guid);
+                    session.pets.checkpointSummons(true, creature.guid);
     }
 
     /// The script of dungeon copy `id`; null if it has none here.

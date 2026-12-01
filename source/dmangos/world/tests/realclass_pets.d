@@ -61,7 +61,7 @@ private Creature warlockWith(ref RealWorld w, ref TestClient who, uint summon)
     auto me = who.session.inWorld;
     me.castSpell(spellOf(w, summon), SpellTargets(TargetFlags.self, 0), true, 0);
     who.read();
-    auto pet = me.ownPet;
+    auto pet = me.pets.ownPet;
     assert(pet !is null && pet.alive, format!"no demon of %s"(summon));
     pass(w, who, 100.msecs);
     return pet;
@@ -74,9 +74,9 @@ private Creature tamed(ref RealWorld w, ref TestClient who)
     auto at = me.player.position;
     at.y -= 3;
     auto beast = w.context.summonCreature(w.context.map(0), stonetuskBoar, at, TempSpawnType.manual, 0, 0);
-    me.tameBeastChannelDone(beast.guid);
+    me.pets.tameBeastChannelDone(beast.guid);
     who.read();
-    auto pet = me.ownPet;
+    auto pet = me.pets.ownPet;
     assert(pet !is null && pet.alive, "no beast tamed");
     pass(w, who, 100.msecs);
     return pet;
@@ -495,7 +495,7 @@ unittest
                 && demon.values.get!UNIT_FIELD_RESISTANCES(5) >= 60, "Felhunter: 60 more at level 60, both");
             break;
         }
-        me.unsummonPet(0);
+        me.pets.unsummon(0);
         pass(w, warlock, 1.seconds);
         foreach (id; [23829u, 23840, 23844, 23836])
             assert(me.player.auras.find(id) is null, "gone with its demon");
@@ -529,7 +529,7 @@ unittest
     imported!"dmangos.world.combat.unit".dealDamage(imported!"dmangos.world.combat.unit".UnitRef.init,
         w.context.map(0).unitOf(voidwalker), 100, imported!"dmangos.world.combat.unit".Blow.spell());
     assert(voidwalker.values.get!UNIT_FIELD_HEALTH == petHealth - 100);
-    me.unsummonPet(0);
+    me.pets.unsummon(0);
     pass(w, warlock, 1.seconds);
     assert(me.player.auras.find(linked) is null, "as long as the demon is active");
 }

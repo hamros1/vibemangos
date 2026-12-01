@@ -101,8 +101,8 @@ unittest
     addPetData(&client, first);
     auto summon = effectSpell(spellSummonImp, 56, imp);
     auto session = client.session.inWorld;
-    session.summonPetEffect(&summon, 0);
-    auto pet = session.ownPet;
+    session.pets.summonEffect(&summon, 0);
+    auto pet = session.pets.ownPet;
     assert(pet !is null);
     pet.values.set!UNIT_FIELD_HEALTH(57u);
     pet.values.set!UNIT_FIELD_POWER1(0, 0u);
@@ -114,7 +114,7 @@ unittest
     addPetData(&client, next);
     auto recovered = loggedIn(next, db, 7, "Guldan", at, AccountLevel.player, raceHuman, 0, 1,
         (ref c) { c.classId = classMage; });
-    auto restored = recovered.session.inWorld.ownPet;
+    auto restored = recovered.session.inWorld.pets.ownPet;
     assert(restored !is null && restored.petData.number == number);
     assert(restored.values.get!UNIT_FIELD_HEALTH == 57 && restored.values.get!UNIT_FIELD_POWER1(0) == 0);
     assert(restored.ai.petCooldowns.get(spellSummonImp, 0) > 110_000);
@@ -135,8 +135,8 @@ unittest
     addPetData(&client, context);
     auto summon = effectSpell(spellSummonImp, 56, imp);
     auto session = client.session.inWorld;
-    session.summonPetEffect(&summon, 0);
-    auto pet = session.ownPet;
+    session.pets.summonEffect(&summon, 0);
+    auto pet = session.pets.ownPet;
     auto orc = thrall.session.inWorld;
     auto map = context.map(0);
     dealDamage(map.unit(orc.player.guid), map.unitOf(pet), 1, Blow.spell());
@@ -169,8 +169,8 @@ unittest
     }
 
     auto summonImp = effectSpell(spellSummonImp, 56, imp);
-    session.summonPetEffect(&summonImp, 0);
-    auto pet = session.ownPet;
+    session.pets.summonEffect(&summonImp, 0);
+    auto pet = session.pets.ownPet;
     assert(pet !is null && pet.petOwner == session.character.guid && highGuidOf(pet.guid) == HighGuid.pet);
     auto state = pet.petData;
     assert(state.type == PetType.summon && state.name == "Abazim", "a name from pet_name_generation");
@@ -211,15 +211,15 @@ unittest
         w.put(0UL);
         gul.write(Opcode.CMSG_PET_ACTION, w.data);
     }
-    assert(session.ownPet is null && map.findObject(pet.guid) is null);
+    assert(session.pets.ownPet is null && map.findObject(pet.guid) is null);
     assert(bodyOf(gul.read(), Opcode.SMSG_PET_SPELLS) == imported!"dmangos.protocol.pet".noPetSpellsPacket().body_);
     rows = db.loadPets(7);
     assert(rows.length == 1 && rows[0].slot == PetSlot.notInSlot);
 
     // Summoned again: the same imp, at full health.
-    session.summonPetEffect(&summonImp, 0);
-    assert(session.ownPet !is null && session.ownPet.petData.number == state.number);
-    assert(session.ownPet.values.get!UNIT_FIELD_HEALTH == 140);
+    session.pets.summonEffect(&summonImp, 0);
+    assert(session.pets.ownPet !is null && session.pets.ownPet.petData.number == state.number);
+    assert(session.pets.ownPet.values.get!UNIT_FIELD_HEALTH == 140);
     assert(db.loadPets(7).length == 1);
 
     // It goes with its master at logout, and comes back at login.
@@ -259,9 +259,9 @@ unittest
     beast.values.set!UNIT_FIELD_HEALTH(beast.values.get!UNIT_FIELD_MAXHEALTH / 2);
     auto tame = effectSpell(spellTameBeastDone, 55);
     beast.ai.addThreat(map.unit(session.character.guid), 10); // it fought the hunter through the channel
-    session.tameCreature(&tame, beast.guid);
+    session.pets.tameCreature(&tame, beast.guid);
     assert(map.findObject(beast.guid) is null, "the beast went");
-    auto pet = session.ownPet;
+    auto pet = session.pets.ownPet;
     assert(pet !is null && pet.template_.entry == wolf);
     auto state = pet.petData;
     assert(state.type == PetType.hunter && state.name == "Young Wolf" && pet.ai.react == ReactState.defensive);
@@ -288,7 +288,7 @@ unittest
 
     // Another beast cannot be tamed while it is out.
     auto second = context.summonCreature(map, boar, Position(-8947, -130, 83.53f, 0), TempSpawnType.dead, 0, 0);
-    session.tameCreature(&tame, second.guid);
+    session.pets.tameCreature(&tame, second.guid);
     assert(bodyOf(rexxar.read(), Opcode.SMSG_PET_TAME_FAILURE) == [ubyte(PetTameFailure.anotherSummonActive)]);
 
     // Named, once.
@@ -334,21 +334,21 @@ unittest
 
     // A hunter pet learns as its owner does, up to its owner's level.
     (cast() session.character).data.level = 3;
-    session.petGainsXp(1000);
+    session.pets.gainsXp(1000);
     assert(pet.values.get!UNIT_FIELD_LEVEL == 3 && pet.values.get!UNIT_FIELD_PETEXPERIENCE == 0);
     assert(pet.values.get!UNIT_FIELD_MAXHEALTH == 100 && pet.values.get!UNIT_FIELD_HEALTH == 100);
     {
         // At its owner's level it learns no more, but its kills still earn it loyalty (CMaNGOS `GivePetXP`).
         auto st = pet.petData;
         const points = st.loyaltyPoints;
-        session.petGainsXp(10);
+        session.pets.gainsXp(10);
         assert(pet.values.get!UNIT_FIELD_LEVEL == 3 && pet.values.get!UNIT_FIELD_PETEXPERIENCE == 0);
         assert(st.loyaltyPoints == points + (100 - 3) / 10 + (6 - st.loyalty), "a kill's loyalty");
         // A kill's experience is of the pet's level, not its owner's: a level 3 pet on a level 3 creature.
         import dmangos.world.character.experience : killGain, KillValue;
         (cast() session.character).data.level = 10;
         const before = pet.values.get!UNIT_FIELD_PETEXPERIENCE;
-        session.petGainsKillXp(KillValue(3));
+        session.pets.gainsKillXp(KillValue(3));
         assert(pet.values.get!UNIT_FIELD_PETEXPERIENCE == before + killGain(3, KillValue(3)));
         assert(killGain(3, KillValue(3)) != killGain(10, KillValue(3)));
         // A kill shared from another node: the pet's part by the member's share (half of it here).
@@ -377,7 +377,7 @@ unittest
         assert(db.loadStableSlots(7) == 1);
         rexxar.write(Opcode.CMSG_STABLE_PET, w.data);
         assert(bodyOf(rexxar.read(), Opcode.SMSG_STABLE_RESULT) == [ubyte(StableResult.stabled)]);
-        assert(session.ownPet is null && db.loadPets(7)[0].slot == 1);
+        assert(session.pets.ownPet is null && db.loadPets(7)[0].slot == 1);
         rexxar.write(Opcode.MSG_LIST_STABLED_PETS, w.data);
         auto list = ByteReader(bodyOf(rexxar.read(), Opcode.MSG_LIST_STABLED_PETS));
         assert(list.read!ulong == keeper.guid && list.read!ubyte == 1 && list.read!ubyte == 1);
@@ -387,10 +387,10 @@ unittest
         out_.put(state.number);
         rexxar.write(Opcode.CMSG_UNSTABLE_PET, out_.data);
         assert(bodyOf(rexxar.read(), Opcode.SMSG_STABLE_RESULT) == [ubyte(StableResult.unstabled)]);
-        assert(session.ownPet !is null && session.ownPet.petData.name == "Misha");
+        assert(session.pets.ownPet !is null && session.pets.ownPet.petData.name == "Misha");
         assert(db.loadPets(7)[0].slot == PetSlot.current);
     }
-    pet = session.ownPet;
+    pet = session.pets.ownPet;
     state = pet.petData;
 
     // Killed: a corpse a while, then set aside dead; Call Pet cannot bring it, Revive Pet does.
@@ -402,21 +402,21 @@ unittest
 
         dealDamage(UnitRef.init, map.unitOf(pet), 10_000, Blow.spell());
     }
-    assert(!pet.alive && session.ownPet is pet);
+    assert(!pet.alive && session.pets.ownPet is pet);
     foreach (_; 0 .. 70)
         tick(1000);
-    assert(session.ownPet is null && db.loadPets(7)[0].slot == PetSlot.notInSlot && db.loadPets(7)[0].health == 0);
+    assert(session.pets.ownPet is null && db.loadPets(7)[0].slot == PetSlot.notInSlot && db.loadPets(7)[0].health == 0);
     rexxar.read();
     auto callPet = effectSpell(883, 56);
     SpellTargets none;
-    assert(session.petCastCheck(&callPet, none) == SpellCastResult.dontReport);
+    assert(session.pets.castCheck(&callPet, none) == SpellCastResult.dontReport);
     assert(bodyOf(rexxar.read(), Opcode.SMSG_PET_TAME_FAILURE) == [ubyte(PetTameFailure.dead)]);
     auto revive = effectSpell(982, 109);
-    assert(session.petCastCheck(&revive, none) == SpellCastResult.ok);
-    session.reviveDeadPet(15);
-    pet = session.ownPet;
+    assert(session.pets.castCheck(&revive, none) == SpellCastResult.ok);
+    session.pets.reviveDead(15);
+    pet = session.pets.ownPet;
     assert(pet !is null && pet.alive && pet.values.get!UNIT_FIELD_HEALTH == pet.values.get!UNIT_FIELD_MAXHEALTH * 15 / 100);
-    assert(session.petCastCheck(&callPet, none) == SpellCastResult.alreadyHaveSummon);
+    assert(session.pets.castCheck(&callPet, none) == SpellCastResult.alreadyHaveSummon);
 
     // Out at logout, out again at login: with its aura's time left and its cooldown.
     {
@@ -439,17 +439,17 @@ unittest
     assert(db.loadPetAuras(petId).length == 1 && db.loadPetAuras(petId)[0].remaining > 290_000, "its aura saved");
     assert(db.loadPetCooldowns(petId).length == 1 && db.loadPetCooldowns(petId)[0][0] == 97302, "its cooldown saved");
     rexxar = loggedIn(context, db, 7, "Rexxar", start, AccountLevel.player, raceOrc);
-    assert(rexxar.session.inWorld.ownPet !is null && rexxar.session.inWorld.ownPet.petData.name == "Misha");
-    assert(rexxar.session.inWorld.ownPet.auras.find(97301) !is null, "its aura back");
-    assert(97302 in rexxar.session.inWorld.ownPet.ai.petCooldowns, "its cooldown back");
+    assert(rexxar.session.inWorld.pets.ownPet !is null && rexxar.session.inWorld.pets.ownPet.petData.name == "Misha");
+    assert(rexxar.session.inWorld.pets.ownPet.auras.find(97301) !is null, "its aura back");
+    assert(97302 in rexxar.session.inWorld.pets.ownPet.ai.petCooldowns, "its cooldown back");
 
     // Abandoned: gone for good.
     {
         ByteWriter w;
-        w.put(rexxar.session.inWorld.ownPet.guid);
+        w.put(rexxar.session.inWorld.pets.ownPet.guid);
         rexxar.write(Opcode.CMSG_PET_ABANDON, w.data);
     }
-    assert(rexxar.session.inWorld.ownPet is null && db.loadPets(7).length == 0);
+    assert(rexxar.session.inWorld.pets.ownPet is null && db.loadPets(7).length == 0);
 }
 
 /**
@@ -472,25 +472,25 @@ unittest
     auto map = context.map(0);
     auto beast = context.summonCreature(map, wolf, Position(-8947, -132.49f, 83.53f, 0), TempSpawnType.dead, 0, 0);
     auto tame = effectSpell(spellTameBeastDone, 55);
-    session.tameCreature(&tame, beast.guid);
-    auto pet = session.ownPet;
+    session.pets.tameCreature(&tame, beast.guid);
+    auto pet = session.pets.ownPet;
     auto state = pet.petData;
     rexxar.read();
 
     // Content: every 7.5 s a pet of loyalty level 1 loses (140 >> 1) x 125 = 8750 happiness.
     pet.values.set!UNIT_FIELD_POWER1(4, 2 * happinessLevel - 1);
     const before = pet.values.get!UNIT_FIELD_POWER1(4);
-    session.updatePetMood(7500.msecs);
+    session.pets.updateMood(7500.msecs);
     assert(pet.values.get!UNIT_FIELD_POWER1(4) == before - 8750, "happiness falls");
     const points = state.loyaltyPoints;
-    session.updatePetMood(4500.msecs); // 12 s in all: a loyalty tick
+    session.pets.updateMood(4500.msecs); // 12 s in all: a loyalty tick
     assert(state.loyaltyPoints == points + 10, "content: ten loyalty points");
 
     // Past its level's points, and no experience owed: its loyalty rises, with training points.
     state.xpForNextLoyalty = 0;
     state.loyaltyPoints = 5495;
     const trainingBefore = state.trainingPoints;
-    session.modifyLoyalty(10);
+    session.pets.modifyLoyalty(10);
     assert(state.loyalty == 2 && state.loyaltyPoints == 4500 && state.trainingPoints > trainingBefore, "level 2");
 
     // Unhappy, it hits a quarter softer; happy, a quarter harder.
@@ -512,16 +512,16 @@ unittest
     auto map = context.map(0);
     auto beast = context.summonCreature(map, wolf, Position(-8947, -132.49f, 83.53f, 0), TempSpawnType.dead, 0, 0);
     auto tame = effectSpell(spellTameBeastDone, 55);
-    session.tameCreature(&tame, beast.guid);
-    assert(session.ownPet !is null);
+    session.pets.tameCreature(&tame, beast.guid);
+    assert(session.pets.ownPet !is null);
     rexxar.read();
 
     import dmangos.world.combat.unit : Blow, UnitRef;
 
     session.sufferDamage(UnitRef.init, 1_000_000, Blow.spell());
-    assert(session.ownPet is null, "gone with its owner");
+    assert(session.pets.ownPet is null, "gone with its owner");
     session.death.bringBack(1.0f);
-    assert(session.ownPet !is null && session.ownPet.template_.entry == wolf, "back with its owner");
+    assert(session.pets.ownPet !is null && session.pets.ownPet.template_.entry == wolf, "back with its owner");
 }
 
 /**
@@ -547,16 +547,16 @@ unittest
     auto map = context.map(0);
     auto beast = context.summonCreature(map, wolf, Position(-8947, -132.49f, 83.53f, 0), TempSpawnType.dead, 0, 0);
     auto tame = effectSpell(spellTameBeastDone, 55);
-    session.tameCreature(&tame, beast.guid);
-    auto pet = session.ownPet;
+    session.pets.tameCreature(&tame, beast.guid);
+    auto pet = session.pets.ownPet;
     auto state = pet.petData;
     rexxar.read();
 
     // Taught a spell (no training points asked for it here): it knows it.
     enum uint bite = 97001, teachBite = 97002;
     context.data.spells.spells[bite] = testSpell(bite, 2, 6, 10);
-    assert(session.canTeachPet(bite) == SpellCastResult.ok);
-    session.teachPet(bite);
+    assert(session.pets.canTeach(bite) == SpellCastResult.ok);
+    session.pets.teach(bite);
     assert(state.knows(bite));
 
     // Noted as taught by `teachBite`: the hunter learns it as the pet bites, sooner or later.
@@ -565,7 +565,7 @@ unittest
     auto me = cast(Player) rexxar.session.character;
     foreach (_; 0 .. 300)
     {
-        session.petCastSpell(bite);
+        session.pets.castSpell(bite);
         if (me.knowsSpell(teachBite))
             break;
     }
@@ -575,10 +575,10 @@ unittest
     context.data.spells.spells[97003] = testSpell(97003, 2, 6, 10);
     context.data.spells.spells[97004] = testSpell(97004, 2, 6, 10);
     state.trainingPoints = 5;
-    session.teachPet(97003);
+    session.pets.teach(97003);
     assert(pet.values.get!UNIT_TRAINING_POINTS == cast(uint)-6);
     state.trainingPoints = -10;
-    session.teachPet(97004);
+    session.pets.teach(97004);
     assert(pet.values.get!UNIT_TRAINING_POINTS == 10);
 
     // Four distinct active abilities. Replacing a rank and learning a passive use no additional slot.
@@ -588,18 +588,18 @@ unittest
     foreach (uint id; 97101 .. 97108)
         context.data.spells.spells[id] = testSpell(id, 2, 6, 10);
     foreach (uint id; 97101 .. 97105)
-        session.teachPet(id);
+        session.pets.teach(id);
     const balance = state.trainingPoints;
-    assert(session.canTeachPet(97105) == SpellCastResult.tooManySkills);
-    session.teachPet(97105);
+    assert(session.pets.canTeach(97105) == SpellCastResult.tooManySkills);
+    session.pets.teach(97105);
     assert(!state.knows(97105) && state.trainingPoints == balance);
     context.data.spells.chains[97106] = SpellChainNode(97101, 97101, 2, 0);
-    session.teachPet(97106);
+    session.pets.teach(97106);
     context.data.spells.spells.edit(97107).attributes |= spellAttrPassive;
-    session.teachPet(97107);
+    session.pets.teach(97107);
     assert(state.knows(97106) && state.knows(97107) && !state.knows(97101));
     assert(buttonAction(state.bar.buttons[barSpellStart]) == 97106);
-    assert(session.canTeachPet(97101) == SpellCastResult.lowCastLevel);
+    assert(session.pets.canTeach(97101) == SpellCastResult.lowCastLevel);
 
     // Charge belongs to the boar skill line. Growl belongs to the shared pet skill line.
     import dmangos.world.data.clientdata : creatureFamilyFormat, skillLineAbilityFormat;
@@ -619,10 +619,10 @@ unittest
     state.bar = ActionBar.initial();
     foreach (uint id; [7371, 2649])
         context.data.spells.spells[id] = testSpell(id, 2, 6, 10);
-    assert(session.canTeachPet(7371) == SpellCastResult.badTargets);
-    session.teachPet(7371);
+    assert(session.pets.canTeach(7371) == SpellCastResult.badTargets);
+    session.pets.teach(7371);
     assert(!state.knows(7371));
-    assert(session.canTeachPet(2649) == SpellCastResult.ok);
+    assert(session.pets.canTeach(2649) == SpellCastResult.ok);
 }
 
 /// A hostile creature notices a pet that comes within its aggro radius, and attacks it.
@@ -640,8 +640,8 @@ unittest
     auto map = context.map(0);
     auto beast = context.summonCreature(map, wolf, Position(-8947, -132.49f, 83.53f, 0), TempSpawnType.dead, 0, 0);
     auto tame = effectSpell(spellTameBeastDone, 55);
-    session.tameCreature(&tame, beast.guid);
-    auto pet = session.ownPet;
+    session.pets.tameCreature(&tame, beast.guid);
+    auto pet = session.pets.ownPet;
     rexxar.read();
 
     context.data.creatureTemplates.edit(boar).detection = 20; // its aggro radius
@@ -694,8 +694,8 @@ unittest
     auto here = home.map(0), oldRegion = first.map(0), newRegion = second.map(0);
     auto beast = home.summonCreature(here, wolf, start, TempSpawnType.dead, 0, 0);
     auto tame = effectSpell(spellTameBeastDone, 55);
-    hunter.tameCreature(&tame, beast.guid);
-    auto pet = hunter.ownPet;
+    hunter.pets.tameCreature(&tame, beast.guid);
+    auto pet = hunter.pets.ownPet;
     assert(pet !is null);
     pet.values.set!UNIT_FIELD_MINDAMAGE(8.0f);
     pet.values.set!UNIT_FIELD_MAXDAMAGE(8.0f);
@@ -850,8 +850,8 @@ unittest
         if (charm)
         {
             attacker = home.summonCreature(here, wolf, start, TempSpawnType.dead, 0, 0);
-            player.takeCharm(attacker, &control, false);
-            assert(player.charmed is attacker);
+            player.pets.takeCharm(attacker, &control, false);
+            assert(player.pets.charmed is attacker);
         }
         else
         {
@@ -893,7 +893,7 @@ unittest
         if (charm)
             commandAttack(guid);
         else
-            player.petAssistAgainst(guid);
+            player.pets.assistAgainst(guid);
         assert(attacker.ai.currentVictim == guid);
         attacker.ai.update(here, 50);
         assert(swings.length == 1 && swings[0].controller == controller && swings[0].destination == first.nodeId);
@@ -951,17 +951,17 @@ unittest
             // The replica of the last target is still alive on the attacker's node.
             here.replicaRemoved(second.nodeId, guid);
             attacker.ai.update(here, 2100);
-            player.petAssistAgainst(enemyGuid);
+            player.pets.assistAgainst(enemyGuid);
         }
         attacker.ai.update(here, 2000);
         assert(swings.length == 5 && swings[4].target == enemyGuid);
         if (charm)
         {
-            player.endCharm();
+            player.pets.endCharm();
             assert(!attacker.meleeController && attacker.ai.currentVictim != enemyGuid);
             newRegion.replicaCreated(home.nodeId, attackCell, attacker.guid, encodeState(attacker, 0));
             // An old accepted reply must also stay invalid if the same player starts a new charm.
-            player.takeCharm(attacker, &control, false);
+            player.pets.takeCharm(attacker, &control, false);
             auto late = replies[$ - 1];
             late.retaliation = [SwingRetaliation(5, 0)];
             const health = attacker.values.get!UNIT_FIELD_HEALTH;
@@ -1022,7 +1022,7 @@ unittest
     context.data.spells.spells.edit(summon).casting.durationIndex = 1;
 
     session.castTriggeredAt(summon, 0);
-    auto totem = cast(Creature) context.map(0).findObject(session.totems[1]);
+    auto totem = cast(Creature) context.map(0).findObject(session.pets.totems[1]);
     assert(totem !is null && totem.totemOwner == me.guid && totem.values.get!UNIT_FIELD_HEALTH == 5);
     assert(totem.values.get!UNIT_FIELD_LEVEL == me.data.level && totem.auras.find(totemAura) !is null);
     session.auras.updateArea(1000.msecs);
@@ -1030,9 +1030,9 @@ unittest
     assert(given !is null && given.caster == totem.guid, "its aura on its owner");
 
     session.castTriggeredAt(summon, 0);
-    assert(context.map(0).findObject(totem.guid) is null && session.totems[1] != totem.guid, "replaced");
+    assert(context.map(0).findObject(totem.guid) is null && session.pets.totems[1] != totem.guid, "replaced");
     session.auras.updateArea(1000.msecs);
-    const second = session.totems[1];
+    const second = session.pets.totems[1];
     assert(me.auras.find(totemAura) !is null && me.auras.find(totemAura).caster == second, "the new one's");
 
     session.sufferDamage(UnitRef.init, 1_000_000, Blow.spell());
@@ -1056,13 +1056,13 @@ unittest
     auto map = context.map(0);
     auto beast = context.summonCreature(map, wolf, Position(-8947, -132.49f, 83.53f, 0), TempSpawnType.dead, 0, 0);
     auto tame = effectSpell(spellTameBeastDone, 55);
-    session.tameCreature(&tame, beast.guid);
-    auto pet = session.ownPet;
+    session.pets.tameCreature(&tame, beast.guid);
+    auto pet = session.pets.ownPet;
     auto state = pet.petData;
     foreach (uint id; [97501, 97502])
     {
         context.data.spells.spells[id] = testSpell(id, 2, 6, 10);
-        session.teachPet(id);
+        session.pets.teach(id);
     }
     auto me = cast(Player) rexxar.session.character;
     me.receive(Copper(10_000));
@@ -1073,7 +1073,7 @@ unittest
     rexxar.write(Opcode.CMSG_PET_UNLEARN, w.data);
     assert(!state.knows(97501) && !state.knows(97502) && me.money == money - Copper(1000), "for 10 silver");
     foreach (uint id; [97501, 97502])
-        session.teachPet(id);
+        session.pets.teach(id);
     rexxar.write(Opcode.CMSG_PET_UNLEARN, w.data);
     assert(me.money == money - Copper(1000) - Copper(5000), "then 50");
 }
@@ -1106,8 +1106,8 @@ unittest
     context.data.spells.spells.edit(horse).casting.applyAuraName[0] = AuraType.mounted;
     context.data.spells.spells.edit(horse).miscValue[0] = creatureInnkeeper;
     auto summonImp = effectSpell(spellSummonImp, 56, imp);
-    session.summonPetEffect(&summonImp, 0);
-    auto pet = session.ownPet;
+    session.pets.summonEffect(&summonImp, 0);
+    auto pet = session.pets.ownPet;
     pet.petData.spells ~= PetSpellRecord(firebolt, ActiveState.passive);
     gul.read();
     ubyte[] castAt(ulong target)
@@ -1167,8 +1167,8 @@ unittest
         }
     }
     auto summonImp = effectSpell(spellSummonImp, 56, imp);
-    session.summonPetEffect(&summonImp, 0);
-    auto pet = session.ownPet;
+    session.pets.summonEffect(&summonImp, 0);
+    auto pet = session.pets.ownPet;
     pet.petData.spells ~= [PetSpellRecord(growl, ActiveState.passive), PetSpellRecord(cower, ActiveState.passive)];
     gul.read();
     ubyte[] castAt(uint spell)
@@ -1217,8 +1217,8 @@ unittest
     auto map = context.map(0);
     auto beast = context.summonCreature(map, wolf, Position(-8947, -132.49f, 83.53f, 0), TempSpawnType.dead, 0, 0);
     auto tame = effectSpell(spellTameBeastDone, 55);
-    session.tameCreature(&tame, beast.guid);
-    auto pet = session.ownPet;
+    session.pets.tameCreature(&tame, beast.guid);
+    auto pet = session.pets.ownPet;
     assert(pet !is null && pet.ai.relatingOf.playerControlled);
 
     enum uint nova = 97901;
@@ -1264,8 +1264,8 @@ unittest
     auto map = context.map(0);
     auto beast = context.summonCreature(map, wolf, Position(-8943, -132.49f, 83.53f, 0), TempSpawnType.dead, 0, 0);
     auto tame = effectSpell(spellTameBeastDone, 55);
-    session.tameCreature(&tame, beast.guid);
-    auto pet = session.ownPet;
+    session.pets.tameCreature(&tame, beast.guid);
+    auto pet = session.pets.ownPet;
 
     enum uint torch = 97903;
     auto spell = testSpell(torch, SpellEffect.schoolDamage, ImplicitTarget.locationCasterDest, 30);
@@ -1322,8 +1322,8 @@ unittest
     auto map = context.map(0);
     auto beast = context.summonCreature(map, wolf, Position(-8943, -132.49f, 83.53f, 0), TempSpawnType.dead, 0, 0);
     auto tame = effectSpell(spellTameBeastDone, 55);
-    session.tameCreature(&tame, beast.guid);
-    auto pet = session.ownPet;
+    session.pets.tameCreature(&tame, beast.guid);
+    auto pet = session.pets.ownPet;
 
     enum uint torch = 97904;
     auto spell = testSpell(torch, SpellEffect.schoolDamage, ImplicitTarget.enumUnitsEnemyWithinCasterRange, 30);
@@ -1638,8 +1638,8 @@ unittest
     auto map = context.map(0);
     auto beast = context.summonCreature(map, wolf, Position(-8947, -132.49f, 83.53f, 0), TempSpawnType.dead, 0, 0);
     auto tame = effectSpell(spellTameBeastDone, 55);
-    session.tameCreature(&tame, beast.guid);
-    auto pet = session.ownPet;
+    session.pets.tameCreature(&tame, beast.guid);
+    auto pet = session.pets.ownPet;
 
     enum uint command = 97902;
     auto spell = testSpell(command, SpellEffect.applyAura, ImplicitTarget.casterSource, 10);
@@ -1674,8 +1674,8 @@ unittest
     auto map = context.map(0);
     auto beast = context.summonCreature(map, wolf, Position(-8947, -132.49f, 83.53f, 0), TempSpawnType.dead, 0, 0);
     auto tame = effectSpell(spellTameBeastDone, 55);
-    session.tameCreature(&tame, beast.guid);
-    auto pet = session.ownPet;
+    session.pets.tameCreature(&tame, beast.guid);
+    auto pet = session.pets.ownPet;
 
     enum uint lightning = 97903;
     auto spell = testSpell(lightning, SpellEffect.schoolDamage, ImplicitTarget.enemy, 30);

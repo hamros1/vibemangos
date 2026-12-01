@@ -154,11 +154,11 @@ void applyAura(ref Caster caster, const(SpellInfo)* spell, size_t i, UnitRef tar
                     const kind = spell.casting.applyAuraName[j];
                     if (kind == AuraType.modCharm || kind == AuraType.modPossess || kind == AuraType.modPossessPet)
                     {
-                        p.takeCharm(creature, spell, kind != AuraType.modCharm);
+                        p.pets.takeCharm(creature, spell, kind != AuraType.modCharm);
                         break;
                     }
                 }
-            if (p.charmed is creature)
+            if (p.pets.charmed is creature)
                 return;
         }
         else

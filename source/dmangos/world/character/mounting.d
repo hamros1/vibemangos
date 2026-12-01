@@ -154,7 +154,7 @@ final class Mounting
         import dmangos.bytes : ByteWriter;
         import dmangos.world.session.opcodes : Opcode;
 
-        auto pet = me.ownPet;
+        auto pet = me.pets.ownPet;
         if (pet is null || pet.petData is null || pet.ai is null)
             return;
         me.deliver(imported!"dmangos.protocol.pet".petMode(pet.guid,

@@ -130,7 +130,7 @@ final class Guardians
 
         const entry = cast(uint) spell.miscValue[i];
         const t = entry in env.worldData.creatureTemplates;
-        if (t is null || (summonOne && me.ownPet !is null))
+        if (t is null || (summonOne && me.pets.ownPet !is null))
             return;
         // Cast again: the ones of its entry go, and unless it may summon anew, that is all.
         if (!summonOne && !triggered)
@@ -160,7 +160,7 @@ final class Guardians
         const spread = radius(*spell, i, env.clientData);
         foreach (n; 0 .. count)
             makeGuardian(spell, entry, guardianSpot(targets, n, spread), level, ms);
-        me.checkpointSummons(true);
+        me.pets.checkpointSummons(true);
     }
 
     /// Where guardian `n` stands: the first at the destination, the others around it within `spread`; without one,
@@ -199,7 +199,7 @@ final class Guardians
         if (!makeGuardian(null, entry, guardianSpot(targets, 0, 0), me.player.data.level,
             cast(int) seconds * 1000))
             return false;
-        me.checkpointSummons(true);
+        me.pets.checkpointSummons(true);
         return true;
     }
 

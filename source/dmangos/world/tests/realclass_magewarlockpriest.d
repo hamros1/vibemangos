@@ -1995,11 +1995,11 @@ unittest
     assert(eye, "an eye charmed");
     auto creature = creatureOf(w, eye);
     assert(creature !is null && creature.template_.entry == 4277, "the Eye of Kilrogg");
-    assert(me.activeMover == eye, "moved by the warlock");
+    assert(me.pets.activeMover == eye, "moved by the warlock");
     assert(who.read().canFind!(p => p.opcode == Opcode.SMSG_CLIENT_CONTROL_UPDATE), "the client's control on it");
     assert(me.player.auras.find(126) !is null, "Controlling Eye of Kilrogg");
     pass(w, who, 46.seconds);
-    assert(me.player.values.get!UNIT_FIELD_CHARM == 0 && me.activeMover == 0, "itself again");
+    assert(me.player.values.get!UNIT_FIELD_CHARM == 0 && me.pets.activeMover == 0, "itself again");
     assert(creatureOf(w, eye) is null, "the eye gone");
 }
 

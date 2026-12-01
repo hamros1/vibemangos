@@ -535,7 +535,7 @@ final class Surroundings
         return mirrorTimers[].any!(timer => timer.active);
     }
 
-    package const(ubyte)[] environmentRecoveryState()
+    package(dmangos.world) const(ubyte)[] environmentRecoveryState()
     {
         if (!activeEnvironmentTimers() && !fallingAtCheckpoint)
             return null;
@@ -548,7 +548,7 @@ final class Surroundings
         return state.data;
     }
 
-    package void restoreEnvironmentRecovery(ref ByteReader state)
+    package(dmangos.world) void restoreEnvironmentRecovery(ref ByteReader state)
     {
         import dmangos.serialization : deserialize;
         import std.algorithm.comparison : max;
@@ -759,7 +759,7 @@ final class Surroundings
             || (env.now() >= nextEnvironmentCheckpoint && activeEnvironmentTimers())))
         {
             nextEnvironmentCheckpoint = env.now() + 1.seconds;
-            me.checkpointSummons(changed || pulsed, 0, true);
+            me.pets.checkpointSummons(changed || pulsed, 0, true);
         }
         sendMirrorTimers();
     }
@@ -912,7 +912,7 @@ final class Surroundings
         if (fallingAtCheckpoint)
         {
             fallingAtCheckpoint = false;
-            me.checkpointSummons(true);
+            me.pets.checkpointSummons(true);
         }
     }
 
@@ -949,7 +949,7 @@ final class Surroundings
         if (changed || (falling && now >= nextFallCheckpoint))
         {
             nextFallCheckpoint = now + 1.seconds;
-            me.checkpointSummons(true);
+            me.pets.checkpointSummons(true);
         }
     }
 

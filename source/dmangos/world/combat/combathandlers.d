@@ -300,7 +300,7 @@ package(dmangos.world):
         if (me.player.fighter.dualWield)
             attackTimer[AttackType.offHand] = me.player.stats.attackTime[AttackType.offHand] / 2;
         meleeAttackStart(victim);
-        me.petAssistAgainst(victim.guid); // the pet joins its owner's attack
+        me.pets.assistAgainst(victim.guid); // the pet joins its owner's attack
         return true;
     }
 
@@ -775,7 +775,7 @@ package(dmangos.world):
             // Another's pet (a kill by a spell or a GM): dead for its owner, no reward.
             me.map.creatureDeath(victim);
             if (auto owner = cast(typeof(me)) me.map.find(victim.petOwner))
-                owner.ownPetDied();
+                owner.pets.ownDied();
             return;
         }
         victim.die(me.map, me.env.unixTime);

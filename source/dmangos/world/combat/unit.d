@@ -708,7 +708,7 @@ private void creatureDamaged(UnitRef attacker, UnitRef victim, uint damage, cons
         // A pet: dead for its owner to revive (or to summon again).
         map.creatureDeath(creature);
         if (auto owner = cast(Character) map.find(creature.petOwner))
-            owner.ownPetDied();
+            owner.pets.ownDied();
         return;
     }
     if (credited !is null)

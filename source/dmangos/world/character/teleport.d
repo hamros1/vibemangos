@@ -302,10 +302,10 @@ package(dmangos.world):
             me.map.sendToWatchers(me, imported!"dmangos.protocol.movement".teleportSeen(me.player.guid, order));
             me.map.relocated(me);
             // The pet comes along.
-            if (me.ownPet !is null && me.ownPet.alive)
+            if (me.pets.ownPet !is null && me.pets.ownPet.alive)
             {
-                me.petsOnLeave();
-                me.petsOnArrival();
+                me.pets.onLeave();
+                me.pets.onArrival();
             }
         }
         else
@@ -452,7 +452,7 @@ package(dmangos.world):
         me.surroundings.startFallAt(me.player.position.z);
         me.mounting.dismountOnArrival(); // a dungeon without mounts
         me.homebind.instanceValidityOnArrival(); // out of a dungeon: welcome again (`dmangos.world.character.homebind`)
-        me.petsOnArrival();
+        me.pets.onArrival();
         me.pvp.pvpArrived();
         me.battlefield.battlegroundArrived();
         raidArrived();

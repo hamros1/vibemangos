@@ -217,7 +217,7 @@ private:
         case Carried.summonOffer:
             return rituals.writeSummonOffer(w);
         case Carried.petPossession:
-            return writePetPossession(w, pet);
+            return pets.writePossession(w, pet);
         }
     }
 
@@ -250,7 +250,7 @@ private:
         case Carried.ritual:
             return rituals.restoreRitualHandoff(r);
         case Carried.summons:
-            return restoreSummonsOnHandoff(r);
+            return pets.restoreSummonsOnHandoff(r);
         case Carried.spellCast:
             return readCastHandoff(r);
         case Carried.flight:
@@ -265,7 +265,7 @@ private:
         case Carried.summonOffer:
             return rituals.readSummonOffer(r);
         case Carried.petPossession:
-            return petsOnArrival(readPetPossession(r));
+            return pets.onArrival(pets.readPossession(r));
         }
     }
 
@@ -289,7 +289,7 @@ private:
         else
             trading.cancelTrade(false, TradeStatus.targetLogout);
         dueling.end(DuelEnd.fled);
-        petsOnLeave();
+        pets.onLeave();
         dismissCompanion();
     }
 
@@ -389,7 +389,7 @@ private:
             return 0;
         // Combat and control of another unit stay with that unit's simulation. Ordinary balancing
         // lets a taxi flight finish on its current node.
-        if (melee.inCombat || taxi.flying || dueling.duel !is null || trading.tradeSide !is null || charmed !is null || crowdControl.npcCharmer)
+        if (melee.inCombat || taxi.flying || dueling.duel !is null || trading.tradeSide !is null || pets.charmed !is null || crowdControl.npcCharmer)
             return 0;
         // A gateway owns no ground, including the edge between two world nodes.
         const margin = env.settings.cluster.gateway ? 0 : migrationMargin;
@@ -527,7 +527,7 @@ private:
             return false;
         dueling.end(DuelEnd.fled); // a forced move (such as draining) ends it for both players
         trading.cancelTrade(true);
-        const petControl = preparePetHandoff(action.teleportMap == uint.max);
+        const petControl = pets.prepareHandoff(action.teleportMap == uint.max);
         flushPlayerChanges();
         const progress = player.progress(secondsInWorld());
         env.worldDatabase.saveProgress(progress);
@@ -535,16 +535,16 @@ private:
             endChannel(true);
         crowdControl.releaseNpcCharm();
         savePlayerDetails();
-        checkpointSummons();
+        pets.checkpointSummons();
 
         if (petControl.guid)
-            detachPossessedPetForHandoff();
+            pets.detachPossessedForHandoff();
 
         auras.areaOnLeave();
         const camera = takeCameraHandoff();
         const fishing = takeFishingHandoff();
         const ritual = rituals.takeRitualHandoff();
-        const summons = takeSummonsOnHandoff();
+        const summons = pets.takeSummonsOnHandoff();
         import dmangos.plaindata : encode;
 
         ByteWriter w;
@@ -705,7 +705,7 @@ private:
         guild.refreshGuildFields();
         talents.applyPassiveSpells();
         readCarried(CarriedRead.afterRecords, r);
-        checkpointSummons();
+        pets.checkpointSummons();
         pendingArrival = action; // done at the first tick here, once the move is complete everywhere
         battlegroundCheckDue = action.teleportMap == uint.max; // not on its way into a copy
         info!"%s: '%s' arrived from another node (map %s at %.1f %.1f)"(remoteAddress, character.name, character.map,
@@ -1023,9 +1023,9 @@ private:
         itemUse.updateItemDurations(elapsed);
         updateAutoRepeat(elapsed);
         auras.updateArea(elapsed);
-        updateTotems();
-        updateTotemEnchants();
-        updatePetMood(elapsed);
+        pets.updateTotems();
+        pets.updateTotemEnchants();
+        pets.updateMood(elapsed);
         taxi.update(cast(int) elapsed.total!"msecs");
         player.soberUp(cast(int) elapsed.total!"msecs");
         crowdControl.updateCrowdControl(cast(int) elapsed.total!"msecs");
@@ -1103,7 +1103,7 @@ private:
     void handleMovement(const MovementInfo movement, Opcode opcode)
     {
         // Possessing a creature (Mind Control, Eyes of the Beast), the client moves it, not the player.
-        if (activeMover)
+        if (pets.activeMover)
             return moveMover(movement, opcode);
         if (!takeMovement(movement, opcode))
             return;
@@ -1205,7 +1205,7 @@ private:
     /// The possessed creature moves where the client says, as those who see it are shown.
     private void moveMover(const MovementInfo movement, Opcode opcode)
     {
-        auto creature = cast(Creature) map.findObject(activeMover);
+        auto creature = cast(Creature) map.findObject(pets.activeMover);
         if (creature is null || !creature.alive)
             return;
         const p = movement.position;

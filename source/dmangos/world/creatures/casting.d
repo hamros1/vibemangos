@@ -252,7 +252,7 @@ mixin template CreatureCasting()
                     if (kind == AuraType.modCharm || kind == AuraType.modPossess || kind == AuraType.modPossessPet)
                         if (auto charmer = world.unit(caster))
                             if (charmer.kind == imported!"dmangos.world.combat.unit".UnitKind.player)
-                                charmer.session.endCharm();
+                                charmer.session.pets.endCharm();
                 }
         raiseScript(AuraRemoved(EntityRef(caster), spell));
     }
@@ -294,7 +294,7 @@ mixin template CreatureCasting()
     }
 
     private const(SpellInfo)* channelSpell;
-    private int channelTimer;
+    package(dmangos.world) int channelTimer;
     private ulong namedChannelSequence;
     private ushort namedChannelPeer;
     private int missingChannelTarget;

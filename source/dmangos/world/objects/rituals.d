@@ -319,7 +319,7 @@ final class Rituals
         if (go.ritualUsers.length >= r.participants)
             completeRitual(go, r, owner);
         else if (owner !is null)
-            owner.checkpointSummons(true);
+            owner.pets.checkpointSummons(true);
     }
 
     private void pruneRitualChannels(GameObject go)

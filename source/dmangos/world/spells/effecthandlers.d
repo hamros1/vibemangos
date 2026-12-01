@@ -766,7 +766,7 @@ final class SpellEffects
         const ms = me.modDuration(spell, duration(*spell, me.env.clientData, me.player.data.level));
         trapSlots[slot] = go.guid;
         trapTimes[slot] = ms > 0 ? ms : int.max;
-        me.checkpointSummons(true);
+        me.pets.checkpointSummons(true);
     }
 
     /// The trap of `slot` goes (if any).
@@ -815,7 +815,7 @@ final class SpellEffects
             const oldReady = go.trapReadyAt;
             const oldUses = go.trapUses;
             const spent = go.springTrapCharge(me.env.unixTime);
-            if (!me.checkpointSummons(true, spent ? guid : 0))
+            if (!me.pets.checkpointSummons(true, spent ? guid : 0))
             {
                 go.trapReadyAt = oldReady;
                 go.trapUses = oldUses;

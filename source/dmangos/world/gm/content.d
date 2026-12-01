@@ -237,7 +237,7 @@ bool handleCreatePetCommand(Character gm, uint entry)
     auto target = gm.selectedCharacter(true);
     if (target is null)
         return true;
-    if (!target.createStaffPet(entry))
+    if (!target.pets.createStaffPet(entry))
     {
         gm.redSystemMessage("Choose a tameable creature entry and a living hunter with no callable pet.");
         return true;
