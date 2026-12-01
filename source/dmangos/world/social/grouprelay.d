@@ -93,7 +93,7 @@ final class GroupRelay
         const guid = message.action == PartyQuest.Action.confirm ? message.sharer : message.member;
         auto session = world.onlinePlayer(guid);
         if (session !is null && !session.transferring)
-            session.receivePartyQuest(message);
+            session.quests.receivePartyQuest(message);
     }
 
 
@@ -145,7 +145,7 @@ final class GroupRelay
             return;
         auto reply = QuestLootCheck(message.map, message.loot, message.player, message.sequence, true);
         foreach (slot, entry; message.items)
-            if (entry && player.hasQuestForItem(entry))
+            if (entry && player.quests.hasForItem(entry))
                 reply.eligible |= cast(ushort)(1u << slot);
         world.cluster.sendQuestLootCheck(peer, reply);
     }

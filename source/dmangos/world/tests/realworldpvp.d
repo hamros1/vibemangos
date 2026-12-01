@@ -180,7 +180,7 @@ unittest
     const tower = towers[Tower.plaguewood];
     const top = Position(tower.x, tower.y, tower.z, 0);
     auto a = player(w, 1, "Arnaud", raceHuman, towersMap, zoneEasternPlaguelands, top);
-    me(a).addQuest(w.context.data.quests.quests[9664]); // Establishing New Outposts
+    me(a).quests.add(w.context.data.quests.quests[9664]); // Establishing New Outposts
     auto bystander = player(w, 2, "Bystander", raceHuman, towersMap, zoneEasternPlaguelands,
         Position(tower.x + 200, tower.y, tower.z, 0));
     told(a);

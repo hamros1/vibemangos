@@ -276,7 +276,7 @@ final class RegionRecoverer
             {
                 const owner = actor.player;
                 if (auto player = world.onlinePlayer(owner))
-                    player.saveQuests();
+                    player.quests.save();
                 outdoorQuestActors.remove(creature.guid);
                 env.worldDatabase.deleteQuestActor(env.settings.realmId, creature.guid);
                 if (!owner)
@@ -319,7 +319,7 @@ final class RegionRecoverer
         if (auto session = world.onlinePlayer(player))
             if (session.character !is null && session.currentMap is map && !session.transferring)
             {
-                session.saveQuests();
+                session.quests.save();
                 const progress = session.character.progress(session.secondsInWorld());
                 env.worldDatabase.saveProgress(progress);
             }

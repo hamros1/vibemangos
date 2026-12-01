@@ -376,7 +376,7 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
     {
         auto who = p !is null && target == caster.guid ? p : cast(typeof(p)) context.onlinePlayer(target);
         if (who !is null && who.player !is null && spell.miscValue[i] > 0)
-            who.areaExploredOrEventHappens(cast(uint) spell.miscValue[i]);
+            who.quests.areaExploredOrEventHappens(cast(uint) spell.miscValue[i]);
         break;
     }
     case SpellEffect.disenchant: // SPELL_EFFECT_DISENCHANT
@@ -420,7 +420,7 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
         const healed = spellHeal(caster, spell, recipient, caster.spellMod(SpellModOp.damage, spell, value),
             SpellHeal(bounce: SpellBounce(spell.casting.dmgMultiplier[i], bounce)));
         if (healed && p !is null && recipient.kind == UnitKind.player && target == c.targets.unit)
-            recipient.session.outsideQuestAid(caster.guid);
+            recipient.session.quests.outsideQuestAid(caster.guid);
         break;
     }
     case SpellEffect.summonCritter: // SPELL_EFFECT_SUMMON_CRITTER: a companion; the same again sends it away

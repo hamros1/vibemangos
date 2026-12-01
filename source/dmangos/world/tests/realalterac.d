@@ -248,9 +248,9 @@ unittest
         auto v = new Valley(cast(ubyte)(i/3), true);
         auto npc = v.meet(wing.commander);
         auto q = v.w.context.data.quests.quest(wing.quest);
-        assert(!v.me.canTakeQuest(*q));
+        assert(!v.me.quests.canTake(*q));
         assert(v.select(npc, "Get out of here. I will cover you!"));
-        assert(!v.me.canTakeQuest(*q));
+        assert(!v.me.quests.canTake(*q));
         foreach (step; 0 .. 1600)
         {
             v.run(500);

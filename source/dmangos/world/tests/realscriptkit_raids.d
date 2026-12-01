@@ -791,7 +791,7 @@ final class Scene
         auto me = heroes[0].session.inWorld;
         const q = w.context.data.quests.quest(quest);
         assert(q !is null, format!"no quest %s"(quest));
-        me.addQuest(*q);
+        me.quests.add(*q);
         if (complete)
             me.player.questStatus[quest].status = QuestState.complete;
         listen();

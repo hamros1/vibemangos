@@ -309,13 +309,13 @@ final class ObjectUse
         {
             // Its own gossip menu (`gossipID`, data 3) with its quests; without one, its quests alone.
             QuestGiver giver;
-            const hasQuests = me.questGiverNear(go.guid, 0, giver);
+            const hasQuests = me.quests.giverNear(go.guid, 0, giver);
             if (const menu = go.template_.data[3])
                 return sendGameObjectGossip(go, menu, hasQuests ? &giver : null);
             if (hasQuests)
             {
-                me.prepareQuestMenu(giver);
-                me.sendPreparedQuest(giver);
+                me.quests.prepareMenu(giver);
+                me.quests.sendPreparedQuest(giver);
             }
             return;
         }
@@ -333,7 +333,7 @@ final class ObjectUse
             // A quest objective: only while the quest it is for is under way.
             const questId = t.data[1];
             if (questId > 0 && me.env.worldData.quests.quest(questId) !is null
-                && me.questState(questId) != QuestState.incomplete)
+                && me.quests.questState(questId) != QuestState.incomplete)
                 return;
             rewardAtCast(go);
             spellId = t.data[10];
@@ -374,7 +374,7 @@ final class ObjectUse
     /// A game object used counts for its quest objective, for the group near it too.
     void rewardAtCast(GameObject go)
     {
-        me.rewardPlayerAndGroupAtCast(go.guid, 0);
+        me.quests.rewardPlayerAndGroupAtCast(go.guid, 0);
     }
 
     /// A chair (`GAMEOBJECT_TYPE_CHAIR`): to the nearest of its slots, sitting at its height.
@@ -587,15 +587,15 @@ final class ObjectUse
             me.npcs.gossipItems ~= GossipItem(option.icon, text, option.optionId, box, option.boxCoded, option.actionMenuId,
                 option.actionPoiId, option.actionScriptId);
         }
-        me.questMenu = null;
+        me.quests.questMenu = null;
         if (giver !is null)
-            me.prepareQuestMenu(*giver);
+            me.quests.prepareMenu(*giver);
         ServerGossipMessage message;
         message.guid = go.guid;
         message.textId = me.npcs.gossipTextId(menuId, null, go.guid);
         foreach (i, ref item; me.npcs.gossipItems)
             message.items ~= GossipMessageItem(cast(uint) i, cast(ubyte) item.icon, item.coded, item.message);
-        message.quests = me.questMenu.dup;
+        message.quests = me.quests.questMenu.dup;
         me.send(message);
     }
 
@@ -615,10 +615,10 @@ final class ObjectUse
         if (item.optionId == GossipOption.questGiver)
         {
             QuestGiver giver;
-            if (me.questGiverNear(go.guid, 0, giver))
+            if (me.quests.giverNear(go.guid, 0, giver))
             {
-                me.prepareQuestMenu(giver);
-                me.sendPreparedQuest(giver);
+                me.quests.prepareMenu(giver);
+                me.quests.sendPreparedQuest(giver);
             }
             return;
         }
@@ -627,13 +627,13 @@ final class ObjectUse
         if (item.actionMenu > 0)
         {
             QuestGiver giver;
-            const hasQuests = go.type == GameObjectType.questGiver && me.questGiverNear(go.guid, 0, giver);
+            const hasQuests = go.type == GameObjectType.questGiver && me.quests.giverNear(go.guid, 0, giver);
             sendGameObjectGossip(go, item.actionMenu, hasQuests ? &giver : null);
         }
         else if (item.actionMenu < 0)
         {
             me.npcs.closeGossip();
-            me.talkedToCreature(go.template_.entry, go.guid); // as CMaNGOS does for any gossip source
+            me.quests.talkedToCreature(go.template_.entry, go.guid); // as CMaNGOS does for any gossip source
         }
     }
 
@@ -698,7 +698,7 @@ final class ObjectUse
                 {
                     auto owner = me.players.onlinePlayer(guid);
                     if (item.quest)
-                        return owner !is null && owner.hasQuestForItem(item.itemId);
+                        return owner !is null && owner.quests.hasForItem(item.itemId);
                     return item.condition == 0 || (owner !is null && owner.npcs.conditionMet(item.condition));
                 }
 
@@ -767,13 +767,13 @@ final class ObjectUse
             if (const id = go.lootId)
                 if (const template_ = me.env.worldData.loot.gameObject[id])
                     foreach (item; questItems(template_))
-                        if (me.hasQuestForItem(item))
+                        if (me.quests.hasForItem(item))
                             return true;
             return false;
         case GameObjectType.goober:
-            if (t.data[1] > 0 && me.questState(t.data[1]) == QuestState.incomplete)
+            if (t.data[1] > 0 && me.quests.questState(t.data[1]) == QuestState.incomplete)
                 return true;
-            return me.needsCreatureOrGo(-cast(int) t.entry);
+            return me.quests.needsCreatureOrGo(-cast(int) t.entry);
         default:
             return false;
         }
@@ -996,7 +996,7 @@ unittest
         const before = me.inventory.count(itemJerky);
         Quest needsFood = {id: quest, method: 2, reqItemId: [itemJerky, 0, 0, 0], reqItemCount: [before + 1, 0, 0, 0]};
         context.data.quests.quests[quest] = needsFood;
-        anduin.session.inWorld.addQuest(context.data.quests.quests[quest]);
+        anduin.session.inWorld.quests.add(context.data.quests.quests[quest]);
         anduin.read();
         anduin.write(Opcode.CMSG_CAST_SPELL, gatherAt(food.guid, opening));
         assert(opcodesOf(anduin.read()).canFind(Opcode.SMSG_LOOT_RESPONSE));

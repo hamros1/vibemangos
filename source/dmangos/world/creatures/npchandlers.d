@@ -237,12 +237,12 @@ package(dmangos.world):
         }
         // The menu's quests; without gossip of its own a quest giver shows them alone.
         enum uint gossipFlag = 0x1;
-        me.questMenu = null;
+        me.quests.questMenu = null;
         const flags = creature.npcValues.get!UNIT_NPC_FLAGS;
         if (flags & NpcFlag.questGiver)
-            me.prepareQuestMenu(me.giverOf(creature));
-        if (!(flags & gossipFlag) && me.questMenu.length && !assaultGossipSource)
-            return me.sendPreparedQuest(me.giverOf(creature));
+            me.quests.prepareMenu(me.quests.giverOf(creature));
+        if (!(flags & gossipFlag) && me.quests.questMenu.length && !assaultGossipSource)
+            return me.quests.sendPreparedQuest(me.quests.giverOf(creature));
         sendPreparedGossip(creature);
     }
 
@@ -367,7 +367,7 @@ package(dmangos.world):
             : me.env.worldData.npcs.npcGossip.get(creature.spawnId, defaultGossipMessage);
         foreach (i, ref item; gossipItems)
             message.items ~= GossipMessageItem(cast(uint) i, cast(ubyte) item.icon, item.coded, item.message);
-        message.quests = me.questMenu.dup;
+        message.quests = me.quests.questMenu.dup;
         me.send(message);
     }
 
@@ -391,9 +391,9 @@ package(dmangos.world):
             scriptGossipActions ~= o.action;
         }
         scriptGossipShown = true;
-        me.questMenu = null;
+        me.quests.questMenu = null;
         if (withQuests && (creature.npcValues.get!UNIT_NPC_FLAGS & NpcFlag.questGiver))
-            me.prepareQuestMenu(me.giverOf(creature));
+            me.quests.prepareMenu(me.quests.giverOf(creature));
         ServerGossipMessage message;
         message.guid = creature.guid;
         message.textId = textId ? textId : creature.npcTemplate.gossipMenuId
@@ -401,7 +401,7 @@ package(dmangos.world):
             : me.env.worldData.npcs.npcGossip.get(creature.spawnId, defaultGossipMessage);
         foreach (i, ref item; gossipItems)
             message.items ~= GossipMessageItem(cast(uint) i, cast(ubyte) item.icon, item.coded, item.message);
-        message.quests = me.questMenu.dup;
+        message.quests = me.quests.questMenu.dup;
         me.send(message);
     }
 
@@ -468,7 +468,7 @@ package(dmangos.world):
             else if (item.actionMenu < 0)
             {
                 closeGossip();
-                me.talkedToCreature(creature.npcTemplate.entry, creature.guid); // a "speak to" objective (`TalkedToCreature`)
+                me.quests.talkedToCreature(creature.npcTemplate.entry, creature.guid); // a "speak to" objective (`TalkedToCreature`)
             }
             break;
         case GossipOption.vendor:

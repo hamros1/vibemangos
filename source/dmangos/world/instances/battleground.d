@@ -2617,7 +2617,7 @@ final class Battlefield
             if (event.castSpell)
                 castHere(event.castSpell);
             if (event.killCredit)
-                me.scriptKillCredit(event.killCredit, 0);
+                me.quests.scriptKillCredit(event.killCredit, 0);
             creditedBattlegroundEvents[key] = true;
         }
         QuestStatus[] quests;
