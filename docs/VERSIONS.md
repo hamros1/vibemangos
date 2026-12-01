@@ -1,14 +1,16 @@
-# Client versions: the database schemas
+# Client versions: 1.12 and 2.4.3
 
 dmangos serves 1.12.1. Later clients (2.4.3, 3.3.5) are to be added beside it in this codebase (docs/PROTOCOL.md says
-why and where the protocol's seam is). This document compares the database schemas of 1.12 and 2.4.3, to say what the
-loaders' seam has to hold. Nothing but 1.12 is implemented.
+why and where the protocol's seam is). This document compares 1.12 and 2.4.3 where the seam has to hold them: the database
+schemas the loaders read, and the game's rules. Nothing but 1.12 is implemented.
+
+## The database schemas
 
 **Source.** CMaNGOS's base schemas: `sql/base/mangos.sql` and `sql/base/characters.sql` of mangos-classic and of
 mangos-tbc (their `master` branches, fetched 2026-12-01), compared column by column on the tables dmangos reads.
 dmangos's own tables (`dmangos_*`) are the same for every version and are not listed.
 
-## The world database
+### The world database
 
 dmangos reads 101 tables of the world database. 92 are the same in both schemas. The other nine:
 
@@ -32,7 +34,7 @@ features 1.12 has not (heroic dungeons, gems, extended costs, titles): their loa
 classic-only reads (`Civilian` in creature.d; the ghost entrances, read in worlddata.d and used in death.d;
 `spell_facing` in worlddata.d) are each read in one place, where a version switch will choose.
 
-## The character database
+### The character database
 
 dmangos reads 52 tables of the character database. 38 are the same in both schemas. Where they differ is where the
 game differs:
@@ -53,3 +55,59 @@ weekly ranks against 2.0's points) is the honor part's (`combat/honor.d`, `comba
 the store already keeps apart (`loadHonor`, `saveHonor`, `honorWeek`); a 2.4.3 honor part brings its own. The rest
 are features 1.12 has not, each with its tables. A new character's row is written with the columns both schemas
 share (the classic honor columns are left to their defaults, 0).
+
+## The rules
+
+What changed in the game's general rules between 1.12.1 and 2.4.3, from the official patch notes of 2.0.1 to 2.4.3
+(warcraft.wiki.gg's archive of them, `https://warcraft.wiki.gg/wiki/Patch_2.0.1` and so on; its 2.0.1 to 2.0.10 text
+matches Blizzard's own pages on archive.org word for word), gathered 2026-12-01. Class spells and talents, items and
+places are left out. Each change names the rule of ours it touches, as docs/RULES-AUDIT.md names it: those are the
+rules a 2.4.3 realm chooses differently. Every rule in RULES-AUDIT.md is otherwise taken from a 1.12 source (the 1.12
+data, Classic Era's data or measurements of it, or 1.12 research), so it holds for 1.12 only until a 2.x source says
+it is unchanged.
+
+**The notes give directions, not numbers.** Blizzard's own known issues for 2.0.1 say its notes "were not entirely
+correct", and none of them gives a formula. The numbers (rating conversions, resilience, the 2.4 regeneration, honor
+per kill, arena points) need another primary source: the 2.4.3 client's game tables (`gtCombatRatings.dbc`,
+`gtOCTRegenMP.dbc` and the like) or its interface code.
+
+| area | patch: change | our rule (RULES-AUDIT.md) |
+|---|---|---|
+| combat | 2.0.1: percentages on items become ratings, worth at level 60 what they were | stat sources of `combat.d`'s chances (new: ratings by level) |
+| combat | 2.0.1: resilience: less chance to be crit, less crit damage; 2.2.0 also less DoT damage; 2.4.0 also less mana drained | `combat.d:critChance`, `calculateMeleeDamage`, `spellhandlers.d:critDamage`, periodic ticks, mana drain (new) |
+| combat | 2.0.1: weapon skill no longer lessens glancing damage | `combat.d:glanceAmount` |
+| combat | 2.0.1: +0.1% crit a point of weapon skill against creatures above the player's level | `combat.d:critChance` |
+| combat | 2.0.1: rage from damage dealt normalized by weapon speed | `combat.d:rageReward` |
+| combat | 2.1.0: glancing far rarer against targets near the player's level | `combat.d:glanceChance` |
+| combat | 2.1.0: a critical strike no longer raises the chance to break crowd control; targets over 60 break it slightly more | crowd control's break on damage |
+| combat | 2.3.0: expertise (0.25% less dodge and parry a point, melee only) replaces weapon skill rating; racial weapon skills become +1% crit | `combat.d:dodgeChance`, `parryChance`, racial weapon skill |
+| combat | 2.3.0: healing reduction also lessens health drains | leech (`auraapplication.leechTick`) |
+| combat | 2.4.0: spells cast by items use the player's level, not the item's | item spells' caster level |
+| combat | 2.0.7, 2.1.0, 2.2.0: haste rating's worth changed twice and returned to launch's; 2.1.0 spell haste speeds channels; 2.4.0 spell haste shortens the global cooldown to at least 1 s, and others' percentage haste buffs no longer stack | `auras.d:attackTimeFactor` / `castTimeFactor`, global cooldown, aura stacking |
+| experience | 2.3.0: less experience needed for levels 11 to 59; more from quests of levels 30 to 60 | `player_xp_for_level` (data), `quests.d:questXp` |
+| stats/regen | 2.4.0: mana from spirit rises with intellect (no formula given) | spirit regeneration |
+| stats/regen | 2.2.0: a change of regeneration rate pays the part tick at the old rate and restarts the tick | regeneration ticks |
+| honor | 2.0.1: the ranks end; honor is a currency (daily until 2.4.0, then at once), marks a second one; the highest rank stays as a title | every honor rule (`combat/honor.d`, `honorweek.d`) |
+| honor | 2.0.1: crowd control lasts at most 12 s in PvP, with a heartbeat resist | `auras.d:setHeartbeatResist`, aura durations against players |
+| honor | 2.4.0: no diminishing honor for repeat kills; none for a victim with resurrection sickness or 50 deaths in the battleground | honor per kill |
+| honor | 2.4.3: a battleground invitation lasts 80 s (was 120) | battleground invitation timer |
+| creatures | 2.1.0: taunts give the right threat under crowd control; 2.4.3: a creature out of a stun prefers the highest threat it last had | `creatures/ai.d` threat and target choice |
+| creatures | 2.3.0: flying and ground units see each other at any altitude | aggro range in height |
+| creatures | 2.4.0: incorporeal undead and mechanicals take bleeds; elementals not immune to poison and disease | creature immunities by type |
+| pets | 2.0.1: pets take a share of the owner's armor, spell damage, resistances, attack power and stamina (no shares given) | pet stats |
+| pets | 2.1.0: kill-triggered effects also when the pet kills | `procs.d:procEventMatches` |
+| spells | 2.0.1: low ranks get less spell power when cast by high levels (downranking); DoTs, HoTs and channels a higher share | `spells/casting.d:bonusCoefficient` (docs/FORMULAS.md "No downranking penalty above level 20") |
+| spells | 2.0.1: HoTs of different casters stack; buffs on low levels take the rank that fits | aura stacking (`auras.d`) |
+| spells | 2.1.0: elixirs in two kinds, battle and guardian, one of each | aura stacking |
+| reputation | 2.1.0: less reputation from outdoor kills in raids over five; 2.3.0: discounts at every rank above neutral (5, 10, 15, 20%) | reputation per kill, vendor prices |
+| loot | 2.4.0: a player may pass on loot and then takes no turn | group loot turns |
+| professions | 2.0.1: disenchanting needs skill by the item's level; 2.1.2: skinning never fails at full skill; 2.4.2: 23-hour cooldowns 20 h, 4-day ones 3 days 20 h | disenchant, skinning, profession cooldowns |
+| other | 2.1.3: read mail kept 30 days (was 3); 2.4.3: apprentice riding at level 30 for 35 g (was 40, 90 g) | mail expiry, riding |
+
+**Wiki only (not in the notes):** the debuff limit 16 → 40 (2.0.1, "Debuff" history); the armor formula above level 59,
+`A/(A + 467.5L − 22167.5)` (taken from the 5.0.4 client); the 2.3.0 auction lengths of 12, 24 and 48 hours.
+
+**No 2.x note found** (a 2.4.3 realm keeps 1.12's until a source says otherwise): parry haste, crushing blows, the
+dual-wield miss, cast pushback, aggro radius, leash and evade, the mob experience formula, rested experience, pet
+loyalty, training points and happiness, the auction house cut, repair costs, raid lockouts, resurrection sickness,
+fall damage, the five-second rule.
