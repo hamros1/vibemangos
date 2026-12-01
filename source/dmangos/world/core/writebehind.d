@@ -453,6 +453,7 @@ final class Writer
         // Set by the game loop, read by the writer's thread; both on `clock`.
         shared long leaseUntil; // the newest `writableUntil` given or renewed: the lease has held until at least then
         shared long lapsedAt;   // when the lease last lapsed: a write made before is never written
+        shared ulong lapsedThrough; // the newest write's number when the lease last lapsed: those up to it came before
         long delegate() clock;  // `bootClock`, unless a test fakes it; set before the thread starts, then only read
         WorldDatabase db;
         WriteLedger ledger;    // where written writes are recorded; null: not recorded
@@ -603,10 +604,18 @@ final class Writer
             atomicStore(leaseUntil, until);
     }
 
-    /// The lease lapsed at `at` (on `now`): no write made before it is written, even once the lease holds again.
+    /**
+     * The lease lapsed at `at` (on `now`): no write made before it is written, even once the lease holds again.
+     * A write made before is one queued by then, whatever its lease's end: the lease may be taken back before it
+     * runs out (a battlegroup's shared lease, a node fenced out by its coordinator).
+     */
     void leaseLapsed(long at)
     {
         atomicStore(lapsedAt, at);
+        lock.lock_nothrow();
+        scope (exit)
+            lock.unlock_nothrow();
+        atomicStore(lapsedThrough, lastSeq);
     }
 
     /**
@@ -785,7 +794,7 @@ private:
             bool lapsed()
             {
                 return w.writableUntil && (clock() >= atomicLoad(leaseUntil)
-                    || w.writableUntil <= atomicLoad(lapsedAt));
+                    || w.writableUntil <= atomicLoad(lapsedAt) || w.seq <= atomicLoad(lapsedThrough));
             }
 
             const outcome = lapsed() ? Outcome.fenced : carryOutLogged(db, ledger, stream, w, &lapsed);
@@ -812,7 +821,8 @@ private:
             if (outcome == Outcome.failed)
             {
                 count((ref s) { ++s.failed; s.lastRefused = w.seq; progressAt = databaseAt = MonoTime.currTime; });
-                keepFailed(w);
+                if (!keepFailed(w))
+                    return true; // stopping before it was kept: it stays in the log, tried again at the next start
                 break;
             }
             // The database is away: the same write again, after a while, so that the order holds.
@@ -883,18 +893,38 @@ private:
         change(stats);
     }
 
-    // A write the database refused: kept in the file of failed writes; recorded as dealt with, so that the
-    // log does not try it again after a crash.
-    void keepFailed(const ref Write w)
+    /**
+     * A write the database refused: kept in the file of failed writes; recorded as dealt with, so that the log does
+     * not try it again after a crash. Until it is kept there, the writer waits and tries again, as when the database
+     * is away (audit 2026-12-01, C6): recorded as dealt with first, it would be in no file at all. False if the
+     * writer stops before: it stays in the log.
+     */
+    bool keepFailed(const ref Write w)
     {
+        import core.time : msecs;
+
         if (logPath.length)
-            keepFailedWrite(failedPath(logPath), w);
+            for (uint attempt = 1; !keepFailedWrite(failedPath(logPath), w); ++attempt)
+            {
+                bool giveUp;
+                {
+                    lock.lock_nothrow();
+                    scope (exit)
+                        lock.unlock_nothrow();
+                    giveUp = stopping;
+                    if (!giveUp)
+                        pause.wait(retryDelayMs(attempt).msecs);
+                }
+                if (giveUp)
+                    return false;
+            }
         if (ledger !is null && w.seq)
             try
                 ledger.applying(stream, w.seq, {}, {});
             catch (Exception e)
             {
             }
+        return true;
     }
 }
 
@@ -904,10 +934,13 @@ string failedPath(string logPath)
     return logPath ~ ".failed";
 }
 
-private void keepFailedWrite(string path, const ref Write w)
+/// Keeps a refused write in the file of failed writes at `path`; false (and said) if it could not.
+private bool keepFailedWrite(string path, const ref Write w)
 {
-    appendToLog(path, (&w)[0 .. 1]);
+    if (!appendToLog(path, (&w)[0 .. 1]))
+        return false;
     error!"the refused write is kept in %s"(path);
+    return true;
 }
 
 /// The name of the method a signature stands for.
@@ -933,7 +966,8 @@ private enum ubyte[8] logMagicUnnumbered = ['d', 'm', 'w', 'a', 'l', '0', '0', '
  * write the system did not finish), ends the log. The earlier formats have no boot, their `writableUntil`
  * being on the wall clock (`logMagicWallClock`), and the earliest no numbers either (`logMagicUnnumbered`).
  */
-private void appendToLog(string path, const(Write)[] batch)
+/// Appends `batch` to the log at `path`, on the disk once it returns; false (and said) if it could not.
+private bool appendToLog(string path, const(Write)[] batch)
 {
     import core.sys.posix.unistd : fdatasync;
     import std.digest.crc : crc32Of;
@@ -974,8 +1008,12 @@ private void appendToLog(string path, const(Write)[] batch)
         }
     }
     catch (Exception e)
+    {
         error!"cannot log queued writes in %s (they are written, but a crash before would lose them): %s"(path,
             e.msg);
+        return false;
+    }
+    return true;
 }
 
 private void emptyLog(string path)
@@ -1104,7 +1142,11 @@ size_t replayLog(string path, WorldDatabase db, uint stream = 0, long patienceMs
                 else if (outcome == Outcome.failed)
                 {
                     ++failed;
-                    keepFailedWrite(failedPath(path), w);
+                    // Not kept beside it, the log is kept instead, and the server does not start (audit
+                    // 2026-12-01, C6): emptied, the refused write would be in no file at all.
+                    enforce(keepFailedWrite(failedPath(path), w), "a refused write could not be kept in "
+                        ~ failedPath(path) ~ ": the log of queued writes " ~ path
+                        ~ " is kept, to be written at the next start");
                 }
                 else
                 {
@@ -1621,6 +1663,31 @@ unittest
         Thread.sleep(50.msecs);
     }
     assert(inner.findAccount("PLAYER").get.muteTime == 80 && writer.statistics.refused == 1);
+
+    // Nor one whose lease was taken back before it ran out (audit 2026-12-01, C2): queued under a lease of five
+    // seconds more, the lease lapses now.
+    atomicStore(flaky.failures, 1);
+    until = bootClock() + 50_000_000;
+    db.setMuteTime(id, 82);
+    writer.leaseLapsed(writer.now);
+    writer.renewLease(bootClock() + 100_000_000);
+    foreach (i; 0 .. 20)
+    {
+        if (writer.settled)
+            break;
+        Thread.sleep(50.msecs);
+    }
+    assert(inner.findAccount("PLAYER").get.muteTime == 80 && writer.statistics.refused == 2);
+
+    // A write made after the lapse, once the lease holds again, is written.
+    db.setMuteTime(id, 83);
+    foreach (i; 0 .. 20)
+    {
+        if (inner.findAccount("PLAYER").get.muteTime == 83)
+            break;
+        Thread.sleep(50.msecs);
+    }
+    assert(inner.findAccount("PLAYER").get.muteTime == 83);
 }
 
 // A write held by a lock stops the game loop once, for `stalledWaitMs` from when the writer began it, however
