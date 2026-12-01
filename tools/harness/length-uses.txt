@@ -17,7 +17,7 @@ world/data/conditions.d evaluate 135
 world/data/worlddata.d load 134
 world/data/worlddata.d loadSpawns 269
 world/instances/battleground.d payBattleground 145
-world/main.d run 510
+world/main.d run 509
 world/objects/transports.d generatePath 154
 world/social/groupservice.d run 146
 world/spells/auraapplication.d applyAura 133

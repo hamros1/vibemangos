@@ -87,6 +87,36 @@ int main(string[] args)
 /// The exit code for a restart (2, as CMaNGOS restart scripts expect), for a script that starts it again.
 private enum restartExitCode = 2;
 
+/**
+ * The write log a realm uses: its `write_log`, or for a cluster node left with the default, one of the node's own
+ * (nodes started in one directory keep logs of their own); as an absolute path, so that two spellings of one file
+ * compare equal. Empty when there is none.
+ */
+private string effectiveWriteLog(const ref WorldConfig config)
+{
+    import std.conv : to;
+    import std.path : absolutePath, buildNormalizedPath;
+
+    string path = config.writeLog;
+    if (config.cluster.enabled && path == WorldConfig.init.writeLog)
+        path = "writes-" ~ to!string(config.cluster.nodeId) ~ ".log";
+    return path.length ? buildNormalizedPath(absolutePath(path)) : null;
+}
+
+/**
+ * A cluster's fencing rolls a lapsed write back: not in a character table that takes no transaction, which CMaNGOS
+ * ships some of as MyISAM (audit 2026-12-01, C3). A clustered node does not start while one is.
+ */
+private void requireTransactionalTables(const ref WorldConfig config, MySqlWorldDatabase db)
+{
+    import std.format : format;
+
+    if (config.cluster.enabled)
+        if (const plain = db.nonTransactionalTables())
+            throw new Exception(format!("the character database's %-(%s, %) take no transactions, so a write fenced "
+                ~ "after its lease lapsed could still change them: run sql/character-innodb.sql on it")(plain));
+}
+
 /// Independent realm simulations cooperate on one thread so a battleground map has exactly one writer.
 private int runBattlegroup(string[] paths)
 {
@@ -109,7 +139,10 @@ private int runBattlegroup(string[] paths)
                 "All co-hosted configs must be primary or all standby, and agree on automatic failover.");
             enforce(config.characterDatabase != other.characterDatabase && config.loginDatabase == other.loginDatabase,
                 "Realms must share their login database and have separate character databases.");
-            enforce(config.writeLog != other.writeLog, "Give each realm its own write_log.");
+            // The paths the realms will use (a cluster node's default included), compared as files: two realms
+            // replaying one log would write each other's writes (audit 2026-12-01, C1).
+            enforce(effectiveWriteLog(config).length && effectiveWriteLog(config) != effectiveWriteLog(other),
+                "Give each realm its own write_log.");
         }
         configs ~= config;
     }
@@ -219,9 +252,7 @@ private int run(WorldConfig config, string configPath, Battlegroup pool = null, 
         freezeAll(data);
         info!"static data: %s MiB moved out of the collector's heap"(arenaPlaced >> 20);
     }
-    // Nodes of a cluster started in one directory keep logs of their own.
-    if (config.cluster.enabled && config.writeLog == WorldConfig.init.writeLog)
-        config.writeLog = "writes-" ~ to!string(config.cluster.nodeId) ~ ".log";
+    config.writeLog = effectiveWriteLog(config);
     // Writes go behind the game loop (docs/DESIGN.md, step 6): to a thread with connections of its own,
     // logged first. What the log still holds from the last run is written before anything else.
     auto writerLogin = connect(config.loginDatabase, config.mysqlLibrary, "login (writer)");
@@ -234,6 +265,7 @@ private int run(WorldConfig config, string configPath, Battlegroup pool = null, 
         writerWorld.close();
     }
     auto writerDatabase = new MySqlWorldDatabase(writerLogin, writerCharacters, writerWorld);
+    requireTransactionalTables(config, writerDatabase);
     // The stream of writes this server's ledger row counts (`WriteLedger`): one per realm and node.
     const uint writeStream = writeStreamOf(config);
     if (config.writeLog.length)
