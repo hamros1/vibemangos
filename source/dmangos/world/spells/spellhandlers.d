@@ -27,15 +27,61 @@ final class Spells
     import dmangos.world.spells.classspells : CustomValues;
     import dmangos.world.core.defines : UnitFlags;
     import dmangos.world.character : Character;
+    import dmangos.scripting.registry : ScriptRuntime;
+    import dmangos.world.character : PlayerDirectory;
+    import dmangos.world.cluster.hooks : ClusterHooks;
+    import dmangos.world.core.context : WorldContext;
+    import dmangos.world.core.idsource : IdSource;
+    import dmangos.world.core.scriptworld : ScriptWorld;
+    import dmangos.world.core.worldenvironment : WorldEnvironment;
+    import dmangos.world.creatures.deaths : DeadCreatures;
+    import dmangos.world.objects.ships : Ships;
+    import dmangos.world.social.group : Groups;
+    import dmangos.world.spells.remotespells : RemoteSpells;
     import dmangos.world.session : Handles, WorldState;
     import dmangos.bytes;
 
     private Character me;
 
+    // What it uses of the world, handed at construction.
+    private ClusterHooks cluster;
+    private WorldContext context;
+    private DeadCreatures deadCreatures;
+    private WorldEnvironment env;
+    private Ships fleet;
+    private Groups groups;
+    private IdSource ids;
+    private PlayerDirectory players;
+    private RemoteSpells remoteSpells;
+    private ScriptWorld scripting;
+    private ScriptRuntime scripts;
+
     ///
-    this(Character me)
+    this(Character me,
+         ClusterHooks cluster,
+         WorldContext context,
+         DeadCreatures deadCreatures,
+         WorldEnvironment env,
+         Ships fleet,
+         Groups groups,
+         IdSource ids,
+         PlayerDirectory players,
+         RemoteSpells remoteSpells,
+         ScriptWorld scripting,
+         ScriptRuntime scripts)
     {
         this.me = me;
+        this.cluster = cluster;
+        this.context = context;
+        this.deadCreatures = deadCreatures;
+        this.env = env;
+        this.fleet = fleet;
+        this.groups = groups;
+        this.ids = ids;
+        this.players = players;
+        this.remoteSpells = remoteSpells;
+        this.scripting = scripting;
+        this.scripts = scripts;
     }
 
     import dmangos.world.character.inventory : InventoryResult;
@@ -206,7 +252,7 @@ package(dmangos.world):
             return;
         const id = request.id;
         auto targets = request.targets;
-        const spell = me.env.worldData.spells.spell(id);
+        const spell = env.worldData.spells.spell(id);
         // Not known or passive: a cheat, ignored.
         if (spell is null || !me.player.knowsSpell(id) || spell.isPassive)
             return;
@@ -217,7 +263,7 @@ package(dmangos.world):
         if (spell.hasEffect(SpellEffect.duel))
         {
             if (auto replica = cast(Replica) me.map.findObject(targets.unit))
-                if (replica.fields.type == TypeId.player && me.players.onlinePlayer(targets.unit) is null)
+                if (replica.fields.type == TypeId.player && players.onlinePlayer(targets.unit) is null)
                 {
                     const result = me.dueling.duel is null && !me.melee.inCombat && !me.taxi.flying
                         ? checkCast(spell, targets, false, 0, true, replica) : SpellCastResult.badTargets;
@@ -235,7 +281,7 @@ package(dmangos.world):
         if (targets.unit && targets.unit != me.player.guid && !isCasterCenteredClusterSpell(*spell))
             if (auto replica = cast(Replica) me.map.findObject(targets.unit))
             {
-                if (replica.fields.type == TypeId.player && me.players.onlinePlayer(targets.unit) is null
+                if (replica.fields.type == TypeId.player && players.onlinePlayer(targets.unit) is null
                     && isPlayerHandoffSpell(*spell))
                     return handoffPlayerSpell(spell, targets, replica);
                 if (remoteLeechTarget(spell, targets.unit) !is null)
@@ -276,17 +322,17 @@ package(dmangos.world):
     {
         import dmangos.world.objects : HighGuid, highGuidOf;
 
-        if (!targets.unit || highGuidOf(targets.unit) != HighGuid.player || me.cluster.sendMindVisionTarget is null
-            || me.context.playerRelay is null || me.players.onlinePlayer(targets.unit) !is null
-            || me.map.findObject(targets.unit) !is null || !me.env.canWrite())
+        if (!targets.unit || highGuidOf(targets.unit) != HighGuid.player || cluster.sendMindVisionTarget is null
+            || context.playerRelay is null || players.onlinePlayer(targets.unit) !is null
+            || me.map.findObject(targets.unit) !is null || !env.canWrite())
             return false;
-        const remote = me.players.remotePlayer(targets.unit);
+        const remote = players.remotePlayer(targets.unit);
         if (remote is null || !remote.node)
             return false;
-        auto request = MindVisionTarget(me.player.guid, targets.unit, me.ids.nextGameplaySequence(), me.map.id, me.map.instanceId);
+        auto request = MindVisionTarget(me.player.guid, targets.unit, ids.nextGameplaySequence(), me.map.id, me.map.instanceId);
         const node = remote.node;
-        mindVisionAsked = PendingMindVision(spell, node, request, me.env.now() + 2.seconds);
-        if (me.cluster.sendMindVisionTarget(node, request))
+        mindVisionAsked = PendingMindVision(spell, node, request, env.now() + 2.seconds);
+        if (cluster.sendMindVisionTarget(node, request))
             return true;
         mindVisionAsked = PendingMindVision.init;
         return false;
@@ -300,10 +346,10 @@ package(dmangos.world):
             || message.instance != asked.request.instance || me.player is null || message.caster != me.player.guid)
             return;
         mindVisionAsked = PendingMindVision.init;
-        const spell = me.env.spellInfo(asked.spell);
+        const spell = env.spellInfo(asked.spell);
         auto result = SpellCastResult.badTargets;
         if (spell !is null && me.player.knowsSpell(asked.spell) && message.state.length
-            && me.env.now() < asked.deadline && me.map.id == message.map && me.map.instanceId == message.instance)
+            && env.now() < asked.deadline && me.map.id == message.map && me.map.instanceId == message.instance)
         {
             auto target = new Replica(message.target, peer, message.state);
             if (target.fields.type == TypeId.player && target.position.isFinite)
@@ -462,7 +508,7 @@ package(dmangos.world):
     /// it, when only one of them, alive (type 1) or dead (2). A creature another node simulates is let be (it checks).
     package(dmangos.world) bool itemTargetAllowed(uint entry, ulong target)
     {
-        const required = entry in me.env.worldData.itemRequiredTargets;
+        const required = entry in env.worldData.itemRequiredTargets;
         if (required is null)
             return true;
         if (!target)
@@ -494,7 +540,7 @@ package(dmangos.world):
         const(SpellInfo)* spell;
         foreach (ref use; proto.details.spells)
             if (use.id && use.trigger == triggerOnUse)
-                if ((spell = me.env.worldData.spells.spell(use.id)) !is null)
+                if ((spell = env.worldData.spells.spell(use.id)) !is null)
                     break;
 
         if (spell !is null && handoff && me.itemUse.hasChargesLeft(item))
@@ -561,11 +607,11 @@ package(dmangos.world):
     /// Scripts that need the caster and one nearby creature can start with both on the target's node.
     private ulong namedScriptHandoffTarget(const(SpellInfo)* spell, const ref SpellTargets targets)
     {
-        if (me.context.playerRelay is null || (targets.mask != TargetFlags.self && spell.id != dominionOfSoul)
+        if (context.playerRelay is null || (targets.mask != TargetFlags.self && spell.id != dominionOfSoul)
             || generic.active || channelSpell !is null)
             return 0;
-        if (me.cluster.sendAreaDamage !is null && (me.remoteSpells.namedCreatureRouting(spell) != noEffect
-                || me.remoteSpells.namedCreatureChannel(spell) != noEffect))
+        if (cluster.sendAreaDamage !is null && (remoteSpells.namedCreatureRouting(spell) != noEffect
+                || remoteSpells.namedCreatureChannel(spell) != noEffect))
             return 0;
         auto chosen = singleNamedScriptTarget(spell, true);
         return chosen.replica !is null && me.map.inLineOfSight(me.player.position, chosen.position) ? chosen.combatGuid : 0;
@@ -600,10 +646,10 @@ package(dmangos.world):
                 continue;
             if (shape != ImplicitTarget.unitScriptNearCaster || spell.casting.chainTarget[i] > 1)
                 return UnitRef.init;
-            const allowed = me.context.spellScriptTargets(spell.id, i);
+            const allowed = context.spellScriptTargets(spell.id, i);
             if (!allowed.length && databaseSpellEffect(effect)
-                && me.env.worldData.dbScripts.steps(DbScriptType.spell, spell.id).length
-                && me.env.worldData.spellScriptObjects.get(spell.id, null)
+                && env.worldData.dbScripts.steps(DbScriptType.spell, spell.id).length
+                && env.worldData.spellScriptObjects.get(spell.id, null)
                     .any!(object => !(object.inverseEffectMask & (1u << i))))
                 continue; // The eligible creature's database script resolves its associated objects.
             if (!allowed.length || (entries.length && entries != allowed))
@@ -624,7 +670,7 @@ package(dmangos.world):
     /// A spell a script casts for the player (triggered: no checks, no cost): at `target` (a unit), or itself.
     package(dmangos.world) void castTriggeredAt(uint spellId, ulong target)
     {
-        const spell = me.env.worldData.spells.spell(spellId);
+        const spell = env.worldData.spells.spell(spellId);
         if (spell is null || me.player is null)
             return;
         castSpell(spell, SpellTargets(TargetFlags.unit, target ? target : me.player.guid), true, 0);
@@ -711,11 +757,11 @@ package(dmangos.world):
     /// Whether `spell` is off its cooldown: its own, and its category's (Ice Block's, the Hearthstone's).
     package(dmangos.world) bool spellIsReady(uint spell)
     {
-        const now = me.env.now();
+        const now = env.now();
         if (auto at = spell in spellReadyAt)
             if (now < *at)
                 return false;
-        if (const info = me.env.worldData.spells.spell(spell))
+        if (const info = env.worldData.spells.spell(spell))
             if (info.category)
                 if (auto at = info.category in categoryReadyAt)
                     if (now < *at)
@@ -737,10 +783,10 @@ package(dmangos.world):
 
         if (school >= schoolLockedUntil.length || ms <= 0)
             return;
-        schoolLockedUntil[school] = me.env.now() + ms.msecs;
+        schoolLockedUntil[school] = env.now() + ms.msecs;
         SpellLockout[] locked;
         foreach (id; me.player.spells)
-            if (const s = me.env.worldData.spells.spell(id))
+            if (const s = env.worldData.spells.spell(id))
                 if (s.casting.school == school && !s.isPassive)
                     locked ~= SpellLockout(id, cast(uint) ms);
         me.deliver(spellCooldown(me.player.guid, locked));
@@ -750,7 +796,7 @@ package(dmangos.world):
     /// only its category's hour), with the talents' (Improved Reincarnation).
     package(dmangos.world) void startCooldown(const(SpellInfo)* spell)
     {
-        if (startCooldown(spell, 0, me.env.now()))
+        if (startCooldown(spell, 0, env.now()))
             checkpointCooldowns();
     }
 
@@ -912,12 +958,12 @@ package(dmangos.world):
         if (!triggered)
         {
             c.timer = me.castTimeCheat || me.trading.tradeSpellCompleting ? 0 : max(0, cast(int)(spellMod(SpellModOp.castingTime, spell,
-                castTime(*spell, me.env.clientData, me.player.data.level)) * me.player.auras.castTimeFactor()));
+                castTime(*spell, env.clientData, me.player.data.level)) * me.player.auras.castTimeFactor()));
             c.castTime = c.timer;
             pushbacks = 0;
             enum uint gcdCategory = 133;
             if (spell.casting.startRecoveryCategory == gcdCategory && spell.casting.startRecoveryTime)
-                gcdReadyAt = me.env.now() + spell.casting.startRecoveryTime.msecs;
+                gcdReadyAt = env.now() + spell.casting.startRecoveryTime.msecs;
             me.map.sendToWatchers(me, spellStartPacket(me.player.guid, spell.id,
                 cast(uint) c.timer, targets), true);
         }
@@ -937,7 +983,7 @@ package(dmangos.world):
     {
         import dmangos.world.spells.damage : isRemoteLeechChannel;
 
-        if (me.cluster.sendAreaDamage is null || !target || me.map.unit(target) || !isRemoteLeechChannel(*spell))
+        if (cluster.sendAreaDamage is null || !target || me.map.unit(target) || !isRemoteLeechChannel(*spell))
             return null;
         auto copy = cast(Replica) me.map.findObject(target);
         return copy !is null && (copy.fields.type == TypeId.player || copy.fields.type == TypeId.unit) ? copy : null;
@@ -945,7 +991,7 @@ package(dmangos.world):
 
     private Replica remoteChannelTarget(const(SpellInfo)* spell, ulong target)
     {
-        if (me.remoteSpells.namedCreatureChannel(spell) != noEffect)
+        if (remoteSpells.namedCreatureChannel(spell) != noEffect)
         {
             auto copy = cast(Replica) me.map.findObject(target);
             return copy !is null && copy.fields.type == TypeId.unit ? copy : null;
@@ -956,7 +1002,7 @@ package(dmangos.world):
     /// The countdown of a cast in progress: it goes when its time is up.
     void update(Duration elapsed)
     {
-        if (mindVisionAsked.spell && me.env.now() >= mindVisionAsked.deadline)
+        if (mindVisionAsked.spell && env.now() >= mindVisionAsked.deadline)
         {
             const spell = mindVisionAsked.spell;
             mindVisionAsked = PendingMindVision.init;
@@ -978,7 +1024,7 @@ package(dmangos.world):
             foreach (hit; pendingHits)
             {
                 hit.left -= diff;
-                const waiting = hit.left <= 0 && hit.left > -2_000 && me.cluster.sendAreaDamage !is null
+                const waiting = hit.left <= 0 && hit.left > -2_000 && cluster.sendAreaDamage !is null
                     && isTargetedProcEffect(*hit.spell, hit.effect) && me.map.findObject(hit.target) is null
                     && !me.map.unit(hit.target);
                 (hit.left > 0 || waiting ? still : due) ~= hit;
@@ -995,7 +1041,7 @@ package(dmangos.world):
             PendingHit[] local;
             foreach (hit; due)
             {
-                if (me.cluster.sendAreaDamage !is null && isTargetedProcEffect(*hit.spell, hit.effect))
+                if (cluster.sendAreaDamage !is null && isTargetedProcEffect(*hit.spell, hit.effect))
                     if (auto copy = cast(Replica) me.map.findObject(hit.target))
                     {
                         auto remote = RemoteAreaDamage(copy.owner, AreaDamage(caster: me.player.guid, target: hit.target,
@@ -1168,15 +1214,15 @@ package(dmangos.world):
     {
         import dmangos.world.spells.casting : duration;
 
-        const ms = modDuration(spell, duration(*spell, me.env.clientData, me.player.data.level));
+        const ms = modDuration(spell, duration(*spell, env.clientData, me.player.data.level));
         if (ms <= 0)
             return;
         if (channelSpell !is null)
             endChannel(true);
         channelSpell = spell;
         channelCreditPeer = 0;
-        followingNamedCreature = me.remoteSpells.namedCreatureChannel(spell) != noEffect;
-        namedChannelSequence = followingNamedCreature ? me.ids.nextGameplaySequence() : 0;
+        followingNamedCreature = remoteSpells.namedCreatureChannel(spell) != noEffect;
+        namedChannelSequence = followingNamedCreature ? ids.nextGameplaySequence() : 0;
         namedChannelConfirmed = false;
         namedChannelPeer = 0;
         missingNamedChannelTarget = 0;
@@ -1266,7 +1312,7 @@ package(dmangos.world):
         }
         missingNamedChannelTarget = 0;
         const at = target.position, from = me.player.position;
-        const reach = namedCreatureRange(*channelSpell, me.env.clientData) + me.player.fighter.combatReach
+        const reach = namedCreatureRange(*channelSpell, env.clientData) + me.player.fighter.combatReach
             + target.fighter.combatReach;
         if (!target.alive || at.distanceSq(from) > reach * reach
             || !me.map.inLineOfSight(from, at))
@@ -1323,8 +1369,8 @@ package(dmangos.world):
         if (targets.mask & TargetFlags.destLocation)
             at = Position(targets.dest[0], targets.dest[1], targets.dest[2], at.orientation);
         removeFarSightSpot();
-        auto spot = new DynamicObject(me.ids.nextTemporaryCounter(), me.player.guid, spell.id, i,
-            radius(*spell, i, me.env.clientData), at);
+        auto spot = new DynamicObject(ids.nextTemporaryCounter(), me.player.guid, spell.id, i,
+            radius(*spell, i, env.clientData), at);
         me.map.addObject(spot);
         farSightSpot = spot.guid;
         channelObject = spot.guid;
@@ -1442,7 +1488,7 @@ package(dmangos.world):
         me.player.values.set!UNIT_FIELD_CHANNEL_OBJECT(0UL);
         me.flushPlayerChanges();
         if (!cancelled && channelToken)
-            me.remoteSpells.completeNamedChannel(me.map, me.map.unit(me.player.guid), channelTarget, spell, channelToken);
+            remoteSpells.completeNamedChannel(me.map, me.map.unit(me.player.guid), channelTarget, spell, channelToken);
     }
 
     /// The client stops channelling.
@@ -1477,21 +1523,21 @@ package(dmangos.world):
         import dmangos.world.spells.casting : duration, radius, range;
 
         const entry = cast(uint) spell.miscValue[i];
-        if (entry !in me.env.worldData.gameObjectTemplates)
+        if (entry !in env.worldData.gameObjectTemplates)
             return;
         auto at = me.player.position;
         if (targets.mask & TargetFlags.destLocation)
             at = Position(targets.dest[0], targets.dest[1], targets.dest[2], at.orientation);
         else
         {
-            const r = range(*spell, me.env.clientData);
-            const distance = spell.casting.radiusIndex[i] && spell.casting.speed == 0 ? radius(*spell, i, me.env.clientData)
+            const r = range(*spell, env.clientData);
+            const distance = spell.casting.radiusIndex[i] && spell.casting.speed == 0 ? radius(*spell, i, env.clientData)
                 : uniform01(me.map.random) * (r[1] - r[0]) + r[0];
             at.x += distance * cos(at.orientation);
             at.y += distance * sin(at.orientation);
         }
-        const ms = modDuration(spell, duration(*spell, me.env.clientData, me.player.data.level));
-        auto go = me.context.summonWildGameObject(me.map, entry, at, ms > 0 ? cast(uint)(ms / 1000) : 0);
+        const ms = modDuration(spell, duration(*spell, env.clientData, me.player.data.level));
+        auto go = context.summonWildGameObject(me.map, entry, at, ms > 0 ? cast(uint)(ms / 1000) : 0);
         if (go is null)
             return;
         go.owner = me.player.guid;
@@ -1509,10 +1555,10 @@ package(dmangos.world):
         import dmangos.world.spells.casting : duration, range;
 
         const entry = cast(uint) spell.miscValue[i];
-        const t = entry in me.env.worldData.gameObjectTemplates;
+        const t = entry in env.worldData.gameObjectTemplates;
         if (t is null || t.type != GameObjectType.fishingNode)
             return;
-        auto r = range(*spell, me.env.clientData);
+        auto r = range(*spell, env.clientData);
         r[1] = spellMod(SpellModOp.range, spell, r[1]);
         const distance = uniform01(me.map.random) * (r[1] - r[0]) + r[0];
         const maxAngle = (r[1] - r[0]) / (r[1] + 0.5f);
@@ -1528,7 +1574,7 @@ package(dmangos.world):
         }
         if (bobber)
             removeBobber();
-        GameObjectSpawn spawn = {guid: me.ids.nextTemporaryCounter(), entry: entry, map: me.map.id, x: x, y: y, z: level,
+        GameObjectSpawn spawn = {guid: ids.nextTemporaryCounter(), entry: entry, map: me.map.id, x: x, y: y, z: level,
             orientation: at.orientation, respawnSeconds: -1};
         auto go = new GameObject(spawn, t);
         go.owner = me.player.guid;
@@ -1541,7 +1587,7 @@ package(dmangos.world):
         bobberAge = 0;
         bobberLooted = false;
         static immutable int[4] lastSeconds = [3, 7, 13, 17];
-        const ms = modDuration(spell, duration(*spell, me.env.clientData, me.player.data.level));
+        const ms = modDuration(spell, duration(*spell, env.clientData, me.player.data.level));
         bobberBite = ms - lastSeconds[uniform(0, 4, me.map.random)] * 1000;
         bobberGone = bobberBite + 5000;
     }
@@ -1671,9 +1717,9 @@ package(dmangos.world):
             return (!item.quest || me.quests.hasForItem(item.itemId)) && (item.condition == 0 || me.npcs.conditionMet(item.condition));
         }
         const area = me.player.area, zone = me.player.data.zone;
-        int zoneSkill = me.env.worldData.fishingBaseSkill.get(area, 0);
+        int zoneSkill = env.worldData.fishingBaseSkill.get(area, 0);
         if (!zoneSkill)
-            zoneSkill = me.env.worldData.fishingBaseSkill.get(zone, 0);
+            zoneSkill = env.worldData.fishingBaseSkill.get(zone, 0);
         const skill = cast(int) me.player.skillWithBonus(skillFishing);
         const chance = skill - zoneSkill + 5;
         const success = skill >= zoneSkill && chance >= uniform!"[]"(1, 100, me.map.random);
@@ -1682,15 +1728,15 @@ package(dmangos.world):
         else
         {
             // Junk, if the server gives it (`fishing_loot_template` entry 0); else the fish escaped.
-            auto junk = me.env.settings.skillFailLootFishing && me.env.worldData.loot.fishing !is null
-                ? me.env.worldData.loot.fishing[0] : null;
+            auto junk = env.settings.skillFailLootFishing && env.worldData.loot.fishing !is null
+                ? env.worldData.loot.fishing[0] : null;
             if (junk is null)
             {
                 me.deliver(imported!"dmangos.protocol.gameobject".fishEscaped());
                 return endChannel(false);
             }
             auto loot = me.objects.makeLoot(go);
-            loot.fill(junk, me.env.worldData.loot, me.env.worldData.items, me.map.random, (uint c) => me.npcs.conditionMet(c),
+            loot.fill(junk, env.worldData.loot, env.worldData.items, me.map.random, (uint c) => me.npcs.conditionMet(c),
                 &allowsCatch);
             loot.lootedForAll = () { removeBobber(); };
             go.loot = loot;
@@ -1735,9 +1781,9 @@ package(dmangos.world):
             fromHole.showContentTo(me);
             return;
         }
-        auto template_ = me.env.worldData.loot.fishing is null ? null : me.env.worldData.loot.fishing[area];
-        if (template_ is null && me.env.worldData.loot.fishing !is null)
-            template_ = me.env.worldData.loot.fishing[zone];
+        auto template_ = env.worldData.loot.fishing is null ? null : env.worldData.loot.fishing[area];
+        if (template_ is null && env.worldData.loot.fishing !is null)
+            template_ = env.worldData.loot.fishing[zone];
         auto loot = me.objects.makeLoot(go);
         if (template_ !is null)
         {
@@ -1746,7 +1792,7 @@ package(dmangos.world):
                 return me.npcs.conditionMet(condition);
             }
 
-            loot.fill(template_, me.env.worldData.loot, me.env.worldData.items, me.map.random, &meets, &allowsCatch);
+            loot.fill(template_, env.worldData.loot, env.worldData.items, me.map.random, &meets, &allowsCatch);
         }
         loot.lootedForAll = () { removeBobber(); };
         go.loot = loot;
@@ -1787,7 +1833,7 @@ package(dmangos.world):
         endChannel(true);
         endGroundCasts();
         me.effects.removeTraps();
-        if (leavingMap && (me.remoteSpells.discardReplicaImpacts(me.player.guid) || pendingHits.length))
+        if (leavingMap && (remoteSpells.discardReplicaImpacts(me.player.guid) || pendingHits.length))
         {
             pendingHits = null;
             missileSpends = null;
@@ -1855,7 +1901,7 @@ package(dmangos.world):
         const camera = deserialize!CameraHandoff(reader);
         const at = camera.at;
         if (!camera.guid || channelSpell is null || camera.guid != channelTarget
-            || !me.env.clientData.isValidMapCoord(me.map.id, at.x, at.y, at.z, at.orientation))
+            || !env.clientData.isValidMapCoord(me.map.id, at.x, at.y, at.z, at.orientation))
             return;
         if (camera.owned)
         {
@@ -1866,7 +1912,7 @@ package(dmangos.world):
                 if (command == SpellEffect.addFarsight)
                 {
                     auto spot = new DynamicObject(counter, me.player.guid, channelSpell.id, effect,
-                        radius(*channelSpell, effect, me.env.clientData), at);
+                        radius(*channelSpell, effect, env.clientData), at);
                     me.map.addObject(spot);
                     farSightSpot = spot.guid;
                     seeFrom(spot.guid);
@@ -1912,7 +1958,7 @@ package(dmangos.world):
         state.put(bobberAge);
         state.put(bobberBite);
         state.put(bobberGone);
-        go.saveState(state, me.fleet.transportNow());
+        go.saveState(state, fleet.transportNow());
         return state.data;
     }
 
@@ -1939,7 +1985,7 @@ package(dmangos.world):
         ByteWriter state;
         state.put(me.map.id);
         state.put(me.map.instanceId);
-        state.put(me.fleet.transportNow());
+        state.put(fleet.transportNow());
         state.put(channelSpell.id);
         state.put(channelTarget);
         state.put(channelTimer);
@@ -1953,8 +1999,8 @@ package(dmangos.world):
 
         if (state.empty || state.read!uint != me.map.id || state.read!uint != me.map.instanceId)
             return;
-        const elapsed = max(0, cast(int)(me.fleet.transportNow() - state.read!uint));
-        const spell = me.env.spellInfo(state.read!uint);
+        const elapsed = max(0, cast(int)(fleet.transportNow() - state.read!uint));
+        const spell = env.spellInfo(state.read!uint);
         const target = state.read!ulong;
         const remaining = state.read!int - elapsed;
         if (spell is null || channelSpell !is null || remaining <= 0 || !restoreFishingState(state, target, elapsed))
@@ -1975,10 +2021,10 @@ package(dmangos.world):
         if (state.empty)
             return false;
         const spawn = deserialize!GameObjectSpawn(state);
-        const proto = spawn.entry in me.env.worldData.gameObjectTemplates;
+        const proto = spawn.entry in env.worldData.gameObjectTemplates;
         if (proto is null || proto.type != GameObjectType.fishingNode || spawn.guid < temporaryCounterStart
             || spawn.guid > 0xFF_FFFF || spawn.map != me.map.id
-            || !me.env.clientData.isValidMapCoord(spawn.map, spawn.x, spawn.y, spawn.z, spawn.orientation))
+            || !env.clientData.isValidMapCoord(spawn.map, spawn.x, spawn.y, spawn.z, spawn.orientation))
             return false;
         auto go = new GameObject(spawn, proto);
         const age = state.read!int, bite = state.read!int, gone = state.read!int;
@@ -1990,7 +2036,7 @@ package(dmangos.world):
         bobber = go.guid;
         go.owner = me.player.guid;
         go.instanceId = me.map.instanceId;
-        go.loadState(state, me.fleet.transportNow());
+        go.loadState(state, fleet.transportNow());
         me.map.addObject(go);
         if (age < bite && bobberAge >= bite)
             bobberSplash(go);
@@ -2006,7 +2052,7 @@ package(dmangos.world):
         ByteWriter state;
         state.put(me.map.id);
         state.put(me.map.instanceId);
-        state.put(me.fleet.transportNow());
+        state.put(fleet.transportNow());
         state.put(channel ? channelSpell.id : 0u);
         if (channel)
         {
@@ -2027,7 +2073,7 @@ package(dmangos.world):
 
         if (state.empty || state.read!uint != me.map.id || state.read!uint != me.map.instanceId)
             return;
-        const elapsed = max(0, cast(int)(me.fleet.transportNow() - state.read!uint));
+        const elapsed = max(0, cast(int)(fleet.transportNow() - state.read!uint));
         const id = state.read!uint;
         ulong target;
         int remaining, nextCost;
@@ -2040,7 +2086,7 @@ package(dmangos.world):
         auto caster = Caster.of(me);
         persistentAreas = readGroundAreas(caster, state, elapsed);
         if (remaining > 0 && channelSpell is null)
-            if (const spell = me.env.spellInfo(id))
+            if (const spell = env.spellInfo(id))
                 if (persistentAreas.any!(area => area.spell is spell))
                 {
                     channelSpell = spell;
@@ -2096,7 +2142,7 @@ package(dmangos.world):
             return;
         if (const id = state.read!uint)
         {
-            channelSpell = me.env.spellInfo(id);
+            channelSpell = env.spellInfo(id);
             channelTarget = state.read!ulong;
             channelTimer = state.read!int;
             channelCostTimer = state.read!int;
@@ -2131,7 +2177,7 @@ package(dmangos.world):
         import std.algorithm.comparison : max;
         import dmangos.plaindata : encode;
 
-        const now = me.env.now();
+        const now = env.now();
         writer.put(cast(int) max(0L, (gcdReadyAt - now).total!"msecs"));
         foreach (deadline; schoolLockedUntil)
             writer.put(cast(int) max(0L, (deadline - now).total!"msecs"));
@@ -2149,7 +2195,7 @@ package(dmangos.world):
     {
         import dmangos.plaindata : decode;
 
-        const now = me.env.now();
+        const now = env.now();
         gcdReadyAt = now + (reader.read!int - elapsed).msecs;
         foreach (ref deadline; schoolLockedUntil)
             deadline = now + (reader.read!int - elapsed).msecs;
@@ -2171,10 +2217,10 @@ package(dmangos.world):
         ByteWriter state;
         state.put(me.map.id);
         state.put(me.map.instanceId);
-        state.put(me.fleet.transportNow());
+        state.put(fleet.transportNow());
         writeCastHandoff(state);
         writeFlightHandoff(state);
-        me.remoteSpells.writeReplicaImpacts(me.player.guid, state, false);
+        remoteSpells.writeReplicaImpacts(me.player.guid, state, false);
         auto aura = activeRecoveryChannelAura();
         state.put(aura !is null);
         if (aura !is null)
@@ -2205,12 +2251,12 @@ package(dmangos.world):
     {
         if (state.empty || state.read!uint != me.map.id || state.read!uint != me.map.instanceId)
             return;
-        const elapsed = max(0, cast(int)(me.fleet.transportNow() - state.read!uint));
+        const elapsed = max(0, cast(int)(fleet.transportNow() - state.read!uint));
         readCastHandoff(state, elapsed);
         if (!state.empty)
             readFlightHandoff(state);
         if (!state.empty)
-            me.remoteSpells.readReplicaImpacts(me.player.guid, me.map.id, me.map.instanceId, state);
+            remoteSpells.readReplicaImpacts(me.player.guid, me.map.id, me.map.instanceId, state);
         if (!state.empty && state.read!bool)
             restorePeriodicChannel(state, elapsed);
         if (!state.empty && (!cameraFormat || state.read!bool))
@@ -2224,7 +2270,7 @@ package(dmangos.world):
 
     private void readCameraRecovery(ref ByteReader state, int elapsed)
     {
-        const spell = me.env.spellInfo(state.read!uint);
+        const spell = env.spellInfo(state.read!uint);
         const remaining = state.read!int - elapsed;
         const nextCost = state.read!int;
         const delays = state.read!uint;
@@ -2259,7 +2305,7 @@ package(dmangos.world):
     private void readRitualRecovery(ref ByteReader state, int elapsed)
     {
         const owner = state.read!ulong;
-        const spell = me.env.spellInfo(state.read!uint);
+        const spell = env.spellInfo(state.read!uint);
         const target = state.read!ulong;
         const remaining = state.read!int - elapsed;
         const nextCost = state.read!int;
@@ -2309,7 +2355,7 @@ package(dmangos.world):
         const remaining = state.read!int - elapsed;
         const nextCost = state.read!int;
         const delays = state.read!uint;
-        auto aura = Aura.loadState(state, &me.env.spellInfo);
+        auto aura = Aura.loadState(state, &env.spellInfo);
         if (remaining <= 0 || aura.duration <= elapsed || channelSpell !is null || aura.spell is null
             || aura.caster != me.player.guid || !recoverableChannelAura(*aura.spell))
             return;
@@ -2344,7 +2390,7 @@ package(dmangos.world):
 
     private Casting restoreCast(const ref CastHandoff snapshot)
     {
-        const spell = me.env.spellInfo(snapshot.spell);
+        const spell = env.spellInfo(snapshot.spell);
         if (spell is null || snapshot.mapId != me.map.id || snapshot.instance != me.map.instanceId)
             return Casting.init;
         auto c = Casting(spell, snapshot.targets, snapshot.remaining, snapshot.itemEntry, snapshot.triggered, true);
@@ -2352,7 +2398,7 @@ package(dmangos.world):
         c.castTime = snapshot.total;
         c.playerHandoff = snapshot.playerHandoff;
         c.custom = CustomValues(snapshot.values, snapshot.which, snapshot.alwaysHits,
-            me.env.spellInfo(snapshot.triggeredBy));
+            env.spellInfo(snapshot.triggeredBy));
         return c;
     }
 
@@ -2367,7 +2413,7 @@ package(dmangos.world):
             FlightHandoff state;
             state.mapId = me.map.id;
             state.instance = me.map.instanceId;
-            const now = me.fleet.transportNow();
+            const now = fleet.transportNow();
             foreach (ref hit; pendingHits)
             {
                 auto saved = MissileHandoff(snapshotCast(hit.casting), now + cast(uint) hit.left, hit.bounce,
@@ -2404,7 +2450,7 @@ package(dmangos.world):
         decode(bytes, state);
         if (state.mapId != me.map.id || state.instance != me.map.instanceId)
             return;
-        const now = me.fleet.transportNow();
+        const now = fleet.transportNow();
         foreach (ref saved; state.hits)
         {
             auto c = restoreCast(saved.cast_);
@@ -2419,7 +2465,7 @@ package(dmangos.world):
             pendingHits ~= PendingHit(c.spell, saved.effect, saved.target, c, remaining, saved.bounce);
         }
         foreach (ref saved; state.spends)
-            if (const spell = me.env.spellInfo(saved.spell))
+            if (const spell = env.spellInfo(saved.spell))
             {
                 Aura[] held;
                 foreach (ref identity; saved.auras)
@@ -2491,7 +2537,7 @@ package(dmangos.world):
         bool start, const(Replica) targetReplica = null, bool playerHandoff = false)
     {
         enum uint castableWhileSitting = 0x08000000; // SPELL_ATTR_CASTABLE_WHILE_SITTING
-        const now = me.env.now();
+        const now = env.now();
         const preflight = playerHandoff && targetReplica !is null;
         // A finishing move needs combo points on its target (Slice and Dice, cast on oneself: on anyone).
         if (!triggered && usesComboPoints(*spell)
@@ -2695,7 +2741,7 @@ package(dmangos.world):
             return SpellCastResult.notShapeshift;
         if (!(formMask & spell.stances))
         {
-            if (actsAsShapeshifted(me.env.clientData, form))
+            if (actsAsShapeshifted(env.clientData, form))
             {
                 if (spell.attributes & notShapeshift)
                     return SpellCastResult.notShapeshift;
@@ -2737,7 +2783,7 @@ package(dmangos.world):
                 return SpellCastResult.notBehind;
         if (spell.attributes == (isAbility | notShapeshift | doNotSheath | cancelsAutoAttack) && !hasInArc(here, it))
             return SpellCastResult.notInfront; // Gouge
-        if ((spell.id in me.env.worldData.spellFacing) && !hasInArc(here, it))
+        if ((spell.id in env.worldData.spellFacing) && !hasInArc(here, it))
             return SpellCastResult.unitNotInfront;
         if ((spell.attributesEx & onlyPeacefulTargets) && (other.unitFlags & UnitFlags.inCombat))
             return SpellCastResult.targetAffectingCombat; // Sap, Distract
@@ -2788,8 +2834,8 @@ package(dmangos.world):
         loot.owners[me.player.guid] = true;
         loot.currentLooter = me.player.guid;
         loot.rule = LootRule.notGroup;
-        if (const template_ = me.env.worldData.loot.skinning[t.skinningLootId])
-            loot.fill(template_, me.env.worldData.loot, me.env.worldData.items, me.map.random, (uint condition) => me.npcs.conditionMet(condition),
+        if (const template_ = env.worldData.loot.skinning[t.skinningLootId])
+            loot.fill(template_, env.worldData.loot, env.worldData.items, me.map.random, (uint condition) => me.npcs.conditionMet(condition),
                 (ulong, const LootItem item) => item.condition == 0 || me.npcs.conditionMet(item.condition));
         // The skill: a chance to rise by the level's requirement, the one `checkSkinning` asked for.
         const required = skinningSkillFor(cast(int) creature.values.get!UNIT_FIELD_LEVEL);
@@ -2800,8 +2846,8 @@ package(dmangos.world):
         creature.values.set!UNIT_FIELD_FLAGS(creature.values.get!UNIT_FIELD_FLAGS & ~Creature.unitFlagSkinnable);
         creature.skinned = true;
         creature.loot = loot;
-        bindCreatureLoot(me.context, me.map, creature, loot);
-        me.deadCreatures.saveCorpseLoot(creature);
+        bindCreatureLoot(context, me.map, creature, loot);
+        deadCreatures.saveCorpseLoot(creature);
         me.map.flushObjectChanges(creature);
         if (me.looting.lootTarget && me.looting.lootTarget != creature.guid)
             if (auto other = me.looting.lootOf(me.looting.lootTarget))
@@ -2824,11 +2870,11 @@ package(dmangos.world):
         if (creature is null || !creature.alive || !creature.template_.pickpocketLootId)
             return;
         if (creature.loot is null)
-            me.deadCreatures.restorePickpocket(me.map, creature);
+            deadCreatures.restorePickpocket(me.map, creature);
         enum ubyte lootErrorAlreadyPickpocketed = 15;
         if (creature.loot !is null && creature.pocketsEmptied)
         {
-            if (me.env.unixTime < creature.pocketsRestockAt)
+            if (env.unixTime < creature.pocketsRestockAt)
             {
                 return me.deliver(imported!"dmangos.protocol.loot".lootError(creature.guid,
                     cast(imported!"dmangos.world.character.loot".LootError) lootErrorAlreadyPickpocketed));
@@ -2844,15 +2890,15 @@ package(dmangos.world):
             loot.owners[me.player.guid] = true;
             loot.currentLooter = me.player.guid;
             loot.rule = LootRule.notGroup;
-            if (const template_ = me.env.worldData.loot.pickpocketing[creature.template_.pickpocketLootId])
-                loot.fill(template_, me.env.worldData.loot, me.env.worldData.items, me.map.random,
+            if (const template_ = env.worldData.loot.pickpocketing[creature.template_.pickpocketLootId])
+                loot.fill(template_, env.worldData.loot, env.worldData.items, me.map.random,
                     (uint condition) => me.npcs.conditionMet(condition),
                     (ulong, const LootItem item) => item.condition == 0 || me.npcs.conditionMet(item.condition));
             const a = uniform!"[]"(0, creature.values.get!UNIT_FIELD_LEVEL / 2, me.map.random);
             const b = uniform!"[]"(0, me.player.data.level / 2, me.map.random);
             loot.gold = 10 * (a + b);
             creature.loot = loot;
-            bindCreatureLoot(me.context, me.map, creature, loot);
+            bindCreatureLoot(context, me.map, creature, loot);
         }
         if (creature.loot.checkpoint !is null && !creature.loot.checkpoint())
             return;
@@ -2930,7 +2976,7 @@ package(dmangos.world):
                 return SpellCastResult.badTargets;
             if (!creature.alive && !spell.hasEffect(SpellEffect.skinning))
                 return SpellCastResult.targetsDead;
-            if (needsEnemy && !canAttack(me.melee.relatingNow(), creature.ai.relatingOf(), me.env.clientData))
+            if (needsEnemy && !canAttack(me.melee.relatingNow(), creature.ai.relatingOf(), env.clientData))
                 return SpellCastResult.targetFriendly;
             at = creature.position;
             reach = creature.values.get!UNIT_FIELD_COMBATREACH;
@@ -2941,12 +2987,12 @@ package(dmangos.world):
             {
                 if (other.transferring)
                     return SpellCastResult.badTargets;
-                if (!needsEnemy && !isFriend(me.melee.relatingNow(), other.melee.relatingNow(), me.env.clientData,
-                    me.groups.sameGroup(me.player.guid, other.player.guid)))
+                if (!needsEnemy && !isFriend(me.melee.relatingNow(), other.melee.relatingNow(), env.clientData,
+                    groups.sameGroup(me.player.guid, other.player.guid)))
                     return SpellCastResult.targetEnemy;
             }
-            if (needsEnemy && !canAttack(me.melee.relatingNow(), other.melee.relatingNow(), me.env.clientData,
-                me.groups.sameGroup(me.player.guid, other.player.guid)))
+            if (needsEnemy && !canAttack(me.melee.relatingNow(), other.melee.relatingNow(), env.clientData,
+                groups.sameGroup(me.player.guid, other.player.guid)))
                 return SpellCastResult.targetFriendly;
             if (raising)
             {
@@ -2965,12 +3011,12 @@ package(dmangos.world):
                 return playerHandoff ? SpellCastResult.targetsDead : SpellCastResult.badTargets;
             if (playerHandoff)
             {
-                const other = targetReplica.playerRelations(me.env.clientData);
-                if (needsEnemy && !canAttack(me.melee.relatingNow(), other, me.env.clientData,
-                    me.groups.sameGroup(me.player.guid, targetReplica.guid)))
+                const other = targetReplica.playerRelations(env.clientData);
+                if (needsEnemy && !canAttack(me.melee.relatingNow(), other, env.clientData,
+                    groups.sameGroup(me.player.guid, targetReplica.guid)))
                     return SpellCastResult.targetFriendly;
-                if (!needsEnemy && !isFriend(me.melee.relatingNow(), other, me.env.clientData,
-                    me.groups.sameGroup(me.player.guid, guid)))
+                if (!needsEnemy && !isFriend(me.melee.relatingNow(), other, env.clientData,
+                    groups.sameGroup(me.player.guid, guid)))
                     return SpellCastResult.targetEnemy;
             }
             else if (fields.get!PLAYER_DUEL_ARBITER)
@@ -2983,7 +3029,7 @@ package(dmangos.world):
         if (triggered)
             return SpellCastResult.ok;
         // Within the spell's range, reaches included, and in line of sight.
-        auto r = range(*spell, me.env.clientData);
+        auto r = range(*spell, env.clientData);
         r[1] = spellMod(SpellModOp.range, spell, r[1]);
         const p = me.player.position;
         const distance = (p.distanceSq(at)) ^^ 0.5f;
@@ -3058,7 +3104,7 @@ package(dmangos.world):
         const checked = checkGo(s);
         if (checked != SpellCastResult.ok)
             return checked;
-        s.now = me.env.now();
+        s.now = env.now();
         s.wildObjectOnly = s.spell.effect[0] == SpellEffect.summonObjectWild && s.spell.effect[1] == SpellEffect.none
             && s.spell.effect[2] == SpellEffect.none && s.spell.casting.speed <= 0;
         if (!s.c.triggered && !s.wildObjectOnly)
@@ -3089,11 +3135,11 @@ package(dmangos.world):
         with (s)
         {
             drain = !c.triggered ? remoteLeechTarget(spell, c.targets.unit) : null;
-            namedChannel = c.triggered ? noEffect : me.remoteSpells.namedCreatureChannel(spell);
+            namedChannel = c.triggered ? noEffect : remoteSpells.namedCreatureChannel(spell);
             recipient = namedChannel == noEffect ? UnitRef.init
-                : scriptTargetNear(spell, me.remoteSpells.namedCreatureEntries(spell, namedChannel), me.cluster.sendAreaDamage !is null);
+                : scriptTargetNear(spell, remoteSpells.namedCreatureEntries(spell, namedChannel), cluster.sendAreaDamage !is null);
             recipientEntry = recipient ? namedCreatureEntry(recipient) : 0;
-            channelExclusions = recipient ? me.scripting.scriptTargetExclusions(spell.id, recipientEntry) : 0;
+            channelExclusions = recipient ? scripting.scriptTargetExclusions(spell.id, recipientEntry) : 0;
             remoteChannel = recipient.replica is null ? drain : recipient.replica;
             auto result = checkCast(spell, c.targets, c.triggered, c.castItemEntry, false, drain,
                 c.playerHandoff || drain !is null);
@@ -3174,12 +3220,12 @@ package(dmangos.world):
 
         with (s)
         {
-            namedEffect = me.remoteSpells.namedCreatureRouting(spell);
-            entries = me.remoteSpells.namedCreatureEntries(spell, namedEffect);
+            namedEffect = remoteSpells.namedCreatureRouting(spell);
+            entries = remoteSpells.namedCreatureEntries(spell, namedEffect);
             c.gameObjectOrigin = me.player.position;
             namedShape = namedEffect != noEffect ? namedCreatureShape(*spell, namedEffect) : ImplicitTarget.none;
-            namedRange = namedEffect != noEffect ? namedCreatureRadius(*spell, namedEffect, me.env.clientData) : 0;
-            routeNamed = me.cluster.sendAreaDamage !is null;
+            namedRange = namedEffect != noEffect ? namedCreatureRadius(*spell, namedEffect, env.clientData) : 0;
+            routeNamed = cluster.sendAreaDamage !is null;
             if (namedShape == ImplicitTarget.unitScriptNearCaster)
             {
                 namedCenter = me.player.position;
@@ -3188,11 +3234,11 @@ package(dmangos.world):
             }
             else if (namedShape != ImplicitTarget.none)
             {
-                hasNamedCenter = namedCreatureCenter(*spell, namedEffect, me.env.clientData, me.map.id,
-                    me.player.position, spell.id in me.env.worldData.spellTargets, &c.targets, namedCenter);
+                hasNamedCenter = namedCreatureCenter(*spell, namedEffect, env.clientData, me.map.id,
+                    me.player.position, spell.id in env.worldData.spellTargets, &c.targets, namedCenter);
                 if (hasNamedCenter)
                     scripted = namedCreaturesInArea(me.map, namedCenter, namedRange, entries, routeNamed,
-                        spell.casting.maxAffectedTargets, namedShape, spellCone(me.env.worldData, spell.id), &questVisible);
+                        spell.casting.maxAffectedTargets, namedShape, spellCone(env.worldData, spell.id), &questVisible);
             }
             namedDestination = namedShape == ImplicitTarget.enumUnitsScriptAoeAtDestLoc && hasNamedCenter;
         }
@@ -3213,7 +3259,7 @@ package(dmangos.world):
             if (!targetsOf(s, i, targets, remoteArea))
                 continue;
             rollHits(s, i, targets, remoteArea);
-            if (me.cluster.sendPartyHeal !is null)
+            if (cluster.sendPartyHeal !is null)
                 collectPartyHeals(s.spell, i, s.remoteHeals);
         }
     }
@@ -3232,8 +3278,8 @@ package(dmangos.world):
         with (s)
         {
             const a = spell.implicitTargetA[i];
-            const objectShape = me.remoteSpells.namedGameObjectRouting(spell, i);
-            remoteArea = !c.castTime && me.cluster.sendAreaDamage !is null
+            const objectShape = remoteSpells.namedGameObjectRouting(spell, i);
+            remoteArea = !c.castTime && cluster.sendAreaDamage !is null
                 && !(c.targets.mask & TargetFlags.sourceLocation) && isHostileAreaEffect(*spell, i);
             const area = spell.effect[i] == SpellEffect.persistentAreaAura ? null
                 : areaTargets(spell, i, c.targets, remoteArea);
@@ -3247,7 +3293,7 @@ package(dmangos.world):
             else if (objectShape != ImplicitTarget.none)
             {
                 Position center;
-                targets = me.remoteSpells.namedGameObjectTargets(me.map, spell, i, objectShape, c.gameObjectOrigin, center, &questVisible);
+                targets = remoteSpells.namedGameObjectTargets(me.map, spell, i, objectShape, c.gameObjectOrigin, center, &questVisible);
                 if (objectShape == ImplicitTarget.enumGameobjectsScriptAoeAtDestLoc && targets.length)
                 {
                     objectDestination = center;
@@ -3308,7 +3354,7 @@ package(dmangos.world):
                 if (a == ImplicitTarget.unitFriendChainHeal && spell.casting.chainTarget[i] > 1)
                 {
                     const chainHeal = isChainHealEffect(*spell, i);
-                    auto group = chainHeal ? me.groups.of(me.player.guid) : null;
+                    auto group = chainHeal ? groups.of(me.player.guid) : null;
                     if (group !is null && !group.isMember(target))
                         group = null;
                     const chain = friendlyChainTargets(target, spell.casting.chainTarget[i] - 1, group);
@@ -3344,11 +3390,11 @@ package(dmangos.world):
                 foreach (creature; scripted)
                 {
                     const entry = namedCreatureEntry(creature);
-                    if (me.scripting.scriptTargetExclusions(spell.id, entry) & (1u << i))
+                    if (scripting.scriptTargetExclusions(spell.id, entry) & (1u << i))
                         continue;
                     if (creature.replica is null)
                         targets ~= creature.combatGuid;
-                    else if (i == me.remoteSpells.namedCreatureEffectFor(spell, namedEffect, entry))
+                    else if (i == remoteSpells.namedCreatureEffectFor(spell, namedEffect, entry))
                     {
                         auto hit = AreaDamage(caster: me.player.guid, target: creature.combatGuid, spell: spell.id,
                             effect: cast(ubyte) i, map: me.map.id, instance: me.map.instanceId,
@@ -3363,8 +3409,8 @@ package(dmangos.world):
             }
             else if (a == ImplicitTarget.unitScriptNearCaster)
             {
-                const near = scriptTargetNear(spell, me.context.spellScriptTargets(spell.id, i), false).combatGuid;
-                if (!near && me.context.spellScriptTargets(spell.id).length && !me.context.spellScriptTargets(spell.id, i).length)
+                const near = scriptTargetNear(spell, context.spellScriptTargets(spell.id, i), false).combatGuid;
+                if (!near && context.spellScriptTargets(spell.id).length && !context.spellScriptTargets(spell.id, i).length)
                     return false;
                 targets = [near ? near : me.player.guid];
             }
@@ -3390,7 +3436,7 @@ package(dmangos.world):
                         const center = me.player.position;
                         auto hit = AreaDamage(caster: me.player.guid, target: target, spell: spell.id,
                             effect: cast(ubyte) i, map: me.map.id, instance: me.map.instanceId, x: center.x, y: center.y,
-                            z: center.z, radius: spellMod(SpellModOp.radius, spell, radius(*spell, i, me.env.clientData)));
+                            z: center.z, radius: spellMod(SpellModOp.radius, spell, radius(*spell, i, env.clientData)));
                         remoteDamage ~= RemoteAreaDamage(replica.owner, hit);
                         continue;
                     }
@@ -3519,8 +3565,8 @@ package(dmangos.world):
             foreach (r; results)
                 if (r.miss == SpellMissInfo.none && r.guid != me.player.guid)
                     if (auto other = me.melee.playerOnMap(r.guid))
-                        if (canAttack(me.melee.relatingNow(), other.melee.relatingNow(), me.env.clientData,
-                            me.groups.sameGroup(me.player.guid, other.player.guid)))
+                        if (canAttack(me.melee.relatingNow(), other.melee.relatingNow(), env.clientData,
+                            groups.sameGroup(me.player.guid, other.player.guid)))
                             other.auras.interrupt(AuraInterrupt.hostileAction);
             foreach (r; results)
                 if (r.miss != SpellMissInfo.none)
@@ -3596,11 +3642,11 @@ package(dmangos.world):
                 {
                     const at = me.player.position;
                     namedChannelPeer = recipient.replica.owner;
-                    const first = me.remoteSpells.namedCreatureEffectFor(spell, namedChannel, recipientEntry);
+                    const first = remoteSpells.namedCreatureEffectFor(spell, namedChannel, recipientEntry);
                     auto hit = AreaDamage(channelToken: namedChannelSequence, caster: me.player.guid,
                         target: recipient.combatGuid, spell: spell.id,
                         effect: cast(ubyte) first, map: me.map.id, instance: me.map.instanceId,
-                        x: at.x, y: at.y, z: at.z, radius: namedCreatureRange(*spell, me.env.clientData),
+                        x: at.x, y: at.y, z: at.z, radius: namedCreatureRange(*spell, env.clientData),
                         namedCreature: true, channelled: true);
                     auto remote = RemoteAreaDamage(recipient.replica.owner, hit);
                     if (!sendRolledReplicaEffect(spell, c, remote))
@@ -3653,8 +3699,8 @@ package(dmangos.world):
                     if (r.guid != me.player.guid)
                         if (auto u = me.map.unit(r.guid))
                         {
-                            harmful |= canAttack(me.melee.relatingNow(), u.relating, me.env.clientData,
-                                me.groups.sameGroup(me.player.guid, r.guid));
+                            harmful |= canAttack(me.melee.relatingNow(), u.relating, env.clientData,
+                                groups.sameGroup(me.player.guid, r.guid));
                             if (!first)
                                 first = u;
                         }
@@ -3759,7 +3805,7 @@ package(dmangos.world):
         uint creatureType = creatureTypeHumanoid;
         if (auto copy = cast(Replica) me.map.findObject(hit.target))
             if (copy.fields.type == TypeId.unit)
-                if (const proto = copy.fields.get!OBJECT_FIELD_ENTRY in me.env.worldData.creatureTemplates)
+                if (const proto = copy.fields.get!OBJECT_FIELD_ENTRY in env.worldData.creatureTemplates)
                     creatureType = proto.creatureType;
         const versus = creatureType < creatureTypes ? me.player.damageMods.versus[creatureType] : 1;
         hit.amount = damage * me.player.damageMods.school[school] * versus;
@@ -3818,7 +3864,7 @@ package(dmangos.world):
             const amount = spellMod(SpellModOp.damage, spell, effectAmount(spell, i));
             hit.amount = amount > 0 ? rollHealing(caster, spell, amount, hit.critical) : 0;
         }
-        return me.remoteSpells.sendReplicaSpell(me.map, remote.peer, spell, *hit);
+        return remoteSpells.sendReplicaSpell(me.map, remote.peer, spell, *hit);
     }
 
     /// A proc's effects on a named target are applied where that target is simulated.
@@ -3827,7 +3873,7 @@ package(dmangos.world):
     {
         import dmangos.world.spells.damage : isTargetedProcEffect;
 
-        if (me.cluster.sendAreaDamage is null || target.owner == me.env.node)
+        if (cluster.sendAreaDamage is null || target.owner == env.node)
             return;
         const at = me.player.position;
         Casting local;
@@ -3849,10 +3895,10 @@ package(dmangos.world):
             }
             if (!isTargetedProcEffect(*spell, i))
                 continue;
-            const within = spellMod(SpellModOp.range, spell, range(*spell, me.env.clientData)[1]);
+            const within = spellMod(SpellModOp.range, spell, range(*spell, env.clientData)[1]);
             auto hit = AreaDamage(caster: me.player.guid, target: target.guid, spell: spell.id, effect: cast(ubyte) i,
                 map: me.map.id, instance: me.map.instanceId, x: at.x, y: at.y, z: at.z,
-                radius: within > 0 ? within : me.env.settings.visibilityDistance, triggered: !channelled,
+                radius: within > 0 ? within : env.settings.visibilityDistance, triggered: !channelled,
                 channelled: channelled);
             auto remote = RemoteAreaDamage(target.owner, hit);
             sendRolledReplicaEffect(spell, local, remote);
@@ -3864,7 +3910,7 @@ package(dmangos.world):
         auto hit = AreaDamage(caster: me.player.guid, target: target.guid, spell: spell.id, map: me.map.id,
             instance: me.map.instanceId, namedCreature: namedToken != 0, channelled: true,
             channelUpdate: true, auraMs: remaining, channelToken: namedToken);
-        me.remoteSpells.sendReplicaSpell(me.map, target.owner, spell, hit);
+        remoteSpells.sendReplicaSpell(me.map, target.owner, spell, hit);
     }
 
     private void collectPartyHeals(const(SpellInfo)* spell, size_t i, ref RemotePartyHeal[] found)
@@ -3873,18 +3919,18 @@ package(dmangos.world):
 
         if (!isPartyHealEffect(*spell, i))
             return;
-        const group = me.groups.of(me.player.guid);
+        const group = groups.of(me.player.guid);
         if (group is null)
             return;
         const center = me.player.position;
         PartyHeal heal = {caster: me.player.guid, spell: spell.id, effect: cast(ubyte) i,
             map: me.map.id, instance: me.map.instanceId, group: group.id, x: center.x, y: center.y, z: center.z,
-            radius: spellMod(SpellModOp.radius, spell, radius(*spell, i, me.env.clientData))};
+            radius: spellMod(SpellModOp.radius, spell, radius(*spell, i, env.clientData))};
         const subGroup = group.subGroupOf(me.player.guid);
         foreach (ref member; group.members)
-            if (member.subGroup == subGroup && me.players.onlinePlayer(member.guid) is null)
+            if (member.subGroup == subGroup && players.onlinePlayer(member.guid) is null)
                 if (auto replica = cast(Replica) me.map.findObject(member.guid))
-                    if (replica.fields.type == TypeId.player && replica.owner != me.env.node
+                    if (replica.fields.type == TypeId.player && replica.owner != env.node
                         && replica.fields.get!UNIT_FIELD_HEALTH && withinPartyHealRadius(heal, replica.position))
                     {
                         heal.target = member.guid;
@@ -3909,8 +3955,8 @@ package(dmangos.world):
             remote.heal.threatFlat = spellMod(SpellModOp.threat, spell, 0.0f);
             remote.heal.threatFactor = threatFactor(spell) - remote.heal.threatFlat;
             remote.heal.suppressProcs = c.custom.by !is null;
-            remote.heal.sequence = me.ids.nextGameplaySequence();
-            me.cluster.sendPartyHeal(remote.peer, remote.heal);
+            remote.heal.sequence = ids.nextGameplaySequence();
+            cluster.sendPartyHeal(remote.peer, remote.heal);
         }
     }
 
@@ -3988,7 +4034,7 @@ package(dmangos.world):
             const given = me.petAuras.sacrificed(spell, creature); // Demonic Sacrifice (dmangos.world.creatures.petauras)
             spellAttacked(creature, creature.values.get!UNIT_FIELD_HEALTH);
             if (given)
-                if (const aura = me.env.worldData.spells.spell(given))
+                if (const aura = env.worldData.spells.spell(given))
                     castSpell(aura, SpellTargets(TargetFlags.self, me.player.guid), true, 0);
             return;
         }
@@ -4008,7 +4054,7 @@ package(dmangos.world):
     {
         import dmangos.world.data.database : CooldownRecord;
 
-        const now = me.env.now(), unixNow = me.env.unixTime;
+        const now = env.now(), unixNow = env.unixTime;
         CooldownRecord[] rows;
         foreach (spellId, category; cooldownCategory)
         {
@@ -4030,14 +4076,14 @@ package(dmangos.world):
             if (r.spellExpires || r.categoryExpires)
                 rows ~= r;
         }
-        me.env.worldDatabase.saveCooldowns(me.player.data.guid, rows);
+        env.worldDatabase.saveCooldowns(me.player.data.guid, rows);
     }
 
     /// The saved cooldowns that have not ended yet, loaded.
     package(dmangos.world) void loadCooldowns()
     {
-        const now = me.env.now(), unixNow = me.env.unixTime;
-        foreach (r; me.env.worldDatabase.loadCooldowns(me.player.data.guid))
+        const now = env.now(), unixNow = env.unixTime;
+        foreach (r; env.worldDatabase.loadCooldowns(me.player.data.guid))
         {
             if (r.spellExpires > unixNow)
                 spellReadyAt[r.spell] = now + (r.spellExpires - unixNow).seconds;
@@ -4054,7 +4100,7 @@ package(dmangos.world):
     /// The cooldowns running, as `SMSG_INITIAL_SPELLS` lists them.
     package(dmangos.world) InitialCooldown[] initialCooldowns()
     {
-        const now = me.env.now();
+        const now = env.now();
         InitialCooldown[] list;
         foreach (spellId, category; cooldownCategory)
         {
@@ -4080,7 +4126,7 @@ package(dmangos.world):
             InitialCooldown entry;
             entry.spell = cast(ushort) spellId;
             entry.item = cast(ushort) item;
-            if (const info = me.env.worldData.spells.spell(spellId))
+            if (const info = env.worldData.spells.spell(spellId))
                 entry.category = cast(ushort) me.itemUse.cooldownCategoryOf(info, item);
             entry.spellMs = 1;
             entry.categoryMs = 0x80000000;
@@ -4096,7 +4142,7 @@ package(dmangos.world):
         // The category it started (an item's own, as a potion's), else the spell's.
         if (const category = cooldownCategory.get(spell, 0))
             changed |= categoryReadyAt.remove(category);
-        if (const info = me.env.worldData.spells.spell(spell))
+        if (const info = env.worldData.spells.spell(spell))
             if (info.category)
                 changed |= categoryReadyAt.remove(info.category);
         if (changed)
@@ -4111,7 +4157,7 @@ package(dmangos.world):
         {
             if (spell == calledFrom)
                 continue;
-            const abilities = me.env.clientData.abilitiesForSpell(spell);
+            const abilities = env.clientData.abilitiesForSpell(spell);
             if (abilities.length && abilities[0].skillId == skillLine)
                 clearCooldownFor(spell);
         }
@@ -4121,7 +4167,7 @@ package(dmangos.world):
     package(dmangos.world) int modDuration(const(SpellInfo)* spell, int ms)
     {
         if (castCombo)
-            if (const entry = me.env.clientData.spellDurations.lookup(spell.casting.durationIndex))
+            if (const entry = env.clientData.spellDurations.lookup(spell.casting.durationIndex))
                 ms = comboDuration(ms, entry.maximum, castCombo);
         return ms > 0 ? max(0, spellMod(SpellModOp.duration, spell, ms)) : ms;
     }
@@ -4132,7 +4178,7 @@ package(dmangos.world):
         int recovery = spell.recoveryTime, categoryRecovery = spell.categoryRecoveryTime;
         const category = me.itemUse.cooldownCategoryOf(spell, itemEntry);
         if (itemEntry)
-            if (const proto = itemEntry in me.env.worldData.items)
+            if (const proto = itemEntry in env.worldData.items)
                 foreach (i, ref use; proto.details.spells)
                     if (use.id == spell.id)
                     {
@@ -4170,12 +4216,12 @@ package(dmangos.world):
      */
     package(dmangos.world) void checkpointCooldowns()
     {
-        if (!me.env.canWrite() || me.savedUnread)
+        if (!env.canWrite() || me.savedUnread)
             return;
         if (me.connection.gatewayHome.node)
         {
             saveCooldowns();
-            me.context.settleWrites();
+            context.settleWrites();
         }
         else if (longestStarted >= savedCooldownMs)
             saveCooldowns();
@@ -4275,7 +4321,7 @@ package(dmangos.world):
         const itemEntry = *item;
         eventCooldowns.remove(spell.id);
         spellReadyAt.remove(spell.id);
-        if (startCooldown(spell, itemEntry, me.env.now()))
+        if (startCooldown(spell, itemEntry, env.now()))
             checkpointCooldowns();
         me.deliver(imported!"dmangos.protocol.spell".cooldownEvent(spell.id, me.player.guid));
     }
@@ -4309,7 +4355,7 @@ package(dmangos.world):
             if (!unit)
                 continue;
             if (unit.kind == UnitKind.creature && unit.creature.alive && unit.creature.ai !is null
-                && canAttack(me.melee.relatingNow(), unit.relating, me.env.clientData))
+                && canAttack(me.melee.relatingNow(), unit.relating, env.clientData))
             {
                 unit.creature.ai.addThreat(UnitRef.of(me), threat / targets * factor);
                 me.map.wake(unit.creature.guid);
@@ -4544,8 +4590,8 @@ package(dmangos.world):
         auto other = me.melee.playerOnMap(target);
         if (other is null)
             return null;
-        return canAttack(me.melee.relatingNow(), other.melee.relatingNow(), me.env.clientData,
-            me.groups.sameGroup(me.player.guid, other.player.guid)) ? other : null;
+        return canAttack(me.melee.relatingNow(), other.melee.relatingNow(), env.clientData,
+            groups.sameGroup(me.player.guid, other.player.guid)) ? other : null;
     }
 
     /// Whether effect `i` of the spell picks its targets in an area (around a point, in a cone, the party).
@@ -4565,7 +4611,7 @@ package(dmangos.world):
     /// attackable, neutral ones too).
     package(dmangos.world) bool spellEnemy(Creature creature)
     {
-        return creature.alive && creature.ai !is null && canAttack(me.melee.relatingNow(), me.melee.relatingOf(creature), me.env.clientData);
+        return creature.alive && creature.ai !is null && canAttack(me.melee.relatingNow(), me.melee.relatingOf(creature), env.clientData);
     }
 
     /// The nearest living creature within the spell's range (at least 5 yards) of an entry
@@ -4574,7 +4620,7 @@ package(dmangos.world):
     {
         import dmangos.world.spells.scripttargets : namedCreatureRange, nearestNamedCreature;
 
-        return nearestNamedCreature(me.map, me.player.position, namedCreatureRange(*spell, me.env.clientData),
+        return nearestNamedCreature(me.map, me.player.position, namedCreatureRange(*spell, env.clientData),
             entries, 0, acrossNodes, (ulong guid) => me.map.questSpawnVisible(me.player, guid));
     }
 
@@ -4594,7 +4640,7 @@ package(dmangos.world):
             kind = ImplicitTarget.enemiesInCone; // the other cone of enemies in front (`TARGET_ENUM_UNITS_ENEMY_IN_CONE_54`)
         if (!isAreaTargetKind(kind))
             return null;
-        const r = spellMod(SpellModOp.radius, spell, radius(*spell, i, me.env.clientData));
+        const r = spellMod(SpellModOp.radius, spell, radius(*spell, i, env.clientData));
         if (r <= 0)
             return null;
         Position center = me.player.position;
@@ -4614,7 +4660,7 @@ package(dmangos.world):
             }
         import dmangos.world.spells.scripttargets : inSpellCone, spellCone;
 
-        const coneDegrees = spellCone(me.env.worldData, spell.id);
+        const coneDegrees = spellCone(env.worldData, spell.id);
         bool within(Position p)
         {
             if (p.distanceSq(center) > r * r)
@@ -4628,7 +4674,7 @@ package(dmangos.world):
 
         ulong[] found;
         // The friends about the player and not the player itself (`SpellRule.harmsFriendsAround`).
-        if (kind == ImplicitTarget.friendsAroundDest && me.scripts.rule(spell.id).harmsFriendsAround)
+        if (kind == ImplicitTarget.friendsAroundDest && scripts.rule(spell.id).harmsFriendsAround)
         {
             foreach (who; me.map.near(center, r))
             {
@@ -4669,7 +4715,7 @@ package(dmangos.world):
         // The party (or every friend, here the party too) within the radius, itself included: in a raid, its own
         // subgroup's (`Spell::SetTargetMap`'s party targets).
         found ~= partyOf;
-        if (auto group = me.groups.of(partyOf))
+        if (auto group = groups.of(partyOf))
         {
             const subGroup = group.subGroupOf(partyOf);
             foreach (ref slot; group.members)
@@ -4694,20 +4740,20 @@ package(dmangos.world):
     private bool assistable(ulong guid)
     {
         auto unit = me.map.unit(guid);
-        return unit && unit.alive && !canAttack(me.melee.relatingNow(), unit.relating(), me.env.clientData,
-            me.groups.sameGroup(me.player.guid, guid));
+        return unit && unit.alive && !canAttack(me.melee.relatingNow(), unit.relating(), env.clientData,
+            groups.sameGroup(me.player.guid, guid));
     }
 
     private bool remoteEnemy(Replica target)
     {
-        if (target is null || target.owner == me.env.node
+        if (target is null || target.owner == env.node
             || (target.fields.type != TypeId.player && target.fields.type != TypeId.unit))
             return false;
-        if (target.fields.type == TypeId.player && (me.players.onlinePlayer(target.guid) !is null || me.dueling.duelingWith(target.guid)))
+        if (target.fields.type == TypeId.player && (players.onlinePlayer(target.guid) !is null || me.dueling.duelingWith(target.guid)))
             return false;
-        const other = target.unitRelations(me.env.clientData);
-        return other.alive && canAttack(me.melee.relatingNow(), other, me.env.clientData,
-            me.groups.sameGroup(me.player.guid, target.guid));
+        const other = target.unitRelations(env.clientData);
+        return other.alive && canAttack(me.melee.relatingNow(), other, env.clientData,
+            groups.sameGroup(me.player.guid, target.guid));
     }
 
     private static struct SpellJump
@@ -4748,16 +4794,16 @@ package(dmangos.world):
                     continue;
                 consider(SpellJump(guid, other.position), other.session.player.missingHealth);
             }
-            if (group !is null && me.cluster.sendPartyHeal !is null)
+            if (group !is null && cluster.sendPartyHeal !is null)
                 foreach (object; me.map.objectsNear(at, spellJumpRadius))
                 {
                     auto replica = cast(Replica) object;
-                    if (replica is null || replica.owner == me.env.node || replica.fields.type != TypeId.player)
+                    if (replica is null || replica.owner == env.node || replica.fields.type != TypeId.player)
                         continue;
                     const guid = replica.guid;
-                    if (guid in taken || !group.isMember(guid) || me.players.onlinePlayer(guid) !is null || me.dueling.duelingWith(guid))
+                    if (guid in taken || !group.isMember(guid) || players.onlinePlayer(guid) !is null || me.dueling.duelingWith(guid))
                         continue;
-                    if (!canAttack(caster, replica.playerRelations(me.env.clientData), me.env.clientData, true))
+                    if (!canAttack(caster, replica.playerRelations(env.clientData), env.clientData, true))
                         consider(SpellJump(guid, replica.position, replica.owner), replica.missingHealth);
                 }
             if (!next.target)
@@ -4800,7 +4846,7 @@ package(dmangos.world):
                 foreach (other; me.map.playersNear(at, spellJumpRadius))
                     if (other.alive && !other.session.transferring && enemyPlayer(other.combatGuid) !is null)
                         consider(other.combatGuid, other.position);
-                if (me.cluster.sendAreaDamage !is null)
+                if (cluster.sendAreaDamage !is null)
                     foreach (object; me.map.objectsNear(at, spellJumpRadius))
                     {
                         auto replica = cast(Replica) object;
@@ -5126,14 +5172,14 @@ package(dmangos.world):
             if (same)
                 return;
         }
-        const ms = duration(*spell, me.env.clientData, me.player.data.level);
-        auto critter = me.context.summonCreature(me.map, entry, Position.init, ms > 0 ? TempSpawnType.timed : TempSpawnType.manual,
+        const ms = duration(*spell, env.clientData, me.player.data.level);
+        auto critter = context.summonCreature(me.map, entry, Position.init, ms > 0 ? TempSpawnType.timed : TempSpawnType.manual,
             ms > 0 ? ms : 0, me.player.guid);
         if (critter is null)
             return;
         companion = critter.guid;
         const faction = me.player.values.get!UNIT_FIELD_FACTIONTEMPLATE;
-        critter.factionTemplate = me.env.clientData.factionTemplates.lookup(faction);
+        critter.factionTemplate = env.clientData.factionTemplates.lookup(faction);
         critter.values.set!UNIT_FIELD_FACTIONTEMPLATE(faction);
         critter.values.set!UNIT_FIELD_SUMMONEDBY(me.player.guid);
         critter.values.set!UNIT_FIELD_CREATEDBY(me.player.guid);
@@ -5168,7 +5214,7 @@ package(dmangos.world):
         else if (b == ImplicitTarget.database || spell.implicitTargetA[i] == ImplicitTarget.database)
         {
             // The spell's own place (`spell_target_position`): a mage's teleports, a portal's.
-            if (const to = spell.id in me.env.worldData.spellTargets)
+            if (const to = spell.id in env.worldData.spellTargets)
                 me.travel.commandTeleport(to.map, to.at);
             else
                 info!"%s: spell %s teleports to a place `spell_target_position` does not have"(me.remoteAddress, spell.id);

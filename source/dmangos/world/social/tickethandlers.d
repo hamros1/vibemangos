@@ -8,20 +8,30 @@ final class Tickets
     import dmangos.log : info;
     import std.format : format;
     import dmangos.protocol.chat : chatPacket;
-    import dmangos.world.session.opcodes : ChatType, Language;
-    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.world.session.opcodes : ChatType, Language, Opcode;
     import dmangos.world.data.database : TicketRecord;
     import dmangos.protocol.ticket : ClientBug, ClientTicketCreate, ClientTicketUpdate;
     import dmangos.world.character : Character;
+    import dmangos.world.core.context : WorldContext;
+    import dmangos.world.core.worldenvironment : WorldEnvironment;
+    import dmangos.world.gm.ticketdesk : TicketDesk;
     import dmangos.world.session : Handles, WorldState;
     import dmangos.bytes;
 
     private Character me;
 
+    // What it uses of the world, handed at construction.
+    private WorldContext context;
+    private WorldEnvironment env;
+    private TicketDesk ticketDesk;
+
     ///
-    this(Character me)
+    this(Character me, WorldContext context, WorldEnvironment env, TicketDesk ticketDesk)
     {
         this.me = me;
+        this.context = context;
+        this.env = env;
+        this.ticketDesk = ticketDesk;
     }
 
     /// Says `text` in the GM channel (`gm_client_channel`): to everyone in it, or (`toAll` false) to this player only.
@@ -29,11 +39,11 @@ final class Tickets
     {
         import dmangos.world.social.channelservice : ChannelOp;
 
-        const channel = me.env.settings.gmClientChannel;
+        const channel = env.settings.gmClientChannel;
         if (channel.length == 0)
             return;
         if (toAll)
-            me.context.channelCommand(me, ChannelOp.forcedSay, channel, text);
+            context.channelCommand(me, ChannelOp.forcedSay, channel, text);
         else
             me.deliver(chatPacket(ChatType.CHAT_MSG_CHANNEL, Language.LANG_UNIVERSAL, me.player.guid,
                 text, 0, channel));
@@ -42,7 +52,7 @@ final class Tickets
     /// The player's open ticket, if any.
     package(dmangos.world) bool openTicket(uint playerLow, out TicketRecord ticket)
     {
-        foreach (t; me.env.worldDatabase.tickets(false))
+        foreach (t; env.worldDatabase.tickets(false))
             if (t.player == playerLow)
             {
                 ticket = t;
@@ -74,12 +84,12 @@ final class Tickets
         t.text = request.text;
         TicketRecord pending;
         if (openTicket(cast(uint) me.player.guid, pending))
-            me.env.worldDatabase.closeTicket(pending.id);
+            env.worldDatabase.closeTicket(pending.id);
         t.player = cast(uint) me.player.guid;
         t.name = me.player.data.name;
         t.level = me.player.data.level;
-        t.created = me.env.unixTime;
-        t.id = me.env.worldDatabase.addTicket(t);
+        t.created = env.unixTime;
+        t.id = env.worldDatabase.addTicket(t);
         if (!t.id)
             return;
         ticketResult(imported!"dmangos.protocol.ticket".TicketAnswer.created, createSuccess);
@@ -95,7 +105,7 @@ final class Tickets
         TicketRecord t;
         if (!openTicket(cast(uint) me.player.guid, t))
             return ticketResult(imported!"dmangos.protocol.ticket".TicketAnswer.textUpdated, updateError);
-        me.env.worldDatabase.updateTicketText(t.id, request.text, me.env.unixTime);
+        env.worldDatabase.updateTicketText(t.id, request.text, env.unixTime);
         ticketResult(imported!"dmangos.protocol.ticket".TicketAnswer.textUpdated, updateSuccess);
         ticketChannelSay(format!"GmTicket:7:%s"(t.id), true);
     }
@@ -109,7 +119,7 @@ final class Tickets
         TicketRecord t;
         const had = openTicket(cast(uint) me.player.guid, t);
         if (had)
-            me.env.worldDatabase.closeTicket(t.id);
+            env.worldDatabase.closeTicket(t.id);
         ticketResult(imported!"dmangos.protocol.ticket".TicketAnswer.deleted, ticketDeleted);
         if (had)
             ticketChannelSay(format!"GmTicket:6:%s"(t.id), true);
@@ -123,7 +133,7 @@ final class Tickets
         TicketRecord t;
         if (!openTicket(cast(uint) me.player.guid, t))
             return ticketResult(imported!"dmangos.protocol.ticket".TicketAnswer.got, noTicket);
-        const days = (me.env.unixTime - t.created) / 86_400.0f;
+        const days = (env.unixTime - t.created) / 86_400.0f;
         me.deliver(imported!"dmangos.protocol.ticket".ticketText(hasText, t.text, days));
     }
 
@@ -131,7 +141,7 @@ final class Tickets
     @Handles(Opcode.CMSG_GMTICKET_SYSTEMSTATUS, WorldState.inWorld)
     void handleTicketSystemStatus()
     {
-        ticketResult(imported!"dmangos.protocol.ticket".TicketAnswer.systemStatus, me.ticketDesk.on ? 1 : 0);
+        ticketResult(imported!"dmangos.protocol.ticket".TicketAnswer.systemStatus, ticketDesk.on ? 1 : 0);
     }
 
     /// The client reports a bug or makes a suggestion: kept in `bugreport`.
@@ -140,6 +150,6 @@ final class Tickets
     {
         info!"%s: '%s' %s (%s)"(me.remoteAddress, me.player.data.name,
             request.suggestion ? "made a suggestion" : "reported a bug", request.type);
-        me.env.worldDatabase.saveBugReport(request.type, request.content);
+        env.worldDatabase.saveBugReport(request.type, request.content);
     }
 }

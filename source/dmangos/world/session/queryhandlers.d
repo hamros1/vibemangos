@@ -8,25 +8,27 @@ final class Queries
     import dmangos.protocol.item : ClientReadItem;
     import dmangos.protocol.query : ClientItemNameQuery, ClientPageTextQuery;
     import dmangos.world.session.queries : creatureQueryResponse, gameObjectQueryResponse, itemQueryResponse;
-    import dmangos.protocol.query : ServerCreatureQueryResponse;
-    import dmangos.protocol.query : ServerGameObjectQueryResponse;
-    import dmangos.protocol.query : ServerItemQueryResponse;
-    import dmangos.protocol.query : ServerPlayedTime;
-    import dmangos.protocol.query : ServerQueryTimeResponse;
+    import dmangos.protocol.query : ServerCreatureQueryResponse, ServerGameObjectQueryResponse, ServerItemQueryResponse, ServerPlayedTime, ServerQueryTimeResponse;
     import dmangos.protocol.packet : ClientGuid;
-    import dmangos.protocol.query : ClientItemQuerySingle;
-    import dmangos.protocol.query : ClientObjectQuery;
+    import dmangos.protocol.query : ClientItemQuerySingle, ClientObjectQuery;
     import dmangos.world.session.opcodes : Opcode;
-    import dmangos.world.character : Character;
+    import dmangos.world.character : Character, PlayerDirectory;
+    import dmangos.world.core.worldenvironment : WorldEnvironment;
     import dmangos.world.session : Handles, WorldState;
     import dmangos.bytes;
 
     private Character me;
 
+    // What it uses of the world, handed at construction.
+    private WorldEnvironment env;
+    private PlayerDirectory players;
+
     ///
-    this(Character me)
+    this(Character me, WorldEnvironment env, PlayerDirectory players)
     {
         this.me = me;
+        this.env = env;
+        this.players = players;
     }
 
     /// The client asks for a page (a book's, a letter's, a plaque's): it and each page after it, in turn.
@@ -40,7 +42,7 @@ final class Queries
                 break;
             import dmangos.protocol.query : pageTextQueryResponse;
 
-            if (const p = page in me.env.worldData.pageTexts)
+            if (const p = page in env.worldData.pageTexts)
             {
                 me.deliver(pageTextQueryResponse(page, p.text, p.next));
                 page = p.next;
@@ -68,28 +70,28 @@ final class Queries
     @Handles(Opcode.CMSG_ITEM_QUERY_SINGLE, WorldState.inWorld)
     void handleItemQuery(const ClientItemQuerySingle request)
     {
-        me.send(ServerItemQueryResponse(itemQueryResponse(request.entry, request.entry in me.env.worldData.items,
-            me.env.worldData.spells)));
+        me.send(ServerItemQueryResponse(itemQueryResponse(request.entry, request.entry in env.worldData.items,
+            env.worldData.spells)));
     }
 
     @Handles(Opcode.CMSG_CREATURE_QUERY, WorldState.inWorld)
     void handleCreatureQuery(const ClientObjectQuery request)
     {
         me.send(ServerCreatureQueryResponse(creatureQueryResponse(request.entry,
-            request.entry in me.env.worldData.creatureTemplates)));
+            request.entry in env.worldData.creatureTemplates)));
     }
 
     @Handles(Opcode.CMSG_GAMEOBJECT_QUERY, WorldState.inWorld)
     void handleGameObjectQuery(const ClientObjectQuery request)
     {
         me.send(ServerGameObjectQueryResponse(gameObjectQueryResponse(request.entry,
-            request.entry in me.env.worldData.gameObjectTemplates)));
+            request.entry in env.worldData.gameObjectTemplates)));
     }
 
     @Handles(Opcode.CMSG_QUERY_TIME, WorldState.inWorld)
     void handleQueryTime()
     {
-        me.send(ServerQueryTimeResponse(cast(uint) me.env.unixTime));
+        me.send(ServerQueryTimeResponse(cast(uint) env.unixTime));
     }
 
     @Handles(Opcode.CMSG_PLAYED_TIME, WorldState.inWorld)
@@ -103,7 +105,7 @@ final class Queries
     @Handles(Opcode.CMSG_ITEM_NAME_QUERY, WorldState.inWorld)
     void handleItemNameQuery(const ClientItemNameQuery request)
     {
-        const item = request.entry in me.env.worldData.items;
+        const item = request.entry in env.worldData.items;
         if (item is null)
             return;
         me.deliver(imported!"dmangos.protocol.query".itemNameQueryResponse(request.entry, item.details.name,
@@ -116,14 +118,14 @@ final class Queries
     {
         import dmangos.world.combat.relations : canAttack;
 
-        auto other = me.players.onlinePlayer(request.guid);
+        auto other = players.onlinePlayer(request.guid);
         if (other is null || other.player is null || other.map !is me.map)
             return;
         const a = me.player.position, b = other.player.position;
         if (a.distanceSq(b) > 28.0f ^^ 2)
             return;
-        if (me.env.clientData.teamForRace(me.player.data.race) != me.env.clientData.teamForRace(other.player.data.race)
-            || (other !is me && canAttack(me.melee.relatingNow(), other.melee.relatingNow(), me.env.clientData)))
+        if (env.clientData.teamForRace(me.player.data.race) != env.clientData.teamForRace(other.player.data.race)
+            || (other !is me && canAttack(me.melee.relatingNow(), other.melee.relatingNow(), env.clientData)))
             return;
         me.deliver(imported!"dmangos.protocol.unit".inspect(request.guid));
     }

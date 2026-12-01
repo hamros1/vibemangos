@@ -2244,6 +2244,15 @@ final class Battlegrounds
 final class Battlefield
 {
     import dmangos.world.character : Character;
+    import dmangos.cluster.services : ServiceHost;
+    import dmangos.world.character : PlayerDirectory;
+    import dmangos.world.core.context : WorldContext;
+    import dmangos.world.core.idsource : IdSource;
+    import dmangos.world.core.worldenvironment : WorldEnvironment;
+    import dmangos.world.events.scourge : InvasionFollower;
+    import dmangos.world.events.worldpvp : WorldPvpFollower;
+    import dmangos.world.instances.dungeons : Dungeons;
+    import dmangos.world.social.group : Groups;
     import dmangos.world.session : Handles, WorldState;
     import dmangos.bytes;
     import dmangos.world.creatures.creature : Npc;
@@ -2253,10 +2262,42 @@ final class Battlefield
 
     private Character me;
 
+    // What it uses of the world, handed at construction.
+    private Battlegrounds battlegrounds;
+    private WorldContext context;
+    private Dungeons dungeons;
+    private WorldEnvironment env;
+    private Groups groups;
+    private IdSource ids;
+    private InvasionFollower invasionHere;
+    private PlayerDirectory players;
+    private ServiceHost services;
+    private WorldPvpFollower worldPvp;
+
     ///
-    this(Character me)
+    this(Character me,
+         Battlegrounds battlegrounds,
+         WorldContext context,
+         Dungeons dungeons,
+         WorldEnvironment env,
+         Groups groups,
+         IdSource ids,
+         InvasionFollower invasionHere,
+         PlayerDirectory players,
+         ServiceHost services,
+         WorldPvpFollower worldPvp)
     {
         this.me = me;
+        this.battlegrounds = battlegrounds;
+        this.context = context;
+        this.dungeons = dungeons;
+        this.env = env;
+        this.groups = groups;
+        this.ids = ids;
+        this.invasionHere = invasionHere;
+        this.players = players;
+        this.services = services;
+        this.worldPvp = worldPvp;
     }
 
     import dmangos.protocol.battleground : ClientBattlefieldList, ClientBattlefieldPort, ClientBattlemasterJoin,
@@ -2276,13 +2317,13 @@ final class Battlefield
     /// Loads the player's battleground data, at login or arrival.
     package(dmangos.world) void load()
     {
-        battleground_ = me.env.worldDatabase.loadBattlegroundData(me.player.data.guid);
+        battleground_ = env.worldDatabase.loadBattlegroundData(me.player.data.guid);
     }
 
     /// Saves the player's battleground data, with the character.
     package(dmangos.world) void save()
     {
-        me.env.worldDatabase.saveBattlegroundData(me.player.data.guid, battleground_);
+        env.worldDatabase.saveBattlegroundData(me.player.data.guid, battleground_);
     }
 
     /// The player's team as the battlegrounds count it: 0 the Alliance, 1 the Horde.
@@ -2290,7 +2331,7 @@ final class Battlefield
     {
         import dmangos.world.data.clientdata : Team;
 
-        return me.env.clientData.teamForRace(me.player.data.race) == Team.horde ? Side.horde : Side.alliance;
+        return env.clientData.teamForRace(me.player.data.race) == Team.horde ? Side.horde : Side.alliance;
     }
 
     /// The copy the player is in, if it runs on this node.
@@ -2298,7 +2339,7 @@ final class Battlefield
     {
         if (battleground_.instance == 0 || battlegroundOfMap(me.player.data.map) == BattlegroundType.none)
             return null;
-        return me.battlegrounds.find(battleground_.instance);
+        return battlegrounds.find(battleground_.instance);
     }
 
     /// Whether the player may join a battleground: no Deserter.
@@ -2316,7 +2357,7 @@ final class Battlefield
     /// The battlemaster's list of copies (by the queue, which knows them).
     package(dmangos.world) void sendList(ulong battlemaster, BattlegroundType type)
     {
-        me.services.call!(BattlegroundQueueHost.list)(BattlegroundList(me.player.guid, me.env.node, battlemaster,
+        services.call!(BattlegroundQueueHost.list)(BattlegroundList(me.player.guid, env.node, battlemaster,
             type, cast(ubyte) me.player.data.level));
     }
 
@@ -2324,19 +2365,19 @@ final class Battlefield
     package(dmangos.world) BattlegroundType battlemasterType(Npc creature)
     {
         const entry = creature.npcValues.get!OBJECT_FIELD_ENTRY;
-        return me.env.worldData.battlemasters.get(entry, BattlegroundType.none);
+        return env.worldData.battlemasters.get(entry, BattlegroundType.none);
     }
 
     /// Whether the player is of the levels a battlemaster takes (told if not).
     package(dmangos.world) bool canTalkToBattlemaster(BattlegroundType type, bool tell)
     {
-        const t = type in me.env.worldData.battlegroundTemplates;
+        const t = type in env.worldData.battlegroundTemplates;
         if (t is null)
             return false;
         if (levelAllowed(*t, me.player.data.level))
             return true;
         if (tell)
-            if (const text = stringLevelRequirement in me.env.worldData.serverStrings)
+            if (const text = stringLevelRequirement in env.worldData.serverStrings)
                 me.deliver(imported!"dmangos.protocol.worldstate".notification(*text));
         return false;
     }
@@ -2352,14 +2393,14 @@ final class Battlefield
         if (battleground_.instance == 0)
             return;
         bool deserted;
-        if (auto copy = me.battlegrounds.find(battleground_.instance))
+        if (auto copy = battlegrounds.find(battleground_.instance))
         {
-            deserted = copy.deserting && !me.allowsStaff("staff.game_master") && me.env.settings.battlegroundCastDeserter;
+            deserted = copy.deserting && !me.allowsStaff("staff.game_master") && env.settings.battlegroundCastDeserter;
             leaveTeamRaid(copy, sideOf(battleground_.team));
             copy.removed(me.player.guid);
         }
         else // its copy runs elsewhere, or is gone: the queue frees the slot all the same
-            me.services.call!(BattlegroundQueueHost.left)(BattlegroundLeft(battleground_.instance, me.player.guid,
+            services.call!(BattlegroundQueueHost.left)(BattlegroundLeft(battleground_.instance, me.player.guid,
                 sideOf(battleground_.team)));
         const back = battleground_;
         battleground_ = BattlegroundData.init;
@@ -2367,7 +2408,7 @@ final class Battlefield
         info!"%s: '%s' left battleground copy %s%s"(me.remoteAddress, me.player.data.name, back.instance,
             deserted ? " (a deserter)" : "");
         if (deserted)
-            if (const spell = me.env.worldData.spells.spell(spellDeserter))
+            if (const spell = env.worldData.spells.spell(spellDeserter))
                 me.spells.castSpell(spell, SpellTargets(TargetFlags.self, me.player.guid), true, 0);
         if (teleport && battlegroundOfMap(me.player.data.map) != BattlegroundType.none)
             returnFromBattleground(back);
@@ -2393,23 +2434,23 @@ final class Battlefield
 
         if (battleground_.instance == e.instance && (me.instanceId_ == e.instance || me.transferring))
             return;
-        const t = e.type in me.env.worldData.battlegroundTemplates;
+        const t = e.type in env.worldData.battlegroundTemplates;
         if (t is null)
             return;
-        const start = t.startLocations[e.team] in me.env.worldData.safeLocations;
+        const start = t.startLocations[e.team] in env.worldData.safeLocations;
         if (start is null)
             return warning!"battleground %s: no start location %s"(e.type, t.startLocations[e.team]);
         // Already in another copy: out of it first (no teleport, no deserter).
         if (battleground_.instance && battleground_.instance != e.instance)
         {
-            if (auto copy = me.battlegrounds.find(battleground_.instance))
+            if (auto copy = battlegrounds.find(battleground_.instance))
                 copy.removed(me.player.guid);
             else
-                me.services.call!(BattlegroundQueueHost.left)(BattlegroundLeft(battleground_.instance,
+                services.call!(BattlegroundQueueHost.left)(BattlegroundLeft(battleground_.instance,
                     me.player.guid, sideOf(battleground_.team)));
         }
         BattlegroundData d;
-        const here = me.env.clientData.maps.lookup(me.player.data.map);
+        const here = env.clientData.maps.lookup(me.player.data.map);
         if (battleground_.instance && battlegroundOfMap(me.player.data.map) != BattlegroundType.none)
         {
             d = battleground_; // the way back stays the first copy's
@@ -2448,7 +2489,7 @@ final class Battlefield
     {
         if (battleground_.instance != instance)
             return;
-        me.services.call!(BattlegroundQueueHost.left)(BattlegroundLeft(instance, me.player.guid, sideOf(battleground_.team)));
+        services.call!(BattlegroundQueueHost.left)(BattlegroundLeft(instance, me.player.guid, sideOf(battleground_.team)));
         battleground_ = BattlegroundData.init;
         save();
     }
@@ -2458,13 +2499,13 @@ final class Battlefield
     {
         if (battlegroundOfMap(me.player.data.map) == BattlegroundType.none || battleground_.instance != me.instanceId_)
             return;
-        if (auto copy = me.battlegrounds.find(battleground_.instance))
+        if (auto copy = battlegrounds.find(battleground_.instance))
         {
-            if (me.battlegrounds.durable)
+            if (battlegrounds.durable)
             {
                 const progress = me.player.progress(me.secondsInWorld());
-                me.env.worldDatabase.saveProgress(progress);
-                me.context.settleWrites(); // recovery must be able to find the character on this map
+                env.worldDatabase.saveProgress(progress);
+                context.settleWrites(); // recovery must be able to find the character on this map
             }
             copy.arrived(me.player, sideOf(battleground_.team)); // its world states went with the map's packets
             me.pvp.updatePvP(true);
@@ -2481,7 +2522,7 @@ final class Battlefield
     {
         import dmangos.world.social.groupservice : GroupOp;
 
-        if (me.groups.of(me.player.guid) !is null || me.player.guid in copy.inTeamRaid)
+        if (groups.of(me.player.guid) !is null || me.player.guid in copy.inTeamRaid)
             return;
         const team = battleground_.team;
         const leaderGuid = copy.raidLeaderOf.get(team, 0);
@@ -2494,10 +2535,10 @@ final class Battlefield
             return;
         }
         copy.inTeamRaid[me.player.guid] = true;
-        if (me.context.battlegroup is null)
+        if (context.battlegroup is null)
             return leader.grouping.groupCommand(GroupOp.battlegroundAdd, me.player.guid, me.player.data.name);
 
-        auto raids = me.context.battlegroup.raids;
+        auto raids = context.battlegroup.raids;
         auto raid = raids.of(leaderGuid);
         if (raid is null)
         {
@@ -2515,10 +2556,10 @@ final class Battlefield
     {
         import dmangos.world.social.groupservice : GroupOp;
 
-        if (me.context.battlegroup !is null || me.player.guid !in copy.inTeamRaid)
+        if (context.battlegroup !is null || me.player.guid !in copy.inTeamRaid)
             return;
         copy.inTeamRaid.remove(me.player.guid);
-        auto group = me.groups.of(me.player.guid);
+        auto group = groups.of(me.player.guid);
         if (copy.raidLeaderOf.get(team, 0) == me.player.guid)
         {
             copy.raidLeaderOf.remove(team);
@@ -2541,7 +2582,7 @@ final class Battlefield
      */
     package(dmangos.world) void battlegroundOnLogin(bool migrated = false)
     {
-        if (battlegroundOfMap(me.player.data.map) == BattlegroundType.none || !me.dungeons.hostsDungeon(me.player.data.map))
+        if (battlegroundOfMap(me.player.data.map) == BattlegroundType.none || !dungeons.hostsDungeon(me.player.data.map))
             return;
         auto copy = current();
         if (copy !is null && (migrated || copy.status != BattlegroundStatus.waitLeave || copy.canRejoinFinalScore()))
@@ -2556,10 +2597,10 @@ final class Battlefield
                 me.flushPlayerChanges();
                 copy.rules.playerRestored(copy, me.player.guid);
                 // A gateway's login packets cannot see the temporary raid on the shared match host.
-                if (rejoined && me.context.battlegroup !is null)
+                if (rejoined && context.battlegroup !is null)
                 {
                     joinTeamRaid(copy);
-                    if (auto raid = me.context.battlegroup.raids.of(me.player.guid))
+                    if (auto raid = context.battlegroup.raids.of(me.player.guid))
                     {
                         me.groupChanged();
                         raid.updatePlayerOnlineStatus(me, true);
@@ -2575,10 +2616,10 @@ final class Battlefield
             copy.removed(me.player.guid);
         }
         else if (back.instance)
-            me.services.call!(BattlegroundQueueHost.left)(BattlegroundLeft(back.instance, me.player.guid, back.team));
+            services.call!(BattlegroundQueueHost.left)(BattlegroundLeft(back.instance, me.player.guid, back.team));
         battleground_ = BattlegroundData.init;
         save();
-        me.services.call!(BattlegroundQueueHost.status)(BattlegroundPlayer(me.player.guid, me.env.node));
+        services.call!(BattlegroundQueueHost.status)(BattlegroundPlayer(me.player.guid, env.node));
         returnFromBattleground(back);
     }
 
@@ -2596,7 +2637,7 @@ final class Battlefield
     /// Pays from a durable entitlement on the node that owns the character.
     package(dmangos.world) void payReward(const ref BattlegroundReward reward)
     {
-        payBattleground(reward, null, (ref const p) => me.env.worldDatabase.payBattlegroundReward(reward, p));
+        payBattleground(reward, null, (ref const p) => env.worldDatabase.payBattlegroundReward(reward, p));
     }
 
     /// The event rewards whose quest credit this session applied, their payment not yet written.
@@ -2625,7 +2666,7 @@ final class Battlefield
             if (q.changed)
                 quests ~= q;
         if (!payBattleground(event.reward, quests,
-                (ref const p) => me.env.worldDatabase.payBattlegroundEventReward(event, p)))
+                (ref const p) => env.worldDatabase.payBattlegroundEventReward(event, p)))
             return;
         creditedBattlegroundEvents.remove(key);
         foreach (ref q; me.player.questStatus) // written with the receipt
@@ -2661,7 +2702,7 @@ final class Battlefield
         // honor and reputation of the same entitlement, nor keep it pending to be retried every second.
         bool markPrepared()
         {
-            const spell = me.env.worldData.spells.spell(reward.markSpell);
+            const spell = env.worldData.spells.spell(reward.markSpell);
             if (spell is null)
                 return false;
             uint entry, count;
@@ -2672,7 +2713,7 @@ final class Battlefield
                     count = cast(uint) max(1, spell.simpleValue(i));
                     break;
                 }
-            if (!entry || entry !in me.env.worldData.items)
+            if (!entry || entry !in env.worldData.items)
                 return false;
             inventory.canStoreNew(nullBag, nullSlot, destinations, entry, count);
             foreach (destination; destinations)
@@ -2706,14 +2747,14 @@ final class Battlefield
                 item.bind();
                 payment.mailedItem = item.record;
                 auto mail = &payment.mail;
-                mail.id = me.ids.nextMailId();
+                mail.id = ids.nextMailId();
                 mail.stationery = 61;
                 mail.sender = mail.receiver = me.player.data.guid;
                 mail.subject = "Battleground rewards";
                 mail.checked = 0x04;
                 mail.itemGuid = payment.mailedItem.guid;
                 mail.itemEntry = entry;
-                mail.deliverTime = me.env.unixTime;
+                mail.deliverTime = env.unixTime;
                 mail.expireTime = mail.deliverTime + 30 * 24 * 60 * 60;
             }
             return true;
@@ -2735,17 +2776,17 @@ final class Battlefield
         Reputation draft;
         if (reward.reputation.length && me.player.reputation !is null)
         {
-            draft = new Reputation(me.env.clientData, 1u << (me.player.data.race - 1), 1u << (me.player.data.classId - 1));
+            draft = new Reputation(env.clientData, 1u << (me.player.data.race - 1), 1u << (me.player.data.classId - 1));
             draft.states = me.player.reputation.states;
             draft.made = me.player.reputation.made.dup;
             foreach (ref gain; reward.reputation)
-                if (const faction = me.env.clientData.factions.lookup(gain.faction))
-                    draft.change(faction, gain.amount, true, me.env.worldData.spillovers);
+                if (const faction = env.clientData.factions.lookup(gain.faction))
+                    draft.change(faction, gain.amount, true, env.worldData.spillovers);
             payment.reputation = draft.takeChanged();
         }
         if (reward.honor)
             me.honor.save();
-        if (!me.context.settleWrites())
+        if (!context.settleWrites())
             return false;
         try
         {
@@ -2791,7 +2832,7 @@ final class Battlefield
         import dmangos.world.spells.casting : SpellTargets, TargetFlags;
 
         if (spell)
-            if (const info = me.env.worldData.spells.spell(spell))
+            if (const info = env.worldData.spells.spell(spell))
                 me.spells.castSpell(info, SpellTargets(TargetFlags.self, me.player.guid), true, 0);
     }
 
@@ -2818,7 +2859,7 @@ final class Battlefield
     {
         if (auto copy = current())
             return copy.graveyardTeams;
-        return me.worldPvp.graveyardTeams;
+        return worldPvp.graveyardTeams;
     }
 
     /// `SMSG_AREA_SPIRIT_HEALER_TIME`: when spirit guide `guide`'s next pulse is.
@@ -2864,16 +2905,16 @@ final class Battlefield
         auto copy = current();
         if (copy is null)
         {
-            auto states = me.context.warEffortHere.warEffortWorldStates(zone) ~ me.zonePvp.states(zone);
-            if (me.invasionHere.invasion.running) states ~= me.invasionHere.invasion.worldStates();
+            auto states = context.warEffortHere.warEffortWorldStates(zone) ~ me.zonePvp.states(zone);
+            if (invasionHere.invasion.running) states ~= invasionHere.invasion.worldStates();
             return me.deliver(initWorldStates(me.player.data.map, zone, states));
         }
         import std.algorithm.sorting : sort;
 
-        auto ids = copy.worldStates.keys;
-        ids.sort();
+        auto stateIds = copy.worldStates.keys;
+        stateIds.sort();
         uint[2][] states;
-        foreach (id; ids)
+        foreach (id; stateIds)
             states ~= [id, cast(uint) copy.worldStates[id]];
         me.deliver(initWorldStates(me.player.data.map, zone, states));
     }
@@ -2887,19 +2928,19 @@ final class Battlefield
     {
         import dmangos.world.data.clientdata : Team;
 
-        auto group = me.groups.of(me.player.guid);
+        auto group = groups.of(me.player.guid);
         if (group is null)
             return;
-        const t = type in me.env.worldData.battlegroundTemplates;
+        const t = type in env.worldData.battlegroundTemplates;
         enum : uint { tooLarge = 720, offlineMember = 727, mixedFaction = 728, mixedLevels = 729, memberDeserter = 731 }
         void refuse(uint stringId)
         {
-            if (const text = stringId in me.env.worldData.serverStrings)
+            if (const text = stringId in env.worldData.serverStrings)
                 me.deliver(chatPacket(ChatType.CHAT_MSG_BG_SYSTEM_NEUTRAL, Language.LANG_UNIVERSAL, 0, *text));
         }
         if (group.members.length > t.maxPerTeam)
             return refuse(tooLarge);
-        const myTeam = me.env.clientData.teamForRace(me.player.data.race);
+        const myTeam = env.clientData.teamForRace(me.player.data.race);
         const myBracket = bracketOf(*t, me.player.data.level);
         ulong[] guids;
         ushort[] nodes;
@@ -2908,16 +2949,16 @@ final class Battlefield
             ubyte race, level;
             ushort node;
             bool deserter;
-            if (auto local = me.players.onlinePlayer(slot.guid))
+            if (auto local = players.onlinePlayer(slot.guid))
             {
                 if (local.player is null)
                     return refuse(offlineMember);
                 race = local.player.data.race;
                 level = cast(ubyte) local.player.data.level;
                 deserter = !local.battlefield.mayJoin();
-                node = me.env.node;
+                node = env.node;
             }
-            else if (auto remote = me.players.remotePlayer(slot.guid))
+            else if (auto remote = players.remotePlayer(slot.guid))
             {
                 race = remote.entry.race;
                 level = remote.entry.level;
@@ -2925,7 +2966,7 @@ final class Battlefield
             }
             else
                 return refuse(offlineMember);
-            if (me.env.clientData.teamForRace(race) != myTeam)
+            if (env.clientData.teamForRace(race) != myTeam)
                 return refuse(mixedFaction);
             if (bracketOf(*t, level) != myBracket)
                 return refuse(mixedLevels);
@@ -2934,7 +2975,7 @@ final class Battlefield
             guids ~= slot.guid;
             nodes ~= node;
         }
-        me.services.call!(BattlegroundQueueHost.joinGroup)(BattlegroundGroupJoin(guids, nodes, battlegroundTeam(),
+        services.call!(BattlegroundQueueHost.joinGroup)(BattlegroundGroupJoin(guids, nodes, battlegroundTeam(),
             cast(ubyte) me.player.data.level, type, desired), (BattlegroundJoinResult r) {
                 enum ubyte alreadyQueued = 6, noSlot = 8;
                 if (me.player is null)
@@ -2949,7 +2990,7 @@ final class Battlefield
     /// Logging out: the queues left, a copy it is in keeps it a while.
     package(dmangos.world) void battlegroundLoggedOut()
     {
-        me.services.call!(BattlegroundQueueHost.logout)(BattlegroundPlayer(me.player.guid, me.env.node));
+        services.call!(BattlegroundQueueHost.logout)(BattlegroundPlayer(me.player.guid, env.node));
         if (auto copy = current())
             copy.loggedOut(me.player.guid);
     }
@@ -2984,7 +3025,7 @@ package(dmangos.world):
         const guid = request.battlemaster, mapId = request.mapId, desired = request.instance;
         const asGroup = request.asGroup != 0;
         const type = battlegroundOfMap(mapId);
-        if (type == BattlegroundType.none || type !in me.env.worldData.battlegroundTemplates)
+        if (type == BattlegroundType.none || type !in env.worldData.battlegroundTemplates)
             return;
         if (battleground_.instance && battlegroundOfMap(me.player.data.map) != BattlegroundType.none)
             return; // already in a battleground
@@ -2994,7 +3035,7 @@ package(dmangos.world):
             return joinBattlegroundAsGroup(type, desired);
         if (!mayJoin())
             return sendGroupJoinedBattleground(joinedDeserter);
-        me.services.call!(BattlegroundQueueHost.join)(BattlegroundJoin(me.player.guid, me.env.node,
+        services.call!(BattlegroundQueueHost.join)(BattlegroundJoin(me.player.guid, env.node,
             battlegroundTeam(), cast(ubyte) me.player.data.level, type, desired));
     }
 
@@ -3012,7 +3053,7 @@ package(dmangos.world):
             enter = false;
         }
         const asked = me.player.guid;
-        me.services.call!(BattlegroundQueueHost.port)(BattlegroundPort(me.player.guid, me.env.node, type, enter),
+        services.call!(BattlegroundQueueHost.port)(BattlegroundPort(me.player.guid, env.node, type, enter),
             (BattlegroundEntry e) {
                 if (me.player is null || me.player.guid != asked || me.state_ != WorldState.inWorld || !e.enter)
                     return;
@@ -3031,7 +3072,7 @@ package(dmangos.world):
     /// Rebind the queue's delivery route after the gateway reloads this character.
     void refreshBattlegroundQueue()
     {
-        me.services.call!(BattlegroundQueueHost.status)(BattlegroundPlayer(me.player.guid, me.env.node));
+        services.call!(BattlegroundQueueHost.status)(BattlegroundPlayer(me.player.guid, env.node));
     }
 
 package(dmangos.world):

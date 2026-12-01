@@ -35,15 +35,45 @@ final class QuestLog
     import dmangos.protocol.packet : ClientGuid;
     import dmangos.protocol.npc : ClientNpcGuid;
     import dmangos.world.character : Character;
+    import dmangos.scripting.registry : ScriptRuntime;
+    import dmangos.world.character : PlayerDirectory;
+    import dmangos.world.core.context : WorldContext;
+    import dmangos.world.core.scriptworld : ScriptWorld;
+    import dmangos.world.core.worldenvironment : WorldEnvironment;
+    import dmangos.world.social.group : Groups;
+    import dmangos.world.social.grouprelay : GroupRelay;
     import dmangos.world.session : Handles, WorldState;
     import dmangos.bytes;
 
     private Character me;
 
+    // What it uses of the world, handed at construction.
+    private WorldContext context;
+    private WorldEnvironment env;
+    private GroupRelay groupRelay;
+    private Groups groups;
+    private PlayerDirectory players;
+    private ScriptWorld scripting;
+    private ScriptRuntime scripts;
+
     ///
-    this(Character me)
+    this(Character me,
+         WorldContext context,
+         WorldEnvironment env,
+         GroupRelay groupRelay,
+         Groups groups,
+         PlayerDirectory players,
+         ScriptWorld scripting,
+         ScriptRuntime scripts)
     {
         this.me = me;
+        this.context = context;
+        this.env = env;
+        this.groupRelay = groupRelay;
+        this.groups = groups;
+        this.players = players;
+        this.scripting = scripting;
+        this.scripts = scripts;
     }
 
     import dmangos.world.character.questhandlers : QuestGiver;
@@ -132,7 +162,7 @@ package(dmangos.world):
 
         if (helper == me.player.guid || !EntityRef(helper).isPlayer)
             return;
-        foreach (rule; me.scripts.questRules)
+        foreach (rule; scripts.questRules)
         {
             if (!rule.aidWatcher || questState(rule.quest) != QuestState.incomplete)
                 continue;
@@ -141,7 +171,7 @@ package(dmangos.world):
                 const ref_ = EntityRef(object.guid);
                 if (ref_.isCreature && ref_.entry == rule.aidWatcher)
                 {
-                    me.scripting.signalCreature(me.map, EntityRef(me.player.guid), ref_, rule.aidSignal, 0);
+                    scripting.signalCreature(me.map, EntityRef(me.player.guid), ref_, rule.aidSignal, 0);
                     break;
                 }
             }
@@ -165,7 +195,7 @@ package(dmangos.world):
                 q.changed = false;
             }
         if (changed.length)
-            me.env.worldDatabase.saveQuestStatus(me.player.data.guid, changed);
+            env.worldDatabase.saveQuestStatus(me.player.data.guid, changed);
     }
 
     // -----------------------------------------------------------------------
@@ -207,7 +237,7 @@ package(dmangos.world):
         foreach (prev; quest.prevQuests)
         {
             const prevId = prev < 0 ? -prev : prev;
-            const prevQuest = me.env.worldData.quests.quest(prevId);
+            const prevQuest = env.worldData.quests.quest(prevId);
             if (prevQuest is null)
                 continue;
             const met = prev > 0 ? questRewarded(prevId) : isCurrent(prevId);
@@ -218,7 +248,7 @@ package(dmangos.world):
             const leadsTo = prev > 0 ? quest.prevQuestId : (quest.prevQuestId < 0 ? -quest.prevQuestId : quest.prevQuestId);
             if (quest.prevQuestId != 0 && prevQuest.nextQuestId != leadsTo)
                 return true; // a branch the group does not hold back
-            foreach (other; me.env.worldData.quests.exclusiveGroups.get(prevQuest.exclusiveGroup, null))
+            foreach (other; env.worldData.quests.exclusiveGroups.get(prevQuest.exclusiveGroup, null))
                 if (other != prevId && !(prev > 0 ? questRewarded(other) : isCurrent(other)))
                     return false;
             return true;
@@ -231,11 +261,11 @@ package(dmangos.world):
     {
         if (quest.exclusiveGroup <= 0)
             return true;
-        foreach (other; me.env.worldData.quests.exclusiveGroups.get(quest.exclusiveGroup, null))
+        foreach (other; env.worldData.quests.exclusiveGroups.get(quest.exclusiveGroup, null))
         {
             if (other == quest.id)
                 continue;
-            const otherQuest = me.env.worldData.quests.quest(other);
+            const otherQuest = env.worldData.quests.quest(other);
             if (otherQuest is null)
                 continue;
             if (questState(other) != QuestState.none || (!otherQuest.repeatable && questRewarded(other)))
@@ -269,11 +299,11 @@ package(dmangos.world):
     /// A quest of game events (`game_event_quest`) is given only while one of them is on.
     bool inSeason(const ref Quest quest)
     {
-        const events = quest.id in me.env.worldData.questGameEvents;
+        const events = quest.id in env.worldData.questGameEvents;
         if (events is null)
             return true;
         foreach (e; *events)
-            if (me.context.calendar.gameEvents.isActive(e))
+            if (context.calendar.gameEvents.isActive(e))
                 return true;
         return false;
     }
@@ -292,7 +322,7 @@ package(dmangos.world):
     /// Timed quests: one whose time is up fails.
     package(dmangos.world) void updateTimed()
     {
-        const now = me.env.unixTime;
+        const now = env.unixTime;
         uint[] due;
         foreach (ref q; me.player.questStatus)
             if (q.timer && q.status == QuestState.incomplete && q.timer <= now)
@@ -313,7 +343,7 @@ package(dmangos.world):
     /// Whether `quest` is complete: taken, and every objective met (kills, items, money).
     package(dmangos.world) bool canComplete(uint id, const(QuestStatus)* proposed = null)
     {
-        const quest = me.env.worldData.quests.quest(id);
+        const quest = env.worldData.quests.quest(id);
         if (quest is null)
             return false;
         const status = proposed is null ? questState(id) : proposed.status;
@@ -381,8 +411,8 @@ package(dmangos.world):
     package(dmangos.world) QuestGiver giverOf(Npc npc)
     {
         const entry = npc.npcTemplate.entry;
-        return QuestGiver(npc.guid, me.env.worldData.quests.creatureStarts.get(entry, null),
-            me.env.worldData.quests.creatureEnds.get(entry, null));
+        return QuestGiver(npc.guid, env.worldData.quests.creatureStarts.get(entry, null),
+            env.worldData.quests.creatureEnds.get(entry, null));
     }
 
     /**
@@ -403,7 +433,7 @@ package(dmangos.world):
         // An item in the bags that begins a quest.
         if (auto item = me.trading.itemByGuid(guid))
         {
-            const proto = item.entry in me.env.worldData.items;
+            const proto = item.entry in env.worldData.items;
             if (proto is null || !proto.details.startQuest)
                 return false;
             giver = QuestGiver(guid, [proto.details.startQuest], null, item.entry);
@@ -413,8 +443,8 @@ package(dmangos.world):
         if (go is null || me.transferring || me.player.deathState != DeathState.alive || !me.objects.withinInteraction(go, 2))
             return false;
         const entry = go.template_.entry;
-        giver = QuestGiver(go.guid, me.env.worldData.quests.gameObjectStarts.get(entry, null),
-            me.env.worldData.quests.gameObjectEnds.get(entry, null));
+        giver = QuestGiver(go.guid, env.worldData.quests.gameObjectStarts.get(entry, null),
+            env.worldData.quests.gameObjectEnds.get(entry, null));
         return true;
     }
 
@@ -424,7 +454,7 @@ package(dmangos.world):
         DialogStatus result = DialogStatus.none;
         foreach (id; giver.ends)
         {
-            const quest = me.env.worldData.quests.quest(id);
+            const quest = env.worldData.quests.quest(id);
             if (quest is null)
                 continue;
             const status = questState(id);
@@ -440,7 +470,7 @@ package(dmangos.world):
         }
         foreach (id; giver.starts)
         {
-            const quest = me.env.worldData.quests.quest(id);
+            const quest = env.worldData.quests.quest(id);
             if (quest is null || questState(id) != QuestState.none || !canSeeStartQuest(*quest))
                 continue;
             if (!satisfyStatus(*quest))
@@ -473,11 +503,11 @@ package(dmangos.world):
         if (!me.map.questSpawnVisible(me.player, request.guid))
             return;
         QuestGiver giver;
-        if (auto npc = me.context.npcFor(me.map.findObject(request.guid)))
+        if (auto npc = context.npcFor(me.map.findObject(request.guid)))
             giver = giverOf(npc);
         else if (auto go = cast(GameObject) me.map.findObject(request.guid))
-            giver = QuestGiver(go.guid, me.env.worldData.quests.gameObjectStarts.get(go.template_.entry, null),
-                me.env.worldData.quests.gameObjectEnds.get(go.template_.entry, null));
+            giver = QuestGiver(go.guid, env.worldData.quests.gameObjectStarts.get(go.template_.entry, null),
+                env.worldData.quests.gameObjectEnds.get(go.template_.entry, null));
         else
             return;
         me.deliver(questgiverStatus(request.guid, cast(uint) dialogStatus(giver)));
@@ -496,7 +526,7 @@ package(dmangos.world):
         questMenu = null;
         foreach (id; giver.ends)
         {
-            const quest = me.env.worldData.quests.quest(id);
+            const quest = env.worldData.quests.quest(id);
             if (quest is null)
                 continue;
             const status = questState(id);
@@ -507,7 +537,7 @@ package(dmangos.world):
         }
         foreach (id; giver.starts)
         {
-            const quest = me.env.worldData.quests.quest(id);
+            const quest = env.worldData.quests.quest(id);
             if (quest is null || !canTake(*quest))
                 continue;
             questMenu ~= GossipQuestItem(id, quest.autoComplete ? DialogStatus.rewardRep : DialogStatus.available,
@@ -523,12 +553,12 @@ package(dmangos.world):
         if (questMenu.length == 0)
             return;
         // `questgiver_greeting`: a list of several quests is headed by the giver's own words.
-        const greeting = me.env.worldData.quests.greetingOf(cast(uint)((giver.guid >> 24) & 0xFF_FFFF),
+        const greeting = env.worldData.quests.greetingOf(cast(uint)((giver.guid >> 24) & 0xFF_FFFF),
             highGuidOf(giver.guid) == HighGuid.gameObject);
         if (questMenu.length == 1)
         {
             const item = questMenu[0];
-            const quest = me.env.worldData.quests.quest(item.quest);
+            const quest = env.worldData.quests.quest(item.quest);
             if (item.icon == DialogStatus.rewardRep && !questRewarded(item.quest))
                 return sendRequestItems(*quest, giver.guid, canReward(*quest), true);
             if (item.icon == DialogStatus.incomplete)
@@ -550,7 +580,7 @@ package(dmangos.world):
     /// An item's display id, for the quest packets' item lists (0 if unknown).
     private uint itemDisplay(uint id)
     {
-        const proto = id in me.env.worldData.items;
+        const proto = id in env.worldData.items;
         return proto is null ? 0u : proto.displayId;
     }
 
@@ -580,7 +610,7 @@ package(dmangos.world):
     {
         QuestGiver giver;
         const near = giverNear(request.guid, 0, giver);
-        const quest = me.env.worldData.quests.quest(request.id);
+        const quest = env.worldData.quests.quest(request.id);
         if (!near || quest is null || !involves(giver, request.id, true, true))
             return me.deliver(imported!"dmangos.protocol.packet".packet(ServerGossipComplete()));
         sendDetails(*quest, request.guid, true);
@@ -590,7 +620,7 @@ package(dmangos.world):
     @Handles(Opcode.CMSG_QUEST_QUERY, WorldState.inWorld)
     void handleQuestQuery(const ClientQuestId request)
     {
-        const quest = me.env.worldData.quests.quest(request.id);
+        const quest = env.worldData.quests.quest(request.id);
         if (quest is null)
             return;
         me.deliver(questQueryResponse(*quest));
@@ -605,7 +635,7 @@ package(dmangos.world):
         {
             auto confirm = pending;
             confirm.action = PartyQuest.Action.confirm;
-            me.groupRelay.routePartyQuest(confirm);
+            groupRelay.routePartyQuest(confirm);
             return;
         }
         acceptQuestFrom(request.guid, request.id);
@@ -617,7 +647,7 @@ package(dmangos.world):
         bool near = fromParty || giverNear(guid, 0x2, giver);
         if (fromParty)
             giver = QuestGiver(guid, [id], null);
-        const quest = me.env.worldData.quests.quest(id);
+        const quest = env.worldData.quests.quest(id);
         me.deliver(imported!"dmangos.protocol.packet".packet(ServerGossipComplete()));
         if (!near || quest is null || !involves(giver, id, true, false))
             return;
@@ -633,7 +663,7 @@ package(dmangos.world):
         {
             import dmangos.world.creatures.dbscripts : DbScriptType;
 
-            me.scripting.startScript(DbScriptType.questStart, quest.startScript, me.map, giver.guid, me.player.guid);
+            scripting.startScript(DbScriptType.questStart, quest.startScript, me.map, giver.guid, me.player.guid);
         }
         // The giver's script hears of it: an escort sets off, say.
         if (auto creature = cast(Creature) me.map.findObject(giver.guid))
@@ -647,7 +677,7 @@ package(dmangos.world):
         {
             import dmangos.scripting.api : EntityRef;
 
-            me.context.objectScripts.gameObjectQuestAccepted(go, me.map, EntityRef(me.player.guid), id);
+            context.objectScripts.gameObjectQuestAccepted(go, me.map, EntityRef(me.player.guid), id);
         }
         if (fromParty)
             questShareResponse(guid, QuestShare.accepted);
@@ -669,7 +699,7 @@ package(dmangos.world):
         if (canComplete(id))
             completeQuest(id);
         if (quest.srcSpell)
-            if (const spell = me.env.worldData.spells.spell(quest.srcSpell))
+            if (const spell = env.worldData.spells.spell(quest.srcSpell))
                 me.spells.castSpell(spell, SpellTargets(TargetFlags.self, me.player.guid), true, 0);
         me.flushPlayerChanges();
     }
@@ -688,7 +718,7 @@ package(dmangos.world):
         // A timed quest: its end, in the log and saved.
         q.timer = 0;
         if (quest.specialFlags & specialTimed)
-            q.timer = sharedDeadline ? sharedDeadline : me.env.unixTime + quest.limitTime;
+            q.timer = sharedDeadline ? sharedDeadline : env.unixTime + quest.limitTime;
         setSlot(slot, quest.id, cast(uint) q.timer);
         if (quest.srcItemId && me.player.inventory.count(quest.srcItemId) == 0)
             me.gmActions.giveItem(quest.srcItemId, quest.srcItemCount ? quest.srcItemCount : 1, true, false); // "You receive"
@@ -713,7 +743,7 @@ package(dmangos.world):
             setSlotState(slot, 1, true);
         me.deliver(questUpdateComplete(id));
         // A flag quest (`QUEST_FLAGS_AUTO_REWARDED`) is turned in as soon as it is complete (CMaNGOS `CompleteQuest`).
-        if (const quest = me.env.worldData.quests.quest(id))
+        if (const quest = env.worldData.quests.quest(id))
             if (quest.questFlags & questFlagAutoRewarded)
                 rewardQuest(*quest, 0);
     }
@@ -780,7 +810,7 @@ package(dmangos.world):
         const slot = questSlot(id);
         if (slot < maxQuestLogSize)
             setSlotState(slot, 2, true); // failed
-        const quest = me.env.worldData.quests.quest(id);
+        const quest = env.worldData.quests.quest(id);
         const timed = quest !is null && (quest.specialFlags & specialTimed);
         if (timed)
             q.timer = 0; // its time is gone
@@ -797,7 +827,7 @@ package(dmangos.world):
         uint[] failing;
         foreach (id, ref q; me.player.questStatus)
             if (q.status == QuestState.incomplete)
-                if (const quest = me.env.worldData.quests.quest(id))
+                if (const quest = env.worldData.quests.quest(id))
                     if ((quest.questFlags & questFlagStayAlive) && !quest.autoComplete)
                         failing ~= id;
         foreach (id; failing)
@@ -822,7 +852,7 @@ package(dmangos.world):
     {
         QuestGiver giver;
         const near = giverNear(request.guid, 0x2, giver);
-        const quest = me.env.worldData.quests.quest(request.id);
+        const quest = env.worldData.quests.quest(request.id);
         if (!near || quest is null || !involves(giver, request.id, false, true))
             return;
         sendRequestItems(*quest, request.guid, canReward(*quest), false);
@@ -834,7 +864,7 @@ package(dmangos.world):
     {
         QuestGiver giver;
         const near = giverNear(request.guid, 0x2, giver);
-        const quest = me.env.worldData.quests.quest(request.id);
+        const quest = env.worldData.quests.quest(request.id);
         if (!near || quest is null || !involves(giver, request.id, false, true))
             return;
         if (canComplete(request.id))
@@ -852,7 +882,7 @@ package(dmangos.world):
             return;
         QuestGiver giver;
         const near = giverNear(request.guid, 0x2, giver);
-        const quest = me.env.worldData.quests.quest(request.id);
+        const quest = env.worldData.quests.quest(request.id);
         if (!near || quest is null || !involves(giver, request.id, false, true))
             return;
         if (!canReward(*quest) || !roomForRewards(*quest, request.reward))
@@ -865,7 +895,7 @@ package(dmangos.world):
         {
             import dmangos.world.creatures.dbscripts : DbScriptType;
 
-            me.scripting.startScript(DbScriptType.questEnd, quest.completeScript, me.map, request.guid, me.player.guid);
+            scripting.startScript(DbScriptType.questEnd, quest.completeScript, me.map, request.guid, me.player.guid);
         }
         if (auto creature = cast(Creature) me.map.findObject(request.guid))
         {
@@ -877,10 +907,10 @@ package(dmangos.world):
         {
             import dmangos.scripting.api : EntityRef;
 
-            me.context.objectScripts.gameObjectQuestRewarded(go, me.map, EntityRef(me.player.guid), request.id);
+            context.objectScripts.gameObjectQuestRewarded(go, me.map, EntityRef(me.player.guid), request.id);
         }
         if (quest.nextQuestInChain)
-            if (const next = me.env.worldData.quests.quest(quest.nextQuestInChain))
+            if (const next = env.worldData.quests.quest(quest.nextQuestInChain))
                 if (involves(giver, next.id, true, false) && canTake(*next))
                     sendDetails(*next, request.guid, true);
     }
@@ -922,23 +952,23 @@ package(dmangos.world):
         m.sender = cast(uint)((ender >> 24) & 0xFF_FFFF); // the ender's entry
         m.receiver = me.player.data.guid;
         m.templateId = quest.rewMailTemplateId;
-        if (const template_ = me.env.worldData.loot.mail[quest.rewMailTemplateId])
+        if (const template_ = env.worldData.loot.mail[quest.rewMailTemplateId])
         {
             auto loot = new Loot(0, null);
             loot.owners[me.player.guid] = true;
-            loot.fill(template_, me.env.worldData.loot, me.env.worldData.items, me.map.random, (uint c) => me.npcs.conditionMet(c), null);
+            loot.fill(template_, env.worldData.loot, env.worldData.items, me.map.random, (uint c) => me.npcs.conditionMet(c), null);
             foreach (lootItem; loot.items)
                 if (auto item = me.player.inventory.create(lootItem.itemId, lootItem.count, lootItem.randomPropertyId > 0
                         ? lootItem.randomPropertyId : 0))
                 {
                     const record = item.record;
-                    me.env.worldDatabase.saveLooseItem(record, me.player.data.guid);
+                    env.worldDatabase.saveLooseItem(record, me.player.data.guid);
                     m.itemGuid = record.guid;
                     m.itemEntry = record.entry;
                     break; // a letter holds one item
                 }
         }
-        me.context.postOffice.postMail(m, quest.rewMailDelaySecs);
+        context.postOffice.postMail(m, quest.rewMailDelaySecs);
     }
 
     void rewardQuest(const ref Quest quest, uint reward)
@@ -968,7 +998,7 @@ package(dmangos.world):
             setSlot(slot, 0);
         const xp = questXp(quest, me.player.data.level);
         uint maxLevelMoney;
-        if (me.player.data.level < me.env.settings.maxPlayerLevel)
+        if (me.player.data.level < env.settings.maxPlayerLevel)
             me.explorer.giveXP(xp);
         else
             maxLevelMoney = quest.rewMoneyMaxLevel;
@@ -985,12 +1015,12 @@ package(dmangos.world):
         q.status = quest.repeatable ? QuestState.none : QuestState.complete;
         q.rewarded = true;
         q.changed = true;
-        me.deliver(questComplete(quest.id, me.player.data.level < me.env.settings.maxPlayerLevel ? xp : 0u,
+        me.deliver(questComplete(quest.id, me.player.data.level < env.settings.maxPlayerLevel ? xp : 0u,
             cast(uint)(quest.rewOrReqMoney + maxLevelMoney), quest.rewItemId[], quest.rewItemCount[]));
         // `RewSpellCast` is cast on the player; else `RewSpell`.
         const spellId = quest.rewSpellCast ? quest.rewSpellCast : quest.rewSpell;
         if (spellId)
-            if (const spell = me.env.worldData.spells.spell(spellId))
+            if (const spell = env.worldData.spells.spell(spellId))
                 me.spells.castSpell(spell, SpellTargets(TargetFlags.self, me.player.guid), true, 0);
         me.flushInventory(true);
         save();
@@ -1019,7 +1049,7 @@ package(dmangos.world):
 
     private void offerToParty(const ref Quest quest, PartyQuest.Action action = PartyQuest.Action.escort)
     {
-        auto group = me.groups.of(me.player.guid);
+        auto group = groups.of(me.player.guid);
         if (group is null)
             return;
         auto status = quest.id in me.player.questStatus;
@@ -1031,17 +1061,17 @@ package(dmangos.world):
             {
                 auto offer = PartyQuest(action, me.player.guid, slot.guid, group.id, quest.id, me.map.id, me.instanceId_,
                     at.x, at.y, at.z, status.timer);
-                me.groupRelay.routePartyQuest(offer);
+                groupRelay.routePartyQuest(offer);
             }
     }
 
     package(dmangos.world) void receivePartyQuest(const ref PartyQuest message)
     {
-        auto group = me.groups.of(me.player.guid);
-        if (group is null || group.id != message.group || me.groups.of(message.sharer) !is group
-            || me.groups.of(message.member) !is group || (message.deadline && message.deadline <= me.env.unixTime))
+        auto group = groups.of(me.player.guid);
+        if (group is null || group.id != message.group || groups.of(message.sharer) !is group
+            || groups.of(message.member) !is group || (message.deadline && message.deadline <= env.unixTime))
             return;
-        const quest = me.env.worldData.quests.quest(message.quest);
+        const quest = env.worldData.quests.quest(message.quest);
         if (quest is null)
             return;
         final switch (message.action)
@@ -1052,7 +1082,7 @@ package(dmangos.world):
                 PartyQuest grant = message;
                 grant.action = PartyQuest.Action.grant;
                 grant.deadline = me.player.questStatus[quest.id].timer;
-                me.groupRelay.routePartyQuest(grant);
+                groupRelay.routePartyQuest(grant);
             }
             return;
         case PartyQuest.Action.grant:
@@ -1101,16 +1131,16 @@ package(dmangos.world):
     @Handles(Opcode.CMSG_QUEST_CONFIRM_ACCEPT, WorldState.inWorld)
     void handleQuestConfirmAccept(const ClientQuestId request)
     {
-        const quest = request.id in me.env.worldData.quests.quests;
+        const quest = request.id in env.worldData.quests.quests;
         if (quest is null || !(quest.questFlags & questFlagPartyAccept) || !pending.sharer
             || pending.action != PartyQuest.Action.escort || pending.quest != request.id)
             return;
-        auto group = me.groups.of(me.player.guid);
-        if (group is null || pending.group != group.id || me.groups.of(pending.sharer) !is group)
+        auto group = groups.of(me.player.guid);
+        if (group is null || pending.group != group.id || groups.of(pending.sharer) !is group)
             return;
         const deadline = pending.deadline;
         pending = PartyQuest.init;
-        if ((!deadline || deadline > me.env.unixTime) && canTake(*quest))
+        if ((!deadline || deadline > env.unixTime) && canTake(*quest))
         {
             add(*quest, deadline);
             me.flushInventory(true); // its source item
@@ -1135,7 +1165,7 @@ package(dmangos.world):
     /// Whether the player may share quest `id`: a sharable quest under way.
     package(dmangos.world) bool canShare(uint id)
     {
-        const quest = me.env.worldData.quests.quest(id);
+        const quest = env.worldData.quests.quest(id);
         if (quest is null || !(quest.questFlags & questFlagSharable))
             return false;
         const q = id in me.player.questStatus;
@@ -1145,14 +1175,14 @@ package(dmangos.world):
     private void questShareResponse(ulong sharer, QuestShare result)
     {
         const pushed = imported!"dmangos.protocol.quest".questPushResult(me.player.guid, cast(ubyte) result);
-        me.context.deliverTo(sharer, pushed.opcode, pushed.body_);
+        context.deliverTo(sharer, pushed.opcode, pushed.body_);
     }
 
     @Handles(Opcode.CMSG_PUSHQUESTTOPARTY, WorldState.inWorld)
     void handlePushQuestToParty(const ClientQuestId request)
     {
         if (canShare(request.id))
-            offerToParty(*me.env.worldData.quests.quest(request.id), PartyQuest.Action.offer);
+            offerToParty(*env.worldData.quests.quest(request.id), PartyQuest.Action.offer);
     }
 
     @Handles(Opcode.MSG_QUEST_PUSH_RESULT, WorldState.inWorld)
@@ -1196,7 +1226,7 @@ package(dmangos.world):
         if (id)
         {
             // The item the quest gave to start it (`SrcItemId`) is taken back (CMaNGOS `TakeQuestSourceItem`).
-            if (const quest = me.env.worldData.quests.quest(id))
+            if (const quest = env.worldData.quests.quest(id))
                 if (quest.srcItemId)
                 {
                     me.player.inventory.destroyCount(quest.srcItemId, quest.srcItemCount ? quest.srcItemCount : 1, true);
@@ -1238,7 +1268,7 @@ package(dmangos.world):
             return false;
         if (quest.type == questTypeRaid)
             return true;
-        auto group = me.groups.of(me.player.guid);
+        auto group = groups.of(me.player.guid);
         return group is null || !group.isRaid;
     }
 
@@ -1297,11 +1327,11 @@ package(dmangos.world):
         }
         else
             return;
-        auto group = me.groups.of(me.player.guid);
+        auto group = groups.of(me.player.guid);
         if (group is null)
             return creditCreatureOrGo(target, spell, guid);
         foreach (ref slot; group.members)
-            if (auto member = me.players.onlinePlayer(slot.guid))
+            if (auto member = players.onlinePlayer(slot.guid))
                 if (member.player !is null && member.player.deathState != DeathState.ghost
                         && (member is me || member.looting.atGroupRewardDistance(me.map, at)))
                     member.quests.creditCreatureOrGo(target, spell, guid);
@@ -1319,7 +1349,7 @@ package(dmangos.world):
             const id = me.player.values[PLAYER_QUEST_LOG_1_1 + 3 * slot];
             if (id == 0)
                 continue;
-            const quest = me.env.worldData.quests.quest(id);
+            const quest = env.worldData.quests.quest(id);
             auto q = id in me.player.questStatus;
             QuestStatus preview;
             if (proposed !is null && q !is null)
@@ -1373,7 +1403,7 @@ package(dmangos.world):
         objectsStale = false;
         if (me.map.questSpawnPhases.length)
             me.map.refreshVisibility(me);
-        foreach (o; me.map.objectsNear(me.player.position, me.env.settings.visibilityDistance))
+        foreach (o; me.map.objectsNear(me.player.position, env.settings.visibilityDistance))
             if (auto go = cast(GameObject) o)
                 if (go.activatesFor !is null)
                     me.map.refreshViewer(me.player.guid, go);
@@ -1382,7 +1412,7 @@ package(dmangos.world):
     /// Whether the player is on a battleground's map.
     @property bool inBattlegroundMap()
     {
-        const entry = me.map is null ? null : me.env.clientData.maps.lookup(me.map.id);
+        const entry = me.map is null ? null : env.clientData.maps.lookup(me.map.id);
         return entry !is null && entry.isBattleground;
     }
 
@@ -1393,7 +1423,7 @@ package(dmangos.world):
         {
             if (q.status != QuestState.incomplete)
                 continue;
-            if (const quest = me.env.worldData.quests.quest(id))
+            if (const quest = env.worldData.quests.quest(id))
             {
                 if (target < 0 && !allowedHere(*quest))
                     continue; // a quest object of a non-raid quest is shut in a raid group
@@ -1419,7 +1449,7 @@ package(dmangos.world):
             const id = me.player.values[PLAYER_QUEST_LOG_1_1 + 3 * slot];
             if (id == 0)
                 continue;
-            const quest = me.env.worldData.quests.quest(id);
+            const quest = env.worldData.quests.quest(id);
             auto q = id in me.player.questStatus;
             if (quest is null || q is null || !quest.deliver)
                 continue;
@@ -1461,7 +1491,7 @@ package(dmangos.world):
             const id = me.player.values[PLAYER_QUEST_LOG_1_1 + 3 * slot];
             if (id == 0)
                 continue;
-            const quest = me.env.worldData.quests.quest(id);
+            const quest = env.worldData.quests.quest(id);
             auto q = id in me.player.questStatus;
             if (quest is null || q is null || q.status != QuestState.incomplete)
                 continue;

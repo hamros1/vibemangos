@@ -13,15 +13,25 @@ import dmangos.protocol.group : ClientRaidReadyCheck, ClientRaidTargetUpdate;
 /// See the module documentation.
 final class Grouping
 {
-    import dmangos.world.character : Character;
+    import dmangos.world.character : Character, PlayerDirectory;
+    import dmangos.world.core.context : WorldContext;
+    import dmangos.world.social.group : Groups;
     import dmangos.world.session : Handles, WorldState;
 
     private Character me;
 
+    // What it uses of the world, handed at construction.
+    private WorldContext context;
+    private Groups groups;
+    private PlayerDirectory players;
+
     ///
-    this(Character me)
+    this(Character me, WorldContext context, Groups groups, PlayerDirectory players)
     {
         this.me = me;
+        this.context = context;
+        this.groups = groups;
+        this.players = players;
     }
 
     import std.random : uniform;
@@ -51,7 +61,7 @@ package(dmangos.world):
     void groupCommand(GroupOp op, ulong target = 0, string text = null, string text2 = null, uint number = 0,
         uint number2 = 0)
     {
-        me.context.groupCommand(me, op, target, text, text2, number, number2);
+        context.groupCommand(me, op, target, text, text2, number, number2);
     }
 
     @Handles(Opcode.CMSG_GROUP_INVITE, WorldState.inWorld)
@@ -110,7 +120,7 @@ package(dmangos.world):
     @Handles(Opcode.MSG_MINIMAP_PING, WorldState.inWorld)
     void handleMinimapPing(const ClientMinimapPing request)
     {
-        if (auto group = me.groups.of(me.player.guid))
+        if (auto group = groups.of(me.player.guid))
             group.broadcast(imported!"dmangos.protocol.packet".packet(ServerMinimapPing(me.player.guid, request.x, request.y)),
                 -1, me.player.guid);
     }
@@ -122,7 +132,7 @@ package(dmangos.world):
             return;
         const result = imported!"dmangos.protocol.packet".packet(ServerRandomRoll(request.minimum, request.maximum,
             uniform!"[]"(request.minimum, request.maximum), me.player.guid));
-        if (auto group = me.groups.of(me.player.guid))
+        if (auto group = groups.of(me.player.guid))
             group.broadcast(result);
         else
             me.deliver(result);
@@ -132,7 +142,7 @@ package(dmangos.world):
     @Handles(Opcode.MSG_RAID_TARGET_UPDATE, WorldState.inWorld)
     void handleRaidTargetUpdate(const ClientRaidTargetUpdate request)
     {
-        auto group = me.groups.of(me.player.guid);
+        auto group = groups.of(me.player.guid);
         if (group is null)
             return;
         const icon = request.icon;
@@ -169,7 +179,7 @@ package(dmangos.world):
     @Handles(Opcode.MSG_RAID_READY_CHECK, WorldState.inWorld)
     void handleRaidReadyCheck(const ClientRaidReadyCheck request)
     {
-        auto group = me.groups.of(me.player.guid);
+        auto group = groups.of(me.player.guid);
         if (group is null)
             return;
         if (request.state.isNull)
@@ -180,21 +190,21 @@ package(dmangos.world):
         }
         const state = request.state.get;
         const answer = imported!"dmangos.protocol.group".raidReadyCheckAnswer(me.player.guid, state);
-        me.context.deliverTo(group.leader, answer.opcode, answer.body_);
+        context.deliverTo(group.leader, answer.opcode, answer.body_);
     }
 
     /// A member's stats; one another node simulates is asked for them there.
     @Handles(Opcode.CMSG_REQUEST_PARTY_MEMBER_STATS, WorldState.inWorld)
     void handleRequestPartyMemberStats(const ClientGuid request)
     {
-        OnlinePlayer member = me.players.onlinePlayer(request.guid);
-        if (member is null && me.context.battlegroup !is null)
-            if (auto raid = me.context.battlegroup.raids.of(me.player.guid))
+        OnlinePlayer member = players.onlinePlayer(request.guid);
+        if (member is null && context.battlegroup !is null)
+            if (auto raid = context.battlegroup.raids.of(me.player.guid))
                 if (raid.isMember(request.guid))
-                    member = me.context.battlegroup.member(me.instanceId_, request.guid);
-        if (member is null && me.context.cluster.requestMemberStats !is null)
-            if (auto remote = me.players.remotePlayer(request.guid))
-                return me.context.cluster.requestMemberStats(remote.node, me.player.guid, request.guid);
+                    member = context.battlegroup.member(me.instanceId_, request.guid);
+        if (member is null && context.cluster.requestMemberStats !is null)
+            if (auto remote = players.remotePlayer(request.guid))
+                return context.cluster.requestMemberStats(remote.node, me.player.guid, request.guid);
         me.deliver(imported!"dmangos.protocol.group".partyMemberStatsFull(request.guid,
             member is null ? null : member.character, memberStatus(member)));
     }

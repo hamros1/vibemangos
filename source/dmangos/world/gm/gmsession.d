@@ -9,14 +9,19 @@ final class GmSession
     import dmangos.world.character.player : PlayerFlags;
     import dmangos.log : warning;
     import dmangos.world.character : Character;
+    import dmangos.world.core.worldenvironment : WorldEnvironment;
     import dmangos.bytes;
 
     private Character me;
 
+    // What it uses of the world, handed at construction.
+    private WorldEnvironment env;
+
     ///
-    this(Character me)
+    this(Character me, WorldEnvironment env)
     {
         this.me = me;
+        this.env = env;
     }
 
     /// The toggles, a bit each (`gmToggles`), and what the account's staff role must allow to have each restored.
@@ -135,9 +140,9 @@ final class GmSession
             gmTogglesWritten = toggles;
             return;
         }
-        if (!me.env.canWrite())
+        if (!env.canWrite())
             return;
-        me.env.worldDatabase.saveGmSession(me.player.data.guid, state);
+        env.worldDatabase.saveGmSession(me.player.data.guid, state);
         gmSessionWritten = state;
         gmTogglesWritten = toggles;
         me.gmSessionKnown = true;

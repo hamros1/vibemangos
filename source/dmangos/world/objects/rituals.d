@@ -56,16 +56,45 @@ unittest
 /// See the module documentation.
 final class Rituals
 {
-    import dmangos.world.character : Character;
+    import dmangos.world.character : Character, PlayerDirectory;
+    import dmangos.world.core.context : WorldContext;
+    import dmangos.world.core.idsource : IdSource;
+    import dmangos.world.core.worldenvironment : WorldEnvironment;
+    import dmangos.world.objects.ships : Ships;
+    import dmangos.world.social.group : Groups;
+    import dmangos.world.social.grouprelay : GroupRelay;
     import dmangos.world.session : Handles, WorldState;
     import dmangos.bytes : ByteReader, ByteWriter;
 
     private Character me;
 
+    // What it uses of the world, handed at construction.
+    private WorldContext context;
+    private WorldEnvironment env;
+    private Ships fleet;
+    private GroupRelay groupRelay;
+    private Groups groups;
+    private IdSource ids;
+    private PlayerDirectory players;
+
     ///
-    this(Character me)
+    this(Character me,
+         WorldContext context,
+         WorldEnvironment env,
+         Ships fleet,
+         GroupRelay groupRelay,
+         Groups groups,
+         IdSource ids,
+         PlayerDirectory players)
     {
         this.me = me;
+        this.context = context;
+        this.env = env;
+        this.fleet = fleet;
+        this.groupRelay = groupRelay;
+        this.groups = groups;
+        this.ids = ids;
+        this.players = players;
     }
 
     import dmangos.cluster.protocol : PartySummon;
@@ -80,7 +109,7 @@ final class Rituals
     /// The ten raiders at a faction lord's ritual visibly channel the altar's own animation.
     package(dmangos.world) bool channelRitualAt(GameObject go, uint animation)
     {
-        if (auto spell = me.env.worldData.spells.spell(animation))
+        if (auto spell = env.worldData.spells.spell(animation))
         {
             me.spells.channelObject = go.guid;
             me.spells.startChannel(spell, go.guid);
@@ -124,11 +153,11 @@ final class Rituals
         import dmangos.serialization : deserialize;
         import dmangos.world.instances.scripthost : fromHex;
 
-        if (!me.env.settings.cluster.enabled)
+        if (!env.settings.cluster.enabled)
             return;
         if (checkpoints is null)
         {
-            me.env.worldDatabase.deletePartySummonOffer(me.player.data.guid);
+            env.worldDatabase.deletePartySummonOffer(me.player.data.guid);
             return;
         }
         try
@@ -143,7 +172,7 @@ final class Rituals
                 || state.read!ulong != home.incarnation)
                 return;
             const offer = deserialize!PartySummon(state);
-            if (offer.target == me.player.guid && offer.sequence == latestSummon && offer.expires > me.env.unixTime)
+            if (offer.target == me.player.guid && offer.sequence == latestSummon && offer.expires > env.unixTime)
                 showPartySummon(offer);
         }
         catch (Exception error)
@@ -163,12 +192,12 @@ final class Rituals
     package(dmangos.world) void openRitualPortal(const(SpellInfo)* spell, size_t i)
     {
         const entry = cast(uint) spell.miscValue[i];
-        const t = entry in me.env.worldData.gameObjectTemplates;
+        const t = entry in env.worldData.gameObjectTemplates;
         if (!isRitualPortal(t))
             return;
         closeRitualPortal();
         const at = me.player.position;
-        GameObjectSpawn spawn = {guid: me.ids.nextTemporaryCounter(), entry: entry, map: me.map.id, x: at.x, y: at.y,
+        GameObjectSpawn spawn = {guid: ids.nextTemporaryCounter(), entry: entry, map: me.map.id, x: at.x, y: at.y,
             z: at.z, orientation: at.orientation, respawnSeconds: -1};
         spawn.rotation = [0, 0, sin(at.orientation / 2), cos(at.orientation / 2)];
         auto go = new GameObject(spawn, t);
@@ -206,7 +235,7 @@ final class Rituals
             return isRitualPortal(go.template_) ? go.owner : 0;
         if (auto mirror = cast(Replica) me.map.findObject(me.spells.channelTarget))
             if (mirror.fields.type == TypeId.gameObject
-                && isRitualPortal(mirror.fields.get!OBJECT_FIELD_ENTRY in me.env.worldData.gameObjectTemplates))
+                && isRitualPortal(mirror.fields.get!OBJECT_FIELD_ENTRY in env.worldData.gameObjectTemplates))
                 return mirror.fields.get!OBJECT_FIELD_CREATED_BY;
         return 0;
     }
@@ -234,7 +263,7 @@ final class Rituals
         state.put(cast(uint) go.ritualUsers.length);
         foreach (guid; go.ritualUsers)
             state.put(guid);
-        go.saveState(state, me.fleet.transportNow());
+        go.saveState(state, fleet.transportNow());
         return state.data;
     }
 
@@ -255,9 +284,9 @@ final class Rituals
         if (state.empty || me.spells.channelSpell is null || state.read!uint != me.map.instanceId)
             return false;
         const spawn = deserialize!GameObjectSpawn(state);
-        const proto = spawn.entry in me.env.worldData.gameObjectTemplates;
+        const proto = spawn.entry in env.worldData.gameObjectTemplates;
         if (!isRitualPortal(proto) || spawn.guid < temporaryCounterStart || spawn.guid > 0xFF_FFFF
-            || spawn.map != me.map.id || !me.env.clientData.isValidMapCoord(spawn.map, spawn.x, spawn.y, spawn.z, spawn.orientation))
+            || spawn.map != me.map.id || !env.clientData.isValidMapCoord(spawn.map, spawn.x, spawn.y, spawn.z, spawn.orientation))
             return false;
         auto go = new GameObject(spawn, proto);
         if (go.guid != me.spells.channelTarget)
@@ -273,7 +302,7 @@ final class Rituals
             return false;
         go.owner = me.player.guid;
         go.instanceId = me.map.instanceId;
-        go.loadState(state, me.fleet.transportNow());
+        go.loadState(state, fleet.transportNow());
         me.map.addObject(go);
         ritualPortal = go.guid;
         return true;
@@ -289,18 +318,18 @@ final class Rituals
     {
         const r = RitualData.of(go.template_.data[]);
         enum uint notInCombat = 0x10000000; // SPELL_ATTR_NOT_IN_COMBAT_ONLY_PEACEFUL
-        const summonSpell = me.env.worldData.spells.spell(r.spell);
+        const summonSpell = env.worldData.spells.spell(r.spell);
         if (summonSpell !is null && (summonSpell.attributes & notInCombat) && me.melee.inCombat)
             return;
-        auto owner = go.owner ? me.players.onlinePlayer(go.owner) : null;
+        auto owner = go.owner ? players.onlinePlayer(go.owner) : null;
         if (go.owner)
         {
             // The caster's group only, the caster not again, and only while it channels.
             if (owner is null || owner is me || owner.map !is me.map || !owner.rituals.channelsRitualAt(go.guid)
-                    || !me.groups.sameGroup(me.player.guid, go.owner))
+                    || !groups.sameGroup(me.player.guid, go.owner))
                 return;
         }
-        else if (go.ritualUsers.length && r.grouped && !me.groups.sameGroup(me.player.guid, go.ritualUsers[0]))
+        else if (go.ritualUsers.length && r.grouped && !groups.sameGroup(me.player.guid, go.ritualUsers[0]))
             return;
         import std.algorithm.searching : canFind;
 
@@ -309,9 +338,9 @@ final class Rituals
         if (go.ritualUsers.canFind(me.player.guid))
             return;
         go.ritualUsers ~= me.player.guid;
-        if (const anim = r.animSpell ? me.env.worldData.spells.spell(r.animSpell) : null)
+        if (const anim = r.animSpell ? env.worldData.spells.spell(r.animSpell) : null)
             me.spells.castSpell(anim, SpellTargets(TargetFlags.self, 0), false, 0);
-        else if (const ritual = me.env.worldData.spells.spell(go.ritualSpell))
+        else if (const ritual = env.worldData.spells.spell(go.ritualSpell))
         {
             me.spells.channelObject = go.guid; // the ritual's channel alone, without its effects (`TRIGGERED_CHANNEL_ONLY`)
             me.spells.startChannel(ritual, go.guid);
@@ -331,7 +360,7 @@ final class Rituals
         {
             if (guid != go.owner)
             {
-                if (auto member = me.players.onlinePlayer(guid))
+                if (auto member = players.onlinePlayer(guid))
                 {
                     if (member.map !is me.map || !member.rituals.channelsRitualAt(go.guid))
                         continue;
@@ -352,12 +381,12 @@ final class Rituals
     /// Enough have joined (`TriggerSummoningRitual`): the channels end, the portal goes, the summons is cast.
     private void completeRitual(GameObject go, const RitualData r, Character owner)
     {
-        auto caster = owner !is null ? owner : go.ritualUsers.length ? me.players.onlinePlayer(
+        auto caster = owner !is null ? owner : go.ritualUsers.length ? players.onlinePlayer(
             go.ritualUsers[0]) : null;
         const target = go.ritualTarget;
         foreach (guid; go.ritualUsers)
         {
-            if (auto user = me.players.onlinePlayer(guid))
+            if (auto user = players.onlinePlayer(guid))
             {
                 if (user.map is me.map && user.rituals.channelsRitualAt(go.guid))
                     user.spells.endChannel(false);
@@ -370,7 +399,7 @@ final class Rituals
         else
             me.map.removeObject(go.guid);
         if (caster !is null && caster.player !is null)
-            if (const spell = me.env.worldData.spells.spell(r.spell))
+            if (const spell = env.worldData.spells.spell(r.spell))
             {
                 import dmangos.world.spells.ids : SpellEffect;
 
@@ -392,15 +421,15 @@ final class Rituals
 
     package void sendRitualAction(PartySummon.Action action, ulong target, ulong portal = 0)
     {
-        auto group = me.groups.of(me.player.guid);
+        auto group = groups.of(me.player.guid);
         if (group is null || target == me.player.guid || !group.isMember(target))
             return;
         const at = me.player.position;
         const area = me.player.area ? me.player.area : me.player.data.zone;
-        const deadline = me.env.unixTime + (action == PartySummon.Action.invite ? summonAcceptSeconds : 5);
-        const offer = PartySummon(me.ids.nextGameplaySequence(), me.player.guid, target, group.id,
+        const deadline = env.unixTime + (action == PartySummon.Action.invite ? summonAcceptSeconds : 5);
+        const offer = PartySummon(ids.nextGameplaySequence(), me.player.guid, target, group.id,
             me.map.id, me.map.instanceId, area, at.x, at.y, at.z, deadline, action: action, portal: portal);
-        me.groupRelay.routePartySummon(offer);
+        groupRelay.routePartySummon(offer);
     }
 
     package(dmangos.world) void offerPartySummon(const ref PartySummon offer)
@@ -429,7 +458,7 @@ final class Rituals
             serialize(checkpoint, offer);
             try
             {
-                if (!me.env.worldDatabase.publishPartySummonOffer(me.player.data.guid, offer.sequence, toHex(checkpoint.data)))
+                if (!env.worldDatabase.publishPartySummonOffer(me.player.data.guid, offer.sequence, toHex(checkpoint.data)))
                     return;
             }
             catch (DatabaseException error)
@@ -445,7 +474,7 @@ final class Rituals
     private void showPartySummon(const ref PartySummon offer)
     {
         summonPoint = offer;
-        const ms = cast(uint) (offer.expires - me.env.unixTime) * 1000;
+        const ms = cast(uint) (offer.expires - env.unixTime) * 1000;
         import dmangos.protocol.packet : packet;
         import dmangos.protocol.teleport : ServerSummonRequest;
 
@@ -469,16 +498,16 @@ final class Rituals
         if (!me.player.alive || me.melee.inCombat)
             return;
         const point = summonPoint;
-        if (summoner != point.summoner || point.summoner == 0 || point.expires <= me.env.unixTime)
+        if (summoner != point.summoner || point.summoner == 0 || point.expires <= env.unixTime)
             return;
         // A database that is slow or away would stop a move to another node after the offer is spent: the offer
         // stays, shown again, and is taken once the writes go through.
-        if (!me.context.settleWrites())
+        if (!context.settleWrites())
             return showPartySummon(point);
         if (me.connection.gatewayHome.node && consumedSummon != point.sequence)
             try
             {
-                if (!me.env.worldDatabase.consumePartySummonOffer(me.player.data.guid, point.sequence))
+                if (!env.worldDatabase.consumePartySummonOffer(me.player.data.guid, point.sequence))
                     return;
                 consumedSummon = point.sequence;
             }
@@ -496,7 +525,7 @@ final class Rituals
             me.player.values.set!UNIT_FIELD_FLAGS(me.player.values.get!UNIT_FIELD_FLAGS & ~UnitFlags.taxiFlight);
         }
         if (!me.travel.teleportTo(point.map, Position(point.x, point.y, point.z, me.player.position.orientation),
-            null, point.instance) && me.player !is null && !me.context.settleWrites())
+            null, point.instance) && me.player !is null && !context.settleWrites())
             showPartySummon(point); // the move to another node waits on the database: the offer is accepted again
     }
 }

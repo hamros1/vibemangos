@@ -9,14 +9,22 @@ module dmangos.world.social.channelhandlers;
 final class Channels
 {
     import dmangos.world.character : Character;
+    import dmangos.world.core.context : WorldContext;
+    import dmangos.world.core.worldenvironment : WorldEnvironment;
     import dmangos.world.session : Handles, WorldState;
 
     private Character me;
 
+    // What it uses of the world, handed at construction.
+    private WorldContext context;
+    private WorldEnvironment env;
+
     ///
-    this(Character me)
+    this(Character me, WorldContext context, WorldEnvironment env)
     {
         this.me = me;
+        this.context = context;
+        this.env = env;
     }
 
     import std.algorithm.searching : canFind;
@@ -51,7 +59,7 @@ package(dmangos.world):
     /// Runs `op` on `channel` where the channels are (`ChannelService`).
     void channelCommand(ChannelOp op, string channel, string arg = null)
     {
-        me.context.channelCommand(me, op, channel, arg);
+        context.channelCommand(me, op, channel, arg);
     }
 
     @Handles(Opcode.CMSG_JOIN_CHANNEL, WorldState.inWorld)
@@ -61,7 +69,7 @@ package(dmangos.world):
         if (name.length == 0 || !checkChannelName(name, request.password))
             return;
         // The GM client channel (`gm_client_channel`): only accounts with permissions may join it.
-        const gmChannel = me.env.settings.gmClientChannel;
+        const gmChannel = env.settings.gmClientChannel;
         if (gmChannel.length && sicmp(gmChannel, name) == 0 && !me.isStaff)
             return;
         channelCommand(ChannelOp.join, name, request.password);

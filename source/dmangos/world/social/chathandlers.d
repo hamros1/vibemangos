@@ -22,25 +22,45 @@ final class Chat
     import dmangos.world.session.opcodes : ChatType;
     import dmangos.protocol.packet : ClientGuid;
     import dmangos.protocol.chat : ClientTextEmote;
-    import dmangos.world.session.opcodes : Language;
-    import dmangos.world.session.opcodes : Opcode;
-    import dmangos.world.character : Character;
+    import dmangos.world.session.opcodes : Language, Opcode;
+    import dmangos.world.character : Character, PlayerDirectory;
+    import dmangos.world.cluster.hooks : ClusterHooks;
+    import dmangos.world.core.context : WorldContext;
+    import dmangos.world.core.worldenvironment : WorldEnvironment;
+    import dmangos.world.social.group : Groups;
     import dmangos.world.session : Handles, WorldState;
     import dmangos.bytes;
 
     private Character me;
 
+    // What it uses of the world, handed at construction.
+    private ClusterHooks cluster;
+    private WorldContext context;
+    private WorldEnvironment env;
+    private Groups groups;
+    private PlayerDirectory players;
+
     ///
-    this(Character me)
+    this(Character me,
+         ClusterHooks cluster,
+         WorldContext context,
+         WorldEnvironment env,
+         Groups groups,
+         PlayerDirectory players)
     {
         this.me = me;
+        this.cluster = cluster;
+        this.context = context;
+        this.env = env;
+        this.groups = groups;
+        this.players = players;
     }
 
     /// The client tells a player who whispered this one that they are ignored (`CHAT_MSG_IGNORED`).
     @Handles(Opcode.CMSG_CHAT_IGNORED, WorldState.inWorld)
     void handleChatIgnored(const ClientGuid request)
     {
-        if (auto other = me.players.onlinePlayer(request.guid))
+        if (auto other = players.onlinePlayer(request.guid))
             if (other.player !is null)
                 other.deliver(chatPacket(ChatType.CHAT_MSG_IGNORED, Language.LANG_UNIVERSAL,
                     me.player.guid, me.player.data.name));
@@ -70,8 +90,8 @@ final class Chat
     {
         if (chat.language == Language.LANG_ADDON)
             return; // addon messages are ignored
-        const config = me.env.settings;
-        const now = me.env.unixTime;
+        const config = env.settings;
+        const now = env.unixTime;
         if (!me.isStaff && config.floodLines && config.floodSeconds)
         {
             if (now >= me.floodTime)
@@ -148,13 +168,13 @@ final class Chat
             whisper(chat.target, chat.text);
             break;
         case ChatType.CHAT_MSG_PARTY:
-            if (auto group = me.groups.of(me.player.guid))
+            if (auto group = groups.of(me.player.guid))
                 group.broadcast(chatPacket(chat.type, language, me.player.guid, chat.text,
                     me.player.chatTag), group.subGroupOf(me.player.guid));
             break;
         case ChatType.CHAT_MSG_RAID:
         case ChatType.CHAT_MSG_RAID_LEADER:
-            auto raid = me.groups.of(me.player.guid);
+            auto raid = groups.of(me.player.guid);
             if (raid is null || !raid.isRaid
                 || chat.type == ChatType.CHAT_MSG_RAID_LEADER && !raid.isLeader(me.player.guid))
                 break;
@@ -162,7 +182,7 @@ final class Chat
                 me.player.chatTag));
             break;
         case ChatType.CHAT_MSG_RAID_WARNING:
-            auto group = me.groups.of(me.player.guid);
+            auto group = groups.of(me.player.guid);
             if (group is null)
                 break;
             if (group.isRaid ? !group.isLeader(me.player.guid) && !group.isAssistant(me.player.guid)
@@ -187,10 +207,10 @@ final class Chat
                         return me.systemMessage("You have not learned that language.");
                 }
                 if (language == Language.LANG_UNIVERSAL)
-                    language = me.env.clientData.teamForRace(me.player.data.race) == Team.horde
+                    language = env.clientData.teamForRace(me.player.data.race) == Team.horde
                         ? Language.LANG_ORCISH : Language.LANG_COMMON;
             }
-            me.context.channelCommand(me, ChannelOp.say, chat.channel, chat.text, language);
+            context.channelCommand(me, ChannelOp.say, chat.channel, chat.text, language);
             break;
         }
         case ChatType.CHAT_MSG_BATTLEGROUND, ChatType.CHAT_MSG_BATTLEGROUND_LEADER:
@@ -213,23 +233,23 @@ final class Chat
     void handleWho(const ClientWho request)
     {
         WhoEntry[] candidates;
-        foreach (who; me.players.onlinePlayers)
+        foreach (who; players.onlinePlayers)
         {
             const p = who.character;
             candidates ~= WhoEntry(p.data.name, "", p.data.level, p.data.classId, p.data.race, p.data.zone,
-                cast(uint) me.env.clientData.teamForRace(p.data.race), who.security);
+                cast(uint) env.clientData.teamForRace(p.data.race), who.security);
         }
-        foreach (ref r; me.context.remotePlayers)
+        foreach (ref r; context.remotePlayers)
             candidates ~= WhoEntry(r.entry.name, "", r.entry.level, r.entry.classId, r.entry.race, r.entry.zone,
-                cast(uint) me.env.clientData.teamForRace(r.entry.race), r.entry.security);
-        const config = me.env.settings;
+                cast(uint) env.clientData.teamForRace(r.entry.race), r.entry.security);
+        const config = env.settings;
         string areaName(uint zone)
         {
-            if (const area = me.env.clientData.areas.lookup(zone))
+            if (const area = env.clientData.areas.lookup(zone))
                 return area.name[0];
             return "";
         }
-        me.deliver(whoList(request, candidates, cast(uint) me.env.clientData.teamForRace(me.player.data.race),
+        me.deliver(whoList(request, candidates, cast(uint) env.clientData.teamForRace(me.player.data.race),
             me.security, config.allowTwoSideWhoList, config.gmLevelInWhoList, config.maxWhoListReturns, &areaName));
     }
 
@@ -264,19 +284,19 @@ final class Chat
 
         const from = WhisperFrom(me.player.guid, me.player.data.race, me.isStaff, me.player.chatTag);
         import dmangos.world.core.online : OnlinePlayer;
-        OnlinePlayer target = me.players.onlinePlayer(to);
+        OnlinePlayer target = players.onlinePlayer(to);
         if (target is null)
             if (auto copy = me.battlefield.current())
                 target = copy.alliedWhisperTarget(me.player.guid, to);
         if (target !is null)
-            return deliverWhisper(target, from, text, me.env.settings.allowTwoSideInteractionChat,
+            return deliverWhisper(target, from, text, env.settings.allowTwoSideInteractionChat,
                 (ulong sender) => me.grouping.sessionOf(target).chat.allowsWhispersFrom(sender),
-                (ubyte race) => cast(uint) me.env.clientData.teamForRace(race), (Opcode op, const(ubyte)[] b) => me.deliver(op, b));
+                (ubyte race) => cast(uint) env.clientData.teamForRace(race), (Opcode op, const(ubyte)[] b) => me.deliver(op, b));
         // Another node's player: its node checks and delivers, and answers this one.
-        const remote = me.players.remotePlayer(to);
-        if (remote is null || me.cluster.whisperRemote is null)
+        const remote = players.remotePlayer(to);
+        if (remote is null || cluster.whisperRemote is null)
             return me.send(ServerChatPlayerNotFound(to));
-        me.cluster.whisperRemote(remote.node, remote.entry.guid, from, text);
+        cluster.whisperRemote(remote.node, remote.entry.guid, from, text);
     }
 
     /// Whether this player, a GM with its tag on, hears whispers from `sender` (`.gm allowwhispers`).
@@ -308,7 +328,7 @@ final class Chat
             me.player.setFlag(flag, true);
         }
         me.flushPlayerChanges();
-        if (auto group = me.groups.of(me.player.guid))
+        if (auto group = groups.of(me.player.guid))
             group.updatePlayerOutOfRange(me, GroupUpdate.status);
     }
 
@@ -319,7 +339,7 @@ final class Chat
         if (me.teleporting == Teleport.far)
             return;
         enum : uint { oneshotNone = 0, stateSleep = 12, stateSit = 13, stateKneel = 68 }
-        const textEntry = me.env.clientData.emotesText.lookup(request.textEmote);
+        const textEntry = env.clientData.emotesText.lookup(request.textEmote);
         if (textEntry is null)
             return;
 
@@ -328,7 +348,7 @@ final class Chat
         if (emote != oneshotNone && emote != stateSleep && emote != stateSit && emote != stateKneel)
             me.auras.interrupt(AuraInterrupt.animCancels);
         if (emote != oneshotNone && emote != stateSleep && emote != stateSit && emote != stateKneel)
-            if (const entry = me.env.clientData.emotes.lookup(emote))
+            if (const entry = env.clientData.emotes.lookup(emote))
             {
                 if (entry.emoteType)
                 {
@@ -343,7 +363,7 @@ final class Chat
         string targetName;
         auto copy = me.battlefield.current();
         const crossRealm = copy !is null && copy.crossRealm;
-        if (const target = crossRealm ? copy.memberSession(request.target) : me.players.onlinePlayer(request.target))
+        if (const target = crossRealm ? copy.memberSession(request.target) : players.onlinePlayer(request.target))
             targetName = target.character.data.name;
         else if (auto creature = cast(Creature) me.map.findObject(request.target))
         {
@@ -352,7 +372,7 @@ final class Chat
             if (creature.ai !is null && creature.alive)
                 creature.ai.receivedEmote(me.player.guid, request.textEmote, me.map);
         }
-        const range = me.env.settings.listenRangeTextEmote;
+        const range = env.settings.listenRangeTextEmote;
         import dmangos.protocol.chat : textEmote;
 
         const basePacket = textEmote(me.player.guid, request.textEmote, request.emoteNum, targetName);
@@ -387,10 +407,10 @@ final class Chat
         string patternFor(size_t index)
         {
             if (me.player.data.gender != 0)
-                if (const female = me.env.clientData.emotesTextData.lookup(entry.text[index + femaleOffset]))
+                if (const female = env.clientData.emotesTextData.lookup(entry.text[index + femaleOffset]))
                     if (const text = female.text)
                         return text;
-            if (const row = me.env.clientData.emotesTextData.lookup(entry.text[index]))
+            if (const row = env.clientData.emotesTextData.lookup(entry.text[index]))
                 return row.text;
             return null;
         }

@@ -25,15 +25,26 @@ final class PlayerMovement
     import dmangos.world.session.opcodes : Opcode;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.character : Character;
+    import dmangos.world.core.worldenvironment : WorldEnvironment;
+    import dmangos.world.objects.ships : Ships;
+    import dmangos.world.social.group : Groups;
     import dmangos.world.session : Handles, WorldState;
     import dmangos.bytes;
 
     private Character me;
 
+    // What it uses of the world, handed at construction.
+    private WorldEnvironment env;
+    private Ships fleet;
+    private Groups groups;
+
     ///
-    this(Character me)
+    this(Character me, WorldEnvironment env, Ships fleet, Groups groups)
     {
         this.me = me;
+        this.env = env;
+        this.fleet = fleet;
+        this.groups = groups;
     }
 
     private ulong alignedElevator;       // the latest client position agreed with this platform
@@ -76,7 +87,7 @@ final class PlayerMovement
             return false;
         // A position the client cannot be at.
         const p = movement.position;
-        if (!me.env.clientData.isValidMapCoord(me.player.data.map, p.x, p.y, p.z, p.orientation))
+        if (!env.clientData.isValidMapCoord(me.player.data.map, p.x, p.y, p.z, p.orientation))
         {
             warning!"%s: '%s' sent an invalid position; disconnecting"(me.remoteAddress, me.player.data.name);
             me.disconnect();
@@ -91,7 +102,7 @@ final class PlayerMovement
             me.surroundings.landed(movement);
         // On a ship or an elevator the player moves with it: not checked, and checked afresh once off.
         if (movement.has(MovementFlags.onTransport))
-            me.checkpoint = p, me.checkpointTime = me.env.now();
+            me.checkpoint = p, me.checkpointTime = env.now();
         else if (!followsSpellPull(movement, opcode) && !passesSpeedCheck(p))
             return false;
         alignedElevator = 0; // a fresh client position or offset must be checked before following it
@@ -117,7 +128,7 @@ final class PlayerMovement
 
         if (me.spellPull.speed == 0)
             return false;
-        const now = me.env.now();
+        const now = env.now();
         const elapsed = (now - me.spellPull.sentAt).total!"msecs" / 1000.0f;
         enum float networkSlackSeconds = 0.5f, positionSlack = 1;
         if (elapsed > me.spellPull.distance / me.spellPull.speed + networkSlackSeconds)
@@ -150,7 +161,7 @@ final class PlayerMovement
         if (creature is null || !creature.alive)
             return;
         const p = movement.position;
-        if (!me.env.clientData.isValidMapCoord(me.player.data.map, p.x, p.y, p.z, p.orientation))
+        if (!env.clientData.isValidMapCoord(me.player.data.map, p.x, p.y, p.z, p.orientation))
             return;
         creature.movement.position = p;
         creature.movement.flags = movement.flags;
@@ -193,14 +204,14 @@ final class PlayerMovement
         Position elevator, current;
         float maxSpeed;
         if (!offset.isFinite || abs(offset.x) > 100 || abs(offset.y) > 100 || abs(offset.z) > 100
-            || !me.fleet.elevatorPose(me.map, move.transportGuid, elevator, maxSpeed))
+            || !fleet.elevatorPose(me.map, move.transportGuid, elevator, maxSpeed))
         {
             alignedElevator = 0;
             return;
         }
         passengerPosition(elevator.x, elevator.y, elevator.z, elevator.orientation,
             offset.x, offset.y, offset.z, offset.orientation, current.x, current.y, current.z, current.orientation);
-        if (!me.env.clientData.isValidMapCoord(me.player.data.map, current.x, current.y, current.z, current.orientation))
+        if (!env.clientData.isValidMapCoord(me.player.data.map, current.x, current.y, current.z, current.orientation))
             return;
 
         if (alignedElevator != move.transportGuid)
@@ -217,7 +228,7 @@ final class PlayerMovement
 
         move.position = current;
         me.checkpoint = current;
-        const now = me.env.now();
+        const now = env.now();
         me.checkpointTime = now;
         if (now - lastElevatorMotion >= 250.msecs)
         {
@@ -237,8 +248,8 @@ final class PlayerMovement
             return; // a replica noticed the player and the new node owns it
 
         // Group members who do not see the player follow it on their map.
-        if (distance2d(me.groupPositionAt, p) >= me.env.settings.visibilityRelocationLimit)
-            if (auto group = me.groups.of(me.player.guid))
+        if (distance2d(me.groupPositionAt, p) >= env.settings.visibilityRelocationLimit)
+            if (auto group = groups.of(me.player.guid))
             {
                 me.groupPositionAt = p;
                 group.updatePlayerOutOfRange(me, GroupUpdate.position);
@@ -259,13 +270,13 @@ final class PlayerMovement
         import std.algorithm.comparison : max;
 
         // Accounts with permissions skip the speed check.
-        if (!me.env.settings.movementSpeedCheck || me.isStaff)
+        if (!env.settings.movementSpeedCheck || me.isStaff)
             return true;
-        const now = me.env.now();
+        const now = env.now();
         const elapsed = (now - me.checkpointTime).total!"msecs" / 1000.0;
         // This window can include movement before entering or leaving water.
         const fastest = max(me.player.speeds[MoveType.run], me.player.speeds[MoveType.swim]);
-        const allowed = fastest * me.env.settings.movementSpeedTolerance * elapsed + me.env.settings.movementSpeedSlack;
+        const allowed = fastest * env.settings.movementSpeedTolerance * elapsed + env.settings.movementSpeedSlack;
         const moved = distance2d(me.checkpoint, position);
         if (moved > allowed)
         {
@@ -286,7 +297,7 @@ final class PlayerMovement
     package(dmangos.world) void resetMovementCheck()
     {
         me.checkpoint = me.player.position;
-        me.checkpointTime = me.env.now();
+        me.checkpointTime = env.now();
         me.groupPositionAt = me.player.position;
     }
 

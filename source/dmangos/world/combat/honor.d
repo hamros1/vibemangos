@@ -374,16 +374,26 @@ final class Honor
 {
     import dmangos.protocol.packet : ClientGuid;
     import dmangos.world.session.opcodes : Opcode;
-    import dmangos.world.character : Character;
+    import dmangos.world.character : Character, PlayerDirectory;
+    import dmangos.world.core.worldenvironment : WorldEnvironment;
+    import dmangos.world.social.group : Groups;
     import dmangos.world.session : Handles, WorldState;
     import dmangos.bytes;
 
     private Character me;
 
+    // What it uses of the world, handed at construction.
+    private WorldEnvironment env;
+    private Groups groups;
+    private PlayerDirectory players;
+
     ///
-    this(Character me)
+    this(Character me, WorldEnvironment env, Groups groups, PlayerDirectory players)
     {
         this.me = me;
+        this.env = env;
+        this.groups = groups;
+        this.players = players;
     }
 
     import dmangos.bytes : ByteReader, ByteWriter;
@@ -419,7 +429,7 @@ final class Honor
     /// Loads the honor rows and the honor columns, at login or arrival.
     package(dmangos.world) void load()
     {
-        const loaded = me.env.worldDatabase.loadHonor(me.player.data.guid);
+        const loaded = env.worldDatabase.loadHonor(me.player.data.guid);
         honorStored = loaded.columns;
         honorPoints = null;
         foreach (ref p; loaded.points)
@@ -437,7 +447,7 @@ final class Honor
                 added ~= p.record;
                 p.saved = true;
             }
-        me.env.worldDatabase.saveHonor(me.player.data.guid, honorStored, added);
+        env.worldDatabase.saveHonor(me.player.data.guid, honorStored, added);
     }
 
     /**
@@ -499,7 +509,7 @@ final class Honor
     private void rewardForPlayer(const HonorVictim victim, uint groupSize)
     {
         if (victim.honorless || victim.guid == me.player.guid
-            || me.env.clientData.teamForRace(victim.race) == me.env.clientData.teamForRace(me.player.data.race))
+            || env.clientData.teamForRace(victim.race) == env.clientData.teamForRace(me.player.data.race))
             return;
         if (isGray(me.player.data.level, victim.level))
             return;
@@ -522,7 +532,7 @@ final class Honor
             return;
         const flagged = (victim.values.get!UNIT_FIELD_FLAGS & UnitFlags.pvp) != 0;
         const gray = isGray(me.player.data.level, victim.values.get!UNIT_FIELD_LEVEL);
-        if (victim.template_.civilian && flagged && gray && isEnemy(victim.ai.relatingOf(), me.melee.relatingNow(), me.env.clientData))
+        if (victim.template_.civilian && flagged && gray && isEnemy(victim.ai.relatingOf(), me.melee.relatingNow(), env.clientData))
             addPoints(dishonorableKillPoints(me.player.data.level), HonorType.dishonorable, 3,
                 victim.template_.entry, victim.guid, 0);
         else if (victim.template_.racialLeader)
@@ -548,13 +558,13 @@ final class Honor
     {
         import dmangos.world.character.experience : groupXpDistance;
 
-        auto group = me.groups.of(me.player.guid);
+        auto group = groups.of(me.player.guid);
         if (group is null)
             return rewardForPlayer(victim, 1);
         typeof(me)[] near;
         const v = victim.position;
         foreach (ref slot; group.members)
-            if (auto member = me.players.onlinePlayer(slot.guid))
+            if (auto member = players.onlinePlayer(slot.guid))
                 if (member.player !is null && member.map !is null && member.map.id == mapId
                     && member.map.instanceId == instance)
                 {
@@ -572,7 +582,7 @@ final class Honor
     void update()
     {
         const today = honorDay(honorToday());
-        const weekBegin = lastMaintenanceDay(honorToday(), me.env.settings.honorMaintenanceDay);
+        const weekBegin = lastMaintenanceDay(honorToday(), env.settings.honorMaintenanceDay);
         const t = tallyHonor(honorPoints, today, weekBegin, cast(uint) honorStored.storedHonorableKills,
             cast(uint) honorStored.storedDishonorableKills);
         const rp = rankPoints;
@@ -681,13 +691,13 @@ final class Honor
     {
         import dmangos.world.combat.relations : canAttack;
 
-        auto other = request.guid == me.player.guid ? me : me.players.onlinePlayer(request.guid);
+        auto other = request.guid == me.player.guid ? me : players.onlinePlayer(request.guid);
         if (other is null || other.player is null || other.map !is me.map)
             return;
         const p = me.player.position, q = other.player.position;
         if (p.distanceSq2d(q) > 28.0f ^^ 2)
             return;
-        if (other !is me && canAttack(me.melee.relatingNow(), other.melee.relatingNow(), me.env.clientData))
+        if (other !is me && canAttack(me.melee.relatingNow(), other.melee.relatingNow(), env.clientData))
             return;
         me.deliver(imported!"dmangos.protocol.battleground".inspectHonorStats(request.guid, other.player.values,
             cast(ubyte) rankInfo(cast(ubyte) other.honor.honorStored.highestRank).visualRank));

@@ -63,15 +63,28 @@ struct FriendInfo
 final class Contacts
 {
     import dmangos.protocol.social : Friend, friendList, friendStatus, ignoreList;
-    import dmangos.world.character : Character;
+    import dmangos.world.character : Character, PlayerDirectory;
+    import dmangos.world.core.context : WorldContext;
+    import dmangos.world.core.idsource : IdSource;
+    import dmangos.world.core.worldenvironment : WorldEnvironment;
     import dmangos.world.session : Handles, WorldState;
 
     private Character me;
 
+    // What it uses of the world, handed at construction.
+    private WorldContext context;
+    private WorldEnvironment env;
+    private IdSource ids;
+    private PlayerDirectory players;
+
     ///
-    this(Character me)
+    this(Character me, WorldContext context, WorldEnvironment env, IdSource ids, PlayerDirectory players)
     {
         this.me = me;
+        this.context = context;
+        this.env = env;
+        this.ids = ids;
+        this.players = players;
     }
 
     import dmangos.bytes : ByteReader;
@@ -88,8 +101,8 @@ final class Contacts
         import dmangos.world.objects : HighGuid, makeGuid;
 
         social = null;
-        foreach (row; me.env.worldDatabase.loadSocial(me.player.data.guid))
-            social[me.ids.playerGuid(row.other)] |= row.flags; // rows of older servers may split them
+        foreach (row; env.worldDatabase.loadSocial(me.player.data.guid))
+            social[ids.playerGuid(row.other)] |= row.flags; // rows of older servers may split them
     }
 
     /// Whether this player ignores `guid` (see also `OnlinePlayer.ignores`).
@@ -127,7 +140,7 @@ final class Contacts
         import dmangos.world.character.player : PlayerFlags;
         import dmangos.world.character : Character;
 
-        if (auto other = me.players.onlinePlayer(guid))
+        if (auto other = players.onlinePlayer(guid))
             if (other.character !is null && (!other.character.gmTagOn || me.isStaff))
             {
                 const c = other.character;
@@ -135,7 +148,7 @@ final class Contacts
                     : c.hasFlag(PlayerFlags.dnd) ? FriendStatus.dnd : FriendStatus.online;
                 return FriendInfo(status, c.data.zone, c.data.level, c.data.classId);
             }
-        if (auto remote = me.players.remotePlayer(guid))
+        if (auto remote = players.remotePlayer(guid))
         {
             import dmangos.world.core.context : PresenceFlags;
 
@@ -163,17 +176,17 @@ final class Contacts
         import dmangos.world.core.names : normalizedName;
 
         const name = normalizedName(request.name);
-        const low = name.length ? me.env.worldDatabase.characterGuid(name) : 0;
+        const low = name.length ? env.worldDatabase.characterGuid(name) : 0;
         if (low == 0)
             return me.deliver(friendStatus(FriendsResult.notFound, 0));
-        const guid = me.ids.playerGuid(low);
+        const guid = ids.playerGuid(low);
         if (guid == me.player.guid)
             return me.deliver(friendStatus(FriendsResult.self, guid));
         if (befriends(guid))
             return me.deliver(friendStatus(FriendsResult.already, guid));
-        const info = me.env.worldDatabase.nameInfo(low);
-        if (!me.isStaff && !me.env.settings.allowTwoSideAddFriend && !info.isNull
-            && me.env.clientData.teamForRace(info.get.race) != me.env.clientData.teamForRace(me.player.data.race))
+        const info = env.worldDatabase.nameInfo(low);
+        if (!me.isStaff && !env.settings.allowTwoSideAddFriend && !info.isNull
+            && env.clientData.teamForRace(info.get.race) != env.clientData.teamForRace(me.player.data.race))
             return me.deliver(friendStatus(FriendsResult.enemy, guid));
         if (countWith(SocialFlag.friend) >= friendLimit)
             return me.deliver(friendStatus(FriendsResult.listFull, guid));
@@ -200,10 +213,10 @@ final class Contacts
         import dmangos.world.core.names : normalizedName;
 
         const name = normalizedName(request.name);
-        const low = name.length ? me.env.worldDatabase.characterGuid(name) : 0;
+        const low = name.length ? env.worldDatabase.characterGuid(name) : 0;
         if (low == 0)
             return me.deliver(friendStatus(FriendsResult.ignoreNotFound, 0));
-        const guid = me.ids.playerGuid(low);
+        const guid = ids.playerGuid(low);
         if (guid == me.player.guid)
             return me.deliver(friendStatus(FriendsResult.ignoreSelf, guid));
         if (ignores(guid))
@@ -234,11 +247,11 @@ final class Contacts
         if (me.player.gmTagOn)
             return;
         const info = online ? friendInfoOfSelf() : FriendInfo.init;
-        foreach (session; me.players.onlinePlayers)
+        foreach (session; players.onlinePlayers)
             if (session !is me && session.character !is null)
                 session.contacts.friendNews(me.player.guid, online, info);
-        if (me.context.cluster.announceFriendElsewhere !is null)
-            me.context.cluster.announceFriendElsewhere(me.player.guid, online, info.status, info.area, info.level, info.classId);
+        if (context.cluster.announceFriendElsewhere !is null)
+            context.cluster.announceFriendElsewhere(me.player.guid, online, info.status, info.area, info.level, info.classId);
     }
 
     /// A player came online or went offline: told if it is a friend of this one.
@@ -273,7 +286,7 @@ final class Contacts
             social[guid] = flags;
         else
             social.remove(guid);
-        me.env.worldDatabase.saveSocial(me.player.data.guid, cast(uint) guid, flags);
+        env.worldDatabase.saveSocial(me.player.data.guid, cast(uint) guid, flags);
     }
 }
 

@@ -53,15 +53,20 @@ final class PetAuras
 {
     import dmangos.world.combat.unit : UnitRef;
     import dmangos.world.character : Character;
+    import dmangos.world.core.worldenvironment : WorldEnvironment;
     import dmangos.world.session : Handles, WorldState;
     import dmangos.bytes;
 
     private Character me;
 
+    // What it uses of the world, handed at construction.
+    private WorldEnvironment env;
+
     ///
-    this(Character me)
+    this(Character me, WorldEnvironment env)
     {
         this.me = me;
+        this.env = env;
     }
 
     import dmangos.world.spells.auras : Aura, AuraType, makeAura;
@@ -146,23 +151,23 @@ final class PetAuras
                 if (aura.spell.id == id && aura.caster == pet.guid)
                     pet.auras.remove(aura, pet.values);
         state.passives = null;
-        uint[] passives = familyPassives(me.env.clientData, pet.template_.family, (uint id) {
-            const s = me.env.worldData.spells.spell(id);
+        uint[] passives = familyPassives(env.clientData, pet.template_.family, (uint id) {
+            const s = env.worldData.spells.spell(id);
             return s !is null && s.isPassive;
         });
         foreach (s; state.spells)
-            if (const info = me.env.worldData.spells.spell(s.spell))
+            if (const info = env.worldData.spells.spell(s.spell))
                 if (info.isPassive && info.hasEffect(SpellEffect.applyAura))
                     passives ~= s.spell;
         foreach (aura; me.player.auras.list) // the owner's talents' (`spell_pet_auras`)
             if (aura.caster == me.player.guid)
-                if (const given = me.env.worldData.pets.petAuraOf(aura.spell.id, pet.template_.entry))
+                if (const given = env.worldData.pets.petAuraOf(aura.spell.id, pet.template_.entry))
                     passives ~= given;
         const level = pet.values.get!UNIT_FIELD_LEVEL;
         outdoorsWas = petOutdoors(pet);
         foreach (id; passives)
         {
-            const spell = me.env.worldData.spells.spell(id);
+            const spell = env.worldData.spells.spell(id);
             if (spell is null || pet.auras.find(id) !is null)
                 continue;
             castOnPet(pet, spell, level);
@@ -182,7 +187,7 @@ final class PetAuras
             if (spell.effect[j] == SpellEffect.applyAura || spell.effect[j] == SpellEffect.applyAreaAuraParty
                     || spell.effect[j] == SpellEffect.applyAreaAuraPet)
                 values[j] = effectMod(spell, j, effectValue(*spell, j, level, uniform01(me.map.random)), pet);
-        const ms = duration(*spell, me.env.clientData, level);
+        const ms = duration(*spell, env.clientData, level);
         bool isNew;
         auto aura = pet.auras.apply(makeAura(spell, pet.guid, level, ms, true, values), pet.values, isNew);
         if (me.map.findObject(pet.guid) is pet) // (not while it is being made)
@@ -197,7 +202,7 @@ final class PetAuras
         if (pet is null || pet.petData is null || !pet.alive)
             return;
         if (aura.has(AuraType.addFlatModifier) || aura.has(AuraType.addPctModifier)
-                || aura.spell.id in me.env.worldData.pets.petAuras)
+                || aura.spell.id in env.worldData.pets.petAuras)
             refreshPassives(pet);
     }
 
@@ -218,7 +223,7 @@ final class PetAuras
 
         foreach (i; 0 .. 3)
             if (spell.effect[i] == SpellEffect.applyAreaAuraPet)
-                return radius(*spell, i, me.env.clientData);
+                return radius(*spell, i, env.clientData);
         return 0;
     }
 
@@ -346,10 +351,10 @@ final class PetAuras
         auto pet = me.pets.ownPet;
         if (pet is null || pet.guid != target || !pet.alive || pet is me.pets.charmed_)
             return false;
-        const id = me.env.worldData.pets.petAuraOf(spell.id, pet.template_.entry);
+        const id = env.worldData.pets.petAuraOf(spell.id, pet.template_.entry);
         if (!id)
             return false;
-        if (const aura = me.env.worldData.spells.spell(id))
+        if (const aura = env.worldData.spells.spell(id))
         {
             if (auto had = pet.auras.find(id))
                 pet.auras.remove(had, pet.values);
