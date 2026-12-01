@@ -46,7 +46,7 @@ unittest
     hero.read();
     CreatureSpawn spawn = {guid: 79990, entry: mrSmite, map: mapEasternKingdoms, x: at.x + 2, y: at.y, z: at.z};
     auto map = context.map(mapEasternKingdoms);
-    auto smite = context.makeCreature(&spawn);
+    auto smite = context.creatureFactory.make(&spawn);
     map.addObject(smite);
     assert(smite.ai.scripted && smite.ai.behaviourName == "boss_mr_smite");
     assert(context.scripts.liveScripts == before + 1);
@@ -85,7 +85,7 @@ unittest
     elsewhere.data.creatureTemplates[mrSmite] = smiteTemplate;
     elsewhere.data.creatureScriptNames[mrSmite] = "boss_mr_smite";
     elsewhere.data.items[MrSmite.hammer] = elsewhere.data.items[itemStaff];
-    auto moved = elsewhere.makeCreature(&spawn);
+    auto moved = elsewhere.creatureFactory.make(&spawn);
     auto r = ByteReader(w.data);
     moved.loadState(r, 0);
     assert(moved.scriptRooted && moved.ai.deathPrevention, "still held in place and kept from dying");
@@ -324,7 +324,7 @@ unittest
     hero.read();
     CreatureSpawn spawn = {guid: 90020, entry: traitorEntry, map: mapEasternKingdoms, x: at.x + 2, y: at.y, z: at.z};
     auto map = context.map(mapEasternKingdoms);
-    auto him = context.makeCreature(&spawn);
+    auto him = context.creatureFactory.make(&spawn);
     map.addObject(him);
 
     ByteWriter accept;
@@ -520,7 +520,7 @@ unittest
     hero.read();
     CreatureSpawn spawn = {guid: 90030, entry: katrana, map: mapEasternKingdoms, x: at.x + 2, y: at.y, z: at.z};
     auto map = context.map(mapEasternKingdoms);
-    auto her = context.makeCreature(&spawn);
+    auto her = context.creatureFactory.make(&spawn);
     map.addObject(her);
     hero.read();
 
@@ -571,7 +571,7 @@ unittest
 
     const at = Position(-8949.95f, -132.49f, 83.53f);
     CreatureSpawn spawn = {guid: 90040, entry: creatureInnkeeper, map: mapEasternKingdoms, x: at.x, y: at.y, z: at.z};
-    auto creature = there.makeCreature(&spawn);
+    auto creature = there.creatureFactory.make(&spawn);
     auto thereMap = there.map(mapEasternKingdoms);
     thereMap.addObject(creature);
     auto hereMap = here.map(mapEasternKingdoms);
@@ -609,7 +609,7 @@ unittest
     warlock.read();
     CreatureSpawn spawn = {guid: 90050, entry: creatureInnkeeper, map: mapEasternKingdoms, x: at.x + 2, y: at.y, z: at.z};
     auto map = context.map(mapEasternKingdoms);
-    auto victim = context.makeCreature(&spawn);
+    auto victim = context.creatureFactory.make(&spawn);
     map.addObject(victim);
     victim.values.set!UNIT_FIELD_MAXHEALTH(10_000u);
     victim.values.set!UNIT_FIELD_HEALTH(10_000u);
@@ -681,7 +681,7 @@ unittest
     auto innkeeper = source.data.creatureTemplates.edit(creatureInnkeeper);
     innkeeper.minLootGold = innkeeper.maxLootGold = 1;
     auto spawn = CreatureSpawn(91_001, creatureInnkeeper, map.id, at.x + 1, at.y, at.z);
-    auto mob = source.makeCreature(&spawn);
+    auto mob = source.creatureFactory.make(&spawn);
     map.addObject(mob);
     mob.values.set!UNIT_FIELD_LEVEL(20u);
     mob.values.set!UNIT_FIELD_MAXHEALTH(100u);
@@ -714,7 +714,7 @@ unittest
         source.killShareArrived(share);
     };
     auto acrossSpawn = CreatureSpawn(91_002, creatureInnkeeper, map.id, at.x + 4, at.y, at.z);
-    auto across = destination.makeCreature(&acrossSpawn);
+    auto across = destination.creatureFactory.make(&acrossSpawn);
     map.replicaCreated(2, cellKeyAt(across.position.x, across.position.y), across.guid, encodeState(across, 0));
     assert(session.actAtReplica(across.guid, ArrivalAction.init));
     auto moved = relay.remote.inWorld;
@@ -780,7 +780,7 @@ unittest
     moved.player.values.set!UNIT_FIELD_POWER1(Power.mana, 10u);
 
     spawn.guid = 91_003;
-    auto drained = source.makeCreature(&spawn);
+    auto drained = source.creatureFactory.make(&spawn);
     map.addObject(drained);
     drained.values.set!UNIT_FIELD_HEALTH(60u);
     drained.values.setByte!UNIT_FIELD_BYTES_0(3, Power.mana);
@@ -906,7 +906,7 @@ unittest
     hero.read();
     CreatureSpawn spawn = {guid: 90060, entry: creatureInnkeeper, map: mapEasternKingdoms, x: at.x + 2, y: at.y, z: at.z};
     auto map = context.map(mapEasternKingdoms);
-    auto boss = context.makeCreature(&spawn);
+    auto boss = context.creatureFactory.make(&spawn);
     map.addObject(boss);
     boss.ai.attackedBy(hero.session.inWorld.unit, map);
     boss.ai.damageTaken(hero.session.inWorld.unit, 50);
@@ -1178,7 +1178,7 @@ unittest
 
     // Twiggy: six challengers come, friendly; the first is set on the player.
     CreatureSpawn spawn = {guid: 90040, entry: TwiggyFlathead.twiggy, map: mapEasternKingdoms, x: at.x + 3, y: at.y, z: at.z};
-    auto twiggy = context.makeCreature(&spawn);
+    auto twiggy = context.creatureFactory.make(&spawn);
     map.addObject(twiggy);
     twiggy.ai.signalled(EntityRef(hero.session.character.guid), TwiggyFlathead.signalStart, 0, map);
     run(1500);
@@ -1207,7 +1207,7 @@ unittest
 
     // Mist: her quest taken, she follows the player with her faction.
     CreatureSpawn mistSpawn = {guid: 90041, entry: mist, map: mapEasternKingdoms, x: at.x - 3, y: at.y, z: at.z};
-    auto cub = context.makeCreature(&mistSpawn);
+    auto cub = context.creatureFactory.make(&mistSpawn);
     map.addObject(cub);
     ByteWriter accept;
     accept.put(cub.guid);
@@ -1509,7 +1509,7 @@ unittest
     hero.read();
     CreatureSpawn spawn = {guid: 90090, entry: creatureInnkeeper, map: mapEasternKingdoms, x: at.x + 2, y: at.y, z: at.z};
     auto map = context.map(mapEasternKingdoms);
-    auto caller = context.makeCreature(&spawn);
+    auto caller = context.creatureFactory.make(&spawn);
     map.addObject(caller);
     size_t trainers()
     {
@@ -1543,7 +1543,7 @@ unittest
     const at = Position(-8949.95f, -132.49f, 83.53f);
     CreatureSpawn spawn = {guid: 90091, entry: creatureInnkeeper, map: mapEasternKingdoms, x: at.x, y: at.y, z: at.z};
     auto map = context.map(mapEasternKingdoms);
-    auto marked = context.makeCreature(&spawn);
+    auto marked = context.creatureFactory.make(&spawn);
     map.addObject(marked);
     size_t trainers()
     {

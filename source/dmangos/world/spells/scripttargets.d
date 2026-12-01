@@ -441,7 +441,7 @@ unittest
     checkAnimation();
 
     const row = CreatureSpawn(91021, creatureTrainer, 0, origin.x, origin.y, origin.z);
-    auto npc = context.makeCreature(&row);
+    auto npc = context.creatureFactory.make(&row);
     map.addObject(npc);
     assert(npc.ai.spellCaster(map));
     assert(npc.ai.castSpell(context.data.spells.spell(animation), npc.guid, castTriggered));
@@ -696,7 +696,7 @@ unittest
     Creature npc(WorldContext context, uint id, uint entry, float dx)
     {
         const spawn = CreatureSpawn(id, entry, 0, at.x + dx, at.y, at.z);
-        auto creature = context.makeCreature(&spawn);
+        auto creature = context.creatureFactory.make(&spawn);
         context.map(0).addObject(creature);
         return creature;
     }
@@ -947,7 +947,7 @@ unittest
     player.spells ~= mend;
     auto from = source.map(0), to = owner.map(0);
     const row = CreatureSpawn(91025, creatureTrainer, 0, 102, origin.y, origin.z);
-    auto target = owner.makeCreature(&row);
+    auto target = owner.creatureFactory.make(&row);
     target.values.set!UNIT_FIELD_MAXHEALTH(100);
     target.values.set!UNIT_FIELD_HEALTH(20);
     to.addObject(target);
@@ -955,7 +955,7 @@ unittest
     const cell = cellKeyAt(origin.x, origin.y);
     from.replicaCreated(2, cell, target.guid, encodeState(target, 0));
     const healerSpawn = CreatureSpawn(91026, creatureInnkeeper, 0, origin.x, origin.y, origin.z);
-    auto healer = source.makeCreature(&healerSpawn);
+    auto healer = source.creatureFactory.make(&healerSpawn);
     from.addObject(healer);
     healer.ai.spellCaster(from);
 
@@ -1168,7 +1168,7 @@ unittest
     Creature npc(WorldContext world, uint id, uint entry, float x)
     {
         const spawn = CreatureSpawn(id, entry, 0, x, at.y, at.z);
-        auto creature = world.makeCreature(&spawn);
+        auto creature = world.creatureFactory.make(&spawn);
         world.map(0).addObject(creature);
         return creature;
     }
@@ -1282,10 +1282,10 @@ unittest
     auto player = cast(Player) caster.session.character;
     player.spells ~= [scripted, casterOnly];
     const spawn = CreatureSpawn(91013, creatureInnkeeper, 0, at.x + 3, at.y, at.z);
-    auto target = owner.makeCreature(&spawn);
+    auto target = owner.creatureFactory.make(&spawn);
     owner.map(0).addObject(target);
     const triggerSpawn = CreatureSpawn(91014, creatureTrainer, 0, at.x, at.y, at.z);
-    auto npc = source.makeCreature(&triggerSpawn);
+    auto npc = source.creatureFactory.make(&triggerSpawn);
     source.map(0).addObject(npc);
     const cell = cellKeyAt(at.x, at.y);
     source.map(0).replicaCreated(2, cell, target.guid, encodeState(target, 0));

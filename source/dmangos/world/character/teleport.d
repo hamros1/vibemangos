@@ -858,7 +858,7 @@ unittest
     // A creature of the dungeon killed in one copy lives in the other.
     CreatureSpawn defias = {guid: 79999, entry: creatureInnkeeper, map: mapDeadmines, x: -16, y: -383, z: 61};
     auto inCopy = context.map(mapDeadmines, groupCopy), inMine = context.map(mapDeadmines, mine);
-    auto a = context.makeCreature(&defias), b = context.makeCreature(&defias);
+    auto a = context.creatureFactory.make(&defias), b = context.creatureFactory.make(&defias);
     a.instanceId = groupCopy;
     b.instanceId = mine;
     inCopy.addObject(a);
@@ -912,7 +912,7 @@ unittest
     const his = context.dungeons.instanceFor(7, mapMoltenCore), hers = context.dungeons.instanceFor(8, mapMoltenCore);
     assert(his && hers && his != hers);
     CreatureSpawn rager = {guid: 56000, entry: creatureInnkeeper, map: mapMoltenCore, x: 1, y: 1, z: 1};
-    auto creature = context.makeCreature(&rager);
+    auto creature = context.creatureFactory.make(&rager);
     creature.instanceId = his;
     context.map(mapMoltenCore, his).addObject(creature);
     creature.die(context.map(mapMoltenCore, his), context.unixTime);
@@ -1135,7 +1135,7 @@ unittest
     foreach (node; [a, b])
         node.data.waypoints.addEntryNode(defias.entry, 1, WaypointNode(1, -10, -380, 61));
     auto inCopy = a.map(mapDeadmines, copy);
-    auto hurt = a.makeCreature(&a.data.creatureSpawns[$ - 1]);
+    auto hurt = a.creatureFactory.make(&a.data.creatureSpawns[$ - 1]);
     hurt.instanceId = copy;
     hurt.values.set!UNIT_FIELD_HEALTH(7u);
     inCopy.addObject(hurt);
@@ -1146,7 +1146,7 @@ unittest
     opponentSpawn.x += 2;
     a.data.creatureSpawns ~= opponentSpawn;
     b.data.creatureSpawns ~= opponentSpawn;
-    auto opponent = a.makeCreature(&opponentSpawn);
+    auto opponent = a.creatureFactory.make(&opponentSpawn);
     opponent.instanceId = copy;
     inCopy.addObject(opponent);
     hurt.ai.attackedBy(inCopy.unit(opponent.guid), inCopy);

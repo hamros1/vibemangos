@@ -54,7 +54,7 @@ final class SpawnEditor
         // Load the other spawns first so addObject installs and returns this creature.
         map.loadCell(cellKeyAt(spawn.x, spawn.y));
         const index = registerCreatureSpawn(spawn);
-        auto creature = world.makeCreature(&env.worldData.creatureSpawns[index]);
+        auto creature = world.creatureFactory.make(&env.worldData.creatureSpawns[index]);
         if (creature is null)
             return null;
         creature.instanceId = map.instanceId;

@@ -965,7 +965,7 @@ unittest
         template_.minLevel = template_.maxLevel = 20;
         auto map = context.map(0);
         auto spawn = CreatureSpawn(91_070, creatureInnkeeper, map.id, at.x, at.y, at.z);
-        auto creature = context.makeCreature(&spawn);
+        auto creature = context.creatureFactory.make(&spawn);
         map.addObject(creature);
         creature.values.set!UNIT_FIELD_BASEATTACKTIME(0, 2000u);
         creature.values.set!UNIT_FIELD_BASEATTACKTIME(1, 2000u);
@@ -1104,7 +1104,7 @@ unittest
     fromSender.destination = to;
     toSender.destination = from;
     auto spawn = CreatureSpawn(91_060, creatureInnkeeper, from.id, at.x, at.y, at.z);
-    auto creature = source.makeCreature(&spawn);
+    auto creature = source.creatureFactory.make(&spawn);
     from.addObject(creature);
     creature.values.set!UNIT_FIELD_MINDAMAGE(20f);
     creature.values.set!UNIT_FIELD_MAXDAMAGE(20f);
@@ -1130,7 +1130,7 @@ unittest
         node.data.spells.spells[weaponSpell] = spell;
     }
     auto weaponSpawn = CreatureSpawn(91_067, creatureInnkeeper, from.id, at.x, at.y, at.z);
-    auto weaponUser = source.makeCreature(&weaponSpawn);
+    auto weaponUser = source.creatureFactory.make(&weaponSpawn);
     from.addObject(weaponUser);
     weaponUser.values.set!UNIT_FIELD_MINDAMAGE(20f);
     weaponUser.values.set!UNIT_FIELD_MAXDAMAGE(20f);
@@ -1142,7 +1142,7 @@ unittest
     assert(weaponUser.values.get!UNIT_FIELD_POWER1 == 80 && requests.length == 0, "only queued on the old owner");
 
     auto otherSpawn = CreatureSpawn(91_061, creatureInnkeeper, to.id, near.x, near.y, near.z);
-    auto other = owner.makeCreature(&otherSpawn);
+    auto other = owner.creatureFactory.make(&otherSpawn);
     to.addObject(other);
     ulong[] added, removed;
     from.takeInterest(added, removed);
@@ -1217,12 +1217,12 @@ unittest
     enemyTemplate.faction = humanFaction;
     source.data.creatureTemplates[ally] = enemyTemplate;
     auto extraSpawn = CreatureSpawn(91_068, ally, from.id, near.x, near.y + 0.5f, near.z);
-    auto extra = source.makeCreature(&extraSpawn);
+    auto extra = source.creatureFactory.make(&extraSpawn);
     from.addObject(extra);
     extra.values.set!UNIT_FIELD_HEALTH(200u);
     ++extraSpawn.guid;
     extraSpawn.y += 1;
-    auto outsideCap = source.makeCreature(&extraSpawn);
+    auto outsideCap = source.creatureFactory.make(&extraSpawn);
     from.addObject(outsideCap);
     outsideCap.values.set!UNIT_FIELD_HEALTH(200u);
     const beforeCleave = victim.player.values.get!UNIT_FIELD_HEALTH;

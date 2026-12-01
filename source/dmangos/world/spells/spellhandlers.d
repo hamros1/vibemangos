@@ -5904,7 +5904,7 @@ unittest
     auto proto = owner.data.creatureTemplates.edit(creatureInnkeeper);
     proto.minLootGold = proto.maxLootGold = 1;
     auto spawn = CreatureSpawn(91_000, creatureInnkeeper, 0, near.x + 2, near.y, near.z);
-    auto mob = owner.makeCreature(&spawn);
+    auto mob = owner.creatureFactory.make(&spawn);
     owner.map(0).addObject(mob);
     mob.values.set!UNIT_FIELD_LEVEL(20u);
     mob.values.set!UNIT_FIELD_RESISTANCES(school, 0u);

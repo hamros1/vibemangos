@@ -1081,7 +1081,7 @@ unittest
     auto varian = loggedIn(context, db, 7, "Varian", at);
     auto jaina = loggedIn(context, db, 8, "Jaina", at);
     CreatureSpawn spawn = {guid: 90200, entry: guildMaster, map: 0, x: at.x + 1, y: at.y, z: at.z};
-    auto npc = context.makeCreature(&spawn);
+    auto npc = context.creatureFactory.make(&spawn);
     context.map(0).addObject(npc);
     varian.read();
     jaina.read();

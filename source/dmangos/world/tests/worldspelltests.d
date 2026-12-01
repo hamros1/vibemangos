@@ -49,7 +49,7 @@ private Creature creatureBeside(imported!"dmangos.world.core.context".WorldConte
         t.faction = faction;
     context.data.creatureTemplates[entry] = t;
     CreatureSpawn spawn = {guid: guid, entry: entry, map: mapEasternKingdoms, x: here.x + 3, y: here.y, z: here.z};
-    auto creature = context.makeCreature(&spawn);
+    auto creature = context.creatureFactory.make(&spawn);
     context.map(mapEasternKingdoms).addObject(creature);
     return creature;
 }

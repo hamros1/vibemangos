@@ -706,7 +706,7 @@ unittest
     const cell = cellKeyAt(at.x, at.y);
     const spawn = CreatureSpawn(91_090, boar, 0, at.x, at.y, at.z, 0);
     second.data.creatureSpawns ~= spawn;
-    auto target = first.makeCreature(&spawn);
+    auto target = first.creatureFactory.make(&spawn);
     target.values.set!UNIT_FIELD_HEALTH(16u);
     target.values.set!UNIT_FIELD_RESISTANCES(0, 0u);
     oldRegion.addObject(target);
@@ -871,7 +871,7 @@ unittest
         const cell = cellKeyAt(at.x, at.y);
         const spawn = CreatureSpawn(91_096, boar, 0, at.x, at.y, at.z, 0);
         second.data.creatureSpawns ~= spawn;
-        auto target = first.makeCreature(&spawn);
+        auto target = first.creatureFactory.make(&spawn);
         target.values.set!UNIT_FIELD_HEALTH(24u);
         target.values.set!UNIT_FIELD_RESISTANCES(0, 0u);
         oldRegion.addObject(target);

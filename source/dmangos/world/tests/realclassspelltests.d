@@ -273,7 +273,7 @@ unittest
     {
         foreach (ref spawn; w.context.data.creatureSpawns)
             if (spawn.guid == guid)
-                return w.context.makeCreature(&spawn);
+                return w.context.creatureFactory.make(&spawn);
         return null;
     }
     auto spreader = spawned(604, 5237, -11256.5f, -358.5f);
