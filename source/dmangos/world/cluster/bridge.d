@@ -764,7 +764,7 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
     /// Another node's database script credits a player here.
     void scriptQuestCredit(ushort peer, const ref ScriptQuestCredit m)
     {
-        context.scriptQuestCreditArrived(m);
+        context.scriptCredits.arrived(m);
     }
 
     bool sendGroupLootRoll(ushort peer, const ref GroupLootRoll message)
