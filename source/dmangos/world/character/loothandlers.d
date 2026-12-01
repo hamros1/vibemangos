@@ -1333,7 +1333,7 @@ version (unittest)
     final class LootReplicaLink : Replicator
     {
         Map viewer;
-        void create(ushort, uint, ulong cell, ulong guid, const(ubyte)[] state)
+        void create(ushort, uint, ulong cell, ulong guid, const(ubyte)[] state, ulong ownership)
         {
             viewer.replicaCreated(2, cell, guid, state);
         }

@@ -1092,7 +1092,7 @@ unittest
     {
         Map destination;
         ushort sender;
-        void create(ushort, uint, ulong cell, ulong guid, const(ubyte)[] state)
+        void create(ushort, uint, ulong cell, ulong guid, const(ubyte)[] state, ulong ownership)
         {
             destination.replicaCreated(sender, cell, guid, state);
         }

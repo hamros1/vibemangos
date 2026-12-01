@@ -26,7 +26,7 @@ import dmangos.serialization : deserialize, LengthPrefix, serialize;
 @safe: // the compiler checks every function here
 
 /// Changes whenever a message changes; nodes speaking another version are turned away.
-enum ushort protocolVersion = 136; // a handoff's writes name their writer's process (`HandoffWrites.incarnation`)
+enum ushort protocolVersion = 137; // a player's presence and replica name its ownership generation
 
 /// Size of a frame header.
 enum frameHeaderSize = 16;
@@ -637,6 +637,9 @@ struct ReplicaCreate
     ulong cell;
     ulong guid;
     @LengthPrefix!uint ubyte[] state;
+    /// A player's ownership generation (`Player.ownership`); 0 for anything else: an earlier owner's create of it
+    /// does not replace a later's replica (audit 2026-12-01, cluster finding 8).
+    ulong ownership;
 }
 
 /// A replicated object's fields changed.
@@ -786,6 +789,8 @@ struct PresenceEntry
     ubyte security;      /// staff rank for who-list visibility
     @LengthPrefix!ubyte string autoReply; /// while away or busy
     @LengthPrefix!uint string staffRoles; /// role names shown by `.gm list`
+    /// Its ownership generation (`Player.ownership`): news of it from an earlier owner is not taken over a later's.
+    ulong ownership;
 }
 
 /// The players the sender simulates that changed (`entries`) or left (`gone`).
@@ -1457,7 +1462,7 @@ private enum ulong protocolFingerprint = () {
 }();
 
 /// The protocol version whose messages `protocolFingerprint` was recorded for, and the fingerprint.
-private enum recordedVersion = 136, recordedFingerprint = 0x4a0061468be6e52dUL;
+private enum recordedVersion = 137, recordedFingerprint = 0x290bd8a3c6ed794fUL;
 
 static assert(protocolVersion == recordedVersion && protocolFingerprint == recordedFingerprint,
     "the cluster messages (or protocolVersion) changed: if the messages changed, raise protocolVersion; then record "

@@ -848,7 +848,7 @@ unittest
     static final class CorpseReplicas : Replicator
     {
         Map observer;
-        void create(ushort peer, uint map, ulong cell, ulong guid, const(ubyte)[] state)
+        void create(ushort peer, uint map, ulong cell, ulong guid, const(ubyte)[] state, ulong ownership)
         {
             observer.replicaCreated(2, cell, guid, state);
         }

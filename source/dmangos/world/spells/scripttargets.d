@@ -624,7 +624,7 @@ unittest
     {
         Map receiver;
         this(Map receiver) { this.receiver = receiver; }
-        void create(ushort peer, uint, ulong cell, ulong guid, const(ubyte)[] state)
+        void create(ushort peer, uint, ulong cell, ulong guid, const(ubyte)[] state, ulong ownership)
         {
             assert(peer == 2);
             receiver.replicaCreated(1, cell, guid, state);

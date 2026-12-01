@@ -78,6 +78,7 @@ struct HandoffCarried
     uint build;              /// its client's
     uint moveOrderCounter;   /// the next number of a movement order its client acknowledges
     float[MoveType.max + 1] speeds; /// `.modify speed` included
+    ulong ownership;         /// its ownership generation (`Player.ownership`) there
 }
 
 mixin template InWorldHandlers()
@@ -545,7 +546,7 @@ private:
         // number: the next one goes on from there.
         plain = null;
         const carried = HandoffCarried(map.knownTo(player.guid), action, instanceId_, entryMap, entryPoint, address,
-            build, moveOrders.counter, player.speeds);
+            build, moveOrders.counter, player.speeds, player.ownership);
         encode(plain, carried);
         w.putBytes(plain);
         static foreach (part; imported!"std.traits".EnumMembers!Carried)
@@ -673,6 +674,8 @@ private:
             instanceId_ = dungeons.instanceFor(guid, character.map);
         refreshGmAccess();
         player = makePlayer(character, false);
+        if (player.ownership <= carried.ownership)
+            player.ownership = carried.ownership + 1; // a later owner than the one it came from
         player.movement = movement;
         player.speeds = speeds; // as the client has them; auras loaded below change them as they did there
         readCarried(CarriedRead.beforeWorld, r);

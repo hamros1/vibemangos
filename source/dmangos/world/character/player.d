@@ -188,6 +188,12 @@ final class Player : InventoryOwner
 {
     CharacterData data;
     ulong guid;
+    /**
+     * Its ownership generation in a cluster: higher with each node that simulates it (each login, and each handoff:
+     * the last one's plus one), so that news of it a node had before (its presence, its replica) gives way to the
+     * news of the node that has it now (audit 2026-12-01, cluster findings 7 and 8).
+     */
+    ulong ownership;
     UpdateValues values;
     Inventory inventory;
     MovementInfo movement;

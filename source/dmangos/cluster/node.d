@@ -145,7 +145,7 @@ interface ReplicationHandler
     void peerLinked(ushort peer);
     void peerLost(ushort peer);
     void interest(ushort peer, uint map, const(ulong)[] added, const(ulong)[] removed);
-    void replicaCreate(ushort peer, uint map, ulong cell, ulong guid, const(ubyte)[] state);
+    void replicaCreate(ushort peer, uint map, ulong cell, ulong guid, const(ubyte)[] state, ulong ownership);
     void replicaValues(ushort peer, uint map, ulong guid, const(ubyte)[] slots);
     void replicaMove(ushort peer, uint map, ulong guid, ushort opcode, const(ubyte)[] body_, const(ubyte)[] motion);
     void replicaRemove(ushort peer, uint map, ulong guid);
@@ -2003,7 +2003,7 @@ private:
             return replication.interest(peer, m.map, m.added, m.removed);
         case MessageType.replicaCreate:
             const m = decode!ReplicaCreate(payload);
-            return replication.replicaCreate(peer, m.map, m.cell, m.guid, m.state);
+            return replication.replicaCreate(peer, m.map, m.cell, m.guid, m.state, m.ownership);
         case MessageType.replicaValues:
             const m = decode!ReplicaValues(payload);
             return replication.replicaValues(peer, m.map, m.guid, m.slots);
