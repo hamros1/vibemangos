@@ -158,6 +158,70 @@ package(dmangos.world):
     package(dmangos.world) bool teleportTo(uint mapId, Position destination, const(AreaTriggerTeleport)* trigger = null,
         uint toInstance = uint.max, bool checked = false, bool requiresLiveBattleground = false)
     {
+        if (!mayGo(mapId, destination, trigger, toInstance, checked))
+            return false;
+        const mapEntry = env.clientData.maps.lookup(mapId);
+        // Five new dungeon or raid copies an hour (`WorldContext.instanceLimitReached`), game masters aside.
+        const entersCopy = dungeons.instanceable(mapId) && !mapEntry.isBattleground
+            && (me.player.data.map != mapId || (toInstance != uint.max && toInstance != me.instanceId_))
+            && !me.allowsStaff("staff.game_master");
+        if (dungeons.instanceable(mapId) && !dungeons.hostsDungeon(mapId))
+            return enterOnHost(mapId, destination, toInstance, requiresLiveBattleground);
+
+        // A backfill invite to a battle already underway can never create a fresh copy after a crash.
+        if ((mapEntry.isBattleground && dungeons.hostsDungeon(mapId) && !battlegrounds.mapReady(mapId))
+            || (requiresLiveBattleground && battlegrounds.find(toInstance) is null))
+        {
+            me.battlefield.refusedBattlegroundEntry(toInstance);
+            return refuse();
+        }
+
+        // Another node's ground on another map (a hearthstone, a graveyard, a GM's port): the player
+        // moves there first and is teleported there, so the client never sees a world this node does
+        // not simulate.
+        if (me.player.data.map != mapId && !checked && cluster.regionOwnerAround !is null && context.playerRelay !is null
+            && env.canWrite() && !me.transferring)
+        {
+            const owner = cluster.regionOwnerAround(mapId, destination, 0);
+            if (owner && owner != env.node)
+                return moveToOwner(owner, mapId, destination, toInstance);
+        }
+
+        // A raid's lockout: bound to another copy than the group's, it does not go in.
+        if (me.player.data.map != mapId && toInstance == uint.max && dungeons.lockedOutOfGroupRaid(me.player.guid, mapId))
+            return refuse();
+
+        // The client goes on with no movement flags. Another copy of the same dungeon is another map.
+        me.player.movement.flags = 0;
+        uint instance;
+        if (!pickInstance(mapId, toInstance, entersCopy, instance))
+            return false;
+        me.moveOrders.spellPull = typeof(me.moveOrders.spellPull).init;
+        if (me.player.data.map == mapId && instance == me.instanceId_)
+            teleportNear(destination);
+        else
+            teleportFar(mapId, destination, *mapEntry, instance, toInstance);
+        info!"%s: '%s' teleported to map %s (%.1f, %.1f, %.1f)"(me.remoteAddress, me.player.data.name, mapId, destination.x,
+            destination.y, destination.z);
+        return true;
+    }
+
+    /// The client told the teleport is aborted (`SMSG_TRANSFER_ABORTED`, by default "not found"); false.
+    private bool refuse(TransferAbortReason reason = TransferAbortReason.TRANSFER_ABORT_NOT_FOUND)
+    {
+        me.deliver(transferAborted(reason));
+        return false;
+    }
+
+    /**
+     * `teleportTo`'s checks: a valid place, a battleground's map only into the player's copy (leaving its copy for
+     * another map), and the entrance's requirements (`trigger`, the map's own entrance if none and not `checked`);
+     * `toInstance` the battleground's copy if it was none.
+     */
+    private bool mayGo(uint mapId, Position destination, ref const(AreaTriggerTeleport)* trigger, ref uint toInstance,
+        bool checked)
+    {
+
         const client = env.clientData;
         if (!client.isValidMapCoord(mapId, destination.x, destination.y, destination.z, destination.orientation))
         {
@@ -193,100 +257,78 @@ package(dmangos.world):
                 return false;
             }
         }
+        return true;
+    }
 
-        // Five new dungeon or raid copies an hour (`WorldContext.instanceLimitReached`), game masters aside.
-        const entersCopy = dungeons.instanceable(mapId) && !mapEntry.isBattleground
-            && (me.player.data.map != mapId || (toInstance != uint.max && toInstance != me.instanceId_))
-            && !me.allowsStaff("staff.game_master");
-        if (dungeons.instanceable(mapId) && !dungeons.hostsDungeon(mapId))
+    /**
+     * A dungeon another node hosts: the player moves to that node, which teleports it into its copy; asked first
+     * where the host decides (`askDungeonEntry`: a lockout, a full copy). True if it is on its way (or asked).
+     */
+    private bool enterOnHost(uint mapId, Position destination, uint toInstance, bool requiresLiveBattleground)
+    {
+        import dmangos.world.session.inworld : ArrivalAction;
+
+        const host = dungeons.dungeonHost(mapId);
+        if (host == 0 || context.playerRelay is null || !env.canWrite() || me.transferring)
         {
-            import dmangos.world.session.inworld : ArrivalAction;
+            // nobody hosts it this moment (its node is changing)
+            return refuse();
+        }
+        ArrivalAction action;
+        action.teleportMap = mapId;
+        action.teleportTo = destination;
+        action.teleportInstance = toInstance;
+        action.requiresLiveBattleground = requiresLiveBattleground;
+        if (dungeons.askDungeonEntry is null)
+        {
+            if (me.migrateTo(host, action))
+                return true;
+            return refuse(); // the database holds the move up
+        }
+        // The host decides (a lockout, a full copy): asked first, the player only moves to go in.
+        if (me.dungeonEntryAsked != MonoTime.init && env.now() - me.dungeonEntryAsked < 5.seconds)
+            return false; // one question at a time
+        me.dungeonEntryAsked = env.now();
+        const asked = me.player.guid;
+        dungeons.askDungeonEntry(host, me.player.guid, mapId, toInstance, me.allowsStaff("staff.game_master"),
+            (ubyte abort) {
+                me.dungeonEntryAsked = MonoTime.init;
+                if (me.player is null || me.player.guid != asked || me.state_ != WorldState.inWorld || me.transferring
+                    || teleporting != Teleport.none)
+                    return;
+                if (abort)
+                    return me.deliver(transferAborted(cast(TransferAbortReason) abort));
+                info!"%s: '%s' goes into map %s, which node %s hosts: moving there"(me.remoteAddress,
+                    me.player.data.name, mapId, host);
+                if (!me.migrateTo(host, action))
+                    me.deliver(transferAborted(TransferAbortReason.TRANSFER_ABORT_NOT_FOUND));
+            });
+        return true;
+    }
 
-            const host = dungeons.dungeonHost(mapId);
-            if (host == 0 || context.playerRelay is null || !env.canWrite() || me.transferring)
-            {
-                // nobody hosts it this moment (its node is changing)
-                me.deliver(transferAborted(TransferAbortReason.TRANSFER_ABORT_NOT_FOUND));
-                return false;
-            }
-            ArrivalAction action;
-            action.teleportMap = mapId;
-            action.teleportTo = destination;
-            action.teleportInstance = toInstance;
-            action.requiresLiveBattleground = requiresLiveBattleground;
-            if (dungeons.askDungeonEntry is null)
-            {
-                if (me.migrateTo(host, action))
-                    return true;
-                // the database holds the move up
-                me.deliver(transferAborted(TransferAbortReason.TRANSFER_ABORT_NOT_FOUND));
-                return false;
-            }
-            // The host decides (a lockout, a full copy): asked first, the player only moves to go in.
-            if (me.dungeonEntryAsked != MonoTime.init && env.now() - me.dungeonEntryAsked < 5.seconds)
-                return false; // one question at a time
-            me.dungeonEntryAsked = env.now();
-            const asked = me.player.guid;
-            dungeons.askDungeonEntry(host, me.player.guid, mapId, toInstance, me.allowsStaff("staff.game_master"),
-                (ubyte abort) {
-                    me.dungeonEntryAsked = MonoTime.init;
-                    if (me.player is null || me.player.guid != asked || me.state_ != WorldState.inWorld || me.transferring
-                        || teleporting != Teleport.none)
-                        return;
-                    if (abort)
-                        return me.deliver(transferAborted(cast(TransferAbortReason) abort));
-                    info!"%s: '%s' goes into map %s, which node %s hosts: moving there"(me.remoteAddress,
-                        me.player.data.name, mapId, host);
-                    if (!me.migrateTo(host, action))
-                        me.deliver(transferAborted(TransferAbortReason.TRANSFER_ABORT_NOT_FOUND));
-                });
+    /// Another node simulates where the player goes: it moves there first. True if it is on its way.
+    private bool moveToOwner(ushort owner, uint mapId, Position destination, uint toInstance)
+    {
+        import dmangos.world.session.inworld : ArrivalAction;
+
+        ArrivalAction action;
+        action.teleportMap = mapId;
+        action.teleportTo = destination;
+        action.teleportInstance = toInstance;
+        info!"%s: '%s' goes to map %s, where node %s simulates: moving there"(me.remoteAddress, me.player.data.name,
+            mapId, owner);
+        if (me.migrateTo(owner, action))
             return true;
-        }
+        return refuse(); // the database holds the move up
+    }
 
-        // A backfill invite to a battle already underway can never create a fresh copy after a crash.
-        if ((mapEntry.isBattleground && dungeons.hostsDungeon(mapId) && !battlegrounds.mapReady(mapId))
-            || (requiresLiveBattleground && battlegrounds.find(toInstance) is null))
-        {
-            me.battlefield.refusedBattlegroundEntry(toInstance);
-            me.deliver(transferAborted(TransferAbortReason.TRANSFER_ABORT_NOT_FOUND));
-            return false;
-        }
-
-        // Another node's ground on another map (a hearthstone, a graveyard, a GM's port): the player
-        // moves there first and is teleported there, so the client never sees a world this node does
-        // not simulate.
-        if (me.player.data.map != mapId && !checked && cluster.regionOwnerAround !is null && context.playerRelay !is null
-            && env.canWrite() && !me.transferring)
-        {
-            import dmangos.world.session.inworld : ArrivalAction;
-
-            const owner = cluster.regionOwnerAround(mapId, destination, 0);
-            if (owner && owner != env.node)
-            {
-                ArrivalAction action;
-                action.teleportMap = mapId;
-                action.teleportTo = destination;
-                action.teleportInstance = toInstance;
-                info!"%s: '%s' goes to map %s, where node %s simulates: moving there"(me.remoteAddress, me.player.data.name,
-                    mapId, owner);
-                if (me.migrateTo(owner, action))
-                    return true;
-                // the database holds the move up
-                me.deliver(transferAborted(TransferAbortReason.TRANSFER_ABORT_NOT_FOUND));
-                return false;
-            }
-        }
-
-        // A raid's lockout: bound to another copy than the group's, it does not go in.
-        if (me.player.data.map != mapId && toInstance == uint.max && dungeons.lockedOutOfGroupRaid(me.player.guid, mapId))
-        {
-            me.deliver(transferAborted(TransferAbortReason.TRANSFER_ABORT_NOT_FOUND));
-            return false;
-        }
-
-        // The client goes on with no movement flags. Another copy of the same dungeon is another map.
-        me.player.movement.flags = 0;
-        uint instance = toInstance;
+    /**
+     * The copy the player goes into (`instance`): the one asked for, its own on this map, or its bound one (a new one
+     * if none); false (the client told) if that copy is full or the player has entered too many copies this hour.
+     */
+    private bool pickInstance(uint mapId, uint toInstance, bool entersCopy, out uint instance)
+    {
+        instance = toInstance;
         if (instance == uint.max && me.player.data.map == mapId)
             instance = me.instanceId_;
         uint known;
@@ -296,15 +338,12 @@ package(dmangos.world):
             if (const most = mapId in env.worldData.instanceMaxPlayers)
                 if (auto there = maps.existingMap(mapId, known))
                     if (there.population >= *most)
-                    {
-                        me.deliver(transferAborted(TransferAbortReason.TRANSFER_ABORT_MAX_PLAYERS));
-                        return false;
-                    }
+                        return refuse(TransferAbortReason.TRANSFER_ABORT_MAX_PLAYERS);
         bool tooManyCopies()
         {
-            me.deliver(transferAborted(TransferAbortReason.TRANSFER_ABORT_TOO_MANY_INSTANCES));
-            return false;
+            return refuse(TransferAbortReason.TRANSFER_ABORT_TOO_MANY_INSTANCES);
         }
+
         bool admit(uint copy)
         {
             if (entersCopy && !dungeons.enteredInstance(me.account.id, copy))
@@ -321,72 +360,73 @@ package(dmangos.world):
         }
         else if (entersCopy && (!instance || !admit(instance)))
             return false;
-        me.moveOrders.spellPull = typeof(me.moveOrders.spellPull).init;
-        if (me.player.data.map == mapId && instance == me.instanceId_)
-        {
-            teleporting = Teleport.near;
-            me.player.movement.position = destination;
-            MovementInfo order = me.player.movement;
-            order.time = env.serverTime();
-            me.deliver(imported!"dmangos.protocol.movement".teleportAck(me.player.guid, me.moveOrders.counter++, order));
+        return true;
+    }
 
-            // The others see the jump; then visibility at the new place.
-            me.map.sendToWatchers(me, imported!"dmangos.protocol.movement".teleportSeen(me.player.guid, order));
-            me.map.relocated(me);
-            // The pet comes along.
-            if (me.pets.ownPet !is null && me.pets.ownPet.alive)
-            {
-                me.pets.onLeave();
-                me.pets.onArrival();
-            }
+    /// A teleport on the same map and copy: the client acknowledges it, the others see the jump.
+    private void teleportNear(Position destination)
+    {
+        teleporting = Teleport.near;
+        me.player.movement.position = destination;
+        MovementInfo order = me.player.movement;
+        order.time = env.serverTime();
+        me.deliver(imported!"dmangos.protocol.movement".teleportAck(me.player.guid, me.moveOrders.counter++, order));
+
+        // The others see the jump; then visibility at the new place.
+        me.map.sendToWatchers(me, imported!"dmangos.protocol.movement".teleportSeen(me.player.guid, order));
+        me.map.relocated(me);
+        // The pet comes along.
+        if (me.pets.ownPet !is null && me.pets.ownPet.alive)
+        {
+            me.pets.onLeave();
+            me.pets.onArrival();
+        }
+    }
+
+    /// A teleport to another map or copy: the player leaves its map, and the client loads the new world.
+    private void teleportFar(uint mapId, Position destination, const ref MapEntry mapEntry, uint instance, uint toInstance)
+    {
+        me.player.setTarget(0);
+        me.leaveMap(Leaving.farTeleport);
+        me.flushPlayerChanges();
+        if (ridingShip)
+        {
+            // The loading screen of a crossing: the ship and the map it leaves.
+            me.deliver(transferPendingByShip(mapId, ridingShipEntry, me.player.data.map));
         }
         else
+            me.send(ServerTransferPending(mapId));
+        me.auras.interrupt(AuraInterrupt.leaveWorld | AuraInterrupt.moving | AuraInterrupt.turning);
+        me.map.remove(me);
+        // From here on the character is saved at its destination (a dungeon: its instance).
+        teleporting = Teleport.far;
+        // Where it was before going into an instance, for `.instance exit`.
+        if (instance && me.instanceId_ == 0)
         {
-            me.player.setTarget(0);
-            me.leaveMap(Leaving.farTeleport);
-            me.flushPlayerChanges();
-            if (ridingShip)
-            {
-                // The loading screen of a crossing: the ship and the map it leaves.
-                me.deliver(transferPendingByShip(mapId, ridingShipEntry, me.player.data.map));
-            }
-            else
-                me.send(ServerTransferPending(mapId));
-            me.auras.interrupt(AuraInterrupt.leaveWorld | AuraInterrupt.moving | AuraInterrupt.turning);
-            me.map.remove(me);
-            // From here on the character is saved at its destination (a dungeon: its instance).
-            teleporting = Teleport.far;
-            // Where it was before going into an instance, for `.instance exit`.
-            if (instance && me.instanceId_ == 0)
-            {
-                me.entryMap = me.player.data.map;
-                me.entryPoint = me.player.position;
-            }
-            me.instanceId_ = instance;
-            if (mapEntry.isBattleground && instance == me.battlefield.battleground_.instance) // the copy starts with its first player
-            {
-                import dmangos.world.instances.bgqueue : battlegroundOfMap;
-
-                battlegrounds.open(instance, battlegroundOfMap(mapId));
-            }
-            if (toInstance != uint.max && !me.allowsStaff("staff.game_master"))
-                dungeons.bindOnEntering(me.player.guid, mapId, instance);
-            me.player.data.map = mapId;
-            me.player.movement.position = destination;
-            if (ridingShip)
-            {
-                // Aboard: the new world gives the place on the ship, and the player stays on it.
-                me.player.movement.flags = MovementFlags.onTransport;
-                me.player.movement.transportGuid = ridingShip;
-                me.player.movement.transportOffset = rideOffset;
-                me.send(ServerNewWorld(mapId, rideOffset.x, rideOffset.y, rideOffset.z, rideOffset.orientation));
-            }
-            else
-                me.send(ServerNewWorld(mapId, destination.x, destination.y, destination.z, destination.orientation));
+            me.entryMap = me.player.data.map;
+            me.entryPoint = me.player.position;
         }
-        info!"%s: '%s' teleported to map %s (%.1f, %.1f, %.1f)"(me.remoteAddress, me.player.data.name, mapId, destination.x,
-            destination.y, destination.z);
-        return true;
+        me.instanceId_ = instance;
+        if (mapEntry.isBattleground && instance == me.battlefield.battleground_.instance) // the copy starts with its first player
+        {
+            import dmangos.world.instances.bgqueue : battlegroundOfMap;
+
+            battlegrounds.open(instance, battlegroundOfMap(mapId));
+        }
+        if (toInstance != uint.max && !me.allowsStaff("staff.game_master"))
+            dungeons.bindOnEntering(me.player.guid, mapId, instance);
+        me.player.data.map = mapId;
+        me.player.movement.position = destination;
+        if (ridingShip)
+        {
+            // Aboard: the new world gives the place on the ship, and the player stays on it.
+            me.player.movement.flags = MovementFlags.onTransport;
+            me.player.movement.transportGuid = ridingShip;
+            me.player.movement.transportOffset = rideOffset;
+            me.send(ServerNewWorld(mapId, rideOffset.x, rideOffset.y, rideOffset.z, rideOffset.orientation));
+        }
+        else
+            me.send(ServerNewWorld(mapId, destination.x, destination.y, destination.z, destination.orientation));
     }
 
     /// Whether the player may pass an area trigger into a map, and if not, why (and the level, item or quest needed).
