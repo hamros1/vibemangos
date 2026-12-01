@@ -33,6 +33,7 @@ world/objects/gameobjecthandlers.d 27 actAtReplica auras battlefield cluster con
 world/objects/rituals.d 15 connection context deliver env fleet groupRelay groups ids map melee player players spells taxi travel
 world/session/queryhandlers.d 9 bags deliver env map melee player players secondsInWorld send
 world/session/scripthost.d 16 classRules context death env flushPlayerChanges gmActions instanceId_ map npcs player players remoteSpells scripting scripts spells unit
+world/session/settinghandlers.d 6 account deliver env flushPlayerChanges player remoteAddress
 world/social/auctionhandlers.d 9 account canUseItem deliver flushInventory flushPlayerChanges npcs player remoteAddress trading
 world/social/channelhandlers.d 4 context deliver env isStaff
 world/social/chathandlers.d 25 account allowsStaff auras battlefield cluster commands context deliver env floodLines floodTime flushPlayerChanges gmTargets grouping groups guild isStaff map player players remoteAddress security send systemMessage teleporting
