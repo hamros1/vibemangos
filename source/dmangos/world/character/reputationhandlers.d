@@ -227,7 +227,7 @@ final class Reputations
         import dmangos.world.combat.relations : isFriend, Relating;
 
         float discount = reputationPriceDiscount(factionTemplate);
-        if (me.honorRank.visualRank >= 3)
+        if (me.honor.honorRank.visualRank >= 3)
             if (const t = env.clientData.factionTemplates.lookup(factionTemplate))
                 if (isFriend(Relating(0, t, false, 0, 0, true), me.melee.relatingNow(), env.clientData))
                     discount -= 0.1f;

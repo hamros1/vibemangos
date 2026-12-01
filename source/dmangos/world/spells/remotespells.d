@@ -826,7 +826,7 @@ final class RemoteSpells
         {
             blow.remotePlayer = controller;
             blow.remotePlayerPvP = relation.hasFlag(UnitFlags.pvp);
-            const honor = controller && victim.kind == UnitKind.player ? victim.session.describeHonorVictim()
+            const honor = controller && victim.kind == UnitKind.player ? victim.session.honor.describeHonorVictim()
                 : HonorVictim.init;
             if (controller)
             {
@@ -1175,7 +1175,7 @@ final class RemoteSpells
         rollRemoteAreaDamage(result, spell, victim);
         if (!result.miss)
         {
-            const honor = victim.kind == UnitKind.player ? victim.session.describeHonorVictim() : HonorVictim.init;
+            const honor = victim.kind == UnitKind.player ? victim.session.honor.describeHonorVictim() : HonorVictim.init;
             auto blow = message.groundTick ? Blow.periodic(spell.casting.school)
                 : Blow.spell(spell.casting.school, result.critical);
             if (peer)
@@ -1462,7 +1462,7 @@ final class RemoteSpells
         auto copy = cast(Replica) victim.map.findObject(aura.caster);
         if (copy !is null && copy.fields.type == TypeId.player)
             blow.remotePlayerPvP = (copy.fields.get!UNIT_FIELD_FLAGS & UnitFlags.pvp) != 0;
-        const honor = victim.kind == UnitKind.player ? victim.session.describeHonorVictim() : HonorVictim.init;
+        const honor = victim.kind == UnitKind.player ? victim.session.honor.describeHonorVictim() : HonorVictim.init;
         const health = victim.health;
         const killed = dealRemoteDamage(victim, damage, blow);
         const loss = health > victim.health ? health - victim.health : 0;
@@ -1694,7 +1694,7 @@ final class RemoteSpells
                 caster.itemUse.wearOnHit();
         }
         if (peer && message.killed && imported!"dmangos.world.objects".isPlayerGuid(message.target))
-            caster.playerKilledByMe(HonorVictim(message.target, message.targetLevel, message.targetRace,
+            caster.honor.playerKilledByMe(HonorVictim(message.target, message.targetLevel, message.targetRace,
                 message.targetRank, message.targetVisualRank, message.honorless, Position(message.x, message.y, message.z)));
         else if (peer && !message.triggered && !message.suppressProcs && message.killed
             && message.targetLevel > grayLevel(caster.player.data.level))

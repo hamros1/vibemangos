@@ -615,7 +615,7 @@ final class ClassRules
                     castCustom(damage, targetGuid);
             return true;
         }
-        if (me.physicalClassDummy(spell, i, target, value)) // the warrior's, rogue's, hunter's (dmangos.world.spells.physicalclasses)
+        if (me.physicalClasses.physicalClassDummy(spell, i, target, value)) // the warrior's, rogue's, hunter's (dmangos.world.spells.physicalclasses)
             return true;
         if (me.petAuras.petAuraDummy(spell, targetGuid)) // Soul Link (dmangos.world.creatures.petauras)
             return true;
@@ -1010,7 +1010,7 @@ final class ClassRules
      */
     package(dmangos.world) void auraValues(const(SpellInfo)* spell, ref int[3] values)
     {
-        me.physicalClassAuraValues(spell, values); // Pathfinding (dmangos.world.spells.physicalclasses)
+        me.physicalClasses.auraValues(spell, values); // Pathfinding (dmangos.world.spells.physicalclasses)
         foreach (i; 0 .. 3)
         {
             const type = spell.casting.applyAuraName[i];
@@ -1121,7 +1121,7 @@ final class ClassRules
     /// This player's aura on `target` ended: Wyvern Sting's sleep leaves its poison.
     package(dmangos.world) void creatureAuraLost(Creature target, Aura aura)
     {
-        me.scorpidStingLost(target, aura); // Improved Scorpid Sting's stamina with it (dmangos.world.spells.physicalclasses)
+        me.physicalClasses.scorpidStingLost(target, aura); // Improved Scorpid Sting's stamina with it (dmangos.world.spells.physicalclasses)
         if (!target.alive || !ofFamily(aura.spell, SpellFamily.hunter, 0x10000) || !aura.has(AuraType.modStun))
             return;
         if (const poison = rankSpell(wyvernStingPoison, aura.spell.id))
@@ -1547,7 +1547,7 @@ final class ClassRules
     {
         // The warrior's, rogue's and hunter's (dmangos.world.spells.physicalclasses): Improved Sap's stealth.
         bool casts;
-        if (me.physicalClassProcTrigger(aura, c, casts))
+        if (me.physicalClasses.procTrigger(aura, c, casts))
             return casts;
         const spell = aura.spell;
         enum uint pyroclasmFirst = 18096;

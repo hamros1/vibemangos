@@ -735,7 +735,7 @@ package(dmangos.world):
                 if (apply)
                     me.classRules.shapeshifted(cast(ubyte) aura.misc(i));
                 if (apply && me.map !is null) // (in the world: a stance taken, not one put back at login)
-                    me.warriorStanceTaken();
+                    me.physicalClasses.warriorStanceTaken();
                 break;
             case AuraType.modRoot:
                 movement = true;

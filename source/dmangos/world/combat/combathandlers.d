@@ -146,7 +146,7 @@ final class Melee
             else if (attacker.kind == UnitKind.creature && attacker.creature.petOwner)
                 killer = playerOnMap(attacker.creature.petOwner);
             if (killer !is null && killer !is me)
-                killer.playerKilledByMe(me);
+                killer.honor.playerKilledByMe(me);
             if (auto copy = me.battlefield.current()) // the battleground counts the death and the kill
                 copy.playerKilled(victim: me.player.guid,
                     killer: killer !is null && killer !is me ? killer.player.guid : blow.remotePlayer);
