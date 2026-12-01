@@ -702,153 +702,177 @@ final class Writer
 private:
     void run()
     {
-        import core.time : msecs, MonoTime;
+        import core.time : MonoTime;
 
         MonoTime stoppingSince;
         for (;;)
         {
             Write[] batch;
             bool probe;
-            {
-                lock.lock_nothrow();
-                scope (exit)
-                    lock.unlock_nothrow();
-                while (queue.length == 0 && !stopping)
-                {
-                    const quiet = MonoTime.currTime - databaseAt;
-                    if (!probeAfterMs)
-                        work.wait();
-                    else if (quiet < probeAfterMs.msecs)
-                        work.wait(probeAfterMs.msecs - quiet);
-                    else
-                    {
-                        probe = true;
-                        break;
-                    }
-                }
-                if (probe)
-                {
-                    // Under no lease: it writes nothing but this stream's own row of the ledger.
-                    batch = [Write(probeSignature, 0, null, false, ++lastSeq)];
-                    probing = true;
-                    databaseAt = MonoTime.currTime;
-                }
-                else
-                {
-                    if (queue.length == 0)
-                        return;
-                    batch = queue;
-                    queue = null;
-                    latest = null;
-                    inFlight = batch.length;
-                    inFlightFrom = batch.length ? batch[0].seq : 0;
-                    progressAt = MonoTime.currTime;
-                    room.notifyAll();
-                }
-            }
+            if (!takeBatch(batch, probe))
+                return;
             if (logPath.length && !probe)
                 appendToLog(logPath, batch);
-            bool abandoned;
             foreach (ref w; batch)
-            {
-                if (w.replaced)
-                    continue;
-                for (uint attempt = 1;; ++attempt)
+                if (!w.replaced && writeOne(w, probe, stoppingSince))
                 {
-                    // Asked before the write is begun, and again in its transaction just before the commit.
-                    bool lapsed()
-                    {
-                        return w.writableUntil && (clock() >= atomicLoad(leaseUntil)
-                            || w.writableUntil <= atomicLoad(lapsedAt));
-                    }
-
-                    const outcome = lapsed() ? Outcome.fenced : carryOutLogged(db, ledger, stream, w, &lapsed);
-                    if (outcome == Outcome.fenced)
-                    {
-                        count((ref s) { ++s.refused; progressAt = MonoTime.currTime; });
-                        if (statistics.refused % 100 == 1)
-                            warning!"fenced: this node's lease has lapsed, so a queued '%s' was not written"(
-                                nameOf(w.signature));
-                        break;
-                    }
-                    if (outcome == Outcome.written)
-                    {
-                        count((ref s) {
-                            if (!probe)
-                                ++s.written;
-                            s.stalled = false;
-                            progressAt = databaseAt = MonoTime.currTime;
-                        });
-                        if (attempt > 1)
-                            info!"the database is back: writing again"();
-                        break;
-                    }
-                    if (outcome == Outcome.failed)
-                    {
-                        count((ref s) { ++s.failed; s.lastRefused = w.seq; progressAt = databaseAt = MonoTime.currTime; });
-                        keepFailed(w);
-                        break;
-                    }
-                    // The database is away: the same write again, after a while, so that the order holds.
-                    bool giveUp;
-                    {
-                        lock.lock_nothrow();
-                        scope (exit)
-                            lock.unlock_nothrow();
-                        ++stats.retried;
-                        stats.stalled = true;
-                        if (stopping && stoppingSince == MonoTime.init)
-                            stoppingSince = MonoTime.currTime;
-                        giveUp = stopping && MonoTime.currTime - stoppingSince >= giveUpAfterMs.msecs;
-                        if (!giveUp)
-                            pause.wait(retryDelayMs(attempt).msecs);
-                    }
-                    if (attempt == 1 || attempt % 20 == 0)
-                        warning!"the database is unavailable: a queued '%s' waits to be written (try %s)"(
-                            nameOf(w.signature), attempt);
-                    if (giveUp)
-                    {
-                        abandoned = true;
-                        break;
-                    }
+                    abandon();
+                    return;
                 }
-                if (abandoned)
-                    break;
-            }
-            if (abandoned)
-            {
-                error!"stopping with the database unavailable: the writes not yet written stay in %s, written at the next start"(
-                    logPath.length ? logPath : "(no log: they are lost)");
-                lock.lock_nothrow();
-                scope (exit)
-                    lock.unlock_nothrow();
-                if (logPath.length)
-                    appendToLog(logPath, queue); // queued meanwhile: after the batch, in order
-                inFlight = 0;
-                probing = false;
-                queue = null;
-                gaveUp = false;
-                finished.notifyAll();
-                return;
-            }
             if (logPath.length && !probe)
                 emptyLog(logPath);
+            batchDone(probe);
+        }
+    }
+
+    /**
+     * `run`'s next batch, waited for: the queue (now in flight), or a probe of the database's ledger row when it has
+     * been quiet for `probeAfterMs` (`probe`). False when stopping with nothing queued.
+     */
+    bool takeBatch(out Write[] batch, out bool probe)
+    {
+        import core.time : msecs, MonoTime;
+
+        lock.lock_nothrow();
+        scope (exit)
+            lock.unlock_nothrow();
+        while (queue.length == 0 && !stopping)
+        {
+            const quiet = MonoTime.currTime - databaseAt;
+            if (!probeAfterMs)
+                work.wait();
+            else if (quiet < probeAfterMs.msecs)
+                work.wait(probeAfterMs.msecs - quiet);
+            else
+            {
+                probe = true;
+                break;
+            }
+        }
+        if (probe)
+        {
+            // Under no lease: it writes nothing but this stream's own row of the ledger.
+            batch = [Write(probeSignature, 0, null, false, ++lastSeq)];
+            probing = true;
+            databaseAt = MonoTime.currTime;
+        }
+        else
+        {
+            if (queue.length == 0)
+                return false;
+            batch = queue;
+            queue = null;
+            latest = null;
+            inFlight = batch.length;
+            inFlightFrom = batch.length ? batch[0].seq : 0;
+            progressAt = MonoTime.currTime;
+            room.notifyAll();
+        }
+        return true;
+    }
+
+    /**
+     * One write, again and again while the database is away (so that the order holds), until it is written, fenced
+     * (the lease lapsed) or failed; true if the writer gives up on it, stopping with the database still away.
+     */
+    bool writeOne(ref Write w, bool probe, ref imported!"core.time".MonoTime stoppingSince)
+    {
+        import core.time : msecs, MonoTime;
+
+        for (uint attempt = 1;; ++attempt)
+        {
+            // Asked before the write is begun, and again in its transaction just before the commit.
+            bool lapsed()
+            {
+                return w.writableUntil && (clock() >= atomicLoad(leaseUntil)
+                    || w.writableUntil <= atomicLoad(lapsedAt));
+            }
+
+            const outcome = lapsed() ? Outcome.fenced : carryOutLogged(db, ledger, stream, w, &lapsed);
+            if (outcome == Outcome.fenced)
+            {
+                count((ref s) { ++s.refused; progressAt = MonoTime.currTime; });
+                if (statistics.refused % 100 == 1)
+                    warning!"fenced: this node's lease has lapsed, so a queued '%s' was not written"(
+                        nameOf(w.signature));
+                break;
+            }
+            if (outcome == Outcome.written)
+            {
+                count((ref s) {
+                    if (!probe)
+                        ++s.written;
+                    s.stalled = false;
+                    progressAt = databaseAt = MonoTime.currTime;
+                });
+                if (attempt > 1)
+                    info!"the database is back: writing again"();
+                break;
+            }
+            if (outcome == Outcome.failed)
+            {
+                count((ref s) { ++s.failed; s.lastRefused = w.seq; progressAt = databaseAt = MonoTime.currTime; });
+                keepFailed(w);
+                break;
+            }
+            // The database is away: the same write again, after a while, so that the order holds.
+            bool giveUp;
             {
                 lock.lock_nothrow();
                 scope (exit)
                     lock.unlock_nothrow();
-                if (probe)
-                {
-                    probing = false;
-                    continue;
-                }
-                inFlight = 0;
-                progressAt = MonoTime.currTime;
-                if (queue.length == 0)
-                    gaveUp = false;
-                finished.notifyAll();
+                ++stats.retried;
+                stats.stalled = true;
+                if (stopping && stoppingSince == MonoTime.init)
+                    stoppingSince = MonoTime.currTime;
+                giveUp = stopping && MonoTime.currTime - stoppingSince >= giveUpAfterMs.msecs;
+                if (!giveUp)
+                    pause.wait(retryDelayMs(attempt).msecs);
             }
+            if (attempt == 1 || attempt % 20 == 0)
+                warning!"the database is unavailable: a queued '%s' waits to be written (try %s)"(
+                    nameOf(w.signature), attempt);
+            if (giveUp)
+                return true;
         }
+        return false;
+    }
+
+    /// Stopping with the database away: what was not written stays in the log, written at the next start.
+    void abandon()
+    {
+        error!"stopping with the database unavailable: the writes not yet written stay in %s, written at the next start"(
+            logPath.length ? logPath : "(no log: they are lost)");
+        lock.lock_nothrow();
+        scope (exit)
+            lock.unlock_nothrow();
+        if (logPath.length)
+            appendToLog(logPath, queue); // queued meanwhile: after the batch, in order
+        inFlight = 0;
+        probing = false;
+        queue = null;
+        gaveUp = false;
+        finished.notifyAll();
+    }
+
+    /// A batch written: its writers are told (a probe only ends).
+    void batchDone(bool probe)
+    {
+        import core.time : MonoTime;
+
+        lock.lock_nothrow();
+        scope (exit)
+            lock.unlock_nothrow();
+        if (probe)
+        {
+            probing = false;
+            return;
+        }
+        inFlight = 0;
+        progressAt = MonoTime.currTime;
+        if (queue.length == 0)
+            gaveUp = false;
+        finished.notifyAll();
     }
 
     void count(scope void delegate(ref WriterStats) change)
