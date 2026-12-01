@@ -2026,47 +2026,7 @@ private:
     void updateOwnership(MonoTime now)
     {
         if (isCoordinator)
-        {
-            act(directory.tick(now));
-            authority.tick();
-            foreach (region; handOverAfterWait.keys) // released with no next owner: on to the one it has now
-            {
-                import std.algorithm.searching : canFind;
-
-                if (!authority.regions.canFind!(r => r.id == region))
-                    handOverAfterWait.remove(region); // merged into another since: its state went cold with it
-                else if (authority.grantedAfter(region))
-                {
-                    const bundle = handOverAfterWait[region];
-                    handOverAfterWait.remove(region);
-                    handOver(region, bundle);
-                }
-            }
-            if (authority.takeChanged())
-            {
-                const table = RegionTable(viewCoordinator, authority.version_, authority.regions.dup);
-                regions_.take(viewCoordinator, table.version_, table.regions.dup, id);
-                foreach (link; links)
-                    link.send(table);
-            }
-            if (quorumId)
-                regions_.grantUntil(election.validUntil(now));
-            if (newClaimsWaiting.length && now >= sessionGrantsFrom)
-            {
-                auto waiting = newClaimsWaiting;
-                newClaimsWaiting = null;
-                foreach (change; waiting)
-                    applySessionChange(change);
-            }
-            if (now >= idGrantsFrom && ids !is null)
-            {
-                foreach (peer, requests; idRequests)
-                    if (auto link = peer in links)
-                        foreach (request; requests)
-                            link.send(IdGrant(request.kind, ids.take(request.kind, request.count), request.count));
-                idRequests = null;
-            }
-        }
+            coordinate(now);
         else if (!quorumId && coordinatorId)
             if (auto link = coordinatorId in links)
                 if (link.peer.incarnation == regions_.coordinator && coordinatorId == regions_.coordinatorNode)
@@ -2075,6 +2035,68 @@ private:
         Region[] gained, lost;
         regions_.refresh(now, gained, lost);
         auto releases = regions_.releases();
+        announceRegions(now, gained, lost, releases);
+        forgetAnsweredReleases();
+        sendReleases(releases);
+
+        if (!isCoordinator && coordinatorId in links)
+            foreach (kind; pool_.wanted())
+                links[coordinatorId].send(IdRequest(kind, config.idBlock));
+        if (quorumId)
+            appliedOwnership = regions_.leaseHolds(now) ? regions_.latestVersion : 0;
+    }
+
+    /**
+     * The coordinator's turn: the directory's and the authority's ticks, regions released with no next owner handed
+     * over, a changed table published, the sessions' claims and the id blocks granted once members have reported.
+     */
+    private void coordinate(MonoTime now)
+    {
+        act(directory.tick(now));
+        authority.tick();
+        foreach (region; handOverAfterWait.keys) // released with no next owner: on to the one it has now
+        {
+            import std.algorithm.searching : canFind;
+
+            if (!authority.regions.canFind!(r => r.id == region))
+                handOverAfterWait.remove(region); // merged into another since: its state went cold with it
+            else if (authority.grantedAfter(region))
+            {
+                const bundle = handOverAfterWait[region];
+                handOverAfterWait.remove(region);
+                handOver(region, bundle);
+            }
+        }
+        if (authority.takeChanged())
+        {
+            const table = RegionTable(viewCoordinator, authority.version_, authority.regions.dup);
+            regions_.take(viewCoordinator, table.version_, table.regions.dup, id);
+            foreach (link; links)
+                link.send(table);
+        }
+        if (quorumId)
+            regions_.grantUntil(election.validUntil(now));
+        if (newClaimsWaiting.length && now >= sessionGrantsFrom)
+        {
+            auto waiting = newClaimsWaiting;
+            newClaimsWaiting = null;
+            foreach (change; waiting)
+                applySessionChange(change);
+        }
+        if (now >= idGrantsFrom && ids !is null)
+        {
+            foreach (peer, requests; idRequests)
+                if (auto link = peer in links)
+                    foreach (request; requests)
+                        link.send(IdGrant(request.kind, ids.take(request.kind, request.count), request.count));
+            idRequests = null;
+        }
+    }
+
+    /// The regions this node gained and lost told to the world (with the objects handed over for this grant); the
+    /// creatures of those it releases packed to go with them.
+    private void announceRegions(MonoTime now, Region[] gained, Region[] lost, Region[] releases)
+    {
         if (onCreatureRelease !is null)
             foreach (ref r; releases)
                 if (r.creature.spawn && r.id !in leaving && regions_.leaseHolds(now))
@@ -2100,6 +2122,11 @@ private:
             if (onOwnership !is null)
                 onOwnership(gained, lost, arrived, leaving);
         }
+    }
+
+    /// Releases sent to a coordinator are kept until a table shows the region no longer waiting on this node.
+    private void forgetAnsweredReleases()
+    {
         // A release goes to a coordinator that may die before taking it, and the one after asks again: what went
         // with it is kept until a table shows the region no longer waiting on this node at that epoch.
         foreach (region; releasesSent.keys)
@@ -2111,6 +2138,12 @@ private:
             if (!waiting)
                 releasesSent.remove(region);
         }
+    }
+
+    /// Each region this node releases goes to the coordinator (or is handed over, on the coordinator), once this
+    /// node's writes up to the release are in.
+    private void sendReleases(Region[] releases)
+    {
         foreach (ref r; releases)
         {
             // The next owner reads from the database what was saved of the region: not before this node's writes
@@ -2145,12 +2178,6 @@ private:
             leaving.remove(r.id);
             regions_.releaseDone(r);
         }
-
-        if (!isCoordinator && coordinatorId in links)
-            foreach (kind; pool_.wanted())
-                links[coordinatorId].send(IdRequest(kind, config.idBlock));
-        if (quorumId)
-            appliedOwnership = regions_.leaseHolds(now) ? regions_.latestVersion : 0;
     }
 
     /// Region ids for the log; with where they are, when there are only a few.
