@@ -381,18 +381,32 @@ Packet raidTargetList(const ulong[targetIconCount] icons)
 }
 
 /// `MSG_RAID_READY_CHECK`: the leader asks; and a member's answer (`state`), to the leader.
-Packet raidReadyCheck()
+Packet raidReadyCheck(ulong asker = 0)
 {
-    return Packet(Opcode.MSG_RAID_READY_CHECK, null);
+    // 2.4.3 names who asks (CMaNGOS-tbc `HandleRaidReadyCheckOpcode`)
+    static if (imported!"dmangos.clientversion".isTbc)
+    {
+        ByteWriter w;
+        w.put(asker);
+        return Packet(Opcode.MSG_RAID_READY_CHECK, w.data);
+    }
+    else
+        return Packet(Opcode.MSG_RAID_READY_CHECK, null);
 }
 
-/// ditto
+/// ditto: a member's answer (2.4.3's `MSG_RAID_READY_CHECK_CONFIRM`, to the whole group)
 Packet raidReadyCheckAnswer(ulong member, ubyte state)
 {
     ByteWriter w;
     w.put(member);
     w.put(state);
-    return Packet(Opcode.MSG_RAID_READY_CHECK, w.data);
+    return Packet(imported!"dmangos.clientversion".isTbc ? Opcode.MSG_RAID_READY_CHECK_CONFIRM : Opcode.MSG_RAID_READY_CHECK, w.data);
+}
+
+/// ditto: 2.4.3's leader's client ends the check, and the group is told
+Packet raidReadyCheckFinished()
+{
+    return Packet(Opcode.MSG_RAID_READY_CHECK_FINISHED, null);
 }
 
 /// `SMSG_MEETINGSTONE_IN_PROGRESS`: the stone still looks for members; `SMSG_MEETINGSTONE_COMPLETE`: the party is

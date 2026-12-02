@@ -35,7 +35,8 @@ enum float impAttackDistance = 25;
 enum uint unitFlagPetRename = 0x10, unitFlagPetAbandon = 0x20;
 
 /// `UNIT_BYTE2_FLAG_SUPPORTABLE | UNIT_BYTE2_FLAG_AURAS`
-enum ubyte petByte2Flags = 0x08 | 0x10;
+/// (2.4.3 reads this byte as the debuff limit: a player's pet takes the player-controlled one, 0x28)
+enum ubyte petByte2Flags = imported!"dmangos.clientversion".isTbc ? 0x28 : 0x08 | 0x10;
 
 /// A hunter pet's happiness: its most, and a tamed beast's.
 enum uint maxHappiness = 1_050_000, tamedHappiness = 166_500;
@@ -2142,7 +2143,7 @@ final class Pets
         if (state.type != PetType.hunter)
             return;
         if (!validPetName(request.name) || (toLowerName(request.name) in env.worldData.reservedNames) !is null)
-            return me.deliver(imported!"dmangos.protocol.pet".petNameInvalid());
+            return me.deliver(imported!"dmangos.protocol.pet".petNameInvalid(request.name));
         state.name = request.name;
         state.renamed = true;
         pet.values.set!UNIT_FIELD_FLAGS(pet.values.get!UNIT_FIELD_FLAGS & ~unitFlagPetRename);

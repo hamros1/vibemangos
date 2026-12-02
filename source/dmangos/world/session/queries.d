@@ -316,6 +316,7 @@ struct WhoEntry
     uint level, classId, race, zone;
     uint team;
     uint security;
+    ubyte gender;
 }
 
 /**
@@ -370,7 +371,7 @@ imported!"dmangos.protocol.packet".Packet whoList(const ref ClientWho request, c
         }
         if (++matches > 49)
             continue;
-        shown ~= WhoShown(p.name, p.guild, p.level, p.classId, p.race, p.zone);
+        shown ~= WhoShown(p.name, p.guild, p.level, p.classId, p.race, p.zone, p.gender);
     }
     if (maxReturns && matches > maxReturns)
         matches = maxReturns;

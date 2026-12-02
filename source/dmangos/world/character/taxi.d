@@ -32,7 +32,7 @@ enum TaxiReply : uint
 }
 
 /// Whether the mask has node `id`.
-bool knowsNode(const uint[8] mask, uint id) pure nothrow @nogc @safe
+bool knowsNode(const uint[imported!"dmangos.world.core.defines".taxiMaskSize] mask, uint id) pure nothrow @nogc @safe
 {
     if (id == 0 || id > 8 * 32)
         return false;
@@ -40,7 +40,7 @@ bool knowsNode(const uint[8] mask, uint id) pure nothrow @nogc @safe
 }
 
 /// Adds node `id` to the mask: true if it was not known.
-bool learnNode(ref uint[8] mask, uint id) pure nothrow @nogc @safe
+bool learnNode(ref uint[imported!"dmangos.world.core.defines".taxiMaskSize] mask, uint id) pure nothrow @nogc @safe
 {
     if (id == 0 || id > 8 * 32 || knowsNode(mask, id))
         return false;
@@ -264,7 +264,7 @@ unittest
 
     assert(nearestTaxiNode(client, Position(90, 5, 0), 0, Team.alliance) == 5);
     assert(nearestTaxiNode(client, Position(90, 5, 0), 0, Team.horde) == 0, "no Horde mounts here");
-    uint[8] mask;
+    uint[imported!"dmangos.world.core.defines".taxiMaskSize] mask;
     assert(learnNode(mask, 5) && !learnNode(mask, 5) && knowsNode(mask, 5) && mask[0] == 0x10);
 
     TaxiFlight f;

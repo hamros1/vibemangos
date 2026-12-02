@@ -185,12 +185,26 @@ package(dmangos.world):
         if (request.state.isNull)
         {
             if (group.isLeader(me.player.guid) || group.isAssistant(me.player.guid))
-                group.broadcast(imported!"dmangos.protocol.group".raidReadyCheck());
+                group.broadcast(imported!"dmangos.protocol.group".raidReadyCheck(me.player.guid));
             return;
         }
         const state = request.state.get;
         const answer = imported!"dmangos.protocol.group".raidReadyCheckAnswer(me.player.guid, state);
-        context.deliverTo(group.leader, answer.opcode, answer.body_);
+        // 2.4.3 tells the whole group; 1.12 the leader
+        static if (imported!"dmangos.clientversion".isTbc)
+            group.broadcast(answer);
+        else
+            context.deliverTo(group.leader, answer.opcode, answer.body_);
+    }
+
+    /// 2.4.3: the leader's client ends the ready check; the group's are told.
+    @Handles(Opcode.MSG_RAID_READY_CHECK_FINISHED, WorldState.inWorld)
+    void handleRaidReadyCheckFinished()
+    {
+        static if (imported!"dmangos.clientversion".isTbc)
+            if (auto group = groups.of(me.player.guid))
+                if (group.isLeader(me.player.guid) || group.isAssistant(me.player.guid))
+                    group.broadcast(imported!"dmangos.protocol.group".raidReadyCheckFinished());
     }
 
     /// A member's stats; one another node simulates is asked for them there.

@@ -42,6 +42,7 @@ enum MailError : uint
     notYourTeam = 5,
     internalError = 6,
     recipientCapReached = 15,
+    tooManyAttachments = 18, /// 2.4.3's (CMaNGOS-tbc `MAIL_ERR_TOO_MANY_ATTACHMENTS`)
     attachmentInvalid = 19,
 }
 
@@ -128,10 +129,17 @@ package(dmangos.world):
         const mailbox = request.mailbox;
         string receiverName = request.receiver;
         const subject = request.subject, body = request.body_;
-        const itemGuid = request.item;
+        // (2.4.3's letter may carry 12 items: one is kept per letter here, and more are refused.)
+        static if (imported!"dmangos.clientversion".isTbc)
+            const itemGuid = request.items.length ? request.items[0].guid : 0;
+        else
+            const itemGuid = request.item;
         const money = request.money, cod = request.cashOnDelivery;
         if (!nearMailbox(mailbox) || receiverName.length == 0)
             return;
+        static if (imported!"dmangos.clientversion".isTbc)
+            if (request.items.length > 1)
+                return sendMailResult(0, MailAction.send, MailError.tooManyAttachments);
         const receiver = normalizePlayerName(receiverName) ? env.worldDatabase.characterGuid(receiverName) : 0;
         if (receiver == 0)
             return sendMailResult(0, MailAction.send, MailError.recipientNotFound);
@@ -222,7 +230,7 @@ package(dmangos.world):
                 has ? item.get.entry : 0u, has ? cast(uint) item.get.randomPropertyId : 0u,
                 cast(ubyte)(has ? item.get.count : 0), proto is null ? 0u : proto.maxDurability,
                 has ? item.get.durability : 0u, m.money, m.cod, m.checked,
-                cast(float)(m.expireTime - now) / (24 * 60 * 60), m.templateId);
+                cast(float)(m.expireTime - now) / (24 * 60 * 60), m.templateId, cast(uint) m.itemGuid);
         }
         me.deliver(mailList(shown));
     }

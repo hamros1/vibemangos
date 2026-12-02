@@ -495,6 +495,9 @@ final class Rituals
         if (imported!"dmangos.world.gm.admin".acceptGmSummonOffer(me))
             return;
         const summoner = response.summoner;
+        static if (imported!"dmangos.clientversion".isTbc)
+            if (!response.agree)
+                return;
         if (!me.player.alive || me.melee.inCombat)
             return;
         const point = summonPoint;

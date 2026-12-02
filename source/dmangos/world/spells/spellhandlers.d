@@ -4048,7 +4048,7 @@ package(dmangos.world):
     /// An instant kill: `SMSG_SPELLINSTAKILLLOG` around, and damage of all the target's health.
     package void instakill(const(SpellInfo)* spell, ulong target)
     {
-        const killLog = imported!"dmangos.protocol.spell".instakillLog(target, spell.id);
+        const killLog = imported!"dmangos.protocol.spell".instakillLog(target, spell.id, me.player.guid);
         if (auto creature = cast(Creature) me.map.findObject(target))
         {
             if (!creature.alive)

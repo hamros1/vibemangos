@@ -14,19 +14,21 @@ enum maxPlayerName = 12;
 /// The longest name normalization accepts.
 enum maxInternalPlayerName = 15;
 
-/// The character creation response codes for names.
+/// The character creation response codes for names (2.4.3 renumbered them: CMaNGOS-tbc `ResponseCodes`).
 enum CharNameResult : ubyte
 {
-    CHAR_NAME_SUCCESS = 0x50,
-    CHAR_NAME_FAILURE = 0x4F,
-    CHAR_NAME_NO_NAME = 0x43,
-    CHAR_NAME_TOO_SHORT = 0x44,
-    CHAR_NAME_TOO_LONG = 0x45,
-    CHAR_NAME_INVALID_CHARACTER = 0x46,
-    CHAR_NAME_MIXED_LANGUAGES = 0x47,
-    CHAR_NAME_PROFANE = 0x48,
-    CHAR_NAME_RESERVED = 0x49,
+    CHAR_NAME_SUCCESS = isTbc ? 0x4A : 0x50,
+    CHAR_NAME_FAILURE = isTbc ? 0x4B : 0x4F,
+    CHAR_NAME_NO_NAME = isTbc ? 0x4C : 0x43,
+    CHAR_NAME_TOO_SHORT = isTbc ? 0x4D : 0x44,
+    CHAR_NAME_TOO_LONG = isTbc ? 0x4E : 0x45,
+    CHAR_NAME_INVALID_CHARACTER = isTbc ? 0x4F : 0x46,
+    CHAR_NAME_MIXED_LANGUAGES = isTbc ? 0x50 : 0x47,
+    CHAR_NAME_PROFANE = isTbc ? 0x51 : 0x48,
+    CHAR_NAME_RESERVED = isTbc ? 0x52 : 0x49,
 }
+
+private enum isTbc = imported!"dmangos.clientversion".isTbc;
 
 /**
  * `normalizePlayerName`: first letter upper case, the rest lower case.

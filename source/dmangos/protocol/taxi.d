@@ -25,7 +25,7 @@ Packet newTaxiPath()
 }
 
 /// `SMSG_SHOWTAXINODES`: the map at flight master `npc`, at node `node`, with the nodes known (`mask`, a bit each).
-Packet showTaxiNodes(ulong npc, uint node, const uint[8] mask)
+Packet showTaxiNodes(ulong npc, uint node, const uint[imported!"dmangos.world.core.defines".taxiMaskSize] mask)
 {
     ByteWriter w;
     w.put(1u);

@@ -65,7 +65,8 @@ struct ClientBug
 /// `CMSG_GMTICKET_CREATE`: where the player is, and the text.
 struct ClientTicketCreate
 {
-    ubyte category;
+    static if (!imported!"dmangos.clientversion".isTbc)
+        ubyte category; /// (2.4.3 has none; a chat log follows its text: CMaNGOS-tbc `HandleGMTicketCreateOpcode`)
     uint map;
     float x, y, z;
     @CString string text;

@@ -536,6 +536,8 @@ enum Opcode : uint
     MSG_MOVE_TIME_SKIPPED = 0x319,
     MSG_RAID_TARGET_UPDATE = 0x321,
     MSG_RAID_READY_CHECK = 0x322,
+    MSG_RAID_READY_CHECK_CONFIRM = 0x3AE,  /// (2.4.3's) a member's answer, to the whole group
+    MSG_RAID_READY_CHECK_FINISHED = 0x3C5, /// (2.4.3's) the leader's client closes the check
     SMSG_PET_ACTION_SOUND = 0x324,
     SMSG_SPELLINSTAKILLLOG = 0x32F,
     SMSG_EXPECTED_SPAM_RECORDS = 0x332,
@@ -721,7 +723,7 @@ enum ChatTag : ubyte
     CHAT_TAG_NONE = 0,
     CHAT_TAG_AFK = 1,
     CHAT_TAG_DND = 2,
-    CHAT_TAG_GM = 3,
+    CHAT_TAG_GM = imported!"dmangos.clientversion".isTbc ? 4 : 3, /// (2.4.3's tag is a mask: 3 would be AFK and DND)
 }
 
 /// The language a message is spoken in.

@@ -69,9 +69,38 @@ unittest
 Packet weather(uint type, float grade, uint sound)
 {
     ByteWriter w;
-    w.put(type);
+    // 2.4.3 sends the weather's state, from its type and grade, and no sound (CMaNGOS-tbc and OregonCore
+    // `Weather::GetWeatherState`, `SendWeatherUpdateToPlayer`).
+    static if (imported!"dmangos.clientversion".isTbc)
+        w.put(weatherState(type, grade));
+    else
+        w.put(type);
     w.put(grade);
-    w.put(sound);
+    static if (!imported!"dmangos.clientversion".isTbc)
+        w.put(sound);
     w.put(ubyte(0)); // 0: a smooth change
     return Packet(Opcode.SMSG_WEATHER, w.data);
+}
+
+/// 2.4.3's `WeatherState` of weather `type` (fine, rain, snow, storm) at `grade` (CMaNGOS-tbc `GetWeatherState`).
+uint weatherState(uint type, float grade) pure nothrow @nogc @safe
+{
+    enum uint fine = 0, lightRain = 3, mediumRain = 4, heavyRain = 5, lightSnow = 6, mediumSnow = 7, heavySnow = 8,
+        lightSandstorm = 22, mediumSandstorm = 41, heavySandstorm = 42;
+    if (grade < 0.27f)
+        return fine;
+    const step = grade < 0.40f ? 0 : grade < 0.70f ? 1 : 2;
+    static immutable uint[3][3] states = [[lightRain, mediumRain, heavyRain], [lightSnow, mediumSnow, heavySnow],
+        [lightSandstorm, mediumSandstorm, heavySandstorm]];
+    switch (type)
+    {
+    case 1: case 2: case 3: return states[type - 1][step];
+    default: return fine;
+    }
+}
+
+unittest
+{
+    assert(weatherState(1, 0.2f) == 0 && weatherState(1, 0.3f) == 3 && weatherState(2, 0.5f) == 7);
+    assert(weatherState(3, 0.9f) == 42);
 }

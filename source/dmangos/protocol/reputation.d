@@ -69,6 +69,8 @@ struct StandingChange
 Packet factionStanding(const(StandingChange)[] changes)
 {
     ByteWriter w;
+    static if (imported!"dmangos.clientversion".isTbc)
+        w.put(0.0f); // 2.4.3: the refer-a-friend bonus (CMaNGOS-tbc and OregonCore `ReputationMgr::SendState`)
     w.put(cast(uint) changes.length);
     foreach (c; changes)
     {

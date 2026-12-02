@@ -223,6 +223,7 @@ final class Guilding
             const guid = ids.playerGuid(m.guid);
             ubyte level = m.level, classId = m.classId;
             uint zone = m.zone;
+            ubyte gender; // (kept only while online; OregonCore sends 0 always)
             bool online;
             if (auto here = players.onlinePlayer(guid))
             {
@@ -230,6 +231,7 @@ final class Guilding
                 level = cast(ubyte) here.character.data.level;
                 classId = here.character.data.classId;
                 zone = here.character.data.zone;
+                gender = here.character.data.gender;
             }
             else if (auto remote = players.remotePlayer(guid))
             {
@@ -237,10 +239,11 @@ final class Guilding
                 level = remote.entry.level;
                 classId = remote.entry.classId;
                 zone = remote.entry.zone;
+                gender = remote.entry.gender;
             }
             members ~= RosterMember(guid, online, m.name, m.rank, level, classId, zone,
                 online ? 0 : cast(float)((env.unixTime - m.logoutTime) / 86_400.0), m.publicNote,
-                seesOfficerNotes ? m.officerNote : "");
+                seesOfficerNotes ? m.officerNote : "", gender);
         }
         return guildRoster(g.motd, g.info, rights, members);
     }

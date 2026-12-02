@@ -142,7 +142,7 @@ Packet nonMeleeDamageLog(ulong target, ulong attacker, uint spell, uint damage, 
     w.putPackedGuid(attacker);
     w.put(spell);
     w.put(damage);
-    w.put(cast(ubyte) school);
+    w.put(cast(ubyte) imported!"dmangos.protocol.combat".schoolOnWire(school));
     w.put(absorb);
     w.put(resist);
     w.put(ubyte(periodic));
@@ -162,6 +162,8 @@ Packet healLog(ulong target, ulong caster, uint spell, uint amount, bool crit)
     w.put(spell);
     w.put(amount);
     w.put(ubyte(crit));
+    static if (imported!"dmangos.clientversion".isTbc)
+        w.put(ubyte(0)); // 2.4.3 (CMaNGOS-tbc and OregonCore `SendHealSpellLog`)
     return Packet(Opcode.SMSG_SPELLHEALLOG, w.data.dup);
 }
 
@@ -375,9 +377,11 @@ Packet channelUpdate(ulong caster, uint ms)
 }
 
 /// `SMSG_SPELLINSTAKILLLOG`: `spell` killed `target` outright.
-Packet instakillLog(ulong target, uint spell)
+Packet instakillLog(ulong target, uint spell, ulong caster = 0)
 {
     ByteWriter w;
+    static if (imported!"dmangos.clientversion".isTbc)
+        w.put(caster); // 2.4.3: the caster first (CMaNGOS-tbc and OregonCore)
     w.put(target);
     w.put(spell);
     return Packet(Opcode.SMSG_SPELLINSTAKILLLOG, w.data);
