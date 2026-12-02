@@ -305,8 +305,9 @@ final class ServiceHost
             decode(state, handoff);
         if (auto old = kind in hosted)
             old.stop();
-        hosted[kind] = (*starter)(handoff.state);
         newsFrom[kind] = NewsMark(epoch, 0);
+        auto started = (*starter)(handoff.state); // (made first: one that saves as it starts is not yet hosted)
+        hosted[kind] = started;
         foreach (ref answer; handoff.answers)
             if (answer.key.kind == kind)
                 rememberAnswer(answer.key, answer.reply);
@@ -329,7 +330,7 @@ final class ServiceHost
     ubyte[] snapshot(ServiceKind kind)
     {
         auto h = kind in hosted;
-        if (h is null)
+        if (h is null || *h is null)
             return null;
         ServiceHandoff handoff;
         handoff.state = h.save();
