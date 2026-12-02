@@ -100,13 +100,16 @@ struct ClientPlayerName
 
 /**
  * `SMSG_CONTACT_LIST` (2.4.3, on 1.12's `SMSG_FRIEND_LIST` number): friends and ignored players in one list, each with
- * its flags (1 friend, 2 ignored) and a note (none kept yet), a friend with its state (CMaNGOS-tbc `SendSocialList`).
+ * its flags (1 friend, 2 ignored) and a note (none kept yet), a friend with its state. Its first field says which
+ * lists it is (1 friends, 2 ignored, 4 muted): 7, all of them, as OregonCore and SunstriderCore send the whole list
+ * (CMaNGOS-tbc names only those it has entries in).
  */
 Packet contactList(const(Friend)[] friends, const(ulong)[] ignored)
 {
     enum uint friendFlag = 0x1, ignoredFlag = 0x2;
+    enum uint everyList = 0x7; // friends, ignored, muted: the whole list
     ByteWriter w;
-    w.put((friends.length ? friendFlag : 0) | (ignored.length ? ignoredFlag : 0)); // which lists it holds
+    w.put(everyList);
     w.put(cast(uint)(friends.length + ignored.length));
     foreach (ref f; friends)
     {
@@ -133,6 +136,6 @@ Packet contactList(const(Friend)[] friends, const(ulong)[] ignored)
 unittest
 {
     const packet = contactList([Friend(7, FriendInfo(FriendStatus.offline))], [9]);
-    assert(packet.body_ == [3, 0, 0, 0, 2, 0, 0, 0, 7, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0,
+    assert(packet.body_ == [7, 0, 0, 0, 2, 0, 0, 0, 7, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0,
         9, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0]);
 }
