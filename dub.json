@@ -44,6 +44,19 @@
 			]
 		},
 		{
+			"name": "worldserver-tbc",
+			"targetType": "executable",
+			"targetName": "worldserver-tbc",
+			"mainSourceFile": "source/dmangos/world/main.d",
+			"sourcePaths": ["source"],
+			"versions": ["ClientTbc"],
+			"excludedSourceFiles": [
+				"source/dmangos/auth/main.d",
+				"source/dmangos/extractor/main.d",
+				"source/dmangos/loadgen/main.d"
+			]
+		},
+		{
 			"name": "extractor",
 			"targetType": "executable",
 			"targetName": "extractor",

@@ -70,6 +70,9 @@ stage "functions over 120 lines, against tools/harness/length-uses.txt"
 python3 "$REPO/tools/harness/length-lint.py" || { echo "FAIL: a function grew past its recorded length (docs/DESIGN-AUDIT.md, C5)"; kill $servers_pid $unit_pid 2>/dev/null; exit 1; }
 stage "the script API, against tools/harness/script-api.txt"
 python3 "$REPO/tools/harness/api-lint.py" || { echo "FAIL: the script API changed (docs/SCRIPTING.md, \"The API is frozen\")"; kill $servers_pid $unit_pid 2>/dev/null; exit 1; }
+stage "the 2.4.3 world server compiles (dub configuration worldserver-tbc: version ClientTbc; docs/VERSIONS.md)"
+(cd "$REPO" && dmd -o- -verrors=0 -version=Have_dmangos -version=ClientTbc -Isource -i=dmangos source/dmangos/world/main.d) \
+    > "$H/tbc-compile.log" 2>&1 || { grep -v Deprecation "$H/tbc-compile.log" | head -20; echo "FAIL: the 2.4.3 world server does not compile"; kill $servers_pid $unit_pid 2>/dev/null; exit 1; }
 stage "names defined twice in Character"
 python3 "$REPO/tools/harness/mixin-names.py" || { echo "FAIL: a name is defined twice in Character"; kill $servers_pid $unit_pid 2>/dev/null; exit 1; }
 db_start || exit 1

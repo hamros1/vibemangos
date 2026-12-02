@@ -51,9 +51,11 @@ struct ServerAuthSuccess
     uint billingTimeRemaining;
     ubyte billingPlanFlags;
     uint billingTimeRested;
+    static if (imported!"dmangos.clientversion".isTbc)
+        ubyte expansion = imported!"dmangos.clientversion".expansionLevel; /// 2.4.3: the account's expansion
 }
 
-static assert(wireSize!ServerAuthSuccess == 10);
+static assert(wireSize!ServerAuthSuccess == (imported!"dmangos.clientversion".isTbc ? 11 : 10));
 
 /// `SMSG_ADDON_INFO`; the body is built by `dmangos.world.session.addons`.
 struct ServerAddonInfo

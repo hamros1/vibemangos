@@ -11,6 +11,23 @@ its locale's archives, `Data/<locale>/`): `extractor -i CLIENT -o OUTPUT -e 2` w
 216 fields, the `gt*` tables of combat ratings, crit and regeneration), the primary source for 2.4.3's numbers. Its
 terrain is not read yet.
 
+## How a version is chosen
+
+One build per client version: the world server's version is chosen when it is built (a build configuration), so its
+update fields and opcodes stay compile-time constants and the 1.12 server stays as it is. The login server is one for
+every version: it reads the client's build in its logon challenge and answers in that build's layout
+(`protocol/grunt.d`: `isTbcBuild`).
+
+## Where 2.4.3 stands
+
+| step | state |
+|---|---|
+| its data (DBC files) | extracted (above) |
+| login and realm list | spoken (`ServerLogonProofTbc`, `ServerReconnectProofTbc`, `ServerRealmListTbc`); build 8606 in `allowed_builds` lets it in |
+| world handshake (header encryption, auth response, characters) | begun in the `worldserver-tbc` build (`dmangos.clientversion.isTbc`): its header key (`tbcHeaderKey`), the expansion in the auth response, the enchantment in each slot of the character list (0 until 2.4.3's enchantments are loaded); check.sh compiles it |
+| entering the world (update fields, movement, login packets) | not started |
+| its data loaded (DBC layouts, a 2.4.3 world database) | not started |
+
 ## The database schemas
 
 **Source.** CMaNGOS's base schemas: `sql/base/mangos.sql` and `sql/base/characters.sql` of mangos-classic and of
