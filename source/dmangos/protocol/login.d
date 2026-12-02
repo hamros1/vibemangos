@@ -100,3 +100,14 @@ Packet unlearnSpells()
 {
     return Packet(Opcode.SMSG_SEND_UNLEARN_SPELLS, [ubyte(0), 0, 0, 0]);
 }
+
+/// `SMSG_REALM_SPLIT` (2.4.3): the answer to `CMSG_REALM_SPLIT`: the client's number back, the realm not split (0),
+/// and a date (CMaNGOS-tbc's, OregonCore's).
+Packet realmSplit(uint asked)
+{
+    ByteWriter w;
+    w.put(asked);
+    w.put(uint(0));
+    w.putCString("01/01/01");
+    return Packet(Opcode.SMSG_REALM_SPLIT, w.data);
+}
