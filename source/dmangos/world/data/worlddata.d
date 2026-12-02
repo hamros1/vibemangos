@@ -448,6 +448,8 @@ struct SpawnDataTemplate
 
 final class WorldData
 {
+    /// 2.4.3's game tables, from the client data (`ClientData.tables`): what the players' stats read.
+    imported!"dmangos.world.data.clientdata".GameTables gameTables;
     enum holdsStaticData = true; // `dmangos.frozen.freezeAll` goes into it
 
     StaticMap!(uint, ItemTemplate) items;               /// by entry
@@ -655,10 +657,18 @@ final class WorldData
         return table[min(level, table.length) - 1];
     }
 
+    /// A new one with the client's game tables (`gameTables`).
+    private static WorldData withTables(const ClientData client)
+    {
+        auto data = new WorldData;
+        data.gameTables = client.tables;
+        return data;
+    }
+
     /// Reads the tables from a world database. `client` is needed to validate create skills.
     static WorldData load(MySqlConnection world, const ClientData client, ulong spawnSeed = 0)
     {
-        auto data = new WorldData;
+        auto data = withTables(client);
         data.spells = SpellData.load(world, client);
 
         foreach (row; world.queryAs!(ItemRow, "SELECT entry, class, subclass, displayid, Flags, BuyCount, "

@@ -263,9 +263,11 @@ ubyte[] buildDbc(string fmt, const(uint[])[] records, const(ubyte)[] stringBlock
         output ~= nativeToLittleEndian(value)[];
     }
 
+    import std.algorithm.searching : count;
+
     put(dbcMagic);
     put(cast(uint) records.length);
-    put(cast(uint) fmt.length);
+    put(cast(uint)(fmt.length - fmt.count('z'))); // a 'z' is no column
     put(cast(uint) recordSize(fmt));
     put(cast(uint) stringBlock.length);
     foreach (record; records)
@@ -273,6 +275,8 @@ ubyte[] buildDbc(string fmt, const(uint[])[] records, const(ubyte)[] stringBlock
         assert(record.length == fmt.length, "one value per format character");
         foreach (i, c; fmt)
         {
+            if (c == 'z')
+                continue;
             if (fieldSize(c) == 1)
                 output ~= cast(ubyte) record[i];
             else
