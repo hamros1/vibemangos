@@ -110,7 +110,7 @@ ubyte[] itemQueryResponse(uint entry, const ItemTemplate* item, const SpellData 
     w.put(d.sheath);
     w.put(item.randomProperty);
     static if (imported!"dmangos.clientversion".isTbc)
-        w.put(0u); // its random suffix (not loaded yet)
+        w.put(item.randomSuffix); // its random suffixes (`item_enchantment_template`)
     w.put(d.block);
     w.put(d.itemSet);
     w.put(item.maxDurability);

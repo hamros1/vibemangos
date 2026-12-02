@@ -884,7 +884,7 @@ package(dmangos.world):
                 me.bags.sendEquipError(EquipError(result, null, null, 0, entry));
             return result;
         }
-        auto item = me.player.inventory.storeNew(dest, entry, randomPropertyId > 0 ? randomPropertyId : 0);
+        auto item = me.player.inventory.storeNew(dest, entry, randomPropertyId); // (a suffix's negative too)
         if (item is null)
             return InventoryResult.itemNotFound;
         auto pushed = ServerItemPushResult(me.player.guid, 0, 0, 1, item.bagSlot, item.count == count ? item.slot

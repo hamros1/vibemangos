@@ -715,6 +715,31 @@ final class Player : InventoryOwner
         }
     }
 
+    /**
+     * 2.4.3: an item's enchantment `effects` with a random suffix's amounts: an effect of none takes its suffix's
+     * percent of the item's factor (`ITEM_FIELD_PROPERTY_SEED`; CMaNGOS-tbc `Player::ApplyEnchantment`).
+     */
+    private static imported!"dmangos.world.character.enchantments".EnchantmentEffect[3] suffixScaled(const Item item,
+        const(imported!"dmangos.world.character.enchantments".EnchantmentEffect)[3] effects, const WorldData world)
+    {
+        typeof(return) scaled = effects;
+        const property = cast(int) item.values[ITEM_FIELD_RANDOM_PROPERTIES_ID];
+        if (property >= 0)
+            return scaled;
+        const enchantments = -property in world.suffixEnchantments, percents = -property in world.suffixPercents;
+        if (enchantments is null || percents is null)
+            return scaled;
+        const factor = item.values[ITEM_FIELD_PROPERTY_SEED];
+        foreach (ref e; scaled)
+            if (e.amount == 0)
+                foreach (k; 0 .. 3)
+                    if ((*enchantments)[k] && (*percents)[k])
+                        if (const known = (*enchantments)[k] in world.enchantmentEffects)
+                            if ((*known)[0].type == e.type && (*known)[0].arg == e.arg)
+                                e.amount = (*percents)[k] * factor / 10_000;
+        return scaled;
+    }
+
     /// What its casts take of their time: its auras' (Curse of Tongues) and 2.4.3's spell haste rating's.
     float castSpeedFactor() const
     {
@@ -1309,12 +1334,14 @@ private:
                         && !(disarmed && slot == equipmentSlotMainhand)) // nor a weapon taken (Disarm)
                 {
                     input.equipment[slot] = item.proto;
-                    // Its enchantments: the permanent, the temporary and the random property's.
+                    // Its enchantments: the permanent, the temporary and the random property's (2.4.3's: its gems
+                    // too, the property's in 6 to 10; the sockets' bonus wants the sockets' colours, not done yet).
                     const attack = slot == equipmentSlotMainhand ? 0 : slot == equipmentSlotOffhand ? 1
                         : slot == equipmentSlotRanged ? 2 : -1;
-                    foreach (enchantSlot; [0, 1, 3, 4, 5])
+                    static immutable size_t[] enchantSlots = imported!"dmangos.clientversion".isTbc ? [0, 1, 2, 3, 4, 6, 7, 8, 9, 10] : [0, 1, 3, 4, 5];
+                    foreach (enchantSlot; enchantSlots)
                         if (const effects = item.enchantment(enchantSlot) in world.enchantmentEffects)
-                            input.enchantments.add(*effects, attack);
+                            input.enchantments.add(suffixScaled(item, *effects, world), attack);
                 }
         input.ammo = values[PLAYER_AMMO_ID] in world.items;
         // What auras add (stat and resistance modifiers, ...).
