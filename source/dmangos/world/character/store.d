@@ -1948,11 +1948,13 @@ final class CharacterStatements
             enum checkpointTable = "dmangos_weather_checkpoint";
         else static if (kind == ServiceKind.groupQueue)
             enum checkpointTable = "dmangos_group_checkpoint";
+        else static if (kind == ServiceKind.warEffort)
+            enum checkpointTable = "dmangos_war_effort_checkpoint"; // with its answers (cluster finding 3)
         else
             static assert(false, "unexpected checkpoint service");
     }
 
-    private enum checkpointed = [ServiceKind.channels, ServiceKind.battlegroundQueue, ServiceKind.weather, ServiceKind.groupQueue];
+    private alias checkpointed = imported!"dmangos.world.data.database".checkpointedServices;
 
     private void prepareServiceCheckpoints(ServiceKind kind)()
     {

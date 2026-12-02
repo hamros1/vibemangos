@@ -92,6 +92,10 @@ struct CorpseRecord
 }
 
 /// The last saved realm service state and the node that hosted it.
+/// The services saved in checkpoints (`WorldDatabase.saveServiceCheckpoint`): each has its table.
+enum checkpointedServices = [ServiceKind.channels, ServiceKind.battlegroundQueue, ServiceKind.weather,
+    ServiceKind.groupQueue, ServiceKind.warEffort];
+
 struct ServiceCheckpoint
 {
     ulong revision;
@@ -2261,7 +2265,14 @@ final class MemoryWorldDatabase : WorldDatabase, WriteLedger
     void saveWorldState(uint id, string data) { worldStateRows[id] = data; }
 
     private ServiceCheckpoint[uint][ServiceKind] serviceCheckpoints;
-    ServiceCheckpoint loadServiceCheckpoint(ServiceKind kind, uint realm) { return serviceCheckpoints.get(kind, null).get(realm, ServiceCheckpoint.init); }
+    ServiceCheckpoint loadServiceCheckpoint(ServiceKind kind, uint realm)
+    {
+        import std.algorithm.searching : canFind;
+
+        assert(checkpointedServices.canFind(kind), "no checkpoint table for this service"); // as the database's
+        return serviceCheckpoints.get(kind, null).get(realm, ServiceCheckpoint.init);
+    }
+
     bool saveServiceCheckpoint(ServiceKind kind, uint realm, const ref ServiceCheckpoint checkpoint)
     {
         if (loadServiceCheckpoint(kind, realm).revision != checkpoint.revision)
