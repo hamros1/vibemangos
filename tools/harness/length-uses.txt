@@ -26,5 +26,5 @@ world/spells/aurahandlers.d selfTick 145
 world/spells/effects.d applyEffect 617
 world/spells/remotespells.d applyAreaDamage 296
 world/spells/remotespells.d creatureSwingArrived 136
-world/spells/spellhandlers.d checkCast 143
+world/spells/spellhandlers.d checkCast 140
 world/spells/spellhandlers.d targetsOf 150

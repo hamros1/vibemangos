@@ -58,7 +58,7 @@ weapon, 1.2 for a two-handed one, plus 3% of the weapon's damage), which matches
 
 ## Racials
 
-**What:** the racials whose effect is a dummy (`ClassRules.racialDummy`). Berserking, the troll's (20554, 26296,
+**What:** the racials whose effect is a dummy (`ClassRules.racialDummy`; Cannibalize's corpse: `edibleCorpseNear`). Berserking, the troll's (20554, 26296,
 26297): attack, ranged and casting speed quicker by 26635's three effects, 10% at full health and 30% at 40% health or
 less, between them 10% and a third of the health missing (in whole percents: 70% health, 20%). Blood Fury, the orc's
 (20572): its value's percent (25) of the attack power more for 15 sec (23234), and half the healing taken for 25 sec
@@ -67,8 +67,11 @@ less, between them 10% and a third of the health missing (in whole percents: 70%
 greater effect up to 30% if you are badly hurt"; Blood Fury "Increases base melee attack power by 25% for 15 sec and
 reduces healing effects on you by 50% for 25 sec"; the spells cast, from the data. **Not sourced:** Berserking's curve
 between its ends (CMaNGOS's `EffectDummy`, icon 1661: no primary source found), and which attack power is "base"
-(CMaNGOS takes the total, as here). Cannibalize (20577) is not done: its corpse search and its refusal ("No edible
-corpses nearby": the client's code for it not yet known here).
+(CMaNGOS takes the total, as here). Cannibalize, the undead's (20577): refused with "No edible corpses nearby" (the
+cast result 0x86, as the emulators number the client's) unless a dead humanoid or undead creature, a dead player or a
+player's corpse is within its reach (5 yards), and one the caster may not help (CMaNGOS's `CannibalizeObjectCheck`: the
+tooltip says only "Humanoid or Undead corpses within 5 yds"); then the channel of 20578, 7% of the health every 2 sec
+for 10 sec, which moving, acting or being hurt ends (its channel flags).
 
 ## Attack speed auras: Seal of the Crusader, Juju Flurry
 

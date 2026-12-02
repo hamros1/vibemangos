@@ -2563,12 +2563,9 @@ package(dmangos.world):
             return me.player.deathState == DeathState.ghost ? SpellCastResult.notWhileGhost : SpellCastResult.casterDead;
         if (!triggered)
         {
-            const refused = crowdControlRefusal(spell);
+            const refused = casterRefusal(spell);
             if (refused != SpellCastResult.ok)
                 return refused;
-            const riding = me.mounting.mountedCastRefusal(spell, triggered); // "You are mounted" (`dmangos.world.character.mounting`)
-            if (riding != SpellCastResult.ok)
-                return riding;
         }
         if (start && !triggered)
         {
@@ -4748,6 +4745,55 @@ package(dmangos.world):
     }
 
     /// Whether this player may help `guid` with a spell: a unit here it may not attack.
+    /// What refuses a cast the caster begins for what it is now: held (`crowdControlRefusal`), mounted, Cannibalize
+    /// with no corpse near; `SpellCastResult.ok` if nothing does.
+    private SpellCastResult casterRefusal(const(SpellInfo)* spell)
+    {
+        enum uint cannibalize = 20577;
+        const held = crowdControlRefusal(spell);
+        if (held != SpellCastResult.ok)
+            return held;
+        const riding = me.mounting.mountedCastRefusal(spell, false); // "You are mounted" (`dmangos.world.character.mounting`)
+        if (riding != SpellCastResult.ok)
+            return riding;
+        if (spell.id == cannibalize && !edibleCorpseNear(range(*spell, env.clientData)[1]))
+            return SpellCastResult.noEdibleCorpses;
+        return SpellCastResult.ok;
+    }
+
+    /**
+     * Cannibalize's corpse (its tooltip: "Only works on Humanoid or Undead corpses within 5 yds"): a dead humanoid or
+     * undead creature, a dead player or a player's corpse, within `reach`, not one the caster may help (CMaNGOS's
+     * `CannibalizeObjectCheck`: no friend's; a corpse whose player is not here counts).
+     */
+    private bool edibleCorpseNear(float reach)
+    {
+        import dmangos.world.character.corpse : Corpse;
+
+        enum uint undead = 6, humanoid = 7;
+        const at = me.player.position;
+        foreach (creature; me.map.creaturesNear(at, reach))
+            if (!creature.alive && (creature.template_.creatureType == undead || creature.template_.creatureType == humanoid)
+                    && !assistableBody(creature.guid))
+                return true;
+        foreach (other; me.map.playersNear(at, reach))
+            if (!other.alive && other.combatGuid != me.player.guid && !assistableBody(other.combatGuid))
+                return true;
+        foreach (object; me.map.objectsNear(at, reach))
+            if (auto corpse = cast(Corpse) object)
+                if (corpse.owner != me.player.guid && !assistableBody(corpse.owner))
+                    return true;
+        return false;
+    }
+
+    /// Whether the caster may help `guid`, dead or not (`assistable` asks a live one); false if it is not here.
+    private bool assistableBody(ulong guid)
+    {
+        auto unit = me.map.unit(guid);
+        return unit && !canAttack(me.melee.relatingNow(), unit.relating(), env.clientData,
+            groups.sameGroup(me.player.guid, guid));
+    }
+
     private bool assistable(ulong guid)
     {
         auto unit = me.map.unit(guid);

@@ -693,6 +693,18 @@ private struct Sweeper
             else
                 return Outcome(false, format!"no item of class %s, subclasses %#x to enchant"(itemClass, mask));
         }
+        // Cannibalize: a corpse to eat (a kobold's, a humanoid's) beside the caster.
+        enum uint cannibalize = 20577, kobold = 6;
+        if (s.id == cannibalize)
+        {
+            auto at = player.position;
+            at.x += 2;
+            auto corpse = context.summonCreature(map, kobold, at, TempSpawnType.manual, 0, 0);
+            spawned ~= corpse;
+            corpse.values.set!UNIT_FIELD_HEALTH(0u);
+            corpse.die(map, context.unixTime);
+            hero.read();
+        }
         // What a dispel takes away: an aura of its type on its target (a friend's curse, an enemy's blessing).
         foreach (i; 0 .. 3)
             if (s.effect[i] == SpellEffect.dispel)
