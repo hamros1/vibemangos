@@ -15,7 +15,7 @@
  * $(LI Warrior: Revenge and Overpower after a dodge, a parry or a block (the aura states and reactive timers),
  *   Bloodthirst's attack power damage and its healing aura, Deep Wounds' bleed of the weapon's damage, Sweeping
  *   Strikes' second blow, Retaliation (not from behind).)
- * $(LI Paladin: Judgement's aura state while a seal lasts, Seal of the Crusader's slower damage, Seal of Righteousness' holy damage
+ * $(LI Paladin: Judgement's aura state while a seal lasts, Seal of Righteousness' holy damage
  *   by the weapon's speed, Judgement of Command (half unless stunned), Holy Shock (a heal or a blast), Holy Light
  *   and Flash of Light (their heals), Judgement of Light and of Wisdom (the striker healed or given mana),
  *   Forbearance, Hammer of Wrath under a fifth of health, Illumination's mana back, Blessing of Light.)
@@ -143,20 +143,6 @@ ExclusiveKind exclusiveKind(const(SpellInfo)* spell) pure nothrow @safe
     default:
         return ExclusiveKind.none;
     }
-}
-
-/**
- * The share of its main hand's damage a paladin keeps under Seal of the Crusader (`spell_seal_of_the_crusader`): its
- * attack speed is quicker by the seal's second amount, its damage less by as much, so its damage a second stays.
- */
-float crusaderDamageFactor(A)(const(A)[] auras)
-{
-    float factor = 1;
-    foreach (aura; auras)
-        if (ofFamily(aura.spell, SpellFamily.paladin, 0x200) && isSeal(aura.spell) && (aura.effects & 0b10)
-                && aura.amount[1] > -100)
-            factor *= 100.0f / (100 + aura.amount[1]);
-    return factor;
 }
 
 /// The spell of `table` for `rank` (a rank of a talent or spell, as CMaNGOS lists them); 0 if none.
