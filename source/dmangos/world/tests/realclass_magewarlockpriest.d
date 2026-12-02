@@ -2304,3 +2304,26 @@ unittest
     assert(more !is null && more.amount[0] == before * 25 / 100, "a quarter of its attack power");
     assert(me.player.auras.find(wound) !is null && me.player.auras.healingTaken(100, 1) == 50, "half the healing");
 }
+
+/// Cannibalize (20577), the undead's: refused with no corpse near ("No edible corpses nearby"); at a dead kobold (a
+/// humanoid) in reach, its channel (20578) heals 7% of the health every 2 sec, as its tooltip says.
+unittest
+{
+    if (!haveRealData())
+        return;
+    enum uint cannibalize = 20577, cannibalizing = 20578;
+    auto w = RealWorld.make();
+    auto who = w.character(1127, "Sylvanas", warlock, 60, [cannibalize]); // (the racial taught to a human: Stormwind's guards would fight an undead)
+    auto me = who.session.inWorld;
+    assert(w.cast_(who, cannibalize) == SpellCastResult.noEdibleCorpses, "no corpse: refused");
+    auto kobold = creatureOf(w, toughEnemy(w, who, 3));
+    kobold.values.set!UNIT_FIELD_HEALTH(0u); // dead
+    kobold.die(w.context.map(0), w.context.unixTime);
+    const most = me.player.values.get!UNIT_FIELD_MAXHEALTH;
+    assert(w.cast_(who, cannibalize) == SpellCastResult.ok, "a humanoid's corpse in reach");
+    assert(me.player.auras.find(cannibalizing) !is null && me.spells.channelSpell !is null
+        && me.spells.channelSpell.id == cannibalizing, "its channel");
+    me.player.values.set!UNIT_FIELD_HEALTH(most / 2); // (hurt before: a blow now would end the channel)
+    pass(w, who, 2100.msecs);
+    assert(me.player.values.get!UNIT_FIELD_HEALTH >= most / 2 + most * 7 / 100, "7% back in 2 sec");
+}

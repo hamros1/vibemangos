@@ -598,11 +598,13 @@ final class ClassRules
      *   less, between them a third of the health missing more than 10%, as CMaNGOS has it (the tooltip gives only the
      *   ends).)
      * $(LI Blood Fury, the orc's (20572): its value's percent (25) of the attack power as more attack power for 15 sec
-     *   (23234), and half the healing taken for 25 sec (23230), as its tooltip says.))
+     *   (23234), and half the healing taken for 25 sec (23230), as its tooltip says.)
+     * $(LI Cannibalize, the undead's (20577): the channel of 20578 at a corpse in reach (`edibleCorpseNear`).))
      */
     private bool racialDummy(const(SpellInfo)* spell, int value)
     {
-        enum uint bloodFury = 20572, bloodFuryPower = 23234, bloodFuryWound = 23230, berserkingHaste = 26635;
+        enum uint bloodFury = 20572, bloodFuryPower = 23234, bloodFuryWound = 23230, berserkingHaste = 26635,
+            cannibalize = 20577, cannibalizing = 20578;
         switch (spell.id)
         {
         case 20554, 26296, 26297: // Berserking
@@ -610,6 +612,13 @@ final class ClassRules
             const percent = most ? cast(uint)(cast(ulong) me.player.values.get!UNIT_FIELD_HEALTH * 100 / most) : 100;
             const haste = percent <= 40 ? 30 : percent >= 100 ? 10 : cast(int)(10 + (100 - percent) / 3);
             castCustom(berserkingHaste, me.player.guid, CustomValues([haste, haste, haste], 0b111));
+            return true;
+        case cannibalize:
+            // Its channel (20578: 7% of the health every 2 sec for 10 sec), which moving, acting or being hurt ends,
+            // as its own channel flags say; the corpse was found before the cast (`edibleCorpseNear`).
+            if (castCustom(cannibalizing, me.player.guid) == SpellCastResult.ok)
+                if (const channel = env.worldData.spells.spell(cannibalizing))
+                    me.spells.startChannel(channel, me.player.guid);
             return true;
         case bloodFury:
             castCustom(bloodFuryWound, me.player.guid);
