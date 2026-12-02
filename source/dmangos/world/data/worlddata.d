@@ -66,6 +66,7 @@ struct ItemTemplate
     uint maxDurability;
     uint bagFamily;
     uint duration;
+    uint randomSuffix;   /// 2.4.3's `RandomSuffix`: its `item_enchantment_template` list of suffixes (0: none)
     ItemDetails details; /// what only `SMSG_ITEM_QUERY_SINGLE_RESPONSE` and stats use
 
     /// Shorthand for tests and the character screen: only looks.
@@ -530,6 +531,11 @@ final class WorldData
     Formation[uint] formations;                     /// `spawn_group_formation`, by spawn group
     uint[2][uint] formationSlots;                   /// a formation member's spawn -> (its group, its slot)
     uint[3][uint] propertyEnchantments;             /// a random property's enchantments (`ItemRandomProperties.dbc`)
+    /// 2.4.3: a random suffix's enchantments and their percents of the item's factor (`ItemRandomSuffix.dbc`), and
+    /// the factors by item level (`RandPropPoints.dbc`: epic, rare, uncommon, five slots each)
+    uint[3][uint] suffixEnchantments, suffixPercents;
+    /// ditto
+    uint[15][uint] propertyPoints;
     EnchantmentEffect[3][uint] enchantmentEffects;  /// an enchantment's effects (`SpellItemEnchantment.dbc`)
     float[uint] enchantProcRates;
     Ship[] ships;                                   /// `transports`: the ships and zeppelins, with their schedules
@@ -690,12 +696,7 @@ final class WorldData
         auto data = withTables(world, client);
         data.spells = SpellData.load(world, client);
 
-        foreach (row; world.queryAs!(ItemRow, "SELECT entry, class, subclass, displayid, Flags, BuyCount, "
-            ~ "InventoryType, AllowableClass, AllowableRace, RequiredLevel, RequiredSkill, RequiredSkillRank, "
-            ~ "requiredspell, requiredhonorrank, RequiredReputationFaction, RequiredReputationRank, maxcount, "
-            ~ "stackable, ContainerSlots, spellcharges_1, spellcharges_2, spellcharges_3, spellcharges_4, "
-            ~ "spellcharges_5, spellcategory_1, spellcategory_2, spellcategory_3, spellcategory_4, spellcategory_5, "
-            ~ "bonding, RandomProperty, MaxDurability, BagFamily, Duration FROM item_template")())
+        foreach (row; world.queryAs!(ItemRow, itemTemplateQuery)())
         {
             auto item = row.toTemplate();
             // Every stack holds 1 to 255.
@@ -1378,11 +1379,48 @@ final class WorldData
         info!"loaded %s random property lists, %s enchantments"(randomProperties.length, enchantmentEffects.length);
     }
 
+    /**
+     * 2.4.3: the factor of an item's random suffix (`ITEM_FIELD_PROPERTY_SEED`): its level's points for its quality,
+     * by its slot's kind (CMaNGOS-tbc `GenerateEnchSuffixFactor`); 0 for none.
+     */
+    uint suffixFactor(const ref ItemTemplate proto) const
+    {
+        if (!proto.randomSuffix)
+            return 0;
+        const points = proto.details.itemLevel in propertyPoints;
+        if (points is null)
+            return 0;
+        int kind;
+        switch (proto.inventoryType)
+        {
+        case 1, 4, 5, 7, 17, 20: kind = 0; break;   // head, body, chest, legs, two-hand, robe
+        case 3, 6, 8, 10, 12: kind = 1; break;      // shoulders, waist, feet, hands, trinket
+        case 2, 9, 11, 14, 16, 23: kind = 2; break; // neck, wrists, finger, shield, cloak, held
+        case 13, 21, 22: kind = 3; break;           // one-hand, main hand, off hand
+        case 15, 25, 26: kind = 4; break;           // ranged, thrown, wand
+        default: return 0;
+        }
+        switch (proto.details.quality)
+        {
+        case 2: return (*points)[10 + kind]; // uncommon
+        case 3: return (*points)[5 + kind];  // rare
+        case 4: return (*points)[kind];      // epic
+        default: return 0;
+        }
+    }
+
     /// The properties' and enchantments' data from the client's DBCs.
     void setEnchantments(const ClientData client)
     {
         foreach (ref p; client.itemRandomProperties.rows)
             propertyEnchantments[p.id] = p.enchantments;
+        foreach (ref s; client.itemRandomSuffixes.rows)
+        {
+            suffixEnchantments[s.id] = s.enchantments;
+            suffixPercents[s.id] = s.percents;
+        }
+        foreach (ref p; client.randPropPoints.rows)
+            propertyPoints[p.itemLevel] = p.points;
         foreach (ref e; client.spellItemEnchantments.rows)
         {
             EnchantmentEffect[3] effects;
@@ -1658,6 +1696,15 @@ dchar wcharToUpper(dchar c) pure nothrow @nogc @safe
 }
 
 /// One `item_template` row as loaded (flat, for `Row.as`).
+/// The `item_template` query that fills `ItemRow` (2.4.3's has the random suffix).
+private enum itemTemplateQuery = "SELECT entry, class, subclass, displayid, Flags, BuyCount, "
+    ~ "InventoryType, AllowableClass, AllowableRace, RequiredLevel, RequiredSkill, RequiredSkillRank, "
+    ~ "requiredspell, requiredhonorrank, RequiredReputationFaction, RequiredReputationRank, maxcount, "
+    ~ "stackable, ContainerSlots, spellcharges_1, spellcharges_2, spellcharges_3, spellcharges_4, "
+    ~ "spellcharges_5, spellcategory_1, spellcategory_2, spellcategory_3, spellcategory_4, spellcategory_5, "
+    ~ "bonding, RandomProperty, MaxDurability, BagFamily, Duration, "
+    ~ (imported!"dmangos.clientversion".isTbc ? "RandomSuffix" : "0") ~ " FROM item_template";
+
 private struct ItemRow
 {
     uint entry, itemClass, subClass, displayId, flags, buyCount, inventoryType;
@@ -1668,7 +1715,7 @@ private struct ItemRow
     uint stackable, containerSlots;
     int c1, c2, c3, c4, c5;
     uint k1, k2, k3, k4, k5;
-    uint bonding, randomProperty, maxDurability, bagFamily, duration;
+    uint bonding, randomProperty, maxDurability, bagFamily, duration, randomSuffix;
 
     ItemTemplate toTemplate() const
     {
@@ -1676,7 +1723,7 @@ private struct ItemRow
             cast(uint) allowableClass, cast(uint) allowableRace, requiredLevel, requiredSkill, requiredSkillRank,
             requiredSpell, requiredHonorRank, requiredReputationFaction, requiredReputationRank, maxCount, stackable,
             containerSlots, [c1, c2, c3, c4, c5], [k1, k2, k3, k4, k5], bonding, randomProperty, maxDurability,
-            bagFamily, duration);
+            bagFamily, duration, randomSuffix);
     }
 }
 

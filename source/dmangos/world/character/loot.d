@@ -895,6 +895,8 @@ final class Loot
             // It drops with its random property, so the window shows it.
             if (proto.randomProperty)
                 item.randomPropertyId = chooseRandomProperty(properties.get(proto.randomProperty, null), random);
+            else if (proto.randomSuffix) // (2.4.3's: as a negative id)
+                item.randomPropertyId = -cast(int) chooseRandomProperty(properties.get(proto.randomSuffix, null), random);
         }
         if (!item.underThreshold)
             haveItemOverThreshold = true;

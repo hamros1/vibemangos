@@ -245,6 +245,27 @@ struct ItemRandomPropertiesEntry
     uint[3] enchantments;
 }
 
+/// 2.4.3's `ItemRandomSuffix.dbc`: a suffix's three enchantments and the percents of the item's factor they are.
+struct ItemRandomSuffixEntry
+{
+    uint id;
+    uint[3] enchantments;
+    uint[3] percents;
+}
+
+/// ditto
+enum itemRandomSuffixFormat = "nxxxxxxxxxxxxxxxxxxiiiiii";
+
+/// 2.4.3's `RandPropPoints.dbc`: by item level, the points of its epic, rare and uncommon items, five slots each.
+struct RandPropPointsEntry
+{
+    uint itemLevel;
+    uint[15] points;
+}
+
+/// ditto
+enum randPropPointsFormat = "niiiiiiiiiiiiiii";
+
 enum itemRandomPropertiesFormat = imported!"dmangos.clientversion".isTbc ? "nxiiixxxxxxxxxxxxxxxxxxx" : "nxiiixxxxxxxxxxx"; ///
 
 /// `SpellItemEnchantment.dbc`: an enchantment's effects (`dmangos.world.character.enchantments`).
@@ -789,6 +810,12 @@ final class ClientData
     @DbcFile("FactionTemplate") DbcStore!(FactionTemplateEntry, factionTemplateFormat) factionTemplates;
     @DbcFile("WorldSafeLocs") DbcStore!(WorldSafeLocsEntry, worldSafeLocsFormat) worldSafeLocs;
     @DbcFile("ItemRandomProperties") DbcStore!(ItemRandomPropertiesEntry, itemRandomPropertiesFormat) itemRandomProperties;
+    /// 2.4.3's (1.12's client has none: not read there)
+    @DbcFile(imported!"dmangos.clientversion".isTbc ? "ItemRandomSuffix" : "ItemRandomSuffix (2.4.3's only)", false)
+        DbcStore!(ItemRandomSuffixEntry, itemRandomSuffixFormat) itemRandomSuffixes;
+    /// ditto
+    @DbcFile(imported!"dmangos.clientversion".isTbc ? "RandPropPoints" : "RandPropPoints (2.4.3's only)", false)
+        DbcStore!(RandPropPointsEntry, randPropPointsFormat) randPropPoints;
     @DbcFile("SpellItemEnchantment") DbcStore!(SpellItemEnchantmentEntry, spellItemEnchantmentFormat) spellItemEnchantments;
     @DbcFile("SpellCastTimes") DbcStore!(SpellCastTimesEntry, spellCastTimesFormat) spellCastTimes;
     @DbcFile("SpellDuration") DbcStore!(SpellDurationEntry, spellDurationFormat) spellDurations;

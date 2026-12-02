@@ -974,8 +974,7 @@ package(dmangos.world):
             loot.owners[me.player.guid] = true;
             loot.fill(template_, env.worldData.loot, env.worldData.items, me.map.random, (uint c) => me.npcs.conditionMet(c), null);
             foreach (lootItem; loot.items)
-                if (auto item = me.player.inventory.create(lootItem.itemId, lootItem.count, lootItem.randomPropertyId > 0
-                        ? lootItem.randomPropertyId : 0))
+                if (auto item = me.player.inventory.create(lootItem.itemId, lootItem.count, lootItem.randomPropertyId))
                 {
                     const record = item.record;
                     env.worldDatabase.saveLooseItem(record, me.player.data.guid);

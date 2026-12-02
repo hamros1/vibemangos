@@ -363,11 +363,22 @@ final class Item
      * Its random property: the property's id in `ITEM_FIELD_RANDOM_PROPERTIES_ID` (the client names the
      * item by it) and the property's enchantments in slots 3 to 5.
      */
-    void setRandomProperty(uint property, const WorldData world)
+    void setRandomProperty(int property, const WorldData world)
     {
         import dmangos.world.character.enchantments : EnchantmentSlot, fieldsPerSlot, propertyEnchantmentSlots;
 
-        values.set!ITEM_FIELD_RANDOM_PROPERTIES_ID(property);
+        values.set!ITEM_FIELD_RANDOM_PROPERTIES_ID(cast(uint) property);
+        // 2.4.3: a random suffix (a negative id): its factor in `ITEM_FIELD_PROPERTY_SEED` and its enchantments in
+        // the property slots 6 to 8 (CMaNGOS-tbc `Item::SetItemRandomProperties`)
+        static if (imported!"dmangos.clientversion".isTbc)
+            if (property < 0)
+            {
+                values.set!ITEM_FIELD_PROPERTY_SEED(world.suffixFactor(*proto));
+                if (const enchantments = -property in world.suffixEnchantments)
+                    foreach (i, enchantment; *enchantments)
+                        values.set!ITEM_FIELD_ENCHANTMENT((6 + i) * fieldsPerSlot, enchantment);
+                return;
+            }
         if (const enchantments = property in world.propertyEnchantments)
             foreach (i, enchantment; *enchantments)
                 if (i < propertyEnchantmentSlots)
@@ -910,7 +921,7 @@ final class Inventory
     // -----------------------------------------------------------------------
 
     /// A new item, its stack cut to what stacks; null for no count or no template.
-    Item create(uint entry, uint count, uint randomProperty = 0)
+    Item create(uint entry, uint count, int randomProperty = 0)
     {
         import std.random : rndGen;
         import dmangos.world.character.enchantments : chooseRandomProperty;
@@ -923,6 +934,9 @@ final class Inventory
         // A random property: the one it dropped with, else one chosen now.
         if (proto.randomProperty && randomProperty == 0)
             randomProperty = chooseRandomProperty(world.randomProperties.get(proto.randomProperty, null), rndGen);
+        // (2.4.3's random suffix: of its list, as a negative id)
+        if (proto.randomSuffix && randomProperty == 0)
+            randomProperty = -cast(int) chooseRandomProperty(world.randomProperties.get(proto.randomSuffix, null), rndGen);
         if (randomProperty)
             item.setRandomProperty(randomProperty, world);
         return item;
@@ -1486,7 +1500,7 @@ final class Inventory
     // -----------------------------------------------------------------------
 
     /// A new item, as many as `dest` holds, put there.
-    Item storeNew(const(ItemPosCount)[] dest, uint entry, uint randomProperty = 0, ulong creator = 0)
+    Item storeNew(const(ItemPosCount)[] dest, uint entry, int randomProperty = 0, ulong creator = 0)
     {
         uint count;
         foreach (position; dest)
