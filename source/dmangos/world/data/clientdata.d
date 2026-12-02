@@ -494,6 +494,7 @@ struct MapEntry
     string[8] name;
     uint linkedZone;
     uint multimapId;
+    uint expansion;  /// 2.4.3's `addon`: 1 for The Burning Crusade's maps (1.12: none, 0)
 
     /// Whether it is a dungeon: an instance or a raid.
     @property bool isDungeon() const pure nothrow @nogc @safe
@@ -520,7 +521,7 @@ struct MapEntry
     }
 }
 
-enum mapFormat = imported!"dmangos.clientversion".isTbc ? "nxixssssssssxxxxxxxxxxxxxxxixxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxixxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" : "nxixssssssssxxxxxxxixxxxxxxxxxxxxxxxxxixxx"; ///
+enum mapFormat = imported!"dmangos.clientversion".isTbc ? "nxixssssssssxxxxxxxxxxxxxxxixxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxixxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxi" : "nxixssssssssxxxxxxxixxxxxxxxxxxxxxxxxxixxxz"; ///
 
 /// What kind of map a `Map.dbc` record is.
 enum MapType : uint
@@ -789,6 +790,7 @@ final class ClientData
     /// Reads the DBC files from `<dataDir>/dbc/`.
     /// The folder the DBC files were read from (`load`); null for data made in memory (the tests').
     string directory;
+    GameTables tables; /// 2.4.3's game tables (none in 1.12's data)
 
     static ClientData load(string dataDir)
     {
@@ -810,6 +812,8 @@ final class ClientData
                     data.tupleof[i] = typeof(field).load(path);
             }}
         data.buildIndexes();
+        static if (imported!"dmangos.clientversion".isTbc)
+            data.tables = GameTables.load(dir);
         data.loadCoefficients(buildPath(dataDir, "coefficients.csv"));
         data.loadInstanceResets(buildPath(dataDir, "instance-resets.csv"));
         data.loadProcs(buildPath(dataDir, "procs.csv"));
@@ -1221,4 +1225,70 @@ unittest
 
     static assert(isDbcStore!(typeof(ClientData.races)) && !isDbcStore!(typeof(ClientData.taxiNetwork)));
     static assert(getUDAs!(ClientData.races, DbcFile)[0].name == "ChrRaces");
+}
+
+/**
+ * 2.4.3's game tables (`gt*.dbc`): a float a row, a class's 100 levels after another's (`(class - 1) * 100 + level -
+ * 1`), the combat ratings' 32 the same way (`rating * 100 + level - 1`); a class's base chances a row a class. CMaNGOS-tbc
+ * `DBCStores.cpp` loads the same files.
+ */
+struct GameTables
+{
+    const(float)[] meleeCrit;      /// gtChanceToMeleeCrit: crit chance an agility point gives (a fraction)
+    const(float)[] meleeCritBase;  /// gtChanceToMeleeCritBase: a class's base melee crit
+    const(float)[] spellCrit;      /// gtChanceToSpellCrit: crit chance an intellect point gives
+    const(float)[] spellCritBase;  /// gtChanceToSpellCritBase
+    const(float)[] octRegenHp;     /// gtOCTRegenHP: health a tick a point of the first 50 spirit gives
+    const(float)[] regenHpPerSpirit; /// gtRegenHPPerSpt: health a tick a point of spirit past 50 gives
+    const(float)[] regenMpPerSpirit; /// gtRegenMPPerSpt: mana a second, times the square root of intellect, a spirit point
+    const(float)[] combatRatings;  /// gtCombatRatings: rating points a percent (or a skill point) is
+
+    /// Whether they were loaded (a 2.4.3 client's data).
+    @property bool loaded() const pure nothrow @nogc @safe
+    {
+        return meleeCrit.length != 0;
+    }
+
+    /// The value of a class-and-level table `table` for `classId` at `level` (levels past 100 as 100).
+    static float of(const(float)[] table, uint classId, uint level) pure nothrow @nogc @safe
+    {
+        const index = (classId - 1) * 100 + (level > 100 ? 100 : level ? level : 1) - 1;
+        return index < table.length ? table[index] : 0;
+    }
+
+    /// The tables in `dir` (missing ones empty).
+    static GameTables load(string dir)
+    {
+        import std.file : exists, read;
+        import std.path : buildPath;
+
+        static const(float)[] column(string path)
+        {
+            if (!exists(path))
+                return null;
+            const data = cast(const(ubyte)[]) read(path);
+            static uint word(const(ubyte)[] d, size_t at) { return d[at] | d[at + 1] << 8 | d[at + 2] << 16 | d[at + 3] << 24; }
+            if (data.length < 20 || word(data, 0) != 0x43424457)
+                return null;
+            const rows = word(data, 4), size = word(data, 12);
+            auto values = new float[rows];
+            foreach (r; 0 .. rows)
+            {
+                const bits = word(data, 20 + r * size);
+                values[r] = *cast(const(float)*) &bits;
+            }
+            return values;
+        }
+
+        GameTables t;
+        t.meleeCrit = column(buildPath(dir, "gtChanceToMeleeCrit.dbc"));
+        t.meleeCritBase = column(buildPath(dir, "gtChanceToMeleeCritBase.dbc"));
+        t.spellCrit = column(buildPath(dir, "gtChanceToSpellCrit.dbc"));
+        t.spellCritBase = column(buildPath(dir, "gtChanceToSpellCritBase.dbc"));
+        t.octRegenHp = column(buildPath(dir, "gtOCTRegenHP.dbc"));
+        t.regenHpPerSpirit = column(buildPath(dir, "gtRegenHPPerSpt.dbc"));
+        t.regenMpPerSpirit = column(buildPath(dir, "gtRegenMPPerSpt.dbc"));
+        t.combatRatings = column(buildPath(dir, "gtCombatRatings.dbc"));
+        return t;
+    }
 }

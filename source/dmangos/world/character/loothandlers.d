@@ -973,7 +973,10 @@ package KillValue killValueAt(imported!"dmangos.world.core.worldenvironment".Wor
     value.level = victim.values.get!UNIT_FIELD_LEVEL;
     value.elite = t.rank != rankNormal && t.rank != rankRare;
     if (const entry = env.clientData.maps.lookup(map.id))
+    {
         value.place = entry.isRaid ? KillPlace.raid : entry.isDungeon ? KillPlace.dungeon : KillPlace.world;
+        value.outland = entry.expansion >= 1;
+    }
     value.multiplier = t.experienceMultiplier;
     value.noXp = t.creatureType == critter || (t.staticFlags1 & noXp) != 0;
     return value;

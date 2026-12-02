@@ -15,6 +15,10 @@ uint grayLevel(uint level) pure nothrow @nogc @safe
         return 0;
     if (level <= 39)
         return level - 5 - level / 10;
+    // 2.4.3: level 60 and up, nine below (51 at 60, as the page says the Burning Crusade made it; CMaNGOS-tbc
+    // `GetGrayLevel`)
+    if (imported!"dmangos.clientversion".isTbc && level >= 60)
+        return level - 9;
     return level - 1 - level / 5;
 }
 
@@ -53,9 +57,10 @@ uint zeroDifference(uint level) pure nothrow @nogc @safe
 }
 
 /// What a creature of `mobLevel` is worth to a player of `level`, before its rank and multiplier.
-float baseGain(uint level, uint mobLevel) pure nothrow @nogc @safe
+float baseGain(uint level, uint mobLevel, bool outland = false) pure nothrow @nogc @safe
 {
-    const base = level * 5 + 45;
+    // 2.4.3: The Burning Crusade's content adds 235, not 45 (CMaNGOS-tbc `BaseGain`, by the map's expansion)
+    const base = level * 5 + (imported!"dmangos.clientversion".isTbc && outland ? 235 : 45);
     if (mobLevel >= level)
     {
         const diff = mobLevel - level > 4 ? 4 : mobLevel - level;
@@ -82,6 +87,7 @@ struct KillValue
     KillPlace place;
     float multiplier = 1; /// `ExperienceMultiplier`
     bool noXp;           /// a critter, `NO_XP`, a pet or a totem
+    bool outland;        /// 2.4.3: on a map of The Burning Crusade's (Map.dbc's `addon`)
 }
 
 /**
@@ -115,7 +121,7 @@ uint killGain(uint level, const KillValue creature) pure nothrow @nogc @safe
 
     if (creature.noXp)
         return 0;
-    float gain = baseGain(level, creature.level);
+    float gain = baseGain(level, creature.level, creature.outland);
     if (gain == 0)
         return 0;
     if (creature.elite)

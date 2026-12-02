@@ -697,11 +697,14 @@ float glanceChance(const Fighter attacker, const Fighter victim, AttackType type
 {
     const level = int(levelFor(attacker, victim));
     const difference = cappedSkillGap(attacker, victim, type);
+    // 2.4.3: a point of the gap a percent, not two (2.1.0's "far rarer": CMaNGOS-tbc
+    // `CalculateEffectiveGlanceChance`)
+    enum int perPoint = imported!"dmangos.clientversion".isTbc ? 1 : 2;
     float chance;
     if (attacker.player && isWandUser(attacker.classId))
-        chance = (level < 30 ? level : 30) + difference * 2;
+        chance = (level < 30 ? level : 30) + difference * perPoint;
     else
-        chance = 10 + difference * 2;
+        chance = 10 + difference * perPoint;
     return clamp100(chance);
 }
 
@@ -856,7 +859,10 @@ uint armorAgainst(const Fighter attacker, const Fighter victim) pure nothrow @no
 /// Damage after armor: armor takes up to 75%, less against higher levels.
 float armorReducedDamage(uint attackerLevel, uint armor, float damage) pure nothrow @nogc @safe
 {
-    float reduction = 0.1f * armor / (8.5f * attackerLevel + 40);
+    // 2.4.3: a level above 59 counts four and a half more (CMaNGOS-tbc `CalcArmorReducedDamage`; the wiki's
+    // A / (A + 467.5 L - 22167.5))
+    const float level = imported!"dmangos.clientversion".isTbc && attackerLevel > 59 ? attackerLevel + 4.5f * (attackerLevel - 59) : attackerLevel;
+    float reduction = 0.1f * armor / (8.5f * level + 40);
     reduction = reduction / (1.0f + reduction);
     if (reduction < 0)
         reduction = 0;
@@ -1008,12 +1014,24 @@ MeleeDamage calculateMeleeDamage(const Fighter attacker, const Fighter victim, A
     return d;
 }
 
-/// Rage (in tenths, as the power field holds it) for melee damage dealt or taken.
-uint rageReward(uint level, uint damage, bool dealt) pure nothrow @nogc @safe
+/**
+ * Rage (in tenths, as the power field holds it) for melee damage dealt or taken. 2.4.3's for a blow dealt also counts
+ * the weapon's speed (2.0.1's: `speedFactor`, its seconds times 3.5 in the main hand, 1.75 in the off hand, twice as
+ * much on a crit), and halves the sum (CMaNGOS-tbc `Player::RewardRage`).
+ */
+uint rageReward(uint level, uint damage, bool dealt, uint speedFactor = 0) pure nothrow @nogc @safe
 {
     const conversion = cast(float)(0.0091107836 * level * level + 3.225598133 * level) + 4.2652911f;
-    const rage = damage / conversion * (dealt ? 7.5f : 2.5f);
+    float rage = damage / conversion * (dealt ? 7.5f : 2.5f);
+    if (imported!"dmangos.clientversion".isTbc && dealt)
+        rage = (rage + speedFactor) / 2;
     return cast(uint)(rage * 10);
+}
+
+/// 2.4.3's speed factor of a blow (`rageReward`): its hand's attack time in `attackMs`.
+uint rageSpeedFactor(uint attackMs, bool offHand, bool crit) pure nothrow @nogc @safe
+{
+    return cast(uint)(attackMs / 1000.0f * (offHand ? 1.75f : 3.5f) * (crit ? 2 : 1));
 }
 
 // ---------------------------------------------------------------------------

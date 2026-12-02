@@ -388,7 +388,14 @@ package(dmangos.world):
             const average = (me.player.stats.damage[type].min + me.player.stats.damage[type].max) / 2;
             return rageReward(me.player.data.level, cast(uint) average, true) * 3 / 4;
         }
-        return rageReward(me.player.data.level, d.damage, true);
+        static if (imported!"dmangos.clientversion".isTbc)
+        {
+            import dmangos.world.combat : rageSpeedFactor;
+            return rageReward(me.player.data.level, d.damage, true, rageSpeedFactor(me.player.stats.attackTime[type],
+                type == AttackType.offHand, d.outcome == MeleeHitOutcome.crit));
+        }
+        else
+            return rageReward(me.player.data.level, d.damage, true);
     }
 
     /// A melee swing at a player.

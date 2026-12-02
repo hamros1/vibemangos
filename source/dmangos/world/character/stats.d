@@ -434,6 +434,9 @@ struct ChanceInputs
     uint shieldBlock;            /// the worn shield's block value; 0 without one
     float auraCrit = 0, auraRangedCrit = 0; /// what auras add to melee and ranged crit (`MOD_CRIT_PERCENT`, by weapon)
     float auraDodge = 0, auraParry = 0, auraBlock = 0; /// `MOD_DODGE_PERCENT`, `MOD_PARRY_PERCENT`, `MOD_BLOCK_PERCENT`
+    /// 2.4.3's game tables (`GameTables.meleeCrit` and `meleeCritBase`) for this class and level: crit per agility
+    /// point and the class's base crit, as fractions; 0 without them (1.12, whose fit is `agilityPerPercent`)
+    float critPerAgility = 0, critBase = 0;
 }
 
 /// Crit and dodge from agility: agility per percent, by class and level.
@@ -462,7 +465,9 @@ MeleeChances meleeChances(const ChanceInputs input) pure nothrow @nogc @safe
     MeleeChances r;
     const cap = input.level * 5; // the highest skill at this level
     const critRate = agilityPerPercent(input.classId, input.level, false);
-    const agilityCrit = critRate > 0 ? input.agility / critRate : 0;
+    // 2.4.3: the client's tables, the base and agility times the ratio (CMaNGOS-tbc `GetMeleeCritFromAgility`)
+    const agilityCrit = input.critPerAgility > 0 ? (input.critBase + input.agility * input.critPerAgility) * 100
+        : critRate > 0 ? input.agility / critRate : 0;
     r.crit = agilityCrit + input.auraCrit;
     r.auraCrit = input.auraCrit;
     r.auraRangedCrit = input.auraRangedCrit;
@@ -471,8 +476,17 @@ MeleeChances meleeChances(const ChanceInputs input) pure nothrow @nogc @safe
     r.rangedCritShown = clampPct(r.rangedCrit + (int(input.rangedSkill) - int(cap)) * 0.04f);
     const defense = (int(input.defenseSkill) - int(cap)) * 0.04f;
     const dodgeRate = agilityPerPercent(input.classId, input.level, true);
-    r.dodge = (input.classId < baseDodge.length ? baseDodge[input.classId] : 0)
-        + (dodgeRate > 0 ? input.agility / dodgeRate : 0) + input.auraDodge;
+    // 2.4.3: a class's base dodge and its agility's crit ratio times a class factor (CMaNGOS-tbc
+    // `UpdateDodgePercentage`, `GetDodgeFromAgility`)
+    static immutable float[12] tbcBaseDodge = [0, 0.75f, 0.652f, -5.45f, -0.59f, 3.183f, 1.14f, 1.67f, 3.4575f, 2.011f,
+        0, -1.87f];
+    static immutable float[12] critToDodge = [0, 1.1f, 1, 1.6f, 2, 1, 1, 1, 1, 1, 0, 1.7f];
+    if (input.critPerAgility > 0 && input.classId < 12)
+        r.dodge = tbcBaseDodge[input.classId] + 100 * input.agility * input.critPerAgility * critToDodge[input.classId]
+            + input.auraDodge;
+    else
+        r.dodge = (input.classId < baseDodge.length ? baseDodge[input.classId] : 0)
+            + (dodgeRate > 0 ? input.agility / dodgeRate : 0) + input.auraDodge;
     r.dodgeShown = clampPct(r.dodge + defense);
     r.canParry = input.canParry;
     if (input.canParry)

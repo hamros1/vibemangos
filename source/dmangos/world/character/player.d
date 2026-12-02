@@ -231,6 +231,7 @@ final class Player : InventoryOwner
     out (; values.type == TypeId.player && !values.hasChanges, "a fresh player has nothing left to send")
     {
         data = cast(CharacterData) character;
+        gameTables = world.gameTables;
         guid = publicGuid ? publicGuid : makeGuid(HighGuid.player, character.guid);
         movement.position = character.position;
         values = UpdateValues(TypeId.player);
@@ -654,8 +655,22 @@ final class Player : InventoryOwner
      */
     float healthRegenPerSecond() const
     {
+        // 2.4.3: the client's paper doll's formula, the first 50 spirit at one ratio and the rest at another, a
+        // two-second tick (CMaNGOS-tbc `OCTRegenHPPerSpirit`, "Formula from PaperDollFrame script")
+        static if (imported!"dmangos.clientversion".isTbc)
+            if (gameTables.loaded)
+            {
+                import dmangos.world.data.clientdata : GameTables;
+                const spirit = float(values.get!UNIT_FIELD_STAT0(Stat.spirit));
+                const first = spirit < 50 ? spirit : 50;
+                return (first * GameTables.of(gameTables.octRegenHp, data.classId, data.level)
+                    + (spirit - first) * GameTables.of(gameTables.regenHpPerSpirit, data.classId, data.level)) / 2;
+            }
         return healthRegenPerTick(cast(PlayerClass) data.classId, values.get!UNIT_FIELD_STAT0(Stat.spirit)) / 2;
     }
+
+    /// 2.4.3's game tables (`WorldData.gameTables`), for the regeneration; none in 1.12.
+    imported!"dmangos.world.data.clientdata".GameTables gameTables;
 
     /// ditto, a two-second tick's.
     static float healthRegenPerTick(PlayerClass classId, float spirit) pure nothrow @nogc @safe
@@ -677,7 +692,7 @@ final class Player : InventoryOwner
 
     /// How much more health a player regenerates not standing: a third (WoWWiki "Health regeneration": "increased by
     /// 33% while sitting").
-    enum float sittingHealthRegen = 4.0f / 3;
+    enum float sittingHealthRegen = imported!"dmangos.clientversion".isTbc ? 1.5f : 4.0f / 3; // (2.4.3: half again, CMaNGOS-tbc `RegenerateHealth`)
 
     /// Milliseconds left of the five-second rule: after mana is spent, spirit regenerates none of it (`manaSpent`).
     uint spiritPaused;
@@ -708,6 +723,16 @@ final class Player : InventoryOwner
     float spiritManaPerSecond() const
     {
         const spirit = float(values.get!UNIT_FIELD_STAT0(Stat.spirit));
+        // 2.4.3 (2.4.0's): the square root of intellect times spirit times the class's ratio, a second (CMaNGOS-tbc
+        // `Player::UpdateManaRegen`, `OCTRegenMPPerSpirit`)
+        static if (imported!"dmangos.clientversion".isTbc)
+            if (gameTables.loaded)
+            {
+                import std.math : sqrt;
+                import dmangos.world.data.clientdata : GameTables;
+                const intellect = float(values.get!UNIT_FIELD_STAT0(Stat.intellect));
+                return sqrt(intellect) * spirit * GameTables.of(gameTables.regenMpPerSpirit, data.classId, data.level);
+            }
         float perTick;
         switch (cast(PlayerClass) data.classId)
         {
@@ -1416,6 +1441,14 @@ private:
         ChanceInputs c;
         c.classId = data.classId;
         c.level = data.level;
+        static if (imported!"dmangos.clientversion".isTbc)
+            if (world.gameTables.loaded)
+            {
+                import dmangos.world.data.clientdata : GameTables;
+                c.critPerAgility = GameTables.of(world.gameTables.meleeCrit, data.classId, data.level);
+                if (data.classId >= 1 && data.classId <= world.gameTables.meleeCritBase.length)
+                    c.critBase = world.gameTables.meleeCritBase[data.classId - 1];
+            }
         c.agility = stats.stats[Stat.agility];
         c.strength = stats.stats[Stat.strength];
         uint skillFor(ubyte slot, uint unarmed)

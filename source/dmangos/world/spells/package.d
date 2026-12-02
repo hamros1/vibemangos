@@ -471,7 +471,8 @@ final class SpellData
             import dmangos.world.spells.tbcspells : spellDbcRows;
 
             const dbc = cast(const(ubyte)[]) read(buildPath(client.directory, "Spell.dbc"));
-            foreach (row; spellDbcRows(dbc, spellQuery))
+            const summons = cast(const(ubyte)[]) read(buildPath(client.directory, "SummonProperties.dbc"));
+            foreach (row; spellDbcRows(dbc, spellQuery, summons))
             {
                 const spell = row.as!SpellRow;
                 data.spells[spell.id] = spell.toInfo();
@@ -516,6 +517,8 @@ final class SpellData
         if (auto shot = data.spells.edit(12198))
             if (shot.effect[0] == SpellEffect.dummy && shot.implicitTargetA[0] == ImplicitTarget.caster)
                 shot.implicitTargetA[0] = ImplicitTarget.unit;
+        static if (imported!"dmangos.clientversion".isTbc)
+            data.mapTbcChannelTargets();
         const unknown = data.forgetUnknownIds();
         if (unknown)
             warning!"%s effect, aura, target or damage class ids in spell_template name nothing 1.12 has: taken as none"(
@@ -529,6 +532,35 @@ final class SpellData
         info!"loaded %s spells, %s spell chain nodes, %s spell-learn links, %s spell-learn skills"(
             data.spells.length, data.chains.length, data.learnSpells.length, data.learnSkills.length);
         return data;
+    }
+
+    /**
+     * 2.4.3's channel targets, as 1.12's spells name the same: a channel's tick at the unit channelled at
+     * (`TARGET_UNIT_CHANNEL_TARGET`, 77: Arcane Missile) is at the enemy cast at (6); one at the channel's
+     * destination (`TARGET_LOCATION_CHANNEL_TARGET_DEST`, 76: Blizzard's) takes its area (its target B, 16) as its
+     * own, at the destination its caster's tick gives it (CMaNGOS-tbc `SpellTargetDefines.h`).
+     */
+    private void mapTbcChannelTargets()
+    {
+        enum uint unitChannelTarget = 77, locationChannelTargetDest = 76;
+        uint[] ids;
+        foreach (id, ref const spell; spells)
+            ids ~= id;
+        foreach (id; ids)
+        {
+            auto s = spells.edit(id);
+            foreach (i; 0 .. 3)
+            {
+                if (s.implicitTargetA[i] == unitChannelTarget)
+                    s.implicitTargetA[i] = ImplicitTarget.enemy;
+                else if (s.implicitTargetA[i] == locationChannelTargetDest)
+                {
+                    s.implicitTargetA[i] = s.casting.implicitTargetB[i] ? s.casting.implicitTargetB[i]
+                        : ImplicitTarget.locationCasterDest;
+                    s.casting.implicitTargetB[i] = ImplicitTarget.none;
+                }
+            }
+        }
     }
 
     /**

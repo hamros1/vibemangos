@@ -456,6 +456,26 @@ package(dmangos.world):
         }
     }
 
+    /// A channel's tick at what it is channelled at: a unit (here or another node's), or a spot (2.4.3's Blizzard:
+    /// its area's dynamic object), the tick then at the spot.
+    private void castAtChannelled(const(imported!"dmangos.world.spells".SpellInfo)* spell, ulong channelled)
+    {
+        import dmangos.world.spells.classspells : CustomValues;
+        import dmangos.world.cluster.replication : Replica;
+
+        auto found = me.map.findObject(channelled);
+        if (auto spot = cast(imported!"dmangos.world.objects.dynobject".DynamicObject) found)
+        {
+            auto at = SpellTargets(TargetFlags.destLocation);
+            at.dest = [spot.position.x, spot.position.y, spot.position.z];
+            me.spells.castSpell(spell, at, true, 0);
+        }
+        else if (auto replica = cast(Replica) found)
+            me.spells.castProcAtReplica(spell, replica, CustomValues.init);
+        else
+            me.spells.castSpell(spell, SpellTargets(TargetFlags.unit, channelled), true, 0);
+    }
+
     /// The mount shown (0: none); 2.4.3 also flags the unit mounted (`UNIT_FLAG_MOUNT`, CMaNGOS-tbc `Unit::Mount`).
     private void setMountDisplay(uint display)
     {
@@ -1318,15 +1338,7 @@ package(dmangos.world):
                 // A channel's ticks (Arcane Missiles' missiles) go at what it is channelled at.
                 const channelled = aura.caster == me.player.guid ? me.spells.channelledAt(aura.spell) : 0;
                 if (channelled && channelled != me.player.guid)
-                {
-                    import dmangos.world.spells.classspells : CustomValues;
-                    import dmangos.world.cluster.replication : Replica;
-
-                    if (auto replica = cast(Replica) me.map.findObject(channelled))
-                        me.spells.castProcAtReplica(spell, replica, CustomValues.init);
-                    else
-                        me.spells.castSpell(spell, SpellTargets(TargetFlags.unit, channelled), true, 0);
-                }
+                    castAtChannelled(spell, channelled);
                 else
                     me.spells.castSpell(spell, SpellTargets(TargetFlags.self, me.player.guid), true, 0);
             }

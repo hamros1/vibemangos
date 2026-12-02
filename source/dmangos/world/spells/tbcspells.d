@@ -77,10 +77,43 @@ string[] queryColumns(string query) pure @safe
 }
 
 /**
- * Spell.dbc's records (`data`, the whole file) as rows of `query`'s columns: what a `spell_template` query would
- * have read. A column the file has not (and that is not one of the converted ones) is an error at once.
+ * The 1.12 effect a 2.4.3 summon is (`SPELL_EFFECT_SUMMON`, 28, with its `EffectMiscValueB` a SummonProperties.dbc
+ * row: `group`, `title`, `slot`), so that the summons' handlers are 1.12's, by CMaNGOS-tbc's `EffectSummonType`:
+ * pets (group 2) a pet; the controllable (3) possessed; else by the title: a totem in its slot (4), a companion (5),
+ * a pet's or a guardian's (1, 2) a guardian, none a wild one. 0: none (an unknown row, left as it is).
  */
-Row[] spellDbcRows(const(ubyte)[] data, string query)
+uint legacySummonEffect(uint group, uint title, uint slot) pure nothrow @nogc @safe
+{
+    enum uint groupPets = 2, groupControllable = 3;
+    enum uint titleNone = 0, titlePet = 1, titleGuardian = 2, titleTotem = 4, titleCompanion = 5;
+    if (group == groupPets)
+        return 56;  // SPELL_EFFECT_SUMMON_PET
+    if (group == groupControllable)
+        return 73;  // SPELL_EFFECT_SUMMON_POSSESSED
+    switch (title)
+    {
+    case titleNone: return 41;                                  // SPELL_EFFECT_SUMMON_WILD
+    case titlePet, titleGuardian: return 42;                    // SPELL_EFFECT_SUMMON_GUARDIAN
+    case titleTotem: return slot >= 1 && slot <= 4 ? 86 + slot : 74; // SPELL_EFFECT_SUMMON_TOTEM_SLOT1..4, or slotless
+    case titleCompanion: return 97;                             // SPELL_EFFECT_SUMMON_CRITTER
+    default: return 0;
+    }
+}
+
+unittest
+{
+    assert(legacySummonEffect(1, 4, 2) == 88, "Earthbind Totem, the earth slot");
+    assert(legacySummonEffect(1, 5, 5) == 97 && legacySummonEffect(3, 0, 0) == 73 && legacySummonEffect(2, 1, 0) == 56);
+    assert(legacySummonEffect(0, 0, 0) == 41 && legacySummonEffect(1, 2, 0) == 42);
+}
+
+/**
+ * Spell.dbc's records (`data`, the whole file) as rows of `query`'s columns: what a `spell_template` query would
+ * have read. A column the file has not (and that is not one of the converted ones) is an error at once. With
+ * SummonProperties.dbc (`summonProperties`, the whole file), a summon's `Effect` is its 1.12 kind
+ * (`legacySummonEffect`).
+ */
+Row[] spellDbcRows(const(ubyte)[] data, string query, const(ubyte)[] summonProperties = null)
 {
     import std.conv : to;
     import std.exception : enforce;
@@ -102,12 +135,33 @@ Row[] spellDbcRows(const(ubyte)[] data, string query)
         enforce!DbcException(c !is null, "Spell.dbc: no 2.4.3 column for spell_template." ~ name);
         plan ~= *c;
     }
+    // SummonProperties.dbc: id, group, faction, title, slot, flags
+    uint[uint] summonEffects;
+    if (summonProperties.length >= 20)
+    {
+        const propCount = word(summonProperties, 4), propSize = word(summonProperties, 12);
+        foreach (p; 0 .. propCount)
+        {
+            const pa = 20 + cast(size_t) p * propSize;
+            uint prop(uint i) { return word(summonProperties, pa + i * 4); }
+            summonEffects[prop(0)] = legacySummonEffect(prop(1), prop(3), prop(4));
+        }
+    }
+    enum uint effectColumn = 65, miscValueBColumn = 113, summonEffect = 28;
     Row[] rows;
     rows.reserve(count);
     foreach (r; 0 .. count)
     {
         const at = 20 + cast(size_t) r * size;
-        uint field(uint i) { return word(data, at + i * 4); }
+        uint field(uint i)
+        {
+            const value = word(data, at + i * 4);
+            if (i >= effectColumn && i < effectColumn + 3 && value == summonEffect)
+                if (const legacy = word(data, at + (miscValueBColumn + i - effectColumn) * 4) in summonEffects)
+                    if (*legacy)
+                        return *legacy;
+            return value;
+        }
         auto values = new string[plan.length];
         foreach (i, c; plan)
             final switch (c.kind)

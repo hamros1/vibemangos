@@ -266,8 +266,12 @@ uint questXp(const ref Quest quest, uint playerLevel) pure nothrow @nogc @safe
 
     if (quest.rewMoneyMaxLevel == 0)
         return 0;
-    const full = round(quest.rewMoneyMaxLevel / 0.6);
     const qLevel = quest.levelFor(playerLevel);
+    // 2.4.3: a quest above 60 is worth less of its money at the cap: 1.2, 2.4, 3.6, 4.8, and 6.0 from 65
+    // (CMaNGOS-tbc `Quest::XPValue`)
+    static immutable double[5] outlandDivisors = [1.2, 2.4, 3.6, 4.8, 6.0];
+    const divisor = imported!"dmangos.clientversion".isTbc && qLevel > 60 ? outlandDivisors[qLevel >= 65 ? 4 : qLevel - 61] : 0.6;
+    const full = round(quest.rewMoneyMaxLevel / divisor);
     if (playerLevel <= qLevel + 5)
         return cast(uint) full;
     static immutable double[5] reduced = [0.8, 0.6, 0.4, 0.2, 0.1];
