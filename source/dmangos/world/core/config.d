@@ -63,7 +63,7 @@ struct WorldConfig
     ushort port = 8085;                                         /// `WorldServerPort`
 
     /// Client builds this server accepts; written to `realmlist.realmbuilds` at start-up.
-    @JsonName("allowed_builds") ushort[] allowedBuilds = [5875, 6005, 6141];
+    @JsonName("allowed_builds") ushort[] allowedBuilds = imported!"dmangos.clientversion".isTbc ? [8606] : [5875, 6005, 6141];
 
     /// `GameType`: realm type shown in the realm list (0 normal, 1 PvP, 4 normal, 6 RP, 8 RP-PvP).
     @JsonName("game_type") uint gameType = 1;

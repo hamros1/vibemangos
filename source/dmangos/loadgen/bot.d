@@ -1,5 +1,5 @@
 /**
- * One headless 1.12 client of the load generator: it authenticates with a session key the
+ * One headless client of the load generator (1.12's, or 2.4.3's when built with `-version=ClientTbc`): it authenticates with a session key the
  * generator put in the login database, creates or picks its character, enters the world, and then
  * plays the part of a player: running between points, stopping, saying something now and then and
  * pinging every 30 seconds (the fastest the server allows), as the real client does. Everything the
@@ -81,6 +81,7 @@ final class Bot
         State state_ = State.challenge;
         CipherState sending, receiving;
         bool encrypted;
+        const(ubyte)[] headerKey_; // the headers' key: the session key (1.12), or 2.4.3's of it (`headerKey`)
         ubyte[] inbox;
         ubyte[4] pendingHeader;   // a decrypted header whose body has not all arrived
         bool headerDecrypted;
@@ -153,7 +154,7 @@ final class Bot
             {
                 pendingHeader = inbox[used .. used + 4];
                 if (encrypted)
-                    receiving.decrypt(pendingHeader[], key);
+                    receiving.decrypt(pendingHeader[], headerKey_);
                 headerDecrypted = true;
             }
             const size = (pendingHeader[0] << 8 | pendingHeader[1]) - 2;
@@ -351,7 +352,7 @@ private:
         import std.bitmanip : nativeToLittleEndian;
 
         ClientAuthSession request;
-        request.build = 5875;
+        request.build = imported!"dmangos.clientversion".isTbc ? 8606 : 5875; // the build's client (`dmangos.clientversion`)
         request.account = account;
         request.clientSeed = uniform!uint(rng);
         const uint zero = 0;
@@ -361,6 +362,7 @@ private:
         ByteWriter w;
         serialize(w, request);
         send(Opcode.CMSG_AUTH_SESSION, w.data);
+        headerKey_ = imported!"dmangos.world.session.crypt".headerKey(key);
         encrypted = true; // everything after the session packet is encrypted, both ways
     }
 
@@ -412,7 +414,7 @@ private:
         header[3] = cast(ubyte)(opcode >> 8);
         header[4] = header[5] = 0;
         if (encrypted)
-            sending.encrypt(header[], key);
+            sending.encrypt(header[], headerKey_);
         outbox.putBytes(header[]);
         outbox.putBytes(body_);
         ++stats.packetsOut;

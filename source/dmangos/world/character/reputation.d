@@ -27,7 +27,7 @@ enum FactionFlag : uint
 enum int reputationCap = 42_999, reputationBottom = -42_000;
 
 /// The entries of 1.12's `SMSG_INITIALIZE_FACTIONS`.
-enum reputationListSize = 64;
+enum reputationListSize = imported!"dmangos.protocol.reputation".reputationListSize; // 64, or 2.4.3's 128
 
 /// One faction of the list.
 struct FactionState
