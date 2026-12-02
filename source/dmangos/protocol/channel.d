@@ -25,6 +25,29 @@ struct ClientChannelPassword
     @CString string password;
 }
 
+private enum isTbc = imported!"dmangos.clientversion".isTbc;
+
+/// `CMSG_JOIN_CHANNEL`: 2.4.3's starts with the channel's `ChatChannels.dbc` id (0: a custom one) and two bytes
+/// (CMaNGOS-tbc and OregonCore `HandleJoinChannelOpcode`).
+struct ClientJoinChannel
+{
+    static if (isTbc)
+    {
+        uint channelId;
+        ubyte unknown1, unknown2;
+    }
+    @CString string channel;
+    @CString string password;
+}
+
+/// `CMSG_LEAVE_CHANNEL`: 2.4.3's starts with the channel's id.
+struct ClientLeaveChannel
+{
+    static if (isTbc)
+        uint channelId;
+    @CString string channel;
+}
+
 /// `CMSG_LEAVE_CHANNEL`, `CMSG_CHANNEL_LIST`, `CMSG_CHANNEL_OWNER`, `CMSG_CHANNEL_ANNOUNCEMENTS`,
 /// `CMSG_CHANNEL_MODERATE`
 struct ClientChannelName
@@ -69,6 +92,8 @@ struct ChannelListed
 Packet channelList(string name, ubyte flags, const(ChannelListed)[] members)
 {
     ByteWriter w;
+    static if (isTbc)
+        w.put(ubyte(1)); // 2.4.3: shown in the chat frame (0: /chatinfo's), as OregonCore sends it
     w.putCString(name);
     w.put(flags);
     w.put(cast(uint) members.length);

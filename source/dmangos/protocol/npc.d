@@ -186,6 +186,8 @@ struct VendorListItem
     uint price;
     uint maxDurability;
     uint buyCount;
+    static if (imported!"dmangos.clientversion".isTbc)
+        uint extendedCost; /// 2.4.3: what it costs besides money (CMaNGOS-tbc `SendListInventory`)
 }
 
 /// `SMSG_LIST_INVENTORY`: what a vendor sells; an empty list is followed by an error byte.

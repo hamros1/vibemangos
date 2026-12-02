@@ -120,7 +120,7 @@ package(dmangos.world):
     package(dmangos.world) uint questSlot(uint id)
     {
         foreach (slot; 0 .. maxQuestLogSize)
-            if (me.player.values[PLAYER_QUEST_LOG_1_1 + 3 * slot] == id)
+            if (me.player.values[questLogField(slot, questSlotQuest)] == id)
                 return slot;
         return maxQuestLogSize;
     }
@@ -128,27 +128,30 @@ package(dmangos.world):
     /// Puts quest `id` in log slot `slot`, its counters and state cleared, with its timer.
     package(dmangos.world) void setSlot(uint slot, uint id, uint timer = 0)
     {
-        me.player.values.setSlot(PLAYER_QUEST_LOG_1_1 + 3 * slot, id);
-        me.player.values.setSlot(PLAYER_QUEST_LOG_1_1 + 3 * slot + 1, 0);
-        me.player.values.setSlot(PLAYER_QUEST_LOG_1_1 + 3 * slot + 2, timer);
+        foreach (word; 0 .. questLogStride)
+            me.player.values.setSlot(questLogField(slot, word), 0);
+        me.player.values.setSlot(questLogField(slot, questSlotQuest), id);
+        me.player.values.setSlot(questLogField(slot, questSlotTimer), timer);
     }
 
-    /// Sets an objective's count in a log slot, 6 bits each.
+    /// Sets an objective's count in a log slot (`questCounterBits` each).
     void setSlotCounter(uint slot, uint counter, uint count)
     {
-        const index = PLAYER_QUEST_LOG_1_1 + 3 * slot + 1;
+        enum uint mask = (1u << questCounterBits) - 1;
+        const index = questLogField(slot, questSlotCounters);
         uint value = me.player.values[index];
-        value &= ~(0x3Fu << (counter * 6));
-        value |= (count & 0x3F) << (counter * 6);
+        value &= ~(mask << (counter * questCounterBits));
+        value |= (count & mask) << (counter * questCounterBits);
         me.player.values.setSlot(index, value);
     }
 
-    /// A log slot's state: the high byte's complete (1) and failed (2) bits.
+    /// A log slot's state: its complete (1) and failed (2) bits.
     void setSlotState(uint slot, uint state, bool on)
     {
-        const index = PLAYER_QUEST_LOG_1_1 + 3 * slot + 1;
+        const index = questLogField(slot, questSlotState);
         const value = me.player.values[index];
-        me.player.values.setSlot(index, on ? value | (state << 24) : value & ~(state << 24));
+        const bits = state << questStateShift;
+        me.player.values.setSlot(index, on ? value | bits : value & ~bits);
     }
 
     /**
@@ -1206,9 +1209,9 @@ package(dmangos.world):
     {
         if (request.a == request.b || request.a >= maxQuestLogSize || request.b >= maxQuestLogSize)
             return;
-        foreach (i; 0 .. 3)
+        foreach (i; 0 .. questLogStride)
         {
-            const slotA = PLAYER_QUEST_LOG_1_1 + 3 * request.a + i, slotB = PLAYER_QUEST_LOG_1_1 + 3 * request.b + i;
+            const slotA = questLogField(request.a, i), slotB = questLogField(request.b, i);
             const first = me.player.values[slotA];
             me.player.values.setSlot(slotA, me.player.values[slotB]);
             me.player.values.setSlot(slotB, first);
@@ -1222,7 +1225,7 @@ package(dmangos.world):
     {
         if (request.slot >= maxQuestLogSize)
             return;
-        const id = me.player.values[PLAYER_QUEST_LOG_1_1 + 3 * request.slot];
+        const id = me.player.values[questLogField(request.slot, questSlotQuest)];
         if (id)
         {
             // The item the quest gave to start it (`SrcItemId`) is taken back (CMaNGOS `TakeQuestSourceItem`).
@@ -1346,7 +1349,7 @@ package(dmangos.world):
     {
         foreach (slot; 0 .. maxQuestLogSize)
         {
-            const id = me.player.values[PLAYER_QUEST_LOG_1_1 + 3 * slot];
+            const id = me.player.values[questLogField(slot, questSlotQuest)];
             if (id == 0)
                 continue;
             const quest = env.worldData.quests.quest(id);
@@ -1446,7 +1449,7 @@ package(dmangos.world):
             return;
         foreach (slot; 0 .. maxQuestLogSize)
         {
-            const id = me.player.values[PLAYER_QUEST_LOG_1_1 + 3 * slot];
+            const id = me.player.values[questLogField(slot, questSlotQuest)];
             if (id == 0)
                 continue;
             const quest = env.worldData.quests.quest(id);
@@ -1488,7 +1491,7 @@ package(dmangos.world):
     {
         foreach (slot; 0 .. maxQuestLogSize)
         {
-            const id = me.player.values[PLAYER_QUEST_LOG_1_1 + 3 * slot];
+            const id = me.player.values[questLogField(slot, questSlotQuest)];
             if (id == 0)
                 continue;
             const quest = env.worldData.quests.quest(id);
@@ -1831,7 +1834,7 @@ unittest
     auto me = cast(Player) anduin.session.character;
     const start = context.unixTime;
     anduin.session.inWorld.quests.add(context.data.quests.quests[9500]);
-    assert(me.values[PLAYER_QUEST_LOG_1_1 + 2] == start + 60, "its end in the log");
+    assert(me.values[imported!"dmangos.world.character.quests".questLogField(0, imported!"dmangos.world.character.quests".questSlotTimer)] == start + 60, "its end in the log");
     assert(!anduin.session.inWorld.quests.canTake(context.data.quests.quests[9501]), "one timed quest at a time");
     now += 30.seconds;
     anduin.session.update(30_000.msecs);

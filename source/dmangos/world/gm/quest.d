@@ -309,7 +309,7 @@ bool handleQuestListCommand(Character gm, uint questGiver = 0)
     {
         auto target = gm.questTarget();
         foreach (slot; 0 .. maxQuestLogSize)
-            if (const id = target.player.values[PLAYER_QUEST_LOG_1_1 + 3 * slot])
+            if (const id = target.player.values[imported!"dmangos.world.character.quests".questLogField(slot, 0)])
                 if (!line(id))
                     break;
     }

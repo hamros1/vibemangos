@@ -138,6 +138,7 @@ struct VendorItem
     uint incrTime;           /// seconds before a sold-out item comes back
     uint slot;
     uint conditionId;
+    uint extendedCost;       /// 2.4.3: its `ItemExtendedCost.dbc` row (honor, arena points, items), 0 for none
 }
 
 /// See the module documentation.
@@ -290,12 +291,16 @@ final class NpcData
     }
 }
 
-/// Resolves the taught spell using the trainer spell's learn effect.
+/**
+ * Resolves the taught spell using the trainer spell's learn effect. 1.12's database lists the trainer's teaching
+ * spell; 2.4.3's (TBC-DB) the spell learned itself, unless it teaches by a learn effect at the player (a profession's
+ * rank), whose spell is then the one learned (CMaNGOS-tbc `ObjectMgr::LoadTrainers`).
+ */
 TrainerSpell trainerLesson(const SpellData spells, uint spellId, uint cost, uint requiredLevel)
 {
     enum uint targetNone = 0, targetUnitCaster = 1;
     const spell = spells.spell(spellId);
-    if (spell is null || spell.effect[0] != SpellEffect.learnSpell)
+    if (spell is null || (!imported!"dmangos.clientversion".isTbc && spell.effect[0] != SpellEffect.learnSpell))
         return TrainerSpell.init;
     uint learned = spellId;
     foreach (i; 0 .. 3)
@@ -317,15 +322,16 @@ TrainerSpell trainerLesson(const SpellData spells, uint spellId, uint cost, uint
 private enum trainerQuery = "SELECT entry, spell, spellcost, reqskill, reqskillvalue, reqlevel, ReqAbility1, "
     ~ "ReqAbility2, ReqAbility3, condition_id FROM ";
 
-private enum vendorQuery = "SELECT entry, item, maxcount, incrtime, slot, condition_id FROM ";
+private enum vendorQuery = "SELECT entry, item, maxcount, incrtime, slot, condition_id"
+    ~ (imported!"dmangos.clientversion".isTbc ? ", ExtendedCost" : ", 0") ~ " FROM ";
 
 private struct VendorRow
 {
-    uint entry, item, maxCount, incrTime, slot, conditionId;
+    uint entry, item, maxCount, incrTime, slot, conditionId, extendedCost;
 
     VendorItem toItem() const
     {
-        return VendorItem(item, maxCount, incrTime, slot, conditionId);
+        return VendorItem(item, maxCount, incrTime, slot, conditionId, extendedCost);
     }
 }
 

@@ -1014,17 +1014,15 @@ final class Player : InventoryOwner
             if (quests.quest(q.quest) is null || (q.status != QuestState.incomplete && q.status != QuestState.failed
                 && (q.status != QuestState.complete || q.rewarded)))
                 continue;
-            const base = PLAYER_QUEST_LOG_1_1 + 3 * slot;
-            values.setSlot(base, q.quest);
-            uint counters;
-            foreach (i; 0 .. 4)
-                counters |= (q.mobCount[i] & 0x3F) << (6 * i);
-            if (q.status == QuestState.complete)
-                counters |= 1u << 24;
-            if (q.status == QuestState.failed)
-                counters |= 2u << 24;
-            values.setSlot(base + 1, counters);
-            values.setSlot(base + 2, cast(uint) q.timer); // a timed quest's end (Unix time)
+            import dmangos.world.character.quests : packQuestCounters, questLogField, questSlotCounters, questSlotQuest,
+                questSlotState, questSlotTimer, questStateShift;
+            values.setSlot(questLogField(slot, questSlotQuest), q.quest);
+            // The counters, and the state (in 1.12 the same word's high byte).
+            uint state = q.status == QuestState.complete ? 1 : q.status == QuestState.failed ? 2 : 0;
+            values.setSlot(questLogField(slot, questSlotCounters), packQuestCounters(q.mobCount[]));
+            const stateWord = questLogField(slot, questSlotState);
+            values.setSlot(stateWord, values[stateWord] | state << questStateShift);
+            values.setSlot(questLogField(slot, questSlotTimer), cast(uint) q.timer); // a timed quest's end (Unix time)
             ++slot;
         }
     }
@@ -1224,7 +1222,7 @@ private:
         input.race = data.race;
         input.classId = data.classId;
         input.level = data.level;
-        input.form = values.getByte!UNIT_FIELD_BYTES_1(2);
+        input.form = values.getByte!(imported!"dmangos.world.objects.updatefields".shapeshiftFormField)(imported!"dmangos.world.objects.updatefields".shapeshiftFormByte);
         input.levelStats = world.levelStats(data.race, data.classId, data.level);
         input.classStats = world.classStats(data.classId, data.level);
         const disarmed = (values.get!UNIT_FIELD_FLAGS & UnitFlags.disarmed) != 0;
@@ -1494,6 +1492,8 @@ private:
         v.setByte!PLAYER_FIELD_BYTES(2, data.actionBars);
         v.set!PLAYER_XP(data.xp);
         v.set!PLAYER_NEXT_LEVEL_XP(world.xpForLevel(data.level));
+        static if (imported!"dmangos.clientversion".isTbc)
+            v.set!PLAYER_FIELD_MAX_LEVEL(70u); // 2.4.3: the level the client shows as the last (the expansion's)
         v.set!PLAYER_FIELD_COINAGE(data.money);
         v.set!PLAYER_AMMO_ID(data.ammoId);
         v.set!PLAYER_FIELD_WATCHED_FACTION_INDEX(data.watchedFaction);

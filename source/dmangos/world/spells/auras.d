@@ -23,7 +23,9 @@ import dmangos.world.objects.updatefields;
 
 
 /// Visible aura slots, and how many of them are for positive auras.
-enum uint maxAuras = 48, maxPositiveAuras = 32;
+/// (2.4.3: 56, 40 of them positive: CMaNGOS-tbc and OregonCore `MAX_AURAS`, `MAX_POSITIVE_AURAS`)
+enum uint maxAuras = imported!"dmangos.clientversion".isTbc ? 56 : 48,
+    maxPositiveAuras = imported!"dmangos.clientversion".isTbc ? 40 : 32;
 /// No visible slot.
 enum ubyte noSlot = 0xFF;
 
@@ -543,7 +545,7 @@ struct AuraSet
     private static void clearSlot(ref UpdateValues values, uint slot)
     {
         values.set!UNIT_FIELD_AURA(slot, 0u);
-        setBits!UNIT_FIELD_AURAFLAGS(values, slot, 4, 0);
+        setBits!UNIT_FIELD_AURAFLAGS(values, slot, imported!"dmangos.clientversion".isTbc ? 8 : 4, 0);
         setBits!UNIT_FIELD_AURALEVELS(values, slot, 8, 0);
         setBits!UNIT_FIELD_AURAAPPLICATIONS(values, slot, 8, 0);
     }
@@ -566,7 +568,8 @@ struct AuraSet
             values.set!UNIT_DYNAMIC_FLAGS(has(type) ? flags | flag : flags & ~flag);
         }
 
-        if (aura.has(AuraType.aurasVisible))
+        // (2.4.3 shows every unit's auras, and its 0x08000000 is "mounted": CMaNGOS-tbc and OregonCore `Unit.h`.)
+        if (!imported!"dmangos.clientversion".isTbc && aura.has(AuraType.aurasVisible))
         {
             import dmangos.world.core.defines : UnitFlags;
 
@@ -580,8 +583,8 @@ struct AuraSet
             dynamicFlag(dynDead, AuraType.feignDeath);
         if (aura.has(AuraType.untrackable))
         {
-            const vis = values.getByte!UNIT_FIELD_BYTES_1(3);
-            values.setByte!UNIT_FIELD_BYTES_1(3, cast(ubyte)(has(AuraType.untrackable) ? vis | visUntrackable
+            const vis = values.getByte!UNIT_FIELD_BYTES_1(imported!"dmangos.world.objects.updatefields".visFlagsByte);
+            values.setByte!UNIT_FIELD_BYTES_1(imported!"dmangos.world.objects.updatefields".visFlagsByte, cast(ubyte)(has(AuraType.untrackable) ? vis | visUntrackable
                 : vis & ~visUntrackable));
         }
         foreach (i; 0 .. 3)
@@ -602,7 +605,23 @@ struct AuraSet
         uint flags = aura.positive ? auraFlagPositive : auraFlagNegative;
         if (aura.positive && !(aura.spell.attributes & spellAttrNoAuraCancel))
             flags |= auraFlagCancelable;
-        setBits!UNIT_FIELD_AURAFLAGS(values, aura.slot, 4, flags);
+        static if (imported!"dmangos.clientversion".isTbc)
+        {
+            // 2.4.3: a byte a slot: its effects (a bit each), whether the unit cast it on itself (`AFLAG_NOT_CASTER`,
+            // 0x08), whether it may be cancelled (0x10) (CMaNGOS-tbc `SpellAuraHolder::SetAuraFlag`)
+            flags = 0;
+            foreach (i; 0 .. 3)
+                if (aura.type(i))
+                    flags |= 1u << i;
+            const self = values[OBJECT_FIELD_GUID] | ulong(values[OBJECT_FIELD_GUID + 1]) << 32;
+            if (aura.caster == self)
+                flags |= 0x08;
+            if (aura.positive && !(aura.spell.attributes & spellAttrNoAuraCancel))
+                flags |= 0x10;
+            setBits!UNIT_FIELD_AURAFLAGS(values, aura.slot, 8, flags);
+        }
+        else
+            setBits!UNIT_FIELD_AURAFLAGS(values, aura.slot, 4, flags);
         setBits!UNIT_FIELD_AURALEVELS(values, aura.slot, 8, aura.casterLevel > 255 ? 255 : aura.casterLevel);
         setBits!UNIT_FIELD_AURAAPPLICATIONS(values, aura.slot, 8, aura.stacks > 255 ? 254 : aura.stacks - 1);
     }

@@ -110,6 +110,7 @@ struct MovementInfo
     Position position;
     ulong transportGuid;
     Position transportOffset;
+    uint transportTime;  /// 2.4.3: the transport's clock, after its offset (CMaNGOS-tbc `MovementInfo::Read`)
     float pitch = 0;
     uint fallTime;
     float jumpVelocity = 0;
@@ -137,6 +138,8 @@ struct MovementInfo
         {
             m.transportGuid = reader.read!ulong;
             m.transportOffset = readPosition(reader);
+            static if (tbc)
+                m.transportTime = reader.read!uint;
         }
         if (m.has(MovementFlags.swimming) || m.has(MovementFlags.flying))
             m.pitch = reader.read!float;
@@ -165,6 +168,8 @@ struct MovementInfo
         {
             writer.put(transportGuid);
             writePosition(writer, transportOffset);
+            static if (tbc)
+                writer.put(transportTime);
         }
         if (has(MovementFlags.swimming) || has(MovementFlags.flying))
             writer.put(pitch);

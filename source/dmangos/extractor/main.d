@@ -95,7 +95,11 @@ int main(string[] args)
         }
         if (extract & Extract.vmaps)
         {
-            auto vmapSources = openClientArchives(input, vmapArchives);
+            // A 2.4.3 client's models are in its own archives (`clientArchivesOf`), 1.12's in `vmapArchives`.
+            import std.file : exists;
+            import std.path : buildPath;
+            const tbcClient = exists(buildPath(input, "Data", "expansion.MPQ"));
+            auto vmapSources = openClientArchives(input, tbcClient ? null : vmapArchives);
             scope (exit)
                 foreach (archive; vmapSources)
                     archive.close();

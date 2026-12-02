@@ -596,6 +596,9 @@ package(dmangos.world):
         const ware = wares[vendorSlot];
         if (!me.npcs.canSeeVendorItem(vendor, ware, *proto))
             return sendBuyError(BuyResult.cantFindItem, vendor, vendorSlot);
+        // What costs honor, arena points or items (2.4.3's extended cost) is not sold until those are taken.
+        if (ware.extendedCost)
+            return sendBuyError(BuyResult.cantFindItem, vendor, vendorSlot);
 
         const totalCount = proto.buyCount * count;
         const now = env.unixTime;

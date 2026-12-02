@@ -37,12 +37,13 @@ enum PartyResult : uint
     ERR_PARTY_RESULT_OK = 0,
     ERR_BAD_PLAYER_NAME_S = 1,
     ERR_TARGET_NOT_IN_GROUP_S = 2,
-    ERR_GROUP_FULL = 3,
-    ERR_ALREADY_IN_GROUP_S = 4,
-    ERR_NOT_IN_GROUP = 5,
-    ERR_NOT_LEADER = 6,
-    ERR_PLAYER_WRONG_FACTION = 7,
-    ERR_IGNORING_YOU_S = 8,
+    // (2.4.3 put ERR_TARGET_NOT_IN_INSTANCE_S at 3: CMaNGOS-tbc `WorldSession.h`)
+    ERR_GROUP_FULL = isTbc ? 4 : 3,
+    ERR_ALREADY_IN_GROUP_S = isTbc ? 5 : 4,
+    ERR_NOT_IN_GROUP = isTbc ? 6 : 5,
+    ERR_NOT_LEADER = isTbc ? 7 : 6,
+    ERR_PLAYER_WRONG_FACTION = isTbc ? 8 : 7,
+    ERR_IGNORING_YOU_S = isTbc ? 9 : 8,
 }
 
 /// `SMSG_PARTY_COMMAND_RESULT`
@@ -155,6 +156,19 @@ struct ServerRandomRoll
     ulong guid;
 }
 
+private enum isTbc = imported!"dmangos.clientversion".isTbc;
+// 2.4.3: the status is two bytes, an aura mask eight (with a flags byte after each aura's id).
+static if (isTbc)
+{
+    private alias StatusWord = ushort;
+    private alias AuraMask = ulong;
+}
+else
+{
+    private alias StatusWord = ubyte;
+    private alias AuraMask = uint;
+}
+
 /**
  * `SMSG_PARTY_MEMBER_STATS` for the
  * fields in `mask`. Players have no pets or auras yet, so those parts are empty.
@@ -171,7 +185,7 @@ Packet partyMemberStats(const Player player, uint mask, ubyte status)
     w.put(mask);
     const power = player.powerType;
     if (mask & GroupUpdate.status)
-        w.put(status);
+        w.put(cast(StatusWord) status);
     if (mask & GroupUpdate.currentHealth)
         w.put(cast(ushort) player.values.get!UNIT_FIELD_HEALTH);
     if (mask & GroupUpdate.maxHealth)
@@ -192,7 +206,7 @@ Packet partyMemberStats(const Player player, uint mask, ubyte status)
         w.put(cast(short) player.position.y);
     }
     if (mask & GroupUpdate.auras)
-        w.put(uint(0));
+        w.put(AuraMask(0));
     if (mask & GroupUpdate.negativeAuras)
         w.put(ushort(0));
     if (mask & GroupUpdate.petGuid)
@@ -212,7 +226,7 @@ Packet partyMemberStats(const Player player, uint mask, ubyte status)
     if (mask & GroupUpdate.petMaxPower)
         w.put(ushort(0));
     if (mask & GroupUpdate.petAuras)
-        w.put(uint(0));
+        w.put(AuraMask(0));
     if (mask & GroupUpdate.petNegativeAuras)
         w.put(ushort(0));
     return Packet(Opcode.SMSG_PARTY_MEMBER_STATS, w.data.dup);
@@ -229,12 +243,13 @@ Packet partyMemberStatsFull(ulong guid, const Player player, ubyte status)
     if (player is null)
     {
         w.put(uint(GroupUpdate.status));
-        w.put(ubyte(MemberStatus.offline));
+        w.put(StatusWord(MemberStatus.offline));
         return Packet(Opcode.SMSG_PARTY_MEMBER_STATS_FULL, w.data.dup);
     }
     const power = player.powerType;
-    w.put(uint(GroupUpdate.full & ~GroupUpdate.pet));
-    w.put(status);
+    // (2.4.3's names the empty pet name and aura mask it ends with: CMaNGOS-tbc `BuildPartyMemberStatsChangedPacket`)
+    w.put(uint(GroupUpdate.full & ~GroupUpdate.pet | (isTbc ? GroupUpdate.petName | GroupUpdate.petAuras : 0)));
+    w.put(cast(StatusWord) status);
     w.put(cast(ushort) player.values.get!UNIT_FIELD_HEALTH);
     w.put(cast(ushort) player.values.get!UNIT_FIELD_MAXHEALTH);
     w.put(cast(ubyte) power);
@@ -244,10 +259,11 @@ Packet partyMemberStatsFull(ulong guid, const Player player, ubyte status)
     w.put(cast(ushort) player.data.zone);
     w.put(cast(short) player.position.x);
     w.put(cast(short) player.position.y);
-    w.put(uint(0));   // positive auras
-    w.put(ushort(0)); // negative auras
+    w.put(AuraMask(0)); // the auras
+    static if (!isTbc)
+        w.put(ushort(0)); // negative auras
     w.put(ubyte(0));  // a member without a pet ends with an empty pet name and aura mask
-    w.put(uint(0));
+    w.put(AuraMask(0));
     return Packet(Opcode.SMSG_PARTY_MEMBER_STATS_FULL, w.data.dup);
 }
 
@@ -276,14 +292,30 @@ Packet groupList(const ref GroupListView v)
 {
     ByteWriter w;
     w.put(v.type);
-    w.put(v.ownFlags);
+    // 2.4.3 splits a member's flags (sub-group | 0x80 the assistant) into its sub-group and flags (0x01 the
+    // assistant), says whether it is a battleground's group, and names the group (CMaNGOS-tbc `Group::SendUpdateTo`).
+    static if (isTbc)
+    {
+        w.put(ubyte(0));                     // not a battleground's
+        w.put(cast(ubyte)(v.ownFlags & 0x7F));
+        w.put(ubyte(v.ownFlags & 0x80 ? 1 : 0));
+        w.put(0x1F50_0000_0000_0000UL | (v.leader & 0xFFFF_FFFF)); // HIGHGUID_GROUP's, by its leader
+    }
+    else
+        w.put(v.ownFlags);
     w.put(cast(uint) v.others.length);
     foreach (ref m; v.others)
     {
         w.putCString(m.name);
         w.put(m.guid);
         w.put(m.status);
-        w.put(m.flags);
+        static if (isTbc)
+        {
+            w.put(cast(ubyte)(m.flags & 0x7F));
+            w.put(ubyte(m.flags & 0x80 ? 1 : 0));
+        }
+        else
+            w.put(m.flags);
     }
     w.put(v.leader);
     if (v.withLoot)
@@ -291,6 +323,8 @@ Packet groupList(const ref GroupListView v)
         w.put(v.lootMethod);
         w.put(v.looter);
         w.put(v.lootThreshold);
+        static if (isTbc)
+            w.put(ubyte(0)); // the dungeon difficulty: normal
     }
     return Packet(Opcode.SMSG_GROUP_LIST, w.data);
 }

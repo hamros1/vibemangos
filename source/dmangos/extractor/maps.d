@@ -17,6 +17,8 @@
  */
 module dmangos.extractor.maps;
 
+import std.array : array;
+import std.range : repeat;
 import std.algorithm.comparison : max, min;
 import std.bitmanip : littleEndianToNative, nativeToLittleEndian;
 import std.exception : enforce;
@@ -58,9 +60,26 @@ private struct AreaFlag
     uint exploreFlag;
 }
 
-// Map.dbc and AreaTable.dbc with only the columns read.
-private enum mapNameFormat = "nsxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx";
+// Map.dbc and AreaTable.dbc with only the columns read: 1.12's (42 and 25 columns), and 2.4.3's (125 and 35), whose
+// read columns are where 1.12's are.
+package enum mapNameFormat = "nsxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx";
 private enum areaFlagFormat = "nxxixxxxxxxxxxxxxxxxxxxxx";
+package enum tbcMapNameFormat = "ns" ~ 'x'.repeat(123).array;
+private enum tbcAreaFlagFormat = "nxxi" ~ 'x'.repeat(31).array;
+
+/// A DBC file's column count (its header's third word).
+private uint dbcColumns(const(ubyte)[] file) pure @safe
+{
+    import std.bitmanip : littleEndianToNative;
+    return file.length < 12 ? 0 : littleEndianToNative!uint(file[8 .. 12]);
+}
+
+/// `file` read with whichever of the two formats its width is (1.12's or 2.4.3's).
+package auto parseEither(T, string classic, string tbc)(const(ubyte)[] file, string name)
+{
+    return dbcColumns(file) == tbc.length ? DbcStore!(T, tbc).parse(file, name).rows.dup
+        : DbcStore!(T, classic).parse(file, name).rows.dup;
+}
 
 // ---------------------------------------------------------------------------
 // Extraction
@@ -78,16 +97,17 @@ struct MapReport
 MapReport extractMaps(MpqArchive[] archives, string outputDir, void delegate(string) progress = null)
 {
     MapReport report;
-    const maps = DbcStore!(MapName, mapNameFormat).parse(readFile(archives, "DBFilesClient\\Map.dbc"), "Map.dbc");
-    const areas = DbcStore!(AreaFlag, areaFlagFormat).parse(readFile(archives, "DBFilesClient\\AreaTable.dbc"),
-        "AreaTable.dbc");
+    const maps = parseEither!(MapName, mapNameFormat, tbcMapNameFormat)(readFile(archives, "DBFilesClient\\Map.dbc"),
+        "Map.dbc");
+    const areas = parseEither!(AreaFlag, areaFlagFormat, tbcAreaFlagFormat)(readFile(archives,
+        "DBFilesClient\\AreaTable.dbc"), "AreaTable.dbc");
     ushort[uint] areaFlags;
-    foreach (ref area; areas.rows)
+    foreach (ref area; areas)
         areaFlags[area.id] = cast(ushort) area.exploreFlag;
 
     const directory = buildPath(outputDir, "maps");
     mkdirRecurse(directory);
-    foreach (ref map; maps.rows)
+    foreach (ref map; maps)
     {
         const wdtName = format!"World\\Maps\\%s\\%s.wdt"(map.internalName, map.internalName);
         const wdtData = tryRead(archives, wdtName);

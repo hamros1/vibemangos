@@ -169,7 +169,7 @@ unittest
     ByteWriter w;
     ubyte slot;
     foreach (ubyte i; 0 .. 20)
-        if (me.values[PLAYER_QUEST_LOG_1_1 + 3 * i] == cast_.id)
+        if (me.values[imported!"dmangos.world.character.quests".questLogField(i, 0)] == cast_.id)
             slot = i;
     w.put(slot);
     client.write(Opcode.CMSG_QUESTLOG_REMOVE_QUEST, w.data);

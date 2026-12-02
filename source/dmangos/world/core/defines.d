@@ -110,10 +110,12 @@ enum : ubyte
 
 enum ubyte inventorySlotBagStart = 19, inventorySlotBagEnd = 23;   ///
 enum ubyte inventorySlotItemStart = 23, inventorySlotItemEnd = 39; ///
-enum ubyte bankSlotItemStart = 39, bankSlotItemEnd = 63;           ///
-enum ubyte bankBagSlotStart = 63, bankBagSlotEnd = 69;             ///
-enum ubyte buybackSlotStart = 69, buybackSlotEnd = 81;             ///
-enum ubyte keyringSlotStart = 81, keyringSlotEnd = 97;             ///
+// 2.4.3: a bank of 28 and 7 bags, so buyback and the keyring (32) move (CMaNGOS-tbc `Player.h`).
+private enum isTbc = imported!"dmangos.clientversion".isTbc;
+enum ubyte bankSlotItemStart = 39, bankSlotItemEnd = isTbc ? 67 : 63;                       ///
+enum ubyte bankBagSlotStart = bankSlotItemEnd, bankBagSlotEnd = isTbc ? 74 : 69;            ///
+enum ubyte buybackSlotStart = bankBagSlotEnd, buybackSlotEnd = buybackSlotStart + 12;       ///
+enum ubyte keyringSlotStart = buybackSlotEnd, keyringSlotEnd = isTbc ? 118 : 97;            ///
 enum playerSlots = keyringSlotEnd;                                  /// positions of bag 0 creation uses
 
 /// Number of action bar buttons: 120 in 1.12, 132 in 2.4.3 (CMaNGOS-tbc `MAX_ACTION_BUTTONS`).

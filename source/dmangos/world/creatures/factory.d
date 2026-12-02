@@ -117,6 +117,18 @@ final class CreatureFactory
         {
             parts.classStats = *stats;
             parts.hasClassStats = true;
+            // 2.4.3: the template's expansion's row (The Burning Crusade's, 1), or none (-1), and only one with health
+            // and damage (CMaNGOS-tbc `ObjectMgr::GetCreatureClassLvlStats`).
+            static if (imported!"dmangos.clientversion".isTbc)
+            {
+                if (t.expansion == 1)
+                {
+                    parts.classStats.baseHealth = stats.baseHealthExp1;
+                    parts.classStats.baseDamage = stats.baseDamageExp1;
+                }
+                parts.hasClassStats = t.expansion >= 0 && parts.classStats.baseHealth != 0
+                    && parts.classStats.baseDamage > 0.1f;
+            }
         }
         parts.addon = spawnGuid in data.creatureAddons;
         if (parts.addon is null)

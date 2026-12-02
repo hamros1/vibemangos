@@ -8,8 +8,37 @@
  */
 module dmangos.world.character.quests;
 
-/// Quests a quest log holds.
-enum uint maxQuestLogSize = 20;
+private enum isTbc = imported!"dmangos.clientversion".isTbc;
+
+/// Quests a quest log holds (2.4.3: 25, CMaNGOS-tbc `MAX_QUEST_LOG_SIZE`).
+enum uint maxQuestLogSize = isTbc ? 25 : 20;
+
+/**
+ * A quest log slot's words in `PLAYER_QUEST_LOG_*`. 1.12 has 3: the quest, its counters (6 bits each) with its
+ * state in the high byte, and its timer. 2.4.3 has 4 (CMaNGOS-tbc `QuestSlotOffsets`): the quest, its state, its
+ * counters (a byte each), and its timer.
+ */
+enum uint questLogStride = isTbc ? 4 : 3;
+/// ditto: the word of each, from the slot's first
+enum uint questSlotQuest = 0, questSlotState = 1, questSlotCounters = isTbc ? 2 : 1, questSlotTimer = isTbc ? 3 : 2;
+/// ditto: a counter's width, and where the state's bits (complete 1, failed 2) are in its word
+enum uint questCounterBits = isTbc ? 8 : 6, questStateShift = isTbc ? 0 : 24;
+
+/// The update field of `slot`'s word `word` (`questSlotQuest`, ...).
+uint questLogField(uint slot, uint word) pure nothrow @nogc @safe
+{
+    return imported!"dmangos.world.objects.updatefields".PLAYER_QUEST_LOG_1_1 + questLogStride * slot + word;
+}
+
+/// Four counters, packed as the slot holds them.
+uint packQuestCounters(const(uint)[] counts) pure nothrow @nogc @safe
+{
+    enum uint mask = (1u << questCounterBits) - 1;
+    uint packed;
+    foreach (i, count; counts)
+        packed |= (count & mask) << (questCounterBits * i);
+    return packed;
+}
 /// A quest's objectives, reward choices, rewards and reputation rewards, at most.
 enum uint questObjectives = 4, questRewardChoices = 6, questRewards = 4, questReputations = 5;
 
@@ -59,7 +88,8 @@ struct QuestSpawnPhase
     }
 }
 
-/// The mark over a quest giver's head.
+/// The mark over a quest giver's head (2.4.3 put a daily's blue "!" at 5 and moved the rest up: CMaNGOS-tbc
+/// `QuestDef.h`; the order, which `dialogStatus` relies on, is kept).
 enum DialogStatus : ubyte
 {
     none = 0,
@@ -67,9 +97,9 @@ enum DialogStatus : ubyte
     chat = 2,
     incomplete = 3,
     rewardRep = 4,
-    available = 5,
-    rewardOld = 6,
-    reward2 = 7,
+    available = imported!"dmangos.clientversion".isTbc ? 6 : 5,
+    rewardOld = imported!"dmangos.clientversion".isTbc ? 7 : 6, /// the yellow "?" without the minimap's dot
+    reward2 = imported!"dmangos.clientversion".isTbc ? 8 : 7,   /// the yellow "?" with it
 }
 
 /// Bits of the `QuestFlags` column.

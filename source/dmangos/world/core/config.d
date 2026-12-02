@@ -226,7 +226,7 @@ struct WorldConfig
     @JsonName("rate_reputation_lowlevel_kill") float rateReputationLowLevelKill = 0.2f;   /// ditto
     @JsonName("rate_reputation_lowlevel_quest") float rateReputationLowLevelQuest = 0.2f; /// ditto
     /// `MaxPlayerLevel`
-    @JsonName("max_player_level") uint maxPlayerLevel = 60;
+    @JsonName("max_player_level") uint maxPlayerLevel = imported!"dmangos.clientversion".isTbc ? 70 : 60; // (2.4.3: 70)
     /// `StartPlayerLevel`
     @JsonName("start_player_level") uint startPlayerLevel = 1;
     /// `GM.StartLevel`, for moderator accounts and up.

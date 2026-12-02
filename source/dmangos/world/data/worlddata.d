@@ -835,6 +835,18 @@ final class WorldData
             info!"loaded quest phases for %s spawns"(questSpawnPhases.length);
     }
 
+    /// `creature_template_classlevelstats` (and 2.4.3's The Burning Crusade columns).
+    private void loadCreatureClassStats(MySqlConnection world)
+    {
+        foreach (row; world.query!("SELECT Level, Class, BaseHealthExp0, BaseMana, BaseDamageExp0, "
+            ~ "BaseMeleeAttackPower, BaseRangedAttackPower, BaseArmor, "
+            ~ (imported!"dmangos.clientversion".isTbc ? "BaseHealthExp1, BaseDamageExp1" : "0, 0")
+            ~ " FROM creature_template_classlevelstats")())
+            creatureClassStats[classStatsKey(row.get!uint(0), row.get!uint(1))] = CreatureClassStats(row.get!uint(2),
+                row.get!uint(3), row.get!float(4), row.get!float(5), row.get!float(6), row.get!float(7),
+                row.get!uint(8), row.get!float(9));
+    }
+
     /**
      * Creature and game object templates and spawns,
      * and what decides which spawns are in the world: pools (one choice per start-up) and
@@ -988,10 +1000,7 @@ final class WorldData
             ~ "FROM creature_template_addon")())
             creatureTemplateAddons[row.get!uint(0)] = CreatureAddon(row.get!uint(1), row.get!uint(2), row.get!uint(3),
                 row.get!uint(4), parseAddonAuras(row.get!string(5)));
-        foreach (row; world.query!("SELECT Level, Class, BaseHealthExp0, BaseMana, BaseDamageExp0, "
-            ~ "BaseMeleeAttackPower, BaseRangedAttackPower, BaseArmor FROM creature_template_classlevelstats")())
-            creatureClassStats[classStatsKey(row.get!uint(0), row.get!uint(1))] = CreatureClassStats(row.get!uint(2),
-                row.get!uint(3), row.get!float(4), row.get!float(5), row.get!float(6), row.get!float(7));
+        loadCreatureClassStats(world);
 
         // The game events' spawns (`dmangos.world.events.gameevents`): in the world or not as their events are.
         foreach (row; world.query!"SELECT guid, event FROM game_event_creature"())

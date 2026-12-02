@@ -456,6 +456,18 @@ package(dmangos.world):
         }
     }
 
+    /// The mount shown (0: none); 2.4.3 also flags the unit mounted (`UNIT_FLAG_MOUNT`, CMaNGOS-tbc `Unit::Mount`).
+    private void setMountDisplay(uint display)
+    {
+        me.player.values.set!UNIT_FIELD_MOUNTDISPLAYID(display);
+        static if (imported!"dmangos.clientversion".isTbc)
+        {
+            enum uint unitFlagMount = 0x08000000;
+            const unitFlags = me.player.values.get!UNIT_FIELD_FLAGS;
+            me.player.values.set!UNIT_FIELD_FLAGS(display ? unitFlags | unitFlagMount : unitFlags & ~unitFlagMount);
+        }
+    }
+
     /// The aura on this player: its effects begin (if new), its duration shown.
     package(dmangos.world) bool add(Aura aura)
     {
@@ -583,7 +595,7 @@ package(dmangos.world):
      */
     private void takeForm(ubyte form)
     {
-        me.player.values.setByte!UNIT_FIELD_BYTES_1(2, form);
+        me.player.values.setByte!(imported!"dmangos.world.objects.updatefields".shapeshiftFormField)(imported!"dmangos.world.objects.updatefields".shapeshiftFormByte, form);
         me.player.formCreatureType = 0;
         if (form)
             if (const entry = env.clientData.spellShapeshiftForms.lookup(form))
@@ -703,7 +715,7 @@ package(dmangos.world):
                 if (apply)
                     if (const t = cast(uint) aura.misc(i) in env.worldData.creatureTemplates)
                         display = t.modelId1;
-                me.player.values.set!UNIT_FIELD_MOUNTDISPLAYID(display);
+                setMountDisplay(display);
                 interrupt(apply ? AuraInterrupt.mounting : AuraInterrupt.dismount, aura);
                 me.mounting.petModeAtMount(apply); // the pet's bar greyed out while riding (`dmangos.world.character.mounting`)
                 break;
