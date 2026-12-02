@@ -322,7 +322,7 @@ final class Character : OnlinePlayer, Looter
         commands = new Commands(this, env);
         bags = new Bags(this, cluster, context, env);
         honor = new Honor(this, env, groups, players);
-        physicalClasses = new PhysicalClasses(this);
+        physicalClasses = new PhysicalClasses(this, env);
         spells = new Spells(this, cluster, context, deadCreatures, env, fleet, groups, ids, players, remoteSpells, scripting, scripts);
         petAuras = new PetAuras(this, env);
         pets = new Pets(this, cluster, context, env, fleet, groups, ids, players, remoteSpells);

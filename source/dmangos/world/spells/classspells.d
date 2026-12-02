@@ -86,10 +86,13 @@ bool ofFamily(const(SpellInfo)* spell, SpellFamily family, ulong mask = 0) pure 
     return spell.casting.spellFamilyName == family && (mask == 0 || (spell.casting.spellFamilyFlags & mask) != 0);
 }
 
-/// `IsSealSpell`: a paladin's seal (every seal has one of these family flags, and no other paladin spell).
+private enum isTbc = imported!"dmangos.clientversion".isTbc;
+
+/// `IsSealSpell`: a paladin's seal (every seal has one of these family flags, and no other paladin spell; 2.4.3's
+/// Seal of Blood has 0x40000000000: TBC-DB's `spell_group` 5).
 bool isSeal(const(SpellInfo)* spell) pure nothrow @nogc @safe
 {
-    return ofFamily(spell, SpellFamily.paladin, 0x000000000A000200);
+    return ofFamily(spell, SpellFamily.paladin, 0x000000000A000200 | (isTbc ? 0x40000000000 : 0));
 }
 
 /**
@@ -119,7 +122,8 @@ ExclusiveKind exclusiveKind(const(SpellInfo)* spell) pure nothrow @safe
     case SpellFamily.paladin:
         if (isSeal(spell))
             return ExclusiveKind.seal;
-        if (spell.casting.spellFamilyFlags & 0x10000000)
+        // (2.4.3's Blessing of Salvation has 0x100, its others 0x10000000: TBC-DB's `spell_group` 7)
+        if (spell.casting.spellFamilyFlags & (0x10000000 | (isTbc ? 0x100 : 0)))
             return ExclusiveKind.blessing;
         if (spell.hasEffect(SpellEffect.applyAreaAuraParty))
             return ExclusiveKind.paladinAura;
@@ -128,14 +132,18 @@ ExclusiveKind exclusiveKind(const(SpellInfo)* spell) pure nothrow @safe
         if (spell.casting.dispel == dispelPoison)
             return ExclusiveKind.sting;
         enum uint aspectOfTheWildIcon = 266;
-        if ((spell.casting.spellFamilyFlags & 0x380000) || spell.casting.spellIconId == aspectOfTheWildIcon)
+        // (2.4.3's Aspect of the Viper has 0x4000000000000: TBC-DB's `spell_group` 10)
+        if ((spell.casting.spellFamilyFlags & (0x380000 | (isTbc ? 0x4000000000000 : 0)))
+                || spell.casting.spellIconId == aspectOfTheWildIcon)
             return ExclusiveKind.aspect;
         return ExclusiveKind.none;
     case SpellFamily.warlock:
         return spell.casting.dispel == dispelCurse ? ExclusiveKind.curse : ExclusiveKind.none;
     case SpellFamily.mage:
         // Frost and Ice Armor (0x2000000), Mage Armor (0x10000000); not 0x80000, every frost spell's (Ice Barrier's).
-        return spell.casting.spellFamilyFlags & 0x12000000 ? ExclusiveKind.mageArmor : ExclusiveKind.none;
+        // (2.4.3's Molten Armor has 0x40000: TBC-DB's `spell_group` 13)
+        return spell.casting.spellFamilyFlags & (0x12000000 | (isTbc ? 0x40000 : 0)) ? ExclusiveKind.mageArmor
+            : ExclusiveKind.none;
     case SpellFamily.generic:
         enum uint aspectOfTheBeastIcon = 1510; // (the data leaves it out of the hunter's family)
         return spell.casting.spellIconId == aspectOfTheBeastIcon && spell.casting.name.length > 6
@@ -156,35 +164,35 @@ uint rankSpell(const(uint[2])[] table, uint rank) pure nothrow @nogc @safe
 
 /// Seal of Righteousness' ranks, and the holy damage each deals on a swing (`HandleDummyAuraProc`).
 static immutable uint[2][] sealOfRighteousnessDamage = [[20154, 25742], [21084, 25741], [20287, 25740],
-    [20288, 25739], [20289, 25738], [20290, 25737], [20291, 25736], [20292, 25735], [20293, 25713]];
+    [20288, 25739], [20289, 25738], [20290, 25737], [20291, 25736], [20292, 25735], [20293, 25713]] ~ (isTbc ? cast(uint[2][]) [[27155, 27156]] : null);
 /// Judgement of Light's ranks and the heal of its striker; Judgement of Wisdom's and the mana
 /// (`spell_judgement_of_light_intermediate`, `spell_judgement_of_wisdom_intermediate`).
-static immutable uint[2][] judgementOfLightHeal = [[20185, 20267], [20344, 20341], [20345, 20342], [20346, 20343]];
-static immutable uint[2][] judgementOfWisdomMana = [[20186, 20268], [20354, 20352], [20355, 20353]];
+static immutable uint[2][] judgementOfLightHeal = [[20185, 20267], [20344, 20341], [20345, 20342], [20346, 20343]] ~ (isTbc ? cast(uint[2][]) [[27162, 27163]] : null);
+static immutable uint[2][] judgementOfWisdomMana = [[20186, 20268], [20354, 20352], [20355, 20353]] ~ (isTbc ? cast(uint[2][]) [[27164, 27165]] : null);
 /// Holy Shock's ranks: the blast at an enemy, the heal of a friend.
-static immutable uint[2][] holyShockHurt = [[20473, 25912], [20929, 25911], [20930, 25902]];
-static immutable uint[2][] holyShockHeal = [[20473, 25914], [20929, 25913], [20930, 25903]];
+static immutable uint[2][] holyShockHurt = [[20473, 25912], [20929, 25911], [20930, 25902]] ~ (isTbc ? cast(uint[2][]) [[27174, 27176], [33072, 33073]] : null);
+static immutable uint[2][] holyShockHeal = [[20473, 25914], [20929, 25913], [20930, 25903]] ~ (isTbc ? cast(uint[2][]) [[27174, 27175], [33072, 33074]] : null);
 /// Ignite's ranks and the share of the crit it burns for a tick, in hundredths.
 static immutable uint[2][] igniteShare = [[11119, 4], [11120, 8], [12846, 12], [12847, 16], [12848, 20]];
 /// Deep Wounds' ranks and the share of the weapon's average damage it bleeds, in hundredths.
 static immutable uint[2][] deepWoundsShare = [[12834, 20], [12849, 40], [12867, 60]];
 /// Bloodthirst's ranks and the aura that heals on the next hits.
-static immutable uint[2][] bloodthirstAura = [[23881, 23885], [23892, 23886], [23893, 23887], [23894, 23888]];
+static immutable uint[2][] bloodthirstAura = [[23881, 23885], [23892, 23886], [23893, 23887], [23894, 23888]] ~ (isTbc ? cast(uint[2][]) [[25251, 25252], [30335, 30339]] : null);
 /// Lightning Shield's ranks and the damage of a charge (`HandleProcTriggerSpellAuraProc`: the data's is no spell).
 static immutable uint[2][] lightningShieldDamage = [[324, 26364], [325, 26365], [905, 26366], [945, 26367],
-    [8134, 26369], [10431, 26370], [10432, 26363]];
+    [8134, 26369], [10431, 26370], [10432, 26363]] ~ (isTbc ? cast(uint[2][]) [[25469, 26371], [25472, 26372]] : null);
 /// Holy Nova's ranks and its heal of the party (`Spell::Prepare`'s triggered spell).
 static immutable uint[2][] holyNovaHeal = [[15237, 23455], [15430, 23458], [15431, 23459], [27799, 27803],
     [27800, 27804], [27801, 27805], [25331, 25329]];
 /// Touch of Weakness' ranks and its curse on the striker.
 static immutable uint[2][] touchOfWeaknessCurse = [[2652, 2943], [19261, 19249], [19262, 19251], [19264, 19252],
-    [19265, 19253], [19266, 19254]];
+    [19265, 19253], [19266, 19254]] ~ (isTbc ? cast(uint[2][]) [[25461, 25460]] : null);
 /// Wyvern Sting's ranks and the poison that follows the sleep.
-static immutable uint[2][] wyvernStingPoison = [[19386, 24131], [24132, 24134], [24133, 24135]];
+static immutable uint[2][] wyvernStingPoison = [[19386, 24131], [24132, 24134], [24133, 24135]] ~ (isTbc ? cast(uint[2][]) [[27068, 27069]] : null);
 /// Blessed Recovery's ranks and its heal.
 static immutable uint[2][] blessedRecoveryHeal = [[27811, 27813], [27815, 27817], [27816, 27818]];
 /// Judgement of Command's damage, by rank (CMaNGOS's `spell_judgement_of_command`; spell_template gives them no family).
-static immutable uint[] judgementOfCommandDamage = [20467, 20963, 20964, 20965, 20966];
+static immutable uint[] judgementOfCommandDamage = [20467u, 20963, 20964, 20965, 20966] ~ (isTbc ? [27171u] : null);
 /// Shatter's override script numbers and the crit chance each adds against a frozen target (`spell_shatter_mage`).
 static immutable uint[2][] shatterCrit = [[849, 10], [910, 20], [911, 30], [912, 40], [913, 50]];
 
@@ -555,10 +563,11 @@ final class ClassRules
         import dmangos.world.core.defines : Power;
 
         // Bloodthirst
-        if (ofFamily(spell, SpellFamily.warrior, 0x2000000) && spell.casting.spellIconId == 38)
+        // (2.4.3 gave Bloodthirst 0x40000000000 and Shield Slam 0x20000000000; 0x2000000 is Mortal Strike's there)
+        if (ofFamily(spell, SpellFamily.warrior, isTbc ? 0x40000000000 : 0x2000000) && spell.casting.spellIconId == 38)
             return damage * me.player.stats.attackPower / 100;
         // Shield Slam (the same family flag): its damage and the shield's block value.
-        if (ofFamily(spell, SpellFamily.warrior, 0x2000000) && spell.casting.spellIconId == 413)
+        if (ofFamily(spell, SpellFamily.warrior, isTbc ? 0x20000000000 : 0x2000000) && spell.casting.spellIconId == 413)
             return damage + cast(int) me.player.fighter.shieldBlock;
         // Ferocious Bite
         enum uint ferociousBiteVisual = 6587;
@@ -660,7 +669,7 @@ final class ClassRules
         switch (cast(SpellFamily) spell.casting.spellFamilyName)
         {
         case SpellFamily.mage:
-            enum uint coldSnap = 12472;
+            enum uint coldSnap = isTbc ? 11958 : 12472; // (2.4.3's 12472 is Icy Veins)
             if (spell.id == coldSnap)
             {
                 // Every frost spell of the mage's with a cooldown is ready at once.
@@ -834,7 +843,7 @@ final class ClassRules
         foreach (rank; heartOfTheWild)
             if (me.player.knowsSpell(rank))
                 if (const talent = env.worldData.spells.spell(rank))
-                    heart = talent.simpleValue(0);
+                    heart = talent.simpleValue(isTbc ? 1 : 0); // (2.4.3's form bonus is its second effect)
         passives ~= FormPassive(heartBear, heart != 0, [heart, 0, 0]);
         passives ~= FormPassive(heartCat, heart != 0, [heart, 0, 0]);
         // Travel Form's speed (5419, of no `Stances`): Travel Form's.
@@ -1163,7 +1172,8 @@ final class ClassRules
     package(dmangos.world) void auraLostOn(UnitRef target, Aura aura)
     {
         me.physicalClasses.scorpidStingLost(target, aura); // Improved Scorpid Sting's stamina with it (dmangos.world.spells.physicalclasses)
-        if (!target || !target.alive || !ofFamily(aura.spell, SpellFamily.hunter, 0x10000) || !aura.has(AuraType.modStun))
+        enum ulong wyvernSleep = isTbc ? 0x100000000000 : 0x10000; // (2.4.3's sleeps' flag)
+        if (!target || !target.alive || !ofFamily(aura.spell, SpellFamily.hunter, wyvernSleep) || !aura.has(AuraType.modStun))
             return;
         if (const poison = rankSpell(wyvernStingPoison, aura.spell.id))
             castCustom(poison, target.combatGuid);
@@ -1212,7 +1222,8 @@ final class ClassRules
             // the heal's share of it (Blizzard's coefficient).
             if (ofFamily(aura.spell, SpellFamily.paladin, 0x10000000) && aura.has(AuraType.dummy))
             {
-                enum ulong holyLightHeal = 0x4000, flashOfLightHeal = 0x2000; // 19968 (19980..19982), 19993
+                // 19968 (19980..19982), 19993; 2.4.3's heal directly, Holy Light 0x80000000, Flash of Light 0x40000000
+                enum ulong holyLightHeal = isTbc ? 0x80000000 : 0x4000, flashOfLightHeal = isTbc ? 0x40000000 : 0x2000;
                 const which = ofFamily(spell, SpellFamily.paladin, holyLightHeal) ? 0
                     : ofFamily(spell, SpellFamily.paladin, flashOfLightHeal) ? 1 : 3;
                 if (which < 3 && (aura.effects & (1 << which)))
@@ -1588,7 +1599,7 @@ final class ClassRules
     {
         // The warrior's, rogue's and hunter's (dmangos.world.spells.physicalclasses): Improved Sap's stealth.
         bool casts;
-        if (me.physicalClasses.procTrigger(aura, c, casts))
+        if (me.physicalClasses.procTrigger(aura, c, casts) || tbcProcTrigger(aura, i, other, c, casts))
             return casts;
         const spell = aura.spell;
         enum uint pyroclasmFirst = 18096;
@@ -1675,10 +1686,13 @@ final class ClassRules
      */
     package bool dummyProc(Aura aura, size_t i, const ref ProcHit hit, UnitRef other, ref Procs.ProcCast[] casts)
     {
+        if (tbcDummyProc(aura, other, casts))
+            return true;
         const spell = aura.spell;
         // Sweeping Strikes: the blow again at another enemy near (Whirlwind's, and Execute's at one over a fifth of its
         // health, as a weapon strike); not its own strikes again.
-        enum uint sweepingStrikes = 12292, sweepingStrikesCreature = 18765, sweepingDamage = 12723, sweepingWeapon = 26654;
+        // (2.4.3's 12292 is Death Wish, its Sweeping Strikes 12328)
+        enum uint sweepingStrikes = isTbc ? 12328 : 12292, sweepingStrikesCreature = 18765, sweepingDamage = 12723, sweepingWeapon = 26654;
         if (spell.id == sweepingStrikes || spell.id == sweepingStrikesCreature)
         {
             if (hit.damage == 0 || (hit.spell !is null && (hit.spell.id == sweepingDamage || hit.spell.id == sweepingWeapon)))
@@ -1863,6 +1877,43 @@ final class ClassRules
                         && affectMaskOf(aura.spell, k) == judgementOfRighteousness)
                     percent += aura.amount[k];
         return percent;
+    }
+
+    /// 2.4.3: Nightfall, a dummy aura there (1.12's override script `scriptProc`), gives Shadow Trance on a tick
+    /// (CMaNGOS-tbc `HandleDummyAuraProc`).
+    private bool tbcDummyProc(Aura aura, UnitRef other, ref Procs.ProcCast[] casts)
+    {
+        static if (isTbc)
+        {
+            enum uint nightfall1 = 18094, nightfall2 = 18095, shadowTrance = 17941;
+            if ((aura.spell.id == nightfall1 || aura.spell.id == nightfall2) && other && other.alive)
+            {
+                casts ~= Procs.ProcCast(shadowTrance, me.player.guid);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /// 2.4.3: Shadowguard's charge, whose trigger (28376) 2.4.3 has not, deals its rank's damage at once (the ranks,
+    /// with 2.4.3's seventh: `spell_shadowguard`); true if it was one (`casts`: whether it casts).
+    private bool tbcProcTrigger(Aura aura, size_t i, UnitRef other, ref Procs.ProcCast c, out bool casts)
+    {
+        static if (isTbc)
+        {
+            static immutable uint[2][] shadowguardDamage = [[18137, 28377], [19308, 28378], [19309, 28379],
+                [19310, 28380], [19311, 28381], [19312, 28382], [25477, 28385]];
+            enum uint shadowguardCharge = 28376;
+            if (aura.spell.triggerSpell[i] == shadowguardCharge)
+            {
+                const damage = rankSpell(shadowguardDamage, aura.spell.id);
+                casts = damage && other;
+                if (casts)
+                    c = Procs.ProcCast(damage, other.combatGuid);
+                return true;
+            }
+        }
+        return false;
     }
 
     /// An override class script aura procced: Nightfall's Shadow Trance on a Corruption or Drain Life tick.
