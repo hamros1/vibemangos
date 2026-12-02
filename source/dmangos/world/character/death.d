@@ -418,7 +418,7 @@ package(dmangos.world):
     @Handles(Opcode.CMSG_SPIRIT_HEALER_ACTIVATE, WorldState.inWorld)
     void handleSpiritHealerActivate(const ClientGuid request)
     {
-        enum uint spiritHealer = 0x20; // UNIT_NPC_FLAG_SPIRITHEALER
+        enum uint spiritHealer = imported!"dmangos.world.creatures.npchandlers".NpcFlag.spiritHealer;
         if (me.player.deathState != DeathState.ghost)
             return;
         if (me.npcs.interactable(request.guid, spiritHealer) is null)

@@ -1191,7 +1191,7 @@ final class Map : MotionWorld
     {
         if (!questSpawnVisible(who.character, object.guid))
             return false;
-        enum uint spiritHealer = 0x20, spiritGuide = 0x40; // UNIT_NPC_FLAG_SPIRITHEALER, _SPIRITGUIDE
+        enum uint spiritHealer = imported!"dmangos.world.creatures.npchandlers".NpcFlag.spiritHealer, spiritGuide = imported!"dmangos.world.creatures.npchandlers".NpcFlag.spiritGuide;
         if (concealedTraps.length && object.guid in concealedTraps)
             return seesTrap(who.character, object.guid, object.position);
         if (replica)
