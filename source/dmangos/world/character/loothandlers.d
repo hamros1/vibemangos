@@ -887,8 +887,10 @@ package(dmangos.world):
         auto item = me.player.inventory.storeNew(dest, entry, randomPropertyId > 0 ? randomPropertyId : 0);
         if (item is null)
             return InventoryResult.itemNotFound;
-        const pushed = ServerItemPushResult(me.player.guid, 0, 0, 1, item.bagSlot, item.count == count ? item.slot
+        auto pushed = ServerItemPushResult(me.player.guid, 0, 0, 1, item.bagSlot, item.count == count ? item.slot
             : uint.max, item.entry, 0, cast(int) item.values[ITEM_FIELD_RANDOM_PROPERTIES_ID], count);
+        static if (imported!"dmangos.clientversion".isTbc)
+            pushed.countHeld = me.player.inventory.count(item.entry);
         if (auto group = groups.of(me.player.guid))
             group.broadcast(imported!"dmangos.protocol.packet".packet(pushed));
         else
@@ -975,7 +977,9 @@ package KillValue killValueAt(imported!"dmangos.world.core.worldenvironment".Wor
     if (const entry = env.clientData.maps.lookup(map.id))
     {
         value.place = entry.isRaid ? KillPlace.raid : entry.isDungeon ? KillPlace.dungeon : KillPlace.world;
-        value.outland = entry.expansion >= 1;
+        // (by the zone: the Blood Elf and Draenei lands on map 530 are Azeroth's, CMaNGOS-tbc `GetContentLevelsForMapAndZone`)
+        if (entry.expansion >= 1)
+            value.outland = env.clientData.isBurningCrusadeContent(map.id, map.zoneAt(victim.position));
     }
     value.multiplier = t.experienceMultiplier;
     value.noXp = t.creatureType == critter || (t.staticFlags1 & noXp) != 0;

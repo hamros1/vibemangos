@@ -2217,6 +2217,12 @@ final class Map : MotionWorld
         return terrain !is null && terrain.swimmingVolume(at, minimumDepth, water);
     }
 
+    /// The zone at `p` by the terrain (0 without one: a test's map).
+    uint zoneAt(imported!"dmangos.world.objects.movement".Position p)
+    {
+        return terrain is null ? 0 : terrain.zoneAndArea(p.x, p.y, p.z)[0];
+    }
+
     /// See `MotionWorld.swimmingTarget`.
     bool swimmingTarget(Vector3 at, float minimumDepth, out Vector3 submerged)
     {

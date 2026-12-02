@@ -260,7 +260,7 @@ bool handleModifySkillCommand(Character gm, uint skill, uint points = 1)
     if (current[1] == 0)
     {
         gm.systemMessage("The player does not know this skill. Adding it now.");
-        target.gmActions.applySkill(skill, 1, 300);
+        target.gmActions.applySkill(skill, 1, imported!"dmangos.clientversion".isTbc ? 375 : 300); // (2.4.3's professions reach 375)
     }
     else
         target.gmActions.applySkill(skill, cast(ushort) min(current[0] + points, current[1]), current[1]);

@@ -695,7 +695,8 @@ package(dmangos.world):
             if (t.trainerRace && me.player.data.race != t.trainerRace)
             {
                 // The text is picked by `trainerClass` here, which holds the race for these trainers.
-                static immutable uint[9] texts = [0, 5861, 5863, 5865, 5862, 624, 5864, 4881, 5816];
+                // (2.4.3's Blood Elf and Draenei trainers: CMaNGOS-tbc `Creature::IsTrainerOf`)
+                static immutable uint[12] texts = [0, 5861, 5863, 5865, 5862, 624, 5864, 4881, 5816, 0, 5862, 5864];
                 refusal = t.trainerClass < texts.length ? texts[t.trainerClass] : 0;
                 if (refusal == 0)
                     return false;

@@ -34,7 +34,7 @@ enum TaxiReply : uint
 /// Whether the mask has node `id`.
 bool knowsNode(const uint[imported!"dmangos.world.core.defines".taxiMaskSize] mask, uint id) pure nothrow @nogc @safe
 {
-    if (id == 0 || id > 8 * 32)
+    if (id == 0 || id > imported!"dmangos.world.core.defines".taxiMaskSize * 32)
         return false;
     return (mask[(id - 1) / 32] & (1u << ((id - 1) % 32))) != 0;
 }
@@ -42,7 +42,7 @@ bool knowsNode(const uint[imported!"dmangos.world.core.defines".taxiMaskSize] ma
 /// Adds node `id` to the mask: true if it was not known.
 bool learnNode(ref uint[imported!"dmangos.world.core.defines".taxiMaskSize] mask, uint id) pure nothrow @nogc @safe
 {
-    if (id == 0 || id > 8 * 32 || knowsNode(mask, id))
+    if (id == 0 || id > imported!"dmangos.world.core.defines".taxiMaskSize * 32 || knowsNode(mask, id))
         return false;
     mask[(id - 1) / 32] |= 1u << ((id - 1) % 32);
     return true;

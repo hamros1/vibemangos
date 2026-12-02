@@ -1496,9 +1496,9 @@ private:
             if (skill.step > maxSkillStep || (raceMask && !(raceMask & playableRaceMask))
                 || (classMask && !(classMask & playableClassMask)) || client.skillLines.lookup(skill.skillId) is null)
                 continue;
-            foreach (ubyte race; 1 .. 9)
+            foreach (ubyte race; 1 .. 12)
             {
-                if (raceMask && !(raceMask & maskOf(race)))
+                if (!(maskOf(race) & playableRaceMask) || (raceMask && !(raceMask & maskOf(race))))
                     continue;
                 foreach (ubyte classId; 1 .. 12)
                 {

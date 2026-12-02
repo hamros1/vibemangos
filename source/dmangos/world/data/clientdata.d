@@ -19,8 +19,8 @@ import std.path : buildPath;
 import dmangos.dbc;
 import dmangos.log;
 
-/// Bitmask of the eight playable 1.12 races.
-enum uint playableRaceMask = 0xFF;
+/// Bitmask of the eight playable 1.12 races (2.4.3: and the Blood Elf, 10, and the Draenei, 11).
+enum uint playableRaceMask = imported!"dmangos.clientversion".isTbc ? 0x6FF : 0xFF;
 /// Bitmask of the nine playable 1.12 classes.
 enum uint playableClassMask = (1 << 0) | (1 << 1) | (1 << 2) | (1 << 3) | (1 << 4) | (1 << 6) | (1 << 7) | (1 << 8)
     | (1 << 10);
@@ -712,6 +712,19 @@ struct ProcOptions
     uint charges;    /// `ProcCharges`
 }
 
+/// A row of 2.4.3's `WorldMapArea.dbc`: a zone of a map, and the map its content counts as (`virtualMap`, -1: its own;
+/// Eversong Woods and Azuremyst Isle are on map 530, but Azeroth's content, 0 and 1).
+struct WorldMapAreaEntry
+{
+    uint id;
+    uint map;
+    uint zone;
+    int virtualMap;
+}
+
+/// ditto
+enum worldMapAreaFormat = "niixxxxxi";
+
 final class ClientData
 {
     @DbcFile("CharSections") DbcStore!(CharSectionsEntry, charSectionsFormat) charSections;
@@ -748,6 +761,9 @@ final class ClientData
     @DbcFile("TaxiNodes") DbcStore!(TaxiNodesEntry, taxiNodesFormat) taxiNodes;
     @DbcFile("TaxiPath") DbcStore!(TaxiPathEntry, taxiPathFormat) taxiPaths;
     @DbcFile("TaxiPathNode") DbcStore!(TaxiPathNodeEntry, taxiPathNodeFormat) taxiPathNodes;
+    /// 2.4.3's `WorldMapArea.dbc`, for its zones' virtual maps (1.12's file has no such column: not read there).
+    @DbcFile(imported!"dmangos.clientversion".isTbc ? "WorldMapArea" : "WorldMapArea (2.4.3's only)", false)
+        DbcStore!(WorldMapAreaEntry, worldMapAreaFormat) worldMapAreas;
     @DbcFile("TransportAnimation", false) DbcStore!(TransportAnimationEntry, transportAnimationFormat) transportAnimations;
     /// The taxi network: from -> to -> path; each path's points in order; the nodes flown from or to.
     uint[uint][uint] taxiPathBetween;
@@ -791,6 +807,23 @@ final class ClientData
     /// The folder the DBC files were read from (`load`); null for data made in memory (the tests').
     string directory;
     GameTables tables; /// 2.4.3's game tables (none in 1.12's data)
+    int[uint] virtualMapByZone; /// 2.4.3: a zone whose content is another map's (`WorldMapAreaEntry.virtualMap`)
+
+    /// The map whose content `zone` of `map` is (CMaNGOS-tbc `GetVirtualMapForMapAndZone`): its own, but for 2.4.3's
+    /// Blood Elf and Draenei lands on map 530, which are Azeroth's.
+    uint contentMap(uint map, uint zone) const
+    {
+        if (const virtual = zone in virtualMapByZone)
+            return *virtual;
+        return map;
+    }
+
+    /// Whether `zone` of `map` is The Burning Crusade's content (its content map's `addon`).
+    bool isBurningCrusadeContent(uint map, uint zone) const
+    {
+        const entry = maps.lookup(contentMap(map, zone));
+        return entry !is null && entry.expansion >= 1;
+    }
 
     static ClientData load(string dataDir)
     {
@@ -928,6 +961,11 @@ final class ClientData
     {
         import std.algorithm.sorting : sort;
 
+        virtualMapByZone = null;
+        foreach (ref row; worldMapAreas.rows)
+            if (row.virtualMap >= 0)
+                virtualMapByZone[row.zone] = row.virtualMap;
+
         // `sTaxiPathSetBySource`, `sTaxiPathNodesByPath`, `sTaxiNodesMask`.
         taxiPathBetween = null;
         taxiPathPoints = null;
@@ -968,7 +1006,8 @@ final class ClientData
             const area = areas.lookup(id);
             areasByFlag[area.exploreFlag] ~= area;
             // An instance's area, for maps without .map files (no sub-zones, no continents).
-            if (area.zone == 0 && area.mapId != 0 && area.mapId != 1)
+            // (2.4.3's Outland, 530, is a continent too: CMaNGOS-tbc `DBCStores.cpp`)
+            if (area.zone == 0 && area.mapId != 0 && area.mapId != 1 && !(imported!"dmangos.clientversion".isTbc && area.mapId == 530))
                 areaFlagByMap.require(area.mapId, area.exploreFlag);
         }
         foreach (id; ascendingIds(charSections.ids))
