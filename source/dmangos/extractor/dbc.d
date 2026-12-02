@@ -24,8 +24,38 @@ import dmangos.dbc : dbcMagic;
 import dmangos.mpq.archive;
 import dmangos.mpq.crypt : readWord;
 
-/// Archives searched, oldest first.
+/// Archives searched, oldest first: the 1.12 client's.
 immutable string[] clientArchives = ["model.MPQ", "dbc.MPQ", "terrain.MPQ", "patch.MPQ", "patch-2.MPQ"];
+
+/**
+ * The 2.4.3 client's archives, oldest first, for its locale `locale` (its `Data/<locale>` folder: enGB, enUS, ...): the
+ * game's and the expansion's, their locale's (where 2.x keeps its DBC files), then each patch and its locale's.
+ */
+string[] tbcArchives(string locale) pure @safe
+{
+    return ["common.MPQ", "expansion.MPQ", locale ~ "/locale-" ~ locale ~ ".MPQ",
+        locale ~ "/expansion-locale-" ~ locale ~ ".MPQ", "patch.MPQ", locale ~ "/patch-" ~ locale ~ ".MPQ", "patch-2.MPQ",
+        locale ~ "/patch-" ~ locale ~ "-2.MPQ"];
+}
+
+/// The archives of the client in `clientDir`, oldest first: a 2.4.3 client's if it has `expansion.MPQ`, else 1.12's.
+string[] clientArchivesOf(string clientDir)
+{
+    import std.algorithm.searching : startsWith;
+    import std.file : dirEntries, SpanMode;
+
+    const data = buildPath(clientDir, "Data");
+    if (!exists(buildPath(data, "expansion.MPQ")))
+        return clientArchives.dup;
+    foreach (entry; dirEntries(data, SpanMode.shallow))
+        if (entry.isDir)
+        {
+            const locale = baseName(entry.name);
+            if (exists(buildPath(entry.name, "locale-" ~ locale ~ ".MPQ")))
+                return tbcArchives(locale);
+        }
+    return tbcArchives("enUS");
+}
 
 /// What an extraction did.
 struct ExtractionReport
@@ -37,11 +67,13 @@ struct ExtractionReport
 }
 
 /// Opens those of `names` (oldest first) the client has, newest first.
-MpqArchive[] openClientArchives(string clientDir, const(string)[] names = clientArchives)
+MpqArchive[] openClientArchives(string clientDir, const(string)[] names = null)
 {
     const data = buildPath(clientDir, "Data");
     enforce(exists(data),
         format!"'%s' has no Data folder; point the extractor at the client's main directory"(clientDir));
+    if (names is null)
+        names = clientArchivesOf(clientDir);
     MpqArchive[] archives;
     foreach_reverse (archive; names)
     {
@@ -167,4 +199,23 @@ unittest
 
     assert(dbcProblem(map) is null && dbcProblem(map[0 .. $ - 1]) !is null);
     assert(baseName("DBFilesClient\\Spell.dbc") == "Spell.dbc");
+}
+
+// A 2.4.3 client (with `expansion.MPQ`): its archives and its locale's, by the locale folder it has; else 1.12's.
+unittest
+{
+    import std.file : mkdirRecurse, rmdirRecurse, tempDir, write;
+    import std.path : buildPath;
+
+    assert(tbcArchives("enGB") == ["common.MPQ", "expansion.MPQ", "enGB/locale-enGB.MPQ",
+        "enGB/expansion-locale-enGB.MPQ", "patch.MPQ", "enGB/patch-enGB.MPQ", "patch-2.MPQ", "enGB/patch-enGB-2.MPQ"]);
+    const client = buildPath(tempDir, "dmangos-extractor-clients");
+    scope (exit)
+        rmdirRecurse(client);
+    mkdirRecurse(buildPath(client, "Data"));
+    assert(clientArchivesOf(client) == clientArchives, "1.12");
+    write(buildPath(client, "Data", "expansion.MPQ"), "");
+    mkdirRecurse(buildPath(client, "Data", "deDE"));
+    write(buildPath(client, "Data", "deDE", "locale-deDE.MPQ"), "");
+    assert(clientArchivesOf(client) == tbcArchives("deDE"), "2.4.3, its locale");
 }

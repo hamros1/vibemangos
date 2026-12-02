@@ -5,7 +5,7 @@
  * extractor [-i CLIENT] [-o OUTPUT] [-e MASK]
  * ---
  *
- * Reads the 1.12 client's MPQ archives from `CLIENT/Data` and writes the
+ * Reads the client's MPQ archives from `CLIENT/Data` (1.12's, or 2.4.3's with its locale's) and writes the
  * DBC files to `OUTPUT/dbc` and the terrain to `OUTPUT/maps`, and on
  * request the buildings to `OUTPUT/vmaps` (the raw extraction stays in
  * `OUTPUT/Buildings`) and movement maps to `OUTPUT/mmaps`. Point the world
@@ -25,7 +25,7 @@ import dmangos.log;
 
 private enum usage = "dmangos client data extractor
 
-Extracts the DBC files and the terrain of a 1.12 client into OUTPUT/dbc and OUTPUT/maps,
+Extracts the DBC files and the terrain of a 1.12 client (or the DBC files of a 2.4.3 one) into OUTPUT/dbc and OUTPUT/maps,
 with -e 4 its buildings into OUTPUT/vmaps (by way of OUTPUT/Buildings), and with -e 8 movement
 maps into OUTPUT/mmaps (from OUTPUT/maps and OUTPUT/vmaps), for the world server's data_dir.
 
