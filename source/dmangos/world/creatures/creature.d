@@ -151,8 +151,10 @@ struct CreatureTemplate
 }
 
 /// The `creature_template` query that fills `CreatureTemplate`.
-enum creatureTemplateQuery = "SELECT Entry, Name, IFNULL(SubName, ''), MinLevel, MaxLevel, ModelId1, ModelId2, "
-    ~ "ModelId3, ModelId4, Faction, Scale, Family, CreatureType, InhabitType, RacialLeader, NpcFlags, UnitFlags, "
+enum creatureTemplateQuery = "SELECT Entry, Name, IFNULL(SubName, ''), MinLevel, MaxLevel, "
+    ~ (imported!"dmangos.clientversion".isTbc ? "DisplayId1, DisplayId2, DisplayId3, DisplayId4, " // (TBC-DB's names)
+        : "ModelId1, ModelId2, ModelId3, ModelId4, ")
+    ~ "Faction, Scale, Family, CreatureType, InhabitType, RacialLeader, NpcFlags, UnitFlags, "
     ~ "DynamicFlags, ExtraFlags, CreatureTypeFlags, SpeedWalk, SpeedRun, UnitClass, `Rank`, HealthMultiplier, "
     ~ "PowerMultiplier, MinLevelHealth, MaxLevelHealth, MinLevelMana, MaxLevelMana, MeleeBaseAttackTime, "
     ~ "RangedBaseAttackTime, PetSpellDataId, MovementType, GossipMenuId, EquipmentTemplateId, "
