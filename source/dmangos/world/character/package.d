@@ -320,8 +320,8 @@ final class Character : OnlinePlayer, Looter
         asGmTarget = new GmTargets(this, cluster, context, players);
         gmActions = new GmActions(this, context, env, groups);
         commands = new Commands(this, env);
-        bags = new Bags(this, cluster, context, env);
         honor = new Honor(this, env, groups, players);
+        bags = new Bags(this, cluster, context, env, honor);
         physicalClasses = new PhysicalClasses(this, env);
         spells = new Spells(this, cluster, context, deadCreatures, env, fleet, groups, ids, players, remoteSpells, scripting, scripts);
         petAuras = new PetAuras(this, env);

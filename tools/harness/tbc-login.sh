@@ -41,6 +41,9 @@ cat > "$T/world.json" <<JSON
 }
 JSON
 rm -f "$T/writes.log"
+# 2.4.3's character columns beside 1.12's schema (sql/tbc-characters.sql: safe to apply again).
+LD_LIBRARY_PATH="$(dirname "$MYSQL_LIB")" "$MARIADB_ROOT/usr/bin/mariadb" -S "$SOCK" -u root tbccharacters \
+    < "$REPO/sql/tbc-characters.sql" || { echo "FAIL: sql/tbc-characters.sql"; exit 1; }
 # The bot's character back to life (one that died in an earlier run is a ghost, whose cast is refused); only the
 # load generator's: other characters may share this database.
 LD_LIBRARY_PATH="$(dirname "$MYSQL_LIB")" "$MARIADB_ROOT/usr/bin/mariadb" -S "$SOCK" -u root tbccharacters -e "

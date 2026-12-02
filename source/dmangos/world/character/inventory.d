@@ -149,6 +149,11 @@ enum InventoryResult : ubyte
     cantEquipReputation,
     tooManySpecialBags,
     lootCantLootThatNow,
+    // 2.4.3's (CMaNGOS-tbc `InventoryResult`)
+    vendorMissingTurnins = 68,       /// the items the price asks are not in the bags
+    notEnoughHonorPoints = 69,
+    notEnoughArenaPoints = 70,
+    personalArenaRatingTooLow = 80,
 }
 
 static assert(InventoryResult.inventoryFull == 50 && InventoryResult.none == 59

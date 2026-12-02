@@ -372,6 +372,26 @@ HonorTally tallyHonor(const(HonorPoint)[] points, uint today, uint weekBegin, ui
 }
 
 /// Honor on the player's side: `Character` mixes it in.
+/**
+ * 2.4.3's honor for a player of `victimLevel` killed by one of `killerLevel`: the victim's level above the killer's
+ * grey over the killer's own, times 200 / 6, times the killer's level / 70, shared by `groupSize`, then 80% to 120%
+ * of it. CMaNGOS-tbc and OregonCore `Player::RewardHonor` agree on it (both marking it "need more info").
+ */
+float tbcHonorableKillPoints(uint killerLevel, uint victimLevel, uint groupSize, ref imported!"std.random".Random random)
+{
+    import std.random : uniform;
+    import dmangos.world.character.experience : grayLevel;
+
+    const grey = grayLevel(killerLevel);
+    if (victimLevel <= grey)
+        return 0;
+    const share = killerLevel == grey ? 1.0f : float(victimLevel - grey) / (killerLevel - grey);
+    float honor = share * 200 / 6 * killerLevel / 70.0f;
+    if (groupSize > 1)
+        honor /= groupSize;
+    return honor * uniform!"[]"(8, 12, random) / 10;
+}
+
 final class Honor
 {
     import dmangos.protocol.packet : ClientGuid;
@@ -472,11 +492,35 @@ final class Honor
             const left = rankPoints - honor;
             honorStored.storedRating = left > 0 ? left : 0;
         }
+        // 2.4.3: honor is points to spend, at most 75,000 (CMaNGOS-tbc `ModifyHonorPoints`)
+        static if (imported!"dmangos.clientversion".isTbc)
+            if (type != HonorType.dishonorable)
+                modifyHonorCurrency(cast(int) honor);
         honorPoints ~= HonorPoint(r, false);
         me.deliver(imported!"dmangos.protocol.battleground".pvpCredit(
             type == HonorType.dishonorable ? cast(uint)(-cast(int) honor) : cast(uint) honor, victimGuid, victimRank));
         update();
     }
+
+    /// 2.4.3: honor points to spend, changed by `by` (spent, if negative), within 0 and the cap.
+    package(dmangos.world) void modifyHonorCurrency(int by)
+    {
+        enum uint honorCap = 75_000;
+        const now = cast(long) honorStored.honorCurrency + by;
+        honorStored.honorCurrency = cast(uint)(now < 0 ? 0 : now > honorCap ? honorCap : now);
+    }
+
+    /// ditto, arena points (no cap: CMaNGOS-tbc `ModifyArenaPoints`)
+    package(dmangos.world) void modifyArenaCurrency(int by)
+    {
+        const now = cast(long) honorStored.arenaCurrency + by;
+        honorStored.arenaCurrency = cast(uint)(now < 0 ? 0 : now);
+    }
+
+    /// ditto: what the player has
+    package(dmangos.world) @property uint honorCurrency() const { return honorStored.honorCurrency; }
+    /// ditto
+    package(dmangos.world) @property uint arenaCurrency() const { return honorStored.arenaCurrency; }
 
     /// Kills of the player `victim` today, before this one.
     private uint killsTodayOf(uint victim)
@@ -515,8 +559,11 @@ final class Honor
             return;
         if (isGray(me.player.data.level, victim.level))
             return;
-        const points = honorableKillPoints(me.player.data.level, victim.level, victim.visualRank,
-            killsTodayOf(cast(uint) victim.guid), groupSize);
+        static if (imported!"dmangos.clientversion".isTbc)
+            const points = tbcHonorableKillPoints(me.player.data.level, victim.level, groupSize, me.map.random);
+        else
+            const points = honorableKillPoints(me.player.data.level, victim.level, victim.visualRank,
+                killsTodayOf(cast(uint) victim.guid), groupSize);
         addPoints(points, HonorType.honorable, 4, cast(uint) victim.guid, victim.guid, victim.rank);
     }
 
@@ -595,11 +642,13 @@ final class Honor
         static if (imported!"dmangos.clientversion".isTbc)
         {
             // 2.4.3 has no weekly ranks: its fields show the kills and the honor of today and yesterday, and the
-            // lifetime's kills (its own honor, points to spend, is not built yet: docs/VERSIONS.md).
+            // lifetime's kills, and the honor and arena points to spend.
             v.set!PLAYER_FIELD_KILLS(t.todayKills | t.yesterdayKills << 16);
             v.set!PLAYER_FIELD_TODAY_CONTRIBUTION(cast(uint)(t.todayHonor > 0 ? t.todayHonor : 0));
             v.set!PLAYER_FIELD_YESTERDAY_CONTRIBUTION(cast(uint)(t.yesterdayHonor > 0 ? t.yesterdayHonor : 0));
             v.set!PLAYER_FIELD_LIFETIME_HONORABLE_KILLS(t.lifetimeKills);
+            v.set!PLAYER_FIELD_HONOR_CURRENCY(honorStored.honorCurrency);
+            v.set!PLAYER_FIELD_ARENA_CURRENCY(honorStored.arenaCurrency);
             me.flushPlayerChanges();
             return;
         }

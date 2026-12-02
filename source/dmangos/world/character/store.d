@@ -910,11 +910,13 @@ final class CharacterStatements
     {
         HonorRecord found;
         const columns = characters.query!("SELECT honor_highest_rank, honor_standing, stored_honor_rating, "
-            ~ "stored_dishonorable_kills, stored_honorable_kills FROM characters WHERE guid = ?")(player);
+            ~ "stored_dishonorable_kills, stored_honorable_kills"
+            ~ (imported!"dmangos.clientversion".isTbc ? ", honor_currency, arena_currency" : ", 0, 0") ~ " FROM characters WHERE guid = ?")(player);
         if (columns.length)
         {
             const r = columns[0];
-            found.columns = HonorColumns(r.get!uint(0), r.get!uint(1), r.get!float(2), r.get!int(3), r.get!int(4));
+            found.columns = HonorColumns(r.get!uint(0), r.get!uint(1), r.get!float(2), r.get!int(3), r.get!int(4),
+                r.get!uint(5), r.get!uint(6));
         }
         foreach (row; characters.query!"SELECT victim_type, victim, honor, date, type FROM character_honor_cp WHERE guid = ?"(player))
             found.points ~= HonorPointRecord(cast(ubyte) row.get!uint(0), row.get!uint(1), row.get!float(2),
@@ -978,6 +980,9 @@ final class CharacterStatements
             characters.execute!("UPDATE characters SET honor_highest_rank = ?, honor_standing = ?, stored_honor_rating = ?, "
                 ~ "stored_dishonorable_kills = ?, stored_honorable_kills = ? WHERE guid = ?")(c.highestRank, c.standing,
                 c.storedRating, c.storedDishonorableKills, c.storedHonorableKills, player);
+            static if (imported!"dmangos.clientversion".isTbc)
+                characters.execute!"UPDATE characters SET honor_currency = ?, arena_currency = ? WHERE guid = ?"(
+                    c.honorCurrency, c.arenaCurrency, player);
             foreach (ref p; added)
                 characters.execute!("INSERT INTO character_honor_cp (guid, victim_type, victim, honor, date, type) "
                     ~ "VALUES (?, ?, ?, ?, ?, ?)")(player, p.victimType, p.victim, p.honor, p.date, p.type);

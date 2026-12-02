@@ -473,6 +473,8 @@ struct HonorColumns
     float storedRating = 0; /// `stored_honor_rating`: the rank points
     int storedDishonorableKills;
     int storedHonorableKills;
+    uint honorCurrency;     /// 2.4.3's `honor_currency`: honor points to spend (sql/tbc-characters.sql)
+    uint arenaCurrency;     /// 2.4.3's `arena_currency`
 }
 
 /**

@@ -32,14 +32,17 @@ final class Bags
     private ClusterHooks cluster;
     private WorldContext context;
     private WorldEnvironment env;
+    private imported!"dmangos.world.combat.honor".Honor honor; /// 2.4.3's currencies, for extended costs
 
     ///
-    this(Character me, ClusterHooks cluster, WorldContext context, WorldEnvironment env)
+    this(Character me, ClusterHooks cluster, WorldContext context, WorldEnvironment env,
+        imported!"dmangos.world.combat.honor".Honor honor)
     {
         this.me = me;
         this.cluster = cluster;
         this.context = context;
         this.env = env;
+        this.honor = honor;
     }
 
     import dmangos.protocol.item : ClientWrapItem;
@@ -566,6 +569,35 @@ package(dmangos.world):
         uint left;         /// what the vendor has left
     }
 
+    /// 2.4.3: why the player cannot pay `cost` for `count` (`InventoryResult.ok`: it can).
+    private InventoryResult extendedCostRefusal(const ref imported!"dmangos.world.data.clientdata".ItemExtendedCostEntry cost,
+        uint count)
+    {
+        if (cost.honor * count > honor.honorCurrency)
+            return InventoryResult.notEnoughHonorPoints;
+        if (cost.arenaPoints * count > honor.arenaCurrency)
+            return InventoryResult.notEnoughArenaPoints;
+        foreach (k; 0 .. 5)
+            if (cost.items[k] && me.player.inventory.count(cost.items[k]) < cost.counts[k] * count)
+                return InventoryResult.vendorMissingTurnins;
+        if (cost.personalRating)
+            return InventoryResult.personalArenaRatingTooLow;
+        return InventoryResult.ok;
+    }
+
+    /// 2.4.3: `cost` paid for `count`: the honor, the arena points and the items taken.
+    private void payExtendedCost(const ref imported!"dmangos.world.data.clientdata".ItemExtendedCostEntry cost, uint count)
+    {
+        if (cost.honor)
+            honor.modifyHonorCurrency(-cast(int)(cost.honor * count));
+        if (cost.arenaPoints)
+            honor.modifyArenaCurrency(-cast(int)(cost.arenaPoints * count));
+        foreach (k; 0 .. 5)
+            if (cost.items[k])
+                me.player.inventory.destroyCount(cost.items[k], cost.counts[k] * count, true);
+        honor.update();
+    }
+
     /**
      * Buys `count` times the item's buy count, into `bag` and `slot` if given.
      * A limited item of a vendor another node simulates is reserved there first, and the purchase goes
@@ -599,9 +631,14 @@ package(dmangos.world):
         const ware = wares[vendorSlot];
         if (!me.npcs.canSeeVendorItem(vendor, ware, *proto))
             return sendBuyError(BuyResult.cantFindItem, vendor, vendorSlot);
-        // What costs honor, arena points or items (2.4.3's extended cost) is not sold until those are taken.
-        if (ware.extendedCost)
+        // 2.4.3's extended cost: honor, arena points, items, a personal rating, for each one bought
+        // (CMaNGOS-tbc `BuyItemFromVendor`); no arena teams yet, so a rating asked is not met.
+        const extended = ware.extendedCost ? env.clientData.itemExtendedCosts.lookup(ware.extendedCost) : null;
+        if (ware.extendedCost && extended is null)
             return sendBuyError(BuyResult.cantFindItem, vendor, vendorSlot);
+        if (extended !is null)
+            if (const refused = extendedCostRefusal(*extended, count))
+                return sendEquipError(refused);
 
         const totalCount = proto.buyCount * count;
         const now = env.unixTime;
@@ -666,6 +703,8 @@ package(dmangos.world):
             return me.flushInventory(true);
 
         used = true;
+        if (extended !is null)
+            payExtendedCost(*extended, count);
         const left = reserved.held ? reserved.left
             : vendor.takeVendorItems(entry, ware.maxCount, ware.incrTime, proto.buyCount, totalCount, now);
         me.send(ServerBuyItem(vendor.guid, cast(uint) vendorSlot + 1, ware.maxCount > 0 ? left : uint.max, totalCount));
