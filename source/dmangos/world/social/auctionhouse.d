@@ -58,7 +58,7 @@ struct AuctionHouseEntry
     uint cutPercent;
 }
 
-enum auctionHouseFormat = "niiixxxxxxxxx"; ///
+enum auctionHouseFormat = imported!"dmangos.clientversion".isTbc ? "niiixxxxxxxxxxxxxxxxx" : "niiixxxxxxxxx"; ///
 
 /// An `auction` row.
 struct AuctionRecord

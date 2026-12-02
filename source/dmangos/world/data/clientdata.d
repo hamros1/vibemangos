@@ -75,7 +75,7 @@ struct CharacterFacialHairStylesEntry
     uint variationId;
 }
 
-enum characterFacialHairStylesFormat = "iiixxxxxx"; ///
+enum characterFacialHairStylesFormat = imported!"dmangos.clientversion".isTbc ? "iiixxxxxxxx" : "iiixxxxxx"; ///
 
 ///
 struct ChrClassesEntry
@@ -86,7 +86,7 @@ struct ChrClassesEntry
     uint spellFamily;
 }
 
-enum chrClassesFormat = "nxxixssssssssxxix"; ///
+enum chrClassesFormat = imported!"dmangos.clientversion".isTbc ? "nxixssssssssxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxix" : "nxxixssssssssxxix"; ///
 
 ///
 struct ChrRacesEntry
@@ -101,7 +101,7 @@ struct ChrRacesEntry
     string[8] name;
 }
 
-enum chrRacesFormat = "nxixiixxixxxxxixissssssssxxxx"; ///
+enum chrRacesFormat = imported!"dmangos.clientversion".isTbc ? "nxixiixxixxxxzissssssssxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" : "nxixiixxixxxxxixissssssssxxxx"; ///
 
 /// A `CreatureDisplayInfo.dbc` record.
 struct CreatureDisplayInfoEntry
@@ -112,7 +112,7 @@ struct CreatureDisplayInfoEntry
     float scale = 0;
 }
 
-enum creatureDisplayInfoFormat = "nixifxxxxxxx"; ///
+enum creatureDisplayInfoFormat = imported!"dmangos.clientversion".isTbc ? "nixifxxxxxxxxx" : "nixifxxxxxxx"; ///
 
 /// A `CreatureModelData.dbc` record.
 struct CreatureModelDataEntry
@@ -124,7 +124,7 @@ struct CreatureModelDataEntry
     float collisionHeight = 0;
 }
 
-enum creatureModelDataFormat = "nixxfxxxxxxxxxff"; ///
+enum creatureModelDataFormat = imported!"dmangos.clientversion".isTbc ? "nixxfxxxxxxxxxffxxxxxxxx" : "nixxfxxxxxxxxxff"; ///
 
 /// `EmotesText.dbc`: what a text emote (/wave) animates.
 struct EmotesTextEntry
@@ -150,7 +150,7 @@ struct EmotesTextDataEntry
     }
 }
 
-enum emotesTextDataFormat = "nssssssssx";
+enum emotesTextDataFormat = imported!"dmangos.clientversion".isTbc ? "nssssssssxxxxxxxxx" : "nssssssssx";
 
 /// An `Emotes.dbc` record.
 struct EmotesEntry
@@ -161,7 +161,7 @@ struct EmotesEntry
     uint standState;
 }
 
-enum emotesFormat = "nxxiiix"; ///
+enum emotesFormat = imported!"dmangos.clientversion".isTbc ? "nxxiiix" : "nxxiiix"; ///
 
 /// Number of item slots in a starting outfit.
 enum maxOutfitItems = 12;
@@ -217,7 +217,7 @@ struct FactionEntry
     }
 }
 
-enum factionFormat = "niiiiiiiiiiiiiiiiiissssssssxxxxxxxxxx"; ///
+enum factionFormat = imported!"dmangos.clientversion".isTbc ? "niiiiiiiiiiiiiiiiiixxxxssssssssxxxxxxxxxxxxxxxxxxxxxx" : "niiiiiiiiiiiiiiiiiissssssssxxxxxxxxxx"; ///
 
 /// `Lock.dbc`: what opens a lock, case by case (a key item, or a lock type and its skill).
 struct LockEntry
@@ -236,7 +236,7 @@ struct MailTemplateEntry
     uint id;
 }
 
-enum mailTemplateFormat = "nxxxxxxxxx"; ///
+enum mailTemplateFormat = imported!"dmangos.clientversion".isTbc ? "nxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" : "nxxxxxxxxx"; ///
 
 /// `ItemRandomProperties.dbc`: a random property, and the enchantments it gives (up to three).
 struct ItemRandomPropertiesEntry
@@ -245,7 +245,7 @@ struct ItemRandomPropertiesEntry
     uint[3] enchantments;
 }
 
-enum itemRandomPropertiesFormat = "nxiiixxxxxxxxxxx"; ///
+enum itemRandomPropertiesFormat = imported!"dmangos.clientversion".isTbc ? "nxiiixxxxxxxxxxxxxxxxxxx" : "nxiiixxxxxxxxxxx"; ///
 
 /// `SpellItemEnchantment.dbc`: an enchantment's effects (`dmangos.world.character.enchantments`).
 struct SpellItemEnchantmentEntry
@@ -258,7 +258,7 @@ struct SpellItemEnchantmentEntry
     uint flags;
 }
 
-enum spellItemEnchantmentFormat = "niiiiiixxxiiixxxxxxxxxii"; ///
+enum spellItemEnchantmentFormat = imported!"dmangos.clientversion".isTbc ? "niiiiiixxxiiixxxxxxxxxxxxxxxxxiixx" : "niiiiiixxxiiixxxxxxxxxii"; ///
 
 /// `TaxiNodes.dbc`: a flight master's place, and the mounts of its flights (Horde, Alliance).
 struct TaxiNodesEntry
@@ -270,7 +270,7 @@ struct TaxiNodesEntry
     uint[2] mountCreature;
 }
 
-enum taxiNodesFormat = "nifffssssssssxii"; ///
+enum taxiNodesFormat = imported!"dmangos.clientversion".isTbc ? "nifffssssssssxxxxxxxxxii" : "nifffssssssssxii"; ///
 
 /// `TaxiPath.dbc`: a flight from one node to another, and its price.
 struct TaxiPathEntry
@@ -294,7 +294,7 @@ struct TaxiPathNodeEntry
     uint delay;
 }
 
-enum taxiPathNodeFormat = "diiifffii"; ///
+enum taxiPathNodeFormat = imported!"dmangos.clientversion".isTbc ? "diiifffiixx" : "diiifffii"; ///
 
 /// `TransportAnimation.dbc`: one translation keyframe for a game object template's animation.
 struct TransportAnimationEntry
@@ -320,7 +320,7 @@ struct FactionTemplateEntry
     uint[4] friendFactions;
 }
 
-enum factionTemplateFormat = "niiiiiiiiiiiii"; ///
+enum factionTemplateFormat = imported!"dmangos.clientversion".isTbc ? "niiiiiiiiiiiii" : "niiiiiiiiiiiii"; ///
 
 /// `WorldSafeLocs.dbc`: a graveyard (or other safe place) where ghosts appear.
 struct WorldSafeLocsEntry
@@ -330,7 +330,7 @@ struct WorldSafeLocsEntry
     float x = 0, y = 0, z = 0;
 }
 
-enum worldSafeLocsFormat = "nifffxxxxxxxxx"; ///
+enum worldSafeLocsFormat = imported!"dmangos.clientversion".isTbc ? "nifffxxxxxxxxxxxxxxxxx" : "nifffxxxxxxxxx"; ///
 
 /// `SpellCastTimes.dbc`: a cast time, in milliseconds.
 struct SpellCastTimesEntry
@@ -362,7 +362,7 @@ struct SpellShapeshiftFormEntry
     int creatureType; /// the creature type its wearer is (1, a beast: Cat, Bear, Travel Form, Ghost Wolf); 0 or -1 none
 }
 
-enum spellShapeshiftFormFormat = "nxxxxxxxxxxiix"; ///
+enum spellShapeshiftFormFormat = imported!"dmangos.clientversion".isTbc ? "nxxxxxxxxxxxxxxxxxxiixxxxxxxxxxxxxx" : "nxxxxxxxxxxiix"; ///
 
 /// Whether being in `form` (0: none) counts as shapeshifted for spells (CMaNGOS's `GetErrorAtShapeshiftedCast`):
 /// Cat, Bear, Travel Form, Ghost Wolf do; the warrior's stances, Shadowform, Stealth and Moonkin Form do not.
@@ -383,7 +383,7 @@ struct SpellRangeEntry
     uint flags;
 }
 
-enum spellRangeFormat = "nffixxxxxxxxxxxxxxxxxx"; ///
+enum spellRangeFormat = imported!"dmangos.clientversion".isTbc ? "nffixxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" : "nffixxxxxxxxxxxxxxxxxx"; ///
 
 /// A `SpellRadius.dbc` record.
 struct SpellRadiusEntry
@@ -403,7 +403,7 @@ struct SkillLineEntry
     uint spellIcon;
 }
 
-enum skillLineFormat = "nixssssssssxxxxxxxxxxi"; ///
+enum skillLineFormat = imported!"dmangos.clientversion".isTbc ? "nixssssssssxxxxxxxxxxxxxxxxxxxxxxxxxxi" : "nixssssssssxxxxxxxxxxi"; ///
 
 ///
 struct SkillLineAbilityEntry
@@ -421,7 +421,7 @@ struct SkillLineAbilityEntry
     uint reqTrainPoints;
 }
 
-enum skillLineAbilityFormat = "niiiixxiiiiixxi"; ///
+enum skillLineAbilityFormat = imported!"dmangos.clientversion".isTbc ? "niiiixxiiiiixxi" : "niiiixxiiiiixxi"; ///
 
 ///
 struct SkillRaceClassInfoEntry
@@ -444,7 +444,7 @@ struct SkillTiersEntry
     uint[maxSkillStep] maxSkillValue;
 }
 
-enum skillTiersFormat = "niiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii"; ///
+enum skillTiersFormat = imported!"dmangos.clientversion".isTbc ? "niiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii" : "niiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii"; ///
 
 /// Ranks a talent can have.
 enum maxTalentRank = 5;
@@ -462,7 +462,7 @@ struct TalentEntry
     uint dependsOnSpell;
 }
 
-enum talentFormat = "niiiiiiiixxxxixxixxxi"; ///
+enum talentFormat = imported!"dmangos.clientversion".isTbc ? "niiiiiiiixxxxixxixxxi" : "niiiiiiiixxxxixxixxxi"; ///
 
 /// An item set (`ItemSet.dbc`): its bonus spells and how many of its items each needs.
 struct ItemSetEntry
@@ -474,7 +474,7 @@ struct ItemSetEntry
     uint requiredSkillValue;   /// `m_requiredSkillRank`
 }
 
-enum itemSetFormat = "nxxxxxxxxxxxxxxxxxxxxxxxxxxiiiiiiiiiiiiiiiiii"; ///
+enum itemSetFormat = imported!"dmangos.clientversion".isTbc ? "nxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxiiiiiiiiiiiiiiiiii" : "nxxxxxxxxxxxxxxxxxxxxxxxxxxiiiiiiiiiiiiiiiiii"; ///
 
 ///
 struct TalentTabEntry
@@ -484,7 +484,7 @@ struct TalentTabEntry
     uint tabPage;
 }
 
-enum talentTabFormat = "nxxxxxxxxxxxiix"; ///
+enum talentTabFormat = imported!"dmangos.clientversion".isTbc ? "nxxxxxxxxxxxxxxxxxxxiix" : "nxxxxxxxxxxxiix"; ///
 
 /// A `Map.dbc` record.
 struct MapEntry
@@ -520,7 +520,7 @@ struct MapEntry
     }
 }
 
-enum mapFormat = "nxixssssssssxxxxxxxixxxxxxxxxxxxxxxxxxixxx"; ///
+enum mapFormat = imported!"dmangos.clientversion".isTbc ? "nxixssssssssxxxxxxxxxxxxxxxixxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxixxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" : "nxixssssssssxxxxxxxixxxxxxxxxxxxxxxxxxixxx"; ///
 
 /// What kind of map a `Map.dbc` record is.
 enum MapType : uint
@@ -545,7 +545,7 @@ struct AreaTableEntry
     uint liquidTypeOverride;
 }
 
-enum areaTableFormat = "niiiixxxxxissssssssxixxxi"; ///
+enum areaTableFormat = imported!"dmangos.clientversion".isTbc ? "niiiixxxxxissssssssxxxxxxxxxiixxxxx" : "niiiixxxxxissssssssxixxxi"; ///
 
 /// `AreaTrigger.dbc`: a sphere (radius) or a box the client reports entering.
 struct AreaTriggerEntry
@@ -580,7 +580,7 @@ struct AreaTriggerEntry
     }
 }
 
-enum areaTriggerFormat = "niffffffff"; ///
+enum areaTriggerFormat = imported!"dmangos.clientversion".isTbc ? "niffffffff" : "niffffffff"; ///
 
 /// `ChatChannels.dbc`: the built-in channels (General, Trade, LocalDefense, ...).
 struct ChatChannelsEntry
@@ -590,7 +590,7 @@ struct ChatChannelsEntry
     string[8] pattern; /// "General - %s"
 }
 
-enum chatChannelsFormat = "iixssssssssxxxxxxxxxx"; ///
+enum chatChannelsFormat = imported!"dmangos.clientversion".isTbc ? "iixssssssssxxxxxxxxxxxxxxxxxxxxxxxxxx" : "iixssssssssxxxxxxxxxx"; ///
 
 ///
 struct BankBagSlotPricesEntry
@@ -599,7 +599,7 @@ struct BankBagSlotPricesEntry
     uint price;
 }
 
-enum bankBagSlotPricesFormat = "ni"; ///
+enum bankBagSlotPricesFormat = imported!"dmangos.clientversion".isTbc ? "ni" : "ni"; ///
 
 /// `StableSlotPrices.dbc`: what the stable slot of each number costs.
 struct StableSlotPricesEntry
@@ -624,7 +624,7 @@ struct CreatureFamilyEntry
     string name;
 }
 
-enum creatureFamilyFormat = "nfifiiiisxxxxxxxxx"; ///
+enum creatureFamilyFormat = imported!"dmangos.clientversion".isTbc ? "nfifiiiisxxxxxxxxxxxxxxxxx" : "nfifiiiisxxxxxxxxx"; ///
 
 ///
 struct DurabilityCostsEntry
@@ -633,7 +633,7 @@ struct DurabilityCostsEntry
     uint[29] multiplier; /// by weapon sub-class, then armor sub-class + 21
 }
 
-enum durabilityCostsFormat = "niiiiiiiiiiiiiiiiiiiiiiiiiiiii"; ///
+enum durabilityCostsFormat = imported!"dmangos.clientversion".isTbc ? "niiiiiiiiiiiiiiiiiiiiiiiiiiiii" : "niiiiiiiiiiiiiiiiiiiiiiiiiiiii"; ///
 
 ///
 struct DurabilityQualityEntry
@@ -642,7 +642,7 @@ struct DurabilityQualityEntry
     float qualityMod;
 }
 
-enum durabilityQualityFormat = "nf"; ///
+enum durabilityQualityFormat = imported!"dmangos.clientversion".isTbc ? "nf" : "nf"; ///
 
 /// A `LiquidType.dbc` record.
 struct LiquidTypeEntry
@@ -653,7 +653,7 @@ struct LiquidTypeEntry
     uint spellId;
 }
 
-enum liquidTypeFormat = "niii"; ///
+enum liquidTypeFormat = imported!"dmangos.clientversion".isTbc ? "niii" : "niii"; ///
 
 /// `WMOAreaTableEntry`: the area a building group belongs to.
 struct WmoAreaTableEntry
@@ -667,7 +667,7 @@ struct WmoAreaTableEntry
     string[8] name;
 }
 
-enum wmoAreaTableFormat = "niiixxxxxiissssssssx"; ///
+enum wmoAreaTableFormat = imported!"dmangos.clientversion".isTbc ? "niiixxxxxiissssssssxxxxxxxxx" : "niiixxxxxiissssssssx"; ///
 
 /// Talent and rank a spell belongs to.
 struct TalentSpellPos
