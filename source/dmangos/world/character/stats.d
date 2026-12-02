@@ -38,6 +38,66 @@ private enum : uint
     itemModStamina = 7,
 }
 
+/**
+ * 2.4.3's combat ratings (`CombatRating`, CMaNGOS-tbc `Unit.h`): the index of each in `PLAYER_FIELD_COMBAT_RATING_1`
+ * and in `PlayerStats.ratings`.
+ */
+enum CombatRating : ubyte
+{
+    weaponSkill, defenseSkill, dodge, parry, block, hitMelee, hitRanged, hitSpell, critMelee, critRanged, critSpell,
+    hitTakenMelee, hitTakenRanged, hitTakenSpell, critTakenMelee, critTakenRanged, critTakenSpell, hasteMelee,
+    hasteRanged, hasteSpell, weaponSkillMainhand, weaponSkillOffhand, weaponSkillRanged, expertise,
+}
+
+/// ditto: how many
+enum uint combatRatings = CombatRating.max + 1;
+
+/**
+ * An item's (or an enchantment's) stat of `type` adds `value` to the ratings it is (2.4.3's types 12 to 37:
+ * CMaNGOS-tbc `Player::_ApplyItemBonuses`; the hit and crit ratings are melee's and ranged's, resilience every crit
+ * taken). Other types add none.
+ */
+void addItemRating(ref int[combatRatings] ratings, uint type, int value) pure nothrow @nogc @safe
+{
+    with (CombatRating) switch (type)
+    {
+    case 12: ratings[defenseSkill] += value; break;
+    case 13: ratings[dodge] += value; break;
+    case 14: ratings[parry] += value; break;
+    case 15: ratings[block] += value; break;
+    case 16: ratings[hitMelee] += value; break;
+    case 17: ratings[hitRanged] += value; break;
+    case 18: ratings[hitSpell] += value; break;
+    case 19: ratings[critMelee] += value; break;
+    case 20: ratings[critRanged] += value; break;
+    case 21: ratings[critSpell] += value; break;
+    case 22: ratings[hitTakenMelee] += value; break;
+    case 23: ratings[hitTakenRanged] += value; break;
+    case 24: ratings[hitTakenSpell] += value; break;
+    case 25: ratings[critTakenMelee] += value; break;
+    case 26: ratings[critTakenRanged] += value; break;
+    case 27: ratings[critTakenSpell] += value; break;
+    case 28: ratings[hasteMelee] += value; break;
+    case 29: ratings[hasteRanged] += value; break;
+    case 30: ratings[hasteSpell] += value; break;
+    case 31: ratings[hitMelee] += value; ratings[hitRanged] += value; break;
+    case 32: ratings[critMelee] += value; ratings[critRanged] += value; break;
+    case 33: ratings[hitTakenMelee] += value; ratings[hitTakenRanged] += value; ratings[hitTakenSpell] += value; break;
+    case 34, 35: ratings[critTakenMelee] += value; ratings[critTakenRanged] += value; ratings[critTakenSpell] += value; break;
+    case 36: ratings[hasteMelee] += value; ratings[hasteRanged] += value; break;
+    case 37: ratings[expertise] += value; break;
+    default: break;
+    }
+}
+
+unittest
+{
+    int[combatRatings] r;
+    addItemRating(r, 35, 10); // resilience
+    addItemRating(r, 31, 5);  // hit
+    assert(r[CombatRating.critTakenSpell] == 10 && r[CombatRating.hitMelee] == 5 && r[CombatRating.hitSpell] == 0);
+}
+
 private enum uint baseAttackTime = 2000;
 private enum float baseMinDamage = 1, baseMaxDamage = 2;
 private enum float offHandDamagePct = 0.5f; // the off hand deals half damage
@@ -64,6 +124,7 @@ struct PlayerStats
     int rangedAttackPower;
     uint[3] attackTime = baseAttackTime; /// by `AttackType`, milliseconds
     DamageRange[3] damage;       /// by `AttackType`
+    int[combatRatings] ratings;  /// 2.4.3's combat ratings (`CombatRating`): gear's, enchantments' and auras'
 }
 
 /// What `computeStats` needs about a character.
@@ -116,6 +177,7 @@ struct AuraMods
     float offHandDamage = 1;     /// `MOD_OFFHAND_DAMAGE_PCT`
     float[3] attackTime = 1;     /// haste and slows by `AttackType` (`AuraSet.attackTimeFactor`)
     float armorFromIntellect = 0; /// `MOD_RESISTANCE_OF_STAT_PERCENT` (Arcane Resilience): percent of intellect as armor
+    int[combatRatings] ratings;  /// 2.4.3's `MOD_RATING` (189), by `CombatRating`
 }
 
 /// A player's derived numbers: its level's base stats with what its gear and `input`'s other bonuses add.
@@ -164,6 +226,7 @@ out (result; result.maxHealth >= 1, "a living character has at least one health 
                 addStatBonus(result, Stat.stamina, value);
                 break;
             default:
+                addItemRating(result.ratings, stat.type, cast(int) value);
                 break;
             }
         }
@@ -182,11 +245,14 @@ out (result; result.maxHealth >= 1, "a living character has at least one health 
         addStatBonus(result, Stat.intellect, mods[itemModIntellect]);
         addStatBonus(result, Stat.spirit, mods[itemModSpirit]);
         addStatBonus(result, Stat.stamina, mods[itemModStamina]);
+        foreach (type; 12 .. mods.length)
+            addItemRating(result.ratings, cast(uint) type, cast(int) mods[type]);
         armor += resistances[0];
         foreach (i; 1 .. 7)
             resistance[i - 1] += resistances[i];
     }
 
+    result.ratings[] += input.auras.ratings[];
     // Auras: flat stats, then percentages of the totals.
     foreach (i; 0 .. 5)
     {

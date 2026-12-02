@@ -107,7 +107,9 @@ struct Fighter
     uint[3] damageSchool;      /// by attack type: the school index (0: physical)
     float crit = 0;            /// its crit chance: a player's from agility; a creature's 5
     float auraCrit = 0;        /// the part of `crit` its auras give (talents, buffs, gear's crit), not its agility
-    float hitBonus = 0;        /// percent less often missed (`MOD_HIT_CHANCE` auras)
+    float hitBonus = 0;        /// percent less often missed (`MOD_HIT_CHANCE` auras; 2.4.3's hit rating)
+    float expertise = 0;       /// 2.4.3: percent off its victims' dodge and parry (a quarter a point of expertise)
+    float[3] resilience = 0;   /// 2.4.3: percent less often crit, melee, ranged, spell (resilience: crits taken)
     bool queuedMeleeSpell;     /// off-hand white swings ignore the dual-wield miss penalty while queued
     bool dualWield;            /// it has an off-hand weapon to attack with
     float[3] damageDone = 1;   /// by attack type: what its auras multiply its blows by (`MOD_DAMAGE_PERCENT_DONE`)
@@ -651,7 +653,8 @@ float dodgeChance(const Fighter victim, const Fighter attacker, AttackType type)
 {
     if (victim.dodge < 0.005f)
         return 0;
-    return clamp100(victim.dodge + skillGap(attacker, victim, type) * (isMob(victim) ? 0.1f : 0.04f));
+    return clamp100(victim.dodge + skillGap(attacker, victim, type) * (isMob(victim) ? 0.1f : 0.04f)
+        - attacker.expertise);
 }
 
 /**
@@ -664,9 +667,9 @@ float parryChance(const Fighter victim, const Fighter attacker, AttackType type)
     if (type == AttackType.ranged || victim.parry < 0.005f)
         return 0;
     if (!isMob(victim))
-        return clamp100(victim.parry + skillGap(attacker, victim, type) * 0.04f);
+        return clamp100(victim.parry + skillGap(attacker, victim, type) * 0.04f - attacker.expertise);
     const gap = cappedSkillGap(attacker, victim, type);
-    return clamp100(victim.parry + gap * (gap > 10 ? 0.6f : 0.1f));
+    return clamp100(victim.parry + gap * (gap > 10 ? 0.6f : 0.1f) - attacker.expertise);
 }
 
 /// The chance the victim blocks: a creature's never above its own (0.1% less a point of skill over its defense), a
@@ -731,7 +734,16 @@ float critChance(const Fighter attacker, const Fighter victim, AttackType type) 
     else
         chance -= skillGap(attacker, victim, type) * 0.04f;
     chance += victim.attackerCrit[type == AttackType.ranged ? 1 : 0]; // Sleight of Hand: crit less often
+    chance -= victim.resilience[type == AttackType.ranged ? 1 : 0];  // 2.4.3's resilience
     return clamp100(chance);
+}
+
+/// 2.4.3: what is left of a crit's damage against `resilience` percent of crits taken: twice that percent less, at
+/// most 25% less (CMaNGOS-tbc `Unit::CalculateCritAmount`'s TBC factor and cap). 1 in 1.12.
+float resilienceCritFactor(float resilience) pure nothrow @nogc @safe
+{
+    const cut = 2 * resilience / 100;
+    return 1 - (cut > 0.25f ? 0.25f : cut);
 }
 
 /// The classes that use wands: priests, mages and warlocks.
@@ -974,7 +986,8 @@ MeleeDamage calculateMeleeDamage(const Fighter attacker, const Fighter victim, A
     case MeleeHitOutcome.crit:
         d.hitInfo |= HitInfo.criticalHit;
         d.targetState = VictimState.normal;
-        d.damage *= 2 * critVersusFactor(attacker, victim); // a critical attack does double (the Slaying talents more)
+        d.damage *= 2 * critVersusFactor(attacker, victim) // a critical attack does double (the Slaying talents more)
+            * resilienceCritFactor(victim.resilience[type == AttackType.ranged ? 1 : 0]);
         break;
     case MeleeHitOutcome.parry:
         d.targetState = VictimState.parry;

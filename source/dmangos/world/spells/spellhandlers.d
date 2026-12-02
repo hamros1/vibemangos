@@ -982,7 +982,7 @@ package(dmangos.world):
         if (!triggered)
         {
             c.timer = me.gmSession.castTimeCheat || me.trading.tradeSpellCompleting ? 0 : max(0, cast(int)(spellMod(SpellModOp.castingTime, spell,
-                castTime(*spell, env.clientData, me.player.data.level)) * me.player.auras.castTimeFactor()));
+                castTime(*spell, env.clientData, me.player.data.level)) * me.player.castSpeedFactor()));
             c.castTime = c.timer;
             pushbacks = 0;
             enum uint gcdCategory = 133;
@@ -4559,7 +4559,8 @@ package(dmangos.world):
     {
         import dmangos.world.spells.auras : AuraType;
 
-        return me.player.auras.total(AuraType.modSpellHitChance);
+        return me.player.auras.total(AuraType.modSpellHitChance)
+            + me.player.ratingBonus(imported!"dmangos.world.character.stats".CombatRating.hitSpell); // (2.4.3's rating)
     }
 
     /// ditto, for `spell`: and its modifiers' (`SPELLMOD_RESIST_MISS_CHANCE`: Arcane Focus, Suppression, Shadow Focus).
@@ -4625,7 +4626,8 @@ package(dmangos.world):
             const classId = me.player.data.classId;
             if (tables.loaded && classId >= 1 && classId <= tables.spellCritBase.length)
                 return (tables.spellCritBase[classId - 1]
-                    + intellect * GameTables.of(tables.spellCrit, classId, me.player.data.level)) * 100;
+                    + intellect * GameTables.of(tables.spellCrit, classId, me.player.data.level)) * 100
+                    + me.player.ratingBonus(imported!"dmangos.world.character.stats".CombatRating.critSpell);
         }
         return row[0] + intellect / (row[1] + row[2] * me.player.data.level);
     }

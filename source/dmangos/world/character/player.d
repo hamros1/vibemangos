@@ -669,6 +669,58 @@ final class Player : InventoryOwner
         return healthRegenPerTick(cast(PlayerClass) data.classId, values.get!UNIT_FIELD_STAT0(Stat.spirit)) / 2;
     }
 
+    /**
+     * 2.4.3: what rating `cr` (`CombatRating`) is worth at this level: a percent of its chance, or (defense, weapon
+     * skill, expertise) points; its rating over `gtCombatRatings` (CMaNGOS-tbc `GetRatingBonusValue`). 0 in 1.12.
+     */
+    float ratingBonus(CombatRating cr) const
+    {
+        static if (imported!"dmangos.clientversion".isTbc)
+        {
+            if (!gameTables.loaded || stats.ratings[cr] <= 0)
+                return 0;
+            const level = data.level > 100 ? 100 : data.level;
+            const index = cr * 100 + level - 1;
+            const per = index < gameTables.combatRatings.length ? gameTables.combatRatings[index] : 0;
+            return per > 0 ? stats.ratings[cr] / per : 0;
+        }
+        else
+            return 0;
+    }
+
+    /// 2.4.3: the ratings a fight reads: hit, weapon and defense skill, expertise (its rating's points and the
+    /// `MOD_EXPERTISE` auras of the main hand's weapon, a quarter percent each), resilience (CMaNGOS-tbc
+    /// `UpdateRating`, `UpdateExpertise`, `GetExpertisePercent`).
+    /// 2.4.3: the expertise of the weapon in `slot`: its rating's points and the `MOD_EXPERTISE` auras for it.
+    private uint expertisePoints(ubyte slot) const
+    {
+        const weapon = weaponFor(slot);
+        const points = cast(int) ratingBonus(CombatRating.expertise)
+            + auras.totalForWeapon(AuraType.modExpertise, weapon is null ? -1 : weapon.proto.subClass);
+        return points > 0 ? points : 0;
+    }
+
+    /// ditto
+    private void tbcRatingsInto(ref Fighter f) const
+    {
+        with (CombatRating)
+        {
+            f.hitBonus += ratingBonus(hitMelee);
+            f.weaponSkill[0] += cast(uint)(ratingBonus(weaponSkill) + ratingBonus(weaponSkillMainhand));
+            f.weaponSkill[1] += cast(uint)(ratingBonus(weaponSkill) + ratingBonus(weaponSkillOffhand));
+            f.weaponSkill[2] += cast(uint)(ratingBonus(weaponSkill) + ratingBonus(weaponSkillRanged));
+            f.defenseSkill += cast(uint) ratingBonus(defenseSkill);
+            f.expertise = expertisePoints(equipmentSlotMainhand) * 0.25f;
+            f.resilience = [ratingBonus(critTakenMelee), ratingBonus(critTakenRanged), ratingBonus(critTakenSpell)];
+        }
+    }
+
+    /// What its casts take of their time: its auras' (Curse of Tongues) and 2.4.3's spell haste rating's.
+    float castSpeedFactor() const
+    {
+        return auras.castTimeFactor() / (1 + ratingBonus(CombatRating.hasteSpell) / 100);
+    }
+
     /// 2.4.3's game tables (`WorldData.gameTables`), for the regeneration; none in 1.12.
     imported!"dmangos.world.data.clientdata".GameTables gameTables;
 
@@ -1297,7 +1349,19 @@ private:
         foreach (uint type; 0 .. 3)
             input.auras.attackTime[type] = auras.attackTimeFactor(type);
         input.auras.armorFromIntellect = auras.totalByMiscMask(AuraType.modResistanceOfStatPercent, 1); // armor only
+        static if (imported!"dmangos.clientversion".isTbc) // 2.4.3's `MOD_RATING`: its ratings a bit each in its misc value
+            foreach (cr; 0 .. combatRatings)
+                input.auras.ratings[cr] = auras.totalByMiscMask(AuraType.modRating, 1 << cr);
         stats = computeStats(input);
+        static if (imported!"dmangos.clientversion".isTbc)
+        {
+            foreach (cr; 0 .. combatRatings)
+                values.set!PLAYER_FIELD_COMBAT_RATING_1(cr, cast(uint)(stats.ratings[cr] > 0 ? stats.ratings[cr] : 0));
+            // 2.4.3's haste rating: the attacks that much faster (CMaNGOS-tbc `ApplyRatingMod`'s attack time percent)
+            foreach (type, cr; [CombatRating.hasteMelee, CombatRating.hasteMelee, CombatRating.hasteRanged])
+                if (const haste = ratingBonus(cr))
+                    stats.attackTime[type] = cast(uint)(stats.attackTime[type] / (1 + haste / 100));
+        }
         chances = meleeChances(chanceInputs(world));
         damageMods = DamageMods.of(auras, (ubyte slot) {
             const item = inventory.equipped(slot);
@@ -1371,6 +1435,8 @@ private:
         const ignored = -auras.totalByMiscMask(AuraType.modTargetResistance, 1); // (its physical part: armor)
         f.armorIgnored = ignored > 0 ? ignored : 0;
         f.hitBonus = auras.total(AuraType.modHitChance); // `MOD_HIT_CHANCE`: fewer misses
+        static if (imported!"dmangos.clientversion".isTbc)
+            tbcRatingsInto(f);
         f.dualWield = dualWield && weaponFor(equipmentSlotOffhand) !is null; // `hasOffhandWeaponForAttack`
         const defense = skillNow(skillDefense);
         f.defenseSkill = defense[0];
@@ -1481,6 +1547,18 @@ private:
         c.auraDodge = auras.total(AuraType.modDodgePercent);
         c.auraParry = auras.total(AuraType.modParryPercent);
         c.auraBlock = auras.total(AuraType.modBlockPercent);
+        // 2.4.3's ratings, as the chances and skills they are (CMaNGOS-tbc `UpdateRating`)
+        with (CombatRating)
+        {
+            c.auraCrit += ratingBonus(critMelee);
+            c.auraRangedCrit += ratingBonus(critRanged);
+            c.auraDodge += ratingBonus(dodge);
+            c.auraParry += ratingBonus(parry);
+            c.auraBlock += ratingBonus(block);
+            c.defenseSkill += cast(uint) ratingBonus(defenseSkill);
+            c.mainHandSkill += cast(uint)(ratingBonus(weaponSkill) + ratingBonus(weaponSkillMainhand));
+            c.rangedSkill += cast(uint)(ratingBonus(weaponSkill) + ratingBonus(weaponSkillRanged));
+        }
         return c;
     }
 
@@ -1571,7 +1649,7 @@ private:
         v.set!UNIT_FIELD_ATTACK_POWER(stats.attackPower);
         v.set!UNIT_FIELD_RANGED_ATTACK_POWER(stats.rangedAttackPower);
         // Attack times are sent as whole numbers, not floats.
-        v.set!UNIT_MOD_CAST_SPEED(auras.castTimeFactor()); // Curse of Tongues: the client's cast bar
+        v.set!UNIT_MOD_CAST_SPEED(castSpeedFactor()); // Curse of Tongues: the client's cast bar
         v.set!UNIT_FIELD_BASEATTACKTIME(stats.attackTime[AttackType.mainHand]);
         v.set!UNIT_FIELD_BASEATTACKTIME(1, stats.attackTime[AttackType.offHand]); // the off hand
         v.set!UNIT_FIELD_RANGEDATTACKTIME(stats.attackTime[AttackType.ranged]);
@@ -1584,6 +1662,11 @@ private:
         v.set!PLAYER_CRIT_PERCENTAGE(chances.critShown);
         v.set!PLAYER_RANGED_CRIT_PERCENTAGE(chances.rangedCritShown);
         v.set!PLAYER_DODGE_PERCENTAGE(chances.dodgeShown);
+        static if (imported!"dmangos.clientversion".isTbc)
+        {
+            v.set!PLAYER_EXPERTISE(expertisePoints(equipmentSlotMainhand));
+            v.set!PLAYER_OFFHAND_EXPERTISE(expertisePoints(equipmentSlotOffhand));
+        }
         v.set!PLAYER_PARRY_PERCENTAGE(chances.parryShown);
         v.set!PLAYER_BLOCK_PERCENTAGE(chances.blockShown);
     }
