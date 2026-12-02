@@ -388,7 +388,7 @@ package(dmangos.world):
         message.textId = gossipMenuId ? gossipTextId(gossipMenuId, creature)
             : env.worldData.npcs.npcGossip.get(creature.spawnId, defaultGossipMessage);
         foreach (i, ref item; gossipItems)
-            message.items ~= GossipMessageItem(cast(uint) i, cast(ubyte) item.icon, item.coded, item.message);
+            message.items ~= GossipMessageItem(index: cast(uint) i, icon: cast(ubyte) item.icon, coded: item.coded, message: item.message);
         message.quests = me.quests.questMenu.dup;
         me.send(message);
     }
@@ -422,7 +422,7 @@ package(dmangos.world):
             ? gossipTextId(creature.npcTemplate.gossipMenuId, creature)
             : env.worldData.npcs.npcGossip.get(creature.spawnId, defaultGossipMessage);
         foreach (i, ref item; gossipItems)
-            message.items ~= GossipMessageItem(cast(uint) i, cast(ubyte) item.icon, item.coded, item.message);
+            message.items ~= GossipMessageItem(index: cast(uint) i, icon: cast(ubyte) item.icon, coded: item.coded, message: item.message);
         message.quests = me.quests.questMenu.dup;
         me.send(message);
     }
@@ -712,7 +712,7 @@ package(dmangos.world):
         {
             gossipMenuId = 0;
             gossipItems = null;
-            me.send(ServerGossipMessage(trainer.guid, refusal));
+            me.send(ServerGossipMessage(guid: trainer.guid, textId: refusal));
         }
         return false;
     }
@@ -1071,7 +1071,7 @@ unittest
     assert(menu.items.length == 2 && menu.items[0].message == "I require training." && menu.items[0].icon == 3,
         "the orcs' option is left out");
 
-    anduin.write(Opcode.CMSG_GOSSIP_SELECT_OPTION, ClientGossipSelectOption(trainer, 1));
+    anduin.write(Opcode.CMSG_GOSSIP_SELECT_OPTION, ClientGossipSelectOption(guid: trainer, option: 1));
     const more = anduin.read();
     assert(opcodesOf(more) == [Opcode.SMSG_GOSSIP_POI, Opcode.SMSG_GOSSIP_MESSAGE]);
     assert(packet!ServerGossipPoi(more).name == "Northshire Abbey" && packet!ServerGossipMessage(more).textId == 1003);
@@ -1167,7 +1167,7 @@ unittest
     assert(menu.items.length == 2 && menu.items[0].icon == 1 && menu.items[1].message == "Make this inn your home.");
     assert(menu.textId == 0xFF_FFFF);
 
-    anduin.write(Opcode.CMSG_GOSSIP_SELECT_OPTION, ClientGossipSelectOption(innkeeper, 1));
+    anduin.write(Opcode.CMSG_GOSSIP_SELECT_OPTION, ClientGossipSelectOption(guid: innkeeper, option: 1));
     assert(opcodesOf(anduin.read()) == [Opcode.SMSG_GOSSIP_COMPLETE, Opcode.SMSG_BINDER_CONFIRM]);
     anduin.write(Opcode.CMSG_BINDER_ACTIVATE, ClientNpcGuid(innkeeper));
     const bound = anduin.read();
@@ -1176,7 +1176,7 @@ unittest
     assert(db.homeBinds[7].x == -8949.95f && anduin.session.character.data.homeBind.x == -8949.95f);
 
     // The jerky, not the sword, whose condition is for orcs.
-    anduin.write(Opcode.CMSG_GOSSIP_SELECT_OPTION, ClientGossipSelectOption(innkeeper, 0));
+    anduin.write(Opcode.CMSG_GOSSIP_SELECT_OPTION, ClientGossipSelectOption(guid: innkeeper, option: 0));
     const wares = packet!ServerListInventory(anduin.read());
     assert(wares.items.length == 1 && wares.items[0].item == itemJerky && wares.items[0].slot == 1);
     assert(wares.items[0].available == uint.max && wares.error.length == 0);

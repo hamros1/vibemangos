@@ -26,6 +26,8 @@ ubyte[] itemQueryResponse(uint entry, const ItemTemplate* item, const SpellData 
     w.put(entry);
     w.put(item.itemClass);
     w.put(item.itemClass == ItemClass.consumable ? 0u : item.subClass);
+    static if (imported!"dmangos.clientversion".isTbc)
+        w.put(uint.max); // 2.4.3 (2.0.3's): -1, as CMaNGOS-tbc and OregonCore send it
     w.putCString(d.name);
     w.put(ubyte(0)); // the other three names are always empty
     w.put(ubyte(0));
@@ -107,12 +109,30 @@ ubyte[] itemQueryResponse(uint entry, const ItemTemplate* item, const SpellData 
     w.put(d.material);
     w.put(d.sheath);
     w.put(item.randomProperty);
+    static if (imported!"dmangos.clientversion".isTbc)
+        w.put(0u); // its random suffix (not loaded yet)
     w.put(d.block);
     w.put(d.itemSet);
     w.put(item.maxDurability);
     w.put(d.area);
     w.put(d.map);
     w.put(item.bagFamily);
+    static if (imported!"dmangos.clientversion".isTbc)
+    {
+        // 2.4.3's: the totem category, three sockets (colour, content), their bonus, the gem's properties, the
+        // disenchanting skill (-1: none), the armor damage modifier, the duration. Not loaded yet: none.
+        w.put(0u);
+        foreach (_; 0 .. 3)
+        {
+            w.put(0u);
+            w.put(0u);
+        }
+        w.put(0u);
+        w.put(0u);
+        w.put(-1);
+        w.put(0.0f);
+        w.put(0u);
+    }
     return w.data.dup;
 }
 

@@ -19,6 +19,21 @@ Packet chatPacket(ChatType type, Language language, ulong sender, string text, u
     ByteWriter w;
     w.put(cast(ubyte) type); // one byte here, though the client sends it as a uint32
     w.put(cast(uint) language);
+    static if (imported!"dmangos.clientversion".isTbc)
+    {
+        // 2.4.3 (CMaNGOS-tbc `BuildChatPacket`): the sender and a word (2.1.0's) always; a channel's name; the
+        // target (the speaker again for its own say, yell or party line, as 1.12 sends it), the text, the tag.
+        w.put(sender);
+        w.put(uint(0));
+        if (type == ChatType.CHAT_MSG_CHANNEL)
+            w.putCString(channel);
+        w.put(sender);
+        w.put(cast(uint)(text.length + 1));
+        w.putCString(text);
+        w.put(chatTag);
+        return Packet(Opcode.SMSG_MESSAGECHAT, w.data.dup);
+    }
+    else
     switch (type)
     {
     case ChatType.CHAT_MSG_SAY:
@@ -49,6 +64,26 @@ Packet monsterChatPacket(ChatType type, ulong sender, string name, string text,
     ByteWriter w;
     w.put(cast(ubyte) type);
     w.put(cast(uint) language);
+    static if (imported!"dmangos.clientversion".isTbc)
+    {
+        // 2.4.3: the speaker and a word always; its name; the target, and a creature target's name (not kept here:
+        // empty); the text, the tag (CMaNGOS-tbc `BuildChatPacket`).
+        w.put(sender);
+        w.put(uint(0));
+        w.put(cast(uint)(name.length + 1));
+        w.putCString(name);
+        w.put(target);
+        if (target && !imported!"dmangos.world.objects".isPlayerGuid(target))
+        {
+            w.put(uint(1));
+            w.putCString("");
+        }
+        w.put(cast(uint)(text.length + 1));
+        w.putCString(text);
+        w.put(ubyte(0));
+        return Packet(Opcode.SMSG_MESSAGECHAT, w.data.dup);
+    }
+    else
     // Says and yells name their speaker's guid first; emotes and whispers do not.
     if (type == ChatType.CHAT_MSG_MONSTER_SAY || type == ChatType.CHAT_MSG_MONSTER_YELL)
         w.put(sender);

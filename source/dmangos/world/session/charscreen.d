@@ -44,6 +44,12 @@ mixin template CharacterScreenHandlers()
     import dmangos.world.data.worlddata : toLowerName;
 
 private:
+    /// 2.4.3's client answers `SMSG_TIME_SYNC_REQ` (its counter and its clock): taken, not used yet.
+    @Handles(Opcode.CMSG_TIME_SYNC_RESP, WorldState.inWorld)
+    void handleTimeSyncResponse(ref imported!"dmangos.bytes".ByteReader response)
+    {
+    }
+
     /// 2.4.3's client asks whether its realm is being split, on the character screen: it is not (`realmSplit`).
     @Handles(Opcode.CMSG_REALM_SPLIT, WorldState.characterScreen)
     void handleRealmSplit(ref imported!"dmangos.bytes".ByteReader request)
@@ -521,6 +527,8 @@ mixin template CharacterLogin()
     /// The packets sent once the player is on the map: zone, social lists, world states, weather.
     package(dmangos.world) void sendInitialPacketsAfterAddToMap()
     {
+        static if (imported!"dmangos.clientversion".isTbc)
+            deliver(imported!"dmangos.protocol.login".timeSyncRequest(0)); // (2.4.3: its clock asked, as the cores do)
         explorer.setZoneOnArrival();
         contacts.sendSocialLists();
         battlefield.sendInitWorldStates(player.data.zone);

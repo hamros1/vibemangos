@@ -111,3 +111,12 @@ Packet realmSplit(uint asked)
     w.putCString("01/01/01");
     return Packet(Opcode.SMSG_REALM_SPLIT, w.data);
 }
+
+/// `SMSG_TIME_SYNC_REQ` (2.4.3): the server asks the client's clock, the `counter`th time (CMaNGOS-tbc, OregonCore and
+/// SunstriderCore send it once the player is on its map, then every 10 seconds).
+Packet timeSyncRequest(uint counter)
+{
+    ByteWriter w;
+    w.put(counter);
+    return Packet(Opcode.SMSG_TIME_SYNC_REQ, w.data);
+}

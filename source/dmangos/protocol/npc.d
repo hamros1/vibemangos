@@ -29,6 +29,8 @@ struct ClientNpcGuid
 struct ClientGossipSelectOption
 {
     ulong guid;
+    static if (imported!"dmangos.clientversion".isTbc)
+        uint menuId; /// 2.4.3: the menu's id, as `SMSG_GOSSIP_MESSAGE` gave it
     uint option;
     @Remainder ubyte[] code;
 }
@@ -39,7 +41,11 @@ struct GossipMessageItem
     uint index;
     ubyte icon;
     ubyte coded;           /// the client asks for a code before selecting it
+    static if (imported!"dmangos.clientversion".isTbc)
+        uint boxMoney;     /// 2.4.3 (2.0.3's): money it costs, asked in a box (CMaNGOS-tbc `SendGossipMenu`)
     @CString string message;
+    static if (imported!"dmangos.clientversion".isTbc)
+        @CString string boxMessage; /// 2.4.3: the box's text
 }
 
 /// One quest offered in a gossip menu.
@@ -56,6 +62,8 @@ struct ServerGossipMessage
 {
     mixin ServerPacket!(Opcode.SMSG_GOSSIP_MESSAGE);
     ulong guid;
+    static if (imported!"dmangos.clientversion".isTbc)
+        uint menuId;       /// 2.4.3 (2.4.0's): the menu's id
     uint textId;
     @LengthPrefix!uint GossipMessageItem[] items;
     @LengthPrefix!uint GossipQuestItem[] quests;

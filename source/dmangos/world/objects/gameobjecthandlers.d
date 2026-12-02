@@ -620,7 +620,7 @@ final class ObjectUse
         message.guid = go.guid;
         message.textId = me.npcs.gossipTextId(menuId, null, go.guid);
         foreach (i, ref item; me.npcs.gossipItems)
-            message.items ~= GossipMessageItem(cast(uint) i, cast(ubyte) item.icon, item.coded, item.message);
+            message.items ~= GossipMessageItem(index: cast(uint) i, icon: cast(ubyte) item.icon, coded: item.coded, message: item.message);
         message.quests = me.quests.questMenu.dup;
         me.send(message);
     }
