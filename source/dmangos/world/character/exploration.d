@@ -265,6 +265,10 @@ package(dmangos.world):
         uint level = me.player.data.level;
         if (level >= maxLevel)
             return;
+        // 2.4.3's `MOD_XP_PCT` (200): that much more, or less (CMaNGOS-tbc `Player::GiveXP`)
+        static if (imported!"dmangos.clientversion".isTbc)
+            if (const percent = me.player.auras.total(imported!"dmangos.world.spells.ids".AuraType.modXpPct))
+                xp = cast(uint)(xp * (100 + percent) / 100.0f);
         // Rested bonus: a kill gives as much again from the rested pool, while it lasts.
         uint rested;
         if (victim)

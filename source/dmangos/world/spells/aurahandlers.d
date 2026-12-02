@@ -1242,7 +1242,15 @@ package(dmangos.world):
                 expired ~= aura;
         }
         // Drink (`MOD_POWER_REGEN` of mana) adds its mana every 5 seconds' worth.
-        const drink = me.player.auras.totalByMisc(AuraType.modPowerRegen, Power.mana);
+        auto drink = float(me.player.auras.totalByMisc(AuraType.modPowerRegen, Power.mana));
+        // 2.4.3's `MOD_MANA_REGEN_FROM_STAT` (219: Dreamstate, Unrelenting Storm): a percent of a stat, as mana in 5 s
+        // (CMaNGOS-tbc `UpdateManaRegen`)
+        static if (imported!"dmangos.clientversion".isTbc)
+            foreach (aura; me.player.auras.list)
+                foreach (k; 0 .. 3)
+                    if ((aura.effects & (1 << k)) && aura.type(k) == AuraType.modManaRegenFromStat && aura.misc(k) >= 0
+                            && aura.misc(k) < 5)
+                        drink += me.player.values.get!UNIT_FIELD_STAT0(aura.misc(k)) * aura.amount[k] / 100.0f;
         if (drink > 0 && me.player.deathState == DeathState.alive)
         {
             manaFromDrink += drink * ms / 5000.0f;

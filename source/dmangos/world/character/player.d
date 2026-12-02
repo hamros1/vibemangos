@@ -1329,7 +1329,9 @@ private:
                 + auras.greatestByMiscMask(AuraType.modResistanceExclusive, 1 << school);
         input.auras.attackPower = auras.total(AuraType.modAttackPower);
         input.auras.rangedAttackPower = auras.total(AuraType.modRangedAttackPower);
-        input.auras.health = auras.total(AuraType.modIncreaseHealth);
+        // (and 2.4.3's `MOD_INCREASE_MAX_HEALTH`, 230, and `MOD_INCREASE_HEALTH_2`, 250)
+        input.auras.health = auras.total(AuraType.modIncreaseHealth) + auras.total(AuraType.modIncreaseMaxHealth)
+            + auras.total(AuraType.modIncreaseHealth2);
         input.auras.mana = auras.totalByMisc(AuraType.modIncreaseEnergy, 0);
         foreach (int i; 0 .. 5)
         {
@@ -1361,6 +1363,12 @@ private:
             foreach (type, cr; [CombatRating.hasteMelee, CombatRating.hasteMelee, CombatRating.hasteRanged])
                 if (const haste = ratingBonus(cr))
                     stats.attackTime[type] = cast(uint)(stats.attackTime[type] / (1 + haste / 100));
+            // `MOD_RANGED_ATTACK_POWER_OF_STAT_PERCENT` (212: Careful Aim): a share of a stat as ranged attack power
+            foreach (aura; auras.list)
+                foreach (k; 0 .. 3)
+                    if ((aura.effects & (1 << k)) && aura.type(k) == AuraType.modRangedAttackPowerOfStatPercent
+                            && aura.misc(k) >= 0 && aura.misc(k) < 5)
+                        stats.rangedAttackPower += cast(int)(stats.stats[aura.misc(k)] * aura.amount[k] / 100);
         }
         chances = meleeChances(chanceInputs(world));
         damageMods = DamageMods.of(auras, (ubyte slot) {

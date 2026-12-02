@@ -53,7 +53,7 @@ shared static this()
     three("EffectMechanic", 83); three("EffectImplicitTargetA", 86); three("EffectImplicitTargetB", 89);
     three("EffectRadiusIndex", 92); three("EffectApplyAuraName", 95); three("EffectAmplitude", 98);
     three("EffectMultipleValue", 101, 'f'); three("EffectChainTarget", 104); three("EffectItemType", 107);
-    three("EffectMiscValue", 110, 's'); three("EffectTriggerSpell", 116); three("EffectPointsPerComboPoint", 119, 'f');
+    three("EffectMiscValue", 110, 's'); three("EffectMiscValueB", 113, 's'); three("EffectTriggerSpell", 116); three("EffectPointsPerComboPoint", 119, 'f');
     one("SpellVisual", 122); one("SpellIconID", 124); one("SpellName", 127, 't'); one("ManaCostPercentage", 195);
     one("StartRecoveryCategory", 196); one("StartRecoveryTime", 197); one("MaxTargetLevel", 198);
     one("SpellFamilyName", 199); one("SpellFamilyFlags", 200, 'q'); one("MaxAffectedTargets", 202); one("DmgClass", 203);

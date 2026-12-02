@@ -167,6 +167,7 @@ struct SpellCastInfo
     uint[2] totems;            /// `Totem1/2`: tools that must be in the bags (a blacksmith hammer, thieves' tools)
     ulong[3] affectMask;       /// `spell_affect`: the spell family mask an effect affects, where it overrides `EffectItemType`
     uint attributesEx4;
+    int[3] miscValueB;         /// 2.4.3's `EffectMiscValueB1..3` (a stat's spell power's stat); 0 in 1.12
     uint attributesServerside; /// `AttributesServerside`: CMaNGOS's own flags (`SPELL_ATTR_SS_*`)
     /// `spell_threat` (its rank's row, else a lower rank's: CMaNGOS's `FillHigherRanks`): threat more for each target
     /// it lands on (Sunder Armor's, Revenge's, Shield Slam's), more by a share of the attack power, and its damage's
@@ -236,8 +237,10 @@ enum spellCastQuery = "SELECT Id, SpellName, School, Dispel, Mechanic, Attribute
     ~ "EffectPointsPerComboPoint1, EffectPointsPerComboPoint2, EffectPointsPerComboPoint3, SpellVisual, SpellIconID, "
     ~ "ManaCostPercentage, StartRecoveryCategory, StartRecoveryTime, MaxTargetLevel, SpellFamilyName, "
     ~ "SpellFamilyFlags, MaxAffectedTargets, DmgClass, PreventionType, DmgMultiplier1, DmgMultiplier2, "
-    ~ "DmgMultiplier3, EffectMechanic1, EffectMechanic2, EffectMechanic3, Totem1, Totem2, AttributesServerside, AttributesEx4 "
-    ~ "FROM spell_template";
+    ~ "DmgMultiplier3, EffectMechanic1, EffectMechanic2, EffectMechanic3, Totem1, Totem2, AttributesServerside, AttributesEx4"
+    // (2.4.3's Spell.dbc has a second misc value: a summon's properties, a stat's spell power's stat; 1.12's none)
+    ~ (imported!"dmangos.clientversion".isTbc ? ", EffectMiscValueB1, EffectMiscValueB2, EffectMiscValueB3" : ", 0, 0, 0")
+    ~ " FROM spell_template";
 
 /// One row of `spellCastQuery` (flat, for `Row.as`).
 struct SpellCastRow
@@ -268,6 +271,7 @@ struct SpellCastRow
     uint em1, em2, em3;
     uint totem1, totem2;
     uint attributesServerside, attributesEx4;
+    int mb1, mb2, mb3;
 
     SpellCastInfo toInfo() const
     {
@@ -294,6 +298,7 @@ struct SpellCastRow
         c.dmgMultiplier = [dm1, dm2, dm3];
         c.effectMechanic = [em1, em2, em3];
         c.totems = [totem1, totem2];
+        c.miscValueB = [mb1, mb2, mb3];
         return c;
     }
 }

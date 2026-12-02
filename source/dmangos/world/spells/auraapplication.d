@@ -190,7 +190,7 @@ void applyAura(ref Caster caster, const(SpellInfo)* spell, size_t i, UnitRef tar
             return;
         // On an enemy (a duel's opponent; a creature's victim) it is a debuff; a player's or its pet's diminished by
         // those of its kind before it.
-        int lasts = a.ms;
+        int lasts = hostile ? mechanicDuration(who.player.auras, spell, i, a.ms) : a.ms;
         if (hostile && (caster.kind == UnitKind.player || caster.fighter.playerControlled))
         {
             lasts = who.auras.diminishedDuration(spell, a.ms);
@@ -579,6 +579,29 @@ void loseAuraOf(imported!"dmangos.world.core.map".Map map, UnitRef unit, Aura au
         unit.session.auras.removeAura(aura);
         return;
     }
+}
+
+/**
+ * 2.4.3: an aura of `spell`'s effect `i` lasting `ms` on one with `auras`: its mechanic's `MECHANIC_DURATION_MOD`
+ * (232, together) and `_NOT_STACK` (234, the strongest) make it shorter or longer (CMaNGOS-tbc
+ * `Unit::CalculateAuraDuration`: Iron Will, Hardiness, the racials).
+ */
+int mechanicDuration(A)(const ref A auras, const(SpellInfo)* spell, size_t i, int ms)
+{
+    import dmangos.world.spells.ids : AuraType;
+
+    const mechanic = spell.casting.effectMechanic[i] ? spell.casting.effectMechanic[i] : spell.casting.mechanic;
+    if (!imported!"dmangos.clientversion".isTbc || !mechanic || ms <= 0)
+        return ms;
+    const together = auras.totalByMisc(AuraType.mechanicDurationMod, mechanic);
+    int strongest;
+    foreach (aura; auras.list)
+        foreach (k; 0 .. 3)
+            if ((aura.effects & (1 << k)) && aura.type(k) == AuraType.mechanicDurationModNotStack
+                    && aura.misc(k) == mechanic && aura.amount[k] < strongest)
+                strongest = aura.amount[k];
+    const percent = 100 + together + strongest;
+    return percent <= 0 ? 0 : cast(int)(cast(long) ms * percent / 100);
 }
 
 /**

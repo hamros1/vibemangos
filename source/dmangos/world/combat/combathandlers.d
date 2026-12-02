@@ -391,8 +391,10 @@ package(dmangos.world):
         static if (imported!"dmangos.clientversion".isTbc)
         {
             import dmangos.world.combat : rageSpeedFactor;
-            return rageReward(me.player.data.level, d.damage, true, rageSpeedFactor(me.player.stats.attackTime[type],
-                type == AttackType.offHand, d.outcome == MeleeHitOutcome.crit));
+            // (and `MOD_RAGE_FROM_DAMAGE_DEALT`, 213, more of it: Unbridled Wrath's kin; CMaNGOS-tbc `RewardRage`)
+            const more = 1 + me.player.auras.total(imported!"dmangos.world.spells.ids".AuraType.modRageFromDamageDealt) / 100.0f;
+            return cast(uint)(rageReward(me.player.data.level, d.damage, true, rageSpeedFactor(me.player.stats.attackTime[type],
+                type == AttackType.offHand, d.outcome == MeleeHitOutcome.crit)) * more);
         }
         else
             return rageReward(me.player.data.level, d.damage, true);
