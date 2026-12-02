@@ -4301,9 +4301,14 @@ package(dmangos.world):
 
     private void sendComboPoints()
     {
-        me.player.values.set!PLAYER__FIELD_COMBO_TARGET(comboTarget);
-        me.player.values.setByte!PLAYER_FIELD_BYTES(1, comboPoints);
-        me.flushPlayerChanges();
+        static if (imported!"dmangos.clientversion".isTbc)
+            me.deliver(imported!"dmangos.protocol.spell".updateComboPoints(comboTarget, comboPoints));
+        else
+        {
+            me.player.values.set!PLAYER__FIELD_COMBO_TARGET(comboTarget);
+            me.player.values.setByte!PLAYER_FIELD_BYTES(1, comboPoints);
+            me.flushPlayerChanges();
+        }
     }
 
     /// `spell` held in use until its aura ends (`cooldownEvent`), as after a login with the aura on.

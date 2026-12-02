@@ -539,7 +539,7 @@ enum Opcode : uint
     SMSG_PET_ACTION_SOUND = 0x324,
     SMSG_SPELLINSTAKILLLOG = 0x32F,
     SMSG_EXPECTED_SPAM_RECORDS = 0x332,
-    SMSG_DEFENSE_MESSAGE = 0x33B,
+    SMSG_DEFENSE_MESSAGE = imported!"dmangos.clientversion".isTbc ? 0x33A : 0x33B,
     CMSG_GUILD_QUERY = 0x054,
     SMSG_GUILD_QUERY_RESPONSE = 0x055,
     CMSG_GUILD_CREATE = 0x081,
@@ -596,6 +596,16 @@ enum Opcode : uint
     SMSG_MEETINGSTONE_IN_PROGRESS = 0x298,
     SMSG_MEETINGSTONE_MEMBER_ADDED = 0x299,
     SMSG_MEETINGSTONE_JOINFAILED = 0x2BB,
+
+    // 2.4.3's own (docs/VERSIONS.md: of the 580 above, 575 have the same number in 2.4.3; `SMSG_DEFENSE_MESSAGE` is
+    // one less there; the 1.12 friend lists and `CMSG_MEETINGSTONE_LEAVE` are gone). Sent only by the 2.4.3 build.
+    MSG_MOVE_SET_FLIGHT_SPEED = 0x37E,
+    MSG_MOVE_SET_FLIGHT_BACK_SPEED = 0x380,
+    SMSG_FORCE_FLIGHT_SPEED_CHANGE = 0x381,
+    CMSG_FORCE_FLIGHT_SPEED_CHANGE_ACK = 0x382,
+    SMSG_FORCE_FLIGHT_BACK_SPEED_CHANGE = 0x383,
+    CMSG_FORCE_FLIGHT_BACK_SPEED_CHANGE_ACK = 0x384,
+    SMSG_UPDATE_COMBO_POINTS = 0x39D, /// the combo points and their target (1.12: player fields)
 }
 
 /// One past the highest opcode a 1.12 client uses.
@@ -747,7 +757,8 @@ enum Opcode[] movementOpcodes = () {
     enum notMovement = ["MSG_MOVE_TIME_SKIPPED", "MSG_MOVE_TELEPORT", "MSG_MOVE_TELEPORT_ACK",
         "MSG_MOVE_WORLDPORT_ACK", "MSG_MOVE_SET_RUN_SPEED", "MSG_MOVE_SET_RUN_BACK_SPEED", "MSG_MOVE_SET_SWIM_SPEED",
         "MSG_MOVE_SET_SWIM_BACK_SPEED", "MSG_MOVE_SET_WALK_SPEED", "MSG_MOVE_SET_TURN_RATE", "MSG_MOVE_ROOT",
-        "MSG_MOVE_UNROOT", "MSG_MOVE_KNOCK_BACK", "MSG_MOVE_HOVER", "MSG_MOVE_FEATHER_FALL", "MSG_MOVE_WATER_WALK"];
+        "MSG_MOVE_UNROOT", "MSG_MOVE_KNOCK_BACK", "MSG_MOVE_HOVER", "MSG_MOVE_FEATHER_FALL", "MSG_MOVE_WATER_WALK",
+        "MSG_MOVE_SET_FLIGHT_SPEED", "MSG_MOVE_SET_FLIGHT_BACK_SPEED"];
     Opcode[] opcodes;
     static foreach (name; __traits(allMembers, Opcode))
         static if (name.startsWith("MSG_MOVE_") && !notMovement.canFind(name))

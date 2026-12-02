@@ -437,3 +437,17 @@ struct ClientUseItem
     ubyte spellCount;
     SpellTargets targets;
 }
+
+/// `SMSG_UPDATE_COMBO_POINTS` (2.4.3): the combo points and the target they are on (1.12 keeps them in player fields).
+Packet updateComboPoints(ulong target, ubyte points)
+{
+    ByteWriter w;
+    w.putPackedGuid(target);
+    w.put(points);
+    return Packet(Opcode.SMSG_UPDATE_COMBO_POINTS, w.data);
+}
+
+unittest
+{
+    assert(updateComboPoints(0x05, 3).body_ == [0x01, 0x05, 0x03]);
+}

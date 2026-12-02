@@ -315,7 +315,7 @@ unittest
 struct HonorTally
 {
     uint todayKills, todayDishonorable, yesterdayKills, thisWeekKills, lastWeekKills;
-    float yesterdayHonor = 0, thisWeekHonor = 0, lastWeekHonor = 0;
+    float todayHonor = 0, yesterdayHonor = 0, thisWeekHonor = 0, lastWeekHonor = 0;
     uint lifetimeKills, lifetimeDishonorable;
 }
 
@@ -343,6 +343,8 @@ HonorTally tallyHonor(const(HonorPoint)[] points, uint today, uint weekBegin, ui
                 if (r.date == today)
                     ++t.todayKills;
             }
+            if (r.date == today)
+                t.todayHonor += r.honor;
             if (r.date == yesterday)
             {
                 t.yesterdayKills += p.isKill;
@@ -590,6 +592,19 @@ final class Honor
         if (honorRank_.visualRank > 0 && honorRank_.rank > honorStored.highestRank)
             honorStored.highestRank = honorRank_.rank;
         ref v = me.player.values;
+        static if (imported!"dmangos.clientversion".isTbc)
+        {
+            // 2.4.3 has no weekly ranks: its fields show the kills and the honor of today and yesterday, and the
+            // lifetime's kills (its own honor, points to spend, is not built yet: docs/VERSIONS.md).
+            v.set!PLAYER_FIELD_KILLS(t.todayKills | t.yesterdayKills << 16);
+            v.set!PLAYER_FIELD_TODAY_CONTRIBUTION(cast(uint)(t.todayHonor > 0 ? t.todayHonor : 0));
+            v.set!PLAYER_FIELD_YESTERDAY_CONTRIBUTION(cast(uint)(t.yesterdayHonor > 0 ? t.yesterdayHonor : 0));
+            v.set!PLAYER_FIELD_LIFETIME_HONORABLE_KILLS(t.lifetimeKills);
+            me.flushPlayerChanges();
+            return;
+        }
+        else
+        {
         v.setByte!PLAYER_BYTES_3(3, honorRank_.rank);
         v.setByte!PLAYER_FIELD_BYTES(3, cast(ubyte) honorStored.highestRank);
         v.setByte!PLAYER_FIELD_BYTES2(0, cast(ubyte) rankBar(rp, honorRank_));
@@ -604,6 +619,7 @@ final class Honor
         v.set!PLAYER_FIELD_LAST_WEEK_CONTRIBUTION(cast(uint)(t.lastWeekHonor > 0 ? t.lastWeekHonor : 0));
         v.set!PLAYER_FIELD_LAST_WEEK_RANK(honorStored.standing);
         me.flushPlayerChanges();
+        }
     }
 
     // -----------------------------------------------------------------------

@@ -188,6 +188,18 @@ Packet inspectHonorStats(ulong guid, const ref imported!"dmangos.world.objects".
 
     ByteWriter w;
     w.put(guid);
+    static if (imported!"dmangos.clientversion".isTbc)
+    {
+        // 2.4.3: the highest rank, today's and yesterday's kills, honor, and the lifetime's kills (CMaNGOS-tbc).
+        w.put(visualRank);
+        w.put(v.get!PLAYER_FIELD_KILLS);
+        w.put(v.get!PLAYER_FIELD_TODAY_CONTRIBUTION);
+        w.put(v.get!PLAYER_FIELD_YESTERDAY_CONTRIBUTION);
+        w.put(v.get!PLAYER_FIELD_LIFETIME_HONORABLE_KILLS);
+        return Packet(Opcode.MSG_INSPECT_HONOR_STATS, w.data);
+    }
+    else
+    {
     w.put(v.getByte!PLAYER_FIELD_BYTES2(0));
     w.put(v.get!PLAYER_FIELD_SESSION_KILLS);
     w.put(v.get!PLAYER_FIELD_YESTERDAY_KILLS);
@@ -201,6 +213,7 @@ Packet inspectHonorStats(ulong guid, const ref imported!"dmangos.world.objects".
     w.put(v.get!PLAYER_FIELD_LAST_WEEK_RANK);
     w.put(visualRank);
     return Packet(Opcode.MSG_INSPECT_HONOR_STATS, w.data);
+    }
 }
 
 /// `SMSG_ZONE_UNDER_ATTACK`: zone `zone` is attacked (to its defenders).

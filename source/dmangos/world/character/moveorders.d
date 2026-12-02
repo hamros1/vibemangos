@@ -187,7 +187,7 @@ unittest
     const ack = ClientSpeedAck.read(r);
     assert(r.empty && ack.ack.guid == 7 && ack.ack.counter == 4 && ack.ack.movement == m && ack.speed == 10.5f);
     assert(moveTypeOfAck(Opcode.CMSG_FORCE_RUN_BACK_SPEED_CHANGE_ACK) == MoveType.runBack);
-    assert(speedAckOpcodes.length == 6);
+    assert(speedAckOpcodes.length == MoveType.max + 1);
 }
 
 /// See the module documentation.
