@@ -479,6 +479,15 @@ final class RegionAuthority
         return false;
     }
 
+    /// Whether region `region` is nobody's since its grant at `epoch` ended (released with no next owner yet).
+    bool unownedAt(uint region, ulong epoch) const
+    {
+        foreach (ref r; regions_)
+            if (r.id == region)
+                return r.state == RegionState.unowned && r.owner == 0 && r.epoch == epoch;
+        return false;
+    }
+
     /// Where a region released by `node` at `epoch` was granted; 0 if nowhere (asked after `released`).
     ushort grantedAfter(uint region)
     {

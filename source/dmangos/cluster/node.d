@@ -1094,6 +1094,11 @@ final class ClusterNode : LinkOwner
             link.send(release);
         claimsWaiting = null;
         releasesWaiting = null;
+        // Regions released to an earlier coordinator with no next owner: their objects, again (`unownedSince`).
+        foreach (region, ref sent; releasesSent)
+            foreach (ref r; regions_.latestTable)
+                if (r.id == region && unownedSince(r, sent.epoch))
+                    link.send(RegionReleased(region, sent.epoch, cast(ubyte[]) sent.objects));
         // A new coordinator, or this one since it dropped this node, did not hear of the drain (or lost it): it
         // would grant this node regions again while it shuts down.
         if (draining)
@@ -1743,7 +1748,7 @@ final class ClusterNode : LinkOwner
                             peer, release.region, release.epoch);
                     handOver(release.region, release.objects);
                 }
-                else // (as a release this coordinator's table no longer waits for: a stale one, or one too early)
+                else if (!keptForNextOwner(release)) // (one this table no longer waits for: stale, or too early)
                     info!"cluster: node %s released region %s at epoch %s, which the table does not wait on: refused"(
                         peer, release.region, release.epoch);
                 return;
@@ -1947,6 +1952,20 @@ private:
     }
 
     /**
+     * A release sent again to this coordinator of a region an earlier one left nobody's at its epoch (no next owner
+     * yet: `ClusterNode.unownedSince`): its objects wait here for the node granted it next (`handOverAfterWait`).
+     * False if it is not one (audit 2026-12-01, cluster finding 2).
+     */
+    private bool keptForNextOwner(const ref RegionReleased release)
+    {
+        if (!release.objects.length || !authority.unownedAt(release.region, release.epoch))
+            return false;
+        if (release.region !in handOverAfterWait)
+            handOverAfterWait[release.region] = release.objects.dup;
+        return true;
+    }
+
+    /**
      * The coordinator passes a released region's objects to the node it was granted to, ahead of the
      * table that grants it, on the same link: the new owner has them before it may simulate the region.
      */
@@ -2130,6 +2149,17 @@ private:
         }
     }
 
+    /**
+     * Whether a region released at `epoch` is still nobody's since (no next owner yet, `RegionAuthority.released`):
+     * its objects wait in the coordinator's memory alone for the node granted it next (`handOverAfterWait`). The
+     * node that released it keeps them too, and sends them to a coordinator that takes over (audit 2026-12-01,
+     * cluster finding 2).
+     */
+    private static bool unownedSince(const ref Region r, ulong epoch)
+    {
+        return r.state == RegionState.unowned && r.owner == 0 && r.epoch == epoch;
+    }
+
     /// Releases sent to a coordinator are kept until a table shows the region no longer waiting on this node.
     private void forgetAnsweredReleases()
     {
@@ -2140,7 +2170,8 @@ private:
             const sent = releasesSent[region];
             bool waiting;
             foreach (ref r; regions_.latestTable)
-                waiting |= r.id == region && r.owner == id && r.state == RegionState.revoking && r.epoch == sent.epoch;
+                waiting |= r.id == region && r.epoch == sent.epoch && ((r.owner == id && r.state == RegionState.revoking)
+                    || unownedSince(r, sent.epoch));
             if (!waiting)
                 releasesSent.remove(region);
         }
@@ -4053,4 +4084,68 @@ unittest
     assert(answered && !bought, "the buyer is told at once");
     ticks(500);
     assert(vendor.vendorItemCount(item, most, 3600, 1, now) == most, "the late reservation given back");
+}
+
+// A region released with no next owner yet (every other member's database stalled) waits, with its objects, in the
+// coordinator's memory; the coordinator dies before it grants the region. The node that released it kept the
+// objects and sends them to the standby that takes over, which hands them to the node it grants the region to
+// (audit 2026-12-01, cluster finding 2).
+unittest
+{
+    import dmangos.world.core.grid : cellKey;
+
+    CellCosts costs;
+    foreach (x; -40 .. 40)
+        costs[0][cellKey(x, x % 7)] = 10;
+    auto regions = partition([0u], costs, 8);
+    ulong[uint] cost;
+    foreach (r; regions)
+        cost[r.id] = costOf(costs, r.map, r.rect);
+
+    auto cluster = new TestCluster;
+    auto coordinator = cluster.add(1, 9000, 1, CoordinatorSetup(regions.dup, cost.dup, new TestCounters));
+    auto standby = cluster.add(2, 9001, 2, CoordinatorSetup(regions.dup, cost.dup, new TestCounters), true);
+    auto leaving = cluster.add(3, 9002), staying = cluster.add(4, 9003);
+    const(ubyte)[][uint][ushort] received;
+    void handsOver(ClusterNode node)
+    {
+        node.onOwnership = (const(Region)[] gained, const(Region)[] lost, const(ubyte)[][uint] arriving,
+            ref ubyte[][uint] bundles) {
+            foreach (ref r; lost)
+                bundles[r.id] = [cast(ubyte) r.id, cast(ubyte) node.id];
+            foreach (id, objects; arriving)
+                received[node.id][id] = objects;
+        };
+    }
+    foreach (node; [coordinator, standby, leaving, staying])
+        handsOver(node);
+    cluster.run(8000, coordinator, standby, leaving, staying);
+    const had = leaving.regions.ownedRegions.dup;
+    assert(had.length);
+
+    // No member may be granted a region by the time node 3 releases its own: its regions are left nobody's, their
+    // objects with the coordinator alone.
+    bool stalling;
+    foreach (node; [coordinator, standby, staying])
+        node.load = () => LoadReport(0, 1, 0, stalling ? 5000 : 0);
+    assert(leaving.drain());
+    cluster.run(100, coordinator); // node 3's regions revoked, each with a next owner in view
+    assert(coordinator.authority.isDraining(leaving.id));
+    stalling = true; // which, before node 3 releases them, may be granted nothing
+    cluster.run(1500, coordinator, standby, staying);
+    cluster.run(1000, coordinator, standby, leaving, staying);
+    assert(leaving.regions.ownedRegions.length == 0, "released");
+    foreach (ref r; had)
+        assert(coordinator.authority.unownedAt(r.id, r.epoch), "nobody's, waiting for a next owner");
+    cluster.kill(coordinator);
+    stalling = false;
+    cluster.run(15_000, standby, leaving, staying);
+    assert(standby.isCoordinator);
+    foreach (ref r; had)
+    {
+        const owner = standby.regions.ownerAt(r.map, cellKey(r.rect.x0, r.rect.y0));
+        assert(owner && owner != coordinator.id && owner != leaving.id, "granted again, elsewhere");
+        const bundle = received.get(owner, null).get(r.id, null);
+        assert(bundle == [cast(ubyte) r.id, cast(ubyte) leaving.id], "its objects reached the next owner");
+    }
 }
