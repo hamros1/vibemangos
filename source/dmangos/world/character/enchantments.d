@@ -17,16 +17,19 @@ module dmangos.world.character.enchantments;
 
 import std.random : Random, uniform01;
 
-/// Enchantment slots.
+/// Enchantment slots (2.4.3 adds three sockets and their bonus before the random property's, and two more of those:
+/// CMaNGOS-tbc `EnchantmentSlot`, whose random property takes the last three).
 enum EnchantmentSlot : ubyte
 {
     permanent = 0,
     temporary = 1,
-    property0 = 3, /// the random property's first; then 4 and 5
+    property0 = imported!"dmangos.clientversion".isTbc ? 8 : 3, /// the random property's first; then the next two
 }
 
 /// How many enchantment slots an item has, and the fields each takes (id, duration, charges).
-enum size_t enchantmentSlots = 7, fieldsPerSlot = 3;
+enum size_t enchantmentSlots = imported!"dmangos.clientversion".isTbc ? 11 : 7, fieldsPerSlot = 3;
+/// The random property's enchantments an item holds.
+enum size_t propertyEnchantmentSlots = 3;
 
 /// An enchantment effect's type (`SpellItemEnchantment.dbc`'s `type`).
 enum EnchantmentType : uint

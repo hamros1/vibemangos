@@ -108,7 +108,8 @@ final class Auctioneer
         if (house is null)
             return;
         const seconds = request.minutes * 60;
-        if (seconds != minAuctionTime && seconds != 4 * minAuctionTime && seconds != 12 * minAuctionTime)
+        import std.algorithm.searching : canFind;
+        if (!auctionLengths[].canFind!(n => n * minAuctionTime == seconds))
             return;
         if (!request.itemGuid)
             return;

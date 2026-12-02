@@ -152,14 +152,29 @@ ubyte[] creatureQueryResponse(uint entry, const(CreatureTemplate)* t) pure @safe
     w.put(ubyte(0));
     w.put(ubyte(0)); // the other three names
     w.putCString(t.subName);
+    static if (imported!"dmangos.clientversion".isTbc)
+        w.putCString(""); // 2.4.3: the cursor's icon name (not loaded yet)
     w.put(t.typeFlags);
     w.put(t.creatureType);
     w.put(t.family);
     w.put(t.rank);
     w.put(uint(0));
     w.put(t.petSpellDataId);
-    w.put(t.modelIds[0]);
-    w.put(cast(ushort) t.civilian);
+    static if (imported!"dmangos.clientversion".isTbc)
+    {
+        // 2.4.3: its four models, the health and power multipliers, whether it leads its race (CMaNGOS-tbc and
+        // OregonCore `HandleCreatureQueryOpcode`)
+        foreach (model; t.modelIds)
+            w.put(model);
+        w.put(t.healthMultiplier);
+        w.put(t.powerMultiplier);
+        w.put(cast(ubyte) t.racialLeader);
+    }
+    else
+    {
+        w.put(t.modelIds[0]);
+        w.put(cast(ushort) t.civilian);
+    }
     return w.data.dup;
 }
 
@@ -180,8 +195,15 @@ ubyte[] gameObjectQueryResponse(uint entry, const(GameObjectTemplate)* t) pure @
     w.put(ubyte(0));
     w.put(ubyte(0)); // the other three names
     w.putCString(""); // the icon name; classic-db has none
+    static if (imported!"dmangos.clientversion".isTbc)
+    {
+        w.putCString(""); // 2.4.3: the cast bar's caption, and another text (CMaNGOS-tbc and OregonCore)
+        w.putCString("");
+    }
     foreach (value; t.data)
         w.put(value);
+    static if (imported!"dmangos.clientversion".isTbc)
+        w.put(t.size); // 2.4.3: its size
     return w.data.dup;
 }
 

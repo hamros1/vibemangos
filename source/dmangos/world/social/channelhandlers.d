@@ -63,7 +63,7 @@ package(dmangos.world):
     }
 
     @Handles(Opcode.CMSG_JOIN_CHANNEL, WorldState.inWorld)
-    void handleJoinChannel(const ClientChannelPassword request)
+    void handleJoinChannel(const imported!"dmangos.protocol.channel".ClientJoinChannel request)
     {
         string name = request.channel;
         if (name.length == 0 || !checkChannelName(name, request.password))
@@ -76,7 +76,7 @@ package(dmangos.world):
     }
 
     @Handles(Opcode.CMSG_LEAVE_CHANNEL, WorldState.inWorld)
-    void handleLeaveChannel(const ClientChannelName request)
+    void handleLeaveChannel(const imported!"dmangos.protocol.channel".ClientLeaveChannel request)
     {
         if (request.channel.length)
             channelCommand(ChannelOp.leave, request.channel);

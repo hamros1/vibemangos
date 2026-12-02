@@ -532,7 +532,7 @@ private struct Sweeper
             const form = cast(ubyte)(bsf(s.stances) + 1);
             if (const shift = form in choices.formSpell)
                 me.spells.castSpell(context.data.spells.spell(*shift), SpellTargets(TargetFlags.self, 0), true, 0);
-            if (player.values.getByte!UNIT_FIELD_BYTES_1(2) != form)
+            if (player.values.getByte!(imported!"dmangos.world.objects.updatefields".shapeshiftFormField)(imported!"dmangos.world.objects.updatefields".shapeshiftFormByte) != form)
                 problem(format!"no form %s"(form));
         }
         enum uint onlyStealthed = 0x20000;

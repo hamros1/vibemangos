@@ -11,25 +11,42 @@ import dmangos.bytes : ByteWriter;
 import dmangos.protocol.packet : Packet;
 import dmangos.world.instances.bgqueue : battlegroundMaps, BattlegroundStatus, BattlegroundType;
 import dmangos.world.session.opcodes : Opcode;
+import dmangos.world.instances.bgqueue : battlegroundWireId;
+
+private enum isTbc = imported!"dmangos.clientversion".isTbc;
 
 /**
  * `SMSG_BATTLEFIELD_STATUS`: queue slot `slot`'s state. `time1` and `time2`: waiting, the average wait and the time
  * waited; invited, the time left to accept; in a copy, the time left before it sends everyone out (0 while running)
- * and the time since it was made.
+ * and the time since it was made. `alliance`: inside, the player's side (2.4.3 shows it).
  */
 Packet battlefieldStatus(uint slot, BattlegroundType type, uint clientInstance, BattlegroundStatus status,
-    uint time1 = 0, uint time2 = 0)
+    uint time1 = 0, uint time2 = 0, bool alliance = false)
 {
     ByteWriter w;
     w.put(slot);
     if (status == BattlegroundStatus.none || type == BattlegroundType.none)
     {
-        w.put(uint(0));
+        static if (isTbc)
+            w.put(ulong(0));
+        else
+            w.put(uint(0));
         return Packet(Opcode.SMSG_BATTLEFIELD_STATUS, w.data);
     }
-    w.put(battlegroundMaps[type]);
-    w.put(ubyte(0));
-    w.put(clientInstance);
+    // 2.4.3 (CMaNGOS-tbc `BuildBattleGroundStatusPacket`): a guid-sized word (no arena, 0x0D, the type, 0x1F90 on top),
+    // the copy, whether rated; the map once invited or inside, and the side shown once inside.
+    static if (isTbc)
+    {
+        w.put(0x0D00UL | ulong(battlegroundWireId(type)) << 16 | 0x1F90UL << 48);
+        w.put(clientInstance);
+        w.put(ubyte(0));
+    }
+    else
+    {
+        w.put(battlegroundMaps[type]);
+        w.put(ubyte(0));
+        w.put(clientInstance);
+    }
     w.put(cast(uint) status);
     final switch (status)
     {
@@ -38,11 +55,17 @@ Packet battlefieldStatus(uint slot, BattlegroundType type, uint clientInstance, 
         w.put(time2);
         break;
     case BattlegroundStatus.waitJoin:
+        static if (isTbc)
+            w.put(battlegroundMaps[type]);
         w.put(time1);
         break;
     case BattlegroundStatus.inProgress:
+        static if (isTbc)
+            w.put(battlegroundMaps[type]);
         w.put(time1);
         w.put(time2);
+        static if (isTbc)
+            w.put(ubyte(alliance)); // the side: 1 the Alliance (CMaNGOS-tbc passes the player's battleground team)
         break;
     case BattlegroundStatus.none, BattlegroundStatus.waitLeave:
         break;
@@ -55,7 +78,7 @@ Packet battlefieldList(ulong battlemaster, BattlegroundType type, const(uint)[] 
 {
     ByteWriter w;
     w.put(battlemaster);
-    w.put(battlegroundMaps[type]);
+    w.put(battlegroundWireId(type));
     w.put(ubyte(0));
     w.put(cast(uint) copies.length);
     foreach (id; copies)
@@ -237,7 +260,14 @@ Packet defenseMessage(uint zone, string words)
 /// `CMSG_BATTLEFIELD_PORT`
 struct ClientBattlefieldPort
 {
-    uint mapId;
+    static if (isTbc)
+    {
+        ubyte arenaType, unknown1; /// 2.4.3 (CMaNGOS-tbc `HandleBattlefieldPortOpcode`)
+        uint mapId;                /// 2.4.3: the battleground's type (`battlegroundOfWireId`)
+        ushort unknown2;
+    }
+    else
+        uint mapId;
     ubyte action;
 }
 
@@ -259,5 +289,8 @@ struct ClientBattlemasterJoin
 /// `CMSG_LEAVE_BATTLEFIELD`: the battleground's map, left out by some clients (the current one).
 struct ClientLeaveBattlefield
 {
-    @Optional Nullable!uint mapId;
+    static if (isTbc)
+        @Optional Nullable!ulong mapId; /// 2.4.3: the type in bits 16 to 47
+    else
+        @Optional Nullable!uint mapId;
 }

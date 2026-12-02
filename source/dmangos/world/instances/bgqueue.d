@@ -39,6 +39,24 @@ enum BattlegroundType : ubyte
 /// Each type's map.
 immutable uint[4] battlegroundMaps = [0, 30, 489, 529];
 
+/**
+ * How the client names a battleground: 1.12 by its map; 2.4.3 by its `BattlemasterList.dbc` id, which is the type
+ * (AV 1, WSG 2, AB 3: CMaNGOS-tbc `BattleGroundTypeId`).
+ */
+uint battlegroundWireId(BattlegroundType type) pure nothrow @nogc @safe
+{
+    return imported!"dmangos.clientversion".isTbc ? type : battlegroundMaps[type];
+}
+
+/// ditto: the battleground the client named; `none` if it is none
+BattlegroundType battlegroundOfWireId(uint id) pure nothrow @nogc @safe
+{
+    static if (imported!"dmangos.clientversion".isTbc)
+        return id > 0 && id < battlegroundMaps.length ? cast(BattlegroundType) id : BattlegroundType.none;
+    else
+        return battlegroundOfMap(id);
+}
+
 /// The battleground on map `map`; `none` if it is none.
 BattlegroundType battlegroundOfMap(uint map) pure nothrow @nogc @safe
 {
@@ -444,7 +462,7 @@ final class BattlegroundQueue
                     slot = cast(int) j;
             tickets[p][slot] = Ticket(type, Stage.queued, 0, g);
             send(p, imported!"dmangos.protocol.battleground".battlefieldStatus(slot, type, 0, BattlegroundStatus.waitQueue, averageWait(type, team, g.bracket), 0));
-            send(p, imported!"dmangos.protocol.battleground".groupJoinedBattleground(cast(int) battlegroundMaps[type]));
+            send(p, imported!"dmangos.protocol.battleground".groupJoinedBattleground(cast(int) battlegroundWireId(type)));
         }
         update(type, g.bracket);
         return JoinError.ok;
@@ -497,7 +515,7 @@ final class BattlegroundQueue
         removeFromGroup(guid, ticket.group);
         *ticket = Ticket(type, Stage.inside, copy.instance, null, team);
         send(guid, imported!"dmangos.protocol.battleground".battlefieldStatus(slot, type, copy.clientId, BattlegroundStatus.inProgress, 0,
-            sinceMs(copy.made)));
+            sinceMs(copy.made), team == 0));
         return Entry(true, copy.instance, team, type, copy.mapEpoch || copy.status >= BattlegroundStatus.inProgress);
     }
 
@@ -540,7 +558,7 @@ final class BattlegroundQueue
     {
         if (auto copy = ticket.instance in running)
             send(guid, imported!"dmangos.protocol.battleground".battlefieldStatus(slot, ticket.type, copy.clientId, BattlegroundStatus.inProgress,
-                0, sinceMs(copy.made)));
+                0, sinceMs(copy.made), ticket.team == 0));
     }
 
     /// The player logged out: it leaves every queue (a copy it is in keeps it a while).

@@ -170,7 +170,7 @@ final class Taxi
             return sendTaxiReply(TaxiReply.alreadyMounted);
         // No flying in a shapeshift form, except the warrior's stances, Shadowform and Stealth.
         enum ubyte battleStance = 17, defensiveStance = 18, berserkerStance = 19, shadow = 28, stealth = 30;
-        const form = me.player.values.getByte!UNIT_FIELD_BYTES_1(2);
+        const form = me.player.values.getByte!(imported!"dmangos.world.objects.updatefields".shapeshiftFormField)(imported!"dmangos.world.objects.updatefields".shapeshiftFormByte);
         if (form && form != battleStance && form != defensiveStance && form != berserkerStance && form != shadow
             && form != stealth)
             return sendTaxiReply(TaxiReply.shapeshifted);
@@ -245,7 +245,7 @@ final class Taxi
             return false;
         }
         enum ubyte battleStance = 17, defensiveStance = 18, berserkerStance = 19, shadow = 28, stealth = 30;
-        const form = me.player.values.getByte!UNIT_FIELD_BYTES_1(2);
+        const form = me.player.values.getByte!(imported!"dmangos.world.objects.updatefields".shapeshiftFormField)(imported!"dmangos.world.objects.updatefields".shapeshiftFormByte);
         const keepsForm = !form || form == battleStance || form == defensiveStance || form == berserkerStance
             || form == shadow || form == stealth;
         foreach (aura; me.player.auras.list.dup)

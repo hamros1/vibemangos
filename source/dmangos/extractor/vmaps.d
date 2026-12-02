@@ -227,9 +227,10 @@ final class RawExtractor
             progress(format!"%s buildings, %s doodads"(report.wmos, report.models));
 
         // What the maps place.
-        const maps = DbcStore!(MapName, "nsxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx").parse(
-            readFile("DBFilesClient\\Map.dbc"), "Map.dbc");
-        foreach (ref map; maps.rows)
+        import dmangos.extractor.maps : mapNameFormat, parseEither, tbcMapNameFormat;
+        const maps = parseEither!(MapName, mapNameFormat, tbcMapNameFormat)(readFile("DBFilesClient\\Map.dbc"),
+            "Map.dbc");
+        foreach (ref map; maps)
         {
             const before = report.spawns;
             const wdt = readFile(format!"World\\Maps\\%s\\%s.wdt"(map.internalName, map.internalName));
@@ -581,10 +582,12 @@ final class RawExtractor
     /// Extracts the models game objects show, and the list of them.
     void extractGameObjectModels()
     {
-        const displays = DbcStore!(MapName, "nsxxxxxxxxxx").parse(readFile("DBFilesClient\\GameObjectDisplayInfo.dbc"),
-            "GameObjectDisplayInfo.dbc");
+        // (2.4.3's has 18 columns, the model's path still second)
+        import dmangos.extractor.maps : parseEither;
+        const displays = parseEither!(MapName, "nsxxxxxxxxxx", "nsxxxxxxxxxxxxxxxx")(
+            readFile("DBFilesClient\\GameObjectDisplayInfo.dbc"), "GameObjectDisplayInfo.dbc");
         ByteWriter list;
-        foreach (ref display; displays.rows)
+        foreach (ref display; displays)
         {
             const path = display.internalName;
             if (path.length < 4)

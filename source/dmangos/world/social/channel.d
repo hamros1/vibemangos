@@ -230,7 +230,11 @@ final class Channel
         // The `c` permission moderates every channel but the built-in ones.
         players[guid] = !isConstant && player.moderatesAll ? MemberFlags.moderator : MemberFlags.none;
         owner_.joined(guid, this);
-        notify(player, ChatNotify.youJoined, uint(flags), uint(0));
+        // 2.4.3: the flags a byte, then the channel's `ChatChannels.dbc` id (CMaNGOS-tbc `MakeYouJoined`)
+        static if (imported!"dmangos.clientversion".isTbc)
+            notify(player, ChatNotify.youJoined, cast(ubyte) flags, entry is null ? 0u : entry.channelId, uint(0));
+        else
+            notify(player, ChatNotify.youJoined, uint(flags), uint(0));
         if (!isConstant && ownerGuid == 0)
             setOwner(guid, players.length > 1);
     }
@@ -246,7 +250,13 @@ final class Channel
             return;
         }
         if (tell)
-            notify(player, ChatNotify.youLeft);
+        {
+            // 2.4.3: the channel's id, and whether only suspended (CMaNGOS-tbc `MakeYouLeft`)
+            static if (imported!"dmangos.clientversion".isTbc)
+                notify(player, ChatNotify.youLeft, entry is null ? 0u : entry.channelId, ubyte(0));
+            else
+                notify(player, ChatNotify.youLeft);
+        }
         const wasOwner = (players[guid] & MemberFlags.owner) != 0;
         players.remove(guid);
         owner_.left(guid, this);

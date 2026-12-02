@@ -15,24 +15,26 @@
  */
 module dmangos.world.creatures.npchandlers;
 
-/// Bits of `UNIT_NPC_FLAGS`: the services an NPC offers.
+/// Bits of `UNIT_NPC_FLAGS`: the services an NPC offers (2.4.3 moved 12 of them: CMaNGOS-tbc and OregonCore `NPCFlags`).
+private enum isTbc = imported!"dmangos.clientversion".isTbc;
+/// ditto
 enum NpcFlag : uint
 {
     gossip = 0x1,
     questGiver = 0x2,
-    vendor = 0x4,
-    flightMaster = 0x8,
+    vendor = isTbc ? 0x80 : 0x4,
+    flightMaster = isTbc ? 0x2000 : 0x8,
     trainer = 0x10,
-    spiritHealer = 0x20,
-    spiritGuide = 0x40,
-    innkeeper = 0x80,
-    banker = 0x100,
-    petitioner = 0x200,
-    tabardDesigner = 0x400,
-    battlemaster = 0x800,
-    auctioneer = 0x1000,
-    stableMaster = 0x2000,
-    repair = 0x4000,
+    spiritHealer = isTbc ? 0x4000 : 0x20,
+    spiritGuide = isTbc ? 0x8000 : 0x40,
+    innkeeper = isTbc ? 0x10000 : 0x80,
+    banker = isTbc ? 0x20000 : 0x100,
+    petitioner = isTbc ? 0x40000 : 0x200,
+    tabardDesigner = isTbc ? 0x80000 : 0x400,
+    battlemaster = isTbc ? 0x100000 : 0x800,
+    auctioneer = isTbc ? 0x200000 : 0x1000,
+    stableMaster = isTbc ? 0x400000 : 0x2000,
+    repair = isTbc ? 0x1000 : 0x4000,
 }
 
 /// What a trainer teaches.
@@ -816,7 +818,11 @@ package(dmangos.world):
                 continue;
             const requiredLevel = trainerRequiredLevel(trainerSpell, fitLevel);
             const state = trainerSpellState(trainerSpell, requiredLevel);
-            const triggerSpell = spellData.spell(trainerSpell.spell).triggerSpell[0];
+            // 2.4.3's lists name the spell learned (`trainerLesson`); 1.12's the teaching spell, whose trigger it is.
+            static if (imported!"dmangos.clientversion".isTbc)
+                const triggerSpell = trainerSpell.learnedSpell;
+            else
+                const triggerSpell = spellData.spell(trainerSpell.spell).triggerSpell[0];
             const chain = triggerSpell in spellData.chains;
             // SendTrainerSpellHelper
             TrainerListSpell sent;
@@ -827,10 +833,23 @@ package(dmangos.world):
             sent.requiredLevel = cast(ubyte) requiredLevel;
             sent.requiredSkill = trainerSpell.reqSkill;
             sent.requiredSkillValue = trainerSpell.reqSkillValue;
-            sent.requiredSpells[0] = trainerSpell.reqAbility[0] ? trainerSpell.reqAbility[0]
-                : chain is null ? 0 : chain.req ? chain.req : chain.prev;
-            sent.requiredSpells[1] = trainerSpell.reqAbility[1] ? trainerSpell.reqAbility[1]
-                : chain !is null && chain.req ? chain.prev : 0;
+            // The chain's previous rank and the spell it requires: 1.12 names the required first, 2.4.3 the rank
+            // (CMaNGOS-tbc `SendTrainerSpellHelper`; a profession's rank, learned by a cast, names neither there).
+            static if (imported!"dmangos.clientversion".isTbc)
+            {
+                const byChain = chain !is null && trainerSpell.learnedSpell == trainerSpell.spell;
+                sent.requiredSpells[0] = trainerSpell.reqAbility[0] ? trainerSpell.reqAbility[0]
+                    : !byChain ? 0 : chain.prev ? chain.prev : chain.req;
+                sent.requiredSpells[1] = trainerSpell.reqAbility[1] ? trainerSpell.reqAbility[1]
+                    : byChain && chain.prev ? chain.req : 0;
+            }
+            else
+            {
+                sent.requiredSpells[0] = trainerSpell.reqAbility[0] ? trainerSpell.reqAbility[0]
+                    : chain is null ? 0 : chain.req ? chain.req : chain.prev;
+                sent.requiredSpells[1] = trainerSpell.reqAbility[1] ? trainerSpell.reqAbility[1]
+                    : chain !is null && chain.req ? chain.prev : 0;
+            }
             sent.requiredSpells[2] = trainerSpell.reqAbility[2];
             list.spells ~= sent;
             if (isProfessionSpell(trainerSpell.learnedSpell, false))
@@ -965,7 +984,7 @@ package(dmangos.world):
     {
         import dmangos.world.creatures.creature : NpcStandIn;
 
-        enum maxVendorItems = 128; // the most items a vendor list holds
+        enum maxVendorItems = imported!"dmangos.clientversion".isTbc ? 150 : 128; // the most items a vendor list holds
         const request = ++vendorListRequest;
         auto vendor = interactable(guid, NpcFlag.vendor);
         if (vendor is null)
@@ -1000,6 +1019,8 @@ package(dmangos.world):
             }
             list.items ~= VendorListItem(cast(uint) i + 1, vendorItem.item, proto.displayId, available,
                 cast(uint) floor(proto.details.buyPrice * discount), proto.maxDurability, proto.buyCount);
+            static if (imported!"dmangos.clientversion".isTbc)
+                list.items[$ - 1].extendedCost = vendorItem.extendedCost;
             if (list.items.length >= maxVendorItems)
                 break;
         }

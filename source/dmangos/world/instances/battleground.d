@@ -3013,7 +3013,7 @@ package(dmangos.world):
     @Handles(Opcode.CMSG_BATTLEFIELD_LIST, WorldState.inWorld)
     void handleBattlefieldList(const ClientBattlefieldList request)
     {
-        const type = battlegroundOfMap(request.mapId);
+        const type = battlegroundOfWireId(request.mapId);
         if (type != BattlegroundType.none)
             sendList(me.player.guid, type);
     }
@@ -3024,7 +3024,7 @@ package(dmangos.world):
     {
         const guid = request.battlemaster, mapId = request.mapId, desired = request.instance;
         const asGroup = request.asGroup != 0;
-        const type = battlegroundOfMap(mapId);
+        const type = battlegroundOfWireId(mapId);
         if (type == BattlegroundType.none || type !in env.worldData.battlegroundTemplates)
             return;
         if (battleground_.instance && battlegroundOfMap(me.player.data.map) != BattlegroundType.none)
@@ -3043,7 +3043,7 @@ package(dmangos.world):
     @Handles(Opcode.CMSG_BATTLEFIELD_PORT, WorldState.inWorld)
     void handleBattlefieldPort(const ClientBattlefieldPort request)
     {
-        const type = battlegroundOfMap(request.mapId);
+        const type = battlegroundOfWireId(request.mapId);
         if (type == BattlegroundType.none || request.action > 1)
             return;
         bool enter = request.action == 1;
@@ -3080,7 +3080,11 @@ package(dmangos.world):
     @Handles(Opcode.CMSG_LEAVE_BATTLEFIELD, WorldState.inWorld)
     void handleLeaveBattlefield(const ClientLeaveBattlefield request)
     {
-        const mapId = request.mapId.get(me.player.data.map);
+        // (2.4.3's names the battleground's type in a guid-sized word's bits 16 to 47; only the current one is left)
+        static if (imported!"dmangos.clientversion".isTbc)
+            const mapId = me.player.data.map;
+        else
+            const mapId = request.mapId.get(me.player.data.map);
         if (mapId != me.player.data.map || battlegroundOfMap(mapId) == BattlegroundType.none)
             return;
         auto copy = current();
@@ -3457,7 +3461,7 @@ unittest
     // An Alliance spirit guide at the Alliance's start.
     auto guide = cast() context.data.creatureTemplates[creatureInnkeeper];
     guide.entry = 13116;
-    guide.npcFlags = 0x40; // UNIT_NPC_FLAG_SPIRITGUIDE
+    guide.npcFlags = imported!"dmangos.world.creatures.npchandlers".NpcFlag.spiritGuide;
     context.data.creatureTemplates[13116] = guide;
     const at = Position(1517, 1481, 352);
     context.data.creatureSpawns ~= CreatureSpawn(150000, 13116, mapWarsongGulch, at.x, at.y, at.z);

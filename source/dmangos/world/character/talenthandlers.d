@@ -360,7 +360,7 @@ package(dmangos.world):
         import dmangos.world.objects.updatefields : UNIT_FIELD_BYTES_1;
 
         enum uint applyAura = 6;
-        const form = me.player.values.getByte!UNIT_FIELD_BYTES_1(2);
+        const form = me.player.values.getByte!(imported!"dmangos.world.objects.updatefields".shapeshiftFormField)(imported!"dmangos.world.objects.updatefields".shapeshiftFormByte);
         void set(const(SpellInfo)* spell, bool wanted, int[3] values)
         {
             auto on = me.player.auras.find(spell.id);

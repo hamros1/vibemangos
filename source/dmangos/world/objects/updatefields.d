@@ -956,3 +956,14 @@ else
     static assert(fieldCount!(TypeId.item) == ITEM_END && fieldCount!(TypeId.container) == CONTAINER_END);
     static assert(PLAYER_END == 0x638 && UNIT_END == 0xEA && CONTAINER_END == 0x86 && ITEM_END == 0x3C);
 }
+
+/**
+ * Where a unit's shapeshift form and its vis flags (`UNIT_VIS_FLAGS_*`: ghost, creep, untrackable) are: 1.12 keeps
+ * the form in `UNIT_FIELD_BYTES_1`'s byte 2 and the vis flags in its byte 3; 2.4.3 moved the form to
+ * `UNIT_FIELD_BYTES_2`'s byte 3 and the vis flags to `UNIT_FIELD_BYTES_1`'s byte 2 (CMaNGOS-tbc `Unit.h`).
+ */
+enum shapeshiftFormField = imported!"dmangos.clientversion".isTbc ? UNIT_FIELD_BYTES_2 : UNIT_FIELD_BYTES_1;
+/// ditto
+enum ubyte shapeshiftFormByte = imported!"dmangos.clientversion".isTbc ? 3 : 2;
+/// ditto
+enum ubyte visFlagsByte = imported!"dmangos.clientversion".isTbc ? 2 : 3;

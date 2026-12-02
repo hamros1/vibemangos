@@ -76,7 +76,10 @@ enum MemberStatus : ubyte
     dnd = 0x80,
 }
 
-/// What an `SMSG_PARTY_MEMBER_STATS` carries.
+/// What an `SMSG_PARTY_MEMBER_STATS` carries (2.4.3 has no negative auras' bit, so the pet's come down one: CMaNGOS-tbc
+/// `GroupUpdateFlags`).
+private enum isTbc = imported!"dmangos.clientversion".isTbc;
+/// ditto
 enum GroupUpdate : uint
 {
     none = 0,
@@ -90,19 +93,19 @@ enum GroupUpdate : uint
     zone = 0x00000080,
     position = 0x00000100,
     auras = 0x00000200,
-    negativeAuras = 0x00000400,
-    petGuid = 0x00000800,
-    petName = 0x00001000,
-    petModel = 0x00002000,
-    petCurrentHealth = 0x00004000,
-    petMaxHealth = 0x00008000,
-    petPowerType = 0x00010000,
-    petCurrentPower = 0x00020000,
-    petMaxPower = 0x00040000,
-    petAuras = 0x00080000,
-    petNegativeAuras = 0x00100000,
-    pet = 0x001FF800,  /// every pet flag
-    full = 0x001FFFFF, /// every flag
+    negativeAuras = isTbc ? 0 : 0x00000400,
+    petGuid = isTbc ? 0x00000400 : 0x00000800,
+    petName = isTbc ? 0x00000800 : 0x00001000,
+    petModel = isTbc ? 0x00001000 : 0x00002000,
+    petCurrentHealth = isTbc ? 0x00002000 : 0x00004000,
+    petMaxHealth = isTbc ? 0x00004000 : 0x00008000,
+    petPowerType = isTbc ? 0x00008000 : 0x00010000,
+    petCurrentPower = isTbc ? 0x00010000 : 0x00020000,
+    petMaxPower = isTbc ? 0x00020000 : 0x00040000,
+    petAuras = isTbc ? 0x00040000 : 0x00080000,
+    petNegativeAuras = isTbc ? 0 : 0x00100000,
+    pet = isTbc ? 0x0007FC00 : 0x001FF800,  /// every pet flag
+    full = isTbc ? 0x0007FFFF : 0x001FFFFF, /// every flag
 }
 
 private enum : uint

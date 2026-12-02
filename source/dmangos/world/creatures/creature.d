@@ -127,6 +127,7 @@ struct CreatureTemplate
     uint schoolImmuneMask;      /// `SchoolImmuneMask`: the schools that cannot hurt it
 
     uint regenerateStats = 14;   /// RegenerateStats: out-of-combat health (2) and power (8).
+    int expansion;              /// 2.4.3's `Expansion`: whose class-level stats it takes (-1: none, its own range)
 
     /// Its resistance to `school` (1 holy .. 6 arcane).
     int resistance(uint school) const pure nothrow @nogc @safe
@@ -164,7 +165,8 @@ enum creatureTemplateQuery = "SELECT Entry, Name, IFNULL(SubName, ''), MinLevel,
     ~ "Armor, MeleeAttackPower, RangedAttackPower, DamageSchool, Detection, Pursuit, Leash, ExperienceMultiplier, "
     ~ "LootId, MinLootGold, MaxLootGold, SkinningLootId, PickpocketLootId, StaticFlags1, CallForHelp, "
     ~ "ResistanceHoly, ResistanceFire, ResistanceNature, ResistanceFrost, ResistanceShadow, ResistanceArcane, "
-    ~ "SpellList, MechanicImmuneMask, SchoolImmuneMask, RegenerateStats FROM creature_template";
+    ~ "SpellList, MechanicImmuneMask, SchoolImmuneMask, RegenerateStats"
+    ~ (imported!"dmangos.clientversion".isTbc ? ", Expansion" : ", 0") ~ " FROM creature_template";
 
 /// When a summoned creature goes (`none`: not a summon).
 enum TempSpawnType : ubyte
@@ -291,6 +293,8 @@ struct CreatureClassStats
     float baseMeleeAttackPower = 0;
     float baseRangedAttackPower = 0;
     float baseArmor = 0;
+    uint baseHealthExp1;        /// 2.4.3: `BaseHealthExp1`, The Burning Crusade's
+    float baseDamageExp1 = 0;   /// 2.4.3: `BaseDamageExp1`
 }
 
 /**
@@ -629,9 +633,21 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
     void setVirtualItem(size_t slot, const VirtualItem item)
     {
         values.set!UNIT_VIRTUAL_ITEM_SLOT_DISPLAY(slot, item.display);
-        values.set!UNIT_VIRTUAL_ITEM_INFO(2 * slot, item.display ? item.itemClass | uint(item.subClass) << 8
-            | uint(item.material) << 16 | uint(item.inventoryType) << 24 : 0);
-        values.set!UNIT_VIRTUAL_ITEM_INFO(2 * slot + 1, item.display ? uint(item.sheath) : 0);
+        // 2.4.3 moved the material up a byte (the item's `Unk0` before it, none here) and the inventory type to the
+        // second word, before the sheath (CMaNGOS-tbc `Creature::SetVirtualItem`).
+        static if (imported!"dmangos.clientversion".isTbc)
+        {
+            values.set!UNIT_VIRTUAL_ITEM_INFO(2 * slot, item.display ? item.itemClass | uint(item.subClass) << 8
+                | uint(item.material) << 24 : 0);
+            values.set!UNIT_VIRTUAL_ITEM_INFO(2 * slot + 1, item.display ? uint(item.inventoryType)
+                | uint(item.sheath) << 8 : 0);
+        }
+        else
+        {
+            values.set!UNIT_VIRTUAL_ITEM_INFO(2 * slot, item.display ? item.itemClass | uint(item.subClass) << 8
+                | uint(item.material) << 16 | uint(item.inventoryType) << 24 : 0);
+            values.set!UNIT_VIRTUAL_ITEM_INFO(2 * slot + 1, item.display ? uint(item.sheath) : 0);
+        }
     }
 
     /**

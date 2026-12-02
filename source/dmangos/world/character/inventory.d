@@ -66,6 +66,9 @@ private immutable uint[7] keyringSizeByLevel = [4, 4, 4, 4, 8, 12, 12];
 /// The keyring slots a character of `level` has (above 60, every slot: a GM's level).
 uint keyringSlotsAt(uint level, uint allSlots) pure nothrow @nogc @safe
 {
+    // 2.4.3: all 32 at every level (CMaNGOS-tbc and OregonCore `GetMaxKeyringSize`).
+    if (imported!"dmangos.clientversion".isTbc)
+        return allSlots;
     return level <= 60 ? keyringSizeByLevel[level / 10] : allSlots;
 }
 
@@ -237,6 +240,19 @@ bool isBagPos(ushort pos) pure nothrow @nogc @safe
         || (slot >= bankBagSlotStart && slot < bankBagSlotEnd));
 }
 
+/**
+ * Whether an item's `BagFamily` is `family` (`bagFamilyArrows`, ...). 1.12's column is the family's number; 2.4.3's
+ * a mask of them, the family's bit being its number less one (arrows 0x1, ..., keys 0x100: CMaNGOS-tbc
+ * `BAG_FAMILY_MASK_*`), so an item may fit more than one kind of bag.
+ */
+bool inBagFamily(uint itemFamily, uint family) pure nothrow @nogc @safe
+{
+    static if (imported!"dmangos.clientversion".isTbc)
+        return (itemFamily & (1u << (family - 1))) != 0;
+    else
+        return itemFamily == family;
+}
+
 /// Whether the kind of bag `bag` takes the item `proto`.
 bool itemCanGoIntoBag(const(ItemTemplate)* proto, const(ItemTemplate)* bag) pure nothrow @nogc @safe
 {
@@ -245,19 +261,23 @@ bool itemCanGoIntoBag(const(ItemTemplate)* proto, const(ItemTemplate)* bag) pure
         switch (bag.subClass)
         {
         case itemSubclassContainer: return true;
-        case itemSubclassSoulContainer: return proto.bagFamily == bagFamilySoulShards;
-        case itemSubclassHerbContainer: return proto.bagFamily == bagFamilyHerbs;
-        case itemSubclassEnchantingContainer: return proto.bagFamily == bagFamilyEnchantingSupp;
-        case itemSubclassEngineeringContainer: return proto.bagFamily == bagFamilyEngineeringSupp;
+        case itemSubclassSoulContainer: return inBagFamily(proto.bagFamily, bagFamilySoulShards);
+        case itemSubclassHerbContainer: return inBagFamily(proto.bagFamily, bagFamilyHerbs);
+        case itemSubclassEnchantingContainer: return inBagFamily(proto.bagFamily, bagFamilyEnchantingSupp);
+        case itemSubclassEngineeringContainer: return inBagFamily(proto.bagFamily, bagFamilyEngineeringSupp);
+        // 2.4.3's gem, mining and leatherworking bags (`ITEM_SUBCLASS_GEM_CONTAINER`, ...; masks 0x200, 0x400, 0x8)
+        case 5: return imported!"dmangos.clientversion".isTbc && (proto.bagFamily & 0x200) != 0;
+        case 6: return imported!"dmangos.clientversion".isTbc && (proto.bagFamily & 0x400) != 0;
+        case 7: return imported!"dmangos.clientversion".isTbc && (proto.bagFamily & 0x8) != 0;
         default: return false;
         }
     }
     if (bag.itemClass == ItemClass.quiver)
     {
         if (bag.subClass == itemSubclassQuiver)
-            return proto.bagFamily == bagFamilyArrows;
+            return inBagFamily(proto.bagFamily, bagFamilyArrows);
         if (bag.subClass == itemSubclassAmmoPouch)
-            return proto.bagFamily == bagFamilyBullets;
+            return inBagFamily(proto.bagFamily, bagFamilyBullets);
     }
     return false;
 }
@@ -304,7 +324,7 @@ struct ItemRecord
     uint duration;
     string charges;      /// five numbers
     uint flags;
-    string enchantments; /// 21 numbers
+    string enchantments; /// 3 numbers a slot: 21, or 2.4.3's 33
     int randomPropertyId;
     uint durability;
     uint textId;
@@ -345,12 +365,13 @@ final class Item
      */
     void setRandomProperty(uint property, const WorldData world)
     {
-        import dmangos.world.character.enchantments : EnchantmentSlot, fieldsPerSlot;
+        import dmangos.world.character.enchantments : EnchantmentSlot, fieldsPerSlot, propertyEnchantmentSlots;
 
         values.set!ITEM_FIELD_RANDOM_PROPERTIES_ID(property);
         if (const enchantments = property in world.propertyEnchantments)
             foreach (i, enchantment; *enchantments)
-                values.set!ITEM_FIELD_ENCHANTMENT((EnchantmentSlot.property0 + i) * fieldsPerSlot, enchantment);
+                if (i < propertyEnchantmentSlots)
+                    values.set!ITEM_FIELD_ENCHANTMENT((EnchantmentSlot.property0 + i) * fieldsPerSlot, enchantment);
     }
 
     /// The enchantments in its slots (0 where there is none).
@@ -414,7 +435,7 @@ final class Item
         foreach (i, n; parseNumbers(record.charges, 5))
             v.set!ITEM_FIELD_SPELL_CHARGES(i, n);
         v.set!ITEM_FIELD_FLAGS(record.flags);
-        foreach (i, n; parseNumbers(record.enchantments, 21))
+        foreach (i, n; parseNumbers(record.enchantments, imported!"dmangos.world.character.enchantments".enchantmentSlots * 3))
             v.set!ITEM_FIELD_ENCHANTMENT(i, n);
         v.set!ITEM_FIELD_RANDOM_PROPERTIES_ID(record.randomPropertyId);
         v.set!ITEM_FIELD_ITEM_TEXT_ID(record.textId);
@@ -578,7 +599,7 @@ final class Item
         r.charges = charges[];
         r.flags = values[ITEM_FIELD_FLAGS];
         auto enchantments = appender!string;
-        foreach (i; 0 .. 21)
+        foreach (i; 0 .. imported!"dmangos.world.character.enchantments".enchantmentSlots * 3)
             enchantments ~= values.get!ITEM_FIELD_ENCHANTMENT(i).to!string ~ " ";
         r.enchantments = enchantments[];
         r.randomPropertyId = cast(int) values[ITEM_FIELD_RANDOM_PROPERTIES_ID];
@@ -1211,7 +1232,7 @@ final class Inventory
             }
             if (bag == inventorySlotBag0)
             {
-                if (proto.bagFamily == bagFamilyKeys)
+                if (inBagFamily(proto.bagFamily, bagFamilyKeys))
                     if (finished(storeInSlots(keyringSlotStart, keyringEnd, dest, proto, count, false, source, bag,
                         slot), outcome))
                         return outcome;
@@ -1248,7 +1269,7 @@ final class Inventory
 
         if (proto.bagFamily)
         {
-            if (proto.bagFamily == bagFamilyKeys)
+            if (inBagFamily(proto.bagFamily, bagFamilyKeys))
                 if (finished(storeInSlots(keyringSlotStart, keyringEnd, dest, proto, count, false, source, bag, slot),
                     outcome))
                     return outcome;
@@ -2199,7 +2220,7 @@ private:
         {
             if (bag == inventorySlotBag0)
             {
-                if (slot >= keyringSlotStart && slot < keyringSlotStart + keyringSize && proto.bagFamily != bagFamilyKeys)
+                if (slot >= keyringSlotStart && slot < keyringSlotStart + keyringSize && !inBagFamily(proto.bagFamily, bagFamilyKeys))
                 {
                     bagSlot = bag;
                     return InventoryResult.itemDoesntGoIntoBag2;
