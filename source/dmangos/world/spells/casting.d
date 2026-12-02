@@ -15,84 +15,87 @@ import dmangos.world.data.clientdata : ClientData;
 import dmangos.world.spells : SpellInfo;
 import dmangos.world.combat : Fighter;
 
-/// `SpellCastResult` (1.12's values); `ok` is never sent as a failure.
+/// `SpellCastResult` (1.12's values, and 2.4.3's: CMaNGOS-tbc `SpellDefines.h`, which inserted 24); `ok` is never sent as
+/// a failure.
+private enum isTbc = imported!"dmangos.clientversion".isTbc;
+
 enum SpellCastResult : ubyte
 {
-    noComboPoints = 0x46, /// "That ability requires combo points"
-    equippedItemClassMainhand = 0x1A,
-    notBehind = 0x33,
-    notShapeshift = 0x3D,
-    onlyOutdoors = 0x55,
-    onlyShapeshift = 0x56,
-    onlyStealthed = 0x57,
-    targetAffectingCombat = 0x66,
-    unitNotInfront = 0x7C,
-    confused = 0x16,
-    fleeing = 0x1E,
-    pacified = 0x5A,
-    silenced = 0x60,
-    stunned = 0x64,
-    affectingCombat = 0x00,
-    alreadyAtFullHealth = 0x01,
-    alreadyAtFullPower = 0x02,
-    alreadyHaveCharm = 0x04,
-    alreadyHaveSummon = 0x05,
-    alreadyOpen = 0x06,
-    badImplicitTargets = 0x09,
-    badTargets = 0x0A,
-    casterAuraState = 0x12,
-    targetAuraState = 0x67,    /// the target lacks what the spell needs on it (Conflagrate's Immolate), or is immune
-    fizzle = 0x1D,
-    auraBounced = 0x07,        /// "A more powerful spell is already active"
-    nothingToDispel = 0x4E,
-    casterDead = 0x13,
-    chestInUse = 0x15,
-    dontReport = 0x17,
-    equippedItemClass = 0x19,
-    error = 0x1C,
-    lowCastLevel = 0x2C,
-    targetNotDead = 0x6E,
-    targetNotLooted = 0x70,
-    targetNoPockets = 0x72,
-    targetUnskinnable = 0x74,
-    highLevel = 0x20,
-    interrupted = 0x23,
-    itemNotReady = 0x28,
-    lineOfSight = 0x2A,
-    notFishable = 0x34,
-    moving = 0x2E,
-    notInfront = 0x36,
-    notKnown = 0x38,
-    notReady = 0x3C,
-    notStanding = 0x3E,
-    notTrading = 0x40,         /// "Tried to enchant a trade item, but not trading"
-    notMounted = 0x39,         /// "You are mounted"
-    notOnTaxi = 0x3A,          /// "You are in flight"
-    notWhileGhost = 0x42,
-    noPet = 0x4C,
-    lowLevel = 0x2B,
-    trainingPoints = 0x79,
-    noPower = 0x4D,
-    outOfRange = 0x59,
-    reagents = 0x5C,
-    requiresSpellFocus = 0x5E, /// "Requires %s": the spell focus id follows
-    totems = 0x78,             /// a tool missing: the spell's tools follow
-    cantBeDisenchanted = 0x0C,
-    cantCastOnTapped = 0x0E,
-    itemGone = 0x26,
-    itemNotFound = 0x27,
-    tryAgain = 0x7A,           /// "Failed attempt"
-    noChargesRemain = 0x44,
-    noAmmo = 0x43,
-    spellInProgress = 0x61,
-    targetsDead = 0x65,
-    targetEnemy = 0x69,
-    targetFriendly = 0x6B,
-    tooClose = 0x76,
-    tooManyOfItem = 0x77,
-    noEdibleCorpses = 0x86,    /// "There are no nearby corpses to eat" (Cannibalize)
-    tooManySkills = 0x89,
-    unknown = 0x91,
+    noComboPoints = isTbc ? 0x49 : 0x46, /// "That ability requires combo points"
+    equippedItemClassMainhand = isTbc ? 0x1C : 0x1A,
+    notBehind = isTbc ? 0x35 : 0x33,
+    notShapeshift = isTbc ? 0x40 : 0x3D,
+    onlyOutdoors = isTbc ? 0x58 : 0x55,
+    onlyShapeshift = isTbc ? 0x59 : 0x56,
+    onlyStealthed = isTbc ? 0x5A : 0x57,
+    targetAffectingCombat = isTbc ? 0x69 : 0x66,
+    unitNotInfront = isTbc ? 0x81 : 0x7C,
+    confused = isTbc ? 0x18 : 0x16,
+    fleeing = isTbc ? 0x20 : 0x1E,
+    pacified = isTbc ? 0x5D : 0x5A,
+    silenced = isTbc ? 0x63 : 0x60,
+    stunned = isTbc ? 0x67 : 0x64,
+    affectingCombat = isTbc ? 0x00 : 0x00,
+    alreadyAtFullHealth = isTbc ? 0x01 : 0x01,
+    alreadyAtFullPower = isTbc ? 0x03 : 0x02,
+    alreadyHaveCharm = isTbc ? 0x05 : 0x04,
+    alreadyHaveSummon = isTbc ? 0x06 : 0x05,
+    alreadyOpen = isTbc ? 0x07 : 0x06,
+    badImplicitTargets = isTbc ? 0x0A : 0x09,
+    badTargets = isTbc ? 0x0B : 0x0A,
+    casterAuraState = isTbc ? 0x14 : 0x12,
+    targetAuraState = isTbc ? 0x6A : 0x67,    /// the target lacks what the spell needs on it (Conflagrate's Immolate), or is immune
+    fizzle = isTbc ? 0x1F : 0x1D,
+    auraBounced = isTbc ? 0x08 : 0x07,        /// "A more powerful spell is already active"
+    nothingToDispel = isTbc ? 0x51 : 0x4E,
+    casterDead = isTbc ? 0x15 : 0x13,
+    chestInUse = isTbc ? 0x17 : 0x15,
+    dontReport = isTbc ? 0x19 : 0x17,
+    equippedItemClass = isTbc ? 0x1B : 0x19,
+    error = isTbc ? 0x1E : 0x1C,
+    lowCastLevel = isTbc ? 0x2E : 0x2C,
+    targetNotDead = isTbc ? 0x72 : 0x6E,
+    targetNotLooted = isTbc ? 0x74 : 0x70,
+    targetNoPockets = isTbc ? 0x76 : 0x72,
+    targetUnskinnable = isTbc ? 0x78 : 0x74,
+    highLevel = isTbc ? 0x22 : 0x20,
+    interrupted = isTbc ? 0x25 : 0x23,
+    itemNotReady = isTbc ? 0x2A : 0x28,
+    lineOfSight = isTbc ? 0x2C : 0x2A,
+    notFishable = isTbc ? 0x36 : 0x34,
+    moving = isTbc ? 0x30 : 0x2E,
+    notInfront = isTbc ? 0x39 : 0x36,
+    notKnown = isTbc ? 0x3B : 0x38,
+    notReady = isTbc ? 0x3F : 0x3C,
+    notStanding = isTbc ? 0x41 : 0x3E,
+    notTrading = isTbc ? 0x43 : 0x40,         /// "Tried to enchant a trade item, but not trading"
+    notMounted = isTbc ? 0x3C : 0x39,         /// "You are mounted"
+    notOnTaxi = isTbc ? 0x3D : 0x3A,          /// "You are in flight"
+    notWhileGhost = isTbc ? 0x45 : 0x42,
+    noPet = isTbc ? 0x4F : 0x4C,
+    lowLevel = isTbc ? 0x2D : 0x2B,
+    trainingPoints = isTbc ? 0x7E : 0x79,
+    noPower = isTbc ? 0x50 : 0x4D,
+    outOfRange = isTbc ? 0x5C : 0x59,
+    reagents = isTbc ? 0x5F : 0x5C,
+    requiresSpellFocus = isTbc ? 0x61 : 0x5E, /// "Requires %s": the spell focus id follows
+    totems = isTbc ? 0x7D : 0x78,             /// a tool missing: the spell's tools follow
+    cantBeDisenchanted = isTbc ? 0x0D : 0x0C,
+    cantCastOnTapped = isTbc ? 0x10 : 0x0E,
+    itemGone = isTbc ? 0x28 : 0x26,
+    itemNotFound = isTbc ? 0x29 : 0x27,
+    tryAgain = isTbc ? 0x7F : 0x7A,           /// "Failed attempt"
+    noChargesRemain = isTbc ? 0x47 : 0x44,
+    noAmmo = isTbc ? 0x46 : 0x43,
+    spellInProgress = isTbc ? 0x64 : 0x61,
+    targetsDead = isTbc ? 0x68 : 0x65,
+    targetEnemy = isTbc ? 0x6C : 0x69,
+    targetFriendly = isTbc ? 0x6E : 0x6B,
+    tooClose = isTbc ? 0x7A : 0x76,
+    tooManyOfItem = isTbc ? 0x7B : 0x77,
+    noEdibleCorpses = isTbc ? 0x8B : 0x86,    /// "There are no nearby corpses to eat" (Cannibalize)
+    tooManySkills = isTbc ? 0x8E : 0x89,
+    unknown = isTbc ? 0xA8 : 0x91,
     ok = 0xFF,
 }
 
@@ -114,6 +117,19 @@ enum TargetFlags : ushort
     locked = 0x4000,
     corpseAlly = 0x8000,
 }
+
+/// 2.4.3's target mask is 32 bits, and has `TARGET_FLAG_UNIT_MINIPET` (a companion, by its guid) (CMaNGOS-tbc
+/// `SpellCastTargets`).
+alias TargetMask = MaskOf!(imported!"dmangos.clientversion".isTbc);
+private template MaskOf(bool tbc)
+{
+    static if (tbc)
+        alias MaskOf = uint;
+    else
+        alias MaskOf = ushort;
+}
+/// ditto
+enum uint targetFlagMinipet = 0x10000;
 
 /// `SpellMissInfo`
 enum SpellMissInfo : ubyte
@@ -195,7 +211,7 @@ bool isNextMeleeSwingSpell(const ref SpellInfo spell) pure nothrow @nogc @safe
 /// What the client says a cast is at.
 struct SpellTargets
 {
-    ushort mask;
+    TargetMask mask;
     ulong unit;
     ulong gameObject;
     ulong item;
@@ -208,10 +224,10 @@ struct SpellTargets
     static SpellTargets read(ref ByteReader r)
     {
         SpellTargets t;
-        t.mask = r.read!ushort;
+        t.mask = r.read!TargetMask;
         if (t.mask == TargetFlags.self)
             return t;
-        if (t.mask & (TargetFlags.unit | TargetFlags.unitEnemy))
+        if (t.mask & (TargetFlags.unit | TargetFlags.unitEnemy | (isTbc ? targetFlagMinipet : 0)))
             t.unit = r.readPackedGuid();
         if (t.mask & (TargetFlags.gameObject | TargetFlags.locked))
             t.gameObject = r.readPackedGuid();
@@ -234,9 +250,11 @@ struct SpellTargets
     void write(ref ByteWriter w) const
     {
         w.put(mask);
-        if (mask & (TargetFlags.unit | TargetFlags.corpseEnemy | TargetFlags.gameObject | TargetFlags.locked | TargetFlags.corpseAlly))
+        enum uint minipet = isTbc ? targetFlagMinipet : 0;
+        if (mask & (TargetFlags.unit | TargetFlags.corpseEnemy | TargetFlags.gameObject | TargetFlags.locked | TargetFlags.corpseAlly
+            | minipet))
         {
-            if (mask & TargetFlags.unit)
+            if (mask & (TargetFlags.unit | minipet))
                 w.putPackedGuid(unit);
             else if (mask & (TargetFlags.gameObject | TargetFlags.locked))
                 w.putPackedGuid(gameObject);

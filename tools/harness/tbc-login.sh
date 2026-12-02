@@ -41,6 +41,13 @@ cat > "$T/world.json" <<JSON
 }
 JSON
 rm -f "$T/writes.log"
+# The bot's character back to life (one that died in an earlier run is a ghost, whose cast is refused); only the
+# load generator's: other characters may share this database.
+LD_LIBRARY_PATH="$(dirname "$MYSQL_LIB")" "$MARIADB_ROOT/usr/bin/mariadb" -S "$SOCK" -u root tbccharacters -e "
+    DELETE corpse FROM corpse JOIN characters c ON c.guid = corpse.player JOIN tbcrealmd.account a ON a.id = c.account
+        WHERE a.username LIKE 'LOADBOT%';
+    UPDATE characters c JOIN tbcrealmd.account a ON a.id = c.account SET c.playerFlags = c.playerFlags & ~16
+        WHERE a.username LIKE 'LOADBOT%';" || { echo "FAIL: the 2.4.3 bot's character could not be revived"; exit 1; }
 "$T/worldserver-tbc" -c "$T/world.json" > "$T/server.log" 2>&1 &
 server=$!
 trap 'kill $server 2>/dev/null; wait $server 2>/dev/null' EXIT

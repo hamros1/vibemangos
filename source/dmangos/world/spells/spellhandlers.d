@@ -239,6 +239,17 @@ package(dmangos.world):
     package(dmangos.world) uint[uint] cooldownCategory;     // spell -> the category its cooldown started (to save and show it)
     package(dmangos.world) uint[uint] cooldownItem;         // spell -> the item it was cast from
     MonoTime gcdReadyAt;             // when category 133's global cooldown ends
+    /// 2.4.3: the client's number for its latest cast (`CMSG_CAST_SPELL`, `CMSG_USE_ITEM`), echoed in the result.
+    package(dmangos.world) ubyte castCount;
+
+    /// `SMSG_CAST_RESULT` for this player's cast: 2.4.3's client is told only of a failure, with its cast's number.
+    package(dmangos.world) void deliverCastResult(uint spell, SpellCastResult result, const SpellInfo* info = null)
+    {
+        static if (imported!"dmangos.clientversion".isTbc)
+            if (result == SpellCastResult.ok)
+                return;
+        me.deliver(castResultPacket(spell, result, info, castCount));
+    }
 
     // -----------------------------------------------------------------------
     // The opcodes
@@ -248,6 +259,8 @@ package(dmangos.world):
     @Handles(Opcode.CMSG_CAST_SPELL, WorldState.inWorld)
     void handleCastSpell(const ClientCastSpell request)
     {
+        static if (imported!"dmangos.clientversion".isTbc)
+            castCount = request.castCount;
         if (me.crowdControl.npcCharmer)
             return;
         const id = request.id;
@@ -257,7 +270,7 @@ package(dmangos.world):
         if (spell is null || !me.player.knowsSpell(id) || spell.isPassive)
             return;
         if (me.hasPendingPlayerSpell())
-            return me.deliver(castResultPacket(id, SpellCastResult.spellInProgress, spell));
+            return deliverCastResult(id, SpellCastResult.spellInProgress, spell);
         if (isMindVision(id) && findMindVisionTarget(id, targets))
             return;
         if (spell.hasEffect(SpellEffect.duel))
@@ -270,8 +283,8 @@ package(dmangos.world):
                     if (result == SpellCastResult.ok
                         && me.actAtReplica(targets.unit, ArrivalAction(0, id, targets.unit)))
                         return;
-                    me.deliver(castResultPacket(id,
-                        result == SpellCastResult.ok ? SpellCastResult.badTargets : result, spell));
+                    deliverCastResult(id,
+                        result == SpellCastResult.ok ? SpellCastResult.badTargets : result, spell);
                     return;
                 }
             castSpell(spell, targets, false, 0);
@@ -364,7 +377,7 @@ package(dmangos.world):
                 }
             }
         }
-        me.deliver(castResultPacket(asked.spell, result, spell));
+        deliverCastResult(asked.spell, result, spell);
     }
 
     /// A supported area attack or party heal whose effects are all centered on the caster.
@@ -455,7 +468,7 @@ package(dmangos.world):
                 result = SpellCastResult.tryAgain;
             }
         }
-        me.deliver(castResultPacket(spell.id, result, spell));
+        deliverCastResult(spell.id, result, spell);
     }
 
     /// The player selects a target: overpower's window and the combo points end on another (CMaNGOS `Player::SetSelection`).
@@ -481,10 +494,10 @@ package(dmangos.world):
         if (mindVisionAsked.spell == request.id && request.id)
         {
             mindVisionAsked = PendingMindVision.init;
-            return me.deliver(castResultPacket(request.id, SpellCastResult.interrupted));
+            return deliverCastResult(request.id, SpellCastResult.interrupted);
         }
         if (me.cancelPendingPlayerSpell(request.id))
-            return me.deliver(castResultPacket(request.id, SpellCastResult.interrupted));
+            return deliverCastResult(request.id, SpellCastResult.interrupted);
         if (generic.active && generic.spell.id == request.id)
             interruptCast(SpellCastResult.interrupted);
         else if (nextSwing.active && nextSwing.spell.id == request.id)
@@ -495,6 +508,8 @@ package(dmangos.world):
     @Handles(Opcode.CMSG_USE_ITEM, WorldState.inWorld)
     void handleUseItem(const ClientUseItem request)
     {
+        static if (imported!"dmangos.clientversion".isTbc)
+            castCount = request.castCount;
         if (me.crowdControl.npcCharmer)
             return;
         const bag = request.bag, slot = request.slot;
@@ -566,20 +581,20 @@ package(dmangos.world):
             // Dominion's possession and haste affect the same named dragon, even if the client sent no unit.
             auto dragon = singleNamedScriptTarget(spell, false);
             if (!dragon)
-                return me.deliver(castResultPacket(spell.id, SpellCastResult.badTargets, spell));
+                return deliverCastResult(spell.id, SpellCastResult.badTargets, spell);
             actual = SpellTargets(TargetFlags.unit, dragon.combatGuid);
         }
         // Only at the creatures `item_required_target` names, if it names any (CMaNGOS's `IsTargetValidForItemUse`).
         if (!itemTargetAllowed(proto.entry, actual.unit))
         {
             me.bags.sendEquipError(InventoryResult.ok, item); // (the item is let go: no longer grey)
-            return me.deliver(castResultPacket(spell.id, SpellCastResult.badTargets, spell));
+            return deliverCastResult(spell.id, SpellCastResult.badTargets, spell);
         }
         // Resolve the item's script once, where its target is authoritative.
         if (me.scriptHooks.itemScript(proto.entry, actual.unit ? actual.unit : actual.gameObject))
-            return me.deliver(castResultPacket(spell.id, SpellCastResult.dontReport, spell));
+            return deliverCastResult(spell.id, SpellCastResult.dontReport, spell);
         if (!me.itemUse.hasChargesLeft(item))
-            return me.deliver(castResultPacket(spell.id, SpellCastResult.noChargesRemain, spell));
+            return deliverCastResult(spell.id, SpellCastResult.noChargesRemain, spell);
         me.itemUse.usingItemGuid = item.fullGuid; // its charges are taken when the cast goes
         scope (exit) me.itemUse.usingItemGuid = 0;
         castSpell(spell, actual, false, proto.entry);
@@ -622,7 +637,7 @@ package(dmangos.world):
         auto chosen = singleNamedScriptTarget(spell, false);
         if (chosen && chosen.combatGuid == target && me.map.inLineOfSight(me.player.position, chosen.position))
             return true;
-        me.deliver(castResultPacket(spell.id, SpellCastResult.badTargets, spell));
+        deliverCastResult(spell.id, SpellCastResult.badTargets, spell);
         return false;
     }
 
@@ -813,7 +828,7 @@ package(dmangos.world):
         const result = checkCast(spell, targets, false, 0, false);
         if (result != SpellCastResult.ok)
         {
-            me.deliver(castResultPacket(spell.id, result, spell));
+            deliverCastResult(spell.id, result, spell);
             return result;
         }
         if (autoRepeat !is spell || autoRepeatPhase == AutoRepeatPhase.cycling)
@@ -896,13 +911,13 @@ package(dmangos.world):
         const result = checkCast(autoRepeat, targets, false, 0, false);
         if (result != SpellCastResult.ok)
         {
-            me.deliver(castResultPacket(autoRepeat.id, result, autoRepeat));
+            deliverCastResult(autoRepeat.id, result, autoRepeat);
             return stopAutoRepeat();
         }
         const spell = autoRepeat;
         if (!hasAmmoFor(spell))
         {
-            me.deliver(castResultPacket(spell.id, SpellCastResult.noAmmo, spell));
+            deliverCastResult(spell.id, SpellCastResult.noAmmo, spell);
             autoRepeat = null;
             return;
         }
@@ -932,7 +947,7 @@ package(dmangos.world):
         if (result != SpellCastResult.ok)
         {
             if (!triggered)
-                me.deliver(castResultPacket(spell.id, result, spell));
+                deliverCastResult(spell.id, result, spell);
             return result;
         }
         auto c = Casting(spell, targets, 0, itemEntry, triggered, true);
@@ -965,7 +980,7 @@ package(dmangos.world):
             if (spell.casting.startRecoveryCategory == gcdCategory && spell.casting.startRecoveryTime)
                 gcdReadyAt = env.now() + spell.casting.startRecoveryTime.msecs;
             me.map.sendToWatchers(me, spellStartPacket(me.player.guid, spell.id,
-                cast(uint) c.timer, targets), true);
+                cast(uint) c.timer, targets, castCount), true);
         }
         if (isNextMeleeSwingSpell(*spell))
         {
@@ -1006,7 +1021,7 @@ package(dmangos.world):
         {
             const spell = mindVisionAsked.spell;
             mindVisionAsked = PendingMindVision.init;
-            me.deliver(castResultPacket(spell, SpellCastResult.badTargets));
+            deliverCastResult(spell, SpellCastResult.badTargets);
         }
         if (bobber)
             updateBobber(cast(int) elapsed.total!"msecs");
@@ -1166,7 +1181,7 @@ package(dmangos.world):
             shortenChannelAuras(delay);
             if (activeRecoveryChannelAura() !is null)
                 me.pets.checkpointSummons();
-            me.deliver(imported!"dmangos.protocol.spell".channelUpdate(cast(uint) channelTimer));
+            me.deliver(imported!"dmangos.protocol.spell".channelUpdate(me.player.guid, cast(uint) channelTimer));
         }
         else if (flags & channelDamage)
             endChannel(true);
@@ -1203,7 +1218,7 @@ package(dmangos.world):
         generic.active = false;
         me.pets.checkpointSummons(true);
         me.map.sendToWatchers(me, spellFailurePacket(me.player.guid, id, reason), true);
-        me.deliver(castResultPacket(id, reason));
+        deliverCastResult(id, reason);
     }
 
     /**
@@ -1251,7 +1266,7 @@ package(dmangos.world):
 
     private void showChannelStart()
     {
-        me.deliver(imported!"dmangos.protocol.spell".channelStart(channelSpell.id, cast(uint) channelTimer));
+        me.deliver(imported!"dmangos.protocol.spell".channelStart(me.player.guid, channelSpell.id, cast(uint) channelTimer));
         me.player.values.set!UNIT_CHANNEL_SPELL(channelSpell.id);
         me.player.values.set!UNIT_FIELD_CHANNEL_OBJECT(channelTarget);
         me.flushPlayerChanges();
@@ -1483,7 +1498,7 @@ package(dmangos.world):
         // Far Sight, Eagle Eye, Mind Vision: the camera comes back, the spot goes.
         seeFrom(0);
         removeFarSightSpot();
-        me.deliver(imported!"dmangos.protocol.spell".channelUpdate(0));
+        me.deliver(imported!"dmangos.protocol.spell".channelUpdate(me.player.guid, 0));
         me.player.values.set!UNIT_CHANNEL_SPELL(0u);
         me.player.values.set!UNIT_FIELD_CHANNEL_OBJECT(0UL);
         me.flushPlayerChanges();
@@ -1568,7 +1583,7 @@ package(dmangos.world):
         float level;
         if (!me.map.waterAt(x, y, at.z + 1, level))
         {
-            me.deliver(castResultPacket(spell.id, SpellCastResult.notFishable));
+            deliverCastResult(spell.id, SpellCastResult.notFishable);
             channelFailed = true;
             return;
         }
@@ -2732,7 +2747,7 @@ package(dmangos.world):
             requiresMainHand = 0x400,                                                  // AttributesEx3
         }
         // Its form: a stance (or Stealth, Shadowform) is cast as unshifted; Cat or Bear Form are not.
-        const form = me.player.values.getByte!UNIT_FIELD_BYTES_1(2);
+        const form = me.player.values.getByte!(imported!"dmangos.world.objects.updatefields".shapeshiftFormField)(imported!"dmangos.world.objects.updatefields".shapeshiftFormByte);
         const formMask = form ? 1u << (form - 1) : 0;
         if (formMask & spell.casting.stancesNot)
             return SpellCastResult.notShapeshift;
@@ -3153,7 +3168,7 @@ package(dmangos.world):
                 {
                     me.map.sendToWatchers(me, spellFailurePacket(me.player.guid, spell.id, result),
                         true);
-                    me.deliver(castResultPacket(spell.id, result, spell));
+                    deliverCastResult(spell.id, result, spell);
                 }
                 return result;
             }
@@ -3496,7 +3511,7 @@ package(dmangos.world):
                         if (!c.triggered)
                         {
                             me.map.sendToWatchers(me, spellFailurePacket(me.player.guid, spell.id, SpellCastResult.error), true);
-                            me.deliver(castResultPacket(spell.id, SpellCastResult.error, spell));
+                            deliverCastResult(spell.id, SpellCastResult.error, spell);
                         }
                         return SpellCastResult.error;
                     }
@@ -3524,7 +3539,7 @@ package(dmangos.world):
                     checkpointCooldowns();
             }
             if (!c.triggered)
-                me.deliver(castResultPacket(spell.id, SpellCastResult.ok));
+                deliverCastResult(spell.id, SpellCastResult.ok);
             auto displayedResults = results;
             if (remoteChannel !is null)
                 displayedResults ~= TargetResult(remoteChannel.guid, SpellMissInfo.none);
