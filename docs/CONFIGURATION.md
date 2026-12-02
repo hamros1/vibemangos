@@ -28,7 +28,7 @@ Redirected logs are plain text. Set `NO_COLOR=1` to disable colors in a terminal
 | `wrong_pass_max_count` | wrong passwords before an automatic ban (0 = off) | `0` |
 | `wrong_pass_ban_time` | that ban's length, in seconds | `600` |
 | `wrong_pass_ban_type` | what it bans: `"ip"` or `"account"` | `"ip"` |
-| `allowed_builds` | client builds accepted | `[5875, 6005, 6141]` |
+| `allowed_builds` | client builds accepted (8606, 2.4.3, may be added: its login and realm list are spoken; a realm lists its builds in `realmlist.realmbuilds`) | `[5875, 6005, 6141]` |
 | `max_failed_logins`, `failed_login_block` | an in-memory per-IP throttle: failures, then seconds blocked (0 = off) | `5`, `900` |
 | `mysql_library`, `idle_timeout`, `max_connections`, `log_level` | the client library file, idle seconds, connection cap, logging | |
 

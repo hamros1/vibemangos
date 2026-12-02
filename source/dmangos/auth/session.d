@@ -45,7 +45,7 @@ import dmangos.auth.config : WrongPassBanTarget;
 import dmangos.auth.context;
 import dmangos.auth.database : autoBanAuthor;
 import dmangos.protocol.grunt;
-import dmangos.auth.realms : buildRealmList;
+import dmangos.auth.realms : buildRealmList, buildRealmListTbc;
 
 /// The most unprocessed input a session buffers. The largest client packet is under 100 bytes.
 private enum maxBufferedInput = 1024;
@@ -264,7 +264,10 @@ private:
         context.throttle.recordSuccess(remoteAddress);
         account.sessionKey = session.get.sessionKey.dup;
 
-        send(ServerLogonProof(AuthResult.success, session.get.serverProof));
+        if (isTbcBuild(build))
+            send(ServerLogonProofTbc(AuthResult.success, session.get.serverProof));
+        else
+            send(ServerLogonProof(AuthResult.success, session.get.serverProof));
         state_ = State.authenticated;
         info!"%s: '%s' logged in (%s, build %s)"(remoteAddress, loginName, versionName(build), build);
     }
@@ -310,7 +313,10 @@ private:
         }
 
         context.throttle.recordSuccess(remoteAddress);
-        send(ServerReconnectProof(AuthResult.success));
+        if (isTbcBuild(build))
+            send(ServerReconnectProofTbc(AuthResult.success));
+        else
+            send(ServerReconnectProof(AuthResult.success));
         state_ = State.authenticated;
         info!"%s: '%s' reconnected"(remoteAddress, loginName);
     }
@@ -319,7 +325,12 @@ private:
     void handleRealmList(const ClientRealmList request) // read only to check its size
     {
         const realms = context.realms.current(MonoTime.currTime);
-        send(buildRealmList(realms, build, context.database.staffAccessFor(account.id).rank(), context.database.characterCounts(account.id)));
+        const level = context.database.staffAccessFor(account.id).rank();
+        const characters = context.database.characterCounts(account.id);
+        if (isTbcBuild(build))
+            send(buildRealmListTbc(realms, build, level, characters));
+        else
+            send(buildRealmList(realms, build, level, characters));
     }
 
     // -----------------------------------------------------------------------
@@ -699,6 +710,8 @@ unittest
 
     foreach (client; supportedBuilds)
     {
+        if (isTbcBuild(client.build))
+            continue; // (not allowed by the default configuration)
         auto session = newSession(db);
         session.receive(challengePacket("player", client.build, Opcode.reconnectChallenge));
         auto reply = ByteReader(session.takeOutput());
@@ -733,4 +746,30 @@ unittest
     auto banned = newSession(db);
     banned.receive(challengePacket("player", 5875, Opcode.reconnectChallenge));
     assert(banned.state == AuthSession.State.closed);
+}
+
+/// A 2.4.3 client (build 8606, when the server allows it): its logon proof's reply and its realm list in the 2.x layout.
+unittest
+{
+    auto db = newDatabase();
+    AuthConfig config;
+    config.allowedBuilds = [5875, 8606];
+    setLogLevel(LogLevel.error);
+    auto session = new AuthSession(new AuthContext(config, db), "127.0.0.1");
+    session.receive(challengePacket("player", 8606));
+    const challenge = expectChallenge(session);
+    auto client = Srp6Client("player", "secret", secureRandom!privateKeyLength);
+    const answer = client.respond(challenge.salt, challenge.serverPublicKey);
+    session.receive(proofPacket(client.publicKey, answer.clientProof));
+    auto reply = ByteReader(session.takeOutput());
+    assert(reply.read!ubyte == Opcode.logonProof && reply.remaining == 31, "the 2.x proof: 32 bytes");
+    const proof = deserialize!ServerLogonProofTbc(reply);
+    assert(proof.result == AuthResult.success && proof.serverProof == answer.expectedServerProof);
+
+    const ubyte[5] realmRequest = [Opcode.realmList, 0, 0, 0, 0];
+    session.receive(realmRequest);
+    auto realms = ByteReader(session.takeOutput());
+    assert(realms.read!ubyte == Opcode.realmList && realms.read!ushort == realms.remaining);
+    realms.read!uint;
+    assert(realms.read!ushort == 1, "a 16-bit count");
 }
