@@ -124,4 +124,6 @@ if [ $mode = fast ]; then echo "PASS (fast; servers in $BUILD/fastbin) in $(( $(
 if [ $mode = quick ]; then echo "PASS (quick: no regression) in $(( $(date +%s) - started )) s"; exit 0; fi
 stage "cluster regression"
 sh "$REPO/tools/harness/regression.sh" || exit 1
+stage "a 2.4.3 client logs into the 2.4.3 world server (tools/harness/tbc-login.sh; skipped without the 2.4.3 data)"
+sh "$REPO/tools/harness/tbc-login.sh" || exit 1
 echo "PASS in $(( $(date +%s) - started )) s"
