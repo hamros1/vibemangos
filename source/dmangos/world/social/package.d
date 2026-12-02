@@ -129,8 +129,13 @@ final class Contacts
             if (flags & SocialFlag.ignored)
                 ignored ~= guid;
         }
-        me.deliver(friendList(friends));
-        me.deliver(ignoreList(ignored));
+        static if (imported!"dmangos.clientversion".isTbc)
+            me.deliver(imported!"dmangos.protocol.social".contactList(friends, ignored)); // one list in 2.4.3
+        else
+        {
+            me.deliver(friendList(friends));
+            me.deliver(ignoreList(ignored));
+        }
     }
 
     /// A friend's state, here or on another node; offline if it is not online

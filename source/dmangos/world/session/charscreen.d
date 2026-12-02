@@ -444,9 +444,13 @@ mixin template CharacterLogin()
         const c = &player.data;
         if (!recovered)
         {
+            static if (imported!"dmangos.clientversion".isTbc)
+                deliver(imported!"dmangos.protocol.login".dungeonDifficulty(0, false));
             send(ServerLoginVerifyWorld(c.map, player.movement.position.x, player.movement.position.y,
                 player.movement.position.z, player.movement.position.orientation));
             send(ServerAccountDataTimes());
+            static if (imported!"dmangos.clientversion".isTbc)
+                deliver(imported!"dmangos.protocol.login".featureSystemStatus());
             send(ServerExpectedSpamRecords());
             foreach (line; motdLines(env.settings.motd))
                 sendSystemMessage(line);
@@ -493,10 +497,14 @@ mixin template CharacterLogin()
         send(ServerSetRestStart());
         send(ServerBindPointUpdate(c.homeBind.x, c.homeBind.y, c.homeBind.z, c.homeBind.map, c.homeBind.zone));
         send(ServerTutorialFlags(c.tutorials));
+        static if (imported!"dmangos.clientversion".isTbc)
+            deliver(imported!"dmangos.protocol.login".instanceDifficulty(0));
         ServerInitialSpells known;
         known.spells = player.spells.map!(id => InitialSpell(cast(ushort) id)).array;
         known.cooldowns = spells.initialCooldowns();
         send(known);
+        static if (imported!"dmangos.clientversion".isTbc)
+            deliver(imported!"dmangos.protocol.login".unlearnSpells());
         auras.sendAllSpellMods(); // the talents' modifiers, as the client adds them to its spells
         send(ServerActionButtons(player.actionButtons));
         deliver(reputations.initialReputations());

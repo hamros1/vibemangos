@@ -26,6 +26,7 @@ every version: it reads the client's build in its logon challenge and answers in
 | login and realm list | spoken (`ServerLogonProofTbc`, `ServerReconnectProofTbc`, `ServerRealmListTbc`); build 8606 in `allowed_builds` lets it in |
 | world handshake (header encryption, auth response, characters) | begun in the `worldserver-tbc` build (`dmangos.clientversion.isTbc`): its header key (`tbcHeaderKey`), the expansion in the auth response, the enchantment in each slot of the character list (0 until 2.4.3's enchantments are loaded); check.sh compiles it |
 | entering the world (update fields, movement, login packets) | begun: 2.4.3's field table (`tbcUpdateFields`, CMaNGOS-tbc's 399 rows), chosen with the build; the movement flags that moved, the second flags byte, the pitch when flying, the flight speeds and their orders' opcodes; the create block's flags (low and high guid) and speed order; combo points by their own packet; honor's fields (2.4.3 has no weekly ranks: kills and honor of today and yesterday shown, its own honor system not built) |
+| login packets | 2.4.3's: 132 action buttons, 128 factions, the area in the world states, the contact list (friends and ignored in one, on 1.12's friend list number), and its own: the dungeon and instance difficulty, the feature status, the spells to unlearn; the spline packets are 1.12's |
 | opcodes | one enum: of 1.12's 580, 575 have 2.4.3's number; `SMSG_DEFENSE_MESSAGE` differs; 2.4.3's own added as they are used |
 | its data loaded (DBC layouts, a 2.4.3 world database) | not started |
 
