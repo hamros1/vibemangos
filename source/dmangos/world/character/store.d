@@ -21,7 +21,7 @@ import dmangos.mysql : Column, DatabaseException, MySqlConnection;
 import dmangos.world.character.inventory : ItemChange, ItemRecord, ItemState;
 import dmangos.world.character.player : CharacterData, CharacterProgress, HomeBind, tutorialFields;
 import dmangos.world.character.playercreate : NewCharacter, NewSkill, NewSpell, maxEnchantmentSlot;
-import dmangos.world.data.database : AuraRecord, TicketRecord, BattlegroundData, PvpStatsBattleground, PvpStatsPlayer, HonorColumns, HonorPointRecord, HonorRecord, CooldownRecord, PetRecord, PetSpellRecord, GuildEventRecord, GuildMemberRecord, GuildRankRecord, GuildRecord,
+import dmangos.world.data.database : AuraRecord, TicketRecord, BattlegroundData, PvpStatsBattleground, PvpStatsPlayer, HonorColumns, HonorPointRecord, HonorRecord, CooldownRecord, PetRecord, PetSpellRecord, GuildEventRecord, GuildMemberRecord, GuildRankRecord, GuildRecord, GuildBankTabRecord, GuildMemberBank, GuildBankEventRecord,
     PetitionRecord, SocialRow, CorpseRecord, InstanceBindRecord, InstanceRecord, InstanceRecords,
     InstanceRespawnRecord, MailRecord, ServiceCheckpoint, GroupLootRotation, LootCoinCredit, LootCoinRedemption,
     LootAwardKey, LootAwardResult, lootAwardClaimed, lootAwardClaimSeconds, BattlegroundCheckpoint, BattlegroundReward, BattlegroundPayment, BattlegroundEventReward,
@@ -487,7 +487,54 @@ final class CharacterStatements
                 ~ "TimeStamp FROM guild_eventlog WHERE guildid = ? ORDER BY TimeStamp DESC, LogGuid DESC LIMIT 100")(id))
             g.events ~= GuildEventRecord(row.get!uint(0), cast(ubyte) row.get!uint(1), row.get!uint(2), row.get!uint(3),
                 cast(ubyte) row.get!uint(4), row.get!long(5));
+        static if (imported!"dmangos.clientversion".isTbc)
+            loadGuildBank(g);
         return nullable(g);
+    }
+
+    /// 2.4.3: a guild's bank: its gold, tabs, rights by rank, members' takings today, log (the newest 25 of each).
+    private void loadGuildBank(ref GuildRecord g)
+    {
+        foreach (row; characters.query!"SELECT BankMoney FROM guild WHERE guildid = ?"(g.id))
+            g.bankMoney = row.get!ulong(0);
+        foreach (row; characters.query!("SELECT TabId, TabName, TabIcon, IFNULL(TabText, '') FROM guild_bank_tab "
+                ~ "WHERE guildid = ? ORDER BY TabId")(g.id))
+            if (row.get!uint(0) == g.bankTabs.length)
+                g.bankTabs ~= GuildBankTabRecord(cast(ubyte) row.get!uint(0), row.get!string(1), row.get!string(2),
+                    row.get!string(3));
+        foreach (row; characters.query!"SELECT rid, BankMoneyPerDay FROM guild_rank WHERE guildid = ?"(g.id))
+            foreach (ref r; g.ranks)
+                if (r.id == row.get!uint(0))
+                    r.bankMoneyPerDay = row.get!uint(1);
+        foreach (row; characters.query!"SELECT TabId, rid, gbright, SlotPerDay FROM guild_bank_right WHERE guildid = ?"(g.id))
+            if (row.get!uint(0) < 6)
+                foreach (ref r; g.ranks)
+                    if (r.id == row.get!uint(1))
+                    {
+                        r.tabRights[row.get!uint(0)] = row.get!uint(2);
+                        r.tabSlotsPerDay[row.get!uint(0)] = row.get!uint(3);
+                    }
+        foreach (row; characters.query!("SELECT guid, BankResetTimeMoney, BankRemMoney, BankResetTimeTab0, BankRemSlotsTab0, "
+                ~ "BankResetTimeTab1, BankRemSlotsTab1, BankResetTimeTab2, BankRemSlotsTab2, BankResetTimeTab3, "
+                ~ "BankRemSlotsTab3, BankResetTimeTab4, BankRemSlotsTab4, BankResetTimeTab5, BankRemSlotsTab5 "
+                ~ "FROM guild_member WHERE guildid = ?")(g.id))
+            foreach (ref m; g.members)
+                if (m.guid == row.get!uint(0))
+                {
+                    m.bank.moneyDayStart = row.get!uint(1);
+                    m.bank.moneyLeft = row.get!uint(2);
+                    foreach (i; 0 .. 6)
+                    {
+                        m.bank.tabDayStart[i] = row.get!uint(3 + 2 * i);
+                        m.bank.slotsLeft[i] = row.get!uint(4 + 2 * i);
+                    }
+                }
+        foreach_reverse (row; characters.query!("SELECT LogGuid, TabId, EventType, PlayerGuid, ItemOrMoney, ItemStackCount, "
+                ~ "DestTabId, TimeStamp FROM guild_bank_eventlog WHERE guildid = ? ORDER BY TimeStamp DESC, LogGuid DESC "
+                ~ "LIMIT 175")(g.id))
+            g.bankEvents ~= GuildBankEventRecord(row.get!uint(0), cast(ubyte) row.get!uint(1),
+                cast(ubyte) row.get!uint(2), row.get!uint(3), row.get!uint(4), cast(ubyte) row.get!uint(5),
+                cast(ubyte) row.get!uint(6), row.get!long(7));
     }
 
     /// See `WorldDatabase.nextGuildId`.
@@ -609,6 +656,49 @@ final class CharacterStatements
         characters.execute!("REPLACE INTO guild (guildid, name, leaderguid, EmblemStyle, EmblemColor, BorderStyle, "
             ~ "BorderColor, BackgroundColor, info, motd, createdate) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")(g.id,
             g.name, g.leader, g.emblem[0], g.emblem[1], g.emblem[2], g.emblem[3], g.emblem[4], g.info, g.motd, g.created);
+        static if (imported!"dmangos.clientversion".isTbc) // (the row replaced: its bank's gold written again)
+            saveGuildBankMoney(g.id, g.bankMoney);
+    }
+
+    /// See `WorldDatabase.saveGuildBankMoney`.
+    void saveGuildBankMoney(uint guild, ulong money)
+    {
+        static if (imported!"dmangos.clientversion".isTbc)
+            characters.execute!"UPDATE guild SET BankMoney = ? WHERE guildid = ?"(money, guild);
+    }
+
+    /// See `WorldDatabase.saveGuildBankTab`.
+    void saveGuildBankTab(uint guild, const ref GuildBankTabRecord tab)
+    {
+        static if (imported!"dmangos.clientversion".isTbc)
+            characters.execute!("REPLACE INTO guild_bank_tab (guildid, TabId, TabName, TabIcon, TabText) "
+                ~ "VALUES (?, ?, ?, ?, ?)")(guild, tab.id, tab.name, tab.icon, tab.text);
+    }
+
+    /// See `WorldDatabase.saveGuildMemberBank`.
+    void saveGuildMemberBank(uint guild, uint member, const ref GuildMemberBank b)
+    {
+        static if (imported!"dmangos.clientversion".isTbc)
+            characters.execute!("UPDATE guild_member SET BankResetTimeMoney = ?, BankRemMoney = ?, BankResetTimeTab0 = ?, "
+                ~ "BankRemSlotsTab0 = ?, BankResetTimeTab1 = ?, BankRemSlotsTab1 = ?, BankResetTimeTab2 = ?, "
+                ~ "BankRemSlotsTab2 = ?, BankResetTimeTab3 = ?, BankRemSlotsTab3 = ?, BankResetTimeTab4 = ?, "
+                ~ "BankRemSlotsTab4 = ?, BankResetTimeTab5 = ?, BankRemSlotsTab5 = ? WHERE guildid = ? AND guid = ?")(
+                b.moneyDayStart, b.moneyLeft, b.tabDayStart[0], b.slotsLeft[0], b.tabDayStart[1], b.slotsLeft[1],
+                b.tabDayStart[2], b.slotsLeft[2], b.tabDayStart[3], b.slotsLeft[3], b.tabDayStart[4], b.slotsLeft[4],
+                b.tabDayStart[5], b.slotsLeft[5], guild, member);
+    }
+
+    /// See `WorldDatabase.saveGuildBankEvent`.
+    void saveGuildBankEvent(uint guild, const ref GuildBankEventRecord e)
+    {
+        static if (imported!"dmangos.clientversion".isTbc)
+            characters.transaction({
+                characters.execute!"DELETE FROM guild_bank_eventlog WHERE guildid = ? AND LogGuid = ? AND TabId = ?"(
+                    guild, e.logGuid, e.tab);
+                characters.execute!("INSERT INTO guild_bank_eventlog (guildid, LogGuid, TabId, EventType, PlayerGuid, "
+                    ~ "ItemOrMoney, ItemStackCount, DestTabId, TimeStamp) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")(guild,
+                    e.logGuid, e.tab, e.type, e.player, e.itemOrMoney, e.count, e.destTab, e.time);
+            });
     }
 
     /// See `WorldDatabase.saveGuildRanks`.
@@ -619,14 +709,29 @@ final class CharacterStatements
             foreach (ref r; ranks)
                 characters.execute!"INSERT INTO guild_rank (guildid, rid, rname, rights) VALUES (?, ?, ?, ?)"(guild,
                     r.id, r.name, r.rights);
+            static if (imported!"dmangos.clientversion".isTbc) // the bank's, by rank
+            {
+                characters.execute!"DELETE FROM guild_bank_right WHERE guildid = ?"(guild);
+                foreach (ref r; ranks)
+                {
+                    characters.execute!"UPDATE guild_rank SET BankMoneyPerDay = ? WHERE guildid = ? AND rid = ?"(
+                        r.bankMoneyPerDay, guild, r.id);
+                    foreach (ubyte tab; 0 .. 6)
+                        if (r.tabRights[tab] || r.tabSlotsPerDay[tab])
+                            characters.execute!("INSERT INTO guild_bank_right (guildid, TabId, rid, gbright, SlotPerDay) "
+                                ~ "VALUES (?, ?, ?, ?, ?)")(guild, tab, r.id, r.tabRights[tab], r.tabSlotsPerDay[tab]);
+                }
+            }
         });
     }
 
     /// See `WorldDatabase.saveGuildMember`.
     void saveGuildMember(uint guild, uint member, uint rank, string publicNote, string officerNote)
     {
-        characters.execute!("REPLACE INTO guild_member (guildid, guid, `rank`, pnote, offnote) VALUES (?, ?, ?, ?, ?)")(
-            guild, member, rank, publicNote, officerNote);
+        // (an upsert, not a replace: a member's guild bank columns stay)
+        characters.execute!("INSERT INTO guild_member (guildid, guid, `rank`, pnote, offnote) VALUES (?, ?, ?, ?, ?) "
+            ~ "ON DUPLICATE KEY UPDATE guildid = VALUES(guildid), `rank` = VALUES(`rank`), pnote = VALUES(pnote), "
+            ~ "offnote = VALUES(offnote)")(guild, member, rank, publicNote, officerNote);
     }
 
     /// See `WorldDatabase.deleteGuildMember`.
@@ -654,6 +759,9 @@ final class CharacterStatements
             characters.execute!"DELETE FROM guild_rank WHERE guildid = ?"(guild);
             characters.execute!"DELETE FROM guild_member WHERE guildid = ?"(guild);
             characters.execute!"DELETE FROM guild_eventlog WHERE guildid = ?"(guild);
+            static if (imported!"dmangos.clientversion".isTbc)
+                static foreach (table; ["guild_bank_tab", "guild_bank_right", "guild_bank_eventlog"])
+                    characters.execute!("DELETE FROM " ~ table ~ " WHERE guildid = ?")(guild);
         });
     }
 

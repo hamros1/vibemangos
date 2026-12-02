@@ -27,6 +27,11 @@ package(dmangos.world) bool mutatesGuild(Opcode opcode)
     case Opcode.CMSG_GUILD_SET_PUBLIC_NOTE:
     case Opcode.CMSG_GUILD_SET_OFFICER_NOTE:
     case Opcode.MSG_SAVE_GUILD_EMBLEM:
+    case Opcode.CMSG_GUILD_BANK_BUY_TAB:
+    case Opcode.CMSG_GUILD_BANK_UPDATE_TAB:
+    case Opcode.CMSG_GUILD_BANK_DEPOSIT_MONEY:
+    case Opcode.CMSG_GUILD_BANK_WITHDRAW_MONEY:
+    case Opcode.CMSG_SET_GUILD_BANK_TEXT:
         return true;
     default:
         return false;

@@ -149,7 +149,7 @@ Each is its own project. Roughly in the order players meet them:
 | titles | M | done: known and chosen, a quest's title; not yet given: the PvP ranks' (CharTitles 1–28) and arenas' |
 | heroic difficulty, binds per difficulty | L | done: the difficulty (`MSG_SET_DUNGEON_DIFFICULTY`, the group's), heroic copies with their `spawnMask` and `HeroicEntry` templates, binds per difficulty, daily lockouts, the portal's level 70, keys and quest. Not yet: a heroic copy binds on entering (as a raid), not on its first boss; a group member on another node hears of a change at its next group list |
 | arena teams, charters, queue, rating, points | L | |
-| guild bank | L | |
+| guild bank | L | its gold done: tabs bought and named, gold put in and taken (a rank's right and gold a day), each rank's rights and items a day per tab, the gold's log, the tabs' texts. Not yet: the items in the tabs (they show empty), repairs from the bank's gold |
 | the LFG tool | L | |
 
 ## To check with the real client
