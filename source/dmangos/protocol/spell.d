@@ -14,17 +14,26 @@ import dmangos.world.spells.casting : castFlagUnknown2, castFlagUnknown9, execut
     SpellTargets, TargetFlags, TargetResult;
 import dmangos.world.spells : SpellInfo;
 
-/// `SMSG_CAST_RESULT`: 0 for success, or 2 and the reason.
-Packet castResultPacket(uint spell, SpellCastResult result, const SpellInfo* info = null)
+private enum isTbc = imported!"dmangos.clientversion".isTbc;
+
+/**
+ * `SMSG_CAST_RESULT`: 0 for success, or 2 and the reason. 2.4.3's has no status: the reason and the client's
+ * `castCount` (its cast's number, from `CMSG_CAST_SPELL`), and success is not sent (CMaNGOS-tbc `SendCastResult`; see
+ * `WorldSession.deliverCastResult`).
+ */
+Packet castResultPacket(uint spell, SpellCastResult result, const SpellInfo* info = null, ubyte castCount = 0)
 {
     ByteWriter w;
     w.put(spell);
-    if (result == SpellCastResult.ok)
+    if (!isTbc && result == SpellCastResult.ok)
         w.put(ubyte(0));
     else
     {
-        w.put(ubyte(2));
+        static if (!isTbc)
+            w.put(ubyte(2));
         w.put(cast(ubyte) result);
+        static if (isTbc)
+            w.put(castCount);
         if (info !is null && result == SpellCastResult.equippedItemClass)
         {
             w.put(cast(uint) info.equippedItemClass);
@@ -49,13 +58,25 @@ Packet castResultPacket(uint spell, SpellCastResult result, const SpellInfo* inf
     return Packet(Opcode.SMSG_CAST_RESULT, w.data.dup);
 }
 
-/// `SMSG_SPELL_START`
-Packet spellStartPacket(ulong caster, uint spell, uint castTimeMs, const ref SpellTargets targets)
+/// A pet's cast refused, to its owner: `castResultPacket`'s, or 2.4.3's `SMSG_PET_CAST_FAILED` (the same without the
+/// cast count: CMaNGOS-tbc `Spell::SendCastResult`).
+Packet petCastFailed(uint spell, SpellCastResult result, const SpellInfo* info = null)
+{
+    auto refusal = castResultPacket(spell, result, info);
+    static if (isTbc)
+        refusal = Packet(Opcode.SMSG_PET_CAST_FAILED, refusal.body_[0 .. 5] ~ refusal.body_[6 .. $]);
+    return refusal;
+}
+
+/// `SMSG_SPELL_START` (2.4.3's has the caster's `castCount` after the spell)
+Packet spellStartPacket(ulong caster, uint spell, uint castTimeMs, const ref SpellTargets targets, ubyte castCount = 0)
 {
     ByteWriter w;
     w.putPackedGuid(caster);
     w.putPackedGuid(caster);
     w.put(spell);
+    static if (isTbc)
+        w.put(castCount);
     w.put(castFlagUnknown2);
     w.put(castTimeMs);
     targets.write(w);
@@ -70,6 +91,11 @@ Packet spellGoPacket(ulong caster, uint spell, const(TargetResult)[] results, co
     w.putPackedGuid(caster);
     w.put(spell);
     w.put(castFlagUnknown9);
+    static if (isTbc)
+        {
+        import core.time : MonoTime;
+        w.put(cast(uint)(MonoTime.currTime - MonoTime.zero).total!"msecs"); // 2.4.3: the server's clock, in ms
+    }
     // The client has one byte for each list's length. Only the listed targets are capped.
     foreach (listMisses; [false, true])
     {
@@ -83,7 +109,11 @@ Packet spellGoPacket(ulong caster, uint spell, const(TargetResult)[] results, co
                     break;
                 w.put(r.guid);
                 if (listMisses)
+                {
                     w.put(cast(ubyte) r.miss);
+                    if (r.miss == SpellMissInfo.reflect)
+                        w.put(ubyte(0)); // the reflected spell's own result: a hit (CMaNGOS `Spell::WriteSpellGoTargets`)
+                }
                 ++count;
             }
         w.patch(offset, count);
@@ -295,6 +325,8 @@ Packet spellCooldown(ulong guid, const(SpellLockout)[] spells)
 {
     ByteWriter w;
     w.put(guid);
+    static if (isTbc)
+        w.put(ubyte(0)); // 2.4.3: flags (1: the global cooldown too)
     foreach (s; spells)
     {
         w.put(s.spell);
@@ -313,24 +345,31 @@ Packet cancelAutoRepeat()
 Packet spellDelayed(ulong guid, uint ms)
 {
     ByteWriter w;
-    w.put(guid);
+    static if (isTbc)
+        w.putPackedGuid(guid);
+    else
+        w.put(guid);
     w.put(ms);
     return Packet(Opcode.SMSG_SPELL_DELAYED, w.data);
 }
 
-/// `MSG_CHANNEL_START`: the player channels `spell` for `ms`.
-Packet channelStart(uint spell, uint ms)
+/// `MSG_CHANNEL_START`: the player channels `spell` for `ms` (2.4.3's names the `caster` first).
+Packet channelStart(ulong caster, uint spell, uint ms)
 {
     ByteWriter w;
+    static if (isTbc)
+        w.putPackedGuid(caster);
     w.put(spell);
     w.put(ms);
     return Packet(Opcode.MSG_CHANNEL_START, w.data);
 }
 
-/// `MSG_CHANNEL_UPDATE`: `ms` of the channel are left (0: it ended).
-Packet channelUpdate(uint ms)
+/// `MSG_CHANNEL_UPDATE`: `ms` of the channel are left (0: it ended) (2.4.3's names the `caster` first).
+Packet channelUpdate(ulong caster, uint ms)
 {
     ByteWriter w;
+    static if (isTbc)
+        w.putPackedGuid(caster);
     w.put(ms);
     return Packet(Opcode.MSG_CHANNEL_UPDATE, w.data);
 }
@@ -427,6 +466,8 @@ struct ClientUnlearnSkill
 struct ClientCastSpell
 {
     uint id;
+    static if (isTbc)
+        ubyte castCount; /// 2.4.3: the client's number for this cast, echoed in its result and start
     SpellTargets targets;
 }
 
@@ -435,6 +476,11 @@ struct ClientUseItem
 {
     ubyte bag, slot;
     ubyte spellCount;
+    static if (isTbc)
+    {
+        ubyte castCount; /// 2.4.3: as `ClientCastSpell`'s
+        ulong itemGuid;  /// 2.4.3: the item used
+    }
     SpellTargets targets;
 }
 

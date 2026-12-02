@@ -2026,8 +2026,10 @@ final class Pets
             castSpell(spell);
             me.deliver(imported!"dmangos.protocol.combat".aiReaction(pet.guid, 2)); // AI_REACTION_HOSTILE
         }
-        else // why not, to the owner (`Spell::SendCastResult` of a pet's cast)
-            me.deliver(castResultPacket(spell, pet.ai.castRefusal, info));
+        else // why not, to the owner (`Spell::SendCastResult` of a pet's cast; 2.4.3 has its own opcode, no cast count)
+        {
+            me.deliver(imported!"dmangos.protocol.spell".petCastFailed(spell, pet.ai.castRefusal, info));
+        }
     }
 
     /// The client casts a spell from the pet's spellbook.

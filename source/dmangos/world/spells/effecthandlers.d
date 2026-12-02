@@ -860,7 +860,7 @@ final class SpellEffects
         const spell = env.worldData.spells.spell(spellId);
         if (spell is null)
             return;
-        auto targets = SpellTargets(cast(ushort)(TargetFlags.unit | TargetFlags.sourceLocation | TargetFlags.destLocation),
+        auto targets = SpellTargets(cast(imported!"dmangos.world.spells.casting".TargetMask)(TargetFlags.unit | TargetFlags.sourceLocation | TargetFlags.destLocation),
             victim);
         targets.source = targets.dest = [go.position.x, go.position.y, go.position.z];
         me.spells.castSpell(spell, targets, true, 0);

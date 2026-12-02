@@ -529,7 +529,7 @@ package(dmangos.world):
             const result = me.spells.checkCast(spell, targets, false, tradeSide.spellItemEntry, true);
             if (result != SpellCastResult.ok)
             {
-                me.deliver(castResultPacket(spell.id, result, spell));
+                me.spells.deliverCastResult(spell.id, result, spell);
                 ready = false;
             }
         }
