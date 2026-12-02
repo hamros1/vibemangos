@@ -2,3 +2,6 @@
 -- honor and arena points, 2.4.3's currencies (CMaNGOS-tbc `characters.totalHonorPoints`, `arenaPoints`).
 ALTER TABLE characters ADD COLUMN IF NOT EXISTS honor_currency INT UNSIGNED NOT NULL DEFAULT 0;
 ALTER TABLE characters ADD COLUMN IF NOT EXISTS arena_currency INT UNSIGNED NOT NULL DEFAULT 0;
+-- titles known (a bit each, CharTitles.dbc's bit index) and the one shown (its bit index; 0: none)
+ALTER TABLE characters ADD COLUMN IF NOT EXISTS known_titles BIGINT UNSIGNED NOT NULL DEFAULT 0;
+ALTER TABLE characters ADD COLUMN IF NOT EXISTS chosen_title INT UNSIGNED NOT NULL DEFAULT 0;

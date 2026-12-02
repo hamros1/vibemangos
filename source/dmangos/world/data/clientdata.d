@@ -256,6 +256,16 @@ struct ItemRandomSuffixEntry
 /// ditto
 enum itemRandomSuffixFormat = "nxxxxxxxxxxxxxxxxxxiiiiii";
 
+/// 2.4.3's `CharTitles.dbc`: a title, and its bit in the known titles.
+struct CharTitlesEntry
+{
+    uint id;
+    uint bitIndex;
+}
+
+/// ditto
+enum charTitlesFormat = "nxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxi";
+
 /// 2.4.3's `ItemExtendedCost.dbc`: what an item costs beside money (honor, arena points, items, a rating).
 struct ItemExtendedCostEntry
 {
@@ -828,6 +838,9 @@ final class ClientData
     /// ditto
     @DbcFile(imported!"dmangos.clientversion".isTbc ? "RandPropPoints" : "RandPropPoints (2.4.3's only)", false)
         DbcStore!(RandPropPointsEntry, randPropPointsFormat) randPropPoints;
+    /// ditto
+    @DbcFile(imported!"dmangos.clientversion".isTbc ? "CharTitles" : "CharTitles (2.4.3's only)", false)
+        DbcStore!(CharTitlesEntry, charTitlesFormat) charTitles;
     /// ditto
     @DbcFile(imported!"dmangos.clientversion".isTbc ? "ItemExtendedCost" : "ItemExtendedCost (2.4.3's only)", false)
         DbcStore!(ItemExtendedCostEntry, itemExtendedCostFormat) itemExtendedCosts;

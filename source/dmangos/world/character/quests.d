@@ -97,12 +97,28 @@ enum DialogStatus : ubyte
     chat = 2,
     incomplete = 3,
     rewardRep = 4,
+    availableRep = imported!"dmangos.clientversion".isTbc ? 5 : 4, /// 2.4.3's daily's blue "!" (1.12: none, as `rewardRep`)
     available = imported!"dmangos.clientversion".isTbc ? 6 : 5,
     rewardOld = imported!"dmangos.clientversion".isTbc ? 7 : 6, /// the yellow "?" without the minimap's dot
     reward2 = imported!"dmangos.clientversion".isTbc ? 8 : 7,   /// the yellow "?" with it
 }
 
 /// Bits of the `QuestFlags` column.
+/// 2.4.3's `QUEST_FLAGS_DAILY`.
+enum uint questFlagDaily = 0x1000;
+/// 2.4.3: the dailies a player may do in a day (CMaNGOS-tbc `PLAYER_MAX_DAILY_QUESTS`).
+enum uint maxDailyQuests = 25;
+
+/**
+ * 2.4.3: the day a daily quest done at `unixTime` counts for: days begin at 6 o'clock (CMaNGOS-tbc's daily reset
+ * hour). A daily done keeps its day in its status's `timer` (`QuestStatus`), which a rewarded quest has no use for.
+ */
+long dailyDay(long unixTime) pure nothrow @nogc @safe
+{
+    enum long resetHour = 6;
+    return (unixTime - resetHour * 3600) / 86_400;
+}
+
 enum uint questFlagStayAlive = 0x01, questFlagPartyAccept = 0x02, questFlagSharable = 0x08, questFlagHiddenRewards = 0x200,
     questFlagAutoRewarded = 0x400;
 
@@ -183,6 +199,7 @@ struct Quest
     uint completeScript;      /// `dbscripts_on_quest_end` when it is rewarded
     uint rewMailTemplateId;   /// a letter (`MailTemplate.dbc`, items from `mail_loot_template`) after it is rewarded ...
     uint rewMailDelaySecs;    /// ... this many seconds after
+    uint charTitleId;         /// 2.4.3's `CharTitleId`: the title it gives (`CharTitles.dbc`)
 
     // What loading works out (`QuestData.link`).
     int[] prevQuests;         /// quests that must be done first (negative: be on), from `PrevQuestId` and others' `NextQuestId`
@@ -197,6 +214,12 @@ struct Quest
     @property bool repeatable() const pure nothrow @nogc @safe
     {
         return (specialFlags & specialRepeatable) != 0;
+    }
+
+    /// 2.4.3: whether it is a daily quest (`QUEST_FLAGS_DAILY`): once a day, 25 dailies a day.
+    @property bool daily() const pure nothrow @nogc @safe
+    {
+        return isTbc && (questFlags & questFlagDaily) != 0;
     }
 
     /// It asks for items.
@@ -406,7 +429,8 @@ enum questQuery = "SELECT entry, Method, ZoneOrSort, MinLevel, MaxLevel, QuestLe
     ~ "OfferRewardEmote3, OfferRewardEmote4, OfferRewardEmoteDelay1, OfferRewardEmoteDelay2, OfferRewardEmoteDelay3, "
     ~ "OfferRewardEmoteDelay4, RewRepFaction1, RewRepFaction2, RewRepFaction3, RewRepFaction4, RewRepFaction5, "
     ~ "RewRepValue1, RewRepValue2, RewRepValue3, RewRepValue4, RewRepValue5, RequiredMinRepFaction, "
-    ~ "RequiredMinRepValue, RequiredMaxRepFaction, RequiredMaxRepValue, StartScript, CompleteScript, RewMailTemplateId, RewMailDelaySecs FROM quest_template";
+    ~ "RequiredMinRepValue, RequiredMaxRepFaction, RequiredMaxRepValue, StartScript, CompleteScript, RewMailTemplateId, RewMailDelaySecs"
+    ~ (imported!"dmangos.clientversion".isTbc ? ", CharTitleId" : ", 0") ~ " FROM quest_template";
 
 /// One row of `questQuery`.
 struct QuestRow
@@ -440,6 +464,7 @@ struct QuestRow
     int requiredMaxRepValue;
     uint startScript, completeScript;
     uint rewMailTemplateId, rewMailDelaySecs;
+    uint charTitleId;
 
     Quest toQuest() const
     {
@@ -452,7 +477,7 @@ struct QuestRow
                 "rewMoneyMaxLevel", "rewSpell", "rewSpellCast", "pointMapId", "pointX", "pointY", "pointOpt",
                 "incompleteEmote", "incompleteEmoteDelay", "completeEmote", "completeEmoteDelay",
                 "requiredMinRepFaction", "requiredMinRepValue", "requiredMaxRepFaction", "requiredMaxRepValue",
-                "startScript", "completeScript", "rewMailTemplateId", "rewMailDelaySecs"])
+                "startScript", "completeScript", "rewMailTemplateId", "rewMailDelaySecs", "charTitleId"])
             __traits(getMember, q, f) = __traits(getMember, this, f);
         q.objectiveText = [ot1, ot2, ot3, ot4];
         q.reqItemId = [ri1, ri2, ri3, ri4];

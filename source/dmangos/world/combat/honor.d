@@ -522,6 +522,25 @@ final class Honor
     /// ditto
     package(dmangos.world) @property uint arenaCurrency() const { return honorStored.arenaCurrency; }
 
+    /// 2.4.3: the title of bit `bitIndex` (`CharTitles.dbc`) learned: known, and the client told.
+    package(dmangos.world) void learnTitle(uint bitIndex)
+    {
+        if (bitIndex == 0 || bitIndex >= 64 || (honorStored.knownTitles & (1UL << bitIndex)))
+            return;
+        honorStored.knownTitles |= 1UL << bitIndex;
+        me.deliver(imported!"dmangos.protocol.login".titleEarned(bitIndex, true));
+        update();
+    }
+
+    /// 2.4.3: the player shows a title it knows (by its bit; -1 or 0: none) (CMaNGOS-tbc `HandleSetTitleOpcode`).
+    @Handles(Opcode.CMSG_SET_TITLE, WorldState.inWorld)
+    void handleSetTitle(const imported!"dmangos.protocol.packet".ClientWord request)
+    {
+        const bit = cast(int) request.value;
+        honorStored.chosenTitle = bit > 0 && bit < 64 && (honorStored.knownTitles & (1UL << bit)) ? bit : 0;
+        update();
+    }
+
     /// Kills of the player `victim` today, before this one.
     private uint killsTodayOf(uint victim)
     {
@@ -649,6 +668,8 @@ final class Honor
             v.set!PLAYER_FIELD_LIFETIME_HONORABLE_KILLS(t.lifetimeKills);
             v.set!PLAYER_FIELD_HONOR_CURRENCY(honorStored.honorCurrency);
             v.set!PLAYER_FIELD_ARENA_CURRENCY(honorStored.arenaCurrency);
+            v.set!PLAYER__FIELD_KNOWN_TITLES(honorStored.knownTitles);
+            v.set!PLAYER_CHOSEN_TITLE(honorStored.chosenTitle);
             me.flushPlayerChanges();
             return;
         }

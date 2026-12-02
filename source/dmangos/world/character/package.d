@@ -329,7 +329,7 @@ final class Character : OnlinePlayer, Looter
         scriptHooks = new ScriptHooks(this, context, env, players, remoteSpells, scripting, scripts);
         classRules = new ClassRules(this, context, env, groups);
         auras = new PlayerAuras(this, cluster, context, env, fleet, groups, players, scripts);
-        quests = new QuestLog(this, context, env, groupRelay, groups, players, scripting, scripts);
+        quests = new QuestLog(this, context, env, groupRelay, groups, players, scripting, scripts, honor);
         npcs = new NpcServices(this, cluster, context, env, ids, scripting);
         effects = new SpellEffects(this, env, fleet, ids, players);
         melee = new Melee(this, context, env, groups, scripting);
