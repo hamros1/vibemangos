@@ -268,6 +268,8 @@ private:
         case Opcode.SMSG_AUTH_RESPONSE:
             if (body_.length == 0 || body_[0] != AuthResponse.AUTH_OK)
                 return fail(body_.length && body_[0] == AuthResponse.AUTH_WAIT_QUEUE ? "queued" : "authentication refused");
+            static if (imported!"dmangos.clientversion".isTbc) // as the 2.4.3 client does, first
+                send(Opcode.CMSG_REALM_SPLIT, [ubyte(0xFF), 0xFF, 0xFF, 0xFF]);
             send(Opcode.CMSG_CHAR_ENUM, null);
             state_ = State.enumerated;
             break;

@@ -602,6 +602,8 @@ enum Opcode : uint
     MSG_SET_DUNGEON_DIFFICULTY = 0x329,
     SMSG_INSTANCE_DIFFICULTY = 0x33B, /// (1.12's `SMSG_DEFENSE_MESSAGE` number: 2.4.3 moved that one down)
     MSG_MOVE_SET_FLIGHT_SPEED = 0x37E,
+    SMSG_REALM_SPLIT = 0x38B,
+    CMSG_REALM_SPLIT = 0x38C, /// the client asks, at the character screen, whether its realm is being split
     MSG_MOVE_SET_FLIGHT_BACK_SPEED = 0x380,
     SMSG_FORCE_FLIGHT_SPEED_CHANGE = 0x381,
     CMSG_FORCE_FLIGHT_SPEED_CHANGE_ACK = 0x382,
@@ -612,8 +614,9 @@ enum Opcode : uint
     SMSG_SEND_UNLEARN_SPELLS = 0x41D,
 }
 
-/// One past the highest opcode a 1.12 client uses.
-enum uint numMessageTypes = 0x33C;
+/// One past the highest opcode the build's client uses: 1.12's 0x33C, 2.4.3's 0x424 (CMaNGOS-tbc `NUM_MSG_TYPES`). A
+/// header naming one past it is malformed.
+enum uint numMessageTypes = imported!"dmangos.clientversion".isTbc ? 0x424 : 0x33C;
 
 /// Result codes of `SMSG_AUTH_RESPONSE` (the AUTH_* range of the response codes).
 enum AuthResponse : ubyte

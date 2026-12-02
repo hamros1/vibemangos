@@ -44,6 +44,13 @@ mixin template CharacterScreenHandlers()
     import dmangos.world.data.worlddata : toLowerName;
 
 private:
+    /// 2.4.3's client asks whether its realm is being split, on the character screen: it is not (`realmSplit`).
+    @Handles(Opcode.CMSG_REALM_SPLIT, WorldState.characterScreen)
+    void handleRealmSplit(ref imported!"dmangos.bytes".ByteReader request)
+    {
+        deliver(imported!"dmangos.protocol.login".realmSplit(request.remaining >= 4 ? request.read!uint : 0));
+    }
+
     @Handles(Opcode.CMSG_CHAR_ENUM, WorldState.characterScreen)
     void handleCharEnum()
     {
