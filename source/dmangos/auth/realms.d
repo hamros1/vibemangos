@@ -17,7 +17,8 @@ import std.format : format;
 
 import dmangos.log;
 import dmangos.auth.accounts : AccountLevel, toAccountLevel;
-import dmangos.protocol.grunt : findBuild, RealmEntry, RealmFlags, RealmType, ServerRealmList;
+import dmangos.protocol.grunt : findBuild, RealmEntry, RealmEntryTbc, RealmFlags, RealmType, ServerRealmList, ServerRealmListTbc,
+    tbcRealmBuild;
 
 /// One row of the `realmlist` table, in its column order.
 struct RealmRecord
@@ -145,6 +146,31 @@ ServerRealmList buildRealmList(const(Realm)[] realms, ushort build, AccountLevel
     return list;
 }
 
+/**
+ * The realm list as a 2.4.3 client reads it (`ServerRealmListTbc`): the same realms, shown the same way, but the build
+ * goes after the realm that names it (the client shows it), not into its name, and the realm's category is its own
+ * (`Cfg_Categories.dbc` of 2.x: CMaNGOS sends the zone as it is).
+ */
+ServerRealmListTbc buildRealmListTbc(const(Realm)[] realms, ushort build, AccountLevel level,
+    const ubyte[uint] characters)
+{
+    ServerRealmListTbc list;
+    foreach (ref realm; realms)
+    {
+        if (level == AccountLevel.player && realm.allowedLevel > AccountLevel.player)
+            continue;
+        const buildSupported = realm.builds.canFind(build);
+        ubyte flags = realm.flags;
+        if (!buildSupported || realm.allowedLevel > level)
+            flags |= RealmFlags.offline;
+        const shown = buildSupported ? build : (realm.builds.length ? realm.builds[0] : 0);
+        list.realms ~= RealmEntryTbc(cast(ubyte) realm.icon, 0, flags, realm.name, realm.address, realm.population,
+            characters.get(realm.id, 0), realm.timezone, 0x2C,
+            flags & RealmFlags.specifyBuild ? tbcRealmBuild(findBuild(shown)) : null);
+    }
+    return list;
+}
+
 /// The realm list, reloaded from the database at a fixed interval.
 final class RealmCache
 {
@@ -219,4 +245,17 @@ unittest
     assert(moderator.realms.length == 3 && (moderator.realms[1].flags & RealmFlags.offline));
     const gm = buildRealmList(realms, 5875, AccountLevel.gameMaster, null);
     assert(!(gm.realms[1].flags & RealmFlags.offline));
+}
+
+/// The 2.4.3 list: the build after a realm that names it, not in its name; a 1.12 realm offline to a 2.4.3 client.
+unittest
+{
+    import dmangos.protocol.grunt : tbcRealmBuild;
+
+    auto realms = [Realm(1, "Outland", "127.0.0.1:8085", 1, RealmFlags.specifyBuild, 1, AccountLevel.player, 0, [8606]),
+        Realm(2, "Azeroth", "127.0.0.1:8086", 1, 0, 1, AccountLevel.player, 0, [5875])];
+    const list = buildRealmListTbc(realms, 8606, AccountLevel.player, [1u: ubyte(2)]);
+    assert(list.realms.length == 2 && list.realms[0].name == "Outland" && list.realms[0].characters == 2);
+    assert(list.realms[0].build == tbcRealmBuild(findBuild(8606)) && !(list.realms[0].flags & RealmFlags.offline));
+    assert(list.realms[1].flags & RealmFlags.offline, "a 1.12 realm");
 }

@@ -1,7 +1,9 @@
 /**
- * Wire definitions of the 1.12.x login protocol (sometimes called "grunt"): the login server's side of the client
- * protocol (docs/PROTOCOL.md). What another client version changes here: the logon proof's reply, the realm list's
- * entries, the builds.
+ * Wire definitions of the login protocol (sometimes called "grunt"): the login server's side of the client protocol
+ * (docs/PROTOCOL.md), for 1.12.x and 2.4.3 (docs/VERSIONS.md). What 2.4.3 changes: the logon proof's reply (account
+ * flags, a survey, more flags: `ServerLogonProofTbc`), the reconnect proof's (two bytes more), the realm list (a byte
+ * for the realm type, a lock, the build after the address instead of in the name, a 16-bit count:
+ * `ServerRealmListTbc`). As the emulators read the clients (CMaNGOS's realmd, `AuthSocket`): no other source exists.
  *
  * Each packet is a plain struct, (de)serialized by
  * `dmangos.serialization`. Fixed-size packets `static assert` their
@@ -95,7 +97,14 @@ immutable ClientBuild[] supportedBuilds = [
     ClientBuild(5875, "1.12.1", 1, 12, 1),
     ClientBuild(6005, "1.12.2", 1, 12, 2),
     ClientBuild(6141, "1.12.3", 1, 12, 3),
+    ClientBuild(8606, "2.4.3", 2, 4, 3),
 ];
+
+/// Whether `build` speaks 2.x's login packets (`ServerLogonProofTbc`, `ServerRealmListTbc`).
+bool isTbcBuild(ushort build) pure nothrow @nogc @safe
+{
+    return build >= 8606;
+}
 
 /// The supported build `build`, or an all-zero entry (how an unknown build is shown).
 ClientBuild findBuild(ushort build) pure nothrow @nogc @safe
@@ -237,6 +246,20 @@ struct ServerLogonProof
 
 static assert(wireSize!ServerLogonProof + 1 == 26);
 
+/// Successful reply to a logon proof, for 2.4.3.
+struct ServerLogonProofTbc
+{
+    mixin ServerPacket!(Opcode.logonProof);
+
+    AuthResult result = AuthResult.success;
+    ubyte[proofLength] serverProof; /// M2
+    uint accountFlags = 0x00800000; /// `ACCOUNT_FLAG_PROPASS`, as CMaNGOS sends
+    uint surveyId = 0;
+    ushort unknownFlags = 0;
+}
+
+static assert(wireSize!ServerLogonProofTbc + 1 == 32);
+
 /// Failed logon proof for builds 5875 and 6005.
 struct ServerLogonProofFailure
 {
@@ -276,6 +299,17 @@ struct ServerReconnectProof
 
 static assert(wireSize!ServerReconnectProof + 1 == 2);
 
+/// Successful reply to a reconnect proof, for 2.4.3: two bytes more.
+struct ServerReconnectProofTbc
+{
+    mixin ServerPacket!(Opcode.reconnectProof);
+
+    AuthResult result = AuthResult.success;
+    ushort padding = 0;
+}
+
+static assert(wireSize!ServerReconnectProofTbc + 1 == 4);
+
 /// One realm in the realm list, in the 1.12 layout.
 struct RealmEntry
 {
@@ -297,6 +331,37 @@ struct RealmEntry
     uint unused = 0;
     @LengthPrefix!ubyte RealmEntry[] realms;
     ushort trailer = 2;
+}
+
+/// One realm in the realm list, in the 2.4.3 layout.
+struct RealmEntryTbc
+{
+    ubyte type;               /// `RealmType`
+    ubyte locked;             /// 1: the realm is locked
+    ubyte flags;              /// `RealmFlags` combined with bitwise or.
+    @CString string name;
+    @CString string address;  /// "host:port" of the world server
+    float population = 0;
+    ubyte characters;
+    ubyte timezone;           /// Realm category (`Cfg_Categories.dbc`).
+    ubyte unknown = 0x2C;     /// as CMaNGOS sends ("may be realm number/id?")
+    @Remainder ubyte[] build; /// with `RealmFlags.specifyBuild`: major, minor, patch, then the build (`tbcRealmBuild`)
+}
+
+/// `RealmEntryTbc.build` for `build`.
+ubyte[] tbcRealmBuild(const ClientBuild build) pure nothrow @safe
+{
+    return [build.major, build.minor, build.patch, cast(ubyte) build.build, cast(ubyte)(build.build >> 8)];
+}
+
+/// Realm list, for 2.4.3.
+@SizePrefixed struct ServerRealmListTbc
+{
+    mixin ServerPacket!(Opcode.realmList);
+
+    uint unused = 0;
+    @LengthPrefix!ushort RealmEntryTbc[] realms;
+    ushort trailer = 0x10;
 }
 
 /// Encodes a server packet: opcode, then the size if `@SizePrefixed`, then the body.
@@ -353,5 +418,36 @@ unittest
     assert(reader.read!ubyte == 1); // timezone
     assert(reader.read!ubyte == 0); // unknown
     assert(reader.read!ushort == 2);
+    assert(reader.empty);
+}
+
+// The 2.4.3 packets: a 32-byte logon proof, a 4-byte reconnect proof, and its realm list (the realm type in a byte, a
+// lock, a 16-bit count, the build after a realm that names it, 0x10 last).
+unittest
+{
+    static assert(versionName(8606) == "2.4.3" && isTbcBuild(8606) && !isTbcBuild(6141));
+    ServerLogonProofTbc proof;
+    proof.serverProof[] = 0xAA;
+    const bytes = encode(proof);
+    assert(bytes.length == 32 && bytes[0] == Opcode.logonProof && bytes[2] == 0xAA);
+    assert(bytes[22 .. 26] == [0x00, 0x00, 0x80, 0x00], "the account flags");
+    assert(encode(ServerReconnectProofTbc()) == [ubyte(0x03), 0, 0, 0]);
+
+    ServerRealmListTbc list;
+    list.realms = [RealmEntryTbc(RealmType.pvp, 0, RealmFlags.specifyBuild, "Test", "127.0.0.1:8085", 1.0f, 3, 1, 0x2C,
+        tbcRealmBuild(findBuild(8606)))];
+    const realmList = encode(list);
+    auto reader = ByteReader(realmList);
+    assert(reader.read!ubyte == Opcode.realmList);
+    assert(reader.read!ushort == realmList.length - 3);
+    assert(reader.read!uint == 0);
+    assert(reader.read!ushort == 1);
+    assert(reader.read!ubyte == RealmType.pvp);
+    assert(reader.read!ubyte == 0);
+    assert(reader.read!ubyte == RealmFlags.specifyBuild);
+    assert(reader.readCString() == "Test" && reader.readCString() == "127.0.0.1:8085");
+    assert(reader.read!float == 1.0f && reader.read!ubyte == 3 && reader.read!ubyte == 1 && reader.read!ubyte == 0x2C);
+    assert(reader.read!ubyte == 2 && reader.read!ubyte == 4 && reader.read!ubyte == 3 && reader.read!ushort == 8606);
+    assert(reader.read!ushort == 0x10);
     assert(reader.empty);
 }
