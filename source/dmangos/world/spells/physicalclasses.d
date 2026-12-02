@@ -27,11 +27,13 @@ final class PhysicalClasses
     import dmangos.bytes;
 
     private Character me;
+    private imported!"dmangos.world.core.worldenvironment".WorldEnvironment env;
 
     ///
-    this(Character me)
+    this(Character me, imported!"dmangos.world.core.worldenvironment".WorldEnvironment env)
     {
         this.me = me;
+        this.env = env;
     }
 
     import dmangos.world.spells.physicalclasses : procOnTrapActivation;
@@ -199,6 +201,16 @@ final class PhysicalClasses
                 if ((aura.effects & (1 << k)) && aura.type(k) == AuraType.overrideClassScripts
                         && aura.misc(k) >= 831 && aura.misc(k) <= 835)
                     kept = (aura.misc(k) - 830) * 50; // rage in tenths
+        // 2.4.3: Tactical Mastery and Stance Mastery are passives of no script: the first effects of every warrior
+        // spell known of their icon (139), together (CMaNGOS-tbc `HandleAuraModShapeshift`)
+        static if (imported!"dmangos.clientversion".isTbc)
+        {
+            enum uint warriorFamily = 4, masteryIcon = 139;
+            foreach (id; me.player.spells)
+                if (const known = env.worldData.spells.spell(id))
+                    if (known.casting.spellFamilyName == warriorFamily && known.casting.spellIconId == masteryIcon)
+                        kept += known.simpleValue(0) * 10;
+        }
         const rage = cast(int) me.player.values.get!UNIT_FIELD_POWER1(Power.rage);
         if (rage > kept)
             me.player.modifyPower(Power.rage, kept - rage);
