@@ -17,12 +17,14 @@ Packet updateWorldState(uint state, uint value)
     return Packet(Opcode.SMSG_UPDATE_WORLD_STATE, w.data);
 }
 
-/// `SMSG_INIT_WORLD_STATES`: the world states of `zone` on `map`, as (state, value) pairs.
-Packet initWorldStates(uint map, uint zone, const(uint[2])[] states)
+/// `SMSG_INIT_WORLD_STATES`: the world states of `zone` on `map`, as (state, value) pairs (2.4.3 names the area too).
+Packet initWorldStates(uint map, uint zone, const(uint[2])[] states, uint area = 0)
 {
     ByteWriter w;
     w.put(map);
     w.put(zone);
+    static if (imported!"dmangos.clientversion".isTbc)
+        w.put(area);
     w.put(cast(ushort) states.length);
     foreach (s; states)
     {

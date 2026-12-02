@@ -599,6 +599,8 @@ enum Opcode : uint
 
     // 2.4.3's own (docs/VERSIONS.md: of the 580 above, 575 have the same number in 2.4.3; `SMSG_DEFENSE_MESSAGE` is
     // one less there; the 1.12 friend lists and `CMSG_MEETINGSTONE_LEAVE` are gone). Sent only by the 2.4.3 build.
+    MSG_SET_DUNGEON_DIFFICULTY = 0x329,
+    SMSG_INSTANCE_DIFFICULTY = 0x33B, /// (1.12's `SMSG_DEFENSE_MESSAGE` number: 2.4.3 moved that one down)
     MSG_MOVE_SET_FLIGHT_SPEED = 0x37E,
     MSG_MOVE_SET_FLIGHT_BACK_SPEED = 0x380,
     SMSG_FORCE_FLIGHT_SPEED_CHANGE = 0x381,
@@ -606,6 +608,8 @@ enum Opcode : uint
     SMSG_FORCE_FLIGHT_BACK_SPEED_CHANGE = 0x383,
     CMSG_FORCE_FLIGHT_BACK_SPEED_CHANGE_ACK = 0x384,
     SMSG_UPDATE_COMBO_POINTS = 0x39D, /// the combo points and their target (1.12: player fields)
+    SMSG_FEATURE_SYSTEM_STATUS = 0x3C8,
+    SMSG_SEND_UNLEARN_SPELLS = 0x41D,
 }
 
 /// One past the highest opcode a 1.12 client uses.
@@ -788,7 +792,8 @@ bool uniqueValues(E, aliases...)()
     return true;
 }
 
-static assert(uniqueValues!(Opcode)(), "two opcodes share a value");
+static assert(uniqueValues!(Opcode, imported!"dmangos.clientversion".isTbc ? "" : "SMSG_INSTANCE_DIFFICULTY")(),
+    "two opcodes share a value"); // (1.12 has no instance difficulty: its number is 1.12's defense message's)
 static assert(uniqueValues!(CharacterResponse, "CHAR_DELETE_FAILED_GUILD_LEADER")(),
     "two character responses share a value");
 

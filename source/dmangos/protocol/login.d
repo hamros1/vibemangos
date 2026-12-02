@@ -8,7 +8,7 @@ import std.bitmanip : nativeToBigEndian, nativeToLittleEndian;
 import std.exception : enforce;
 
 import dmangos.bytes;
-import dmangos.protocol.packet : ServerPacket;
+import dmangos.protocol.packet : Packet, ServerPacket;
 import dmangos.serialization;
 import dmangos.world.session.crypt : HeaderCrypt, serverHeaderLength;
 import dmangos.world.session.opcodes;
@@ -67,3 +67,36 @@ struct ServerTriggerCinematic
     uint sequence;
 }
 
+
+// 2.4.3's own login packets (CMaNGOS-tbc `HandlePlayerLogin`, `SendInitialPacketsBeforeAddToMap`).
+
+/// `MSG_SET_DUNGEON_DIFFICULTY`: the dungeon difficulty (0 normal), and whether its player is in a group.
+Packet dungeonDifficulty(uint difficulty, bool inGroup)
+{
+    ByteWriter w;
+    w.put(difficulty);
+    w.put(uint(1));
+    w.put(uint(inGroup));
+    return Packet(Opcode.MSG_SET_DUNGEON_DIFFICULTY, w.data);
+}
+
+/// `SMSG_FEATURE_SYSTEM_STATUS` (2.2.0): complaints enabled (and ignoring the complained-of), voice chat off.
+Packet featureSystemStatus()
+{
+    return Packet(Opcode.SMSG_FEATURE_SYSTEM_STATUS, [ubyte(2), ubyte(0)]);
+}
+
+/// `SMSG_INSTANCE_DIFFICULTY`: the difficulty of the map the player is on.
+Packet instanceDifficulty(uint difficulty)
+{
+    ByteWriter w;
+    w.put(difficulty);
+    w.put(uint(0));
+    return Packet(Opcode.SMSG_INSTANCE_DIFFICULTY, w.data);
+}
+
+/// `SMSG_SEND_UNLEARN_SPELLS`: the spells to unlearn (none).
+Packet unlearnSpells()
+{
+    return Packet(Opcode.SMSG_SEND_UNLEARN_SPELLS, [ubyte(0), 0, 0, 0]);
+}

@@ -12,8 +12,8 @@ import dmangos.serialization;
 import dmangos.world.session.opcodes;
 import dmangos.world.session.packets; // the other groups' types
 
-/// Reputation list entries (64 in 1.12).
-enum reputationListSize = 64;
+/// Reputation list entries (64 in 1.12, 128 in 2.4.3: CMaNGOS-tbc `SendInitialReputations`).
+enum reputationListSize = imported!"dmangos.clientversion".isTbc ? 128 : 64;
 
 /// One faction of `SMSG_INITIALIZE_FACTIONS`.
 struct FactionState

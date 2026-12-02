@@ -97,3 +97,42 @@ struct ClientPlayerName
 {
     @CString string name;
 }
+
+/**
+ * `SMSG_CONTACT_LIST` (2.4.3, on 1.12's `SMSG_FRIEND_LIST` number): friends and ignored players in one list, each with
+ * its flags (1 friend, 2 ignored) and a note (none kept yet), a friend with its state (CMaNGOS-tbc `SendSocialList`).
+ */
+Packet contactList(const(Friend)[] friends, const(ulong)[] ignored)
+{
+    enum uint friendFlag = 0x1, ignoredFlag = 0x2;
+    ByteWriter w;
+    w.put((friends.length ? friendFlag : 0) | (ignored.length ? ignoredFlag : 0)); // which lists it holds
+    w.put(cast(uint)(friends.length + ignored.length));
+    foreach (ref f; friends)
+    {
+        w.put(f.guid);
+        w.put(friendFlag);
+        w.putCString("");
+        w.put(cast(ubyte) f.info.status);
+        if (f.info.status != FriendStatus.offline)
+        {
+            w.put(f.info.area);
+            w.put(f.info.level);
+            w.put(f.info.classId);
+        }
+    }
+    foreach (guid; ignored)
+    {
+        w.put(guid);
+        w.put(ignoredFlag);
+        w.putCString("");
+    }
+    return Packet(Opcode.SMSG_FRIEND_LIST, w.data);
+}
+
+unittest
+{
+    const packet = contactList([Friend(7, FriendInfo(FriendStatus.offline))], [9]);
+    assert(packet.body_ == [3, 0, 0, 0, 2, 0, 0, 0, 7, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0,
+        9, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0]);
+}

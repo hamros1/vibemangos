@@ -12,11 +12,11 @@ import dmangos.serialization;
 import dmangos.world.session.opcodes;
 import dmangos.world.session.packets; // the other groups' types
 
-/// `SMSG_ACTION_BUTTONS`: 120 packed buttons.
+/// `SMSG_ACTION_BUTTONS`: the packed buttons (120 in 1.12, 132 in 2.4.3).
 struct ServerActionButtons
 {
     mixin ServerPacket!(Opcode.SMSG_ACTION_BUTTONS);
-    uint[120] buttons;
+    uint[imported!"dmangos.world.core.defines".maxActionButtons] buttons;
 }
 
 /// `SMSG_TUTORIAL_FLAGS`: 256 bits, one per tutorial seen.

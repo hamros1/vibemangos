@@ -116,8 +116,8 @@ enum ubyte buybackSlotStart = 69, buybackSlotEnd = 81;             ///
 enum ubyte keyringSlotStart = 81, keyringSlotEnd = 97;             ///
 enum playerSlots = keyringSlotEnd;                                  /// positions of bag 0 creation uses
 
-/// Number of action bar buttons.
-enum maxActionButtons = 120;
+/// Number of action bar buttons: 120 in 1.12, 132 in 2.4.3 (CMaNGOS-tbc `MAX_ACTION_BUTTONS`).
+enum maxActionButtons = imported!"dmangos.clientversion".isTbc ? 132 : 120;
 
 /// What an action button holds: a spell, a macro or an item.
 enum ActionButtonType : ubyte
