@@ -34,7 +34,8 @@ struct ServerNameQueryResponse
 struct ClientItemQuerySingle
 {
     uint entry;
-    ulong guid;
+    static if (!imported!"dmangos.clientversion".isTbc)
+        ulong guid; /// (1.12's: 2.4.3 asks by the entry alone)
 }
 
 /// `SMSG_ITEM_QUERY_SINGLE_RESPONSE`; the body is built by `dmangos.world.session.queries`.

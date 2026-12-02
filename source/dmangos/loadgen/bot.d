@@ -317,6 +317,9 @@ private:
             nextMove = now + uniform(0, 2000, rng).msecs;
             nextChat = now + (plan.chatEvery > Duration.zero ? randomInterval(plan.chatEvery) : Duration.zero);
             nextPing = now + uniform(0, 30_000, rng).msecs;
+            // As a 2.4.3 client does, it asks about an item it sees (by its entry alone: the Worn Shortsword).
+            static if (imported!"dmangos.clientversion".isTbc)
+                send(Opcode.CMSG_ITEM_QUERY_SINGLE, [ubyte(25), 0, 0, 0]);
             break;
         case Opcode.SMSG_NEW_WORLD:
             // A teleport to another map: acknowledged as the client does once it has loaded it.

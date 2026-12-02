@@ -603,6 +603,8 @@ enum Opcode : uint
     SMSG_INSTANCE_DIFFICULTY = 0x33B, /// (1.12's `SMSG_DEFENSE_MESSAGE` number: 2.4.3 moved that one down)
     MSG_MOVE_SET_FLIGHT_SPEED = 0x37E,
     SMSG_REALM_SPLIT = 0x38B,
+    SMSG_TIME_SYNC_REQ = 0x390, /// (2.4's) the server asks the client's time, by a counter
+    CMSG_TIME_SYNC_RESP = 0x391,
     CMSG_REALM_SPLIT = 0x38C, /// the client asks, at the character screen, whether its realm is being split
     MSG_MOVE_SET_FLIGHT_BACK_SPEED = 0x380,
     SMSG_FORCE_FLIGHT_SPEED_CHANGE = 0x381,
@@ -659,56 +661,58 @@ enum CharacterLoginFailure : ubyte
 }
 
 /// Result codes of `SMSG_CHAR_CREATE` and `SMSG_CHAR_DELETE` (the CHAR_* range of the response codes).
+/// (2.4.3 renumbered them: CMaNGOS-tbc `ResponseCodes`.)
 enum CharacterResponse : ubyte
 {
-    CHAR_CREATE_IN_PROGRESS = 0x2D,
-    CHAR_CREATE_SUCCESS = 0x2E,
-    CHAR_CREATE_ERROR = 0x2F,
-    CHAR_CREATE_FAILED = 0x30,
-    CHAR_CREATE_NAME_IN_USE = 0x31,
-    CHAR_CREATE_PVP_TEAMS_VIOLATION = 0x33,
-    CHAR_CREATE_SERVER_LIMIT = 0x34,
-    CHAR_CREATE_ACCOUNT_LIMIT = 0x35,
+    CHAR_CREATE_IN_PROGRESS = imported!"dmangos.clientversion".isTbc ? 0x2E : 0x2D,
+    CHAR_CREATE_SUCCESS = imported!"dmangos.clientversion".isTbc ? 0x2F : 0x2E,
+    CHAR_CREATE_ERROR = imported!"dmangos.clientversion".isTbc ? 0x30 : 0x2F,
+    CHAR_CREATE_FAILED = imported!"dmangos.clientversion".isTbc ? 0x31 : 0x30,
+    CHAR_CREATE_NAME_IN_USE = imported!"dmangos.clientversion".isTbc ? 0x32 : 0x31,
+    CHAR_CREATE_PVP_TEAMS_VIOLATION = imported!"dmangos.clientversion".isTbc ? 0x34 : 0x33,
+    CHAR_CREATE_SERVER_LIMIT = imported!"dmangos.clientversion".isTbc ? 0x35 : 0x34,
+    CHAR_CREATE_ACCOUNT_LIMIT = imported!"dmangos.clientversion".isTbc ? 0x36 : 0x35,
     /// In the client's order between NAME_IN_USE and PVP_TEAMS_VIOLATION (as vmangos numbers them). CMaNGOS has
     /// 0x3A, marked unsure, which the client shows as "character deletion failed".
-    CHAR_CREATE_DISABLED = 0x32,
-    CHAR_DELETE_IN_PROGRESS = 0x38,
-    CHAR_DELETE_SUCCESS = 0x39,
-    CHAR_DELETE_FAILED = 0x3A,
-    CHAR_DELETE_FAILED_GUILD_LEADER = 0x3A, /// the same code as `CHAR_DELETE_FAILED`: the real one is not known
+    CHAR_CREATE_DISABLED = imported!"dmangos.clientversion".isTbc ? 0x33 : 0x32,
+    CHAR_DELETE_IN_PROGRESS = imported!"dmangos.clientversion".isTbc ? 0x3A : 0x38,
+    CHAR_DELETE_SUCCESS = imported!"dmangos.clientversion".isTbc ? 0x3B : 0x39,
+    CHAR_DELETE_FAILED = imported!"dmangos.clientversion".isTbc ? 0x3C : 0x3A,
+    CHAR_DELETE_FAILED_GUILD_LEADER = imported!"dmangos.clientversion".isTbc ? 0x3E : 0x3A, /// the same code as `CHAR_DELETE_FAILED`: the real one is not known
 }
 
 /// The kind of a chat message (`SMSG_MESSAGECHAT`, `CMSG_MESSAGECHAT`).
+/// (2.4.3 renumbered them all: CMaNGOS-tbc `ChatMsg`.)
 enum ChatType : uint
 {
-    CHAT_MSG_SAY = 0x00,
-    CHAT_MSG_PARTY = 0x01,
-    CHAT_MSG_RAID = 0x02,
-    CHAT_MSG_GUILD = 0x03,
-    CHAT_MSG_OFFICER = 0x04,
-    CHAT_MSG_YELL = 0x05,
-    CHAT_MSG_WHISPER = 0x06,
-    CHAT_MSG_WHISPER_INFORM = 0x07,
-    CHAT_MSG_EMOTE = 0x08,
-    CHAT_MSG_TEXT_EMOTE = 0x09,
-    CHAT_MSG_SYSTEM = 0x0A,
-    CHAT_MSG_MONSTER_SAY = 0x0B,
-    CHAT_MSG_MONSTER_YELL = 0x0C,
-    CHAT_MSG_MONSTER_EMOTE = 0x0D,
-    CHAT_MSG_CHANNEL = 0x0E,
-    CHAT_MSG_AFK = 0x14,
-    CHAT_MSG_DND = 0x15,
-    CHAT_MSG_BG_SYSTEM_NEUTRAL = 0x52,
-    CHAT_MSG_BG_SYSTEM_ALLIANCE = 0x53,
-    CHAT_MSG_BG_SYSTEM_HORDE = 0x54,
-    CHAT_MSG_BATTLEGROUND = 0x5C,
-    CHAT_MSG_BATTLEGROUND_LEADER = 0x5D,
-    CHAT_MSG_IGNORED = 0x16,
-    CHAT_MSG_MONSTER_WHISPER = 0x1A,
-    CHAT_MSG_RAID_LEADER = 0x57,
-    CHAT_MSG_RAID_WARNING = 0x58,
-    CHAT_MSG_RAID_BOSS_WHISPER = 0x59,
-    CHAT_MSG_RAID_BOSS_EMOTE = 0x5A,
+    CHAT_MSG_SAY = imported!"dmangos.clientversion".isTbc ? 0x1 : 0x00,
+    CHAT_MSG_PARTY = imported!"dmangos.clientversion".isTbc ? 0x2 : 0x01,
+    CHAT_MSG_RAID = imported!"dmangos.clientversion".isTbc ? 0x3 : 0x02,
+    CHAT_MSG_GUILD = imported!"dmangos.clientversion".isTbc ? 0x4 : 0x03,
+    CHAT_MSG_OFFICER = imported!"dmangos.clientversion".isTbc ? 0x5 : 0x04,
+    CHAT_MSG_YELL = imported!"dmangos.clientversion".isTbc ? 0x6 : 0x05,
+    CHAT_MSG_WHISPER = imported!"dmangos.clientversion".isTbc ? 0x7 : 0x06,
+    CHAT_MSG_WHISPER_INFORM = imported!"dmangos.clientversion".isTbc ? 0x9 : 0x07,
+    CHAT_MSG_EMOTE = imported!"dmangos.clientversion".isTbc ? 0xA : 0x08,
+    CHAT_MSG_TEXT_EMOTE = imported!"dmangos.clientversion".isTbc ? 0xB : 0x09,
+    CHAT_MSG_SYSTEM = imported!"dmangos.clientversion".isTbc ? 0x0 : 0x0A,
+    CHAT_MSG_MONSTER_SAY = imported!"dmangos.clientversion".isTbc ? 0xC : 0x0B,
+    CHAT_MSG_MONSTER_YELL = imported!"dmangos.clientversion".isTbc ? 0xE : 0x0C,
+    CHAT_MSG_MONSTER_EMOTE = imported!"dmangos.clientversion".isTbc ? 0x10 : 0x0D,
+    CHAT_MSG_CHANNEL = imported!"dmangos.clientversion".isTbc ? 0x11 : 0x0E,
+    CHAT_MSG_AFK = imported!"dmangos.clientversion".isTbc ? 0x17 : 0x14,
+    CHAT_MSG_DND = imported!"dmangos.clientversion".isTbc ? 0x18 : 0x15,
+    CHAT_MSG_BG_SYSTEM_NEUTRAL = imported!"dmangos.clientversion".isTbc ? 0x24 : 0x52,
+    CHAT_MSG_BG_SYSTEM_ALLIANCE = imported!"dmangos.clientversion".isTbc ? 0x25 : 0x53,
+    CHAT_MSG_BG_SYSTEM_HORDE = imported!"dmangos.clientversion".isTbc ? 0x26 : 0x54,
+    CHAT_MSG_BATTLEGROUND = imported!"dmangos.clientversion".isTbc ? 0x2C : 0x5C,
+    CHAT_MSG_BATTLEGROUND_LEADER = imported!"dmangos.clientversion".isTbc ? 0x2D : 0x5D,
+    CHAT_MSG_IGNORED = imported!"dmangos.clientversion".isTbc ? 0x19 : 0x16,
+    CHAT_MSG_MONSTER_WHISPER = imported!"dmangos.clientversion".isTbc ? 0xF : 0x1A,
+    CHAT_MSG_RAID_LEADER = imported!"dmangos.clientversion".isTbc ? 0x27 : 0x57,
+    CHAT_MSG_RAID_WARNING = imported!"dmangos.clientversion".isTbc ? 0x28 : 0x58,
+    CHAT_MSG_RAID_BOSS_WHISPER = imported!"dmangos.clientversion".isTbc ? 0x2A : 0x59,
+    CHAT_MSG_RAID_BOSS_EMOTE = imported!"dmangos.clientversion".isTbc ? 0x29 : 0x5A,
 }
 
 /// The badge shown next to a speaker's name.

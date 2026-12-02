@@ -71,6 +71,9 @@ Packet forceSpeedChange(MoveType type, ulong guid, uint counter, float speed)
     ByteWriter w;
     w.putPackedGuid(guid);
     w.put(counter);
+    static if (imported!"dmangos.clientversion".isTbc)
+        if (type == MoveType.run)
+            w.put(ubyte(0)); // 2.4.3 (2.1.0's): before the run speed (CMaNGOS-tbc `SetSpeedRate`)
     w.put(speed);
     return Packet(speedOpcodes[type][0], w.data);
 }
