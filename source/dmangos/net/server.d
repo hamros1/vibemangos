@@ -323,7 +323,8 @@ final class TcpServer
             }
 
             immutable received = MonoTime.currTime;
-            if (now - lastMaintenance >= options.tickInterval)
+            const maintained = now - lastMaintenance >= options.tickInterval;
+            if (maintained)
             {
                 lastMaintenance = now;
                 if (maintenance !is null)
@@ -334,8 +335,12 @@ final class TcpServer
             }
             immutable ticked = MonoTime.currTime;
             // A session may have been given packets by another one (a chat message, a move it sees) or by the
-            // maintenance: send them now, not when its own client next sends something.
-            foreach (connection; connections)
+            // maintenance: send them now, not when its own client next sends something. Cooperating (realms in one
+            // process), the poll returns at once, most often with nothing: the connections are gone through when
+            // something came in or the maintenance ran, not at every turn (what another realm gave a session here
+            // waits a tick at most).
+            const sweep = sweepsConnections(cooperate !is null, ready.length, maintained);
+            foreach (connection; sweep ? connections : null)
                 if (!connection.broken)
                 {
                     collectOutput(connection);
@@ -349,7 +354,8 @@ final class TcpServer
                         poller.watchWrite(connection.socket.handle, keyOf(connection), want);
                     }
                 }
-            reap(now);
+            if (sweep)
+                reap(now);
             immutable finished = MonoTime.currTime;
             busy.record(finished - now);
             if (cooperate !is null) cooperate();
@@ -587,6 +593,23 @@ private:
         }
         return address;
     }
+}
+
+/**
+ * Whether a turn of the loop goes through every connection for output and for closing (`TcpServer.run`): always
+ * when it waited on the poll; cooperating (realms in one process, a poll that returns at once), only when input came
+ * or the maintenance ran: an empty turn costs nothing per connection (audit 2026-12-01, P1).
+ */
+bool sweepsConnections(bool cooperating, size_t ready, bool maintained) pure nothrow @nogc @safe
+{
+    return !cooperating || ready > 0 || maintained;
+}
+
+unittest
+{
+    assert(sweepsConnections(false, 0, false), "waiting on the poll: every turn");
+    assert(!sweepsConnections(true, 0, false), "an empty cooperative turn: none");
+    assert(sweepsConnections(true, 1, false) && sweepsConnections(true, 0, true));
 }
 
 // The same ready event passes a larger batch to a peer and leaves the player read limit in place.
