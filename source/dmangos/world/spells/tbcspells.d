@@ -36,7 +36,7 @@ shared static this()
     one("Id", 0); one("Category", 1); one("Dispel", 3); one("Mechanic", 4); one("Attributes", 5);
     one("AttributesEx", 6); one("AttributesEx2", 7); one("AttributesEx3", 8); one("AttributesEx4", 9);
     one("Stances", 12); one("StancesNot", 13); one("Targets", 14); one("TargetCreatureType", 15);
-    one("RequiresSpellFocus", 16); one("CasterAuraState", 18); one("TargetAuraState", 19); one("CastingTimeIndex", 22);
+    one("RequiresSpellFocus", 16); one("FacingCasterFlags", 17); one("CasterAuraState", 18); one("TargetAuraState", 19); one("CastingTimeIndex", 22);
     one("RecoveryTime", 23); one("CategoryRecoveryTime", 24); one("InterruptFlags", 25); one("AuraInterruptFlags", 26);
     one("ChannelInterruptFlags", 27); one("ProcFlags", 28); one("ProcChance", 29); one("ProcCharges", 30);
     one("MaxLevel", 31); one("BaseLevel", 32); one("SpellLevel", 33); one("DurationIndex", 34); one("PowerType", 35);

@@ -967,8 +967,8 @@ final class WorldData
             if (row.get!uint(5))
                 scriptTextSounds[row.get!int(0)] = row.get!uint(5);
         }
-        foreach (row; world.query!("SELECT map, ghostEntranceMap, ghostEntranceX, ghostEntranceY, maxPlayers, reset_delay, "
-            ~ "mountAllowed FROM instance_template")())
+        foreach (row; world.query!("SELECT map, " ~ (imported!"dmangos.clientversion".isTbc ? "-1, 0, 0" : "ghostEntranceMap, ghostEntranceX, ghostEntranceY")
+            ~ ", maxPlayers, reset_delay, mountAllowed FROM instance_template")()) // (2.4.3: no ghost entrances)
         {
             if (row.get!uint(6))
                 instanceMountAllowed[row.get!uint(0)] = true;
@@ -1364,9 +1364,22 @@ final class WorldData
                 spellTargets[row.id] = SpellTarget(row.map, Position(row.x, row.y, row.z, row.orientation));
         foreach (row; world.query!"SELECT id FROM areatrigger_tavern"())
             taverns[row.get!uint(0)] = true;
-        foreach (row; world.query!"SELECT entry, facingcasterflag FROM spell_facing"())
-            if (row.get!uint(1) & 1)
-                spellFacing[row.get!uint(0)] = true;
+        static if (imported!"dmangos.clientversion".isTbc)
+        {
+            // 2.4.3: the client's Spell.dbc says it (`FacingCasterFlags`), as `spell_facing` copies it for 1.12.
+            import std.file : read;
+            import std.path : buildPath;
+            import dmangos.world.spells.tbcspells : spellDbcRows;
+
+            foreach (row; spellDbcRows(cast(const(ubyte)[]) read(buildPath(client.directory, "Spell.dbc")),
+                    "SELECT Id, FacingCasterFlags FROM spell_template"))
+                if (row.get!uint(1) & 1)
+                    spellFacing[row.get!uint(0)] = true;
+        }
+        else
+            foreach (row; world.query!"SELECT entry, facingcasterflag FROM spell_facing"())
+                if (row.get!uint(1) & 1)
+                    spellFacing[row.get!uint(0)] = true;
         loadSpellCones(world);
         foreach (row; world.select!(SpellScriptTargetRow, "FROM spell_script_target"))
             if (row.type == 1)
