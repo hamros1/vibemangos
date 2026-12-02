@@ -1,0 +1,4 @@
+-- The 2.4.3 build's character columns beside 1.12's schema (sql/classiccharacters.sql), safe to apply again:
+-- honor and arena points, 2.4.3's currencies (CMaNGOS-tbc `characters.totalHonorPoints`, `arenaPoints`).
+ALTER TABLE characters ADD COLUMN IF NOT EXISTS honor_currency INT UNSIGNED NOT NULL DEFAULT 0;
+ALTER TABLE characters ADD COLUMN IF NOT EXISTS arena_currency INT UNSIGNED NOT NULL DEFAULT 0;

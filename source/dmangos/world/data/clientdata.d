@@ -256,6 +256,18 @@ struct ItemRandomSuffixEntry
 /// ditto
 enum itemRandomSuffixFormat = "nxxxxxxxxxxxxxxxxxxiiiiii";
 
+/// 2.4.3's `ItemExtendedCost.dbc`: what an item costs beside money (honor, arena points, items, a rating).
+struct ItemExtendedCostEntry
+{
+    uint id;
+    uint honor, arenaPoints;
+    uint[5] items, counts;
+    uint personalRating;
+}
+
+/// ditto
+enum itemExtendedCostFormat = "niiiiiiiiiiiii";
+
 /// 2.4.3's `RandPropPoints.dbc`: by item level, the points of its epic, rare and uncommon items, five slots each.
 struct RandPropPointsEntry
 {
@@ -816,6 +828,9 @@ final class ClientData
     /// ditto
     @DbcFile(imported!"dmangos.clientversion".isTbc ? "RandPropPoints" : "RandPropPoints (2.4.3's only)", false)
         DbcStore!(RandPropPointsEntry, randPropPointsFormat) randPropPoints;
+    /// ditto
+    @DbcFile(imported!"dmangos.clientversion".isTbc ? "ItemExtendedCost" : "ItemExtendedCost (2.4.3's only)", false)
+        DbcStore!(ItemExtendedCostEntry, itemExtendedCostFormat) itemExtendedCosts;
     @DbcFile("SpellItemEnchantment") DbcStore!(SpellItemEnchantmentEntry, spellItemEnchantmentFormat) spellItemEnchantments;
     @DbcFile("SpellCastTimes") DbcStore!(SpellCastTimesEntry, spellCastTimesFormat) spellCastTimes;
     @DbcFile("SpellDuration") DbcStore!(SpellDurationEntry, spellDurationFormat) spellDurations;
