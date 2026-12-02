@@ -650,7 +650,7 @@ struct GeneralAndorov
     }
     enum : uint { auraOfCommand = 25516, bash = 25515, strike = 22591 }
     enum : uint { textIntro = 7883 }
-    enum : uint { npcFlagGossip = 1, npcFlagVendor = 0x80 }
+    enum : uint { npcFlagGossip = 1, npcFlagVendor = imported!"dmangos.world.creatures.npchandlers".NpcFlag.vendor }
 
     enum Step : ubyte { move, dialogue, despawn, command, bash, strike }
     Schedule!Step steps;

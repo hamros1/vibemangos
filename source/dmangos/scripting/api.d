@@ -1703,7 +1703,9 @@ struct AuraTickEnded
 /// Why a script refuses a cast (`SpellCastResult`, as the client shows it).
 enum CastRefusal : ubyte
 {
-    badTargets = 0x0A,      /// SPELL_FAILED_BAD_TARGETS: "Invalid target"
+    /// SPELL_FAILED_BAD_TARGETS: "Invalid target" (`SpellCastResult.badTargets`, 2.4.3's 0x0B)
+    badTargets = imported!"dmangos.clientversion".isTbc ? 0x0B : 0x0A, // (as `SpellCastResult.badTargets`, which
+                                                                         // this module may not import)
 }
 
 /// The spell was cast at `target` (before its hits are rolled: CMaNGOS's `OnCast`).

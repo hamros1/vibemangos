@@ -849,7 +849,7 @@ bool handleIncreaseWeaponSkillCommand(Character gm, uint times = 1)
     if (current[1] == 0)
     {
         gm.systemMessage("The player does not know this skill. Adding it now.");
-        target.gmActions.applySkill(skill, 1, 300);
+        target.gmActions.applySkill(skill, 1, imported!"dmangos.clientversion".isTbc ? 375 : 300); // (2.4.3's professions reach 375)
     }
     else // up to the maximum
         target.gmActions.applySkill(skill, cast(ushort) min(current[0] + times, current[1]), current[1]);

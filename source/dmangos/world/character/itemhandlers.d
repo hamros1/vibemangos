@@ -104,9 +104,12 @@ package(dmangos.world):
     /// "You receive item: ...". `received`: from an NPC; `created`: made ("You create: ..."); `showInChat`: a chat line.
     package(dmangos.world) void sendNewItem(const Item item, uint count, bool received, bool created, bool showInChat = true)
     {
-        me.send(ServerItemPushResult(me.player.guid, received, created, showInChat, item.bagSlot,
+        auto pushed = ServerItemPushResult(me.player.guid, received, created, showInChat, item.bagSlot,
             item.count == count ? item.slot : uint.max, item.entry, 0,
-            cast(int) item.values[ITEM_FIELD_RANDOM_PROPERTIES_ID], count));
+            cast(int) item.values[ITEM_FIELD_RANDOM_PROPERTIES_ID], count);
+        static if (imported!"dmangos.clientversion".isTbc)
+            pushed.countHeld = me.player.inventory.count(item.entry);
+        me.send(pushed);
     }
 
     /**

@@ -207,6 +207,8 @@ struct ServerItemPushResult
     uint suffixFactor;
     int randomPropertyId;
     uint count;
+    static if (imported!"dmangos.clientversion".isTbc)
+        uint countHeld; /// 2.4.3: how many the player now has (CMaNGOS-tbc `Player::SendNewItem`)
 }
 
 /// `SMSG_SET_PROFICIENCY`

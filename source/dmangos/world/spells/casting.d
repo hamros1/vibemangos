@@ -96,6 +96,7 @@ enum SpellCastResult : ubyte
     noEdibleCorpses = isTbc ? 0x8B : 0x86,    /// "There are no nearby corpses to eat" (Cannibalize)
     tooManySkills = isTbc ? 0x8E : 0x89,
     unknown = isTbc ? 0xA8 : 0x91,
+    requiresArea = isTbc ? 0x60 : 0x91, /// 2.4.3's (1.12 never sends it: there, as `unknown`)
     ok = 0xFF,
 }
 

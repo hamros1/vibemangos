@@ -1149,7 +1149,7 @@ unittest
 {
     if (!haveRealData())
         return;
-    enum : uint { andorovEntry = 15471, rajaxxEntry = 15341, gossipFlag = 1, vendorFlag = 0x80 }
+    enum : uint { andorovEntry = 15471, rajaxxEntry = 15341, gossipFlag = 1, vendorFlag = imported!"dmangos.world.creatures.npchandlers".NpcFlag.vendor }
     static immutable uint[9] armies = [15385, 15388, 15386, 15390, 15389, 15392, 15391, 15387, 15344];
     auto s = new Scene(509, Position(-8822, 1630, 21), [classWarrior, classMage]);
     s.run(1.seconds);
@@ -1208,7 +1208,7 @@ unittest
     import dmangos.scripting.api : EncounterState;
     import dmangos.content.ruinsofahnqiraj;
 
-    enum uint gossipFlag = 1, vendorFlag = 0x80;
+    enum uint gossipFlag = 1, vendorFlag = imported!"dmangos.world.creatures.npchandlers".NpcFlag.vendor;
     static immutable uint[9] armies = [15385, 15388, 15386, 15390, 15389, 15392, 15391, 15387, 15344];
     const fightsAt = Position(-8940.45f, 1550.69f, 21.616f); // where Andorov fights the army
     auto s = new Scene(509, Position(-8822, 1630, 21), [classWarrior, classMage], cluster: true);

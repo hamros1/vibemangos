@@ -386,6 +386,20 @@ final class CharacterBuilder : InventoryOwner
 
         if (auto raceEntry = client.races.lookup(req.race))
             result.taxiMask[0] = raceEntry.startingTaxiMask;
+        // 2.4.3's ChrRaces.dbc has no starting mask: the race's capital, its side's Outland hub (Honor Hold or
+        // Thrallmar), and the Shattered Sun Staging Area (CMaNGOS-tbc `PlayerTaxi::InitTaxiNodesForLevel`)
+        static if (imported!"dmangos.clientversion".isTbc)
+        {
+            import dmangos.world.character.taxi : learnNode;
+            import dmangos.world.data.clientdata : Team;
+
+            static immutable uint[][12] capitals = [[], [2], [23], [6], [26, 27], [11], [22], [6], [23], [], [82], [94]];
+            if (req.race < capitals.length)
+                foreach (node; capitals[req.race])
+                    learnNode(result.taxiMask, node);
+            learnNode(result.taxiMask, client.teamForRace(req.race) == Team.alliance ? 100 : 99);
+            learnNode(result.taxiMask, 213);
+        }
 
         initPrimaryProfessions();
         learnDefaultSkills(*info);

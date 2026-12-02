@@ -152,6 +152,8 @@ Packet petSpellCooldown(ulong pet, uint spell, uint recoveryMs)
 {
     ByteWriter w;
     w.put(pet);
+    static if (imported!"dmangos.clientversion".isTbc)
+        w.put(ubyte(1)); // 2.4.3: the flags (a pet's: the global cooldown too, CMaNGOS-tbc `Creature::AddCooldown`)
     w.put(spell);
     w.put(recoveryMs);
     return Packet(Opcode.SMSG_SPELL_COOLDOWN, w.data);
