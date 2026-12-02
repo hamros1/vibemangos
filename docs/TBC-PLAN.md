@@ -141,7 +141,7 @@ Each is its own project. Roughly in the order players meet them:
 |---|---|---|
 | flying (mounts, flight form, the can-fly order, ascend/descend) | M | done (phase 3) |
 | combat ratings, expertise, resilience, haste | L | done; MOD_RATING_FROM_STAT (220) and the attacker's crit damage auras (203–205) are not |
-| sockets, gems, meta gems, Jewelcrafting, Prospecting | L | sockets and gems done (`CMSG_SOCKET_GEMS`, the sockets' bonus); not yet: a meta gem's conditions (`SpellItemEnchantmentCondition.dbc`), a unique gem worn in another item, Prospecting |
+| sockets, gems, meta gems, Jewelcrafting, Prospecting | L | sockets and gems done (`CMSG_SOCKET_GEMS`, the sockets' bonus); a meta gem works while its condition holds (`SpellItemEnchantmentCondition.dbc`); not yet: a unique gem worn in another item, Prospecting |
 | random suffix items | M | done |
 | extended cost vendors (honor, arena points, badges) | M | done; a personal arena rating is refused until arena teams exist |
 | honor as a currency, no ranks | M–L | done; the kill formula is the two cores' estimate |

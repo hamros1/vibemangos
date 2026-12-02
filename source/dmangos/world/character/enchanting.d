@@ -84,7 +84,8 @@ final class Enchanting
      * 2.4.3: gems put in an item's sockets (CMaNGOS-tbc `HandleSocketOpcode`): each gem to a socket of the item,
      * a meta gem only to a meta socket and no other gem to one, a unique gem once in the item; the gems' enchantments
      * set and one of each gem taken; the sockets' bonus set or cleared as the gems now fit their colours.
-     * (A meta gem's conditions, and a unique gem worn in another item, are not checked yet.)
+     * (A meta gem works while its condition holds: `Player.computeDerived`. A unique gem worn in another item is
+     * not checked yet.)
      */
     @Handles(Opcode.CMSG_SOCKET_GEMS, WorldState.inWorld)
     void handleSocketGems(const imported!"dmangos.protocol.item".ClientSocketGems request)
@@ -150,14 +151,7 @@ final class Enchanting
             const enchantment = item.enchantment(EnchantmentSlot.socket0 + i);
             if (!socket && !enchantment)
                 continue;
-            uint gemColor;
-            foreach (ref properties; env.clientData.gemProperties.rows)
-                if (enchantment && properties.enchantment == enchantment)
-                {
-                    gemColor = properties.color;
-                    break;
-                }
-            fits &= (gemColor & socket) != 0;
+            fits &= (env.worldData.gemColors.get(enchantment, 0) & socket) != 0;
         }
         return fits;
     }

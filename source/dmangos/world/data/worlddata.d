@@ -563,6 +563,10 @@ final class WorldData
     /// ditto
     uint[15][uint] propertyPoints;
     EnchantmentEffect[3][uint] enchantmentEffects;  /// an enchantment's effects (`SpellItemEnchantment.dbc`)
+    /// 2.4.3: a meta gem's enchantment's condition (`SpellItemEnchantmentCondition.dbc`), by enchantment
+    imported!"dmangos.world.data.clientdata".EnchantmentConditionEntry[uint] enchantmentConditions;
+    /// 2.4.3: a gem's colour (1 meta, 2 red, 4 yellow, 8 blue: `GemProperties.dbc`), by its enchantment
+    uint[uint] gemColors;
     float[uint] enchantProcRates;
     Ship[] ships;                                   /// `transports`: the ships and zeppelins, with their schedules
     PageText[uint] pageTexts;                       /// `page_text`: books', letters' and plaques' pages, by id
@@ -1457,7 +1461,39 @@ final class WorldData
                 effects[i] = EnchantmentEffect(e.type[i] <= EnchantmentType.max ? cast(EnchantmentType) e.type[i]
                     : EnchantmentType.none, e.amount[i], e.arg[i]);
             enchantmentEffects[e.id] = effects;
+            if (e.condition)
+                if (const condition = client.enchantmentConditions.lookup(e.condition))
+                    enchantmentConditions[e.id] = *condition;
         }
+        foreach (ref g; client.gemProperties.rows)
+            gemColors[g.enchantment] = g.color;
+    }
+
+    /**
+     * 2.4.3: whether a meta gem's `condition` holds for the gems worn, `counts` of each colour (meta, red, yellow,
+     * blue) (CMaNGOS-tbc `Player::EnchantmentFitsRequirements`).
+     */
+    static bool conditionMet(const ref imported!"dmangos.world.data.clientdata".EnchantmentConditionEntry condition,
+        const uint[4] counts) pure nothrow @nogc @safe
+    {
+        bool met = true;
+        foreach (i; 0 .. 5)
+        {
+            const color = condition.color[i];
+            if (!color || color > 4)
+                continue;
+            const have = counts[color - 1];
+            const compare = condition.compareColor[i];
+            const against = compare && compare <= 4 ? counts[compare - 1] : condition.value[i];
+            switch (condition.comparator[i])
+            {
+            case 2: met &= have < against; break;
+            case 3: met &= have > against; break;
+            case 5: met &= have >= against; break;
+            default: break;
+            }
+        }
+        return met;
     }
 
     void loadTeleports(MySqlConnection world, const ClientData client)
@@ -2289,4 +2325,25 @@ unittest
     static foreach (member; __traits(allMembers, typeof(data.loot)))
         static if (is(typeof(__traits(getMember, data.loot, member)) == LootStore))
             assert(__traits(getMember, data.loot, member) !is null, "the " ~ member ~ " loot store");
+}
+
+unittest
+{
+    import dmangos.world.data.clientdata : EnchantmentConditionEntry;
+
+    static uint[4] gems(uint meta, uint red, uint yellow, uint blue) { return [meta, red, yellow, blue]; }
+    // "Requires at least 2 Blue gems" (5: at least, 4: blue, 2)
+    EnchantmentConditionEntry twoBlue;
+    twoBlue.color[0] = 4;
+    twoBlue.comparator[0] = 5;
+    twoBlue.value[0] = 2;
+    assert(WorldData.conditionMet(twoBlue, gems(1, 0, 0, 2)) && !WorldData.conditionMet(twoBlue, gems(1, 3, 3, 1)));
+    // "Requires more Red gems than Blue gems" (3: more than, 2: red, compared with 4: blue)
+    EnchantmentConditionEntry redOverBlue;
+    redOverBlue.color[0] = 2;
+    redOverBlue.comparator[0] = 3;
+    redOverBlue.compareColor[0] = 4;
+    assert(WorldData.conditionMet(redOverBlue, gems(0, 2, 0, 1)) && !WorldData.conditionMet(redOverBlue, gems(0, 1, 0, 1)));
+    const EnchantmentConditionEntry none;
+    assert(WorldData.conditionMet(none, gems(0, 0, 0, 0)), "no rules: always met");
 }

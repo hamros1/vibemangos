@@ -1317,6 +1317,22 @@ private:
     // Fields (the character row, its level's stats, display ids, the stat system)
     // -----------------------------------------------------------------------
 
+    /// 2.4.3: the gems in the sockets of what is worn (unbroken), by colour: meta, red, yellow, blue.
+    private uint[4] wornGemCounts(const WorldData world)
+    {
+        uint[4] counts;
+        static if (imported!"dmangos.clientversion".isTbc)
+            foreach (ubyte slot; 0 .. equipmentSlotEnd)
+                if (const item = inventory.equipped(slot))
+                    if (item.durability != 0 || item.maxDurability == 0)
+                        foreach (socket; 2 .. 5)
+                            if (const color = item.enchantment(socket) in world.gemColors)
+                                foreach (b; 0 .. 4)
+                                    if (*color & (1u << b))
+                                        ++counts[b];
+        return counts;
+    }
+
     void computeDerived(const WorldData world)
     {
         refreshSkillBonuses(); // before the chances, which use them
@@ -1328,6 +1344,7 @@ private:
         input.levelStats = world.levelStats(data.race, data.classId, data.level);
         input.classStats = world.classStats(data.classId, data.level);
         const disarmed = (values.get!UNIT_FIELD_FLAGS & UnitFlags.disarmed) != 0;
+        const gemCounts = wornGemCounts(world); // (2.4.3: a meta gem works while its condition holds)
         foreach (ubyte slot; 0 .. equipmentSlotEnd)
             if (const item = inventory.equipped(slot))
                 if ((item.durability != 0 || item.maxDurability == 0) // a broken item gives nothing
@@ -1341,7 +1358,12 @@ private:
                     static immutable size_t[] enchantSlots = imported!"dmangos.clientversion".isTbc ? [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10] : [0, 1, 3, 4, 5];
                     foreach (enchantSlot; enchantSlots)
                         if (const effects = item.enchantment(enchantSlot) in world.enchantmentEffects)
+                        {
+                            if (const condition = item.enchantment(enchantSlot) in world.enchantmentConditions)
+                                if (!world.conditionMet(*condition, gemCounts))
+                                    continue;
                             input.enchantments.add(suffixScaled(item, *effects, world), attack);
+                        }
                 }
         input.ammo = values[PLAYER_AMMO_ID] in world.items;
         // What auras add (stat and resistance modifiers, ...).
