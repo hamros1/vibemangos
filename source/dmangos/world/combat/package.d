@@ -181,8 +181,10 @@ struct Fighter
     {
         import dmangos.world.spells.ids : AuraType;
 
-        attackerCrit = [auras.total(AuraType.modAttackerMeleeCritChance), auras.total(AuraType.modAttackerRangedCritChance),
-            auras.total(AuraType.modAttackerSpellCritChance)];
+        // (and 2.4.3's `MOD_ATTACKER_SPELL_AND_WEAPON_CRIT_CHANCE`, 197, every kind: Judgement of the Crusader)
+        const all = auras.total(AuraType.modAttackerSpellAndWeaponCritChance);
+        attackerCrit = [auras.total(AuraType.modAttackerMeleeCritChance) + all,
+            auras.total(AuraType.modAttackerRangedCritChance) + all, auras.total(AuraType.modAttackerSpellCritChance) + all];
         attackerHit = [auras.total(AuraType.modAttackerMeleeHitChance), auras.total(AuraType.modAttackerRangedHitChance),
             auras.total(AuraType.modAttackerSpellHitChance)];
         rangedTakenFlat = auras.total(AuraType.modRangedDamageTaken);
