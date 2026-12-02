@@ -73,6 +73,12 @@ python3 "$REPO/tools/harness/api-lint.py" || { echo "FAIL: the script API change
 stage "the 2.4.3 world server compiles (dub configuration worldserver-tbc: version ClientTbc; docs/VERSIONS.md)"
 (cd "$REPO" && dmd -o- -verrors=0 -version=Have_dmangos -version=ClientTbc -Isource -i=dmangos source/dmangos/world/main.d) \
     > "$H/tbc-compile.log" 2>&1 || { grep -v Deprecation "$H/tbc-compile.log" | head -20; echo "FAIL: the 2.4.3 world server does not compile"; kill $servers_pid $unit_pid 2>/dev/null; exit 1; }
+if [ -d "$TBC_CLIENT_DATA/dbc" ]; then
+    stage "the 2.4.3 client data loads with the 2.4.3 build's formats ($TBC_CLIENT_DATA)"
+    (cd "$REPO" && dmd -version=Have_dmangos -version=ClientTbc -Isource -i=dmangos tools/tbcdata.d -of="$H/tbcdata") \
+        > "$H/tbcdata.log" 2>&1 && "$H/tbcdata" "$TBC_CLIENT_DATA" >> "$H/tbcdata.log" 2>&1 \
+        || { grep -v Deprecation "$H/tbcdata.log" | tail -20; echo "FAIL: the 2.4.3 data does not load"; kill $servers_pid $unit_pid 2>/dev/null; exit 1; }
+fi
 stage "names defined twice in Character"
 python3 "$REPO/tools/harness/mixin-names.py" || { echo "FAIL: a name is defined twice in Character"; kill $servers_pid $unit_pid 2>/dev/null; exit 1; }
 db_start || exit 1

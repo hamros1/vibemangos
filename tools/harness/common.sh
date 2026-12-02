@@ -7,6 +7,8 @@ REPO="$(cd "$(dirname "$0")/../.." && pwd)"
 H="${DMANGOS_HARNESS:-$HOME/.cache/dmangos-harness}"
 MARIADB_ROOT="${MARIADB_ROOT:-$HOME/dmangos-server/mariadb}"
 #   DMANGOS_CLIENT_VERSION  the client version tested (docs/VERSIONS.md): its databases and data. Only 1.12 exists yet.
+# TBC_CLIENT_DATA   a 2.4.3 client's extracted data (the extractor's output), checked to load if it is there
+TBC_CLIENT_DATA="${TBC_CLIENT_DATA:-$HOME/dmangos-server/data-2.4.3}"
 CLIENT_VERSION="${DMANGOS_CLIENT_VERSION:-1.12}"
 case "$CLIENT_VERSION" in
     1.12) LOGIN_DB_NAME=classicrealmd CHARACTER_DB_NAME=classiccharacters WORLD_DB_NAME=classicmangos

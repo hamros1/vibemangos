@@ -9,7 +9,9 @@
  *   $(LI `n`: the record id, stored in the struct and used as the index;)
  *   $(LI `d`: the record id, used as the index but not stored;)
  *   $(LI `i`: a 32-bit integer; `f`: a float; `s`: a string; `l`: a 32-bit boolean;)
- *   $(LI `b`: an 8-bit integer; `x`/`X`: a skipped 32-/8-bit field.)
+ *   $(LI `b`: an 8-bit integer; `x`/`X`: a skipped 32-/8-bit field;)
+ *   $(LI `z`: a struct field this client version's file has no column for: it takes no bytes, and the field keeps
+ *        its default (2.4.3's races have no starting taxi mask).)
  * )
  *
  * `DbcStore!(Entry, format)` checks at compile time that the stored
@@ -36,7 +38,7 @@ enum uint dbcMagic = 0x43424457;
 /// Bytes a format character occupies in a record.
 private size_t fieldSize(char c) pure @safe
 {
-    return c == 'X' || c == 'b' ? 1 : 4;
+    return c == 'z' ? 0 : c == 'X' || c == 'b' ? 1 : 4;
 }
 
 private bool isStored(char c) pure @safe
@@ -78,13 +80,23 @@ private Step[] planFor(Entry)(string fmt)
         if (isStored(c))
         {
             assert(next < fieldOf.length, "format string stores more fields than " ~ Entry.stringof ~ " has");
-            steps ~= Step(offset, c, fieldOf[next], elementOf[next]);
+            if (c != 'z') // (a field the file has no column for: left as it is)
+                steps ~= Step(offset, c, fieldOf[next], elementOf[next]);
             ++next;
         }
         offset += fieldSize(c);
     }
     assert(next == fieldOf.length, "format string stores fewer fields than " ~ Entry.stringof ~ " has");
     return steps;
+}
+
+/// The file's columns `fmt` describes: one a character, but for `z` (a field without a column).
+size_t columnCount(string fmt) pure @safe
+{
+    size_t total;
+    foreach (c; fmt)
+        total += c != 'z';
+    return total;
 }
 
 /// Record size in bytes described by `fmt`.
@@ -144,8 +156,8 @@ struct DbcStore(Entry, string fmt)
         const fieldCount = read!uint(data, 8);
         const size = read!uint(data, 12);
         const stringSize = read!uint(data, 16);
-        enforce!DbcException(fieldCount == fmt.length, format!"%s: has %s fields, the format expects %s"(name,
-            fieldCount, fmt.length));
+        enforce!DbcException(fieldCount == columnCount(fmt), format!"%s: has %s fields, the format expects %s"(name,
+            fieldCount, columnCount(fmt)));
         enforce!DbcException(size == recordSize(fmt), format!"%s: records are %s bytes, the format expects %s"(name,
             size, recordSize(fmt)));
         const recordsEnd = 20 + ulong(recordCount) * size;
@@ -328,4 +340,12 @@ unittest
     }
 
     static assert(!__traits(compiles, DbcStore!(TooFew, "ii").parse(null, "")));
+}
+
+/// `z`: a struct field without a column in this file: no bytes, its default kept.
+unittest
+{
+    static struct Row { uint id; uint absent = 7; uint value; }
+    auto store = DbcStore!(Row, "nzi").parse(buildDbc("ni", [[1u, 42u]]), "test");
+    assert(store.lookup(1).absent == 7 && store.lookup(1).value == 42);
 }
