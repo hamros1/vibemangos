@@ -208,6 +208,38 @@ struct GuildRankRecord
     uint id;
     string name;
     uint rights;
+    // 2.4.3's guild bank (`guild_rank.BankMoneyPerDay`, `guild_bank_right`)
+    uint bankMoneyPerDay;   /// the gold (copper) a member of it may take a day
+    uint[6] tabRights;      /// each tab's rights (`GuildBankRight`)
+    uint[6] tabSlotsPerDay; /// each tab's items a member of it may take a day
+}
+
+/// 2.4.3: what a guild member has taken of the guild bank today (`guild_member.Bank*`): when its day began (in
+/// minutes) and what is left of it, for the gold and for each tab.
+struct GuildMemberBank
+{
+    uint moneyDayStart, moneyLeft;
+    uint[6] tabDayStart, slotsLeft;
+}
+
+/// 2.4.3: a guild bank tab (`guild_bank_tab`).
+struct GuildBankTabRecord
+{
+    ubyte id;
+    string name, icon, text;
+}
+
+/// 2.4.3: a line of a guild bank's log (`guild_bank_eventlog`): a tab's items, or (tab 6) its gold.
+struct GuildBankEventRecord
+{
+    uint logGuid;
+    ubyte tab;          /// 6: the gold's log
+    ubyte type;         /// `GuildBankEventType`
+    uint player;        /// low guid
+    uint itemOrMoney;   /// the item's entry, or the copper
+    ubyte count;
+    ubyte destTab;
+    long time;
 }
 
 /// A `guild_member` row, with what `characters` says of the member.
@@ -221,6 +253,7 @@ struct GuildMemberRecord
     uint zone;
     long logoutTime;
     uint account;
+    GuildMemberBank bank; /// 2.4.3's
 }
 
 /// A `guild_eventlog` row (CMaNGOS's `GuildEventLogEntry`): who did what to whom, and when.
@@ -246,6 +279,10 @@ struct GuildRecord
     GuildRankRecord[] ranks;
     GuildMemberRecord[] members;
     GuildEventRecord[] events; /// its event log, the oldest first (the newest 100)
+    // 2.4.3's guild bank
+    ulong bankMoney;                    /// `guild.BankMoney`
+    GuildBankTabRecord[] bankTabs;      /// the tabs bought, in order
+    GuildBankEventRecord[] bankEvents;  /// its log, the oldest first
 }
 
 /// A `petition` (a guild charter) and its `petition_sign`s.
@@ -801,6 +838,18 @@ interface WorldDatabase
     @Queued void saveGuildEvent(uint guild, const ref GuildEventRecord event);
     /// A guild gone: its rows, ranks, members and log.
     @Queued void deleteGuild(uint guild);
+
+    /// 2.4.3: the guild bank's gold.
+    @Queued void saveGuildBankMoney(uint guild, ulong money);
+
+    /// 2.4.3: a guild bank tab, bought or changed.
+    @Queued void saveGuildBankTab(uint guild, const ref GuildBankTabRecord tab);
+
+    /// 2.4.3: what a member has taken of the guild bank today.
+    @Queued void saveGuildMemberBank(uint guild, uint member, const ref GuildMemberBank bank);
+
+    /// 2.4.3: a line of the guild bank's log.
+    @Queued void saveGuildBankEvent(uint guild, const ref GuildBankEventRecord event);
 
     /// The petition (charter) of item `petition`, with its signers; null if none.
     @DatabaseRead Nullable!PetitionRecord loadPetition(uint petition);
@@ -2949,10 +2998,13 @@ final class MemoryWorldDatabase : WorldDatabase, WriteLedger
     {
         auto g = &guildRows.require(guild.id, GuildRecord.init);
         auto ranks = g.ranks, members = g.members, events = g.events;
+        auto tabs = g.bankTabs, bankEvents = g.bankEvents;
         *g = cast(GuildRecord) guild;
         g.ranks = ranks;
         g.members = members;
         g.events = events;
+        g.bankTabs = tabs;
+        g.bankEvents = bankEvents;
     }
     void saveGuildRanks(uint guild, const(GuildRankRecord)[] ranks)
     {
@@ -2974,6 +3026,32 @@ final class MemoryWorldDatabase : WorldDatabase, WriteLedger
             g.members = g.members.filter!(m => m.guid != member).array;
     }
     void deleteGuild(uint guild) { guildRows.remove(guild); }
+    void saveGuildBankMoney(uint guild, ulong money)
+    {
+        if (auto g = guild in guildRows)
+            g.bankMoney = money;
+    }
+    void saveGuildBankTab(uint guild, const ref GuildBankTabRecord tab)
+    {
+        if (auto g = guild in guildRows)
+        {
+            if (tab.id >= g.bankTabs.length)
+                g.bankTabs.length = tab.id + 1;
+            g.bankTabs[tab.id] = tab;
+        }
+    }
+    void saveGuildMemberBank(uint guild, uint member, const ref GuildMemberBank bank)
+    {
+        if (auto g = guild in guildRows)
+            foreach (ref m; g.members)
+                if (m.guid == member)
+                    m.bank = bank;
+    }
+    void saveGuildBankEvent(uint guild, const ref GuildBankEventRecord event)
+    {
+        if (auto g = guild in guildRows)
+            g.bankEvents ~= event;
+    }
     void saveGuildEvent(uint guild, const ref GuildEventRecord event)
     {
         import std.algorithm.iteration : filter;

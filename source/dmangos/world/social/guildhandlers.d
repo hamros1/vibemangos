@@ -91,7 +91,7 @@ final class Guilding
     }
 
     /// This player's rank in its guild.
-    private uint ownRank()
+    package(dmangos.world) uint ownRank()
     {
         if (auto g = current())
             if (auto m = g.member(me.player.data.guid))
@@ -119,7 +119,7 @@ final class Guilding
      * A packet to the guild: to the members online here
      * whose rank has `right` (0: everyone), and in a cluster to those on the other nodes.
      */
-    private void guildBroadcast(Guild g, const imported!"dmangos.protocol.packet".Packet packet, uint right = 0)
+    package(dmangos.world) void guildBroadcast(Guild g, const imported!"dmangos.protocol.packet".Packet packet, uint right = 0)
     {
         guildBroadcast(g, packet.opcode, packet.body_, right);
     }
@@ -143,7 +143,7 @@ final class Guilding
     }
 
     /// A guild changed: saved, its members' fields here brought up to date, the other nodes told.
-    private void guildChanged(Guild g)
+    package(dmangos.world) void guildChanged(Guild g)
     {
         context.guildWriter.changed(context, g.id);
     }
@@ -245,7 +245,19 @@ final class Guilding
                 online ? 0 : cast(float)((env.unixTime - m.logoutTime) / 86_400.0), m.publicNote,
                 seesOfficerNotes ? m.officerNote : "", gender);
         }
-        return guildRoster(g.motd, g.info, rights, members);
+        uint[13][] bank; // (2.4.3's, by rank)
+        foreach (ref r; g.ranks)
+        {
+            uint[13] words;
+            words[0] = r.bankMoneyPerDay;
+            foreach (tab; 0 .. 6)
+            {
+                words[1 + 2 * tab] = r.tabRights[tab];
+                words[2 + 2 * tab] = r.tabSlotsPerDay[tab];
+            }
+            bank ~= words;
+        }
+        return guildRoster(g.motd, g.info, rights, members, bank);
     }
 
     // -----------------------------------------------------------------------
@@ -753,6 +765,8 @@ final class Guilding
             return;
         g.ranks[request.id].name = request.name;
         g.ranks[request.id].rights = request.id == GuildRank.master ? GuildRight.all : request.rights;
+        static if (imported!"dmangos.clientversion".isTbc)
+            setRankBank(g, request);
         rankListChanged(g);
     }
 
@@ -787,6 +801,35 @@ final class Guilding
                 return; // `ERR_GUILD_RANK_IN_USE` is not in 1.12's strings, so nothing is answered
         g.ranks = g.ranks[0 .. $ - 1];
         rankListChanged(g);
+    }
+
+    /**
+     * 2.4.3: a rank's guild bank rights, as `CMSG_GUILD_RANK` sets them: its gold a day, each bought tab's rights and
+     * items a day; the guild master's are unlimited. Its members' days begin again (CMaNGOS-tbc
+     * `HandleGuildRankOpcode`, `SetBankRightsAndSlots`).
+     */
+    private void setRankBank(Guild g, const ClientGuildRank request)
+    {
+        static if (imported!"dmangos.clientversion".isTbc)
+        {
+            import dmangos.world.social.guildbank : bankFullRights, unlimited;
+
+            const master = request.id == GuildRank.master;
+            auto rank = &g.ranks[request.id];
+            rank.bankMoneyPerDay = master ? unlimited : request.bankMoneyPerDay;
+            foreach (tab; 0 .. 6)
+            {
+                const bought = tab < g.bankTabs.length;
+                rank.tabRights[tab] = !bought ? 0 : master ? bankFullRights : request.tabs[2 * tab];
+                rank.tabSlotsPerDay[tab] = !bought ? 0 : master ? unlimited : request.tabs[2 * tab + 1];
+            }
+            foreach (ref m; g.members)
+                if (m.rank == request.id)
+                {
+                    m.bank = typeof(m.bank).init;
+                    env.worldDatabase.saveGuildMemberBank(g.id, m.guid, m.bank);
+                }
+        }
     }
 
     private void rankListChanged(Guild g)

@@ -56,6 +56,7 @@ enum GameObjectType : uint
     flagStand = 24,     /// a battleground's flag at its base
     fishingHole = 25,   /// a school of fish: a catch near it comes from it
     flagDrop = 26,      /// a battleground's flag on the ground
+    guildBank = 34,     /// 2.4.3's guild vault
 }
 
 /// The loot state of a game object: where it is in being used and coming back.

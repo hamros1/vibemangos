@@ -75,21 +75,24 @@ struct RosterMember
 }
 
 /// `SMSG_GUILD_ROSTER`: the message of the day, the guild's info, its ranks' rights, its members.
-Packet guildRoster(string motd, string info, const(uint)[] rankRights, const(RosterMember)[] members)
+Packet guildRoster(string motd, string info, const(uint)[] rankRights, const(RosterMember)[] members,
+    const(uint[13])[] rankBank = null)
 {
     ByteWriter w;
     w.put(cast(uint) members.length);
     w.putCString(motd);
     w.putCString(info);
     w.put(cast(uint) rankRights.length);
-    foreach (rights; rankRights)
+    foreach (i, rights; rankRights)
     {
         w.put(rights);
-        // 2.4.3: the rank's gold a day from the guild bank, and each of its six tabs' rights and slots a day (no
-        // guild bank yet: none) (CMaNGOS-tbc and OregonCore `Guild::Roster`)
+        // 2.4.3: the rank's gold a day from the guild bank, and each of its six tabs' rights and items a day
+        // (CMaNGOS-tbc and OregonCore `Guild::Roster`)
         static if (imported!"dmangos.clientversion".isTbc)
-            foreach (_; 0 .. 1 + 6 * 2)
-                w.put(0u);
+        {
+            foreach (word; i < rankBank.length ? rankBank[i] : (uint[13]).init)
+                w.put(word);
+        }
     }
     foreach (ref m; members)
     {
@@ -285,6 +288,62 @@ struct ClientGuildRank
     uint id;
     uint rights;
     @CString string name;
+    static if (imported!"dmangos.clientversion".isTbc)
+    {
+        uint bankMoneyPerDay;  /// 2.4.3: the gold (copper) a day from the bank
+        uint[12] tabs;         /// ditto: each tab's rights, then its items a day
+    }
+}
+
+/// `CMSG_GUILD_BANKER_ACTIVATE` (2.4.3)
+struct ClientGuildBankerActivate
+{
+    ulong vault;
+    ubyte unknown;
+}
+
+/// `CMSG_GUILD_BANK_QUERY_TAB` (2.4.3)
+struct ClientGuildBankQueryTab
+{
+    ulong vault;
+    ubyte tab;
+    ubyte unknown;
+}
+
+/// `CMSG_GUILD_BANK_DEPOSIT_MONEY`, `CMSG_GUILD_BANK_WITHDRAW_MONEY` (2.4.3)
+struct ClientGuildBankMoney
+{
+    ulong vault;
+    uint money;
+}
+
+/// `CMSG_GUILD_BANK_BUY_TAB` (2.4.3)
+struct ClientGuildBankBuyTab
+{
+    ulong vault;
+    ubyte tab;
+}
+
+/// `CMSG_GUILD_BANK_UPDATE_TAB` (2.4.3)
+struct ClientGuildBankUpdateTab
+{
+    ulong vault;
+    ubyte tab;
+    @CString string name;
+    @CString string icon;
+}
+
+/// `MSG_GUILD_BANK_LOG_QUERY`, `MSG_QUERY_GUILD_BANK_TEXT` (2.4.3): a tab (6 for the gold's log)
+struct ClientGuildBankTab
+{
+    ubyte tab;
+}
+
+/// `CMSG_SET_GUILD_BANK_TEXT` (2.4.3)
+struct ClientSetGuildBankText
+{
+    ubyte tab;
+    @CString @MaxLength(500) string text;
 }
 
 /// `CMSG_GUILD_INFO_TEXT`
@@ -311,4 +370,141 @@ struct ClientSaveGuildEmblem
 {
     ulong vendor;
     uint[5] emblem;
+}
+
+// 2.4.3's guild bank (CMaNGOS-tbc `Guild::DisplayGuildBank*`, `HandleGuildPermissions`).
+
+/// `MSG_GUILD_PERMISSIONS`: the player's rank and its rights, its gold left today, the tabs bought, and each of the
+/// six tabs' rights and items left today.
+Packet guildPermissions(uint rank, uint rights, uint moneyLeft, ubyte tabs, const uint[6] tabRights,
+    const uint[6] slotsLeft)
+{
+    ByteWriter w;
+    w.put(rank);
+    w.put(rights);
+    w.put(moneyLeft);
+    w.put(tabs);
+    foreach (i; 0 .. 6)
+    {
+        w.put(tabRights[i]);
+        w.put(slotsLeft[i]);
+    }
+    return Packet(Opcode.MSG_GUILD_PERMISSIONS, w.data);
+}
+
+/// `MSG_GUILD_BANK_MONEY_WITHDRAWN`: the gold the player may still take today.
+Packet guildBankMoneyLeft(uint left)
+{
+    ByteWriter w;
+    w.put(left);
+    return Packet(Opcode.MSG_GUILD_BANK_MONEY_WITHDRAWN, w.data);
+}
+
+/// An item in a guild bank slot as `SMSG_GUILD_BANK_LIST` shows it.
+struct GuildBankSlotView
+{
+    ubyte slot;
+    uint entry;             /// 0: empty
+    int randomProperty;
+    uint suffixFactor;
+    ubyte count;
+    uint permanentEnchantment;
+    ubyte charges;
+    uint[3] gems;           /// each socket's gem's enchantment (0: none)
+}
+
+/**
+ * `SMSG_GUILD_BANK_LIST`: the bank's gold, tab `tab`, the items the player may take from it today; the tabs' names and
+ * icons (`tabs` non-null); its 98 slots (`slots` non-null), each empty unless listed.
+ */
+Packet guildBankList(ulong money, ubyte tab, uint slotsLeft, const(string[2])[] tabs, bool withTabs,
+    const(GuildBankSlotView)[] slots, bool withSlots)
+{
+    ByteWriter w;
+    w.put(money);
+    w.put(tab);
+    w.put(slotsLeft);
+    w.put(ubyte(withTabs));
+    if (withTabs)
+    {
+        w.put(cast(ubyte) tabs.length);
+        foreach (ref t; tabs)
+        {
+            w.putCString(t[0]);
+            w.putCString(t[1]);
+        }
+    }
+    if (!withSlots)
+    {
+        w.put(ubyte(0));
+        return Packet(Opcode.SMSG_GUILD_BANK_LIST, w.data);
+    }
+    enum ubyte slotCount = 98;
+    w.put(slotCount);
+    foreach (ubyte i; 0 .. slotCount)
+    {
+        const(GuildBankSlotView)* item;
+        foreach (ref s; slots)
+            if (s.slot == i && s.entry)
+                item = &s;
+        w.put(i);
+        w.put(item is null ? 0u : item.entry);
+        if (item is null)
+            continue;
+        w.put(item.randomProperty);
+        if (item.randomProperty)
+            w.put(item.suffixFactor);
+        w.put(item.count);
+        w.put(item.permanentEnchantment);
+        w.put(item.charges);
+        ubyte gems;
+        foreach (g; item.gems)
+            if (g)
+                ++gems;
+        w.put(gems);
+        foreach (ubyte socket, g; item.gems)
+            if (g)
+            {
+                w.put(socket);
+                w.put(g);
+            }
+    }
+    return Packet(Opcode.SMSG_GUILD_BANK_LIST, w.data);
+}
+
+/// `MSG_QUERY_GUILD_BANK_TEXT`: a tab's text.
+Packet guildBankTabText(ubyte tab, string text)
+{
+    ByteWriter w;
+    w.put(tab);
+    w.putCString(text);
+    return Packet(Opcode.MSG_QUERY_GUILD_BANK_TEXT, w.data);
+}
+
+/// `MSG_GUILD_BANK_LOG_QUERY`: tab `tab`'s log (6: the gold's), its lines' ages counted from `now` (Unix time).
+Packet guildBankLog(ubyte tab, const(imported!"dmangos.world.data.database".GuildBankEventRecord)[] events, long now)
+{
+    enum ubyte moveItem = 3, moveItem2 = 7, moneyTab = 6;
+    ByteWriter w;
+    w.put(tab);
+    ubyte count;
+    foreach (ref e; events)
+        if (e.tab == tab)
+            ++count;
+    w.put(count);
+    foreach (ref e; events)
+        if (e.tab == tab)
+        {
+            w.put(e.type);
+            w.put(cast(ulong) e.player); // a player's guid (its high part 0)
+            w.put(e.itemOrMoney);
+            if (tab != moneyTab)
+            {
+                w.put(e.count);
+                if (e.type == moveItem || e.type == moveItem2)
+                    w.put(e.destTab);
+            }
+            w.put(cast(uint)(now - e.time));
+        }
+    return Packet(Opcode.MSG_GUILD_BANK_LOG_QUERY, w.data);
 }
