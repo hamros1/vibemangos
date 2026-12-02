@@ -57,6 +57,8 @@ final class QuestLog
     private ScriptRuntime scripts;
 
     ///
+    private imported!"dmangos.world.combat.honor".Honor honor; /// 2.4.3's titles a quest gives
+
     this(Character me,
          WorldContext context,
          WorldEnvironment env,
@@ -64,8 +66,10 @@ final class QuestLog
          Groups groups,
          PlayerDirectory players,
          ScriptWorld scripting,
-         ScriptRuntime scripts)
+         ScriptRuntime scripts,
+         imported!"dmangos.world.combat.honor".Honor honor)
     {
+        this.honor = honor;
         this.me = me;
         this.context = context;
         this.env = env;
@@ -277,10 +281,46 @@ package(dmangos.world):
         return true;
     }
 
-    /// Not taken, and not done unless repeatable.
+    /// Not taken, and not done unless repeatable (2.4.3: a daily, not done today and under the day's 25).
     bool satisfyStatus(const ref Quest quest)
     {
+        if (quest.daily)
+            return questState(quest.id) == QuestState.none && !doneToday(quest.id) && dailiesToday() < maxDailyQuests;
         return questState(quest.id) == QuestState.none && (quest.repeatable || !questRewarded(quest.id));
+    }
+
+    /// 2.4.3: whether daily quest `id` was done today (its day in its status's timer: `dailyDay`).
+    bool doneToday(uint id)
+    {
+        if (auto q = id in me.player.questStatus)
+            return q.rewarded && q.timer == dailyDay(env.unixTime);
+        return false;
+    }
+
+    /// 2.4.3: the dailies done today.
+    uint dailiesToday()
+    {
+        const today = dailyDay(env.unixTime);
+        uint count;
+        foreach (ref q; me.player.questStatus)
+            if (q.rewarded && q.timer == today)
+                ++count;
+        return count;
+    }
+
+    /// 2.4.3: the dailies done today in `PLAYER_FIELD_DAILY_QUESTS_1` (the client's quest log greys them).
+    package(dmangos.world) void showDailies()
+    {
+        static if (imported!"dmangos.clientversion".isTbc)
+        {
+            const today = dailyDay(env.unixTime);
+            uint i;
+            foreach (ref q; me.player.questStatus)
+                if (q.rewarded && q.timer == today && i < maxDailyQuests)
+                    me.player.values.set!PLAYER_FIELD_DAILY_QUESTS_1(i++, q.quest);
+            for (; i < maxDailyQuests; ++i)
+                me.player.values.set!PLAYER_FIELD_DAILY_QUESTS_1(i, 0u);
+        }
     }
 
     /// Whether this player may take `quest` now: every requirement met.
@@ -397,7 +437,7 @@ package(dmangos.world):
         }
         if (!quest.autoComplete && questState(quest.id) != QuestState.complete)
             return false;
-        if (questRewarded(quest.id) && !quest.repeatable)
+        if (questRewarded(quest.id) && !quest.repeatable && !quest.daily)
             return false;
         foreach (i; 0 .. questObjectives)
             if (quest.reqItemCount[i] && me.player.inventory.count(quest.reqItemId[i]) < quest.reqItemCount[i])
@@ -484,6 +524,8 @@ package(dmangos.world):
                 enum uint lowLevelHideDiff = 4; // levels below the player a quest still shows as available
                 if (quest.autoComplete)
                     next = DialogStatus.rewardRep;
+                else if (quest.daily) // 2.4.3: a daily's blue "!" (CMaNGOS-tbc `DIALOG_STATUS_AVAILABLE_REP`)
+                    next = DialogStatus.availableRep;
                 else if (me.player.data.level <= quest.levelFor(me.player.data.level) + lowLevelHideDiff)
                     next = DialogStatus.available;
                 else
@@ -1027,9 +1069,17 @@ package(dmangos.world):
         }
         me.reputations.rewardQuestReputation(quest);
         auto q = &statusOf(quest.id);
-        q.status = quest.repeatable ? QuestState.none : QuestState.complete;
+        q.status = quest.repeatable || quest.daily ? QuestState.none : QuestState.complete;
         q.rewarded = true;
         q.changed = true;
+        if (quest.daily) // (2.4.3: its day, `dailyDay`)
+        {
+            q.timer = dailyDay(env.unixTime);
+            showDailies();
+        }
+        if (quest.charTitleId) // (2.4.3: a title, `CharTitles.dbc`'s)
+            if (const title = env.clientData.charTitles.lookup(quest.charTitleId))
+                honor.learnTitle(title.bitIndex);
         me.deliver(questComplete(quest.id, me.player.data.level < env.settings.maxPlayerLevel ? xp : 0u,
             cast(uint)(quest.rewOrReqMoney + maxLevelMoney), quest.rewItemId[], quest.rewItemCount[]));
         // `RewSpellCast` is cast on the player; else `RewSpell`.

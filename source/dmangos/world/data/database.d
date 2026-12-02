@@ -475,6 +475,8 @@ struct HonorColumns
     int storedHonorableKills;
     uint honorCurrency;     /// 2.4.3's `honor_currency`: honor points to spend (sql/tbc-characters.sql)
     uint arenaCurrency;     /// 2.4.3's `arena_currency`
+    ulong knownTitles;      /// 2.4.3's `known_titles`: a bit each (`CharTitles.dbc`'s bit index)
+    uint chosenTitle;       /// 2.4.3's `chosen_title`: the bit index of the title shown, 0 for none
 }
 
 /**

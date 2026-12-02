@@ -530,7 +530,10 @@ mixin template CharacterLogin()
     package(dmangos.world) void sendInitialPacketsAfterAddToMap()
     {
         static if (imported!"dmangos.clientversion".isTbc)
+        {
             deliver(imported!"dmangos.protocol.login".timeSyncRequest(0)); // (2.4.3: its clock asked, as the cores do)
+            quests.showDailies(); // (2.4.3: today's dailies done)
+        }
         explorer.setZoneOnArrival();
         contacts.sendSocialLists();
         battlefield.sendInitWorldStates(player.data.zone);

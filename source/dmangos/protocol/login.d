@@ -120,3 +120,12 @@ Packet timeSyncRequest(uint counter)
     w.put(counter);
     return Packet(Opcode.SMSG_TIME_SYNC_REQ, w.data);
 }
+
+/// `SMSG_TITLE_EARNED` (2.4.3): the title of bit `bitIndex` learned (`earned`) or lost (CMaNGOS-tbc `Player::SetTitle`).
+Packet titleEarned(uint bitIndex, bool earned)
+{
+    ByteWriter w;
+    w.put(bitIndex);
+    w.put(uint(earned));
+    return Packet(Opcode.SMSG_TITLE_EARNED, w.data);
+}

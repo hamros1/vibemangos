@@ -603,6 +603,8 @@ enum Opcode : uint
     // one less there; the 1.12 friend lists and `CMSG_MEETINGSTONE_LEAVE` are gone). Sent only by the 2.4.3 build.
     MSG_SET_DUNGEON_DIFFICULTY = 0x329,
     SMSG_INSTANCE_DIFFICULTY = 0x33B, /// (1.12's `SMSG_DEFENSE_MESSAGE` number: 2.4.3 moved that one down)
+    SMSG_TITLE_EARNED = 0x373,            /// (2.4.3's) a title learned (or lost)
+    CMSG_SET_TITLE = 0x374,               /// (2.4.3's) the title shown chosen
     CMSG_CANCEL_MOUNT_AURA = 0x375,       /// (2.4.3's) the mount button pressed: off the mount
     CMSG_CANCEL_TEMP_ENCHANTMENT = 0x379, /// (2.4.3's) a worn item's temporary enchantment removed
     CMSG_TOTEM_DESTROYED = 0x413,         /// (2.4.3's) a totem right-clicked away, by its slot
