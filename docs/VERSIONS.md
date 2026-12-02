@@ -4,6 +4,13 @@ dmangos serves 1.12.1. Later clients (2.4.3, 3.3.5) are to be added beside it in
 why and where the protocol's seam is). This document compares 1.12 and 2.4.3 where the seam has to hold them: the database
 schemas the loaders read, and the game's rules. Nothing but 1.12 is implemented.
 
+## The 2.4.3 client's data
+
+The extractor reads a 2.4.3 client's archives too (`clientArchivesOf`: `expansion.MPQ` tells it; the DBC files are in
+its locale's archives, `Data/<locale>/`): `extractor -i CLIENT -o OUTPUT -e 2` writes its 185 DBC files (Spell.dbc of
+216 fields, the `gt*` tables of combat ratings, crit and regeneration), the primary source for 2.4.3's numbers. Its
+terrain is not read yet.
+
 ## The database schemas
 
 **Source.** CMaNGOS's base schemas: `sql/base/mangos.sql` and `sql/base/characters.sql` of mangos-classic and of
