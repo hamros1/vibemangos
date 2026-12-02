@@ -140,6 +140,14 @@ struct ItemDetails
     uint map;
     uint disenchantId;      /// `DisenchantID`: its `disenchant_loot_template`; 0: it cannot be disenchanted
     uint extraFlags;        /// `ExtraFlags` (CMaNGOS's own): 0x01 its duration runs while logged out too
+    // 2.4.3's (none on 1.12)
+    uint totemCategory;     /// `TotemCategory`: the tool it counts as (`TotemCategory.dbc`)
+    uint[3] socketColor;    /// `socketColor_N`: its sockets' colours (1 meta, 2 red, 4 yellow, 8 blue)
+    uint[3] socketContent;  /// `socketContent_N`
+    uint socketBonus;       /// `socketBonus`: the enchantment its sockets give, all filled to their colours
+    uint gemProperties;     /// `GemProperties`: a gem's (`GemProperties.dbc`)
+    int requiredDisenchantSkill = -1; /// `RequiredDisenchantSkill` (-1: it cannot be disenchanted)
+    float armorDamageModifier = 0;    /// `ArmorDamageModifier`
 }
 
 /**
@@ -173,6 +181,15 @@ private enum string[2][] itemDetailColumns = () {
         ["minMoneyLoot", "minMoneyLoot"], ["maxMoneyLoot", "maxMoneyLoot"],
         ["Material", "material"], ["sheath", "sheath"], ["block", "block"], ["itemset", "itemSet"],
         ["area", "area"], ["Map", "map"], ["DisenchantID", "disenchantId"], ["ExtraFlags", "extraFlags"]];
+    static if (imported!"dmangos.clientversion".isTbc)
+    {
+        columns ~= ["TotemCategory", "totemCategory"];
+        foreach (i; 0 .. 3)
+            columns ~= [["socketColor_" ~ to!string(i + 1), "socketColor[" ~ to!string(i) ~ "]"],
+                ["socketContent_" ~ to!string(i + 1), "socketContent[" ~ to!string(i) ~ "]"]];
+        columns ~= [["socketBonus", "socketBonus"], ["GemProperties", "gemProperties"],
+            ["RequiredDisenchantSkill", "requiredDisenchantSkill"], ["ArmorDamageModifier", "armorDamageModifier"]];
+    }
     return columns;
 }();
 
@@ -184,7 +201,8 @@ private enum itemDetailQuery = () {
     return "SELECT entry, " ~ itemDetailColumns.map!(column => column[0]).join(", ") ~ " FROM item_template";
 }();
 
-static assert(itemDetailColumns.length == 6 + 20 + 15 + 7 + 3 + 25 + 16);
+static assert(itemDetailColumns.length == 6 + 20 + 15 + 7 + 3 + 25 + 16
+    + (imported!"dmangos.clientversion".isTbc ? 11 : 0));
 
 /// `creature_model_info`: a model's size.
 struct ModelInfo
@@ -297,6 +315,8 @@ struct AreaTriggerTeleport
     float orientation = 0;
     string failedText;   /// `status_failed_text`, shown when a requirement is not met
     uint conditionId;
+    uint heroicKey, heroicKey2;   /// 2.4.3's `heroic_key`, `heroic_key2`: either is needed in heroic difficulty
+    uint requiredQuestHeroic;     /// 2.4.3's `required_quest_done_heroic`: its quest in heroic difficulty
 }
 
 /// `game_tele`: a named place for `.tele`.
@@ -313,15 +333,19 @@ struct GameTele
 /// The columns of `AreaTriggerTeleport`.
 enum areaTriggerTeleportQuery = "SELECT id, IFNULL(name, ''), required_level, required_item, required_item2, "
     ~ "required_quest_done, target_map, target_position_x, target_position_y, target_position_z, target_orientation, "
-    ~ "IFNULL(status_failed_text, ''), condition_id FROM areatrigger_teleport";
+    ~ "IFNULL(status_failed_text, ''), condition_id, "
+    ~ (imported!"dmangos.clientversion".isTbc ? "heroic_key, heroic_key2, required_quest_done_heroic" : "0, 0, 0")
+    ~ " FROM areatrigger_teleport";
 
 /// The columns of `GameTele`.
 enum gameTeleQuery = "SELECT position_x, position_y, position_z, orientation, map, name FROM game_tele ORDER BY id";
 
 package enum creatureSpawnQuery = "SELECT guid, id, map, position_x, position_y, position_z, orientation, "
-    ~ "spawntimesecsmin, spawndist, MovementType, spawntimesecsmax FROM creature";
+    ~ "spawntimesecsmin, spawndist, MovementType, spawntimesecsmax, " ~ (imported!"dmangos.clientversion".isTbc ? "spawnMask" : "1")
+    ~ " FROM creature";
 package enum gameObjectSpawnQuery = "SELECT guid, id, map, position_x, position_y, position_z, orientation, "
-    ~ "rotation0, rotation1, rotation2, rotation3, spawntimesecsmin FROM gameobject";
+    ~ "rotation0, rotation1, rotation2, rotation3, spawntimesecsmin, " ~ (imported!"dmangos.clientversion".isTbc ? "spawnMask" : "1")
+    ~ " FROM gameobject";
 
 package GameObjectSpawn gameObjectSpawnFromRow(const ref Row row)
 {
@@ -336,6 +360,7 @@ package GameObjectSpawn gameObjectSpawnFromRow(const ref Row row)
     foreach (i; 0 .. 4)
         spawn.rotation[i] = row.get!float(7 + i);
     spawn.respawnSeconds = row.get!int(11);
+    spawn.spawnMask = cast(ubyte) row.get!uint(12);
     return spawn;
 }
 
@@ -460,6 +485,7 @@ final class WorldData
 
     StaticMap!(uint, ItemTemplate) items;               /// by entry
     ubyte[uint] creatureFamilies;           /// `creature_template.Family`, by entry; every creature is present
+    uint[uint] heroicEntries;               /// 2.4.3's `creature_template.HeroicEntry`: a heroic copy's template, by entry
     PlayerInfo[ushort] playerInfo;          /// by `raceClassKey`
     ClassLevelStats[][uint] classLevelStats; /// by class, index = level - 1
     bool[dstring] reservedNames;            /// lower-cased
@@ -739,6 +765,9 @@ final class WorldData
             data.models[row.get!uint(0)] = ModelInfo(row.get!float(1), row.get!float(2), cast(ubyte) row.get!uint(3));
         foreach (row; world.query!"SELECT Entry, Family FROM creature_template"())
             data.creatureFamilies[row.get!uint(0)] = cast(ubyte) row.get!int(1);
+        static if (imported!"dmangos.clientversion".isTbc)
+            foreach (row; world.query!"SELECT Entry, HeroicEntry FROM creature_template WHERE HeroicEntry <> 0"())
+                data.heroicEntries[row.get!uint(0)] = row.get!uint(1);
         foreach (row; world.query!"SELECT name FROM reserved_name"())
             data.reservedNames[toLowerName(row.get!string(0))] = true;
 

@@ -308,7 +308,7 @@ final class Character : OnlinePlayer, Looter
         procs = new Procs(this, context);
         itemUse = new ItemUse(this, context);
         explorer = new Explorer(this, context, context, groups);
-        grouping = new Grouping(this, context, groups, players);
+        grouping = new Grouping(this, context, groups, players, env);
         death = new Death(this, context, dungeons, env, groups, ids, maps);
         looting = new Looting(this, cluster, context, deadCreatures, env, groups, maps, players);
         gmSession = new GmSession(this, env);

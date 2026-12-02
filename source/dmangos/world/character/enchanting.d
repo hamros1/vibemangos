@@ -80,6 +80,88 @@ final class Enchanting
         sendEnchantTime(item, EnchantmentSlot.temporary, 0);
     }
 
+    /**
+     * 2.4.3: gems put in an item's sockets (CMaNGOS-tbc `HandleSocketOpcode`): each gem to a socket of the item,
+     * a meta gem only to a meta socket and no other gem to one, a unique gem once in the item; the gems' enchantments
+     * set and one of each gem taken; the sockets' bonus set or cleared as the gems now fit their colours.
+     * (A meta gem's conditions, and a unique gem worn in another item, are not checked yet.)
+     */
+    @Handles(Opcode.CMSG_SOCKET_GEMS, WorldState.inWorld)
+    void handleSocketGems(const imported!"dmangos.protocol.item".ClientSocketGems request)
+    {
+        import dmangos.world.character.enchantments : metaSocketColor;
+        import dmangos.world.character.inventory : InventoryResult;
+
+        const ulong[3] gemGuids = [request.gem1, request.gem2, request.gem3];
+        foreach (i; 0 .. 3)
+            foreach (j; i + 1 .. 3)
+                if (gemGuids[i] && gemGuids[i] == gemGuids[j])
+                    return;
+        auto target = me.player.inventory.byGuid(request.item);
+        if (target is null || target.proto is null)
+            return;
+        Item[3] gems;
+        uint[3] enchantments;
+        foreach (i; 0 .. 3)
+        {
+            if (!gemGuids[i])
+                continue;
+            gems[i] = me.player.inventory.byGuid(gemGuids[i]);
+            if (gems[i] is null || gems[i] is target || gems[i].proto is null)
+                return;
+            const properties = env.clientData.gemProperties.lookup(gems[i].proto.details.gemProperties);
+            if (properties is null)
+                return;
+            const socket = target.proto.details.socketColor[i];
+            if (!socket || (socket == metaSocketColor) != (properties.color == metaSocketColor))
+                return;
+            enchantments[i] = properties.enchantment;
+        }
+        enum uint itemFlagUniqueEquipped = 0x80000;
+        foreach (i; 0 .. 3)
+            if (gems[i] !is null && (gems[i].proto.flags & itemFlagUniqueEquipped))
+                foreach (j; 0 .. 3)
+                    if (j != i && (gems[j] !is null ? gems[j].entry == gems[i].entry
+                            : target.enchantment(EnchantmentSlot.socket0 + j) == enchantments[i]))
+                        return me.deliver(imported!"dmangos.protocol.packet".packet(
+                            imported!"dmangos.protocol.item".inventoryChangeFailure(
+                            InventoryResult.itemUniqueEquippableSocketed, false, 0, target.fullGuid, 0, 0)));
+        const fitted = gemsFitSockets(target);
+        foreach (i; 0 .. 3)
+            if (enchantments[i])
+            {
+                setEnchantment(target, EnchantmentSlot.socket0 + i, enchantments[i], 0);
+                uint one = 1;
+                me.player.inventory.destroyCount(gems[i], one);
+            }
+        const fits = gemsFitSockets(target);
+        if (fits != fitted) // (the client works out itself whether the bonus shows)
+            setEnchantment(target, EnchantmentSlot.socketBonus, fits ? target.proto.details.socketBonus : 0, 0);
+        me.flushInventory(true);
+    }
+
+    /// 2.4.3: whether every socket of `item` holds a gem of its colour (CMaNGOS-tbc `Item::GemsFitSockets`).
+    private bool gemsFitSockets(const Item item)
+    {
+        bool fits = true;
+        foreach (i; 0 .. 3)
+        {
+            const socket = item.proto.details.socketColor[i];
+            const enchantment = item.enchantment(EnchantmentSlot.socket0 + i);
+            if (!socket && !enchantment)
+                continue;
+            uint gemColor;
+            foreach (ref properties; env.clientData.gemProperties.rows)
+                if (enchantment && properties.enchantment == enchantment)
+                {
+                    gemColor = properties.color;
+                    break;
+                }
+            fits &= (gemColor & socket) != 0;
+        }
+        return fits;
+    }
+
     /// Temporary enchantments' time left, by item guid (items carried with one).
     package Duration[ulong] enchantmentsLeft;
     private Duration sinceEnchantWrite;

@@ -41,8 +41,9 @@ final class CreatureFactory
     /**
      * A creature from its spawn: a level and model chosen, its addon, equipment
      * and model data looked up, and its movement generator; null if its template has no model.
+     * (2.4.3: `heroic`, in a heroic dungeon copy: of its `HeroicEntry` template, if it has one.)
      */
-    Creature make(const(CreatureSpawn)* spawn, uint petNumber = 0)
+    Creature make(const(CreatureSpawn)* spawn, uint petNumber = 0, bool heroic = false)
     {
         import dmangos.world.creatures.creature : chooseDisplay, chooseLevel;
         import dmangos.world.creatures.motion : selectMovement;
@@ -64,7 +65,10 @@ final class CreatureFactory
                         }
                         break;
                     }
-        const template_ = spawn.entry in data.creatureTemplates;
+        // 2.4.3: in a heroic copy, its heroic template's level, health, damage, loot (its entry stays its own).
+        const heroicEntry = heroic ? data.heroicEntries.get(spawn.entry, 0) : 0;
+        const template_ = heroicEntry && heroicEntry in data.creatureTemplates ? heroicEntry in data.creatureTemplates
+            : spawn.entry in data.creatureTemplates;
         // Its spawn's data (`creature_spawn_data`): a model, equipment, faction, flags of its own.
         const spawnData = petNumber ? null : spawnDataFor(spawn.guid);
         const display = spawnData !is null && spawnData.modelId ? spawnData.modelId : chooseDisplay(*template_, *random);

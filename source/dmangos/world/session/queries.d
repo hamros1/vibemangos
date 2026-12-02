@@ -120,18 +120,18 @@ ubyte[] itemQueryResponse(uint entry, const ItemTemplate* item, const SpellData 
     static if (imported!"dmangos.clientversion".isTbc)
     {
         // 2.4.3's: the totem category, three sockets (colour, content), their bonus, the gem's properties, the
-        // disenchanting skill (-1: none), the armor damage modifier, the duration. Not loaded yet: none.
-        w.put(0u);
-        foreach (_; 0 .. 3)
+        // disenchanting skill (-1: none), the armor damage modifier, the duration.
+        w.put(d.totemCategory);
+        foreach (i; 0 .. 3)
         {
-            w.put(0u);
-            w.put(0u);
+            w.put(d.socketColor[i]);
+            w.put(d.socketContent[i]);
         }
-        w.put(0u);
-        w.put(0u);
-        w.put(-1);
-        w.put(0.0f);
-        w.put(0u);
+        w.put(d.socketBonus);
+        w.put(d.gemProperties);
+        w.put(d.requiredDisenchantSkill);
+        w.put(d.armorDamageModifier);
+        w.put(item.duration);
     }
     return w.data.dup;
 }

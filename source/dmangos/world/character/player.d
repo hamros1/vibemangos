@@ -1335,10 +1335,10 @@ private:
                 {
                     input.equipment[slot] = item.proto;
                     // Its enchantments: the permanent, the temporary and the random property's (2.4.3's: its gems
-                    // too, the property's in 6 to 10; the sockets' bonus wants the sockets' colours, not done yet).
+                    // and their bonus too, the property's in 6 to 10).
                     const attack = slot == equipmentSlotMainhand ? 0 : slot == equipmentSlotOffhand ? 1
                         : slot == equipmentSlotRanged ? 2 : -1;
-                    static immutable size_t[] enchantSlots = imported!"dmangos.clientversion".isTbc ? [0, 1, 2, 3, 4, 6, 7, 8, 9, 10] : [0, 1, 3, 4, 5];
+                    static immutable size_t[] enchantSlots = imported!"dmangos.clientversion".isTbc ? [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10] : [0, 1, 3, 4, 5];
                     foreach (enchantSlot; enchantSlots)
                         if (const effects = item.enchantment(enchantSlot) in world.enchantmentEffects)
                             input.enchantments.add(suffixScaled(item, *effects, world), attack);

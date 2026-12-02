@@ -26,7 +26,7 @@ import dmangos.serialization : deserialize, LengthPrefix, serialize;
 @safe: // the compiler checks every function here
 
 /// Changes whenever a message changes; nodes speaking another version are turned away.
-enum ushort protocolVersion = 138; // a service's news names its host's grant and its place in that host's news
+enum ushort protocolVersion = 139; // a group's state carries its dungeon difficulty (2.4.3's heroic mode)
 
 /// Size of a frame header.
 enum frameHeaderSize = 16;
@@ -987,6 +987,7 @@ struct GroupState
     ubyte lootThreshold;
     @LengthPrefix!uint ulong[] icons;
     @LengthPrefix!uint GroupMemberState[] members;
+    ubyte difficulty; /// 2.4.3's dungeon difficulty
 }
 
 /// The coordinator has finished sending this peer its full set of groups.
@@ -1467,7 +1468,7 @@ private enum ulong protocolFingerprint = () {
 }();
 
 /// The protocol version whose messages `protocolFingerprint` was recorded for, and the fingerprint.
-private enum recordedVersion = 138, recordedFingerprint = 0x2e33ba94a4090683UL;
+private enum recordedVersion = 139, recordedFingerprint = 0xb375b34210a50ab8UL;
 
 static assert(protocolVersion == recordedVersion && protocolFingerprint == recordedFingerprint,
     "the cluster messages (or protocolVersion) changed: if the messages changed, raise protocolVersion; then record "

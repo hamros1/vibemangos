@@ -146,8 +146,9 @@ bool handleShowInstancesCommand(Character gm)
         foreach (mapId, id; gm.env.worldDatabase.instanceBindsOf(cast(uint) target.player.guid))
             if (mapId !in binds)
                 binds[mapId] = id;
-    foreach (mapId, id; binds)
+    foreach (key, id; binds)
     {
+        const mapId = key & ~imported!"dmangos.world.instances.dungeons".Dungeons.heroicBind; // (2.4.3: a heroic copy's bind has its bit)
         const host = gm.dungeons.dungeonHost(mapId);
         auto copy = gm.dungeons.instanceMap(id);
         string status;
@@ -277,7 +278,8 @@ void resetInstanceHere(WorldContext context, uint id, ulong who, string name, bo
     if (state is null)
         return sink.red(format!"There's no instance with id %u."(id));
     const binds = context.dungeons.bindsOf(who);
-    const bound = state.mapId in binds;
+    const key = imported!"dmangos.world.instances.dungeons".Dungeons.bindKey(state.mapId, state.heroic);
+    const bound = key in binds;
     if (state.resetAt) // persistent
     {
         if (!canRevoke)
@@ -285,7 +287,7 @@ void resetInstanceHere(WorldContext context, uint id, ulong who, string name, bo
                 (id));
         if (bound !is null && *bound == id)
         {
-            context.dungeons.revokeBind(who, state.mapId);
+            context.dungeons.revokeBind(who, key);
             return sink.system(format!"Instance with id %u (%s) is persistent and will only be revoked from player."
                 (id, "normal"));
         }

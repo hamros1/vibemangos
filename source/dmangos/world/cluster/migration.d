@@ -210,7 +210,8 @@ final class MigrantKeeper
             const at = m.spawn in world.spawnIndex;
             if (at is null)
                 return null;
-            auto creature = world.creatureFactory.make(&env.worldData.creatureSpawns[*at]);
+            auto creature = world.creatureFactory.make(&env.worldData.creatureSpawns[*at], 0,
+                world.dungeons.instances.get(instance, world.dungeons.InstanceState.init).heroic);
             if (creature is null)
                 return null;
             loadMigrantCreature(creature, instance, world.fleet.transportNow(), r);
@@ -283,7 +284,8 @@ final class MigrantKeeper
                 || !atHome(spawn.map, spawn.x, spawn.y, spawn.z)
                 || !env.clientData.isValidMapCoord(spawn.map, spawn.x, spawn.y, spawn.z, spawn.orientation))
                 return null;
-            auto restored = world.creatureFactory.make(&spawn);
+            auto restored = world.creatureFactory.make(&spawn, 0,
+                world.dungeons.instances.get(destination.instanceId, world.dungeons.InstanceState.init).heroic);
             if (restored is null)
                 return null;
             restored.summon = summon;

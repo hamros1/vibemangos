@@ -40,6 +40,8 @@ enum AreaLockStatus
     pvpRank,
     notAllowed,   /// a condition this server cannot check yet
     unknownError,
+    missingDifficulty, /// 2.4.3: heroic difficulty in a dungeon without one
+    missingHeroicKey,  /// 2.4.3: no heroic key
 }
 
 /// See the module documentation.
@@ -445,6 +447,23 @@ package(dmangos.world):
             requirement = trigger.requiredLevel;
             return AreaLockStatus.tooLowLevel;
         }
+        // 2.4.3's heroic difficulty: only in The Burning Crusade's dungeons, at 70, with a heroic key and its own
+        // quest (CMaNGOS-tbc `Player::GetAreaTriggerLockStatus`).
+        static if (imported!"dmangos.clientversion".isTbc)
+        {
+            const heroic = mapEntry.mapType == imported!"dmangos.world.data.clientdata".MapType.instance
+                && dungeons.difficultyOf(me.player.guid) != 0;
+            if (heroic && mapEntry.expansion != 1)
+                return AreaLockStatus.missingDifficulty;
+            enum uint heroicLevel = 70;
+            if (heroic && me.player.data.level < heroicLevel && !env.settings.instanceIgnoreLevel)
+            {
+                requirement = heroicLevel;
+                return AreaLockStatus.tooLowLevel;
+            }
+        }
+        else
+            enum heroic = false;
         if (mapEntry.isRaid && !env.settings.instanceIgnoreRaid)
         {
             auto group = groups.of(me.player.guid);
@@ -466,9 +485,17 @@ package(dmangos.world):
             requirement = trigger.requiredItem2;
             return AreaLockStatus.missingItem;
         }
-        if (trigger.requiredQuest && trigger.requiredQuest !in me.player.data.rewardedQuests)
+        if (heroic && (trigger.heroicKey || trigger.heroicKey2)
+            && !(trigger.heroicKey && me.player.hasItem(trigger.heroicKey))
+            && !(trigger.heroicKey2 && me.player.hasItem(trigger.heroicKey2)))
         {
-            requirement = trigger.requiredQuest;
+            requirement = trigger.heroicKey ? trigger.heroicKey : trigger.heroicKey2;
+            return AreaLockStatus.missingHeroicKey;
+        }
+        const quest = heroic ? trigger.requiredQuestHeroic : trigger.requiredQuest;
+        if (quest && quest !in me.player.data.rewardedQuests)
+        {
+            requirement = quest;
             return AreaLockStatus.questNotCompleted;
         }
         // The Hall of Champions and the Hall of Legends take a visual rank of 6.
@@ -487,6 +514,10 @@ package(dmangos.world):
             return me.send(ServerAreaTriggerMessage(formatRequirement(trigger.failedText, requirement)));
         switch (status)
         {
+        case AreaLockStatus.missingDifficulty, AreaLockStatus.missingHeroicKey:
+            me.deliver(imported!"dmangos.protocol.teleport".transferAbortedDifficulty(trigger.targetMap,
+                cast(ubyte) dungeons.difficultyOf(me.player.guid)));
+            break;
         case AreaLockStatus.tooLowLevel:
             me.send(ServerAreaTriggerMessage(format!"You must be at least level %s to enter."(requirement)));
             break;

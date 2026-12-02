@@ -137,17 +137,17 @@ From the 2.4.3 DBC files first, and the cores to cross-check them. The phase is 
 
 Each is its own project. Roughly in the order players meet them:
 
-| feature | size | notes |
+| feature | size | status |
 |---|---|---|
-| flying (mounts, flight form, the can-fly order, ascend/descend) | M | Outland's maps first (phase 1) |
-| combat ratings, expertise, resilience, haste | L | item stat types 12–37, auras 189/240, 24 rating fields; most Outland gear has them |
-| sockets, gems, meta gems, Jewelcrafting, Prospecting | L | enchantment slots (phase 1) first |
-| random suffix items | M | |
-| extended cost vendors (honor, arena points, badges) | M | the vendor word (phase 1) first |
-| honor as a currency, no ranks | M–L | the honor fields are already in place |
-| daily quests | M | |
-| titles | M | |
-| heroic difficulty, binds per difficulty | L | |
+| flying (mounts, flight form, the can-fly order, ascend/descend) | M | done (phase 3) |
+| combat ratings, expertise, resilience, haste | L | done; MOD_RATING_FROM_STAT (220) and the attacker's crit damage auras (203–205) are not |
+| sockets, gems, meta gems, Jewelcrafting, Prospecting | L | sockets and gems done (`CMSG_SOCKET_GEMS`, the sockets' bonus); not yet: a meta gem's conditions (`SpellItemEnchantmentCondition.dbc`), a unique gem worn in another item, Prospecting |
+| random suffix items | M | done |
+| extended cost vendors (honor, arena points, badges) | M | done; a personal arena rating is refused until arena teams exist |
+| honor as a currency, no ranks | M–L | done; the kill formula is the two cores' estimate |
+| daily quests | M | done |
+| titles | M | done: known and chosen, a quest's title; not yet given: the PvP ranks' (CharTitles 1–28) and arenas' |
+| heroic difficulty, binds per difficulty | L | done: the difficulty (`MSG_SET_DUNGEON_DIFFICULTY`, the group's), heroic copies with their `spawnMask` and `HeroicEntry` templates, binds per difficulty, daily lockouts, the portal's level 70, keys and quest. Not yet: a heroic copy binds on entering (as a raid), not on its first boss; a group member on another node hears of a change at its next group list |
 | arena teams, charters, queue, rating, points | L | |
 | guild bank | L | |
 | the LFG tool | L | |

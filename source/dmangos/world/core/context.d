@@ -708,7 +708,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
         }
         this.spawnRandom = Random(unpredictableSeed);
         summons = new imported!"dmangos.world.spells.summons".Summons(this, this,
-            (const(CreatureSpawn)* spawn, uint pet) => creatureFactory.make(spawn, pet), &instanceScript, &spawnRandom,
+            (const(CreatureSpawn)* spawn, uint pet, bool heroic) => creatureFactory.make(spawn, pet, heroic), &instanceScript, &spawnRandom,
             (scope const ref GameObjectSpawn spawn) => objectFactory.make(spawn), &scriptedGameObjects);
         {
             import std.datetime.systime : Clock;
@@ -1174,6 +1174,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
         if (instance !in dungeons.instances)
             dungeons.instances[instance] = dungeons.InstanceState(id, 0, unixTime);
         auto created = dungeons.instanceMaps[instance] = makeMap(id, instance);
+        created.heroic = dungeons.instances[instance].heroic;
         if (!dungeons.copyArriving)
         {
             deadCreatures.restoreInstanceCorpses(created);

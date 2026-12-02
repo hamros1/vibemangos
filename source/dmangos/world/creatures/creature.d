@@ -243,6 +243,7 @@ struct CreatureSpawn
     float wanderDistance = 0;
     uint movementType;
     uint respawnSecondsMax;     /// `spawntimesecsmax`: the respawn time is between the two
+    ubyte spawnMask = 1;        /// 2.4.3's `spawnMask`: the difficulties it is in (1 normal, 2 heroic)
 }
 
 /// `creature_addon` or `creature_template_addon`: how a creature stands, sits, rides or loops an emote, and the

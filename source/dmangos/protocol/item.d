@@ -277,6 +277,13 @@ Packet debugItemPushResult(ulong player, uint type, uint count, uint unk1, uint 
     return Packet(Opcode.SMSG_ITEM_PUSH_RESULT, w.data);
 }
 
+/// `CMSG_SOCKET_GEMS` (2.4.3): the item, and the gem for each of its three sockets (0: none put in).
+struct ClientSocketGems
+{
+    ulong item;
+    ulong gem1, gem2, gem3;
+}
+
 /// `CMSG_WRAP_ITEM`
 struct ClientWrapItem
 {
