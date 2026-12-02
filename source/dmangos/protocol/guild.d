@@ -71,6 +71,7 @@ struct RosterMember
     uint zone;
     float daysOffline; /// sent only for a member offline
     string publicNote, officerNote;
+    ubyte gender;       /// 2.4.3 shows it
 }
 
 /// `SMSG_GUILD_ROSTER`: the message of the day, the guild's info, its ranks' rights, its members.
@@ -82,7 +83,14 @@ Packet guildRoster(string motd, string info, const(uint)[] rankRights, const(Ros
     w.putCString(info);
     w.put(cast(uint) rankRights.length);
     foreach (rights; rankRights)
+    {
         w.put(rights);
+        // 2.4.3: the rank's gold a day from the guild bank, and each of its six tabs' rights and slots a day (no
+        // guild bank yet: none) (CMaNGOS-tbc and OregonCore `Guild::Roster`)
+        static if (imported!"dmangos.clientversion".isTbc)
+            foreach (_; 0 .. 1 + 6 * 2)
+                w.put(0u);
+    }
     foreach (ref m; members)
     {
         w.put(m.guid);
@@ -91,6 +99,8 @@ Packet guildRoster(string motd, string info, const(uint)[] rankRights, const(Ros
         w.put(m.rank);
         w.put(m.level);
         w.put(m.classId);
+        static if (imported!"dmangos.clientversion".isTbc)
+            w.put(m.gender);
         w.put(m.zone);
         if (!m.online)
             w.put(m.daysOffline);
@@ -127,7 +137,7 @@ Packet petitionShowList(ulong npc, uint charter, uint displayId, uint cost, uint
     w.put(charter);
     w.put(displayId);
     w.put(cost);
-    w.put(uint(1));
+    w.put(uint(imported!"dmangos.clientversion".isTbc ? 0 : 1)); // (2.4.3's guild charter: 0, CMaNGOS-tbc and OregonCore)
     w.put(signsNeeded);
     return Packet(Opcode.SMSG_PETITION_SHOWLIST, w.data);
 }
@@ -156,14 +166,27 @@ Packet petitionQueryResponse(uint charterLow, ulong owner, string name, uint sig
     w.put(owner);
     w.putCString(name);
     w.put(ubyte(0));
-    w.put(uint(1));
-    w.put(signsNeeded);
-    w.put(signsNeeded);
+    // 2.4.3: the signatures needed twice, then 0, and at the end whether it is an arena team's (CMaNGOS-tbc and
+    // OregonCore `SendPetitionQueryOpcode`)
+    static if (imported!"dmangos.clientversion".isTbc)
+    {
+        w.put(signsNeeded);
+        w.put(signsNeeded);
+        w.put(uint(0));
+    }
+    else
+    {
+        w.put(uint(1));
+        w.put(signsNeeded);
+        w.put(signsNeeded);
+    }
     foreach (_; 0 .. 4)
         w.put(uint(0));
     w.put(ushort(0));
     foreach (_; 0 .. 4)
         w.put(uint(0));
+    static if (imported!"dmangos.clientversion".isTbc)
+        w.put(uint(0)); // a guild's
     return Packet(Opcode.SMSG_PETITION_QUERY_RESPONSE, w.data);
 }
 
@@ -250,6 +273,8 @@ struct ClientPetitionQuery
 /// `CMSG_OFFER_PETITION`
 struct ClientOfferPetition
 {
+    static if (imported!"dmangos.clientversion".isTbc)
+        uint unknown; /// 2.4.3 (CMaNGOS-tbc and OregonCore `HandleOfferPetitionOpcode`)
     ulong charter;
     ulong target;
 }

@@ -43,6 +43,7 @@ struct MailShown
     uint money, cod, checked;
     float daysLeft = 0;
     uint templateId;
+    uint itemGuid;     /// 2.4.3 names it (its low guid)
 }
 
 /// `SMSG_MAIL_LIST_RESULT`: the letters in the mailbox.
@@ -50,6 +51,10 @@ Packet mailList(const(MailShown)[] letters)
 {
     ByteWriter w;
     w.put(cast(ubyte) letters.length);
+    static if (imported!"dmangos.clientversion".isTbc)
+        foreach (ref m; letters)
+            writeTbcLetter(w, m);
+    else
     foreach (ref m; letters)
     {
         w.put(m.id);
@@ -79,6 +84,47 @@ Packet mailList(const(MailShown)[] letters)
     return Packet(Opcode.SMSG_MAIL_LIST_RESULT, w.data);
 }
 
+/**
+ * A letter as 2.4.3 lists it (CMaNGOS-tbc `HandleGetMailList`): its size first; the sender; the money, text and
+ * flags before the subject; then its items, each with the six enchantments shown (none kept here).
+ */
+private void writeTbcLetter(ref ByteWriter w, const ref MailShown m)
+{
+    ByteWriter l;
+    l.put(m.id);
+    l.put(m.messageType);
+    if (m.messageType == 0)
+        l.put(ulong(m.sender));
+    else
+        l.put(m.sender);
+    l.put(m.cod);
+    l.put(m.itemTextId);
+    l.put(0u); // the package
+    l.put(m.stationery);
+    l.put(m.money);
+    l.put(m.checked);
+    l.put(m.daysLeft);
+    l.put(m.templateId);
+    l.putCString(m.subject);
+    l.put(ubyte(m.itemEntry ? 1 : 0));
+    if (m.itemEntry)
+    {
+        l.put(ubyte(0)); // its place in the letter
+        l.put(m.itemGuid);
+        l.put(m.itemEntry);
+        foreach (_; 0 .. 6 * 3)
+            l.put(0u);
+        l.put(m.randomPropertyId);
+        l.put(0u); // suffix factor
+        l.put(m.itemCount);
+        l.put(0u); // charges
+        l.put(m.maxDurability);
+        l.put(m.durability);
+    }
+    w.put(cast(ushort)(l.data.length + 2));
+    w.putBytes(l.data);
+}
+
 /// `SMSG_ITEM_TEXT_QUERY_RESPONSE`: item text `textId` (a letter's body).
 Packet itemTextQueryResponse(uint textId, string text)
 {
@@ -93,6 +139,8 @@ Packet queryNextMailTime(bool unread)
 {
     ByteWriter w;
     w.put(unread ? 0.0f : -86_400.0f);
+    static if (imported!"dmangos.clientversion".isTbc)
+        w.put(0u); // 2.4.3: the senders of the mail waiting, up to three (none named here) (CMaNGOS-tbc)
     return Packet(Opcode.MSG_QUERY_NEXT_MAIL_TIME, w.data);
 }
 
@@ -130,7 +178,17 @@ struct ClientSendMail
     @CString @MaxLength(512 * 8) string body_;
     uint stationery;
     uint unused;
-    ulong item; /// 0: none
+    static if (imported!"dmangos.clientversion".isTbc)
+        @LengthPrefix!ubyte MailAttachment[] items; /// 2.4.3: up to 12 (CMaNGOS-tbc `HandleSendMail`)
+    else
+        ulong item; /// 0: none
     uint money;
     uint cashOnDelivery;
+}
+
+/// One item a 2.4.3 letter carries: its place in the letter, and its guid.
+struct MailAttachment
+{
+    ubyte slot;
+    ulong guid;
 }

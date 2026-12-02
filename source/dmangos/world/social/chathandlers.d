@@ -275,11 +275,11 @@ final class Chat
         {
             const p = who.character;
             candidates ~= WhoEntry(p.data.name, "", p.data.level, p.data.classId, p.data.race, p.data.zone,
-                cast(uint) env.clientData.teamForRace(p.data.race), who.security);
+                cast(uint) env.clientData.teamForRace(p.data.race), who.security, p.data.gender);
         }
         foreach (ref r; context.remotePlayers.all)
             candidates ~= WhoEntry(r.entry.name, "", r.entry.level, r.entry.classId, r.entry.race, r.entry.zone,
-                cast(uint) env.clientData.teamForRace(r.entry.race), r.entry.security);
+                cast(uint) env.clientData.teamForRace(r.entry.race), r.entry.security, r.entry.gender);
         const config = env.settings;
         string areaName(uint zone)
         {

@@ -25,6 +25,8 @@ struct ServerLogXpGain
     ulong victim;       /// 0: not a kill
     uint amount;        /// with the rested bonus
     ubyte kind = 1;     /// 0 a kill, 1 anything else
+    static if (imported!"dmangos.clientversion".isTbc)
+        ubyte referAFriend; /// 2.4.3 (CMaNGOS-tbc and OregonCore `Player::GiveXP`)
 }
 
 /// `SMSG_EXPLORATION_EXPERIENCE`: "Discovered AREA: N experience gained".
@@ -61,5 +63,7 @@ Packet killXpGain(ulong victim, uint total, uint withoutRest, float groupRate)
     w.put(ubyte(0));
     w.put(withoutRest);
     w.put(groupRate);
+    static if (imported!"dmangos.clientversion".isTbc)
+        w.put(ubyte(0)); // 2.4.3: refer-a-friend
     return Packet(Opcode.SMSG_LOG_XPGAIN, w.data);
 }

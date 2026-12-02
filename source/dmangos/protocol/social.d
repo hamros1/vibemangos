@@ -15,6 +15,10 @@ Packet friendStatus(FriendsResult result, ulong guid, const FriendInfo info = Fr
     ByteWriter w;
     w.put(cast(ubyte) result);
     w.put(guid);
+    // 2.4.3: a friend just added has its note (none kept yet) (CMaNGOS-tbc and OregonCore `SendFriendStatus`)
+    static if (imported!"dmangos.clientversion".isTbc)
+        if (result == FriendsResult.addedOnline || result == FriendsResult.addedOffline)
+            w.putCString("");
     if (result == FriendsResult.addedOnline || result == FriendsResult.online)
     {
         w.put(cast(ubyte) info.status);
@@ -72,6 +76,7 @@ struct WhoShown
 {
     string name, guild;
     uint level, classId, race, zone;
+    ubyte gender; /// 2.4.3 shows it
 }
 
 /// `SMSG_WHO`: the players shown, and how many matched.
@@ -87,6 +92,8 @@ Packet whoList(const(WhoShown)[] shown, uint matches)
         w.put(p.level);
         w.put(p.classId);
         w.put(p.race);
+        static if (imported!"dmangos.clientversion".isTbc)
+            w.put(p.gender); // 2.4.3 (CMaNGOS-tbc and OregonCore `HandleWhoOpcode`)
         w.put(p.zone);
     }
     return Packet(Opcode.SMSG_WHO, w.data);

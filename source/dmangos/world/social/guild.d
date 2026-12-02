@@ -44,7 +44,8 @@ enum GuildRight : uint
     viewOfficerNote = 0x4040,
     editOfficerNote = 0x8040,
     modifyInfo = 0x10040,
-    all = 0xFF1FF,
+    /// (2.4.3's leaves out 0x20000, which there locks the bank's gold: CMaNGOS-tbc `GR_RIGHT_ALL`)
+    all = imported!"dmangos.clientversion".isTbc ? 0xDF1FF : 0xFF1FF,
 }
 
 /// The guild command a `SMSG_GUILD_COMMAND_RESULT` answers.

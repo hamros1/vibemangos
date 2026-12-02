@@ -631,7 +631,7 @@ void dispel(ref Caster caster, const(SpellInfo)* spell, size_t i, UnitRef target
     uint[] spells;
     foreach (aura; removed)
         spells ~= aura.spell.id;
-    caster.sendAround(dispelLog(target.combatGuid, caster.guid, spells));
+    caster.sendAround(dispelLog(target.combatGuid, caster.guid, spells, spell.id));
     foreach (aura; removed)
         loseAuraOf(caster.map, target, aura);
 }

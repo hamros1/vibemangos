@@ -98,7 +98,7 @@ struct CharacterData
     uint drunk;                  /// `drunk`: how drunk, 0 .. 0xFFFF (`Player.drunk`)
     bool logoutResting;          /// `is_logout_resting`: logged out in an inn or a city
     long deathExpireTime;        /// `death_expire_time`: deaths until then make the corpse wait longer
-    uint[8] taxiMask;            /// `taximask`: the flight masters' nodes it knows, a bit each
+    uint[imported!"dmangos.world.core.defines".taxiMaskSize] taxiMask; /// `taximask`: the flight masters' nodes it knows, a bit each
     string taxiPath;             /// `taxi_path`: a flight under way (`dmangos.world.character.taxi.taxiPathText`)
 }
 
@@ -126,7 +126,7 @@ struct CharacterProgress
     bool resting;         /// `is_logout_resting`
     uint playerFlags;     /// `playerFlags`: the ghost flag among them
     long deathExpireTime; /// `death_expire_time`
-    string taxiMask;      /// `taximask`: 8 numbers, each followed by a space
+    string taxiMask;      /// `taximask`: 8 numbers (2.4.3: 16), each followed by a space
     string taxiPath;      /// `taxi_path`: the flight under way, if any
     ushort drunk;         /// `drunk`
 }

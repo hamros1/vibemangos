@@ -16,6 +16,8 @@ Packet tradeStatus(TradeStatus status, ulong trader = 0, uint result = 0, bool t
     w.put(cast(uint) status);
     if (status == TradeStatus.beginTrade)
         w.put(trader);
+    else if (imported!"dmangos.clientversion".isTbc && status == TradeStatus.openWindow)
+        w.put(0u); // 2.4.3 (2.4.0's): the trade's id (CMaNGOS-tbc and OregonCore `SendTradeStatus`)
     else if (status == TradeStatus.closeWindow)
     {
         w.put(result);
@@ -44,6 +46,8 @@ Packet tradeStatusExtended(bool traderSide, uint slots, uint money, uint spell, 
 {
     ByteWriter w;
     w.put(ubyte(traderSide));
+    static if (imported!"dmangos.clientversion".isTbc)
+        w.put(0u); // 2.4.3: the trade's id (CMaNGOS-tbc and OregonCore `SendUpdateTrade`)
     w.put(slots);
     w.put(slots);
     w.put(money);
@@ -57,6 +61,9 @@ Packet tradeStatusExtended(bool traderSide, uint slots, uint money, uint spell, 
         w.put(0u); // wrapped
         w.put(item.giftCreator);
         w.put(item.enchantment);
+        static if (imported!"dmangos.clientversion".isTbc)
+            foreach (_; 0 .. 3)
+                w.put(0u); // 2.4.3: its three sockets' gems
         w.put(item.creator);
         w.put(item.charges);
         w.put(0u); // suffix factor

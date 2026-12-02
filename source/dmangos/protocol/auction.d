@@ -55,11 +55,19 @@ private void writeAuctionLine(ref ByteWriter w, const ref AuctionRecord a, long 
 {
     w.put(a.id);
     w.put(a.itemEntry);
-    w.put(0u); // permanent enchantment
+    // 2.4.3: the six enchantments shown (permanent, temporary, three sockets, the sockets' bonus), each with its time
+    // and charges; a flags word after the charges (CMaNGOS-tbc and OregonCore `BuildAuctionInfo`)
+    static if (imported!"dmangos.clientversion".isTbc)
+        foreach (_; 0 .. 6 * 3)
+            w.put(0u);
+    else
+        w.put(0u); // permanent enchantment
     w.put(a.randomPropertyId);
     w.put(0u); // suffix factor
     w.put(a.itemCount);
     w.put(0u); // charges
+    static if (imported!"dmangos.clientversion".isTbc)
+        w.put(0u); // flags
     w.put(ulong(a.owner));
     w.put(a.startBid);
     w.put(a.bid ? a.outBid : 0u);
@@ -78,6 +86,8 @@ Packet auctionListResult(AuctionList list, const(AuctionRecord)[] shown, uint to
     foreach (ref a; shown)
         writeAuctionLine(w, a, now);
     w.put(total);
+    static if (imported!"dmangos.clientversion".isTbc)
+        w.put(300u); // 2.4.3 (2.3.0's): the delay before a full search may be asked again (CMaNGOS-tbc)
     static immutable Opcode[AuctionList.max + 1] opcodes = [Opcode.SMSG_AUCTION_LIST_RESULT,
         Opcode.SMSG_AUCTION_OWNER_LIST_RESULT, Opcode.SMSG_AUCTION_BIDDER_LIST_RESULT];
     return Packet(opcodes[list], w.data);

@@ -123,6 +123,10 @@ struct ScoreRow
 Packet pvpLogData(bool over, ubyte winner, const(ScoreRow)[] rows)
 {
     ByteWriter w;
+    // 2.4.3 (CMaNGOS-tbc and OregonCore `BuildPvpLogDataPacket`): whether an arena's first; no honor rank; the damage
+    // and healing done after the bonus honor (not counted yet: none).
+    static if (isTbc)
+        w.put(ubyte(0));
     w.put(ubyte(over));
     if (over)
         w.put(winner);
@@ -130,11 +134,17 @@ Packet pvpLogData(bool over, ubyte winner, const(ScoreRow)[] rows)
     foreach (ref r; rows)
     {
         w.put(r.guid);
-        w.put(r.rank);
+        static if (!isTbc)
+            w.put(r.rank);
         w.put(r.killingBlows);
         w.put(r.honorableKills);
         w.put(r.deaths);
         w.put(r.bonusHonor);
+        static if (isTbc)
+        {
+            w.put(0u);
+            w.put(0u);
+        }
         w.put(cast(uint) r.extra.length);
         foreach (e; r.extra)
             w.put(e);
@@ -161,14 +171,24 @@ struct PlayerPositions
 Packet battlegroundPlayerPositions(const PlayerPositions p)
 {
     ByteWriter w;
-    w.put(cast(uint) p.team.length);
-    foreach (ref m; p.team)
+    // 2.4.3 sends no team's positions and counts the flag carriers in a word (CMaNGOS-tbc
+    // `HandleBattleGroundPlayerPositionsOpcode`).
+    static if (isTbc)
     {
-        w.put(m.guid);
-        w.put(m.x);
-        w.put(m.y);
+        w.put(0u);
+        w.put(uint(p.hasCarrier));
     }
-    w.put(ubyte(p.hasCarrier));
+    else
+    {
+        w.put(cast(uint) p.team.length);
+        foreach (ref m; p.team)
+        {
+            w.put(m.guid);
+            w.put(m.x);
+            w.put(m.y);
+        }
+        w.put(ubyte(p.hasCarrier));
+    }
     if (p.hasCarrier)
     {
         w.put(p.carrier.guid);

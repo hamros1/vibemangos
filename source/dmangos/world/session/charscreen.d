@@ -205,7 +205,9 @@ private:
         void answer(ubyte result)
         {
             const renamed = result == CharNameResult.CHAR_NAME_SUCCESS;
-            deliver(imported!"dmangos.protocol.charscreen".charRename(result, renamed, fullGuid, name));
+            // 2.4.3 confirms a rename with `RESPONSE_SUCCESS` (0) (CMaNGOS-tbc and OregonCore)
+            const shown = imported!"dmangos.clientversion".isTbc && renamed ? ubyte(0) : result;
+            deliver(imported!"dmangos.protocol.charscreen".charRename(shown, renamed, fullGuid, name));
         }
         const guid = lowGuid(fullGuid);
         if (fullGuid != context.playerGuid(guid))

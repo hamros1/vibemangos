@@ -173,7 +173,7 @@ package(dmangos.world):
             || (requiresLiveBattleground && battlegrounds.find(toInstance) is null))
         {
             me.battlefield.refusedBattlegroundEntry(toInstance);
-            return refuse();
+            return refuse(mapId);
         }
 
         // Another node's ground on another map (a hearthstone, a graveyard, a GM's port): the player
@@ -189,7 +189,7 @@ package(dmangos.world):
 
         // A raid's lockout: bound to another copy than the group's, it does not go in.
         if (me.player.data.map != mapId && toInstance == uint.max && dungeons.lockedOutOfGroupRaid(me.player.guid, mapId))
-            return refuse();
+            return refuse(mapId);
 
         // The client goes on with no movement flags. Another copy of the same dungeon is another map.
         me.player.movement.flags = 0;
@@ -207,9 +207,9 @@ package(dmangos.world):
     }
 
     /// The client told the teleport is aborted (`SMSG_TRANSFER_ABORTED`, by default "not found"); false.
-    private bool refuse(TransferAbortReason reason = TransferAbortReason.TRANSFER_ABORT_NOT_FOUND)
+    private bool refuse(uint mapId, TransferAbortReason reason = TransferAbortReason.TRANSFER_ABORT_NOT_FOUND)
     {
-        me.deliver(transferAborted(reason));
+        me.deliver(transferAborted(reason, mapId));
         return false;
     }
 
@@ -272,7 +272,7 @@ package(dmangos.world):
         if (host == 0 || context.playerRelay is null || !env.canWrite() || me.transferring)
         {
             // nobody hosts it this moment (its node is changing)
-            return refuse();
+            return refuse(mapId);
         }
         ArrivalAction action;
         action.teleportMap = mapId;
@@ -283,7 +283,7 @@ package(dmangos.world):
         {
             if (me.migrateTo(host, action))
                 return true;
-            return refuse(); // the database holds the move up
+            return refuse(mapId); // the database holds the move up
         }
         // The host decides (a lockout, a full copy): asked first, the player only moves to go in.
         if (me.dungeonEntryAsked != MonoTime.init && env.now() - me.dungeonEntryAsked < 5.seconds)
@@ -297,15 +297,15 @@ package(dmangos.world):
                     || teleporting != Teleport.none)
                     return;
                 if (abort)
-                    return me.deliver(transferAborted(cast(TransferAbortReason) abort));
+                    return me.deliver(transferAborted(cast(TransferAbortReason) abort, mapId));
                 // The node that said yes still hosts it: the copy it decided for is the one the player goes to (audit
                 // 2026-12-01, cluster finding 13).
                 if (dungeons.dungeonHost(mapId) != host)
-                    return me.deliver(transferAborted(TransferAbortReason.TRANSFER_ABORT_NOT_FOUND));
+                    return me.deliver(transferAborted(TransferAbortReason.TRANSFER_ABORT_NOT_FOUND, mapId));
                 info!"%s: '%s' goes into map %s, which node %s hosts: moving there"(me.remoteAddress,
                     me.player.data.name, mapId, host);
                 if (!me.migrateTo(host, action))
-                    me.deliver(transferAborted(TransferAbortReason.TRANSFER_ABORT_NOT_FOUND));
+                    me.deliver(transferAborted(TransferAbortReason.TRANSFER_ABORT_NOT_FOUND, mapId));
             });
         return true;
     }
@@ -323,7 +323,7 @@ package(dmangos.world):
             mapId, owner);
         if (me.migrateTo(owner, action))
             return true;
-        return refuse(); // the database holds the move up
+        return refuse(mapId); // the database holds the move up
     }
 
     /**
@@ -342,10 +342,10 @@ package(dmangos.world):
             if (const most = mapId in env.worldData.instanceMaxPlayers)
                 if (auto there = maps.existingMap(mapId, known))
                     if (there.population >= *most)
-                        return refuse(TransferAbortReason.TRANSFER_ABORT_MAX_PLAYERS);
+                        return refuse(mapId, TransferAbortReason.TRANSFER_ABORT_MAX_PLAYERS);
         bool tooManyCopies()
         {
-            return refuse(TransferAbortReason.TRANSFER_ABORT_TOO_MANY_INSTANCES);
+            return refuse(mapId, TransferAbortReason.TRANSFER_ABORT_TOO_MANY_INSTANCES);
         }
 
         bool admit(uint copy)

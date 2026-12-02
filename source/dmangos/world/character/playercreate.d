@@ -63,7 +63,7 @@ private enum : uint
 }
 
 /// The number of 32-bit words in a taxi node mask.
-enum taxiMaskSize = 8;
+public import dmangos.world.core.defines : taxiMaskSize;
 /// The number of enchantment slots of an item.
 enum maxEnchantmentSlot = imported!"dmangos.world.character.enchantments".enchantmentSlots;
 /// The `at_login` flag of a character that has never logged in.

@@ -28,6 +28,8 @@ struct ServerNameQueryResponse
     uint race;
     uint gender;
     uint classId;
+    static if (imported!"dmangos.clientversion".isTbc)
+        ubyte declined; /// 2.4.3: whether five declined forms of the name follow (none here)
 }
 
 /// `CMSG_ITEM_QUERY_SINGLE`

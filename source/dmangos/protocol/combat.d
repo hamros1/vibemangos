@@ -13,6 +13,12 @@ import dmangos.world.spells.auras : Aura, AuraType;
 import dmangos.world.combat : MeleeDamage;
 import dmangos.world.character.environment : EnvironmentalDamage;
 
+/// A damage line's school as the client reads it: 1.12 its index, 2.4.3 its mask (CMaNGOS-tbc and OregonCore).
+uint schoolOnWire(uint school) pure nothrow @nogc @safe
+{
+    return imported!"dmangos.clientversion".isTbc ? 1u << school : school;
+}
+
 /// `SMSG_ATTACKERSTATEUPDATE`: one damage line, no debug block.
 Packet attackerStateUpdate(const ref MeleeDamage d)
 {
@@ -22,7 +28,7 @@ Packet attackerStateUpdate(const ref MeleeDamage d)
     w.putPackedGuid(d.target);
     w.put(d.damage);
     w.put(ubyte(1));
-    w.put(d.school);
+    w.put(schoolOnWire(d.school));
     w.put(float(d.damage));
     w.put(d.damage);
     w.put(d.absorbed);
@@ -78,25 +84,37 @@ Packet attackSwingDeadTarget() { return Packet(Opcode.SMSG_ATTACKSWING_DEADTARGE
 Packet attackSwingCantAttack() { return Packet(Opcode.SMSG_ATTACKSWING_CANT_ATTACK, null); }
 
 /// `SMSG_SPELLDAMAGESHIELD`: `victim`'s damage shield (Thorns) hurt `attacker` by `damage` of `school`.
-Packet damageShieldLog(ulong victim, ulong attacker, uint damage, uint school)
+Packet damageShieldLog(ulong victim, ulong attacker, uint damage, uint school, uint spell = 0)
 {
     ByteWriter w;
     w.put(victim);
     w.put(attacker);
+    static if (imported!"dmangos.clientversion".isTbc)
+        w.put(spell); // 2.4.3: the shield's spell (CMaNGOS-tbc and OregonCore)
     w.put(damage);
-    w.put(school);
+    w.put(schoolOnWire(school));
     return Packet(Opcode.SMSG_SPELLDAMAGESHIELD, w.data);
 }
 
-/// `SMSG_SPELLDISPELLOG`: `caster` dispelled `spells`' auras from `target`.
-Packet dispelLog(ulong target, ulong caster, const(uint)[] spells)
+/// `SMSG_SPELLDISPELLOG`: `caster` dispelled `spells`' auras from `target` (2.4.3's names the dispelling spell, and
+/// whether each was dispelled (0) or cleansed: CMaNGOS-tbc and OregonCore `EffectDispel`).
+Packet dispelLog(ulong target, ulong caster, const(uint)[] spells, uint dispelling = 0)
 {
     ByteWriter w;
     w.putPackedGuid(target);
     w.putPackedGuid(caster);
+    static if (imported!"dmangos.clientversion".isTbc)
+    {
+        w.put(dispelling);
+        w.put(ubyte(0));
+    }
     w.put(cast(uint) spells.length);
     foreach (spell; spells)
+    {
         w.put(spell);
+        static if (imported!"dmangos.clientversion".isTbc)
+            w.put(ubyte(0));
+    }
     return Packet(Opcode.SMSG_SPELLDISPELLOG, w.data);
 }
 
@@ -118,7 +136,7 @@ Packet periodicAuraLog(ulong target, const Aura aura, size_t i, uint amount, uin
     {
     case AuraType.periodicDamage:
         w.put(amount);
-        w.put(aura.spell.casting.school);
+        w.put(schoolOnWire(aura.spell.casting.school));
         w.put(absorbed);
         w.put(0);
         break;

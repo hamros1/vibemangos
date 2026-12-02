@@ -102,16 +102,22 @@ struct ServerSummonRequest
     uint timeoutMs;
 }
 
-/// `CMSG_SUMMON_RESPONSE`: the player accepts a summon (1.12 sends nothing when it declines).
+/// `CMSG_SUMMON_RESPONSE`: the player accepts a summon (1.12 sends nothing when it declines; 2.4.3 says which).
 struct ClientSummonResponse
 {
     ulong summoner;
+    static if (imported!"dmangos.clientversion".isTbc)
+        ubyte agree = 1; /// 2.4.3: 0 declines (CMaNGOS-tbc and OregonCore `HandleSummonResponseOpcode`)
 }
 
-/// `SMSG_TRANSFER_ABORTED`: the teleport is refused (`reason`).
-Packet transferAborted(TransferAbortReason reason)
+/// `SMSG_TRANSFER_ABORTED`: the teleport to `map` is refused (`reason`); 2.4.3's names the map first (CMaNGOS-tbc
+/// `SendTransferAborted`; none of these reasons has its extra byte).
+Packet transferAborted(TransferAbortReason reason, uint map)
 {
-    return Packet(Opcode.SMSG_TRANSFER_ABORTED, [cast(ubyte) reason]);
+    static if (imported!"dmangos.clientversion".isTbc)
+        return Packet(Opcode.SMSG_TRANSFER_ABORTED, (cast(const(ubyte)[]) [map]) ~ cast(ubyte) reason);
+    else
+        return Packet(Opcode.SMSG_TRANSFER_ABORTED, [cast(ubyte) reason]);
 }
 
 /// `SMSG_TRANSFER_PENDING` of a crossing: to `map` on ship `ship` (its entry), from `fromMap`.

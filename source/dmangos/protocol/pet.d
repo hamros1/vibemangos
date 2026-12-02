@@ -65,6 +65,8 @@ Packet petNameQueryResponse(uint number, string name, uint timestamp)
     }
     w.putCString(name);
     w.put(timestamp);
+    static if (imported!"dmangos.clientversion".isTbc)
+        w.put(ubyte(0)); // 2.4.3: no declined forms of the name (CMaNGOS-tbc and OregonCore)
     return Packet(Opcode.SMSG_PET_NAME_QUERY_RESPONSE, w.data);
 }
 
@@ -105,10 +107,20 @@ Packet petBroken()
     return Packet(Opcode.SMSG_PET_BROKEN, null);
 }
 
-/// `SMSG_PET_NAME_INVALID`: the name is not allowed.
-Packet petNameInvalid()
+/// `SMSG_PET_NAME_INVALID`: the name is not allowed. 2.4.3's says why (`PET_NAME_INVALID`, 1), the name, and no
+/// declined forms (CMaNGOS-tbc `SendPetNameInvalid`).
+Packet petNameInvalid(string name = null)
 {
-    return Packet(Opcode.SMSG_PET_NAME_INVALID, null);
+    static if (imported!"dmangos.clientversion".isTbc)
+    {
+        ByteWriter w;
+        w.put(1u);
+        w.putCString(name);
+        w.put(ubyte(0));
+        return Packet(Opcode.SMSG_PET_NAME_INVALID, w.data);
+    }
+    else
+        return Packet(Opcode.SMSG_PET_NAME_INVALID, null);
 }
 
 /// `SMSG_PET_UNLEARN_CONFIRM`: untraining pet `pet` costs `cost` (copper).
