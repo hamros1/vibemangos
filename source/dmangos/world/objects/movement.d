@@ -14,6 +14,7 @@ import std.math : isFinite;
 import dmangos.bytes;
 
 /// The movement flags (only the ones that change the packet layout or matter here).
+/// Their values are 1.12's or, in the 2.4.3 build, 2.4.3's (`tbc`: CMaNGOS-tbc's `MovementFlags`): several moved.
 enum MovementFlags : uint
 {
     none = 0,
@@ -25,19 +26,26 @@ enum MovementFlags : uint
     turnRight = 0x00000020,
     walkMode = 0x00000100,
     levitating = 0x00000400,
-    root = 0x00001000,
-    jumping = 0x00002000,     /// adds the jump fields
-    fallingFar = 0x00004000,
+    root = tbc ? 0x00000800 : 0x00001000,
+    jumping = tbc ? 0x00001000 : 0x00002000,     /// adds the jump fields
+    fallingFar = tbc ? 0x00002000 : 0x00004000,
     swimming = 0x00200000,    /// adds the pitch
-    splineEnabled = 0x00400000,
+    splineEnabled = tbc ? 0x08000000 : 0x00400000,
     pitchUp = 0x00000040,
     pitchDown = 0x00000080,
-    onTransport = 0x02000000, /// adds the transport guid and offset
+    onTransport = tbc ? 0x00000200 : 0x02000000, /// adds the transport guid and offset
     splineElevation = 0x04000000, /// adds one float
     waterWalking = 0x10000000,
     safeFall = 0x20000000,
     hover = 0x40000000,
+    // 2.4.3's own (0 in 1.12: never set there)
+    ascending = tbc ? 0x00400000 : 0,
+    descending = tbc ? 0x00800000 : 0,
+    canFly = tbc ? 0x01000000 : 0,
+    flying = tbc ? 0x02000000 : 0, /// adds the pitch, as swimming does
 }
+
+private enum bool tbc = imported!"dmangos.clientversion".isTbc;
 
 /// The moving flags with the turning flags: the player is moving or turning, so it stands up and
 /// stops a looping emote.
@@ -97,6 +105,7 @@ package(dmangos.world) struct SpellPullMotion
 struct MovementInfo
 {
     uint flags;          /// `MovementFlags`
+    ubyte flags2;        /// 2.4.3: its second flags (none of which this server reads); not in 1.12's packets
     uint time;           /// milliseconds; the sender's clock
     Position position;
     ulong transportGuid;
@@ -120,6 +129,8 @@ struct MovementInfo
     {
         MovementInfo m;
         m.flags = reader.read!uint;
+        static if (tbc)
+            m.flags2 = reader.read!ubyte;
         m.time = reader.read!uint;
         m.position = readPosition(reader);
         if (m.has(MovementFlags.onTransport))
@@ -127,7 +138,7 @@ struct MovementInfo
             m.transportGuid = reader.read!ulong;
             m.transportOffset = readPosition(reader);
         }
-        if (m.has(MovementFlags.swimming))
+        if (m.has(MovementFlags.swimming) || m.has(MovementFlags.flying))
             m.pitch = reader.read!float;
         m.fallTime = reader.read!uint;
         if (m.has(MovementFlags.jumping))
@@ -146,6 +157,8 @@ struct MovementInfo
     void write(ref ByteWriter writer) const
     {
         writer.put(flags);
+        static if (tbc)
+            writer.put(flags2);
         writer.put(time);
         writePosition(writer, position);
         if (has(MovementFlags.onTransport))
@@ -153,7 +166,7 @@ struct MovementInfo
             writer.put(transportGuid);
             writePosition(writer, transportOffset);
         }
-        if (has(MovementFlags.swimming))
+        if (has(MovementFlags.swimming) || has(MovementFlags.flying))
             writer.put(pitch);
         writer.put(fallTime);
         if (has(MovementFlags.jumping))
@@ -186,19 +199,43 @@ private void writePosition(ref ByteWriter writer, const Position p)
     writer.put(p.orientation);
 }
 
-/// The kinds of movement, each with its own speed.
-enum MoveType
-{
-    walk,
-    run,
-    runBack,
-    swim,
-    swimBack,
-    turnRate,
-}
+/// The kinds of movement, each with its own speed: 2.4.3 adds flying's two after the turn rate (CMaNGOS-tbc).
+static if (tbc)
+    enum MoveType
+    {
+        walk,
+        run,
+        runBack,
+        swim,
+        swimBack,
+        turnRate,
+        flight,
+        flightBack,
+    }
+else
+    enum MoveType
+    {
+        walk,
+        run,
+        runBack,
+        swim,
+        swimBack,
+        turnRate,
+    }
 
-/// `baseMoveSpeed`: yards (or radians for turning) per second.
-enum float[MoveType.max + 1] baseMoveSpeed = [2.5f, 7.0f, 4.5f, 4.722222f, 2.5f, 3.141594f];
+/// `baseMoveSpeed`: yards (or radians for turning) per second (2.4.3's flight 7 and 4.5, as running).
+static if (tbc)
+    enum float[MoveType.max + 1] baseMoveSpeed = [2.5f, 7.0f, 4.5f, 4.722222f, 2.5f, 3.141594f, 7.0f, 4.5f];
+else
+    enum float[MoveType.max + 1] baseMoveSpeed = [2.5f, 7.0f, 4.5f, 4.722222f, 2.5f, 3.141594f];
+
+/// The speeds in a create block's order: 2.4.3 sends the turn rate last, after flying's.
+static if (tbc)
+    enum MoveType[MoveType.max + 1] createBlockSpeedOrder = [MoveType.walk, MoveType.run, MoveType.runBack,
+        MoveType.swim, MoveType.swimBack, MoveType.flight, MoveType.flightBack, MoveType.turnRate];
+else
+    enum MoveType[MoveType.max + 1] createBlockSpeedOrder = [MoveType.walk, MoveType.run, MoveType.runBack,
+        MoveType.swim, MoveType.swimBack, MoveType.turnRate];
 
 unittest
 {

@@ -13,7 +13,8 @@ import dmangos.bytes;
 import dmangos.protocol.packet : Packet, ServerPacket;
 import dmangos.serialization;
 import dmangos.world.session.opcodes;
-import dmangos.world.objects.movement : baseMoveSpeed, MovementFlags, MovementInfo, MoveType, Position;
+import dmangos.world.objects.movement : baseMoveSpeed, createBlockSpeedOrder, MovementFlags, MovementInfo, MoveType,
+    Position;
 import dmangos.world.objects : highGuidOf, HighGuid, UpdateValues, ValueAdjuster;
 import dmangos.world.objects.updatefields : Visibility;
 import dmangos.vmap.math : putVector;
@@ -77,10 +78,27 @@ struct MovementBlock
     uint transportTime;  /// for `transport`: the path's time (elevators)
     const(MoveSpline)* spline; /// for `living` with `MovementFlags.splineEnabled`: the walk under way
 
-    /// Writes the movement part, as `flags` selects it, without transports or attack targets.
-    void write(ref ByteWriter writer) const
+    /**
+     * Writes the movement part, as `flags` selects it, without transports or attack targets. In the 2.4.3 build
+     * (`dmangos.clientversion`) the flags are 2.4.3's: `all` (an object of the world) becomes its high guid, and its
+     * low guid for one not living, written as CMaNGOS-tbc's `BuildMovementUpdate` does (`guid`, `typeId`: the
+     * object's); the speeds go in its order (`createBlockSpeedOrder`).
+     */
+    void write(ref ByteWriter writer, ulong guid = 0, ubyte typeId = 0) const
     {
-        writer.put(flags);
+        static if (imported!"dmangos.clientversion".isTbc)
+        {
+            enum ubyte lowGuidFlag = 0x08, highGuidFlag = 0x10;
+            ubyte wire = flags & (UpdateFlags.self | UpdateFlags.transport | UpdateFlags.attackingTarget
+                | UpdateFlags.living | UpdateFlags.hasPosition);
+            if (flags & (UpdateFlags.all | UpdateFlags.highGuid))
+                wire |= highGuidFlag;
+            if ((flags & UpdateFlags.all) && !(flags & UpdateFlags.living))
+                wire |= lowGuidFlag;
+            writer.put(wire);
+        }
+        else
+            writer.put(flags);
         if (flags & UpdateFlags.living)
         {
             // A unit that is not walking a spline has no spline to show, whatever its flags say: a walk that
@@ -94,8 +112,8 @@ struct MovementBlock
                     living.position.orientation = spline.facingAngle;
             }
             living.write(writer);
-            foreach (speed; speeds)
-                writer.put(speed);
+            foreach (type; createBlockSpeedOrder)
+                writer.put(speeds[type]);
             if (walking)
                 writeSplineCreate(writer, *spline);
         }
@@ -106,10 +124,22 @@ struct MovementBlock
             writer.put(position.z);
             writer.put(position.orientation);
         }
-        if (flags & UpdateFlags.highGuid)
-            writer.put(highGuid);
-        if (flags & UpdateFlags.all)
-            writer.put(uint(1));
+        static if (imported!"dmangos.clientversion".isTbc)
+        {
+            enum ubyte unitType = 3, playerType = 4;
+            if (wire & lowGuidFlag) // (as CMaNGOS-tbc: a unit's and a player's are numbers the client wants)
+                writer.put(typeId == unitType ? 0x0Bu : typeId == playerType ? (flags & UpdateFlags.self ? 0x15u : 0x08u)
+                    : cast(uint) guid);
+            if (wire & highGuidFlag)
+                writer.put(flags & UpdateFlags.living ? 0u : cast(uint)(guid >> 32));
+        }
+        else
+        {
+            if (flags & UpdateFlags.highGuid)
+                writer.put(highGuid);
+            if (flags & UpdateFlags.all)
+                writer.put(uint(1));
+        }
         if (flags & UpdateFlags.transport)
             writer.put(transportTime);
     }
@@ -176,7 +206,7 @@ struct UpdateData
         blocks.put(cast(ubyte) type);
         blocks.putPackedGuid(guid);
         blocks.put(cast(ubyte) values.type);
-        movement.write(blocks);
+        movement.write(blocks, guid, cast(ubyte) values.type);
         writeValues(blocks, values, values.createMask(seen), adjust);
         ++count;
         if (highGuidOf(guid) == HighGuid.moTransport)

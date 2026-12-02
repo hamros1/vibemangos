@@ -59,7 +59,11 @@ private immutable Opcode[3][MoveType.max + 1] speedOpcodes = [
     [Opcode.SMSG_FORCE_SWIM_BACK_SPEED_CHANGE, Opcode.CMSG_FORCE_SWIM_BACK_SPEED_CHANGE_ACK,
         Opcode.MSG_MOVE_SET_SWIM_BACK_SPEED],
     [Opcode.SMSG_FORCE_TURN_RATE_CHANGE, Opcode.CMSG_FORCE_TURN_RATE_CHANGE_ACK, Opcode.MSG_MOVE_SET_TURN_RATE],
-];
+] ~ (imported!"dmangos.clientversion".isTbc ? [ // 2.4.3's flying (`MoveType.flight`, `flightBack`)
+    [Opcode.SMSG_FORCE_FLIGHT_SPEED_CHANGE, Opcode.CMSG_FORCE_FLIGHT_SPEED_CHANGE_ACK, Opcode.MSG_MOVE_SET_FLIGHT_SPEED],
+    [Opcode.SMSG_FORCE_FLIGHT_BACK_SPEED_CHANGE, Opcode.CMSG_FORCE_FLIGHT_BACK_SPEED_CHANGE_ACK,
+        Opcode.MSG_MOVE_SET_FLIGHT_BACK_SPEED],
+] : []);
 
 /// `SMSG_FORCE_*_SPEED_CHANGE`: the player `guid`'s speed for `type`, its `counter`th order.
 Packet forceSpeedChange(MoveType type, ulong guid, uint counter, float speed)

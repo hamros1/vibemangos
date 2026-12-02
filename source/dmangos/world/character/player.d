@@ -1519,8 +1519,16 @@ private:
         foreach (i; 0 .. 5)
         {
             v.set!UNIT_FIELD_STAT0(i, cast(int) stats.stats[i]);
-            v.set!PLAYER_FIELD_POSSTAT0(i, cast(int) stats.positiveBonus[i]);
-            v.set!PLAYER_FIELD_NEGSTAT0(i, cast(int) stats.negativeBonus[i]);
+            static if (imported!"dmangos.clientversion".isTbc) // (2.4.3: the unit's, every unit's)
+            {
+                v.set!UNIT_FIELD_POSSTAT0(i, cast(int) stats.positiveBonus[i]);
+                v.set!UNIT_FIELD_NEGSTAT0(i, cast(int) stats.negativeBonus[i]);
+            }
+            else
+            {
+                v.set!PLAYER_FIELD_POSSTAT0(i, cast(int) stats.positiveBonus[i]);
+                v.set!PLAYER_FIELD_NEGSTAT0(i, cast(int) stats.negativeBonus[i]);
+            }
         }
         foreach (i; 0 .. 7)
         {
