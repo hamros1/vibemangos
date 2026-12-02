@@ -31,5 +31,34 @@ int main(string[] args)
     }
     writefln("%s (faction %s), %s (faction %s), %s", bloodElf.name[0], bloodElf.factionId, draenei.name[0],
         draenei.factionId, outland.name[0]);
+
+    // The spells, as the 2.4.3 build reads them: every record of Spell.dbc through the same rows.
+    import std.file : read;
+    import std.path : buildPath;
+    import dmangos.world.spells : SpellCastRow, SpellRow, spellCastQuery, spellQuery;
+    import dmangos.world.spells.tbcspells : spellDbcRows;
+
+    const dbc = cast(const(ubyte)[]) read(buildPath(c.directory, "Spell.dbc"));
+    SpellRow[uint] spells;
+    foreach (row; spellDbcRows(dbc, spellQuery))
+    {
+        const s = row.as!SpellRow;
+        spells[s.id] = s;
+    }
+    SpellCastRow[uint] casts;
+    foreach (row; spellDbcRows(dbc, spellCastQuery))
+    {
+        const s = row.as!SpellCastRow;
+        casts[s.id] = s;
+    }
+    // Fireball (133): fire (school 2), a missile; Blood Elf's Arcane Torrent (28730), 2.4.3's own.
+    const fireball = 133 in casts, torrent = 28730 in casts;
+    if (fireball is null || torrent is null || fireball.school != 2)
+    {
+        stderr.writeln("FAIL: Spell.dbc's spells are not what 2.4.3's data says");
+        return 1;
+    }
+    writefln("%s spells; %s: school %s, speed %s; %s", spells.length, fireball.name, fireball.school, fireball.speed,
+        torrent.name);
     return 0;
 }

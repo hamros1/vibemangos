@@ -211,6 +211,16 @@ struct SpellProcEvent
     uint cooldown;             /// seconds between procs (this database's unit: Lightning Shield's 3, 22648's 120)
 }
 
+/// `spell_template`'s columns of a spell's effects, in `SpellRow` order.
+enum spellQuery = "SELECT Id, Attributes, AttributesEx, AttributesEx2, Stances, "
+    ~ "CasterAuraState, Reagent1, Reagent2, Reagent3, Reagent4, Reagent5, Reagent6, Reagent7, Reagent8, "
+    ~ "Effect1, Effect2, Effect3, EffectBasePoints1, EffectBasePoints2, EffectBasePoints3, "
+    ~ "EffectBaseDice1, EffectBaseDice2, EffectBaseDice3, EffectImplicitTargetA1, EffectImplicitTargetA2, "
+    ~ "EffectImplicitTargetA3, EffectItemType1, EffectItemType2, EffectItemType3, EffectMiscValue1, "
+    ~ "EffectMiscValue2, EffectMiscValue3, EffectTriggerSpell1, EffectTriggerSpell2, EffectTriggerSpell3, Category, RecoveryTime, "
+    ~ "CategoryRecoveryTime, EquippedItemClass, EquippedItemSubClassMask, SpellLevel "
+    ~ "FROM spell_template";
+
 /// `spell_template`'s casting columns, in `SpellCastRow` order.
 enum spellCastQuery = "SELECT Id, SpellName, School, Dispel, Mechanic, AttributesEx3, StancesNot, Targets, "
     ~ "TargetCreatureType, RequiresSpellFocus, TargetAuraState, CastingTimeIndex, InterruptFlags, AuraInterruptFlags, "
@@ -453,18 +463,34 @@ final class SpellData
     static SpellData load(MySqlConnection world, const ClientData client)
     {
         auto data = new SpellData;
-        foreach (row; world.queryAs!(SpellRow, "SELECT Id, Attributes, AttributesEx, AttributesEx2, Stances, "
-            ~ "CasterAuraState, Reagent1, Reagent2, Reagent3, Reagent4, Reagent5, Reagent6, Reagent7, Reagent8, "
-            ~ "Effect1, Effect2, Effect3, EffectBasePoints1, EffectBasePoints2, EffectBasePoints3, "
-            ~ "EffectBaseDice1, EffectBaseDice2, EffectBaseDice3, EffectImplicitTargetA1, EffectImplicitTargetA2, "
-            ~ "EffectImplicitTargetA3, EffectItemType1, EffectItemType2, EffectItemType3, EffectMiscValue1, "
-            ~ "EffectMiscValue2, EffectMiscValue3, EffectTriggerSpell1, EffectTriggerSpell2, EffectTriggerSpell3, Category, RecoveryTime, "
-            ~ "CategoryRecoveryTime, EquippedItemClass, EquippedItemSubClassMask, SpellLevel "
-            ~ "FROM spell_template")())
-            data.spells[row.id] = row.toInfo();
-        foreach (row; world.queryAs!(SpellCastRow, spellCastQuery)())
-            if (auto spell = data.spells.edit(row.id))
-                spell.casting = row.toInfo();
+        static if (imported!"dmangos.clientversion".isTbc)
+        {
+            // 2.4.3's spells are the client's (`dmangos.world.spells.tbcspells`): the same rows, from Spell.dbc.
+            import std.file : read;
+            import std.path : buildPath;
+            import dmangos.world.spells.tbcspells : spellDbcRows;
+
+            const dbc = cast(const(ubyte)[]) read(buildPath(client.directory, "Spell.dbc"));
+            foreach (row; spellDbcRows(dbc, spellQuery))
+            {
+                const spell = row.as!SpellRow;
+                data.spells[spell.id] = spell.toInfo();
+            }
+            foreach (row; spellDbcRows(dbc, spellCastQuery))
+            {
+                const cast_ = row.as!SpellCastRow;
+                if (auto spell = data.spells.edit(cast_.id))
+                    spell.casting = cast_.toInfo();
+            }
+        }
+        else
+        {
+            foreach (row; world.queryAs!(SpellRow, spellQuery)())
+                data.spells[row.id] = row.toInfo();
+            foreach (row; world.queryAs!(SpellCastRow, spellCastQuery)())
+                if (auto spell = data.spells.edit(row.id))
+                    spell.casting = row.toInfo();
+        }
         foreach (row; world.query!"SELECT entry, effectId, SpellFamilyMask FROM spell_affect"())
             if (auto spell = data.spells.edit(row.get!uint(0)))
                 if (row.get!uint(1) < 3)
@@ -762,8 +788,8 @@ struct LearnRow
     uint active;
 }
 
-/// One `spell_template` row as loaded (flat, for `Row.as`).
-private struct SpellRow
+/// One row of `spellQuery` (flat, for `Row.as`).
+struct SpellRow
 {
     uint id, attributes, attributesEx, attributesEx2, stances, casterAuraState;
     int r1, r2, r3, r4, r5, r6, r7, r8;
