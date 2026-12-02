@@ -476,6 +476,24 @@ package(dmangos.world):
             me.spells.castSpell(spell, SpellTargets(TargetFlags.unit, channelled), true, 0);
     }
 
+    /// A transform's model on (`apply`), or the newest left's (`auraEffects`).
+    private void transform(Aura aura, size_t i, bool apply)
+    {
+        import dmangos.world.creatures.creature : chooseDisplay;
+
+        if (!apply)
+            return restoreDisplay();
+        enum uint pinkPig = 16358; // an unknown creature's
+        aura.amount[i] = 0;
+        if (const misc = aura.misc(i))
+        {
+            const t = cast(uint) misc in env.worldData.creatureTemplates;
+            aura.amount[i] = t is null ? pinkPig : cast(int) chooseDisplay(*t, me.map.random);
+        }
+        if (aura.amount[i] > 0 && me.player.deathState == DeathState.alive)
+            me.player.values.set!UNIT_FIELD_DISPLAYID(aura.amount[i]);
+    }
+
     /// The mount shown (0: none); 2.4.3 also flags the unit mounted (`UNIT_FLAG_MOUNT`, CMaNGOS-tbc `Unit::Mount`).
     private void setMountDisplay(uint display)
     {
@@ -694,14 +712,17 @@ package(dmangos.world):
             case AuraType.aoeCharm:
                 me.crowdControl.npcCharmChanged(aura, apply);
                 break;
-            // Speeds (`dmangos.world.character.moveorders`: `speedRate`).
+            // Speeds (`dmangos.world.character.moveorders`: `speedRate`), 2.4.3's flight speeds too.
             case AuraType.modIncreaseSpeed, AuraType.modDecreaseSpeed, AuraType.modIncreaseSwimSpeed,
                     AuraType.modIncreaseMountedSpeed, AuraType.modSpeedAlways, AuraType.modMountedSpeedAlways,
-                    AuraType.modSpeedNotStack, AuraType.modMountedSpeedNotStack, AuraType.useNormalMovementSpeed:
+                    AuraType.modSpeedNotStack, AuraType.modMountedSpeedNotStack, AuraType.useNormalMovementSpeed,
+                    AuraType.modFlightSpeed, AuraType.modFlightSpeedStacking, AuraType.modFlightSpeedNotStacking,
+                    AuraType.modFlightSpeedMountedStacking, AuraType.modFlightSpeedMountedNotStacking:
                 speeds = true;
                 break;
-            case AuraType.waterWalk, AuraType.featherFall, AuraType.hover:
-                movementAuras = true;
+            // (2.4.3: flying; a flying mount's speed lets it fly)
+            case AuraType.waterWalk, AuraType.featherFall, AuraType.hover, AuraType.fly, AuraType.modFlightSpeedMounted:
+                movementAuras = speeds = true;
                 break;
             case AuraType.waterBreathing, AuraType.modWaterBreathing:
                 breathing = true;
@@ -712,22 +733,7 @@ package(dmangos.world):
             // A transform (the Wondervolt's shapes, a hex): the model of its misc value's creature (a script's for none:
             // the Orb of Deception's), until it goes and the newest left shows (CMaNGOS's `HandleAuraTransform`).
             case AuraType.transform:
-                if (apply)
-                {
-                    import dmangos.world.creatures.creature : chooseDisplay;
-
-                    enum uint pinkPig = 16358; // an unknown creature's
-                    aura.amount[i] = 0;
-                    if (const misc = aura.misc(i))
-                    {
-                        const t = cast(uint) misc in env.worldData.creatureTemplates;
-                        aura.amount[i] = t is null ? pinkPig : cast(int) chooseDisplay(*t, me.map.random);
-                    }
-                    if (aura.amount[i] > 0 && me.player.deathState == DeathState.alive)
-                        me.player.values.set!UNIT_FIELD_DISPLAYID(aura.amount[i]);
-                }
-                else
-                    restoreDisplay();
+                transform(aura, i, apply);
                 break;
             case AuraType.mounted:
                 speeds = true; // mounted, the mount's speed counts instead of the speed on foot

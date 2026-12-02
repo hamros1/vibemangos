@@ -280,7 +280,9 @@ final class PlayerMovement
         const now = env.now();
         const elapsed = (now - checkpointTime).total!"msecs" / 1000.0;
         // This window can include movement before entering or leaving water.
-        const fastest = max(me.player.speeds[MoveType.run], me.player.speeds[MoveType.swim]);
+        auto fastest = max(me.player.speeds[MoveType.run], me.player.speeds[MoveType.swim]);
+        static if (imported!"dmangos.clientversion".isTbc) // (and in 2.4.3 flying)
+            fastest = max(fastest, me.player.speeds[MoveType.flight]);
         const allowed = fastest * env.settings.movementSpeedTolerance * elapsed + env.settings.movementSpeedSlack;
         const moved = distance2d(checkpoint, position);
         if (moved > allowed)

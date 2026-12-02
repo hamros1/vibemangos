@@ -64,6 +64,22 @@ final class Enchanting
     import dmangos.world.session.opcodes : Opcode;
     import dmangos.world.objects.updatefields;
 
+    /// 2.4.3: a worn item's temporary enchantment (a poison, an oil) removed (CMaNGOS-tbc
+    /// `HandleCancelTempEnchantmentOpcode`).
+    @Handles(Opcode.CMSG_CANCEL_TEMP_ENCHANTMENT, WorldState.inWorld)
+    void handleCancelTempEnchantment(const imported!"dmangos.protocol.packet".ClientWord request)
+    {
+        import dmangos.world.core.defines : equipmentSlotEnd;
+
+        if (request.value >= equipmentSlotEnd)
+            return;
+        auto item = me.player.inventory.equipped(cast(ubyte) request.value);
+        if (item is null || !item.enchantment(EnchantmentSlot.temporary))
+            return;
+        setEnchantment(item, EnchantmentSlot.temporary, 0, 0);
+        sendEnchantTime(item, EnchantmentSlot.temporary, 0);
+    }
+
     /// Temporary enchantments' time left, by item guid (items carried with one).
     package Duration[ulong] enchantmentsLeft;
     private Duration sinceEnchantWrite;

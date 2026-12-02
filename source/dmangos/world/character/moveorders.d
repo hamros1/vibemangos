@@ -63,6 +63,24 @@ float speedRate(MoveType type, const ref AuraSet auras, bool mounted)
     case MoveType.swim:
         main = auras.strongest(AuraType.modIncreaseSwimSpeed, true);
         break;
+    static if (imported!"dmangos.clientversion".isTbc)
+    {
+    // 2.4.3: a flying mount's auras when mounted, flight form's otherwise (CMaNGOS-tbc `Unit::UpdateSpeed`)
+    case MoveType.flight:
+        if (mounted)
+        {
+            main = auras.strongest(AuraType.modFlightSpeedMounted, true);
+            stack = auras.multiplier(AuraType.modFlightSpeedMountedStacking);
+            nonStack = (100.0f + auras.strongest(AuraType.modFlightSpeedMountedNotStacking, true)) / 100.0f;
+        }
+        else
+        {
+            main = auras.strongest(AuraType.modFlightSpeed, true);
+            stack = auras.multiplier(AuraType.modFlightSpeedStacking);
+            nonStack = (100.0f + auras.strongest(AuraType.modFlightSpeedNotStacking, true)) / 100.0f;
+        }
+        break;
+    }
     case MoveType.runBack:
         break;
     default:
@@ -219,7 +237,7 @@ final class MoveOrders
     private
     {
         uint[MoveType.max + 1] pendingSpeedAcks; // speed orders not yet acknowledged, by kind
-        bool waterWalking, featherFalling, hovering; // as last ordered
+        bool waterWalking, featherFalling, hovering, flyable; // as last ordered
     }
 
     /// An order that names the player and counts (water walk, ...), chosen at run time.
@@ -243,7 +261,11 @@ final class MoveOrders
         enum ubyte raceNightElf = 4;
         const mounted = me.player.values.get!UNIT_FIELD_MOUNTDISPLAYID != 0;
         const ghost = me.player.deathState == DeathState.ghost ? me.player.data.race == raceNightElf ? 1.5f : 1.25f : 1;
-        foreach (type; [MoveType.run, MoveType.runBack, MoveType.swim])
+        static if (imported!"dmangos.clientversion".isTbc)
+            enum speedTypes = [MoveType.run, MoveType.runBack, MoveType.swim, MoveType.flight];
+        else
+            enum speedTypes = [MoveType.run, MoveType.runBack, MoveType.swim];
+        foreach (type; speedTypes)
         {
             const speed = baseMoveSpeed[type] * speedRate(type, me.player.auras, mounted)
                 * (type == MoveType.runBack ? 1 : ghost);
@@ -279,6 +301,17 @@ final class MoveOrders
         {
             hovering = hover;
             sendCountedOrder(hover ? MoveOrder.hover : MoveOrder.unhover);
+        }
+        // 2.4.3: flying, by the fly aura (flight form) or a flying mount's speed (CMaNGOS-tbc
+        // `HandleAuraModIncreaseFlightSpeed`: `SetCanFly`)
+        static if (imported!"dmangos.clientversion".isTbc)
+        {
+            const fly = me.player.auras.has(AuraType.fly) || me.player.auras.has(AuraType.modFlightSpeedMounted);
+            if (fly != flyable)
+            {
+                flyable = fly;
+                sendCountedOrder(fly ? MoveOrder.canFly : MoveOrder.cantFly);
+            }
         }
     }
 
@@ -340,8 +373,8 @@ final class MoveOrders
     }
 
     /// Water walking, slow fall or hover on or off (CMaNGOS `HandleMoveFlagChangeOpcode`): shown with the move.
-    @Handles([Opcode.CMSG_MOVE_WATER_WALK_ACK, Opcode.CMSG_MOVE_FEATHER_FALL_ACK, Opcode.CMSG_MOVE_HOVER_ACK],
-        WorldState.inWorld)
+    @Handles([Opcode.CMSG_MOVE_WATER_WALK_ACK, Opcode.CMSG_MOVE_FEATHER_FALL_ACK, Opcode.CMSG_MOVE_HOVER_ACK,
+        Opcode.CMSG_MOVE_SET_CAN_FLY_ACK], WorldState.inWorld)
     void handleMoveFlagAck(const ClientMoveFlagAck answer, Opcode opcode)
     {
         const ack = &answer.ack;

@@ -773,6 +773,14 @@ struct AuraSet
                     if (attackType < 2)
                         apply(amount);
                     break;
+                // 2.4.3's: melee and ranged (Bloodlust, Heroism), all (with the casts), ranged only
+                case AuraType.modMeleeRangedHaste, AuraType.hasteAll:
+                    apply(amount);
+                    break;
+                case AuraType.hasteRanged:
+                    if (attackType == 2)
+                        apply(amount);
+                    break;
                 case AuraType.modAttackSpeed:
                     if (attackType == 0)
                         apply(amount);
@@ -823,7 +831,9 @@ struct AuraSet
         float factor = 1;
         foreach (aura; list)
             foreach (i; 0 .. 3)
-                if ((aura.effects & (1 << i)) && aura.type(i) == AuraType.modCastingSpeed)
+                // (2.4.3's `HASTE_SPELLS` and `HASTE_ALL` too: Curse of Tongues, Slow)
+                if ((aura.effects & (1 << i)) && (aura.type(i) == AuraType.modCastingSpeed
+                        || aura.type(i) == AuraType.hasteSpells || aura.type(i) == AuraType.hasteAll))
                 {
                     const a = aura.amount[i] * cast(int) aura.stacks;
                     factor *= a > 0 ? 100.0f / (100 + a) : (100.0f - a) / 100;

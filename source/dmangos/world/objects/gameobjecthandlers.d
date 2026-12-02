@@ -329,8 +329,12 @@ final class ObjectUse
         case GameObjectType.meetingStone:
             // The client opens the stone's window and joins its queue (`handleMeetingStoneJoin`). A stone summoning a
             // group mate is patch 2.0.1's ("Meeting Stones now function similar to a Warlock Summon spell"), not 1.12's
-            // (docs/research/rules-verification.md, 594).
-            return;
+            // (docs/research/rules-verification.md, 594): 2.4.3's summons the user's selected group mate, both of the
+            // stone's levels, by Meeting Stone Summon's ritual (23598; CMaNGOS-tbc `GameObject::Use`).
+            if (!meetingStoneSummons(go))
+                return;
+            spellId = 23598;
+            break;
         case GameObjectType.questGiver:
         {
             // Its own gossip menu (`gossipID`, data 3) with its quests; without one, its quests alone.
@@ -372,7 +376,7 @@ final class ObjectUse
             const t = go.template_.spellCaster;
             if (go.values.get!GAMEOBJECT_FLAGS & goFlagLocked)
                 return;
-            if (t.partyOnly && go.owner != me.player.guid && !context.sameGroup(go.owner, me.player.guid))
+            if (t.partyOnly && go.owner != me.player.guid && !groupedWith(go.owner))
                 return;
             spellId = t.spell;
             if (t.charges > 0 && ++go.casterUses >= t.charges)
@@ -395,6 +399,30 @@ final class ObjectUse
         if (spellId)
             if (const spell = env.worldData.spells.spell(spellId))
                 me.spells.castSpell(spell, SpellTargets(TargetFlags.unit, me.player.guid), true, 0);
+    }
+
+    /// 2.4.3: whether `go`, a meeting stone, summons the selected group mate: both within its levels (1.12's: never).
+    private bool meetingStoneSummons(GameObject go)
+    {
+        static if (imported!"dmangos.clientversion".isTbc)
+        {
+            import dmangos.world.objects.updatefields : UNIT_FIELD_TARGET;
+
+            const stone = go.template_.meetingStone;
+            const selected = me.player.values.get!UNIT_FIELD_TARGET;
+            auto mate = players.onlinePlayer(selected);
+            bool fits(uint level) { return level >= stone.minLevel && (!stone.maxLevel || level <= stone.maxLevel); }
+            return mate !is null && selected != me.player.guid && groupedWith(selected) && fits(me.player.data.level)
+                && fits(mate.character.data.level);
+        }
+        else
+            return false;
+    }
+
+    /// Whether `guid` is in this player's group.
+    private bool groupedWith(ulong guid)
+    {
+        return context.sameGroup(guid, me.player.guid);
     }
 
     /// A game object used counts for its quest objective, for the group near it too.

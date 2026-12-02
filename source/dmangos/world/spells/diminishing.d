@@ -28,6 +28,18 @@ enum DrCategory : ubyte
     immobilize,     /// Entangling Roots, Frost Nova
     slow,           /// Frost Shock
     freezingTrap,   /// Freezing Trap's effect
+    // 2.4.3's groups beside (CMaNGOS-tbc `DiminishingGroup`)
+    triggerStun,    /// a stun a proc casts
+    sleep,
+    triggerRoot,
+    knockoutPolymorphSapped,
+    disarm,
+    banish,
+    deathCoil,      /// the horror
+    dragonsBreath,
+    kidneyShot,
+    blindCyclone,
+    limitOnly,      /// no levels, only the PvP cap (Hamstring)
 }
 
 /// Spell mechanics (`Mechanics`) the categories go by.
@@ -63,6 +75,11 @@ DrCategory drCategory(const ref SpellInfo spell) pure nothrow @nogc @safe
 {
     import std.algorithm.searching : canFind;
 
+    static if (imported!"dmangos.clientversion".isTbc)
+        return tbcDrCategory(spell);
+    else
+    {
+
     if (spell.id == seduction)
         return DrCategory.fear;
     const family = spell.casting.spellFamilyName, flags = spell.casting.spellFamilyFlags;
@@ -86,7 +103,106 @@ DrCategory drCategory(const ref SpellInfo spell) pure nothrow @nogc @safe
     if (has(mechanicCharm))
         return DrCategory.charm;
     return DrCategory.none;
+    }
 }
+
+/**
+ * 2.4.3's category of `spell`, by CMaNGOS-tbc's `GetDiminishingReturnsGroupForSpell`: a few by family (Dragon's
+ * Breath, Kidney Shot, Blind and Cyclone, Freezing Trap, Seduction as a fear, Hamstring capped only), the rest by
+ * mechanic. A stun or root of a proc (`procStuns`) is a triggered one.
+ */
+DrCategory tbcDrCategory(const ref SpellInfo spell) pure nothrow @nogc @safe
+{
+    import std.algorithm.searching : canFind;
+
+    enum uint familyGeneric = 0, familyWarrior = 4, familyWarlock = 5, familyRogue = 8, familyHunter = 9;
+    enum uint mechanicDisarm = 3, mechanicRoot = 7, mechanicSleep = 10, mechanicKnockout = 14,
+        mechanicPolymorph = 17, mechanicBanish = 18, mechanicTurn = 23, mechanicHorror = 24, mechanicSapped = 30;
+    const family = spell.casting.spellFamilyName, flags = spell.casting.spellFamilyFlags;
+    switch (family)
+    {
+    case familyGeneric:
+        if (spell.casting.mechanic == mechanicTurn)
+            return DrCategory.none;
+        if (spell.id == 24394) // the hunter pet's Intimidation
+            return DrCategory.controlledStun;
+        break;
+    case familyMage:
+        if (flags & 0x800000)
+            return DrCategory.dragonsBreath;
+        break;
+    case familyRogue:
+        if (flags & 0x200000)
+            return DrCategory.kidneyShot;
+        if (flags & 0x1000000)
+            return DrCategory.blindCyclone;
+        break;
+    case familyHunter:
+        if (flags & 0x8)
+            return DrCategory.freezingTrap;
+        break;
+    case familyWarlock:
+        if ((flags & 0x40000000) && spell.id != 7870) // Seduction, not Lesser Invisibility
+            return DrCategory.fear;
+        break;
+    case familyDruid:
+        if (flags & 0x2000000000)
+            return DrCategory.blindCyclone;
+        if (spell.id == 45334) // Feral Charge's root
+            return DrCategory.none;
+        break;
+    case familyWarrior:
+        if (flags & 0x2)
+            return DrCategory.limitOnly;
+        break;
+    default:
+        break;
+    }
+    bool has(uint mechanic)
+    {
+        return spell.casting.mechanic == mechanic || spell.casting.effectMechanic[0] == mechanic
+            || spell.casting.effectMechanic[1] == mechanic || spell.casting.effectMechanic[2] == mechanic;
+    }
+    const triggered = procStuns.canFind(spell.id);
+    if (has(mechanicStun))
+        return triggered ? DrCategory.triggerStun : DrCategory.controlledStun;
+    if (has(mechanicSleep))
+        return DrCategory.sleep;
+    if (has(mechanicKnockout) || has(mechanicSapped) || has(mechanicPolymorph))
+        return DrCategory.knockoutPolymorphSapped;
+    if (has(mechanicRoot))
+        return triggered ? DrCategory.triggerRoot : DrCategory.immobilize;
+    if (has(mechanicFear))
+        return DrCategory.fear;
+    if (has(mechanicCharm))
+        return DrCategory.charm;
+    if (has(mechanicDisarm))
+        return DrCategory.disarm;
+    if (has(mechanicFreeze))
+        return DrCategory.freezingTrap;
+    if (has(mechanicBanish))
+        return DrCategory.banish;
+    if (has(mechanicHorror))
+        return DrCategory.deathCoil;
+    return DrCategory.none;
+}
+
+/**
+ * 2.4.3: whether a category's auras last at most `pvpCap` on a player (patch 2.0.1's ten seconds; CMaNGOS-tbc
+ * `IsDiminishingReturnsGroupDurationLimited`; docs/VERSIONS.md says 12 s, which wants a primary source).
+ */
+bool cappedInPvp(DrCategory category) pure nothrow @nogc @safe
+{
+    import std.algorithm.comparison : among;
+
+    with (DrCategory)
+        return imported!"dmangos.clientversion".isTbc && category.among(controlledStun, triggerStun, kidneyShot, sleep,
+            immobilize, triggerRoot, fear, charm, knockoutPolymorphSapped, freezingTrap, blindCyclone, banish,
+            limitOnly, dragonsBreath) != 0;
+}
+
+/// ditto
+enum int pvpCapMs = 10_000;
 
 /// How long after the end of the last diminished aura of a category its returns start whole again.
 enum resetAfter = 15.seconds;
@@ -110,6 +226,10 @@ struct DiminishingReturns
     int apply(DrCategory category, int durationMs, MonoTime now, out uint level) pure nothrow @nogc @safe
     {
         if (category == DrCategory.none || durationMs <= 0)
+            return durationMs;
+        if (cappedInPvp(category) && durationMs > pvpCapMs)
+            durationMs = pvpCapMs;
+        if (category == DrCategory.limitOnly)
             return durationMs;
         auto entry = &entries[category];
         if (now >= entry.resetAt)

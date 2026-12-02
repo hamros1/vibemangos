@@ -36,3 +36,15 @@ struct ClientGuid
 {
     ulong guid;
 }
+
+/// A client packet of one byte (`CMSG_TOTEM_DESTROYED`'s slot).
+struct ClientByte
+{
+    ubyte value;
+}
+
+/// A client packet of one word (`CMSG_CANCEL_TEMP_ENCHANTMENT`'s slot).
+struct ClientWord
+{
+    uint value;
+}

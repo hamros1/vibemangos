@@ -32,12 +32,15 @@ enum MoveOrder : ubyte
     normalFall,
     hover,
     unhover,
+    canFly,   /// 2.4.3's
+    cantFly,
 }
 
 private immutable Opcode[MoveOrder.max + 1] orderOpcodes = [
     Opcode.SMSG_FORCE_MOVE_ROOT, Opcode.SMSG_FORCE_MOVE_UNROOT, Opcode.SMSG_MOVE_WATER_WALK,
     Opcode.SMSG_MOVE_LAND_WALK, Opcode.SMSG_MOVE_FEATHER_FALL, Opcode.SMSG_MOVE_NORMAL_FALL,
-    Opcode.SMSG_MOVE_SET_HOVER, Opcode.SMSG_MOVE_UNSET_HOVER,
+    Opcode.SMSG_MOVE_SET_HOVER, Opcode.SMSG_MOVE_UNSET_HOVER, Opcode.SMSG_MOVE_SET_CAN_FLY,
+    Opcode.SMSG_MOVE_UNSET_CAN_FLY,
 ];
 
 /// `order` for the player `guid`, its `counter`th (the client acknowledges with it).
@@ -139,7 +142,8 @@ enum Opcode knockBackRelay = Opcode.MSG_MOVE_KNOCK_BACK;
 Opcode moveFlagRelay(Opcode ack) pure nothrow @nogc @safe
 {
     return ack == Opcode.CMSG_MOVE_WATER_WALK_ACK ? Opcode.MSG_MOVE_WATER_WALK
-        : ack == Opcode.CMSG_MOVE_FEATHER_FALL_ACK ? Opcode.MSG_MOVE_FEATHER_FALL : Opcode.MSG_MOVE_HOVER;
+        : ack == Opcode.CMSG_MOVE_FEATHER_FALL_ACK ? Opcode.MSG_MOVE_FEATHER_FALL
+        : ack == Opcode.CMSG_MOVE_SET_CAN_FLY_ACK ? Opcode.MSG_MOVE_UPDATE_CAN_FLY : Opcode.MSG_MOVE_HOVER;
 }
 
 /// `MSG_MOVE_TELEPORT_ACK`: player `guid`'s near teleport, its `counter`th order, to where `movement` stands.

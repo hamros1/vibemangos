@@ -55,7 +55,7 @@ world/social/tickethandlers.d 1
 world/spells/auraapplication.d 10
 world/spells/classspells.d 2
 world/spells/effecthandlers.d 15
-world/spells/effects.d 23
+world/spells/effects.d 19
 world/spells/persistentareas.d 10
 world/spells/spawning.d 12
 world/spells/spellhandlers.d 9
