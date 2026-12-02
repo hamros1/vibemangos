@@ -81,6 +81,7 @@ struct GroupRecord
     bool isRaid;
     string leaderName;          /// null when the leader's character no longer exists
     GroupMemberRecord[] members;
+    ubyte difficulty;           /// 2.4.3's `groups.difficulty`: its dungeon difficulty (0 normal, 1 heroic)
 }
 
 /// A `group_member` row, with the member's name.
@@ -1288,8 +1289,10 @@ final class CharacterStatements
         prepareInstanceChests();
         prepareInstanceCorpses();
         InstanceRecords all;
-        foreach (row; characters.query!"SELECT id, map, resettime, IFNULL(data, '') FROM instance"())
-            all.instances ~= InstanceRecord(row.get!uint(0), row.get!uint(1), row.get!long(2), row.get!string(3));
+        foreach (row; characters.query!("SELECT id, map, resettime, IFNULL(data, ''), "
+                ~ (imported!"dmangos.clientversion".isTbc ? "difficulty" : "0") ~ " FROM instance")())
+            all.instances ~= InstanceRecord(row.get!uint(0), row.get!uint(1), row.get!long(2), row.get!string(3),
+                cast(ubyte) row.get!uint(4));
         foreach (row; characters.query!"SELECT guid, instance, permanent FROM character_instance"())
             all.binds ~= InstanceBindRecord(false, row.get!uint(0), row.get!uint(1), row.get!uint(2) != 0);
         foreach (row; characters.query!"SELECT leaderGuid, instance, permanent FROM group_instance"())
@@ -1308,10 +1311,33 @@ final class CharacterStatements
     }
 
     /// See `WorldDatabase.saveInstance`.
-    void saveInstance(uint id, uint map, long resetTime)
+    void saveInstance(uint id, uint map, long resetTime, ubyte difficulty)
     {
-        characters.execute!"REPLACE INTO instance (id, map, resettime, encountersMask, data) VALUES (?, ?, ?, 0, '')"(
-            id, map, resetTime);
+        static if (imported!"dmangos.clientversion".isTbc)
+            characters.execute!("REPLACE INTO instance (id, map, resettime, encountersMask, data, difficulty) "
+                ~ "VALUES (?, ?, ?, 0, '', ?)")(id, map, resetTime, difficulty);
+        else
+            characters.execute!"REPLACE INTO instance (id, map, resettime, encountersMask, data) VALUES (?, ?, ?, 0, '')"(
+                id, map, resetTime);
+    }
+
+    /// See `WorldDatabase.loadDungeonDifficulty`.
+    ubyte loadDungeonDifficulty(uint player)
+    {
+        static if (imported!"dmangos.clientversion".isTbc)
+        {
+            const rows = characters.query!"SELECT dungeon_difficulty FROM characters WHERE guid = ?"(player);
+            return rows.length ? cast(ubyte) rows[0].get!uint(0) : 0;
+        }
+        else
+            return 0;
+    }
+
+    /// See `WorldDatabase.saveDungeonDifficulty`.
+    void saveDungeonDifficulty(uint player, ubyte difficulty)
+    {
+        static if (imported!"dmangos.clientversion".isTbc)
+            characters.execute!"UPDATE characters SET dungeon_difficulty = ? WHERE guid = ?"(difficulty, player);
     }
 
     /// See `WorldDatabase.instanceMapOf`.
@@ -2432,6 +2458,10 @@ final class CharacterStatements
             else
                 groups ~= GroupRecord(row.get!uint(0), 0, 0, 0, 0, 0, 0, (ulong[8]).init, false, null, [member]);
         }
+        static if (imported!"dmangos.clientversion".isTbc)
+            foreach (row; characters.query!"SELECT groupId, difficulty FROM `groups`"())
+                if (auto at = row.get!uint(0) in position)
+                    groups[*at].difficulty = cast(ubyte) row.get!uint(1);
         return groups;
     }
 
@@ -2637,6 +2667,8 @@ final class CharacterStatements
                 ~ "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")(g.id, g.leader, g.mainTank,
                 g.mainAssistant, g.lootMethod, g.looter, g.lootThreshold, g.icons[0], g.icons[1], g.icons[2],
                 g.icons[3], g.icons[4], g.icons[5], g.icons[6], g.icons[7], g.isRaid ? 1 : 0);
+            static if (imported!"dmangos.clientversion".isTbc)
+                characters.execute!"UPDATE `groups` SET difficulty = ? WHERE groupId = ?"(g.difficulty, g.id);
         });
     }
 
@@ -2646,6 +2678,8 @@ final class CharacterStatements
         characters.execute!("UPDATE `groups` SET leaderGuid = ?, mainTank = ?, mainAssistant = ?, lootMethod = ?, "
             ~ "looterGuid = ?, lootThreshold = ?, isRaid = ? WHERE groupId = ?")(g.leader, g.mainTank, g.mainAssistant,
             g.lootMethod, g.looter, g.lootThreshold, g.isRaid ? 1 : 0, g.id);
+        static if (imported!"dmangos.clientversion".isTbc)
+            characters.execute!"UPDATE `groups` SET difficulty = ? WHERE groupId = ?"(g.difficulty, g.id);
     }
 
     /// Deletes a disbanded group and its members.

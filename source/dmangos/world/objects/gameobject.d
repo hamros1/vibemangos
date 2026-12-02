@@ -407,6 +407,7 @@ struct GameObjectSpawn
     float orientation = 0;
     float[4] rotation = 0;
     int respawnSeconds;
+    ubyte spawnMask = 1; /// 2.4.3's `spawnMask`: the difficulties it is in (1 normal, 2 heroic)
 
     /// The static speed, restoration and berserking pickups in the two battlegrounds.
     package(dmangos.world) @property bool battlegroundPowerUp() const

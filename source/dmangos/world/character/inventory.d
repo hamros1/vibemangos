@@ -153,6 +153,7 @@ enum InventoryResult : ubyte
     vendorMissingTurnins = 68,       /// the items the price asks are not in the bags
     notEnoughHonorPoints = 69,
     notEnoughArenaPoints = 70,
+    itemUniqueEquippableSocketed = 76, /// a unique gem twice in one item
     personalArenaRatingTooLow = 80,
 }
 

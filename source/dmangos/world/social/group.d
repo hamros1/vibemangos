@@ -175,6 +175,7 @@ final class Group
     ulong nextLooter;             /// `m_currentLooterGuid`: round robin's next turn
     ubyte lootThreshold = 2;      /// uncommon (green) quality
     ulong[targetIconCount] targetIcons;
+    ubyte difficulty;             /// 2.4.3: its dungeon difficulty (0 normal, 1 heroic), its leader's choice
 
     /// Chooses an eligible member in party order and advances to the next eligible member.
     ulong takeLootTurn(const(ulong)[] eligible, const(ulong)[] order = null)
@@ -381,6 +382,9 @@ final class Group
         lootMethod = LootMethod.groupLoot;
         lootThreshold = 2;
         looter = leader;
+        static if (imported!"dmangos.clientversion".isTbc) // the leader's own difficulty (CMaNGOS-tbc `Group::Create`)
+            if (owner.database !is null)
+                difficulty = owner.database.loadDungeonDifficulty(cast(uint) leader);
         const row = record();
         if (owner.database !is null)
             owner.database.createGroup(row);
@@ -530,6 +534,15 @@ final class Group
         sendUpdate();
     }
 
+    /// 2.4.3: the leader chose the dungeon difficulty: each member online is told (`MSG_SET_DUNGEON_DIFFICULTY`).
+    void setDifficulty(ubyte to)
+    {
+        difficulty = to;
+        save();
+        broadcast(imported!"dmangos.protocol.login".dungeonDifficulty(to, true));
+        sendUpdate();
+    }
+
     /// An icon on a target; a target has one icon at most.
     void setTargetIcon(ubyte icon, ulong target)
     {
@@ -576,7 +589,7 @@ final class Group
             if (i != self)
                 others ~= GroupListMember(slot.name, slot.guid, owner.directory.statusOf(slot.guid), flagsOf(slot));
         const view = GroupListView(cast(ubyte) type, flagsOf(slots[self]), others, leader, slots.length > 1,
-            cast(ubyte) lootMethod, lootMethod == LootMethod.masterLoot ? looter : 0UL, lootThreshold);
+            cast(ubyte) lootMethod, lootMethod == LootMethod.masterLoot ? looter : 0UL, lootThreshold, difficulty);
         owner.directory.deliverTo(guid, groupList(view));
     }
 
@@ -635,6 +648,7 @@ final class Group
         r.lootThreshold = lootThreshold;
         r.icons = targetIcons;
         r.isRaid = isRaid;
+        r.difficulty = difficulty;
         return r;
     }
 
@@ -828,6 +842,7 @@ final class Groups
             group.looter = r.looter ? realmPlayerGuid(realmNamespace, r.looter) : 0;
             group.lootThreshold = r.lootThreshold;
             group.targetIcons = r.icons;
+            group.difficulty = r.difficulty;
             foreach (m; r.members)
             {
                 if (m.name is null)
@@ -946,6 +961,7 @@ final class Groups
         s.lootMethod = g.lootMethod;
         s.looter = g.looter;
         s.lootThreshold = g.lootThreshold;
+        s.difficulty = g.difficulty;
         s.icons = g.targetIcons.dup;
         foreach (ref slot; g.slots)
             s.members ~= GroupMemberState(slot.guid, slot.name, slot.subGroup, slot.assistant);
@@ -1027,6 +1043,7 @@ final class Groups
             group.lootMethod = s.lootMethod <= LootMethod.max ? cast(LootMethod) s.lootMethod : LootMethod.groupLoot;
             group.looter = s.looter;
             group.lootThreshold = s.lootThreshold;
+            group.difficulty = s.difficulty;
             group.targetIcons[] = 0;
             foreach (i, icon; s.icons[0 .. s.icons.length < targetIconCount ? s.icons.length : targetIconCount])
                 group.targetIcons[i] = icon;

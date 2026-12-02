@@ -460,7 +460,12 @@ mixin template CharacterLogin()
         if (!recovered)
         {
             static if (imported!"dmangos.clientversion".isTbc)
-                deliver(imported!"dmangos.protocol.login".dungeonDifficulty(0, false));
+            {
+                // its group's difficulty, else its own (CMaNGOS-tbc `SendDungeonDifficulty` at login)
+                auto group = groups.of(player.guid);
+                deliver(imported!"dmangos.protocol.login".dungeonDifficulty(group !is null ? group.difficulty
+                    : env.worldDatabase.loadDungeonDifficulty(cast(uint) player.guid), group !is null));
+            }
             send(ServerLoginVerifyWorld(c.map, player.movement.position.x, player.movement.position.y,
                 player.movement.position.z, player.movement.position.orientation));
             send(ServerAccountDataTimes());
@@ -513,7 +518,8 @@ mixin template CharacterLogin()
         send(ServerBindPointUpdate(c.homeBind.x, c.homeBind.y, c.homeBind.z, c.homeBind.map, c.homeBind.zone));
         send(ServerTutorialFlags(c.tutorials));
         static if (imported!"dmangos.clientversion".isTbc)
-            deliver(imported!"dmangos.protocol.login".instanceDifficulty(0));
+            deliver(imported!"dmangos.protocol.login".instanceDifficulty( // the map's: a heroic copy's 1
+                dungeons.instances.get(instanceId, dungeons.InstanceState.init).heroic ? 1 : 0));
         ServerInitialSpells known;
         known.spells = player.spells.map!(id => InitialSpell(cast(ushort) id)).array;
         known.cooldowns = spells.initialCooldowns();

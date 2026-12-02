@@ -322,6 +322,7 @@ struct InstanceRecord
     uint map;
     long resetTime; /// Unix time; 0 for a dungeon that resets when it has been empty a while
     string data;    /// its dungeon script's state (docs/SCRIPTING.md); empty if none
+    ubyte difficulty; /// 2.4.3's `instance.difficulty`: 1 for a heroic copy
 }
 
 /// A `character_instance` or `group_instance` row.
@@ -979,7 +980,13 @@ interface WorldDatabase
     @DatabaseRead InstanceRecords loadInstances();
 
     /// An instance made (`instance`): its map, and (a raid's) when it resets (Unix time; 0: when empty).
-    @Queued void saveInstance(uint id, uint map, long resetTime);
+    @Queued void saveInstance(uint id, uint map, long resetTime, ubyte difficulty);
+
+    /// 2.4.3: the dungeon difficulty the player chose (`characters.dungeon_difficulty`: 0 normal, 1 heroic).
+    @DatabaseRead ubyte loadDungeonDifficulty(uint player);
+
+    /// ditto, chosen
+    @Queued @OwnedBy("player") void saveDungeonDifficulty(uint player, ubyte difficulty);
 
     /// An instance reset: its row, binds and respawn rows go.
     @Queued void deleteInstance(uint id);
@@ -3304,7 +3311,13 @@ final class MemoryWorldDatabase : WorldDatabase, WriteLedger
     }
     InstanceRecords instanceRows;    /// what the instance methods keep
     InstanceRecords loadInstances() { return instanceRows; }
-    void saveInstance(uint id, uint map, long resetTime) { instanceRows.instances ~= InstanceRecord(id, map, resetTime); }
+    void saveInstance(uint id, uint map, long resetTime, ubyte difficulty)
+    {
+        instanceRows.instances ~= InstanceRecord(id, map, resetTime, null, difficulty);
+    }
+    ubyte[uint] dungeonDifficulties; /// what the dungeon difficulty methods keep
+    ubyte loadDungeonDifficulty(uint player) { return dungeonDifficulties.get(player, 0); }
+    void saveDungeonDifficulty(uint player, ubyte difficulty) { dungeonDifficulties[player] = difficulty; }
     void saveInstanceData(uint id, string data)
     {
         foreach (ref r; instanceRows.instances)

@@ -120,6 +120,13 @@ Packet transferAborted(TransferAbortReason reason, uint map)
         return Packet(Opcode.SMSG_TRANSFER_ABORTED, [cast(ubyte) reason]);
 }
 
+/// `SMSG_TRANSFER_ABORTED` (2.4.3) of `TRANSFER_ABORT_DIFFICULTY` (7): "<difficulty> difficulty mode is not available
+/// for <map>", or a heroic key missing (CMaNGOS-tbc `SendTransferAbortedByLockStatus`).
+Packet transferAbortedDifficulty(uint map, ubyte difficulty)
+{
+    return Packet(Opcode.SMSG_TRANSFER_ABORTED, (cast(const(ubyte)[]) [map]) ~ [ubyte(7), difficulty]);
+}
+
 /// `SMSG_TRANSFER_PENDING` of a crossing: to `map` on ship `ship` (its entry), from `fromMap`.
 Packet transferPendingByShip(uint map, uint ship, uint fromMap)
 {

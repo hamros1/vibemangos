@@ -383,9 +383,10 @@ final class DeadCreatures
                     }
                 }))
                 continue;
-            if (there is null || !there.cellLoaded(home) || !world.dungeons.groupSpawnAllowed(there, 0, spawn.guid))
+            if (there is null || !there.cellLoaded(home) || !world.dungeons.groupSpawnAllowed(there, 0, spawn.guid)
+                || !there.hasSpawnOf(spawn.spawnMask))
                 continue;
-            if (auto creature = world.creatureFactory.make(spawn))
+            if (auto creature = world.creatureFactory.make(spawn, 0, there.heroic))
             {
                 there.addObject(creature);
                 world.links.linkedRespawn(there, creature);
@@ -459,8 +460,8 @@ final class DeadCreatures
                     continue;
             }
             if (there !is null && there.cellLoaded(home) && world.calendar.creatureInEvents(spawn.guid)
-                && world.dungeons.groupSpawnAllowed(there, 0, spawn.guid))
-                if (auto creature = world.creatureFactory.make(spawn))
+                && world.dungeons.groupSpawnAllowed(there, 0, spawn.guid) && there.hasSpawnOf(spawn.spawnMask))
+                if (auto creature = world.creatureFactory.make(spawn, 0, there.heroic))
                 {
                     there.addObject(creature);
                     world.links.linkedRespawn(there, creature);

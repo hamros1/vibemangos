@@ -24,10 +24,13 @@ final class Grouping
     private WorldContext context;
     private Groups groups;
     private PlayerDirectory players;
+    private imported!"dmangos.world.core.worldenvironment".WorldEnvironment env;
 
     ///
-    this(Character me, WorldContext context, Groups groups, PlayerDirectory players)
+    this(Character me, WorldContext context, Groups groups, PlayerDirectory players,
+        imported!"dmangos.world.core.worldenvironment".WorldEnvironment env)
     {
+        this.env = env;
         this.me = me;
         this.context = context;
         this.groups = groups;
@@ -221,6 +224,29 @@ package(dmangos.world):
                 return context.cluster.requestMemberStats(remote.node, me.player.guid, request.guid);
         me.deliver(imported!"dmangos.protocol.group".partyMemberStatsFull(request.guid,
             member is null ? null : member.character, memberStatus(member)));
+    }
+
+    /**
+     * 2.4.3: the dungeon difficulty chosen (CMaNGOS-tbc `HandleSetDungeonDifficultyOpcode`): never inside a
+     * dungeon, heroic only at level 70; a group's by its leader only, for the whole group (each member told).
+     */
+    @Handles(Opcode.MSG_SET_DUNGEON_DIFFICULTY, WorldState.inWorld)
+    void handleSetDungeonDifficulty(const imported!"dmangos.protocol.packet".ClientWord request)
+    {
+        enum uint difficulties = 2, heroicLevel = 70;
+        const mode = request.value;
+        if (mode >= difficulties || (mode && me.player.data.level < heroicLevel))
+            return;
+        if (const entry = env.clientData.maps.lookup(me.player.data.map))
+            if (entry.isDungeon)
+                return;
+        if (auto group = groups.of(me.player.guid))
+        {
+            if (group.leader == me.player.guid && group.difficulty != mode)
+                group.setDifficulty(cast(ubyte) mode);
+        }
+        else
+            env.worldDatabase.saveDungeonDifficulty(cast(uint) me.player.guid, cast(ubyte) mode);
     }
 
     @Handles(Opcode.CMSG_REQUEST_RAID_INFO, WorldState.inWorld)

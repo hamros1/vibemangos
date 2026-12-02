@@ -266,6 +266,17 @@ struct CharTitlesEntry
 /// ditto
 enum charTitlesFormat = "nxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxi";
 
+/// 2.4.3's `GemProperties.dbc`: a gem's enchantment and colour (1 meta, 2 red, 4 yellow, 8 blue).
+struct GemPropertiesEntry
+{
+    uint id;
+    uint enchantment;
+    uint color;
+}
+
+/// ditto
+enum gemPropertiesFormat = "nixxi";
+
 /// 2.4.3's `ItemExtendedCost.dbc`: what an item costs beside money (honor, arena points, items, a rating).
 struct ItemExtendedCostEntry
 {
@@ -537,7 +548,15 @@ struct MapEntry
     string[8] name;
     uint linkedZone;
     uint multimapId;
+    uint resetTimeRaid;   /// 2.4.3's: a raid's lockout, in seconds (1.12: none, 0)
+    uint resetTimeHeroic; /// 2.4.3's: a heroic dungeon's lockout, in seconds (1.12: none, 0)
     uint expansion;  /// 2.4.3's `addon`: 1 for The Burning Crusade's maps (1.12: none, 0)
+
+    /// 2.4.3: whether it has a heroic difficulty (CMaNGOS-tbc `MapEntry::SupportsHeroicMode`).
+    @property bool supportsHeroic() const pure nothrow @nogc @safe
+    {
+        return resetTimeHeroic && !resetTimeRaid;
+    }
 
     /// Whether it is a dungeon: an instance or a raid.
     @property bool isDungeon() const pure nothrow @nogc @safe
@@ -564,7 +583,7 @@ struct MapEntry
     }
 }
 
-enum mapFormat = imported!"dmangos.clientversion".isTbc ? "nxixssssssssxxxxxxxxxxxxxxxixxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxixxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxi" : "nxixssssssssxxxxxxxixxxxxxxxxxxxxxxxxxixxxz"; ///
+enum mapFormat = imported!"dmangos.clientversion".isTbc ? "nxixssssssssxxxxxxxxxxxxxxxixxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxixxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxiixxi" : "nxixssssssssxxxxxxxixxxxxxxxxxxxxxxxxxixxxzzz"; ///
 
 /// What kind of map a `Map.dbc` record is.
 enum MapType : uint
@@ -838,6 +857,9 @@ final class ClientData
     /// ditto
     @DbcFile(imported!"dmangos.clientversion".isTbc ? "RandPropPoints" : "RandPropPoints (2.4.3's only)", false)
         DbcStore!(RandPropPointsEntry, randPropPointsFormat) randPropPoints;
+    /// ditto
+    @DbcFile(imported!"dmangos.clientversion".isTbc ? "GemProperties" : "GemProperties (2.4.3's only)", false)
+        DbcStore!(GemPropertiesEntry, gemPropertiesFormat) gemProperties;
     /// ditto
     @DbcFile(imported!"dmangos.clientversion".isTbc ? "CharTitles" : "CharTitles (2.4.3's only)", false)
         DbcStore!(CharTitlesEntry, charTitlesFormat) charTitles;

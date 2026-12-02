@@ -285,6 +285,7 @@ struct GroupListView
     ubyte lootMethod;
     ulong looter;
     ubyte lootThreshold;
+    ubyte difficulty; /// 2.4.3's dungeon difficulty
 }
 
 /// `SMSG_GROUP_LIST`: the group as one member sees it (everyone but itself).
@@ -324,7 +325,7 @@ Packet groupList(const ref GroupListView v)
         w.put(v.looter);
         w.put(v.lootThreshold);
         static if (isTbc)
-            w.put(ubyte(0)); // the dungeon difficulty: normal
+            w.put(v.difficulty); // the dungeon difficulty
     }
     return Packet(Opcode.SMSG_GROUP_LIST, w.data);
 }
