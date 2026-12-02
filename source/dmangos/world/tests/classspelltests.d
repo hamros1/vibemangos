@@ -1295,10 +1295,9 @@ unittest
     assert(healed == 34 * 118 / 100 || healed == 34 * 118 / 100 * 3 / 2, "18% more (a crit half again)");
 }
 
-/// Seal of the Crusader: its quicker swings are as much less: the damage a second stays.
+/// Seal of the Crusader: its quicker swings are as much less: the damage a second stays (`MOD_ATTACKSPEED` in 1.12).
 unittest
 {
-    import dmangos.world.spells.classspells : crusaderDamageFactor;
     import std.math : isClose;
 
     auto a = new Arena(PlayerClass.paladin);
@@ -1310,8 +1309,28 @@ unittest
     seal.casting.spellFamilyFlags = 0x200;
     seal.casting.durationIndex = 1;
     a.cast_(20162);
-    assert(isClose(crusaderDamageFactor(a.player.auras.list), 100.0f / 140), "40% quicker, 1/1.4 the damage");
+    assert(isClose(a.player.auras.attackSpeedDamageFactor(), 100.0f / 140), "40% quicker, 1/1.4 the damage");
     assert(isClose(a.player.damageMods.swing[0], 100.0f / 140));
+}
+
+/// Juju Flurry (16322), no class's: 3% quicker swings, each as much less, as Seal of the Crusader's in 1.12 (Aggrend on
+/// the reference client); a slow of the kind (Slow Poison) leaves the damage as it is.
+unittest
+{
+    import std.math : isClose;
+
+    auto a = new Arena(PlayerClass.warrior);
+    auto flurry = a.spell(16322, SpellEffect.applyAura, ImplicitTarget.caster);
+    a.auraEffect(flurry, 0, AuraType.modAttackSpeed, ImplicitTarget.caster, 3);
+    flurry.casting.durationIndex = 1;
+    a.cast_(16322);
+    assert(isClose(a.player.auras.attackSpeedDamageFactor(), 100.0f / 103) && isClose(a.player.damageMods.swing[0], 100.0f / 103));
+    assert(isClose(a.player.auras.attackTimeFactor(0), 100.0f / 103), "and quicker");
+    auto poison = a.spell(3332, SpellEffect.applyAura, ImplicitTarget.caster);
+    a.auraEffect(poison, 0, AuraType.modAttackSpeed, ImplicitTarget.caster, -6);
+    poison.casting.durationIndex = 1;
+    a.cast_(3332);
+    assert(isClose(a.player.auras.attackSpeedDamageFactor(), 100.0f / 103), "a slow: no more damage");
 }
 
 /**

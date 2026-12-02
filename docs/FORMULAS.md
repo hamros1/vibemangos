@@ -56,11 +56,19 @@ Until 2026-11-20 Seal of Righteousness used CMaNGOS's formula (0.85 of the amoun
 weapon, 1.2 for a two-handed one, plus 3% of the weapon's damage), which matches measurements of the Burning Crusade
 (warcraft.wiki.gg's talk page on the seal), not the 1.12 tooltip; Flametongue was already the tooltip's.
 
-## Seal of the Crusader's slower damage
+## Attack speed auras: Seal of the Crusader, Juju Flurry
 
-**What:** its swings are 40% quicker (its second amount) and each deals 1/1.4 of its damage, so its damage a second
-stays (`crusaderDamageFactor`). The tooltip says only "deals less damage with each attack". **Source: CMaNGOS**
-(`spell_seal_of_the_crusader`); a candidate to replace.
+**What:** an aura that quickens the swings by `MOD_ATTACKSPEED` (aura 9) makes each main-hand swing less by as much,
+so the damage a second stays (`AuraSet.attackSpeedDamageFactor`): Seal of the Crusader's swings are 40% quicker
+(its second amount) and each deals 1/1.4 of its damage; Juju Flurry's 3% quicker, each 1/1.03; Swift Wind, Consuming
+Rage alike. **Source:** Aggrend (Blizzard), 2020-01-07, on the Classic forums' Juju Flurry thread: the buff "is
+currently matching the behavior exhibited in the 1.12 reference client", and "behaves similarly to Seal of the
+Crusader in that it increases your attack speed but also lowers your DPS by the same amount"; a bug filed while the
+original game was current, fixed in the Burning Crusade pre-patch (2.0.3). So the rule is the aura's, not the seal's
+script (CMaNGOS's `spell_seal_of_the_crusader` did it for the seal alone). Seal of the Crusader's tooltip: "deals less
+damage with each attack".
+**Not sourced:** a slow of the kind (Slow Poison, aura 9 below zero) is left as a slow alone; and the aura quickens
+the main hand only, as CMaNGOS's `HandleModAttackSpeed` (no source on dual wielding).
 
 ## Holy Shield's threat
 

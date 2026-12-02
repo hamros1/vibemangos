@@ -776,6 +776,28 @@ struct AuraSet
         return factor;
     }
 
+    /**
+     * The share of its main hand's damage a swing keeps under `MOD_ATTACKSPEED` that quickens it (Seal of the
+     * Crusader, Juju Flurry, Swift Wind): in 1.12 such an aura made each swing less by as much as it made the swings
+     * quicker, so the damage a second stayed (Aggrend, 2020-01-07, on Juju Flurry: "matching the behavior exhibited
+     * in the 1.12 reference client ... similarly to Seal of the Crusader in that it increases your attack speed but
+     * also lowers your DPS by the same amount", fixed in 2.0.3; FORMULAS.md "Attack speed auras"). A slow of the
+     * kind is left as it is: no source says what it did to the damage.
+     */
+    float attackSpeedDamageFactor() const
+    {
+        float factor = 1;
+        foreach (aura; list)
+            foreach (i; 0 .. 3)
+                if ((aura.effects & (1 << i)) && aura.type(i) == AuraType.modAttackSpeed)
+                {
+                    const amount = aura.amount[i] * cast(int) aura.stacks;
+                    if (amount > 0)
+                        factor *= 100.0f / (100 + amount);
+                }
+        return factor;
+    }
+
     /// By how much its casts take longer (`MOD_CASTING_SPEED`: Curse of Tongues), as attack times are (`UNIT_MOD_CAST_SPEED`).
     float castTimeFactor() const
     {
