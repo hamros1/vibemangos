@@ -310,9 +310,25 @@ struct SpellItemEnchantmentEntry
     uint[3] arg;     /// the stat type, the resistance's school or the spell
     uint itemVisual;
     uint flags;
+    uint condition;  /// 2.4.3's: a meta gem's condition (`SpellItemEnchantmentCondition.dbc`; 1.12: none, 0)
 }
 
-enum spellItemEnchantmentFormat = imported!"dmangos.clientversion".isTbc ? "niiiiiixxxiiixxxxxxxxxxxxxxxxxiixx" : "niiiiiixxxiiixxxxxxxxxii"; ///
+enum spellItemEnchantmentFormat = imported!"dmangos.clientversion".isTbc ? "niiiiiixxxiiixxxxxxxxxxxxxxxxxiixi" : "niiiiiixxxiiixxxxxxxxxiiz"; ///
+
+/// 2.4.3's `SpellItemEnchantmentCondition.dbc`: what a meta gem asks of the gems worn, up to five rules: the count of
+/// gems of `color` (1 meta, 2 red, 3 yellow, 4 blue) less than (2), more than (3) or at least (5) that of
+/// `compareColor`, else `value`.
+struct EnchantmentConditionEntry
+{
+    uint id;
+    ubyte[5] color;
+    ubyte[5] comparator;
+    ubyte[5] compareColor;
+    uint[5] value;
+}
+
+/// ditto
+enum enchantmentConditionFormat = "nbbbbbxxxxxbbbbbbbbbbiiiiiXXXXX";
 
 /// `TaxiNodes.dbc`: a flight master's place, and the mounts of its flights (Horde, Alliance).
 struct TaxiNodesEntry
@@ -857,6 +873,10 @@ final class ClientData
     /// ditto
     @DbcFile(imported!"dmangos.clientversion".isTbc ? "RandPropPoints" : "RandPropPoints (2.4.3's only)", false)
         DbcStore!(RandPropPointsEntry, randPropPointsFormat) randPropPoints;
+    /// ditto
+    @DbcFile(imported!"dmangos.clientversion".isTbc ? "SpellItemEnchantmentCondition"
+        : "SpellItemEnchantmentCondition (2.4.3's only)", false)
+        DbcStore!(EnchantmentConditionEntry, enchantmentConditionFormat) enchantmentConditions;
     /// ditto
     @DbcFile(imported!"dmangos.clientversion".isTbc ? "GemProperties" : "GemProperties (2.4.3's only)", false)
         DbcStore!(GemPropertiesEntry, gemPropertiesFormat) gemProperties;
