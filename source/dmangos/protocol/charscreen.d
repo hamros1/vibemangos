@@ -29,9 +29,13 @@ struct EquipmentDisplay
 {
     uint displayId;
     ubyte inventoryType;
+    /// 2.4.3: the glow of its enchantment (`SpellItemEnchantment`'s aura id; CMaNGOS-tbc `BuildEnumData`); 0 for
+    /// now: the 2.4.3 enchantments are not loaded yet.
+    static if (imported!"dmangos.clientversion".isTbc)
+        uint enchantAura;
 }
 
-static assert(wireSize!EquipmentDisplay == 5);
+static assert(wireSize!EquipmentDisplay == (imported!"dmangos.clientversion".isTbc ? 9 : 5));
 
 /// One character in `SMSG_CHAR_ENUM`.
 struct CharacterEntry
