@@ -33,7 +33,7 @@ package(dmangos.world) final class CreaturePools
 
         bool[uint] onContinent;
         foreach (ref spawn; world.creatureSpawns)
-            if (spawn.map == 0 || spawn.map == 1)
+            if (imported!"dmangos.world.data.clientdata".isContinentMap(spawn.map))
                 onContinent[spawn.guid] = true;
         foreach (pool, members; chooser.singleCreaturePools())
             if (members.all!(guid => guid in onContinent))

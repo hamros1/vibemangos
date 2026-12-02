@@ -79,6 +79,7 @@ enum PlayerFlagsPvP : uint
     freeForAll = 0x80,   /// `PLAYER_FLAGS_FFA_PVP`
     contested = 0x100,   /// `PLAYER_FLAGS_CONTESTED_PVP`: contested guards attack it
     desired = 0x200,     /// `PLAYER_FLAGS_PVP_DESIRED`: the player turned PvP on
+    sanctuary = 0x10000, /// 2.4.3's `PLAYER_FLAGS_SANCTUARY`: in a sanctuary (Shattrath), no player attacks it
 }
 
 /// `FACTION_TEMPLATE_FLAG_ATTACK_PVP_ACTIVE_PLAYERS`: a contested zone's guards, who attack contested players.
@@ -244,6 +245,10 @@ bool canAttack(const Relating self, const Relating unit, const ClientData client
         {
             if (self.duelTeam && unit.duelTeam && self.duelArbiter == unit.duelArbiter)
                 return self.duelTeam != unit.duelTeam;
+            // (2.4.3: a sanctuary's players, or their pets, attack none and are attacked by none, but in a duel)
+            if (imported!"dmangos.clientversion".isTbc && self.hasControllingPlayer && unit.hasControllingPlayer
+                    && ((self.playerFlags | unit.playerFlags) & PlayerFlagsPvP.sanctuary))
+                return false;
             if (isFriend(self, unit, client, sameGroup))
                 return false;
             if (!self.hasControllingPlayer || !unit.hasControllingPlayer)

@@ -4806,7 +4806,7 @@ package(dmangos.world):
             {
                 const where = env.clientData.contentMap(me.player.data.map, me.player.data.zone);
                 const entry = env.clientData.maps.lookup(where);
-                if (entry is null || entry.expansion < 1 || (where != 0 && where != 1 && where != 530))
+                if (entry is null || entry.expansion < 1 || !imported!"dmangos.world.data.clientdata".isContinentMap(where))
                     return SpellCastResult.requiresArea;
             }
         return SpellCastResult.ok;

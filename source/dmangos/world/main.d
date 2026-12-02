@@ -780,8 +780,8 @@ private CoordinatorSetup coordinatorSetup(uint regionCount, WorldData data, Clie
     setup.ids = context;
     size_t split;
     foreach (ref r; setup.regions)
-        split += r.map == 0 || r.map == 1;
-    info!"cluster: the world is divided into %s regions (%s of them on the two continents)"(setup.regions.length, split);
+        split += imported!"dmangos.world.data.clientdata".isContinentMap(r.map);
+    info!"cluster: the world is divided into %s regions (%s of them on the continents)"(setup.regions.length, split);
     foreach (ref r; setup.regions)
         if (setup.cost[r.id])
             info!"cluster:   region %s: map %s, cells x %s..%s, y %s..%s, %s spawns"(r.id, r.map, r.rect.x0, r.rect.x1 - 1,

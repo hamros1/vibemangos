@@ -517,7 +517,7 @@ struct MapEntry
     /// Whether it is a continent: Eastern Kingdoms or Kalimdor.
     @property bool isContinent() const pure nothrow @nogc @safe
     {
-        return mapId == 0 || mapId == 1;
+        return isContinentMap(mapId);
     }
 }
 
@@ -724,6 +724,13 @@ struct WorldMapAreaEntry
 
 /// ditto
 enum worldMapAreaFormat = "niixxxxxi";
+
+/// Whether `map` is a continent: Eastern Kingdoms and Kalimdor, and 2.4.3's Outland (530; CMaNGOS-tbc
+/// `MapEntry::IsContinent`).
+bool isContinentMap(uint map) pure nothrow @nogc @safe
+{
+    return map == 0 || map == 1 || (imported!"dmangos.clientversion".isTbc && map == 530);
+}
 
 final class ClientData
 {
