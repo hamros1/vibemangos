@@ -2175,6 +2175,13 @@ final class Pets
         checkpointSummons(true);
     }
 
+    /// 2.4.3: the player right-clicks a totem away (CMaNGOS-tbc `HandleTotemDestroyed`).
+    @Handles(Opcode.CMSG_TOTEM_DESTROYED, WorldState.inWorld)
+    void handleTotemDestroyed(const imported!"dmangos.protocol.packet".ClientByte request)
+    {
+        unsummonTotem(request.value);
+    }
+
     /// The totem in `slot` goes.
     private void unsummonTotem(uint slot)
     {

@@ -789,6 +789,19 @@ package(dmangos.world):
         creditCreatureOrGo(cast(int) entry, 0, guid, true, proposed);
     }
 
+    /// Kill credit of `entry` to this player and the members of its group on its map (2.4.3's
+    /// `SPELL_EFFECT_KILL_CREDIT_GROUP`: CMaNGOS-tbc `RewardPlayerAndGroupAtEvent`).
+    package(dmangos.world) void groupKillCredit(uint entry)
+    {
+        scriptKillCredit(entry, 0);
+        if (auto group = groups.of(me.player.guid))
+            foreach (ref slot; group.members)
+                if (slot.guid != me.player.guid)
+                    if (auto other = cast(typeof(me)) players.onlinePlayer(slot.guid))
+                        if (other.map is me.map)
+                            other.quests.scriptKillCredit(entry, 0);
+    }
+
     /// A quest under way failed (a script found the player too far, or its creature dead).
     package(dmangos.world) void failQuest(uint id, QuestStatus[uint]* proposed = null)
     {

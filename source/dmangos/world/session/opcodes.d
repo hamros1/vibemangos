@@ -603,6 +603,17 @@ enum Opcode : uint
     // one less there; the 1.12 friend lists and `CMSG_MEETINGSTONE_LEAVE` are gone). Sent only by the 2.4.3 build.
     MSG_SET_DUNGEON_DIFFICULTY = 0x329,
     SMSG_INSTANCE_DIFFICULTY = 0x33B, /// (1.12's `SMSG_DEFENSE_MESSAGE` number: 2.4.3 moved that one down)
+    CMSG_CANCEL_MOUNT_AURA = 0x375,       /// (2.4.3's) the mount button pressed: off the mount
+    CMSG_CANCEL_TEMP_ENCHANTMENT = 0x379, /// (2.4.3's) a worn item's temporary enchantment removed
+    CMSG_TOTEM_DESTROYED = 0x413,         /// (2.4.3's) a totem right-clicked away, by its slot
+    SMSG_MOVE_SET_CAN_FLY = 0x343,     /// (2.4.3's) flying allowed, an order the client acknowledges
+    SMSG_MOVE_UNSET_CAN_FLY = 0x344,
+    CMSG_MOVE_SET_CAN_FLY_ACK = 0x345,
+    CMSG_MOVE_SET_FLY = 0x346,         /// (2.4.3's) a move: flying on or off
+    MSG_MOVE_START_ASCEND = 0x359,
+    MSG_MOVE_STOP_ASCEND = 0x35A,
+    MSG_MOVE_START_DESCEND = 0x3A7,
+    MSG_MOVE_UPDATE_CAN_FLY = 0x3AD,   /// what others are told of a player's flying allowed
     MSG_MOVE_SET_FLIGHT_SPEED = 0x37E,
     SMSG_REALM_SPLIT = 0x38B,
     SMSG_TIME_SYNC_REQ = 0x390, /// (2.4's) the server asks the client's time, by a counter
@@ -771,15 +782,15 @@ enum Opcode[] movementOpcodes = () {
         "MSG_MOVE_WORLDPORT_ACK", "MSG_MOVE_SET_RUN_SPEED", "MSG_MOVE_SET_RUN_BACK_SPEED", "MSG_MOVE_SET_SWIM_SPEED",
         "MSG_MOVE_SET_SWIM_BACK_SPEED", "MSG_MOVE_SET_WALK_SPEED", "MSG_MOVE_SET_TURN_RATE", "MSG_MOVE_ROOT",
         "MSG_MOVE_UNROOT", "MSG_MOVE_KNOCK_BACK", "MSG_MOVE_HOVER", "MSG_MOVE_FEATHER_FALL", "MSG_MOVE_WATER_WALK",
-        "MSG_MOVE_SET_FLIGHT_SPEED", "MSG_MOVE_SET_FLIGHT_BACK_SPEED"];
-    Opcode[] opcodes;
+        "MSG_MOVE_SET_FLIGHT_SPEED", "MSG_MOVE_SET_FLIGHT_BACK_SPEED", "MSG_MOVE_UPDATE_CAN_FLY"];
+    Opcode[] opcodes = [Opcode.CMSG_MOVE_SET_FLY]; // (2.4.3's, a move of its own)
     static foreach (name; __traits(allMembers, Opcode))
         static if (name.startsWith("MSG_MOVE_") && !notMovement.canFind(name))
             opcodes ~= __traits(getMember, Opcode, name);
     return opcodes;
 }();
 
-static assert(movementOpcodes.length == 21);
+static assert(movementOpcodes.length == 25);
 
 /**
  * Whether no two members of `E` share a value, except the members named in `aliases` (each meant to repeat

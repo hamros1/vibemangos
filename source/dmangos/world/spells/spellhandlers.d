@@ -471,6 +471,15 @@ package(dmangos.world):
         deliverCastResult(spell.id, result, spell);
     }
 
+    /// 2.4.3: the player presses the mount button: off the mount, unless on a flight path (CMaNGOS-tbc
+    /// `HandleCancelMountAuraOpcode`).
+    @Handles(Opcode.CMSG_CANCEL_MOUNT_AURA, WorldState.inWorld)
+    void handleCancelMountAura()
+    {
+        if (!me.taxi.flying)
+            me.mounting.dismount();
+    }
+
     /// The player selects a target: overpower's window and the combo points end on another (CMaNGOS `Player::SetSelection`).
     @Handles(Opcode.CMSG_SET_SELECTION, WorldState.inWorld)
     void handleSetSelection(const ClientSetSelection request)

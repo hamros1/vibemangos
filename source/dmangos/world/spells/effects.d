@@ -61,7 +61,12 @@ private enum SpellEffect[] notDoneByAny = [SpellEffect.portalTeleport, SpellEffe
     SpellEffect.summonPhantasm, SpellEffect.destroyAllTotems,
     SpellEffect.spiritHeal, SpellEffect.skill, SpellEffect.teleportGraveyard, SpellEffect.n122,
     SpellEffect.modifyThreatPercent, SpellEffect.n126, SpellEffect.n127,
-    SpellEffect.applyAreaAuraFriend, SpellEffect.applyAreaAuraEnemy];
+    SpellEffect.applyAreaAuraFriend, SpellEffect.applyAreaAuraEnemy,
+    // 2.4.3's not done yet
+    SpellEffect.redirectThreat, SpellEffect.playSound, SpellEffect.playMusic, SpellEffect.unlearnSpecialization,
+    SpellEffect.callPet, SpellEffect.leapBack, SpellEffect.clearQuest, SpellEffect.applyAreaAuraOwner,
+    SpellEffect.knockbackFromPosition, SpellEffect.pullTowardsDest, SpellEffect.n146, SpellEffect.n148,
+    SpellEffect.chargeDest, SpellEffect.n150, SpellEffect.summonRafFriend, SpellEffect.createPet];
 
 /**
  * The hit roll of `caster`'s `spell` at `target` (`rollSpellHit`): only an enemy is rolled against, a friend (a heal,
@@ -149,6 +154,85 @@ private void notDone(ref Caster caster, const(SpellInfo)* spell, size_t i)
         caster.kind == UnitKind.player ? "player" : "creature");
 }
 
+
+
+/// `SPELL_EFFECT_REPUTATION`: the target player's standing with the misc value's faction, by `value` (a player's cast:
+/// its own, or another player's; a creature's: the player it hits).
+private void reputationEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong target, int value)
+{
+    auto p = caster.character;
+    if (p !is null)
+    {
+        auto who = target == caster.guid ? p : cast(typeof(p)) caster.lore.onlinePlayer(target);
+        if (who !is null && who.player !is null && spell.miscValue[i] > 0)
+            who.reputations.modifyReputation(cast(uint) spell.miscValue[i], value);
+    }
+    else if (auto other = caster.map.unit(target)) // a player it hits gains (or loses) standing
+        if (other.session !is null && spell.miscValue[i] > 0)
+            other.session.spellReputation(cast(uint) spell.miscValue[i], value);
+}
+
+/// 2.4.3's effects of `applyEffect` (none of 1.12's spells has them): a forced cast, the group's kill credit, a heal or
+/// energize by percent, a quest failed.
+private void applyTbcEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong target, int value)
+{
+    import dmangos.world.objects.updatefields;
+
+    auto map = caster.map;
+    auto context = caster.lore;
+    auto p = caster.character;
+    typeof(p) playerAt(ulong guid) { return cast(typeof(p)) context.onlinePlayer(guid); }
+    switch (spell.effect[i])
+    {
+    case SpellEffect.forceCast, SpellEffect.forceCastWithValue: // 2.4.3: the target casts the spell, on itself
+        if (const triggered = caster.lore.worldData.spells.spell(spell.triggerSpell[i]))
+        {
+            // (CMaNGOS-tbc `EffectForceCast`: `unitTarget->CastSpell(unitTarget, ...)`; a player's own, or a creature's)
+            if (auto who = playerAt(target))
+            {
+                import dmangos.world.spells.casting : SpellTargets, TargetFlags;
+                who.spells.castSpell(triggered, SpellTargets(TargetFlags.self, target), true, 0);
+            }
+            else if (auto other = map.creatureAt(target))
+                if (other.alive && other.ai !is null)
+                    imported!"dmangos.world.spells.caster".Caster.of(other, map, caster.lore).castTriggered(triggered, target);
+        }
+        break;
+    case SpellEffect.killCreditGroup: // 2.4.3: the target player's and its group's kill credit of the misc value
+        if (spell.miscValue[i] > 0)
+            if (auto who = playerAt(target))
+                who.quests.groupKillCredit(cast(uint) spell.miscValue[i]);
+        break;
+    case SpellEffect.healPct: // 2.4.3: a heal of the value percent of the target's health
+    {
+        import dmangos.world.spells.damage : spellHeal, SpellHeal;
+
+        auto recipient = map.unit(target);
+        if (auto fields = recipient.fields)
+            spellHeal(caster, spell, recipient, cast(int)(fields.get!UNIT_FIELD_MAXHEALTH * value / 100), SpellHeal.init);
+        break;
+    }
+    case SpellEffect.energizePct: // 2.4.3: the value percent of the target's most of the misc value's power
+    {
+        import dmangos.world.spells.damage : energize;
+
+        auto recipient = map.unit(target);
+        if (auto fields = recipient.fields)
+            if (spell.miscValue[i] >= 0 && spell.miscValue[i] < 5)
+                energize(caster, spell, i, recipient,
+                    cast(int)(fields.get!UNIT_FIELD_MAXPOWER1(spell.miscValue[i]) * value / 100));
+        break;
+    }
+    case SpellEffect.questFail: // 2.4.3: the target player's quest of the misc value fails
+        if (auto who = playerAt(target))
+            if (spell.miscValue[i] > 0)
+                who.quests.failQuest(cast(uint) spell.miscValue[i]);
+        break;
+    default:
+        break;
+    }
+}
+
 /**
  * Effect `i` of `c`'s spell, cast by `caster`, on `target` (a guid: a unit, or the caster, or a game object the
  * cast was aimed at), which it reached: what it does.
@@ -174,6 +258,8 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
                 return;
         }
     auto p = caster.character; // a player's cast: what is its own
+    // An online player by its guid (here, or a session this node holds).
+    typeof(p) playerAt(ulong guid) { return cast(typeof(p)) context.onlinePlayer(guid); }
     auto ai = caster.ai;       // a creature's
     if (p !is null)
         p.classRules.effectCustom = c.custom;
@@ -348,7 +434,7 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
         if (p !is null)
             p.spells.resurrectEffect(spell, i, target, value, c);
         else // a creature's at a dead player (Mandokir's chained spirits): offered to come back beside the creature
-            if (auto who = cast(typeof(p)) context.onlinePlayer(target))
+            if (auto who = playerAt(target))
                 who.death.resurrectedByCreature(spell, i, value, map.id, caster.position, caster.guid);
         break;
     case SpellEffect.dispel: // SPELL_EFFECT_DISPEL
@@ -374,7 +460,7 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
         break;
     case SpellEffect.questComplete: // SPELL_EFFECT_QUEST_COMPLETE: the target player's quest of the misc value (`AreaExploredOrEventHappens`)
     {
-        auto who = p !is null && target == caster.guid ? p : cast(typeof(p)) context.onlinePlayer(target);
+        auto who = p !is null && target == caster.guid ? p : playerAt(target);
         if (who !is null && who.player !is null && spell.miscValue[i] > 0)
             who.quests.areaExploredOrEventHappens(cast(uint) spell.miscValue[i]);
         break;
@@ -445,15 +531,7 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
         break;
     }
     case SpellEffect.reputation: // SPELL_EFFECT_REPUTATION: the faction of the misc value, by the value
-        if (p !is null)
-        {
-            auto who = target == caster.guid ? p : cast(typeof(p)) context.onlinePlayer(target);
-            if (who !is null && who.player !is null && spell.miscValue[i] > 0)
-                who.reputations.modifyReputation(cast(uint) spell.miscValue[i], value);
-        }
-        else if (auto other = map.unit(target)) // a player it hits gains (or loses) standing
-            if (other.session !is null && spell.miscValue[i] > 0)
-                other.session.spellReputation(cast(uint) spell.miscValue[i], value);
+        reputationEffect(caster, spell, i, target, value);
         break;
     case SpellEffect.teleportUnits: // SPELL_EFFECT_TELEPORT_UNITS
     case SpellEffect.teleportUnitsFaceCaster:
@@ -530,14 +608,14 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
         break;
     case SpellEffect.inebriate: // SPELL_EFFECT_INEBRIATE: the target player more drunk, 256 a point (`EffectInebriate`)
     {
-        auto who = p !is null && target == caster.guid ? p : cast(typeof(p)) context.onlinePlayer(target);
+        auto who = p !is null && target == caster.guid ? p : playerAt(target);
         if (who !is null && who.player !is null && value > 0)
             who.player.setDrunk(who.player.drunk + value * 256);
         break;
     }
     case SpellEffect.sendTaxi: // SPELL_EFFECT_SEND_TAXI: the target player flies the misc value's taxi path, free
     {
-        auto who = p !is null && target == caster.guid ? p : cast(typeof(p)) context.onlinePlayer(target);
+        auto who = p !is null && target == caster.guid ? p : playerAt(target);
         if (who !is null && who.player !is null && spell.miscValue[i] > 0)
             who.taxi.flyTaxiPath(cast(uint) spell.miscValue[i]);
         break;
@@ -546,6 +624,11 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
         if (c.once(i))
             ai.summonBySpell(spell, i, value, c.targets);
         break;
+    case SpellEffect.forceCast, SpellEffect.forceCastWithValue, SpellEffect.killCreditGroup, SpellEffect.healPct,
+            SpellEffect.energizePct, SpellEffect.questFail: // 2.4.3's (`applyTbcEffect`)
+        applyTbcEffect(caster, spell, i, target, value);
+        break;
+    case SpellEffect.triggerSpellWithValue, SpellEffect.triggerSpell2: // 2.4.3: as `triggerSpell`
     case SpellEffect.triggerSpell: // SPELL_EFFECT_TRIGGER_SPELL
         if (const triggered = context.worldData.spells.spell(spell.triggerSpell[i]))
         {
@@ -597,7 +680,7 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
     case SpellEffect.sanctuary: // SPELL_EFFECT_SANCTUARY: Vanish, Divine Intervention
         if (p !is null)
             p.effects.sanctuary(spell, i, target);
-        else if (auto who = cast(typeof(p)) context.onlinePlayer(target)) // Aspect of Arlokk's: the player forgotten
+        else if (auto who = playerAt(target)) // Aspect of Arlokk's: the player forgotten
             who.effects.sanctuaryByCreature(spell, i, caster.guid);
         break;
     case SpellEffect.charge: // SPELL_EFFECT_CHARGE: Charge, Intercept, Feral Charge; a creature's rush
