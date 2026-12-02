@@ -161,7 +161,7 @@ package(dmangos.world):
         if (npcFlags && !(creature.npcValues.get!UNIT_NPC_FLAGS & npcFlags))
             return null;
         // The dead talk only to spirit healers and guides.
-        enum uint spiritServices = 0x20 | 0x40; // UNIT_NPC_FLAG_SPIRITHEALER, _SPIRITGUIDE
+        enum uint spiritServices = NpcFlag.spiritHealer | NpcFlag.spiritGuide;
         if (me.player.deathState != DeathState.alive && !(creature.npcValues.get!UNIT_NPC_FLAGS & spiritServices))
             return null;
         // Close enough: the interaction distance plus both combat reaches.
