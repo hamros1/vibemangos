@@ -6,13 +6,17 @@
 REPO="$(cd "$(dirname "$0")/../.." && pwd)"
 H="${DMANGOS_HARNESS:-$HOME/.cache/dmangos-harness}"
 MARIADB_ROOT="${MARIADB_ROOT:-$HOME/dmangos-server/mariadb}"
-#   DMANGOS_CLIENT_VERSION  the client version tested (docs/VERSIONS.md): its databases and data. Only 1.12 exists yet.
+#   DMANGOS_CLIENT_VERSION  the client version tested (docs/VERSIONS.md): its databases and data: 1.12 (default), or
+#                    2.4.3 (its world database, tbcmangos, is CMaNGOS's TBC-DB: sql/local/tbcmangos.sql.gz, imported
+#                    by hand for now; its world server, bin/worldserver-tbc, does not run yet)
 # TBC_CLIENT_DATA   a 2.4.3 client's extracted data (the extractor's output), checked to load if it is there
 TBC_CLIENT_DATA="${TBC_CLIENT_DATA:-$HOME/dmangos-server/data-2.4.3}"
 CLIENT_VERSION="${DMANGOS_CLIENT_VERSION:-1.12}"
 case "$CLIENT_VERSION" in
     1.12) LOGIN_DB_NAME=classicrealmd CHARACTER_DB_NAME=classiccharacters WORLD_DB_NAME=classicmangos
           DEFAULT_CLIENT_DATA="$HOME/dmangos-server/data" ;;
+    2.4.3) LOGIN_DB_NAME=tbcrealmd CHARACTER_DB_NAME=tbccharacters WORLD_DB_NAME=tbcmangos
+          DEFAULT_CLIENT_DATA="$TBC_CLIENT_DATA" ;;
     *) echo "the harness knows no client version $CLIENT_VERSION (DMANGOS_CLIENT_VERSION)" >&2; exit 2 ;;
 esac
 CLIENT_DATA="${CLIENT_DATA:-$DEFAULT_CLIENT_DATA}"

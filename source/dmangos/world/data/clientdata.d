@@ -787,6 +787,9 @@ final class ClientData
     }
 
     /// Reads the DBC files from `<dataDir>/dbc/`.
+    /// The folder the DBC files were read from (`load`); null for data made in memory (the tests').
+    string directory;
+
     static ClientData load(string dataDir)
     {
         import std.file : exists;
@@ -794,6 +797,7 @@ final class ClientData
 
         auto data = new ClientData;
         const dir = buildPath(dataDir, "dbc");
+        data.directory = dir;
         // Each store, from the file its `DbcFile` names.
         static foreach (i, field; data.tupleof)
             static if (isDbcStore!(typeof(field)))

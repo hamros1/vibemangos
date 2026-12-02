@@ -155,6 +155,13 @@ struct Row
     private string[] values;
     private bool[] nulls;
 
+    /// A row of these values, none NULL: one read from elsewhere than MySQL (a 2.4.3 client's Spell.dbc) that the
+    /// same conversions (`as`) take.
+    static Row of(string[] values) pure nothrow @safe
+    {
+        return Row(values, new bool[values.length]);
+    }
+
     /// Number of columns.
     @property size_t length() const pure nothrow @nogc @safe
     {
