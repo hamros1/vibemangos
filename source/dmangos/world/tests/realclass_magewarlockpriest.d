@@ -2264,3 +2264,43 @@ unittest
     }
     assert(healed, "Vampiric Embrace's heal from the pain's ticks");
 }
+
+/// Berserking (20554), the troll's: 10% quicker at full health (26635's three effects), 30% at 40% health or less
+/// (its tooltip: "up to 30% if you are badly hurt").
+unittest
+{
+    if (!haveRealData())
+        return;
+    enum uint berserking = 20554, haste = 26635;
+    auto w = RealWorld.make();
+    auto who = w.character(1125, "Zuljin", priest, 60, [berserking], 8); // a troll
+    auto me = who.session.inWorld;
+    topUp(who);
+    assert(w.cast_(who, berserking) == SpellCastResult.ok);
+    auto aura = me.player.auras.find(haste);
+    assert(aura !is null && aura.amount[0] == 10 && aura.amount[1] == 10 && aura.amount[2] == 10, "10% at full health");
+    me.auras.removeAura(aura);
+    w.now += 181.seconds; // its cooldown over
+    me.player.values.set!UNIT_FIELD_HEALTH(me.player.values.get!UNIT_FIELD_MAXHEALTH / 4);
+    assert(w.cast_(who, berserking) == SpellCastResult.ok);
+    aura = me.player.auras.find(haste);
+    assert(aura !is null && aura.amount[0] == 30 && aura.amount[2] == 30, "30% badly hurt");
+}
+
+/// Blood Fury (20572), the orc's: a quarter more attack power (23234) for 15 sec, and half the healing taken for 25 sec
+/// (23230), as its tooltip says.
+unittest
+{
+    if (!haveRealData())
+        return;
+    enum uint bloodFury = 20572, power = 23234, wound = 23230;
+    auto w = RealWorld.make();
+    auto who = w.character(1126, "Grommash", warlock, 60, [bloodFury], raceOrc);
+    auto me = who.session.inWorld;
+    const before = me.player.stats.attackPower;
+    assert(before > 0);
+    assert(w.cast_(who, bloodFury) == SpellCastResult.ok);
+    auto more = me.player.auras.find(power);
+    assert(more !is null && more.amount[0] == before * 25 / 100, "a quarter of its attack power");
+    assert(me.player.auras.find(wound) !is null && me.player.auras.healingTaken(100, 1) == 50, "half the healing");
+}

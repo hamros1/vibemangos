@@ -591,6 +591,36 @@ final class ClassRules
     }
 
     /**
+     * The racials whose effect is a dummy (docs/spells/general.md; FORMULAS.md "Racials"): true if `spell` is one.
+     * $(UL
+     * $(LI Berserking, the troll's (20554, 26296, 26297): attack, ranged and casting speed 10% quicker at full health,
+     *   "up to 30% if you are badly hurt" (its tooltip), by 26635 with that amount in each effect: 30% at 40% health or
+     *   less, between them a third of the health missing more than 10%, as CMaNGOS has it (the tooltip gives only the
+     *   ends).)
+     * $(LI Blood Fury, the orc's (20572): its value's percent (25) of the attack power as more attack power for 15 sec
+     *   (23234), and half the healing taken for 25 sec (23230), as its tooltip says.))
+     */
+    private bool racialDummy(const(SpellInfo)* spell, int value)
+    {
+        enum uint bloodFury = 20572, bloodFuryPower = 23234, bloodFuryWound = 23230, berserkingHaste = 26635;
+        switch (spell.id)
+        {
+        case 20554, 26296, 26297: // Berserking
+            const most = me.player.values.get!UNIT_FIELD_MAXHEALTH;
+            const percent = most ? cast(uint)(cast(ulong) me.player.values.get!UNIT_FIELD_HEALTH * 100 / most) : 100;
+            const haste = percent <= 40 ? 30 : percent >= 100 ? 10 : cast(int)(10 + (100 - percent) / 3);
+            castCustom(berserkingHaste, me.player.guid, CustomValues([haste, haste, haste], 0b111));
+            return true;
+        case bloodFury:
+            castCustom(bloodFuryWound, me.player.guid);
+            castCustom(bloodFuryPower, me.player.guid, CustomValues([value * me.player.stats.attackPower / 100, 0, 0], 0b1));
+            return true;
+        default:
+            return false;
+        }
+    }
+
+    /**
      * A dummy or script effect of a class spell (`EffectDummy`, `EffectScriptEffect`): what it does; true if it is
      * one (the spell's scripts then do not run).
      */
@@ -615,6 +645,8 @@ final class ClassRules
         if (me.physicalClasses.physicalClassDummy(spell, i, target, value)) // the warrior's, rogue's, hunter's (dmangos.world.spells.physicalclasses)
             return true;
         if (me.petAuras.petAuraDummy(spell, targetGuid)) // Soul Link (dmangos.world.creatures.petauras)
+            return true;
+        if (racialDummy(spell, value))
             return true;
         switch (cast(SpellFamily) spell.casting.spellFamilyName)
         {
