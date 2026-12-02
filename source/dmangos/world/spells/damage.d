@@ -160,11 +160,15 @@ uint spellDamage(ref Caster caster, const(SpellInfo)* spell, UnitRef victim, uin
     {
         damage = caster.damageFactors(damage, school, target);
         const victimAuras = victim.auraSet;
-        const victimCrit = victimAuras is null || Caster.weaponCrit(spell) ? 0 : spellCritTaken(*victimAuras, school); // Winter's Chill
+        const weapon = Caster.weaponCrit(spell);
+        const victimCrit = victimAuras is null || weapon ? 0 : spellCritTaken(*victimAuras, school); // Winter's Chill
+        // (2.4.3's resilience: a spell's crit less often, and less; a weapon's has it in its melee roll)
+        const resilience = weapon ? 0 : target.resilience[2];
         crit = !how.periodic && !(spell.attributesEx2 & spellAttrEx2CantCrit)
-            && uniform01(map.random) * 100 < caster.critChance(spell, victim) + victimCrit; // (a weapon's has the victim's in it)
+            && uniform01(map.random) * 100 < caster.critChance(spell, victim) + victimCrit - resilience; // (a weapon's has the victim's in it)
         if (crit)
-            damage = caster.critDamage(spell, damage, target.creatureType);
+            damage = cast(uint)(caster.critDamage(spell, damage, target.creatureType)
+                * imported!"dmangos.world.combat".resilienceCritFactor(resilience));
         if (school == 0)
             damage = cast(uint) armorReducedDamage(caster.level, armorAgainst(caster.fighter, target), damage);
         else if (school != 1 && !isBinarySpell(*spell)) // holy: no resistance; a binary spell: all or nothing
