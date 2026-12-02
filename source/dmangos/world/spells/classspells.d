@@ -1123,11 +1123,39 @@ final class ClassRules
                 continue;
             if (kind != ExclusiveKind.none && exclusiveKind(other.spell) == kind && other.caster == aura.caster)
                 replaced ~= other;
+            else if (sharesSpellGroup(aura, other)) // 2.4.3's groups (TBC-DB's `spell_group`)
+                replaced ~= other;
             else if (aura.positive && other.positive && other.spell.id != aura.spell.id && first
                     && chainFirstRank(other.spell.id) == first)
                 replaced ~= other;
         }
         return replaced;
+    }
+
+    /// 2.4.3: whether `other` goes for `aura` by a spell group they share: any caster's for a group of one a unit
+    /// (rule 1), the same caster's for one from each (rule 2). Not two of the same spell (a refresh).
+    private bool sharesSpellGroup(Aura aura, Aura other)
+    {
+        const groups = &env.worldData.spellGroups;
+        if (groups.length == 0 || aura.spell.id == other.spell.id)
+            return false;
+        const(uint)[] groupsOf(uint id)
+        {
+            if (const g = id in *groups)
+                return *g;
+            if (const g = chainFirstRank(id) in *groups)
+                return *g;
+            return null;
+        }
+        foreach (a; groupsOf(aura.spell.id))
+            foreach (b; groupsOf(other.spell.id))
+                if (a == b)
+                {
+                    const rule = env.worldData.spellGroupRules.get(a, 0);
+                    if (rule == 1 || (rule == 2 && other.caster == aura.caster))
+                        return true;
+                }
+        return false;
     }
 
     /// The first rank of `id`'s chain (itself if it is the first); 0 if it is in none.

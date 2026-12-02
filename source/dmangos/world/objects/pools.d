@@ -31,7 +31,7 @@ package(dmangos.world) final class GameObjectPools
             return;
         bool[uint] onContinent;
         foreach (ref spawn; world.gameObjectSpawns)
-            if ((spawn.map == 0 || spawn.map == 1) && spawn.respawnSeconds >= 0)
+            if (imported!"dmangos.world.data.clientdata".isContinentMap(spawn.map) && spawn.respawnSeconds >= 0)
                 onContinent[spawn.guid] = true;
         foreach (pool, members; chooser.gameObjectPools())
             if (members.all!(spawn => spawn in onContinent))

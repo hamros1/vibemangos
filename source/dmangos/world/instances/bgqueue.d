@@ -90,7 +90,8 @@ enum BattlegroundStatus : ubyte
 }
 
 /// Level brackets of a battleground (ten levels each), and queues a player may wait in at once.
-enum uint bracketCount = 6, queueSlots = 3;
+/// (2.4.3 has seven: level 70 is a bracket of its own, CMaNGOS-tbc `MAX_BATTLEGROUND_BRACKETS`)
+enum uint bracketCount = imported!"dmangos.clientversion".isTbc ? 7 : 6, queueSlots = 3;
 
 /// How long an invitation lasts, and when the invited are reminded.
 enum Duration inviteTime = 80.seconds, remindAfter = 60.seconds;

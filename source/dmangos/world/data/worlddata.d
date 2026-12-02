@@ -450,6 +450,11 @@ final class WorldData
 {
     /// 2.4.3's game tables, from the client data (`ClientData.tables`): what the players' stats read.
     imported!"dmangos.world.data.clientdata".GameTables gameTables;
+    /// 2.4.3: TBC-DB's `spell_group_spell`, a spell's groups, and `spell_group`'s rule of each (1: one of the group
+    /// on a unit; 2: one from each caster): what stacks (CMaNGOS-tbc `SpellMgr::LoadSpellGroups`).
+    uint[][uint] spellGroups;
+    /// ditto
+    ubyte[uint] spellGroupRules;
     enum holdsStaticData = true; // `dmangos.frozen.freezeAll` goes into it
 
     StaticMap!(uint, ItemTemplate) items;               /// by entry
@@ -657,18 +662,32 @@ final class WorldData
         return table[min(level, table.length) - 1];
     }
 
-    /// A new one with the client's game tables (`gameTables`).
-    private static WorldData withTables(const ClientData client)
+    /// 2.4.3's spell groups (`spellGroups`); not group 21, "Alcohol Vanilla-only".
+    private void loadSpellGroups(MySqlConnection world)
+    {
+        enum uint vanillaOnly = 21;
+        foreach (row; world.query!"SELECT Id, Rule FROM spell_group"())
+            if (row.get!uint(0) != vanillaOnly)
+                spellGroupRules[row.get!uint(0)] = cast(ubyte) row.get!uint(1);
+        foreach (row; world.query!"SELECT Id, SpellId FROM spell_group_spell"())
+            if (row.get!uint(0) in spellGroupRules)
+                spellGroups[row.get!uint(1)] ~= row.get!uint(0);
+    }
+
+    /// A new one with the client's game tables (`gameTables`), and 2.4.3's spell groups.
+    private static WorldData withTables(MySqlConnection world, const ClientData client)
     {
         auto data = new WorldData;
         data.gameTables = client.tables;
+        static if (imported!"dmangos.clientversion".isTbc)
+            data.loadSpellGroups(world);
         return data;
     }
 
     /// Reads the tables from a world database. `client` is needed to validate create skills.
     static WorldData load(MySqlConnection world, const ClientData client, ulong spawnSeed = 0)
     {
-        auto data = withTables(client);
+        auto data = withTables(world, client);
         data.spells = SpellData.load(world, client);
 
         foreach (row; world.queryAs!(ItemRow, "SELECT entry, class, subclass, displayid, Flags, BuyCount, "

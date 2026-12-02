@@ -305,6 +305,19 @@ final class PvP
         pvpEnforcedArea = enforcedPvPZone(entry.team, entry.flags, alliance, env.settings.gameType, enemyStart);
         if (pvpEnforcedArea)
             updatePvP(true);
+        // 2.4.3: a sanctuary (Shattrath, `AREA_FLAG_SANCTUARY`) takes the PvP and free-for-all flags off, and marks the
+        // player one no player attacks (`PLAYER_FLAGS_SANCTUARY`; CMaNGOS-tbc `Player::UpdateZone`)
+        static if (imported!"dmangos.clientversion".isTbc)
+        {
+            enum uint areaFlagSanctuary = 0x800;
+            const sanctuary = (entry.flags & areaFlagSanctuary) != 0;
+            setPlayerFlag(PlayerFlagsPvP.sanctuary, sanctuary);
+            if (sanctuary)
+            {
+                updatePvP(false, true);
+                setPlayerFlag(PlayerFlagsPvP.freeForAll, false);
+            }
+        }
         if (pvpArrivedFar)
         {
             pvpArrivedFar = false;
