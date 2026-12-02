@@ -1341,6 +1341,9 @@ abstract class MySqlWorldDatabaseBase : WorldDatabase, WriteLedger
     protected CharacterStatements statements;
     private bool temporaryCounterReady;
     private WorldCatalogJournal catalog;
+    // In `applying`'s transaction: the writes to the login database held back until it commits (`setMuteTime`).
+    private bool deferringLogin;
+    private void delegate()[] afterCommit;
 
     ///
     this(MySqlConnection login, MySqlConnection characterDb, MySqlConnection world)
@@ -1386,18 +1389,37 @@ abstract class MySqlWorldDatabaseBase : WorldDatabase, WriteLedger
         return rows.length ? rows[0].get!ulong(0) : 0;
     }
 
+    /**
+     * A write to the login database (an account's mute) is on another connection, which this transaction does not
+     * hold: it is held back until the transaction commits, so that a write the fence refuses (`beforeCommit`) is not
+     * left in the login database all the same (audit 2026-12-01, C4). One the commit took is written after it; a
+     * transaction run again after its COMMIT's reply was lost, which finds itself carried out, writes the one the
+     * committed run held back. (A crash between the commit and that write loses it: the moderation is done again;
+     * it is never done by a writer the fence refused.)
+     */
     void applying(uint stream, ulong seq, scope void delegate() work, scope void delegate() beforeCommit)
     {
+        deferringLogin = true;
+        afterCommit = null;
+        scope (exit)
+        {
+            deferringLogin = false;
+            afterCommit = null;
+        }
         characterDb.transaction({
             // Already carried out: a transaction run again after its COMMIT's reply was lost, though it committed.
             auto applied = characterDb.query!"SELECT seq FROM dmangos_write_applied WHERE stream = ? FOR UPDATE"(stream);
             if (applied.length && applied[0].get!ulong(0) >= seq)
-                return;
+                return; // (what the committed run held back stays, to be written)
+            afterCommit = null; // a run that did not commit held back nothing
             work();
             characterDb.execute!("INSERT INTO dmangos_write_applied (stream, seq) VALUES (?, ?) "
                 ~ "ON DUPLICATE KEY UPDATE seq = VALUES(seq)")(stream, seq);
             beforeCommit();
         });
+        deferringLogin = false;
+        foreach (write; afterCommit)
+            write();
     }
 
     bool writesFor(uint stream, uint character)
@@ -1949,7 +1971,10 @@ abstract class MySqlWorldDatabaseBase : WorldDatabase, WriteLedger
 
     void setMuteTime(uint accountId, long until)
     {
-        login.execute!"UPDATE account SET mutetime = ? WHERE id = ?"(until, accountId);
+        if (deferringLogin) // in a fenced transaction: once it commits (`applying`)
+            afterCommit ~= () { login.execute!"UPDATE account SET mutetime = ? WHERE id = ?"(until, accountId); };
+        else
+            login.execute!"UPDATE account SET mutetime = ? WHERE id = ?"(until, accountId);
     }
 
     LookupResult[] lookup(LookupTable table, string text, uint limit)
@@ -4208,4 +4233,29 @@ unittest
     assert(db.claimName("Anduin", 2), "freed by the rename");
     db.deleteCharacter(2, 0, DeleteOptions.init, () => 0u);
     assert(db.claimName("anduin", 3), "freed by the deletion");
+}
+
+/// A mute in a fenced write goes to the login database only once the character database's transaction has
+/// committed: one the fence refuses at the commit is never written there (audit 2026-12-01, C4). On the database
+/// adapter itself, over the fake client library, whose log has every connection's statements in order.
+unittest
+{
+    import std.algorithm.searching : canFind, countUntil, startsWith;
+    import std.exception : assertThrown;
+    import dmangos.mysql.connection : fakeConnection, fakeLog;
+
+    auto db = new MySqlWorldDatabase(fakeConnection(), fakeConnection(), fakeConnection());
+    fakeLog = null;
+    assertThrown(db.applying(1, 5, { db.setMuteTime(7, 99); }, { throw new Exception("the lease lapsed"); }));
+    assert(!fakeLog.canFind!(s => s.startsWith("UPDATE account SET mutetime")), "refused: not written");
+    assert(fakeLog.canFind("ROLLBACK"));
+
+    fakeLog = null;
+    db.applying(1, 6, { db.setMuteTime(7, 99); }, {});
+    const commit = fakeLog.countUntil("COMMIT"), mute = fakeLog.countUntil("UPDATE account SET mutetime = 99 WHERE id = 7");
+    assert(commit >= 0 && mute > commit, "written after the commit");
+
+    fakeLog = null;
+    db.setMuteTime(7, 0); // not in a fenced write: at once
+    assert(fakeLog == ["UPDATE account SET mutetime = 0 WHERE id = 7"]);
 }

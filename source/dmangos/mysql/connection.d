@@ -545,7 +545,7 @@ version (unittest)
     import core.stdc.config : c_ulong;
 
     // A fake client library: statements succeed or lose the connection as the test says.
-    private __gshared
+    package(dmangos) __gshared
     {
         string[] fakeLog;          // the statements run, and "connect"
         int[] fakeLoseAt;          // statement numbers (counting from 0) that lose the connection
@@ -553,6 +553,8 @@ version (unittest)
         bool fakeConnectFails;
         uint fakeErrno;
         ubyte[64] fakeHandle; // stands for the opaque MYSQL
+        ubyte[64] fakeResult; // stands for the opaque MYSQL_RES: a SELECT's, with no rows
+        bool fakeSelected;    // the last statement was a SELECT
     }
 
     extern (C) nothrow
@@ -585,14 +587,20 @@ version (unittest)
                 return 1;
             }
             fakeLog ~= cast(string) text[0 .. length].idup;
+            fakeSelected = length >= 6 && text[0 .. 6] == "SELECT";
             return 0;
         }
-        MYSQL_RES* fakeStore(MYSQL*) { return null; }
-        uint fakeFieldCount(MYSQL*) { return 0; }
+        MYSQL_RES* fakeStore(MYSQL*) { return fakeSelected ? cast(MYSQL_RES*) fakeResult.ptr : null; }
+        uint fakeFieldCount(MYSQL*) { return fakeSelected ? 1 : 0; }
+        uint fakeNumFields(MYSQL_RES*) { return 1; }
+        MYSQL_ROW fakeFetchRow(MYSQL_RES*) { return null; }
+        c_ulong* fakeFetchLengths(MYSQL_RES*) { return null; }
+        void fakeFreeResult(MYSQL_RES*) {}
         ulong fakeAffected(MYSQL*) { return 1; }
     }
 
-    private MySqlConnection fakeConnection()
+    /// A connection to the fake client library; every one logs to `fakeLog` (also for other modules' tests).
+    package(dmangos) MySqlConnection fakeConnection()
     {
         mysql.mysql_init = cast(typeof(mysql.mysql_init)) &fakeInit;
         mysql.mysql_options = cast(typeof(mysql.mysql_options)) &fakeOptions;
@@ -604,11 +612,16 @@ version (unittest)
         mysql.mysql_real_query = cast(typeof(mysql.mysql_real_query)) &fakeQuery;
         mysql.mysql_store_result = cast(typeof(mysql.mysql_store_result)) &fakeStore;
         mysql.mysql_field_count = cast(typeof(mysql.mysql_field_count)) &fakeFieldCount;
+        mysql.mysql_num_fields = cast(typeof(mysql.mysql_num_fields)) &fakeNumFields;
+        mysql.mysql_fetch_row = cast(typeof(mysql.mysql_fetch_row)) &fakeFetchRow;
+        mysql.mysql_fetch_lengths = cast(typeof(mysql.mysql_fetch_lengths)) &fakeFetchLengths;
+        mysql.mysql_free_result = cast(typeof(mysql.mysql_free_result)) &fakeFreeResult;
         mysql.mysql_affected_rows = cast(typeof(mysql.mysql_affected_rows)) &fakeAffected;
         fakeLog = null;
         fakeLoseAt = null;
         fakeStatements = 0;
         fakeConnectFails = false;
+        fakeSelected = false;
         return new MySqlConnection(ConnectionInfo.parse("127.0.0.1;3306;u;p;d"), true);
     }
 }
