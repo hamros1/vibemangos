@@ -31,6 +31,21 @@ every version: it reads the client's build in its logon challenge and answers in
 | opcodes | one enum: of 1.12's 580, 575 have 2.4.3's number; `SMSG_DEFENSE_MESSAGE` differs; 2.4.3's own added as they are used |
 | its data loaded (DBC layouts, a 2.4.3 world database) | the DBC files: every table the server reads has its 2.4.3 format (`isTbc ? ... : ...`, 34 of 45 changed: columns moved, 16 locales; the race's starting taxi mask has no column, `z`), each checked against the 2.4.3 file; check.sh loads the 2.4.3 data with them (`tools/tbcdata.d`) when it is there. The world database: CMaNGOS's TBC-DB (`sql/local/tbcmangos.sql.gz`, 184 tables) imports into the harness (`DMANGOS_CLIENT_VERSION=2.4.3`: `tbcmangos`). Its `spell_template` is empty: 2.4.3's spells are the client's Spell.dbc (216 fields), which the 2.4.3 build reads instead (`dmangos.world.spells.tbcspells`: each record as the row a `spell_template` query would read, by CMaNGOS-tbc's column numbers; the school from its mask, the family flags from two columns); `tools/tbcdata.d` converts all 28,315. The world database's other tables (2.4.3's schema: `Civilian`, the ghost entrances, `spell_facing`) are next |
 
+## 3.3.5a: the groundwork
+
+The `worldserver-wotlk` build configuration (version identifier `ClientWotlk`; `dmangos.clientversion.isWotlk`) serves
+3.3.5a, build 12340, once it is more than groundwork; check.sh compiles it. Its reference is TrinityCore's `3.3.5`
+branch (the owner's choice), after the client's own data; no 3.3.5a client is on the machine yet.
+
+`isTbc` is true for 3.3.5a too: what 2.x brought, 3.3.5 keeps, and the code asks `isWotlk` where 3.3.5 changed it.
+
+| part | where it stands |
+|---|---|
+| version switch | done: `ClientVersion.wotlk`, `clientBuild` 12340, expansion 2 |
+| opcodes | 3.3.5a keeps the numbers of nearly every opcode the server uses (589 of 643 the same name and number in TrinityCore's Opcodes.h, 36 more the same number under another name); 17 are one higher from the ready check's on (`isWotlk ?`), and the count is 0x51F. These 1.12 and 2.4.3 numbers are other opcodes in 3.3.5a, to be replaced as their features come: the meeting stone's (0x292 to 0x299, 0x2BB), `SMSG_UPDATE_AURA_DURATION` (0x137; 3.3.5 sends `SMSG_AURA_UPDATE`), `SMSG_SET_REST_START` (0x21E), `SMSG_ATTACKSWING_NOTSTANDING` (0x147), `SMSG_GAMEOBJECT_SPAWN_ANIM_OBSOLETE` (0x214), `SMSG_IGNORE_LIST` (0x06B) |
+| login (header encryption, auth, realm list, characters) | not yet: ARC4 with the first 1024 bytes dropped, keyed by HMAC-SHA1 of the session key (TrinityCore `AuthCrypt`), a larger server header for big packets |
+| update fields, DBC formats, packets | not yet: from TrinityCore's tables, then checked against the client's files |
+
 ## The database schemas
 
 **Source.** CMaNGOS's base schemas: `sql/base/mangos.sql` and `sql/base/characters.sql` of mangos-classic and of
