@@ -33,6 +33,12 @@ bool handleShowCheatsCommand(Character gm)
     status("Damage immunity", target.gmSession.godModeCheat);
     status("Free casts", target.gmSession.powerCheat);
     status("Skip area requirements", target.gmSession.triggerpassCheat);
+    static if (imported!"dmangos.clientversion".isTbc)
+    {
+        status("Flying", target.moveOrders.flyCheat);
+        if (target.moveOrders.flightSpeedCheat > 0)
+            gm.systemMessage(format!"Flight speed  %2.2f"(target.moveOrders.flightSpeedCheat));
+    }
     return true;
 }
 
@@ -156,6 +162,40 @@ bool handleCooldownCheatCommand(Character gm, Nullable!OnOff state)
 bool handleGodModeCommand(Character gm, Nullable!OnOff state)
 {
     return gm.toggleCheat(state, "Damage immunity", (Character c) => &c.gmSession.godModeCheat);
+}
+
+/// `.cheat fly [on|off]` (2.4.3): flying anywhere, without a flying mount or form.
+bool handleFlyCheatCommand(Character gm, Nullable!OnOff state)
+{
+    gm.toggleCheat(state, "Flying", (Character c) => &c.moveOrders.flyCheat);
+    if (auto target = gm.selectedCharacter(true))
+        target.moveOrders.refreshMovementAuras();
+    return true;
+}
+
+/// `.cheat flyspeed <speed>` (2.4.3): the flight speed, in yards a second (0: its own again).
+bool handleFlySpeedCheatCommand(Character gm, float speed)
+{
+    if (speed != 0 && (speed > 255 || speed < 1))
+    {
+        gm.redSystemMessage("Incorrect value. Range is 1..255, or 0 for the normal speed.");
+        return true;
+    }
+    auto target = gm.selectedCharacter(true);
+    if (target is null)
+        return true;
+    target.moveOrders.flightSpeedCheat = speed;
+    target.moveOrders.refreshSpeeds();
+    if (speed == 0)
+        gm.greenSystemMessage(format!"%s flies at its own speed again."(target.player.data.name));
+    else
+        gm.greenSystemMessage(format!"You set the flight speed of %s to %2.2f."(target.player.data.name, speed));
+    if (target !is gm)
+    {
+        target.systemMessage(format!"%s set your flight speed to %2.2f."(gm.player.data.name, speed));
+        gm.gmLog(format!"modified flight speed of %s to %2.2f."(target.player.data.name, speed));
+    }
+    return true;
 }
 
 /// `.cheat power [on|off]`.

@@ -486,6 +486,20 @@ package(dmangos.world):
         }
     }
 
+    /// For `.combatstop`: out of combat at once, its swing stopped, the creatures fighting it no longer counted.
+    package(dmangos.world) void leaveCombatNow()
+    {
+        stop(false);
+        threatenedBy = null;
+        combatUntil = env.now();
+        if (me.player.values.get!UNIT_FIELD_FLAGS & UnitFlags.inCombat)
+        {
+            me.player.values.set!UNIT_FIELD_FLAGS(me.player.values.get!UNIT_FIELD_FLAGS & ~UnitFlags.inCombat);
+            me.pvp.pvpLeftCombat();
+            me.flushPlayerChanges();
+        }
+    }
+
     /// Whether the player is in combat.
     package(dmangos.world) @property bool inCombat() const
     {

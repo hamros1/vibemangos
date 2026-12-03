@@ -3167,6 +3167,23 @@ package(dmangos.world):
     }
 
     /**
+     * 2.4.3, for testing (`.arena join`): the player alone queues for an arena of `arenaType`, without a battlemaster:
+     * a skirmish, or (`rated`) as its team of that size, matched by the team's rating. False: no such team.
+     */
+    package(dmangos.world) bool gmJoinArena(ubyte arenaType, bool rated)
+    {
+        import dmangos.world.social.arenateam : slotOf;
+
+        auto team = rated && arenaTeams !is null ? arenaTeams.teamOf(slotOf(arenaType)) : null;
+        if (rated && team is null)
+            return false;
+        services.call!(BattlegroundQueueHost.joinArena)(BattlegroundArenaJoin([me.player.guid], [env.node],
+            battlegroundTeam(), cast(ubyte) me.player.data.level, arenaType, rated, rated ? team.id : 0,
+            rated ? team.rating : 0, false), delegate(BattlegroundJoinResult unused) {});
+        return true;
+    }
+
+    /**
      * 2.4.3: the group joins an arena queue, led by the player: no more than the size (rated: exactly it, every member
      * in the player's team of that size, which is matched by its rating, or by its members' average when that is more
      * than 150 below), every member online, none a Deserter.

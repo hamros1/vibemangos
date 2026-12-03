@@ -49,7 +49,7 @@ world/social/channelservice.d 11
 world/social/chathandlers.d 2
 world/social/grouphandlers.d 7
 world/social/groupservice.d 5
-world/social/guildhandlers.d 5
+world/social/guildhandlers.d 3
 world/social/package.d 2
 world/social/tickethandlers.d 1
 world/spells/auraapplication.d 10
