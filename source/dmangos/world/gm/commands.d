@@ -35,14 +35,14 @@ unittest
  */
 package(dmangos.world) template commandHandler(string name)
 {
-    static import dmangos.world.gm.access, dmangos.world.gm.admin, dmangos.world.gm.arena, dmangos.world.gm.cheat, dmangos.world.gm.spellcommands, dmangos.world.gm.travel, dmangos.world.gm.mailcommands, dmangos.world.gm.content,
+    static import dmangos.world.gm.access, dmangos.world.gm.admin, dmangos.world.gm.arena, dmangos.world.gm.cheat, dmangos.world.gm.spellcommands, dmangos.world.gm.travel, dmangos.world.gm.mailcommands, dmangos.world.gm.groupcommands, dmangos.world.gm.eventcommands, dmangos.world.gm.content,
         dmangos.world.gm.debugging, dmangos.world.gm.guild, dmangos.world.gm.help, dmangos.world.gm.instance,
         dmangos.world.gm.learn, dmangos.world.gm.quest, dmangos.world.gm.staff, dmangos.world.gm.ticket,
         dmangos.world.gm.waypoint, dmangos.world.gm.world;
     import std.meta : AliasSeq;
 
     static foreach (m; AliasSeq!(dmangos.world.gm.access, dmangos.world.gm.admin, dmangos.world.gm.arena,
-            dmangos.world.gm.spellcommands, dmangos.world.gm.travel, dmangos.world.gm.mailcommands, dmangos.world.gm.cheat,
+            dmangos.world.gm.spellcommands, dmangos.world.gm.travel, dmangos.world.gm.mailcommands, dmangos.world.gm.groupcommands, dmangos.world.gm.eventcommands, dmangos.world.gm.cheat,
             dmangos.world.gm.content, dmangos.world.gm.debugging, dmangos.world.gm.guild, dmangos.world.gm.help,
             dmangos.world.gm.instance, dmangos.world.gm.learn, dmangos.world.gm.quest, dmangos.world.gm.staff,
             dmangos.world.gm.ticket, dmangos.world.gm.waypoint, dmangos.world.gm.world))

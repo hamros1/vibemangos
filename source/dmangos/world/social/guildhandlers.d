@@ -356,6 +356,33 @@ final class Guilding
         guildChanged(g);
     }
 
+    /// For `.guild addplayer`: this player joins guild `g` at its lowest rank (inside a guild change); false if it is
+    /// in a guild already.
+    package(dmangos.world) bool gmJoin(Guild g)
+    {
+        if (current() !is null)
+            return false;
+        addGuildMember(g, me.player.data.guid, g.lowestRank);
+        guildEvent(g, GuildEvent.joined, [me.player.data.name], me.player.guid);
+        return true;
+    }
+
+    /// For `.guild setrank`: this player's rank in its guild (inside a guild change); false if there is no such rank
+    /// or it would take the guild master's place.
+    package(dmangos.world) bool gmSetRank(uint rank)
+    {
+        auto g = current();
+        if (g is null || rank >= g.ranks.length || rank == GuildRank.master || g.leader == me.player.data.guid)
+            return false;
+        auto m = g.member(me.player.data.guid);
+        const promote = rank < m.rank;
+        m.rank = rank;
+        env.worldDatabase.saveGuildMember(g.id, m.guid, m.rank, m.publicNote, m.officerNote);
+        guildEvent(g, promote ? GuildEvent.promotion : GuildEvent.demotion, ["", m.name, g.ranks[rank].name]);
+        guildChanged(g);
+        return true;
+    }
+
     /// The client's `/gcreate`: a game master's only.
     @Handles(Opcode.CMSG_GUILD_CREATE, WorldState.inWorld)
     void handleGuildCreate(const ClientGuildName request)

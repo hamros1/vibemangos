@@ -203,6 +203,24 @@ immutable ChatCommand[] guildCommandTable = [
     action("members", permit("guild.manage"), "handleGuildMembersCommand", "", "List members and ranks in the selected player's guild."),
     action("removeplayer", permit("guild.manage"), "handleGuildRemovePlayerCommand", "", "Remove the selected player from their guild."),
     action("disband", permit("guild.manage"), "handleGuildDisbandCommand", "", "Disband the selected player's guild."),
+    action("addplayer", permit("guild.manage"), "handleGuildAddPlayerCommand", "<guild>", "Add the selected player to a guild."),
+    action("setrank", permit("guild.manage"), "handleGuildSetRankCommand", "<rank>", "Set the selected player's guild rank."),
+];
+
+immutable ChatCommand[] eventCommandTable = [
+    action("list", permit("server.manage"), "handleEventListCommand", "[active]", "List game events and which are on."),
+    action("info", permit("server.manage"), "handleEventInfoCommand", "<id>", "Show a game event's schedule and state."),
+    action("start", permit("server.manage"), "handleEventStartCommand", "<id>", "Start a game event now."),
+    action("stop", permit("server.manage"), "handleEventStopCommand", "<id>", "Stop a game event started by a command."),
+];
+
+immutable ChatCommand[] groupCommandTable = [
+    action("list", permit("character.modify"), "handleGroupListCommand", "", "List the selected player's group."),
+    action("summon", permit("world.teleport"), "handleGroupSummonCommand", "", "Bring the selected player's group to you."),
+    action("revive", permit("character.combat"), "handleGroupReviveCommand", "", "Resurrect the selected player's group."),
+    action("remove", permit("character.modify"), "handleGroupRemoveCommand", "<player>", "Remove a member from the group."),
+    action("leader", permit("character.modify"), "handleGroupLeaderCommand", "<player>", "Make a member the group's leader."),
+    action("disband", permit("character.modify"), "handleGroupDisbandCommand", "", "Disband the selected player's group."),
 ];
 
 immutable ChatCommand[] gameObjectCommandTable = [
@@ -569,6 +587,8 @@ immutable ChatCommand[] commandTable = [
     action("addtrainerspell", permit("world.trainers"), "handleAddTrainerSpellCommand", "<teaching-spell-id> [copper] [level]", "Add a lesson to the selected trainer."),
     section("travel", travelCommandTable, "go"),
     section("send", sendCommandTable),
+    section("group", groupCommandTable),
+    section("event", eventCommandTable),
     section("access", accessCommandTable),
     shortcut("learn", "character learn"),
 ];
