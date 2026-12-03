@@ -339,6 +339,15 @@ struct ClientGuildBankTab
     ubyte tab;
 }
 
+/// `CMSG_GUILD_BANK_SWAP_ITEMS` (2.4.3): bank to bank, or bank and bags; what follows depends on which
+/// (`dmangos.world.social.guildbank.SwapRequest`).
+struct ClientGuildBankSwapItems
+{
+    ulong vault;
+    ubyte bankToBank;
+    @Remainder ubyte[] rest;
+}
+
 /// `CMSG_SET_GUILD_BANK_TEXT` (2.4.3)
 struct ClientSetGuildBankText
 {

@@ -238,6 +238,7 @@ final class Guilds
             record.events = record.events.dup;
             record.bankTabs = record.bankTabs.dup;
             record.bankEvents = record.bankEvents.dup;
+            record.bankItems = record.bankItems.dup;
             result.put(new Guild(record));
         }
         return result;

@@ -229,6 +229,13 @@ struct GuildBankTabRecord
     string name, icon, text;
 }
 
+/// 2.4.3: an item in a guild bank's slot (`guild_bank_item`, its `item_instance` row owned by nobody).
+struct GuildBankItemRecord
+{
+    ubyte tab, slot;
+    imported!"dmangos.world.character.inventory".ItemRecord item;
+}
+
 /// 2.4.3: a line of a guild bank's log (`guild_bank_eventlog`): a tab's items, or (tab 6) its gold.
 struct GuildBankEventRecord
 {
@@ -283,6 +290,7 @@ struct GuildRecord
     ulong bankMoney;                    /// `guild.BankMoney`
     GuildBankTabRecord[] bankTabs;      /// the tabs bought, in order
     GuildBankEventRecord[] bankEvents;  /// its log, the oldest first
+    GuildBankItemRecord[] bankItems;    /// the items in its tabs
 }
 
 /// A `petition` (a guild charter) and its `petition_sign`s.
@@ -850,6 +858,12 @@ interface WorldDatabase
 
     /// 2.4.3: a line of the guild bank's log.
     @Queued void saveGuildBankEvent(uint guild, const ref GuildBankEventRecord event);
+
+    /// 2.4.3: an item put in (or changed in) a guild bank slot: its `item_instance` row, owned by nobody.
+    @Queued void saveGuildBankItem(uint guild, const ref GuildBankItemRecord item);
+
+    /// 2.4.3: a guild bank slot emptied (the item's own row stays: it went somewhere, or `deleteLooseItem`).
+    @Queued void deleteGuildBankItem(uint guild, ubyte tab, ubyte slot);
 
     /// The petition (charter) of item `petition`, with its signers; null if none.
     @DatabaseRead Nullable!PetitionRecord loadPetition(uint petition);
@@ -2998,13 +3012,14 @@ final class MemoryWorldDatabase : WorldDatabase, WriteLedger
     {
         auto g = &guildRows.require(guild.id, GuildRecord.init);
         auto ranks = g.ranks, members = g.members, events = g.events;
-        auto tabs = g.bankTabs, bankEvents = g.bankEvents;
+        auto tabs = g.bankTabs, bankEvents = g.bankEvents, bankItems = g.bankItems;
         *g = cast(GuildRecord) guild;
         g.ranks = ranks;
         g.members = members;
         g.events = events;
         g.bankTabs = tabs;
         g.bankEvents = bankEvents;
+        g.bankItems = bankItems;
     }
     void saveGuildRanks(uint guild, const(GuildRankRecord)[] ranks)
     {
@@ -3051,6 +3066,22 @@ final class MemoryWorldDatabase : WorldDatabase, WriteLedger
     {
         if (auto g = guild in guildRows)
             g.bankEvents ~= event;
+    }
+    void saveGuildBankItem(uint guild, const ref GuildBankItemRecord item)
+    {
+        deleteGuildBankItem(guild, item.tab, item.slot);
+        if (auto g = guild in guildRows)
+            g.bankItems ~= item;
+        itemRows[item.item.guid] = item.item;
+        looseItems[item.item.guid] = item.item;
+    }
+    void deleteGuildBankItem(uint guild, ubyte tab, ubyte slot)
+    {
+        import std.algorithm.iteration : filter;
+        import std.array : array;
+
+        if (auto g = guild in guildRows)
+            g.bankItems = g.bankItems.filter!(i => i.tab != tab || i.slot != slot).array;
     }
     void saveGuildEvent(uint guild, const ref GuildEventRecord event)
     {
