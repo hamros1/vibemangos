@@ -23,14 +23,17 @@ final class GmActions
     private WorldContext context;
     private WorldEnvironment env;
     private Groups groups;
+    private imported!"dmangos.world.character.talenthandlers".Talents talents; // the player's (3.3.5a: told of a level)
 
     ///
-    this(Character me, WorldContext context, WorldEnvironment env, Groups groups)
+    this(Character me, WorldContext context, WorldEnvironment env, Groups groups,
+        imported!"dmangos.world.character.talenthandlers".Talents talents)
     {
         this.me = me;
         this.context = context;
         this.env = env;
         this.groups = groups;
+        this.talents = talents;
     }
 
     import dmangos.bytes : ByteWriter;
@@ -55,6 +58,8 @@ package(dmangos.world):
         if (changed)
             levelRewardLetter(level);
         me.flushPlayerChanges();
+        static if (imported!"dmangos.clientversion".isWotlk)
+            talents.sendTalentsInfo(); // the points the level brought (3.3.5a's frame reads them only there)
         me.pets.ownerLevelChanged();
         if (auto group = groups.of(me.player.guid))
             group.updatePlayerOutOfRange(me, GroupUpdate.level | GroupUpdate.currentHealth | GroupUpdate.maxHealth

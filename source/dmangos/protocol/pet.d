@@ -23,6 +23,8 @@ Packet petSpellsPacket(ulong pet, ReactState react, CommandState command, const 
 {
     ByteWriter w;
     w.put(pet);
+    static if (imported!"dmangos.clientversion".isWotlk)
+        w.put(ushort(0)); // 3.3.5a: the pet's family (for its talents: none told) (the client's `Packet_SMSG_PET_SPELLS`)
     w.put(0u);
     w.put(cast(ubyte) react);
     w.put(cast(ubyte) command);
@@ -35,7 +37,10 @@ Packet petSpellsPacket(ulong pet, ReactState react, CommandState command, const 
     w.put(cast(ubyte) cooldowns.length);
     foreach (c; cooldowns)
     {
-        w.put(cast(ushort) c.spell);
+        static if (imported!"dmangos.clientversion".isWotlk)
+            w.put(uint(c.spell)); // (3.3.5a's ids are 32 bits)
+        else
+            w.put(cast(ushort) c.spell);
         w.put(cast(ushort) c.category);
         w.put(c.spellMs);
         w.put(c.categoryMs);

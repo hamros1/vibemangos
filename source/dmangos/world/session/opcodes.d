@@ -375,6 +375,8 @@ enum Opcode : uint
     CMSG_EMOTE = 0x102,
     CMSG_REQUEST_ACCOUNT_DATA = 0x20A,
     CMSG_READY_FOR_ACCOUNT_DATA_TIMES = 0x4FF, /// (3.3.5a's) the character screen asks for the account's times
+    SMSG_TALENTS_INFO = 0x4C0,          /// (3.3.5a's) the talent ranks learned and the points left
+    CMSG_LEARN_PREVIEW_TALENTS = 0x4C1, /// (3.3.5a's) talent ranks chosen in the frame's preview, learned together
     CMSG_UPDATE_ACCOUNT_DATA = 0x20B,
     SMSG_UPDATE_ACCOUNT_DATA = 0x20C,
     CMSG_QUEST_CONFIRM_ACCEPT = 0x19B,

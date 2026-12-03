@@ -513,6 +513,44 @@ struct ClientLearnTalent
     uint rank;
 }
 
+/// `CMSG_LEARN_PREVIEW_TALENTS` (3.3.5a): the ranks the frame's preview chose, learned in order.
+struct ClientLearnPreviewTalents
+{
+    @LengthPrefix!uint ClientLearnTalent[] talents;
+}
+
+/// A talent and its rank (0 the first) in `talentsInfo`.
+struct TalentRank
+{
+    uint talentId;
+    ubyte rank;
+}
+
+/**
+ * `SMSG_TALENTS_INFO` (3.3.5a): a player's (not a pet's) points left and its one talent group, active, with its
+ * ranks and six empty glyph slots (the client's `ReadTalentGroups`, baaronz/decomp; TrinityCore 3.3.5
+ * `Player::SendTalentsInfoData`).
+ */
+Packet talentsInfo(uint unspent, const(TalentRank)[] ranks)
+{
+    ByteWriter w;
+    w.put(ubyte(0)); // not a pet's
+    w.put(unspent);
+    w.put(ubyte(1)); // one group
+    w.put(ubyte(0)); // the first active
+    w.put(cast(ubyte) ranks.length);
+    foreach (r; ranks)
+    {
+        w.put(r.talentId);
+        w.put(r.rank);
+    }
+    enum ubyte glyphSlots = 6;
+    w.put(glyphSlots);
+    foreach (_; 0 .. glyphSlots)
+        w.put(ushort(0));
+    return Packet(Opcode.SMSG_TALENTS_INFO, w.data);
+}
+
 /// `CMSG_CANCEL_AURA`
 struct ClientCancelAura
 {

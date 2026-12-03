@@ -55,6 +55,7 @@ struct ClientActivateTaxi
 struct ClientActivateTaxiExpress
 {
     ulong flightMaster;
-    uint totalCost; /// the client's
+    static if (!imported!"dmangos.clientversion".isWotlk)
+        uint totalCost; /// the client's (3.3.5a sends none: TrinityCore 3.3.5 `HandleActivateTaxiExpressOpcode`)
     @LengthPrefix!uint uint[] nodes;
 }

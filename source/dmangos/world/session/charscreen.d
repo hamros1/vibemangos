@@ -576,7 +576,7 @@ mixin template CharacterLogin()
             deliver(imported!"dmangos.protocol.login".instanceDifficulty( // the map's: a heroic copy's 1
                 dungeons.instances.get(instanceId, dungeons.InstanceState.init).heroic ? 1 : 0));
         ServerInitialSpells known;
-        known.spells = player.spells.map!(id => InitialSpell(cast(ushort) id)).array;
+        known.spells = player.spells.map!(id => InitialSpell(cast(typeof(InitialSpell.spell)) id)).array; // (3.3.5a: 32 bits)
         known.cooldowns = spells.initialCooldowns();
         send(known);
         static if (imported!"dmangos.clientversion".isTbc)
@@ -587,6 +587,8 @@ mixin template CharacterLogin()
             buttons.buttons = player.actionButtons;
             send(buttons);
         }
+        static if (imported!"dmangos.clientversion".isWotlk)
+            talents.sendTalentsInfo(); // 3.3.5a's talent frame takes its ranks only from it
         deliver(reputations.initialReputations());
         send(ServerLoginSetTimeSpeed(gameTimeBits()));
     }

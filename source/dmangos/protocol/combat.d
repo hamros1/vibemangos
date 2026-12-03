@@ -19,8 +19,79 @@ uint schoolOnWire(uint school) pure nothrow @nogc @safe
     return imported!"dmangos.clientversion".isTbc ? 1u << school : school;
 }
 
+/**
+ * 3.3.5a's hit-info bits for 1.12's (`HitInfo`): an absorb and a resist are each split into all and part of the
+ * damage (the client writes their amounts only with one of them), and the later bits move (the client's
+ * `ATTACKROUNDINFO::Unpack` and `CGUnit_C::OnAttackerStateUpdate`, baaronz/decomp).
+ */
+uint wotlkHitInfo(uint hitInfo, uint damage, uint absorbed) pure nothrow @nogc @safe
+{
+    import dmangos.world.combat : HitInfo;
+
+    static immutable uint[2][] moved = [
+        [HitInfo.normalSwing2, 0x2], [HitInfo.leftSwing, 0x4], [HitInfo.miss, 0x10],
+        [HitInfo.resist, 0x100], [HitInfo.criticalHit, 0x200], [HitInfo.block, 0x2000],
+        [HitInfo.glancing, 0x10000], [HitInfo.crushing, 0x20000], [HitInfo.noAction, 0x40000],
+        [HitInfo.swingNoHitSound, 0x200000],
+    ];
+    uint wire;
+    foreach (m; moved)
+        if (hitInfo & m[0])
+            wire |= m[1];
+    if ((hitInfo & HitInfo.absorb) || absorbed)
+        wire |= damage == 0 ? 0x20 : 0x40; // all of it absorbed, or part
+    return wire;
+}
+
+unittest
+{
+    import dmangos.world.combat : HitInfo;
+
+    assert(wotlkHitInfo(HitInfo.normalSwing2 | HitInfo.criticalHit, 100, 0) == 0x202, "a crit is not a resist");
+    assert(wotlkHitInfo(HitInfo.normalSwing2 | HitInfo.absorb, 0, 40) == 0x22);
+    assert(wotlkHitInfo(HitInfo.normalSwing2 | HitInfo.block | HitInfo.glancing, 10, 0) == 0x12002);
+}
+
 /// `SMSG_ATTACKERSTATEUPDATE`: one damage line, no debug block.
 Packet attackerStateUpdate(const ref MeleeDamage d)
+{
+    static if (imported!"dmangos.clientversion".isWotlk)
+        return wotlkAttackerStateUpdate(d);
+    else
+        return classicAttackerStateUpdate(d);
+}
+
+/**
+ * 3.3.5a's: the overkill after the damage (none told), the absorbed and resisted amounts only with their hit-info
+ * bits, the victim's state a byte, the blocked amount only with the block bit (`ATTACKROUNDINFO::Unpack`).
+ */
+private Packet wotlkAttackerStateUpdate(const ref MeleeDamage d)
+{
+    enum uint absorbBits = 0x60, resistBits = 0x180, blockBit = 0x2000;
+    const hitInfo = wotlkHitInfo(d.hitInfo, d.damage, d.absorbed) | (d.blocked ? blockBit : 0);
+    ByteWriter w;
+    w.put(hitInfo);
+    w.putPackedGuid(d.attacker);
+    w.putPackedGuid(d.target);
+    w.put(d.damage);
+    w.put(uint(0)); // overkill
+    w.put(ubyte(1));
+    w.put(schoolOnWire(d.school));
+    w.put(float(d.damage));
+    w.put(d.damage);
+    if (hitInfo & absorbBits)
+        w.put(d.absorbed);
+    if (hitInfo & resistBits)
+        w.put(uint(0));
+    w.put(cast(ubyte) d.targetState);
+    w.put(uint(0));
+    w.put(uint(0)); // spell id
+    if (hitInfo & blockBit)
+        w.put(d.blocked);
+    return Packet(Opcode.SMSG_ATTACKERSTATEUPDATE, w.data);
+}
+
+private Packet classicAttackerStateUpdate(const ref MeleeDamage d)
 {
     ByteWriter w;
     w.put(d.hitInfo);
