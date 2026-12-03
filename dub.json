@@ -57,6 +57,19 @@
 			]
 		},
 		{
+			"name": "worldserver-wotlk",
+			"targetType": "executable",
+			"targetName": "worldserver-wotlk",
+			"mainSourceFile": "source/dmangos/world/main.d",
+			"sourcePaths": ["source"],
+			"versions": ["ClientWotlk"],
+			"excludedSourceFiles": [
+				"source/dmangos/auth/main.d",
+				"source/dmangos/extractor/main.d",
+				"source/dmangos/loadgen/main.d"
+			]
+		},
+		{
 			"name": "extractor",
 			"targetType": "executable",
 			"targetName": "extractor",
