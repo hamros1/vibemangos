@@ -219,6 +219,31 @@ unittest
     assert(isClose(voidwalker.fighter.damageDone[0], 1.05f), format!"5%% more: %s"(voidwalker.fighter.damageDone[0]));
 }
 
+/**
+ * A hunter's pet's focus (the owner's choice of CMaNGOS-classic's rate: no 1.12 source): 100 at most, 24 back every
+ * 4 s (in combat too), a focus spell paying its cost (Claw: 25).
+ */
+unittest
+{
+    if (!haveRealData())
+        return;
+    auto w = RealWorld.make();
+    auto hunter = w.character(4, "Hemet", classHunter, 60, [], raceOrc);
+    auto beast = tamed(w, hunter);
+    assert(beast.values.get!UNIT_FIELD_MAXPOWER1(2) == 100);
+    beast.values.set!UNIT_FIELD_POWER1(2, 50u);
+    auto map = w.context.map(0);
+    beast.ai.regenerateFocus(map, 3999);
+    assert(beast.values.get!UNIT_FIELD_POWER1(2) == 50, "not before 4 s");
+    beast.ai.regenerateFocus(map, 1);
+    assert(beast.values.get!UNIT_FIELD_POWER1(2) == 74, "24 at 4 s");
+    foreach (_; 0 .. 3)
+        beast.ai.regenerateFocus(map, 4000);
+    assert(beast.values.get!UNIT_FIELD_POWER1(2) == 100, "no more than 100");
+    const claw = w.context.data.spells.spell(16827);
+    assert(claw !is null && claw.casting.powerType == 2 && claw.casting.manaCost == 25, "Claw costs 25 focus");
+}
+
 // ---------------------------------------------------------------------------
 // Warlock
 // ---------------------------------------------------------------------------

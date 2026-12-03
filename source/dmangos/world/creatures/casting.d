@@ -721,7 +721,7 @@ mixin template CreatureCasting()
                     || !world_.inLineOfSight(me.position, other.position)
                 : !inRangeFor(spell, target)))
                 return refuse(SpellCastResult.outOfRange);
-            if (paysMana(spell) && manaCost(spell) > me.values.get!UNIT_FIELD_POWER1)
+            if (!affords(spell))
             {
                 // Out of mana, it comes in to fight (unless told not to).
                 if (rangedMode_ && !(flags & castNoMeleeIfOom))
@@ -881,6 +881,27 @@ mixin template CreatureCasting()
         return spell.casting.powerType == 0 && (me.petOwner || me.values.get!UNIT_FIELD_MAXPOWER1 > 0);
     }
 
+    /// Whether it pays the spell in focus: a hunter's pet (one with focus) and a focus spell (`PowerType` 2: Claw's 25).
+    private bool paysFocus(const(SpellInfo)* spell)
+    {
+        return spell.casting.powerType == 2 && me.petOwner && me.values.get!UNIT_FIELD_MAXPOWER1(2) > 0;
+    }
+
+    /// The spell's focus cost.
+    private int focusCost(const(SpellInfo)* spell)
+    {
+        const focus = me.values.get!UNIT_FIELD_MAXPOWER1(2);
+        return powerCost(*spell, me.values.get!UNIT_FIELD_LEVEL, focus, me.values.get!UNIT_FIELD_MAXHEALTH, focus);
+    }
+
+    /// Whether it has the power the spell costs (mana, or a hunter pet's focus).
+    private bool affords(const(SpellInfo)* spell)
+    {
+        if (paysMana(spell) && manaCost(spell) > me.values.get!UNIT_FIELD_POWER1)
+            return false;
+        return !paysFocus(spell) || focusCost(spell) <= me.values.get!UNIT_FIELD_POWER1(2);
+    }
+
     /// The spell's mana cost for it.
     private int manaCost(const(SpellInfo)* spell)
     {
@@ -894,6 +915,11 @@ mixin template CreatureCasting()
 
     private void spendSpellMana(const(SpellInfo)* spell)
     {
+        if (paysFocus(spell))
+        {
+            const cost = focusCost(spell), focus = me.values.get!UNIT_FIELD_POWER1(2);
+            me.values.set!UNIT_FIELD_POWER1(2, cost >= focus ? 0 : focus - cost);
+        }
         if (!paysMana(spell))
             return;
         const cost = manaCost(spell), mana = me.values.get!UNIT_FIELD_POWER1;
@@ -2093,7 +2119,7 @@ mixin template CreatureCasting()
     {
         import dmangos.world.spells.modifiers : SpellModOp;
 
-        if (primary.replica !is null && paysMana(spell) && manaCost(spell) > me.values.get!UNIT_FIELD_POWER1)
+        if (primary.replica !is null && !affords(spell))
         {
             nextSwing = null;
             return false;

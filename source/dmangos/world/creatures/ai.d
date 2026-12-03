@@ -150,6 +150,7 @@ final class CreatureAI : Scripted, CreatureHost, ScourgeCampHost
         int combatTick;            // until the next leash check
         int restoringThreat;       // allow replicas to arrive after their target's region handoff
         int regenTimer;
+        int focusTimer;            // until a hunter pet's focus comes back (`regenerateFocus`)
         int manaUsedAgo = int.max; // since it last spent mana (CMaNGOS's `IsUnderLastManaUseEffect`: five seconds)
         Position lastRefresh;      // where it was when its combat timer last started
         Position combatStart;      // where the fight began: it goes back there
@@ -1651,6 +1652,29 @@ private:
             outOfCombat = null;
             me.generator.initialize(me, world);
         }
+    }
+
+    /// A hunter pet's focus: every 4 s, in combat or not, 24 (6 a second), and its auras' (`MOD_POWER_REGEN`, as five
+    /// seconds' worth; `MOD_POWER_REGEN_PERCENT`). CMaNGOS-classic's `Pet::RegenerateAll` and `RegeneratePower`: no 1.12
+    /// source gives the rate (docs/RULES-AUDIT.md, the owner's choice).
+    package(dmangos.world) void regenerateFocus(Map world, int diff)
+    {
+        enum int focusInterval = 4000, focusPerInterval = 24, focusPower = 2;
+        const focus = me.values.get!UNIT_FIELD_POWER1(focusPower), maxFocus = me.values.get!UNIT_FIELD_MAXPOWER1(focusPower);
+        if (!me.petOwner || maxFocus == 0 || focus >= maxFocus)
+        {
+            focusTimer = 0;
+            return;
+        }
+        focusTimer += diff;
+        if (focusTimer < focusInterval)
+            return;
+        focusTimer -= focusInterval;
+        float added = focusPerInterval + me.auras.totalByMisc(AuraType.modPowerRegen, focusPower) / 5.0f * 4;
+        added *= (me.auras.totalByMisc(AuraType.modPowerRegenPercent, focusPower) + 100) / 100.0f;
+        const now = focus + (added > 0 ? cast(uint) added : 0);
+        me.values.set!UNIT_FIELD_POWER1(focusPower, now > maxFocus ? maxFocus : now);
+        world.flushCreature(me);
     }
 
     /// Regeneration: a third of its health every five seconds out of combat.
