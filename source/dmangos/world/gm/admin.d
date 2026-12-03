@@ -301,7 +301,7 @@ bool rootSelectedPlayer(Character gm, bool root)
 WorldSession connectionOfAccountName(Character gm, string name)
 {
     const found = gm.context.accounts.findAccount(name);
-    return found.isNull ? null : cast(WorldSession) gm.context.sessions.sessionOfAccount(found.get.id);
+    return found.isNull ? null : gm.context.sessions.sessionOf(found.get.id);
 }
 
 /// ditto: its character, if it is in the world here.
@@ -368,8 +368,7 @@ void disconnectUsersWithIP(Character gm, string ip)
 {
     auto sessions = gm.context.sessions.sessionsFrom(ip);
     foreach (session; sessions)
-        if (auto connection = cast(WorldSession) session)
-            gm.disconnectSession(connection);
+        gm.disconnectSession(session);
     if (sessions.length == 0)
         gm.redSystemMessage(format!"There is nobody online with ip [%s]"(ip));
 }

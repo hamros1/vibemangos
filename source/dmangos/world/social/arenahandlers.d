@@ -35,31 +35,31 @@ final class ArenaTeaming
     private ClusterHooks cluster;
     private IdSource ids;
     private PlayerDirectory players;
-    private Player delegate() player_;
-    private imported!"dmangos.world.core.map".Map delegate() map_;
-    private void delegate(const Packet) deliver;
+    private imported!"dmangos.world.character".Character me; // its player and map read at use: both change
 
     private uint invited;   // the team that invited this player
     private ulong inviter;  // ... and who
 
     ///
     this(WorldEnvironment env, Guilding guild, ClusterHooks cluster, IdSource ids, PlayerDirectory players,
-        Player delegate() player, imported!"dmangos.world.core.map".Map delegate() map,
-        void delegate(const Packet) deliver)
+        imported!"dmangos.world.character".Character me)
     {
-        map_ = map;
         this.env = env;
         this.guild = guild;
         this.cluster = cluster;
         this.ids = ids;
         this.players = players;
-        player_ = player;
-        this.deliver = deliver;
+        this.me = me;
     }
 
     private @property Player player()
     {
-        return player_();
+        return me.player;
+    }
+
+    private void deliver(const Packet packet)
+    {
+        me.deliver(packet);
     }
 
     private @property uint self()
@@ -450,7 +450,7 @@ final class ArenaTeaming
         import dmangos.protocol.arena : inspectArenaTeams;
 
         auto other = players.onlinePlayer(request.guid);
-        if (other is null || other.map !is map_())
+        if (other is null || other.map !is me.map)
             return;
         enum float inspectDistance = 28.0f; // (`INSPECT_DISTANCE`)
         if (other.character.position.distanceSq(player.position) > inspectDistance ^^ 2)

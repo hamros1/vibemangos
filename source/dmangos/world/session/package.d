@@ -45,7 +45,7 @@ import dmangos.net.dispatch : DispatchResult, HandlesFor = Handles, PacketDispat
 import dmangos.net.server : BoundedOutput, NetSession, ReusesOutput;
 import dmangos.world.session.addons : buildAddonInfo, parseAddons;
 import dmangos.world.session.charscreen : CharacterScreenHandlers;
-import dmangos.world.core.context : Kickable, WorldContext;
+import dmangos.world.core.context : WorldContext;
 import dmangos.world.session.crypt : clientHeaderLength, HeaderCrypt;
 import dmangos.world.data.database : PartySummonCheckpoint, WorldAccount;
 import dmangos.world.objects : UpdateData, UpdatePacket;
@@ -81,7 +81,7 @@ package(dmangos.world) struct GatewayRecoveryCheckpoints
 }
 
 /// See the module documentation.
-final class WorldSession : NetSession, ReusesOutput, BoundedOutput, Kickable
+final class WorldSession : NetSession, ReusesOutput, BoundedOutput
 {
     private imported!"dmangos.world.core.idsource".IdSource ids; /// the world context's role (docs/ARCHITECTURE.md, "Dependencies")
     /// See `BoundedOutput`: `max_pending_output_kb`.
@@ -276,7 +276,7 @@ final class WorldSession : NetSession, ReusesOutput, BoundedOutput, Kickable
         heldBytes = returnedPackets = 0;
     }
 
-    private bool admitted;                 // the account is this session's (see `Kickable.admit`)
+    private bool admitted;                 // the account is this session's (see `admit`)
     private bool characterListWaiting;     // list only after an earlier session has saved and released the account
     private bool loginWaiting;             // a player login waits for that
     private ClientPlayerLogin pendingLogin;
@@ -725,7 +725,7 @@ final class WorldSession : NetSession, ReusesOutput, BoundedOutput, Kickable
         state_ = WorldState.closed;
     }
 
-    /// See `Kickable.admit`: character-screen requests waiting for the account can now run.
+    /// The session may enter the world (at once standalone; in a cluster once the account is its): character-screen requests waiting for the account can now run.
     void admit()
     {
         admitted = true;
@@ -1239,7 +1239,7 @@ unittest
         string[] log;
         void toHome(ushort, uint account, ushort opcode, const(ubyte)[] body_)
         {
-            (cast(WorldSession) homeContext.sessions.sessionOf(account)).fromOwner(opcode, body_);
+            homeContext.sessions.sessionOf(account).fromOwner(opcode, body_);
         }
         void toOwner(ushort, uint, ushort opcode, const(ubyte)[] body_)
         {
@@ -1255,7 +1255,7 @@ unittest
         void left(ushort, uint account, bool toCharacterScreen)
         {
             log ~= "left";
-            (cast(WorldSession) homeContext.sessions.sessionOf(account)).ownerLeft(toCharacterScreen);
+            homeContext.sessions.sessionOf(account).ownerLeft(toCharacterScreen);
         }
         void remoteDone(uint) { log ~= "done"; }
         void moved(ushort, uint, ushort) { log ~= "moved"; }
@@ -1420,7 +1420,7 @@ unittest
         this(Mesh mesh, ushort self) { this.mesh = mesh; this.self = self; }
         void toHome(ushort home, uint account, ushort opcode, const(ubyte)[] body_)
         {
-            auto session = cast(WorldSession) mesh.nodes[home].sessions.sessionOf(account);
+            auto session = mesh.nodes[home].sessions.sessionOf(account);
             if (session.state == WorldState.elsewhere && session.owner != self)
                 session.ownerMoved(self);
             session.fromOwner(opcode, body_);
@@ -1435,7 +1435,7 @@ unittest
         void migrate(ushort target, uint account, const(ubyte)[] state)
         {
             mesh.log ~= format!"migrate %s->%s"(self, target);
-            if (auto home = cast(WorldSession) mesh.nodes[target].sessions.sessionOf(account))
+            if (auto home = mesh.nodes[target].sessions.sessionOf(account))
                 if (home.state == WorldState.elsewhere)
                 {
                     assert(home.arrive(state));
@@ -1449,13 +1449,13 @@ unittest
         }
         void left(ushort home, uint account, bool toCharacterScreen)
         {
-            (cast(WorldSession) mesh.nodes[home].sessions.sessionOf(account)).ownerLeft(toCharacterScreen);
+            mesh.nodes[home].sessions.sessionOf(account).ownerLeft(toCharacterScreen);
         }
         void remoteDone(uint account) { mesh.remotes[self].remove(account); }
         void moved(ushort home, uint account, ushort next)
         {
             mesh.log ~= format!"moved %s"(next);
-            (cast(WorldSession) mesh.nodes[home].sessions.sessionOf(account)).ownerMoved(next);
+            mesh.nodes[home].sessions.sessionOf(account).ownerMoved(next);
         }
     }
     auto mesh = new Mesh;
@@ -1620,7 +1620,7 @@ unittest
         this(Mesh mesh, ushort self) { this.mesh = mesh; this.self = self; }
         void toHome(ushort home, uint account, ushort opcode, const(ubyte)[] body_)
         {
-            auto session = cast(WorldSession) mesh.nodes[home].sessions.sessionOf(account);
+            auto session = mesh.nodes[home].sessions.sessionOf(account);
             session.fromOwner(opcode, body_);
         }
         void toOwner(ushort owner, uint account, ushort opcode, const(ubyte)[] body_)
@@ -1739,7 +1739,7 @@ unittest
         this(Mesh mesh, ushort self) { this.mesh = mesh; this.self = self; }
         void toHome(ushort home, uint account, ushort opcode, const(ubyte)[] body_)
         {
-            auto session = cast(WorldSession) mesh.nodes[home].sessions.sessionOf(account);
+            auto session = mesh.nodes[home].sessions.sessionOf(account);
             session.fromOwner(opcode, body_);
         }
         void toOwner(ushort owner, uint account, ushort opcode, const(ubyte)[] body_)

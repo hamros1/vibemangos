@@ -213,7 +213,6 @@ final class GuildBanking
         ClientGuildBankQueryTab, ClientGuildBankTab, ClientGuildBankUpdateTab, ClientSetGuildBankText;
     import dmangos.protocol.packet : Packet;
     import dmangos.world.character.player : Player;
-    import dmangos.world.core.map : Map;
     import dmangos.world.core.money : Copper;
     import dmangos.world.core.worldenvironment : WorldEnvironment;
     import dmangos.world.data.database : GuildBankTabRecord;
@@ -224,26 +223,30 @@ final class GuildBanking
     // What it uses of the player and the world, handed at construction.
     private WorldEnvironment env;
     private Guilding guild;
-    private Player delegate() player_;
-    private Map delegate() map_;
-    private void delegate(const Packet) deliver;
-    private void delegate() savePurse; /// the purse changed: written (`Character.flushInventory(true)`)
+    private imported!"dmangos.world.character".Character me; // its player and map read at use: both change
 
     ///
-    this(WorldEnvironment env, Guilding guild, Player delegate() player, Map delegate() map,
-        void delegate(const Packet) deliver, void delegate() savePurse)
+    this(WorldEnvironment env, Guilding guild, imported!"dmangos.world.character".Character me)
     {
         this.env = env;
         this.guild = guild;
-        player_ = player;
-        map_ = map;
-        this.deliver = deliver;
-        this.savePurse = savePurse;
+        this.me = me;
     }
 
     private @property Player player()
     {
-        return player_();
+        return me.player;
+    }
+
+    private void deliver(const Packet packet)
+    {
+        me.deliver(packet);
+    }
+
+    /// The purse changed: written.
+    private void savePurse()
+    {
+        me.flushInventory(true);
     }
 
     private @property uint minutes()
@@ -256,7 +259,7 @@ final class GuildBanking
     {
         import dmangos.world.objects.gameobject : GameObject, GameObjectType;
 
-        auto go = cast(GameObject) map_().findObject(vault);
+        auto go = cast(GameObject) me.map.findObject(vault);
         return go !is null && go.template_.type == GameObjectType.guildBank
             && player.position.distanceSq(go.position) <= 10.0f ^^ 2;
     }

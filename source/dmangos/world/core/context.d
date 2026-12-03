@@ -29,7 +29,7 @@ import std.random : Random, unpredictableSeed;
 import std.typecons : Nullable, Tuple;
 
 import dmangos.auth.accounts : AccountLevel;
-import dmangos.auth.database : LoginDatabase, LoginHost, MemoryLoginDatabase;
+import dmangos.auth.database : LoginDatabase, MemoryLoginDatabase;
 import dmangos.cluster.ownership : IdCounters, IdKind, IdPool;
 import dmangos.cluster.protocol : PresenceEntry;
 import dmangos.world.session.whisper : WhisperFrom;
@@ -67,8 +67,6 @@ import dmangos.scripting.registry : ScriptHandle, ScriptKind, ScriptRuntime;
 import dmangos.content : scriptModules;
 import dmangos.world.instances.scripthost : InstanceScript;
 import dmangos.world.social.guild : Guilds, Guild, GuildRight;
-import dmangos.world.events.gameevents : CalendarHost;
-import dmangos.world.gm.spawnediting : SpawnEditing;
 import dmangos.world.character.store : DeleteOptions, GuidCounters;
 import dmangos.world.objects.transports : ShipObject, mapAt, transportClock;
 import dmangos.world.data.clientdata : ClientData;
@@ -173,19 +171,6 @@ enum PresenceFlags : uint
     staff = 8,        /// its account has staff access
 }
 
-/// Implemented by sessions so the context can kick a duplicate login.
-interface Kickable
-{
-    /// Closes the session.
-    void kick(string reason);
-
-    /// The session may enter the world (at once standalone; in a cluster once the account is its).
-    void admit();
-
-    /// The client's address.
-    @property string address() const;
-}
-
 /// The phases of a tick, in their order (docs/DESIGN.md, step 4; `WorldContext.update`).
 enum TickPhase : ubyte
 {
@@ -250,15 +235,8 @@ unittest
  * The server runs a single-threaded event loop, so none of this needs locking.
  */
 final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerDirectory, MapDirectory,
-    IdSource, ScriptWorld, MapWorld, CreatureLore, CalendarHost, SpawnEditing, LoginHost
+    IdSource, ScriptWorld, MapWorld, CreatureLore
 {
-    /// See `LoginHost`.
-    LoginDatabase loginDatabase() { return accounts; }
-    /// See `SpawnEditing`.
-    SpawnEditor spawnEdits() { return spawnEditor; }
-    /// See `CalendarHost`.
-    EventCalendar eventCalendar() { return calendar; }
-
     /// How this node reaches the others of its cluster: each hook null when it runs alone (set by world/main.d;
     /// `dmangos.world.cluster.hooks`).
     private imported!"dmangos.world.cluster.hooks".ClusterHooks cluster_;

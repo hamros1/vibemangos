@@ -57,13 +57,6 @@ enum ScheduleType : uint
     easter = 13,
 }
 
-/// The world's game events, as a role of the world context (`.event` reaches them through a character).
-interface CalendarHost
-{
-    ///
-    EventCalendar eventCalendar();
-}
-
 /// A row of `game_event`, with its window's start and end (Unix time; 0 end: never starts).
 struct GameEvent
 {

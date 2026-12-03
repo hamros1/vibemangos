@@ -29,7 +29,7 @@ bool handleBanListCommand(Character gm, Nullable!string which)
     const kind = which.isNull ? "" : which.get;
     if (kind.length && kind != "accounts" && kind != "ips")
         return false;
-    auto logins = gm.logins.loginDatabase;
+    auto logins = gm.logins;
     size_t shown;
     if (kind != "ips")
     {
@@ -59,7 +59,7 @@ bool handleBanInfoCommand(Character gm, string name)
 {
     import dmangos.world.core.names : normalizedName;
 
-    auto logins = gm.logins.loginDatabase;
+    auto logins = gm.logins;
     uint account;
     string accountName;
     const found = logins.findAccount(name);

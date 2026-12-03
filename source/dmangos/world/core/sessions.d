@@ -8,7 +8,7 @@ module dmangos.world.core.sessions;
 import core.time : MonoTime, msecs;
 import dmangos.cluster.node : SessionHandler;
 import dmangos.world.cluster.hooks : ClusterHooks;
-import dmangos.world.core.context : Kickable;
+import dmangos.world.session : WorldSession;
 import dmangos.world.core.writebehind : Writer;
 
 /// See the module documentation.
@@ -18,8 +18,8 @@ final class Sessions : SessionHandler
     private Writer delegate() writer; // the world's write-behind, once there is one (null in some tests)
 
     /// Authenticated sessions by account id; one per account.
-    private Kickable[uint] byAccount;
-    private ulong[Kickable] serials;   // each session's number on this node
+    private WorldSession[uint] byAccount;
+    private ulong[WorldSession] serials;   // each session's number on this node
     private ulong nextSerial = 1;
     private bool[ulong] grantedSerials; // the sessions a coordinator let into the world
 
@@ -37,25 +37,19 @@ final class Sessions : SessionHandler
     }
 
     /// The session of an account on this node, if any.
-    Kickable sessionOf(uint account)
+    WorldSession sessionOf(uint account)
     {
         return byAccount.get(account, null);
     }
 
     /// Every session on this node.
-    Kickable[] allSessions()
+    WorldSession[] allSessions()
     {
         return byAccount.values;
     }
 
-    /// The sessions of the account, or those connected from the address (`.kick`).
-    Kickable sessionOfAccount(uint accountId)
-    {
-        return byAccount.get(accountId, null);
-    }
-
-    /// ditto
-    Kickable[] sessionsFrom(string address)
+    /// The sessions connected from the address (`.kick`).
+    WorldSession[] sessionsFrom(string address)
     {
         import std.algorithm.iteration : filter;
         import std.array : array;
@@ -70,13 +64,13 @@ final class Sessions : SessionHandler
     }
 
     /// The coordinator's serial for this particular login, even if a replacement is waiting.
-    ulong sessionSerial(Kickable session)
+    ulong sessionSerial(WorldSession session)
     {
         return serials.get(session, 0);
     }
 
     /// Registers an authenticated session, kicking any earlier one of the same account.
-    void addSession(uint accountId, Kickable session)
+    void addSession(uint accountId, WorldSession session)
     {
         if (auto previous = accountId in byAccount)
             if (*previous !is session)
@@ -96,7 +90,7 @@ final class Sessions : SessionHandler
      * Forgets a session, unless a newer one for the account has replaced it. In a cluster its
      * account is released, whether or not a newer one replaced it: the newer one waits for that.
      */
-    void removeSession(uint accountId, Kickable session)
+    void removeSession(uint accountId, WorldSession session)
     {
         if (auto current = accountId in byAccount)
             if (*current is session)

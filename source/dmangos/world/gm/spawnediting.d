@@ -11,13 +11,6 @@ import dmangos.world.core.grid : cellKeyAt;
 import dmangos.world.core.map : Map;
 import dmangos.world.core.context : WorldContext;
 
-/// The spawn editor, as a role of the world context (the game masters' commands reach it through a character).
-interface SpawnEditing
-{
-    ///
-    SpawnEditor spawnEdits();
-}
-
 /// See the module documentation.
 final class SpawnEditor
 {

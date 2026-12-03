@@ -1,6 +1,5 @@
 # The Character members each part reaches as `me.x` (tools/harness/reach-lint.py): only ever lowered.
-world/character/death.d 21 auras battlefield deliver durability explorer flushInventory flushPlayerChanges gmActions instanceId_ map melee moveOrders npcs pets player quests remoteAddress spells trading travel zonePvp
-world/character/durability.d 3 flushInventory map player
+world/character/death.d 20 auras battlefield deliver explorer flushInventory flushPlayerChanges gmActions instanceId_ map melee moveOrders npcs pets player quests remoteAddress spells trading travel zonePvp
 world/character/enchanting.d 4 deliver flushInventory objects player
 world/character/environment.d 13 auras battlefield connection death deliver effects flushPlayerChanges gmSession map pets player spells taxi
 world/character/exploration.d 8 battlefield deliver flushPlayerChanges gmActions player pvp send surroundings

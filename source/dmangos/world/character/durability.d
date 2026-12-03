@@ -34,115 +34,100 @@ unittest
     assert(durabilityShare(60, 0.25) == 15 && durabilityShare(3, 0.10) == 1);
 }
 
-/// See the module documentation.
-final class Durability
+import dmangos.world.character : Character;
+import dmangos.world.core.defines : equipmentSlotEnd, inventorySlotBag0, inventorySlotBagEnd, inventorySlotBagStart,
+    inventorySlotItemEnd, inventorySlotItemStart;
+import dmangos.world.character.inventory : Item, ItemState;
+import dmangos.world.objects.updatefields : ITEM_FIELD_DURABILITY, maxBagSize;
+
+/// `item` of `me` loses `points` (negative: mended); broken or mended, a worn item's stats follow.
+package void durabilityPointsLoss(Character me, Item item, int points)
 {
-    import dmangos.world.character : Character;
-    import dmangos.world.session : Handles, WorldState;
+    if (item is null)
+        return;
+    const old = item.durability, now = durabilityAfter(old, item.maxDurability, points);
+    if (now == old)
+        return;
+    item.values.set!ITEM_FIELD_DURABILITY(now);
+    if ((now == 0 || old == 0) && item.isEquipped)
+        me.player.inventory.equipmentChanged = true; // broken, or whole again: its stats go or come back
+    me.player.inventory.setState(item, ItemState.changed);
+}
 
-    private Character me;
+/// `item` loses `percent` of its most durability (at least a point; none without durability).
+package void durabilityLoss(Character me, Item item, double percent)
+{
+    if (item !is null && item.maxDurability)
+        me.durabilityPointsLoss(item, durabilityShare(item.maxDurability, percent));
+}
 
-    ///
-    this(Character me)
+/// Each item worn, and with `inventory` each carried (the backpack, the bags' contents).
+private void forEachWornOrCarried(Character me, bool inventory, scope void delegate(Item) dg)
+{
+    foreach (ubyte slot; 0 .. equipmentSlotEnd)
+        dg(me.player.inventory[inventorySlotBag0, slot]);
+    if (!inventory)
+        return;
+    foreach (ubyte slot; inventorySlotItemStart .. inventorySlotItemEnd)
+        dg(me.player.inventory[inventorySlotBag0, slot]);
+    foreach (ubyte bag; inventorySlotBagStart .. inventorySlotBagEnd)
+        if (me.player.inventory[inventorySlotBag0, bag] !is null)
+            foreach (ubyte slot; 0 .. maxBagSize)
+                dg(me.player.inventory[bag, slot]);
+}
+
+/// What it wears (and with `inventory` what it carries) loses `percent` of its durability.
+package void durabilityLossAll(Character me, double percent, bool inventory)
+{
+    me.forEachWornOrCarried(inventory, (Item item) { me.durabilityLoss(item, percent); });
+    me.flushInventory(true);
+}
+
+/// What it wears (and with `inventory` what it carries) loses `points` of durability.
+package void durabilityPointsLossAll(Character me, int points, bool inventory)
+{
+    me.forEachWornOrCarried(inventory, (Item item) { me.durabilityPointsLoss(item, points); });
+    me.flushInventory(true);
+}
+
+/**
+ * `SPELL_EFFECT_DURABILITY_DAMAGE` (`percent`: `_PCT`) of effect `i` of `spell` on this player: `value` points
+ * (or percent) from the equipment slot of its misc value, or from all it wears (-1) or carries (-2).
+ */
+package(dmangos.world) void durabilityDamageEffect(Character me, const(imported!"dmangos.world.spells".SpellInfo)* spell,
+    size_t i, int value, bool percent, ulong caster)
+{
+    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.world.spells.casting : executeTarget;
+    import dmangos.protocol.spell : executeLog;
+
+    const slot = spell.miscValue[i];
+    void log(int entry)
     {
-        this.me = me;
+        if (!percent)
+            me.map.sendToWatchers(me, executeLog(caster, spell.id,
+                cast(uint) spell.effect[i], executeTarget(me.player.guid, entry, value)), true);
     }
 
-    import dmangos.world.core.defines : equipmentSlotEnd, inventorySlotBag0, inventorySlotBagEnd, inventorySlotBagStart,
-        inventorySlotItemEnd, inventorySlotItemStart;
-    import dmangos.world.character.durability : durabilityAfter, durabilityShare;
-    import dmangos.world.character.inventory : Item, ItemState;
-    import dmangos.world.objects.updatefields : ITEM_FIELD_DURABILITY, maxBagSize;
-
-    /// `item` loses `points` (negative: mended); broken or mended, a worn item's stats follow.
-    package void durabilityPointsLoss(Item item, int points)
+    if (slot < 0)
     {
-        if (item is null)
-            return;
-        const old = item.durability, now = durabilityAfter(old, item.maxDurability, points);
-        if (now == old)
-            return;
-        item.values.set!ITEM_FIELD_DURABILITY(now);
-        if ((now == 0 || old == 0) && item.isEquipped)
-            me.player.inventory.equipmentChanged = true; // broken, or whole again: its stats go or come back
-        me.player.inventory.setState(item, ItemState.changed);
-    }
-
-    /// `item` loses `percent` of its most durability (at least a point; none without durability).
-    package void durabilityLoss(Item item, double percent)
-    {
-        if (item !is null && item.maxDurability)
-            durabilityPointsLoss(item, durabilityShare(item.maxDurability, percent));
-    }
-
-    /// Each item worn, and with `inventory` each carried (the backpack, the bags' contents).
-    private void forEachWornOrCarried(bool inventory, scope void delegate(Item) dg)
-    {
-        foreach (ubyte slot; 0 .. equipmentSlotEnd)
-            dg(me.player.inventory[inventorySlotBag0, slot]);
-        if (!inventory)
-            return;
-        foreach (ubyte slot; inventorySlotItemStart .. inventorySlotItemEnd)
-            dg(me.player.inventory[inventorySlotBag0, slot]);
-        foreach (ubyte bag; inventorySlotBagStart .. inventorySlotBagEnd)
-            if (me.player.inventory[inventorySlotBag0, bag] !is null)
-                foreach (ubyte slot; 0 .. maxBagSize)
-                    dg(me.player.inventory[bag, slot]);
-    }
-
-    /// What it wears (and with `inventory` what it carries) loses `percent` of its durability.
-    package void durabilityLossAll(double percent, bool inventory)
-    {
-        forEachWornOrCarried(inventory, (Item item) { durabilityLoss(item, percent); });
-        me.flushInventory(true);
-    }
-
-    /// What it wears (and with `inventory` what it carries) loses `points` of durability.
-    package void durabilityPointsLossAll(int points, bool inventory)
-    {
-        forEachWornOrCarried(inventory, (Item item) { durabilityPointsLoss(item, points); });
-        me.flushInventory(true);
-    }
-
-    /**
-     * `SPELL_EFFECT_DURABILITY_DAMAGE` (`percent`: `_PCT`) of effect `i` of `spell` on this player: `value` points
-     * (or percent) from the equipment slot of its misc value, or from all it wears (-1) or carries (-2).
-     */
-    package(dmangos.world) void durabilityDamageEffect(const(imported!"dmangos.world.spells".SpellInfo)* spell, size_t i,
-        int value, bool percent, ulong caster)
-    {
-        import dmangos.world.session.opcodes : Opcode;
-        import dmangos.world.spells.casting : executeTarget;
-        import dmangos.protocol.spell : executeLog;
-
-        const slot = spell.miscValue[i];
-        void log(int entry)
-        {
-            if (!percent)
-                me.map.sendToWatchers(me, executeLog(caster, spell.id,
-                    cast(uint) spell.effect[i], executeTarget(me.player.guid, entry, value)), true);
-        }
-
-        if (slot < 0)
-        {
-            if (percent)
-                durabilityLossAll(value / 100.0, slot < -1);
-            else
-                durabilityPointsLossAll(value, slot < -1);
-            return log(-1);
-        }
-        if (slot >= inventorySlotBagEnd || (percent && value <= 0))
-            return;
-        auto item = me.player.inventory[inventorySlotBag0, cast(ubyte) slot];
-        if (item is null)
-            return;
-        log(cast(int) item.proto.entry);
         if (percent)
-            durabilityLoss(item, value / 100.0);
+            me.durabilityLossAll(value / 100.0, slot < -1);
         else
-            durabilityPointsLoss(item, value);
-        me.flushInventory();
+            me.durabilityPointsLossAll(value, slot < -1);
+        return log(-1);
     }
+    if (slot >= inventorySlotBagEnd || (percent && value <= 0))
+        return;
+    auto item = me.player.inventory[inventorySlotBag0, cast(ubyte) slot];
+    if (item is null)
+        return;
+    log(cast(int) item.proto.entry);
+    if (percent)
+        me.durabilityLoss(item, value / 100.0);
+    else
+        me.durabilityPointsLoss(item, value);
+    me.flushInventory();
 }
 
 /**
@@ -195,6 +180,6 @@ unittest
     assert(worn.durability == 5 && carried.durability == 15, "half of its most, the main hand only");
 
     // The spirit healer's quarter: what is in the bag too (five points of twenty).
-    me.durability.durabilityLossAll(0.25, true);
+    me.durabilityLossAll(0.25, true);
     assert(worn.durability == 0 && carried.durability == 10);
 }

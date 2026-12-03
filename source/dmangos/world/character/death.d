@@ -274,7 +274,7 @@ package(dmangos.world):
         me.melee.stop(false);
         if (byCreature)
         {
-            me.durability.durabilityLossAll(0.10, false);
+            imported!"dmangos.world.character.durability".durabilityLossAll(me, 0.10, false);
             me.deliver(imported!"dmangos.protocol.item".durabilityDamageDeath());
         }
         me.player.values.set!UNIT_FIELD_HEALTH(0u);
@@ -424,7 +424,7 @@ package(dmangos.world):
         if (me.npcs.interactable(request.guid, spiritHealer) is null)
             return;
         bringBack(0.5f);
-        me.durability.durabilityLossAll(0.25, true);
+        imported!"dmangos.world.character.durability".durabilityLossAll(me, 0.25, true);
         applyResurrectionSickness();
         // To the graveyard nearest the corpse, if that is another than the one nearest the ghost.
         const(WorldSafeLocsEntry)* corpseGrave, ghostGrave;
