@@ -109,9 +109,14 @@ for version in "ClientTbc tbcworld" "Client1121 $WORLD_DB_NAME"; do
         || { echo "FAIL: our world database refuses a statement of the server's"; kill $servers_pid $unit_pid 2>/dev/null; exit 1; }
 done
 stage "our world database imported from $UPSTREAM_DB_NAME, every table's rows counted (tools/world/import.py)"
-python3 -B "$REPO/tools/world/import.py" "$UPSTREAM_DB_NAME" dmangos_import_check --replace --fixes "$WORLD_FIXES" -- "$MARIADB_ROOT/usr/bin/mariadb" \
+python3 -B "$REPO/tools/world/import.py" "$UPSTREAM_DB_NAME" dmangos_import_check --replace --forget-edits --fixes "$WORLD_FIXES" -- "$MARIADB_ROOT/usr/bin/mariadb" \
     -S "$SOCK" -u root > "$H/world-import.log" 2>&1 \
     || { tail -10 "$H/world-import.log"; echo "FAIL: the world database does not import into our schema"; kill $servers_pid $unit_pid 2>/dev/null; exit 1; }
+if [ $mode != fast ]; then
+    stage "a game master's edits outlive a re-import (tools/world/edits-check.py)"
+    python3 -B "$REPO/tools/world/edits-check.py" "$UPSTREAM_DB_NAME" dmangos_import_check -- "$MARIADB_ROOT/usr/bin/mariadb" \
+        -S "$SOCK" -u root || { echo "FAIL: a re-import loses a game master's edits"; kill $servers_pid $unit_pid 2>/dev/null; exit 1; }
+fi
 if [ $mode != fast ]; then
     stage "spells a player can learn, against what the server does"
     python3 "$REPO/tools/harness/spell-audit.py" env LD_LIBRARY_PATH="$(dirname "$MYSQL_LIB")" "$MARIADB_ROOT/usr/bin/mariadb" \

@@ -339,7 +339,7 @@ CREATE TABLE `creature_spawn` (
   PRIMARY KEY (`id`),
   KEY `def_id` (`def_id`),
   KEY `map` (`map`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+) ENGINE=InnoDB AUTO_INCREMENT=10000000 DEFAULT CHARSET=utf8mb4;
 
 -- From CMaNGOS's `creature_addon`.
 CREATE TABLE `creature_spawn_addon` (
@@ -631,7 +631,7 @@ CREATE TABLE `gameobject_spawn` (
   PRIMARY KEY (`id`),
   KEY `def_id` (`def_id`),
   KEY `map` (`map`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+) ENGINE=InnoDB AUTO_INCREMENT=10000000 DEFAULT CHARSET=utf8mb4;
 
 -- From CMaNGOS's `gameobject_addon`.
 CREATE TABLE `gameobject_spawn_addon` (
@@ -1751,7 +1751,7 @@ CREATE TABLE `teleport_location` (
   `map` smallint(5) unsigned NOT NULL DEFAULT 0,
   `name` varchar(100) NOT NULL DEFAULT '',
   PRIMARY KEY (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+) ENGINE=InnoDB AUTO_INCREMENT=1000000 DEFAULT CHARSET=utf8mb4;
 
 -- From CMaNGOS's `trainer_greeting`.
 CREATE TABLE `trainer_greeting` (
@@ -1917,5 +1917,316 @@ CREATE TABLE `quest_spawn_phase` (
   `visible_states` tinyint(3) unsigned NOT NULL COMMENT '1 inactive, 2 active, 4 complete, 8 rewarded, 16 failed',
   PRIMARY KEY (`spawn_type`, `spawn_guid`, `quest_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- What game masters edit is noted, so that the edits outlive an import (tools/world/edits.py).
+CREATE TABLE `dmangos_edit` (
+  `table_name` varchar(64) NOT NULL,
+  `row_key` varchar(64) NOT NULL,
+  `column_name` varchar(64) NOT NULL DEFAULT '',
+  PRIMARY KEY (`table_name`, `row_key`, `column_name`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+DELIMITER //
+CREATE TRIGGER `creature_def_insert_edit` AFTER INSERT ON `creature_def` FOR EACH ROW
+  IF @dmangos_importing IS NULL THEN
+    INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_def', CONCAT_WS(':', NEW.`id`), '');
+  END IF//
+CREATE TRIGGER `creature_def_delete_edit` AFTER DELETE ON `creature_def` FOR EACH ROW
+  IF @dmangos_importing IS NULL THEN
+    INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_def', CONCAT_WS(':', OLD.`id`), '');
+  END IF//
+CREATE TRIGGER `creature_def_update_edit` AFTER UPDATE ON `creature_def` FOR EACH ROW
+  IF @dmangos_importing IS NULL THEN
+    IF NOT (OLD.`id` <=> NEW.`id`) THEN
+      INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_def', CONCAT_WS(':', OLD.`id`), '');
+      INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_def', CONCAT_WS(':', NEW.`id`), '');
+    END IF;
+    IF NOT (OLD.`name` <=> NEW.`name`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_def', CONCAT_WS(':', NEW.`id`), 'name'); END IF;
+    IF NOT (OLD.`subname` <=> NEW.`subname`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_def', CONCAT_WS(':', NEW.`id`), 'subname'); END IF;
+    IF NOT (OLD.`min_level` <=> NEW.`min_level`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_def', CONCAT_WS(':', NEW.`id`), 'min_level'); END IF;
+    IF NOT (OLD.`max_level` <=> NEW.`max_level`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_def', CONCAT_WS(':', NEW.`id`), 'max_level'); END IF;
+    IF NOT (OLD.`display_id_1` <=> NEW.`display_id_1`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_def', CONCAT_WS(':', NEW.`id`), 'display_id_1'); END IF;
+    IF NOT (OLD.`display_id_2` <=> NEW.`display_id_2`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_def', CONCAT_WS(':', NEW.`id`), 'display_id_2'); END IF;
+    IF NOT (OLD.`heroic_entry` <=> NEW.`heroic_entry`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_def', CONCAT_WS(':', NEW.`id`), 'heroic_entry'); END IF;
+    IF NOT (OLD.`display_id_3` <=> NEW.`display_id_3`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_def', CONCAT_WS(':', NEW.`id`), 'display_id_3'); END IF;
+    IF NOT (OLD.`display_id_4` <=> NEW.`display_id_4`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_def', CONCAT_WS(':', NEW.`id`), 'display_id_4'); END IF;
+    IF NOT (OLD.`faction` <=> NEW.`faction`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_def', CONCAT_WS(':', NEW.`id`), 'faction'); END IF;
+    IF NOT (OLD.`scale` <=> NEW.`scale`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_def', CONCAT_WS(':', NEW.`id`), 'scale'); END IF;
+    IF NOT (OLD.`family` <=> NEW.`family`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_def', CONCAT_WS(':', NEW.`id`), 'family'); END IF;
+    IF NOT (OLD.`creature_type` <=> NEW.`creature_type`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_def', CONCAT_WS(':', NEW.`id`), 'creature_type'); END IF;
+    IF NOT (OLD.`inhabit_type` <=> NEW.`inhabit_type`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_def', CONCAT_WS(':', NEW.`id`), 'inhabit_type'); END IF;
+    IF NOT (OLD.`regenerate_stats` <=> NEW.`regenerate_stats`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_def', CONCAT_WS(':', NEW.`id`), 'regenerate_stats'); END IF;
+    IF NOT (OLD.`racial_leader` <=> NEW.`racial_leader`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_def', CONCAT_WS(':', NEW.`id`), 'racial_leader'); END IF;
+    IF NOT (OLD.`npc_flags` <=> NEW.`npc_flags`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_def', CONCAT_WS(':', NEW.`id`), 'npc_flags'); END IF;
+    IF NOT (OLD.`unit_flags` <=> NEW.`unit_flags`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_def', CONCAT_WS(':', NEW.`id`), 'unit_flags'); END IF;
+    IF NOT (OLD.`dynamic_flags` <=> NEW.`dynamic_flags`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_def', CONCAT_WS(':', NEW.`id`), 'dynamic_flags'); END IF;
+    IF NOT (OLD.`extra_flags` <=> NEW.`extra_flags`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_def', CONCAT_WS(':', NEW.`id`), 'extra_flags'); END IF;
+    IF NOT (OLD.`creature_type_flags` <=> NEW.`creature_type_flags`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_def', CONCAT_WS(':', NEW.`id`), 'creature_type_flags'); END IF;
+    IF NOT (OLD.`static_flags_1` <=> NEW.`static_flags_1`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_def', CONCAT_WS(':', NEW.`id`), 'static_flags_1'); END IF;
+    IF NOT (OLD.`speed_walk` <=> NEW.`speed_walk`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_def', CONCAT_WS(':', NEW.`id`), 'speed_walk'); END IF;
+    IF NOT (OLD.`speed_run` <=> NEW.`speed_run`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_def', CONCAT_WS(':', NEW.`id`), 'speed_run'); END IF;
+    IF NOT (OLD.`detection` <=> NEW.`detection`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_def', CONCAT_WS(':', NEW.`id`), 'detection'); END IF;
+    IF NOT (OLD.`call_for_help` <=> NEW.`call_for_help`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_def', CONCAT_WS(':', NEW.`id`), 'call_for_help'); END IF;
+    IF NOT (OLD.`pursuit` <=> NEW.`pursuit`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_def', CONCAT_WS(':', NEW.`id`), 'pursuit'); END IF;
+    IF NOT (OLD.`leash` <=> NEW.`leash`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_def', CONCAT_WS(':', NEW.`id`), 'leash'); END IF;
+    IF NOT (OLD.`class` <=> NEW.`class`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_def', CONCAT_WS(':', NEW.`id`), 'class'); END IF;
+    IF NOT (OLD.`rank` <=> NEW.`rank`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_def', CONCAT_WS(':', NEW.`id`), 'rank'); END IF;
+    IF NOT (OLD.`expansion` <=> NEW.`expansion`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_def', CONCAT_WS(':', NEW.`id`), 'expansion'); END IF;
+    IF NOT (OLD.`health_multiplier` <=> NEW.`health_multiplier`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_def', CONCAT_WS(':', NEW.`id`), 'health_multiplier'); END IF;
+    IF NOT (OLD.`power_multiplier` <=> NEW.`power_multiplier`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_def', CONCAT_WS(':', NEW.`id`), 'power_multiplier'); END IF;
+    IF NOT (OLD.`damage_multiplier` <=> NEW.`damage_multiplier`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_def', CONCAT_WS(':', NEW.`id`), 'damage_multiplier'); END IF;
+    IF NOT (OLD.`damage_variance` <=> NEW.`damage_variance`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_def', CONCAT_WS(':', NEW.`id`), 'damage_variance'); END IF;
+    IF NOT (OLD.`armor_multiplier` <=> NEW.`armor_multiplier`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_def', CONCAT_WS(':', NEW.`id`), 'armor_multiplier'); END IF;
+    IF NOT (OLD.`experience_multiplier` <=> NEW.`experience_multiplier`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_def', CONCAT_WS(':', NEW.`id`), 'experience_multiplier'); END IF;
+    IF NOT (OLD.`min_level_health` <=> NEW.`min_level_health`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_def', CONCAT_WS(':', NEW.`id`), 'min_level_health'); END IF;
+    IF NOT (OLD.`max_level_health` <=> NEW.`max_level_health`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_def', CONCAT_WS(':', NEW.`id`), 'max_level_health'); END IF;
+    IF NOT (OLD.`min_level_mana` <=> NEW.`min_level_mana`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_def', CONCAT_WS(':', NEW.`id`), 'min_level_mana'); END IF;
+    IF NOT (OLD.`max_level_mana` <=> NEW.`max_level_mana`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_def', CONCAT_WS(':', NEW.`id`), 'max_level_mana'); END IF;
+    IF NOT (OLD.`min_melee_damage` <=> NEW.`min_melee_damage`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_def', CONCAT_WS(':', NEW.`id`), 'min_melee_damage'); END IF;
+    IF NOT (OLD.`max_melee_damage` <=> NEW.`max_melee_damage`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_def', CONCAT_WS(':', NEW.`id`), 'max_melee_damage'); END IF;
+    IF NOT (OLD.`min_ranged_damage` <=> NEW.`min_ranged_damage`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_def', CONCAT_WS(':', NEW.`id`), 'min_ranged_damage'); END IF;
+    IF NOT (OLD.`max_ranged_damage` <=> NEW.`max_ranged_damage`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_def', CONCAT_WS(':', NEW.`id`), 'max_ranged_damage'); END IF;
+    IF NOT (OLD.`armor` <=> NEW.`armor`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_def', CONCAT_WS(':', NEW.`id`), 'armor'); END IF;
+    IF NOT (OLD.`melee_attack_power` <=> NEW.`melee_attack_power`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_def', CONCAT_WS(':', NEW.`id`), 'melee_attack_power'); END IF;
+    IF NOT (OLD.`ranged_attack_power` <=> NEW.`ranged_attack_power`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_def', CONCAT_WS(':', NEW.`id`), 'ranged_attack_power'); END IF;
+    IF NOT (OLD.`melee_attack_time_ms` <=> NEW.`melee_attack_time_ms`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_def', CONCAT_WS(':', NEW.`id`), 'melee_attack_time_ms'); END IF;
+    IF NOT (OLD.`ranged_attack_time_ms` <=> NEW.`ranged_attack_time_ms`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_def', CONCAT_WS(':', NEW.`id`), 'ranged_attack_time_ms'); END IF;
+    IF NOT (OLD.`damage_school` <=> NEW.`damage_school`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_def', CONCAT_WS(':', NEW.`id`), 'damage_school'); END IF;
+    IF NOT (OLD.`loot_min_copper` <=> NEW.`loot_min_copper`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_def', CONCAT_WS(':', NEW.`id`), 'loot_min_copper'); END IF;
+    IF NOT (OLD.`loot_max_copper` <=> NEW.`loot_max_copper`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_def', CONCAT_WS(':', NEW.`id`), 'loot_max_copper'); END IF;
+    IF NOT (OLD.`loot_id` <=> NEW.`loot_id`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_def', CONCAT_WS(':', NEW.`id`), 'loot_id'); END IF;
+    IF NOT (OLD.`pickpocket_loot_id` <=> NEW.`pickpocket_loot_id`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_def', CONCAT_WS(':', NEW.`id`), 'pickpocket_loot_id'); END IF;
+    IF NOT (OLD.`skinning_loot_id` <=> NEW.`skinning_loot_id`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_def', CONCAT_WS(':', NEW.`id`), 'skinning_loot_id'); END IF;
+    IF NOT (OLD.`mechanic_immune_mask` <=> NEW.`mechanic_immune_mask`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_def', CONCAT_WS(':', NEW.`id`), 'mechanic_immune_mask'); END IF;
+    IF NOT (OLD.`school_immune_mask` <=> NEW.`school_immune_mask`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_def', CONCAT_WS(':', NEW.`id`), 'school_immune_mask'); END IF;
+    IF NOT (OLD.`resistance_holy` <=> NEW.`resistance_holy`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_def', CONCAT_WS(':', NEW.`id`), 'resistance_holy'); END IF;
+    IF NOT (OLD.`resistance_fire` <=> NEW.`resistance_fire`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_def', CONCAT_WS(':', NEW.`id`), 'resistance_fire'); END IF;
+    IF NOT (OLD.`resistance_nature` <=> NEW.`resistance_nature`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_def', CONCAT_WS(':', NEW.`id`), 'resistance_nature'); END IF;
+    IF NOT (OLD.`resistance_frost` <=> NEW.`resistance_frost`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_def', CONCAT_WS(':', NEW.`id`), 'resistance_frost'); END IF;
+    IF NOT (OLD.`resistance_shadow` <=> NEW.`resistance_shadow`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_def', CONCAT_WS(':', NEW.`id`), 'resistance_shadow'); END IF;
+    IF NOT (OLD.`resistance_arcane` <=> NEW.`resistance_arcane`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_def', CONCAT_WS(':', NEW.`id`), 'resistance_arcane'); END IF;
+    IF NOT (OLD.`pet_spell_data_id` <=> NEW.`pet_spell_data_id`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_def', CONCAT_WS(':', NEW.`id`), 'pet_spell_data_id'); END IF;
+    IF NOT (OLD.`movement_type` <=> NEW.`movement_type`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_def', CONCAT_WS(':', NEW.`id`), 'movement_type'); END IF;
+    IF NOT (OLD.`trainer_type` <=> NEW.`trainer_type`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_def', CONCAT_WS(':', NEW.`id`), 'trainer_type'); END IF;
+    IF NOT (OLD.`trainer_spell` <=> NEW.`trainer_spell`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_def', CONCAT_WS(':', NEW.`id`), 'trainer_spell'); END IF;
+    IF NOT (OLD.`civilian` <=> NEW.`civilian`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_def', CONCAT_WS(':', NEW.`id`), 'civilian'); END IF;
+    IF NOT (OLD.`trainer_class` <=> NEW.`trainer_class`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_def', CONCAT_WS(':', NEW.`id`), 'trainer_class'); END IF;
+    IF NOT (OLD.`trainer_race` <=> NEW.`trainer_race`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_def', CONCAT_WS(':', NEW.`id`), 'trainer_race'); END IF;
+    IF NOT (OLD.`trainer_template_id` <=> NEW.`trainer_template_id`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_def', CONCAT_WS(':', NEW.`id`), 'trainer_template_id'); END IF;
+    IF NOT (OLD.`vendor_template_id` <=> NEW.`vendor_template_id`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_def', CONCAT_WS(':', NEW.`id`), 'vendor_template_id'); END IF;
+    IF NOT (OLD.`equipment_template_id` <=> NEW.`equipment_template_id`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_def', CONCAT_WS(':', NEW.`id`), 'equipment_template_id'); END IF;
+    IF NOT (OLD.`gossip_menu_id` <=> NEW.`gossip_menu_id`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_def', CONCAT_WS(':', NEW.`id`), 'gossip_menu_id'); END IF;
+    IF NOT (OLD.`spell_list` <=> NEW.`spell_list`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_def', CONCAT_WS(':', NEW.`id`), 'spell_list'); END IF;
+    IF NOT (OLD.`script_name` <=> NEW.`script_name`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_def', CONCAT_WS(':', NEW.`id`), 'script_name'); END IF;
+  END IF//
+CREATE TRIGGER `creature_spawn_insert_edit` AFTER INSERT ON `creature_spawn` FOR EACH ROW
+  IF @dmangos_importing IS NULL THEN
+    INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_spawn', CONCAT_WS(':', NEW.`id`), '');
+  END IF//
+CREATE TRIGGER `creature_spawn_delete_edit` AFTER DELETE ON `creature_spawn` FOR EACH ROW
+  IF @dmangos_importing IS NULL THEN
+    INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_spawn', CONCAT_WS(':', OLD.`id`), '');
+  END IF//
+CREATE TRIGGER `creature_spawn_update_edit` AFTER UPDATE ON `creature_spawn` FOR EACH ROW
+  IF @dmangos_importing IS NULL THEN
+    IF NOT (OLD.`id` <=> NEW.`id`) THEN
+      INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_spawn', CONCAT_WS(':', OLD.`id`), '');
+      INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_spawn', CONCAT_WS(':', NEW.`id`), '');
+    END IF;
+    IF NOT (OLD.`def_id` <=> NEW.`def_id`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_spawn', CONCAT_WS(':', NEW.`id`), 'def_id'); END IF;
+    IF NOT (OLD.`map` <=> NEW.`map`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_spawn', CONCAT_WS(':', NEW.`id`), 'map'); END IF;
+    IF NOT (OLD.`spawn_mask` <=> NEW.`spawn_mask`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_spawn', CONCAT_WS(':', NEW.`id`), 'spawn_mask'); END IF;
+    IF NOT (OLD.`x` <=> NEW.`x`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_spawn', CONCAT_WS(':', NEW.`id`), 'x'); END IF;
+    IF NOT (OLD.`y` <=> NEW.`y`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_spawn', CONCAT_WS(':', NEW.`id`), 'y'); END IF;
+    IF NOT (OLD.`z` <=> NEW.`z`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_spawn', CONCAT_WS(':', NEW.`id`), 'z'); END IF;
+    IF NOT (OLD.`orientation` <=> NEW.`orientation`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_spawn', CONCAT_WS(':', NEW.`id`), 'orientation'); END IF;
+    IF NOT (OLD.`respawn_min_seconds` <=> NEW.`respawn_min_seconds`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_spawn', CONCAT_WS(':', NEW.`id`), 'respawn_min_seconds'); END IF;
+    IF NOT (OLD.`respawn_max_seconds` <=> NEW.`respawn_max_seconds`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_spawn', CONCAT_WS(':', NEW.`id`), 'respawn_max_seconds'); END IF;
+    IF NOT (OLD.`wander_distance` <=> NEW.`wander_distance`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_spawn', CONCAT_WS(':', NEW.`id`), 'wander_distance'); END IF;
+    IF NOT (OLD.`movement_type` <=> NEW.`movement_type`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_spawn', CONCAT_WS(':', NEW.`id`), 'movement_type'); END IF;
+  END IF//
+CREATE TRIGGER `creature_spawn_waypoint_insert_edit` AFTER INSERT ON `creature_spawn_waypoint` FOR EACH ROW
+  IF @dmangos_importing IS NULL THEN
+    INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_spawn_waypoint', CONCAT_WS(':', NEW.`creature_spawn_id`), '');
+  END IF//
+CREATE TRIGGER `creature_spawn_waypoint_delete_edit` AFTER DELETE ON `creature_spawn_waypoint` FOR EACH ROW
+  IF @dmangos_importing IS NULL THEN
+    INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_spawn_waypoint', CONCAT_WS(':', OLD.`creature_spawn_id`), '');
+  END IF//
+CREATE TRIGGER `creature_spawn_waypoint_update_edit` AFTER UPDATE ON `creature_spawn_waypoint` FOR EACH ROW
+  IF @dmangos_importing IS NULL THEN
+    IF 1 THEN
+      INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_spawn_waypoint', CONCAT_WS(':', OLD.`creature_spawn_id`), '');
+      INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_spawn_waypoint', CONCAT_WS(':', NEW.`creature_spawn_id`), '');
+    END IF;
+  END IF//
+CREATE TRIGGER `creature_spell_list_insert_edit` AFTER INSERT ON `creature_spell_list` FOR EACH ROW
+  IF @dmangos_importing IS NULL THEN
+    INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_spell_list', CONCAT_WS(':', NEW.`id`, NEW.`position`), '');
+  END IF//
+CREATE TRIGGER `creature_spell_list_delete_edit` AFTER DELETE ON `creature_spell_list` FOR EACH ROW
+  IF @dmangos_importing IS NULL THEN
+    INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_spell_list', CONCAT_WS(':', OLD.`id`, OLD.`position`), '');
+  END IF//
+CREATE TRIGGER `creature_spell_list_update_edit` AFTER UPDATE ON `creature_spell_list` FOR EACH ROW
+  IF @dmangos_importing IS NULL THEN
+    IF NOT (OLD.`id` <=> NEW.`id`) OR NOT (OLD.`position` <=> NEW.`position`) THEN
+      INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_spell_list', CONCAT_WS(':', OLD.`id`, OLD.`position`), '');
+      INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_spell_list', CONCAT_WS(':', NEW.`id`, NEW.`position`), '');
+    END IF;
+    IF NOT (OLD.`spell_id` <=> NEW.`spell_id`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_spell_list', CONCAT_WS(':', NEW.`id`, NEW.`position`), 'spell_id'); END IF;
+    IF NOT (OLD.`flags` <=> NEW.`flags`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_spell_list', CONCAT_WS(':', NEW.`id`, NEW.`position`), 'flags'); END IF;
+    IF NOT (OLD.`combat_condition` <=> NEW.`combat_condition`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_spell_list', CONCAT_WS(':', NEW.`id`, NEW.`position`), 'combat_condition'); END IF;
+    IF NOT (OLD.`target_id` <=> NEW.`target_id`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_spell_list', CONCAT_WS(':', NEW.`id`, NEW.`position`), 'target_id'); END IF;
+    IF NOT (OLD.`script_id` <=> NEW.`script_id`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_spell_list', CONCAT_WS(':', NEW.`id`, NEW.`position`), 'script_id'); END IF;
+    IF NOT (OLD.`availability` <=> NEW.`availability`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_spell_list', CONCAT_WS(':', NEW.`id`, NEW.`position`), 'availability'); END IF;
+    IF NOT (OLD.`probability` <=> NEW.`probability`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_spell_list', CONCAT_WS(':', NEW.`id`, NEW.`position`), 'probability'); END IF;
+    IF NOT (OLD.`initial_min` <=> NEW.`initial_min`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_spell_list', CONCAT_WS(':', NEW.`id`, NEW.`position`), 'initial_min'); END IF;
+    IF NOT (OLD.`initial_max` <=> NEW.`initial_max`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_spell_list', CONCAT_WS(':', NEW.`id`, NEW.`position`), 'initial_max'); END IF;
+    IF NOT (OLD.`repeat_min` <=> NEW.`repeat_min`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_spell_list', CONCAT_WS(':', NEW.`id`, NEW.`position`), 'repeat_min'); END IF;
+    IF NOT (OLD.`repeat_max` <=> NEW.`repeat_max`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_spell_list', CONCAT_WS(':', NEW.`id`, NEW.`position`), 'repeat_max'); END IF;
+    IF NOT (OLD.`comment` <=> NEW.`comment`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('creature_spell_list', CONCAT_WS(':', NEW.`id`, NEW.`position`), 'comment'); END IF;
+  END IF//
+CREATE TRIGGER `gameobject_spawn_insert_edit` AFTER INSERT ON `gameobject_spawn` FOR EACH ROW
+  IF @dmangos_importing IS NULL THEN
+    INSERT IGNORE INTO `dmangos_edit` VALUES ('gameobject_spawn', CONCAT_WS(':', NEW.`id`), '');
+  END IF//
+CREATE TRIGGER `gameobject_spawn_delete_edit` AFTER DELETE ON `gameobject_spawn` FOR EACH ROW
+  IF @dmangos_importing IS NULL THEN
+    INSERT IGNORE INTO `dmangos_edit` VALUES ('gameobject_spawn', CONCAT_WS(':', OLD.`id`), '');
+  END IF//
+CREATE TRIGGER `gameobject_spawn_update_edit` AFTER UPDATE ON `gameobject_spawn` FOR EACH ROW
+  IF @dmangos_importing IS NULL THEN
+    IF NOT (OLD.`id` <=> NEW.`id`) THEN
+      INSERT IGNORE INTO `dmangos_edit` VALUES ('gameobject_spawn', CONCAT_WS(':', OLD.`id`), '');
+      INSERT IGNORE INTO `dmangos_edit` VALUES ('gameobject_spawn', CONCAT_WS(':', NEW.`id`), '');
+    END IF;
+    IF NOT (OLD.`def_id` <=> NEW.`def_id`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('gameobject_spawn', CONCAT_WS(':', NEW.`id`), 'def_id'); END IF;
+    IF NOT (OLD.`map` <=> NEW.`map`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('gameobject_spawn', CONCAT_WS(':', NEW.`id`), 'map'); END IF;
+    IF NOT (OLD.`spawn_mask` <=> NEW.`spawn_mask`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('gameobject_spawn', CONCAT_WS(':', NEW.`id`), 'spawn_mask'); END IF;
+    IF NOT (OLD.`x` <=> NEW.`x`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('gameobject_spawn', CONCAT_WS(':', NEW.`id`), 'x'); END IF;
+    IF NOT (OLD.`y` <=> NEW.`y`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('gameobject_spawn', CONCAT_WS(':', NEW.`id`), 'y'); END IF;
+    IF NOT (OLD.`z` <=> NEW.`z`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('gameobject_spawn', CONCAT_WS(':', NEW.`id`), 'z'); END IF;
+    IF NOT (OLD.`orientation` <=> NEW.`orientation`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('gameobject_spawn', CONCAT_WS(':', NEW.`id`), 'orientation'); END IF;
+    IF NOT (OLD.`rotation_0` <=> NEW.`rotation_0`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('gameobject_spawn', CONCAT_WS(':', NEW.`id`), 'rotation_0'); END IF;
+    IF NOT (OLD.`rotation_1` <=> NEW.`rotation_1`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('gameobject_spawn', CONCAT_WS(':', NEW.`id`), 'rotation_1'); END IF;
+    IF NOT (OLD.`rotation_2` <=> NEW.`rotation_2`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('gameobject_spawn', CONCAT_WS(':', NEW.`id`), 'rotation_2'); END IF;
+    IF NOT (OLD.`rotation_3` <=> NEW.`rotation_3`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('gameobject_spawn', CONCAT_WS(':', NEW.`id`), 'rotation_3'); END IF;
+    IF NOT (OLD.`respawn_min_seconds` <=> NEW.`respawn_min_seconds`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('gameobject_spawn', CONCAT_WS(':', NEW.`id`), 'respawn_min_seconds'); END IF;
+    IF NOT (OLD.`respawn_max_seconds` <=> NEW.`respawn_max_seconds`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('gameobject_spawn', CONCAT_WS(':', NEW.`id`), 'respawn_max_seconds'); END IF;
+  END IF//
+CREATE TRIGGER `quest_finisher_creature_insert_edit` AFTER INSERT ON `quest_finisher_creature` FOR EACH ROW
+  IF @dmangos_importing IS NULL THEN
+    INSERT IGNORE INTO `dmangos_edit` VALUES ('quest_finisher_creature', CONCAT_WS(':', NEW.`creature_def_id`, NEW.`quest_id`), '');
+  END IF//
+CREATE TRIGGER `quest_finisher_creature_delete_edit` AFTER DELETE ON `quest_finisher_creature` FOR EACH ROW
+  IF @dmangos_importing IS NULL THEN
+    INSERT IGNORE INTO `dmangos_edit` VALUES ('quest_finisher_creature', CONCAT_WS(':', OLD.`creature_def_id`, OLD.`quest_id`), '');
+  END IF//
+CREATE TRIGGER `quest_finisher_creature_update_edit` AFTER UPDATE ON `quest_finisher_creature` FOR EACH ROW
+  IF @dmangos_importing IS NULL THEN
+    IF NOT (OLD.`creature_def_id` <=> NEW.`creature_def_id`) OR NOT (OLD.`quest_id` <=> NEW.`quest_id`) THEN
+      INSERT IGNORE INTO `dmangos_edit` VALUES ('quest_finisher_creature', CONCAT_WS(':', OLD.`creature_def_id`, OLD.`quest_id`), '');
+      INSERT IGNORE INTO `dmangos_edit` VALUES ('quest_finisher_creature', CONCAT_WS(':', NEW.`creature_def_id`, NEW.`quest_id`), '');
+    END IF;
+  END IF//
+CREATE TRIGGER `quest_starter_creature_insert_edit` AFTER INSERT ON `quest_starter_creature` FOR EACH ROW
+  IF @dmangos_importing IS NULL THEN
+    INSERT IGNORE INTO `dmangos_edit` VALUES ('quest_starter_creature', CONCAT_WS(':', NEW.`creature_def_id`, NEW.`quest_id`), '');
+  END IF//
+CREATE TRIGGER `quest_starter_creature_delete_edit` AFTER DELETE ON `quest_starter_creature` FOR EACH ROW
+  IF @dmangos_importing IS NULL THEN
+    INSERT IGNORE INTO `dmangos_edit` VALUES ('quest_starter_creature', CONCAT_WS(':', OLD.`creature_def_id`, OLD.`quest_id`), '');
+  END IF//
+CREATE TRIGGER `quest_starter_creature_update_edit` AFTER UPDATE ON `quest_starter_creature` FOR EACH ROW
+  IF @dmangos_importing IS NULL THEN
+    IF NOT (OLD.`creature_def_id` <=> NEW.`creature_def_id`) OR NOT (OLD.`quest_id` <=> NEW.`quest_id`) THEN
+      INSERT IGNORE INTO `dmangos_edit` VALUES ('quest_starter_creature', CONCAT_WS(':', OLD.`creature_def_id`, OLD.`quest_id`), '');
+      INSERT IGNORE INTO `dmangos_edit` VALUES ('quest_starter_creature', CONCAT_WS(':', NEW.`creature_def_id`, NEW.`quest_id`), '');
+    END IF;
+  END IF//
+CREATE TRIGGER `teleport_location_insert_edit` AFTER INSERT ON `teleport_location` FOR EACH ROW
+  IF @dmangos_importing IS NULL THEN
+    INSERT IGNORE INTO `dmangos_edit` VALUES ('teleport_location', CONCAT_WS(':', NEW.`id`), '');
+  END IF//
+CREATE TRIGGER `teleport_location_delete_edit` AFTER DELETE ON `teleport_location` FOR EACH ROW
+  IF @dmangos_importing IS NULL THEN
+    INSERT IGNORE INTO `dmangos_edit` VALUES ('teleport_location', CONCAT_WS(':', OLD.`id`), '');
+  END IF//
+CREATE TRIGGER `teleport_location_update_edit` AFTER UPDATE ON `teleport_location` FOR EACH ROW
+  IF @dmangos_importing IS NULL THEN
+    IF NOT (OLD.`id` <=> NEW.`id`) THEN
+      INSERT IGNORE INTO `dmangos_edit` VALUES ('teleport_location', CONCAT_WS(':', OLD.`id`), '');
+      INSERT IGNORE INTO `dmangos_edit` VALUES ('teleport_location', CONCAT_WS(':', NEW.`id`), '');
+    END IF;
+    IF NOT (OLD.`x` <=> NEW.`x`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('teleport_location', CONCAT_WS(':', NEW.`id`), 'x'); END IF;
+    IF NOT (OLD.`y` <=> NEW.`y`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('teleport_location', CONCAT_WS(':', NEW.`id`), 'y'); END IF;
+    IF NOT (OLD.`z` <=> NEW.`z`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('teleport_location', CONCAT_WS(':', NEW.`id`), 'z'); END IF;
+    IF NOT (OLD.`orientation` <=> NEW.`orientation`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('teleport_location', CONCAT_WS(':', NEW.`id`), 'orientation'); END IF;
+    IF NOT (OLD.`map` <=> NEW.`map`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('teleport_location', CONCAT_WS(':', NEW.`id`), 'map'); END IF;
+    IF NOT (OLD.`name` <=> NEW.`name`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('teleport_location', CONCAT_WS(':', NEW.`id`), 'name'); END IF;
+  END IF//
+CREATE TRIGGER `trainer_spell_insert_edit` AFTER INSERT ON `trainer_spell` FOR EACH ROW
+  IF @dmangos_importing IS NULL THEN
+    INSERT IGNORE INTO `dmangos_edit` VALUES ('trainer_spell', CONCAT_WS(':', NEW.`creature_def_id`, NEW.`spell_id`), '');
+  END IF//
+CREATE TRIGGER `trainer_spell_delete_edit` AFTER DELETE ON `trainer_spell` FOR EACH ROW
+  IF @dmangos_importing IS NULL THEN
+    INSERT IGNORE INTO `dmangos_edit` VALUES ('trainer_spell', CONCAT_WS(':', OLD.`creature_def_id`, OLD.`spell_id`), '');
+  END IF//
+CREATE TRIGGER `trainer_spell_update_edit` AFTER UPDATE ON `trainer_spell` FOR EACH ROW
+  IF @dmangos_importing IS NULL THEN
+    IF NOT (OLD.`creature_def_id` <=> NEW.`creature_def_id`) OR NOT (OLD.`spell_id` <=> NEW.`spell_id`) THEN
+      INSERT IGNORE INTO `dmangos_edit` VALUES ('trainer_spell', CONCAT_WS(':', OLD.`creature_def_id`, OLD.`spell_id`), '');
+      INSERT IGNORE INTO `dmangos_edit` VALUES ('trainer_spell', CONCAT_WS(':', NEW.`creature_def_id`, NEW.`spell_id`), '');
+    END IF;
+    IF NOT (OLD.`cost_copper` <=> NEW.`cost_copper`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('trainer_spell', CONCAT_WS(':', NEW.`creature_def_id`, NEW.`spell_id`), 'cost_copper'); END IF;
+    IF NOT (OLD.`required_skill` <=> NEW.`required_skill`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('trainer_spell', CONCAT_WS(':', NEW.`creature_def_id`, NEW.`spell_id`), 'required_skill'); END IF;
+    IF NOT (OLD.`required_skill_value` <=> NEW.`required_skill_value`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('trainer_spell', CONCAT_WS(':', NEW.`creature_def_id`, NEW.`spell_id`), 'required_skill_value'); END IF;
+    IF NOT (OLD.`required_level` <=> NEW.`required_level`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('trainer_spell', CONCAT_WS(':', NEW.`creature_def_id`, NEW.`spell_id`), 'required_level'); END IF;
+    IF NOT (OLD.`required_ability_1` <=> NEW.`required_ability_1`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('trainer_spell', CONCAT_WS(':', NEW.`creature_def_id`, NEW.`spell_id`), 'required_ability_1'); END IF;
+    IF NOT (OLD.`required_ability_2` <=> NEW.`required_ability_2`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('trainer_spell', CONCAT_WS(':', NEW.`creature_def_id`, NEW.`spell_id`), 'required_ability_2'); END IF;
+    IF NOT (OLD.`required_ability_3` <=> NEW.`required_ability_3`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('trainer_spell', CONCAT_WS(':', NEW.`creature_def_id`, NEW.`spell_id`), 'required_ability_3'); END IF;
+    IF NOT (OLD.`condition_id` <=> NEW.`condition_id`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('trainer_spell', CONCAT_WS(':', NEW.`creature_def_id`, NEW.`spell_id`), 'condition_id'); END IF;
+  END IF//
+CREATE TRIGGER `transport_insert_edit` AFTER INSERT ON `transport` FOR EACH ROW
+  IF @dmangos_importing IS NULL THEN
+    INSERT IGNORE INTO `dmangos_edit` VALUES ('transport', CONCAT_WS(':', NEW.`gameobject_def_id`), '');
+  END IF//
+CREATE TRIGGER `transport_delete_edit` AFTER DELETE ON `transport` FOR EACH ROW
+  IF @dmangos_importing IS NULL THEN
+    INSERT IGNORE INTO `dmangos_edit` VALUES ('transport', CONCAT_WS(':', OLD.`gameobject_def_id`), '');
+  END IF//
+CREATE TRIGGER `transport_update_edit` AFTER UPDATE ON `transport` FOR EACH ROW
+  IF @dmangos_importing IS NULL THEN
+    IF NOT (OLD.`gameobject_def_id` <=> NEW.`gameobject_def_id`) THEN
+      INSERT IGNORE INTO `dmangos_edit` VALUES ('transport', CONCAT_WS(':', OLD.`gameobject_def_id`), '');
+      INSERT IGNORE INTO `dmangos_edit` VALUES ('transport', CONCAT_WS(':', NEW.`gameobject_def_id`), '');
+    END IF;
+    IF NOT (OLD.`name` <=> NEW.`name`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('transport', CONCAT_WS(':', NEW.`gameobject_def_id`), 'name'); END IF;
+    IF NOT (OLD.`period` <=> NEW.`period`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('transport', CONCAT_WS(':', NEW.`gameobject_def_id`), 'period'); END IF;
+  END IF//
+CREATE TRIGGER `vendor_item_insert_edit` AFTER INSERT ON `vendor_item` FOR EACH ROW
+  IF @dmangos_importing IS NULL THEN
+    INSERT IGNORE INTO `dmangos_edit` VALUES ('vendor_item', CONCAT_WS(':', NEW.`creature_def_id`, NEW.`item_id`), '');
+  END IF//
+CREATE TRIGGER `vendor_item_delete_edit` AFTER DELETE ON `vendor_item` FOR EACH ROW
+  IF @dmangos_importing IS NULL THEN
+    INSERT IGNORE INTO `dmangos_edit` VALUES ('vendor_item', CONCAT_WS(':', OLD.`creature_def_id`, OLD.`item_id`), '');
+  END IF//
+CREATE TRIGGER `vendor_item_update_edit` AFTER UPDATE ON `vendor_item` FOR EACH ROW
+  IF @dmangos_importing IS NULL THEN
+    IF NOT (OLD.`creature_def_id` <=> NEW.`creature_def_id`) OR NOT (OLD.`item_id` <=> NEW.`item_id`) THEN
+      INSERT IGNORE INTO `dmangos_edit` VALUES ('vendor_item', CONCAT_WS(':', OLD.`creature_def_id`, OLD.`item_id`), '');
+      INSERT IGNORE INTO `dmangos_edit` VALUES ('vendor_item', CONCAT_WS(':', NEW.`creature_def_id`, NEW.`item_id`), '');
+    END IF;
+    IF NOT (OLD.`max_count` <=> NEW.`max_count`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('vendor_item', CONCAT_WS(':', NEW.`creature_def_id`, NEW.`item_id`), 'max_count'); END IF;
+    IF NOT (OLD.`restock_seconds` <=> NEW.`restock_seconds`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('vendor_item', CONCAT_WS(':', NEW.`creature_def_id`, NEW.`item_id`), 'restock_seconds'); END IF;
+    IF NOT (OLD.`slot` <=> NEW.`slot`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('vendor_item', CONCAT_WS(':', NEW.`creature_def_id`, NEW.`item_id`), 'slot'); END IF;
+    IF NOT (OLD.`extended_cost` <=> NEW.`extended_cost`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('vendor_item', CONCAT_WS(':', NEW.`creature_def_id`, NEW.`item_id`), 'extended_cost'); END IF;
+    IF NOT (OLD.`condition_id` <=> NEW.`condition_id`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('vendor_item', CONCAT_WS(':', NEW.`creature_def_id`, NEW.`item_id`), 'condition_id'); END IF;
+    IF NOT (OLD.`comment` <=> NEW.`comment`) THEN INSERT IGNORE INTO `dmangos_edit` VALUES ('vendor_item', CONCAT_WS(':', NEW.`creature_def_id`, NEW.`item_id`), 'comment'); END IF;
+  END IF//
+DELIMITER ;
 
 INSERT INTO `dmangos_schema_version` (`version`) VALUES (1);
