@@ -58,8 +58,12 @@ Nullable!CharacterEntry buildCharacterEntry(const ref CharacterRecord record, co
     entry.facialHair = cast(ubyte) record.playerBytes2;
 
     const firstLogin = (record.atLogin & AtLoginFlags.firstLogin) != 0;
-    // A character that has never entered the world is listed at level 0 (shown as 1).
-    entry.level = firstLogin && record.level == 1 ? 0 : record.level;
+    // A character that has never entered the world is listed at level 0, which 1.12's and 2.4.3's clients show as 1;
+    // 3.3.5a's shows the 0, so it is sent its level.
+    static if (imported!"dmangos.clientversion".isWotlk)
+        entry.level = record.level;
+    else
+        entry.level = firstLogin && record.level == 1 ? 0 : record.level;
     entry.zone = record.zone;
     entry.map = record.map;
     entry.x = record.x;
@@ -150,7 +154,8 @@ unittest
     const entry = buildCharacterEntry(warrior, data).get;
     assert(entry.guid == 7 && entry.name == "Anduin");
     assert(entry.skin == 1 && entry.face == 2 && entry.hairStyle == 3 && entry.hairColor == 4 && entry.facialHair == 5);
-    assert(entry.level == 0 && entry.firstLogin == 1, "an unplayed level-1 character is listed at level 0");
+    assert(entry.level == (imported!"dmangos.clientversion".isWotlk ? 1 : 0) && entry.firstLogin == 1,
+        "an unplayed level-1 character is listed at level 0 (3.3.5a: 1)");
     assert(entry.flags == CharacterFlags.hideHelm);
     assert(entry.equipment[3] == EquipmentDisplay(9891, 4));
     assert(entry.equipment[8] == EquipmentDisplay(1542, 13));

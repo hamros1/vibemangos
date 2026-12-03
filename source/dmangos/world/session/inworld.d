@@ -897,6 +897,15 @@ private:
             }
         }
 
+        static if (imported!"dmangos.clientversion".isWotlk) // energy and rage at every update, as 3.3.5a's client shows
+            if (player.deathState == DeathState.alive && player.regeneratePowerSmoothly(cast(uint) elapsed.total!"msecs",
+                    config.rateRageLoss, config.rateEnergy, melee.inCombat))
+            {
+                flushPlayerChanges();
+                if (auto group = groups.of(player.guid))
+                    group.updatePlayerOutOfRange(this, GroupUpdate.currentPower);
+            }
+
         if (restTimer.update(elapsed) && restTimer.consume())
         {
             const now = env.unixTime;
