@@ -20,7 +20,7 @@
  */
 module dmangos.world.instances.bgqueue;
 
-import core.time : Duration, MonoTime, hnsecs, msecs, seconds;
+import core.time : Duration, MonoTime, hnsecs, minutes, msecs, seconds;
 
 import dmangos.bytes : ByteWriter;
 import dmangos.cluster.services : Call, Service, ServiceKind;
@@ -34,10 +34,41 @@ enum BattlegroundType : ubyte
     alteracValley = 1,
     warsongGulch = 2,
     arathiBasin = 3,
+    nagrandArena = 4,     /// 2.4.3's arenas (`BattlemasterList.dbc`)
+    bladesEdgeArena = 5,
+    allArenas = 6,        /// what an arena battlemaster queues for: a match goes to one of the three
+    ruinsOfLordaeron = 8,
 }
 
+/// The types each version knows (an array's length; 2.4.3's 7, the Eye of the Storm, is not played yet).
+enum uint battlegroundTypeCount = imported!"dmangos.clientversion".isTbc ? 9 : 4;
+
 /// Each type's map.
-immutable uint[4] battlegroundMaps = [0, 30, 489, 529];
+immutable uint[battlegroundTypeCount] battlegroundMaps = () {
+    uint[battlegroundTypeCount] maps;
+    static if (imported!"dmangos.clientversion".isTbc)
+        maps = [0, 30, 489, 529, 559, 562, 0, 0, 572];
+    else
+        maps = [0, 30, 489, 529];
+    return maps;
+}();
+
+/// 2.4.3: the arenas a match may go to, one at random (CMaNGOS-tbc `pickRandomArena`).
+immutable BattlegroundType[3] arenaMaps = [BattlegroundType.nagrandArena, BattlegroundType.bladesEdgeArena,
+    BattlegroundType.ruinsOfLordaeron];
+
+/// Whether `type` is an arena (or the queue for them).
+bool isArena(BattlegroundType type) pure nothrow @nogc @safe
+{
+    return type == BattlegroundType.nagrandArena || type == BattlegroundType.bladesEdgeArena
+        || type == BattlegroundType.allArenas || type == BattlegroundType.ruinsOfLordaeron;
+}
+
+/// The rated arena queue's rating window, and how long a team waits before it is matched with any (CMaNGOS-tbc's
+/// `Arena.MaxRatingDifference` and `Arena.RatingDiscardTimer` defaults: Blizzard never published its own).
+enum uint arenaRatingWindow = 150;
+/// ditto
+enum Duration arenaRatingDiscard = 10.minutes;
 
 /**
  * How the client names a battleground: 1.12 by its map; 2.4.3 by its `BattlemasterList.dbc` id, which is the type
@@ -52,7 +83,8 @@ uint battlegroundWireId(BattlegroundType type) pure nothrow @nogc @safe
 BattlegroundType battlegroundOfWireId(uint id) pure nothrow @nogc @safe
 {
     static if (imported!"dmangos.clientversion".isTbc)
-        return id > 0 && id < battlegroundMaps.length ? cast(BattlegroundType) id : BattlegroundType.none;
+        return id > 0 && id < battlegroundMaps.length && (battlegroundMaps[id] || id == BattlegroundType.allArenas)
+            ? cast(BattlegroundType) id : BattlegroundType.none;
     else
         return battlegroundOfMap(id);
 }
@@ -61,7 +93,7 @@ BattlegroundType battlegroundOfWireId(uint id) pure nothrow @nogc @safe
 BattlegroundType battlegroundOfMap(uint map) pure nothrow @nogc @safe
 {
     foreach (i, m; battlegroundMaps)
-        if (m == map && i)
+        if (m == map && m && i) // (a type of no map, `allArenas`, is no map's)
             return cast(BattlegroundType) i;
     return BattlegroundType.none;
 }
@@ -141,6 +173,7 @@ final class BattlegroundQueue
         uint instance;   /// invited to or inside
         Waiting group;   /// while waiting or invited
         ubyte team;      /// inside, for retries of the accepted invitation
+        ubyte arenaType; /// 2.4.3: an arena queue's size (2, 3, 5); the queue is `allArenas` and this
     }
 
     /// Players who queued together.
@@ -155,6 +188,10 @@ final class BattlegroundQueue
         uint invitedTo;       /// 0: not invited
         MonoTime inviteEnds;
         bool reminded;
+        ubyte arenaType;      /// 2.4.3: an arena group's size (0: a battleground's)
+        bool rated;           /// ... for a rated match, as arena team `arenaTeam` (of the first player's realm)
+        uint arenaTeam;
+        uint rating;          /// the rating it is matched by
     }
 
     /// A copy of a battleground, as the queue knows it.
@@ -168,6 +205,17 @@ final class BattlegroundQueue
         BattlegroundStatus status;
         MonoTime made;
         ulong mapEpoch;         /// the map grant which reported the live copy
+        ArenaMatch arena;       /// 2.4.3: an arena's match (`arenaType` 0: a battleground)
+    }
+
+    /// An arena match: its size, whether rated, and each side's team (gold 0, green 1) and rating.
+    struct ArenaMatch
+    {
+        ubyte arenaType;
+        bool rated;
+        uint[2] teams;
+        uint[2] ratings;
+        uint[2] realms;  /// each team's realm
     }
 
     private
@@ -175,10 +223,10 @@ final class BattlegroundQueue
         Ticket[queueSlots][ulong] tickets;
         ushort[ulong] nodes;
         MonoTime[ulong] lostNodes; // keyed by realm ID and node ID
-        Waiting[][2][bracketCount][4] waiting; // [type][bracket][team]
+        Waiting[][2][bracketCount][battlegroundTypeCount] waiting; // [type][bracket][team]
         Running[uint] running;
-        uint[waitSamples][bracketCount][2][4] waitTimes; // [type][team][bracket]
-        uint[bracketCount][2][4] waitNext;
+        uint[waitSamples][bracketCount][2][battlegroundTypeCount] waitTimes; // [type][team][bracket]
+        uint[bracketCount][2][battlegroundTypeCount] waitNext;
         RealmServiceCheckpoint durable;
     }
 
@@ -240,6 +288,28 @@ final class BattlegroundQueue
         long deadline;
     }
 
+    /// 2.4.3's arena state, after the map epochs (a queue saved before has none): each group's (in the groups'
+    /// order), each player's slots' sizes (in the players' order), each arena copy's match.
+    private static struct SavedArena
+    {
+        static struct Group
+        {
+            ubyte arenaType;
+            bool rated;
+            uint arenaTeam, rating;
+        }
+
+        static struct Copy
+        {
+            uint instance;
+            ArenaMatch match;
+        }
+
+        Group[] groups;
+        ubyte[queueSlots][] slots;
+        Copy[] copies;
+    }
+
     private static struct SavedMapEpoch
     {
         uint instance;
@@ -291,6 +361,23 @@ final class BattlegroundQueue
             if (copy.mapEpoch)
                 epochs ~= SavedMapEpoch(copy.instance, copy.mapEpoch);
         encode(bytes, epochs);
+        SavedArena arena;
+        foreach (ref byBracket; waiting)
+            foreach (ref byTeam; byBracket)
+                foreach (list; byTeam)
+                    foreach (g; list)
+                        arena.groups ~= SavedArena.Group(g.arenaType, g.rated, g.arenaTeam, g.rating);
+        foreach (guid, ref slots; tickets)
+        {
+            ubyte[queueSlots] sizes;
+            foreach (i, ref slot; slots)
+                sizes[i] = slot.arenaType;
+            arena.slots ~= sizes;
+        }
+        foreach (ref copy; running)
+            if (copy.arena.arenaType)
+                arena.copies ~= SavedArena.Copy(copy.instance, copy.arena);
+        encode(bytes, arena);
         return bytes;
     }
 
@@ -345,6 +432,26 @@ final class BattlegroundQueue
                 if (auto copy = stamp.instance in running)
                     copy.mapEpoch = stamp.epoch;
         }
+        if (bytes.length) // queues saved before arenas have none
+        {
+            SavedArena arena;
+            decode(bytes, arena);
+            foreach (i, ref a; arena.groups)
+                if (i + 1 < groups.length)
+                {
+                    groups[i + 1].arenaType = a.arenaType;
+                    groups[i + 1].rated = a.rated;
+                    groups[i + 1].arenaTeam = a.arenaTeam;
+                    groups[i + 1].rating = a.rating;
+                }
+            foreach (i, ref player; state.players)
+                if (i < arena.slots.length)
+                    foreach (j, size; arena.slots[i])
+                        tickets[player.guid][j].arenaType = size;
+            foreach (ref c; arena.copies)
+                if (auto copy = c.instance in running)
+                    copy.arena = c.match;
+        }
         foreach (ref lost; state.lost)
             lostNodes[lost.key] = now + lost.deadline.hnsecs;
         waitTimes = state.waitTimes_;
@@ -386,7 +493,7 @@ final class BattlegroundQueue
     void join(ulong guid, ushort node, ubyte team, uint level, BattlegroundType type, uint desired)
     {
         const t = type in templates;
-        if (t is null || team > 1)
+        if (t is null || team > 1 || isArena(type))
             return;
         nodes[guid] = node;
         tickets.require(guid, (Ticket[queueSlots]).init);
@@ -430,7 +537,7 @@ final class BattlegroundQueue
         BattlegroundType type, uint desired)
     {
         const t = type in templates;
-        if (t is null || team > 1 || players.length == 0)
+        if (t is null || team > 1 || players.length == 0 || isArena(type))
             return JoinError.ok;
         foreach (p; players)
         {
@@ -469,24 +576,84 @@ final class BattlegroundQueue
         return JoinError.ok;
     }
 
+    /**
+     * 2.4.3: players join an arena queue of `arenaType` (2, 3, 5) at an arena battlemaster, alone or as their group
+     * (`asGroup`), for a skirmish or (`rated`) as arena team `arenaTeam` of their realm, matched by `rating`. Their node
+     * has checked the group (its size, its members in the team, Deserter); the queue checks their slots.
+     */
+    JoinError joinArena(const(ulong)[] players, const(ushort)[] playerNodes, ubyte team, uint level, ubyte arenaType,
+        bool rated, uint arenaTeam, uint rating, bool asGroup)
+    {
+      static if (!imported!"dmangos.clientversion".isTbc)
+        return JoinError.ok;
+      else
+      {
+        enum type = BattlegroundType.allArenas;
+        const t = type in templates;
+        if (t is null || team > 1 || players.length == 0 || !arenaType)
+            return JoinError.ok;
+        foreach (p; players)
+        {
+            if (slotOf(p, type, arenaType) >= 0)
+                return JoinError.memberAlreadyInQueue;
+            if (auto mine = p in tickets)
+            {
+                bool free;
+                foreach (ref slot; *mine)
+                    free = free || slot.type == BattlegroundType.none;
+                if (!free)
+                    return JoinError.allQueuesUsed;
+            }
+        }
+        auto g = new Waiting;
+        g.players = players.dup;
+        g.team = team;
+        g.type = type;
+        g.bracket = bracketOf(*t, level);
+        g.joined = clock();
+        g.arenaType = arenaType;
+        g.rated = rated;
+        g.arenaTeam = arenaTeam;
+        g.rating = rating;
+        waiting[type][g.bracket][team] ~= g;
+        foreach (i, p; players)
+        {
+            nodes[p] = i < playerNodes.length ? playerNodes[i] : 0;
+            tickets.require(p, (Ticket[queueSlots]).init);
+            int slot = -1;
+            foreach (j, ref s; tickets[p])
+                if (s.type == BattlegroundType.none && slot < 0)
+                    slot = cast(int) j;
+            tickets[p][slot] = Ticket(type, Stage.queued, 0, g, 0, arenaType);
+            send(p, imported!"dmangos.protocol.battleground".battlefieldStatus(slot, type, 0,
+                BattlegroundStatus.waitQueue, averageWait(type, team, g.bracket), 0, false, arenaOf(arenaType, 0, g)));
+            if (asGroup)
+                send(p, imported!"dmangos.protocol.battleground".groupJoinedBattleground(cast(int) battlegroundWireId(type)));
+        }
+        updateArena(g.bracket, arenaType, rated);
+        return JoinError.ok;
+      }
+    }
+
     /// What `port` answers: where the player goes, if it goes.
     struct Entry
     {
         bool enter;
         uint instance;
         ubyte team;
-        BattlegroundType type;
+        BattlegroundType type;    /// the copy's (an arena's map, not the queue's `allArenas`)
         bool requiresLiveCopy;
+        ArenaMatch arena;         /// 2.4.3: an arena's match
     }
 
     /**
      * `CMSG_BATTLEFIELD_PORT`: player `guid` accepts (`enter`) its invitation to `type`, or leaves
      * that queue. Accepted, the player stays counted in the copy; the answer says which.
      */
-    Entry port(ulong guid, ushort node, BattlegroundType type, bool enter)
+    Entry port(ulong guid, ushort node, BattlegroundType type, bool enter, ubyte arenaType = 0)
     {
         nodes[guid] = node;
-        const slot = slotOf(guid, type);
+        const slot = slotOf(guid, type, arenaType);
         if (slot < 0)
             return Entry.init;
         auto ticket = &tickets[guid][slot];
@@ -501,7 +668,8 @@ final class BattlegroundQueue
         if (ticket.stage == Stage.inside && ticket.instance in running)
         {
             const copy = running[ticket.instance];
-            return Entry(true, ticket.instance, ticket.team, type, copy.mapEpoch || copy.status >= BattlegroundStatus.inProgress);
+            return Entry(true, ticket.instance, ticket.team, copy.type,
+                copy.mapEpoch || copy.status >= BattlegroundStatus.inProgress, copy.arena);
         }
         if (ticket.stage != Stage.invited)
             return Entry.init;
@@ -514,10 +682,11 @@ final class BattlegroundQueue
         }
         const team = ticket.group.team;
         removeFromGroup(guid, ticket.group);
-        *ticket = Ticket(type, Stage.inside, copy.instance, null, team);
+        *ticket = Ticket(type, Stage.inside, copy.instance, null, team, arenaType);
         send(guid, imported!"dmangos.protocol.battleground".battlefieldStatus(slot, type, copy.clientId, BattlegroundStatus.inProgress, 0,
-            sinceMs(copy.made), team == 0));
-        return Entry(true, copy.instance, team, type, copy.mapEpoch || copy.status >= BattlegroundStatus.inProgress);
+            sinceMs(copy.made), team == 0, arenaOf(copy.arena.arenaType, copy.instance)));
+        return Entry(true, copy.instance, team, copy.type, copy.mapEpoch || copy.status >= BattlegroundStatus.inProgress,
+            copy.arena);
     }
 
     /// The client asks for its queues: every slot's state, sent again.
@@ -541,12 +710,12 @@ final class BattlegroundQueue
             {
             case Stage.queued:
                 send(guid, imported!"dmangos.protocol.battleground".battlefieldStatus(cast(uint) i, t.type, 0, BattlegroundStatus.waitQueue,
-                    averageWait(t.type, t.group.team, t.group.bracket), sinceMs(t.group.joined)));
+                    averageWait(t.type, t.group.team, t.group.bracket), sinceMs(t.group.joined), false, arenaOf(t.arenaType, 0, t.group)));
                 break;
             case Stage.invited:
                 const left = t.group.inviteEnds > now ? (t.group.inviteEnds - now).total!"msecs" : 0;
                 send(guid, imported!"dmangos.protocol.battleground".battlefieldStatus(cast(uint) i, t.type, clientIdOf(t.instance),
-                    BattlegroundStatus.waitJoin, cast(uint) left));
+                    BattlegroundStatus.waitJoin, cast(uint) left, 0, false, arenaOf(t.arenaType, t.instance, t.group)));
                 break;
             case Stage.inside:
                 sendMatchStatus(guid, cast(uint) i, t);
@@ -559,7 +728,7 @@ final class BattlegroundQueue
     {
         if (auto copy = ticket.instance in running)
             send(guid, imported!"dmangos.protocol.battleground".battlefieldStatus(slot, ticket.type, copy.clientId, BattlegroundStatus.inProgress,
-                0, sinceMs(copy.made), ticket.team == 0));
+                0, sinceMs(copy.made), ticket.team == 0, arenaOf(ticket.arenaType, ticket.instance)));
     }
 
     /// The player logged out: it leaves every queue (a copy it is in keeps it a while).
@@ -629,12 +798,13 @@ final class BattlegroundQueue
             return;
         if (status == BattlegroundStatus.none)
         {
-            const type = copy.type;
+            const type = copy.arena.arenaType ? BattlegroundType.allArenas : copy.type;
             const bracket = copy.bracket;
+            const arenaType = copy.arena.arenaType;
             running.remove(instance);
             foreach (guid; tickets.keys)
             {
-                const slot = slotOf(guid, type);
+                const slot = slotOf(guid, type, arenaType);
                 if (slot < 0 || tickets[guid][slot].instance != instance)
                     continue;
                 leaveQueue(guid, slot, true, false);
@@ -681,7 +851,8 @@ final class BattlegroundQueue
         if (auto copy = instance in running)
         {
             uint waitingFor;
-            foreach (ref byTeam; waiting[copy.type][copy.bracket])
+            const queue = copy.arena.arenaType ? BattlegroundType.allArenas : copy.type;
+            foreach (ref byTeam; waiting[queue][copy.bracket])
                 foreach (g; byTeam)
                     if (g.invitedTo == instance)
                         waitingFor += cast(uint) g.players.length;
@@ -704,6 +875,11 @@ final class BattlegroundQueue
             foreach (bracket; 0 .. bracketCount)
                 if (waiting[type][bracket][0].length || waiting[type][bracket][1].length)
                     update(cast(BattlegroundType) type, cast(ubyte) bracket);
+        static if (imported!"dmangos.clientversion".isTbc)
+            foreach (bracket; 0 .. bracketCount)
+                foreach (arenaType; imported!"dmangos.world.social.arenateam".arenaTypes)
+                    foreach (rated; [false, true])
+                        updateArena(cast(ubyte) bracket, arenaType, rated);
     }
 
     /// The queue's own time: invitations reminded of and run out.
@@ -725,17 +901,17 @@ final class BattlegroundQueue
                             g.reminded = true; // the reminder of the invitation
                             foreach (p; g.players)
                             {
-                                const slot = slotOf(p, g.type);
+                                const slot = slotOf(p, g.type, g.arenaType);
                                 if (slot >= 0)
                                     send(p, imported!"dmangos.protocol.battleground".battlefieldStatus(slot, g.type, clientIdOf(g.invitedTo),
-                                        BattlegroundStatus.waitJoin, cast(uint)(inviteTime - remindAfter).total!"msecs"));
+                                        BattlegroundStatus.waitJoin, cast(uint)(inviteTime - remindAfter).total!"msecs", 0, false, arenaOf(g.arenaType, g.invitedTo, g)));
                             }
                         }
                     }
         foreach (g; expired) // invitations not accepted in time
             foreach (p; g.players.dup)
             {
-                const slot = slotOf(p, g.type);
+                const slot = slotOf(p, g.type, g.arenaType);
                 if (slot >= 0)
                     leaveQueue(p, slot, true);
                 forgetIfIdle(p);
@@ -751,7 +927,7 @@ final class BattlegroundQueue
 private:
     void pruneLostNode(uint realm, ushort node)
     {
-        bool[bracketCount][4] vacated;
+        bool[bracketCount][battlegroundTypeCount] vacated;
         foreach (guid; nodes.keys)
         {
             if (guid >> 32 != realm || nodes[guid] != node)
@@ -783,11 +959,29 @@ private:
             deliver(guid, nodes.get(guid, 0), packet.opcode, packet.body_);
     }
 
-    int slotOf(ulong guid, BattlegroundType type) const
+    /// What a status says of arena queue `arenaType` (none for a battleground's): rated, and the match's map.
+    imported!"dmangos.protocol.battleground".ArenaStatus arenaOf(ubyte arenaType, uint instance,
+        const Waiting g = null) const
+    {
+        typeof(return) a;
+        if (!arenaType)
+            return a;
+        a.arenaType = arenaType;
+        if (auto copy = instance in running)
+        {
+            a.rated = copy.arena.rated;
+            a.map = battlegroundMaps[copy.type];
+        }
+        else if (g !is null)
+            a.rated = g.rated;
+        return a;
+    }
+
+    int slotOf(ulong guid, BattlegroundType type, ubyte arenaType = 0) const
     {
         if (auto mine = guid in tickets)
             foreach (i, ref t; *mine)
-                if (t.type == type)
+                if (t.type == type && t.arenaType == arenaType)
                     return cast(int) i;
         return -1;
     }
@@ -840,7 +1034,12 @@ private:
                     sendMatchStatus(guid, cast(uint) i, t);
         }
         if (refill && g !is null)
-            update(type, g.bracket);
+        {
+            if (g.arenaType)
+                updateArena(g.bracket, g.arenaType, g.rated);
+            else
+                update(type, g.bracket);
+        }
     }
 
     void removeFromGroup(ulong guid, Waiting g)
@@ -885,13 +1084,13 @@ private:
         *next = (*next + 1) % waitSamples;
         foreach (p; g.players)
         {
-            const slot = slotOf(p, g.type);
+            const slot = slotOf(p, g.type, g.arenaType);
             if (slot < 0)
                 continue;
             tickets[p][slot].stage = Stage.invited;
             tickets[p][slot].instance = copy.instance;
             send(p, imported!"dmangos.protocol.battleground".battlefieldStatus(slot, g.type, copy.clientId, BattlegroundStatus.waitJoin,
-                cast(uint) inviteTime.total!"msecs"));
+                cast(uint) inviteTime.total!"msecs", 0, false, arenaOf(g.arenaType, copy.instance, g)));
         }
     }
 
@@ -899,7 +1098,7 @@ private:
     void update(BattlegroundType type, ubyte bracket)
     {
         const t = type in templates;
-        if (t is null)
+        if (t is null || isArena(type)) // (an arena's queue is `updateArena`'s; its copies take nobody new)
             return;
         auto lists = &waiting[type][bracket];
         // Running copies with room first, the oldest made first.
@@ -947,6 +1146,145 @@ private:
         foreach (team; 0 .. 2)
             foreach (g; pools[team])
                 invite(g, running[instance]);
+    }
+
+    /**
+     * 2.4.3: an arena queue's turn (size `arenaType`, rated or not): two sides matched and sent to a new match on
+     * one of the three arenas, the first side gold, the second green.
+     *
+     * A skirmish's side is groups of one faction (the oldest first) of exactly the size; the two sides may be of
+     * either faction, and of any realm of the battlegroup. A rated match is two teams, the one that waited longest
+     * against the first other whose rating is within `arenaRatingWindow` of its, or any once either waited
+     * `arenaRatingDiscard` (CMaNGOS-tbc `BattleGroundQueueItem::Update`).
+     */
+    void updateArena(ubyte bracket, ubyte arenaType, bool rated)
+    {
+      static if (imported!"dmangos.clientversion".isTbc)
+      {
+        import std.algorithm.sorting : sort;
+        import std.random : uniform;
+
+        enum q = BattlegroundType.allArenas;
+        if (q !in templates)
+            return;
+        const size = testing ? 1 : arenaType;
+        Waiting[][2] byFaction;
+        foreach (team; 0 .. 2)
+            foreach (g; waiting[q][bracket][team])
+                if (!g.invitedTo && g.arenaType == arenaType && g.rated == rated)
+                    byFaction[team] ~= g;
+        Waiting[][] sides;
+        if (rated)
+            sides = ratedPair(byFaction[0] ~ byFaction[1]);
+        else
+        {
+            foreach (team; 0 .. 2)
+                sides ~= completeSides(byFaction[team], size);
+            sides.sort!((a, b) => a[0].joined < b[0].joined);
+        }
+        if (sides.length < 2)
+            return;
+        uint instance;
+        if (newInstanceId is null || !newInstanceId(instance) || instance == 0)
+            return;
+        const map = arenaMaps[uniform(0, arenaMaps.length)];
+        ArenaMatch match;
+        match.arenaType = arenaType;
+        match.rated = rated;
+        foreach (i; 0 .. 2)
+        {
+            match.teams[i] = sides[i][0].arenaTeam;
+            match.ratings[i] = sides[i][0].rating;
+            match.realms[i] = cast(uint)(sides[i][0].players[0] >> 32);
+        }
+        running[instance] = Running(instance, map, bracket, freeClientId(map, bracket), [0, 0],
+            BattlegroundStatus.waitJoin, clock(), 0, match);
+        foreach (ubyte side; 0 .. 2)
+            foreach (g; sides[side])
+            {
+                moveToSide(g, side);
+                invite(g, running[instance]);
+            }
+      }
+    }
+
+    /**
+     * Sides of exactly `size` players from `pool` (one faction's groups, in the order they joined): each the earliest
+     * groups that add up to it, searched in join order (a group that would not fit with the older ones is matched
+     * with others), among the first `searchDepth` groups left.
+     */
+    static Waiting[][] completeSides(Waiting[] pool, uint size)
+    {
+        enum searchDepth = 24;
+        Waiting[][] sides;
+        Waiting[] left = pool.dup;
+        while (true)
+        {
+            Waiting[] chosen;
+            bool find(size_t from, uint count)
+            {
+                if (count == size)
+                    return true;
+                foreach (i; from .. left.length < searchDepth ? left.length : searchDepth)
+                    if (count + left[i].players.length <= size)
+                    {
+                        chosen ~= left[i];
+                        if (find(i + 1, count + cast(uint) left[i].players.length))
+                            return true;
+                        chosen = chosen[0 .. $ - 1];
+                    }
+                return false;
+            }
+            if (size == 0 || !find(0, 0))
+                return sides;
+            sides ~= chosen.dup;
+            Waiting[] rest;
+            foreach (g; left)
+            {
+                bool taken;
+                foreach (c; chosen)
+                    taken = taken || c is g;
+                if (!taken)
+                    rest ~= g;
+            }
+            left = rest;
+        }
+    }
+
+    /// Two rated teams to meet: the longest waiting and the first other in its window (see `updateArena`).
+    Waiting[][] ratedPair(Waiting[] pool)
+    {
+        import std.algorithm.sorting : sort;
+
+        pool.sort!((a, b) => a.joined < b.joined);
+        const now = clock();
+        foreach (i, a; pool)
+            foreach (b; pool[i + 1 .. $])
+            {
+                if (a.arenaTeam == b.arenaTeam && a.players[0] >> 32 == b.players[0] >> 32)
+                    continue;
+                const diff = a.rating > b.rating ? a.rating - b.rating : b.rating - a.rating;
+                if (diff <= arenaRatingWindow || now - a.joined >= arenaRatingDiscard
+                    || now - b.joined >= arenaRatingDiscard || testing)
+                    return [[a], [b]];
+            }
+        return null;
+    }
+
+    /// An arena group put on `side` (0 gold, 1 green): its list in the queue is its side's from now on.
+    void moveToSide(Waiting g, ubyte side)
+    {
+        import std.algorithm.mutation : remove;
+        import std.algorithm.searching : countUntil;
+
+        if (g.team == side)
+            return;
+        auto from = &waiting[g.type][g.bracket][g.team];
+        const j = (*from).countUntil!(x => x is g);
+        if (j >= 0)
+            *from = (*from).remove(j);
+        g.team = side;
+        waiting[g.type][g.bracket][side] ~= g;
     }
 
     uint[] runningOf(BattlegroundType type, ubyte bracket)
@@ -999,6 +1337,20 @@ struct BattlegroundGroupJoin
     uint desired;
 }
 
+/// 2.4.3: players' request to queue for an arena (`BattlegroundQueue.joinArena`).
+struct BattlegroundArenaJoin
+{
+    ulong[] players;
+    ushort[] nodes;
+    ubyte team;
+    ubyte level;
+    ubyte arenaType;
+    bool rated;
+    uint arenaTeam;
+    uint rating;
+    bool asGroup;
+}
+
 /// What `BattlegroundQueueHost.joinGroup` answers: 0, or an `SMSG_GROUP_JOINED_BATTLEGROUND` result.
 struct BattlegroundJoinResult
 {
@@ -1012,6 +1364,7 @@ struct BattlegroundPort
     ushort node;
     ubyte type;
     bool enter;
+    ubyte arenaType; /// 2.4.3: an arena queue's size
 }
 
 /// What `BattlegroundQueueHost.port` answers.
@@ -1022,6 +1375,7 @@ struct BattlegroundEntry
     ubyte team;
     ubyte type;
     bool requiresLiveCopy;
+    BattlegroundQueue.ArenaMatch arena; /// 2.4.3: an arena's match
 }
 
 /// A player's request about all its slots (`status`, `logout`).
@@ -1160,9 +1514,26 @@ struct BattlegroundQueueHost
     ///
     @Call BattlegroundEntry port(const ref BattlegroundPort r)
     {
-        const e = queue.port(r.guid, r.node, cast(BattlegroundType) r.type, r.enter);
+        const e = queue.port(r.guid, r.node, cast(BattlegroundType) r.type, r.enter, r.arenaType);
         queue.durable.save(true, &queue.saveState);
-        return BattlegroundEntry(e.enter, e.instance, e.team, e.type, e.requiresLiveCopy);
+        return BattlegroundEntry(e.enter, e.instance, e.team, e.type, e.requiresLiveCopy, e.arena);
+    }
+
+    /// 2.4.3: what arena match copy `instance` is (its node asks when it makes it).
+    @Call BattlegroundQueue.ArenaMatch arenaMatch(const ref BattlegroundInstance r)
+    {
+        if (auto copy = r.instance in queue.running)
+            return copy.arena;
+        return BattlegroundQueue.ArenaMatch.init;
+    }
+
+    /// 2.4.3: see `BattlegroundQueue.joinArena`.
+    @Call BattlegroundJoinResult joinArena(const ref BattlegroundArenaJoin r)
+    {
+        const error = queue.joinArena(r.players, r.nodes, r.team, r.level, r.arenaType, r.rated, r.arenaTeam, r.rating,
+            r.asGroup);
+        queue.durable.save(true, &queue.saveState);
+        return BattlegroundJoinResult(error);
     }
 
     ///
@@ -1264,10 +1635,20 @@ version (unittest)
 
             auto r = ByteReader(body_);
             r.read!uint;
-            if (r.read!uint == 0)
-                return 0;
-            r.read!ubyte;
-            r.read!uint;
+            static if (imported!"dmangos.clientversion".isTbc)
+            {
+                if (r.read!ulong == 0)
+                    return 0;
+                r.read!uint;
+                r.read!ubyte;
+            }
+            else
+            {
+                if (r.read!uint == 0)
+                    return 0;
+                r.read!ubyte;
+                r.read!uint;
+            }
             return r.read!uint;
         }
     }
@@ -1281,6 +1662,57 @@ version (unittest)
         q.newInstanceId = (out uint id) { id = next++; return true; };
         q.deliver = (ulong guid, ushort, Opcode op, const(ubyte)[] b) { sent ~= Sent(guid, op, b.dup); };
         return q;
+    }
+}
+
+// 2.4.3: a 2v2 skirmish of four players alone, two of each faction: two sides of one faction each, sent to an arena,
+// each player's slot keyed by the size (a 3v3 skirmish queue is another slot). Two rated teams far apart wait; one
+// within the window is matched; the accepted entry names the arena's map and the match.
+unittest
+{
+    static if (imported!"dmangos.clientversion".isTbc)
+    {
+        auto now = MonoTime.currTime;
+        Sent[] sent;
+        auto q = testQueue(now, sent);
+        alias AA = BattlegroundType.allArenas;
+        q.templates[AA] = BattlegroundTemplate(6, 0, 2, 10, 70);
+        assert(q.joinArena([1], [1], 0, 70, 2, false, 0, 0, false) == BattlegroundQueue.JoinError.ok);
+        q.joinArena([2], [1], 1, 70, 2, false, 0, 0, false);
+        q.joinArena([3], [1], 0, 70, 3, false, 0, 0, false);
+        assert(q.copies.length == 0, "one of each faction: no side of two yet");
+        q.joinArena([4], [1], 0, 70, 2, false, 0, 0, false);
+        assert(q.copies.length == 0, "a side of two Alliance players, nobody against them");
+        q.joinArena([5, 6], [1, 1], 1, 70, 2, false, 0, 0, true);
+        assert(q.copies.length == 1, "two sides of two: a match");
+        const copy = q.copies[100];
+        assert(isArena(copy.type) && copy.type != AA && copy.arena.arenaType == 2 && !copy.arena.rated);
+        assert(q.ticketsOf(3)[0].stage == BattlegroundQueue.Stage.queued, "the 3v3 player waits on");
+        assert(q.ticketsOf(1)[0].arenaType == 2 && q.ticketsOf(1)[0].stage == BattlegroundQueue.Stage.invited);
+        assert(q.joinArena([1], [1], 0, 70, 2, false, 0, 0, false)
+            == BattlegroundQueue.JoinError.memberAlreadyInQueue);
+        const e = q.port(5, 1, AA, true, 2);
+        assert(e.enter && e.instance == 100 && e.type == copy.type && e.arena.arenaType == 2);
+        assert(q.port(1, 1, AA, true, 3).enter == false, "not the 3v3 queue's");
+
+        // Rated 3v3: 1500 and 1800 are too far apart; a 1620 team meets the 1500 one, the oldest.
+        q.joinArena([11, 12, 13], [1, 1, 1], 0, 70, 3, true, 7, 1500, true);
+        q.joinArena([21, 22, 23], [1, 1, 1], 1, 70, 3, true, 8, 1800, true);
+        assert(q.copies.length == 1);
+        q.joinArena([31, 32, 33], [1, 1, 1], 0, 70, 3, true, 9, 1620, true);
+        assert(q.copies.length == 2);
+        const rated = q.copies[101];
+        assert(rated.arena.rated && rated.arena.teams == [7, 9] && rated.arena.ratings == [1500, 1620]);
+        assert(q.ticketsOf(21)[0].stage == BattlegroundQueue.Stage.queued);
+        // Past the discard time the 1800 team meets anyone: a 1200 team.
+        now += arenaRatingDiscard;
+        q.joinArena([41, 42, 43], [1, 1, 1], 1, 70, 3, true, 10, 1200, true);
+        assert(q.copies.length == 3 && q.copies[102].arena.teams == [8, 10]);
+        // Its saved state comes back with its arenas.
+        auto restored = testQueue(now, sent);
+        restored.templates[AA] = q.templates[AA];
+        restored.restoreState(q.saveState());
+        assert(restored.copies[101].arena == rated.arena && restored.ticketsOf(3)[0].arenaType == 3);
     }
 }
 
@@ -1441,7 +1873,7 @@ unittest
     assert(invitations.length);
     auto invite = ByteReader(invitations[0].body_);
     assert(invite.read!uint == 1, "the invitation stays in the same client slot");
-    invite.skip(13);
+    invite.skip(imported!"dmangos.clientversion".isTbc ? 21 : 13); // (2.4.3: the word, the copy, rated, status, map)
     assert(invite.read!uint == 19_000, "the client sees the invitation time remaining");
     const accepted = moved.port(2, 2, WS, true);
     assert(accepted.enter && accepted.instance == inside.instance && accepted.team == 0);
@@ -1643,3 +2075,4 @@ unittest
     const entry = recovered.port(20, 1, type, true);
     assert(entry.enter && entry.instance == invited);
 }
+

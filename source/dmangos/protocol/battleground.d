@@ -21,7 +21,7 @@ private enum isTbc = imported!"dmangos.clientversion".isTbc;
  * and the time since it was made. `alliance`: inside, the player's side (2.4.3 shows it).
  */
 Packet battlefieldStatus(uint slot, BattlegroundType type, uint clientInstance, BattlegroundStatus status,
-    uint time1 = 0, uint time2 = 0, bool alliance = false)
+    uint time1 = 0, uint time2 = 0, bool alliance = false, ArenaStatus arena = ArenaStatus.init)
 {
     ByteWriter w;
     w.put(slot);
@@ -37,9 +37,9 @@ Packet battlefieldStatus(uint slot, BattlegroundType type, uint clientInstance, 
     // the copy, whether rated; the map once invited or inside, and the side shown once inside.
     static if (isTbc)
     {
-        w.put(0x0D00UL | ulong(battlegroundWireId(type)) << 16 | 0x1F90UL << 48);
+        w.put(arena.arenaType | 0x0D00UL | ulong(battlegroundWireId(type)) << 16 | 0x1F90UL << 48);
         w.put(clientInstance);
-        w.put(ubyte(0));
+        w.put(ubyte(arena.rated)); // (the minimap's icon: 1 an arena's)
     }
     else
     {
@@ -56,12 +56,12 @@ Packet battlefieldStatus(uint slot, BattlegroundType type, uint clientInstance, 
         break;
     case BattlegroundStatus.waitJoin:
         static if (isTbc)
-            w.put(battlegroundMaps[type]);
+            w.put(arena.map ? arena.map : battlegroundMaps[type]);
         w.put(time1);
         break;
     case BattlegroundStatus.inProgress:
         static if (isTbc)
-            w.put(battlegroundMaps[type]);
+            w.put(arena.map ? arena.map : battlegroundMaps[type]);
         w.put(time1);
         w.put(time2);
         static if (isTbc)
@@ -71,6 +71,14 @@ Packet battlefieldStatus(uint slot, BattlegroundType type, uint clientInstance, 
         break;
     }
     return Packet(Opcode.SMSG_BATTLEFIELD_STATUS, w.data);
+}
+
+/// 2.4.3: what a status says of an arena queue: its size, whether rated, the map of the match once there is one.
+struct ArenaStatus
+{
+    ubyte arenaType;
+    bool rated;
+    uint map;
 }
 
 /// `SMSG_BATTLEFIELD_LIST`: battlemaster `battlemaster`'s copies of `type` (their client ids).
@@ -117,16 +125,38 @@ struct ScoreRow
     uint rank; /// the honor rank shown
     uint killingBlows, honorableKills, deaths, bonusHonor;
     const(uint)[] extra; /// the battleground's own columns
+    ubyte side;          /// 2.4.3's arenas: 0 gold, 1 green
+}
+
+/// 2.4.3: the arena scoreboard's head: each side's (0 gold, 1 green) team's name, its rating before and after.
+struct ArenaScoreHeader
+{
+    string[2] names;
+    uint[2] oldRatings, newRatings;
 }
 
 /// `MSG_PVP_LOG_DATA`: the scoreboard; `over`: the battle is won, by `winner`.
-Packet pvpLogData(bool over, ubyte winner, const(ScoreRow)[] rows)
+Packet pvpLogData(bool over, ubyte winner, const(ScoreRow)[] rows, const(ArenaScoreHeader)* arena = null)
 {
     ByteWriter w;
     // 2.4.3 (CMaNGOS-tbc and OregonCore `BuildPvpLogDataPacket`): whether an arena's first; no honor rank; the damage
-    // and healing done after the bonus honor (not counted yet: none).
+    // and healing done after the bonus honor (not counted yet: none). An arena's: its teams' ratings and names, by
+    // winner (the green side's first: `Winner` 0), each the rating before and after (the client's
+    // `GetBattlefieldTeamInfo`); its rows the side (1 gold) for the kills, deaths and honor.
     static if (isTbc)
-        w.put(ubyte(0));
+    {
+        w.put(ubyte(arena !is null));
+        if (arena !is null)
+        {
+            foreach (side; [1, 0])
+            {
+                w.put(arena.oldRatings[side]);
+                w.put(arena.newRatings[side]);
+            }
+            w.putCString(arena.names[1].length ? arena.names[1] : "Unknown");
+            w.putCString(arena.names[0].length ? arena.names[0] : "Unknown");
+        }
+    }
     w.put(ubyte(over));
     if (over)
         w.put(winner);
@@ -137,9 +167,14 @@ Packet pvpLogData(bool over, ubyte winner, const(ScoreRow)[] rows)
         static if (!isTbc)
             w.put(r.rank);
         w.put(r.killingBlows);
-        w.put(r.honorableKills);
-        w.put(r.deaths);
-        w.put(r.bonusHonor);
+        if (arena !is null)
+            w.put(ubyte(r.side == 0));
+        else
+        {
+            w.put(r.honorableKills);
+            w.put(r.deaths);
+            w.put(r.bonusHonor);
+        }
         static if (isTbc)
         {
             w.put(0u);
@@ -304,6 +339,15 @@ struct ClientBattlemasterJoin
     uint mapId;
     uint instance;            /// the copy asked for; 0: the first open
     @Optional ubyte asGroup;  /// 1: the whole group
+}
+
+/// `CMSG_BATTLEMASTER_JOIN_ARENA` (2.4.3)
+struct ClientBattlemasterJoinArena
+{
+    ulong battlemaster;
+    ubyte arenaSlot;  /// 0, 1, 2: 2v2, 3v3, 5v5
+    ubyte asGroup;
+    ubyte rated;
 }
 
 /// `CMSG_LEAVE_BATTLEFIELD`: the battleground's map, left out by some clients (the current one).

@@ -6627,8 +6627,9 @@ unittest
             session.spells.castSpell((builder in context.data.spells.spells), SpellTargets(TargetFlags.unit, keeper.guid), false, 0);
         }
         assert(session.spells.comboPoints == 2 && session.spells.comboTarget == keeper.guid);
-        assert(me.values.getByte!PLAYER_FIELD_BYTES(1) == 2 && me.values.get!PLAYER__FIELD_COMBO_TARGET == keeper.guid,
-            "the client sees them");
+        static if (!imported!"dmangos.clientversion".isTbc) // (2.4.3 sends them in their own packet)
+            assert(me.values.getByte!PLAYER_FIELD_BYTES(1) == 2 && me.values.get!PLAYER__FIELD_COMBO_TARGET == keeper.guid,
+                "the client sees them");
         foreach (_; 0 .. 10)
             session.spells.castSpell((builder in context.data.spells.spells), SpellTargets(TargetFlags.unit, keeper.guid), false, 0);
         assert(session.spells.comboPoints <= 5);
