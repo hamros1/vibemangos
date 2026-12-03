@@ -456,6 +456,17 @@ struct SpellRangeEntry
 
 enum spellRangeFormat = imported!"dmangos.clientversion".isTbc ? "nffixxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" : "nffixxxxxxxxxxxxxxxxxx"; ///
 
+/// A `GameObjectDisplayInfo.dbc` record's bounds (2.4.3's: 1.12's has none): the box around the model, in its own
+/// frame, from which the client measures a use (`CGGameObject_C_TypeBase::CheckRange`).
+struct GameObjectDisplayEntry
+{
+    uint id;
+    float[3] boxMin;
+    float[3] boxMax;
+}
+
+enum gameObjectDisplayFormat = "nxxxxxxxxxxxffffff"; ///
+
 /// A `SpellRadius.dbc` record.
 struct SpellRadiusEntry
 {
@@ -890,6 +901,9 @@ final class ClientData
     /// ditto
     @DbcFile(imported!"dmangos.clientversion".isTbc ? "ItemExtendedCost" : "ItemExtendedCost (2.4.3's only)", false)
         DbcStore!(ItemExtendedCostEntry, itemExtendedCostFormat) itemExtendedCosts;
+    /// ditto
+    @DbcFile(imported!"dmangos.clientversion".isTbc ? "GameObjectDisplayInfo" : "GameObjectDisplayInfo (2.4.3's only)",
+        false) DbcStore!(GameObjectDisplayEntry, gameObjectDisplayFormat) gameObjectDisplays;
     @DbcFile("SpellItemEnchantment") DbcStore!(SpellItemEnchantmentEntry, spellItemEnchantmentFormat) spellItemEnchantments;
     @DbcFile("SpellCastTimes") DbcStore!(SpellCastTimesEntry, spellCastTimesFormat) spellCastTimes;
     @DbcFile("SpellDuration") DbcStore!(SpellDurationEntry, spellDurationFormat) spellDurations;
