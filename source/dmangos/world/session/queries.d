@@ -158,8 +158,18 @@ ubyte[] creatureQueryResponse(uint entry, const(CreatureTemplate)* t) pure @safe
     w.put(t.creatureType);
     w.put(t.family);
     w.put(t.rank);
-    w.put(uint(0));
-    w.put(t.petSpellDataId);
+    static if (imported!"dmangos.clientversion".isWotlk)
+    {
+        // 3.3.5a: two kill credits where 2.4.3 has a word and the pet's spell data; after the leader its six quest
+        // items and its movement (TrinityCore 3.3.5's `QueryCreatureResponse`): none of them kept here
+        w.put(uint(0));
+        w.put(uint(0));
+    }
+    else
+    {
+        w.put(uint(0));
+        w.put(t.petSpellDataId);
+    }
     static if (imported!"dmangos.clientversion".isTbc)
     {
         // 2.4.3: its four models, the health and power multipliers, whether it leads its race (CMaNGOS-tbc and
@@ -169,6 +179,9 @@ ubyte[] creatureQueryResponse(uint entry, const(CreatureTemplate)* t) pure @safe
         w.put(t.healthMultiplier);
         w.put(t.powerMultiplier);
         w.put(cast(ubyte) t.racialLeader);
+        static if (imported!"dmangos.clientversion".isWotlk)
+            foreach (_; 0 .. 6 + 1)
+                w.put(uint(0));
     }
     else
     {

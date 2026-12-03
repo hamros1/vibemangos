@@ -778,8 +778,21 @@ struct LiquidTypeEntry
 {
     uint id;
     uint liquidId;
-    uint type;    /// 0 magma, 2 slime, 3 water: which liquid-type bit of the `.map` files it sets
+    uint type;    /// 0 magma, 2 slime, 3 water: which liquid-type bit of the `.map` files it sets (3.3.5a: see `kind`)
     uint spellId;
+
+    /// Which liquid-type bit of the `.map` files it sets (0 magma, 1 ocean, 2 slime, 3 water): 3.3.5a's column is
+    /// its sound bank (0 water, 1 ocean, 2 magma, 3 slime), mapped onto those.
+    @property uint kind() const pure nothrow @nogc @safe
+    {
+        static if (imported!"dmangos.clientversion".isWotlk)
+        {
+            static immutable uint[4] fromSoundBank = [3, 1, 0, 2];
+            return type < fromSoundBank.length ? fromSoundBank[type] : type;
+        }
+        else
+            return type;
+    }
 }
 
 /// 3.3.5a's: its sound bank as the type (0 water, 1 ocean, 2 magma, 3 slime: not 2.4.3's numbers), no liquid id
