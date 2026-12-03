@@ -235,10 +235,10 @@ final class EventAiData
                 data.bySpawn[cast(uint) -key] ~= e;
             ++count;
         }
-        foreach (row; world.query!"SELECT id, position_x, position_y, position_z, orientation, spawntimesecs FROM creature_ai_summons"())
+        foreach (row; world.query!"SELECT id, x, y, z, orientation, duration_seconds FROM creature_ai_summon_spot"())
             data.summons[row.get!uint(0)] = SummonSpot(SummonSpot.Position(row.get!float(1), row.get!float(2), row.get!float(3),
                 row.get!float(4)), row.get!uint(5));
-        foreach (row; world.query!"SELECT id, target_id FROM dbscript_random_templates WHERE type = 0"())
+        foreach (row; world.query!"SELECT id, target_id FROM db_script_random WHERE type = 0"())
             data.textGroups[row.get!uint(0)] ~= cast(uint) row.get!int(1);
         info!"loaded %s creature scripts for %s creatures and %s spawns, %s random text groups"(count,
             data.byCreature.length, data.bySpawn.length, data.textGroups.length);
@@ -260,10 +260,10 @@ final class EventAiData
 }
 
 /// The `creature_ai_scripts` query, in `EventAiEvent` order.
-enum eventAiQuery = "SELECT id, creature_id, event_type, event_inverse_phase_mask, event_chance, event_flags, "
-    ~ "event_param1, event_param2, event_param3, event_param4, event_param5, event_param6, action1_type, "
-    ~ "action1_param1, action1_param2, action1_param3, action2_type, action2_param1, action2_param2, action2_param3, "
-    ~ "action3_type, action3_param1, action3_param2, action3_param3 FROM creature_ai_scripts";
+enum eventAiQuery = "SELECT id, creature_def_id, event_type, event_inverse_phase_mask, event_chance, event_flags, "
+    ~ "event_param_1, event_param_2, event_param_3, event_param_4, event_param_5, event_param_6, action_1_type, "
+    ~ "action_1_param_1, action_1_param_2, action_1_param_3, action_2_type, action_2_param_1, action_2_param_2, action_2_param_3, "
+    ~ "action_3_type, action_3_param_1, action_3_param_2, action_3_param_3 FROM creature_ai_event";
 
 /// An event as it stands for one creature.
 struct EventHolder

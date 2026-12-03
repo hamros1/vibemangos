@@ -152,21 +152,21 @@ struct CreatureTemplate
 }
 
 /// The `creature_template` query that fills `CreatureTemplate`.
-enum creatureTemplateQuery = "SELECT Entry, Name, IFNULL(SubName, ''), MinLevel, MaxLevel, "
-    ~ (imported!"dmangos.clientversion".isTbc ? "DisplayId1, DisplayId2, DisplayId3, DisplayId4, " // (TBC-DB's names)
-        : "ModelId1, ModelId2, ModelId3, ModelId4, ")
-    ~ "Faction, Scale, Family, CreatureType, InhabitType, RacialLeader, NpcFlags, UnitFlags, "
-    ~ "DynamicFlags, ExtraFlags, CreatureTypeFlags, SpeedWalk, SpeedRun, UnitClass, `Rank`, HealthMultiplier, "
-    ~ "PowerMultiplier, MinLevelHealth, MaxLevelHealth, MinLevelMana, MaxLevelMana, MeleeBaseAttackTime, "
-    ~ "RangedBaseAttackTime, PetSpellDataId, MovementType, GossipMenuId, EquipmentTemplateId, "
-    ~ (imported!"dmangos.clientversion".isTbc ? "0, " : "Civilian, ") // (2.4.3's has no `Civilian`: none is)
-    ~ "TrainerType, TrainerSpell, TrainerClass, TrainerRace, TrainerTemplateId, VendorTemplateId, "
-    ~ "DamageMultiplier, DamageVariance, ArmorMultiplier, MinMeleeDmg, MaxMeleeDmg, MinRangedDmg, MaxRangedDmg, "
-    ~ "Armor, MeleeAttackPower, RangedAttackPower, DamageSchool, Detection, Pursuit, Leash, ExperienceMultiplier, "
-    ~ "LootId, MinLootGold, MaxLootGold, SkinningLootId, PickpocketLootId, StaticFlags1, CallForHelp, "
-    ~ "ResistanceHoly, ResistanceFire, ResistanceNature, ResistanceFrost, ResistanceShadow, ResistanceArcane, "
-    ~ "SpellList, MechanicImmuneMask, SchoolImmuneMask, RegenerateStats"
-    ~ (imported!"dmangos.clientversion".isTbc ? ", Expansion" : ", 0") ~ " FROM creature_template";
+enum creatureTemplateQuery = "SELECT id, name, IFNULL(subname, ''), min_level, max_level, "
+    ~ (imported!"dmangos.clientversion".isTbc ? "display_id_1, display_id_2, display_id_3, display_id_4, " // (TBC-DB's names)
+        : "display_id_1, display_id_2, display_id_3, display_id_4, ")
+    ~ "faction, scale, family, creature_type, inhabit_type, racial_leader, npc_flags, unit_flags, "
+    ~ "dynamic_flags, extra_flags, creature_type_flags, speed_walk, speed_run, class, rank, health_multiplier, "
+    ~ "power_multiplier, min_level_health, max_level_health, min_level_mana, max_level_mana, melee_attack_time_ms, "
+    ~ "ranged_attack_time_ms, pet_spell_data_id, movement_type, gossip_menu_id, equipment_template_id, "
+    ~ (imported!"dmangos.clientversion".isTbc ? "0, " : "civilian, ") // (2.4.3's has no `Civilian`: none is)
+    ~ "trainer_type, trainer_spell, trainer_class, trainer_race, trainer_template_id, vendor_template_id, "
+    ~ "damage_multiplier, damage_variance, armor_multiplier, min_melee_damage, max_melee_damage, min_ranged_damage, max_ranged_damage, "
+    ~ "armor, melee_attack_power, ranged_attack_power, damage_school, detection, pursuit, leash, experience_multiplier, "
+    ~ "loot_id, loot_min_copper, loot_max_copper, skinning_loot_id, pickpocket_loot_id, static_flags_1, call_for_help, "
+    ~ "resistance_holy, resistance_fire, resistance_nature, resistance_frost, resistance_shadow, resistance_arcane, "
+    ~ "spell_list, mechanic_immune_mask, school_immune_mask, regenerate_stats"
+    ~ (imported!"dmangos.clientversion".isTbc ? ", expansion" : ", 0") ~ " FROM creature_def";
 
 /// When a summoned creature goes (`none`: not a summon).
 enum TempSpawnType : ubyte

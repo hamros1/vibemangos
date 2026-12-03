@@ -168,7 +168,7 @@ struct LootStores
 }
 
 /// The columns every `*_loot_template` query selects, in `LootStoreItem` order after the id.
-enum lootColumns = "entry, item, ChanceOrQuestChance, groupid, mincountOrRef, maxcount, condition_id";
+enum lootColumns = "loot_id, item_id, chance_percent, group_id, min_count_or_reference, max_count, condition_id";
 
 /// A row from those columns.
 LootStoreItem lootRow(uint item, float chanceOrQuestChance, uint group, int mincountOrRef, uint maxCount,

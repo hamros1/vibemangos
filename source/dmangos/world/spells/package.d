@@ -213,34 +213,36 @@ struct SpellProcEvent
 }
 
 /// `spell_template`'s columns of a spell's effects, in `SpellRow` order.
-enum spellQuery = "SELECT Id, Attributes, AttributesEx, AttributesEx2, Stances, "
-    ~ "CasterAuraState, Reagent1, Reagent2, Reagent3, Reagent4, Reagent5, Reagent6, Reagent7, Reagent8, "
-    ~ "Effect1, Effect2, Effect3, EffectBasePoints1, EffectBasePoints2, EffectBasePoints3, "
-    ~ "EffectBaseDice1, EffectBaseDice2, EffectBaseDice3, EffectImplicitTargetA1, EffectImplicitTargetA2, "
-    ~ "EffectImplicitTargetA3, EffectItemType1, EffectItemType2, EffectItemType3, EffectMiscValue1, "
-    ~ "EffectMiscValue2, EffectMiscValue3, EffectTriggerSpell1, EffectTriggerSpell2, EffectTriggerSpell3, Category, RecoveryTime, "
-    ~ "CategoryRecoveryTime, EquippedItemClass, EquippedItemSubClassMask, SpellLevel "
-    ~ "FROM spell_template";
+enum spellQuery = "SELECT id, attributes, attributes_ex, attributes_ex_2, stances, "
+    ~ "caster_aura_state, reagent_1, reagent_2, reagent_3, reagent_4, reagent_5, reagent_6, reagent_7, reagent_8, "
+    ~ "effect_1, effect_2, effect_3, effect_base_points_1, effect_base_points_2, effect_base_points_3, "
+    ~ "effect_base_dice_1, effect_base_dice_2, effect_base_dice_3, effect_implicit_target_a_1, effect_implicit_target_a_2, "
+    ~ "effect_implicit_target_a_3, effect_item_type_1, effect_item_type_2, effect_item_type_3, effect_misc_value_1, "
+    ~ "effect_misc_value_2, effect_misc_value_3, effect_trigger_spell_1, effect_trigger_spell_2, effect_trigger_spell_3, category, recovery_time, "
+    ~ "category_recovery_time, equipped_item_class, equipped_item_sub_class_mask, spell_level "
+    ~ "FROM spell_override";
 
+/// A spell's school index from its mask (Spell.dbc's reader does it itself: `tbcspells`).
+private enum schoolColumn = imported!"dmangos.clientversion".isTbc ? "school_mask" : "CAST(LOG2(school_mask) AS UNSIGNED)";
 /// `spell_template`'s casting columns, in `SpellCastRow` order.
-enum spellCastQuery = "SELECT Id, SpellName, School, Dispel, Mechanic, AttributesEx3, StancesNot, Targets, "
-    ~ "TargetCreatureType, RequiresSpellFocus, TargetAuraState, CastingTimeIndex, InterruptFlags, AuraInterruptFlags, "
-    ~ "ChannelInterruptFlags, ProcFlags, ProcChance, ProcCharges, MaxLevel, BaseLevel, DurationIndex, PowerType, "
-    ~ "ManaCost, ManaCostPerlevel, ManaPerSecond, ManaPerSecondPerLevel, RangeIndex, Speed, StackAmount, "
-    ~ "ReagentCount1, ReagentCount2, ReagentCount3, ReagentCount4, ReagentCount5, ReagentCount6, ReagentCount7, "
-    ~ "ReagentCount8, EffectDieSides1, EffectDieSides2, EffectDieSides3, EffectDicePerLevel1, EffectDicePerLevel2, "
-    ~ "EffectDicePerLevel3, EffectRealPointsPerLevel1, EffectRealPointsPerLevel2, EffectRealPointsPerLevel3, "
-    ~ "EffectImplicitTargetB1, EffectImplicitTargetB2, EffectImplicitTargetB3, EffectRadiusIndex1, "
-    ~ "EffectRadiusIndex2, EffectRadiusIndex3, EffectApplyAuraName1, EffectApplyAuraName2, EffectApplyAuraName3, "
-    ~ "EffectAmplitude1, EffectAmplitude2, EffectAmplitude3, EffectMultipleValue1, EffectMultipleValue2, "
-    ~ "EffectMultipleValue3, EffectChainTarget1, EffectChainTarget2, EffectChainTarget3, "
-    ~ "EffectPointsPerComboPoint1, EffectPointsPerComboPoint2, EffectPointsPerComboPoint3, SpellVisual, SpellIconID, "
-    ~ "ManaCostPercentage, StartRecoveryCategory, StartRecoveryTime, MaxTargetLevel, SpellFamilyName, "
-    ~ "SpellFamilyFlags, MaxAffectedTargets, DmgClass, PreventionType, DmgMultiplier1, DmgMultiplier2, "
-    ~ "DmgMultiplier3, EffectMechanic1, EffectMechanic2, EffectMechanic3, Totem1, Totem2, AttributesServerside, AttributesEx4"
+enum spellCastQuery = "SELECT id, spell_name, " ~ schoolColumn ~ ", dispel, mechanic, attributes_ex_3, stances_not, targets, "
+    ~ "target_creature_type, requires_spell_focus, target_aura_state, casting_time_index, interrupt_flags, aura_interrupt_flags, "
+    ~ "channel_interrupt_flags, proc_flags, proc_chance, proc_charges, max_level, base_level, duration_index, power_type, "
+    ~ "mana_cost, mana_cost_per_level, mana_per_second, mana_per_second_per_level, range_index, speed, stack_amount, "
+    ~ "reagent_count_1, reagent_count_2, reagent_count_3, reagent_count_4, reagent_count_5, reagent_count_6, reagent_count_7, "
+    ~ "reagent_count_8, effect_die_sides_1, effect_die_sides_2, effect_die_sides_3, effect_dice_per_level_1, effect_dice_per_level_2, "
+    ~ "effect_dice_per_level_3, effect_real_points_per_level_1, effect_real_points_per_level_2, effect_real_points_per_level_3, "
+    ~ "effect_implicit_target_b_1, effect_implicit_target_b_2, effect_implicit_target_b_3, effect_radius_index_1, "
+    ~ "effect_radius_index_2, effect_radius_index_3, effect_apply_aura_name_1, effect_apply_aura_name_2, effect_apply_aura_name_3, "
+    ~ "effect_amplitude_1, effect_amplitude_2, effect_amplitude_3, effect_multiple_value_1, effect_multiple_value_2, "
+    ~ "effect_multiple_value_3, effect_chain_target_1, effect_chain_target_2, effect_chain_target_3, "
+    ~ "effect_points_per_combo_point_1, effect_points_per_combo_point_2, effect_points_per_combo_point_3, spell_visual, spell_icon_id, "
+    ~ "mana_cost_percentage, start_recovery_category, start_recovery_time, max_target_level, spell_family_name, "
+    ~ "spell_family_flags, max_affected_targets, damage_class, prevention_type, damage_multiplier_1, damage_multiplier_2, "
+    ~ "damage_multiplier_3, effect_mechanic_1, effect_mechanic_2, effect_mechanic_3, totem_1, totem_2, attributes_serverside, attributes_ex_4"
     // (2.4.3's Spell.dbc has a second misc value: a summon's properties, a stat's spell power's stat; 1.12's none)
-    ~ (imported!"dmangos.clientversion".isTbc ? ", EffectMiscValueB1, EffectMiscValueB2, EffectMiscValueB3" : ", 0, 0, 0")
-    ~ " FROM spell_template";
+    ~ (imported!"dmangos.clientversion".isTbc ? ", effect_misc_value_b_1, effect_misc_value_b_2, effect_misc_value_b_3" : ", 0, 0, 0")
+    ~ " FROM spell_override";
 
 /// One row of `spellCastQuery` (flat, for `Row.as`).
 struct SpellCastRow
@@ -497,19 +499,19 @@ final class SpellData
                 if (auto spell = data.spells.edit(row.id))
                     spell.casting = row.toInfo();
         }
-        foreach (row; world.query!"SELECT entry, effectId, SpellFamilyMask FROM spell_affect"())
+        foreach (row; world.query!"SELECT spell_id, effect_id, spell_family_mask FROM spell_affect"())
             if (auto spell = data.spells.edit(row.get!uint(0)))
                 if (row.get!uint(1) < 3)
                     spell.casting.affectMask[row.get!uint(1)] = row.get!ulong(2);
         foreach (ref fix; affectMaskFixes)
             if (auto spell = data.spells.edit(fix.spell))
                 spell.casting.affectMask[fix.effect] = fix.mask;
-        foreach (row; world.query!("SELECT entry, SchoolMask, SpellFamilyName, SpellFamilyMask0, SpellFamilyMask1, "
-                ~ "SpellFamilyMask2, procFlags, procEx, ppmRate, CustomChance, Cooldown FROM spell_proc_event")())
+        foreach (row; world.query!("SELECT spell_id, school_mask, spell_family_name, spell_family_mask_0, spell_family_mask_1, "
+                ~ "spell_family_mask_2, proc_flags, proc_ex, ppm_rate, custom_chance, cooldown_seconds FROM spell_proc")())
             data.procEvents[row.get!uint(0)] = SpellProcEvent(row.get!uint(1), row.get!uint(2),
                 [row.get!ulong(3), row.get!ulong(4), row.get!ulong(5)], row.get!uint(6), row.get!uint(7),
                 row.get!float(8), row.get!float(9), row.get!uint(10));
-        foreach (row; world.query!"SELECT entry, Threat, multiplier, ap_bonus FROM spell_threat"())
+        foreach (row; world.query!"SELECT spell_id, threat, multiplier, attack_power_bonus FROM spell_threat"())
             if (auto spell = data.spells.edit(row.get!uint(0)))
             {
                 spell.casting.threatFlat = row.get!int(1);
@@ -530,8 +532,8 @@ final class SpellData
                 unknown);
 
         SpellChainRow[] chainRows = world.queryAs!(SpellChainRow,
-            "SELECT spell_id, prev_spell, first_spell, `rank`, req_spell FROM spell_chain")();
-        LearnRow[] learnRows = world.queryAs!(LearnRow, "SELECT entry, SpellID, Active FROM spell_learn_spell")();
+            "SELECT spell_id, previous_spell_id, first_spell_id, rank, required_spell_id FROM spell_chain")();
+        LearnRow[] learnRows = world.queryAs!(LearnRow, "SELECT spell_id, learned_spell_id, active FROM spell_learn_spell")();
         data.build(client, chainRows, learnRows);
         data.fillThreatRanks();
         info!"loaded %s spells, %s spell chain nodes, %s spell-learn links, %s spell-learn skills"(

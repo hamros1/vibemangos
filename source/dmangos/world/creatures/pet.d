@@ -588,7 +588,7 @@ struct PetData
     static PetData load(Db)(Db world)
     {
         PetData d;
-        foreach (row; world.query!"SELECT creature_entry, level, hp, mana, armor, str, agi, sta, inte, spi FROM pet_levelstats"())
+        foreach (row; world.query!"SELECT creature_def_id, level, health, mana, armor, strength, agility, stamina, intellect, spirit FROM pet_level_stats"())
         {
             PetLevelStats s;
             s.health = row.get!uint(2);
@@ -598,11 +598,11 @@ struct PetData
                 s.stats[i] = row.get!uint(5 + i);
             d.levelStats.require(row.get!uint(0), null)[row.get!uint(1)] = s;
         }
-        foreach (row; world.query!"SELECT entry, Spell1, Spell2, Spell3, Spell4 FROM petcreateinfo_spell"())
+        foreach (row; world.query!"SELECT creature_def_id, spell_1, spell_2, spell_3, spell_4 FROM pet_create_spell"())
             d.createSpells[row.get!uint(0)] = [row.get!uint(1), row.get!uint(2), row.get!uint(3), row.get!uint(4)];
-        foreach (row; world.query!"SELECT spell, pet, aura FROM spell_pet_auras"())
+        foreach (row; world.query!"SELECT spell_id, pet_creature_def_id, aura_spell_id FROM spell_pet_aura"())
             d.petAuras.require(row.get!uint(0))[row.get!uint(1)] = row.get!uint(2);
-        foreach (row; world.query!"SELECT word, entry, half FROM pet_name_generation"())
+        foreach (row; world.query!"SELECT word, creature_def_id, half FROM pet_name_part"())
             d.nameParts.require(row.get!uint(1))[row.get!uint(2) ? 1 : 0] ~= row.get!string(0);
         return d;
     }

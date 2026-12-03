@@ -49,10 +49,9 @@ enum DbScriptType : ubyte
     creatureMovement,
 }
 
-/// The tables, by `DbScriptType` (one per member: the array's length is the enum's).
-immutable string[DbScriptType.max + 1] dbScriptTables = ["dbscripts_on_quest_start", "dbscripts_on_quest_end", "dbscripts_on_gossip",
-    "dbscripts_on_relay", "dbscripts_on_creature_death", "dbscripts_on_go_use", "dbscripts_on_go_template_use",
-    "dbscripts_on_event", "dbscripts_on_spell", "dbscripts_on_creature_movement"];
+/// `db_script`'s kinds, by `DbScriptType` (one per member: the array's length is the enum's).
+immutable string[DbScriptType.max + 1] dbScriptKinds = ["quest_start", "quest_end", "gossip", "relay", "creature_death", "gameobject_use",
+    "gameobject_def_use", "event", "spell", "creature_movement"];
 
 /// `ScriptCommand`: the commands this server runs.
 enum ScriptCommand : uint
@@ -231,9 +230,9 @@ final class DbScriptData
         static foreach (type; 0 .. DbScriptType.max + 1)
         {{
             DbScriptStep[][uint] byId;
-            enum query = "SELECT id, delay, priority, command, datalong, datalong2, datalong3, buddy_entry, "
-                ~ "search_radius, data_flags, dataint, dataint2, dataint3, dataint4, x, y, z, o, condition_id FROM "
-                ~ dbScriptTables[type] ~ " ORDER BY id, delay, priority";
+            enum query = "SELECT id, delay, priority, command, data_long_1, data_long_2, data_long_3, "
+                ~ "buddy_creature_def_id, search_radius, data_flags, data_int_1, data_int_2, data_int_3, data_int_4, x, y, "
+                ~ "z, orientation, condition_id FROM db_script WHERE kind = '" ~ dbScriptKinds[type] ~ "' ORDER BY id, step";
             foreach (row; world.query!query())
             {
                 DbScriptStep s;
@@ -264,9 +263,9 @@ final class DbScriptData
             foreach (id, steps; byId)
                 data.scripts[type][id] = steps;
         }}
-        foreach (row; world.query!"SELECT id, target_id FROM dbscript_random_templates WHERE type = 1"())
+        foreach (row; world.query!"SELECT id, target_id FROM db_script_random WHERE type = 1"())
             data.relayGroups[row.get!uint(0)] ~= row.get!uint(1);
-        foreach (row; world.query!"SELECT Entry, RelayId FROM creature_spawn_data_template WHERE RelayId <> 0"())
+        foreach (row; world.query!"SELECT id, relay_id FROM creature_spawn_data_def WHERE relay_id <> 0"())
             data.summonRelays[row.get!uint(0)] = row.get!uint(1);
         info!"%s database script steps"(count);
         return data;

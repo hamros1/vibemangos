@@ -1768,7 +1768,7 @@ abstract class MySqlWorldDatabaseBase : WorldDatabase, WriteLedger
     }
     uint createCreatureSpawn(const ref CreatureSpawn s)
     {
-        return worldSpawnId!"creature"(storeCreatureSpawn!true(s));
+        return worldSpawnId!"creature_spawn"(storeCreatureSpawn!true(s));
     }
 
     private void prepareTemporaryCounters()
@@ -1796,7 +1796,7 @@ abstract class MySqlWorldDatabaseBase : WorldDatabase, WriteLedger
 
     Nullable!CreatureSpawn savedCreatureSpawn(uint guid)
     {
-        const rows = world.queryAs!(CreatureSpawn, creatureSpawnQuery ~ " WHERE guid = ? AND id <> 0")(guid);
+        const rows = world.queryAs!(CreatureSpawn, creatureSpawnQuery ~ " WHERE id = ? AND def_id <> 0")(guid);
         return rows.length ? nullable(cast(CreatureSpawn) rows[0]) : Nullable!CreatureSpawn.init;
     }
 
@@ -1805,7 +1805,7 @@ abstract class MySqlWorldDatabaseBase : WorldDatabase, WriteLedger
         import std.math : isFinite;
 
         if (world.query!("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() "
-            ~ "AND table_name IN ('creature', 'creature_movement') AND engine='InnoDB'")()[0].get!uint(0) != 2)
+            ~ "AND table_name IN ('creature_spawn', 'creature_spawn_waypoint') AND engine='InnoDB'")()[0].get!uint(0) != 2)
             return false;
         import std.algorithm.searching : canFind;
         const extended = world.query!("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() "
@@ -1815,21 +1815,21 @@ abstract class MySqlWorldDatabaseBase : WorldDatabase, WriteLedger
         bool saved;
         world.transaction({
             saved = false;
-            if (!world.query!"SELECT guid FROM creature WHERE guid=? FOR UPDATE"(spawn).length)
+            if (!world.query!"SELECT id FROM creature_spawn WHERE id=? FOR UPDATE"(spawn).length)
                 return;
-            world.execute!"DELETE FROM creature_movement WHERE Id=?"(spawn);
+            world.execute!"DELETE FROM creature_spawn_waypoint WHERE creature_spawn_id=?"(spawn);
             if (extended)
                 world.execute!"DELETE FROM dmangos_gm_waypoint WHERE spawn=?"(spawn);
             foreach (ref node; nodes)
             {
-                world.execute!("INSERT INTO creature_movement (Id, Point, PositionX, PositionY, PositionZ, Orientation, WaitTime, ScriptId) "
+                world.execute!("INSERT INTO creature_spawn_waypoint (creature_spawn_id, point, x, y, z, orientation, wait_ms, script_id) "
                     ~ "VALUES (?, ?, ?, ?, ?, ?, ?, ?)")(spawn, node.point, node.x, node.y, node.z,
                     node.orientation.isFinite ? node.orientation : 100.0f, node.delay, node.scriptId);
                 if (node.gait || node.emote || node.model)
                     world.execute!("INSERT INTO dmangos_gm_waypoint (spawn,point,gait,emote,model) "
                         ~ "VALUES (?,?,?,?,?)")(spawn, node.point, cast(uint) node.gait, node.emote, node.model);
             }
-            world.execute!"UPDATE creature SET MovementType=? WHERE guid=?"(cast(uint) mode, spawn);
+            world.execute!"UPDATE creature_spawn SET movement_type=? WHERE id=?"(cast(uint) mode, spawn);
             saved = true;
         });
         return saved;
@@ -1845,14 +1845,14 @@ abstract class MySqlWorldDatabaseBase : WorldDatabase, WriteLedger
             saved = false;
             if (!world.query!"SELECT leader FROM dmangos_gm_spawn_link WHERE follower=0 FOR UPDATE"().length)
                 return;
-            const found = world.query!("SELECT COUNT(*) FROM creature WHERE guid=? OR (guid=? "
-                ~ "AND map=(SELECT map FROM creature WHERE guid=?))")(follower, leader, follower);
+            const found = world.query!("SELECT COUNT(*) FROM creature_spawn WHERE id=? OR (id=? "
+                ~ "AND map=(SELECT map FROM creature_spawn WHERE id=?))")(follower, leader, follower);
             if (found[0].get!uint(0) != (leader ? 2 : 1))
                 return;
             // Merge authored and original links in one read after acquiring the edit lock.
             uint[uint] masters;
-            foreach (row; world.query!("SELECT c.guid, COALESCE(g.leader,c.master_guid) FROM creature_linking c "
-                ~ "LEFT JOIN dmangos_gm_spawn_link g ON g.follower=c.guid UNION "
+            foreach (row; world.query!("SELECT c.creature_spawn_id, COALESCE(g.leader,c.master_creature_spawn_id) FROM creature_spawn_link c "
+                ~ "LEFT JOIN dmangos_gm_spawn_link g ON g.follower=c.creature_spawn_id UNION "
                 ~ "SELECT follower, leader FROM dmangos_gm_spawn_link WHERE follower<>0")())
                 masters[row.get!uint(0)] = row.get!uint(1);
             bool[uint] visited;
@@ -1876,8 +1876,8 @@ abstract class MySqlWorldDatabaseBase : WorldDatabase, WriteLedger
         bool saved;
         world.transaction({
             saved = false;
-            auto rows = world.query!("SELECT Position, SpellId FROM creature_spell_list WHERE Id=? "
-                ~ "ORDER BY Position FOR UPDATE")(list);
+            auto rows = world.query!("SELECT position, spell_id FROM creature_spell_list WHERE id=? "
+                ~ "ORDER BY position FOR UPDATE")(list);
             if (!rows.length)
                 return; // do not create a list which has no template binding
             foreach (row; rows)
@@ -1886,8 +1886,8 @@ abstract class MySqlWorldDatabaseBase : WorldDatabase, WriteLedger
             const position = rows[$ - 1].get!int(0);
             if (position == int.max)
                 return;
-            world.execute!("INSERT INTO creature_spell_list (Id,Position,SpellId,Flags,CombatCondition,TargetId,"
-                ~ "ScriptId,Availability,Probability,InitialMin,InitialMax,RepeatMin,RepeatMax,Comments) "
+            world.execute!("INSERT INTO creature_spell_list (id,position,spell_id,flags,combat_condition,target_id,"
+                ~ "script_id,availability,probability,initial_min,initial_max,repeat_min,repeat_max,comment) "
                 ~ "VALUES (?,?,?,0,-1,?,0,100,0,?,?,?,?, 'GM authored')")(
                     list, position + 1, spell, target, repeatMs, repeatMs, repeatMs, repeatMs);
             saved = true;
@@ -1897,13 +1897,13 @@ abstract class MySqlWorldDatabaseBase : WorldDatabase, WriteLedger
 
     bool setGmTransportPeriod(uint entry, uint period)
     {
-        return world.execute!"UPDATE transports SET period=? WHERE entry=?"(period, entry) != 0
-            || world.query!"SELECT entry FROM transports WHERE entry=?"(entry).length != 0;
+        return world.execute!"UPDATE transport SET period=? WHERE gameobject_def_id=?"(period, entry) != 0
+            || world.query!"SELECT gameobject_def_id FROM transport WHERE gameobject_def_id=?"(entry).length != 0;
     }
 
     CreatureSpawn[] savedCreatureSpawnsAfter(uint guid)
     {
-        return world.queryAs!(CreatureSpawn, creatureSpawnQuery ~ " WHERE guid > ? AND id <> 0")(guid);
+        return world.queryAs!(CreatureSpawn, creatureSpawnQuery ~ " WHERE id > ? AND def_id <> 0")(guid);
     }
 
     void insertCreatureSpawn(const ref CreatureSpawn s) { storeCreatureSpawn!false(s); }
@@ -1912,8 +1912,8 @@ abstract class MySqlWorldDatabaseBase : WorldDatabase, WriteLedger
     {
         import std.typecons : tuple;
 
-        enum prefix = "INSERT INTO creature (guid, id, map, position_x, position_y, position_z, orientation, "
-            ~ "spawntimesecsmin, spawntimesecsmax, spawndist, MovementType) VALUES (";
+        enum prefix = "INSERT INTO creature_spawn (id, def_id, map, x, y, z, orientation, "
+            ~ "respawn_min_seconds, respawn_max_seconds, wander_distance, movement_type) VALUES (";
         enum remaining = ", ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
         const row = tuple(s.entry, s.map, s.x, s.y, s.z, s.orientation, s.respawnSeconds,
             s.respawnSecondsMax, s.wanderDistance, s.movementType);
@@ -1922,7 +1922,7 @@ abstract class MySqlWorldDatabaseBase : WorldDatabase, WriteLedger
         else
             return world.execute!(prefix ~ "?" ~ remaining)(s.guid, row.expand);
     }
-    void deleteCreatureSpawn(uint guid) { world.execute!"DELETE FROM creature WHERE guid = ?"(guid); }
+    void deleteCreatureSpawn(uint guid) { world.execute!"DELETE FROM creature_spawn WHERE id = ?"(guid); }
     bool eraseSavedSpawn(uint guid, bool gameObject)
     {
         if (gameObject)
@@ -1935,31 +1935,31 @@ abstract class MySqlWorldDatabaseBase : WorldDatabase, WriteLedger
     {
         catalog.change(WorldCatalogKey(start ? WorldCatalog.questStarter : WorldCatalog.questFinisher, entry), {
             if (start)
-                world.execute!"INSERT IGNORE INTO creature_questrelation (id, quest) VALUES (?, ?)"(entry, quest);
+                world.execute!"INSERT IGNORE INTO quest_starter_creature (creature_def_id, quest_id) VALUES (?, ?)"(entry, quest);
             else
-                world.execute!"INSERT IGNORE INTO creature_involvedrelation (id, quest) VALUES (?, ?)"(entry, quest);
+                world.execute!"INSERT IGNORE INTO quest_finisher_creature (creature_def_id, quest_id) VALUES (?, ?)"(entry, quest);
         });
     }
     void deleteQuestRelation(bool start, uint entry, uint quest)
     {
         catalog.change(WorldCatalogKey(start ? WorldCatalog.questStarter : WorldCatalog.questFinisher, entry), {
             if (start)
-                world.execute!"DELETE FROM creature_questrelation WHERE id = ? AND quest = ?"(entry, quest);
+                world.execute!"DELETE FROM quest_starter_creature WHERE creature_def_id = ? AND quest_id = ?"(entry, quest);
             else
-                world.execute!"DELETE FROM creature_involvedrelation WHERE id = ? AND quest = ?"(entry, quest);
+                world.execute!"DELETE FROM quest_finisher_creature WHERE creature_def_id = ? AND quest_id = ?"(entry, quest);
         });
     }
     void updateCreatureScale(uint entry, float scale)
     {
         catalog.change(WorldCatalogKey(WorldCatalog.creatureScale, entry), {
-            world.execute!"UPDATE creature_template SET Scale = ? WHERE Entry = ?"(scale, entry);
+            world.execute!"UPDATE creature_def SET scale = ? WHERE id = ?"(scale, entry);
         });
     }
     bool insertTrainerLesson(uint entry, uint spell, uint cost, ubyte requiredLevel)
     {
         bool inserted;
         catalog.change(WorldCatalogKey(WorldCatalog.trainer, entry), {
-            inserted = world.execute!("INSERT IGNORE INTO npc_trainer (entry, spell, spellcost, reqlevel) "
+            inserted = world.execute!("INSERT IGNORE INTO trainer_spell (creature_def_id, spell_id, cost_copper, required_level) "
                 ~ "VALUES (?, ?, ?, ?)")(entry, spell, cost, requiredLevel) != 0;
         });
         return inserted;
@@ -1988,40 +1988,40 @@ abstract class MySqlWorldDatabaseBase : WorldDatabase, WriteLedger
     void insertVendorItem(uint entry, uint item)
     {
         catalog.change(WorldCatalogKey(WorldCatalog.vendor, entry), {
-            world.execute!("INSERT IGNORE INTO npc_vendor (entry, item, maxcount, incrtime, slot, condition_id) "
-                ~ "SELECT ?, ?, 0, 0, COALESCE(MAX(slot), -1) + 1, 0 FROM npc_vendor WHERE entry = ?")(
+            world.execute!("INSERT IGNORE INTO vendor_item (creature_def_id, item_id, max_count, restock_seconds, slot, condition_id) "
+                ~ "SELECT ?, ?, 0, 0, COALESCE(MAX(slot), -1) + 1, 0 FROM vendor_item WHERE creature_def_id = ?")(
                     entry, item, entry);
         });
     }
     void deleteVendorItem(uint entry, uint item)
     {
         catalog.change(WorldCatalogKey(WorldCatalog.vendor, entry), {
-            world.execute!"DELETE FROM npc_vendor WHERE entry = ? AND item = ?"(entry, item);
+            world.execute!"DELETE FROM vendor_item WHERE creature_def_id = ? AND item_id = ?"(entry, item);
         });
     }
     uint createGameObjectSpawn(const ref GameObjectSpawn s)
     {
-        return worldSpawnId!"gameobject"(storeGameObjectSpawn!true(s));
+        return worldSpawnId!"gameobject_spawn"(storeGameObjectSpawn!true(s));
     }
 
     bool updateGameObjectPlacement(const ref GameObjectSpawn s)
     {
-        const changed = world.execute!("UPDATE gameobject SET position_x = ?, position_y = ?, position_z = ?, "
-            ~ "orientation = ?, rotation0 = ?, rotation1 = ?, rotation2 = ?, rotation3 = ? WHERE guid = ?")(
+        const changed = world.execute!("UPDATE gameobject_spawn SET x = ?, y = ?, z = ?, "
+            ~ "orientation = ?, rotation_0 = ?, rotation_1 = ?, rotation_2 = ?, rotation_3 = ? WHERE id = ?")(
             s.x, s.y, s.z, s.orientation, s.rotation[0], s.rotation[1], s.rotation[2], s.rotation[3], s.guid);
-        return changed != 0 || world.query!"SELECT guid FROM gameobject WHERE guid = ?"(s.guid).length != 0;
+        return changed != 0 || world.query!"SELECT id FROM gameobject_spawn WHERE id = ?"(s.guid).length != 0;
     }
 
     Nullable!GameObjectSpawn savedGameObjectSpawn(uint guid)
     {
-        const rows = world.query!(gameObjectSpawnQuery ~ " WHERE guid = ? AND id <> 0")(guid);
+        const rows = world.query!(gameObjectSpawnQuery ~ " WHERE id = ? AND def_id <> 0")(guid);
         return rows.length ? nullable(gameObjectSpawnFromRow(rows[0])) : Nullable!GameObjectSpawn.init;
     }
 
     GameObjectSpawn[] savedGameObjectSpawnsAfter(uint guid)
     {
         GameObjectSpawn[] spawns;
-        foreach (ref row; world.query!(gameObjectSpawnQuery ~ " WHERE guid > ? AND id <> 0")(guid))
+        foreach (ref row; world.query!(gameObjectSpawnQuery ~ " WHERE id > ? AND def_id <> 0")(guid))
             spawns ~= gameObjectSpawnFromRow(row);
         return spawns;
     }
@@ -2040,8 +2040,8 @@ abstract class MySqlWorldDatabaseBase : WorldDatabase, WriteLedger
     {
         import std.typecons : tuple;
 
-        enum prefix = "INSERT INTO gameobject (guid, id, map, position_x, position_y, position_z, orientation, "
-            ~ "rotation0, rotation1, rotation2, rotation3, spawntimesecsmin, spawntimesecsmax) VALUES (";
+        enum prefix = "INSERT INTO gameobject_spawn (id, def_id, map, x, y, z, orientation, "
+            ~ "rotation_0, rotation_1, rotation_2, rotation_3, respawn_min_seconds, respawn_max_seconds) VALUES (";
         enum remaining = ", ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
         const row = tuple(s.entry, s.map, s.x, s.y, s.z, s.orientation, s.rotation[0], s.rotation[1],
             s.rotation[2], s.rotation[3], s.respawnSeconds, s.respawnSeconds);
@@ -2057,10 +2057,10 @@ abstract class MySqlWorldDatabaseBase : WorldDatabase, WriteLedger
 
         if (id < temporaryCounterStart)
             return cast(uint) id;
-        world.execute!("DELETE FROM " ~ table ~ " WHERE guid = ?")(id);
+        world.execute!("DELETE FROM " ~ table ~ " WHERE id = ?")(id);
         return 0;
     }
-    void deleteGameObjectSpawn(uint guid) { world.execute!"DELETE FROM gameobject WHERE guid = ?"(guid); }
+    void deleteGameObjectSpawn(uint guid) { world.execute!"DELETE FROM gameobject_spawn WHERE id = ?"(guid); }
     GmNameReview[] gmNamesToReview()
     {
         return characterDb.queryAs!(GmNameReview, "SELECT guid,name FROM characters "
@@ -2132,17 +2132,17 @@ abstract class MySqlWorldDatabaseBase : WorldDatabase, WriteLedger
         final switch (table)
         {
         case LookupTable.quest:
-            return world.queryAs!(LookupResult, "SELECT entry, Title FROM quest_template WHERE Title LIKE ? "
-                ~ "ORDER BY entry LIMIT ?")(pattern, limit);
+            return world.queryAs!(LookupResult, "SELECT id, title FROM quest WHERE title LIKE ? "
+                ~ "ORDER BY id LIMIT ?")(pattern, limit);
         case LookupTable.creature:
-            return world.queryAs!(LookupResult, "SELECT Entry, Name FROM creature_template WHERE Name LIKE ? "
-                ~ "ORDER BY Entry LIMIT ?")(pattern, limit);
+            return world.queryAs!(LookupResult, "SELECT id, name FROM creature_def WHERE name LIKE ? "
+                ~ "ORDER BY id LIMIT ?")(pattern, limit);
         case LookupTable.gameObject:
-            return world.queryAs!(LookupResult, "SELECT entry, name FROM gameobject_template WHERE name LIKE ? "
-                ~ "ORDER BY entry LIMIT ?")(pattern, limit);
+            return world.queryAs!(LookupResult, "SELECT id, name FROM gameobject_def WHERE name LIKE ? "
+                ~ "ORDER BY id LIMIT ?")(pattern, limit);
         case LookupTable.spell:
-            return world.queryAs!(LookupResult, "SELECT Id, SpellName FROM spell_template WHERE SpellName LIKE ? "
-                ~ "ORDER BY Id LIMIT ?")(pattern, limit);
+            return world.queryAs!(LookupResult, "SELECT id, spell_name FROM spell_override WHERE spell_name LIKE ? "
+                ~ "ORDER BY id LIMIT ?")(pattern, limit);
         }
     }
 
@@ -2150,7 +2150,7 @@ abstract class MySqlWorldDatabaseBase : WorldDatabase, WriteLedger
     void addTeleport(const GameTele t)
     {
         catalog.change(WorldCatalogKey(WorldCatalog.teleports, 0), {
-            world.execute!("INSERT INTO game_tele (position_x, position_y, position_z, orientation, map, name) "
+            world.execute!("INSERT INTO teleport_location (x, y, z, orientation, map, name) "
                 ~ "VALUES (?, ?, ?, ?, ?, ?)")(t.x, t.y, t.z, t.orientation, t.map, t.name);
         });
     }
@@ -2160,7 +2160,7 @@ abstract class MySqlWorldDatabaseBase : WorldDatabase, WriteLedger
     {
         bool deleted;
         catalog.change(WorldCatalogKey(WorldCatalog.teleports, 0), {
-            deleted = world.execute!"DELETE FROM game_tele WHERE name = ?"(name) != 0;
+            deleted = world.execute!"DELETE FROM teleport_location WHERE name = ?"(name) != 0;
         });
         return deleted;
     }
@@ -2192,8 +2192,8 @@ abstract class MySqlWorldDatabaseBase : WorldDatabase, WriteLedger
 
     uint[] loadCreatureQuestRelations(bool start, uint entry)
     {
-        const rows = start ? world.query!"SELECT quest FROM creature_questrelation WHERE id = ? ORDER BY quest"(entry)
-            : world.query!"SELECT quest FROM creature_involvedrelation WHERE id = ? ORDER BY quest"(entry);
+        const rows = start ? world.query!"SELECT quest_id FROM quest_starter_creature WHERE creature_def_id = ? ORDER BY quest_id"(entry)
+            : world.query!"SELECT quest_id FROM quest_finisher_creature WHERE creature_def_id = ? ORDER BY quest_id"(entry);
         uint[] quests;
         foreach (row; rows)
             quests ~= row.get!uint(0);
@@ -2202,17 +2202,17 @@ abstract class MySqlWorldDatabaseBase : WorldDatabase, WriteLedger
 
     Nullable!float loadCreatureScale(uint entry)
     {
-        const rows = world.query!"SELECT Scale FROM creature_template WHERE Entry = ?"(entry);
+        const rows = world.query!"SELECT scale FROM creature_def WHERE id = ?"(entry);
         return rows.length ? nullable(rows[0].get!float(0)) : Nullable!float.init;
     }
 
-    private enum modelColumns = imported!"dmangos.clientversion".isTbc ? ["DisplayId1", "DisplayId2", "DisplayId3",
-        "DisplayId4"] : ["ModelId1", "ModelId2", "ModelId3", "ModelId4"];
+    private enum modelColumns = imported!"dmangos.clientversion".isTbc ? ["display_id_1", "display_id_2", "display_id_3",
+        "display_id_4"] : ["display_id_1", "display_id_2", "display_id_3", "display_id_4"];
 
     Nullable!(uint[5]) loadCreatureLook(uint entry)
     {
-        const rows = world.query!("SELECT Faction, " ~ modelColumns[0] ~ ", " ~ modelColumns[1] ~ ", " ~ modelColumns[2]
-            ~ ", " ~ modelColumns[3] ~ " FROM creature_template WHERE Entry = ?")(entry);
+        const rows = world.query!("SELECT faction, " ~ modelColumns[0] ~ ", " ~ modelColumns[1] ~ ", " ~ modelColumns[2]
+            ~ ", " ~ modelColumns[3] ~ " FROM creature_def WHERE id = ?")(entry);
         if (!rows.length)
             return Nullable!(uint[5]).init;
         uint[5] look;
@@ -2224,8 +2224,8 @@ abstract class MySqlWorldDatabaseBase : WorldDatabase, WriteLedger
     bool updateCreatureLook(uint entry, uint faction, uint model)
     {
         catalog.change(WorldCatalogKey(WorldCatalog.creatureLook, entry), {
-            world.execute!("UPDATE creature_template SET Faction = ?, " ~ modelColumns[0] ~ " = ?, " ~ modelColumns[1]
-                ~ " = 0, " ~ modelColumns[2] ~ " = 0, " ~ modelColumns[3] ~ " = 0 WHERE Entry = ?")(faction, model, entry);
+            world.execute!("UPDATE creature_def SET faction = ?, " ~ modelColumns[0] ~ " = ?, " ~ modelColumns[1]
+                ~ " = 0, " ~ modelColumns[2] ~ " = 0, " ~ modelColumns[3] ~ " = 0 WHERE id = ?")(faction, model, entry);
         });
         return true;
     }
@@ -2234,10 +2234,10 @@ abstract class MySqlWorldDatabaseBase : WorldDatabase, WriteLedger
     {
         bool saved;
         catalog.change(WorldCatalogKey(WorldCatalog.creatureSpawn, s.guid), {
-            world.execute!("UPDATE creature SET position_x = ?, position_y = ?, position_z = ?, orientation = ?, "
-                ~ "spawntimesecsmin = ?, spawntimesecsmax = ?, spawndist = ?, MovementType = ? WHERE guid = ?")(s.x, s.y,
+            world.execute!("UPDATE creature_spawn SET x = ?, y = ?, z = ?, orientation = ?, "
+                ~ "respawn_min_seconds = ?, respawn_max_seconds = ?, wander_distance = ?, movement_type = ? WHERE id = ?")(s.x, s.y,
                 s.z, s.orientation, s.respawnSeconds, s.respawnSecondsMax, s.wanderDistance, s.movementType, s.guid);
-            saved = world.query!"SELECT guid FROM creature WHERE guid = ?"(s.guid).length != 0;
+            saved = world.query!"SELECT id FROM creature_spawn WHERE id = ?"(s.guid).length != 0;
         });
         return saved;
     }

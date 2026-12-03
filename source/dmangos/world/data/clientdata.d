@@ -1073,7 +1073,7 @@ final class ClientData
 
         if (!exists(path))
         {
-            warning!"no %s (tools/fetch-procs.py): proc cooldowns from spell_proc_event"(path);
+            warning!"no %s (tools/fetch-procs.py): proc cooldowns from spell_proc"(path);
             return;
         }
         foreach (line; readText(path).lineSplitter)

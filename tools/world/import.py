@@ -23,14 +23,7 @@ import schema  # noqa: E402
 
 REPO = os.path.join(HERE, '..', '..')
 
-# The upstream tables a merged table is made from, and the value of its kind column for each.
-LOOT = {f'{s}_loot_template': s for s in ('creature', 'gameobject', 'item', 'fishing', 'skinning', 'pickpocketing',
-                                          'disenchant', 'prospecting', 'mail', 'reference')}
-SCRIPTS = {'dbscripts_on_creature_death': 'creature_death', 'dbscripts_on_creature_movement': 'creature_movement',
-           'dbscripts_on_event': 'event', 'dbscripts_on_go_template_use': 'gameobject_def_use',
-           'dbscripts_on_go_use': 'gameobject_use', 'dbscripts_on_gossip': 'gossip',
-           'dbscripts_on_quest_end': 'quest_end', 'dbscripts_on_quest_start': 'quest_start',
-           'dbscripts_on_relay': 'relay', 'dbscripts_on_spell': 'spell'}
+from importer_maps import LOOT, SCRIPTS  # noqa: E402
 
 
 class Db:
@@ -153,6 +146,10 @@ def main():
             have = db.value(f"SELECT COUNT(*) FROM {quote(target)}.{quote(table['name'])}{where}")
             if want != have:
                 failures.append(f"{table['name']} from {up}: {have} rows, upstream {want}")
+    for name in schema.OWN:  # our own tables' rows, a game master's work among them
+        if name in upstream:
+            names = ', '.join(map(quote, sorted(upstream[name])))
+            db.run(f'REPLACE INTO {quote(target)}.{quote(name)} ({names}) SELECT {names} FROM {quote(source)}.{quote(name)}')
     for f in failures:
         print('FAIL:', f)
     if failures:
