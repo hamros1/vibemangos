@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>dmangos Atlas</title>
+<style>
+/* VOICE work: engineering plates
+   IDEA an atlas: one overview plate, then one plate per system, each played step by step
+   PICTURE the whole server as one map; every box opens its plate
+   COLOUR white, ink, prussian for parts, carmine for what moves
+   TYPE Literata for titles, system sans for labels; index left, plate right */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0f1217);--ink:light-dark(#10131a,#e8ecf2);--mute:light-dark(#566071,#97a3b6);--line:light-dark(#cfd6e0,#2c3542);--pru:light-dark(#0b4f8a,#7db8ee);--car:light-dark(#c1121f,#ff6b75);--fill:light-dark(#eef4fa,#172332);--db:light-dark(#dbe8f4,#1d3147);--hot:light-dark(#fdeaec,#3a1a20)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif;overflow-x:clip}
+h1,h2,nav b{font-family:Literata,Georgia,serif;text-wrap:balance}
+h1{font-size:clamp(32px,4vw,44px);line-height:1.05;margin:0 0 20px;font-weight:600}
+h2{font-size:20px;line-height:1.2;margin:0;font-weight:600}
+a{color:var(--pru)}
+.page{display:grid;grid-template-columns:232px minmax(0,1fr);min-height:100vh}
+nav{border-right:1px solid var(--line);padding:20px 16px 40px;position:sticky;top:0;height:100vh;overflow-y:auto}
+nav .home{display:block;font:600 22px Literata,Georgia,serif;color:var(--ink);text-decoration:none;margin-bottom:12px}
+nav input{width:100%;font-size:16px;padding:9px 10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:3px;margin-bottom:10px}
+nav b{display:block;margin:16px 0 2px;font-size:15px}
+nav a.it{display:block;padding:4px 8px;margin:0 -8px;text-decoration:none;color:var(--mute);font-size:15px;border-radius:3px}
+nav a.it:hover{color:var(--ink);background:var(--fill)}
+nav a.it[aria-current]{color:var(--bg);background:var(--pru)}
+section+section{margin-top:72px}
+main{padding:28px max(3vw,16px) 64px;max-width:1380px}
+figure{margin:0 0 44px}
+.head{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-bottom:8px}
+.head button{min-width:44px;min-height:44px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:16px;border-radius:3px;cursor:pointer}
+.head button:hover{border-color:var(--pru);color:var(--pru)}
+:focus-visible{outline:2px solid var(--car);outline-offset:2px}
+.btns{display:flex;gap:8px;flex:none}
+.say{color:var(--car);font-size:16px;min-height:24px;flex:1 1 260px}
+.scroll{overflow-x:auto}
+svg{display:block;height:auto;max-width:none}
+svg text{font-family:system-ui,sans-serif;fill:var(--ink)}
+.nt{font-size:14px;font-weight:600}.ns{font-size:12.5px;fill:var(--mute)}
+.nd{fill:var(--fill);stroke:var(--pru);stroke-width:1.4}
+.nd.db{fill:var(--db)}.nd.state{fill:var(--bg)}.nd.ask{fill:var(--bg);stroke-dasharray:5 3}.nd.file{fill:var(--bg)}
+.nd.client{fill:var(--bg);stroke-width:2.2}.nd.hot,.nd.stop{fill:var(--hot);stroke:var(--car)}
+.rim{fill:none;stroke:var(--pru);stroke-width:1.4}.go{fill:none;stroke:var(--car);stroke-width:1.5}
+.lk{cursor:pointer}.lk:hover .nd{stroke-width:2.6}
+.edge{fill:none;stroke:var(--mute);stroke-width:1.5}.edge.dash{stroke-dasharray:5 4}
+.el{font-size:13px;paint-order:stroke;stroke:var(--bg);stroke-width:5px;stroke-linejoin:round}
+.lb{fill:var(--bg)}
+.act rect{fill:var(--bg);stroke:var(--line);stroke-width:1.2}.act text{stroke:none;font-size:13px}
+.life{stroke:var(--line);stroke-width:1.2}.cut{stroke:var(--line)}.cutt{font-size:13px;font-weight:600;fill:var(--mute)!important}
+.cell rect{fill:var(--fill);stroke:var(--pru)}
+.on.edge,.on .nd,.on.cell rect,.on.act rect{stroke:var(--car);stroke-width:2.8}
+.on.el{fill:var(--car);font-weight:600}
+.tip{fill:context-stroke;stroke:none}
+.tok{fill:var(--car)}
+.foot{border-top:1px solid var(--line);padding-top:14px;font-size:14px;color:var(--mute);display:flex;flex-wrap:wrap;gap:4px 18px}
+.foot code{font-size:13px;overflow-wrap:anywhere}
+.err{color:var(--car);white-space:pre-wrap}
+@media(max-width:760px){.page{display:block}nav{position:static;height:auto;border-right:0;border-bottom:1px solid var(--line);padding:14px 16px}nav #list{max-height:132px;overflow-y:auto}main{padding-top:20px}}
+</style></head><body>
+<div class="page">
+<nav aria-label="Plates"><a class="home" href="#server">dmangos Atlas</a><input id="find" type="search" placeholder="Find a system" aria-label="Find a system"><div id="list"></div></nav>
+<main id="main" tabindex="-1"></main>
+</div>
+<script src="engine.js"></script>
+<script src="plates/1-server.js"></script>
+<script src="plates/2-session.js"></script>
+<script src="plates/3-world.js"></script>
+<script src="plates/4-combat.js"></script>
+<script src="plates/5-character.js"></script>
+<script src="plates/6-social.js"></script>
+<script src="plates/7-instances.js"></script>
+<script src="plates/8-data.js"></script>
+<script src="plates/9-cluster.js"></script>
+<script>
+{
+const $ = s => document.querySelector(s), main = $('#main'), calm = matchMedia('(prefers-reduced-motion: reduce)');
+const by = Object.fromEntries(PLATES.map(p => [p.id, p]));
+let timers = [];
+function list() {
+  const q = $('#find').value.trim().toLowerCase(), cur = location.hash.slice(1) || 'server';
+  const hit = p => !q || (p.title + ' ' + p.group + ' ' + p.figs.map(f => f.name + f.text).join(' ') + p.src.join(' ')).toLowerCase().includes(q);
+  let g = '', h = '';
+  for (const p of PLATES.filter(hit)) { if (p.group !== g) h += `<b>${esc(g = p.group)}</b>`; h += `<a class="it" href="#${p.id}"${p.id === cur ? ' aria-current="page"' : ''}>${esc(p.title)}</a>`; }
+  $('#list').innerHTML = h || '<p>Nothing matches.</p>';
+}
+function figure(f) {
+  const el = document.createElement('figure');
+  let d; try { d = DRAW[f.kind](f.text); } catch (e) { el.innerHTML = `<p class="err">${esc(f.name + ': ' + e.message)}</p>`; return el; }
+  el.innerHTML = `<div class="head"><h2>${esc(f.name)}</h2><span class="btns"><button class="back" aria-label="Step back">‹</button><button class="play" aria-label="Play">Play</button><button class="next" aria-label="Step forward">›</button></span><span class="say" aria-live="polite"></span></div><div class="scroll"><svg role="img" aria-label="${esc(f.name + '. ' + d.steps.map(s => s.text).join('. '))}" viewBox="${d.box}" style="width:min(100%,${Math.round(d.w)}px);min-width:${Math.round(Math.min(d.w, Math.max(620, d.w * .82)))}px"><defs><marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="tip" d="M0,0L10,5L0,10z"/></marker></defs>${d.body}<circle class="tok" r="6" visibility="hidden"/></svg></div>`;
+  const svg = el.querySelector('svg'), say = el.querySelector('.say'), tok = el.querySelector('.tok'), play = el.querySelector('.play');
+  let at = -1, timer = 0, raf = 0;
+  function show(i) {
+    at = i; cancelAnimationFrame(raf); tok.setAttribute('visibility', 'hidden');
+    svg.querySelectorAll('.on').forEach(n => n.classList.remove('on'));
+    if (i < 0) { say.textContent = ''; return; }
+    const s = d.steps[i]; say.textContent = `${i + 1}/${d.steps.length}  ${s.text}`;
+    svg.querySelectorAll(`[data-i="${i}"]`).forEach(n => n.classList.add('on'));
+    for (const k of s.on) svg.querySelector(`[data-n="${k}"]`)?.classList.add('on');
+    const path = svg.querySelector(`path.edge[data-i="${i}"]`);
+    if (path && !calm.matches) { const L = path.getTotalLength(), t0 = performance.now(); tok.setAttribute('visibility', 'visible');
+      const go = t => { const k = Math.min(1, (t - t0) / 650), q = path.getPointAtLength(L * k); tok.setAttribute('cx', q.x); tok.setAttribute('cy', q.y); if (k < 1) raf = requestAnimationFrame(go); }; raf = requestAnimationFrame(go); }
+  }
+  const stop = () => { clearInterval(timer); timer = 0; play.textContent = 'Play'; };
+  play.onclick = () => { if (timer) return stop(); play.textContent = 'Stop'; show(at + 1 < d.steps.length ? at + 1 : 0); timer = setInterval(() => at + 1 < d.steps.length ? show(at + 1) : stop(), 1500); timers.push(timer); };
+  el.querySelector('.next').onclick = () => { stop(); show((at + 1) % d.steps.length); };
+  el.querySelector('.back').onclick = () => { stop(); show(at > 0 ? at - 1 : -1); };
+  return el;
+}
+function page(p) {
+  const s = document.createElement('section');
+  s.innerHTML = `<h1>${esc(p.title)}</h1>`;
+  p.figs.forEach(f => s.append(figure(f)));
+  const foot = document.createElement('div'); foot.className = 'foot';
+  foot.innerHTML = p.see.filter(i => by[i]).map(i => `<a href="#${i}">${esc(by[i].title)}</a>`).join('') + p.src.map(f => `<code>${esc(f)}</code>`).join('') + (p.doc ? `<code>docs/${esc(p.doc)}</code>` : '');
+  s.append(foot); return s;
+}
+function route() {
+  timers.forEach(clearInterval); timers = [];
+  const id = location.hash.slice(1) || 'server';
+  main.replaceChildren(...(id === 'all' ? PLATES : [by[id] || by.server]).map(page));
+  document.title = (by[id] ? by[id].title + ' · ' : '') + 'dmangos Atlas'; list(); scrollTo(0, 0);
+}
+$('#find').oninput = list; addEventListener('hashchange', route); route();
+}
+</script></body></html>
