@@ -15,7 +15,7 @@ world/creatures/casting.d targetsFor 188
 world/creatures/eventai.d act 229
 world/data/conditions.d evaluate 135
 world/data/worlddata.d load 132
-world/data/worlddata.d loadSpawns 266
+world/data/worlddata.d loadSpawns 264
 world/instances/battleground.d payBattleground 145
 world/main.d run 509
 world/objects/transports.d generatePath 154

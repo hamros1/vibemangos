@@ -136,7 +136,7 @@ final class Character : OnlinePlayer, Looter
     /// The connection its client talks through (here, or relaying to its home node).
     WorldSession connection;
 
-    mixin PacketDispatch!(Handles, "taxi", "mailbox", "auctioneer", "reputations", "talents", "trading", "dueling", "channels", "contacts", "guildBank", "enchanting", "professions", "homebind", "guardians", "crowdControl", "mounting", "pvp", "rituals", "durability", "grouping", "explorer", "itemUse", "procs", "moveOrders", "surroundings", "death", "looting", "gmSession", "movement", "settings", "queries", "tickets", "chat", "asGmTarget", "gmActions", "commands", "bags", "honor", "physicalClasses", "spells", "petAuras", "pets", "scriptHooks", "classRules", "auras", "quests", "npcs", "effects", "melee", "travel", "objects", "guild", "zonePvp", "battlefield");
+    mixin PacketDispatch!(Handles, "taxi", "mailbox", "auctioneer", "reputations", "talents", "trading", "dueling", "channels", "contacts", "guildBank", "enchanting", "professions", "homebind", "guardians", "crowdControl", "mounting", "pvp", "rituals", "durability", "grouping", "explorer", "itemUse", "procs", "moveOrders", "surroundings", "death", "looting", "gmSession", "movement", "settings", "queries", "tickets", "chat", "asGmTarget", "gmActions", "commands", "bags", "honor", "physicalClasses", "spells", "petAuras", "pets", "scriptHooks", "classRules", "auras", "quests", "npcs", "effects", "melee", "travel", "objects", "guild", "arenaTeams", "zonePvp", "battlefield");
 
     Taxi taxi; /// flight masters and the flight under way (`dmangos.world.character.taxihandlers`)
     Surroundings surroundings; /// the player in its surroundings: water, lava and slime, falls, the breath and fatigue bars
@@ -173,6 +173,7 @@ final class Character : OnlinePlayer, Looter
     ZonePvp zonePvp; /// outdoor PvP objectives: Silithyst, the towers and their world states (`dmangos.world.events.worldpvp`)
     Guilding guild; /// the guild: invites, ranks, the roster, the charter and the tabard (`dmangos.world.social.guildhandlers`)
     imported!"dmangos.world.social.guildbank".GuildBanking guildBank; /// 2.4.3's guild bank (`dmangos.world.social.guildbank`)
+    imported!"dmangos.world.social.arenahandlers".ArenaTeaming arenaTeams; /// 2.4.3's arena teams (`dmangos.world.social.arenahandlers`)
     ObjectUse objects; /// using game objects: chests, doors, chairs, meeting stones, locks and their loot (`dmangos.world.objects.gameobjecthandlers`)
     Travel travel; /// teleports near and far, the far teleport's arrival, ships and the loading screen (`dmangos.world.character.teleport`)
     Melee melee; /// melee from the player's side: auto-attack, the swing timers, its blows and their outcome (`dmangos.world.combat.combathandlers`)
@@ -325,6 +326,9 @@ final class Character : OnlinePlayer, Looter
         guild = new Guilding(this, cluster, context, env, ids, players);
         guildBank = new imported!"dmangos.world.social.guildbank".GuildBanking(env, guild, () => player, () => map,
             (const imported!"dmangos.protocol.packet".Packet p) => deliver(p), () => flushInventory(true));
+        arenaTeams = new imported!"dmangos.world.social.arenahandlers".ArenaTeaming(env, guild, cluster, ids, players,
+            () => player, () => map, (const imported!"dmangos.protocol.packet".Packet p) => deliver(p));
+        guild.arena = arenaTeams;
         bags = new Bags(this, cluster, context, env, honor, guildBank);
         physicalClasses = new PhysicalClasses(this, env);
         spells = new Spells(this, cluster, context, deadCreatures, env, fleet, groups, ids, players, remoteSpells, scripting, scripts);

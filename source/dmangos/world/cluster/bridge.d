@@ -958,10 +958,10 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
     }
 
     /// For the context: guild news for every other node.
-    void sendGuildReload(uint guild)
+    void sendGuildReload(uint guild, bool arenaTeam)
     {
         foreach (peer; context.remotePlayers.otherNodes())
-            node.sendTo(peer, GuildReload(guild));
+            node.sendTo(peer, GuildReload(guild, arenaTeam));
     }
 
     /// ditto
@@ -972,9 +972,10 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
     }
 
     /// For the context: an invitation for a player node `target` simulates.
-    void sendGuildInvitation(ushort target, ulong player, uint guild, ulong inviter, string inviterName, string guildName)
+    void sendGuildInvitation(ushort target, ulong player, uint guild, ulong inviter, string inviterName, string guildName,
+        bool arenaTeam)
     {
-        node.sendTo(target, GuildInvitation(player, guild, inviter, inviterName, guildName));
+        node.sendTo(target, GuildInvitation(player, guild, inviter, inviterName, guildName, arenaTeam));
     }
 
     /// See `ReplicationHandler.guildNews`.
@@ -985,8 +986,11 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
         switch (type)
         {
         case MessageType.guildReload:
-            context.guildReloaded(decode!GuildReload(payload).guild);
+        {
+            const m = decode!GuildReload(payload);
+            context.guildReloaded(m.guild, m.arenaTeam);
             break;
+        }
         case MessageType.guildBroadcast:
         {
             const m = decode!GuildBroadcast(payload);
@@ -996,7 +1000,7 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
         case MessageType.guildInvitation:
         {
             const m = decode!GuildInvitation(payload);
-            context.guildInvitationArrived(m.target, m.guild, m.inviter, m.inviterName, m.guildName);
+            context.guildInvitationArrived(m.target, m.guild, m.inviter, m.inviterName, m.guildName, m.arenaTeam);
             break;
         }
         default:

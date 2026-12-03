@@ -132,14 +132,14 @@ final class ClusterHooks
     Region delegate(uint) creatureLease;
 
     /// Guild news for the other nodes; null standalone.
-    void delegate(uint guild) guildReloadElsewhere;
+    void delegate(uint guild, bool arenaTeam) guildReloadElsewhere;
 
     /// ditto
     void delegate(uint guild, uint right, ushort opcode, const(ubyte)[] body_) guildBroadcastElsewhere;
 
     /// ditto
-    void delegate(ushort node, ulong target, uint guild, ulong inviter, string inviterName, string guildName)
-        guildInviteElsewhere;
+    void delegate(ushort node, ulong target, uint guild, ulong inviter, string inviterName, string guildName,
+        bool arenaTeam) guildInviteElsewhere;
 
     /// Tells the other nodes a player here logged in or out (for its friends there); null standalone.
     void delegate(ulong guid, bool online, ubyte status, uint area, uint level, uint classId) announceFriendElsewhere;

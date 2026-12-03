@@ -33,6 +33,11 @@ package(dmangos.world) bool mutatesGuild(Opcode opcode)
     case Opcode.CMSG_GUILD_BANK_DEPOSIT_MONEY:
     case Opcode.CMSG_GUILD_BANK_WITHDRAW_MONEY:
     case Opcode.CMSG_SET_GUILD_BANK_TEXT:
+    case Opcode.CMSG_ARENA_TEAM_ACCEPT: // (2.4.3's arena teams are kept with the guilds)
+    case Opcode.CMSG_ARENA_TEAM_LEAVE:
+    case Opcode.CMSG_ARENA_TEAM_REMOVE:
+    case Opcode.CMSG_ARENA_TEAM_DISBAND:
+    case Opcode.CMSG_ARENA_TEAM_LEADER:
         return true;
     case Opcode.CMSG_REPAIR_ITEM: // 2.4.3's may be paid from the guild bank's gold
         return imported!"dmangos.clientversion".isTbc;
@@ -107,6 +112,7 @@ struct GuildWriter
                 {
                     world.guilds = new Guilds;
                     world.guilds.load(transaction.loadGuilds());
+                    world.guilds.arenaTeams.load(transaction.loadArenaTeams());
                 }
                 else
                     world.guilds = published.copy();
@@ -154,7 +160,18 @@ struct GuildWriter
         else
             world.guildFieldsHere();
         if (world.cluster.guildReloadElsewhere !is null)
-            after(() => world.cluster.guildReloadElsewhere(id));
+            after(() => world.cluster.guildReloadElsewhere(id, false));
+    }
+
+    /// 2.4.3: arena team `id` changed (as `changed`: the other nodes read it again).
+    void arenaTeamChanged(WorldContext world, uint id)
+    {
+        if (active_)
+            changed_ = true;
+        else
+            world.guildFieldsHere();
+        if (world.cluster.guildReloadElsewhere !is null)
+            after(() => world.cluster.guildReloadElsewhere(id, true));
     }
 
     void poll(WorldContext world, MonoTime now)
@@ -172,6 +189,7 @@ struct GuildWriter
             if (current && mirrored != current)
             {
                 world.guilds.load(world.database.loadGuilds());
+                world.guilds.arenaTeams.load(world.database.loadArenaTeams());
                 mirrored = current;
                 world.guildFieldsHere();
             }
@@ -219,7 +237,7 @@ unittest
     }
 
     ulong published;
-    first.cluster.guildReloadElsewhere = (uint id) {
+    first.cluster.guildReloadElsewhere = (uint id, bool arenaTeam) {
         assert(id == record.id);
         published = db.guildRevision();
     };

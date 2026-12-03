@@ -161,8 +161,11 @@ Packet petitionShowSignatures(ulong charter, ulong owner, uint charterLow, const
     return Packet(Opcode.SMSG_PETITION_SHOW_SIGNATURES, w.data);
 }
 
-/// `SMSG_PETITION_QUERY_RESPONSE`: what charter `charterLow` says: its owner, the guild's name, the signatures needed.
-Packet petitionQueryResponse(uint charterLow, ulong owner, string name, uint signsNeeded)
+/**
+ * `SMSG_PETITION_QUERY_RESPONSE`: what charter `charterLow` says: its owner, the guild's (or 2.4.3's arena team's)
+ * name, the signatures needed. `arenaType`: 0 for a guild's charter, else the arena team's size.
+ */
+Packet petitionQueryResponse(uint charterLow, ulong owner, string name, uint signsNeeded, uint arenaType = 0)
 {
     ByteWriter w;
     w.put(charterLow);
@@ -175,7 +178,7 @@ Packet petitionQueryResponse(uint charterLow, ulong owner, string name, uint sig
     {
         w.put(signsNeeded);
         w.put(signsNeeded);
-        w.put(uint(0));
+        w.put(arenaType); // (an arena charter's size: the client tells its charters apart by it)
     }
     else
     {
@@ -189,7 +192,7 @@ Packet petitionQueryResponse(uint charterLow, ulong owner, string name, uint sig
     foreach (_; 0 .. 4)
         w.put(uint(0));
     static if (imported!"dmangos.clientversion".isTbc)
-        w.put(uint(0)); // a guild's
+        w.put(uint(arenaType != 0)); // 0: a guild's, 1: an arena team's
     return Packet(Opcode.SMSG_PETITION_QUERY_RESPONSE, w.data);
 }
 
@@ -264,6 +267,21 @@ struct ClientPetitionBuy
     uint unused;
     ulong unused2;
     @CString string name;
+    /// 2.4.3: the charter chosen (1 a guild's; at an arena organizer 1, 2, 3 for 2v2, 3v3, 5v5), after zeros
+    /// (CMaNGOS-tbc and OregonCore `HandlePetitionBuyOpcode`)
+    @Remainder ubyte[] rest;
+
+    /// ditto
+    @property uint index() const
+    {
+        import dmangos.bytes : ByteReader;
+
+        enum offset = 10 * 4 + 2 + 1;
+        if (rest.length < offset + 4)
+            return 0;
+        auto r = ByteReader(rest[offset .. $]);
+        return r.read!uint;
+    }
 }
 
 /// `CMSG_PETITION_QUERY`

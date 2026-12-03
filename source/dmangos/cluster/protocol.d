@@ -26,7 +26,7 @@ import dmangos.serialization : deserialize, LengthPrefix, serialize;
 @safe: // the compiler checks every function here
 
 /// Changes whenever a message changes; nodes speaking another version are turned away.
-enum ushort protocolVersion = 139; // a group's state carries its dungeon difficulty (2.4.3's heroic mode)
+enum ushort protocolVersion = 140; // a guild reload may be an arena team's (2.4.3)
 
 /// Size of a frame header.
 enum frameHeaderSize = 16;
@@ -1124,6 +1124,7 @@ struct GuildReload
     enum type = MessageType.guildReload;
 
     uint guild;
+    bool arenaTeam; /// 2.4.3: `guild` is an arena team's id
 }
 
 /// A guild's packet for its members on the receiver whose rank has `right` (0: all).
@@ -1147,6 +1148,7 @@ struct GuildInvitation
     ulong inviter;
     @LengthPrefix!uint string inviterName;
     @LengthPrefix!uint string guildName;
+    bool arenaTeam; /// 2.4.3: `guild` is an arena team's id
 }
 
 /// To the coordinator: the sender is shutting down; its regions should go to the others first.
@@ -1468,7 +1470,7 @@ private enum ulong protocolFingerprint = () {
 }();
 
 /// The protocol version whose messages `protocolFingerprint` was recorded for, and the fingerprint.
-private enum recordedVersion = 139, recordedFingerprint = 0xb375b34210a50ab8UL;
+private enum recordedVersion = 140, recordedFingerprint = 0x46a993a9fdcf3b36UL;
 
 static assert(protocolVersion == recordedVersion && protocolFingerprint == recordedFingerprint,
     "the cluster messages (or protocolVersion) changed: if the messages changed, raise protocolVersion; then record "
