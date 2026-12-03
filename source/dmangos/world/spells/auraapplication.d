@@ -198,7 +198,7 @@ void applyAura(ref Caster caster, const(SpellInfo)* spell, size_t i, UnitRef tar
                 return; // immune for now
         }
         auto given = made(lasts);
-        if (!who.auras.add(given))
+        if (!who.auras.add(given) || possessOnLanding(p, who, spell, effects))
             return;
         if (given.positive && !hostile && !self && p !is null && spell.effect[i] == SpellEffect.applyAura
             && spell.implicitTargetA[i] == ImplicitTarget.friend)
@@ -210,6 +210,21 @@ void applyAura(ref Caster caster, const(SpellInfo)* spell, size_t i, UnitRef tar
         return;
     }
     }
+}
+
+/// Mind Control on a player: its caster's client takes it over (`Pets.takePlayerPossession`); true if it did.
+private bool possessOnLanding(imported!"dmangos.world.character".Character p, imported!"dmangos.world.character".Character who,
+    const(SpellInfo)* spell, ubyte effects)
+{
+    if (p is null || p is who)
+        return false;
+    foreach (j; 0 .. 3)
+        if (isAuraEffect(spell, j, effects) && spell.casting.applyAuraName[j] == AuraType.modPossess)
+        {
+            p.pets.takePlayerPossession(who, spell);
+            return true;
+        }
+    return false;
 }
 
 /**

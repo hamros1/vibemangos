@@ -374,7 +374,7 @@ private:
             return 0;
         // Combat and control of another unit stay with that unit's simulation. Ordinary balancing
         // lets a taxi flight finish on its current node.
-        if (melee.inCombat || taxi.flying || dueling.duel !is null || trading.tradeSide !is null || pets.charmed !is null || crowdControl.npcCharmer)
+        if (melee.inCombat || taxi.flying || dueling.duel !is null || trading.tradeSide !is null || pets.charmed !is null || crowdControl.charmed)
             return 0;
         // A gateway owns no ground, including the edge between two world nodes.
         const margin = env.settings.cluster.gateway ? 0 : migrationMargin;

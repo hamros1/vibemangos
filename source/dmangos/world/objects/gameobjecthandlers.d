@@ -212,7 +212,7 @@ final class ObjectUse
     void handleGameObjectUse(const ClientGuid request)
     {
         enum uint goFlagNoInteract = 0x10;
-        if (me.player.deathState != DeathState.alive || me.transferring || me.crowdControl.npcCharmer
+        if (me.player.deathState != DeathState.alive || me.transferring || me.crowdControl.charmed
             || !me.map.questSpawnVisible(me.player, request.guid))
             return;
         auto go = cast(GameObject) me.map.findObject(request.guid);

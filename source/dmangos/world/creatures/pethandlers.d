@@ -1136,6 +1136,79 @@ final class Pets
         return charmed_;
     }
 
+    /// The player possessed (Mind Control on a player), if any.
+    package(dmangos.world) Character possessedPlayer;
+
+    /**
+     * Player `victim` possessed for as long as `spell`'s aura lasts (CMaNGOS's `Unit::TakePossessOf` on a player): this
+     * player's client moves it and sees as it; it is of this player's faction, and its own client without control
+     * (`CrowdControl.possessedBy`); the bar is the commands alone (a player possessed has no spells on it: CMaNGOS's
+     * `CharmInfo::InitPossessCreateSpells`). A pet out is set aside first.
+     */
+    package(dmangos.world) void takePlayerPossession(Character victim, const(SpellInfo)* spell)
+    {
+        import dmangos.protocol.movement : clientControlUpdate;
+
+        if (victim is null || victim is me || victim.player is null || !victim.player.alive
+            || victim.crowdControl.charmed || victim.map !is me.map)
+            return;
+        endCharm();
+        if (pet_ !is null)
+            unsummon(PetSlot.current);
+        charmSpell = spell is null ? 0 : spell.id;
+        possessing = true;
+        possessedPlayer = victim;
+        victim.crowdControl.possessedBy(me.player.guid, me.player.values.get!UNIT_FIELD_FACTIONTEMPLATE);
+        victim.player.values.set!UNIT_FIELD_CHARMEDBY(me.player.guid);
+        me.player.values.set!UNIT_FIELD_CHARM(victim.player.guid);
+        victim.flushPlayerChanges();
+        me.flushPlayerChanges();
+        activeMover = victim.player.guid;
+        me.deliver(clientControlUpdate(victim.player.guid, true));
+        me.spells.seeFrom(victim.player.guid);
+        auto bar = ActionBar.initial();
+        me.deliver(imported!"dmangos.protocol.pet".petSpellsPacket(victim.player.guid, ReactState.passive,
+            CommandState.follow, bar, null, null));
+    }
+
+    /// The possession of a player ends: it is its own again, this player's client moves this player again.
+    private void endPlayerPossession()
+    {
+        import dmangos.protocol.movement : clientControlUpdate;
+
+        auto victim = possessedPlayer;
+        possessedPlayer = null;
+        possessing = false;
+        activeMover = 0;
+        me.deliver(clientControlUpdate(victim.player is null ? 0 : victim.player.guid, false));
+        me.spells.seeFrom(0);
+        me.player.values.set!UNIT_FIELD_CHARM(0UL);
+        me.flushPlayerChanges();
+        me.deliver(imported!"dmangos.protocol.pet".noPetSpellsPacket());
+        if (victim.player is null)
+            return;
+        victim.crowdControl.possessionEnded();
+        victim.flushPlayerChanges();
+        // Its aura goes with the possession, whichever ended first.
+        if (auto aura = victim.player.auras.find(charmSpell, me.player.guid))
+            victim.auras.removeAura(aura);
+    }
+
+    /// An aura this player cast ended on `target`: the possession it held ends with it.
+    package(dmangos.world) void castAuraEnded(ulong target, uint spell)
+    {
+        if (possessedPlayer !is null && possessedPlayer.player !is null && possessedPlayer.player.guid == target
+            && spell == charmSpell)
+            endCharm();
+    }
+
+    /// The possessed player is told to attack (its bar's attack command).
+    private void possessedAttack(ulong target)
+    {
+        if (possessedPlayer !is null && possessedPlayer.player !is null && possessedPlayer.player.alive)
+            possessedPlayer.melee.attackFor(target);
+    }
+
     /**
      * `creature` is the player's for as long as `spell`'s aura lasts (CMaNGOS's `Unit::TakeCharmOf`): a pet the
      * player commands from a pet bar of the creature's own spells, of the player's faction, out of the fights it
@@ -1203,6 +1276,8 @@ final class Pets
     /// if it lives, turns on the player (CMaNGOS's `Unit::Uncharm`).
     package(dmangos.world) void endCharm()
     {
+        if (possessedPlayer !is null)
+            return endPlayerPossession();
         auto creature = charmed_;
         if (creature is null)
             return;
@@ -1536,6 +1611,12 @@ final class Pets
     package(dmangos.world) void onLeave(bool handoff = false)
     {
         endCharm(); // a charm stays where it is, its own again
+        // Possessed itself (`UNIT_FIELD_CHARMEDBY` a player's): its possessor lets it go.
+        if (me.player !is null)
+            if (const by = me.player.values.get!UNIT_FIELD_CHARMEDBY)
+                if (auto possessor = players.onlinePlayer(by))
+                    if (possessor.pets.possessedPlayer is me)
+                        possessor.pets.endCharm();
         if (!handoff)
         {
             me.guardians.removeGuardians(me.player is null || me.player.alive); // at its death, only those not fighting
@@ -1948,6 +2029,18 @@ final class Pets
         import dmangos.world.combat.relations : canAttack;
         import dmangos.world.combat.unit : combatRelations;
 
+        if (possessedPlayer !is null && possessedPlayer.player !is null && request.guid == possessedPlayer.player.guid)
+        {
+            // A player possessed: its bar has the commands alone; attack sends it at the target, stay and follow stop it.
+            if (buttonType(request.data) == ActiveState.command)
+            {
+                if (buttonAction(request.data) == CommandState.attack)
+                    possessedAttack(request.targetGuid);
+                else
+                    possessedPlayer.melee.stop(false);
+            }
+            return;
+        }
         auto pet = ownNamed(request.guid);
         if (pet is null)
             return;
@@ -2631,4 +2724,48 @@ final class Pets
     void handleStableRevivePet()
     {
     }
+}
+
+/**
+ * Mind Control on a player (the owner's choice: full possession): the caster's client moves the victim, which is of
+ * the caster's faction and refused its own moves; the possession ended, it is its own again where it was led.
+ */
+unittest
+{
+    import dmangos.world.character.teleport : moveTo;
+    import dmangos.world.objects.movement : Position;
+    import dmangos.world.objects.updatefields : UNIT_FIELD_CHARM, UNIT_FIELD_CHARMEDBY, UNIT_FIELD_FACTIONTEMPLATE;
+    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.world.tests.testclient;
+
+    auto db = newDatabase();
+    auto context = newCreationContext(db);
+    const at = Position(-8949.95f, -132.49f, 83.53f);
+    auto priest = loggedIn(context, db, 7, "Anduin", at);
+    auto victim = loggedIn(context, db, 8, "Garrosh", at);
+    priest.read();
+    victim.read();
+    auto caster = priest.session.inWorld, held = victim.session.inWorld;
+    held.player.values.set!UNIT_FIELD_FACTIONTEMPLATE(85u); // (an orc's)
+    caster.pets.takePlayerPossession(held, null);
+    assert(caster.pets.possessedPlayer is held && caster.pets.activeMover == held.player.guid);
+    assert(held.crowdControl.playerPossessor == caster.player.guid && held.crowdControl.charmed);
+    assert(held.player.values.get!UNIT_FIELD_CHARMEDBY == caster.player.guid
+        && caster.player.values.get!UNIT_FIELD_CHARM == held.player.guid);
+    assert(held.player.values.get!UNIT_FIELD_FACTIONTEMPLATE == caster.player.values.get!UNIT_FIELD_FACTIONTEMPLATE);
+    assert(opcodesOf(priest.read()).canFind(Opcode.SMSG_CLIENT_CONTROL_UPDATE), "the caster's client takes it");
+    assert(opcodesOf(victim.read()).canFind(Opcode.SMSG_CLIENT_CONTROL_UPDATE), "the victim's loses it");
+
+    // Its own client's move is refused; the caster's moves it.
+    const before = held.player.position;
+    victim.write(Opcode.MSG_MOVE_HEARTBEAT, moveTo(Position(before.x + 5, before.y, before.z)));
+    assert(held.player.position.x == before.x, "its own client moves nothing");
+    priest.write(Opcode.MSG_MOVE_HEARTBEAT, moveTo(Position(before.x + 8, before.y, before.z)));
+    assert(held.player.position.x == before.x + 8 && caster.player.position.x == at.x, "the caster's client moves it");
+
+    caster.pets.endCharm();
+    assert(caster.pets.possessedPlayer is null && caster.pets.activeMover == 0 && !held.crowdControl.charmed);
+    assert(held.player.values.get!UNIT_FIELD_FACTIONTEMPLATE == 85 && held.player.values.get!UNIT_FIELD_CHARMEDBY == 0);
+    victim.write(Opcode.MSG_MOVE_HEARTBEAT, moveTo(Position(before.x + 10, before.y, before.z)));
+    assert(held.player.position.x == before.x + 10, "its own again");
 }

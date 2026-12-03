@@ -46,7 +46,52 @@ final class CrowdControl
     private int controlledRetry;         // delay before trying a blocked route again
 
     package(dmangos.world) ulong npcCharmer;
+    /// The player possessing this one (Mind Control: its client moves this player); 0 if none.
+    package(dmangos.world) ulong playerPossessor;
     private uint factionBeforeCharm;
+
+    /// Whether another (a creature, or a player possessing it) controls this player: its own client's moves, casts and
+    /// attacks are refused.
+    package(dmangos.world) @property bool charmed() const
+    {
+        return npcCharmer != 0 || playerPossessor != 0;
+    }
+
+    /**
+     * Possessed by player `possessor` (CMaNGOS's `Unit::TakePossessOf` on a player): of its faction (`faction`), its
+     * cast and attack stopped, its client without control until `possessionEnded`.
+     */
+    package(dmangos.world) void possessedBy(ulong possessor, uint faction)
+    {
+        import dmangos.world.objects.updatefields : UNIT_FIELD_CHARMEDBY, UNIT_FIELD_FACTIONTEMPLATE;
+        import dmangos.world.spells.casting : SpellCastResult;
+
+        if (!charmed)
+            factionBeforeCharm = me.player.values.get!UNIT_FIELD_FACTIONTEMPLATE;
+        playerPossessor = possessor;
+        me.player.values.set!UNIT_FIELD_CHARMEDBY(possessor);
+        me.player.values.set!UNIT_FIELD_FACTIONTEMPLATE(faction);
+        me.spells.interruptCast(SpellCastResult.interrupted);
+        me.melee.stop(false);
+        stopControlledWalk();
+        if (!controlLost)
+            loseControl();
+    }
+
+    /// ... and its own again: its faction back, its client in control.
+    package(dmangos.world) void possessionEnded()
+    {
+        import dmangos.world.objects.updatefields : UNIT_FIELD_CHARMEDBY, UNIT_FIELD_FACTIONTEMPLATE;
+
+        if (!playerPossessor)
+            return;
+        playerPossessor = 0;
+        me.player.values.set!UNIT_FIELD_CHARMEDBY(0UL);
+        me.player.values.set!UNIT_FIELD_FACTIONTEMPLATE(factionBeforeCharm);
+        me.melee.stop(false);
+        if (controlLost)
+            regainControl();
+    }
     private int charmDecision;
 
     package void npcCharmChanged(Aura aura, bool apply)
@@ -168,8 +213,8 @@ final class CrowdControl
     /// Each tick: under fear or disorientation, the walk goes on (or begins); without, control comes back.
     void updateCrowdControl(int ms)
     {
-        if (me.player is null || me.map is null)
-            return;
+        if (me.player is null || me.map is null || playerPossessor)
+            return; // (a player possessed: its possessor's client moves it)
         // Curse of Recklessness (`PREVENTS_FLEEING`) keeps a feared player in control (`HandlePreventFleeing`).
         const feared = me.player.auras.feared;
         const confused = me.player.auras.has(AuraType.modConfuse);

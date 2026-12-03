@@ -261,7 +261,7 @@ package(dmangos.world):
     {
         static if (imported!"dmangos.clientversion".isTbc)
             castCount = request.castCount;
-        if (me.crowdControl.npcCharmer)
+        if (me.crowdControl.charmed)
             return;
         const id = request.id;
         auto targets = request.targets;
@@ -498,7 +498,7 @@ package(dmangos.world):
     @Handles(Opcode.CMSG_CANCEL_CAST, WorldState.inWorld)
     void handleCancelCast(const ClientSpellId request)
     {
-        if (me.crowdControl.npcCharmer)
+        if (me.crowdControl.charmed)
             return;
         if (mindVisionAsked.spell == request.id && request.id)
         {
@@ -519,7 +519,7 @@ package(dmangos.world):
     {
         static if (imported!"dmangos.clientversion".isTbc)
             castCount = request.castCount;
-        if (me.crowdControl.npcCharmer)
+        if (me.crowdControl.charmed)
             return;
         const bag = request.bag, slot = request.slot;
         auto targets = request.targets;
@@ -551,7 +551,7 @@ package(dmangos.world):
 
     package(dmangos.world) void useInventoryItem(Item item, const ref SpellTargets targets, bool handoff, ulong namedCreature = 0)
     {
-        if (me.crowdControl.npcCharmer)
+        if (me.crowdControl.charmed)
             return;
         if (item is null)
             return me.bags.sendEquipError(InventoryResult.itemNotFound);

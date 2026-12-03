@@ -297,7 +297,10 @@ struct UnitRef
     void auraEndedOn(UnitRef target, Aura aura)
     {
         if (kind == UnitKind.player)
+        {
             session.classRules.auraLostOn(target, aura);
+            session.pets.castAuraEnded(target.combatGuid, aura.spell.id); // a possession it held
+        }
     }
 
 
