@@ -9,7 +9,13 @@
  */
 module dmangos.world.session.opcodes;
 
-/// World packet opcodes (subset).
+/**
+ * World packet opcodes (subset). A name's value is its number in this build's client: 2.4.3 and 3.3.5a keep 1.12's
+ * numbers for nearly every opcode the server uses (`isTbc ?` and `isWotlk ?` where they do not: 3.3.5a's from
+ * TrinityCore's `3.3.5` Opcodes.h; it inserted one before the ready check's, so those after are one higher). 3.3.5a
+ * gives some 1.12 numbers to other opcodes (the meeting stone's, `SMSG_UPDATE_AURA_DURATION`, `SMSG_SET_REST_START`,
+ * `SMSG_ATTACKSWING_NOTSTANDING`): docs/VERSIONS.md lists them, to be replaced as 3.3.5's features come.
+ */
 enum Opcode : uint
 {
     CMSG_WORLD_TELEPORT = 0x008,
@@ -537,7 +543,7 @@ enum Opcode : uint
     MSG_RAID_TARGET_UPDATE = 0x321,
     MSG_RAID_READY_CHECK = 0x322,
     MSG_RAID_READY_CHECK_CONFIRM = 0x3AE,  /// (2.4.3's) a member's answer, to the whole group
-    MSG_RAID_READY_CHECK_FINISHED = 0x3C5, /// (2.4.3's) the leader's client closes the check
+    MSG_RAID_READY_CHECK_FINISHED = imported!"dmangos.clientversion".isWotlk ? 0x3C6 : 0x3C5, /// (2.4.3's) the leader's client closes the check
     SMSG_PET_ACTION_SOUND = 0x324,
     SMSG_SPELLINSTAKILLLOG = 0x32F,
     SMSG_EXPECTED_SPAM_RECORDS = 0x332,
@@ -623,24 +629,24 @@ enum Opcode : uint
     SMSG_ARENA_TEAM_STATS = 0x35B,
     SMSG_ARENA_ERROR = 0x376,
     MSG_INSPECT_ARENA_TEAMS = 0x377,
-    CMSG_GUILD_BANKER_ACTIVATE = 0x3E5,   /// (2.4.3's) the guild vault used
-    CMSG_GUILD_BANK_QUERY_TAB = 0x3E6,
-    SMSG_GUILD_BANK_LIST = 0x3E7,
-    CMSG_GUILD_BANK_SWAP_ITEMS = 0x3E8,
-    CMSG_GUILD_BANK_BUY_TAB = 0x3E9,
-    CMSG_GUILD_BANK_UPDATE_TAB = 0x3EA,
-    CMSG_GUILD_BANK_DEPOSIT_MONEY = 0x3EB,
-    CMSG_GUILD_BANK_WITHDRAW_MONEY = 0x3EC,
-    MSG_GUILD_BANK_LOG_QUERY = 0x3ED,
-    MSG_GUILD_PERMISSIONS = 0x3FC,
-    MSG_GUILD_BANK_MONEY_WITHDRAWN = 0x3FD,
-    MSG_QUERY_GUILD_BANK_TEXT = 0x409,
-    CMSG_SET_GUILD_BANK_TEXT = 0x40A,             /// (2.4.3's) gems put in an item's sockets
+    CMSG_GUILD_BANKER_ACTIVATE = imported!"dmangos.clientversion".isWotlk ? 0x3E6 : 0x3E5,   /// (2.4.3's) the guild vault used
+    CMSG_GUILD_BANK_QUERY_TAB = imported!"dmangos.clientversion".isWotlk ? 0x3E7 : 0x3E6,
+    SMSG_GUILD_BANK_LIST = imported!"dmangos.clientversion".isWotlk ? 0x3E8 : 0x3E7,
+    CMSG_GUILD_BANK_SWAP_ITEMS = imported!"dmangos.clientversion".isWotlk ? 0x3E9 : 0x3E8,
+    CMSG_GUILD_BANK_BUY_TAB = imported!"dmangos.clientversion".isWotlk ? 0x3EA : 0x3E9,
+    CMSG_GUILD_BANK_UPDATE_TAB = imported!"dmangos.clientversion".isWotlk ? 0x3EB : 0x3EA,
+    CMSG_GUILD_BANK_DEPOSIT_MONEY = imported!"dmangos.clientversion".isWotlk ? 0x3EC : 0x3EB,
+    CMSG_GUILD_BANK_WITHDRAW_MONEY = imported!"dmangos.clientversion".isWotlk ? 0x3ED : 0x3EC,
+    MSG_GUILD_BANK_LOG_QUERY = imported!"dmangos.clientversion".isWotlk ? 0x3EE : 0x3ED,
+    MSG_GUILD_PERMISSIONS = imported!"dmangos.clientversion".isWotlk ? 0x3FD : 0x3FC,
+    MSG_GUILD_BANK_MONEY_WITHDRAWN = imported!"dmangos.clientversion".isWotlk ? 0x3FE : 0x3FD,
+    MSG_QUERY_GUILD_BANK_TEXT = imported!"dmangos.clientversion".isWotlk ? 0x40A : 0x409,
+    CMSG_SET_GUILD_BANK_TEXT = imported!"dmangos.clientversion".isWotlk ? 0x40B : 0x40A,             /// (2.4.3's) gems put in an item's sockets
     SMSG_TITLE_EARNED = 0x373,            /// (2.4.3's) a title learned (or lost)
     CMSG_SET_TITLE = 0x374,               /// (2.4.3's) the title shown chosen
     CMSG_CANCEL_MOUNT_AURA = 0x375,       /// (2.4.3's) the mount button pressed: off the mount
     CMSG_CANCEL_TEMP_ENCHANTMENT = 0x379, /// (2.4.3's) a worn item's temporary enchantment removed
-    CMSG_TOTEM_DESTROYED = 0x413,         /// (2.4.3's) a totem right-clicked away, by its slot
+    CMSG_TOTEM_DESTROYED = imported!"dmangos.clientversion".isWotlk ? 0x414 : 0x413,         /// (2.4.3's) a totem right-clicked away, by its slot
     SMSG_MOVE_SET_CAN_FLY = 0x343,     /// (2.4.3's) flying allowed, an order the client acknowledges
     SMSG_MOVE_UNSET_CAN_FLY = 0x344,
     CMSG_MOVE_SET_CAN_FLY_ACK = 0x345,
@@ -660,13 +666,14 @@ enum Opcode : uint
     SMSG_FORCE_FLIGHT_BACK_SPEED_CHANGE = 0x383,
     CMSG_FORCE_FLIGHT_BACK_SPEED_CHANGE_ACK = 0x384,
     SMSG_UPDATE_COMBO_POINTS = 0x39D, /// the combo points and their target (1.12: player fields)
-    SMSG_FEATURE_SYSTEM_STATUS = 0x3C8,
-    SMSG_SEND_UNLEARN_SPELLS = 0x41D,
+    SMSG_FEATURE_SYSTEM_STATUS = imported!"dmangos.clientversion".isWotlk ? 0x3C9 : 0x3C8,
+    SMSG_SEND_UNLEARN_SPELLS = imported!"dmangos.clientversion".isWotlk ? 0x41E : 0x41D,
 }
 
 /// One past the highest opcode the build's client uses: 1.12's 0x33C, 2.4.3's 0x424 (CMaNGOS-tbc `NUM_MSG_TYPES`). A
 /// header naming one past it is malformed.
-enum uint numMessageTypes = imported!"dmangos.clientversion".isTbc ? 0x424 : 0x33C;
+enum uint numMessageTypes = imported!"dmangos.clientversion".isWotlk ? 0x51F
+    : imported!"dmangos.clientversion".isTbc ? 0x424 : 0x33C;
 
 /// Result codes of `SMSG_AUTH_RESPONSE` (the AUTH_* range of the response codes).
 enum AuthResponse : ubyte
