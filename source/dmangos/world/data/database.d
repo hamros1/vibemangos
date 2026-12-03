@@ -316,6 +316,20 @@ struct ArenaTeamMemberRecord
     ubyte classId;
 }
 
+/**
+ * 2.4.3: a rated arena match's result for one team, written by the match's node to the team's realm
+ * (`dmangos_arena_result`) and applied there once (`WorldDatabase.markArenaResultApplied`).
+ */
+struct ArenaResultRecord
+{
+    uint realm, match;    /// the realm of the match's node, and its copy
+    uint team;
+    bool won;
+    int change;           /// the team's rating's
+    uint opponentRating;  /// the other team's, before the match (each player's own rating moves against it)
+    uint[] players;       /// the team's players who fought (low guids)
+}
+
 /// 2.4.3: an `arena_team`, its `arena_team_stats` and its members.
 struct ArenaTeamRecord
 {
@@ -922,6 +936,12 @@ interface WorldDatabase
     @Queued void deleteArenaTeamMember(uint team, uint member);
     /// 2.4.3: a team gone, with its stats and members.
     @Queued void deleteArenaTeam(uint team);
+    /// 2.4.3: a rated match's result for a team of this realm (written once: false if it was already).
+    @Immediate @DatabaseWrite bool publishArenaResult(const ref ArenaResultRecord result);
+    /// 2.4.3: the results not applied yet.
+    @DatabaseRead ArenaResultRecord[] pendingArenaResults();
+    /// 2.4.3: a result applied to its team.
+    @Queued void markArenaResultApplied(uint realm, uint match, uint team);
 
     /// `character_social`: the player's friends and ignored players.
     @DatabaseRead SocialRow[] loadSocial(uint player);
@@ -3253,6 +3273,30 @@ final class MemoryWorldDatabase : WorldDatabase, WriteLedger
             t.members = t.members.filter!(m => m.guid != member).array;
     }
     void deleteArenaTeam(uint team) { arenaTeamRows.remove(team); }
+    ArenaResultRecord[] arenaResultRows;
+    bool[ulong[3]] arenaResultsApplied;
+    bool publishArenaResult(const ref ArenaResultRecord result)
+    {
+        foreach (ref r; arenaResultRows)
+            if (r.realm == result.realm && r.match == result.match && r.team == result.team)
+                return false;
+        auto copy = cast(ArenaResultRecord) result;
+        copy.players = result.players.dup;
+        arenaResultRows ~= copy;
+        return true;
+    }
+    ArenaResultRecord[] pendingArenaResults()
+    {
+        ArenaResultRecord[] pending;
+        foreach (ref r; arenaResultRows)
+            if ([ulong(r.realm), r.match, r.team] !in arenaResultsApplied)
+                pending ~= r;
+        return pending;
+    }
+    void markArenaResultApplied(uint realm, uint match, uint team)
+    {
+        arenaResultsApplied[[ulong(realm), match, team]] = true;
+    }
     ubyte[uint][uint] socialRows; /// by player, then the other character
     SocialRow[] loadSocial(uint player)
     {

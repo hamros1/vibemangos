@@ -21,7 +21,7 @@ import dmangos.mysql : Column, DatabaseException, MySqlConnection;
 import dmangos.world.character.inventory : ItemChange, ItemRecord, ItemState;
 import dmangos.world.character.player : CharacterData, CharacterProgress, HomeBind, tutorialFields;
 import dmangos.world.character.playercreate : NewCharacter, NewSkill, NewSpell, maxEnchantmentSlot;
-import dmangos.world.data.database : AuraRecord, TicketRecord, BattlegroundData, PvpStatsBattleground, PvpStatsPlayer, HonorColumns, HonorPointRecord, HonorRecord, CooldownRecord, PetRecord, PetSpellRecord, GuildEventRecord, GuildMemberRecord, GuildRankRecord, GuildRecord, GuildBankTabRecord, ArenaTeamRecord, ArenaTeamMemberRecord, GuildMemberBank, GuildBankEventRecord, GuildBankItemRecord,
+import dmangos.world.data.database : AuraRecord, TicketRecord, BattlegroundData, PvpStatsBattleground, PvpStatsPlayer, HonorColumns, HonorPointRecord, HonorRecord, CooldownRecord, PetRecord, PetSpellRecord, GuildEventRecord, GuildMemberRecord, GuildRankRecord, GuildRecord, GuildBankTabRecord, ArenaTeamRecord, ArenaTeamMemberRecord, ArenaResultRecord, GuildMemberBank, GuildBankEventRecord, GuildBankItemRecord,
     PetitionRecord, SocialRow, CorpseRecord, InstanceBindRecord, InstanceRecord, InstanceRecords,
     InstanceRespawnRecord, MailRecord, ServiceCheckpoint, GroupLootRotation, LootCoinCredit, LootCoinRedemption,
     LootAwardKey, LootAwardResult, lootAwardClaimed, lootAwardClaimSeconds, BattlegroundCheckpoint, BattlegroundReward, BattlegroundPayment, BattlegroundEventReward,
@@ -621,6 +621,7 @@ final class CharacterStatements
         prepareLootCoins();
         prepareLootAwards();
         prepareCharacterNames();
+        prepareArenaResults();
     }
 
     /**
@@ -1005,6 +1006,59 @@ final class CharacterStatements
     {
         static if (imported!"dmangos.clientversion".isTbc)
             characters.execute!"DELETE FROM arena_team_member WHERE arenateamid = ? AND guid = ?"(team, member);
+    }
+
+    private bool arenaResultsReady;
+
+    private void prepareArenaResults()
+    {
+        if (arenaResultsReady)
+            return;
+        characters.execute!("CREATE TABLE IF NOT EXISTS dmangos_arena_result ("
+            ~ "realm INT UNSIGNED NOT NULL, instance INT UNSIGNED NOT NULL, team INT UNSIGNED NOT NULL, "
+            ~ "won TINYINT UNSIGNED NOT NULL, rating_change INT NOT NULL, opponent_rating INT UNSIGNED NOT NULL, "
+            ~ "players TEXT NOT NULL, applied TINYINT UNSIGNED NOT NULL DEFAULT 0, "
+            ~ "PRIMARY KEY (realm, instance, team)) ENGINE=InnoDB "
+            ~ "COMMENT='dmangos: 2.4.3 rated arena results, written by the match, applied by the team''s realm'")();
+        arenaResultsReady = true;
+    }
+
+    /// See `WorldDatabase.publishArenaResult`.
+    bool publishArenaResult(const ref ArenaResultRecord r)
+    {
+        import std.algorithm.iteration : map;
+        import std.array : join;
+        import std.conv : to;
+
+        prepareArenaResults();
+        return characters.execute!("INSERT IGNORE INTO dmangos_arena_result (realm, instance, team, won, "
+            ~ "rating_change, opponent_rating, players) VALUES (?, ?, ?, ?, ?, ?, ?)")(r.realm, r.match, r.team,
+            uint(r.won), r.change, r.opponentRating, r.players.map!(p => p.to!string).join(",")) > 0;
+    }
+
+    /// See `WorldDatabase.pendingArenaResults`.
+    ArenaResultRecord[] pendingArenaResults()
+    {
+        import std.algorithm.iteration : filter, map, splitter;
+        import std.array : array;
+        import std.conv : to;
+
+        prepareArenaResults();
+        ArenaResultRecord[] pending;
+        foreach (row; characters.query!("SELECT realm, instance, team, won, rating_change, opponent_rating, players "
+                ~ "FROM dmangos_arena_result WHERE applied = 0 ORDER BY realm, instance")())
+            pending ~= ArenaResultRecord(row.get!uint(0), row.get!uint(1), row.get!uint(2), row.get!uint(3) != 0,
+                row.get!int(4), row.get!uint(5), row.get!string(6).splitter(',').filter!(p => p.length)
+                    .map!(p => p.to!uint).array);
+        return pending;
+    }
+
+    /// See `WorldDatabase.markArenaResultApplied`.
+    void markArenaResultApplied(uint realm, uint match, uint team)
+    {
+        prepareArenaResults();
+        characters.execute!"UPDATE dmangos_arena_result SET applied = 1 WHERE realm = ? AND instance = ? AND team = ?"(
+            realm, match, team);
     }
 
     /// See `WorldDatabase.deleteArenaTeam`.

@@ -344,7 +344,8 @@ final class Character : OnlinePlayer, Looter
         travel = new Travel(this, battlegrounds, cluster, context, dungeons, env, groups, maps);
         objects = new ObjectUse(this, cluster, context, env, ids, players, scripting);
         zonePvp = new ZonePvp(this, env, scripting, services, worldPvp);
-        battlefield = new Battlefield(this, battlegrounds, context, dungeons, env, groups, ids, invasionHere, players, services, worldPvp);
+        battlefield = new Battlefield(this, battlegrounds, context, dungeons, env, groups, ids, invasionHere, players, services, worldPvp,
+            arenaTeams);
     }
 
     /// One of the player's packets (the connection's protocol state `state`): handled here, or not one of its.

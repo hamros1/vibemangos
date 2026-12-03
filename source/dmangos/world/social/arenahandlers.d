@@ -83,6 +83,12 @@ final class ArenaTeaming
             || env.clientData.teamForRace(race) == env.clientData.teamForRace(player.data.race);
     }
 
+    /// The team of size slot `slot` this player is in; null if none.
+    package(dmangos.world) ArenaTeam teamOf(uint slot)
+    {
+        return teams.of(self, slot);
+    }
+
     // -----------------------------------------------------------------------
     // The member's fields; news to the members
     // -----------------------------------------------------------------------
