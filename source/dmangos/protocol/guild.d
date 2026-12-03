@@ -401,6 +401,32 @@ struct ClientSaveGuildEmblem
 
 // 2.4.3's guild bank (CMaNGOS-tbc `Guild::DisplayGuildBank*`, `HandleGuildPermissions`).
 
+/**
+ * `MSG_GUILD_EVENT_LOG_QUERY` (2.4.3): the newest hundred events, oldest first, each its type, who did it, to whom
+ * (not for a joining or a leaving), the new rank (a promotion's or a demotion's) and its age in seconds (the 3.3.5a
+ * client's `Packet_MSG_GUILD_EVENT_LOG_QUERY`, baaronz/decomp; CMaNGOS-tbc's `DisplayGuildEventLog` alike).
+ */
+Packet guildEventLog(const(imported!"dmangos.world.data.database".GuildEventRecord)[] events, long now)
+{
+    import dmangos.world.social.guild : GuildEventLogType, guildEventLogMax;
+
+    if (events.length > guildEventLogMax)
+        events = events[$ - guildEventLogMax .. $];
+    ByteWriter w;
+    w.put(cast(ubyte) events.length);
+    foreach (ref e; events)
+    {
+        w.put(e.type);
+        w.put(ulong(e.player1)); // (a player's guid: its low guid)
+        if (e.type != GuildEventLogType.joinGuild && e.type != GuildEventLogType.leaveGuild)
+            w.put(ulong(e.player2));
+        if (e.type == GuildEventLogType.promotePlayer || e.type == GuildEventLogType.demotePlayer)
+            w.put(e.newRank);
+        w.put(cast(uint)(now > e.time ? now - e.time : 0));
+    }
+    return Packet(Opcode.MSG_GUILD_EVENT_LOG_QUERY, w.data.dup);
+}
+
 /// `MSG_GUILD_PERMISSIONS`: the player's rank and its rights, its gold left today, the tabs bought, and each of the
 /// six tabs' rights and items left today.
 Packet guildPermissions(uint rank, uint rights, uint moneyLeft, ubyte tabs, const uint[6] tabRights,

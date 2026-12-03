@@ -127,7 +127,10 @@ enum uint specialRepeatable = 0x01, specialExplorationOrEvent = 0x02, specialDel
     specialKillOrCast = 0x20, specialTimed = 0x40;
 
 /// Why a quest may not be taken (`SMSG_QUESTGIVER_QUEST_INVALID`).
-enum uint invalidDontHaveReq = 0, invalidLowLevel = 1, invalidWrongRace = 6, invalidAlreadyOn = 13;
+/// The client has a message of its own for each (the 3.3.5a client's `OnQuestGiverQuestInvalid`, baaronz/decomp; the
+/// same numbers in CMaNGOS-classic and -tbc's `INVALIDREASON_*`); any other is "you don't meet the requirements".
+enum uint invalidDontHaveReq = 0, invalidLowLevel = 1, invalidWrongRace = 6, invalidAlreadyDone = 7,
+    invalidOnlyOneTimed = 12, invalidAlreadyOn = 13;
 
 /// A `quest_template` row.
 struct Quest

@@ -171,10 +171,10 @@ final class ArenaTeaming
         return true;
     }
 
-    /// Whether `name` would do for a team (as a guild's: 2 to 24 letters).
+    /// Whether `name` would do for a team (as a guild's: `isValidGuildName`).
     package(dmangos.world) static bool validName(string name)
     {
-        return name.length >= 2 && name.length <= 24;
+        return imported!"dmangos.world.core.names".isValidGuildName(name);
     }
 
     /// Whether `name` is taken (told).

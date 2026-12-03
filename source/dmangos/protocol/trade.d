@@ -38,6 +38,9 @@ struct TradeItemShown
     uint randomPropertiesId;
     uint lockId;
     uint maxDurability, durability;
+    bool wrapped;         /// a gift's wrapping
+    uint[3] gems;         /// 2.4.3: its sockets' enchantments
+    uint suffixFactor;    /// its random suffix's factor (`ITEM_FIELD_PROPERTY_SEED`)
 }
 
 /// `SMSG_TRADE_STATUS_EXTENDED`: one side's window (`traderSide`: the other's), its money, the spell to be cast on
@@ -58,15 +61,15 @@ Packet tradeStatusExtended(bool traderSide, uint slots, uint money, uint spell, 
         w.put(item.entry);
         w.put(item.displayId);
         w.put(item.count);
-        w.put(0u); // wrapped
+        w.put(uint(item.wrapped)); // (the 3.3.5a client's `Packet_SMSG_TRADE_STATUS_EXTENDED`, baaronz/decomp)
         w.put(item.giftCreator);
         w.put(item.enchantment);
         static if (imported!"dmangos.clientversion".isTbc)
-            foreach (_; 0 .. 3)
-                w.put(0u); // 2.4.3: its three sockets' gems
+            foreach (gem; item.gems)
+                w.put(gem); // 2.4.3: its three sockets' gems
         w.put(item.creator);
         w.put(item.charges);
-        w.put(0u); // suffix factor
+        w.put(item.suffixFactor);
         w.put(item.randomPropertiesId);
         w.put(item.lockId);
         w.put(item.maxDurability);

@@ -716,7 +716,8 @@ risk.
 | inworld.d:handleInspect | Inspect within 28 yd | inspect distance | none found | L |
 | inworld.d:whisper | Same-faction whispers | Player::Whisper | none needed (client) | L |
 | gameobjecthandlers.d:use | Goober quest credit; spellcaster party-only and charges | GameObject::Use | none found (GO data) | L |
-| gameobjecthandlers.d:sitOnChair | Nearest chair slot | CHAIR | none found | L |
+| gameobjecthandlers.d:sitOnChair | Nearest chair slot | CHAIR | none found | L. **2026-12-03:** a chair is used from 3 yards of a seat (`MAX_SITCHAIRUSE_DISTANCE`, the 3.3.5a client decomp's `CGGameObject_C_Type_Chair::CanUseNow`); the seats' layout is still ours |
+| npchandlers.d:interactable | No interaction with an NPC hostile to the player or the player to it | GetNPCIfCanInteractWith (IsHostileTo) | 3.3.5a client decomp `CGPlayer_C::CanInteract` | M. **Left to the client 2026-12-03:** the data's Taelan Fordring (1842, template 67: hostile to players) gives "In Dreams"; the Scarlet Illusion (17961) is a transform only. Until his faction (or the disguise's effect) is known, the server checks only `UNIT_FLAG_NOT_SELECTABLE` |
 | inventory.d:keyringSlotsAt | Keyring slots by level [4,4,4,4,8,12,12] | GetMaxKeyringClientSize | Blizzard 1.11.0 release notes, archived 2006-07-03 (docs/research/rules-followup.md, 7) | L. **Fixed 2026-11-30:** 8 slots from level 40, 12 from 50, as released ("Level 40-49 = 8 slots"); the April preview's 41 and 51, which the code had followed, were not |
 | taxi.d:taxiMountCreature | Mount by node and team | GetNearestTaxiNode | TaxiNodes.MountCreatureID | L |
 | wareffort.d:pileTier | Pile tiers at 10/30/50/70/90% | GetResourceTier | none found | L |

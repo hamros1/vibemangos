@@ -26,6 +26,7 @@ enum CharNameResult : ubyte
     CHAR_NAME_MIXED_LANGUAGES = isTbc ? 0x50 : 0x47,
     CHAR_NAME_PROFANE = isTbc ? 0x51 : 0x48,
     CHAR_NAME_RESERVED = isTbc ? 0x52 : 0x49,
+    CHAR_NAME_THREE_CONSECUTIVE = isTbc ? 0x55 : 0x4C,
 }
 
 private enum isTbc = imported!"dmangos.clientversion".isTbc;
@@ -70,9 +71,68 @@ CharNameResult checkPlayerName(string name, uint minLength, uint strictMask, uin
         return CharNameResult.CHAR_NAME_TOO_LONG;
     if (text.length < minLength)
         return CharNameResult.CHAR_NAME_TOO_SHORT;
+    // As the client's `ValidateName` (3.3.5a, baaronz/decomp): a character of no alphabet (a digit, an apostrophe) is
+    // invalid; letters of more than one, or of one the realm does not allow, are mixed; and no letter three times.
+    if (!all!(c => isExtendedLatin(c) || isCyrillic(c) || isEastAsian(c))(text))
+        return CharNameResult.CHAR_NAME_INVALID_CHARACTER;
     if (!isValidName(text, strictMask, realmZone))
         return CharNameResult.CHAR_NAME_MIXED_LANGUAGES;
+    if (hasThreeInARow(text))
+        return CharNameResult.CHAR_NAME_THREE_CONSECUTIVE;
     return CharNameResult.CHAR_NAME_SUCCESS;
+}
+
+/**
+ * Whether `name` would do for a guild or an arena team, as the client's `ValidateGuildName` holds it (3.3.5a,
+ * baaronz/decomp; the 1.12 and 2.4.3 clients' guild-name rules alike): 2 to 24 characters, the letters of one
+ * alphabet and spaces, no space first, last or twice in a row, and no letter three times in a row.
+ */
+bool isValidGuildName(string name) @safe
+{
+    import std.algorithm.searching : canFind;
+
+    dstring text;
+    try
+        text = name.toUTF32;
+    catch (UTFException)
+        return false;
+    if (text.length < 2 || text.length > 24 || text[0] == ' ' || text[$ - 1] == ' ' || text.canFind("  "d))
+        return false;
+    import std.algorithm.iteration : filter;
+    import std.array : array;
+
+    const word = text.filter!(c => c != ' ').array;
+    if (!(all!isExtendedLatin(word) || all!isCyrillic(word) || all!isEastAsian(word)))
+        return false;
+    return !hasThreeInARow(text);
+}
+
+@safe unittest
+{
+    assert(isValidGuildName("Knights of the Ebon Blade"[0 .. 24]));
+    assert(isValidGuildName("Ab"));
+    assert(!isValidGuildName("A"));
+    assert(!isValidGuildName(" Leading"));
+    assert(!isValidGuildName("Trailing "));
+    assert(!isValidGuildName("Two  Spaces"));
+    assert(!isValidGuildName("Guild 42"));
+    assert(!isValidGuildName("Guild|cff"));
+    assert(!isValidGuildName("Booorn"));
+    assert(!isValidGuildName("Thе Latin"), "a Cyrillic 'е' among Latin letters");
+    assert(isValidGuildName("Ärger und Öl"));
+    assert(!isValidGuildName("Abcdefghijklmnopqrstuvwxy"), "25 characters");
+}
+
+/// Whether a letter comes three times in a row, whatever its case ("Aaaron").
+bool hasThreeInARow(const(dchar)[] text) @safe
+{
+    foreach (i; 2 .. text.length)
+    {
+        const c = wcharToLower(text[i]);
+        if (wcharToLower(text[i - 1]) == c && wcharToLower(text[i - 2]) == c)
+            return true;
+    }
+    return false;
 }
 
 private enum : uint
@@ -166,7 +226,9 @@ bool isEastAsian(dchar c) pure nothrow @nogc @safe
         assert(checkPlayerName("Thrall", 2, 0, 1) == CHAR_NAME_SUCCESS);
         assert(checkPlayerName("A", 2, 0, 1) == CHAR_NAME_TOO_SHORT);
         assert(checkPlayerName("Abcdefghijklm", 2, 0, 1) == CHAR_NAME_TOO_LONG);
-        assert(checkPlayerName("Thr4ll", 2, 0, 1) == CHAR_NAME_MIXED_LANGUAGES);
+        assert(checkPlayerName("Thr4ll", 2, 0, 1) == CHAR_NAME_INVALID_CHARACTER);
+        assert(checkPlayerName("Aaaron", 2, 0, 1) == CHAR_NAME_THREE_CONSECUTIVE);
+        assert(checkPlayerName("Aaron", 2, 0, 1) == CHAR_NAME_SUCCESS);
         assert(checkPlayerName("Thrаll", 2, 0, 1) == CHAR_NAME_MIXED_LANGUAGES, "a Cyrillic 'а' among Latin letters");
         assert(checkPlayerName("Дмитрий", 2, 0, 1) == CHAR_NAME_SUCCESS);
         assert(checkPlayerName("Ärger", 2, 1, 1) == CHAR_NAME_MIXED_LANGUAGES, "strict basic Latin rejects umlauts");
