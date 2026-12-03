@@ -82,6 +82,12 @@ if [ -d "$TBC_CLIENT_DATA/dbc" ]; then
         > "$H/tbcdata.log" 2>&1 && "$H/tbcdata" "$TBC_CLIENT_DATA" >> "$H/tbcdata.log" 2>&1 \
         || { grep -v Deprecation "$H/tbcdata.log" | tail -20; echo "FAIL: the 2.4.3 data does not load"; kill $servers_pid $unit_pid 2>/dev/null; exit 1; }
 fi
+if [ -d "$WOTLK_CLIENT_DATA/dbc" ]; then
+    stage "the 3.3.5a client data loads with the 3.3.5a build's formats ($WOTLK_CLIENT_DATA)"
+    (cd "$REPO" && dmd -version=Have_dmangos -version=ClientWotlk -Isource -i=dmangos tools/tbcdata.d -of="$H/wotlkdata") \
+        > "$H/wotlkdata.log" 2>&1 && "$H/wotlkdata" "$WOTLK_CLIENT_DATA" >> "$H/wotlkdata.log" 2>&1 \
+        || { grep -v Deprecation "$H/wotlkdata.log" | tail -20; echo "FAIL: the 3.3.5a data does not load"; kill $servers_pid $unit_pid 2>/dev/null; exit 1; }
+fi
 stage "names defined twice in Character"
 python3 "$REPO/tools/harness/mixin-names.py" || { echo "FAIL: a name is defined twice in Character"; kill $servers_pid $unit_pid 2>/dev/null; exit 1; }
 db_start || exit 1

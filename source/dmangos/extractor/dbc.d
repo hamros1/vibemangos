@@ -38,7 +38,20 @@ string[] tbcArchives(string locale) pure @safe
         locale ~ "/patch-" ~ locale ~ "-2.MPQ"];
 }
 
-/// The archives of the client in `clientDir`, oldest first: a 2.4.3 client's if it has `expansion.MPQ`, else 1.12's.
+/**
+ * The 3.3.5a client's archives, oldest first, for its locale `locale`: the game's, the two expansions', their locale's,
+ * then the three patches and their locale's (the order the client loads them in; TrinityCore's extractor's alike).
+ */
+string[] wotlkArchives(string locale) pure @safe
+{
+    return ["common.MPQ", "common-2.MPQ", "expansion.MPQ", "lichking.MPQ", locale ~ "/locale-" ~ locale ~ ".MPQ",
+        locale ~ "/expansion-locale-" ~ locale ~ ".MPQ", locale ~ "/lichking-locale-" ~ locale ~ ".MPQ", "patch.MPQ",
+        "patch-2.MPQ", "patch-3.MPQ", locale ~ "/patch-" ~ locale ~ ".MPQ", locale ~ "/patch-" ~ locale ~ "-2.MPQ",
+        locale ~ "/patch-" ~ locale ~ "-3.MPQ"];
+}
+
+/// The archives of the client in `clientDir`, oldest first: a 3.3.5a client's if it has `lichking.MPQ`, a 2.4.3
+/// client's if it has `expansion.MPQ`, else 1.12's.
 string[] clientArchivesOf(string clientDir)
 {
     import std.algorithm.searching : startsWith;
@@ -47,14 +60,15 @@ string[] clientArchivesOf(string clientDir)
     const data = buildPath(clientDir, "Data");
     if (!exists(buildPath(data, "expansion.MPQ")))
         return clientArchives.dup;
+    const wotlk = exists(buildPath(data, "lichking.MPQ"));
     foreach (entry; dirEntries(data, SpanMode.shallow))
         if (entry.isDir)
         {
             const locale = baseName(entry.name);
             if (exists(buildPath(entry.name, "locale-" ~ locale ~ ".MPQ")))
-                return tbcArchives(locale);
+                return wotlk ? wotlkArchives(locale) : tbcArchives(locale);
         }
-    return tbcArchives("enUS");
+    return wotlk ? wotlkArchives("enUS") : tbcArchives("enUS");
 }
 
 /// What an extraction did.
@@ -218,4 +232,7 @@ unittest
     mkdirRecurse(buildPath(client, "Data", "deDE"));
     write(buildPath(client, "Data", "deDE", "locale-deDE.MPQ"), "");
     assert(clientArchivesOf(client) == tbcArchives("deDE"), "2.4.3, its locale");
+    write(buildPath(client, "Data", "lichking.MPQ"), "");
+    assert(clientArchivesOf(client) == wotlkArchives("deDE"), "3.3.5a");
+    assert(wotlkArchives("enUS")[$ - 1] == "enUS/patch-enUS-3.MPQ", "the newest last");
 }
