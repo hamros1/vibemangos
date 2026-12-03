@@ -12,6 +12,8 @@ enum WorldCatalog : ubyte
     teleports,
     quests,
     trainer,
+    creatureSpawn,  /// a `creature` row (its entry: the spawn's guid), edited by a game master
+    creatureLook,   /// a `creature_template`'s faction and models
 }
 
 struct WorldCatalogKey
@@ -153,6 +155,25 @@ struct CatalogFollower
                 case WorldCatalog.trainer:
                     world.data.npcs.trainers[key.entry] = world.database.loadTrainerLessons(key.entry, world.data.spells);
                     break;
+                case WorldCatalog.creatureSpawn:
+                    const saved = world.database.savedCreatureSpawn(key.entry);
+                    world.indexSpawns();
+                    if (!saved.isNull)
+                        if (const index = key.entry in world.spawnIndex)
+                            world.spawnEditor.replaceCreatureSpawn(*index, saved.get);
+                    break;
+                case WorldCatalog.creatureLook:
+                    const look = world.database.loadCreatureLook(key.entry);
+                    if (!look.isNull)
+                        if (auto creature = world.data.creatureTemplates.edit(key.entry))
+                        {
+                            creature.faction = look.get[0];
+                            creature.modelId1 = look.get[1];
+                            creature.modelId2 = look.get[2];
+                            creature.modelId3 = look.get[3];
+                            creature.modelId4 = look.get[4];
+                        }
+                    break;
                 }
                 loaded[key] = version_.revision;
             }
@@ -209,4 +230,34 @@ unittest
         assert(!worker.data.teleports.length);
         assert(worker.data.creatureTemplates[npc].scale == 1.75f);
     }
+}
+
+/// A game master's change of a creature spawn and of a template's look, saved on one node: the others read them again.
+unittest
+{
+    import core.time : MonoTime, seconds;
+    import dmangos.world.core.config : WorldConfig;
+    import dmangos.world.tests.testclient : newCreationContext, newDatabase;
+
+    auto db = newDatabase();
+    auto first = newCreationContext(db, (ref WorldConfig c) { c.cluster.nodeId = 1; });
+    auto second = newCreationContext(db, (ref WorldConfig c) { c.cluster.nodeId = 2; });
+    auto now = MonoTime.currTime;
+    first.update(now);
+    second.update(now);
+    auto spawn = second.data.creatureSpawns[0];
+    db.creatureSpawnRows[spawn.guid] = spawn;
+    spawn.respawnSeconds = 900;
+    spawn.respawnSecondsMax = 1200;
+    spawn.wanderDistance = 7;
+    spawn.movementType = 1;
+    assert(db.updateCreatureSpawn(spawn));
+    db.updateCreatureLook(spawn.entry, 14, 1234);
+    now += 6.seconds;
+    second.update(now);
+    second.indexSpawns();
+    const read = second.data.creatureSpawns[second.spawnIndex[spawn.guid]];
+    assert(read.respawnSeconds == 900 && read.respawnSecondsMax == 1200 && read.wanderDistance == 7);
+    assert(second.data.creatureTemplates[spawn.entry].faction == 14
+        && second.data.creatureTemplates[spawn.entry].modelId1 == 1234);
 }

@@ -1430,6 +1430,13 @@ interface WorldDatabase
     @DatabaseRead VendorItem[] loadVendorItems(uint entry);
     @DatabaseRead uint[] loadCreatureQuestRelations(bool start, uint entry);
     @DatabaseRead Nullable!float loadCreatureScale(uint entry);
+    /// A creature template's faction and its four models (`creatureLook` in the catalog journal).
+    @DatabaseRead Nullable!(uint[5]) loadCreatureLook(uint entry);
+    /// A game master's change of a template's faction and model (every model the one given), replicated.
+    @Immediate @DatabaseWrite bool updateCreatureLook(uint entry, uint faction, uint model);
+    /// A game master's change of a `creature` row (where, its respawn times, its wandering, its movement): false if
+    /// it is not saved; replicated (`creatureSpawn`).
+    @Immediate @DatabaseWrite bool updateCreatureSpawn(const ref CreatureSpawn spawn);
 
     /// Last durable service state for this realm. The revision fences subsequent writes.
     @DatabaseRead ServiceCheckpoint loadServiceCheckpoint(ServiceKind kind, uint realm);
@@ -2194,6 +2201,42 @@ abstract class MySqlWorldDatabaseBase : WorldDatabase, WriteLedger
     {
         const rows = world.query!"SELECT Scale FROM creature_template WHERE Entry = ?"(entry);
         return rows.length ? nullable(rows[0].get!float(0)) : Nullable!float.init;
+    }
+
+    private enum modelColumns = imported!"dmangos.clientversion".isTbc ? ["DisplayId1", "DisplayId2", "DisplayId3",
+        "DisplayId4"] : ["ModelId1", "ModelId2", "ModelId3", "ModelId4"];
+
+    Nullable!(uint[5]) loadCreatureLook(uint entry)
+    {
+        const rows = world.query!("SELECT Faction, " ~ modelColumns[0] ~ ", " ~ modelColumns[1] ~ ", " ~ modelColumns[2]
+            ~ ", " ~ modelColumns[3] ~ " FROM creature_template WHERE Entry = ?")(entry);
+        if (!rows.length)
+            return Nullable!(uint[5]).init;
+        uint[5] look;
+        foreach (i; 0 .. 5)
+            look[i] = rows[0].get!uint(i);
+        return nullable(look);
+    }
+
+    bool updateCreatureLook(uint entry, uint faction, uint model)
+    {
+        catalog.change(WorldCatalogKey(WorldCatalog.creatureLook, entry), {
+            world.execute!("UPDATE creature_template SET Faction = ?, " ~ modelColumns[0] ~ " = ?, " ~ modelColumns[1]
+                ~ " = 0, " ~ modelColumns[2] ~ " = 0, " ~ modelColumns[3] ~ " = 0 WHERE Entry = ?")(faction, model, entry);
+        });
+        return true;
+    }
+
+    bool updateCreatureSpawn(const ref CreatureSpawn s)
+    {
+        bool saved;
+        catalog.change(WorldCatalogKey(WorldCatalog.creatureSpawn, s.guid), {
+            world.execute!("UPDATE creature SET position_x = ?, position_y = ?, position_z = ?, orientation = ?, "
+                ~ "spawntimesecsmin = ?, spawntimesecsmax = ?, spawndist = ?, MovementType = ? WHERE guid = ?")(s.x, s.y,
+                s.z, s.orientation, s.respawnSeconds, s.respawnSecondsMax, s.wanderDistance, s.movementType, s.guid);
+            saved = world.query!"SELECT guid FROM creature WHERE guid = ?"(s.guid).length != 0;
+        });
+        return saved;
     }
 
     void saveNewCharacter(const ref NewCharacter character, bool insertTutorialData)
@@ -4123,6 +4166,29 @@ final class MemoryWorldDatabase : WorldDatabase, WriteLedger
         markWorldCatalogReload(WorldCatalogKey(start ? WorldCatalog.questStarter : WorldCatalog.questFinisher, entry));
     }
     float[uint] creatureScales; /// what `updateCreatureScale` wrote, by entry
+    uint[5][uint] creatureLooks; /// what `updateCreatureLook` wrote, by entry
+    Nullable!(uint[5]) loadCreatureLook(uint entry)
+    {
+        if (auto look = entry in creatureLooks)
+            return nullable(*look);
+        return Nullable!(uint[5]).init;
+    }
+    bool updateCreatureLook(uint entry, uint faction, uint model)
+    {
+        creatureLooks[entry] = [faction, model, 0, 0, 0];
+        markWorldCatalogReload(WorldCatalogKey(WorldCatalog.creatureLook, entry));
+        return true;
+    }
+    bool updateCreatureSpawn(const ref CreatureSpawn spawn)
+    {
+        if (auto row = spawn.guid in creatureSpawnRows)
+        {
+            *row = spawn;
+            markWorldCatalogReload(WorldCatalogKey(WorldCatalog.creatureSpawn, spawn.guid));
+            return true;
+        }
+        return false;
+    }
     void updateCreatureScale(uint entry, float scale)
     {
         creatureScales[entry] = scale;

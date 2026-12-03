@@ -234,6 +234,7 @@ final class Character : OnlinePlayer, Looter
         imported!"dmangos.world.core.map".MapDirectory maps; /// the maps of this node (the world context's role)
         imported!"dmangos.world.core.idsource".IdSource ids; /// where its new ids come from (the world context's role)
         imported!"dmangos.world.events.gameevents".CalendarHost events; /// the game events, for `.event` (a role of the context)
+        imported!"dmangos.world.gm.spawnediting".SpawnEditing spawns; /// the spawn editor, for `.npc` (a role of the context)
         imported!"dmangos.world.core.scriptworld".ScriptWorld scripting; /// the scripts' side of the world (ditto)
         imported!"dmangos.world.cluster.hooks".ClusterHooks cluster; /// how it reaches other nodes (null hooks alone)
         imported!"dmangos.world.gm.ticketdesk".TicketDesk ticketDesk; /// what the GM ticket system keeps
@@ -279,6 +280,7 @@ final class Character : OnlinePlayer, Looter
         this.ticketDesk = context.tickets;
         this.groups = context.groups;
         this.events = context;
+        this.spawns = context;
         this.remoteSpells = context.remoteSpells;
         this.dungeons = context.dungeons;
         this.services = context.services;

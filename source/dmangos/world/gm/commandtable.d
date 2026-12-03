@@ -253,6 +253,12 @@ immutable ChatCommand[] battlegroundCommandTable = [
 ];
 
 immutable ChatCommand[] npcCommandTable = [
+    action("move", permit("world.creatures"), "handleNpcMoveCommand", "", "Move the selected creature's saved spawn to you."),
+    action("spawntime", permit("world.creatures"), "handleNpcSpawnTimeCommand", "<seconds> [max]", "Save the selected creature's respawn time."),
+    action("wander", permit("world.creatures"), "handleNpcWanderCommand", "<yards>", "Save how far the selected creature wanders."),
+    action("movetype", permit("world.creatures"), "handleNpcMoveTypeCommand", "<idle|random|waypoint>", "Save how the selected creature moves."),
+    action("faction", permit("world.creatures"), "handleNpcFactionCommand", "<faction-id>", "Save the faction of the selected creature's entry."),
+    action("model", permit("world.creatures"), "handleNpcModelCommand", "<display-id>", "Save the model of the selected creature's entry."),
     action("vendoradditem", permit("world.creatures"), "handleItemCommand", "<item-id> [quantity] [extended-cost-id]", "Add an item to the selected vendor.", "sell"),
     action("vendorremoveitem", permit("world.creatures"), "handleItemRemoveCommand", "<item-id>", "Remove an item from the selected vendor.", "unsell"),
     action("flags", permit("world.creatures"), "handleNpcFlagCommand", "<flags>", "Set the selected NPC's flags."),
