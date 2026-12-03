@@ -327,7 +327,7 @@ final class Character : OnlinePlayer, Looter
         tickets = new Tickets(this, context, env, ticketDesk);
         chat = new Chat(this, cluster, context, env, groups, players);
         asGmTarget = new GmTargets(this, cluster, context, players);
-        gmActions = new GmActions(this, context, env, groups);
+        gmActions = new GmActions(this, context, env, groups, talents);
         commands = new Commands(this, env);
         honor = new Honor(this, env, groups, players);
         guild = new Guilding(this, cluster, context, env, ids, players);

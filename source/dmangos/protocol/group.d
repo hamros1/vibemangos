@@ -157,6 +157,8 @@ struct ServerRandomRoll
 }
 
 private enum isTbc = imported!"dmangos.clientversion".isTbc;
+// 3.3.5a's health (and a pet's) is four bytes (decomp `Packet_HandlePartyMemberStats`), 1.12's and 2.4.3's two.
+private alias HealthWord = imported!"std.traits".Select!(imported!"dmangos.clientversion".isWotlk, uint, ushort);
 // 2.4.3: the status is two bytes, an aura mask eight (with a flags byte after each aura's id).
 static if (isTbc)
 {
@@ -187,9 +189,9 @@ Packet partyMemberStats(const Player player, uint mask, ubyte status)
     if (mask & GroupUpdate.status)
         w.put(cast(StatusWord) status);
     if (mask & GroupUpdate.currentHealth)
-        w.put(cast(ushort) player.values.get!UNIT_FIELD_HEALTH);
+        w.put(cast(HealthWord) player.values.get!UNIT_FIELD_HEALTH);
     if (mask & GroupUpdate.maxHealth)
-        w.put(cast(ushort) player.values.get!UNIT_FIELD_MAXHEALTH);
+        w.put(cast(HealthWord) player.values.get!UNIT_FIELD_MAXHEALTH);
     if (mask & GroupUpdate.powerType)
         w.put(cast(ubyte) power);
     if (mask & GroupUpdate.currentPower)
@@ -216,9 +218,9 @@ Packet partyMemberStats(const Player player, uint mask, ubyte status)
     if (mask & GroupUpdate.petModel)
         w.put(ushort(0));
     if (mask & GroupUpdate.petCurrentHealth)
-        w.put(ushort(0));
+        w.put(HealthWord(0));
     if (mask & GroupUpdate.petMaxHealth)
-        w.put(ushort(0));
+        w.put(HealthWord(0));
     if (mask & GroupUpdate.petPowerType)
         w.put(ubyte(0));
     if (mask & GroupUpdate.petCurrentPower)
@@ -239,6 +241,8 @@ Packet partyMemberStats(const Player player, uint mask, ubyte status)
 Packet partyMemberStatsFull(ulong guid, const Player player, ubyte status)
 {
     ByteWriter w;
+    static if (imported!"dmangos.clientversion".isWotlk)
+        w.put(ubyte(0)); // 3.3.5a: whether it is for the arena frames (the client's `Packet_HandlePartyMemberStats`)
     w.putPackedGuid(guid);
     if (player is null)
     {
@@ -250,8 +254,8 @@ Packet partyMemberStatsFull(ulong guid, const Player player, ubyte status)
     // (2.4.3's names the empty pet name and aura mask it ends with: CMaNGOS-tbc `BuildPartyMemberStatsChangedPacket`)
     w.put(uint(GroupUpdate.full & ~GroupUpdate.pet | (isTbc ? GroupUpdate.petName | GroupUpdate.petAuras : 0)));
     w.put(cast(StatusWord) status);
-    w.put(cast(ushort) player.values.get!UNIT_FIELD_HEALTH);
-    w.put(cast(ushort) player.values.get!UNIT_FIELD_MAXHEALTH);
+    w.put(cast(HealthWord) player.values.get!UNIT_FIELD_HEALTH);
+    w.put(cast(HealthWord) player.values.get!UNIT_FIELD_MAXHEALTH);
     w.put(cast(ubyte) power);
     w.put(cast(ushort) player.values.get!UNIT_FIELD_POWER1(power));
     w.put(cast(ushort) player.values.get!UNIT_FIELD_MAXPOWER1(power));
@@ -288,8 +292,70 @@ struct GroupListView
     ubyte difficulty; /// 2.4.3's dungeon difficulty
 }
 
+/**
+ * 3.3.5a's group list update number: the client drops a list of the same group whose number is not above the last
+ * it took within a minute (`Packet_SMSG_GROUP_LIST`, baaronz/decomp). Rising with the clock (16 a second) and with
+ * each list, so a list from this node after a restart, or from another node, is not dropped as old.
+ */
+private uint nextGroupListSequence() @safe
+{
+    import std.datetime.systime : Clock;
+
+    static uint last;
+    const clock = cast(uint)((Clock.currTime.toUnixTime - 1_700_000_000) * 16);
+    last = last + 1 > clock ? last + 1 : clock;
+    return last;
+}
+
 /// `SMSG_GROUP_LIST`: the group as one member sees it (everyone but itself).
 Packet groupList(const ref GroupListView v)
+{
+    static if (imported!"dmangos.clientversion".isWotlk)
+        return wotlkGroupList(v);
+    else
+        return classicGroupList(v);
+}
+
+/**
+ * 3.3.5a's: the group's kind as flags (0x2 a raid), the player's sub-group, its flags (0x1 the assistant) and roles,
+ * the group's guid and update number, then each member as 2.4.3's with its roles, the leader, and the loot rules with
+ * the dungeon and raid difficulties (`Packet_SMSG_GROUP_LIST`, baaronz/decomp; TrinityCore 3.3.5
+ * `Group::SendUpdateToPlayer`).
+ */
+private Packet wotlkGroupList(const ref GroupListView v)
+{
+    enum ubyte raidFlag = 0x02;
+    ByteWriter w;
+    w.put(v.type == 1 ? raidFlag : ubyte(0));
+    w.put(cast(ubyte)(v.ownFlags & 0x7F));
+    w.put(ubyte(v.ownFlags & 0x80 ? 1 : 0));
+    w.put(ubyte(0)); // no roles
+    w.put(0x1F50_0000_0000_0000UL | (v.leader & 0xFFFF_FFFF)); // HIGHGUID_GROUP's, by its leader
+    w.put(nextGroupListSequence());
+    w.put(cast(uint) v.others.length);
+    foreach (ref m; v.others)
+    {
+        w.putCString(m.name);
+        w.put(m.guid);
+        w.put(m.status);
+        w.put(cast(ubyte)(m.flags & 0x7F));
+        w.put(ubyte(m.flags & 0x80 ? 1 : 0));
+        w.put(ubyte(0)); // no roles
+    }
+    w.put(v.leader);
+    if (v.withLoot)
+    {
+        w.put(v.lootMethod);
+        w.put(v.looter);
+        w.put(v.lootThreshold);
+        w.put(v.difficulty); // the dungeon difficulty
+        w.put(ubyte(0));     // the raid's: 10 players
+        w.put(ubyte(0));     // not dynamic
+    }
+    return Packet(Opcode.SMSG_GROUP_LIST, w.data);
+}
+
+private Packet classicGroupList(const ref GroupListView v)
 {
     ByteWriter w;
     w.put(v.type);
@@ -333,8 +399,23 @@ Packet groupList(const ref GroupListView v)
 /// `SMSG_GROUP_LIST` of no group: the client's group frame empties.
 Packet emptyGroupList()
 {
-    static immutable ubyte[24] empty = 0;
-    return Packet(Opcode.SMSG_GROUP_LIST, empty[]);
+    static if (imported!"dmangos.clientversion".isWotlk)
+    {
+        // 3.3.5a's: a kind of 0x10, no sub-group, flags or roles, no group, an update number, no members, no leader
+        // (TrinityCore 3.3.5 `Group::RemoveMember`)
+        ByteWriter w;
+        w.put(uint(0x10));
+        w.put(ulong(0));
+        w.put(nextGroupListSequence());
+        w.put(uint(0));
+        w.put(ulong(0));
+        return Packet(Opcode.SMSG_GROUP_LIST, w.data);
+    }
+    else
+    {
+        static immutable ubyte[24] empty = 0;
+        return Packet(Opcode.SMSG_GROUP_LIST, empty[]);
+    }
 }
 
 /// `SMSG_GROUP_SET_LEADER`: `name` leads now.

@@ -39,6 +39,8 @@ Packet auctionHello(ulong guid, uint house)
     ByteWriter w;
     w.put(guid);
     w.put(house);
+    static if (imported!"dmangos.clientversion".isWotlk)
+        w.put(ubyte(1)); // 3.3.5a: open (without it the window does not: the client's `Packet_MSG_AUCTION_HELLO`)
     return Packet(Opcode.MSG_AUCTION_HELLO, w.data);
 }
 
@@ -139,10 +141,33 @@ unittest
 struct ClientAuctionSellItem
 {
     ulong auctioneer;
-    ulong itemGuid;
+    static if (imported!"dmangos.clientversion".isWotlk)
+    {
+        /// 3.3.5a: the items (several stacks of one item sold as one: only the first is taken here) and their counts
+        /// (the client's `CGAuctionHouse::SellNextItem`)
+        @LengthPrefix!uint AuctionSellStack[] stacks;
+    }
+    else
+        ulong itemGuid;
     uint bid;
     uint buyout;
     uint minutes;
+
+    static if (imported!"dmangos.clientversion".isWotlk)
+    {
+        /// The item sold: the first stack's (none: 0).
+        @property ulong itemGuid() const
+        {
+            return stacks.length ? stacks[0].itemGuid : 0;
+        }
+    }
+}
+
+/// An item and how many of it, in 3.3.5a's `CMSG_AUCTION_SELL_ITEM`.
+struct AuctionSellStack
+{
+    ulong itemGuid;
+    uint count;
 }
 
 /// `CMSG_AUCTION_REMOVE_ITEM`

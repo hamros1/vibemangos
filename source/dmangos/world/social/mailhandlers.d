@@ -232,6 +232,8 @@ package(dmangos.world):
                 has ? item.get.durability : 0u, m.money, m.cod, m.checked,
                 cast(float)(m.expireTime - now) / (24 * 60 * 60), m.templateId, cast(uint) m.itemGuid,
                 proto is null || item.get.randomPropertyId >= 0 ? 0u : env.worldData.suffixFactor(*proto));
+            static if (imported!"dmangos.clientversion".isWotlk) // 3.3.5a shows the body in the list
+                shown[$ - 1].body_ = m.itemTextId ? env.worldDatabase.itemText(m.itemTextId) : "";
         }
         me.deliver(mailList(shown));
     }
@@ -285,13 +287,16 @@ package(dmangos.world):
             me.player.pay(Copper(mail.cod));
             mail.cod = 0;
         }
-        const count = item.count, entry = item.entry;
+        // 2.4.3 and 3.3.5a: the taken item named by its low guid, which the client finds in the letter by
+        // (`CGMailInfo::RemoveItem`, baaronz/decomp; CMaNGOS-tbc `HandleMailTakeItem`); 1.12 its entry.
+        const count = item.count;
+        const named = imported!"dmangos.clientversion".isTbc ? cast(uint) mail.itemGuid : item.entry;
         me.player.inventory.store(dest, item);
         mail.itemGuid = 0;
         mail.itemEntry = 0;
         env.worldDatabase.updateMail(*mail);
         me.flushInventory(true);
-        sendMailResult(request.id, MailAction.itemTaken, MailError.ok, 0, entry, count);
+        sendMailResult(request.id, MailAction.itemTaken, MailError.ok, 0, named, count);
     }
 
     /// The player read a letter.

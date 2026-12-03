@@ -116,6 +116,37 @@ package(dmangos.world):
         me.flushPlayerChanges();
         info!"%s: '%s' learned talent %s rank %s (spell %s)"(me.remoteAddress, me.player.data.name, request.talentId,
             request.rank + 1, spellId);
+        static if (imported!"dmangos.clientversion".isWotlk)
+            sendTalentsInfo();
+    }
+
+    static if (imported!"dmangos.clientversion".isWotlk)
+    {
+        /// 3.3.5a's talent frame, learned from its preview: each rank in turn, as `CMSG_LEARN_TALENT`'s.
+        @Handles(Opcode.CMSG_LEARN_PREVIEW_TALENTS, WorldState.inWorld)
+        void handleLearnPreviewTalents(const imported!"dmangos.protocol.spell".ClientLearnPreviewTalents request)
+        {
+            foreach (t; request.talents)
+                handleLearnTalent(t);
+            sendTalentsInfo(); // (also when none was learned: the frame drops its preview)
+        }
+
+        /// `SMSG_TALENTS_INFO`: the highest rank known of each talent, and the points left.
+        package(dmangos.world) void sendTalentsInfo()
+        {
+            import dmangos.protocol.spell : talentsInfo, TalentRank;
+
+            TalentRank[] ranks;
+            foreach (id; 0 .. env.clientData.talents.idLimit)
+                if (const talent = env.clientData.talents.lookup(id))
+                    foreach_reverse (k; 0 .. maxTalentRank)
+                        if (talent.rankId[k] && me.player.knowsSpell(talent.rankId[k]))
+                        {
+                            ranks ~= TalentRank(talent.talentId, cast(ubyte) k);
+                            break;
+                        }
+            me.deliver(talentsInfo(me.player.values.get!PLAYER_CHARACTER_POINTS1, ranks));
+        }
     }
 
     /**
@@ -137,6 +168,8 @@ package(dmangos.world):
                     }
         me.player.values.set!PLAYER_CHARACTER_POINTS1(talentPointsForLevel(me.player.data.level));
         me.flushPlayerChanges();
+        static if (imported!"dmangos.clientversion".isWotlk)
+            sendTalentsInfo();
     }
 
     private uint talentResetCost_; // what the last reset cost (copper)
