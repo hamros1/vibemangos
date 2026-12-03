@@ -418,7 +418,9 @@ final class Pets
         }
         else
             v.set!UNIT_FIELD_PETNEXTLEVELEXP(1000u);
-        v.set!UNIT_TRAINING_POINTS(shownTrainingPoints(state));
+        static if (!imported!"dmangos.clientversion".isWotlk) // (3.3.5a has no training points)
+
+            v.set!UNIT_TRAINING_POINTS(shownTrainingPoints(state));
         me.map.flushObjectChanges(creature);
         me.player.values.set!UNIT_FIELD_SUMMON(creature.guid);
         me.flushPlayerChanges();
@@ -817,7 +819,9 @@ final class Pets
                 replaces = known.spell;
             }
         state.learn(spell, info.isPassive, isAutocastable(*info), replaces);
-        pet_.values.set!UNIT_TRAINING_POINTS(shownTrainingPoints(state));
+        static if (!imported!"dmangos.clientversion".isWotlk) // (3.3.5a has no training points)
+
+            pet_.values.set!UNIT_TRAINING_POINTS(shownTrainingPoints(state));
         me.map.flushObjectChanges(pet_);
         sendSpells();
         write(PetSlot.current);
@@ -1433,7 +1437,9 @@ final class Pets
             // Each level brings training points: its loyalty level less one.
             auto st = petState();
             st.trainingPoints += cast(int)(st.loyalty > 0 ? st.loyalty - 1 : 0);
-            v.set!UNIT_TRAINING_POINTS(shownTrainingPoints(st));
+            static if (!imported!"dmangos.clientversion".isWotlk) // (3.3.5a has no training points)
+
+                v.set!UNIT_TRAINING_POINTS(shownTrainingPoints(st));
             next = xpForLevel(level);
             v.set!UNIT_FIELD_PETNEXTLEVELEXP(level >= env.settings.maxPlayerLevel ? 1000 : next);
         }
@@ -1550,7 +1556,9 @@ final class Pets
         }
         else
             return;
-        pet_.values.set!UNIT_TRAINING_POINTS(shownTrainingPoints(state));
+        static if (!imported!"dmangos.clientversion".isWotlk) // (3.3.5a has no training points)
+
+            pet_.values.set!UNIT_TRAINING_POINTS(shownTrainingPoints(state));
         me.map.flushObjectChanges(pet_);
         write(PetSlot.current);
     }
@@ -2491,7 +2499,9 @@ final class Pets
                 if (!info.isPassive)
                     state.unlearn(s.spell);
         state.trainingPoints = cast(int)(pet.values.get!UNIT_FIELD_LEVEL * (state.loyalty > 0 ? state.loyalty - 1 : 0));
-        pet.values.set!UNIT_TRAINING_POINTS(shownTrainingPoints(state));
+        static if (!imported!"dmangos.clientversion".isWotlk) // (3.3.5a has no training points)
+
+            pet.values.set!UNIT_TRAINING_POINTS(shownTrainingPoints(state));
         me.map.flushObjectChanges(pet);
         state.resetCost = cost.amount;
         state.resetTime = env.unixTime;

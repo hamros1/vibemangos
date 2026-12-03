@@ -258,16 +258,20 @@ final class Bot
     }
 
 private:
+    /// `--trace`: a packet received in the world, printed.
+    void trace(ushort opcode, const(ubyte)[] body_)
+    {
+        import std.conv : to;
+        import std.stdio : writefln;
+
+        const name = () { try return (cast(Opcode) opcode).to!string; catch (Exception) return opcode.to!string; }();
+        writefln!"%s < %s (%s bytes) %(%02x%)"(account, name, body_.length, body_);
+    }
+
     void handle(ushort opcode, const(ubyte)[] body_, MonoTime now)
     {
         if (plan.trace && state_ == State.inWorld)
-        {
-            import std.conv : to;
-            import std.stdio : writefln;
-
-            const name = () { try return (cast(Opcode) opcode).to!string; catch (Exception) return opcode.to!string; }();
-            writefln!"%s < %s (%s bytes) %(%02x%)"(account, name, body_.length, body_);
-        }
+            trace(opcode, body_);
         switch (opcode)
         {
         case Opcode.SMSG_AUTH_CHALLENGE:
@@ -356,6 +360,8 @@ private:
             moving = false;
             send(Opcode.MSG_MOVE_WORLDPORT_ACK, null);
             break;
+        case Opcode.SMSG_UPDATE_OBJECT, Opcode.SMSG_COMPRESSED_UPDATE_OBJECT:
+            return readUpdate(opcode == Opcode.SMSG_COMPRESSED_UPDATE_OBJECT, body_);
         case Opcode.SMSG_PONG:
             if (pingSentAt != MonoTime.init)
                 stats.pings ~= now - pingSentAt;
@@ -380,6 +386,131 @@ private:
         default:
             break;
         }
+    }
+
+    /// An update packet: 3.3.5a's read as its client reads it (a block it cannot read, or bytes left, is the server's
+    /// mistake); the others' not looked at.
+    void readUpdate(bool compressed, const(ubyte)[] body_)
+    {
+        static if (imported!"dmangos.clientversion".isWotlk)
+            if (const why = misreadUpdate(compressed, body_))
+                fail("update object misread: " ~ why);
+    }
+
+    static if (imported!"dmangos.clientversion".isWotlk)
+    /**
+     * Why the 3.3.5a client would misread update packet `body_` (null if it reads it to the end), by its readers in
+     * the decompilation (baaronz/decomp): `Packet_SMSG_UPDATE_OBJECT` and `ObjectUpdateFirstPass`, `CreateObject`,
+     * `CClientObjCreate::Get`, `CClientMoveUpdate` and `CMoveSpline`'s readers; and a values mask no longer than the
+     * client's fields of the object's type.
+     */
+    static string misreadUpdate(bool compressed, const(ubyte)[] body_)
+    {
+        import std.format : format;
+        import std.zlib : uncompress;
+        import core.bitop : popcnt;
+        import dmangos.world.objects.updatefields : clientFieldCount, TypeId;
+
+        try
+        {
+            auto r = ByteReader(body_);
+            if (compressed)
+            {
+                const size = r.read!uint;
+                const unpacked = cast(const(ubyte)[]) uncompress(r.readBytes(r.remaining), size);
+                r = ByteReader(unpacked);
+            }
+            ushort clientFields(ubyte typeId)
+            {
+                switch (typeId)
+                {
+                static foreach (t; __traits(allMembers, TypeId))
+                {
+                case __traits(getMember, TypeId, t):
+                    return clientFieldCount!(__traits(getMember, TypeId, t));
+                }
+                default:
+                    return 0;
+                }
+            }
+            string values(ubyte typeId)
+            {
+                const words = r.read!ubyte;
+                if (typeId != 0xFF && words > (clientFields(typeId) + 31) / 32)
+                    return format!"a mask of %s words for type %s"(words, typeId);
+                uint set;
+                foreach (_; 0 .. words)
+                    set += popcnt(r.read!uint);
+                r.readBytes(set * 4);
+                return null;
+            }
+            const count = r.read!uint;
+            foreach (block; 0 .. count)
+            {
+                const type = r.read!ubyte;
+                switch (type)
+                {
+                case 0:
+                    r.readPackedGuid();
+                    if (const why = values(0xFF))
+                        return why;
+                    break;
+                case 2, 3:
+                    r.readPackedGuid();
+                    const typeId = r.read!ubyte;
+                    const flags = r.read!ushort;
+                    if (flags & 0x20)
+                    {
+                        const status = MovementInfo.read(r);
+                        r.readBytes(9 * 4);
+                        if (status.flags & MovementFlags.splineEnabled)
+                        {
+                            const splineFlags = r.read!uint;
+                            if (splineFlags & 0x20000)
+                                r.readBytes(4);
+                            else if (splineFlags & 0x10000)
+                                r.readBytes(8);
+                            else if (splineFlags & 0x8000)
+                                r.readBytes(12);
+                            r.readBytes(3 * 4 + 3 * 4 + 4);
+                            r.readBytes(r.read!uint * 12);
+                            r.readBytes(1 + 12);
+                        }
+                    }
+                    else if (flags & 0x100)
+                    {
+                        r.readPackedGuid();
+                        r.readBytes(8 * 4);
+                    }
+                    else if (flags & 0x40)
+                        r.readBytes(4 * 4);
+                    if (flags & 0x8)
+                        r.readBytes(4);
+                    if (flags & 0x10)
+                        r.readBytes(4);
+                    if (flags & 0x4)
+                        r.readPackedGuid();
+                    if (flags & 0x2)
+                        r.readBytes(4);
+                    if (flags & 0x80)
+                        r.readBytes(8);
+                    if (flags & 0x200)
+                        r.readBytes(8);
+                    if (const why = values(typeId))
+                        return why;
+                    break;
+                case 4, 5:
+                    foreach (_; 0 .. r.read!uint)
+                        r.readPackedGuid();
+                    break;
+                default:
+                    return format!"block %s of %s: unknown type %s"(block, count, type);
+                }
+            }
+            return r.empty ? null : format!"%s bytes left after %s blocks"(r.remaining, count);
+        }
+        catch (Exception e)
+            return "ran past the end: " ~ e.msg;
     }
 
     void authenticate(uint serverSeed)

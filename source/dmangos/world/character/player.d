@@ -619,8 +619,16 @@ final class Player : InventoryOwner
         auto text = appender!string;
         foreach (ubyte slot; 0 .. equipmentSlotEnd)
         {
-            const block = PLAYER_VISIBLE_ITEM_1_0 + slot * visibleItemStride;
-            text.formattedWrite!"%s %s "(values[block], values[block + 1] | values[block + 2] << 16);
+            static if (imported!"dmangos.clientversion".isWotlk) // (its halves are the two enchantments already)
+            {
+                const block = PLAYER_VISIBLE_ITEM_1_ENTRYID + slot * visibleItemStride;
+                text.formattedWrite!"%s %s "(values[block], values[block + 1]);
+            }
+            else
+            {
+                const block = PLAYER_VISIBLE_ITEM_1_0 + slot * visibleItemStride;
+                text.formattedWrite!"%s %s "(values[block], values[block + 1] | values[block + 2] << 16);
+            }
         }
         const bag = inventory[inventorySlotBag0, inventorySlotBagStart];
         text.formattedWrite!"%s 0 "(bag is null ? 0 : bag.entry);

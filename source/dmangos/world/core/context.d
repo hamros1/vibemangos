@@ -2216,7 +2216,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
     {
         if (const item = entry in data.items)
             return VirtualItem(item.displayId, cast(ubyte) item.itemClass, cast(ubyte) item.subClass,
-                cast(ubyte) item.details.material, item.inventoryType, cast(ubyte) item.details.sheath);
+                cast(ubyte) item.details.material, item.inventoryType, cast(ubyte) item.details.sheath, entry);
         return VirtualItem.init;
     }
 

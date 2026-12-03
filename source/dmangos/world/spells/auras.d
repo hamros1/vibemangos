@@ -449,7 +449,7 @@ struct AuraSet
         {
             const from = aura.positive ? 0 : maxPositiveAuras, to = aura.positive ? maxPositiveAuras : maxAuras;
             foreach (s; from .. to)
-                if (values.get!UNIT_FIELD_AURA(s) == 0)
+                if (slotFree(values, s))
                 {
                     aura.slot = cast(ubyte) s;
                     break;
@@ -542,12 +542,31 @@ struct AuraSet
         showOnFields(aura, false, values);
     }
 
+    /// Whether no aura holds slot `s`: 1.12's and 2.4.3's fields say; 3.3.5a's have no auras, the list does.
+    private bool slotFree(const ref UpdateValues values, size_t s) const
+    {
+        static if (imported!"dmangos.clientversion".isWotlk)
+        {
+            foreach (existing; list)
+                if (existing.slot == s)
+                    return false;
+            return true;
+        }
+        else
+            return values.get!UNIT_FIELD_AURA(s) == 0;
+    }
+
     private static void clearSlot(ref UpdateValues values, uint slot)
     {
+        static if (imported!"dmangos.clientversion".isWotlk) // 3.3.5a: no aura fields (`SMSG_AURA_UPDATE`, to come)
+            return;
+        else
+        {
         values.set!UNIT_FIELD_AURA(slot, 0u);
         setBits!UNIT_FIELD_AURAFLAGS(values, slot, imported!"dmangos.clientversion".isTbc ? 8 : 4, 0);
         setBits!UNIT_FIELD_AURALEVELS(values, slot, 8, 0);
         setBits!UNIT_FIELD_AURAAPPLICATIONS(values, slot, 8, 0);
+        }
     }
 
     /// `UNIT_DYNFLAG_TRACK_UNIT`, `UNIT_DYNFLAG_DEAD` and `UNIT_VIS_FLAG_UNTRACKABLE` (`UNIT_FIELD_BYTES_1`'s fourth byte).
@@ -601,6 +620,10 @@ struct AuraSet
     {
         if (aura.slot == noSlot)
             return;
+        static if (imported!"dmangos.clientversion".isWotlk) // 3.3.5a: no aura fields (`SMSG_AURA_UPDATE`, to come)
+            return;
+        else
+        {
         values.set!UNIT_FIELD_AURA(aura.slot, aura.spell.id);
         uint flags = aura.positive ? auraFlagPositive : auraFlagNegative;
         if (aura.positive && !(aura.spell.attributes & spellAttrNoAuraCancel))
@@ -624,6 +647,7 @@ struct AuraSet
             setBits!UNIT_FIELD_AURAFLAGS(values, aura.slot, 4, flags);
         setBits!UNIT_FIELD_AURALEVELS(values, aura.slot, 8, aura.casterLevel > 255 ? 255 : aura.casterLevel);
         setBits!UNIT_FIELD_AURAAPPLICATIONS(values, aura.slot, 8, aura.stacks > 255 ? 254 : aura.stacks - 1);
+        }
     }
 
     /// The field `field` holds `bits`-bit values: slot `slot`'s becomes `value`.

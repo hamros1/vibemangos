@@ -372,7 +372,7 @@ package(dmangos.world):
             return sendMailResult(request.id, MailAction.madePermanent, MailError.equipError, result);
         if (auto letter = me.player.inventory.storeNew(dest, mailBodyItem))
         {
-            letter.values.set!ITEM_FIELD_ITEM_TEXT_ID(mail.itemTextId);
+            letter.textId = mail.itemTextId;
             letter.values.set!ITEM_FIELD_CREATOR(ulong(mail.sender));
         }
         mail.checked |= mailCopied;

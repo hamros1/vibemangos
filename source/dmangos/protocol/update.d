@@ -84,18 +84,27 @@ struct MovementBlock
      * low guid for one not living, written as CMaNGOS-tbc's `BuildMovementUpdate` does (`guid`, `typeId`: the
      * object's); the speeds go in its order (`createBlockSpeedOrder`).
      */
-    void write(ref ByteWriter writer, ulong guid = 0, ubyte typeId = 0) const
+    void write(ref ByteWriter writer, ulong guid = 0, ubyte typeId = 0, ulong packedRotation = 0) const
     {
         static if (imported!"dmangos.clientversion".isTbc)
         {
             enum ubyte lowGuidFlag = 0x08, highGuidFlag = 0x10;
-            ubyte wire = flags & (UpdateFlags.self | UpdateFlags.transport | UpdateFlags.attackingTarget
+            enum ushort rotationFlag = 0x200; // 3.3.5a: a game object's packed rotation (`CClientObjCreate::Get`)
+            ushort wire = flags & (UpdateFlags.self | UpdateFlags.transport | UpdateFlags.attackingTarget
                 | UpdateFlags.living | UpdateFlags.hasPosition);
             if (flags & (UpdateFlags.all | UpdateFlags.highGuid))
                 wire |= highGuidFlag;
             if ((flags & UpdateFlags.all) && !(flags & UpdateFlags.living))
                 wire |= lowGuidFlag;
-            writer.put(wire);
+            static if (imported!"dmangos.clientversion".isWotlk)
+            {
+                enum ubyte gameObjectType = 5;
+                if (typeId == gameObjectType)
+                    wire |= rotationFlag;
+                writer.put(wire); // 3.3.5a's flags are 16 bits
+            }
+            else
+                writer.put(cast(ubyte) wire);
         }
         else
             writer.put(flags);
@@ -114,6 +123,8 @@ struct MovementBlock
             living.write(writer);
             foreach (type; createBlockSpeedOrder)
                 writer.put(speeds[type]);
+            static if (imported!"dmangos.clientversion".isWotlk)
+                writer.put(pitchRate); // 3.3.5a's ninth (`CClientMoveUpdate`'s reader)
             if (walking)
                 writeSplineCreate(writer, *spline);
         }
@@ -142,7 +153,39 @@ struct MovementBlock
         }
         if (flags & UpdateFlags.transport)
             writer.put(transportTime);
+        static if (imported!"dmangos.clientversion".isWotlk)
+            if (wire & rotationFlag)
+                writer.put(packedRotation);
     }
+}
+
+/// 3.3.5a: the pitch rate a create block names (the client's base rate, radians a second).
+enum float pitchRate = 3.141594f;
+
+/**
+ * A rotation (quaternion x, y, z, w) packed as 3.3.5a's create block sends it: x in 22 bits from bit 42, y and z in 21
+ * bits from bits 21 and 0, signed fractions, all negated when w is negative (w follows from them). The client unpacks
+ * it in its engine (`C4QuaternionCompressed`, not in the decompilation); the layout is TrinityCore 3.3.5's
+ * `GameObject::UpdatePackedRotation`.
+ */
+ulong packRotation(const float[4] q) pure nothrow @nogc @safe
+{
+    enum long packYZ = 1L << 20, packX = packYZ << 1;
+    enum long maskYZ = (packYZ << 1) - 1, maskX = (packX << 1) - 1;
+    const sign = q[3] >= 0 ? 1 : -1;
+    const long x = cast(int)(q[0] * packX) * sign & maskX;
+    const long y = cast(int)(q[1] * packYZ) * sign & maskYZ;
+    const long z = cast(int)(q[2] * packYZ) * sign & maskYZ;
+    return cast(ulong)(z | y << 21 | x << 42);
+}
+
+unittest
+{
+    // No turn: all zero; half a turn about z (0, 0, 1, 0): z at its largest.
+    assert(packRotation([0, 0, 0, 1]) == 0);
+    assert(packRotation([0, 0, 0.5f, 0.866f]) == (cast(ulong)(0.5f * (1L << 20)) & 0x1F_FFFF));
+    assert(packRotation([0, 0, 0.5f, -0.866f]) == (cast(ulong)(-cast(long)(0.5f * (1L << 20))) & 0x1F_FFFF),
+        "w negative: the others negated");
 }
 
 /**
@@ -152,10 +195,14 @@ struct MovementBlock
 void writeValues(ref ByteWriter writer, const ref UpdateValues values, const(uint)[] mask,
     scope ValueAdjuster adjust = null)
 {
+    // Only as many words as the client's fields take: slots past them are the server's (`Visibility.serverOnly`).
+    const words = (values.clientLength + 31) / 32;
+    if (mask.length > words)
+        mask = mask[0 .. words];
     writer.put(cast(ubyte) mask.length);
     foreach (word; mask)
         writer.put(word);
-    foreach (i; 0 .. values.length)
+    foreach (i; 0 .. values.clientLength)
         if (mask[i / 32] & (1u << (i % 32)))
             writer.put(adjust is null ? values[i] : adjust(i, values[i]));
 }
@@ -172,17 +219,36 @@ void writeValues(ref ByteWriter writer, const ref UpdateValues values, const(uin
 void writeSplineCreate(ref ByteWriter w, const ref MoveSpline spline)
 in (spline.showable, "a create block shows a walk under way only")
 {
-    w.put(spline.flags);
+    w.put(imported!"dmangos.world.objects.spline".wireSplineFlags(spline.flags));
     if (spline.flags & SplineFlags.finalAngle)
         w.put(spline.facingAngle);
     w.put(spline.timePassed);
     w.put(spline.duration);
     w.put(spline.id);
-    w.put(cast(uint) spline.path.length + 1);
-    putVector(w, spline.path[0]);
-    foreach (point; spline.path)
-        putVector(w, point);
-    putVector(w, spline.finalDestination);
+    // 3.3.5a: its duration's two factors, the vertical acceleration and the effect's start, then the points as they
+    // are (a linear path), then the spline's mode, before the destination (the client's `CMoveSpline` reader,
+    // baaronz/decomp; the mode byte, read in the client's engine, as TrinityCore 3.3.5's `WriteCreate`).
+    static if (imported!"dmangos.clientversion".isWotlk)
+    {
+        w.put(1.0f);
+        w.put(1.0f);
+        w.put(0.0f);
+        w.put(uint(0));
+        w.put(cast(uint) spline.path.length);
+        foreach (point; spline.path)
+            putVector(w, point);
+        enum ubyte linear = 0;
+        w.put(linear);
+        putVector(w, spline.finalDestination);
+    }
+    else
+    {
+        w.put(cast(uint) spline.path.length + 1);
+        putVector(w, spline.path[0]);
+        foreach (point; spline.path)
+            putVector(w, point);
+        putVector(w, spline.finalDestination);
+    }
 }
 
 /// Collects update blocks for one `SMSG_UPDATE_OBJECT`.
@@ -210,7 +276,24 @@ struct UpdateData
         blocks.put(cast(ubyte) type);
         blocks.putPackedGuid(guid);
         blocks.put(cast(ubyte) values.type);
-        movement.write(blocks, guid, cast(ubyte) values.type);
+        static if (imported!"dmangos.clientversion".isWotlk)
+        {
+            // A game object's rotation: kept past the client's fields, sent packed in the movement part.
+            import dmangos.world.objects.updatefields : GAMEOBJECT_ROTATION, TypeId;
+
+            ulong rotation;
+            if (values.type == TypeId.gameObject)
+            {
+
+                float[4] q;
+                foreach (i; 0 .. 4)
+                    q[i] = values.get!GAMEOBJECT_ROTATION(i);
+                rotation = packRotation(q);
+            }
+            movement.write(blocks, guid, cast(ubyte) values.type, rotation);
+        }
+        else
+            movement.write(blocks, guid, cast(ubyte) values.type);
         writeValues(blocks, values, values.createMask(seen), adjust);
         ++count;
         if (highGuidOf(guid) == HighGuid.moTransport)
@@ -273,7 +356,9 @@ struct UpdateData
         body_.put(blockCount);
         // Whether a block creates a transport: the 1.12 client sets a ship up from such a packet (as vmangos and
         // CMaNGOS send it); with 0, it crashed a few seconds after showing a zeppelin.
-        body_.put(ubyte(hasTransport ? 1 : 0));
+        // (3.3.5a's has no such byte: its count, then the blocks: the client's `Packet_SMSG_UPDATE_OBJECT`.)
+        static if (!imported!"dmangos.clientversion".isWotlk)
+            body_.put(ubyte(hasTransport ? 1 : 0));
         if (forgotten.length)
         {
             body_.put(cast(ubyte) UpdateType.outOfRangeObjects);

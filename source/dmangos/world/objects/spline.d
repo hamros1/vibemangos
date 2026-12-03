@@ -32,6 +32,27 @@ enum SplineFlags : uint
     noMonsterMove = finalFacing | done,                 /// nothing to send in `SMSG_MONSTER_MOVE`
 }
 
+/**
+ * `flags` (`SplineFlags`, 1.12's values) as this build's client numbers them: 3.3.5a renumbered them and has no run
+ * mode (a walking unit's movement flags say it: the decompilation's `SPLINEFLAG_*`).
+ */
+uint wireSplineFlags(uint flags) pure nothrow @nogc @safe
+{
+    static if (imported!"dmangos.clientversion".isWotlk)
+    {
+        static immutable uint[2][8] map = [[SplineFlags.done, 0x100], [SplineFlags.falling, 0x200],
+            [SplineFlags.flying, 0x2000], [SplineFlags.finalPoint, 0x8000], [SplineFlags.finalTarget, 0x10000],
+            [SplineFlags.finalAngle, 0x20000], [SplineFlags.cyclic, 0x80000], [SplineFlags.enterCycle, 0x100000]];
+        uint wire;
+        foreach (pair; map)
+            if (flags & pair[0])
+                wire |= pair[1];
+        return wire;
+    }
+    else
+        return flags;
+}
+
 /// The byte after the spline id: how the unit faces at the end, or a stop.
 enum MonsterMoveType : ubyte
 {

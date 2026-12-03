@@ -167,6 +167,19 @@ struct UpdateValues
         return slots.length;
     }
 
+    /// Number of slots the client knows (3.3.5a: the server keeps some past them, `Visibility.serverOnly`).
+    @property size_t clientLength() const pure nothrow @nogc @safe
+    {
+        final switch (type_)
+        {
+            static foreach (t; __traits(allMembers, TypeId))
+            {
+        case __traits(getMember, TypeId, t):
+                return clientFieldCount!(__traits(getMember, TypeId, t));
+            }
+        }
+    }
+
     // -----------------------------------------------------------------------
     // Typed access, by field name
     // -----------------------------------------------------------------------
@@ -175,9 +188,22 @@ struct UpdateValues
     void set(UpdateFieldId field, T)(size_t index, T value)
     in (slotOf!field(index) + (rowOf!field.type == FieldType.guid ? 1 : 0) < slots.length,
         "past the end of the object's fields")
-    in (typeAt(slotOf!field(index)) == rowOf!field.type, "the index runs into a field of another type")
+    in (rowOf!field.part || typeAt(slotOf!field(index)) == rowOf!field.type,
+        "the index runs into a field of another type")
     {
         enum row = rowOf!field;
+        // A view (3.3.5a's packed fields): its byte or half of the slot.
+        static if (row.part)
+        {
+            static assert(__traits(isIntegral, T), row.name ~ " takes an integer");
+            enum uint shift = row.part <= 4 ? (row.part - 1) * 8 : (row.part - 5) * 16;
+            enum uint mask = (row.part <= 4 ? 0xFFu : 0xFFFFu) << shift;
+            const slot = row.offset;
+            writeSlot(slot, (slots[slot] & ~mask) | ((cast(uint) value << shift) & mask));
+            return;
+        }
+        else
+        {
         static assert(accepts!(row.type, T), "cannot write a " ~ T.stringof ~ " into " ~ row.name ~ ", a "
             ~ __traits(identifier, typeName!(row.type)) ~ " field");
         const slot = slotOf!field(index);
@@ -194,6 +220,7 @@ struct UpdateValues
         // health was set from (CMaNGOS checks it at each `Unit::Update`).
         static if (field == UNIT_FIELD_HEALTH || field == UNIT_FIELD_MAXHEALTH)
             refreshHealthAuraState();
+        }
     }
 
     /// ditto
@@ -215,11 +242,15 @@ struct UpdateValues
 
     /// Element `index` of `field`, as its type: `float`, `ulong` for guids, `uint` otherwise.
     auto get(UpdateFieldId field)(size_t index = 0) const
-    in (typeAt(slotOf!field(index)) == rowOf!field.type, "the index runs into a field of another type")
+    in (rowOf!field.part || typeAt(slotOf!field(index)) == rowOf!field.type,
+        "the index runs into a field of another type")
     {
         enum row = rowOf!field;
         const slot = slotOf!field(index);
-        static if (row.type == FieldType.float_)
+        static if (row.part) // a view: its byte or half
+            return (slots[row.offset] >> (row.part <= 4 ? (row.part - 1) * 8 : (row.part - 5) * 16))
+                & (row.part <= 4 ? 0xFFu : 0xFFFFu);
+        else static if (row.type == FieldType.float_)
             return bitsFloat(slots[slot]);
         else static if (row.type == FieldType.guid)
             return slots[slot] | ulong(slots[slot + 1]) << 32;
