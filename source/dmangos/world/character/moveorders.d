@@ -155,7 +155,10 @@ struct ClientMoveAck
     static ClientMoveAck read(ref ByteReader r)
     {
         ClientMoveAck ack;
-        ack.guid = r.read!ulong;
+        static if (imported!"dmangos.clientversion".isWotlk)
+            ack.guid = r.readPackedGuid(); // 3.3.5a: packed (`CGUnit_C::BuildMovementUpdate`)
+        else
+            ack.guid = r.read!ulong;
         ack.counter = r.read!uint;
         ack.movement = MovementInfo.read(r);
         return ack;

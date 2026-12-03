@@ -9,8 +9,8 @@
 cd "$REPO" || exit 1
 V=${1:-tbc}
 case $V in
-    tbc) VFLAG=ClientTbc; PORT=48085; NAME=2.4.3 ;;
-    wotlk) VFLAG=ClientWotlk; PORT=48095; NAME=3.3.5a ;;
+    tbc) VFLAG=ClientTbc; PORT=48085; NAME=2.4.3; SCENARIO=idle ;;
+    wotlk) VFLAG=ClientWotlk; PORT=48095; NAME=3.3.5a; SCENARIO=crowd ;; # it moves: 3.3.5a's layout
     *) echo "usage: tbc-login.sh [tbc|wotlk]"; exit 2 ;;
 esac
 T="$BUILD/$V"
@@ -65,7 +65,7 @@ trap 'kill $server 2>/dev/null; wait $server 2>/dev/null' EXIT
 for i in $(seq 120); do grep -q "listening on" "$T/server.log" && break; kill -0 $server 2>/dev/null || break; sleep 0.5; done
 grep -q "listening on" "$T/server.log" || { tail -20 "$T/server.log"; echo "FAIL: the $NAME world server did not start"; exit 1; }
 "$T/loadgen-$V" --world 127.0.0.1:$PORT --login-db "$(db_info tbcrealmd)" --character-db "$(db_info tbccharacters)" \
-    --world-db "$(db_info tbcmangos)" --mysql-library "$MYSQL_LIB" --bots 1 --scenario idle --duration 3 --warmup 2 \
+    --world-db "$(db_info tbcmangos)" --mysql-library "$MYSQL_LIB" --bots 1 --scenario $SCENARIO --duration 3 --warmup 2 \
     > "$T/loadgen.log" 2>&1 || { tail -20 "$T/loadgen.log"; echo "FAIL: the $NAME bot did not run"; exit 1; }
 grep -q "bots in the world at the end: 1; failed: 0" "$T/loadgen.log" \
     || { tail -20 "$T/loadgen.log"; echo "FAIL: the $NAME bot is not in the world"; exit 1; }

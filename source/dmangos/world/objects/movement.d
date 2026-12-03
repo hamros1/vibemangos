@@ -46,6 +46,17 @@ enum MovementFlags : uint
 }
 
 private enum bool tbc = imported!"dmangos.clientversion".isTbc;
+private enum bool wotlk = imported!"dmangos.clientversion".isWotlk;
+
+/**
+ * 3.3.5a's second movement flags (16 bits), the ones that change the packet (the 3.3.5a client's `CMovementStatus`
+ * reader and writer, baaronz/decomp). Its first flags keep 2.4.3's values.
+ */
+enum MovementFlags2 : ushort
+{
+    alwaysAllowPitching = 0x0020, /// adds the pitch
+    interpolatedMovement = 0x0400, /// adds the transport's second clock
+}
 
 /// The moving flags with the turning flags: the player is moving or turning, so it stands up and
 /// stops a looping emote.
@@ -105,12 +116,17 @@ package(dmangos.world) struct SpellPullMotion
 struct MovementInfo
 {
     uint flags;          /// `MovementFlags`
-    ubyte flags2;        /// 2.4.3: its second flags (none of which this server reads); not in 1.12's packets
+    static if (wotlk)
+        ushort flags2;   /// 3.3.5a: its second flags, 16 bits (`MovementFlags2`)
+    else
+        ubyte flags2;    /// 2.4.3: its second flags (none of which this server reads); not in 1.12's packets
     uint time;           /// milliseconds; the sender's clock
     Position position;
     ulong transportGuid;
     Position transportOffset;
     uint transportTime;  /// 2.4.3: the transport's clock, after its offset (CMaNGOS-tbc `MovementInfo::Read`)
+    ubyte transportSeat = 0xFF; /// 3.3.5a: the seat on it (a vehicle's), after its clock
+    uint transportTime2; /// 3.3.5a: a second clock, with `MovementFlags2.interpolatedMovement`
     float pitch = 0;
     uint fallTime;
     float jumpVelocity = 0;
@@ -125,23 +141,38 @@ struct MovementInfo
         return (flags & flag) != 0;
     }
 
+    /// Whether the pitch is sent: swimming or flying, or (3.3.5a) pitching always allowed.
+    @property bool hasPitch() const pure nothrow @nogc @safe
+    {
+        static if (wotlk)
+            if (flags2 & MovementFlags2.alwaysAllowPitching)
+                return true;
+        return has(MovementFlags.swimming) || has(MovementFlags.flying);
+    }
+
     /// Reads one from a packet.
     static MovementInfo read(ref ByteReader reader)
     {
         MovementInfo m;
         m.flags = reader.read!uint;
         static if (tbc)
-            m.flags2 = reader.read!ubyte;
+            m.flags2 = reader.read!(typeof(m.flags2));
         m.time = reader.read!uint;
         m.position = readPosition(reader);
         if (m.has(MovementFlags.onTransport))
         {
-            m.transportGuid = reader.read!ulong;
+            m.transportGuid = wotlk ? reader.readPackedGuid() : reader.read!ulong;
             m.transportOffset = readPosition(reader);
             static if (tbc)
                 m.transportTime = reader.read!uint;
+            static if (wotlk)
+            {
+                m.transportSeat = reader.read!ubyte;
+                if (m.flags2 & MovementFlags2.interpolatedMovement)
+                    m.transportTime2 = reader.read!uint;
+            }
         }
-        if (m.has(MovementFlags.swimming) || m.has(MovementFlags.flying))
+        if (m.hasPitch)
             m.pitch = reader.read!float;
         m.fallTime = reader.read!uint;
         if (m.has(MovementFlags.jumping))
@@ -166,12 +197,21 @@ struct MovementInfo
         writePosition(writer, position);
         if (has(MovementFlags.onTransport))
         {
-            writer.put(transportGuid);
+            static if (wotlk)
+                writer.putPackedGuid(transportGuid);
+            else
+                writer.put(transportGuid);
             writePosition(writer, transportOffset);
             static if (tbc)
                 writer.put(transportTime);
+            static if (wotlk)
+            {
+                writer.put(transportSeat);
+                if (flags2 & MovementFlags2.interpolatedMovement)
+                    writer.put(transportTime2);
+            }
         }
-        if (has(MovementFlags.swimming) || has(MovementFlags.flying))
+        if (hasPitch)
             writer.put(pitch);
         writer.put(fallTime);
         if (has(MovementFlags.jumping))

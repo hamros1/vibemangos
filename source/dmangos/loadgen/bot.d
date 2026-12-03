@@ -81,6 +81,7 @@ final class Bot
         Random rng;
         State state_ = State.challenge;
         ClientHeaderCrypt crypt;  // the headers' encryption, once the session packet is sent
+        ulong self;               // its character's guid, once chosen
         ubyte[] inbox;
         ubyte[5] pendingHeader;   // a decrypted header whose body has not all arrived
         size_t headerDecrypted;   // its bytes decrypted so far; its length once known (`serverHeaderSize`)
@@ -303,7 +304,8 @@ private:
             else
             {
                 ByteWriter login;
-                serialize(login, ClientPlayerLogin(ByteReader(body_[1 .. 9]).read!ulong));
+                self = ByteReader(body_[1 .. 9]).read!ulong;
+                serialize(login, ClientPlayerLogin(self));
                 send(Opcode.CMSG_PLAYER_LOGIN, login.data);
                 state_ = State.loggingIn;
             }
@@ -365,7 +367,10 @@ private:
             const counter = r.read!uint;
             const info = MovementInfo.read(r);
             ByteWriter ack;
-            ack.put(guid);
+            static if (imported!"dmangos.clientversion".isWotlk)
+                ack.putPackedGuid(guid); // 3.3.5a: every mover's guid packed
+            else
+                ack.put(guid);
             ack.put(counter);
             ack.put(clockMs);
             send(Opcode.MSG_MOVE_TELEPORT_ACK, ack.data);
@@ -420,6 +425,8 @@ private:
         info.time = clockMs;
         info.position = at;
         ByteWriter w;
+        static if (imported!"dmangos.clientversion".isWotlk)
+            w.putPackedGuid(self); // 3.3.5a: the mover first (`ClientMove`)
         info.write(w);
         send(opcode, w.data);
     }
