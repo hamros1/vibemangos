@@ -1355,6 +1355,9 @@ interface WorldDatabase
     /// `perCharacter`, the character's (`character_account_data`); `owner` the account or character.
     @Queued void saveAccountData(bool perCharacter, uint owner, uint type, long time, const(ubyte)[] data);
     @DatabaseRead const(ubyte)[] accountData(bool perCharacter, uint owner, uint type); /// ditto
+    /// When each type of the client's saved settings was saved (Unix time; 0: none), the account's or the
+    /// character's (3.3.5a's `SMSG_ACCOUNT_DATA_TIMES`).
+    @DatabaseRead uint[8] accountDataTimes(bool perCharacter, uint owner);
 
     /// GM tickets (`gm_tickets`): every ticket, the open ones only (`closed` too with `all`).
     @DatabaseRead TicketRecord[] tickets(bool all);
@@ -2444,6 +2447,7 @@ final class MemoryWorldDatabase : WorldDatabase, WriteLedger
 
         return accountDataRows.get(format!"%s:%s:%s"(perCharacter, owner, type), null);
     }
+    uint[8] accountDataTimes(bool perCharacter, uint owner) { return (uint[8]).init; }
     void saveBugReport(string type, string content) { bugReports ~= [type, content]; }
     uint[2][uint] giftRows; /// by item: its entry and flags
     void saveGift(uint owner, uint item, uint entry, uint flags) { giftRows[item] = [entry, flags]; }

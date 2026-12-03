@@ -70,7 +70,8 @@ final class ClientSettings
         const perCharacter = perCharacterData(request.type);
         const owner = perCharacter ? cast(uint) me.player.guid : me.account.id;
         const data = env.worldDatabase.accountData(perCharacter, owner, request.type);
-        me.deliver(imported!"dmangos.protocol.client".updateAccountData(request.type, data));
+        me.deliver(imported!"dmangos.protocol.client".updateAccountData(request.type, data,
+            perCharacter ? me.player.guid : 0, env.worldDatabase.accountDataTimes(perCharacter, owner)[request.type]));
     }
 
     /// The client hides or shows the player's helm, or its cloak.

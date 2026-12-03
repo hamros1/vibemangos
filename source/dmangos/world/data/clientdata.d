@@ -41,8 +41,18 @@ enum CharSectionType : uint
     underwear = 4,
 }
 
-/// A `CharSections.dbc` flag: the section may not be chosen.
+/// A `CharSections.dbc` flag: the section may not be chosen (1.12, 2.4.3); 3.3.5a's same bit says the opposite, that
+/// a player may choose it (`sectionAvailable`).
 enum uint sectionFlagUnavailable = 0x01;
+
+/// Whether a player may choose a section with `flags`, in this build's client.
+bool sectionAvailable(uint flags) pure nothrow @nogc @safe
+{
+    static if (imported!"dmangos.clientversion".isWotlk)
+        return (flags & 0x01) != 0;
+    else
+        return !(flags & sectionFlagUnavailable);
+}
 
 /// A `SkillRaceClassInfo.dbc` flag: the skill's value is always its maximum.
 enum uint skillFlagMaximized = 0x010;
@@ -60,12 +70,16 @@ struct CharSectionsEntry
     uint race;
     uint gender;
     uint baseSection;
+    // (3.3.5a's file has the flags before the variation and the colour: the client's `CharSectionsRec`)
+    static if (imported!"dmangos.clientversion".isWotlk)
+        uint flags;
     uint variationIndex;
     uint colorIndex;
-    uint flags;
+    static if (!imported!"dmangos.clientversion".isWotlk)
+        uint flags;
 }
 
-enum charSectionsFormat = "diiiiixxxi"; ///
+enum charSectionsFormat = imported!"dmangos.clientversion".isWotlk ? "diiixxxiii" : "diiiiixxxi"; ///
 
 ///
 struct CharacterFacialHairStylesEntry
@@ -103,7 +117,9 @@ struct ChrRacesEntry
     string[8] name;
 }
 
-enum chrRacesFormat = imported!"dmangos.clientversion".isTbc ? "nxixiixxixxxxzissssssssxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" : "nxixiixxixxxxxixissssssssxxxx"; ///
+/// (3.3.5a's: no mount scale; its alliance column after the cinematic)
+enum chrRacesFormat = imported!"dmangos.clientversion".isWotlk ? "nxixiixixxxxzixssssssssxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    : imported!"dmangos.clientversion".isTbc ? "nxixiixxixxxxzissssssssxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" : "nxixiixxixxxxxixissssssssxxxx"; ///
 
 /// A `CreatureDisplayInfo.dbc` record.
 struct CreatureDisplayInfoEntry
@@ -1230,8 +1246,7 @@ final class ClientData
         ubyte color) const
     {
         foreach (entry; sectionsByKey.get(sectionKey(race, type, gender), null))
-            if (entry.variationIndex == variation && entry.colorIndex == color
-                && !(entry.flags & sectionFlagUnavailable))
+            if (entry.variationIndex == variation && entry.colorIndex == color && sectionAvailable(entry.flags))
                 return entry;
         return null;
     }
