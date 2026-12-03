@@ -170,16 +170,16 @@ final class NpcData
         data.conditions = new Conditions(world.queryAs!(Condition, conditionQuery)());
 
         foreach (row; world.queryAs!(GossipMenuText,
-            "SELECT entry, text_id, script_id, condition_id FROM gossip_menu")())
+            "SELECT menu_id, npc_text_id, script_id, condition_id FROM gossip_menu")())
             data.menus[row.menuId] ~= row;
         foreach (row; world.queryAs!(GossipMenuOption, "SELECT menu_id, id, option_icon, IFNULL(option_text, ''), "
-            ~ "option_broadcast_text, option_id, npc_option_npcflag, action_menu_id, action_poi_id, "
-            ~ "action_script_id, box_coded, box_money, IFNULL(box_text, ''), box_broadcast_text, condition_id "
+            ~ "option_broadcast_text_id, option_id, npc_flag, action_menu_id, action_point_of_interest_id, "
+            ~ "action_script_id, box_coded, box_copper, IFNULL(box_text, ''), box_broadcast_text_id, condition_id "
             ~ "FROM gossip_menu_option ORDER BY menu_id, id")())
             data.options[row.menuId] ~= row;
 
-        foreach (row; world.query!("SELECT Id, IFNULL(Text, ''), IFNULL(Text1, ''), LanguageID, EmoteID1, EmoteID2, "
-            ~ "EmoteID3, EmoteDelay1, EmoteDelay2, EmoteDelay3, ChatTypeID FROM broadcast_text")())
+        foreach (row; world.query!("SELECT id, IFNULL(text_male, ''), IFNULL(text_female, ''), language_id, emote_id_1, emote_id_2, "
+            ~ "emote_id_3, emote_delay_1, emote_delay_2, emote_delay_3, chat_type_id FROM broadcast_text")())
         {
             BroadcastText text;
             text.maleText = row.get!string(1);
@@ -192,19 +192,19 @@ final class NpcData
         }
         data.loadTexts(world);
 
-        foreach (row; world.query!"SELECT npc_guid, textid FROM npc_gossip"())
+        foreach (row; world.query!"SELECT creature_spawn_id, npc_text_id FROM creature_spawn_gossip"())
             data.npcGossip[row.get!uint(0)] = row.get!uint(1);
-        foreach (row; world.query!"SELECT entry, x, y, icon, flags, data, icon_name FROM points_of_interest"())
+        foreach (row; world.query!"SELECT id, x, y, icon, flags, data, icon_name FROM point_of_interest"())
             data.pointsOfInterest[row.get!uint(0)] = PointOfInterest(row.get!float(1), row.get!float(2),
                 row.get!uint(3), row.get!uint(4), row.get!uint(5), row.get!string(6));
-        foreach (row; world.query!"SELECT Entry, Text FROM trainer_greeting"())
+        foreach (row; world.query!"SELECT creature_def_id, text FROM trainer_greeting"())
             data.trainerGreetings[row.get!uint(0)] = row.get!string(1);
 
-        data.trainerTemplates = loadTrainers(world.query!(trainerQuery ~ "npc_trainer_template")(), spells);
-        data.trainers = loadTrainers(world.query!(trainerQuery ~ "npc_trainer")(), spells);
-        foreach (row; world.queryAs!(VendorRow, vendorQuery ~ "npc_vendor_template")())
+        data.trainerTemplates = loadTrainers(world.query!(trainerQuery!"trainer_template_id" ~ "trainer_template_spell")(), spells);
+        data.trainers = loadTrainers(world.query!(trainerQuery!"creature_def_id" ~ "trainer_spell")(), spells);
+        foreach (row; world.queryAs!(VendorRow, vendorQuery!"vendor_template_id" ~ "vendor_template_item")())
             data.vendorTemplates[row.entry] ~= row.toItem;
-        foreach (row; world.queryAs!(VendorRow, vendorQuery ~ "npc_vendor")())
+        foreach (row; world.queryAs!(VendorRow, vendorQuery!"creature_def_id" ~ "vendor_item")())
             data.vendors[row.entry] ~= row.toItem;
 
         import std.algorithm.iteration : map, sum;
@@ -239,9 +239,9 @@ final class NpcData
             }
             texts[id] = text;
         }
-        foreach (row; world.query!("SELECT Id, Prob0, Prob1, Prob2, Prob3, Prob4, Prob5, Prob6, Prob7, "
-            ~ "BroadcastTextId0, BroadcastTextId1, BroadcastTextId2, BroadcastTextId3, BroadcastTextId4, "
-            ~ "BroadcastTextId5, BroadcastTextId6, BroadcastTextId7 FROM npc_text_broadcast_text")())
+        foreach (row; world.query!("SELECT id, probability_0, probability_1, probability_2, probability_3, probability_4, probability_5, probability_6, probability_7, "
+            ~ "broadcast_text_id_0, broadcast_text_id_1, broadcast_text_id_2, broadcast_text_id_3, broadcast_text_id_4, "
+            ~ "broadcast_text_id_5, broadcast_text_id_6, broadcast_text_id_7 FROM npc_text_broadcast")())
         {
             const id = row.get!uint(0);
             if (id == 0)
@@ -264,7 +264,7 @@ final class NpcData
 
     static TrainerSpell[] loadTrainer(MySqlConnection world, uint entry, const SpellData spells)
     {
-        return loadTrainers(world.query!(trainerQuery ~ "npc_trainer WHERE entry=?")(entry), spells).get(entry, null);
+        return loadTrainers(world.query!(trainerQuery!"creature_def_id" ~ "trainer_spell WHERE creature_def_id = ?")(entry), spells).get(entry, null);
     }
 
     /// Rows whose spell teaches another, keyed by creature entry or template id.
@@ -319,11 +319,13 @@ TrainerSpell trainerLesson(const SpellData spells, uint spellId, uint cost, uint
     return lesson;
 }
 
-private enum trainerQuery = "SELECT entry, spell, spellcost, reqskill, reqskillvalue, reqlevel, ReqAbility1, "
-    ~ "ReqAbility2, ReqAbility3, condition_id FROM ";
+/// A trainer table's columns: `key` is whose list it is, a creature's or a template's.
+private enum trainerQuery(string key) = "SELECT " ~ key ~ ", spell_id, cost_copper, required_skill, required_skill_value, "
+    ~ "required_level, required_ability_1, required_ability_2, required_ability_3, condition_id FROM ";
 
-private enum vendorQuery = "SELECT entry, item, maxcount, incrtime, slot, condition_id"
-    ~ (imported!"dmangos.clientversion".isTbc ? ", ExtendedCost" : ", 0") ~ " FROM ";
+/// ditto, a vendor table's
+private enum vendorQuery(string key) = "SELECT " ~ key ~ ", item_id, max_count, restock_seconds, slot, condition_id"
+    ~ (imported!"dmangos.clientversion".isTbc ? ", extended_cost" : ", 0") ~ " FROM ";
 
 private struct VendorRow
 {
@@ -338,7 +340,7 @@ private struct VendorRow
 package(dmangos.world) VendorItem[] readVendorItems(MySqlConnection world, uint entry)
 {
     VendorItem[] result;
-    foreach (row; world.queryAs!(VendorRow, vendorQuery ~ "npc_vendor WHERE entry = ? ORDER BY slot, item")(entry))
+    foreach (row; world.queryAs!(VendorRow, vendorQuery!"creature_def_id" ~ "vendor_item WHERE creature_def_id = ? ORDER BY slot, item_id")(entry))
         result ~= row.toItem;
     return result;
 }
@@ -347,9 +349,9 @@ package(dmangos.world) VendorItem[] readVendorItems(MySqlConnection world, uint 
 private enum npcTextQuery = () {
     import std.format : format;
 
-    string sql = "SELECT ID";
+    string sql = "SELECT id";
     foreach (i; 0 .. 8)
-        sql ~= format!(", IFNULL(text%1$s_0, ''), IFNULL(text%1$s_1, ''), lang%1$s, prob%1$s, em%1$s_0, em%1$s_1, "
-            ~ "em%1$s_2, em%1$s_3, em%1$s_4, em%1$s_5")(i);
+        sql ~= format!(", IFNULL(text_%1$s_0, ''), IFNULL(text_%1$s_1, ''), language_%1$s, probability_%1$s, emote_%1$s_0, "
+            ~ "emote_%1$s_1, emote_%1$s_2, emote_%1$s_3, emote_%1$s_4, emote_%1$s_5")(i);
     return sql ~ " FROM npc_text";
 }();

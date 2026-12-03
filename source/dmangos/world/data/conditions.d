@@ -72,7 +72,7 @@ struct Condition
 }
 
 /// The columns of `Condition`.
-enum conditionQuery = "SELECT condition_entry, type, value1, value2, value3, value4, flags FROM conditions";
+enum conditionQuery = "SELECT id, type, value_1, value_2, value_3, value_4, flags FROM world_condition";
 
 private enum : uint
 {

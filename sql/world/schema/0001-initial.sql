@@ -313,19 +313,21 @@ CREATE TABLE `creature_model` (
 
 -- From CMaNGOS's `creature`.
 CREATE TABLE `creature_spawn` (
-  `id` int(10) unsigned NOT NULL,
+  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
   `def_id` mediumint(8) unsigned NOT NULL DEFAULT 0,
   `map` smallint(5) unsigned NOT NULL DEFAULT 0,
   `spawn_mask` tinyint(3) unsigned NOT NULL DEFAULT 1,
-  `x` decimal(40,20) NOT NULL DEFAULT 0.00000000000000000000,
-  `y` decimal(40,20) NOT NULL DEFAULT 0.00000000000000000000,
-  `z` decimal(40,20) NOT NULL DEFAULT 0.00000000000000000000,
-  `orientation` decimal(40,20) NOT NULL DEFAULT 0.00000000000000000000,
+  `x` double NOT NULL DEFAULT 0.00000000000000000000,
+  `y` double NOT NULL DEFAULT 0.00000000000000000000,
+  `z` double NOT NULL DEFAULT 0.00000000000000000000,
+  `orientation` double NOT NULL DEFAULT 0.00000000000000000000,
   `respawn_min_seconds` int(10) unsigned NOT NULL DEFAULT 120,
   `respawn_max_seconds` int(10) unsigned NOT NULL DEFAULT 120,
   `wander_distance` float NOT NULL DEFAULT 5,
   `movement_type` tinyint(3) unsigned NOT NULL DEFAULT 0,
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  KEY `def_id` (`def_id`),
+  KEY `map` (`map`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- From CMaNGOS's `creature_addon`.
@@ -597,21 +599,23 @@ CREATE TABLE `gameobject_def` (
 
 -- From CMaNGOS's `gameobject`.
 CREATE TABLE `gameobject_spawn` (
-  `id` int(10) unsigned NOT NULL,
+  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
   `def_id` mediumint(8) unsigned NOT NULL DEFAULT 0,
   `map` smallint(5) unsigned NOT NULL DEFAULT 0,
   `spawn_mask` tinyint(3) unsigned NOT NULL DEFAULT 1,
-  `x` decimal(40,20) NOT NULL DEFAULT 0.00000000000000000000,
-  `y` decimal(40,20) NOT NULL DEFAULT 0.00000000000000000000,
-  `z` decimal(40,20) NOT NULL DEFAULT 0.00000000000000000000,
-  `orientation` decimal(40,20) NOT NULL DEFAULT 0.00000000000000000000,
-  `rotation_0` decimal(40,20) NOT NULL DEFAULT 0.00000000000000000000,
-  `rotation_1` decimal(40,20) NOT NULL DEFAULT 0.00000000000000000000,
-  `rotation_2` decimal(40,20) NOT NULL DEFAULT 0.00000000000000000000,
-  `rotation_3` decimal(40,20) NOT NULL DEFAULT 0.00000000000000000000,
+  `x` double NOT NULL DEFAULT 0.00000000000000000000,
+  `y` double NOT NULL DEFAULT 0.00000000000000000000,
+  `z` double NOT NULL DEFAULT 0.00000000000000000000,
+  `orientation` double NOT NULL DEFAULT 0.00000000000000000000,
+  `rotation_0` double NOT NULL DEFAULT 0.00000000000000000000,
+  `rotation_1` double NOT NULL DEFAULT 0.00000000000000000000,
+  `rotation_2` double NOT NULL DEFAULT 0.00000000000000000000,
+  `rotation_3` double NOT NULL DEFAULT 0.00000000000000000000,
   `respawn_min_seconds` int(11) NOT NULL DEFAULT 0,
   `respawn_max_seconds` int(11) NOT NULL DEFAULT 0,
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  KEY `def_id` (`def_id`),
+  KEY `map` (`map`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- From CMaNGOS's `gameobject_addon`.
@@ -1709,7 +1713,7 @@ CREATE TABLE `spell_threat` (
 
 -- From CMaNGOS's `game_tele`.
 CREATE TABLE `teleport_location` (
-  `id` mediumint(8) unsigned NOT NULL,
+  `id` mediumint(8) unsigned NOT NULL AUTO_INCREMENT,
   `x` float NOT NULL DEFAULT 0,
   `y` float NOT NULL DEFAULT 0,
   `z` float NOT NULL DEFAULT 0,
@@ -1850,6 +1854,34 @@ CREATE TABLE `zone_weather` (
   `winter_snow_chance` tinyint(3) unsigned NOT NULL DEFAULT 25,
   `winter_storm_chance` tinyint(3) unsigned NOT NULL DEFAULT 25,
   PRIMARY KEY (`zone`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE `dmangos_gm_spawn_link` (
+  `follower` int(10) unsigned NOT NULL,
+  `leader` int(10) unsigned NOT NULL,
+  `flags` int(10) unsigned NOT NULL DEFAULT 0,
+  `has_offset` tinyint(1) NOT NULL DEFAULT 0,
+  `distance` float NOT NULL DEFAULT 0,
+  `angle` float NOT NULL DEFAULT 0,
+  PRIMARY KEY (`follower`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+INSERT INTO `dmangos_gm_spawn_link` (`follower`, `leader`) VALUES (0, 0);
+
+CREATE TABLE `dmangos_gm_waypoint` (
+  `spawn` int(10) unsigned NOT NULL,
+  `point` mediumint(8) unsigned NOT NULL,
+  `gait` tinyint(3) unsigned NOT NULL DEFAULT 0,
+  `emote` int(10) unsigned NOT NULL DEFAULT 0,
+  `model` int(10) unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY (`spawn`, `point`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE `quest_spawn_phase` (
+  `spawn_type` varchar(10) NOT NULL,
+  `spawn_guid` int(10) unsigned NOT NULL,
+  `quest_id` int(10) unsigned NOT NULL,
+  `visible_states` tinyint(3) unsigned NOT NULL COMMENT '1 inactive, 2 active, 4 complete, 8 rewarded, 16 failed',
+  PRIMARY KEY (`spawn_type`, `spawn_guid`, `quest_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 INSERT INTO `dmangos_schema_version` (`version`) VALUES (1);

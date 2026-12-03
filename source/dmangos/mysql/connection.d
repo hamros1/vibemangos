@@ -382,6 +382,8 @@ private:
     /// Substitutes the arguments into the placeholders. The split happens at compile time.
     string bind(string sql, Args...)(auto ref Args args)
     {
+        version (DumpSql) // tools/world/sql-check.py: every statement the program can make, as it is compiled
+            pragma(msg, "SQL| " ~ sql);
         enum pieces = splitPlaceholders(sql);
         static assert(pieces.length == Args.length + 1,
             format!"statement has %s placeholders but %s arguments were given: %s"(

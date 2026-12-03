@@ -22,9 +22,11 @@ def main():
     for row in rows:
         table, column, sql, nullable, key = row.split('\t')
         built.setdefault(table, []).append((column, sql, nullable == 'YES', key == 'PRI'))
-    built.pop('dmangos_schema_version', None)
+    missing = [name for name in schema.OWN if name not in built]
+    for name in ['dmangos_schema_version', *schema.OWN]:
+        built.pop(name, None)
     wanted = {t['name']: [(c['name'], c['sql'], c['null'], c['key']) for c in t['columns']] for t in schema.TABLES}
-    problems = []
+    problems = [f'{name}: our own table, not built' for name in missing]
     for name in sorted(set(built) | set(wanted)):
         if name not in built:
             problems.append(f'{name}: in schema.py, not built')

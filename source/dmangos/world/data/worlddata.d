@@ -157,38 +157,38 @@ struct ItemDetails
 private enum string[2][] itemDetailColumns = () {
     import std.conv : to;
 
-    string[2][] columns = [["name", "name"], ["Quality", "quality"], ["BuyPrice", "buyPrice"],
-        ["SellPrice", "sellPrice"], ["ItemLevel", "itemLevel"], ["RequiredCityRank", "requiredCityRank"]];
+    string[2][] columns = [["name", "name"], ["quality", "quality"], ["buy_price", "buyPrice"],
+        ["sell_price", "sellPrice"], ["item_level", "itemLevel"], ["required_city_rank", "requiredCityRank"]];
     foreach (i; 0 .. 10)
-        columns ~= [["stat_type" ~ to!string(i + 1), "stats[" ~ to!string(i) ~ "].type"],
-            ["stat_value" ~ to!string(i + 1), "stats[" ~ to!string(i) ~ "].value"]];
+        columns ~= [["stat_type_" ~ to!string(i + 1), "stats[" ~ to!string(i) ~ "].type"],
+            ["stat_value_" ~ to!string(i + 1), "stats[" ~ to!string(i) ~ "].value"]];
     foreach (i; 0 .. 5)
-        columns ~= [["dmg_min" ~ to!string(i + 1), "damage[" ~ to!string(i) ~ "].min"],
-            ["dmg_max" ~ to!string(i + 1), "damage[" ~ to!string(i) ~ "].max"],
-            ["dmg_type" ~ to!string(i + 1), "damage[" ~ to!string(i) ~ "].school"]];
+        columns ~= [["damage_min_" ~ to!string(i + 1), "damage[" ~ to!string(i) ~ "].min"],
+            ["damage_max_" ~ to!string(i + 1), "damage[" ~ to!string(i) ~ "].max"],
+            ["damage_type_" ~ to!string(i + 1), "damage[" ~ to!string(i) ~ "].school"]];
     columns ~= ["armor", "armor"];
     foreach (i, school; ["holy", "fire", "nature", "frost", "shadow", "arcane"])
-        columns ~= [school ~ "_res", "resistances[" ~ to!string(i) ~ "]"];
-    columns ~= [["delay", "delay"], ["ammo_type", "ammoType"], ["RangedModRange", "rangedModRange"]];
+        columns ~= [school ~ "_resistance", "resistances[" ~ to!string(i) ~ "]"];
+    columns ~= [["delay", "delay"], ["ammo_type", "ammoType"], ["ranged_mod_range", "rangedModRange"]];
     foreach (i; 0 .. 5)
-        columns ~= [["spellid_" ~ to!string(i + 1), "spells[" ~ to!string(i) ~ "].id"],
-            ["spelltrigger_" ~ to!string(i + 1), "spells[" ~ to!string(i) ~ "].trigger"],
-            ["spellcooldown_" ~ to!string(i + 1), "spells[" ~ to!string(i) ~ "].cooldown"],
-            ["spellcategorycooldown_" ~ to!string(i + 1), "spells[" ~ to!string(i) ~ "].categoryCooldown"],
-            ["spellppmRate_" ~ to!string(i + 1), "spells[" ~ to!string(i) ~ "].ppmRate"]];
-    columns ~= [["description", "description"], ["PageText", "pageText"], ["LanguageID", "languageId"],
-        ["PageMaterial", "pageMaterial"], ["startquest", "startQuest"], ["lockid", "lockId"],
-        ["minMoneyLoot", "minMoneyLoot"], ["maxMoneyLoot", "maxMoneyLoot"],
-        ["Material", "material"], ["sheath", "sheath"], ["block", "block"], ["itemset", "itemSet"],
-        ["area", "area"], ["Map", "map"], ["DisenchantID", "disenchantId"], ["ExtraFlags", "extraFlags"]];
+        columns ~= [["spell_" ~ to!string(i + 1), "spells[" ~ to!string(i) ~ "].id"],
+            ["spell_trigger_" ~ to!string(i + 1), "spells[" ~ to!string(i) ~ "].trigger"],
+            ["spell_cooldown_ms_" ~ to!string(i + 1), "spells[" ~ to!string(i) ~ "].cooldown"],
+            ["spell_category_cooldown_ms_" ~ to!string(i + 1), "spells[" ~ to!string(i) ~ "].categoryCooldown"],
+            ["spell_ppm_rate_" ~ to!string(i + 1), "spells[" ~ to!string(i) ~ "].ppmRate"]];
+    columns ~= [["description", "description"], ["page_text", "pageText"], ["language_id", "languageId"],
+        ["page_material", "pageMaterial"], ["start_quest", "startQuest"], ["lock_id", "lockId"],
+        ["min_money_loot", "minMoneyLoot"], ["max_money_loot", "maxMoneyLoot"],
+        ["material", "material"], ["sheath", "sheath"], ["block", "block"], ["item_set", "itemSet"],
+        ["area", "area"], ["map", "map"], ["disenchant_id", "disenchantId"], ["extra_flags", "extraFlags"]];
     static if (imported!"dmangos.clientversion".isTbc)
     {
-        columns ~= ["TotemCategory", "totemCategory"];
+        columns ~= ["totem_category", "totemCategory"];
         foreach (i; 0 .. 3)
-            columns ~= [["socketColor_" ~ to!string(i + 1), "socketColor[" ~ to!string(i) ~ "]"],
-                ["socketContent_" ~ to!string(i + 1), "socketContent[" ~ to!string(i) ~ "]"]];
-        columns ~= [["socketBonus", "socketBonus"], ["GemProperties", "gemProperties"],
-            ["RequiredDisenchantSkill", "requiredDisenchantSkill"], ["ArmorDamageModifier", "armorDamageModifier"]];
+            columns ~= [["socket_color_" ~ to!string(i + 1), "socketColor[" ~ to!string(i) ~ "]"],
+                ["socket_content_" ~ to!string(i + 1), "socketContent[" ~ to!string(i) ~ "]"]];
+        columns ~= [["socket_bonus", "socketBonus"], ["gem_properties", "gemProperties"],
+            ["required_disenchant_skill", "requiredDisenchantSkill"], ["armor_damage_modifier", "armorDamageModifier"]];
     }
     return columns;
 }();
@@ -198,7 +198,7 @@ private enum itemDetailQuery = () {
     import std.algorithm.iteration : map;
     import std.array : join;
 
-    return "SELECT entry, " ~ itemDetailColumns.map!(column => column[0]).join(", ") ~ " FROM item_template";
+    return "SELECT id, " ~ itemDetailColumns.map!(column => column[0]).join(", ") ~ " FROM item_def";
 }();
 
 static assert(itemDetailColumns.length == 6 + 20 + 15 + 7 + 3 + 25 + 16
@@ -244,10 +244,10 @@ struct SpellTarget
 /// A `spell_script_target` row, including the effects excluded for this entry.
 private struct SpellScriptTargetRow
 {
-    uint entry;
+    @Column("spell_id") uint entry;
     ubyte type;
-    uint targetEntry;
-    uint inverseEffectMask;
+    @Column("target_id") uint targetEntry;
+    @Column("inverse_effect_mask") uint inverseEffectMask;
 }
 
 struct SpellScriptObject
@@ -259,11 +259,11 @@ struct SpellScriptObject
 /// A `spell_target_position` row.
 private struct SpellTargetRow
 {
-    uint id;
+    @Column("spell_id") uint id;
     @Column("target_map") uint map;
-    @Column("target_position_x") float x;
-    @Column("target_position_y") float y;
-    @Column("target_position_z") float z;
+    @Column("target_x") float x;
+    @Column("target_y") float y;
+    @Column("target_z") float z;
     @Column("target_orientation") float orientation;
 }
 
@@ -331,21 +331,21 @@ struct GameTele
 }
 
 /// The columns of `AreaTriggerTeleport`.
-enum areaTriggerTeleportQuery = "SELECT id, IFNULL(name, ''), required_level, required_item, required_item2, "
-    ~ "required_quest_done, target_map, target_position_x, target_position_y, target_position_z, target_orientation, "
-    ~ "IFNULL(status_failed_text, ''), condition_id, "
-    ~ (imported!"dmangos.clientversion".isTbc ? "heroic_key, heroic_key2, required_quest_done_heroic" : "0, 0, 0")
-    ~ " FROM areatrigger_teleport";
+enum areaTriggerTeleportQuery = "SELECT area_trigger_id, IFNULL(name, ''), required_level, required_item, required_item_2, "
+    ~ "required_quest_id, target_map, target_x, target_y, target_z, target_orientation, "
+    ~ "IFNULL(failed_text, ''), condition_id, "
+    ~ (imported!"dmangos.clientversion".isTbc ? "required_item_heroic, required_item_heroic_2, required_quest_id_heroic" : "0, 0, 0")
+    ~ " FROM area_trigger_teleport";
 
 /// The columns of `GameTele`.
-enum gameTeleQuery = "SELECT position_x, position_y, position_z, orientation, map, name FROM game_tele ORDER BY id";
+enum gameTeleQuery = "SELECT x, y, z, orientation, map, name FROM teleport_location ORDER BY id";
 
-package enum creatureSpawnQuery = "SELECT guid, id, map, position_x, position_y, position_z, orientation, "
-    ~ "spawntimesecsmin, spawndist, MovementType, spawntimesecsmax, " ~ (imported!"dmangos.clientversion".isTbc ? "spawnMask" : "1")
-    ~ " FROM creature";
-package enum gameObjectSpawnQuery = "SELECT guid, id, map, position_x, position_y, position_z, orientation, "
-    ~ "rotation0, rotation1, rotation2, rotation3, spawntimesecsmin, " ~ (imported!"dmangos.clientversion".isTbc ? "spawnMask" : "1")
-    ~ " FROM gameobject";
+package enum creatureSpawnQuery = "SELECT id, def_id, map, x, y, z, orientation, "
+    ~ "respawn_min_seconds, wander_distance, movement_type, respawn_max_seconds, " ~ (imported!"dmangos.clientversion".isTbc ? "spawn_mask" : "1")
+    ~ " FROM creature_spawn";
+package enum gameObjectSpawnQuery = "SELECT id, def_id, map, x, y, z, orientation, "
+    ~ "rotation_0, rotation_1, rotation_2, rotation_3, respawn_min_seconds, " ~ (imported!"dmangos.clientversion".isTbc ? "spawn_mask" : "1")
+    ~ " FROM gameobject_spawn";
 
 package GameObjectSpawn gameObjectSpawnFromRow(const ref Row row)
 {
@@ -704,10 +704,10 @@ final class WorldData
     private void loadSpellGroups(MySqlConnection world)
     {
         enum uint vanillaOnly = 21;
-        foreach (row; world.query!"SELECT Id, Rule FROM spell_group"())
+        foreach (row; world.query!"SELECT id, rule FROM spell_group"())
             if (row.get!uint(0) != vanillaOnly)
                 spellGroupRules[row.get!uint(0)] = cast(ubyte) row.get!uint(1);
-        foreach (row; world.query!"SELECT Id, SpellId FROM spell_group_spell"())
+        foreach (row; world.query!"SELECT spell_group_id, spell_id FROM spell_group_spell"())
             if (row.get!uint(0) in spellGroupRules)
                 spellGroups[row.get!uint(1)] ~= row.get!uint(0);
     }
@@ -756,7 +756,7 @@ final class WorldData
             }
         foreach (entry; notDisenchanted)
             data.items.edit(entry).details.disenchantId = 0;
-        foreach (row; world.query!"SELECT lvl, xp_for_next_level FROM player_xp_for_level"())
+        foreach (row; world.query!"SELECT level, xp_for_next_level FROM player_xp_for_level"())
         {
             const level = row.get!uint(0);
             if (level == 0 || level > maxLevel)
@@ -765,14 +765,14 @@ final class WorldData
                 data.xpForNextLevel.length = level + 1;
             data.xpForNextLevel[level] = row.get!uint(1);
         }
-        foreach (row; world.query!"SELECT level, basexp FROM exploration_basexp"())
+        foreach (row; world.query!"SELECT level, base_xp FROM exploration_xp"())
             data.baseXp[row.get!uint(0)] = row.get!uint(1);
-        foreach (row; world.query!"SELECT modelid, bounding_radius, combat_reach, gender FROM creature_model_info"())
+        foreach (row; world.query!"SELECT display_id, bounding_radius, combat_reach, gender FROM creature_model"())
             data.models[row.get!uint(0)] = ModelInfo(row.get!float(1), row.get!float(2), cast(ubyte) row.get!uint(3));
-        foreach (row; world.query!"SELECT Entry, Family FROM creature_template"())
+        foreach (row; world.query!"SELECT id, family FROM creature_def"())
             data.creatureFamilies[row.get!uint(0)] = cast(ubyte) row.get!int(1);
         static if (imported!"dmangos.clientversion".isTbc)
-            foreach (row; world.query!"SELECT Entry, HeroicEntry FROM creature_template WHERE HeroicEntry <> 0"())
+            foreach (row; world.query!"SELECT id, heroic_entry FROM creature_def WHERE heroic_entry <> 0"())
                 data.heroicEntries[row.get!uint(0)] = row.get!uint(1);
         foreach (row; world.query!"SELECT name FROM reserved_name"())
             data.reservedNames[toLowerName(row.get!string(0))] = true;
@@ -781,14 +781,14 @@ final class WorldData
         data.loadTeleports(world, client);
         data.loadEnchantments(world, client);
         data.loadGameEvents(world);
-        foreach (row; world.query!"SELECT Id, FormationType, FormationSpread, PathId, MovementType FROM spawn_group_formation"())
+        foreach (row; world.query!"SELECT spawn_group_id, formation_type, formation_spread, path_id, movement_type FROM spawn_group_formation"())
             data.formations[row.get!uint(0)] = Formation(row.get!uint(1), row.get!float(2), row.get!uint(3), row.get!uint(4));
-        foreach (row; world.query!"SELECT Id, Guid, SlotId FROM spawn_group_spawn"())
+        foreach (row; world.query!"SELECT spawn_group_id, spawn_id, slot_id FROM spawn_group_spawn"())
             if (row.get!uint(0) in data.formations && row.get!int(2) >= 0)
                 data.formationSlots[row.get!uint(1)] = [row.get!uint(0), cast(uint) row.get!int(2)];
-        foreach (row; world.query!"SELECT guid, master_guid, flag FROM creature_linking"())
+        foreach (row; world.query!"SELECT creature_spawn_id, master_creature_spawn_id, flags FROM creature_spawn_link"())
             data.creatureLinks.addGuid(row.get!uint(0), row.get!uint(1), row.get!uint(2));
-        foreach (row; world.query!"SELECT entry, map, master_entry, flag, search_range FROM creature_linking_template"())
+        foreach (row; world.query!"SELECT creature_def_id, map, master_creature_def_id, flags, search_range FROM creature_def_link"())
             data.creatureLinks.addTemplate(row.get!uint(0), row.get!uint(1), row.get!uint(2), row.get!uint(3),
                 row.get!uint(4));
         data.loadGmSpawnLinks(world);
@@ -798,39 +798,39 @@ final class WorldData
         uint[uint] combatExpressions;
         import dmangos.mysql : DatabaseException;
         try
-            foreach (row; world.query!"SELECT Id, WorldStateExpressionID FROM combat_condition WHERE WorldStateExpressionID > 0"())
+            foreach (row; world.query!"SELECT id, world_state_expression_id FROM combat_condition WHERE world_state_expression_id > 0"())
                 combatExpressions[row.get!uint(0)] = row.get!uint(1);
         catch (DatabaseException e)
         {
             if (e.code != 1146)
                 throw e;
         }
-        foreach (row; world.query!("SELECT Id, SpellId, Flags, TargetId, Availability, Probability, InitialMin, "
-            ~ "InitialMax, RepeatMin, RepeatMax, CombatCondition FROM creature_spell_list ORDER BY Id, Position")())
+        foreach (row; world.query!("SELECT id, spell_id, flags, target_id, availability, probability, initial_min, "
+            ~ "initial_max, repeat_min, repeat_max, combat_condition FROM creature_spell_list ORDER BY id, position")())
             data.creatureSpellLists[row.get!uint(0)] ~= SpellListEntry(row.get!uint(1), row.get!uint(2), row.get!int(3),
                 row.get!uint(4), row.get!uint(5), row.get!uint(6), row.get!uint(7), row.get!uint(8), row.get!uint(9),
                 combatExpressions.get(cast(uint) row.get!int(10), 0));
-        foreach (row; world.query!("SELECT Entry, NpcFlags, UnitFlags, Faction, ModelId, EquipmentId, CurHealth, "
-                ~ "CurMana, SpawnFlags, RelayId FROM creature_spawn_data_template")())
+        foreach (row; world.query!("SELECT id, npc_flags, unit_flags, faction, display_id, equipment_id, current_health, "
+                ~ "current_mana, spawn_flags, relay_id FROM creature_spawn_data_def")())
             data.spawnDataTemplates[row.get!uint(0)] = SpawnDataTemplate(row.get!long(1), row.get!long(2),
                 row.get!uint(3), row.get!uint(4), row.get!int(5), row.get!uint(6), row.get!uint(7), row.get!uint(8),
                 row.get!uint(9));
-        foreach (row; world.query!"SELECT guid, state FROM gameobject_addon WHERE state >= 0"())
+        foreach (row; world.query!"SELECT gameobject_spawn_id, state FROM gameobject_spawn_addon WHERE state >= 0"())
             data.gameObjectAddonStates[row.get!uint(0)] = row.get!uint(1);
-        foreach (row; world.query!"SELECT Guid, Id FROM creature_spawn_data"())
+        foreach (row; world.query!"SELECT creature_spawn_id, creature_spawn_data_def_id FROM creature_spawn_data"())
             data.spawnDataOf[row.get!uint(0)] = row.get!uint(1);
-        foreach (row; world.query!"SELECT entry, type, targetEntry FROM item_required_target"())
+        foreach (row; world.query!"SELECT item_def_id, type, target_creature_def_id FROM item_required_target"())
             { uint[2] pair = [row.get!uint(1), row.get!uint(2)]; data.itemRequiredTargets[row.get!uint(0)] ~= pair; }
-        foreach (row; world.query!"SELECT Entry, Type, Value FROM creature_immunities WHERE SetId = 0"())
+        foreach (row; world.query!"SELECT creature_def_id, type, value FROM creature_immunity WHERE set_id = 0"())
             data.creatureImmunities.require(row.get!uint(0)).add(row.get!uint(1), row.get!uint(2));
-        foreach (row; world.query!"SELECT entry, spell1, spell2, spell3, spell4 FROM creature_template_spells WHERE setId = 0"())
+        foreach (row; world.query!"SELECT creature_def_id, spell_1, spell_2, spell_3, spell_4 FROM creature_def_spells WHERE set_id = 0"())
         {
             uint[4] spells;
             foreach (i, ref spell; spells)
                 spell = row.get!uint(i + 1);
             data.creatureControlSpells[row.get!uint(0)] = spells;
         }
-        foreach (row; world.query!"SELECT entry, text, next_page FROM page_text"())
+        foreach (row; world.query!"SELECT id, text, next_page_id FROM page_text"())
             data.pageTexts[row.get!uint(0)] = PageText(row.get!string(1), row.get!uint(2));
         data.loadWaypoints(world);
         data.loadPlayerInfo(world, client);
@@ -842,7 +842,7 @@ final class WorldData
 
             foreach (row; world.query!("SELECT zone, spring_rain_chance, spring_snow_chance, spring_storm_chance, "
                 ~ "summer_rain_chance, summer_snow_chance, summer_storm_chance, fall_rain_chance, fall_snow_chance, "
-                ~ "fall_storm_chance, winter_rain_chance, winter_snow_chance, winter_storm_chance FROM game_weather")())
+                ~ "fall_storm_chance, winter_rain_chance, winter_snow_chance, winter_storm_chance FROM zone_weather")())
             {
                 ZoneChances chances;
                 foreach (season; 0 .. 4)
@@ -903,10 +903,10 @@ final class WorldData
     /// `creature_template_classlevelstats` (and 2.4.3's The Burning Crusade columns).
     private void loadCreatureClassStats(MySqlConnection world)
     {
-        foreach (row; world.query!("SELECT Level, Class, BaseHealthExp0, BaseMana, BaseDamageExp0, "
-            ~ "BaseMeleeAttackPower, BaseRangedAttackPower, BaseArmor, "
-            ~ (imported!"dmangos.clientversion".isTbc ? "BaseHealthExp1, BaseDamageExp1" : "0, 0")
-            ~ " FROM creature_template_classlevelstats")())
+        foreach (row; world.query!("SELECT level, class, base_health_expansion_0, base_mana, base_damage_expansion_0, "
+            ~ "base_melee_attack_power, base_ranged_attack_power, base_armor, "
+            ~ (imported!"dmangos.clientversion".isTbc ? "base_health_expansion_1, base_damage_expansion_1" : "0, 0")
+            ~ " FROM creature_class_level_stats")())
             creatureClassStats[classStatsKey(row.get!uint(0), row.get!uint(1))] = CreatureClassStats(row.get!uint(2),
                 row.get!uint(3), row.get!float(4), row.get!float(5), row.get!float(6), row.get!float(7),
                 row.get!uint(8), row.get!float(9));
@@ -927,9 +927,9 @@ final class WorldData
 
         foreach (row; world.queryAs!(CreatureTemplate, creatureTemplateQuery)())
             creatureTemplates[row.entry] = row;
-        foreach (row; world.query!("SELECT entry, type, displayId, name, faction, flags, size, data0, data1, "
-            ~ "data2, data3, data4, data5, data6, data7, data8, data9, data10, data11, data12, data13, data14, data15, "
-            ~ "data16, data17, data18, data19, data20, data21, data22, data23, ExtraFlags FROM gameobject_template")())
+        foreach (row; world.query!("SELECT id, type, display_id, name, faction, flags, size, data_0, data_1, "
+            ~ "data_2, data_3, data_4, data_5, data_6, data_7, data_8, data_9, data_10, data_11, data_12, data_13, data_14, data_15, "
+            ~ "data_16, data_17, data_18, data_19, data_20, data_21, data_22, data_23, extra_flags FROM gameobject_def")())
         {
             GameObjectTemplate t;
             t.entry = row.get!uint(0);
@@ -947,14 +947,14 @@ final class WorldData
         import dmangos.world.instances.alteracair : completeBeaconTemplates, placePrisoner;
         completeBeaconTemplates(gameObjectTemplates);
         quests = QuestData.load(world);
-        foreach (row; world.query!("SELECT creature_id, RewOnKillRepFaction1, RewOnKillRepFaction2, MaxStanding1, "
-            ~ "IsTeamAward1, RewOnKillRepValue1, MaxStanding2, IsTeamAward2, RewOnKillRepValue2, TeamDependent "
-            ~ "FROM creature_onkill_reputation")())
+        foreach (row; world.query!("SELECT creature_def_id, faction_1, faction_2, max_standing_1, "
+            ~ "is_team_award_1, value_1, max_standing_2, is_team_award_2, value_2, team_dependent "
+            ~ "FROM creature_kill_reputation")())
             onKillReputation[row.get!uint(0)] = OnKillReputation([row.get!uint(1), row.get!uint(2)],
                 [row.get!int(3), row.get!int(6)], [row.get!int(4) != 0, row.get!int(7) != 0],
                 [row.get!int(5), row.get!int(8)], row.get!uint(9) != 0);
-        foreach (row; world.query!("SELECT faction, faction1, rate_1, rank_1, faction2, rate_2, rank_2, faction3, "
-            ~ "rate_3, rank_3, faction4, rate_4, rank_4 FROM reputation_spillover_template")())
+        foreach (row; world.query!("SELECT faction, faction_1, rate_1, rank_1, faction_2, rate_2, rank_2, faction_3, "
+            ~ "rate_3, rank_3, faction_4, rate_4, rank_4 FROM reputation_spillover")())
         {
             Spillover s;
             foreach (i; 0 .. 4)
@@ -968,13 +968,13 @@ final class WorldData
         foreach (row; world.query!"SELECT faction, quest_rate, creature_rate, spell_rate FROM reputation_reward_rate"())
             reputationRates[row.get!uint(0)] = [row.get!float(1), row.get!float(2), row.get!float(3)];
         loadLootTables(world);
-        foreach (row; world.query!"SELECT entry, skill FROM skill_fishing_base_level"())
+        foreach (row; world.query!"SELECT zone_id, required_skill FROM fishing_zone_skill"())
             fishingBaseSkill[row.get!uint(0)] = row.get!int(1);
-        foreach (row; world.query!"SELECT id, ghost_loc, link_kind, faction FROM game_graveyard_zone"())
+        foreach (row; world.query!"SELECT safe_location_id, ghost_location, link_kind, faction FROM graveyard_zone"())
             graveyards[graveyardLinkKey(row.get!uint(1), row.get!uint(2))] ~= GraveyardLink(row.get!uint(0),
                 row.get!uint(3));
-        foreach (row; world.query!("SELECT id, MinPlayersPerTeam, MaxPlayersPerTeam, MinLvl, MaxLvl, AllianceStartLoc, "
-                ~ "HordeStartLoc, StartMaxDist, PlayerSkinReflootId FROM battleground_template")())
+        foreach (row; world.query!("SELECT id, min_players_per_team, max_players_per_team, min_level, max_level, alliance_start_location, "
+                ~ "horde_start_location, start_max_distance, player_skin_reference_loot_id FROM battleground")())
         {
             const id = row.get!uint(0);
             if (id == 0 || id > BattlegroundType.max)
@@ -983,52 +983,52 @@ final class WorldData
                 cast(ubyte) row.get!uint(3), cast(ubyte) row.get!uint(4), [row.get!uint(5), row.get!uint(6)],
                 row.get!float(7), row.get!uint(8));
         }
-        foreach (row; world.query!"SELECT entry, bg_template FROM battlemaster_entry"())
+        foreach (row; world.query!"SELECT creature_def_id, battleground_id FROM battlemaster"())
             if (row.get!uint(1) && row.get!uint(1) <= BattlegroundType.max) // battleground types that exist
                 battlemasters[row.get!uint(0)] = cast(BattlegroundType) row.get!uint(1);
         // Spawns' battleground events: 255 is no event.
-        foreach (row; world.query!"SELECT guid, event1, event2 FROM creature_battleground"())
+        foreach (row; world.query!"SELECT creature_spawn_id, event_1, event_2 FROM creature_spawn_battleground"())
             if (row.get!uint(1) != 255)
                 creatureBattleEvents[row.get!uint(0)] = [cast(ubyte) row.get!uint(1), cast(ubyte) row.get!uint(2)];
-        foreach (row; world.query!"SELECT guid, event1, event2 FROM gameobject_battleground"())
+        foreach (row; world.query!"SELECT gameobject_spawn_id, event_1, event_2 FROM gameobject_spawn_battleground"())
             if (row.get!uint(1) != 255)
                 gameObjectBattleEvents[row.get!uint(0)] = [cast(ubyte) row.get!uint(1), cast(ubyte) row.get!uint(2)];
-        foreach (row; world.query!"SELECT id, map, x, y, z, o FROM world_safe_locs"())
+        foreach (row; world.query!"SELECT id, map, x, y, z, orientation FROM safe_location"())
             safeLocations[row.get!uint(0)] = SafeLocation(row.get!uint(1), row.get!float(2), row.get!float(3),
                 row.get!float(4), row.get!float(5));
-        foreach (row; world.query!"SELECT entry, content_default FROM mangos_string"())
+        foreach (row; world.query!"SELECT id, text FROM server_string"())
             serverStrings[row.get!uint(0)] = row.get!string(1);
-        foreach (row; world.query!"SELECT Entry, ScriptName FROM creature_template WHERE ScriptName <> ''"())
+        foreach (row; world.query!"SELECT id, script_name FROM creature_def WHERE script_name <> ''"())
             creatureScriptNames[row.get!uint(0)] = row.get!string(1);
-        foreach (row; world.query!"SELECT map, ScriptName FROM instance_template WHERE ScriptName <> ''"())
+        foreach (row; world.query!"SELECT map, script_name FROM instance_template WHERE script_name <> ''"())
             instanceScriptNames[row.get!uint(0)] = row.get!string(1);
-        foreach (row; world.query!"SELECT entry, ScriptName FROM gameobject_template WHERE ScriptName <> ''"())
+        foreach (row; world.query!"SELECT id, script_name FROM gameobject_def WHERE script_name <> ''"())
             gameObjectScriptNames[row.get!uint(0)] = row.get!string(1);
-        foreach (row; world.query!"SELECT Id, ScriptName FROM spell_scripts"())
+        foreach (row; world.query!"SELECT spell_id, script_name FROM spell_script"())
             spellScriptNames[row.get!uint(0)] = row.get!string(1);
-        foreach (row; world.query!"SELECT entry, ScriptName FROM scripted_areatrigger"())
+        foreach (row; world.query!"SELECT area_trigger_id, script_name FROM area_trigger_script"())
             areaTriggerScriptNames[row.get!uint(0)] = row.get!string(1);
-        foreach (row; world.query!"SELECT id, ScriptName FROM scripted_event_id"())
+        foreach (row; world.query!"SELECT event_id, script_name FROM event_script"())
             eventScriptNames[row.get!uint(0)] = row.get!string(1);
-        foreach (row; world.query!"SELECT entry, ScriptName FROM item_template WHERE ScriptName <> ''"())
+        foreach (row; world.query!"SELECT id, script_name FROM item_def WHERE script_name <> ''"())
             itemScriptNames[row.get!uint(0)] = row.get!string(1);
-        foreach (row; world.query!"SELECT map, ScriptName FROM world_template WHERE ScriptName <> ''"())
+        foreach (row; world.query!"SELECT map, script_name FROM world_template WHERE script_name <> ''"())
             worldScriptNames[row.get!uint(0)] = row.get!string(1);
-        foreach (row; world.query!("SELECT Entry, PositionX, PositionY, PositionZ, Orientation, WaitTime, ScriptId "
-                ~ "FROM script_waypoint WHERE PathId = 0 ORDER BY Entry, Point")())
+        foreach (row; world.query!("SELECT creature_def_id, x, y, z, orientation, wait_ms, script_id "
+                ~ "FROM script_waypoint WHERE path_id = 0 ORDER BY creature_def_id, point")())
             escortPaths[row.get!uint(0)] ~= Waypoint(Location(row.get!float(1), row.get!float(2), row.get!float(3),
                 row.get!float(4)), row.get!uint(5), row.get!uint(6));
         // Newer escort paths (`waypoint_path`, named "... Escort path"), by the creature entry they are numbered by:
         // sniffed, with their scripts, they replace an older `script_waypoint` path of the creature.
         Waypoint[][uint] named;
-        foreach (row; world.query!("SELECT p.PathId, p.PositionX, p.PositionY, p.PositionZ, p.Orientation, p.WaitTime, "
-                ~ "p.ScriptId FROM waypoint_path p JOIN waypoint_path_name n ON n.PathId = p.PathId "
-                ~ "WHERE n.Name LIKE '%Escort%' ORDER BY p.PathId, p.Point")())
+        foreach (row; world.query!("SELECT p.path_id, p.x, p.y, p.z, p.orientation, p.wait_ms, "
+                ~ "p.script_id FROM waypoint_path p JOIN waypoint_path_name n ON n.path_id = p.path_id "
+                ~ "WHERE n.name LIKE '%Escort%' ORDER BY p.path_id, p.point")())
             named[row.get!uint(0)] ~= Waypoint(Location(row.get!float(1), row.get!float(2), row.get!float(3),
                 row.get!float(4)), row.get!uint(5), row.get!uint(6));
         foreach (entry, path; named)
             escortPaths[entry] = path;
-        foreach (row; world.query!"SELECT entry, content_default, type, language, emote, sound FROM script_texts"())
+        foreach (row; world.query!"SELECT id, text, type, language, emote, sound FROM script_text"())
         {
             BroadcastText text;
             text.maleText = row.get!string(1);
@@ -1039,8 +1039,8 @@ final class WorldData
             if (row.get!uint(5))
                 scriptTextSounds[row.get!int(0)] = row.get!uint(5);
         }
-        foreach (row; world.query!("SELECT map, " ~ (imported!"dmangos.clientversion".isTbc ? "-1, 0, 0" : "ghostEntranceMap, ghostEntranceX, ghostEntranceY")
-            ~ ", maxPlayers, reset_delay, mountAllowed FROM instance_template")()) // (2.4.3's: from Map.dbc, below)
+        foreach (row; world.query!("SELECT map, " ~ (imported!"dmangos.clientversion".isTbc ? "-1, 0, 0" : "ghost_entrance_map, ghost_entrance_x, ghost_entrance_y")
+            ~ ", max_players, reset_delay, mount_allowed FROM instance_template")()) // (2.4.3's: from Map.dbc, below)
         {
             if (row.get!uint(6))
                 instanceMountAllowed[row.get!uint(0)] = true;
@@ -1053,41 +1053,41 @@ final class WorldData
             if (row.get!uint(4))
                 instanceMaxPlayers[row.get!uint(0)] = row.get!uint(4);
         }
-        foreach (row; world.query!"SELECT entry, equipentry1, equipentry2, equipentry3 FROM creature_equip_template"())
+        foreach (row; world.query!"SELECT id, item_1, item_2, item_3 FROM creature_equipment"())
             creatureEquipment[row.get!uint(0)] = [row.get!uint(1), row.get!uint(2), row.get!uint(3)];
-        foreach (row; world.query!("SELECT guid, mount, stand_state, sheath_state, emote, IFNULL(auras, '') "
-            ~ "FROM creature_addon")())
+        foreach (row; world.query!("SELECT creature_spawn_id, mount, stand_state, sheath_state, emote, IFNULL(auras, '') "
+            ~ "FROM creature_spawn_addon")())
             creatureAddons[row.get!uint(0)] = CreatureAddon(row.get!uint(1), row.get!uint(2), row.get!uint(3),
                 row.get!uint(4), parseAddonAuras(row.get!string(5)));
-        foreach (row; world.query!("SELECT entry, mount, stand_state, sheath_state, emote, IFNULL(auras, '') "
-            ~ "FROM creature_template_addon")())
+        foreach (row; world.query!("SELECT creature_def_id, mount, stand_state, sheath_state, emote, IFNULL(auras, '') "
+            ~ "FROM creature_def_addon")())
             creatureTemplateAddons[row.get!uint(0)] = CreatureAddon(row.get!uint(1), row.get!uint(2), row.get!uint(3),
                 row.get!uint(4), parseAddonAuras(row.get!string(5)));
         loadCreatureClassStats(world);
 
         // The game events' spawns (`dmangos.world.events.gameevents`): in the world or not as their events are.
-        foreach (row; world.query!"SELECT guid, event FROM game_event_creature"())
+        foreach (row; world.query!"SELECT creature_spawn_id, game_event_id FROM game_event_creature"())
             creatureGameEvents[row.get!uint(0)] = cast(short) row.get!int(1);
-        foreach (row; world.query!"SELECT guid, event FROM game_event_gameobject"())
+        foreach (row; world.query!"SELECT gameobject_spawn_id, game_event_id FROM game_event_gameobject"())
             gameObjectGameEvents[row.get!uint(0)] = cast(short) row.get!int(1);
-        foreach (row; world.query!("SELECT guid, entry_id, modelid, equipment_id, spell_start, event "
+        foreach (row; world.query!("SELECT creature_spawn_id, creature_def_id, display_id, equipment_id, spell_start, game_event_id "
             ~ "FROM game_event_creature_data")())
             eventCreatures[row.get!uint(0)] ~= EventCreature(cast(ushort) row.get!int(5), row.get!uint(1),
                 row.get!uint(2), row.get!uint(3), row.get!uint(4));
         // Which spawns are out: the pool members not chosen this time.
         auto pools = new PoolChooser;
-        foreach (row; world.query!"SELECT entry, max_limit FROM pool_template"())
+        foreach (row; world.query!"SELECT id, max_active FROM pool"())
             pools.limits[row.get!uint(0)] = row.get!uint(1);
-        foreach (row; world.query!"SELECT pool_id, mother_pool, chance FROM pool_pool"())
+        foreach (row; world.query!"SELECT pool_id, parent_pool_id, chance_percent FROM pool_pool"())
             pools.add(row.get!uint(1), PoolMember(PoolMember.Kind.pool, row.get!uint(0), row.get!float(2)));
-        foreach (row; world.query!"SELECT guid, pool_entry, chance FROM pool_creature"())
+        foreach (row; world.query!"SELECT creature_spawn_id, pool_id, chance_percent FROM pool_creature"())
             pools.add(row.get!uint(1), PoolMember(PoolMember.Kind.creature, row.get!uint(0), row.get!float(2)));
         // A template pool includes each placement of that creature entry. The specific GUID row, if present,
         // already assigned that placement to its pool. Sort the new memberships for the shared cluster seed.
-        foreach (row; world.query!("SELECT creature.guid, pool_creature_template.pool_entry, pool_creature_template.chance "
-            ~ "FROM pool_creature_template JOIN creature ON creature.id = pool_creature_template.id ORDER BY creature.guid")())
+        foreach (row; world.query!("SELECT creature_spawn.id, pool_creature_def.pool_id, pool_creature_def.chance_percent "
+            ~ "FROM pool_creature_def JOIN creature_spawn ON creature_spawn.def_id = pool_creature_def.creature_def_id ORDER BY creature_spawn.id")())
             pools.add(row.get!uint(1), PoolMember(PoolMember.Kind.creature, row.get!uint(0), row.get!float(2)));
-        foreach (row; world.query!"SELECT guid, pool_entry, chance FROM pool_gameobject"())
+        foreach (row; world.query!"SELECT gameobject_spawn_id, pool_id, chance_percent FROM pool_gameobject"())
             pools.add(row.get!uint(1), PoolMember(PoolMember.Kind.gameObject, row.get!uint(0), row.get!float(2)));
         auto rng = Random(spawnSeed ? cast(uint)(spawnSeed ^ spawnSeed >> 32) : unpredictableSeed);
         pools.choose(rng);
@@ -1095,16 +1095,16 @@ final class WorldData
 
         // Spawn groups select at most MaxCount placements. Map-local conditions gate the selection in play.
         auto groups = new SpawnGroups;
-        foreach (row; world.query!"SELECT Id, Type, MaxCount, WorldState, WorldStateExpression FROM spawn_group"())
+        foreach (row; world.query!"SELECT id, type, max_count, world_state, world_state_expression FROM spawn_group"())
             groups.add(row.get!uint(0), row.get!uint(1), row.get!int(2), row.get!uint(4), row.get!uint(3));
-        foreach (row; world.query!"SELECT Id, Guid FROM spawn_group_spawn"())
+        foreach (row; world.query!"SELECT spawn_group_id, spawn_id FROM spawn_group_spawn"())
         {
             const group = row.get!uint(0), guid = row.get!uint(1);
             groups.addSpawn(group, guid);
             if (group == 700000 || group == 7000000)
                 annoraScorpidSpawns ~= guid;
         }
-        foreach (row; world.query!"SELECT Id, Entry, Chance, MinCount, MaxCount FROM spawn_group_entry"())
+        foreach (row; world.query!"SELECT spawn_group_id, def_id, chance, min_count, max_count FROM spawn_group_entry"())
             groups.addEntry(row.get!uint(0), row.get!uint(1), row.get!uint(2), row.get!uint(3), row.get!uint(4));
         groups.choose(rng);
         loadEncounterConditions(world);
@@ -1112,7 +1112,7 @@ final class WorldData
 
         // Spawns without an entry take one of `creature_spawn_entry`'s, or their group's.
         uint[][uint] spawnEntries;
-        foreach (row; world.query!"SELECT guid, entry FROM creature_spawn_entry"())
+        foreach (row; world.query!"SELECT creature_spawn_id, creature_def_id FROM creature_spawn_entry"())
             spawnEntries[row.get!uint(0)] ~= row.get!uint(1);
         size_t skipped;
         foreach (row; world.queryAs!(CreatureSpawn, creatureSpawnQuery)())
@@ -1152,7 +1152,7 @@ final class WorldData
             creatureSpawns ~= row;
         }
         uint[][uint] objectSpawnEntries;
-        foreach (row; world.query!"SELECT guid, entry FROM gameobject_spawn_entry"())
+        foreach (row; world.query!"SELECT gameobject_spawn_id, gameobject_def_id FROM gameobject_spawn_entry"())
             objectSpawnEntries[row.get!uint(0)] ~= row.get!uint(1);
         foreach (row; world.query!gameObjectSpawnQuery())
         {
@@ -1194,7 +1194,7 @@ final class WorldData
         import dmangos.mysql : DatabaseException;
 
         try
-            foreach (row; world.query!"SELECT Id, Expression FROM worldstate_expression"())
+            foreach (row; world.query!"SELECT id, expression FROM world_state_expression"())
                 worldStateExpressions.add(row.get!uint(0), row.get!string(1));
         catch (DatabaseException e)
         {
@@ -1210,8 +1210,8 @@ final class WorldData
 
         try
         {
-            foreach (row; world.query!("SELECT d.Id, d.MapId, d.CompleteWorldStateID, e.creditEntry "
-                ~ "FROM instance_dungeon_encounters d JOIN instance_encounters e ON e.entry = d.Id WHERE e.creditType = 0")())
+            foreach (row; world.query!("SELECT d.id, d.map_id, d.complete_world_state_id, e.credit_entry "
+                ~ "FROM dungeon_encounter d JOIN instance_encounter e ON e.id = d.id WHERE e.credit_type = 0")())
             {
                 const map = row.get!uint(1), state = row.get!uint(2), creature = row.get!uint(3);
                 encounterCreatureById[map][row.get!uint(0)] = creature;
@@ -1256,21 +1256,21 @@ final class WorldData
         }
 
         bool[uint] spawnGuids;
-        foreach (row; world.query!"SELECT guid FROM creature"())
+        foreach (row; world.query!"SELECT id FROM creature_spawn"())
             spawnGuids[row.get!uint(0)] = true;
         import dmangos.mysql : DatabaseException;
         import dmangos.world.creatures.motion : WaypointGait;
 
-        enum columns = "SELECT m.Id, m.Point, m.PositionX, m.PositionY, m.PositionZ, m.Orientation, m.WaitTime, m.ScriptId";
-        auto rows = typeof(world.query!(columns ~ " FROM creature_movement m")()).init;
+        enum columns = "SELECT m.creature_spawn_id, m.point, m.x, m.y, m.z, m.orientation, m.wait_ms, m.script_id";
+        auto rows = typeof(world.query!(columns ~ " FROM creature_spawn_waypoint m")()).init;
         try
             rows = world.query!(columns ~ ", COALESCE(g.gait,0), COALESCE(g.emote,0), COALESCE(g.model,0) "
-                ~ "FROM creature_movement m LEFT JOIN dmangos_gm_waypoint g ON g.spawn=m.Id AND g.point=m.Point")();
+                ~ "FROM creature_spawn_waypoint m LEFT JOIN dmangos_gm_waypoint g ON g.spawn=m.creature_spawn_id AND g.point=m.point")();
         catch (DatabaseException error)
         {
             if (error.code != 1146)
                 throw error;
-            rows = world.query!(columns ~ " FROM creature_movement m")();
+            rows = world.query!(columns ~ " FROM creature_spawn_waypoint m")();
         }
         size_t skipped;
         foreach (row; rows)
@@ -1288,8 +1288,8 @@ final class WorldData
             else
                 waypoints.addSpawnNode(row.get!uint(0), n);
         }
-        foreach (row; world.query!("SELECT Entry, PathId, Point, PositionX, PositionY, PositionZ, Orientation, "
-            ~ "WaitTime, ScriptId FROM creature_movement_template")())
+        foreach (row; world.query!("SELECT creature_def_id, path_id, point, x, y, z, orientation, "
+            ~ "wait_ms, script_id FROM creature_def_waypoint")())
         {
             const n = node(row, 2);
             if (row.get!uint(0) !in creatureTemplates || !valid(n))
@@ -1297,8 +1297,8 @@ final class WorldData
             else
                 waypoints.addEntryNode(row.get!uint(0), row.get!uint(1), n);
         }
-        foreach (row; world.query!("SELECT PathId, Point, PositionX, PositionY, PositionZ, Orientation, WaitTime, "
-            ~ "ScriptId FROM waypoint_path")())
+        foreach (row; world.query!("SELECT path_id, point, x, y, z, orientation, wait_ms, "
+            ~ "script_id FROM waypoint_path")())
         {
             const n = node(row, 1);
             if (valid(n))
@@ -1315,7 +1315,7 @@ final class WorldData
         import std.datetime : DateTime, LocalTime, SysTime;
 
         GameEvent[ushort] byId;
-        foreach (row; world.query!"SELECT entry, schedule_type, occurence, length, holiday, description, linkedTo FROM game_event"())
+        foreach (row; world.query!"SELECT id, schedule_type, occurrence, length, holiday, description, linked_to FROM game_event"())
         {
             const id = row.get!uint(0);
             if (id == 0 || id > ushort.max)
@@ -1329,20 +1329,20 @@ final class WorldData
             byId[cast(ushort) id] = GameEvent(cast(ushort) id, schedule, 0, 0, row.get!uint(2),
                 row.get!uint(3), row.get!uint(4), row.get!string(5), cast(ushort) row.get!uint(6));
         }
-        foreach (row; world.query!"SELECT entry, UNIX_TIMESTAMP(start_time), UNIX_TIMESTAMP(end_time) FROM game_event_time"())
+        foreach (row; world.query!"SELECT game_event_id, UNIX_TIMESTAMP(start_time), UNIX_TIMESTAMP(end_time) FROM game_event_time"())
             if (auto e = cast(ushort) row.get!uint(0) in byId)
             {
                 e.start = row.get!long(1);
                 e.end = row.get!long(2);
             }
         gameEvents = byId.values;
-        foreach (row; world.query!"SELECT quest, event FROM game_event_quest"())
+        foreach (row; world.query!"SELECT quest_id, game_event_id FROM game_event_quest"())
             questGameEvents[row.get!uint(0)] ~= cast(ushort) row.get!uint(1);
-        foreach (row; world.query!"SELECT event, raceMask, quest, mailTemplateId, senderEntry FROM game_event_mail"())
+        foreach (row; world.query!"SELECT game_event_id, race_mask, quest_id, mail_template_id, sender_creature_def_id FROM game_event_mail"())
             gameEventMails[cast(short) row.get!int(0)] ~= EventMail(row.get!uint(1), row.get!uint(2), row.get!uint(3),
                 row.get!uint(4));
         info!"loaded %s game events"(gameEvents.length);
-        foreach (row; world.query!"SELECT level, raceMask, mailTemplateId, senderEntry FROM mail_level_reward"())
+        foreach (row; world.query!"SELECT level, race_mask, mail_template_id, sender_creature_def_id FROM mail_level_reward"())
             levelRewardMails[row.get!uint(0)] ~= LevelRewardMail(row.get!uint(1), row.get!uint(2), row.get!uint(3));
     }
 
@@ -1356,7 +1356,7 @@ final class WorldData
         import dmangos.world.objects.transports : PathNode, generatePath, roundTime;
 
         ships = null;
-        foreach (row; world.query!"SELECT entry, name, period FROM transports"())
+        foreach (row; world.query!"SELECT gameobject_def_id, name, period FROM transport"())
         {
             const entry = row.get!uint(0), name = row.get!string(1), period = row.get!uint(2);
             const t = entry in gameObjectTemplates;
@@ -1403,9 +1403,9 @@ final class WorldData
     /// Random properties (`item_enchantment_template`) and what properties and enchantments are (the DBCs).
     void loadEnchantments(MySqlConnection world, const ClientData client)
     {
-        foreach (row; world.query!"SELECT entry, ench, chance FROM item_enchantment_template"())
+        foreach (row; world.query!"SELECT id, enchantment_id, chance_percent FROM item_random_enchantment"())
             randomProperties[row.get!uint(0)] ~= RandomEnchantment(row.get!uint(1), row.get!float(2));
-        foreach (row; world.query!"SELECT entry, ppmRate FROM spell_proc_item_enchant"())
+        foreach (row; world.query!"SELECT enchantment_id, ppm_rate FROM spell_proc_item_enchant"())
             enchantProcRates[row.get!uint(0)] = row.get!float(1);
         setEnchantments(client);
         loot.randomProperties = cast(const(RandomEnchantment[])[uint]) randomProperties;
@@ -1481,7 +1481,7 @@ final class WorldData
         return met;
     }
 
-    /// The `*_loot_template` tables (2.4.3's `prospecting_loot_template` too).
+    /// The `loot` table, by its source (2.4.3's prospecting too).
     void loadLootTables(MySqlConnection world)
     {
         enum string[2][] tables = [["creature", "creature"], ["reference", "reference"], ["gameobject", "gameObject"],
@@ -1489,7 +1489,7 @@ final class WorldData
             ["mail", "mail"], ["disenchant", "disenchant"]]
             ~ (imported!"dmangos.clientversion".isTbc ? [["prospecting", "prospecting"]] : []);
         static foreach (table; tables)
-            foreach (row; world.query!("SELECT " ~ lootColumns ~ " FROM " ~ table[0] ~ "_loot_template")())
+            foreach (row; world.query!("SELECT " ~ lootColumns ~ " FROM loot WHERE source = '" ~ table[0] ~ "'")())
                 __traits(getMember, loot, table[1]).add(row.get!uint(0), lootRow(row.get!uint(1), row.get!float(2),
                     row.get!uint(3), row.get!int(4), row.get!uint(5), row.get!uint(6)));
     }
@@ -1501,7 +1501,7 @@ final class WorldData
         foreach (row; world.select!(SpellTargetRow, "FROM spell_target_position"))
             if (client.maps.lookup(row.map) !is null)
                 spellTargets[row.id] = SpellTarget(row.map, Position(row.x, row.y, row.z, row.orientation));
-        foreach (row; world.query!"SELECT id FROM areatrigger_tavern"())
+        foreach (row; world.query!"SELECT area_trigger_id FROM area_trigger_tavern"())
             taverns[row.get!uint(0)] = true;
         static if (imported!"dmangos.clientversion".isTbc)
         {
@@ -1511,12 +1511,12 @@ final class WorldData
             import dmangos.world.spells.tbcspells : spellDbcRows;
 
             foreach (row; spellDbcRows(cast(const(ubyte)[]) read(buildPath(client.directory, "Spell.dbc")),
-                    "SELECT Id, FacingCasterFlags FROM spell_template"))
+                    "SELECT id, facing_caster_flags FROM spell_override"))
                 if (row.get!uint(1) & 1)
                     spellFacing[row.get!uint(0)] = true;
         }
         else
-            foreach (row; world.query!"SELECT entry, facingcasterflag FROM spell_facing"())
+            foreach (row; world.query!"SELECT spell_id, facing_caster_flag FROM spell_facing"())
                 if (row.get!uint(1) & 1)
                     spellFacing[row.get!uint(0)] = true;
         loadSpellCones(world);
@@ -1536,7 +1536,7 @@ final class WorldData
         import dmangos.mysql : DatabaseException;
 
         try
-            foreach (row; world.query!"SELECT Id, ConeDegrees FROM spell_cone"())
+            foreach (row; world.query!"SELECT spell_id, cone_degrees FROM spell_cone"())
                 spellConeDegrees[row.get!uint(0)] = row.get!int(1);
         catch (DatabaseException e)
         {
@@ -1583,8 +1583,8 @@ private:
             return race && (maskOf(race) & playableRaceMask) && classId && (maskOf(classId) & playableClassMask);
         }
 
-        foreach (row; world.query!("SELECT race, class, map, zone, position_x, position_y, position_z, "
-            ~ "orientation FROM playercreateinfo")())
+        foreach (row; world.query!("SELECT race, class, map, zone, x, y, z, "
+            ~ "orientation FROM player_create")())
         {
             const race = row.get!ubyte(0), classId = row.get!ubyte(1);
             if (!playable(race, classId))
@@ -1599,7 +1599,7 @@ private:
             playerInfo[raceClassKey(race, classId)] = player;
         }
 
-        foreach (row; world.query!"SELECT race, class, itemid, amount FROM playercreateinfo_item"())
+        foreach (row; world.query!"SELECT race, class, item, amount FROM player_create_item"())
         {
             auto player = raceClassKey(row.get!ubyte(0), row.get!ubyte(1)) in playerInfo;
             const item = row.get!uint(2), amount = row.get!uint(3);
@@ -1609,7 +1609,7 @@ private:
         }
 
         // Each skill row applies to every race/class its masks allow, if SkillRaceClassInfo makes it obtainable.
-        foreach (row; world.query!"SELECT raceMask, classMask, skill, step FROM playercreateinfo_skills"())
+        foreach (row; world.query!"SELECT race_mask, class_mask, skill, step FROM player_create_skill"())
         {
             const raceMask = row.get!uint(0), classMask = row.get!uint(1);
             const skill = CreateSkill(row.get!uint(2), row.get!uint(3));
@@ -1646,7 +1646,7 @@ private:
             }
         }
 
-        foreach (row; world.query!"SELECT race, class, Spell FROM playercreateinfo_spell"())
+        foreach (row; world.query!"SELECT race, class, spell FROM player_create_spell"())
         {
             auto player = raceClassKey(row.get!ubyte(0), row.get!ubyte(1)) in playerInfo;
             const spellId = row.get!uint(2);
@@ -1655,7 +1655,7 @@ private:
             player.spells ~= spellId;
         }
 
-        foreach (row; world.query!"SELECT race, class, button, action, type FROM playercreateinfo_action"())
+        foreach (row; world.query!"SELECT race, class, button, action, type FROM player_create_action"())
         {
             auto player = raceClassKey(row.get!ubyte(0), row.get!ubyte(1)) in playerInfo;
             const action = CreateAction(row.get!ubyte(2), row.get!uint(3), row.get!ubyte(4));
@@ -1664,7 +1664,7 @@ private:
             player.actions ~= action;
         }
 
-        foreach (row; world.query!"SELECT class, level, basehp, basemana FROM player_classlevelstats"())
+        foreach (row; world.query!"SELECT class, level, base_health, base_mana FROM player_class_level_stats"())
         {
             const classId = row.get!uint(0), level = row.get!uint(1);
             if (!classId || !(maskOf(classId) & playableClassMask) || level == 0 || level > maxLevel)
@@ -1679,7 +1679,7 @@ private:
                 if (table[level] == ClassLevelStats.init)
                     table[level] = table[level - 1];
 
-        foreach (row; world.query!"SELECT race, class, level, str, agi, sta, inte, spi FROM player_levelstats"())
+        foreach (row; world.query!"SELECT race, class, level, strength, agility, stamina, intellect, spirit FROM player_level_stats"())
         {
             auto player = raceClassKey(row.get!ubyte(0), row.get!ubyte(1)) in playerInfo;
             const level = row.get!uint(2);
@@ -1789,13 +1789,13 @@ uint suffixFactorOf(const ref ItemTemplate proto, const(uint[15][uint]) property
 
 /// One `item_template` row as loaded (flat, for `Row.as`).
 /// The `item_template` query that fills `ItemRow` (2.4.3's has the random suffix).
-private enum itemTemplateQuery = "SELECT entry, class, subclass, displayid, Flags, BuyCount, "
-    ~ "InventoryType, AllowableClass, AllowableRace, RequiredLevel, RequiredSkill, RequiredSkillRank, "
-    ~ "requiredspell, requiredhonorrank, RequiredReputationFaction, RequiredReputationRank, maxcount, "
-    ~ "stackable, ContainerSlots, spellcharges_1, spellcharges_2, spellcharges_3, spellcharges_4, "
-    ~ "spellcharges_5, spellcategory_1, spellcategory_2, spellcategory_3, spellcategory_4, spellcategory_5, "
-    ~ "bonding, RandomProperty, MaxDurability, BagFamily, Duration, "
-    ~ (imported!"dmangos.clientversion".isTbc ? "RandomSuffix" : "0") ~ " FROM item_template";
+private enum itemTemplateQuery = "SELECT id, class, subclass, display_id, flags, buy_count, "
+    ~ "inventory_type, allowable_class, allowable_race, required_level, required_skill, required_skill_rank, "
+    ~ "required_spell, required_honor_rank, required_reputation_faction, required_reputation_rank, max_count, "
+    ~ "stackable, container_slots, spell_charges_1, spell_charges_2, spell_charges_3, spell_charges_4, "
+    ~ "spell_charges_5, spell_category_1, spell_category_2, spell_category_3, spell_category_4, spell_category_5, "
+    ~ "bonding, random_property, max_durability, bag_family, duration, "
+    ~ (imported!"dmangos.clientversion".isTbc ? "random_suffix" : "0") ~ " FROM item_def";
 
 private struct ItemRow
 {

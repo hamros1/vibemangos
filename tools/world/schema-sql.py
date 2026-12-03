@@ -17,7 +17,7 @@ import schema  # noqa: E402
 OUT = os.path.join(HERE, '..', '..', 'sql', 'world', 'schema', '0001-initial.sql')
 
 
-def column(c):
+def column(c, table):
     sql = f"  `{c['name']}` {c['sql']}"
     if not c['null']:
         sql += ' NOT NULL'
@@ -25,14 +25,17 @@ def column(c):
         sql += f" DEFAULT {c['default']}"
     elif c['null']:
         sql += ' DEFAULT NULL'
+    if (table, c['name']) in schema.AUTO:
+        sql += ' AUTO_INCREMENT'
     return sql
 
 
 def table(t):
-    lines = [column(c) for c in t['columns']]
+    lines = [column(c, t['name']) for c in t['columns']]
     keys = [c['name'] for c in t['columns'] if c['key']]
     if keys:
         lines.append('  PRIMARY KEY (' + ', '.join(f'`{k}`' for k in keys) + ')')
+    lines += [f"  KEY `{i}` (`{i}`)" for i in schema.INDEXES.get(t['name'], [])]
     src = t['upstream']
     return (f"-- From CMaNGOS's `{src}`.\n"
             f"CREATE TABLE `{t['name']}` (\n" + ',\n'.join(lines) + '\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;\n')
@@ -47,6 +50,7 @@ def render():
              '  PRIMARY KEY (`version`)\n'
              ') ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;\n']
     parts += [table(t) for t in schema.TABLES]
+    parts += list(schema.OWN.values())
     parts.append('INSERT INTO `dmangos_schema_version` (`version`) VALUES (1);\n')
     return '\n'.join(parts)
 

@@ -255,10 +255,10 @@ TABLES = [
         dict(name='def_id', sql='mediumint(8) unsigned', key=False, default='0', null=False, src=['id']),
         dict(name='map', sql='smallint(5) unsigned', key=False, default='0', null=False, src=['map']),
         dict(name='spawn_mask', sql='tinyint(3) unsigned', key=False, default='1', null=False, src=['spawnMask']),
-        dict(name='x', sql='decimal(40,20)', key=False, default='0.00000000000000000000', null=False, src=['position_x']),
-        dict(name='y', sql='decimal(40,20)', key=False, default='0.00000000000000000000', null=False, src=['position_y']),
-        dict(name='z', sql='decimal(40,20)', key=False, default='0.00000000000000000000', null=False, src=['position_z']),
-        dict(name='orientation', sql='decimal(40,20)', key=False, default='0.00000000000000000000', null=False, src=['orientation']),
+        dict(name='x', sql='double', key=False, default='0.00000000000000000000', null=False, src=['position_x']),
+        dict(name='y', sql='double', key=False, default='0.00000000000000000000', null=False, src=['position_y']),
+        dict(name='z', sql='double', key=False, default='0.00000000000000000000', null=False, src=['position_z']),
+        dict(name='orientation', sql='double', key=False, default='0.00000000000000000000', null=False, src=['orientation']),
         dict(name='respawn_min_seconds', sql='int(10) unsigned', key=False, default='120', null=False, src=['spawntimesecsmin']),
         dict(name='respawn_max_seconds', sql='int(10) unsigned', key=False, default='120', null=False, src=['spawntimesecsmax']),
         dict(name='wander_distance', sql='float', key=False, default='5', null=False, src=['spawndist']),
@@ -464,14 +464,14 @@ TABLES = [
         dict(name='def_id', sql='mediumint(8) unsigned', key=False, default='0', null=False, src=['id']),
         dict(name='map', sql='smallint(5) unsigned', key=False, default='0', null=False, src=['map']),
         dict(name='spawn_mask', sql='tinyint(3) unsigned', key=False, default='1', null=False, src=['spawnMask']),
-        dict(name='x', sql='decimal(40,20)', key=False, default='0.00000000000000000000', null=False, src=['position_x']),
-        dict(name='y', sql='decimal(40,20)', key=False, default='0.00000000000000000000', null=False, src=['position_y']),
-        dict(name='z', sql='decimal(40,20)', key=False, default='0.00000000000000000000', null=False, src=['position_z']),
-        dict(name='orientation', sql='decimal(40,20)', key=False, default='0.00000000000000000000', null=False, src=['orientation']),
-        dict(name='rotation_0', sql='decimal(40,20)', key=False, default='0.00000000000000000000', null=False, src=['rotation0']),
-        dict(name='rotation_1', sql='decimal(40,20)', key=False, default='0.00000000000000000000', null=False, src=['rotation1']),
-        dict(name='rotation_2', sql='decimal(40,20)', key=False, default='0.00000000000000000000', null=False, src=['rotation2']),
-        dict(name='rotation_3', sql='decimal(40,20)', key=False, default='0.00000000000000000000', null=False, src=['rotation3']),
+        dict(name='x', sql='double', key=False, default='0.00000000000000000000', null=False, src=['position_x']),
+        dict(name='y', sql='double', key=False, default='0.00000000000000000000', null=False, src=['position_y']),
+        dict(name='z', sql='double', key=False, default='0.00000000000000000000', null=False, src=['position_z']),
+        dict(name='orientation', sql='double', key=False, default='0.00000000000000000000', null=False, src=['orientation']),
+        dict(name='rotation_0', sql='double', key=False, default='0.00000000000000000000', null=False, src=['rotation0']),
+        dict(name='rotation_1', sql='double', key=False, default='0.00000000000000000000', null=False, src=['rotation1']),
+        dict(name='rotation_2', sql='double', key=False, default='0.00000000000000000000', null=False, src=['rotation2']),
+        dict(name='rotation_3', sql='double', key=False, default='0.00000000000000000000', null=False, src=['rotation3']),
         dict(name='respawn_min_seconds', sql='int(11)', key=False, default='0', null=False, src=['spawntimesecsmin']),
         dict(name='respawn_max_seconds', sql='int(11)', key=False, default='0', null=False, src=['spawntimesecsmax']),
     ]),
@@ -1193,7 +1193,7 @@ TABLES = [
     dict(name='spell_override', upstream='spell_template', columns=[
         dict(name='id', sql='int(10) unsigned', key=True, default='0', null=False, src=['Id']),
         dict(name='category', sql='int(10) unsigned', key=False, default='0', null=False, src=['Category']),
-        dict(name='school_mask', sql='int(10) unsigned', key=False, default='0', null=False, src=['School'], expr='(1 << `School`)'),
+        dict(name='school_mask', sql='int(10) unsigned', key=False, default='0', null=False, src=['School'], expr='(1 << `School`)', inverse='CAST(LOG2(`school_mask`) AS UNSIGNED)'),
         dict(name='dispel', sql='int(10) unsigned', key=False, default='0', null=False, src=['Dispel']),
         dict(name='mechanic', sql='int(10) unsigned', key=False, default='0', null=False, src=['Mechanic']),
         dict(name='attributes', sql='int(10) unsigned', key=False, default='0', null=False, src=['Attributes']),
@@ -1477,3 +1477,41 @@ TABLES = [
         dict(name='winter_storm_chance', sql='tinyint(3) unsigned', key=False, default='25', null=False, src=['winter_storm_chance']),
     ]),
 ]
+
+# Columns the database numbers itself (a game master's new spawn or teleport takes the next one).
+AUTO = {('creature_spawn', 'id'), ('gameobject_spawn', 'id'), ('teleport_location', 'id')}
+
+# What is looked up by something else than its key.
+INDEXES = {'creature_spawn': ['def_id', 'map'], 'gameobject_spawn': ['def_id', 'map']}
+
+# Our own tables, not CMaNGOS's: made empty, and copied by the importer where the source has them.
+OWN = {
+    'dmangos_gm_spawn_link': """CREATE TABLE `dmangos_gm_spawn_link` (
+  `follower` int(10) unsigned NOT NULL,
+  `leader` int(10) unsigned NOT NULL,
+  `flags` int(10) unsigned NOT NULL DEFAULT 0,
+  `has_offset` tinyint(1) NOT NULL DEFAULT 0,
+  `distance` float NOT NULL DEFAULT 0,
+  `angle` float NOT NULL DEFAULT 0,
+  PRIMARY KEY (`follower`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+INSERT INTO `dmangos_gm_spawn_link` (`follower`, `leader`) VALUES (0, 0);
+""",
+    'dmangos_gm_waypoint': """CREATE TABLE `dmangos_gm_waypoint` (
+  `spawn` int(10) unsigned NOT NULL,
+  `point` mediumint(8) unsigned NOT NULL,
+  `gait` tinyint(3) unsigned NOT NULL DEFAULT 0,
+  `emote` int(10) unsigned NOT NULL DEFAULT 0,
+  `model` int(10) unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY (`spawn`, `point`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+""",
+    'quest_spawn_phase': """CREATE TABLE `quest_spawn_phase` (
+  `spawn_type` varchar(10) NOT NULL,
+  `spawn_guid` int(10) unsigned NOT NULL,
+  `quest_id` int(10) unsigned NOT NULL,
+  `visible_states` tinyint(3) unsigned NOT NULL COMMENT '1 inactive, 2 active, 4 complete, 8 rewarded, 16 failed',
+  PRIMARY KEY (`spawn_type`, `spawn_guid`, `quest_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+""",
+}

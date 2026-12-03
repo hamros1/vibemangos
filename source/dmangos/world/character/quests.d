@@ -356,18 +356,18 @@ final class QuestData
         auto data = new QuestData;
         foreach (row; world.queryAs!(QuestRow, questQuery)())
             data.quests[row.id] = row.toQuest();
-        foreach (row; world.query!"SELECT id, quest FROM creature_questrelation"())
+        foreach (row; world.query!"SELECT creature_def_id, quest_id FROM quest_starter_creature"())
             data.creatureStarts[row.get!uint(0)] ~= row.get!uint(1);
-        foreach (row; world.query!"SELECT id, quest FROM creature_involvedrelation"())
+        foreach (row; world.query!"SELECT creature_def_id, quest_id FROM quest_finisher_creature"())
             data.creatureEnds[row.get!uint(0)] ~= row.get!uint(1);
-        foreach (row; world.query!"SELECT id, quest FROM gameobject_questrelation"())
+        foreach (row; world.query!"SELECT gameobject_def_id, quest_id FROM quest_starter_gameobject"())
             data.gameObjectStarts[row.get!uint(0)] ~= row.get!uint(1);
-        foreach (row; world.query!"SELECT id, quest FROM gameobject_involvedrelation"())
+        foreach (row; world.query!"SELECT gameobject_def_id, quest_id FROM quest_finisher_gameobject"())
             data.gameObjectEnds[row.get!uint(0)] ~= row.get!uint(1);
-        foreach (row; world.query!"SELECT Entry, Type, IFNULL(Text, ''), EmoteId, EmoteDelay FROM questgiver_greeting"())
+        foreach (row; world.query!"SELECT giver_id, giver_type, IFNULL(text, ''), emote_id, emote_delay FROM quest_giver_greeting"())
             data.greetings[(ulong(row.get!uint(1)) << 32) | row.get!uint(0)] = QuestGreeting(row.get!string(2).idup,
                 row.get!uint(3), row.get!uint(4));
-        foreach (row; world.query!"SELECT id, quest FROM areatrigger_involvedrelation"())
+        foreach (row; world.query!"SELECT area_trigger_id, quest_id FROM quest_area_trigger"())
             data.triggerQuests[row.get!uint(0)] = row.get!uint(1);
         data.link();
         return data;
@@ -418,28 +418,28 @@ final class QuestData
 }
 
 /// The `quest_template` columns `QuestRow` holds, in its order.
-enum questQuery = "SELECT entry, Method, ZoneOrSort, MinLevel, MaxLevel, QuestLevel, Type, RequiredClasses, "
-    ~ "RequiredRaces, RequiredSkill, RequiredSkillValue, RequiredCondition, RepObjectiveFaction, RepObjectiveValue, "
-    ~ "LimitTime, QuestFlags, SpecialFlags, PrevQuestId, NextQuestId, ExclusiveGroup, NextQuestInChain, SrcItemId, "
-    ~ "SrcItemCount, SrcSpell, IFNULL(Title, ''), IFNULL(Details, ''), IFNULL(Objectives, ''), "
-    ~ "IFNULL(OfferRewardText, ''), IFNULL(RequestItemsText, ''), IFNULL(EndText, ''), IFNULL(ObjectiveText1, ''), "
-    ~ "IFNULL(ObjectiveText2, ''), IFNULL(ObjectiveText3, ''), IFNULL(ObjectiveText4, ''), ReqItemId1, ReqItemId2, "
-    ~ "ReqItemId3, ReqItemId4, ReqItemCount1, ReqItemCount2, ReqItemCount3, ReqItemCount4, ReqSourceId1, "
-    ~ "ReqSourceId2, ReqSourceId3, ReqSourceId4, ReqSourceCount1, ReqSourceCount2, ReqSourceCount3, ReqSourceCount4, "
-    ~ "ReqCreatureOrGOId1, ReqCreatureOrGOId2, ReqCreatureOrGOId3, ReqCreatureOrGOId4, ReqCreatureOrGOCount1, "
-    ~ "ReqCreatureOrGOCount2, ReqCreatureOrGOCount3, ReqCreatureOrGOCount4, ReqSpellCast1, ReqSpellCast2, "
-    ~ "ReqSpellCast3, ReqSpellCast4, RewChoiceItemId1, RewChoiceItemId2, RewChoiceItemId3, RewChoiceItemId4, "
-    ~ "RewChoiceItemId5, RewChoiceItemId6, RewChoiceItemCount1, RewChoiceItemCount2, RewChoiceItemCount3, "
-    ~ "RewChoiceItemCount4, RewChoiceItemCount5, RewChoiceItemCount6, RewItemId1, RewItemId2, RewItemId3, RewItemId4, "
-    ~ "RewItemCount1, RewItemCount2, RewItemCount3, RewItemCount4, RewOrReqMoney, RewMoneyMaxLevel, RewSpell, "
-    ~ "RewSpellCast, PointMapId, PointX, PointY, PointOpt, DetailsEmote1, DetailsEmote2, DetailsEmote3, DetailsEmote4, "
-    ~ "DetailsEmoteDelay1, DetailsEmoteDelay2, DetailsEmoteDelay3, DetailsEmoteDelay4, IncompleteEmote, "
-    ~ "IncompleteEmoteDelay, CompleteEmote, CompleteEmoteDelay, OfferRewardEmote1, OfferRewardEmote2, "
-    ~ "OfferRewardEmote3, OfferRewardEmote4, OfferRewardEmoteDelay1, OfferRewardEmoteDelay2, OfferRewardEmoteDelay3, "
-    ~ "OfferRewardEmoteDelay4, RewRepFaction1, RewRepFaction2, RewRepFaction3, RewRepFaction4, RewRepFaction5, "
-    ~ "RewRepValue1, RewRepValue2, RewRepValue3, RewRepValue4, RewRepValue5, RequiredMinRepFaction, "
-    ~ "RequiredMinRepValue, RequiredMaxRepFaction, RequiredMaxRepValue, StartScript, CompleteScript, RewMailTemplateId, RewMailDelaySecs"
-    ~ (imported!"dmangos.clientversion".isTbc ? ", CharTitleId" : ", 0") ~ " FROM quest_template";
+enum questQuery = "SELECT id, method, zone_or_sort, min_level, max_level, quest_level, type, required_classes, "
+    ~ "required_races, required_skill, required_skill_value, required_condition, reputation_objective_faction, reputation_objective_value, "
+    ~ "time_limit_seconds, quest_flags, special_flags, prev_quest_id, next_quest_id, exclusive_group, next_quest_in_chain, source_item_id, "
+    ~ "source_item_count, source_spell, IFNULL(title, ''), IFNULL(details, ''), IFNULL(objectives, ''), "
+    ~ "IFNULL(offer_reward_text, ''), IFNULL(request_items_text, ''), IFNULL(end_text, ''), IFNULL(objective_text_1, ''), "
+    ~ "IFNULL(objective_text_2, ''), IFNULL(objective_text_3, ''), IFNULL(objective_text_4, ''), required_item_id_1, required_item_id_2, "
+    ~ "required_item_id_3, required_item_id_4, required_item_count_1, required_item_count_2, required_item_count_3, required_item_count_4, required_source_id_1, "
+    ~ "required_source_id_2, required_source_id_3, required_source_id_4, required_source_count_1, required_source_count_2, required_source_count_3, required_source_count_4, "
+    ~ "required_npc_or_gameobject_1, required_npc_or_gameobject_2, required_npc_or_gameobject_3, required_npc_or_gameobject_4, required_npc_or_gameobject_count_1, "
+    ~ "required_npc_or_gameobject_count_2, required_npc_or_gameobject_count_3, required_npc_or_gameobject_count_4, required_spell_cast_1, required_spell_cast_2, "
+    ~ "required_spell_cast_3, required_spell_cast_4, reward_choice_item_id_1, reward_choice_item_id_2, reward_choice_item_id_3, reward_choice_item_id_4, "
+    ~ "reward_choice_item_id_5, reward_choice_item_id_6, reward_choice_item_count_1, reward_choice_item_count_2, reward_choice_item_count_3, "
+    ~ "reward_choice_item_count_4, reward_choice_item_count_5, reward_choice_item_count_6, reward_item_id_1, reward_item_id_2, reward_item_id_3, reward_item_id_4, "
+    ~ "reward_item_count_1, reward_item_count_2, reward_item_count_3, reward_item_count_4, reward_or_required_copper, reward_money_max_level, reward_spell, "
+    ~ "reward_spell_cast, point_map_id, point_x, point_y, point_option, details_emote_1, details_emote_2, details_emote_3, details_emote_4, "
+    ~ "details_emote_delay_1, details_emote_delay_2, details_emote_delay_3, details_emote_delay_4, incomplete_emote, "
+    ~ "incomplete_emote_delay, complete_emote, complete_emote_delay, offer_reward_emote_1, offer_reward_emote_2, "
+    ~ "offer_reward_emote_3, offer_reward_emote_4, offer_reward_emote_delay_1, offer_reward_emote_delay_2, offer_reward_emote_delay_3, "
+    ~ "offer_reward_emote_delay_4, reward_reputation_faction_1, reward_reputation_faction_2, reward_reputation_faction_3, reward_reputation_faction_4, reward_reputation_faction_5, "
+    ~ "reward_reputation_value_1, reward_reputation_value_2, reward_reputation_value_3, reward_reputation_value_4, reward_reputation_value_5, required_min_reputation_faction, "
+    ~ "required_min_reputation_value, required_max_reputation_faction, required_max_reputation_value, start_script, complete_script, reward_mail_template_id, reward_mail_delay_seconds"
+    ~ (imported!"dmangos.clientversion".isTbc ? ", char_title_id" : ", 0") ~ " FROM quest";
 
 /// One row of `questQuery`.
 struct QuestRow

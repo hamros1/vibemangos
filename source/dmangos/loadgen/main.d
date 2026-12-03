@@ -253,7 +253,7 @@ private Place[] placements(const Options o, ref Random rng)
     scope (exit)
         worldDb.close();
     Place[] places;
-    foreach (row; worldDb.query!("SELECT map, position_x, position_y, position_z FROM creature WHERE map IN (0, 1) "
+    foreach (row; worldDb.query!("SELECT map, x, y, z FROM creature_spawn WHERE map IN (0, 1) "
         ~ "ORDER BY RAND() LIMIT ?")(o.bots))
         places ~= Place(row.get!uint(0), row.get!float(1), row.get!float(2), row.get!float(3));
     return places;
