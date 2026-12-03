@@ -39,8 +39,8 @@ struct SpellCast
     bool playerHandoff; /// the cast followed its player target across nodes
     Position gameObjectOrigin; /// where the caster completed a spell with a named game-object effect
 
-    /// Whether effect `i` is to be done once this cast (the first target), and marks it done.
-    bool once(size_t i)
+    /// Marks effect `i` done for this cast, and whether this call did (the first target's): a second call is false.
+    bool tryMarkEffectDone(size_t i)
     {
         if (persistentDone & (1 << i))
             return false;
@@ -366,11 +366,11 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
                     ms > 0 ? ms : 0, caster.guid);
             }
         }
-        else if (c.once(i)) // once for the effect, whatever its targets
+        else if (c.tryMarkEffectDone(i)) // once for the effect, whatever its targets
             ai.summonBySpell(spell, i, value, c.targets);
         break;
     case SpellEffect.persistentAreaAura: // SPELL_EFFECT_PERSISTENT_AREA_AURA: a spot that hurts who stands in it, made once a cast
-        if (!c.once(i))
+        if (!c.tryMarkEffectDone(i))
             break;
         if (p !is null)
             p.spells.makePersistentArea(spell, i, c.targets, value);
@@ -382,7 +382,7 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
         {
             import dmangos.world.spells.spawning : summonWildObject;
 
-            if (c.once(i))
+            if (c.tryMarkEffectDone(i))
                 summonWildObject(caster, spell, i, c.targets);
         }
         else if (p.rituals.isRitualPortal(cast(uint) spell.miscValue[i] in context.worldData.gameObjectTemplates))
@@ -403,7 +403,7 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
             }
         if (p !is null)
             context.scriptedEvent(cast(uint) spell.miscValue[i], map, caster.guid, c.targets.gameObject);
-        else if (c.once(i))
+        else if (c.tryMarkEffectDone(i))
             context.scriptedEvent(cast(uint) spell.miscValue[i], map, caster.guid, target == caster.guid ? 0 : target);
         break;
     case SpellEffect.duel: // SPELL_EFFECT_DUEL
@@ -415,7 +415,7 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
     case SpellEffect.summonPet: // SPELL_EFFECT_SUMMON_PET
         if (p !is null)
             p.pets.summonEffect(spell, i);
-        else if (c.once(i)) // a creature's (a cultist's imp): beside it, fighting its victim (`EffectSummonPet`)
+        else if (c.tryMarkEffectDone(i)) // a creature's (a cultist's imp): beside it, on its victim (`EffectSummonPet`)
             ai.summonBySpell(spell, i, 1);
         break;
     case SpellEffect.dismissPet: // SPELL_EFFECT_DISMISS_PET
@@ -456,7 +456,7 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
     case SpellEffect.summonTotem, SpellEffect.summonTotemSlot1, SpellEffect.summonTotemSlot2, SpellEffect.summonTotemSlot3, SpellEffect.summonTotemSlot4: // SPELL_EFFECT_SUMMON_TOTEM, _SLOT1 .. _SLOT4 (fire, earth, water, air)
         if (p !is null)
             p.pets.summonTotem(spell, i, value);
-        else if (c.once(i))
+        else if (c.tryMarkEffectDone(i))
             ai.summonTotem(spell, i, value);
         break;
     case SpellEffect.selfResurrect: // SPELL_EFFECT_SELF_RESURRECT
@@ -639,7 +639,7 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
         break;
     }
     case SpellEffect.summonDemon: // SPELL_EFFECT_SUMMON_DEMON: a creature's (Inferno): its demons at the destination
-        if (c.once(i))
+        if (c.tryMarkEffectDone(i))
             ai.summonBySpell(spell, i, value, c.targets);
         break;
     case SpellEffect.forceCast, SpellEffect.forceCastWithValue, SpellEffect.killCreditGroup, SpellEffect.healPct,
@@ -793,7 +793,7 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
         {
             import dmangos.world.spells.spawning : summonCreatureTrap;
 
-            if (c.once(i))
+            if (c.tryMarkEffectDone(i))
                 summonCreatureTrap(caster, spell, i, c.targets);
         }
         else if (target == caster.guid)
@@ -816,7 +816,7 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
     }
     case SpellEffect.summonGuardian, SpellEffect.summon, SpellEffect.summonObjectWild: // SPELL_EFFECT_SUMMON_GUARDIAN,
         // _SUMMON, _SUMMON_OBJECT_WILD (`dmangos.world.creatures.guardians`): once a cast, whatever its targets
-        if (!c.once(i))
+        if (!c.tryMarkEffectDone(i))
             break;
         if (effect == SpellEffect.summonObjectWild)
         {
@@ -830,11 +830,11 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
             p.guardians.summonGuardianEffect(spell, i, value, c.targets, c.triggered, c.castItemEntry, effect == SpellEffect.summon);
         break;
     case SpellEffect.summonPossessed: // SPELL_EFFECT_SUMMON_POSSESSED: a creature the caster becomes (Eye of Kilrogg)
-        if (c.once(i))
+        if (c.tryMarkEffectDone(i))
             p.classRules.summonPossessedEffect(spell, i);
         break;
     case SpellEffect.summonPlayer: // SPELL_EFFECT_SUMMON_PLAYER: the target asked to come (`dmangos.world.objects.rituals`)
-        if (c.once(i))
+        if (c.tryMarkEffectDone(i))
             p.rituals.summonPlayerEffect(c.targets.unit ? c.targets.unit : target);
         break;
     case SpellEffect.durabilityDamage, SpellEffect.durabilityDamagePct: // a player's gear worn (`dmangos.world.character.durability`)

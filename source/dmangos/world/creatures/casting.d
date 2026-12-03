@@ -1399,6 +1399,36 @@ mixin template CreatureCasting()
     }
 
     /// Who each effect reaches: the named creatures and objects its spell names, the channel's target, or its own targets; false if a channel's remote target could not be sent its part.
+    /**
+     * A channel's target for effect `i`: here, the target itself (unless its script excludes the effect); simulated
+     * by another node, the channel's first effect is sent there. False only when that send fails, when the channel
+     * has ended.
+     */
+    private bool pickChannelTarget(ref CreatureGo s, size_t i)
+    {
+        import dmangos.world.spells.scripttargets : namedCreatureRange;
+
+        with (s)
+        {
+            if (channelTarget.replica is null)
+            {
+                if (!(channelExclusions & (1u << i)))
+                    s.reached[i] = [channelTarget.combatGuid];
+            }
+            else if (i == firstChannelEffect)
+            {
+                if (!sendCreatureTargetSpell(context, spell, channelTarget, false, auraAbsent, cast(int) i, me.position,
+                        namedCreatureRange(*spell, lore.clientData), true, namedChannelSequence))
+                {
+                    finishCreatureChannel(true);
+                    return false;
+                }
+                s.remoteNamed ~= channelTarget.combatGuid;
+            }
+            return true;
+        }
+    }
+
     private bool pickTargets(ref CreatureGo s)
     {
         import dmangos.world.spells.damage : databaseSpellEffect, namedCreatureShape;
@@ -1430,69 +1460,55 @@ mixin template CreatureCasting()
                 if (auto nearest = nearestNamedCreature(world_, me.position, namedRange, namedEntries, me.guid, routeNamed))
                     named = [nearest];
             foreach (i; 0 .. 3)
-                if (spell.effect[i])
+            {
+                if (!spell.effect[i])
+                    continue;
+                const objectShape = selectedWeaponTargets is null && context !is null
+                    ? context.remoteSpells.namedGameObjectRouting(spell, i) : ImplicitTarget.none;
+                if (channelEffect != noEffect)
                 {
-                    const objectShape = selectedWeaponTargets is null && context !is null
-                        ? context.remoteSpells.namedGameObjectRouting(spell, i) : ImplicitTarget.none;
-                    if (channelEffect != noEffect)
-                    {
-                        import dmangos.world.spells.scripttargets : namedCreatureRange;
-
-                        if (channelTarget.replica is null)
-                        {
-                            if (!(channelExclusions & (1u << i)))
-                                reached[i] = [channelTarget.combatGuid];
-                        }
-                        else if (i == firstChannelEffect)
-                        {
-                            if (!sendCreatureTargetSpell(context, spell, channelTarget, false, auraAbsent, cast(int) i,
-                                    me.position, namedCreatureRange(*spell, lore.clientData), true, namedChannelSequence))
-                                {
-                        finishCreatureChannel(true);
-                        return false;
-                    }
-                            remoteNamed ~= channelTarget.combatGuid;
-                        }
-                    }
-                    else if (objectShape != ImplicitTarget.none)
-                    {
-                        if (auto map = world_)
-                        {
-                            Position center;
-                            reached[i] = context.remoteSpells.namedGameObjectTargets(map, spell, i, objectShape, objectOrigin, center);
-                            if (objectShape == ImplicitTarget.enumGameobjectsScriptAoeAtDestLoc && reached[i].length)
-                            {
-                                objectDestination = center;
-                                hasObjectDestination = true;
-                            }
-                        }
-                    }
-                    else if (namedShape != ImplicitTarget.none && namedCreatureShape(*spell, i) == namedShape
-                        && (named.length || namedArea || !namedEntries.length || databaseSpellEffect(spell.effect[namedEffect])))
-                    {
-                        foreach (other; named)
-                        {
-                            const entry = namedCreatureEntry(other);
-                            if (context !is null && (context.scriptTargetExclusions(spell.id, entry) & (1u << i)))
-                                continue;
-                            if (other.replica is null)
-                                reached[i] ~= other.combatGuid;
-                            else if (i == context.remoteSpells.namedCreatureEffectFor(spell, namedEffect, entry)
-                                && sendCreatureTargetSpell(context, spell, other, !takeMana, auraAbsent,
-                                    cast(int) i, namedCenter, namedRange, true))
-                                remoteNamed ~= other.combatGuid;
-                        }
-                    }
-                    else
-                        reached[i] = scriptPicked(spell, i, selectedWeaponTargets is null
-                            ? targetsFor(spell, i, target) : selectedWeaponTargets);
-                    foreach (guid; reached[i])
-                        if ((!remotePrimary || guid != target) && guid !in all)
-                        {
-                            all[guid] = true;
-                            inOrder ~= guid;
-                        }
+                    if (!pickChannelTarget(s, i))
+                        return false; // its replica could not be told: the channel ends
                 }
+                else if (objectShape != ImplicitTarget.none)
+                {
+                    if (auto map = world_)
+                    {
+                        Position center;
+                        s.reached[i] = context.remoteSpells.namedGameObjectTargets(map, spell, i, objectShape, objectOrigin, center);
+                        if (objectShape == ImplicitTarget.enumGameobjectsScriptAoeAtDestLoc && s.reached[i].length)
+                        {
+                            objectDestination = center;
+                            hasObjectDestination = true;
+                        }
+                    }
+                }
+                else if (namedShape != ImplicitTarget.none && namedCreatureShape(*spell, i) == namedShape
+                    && (named.length || namedArea || !namedEntries.length || databaseSpellEffect(spell.effect[namedEffect])))
+                {
+                    foreach (other; named)
+                    {
+                        const entry = namedCreatureEntry(other);
+                        if (context !is null && (context.scriptTargetExclusions(spell.id, entry) & (1u << i)))
+                            continue;
+                        if (other.replica is null)
+                            s.reached[i] ~= other.combatGuid;
+                        else if (i == context.remoteSpells.namedCreatureEffectFor(spell, namedEffect, entry)
+                            && sendCreatureTargetSpell(context, spell, other, !takeMana, auraAbsent,
+                                cast(int) i, namedCenter, namedRange, true))
+                            s.remoteNamed ~= other.combatGuid;
+                    }
+                }
+                else
+                    s.reached[i] = scriptPicked(spell, i, selectedWeaponTargets is null
+                        ? targetsFor(spell, i, target) : selectedWeaponTargets);
+                foreach (guid; s.reached[i])
+                    if ((!remotePrimary || guid != target) && guid !in all)
+                    {
+                        all[guid] = true;
+                        inOrder ~= guid;
+                    }
+            }
             return true;
         }
     }

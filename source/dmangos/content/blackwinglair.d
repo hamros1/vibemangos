@@ -126,11 +126,20 @@ enum BwlSignal : uint
     saveBossCombat = 109, /// a combat step advanced
 }
 
-private void nextCombatStep(E)(ref CreatureContext me, ref Schedule!E steps, E step, bool casted, lazy Duration delay)
+/// `step` again after `delay` when it was cast (and the boss's combat saved), else soon (`retry`).
+private void nextCombatStep(E)(ref CreatureContext me, ref Schedule!E steps, E step, bool casted, Duration delay)
 {
     steps.after(step, casted ? delay : retry);
     if (casted)
         me.signalDungeon(BwlSignal.saveBossCombat);
+}
+
+/// Ditto, after between `lowMs` and `highMs` drawn only when it was cast: a refused cast draws nothing (the
+/// encounter's random sequence depends on it).
+private void nextCombatStep(E)(ref CreatureContext me, ref Schedule!E steps, E step, bool casted, uint lowMs,
+    uint highMs)
+{
+    nextCombatStep(me, steps, step, casted, casted ? between(me, lowMs, highMs) : retry);
 }
 
 /// What the copy remembers: its encounters, and the breaths and drakonids it drew (saved in `instance.data`).
@@ -1402,10 +1411,10 @@ private mixin template Drake(BwlEncounter which, uint special, uint first, uint 
             const ok = (special == shadowOfEbonroc ? me.castSpell(special) : me.castSelf(special)) == ActionResult.ok;
             if (ok && emote)
                 me.say(emote);
-            nextCombatStep(me, steps, step, ok, between(me, low, high));
+            nextCombatStep(me, steps, step, ok, low, high);
             break;
         case Step.shadowFlame:
-            nextCombatStep(me, steps, step, me.castSelf(shadowFlame) == ActionResult.ok, between(me, 15_000, 18_000));
+            nextCombatStep(me, steps, step, me.castSelf(shadowFlame) == ActionResult.ok, 15_000, 18_000);
             break;
         case Step.wingBuffet:
             const ok = me.castSelf(wingBuffet) == ActionResult.ok;
@@ -1415,10 +1424,10 @@ private mixin template Drake(BwlEncounter which, uint special, uint first, uint 
                 foreach (p; near[0 .. me.playersNear(20, near[])])
                     me.modifyThreat(p, -50);
             }
-            nextCombatStep(me, steps, step, ok, between(me, 30_000, 35_000));
+            nextCombatStep(me, steps, step, ok, 30_000, 35_000);
             break;
         case Step.thrash:
-            nextCombatStep(me, steps, step, me.castSelf(thrash) == ActionResult.ok, between(me, 2000, 6000));
+            nextCombatStep(me, steps, step, me.castSelf(thrash) == ActionResult.ok, 2000, 6000);
             break;
         }
     }

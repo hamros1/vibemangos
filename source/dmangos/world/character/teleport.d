@@ -21,6 +21,15 @@
  */
 module dmangos.world.character.teleport;
 
+/// A far teleport aboard a ship crossing to another map: the ship, its entry (the loading screen names it) and where
+/// on it the player stands (the new world's coordinates are those).
+struct ShipCrossing
+{
+    ulong ship;
+    uint shipEntry;
+    imported!"dmangos.world.objects.movement".Position offset;
+}
+
 /// Which teleport is waiting for the client's answer.
 enum Teleport
 {
@@ -118,14 +127,10 @@ final class Travel
     import dmangos.world.session.opcodes;
     import dmangos.world.session.packets;
     import dmangos.world.character.player : RestType;
-    import dmangos.world.character.teleport : AreaLockStatus, Teleport;
+    import dmangos.world.character.teleport : AreaLockStatus, ShipCrossing, Teleport;
     import dmangos.world.data.worlddata : AreaTriggerTeleport;
 
 package(dmangos.world):
-    private ulong ridingShip;     /// the ship a far teleport carries the player across on (0: none)
-    private uint ridingShipEntry;
-    private Position rideOffset;  /// where on the ship
-
     /**
      * The ship the player is on (its movement says so) crosses to map `mapId`, arriving at `shipAt`: the
      * player goes with it, at the same place aboard. The loading screen names the ship, and the player is
@@ -139,12 +144,8 @@ package(dmangos.world):
         float x, y, z, o;
         passengerPosition(shipAt.x, shipAt.y, shipAt.z, shipAt.orientation, offset.x, offset.y, offset.z,
             offset.orientation, x, y, z, o);
-        ridingShip = shipGuid;
-        ridingShipEntry = shipEntry;
-        rideOffset = offset;
-        scope (exit)
-            ridingShip = 0;
-        if (!teleportTo(mapId, Position(x, y, z, o), null, uint.max, true))
+        const crossing = ShipCrossing(shipGuid, shipEntry, offset);
+        if (!teleportTo(mapId, Position(x, y, z, o), checked: true, crossing: &crossing))
             warning!"%s: '%s' could not cross on ship %s to map %s"(me.remoteAddress, me.player.data.name, shipEntry, mapId);
     }
 
@@ -159,7 +160,8 @@ package(dmangos.world):
      * first (`migrateTo`), which teleports it into its copy.
      */
     package(dmangos.world) bool teleportTo(uint mapId, Position destination, const(AreaTriggerTeleport)* trigger = null,
-        uint toInstance = uint.max, bool checked = false, bool requiresLiveBattleground = false)
+        uint toInstance = uint.max, bool checked = false, bool requiresLiveBattleground = false,
+        const(ShipCrossing)* crossing = null)
     {
         if (!mayGo(mapId, destination, trigger, toInstance, checked))
             return false;
@@ -203,7 +205,7 @@ package(dmangos.world):
         if (me.player.data.map == mapId && instance == me.instanceId_)
             teleportNear(destination);
         else
-            teleportFar(mapId, destination, *mapEntry, instance, toInstance);
+            teleportFar(mapId, destination, *mapEntry, instance, toInstance, crossing);
         info!"%s: '%s' teleported to map %s (%.1f, %.1f, %.1f)"(me.remoteAddress, me.player.data.name, mapId, destination.x,
             destination.y, destination.z);
         return true;
@@ -392,15 +394,16 @@ package(dmangos.world):
     }
 
     /// A teleport to another map or copy: the player leaves its map, and the client loads the new world.
-    private void teleportFar(uint mapId, Position destination, const ref MapEntry mapEntry, uint instance, uint toInstance)
+    private void teleportFar(uint mapId, Position destination, const ref MapEntry mapEntry, uint instance, uint toInstance,
+        const(ShipCrossing)* crossing)
     {
         me.player.setTarget(0);
         me.leaveMap(Leaving.farTeleport);
         me.flushPlayerChanges();
-        if (ridingShip)
+        if (crossing !is null)
         {
             // The loading screen of a crossing: the ship and the map it leaves.
-            me.deliver(transferPendingByShip(mapId, ridingShipEntry, me.player.data.map));
+            me.deliver(transferPendingByShip(mapId, crossing.shipEntry, me.player.data.map));
         }
         else
             me.send(ServerTransferPending(mapId));
@@ -425,13 +428,14 @@ package(dmangos.world):
             dungeons.bindOnEntering(me.player.guid, mapId, instance);
         me.player.data.map = mapId;
         me.player.movement.position = destination;
-        if (ridingShip)
+        if (crossing !is null)
         {
             // Aboard: the new world gives the place on the ship, and the player stays on it.
+            const aboard = crossing.offset;
             me.player.movement.flags = MovementFlags.onTransport;
-            me.player.movement.transportGuid = ridingShip;
-            me.player.movement.transportOffset = rideOffset;
-            me.send(ServerNewWorld(mapId, rideOffset.x, rideOffset.y, rideOffset.z, rideOffset.orientation));
+            me.player.movement.transportGuid = crossing.ship;
+            me.player.movement.transportOffset = aboard;
+            me.send(ServerNewWorld(mapId, aboard.x, aboard.y, aboard.z, aboard.orientation));
         }
         else
             me.send(ServerNewWorld(mapId, destination.x, destination.y, destination.z, destination.orientation));

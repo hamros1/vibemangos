@@ -352,8 +352,9 @@ def describe_player_auras(guid, fields, created=False):
             elif not spell and field in auras:
                 print(f"  [player aura] {guid} ended {auras.pop(field)}")
 
-def describe(op, p):
-    """Prints a packet that another player caused."""
+def observe_loot_roll(op, p):
+    """Prints a loot roll offered, won or passed by all, and keeps the last offer (`last_roll_offer`): a later
+    step rolls on it."""
     global last_roll_offer
     if op == 0x2A1:  # SMSG_LOOT_START_ROLL
         loot, slot, item = struct.unpack_from("<QII", p)
@@ -365,70 +366,83 @@ def describe(op, p):
     elif op == 0x29E:  # SMSG_LOOT_ALL_PASSED
         loot, slot, item = struct.unpack_from("<QII", p)
         print(f"  [roll passed] {loot:#x} slot {slot} item {item}")
-    elif op in (0x0A9, 0x1F6):
-        objs = parse_update(op, p); track(objs)
-        for kind, g, t, v, move in objs:
-            if kind in (2, 3) and t in (1, 2): print(f"  [item created] {g & 0xFFFFFFFF}: entry {v[3]} count {v.get(OBJECT_END + 8)}")
-            elif kind == 0 and g in item_objects: print(f"  [item changed] {g & 0xFFFFFFFF}: fields {sorted(v)}")
-            elif kind == 0 and g == player_guid:
-                print(f"  [player changed] {len(v)} fields")
-                describe_player_auras(g, v)
-            elif kind == 0 and seen_objects.get(g, (0, 0))[0] == 5 and 0xE in v:
-                print(f"  [game object state] {g:#018x} state {v[0xE]}")
-            elif kind == 4:
-                for guid in g:
-                    creature_auras.pop(guid, None)
-                    living_creatures.discard(guid)
-                    visible_creatures.discard(guid)
-                print(f"  [out of range] {', '.join(str(x & 0xFFFFFFFF) for x in g)}")
-            elif kind in (2, 3) and t == 4:
-                seen_objects[g] = (t, 0)
-                b0 = v[OBJECT_END + 0x1E]
-                print(f"  [appears] player {g}: race {b0 & 0xFF} class {(b0 >> 8) & 0xFF} level {v[OBJECT_END + 0x1C]}, "
-                      f"health {v.get(OBJECT_END + 0x10)}/{v.get(OBJECT_END + 0x16)} (percent), {len(v)} fields, "
+
+
+def observe_object_update(op, p):
+    """Prints what an update shows, and keeps what later steps read: the objects seen (`track`, `seen_objects`,
+    `seen_positions`), the creatures in sight and alive, and the auras."""
+    objs = parse_update(op, p); track(objs)
+    for kind, g, t, v, move in objs:
+        if kind in (2, 3) and t in (1, 2): print(f"  [item created] {g & 0xFFFFFFFF}: entry {v[3]} count {v.get(OBJECT_END + 8)}")
+        elif kind == 0 and g in item_objects: print(f"  [item changed] {g & 0xFFFFFFFF}: fields {sorted(v)}")
+        elif kind == 0 and g == player_guid:
+            print(f"  [player changed] {len(v)} fields")
+            describe_player_auras(g, v)
+        elif kind == 0 and seen_objects.get(g, (0, 0))[0] == 5 and 0xE in v:
+            print(f"  [game object state] {g:#018x} state {v[0xE]}")
+        elif kind == 4:
+            for guid in g:
+                creature_auras.pop(guid, None)
+                living_creatures.discard(guid)
+                visible_creatures.discard(guid)
+            print(f"  [out of range] {', '.join(str(x & 0xFFFFFFFF) for x in g)}")
+        elif kind in (2, 3) and t == 4:
+            seen_objects[g] = (t, 0)
+            b0 = v[OBJECT_END + 0x1E]
+            print(f"  [appears] player {g}: race {b0 & 0xFF} class {(b0 >> 8) & 0xFF} level {v[OBJECT_END + 0x1C]}, "
+                  f"health {v.get(OBJECT_END + 0x10)}/{v.get(OBJECT_END + 0x16)} (percent), {len(v)} fields, "
+                  f"at {move[0]:.1f} {move[1]:.1f} {move[2]:.1f}")
+            describe_player_auras(g, v, created=True)
+        elif kind in (2, 3) and t == 7:
+            print(f"  [corpse appears] {g & 0xFFFFFF} at {move[0]:.1f} {move[1]:.1f} {move[2]:.1f}" if move else
+                  f"  [corpse appears] {g & 0xFFFFFF}")
+        elif kind in (2, 3) and t == 6:
+            print(f"  [ground effect] {v.get(0x9)} guid {g & 0xFFFFFF}")
+        elif kind in (2, 3) and t in (3, 5):
+            entry = v.get(3, 0); seen_objects[g] = (t, entry)
+            if move: seen_positions[g] = move[:3]
+            if t == 3:
+                visible_creatures.add(g)
+                if v.get(OBJECT_END + 0x10, 0):
+                    living_creatures.add(g)
+                else:
+                    living_creatures.discard(g)
+                print(f"  [creature] {entry} guid {g & 0xFFFFFF}: level {v.get(OBJECT_END + 0x1C)}, health {v.get(OBJECT_END + 0x10, 0)}, "
+                      f"display {v.get(OBJECT_END + 0x7D)}, faction {v.get(OBJECT_END + 0x1D)}, npc flags {v.get(0x93, 0)}, "
+                      f"unit flags {v.get(OBJECT_END + 0x28, 0):#x}, "
                       f"at {move[0]:.1f} {move[1]:.1f} {move[2]:.1f}")
-                describe_player_auras(g, v, created=True)
-            elif kind in (2, 3) and t == 7:
-                print(f"  [corpse appears] {g & 0xFFFFFF} at {move[0]:.1f} {move[1]:.1f} {move[2]:.1f}" if move else
-                      f"  [corpse appears] {g & 0xFFFFFF}")
-            elif kind in (2, 3) and t == 6:
-                print(f"  [ground effect] {v.get(0x9)} guid {g & 0xFFFFFF}")
-            elif kind in (2, 3) and t in (3, 5):
-                entry = v.get(3, 0); seen_objects[g] = (t, entry)
-                if move: seen_positions[g] = move[:3]
-                if t == 3:
-                    visible_creatures.add(g)
-                    if v.get(OBJECT_END + 0x10, 0):
+                creature_auras.pop(g, None)
+                describe_creature_auras(g, v)
+            else:
+                # GAMEOBJECT_POS_X .. _Z (0xF .. 0x11) where the movement block has no position.
+                if not move and 0xF in v:
+                    seen_positions[g] = tuple(struct.unpack("<f", struct.pack("<I", v.get(i, 0)))[0] for i in (0xF, 0x10, 0x11))
+                print(f"  [game object] {entry} guid {g & 0xFFFFFF}: type {v.get(0x15)}, display {v.get(0x8)}, "
+                      f"state {v.get(0xE, 0)}")
+        elif kind == 0:
+            health = f", health {v[OBJECT_END + 0x10]}/{v.get(OBJECT_END + 0x16, '?')}" if OBJECT_END + 0x10 in v else ""
+            print(f"  [changes] {g}: fields {sorted(v)}{health}")
+            if seen_objects.get(g, (0, 0))[0] == 4:
+                describe_player_auras(g, v)
+            if seen_objects.get(g, (0, 0))[0] == 3:
+                if OBJECT_END + 0x1D in v:
+                    print(f"  [creature faction] {g:#018x} faction {v[OBJECT_END + 0x1D]}")
+                if OBJECT_END + 0x10 in v:
+                    if v[OBJECT_END + 0x10]:
                         living_creatures.add(g)
                     else:
                         living_creatures.discard(g)
-                    print(f"  [creature] {entry} guid {g & 0xFFFFFF}: level {v.get(OBJECT_END + 0x1C)}, health {v.get(OBJECT_END + 0x10, 0)}, "
-                          f"display {v.get(OBJECT_END + 0x7D)}, faction {v.get(OBJECT_END + 0x1D)}, npc flags {v.get(0x93, 0)}, "
-                          f"unit flags {v.get(OBJECT_END + 0x28, 0):#x}, "
-                          f"at {move[0]:.1f} {move[1]:.1f} {move[2]:.1f}")
-                    creature_auras.pop(g, None)
-                    describe_creature_auras(g, v)
-                else:
-                    # GAMEOBJECT_POS_X .. _Z (0xF .. 0x11) where the movement block has no position.
-                    if not move and 0xF in v:
-                        seen_positions[g] = tuple(struct.unpack("<f", struct.pack("<I", v.get(i, 0)))[0] for i in (0xF, 0x10, 0x11))
-                    print(f"  [game object] {entry} guid {g & 0xFFFFFF}: type {v.get(0x15)}, display {v.get(0x8)}, "
-                          f"state {v.get(0xE, 0)}")
-            elif kind == 0:
-                health = f", health {v[OBJECT_END + 0x10]}/{v.get(OBJECT_END + 0x16, '?')}" if OBJECT_END + 0x10 in v else ""
-                print(f"  [changes] {g}: fields {sorted(v)}{health}")
-                if seen_objects.get(g, (0, 0))[0] == 4:
-                    describe_player_auras(g, v)
-                if seen_objects.get(g, (0, 0))[0] == 3:
-                    if OBJECT_END + 0x1D in v:
-                        print(f"  [creature faction] {g:#018x} faction {v[OBJECT_END + 0x1D]}")
-                    if OBJECT_END + 0x10 in v:
-                        if v[OBJECT_END + 0x10]:
-                            living_creatures.add(g)
-                        else:
-                            living_creatures.discard(g)
-                    describe_creature_auras(g, v)
-    elif op == 0x179:
+                describe_creature_auras(g, v)
+
+
+def handle_observed_packet(op, p):
+    """Prints a packet that another player caused, and keeps what later test steps read of it (the loot rolls'
+    and object updates' state). Its printed lines are what the harness scenarios read."""
+    if op in (0x2A1, 0x29F, 0x29E):  # SMSG_LOOT_START_ROLL, _ROLL_WON, _ALL_PASSED
+        return observe_loot_roll(op, p)
+    if op in (0x0A9, 0x1F6):  # SMSG_UPDATE_OBJECT, SMSG_COMPRESSED_UPDATE_OBJECT
+        return observe_object_update(op, p)
+    if op == 0x179:
         if len(p) <= 8:
             print("  [pet spells] none (no pet)"); return
         guid, _, react, command = struct.unpack_from("<QIBB", p); pet_info["guid"] = guid
@@ -768,14 +782,14 @@ def expect(*wanted):
     while True:
         op, p = wrecv()
         if op in wanted: return op, p
-        describe(op, p)
+        handle_observed_packet(op, p)
 
 def expect_spoken():
     """Read until a player's chat line, describing anything else (system messages too) on the way."""
     while True:
         op, p = expect(0x096)
         if p[0] != 0x0A: return op, p  # CHAT_MSG_SYSTEM: the server's own, such as the population on entering
-        describe(op, p)
+        handle_observed_packet(op, p)
 
 def until(last):
     got = []
@@ -788,7 +802,7 @@ def listen_for(seconds):
     end = time.time() + seconds
     while time.time() < end:
         if select.select([w], [], [], max(0, end - time.time()))[0]:
-            op, p = wrecv(); describe(op, p)
+            op, p = wrecv(); handle_observed_packet(op, p)
 
 def movement(op, x, y, z, o=0.0, flags=0, fall_time=0):
     wsend(op, struct.pack("<II4fI", flags, 1000, x, y, z, o, fall_time))
@@ -1009,7 +1023,7 @@ while step < len(actions):
             wsend(0x2E0, b""); print("scoreboard")
             if args in (["names"], ["scores"]):
                 op, board = expect(0x2E0)
-                describe(op, board)
+                handle_observed_packet(op, board)
                 pos = 2 if board[0] else 1
                 count, = struct.unpack_from("<I", board, pos)
                 pos += 4
@@ -1033,7 +1047,7 @@ while step < len(actions):
         w.settimeout(20)
         op, prompt = expect(0x2A1)
         pending_roll = struct.unpack_from("<QII", prompt)
-        describe(op, prompt)
+        handle_observed_packet(op, prompt)
     elif kind == "rollvote":
         if pending_roll is None:
             raise RuntimeError("rollvote needs an earlier rolloffer")
@@ -1042,7 +1056,7 @@ while step < len(actions):
         op, outcome = expect(0x29F, 0x29E)
         if struct.unpack_from("<QII", outcome) != (loot, slot, item):
             raise RuntimeError("the roll result did not match the prompt")
-        describe(op, outcome)
+        handle_observed_packet(op, outcome)
         pending_roll = None
     elif kind == "rollcast":
         if last_roll_offer is None:
@@ -1219,7 +1233,7 @@ while step < len(actions):
                 if text.startswith("chatter "):
                     answered.append(int(text.split()[1])); print(f"heard: '{text}'")
                     return
-            describe(op, p)
+            handle_observed_packet(op, p)
 
         start = time.time()
         for i in range(1, count + 1):
@@ -1249,7 +1263,7 @@ while step < len(actions):
         objs = parse_update(*got[0]); print("sat down; update fields changed:", sorted(objs[0][3])); expect(0x29D)
     elif kind == "whisper":
         wsend(0x095, struct.pack("<II", 6, 7) + args[0].encode() + b"\0" + args[1].encode() + b"\0")
-        op, p = wrecv(); describe(op, p)
+        op, p = wrecv(); handle_observed_packet(op, p)
     elif kind in ("gcreate", "gmotd", "ginvite"):
         wsend({"gcreate": 0x081, "gmotd": 0x091, "ginvite": 0x082}[kind], args[0].encode() + b"\0"); print(f"{kind} {args[0]}"); listen_for(1)
     elif kind in ("ginfo", "groster", "gleave", "gdisband"):
@@ -1302,7 +1316,7 @@ while step < len(actions):
         wsend({"accept": 0x072, "decline": 0x073, "leave": 0x07B, "raid": 0x28E}[kind], b""); print(kind)
     elif kind == "partystats":
         wsend(0x27F, struct.pack("<Q", int(args[0])))
-        describe(*expect(0x2F2))
+        handle_observed_packet(*expect(0x2F2))
     elif kind == "lootmethod":
         wsend(0x07A, struct.pack("<IQI", int(args[0]), 0, 2))
         listen_for(0.5)

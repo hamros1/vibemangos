@@ -106,7 +106,7 @@ struct Weather
         return type != oldType || grade != oldGrade;
     }
 
-    /// Keeps the grade strictly between 0 and 1.
+    /// Keeps the grade in [0, 1): 0 stays (fine weather's), a negative one becomes 0.0001, and 1 or more 0.9999.
     void normalize()
     {
         if (grade >= 1)

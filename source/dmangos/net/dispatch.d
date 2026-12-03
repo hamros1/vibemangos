@@ -77,20 +77,33 @@ struct Handles(Op, State) if (is(State == enum))
     }
 }
 
-/// How many `Attribute` routes the `handle*` methods of `T` carry.
-template routeCount(T, Attribute)
+/// The expression naming a part's receiver inside the dispatching class: `this` (`""`), or `this.<part>`.
+enum receiverOf(string part) = "this" ~ (part.length ? "." ~ part : "");
+
+/// Whether some overload of `T`'s `member` carries an `Attribute` route.
+template isRoutedIn(T, Attribute)
 {
-    enum routeCount = () {
-        size_t n;
-        static foreach (member; __traits(allMembers, T))
-            static if (member.length > 6 && member[0 .. 6] == "handle"
-                && __traits(compiles, __traits(getOverloads, T, member)))
-                static foreach (overload; __traits(getOverloads, T, member))
-                    static foreach (route; __traits(getAttributes, overload))
-                        static if (is(typeof(route) == Attribute))
-                            ++n;
-        return n;
+    enum isRouted(string member) = () {
+        bool found;
+        static if (__traits(compiles, __traits(getOverloads, T, member)))
+            static foreach (overload; __traits(getOverloads, T, member))
+                static foreach (route; __traits(getAttributes, overload))
+                    static if (is(typeof(route) == Attribute))
+                        found = true;
+        return found;
     }();
+}
+
+/**
+ * The names of `T`'s members with an `Attribute` route: every one, whatever its name, so that a route on a method not
+ * named `handle*`, or on one of several overloads (whose attributes are not all seen), refuses to compile in
+ * `PacketDispatch` instead of never being taken.
+ */
+template routedMembers(T, Attribute)
+{
+    import std.meta : Filter;
+
+    alias routedMembers = Filter!(isRoutedIn!(T, Attribute).isRouted, __traits(allMembers, T));
 }
 
 /**
@@ -106,66 +119,52 @@ mixin template PacketDispatch(Attribute, parts...)
         import std.meta : AliasSeq;
         import std.traits : Parameters, Unqual;
         import dmangos.serialization : deserialize;
+        import dmangos.net.dispatch : receiverOf, routedMembers;
 
-        // A part named here must route something: one with no `handle*` route is a name to delete.
-        static foreach (part; parts)
-            static assert(imported!"dmangos.net.dispatch".routeCount!(typeof(mixin("this." ~ part)), Attribute) > 0,
-                "PacketDispatch: part `" ~ part ~ "` has no routes; remove it from the list");
-
-        // The session's own handlers (`""`), then those of each of its parts (a field holding an object).
+        // The session's own handlers (`""`), then those of each of its parts (a field holding an object). A part
+        // named must route something; every routed member is a lone `handle*` method.
         static foreach (part; AliasSeq!("", parts))
         {
-            // A route on a method not named handle*, or on one of several overloads, would never be taken (the
-            // overloads' attributes are not all seen): both refuse to compile.
-            static foreach (member; __traits(allMembers, typeof(mixin("this" ~ (part.length ? "." ~ part : "")))))
-                static if (__traits(compiles, __traits(getOverloads,
-                        typeof(mixin("this" ~ (part.length ? "." ~ part : ""))), member)))
-                    static foreach (overload; __traits(getOverloads,
-                            typeof(mixin("this" ~ (part.length ? "." ~ part : ""))), member))
-                        static foreach (route; __traits(getAttributes, overload))
-                            static if (is(typeof(route) == Attribute))
-                            {
-                                static assert(member.length > 6 && member[0 .. 6] == "handle",
-                                    member ~ " has a route, so it must be named handle...");
-                                static assert(__traits(getOverloads,
-                                    typeof(mixin("this" ~ (part.length ? "." ~ part : ""))), member).length == 1,
-                                    member ~ " has a route and is overloaded: give the overloads different names");
-                            }
+            static assert(!part.length || routedMembers!(typeof(mixin(receiverOf!part)), Attribute).length > 0,
+                "PacketDispatch: part `" ~ part ~ "` has no routes; remove it from the list");
+            static foreach (member; routedMembers!(typeof(mixin(receiverOf!part)), Attribute))
+            {
+                static assert(member.length > 6 && member[0 .. 6] == "handle",
+                    member ~ " has a route, so it must be named handle...");
+                static assert(__traits(getOverloads, typeof(mixin(receiverOf!part)), member).length == 1,
+                    member ~ " has a route and is overloaded: give the overloads different names");
+            }
         }
         switch (opcode)
         {
             static foreach (part; AliasSeq!("", parts))
             {
-                static foreach (member; __traits(allMembers, typeof(mixin("this" ~ (part.length ? "." ~ part : "")))))
+                static foreach (member; routedMembers!(typeof(mixin(receiverOf!part)), Attribute))
                 {
-                    static if (member.length > 6 && member[0 .. 6] == "handle")
+                    static foreach (route; __traits(getAttributes, mixin(receiverOf!part ~ "." ~ member)))
                     {
-                        static foreach (route; __traits(getAttributes,
-                                __traits(getMember, typeof(mixin("this" ~ (part.length ? "." ~ part : ""))), member)))
+                        static if (is(typeof(route) == Attribute))
                         {
-                            static if (is(typeof(route) == Attribute))
+                            static foreach (code; route.opcodes)
                             {
-                                static foreach (code; route.opcodes)
-                                {
             case code:
-                                }
-                                if (!route.allows(state))
-                                    return DispatchResult.wrongState;
-                                {
-                                    auto receiver = mixin("this" ~ (part.length ? "." ~ part : ""));
-                                    alias Params = Parameters!(__traits(getMember, receiver, member));
-                                    static if (Params.length == 0)
-                                        __traits(getMember, receiver, member)();
-                                    else static if (is(Params[0] == ByteReader))
-                                        __traits(getMember, receiver, member)(reader);
-                                    else static if (Params.length == 1)
-                                        __traits(getMember, receiver, member)(deserialize!(Unqual!(Params[0]))(reader));
-                                    else
-                                        __traits(getMember, receiver, member)(deserialize!(Unqual!(Params[0]))(reader),
-                                            opcode);
-                                }
-                                return DispatchResult.handled;
                             }
+                            if (!route.allows(state))
+                                return DispatchResult.wrongState;
+                            {
+                                auto receiver = mixin(receiverOf!part);
+                                alias Params = Parameters!(__traits(getMember, receiver, member));
+                                static if (Params.length == 0)
+                                    __traits(getMember, receiver, member)();
+                                else static if (is(Params[0] == ByteReader))
+                                    __traits(getMember, receiver, member)(reader);
+                                else static if (Params.length == 1)
+                                    __traits(getMember, receiver, member)(deserialize!(Unqual!(Params[0]))(reader));
+                                else
+                                    __traits(getMember, receiver, member)(deserialize!(Unqual!(Params[0]))(reader),
+                                        opcode);
+                            }
+                            return DispatchResult.handled;
                         }
                     }
                 }

@@ -821,34 +821,33 @@ private:
             auto created = PlayerSpell(state, active, dependent, disabled);
             if (created.active && !created.disabled)
             {
+                // Ranks: an active spell the new one is the next rank of goes inactive; the new one, already known
+                // with a next rank, goes inactive itself.
                 foreach (otherId, ref other; spells)
                 {
-                    if (other.state == SpellState.removed)
+                    if (other.state == SpellState.removed || !other.active)
                         continue;
-                    if (const nextId = spellBookSuccessor(otherId))
+                    const successorId = spellBookSuccessor(otherId);
+                    if (!successorId)
+                        continue;
+                    if (successorId == id) // the new spell outranks it
                     {
-                        if (other.active)
-                        {
-                            if (nextId == id)
-                            {
-                                if (inWorld)
-                                    events ~= LearnEvent(LearnEvent.Kind.superseded, otherId, id);
-                                other.active = false;
-                                if (other.state != SpellState.newSpell)
-                                    other.state = SpellState.changed;
-                                supercededOld = true;
-                            }
-                            else if (otherId == id)
-                            {
-                                if (inWorld)
-                                    events ~= LearnEvent(LearnEvent.Kind.superseded, id, otherId);
-                                created.active = false;
-                                if (created.state != SpellState.newSpell)
-                                    created.state = SpellState.changed;
-                                other.disabled = false;
-                                other.state = SpellState.changed;
-                            }
-                        }
+                        if (inWorld)
+                            events ~= LearnEvent(LearnEvent.Kind.superseded, otherId, id);
+                        other.active = false;
+                        if (other.state != SpellState.newSpell)
+                            other.state = SpellState.changed;
+                        supercededOld = true;
+                    }
+                    else if (otherId == id) // the new spell is this record, and has a next rank
+                    {
+                        if (inWorld)
+                            events ~= LearnEvent(LearnEvent.Kind.superseded, id, otherId);
+                        created.active = false;
+                        if (created.state != SpellState.newSpell)
+                            created.state = SpellState.changed;
+                        other.disabled = false;
+                        other.state = SpellState.changed;
                     }
                 }
             }

@@ -10,28 +10,13 @@ its line. `--write` records them as they are.
 """
 import glob, os, re, sys
 
+from dsource import production_lines
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.join(HERE, '..', '..')
 RECORD = os.path.join(HERE, 'reach-uses.txt')
 FIELD = re.compile(r'^\s*(?:private\s+|package(?:\([\w.]+\))?\s+)?Character\s+me\s*;', re.M)
 REACH = re.compile(r'\bme\.([A-Za-z_]\w*)')
-
-
-def strip_unittests(text):
-    """The text without its unittest blocks and comment lines (as context-lint.py reads it)."""
-    out, depth, inside, started = [], 0, False, False
-    for line in text.split('\n'):
-        if not inside and re.match(r'^\s*unittest\b', line):
-            inside, depth, started = True, 0, False
-        if inside:
-            depth += line.count('{') - line.count('}')
-            started = started or '{' in line
-            if started and depth <= 0:
-                inside = False
-            continue
-        if not line.strip().startswith(('//', '*', '/*')):
-            out.append(line)
-    return '\n'.join(out)
 
 
 def reaches():
@@ -40,7 +25,7 @@ def reaches():
         name = os.path.relpath(path, os.path.join(REPO, 'source', 'dmangos'))
         if '/tests/' in path:
             continue
-        text = strip_unittests(open(path).read())
+        text = production_lines(open(path).read())
         if not FIELD.search(text):
             continue
         found[name] = sorted(set(REACH.findall(text)))

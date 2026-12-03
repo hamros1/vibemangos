@@ -1742,13 +1742,16 @@ final class Inventory
         return EquipError.init;
     }
 
-    /// Moves the item at `src` to `dst`, onto a stack there or trading places with it.
+    /**
+     * Moves the item at `src` to `dst`: into it when empty, onto a stack of the same item there, or trading places
+     * with what is there. Whatever the way, nothing moves until every check has passed.
+     */
     EquipError swap(ushort src, ushort dst)
     {
         const srcBag = cast(ubyte)(src >> 8), srcSlot = cast(ubyte) src;
-        const dstBag = cast(ubyte)(dst >> 8), dstSlot = cast(ubyte) dst;
+        const dstBag = cast(ubyte)(dst >> 8);
         auto source = this[srcBag, srcSlot];
-        auto target = this[dstBag, dstSlot];
+        auto target = this[dstBag, cast(ubyte) dst];
         if (source is null)
             return EquipError.init;
         if (!owner.alive)
@@ -1761,158 +1764,181 @@ final class Inventory
         // A bag into itself, or a bag's own slot into it.
         if (isBagPos(src) && srcSlot == dstBag)
             return EquipError(InventoryResult.nonEmptyBagOverOtherBag, source, target);
-        if (isBagPos(dst) && dstSlot == srcBag)
+        if (isBagPos(dst) && cast(ubyte) dst == srcBag)
             return EquipError(InventoryResult.nonEmptyBagOverOtherBag, target, source);
         if (target !is null && (isEquipmentPos(dst) || isBagPos(dst)))
             if (const result = canUnequip(dst, !isBagPos(dst) || isBagPos(src) || (source.isBag && source.isEmpty)))
                 return EquipError(result, source, target);
 
-        ubyte bagSlot;
         if (target is null)
-        {
-            if (isInventoryPos(dst) || isBankPos(dst))
-            {
-                ItemPosCount[] dest;
-                const result = isInventoryPos(dst) ? canStore(dstBag, dstSlot, dest, source, false, bagSlot)
-                    : canBank(dstBag, dstSlot, dest, source, false, bagSlot);
-                if (result != InventoryResult.ok)
-                    return EquipError(result, source, null, bagSlot);
-                remove(srcBag, srcSlot);
-                store(dest, source);
-            }
-            else if (isEquipmentPos(dst))
-            {
-                ushort dest;
-                if (const result = canEquip(dstSlot, dest, source, false))
-                    return EquipError(result, source);
-                remove(srcBag, srcSlot);
-                equip(dest, source);
-                autoUnequipOffhand();
-            }
-            return EquipError.init;
-        }
+            return moveIntoEmptySlot(source, src, dst);
+        if (!source.isBag && !target.isBag && tryMergeStacks(source, target, src, dst))
+            return EquipError.init; // merged (or it could go nowhere: nothing happened)
+        return exchangeItems(source, target, src, dst);
+    }
 
-        // Onto a stack of the same item.
-        if (!source.isBag && !target.isBag)
-        {
-            const proto = source.proto;
-            InventoryResult result;
-            ItemPosCount[] dest;
-            const overflows = source.count + target.count > proto.stackable;
-            if (isEquipmentPos(dst) || ((isInventoryPos(dst) || isBankPos(dst)) && overflows))
-            {
-                result = source.isBoundNotWith(owner.ownerGuid) ? InventoryResult.dontOwnThatItem
-                    : target.canBeMergedPartlyWith(proto);
-                if (isEquipmentPos(dst))
-                    dest ~= ItemPosCount(dst, source.count);
-            }
-            else if (isInventoryPos(dst))
-                result = canStore(dstBag, dstSlot, dest, source, false, bagSlot);
-            else if (isBankPos(dst))
-                result = canBank(dstBag, dstSlot, dest, source, false, bagSlot);
-            else
-                return EquipError.init;
-
-            if (result == InventoryResult.ok)
-            {
-                if (!overflows)
-                {
-                    remove(srcBag, srcSlot);
-                    store(dest, source);
-                }
-                else
-                {
-                    source.count = source.count + target.count - proto.stackable;
-                    target.count = proto.stackable;
-                    setState(source, ItemState.changed);
-                    setState(target, ItemState.changed);
-                }
-                return EquipError.init;
-            }
-        }
-
-        // Trading places: each must fit where the other was.
-        InventoryResult result = InventoryResult.cantDoRightNow;
-        ItemPosCount[] sourceDest;
-        ushort sourceEquip;
-        if (isInventoryPos(dst))
-            result = canStore(dstBag, dstSlot, sourceDest, source, true, bagSlot);
-        else if (isBankPos(dst))
-            result = canBank(dstBag, dstSlot, sourceDest, source, true, bagSlot);
-        else if (isEquipmentPos(dst))
-        {
-            result = canEquip(dstSlot, sourceEquip, source, true);
-            if (result == InventoryResult.ok)
-                result = canUnequip(sourceEquip, true);
-        }
-        if (result != InventoryResult.ok)
-            return EquipError(result, source, target, bagSlot);
-
-        ItemPosCount[] targetDest;
-        ushort targetEquip;
-        ubyte bagSlot2;
-        if (isInventoryPos(src))
-            result = canStore(srcBag, srcSlot, targetDest, target, true, bagSlot2);
-        else if (isBankPos(src))
-            result = canBank(srcBag, srcSlot, targetDest, target, true, bagSlot2);
-        else if (isEquipmentPos(src))
-        {
-            result = canEquip(srcSlot, targetEquip, target, true);
-            if (result == InventoryResult.ok)
-                result = canUnequip(targetEquip, true);
-        }
-        if (result != InventoryResult.ok)
-            return EquipError(result, target, source, bagSlot2);
-
-        // Two bags: what the full one holds moves into the empty one, when that is not worn.
-        if (source.isBag && target.isBag)
-        {
-            Item emptyBag, fullBag;
-            if (source.isEmpty && !isBagPos(src))
-            {
-                emptyBag = source;
-                fullBag = target;
-            }
-            else if (target.isEmpty && !isBagPos(dst))
-            {
-                emptyBag = target;
-                fullBag = source;
-            }
-            if (emptyBag !is null)
-            {
-                uint carried;
-                foreach (content; fullBag.contents)
-                {
-                    if (content is null)
-                        continue;
-                    if (!itemCanGoIntoBag(content.proto, emptyBag.proto))
-                        return EquipError(InventoryResult.nonEmptyBagOverOtherBag, source, target);
-                    ++carried;
-                }
-                if (carried > emptyBag.contents.length)
-                    return EquipError(InventoryResult.itemsCantBeSwapped, source, target);
-                ubyte next;
-                foreach (i, content; fullBag.contents)
-                {
-                    if (content is null)
-                        continue;
-                    fullBag.removeFromBag(cast(ubyte) i);
-                    emptyBag.storeInBag(next++, content);
-                    setState(content, ItemState.changed);
-                }
-            }
-        }
-
-        remove(dstBag, dstSlot);
-        remove(srcBag, srcSlot);
+    /// `swap` into an empty `dst`.
+    private EquipError moveIntoEmptySlot(Item source, ushort src, ushort dst)
+    {
+        const dstBag = cast(ubyte)(dst >> 8), dstSlot = cast(ubyte) dst;
         if (isInventoryPos(dst) || isBankPos(dst))
-            store(sourceDest, source);
+        {
+            ItemPosCount[] dest;
+            ubyte bagSlot;
+            const result = isInventoryPos(dst) ? canStore(dstBag, dstSlot, dest, source, false, bagSlot)
+                : canBank(dstBag, dstSlot, dest, source, false, bagSlot);
+            if (result != InventoryResult.ok)
+                return EquipError(result, source, null, bagSlot);
+            remove(cast(ubyte)(src >> 8), cast(ubyte) src);
+            store(dest, source);
+        }
         else if (isEquipmentPos(dst))
-            equip(sourceEquip, source);
-        if (isInventoryPos(src) || isBankPos(src))
-            store(targetDest, target);
-        else if (isEquipmentPos(src))
-            equip(targetEquip, target);
+        {
+            ushort dest;
+            if (const result = canEquip(dstSlot, dest, source, false))
+                return EquipError(result, source);
+            remove(cast(ubyte)(src >> 8), cast(ubyte) src);
+            equip(dest, source);
+            autoUnequipOffhand();
+        }
+        return EquipError.init;
+    }
+
+    /**
+     * `swap` onto a stack of the same item at `dst`: all of `source` onto it, or as much as fits. True when that is
+     * the move's end; false when the stacks cannot merge, and the two trade places instead.
+     */
+    private bool tryMergeStacks(Item source, Item target, ushort src, ushort dst)
+    {
+        const dstBag = cast(ubyte)(dst >> 8), dstSlot = cast(ubyte) dst;
+        const proto = source.proto;
+        InventoryResult result;
+        ItemPosCount[] dest;
+        ubyte bagSlot;
+        const overflows = source.count + target.count > proto.stackable;
+        if (isEquipmentPos(dst) || ((isInventoryPos(dst) || isBankPos(dst)) && overflows))
+        {
+            result = source.isBoundNotWith(owner.ownerGuid) ? InventoryResult.dontOwnThatItem
+                : target.canBeMergedPartlyWith(proto);
+            if (isEquipmentPos(dst))
+                dest ~= ItemPosCount(dst, source.count);
+        }
+        else if (isInventoryPos(dst))
+            result = canStore(dstBag, dstSlot, dest, source, false, bagSlot);
+        else if (isBankPos(dst))
+            result = canBank(dstBag, dstSlot, dest, source, false, bagSlot);
+        else
+            return true; // nowhere it can go: nothing happens
+
+        if (result != InventoryResult.ok)
+            return false;
+        if (!overflows)
+        {
+            remove(cast(ubyte)(src >> 8), cast(ubyte) src);
+            store(dest, source);
+        }
+        else
+        {
+            source.count = source.count + target.count - proto.stackable;
+            target.count = proto.stackable;
+            setState(source, ItemState.changed);
+            setState(target, ItemState.changed);
+        }
+        return true;
+    }
+
+    /// Where an item goes in `swap`'s exchange: stored (`stored`) or worn (`worn`), by its new position's kind.
+    private static struct Placement
+    {
+        ItemPosCount[] stored;
+        ushort worn;
+    }
+
+    /// Whether `item` fits at `pos` in place of what is there now (`placement`: where; `bagSlot`: a bag that refused).
+    private InventoryResult placeInstead(Item item, ushort pos, out Placement placement, out ubyte bagSlot)
+    {
+        const bag = cast(ubyte)(pos >> 8), slot = cast(ubyte) pos;
+        if (isInventoryPos(pos))
+            return canStore(bag, slot, placement.stored, item, true, bagSlot);
+        if (isBankPos(pos))
+            return canBank(bag, slot, placement.stored, item, true, bagSlot);
+        if (isEquipmentPos(pos))
+        {
+            const result = canEquip(slot, placement.worn, item, true);
+            return result == InventoryResult.ok ? canUnequip(placement.worn, true) : result;
+        }
+        return InventoryResult.cantDoRightNow;
+    }
+
+    /// Puts `item` at `pos` as `placeInstead` found it may go.
+    private void place(Item item, ushort pos, const ref Placement placement)
+    {
+        if (isInventoryPos(pos) || isBankPos(pos))
+            store(placement.stored, item);
+        else if (isEquipmentPos(pos))
+            equip(placement.worn, item);
+    }
+
+    /**
+     * Two bags trading places: the empty one and the full one, when what the full one holds is to move into the empty
+     * one (it is not worn); else both null.
+     */
+    private Item[2] bagsTradingContents(Item source, Item target, ushort src, ushort dst) const
+    {
+        if (!source.isBag || !target.isBag)
+            return [null, null];
+        if (source.isEmpty && !isBagPos(src))
+            return [source, target];
+        if (target.isEmpty && !isBagPos(dst))
+            return [target, source];
+        return [null, null];
+    }
+
+    /// `swap`'s trading places: each must fit where the other was, and a full bag's items in the empty one.
+    private EquipError exchangeItems(Item source, Item target, ushort src, ushort dst)
+    {
+        // Every check before the first item moves: the source where the target is, the target where the source
+        // is, and a full bag's items in an empty one.
+        Placement sourcePlacement, targetPlacement;
+        ubyte refusingBag;
+        if (const result = placeInstead(source, dst, sourcePlacement, refusingBag))
+            return EquipError(result, source, target, refusingBag);
+        if (const result = placeInstead(target, src, targetPlacement, refusingBag))
+            return EquipError(result, target, source, refusingBag);
+        auto bags = bagsTradingContents(source, target, src, dst);
+        auto emptyBag = bags[0], fullBag = bags[1];
+        if (emptyBag !is null)
+        {
+            uint carried;
+            foreach (content; fullBag.contents)
+            {
+                if (content is null)
+                    continue;
+                if (!itemCanGoIntoBag(content.proto, emptyBag.proto))
+                    return EquipError(InventoryResult.nonEmptyBagOverOtherBag, source, target);
+                ++carried;
+            }
+            if (carried > emptyBag.contents.length)
+                return EquipError(InventoryResult.itemsCantBeSwapped, source, target);
+        }
+
+        // Then the moves.
+        if (emptyBag !is null)
+        {
+            ubyte next;
+            foreach (i, content; fullBag.contents)
+            {
+                if (content is null)
+                    continue;
+                fullBag.removeFromBag(cast(ubyte) i);
+                emptyBag.storeInBag(next++, content);
+                setState(content, ItemState.changed);
+            }
+        }
+        remove(cast(ubyte)(dst >> 8), cast(ubyte) dst);
+        remove(cast(ubyte)(src >> 8), cast(ubyte) src);
+        place(source, dst, sourcePlacement);
+        place(target, src, targetPlacement);
         autoUnequipOffhand();
         return EquipError.init;
     }
