@@ -73,6 +73,7 @@ final class Guilding
     import dmangos.world.data.database : GuildMemberRecord, GuildRankRecord, GuildRecord, guildPetitionType;
     import dmangos.world.social.guild;
     import dmangos.world.social.guildhandlers;
+    import dmangos.world.social.guildmutation : GuildWriter;
     import dmangos.world.session.opcodes;
     import dmangos.world.session.packets : ClientGuid;
     import dmangos.world.objects.updatefields : ITEM_FIELD_ENCHANTMENT, PLAYER_GUILDID, PLAYER_GUILDRANK;
@@ -89,16 +90,28 @@ final class Guilding
         return context.guilds;
     }
 
+    /// The guild changes' writer (one at a time across a cluster).
+    private ref GuildWriter writer()
+    {
+        return context.guildWriter;
+    }
+
     /// `effect` once the change under way is committed (at once outside one).
     package(dmangos.world) void afterChange(void delegate() effect)
     {
-        context.guildWriter.after(effect);
+        writer.after(effect);
     }
 
     /// 2.4.3: arena team `id` changed: the members' fields here, the other nodes told.
     package(dmangos.world) void arenaTeamChanged(uint id)
     {
-        context.guildWriter.arenaTeamChanged(context, id);
+        writer.arenaTeamChanged(context, id);
+    }
+
+    /// `change` run as a guild change (a game master's, outside a client's command); false if it could not be.
+    package(dmangos.world) bool commitChange(scope void delegate() change)
+    {
+        return writer.commit(context, change);
     }
 
     // -----------------------------------------------------------------------
@@ -168,7 +181,7 @@ final class Guilding
     /// A guild changed: saved, its members' fields here brought up to date, the other nodes told.
     package(dmangos.world) void guildChanged(Guild g)
     {
-        context.guildWriter.changed(context, g.id);
+        writer.changed(context, g.id);
     }
 
     private void guildEvent(Guild g, GuildEvent event, const(string)[] strings, ulong guid = 0)

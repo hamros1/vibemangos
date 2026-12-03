@@ -532,6 +532,34 @@ final class Honor
         update();
     }
 
+    /// 2.4.3: the title of bit `bitIndex` forgotten (and no longer shown); false if it was not known.
+    package(dmangos.world) bool forgetTitle(uint bitIndex)
+    {
+        if (bitIndex == 0 || bitIndex >= 64 || !(honorStored.knownTitles & (1UL << bitIndex)))
+            return false;
+        honorStored.knownTitles &= ~(1UL << bitIndex);
+        if (honorStored.chosenTitle == bitIndex)
+            honorStored.chosenTitle = 0;
+        me.deliver(imported!"dmangos.protocol.login".titleEarned(bitIndex, false));
+        update();
+        return true;
+    }
+
+    /// 2.4.3: the title of bit `bitIndex` shown (0: none); false if it is not known.
+    package(dmangos.world) bool showTitle(uint bitIndex)
+    {
+        if (bitIndex >= 64 || (bitIndex && !(honorStored.knownTitles & (1UL << bitIndex))))
+            return false;
+        honorStored.chosenTitle = bitIndex;
+        update();
+        return true;
+    }
+
+    /// 2.4.3: the bits of the titles known, and the one shown.
+    package(dmangos.world) @property ulong knownTitles() const { return honorStored.knownTitles; }
+    /// ditto
+    package(dmangos.world) @property uint chosenTitle() const { return honorStored.chosenTitle; }
+
     /// 2.4.3: the player shows a title it knows (by its bit; -1 or 0: none) (CMaNGOS-tbc `HandleSetTitleOpcode`).
     @Handles(Opcode.CMSG_SET_TITLE, WorldState.inWorld)
     void handleSetTitle(const imported!"dmangos.protocol.packet".ClientWord request)

@@ -9,6 +9,7 @@
 module dmangos.world.gm.learn;
 
 import dmangos.world.character : Character;
+import dmangos.world.gm.commands : Rest;
 
 /// The spells `.learn all` teaches each class (by class id).
 immutable uint[][] classSpells = [
@@ -219,3 +220,151 @@ void learnAllSpells(Character gm, Character target)
             target.gmActions.learn(spell);
 }
 
+
+// -----------------------------------------------------------------------
+// The skill lines taught whole: languages, professions and their recipes, talents
+// -----------------------------------------------------------------------
+
+/// The skill cap of a profession and of a language: 2.4.3's 375 (Master), 1.12's 300.
+private enum uint skillCap = imported!"dmangos.clientversion".isTbc ? 375 : 300;
+
+/// Skill line `skill` taught to `target` at `value` (its cap too), with every spell of it its race and class may
+/// have (`SkillLineAbility.dbc`); how many spells were new.
+private size_t teachSkillLine(Character gm, Character target, uint skill, uint value)
+{
+    import std.algorithm.comparison : min;
+
+    target.gmActions.applySkill(skill, cast(ushort) value, cast(ushort) value);
+    const raceBit = 1u << (target.player.data.race - 1), classBit = 1u << (target.player.data.classId - 1);
+    size_t taught;
+    foreach (ref ability; gm.env.clientData.skillLineAbilities.rows)
+        if (ability.skillId == skill && (!ability.raceMask || (ability.raceMask & raceBit))
+            && (!ability.classMask || (ability.classMask & classBit)))
+            taught += target.gmActions.learn(ability.spellId);
+    return taught;
+}
+
+/// The selected player (oneself without a selection).
+private Character learner(Character gm)
+{
+    auto target = gm.selectedCharacter(true);
+    if (target is null)
+    {
+        target = gm;
+        gm.systemMessage("Targeting yourself.");
+    }
+    return target;
+}
+
+/// `.character learnlangs`: every language, spoken fully.
+bool handleLearnLanguagesCommand(Character gm)
+{
+    import dmangos.world.session.opcodes : languageSkills;
+
+    auto target = gm.learner();
+    foreach (_, skill; languageSkills)
+        gm.teachSkillLine(target, skill, 300);
+    gm.greenSystemMessage(format!"%s speaks every language now."(target.player.data.name));
+    if (target !is gm)
+    {
+        target.blueSystemMessage(format!"%s taught you every language."(gm.player.data.name));
+        gm.gmLog(format!"taught %s every language"(target.player.data.name));
+    }
+    return true;
+}
+
+/// `.character learncrafts`: every profession and secondary skill, at its cap (their recipes: `learnrecipes`).
+bool handleLearnCraftsCommand(Character gm)
+{
+    import dmangos.world.core.defines : SkillCategory;
+
+    auto target = gm.learner();
+    size_t lines;
+    foreach (ref line; gm.env.clientData.skillLines.rows)
+        if (line.categoryId == SkillCategory.profession || line.categoryId == SkillCategory.secondary)
+        {
+            target.gmActions.applySkill(line.id, cast(ushort) skillCap, cast(ushort) skillCap);
+            ++lines;
+        }
+    gm.greenSystemMessage(format!"%s has %s professions at %s."(target.player.data.name, lines, skillCap));
+    if (target !is gm)
+        gm.gmLog(format!"taught %s every profession"(target.player.data.name));
+    return true;
+}
+
+/// `.character learnrecipes <skill>`: a profession (its id, or a part of its name) at its cap, with every recipe.
+bool handleLearnRecipesCommand(Character gm, Rest skillText)
+{
+    import dmangos.world.core.defines : SkillCategory;
+    import std.uni : toLower;
+
+    if (skillText.length == 0)
+        return false;
+    uint skill;
+    try
+        skill = skillText.to!uint;
+    catch (ConvException)
+        foreach (ref line; gm.env.clientData.skillLines.rows)
+            if ((line.categoryId == SkillCategory.profession || line.categoryId == SkillCategory.secondary)
+                && line.name[0].toLower.canFind(skillText.toLower))
+            {
+                skill = line.id;
+                break;
+            }
+    const line = skill ? gm.env.clientData.skillLines.lookup(skill) : null;
+    if (line is null)
+    {
+        gm.redSystemMessage(format!"No profession %s."(skillText));
+        return true;
+    }
+    auto target = gm.learner();
+    const taught = gm.teachSkillLine(target, skill, skillCap);
+    gm.greenSystemMessage(format!"%s knows %s at %s, with %s new recipe(s)."(target.player.data.name, line.name[0],
+        skillCap, taught));
+    if (target !is gm)
+        gm.gmLog(format!"taught %s every %s recipe"(target.player.data.name, line.name[0]));
+    return true;
+}
+
+/// `.character learntalents`: every talent of the selected player's class, at its highest rank.
+bool handleLearnTalentsCommand(Character gm)
+{
+    auto target = gm.learner();
+    const classBit = 1u << (target.player.data.classId - 1);
+    size_t taught;
+    foreach (ref talent; gm.env.clientData.talents.rows)
+    {
+        const tab = gm.env.clientData.talentTabs.lookup(talent.talentTab);
+        if (tab is null || !(tab.classMask & classBit))
+            continue;
+        uint top;
+        foreach (rank; talent.rankId)
+            if (rank)
+                top = rank;
+        if (top)
+            taught += target.gmActions.learn(top);
+    }
+    gm.greenSystemMessage(format!"%s learned %s talent(s)."(target.player.data.name, taught));
+    if (target !is gm)
+        gm.gmLog(format!"taught %s every talent"(target.player.data.name));
+    return true;
+}
+
+/// `.character resetlevel`: the selected player back to level 1, its experience none, its talents reset.
+bool handleResetLevelCommand(Character gm)
+{
+    import dmangos.world.objects.updatefields : PLAYER_XP;
+
+    auto target = gm.learner();
+    target.talents.resetTalents();
+    target.gmActions.applyLevel(1);
+    target.player.values.set!PLAYER_XP(0u);
+    target.flushPlayerChanges();
+    gm.greenSystemMessage(format!"%s is level 1 again."(target.player.data.name));
+    if (target !is gm)
+    {
+        target.blueSystemMessage(format!"%s reset your level."(gm.player.data.name));
+        gm.gmLog(format!"reset the level of %s"(target.player.data.name));
+    }
+    return true;
+}

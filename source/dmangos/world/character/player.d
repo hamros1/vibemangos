@@ -186,6 +186,9 @@ private enum float defaultBoundingRadius = 0.388999998569489f, defaultCombatReac
 /// See the module documentation.
 final class Player : InventoryOwner
 {
+    /// 2.4.3, for testing (`.debug setallratings`): added to every combat rating.
+    int gmRatingBonus;
+
     CharacterData data;
     ulong guid;
     /**
@@ -1402,7 +1405,7 @@ private:
         input.auras.armorFromIntellect = auras.totalByMiscMask(AuraType.modResistanceOfStatPercent, 1); // armor only
         static if (imported!"dmangos.clientversion".isTbc) // 2.4.3's `MOD_RATING`: its ratings a bit each in its misc value
             foreach (cr; 0 .. combatRatings)
-                input.auras.ratings[cr] = auras.totalByMiscMask(AuraType.modRating, 1 << cr);
+                input.auras.ratings[cr] = auras.totalByMiscMask(AuraType.modRating, 1 << cr) + gmRatingBonus;
         stats = computeStats(input);
         static if (imported!"dmangos.clientversion".isTbc)
         {

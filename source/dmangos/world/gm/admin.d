@@ -1393,6 +1393,59 @@ bool handleLookupItemCommand(Character gm, Rest search)
     });
 }
 
+/// `.lookup area <text>`: zones and areas by name (each with its map).
+bool handleLookupAreaCommand(Character gm, Rest search)
+{
+    return gm.lookupNamed(search, "area", false, (text) {
+        LookupResult[] found;
+        foreach (ref area; gm.env.clientData.areas.rows)
+            if (area.name[0].toLower.canFind(text))
+                found ~= LookupResult(area.id, format!"%s (map %s%s)"(area.name[0], area.mapId,
+                    area.zone ? format!", in zone %s"(area.zone) : ""));
+        found.sort!((a, b) => a.id < b.id);
+        return found;
+    });
+}
+
+/// `.lookup map <text>`: maps by name.
+bool handleLookupMapCommand(Character gm, Rest search)
+{
+    return gm.lookupNamed(search, "map", false, (text) {
+        LookupResult[] found;
+        foreach (ref map; gm.env.clientData.maps.rows)
+            if (map.name[0].toLower.canFind(text))
+                found ~= LookupResult(map.mapId, map.name[0]);
+        found.sort!((a, b) => a.id < b.id);
+        return found;
+    });
+}
+
+/// `.lookup taxinode <text>`: flight nodes by name (`.go taxinode` goes there).
+bool handleLookupTaxiNodeCommand(Character gm, Rest search)
+{
+    return gm.lookupNamed(search, "flight node", false, (text) {
+        LookupResult[] found;
+        foreach (ref node; gm.env.clientData.taxiNodes.rows)
+            if (node.name[0].toLower.canFind(text))
+                found ~= LookupResult(node.id, format!"%s (map %s)"(node.name[0], node.mapId));
+        found.sort!((a, b) => a.id < b.id);
+        return found;
+    });
+}
+
+/// `.lookup title <text>` (2.4.3).
+bool handleLookupTitleCommand(Character gm, Rest search)
+{
+    return gm.lookupNamed(search, "title", false, (text) {
+        LookupResult[] found;
+        foreach (ref title; gm.env.clientData.charTitles.rows)
+            if (title.name[0].toLower.canFind(text))
+                found ~= LookupResult(title.id, title.name[0]);
+        found.sort!((a, b) => a.id < b.id);
+        return found;
+    });
+}
+
 /// `.lookup creature <text>`.
 bool handleLookupCreatureCommand(Character gm, Rest search)
 {
@@ -1725,4 +1778,114 @@ unittest
     admin.say(".unban character Anduin");
     admin.read();
     assert(banOf("ANDUIN") == BanState.none);
+}
+
+// -----------------------------------------------------------------------
+// 2.4.3's titles and combat ratings
+// -----------------------------------------------------------------------
+
+/// The title `text` names (`CharTitles.dbc`: its id, or a part of its name); null after saying none does.
+private const(imported!"dmangos.world.data.clientdata".CharTitlesEntry)* titleNamed(Character gm, string text)
+{
+    import std.conv : ConvException, to;
+
+    try
+        if (auto title = gm.env.clientData.charTitles.lookup(text.to!uint))
+            return title;
+    catch (ConvException)
+    {
+        const wanted = text.toLower;
+        foreach (ref title; gm.env.clientData.charTitles.rows)
+            if (title.name[0].toLower.canFind(wanted))
+                return &title;
+    }
+    gm.redSystemMessage(format!"No title %s. Use .lookup title to find one."(text));
+    return null;
+}
+
+/// A title as its owner `name` shows it ("Private %s": "Private Anduin").
+private string titled(const(imported!"dmangos.world.data.clientdata".CharTitlesEntry)* title, string name)
+{
+    import std.array : replace;
+
+    return title.name[0].replace("%s", name);
+}
+
+/// `.character settitle <title>` (2.4.3): the selected player knows the title (id or name), and shows it.
+bool handleSetTitleCommand(Character gm, Rest text)
+{
+    auto target = gm.selectedCharacter(true);
+    if (target is null || text.length == 0)
+        return text.length != 0;
+    auto title = gm.titleNamed(text);
+    if (title is null)
+        return true;
+    target.honor.learnTitle(title.bitIndex);
+    target.honor.showTitle(title.bitIndex);
+    gm.greenSystemMessage(format!"%s is %s now."(target.player.data.name, title.titled(target.player.data.name)));
+    if (target !is gm)
+    {
+        target.blueSystemMessage(format!"%s gave you the title %s."(gm.player.data.name,
+            title.titled(target.player.data.name)));
+        gm.gmLog(format!"gave title %s to %s"(title.id, target.player.data.name));
+    }
+    return true;
+}
+
+/// `.character removetitle <title>` (2.4.3): the selected player no longer knows the title.
+bool handleRemoveTitleCommand(Character gm, Rest text)
+{
+    auto target = gm.selectedCharacter(true);
+    if (target is null || text.length == 0)
+        return text.length != 0;
+    auto title = gm.titleNamed(text);
+    if (title is null)
+        return true;
+    if (!target.honor.forgetTitle(title.bitIndex))
+    {
+        gm.redSystemMessage(format!"%s does not have that title."(target.player.data.name));
+        return true;
+    }
+    gm.greenSystemMessage(format!"Removed the title %s from %s."(title.titled(target.player.data.name),
+        target.player.data.name));
+    if (target !is gm)
+        gm.gmLog(format!"removed title %s from %s"(title.id, target.player.data.name));
+    return true;
+}
+
+/// `.character titles` (2.4.3): the titles the selected player knows, the one shown marked.
+bool handleShowTitlesCommand(Character gm)
+{
+    auto target = gm.selectedCharacter(true);
+    if (target is null)
+        return true;
+    const known = target.honor.knownTitles, shown = target.honor.chosenTitle;
+    gm.greenSystemMessage(format!"Titles of %s"(target.player.data.name));
+    bool any;
+    foreach (ref title; gm.env.clientData.charTitles.rows)
+        if (title.bitIndex && title.bitIndex < 64 && (known & (1UL << title.bitIndex)))
+        {
+            any = true;
+            gm.blueSystemMessage(format!"%s: %s%s"(title.id, (&title).titled(target.player.data.name),
+                title.bitIndex == shown ? "  " ~ colored(ChatColor.green, "(shown)") : ""));
+        }
+    if (!any)
+        gm.systemMessage("None.");
+    return true;
+}
+
+/// `.debug setallratings <rating>` (2.4.3): added to every combat rating of the selected player (0: none).
+bool handleSetAllRatingsCommand(Character gm, int rating)
+{
+    auto target = gm.selectedCharacter(true);
+    if (target is null)
+        return true;
+    target.player.gmRatingBonus = rating;
+    target.player.refreshEquipmentStats(gm.env.worldData);
+    target.flushPlayerChanges();
+    gm.greenSystemMessage(format!"Every combat rating of %s is %s%s by its own."(target.player.data.name,
+        rating >= 0 ? "+" : "", rating));
+    if (target !is gm)
+        gm.gmLog(format!"set every combat rating of %s to +%s"(target.player.data.name, rating));
+    return true;
 }

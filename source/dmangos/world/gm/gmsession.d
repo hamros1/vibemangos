@@ -17,6 +17,12 @@ final class GmSession
     // What it uses of the world, handed at construction.
     private WorldEnvironment env;
 
+    /// Where the game master was before its last teleport by a command (`.go back`); `hasReturn` false: nowhere.
+    package(dmangos.world) bool hasReturn;
+    /// ditto
+    package(dmangos.world) uint returnMap;
+    /// ditto
+    package(dmangos.world) imported!"dmangos.world.objects.movement".Position returnAt;
     package(dmangos.world) bool triggerpassCheat;    // `.cheat triggerpass`: area triggers pass
     package(dmangos.world) bool cooldownCheat;       // `.cheat cooldown`: no cooldowns
     package(dmangos.world) bool castTimeCheat;       // `.cheat casttime`: every cast instant

@@ -156,7 +156,9 @@ immutable ChatCommand[] debugCommandTable = [
     action("sendpacket", permit("debug.use"), "handlePacketCheckCommand", "notification", "Send a test notification to your own client.", "packet"),
     action("sqlquery", permit("debug.use"), "handleDatabaseCheckCommand", "<npc|object> <spawn-id>", "Read a saved spawn’s placement from the world database.", "database"),
     action("rangecheck", permit("debug.use"), "handleRangeCheckCommand", "", "Show distance and combat reach against the selected unit."),
-    unavailable("setallratings", permit("debug.use"), "Combat ratings are unavailable in this client."),
+    imported!"dmangos.clientversion".isTbc
+        ? action("setallratings", permit("debug.use"), "handleSetAllRatingsCommand", "<rating>", "Add a rating to every combat rating of the selected player.", "ratings")
+        : unavailable("setallratings", permit("debug.use"), "Combat ratings are unavailable in this client."),
     action("testlos", permit("debug.use"), "handleCollisionTestLineOfSightCommand", "", "Check line of sight to the selected unit.", "los"),
     action("testindoor", permit("debug.use"), "handleCollisionTestIndoorCommand", "", "Check whether your position is indoors."),
     action("getheight", permit("debug.use"), "handleCollisionGetHeightCommand", "", "Show terrain and collision heights at your position."),
@@ -267,9 +269,13 @@ immutable ChatCommand[] cheatCommandTable = [
     action("casttime", permit("testing.cheats"), "handleCastTimeCheatCommand", "[on|off]", "Toggle instant casts."),
     action("power", permit("testing.cheats"), "handlePowerCheatCommand", "[on|off]", "Toggle free spell casts."),
     action("god", permit("testing.cheats"), "handleGodModeCommand", "[on|off]", "Toggle damage immunity."),
-    unavailable("fly", permit("testing.cheats"), "Player flight is unavailable in this client."),
+    imported!"dmangos.clientversion".isTbc
+        ? action("fly", permit("testing.cheats"), "handleFlyCheatCommand", "[on|off]", "Toggle flying anywhere.")
+        : unavailable("fly", permit("testing.cheats"), "Player flight is unavailable in this client."),
     action("explore", permit("testing.cheats"), "handleExploreCheatCommand", "<on|off>", "Reveal or clear map exploration."),
-    unavailable("flyspeed", permit("testing.cheats"), "Player flight is unavailable in this client."),
+    imported!"dmangos.clientversion".isTbc
+        ? action("flyspeed", permit("testing.cheats"), "handleFlySpeedCheatCommand", "<speed>", "Set the flight speed (0: normal).")
+        : unavailable("flyspeed", permit("testing.cheats"), "Player flight is unavailable in this client."),
     action("stack", permit("testing.cheats"), "handleAuraStackCommand", "<spell-id> <stacks>", "Set the stack count of an active aura on a player."),
     action("triggerpass", permit("testing.cheats"), "handleTriggerpassCheatCommand", "[on|off]", "Toggle bypass of area trigger requirements.", "skip-requirements"),
 ];
@@ -349,6 +355,11 @@ immutable ChatCommand[] gmCommandTable = [
 immutable ChatCommand[] characterCommandTable = [
     action("learn", permit("character.learn"), "handleLearnCommand", "<spell-id|all>", "Teach a spell or the character's class spells."),
     action("unlearn", permit("character.learn"), "handleUnlearnCommand", "<spell-id>", "Remove a spell from the selected player."),
+    action("learnlangs", permit("character.learn"), "handleLearnLanguagesCommand", "", "Teach the selected player every language."),
+    action("learncrafts", permit("character.learn"), "handleLearnCraftsCommand", "", "Teach every profession at its cap."),
+    action("learnrecipes", permit("character.learn"), "handleLearnRecipesCommand", "<profession>", "Teach a profession at its cap with every recipe."),
+    action("learntalents", permit("character.learn"), "handleLearnTalentsCommand", "", "Teach every talent of the class at its highest rank."),
+    action("resetlevel", permit("character.modify"), "handleResetLevelCommand", "", "Return the selected player to level 1 with no talents."),
     action("getskillinfo", permit("character.modify"), "handleGetSkillsInfoCommand", "", "Show the selected player's skills."),
     action("learnskill", permit("character.learn"), "handleLearnSkillCommand", "<skill-id> <value> [max]", "Teach a skill and set its value and cap."),
     action("advanceskill", permit("character.learn"), "handleModifySkillCommand", "<skill-id> [points]", "Raise a skill by the given number of points."),
@@ -370,7 +381,15 @@ immutable ChatCommand[] characterCommandTable = [
     action("rename", permit("character.modify"), "handleRenameCommand", "<old-name> <new-name>", "Rename a character."),
     action("forcerename", permit("character.modify"), "handleForceRenameCommand", "<name>", "Require a character to take a new name at login."),
     action("repairitems", permit("world.creatures"), "handleRepairItemsCommand", "", "Repair the selected player's equipment.", "repair"),
-    unavailable("settitle", permit("character.modify"), "Custom character titles are unavailable in this client."),
+    imported!"dmangos.clientversion".isTbc
+        ? action("settitle", permit("character.modify"), "handleSetTitleCommand", "<title>", "Give the selected player a title and show it.")
+        : unavailable("settitle", permit("character.modify"), "Custom character titles are unavailable in this client."),
+    imported!"dmangos.clientversion".isTbc
+        ? action("removetitle", permit("character.modify"), "handleRemoveTitleCommand", "<title>", "Remove a title from the selected player.")
+        : unavailable("removetitle", permit("character.modify"), "Character titles are unavailable in this client."),
+    imported!"dmangos.clientversion".isTbc
+        ? action("titles", permit("character.modify"), "handleShowTitlesCommand", "", "List the selected player's titles.")
+        : unavailable("titles", permit("character.modify"), "Character titles are unavailable in this client."),
 ];
 
 immutable ChatCommand[] lookupCommandTable = [
@@ -378,6 +397,12 @@ immutable ChatCommand[] lookupCommandTable = [
     action("quest", permit("support.lookup"), "handleQuestLookupCommand", "<search>", "Search quests by title."),
     action("creature", permit("support.lookup"), "handleLookupCreatureCommand", "<search>", "Search creature templates by name."),
     action("object", permit("support.lookup"), "handleLookupObjectCommand", "<search>", "Search game object templates by name."),
+    action("area", permit("support.lookup"), "handleLookupAreaCommand", "<search>", "Search zones and areas by name."),
+    action("map", permit("support.lookup"), "handleLookupMapCommand", "<search>", "Search maps by name."),
+    action("taxinode", permit("support.lookup"), "handleLookupTaxiNodeCommand", "<search>", "Search flight nodes by name."),
+    imported!"dmangos.clientversion".isTbc
+        ? action("title", permit("support.lookup"), "handleLookupTitleCommand", "<search>", "Search character titles by name.")
+        : unavailable("title", permit("support.lookup"), "Character titles are unavailable in this client."),
     action("spell", permit("support.lookup"), "handleLookupSpellCommand", "<search>", "Search spells by name."),
     action("skill", permit("support.lookup"), "handleLookupSkillCommand", "<search>", "Search skills by name."),
     action("faction", permit("support.lookup"), "handleLookupFactionCommand", "<search>", "Search factions by name."),
@@ -417,16 +442,58 @@ immutable ChatCommand[] instanceCommandTable = [
     action("exit", permit("character.modify"), "handleExitInstanceCommand", "", "Return to the instance entrance."),
 ];
 
-immutable ChatCommand[] arenaCommandTable = [
+immutable ChatCommand[] arenaCommandTable = () {
+  static if (imported!"dmangos.clientversion".isTbc) // 2.4.3's arena commands (`dmangos.world.gm.arena`)
+    return [
+    action("testing", permit("battleground.manage"), "handleArenaTestingCommand", "<on|off>", "Make every arena match one against one, for testing."),
+    action("join", permit("battleground.manage"), "handleArenaJoinCommand", "<2|3|5> [rated]", "Queue for an arena without a battlemaster."),
+    shortcut("forcestart", "battleground forcestart"),
+    shortcut("start", "battleground startbg"),
+    shortcut("pause", "battleground pausebg"),
+    shortcut("status", "battleground bginfo"),
+    shortcut("queue", "battleground getqueue"),
+    shortcut("leave", "battleground leave"),
+    action("end", permit("battleground.manage"), "handleArenaEndCommand", "<gold|green|draw>", "End the current arena match with a winner."),
+    action("createteam", permit("battleground.manage"), "handleArenaCreateTeamCommand", "<2|3|5> <name>", "Found a team for the selected player, without a charter."),
+    action("addmember", permit("battleground.manage"), "handleArenaAddMemberCommand", "<team>", "Add the selected player to a team."),
+    action("removemember", permit("battleground.manage"), "handleArenaRemoveMemberCommand", "<team> <player>", "Remove a member from a team."),
+    action("setteamleader", permit("battleground.manage"), "handleArenaSetTeamLeaderCommand", "<team> <player>", "Make a member the team's captain.", "captain"),
+    action("rename", permit("battleground.manage"), "handleArenaRenameCommand", "<team> <name>", "Rename a team."),
+    action("disband", permit("battleground.manage"), "handleArenaDisbandCommand", "<team>", "Disband a team."),
+    action("setrating", permit("battleground.manage"), "handleArenaSetRatingCommand", "<team> <rating> [members]", "Set a team's rating, and its members' with members.", "rating"),
+    action("resetallratings", permit("staff.admin"), "handleArenaResetAllRatingsCommand", "", "Rate every team and member as new."),
+    action("info", permit("battleground.manage"), "handleArenaInfoCommand", "<team>", "Show a team and its members."),
+    action("list", permit("battleground.manage"), "handleArenaListCommand", "", "List every arena team."),
+    action("points", permit("staff.admin"), "handleArenaPointsCommand", "", "Pay the week's arena points now."),
+    action("addpoints", permit("character.modify"), "handleArenaAddPointsCommand", "<points>", "Give arena points to the selected player."),
+];
+  else
+    return [
     unavailable("createteam", permit("battleground.manage"), "Rated arena teams are unavailable in this client."),
     unavailable("setteamleader", permit("battleground.manage"), "Rated arena teams are unavailable in this client."),
     unavailable("resetallratings", permit("staff.admin"), "Rated arena teams are unavailable in this client."),
+];
+}();
+
+immutable ChatCommand[] sendCommandTable = [
+    action("mail", permit("character.modify"), "handleSendMailCommand", "<player> <text>", "Mail a letter to a character."),
+    action("items", permit("character.modify"), "handleSendItemsCommand", "<player> <item-id> [count]", "Mail items to a character."),
+    action("money", permit("character.modify"), "handleSendMoneyCommand", "<player> <copper>", "Mail money to a character."),
 ];
 
 immutable ChatCommand[] travelCommandTable = [
     shortcut("coords", "worldport"),
     shortcut("player", "appear"),
     shortcut("summon", "summon"),
+    action("creature", permit("world.teleport"), "handleGoCreatureCommand", "<spawn-id>", "Teleport to a creature's spawn."),
+    action("npc", permit("world.teleport"), "handleGoCreatureEntryCommand", "<entry>", "Teleport to the nearest spawn of a creature."),
+    action("object", permit("world.teleport"), "handleGoObjectCommand", "<spawn-id>", "Teleport to a game object's spawn."),
+    action("gobject", permit("world.teleport"), "handleGoObjectEntryCommand", "<entry>", "Teleport to the nearest spawn of a game object."),
+    action("xyz", permit("world.teleport"), "handleGoXyzCommand", "<x> <y> [z]", "Teleport to coordinates on the current map."),
+    action("offset", permit("world.teleport"), "handleGoOffsetCommand", "<forward> [right] [up]", "Move by an offset from where you stand."),
+    action("graveyard", permit("world.teleport"), "handleGoGraveyardCommand", "<id>", "Teleport to a graveyard."),
+    action("taxinode", permit("world.teleport"), "handleGoTaxiNodeCommand", "<id>", "Teleport to a flight node."),
+    action("back", permit("world.teleport"), "handleGoBackCommand", "", "Return to where your last teleport started."),
 ];
 
 immutable ChatCommand[] accessCommandTable = [
@@ -444,6 +511,12 @@ immutable ChatCommand[] commandTable = [
     action("appear", permit("world.teleport"), "handleAppearCommand", "<name>", "Teleport to a player."),
     action("summon", permit("world.teleport"), "handleSummonCommand", "<name>", "Bring a player to your location."),
     action("kill", permit("character.combat"), "handleKillCommand", "", "Kill the selected unit."),
+    action("combatstop", permit("character.combat"), "handleCombatStopCommand", "", "Take the selected player out of combat."),
+    action("aura", permit("character.modify"), "handleAuraCommand", "<spell-id>", "Put a spell's aura on the selected player."),
+    action("unaura", permit("character.modify"), "handleUnauraCommand", "<spell-id>", "Remove one aura from the selected player."),
+    action("auras", permit("character.modify"), "handleListAurasCommand", "", "List the selected player's auras."),
+    action("cooldown", permit("character.modify"), "handleClearCooldownCommand", "<spell-id>", "Clear one spell's cooldown for the selected player."),
+    action("unstuck", permit("character.modify"), "handleUnstuckCommand", "", "Send the selected player to its hearthstone's place."),
     action("killplr", permit("character.combat"), "handleKillByPlrCommand", "<character>", "Kill a player by name."),
     action("revive", permit("character.combat"), "handleReviveCommand", "", "Resurrect the selected player or yourself."),
     action("reviveplr", permit("character.combat"), "handleReviveByNameCommand", "<character>", "Resurrect a player by name."),
@@ -495,6 +568,7 @@ immutable ChatCommand[] commandTable = [
     action("fixscale", permit("character.modify"), "handleFixScaleCommand", "[scale]", "Set the selected unit's scale."),
     action("addtrainerspell", permit("world.trainers"), "handleAddTrainerSpellCommand", "<teaching-spell-id> [copper] [level]", "Add a lesson to the selected trainer."),
     section("travel", travelCommandTable, "go"),
+    section("send", sendCommandTable),
     section("access", accessCommandTable),
     shortcut("learn", "character learn"),
 ];

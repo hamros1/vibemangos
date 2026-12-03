@@ -240,6 +240,11 @@ final class MoveOrders
         bool waterWalking, featherFalling, hovering, flyable; // as last ordered
     }
 
+    /// 2.4.3, for testing: flying allowed anywhere (`.cheat fly`), and the flight speed (`.cheat flyspeed`; 0: its own).
+    package(dmangos.world) bool flyCheat;
+    /// ditto
+    package(dmangos.world) float flightSpeedCheat = 0;
+
     /// An order that names the player and counts (water walk, ...), chosen at run time.
     private void sendCountedOrder(MoveOrder order)
     {
@@ -267,8 +272,11 @@ final class MoveOrders
             enum speedTypes = [MoveType.run, MoveType.runBack, MoveType.swim];
         foreach (type; speedTypes)
         {
-            const speed = baseMoveSpeed[type] * speedRate(type, me.player.auras, mounted)
+            auto speed = baseMoveSpeed[type] * speedRate(type, me.player.auras, mounted)
                 * (type == MoveType.runBack ? 1 : ghost);
+            static if (imported!"dmangos.clientversion".isTbc)
+                if (type == MoveType.flight && flightSpeedCheat > 0)
+                    speed = flightSpeedCheat;
             if (speed != me.player.speeds[type])
                 forceSpeed(type, speed);
         }
@@ -306,7 +314,8 @@ final class MoveOrders
         // `HandleAuraModIncreaseFlightSpeed`: `SetCanFly`)
         static if (imported!"dmangos.clientversion".isTbc)
         {
-            const fly = me.player.auras.has(AuraType.fly) || me.player.auras.has(AuraType.modFlightSpeedMounted);
+            const fly = flyCheat || me.player.auras.has(AuraType.fly)
+                || me.player.auras.has(AuraType.modFlightSpeedMounted);
             if (fly != flyable)
             {
                 flyable = fly;

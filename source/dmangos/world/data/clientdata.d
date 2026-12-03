@@ -260,11 +260,12 @@ enum itemRandomSuffixFormat = "nxxxxxxxxxxxxxxxxxxiiiiii";
 struct CharTitlesEntry
 {
     uint id;
+    string[8] name;  /// "Private %s": the player's name in its place (the first eight locales)
     uint bitIndex;
 }
 
-/// ditto
-enum charTitlesFormat = "nxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxi";
+/// ditto (the id, a condition, the names and their flags, the female names and theirs, the bit)
+enum charTitlesFormat = "nxssssssssxxxxxxxxxxxxxxxxxxxxxxxxxxi";
 
 /// 2.4.3's `GemProperties.dbc`: a gem's enchantment and colour (1 meta, 2 red, 4 yellow, 8 blue).
 struct GemPropertiesEntry
