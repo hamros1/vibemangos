@@ -300,6 +300,20 @@ struct ServerKnockBack
 /// `CMSG_MOVE_NOT_ACTIVE_MOVER`: the unit the client stopped moving, and its last move.
 struct ClientNotActiveMover
 {
-    ulong guid;
+    static if (imported!"dmangos.clientversion".isWotlk)
+        @PackedGuid ulong guid; /// 3.3.5a: packed (`ClientMove`)
+    else
+        ulong guid;
+    MovementInfo movement;
+}
+
+/**
+ * A move the client sends (`MSG_MOVE_*`): 3.3.5a's names its mover first, packed (the 3.3.5a client's
+ * `CGUnit_C::BuildMovementUpdate`, baaronz/decomp); 1.12's and 2.4.3's are the movement alone.
+ */
+struct ClientMove
+{
+    static if (imported!"dmangos.clientversion".isWotlk)
+        @PackedGuid ulong guid; /// 3.3.5a: the unit moved
     MovementInfo movement;
 }

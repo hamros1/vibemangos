@@ -57,8 +57,9 @@ final class PlayerMovement
     private MonoTime lastElevatorMotion;
 
     @Handles(movementOpcodes, WorldState.inWorld)
-    void handleMovement(const MovementInfo movement, Opcode opcode)
+    void handleMovement(const imported!"dmangos.protocol.movement".ClientMove move, Opcode opcode)
     {
+        const movement = move.movement;
         // Possessing a creature or a player (Mind Control, Eyes of the Beast), the client moves it, not the player.
         if (me.pets.activeMover)
             return moveMover(movement, opcode);
@@ -77,8 +78,9 @@ final class PlayerMovement
      * but not shown to others: their clients have no handler for it (CMaNGOS).
      */
     @Handles(Opcode.CMSG_MOVE_FALL_RESET, WorldState.inWorld)
-    void handleMoveFallReset(const MovementInfo movement)
+    void handleMoveFallReset(const imported!"dmangos.protocol.movement".ClientMove move)
     {
+        const movement = move.movement;
         if (takeMovement(movement, Opcode.CMSG_MOVE_FALL_RESET))
             movedOn(movement, Opcode.CMSG_MOVE_FALL_RESET);
     }
