@@ -293,13 +293,41 @@ struct GuildRecord
     GuildBankItemRecord[] bankItems;    /// the items in its tabs
 }
 
-/// A `petition` (a guild charter) and its `petition_sign`s.
+/// A `petition` (a guild charter, or 2.4.3's arena team charter) and its `petition_sign`s.
 struct PetitionRecord
 {
     uint petition; /// the charter item's guid
     uint owner;
     string name;
     uint[] signers;
+    uint type = guildPetitionType; /// 2.4.3's `petition.type`: a guild's, or the arena team's size (2, 3, 5)
+}
+
+/// The `petition.type` of a guild charter (CMaNGOS-tbc's 9; 1.12 has only these).
+enum uint guildPetitionType = 9;
+
+/// 2.4.3: an `arena_team_member` of an arena team, with its name and class (`characters`).
+struct ArenaTeamMemberRecord
+{
+    uint guid;
+    uint gamesWeek, winsWeek, gamesSeason, winsSeason;
+    uint personalRating;
+    string name;
+    ubyte classId;
+}
+
+/// 2.4.3: an `arena_team`, its `arena_team_stats` and its members.
+struct ArenaTeamRecord
+{
+    uint id;
+    string name;
+    uint captain;    /// low guid
+    ubyte type;      /// 2, 3 or 5
+    uint[5] emblem;  /// background colour, emblem style, emblem colour, border style, border colour
+    uint rating;
+    uint gamesWeek, winsWeek, gamesSeason, winsSeason;
+    uint rank;
+    ArenaTeamMemberRecord[] members;
 }
 
 /// A `character_social` row of a player: another character, and whether it is a friend or ignored.
@@ -867,16 +895,33 @@ interface WorldDatabase
 
     /// The petition (charter) of item `petition`, with its signers; null if none.
     @DatabaseRead Nullable!PetitionRecord loadPetition(uint petition);
-    /// A new charter of `owner`'s (its older ones go).
-    @Queued void createPetition(uint owner, uint petition, string name);
+    /// A new charter of `owner`'s (its older ones of that type go).
+    @Queued void createPetition(uint owner, uint petition, string name, uint type);
+    /// 2.4.3: a charter renamed (`MSG_PETITION_RENAME`).
+    @Queued void renamePetition(uint petition, string name);
     /// A signature; whether an account signed a petition already.
     @Queued void signPetition(uint owner, uint petition, uint player, uint account);
     /// ditto
     @DatabaseRead bool accountSignedPetition(uint account, uint petition);
     /// A charter turned in or gone.
     @Queued void deletePetition(uint petition);
-    /// A character's own charters and its signatures go (it joined a guild).
-    @Queued void deletePetitionsOf(uint player);
+    /// A character's own charters of `type` and its signatures of such go (it joined a guild, or such a team).
+    @Queued void deletePetitionsOf(uint player, uint type);
+
+    /// 2.4.3: every arena team, with its stats and members.
+    @DatabaseRead ArenaTeamRecord[] loadArenaTeams();
+    /// ditto: one team alone
+    @DatabaseRead Nullable!ArenaTeamRecord loadArenaTeam(uint id);
+    /// 2.4.3: reserves an arena team's id.
+    @Immediate @DatabaseWrite uint nextArenaTeamId();
+    /// 2.4.3: an arena team's row and its stats, written whole (created if new).
+    @Queued void saveArenaTeam(const ref ArenaTeamRecord team);
+    /// 2.4.3: a member's row (created if new).
+    @Queued void saveArenaTeamMember(uint team, const ref ArenaTeamMemberRecord member);
+    /// 2.4.3: a member gone.
+    @Queued void deleteArenaTeamMember(uint team, uint member);
+    /// 2.4.3: a team gone, with its stats and members.
+    @Queued void deleteArenaTeam(uint team);
 
     /// `character_social`: the player's friends and ignored players.
     @DatabaseRead SocialRow[] loadSocial(uint player);
@@ -3103,12 +3148,17 @@ final class MemoryWorldDatabase : WorldDatabase, WriteLedger
         }
         return Nullable!PetitionRecord.init;
     }
-    void createPetition(uint owner, uint petition, string name)
+    void createPetition(uint owner, uint petition, string name, uint type)
     {
         foreach (id, p; petitionRows.dup)
-            if (p.owner == owner)
+            if (p.owner == owner && p.type == type)
                 deletePetition(id);
-        petitionRows[petition] = PetitionRecord(petition, owner, name);
+        petitionRows[petition] = PetitionRecord(petition, owner, name, null, type);
+    }
+    void renamePetition(uint petition, string name)
+    {
+        if (auto p = petition in petitionRows)
+            p.name = name;
     }
     void signPetition(uint owner, uint petition, uint player, uint account)
     {
@@ -3130,17 +3180,79 @@ final class MemoryWorldDatabase : WorldDatabase, WriteLedger
         petitionRows.remove(petition);
         petitionAccounts.remove(petition);
     }
-    void deletePetitionsOf(uint player)
+    void deletePetitionsOf(uint player, uint type)
     {
         import std.algorithm.iteration : filter;
         import std.array : array;
 
         foreach (id, p; petitionRows.dup)
-            if (p.owner == player)
+            if (p.owner == player && p.type == type)
                 deletePetition(id);
         foreach (ref p; petitionRows)
-            p.signers = p.signers.filter!(s => s != player).array;
+            if (p.type == type)
+                p.signers = p.signers.filter!(s => s != player).array;
     }
+    ArenaTeamRecord[uint] arenaTeamRows; /// by id
+    private uint lastArenaTeamId;
+    ArenaTeamRecord[] loadArenaTeams()
+    {
+        ArenaTeamRecord[] records;
+        foreach (id, ref _; arenaTeamRows)
+            records ~= loadArenaTeam(id).get;
+        return records;
+    }
+    Nullable!ArenaTeamRecord loadArenaTeam(uint id)
+    {
+        if (auto t = id in arenaTeamRows)
+        {
+            ArenaTeamRecord copy = *t;
+            copy.members = t.members.dup;
+            foreach (ref m; copy.members)
+                if (auto c = m.guid in loadable)
+                {
+                    m.name = c.name;
+                    m.classId = c.classId;
+                }
+            return nullable(copy);
+        }
+        return Nullable!ArenaTeamRecord.init;
+    }
+    uint nextArenaTeamId()
+    {
+        foreach (k, _; arenaTeamRows)
+            if (k > lastArenaTeamId)
+                lastArenaTeamId = k;
+        return ++lastArenaTeamId;
+    }
+    void saveArenaTeam(const ref ArenaTeamRecord team)
+    {
+        auto t = &arenaTeamRows.require(team.id, ArenaTeamRecord.init);
+        auto members = t.members;
+        *t = cast(ArenaTeamRecord) team;
+        t.members = members;
+    }
+    void saveArenaTeamMember(uint team, const ref ArenaTeamMemberRecord member)
+    {
+        if (auto t = team in arenaTeamRows)
+        {
+            foreach (ref m; t.members)
+                if (m.guid == member.guid)
+                {
+                    m = member;
+                    return;
+                }
+            t.members ~= member;
+        }
+    }
+    void deleteArenaTeamMember(uint team, uint member)
+    {
+        import std.algorithm.iteration : filter;
+        import std.array : array;
+
+        if (auto t = team in arenaTeamRows)
+            t.members = t.members.filter!(m => m.guid != member).array;
+    }
+    void deleteArenaTeam(uint team) { arenaTeamRows.remove(team); }
     ubyte[uint][uint] socialRows; /// by player, then the other character
     SocialRow[] loadSocial(uint player)
     {

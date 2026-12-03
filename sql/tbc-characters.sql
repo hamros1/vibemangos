@@ -65,3 +65,40 @@ CREATE TABLE IF NOT EXISTS guild_bank_eventlog (
     PRIMARY KEY (guildid, LogGuid, TabId),
     KEY guildid_key (guildid)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3;
+-- charters: a guild's (type 9) or an arena team's (its size: 2, 3, 5); one of each type an owner
+-- (CMaNGOS-tbc `petition.type`)
+ALTER TABLE petition ADD COLUMN IF NOT EXISTS type INT UNSIGNED NOT NULL DEFAULT 9;
+ALTER TABLE petition DROP PRIMARY KEY, ADD PRIMARY KEY (ownerguid, type);
+-- arena teams (CMaNGOS-tbc's tables)
+CREATE TABLE IF NOT EXISTS arena_team (
+    arenateamid INT UNSIGNED NOT NULL DEFAULT 0,
+    name CHAR(255) NOT NULL,
+    captainguid INT UNSIGNED NOT NULL DEFAULT 0,
+    type TINYINT UNSIGNED NOT NULL DEFAULT 0,
+    BackgroundColor INT UNSIGNED NOT NULL DEFAULT 0,
+    EmblemStyle INT UNSIGNED NOT NULL DEFAULT 0,
+    EmblemColor INT UNSIGNED NOT NULL DEFAULT 0,
+    BorderStyle INT UNSIGNED NOT NULL DEFAULT 0,
+    BorderColor INT UNSIGNED NOT NULL DEFAULT 0,
+    PRIMARY KEY (arenateamid)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3;
+CREATE TABLE IF NOT EXISTS arena_team_stats (
+    arenateamid INT UNSIGNED NOT NULL DEFAULT 0,
+    rating INT UNSIGNED NOT NULL DEFAULT 0,
+    games_week INT UNSIGNED NOT NULL DEFAULT 0,
+    wins_week INT UNSIGNED NOT NULL DEFAULT 0,
+    games_season INT UNSIGNED NOT NULL DEFAULT 0,
+    wins_season INT UNSIGNED NOT NULL DEFAULT 0,
+    `rank` INT UNSIGNED NOT NULL DEFAULT 0,
+    PRIMARY KEY (arenateamid)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3;
+CREATE TABLE IF NOT EXISTS arena_team_member (
+    arenateamid INT UNSIGNED NOT NULL DEFAULT 0,
+    guid INT UNSIGNED NOT NULL DEFAULT 0,
+    played_week INT UNSIGNED NOT NULL DEFAULT 0,
+    wons_week INT UNSIGNED NOT NULL DEFAULT 0,
+    played_season INT UNSIGNED NOT NULL DEFAULT 0,
+    wons_season INT UNSIGNED NOT NULL DEFAULT 0,
+    personal_rating INT UNSIGNED NOT NULL DEFAULT 0,
+    PRIMARY KEY (arenateamid, guid)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3;

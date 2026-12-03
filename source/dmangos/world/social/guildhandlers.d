@@ -70,7 +70,7 @@ final class Guilding
     import dmangos.world.core.money : Copper;
     import std.conv : to;
     import dmangos.bytes : ByteReader;
-    import dmangos.world.data.database : GuildMemberRecord, GuildRankRecord, GuildRecord;
+    import dmangos.world.data.database : GuildMemberRecord, GuildRankRecord, GuildRecord, guildPetitionType;
     import dmangos.world.social.guild;
     import dmangos.world.social.guildhandlers;
     import dmangos.world.session.opcodes;
@@ -80,6 +80,27 @@ final class Guilding
     private uint invited;     // the guild that invited this player
     private ulong guildInviter;    // ... and who
 
+    /// 2.4.3's arena teams, whose charters are handled here too (set once both parts exist).
+    package(dmangos.world) imported!"dmangos.world.social.arenahandlers".ArenaTeaming arena;
+
+    /// The guilds and arena teams as this node holds them now (inside a change: the change's).
+    package(dmangos.world) @property Guilds mirror()
+    {
+        return context.guilds;
+    }
+
+    /// `effect` once the change under way is committed (at once outside one).
+    package(dmangos.world) void afterChange(void delegate() effect)
+    {
+        context.guildWriter.after(effect);
+    }
+
+    /// 2.4.3: arena team `id` changed: the members' fields here, the other nodes told.
+    package(dmangos.world) void arenaTeamChanged(uint id)
+    {
+        context.guildWriter.arenaTeamChanged(context, id);
+    }
+
     // -----------------------------------------------------------------------
     // Helpers
     // -----------------------------------------------------------------------
@@ -87,7 +108,7 @@ final class Guilding
     /// This player's guild; null if it has none.
     package(dmangos.world) Guild current()
     {
-        return me.player is null ? null : context.guilds.of(me.player.data.guid);
+        return me.player is null ? null : mirror.of(me.player.data.guid);
     }
 
     /// This player's rank in its guild.
@@ -112,6 +133,8 @@ final class Guilding
         auto g = current();
         me.player.values.set!PLAYER_GUILDID(g is null ? 0u : g.id);
         me.player.values.set!PLAYER_GUILDRANK(g is null ? 0u : ownRank());
+        if (arena !is null)
+            arena.refreshFields();
         me.flushPlayerChanges();
     }
 
@@ -131,7 +154,7 @@ final class Guilding
         if (cluster.guildBroadcastElsewhere !is null)
         {
             const id = g.id;
-            context.guildWriter.after(() => cluster.guildBroadcastElsewhere(id, right, cast(ushort) opcode, body_));
+            afterChange(() => cluster.guildBroadcastElsewhere(id, right, cast(ushort) opcode, body_));
         }
     }
 
@@ -181,7 +204,7 @@ final class Guilding
     @Handles(Opcode.CMSG_GUILD_QUERY, WorldState.inWorld)
     void handleGuildQuery(const ClientGuildQuery request)
     {
-        if (auto g = context.guilds.find(request.id))
+        if (auto g = mirror.find(request.id))
             me.deliver(imported!"dmangos.protocol.guild".guildQueryResponse(g.record));
         else
             result(GuildCommand.create, "", GuildError.notInGuild);
@@ -269,7 +292,7 @@ final class Guilding
     {
         import dmangos.mysql : DatabaseException;
 
-        if (context.guilds.named(name) !is null)
+        if (mirror.named(name) !is null)
             return null;
         GuildRecord r;
         r.id = env.worldDatabase.nextGuildId();
@@ -283,7 +306,7 @@ final class Guilding
         env.worldDatabase.saveGuild(r);
         env.worldDatabase.saveGuildRanks(r.id, r.ranks);
         auto g = new Guild(r);
-        context.guilds.put(g);
+        mirror.put(g);
         addGuildMember(g, me.player.data.guid, GuildRank.master);
         info!"%s: '%s' founded guild %s '%s'"(me.remoteAddress, me.player.data.name, g.id, name);
         return g;
@@ -314,9 +337,9 @@ final class Guilding
         }
         m.logoutTime = env.unixTime;
         g.members ~= m;
-        context.guilds.memberJoined(g, member);
+        mirror.memberJoined(g, member);
         env.worldDatabase.saveGuildMember(g.id, member, rank, "", "");
-        env.worldDatabase.deletePetitionsOf(member);
+        env.worldDatabase.deletePetitionsOf(member, guildPetitionType);
         guildChanged(g);
     }
 
@@ -336,44 +359,109 @@ final class Guilding
     {
         import dmangos.world.creatures.npchandlers : NpcFlag;
 
-        if (me.npcs.interactable(request.guid, NpcFlag.petitioner) is null)
+        auto npc = me.npcs.interactable(request.guid, NpcFlag.petitioner);
+        if (npc is null)
             return;
+        if (sellsArenaCharters(npc))
+            return me.deliver(imported!"dmangos.protocol.arena".arenaCharterList(request.guid, charterDisplayId));
         me.deliver(imported!"dmangos.protocol.guild".petitionShowList(request.guid, guildCharter, charterDisplayId, guildCharterCost,
             petitionSignsNeeded));
     }
 
-    /// The player buys a charter for a guild of a name not taken, for 10 silver.
+    /// 2.4.3: whether `npc` is an arena organizer (a petitioner that designs no tabards: CMaNGOS-tbc).
+    private static bool sellsArenaCharters(N)(N npc)
+    {
+        import dmangos.world.creatures.npchandlers : NpcFlag;
+        import dmangos.world.objects.updatefields : UNIT_NPC_FLAGS;
+
+        static if (imported!"dmangos.clientversion".isTbc)
+            return (npc.npcValues.get!UNIT_NPC_FLAGS & NpcFlag.tabardDesigner) == 0;
+        else
+            return false;
+    }
+
+    /// The player buys a charter: a guild's of a name not taken, for 10 silver (2.4.3: or an arena team's).
     @Handles(Opcode.CMSG_PETITION_BUY, WorldState.inWorld)
     void handlePetitionBuy(const ClientPetitionBuy request)
     {
-        import dmangos.world.character.inventory : InventoryResult, ItemPosCount;
-        import dmangos.world.core.defines : nullBag, nullSlot;
         import dmangos.world.creatures.npchandlers : NpcFlag;
 
-        if (me.npcs.interactable(request.npc, NpcFlag.petitioner) is null || current() !is null)
+        auto npc = me.npcs.interactable(request.npc, NpcFlag.petitioner);
+        if (npc is null)
             return;
-        if (context.guilds.named(request.name) !is null)
+        if (sellsArenaCharters(npc))
+        {
+            uint entry, cost, type;
+            if (arena.mayBuyCharter(request.name, request.index, entry, cost, type))
+                buyCharter(entry, cost, request.name, type);
+            return;
+        }
+        if (current() !is null)
+            return;
+        if (mirror.named(request.name) !is null)
             return result(GuildCommand.create, request.name, GuildError.nameExistsS);
         import dmangos.world.core.names : normalizedName;
 
         const name = request.name;
         if (name.length < 2 || name.length > 24 || normalizedName(name) is null && name.length < 2)
             return result(GuildCommand.create, name, GuildError.nameInvalid);
-        if (guildCharter !in env.worldData.items)
+        buyCharter(guildCharter, guildCharterCost, name, guildPetitionType);
+    }
+
+    /// The charter `entry` bought for `cost`: in the bags, its petition (of `type`) made.
+    private void buyCharter(uint entry, uint cost, string name, uint type)
+    {
+        import dmangos.world.character.inventory : InventoryResult, ItemPosCount;
+        import dmangos.world.core.defines : nullBag, nullSlot;
+
+        if (entry !in env.worldData.items)
             return;
-        if (!me.player.canAfford(Copper(guildCharterCost)))
+        if (!me.player.canAfford(Copper(cost)))
             return;
         ItemPosCount[] dest;
-        if (me.player.inventory.canStoreNew(nullBag, nullSlot, dest, guildCharter, 1) != InventoryResult.ok)
+        if (me.player.inventory.canStoreNew(nullBag, nullSlot, dest, entry, 1) != InventoryResult.ok)
             return;
-        auto charter = me.player.inventory.storeNew(dest, guildCharter);
+        auto charter = me.player.inventory.storeNew(dest, entry);
         if (charter is null)
             return;
-        me.player.pay(Copper(guildCharterCost));
-        charter.values.set!ITEM_FIELD_ENCHANTMENT(charter.guid); // the guild (its id is the charter's)
-        env.worldDatabase.createPetition(me.player.data.guid, charter.guid, request.name);
+        me.player.pay(Copper(cost));
+        charter.values.set!ITEM_FIELD_ENCHANTMENT(charter.guid); // the guild or team (its id is the charter's)
+        env.worldDatabase.createPetition(me.player.data.guid, charter.guid, name, type);
         me.flushInventory();
         me.flushPlayerChanges();
+    }
+
+    /// The signatures a charter needs, and the arena team size its query names (0: a guild's).
+    private static uint signaturesFor(const ref imported!"dmangos.world.data.database".PetitionRecord p)
+    {
+        import dmangos.world.social.arenateam : isArenaType, signaturesNeeded;
+
+        return isArenaType(p.type) ? signaturesNeeded(p.type) : petitionSignsNeeded;
+    }
+
+    /// The player renames a charter it holds (`MSG_PETITION_RENAME`): to a name not taken.
+    @Handles(Opcode.MSG_PETITION_RENAME, WorldState.inWorld)
+    void handlePetitionRename(const imported!"dmangos.protocol.arena".ClientPetitionRename request)
+    {
+        import dmangos.world.objects : lowGuid;
+        import dmangos.world.social.arenateam : isArenaType;
+
+        if (me.trading.itemByGuid(request.charter) is null)
+            return;
+        const p = env.worldDatabase.loadPetition(lowGuid(request.charter));
+        if (p.isNull || p.get.owner != me.player.data.guid)
+            return;
+        if (isArenaType(p.get.type))
+        {
+            if (arena.nameTaken(request.name))
+                return;
+        }
+        else if (mirror.named(request.name) !is null)
+            return result(GuildCommand.create, request.name, GuildError.nameExistsS);
+        if (request.name.length < 2 || request.name.length > 24)
+            return result(GuildCommand.create, request.name, GuildError.nameInvalid);
+        env.worldDatabase.renamePetition(lowGuid(request.charter), request.name);
+        me.deliver(imported!"dmangos.protocol.arena".petitionRenamed(request.charter, request.name));
     }
 
     /// The signatures of a charter, to this player or (an offer) to another.
@@ -409,7 +497,8 @@ final class Guilding
         if (p.isNull)
             return;
         me.deliver(imported!"dmangos.protocol.guild".petitionQueryResponse(cast(uint) lowGuid(request.charter),
-            ids.playerGuid(p.get.owner), p.get.name, petitionSignsNeeded));
+            ids.playerGuid(p.get.owner), p.get.name, signaturesFor(p.get), p.get.type == guildPetitionType ? 0
+            : p.get.type));
     }
 
     /// The player signs a charter: of the owner's faction, in no guild, once an account, nine at most.
@@ -425,15 +514,24 @@ final class Guilding
         if (owner == me.player.guid)
             return;
         const ownerInfo = env.worldDatabase.nameInfo(p.get.owner);
-        if (!env.settings.allowTwoSideInteractionGuild && !ownerInfo.isNull
-            && env.clientData.teamForRace(ownerInfo.get.race) != env.clientData.teamForRace(me.player.data.race))
-            return result(GuildCommand.create, "", GuildError.notAllied);
-        if (current() !is null)
-            return result(GuildCommand.invite, me.player.data.name, GuildError.alreadyInGuildS);
-        if (invited)
-            return result(GuildCommand.invite, me.player.data.name, GuildError.alreadyInvitedS);
-        if (p.get.signers.length + 1 > petitionSignsNeeded)
-            return;
+        if (p.get.type != guildPetitionType)
+        {
+            // 2.4.3's arena charter: as many signatures as the team's size at most (CMaNGOS-tbc)
+            if (ownerInfo.isNull || !arena.maySign(p.get.type) || p.get.signers.length + 1 > p.get.type)
+                return;
+        }
+        else
+        {
+            if (!env.settings.allowTwoSideInteractionGuild && !ownerInfo.isNull
+                && env.clientData.teamForRace(ownerInfo.get.race) != env.clientData.teamForRace(me.player.data.race))
+                return result(GuildCommand.create, "", GuildError.notAllied);
+            if (current() !is null)
+                return result(GuildCommand.invite, me.player.data.name, GuildError.alreadyInGuildS);
+            if (invited)
+                return result(GuildCommand.invite, me.player.data.name, GuildError.alreadyInvitedS);
+            if (p.get.signers.length + 1 > petitionSignsNeeded)
+                return;
+        }
         const already = env.worldDatabase.accountSignedPetition(me.account.id, lowGuid(request.guid));
         if (!already)
             env.worldDatabase.signPetition(p.get.owner, lowGuid(request.guid), me.player.data.guid, me.account.id);
@@ -466,20 +564,29 @@ final class Guilding
         auto other = players.onlinePlayer(request.target);
         if (other is null)
             return;
-        if (!env.settings.allowTwoSideInteractionGuild
-            && env.clientData.teamForRace(other.character.data.race) != env.clientData.teamForRace(me.player.data.race))
-            return result(GuildCommand.create, "", GuildError.notAllied);
-        if (context.guilds.of(cast(uint) request.target) !is null)
-            return result(GuildCommand.invite, me.player.data.name, GuildError.alreadyInGuildS);
         const p = env.worldDatabase.loadPetition(lowGuid(request.charter));
         if (p.isNull || p.get.owner != me.player.data.guid)
             return;
+        if (p.get.type != guildPetitionType)
+        {
+            const o = other.character.data;
+            if (!arena.maySign(p.get.type, o.race, o.level, cast(uint) o.guid, o.name, false))
+                return;
+        }
+        else
+        {
+            if (!env.settings.allowTwoSideInteractionGuild
+                && env.clientData.teamForRace(other.character.data.race) != env.clientData.teamForRace(me.player.data.race))
+                return result(GuildCommand.create, "", GuildError.notAllied);
+            if (mirror.of(cast(uint) request.target) !is null)
+                return result(GuildCommand.invite, me.player.data.name, GuildError.alreadyInGuildS);
+        }
         other.deliver(signaturesPacket(request.charter, me.player.guid, p.get.signers));
     }
 
     /// The charter turned in: with its nine signatures, the charter becomes the guild.
     @Handles(Opcode.CMSG_TURN_IN_PETITION, WorldState.inWorld)
-    void handleTurnInPetition(const ClientGuid request)
+    void handleTurnInPetition(const imported!"dmangos.protocol.arena".ClientTurnInPetition turnIn)
     {
         import dmangos.world.objects : lowGuid;
 
@@ -488,16 +595,33 @@ final class Guilding
             me.deliver(imported!"dmangos.protocol.guild".turnInPetitionResults(result));
         }
 
+        const request = ClientGuid(turnIn.charter);
         const p = env.worldDatabase.loadPetition(lowGuid(request.guid));
         if (p.isNull)
             return;
+        if (p.get.type != guildPetitionType)
+        {
+            // 2.4.3's arena charter: the team founded with the banner chosen.
+            if (p.get.owner == me.player.data.guid && p.get.signers.length < signaturesFor(p.get))
+                return turnResult(petitionTurnNeedMoreSignatures);
+            if (!arena.mayTurnIn(p.get))
+                return;
+            auto charter = me.trading.itemByGuid(request.guid);
+            if (charter is null)
+                return;
+            me.player.inventory.destroy(charter.bagSlot, charter.slot);
+            me.flushInventory();
+            arena.found(p.get, turnIn.banner);
+            env.worldDatabase.deletePetition(lowGuid(request.guid));
+            return turnResult(petitionTurnOk);
+        }
         if (current() !is null)
             return turnResult(petitionTurnAlreadyInGuild);
         if (p.get.owner != me.player.data.guid)
             return;
         if (p.get.signers.length < petitionSignsNeeded)
             return turnResult(petitionTurnNeedMoreSignatures);
-        if (context.guilds.named(p.get.name) !is null)
+        if (mirror.named(p.get.name) !is null)
             return result(GuildCommand.create, p.get.name, GuildError.nameExistsS);
         auto item = me.trading.itemByGuid(request.guid);
         if (item is null)
@@ -537,7 +661,7 @@ final class Guilding
         if (!env.settings.allowTwoSideInteractionGuild
             && env.clientData.teamForRace(race) != env.clientData.teamForRace(me.player.data.race))
             return result(GuildCommand.invite, request.name, GuildError.notAllied);
-        if (context.guilds.of(low) !is null)
+        if (mirror.of(low) !is null)
             return result(GuildCommand.invite, realName, GuildError.alreadyInGuildS);
         if (!g.hasRight(ownRank(), GuildRight.invite))
             return result(GuildCommand.invite, "", GuildError.permissions);
@@ -547,10 +671,11 @@ final class Guilding
         {
             if (here.guild.invited)
                 return result(GuildCommand.invite, realName, GuildError.alreadyInvitedS);
-            context.guildWriter.after(() => here.guild.invite(g.id, inviter, inviterName, g.name));
+            afterChange(() => here.guild.invite(g.id, inviter, inviterName, g.name));
         }
         else if (cluster.guildInviteElsewhere !is null)
-            context.guildWriter.after(() => cluster.guildInviteElsewhere(node, guid, g.id, inviter, inviterName, g.name));
+            afterChange(() => cluster.guildInviteElsewhere(node, guid, g.id, inviter, inviterName, g.name,
+                false));
         logGuildEvent(g, GuildEventLogType.invitePlayer, me.player.data.guid, low);
         guildChanged(g); // the other nodes' copies hold the log too
         result(GuildCommand.invite, realName, GuildError.noMoreInGuild); // `ERR_PLAYER_NO_MORE_IN_GUILD`: 0, "invited"
@@ -572,7 +697,7 @@ final class Guilding
     {
         if (!invited || current() !is null)
             return;
-        auto g = context.guilds.find(invited);
+        auto g = mirror.find(invited);
         invited = 0;
         if (g is null)
             return;
@@ -621,7 +746,7 @@ final class Guilding
             }
         }
         g.members = g.members.filter!(m => m.guid != member).array;
-        context.guilds.memberLeft(member);
+        mirror.memberLeft(member);
         env.worldDatabase.deleteGuildMember(member);
         guildChanged(g);
     }
@@ -632,10 +757,10 @@ final class Guilding
         guildEvent(g, GuildEvent.disbanded, null);
         foreach (m; g.members.dup)
         {
-            context.guilds.memberLeft(m.guid);
+            mirror.memberLeft(m.guid);
             env.worldDatabase.deleteGuildMember(m.guid);
         }
-        context.guilds.remove(g.id);
+        mirror.remove(g.id);
         env.worldDatabase.deleteGuild(g.id);
         info!"%s: guild %s '%s' disbanded"(me.remoteAddress, g.id, g.name);
         guildChanged(g);

@@ -21,7 +21,7 @@ import dmangos.mysql : Column, DatabaseException, MySqlConnection;
 import dmangos.world.character.inventory : ItemChange, ItemRecord, ItemState;
 import dmangos.world.character.player : CharacterData, CharacterProgress, HomeBind, tutorialFields;
 import dmangos.world.character.playercreate : NewCharacter, NewSkill, NewSpell, maxEnchantmentSlot;
-import dmangos.world.data.database : AuraRecord, TicketRecord, BattlegroundData, PvpStatsBattleground, PvpStatsPlayer, HonorColumns, HonorPointRecord, HonorRecord, CooldownRecord, PetRecord, PetSpellRecord, GuildEventRecord, GuildMemberRecord, GuildRankRecord, GuildRecord, GuildBankTabRecord, GuildMemberBank, GuildBankEventRecord, GuildBankItemRecord,
+import dmangos.world.data.database : AuraRecord, TicketRecord, BattlegroundData, PvpStatsBattleground, PvpStatsPlayer, HonorColumns, HonorPointRecord, HonorRecord, CooldownRecord, PetRecord, PetSpellRecord, GuildEventRecord, GuildMemberRecord, GuildRankRecord, GuildRecord, GuildBankTabRecord, ArenaTeamRecord, ArenaTeamMemberRecord, GuildMemberBank, GuildBankEventRecord, GuildBankItemRecord,
     PetitionRecord, SocialRow, CorpseRecord, InstanceBindRecord, InstanceRecord, InstanceRecords,
     InstanceRespawnRecord, MailRecord, ServiceCheckpoint, GroupLootRotation, LootCoinCredit, LootCoinRedemption,
     LootAwardKey, LootAwardResult, lootAwardClaimed, lootAwardClaimSeconds, BattlegroundCheckpoint, BattlegroundReward, BattlegroundPayment, BattlegroundEventReward,
@@ -662,6 +662,9 @@ final class CharacterStatements
             ~ "PRIMARY KEY (id)) ENGINE=InnoDB")();
         characters.execute!("INSERT IGNORE INTO dmangos_guild_revision (id, revision, last_guild) "
             ~ "SELECT 1, 1, IFNULL(MAX(guildid), 0) FROM guild")();
+        static if (imported!"dmangos.clientversion".isTbc)
+            characters.execute!("ALTER TABLE dmangos_guild_revision ADD COLUMN IF NOT EXISTS "
+                ~ "last_arena_team INT UNSIGNED NOT NULL DEFAULT 0")();
         guildRevisionReady = true;
     }
 
@@ -811,29 +814,54 @@ final class CharacterStatements
     /// See `WorldDatabase.loadPetition`.
     Nullable!PetitionRecord loadPetition(uint petition)
     {
-        const rows = characters.query!"SELECT ownerguid, name FROM petition WHERE petitionguid = ?"(petition);
+        static if (imported!"dmangos.clientversion".isTbc)
+            const rows = characters.query!"SELECT ownerguid, name, type FROM petition WHERE petitionguid = ?"(petition);
+        else
+            const rows = characters.query!"SELECT ownerguid, name FROM petition WHERE petitionguid = ?"(petition);
         if (rows.length == 0)
             return Nullable!PetitionRecord.init;
         PetitionRecord p;
         p.petition = petition;
         p.owner = rows[0].get!uint(0);
         p.name = rows[0].get!string(1);
+        static if (imported!"dmangos.clientversion".isTbc)
+            p.type = rows[0].get!uint(2);
         foreach (row; characters.query!"SELECT playerguid FROM petition_sign WHERE petitionguid = ?"(petition))
             p.signers ~= row.get!uint(0);
         return nullable(p);
     }
 
     /// See `WorldDatabase.createPetition`.
-    void createPetition(uint owner, uint petition, string name)
+    void createPetition(uint owner, uint petition, string name, uint type)
     {
         characters.transaction({
-            foreach (row; characters.query!"SELECT petitionguid FROM petition WHERE ownerguid = ?"(owner))
-                characters.execute!"DELETE FROM petition_sign WHERE petitionguid = ?"(row.get!uint(0));
-            characters.execute!"DELETE FROM petition WHERE ownerguid = ? OR petitionguid = ?"(owner, petition);
-            characters.execute!"DELETE FROM petition_sign WHERE petitionguid = ?"(petition);
-            characters.execute!"INSERT INTO petition (ownerguid, petitionguid, name) VALUES (?, ?, ?)"(owner, petition,
-                name);
+            static if (imported!"dmangos.clientversion".isTbc)
+            {
+                foreach (row; characters.query!"SELECT petitionguid FROM petition WHERE ownerguid = ? AND type = ?"(owner,
+                        type))
+                    characters.execute!"DELETE FROM petition_sign WHERE petitionguid = ?"(row.get!uint(0));
+                characters.execute!"DELETE FROM petition WHERE (ownerguid = ? AND type = ?) OR petitionguid = ?"(owner,
+                    type, petition);
+                characters.execute!"DELETE FROM petition_sign WHERE petitionguid = ?"(petition);
+                characters.execute!"INSERT INTO petition (ownerguid, petitionguid, name, type) VALUES (?, ?, ?, ?)"(owner,
+                    petition, name, type);
+            }
+            else
+            {
+                foreach (row; characters.query!"SELECT petitionguid FROM petition WHERE ownerguid = ?"(owner))
+                    characters.execute!"DELETE FROM petition_sign WHERE petitionguid = ?"(row.get!uint(0));
+                characters.execute!"DELETE FROM petition WHERE ownerguid = ? OR petitionguid = ?"(owner, petition);
+                characters.execute!"DELETE FROM petition_sign WHERE petitionguid = ?"(petition);
+                characters.execute!"INSERT INTO petition (ownerguid, petitionguid, name) VALUES (?, ?, ?)"(owner,
+                    petition, name);
+            }
         });
+    }
+
+    /// See `WorldDatabase.renamePetition`.
+    void renamePetition(uint petition, string name)
+    {
+        characters.execute!"UPDATE petition SET name = ? WHERE petitionguid = ?"(name, petition);
     }
 
     /// See `WorldDatabase.signPetition`.
@@ -860,14 +888,133 @@ final class CharacterStatements
     }
 
     /// See `WorldDatabase.deletePetitionsOf`.
-    void deletePetitionsOf(uint player)
+    void deletePetitionsOf(uint player, uint type)
     {
         characters.transaction({
-            foreach (row; characters.query!"SELECT petitionguid FROM petition WHERE ownerguid = ?"(player))
-                characters.execute!"DELETE FROM petition_sign WHERE petitionguid = ?"(row.get!uint(0));
-            characters.execute!"DELETE FROM petition WHERE ownerguid = ?"(player);
-            characters.execute!"DELETE FROM petition_sign WHERE playerguid = ?"(player);
+            static if (imported!"dmangos.clientversion".isTbc)
+            {
+                foreach (row; characters.query!"SELECT petitionguid FROM petition WHERE ownerguid = ? AND type = ?"(player,
+                        type))
+                    characters.execute!"DELETE FROM petition_sign WHERE petitionguid = ?"(row.get!uint(0));
+                characters.execute!"DELETE FROM petition WHERE ownerguid = ? AND type = ?"(player, type);
+                characters.execute!("DELETE s FROM petition_sign s JOIN petition p ON p.petitionguid = s.petitionguid "
+                    ~ "WHERE s.playerguid = ? AND p.type = ?")(player, type);
+            }
+            else
+            {
+                foreach (row; characters.query!"SELECT petitionguid FROM petition WHERE ownerguid = ?"(player))
+                    characters.execute!"DELETE FROM petition_sign WHERE petitionguid = ?"(row.get!uint(0));
+                characters.execute!"DELETE FROM petition WHERE ownerguid = ?"(player);
+                characters.execute!"DELETE FROM petition_sign WHERE playerguid = ?"(player);
+            }
         });
+    }
+
+    /// See `WorldDatabase.loadArenaTeams`.
+    ArenaTeamRecord[] loadArenaTeams()
+    {
+        ArenaTeamRecord[] teams;
+        static if (imported!"dmangos.clientversion".isTbc)
+            foreach (row; characters.query!"SELECT arenateamid FROM arena_team"())
+            {
+                auto t = loadArenaTeam(row.get!uint(0));
+                if (!t.isNull)
+                    teams ~= t.get;
+            }
+        return teams;
+    }
+
+    /// See `WorldDatabase.loadArenaTeam`.
+    Nullable!ArenaTeamRecord loadArenaTeam(uint id)
+    {
+        static if (imported!"dmangos.clientversion".isTbc)
+        {
+            const rows = characters.query!("SELECT t.arenateamid, t.name, t.captainguid, t.type, t.BackgroundColor, "
+                ~ "t.EmblemStyle, t.EmblemColor, t.BorderStyle, t.BorderColor, IFNULL(s.rating, 0), "
+                ~ "IFNULL(s.games_week, 0), IFNULL(s.wins_week, 0), IFNULL(s.games_season, 0), "
+                ~ "IFNULL(s.wins_season, 0), IFNULL(s.`rank`, 0) FROM arena_team t "
+                ~ "LEFT JOIN arena_team_stats s ON s.arenateamid = t.arenateamid WHERE t.arenateamid = ?")(id);
+            if (rows.length == 0)
+                return Nullable!ArenaTeamRecord.init;
+            const r = rows[0];
+            ArenaTeamRecord t;
+            t.id = r.get!uint(0);
+            t.name = r.get!string(1);
+            t.captain = r.get!uint(2);
+            t.type = cast(ubyte) r.get!uint(3);
+            foreach (i; 0 .. 5)
+                t.emblem[i] = r.get!uint(4 + i);
+            t.rating = r.get!uint(9);
+            t.gamesWeek = r.get!uint(10);
+            t.winsWeek = r.get!uint(11);
+            t.gamesSeason = r.get!uint(12);
+            t.winsSeason = r.get!uint(13);
+            t.rank = r.get!uint(14);
+            foreach (m; characters.query!("SELECT m.guid, m.played_week, m.wons_week, m.played_season, "
+                    ~ "m.wons_season, m.personal_rating, c.name, c.class FROM arena_team_member m "
+                    ~ "JOIN characters c ON c.guid = m.guid WHERE m.arenateamid = ?")(id))
+                t.members ~= ArenaTeamMemberRecord(m.get!uint(0), m.get!uint(1), m.get!uint(2), m.get!uint(3),
+                    m.get!uint(4), m.get!uint(5), m.get!string(6), cast(ubyte) m.get!uint(7));
+            return nullable(t);
+        }
+        else
+            return Nullable!ArenaTeamRecord.init;
+    }
+
+    /// See `WorldDatabase.nextArenaTeamId`.
+    uint nextArenaTeamId()
+    {
+        prepareGuildRevision();
+        uint next;
+        static if (imported!"dmangos.clientversion".isTbc)
+            characters.transaction({
+                const rows = characters.query!("SELECT last_arena_team FROM dmangos_guild_revision WHERE id = 1 "
+                    ~ "FOR UPDATE WAIT 1")();
+                const highest = characters.query!"SELECT IFNULL(MAX(arenateamid), 0) FROM arena_team"()[0].get!uint(0);
+                next = max(rows[0].get!uint(0), highest) + 1;
+                characters.execute!"UPDATE dmangos_guild_revision SET last_arena_team = ? WHERE id = 1"(next);
+            });
+        return next;
+    }
+
+    /// See `WorldDatabase.saveArenaTeam`.
+    void saveArenaTeam(const ref ArenaTeamRecord t)
+    {
+        static if (imported!"dmangos.clientversion".isTbc)
+            characters.transaction({
+                characters.execute!("REPLACE INTO arena_team (arenateamid, name, captainguid, type, BackgroundColor, "
+                    ~ "EmblemStyle, EmblemColor, BorderStyle, BorderColor) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")(t.id,
+                    t.name, t.captain, uint(t.type), t.emblem[0], t.emblem[1], t.emblem[2], t.emblem[3], t.emblem[4]);
+                characters.execute!("REPLACE INTO arena_team_stats (arenateamid, rating, games_week, wins_week, "
+                    ~ "games_season, wins_season, `rank`) VALUES (?, ?, ?, ?, ?, ?, ?)")(t.id, t.rating, t.gamesWeek,
+                    t.winsWeek, t.gamesSeason, t.winsSeason, t.rank);
+            });
+    }
+
+    /// See `WorldDatabase.saveArenaTeamMember`.
+    void saveArenaTeamMember(uint team, const ref ArenaTeamMemberRecord m)
+    {
+        static if (imported!"dmangos.clientversion".isTbc)
+            characters.execute!("REPLACE INTO arena_team_member (arenateamid, guid, played_week, wons_week, "
+                ~ "played_season, wons_season, personal_rating) VALUES (?, ?, ?, ?, ?, ?, ?)")(team, m.guid, m.gamesWeek,
+                m.winsWeek, m.gamesSeason, m.winsSeason, m.personalRating);
+    }
+
+    /// See `WorldDatabase.deleteArenaTeamMember`.
+    void deleteArenaTeamMember(uint team, uint member)
+    {
+        static if (imported!"dmangos.clientversion".isTbc)
+            characters.execute!"DELETE FROM arena_team_member WHERE arenateamid = ? AND guid = ?"(team, member);
+    }
+
+    /// See `WorldDatabase.deleteArenaTeam`.
+    void deleteArenaTeam(uint team)
+    {
+        static if (imported!"dmangos.clientversion".isTbc)
+            characters.transaction({
+                static foreach (table; ["arena_team", "arena_team_stats", "arena_team_member"])
+                    characters.execute!("DELETE FROM " ~ table ~ " WHERE arenateamid = ?")(team);
+            });
     }
 
     /// See `WorldDatabase.loadSocial`.

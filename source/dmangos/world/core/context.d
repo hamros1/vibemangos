@@ -735,6 +735,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
         groups.load(database.loadGroups());
         guilds = new Guilds;
         guilds.load(database.loadGuilds());
+        guilds.arenaTeams.load(database.loadArenaTeams());
         scripts_ = ScriptRuntime.of!scriptModules();
         creatureFactory = new imported!"dmangos.world.creatures.factory".CreatureFactory(data, client, calendar, scripts_,
             this, &spawnRandom, &terrain);
@@ -2305,19 +2306,37 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
     }
 
     /// Another node changed guild `id`: read again (gone if it is gone), its members' fields here updated.
-    void guildReloaded(uint id)
+    void guildReloaded(uint id, bool arenaTeam = false)
     {
+        if (arenaTeam)
+            return arenaTeamReloaded(id);
         auto record = database.loadGuild(id);
         guilds.replace(id, record.isNull ? null : new Guild(record.get));
         guildFieldsHere();
     }
 
+    /// 2.4.3: another node changed arena team `id`: read again (gone if it is gone), its members' fields here updated.
+    private void arenaTeamReloaded(uint id)
+    {
+        import dmangos.world.social.arenateam : ArenaTeam;
+
+        auto record = database.loadArenaTeam(id);
+        guilds.arenaTeams.replace(id, record.isNull ? null : new ArenaTeam(record.get));
+        guildFieldsHere();
+    }
+
     /// An invitation from another node for a player here.
-    void guildInvitationArrived(ulong target, uint guild, ulong inviter, string inviterName, string guildName)
+    void guildInvitationArrived(ulong target, uint guild, ulong inviter, string inviterName, string guildName,
+        bool arenaTeam = false)
     {
         if (auto session = onlinePlayer(target))
             if (session.character !is null)
-                session.guild.invite(guild, inviter, inviterName, guildName);
+            {
+                if (arenaTeam)
+                    session.arenaTeams.invite(guild, inviter, inviterName, guildName);
+                else
+                    session.guild.invite(guild, inviter, inviterName, guildName);
+            }
     }
 
 

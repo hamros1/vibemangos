@@ -212,6 +212,15 @@ final class Guild
 /// The guilds of the server.
 final class Guilds
 {
+    /// 2.4.3's arena teams, kept and changed with the guilds (`dmangos.world.social.arenateam`).
+    imported!"dmangos.world.social.arenateam".ArenaTeams arenaTeams;
+
+    ///
+    this()
+    {
+        arenaTeams = new imported!"dmangos.world.social.arenateam".ArenaTeams;
+    }
+
     private Guild[uint] byId;
     private uint[string] byName;   // lower-case name -> id
     private uint[uint] memberOf;   // member low guid -> guild id
@@ -241,6 +250,7 @@ final class Guilds
             record.bankItems = record.bankItems.dup;
             result.put(new Guild(record));
         }
+        result.arenaTeams = arenaTeams.copy();
         return result;
     }
 
