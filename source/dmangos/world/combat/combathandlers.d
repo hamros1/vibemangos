@@ -242,7 +242,7 @@ package(dmangos.world):
     @Handles(Opcode.CMSG_ATTACKSWING, WorldState.inWorld)
     void handleAttackSwing(const ClientGuid request)
     {
-        if (me.crowdControl.npcCharmer)
+        if (me.crowdControl.charmed)
             return;
         auto enemy = cast(Creature) me.map.findObject(request.guid);
         if (enemy is null)
@@ -277,7 +277,7 @@ package(dmangos.world):
     @Handles(Opcode.CMSG_ATTACKSTOP, WorldState.inWorld)
     void handleAttackStop()
     {
-        if (me.crowdControl.npcCharmer)
+        if (me.crowdControl.charmed)
             return;
         const meleeOn = meleeAttacking && attacking != 0;
         stop(true);
@@ -498,6 +498,21 @@ package(dmangos.world):
             me.pvp.pvpLeftCombat();
             me.flushPlayerChanges();
         }
+    }
+
+    /// For a player possessed, its possessor's command: it attacks `target` (a creature, or a player here) if it may.
+    package(dmangos.world) void attackFor(ulong target)
+    {
+        if (auto enemy = cast(Creature) me.map.findObject(target))
+        {
+            if (enemy.alive && canAttackNow(relatingNow, relatingOf(enemy), env.clientData))
+                attack(enemy);
+            return;
+        }
+        auto other = playerOnMap(target);
+        if (other !is null && other !is me && other.player.alive
+            && canAttackNow(relatingNow, other.melee.relatingNow, env.clientData, false))
+            attackPlayer(other);
     }
 
     /// Whether the player is in combat.

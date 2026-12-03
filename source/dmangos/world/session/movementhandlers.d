@@ -59,9 +59,12 @@ final class PlayerMovement
     @Handles(movementOpcodes, WorldState.inWorld)
     void handleMovement(const MovementInfo movement, Opcode opcode)
     {
-        // Possessing a creature (Mind Control, Eyes of the Beast), the client moves it, not the player.
+        // Possessing a creature or a player (Mind Control, Eyes of the Beast), the client moves it, not the player.
         if (me.pets.activeMover)
             return moveMover(movement, opcode);
+        // Possessed, its client moves nothing: its possessor's does.
+        if (me.crowdControl.playerPossessor)
+            return;
         if (!takeMovement(movement, opcode))
             return;
         // Those who see the player see it move: the same opcode, with the mover's guid and the server's time.
@@ -162,6 +165,22 @@ final class PlayerMovement
     /// The possessed creature moves where the client says, as those who see it are shown.
     private void moveMover(const MovementInfo movement, Opcode opcode)
     {
+        if (auto victim = me.pets.possessedPlayer)
+            if (victim.player !is null && victim.player.guid == me.pets.activeMover)
+            {
+                // A player possessed moves where this client says: those who see it, and its own client, are shown.
+                const at = movement.position;
+                if (!env.clientData.isValidMapCoord(victim.player.data.map, at.x, at.y, at.z, at.orientation))
+                    return;
+                victim.player.movement = movement;
+                MovementInfo relayed = movement;
+                relayed.time = me.serverTime();
+                const packet = imported!"dmangos.protocol.movement".movementRelay(opcode, victim.player.guid, relayed);
+                me.map.sendToWatchers(victim, packet);
+                victim.deliver(packet);
+                me.map.relocated(victim);
+                return;
+            }
         auto creature = cast(Creature) me.map.findObject(me.pets.activeMover);
         if (creature is null || !creature.alive)
             return;
