@@ -153,7 +153,8 @@ enum InventoryResult : ubyte
     vendorMissingTurnins = 68,       /// the items the price asks are not in the bags
     notEnoughHonorPoints = 69,
     notEnoughArenaPoints = 70,
-    itemUniqueEquippableSocketed = 76, /// a unique gem twice in one item
+    itemUniqueEquipable = 67,          /// 2.4.3's: a unique item worn twice
+    itemUniqueEquippableSocketed = 76, /// a unique gem twice in one item, or worn twice
     personalArenaRatingTooLow = 80,
 }
 
@@ -1444,9 +1445,15 @@ final class Inventory
             return result;
         if (!swap && slots[eslot] !is null)
             return InventoryResult.noEquipmentSlotAvailable;
-        // A unique-equipped item may be worn once.
+        // A unique-equipped item may be worn once (2.4.3 says so with its own error, and its unique gems too).
         if ((proto.flags & itemFlagUniqueEquippable) && hasEquipped(proto.entry, 1, swap ? eslot : nullSlot))
-            return InventoryResult.itemCantBeEquipped;
+            return imported!"dmangos.clientversion".isTbc ? InventoryResult.itemUniqueEquipable
+                : InventoryResult.itemCantBeEquipped;
+        static if (imported!"dmangos.clientversion".isTbc)
+            foreach (socket; 2 .. 5)
+                if (const gem = item.enchantment(socket))
+                    if (gem in world.uniqueGemEnchantments && gemWorn(gem, swap ? eslot : nullSlot))
+                        return InventoryResult.itemUniqueEquippableSocketed;
 
         if (proto.itemClass == ItemClass.quiver)
             foreach (ubyte i; inventorySlotBagStart .. inventorySlotBagEnd)
@@ -1484,6 +1491,18 @@ final class Inventory
         }
         dest = itemPos(inventorySlotBag0, eslot);
         return InventoryResult.ok;
+    }
+
+    /// 2.4.3: whether a gem of enchantment `gem` is in a socket of something worn (but in `except`).
+    bool gemWorn(uint gem, ubyte except = nullSlot) const
+    {
+        foreach (ubyte slot; 0 .. equipmentSlotEnd)
+            if (slot != except)
+                if (const worn = slots[slot])
+                    foreach (socket; 2 .. 5)
+                        if (worn.enchantment(socket) == gem)
+                            return true;
+        return false;
     }
 
     /// Whether what is at `pos` (worn or a bag) may be taken off.
