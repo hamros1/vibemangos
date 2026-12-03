@@ -15,6 +15,29 @@ The catalog shows the shorter spellings first. Existing spellings and their abbr
 | Inspect the battleground queue | `.bg queue` |
 | See uptime and player counts | `.server status` |
 
+| Teleport to a creature, object, graveyard or flight node | `.go creature <spawn>`, `.go npc <entry>`, `.go object <spawn>`, `.go gobject <entry>`, `.go graveyard <id>`, `.go taxinode <id>` |
+| Teleport by coordinates on this map, by an offset, or back | `.go xyz <x> <y> [z]`, `.go offset <forward> [right] [up]`, `.go back` |
+| Free a stuck player | `.unstuck` |
+| Put on, take off or list auras | `.aura <spell>`, `.unaura <spell>`, `.auras` |
+| Clear one cooldown, or end combat | `.cooldown <spell>`, `.combatstop` |
+| Teach languages, professions, recipes or talents | `.character learnlangs`, `learncrafts`, `learnrecipes <profession>`, `learntalents` |
+| Return a player to level 1 | `.character resetlevel` |
+| Mail a letter, items or money | `.send mail <player> <text>`, `.send items <player> <item> [count]`, `.send money <player> <copper>` |
+| Look up areas, maps, flight nodes | `.lookup area <text>`, `.lookup map <text>`, `.lookup taxinode <text>` |
+| Manage a player's group | `.group list`, `summon`, `revive`, `remove <player>`, `leader <player>`, `disband` |
+| Put a player in a guild, or set its rank | `.guild addplayer <guild>`, `.guild setrank <rank>` |
+| List, start or stop game events | `.event list [active]`, `.event info <id>`, `.event start <id>`, `.event stop <id>` |
+
+On 2.4.3 also:
+
+| Task | Command |
+|---|---|
+| Fly anywhere, at a chosen speed | `.cheat fly [on\|off]`, `.cheat flyspeed <speed>` |
+| Give, remove or list titles | `.character settitle <title>`, `removetitle <title>`, `titles`; `.lookup title <text>` |
+| Raise every combat rating | `.debug setallratings <rating>` |
+| Test arenas one against one | `.arena testing on`, `.arena createteam <2\|3\|5> <name>`, `.arena join <2\|3\|5> [rated]`, `.arena forcestart`, `.arena end <gold\|green\|draw>` |
+| Manage arena teams and points | `.arena info`, `list`, `addmember`, `removemember`, `captain`, `rename`, `disband`, `setrating`, `resetallratings`, `points`, `addpoints` |
+
 Use `.modify hp 400` to set both health and maximum health to 400. Use
 `.modify hp 300 400` to set them separately.
 

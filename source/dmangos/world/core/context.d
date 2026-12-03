@@ -67,6 +67,7 @@ import dmangos.scripting.registry : ScriptHandle, ScriptKind, ScriptRuntime;
 import dmangos.content : scriptModules;
 import dmangos.world.instances.scripthost : InstanceScript;
 import dmangos.world.social.guild : Guilds, Guild, GuildRight;
+import dmangos.world.events.gameevents : CalendarHost;
 import dmangos.world.character.store : DeleteOptions, GuidCounters;
 import dmangos.world.objects.transports : ShipObject, mapAt, transportClock;
 import dmangos.world.data.clientdata : ClientData;
@@ -248,8 +249,11 @@ unittest
  * The server runs a single-threaded event loop, so none of this needs locking.
  */
 final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerDirectory, MapDirectory,
-    IdSource, ScriptWorld, MapWorld, CreatureLore
+    IdSource, ScriptWorld, MapWorld, CreatureLore, CalendarHost
 {
+    /// See `CalendarHost`.
+    EventCalendar eventCalendar() { return calendar; }
+
     /// How this node reaches the others of its cluster: each hook null when it runs alone (set by world/main.d;
     /// `dmangos.world.cluster.hooks`).
     private imported!"dmangos.world.cluster.hooks".ClusterHooks cluster_;

@@ -84,3 +84,44 @@ bool handleGuildDisbandCommand(Character gm)
     return true;
 }
 
+
+/// `.guild addplayer <guild>`: the selected player joins the named guild at its lowest rank, without an invitation.
+bool handleGuildAddPlayerCommand(Character gm, Rest name)
+{
+    auto target = gm.selectedCharacter(true);
+    if (target is null || name.length == 0)
+        return name.length != 0;
+    if (gm.guild.mirror.named(name) is null)
+    {
+        gm.redSystemMessage(format!"No guild %s."(name));
+        return true;
+    }
+    bool joined;
+    target.guild.commitChange({
+        if (auto g = target.guild.mirror.named(name))
+            joined = target.guild.gmJoin(g);
+    });
+    if (joined)
+    {
+        gm.greenSystemMessage(format!"%s joined %s."(target.player.data.name, name));
+        gm.gmLog(format!"added %s to guild %s"(target.player.data.name, name));
+    }
+    else
+        gm.redSystemMessage(format!"%s is in a guild already."(target.player.data.name));
+    return true;
+}
+
+/// `.guild setrank <rank>`: the selected player's rank in its guild (0 is the guild master's: `.guild` cannot give it).
+bool handleGuildSetRankCommand(Character gm, uint rank)
+{
+    auto target = gm.selectedGuildMember();
+    if (target is null)
+        return false;
+    bool set;
+    target.guild.commitChange({ set = target.guild.gmSetRank(rank); });
+    if (set)
+        gm.greenSystemMessage(format!"%s has rank %s now."(target.player.data.name, rank));
+    else
+        gm.redSystemMessage("No such rank, or it is the guild master's.");
+    return true;
+}
