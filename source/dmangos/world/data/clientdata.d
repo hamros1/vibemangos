@@ -75,7 +75,8 @@ struct CharacterFacialHairStylesEntry
     uint variationId;
 }
 
-enum characterFacialHairStylesFormat = imported!"dmangos.clientversion".isTbc ? "iiixxxxxxxx" : "iiixxxxxx"; ///
+enum characterFacialHairStylesFormat = imported!"dmangos.clientversion".isWotlk ? "iiixxxxx"
+    : imported!"dmangos.clientversion".isTbc ? "iiixxxxxxxx" : "iiixxxxxx"; ///
 
 ///
 struct ChrClassesEntry
@@ -86,7 +87,8 @@ struct ChrClassesEntry
     uint spellFamily;
 }
 
-enum chrClassesFormat = imported!"dmangos.clientversion".isTbc ? "nxixssssssssxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxix" : "nxxixssssssssxxix"; ///
+enum chrClassesFormat = imported!"dmangos.clientversion".isWotlk ? "nxixssssssssxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxixxx"
+    : imported!"dmangos.clientversion".isTbc ? "nxixssssssssxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxix" : "nxxixssssssssxxix"; ///
 
 ///
 struct ChrRacesEntry
@@ -112,7 +114,8 @@ struct CreatureDisplayInfoEntry
     float scale = 0;
 }
 
-enum creatureDisplayInfoFormat = imported!"dmangos.clientversion".isTbc ? "nixifxxxxxxxxx" : "nixifxxxxxxx"; ///
+enum creatureDisplayInfoFormat = imported!"dmangos.clientversion".isWotlk ? "nixifxxxxxxxxxxx"
+    : imported!"dmangos.clientversion".isTbc ? "nixifxxxxxxxxx" : "nixifxxxxxxx"; ///
 
 /// A `CreatureModelData.dbc` record.
 struct CreatureModelDataEntry
@@ -124,7 +127,8 @@ struct CreatureModelDataEntry
     float collisionHeight = 0;
 }
 
-enum creatureModelDataFormat = imported!"dmangos.clientversion".isTbc ? "nixxfxxxxxxxxxffxxxxxxxx" : "nixxfxxxxxxxxxff"; ///
+enum creatureModelDataFormat = imported!"dmangos.clientversion".isWotlk ? "nixxfxxxxxxxxxffxxxxxxxxxxxx"
+    : imported!"dmangos.clientversion".isTbc ? "nixxfxxxxxxxxxffxxxxxxxx" : "nixxfxxxxxxxxxff"; ///
 
 /// `EmotesText.dbc`: what a text emote (/wave) animates.
 struct EmotesTextEntry
@@ -164,7 +168,7 @@ struct EmotesEntry
 enum emotesFormat = imported!"dmangos.clientversion".isTbc ? "nxxiiix" : "nxxiiix"; ///
 
 /// Number of item slots in a starting outfit.
-enum maxOutfitItems = 12;
+enum maxOutfitItems = imported!"dmangos.clientversion".isWotlk ? 24 : 12; /// (3.3.5a's outfits have 24)
 
 /**
  * In the 1.12 file, race, class, gender and outfit are four one-byte fields.
@@ -186,7 +190,8 @@ struct CharStartOutfitEntry
     }
 }
 
-enum charStartOutfitFormat = "dbbbbiiiiiiiiiiiixxxxxxxxxxxxxxxxxxxxxxxx"; /// 41 fields, 152 bytes
+enum charStartOutfitFormat = imported!"dmangos.clientversion".isWotlk ? "dbbbbiiiiiiiiiiiiiiiiiiiiiiiixxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" // 3.3.5a: 77 fields, 296 bytes
+    : "dbbbbiiiiiiiiiiiixxxxxxxxxxxxxxxxxxxxxxxx"; /// 41 fields, 152 bytes
 
 ///
 struct FactionEntry
@@ -217,7 +222,8 @@ struct FactionEntry
     }
 }
 
-enum factionFormat = imported!"dmangos.clientversion".isTbc ? "niiiiiiiiiiiiiiiiiixxxxssssssssxxxxxxxxxxxxxxxxxxxxxx" : "niiiiiiiiiiiiiiiiiissssssssxxxxxxxxxx"; ///
+enum factionFormat = imported!"dmangos.clientversion".isWotlk ? "niiiiiiiiiiiiiiiiiixxxxssssssssxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    : imported!"dmangos.clientversion".isTbc ? "niiiiiiiiiiiiiiiiiixxxxssssssssxxxxxxxxxxxxxxxxxxxxxx" : "niiiiiiiiiiiiiiiiiissssssssxxxxxxxxxx"; ///
 
 /// `Lock.dbc`: what opens a lock, case by case (a key item, or a lock type and its skill).
 struct LockEntry
@@ -254,7 +260,8 @@ struct ItemRandomSuffixEntry
 }
 
 /// ditto
-enum itemRandomSuffixFormat = "nxxxxxxxxxxxxxxxxxxiiiiii";
+enum itemRandomSuffixFormat = imported!"dmangos.clientversion".isWotlk ? "nxxxxxxxxxxxxxxxxxxiiixxiiixx" // (3.3.5a: five of each)
+    : "nxxxxxxxxxxxxxxxxxxiiiiii";
 
 /// 2.4.3's `CharTitles.dbc`: a title, and its bit in the known titles.
 struct CharTitlesEntry
@@ -288,7 +295,8 @@ struct ItemExtendedCostEntry
 }
 
 /// ditto
-enum itemExtendedCostFormat = "niiiiiiiiiiiii";
+enum itemExtendedCostFormat = imported!"dmangos.clientversion".isWotlk ? "niixiiiiiiiiiiix" // (3.3.5a: the arena bracket, the purchase group)
+    : "niiiiiiiiiiiii";
 
 /// 2.4.3's `RandPropPoints.dbc`: by item level, the points of its epic, rare and uncommon items, five slots each.
 struct RandPropPointsEntry
@@ -314,7 +322,9 @@ struct SpellItemEnchantmentEntry
     uint condition;  /// 2.4.3's: a meta gem's condition (`SpellItemEnchantmentCondition.dbc`; 1.12: none, 0)
 }
 
-enum spellItemEnchantmentFormat = imported!"dmangos.clientversion".isTbc ? "niiiiiixxxiiixxxxxxxxxxxxxxxxxiixi" : "niiiiiixxxiiixxxxxxxxxiiz"; ///
+/// (3.3.5a's: charges first; its effects' maximum points; then the source item, its skill and level after the condition)
+enum spellItemEnchantmentFormat = imported!"dmangos.clientversion".isWotlk ? "nxiiiiiixxxiiixxxxxxxxxxxxxxxxxiixixxx"
+    : imported!"dmangos.clientversion".isTbc ? "niiiiiixxxiiixxxxxxxxxxxxxxxxxiixi" : "niiiiiixxxiiixxxxxxxxxiiz"; ///
 
 /// 2.4.3's `SpellItemEnchantmentCondition.dbc`: what a meta gem asks of the gems worn, up to five rules: the count of
 /// gems of `color` (1 meta, 2 red, 3 yellow, 4 blue) less than (2), more than (3) or at least (5) that of
@@ -454,7 +464,8 @@ struct SpellRangeEntry
     uint flags;
 }
 
-enum spellRangeFormat = imported!"dmangos.clientversion".isTbc ? "nffixxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" : "nffixxxxxxxxxxxxxxxxxx"; ///
+/// (3.3.5a's: a hostile and a friendly minimum and maximum: the hostile ones)
+enum spellRangeFormat = imported!"dmangos.clientversion".isWotlk ? "nfxfxixxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" : imported!"dmangos.clientversion".isTbc ? "nffixxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" : "nffixxxxxxxxxxxxxxxxxx"; ///
 
 /// A `GameObjectDisplayInfo.dbc` record's bounds (2.4.3's: 1.12's has none): the box around the model, in its own
 /// frame, from which the client measures a use (`CGGameObject_C_TypeBase::CheckRange`).
@@ -465,7 +476,7 @@ struct GameObjectDisplayEntry
     float[3] boxMax;
 }
 
-enum gameObjectDisplayFormat = "nxxxxxxxxxxxffffff"; ///
+enum gameObjectDisplayFormat = imported!"dmangos.clientversion".isWotlk ? "nxxxxxxxxxxxffffffx" : "nxxxxxxxxxxxffffff"; ///
 
 /// A `SpellRadius.dbc` record.
 struct SpellRadiusEntry
@@ -485,7 +496,8 @@ struct SkillLineEntry
     uint spellIcon;
 }
 
-enum skillLineFormat = imported!"dmangos.clientversion".isTbc ? "nixssssssssxxxxxxxxxxxxxxxxxxxxxxxxxxi" : "nixssssssssxxxxxxxxxxi"; ///
+enum skillLineFormat = imported!"dmangos.clientversion".isWotlk ? "nixssssssssxxxxxxxxxxxxxxxxxxxxxxxxxxixxxxxxxxxxxxxxxxxx"
+    : imported!"dmangos.clientversion".isTbc ? "nixssssssssxxxxxxxxxxxxxxxxxxxxxxxxxxi" : "nixssssssssxxxxxxxxxxi"; ///
 
 ///
 struct SkillLineAbilityEntry
@@ -503,7 +515,8 @@ struct SkillLineAbilityEntry
     uint reqTrainPoints;
 }
 
-enum skillLineAbilityFormat = imported!"dmangos.clientversion".isTbc ? "niiiixxiiiiixxi" : "niiiixxiiiiixxi"; ///
+enum skillLineAbilityFormat = imported!"dmangos.clientversion".isWotlk ? "niiiixxiiiiixxz" // (3.3.5a: no training points)
+    : imported!"dmangos.clientversion".isTbc ? "niiiixxiiiiixxi" : "niiiixxiiiiixxi"; ///
 
 ///
 struct SkillRaceClassInfoEntry
@@ -544,7 +557,8 @@ struct TalentEntry
     uint dependsOnSpell;
 }
 
-enum talentFormat = imported!"dmangos.clientversion".isTbc ? "niiiiiiiixxxxixxixxxi" : "niiiiiiiixxxxixxixxxi"; ///
+enum talentFormat = imported!"dmangos.clientversion".isWotlk ? "niiiiiiiixxxxixxixxxixx" // (3.3.5a: and two category masks)
+    : imported!"dmangos.clientversion".isTbc ? "niiiiiiiixxxxixxixxxi" : "niiiiiiiixxxxixxixxxi"; ///
 
 /// An item set (`ItemSet.dbc`): its bonus spells and how many of its items each needs.
 struct ItemSetEntry
@@ -566,7 +580,8 @@ struct TalentTabEntry
     uint tabPage;
 }
 
-enum talentTabFormat = imported!"dmangos.clientversion".isTbc ? "nxxxxxxxxxxxxxxxxxxxiix" : "nxxxxxxxxxxxiix"; ///
+enum talentTabFormat = imported!"dmangos.clientversion".isWotlk ? "nxxxxxxxxxxxxxxxxxxxixix" // (3.3.5a: a pet talent category before the order)
+    : imported!"dmangos.clientversion".isTbc ? "nxxxxxxxxxxxxxxxxxxxiix" : "nxxxxxxxxxxxiix"; ///
 
 /// A `Map.dbc` record.
 struct MapEntry
@@ -613,7 +628,9 @@ struct MapEntry
     }
 }
 
-enum mapFormat = imported!"dmangos.clientversion".isTbc ? "nxixssssssssxxxxxxxxxxxxxxxixxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxixxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxiffiixxi" : "nxixssssssssxxxxxxxixxxxxxxxxxxxxxxxxxixxxzzzzzz"; ///
+/// (3.3.5a's: no multimap column, its reset times in MapDifficulty.dbc)
+enum mapFormat = imported!"dmangos.clientversion".isWotlk ? "nxixxssssssssxxxxxxxxxizxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxiffzzxixx"
+    : imported!"dmangos.clientversion".isTbc ? "nxixssssssssxxxxxxxxxxxxxxxixxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxixxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxiffiixxi" : "nxixssssssssxxxxxxxixxxxxxxxxxxxxxxxxxixxxzzzzzz"; ///
 
 /// What kind of map a `Map.dbc` record is.
 enum MapType : uint
@@ -639,7 +656,8 @@ struct AreaTableEntry
     uint liquidTypeOverride;
 }
 
-enum areaTableFormat = imported!"dmangos.clientversion".isTbc ? "niiiixxxxxissssssssxxxxxxxxxiixxxxx" : "niiiixxxxxissssssssxixxxi"; ///
+enum areaTableFormat = imported!"dmangos.clientversion".isWotlk ? "niiiixxxxxissssssssxxxxxxxxxiixxxxxx" // (3.3.5a: four liquids, the first the override)
+    : imported!"dmangos.clientversion".isTbc ? "niiiixxxxxissssssssxxxxxxxxxiixxxxx" : "niiiixxxxxissssssssxixxxi"; ///
 
 /// `AreaTrigger.dbc`: a sphere (radius) or a box the client reports entering.
 struct AreaTriggerEntry
@@ -718,7 +736,8 @@ struct CreatureFamilyEntry
     string name;
 }
 
-enum creatureFamilyFormat = imported!"dmangos.clientversion".isTbc ? "nfifiiiisxxxxxxxxxxxxxxxxx" : "nfifiiiisxxxxxxxxx"; ///
+enum creatureFamilyFormat = imported!"dmangos.clientversion".isWotlk ? "nfifiiiixxsxxxxxxxxxxxxxxxxx" // (3.3.5a: the pet talent type and category before the name)
+    : imported!"dmangos.clientversion".isTbc ? "nfifiiiisxxxxxxxxxxxxxxxxx" : "nfifiiiisxxxxxxxxx"; ///
 
 ///
 struct DurabilityCostsEntry
@@ -747,7 +766,8 @@ struct LiquidTypeEntry
     uint spellId;
 }
 
-enum liquidTypeFormat = imported!"dmangos.clientversion".isTbc ? "niii" : "niii"; ///
+/// 3.3.5a's: its sound bank as the type (0 water, 1 ocean, 2 magma, 3 slime: not 2.4.3's numbers), no liquid id
+enum liquidTypeFormat = imported!"dmangos.clientversion".isWotlk ? "nzxxixixxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" : imported!"dmangos.clientversion".isTbc ? "niii" : "niii";
 
 /// `WMOAreaTableEntry`: the area a building group belongs to.
 struct WmoAreaTableEntry
@@ -816,7 +836,7 @@ struct WorldMapAreaEntry
 }
 
 /// ditto
-enum worldMapAreaFormat = "niixxxxxi";
+enum worldMapAreaFormat = imported!"dmangos.clientversion".isWotlk ? "niixxxxxixx" : "niixxxxxi"; /// (3.3.5a: two more at the end)
 
 /// Whether `map` is a continent: Eastern Kingdoms and Kalimdor, and 2.4.3's Outland (530; CMaNGOS-tbc
 /// `MapEntry::IsContinent`).

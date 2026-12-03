@@ -1,7 +1,8 @@
 /**
  * Loads a 2.4.3 client's DBC files (the extractor's output) with the 2.4.3 build's formats, and prints what it
  * found: every table read whole, its records the size the format says, and a few values to see (docs/VERSIONS.md).
- * check.sh builds and runs it, with `-version=ClientTbc`, when 2.4.3 data is there (`TBC_CLIENT_DATA`).
+ * check.sh builds and runs it, with `-version=ClientTbc`, when 2.4.3 data is there (`TBC_CLIENT_DATA`); and with
+ * `-version=ClientWotlk` on a 3.3.5a client's (`WOTLK_CLIENT_DATA`), which has the same races, factions and Outland.
  *
  *     dmd -version=Have_dmangos -version=ClientTbc -Isource -i=dmangos tools/tbcdata.d -of=tbcdata && ./tbcdata DATA
  */

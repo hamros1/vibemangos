@@ -33,37 +33,120 @@ shared static this()
         foreach (i; 0 .. 3)
             one(name ~ cast(char)('1' + i), first + i, kind);
     }
-    one("Id", 0); one("Category", 1); one("Dispel", 3); one("Mechanic", 4); one("Attributes", 5);
-    one("AttributesEx", 6); one("AttributesEx2", 7); one("AttributesEx3", 8); one("AttributesEx4", 9);
-    one("Stances", 12); one("StancesNot", 13); one("Targets", 14); one("TargetCreatureType", 15);
-    one("RequiresSpellFocus", 16); one("FacingCasterFlags", 17); one("CasterAuraState", 18); one("TargetAuraState", 19); one("CastingTimeIndex", 22);
-    one("RecoveryTime", 23); one("CategoryRecoveryTime", 24); one("InterruptFlags", 25); one("AuraInterruptFlags", 26);
-    one("ChannelInterruptFlags", 27); one("ProcFlags", 28); one("ProcChance", 29); one("ProcCharges", 30);
-    one("MaxLevel", 31); one("BaseLevel", 32); one("SpellLevel", 33); one("DurationIndex", 34); one("PowerType", 35);
-    one("ManaCost", 36); one("ManaCostPerlevel", 37); one("ManaPerSecond", 38); one("ManaPerSecondPerLevel", 39);
-    one("RangeIndex", 40); one("Speed", 41, 'f'); one("StackAmount", 43); one("Totem1", 44); one("Totem2", 45);
-    foreach (i; 0 .. 8)
+    // 3.3.5a's Spell.dbc (build 12340, 234 fields): each column where the client's `SpellRec` has it (baaronz/decomp
+    // WoW/Source/DB/Rec/SpellRec.h; a localized string 17 columns), generated from it. Two shapeshift masks, three
+    // family words, two visuals: the first ones. Neither dice field is left in 3.3.5a.
+    static if (imported!"dmangos.clientversion".isWotlk)
     {
-        one("Reagent" ~ cast(char)('1' + i), 46 + i, 's');
-        one("ReagentCount" ~ cast(char)('1' + i), 54 + i);
+        one("Id", 0, 'u');
+        one("Category", 1, 'u');
+        one("Dispel", 2, 'u');
+        one("Mechanic", 3, 'u');
+        one("Attributes", 4, 'u');
+        one("AttributesEx", 5, 'u');
+        one("AttributesEx2", 6, 'u');
+        one("AttributesEx3", 7, 'u');
+        one("AttributesEx4", 8, 'u');
+        one("Stances", 12, 'u');
+        one("StancesNot", 14, 'u');
+        one("Targets", 16, 'u');
+        one("TargetCreatureType", 17, 'u');
+        one("RequiresSpellFocus", 18, 'u');
+        one("FacingCasterFlags", 19, 'u');
+        one("CasterAuraState", 20, 'u');
+        one("TargetAuraState", 21, 'u');
+        one("CastingTimeIndex", 28, 'u');
+        one("RecoveryTime", 29, 'u');
+        one("CategoryRecoveryTime", 30, 'u');
+        one("InterruptFlags", 31, 'u');
+        one("AuraInterruptFlags", 32, 'u');
+        one("ChannelInterruptFlags", 33, 'u');
+        one("ProcFlags", 34, 'u');
+        one("ProcChance", 35, 'u');
+        one("ProcCharges", 36, 'u');
+        one("MaxLevel", 37, 'u');
+        one("BaseLevel", 38, 'u');
+        one("SpellLevel", 39, 'u');
+        one("DurationIndex", 40, 'u');
+        one("PowerType", 41, 'u');
+        one("ManaCost", 42, 'u');
+        one("ManaCostPerlevel", 43, 'u');
+        one("ManaPerSecond", 44, 'u');
+        one("ManaPerSecondPerLevel", 45, 'u');
+        one("RangeIndex", 46, 'u');
+        one("Speed", 47, 'f');
+        one("StackAmount", 49, 'u');
+        one("EquippedItemClass", 68, 's');
+        one("EquippedItemSubClassMask", 69, 's');
+        one("SpellVisual", 131, 'u');
+        one("SpellIconID", 133, 'u');
+        one("SpellName", 136, 't');
+        one("ManaCostPercentage", 204, 'u');
+        one("StartRecoveryCategory", 205, 'u');
+        one("StartRecoveryTime", 206, 'u');
+        one("MaxTargetLevel", 207, 'u');
+        one("SpellFamilyName", 208, 'u');
+        one("SpellFamilyFlags", 209, 'q');
+        one("MaxAffectedTargets", 212, 'u');
+        one("DmgClass", 213, 'u');
+        one("PreventionType", 214, 'u');
+        one("School", 225, 'm');
+        one("Totem1", 50); one("Totem2", 51);
+        foreach (i; 0 .. 8) { one("Reagent" ~ cast(char)('1' + i), 52 + i, 's'); one("ReagentCount" ~ cast(char)('1' + i), 60 + i); }
+        three("Effect", 71, 'u');
+        three("EffectDieSides", 74, 's');
+        three("EffectRealPointsPerLevel", 77, 'f');
+        three("EffectBasePoints", 80, 's');
+        three("EffectMechanic", 83, 'u');
+        three("EffectImplicitTargetA", 86, 'u');
+        three("EffectImplicitTargetB", 89, 'u');
+        three("EffectRadiusIndex", 92, 'u');
+        three("EffectApplyAuraName", 95, 'u');
+        three("EffectAmplitude", 98, 'u');
+        three("EffectMultipleValue", 101, 'f');
+        three("EffectChainTarget", 104, 'u');
+        three("EffectItemType", 107, 'u');
+        three("EffectMiscValue", 110, 's');
+        three("EffectMiscValueB", 113, 's');
+        three("EffectTriggerSpell", 116, 'u');
+        three("EffectPointsPerComboPoint", 119, 'f');
+        three("DmgMultiplier", 216, 'f');
+        three("EffectBaseDice", 0, 'z'); three("EffectDicePerLevel", 0, 'z'); // (3.3.5a has neither)
     }
-    one("EquippedItemClass", 62, 's'); one("EquippedItemSubClassMask", 63, 's');
-    three("Effect", 65); three("EffectDieSides", 68, 's'); three("EffectBaseDice", 71);
-    three("EffectDicePerLevel", 74, 'f'); three("EffectRealPointsPerLevel", 77, 'f'); three("EffectBasePoints", 80, 's');
-    three("EffectMechanic", 83); three("EffectImplicitTargetA", 86); three("EffectImplicitTargetB", 89);
-    three("EffectRadiusIndex", 92); three("EffectApplyAuraName", 95); three("EffectAmplitude", 98);
-    three("EffectMultipleValue", 101, 'f'); three("EffectChainTarget", 104); three("EffectItemType", 107);
-    three("EffectMiscValue", 110, 's'); three("EffectMiscValueB", 113, 's'); three("EffectTriggerSpell", 116); three("EffectPointsPerComboPoint", 119, 'f');
-    one("SpellVisual", 122); one("SpellIconID", 124); one("SpellName", 127, 't'); one("ManaCostPercentage", 195);
-    one("StartRecoveryCategory", 196); one("StartRecoveryTime", 197); one("MaxTargetLevel", 198);
-    one("SpellFamilyName", 199); one("SpellFamilyFlags", 200, 'q'); one("MaxAffectedTargets", 202); one("DmgClass", 203);
-    one("PreventionType", 204); three("DmgMultiplier", 206, 'f'); one("School", 215, 'm');
+    else
+    {
+        one("Id", 0); one("Category", 1); one("Dispel", 3); one("Mechanic", 4); one("Attributes", 5);
+        one("AttributesEx", 6); one("AttributesEx2", 7); one("AttributesEx3", 8); one("AttributesEx4", 9);
+        one("Stances", 12); one("StancesNot", 13); one("Targets", 14); one("TargetCreatureType", 15);
+        one("RequiresSpellFocus", 16); one("FacingCasterFlags", 17); one("CasterAuraState", 18); one("TargetAuraState", 19); one("CastingTimeIndex", 22);
+        one("RecoveryTime", 23); one("CategoryRecoveryTime", 24); one("InterruptFlags", 25); one("AuraInterruptFlags", 26);
+        one("ChannelInterruptFlags", 27); one("ProcFlags", 28); one("ProcChance", 29); one("ProcCharges", 30);
+        one("MaxLevel", 31); one("BaseLevel", 32); one("SpellLevel", 33); one("DurationIndex", 34); one("PowerType", 35);
+        one("ManaCost", 36); one("ManaCostPerlevel", 37); one("ManaPerSecond", 38); one("ManaPerSecondPerLevel", 39);
+        one("RangeIndex", 40); one("Speed", 41, 'f'); one("StackAmount", 43); one("Totem1", 44); one("Totem2", 45);
+        foreach (i; 0 .. 8)
+        {
+            one("Reagent" ~ cast(char)('1' + i), 46 + i, 's');
+            one("ReagentCount" ~ cast(char)('1' + i), 54 + i);
+        }
+        one("EquippedItemClass", 62, 's'); one("EquippedItemSubClassMask", 63, 's');
+        three("Effect", 65); three("EffectDieSides", 68, 's'); three("EffectBaseDice", 71);
+        three("EffectDicePerLevel", 74, 'f'); three("EffectRealPointsPerLevel", 77, 'f'); three("EffectBasePoints", 80, 's');
+        three("EffectMechanic", 83); three("EffectImplicitTargetA", 86); three("EffectImplicitTargetB", 89);
+        three("EffectRadiusIndex", 92); three("EffectApplyAuraName", 95); three("EffectAmplitude", 98);
+        three("EffectMultipleValue", 101, 'f'); three("EffectChainTarget", 104); three("EffectItemType", 107);
+        three("EffectMiscValue", 110, 's'); three("EffectMiscValueB", 113, 's'); three("EffectTriggerSpell", 116); three("EffectPointsPerComboPoint", 119, 'f');
+        one("SpellVisual", 122); one("SpellIconID", 124); one("SpellName", 127, 't'); one("ManaCostPercentage", 195);
+        one("StartRecoveryCategory", 196); one("StartRecoveryTime", 197); one("MaxTargetLevel", 198);
+        one("SpellFamilyName", 199); one("SpellFamilyFlags", 200, 'q'); one("MaxAffectedTargets", 202); one("DmgClass", 203);
+        one("PreventionType", 204); three("DmgMultiplier", 206, 'f'); one("School", 215, 'm');
+    }
     one("AttributesServerside", 0, 'z');
     tbcSpellColumns = cast(immutable) c;
 }
 
-/// The fields of 2.4.3's Spell.dbc.
-enum uint tbcSpellFields = 216;
+/// The fields of this build's Spell.dbc: 2.4.3's (or 3.3.5a's, 234).
+enum uint tbcSpellFields = imported!"dmangos.clientversion".isWotlk ? 234 : 216;
 
 /// The column names a `SELECT a, b, ... FROM spell_template` query reads, in order.
 string[] queryColumns(string query) pure @safe

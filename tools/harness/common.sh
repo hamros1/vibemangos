@@ -11,6 +11,8 @@ MARIADB_ROOT="${MARIADB_ROOT:-$HOME/dmangos-server/mariadb}"
 #                    by hand for now; its world server, bin/worldserver-tbc, does not run yet)
 # TBC_CLIENT_DATA   a 2.4.3 client's extracted data (the extractor's output), checked to load if it is there
 TBC_CLIENT_DATA="${TBC_CLIENT_DATA:-$HOME/dmangos-server/data-2.4.3}"
+# WOTLK_CLIENT_DATA a 3.3.5a client's extracted data (its DBC files), checked to load if it is there
+WOTLK_CLIENT_DATA="${WOTLK_CLIENT_DATA:-$HOME/dmangos-server/data-3.3.5a}"
 CLIENT_VERSION="${DMANGOS_CLIENT_VERSION:-1.12}"
 case "$CLIENT_VERSION" in
     1.12) LOGIN_DB_NAME=classicrealmd CHARACTER_DB_NAME=classiccharacters WORLD_DB_NAME=classicmangos
