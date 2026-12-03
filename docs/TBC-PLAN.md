@@ -133,6 +133,14 @@ From the 2.4.3 DBC files first, and the cores to cross-check them. The phase is 
     scripts need a table per version (M–L).
   - Pet scaling auras (M). Pet loyalty and training points still exist in 2.4.3; pet talents do not (3.0).
 
+**Status (2026-12-03).** Done: the gt tables (crit, dodge, spell crit, regen, armor, glance, rage), the grey level,
+Outland kill XP, the quest XP divisors, rested XP (unchanged), the diminishing returns groups (the PvP cap is 10 s,
+CMaNGOS-tbc's; still to check), read mail's 30 days, the auction lengths and deposit, the Draenei language, the ghost
+entrances and reset times from Map.dbc, `EffectMiscValueB`, the summons through SummonProperties, the channelled
+targets, the new effects and aura types as their spells come (`applyTbcEffect`, the auras named in `spells/ids.d`),
+the class scripts' 2.4.3 ids and family flags found so far (`spells/classspells.d`). Not yet: pet scaling (the passive auras 34902 and the others, whose
+amounts are a core's estimates: they want primary sources first), `TotemCategory` and AttributesEx5/6.
+
 ## Phase 4: 2.x's own features
 
 Each is its own project. Roughly in the order players meet them:
