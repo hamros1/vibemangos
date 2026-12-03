@@ -174,6 +174,8 @@ bool runHonorMaintenance(WorldContext context)
     }
     db.foldHonorPoints(honorDayPlus(thisWeek, -7));
     db.setNextHonorMaintenance(honorDayPlus(thisWeek, 7));
+    static if (imported!"dmangos.clientversion".isTbc) // 2.4.3: the week's arena points, on the same day
+        imported!"dmangos.world.social.arenaresults".distributeArenaPoints(context);
     context.settleWrites();
     context.honorMaintained();
     info!"honor: %s week(s) reckoned, %s standing place(s); the next maintenance is on %s"(weeks, ranked,
