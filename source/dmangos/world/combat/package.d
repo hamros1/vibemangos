@@ -190,7 +190,12 @@ struct Fighter
         rangedTakenFlat = auras.total(AuraType.modRangedDamageTaken);
         meleeTakenFlat = auras.total(AuraType.modMeleeDamageTaken);
         weaponTaken = [auras.multiplier(AuraType.modMeleeDamageTakenPct), auras.multiplier(AuraType.modRangedDamageTakenPct)];
+        // 2.4.3's `MOD_ATTACKER_MELEE_CRIT_DAMAGE` (203), `_RANGED_` (204): its attackers' crits do that percent more
+        static if (imported!"dmangos.clientversion".isTbc)
+            attackerCritDamage = [auras.total(AuraType.modAttackerMeleeCritDamage),
+                auras.total(AuraType.modAttackerRangedCritDamage)];
     }
+    int[2] attackerCritDamage; /// 2.4.3: percent more a melee and a ranged crit on it does (auras 203, 204)
     float[mechanics] mechanicResist = 0; /// percent more often it resists spells of each mechanic (`MOD_MECHANIC_RESISTANCE`)
     uint creatureType = creatureTypeHumanoid; /// `CreatureType` (a player is a humanoid)
     bool stealthed;            /// under a `MOD_STEALTH` aura (Stealth, Prowl)
@@ -989,7 +994,8 @@ MeleeDamage calculateMeleeDamage(const Fighter attacker, const Fighter victim, A
         d.hitInfo |= HitInfo.criticalHit;
         d.targetState = VictimState.normal;
         d.damage *= 2 * critVersusFactor(attacker, victim) // a critical attack does double (the Slaying talents more)
-            * resilienceCritFactor(victim.resilience[type == AttackType.ranged ? 1 : 0]);
+            * resilienceCritFactor(victim.resilience[type == AttackType.ranged ? 1 : 0])
+            * (1 + victim.attackerCritDamage[type == AttackType.ranged ? 1 : 0] / 100.0f); // (2.4.3's 203, 204)
         break;
     case MeleeHitOutcome.parry:
         d.targetState = VictimState.parry;

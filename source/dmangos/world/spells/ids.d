@@ -146,7 +146,7 @@ enum SpellEffect : uint
     pullTowards = 124, // SPELL_EFFECT_PULL_TOWARDS
     modifyThreatPercent = 125, // SPELL_EFFECT_MODIFY_THREAT_PERCENT
     n126 = 126, // SPELL_EFFECT_126
-    n127 = 127, // SPELL_EFFECT_127
+    prospecting = 127, // 2.4.3's SPELL_EFFECT_PROSPECTING (1.12: unused)
     applyAreaAuraFriend = 128, // SPELL_EFFECT_APPLY_AREA_AURA_FRIEND
     applyAreaAuraEnemy = 129, // SPELL_EFFECT_APPLY_AREA_AURA_ENEMY
     // 2.4.3's (CMaNGOS-tbc `SpellEffectDefines.h`); none of 1.12's spells has them

@@ -140,8 +140,8 @@ Each is its own project. Roughly in the order players meet them:
 | feature | size | status |
 |---|---|---|
 | flying (mounts, flight form, the can-fly order, ascend/descend) | M | done (phase 3) |
-| combat ratings, expertise, resilience, haste | L | done; MOD_RATING_FROM_STAT (220) and the attacker's crit damage auras (203–205) are not |
-| sockets, gems, meta gems, Jewelcrafting, Prospecting | L | sockets and gems done (`CMSG_SOCKET_GEMS`, the sockets' bonus); a meta gem works while its condition holds (`SpellItemEnchantmentCondition.dbc`); not yet: a unique gem worn in another item, Prospecting |
+| combat ratings, expertise, resilience, haste | L | done, with MOD_RATING_FROM_STAT (220) and the attackers' crit damage auras (203–205) |
+| sockets, gems, meta gems, Jewelcrafting, Prospecting | L | sockets and gems done (`CMSG_SOCKET_GEMS`, the sockets' bonus); a meta gem works while its condition holds (`SpellItemEnchantmentCondition.dbc`); Prospecting done; not yet: a unique gem worn in another item |
 | random suffix items | M | done |
 | extended cost vendors (honor, arena points, badges) | M | done; a personal arena rating is refused until arena teams exist |
 | honor as a currency, no ranks | M–L | done; the kill formula is the two cores' estimate |
@@ -149,7 +149,7 @@ Each is its own project. Roughly in the order players meet them:
 | titles | M | done: known and chosen, a quest's title; not yet given: the PvP ranks' (CharTitles 1–28) and arenas' |
 | heroic difficulty, binds per difficulty | L | done: the difficulty (`MSG_SET_DUNGEON_DIFFICULTY`, the group's), heroic copies with their `spawnMask` and `HeroicEntry` templates, binds per difficulty, daily lockouts, the portal's level 70, keys and quest. Not yet: a heroic copy binds on entering (as a raid), not on its first boss; a group member on another node hears of a change at its next group list |
 | arena teams, charters, queue, rating, points | L | |
-| guild bank | L | done: tabs bought and named, gold put in and taken (a rank's right and gold a day), items put in, taken (a rank's items a day per tab) and moved within the bank, each rank's rights per tab, the logs, the tabs' texts. Not yet: repairs paid from the bank's gold; a move onto a different item in the bags (refused) |
+| guild bank | L | done: tabs bought and named, gold put in and taken (a rank's right and gold a day), items put in, taken (a rank's items a day per tab) and moved within the bank, each rank's rights per tab, the logs, the tabs' texts. Repairs paid from the bank's gold (the rank's repair right, its gold a day). Not yet: a move onto a different item in the bags (refused) |
 | the LFG tool | L | |
 
 ## To check with the real client

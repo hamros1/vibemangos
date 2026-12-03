@@ -271,6 +271,21 @@ final class Professions
     }
 
     /**
+     * 2.4.3's `SPELL_EFFECT_PROSPECTING` on the player's ore `itemGuid`: one that may be prospected (`ITEM_FLAG_
+     * PROSPECTABLE`), five of it, opens into its `prospecting_loot_template`; five are used up when it is
+     * released (CMaNGOS-tbc `EffectProspecting`, `Loot::Release`). (Its skill rises only where a realm's
+     * configuration says so: not here.)
+     */
+    package(dmangos.world) void prospectItem(ulong itemGuid)
+    {
+        enum uint itemFlagProspectable = 0x40000, oreUsed = 5;
+        auto item = me.trading.itemByGuid(itemGuid);
+        if (item is null || !(item.proto.flags & itemFlagProspectable) || item.count < oreUsed)
+            return;
+        me.looting.showItemLoot(item, false, true);
+    }
+
+    /**
      * `SPELL_EFFECT_OPEN_LOCK` on the player's item `itemGuid` (a lockbox): its lock opened, the lockpicking
      * skill may rise (not with a key, and once: not while its loot is open), the item is unlocked and its loot
      * opens.

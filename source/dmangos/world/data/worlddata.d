@@ -965,12 +965,7 @@ final class WorldData
         }
         foreach (row; world.query!"SELECT faction, quest_rate, creature_rate, spell_rate FROM reputation_reward_rate"())
             reputationRates[row.get!uint(0)] = [row.get!float(1), row.get!float(2), row.get!float(3)];
-        static foreach (table; [["creature", "creature"], ["reference", "reference"], ["gameobject", "gameObject"],
-                ["item", "item"], ["fishing", "fishing"], ["skinning", "skinning"], ["pickpocketing", "pickpocketing"], ["mail", "mail"],
-                ["disenchant", "disenchant"]])
-            foreach (row; world.query!("SELECT " ~ lootColumns ~ " FROM " ~ table[0] ~ "_loot_template")())
-                __traits(getMember, loot, table[1]).add(row.get!uint(0), lootRow(row.get!uint(1), row.get!float(2),
-                    row.get!uint(3), row.get!int(4), row.get!uint(5), row.get!uint(6)));
+        loadLootTables(world);
         foreach (row; world.query!"SELECT entry, skill FROM skill_fishing_base_level"())
             fishingBaseSkill[row.get!uint(0)] = row.get!int(1);
         foreach (row; world.query!"SELECT id, ghost_loc, link_kind, faction FROM game_graveyard_zone"())
@@ -1494,6 +1489,19 @@ final class WorldData
             }
         }
         return met;
+    }
+
+    /// The `*_loot_template` tables (2.4.3's `prospecting_loot_template` too).
+    void loadLootTables(MySqlConnection world)
+    {
+        enum string[2][] tables = [["creature", "creature"], ["reference", "reference"], ["gameobject", "gameObject"],
+            ["item", "item"], ["fishing", "fishing"], ["skinning", "skinning"], ["pickpocketing", "pickpocketing"],
+            ["mail", "mail"], ["disenchant", "disenchant"]]
+            ~ (imported!"dmangos.clientversion".isTbc ? [["prospecting", "prospecting"]] : []);
+        static foreach (table; tables)
+            foreach (row; world.query!("SELECT " ~ lootColumns ~ " FROM " ~ table[0] ~ "_loot_template")())
+                __traits(getMember, loot, table[1]).add(row.get!uint(0), lootRow(row.get!uint(1), row.get!float(2),
+                    row.get!uint(3), row.get!int(4), row.get!uint(5), row.get!uint(6)));
     }
 
     void loadTeleports(MySqlConnection world, const ClientData client)

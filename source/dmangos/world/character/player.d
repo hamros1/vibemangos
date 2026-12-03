@@ -1406,6 +1406,18 @@ private:
         stats = computeStats(input);
         static if (imported!"dmangos.clientversion".isTbc)
         {
+            // `MOD_RATING_FROM_STAT` (220): its ratings (a bit each in its misc value) gain a percent of the stat
+            // its second misc value names (CMaNGOS-tbc `Player::UpdateRating`)
+            foreach (aura; auras.list)
+                foreach (k; 0 .. 3)
+                    if ((aura.effects & (1 << k)) && aura.type(k) == AuraType.modRatingFromStat)
+                    {
+                        const stat = aura.spell.casting.miscValueB[k];
+                        if (stat >= 0 && stat < 5)
+                            foreach (cr; 0 .. combatRatings)
+                                if (aura.misc(k) & (1 << cr))
+                                    stats.ratings[cr] += cast(int)(stats.stats[stat] * aura.amount[k] / 100.0f);
+                    }
             foreach (cr; 0 .. combatRatings)
                 values.set!PLAYER_FIELD_COMBAT_RATING_1(cr, cast(uint)(stats.ratings[cr] > 0 ? stats.ratings[cr] : 0));
             // 2.4.3's haste rating: the attacks that much faster (CMaNGOS-tbc `ApplyRatingMod`'s attack time percent)

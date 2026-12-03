@@ -347,11 +347,12 @@ package(dmangos.world):
      * goes into the bags (lost where it does not fit) and the item is destroyed all the same (CMaNGOS
      * `Loot::Release`, `LOOT_DISENCHANTING`).
      */
-    package void showItemLoot(Item item, bool disenchanting = false)
+    package void showItemLoot(Item item, bool disenchanting = false, bool prospecting = false)
     {
         const proto = item.proto;
         const guid = item.fullGuid;
         auto loot = itemLoots.get(guid, null);
+        disenchanting |= prospecting; // (2.4.3's prospecting: as disenchanting, five of the ore used up)
         if (loot !is null && disenchanting)
         {
             loot.lootedForAll = null; // another kind of loot: made again
@@ -367,7 +368,8 @@ package(dmangos.world):
             loot.owners[me.player.guid] = true;
             loot.currentLooter = me.player.guid;
             loot.rule = LootRule.notGroup;
-            const lootTemplate = disenchanting ? env.worldData.loot.disenchant[proto.details.disenchantId]
+            const lootTemplate = prospecting ? env.worldData.loot.prospecting[item.entry]
+                : disenchanting ? env.worldData.loot.disenchant[proto.details.disenchantId]
                 : env.worldData.loot.item[item.entry];
             if (const template_ = lootTemplate)
             {
@@ -399,7 +401,13 @@ package(dmangos.world):
                 itemLoots.remove(guid);
                 if (auto still = me.trading.itemByGuid(guid))
                 {
-                    me.player.inventory.destroy(still.bagSlot, still.slot);
+                    if (prospecting)
+                    {
+                        uint used = 5;
+                        me.player.inventory.destroyCount(still, used);
+                    }
+                    else
+                        me.player.inventory.destroy(still.bagSlot, still.slot);
                     me.flushInventory(true);
                 }
             };

@@ -120,6 +120,8 @@ struct ClientRepairItem
 {
     ulong npc;
     ulong item;
+    static if (imported!"dmangos.clientversion".isTbc)
+        ubyte guildBank; /// 2.4.3 (2.3.2): paid from the guild bank's gold
 }
 
 /// `SMSG_INVENTORY_CHANGE_FAILURE`; built by `inventoryChangeFailure`.
