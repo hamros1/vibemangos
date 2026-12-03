@@ -3,9 +3,17 @@
 # loadgen-tbc (unoptimized, as the fast build), starts the server on the 2.4.3 data ($TBC_CLIENT_DATA) and databases
 # (tbcrealmd, tbccharacters, tbcmangos), and sends one load-generator bot in: authenticated, a character made, in the
 # world. Skips (exit 0) when the 2.4.3 data or its world database is not there.
+# `tbc-login.sh wotlk`: the same with the 3.3.5a builds (groundwork: on the 2.4.3 data and databases until 3.3.5a's
+# are there), its login and session to the world.
 . "$(dirname "$0")/common.sh"
 cd "$REPO" || exit 1
-T="$BUILD/tbc"
+V=${1:-tbc}
+case $V in
+    tbc) VFLAG=ClientTbc; PORT=48085; NAME=2.4.3 ;;
+    wotlk) VFLAG=ClientWotlk; PORT=48095; NAME=3.3.5a ;;
+    *) echo "usage: tbc-login.sh [tbc|wotlk]"; exit 2 ;;
+esac
+T="$BUILD/$V"
 mkdir -p "$T"
 [ -d "$TBC_CLIENT_DATA/dbc" ] || { echo "no 2.4.3 data ($TBC_CLIENT_DATA): skipped"; exit 0; }
 db_start || exit 1
@@ -21,9 +29,9 @@ M tbcrealmd -e "SELECT 1 FROM realmlist LIMIT 1" >/dev/null 2>&1 || {
 M tbccharacters -e "SELECT 1 FROM characters LIMIT 1" >/dev/null 2>&1 || {
     M tbccharacters < sql/classiccharacters.sql && M tbccharacters < sql/character-innodb.sql; } || exit 1
 files=$(find source -name '*.d' ! -path '*/auth/main.d' ! -path '*/extractor/*' ! -path '*/loadgen/main.d' | sort)
-dmd -release -boundscheck=on -version=Have_dmangos -version=ClientTbc -Isource -of="$T/worldserver-tbc" $files \
+dmd -release -boundscheck=on -version=Have_dmangos -version=$VFLAG -Isource -of="$T/worldserver-$V" $files \
     thirdparty/build/libdmnav.a -L-lstdc++ > "$T/build.log" 2>&1 || { tail -20 "$T/build.log"; exit 1; }
-dmd -release -boundscheck=on -i=dmangos -version=Have_dmangos -version=ClientTbc -Isource -of="$T/loadgen-tbc" \
+dmd -release -boundscheck=on -i=dmangos -version=Have_dmangos -version=$VFLAG -Isource -of="$T/loadgen-$V" \
     source/dmangos/loadgen/main.d thirdparty/build/libdmnav.a -L-lstdc++ >> "$T/build.log" 2>&1 \
     || { tail -20 "$T/build.log"; exit 1; }
 cat > "$T/world.json" <<JSON
@@ -35,7 +43,7 @@ cat > "$T/world.json" <<JSON
   "mysql_library": "$MYSQL_LIB",
   "data_dir": "$TBC_CLIENT_DATA",
   "bind_address": "127.0.0.1",
-  "port": 48085,
+  "port": $PORT,
   "log_level": "info",
   "write_log": "$T/writes.log"
 }
@@ -51,14 +59,14 @@ LD_LIBRARY_PATH="$(dirname "$MYSQL_LIB")" "$MARIADB_ROOT/usr/bin/mariadb" -S "$S
         WHERE a.username LIKE 'LOADBOT%';
     UPDATE characters c JOIN tbcrealmd.account a ON a.id = c.account SET c.playerFlags = c.playerFlags & ~16
         WHERE a.username LIKE 'LOADBOT%';" || { echo "FAIL: the 2.4.3 bot's character could not be revived"; exit 1; }
-"$T/worldserver-tbc" -c "$T/world.json" > "$T/server.log" 2>&1 &
+"$T/worldserver-$V" -c "$T/world.json" > "$T/server.log" 2>&1 &
 server=$!
 trap 'kill $server 2>/dev/null; wait $server 2>/dev/null' EXIT
 for i in $(seq 120); do grep -q "listening on" "$T/server.log" && break; kill -0 $server 2>/dev/null || break; sleep 0.5; done
-grep -q "listening on" "$T/server.log" || { tail -20 "$T/server.log"; echo "FAIL: the 2.4.3 world server did not start"; exit 1; }
-"$T/loadgen-tbc" --world 127.0.0.1:48085 --login-db "$(db_info tbcrealmd)" --character-db "$(db_info tbccharacters)" \
+grep -q "listening on" "$T/server.log" || { tail -20 "$T/server.log"; echo "FAIL: the $NAME world server did not start"; exit 1; }
+"$T/loadgen-$V" --world 127.0.0.1:$PORT --login-db "$(db_info tbcrealmd)" --character-db "$(db_info tbccharacters)" \
     --world-db "$(db_info tbcmangos)" --mysql-library "$MYSQL_LIB" --bots 1 --scenario idle --duration 3 --warmup 2 \
-    > "$T/loadgen.log" 2>&1 || { tail -20 "$T/loadgen.log"; echo "FAIL: the 2.4.3 bot did not run"; exit 1; }
+    > "$T/loadgen.log" 2>&1 || { tail -20 "$T/loadgen.log"; echo "FAIL: the $NAME bot did not run"; exit 1; }
 grep -q "bots in the world at the end: 1; failed: 0" "$T/loadgen.log" \
-    || { tail -20 "$T/loadgen.log"; echo "FAIL: the 2.4.3 bot is not in the world"; exit 1; }
-echo "a 2.4.3 client logged in and entered the world"
+    || { tail -20 "$T/loadgen.log"; echo "FAIL: the $NAME bot is not in the world"; exit 1; }
+echo "a $NAME client logged in and entered the world"
