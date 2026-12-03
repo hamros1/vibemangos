@@ -68,6 +68,7 @@ import dmangos.content : scriptModules;
 import dmangos.world.instances.scripthost : InstanceScript;
 import dmangos.world.social.guild : Guilds, Guild, GuildRight;
 import dmangos.world.events.gameevents : CalendarHost;
+import dmangos.world.gm.spawnediting : SpawnEditing;
 import dmangos.world.character.store : DeleteOptions, GuidCounters;
 import dmangos.world.objects.transports : ShipObject, mapAt, transportClock;
 import dmangos.world.data.clientdata : ClientData;
@@ -249,8 +250,10 @@ unittest
  * The server runs a single-threaded event loop, so none of this needs locking.
  */
 final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerDirectory, MapDirectory,
-    IdSource, ScriptWorld, MapWorld, CreatureLore, CalendarHost
+    IdSource, ScriptWorld, MapWorld, CreatureLore, CalendarHost, SpawnEditing
 {
+    /// See `SpawnEditing`.
+    SpawnEditor spawnEdits() { return spawnEditor; }
     /// See `CalendarHost`.
     EventCalendar eventCalendar() { return calendar; }
 

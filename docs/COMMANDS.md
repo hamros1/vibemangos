@@ -26,6 +26,8 @@ The catalog shows the shorter spellings first. Existing spellings and their abbr
 | Look up areas, maps, flight nodes | `.lookup area <text>`, `.lookup map <text>`, `.lookup taxinode <text>` |
 | Manage a player's group | `.group list`, `summon`, `revive`, `remove <player>`, `leader <player>`, `disband` |
 | Put a player in a guild, or set its rank | `.guild addplayer <guild>`, `.guild setrank <rank>` |
+| Save a creature's spawn: where, its respawn time, wandering, movement | `.npc move`, `.npc spawntime <seconds> [max]`, `.npc wander <yards>`, `.npc movetype <idle\|random\|waypoint>` |
+| Save a creature entry's faction or model (each of its creatures as it respawns) | `.npc faction <id>`, `.npc model <display-id>` |
 | List, start or stop game events | `.event list [active]`, `.event info <id>`, `.event start <id>`, `.event stop <id>` |
 
 On 2.4.3 also:

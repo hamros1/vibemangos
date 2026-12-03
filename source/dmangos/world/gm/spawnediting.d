@@ -11,6 +11,13 @@ import dmangos.world.core.grid : cellKeyAt;
 import dmangos.world.core.map : Map;
 import dmangos.world.core.context : WorldContext;
 
+/// The spawn editor, as a role of the world context (the game masters' commands reach it through a character).
+interface SpawnEditing
+{
+    ///
+    SpawnEditor spawnEdits();
+}
+
 /// See the module documentation.
 final class SpawnEditor
 {
@@ -69,6 +76,69 @@ final class SpawnEditor
         env.worldData.creatureCells.require(spawn.map, null).require(cellKeyAt(spawn.x, spawn.y), null) ~= index;
         world.spawnIndex[spawn.guid] = index;
         return index;
+    }
+
+    /// Adjust a creature's saved spawn and its cell index together (a game master's edit, here or on another node).
+    package(dmangos.world) void replaceCreatureSpawn(size_t at, const ref CreatureSpawn changed)
+    {
+        import std.algorithm.mutation : remove;
+
+        const old = env.worldData.creatureSpawns[at];
+        const oldCell = cellKeyAt(old.x, old.y), newCell = cellKeyAt(changed.x, changed.y);
+        if (old.map != changed.map || oldCell != newCell)
+        {
+            if (auto cells = old.map in env.worldData.creatureCells)
+                if (auto list = oldCell in *cells)
+                    foreach (i, index; *list)
+                        if (index == at)
+                        {
+                            *list = (*list).remove(i);
+                            break;
+                        }
+            env.worldData.creatureCells.require(changed.map, null).require(newCell, null) ~= at;
+        }
+        env.worldData.creatureSpawns[at] = changed;
+    }
+
+    /**
+     * The creature's spawn changed (moved, its respawn time, its wandering, its movement): its row saved (the other
+     * nodes read it again), the world data rewritten, and the creature made anew from it here. Null if it could not
+     * save, or the cell is another node's.
+     */
+    Creature respawnCreatureAs(Map map, Creature creature, CreatureSpawn changed)
+    {
+        import dmangos.log : warning;
+        import dmangos.mysql : DatabaseException;
+
+        if (!env.canWrite())
+            return null;
+        const home = cellKeyAt(changed.x, changed.y);
+        if (!map.instanceId && !world.cluster.ownsCell(changed.map, home))
+            return null;
+        world.indexSpawns();
+        const at = creature.spawn.guid in world.spawnIndex;
+        if (at is null)
+            return null;
+        try
+        {
+            if (!env.worldDatabase.updateCreatureSpawn(changed))
+                return null;
+        }
+        catch (DatabaseException error)
+        {
+            warning!"could not save changes to creature spawn %s: %s"(changed.guid, error.msg);
+            return null;
+        }
+        if (home != cellKeyAt(creature.spawn.x, creature.spawn.y))
+            map.loadCell(home);
+        replaceCreatureSpawn(*at, changed);
+        map.removeObject(creature.guid);
+        auto made = world.creatureFactory.make(&env.worldData.creatureSpawns[*at]);
+        if (made is null)
+            return null;
+        made.instanceId = map.instanceId;
+        map.addObject(made);
+        return made;
     }
 
     /// The creature's spawn deleted: gone from the map, the world data's cell and the database.
