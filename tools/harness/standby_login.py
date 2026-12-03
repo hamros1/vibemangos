@@ -11,6 +11,7 @@ every 50 ms and fails if node 4 lets the character in while it is still in the w
 
 import asyncio
 import os
+import re
 import signal
 import time
 
@@ -20,12 +21,38 @@ from standby_cluster import COORDINATOR, FOURTH, NODES, STANDBY, TAKEOVER, WORKE
 
 
 NAME = "Standwalker"
+CELL = 533.3333 / 8
+
+
+def stand_on_a_survivor(cluster):
+    """Puts the character, not logged in, on ground of node 3 or 4: the killed coordinator must not simulate it."""
+    def places():
+        owned = set()
+        for node in (WORKER, FOURTH):
+            lists = re.findall(r"this node owns \[([^\]]*)\]", cluster.log(node))
+            if not lists or not lists[-1]:
+                return None
+            # A short list says where each region is, in brackets.
+            owned |= {int(r) for r in re.sub(r" \([^)]*\)", "", lists[-1]).split(",")}
+        found = []
+        for region, *cells in re.findall(r"region (\d+): map 0, cells x (-?\d+)\.\.(-?\d+), y (-?\d+)\.\.(-?\d+)",
+                                         cluster.log(COORDINATOR)):  # (only it writes the regions down)
+            x0, x1, y0, y1 = map(int, cells)
+            if int(region) in owned and x1 - x0 > 6 and y1 - y0 > 6:
+                # As near the human start (cell -135, -2) as the region reaches, three cells inside it.
+                cell = [min(max(at, low + 3), high - 3) for at, low, high in ((-135, x0, x1), (-2, y0, y1))]
+                found.append((abs(cell[0] + 135) + abs(cell[1] + 2), *((c + 0.5) * CELL for c in cell)))
+        return min(found)[1:] if found else None
+    x, y = wait_for("ground of node 3 or 4", places, 30)
+    cluster.fixture.query(f"UPDATE characters SET map=0,position_x={x},position_y={y},position_z=200 WHERE name='{NAME}'",
+                          cluster.chars)
 
 
 def exercise(fixture, proxy, world_ports, auth_port):
     cluster = StandbyCluster(fixture, proxy, world_ports, auth_port, "standby-login", gateway=False,
                              account="STANDBYLOGIN", password="TESTSTANDBYLOGIN")
     cluster.create(NAME, WORKER)
+    stand_on_a_survivor(cluster)
     entered = f"entered the world as '{NAME}'"
     left = f"left the world (disconnected); '{NAME}' saved at"  # the evicted session's, not the new one's logout
     alive = (STANDBY, WORKER, FOURTH)

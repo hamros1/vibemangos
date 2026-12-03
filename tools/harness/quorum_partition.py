@@ -24,7 +24,8 @@ METRICS = re.compile(r"cluster: node \d+( \(coordinator\))?, view .*; owns (\d+)
 
 
 def region_ids(values):
-    return set(map(int, values.split(","))) if values else set()
+    # A short list says where each region is: "1 (map 0, cells x -256..-163, y -256..-4), 14 (map 0, ...)".
+    return {int(region) for region in re.sub(r" \([^)]*\)", "", values).split(",")} if values else set()
 
 
 def check_reassignment(logs, offsets, original_regions):
