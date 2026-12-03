@@ -361,6 +361,14 @@ final class PlayerMovement
         enum : uint { stand = 0, sit = 1, sleep = 3, kneel = 8 }
         if (request.state != stand && request.state != sit && request.state != sleep && request.state != kneel)
             return;
+        // Never while dead, mounted or on a flight (the client sends none then: the 3.3.5a client's
+        // `CGPlayer_C::ChangeStandState`, baaronz/decomp; `UNIT_FLAG_TAXI_FLIGHT` is 1.12's and 2.4.3's too).
+        import dmangos.world.objects.updatefields : UNIT_FIELD_FLAGS, UNIT_FIELD_MOUNTDISPLAYID;
+
+        enum uint taxiFlight = 0x100000;
+        const v = &me.player.values;
+        if (!me.player.alive || v.get!UNIT_FIELD_MOUNTDISPLAYID || (v.get!UNIT_FIELD_FLAGS & taxiFlight))
+            return;
         me.auras.interrupt(AuraInterrupt.animCancels);
         me.player.setStandState(cast(ubyte) request.state);
         if (request.state == stand)
