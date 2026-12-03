@@ -126,6 +126,40 @@ final class MySqlLoginDatabase : LoginDatabase
         db.execute!"DELETE FROM ip_banned WHERE ip = ?"(ip);
     }
 
+    BanRecord[] accountBanHistory(uint accountId)
+    {
+        BanRecord[] bans;
+        foreach (row; db.query!("SELECT IFNULL(a.username, ''), b.banned_at, b.expires_at, b.banned_by, b.reason, "
+                ~ "b.active FROM account_banned b LEFT JOIN account a ON a.id = b.account_id WHERE b.account_id = ? "
+                ~ "ORDER BY b.banned_at DESC")(accountId))
+            bans ~= BanRecord(row.get!string(0), row.get!long(1), row.get!long(2), row.get!string(3), row.get!string(4),
+                row.get!uint(5) != 0);
+        return bans;
+    }
+
+    BanRecord[] accountBansInForce()
+    {
+        import dmangos.auth.accounts : banInForceSql;
+
+        BanRecord[] bans;
+        foreach (row; db.query!("SELECT IFNULL(a.username, ''), b.banned_at, b.expires_at, b.banned_by, b.reason "
+                ~ "FROM account_banned b LEFT JOIN account a ON a.id = b.account_id WHERE b.active = 1 AND "
+                ~ banInForceSql ~ " ORDER BY b.banned_at DESC")())
+            bans ~= BanRecord(row.get!string(0), row.get!long(1), row.get!long(2), row.get!string(3), row.get!string(4));
+        return bans;
+    }
+
+    BanRecord[] ipBansInForce()
+    {
+        import dmangos.auth.accounts : banInForceSql;
+
+        BanRecord[] bans;
+        foreach (row; db.query!("SELECT ip, banned_at, expires_at, banned_by, reason FROM ip_banned WHERE "
+                ~ banInForceSql ~ " ORDER BY banned_at DESC")())
+            bans ~= BanRecord(row.get!string(0), row.get!long(1), row.get!long(2), row.get!string(3), row.get!string(4));
+        return bans;
+    }
+
     RealmRecord[] loadRealms()
     {
         return db.queryAs!(RealmRecord, "SELECT id, name, address, port, icon, realmflags, timezone, "

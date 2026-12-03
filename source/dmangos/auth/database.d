@@ -28,6 +28,24 @@ import dmangos.auth.staffroles : GmAccess, defaultRoleGrants;
 enum autoBanAuthor = "dmangos realmd";
 
 /// See the module documentation.
+/// The login database, as a role of the world context (the moderation commands reach it through a character).
+interface LoginHost
+{
+    ///
+    LoginDatabase loginDatabase();
+}
+
+/// A ban as the moderation commands show it: what was banned (an account's name, an address), when, until when (the
+/// same: for good), by whom, why, and whether it is still on (not lifted).
+struct BanRecord
+{
+    string target;
+    long bannedAt, expiresAt;
+    string bannedBy, reason;
+    bool active = true;
+}
+
+///
 interface LoginDatabase
 {
     /// The account named `username` (case-insensitive), with its current ban state.
@@ -53,6 +71,15 @@ interface LoginDatabase
 
     /// Removes every ban on an IP address.
     void unbanIp(string ip);
+
+    /// Every ban of an account, lifted or not, the newest first.
+    BanRecord[] accountBanHistory(uint accountId);
+
+    /// The account bans in force (each with its account's name), the newest first.
+    BanRecord[] accountBansInForce();
+
+    /// The address bans in force, the newest first.
+    BanRecord[] ipBansInForce();
 
     /// The `realmlist` rows that are not flagged invalid.
     RealmRecord[] loadRealms();
@@ -88,6 +115,7 @@ class MemoryLoginDatabase : LoginDatabase
         long bannedAt;
         long expiresAt;
         bool active = true;
+        string bannedBy, reason;
 
         bool permanent() const pure nothrow @nogc @safe
         {
@@ -166,7 +194,7 @@ class MemoryLoginDatabase : LoginDatabase
     void banAccount(uint accountId, uint seconds, string bannedBy, string reason)
     {
         const at = now();
-        accountBans[accountId] ~= BanRow(at, at + seconds);
+        accountBans[accountId] ~= BanRow(at, at + seconds, true, bannedBy, reason);
     }
 
     void unbanAccount(uint accountId, string unbannedBy)
@@ -178,12 +206,49 @@ class MemoryLoginDatabase : LoginDatabase
     void banIp(string ip, uint seconds, string bannedBy, string reason)
     {
         const at = now();
-        ipBans[ip] ~= BanRow(at, at + seconds);
+        ipBans[ip] ~= BanRow(at, at + seconds, true, bannedBy, reason);
     }
 
     void unbanIp(string ip)
     {
         ipBans.remove(ip);
+    }
+
+    BanRecord[] accountBanHistory(uint accountId)
+    {
+        import std.algorithm.sorting : sort;
+
+        BanRecord[] bans;
+        foreach (ban; accountBans.get(accountId, null))
+            bans ~= BanRecord(byId(accountId).username, ban.bannedAt, ban.expiresAt, ban.bannedBy, ban.reason, ban.active);
+        bans.sort!((a, b) => a.bannedAt > b.bannedAt);
+        return bans;
+    }
+
+    BanRecord[] accountBansInForce()
+    {
+        import std.algorithm.sorting : sort;
+
+        BanRecord[] bans;
+        foreach (id, list; accountBans)
+            foreach (ban; list)
+                if (ban.inForce(now()))
+                    bans ~= BanRecord(byId(id).username, ban.bannedAt, ban.expiresAt, ban.bannedBy, ban.reason);
+        bans.sort!((a, b) => a.bannedAt > b.bannedAt);
+        return bans;
+    }
+
+    BanRecord[] ipBansInForce()
+    {
+        import std.algorithm.sorting : sort;
+
+        BanRecord[] bans;
+        foreach (ip, list; ipBans)
+            foreach (ban; list)
+                if (ban.inForce(now()))
+                    bans ~= BanRecord(ip, ban.bannedAt, ban.expiresAt, ban.bannedBy, ban.reason);
+        bans.sort!((a, b) => a.bannedAt > b.bannedAt);
+        return bans;
     }
 
     RealmRecord[] loadRealms()
@@ -342,4 +407,25 @@ unittest
 
     db.realms = [RealmRecord(1, "Live"), RealmRecord(2, "Hidden", "127.0.0.1", 8085, 0, 0x01)];
     assert(db.loadRealms().length == 1, "realms flagged invalid (0x01) are never loaded");
+}
+
+/// Bans listed: those in force (an expired or lifted one not), and an account's whole history, the newest first.
+unittest
+{
+    auto db = new MemoryLoginDatabase;
+    long clock = 1000;
+    db.now = () @safe => clock;
+    const a = db.createAccount("ALICE", "secret").id, b = db.createAccount("BOB", "secret").id;
+    db.banAccount(a, 60, "GM", "spam");
+    clock = 1100;
+    db.banAccount(a, 0, "GM", "again");
+    db.banAccount(b, 3600, "GM", "botting");
+    db.unbanAccount(b, "GM");
+    db.banIp("10.0.0.1", 0, "GM", "proxy");
+    const inForce = db.accountBansInForce();
+    assert(inForce.length == 1 && inForce[0].target == "ALICE" && inForce[0].reason == "again", "expired, lifted: not");
+    const history = db.accountBanHistory(a);
+    assert(history.length == 2 && history[0].reason == "again" && history[1].reason == "spam");
+    assert(!db.accountBanHistory(b)[0].active);
+    assert(db.ipBansInForce().length == 1 && db.ipBansInForce()[0].target == "10.0.0.1");
 }

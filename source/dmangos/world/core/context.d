@@ -29,7 +29,7 @@ import std.random : Random, unpredictableSeed;
 import std.typecons : Nullable, Tuple;
 
 import dmangos.auth.accounts : AccountLevel;
-import dmangos.auth.database : LoginDatabase, MemoryLoginDatabase;
+import dmangos.auth.database : LoginDatabase, LoginHost, MemoryLoginDatabase;
 import dmangos.cluster.ownership : IdCounters, IdKind, IdPool;
 import dmangos.cluster.protocol : PresenceEntry;
 import dmangos.world.session.whisper : WhisperFrom;
@@ -250,8 +250,10 @@ unittest
  * The server runs a single-threaded event loop, so none of this needs locking.
  */
 final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerDirectory, MapDirectory,
-    IdSource, ScriptWorld, MapWorld, CreatureLore, CalendarHost, SpawnEditing
+    IdSource, ScriptWorld, MapWorld, CreatureLore, CalendarHost, SpawnEditing, LoginHost
 {
+    /// See `LoginHost`.
+    LoginDatabase loginDatabase() { return accounts; }
     /// See `SpawnEditing`.
     SpawnEditor spawnEdits() { return spawnEditor; }
     /// See `CalendarHost`.
