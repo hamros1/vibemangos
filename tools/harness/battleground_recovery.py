@@ -103,8 +103,8 @@ def run(fixture, cross_realm=False, battleground="warsong", finish_phase=None):
         label = f"create{side}"
         if client(label, side, "enum", f"create:{name}:{race}:{class_id}", "drop").wait(timeout=25):
             raise RuntimeError(fixture.log(label))
-        x, y, z = fixture.query("SELECT position_x,position_y,position_z FROM creature "
-                                f"WHERE id={masters[side]} AND map=0 LIMIT 1", world_db).split()
+        x, y, z = fixture.query("SELECT x,y,z FROM creature_spawn "
+                                f"WHERE def_id={masters[side]} AND map=0 LIMIT 1", world_db).split()
         fixture.query(f"UPDATE characters SET level=60,map=0,position_x={x},position_y={y},position_z={z} "
                       f"WHERE name='{name}'", databases[side if cross_realm else 0])
         if finish_phase == "after" and side == 1:
@@ -121,8 +121,8 @@ def run(fixture, cross_realm=False, battleground="warsong", finish_phase=None):
                                   f"({player},0,{slot},{item},4540)", db)
 
     def port_to(table, entry):
-        x, y, z = fixture.query(f"SELECT position_x,position_y,position_z FROM {table} "
-                                f"WHERE id={entry} AND map={map_id} ORDER BY guid LIMIT 1", world_db).split()
+        x, y, z = fixture.query(f"SELECT x,y,z FROM {table}_spawn "
+                                f"WHERE def_id={entry} AND map={map_id} ORDER BY id LIMIT 1", world_db).split()
         return f"worldport:{map_id}:{float(x)+1}:{y}:{z}"
 
     def visible_pickups(log):
@@ -168,12 +168,12 @@ def run(fixture, cross_realm=False, battleground="warsong", finish_phase=None):
         after_crash[1] = ["bgstatus", "pvplog:scores"]
     if cross_realm_arathi:
         # Identify just the Stables variants, even if the clients also visit another power-up pad.
-        rows = fixture.query("SELECT pickup.id,pickup.guid,t.data3,pickup.position_x,pickup.position_y,pickup.position_z "
-                             "FROM gameobject pickup JOIN gameobject_template t ON t.entry=pickup.id "
-                             "JOIN gameobject banner ON banner.map=pickup.map AND banner.id=180087 "
-                             "WHERE pickup.map=529 AND pickup.id IN (179871,179904,179905) "
-                             "AND POW(pickup.position_x-banner.position_x,2) "
-                             "+ POW(pickup.position_y-banner.position_y,2) < 2500", world_db)
+        rows = fixture.query("SELECT pickup.def_id,pickup.id,t.data_3,pickup.x,pickup.y,pickup.z "
+                             "FROM gameobject_spawn pickup JOIN gameobject_def t ON t.id=pickup.def_id "
+                             "JOIN gameobject_spawn banner ON banner.map=pickup.map AND banner.def_id=180087 "
+                             "WHERE pickup.map=529 AND pickup.def_id IN (179871,179904,179905) "
+                             "AND POW(pickup.x-banner.x,2) "
+                             "+ POW(pickup.y-banner.y,2) < 2500", world_db)
         stables_pickups = {}
         positions = set()
         for line in rows.splitlines():

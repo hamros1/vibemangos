@@ -71,8 +71,8 @@ def run(fixture):
             raise RuntimeError(fixture.log(label))
         ids.append(wait_for(f"Echo on {realms[i]} to be saved", lambda: fixture.query(
             "SELECT guid FROM characters WHERE name='Echo'", characters[i]), 10))
-        x, y, z = fixture.query("SELECT position_x,position_y,position_z FROM creature "
-                                f"WHERE id={battlemaster} AND map=0 LIMIT 1", fixture.base["world_database"]).split()
+        x, y, z = fixture.query("SELECT x,y,z FROM creature_spawn "
+                                f"WHERE def_id={battlemaster} AND map=0 LIMIT 1", fixture.base["world_database"]).split()
         fixture.query(f"UPDATE characters SET level=60,map=0,position_x={x},position_y={y},position_z={z} "
                       "WHERE name='Echo'", characters[i])
     assert ids[0] == ids[1], "the two realms must have colliding local character IDs"

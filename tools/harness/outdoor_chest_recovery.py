@@ -19,15 +19,15 @@ POOL, POOLED_SPAWN = 8_910_003, 9_100_001
 
 def run(fixture, pooled):
     world = world_with_chest(fixture, *(("pool_template", "pool_gameobject") if pooled else ()))
-    fixture.query(f"UPDATE gameobject_template SET data3=1,data4=0,data5=0 WHERE entry={CHEST}; "
-                  f"INSERT INTO gameobject_loot_template (entry,item) VALUES ({LOOT_ID},{POTION})", world)
+    fixture.query(f"UPDATE gameobject_def SET data_3=1,data_4=0,data_5=0 WHERE id={CHEST}; "
+                  f"INSERT INTO loot (source, loot_id,item_id) VALUES ('gameobject', {LOOT_ID},{POTION})", world)
     if pooled:
         map_id, x, y = 0, -8940, -110
-        fixture.query(f"INSERT INTO gameobject (guid,id,map,position_x,position_y,position_z,spawntimesecsmin,"
-                      f"spawntimesecsmax) VALUES ({POOLED_SPAWN},{CHEST},0,{x},{y},200,300,300),"
+        fixture.query(f"INSERT INTO gameobject_spawn (id,def_id,map,x,y,z,respawn_min_seconds,"
+                      f"respawn_max_seconds) VALUES ({POOLED_SPAWN},{CHEST},0,{x},{y},200,300,300),"
                       f"({POOLED_SPAWN + 1},{CHEST},0,{x + 500},{y},200,300,300); "
-                      f"INSERT INTO pool_template (entry,max_limit,description) VALUES ({POOL},1,'Crash recovery'); "
-                      f"INSERT INTO pool_gameobject (guid,pool_entry,chance,description) "
+                      f"INSERT INTO pool (id,max_active,description) VALUES ({POOL},1,'Crash recovery'); "
+                      f"INSERT INTO pool_gameobject (gameobject_spawn_id,pool_id,chance_percent,description) "
                       f"VALUES ({POOLED_SPAWN},{POOL},100,'Chest'),({POOLED_SPAWN + 1},{POOL},0,'Alternate')", world)
     characters, names, leader, client, nodes, _ = start_cluster(fixture, new_party=True, world=world)
     fixture.query(f"INSERT INTO character_spell (guid,spell) VALUES ({leader},{HERBALISM}); "

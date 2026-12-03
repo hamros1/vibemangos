@@ -45,10 +45,10 @@ def aura(log, entry, spawn, spell):
 
 def prepare(fixture):
     world = fixture.base["world_database"]
-    eye, ex, ey, ez = fixture.query(f"SELECT guid,position_x,position_y,position_z FROM creature WHERE map={MAP} "
-                                    f"AND id={EYE}", world).split()
-    cthun = fixture.query(f"SELECT guid FROM creature WHERE map={MAP} AND id={CTHUN}", world)
-    entrance = int(fixture.query(f"SELECT id FROM areatrigger_teleport WHERE target_map={MAP} LIMIT 1", world))
+    eye, ex, ey, ez = fixture.query(f"SELECT id,x,y,z FROM creature_spawn WHERE map={MAP} "
+                                    f"AND def_id={EYE}", world).split()
+    cthun = fixture.query(f"SELECT id FROM creature_spawn WHERE map={MAP} AND def_id={CTHUN}", world)
+    entrance = int(fixture.query(f"SELECT area_trigger_id FROM area_trigger_teleport WHERE target_map={MAP} LIMIT 1", world))
     characters, names, leader, client, nodes, trigger_position = start_cluster(fixture, new_party=False, raid=True)
     room = f"worldport:{MAP}:{float(ex) + 12}:{ey}:{ez}"
     return int(eye), int(cthun), entrance, room, characters, names, leader, client, nodes, trigger_position

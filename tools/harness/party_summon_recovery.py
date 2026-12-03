@@ -10,9 +10,9 @@ from dungeon_recovery import start_cluster, wait
 
 
 def run(fixture, retry_db):
-    world = fixture.world_with_writable_tables("spell_template")
+    world = fixture.world_with_writable_tables("spell_override")
     # Cast the real ritual's post-completion effect directly in this two-client test.
-    fixture.query("UPDATE spell_template SET RangeIndex=4 WHERE Id=7720", world)
+    fixture.query("UPDATE spell_override SET range_index=4 WHERE id=7720", world)
     characters, names, leader, client, nodes, _ = start_cluster(fixture, new_party=False, world=world)
     x, y, z = -8901.6, -162.6, 82.0
     fixture.query(f"UPDATE characters SET map=0,position_x={x},position_y={y},position_z={z} WHERE guid={leader}; "
@@ -75,8 +75,8 @@ def run(fixture, retry_db):
 
 def open_ritual(fixture):
     spell, portal = 698, 36727
-    world = fixture.world_with_writable_tables("spell_template")
-    fixture.query(f"UPDATE spell_template SET DurationIndex=3 WHERE Id={spell}", world)
+    world = fixture.world_with_writable_tables("spell_override")
+    fixture.query(f"UPDATE spell_override SET duration_index=3 WHERE id={spell}", world)
     characters, names, leader, client, nodes, _ = start_cluster(
         fixture, new_party=False, world=world, leader_appearance=(1, 9), extra_member=True)
     x, y, z = -8901.6, -162.6, 82.0

@@ -51,7 +51,7 @@ private struct Options
     string world = "127.0.0.1:8085";
     string loginDb = "127.0.0.1;3306;mangos;mangos;classicrealmd";
     string characterDb = "127.0.0.1;3306;mangos;mangos;classiccharacters";
-    string worldDb = "127.0.0.1;3306;mangos;mangos;classicmangos";
+    string worldDb = "127.0.0.1;3306;mangos;mangos;classicworld";
     string mysqlLibrary;
     uint bots = 100;
     string prefix = "LOADBOT";

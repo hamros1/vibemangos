@@ -53,8 +53,8 @@ def run(fixture, active_match=False):
     if client("create", "enum", "create:Keeper:1:1", "drop").wait(timeout=25):
         raise RuntimeError(fixture.log("create"))
     battlemaster = 14981
-    x, y, z = fixture.query(f"SELECT position_x,position_y,position_z FROM creature "
-                            f"WHERE id={battlemaster} AND map=0 LIMIT 1", base["world_database"]).split()
+    x, y, z = fixture.query(f"SELECT x,y,z FROM creature_spawn "
+                            f"WHERE def_id={battlemaster} AND map=0 LIMIT 1", base["world_database"]).split()
     fixture.query(f"UPDATE characters SET level=60,map=0,position_x={x},position_y={y},position_z={z} "
                   "WHERE name='Keeper'", chars)
 

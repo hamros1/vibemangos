@@ -17,31 +17,31 @@ SPAWN, ENTRY = 9_101_729, 1429
 
 
 def run(fixture, phase):
-    world = fixture.world_with_writable_tables("quest_template", "dbscripts_on_quest_start", "creature",
-                                               "spawn_group", "spawn_group_spawn", "worldstate_expression")
+    world = fixture.world_with_writable_tables("quest", "db_script", "creature_spawn",
+                                               "spawn_group", "spawn_group_spawn", "world_state_expression")
     def location(entry):
-        guid, x, y, z = fixture.query("SELECT guid,position_x,position_y,position_z FROM creature "
-                                      f"WHERE id={entry} AND map=0 ORDER BY guid LIMIT 1", world).split()
+        guid, x, y, z = fixture.query("SELECT id,x,y,z FROM creature_spawn "
+                                      f"WHERE def_id={entry} AND map=0 ORDER BY id LIMIT 1", world).split()
         return int(guid), (float(x) + 1, float(y), float(z))
 
     giver, (sx, sy, sz) = location(ACTOR)
     destinations = {SPAWN + i: location(entry)[1] for i, entry in enumerate(LANDMARKS)}
     expression = (b"\x01\x02" + struct.pack("<I", FLAG) + b"\x00\x01\x01" + struct.pack("<i", -1) + b"\x00\x00").hex()
-    fixture.query(f"INSERT INTO worldstate_expression (Id,Expression) VALUES ({EXPRESSION},'{expression}'); "
-                  "INSERT INTO spawn_group (Id,Name,Type,WorldStateExpression) "
+    fixture.query(f"INSERT INTO world_state_expression (id,expression) VALUES ({EXPRESSION},'{expression}'); "
+                  "INSERT INTO spawn_group (id,name,type,world_state_expression) "
                   f"VALUES ({GROUP},'Test world state',0,{EXPRESSION}); "
-                  f"UPDATE quest_template SET StartScript={SCRIPT} WHERE entry={QUEST}; "
-                  "INSERT INTO dbscripts_on_quest_start (id,delay,priority,command,dataint,dataint2,comments) "
-                  f"VALUES ({SCRIPT},1000,0,53,{FLAG},-1,'Show the remote spawn'),"
-                  f"({SCRIPT},22000,0,53,{FLAG},0,'Remove the remote spawn')", world)
+                  f"UPDATE quest SET start_script={SCRIPT} WHERE id={QUEST}; "
+                  "INSERT INTO db_script (kind, step, id,delay,priority,command,data_int_1,data_int_2,comment) "
+                  f"VALUES ('quest_start', 1, {SCRIPT},1000,0,53,{FLAG},-1,'Show the remote spawn'),"
+                  f"('quest_start', 2, {SCRIPT},22000,0,53,{FLAG},0,'Remove the remote spawn')", world)
     for guid, (x, y, z) in destinations.items():
-        fixture.query("INSERT INTO creature (guid,id,map,position_x,position_y,position_z,MovementType) "
+        fixture.query("INSERT INTO creature_spawn (id,def_id,map,x,y,z,movement_type) "
                       f"VALUES ({guid},{ENTRY},0,{x},{y},{z},0); "
-                      f"INSERT INTO spawn_group_spawn (Id,Guid) VALUES ({GROUP},{guid}); ", world)
+                      f"INSERT INTO spawn_group_spawn (spawn_group_id,spawn_id) VALUES ({GROUP},{guid}); ", world)
     characters, names, leader, client, nodes, _ = start_cluster(fixture, new_party=True, world=world)
     sender, receiver, spawn = different_workers(fixture, (sx, sy, sz), destinations)
     dx, dy, dz = destinations[spawn]
-    previous = int(fixture.query(f"SELECT PrevQuestId FROM quest_template WHERE entry={QUEST}", world))
+    previous = int(fixture.query(f"SELECT prev_quest_id FROM quest WHERE id={QUEST}", world))
     fixture.query("INSERT INTO character_queststatus (guid,quest,status,rewarded) "
                   f"VALUES ({leader},{previous},1,1); "
                   f"UPDATE characters SET map=0,position_x={sx},position_y={sy},position_z={sz} WHERE guid={leader}; "

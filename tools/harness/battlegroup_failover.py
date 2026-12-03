@@ -73,8 +73,8 @@ def run(fixture):
                                      accounts[realm], password, *actions], env=env)
 
     battlemaster = 14981
-    x, y, z = fixture.query(f"SELECT position_x,position_y,position_z FROM creature "
-                            f"WHERE id={battlemaster} AND map=0 LIMIT 1", fixture.base["world_database"]).split()
+    x, y, z = fixture.query(f"SELECT x,y,z FROM creature_spawn "
+                            f"WHERE def_id={battlemaster} AND map=0 LIMIT 1", fixture.base["world_database"]).split()
     for i, database in enumerate(databases):
         label = f"create{i}"
         if client(label, i, "enum", "create:Echo:1:1", "drop").wait(timeout=25):

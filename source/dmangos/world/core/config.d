@@ -53,7 +53,7 @@ struct WorldConfig
     /// `LoginDatabaseInfo`
     @JsonName("login_database") string loginDatabase = "127.0.0.1;3306;mangos;mangos;classicrealmd";
     /// `WorldDatabaseInfo`
-    @JsonName("world_database") string worldDatabase = "127.0.0.1;3306;mangos;mangos;classicmangos";
+    @JsonName("world_database") string worldDatabase = "127.0.0.1;3306;mangos;mangos;classicworld";
     /// `CharacterDatabaseInfo`
     @JsonName("character_database") string characterDatabase = "127.0.0.1;3306;mangos;mangos;classiccharacters";
     /// Path of the MySQL/MariaDB client library; empty searches the usual names.

@@ -45,12 +45,12 @@ def main():
     split = sys.argv.index('--')
     mysql, dbc_dir = sys.argv[1:split], sys.argv[split + 1]
     spells = {}
-    for row in query(mysql, 'SELECT Id, SpellName, Effect1, Effect2, Effect3, EffectApplyAuraName1, '
-                     'EffectApplyAuraName2, EffectApplyAuraName3, EffectTriggerSpell1, EffectTriggerSpell2, '
-                     'EffectTriggerSpell3 FROM spell_template'):
+    for row in query(mysql, 'SELECT id, spell_name, effect_1, effect_2, effect_3, effect_apply_aura_name_1, '
+                     'effect_apply_aura_name_2, effect_apply_aura_name_3, effect_trigger_spell_1, effect_trigger_spell_2, '
+                     'effect_trigger_spell_3 FROM spell_override'):
         spells[int(row[0])] = (row[1], [int(x) for x in row[2:5]], [int(x) for x in row[5:8]], [int(x) for x in row[8:11]])
-    learnable = {int(r[0]) for r in query(mysql, 'SELECT spell FROM npc_trainer UNION SELECT spell FROM '
-                                          'npc_trainer_template UNION SELECT Spell FROM playercreateinfo_spell')}
+    learnable = {int(r[0]) for r in query(mysql, 'SELECT spell_id FROM trainer_spell UNION SELECT spell_id FROM '
+                                          'trainer_template_spell UNION SELECT spell FROM player_create_spell')}
     for row in dbc_rows(os.path.join(dbc_dir, 'Talent.dbc')):
         learnable.update(s for s in row[4:13] if s)
     known, todo = set(), list(learnable)

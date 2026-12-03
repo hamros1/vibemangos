@@ -7,17 +7,19 @@ REPO="$(cd "$(dirname "$0")/../.." && pwd)"
 H="${DMANGOS_HARNESS:-$HOME/.cache/dmangos-harness}"
 MARIADB_ROOT="${MARIADB_ROOT:-$HOME/dmangos-server/mariadb}"
 #   DMANGOS_CLIENT_VERSION  the client version tested (docs/VERSIONS.md): its databases and data: 1.12 (default), or
-#                    2.4.3 (its world database, tbcmangos, is CMaNGOS's TBC-DB: sql/local/tbcmangos.sql.gz, imported
-#                    by hand for now; its world server, bin/worldserver-tbc, does not run yet)
+#                    2.4.3. The world database (classicworld, tbcworld) is built from CMaNGOS's (classicmangos,
+#                    tbcmangos, imported by hand) whenever our schema or importer changes: db_world
 # TBC_CLIENT_DATA   a 2.4.3 client's extracted data (the extractor's output), checked to load if it is there
 TBC_CLIENT_DATA="${TBC_CLIENT_DATA:-$HOME/dmangos-server/data-2.4.3}"
 # WOTLK_CLIENT_DATA a 3.3.5a client's extracted data (its DBC files), checked to load if it is there
 WOTLK_CLIENT_DATA="${WOTLK_CLIENT_DATA:-$HOME/dmangos-server/data-3.3.5a}"
 CLIENT_VERSION="${DMANGOS_CLIENT_VERSION:-1.12}"
 case "$CLIENT_VERSION" in
-    1.12) LOGIN_DB_NAME=classicrealmd CHARACTER_DB_NAME=classiccharacters WORLD_DB_NAME=classicmangos
+    1.12) LOGIN_DB_NAME=classicrealmd CHARACTER_DB_NAME=classiccharacters WORLD_DB_NAME=classicworld
+          UPSTREAM_DB_NAME=classicmangos WORLD_FIXES=classic
           DEFAULT_CLIENT_DATA="$HOME/dmangos-server/data" ;;
-    2.4.3) LOGIN_DB_NAME=tbcrealmd CHARACTER_DB_NAME=tbccharacters WORLD_DB_NAME=tbcmangos
+    2.4.3) LOGIN_DB_NAME=tbcrealmd CHARACTER_DB_NAME=tbccharacters WORLD_DB_NAME=tbcworld
+          UPSTREAM_DB_NAME=tbcmangos WORLD_FIXES=tbc
           DEFAULT_CLIENT_DATA="$TBC_CLIENT_DATA" ;;
     *) echo "the harness knows no client version $CLIENT_VERSION (DMANGOS_CLIENT_VERSION)" >&2; exit 2 ;;
 esac
@@ -74,6 +76,25 @@ db_migrate() {
     done
     LD_LIBRARY_PATH="$(dirname "$MYSQL_LIB")" "$MARIADB_ROOT/usr/bin/mariadb" -S "$SOCK" -u root "$CHARACTER_DB_NAME" \
         < "$REPO/sql/character-innodb.sql" || { echo "the harness could not apply sql/character-innodb.sql" >&2; return 1; }
+    db_world
+}
+
+# Builds the world database (tools/world/import.py) when it is missing or was built by another schema or importer.
+# One at a time: several checks share this MariaDB.
+db_world() {  # [WORLD UPSTREAM FIXES]
+    local WORLD_DB_NAME="${1:-$WORLD_DB_NAME}" UPSTREAM_DB_NAME="${2:-$UPSTREAM_DB_NAME}" WORLD_FIXES="${3:-$WORLD_FIXES}"
+    stamp="$H/run/$WORLD_DB_NAME.built"
+    now="$(cat "$REPO"/tools/world/*.py "$REPO"/sql/world/schema/*.sql "$REPO"/sql/world/fixes/"$WORLD_FIXES"/*.sql 2>/dev/null | sha256sum | cut -d' ' -f1)"
+    (
+        flock 9
+        [ "$(cat "$stamp" 2>/dev/null)" = "$now" ] && exit 0
+        LD_LIBRARY_PATH="$(dirname "$MYSQL_LIB")" python3 -B "$REPO/tools/world/import.py" "$UPSTREAM_DB_NAME" "$WORLD_DB_NAME" \
+            --replace --fixes "$WORLD_FIXES" -- "$MARIADB_ROOT/usr/bin/mariadb" -S "$SOCK" -u root \
+            > "$H/logs/$WORLD_DB_NAME.log" 2>&1 && echo "$now" > "$stamp" && exit 0
+        tail -5 "$H/logs/$WORLD_DB_NAME.log" >&2
+        echo "the harness could not build $WORLD_DB_NAME from $UPSTREAM_DB_NAME" >&2
+        exit 1
+    ) 9> "$H/run/$WORLD_DB_NAME.lock"
 }
 
 db_stop() {

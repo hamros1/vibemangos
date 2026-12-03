@@ -134,8 +134,8 @@ class Raid:
 
 def spawn_of(fixture, entry, map_id=TEMPLE):
     """The spawn guid and position of `entry` on `map_id` (the temple's)."""
-    guid, x, y, z = fixture.query(f"SELECT guid,position_x,position_y,position_z FROM creature WHERE map={map_id} "
-                                  f"AND id={entry} ORDER BY guid LIMIT 1", fixture.base["world_database"]).split()
+    guid, x, y, z = fixture.query(f"SELECT id,x,y,z FROM creature_spawn WHERE map={map_id} "
+                                  f"AND def_id={entry} ORDER BY id LIMIT 1", fixture.base["world_database"]).split()
     return int(guid), (float(x), float(y), float(z))
 
 

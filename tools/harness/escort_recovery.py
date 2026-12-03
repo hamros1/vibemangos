@@ -13,17 +13,17 @@ TRAITOR, QUEST = 467, 155
 
 def run(fixture):
     world = fixture.world_with_writable_tables("script_waypoint", "waypoint_path_name")
-    spawn, map_id, x, y, z = fixture.query(f"SELECT guid,map,position_x,position_y,position_z FROM creature "
-                                           f"WHERE id={TRAITOR} ORDER BY guid LIMIT 1", world).split()
+    spawn, map_id, x, y, z = fixture.query(f"SELECT id,map,x,y,z FROM creature_spawn "
+                                           f"WHERE def_id={TRAITOR} ORDER BY id LIMIT 1", world).split()
     player_x = float(x) + 1
     # Keep the real actor and quest script while shortening the route for a repeatable recovery test.
-    fixture.query(f"DELETE FROM waypoint_path_name WHERE PathId={TRAITOR}; "
-                  f"DELETE FROM script_waypoint WHERE Entry={TRAITOR} AND PathId=0; "
-                  "INSERT INTO script_waypoint (Entry,PathId,Point,PositionX,PositionY,PositionZ,WaitTime) "
+    fixture.query(f"DELETE FROM waypoint_path_name WHERE path_id={TRAITOR}; "
+                  f"DELETE FROM script_waypoint WHERE creature_def_id={TRAITOR} AND path_id=0; "
+                  "INSERT INTO script_waypoint (creature_def_id,path_id,point,x,y,z,wait_ms) "
                   f"VALUES ({TRAITOR},0,1,{float(x) + 4},{y},{z},9000),"
                   f"({TRAITOR},0,2,{float(x) + 8},{y},{z},1000)", world)
     characters, names, leader, client, nodes, _ = start_cluster(fixture, new_party=True, world=world)
-    previous = fixture.query(f"SELECT PrevQuestId FROM quest_template WHERE entry={QUEST}", world)
+    previous = fixture.query(f"SELECT prev_quest_id FROM quest WHERE id={QUEST}", world)
     if int(previous) > 0:
         fixture.query(f"INSERT INTO character_queststatus (guid,quest,status,rewarded) "
                       f"VALUES ({leader},{previous},1,1)", characters)

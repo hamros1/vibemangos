@@ -16,13 +16,13 @@ SPELL, TARGET = 133, 38
 
 
 def run(fixture, finished, projectile):
-    world = fixture.world_with_writable_tables("spell_template", "creature")
-    guid, x, y, z = fixture.query(f"SELECT guid,position_x,position_y,position_z FROM creature WHERE map=0 "
-                                  f"AND id={TARGET} ORDER BY guid LIMIT 1", world).split()
+    world = fixture.world_with_writable_tables("spell_override", "creature_spawn")
+    guid, x, y, z = fixture.query(f"SELECT id,x,y,z FROM creature_spawn WHERE map=0 "
+                                  f"AND def_id={TARGET} ORDER BY id LIMIT 1", world).split()
     x = float(x) + 4
-    cast_options = "CastingTimeIndex=1,Speed=0.25" if projectile else "CastingTimeIndex=7"
-    fixture.query(f"UPDATE spell_template SET {cast_options} WHERE Id={SPELL}; "
-                  f"UPDATE creature SET MovementType=0,spawndist=0 WHERE guid={guid}", world)
+    cast_options = "casting_time_index=1,speed=0.25" if projectile else "casting_time_index=7"
+    fixture.query(f"UPDATE spell_override SET {cast_options} WHERE id={SPELL}; "
+                  f"UPDATE creature_spawn SET movement_type=0,wander_distance=0 WHERE id={guid}", world)
     characters, names, leader, client, nodes, _ = start_cluster(fixture, new_party=True, world=world,
                                                                leader_appearance=(1, 8))
     fixture.query(f"UPDATE characters SET map=0, position_x={x},position_y={y},position_z={z},orientation=3.14159265 "
@@ -84,8 +84,8 @@ def run(fixture, finished, projectile):
 
 def remote_bounce(fixture):
     spell, primary, bounce = 421, 38, 46  # Chain Lightning, Defias Thug, Murloc
-    world = fixture.world_with_writable_tables("spell_template", "creature")
-    fixture.query(f"UPDATE spell_template SET CastingTimeIndex=1,Speed=0.12 WHERE Id={spell}", world)
+    world = fixture.world_with_writable_tables("spell_override", "creature_spawn")
+    fixture.query(f"UPDATE spell_override SET casting_time_index=1,speed=0.12 WHERE id={spell}", world)
     characters, names, leader, client, nodes, _ = start_cluster(fixture, new_party=True, world=world)
     fixture.query(f"INSERT INTO character_spell (guid,spell) VALUES ({leader},{spell})", characters)
 
@@ -114,8 +114,8 @@ def remote_bounce(fixture):
         assert arrival in fixture.log(f"node{worker}"), f"spawn {entry} was assigned to the wrong worker"
 
     def guid(entry, px, py):
-        return int(fixture.query(f"SELECT MAX(guid) FROM creature WHERE map={map_id} AND id={entry} "
-                                 f"AND ABS(position_x-({px}))<0.5 AND ABS(position_y-({py}))<0.5", world))
+        return int(fixture.query(f"SELECT MAX(id) FROM creature_spawn WHERE map={map_id} AND def_id={entry} "
+                                 f"AND ABS(x-({px}))<0.5 AND ABS(y-({py}))<0.5", world))
 
     primary_guid, bounce_guid = guid(primary, x, y), guid(bounce, tx, ty)
     cast, finish = (fixture.directory / flag for flag in ("cast", "finish"))
@@ -166,14 +166,14 @@ def remote_bounce(fixture):
 
 def periodic_channel(fixture, canceled):
     spell = 5143  # Arcane Missiles
-    world = fixture.world_with_writable_tables("spell_template", "creature", "creature_template")
-    target, x, y, z = fixture.query(f"SELECT guid,position_x,position_y,position_z FROM creature WHERE map=0 "
-                                    f"AND id={TARGET} ORDER BY guid LIMIT 1", world).split()
+    world = fixture.world_with_writable_tables("spell_override", "creature_spawn", "creature_def")
+    target, x, y, z = fixture.query(f"SELECT id,x,y,z FROM creature_spawn WHERE map=0 "
+                                    f"AND def_id={TARGET} ORDER BY id LIMIT 1", world).split()
     x = float(x) + 4
-    fixture.query(f"UPDATE spell_template SET DurationIndex=18 WHERE Id={spell}; "
-                  f"UPDATE creature SET MovementType=0,spawndist=0 WHERE guid={target}; "
-                  f"UPDATE creature_template SET HealthMultiplier=60 WHERE entry={TARGET}", world)
-    missile = int(fixture.query(f"SELECT EffectTriggerSpell1 FROM spell_template WHERE Id={spell}", world))
+    fixture.query(f"UPDATE spell_override SET duration_index=18 WHERE id={spell}; "
+                  f"UPDATE creature_spawn SET movement_type=0,wander_distance=0 WHERE id={target}; "
+                  f"UPDATE creature_def SET health_multiplier=60 WHERE id={TARGET}", world)
+    missile = int(fixture.query(f"SELECT effect_trigger_spell_1 FROM spell_override WHERE id={spell}", world))
     assert missile
     characters, names, leader, client, nodes, _ = start_cluster(fixture, new_party=True, world=world,
                                                                leader_appearance=(1, 8))
@@ -228,8 +228,8 @@ def periodic_channel(fixture, canceled):
 
 def camera_channel(fixture, canceled):
     spell = 6196  # Far Sight
-    world = fixture.world_with_writable_tables("spell_template")
-    fixture.query(f"UPDATE spell_template SET Attributes=Attributes & ~0x8000 WHERE Id={spell}", world)
+    world = fixture.world_with_writable_tables("spell_override")
+    fixture.query(f"UPDATE spell_override SET attributes=attributes & ~0x8000 WHERE id={spell}", world)
     characters, names, leader, client, nodes, _ = start_cluster(
         fixture, new_party=True, world=world, leader_appearance=(2, 7))
     x, y, z = -8901.6, -162.6, 82.0
@@ -285,12 +285,12 @@ def camera_channel(fixture, canceled):
 
 
 def cooldown(fixture, reset):
-    world = fixture.world_with_writable_tables("spell_template", "creature")
-    guid, x, y, z = fixture.query(f"SELECT guid,position_x,position_y,position_z FROM creature WHERE map=0 "
-                                  f"AND id={TARGET} ORDER BY guid LIMIT 1", world).split()
+    world = fixture.world_with_writable_tables("spell_override", "creature_spawn")
+    guid, x, y, z = fixture.query(f"SELECT id,x,y,z FROM creature_spawn WHERE map=0 "
+                                  f"AND def_id={TARGET} ORDER BY id LIMIT 1", world).split()
     x = float(x) + 4
-    fixture.query(f"UPDATE spell_template SET CastingTimeIndex=1,RecoveryTime=60000 WHERE Id={SPELL}; "
-                  f"UPDATE creature SET MovementType=0,spawndist=0 WHERE guid={guid}", world)
+    fixture.query(f"UPDATE spell_override SET casting_time_index=1,recovery_time=60000 WHERE id={SPELL}; "
+                  f"UPDATE creature_spawn SET movement_type=0,wander_distance=0 WHERE id={guid}", world)
     characters, names, leader, client, nodes, _ = start_cluster(
         fixture, new_party=True, world=world, leader_appearance=(1, 8))
     fixture.query(f"UPDATE characters SET map=0,position_x={x},position_y={y},position_z={z},orientation=PI() "

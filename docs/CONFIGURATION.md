@@ -37,7 +37,7 @@ Redirected logs are plain text. Set `NO_COLOR=1` to disable colors in a terminal
 | Key | Meaning | Default |
 |---|---|---|
 | `realm_id` | the `realmlist` row this server is | `1` |
-| `login_database`, `world_database`, `character_database` | `host;port;user;password;db` of each database | `…classicrealmd`, `…classicmangos`, `…classiccharacters` |
+| `login_database`, `world_database`, `character_database` | `host;port;user;password;db` of each database | `…classicrealmd`, `…classicworld`, `…classiccharacters` |
 | `bind_address`, `port` | where it listens | `0.0.0.0`, `8085` |
 | `game_type`, `realm_zone` | the realm's type and zone; a PvP realm (1, 8, 16) flags players in enemy and contested land | `1`, `1` |
 | `player_limit` | used for the population shown | `100` |
@@ -148,17 +148,17 @@ To preserve custom world data when moving an existing installation, export the w
 on the old host. The export uses `mariadb-dump` and takes read locks on the world tables.
 
 ```bash
-sudo tools/database.sh export-world sql/local/classicmangos.sql.gz
+sudo tools/database.sh export-world sql/local/classicworld.sql.gz
 ```
 
 For a MariaDB instance using a custom Unix socket, pass its socket path and use a database
 account with read and lock permissions.
 
 ```bash
-tools/database.sh export-world sql/local/classicmangos.sql.gz --socket=/path/to/mysql.sock
+tools/database.sh export-world sql/local/classicworld.sql.gz --socket=/path/to/mysql.sock
 ```
 
-Use the exported archive in [step 2 of setup](SETUP.md#2-download-the-world-database-and-extract-client-data)
+Save the exported archive as `sql/local/classicmangos.sql.gz` (the installer sees that it is ours) in [step 2 of setup](SETUP.md#2-download-the-world-database-and-extract-client-data)
 in place of the public download. The archive transfers world data. Accounts and characters
 stay in their separate databases.
 

@@ -11,8 +11,8 @@ from dungeon_recovery import BOSS, MAP, open_party, start_cluster, wait
 
 def run(fixture, phase):
     characters, names, leader, client, nodes, _ = start_cluster(fixture, new_party=True)
-    guid, x, y, z = fixture.query(f"SELECT guid,position_x,position_y,position_z FROM creature WHERE map={MAP} "
-                                  f"AND id={BOSS} ORDER BY guid LIMIT 1", fixture.base["world_database"]).split()
+    guid, x, y, z = fixture.query(f"SELECT id,x,y,z FROM creature_spawn WHERE map={MAP} "
+                                  f"AND def_id={BOSS} ORDER BY id LIMIT 1", fixture.base["world_database"]).split()
     room = f"worldport:{MAP}:{float(x) + 1}:{y}:{z}"
     kill, claim, vote, resume, finish = (fixture.directory / name for name in ("kill", "claim", "vote", "resume", "finish"))
     during_roll = phase == "roll"

@@ -16,10 +16,10 @@ FOCUS_SPELL, FOCUS, DURATION = 1459, 987654, 36
 
 
 def run(fixture):
-    world = fixture.world_with_writable_tables("spell_template")
+    world = fixture.world_with_writable_tables("spell_override")
     # Use the quest spell's real object with a shorter lifetime and a cast at the fixture character.
-    fixture.query(f"UPDATE spell_template SET DurationIndex=18,RequiresSpellFocus=0,EffectImplicitTargetA1=18 "
-                  f"WHERE Id={SPELL}", world)
+    fixture.query(f"UPDATE spell_override SET duration_index=18,requires_spell_focus=0,effect_implicit_target_a_1=18 "
+                  f"WHERE id={SPELL}", world)
     characters, names, leader, client, nodes, _ = start_cluster(fixture, new_party=True, world=world)
     x, y, z = -8901.6, -162.6, 82.0
     fixture.query(f"UPDATE characters SET map=0,position_x={x},position_y={y},position_z={z} WHERE guid={leader}",
@@ -66,10 +66,10 @@ def run(fixture):
 
 
 def run_creation(fixture, phase):
-    world = fixture.world_with_writable_tables("spell_template", "gameobject_template")
-    fixture.query(f"UPDATE spell_template SET DurationIndex=325,CastingTimeIndex=1,RequiresSpellFocus=0 "
-                  f"WHERE Id={SPELL}; UPDATE spell_template SET RequiresSpellFocus={FOCUS},ManaCost=0 "
-                  f"WHERE Id={FOCUS_SPELL}; UPDATE gameobject_template SET data0={FOCUS} WHERE entry={OBJECT}", world)
+    world = fixture.world_with_writable_tables("spell_override", "gameobject_def")
+    fixture.query(f"UPDATE spell_override SET duration_index=325,casting_time_index=1,requires_spell_focus=0 "
+                  f"WHERE id={SPELL}; UPDATE spell_override SET requires_spell_focus={FOCUS},mana_cost=0 "
+                  f"WHERE id={FOCUS_SPELL}; UPDATE gameobject_def SET data_0={FOCUS} WHERE id={OBJECT}", world)
     characters, names, leader, client, nodes, _ = start_cluster(fixture, new_party=True, world=world)
 
     def ownership():
@@ -211,9 +211,9 @@ def assert_expired(fixture, characters, actors, log, offset, guid, started):
 
 def run_idle(fixture):
     fixture.base["grid_cleanup_delay_seconds"] = 1
-    world = fixture.world_with_writable_tables("spell_template")
-    fixture.query(f"UPDATE spell_template SET DurationIndex=325,RequiresSpellFocus=0,EffectImplicitTargetA1=18 "
-                  f"WHERE Id={SPELL}", world)
+    world = fixture.world_with_writable_tables("spell_override")
+    fixture.query(f"UPDATE spell_override SET duration_index=325,requires_spell_focus=0,effect_implicit_target_a_1=18 "
+                  f"WHERE id={SPELL}", world)
     characters, names, leader, client, nodes, _ = start_cluster(fixture, new_party=True, world=world)
     x, y, z = -8901.6, -162.6, 82.0
     away_x = x + 400

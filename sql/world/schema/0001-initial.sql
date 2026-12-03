@@ -17,6 +17,7 @@ CREATE TABLE `area_trigger_script` (
 -- From CMaNGOS's `areatrigger_tavern`.
 CREATE TABLE `area_trigger_tavern` (
   `area_trigger_id` mediumint(8) unsigned NOT NULL DEFAULT 0,
+  `name` text DEFAULT NULL,
   PRIMARY KEY (`area_trigger_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
@@ -111,6 +112,8 @@ CREATE TABLE `creature_ai_event` (
   `action_3_param_1` int(11) NOT NULL DEFAULT 0,
   `action_3_param_2` int(11) NOT NULL DEFAULT 0,
   `action_3_param_3` int(11) NOT NULL DEFAULT 0,
+  `comment` varchar(255) NOT NULL DEFAULT '',
+  `position` int(10) unsigned NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
@@ -122,6 +125,7 @@ CREATE TABLE `creature_ai_summon_spot` (
   `z` float NOT NULL DEFAULT 0,
   `orientation` float NOT NULL DEFAULT 0,
   `duration_seconds` int(10) unsigned NOT NULL DEFAULT 120,
+  `comment` varchar(255) NOT NULL DEFAULT '',
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
@@ -252,6 +256,12 @@ CREATE TABLE `creature_def_spells` (
   `spell_2` mediumint(8) unsigned NOT NULL DEFAULT 0,
   `spell_3` mediumint(8) unsigned NOT NULL DEFAULT 0,
   `spell_4` mediumint(8) unsigned NOT NULL DEFAULT 0,
+  `spell_5` mediumint(8) unsigned NOT NULL DEFAULT 0,
+  `spell_6` mediumint(8) unsigned NOT NULL DEFAULT 0,
+  `spell_7` mediumint(8) unsigned NOT NULL DEFAULT 0,
+  `spell_8` mediumint(8) unsigned NOT NULL DEFAULT 0,
+  `spell_9` mediumint(8) unsigned NOT NULL DEFAULT 0,
+  `spell_10` mediumint(8) unsigned NOT NULL DEFAULT 0,
   PRIMARY KEY (`creature_def_id`, `set_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
@@ -266,6 +276,7 @@ CREATE TABLE `creature_def_waypoint` (
   `orientation` float NOT NULL DEFAULT 100,
   `wait_ms` int(10) unsigned NOT NULL DEFAULT 0,
   `script_id` mediumint(8) unsigned NOT NULL DEFAULT 0,
+  `comment` text DEFAULT NULL,
   PRIMARY KEY (`creature_def_id`, `path_id`, `point`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
@@ -368,6 +379,7 @@ CREATE TABLE `creature_spawn_data_def` (
   `current_mana` int(10) unsigned NOT NULL DEFAULT 0,
   `spawn_flags` int(10) unsigned NOT NULL DEFAULT 0,
   `relay_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `name` varchar(200) NOT NULL DEFAULT '',
   PRIMARY KEY (`id`, `npc_flags`, `unit_flags`, `display_id`, `equipment_id`, `current_health`, `current_mana`, `spawn_flags`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
@@ -403,6 +415,7 @@ CREATE TABLE `creature_spawn_waypoint` (
   `orientation` float NOT NULL DEFAULT 100,
   `wait_ms` int(10) unsigned NOT NULL DEFAULT 0,
   `script_id` mediumint(8) unsigned NOT NULL DEFAULT 0,
+  `comment` text DEFAULT NULL,
   PRIMARY KEY (`creature_spawn_id`, `point`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
@@ -448,6 +461,7 @@ CREATE TABLE `db_script` (
   `z` float NOT NULL DEFAULT 0,
   `orientation` float NOT NULL DEFAULT 0,
   `condition_id` mediumint(8) unsigned NOT NULL DEFAULT 0,
+  `comment` varchar(255) NOT NULL DEFAULT '',
   PRIMARY KEY (`kind`, `id`, `step`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
@@ -456,6 +470,7 @@ CREATE TABLE `db_script_random` (
   `id` int(10) unsigned NOT NULL,
   `type` int(10) unsigned NOT NULL,
   `target_id` int(11) NOT NULL DEFAULT 0,
+  `comment` varchar(500) DEFAULT NULL,
   PRIMARY KEY (`id`, `type`, `target_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
@@ -646,6 +661,7 @@ CREATE TABLE `gossip_menu` (
   `npc_text_id` mediumint(8) unsigned NOT NULL DEFAULT 0,
   `script_id` mediumint(8) unsigned NOT NULL DEFAULT 0,
   `condition_id` mediumint(8) unsigned NOT NULL DEFAULT 0,
+  `position` int(10) unsigned NOT NULL DEFAULT 0,
   PRIMARY KEY (`menu_id`, `npc_text_id`, `script_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
@@ -869,6 +885,7 @@ CREATE TABLE `loot` (
   `min_count_or_reference` mediumint(9) NOT NULL DEFAULT 1,
   `max_count` tinyint(3) unsigned NOT NULL DEFAULT 1,
   `condition_id` mediumint(8) unsigned NOT NULL DEFAULT 0,
+  `comment` varchar(300) DEFAULT NULL,
   PRIMARY KEY (`source`, `loot_id`, `item_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
@@ -1078,6 +1095,7 @@ CREATE TABLE `player_create_skill` (
   `class_mask` int(10) unsigned NOT NULL,
   `skill` smallint(5) unsigned NOT NULL,
   `step` smallint(5) unsigned NOT NULL DEFAULT 0,
+  `note` varchar(255) DEFAULT NULL,
   PRIMARY KEY (`race_mask`, `class_mask`, `skill`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
@@ -1086,6 +1104,7 @@ CREATE TABLE `player_create_spell` (
   `race` tinyint(3) unsigned NOT NULL DEFAULT 0,
   `class` tinyint(3) unsigned NOT NULL DEFAULT 0,
   `spell` mediumint(8) unsigned NOT NULL DEFAULT 0,
+  `note` varchar(255) DEFAULT NULL,
   PRIMARY KEY (`race`, `class`, `spell`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
@@ -1125,6 +1144,7 @@ CREATE TABLE `point_of_interest` (
 CREATE TABLE `pool` (
   `id` mediumint(8) unsigned NOT NULL DEFAULT 0,
   `max_active` int(10) unsigned NOT NULL DEFAULT 0,
+  `description` varchar(255) NOT NULL DEFAULT '',
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
@@ -1133,6 +1153,7 @@ CREATE TABLE `pool_creature` (
   `creature_spawn_id` int(10) unsigned NOT NULL DEFAULT 0,
   `pool_id` mediumint(8) unsigned NOT NULL DEFAULT 0,
   `chance_percent` float unsigned NOT NULL DEFAULT 0,
+  `description` varchar(255) NOT NULL DEFAULT '',
   PRIMARY KEY (`creature_spawn_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
@@ -1141,6 +1162,7 @@ CREATE TABLE `pool_creature_def` (
   `creature_def_id` int(10) unsigned NOT NULL DEFAULT 0,
   `pool_id` mediumint(8) unsigned NOT NULL DEFAULT 0,
   `chance_percent` float unsigned NOT NULL DEFAULT 0,
+  `description` varchar(255) NOT NULL DEFAULT '',
   PRIMARY KEY (`creature_def_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
@@ -1149,6 +1171,7 @@ CREATE TABLE `pool_gameobject` (
   `gameobject_spawn_id` int(10) unsigned NOT NULL DEFAULT 0,
   `pool_id` mediumint(8) unsigned NOT NULL DEFAULT 0,
   `chance_percent` float unsigned NOT NULL DEFAULT 0,
+  `description` varchar(255) NOT NULL DEFAULT '',
   PRIMARY KEY (`gameobject_spawn_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
@@ -1157,6 +1180,7 @@ CREATE TABLE `pool_pool` (
   `pool_id` mediumint(8) unsigned NOT NULL DEFAULT 0,
   `parent_pool_id` mediumint(8) unsigned NOT NULL DEFAULT 0,
   `chance_percent` float NOT NULL DEFAULT 0,
+  `description` varchar(255) NOT NULL DEFAULT '',
   PRIMARY KEY (`pool_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
@@ -1380,6 +1404,7 @@ CREATE TABLE `safe_location` (
   `y` float NOT NULL DEFAULT 0,
   `z` float NOT NULL DEFAULT 0,
   `orientation` float NOT NULL DEFAULT 0,
+  `name` varchar(50) NOT NULL DEFAULT '',
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
@@ -1391,6 +1416,7 @@ CREATE TABLE `script_text` (
   `type` tinyint(3) unsigned NOT NULL DEFAULT 0,
   `language` tinyint(3) unsigned NOT NULL DEFAULT 0,
   `emote` smallint(5) unsigned NOT NULL DEFAULT 0,
+  `comment` text DEFAULT NULL,
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
@@ -1405,6 +1431,7 @@ CREATE TABLE `script_waypoint` (
   `orientation` float NOT NULL DEFAULT 100,
   `wait_ms` int(10) unsigned NOT NULL DEFAULT 0,
   `script_id` mediumint(8) unsigned NOT NULL DEFAULT 0,
+  `comment` text DEFAULT NULL,
   PRIMARY KEY (`creature_def_id`, `path_id`, `point`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
@@ -1422,6 +1449,7 @@ CREATE TABLE `spawn_group` (
   `max_count` int(11) NOT NULL DEFAULT 0,
   `world_state` int(11) NOT NULL DEFAULT 0,
   `world_state_expression` int(11) NOT NULL DEFAULT 0,
+  `name` varchar(200) NOT NULL DEFAULT '',
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
@@ -1442,6 +1470,7 @@ CREATE TABLE `spawn_group_formation` (
   `formation_spread` float(11,0) NOT NULL DEFAULT 0,
   `path_id` int(11) NOT NULL,
   `movement_type` tinyint(4) NOT NULL,
+  `comment` varchar(255) DEFAULT NULL,
   PRIMARY KEY (`spawn_group_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
@@ -1489,6 +1518,7 @@ CREATE TABLE `spell_facing` (
 CREATE TABLE `spell_group` (
   `id` mediumint(8) unsigned NOT NULL DEFAULT 0,
   `rule` smallint(5) unsigned NOT NULL DEFAULT 0,
+  `name` varchar(200) NOT NULL DEFAULT '',
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
@@ -1777,6 +1807,7 @@ CREATE TABLE `vendor_item` (
   `slot` tinyint(3) unsigned NOT NULL DEFAULT 0,
   `extended_cost` mediumint(8) unsigned NOT NULL DEFAULT 0,
   `condition_id` mediumint(8) unsigned NOT NULL DEFAULT 0,
+  `comment` text DEFAULT NULL,
   PRIMARY KEY (`creature_def_id`, `item_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
@@ -1789,6 +1820,7 @@ CREATE TABLE `vendor_template_item` (
   `slot` tinyint(3) unsigned NOT NULL DEFAULT 0,
   `extended_cost` mediumint(8) unsigned NOT NULL DEFAULT 0,
   `condition_id` mediumint(8) unsigned NOT NULL DEFAULT 0,
+  `comment` text DEFAULT NULL,
   PRIMARY KEY (`vendor_template_id`, `item_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
@@ -1802,6 +1834,7 @@ CREATE TABLE `waypoint_path` (
   `orientation` float NOT NULL DEFAULT 100,
   `wait_ms` int(10) unsigned NOT NULL DEFAULT 0,
   `script_id` mediumint(8) unsigned NOT NULL DEFAULT 0,
+  `comment` text DEFAULT NULL,
   PRIMARY KEY (`path_id`, `point`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
@@ -1821,6 +1854,7 @@ CREATE TABLE `world_condition` (
   `value_3` mediumint(8) unsigned NOT NULL DEFAULT 0,
   `value_4` mediumint(8) unsigned NOT NULL DEFAULT 0,
   `flags` tinyint(3) unsigned NOT NULL DEFAULT 0,
+  `comment` varchar(500) DEFAULT NULL,
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 

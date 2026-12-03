@@ -18,27 +18,27 @@ LIFETIME = 52
 
 
 def run(fixture, phase, close, timed, legacy):
-    world = fixture.world_with_writable_tables("quest_template", "dbscripts_on_quest_start", "gameobject",
-                                               "gameobject_template")
+    world = fixture.world_with_writable_tables("quest", "db_script", "gameobject_spawn",
+                                               "gameobject_def")
     initial, toggled = ("0", "1") if close else ("1", "0")
     entry = BUTTON if timed else DOOR
     guid = 0xF110 << 48 | entry << 24 | SPAWN
     delay, reset = (7000, 20) if timed else (2000, 40)
-    spawn_step = f"({SCRIPT},1000,0,9,{SPAWN},{LIFETIME},'Spawn the timed button'), " if timed else ""
+    spawn_step = f"('quest_start', 0, {SCRIPT},1000,0,9,{SPAWN},{LIFETIME},'Spawn the timed button'), " if timed else ""
     respawn = -LIFETIME if timed else 0
     if close:
-        fixture.query(f"UPDATE gameobject_template SET data0=1 WHERE entry={entry}", world)
-    giver, map_id, x, y, z = fixture.query(f"SELECT guid,map,position_x,position_y,position_z FROM creature "
-                                          f"WHERE id={ACTOR} ORDER BY guid LIMIT 1", world).split()
-    fixture.query("INSERT INTO gameobject (guid,id,map,position_x,position_y,position_z,rotation3,"
-                  f"spawntimesecsmin,spawntimesecsmax) VALUES ({SPAWN},{entry},{map_id},{float(x) + 10},{y},{z},"
+        fixture.query(f"UPDATE gameobject_def SET data_0=1 WHERE id={entry}", world)
+    giver, map_id, x, y, z = fixture.query(f"SELECT id,map,x,y,z FROM creature_spawn "
+                                          f"WHERE def_id={ACTOR} ORDER BY id LIMIT 1", world).split()
+    fixture.query("INSERT INTO gameobject_spawn (id,def_id,map,x,y,z,rotation_3,"
+                  f"respawn_min_seconds,respawn_max_seconds) VALUES ({SPAWN},{entry},{map_id},{float(x) + 10},{y},{z},"
                   f"1,{respawn},{respawn}); "
-                  f"UPDATE quest_template SET StartScript={SCRIPT} WHERE entry={QUEST}; "
-                  "INSERT INTO dbscripts_on_quest_start (id,delay,priority,command,datalong,datalong2,comments) "
-                  f"VALUES {spawn_step}({SCRIPT},{delay},0,{12 if close else 11},{SPAWN},{reset},'Toggle recovery door'), "
-                  f"({SCRIPT},{delay},1,1,23,0,'Emote after toggle')", world)
+                  f"UPDATE quest SET start_script={SCRIPT} WHERE id={QUEST}; "
+                  "INSERT INTO db_script (kind, step, id,delay,priority,command,data_long_1,data_long_2,comment) "
+                  f"VALUES {spawn_step}('quest_start', 1, {SCRIPT},{delay},0,{12 if close else 11},{SPAWN},{reset},'Toggle recovery door'), "
+                  f"('quest_start', 2, {SCRIPT},{delay},1,1,23,0,'Emote after toggle')", world)
     characters, names, leader, client, nodes, _ = start_cluster(fixture, new_party=True, world=world)
-    previous = int(fixture.query(f"SELECT PrevQuestId FROM quest_template WHERE entry={QUEST}", world))
+    previous = int(fixture.query(f"SELECT prev_quest_id FROM quest WHERE id={QUEST}", world))
     player_x = float(x) + 1
     fixture.query(f"INSERT INTO character_queststatus (guid,quest,status,rewarded) VALUES ({leader},{previous},1,1); "
                   f"UPDATE characters SET map={map_id},position_x={player_x},position_y={y},position_z={z} "

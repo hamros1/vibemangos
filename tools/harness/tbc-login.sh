@@ -18,6 +18,7 @@ mkdir -p "$T"
 [ -d "$DATA/dbc" ] || { echo "no $NAME data ($DATA): skipped"; exit 0; }
 db_start || exit 1
 M() { LD_LIBRARY_PATH="$(dirname "$MYSQL_LIB")" "$MARIADB_ROOT/usr/bin/mariadb" -S "$SOCK" -u root "$@"; }
+[ -d "$H/mariadb-data/tbcmangos" ] && { db_world tbcworld tbcmangos tbc || exit 1; }
 M -e "USE tbcworld" 2>/dev/null || { echo "no tbcworld database (tools/world/import.py tbcmangos tbcworld): skipped"; exit 0; }
 # Its login and character databases, from the same schemas as 1.12's.
 for db in tbcrealmd tbccharacters; do

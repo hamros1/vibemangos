@@ -51,7 +51,7 @@ What we keep in the world database ourselves:
 - **Tables we add:**
   - `dmangos_*`: GM spawn links, GM waypoints, write fencing, temporary counters, the catalog;
   - `quest_spawn_phase`;
-  - fixes from `sql/classic-world-fixes.sql`.
+  - fixes (`sql/world/fixes/`).
 - **GM edits to content tables:** the GM commands write straight into `creature`, `gameobject`, `npc_vendor`,
   `game_tele`, `creature_movement` and `creature_questrelation`. A fresh import of Classic-DB would lose them.
 

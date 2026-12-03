@@ -20,34 +20,33 @@ DURATION = 36
 
 
 def configure_world(fixture):
-    world = fixture.world_with_writable_tables("quest_template", "creature_questrelation", "dbscripts_on_quest_start",
-                                               "dbscripts_on_relay", "creature_spawn_data_template")
+    world = fixture.world_with_writable_tables("quest", "quest_starter_creature", "db_script", "creature_spawn_data_def")
 
     def position(entry):
-        guid, *coords = fixture.query(f"SELECT guid,position_x,position_y,position_z FROM creature "
-                                      f"WHERE id={entry} AND map=0 ORDER BY guid LIMIT 1", world).split()
+        guid, *coords = fixture.query(f"SELECT id,x,y,z FROM creature_spawn "
+                                      f"WHERE def_id={entry} AND map=0 ORDER BY id LIMIT 1", world).split()
         return int(guid), tuple(map(float, coords))
 
     giver, source = position(ACTOR)
     relay = SCRIPT + len(LANDMARKS)
-    fixture.query(f"INSERT INTO creature_spawn_data_template (Entry,Name,RelayId) VALUES ({relay},'Forwarded relay',{relay}); "
-                  f"INSERT INTO dbscripts_on_relay (id,delay,command,datalong,comments) "
-                  f"VALUES ({relay},16000,1,24,'Forwarded summon emote after observer recovery')", world)
+    fixture.query(f"INSERT INTO creature_spawn_data_def (id,name,relay_id) VALUES ({relay},'Forwarded relay',{relay}); "
+                  f"INSERT INTO db_script (kind, step, id,delay,command,data_long_1,comment) "
+                  f"VALUES ('relay', 1, {relay},16000,1,24,'Forwarded summon emote after observer recovery')", world)
     destinations = {}
     for index, landmark in enumerate(LANDMARKS):
         _, (x, y, z) = position(landmark)
         quest = SCRIPT + index
         destinations[quest] = (x + 3, y, z)
         fixture.query("CREATE TEMPORARY TABLE summon_quest LIKE quest_template; "
-                      f"INSERT INTO summon_quest SELECT * FROM quest_template WHERE entry={QUEST}; "
-                      f"UPDATE summon_quest SET entry={quest}, StartScript={quest}, PrevQuestId=0, NextQuestId=0, "
-                      "NextQuestInChain=0, ExclusiveGroup=0; INSERT INTO quest_template SELECT * FROM summon_quest; "
-                      f"INSERT INTO creature_questrelation (id,quest) VALUES ({ACTOR},{quest}); "
-                      "INSERT INTO dbscripts_on_quest_start "
-                      "(id,delay,priority,command,datalong,datalong2,dataint4,x,y,z,comments) VALUES "
-                      f"({quest},0,0,1,66,0,0,0,0,0,'Start emote'),"
-                      f"({quest},1600,1,10,{SUMMON},{DURATION * 1000},{relay},{x + 3},{y},{z},'Forwarded summon'),"
-                      f"({quest},1600,2,1,23,0,0,0,0,0,'Emote after delivery')", world)
+                      f"INSERT INTO summon_quest SELECT * FROM quest WHERE id={QUEST}; "
+                      f"UPDATE summon_quest SET id={quest}, start_script={quest}, prev_quest_id=0, next_quest_id=0, "
+                      "next_quest_in_chain=0, exclusive_group=0; INSERT INTO quest SELECT * FROM summon_quest; "
+                      f"INSERT INTO quest_starter_creature (creature_def_id,quest_id) VALUES ({ACTOR},{quest}); "
+                      "INSERT INTO db_script "
+                      "(kind, step, id,delay,priority,command,data_long_1,data_long_2,data_int_4,x,y,z,comment) VALUES "
+                      f"('quest_start', 1, {quest},0,0,1,66,0,0,0,0,0,'Start emote'),"
+                      f"('quest_start', 2, {quest},1600,1,10,{SUMMON},{DURATION * 1000},{relay},{x + 3},{y},{z},'Forwarded summon'),"
+                      f"('quest_start', 3, {quest},1600,2,1,23,0,0,0,0,0,'Emote after delivery')", world)
     return world, giver, source, destinations, relay
 
 

@@ -9,11 +9,10 @@
 
 ## Configure a quest scene
 
-The optional world table controls individual permanent spawns by a character's quest progress. It supports passive creatures with both NPC and player immunity flags (`UnitFlags & 0x300 = 0x300`) and quest-giver, text, and goober game objects. Use decorative or non-solid models for phased game objects. Characters at different stages can still see each other. Terrain, collision geometry and combat encounters are outside this feature. Eligible players see the same underlying spawn and share any changes to it.
+The optional world table controls individual permanent spawns by a character's quest progress. It supports passive creatures with both NPC and player immunity flags (`unit_flags & 0x300 = 0x300`) and quest-giver, text, and goober game objects. Use decorative or non-solid models for phased game objects. Characters at different stages can still see each other. Terrain, collision geometry and combat encounters are outside this feature. Eligible players see the same underlying spawn and share any changes to it.
 
-1. Import [quest-spawn-phase.sql](../sql/quest-spawn-phase.sql) into each world database that will use quest phases. From the repository root, run `mariadb -u YOUR_DB_USER -p classicmangos < sql/quest-spawn-phase.sql`. Replace `YOUR_DB_USER` and `classicmangos` with the database user and world database name from your setup.
-2. In `creature` or `gameobject`, look up the `guid` of each existing spawn you want to phase. The `guid` identifies one placement. `entry` identifies the template used by every copy.
-3. Add rows in `quest_spawn_phase` and restart the worldserver, including every world node for that realm. With an empty or absent table, the normal Classic-DB spawns retain their existing visibility.
+1. In `creature_spawn` or `gameobject_spawn`, look up the `id` of each existing spawn you want to phase. The `id` identifies one placement. `def_id` identifies the definition used by every copy.
+2. Add rows in `quest_spawn_phase` and restart the worldserver, including every world node for that realm. With an empty table, the normal Classic-DB spawns retain their existing visibility.
 
 | `visible_states` bit | Quest stage |
 | --- | --- |

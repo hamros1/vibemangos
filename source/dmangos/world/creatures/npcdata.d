@@ -170,7 +170,7 @@ final class NpcData
         data.conditions = new Conditions(world.queryAs!(Condition, conditionQuery)());
 
         foreach (row; world.queryAs!(GossipMenuText,
-            "SELECT menu_id, npc_text_id, script_id, condition_id FROM gossip_menu")())
+            "SELECT menu_id, npc_text_id, script_id, condition_id FROM gossip_menu ORDER BY menu_id, position")())
             data.menus[row.menuId] ~= row;
         foreach (row; world.queryAs!(GossipMenuOption, "SELECT menu_id, id, option_icon, IFNULL(option_text, ''), "
             ~ "option_broadcast_text_id, option_id, npc_flag, action_menu_id, action_point_of_interest_id, "
@@ -202,9 +202,9 @@ final class NpcData
 
         data.trainerTemplates = loadTrainers(world.query!(trainerQuery!"trainer_template_id" ~ "trainer_template_spell")(), spells);
         data.trainers = loadTrainers(world.query!(trainerQuery!"creature_def_id" ~ "trainer_spell")(), spells);
-        foreach (row; world.queryAs!(VendorRow, vendorQuery!"vendor_template_id" ~ "vendor_template_item")())
+        foreach (row; world.queryAs!(VendorRow, vendorQuery!"vendor_template_id" ~ "vendor_template_item ORDER BY vendor_template_id, slot")())
             data.vendorTemplates[row.entry] ~= row.toItem;
-        foreach (row; world.queryAs!(VendorRow, vendorQuery!"creature_def_id" ~ "vendor_item")())
+        foreach (row; world.queryAs!(VendorRow, vendorQuery!"creature_def_id" ~ "vendor_item ORDER BY creature_def_id, slot")())
             data.vendors[row.entry] ~= row.toItem;
 
         import std.algorithm.iteration : map, sum;

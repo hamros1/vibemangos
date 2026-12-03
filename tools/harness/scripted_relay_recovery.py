@@ -14,17 +14,17 @@ SCRIPT, RELAY = 8_911_201, 8_911_202
 
 
 def run(fixture, phase):
-    world = fixture.world_with_writable_tables("quest_template", "dbscripts_on_quest_start", "dbscripts_on_relay")
-    giver, map_id, x, y, z = fixture.query(f"SELECT guid,map,position_x,position_y,position_z FROM creature "
-                                          f"WHERE id={ACTOR} ORDER BY guid LIMIT 1", world).split()
-    fixture.query(f"UPDATE quest_template SET StartScript={SCRIPT} WHERE entry={QUEST}; "
-                  "INSERT INTO dbscripts_on_quest_start (id,delay,priority,command,datalong,comments) "
-                  f"VALUES ({SCRIPT},2000,0,45,{RELAY},'Start delayed relay'), "
-                  f"({SCRIPT},2000,1,1,23,'Parent emote'); "
-                  "INSERT INTO dbscripts_on_relay (id,delay,priority,command,datalong,comments) "
-                  f"VALUES ({RELAY},5000,0,1,24,'Child emote')", world)
+    world = fixture.world_with_writable_tables("quest", "db_script")
+    giver, map_id, x, y, z = fixture.query(f"SELECT id,map,x,y,z FROM creature_spawn "
+                                          f"WHERE def_id={ACTOR} ORDER BY id LIMIT 1", world).split()
+    fixture.query(f"UPDATE quest SET start_script={SCRIPT} WHERE id={QUEST}; "
+                  "INSERT INTO db_script (kind, step, id,delay,priority,command,data_long_1,comment) "
+                  f"VALUES ('quest_start', 1, {SCRIPT},2000,0,45,{RELAY},'Start delayed relay'), "
+                  f"('quest_start', 2, {SCRIPT},2000,1,1,23,'Parent emote'); "
+                  "INSERT INTO db_script (kind, step, id,delay,priority,command,data_long_1,comment) "
+                  f"VALUES ('relay', 1, {RELAY},5000,0,1,24,'Child emote')", world)
     characters, names, leader, client, nodes, _ = start_cluster(fixture, new_party=True, world=world)
-    previous = int(fixture.query(f"SELECT PrevQuestId FROM quest_template WHERE entry={QUEST}", world))
+    previous = int(fixture.query(f"SELECT prev_quest_id FROM quest WHERE id={QUEST}", world))
     player_x = float(x) + 1
     fixture.query(f"INSERT INTO character_queststatus (guid,quest,status,rewarded) VALUES ({leader},{previous},1,1); "
                   f"UPDATE characters SET map={map_id},position_x={player_x},position_y={y},position_z={z} "
