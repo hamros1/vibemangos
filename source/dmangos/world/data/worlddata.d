@@ -567,6 +567,8 @@ final class WorldData
     imported!"dmangos.world.data.clientdata".EnchantmentConditionEntry[uint] enchantmentConditions;
     /// 2.4.3: a gem's colour (1 meta, 2 red, 4 yellow, 8 blue: `GemProperties.dbc`), by its enchantment
     uint[uint] gemColors;
+    /// 2.4.3: the enchantments of the gems one may wear only once (`ITEM_FLAG_UNIQUE_EQUIPPED`)
+    bool[uint] uniqueGemEnchantments;
     float[uint] enchantProcRates;
     Ship[] ships;                                   /// `transports`: the ships and zeppelins, with their schedules
     PageText[uint] pageTexts;                       /// `page_text`: books', letters' and plaques' pages, by id
@@ -1462,6 +1464,11 @@ final class WorldData
         }
         foreach (ref g; client.gemProperties.rows)
             gemColors[g.enchantment] = g.color;
+        enum uint itemFlagUniqueEquipped = 0x80000;
+        foreach (ref const item; items)
+            if (item.details.gemProperties && (item.flags & itemFlagUniqueEquipped))
+                if (const g = client.gemProperties.lookup(item.details.gemProperties))
+                    uniqueGemEnchantments[g.enchantment] = true;
     }
 
     /**

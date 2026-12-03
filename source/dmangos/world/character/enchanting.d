@@ -84,8 +84,8 @@ final class Enchanting
      * 2.4.3: gems put in an item's sockets (CMaNGOS-tbc `HandleSocketOpcode`): each gem to a socket of the item,
      * a meta gem only to a meta socket and no other gem to one, a unique gem once in the item; the gems' enchantments
      * set and one of each gem taken; the sockets' bonus set or cleared as the gems now fit their colours.
-     * (A meta gem works while its condition holds: `Player.computeDerived`. A unique gem worn in another item is
-     * not checked yet.)
+     * A unique gem is worn once (`Inventory.gemWorn`); a meta gem works while its condition holds
+     * (`Player.computeDerived`).
      */
     @Handles(Opcode.CMSG_SOCKET_GEMS, WorldState.inWorld)
     void handleSocketGems(const imported!"dmangos.protocol.item".ClientSocketGems request)
@@ -127,6 +127,13 @@ final class Enchanting
                         return me.deliver(imported!"dmangos.protocol.packet".packet(
                             imported!"dmangos.protocol.item".inventoryChangeFailure(
                             InventoryResult.itemUniqueEquippableSocketed, false, 0, target.fullGuid, 0, 0)));
+        // ... and not worn in another item (CMaNGOS-tbc `CanEquipUniqueItem`)
+        foreach (i; 0 .. 3)
+            if (enchantments[i] && enchantments[i] in env.worldData.uniqueGemEnchantments && target.isEquipped
+                && me.player.inventory.gemWorn(enchantments[i], target.slot))
+                return me.deliver(imported!"dmangos.protocol.packet".packet(
+                    imported!"dmangos.protocol.item".inventoryChangeFailure(
+                    InventoryResult.itemUniqueEquippableSocketed, false, 0, target.fullGuid, 0, 0)));
         const fitted = gemsFitSockets(target);
         foreach (i; 0 .. 3)
             if (enchantments[i])
