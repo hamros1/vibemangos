@@ -4,12 +4,15 @@
  * text (CMaNGOS-tbc `GuildHandler.cpp` and `Guild::*Bank*`). Each change runs as a guild change (`GuildWriter`: one
  * at a time across a cluster, the player's purse written in the same transaction).
  *
- * The items in its tabs are not kept yet: the tabs show empty.
+ * Its tabs' items: put in from the bags, taken out (as many a day as the rank's), moved within the bank (CMaNGOS-tbc
+ * `HandleGuildBankSwapItems`); an item is kept as its `item_instance` row, owned by nobody, and a `guild_bank_item`
+ * row. A move onto a different item in the bags is refused (the bank's own items swap).
  */
 module dmangos.world.social.guildbank;
 
-import dmangos.world.data.database : GuildBankEventRecord, GuildMemberRecord, GuildRankRecord;
+import dmangos.world.data.database : GuildBankEventRecord, GuildBankItemRecord, GuildMemberRecord, GuildRankRecord;
 import dmangos.world.social.guild : Guild, GuildRank, GuildRight;
+import std.algorithm.mutation : swap;
 
 /// The tabs a guild bank may have, and the slots of each.
 enum ubyte bankTabCount = 6, bankSlotCount = 98;
@@ -68,6 +71,78 @@ uint slotsLeft(const Guild g, const ref GuildMemberRecord member, uint tab, uint
     if (minutes - member.bank.tabDayStart[tab] >= dayMinutes)
         return g.ranks[member.rank].tabSlotsPerDay[tab];
     return member.bank.slotsLeft[tab];
+}
+
+/// `member` takes an item from tab `tab`: its day there begun again if over, what is left of it lessened.
+void takeSlot(const Guild g, ref GuildMemberRecord member, uint tab, uint minutes) pure nothrow @safe
+{
+    const left = slotsLeft(g, member, tab, minutes);
+    if (left == unlimited || tab >= bankTabCount)
+        return;
+    if (minutes - member.bank.tabDayStart[tab] >= dayMinutes)
+        member.bank.tabDayStart[tab] = minutes;
+    member.bank.slotsLeft[tab] = left ? left - 1 : 0;
+}
+
+/// What `CMSG_GUILD_BANK_SWAP_ITEMS` asks, read from the rest of its packet; false if it is short.
+struct SwapRequest
+{
+    ubyte tab, slot;          /// the bank's slot (from, or to)
+    ubyte destTab, destSlot;  /// bank to bank: where to
+    uint entry;
+    bool autoStore;           /// bank to bags: wherever there is room
+    ubyte bag = 0xFF, bagSlot = 0xFF;
+    bool toCharacter = true;
+    ubyte split;              /// how many of the stack (0: all)
+
+    static bool read(bool bankToBank, const(ubyte)[] bytes, out SwapRequest r)
+    {
+        import dmangos.bytes : ByteReader;
+
+        auto reader = ByteReader(bytes);
+        try
+        {
+            if (bankToBank)
+            {
+                r.destTab = reader.read!ubyte;
+                r.destSlot = reader.read!ubyte;
+                reader.read!uint;
+                r.tab = reader.read!ubyte;
+                r.slot = reader.read!ubyte;
+                r.entry = reader.read!uint;
+                reader.read!ubyte;
+                r.split = reader.read!ubyte;
+            }
+            else
+            {
+                r.tab = reader.read!ubyte;
+                r.slot = reader.read!ubyte;
+                r.entry = reader.read!uint;
+                r.autoStore = reader.read!ubyte != 0;
+                if (r.autoStore)
+                    reader.read!ubyte; // its count; then 1, 0
+                else
+                {
+                    r.bag = reader.read!ubyte;
+                    r.bagSlot = reader.read!ubyte;
+                    r.toCharacter = reader.read!ubyte != 0;
+                    r.split = reader.read!ubyte;
+                }
+            }
+        }
+        catch (Exception)
+            return false;
+        return true;
+    }
+}
+
+/// The bank's item at `tab`, `slot`; null if the slot is empty.
+inout(GuildBankItemRecord)* bankItemAt(inout Guild g, ubyte tab, ubyte slot) pure nothrow @trusted
+{
+    foreach (ref b; g.bankItems)
+        if (b.tab == tab && b.slot == slot)
+            return &b;
+    return null;
 }
 
 /// `member` takes `amount` of gold: its day begun again if over, what is left of it lessened.
@@ -210,6 +285,46 @@ final class GuildBanking
         deliver(guildBankList(g.bankMoney, 0, slotsLeft(g, m, 0, minutes), tabInfo(g), true, null, false));
     }
 
+    /// Tab `tab`'s items as the bank list shows them.
+    private const(imported!"dmangos.protocol.guild".GuildBankSlotView)[] slotViews(const Guild g, ubyte tab)
+    {
+        import std.algorithm.iteration : map, splitter;
+        import std.array : array;
+        import std.conv : to, ConvException;
+        import dmangos.protocol.guild : GuildBankSlotView;
+
+        GuildBankSlotView[] views;
+        foreach (ref b; g.bankItems)
+            if (b.tab == tab)
+            {
+                auto v = GuildBankSlotView(b.slot, b.item.entry, b.item.randomPropertyId, 0,
+                    cast(ubyte)(b.item.count > 255 ? 255 : b.item.count));
+                uint[] words;
+                try
+                    words = b.item.enchantments.splitter.map!(w => w.to!uint).array;
+                catch (ConvException) {}
+                if (words.length)
+                    v.permanentEnchantment = words[0];
+                foreach (i; 0 .. 3)
+                    if (words.length > (2 + i) * 3)
+                        v.gems[i] = words[(2 + i) * 3];
+                int charges;
+                try
+                    foreach (w; b.item.charges.splitter)
+                    {
+                        charges = w.to!int;
+                        break;
+                    }
+                catch (ConvException) {}
+                v.charges = cast(ubyte)(charges < 0 ? -charges : charges);
+                if (b.item.randomPropertyId < 0)
+                    if (const proto = b.item.entry in env.worldData.items)
+                        v.suffixFactor = env.worldData.suffixFactor(*proto);
+                views ~= v;
+            }
+        return views;
+    }
+
     private void sendTab(Guild g, const ref GuildMemberRecord m, ubyte tab)
     {
         import dmangos.protocol.guild : guildBankList;
@@ -217,7 +332,7 @@ final class GuildBanking
         if (tab >= g.bankTabs.length || m.rank >= g.ranks.length
             || (m.rank != GuildRank.master && !(g.ranks[m.rank].tabRights[tab] & bankViewTab)))
             return;
-        deliver(guildBankList(g.bankMoney, tab, slotsLeft(g, m, tab, minutes), null, false, null, true));
+        deliver(guildBankList(g.bankMoney, tab, slotsLeft(g, m, tab, minutes), null, false, slotViews(g, tab), true));
     }
 
     /// The bank's gold, to every member online (`DisplayGuildBankMoneyUpdate`).
@@ -369,6 +484,255 @@ final class GuildBanking
         env.worldDatabase.saveGuildBankEvent(g.id, e);
     }
 
+    /// A rank's rights on tab `tab` (the guild master's are full).
+    private static uint rightsOn(const Guild g, const ref GuildMemberRecord m, ubyte tab)
+    {
+        if (m.rank == GuildRank.master)
+            return bankFullRights;
+        return m.rank < g.ranks.length && tab < bankTabCount ? g.ranks[m.rank].tabRights[tab] : 0;
+    }
+
+    /// Items moved between the bank and the bags, or within the bank.
+    @Handles(Opcode.CMSG_GUILD_BANK_SWAP_ITEMS, WorldState.inWorld)
+    void handleSwapItems(const imported!"dmangos.protocol.guild".ClientGuildBankSwapItems request)
+    {
+        import dmangos.world.character.inventory : InventoryResult, isInventoryPos;
+        import dmangos.world.core.defines : nullBag, nullSlot;
+
+        SwapRequest r;
+        GuildMemberRecord* m;
+        auto g = mine(m);
+        if (g is null || !SwapRequest.read(request.bankToBank != 0, request.rest, r) || !nearVault(request.vault)
+            || r.tab >= g.bankTabs.length)
+            return;
+        if (request.bankToBank)
+        {
+            if (r.destSlot >= bankSlotCount || r.slot >= bankSlotCount || r.destTab >= g.bankTabs.length
+                || (r.destTab == r.tab && r.destSlot == r.slot))
+                return;
+            return moveInBank(g, *m, r);
+        }
+        if (r.slot >= bankSlotCount && r.slot != 0xFF)
+            return;
+        if (!(r.bag == nullBag && r.bagSlot == nullSlot) && !isInventoryPos(r.bag, r.bagSlot))
+            return deliver(imported!"dmangos.protocol.packet".packet(imported!"dmangos.protocol.item"
+                .inventoryChangeFailure(InventoryResult.none, false, 0, 0, 0, 0)));
+        if (r.toCharacter)
+            withdrawItem(g, *m, r);
+        else
+            depositItem(g, *m, r);
+    }
+
+    private void equipError(imported!"dmangos.world.character.inventory".InventoryResult result)
+    {
+        deliver(imported!"dmangos.protocol.packet".packet(imported!"dmangos.protocol.item".inventoryChangeFailure(
+            result, false, 0, 0, 0, 0)));
+    }
+
+    /// The bags' item at `bag`, `slot` into the bank (all, or `split` of it): an empty slot (or tab `tab`'s first
+    /// with the same item and room, slot 0xFF), or onto a stack of the same item with room.
+    private void depositItem(Guild g, ref GuildMemberRecord m, const SwapRequest r)
+    {
+        import dmangos.world.character.inventory : InventoryResult;
+
+        if (!(rightsOn(g, m, r.tab) & bankPutItem))
+            return;
+        auto item = player.inventory[r.bag, r.bagSlot];
+        if (item is null || item.proto is null || item.bound || (item.isBag && !item.isEmpty))
+            return equipError(InventoryResult.cantTradeEquipBags);
+        const count = r.split && r.split < item.count ? r.split : item.count;
+        const stack = item.proto.stackable ? item.proto.stackable : 1;
+        ubyte slot = r.slot;
+        if (slot == 0xFF) // the first stack of it with room, else the first empty slot
+        {
+            foreach (ref b; g.bankItems)
+                if (b.tab == r.tab && b.item.entry == item.entry && b.item.count + count <= stack)
+                {
+                    slot = b.slot;
+                    break;
+                }
+            if (slot == 0xFF)
+                foreach (ubyte s; 0 .. bankSlotCount)
+                    if (bankItemAt(g, r.tab, s) is null)
+                    {
+                        slot = s;
+                        break;
+                    }
+            if (slot == 0xFF)
+                return equipError(InventoryResult.bankFull);
+        }
+        auto there = bankItemAt(g, r.tab, slot);
+        if (there !is null && (there.item.entry != item.entry || there.item.count + count > stack))
+            return equipError(InventoryResult.itemCantStack);
+        const entry = item.entry;
+        if (there !is null) // onto the stack: the bags' count goes
+        {
+            uint taking = count;
+            player.inventory.destroyCount(item, taking);
+            there.item.count += count;
+            env.worldDatabase.saveGuildBankItem(g.id, *there);
+        }
+        else
+        {
+            GuildBankItemRecord put;
+            put.tab = r.tab;
+            put.slot = slot;
+            if (count == item.count) // the item itself
+            {
+                put.item = item.record;
+                player.inventory.destroy(item.bagSlot, item.slot);
+            }
+            else // a new stack of `count`
+            {
+                auto copy = player.inventory.cloneOf(item, count);
+                if (copy is null)
+                    return;
+                put.item = copy.record;
+                uint taking = count;
+                player.inventory.destroyCount(item, taking);
+            }
+            put.item.bag = 0;
+            g.bankItems ~= put;
+            env.worldDatabase.saveGuildBankItem(g.id, put);
+        }
+        savePurse();
+        logItem(g, r.tab, GuildBankEventType.depositItem, entry, count);
+        guild.guildChanged(g);
+        sendTab(g, m, r.tab);
+    }
+
+    /// The bank's item at tab `tab`, `slot` (all, or `split` of it) into the bags: at `bag`, `bagSlot`, or anywhere;
+    /// one of the rank's items a day from that tab.
+    private void withdrawItem(Guild g, ref GuildMemberRecord m, const SwapRequest r)
+    {
+        import dmangos.world.character.inventory : InventoryResult, Item, ItemPosCount;
+        import dmangos.world.core.defines : nullBag, nullSlot;
+
+        auto there = r.slot < bankSlotCount ? bankItemAt(g, r.tab, r.slot) : null;
+        if (there is null || !(rightsOn(g, m, r.tab) & bankViewTab) || slotsLeft(g, m, r.tab, minutes) == 0)
+            return;
+        const proto = there.item.entry in env.worldData.items;
+        if (proto is null)
+            return;
+        const count = r.split && r.split < there.item.count ? r.split : there.item.count;
+        auto item = Item.load(there.item, proto, player.guid);
+        if (count < there.item.count)
+        {
+            item = player.inventory.cloneOf(item, count);
+            if (item is null)
+                return;
+        }
+        ItemPosCount[] dest;
+        ubyte bagSlot;
+        const bag = r.autoStore ? nullBag : r.bag, slot = r.autoStore ? nullSlot : r.bagSlot;
+        if (const refused = player.inventory.canStore(bag, slot, dest, item, false, bagSlot))
+            return equipError(refused);
+        const whole = count == there.item.count;
+        const bankGuid = there.item.guid, entry = there.item.entry, tab = r.tab, bankSlot = r.slot;
+        auto stored = player.inventory.store(dest, item);
+        if (whole)
+        {
+            g.bankItems = g.bankItems[0 .. there - &g.bankItems[0]] ~ g.bankItems[there - &g.bankItems[0] + 1 .. $];
+            env.worldDatabase.deleteGuildBankItem(g.id, tab, bankSlot);
+            if (stored is null || stored.fullGuid != item.fullGuid) // onto a stack in the bags: its own row goes
+                env.worldDatabase.deleteLooseItem(bankGuid);
+        }
+        else
+        {
+            there.item.count -= count;
+            env.worldDatabase.saveGuildBankItem(g.id, *there);
+        }
+        takeSlot(g, m, tab, minutes);
+        env.worldDatabase.saveGuildMemberBank(g.id, m.guid, m.bank);
+        savePurse();
+        logItem(g, tab, GuildBankEventType.withdrawItem, entry, count);
+        guild.guildChanged(g);
+        sendTab(g, m, tab);
+    }
+
+    /// Within the bank: onto an empty slot (all, or `split`), onto a stack of the same item, or swapped with
+    /// another item. From another tab it counts as one of the rank's items a day from that tab.
+    private void moveInBank(Guild g, ref GuildMemberRecord m, const SwapRequest r)
+    {
+        auto from = bankItemAt(g, r.tab, r.slot);
+        if (from is null || !(rightsOn(g, m, r.tab) & bankViewTab) || !(rightsOn(g, m, r.destTab) & bankPutItem))
+            return;
+        const otherTab = r.tab != r.destTab;
+        if (otherTab && slotsLeft(g, m, r.tab, minutes) == 0)
+            return;
+        const proto = from.item.entry in env.worldData.items;
+        if (proto is null)
+            return;
+        const stack = proto.stackable ? proto.stackable : 1;
+        const count = r.split && r.split < from.item.count ? r.split : from.item.count;
+        const entry = from.item.entry;
+        auto to = bankItemAt(g, r.destTab, r.destSlot);
+        if (to is null && count == from.item.count) // the whole stack to an empty slot
+        {
+            env.worldDatabase.deleteGuildBankItem(g.id, from.tab, from.slot);
+            from.tab = r.destTab;
+            from.slot = r.destSlot;
+            env.worldDatabase.saveGuildBankItem(g.id, *from);
+        }
+        else if (to is null) // part of it to an empty slot: a new stack
+        {
+            import dmangos.world.character.inventory : Item;
+
+            auto copy = player.inventory.cloneOf(Item.load(from.item, proto, player.guid), count);
+            if (copy is null)
+                return;
+            from.item.count -= count;
+            env.worldDatabase.saveGuildBankItem(g.id, *from);
+            auto put = GuildBankItemRecord(r.destTab, r.destSlot, copy.record);
+            put.item.bag = 0;
+            g.bankItems ~= put;
+            env.worldDatabase.saveGuildBankItem(g.id, put);
+        }
+        else if (to.item.entry == entry && to.item.count + count <= stack) // onto its stack
+        {
+            to.item.count += count;
+            env.worldDatabase.saveGuildBankItem(g.id, *to);
+            if (count == from.item.count)
+            {
+                const gone = from.item.guid;
+                env.worldDatabase.deleteGuildBankItem(g.id, from.tab, from.slot);
+                env.worldDatabase.deleteLooseItem(gone);
+                const at = from - &g.bankItems[0];
+                g.bankItems = g.bankItems[0 .. at] ~ g.bankItems[at + 1 .. $];
+            }
+            else
+            {
+                from.item.count -= count;
+                env.worldDatabase.saveGuildBankItem(g.id, *from);
+            }
+        }
+        else if (count == from.item.count && (!otherTab || rightsOn(g, m, r.destTab) & bankViewTab)) // swapped
+        {
+            swap(from.item, to.item);
+            env.worldDatabase.saveGuildBankItem(g.id, *from);
+            env.worldDatabase.saveGuildBankItem(g.id, *to);
+        }
+        else
+            return;
+        if (otherTab)
+        {
+            takeSlot(g, m, r.tab, minutes);
+            env.worldDatabase.saveGuildMemberBank(g.id, m.guid, m.bank);
+        }
+        logItem(g, r.tab, GuildBankEventType.moveItem, entry, count, r.destTab);
+        guild.guildChanged(g);
+        sendTab(g, m, r.tab);
+        if (otherTab)
+            sendTab(g, m, r.destTab);
+    }
+
+    private void logItem(Guild g, ubyte tab, GuildBankEventType type, uint entry, uint count, ubyte destTab = 0)
+    {
+        const e = logBankEvent(g, tab, type, cast(uint) player.data.guid, entry, env.unixTime,
+            cast(ubyte)(count > 255 ? 255 : count), destTab);
+        env.worldDatabase.saveGuildBankEvent(g.id, e);
+    }
+
     @Handles(Opcode.MSG_GUILD_BANK_LOG_QUERY, WorldState.inWorld)
     void handleLogQuery(const ClientGuildBankTab request)
     {
@@ -421,6 +785,8 @@ unittest
     auto ranks = Guild.defaultRanks();
     ranks[GuildRank.member].rights |= rightWithdrawGold;
     ranks[GuildRank.member].bankMoneyPerDay = 300;
+    ranks[GuildRank.member].tabRights[0] = bankViewTab | bankPutItem;
+    ranks[GuildRank.member].tabSlotsPerDay[0] = 1;
     db.saveGuildRanks(record.id, ranks);
     db.saveGuildMember(record.id, 7, GuildRank.master, "", "");
     db.saveGuildMember(record.id, 8, GuildRank.member, "", "");
@@ -479,6 +845,65 @@ unittest
     assert(g.bankMoney == 0 && db.loadGuild(1).get.bankMoney == 0, "the guild master's is unlimited");
     assert(g.bankEvents.length == 3 && g.bankEvents[1].type == GuildBankEventType.withdrawMoney
         && g.bankEvents[1].itemOrMoney == 200, "the gold's log");
+
+    // The items: put in (part of a stack, then the rest onto it), taken out (one a day for a member), moved.
+    import dmangos.bytes : ByteWriter;
+    import dmangos.protocol.guild : ClientGuildBankSwapItems;
+    import dmangos.world.character.inventory : ItemPosCount;
+    import dmangos.world.core.defines : nullBag, nullSlot;
+    import dmangos.world.tests.testdata : itemJerky;
+
+    ItemPosCount[] dest;
+    assert(member.player.inventory.canStoreNew(nullBag, nullSlot, dest, itemJerky, 10) == 0);
+    auto jerky = member.player.inventory.storeNew(dest, itemJerky);
+    assert(jerky !is null && jerky.count == 10, "ten jerky in the bags");
+    const carried = member.player.inventory.count(itemJerky);
+    auto swapBytes(scope void delegate(ref ByteWriter) fill)
+    {
+        ByteWriter w;
+        fill(w);
+        return w.data.dup;
+    }
+    void deposit(InWorld)(InWorld who, ubyte slot, ubyte bag, ubyte bagSlot, ubyte split)
+    {
+        who.guildBank.handleSwapItems(ClientGuildBankSwapItems(box.guid, 0, swapBytes((ref ByteWriter w) {
+            w.put(ubyte(0)); w.put(slot); w.put(itemJerky); w.put(ubyte(0)); w.put(bag); w.put(bagSlot);
+            w.put(ubyte(0)); w.put(split); })));
+    }
+    void withdraw(InWorld)(InWorld who, ubyte slot, ubyte count)
+    {
+        who.guildBank.handleSwapItems(ClientGuildBankSwapItems(box.guid, 0, swapBytes((ref ByteWriter w) {
+            w.put(ubyte(0)); w.put(slot); w.put(itemJerky); w.put(ubyte(1)); w.put(count); w.put(ubyte(1));
+            w.put(ubyte(0)); })));
+    }
+    deposit(member, 5, jerky.bagSlot, jerky.slot, 4);
+    assert(bankItemAt(g, 0, 5) !is null && bankItemAt(g, 0, 5).item.count == 4
+        && member.player.inventory.count(itemJerky) == carried - 4, "four of the ten, a new stack");
+    assert(bankItemAt(g, 0, 5).item.guid != jerky.guid, "a stack of its own");
+    deposit(member, 5, jerky.bagSlot, jerky.slot, 0);
+    assert(bankItemAt(g, 0, 5) !is null, "still there");
+    assert(bankItemAt(g, 0, 5).item.count == 10 && member.player.inventory.count(itemJerky) == carried - 10,
+        "the other six onto it");
+    void move(ubyte from, ubyte to, ubyte split)
+    {
+        master.guildBank.handleSwapItems(ClientGuildBankSwapItems(box.guid, 1, swapBytes((ref ByteWriter w) {
+            w.put(ubyte(0)); w.put(to); w.put(0u); w.put(ubyte(0)); w.put(from); w.put(itemJerky);
+            w.put(ubyte(0)); w.put(split); })));
+    }
+    move(5, 9, 0);
+    assert(bankItemAt(g, 0, 5) is null && bankItemAt(g, 0, 9) !is null && bankItemAt(g, 0, 9).item.count == 10,
+        "moved within the tab");
+    move(9, 12, 3);
+    assert(bankItemAt(g, 0, 9).item.count == 7 && bankItemAt(g, 0, 12) !is null
+        && bankItemAt(g, 0, 12).item.count == 3, "three split off");
+    withdraw(member, 12, 0); // (stored anywhere: the whole stack, as the client asks it)
+    assert(bankItemAt(g, 0, 12) is null && member.player.inventory.count(itemJerky) == carried - 7);
+    withdraw(member, 9, 0);
+    assert(bankItemAt(g, 0, 9).item.count == 7, "one item a day from that tab");
+    const masterHad = master.player.inventory.count(itemJerky);
+    withdraw(master, 9, 0);
+    assert(bankItemAt(g, 0, 9) is null && master.player.inventory.count(itemJerky) == masterHad + 7
+        && db.loadGuild(1).get.bankItems.length == 0, "all of it, by the guild master");
 
     master.player.movement.position = Position(-8900, -132.49f, 83.53f);
     master.player.receive(Copper(0));

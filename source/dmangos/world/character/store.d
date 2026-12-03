@@ -21,7 +21,7 @@ import dmangos.mysql : Column, DatabaseException, MySqlConnection;
 import dmangos.world.character.inventory : ItemChange, ItemRecord, ItemState;
 import dmangos.world.character.player : CharacterData, CharacterProgress, HomeBind, tutorialFields;
 import dmangos.world.character.playercreate : NewCharacter, NewSkill, NewSpell, maxEnchantmentSlot;
-import dmangos.world.data.database : AuraRecord, TicketRecord, BattlegroundData, PvpStatsBattleground, PvpStatsPlayer, HonorColumns, HonorPointRecord, HonorRecord, CooldownRecord, PetRecord, PetSpellRecord, GuildEventRecord, GuildMemberRecord, GuildRankRecord, GuildRecord, GuildBankTabRecord, GuildMemberBank, GuildBankEventRecord,
+import dmangos.world.data.database : AuraRecord, TicketRecord, BattlegroundData, PvpStatsBattleground, PvpStatsPlayer, HonorColumns, HonorPointRecord, HonorRecord, CooldownRecord, PetRecord, PetSpellRecord, GuildEventRecord, GuildMemberRecord, GuildRankRecord, GuildRecord, GuildBankTabRecord, GuildMemberBank, GuildBankEventRecord, GuildBankItemRecord,
     PetitionRecord, SocialRow, CorpseRecord, InstanceBindRecord, InstanceRecord, InstanceRecords,
     InstanceRespawnRecord, MailRecord, ServiceCheckpoint, GroupLootRotation, LootCoinCredit, LootCoinRedemption,
     LootAwardKey, LootAwardResult, lootAwardClaimed, lootAwardClaimSeconds, BattlegroundCheckpoint, BattlegroundReward, BattlegroundPayment, BattlegroundEventReward,
@@ -535,6 +535,46 @@ final class CharacterStatements
             g.bankEvents ~= GuildBankEventRecord(row.get!uint(0), cast(ubyte) row.get!uint(1),
                 cast(ubyte) row.get!uint(2), row.get!uint(3), row.get!uint(4), cast(ubyte) row.get!uint(5),
                 cast(ubyte) row.get!uint(6), row.get!long(7));
+        foreach (row; characters.query!("SELECT b.TabId, b.SlotId, i.guid, i.itemEntry, i.creatorGuid, i.giftCreatorGuid, "
+                ~ "i.count, i.duration, i.charges, i.flags, i.enchantments, i.randomPropertyId, i.durability, i.itemTextId "
+                ~ "FROM guild_bank_item b JOIN item_instance i ON i.guid = b.item_guid WHERE b.guildid = ?")(g.id))
+        {
+            GuildBankItemRecord b;
+            b.tab = cast(ubyte) row.get!uint(0);
+            b.slot = cast(ubyte) row.get!uint(1);
+            b.item.guid = row.get!uint(2);
+            b.item.entry = row.get!uint(3);
+            b.item.creator = row.get!uint(4);
+            b.item.giftCreator = row.get!uint(5);
+            b.item.count = row.get!uint(6);
+            b.item.duration = row.get!uint(7);
+            b.item.charges = row.get!string(8);
+            b.item.flags = row.get!uint(9);
+            b.item.enchantments = row.get!string(10);
+            b.item.randomPropertyId = row.get!int(11);
+            b.item.durability = row.get!uint(12);
+            b.item.textId = row.get!uint(13);
+            g.bankItems ~= b;
+        }
+    }
+
+    /// See `WorldDatabase.saveGuildBankItem`.
+    void saveGuildBankItem(uint guild, const ref GuildBankItemRecord b)
+    {
+        static if (imported!"dmangos.clientversion".isTbc)
+            characters.transaction({
+                saveLooseItem(b.item, 0);
+                characters.execute!("REPLACE INTO guild_bank_item (guildid, TabId, SlotId, item_guid, item_entry) "
+                    ~ "VALUES (?, ?, ?, ?, ?)")(guild, b.tab, b.slot, b.item.guid, b.item.entry);
+            });
+    }
+
+    /// See `WorldDatabase.deleteGuildBankItem`.
+    void deleteGuildBankItem(uint guild, ubyte tab, ubyte slot)
+    {
+        static if (imported!"dmangos.clientversion".isTbc)
+            characters.execute!"DELETE FROM guild_bank_item WHERE guildid = ? AND TabId = ? AND SlotId = ?"(guild,
+                tab, slot);
     }
 
     /// See `WorldDatabase.nextGuildId`.
@@ -760,7 +800,10 @@ final class CharacterStatements
             characters.execute!"DELETE FROM guild_member WHERE guildid = ?"(guild);
             characters.execute!"DELETE FROM guild_eventlog WHERE guildid = ?"(guild);
             static if (imported!"dmangos.clientversion".isTbc)
-                static foreach (table; ["guild_bank_tab", "guild_bank_right", "guild_bank_eventlog"])
+                characters.execute!("DELETE i FROM item_instance i JOIN guild_bank_item b ON b.item_guid = i.guid "
+                    ~ "WHERE b.guildid = ?")(guild);
+            static if (imported!"dmangos.clientversion".isTbc)
+                static foreach (table; ["guild_bank_tab", "guild_bank_right", "guild_bank_eventlog", "guild_bank_item"])
                     characters.execute!("DELETE FROM " ~ table ~ " WHERE guildid = ?")(guild);
         });
     }
