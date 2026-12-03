@@ -592,18 +592,34 @@ package(dmangos.world):
                 continue;
             const status = questState(id);
             if (status == QuestState.complete && !questRewarded(id))
-                questMenu ~= GossipQuestItem(id, DialogStatus.rewardRep, quest.levelFor(me.player.data.level), quest.title);
+                questMenu ~= menuItem(*quest, DialogStatus.rewardRep);
             else if (status == QuestState.incomplete)
-                questMenu ~= GossipQuestItem(id, DialogStatus.incomplete, quest.levelFor(me.player.data.level), quest.title);
+                questMenu ~= menuItem(*quest, DialogStatus.incomplete);
         }
         foreach (id; giver.starts)
         {
             const quest = env.worldData.quests.quest(id);
             if (quest is null || !canTake(*quest))
                 continue;
-            questMenu ~= GossipQuestItem(id, quest.autoComplete ? DialogStatus.rewardRep : DialogStatus.available,
-                quest.levelFor(me.player.data.level), quest.title);
+            questMenu ~= menuItem(*quest, quest.autoComplete ? DialogStatus.rewardRep : DialogStatus.available);
         }
+    }
+
+    /// A quest's line in a gossip menu or quest list: its icon, its level for this player, (3.3.5a) its flags and
+    /// whether it repeats, its title.
+    private GossipQuestItem menuItem(const ref Quest quest, uint icon)
+    {
+        GossipQuestItem item;
+        item.quest = quest.id;
+        item.icon = icon;
+        item.level = quest.levelFor(me.player.data.level);
+        static if (imported!"dmangos.clientversion".isWotlk)
+        {
+            item.flags = quest.questFlags;
+            item.repeatable = quest.repeatable;
+        }
+        item.title = quest.title;
+        return item;
     }
 
     /// Shows the quest menu: one quest opens at once; several are listed.

@@ -46,6 +46,11 @@ Packet questgiverQuestList(ulong giver, string greeting, uint emoteDelay, uint e
         w.put(item.quest);
         w.put(item.icon);
         w.put(cast(uint) item.level);
+        static if (imported!"dmangos.clientversion".isWotlk)
+        {
+            w.put(item.flags);
+            w.put(item.repeatable);
+        }
         w.putCString(item.title);
     }
     return Packet(Opcode.SMSG_QUESTGIVER_QUEST_LIST, w.data);

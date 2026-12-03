@@ -230,7 +230,9 @@ Row[] spellDbcRows(const(ubyte)[] data, string query, const(ubyte)[] summonPrope
             summonEffects[prop(0)] = legacySummonEffect(prop(1), prop(3), prop(4));
         }
     }
-    enum uint effectColumn = 65, miscValueBColumn = 113, summonEffect = 28;
+    // (3.3.5a's effect column is 71: its MiscValueB is at 113 as 2.4.3's)
+    enum uint effectColumn = imported!"dmangos.clientversion".isWotlk ? 71 : 65, miscValueBColumn = 113,
+        summonEffect = 28;
     Row[] rows;
     rows.reserve(count);
     foreach (r; 0 .. count)

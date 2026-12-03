@@ -22,14 +22,40 @@ struct ClientNameQuery
 struct ServerNameQueryResponse
 {
     mixin ServerPacket!(Opcode.SMSG_NAME_QUERY_RESPONSE);
-    ulong guid;
-    @CString string name;
-    @CString string realm; /// empty: this realm
-    uint race;
-    uint gender;
-    uint classId;
+    static if (imported!"dmangos.clientversion".isWotlk)
+    {
+        // 3.3.5a: the guid packed, then whether it was found (0), then the rest with race, gender and class a byte
+        // each (TrinityCore 3.3.5's `QueryPlayerNameResponse`; the client named the player unknown otherwise)
+        @PackedGuid ulong guid;
+        ubyte unknown;
+        @CString string name;
+        @CString string realm;
+        ubyte race;
+        ubyte gender;
+        ubyte classId;
+    }
+    else
+    {
+        ulong guid;
+        @CString string name;
+        @CString string realm; /// empty: this realm
+        uint race;
+        uint gender;
+        uint classId;
+    }
     static if (imported!"dmangos.clientversion".isTbc)
         ubyte declined; /// 2.4.3: whether five declined forms of the name follow (none here)
+
+    /// The player `guid`, its name, realm (empty: this realm), race, gender and class.
+    this(ulong guid, string name, string realm, uint race, uint gender, uint classId)
+    {
+        this.guid = guid;
+        this.name = name;
+        this.realm = realm;
+        this.race = cast(typeof(this.race)) race;
+        this.gender = cast(typeof(this.gender)) gender;
+        this.classId = cast(typeof(this.classId)) classId;
+    }
 }
 
 /// `CMSG_ITEM_QUERY_SINGLE`

@@ -54,6 +54,11 @@ struct GossipQuestItem
     uint quest;
     uint icon;
     int level;
+    static if (imported!"dmangos.clientversion".isWotlk)
+    {
+        uint flags;       /// 3.3.5a: the quest's flags, then whether it is repeatable, before the title (the client's
+        ubyte repeatable; /// `Packet_SMSG_GOSSIP_MESSAGE` and `OnQuestGiverQuestList`, baaronz/decomp)
+    }
     @CString string title;
 }
 

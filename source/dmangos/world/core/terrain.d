@@ -243,7 +243,7 @@ final class GridMap
         {
             entry = liquid.id;
             type &= mapLiquidTypeDeepWater;
-            uint typeIndex = liquid.type;
+            uint typeIndex = liquid.kind;
             // An area may make its water another liquid (AreaTable's LiquidTypeOverride). The area is
             // looked up by the cell's explore flag taken as an area id.
             if (entry < 21)
@@ -256,7 +256,7 @@ final class GridMap
                     if (const other = client.liquidTypes.lookup(overrideLiquid))
                     {
                         entry = overrideLiquid;
-                        typeIndex = other.type;
+                        typeIndex = other.kind;
                     }
                 }
             type |= 1 << typeIndex;
@@ -739,7 +739,7 @@ final class Terrain
                 return LiquidStatus.noWater;
             uint flagType;
             if (const liquid = client.liquidTypes.lookup(type))
-                flagType = liquid.type;
+                flagType = liquid.kind;
             if (type && type < 21)
                 if (auto area = client.areaByFlag(areaFlag(x, y, z), mapId))
                 {
@@ -750,7 +750,7 @@ final class Terrain
                     if (const other = client.liquidTypes.lookup(overrideLiquid))
                     {
                         type = overrideLiquid;
-                        flagType = other.type;
+                        flagType = other.kind;
                     }
                 }
             data = LiquidData(1u << flagType, type, level, floor);
