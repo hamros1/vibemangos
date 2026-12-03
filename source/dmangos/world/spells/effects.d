@@ -172,6 +172,33 @@ private void reputationEffect(ref Caster caster, const(SpellInfo)* spell, size_t
             other.session.spellReputation(cast(uint) spell.miscValue[i], value);
 }
 
+/// `applyEffect`'s interrupt: the target's cast (or channel) ends, its school locked out for the interrupt's time.
+private void interruptEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong target)
+{
+    import dmangos.world.creatures.creature : Creature;
+    import dmangos.world.spells.casting : duration, executeTarget;
+    import dmangos.world.spells.damage : logExecute;
+
+    auto p = caster.character;
+    auto map = caster.map;
+    const lockMs = duration(*spell, caster.lore.clientData, caster.level);
+    uint stopped;
+    if (p !is null)
+    {
+        if (auto creature = cast(Creature) map.findObject(target))
+            stopped = creature.ai.interruptedBySpell(lockMs);
+        else if (auto other = p.spells.enemyPlayer(target))
+            stopped = other.castInterruptedBy(caster.guid, lockMs);
+    }
+    else if (target != caster.guid)
+        if (auto other = map.unit(target))
+            stopped = other.castInterruptedBy(caster.guid, lockMs);
+    // The combat log's "You interrupt X's Y" (the 3.3.5a client's `HandleSpellLogExecute`, effect 68, baaronz/decomp;
+    // CMaNGOS-classic logs it so): the target and the spell it stopped.
+    if (stopped)
+        logExecute(caster, spell, i, executeTarget(target, stopped));
+}
+
 /// 2.4.3's effects of `applyEffect` (none of 1.12's spells has them): a forced cast, the group's kill credit, a heal or
 /// energize by percent, a quest failed.
 private void applyTbcEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong target, int value, ulong item)
@@ -473,22 +500,8 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
         p.professions.disenchantItem(spell, c.targets.item);
         break;
     case SpellEffect.interruptCast: // SPELL_EFFECT_INTERRUPT_CAST: the target's cast ends, and its school is locked out for the interrupt's time
-    {
-        import dmangos.world.spells.casting : duration;
-
-        const lockMs = duration(*spell, context.clientData, caster.level);
-        if (p !is null)
-        {
-            if (auto creature = cast(Creature) map.findObject(target))
-                creature.ai.interruptedBySpell(lockMs);
-            else if (auto other = p.spells.enemyPlayer(target))
-                other.castInterruptedBy(caster.guid, lockMs);
-        }
-        else if (target != caster.guid)
-            if (auto other = map.unit(target))
-                other.castInterruptedBy(caster.guid, lockMs);
+        interruptEffect(caster, spell, i, target);
         break;
-    }
     case SpellEffect.weaponDamageNoschool: // SPELL_EFFECT_WEAPON_DAMAGE_NOSCHOOL
     case SpellEffect.weaponDamage: // SPELL_EFFECT_WEAPON_DAMAGE
     case SpellEffect.normalizedWeaponDmg: // SPELL_EFFECT_NORMALIZED_WEAPON_DMG

@@ -151,6 +151,7 @@ enum Opcode : uint
     CMSG_MOVE_FALL_RESET = 0x2CA,
     CMSG_MOVE_FEATHER_FALL_ACK = 0x2CF,
     CMSG_MOVE_WATER_WALK_ACK = 0x2D0,
+    CMSG_MOVE_NOT_ACTIVE_MOVER = 0x2D1,
     SMSG_FORCE_WALK_SPEED_CHANGE = 0x2DA,
     CMSG_FORCE_WALK_SPEED_CHANGE_ACK = 0x2DB,
     CMSG_FORCE_SWIM_BACK_SPEED_CHANGE_ACK = 0x2DD,
@@ -640,6 +641,7 @@ enum Opcode : uint
     MSG_GUILD_BANK_LOG_QUERY = imported!"dmangos.clientversion".isWotlk ? 0x3EE : 0x3ED,
     MSG_GUILD_PERMISSIONS = imported!"dmangos.clientversion".isWotlk ? 0x3FD : 0x3FC,
     MSG_GUILD_BANK_MONEY_WITHDRAWN = imported!"dmangos.clientversion".isWotlk ? 0x3FE : 0x3FD,
+    MSG_GUILD_EVENT_LOG_QUERY = imported!"dmangos.clientversion".isWotlk ? 0x3FF : 0x3FE, /// (2.4.3's) the guild's event log
     MSG_QUERY_GUILD_BANK_TEXT = imported!"dmangos.clientversion".isWotlk ? 0x40A : 0x409,
     CMSG_SET_GUILD_BANK_TEXT = imported!"dmangos.clientversion".isWotlk ? 0x40B : 0x40A,             /// (2.4.3's) gems put in an item's sockets
     SMSG_TITLE_EARNED = 0x373,            /// (2.4.3's) a title learned (or lost)

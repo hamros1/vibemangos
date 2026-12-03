@@ -899,23 +899,28 @@ final class Character : OnlinePlayer, Looter
     }
 
     /// See `UnitRef`.
-    void castInterruptedBy(ulong by, int lockMs = 0)
+    /// An interrupt: the cast and the channel (Arcane Missiles, Mind Flay, Drain Life) alike stop, if interruptible;
+    /// the spell it stopped (0: none).
+    uint castInterruptedBy(ulong by, int lockMs = 0)
     {
         import dmangos.world.spells.casting : isInterruptible, SpellCastResult;
 
-        // The cast and the channel (Arcane Missiles, Mind Flay, Drain Life) alike, if interruptible.
+        uint stopped;
         if (spells.generic.active && isInterruptible(*spells.generic.spell))
         {
             const school = spells.generic.spell.casting.school;
+            stopped = spells.generic.spell.id;
             spells.interruptCast(SpellCastResult.interrupted);
             spells.lockOutSchool(school, lockMs);
         }
         if (spells.channelSpell !is null && isInterruptible(*spells.channelSpell))
         {
             const school = spells.channelSpell.casting.school;
+            stopped = spells.channelSpell.id;
             spells.endChannel(true);
             spells.lockOutSchool(school, lockMs);
         }
+        return stopped;
     }
 
     // -----------------------------------------------------------------------
