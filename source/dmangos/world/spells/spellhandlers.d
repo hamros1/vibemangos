@@ -4607,30 +4607,10 @@ package(dmangos.world):
             + me.player.auras.totalByMiscMask(AuraType.modSpellCritChanceSchool, 1 << spell.casting.school);
     }
 
-    /// The crit chance of this player's spells, from its intellect by class and level.
+    /// The crit chance of this player's spells, from its intellect by class and level (`Player.spellCritFromIntellect`).
     float spellCrit()
     {
-        // Intellect per percent at level 60 (14.77 + 60 × 0.65 = 53.77 a paladin's, 59.5 a mage's, 59.2 a priest's,
-        // 59.5 a shaman's, 60.6 a warlock's, 60.0 a druid's) is Blizzard's (Tseric, docs/FORMULAS.md "Spell crit
-        // from intellect"); the base and the slope by level are CMaNGOS's fit.
-        static immutable float[3][12] table = [[0, 0, 10], [0, 0, 10], [3.70f, 14.77f, 0.65f], [0, 0, 10],
-            [0, 0, 10], [2.97f, 10.03f, 0.82f], [0, 0, 10], [3.54f, 11.51f, 0.80f], [3.70f, 14.673f, 0.7471f],
-            [3.18f, 11.30f, 0.82f], [0, 0, 10], [3.33f, 12.41f, 0.79f]];
-        const row = table[me.player.data.classId < table.length ? me.player.data.classId : 0];
-        const intellect = me.player.values.get!UNIT_FIELD_STAT0(Stat.intellect);
-        // 2.4.3: the client's tables, the class's base and intellect times the ratio (CMaNGOS-tbc
-        // `GetSpellCritFromIntellect`)
-        static if (imported!"dmangos.clientversion".isTbc)
-        {
-            import dmangos.world.data.clientdata : GameTables;
-            const tables = &env.worldData.gameTables;
-            const classId = me.player.data.classId;
-            if (tables.loaded && classId >= 1 && classId <= tables.spellCritBase.length)
-                return (tables.spellCritBase[classId - 1]
-                    + intellect * GameTables.of(tables.spellCrit, classId, me.player.data.level)) * 100
-                    + me.player.ratingBonus(imported!"dmangos.world.character.stats".CombatRating.critSpell);
-        }
-        return row[0] + intellect / (row[1] + row[2] * me.player.data.level);
+        return me.player.spellCritFromIntellect();
     }
 
     /// The player `target`, if this player may attack it (a duel's opponent); null otherwise.

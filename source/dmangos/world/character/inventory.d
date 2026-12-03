@@ -2217,6 +2217,9 @@ private:
                 item is null ? 0u : item.values.get!ITEM_FIELD_ENCHANTMENT(3 * i));
         fields.set!PLAYER_VISIBLE_ITEM_1_PROPERTIES(block,
             item is null ? 0u : item.values[ITEM_FIELD_RANDOM_PROPERTIES_ID]);
+        // 2.4.3: then its random suffix's factor (CMaNGOS-tbc `Player::SetVisibleItemSlot`'s `PROPERTIES + 1`)
+        static if (imported!"dmangos.clientversion".isTbc)
+            fields.set!PLAYER_VISIBLE_ITEM_1_PAD(block, item is null ? 0u : item.values[ITEM_FIELD_PROPERTY_SEED]);
     }
 
     /// The item was put somewhere: if the client has not seen it, it will.

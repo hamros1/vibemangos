@@ -1738,6 +1738,41 @@ private:
         }
         v.set!PLAYER_PARRY_PERCENTAGE(chances.parryShown);
         v.set!PLAYER_BLOCK_PERCENTAGE(chances.blockShown);
+        static if (imported!"dmangos.clientversion".isTbc) // 2.4.3's character sheet (CMaNGOS-tbc `UpdateAllSpellCritChances`)
+        {
+            v.set!PLAYER_OFFHAND_CRIT_PERCENTAGE(chances.critShown);
+            v.set!PLAYER_SHIELD_BLOCK(chances.shieldBlock);
+            const spellBase = spellCritFromIntellect() + auras.total(AuraType.modSpellCritChance);
+            foreach (school; 0 .. 7)
+                v.set!PLAYER_SPELL_CRIT_PERCENTAGE1(school,
+                    spellBase + auras.totalByMiscMask(AuraType.modSpellCritChanceSchool, 1 << school));
+        }
+    }
+
+    /// The crit chance of this player's spells, from its intellect by class and level (2.4.3: and its rating).
+    public float spellCritFromIntellect() const
+    {
+        // Intellect per percent at level 60 (14.77 + 60 × 0.65 = 53.77 a paladin's, 59.5 a mage's, 59.2 a priest's,
+        // 59.5 a shaman's, 60.6 a warlock's, 60.0 a druid's) is Blizzard's (Tseric, docs/FORMULAS.md "Spell crit
+        // from intellect"); the base and the slope by level are CMaNGOS's fit.
+        static immutable float[3][12] table = [[0, 0, 10], [0, 0, 10], [3.70f, 14.77f, 0.65f], [0, 0, 10],
+            [0, 0, 10], [2.97f, 10.03f, 0.82f], [0, 0, 10], [3.54f, 11.51f, 0.80f], [3.70f, 14.673f, 0.7471f],
+            [3.18f, 11.30f, 0.82f], [0, 0, 10], [3.33f, 12.41f, 0.79f]];
+        const row = table[data.classId < table.length ? data.classId : 0];
+        const intellect = values.get!UNIT_FIELD_STAT0(Stat.intellect);
+        // 2.4.3: the client's tables, the class's base and intellect times the ratio (CMaNGOS-tbc
+        // `GetSpellCritFromIntellect`)
+        static if (imported!"dmangos.clientversion".isTbc)
+        {
+            import dmangos.world.data.clientdata : GameTables;
+            const tables = &gameTables;
+            const classId = data.classId;
+            if (tables.loaded && classId >= 1 && classId <= tables.spellCritBase.length)
+                return (tables.spellCritBase[classId - 1]
+                    + intellect * GameTables.of(tables.spellCrit, classId, data.level)) * 100
+                    + ratingBonus(imported!"dmangos.world.character.stats".CombatRating.critSpell);
+        }
+        return row[0] + intellect / (row[1] + row[2] * data.level);
     }
 
     /// The skill fields: id and step, value and maximum, bonus.
