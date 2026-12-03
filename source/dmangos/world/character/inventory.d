@@ -365,6 +365,26 @@ final class Item
     ItemState state = ItemState.new_;
     private bool queued;            /// in the inventory's save queue
     private bool sent;              /// the client has its create block
+    static if (imported!"dmangos.clientversion".isWotlk)
+        private uint textId_;       // 3.3.5a: its text (a letter's), which has no field there
+
+    /// Its text's id (`item_text`: a letter's body), 0 if none: 1.12's and 2.4.3's `ITEM_FIELD_ITEM_TEXT_ID`.
+    @property uint textId() const
+    {
+        static if (imported!"dmangos.clientversion".isWotlk)
+            return textId_;
+        else
+            return values.get!ITEM_FIELD_ITEM_TEXT_ID;
+    }
+
+    /// ditto
+    @property void textId(uint id)
+    {
+        static if (imported!"dmangos.clientversion".isWotlk)
+            textId_ = id;
+        else
+            values.set!ITEM_FIELD_ITEM_TEXT_ID(id);
+    }
 
     /**
      * Its random property: the property's id in `ITEM_FIELD_RANDOM_PROPERTIES_ID` (the client names the
@@ -456,7 +476,7 @@ final class Item
         foreach (i, n; parseNumbers(record.enchantments, imported!"dmangos.world.character.enchantments".enchantmentSlots * 3))
             v.set!ITEM_FIELD_ENCHANTMENT(i, n);
         v.set!ITEM_FIELD_RANDOM_PROPERTIES_ID(record.randomPropertyId);
-        v.set!ITEM_FIELD_ITEM_TEXT_ID(record.textId);
+        item.textId = record.textId;
         v.set!ITEM_FIELD_DURABILITY(min(record.durability, proto.maxDurability));
         item.state = ItemState.unchanged;
         return item;
@@ -622,7 +642,7 @@ final class Item
         r.enchantments = enchantments[];
         r.randomPropertyId = cast(int) values[ITEM_FIELD_RANDOM_PROPERTIES_ID];
         r.durability = durability;
-        r.textId = values[ITEM_FIELD_ITEM_TEXT_ID];
+        r.textId = textId;
         return r;
     }
 }
@@ -2207,6 +2227,18 @@ private:
     /// What others see worn in `slot`.
     void setVisibleItem(ubyte slot, const Item item)
     {
+        // 3.3.5a: the entry, then the permanent and temporary enchantments, a 16-bit half each (the decompilation's
+        // `VisibleItem_C`; TrinityCore's `SetVisibleItemSlot`).
+        static if (imported!"dmangos.clientversion".isWotlk)
+        {
+            fields.set!PLAYER_VISIBLE_ITEM_1_ENTRYID(slot * visibleItemStride, item is null ? 0u : item.entry);
+            fields.set!PLAYER_VISIBLE_ITEM_1_ENCHANTMENT(slot * visibleItemStride, item is null ? 0u
+                : (item.values.get!ITEM_FIELD_ENCHANTMENT(0) & 0xFFFF)
+                    | (item.values.get!ITEM_FIELD_ENCHANTMENT(3) & 0xFFFF) << 16);
+            return;
+        }
+        else
+        {
         // Each equipment slot has a block of `visibleItemStride` fields: the creator's guid, the entry and
         // seven enchantments, the random property.
         const block = slot * visibleItemStride;
@@ -2220,6 +2252,7 @@ private:
         // 2.4.3: then its random suffix's factor (CMaNGOS-tbc `Player::SetVisibleItemSlot`'s `PROPERTIES + 1`)
         static if (imported!"dmangos.clientversion".isTbc)
             fields.set!PLAYER_VISIBLE_ITEM_1_PAD(block, item is null ? 0u : item.values[ITEM_FIELD_PROPERTY_SEED]);
+        }
     }
 
     /// The item was put somewhere: if the client has not seen it, it will.

@@ -187,15 +187,18 @@ struct UnitRef
     bool hasAuraOf(uint spell)
     {
         import dmangos.world.spells.auras : maxAuras;
-        import dmangos.world.objects.updatefields : UNIT_FIELD_AURA;
+        static if (!imported!"dmangos.clientversion".isWotlk)
+            import dmangos.world.objects.updatefields : UNIT_FIELD_AURA;
 
         final switch (kind)
         {
         case UnitKind.none:
-            if (replica !is null)
-                foreach (slot; 0 .. maxAuras)
-                    if (replica.fieldsOf.get!UNIT_FIELD_AURA(slot) == spell)
-                        return true;
+            // Another node's unit: its fields name its auras (3.3.5a's have none: not known here yet).
+            static if (!imported!"dmangos.clientversion".isWotlk)
+                if (replica !is null)
+                    foreach (slot; 0 .. maxAuras)
+                        if (replica.fieldsOf.get!UNIT_FIELD_AURA(slot) == spell)
+                            return true;
             return false;
         case UnitKind.player: return session.hasAuraOf(spell);
         case UnitKind.creature: return creature.auras.find(spell) !is null;

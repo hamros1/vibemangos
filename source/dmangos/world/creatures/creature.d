@@ -405,6 +405,7 @@ struct VirtualItem
     ubyte material;
     ubyte inventoryType;
     ubyte sheath;
+    uint entry; /// the item itself (3.3.5a's field names it, not its display)
 }
 
 /// What building a creature needs besides its spawn and template.
@@ -633,6 +634,16 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
     /// What it holds in `slot` (0 main hand, 1 off hand, 2 ranged); no display: nothing.
     void setVirtualItem(size_t slot, const VirtualItem item)
     {
+        // 3.3.5a's field is the item's entry: the client looks up the rest (TrinityCore's `SetVirtualItem`; the
+        // decompilation's `m_unitVirtualItemSlotId`).
+        static if (imported!"dmangos.clientversion".isWotlk)
+        {
+            values.set!UNIT_VIRTUAL_ITEM_SLOT_ID(slot, item.display ? item.entry : 0);
+            heldClass[slot] = item.display ? item.itemClass : 0;
+            return;
+        }
+        else
+        {
         values.set!UNIT_VIRTUAL_ITEM_SLOT_DISPLAY(slot, item.display);
         // 2.4.3 moved the material up a byte (the item's `Unk0` before it, none here) and the inventory type to the
         // second word, before the sheath (CMaNGOS-tbc `Creature::SetVirtualItem`).
@@ -649,7 +660,11 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
                 | uint(item.material) << 16 | uint(item.inventoryType) << 24 : 0);
             values.set!UNIT_VIRTUAL_ITEM_INFO(2 * slot + 1, item.display ? uint(item.sheath) : 0);
         }
+        }
     }
+
+    static if (imported!"dmangos.clientversion".isWotlk)
+        private ubyte[3] heldClass; // 3.3.5a: the item class of what it holds (its field has the entry alone)
 
     /**
      * Made a pet, before it is added to a map: it belongs to `owner`. Its guid is
@@ -1375,7 +1390,10 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
     bool hasOffhandWeapon() const
     {
         enum uint itemClassWeapon = 2;
-        return canDualWield || (values.get!UNIT_VIRTUAL_ITEM_INFO(2) & 0xFF) == itemClassWeapon;
+        static if (imported!"dmangos.clientversion".isWotlk)
+            return canDualWield || heldClass[1] == itemClassWeapon;
+        else
+            return canDualWield || (values.get!UNIT_VIRTUAL_ITEM_INFO(2) & 0xFF) == itemClassWeapon;
     }
 
     Fighter fighter() const

@@ -220,6 +220,8 @@ in (spline.initialized)
 {
     ByteWriter w;
     w.putPackedGuid(guid);
+    static if (imported!"dmangos.clientversion".isWotlk)
+        w.put(ubyte(0)); // 3.3.5a: whether a vehicle's passenger left it of its own will (`HandleMonsterMovePacket`)
     const path = spline.path;
     putVector(w, path[0]);
     w.put(spline.id);
@@ -230,7 +232,8 @@ in (spline.initialized)
     }
     else
         w.put(ubyte(MonsterMoveType.normal));
-    w.put(uint((spline.flags & ~SplineFlags.noMonsterMove) | SplineFlags.runMode));
+    w.put(imported!"dmangos.world.objects.spline".wireSplineFlags((spline.flags & ~SplineFlags.noMonsterMove)
+        | SplineFlags.runMode));
     w.put(spline.duration);
 
     if (spline.flags & SplineFlags.flying)
@@ -269,6 +272,8 @@ Packet monsterStop(ulong guid, Position at, uint splineId)
 {
     ByteWriter w;
     w.putPackedGuid(guid);
+    static if (imported!"dmangos.clientversion".isWotlk)
+        w.put(ubyte(0)); // (as `monsterMove`)
     w.put(at.x);
     w.put(at.y);
     w.put(at.z);
