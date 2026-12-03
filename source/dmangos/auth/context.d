@@ -30,7 +30,7 @@ final class AuthContext
     {
         this.config = config;
         this.database = database;
-        this.realms = new RealmCache(&database.loadRealms, config.realmsStateUpdateDelay);
+        this.realms = RealmCache(&database.loadRealms, config.realmsStateUpdateDelay);
         this.throttle = LoginThrottle(config.maxFailedLogins, config.failedLoginBlockSeconds.seconds);
         this.fakeAccountSecret = secureRandom!20;
     }

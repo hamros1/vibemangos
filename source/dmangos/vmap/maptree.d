@@ -318,12 +318,6 @@ final class StaticMapTree
         return found;
     }
 
-    /// Placed models with their model loaded.
-    @property size_t loadedModels() const
-    {
-        return loadedSpawns.length;
-    }
-
 private:
     /// Whether `ray` hits a model; shortens `maxDist` to the nearest hit.
     bool intersection(const Ray ray, ref float maxDist, bool stopAtFirstHit, bool ignoreM2) const

@@ -342,8 +342,12 @@ private:
             static if (imported!"dmangos.clientversion".isTbc)
             {
                 send(Opcode.CMSG_ITEM_QUERY_SINGLE, [ubyte(25), 0, 0, 0]);
-                // And casts Battle Stance (2457), as its first cast (1), at itself (a 32-bit mask, 0).
-                send(Opcode.CMSG_CAST_SPELL, [ubyte(0x99), 0x09, 0, 0, 1, 0, 0, 0, 0]);
+                // And casts Battle Stance (2457), as its first cast (1), at itself (a 32-bit mask, 0): 3.3.5a's cast
+                // number first, then the spell and the cast flags (0).
+                static if (imported!"dmangos.clientversion".isWotlk)
+                    send(Opcode.CMSG_CAST_SPELL, [ubyte(1), 0x99, 0x09, 0, 0, 0, 0, 0, 0, 0]);
+                else
+                    send(Opcode.CMSG_CAST_SPELL, [ubyte(0x99), 0x09, 0, 0, 1, 0, 0, 0, 0]);
             }
             break;
         case Opcode.SMSG_CAST_RESULT:

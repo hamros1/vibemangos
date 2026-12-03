@@ -258,6 +258,15 @@ final class IdleMovement : MovementGenerator
     }
 }
 
+/// The idle generator: it holds nothing, so every creature standing still shares one (per thread).
+IdleMovement idleMovement() nothrow @safe
+{
+    static IdleMovement shared_;
+    if (shared_ is null)
+        shared_ = new IdleMovement;
+    return shared_;
+}
+
 /// Wandering: random walks near the spawn point, with waits between them.
 final class WanderMovement : MovementGenerator
 {
@@ -764,7 +773,7 @@ final class PointMovement : MovementGenerator
         if (step.continues)
             return initialize(creature, world);
         // There: back to what it did before (from where it stands now).
-        creature.generator = after is null ? new IdleMovement : after;
+        creature.generator = after is null ? idleMovement() : after;
         creature.generator.initialize(creature, world);
         if (creature.ai !is null)
         {
@@ -801,7 +810,7 @@ final class DistractMovement : MovementGenerator
     {
         if ((left -= diff) > 0)
             return;
-        creature.generator = after is null ? new IdleMovement : after;
+        creature.generator = after is null ? idleMovement() : after;
         creature.generator.initialize(creature, world);
     }
 
@@ -920,10 +929,10 @@ MovementGenerator selectMovement(const Creature creature, const WaypointStore wa
     case MotionType.waypoint, MotionType.path, MotionType.linearWaypoint:
         const path = waypoints is null ? null : waypoints.defaultPath(spawn.entry, spawn.guid);
         if (path.length == 0)
-            return new IdleMovement;
+            return idleMovement();
         return new WaypointMovement(path, spawn.movementType == MotionType.linearWaypoint);
     default:
-        return new IdleMovement;
+        return idleMovement();
     }
 }
 
@@ -969,7 +978,7 @@ package MovementGenerator readMovement(ref ByteReader reader, const Creature cre
         wander.load(state);
         return wander;
     }
-    return type == MotionType.idle ? new IdleMovement : fallback;
+    return type == MotionType.idle ? idleMovement() : fallback;
 }
 
 /// The next spline id (`splineCounter`): one counter for every unit on the server, whichever thread moves it.

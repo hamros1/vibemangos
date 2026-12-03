@@ -1119,9 +1119,9 @@ mixin template CreatureScripting()
 
     void hostFollow(EntityRef leader, float distance, float angle)
     {
-        import dmangos.world.creatures.motion : FollowMovement, IdleMovement;
+        import dmangos.world.creatures.motion : FollowMovement, idleMovement;
 
-        MovementGenerator next = leader ? new FollowMovement(leader.guid, distance, angle) : new IdleMovement;
+        MovementGenerator next = leader ? new FollowMovement(leader.guid, distance, angle) : idleMovement();
         if (inCombat_ || evadingHome)
         {
             outOfCombat = next; // how it moves once home from the fight

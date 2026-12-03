@@ -78,12 +78,6 @@ mixin template PetBehaviour()
         return me.petData;
     }
 
-    /// What its owner told it to do: stay, follow, attack or dismiss.
-    @property CommandState petCommand()
-    {
-        return pet.command;
-    }
-
     /// Attacks `who`, chasing it (or casting from afar, the imp).
     void petAttack(UnitRef who, Map world)
     {

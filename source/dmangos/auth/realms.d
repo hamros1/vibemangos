@@ -171,9 +171,12 @@ ServerRealmListTbc buildRealmListTbc(const(Realm)[] realms, ushort build, Accoun
     return list;
 }
 
-/// The realm list, reloaded from the database at a fixed interval.
-final class RealmCache
+/// The realm list, reloaded from the database at a fixed interval (held by `AuthContext`, which its sessions share:
+/// not copied, or the copy keeps its own deadline).
+struct RealmCache
 {
+    @disable this(this);
+
     private RealmRecord[] delegate() load;
     private Duration interval;
     private MonoTime nextRefresh;

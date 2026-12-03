@@ -21,7 +21,7 @@ import dmangos.world.combat;
 import dmangos.world.creatures.creature : Creature, CreatureExtraFlag, VirtualItem;
 import dmangos.world.objects.gameobject : GameObject;
 import dmangos.world.core.defines : UnitFlags;
-import dmangos.world.creatures.motion : habitatDestination, IdleMovement, launch, launchHabitatPath, launchShoreLeg,
+import dmangos.world.creatures.motion : habitatDestination, IdleMovement, idleMovement, launch, launchHabitatPath, launchShoreLeg,
     MotionWorld, MovementGenerator, readMovement, saveMovement, selectMovement, stopMoving, WaypointStore;
 import dmangos.world.objects.movement : MovementFlags, Position;
 import dmangos.world.session.opcodes : Opcode;
@@ -947,7 +947,7 @@ private:
             auto distracted = cast(DistractMovement) me.generator; // a fight ends a distraction
             outOfCombat = distracted !is null ? distracted.after : me.generator;
         }
-        me.generator = new IdleMovement;
+        me.generator = idleMovement();
         stopMoving(me, world);
     }
 

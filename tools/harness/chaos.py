@@ -11,6 +11,7 @@ Naming cases runs only those.
 """
 
 import argparse
+import contextlib
 import os
 import subprocess
 import sys
@@ -105,7 +106,7 @@ def run_parallel(cases, jobs, repeat):
 
     def one(name, iteration):
         log = HARNESS / f"chaos-{name}-{iteration}.log"
-        with (lockwait if name in LOCKWAIT else _nothing()), slots:  # a waiting one holds no slot
+        with (lockwait if name in LOCKWAIT else contextlib.nullcontext()), slots:  # a waiting one holds no slot
             start = time.monotonic()
             with open(log, "w") as out:
                 code = subprocess.call([sys.executable, "-u", __file__, "--case", name], stdout=out,
@@ -125,14 +126,6 @@ def run_parallel(cases, jobs, repeat):
     for t in threads:
         t.join()
     return all(ok for _, ok in results)
-
-
-class _nothing:
-    def __enter__(self):
-        return self
-
-    def __exit__(self, *_):
-        return False
 
 
 def main():
