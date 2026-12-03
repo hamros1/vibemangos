@@ -1406,6 +1406,7 @@ final class WorldData
             enchantProcRates[row.get!uint(0)] = row.get!float(1);
         setEnchantments(client);
         loot.randomProperties = cast(const(RandomEnchantment[])[uint]) randomProperties;
+        loot.suffixPoints = propertyPoints;
         info!"loaded %s random property lists, %s enchantments"(randomProperties.length, enchantmentEffects.length);
     }
 
@@ -1415,28 +1416,7 @@ final class WorldData
      */
     uint suffixFactor(const ref ItemTemplate proto) const
     {
-        if (!proto.randomSuffix)
-            return 0;
-        const points = proto.details.itemLevel in propertyPoints;
-        if (points is null)
-            return 0;
-        int kind;
-        switch (proto.inventoryType)
-        {
-        case 1, 4, 5, 7, 17, 20: kind = 0; break;   // head, body, chest, legs, two-hand, robe
-        case 3, 6, 8, 10, 12: kind = 1; break;      // shoulders, waist, feet, hands, trinket
-        case 2, 9, 11, 14, 16, 23: kind = 2; break; // neck, wrists, finger, shield, cloak, held
-        case 13, 21, 22: kind = 3; break;           // one-hand, main hand, off hand
-        case 15, 25, 26: kind = 4; break;           // ranged, thrown, wand
-        default: return 0;
-        }
-        switch (proto.details.quality)
-        {
-        case 2: return (*points)[10 + kind]; // uncommon
-        case 3: return (*points)[5 + kind];  // rare
-        case 4: return (*points)[kind];      // epic
-        default: return 0;
-        }
+        return suffixFactorOf(proto, propertyPoints);
     }
 
     /// The properties' and enchantments' data from the client's DBCs.
@@ -1773,6 +1753,35 @@ dchar wcharToUpper(dchar c) pure nothrow @nogc @safe
     if (c == 0x0451)
         return 0x0401;
     return c;
+}
+
+/**
+ * 2.4.3: the factor of an item's random suffix by `RandPropPoints.dbc`'s points (`WorldData.suffixFactor`).
+ */
+uint suffixFactorOf(const ref ItemTemplate proto, const(uint[15][uint]) propertyPoints) pure nothrow @safe
+{
+    if (!proto.randomSuffix)
+        return 0;
+    const points = proto.details.itemLevel in propertyPoints;
+    if (points is null)
+        return 0;
+    int kind;
+    switch (proto.inventoryType)
+    {
+    case 1, 4, 5, 7, 17, 20: kind = 0; break;   // head, body, chest, legs, two-hand, robe
+    case 3, 6, 8, 10, 12: kind = 1; break;      // shoulders, waist, feet, hands, trinket
+    case 2, 9, 11, 14, 16, 23: kind = 2; break; // neck, wrists, finger, shield, cloak, held
+    case 13, 21, 22: kind = 3; break;           // one-hand, main hand, off hand
+    case 15, 25, 26: kind = 4; break;           // ranged, thrown, wand
+    default: return 0;
+    }
+    switch (proto.details.quality)
+    {
+    case 2: return (*points)[10 + kind]; // uncommon
+    case 3: return (*points)[5 + kind];  // rare
+    case 4: return (*points)[kind];      // epic
+    default: return 0;
+    }
 }
 
 /// One `item_template` row as loaded (flat, for `Row.as`).

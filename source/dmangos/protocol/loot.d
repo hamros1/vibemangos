@@ -19,6 +19,7 @@ struct LootShown
     uint displayId;
     int randomPropertyId;
     LootSlotType type;
+    uint suffixFactor; /// 2.4.3: a random suffix's factor
 }
 
 /// `SMSG_LOOT_RESPONSE`: the window on `target`'s loot, its coins (`gold`) and the items this looter sees.
@@ -35,7 +36,7 @@ Packet lootResponse(ulong target, ClientLootType type, uint gold, const(LootShow
         w.put(item.itemId);
         w.put(item.count);
         w.put(item.displayId);
-        w.put(0u); // random suffix
+        w.put(item.suffixFactor); // (2.4.3: CMaNGOS-tbc's `randomSuffix`, the factor)
         w.put(item.randomPropertyId);
         w.put(cast(ubyte) item.type);
     }
@@ -92,13 +93,14 @@ Packet lootMasterList(const(ulong)[] players)
 }
 
 /// `SMSG_LOOT_START_ROLL`: a roll on `target`'s loot's `slot` (the item `item`) begins, for `ms`.
-Packet lootStartRoll(ulong target, ubyte slot, uint item, int randomProperty, uint ms = lootRollSeconds * 1000)
+Packet lootStartRoll(ulong target, ubyte slot, uint item, int randomProperty, uint ms = lootRollSeconds * 1000,
+    uint suffixFactor = 0)
 {
     ByteWriter w;
     w.put(target);
     w.put(uint(slot));
     w.put(item);
-    w.put(0u); // random suffix
+    w.put(suffixFactor); // (2.4.3: a random suffix's factor)
     w.put(randomProperty);
     w.put(ms);
     w.put(ubyte(0x0F));
@@ -107,14 +109,14 @@ Packet lootStartRoll(ulong target, ubyte slot, uint item, int randomProperty, ui
 
 /// `SMSG_LOOT_ROLL`: `player` rolled `number` (or passed: `type`) for the item in `target`'s `slot`.
 Packet lootRoll(ulong target, ubyte slot, ulong player, uint item, int randomProperty, uint number, uint type,
-    bool autoPass)
+    bool autoPass, uint suffixFactor = 0)
 {
     ByteWriter w;
     w.put(target);
     w.put(uint(slot));
     w.put(player);
     w.put(item);
-    w.put(0u); // random suffix
+    w.put(suffixFactor); // (2.4.3: a random suffix's factor)
     w.put(randomProperty);
     w.put(cast(ubyte) number);
     w.put(cast(ubyte) type);
@@ -123,25 +125,26 @@ Packet lootRoll(ulong target, ubyte slot, ulong player, uint item, int randomPro
 }
 
 /// `SMSG_LOOT_ALL_PASSED`: nobody wanted the item in `target`'s `slot`.
-Packet lootAllPassed(ulong target, ubyte slot, uint item, int randomProperty)
+Packet lootAllPassed(ulong target, ubyte slot, uint item, int randomProperty, uint suffixFactor = 0)
 {
     ByteWriter w;
     w.put(target);
     w.put(uint(slot));
     w.put(item);
-    w.put(0u); // random suffix
+    w.put(suffixFactor); // (2.4.3: a random suffix's factor)
     w.put(randomProperty);
     return Packet(Opcode.SMSG_LOOT_ALL_PASSED, w.data);
 }
 
 /// `SMSG_LOOT_ROLL_WON`: `winner` won the item in `target`'s `slot` with `number` (its `vote`).
-Packet lootRollWon(ulong target, ubyte slot, uint item, int randomProperty, ulong winner, ubyte number, RollVote vote)
+Packet lootRollWon(ulong target, ubyte slot, uint item, int randomProperty, ulong winner, ubyte number, RollVote vote,
+    uint suffixFactor = 0)
 {
     ByteWriter w;
     w.put(target);
     w.put(uint(slot));
     w.put(item);
-    w.put(0u); // random suffix
+    w.put(suffixFactor); // (2.4.3: a random suffix's factor)
     w.put(randomProperty);
     w.put(winner);
     w.put(number);

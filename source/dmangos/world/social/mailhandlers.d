@@ -230,7 +230,8 @@ package(dmangos.world):
                 has ? item.get.entry : 0u, has ? cast(uint) item.get.randomPropertyId : 0u,
                 cast(ubyte)(has ? item.get.count : 0), proto is null ? 0u : proto.maxDurability,
                 has ? item.get.durability : 0u, m.money, m.cod, m.checked,
-                cast(float)(m.expireTime - now) / (24 * 60 * 60), m.templateId, cast(uint) m.itemGuid);
+                cast(float)(m.expireTime - now) / (24 * 60 * 60), m.templateId, cast(uint) m.itemGuid,
+                proto is null || item.get.randomPropertyId >= 0 ? 0u : env.worldData.suffixFactor(*proto));
         }
         me.deliver(mailList(shown));
     }
