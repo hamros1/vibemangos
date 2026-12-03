@@ -582,7 +582,11 @@ mixin template CharacterLogin()
         static if (imported!"dmangos.clientversion".isTbc)
             deliver(imported!"dmangos.protocol.login".unlearnSpells());
         auras.sendAllSpellMods(); // the talents' modifiers, as the client adds them to its spells
-        send(ServerActionButtons(player.actionButtons));
+        {
+            ServerActionButtons buttons;
+            buttons.buttons = player.actionButtons;
+            send(buttons);
+        }
         deliver(reputations.initialReputations());
         send(ServerLoginSetTimeSpeed(gameTimeBits()));
     }

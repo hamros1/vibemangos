@@ -537,7 +537,8 @@ package(dmangos.world):
     @Handles(Opcode.CMSG_BUY_ITEM, WorldState.inWorld)
     void handleBuyItem(const ClientBuyItem request)
     {
-        buyFromVendor(request.vendor, request.item, request.count, nullBag, nullSlot);
+        buyFromVendor(request.vendor, request.item, cast(ubyte)(request.count > 255 ? 255 : request.count), nullBag,
+            nullSlot); // (3.3.5a's count is 32 bits; a vendor sells a stack of 255 at most)
     }
 
     /// Buys an item dragged from the vendor into a slot.
@@ -557,7 +558,8 @@ package(dmangos.world):
                     }
         if (bag == nullBag)
             return;
-        buyFromVendor(request.vendor, request.item, request.count, bag, request.slot);
+        buyFromVendor(request.vendor, request.item, cast(ubyte)(request.count > 255 ? 255 : request.count), bag,
+            request.slot);
     }
 
     /// Limited stock reserved on the node simulating a vendor this node serves through a stand-in.

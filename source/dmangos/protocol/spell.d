@@ -25,15 +25,26 @@ Packet castResultPacket(uint spell, SpellCastResult result, const SpellInfo* inf
     uint missingReagent = 0)
 {
     ByteWriter w;
-    w.put(spell);
+    static if (imported!"dmangos.clientversion".isWotlk)
+    {
+        // 3.3.5a: the cast's number, the spell, the reason (the client's `Packet_SMSG_CAST_FAILED`, baaronz/decomp)
+        w.put(castCount);
+        w.put(spell);
+        w.put(cast(ubyte) result);
+    }
+    else
+    {
+        w.put(spell);
+    }
     if (!isTbc && result == SpellCastResult.ok)
         w.put(ubyte(0));
     else
     {
         static if (!isTbc)
             w.put(ubyte(2));
-        w.put(cast(ubyte) result);
-        static if (isTbc)
+        static if (!imported!"dmangos.clientversion".isWotlk)
+            w.put(cast(ubyte) result);
+        static if (isTbc && !imported!"dmangos.clientversion".isWotlk)
             w.put(castCount);
         if (info !is null && result == SpellCastResult.equippedItemClass)
         {
@@ -66,7 +77,9 @@ Packet castResultPacket(uint spell, SpellCastResult result, const SpellInfo* inf
 Packet petCastFailed(uint spell, SpellCastResult result, const SpellInfo* info = null)
 {
     auto refusal = castResultPacket(spell, result, info);
-    static if (isTbc)
+    static if (imported!"dmangos.clientversion".isWotlk) // (3.3.5a's is the cast failure's own: `Packet_SMSG_PET_CAST_FAILED`)
+        refusal = Packet(Opcode.SMSG_PET_CAST_FAILED, refusal.body_);
+    else static if (isTbc)
         refusal = Packet(Opcode.SMSG_PET_CAST_FAILED, refusal.body_[0 .. 5] ~ refusal.body_[6 .. $]);
     return refusal;
 }
@@ -82,10 +95,20 @@ Packet spellStartPacket(ulong caster, uint spell, uint castTimeMs, const ref Spe
     ByteWriter w;
     w.putPackedGuid(castItem ? castItem : caster);
     w.putPackedGuid(caster);
-    w.put(spell);
-    static if (isTbc)
+    static if (imported!"dmangos.clientversion".isWotlk)
+    {
+        // 3.3.5a: the cast's number before the spell, the flags 32 bits (the client's `OnSpellStartPacket`)
         w.put(castCount);
-    w.put(castFlagUnknown2);
+        w.put(spell);
+        w.put(uint(castFlagUnknown2));
+    }
+    else
+    {
+        w.put(spell);
+        static if (isTbc)
+            w.put(castCount);
+        w.put(castFlagUnknown2);
+    }
     w.put(castTimeMs);
     targets.write(w);
     return Packet(Opcode.SMSG_SPELL_START, w.data.dup);
@@ -93,15 +116,24 @@ Packet spellStartPacket(ulong caster, uint spell, uint castTimeMs, const ref Spe
 
 /// `SMSG_SPELL_GO`: who was hit, who missed (and how), and the targets.
 Packet spellGoPacket(ulong caster, uint spell, const(TargetResult)[] results, const ref SpellTargets targets,
-    ulong castItem = 0)
+    ulong castItem = 0, ubyte castCount = 0)
 {
     ByteWriter w;
     w.putPackedGuid(castItem ? castItem : caster); // (the item cast from: `spellStartPacket`)
     w.putPackedGuid(caster);
-    w.put(spell);
-    w.put(castFlagUnknown9);
+    static if (imported!"dmangos.clientversion".isWotlk)
+    {
+        w.put(castCount); // (as `spellStartPacket`)
+        w.put(spell);
+        w.put(uint(castFlagUnknown9));
+    }
+    else
+    {
+        w.put(spell);
+        w.put(castFlagUnknown9);
+    }
     static if (isTbc)
-        {
+    {
         import core.time : MonoTime;
         w.put(cast(uint)(MonoTime.currTime - MonoTime.zero).total!"msecs"); // 2.4.3: the server's clock, in ms
     }
@@ -128,6 +160,9 @@ Packet spellGoPacket(ulong caster, uint spell, const(TargetResult)[] results, co
         w.patch(offset, count);
     }
     targets.write(w);
+    static if (imported!"dmangos.clientversion".isWotlk)
+        if (targets.mask & imported!"dmangos.world.spells.casting".TargetFlags.destLocation)
+            w.put(ubyte(0)); // 3.3.5a: a byte after a location target (TrinityCore 3.3.5's `SendSpellGo`)
     return Packet(Opcode.SMSG_SPELL_GO, w.data.dup);
 }
 
@@ -136,6 +171,8 @@ Packet spellFailurePacket(ulong caster, uint spell, SpellCastResult result)
 {
     ByteWriter w;
     w.putPackedGuid(caster);
+    static if (imported!"dmangos.clientversion".isWotlk)
+        w.put(ubyte(0)); // 3.3.5a: the cast's number
     w.put(spell);
     w.put(cast(ubyte) result);
     return Packet(Opcode.SMSG_SPELL_FAILURE, w.data.dup);
@@ -265,26 +302,37 @@ struct ServerLearnedSpell
 {
     mixin ServerPacket!(Opcode.SMSG_LEARNED_SPELL);
     uint spell;
+    static if (imported!"dmangos.clientversion".isWotlk)
+        ushort slot; /// 3.3.5a: and a slot (the client's `Packet_SMSG_LEARNED_SPELL`)
 }
 
 /// `SMSG_REMOVED_SPELL`
 struct ServerRemovedSpell
 {
     mixin ServerPacket!(Opcode.SMSG_REMOVED_SPELL);
-    ushort spell;
+    static if (imported!"dmangos.clientversion".isWotlk)
+        uint spell; /// (3.3.5a's ids are 32 bits)
+    else
+        ushort spell;
 }
 
 /// One spellbook entry of `SMSG_INITIAL_SPELLS`.
 struct InitialSpell
 {
-    ushort spell;
+    static if (imported!"dmangos.clientversion".isWotlk)
+        uint spell; /// (3.3.5a's ids are 32 bits: `Packet_SMSG_INITIAL_SPELLS`, baaronz/decomp)
+    else
+        ushort spell;
     ushort unknown; /// "it's not slot id"
 }
 
 /// One cooldown of `SMSG_INITIAL_SPELLS`.
 struct InitialCooldown
 {
-    ushort spell;
+    static if (imported!"dmangos.clientversion".isWotlk)
+        uint spell; /// (3.3.5a's ids are 32 bits)
+    else
+        ushort spell;
     ushort item;
     ushort category;
     uint spellMs;    /// the spell's own cooldown left (0 when its category's is given)
@@ -320,8 +368,16 @@ struct ServerPlaySpellImpact
 struct ServerSupercededSpell
 {
     mixin ServerPacket!(Opcode.SMSG_SUPERCEDED_SPELL);
-    ushort oldSpell;
-    ushort newSpell;
+    static if (imported!"dmangos.clientversion".isWotlk)
+    {
+        uint oldSpell; /// (3.3.5a's ids are 32 bits)
+        uint newSpell;
+    }
+    else
+    {
+        ushort oldSpell;
+        ushort newSpell;
+    }
 }
 
 /// A spell and how long it is locked out, for `spellCooldown`.
@@ -478,21 +534,52 @@ struct ClientUnlearnSkill
 /// `CMSG_CAST_SPELL`
 struct ClientCastSpell
 {
-    uint id;
-    static if (isTbc)
-        ubyte castCount; /// 2.4.3: the client's number for this cast, echoed in its result and start
+    static if (imported!"dmangos.clientversion".isWotlk)
+    {
+        // 3.3.5a: the cast's number first, then the spell, the cast flags, the targets (and a missile's trajectory
+        // after them, with flag 2: not read) (the client's `Spell_C_SendCast`, baaronz/decomp)
+        ubyte castCount;
+        uint id;
+        ubyte castFlags;
+    }
+    else
+    {
+        uint id;
+        static if (isTbc)
+            ubyte castCount; /// 2.4.3: the client's number for this cast, echoed in its result and start
+    }
     SpellTargets targets;
+}
+
+/// `CMSG_CANCEL_CAST`: the spell whose cast the client cancels (3.3.5a: after the cast's number).
+struct ClientCancelCast
+{
+    static if (imported!"dmangos.clientversion".isWotlk)
+        ubyte castCount;
+    uint id;
 }
 
 /// `CMSG_USE_ITEM`
 struct ClientUseItem
 {
     ubyte bag, slot;
-    ubyte spellCount;
-    static if (isTbc)
+    static if (imported!"dmangos.clientversion".isWotlk)
     {
-        ubyte castCount; /// 2.4.3: as `ClientCastSpell`'s
-        ulong itemGuid;  /// 2.4.3: the item used
+        // 3.3.5a: the cast's number, the spell, the item, the glyph slot, the cast flags (`Spell_C_SendCast`)
+        ubyte castCount;
+        uint spellId;
+        ulong itemGuid;
+        uint glyphSlot;
+        ubyte castFlags;
+    }
+    else
+    {
+        ubyte spellCount;
+        static if (isTbc)
+        {
+            ubyte castCount; /// 2.4.3: as `ClientCastSpell`'s
+            ulong itemGuid;  /// 2.4.3: the item used
+        }
     }
     SpellTargets targets;
 }
