@@ -163,6 +163,8 @@ struct LootStores
     }
     /// `item_enchantment_template`: the random properties an item of a `RandomProperty` may drop with.
     const(RandomEnchantment[])[uint] randomProperties;
+    /// 2.4.3's `RandPropPoints.dbc`: a random suffix's factor (`suffixFactorOf`)
+    const(uint[15])[uint] suffixPoints;
 }
 
 /// The columns every `*_loot_template` query selects, in `LootStoreItem` order after the id.
@@ -295,6 +297,7 @@ private struct LootItemFields
     uint count;
     uint displayId;
     int randomPropertyId;
+    uint suffixFactor;        /// 2.4.3: a random suffix's factor (the window shows its stats by it)
     ubyte slot;               /// `lootSlot`: its place in the window
     uint quality;
     uint condition;
@@ -815,7 +818,7 @@ final class Loot
                         process(referenced, stores, protos, random, meets);
             }
             else
-                add(entry, protos, random, stores.randomProperties);
+                add(entry, protos, random, stores.randomProperties, stores.suffixPoints);
         }
         foreach (ref group; template_.groups)
         {
@@ -874,7 +877,7 @@ final class Loot
 
     /// One more item, `mincount` to `maxcount` of it.
     private void add(const ref LootStoreItem entry, const ref StaticMap!(uint, ItemTemplate) protos, ref Random random,
-        const(RandomEnchantment[][uint]) properties = null)
+        const(RandomEnchantment[][uint]) properties = null, const(uint[15][uint]) suffixPoints = null)
     {
         import dmangos.world.character.enchantments : chooseRandomProperty;
 
@@ -896,8 +899,11 @@ final class Loot
             // It drops with its random property, so the window shows it.
             if (proto.randomProperty)
                 item.randomPropertyId = chooseRandomProperty(properties.get(proto.randomProperty, null), random);
-            else if (proto.randomSuffix) // (2.4.3's: as a negative id)
+            else if (proto.randomSuffix) // (2.4.3's: as a negative id, with its factor)
+            {
                 item.randomPropertyId = -cast(int) chooseRandomProperty(properties.get(proto.randomSuffix, null), random);
+                item.suffixFactor = imported!"dmangos.world.data.worlddata".suffixFactorOf(*proto, suffixPoints);
+            }
         }
         if (!item.underThreshold)
             haveItemOverThreshold = true;
@@ -1095,7 +1101,8 @@ final class Loot
         {
             const type = item.slotTypeFor(player, this);
             if (type != LootSlotType.none)
-                shown ~= LootShown(item.slot, item.itemId, item.count, item.displayId, item.randomPropertyId, type);
+                shown ~= LootShown(item.slot, item.itemId, item.count, item.displayId, item.randomPropertyId, type,
+                    item.suffixFactor);
         }
         return lootResponse(target, clientType, player in owners ? gold : 0u, shown);
     }
@@ -1430,7 +1437,7 @@ final class Loot
                 const remaining = roll.endTime - nowSeconds();
                 if (roll.started && remaining > 0 && vote !is null && vote.vote == RollVote.notEmittedYet)
                     looter.deliver(lootStartRoll(target, roll.item.slot,
-                        roll.item.itemId, roll.item.randomPropertyId, cast(uint) remaining * 1000));
+                        roll.item.itemId, roll.item.randomPropertyId, cast(uint) remaining * 1000, roll.item.suffixFactor));
             }
     }
 
@@ -1633,7 +1640,7 @@ final class LootRoll
                 continue;
             if (auto looter = loot.find(guid))
                 looter.deliver(lootStartRoll(loot.target, item.slot, item.itemId,
-                    item.randomPropertyId));
+                    item.randomPropertyId, lootRollSeconds * 1000, item.suffixFactor));
             else if (const node = guid in loot.remoteMembers)
             {
                 const message = remoteMessage(GroupLootRoll.Action.offer, guid);
@@ -1665,7 +1672,8 @@ final class LootRoll
     /// `SMSG_LOOT_ROLL`: what one player chose (and rolled), or was passed for (`autoPass`).
     private void sendRoll(ulong player, uint number, uint type, bool autoPass = false)
     {
-        toVoters(lootRoll(loot.target, item.slot, player, item.itemId, item.randomPropertyId, number, type, autoPass));
+        toVoters(lootRoll(loot.target, item.slot, player, item.itemId, item.randomPropertyId, number, type, autoPass,
+            item.suffixFactor));
     }
 
     /// `player` chose need, greed or pass; the group sees it. False if it may not vote.
@@ -1763,7 +1771,7 @@ final class LootRoll
         item.blocked = false;
         if (!any)
         {
-            toVoters(lootAllPassed(loot.target, item.slot, item.itemId, item.randomPropertyId));
+            toVoters(lootAllPassed(loot.target, item.slot, item.itemId, item.randomPropertyId, item.suffixFactor));
             item.released = true;
         }
         else
@@ -1787,7 +1795,7 @@ final class LootRoll
                     break;
                 }
             toVoters(lootRollWon(loot.target, item.slot, item.itemId, item.randomPropertyId, winner, won.number,
-                won.vote));
+                won.vote, item.suffixFactor));
             item.winner = winner;
             item.allowed = null;
             item.allowed[winner] = true;

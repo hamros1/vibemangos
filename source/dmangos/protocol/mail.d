@@ -44,6 +44,7 @@ struct MailShown
     float daysLeft = 0;
     uint templateId;
     uint itemGuid;     /// 2.4.3 names it (its low guid)
+    uint suffixFactor; /// 2.4.3: its random suffix's factor
 }
 
 /// `SMSG_MAIL_LIST_RESULT`: the letters in the mailbox.
@@ -70,7 +71,7 @@ Packet mailList(const(MailShown)[] letters)
         w.put(m.itemEntry);
         w.put(0u); // permanent enchantment
         w.put(m.randomPropertyId);
-        w.put(0u); // suffix factor
+        w.put(m.suffixFactor);
         w.put(m.itemCount);
         w.put(0u); // charges
         w.put(m.maxDurability);
@@ -115,7 +116,7 @@ private void writeTbcLetter(ref ByteWriter w, const ref MailShown m)
         foreach (_; 0 .. 6 * 3)
             l.put(0u);
         l.put(m.randomPropertyId);
-        l.put(0u); // suffix factor
+        l.put(m.suffixFactor);
         l.put(m.itemCount);
         l.put(0u); // charges
         l.put(m.maxDurability);
