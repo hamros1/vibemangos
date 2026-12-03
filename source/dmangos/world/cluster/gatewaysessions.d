@@ -51,7 +51,7 @@ package mixin template GatewaySessions()
         auto route = gatewayRoutes.get(account, null);
         if (previous == node.id)
         {
-            auto client = cast(WorldSession) context.sessions.sessionOf(account);
+            auto client = context.sessions.sessionOf(account);
             if (route !is null || client is null || !client.gatewayCharacter)
                 return;
             route = new GatewayRoute;

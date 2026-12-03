@@ -560,15 +560,14 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
         foreach (session; orphans)
             session.clientGone();
         // Players it simulated: their clients are told to go; the accounts are free once its lease is surely over.
-        foreach (k; context.sessions.allSessions)
-            if (auto session = cast(WorldSession) k)
-                if (session.state == WorldState.elsewhere && session.owner == peer)
-                {
-                    if (accountGatewayPaused(session))
-                        continue;
-                    session.kick("the server simulating this character was lost");
-                    releaseAt[session] = clock() + (leaseMs + 500).msecs;
-                }
+        foreach (session; context.sessions.allSessions)
+            if (session.state == WorldState.elsewhere && session.owner == peer)
+            {
+                if (accountGatewayPaused(session))
+                    continue;
+                session.kick("the server simulating this character was lost");
+                releaseAt[session] = clock() + (leaseMs + 500).msecs;
+            }
     }
 
     private bool accountGatewayPaused(WorldSession session)
@@ -1420,7 +1419,7 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
         {
         case PlayerMessageKind.migrate:
             // Back home, or arriving at a node that will simulate it for its home.
-            if (auto home = cast(WorldSession) context.sessions.sessionOf(account))
+            if (auto home = context.sessions.sessionOf(account))
                 if (home.state == WorldState.elsewhere)
                 {
                     if (!home.arrive(data))
@@ -1477,7 +1476,7 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
                     route.client.fromOwner(opcode, data);
                 return;
             }
-            if (auto session = cast(WorldSession) context.sessions.sessionOf(account))
+            if (auto session = context.sessions.sessionOf(account))
             {
                 if (session.state == WorldState.elsewhere && session.owner != peer)
                     session.ownerMoved(peer); // its new owner spoke before its old one's word came
@@ -1505,7 +1504,7 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
             }
             if (kind == PlayerMessageKind.gatewayStopped)
                 return;
-            if (auto session = cast(WorldSession) context.sessions.sessionOf(account))
+            if (auto session = context.sessions.sessionOf(account))
                 if (session.state == WorldState.elsewhere || session.owner == peer)
                     session.ownerLeft(opcode == 1);
             return;
@@ -1521,7 +1520,7 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
         case PlayerMessageKind.moved:
             if (account in gatewayRoutes)
                 return;
-            if (auto session = cast(WorldSession) context.sessions.sessionOf(account))
+            if (auto session = context.sessions.sessionOf(account))
                 if (session.owner == peer)
                     session.ownerMoved(opcode);
             return;

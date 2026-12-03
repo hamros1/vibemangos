@@ -65,7 +65,6 @@ import dmangos.world.character.taxihandlers : Taxi;
 import dmangos.world.spells.crowdcontrol : CrowdControl;
 import dmangos.world.character.mounting : Mounting;
 import dmangos.world.creatures.guardians : Guardians;
-import dmangos.world.character.durability : Durability;
 import dmangos.world.objects.rituals : Rituals;
 import dmangos.world.character.homebind : Homebind;
 import dmangos.world.combat.unit : Blow, UnitRef;
@@ -89,7 +88,7 @@ import dmangos.world.session.inworld : InWorldHandlers;
 import dmangos.world.character.itemhandlers : Bags;
 import dmangos.world.creatures.npchandlers : NpcServices;
 import dmangos.world.character.teleport : Teleport, Travel;
-import dmangos.world.core.context : Kickable, WorldContext;
+import dmangos.world.core.context : WorldContext;
 import dmangos.world.data.database : WorldAccount;
 import dmangos.world.objects : UpdateData, UpdatePacket;
 import dmangos.world.core.map : deliverUpdate, Inhabitant, Map;
@@ -136,7 +135,11 @@ final class Character : OnlinePlayer, Looter
     /// The connection its client talks through (here, or relaying to its home node).
     WorldSession connection;
 
-    mixin PacketDispatch!(Handles, "taxi", "mailbox", "auctioneer", "reputations", "talents", "trading", "dueling", "channels", "contacts", "guildBank", "enchanting", "professions", "homebind", "guardians", "crowdControl", "mounting", "pvp", "rituals", "durability", "grouping", "explorer", "itemUse", "procs", "moveOrders", "surroundings", "death", "looting", "gmSession", "movement", "settings", "queries", "tickets", "chat", "asGmTarget", "gmActions", "commands", "bags", "honor", "physicalClasses", "spells", "petAuras", "pets", "scriptHooks", "classRules", "auras", "quests", "npcs", "effects", "melee", "travel", "objects", "guild", "arenaTeams", "zonePvp", "battlefield");
+    mixin PacketDispatch!(Handles, // the parts with packet routes (each must have one: `PacketDispatch`)
+        "taxi", "mailbox", "auctioneer", "reputations", "talents", "trading", "dueling", "channels", "contacts",
+        "guildBank", "enchanting", "professions", "homebind", "pvp", "rituals", "grouping", "explorer", "moveOrders",
+        "death", "looting", "movement", "settings", "queries", "tickets", "chat", "bags", "honor", "spells", "pets",
+        "auras", "quests", "npcs", "melee", "travel", "objects", "guild", "arenaTeams", "battlefield");
 
     Taxi taxi; /// flight masters and the flight under way (`dmangos.world.character.taxihandlers`)
     Surroundings surroundings; /// the player in its surroundings: water, lava and slime, falls, the breath and fatigue bars
@@ -145,7 +148,6 @@ final class Character : OnlinePlayer, Looter
     ItemUse itemUse; /// using items: their spells, cooldowns, wear
     Explorer explorer; /// zones and areas: exploration XP, the zone's weather, PvP and channels as the player moves
     Grouping grouping; /// the group packets: invites, leaders, loot methods, raids, ready checks
-    Durability durability; /// worn items' durability: lost to hits, death and repair (`dmangos.world.character.durability`)
     Rituals rituals; /// summoning rituals: the portal, its clickers and the summoned (`dmangos.world.objects.rituals`)
     PvP pvp; /// the PvP flag (`dmangos.world.combat.pvp`)
     Mounting mounting; /// mounts (`dmangos.world.character.mounting`)
@@ -233,9 +235,9 @@ final class Character : OnlinePlayer, Looter
         PlayerDirectory players; /// the players, here and on other nodes (the world context's role)
         imported!"dmangos.world.core.map".MapDirectory maps; /// the maps of this node (the world context's role)
         imported!"dmangos.world.core.idsource".IdSource ids; /// where its new ids come from (the world context's role)
-        imported!"dmangos.world.events.gameevents".CalendarHost events; /// the game events, for `.event` (a role of the context)
-        imported!"dmangos.world.gm.spawnediting".SpawnEditing spawns; /// the spawn editor, for `.npc` (a role of the context)
-        imported!"dmangos.auth.database".LoginHost logins; /// the login database, for `.ban` (a role of the context)
+        imported!"dmangos.world.events.gameevents".EventCalendar calendar; /// the game events, for `.event` (the context's)
+        imported!"dmangos.world.gm.spawnediting".SpawnEditor spawnEditor; /// the spawn editor, for `.npc` (the context's)
+        imported!"dmangos.auth.database".LoginDatabase logins; /// the login database, for `.ban` (the context's)
         imported!"dmangos.world.core.scriptworld".ScriptWorld scripting; /// the scripts' side of the world (ditto)
         imported!"dmangos.world.cluster.hooks".ClusterHooks cluster; /// how it reaches other nodes (null hooks alone)
         imported!"dmangos.world.gm.ticketdesk".TicketDesk ticketDesk; /// what the GM ticket system keeps
@@ -280,9 +282,9 @@ final class Character : OnlinePlayer, Looter
         this.cluster = context.cluster;
         this.ticketDesk = context.tickets;
         this.groups = context.groups;
-        this.events = context;
-        this.spawns = context;
-        this.logins = context;
+        this.calendar = context.calendar;
+        this.spawnEditor = context.spawnEditor;
+        this.logins = context.accounts;
         this.remoteSpells = context.remoteSpells;
         this.dungeons = context.dungeons;
         this.services = context.services;
@@ -294,7 +296,6 @@ final class Character : OnlinePlayer, Looter
         this.worldPvp = context.worldPvp;
         this.invasionHere = context.invasionHere;
         taxi = new Taxi(this, context, &context.npcFor);
-        durability = new Durability(this);
         rituals = new Rituals(this, context, env, fleet, groupRelay, groups, ids, players);
         pvp = new PvP(this, context, groups);
         mounting = new Mounting(this, context);
@@ -330,10 +331,9 @@ final class Character : OnlinePlayer, Looter
         commands = new Commands(this, env);
         honor = new Honor(this, env, groups, players);
         guild = new Guilding(this, cluster, context, env, ids, players);
-        guildBank = new imported!"dmangos.world.social.guildbank".GuildBanking(env, guild, () => player, () => map,
-            (const imported!"dmangos.protocol.packet".Packet p) => deliver(p), () => flushInventory(true));
+        guildBank = new imported!"dmangos.world.social.guildbank".GuildBanking(env, guild, this);
         arenaTeams = new imported!"dmangos.world.social.arenahandlers".ArenaTeaming(env, guild, cluster, ids, players,
-            () => player, () => map, (const imported!"dmangos.protocol.packet".Packet p) => deliver(p));
+            this);
         guild.arena = arenaTeams;
         bags = new Bags(this, cluster, context, env, honor, guildBank);
         physicalClasses = new PhysicalClasses(this, env);
@@ -435,7 +435,7 @@ final class Character : OnlinePlayer, Looter
         deliver(packet.opcode, packet.body_);
     }
 
-    /// Closes its connection (`Kickable.kick`): the player leaves the world.
+    /// Closes its connection (`WorldSession.kick`): the player leaves the world.
     void kick(string reason)
     {
         connection.kick(reason);

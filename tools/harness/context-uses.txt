@@ -4,7 +4,7 @@ world/character/environment.d 1
 world/character/exploration.d 3
 world/character/itemhandlers.d 1
 world/character/loothandlers.d 4
-world/character/package.d 29
+world/character/package.d 32
 world/character/questhandlers.d 6
 world/character/teleport.d 2
 world/cluster/bridge.d 40

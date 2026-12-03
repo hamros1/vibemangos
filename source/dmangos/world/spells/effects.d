@@ -9,6 +9,7 @@
  */
 module dmangos.world.spells.effects;
 
+import dmangos.world.character.durability : durabilityDamageEffect;
 import dmangos.world.spells.caster : Caster;
 import dmangos.world.combat : MeleeDamage;
 import dmangos.world.objects.movement : Position;
@@ -840,7 +841,7 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
     {
         auto other = target == caster.guid ? caster.unit : map.unit(target);
         if (other.kind == UnitKind.player)
-            other.session.durability.durabilityDamageEffect(spell, i, value, effect == SpellEffect.durabilityDamagePct, caster.guid);
+            durabilityDamageEffect(other.session, spell, i, value, effect == SpellEffect.durabilityDamagePct, caster.guid);
         break;
     }
     case SpellEffect.knockBack: // SPELL_EFFECT_KNOCK_BACK: a player thrown from the caster

@@ -17,7 +17,7 @@ bool handleEventListCommand(Character gm, Nullable!string which)
 {
     import std.algorithm.sorting : sort;
 
-    auto events = gm.events.eventCalendar.gameEvents;
+    auto events = gm.calendar.gameEvents;
     const onlyActive = !which.isNull && which.get == "active";
     auto ids = events.events.keys;
     ids.sort();
@@ -39,7 +39,7 @@ bool handleEventListCommand(Character gm, Nullable!string which)
 /// `.event info <id>`: one event's schedule and state.
 bool handleEventInfoCommand(Character gm, ushort id)
 {
-    auto events = gm.events.eventCalendar.gameEvents;
+    auto events = gm.calendar.gameEvents;
     const e = id in events.events;
     if (e is null)
     {
@@ -56,7 +56,7 @@ bool handleEventInfoCommand(Character gm, ushort id)
 /// `.event start <id>`: an event on now (until `.event stop`); its spawns come within a few seconds.
 bool handleEventStartCommand(Character gm, ushort id)
 {
-    auto calendar = gm.events.eventCalendar;
+    auto calendar = gm.calendar;
     if (id !in calendar.gameEvents.events)
     {
         gm.redSystemMessage(format!"No event %s."(id));
@@ -72,7 +72,7 @@ bool handleEventStartCommand(Character gm, ushort id)
 /// `.event stop <id>`: an event started by a command taken back (one its clock has on stays on).
 bool handleEventStopCommand(Character gm, ushort id)
 {
-    auto calendar = gm.events.eventCalendar;
+    auto calendar = gm.calendar;
     if (!calendar.gameEvents.started(id))
     {
         gm.redSystemMessage(format!"Event %s was not started by a command."(id));

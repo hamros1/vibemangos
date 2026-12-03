@@ -77,6 +77,22 @@ struct Handles(Op, State) if (is(State == enum))
     }
 }
 
+/// How many `Attribute` routes the `handle*` methods of `T` carry.
+template routeCount(T, Attribute)
+{
+    enum routeCount = () {
+        size_t n;
+        static foreach (member; __traits(allMembers, T))
+            static if (member.length > 6 && member[0 .. 6] == "handle"
+                && __traits(compiles, __traits(getOverloads, T, member)))
+                static foreach (overload; __traits(getOverloads, T, member))
+                    static foreach (route; __traits(getAttributes, overload))
+                        static if (is(typeof(route) == Attribute))
+                            ++n;
+        return n;
+    }();
+}
+
 /**
  * Generates `dispatchPacket(opcode, state, reader)` for the enclosing class
  * from its `@Attribute`-tagged `handle*` methods. `Attribute` is an
@@ -90,6 +106,11 @@ mixin template PacketDispatch(Attribute, parts...)
         import std.meta : AliasSeq;
         import std.traits : Parameters, Unqual;
         import dmangos.serialization : deserialize;
+
+        // A part named here must route something: one with no `handle*` route is a name to delete.
+        static foreach (part; parts)
+            static assert(imported!"dmangos.net.dispatch".routeCount!(typeof(mixin("this." ~ part)), Attribute) > 0,
+                "PacketDispatch: part `" ~ part ~ "` has no routes; remove it from the list");
 
         // The session's own handlers (`""`), then those of each of its parts (a field holding an object).
         static foreach (part; AliasSeq!("", parts))

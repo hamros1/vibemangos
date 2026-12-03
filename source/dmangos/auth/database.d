@@ -28,13 +28,6 @@ import dmangos.auth.staffroles : GmAccess, defaultRoleGrants;
 enum autoBanAuthor = "dmangos realmd";
 
 /// See the module documentation.
-/// The login database, as a role of the world context (the moderation commands reach it through a character).
-interface LoginHost
-{
-    ///
-    LoginDatabase loginDatabase();
-}
-
 /// A ban as the moderation commands show it: what was banned (an account's name, an address), when, until when (the
 /// same: for good), by whom, why, and whether it is still on (not lifted).
 struct BanRecord

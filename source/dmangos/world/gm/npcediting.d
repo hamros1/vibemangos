@@ -38,7 +38,7 @@ private bool editSpawn(Character gm, string what, scope void delegate(ref Creatu
         return true;
     CreatureSpawn changed = creature.spawn;
     change(changed);
-    auto made = gm.spawns.spawnEdits.respawnCreatureAs(gm.map, creature, changed);
+    auto made = gm.spawnEditor.respawnCreatureAs(gm.map, creature, changed);
     if (made is null)
     {
         gm.redSystemMessage("Could not save the spawn (the world database, or another node's cell).");
