@@ -3,19 +3,19 @@
 # loadgen-tbc (unoptimized, as the fast build), starts the server on the 2.4.3 data ($TBC_CLIENT_DATA) and databases
 # (tbcrealmd, tbccharacters, tbcmangos), and sends one load-generator bot in: authenticated, a character made, in the
 # world. Skips (exit 0) when the 2.4.3 data or its world database is not there.
-# `tbc-login.sh wotlk`: the same with the 3.3.5a builds (groundwork: on the 2.4.3 data and databases until 3.3.5a's
-# are there), its login and session to the world.
+# `tbc-login.sh wotlk`: the same with the 3.3.5a builds on the 3.3.5a data ($WOTLK_CLIENT_DATA: its DBC files; its
+# terrain 2.4.3's until 3.3.5a's is extracted) and the 2.4.3 databases.
 . "$(dirname "$0")/common.sh"
 cd "$REPO" || exit 1
 V=${1:-tbc}
 case $V in
-    tbc) VFLAG=ClientTbc; PORT=48085; NAME=2.4.3; SCENARIO=idle ;;
-    wotlk) VFLAG=ClientWotlk; PORT=48095; NAME=3.3.5a; SCENARIO=crowd ;; # it moves: 3.3.5a's layout
+    tbc) VFLAG=ClientTbc; PORT=48085; NAME=2.4.3; SCENARIO=idle; DATA="$TBC_CLIENT_DATA" ;;
+    wotlk) VFLAG=ClientWotlk; PORT=48095; NAME=3.3.5a; SCENARIO=crowd; DATA="$WOTLK_CLIENT_DATA" ;; # it moves: 3.3.5a's layout
     *) echo "usage: tbc-login.sh [tbc|wotlk]"; exit 2 ;;
 esac
 T="$BUILD/$V"
 mkdir -p "$T"
-[ -d "$TBC_CLIENT_DATA/dbc" ] || { echo "no 2.4.3 data ($TBC_CLIENT_DATA): skipped"; exit 0; }
+[ -d "$DATA/dbc" ] || { echo "no $NAME data ($DATA): skipped"; exit 0; }
 db_start || exit 1
 M() { LD_LIBRARY_PATH="$(dirname "$MYSQL_LIB")" "$MARIADB_ROOT/usr/bin/mariadb" -S "$SOCK" -u root "$@"; }
 M -e "USE tbcmangos" 2>/dev/null || { echo "no tbcmangos database (sql/local/tbcmangos.sql.gz): skipped"; exit 0; }
@@ -41,7 +41,7 @@ cat > "$T/world.json" <<JSON
   "character_database": "$(db_info tbccharacters)",
   "world_database": "$(db_info tbcmangos)",
   "mysql_library": "$MYSQL_LIB",
-  "data_dir": "$TBC_CLIENT_DATA",
+  "data_dir": "$DATA",
   "bind_address": "127.0.0.1",
   "port": $PORT,
   "log_level": "info",
