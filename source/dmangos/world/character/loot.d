@@ -143,6 +143,7 @@ struct LootStores
     LootStore pickpocketing; /// `pickpocketing_loot_template`: a creature's pockets (by `PickpocketLootId`)
     LootStore mail;       /// `mail_loot_template`: what a templated letter holds (by its template)
     LootStore disenchant; /// `disenchant_loot_template`: what an item disenchants into (by its `DisenchantID`)
+    LootStore prospecting; /// 2.4.3's `prospecting_loot_template`: what ore is prospected into (by its entry)
 
     /// Every store, empty (each named after its table: `creature_loot_template`, ...).
     static LootStores create()

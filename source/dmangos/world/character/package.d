@@ -322,7 +322,10 @@ final class Character : OnlinePlayer, Looter
         gmActions = new GmActions(this, context, env, groups);
         commands = new Commands(this, env);
         honor = new Honor(this, env, groups, players);
-        bags = new Bags(this, cluster, context, env, honor);
+        guild = new Guilding(this, cluster, context, env, ids, players);
+        guildBank = new imported!"dmangos.world.social.guildbank".GuildBanking(env, guild, () => player, () => map,
+            (const imported!"dmangos.protocol.packet".Packet p) => deliver(p), () => flushInventory(true));
+        bags = new Bags(this, cluster, context, env, honor, guildBank);
         physicalClasses = new PhysicalClasses(this, env);
         spells = new Spells(this, cluster, context, deadCreatures, env, fleet, groups, ids, players, remoteSpells, scripting, scripts);
         petAuras = new PetAuras(this, env);
@@ -336,9 +339,6 @@ final class Character : OnlinePlayer, Looter
         melee = new Melee(this, context, env, groups, scripting);
         travel = new Travel(this, battlegrounds, cluster, context, dungeons, env, groups, maps);
         objects = new ObjectUse(this, cluster, context, env, ids, players, scripting);
-        guild = new Guilding(this, cluster, context, env, ids, players);
-        guildBank = new imported!"dmangos.world.social.guildbank".GuildBanking(env, guild, () => player, () => map,
-            (const imported!"dmangos.protocol.packet".Packet p) => deliver(p), () => flushInventory(true));
         zonePvp = new ZonePvp(this, env, scripting, services, worldPvp);
         battlefield = new Battlefield(this, battlegrounds, context, dungeons, env, groups, ids, invasionHere, players, services, worldPvp);
     }

@@ -34,6 +34,8 @@ package(dmangos.world) bool mutatesGuild(Opcode opcode)
     case Opcode.CMSG_GUILD_BANK_WITHDRAW_MONEY:
     case Opcode.CMSG_SET_GUILD_BANK_TEXT:
         return true;
+    case Opcode.CMSG_REPAIR_ITEM: // 2.4.3's may be paid from the guild bank's gold
+        return imported!"dmangos.clientversion".isTbc;
     default:
         return false;
     }

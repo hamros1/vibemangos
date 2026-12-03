@@ -733,6 +733,39 @@ final class GuildBanking
         env.worldDatabase.saveGuildBankEvent(g.id, e);
     }
 
+    /**
+     * 2.4.3: a repair of `cost` paid from the guild bank's gold: by a rank with the right, out of its gold a day
+     * and the bank's (CMaNGOS-tbc `Player::DurabilityRepair`). False: not paid (and not repaired).
+     */
+    bool payRepair(uint cost)
+    {
+        GuildMemberRecord* m;
+        auto g = mine(m);
+        if (g is null || g.bankMoney < cost || moneyLeft(g, *m, minutes) < cost
+            || (m.rank != GuildRank.master && !g.hasRight(m.rank, cast(GuildRight) rightWithdrawRepair)))
+            return false;
+        takeMoney(g, *m, cost, minutes);
+        env.worldDatabase.saveGuildMemberBank(g.id, m.guid, m.bank);
+        g.bankMoney -= cost;
+        env.worldDatabase.saveGuildBankMoney(g.id, g.bankMoney);
+        return true;
+    }
+
+    /// ditto: the repairs paid, `total` in all: logged, the gold left today told.
+    void repairsPaid(uint total)
+    {
+        GuildMemberRecord* m;
+        auto g = mine(m);
+        if (g is null)
+            return;
+        if (total)
+        {
+            logMoney(g, GuildBankEventType.repairMoney, total);
+            guild.guildChanged(g);
+        }
+        deliver(imported!"dmangos.protocol.guild".guildBankMoneyLeft(moneyLeft(g, *m, minutes)));
+    }
+
     @Handles(Opcode.MSG_GUILD_BANK_LOG_QUERY, WorldState.inWorld)
     void handleLogQuery(const ClientGuildBankTab request)
     {

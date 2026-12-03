@@ -33,11 +33,13 @@ final class Bags
     private WorldContext context;
     private WorldEnvironment env;
     private imported!"dmangos.world.combat.honor".Honor honor; /// 2.4.3's currencies, for extended costs
+    private imported!"dmangos.world.social.guildbank".GuildBanking guildBank; /// 2.4.3's repairs from it
 
     ///
     this(Character me, ClusterHooks cluster, WorldContext context, WorldEnvironment env,
-        imported!"dmangos.world.combat.honor".Honor honor)
+        imported!"dmangos.world.combat.honor".Honor honor, imported!"dmangos.world.social.guildbank".GuildBanking guildBank)
     {
+        this.guildBank = guildBank;
         this.me = me;
         this.cluster = cluster;
         this.context = context;
@@ -724,6 +726,9 @@ package(dmangos.world):
         if (npc is null)
             return;
         const discount = me.reputations.repairDiscount(npc.npcValues.get!UNIT_FIELD_FACTIONTEMPLATE);
+        static if (imported!"dmangos.clientversion".isTbc) // 2.4.3: from the guild bank's gold
+            repairFromGuild = request.guildBank != 0;
+        repairedFromGuild = 0;
         if (request.item)
         {
             if (auto item = me.inventory.byGuid(request.item))
@@ -731,8 +736,15 @@ package(dmangos.world):
         }
         else
             durabilityRepairAll(true, discount);
+        if (repairFromGuild)
+            guildBank.repairsPaid(repairedFromGuild);
+        repairFromGuild = false;
         me.flushInventory(true);
     }
+
+    // 2.4.3: this repair is paid from the guild bank (`CMSG_REPAIR_ITEM`'s last byte), and what it has paid so far.
+    private bool repairFromGuild;
+    private uint repairedFromGuild;
 
     /// Repairs what is worn, in the backpack, the bags themselves and what is in them.
     void durabilityRepairAll(bool cost, float discount)
@@ -756,9 +768,18 @@ package(dmangos.world):
             const price = repairCost(item, env.clientData, discount);
             if (price > 0)
             {
-                if (!me.player.canAfford(Copper(price)))
-                    return;
-                me.player.pay(Copper(price));
+                if (repairFromGuild) // (CMaNGOS-tbc `Player::DurabilityRepair`)
+                {
+                    if (!guildBank.payRepair(cast(uint) price))
+                        return;
+                    repairedFromGuild += cast(uint) price;
+                }
+                else
+                {
+                    if (!me.player.canAfford(Copper(price)))
+                        return;
+                    me.player.pay(Copper(price));
+                }
             }
         }
         item.values.set!ITEM_FIELD_DURABILITY(item.maxDurability);

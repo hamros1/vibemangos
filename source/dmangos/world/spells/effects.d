@@ -60,7 +60,7 @@ private enum SpellEffect[] notDoneByAny = [SpellEffect.portalTeleport, SpellEffe
     SpellEffect.bindSight, SpellEffect.threatAll, SpellEffect.enchantHeldItem,
     SpellEffect.summonPhantasm, SpellEffect.destroyAllTotems,
     SpellEffect.spiritHeal, SpellEffect.skill, SpellEffect.teleportGraveyard, SpellEffect.n122,
-    SpellEffect.modifyThreatPercent, SpellEffect.n126, SpellEffect.n127,
+    SpellEffect.modifyThreatPercent, SpellEffect.n126,
     SpellEffect.applyAreaAuraFriend, SpellEffect.applyAreaAuraEnemy,
     // 2.4.3's not done yet
     SpellEffect.redirectThreat, SpellEffect.playSound, SpellEffect.playMusic, SpellEffect.unlearnSpecialization,
@@ -174,7 +174,7 @@ private void reputationEffect(ref Caster caster, const(SpellInfo)* spell, size_t
 
 /// 2.4.3's effects of `applyEffect` (none of 1.12's spells has them): a forced cast, the group's kill credit, a heal or
 /// energize by percent, a quest failed.
-private void applyTbcEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong target, int value)
+private void applyTbcEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong target, int value, ulong item)
 {
     import dmangos.world.objects.updatefields;
 
@@ -184,6 +184,10 @@ private void applyTbcEffect(ref Caster caster, const(SpellInfo)* spell, size_t i
     typeof(p) playerAt(ulong guid) { return cast(typeof(p)) context.onlinePlayer(guid); }
     switch (spell.effect[i])
     {
+    case SpellEffect.prospecting: // SPELL_EFFECT_PROSPECTING: the caster's ore
+        if (p !is null)
+            p.professions.prospectItem(item);
+        break;
     case SpellEffect.forceCast, SpellEffect.forceCastWithValue: // 2.4.3: the target casts the spell, on itself
         if (const triggered = caster.lore.worldData.spells.spell(spell.triggerSpell[i]))
         {
@@ -625,8 +629,8 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
             ai.summonBySpell(spell, i, value, c.targets);
         break;
     case SpellEffect.forceCast, SpellEffect.forceCastWithValue, SpellEffect.killCreditGroup, SpellEffect.healPct,
-            SpellEffect.energizePct, SpellEffect.questFail: // 2.4.3's (`applyTbcEffect`)
-        applyTbcEffect(caster, spell, i, target, value);
+            SpellEffect.energizePct, SpellEffect.questFail, SpellEffect.prospecting: // 2.4.3's (`applyTbcEffect`)
+        applyTbcEffect(caster, spell, i, target, value, c.targets.item);
         break;
     case SpellEffect.triggerSpellWithValue, SpellEffect.triggerSpell2: // 2.4.3: as `triggerSpell`
     case SpellEffect.triggerSpell: // SPELL_EFFECT_TRIGGER_SPELL
