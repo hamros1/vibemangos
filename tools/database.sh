@@ -5,6 +5,7 @@ repo=$(cd -- "$(dirname -- "$0")/.." && pwd)
 usage() {
     printf 'Usage: %s {install|export-world} WORLD.sql.gz [MariaDB connection options]\n' "$0" >&2
     printf '       %s apply-world-fixes [MariaDB connection options]\n' "$0" >&2
+    printf '       %s migrate-world DATABASE [MariaDB connection options]\n' "$0" >&2
     exit 2
 }
 (( $# >= 1 )) || usage
@@ -29,6 +30,23 @@ case "$operation" in
             printf '\nUSE classicmangos;\n'
             cat "$repo/sql/classic-world-fixes.sql" "$repo/sql/gm-waypoints.sql" "$repo/sql/gm-content.sql"
         } | mariadb "$@" --batch --skip-force
+        ;;
+    migrate-world)
+        # Our world schema (docs/WORLD-DB-PROPOSAL.md): creates DATABASE if it is missing, then runs each migration of
+        # sql/world/schema/ newer than the version it records, in order. Each migration only adds.
+        (( $# >= 1 )) || usage
+        database=$1
+        shift
+        [[ $database =~ ^[A-Za-z0-9_]+$ ]] || { echo "Not a database name: $database" >&2; exit 2; }
+        mariadb "$@" --batch --skip-force -e "CREATE DATABASE IF NOT EXISTS \`$database\`"
+        current=$(mariadb "$@" --batch --skip-column-names "$database" -e \
+            "SELECT IFNULL(MAX(version), 0) FROM dmangos_schema_version" 2>/dev/null || echo 0)
+        for migration in "$repo"/sql/world/schema/[0-9][0-9][0-9][0-9]-*.sql; do
+            number=$(basename -- "$migration"); number=$((10#${number%%-*}))
+            (( number > current )) || continue
+            echo "$database: migration $(basename -- "$migration")"
+            mariadb "$@" --batch --skip-force "$database" < "$migration"
+        done
         ;;
     apply-world-fixes)
         mariadb "$@" --batch --skip-force classicmangos < "$repo/sql/classic-world-fixes.sql"

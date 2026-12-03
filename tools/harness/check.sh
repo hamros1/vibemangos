@@ -91,6 +91,17 @@ fi
 stage "names defined twice in Character"
 python3 "$REPO/tools/harness/mixin-names.py" || { echo "FAIL: a name is defined twice in Character"; kill $servers_pid $unit_pid 2>/dev/null; exit 1; }
 db_start || exit 1
+stage "our world schema: its migrations build a database, as tools/world/schema.py says (docs/WORLD-DB-PROPOSAL.md)"
+python3 "$REPO/tools/world/schema-sql.py" --check \
+    && "$MARIADB_ROOT/usr/bin/mariadb" -S "$SOCK" -u root -e "DROP DATABASE IF EXISTS dmangos_schema_check" \
+    && PATH="$MARIADB_ROOT/usr/bin:$PATH" "$REPO/tools/database.sh" migrate-world dmangos_schema_check -S "$SOCK" -u root \
+        > "$H/world-schema.log" 2>&1 \
+    && python3 "$REPO/tools/world/schema-check.py" "$MARIADB_ROOT/usr/bin/mariadb" -S "$SOCK" -u root dmangos_schema_check \
+    || { cat "$H/world-schema.log" 2>/dev/null | tail -5; echo "FAIL: our world schema does not build as schema.py says"; kill $servers_pid $unit_pid 2>/dev/null; exit 1; }
+stage "our world database imported from $WORLD_DB_NAME, every table's rows counted (tools/world/import.py)"
+python3 "$REPO/tools/world/import.py" "$WORLD_DB_NAME" dmangos_import_check --replace -- "$MARIADB_ROOT/usr/bin/mariadb" \
+    -S "$SOCK" -u root > "$H/world-import.log" 2>&1 \
+    || { tail -10 "$H/world-import.log"; echo "FAIL: the world database does not import into our schema"; kill $servers_pid $unit_pid 2>/dev/null; exit 1; }
 if [ $mode != fast ]; then
     stage "spells a player can learn, against what the server does"
     python3 "$REPO/tools/harness/spell-audit.py" env LD_LIBRARY_PATH="$(dirname "$MYSQL_LIB")" "$MARIADB_ROOT/usr/bin/mariadb" \
