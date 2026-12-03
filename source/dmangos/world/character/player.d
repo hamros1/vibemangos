@@ -917,10 +917,51 @@ final class Player : InventoryOwner
             healthRegenProgress = 0;
         changed |= addPower(Power.mana, cast(int)(manaRegenPerSecond() * manaRate * (milliseconds / 1000)));
         spiritPaused = spiritPaused > milliseconds ? spiritPaused - milliseconds : 0;
-        changed |= addPower(Power.energy, cast(int)((milliseconds / 100) * energyRate * powerRegenFactor(Power.energy)));
-        if (!inCombat)
-            changed |= addPower(Power.rage, -cast(int)((milliseconds / 200) * 2.5f * rageLoss * powerRegenFactor(Power.rage)));
+        static if (!imported!"dmangos.clientversion".isWotlk) // (3.3.5a's: `regeneratePowerSmoothly`)
+        {
+            changed |= addPower(Power.energy, cast(int)((milliseconds / 100) * energyRate * powerRegenFactor(Power.energy)));
+            if (!inCombat)
+                changed |= addPower(Power.rage, -cast(int)((milliseconds / 200) * 2.5f * rageLoss
+                    * powerRegenFactor(Power.rage)));
+        }
         return changed;
+    }
+
+    private double energyFraction = 0, rageFraction = 0; // `regeneratePowerSmoothly`'s parts of a point
+
+    /**
+     * 3.3.5a's energy and rage over `milliseconds`, at every update: 10 energy a second, and out of combat 12.5 rage
+     * a second lost, in proportion to the time, the parts of a point kept. Its client shows them so between the
+     * server's values (`CGUnit_C::DoPowerRegen`, `GetPowerRegenBase`, baaronz/decomp; TrinityCore 3.3.5
+     * `Player::Regenerate`), and lets a spell be cast when it shows enough. Returns whether either changed.
+     */
+    bool regeneratePowerSmoothly(uint milliseconds, float rageLoss, float energyRate, bool inCombat)
+    {
+        inCombat |= regenInterrupted();
+        bool changed;
+        changed |= regenerateFraction(Power.energy, 10.0 * energyRate * powerRegenFactor(Power.energy) * milliseconds
+            / 1000, energyFraction);
+        if (inCombat)
+            rageFraction = 0;
+        else
+            changed |= regenerateFraction(Power.rage, -12.5 * rageLoss * powerRegenFactor(Power.rage) * milliseconds
+                / 1000, rageFraction);
+        return changed;
+    }
+
+    /// Adds `amount` (with what `fraction` kept) to `power` in whole points, keeping the rest; none at its bounds.
+    private bool regenerateFraction(Power power, double amount, ref double fraction)
+    {
+        const now = values.get!UNIT_FIELD_POWER1(power), maximum = values.get!UNIT_FIELD_MAXPOWER1(power);
+        if (maximum == 0 || (amount > 0 && now >= maximum) || (amount < 0 && now == 0))
+        {
+            fraction = 0;
+            return false;
+        }
+        const total = amount + fraction;
+        const whole = cast(int) total; // toward zero
+        fraction = total - whole;
+        return whole != 0 && addPower(power, whole);
     }
 
     /// Adds (or takes) power, within 0 and the maximum. Returns whether it changed.

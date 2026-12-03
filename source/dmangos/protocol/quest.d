@@ -491,22 +491,35 @@ Packet questComplete(uint quest, uint xp, uint money, const(uint)[] itemIds = nu
 {
     ByteWriter w;
     w.put(quest);
-    w.put(0x03u);
-    w.put(xp);
-    w.put(money);
-    static if (isTbc)
-        w.put(0u); // 2.4.3 (2.3.0's): the honor rewarded (CMaNGOS-tbc `SendQuestReward`)
-    uint n;
-    foreach (id; itemIds)
-        if (id)
-            ++n;
-    w.put(n);
-    foreach (i, id; itemIds)
-        if (id)
-        {
-            w.put(id);
-            w.put(itemCounts[i]);
-        }
+    static if (imported!"dmangos.clientversion".isWotlk)
+    {
+        // 3.3.5a: the experience, money, honor, bonus talents and arena points; no items (the client's
+        // `OnQuestGiverQuestComplete`, baaronz/decomp)
+        w.put(xp);
+        w.put(money);
+        w.put(0u);
+        w.put(0u);
+        w.put(0u);
+    }
+    else
+    {
+        w.put(0x03u);
+        w.put(xp);
+        w.put(money);
+        static if (isTbc)
+            w.put(0u); // 2.4.3 (2.3.0's): the honor rewarded (CMaNGOS-tbc `SendQuestReward`)
+        uint n;
+        foreach (id; itemIds)
+            if (id)
+                ++n;
+        w.put(n);
+        foreach (i, id; itemIds)
+            if (id)
+            {
+                w.put(id);
+                w.put(itemCounts[i]);
+            }
+    }
     return Packet(Opcode.SMSG_QUESTGIVER_QUEST_COMPLETE, w.data);
 }
 
