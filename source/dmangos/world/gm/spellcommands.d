@@ -93,3 +93,61 @@ bool handleCombatStopCommand(Character gm)
         gm.gmLog(format!"took %s out of combat"(target.player.data.name));
     return true;
 }
+
+/// The game masters' `Freeze` (9454): stunned until it is taken off, across logouts.
+private enum uint spellGmFreeze = 9454;
+
+/// `.freeze`: the selected player stunned until `.unfreeze`.
+bool handleFreezeCommand(Character gm)
+{
+    import dmangos.world.spells.casting : SpellTargets, TargetFlags;
+
+    auto target = gm.selectedCharacter(false);
+    if (target is null || target is gm)
+    {
+        gm.redSystemMessage("Select another player.");
+        return true;
+    }
+    const spell = gm.env.worldData.spells.spell(spellGmFreeze);
+    if (spell is null)
+        return true;
+    target.spells.castSpell(spell, SpellTargets(TargetFlags.self, target.player.guid), true, 0);
+    gm.greenSystemMessage(format!"%s is frozen."(target.player.data.name));
+    target.redSystemMessage(format!"%s froze you."(gm.player.data.name));
+    gm.gmLog(format!"froze %s"(target.player.data.name));
+    return true;
+}
+
+/// `.unfreeze`: the selected player's freeze taken off.
+bool handleUnfreezeCommand(Character gm)
+{
+    auto target = gm.selectedCharacter(false);
+    if (target is null)
+        return true;
+    auto aura = target.player.auras.find(spellGmFreeze);
+    if (aura is null)
+    {
+        gm.redSystemMessage(format!"%s is not frozen."(target.player.data.name));
+        return true;
+    }
+    target.auras.removeAura(aura);
+    gm.greenSystemMessage(format!"%s is free again."(target.player.data.name));
+    target.blueSystemMessage(format!"%s unfroze you."(gm.player.data.name));
+    gm.gmLog(format!"unfroze %s"(target.player.data.name));
+    return true;
+}
+
+/// `.listfreeze`: the players on this node who are frozen.
+bool handleListFreezeCommand(Character gm)
+{
+    size_t count;
+    foreach (other; gm.players.onlinePlayers)
+        if (other.player !is null && other.player.auras.find(spellGmFreeze) !is null)
+        {
+            gm.blueSystemMessage(other.player.data.name);
+            ++count;
+        }
+    if (count == 0)
+        gm.systemMessage("Nobody is frozen.");
+    return true;
+}
