@@ -34,8 +34,10 @@ every version: it reads the client's build in its logon challenge and answers in
 ## 3.3.5a: the groundwork
 
 The `worldserver-wotlk` build configuration (version identifier `ClientWotlk`; `dmangos.clientversion.isWotlk`) serves
-3.3.5a, build 12340, once it is more than groundwork; check.sh compiles it. Its reference is TrinityCore's `3.3.5`
-branch (the owner's choice), after the client's own data; no 3.3.5a client is on the machine yet.
+3.3.5a, build 12340, once it is more than groundwork; check.sh compiles it. Its references, in order (the owner's
+choice): the client's own data; baaronz/decomp, a decompilation of the 3.3.5a client (Wow.exe 12340); wowdecomp15595
+(a 4.3.4 client's, whose `#`-tagged functions are 3.3.5a's); TrinityCore's `3.3.5` branch. No 3.3.5a client is on the
+machine yet.
 
 `isTbc` is true for 3.3.5a too: what 2.x brought, 3.3.5 keeps, and the code asks `isWotlk` where 3.3.5 changed it.
 

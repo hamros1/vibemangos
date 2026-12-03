@@ -39,6 +39,74 @@ const(ubyte)[] headerKey(in ubyte[sessionKeyLength] sessionKey) @safe
 /// Length of a server -> client header (`uint16` size, `uint16` opcode).
 enum serverHeaderLength = 4;
 
+/// 3.3.5a: a server header's longest, for a packet over 0x7FFF bytes (its size three bytes, the first's high bit set:
+/// the 3.3.5a client's `WowConnection` reads it so, baaronz/decomp; TrinityCore's `ServerPktHeader` agrees).
+enum maxServerHeaderLength = imported!"dmangos.clientversion".isWotlk ? 5 : 4;
+
+/// 3.3.5a's header keys: the server's stream is RC4 keyed by the HMAC-SHA1 of the session key under the first, the
+/// client's under the second, each with its first 1024 bytes dropped (the 3.3.5a client's
+/// `WowConnection::SetEncryptionKey` and its `s_defaultSeed` at 0x009E8A9C, baaronz/decomp; TrinityCore agrees).
+immutable ubyte[16] wotlkServerSeed = [0xCC, 0x98, 0xAE, 0x04, 0xE8, 0x97, 0xEA, 0xCA, 0x12, 0xDD, 0xC0, 0x93, 0x42,
+    0x91, 0x53, 0x57];
+/// ditto
+immutable ubyte[16] wotlkClientSeed = [0xC2, 0xB3, 0x72, 0x3C, 0xC6, 0xAE, 0xD9, 0xB5, 0x34, 0x3C, 0x53, 0xEE, 0x2F,
+    0x43, 0x67, 0xCE];
+
+/// RC4 (3.3.5a's header cipher): a stream set up from a key, XORed over the bytes in turn.
+struct Arc4
+{
+    private ubyte[256] s;
+    private ubyte i, j;
+
+    /// Set up from `key`, the first `drop` bytes of the stream thrown away.
+    this(in ubyte[] key, size_t drop) pure nothrow @nogc @safe
+    {
+        foreach (k, ref b; s)
+            b = cast(ubyte) k;
+        ubyte m;
+        foreach (k; 0 .. 256)
+        {
+            m = cast(ubyte)(m + s[k] + key[k % key.length]);
+            const t = s[k];
+            s[k] = s[m];
+            s[m] = t;
+        }
+        foreach (_; 0 .. drop)
+            next();
+    }
+
+    private ubyte next() pure nothrow @nogc @safe
+    {
+        i = cast(ubyte)(i + 1);
+        j = cast(ubyte)(j + s[i]);
+        const t = s[i];
+        s[i] = s[j];
+        s[j] = t;
+        return s[cast(ubyte)(s[i] + s[j])];
+    }
+
+    /// `data` encrypted (or decrypted: the same) in place, the stream going on.
+    void apply(scope ubyte[] data) pure nothrow @nogc @safe
+    {
+        foreach (ref b; data)
+            b ^= next();
+    }
+}
+
+/// RC4 against the cipher's known answer (RFC 6229's key 0x0102030405, its stream's first bytes, and at 1024).
+@safe unittest
+{
+    const ubyte[5] key = [1, 2, 3, 4, 5];
+    auto rc4 = Arc4(key[], 0);
+    ubyte[8] zeros;
+    rc4.apply(zeros[]);
+    assert(zeros == [0xb2, 0x39, 0x63, 0x05, 0xf0, 0x3d, 0xc0, 0x27]);
+    auto dropped = Arc4(key[], 1024);
+    ubyte[4] after;
+    dropped.apply(after[]);
+    assert(after == [0x30, 0xab, 0xbc, 0xc7]);
+}
+
 /// Length of a client -> server header (`uint16` size, `uint32` opcode).
 enum clientHeaderLength = 6;
 
@@ -81,6 +149,8 @@ struct HeaderCrypt
     private size_t keyLength;
     private CipherState sending, receiving;
     private bool enabled;
+    static if (imported!"dmangos.clientversion".isWotlk)
+        private Arc4 sendStream, receiveStream; // 3.3.5a's
 
     /// Whether headers are being encrypted (from the auth response onwards).
     @property bool active() const pure nothrow @nogc @safe
@@ -91,7 +161,19 @@ struct HeaderCrypt
     /// Starts encrypting with the session key `K`: with this build's header key of it (`headerKey`).
     void initialize(in ubyte[sessionKeyLength] sessionKey) @safe
     {
-        initializeWithKey(headerKey(sessionKey));
+        static if (imported!"dmangos.clientversion".isWotlk)
+        {
+            import std.digest.hmac : hmac;
+            import std.digest.sha : SHA1;
+
+            const ubyte[20] serverKey = sessionKey[].hmac!SHA1(wotlkServerSeed[]);
+            const ubyte[20] clientKey = sessionKey[].hmac!SHA1(wotlkClientSeed[]);
+            sendStream = Arc4(serverKey[], 1024);
+            receiveStream = Arc4(clientKey[], 1024);
+            enabled = true;
+        }
+        else
+            initializeWithKey(headerKey(sessionKey));
     }
 
     /// Starts encrypting with `headerKey` itself (at most the session key's length).
@@ -107,9 +189,14 @@ struct HeaderCrypt
 
     /// Encrypts a server header in place; a no-op before `initialize`.
     void encryptHeader(scope ubyte[] header) pure nothrow @nogc @safe
-    in (header.length == serverHeaderLength)
+    in (header.length == serverHeaderLength || header.length == maxServerHeaderLength)
     {
-        if (enabled)
+        static if (imported!"dmangos.clientversion".isWotlk)
+        {
+            if (enabled)
+                sendStream.apply(header);
+        }
+        else if (enabled)
             sending.encrypt(header, keyBytes[0 .. keyLength]);
     }
 
@@ -117,7 +204,12 @@ struct HeaderCrypt
     void decryptHeader(scope ubyte[] header) pure nothrow @nogc @safe
     in (header.length == clientHeaderLength)
     {
-        if (enabled)
+        static if (imported!"dmangos.clientversion".isWotlk)
+        {
+            if (enabled)
+                receiveStream.apply(header);
+        }
+        else if (enabled)
             receiving.decrypt(header, keyBytes[0 .. keyLength]);
     }
 }

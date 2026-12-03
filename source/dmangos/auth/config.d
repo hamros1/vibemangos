@@ -116,6 +116,6 @@ unittest
     assert(config.logLevel == LogLevel.verbose);
 
     AuthConfig unsupported;
-    unsupported.allowedBuilds = [12340];
+    unsupported.allowedBuilds = [4321]; // (no build the server knows)
     assertThrown(unsupported.validate());
 }

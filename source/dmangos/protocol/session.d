@@ -22,7 +22,12 @@ import dmangos.world.session.packets; // the other groups' types, while they mov
 struct ServerAuthChallenge
 {
     mixin ServerPacket!(Opcode.SMSG_AUTH_CHALLENGE);
+    static if (imported!"dmangos.clientversion".isWotlk)
+        uint dosZeroBits = 1; /// 3.3.5a: a proof of work's zero bits, the seed, 8 words (the client's
+                              /// `NetClient::HandleAuthChallenge`, baaronz/decomp; TrinityCore sends 1)
     uint serverSeed;
+    static if (imported!"dmangos.clientversion".isWotlk)
+        ubyte[32] dosChallenge; /// ditto: unused by the server
 }
 
 /// `CMSG_AUTH_SESSION`: the client proves it holds the session key from the login server.
@@ -31,7 +36,15 @@ struct ClientAuthSession
     uint build;
     uint serverId;                /// Unused by the client logic.
     @CString string account;
+    static if (imported!"dmangos.clientversion".isWotlk)
+        uint loginServerType;     /// 3.3.5a (the client's `RealmConnection::HandleAuthChallenge`): these four and
+                                  /// the proof of work's answer
     uint clientSeed;
+    static if (imported!"dmangos.clientversion".isWotlk)
+    {
+        uint regionId, battlegroupId, realmId;
+        ulong dosResponse;
+    }
     ubyte[20] digest;             /// SHA1(account, uint32 0, clientSeed, serverSeed, K)
     @Remainder ubyte[] addonData; /// uint32 uncompressed size, then zlib data; see `dmangos.world.session.addons`
 }
