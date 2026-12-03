@@ -11,27 +11,12 @@ as they are.
 """
 import glob, os, re, sys
 
+from dsource import production_lines
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.join(HERE, '..', '..')
 RECORD = os.path.join(HERE, 'context-uses.txt')
 USE = re.compile(r'\bcontext\.\w')
-
-
-def body(text):
-    """The text without its unittest blocks."""
-    out, depth, inside, started = [], 0, False, False
-    for line in text.split('\n'):
-        if not inside and re.match(r'^\s*unittest\b', line):
-            inside, depth, started = True, 0, False
-        if inside:
-            depth += line.count('{') - line.count('}')
-            started = started or '{' in line
-            if started and depth <= 0:
-                inside = False
-            continue
-        if not line.strip().startswith(('//', '*', '/*')):
-            out.append(line)
-    return '\n'.join(out)
 
 
 def counts():
@@ -44,7 +29,7 @@ def counts():
         base = os.path.basename(path)
         if base.startswith('real') or 'test' in base or base == 'context.d':
             continue
-        n = len(USE.findall(body(open(path).read())))
+        n = len(USE.findall(production_lines(open(path).read())))
         if n:
             found[name] = n
     return found

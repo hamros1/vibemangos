@@ -758,6 +758,20 @@ final class EventAI
     }
 
     /// Runs one action; whether it succeeded.
+    /// `ACTION_T_SPAWN` and `ACTION_T_SUMMON_ID`: a creature summoned, its third column a duration or a spot.
+    private bool summonAction(const ref EventAiAction a, Scripted me, ulong invoker)
+    {
+        const creatureEntry = a.params[0];
+        const target = a.params[1] == EventTarget.self ? 0 : targetOf(a.params[1], me, invoker);
+        if (a.type == ActionType.spawn) // (CreatureId, Target, Duration): for so long (0: until it dies)
+        {
+            const durationMs = a.params[2];
+            return me.scriptSummon(creatureEntry, target, durationMs, 0);
+        }
+        const spawnId = a.params[2]; // (CreatureId, Target, SpawnId): at a spot of `creature_ai_summons`, for its time
+        return me.scriptSummon(creatureEntry, target, 0, spawnId);
+    }
+
     private bool act(const ref EventAiAction a, Scripted me, ulong invoker, bool selectedChannelTarget)
     {
         switch (a.type)
@@ -913,12 +927,7 @@ final class EventAI
             phase = uniform!"[]"(a.params[0], a.params[1]);
             return true;
         case ActionType.spawn, ActionType.summonId:
-        {
-            // ACTION_T_SPAWN (CreatureId, Target, Duration) or ACTION_T_SUMMON_ID (CreatureId, Target, SpawnId).
-            const target = a.params[1] == EventTarget.self ? 0 : targetOf(a.params[1], me, invoker);
-            return a.type == ActionType.spawn ? me.scriptSummon(a.params[0], target, a.params[2], 0)
-                : me.scriptSummon(a.params[0], target, 0, a.params[2]);
-        }
+            return summonAction(a, me, invoker);
         case ActionType.throwAiEvent:
             me.scriptThrowAiEvent(a.params[0], a.params[1], targetOf(a.params[2], me, invoker));
             return true;

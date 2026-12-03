@@ -3534,7 +3534,7 @@ package(dmangos.world):
                     {
                     case OutdoorObjectCast.ordinary: break;
                     case OutdoorObjectCast.committed:
-                        c.once(0);
+                        c.tryMarkEffectDone(0);
                         break;
                     case OutdoorObjectCast.failed:
                         if (!c.triggered)

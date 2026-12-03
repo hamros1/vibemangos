@@ -5,14 +5,13 @@ extractor/maps.d convertAdt 261
 loadgen/main.d drive 128
 vmap/bih.d subdivide 149
 world/character/inventory.d canStore 129
-world/character/inventory.d swap 170
 world/character/loothandlers.d rewardCreatureExperience 132
-world/character/playercreate.d addSpell 162
+world/character/playercreate.d addSpell 161
 world/cluster/regionrecovery.d regionsChanged 122
 world/core/context.d makeMap 148
 world/creatures/casting.d prepareCast 144
 world/creatures/casting.d targetsFor 188
-world/creatures/eventai.d act 229
+world/creatures/eventai.d act 224
 world/data/conditions.d evaluate 135
 world/data/worlddata.d load 132
 world/data/worlddata.d loadSpawns 264

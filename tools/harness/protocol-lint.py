@@ -18,6 +18,8 @@ Counts, in each world, script and login-server module outside its tests, two thi
 """
 import glob, os, re, sys
 
+from dsource import production_lines
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.join(HERE, '..', '..')
 SOURCE = os.path.join(REPO, 'source', 'dmangos')
@@ -29,23 +31,6 @@ USE = re.compile(OPCODE.pattern + '|' + WRITER.pattern)
 EXEMPT = {'world/session/opcodes.d'}  # the opcode numbers themselves
 
 
-def body(text):
-    """The text without its unittest blocks and comments."""
-    out, depth, inside, started = [], 0, False, False
-    for line in text.split('\n'):
-        if not inside and re.match(r'^\s*(unittest|version \(unittest\))\s*(\{\s*)?$', line):
-            inside, depth, started = True, 0, False
-        if inside:
-            depth += line.count('{') - line.count('}')
-            started = started or '{' in line
-            if started and depth <= 0:
-                inside = False
-            continue
-        if not line.strip().startswith(('//', '*', '/*')):
-            out.append(line)
-    return '\n'.join(out)
-
-
 def counts():
     found = {}
     for part in ('world', 'content', 'scripting', 'auth'):
@@ -54,7 +39,7 @@ def counts():
             base = os.path.basename(path)
             if name in EXEMPT or base.startswith('real') or 'test' in base:
                 continue
-            text = body(open(path).read())
+            text = production_lines(open(path).read(), version_blocks=True)  # its tests' helpers too
             raw = len(RAW_HANDLER.findall(text)) if part != 'auth' else 0  # the login server's own protocol
             found[name] = (len(OPCODE.findall(text)), len(WRITER.findall(text)), raw)
     return found

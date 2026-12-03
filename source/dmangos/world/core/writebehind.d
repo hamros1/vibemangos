@@ -959,6 +959,28 @@ private enum ubyte[8] logMagic = ['d', 'm', 'w', 'a', 'l', '0', '0', '3'];
 private enum ubyte[8] logMagicWallClock = ['d', 'm', 'w', 'a', 'l', '0', '0', '2']; // deadlines on the wall clock
 private enum ubyte[8] logMagicUnnumbered = ['d', 'm', 'w', 'a', 'l', '0', '0', '1']; // before writes were numbered
 
+/// The log's three formats, oldest first, by their magic.
+private enum LogFormat
+{
+    unnumbered, /// 001: signature, deadline on the wall clock
+    wallClock,  /// 002: and its number
+    booted,     /// 003: and its boot; deadlines on `bootClock`
+}
+
+/// The smallest record of `format`: the fields every write of it has.
+private uint minRecordSize(LogFormat format) pure nothrow @nogc @safe
+{
+    final switch (format)
+    {
+    case LogFormat.unnumbered:
+        return 16;
+    case LogFormat.wallClock:
+        return 24;
+    case LogFormat.booted:
+        return 32;
+    }
+}
+
 /*
  * The log: `logMagic`, then each write as its length (uint), the CRC-32 of the rest (uint), its
  * signature (ulong), its `writableUntil` (long, on `bootClock`), its number (ulong), the boot it was
@@ -1043,9 +1065,14 @@ Write[] readLog(string path)
     if (bytes.length < logMagic.length)
         return null;
     const magic = bytes[0 .. logMagic.length];
-    const booted = magic == logMagic[];
-    const numbered = booted || magic == logMagicWallClock[];
-    if (!numbered && magic != logMagicUnnumbered[])
+    LogFormat format;
+    if (magic == logMagic[])
+        format = LogFormat.booted;
+    else if (magic == logMagicWallClock[])
+        format = LogFormat.wallClock;
+    else if (magic == logMagicUnnumbered[])
+        format = LogFormat.unnumbered;
+    else
         return null;
     bytes = bytes[logMagic.length .. $];
     const bootNow = bootClock();
@@ -1055,7 +1082,7 @@ Write[] readLog(string path)
         uint length, check;
         decode(bytes, length);
         decode(bytes, check);
-        if (length < (booted ? 32 : numbered ? 24 : 16) || length > bytes.length)
+        if (length < minRecordSize(format) || length > bytes.length)
             break;
         const body_ = bytes[0 .. length];
         const crc = crc32Of(body_);
@@ -1066,19 +1093,23 @@ Write[] readLog(string path)
         Write w;
         decode(rest, w.signature);
         decode(rest, w.writableUntil);
-        if (numbered)
+        if (format != LogFormat.unnumbered)
             decode(rest, w.seq);
-        if (booted)
+        final switch (format)
         {
+        case LogFormat.booted: // on this boot's clock; another boot's deadline has passed
             ulong boot;
             decode(rest, boot);
             if (w.writableUntil && w.writableUntil != long.max && (boot == 0 || boot != bootKey))
-                w.writableUntil = 1; // another boot's: passed
-        }
-        else if (w.writableUntil && w.writableUntil != long.max)
-        {
-            const left = w.writableUntil - Clock.currStdTime;
-            w.writableUntil = left > 0 ? bootNow + left : 1;
+                w.writableUntil = 1;
+            break;
+        case LogFormat.wallClock, LogFormat.unnumbered: // on the wall clock: what is left of it, on this boot's
+            if (w.writableUntil && w.writableUntil != long.max)
+            {
+                const left = w.writableUntil - Clock.currStdTime;
+                w.writableUntil = left > 0 ? bootNow + left : 1;
+            }
+            break;
         }
         w.args = rest.idup;
         writes ~= w;

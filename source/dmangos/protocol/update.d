@@ -66,6 +66,25 @@ enum UpdateFlags : ubyte
     hasPosition = 0x40,   /// adds a position, for objects that are not living
 }
 
+/**
+ * 2.4.3's and 3.3.5a's low-guid word of a create block: a number the client wants for a unit (0x0B) and a player (0x15
+ * the viewer itself, 0x08 another), the low guid of anything else (as CMaNGOS-tbc's `BuildMovementUpdate`).
+ */
+uint createLowGuidWord(ubyte typeId, bool isSelf, ulong guid) pure nothrow @nogc @safe
+{
+    enum ubyte unitType = 3, playerType = 4;
+    if (typeId == unitType)
+        return 0x0B;
+    if (typeId == playerType)
+        return isSelf ? 0x15 : 0x08;
+    return cast(uint) guid;
+}
+
+unittest
+{
+    assert(createLowGuidWord(3, false, 7) == 0x0B && createLowGuidWord(4, true, 7) == 0x15);
+    assert(createLowGuidWord(4, false, 7) == 0x08 && createLowGuidWord(5, false, 0xF110_0000_0000_0007) == 7);
+}
 
 /// What the movement part of a create block contains.
 struct MovementBlock
@@ -137,10 +156,8 @@ struct MovementBlock
         }
         static if (imported!"dmangos.clientversion".isTbc)
         {
-            enum ubyte unitType = 3, playerType = 4;
-            if (wire & lowGuidFlag) // (as CMaNGOS-tbc: a unit's and a player's are numbers the client wants)
-                writer.put(typeId == unitType ? 0x0Bu : typeId == playerType ? (flags & UpdateFlags.self ? 0x15u : 0x08u)
-                    : cast(uint) guid);
+            if (wire & lowGuidFlag)
+                writer.put(createLowGuidWord(typeId, (flags & UpdateFlags.self) != 0, guid));
             if (wire & highGuidFlag)
                 writer.put(flags & UpdateFlags.living ? 0u : cast(uint)(guid >> 32));
         }

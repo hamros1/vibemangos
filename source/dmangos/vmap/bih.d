@@ -20,6 +20,31 @@ import dmangos.vmap.math;
 /// The deepest a tree goes.
 enum maxStackSize = 64;
 
+/**
+ * A tree node's first word: the split axis (bits 30–31; 3 a leaf), whether it is a BVH2 node (bit 29: a box, not a
+ * split) and its children's (or a leaf's objects') offset (bits 0–28). Then come two float words, the clip planes of
+ * the left and right children (a leaf's second word: its object count).
+ */
+private struct NodeHeader
+{
+    uint axis;
+    bool isBvh2;
+    int offset;
+
+    this(uint word) pure nothrow @nogc @safe
+    {
+        axis = word >> 30;
+        isBvh2 = (word & (1u << 29)) != 0;
+        offset = word & ~(7u << 29);
+    }
+}
+
+unittest
+{
+    const h = NodeHeader((2u << 30) | (1u << 29) | 12345);
+    assert(h.axis == 2 && h.isBvh2 && h.offset == 12345);
+}
+
 /// See the module documentation.
 struct BIH
 {
@@ -97,15 +122,16 @@ struct BIH
         intervalMin = max(intervalMin, 0.0f);
         intervalMax = min(intervalMax, maxDist);
 
-        uint[3] offsetFront, offsetBack, offsetFront3, offsetBack3;
+        // By axis, which child the ray meets first (the left one going up the axis): the word of its clip plane in a
+        // node (1 the left's, 2 the right's) and where it starts after the node's children offset (0 or 3).
+        uint[3] frontPlaneIndex, backPlaneIndex, frontChildOffset, backChildOffset;
         foreach (i; 0 .. 3)
         {
-            offsetFront[i] = floatBits(dir[i]) >> 31;
-            offsetBack[i] = offsetFront[i] ^ 1;
-            offsetFront3[i] = offsetFront[i] * 3;
-            offsetBack3[i] = offsetBack[i] * 3;
-            ++offsetFront[i];
-            ++offsetBack[i];
+            const front = floatBits(dir[i]) >> 31, back = front ^ 1;
+            frontPlaneIndex[i] = front + 1;
+            backPlaneIndex[i] = back + 1;
+            frontChildOffset[i] = front * 3;
+            backChildOffset[i] = back * 3;
         }
 
         StackNode[maxStackSize] stack;
@@ -115,35 +141,36 @@ struct BIH
         {
             while (true)
             {
-                const tn = tree[node];
-                const axis = (tn & (3u << 30)) >> 30;
-                const bvh2 = (tn & (1u << 29)) != 0;
-                int offset = tn & ~(7u << 29);
-                if (!bvh2)
+                const header = NodeHeader(tree[node]);
+                const axis = header.axis;
+                int offset = header.offset;
+                if (!header.isBvh2)
                 {
                     if (axis < 3)
                     {
-                        const tf = (bitsFloat(tree[node + offsetFront[axis]]) - org[axis]) * invDir[axis];
-                        const tb = (bitsFloat(tree[node + offsetBack[axis]]) - org[axis]) * invDir[axis];
-                        if (tf < intervalMin && tb > intervalMax)
+                        // Along the ray, where it leaves the front child's box and enters the back child's.
+                        const frontDistance = (bitsFloat(tree[node + frontPlaneIndex[axis]]) - org[axis]) * invDir[axis];
+                        const backDistance = (bitsFloat(tree[node + backPlaneIndex[axis]]) - org[axis]) * invDir[axis];
+                        if (frontDistance < intervalMin && backDistance > intervalMax)
                             break; // the ray passes between the children
-                        const back = offset + offsetBack3[axis];
+                        const back = offset + backChildOffset[axis];
                         node = back;
-                        if (tf < intervalMin) // only the back child
+                        if (frontDistance < intervalMin) // only the back child
                         {
-                            intervalMin = tb >= intervalMin ? tb : intervalMin;
+                            intervalMin = backDistance >= intervalMin ? backDistance : intervalMin;
                             continue;
                         }
-                        node = offset + offsetFront3[axis];
-                        if (tb > intervalMax) // only the front child
+                        node = offset + frontChildOffset[axis];
+                        if (backDistance > intervalMax) // only the front child
                         {
-                            intervalMax = tf <= intervalMax ? tf : intervalMax;
+                            intervalMax = frontDistance <= intervalMax ? frontDistance : intervalMax;
                             continue;
                         }
                         // Both: the back one later.
-                        stack[stackPos] = StackNode(back, tb >= intervalMin ? tb : intervalMin, intervalMax);
+                        stack[stackPos] = StackNode(back, backDistance >= intervalMin ? backDistance : intervalMin,
+                            intervalMax);
                         ++stackPos;
-                        intervalMax = tf <= intervalMax ? tf : intervalMax;
+                        intervalMax = frontDistance <= intervalMax ? frontDistance : intervalMax;
                     }
                     else
                     {
@@ -163,11 +190,11 @@ struct BIH
                 {
                     if (axis > 2)
                         return;
-                    const tf = (bitsFloat(tree[node + offsetFront[axis]]) - org[axis]) * invDir[axis];
-                    const tb = (bitsFloat(tree[node + offsetBack[axis]]) - org[axis]) * invDir[axis];
+                    const frontDistance = (bitsFloat(tree[node + frontPlaneIndex[axis]]) - org[axis]) * invDir[axis];
+                    const backDistance = (bitsFloat(tree[node + backPlaneIndex[axis]]) - org[axis]) * invDir[axis];
                     node = offset;
-                    intervalMin = tf >= intervalMin ? tf : intervalMin;
-                    intervalMax = tb <= intervalMax ? tb : intervalMax;
+                    intervalMin = frontDistance >= intervalMin ? frontDistance : intervalMin;
+                    intervalMax = backDistance <= intervalMax ? backDistance : intervalMax;
                     if (intervalMin > intervalMax)
                         break;
                 }
@@ -200,11 +227,10 @@ struct BIH
         {
             while (true)
             {
-                const tn = tree[node];
-                const axis = (tn & (3u << 30)) >> 30;
-                const bvh2 = (tn & (1u << 29)) != 0;
-                int offset = tn & ~(7u << 29);
-                if (!bvh2)
+                const header = NodeHeader(tree[node]);
+                const axis = header.axis;
+                int offset = header.offset;
+                if (!header.isBvh2)
                 {
                     if (axis < 3)
                     {
