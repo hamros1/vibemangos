@@ -1,7 +1,7 @@
 # Proposal: our own world database
 
-Status: **agreed 2026-12-03**, with the owner's decisions below. Steps A (the schema) and B (the CMaNGOS importer) are
-done; step C (the loaders) is next.
+Status: **agreed 2026-12-03**, with the owner's decisions below. Steps A (the schema), B (the CMaNGOS importer) and C
+(the loaders and tools) and D (game masters' edits) are done; E (the realms) is next.
 
 ## The owner's decisions (2026-12-03)
 
@@ -118,17 +118,24 @@ references to rewrite from, not data.
 
 ### 5. Our own content survives a re-import
 
-The GM commands' edits move from the content tables into our own tables, kept beside the import:
+The database itself notes what game masters edit. Triggers on the tables they edit (`EDITABLE` in
+`tools/world/schema.py`) write each edit in `dmangos_edit`: which row, and which column of it (or that the row was
+added or deleted). The GM commands and the loaders stay as they are, and an edit made directly in SQL is noted too.
 
-- spawns added, moved or deleted;
-- vendor rows;
-- teleports;
-- waypoints;
-- quest givers.
+On a re-import, `tools/world/edits.py`:
 
-For example, `dmangos_creature` with an `action` column: added, changed or deleted. The loader layers them over the
-imported rows. A re-import keeps them, and `tools/database.sh export-world` exports them alone, as our content. Today's
-edits are moved into them once, by a script that diffs the live tables against a fresh import.
+1. saves the edited tables before the old database goes;
+2. puts each edit back on the fresh one, column by column, so upstream's changes to the rest of a row come through;
+3. prints each edit whose row upstream no longer has.
+
+If an import dies halfway, the saved copy stays and the next import starts from it. What a game master adds is numbered
+from 10,000,000, past upstream's numbers. Edits made before there were triggers are found once, with `edits.py mark`,
+against a fresh import of the same version.
+
+A shop shows its wares by `slot`. Before, a start-up showed them in the old table's order (by item number) and a reload
+by slot: in 1.12, 2,571 wares moved place in their list. Script steps, greetings
+and creature rules were compared and keep upstream's order. Other tables also come back in another order. Only some
+of their loaders were read to see whether that matters.
 
 ### 6. Versioned, and checked
 

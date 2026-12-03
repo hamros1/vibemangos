@@ -37,8 +37,30 @@ def table(t):
         lines.append('  PRIMARY KEY (' + ', '.join(f'`{k}`' for k in keys) + ')')
     lines += [f"  KEY `{i}` (`{i}`)" for i in schema.INDEXES.get(t['name'], [])]
     src = t['upstream']
+    first = f" AUTO_INCREMENT={schema.FIRST_OWN[t['name']]}" if t['name'] in schema.FIRST_OWN else ''
     return (f"-- From CMaNGOS's `{src}`.\n"
-            f"CREATE TABLE `{t['name']}` (\n" + ',\n'.join(lines) + '\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;\n')
+            f"CREATE TABLE `{t['name']}` (\n" + ',\n'.join(lines) + f'\n) ENGINE=InnoDB{first} DEFAULT CHARSET=utf8mb4;\n')
+
+
+def triggers(t):
+    """The triggers that write an edit of `t` in `dmangos_edit`. The importer sets @dmangos_importing: no edits then."""
+    name, keys = t['name'], schema.EDITABLE[t['name']]
+    row = {side: "CONCAT_WS(':', " + ', '.join(f'{side}.`{k}`' for k in keys) + ')' for side in ('OLD', 'NEW')}
+    note = "INSERT IGNORE INTO `dmangos_edit` VALUES ('" + name + "', {}, '{}');"
+    primary = [c['name'] for c in t['columns'] if c['key']]
+    body = {'INSERT': ['    ' + note.format(row['NEW'], '')], 'DELETE': ['    ' + note.format(row['OLD'], '')]}
+    # A row whose key changes, or one of a group: the whole of it.
+    whole = ['1'] if primary != keys else [f'NOT (OLD.`{k}` <=> NEW.`{k}`)' for k in keys]
+    body['UPDATE'] = [f"    IF {' OR '.join(whole)} THEN", '      ' + note.format(row['OLD'], ''),
+                      '      ' + note.format(row['NEW'], ''), '    END IF;']
+    if primary == keys:
+        for c in t['columns']:
+            if not c['key']:
+                n = c['name']
+                body['UPDATE'].append(f'    IF NOT (OLD.`{n}` <=> NEW.`{n}`) THEN {note.format(row["NEW"], n)} END IF;')
+    return ''.join(f'CREATE TRIGGER `{name}_{event.lower()}_edit` AFTER {event} ON `{name}` FOR EACH ROW\n'
+                   '  IF @dmangos_importing IS NULL THEN\n' + '\n'.join(lines) + '\n  END IF//\n'
+                   for event, lines in body.items())
 
 
 def render():
@@ -51,6 +73,9 @@ def render():
              ') ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;\n']
     parts += [table(t) for t in schema.TABLES]
     parts += list(schema.OWN.values())
+    parts.append('-- What game masters edit is noted, so that the edits outlive an import (tools/world/edits.py).\n'
+                 + schema.EDIT_TABLE + '\nDELIMITER //\n'
+                 + ''.join(triggers(t) for t in schema.TABLES if t['name'] in schema.EDITABLE) + 'DELIMITER ;\n')
     parts.append('INSERT INTO `dmangos_schema_version` (`version`) VALUES (1);\n')
     return '\n'.join(parts)
 

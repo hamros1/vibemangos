@@ -1524,6 +1524,29 @@ NUMBERED = {'vendor_item': ('slot', 'entry', 'slot'), 'vendor_template_item': ('
 # What is looked up by something else than its key.
 INDEXES = {'creature_spawn': ['def_id', 'map'], 'gameobject_spawn': ['def_id', 'map']}
 
+# Where the numbers of what a game master adds begin: past upstream's (9,000,000 and some), below the spawns the server
+# makes for a while (objects/package.d, temporaryCounterStart: 12,582,912).
+FIRST_OWN = {'creature_spawn': 10000000, 'gameobject_spawn': 10000000, 'teleport_location': 1000000}
+
+# The tables game masters edit, and what names one edited thing in each (a path's points belong together). Triggers
+# write each edit in `dmangos_edit`, and the importer puts the edits back on a fresh import (tools/world/edits.py).
+EDITABLE = {
+    'creature_spawn': ['id'], 'gameobject_spawn': ['id'], 'creature_spawn_waypoint': ['creature_spawn_id'],
+    'vendor_item': ['creature_def_id', 'item_id'], 'trainer_spell': ['creature_def_id', 'spell_id'],
+    'teleport_location': ['id'], 'quest_starter_creature': ['creature_def_id', 'quest_id'],
+    'quest_finisher_creature': ['creature_def_id', 'quest_id'], 'creature_def': ['id'],
+    'creature_spell_list': ['id', 'position'], 'transport': ['gameobject_def_id'],
+}
+
+# What was edited: a column of a row that both have, or (column_name '') a row added, deleted or replaced.
+EDIT_TABLE = '''CREATE TABLE `dmangos_edit` (
+  `table_name` varchar(64) NOT NULL,
+  `row_key` varchar(64) NOT NULL,
+  `column_name` varchar(64) NOT NULL DEFAULT '',
+  PRIMARY KEY (`table_name`, `row_key`, `column_name`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+'''
+
 # Our own tables, not CMaNGOS's: made empty, and copied by the importer where the source has them.
 OWN = {
     'dmangos_gm_spawn_link': """CREATE TABLE `dmangos_gm_spawn_link` (

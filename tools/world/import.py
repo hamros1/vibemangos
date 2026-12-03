@@ -2,7 +2,7 @@
 """Builds one of our world databases from a CMaNGOS-family one (Classic-DB, TBC-DB) on the same MariaDB server
 (docs/WORLD-DB-PROPOSAL.md, step B).
 
-    tools/world/import.py SOURCE TARGET [--replace] [--dump FILE.sql[.gz]] [--fixes NAME] -- MARIADB [CONNECTION OPTIONS ...]
+    tools/world/import.py SOURCE TARGET [--replace] [--dump FILE.sql[.gz]] [--fixes NAME] [--forget-edits] -- MARIADB [CONNECTION OPTIONS ...]
 
 With `--dump`, SOURCE is first made from an upstream dump (an existing SOURCE is replaced): the way an upstream release
 comes in. Without it, SOURCE is an existing database (a realm's current one).
@@ -11,7 +11,8 @@ With `--fixes`, sql/world/fixes/NAME/*.sql are applied to TARGET afterwards, in 
 TARGET is created by the migrations (`tools/database.sh migrate-world`) and filled from SOURCE, table by table, as
 tools/world/schema.py says: each column from the first of its upstream columns SOURCE has (converted where the schema
 gives a conversion), or its default where SOURCE has none of them (1.12 has no heroic modes). SOURCE is only read.
-An existing TARGET is refused unless `--replace`, which drops it first. Each table's rows are counted against its
+An existing TARGET is refused unless `--replace`, which drops it first. What game masters edited in it is put back on
+the fresh one (tools/world/edits.py), unless `--forget-edits`. Each table's rows are counted against its
 upstream's: a row lost or added fails the import.
 """
 import glob
@@ -21,6 +22,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import edits  # noqa: E402
 import schema  # noqa: E402
 
 REPO = os.path.join(HERE, '..', '..')
@@ -34,6 +36,7 @@ class Db:
 
     def run(self, sql, database=None):
         args = self.client + ['--batch', '--skip-column-names', '--skip-force']
+        sql = 'SET @dmangos_importing = 1;\n' + sql  # (what the importer writes is no game master's edit)
         if database:
             args.append(database)
         result = subprocess.run(args, input=sql, capture_output=True, text=True)
@@ -100,7 +103,8 @@ def main():
     split = sys.argv.index('--')
     args, client = sys.argv[1:split], sys.argv[split + 1:]
     replace = '--replace' in args
-    args = [a for a in args if a != '--replace']
+    forget = '--forget-edits' in args
+    args = [a for a in args if a not in ('--replace', '--forget-edits')]
     dump = fixes = None
     if '--fixes' in args:
         at = args.index('--fixes')
@@ -126,6 +130,9 @@ def main():
     exists = db.run(f"SELECT COUNT(*) FROM information_schema.schemata WHERE schema_name = '{target}'")[0][0] != '0'
     if exists and not replace:
         sys.exit(f'FAIL: {target} exists (--replace drops it first)')
+    kept = None if forget else edits.save(db, target)
+    if forget:
+        db.run(f'DROP DATABASE IF EXISTS {quote(target + "_edits")}')
     if exists:
         db.run(f'DROP DATABASE {quote(target)}')
     mariadb_dir = os.path.dirname(client[0])
@@ -169,6 +176,8 @@ def main():
     if fixes:
         for path in sorted(glob.glob(os.path.join(REPO, 'sql', 'world', 'fixes', fixes, '*.sql'))):
             db.run(open(path).read(), target)
+    if kept:
+        edits.put_back(db, kept, target)
     rows = db.value(f"SELECT SUM(table_rows) FROM information_schema.tables WHERE table_schema = '{target}'")
     print(f'{target}: {len(schema.TABLES)} tables from {source} (about {rows} rows)')
 

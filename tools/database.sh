@@ -56,7 +56,7 @@ case "$operation" in
         ;;
     apply-world-fixes)
         for fix in "$repo"/sql/world/fixes/classic/*.sql; do
-            mariadb "$@" --batch --skip-force classicworld < "$fix"
+            { echo "SET @dmangos_importing = 1;"; cat "$fix"; } | mariadb "$@" --batch --skip-force classicworld
         done
         ;;
     export-world)

@@ -89,7 +89,7 @@ db_world() {  # [WORLD UPSTREAM FIXES]
         flock 9
         [ "$(cat "$stamp" 2>/dev/null)" = "$now" ] && exit 0
         LD_LIBRARY_PATH="$(dirname "$MYSQL_LIB")" python3 -B "$REPO/tools/world/import.py" "$UPSTREAM_DB_NAME" "$WORLD_DB_NAME" \
-            --replace --fixes "$WORLD_FIXES" -- "$MARIADB_ROOT/usr/bin/mariadb" -S "$SOCK" -u root \
+            --replace --forget-edits --fixes "$WORLD_FIXES" -- "$MARIADB_ROOT/usr/bin/mariadb" -S "$SOCK" -u root \
             > "$H/logs/$WORLD_DB_NAME.log" 2>&1 && echo "$now" > "$stamp" && exit 0
         tail -5 "$H/logs/$WORLD_DB_NAME.log" >&2
         echo "the harness could not build $WORLD_DB_NAME from $UPSTREAM_DB_NAME" >&2

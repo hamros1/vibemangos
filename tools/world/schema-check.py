@@ -23,10 +23,15 @@ def main():
         table, column, sql, nullable, key = row.split('\t')
         built.setdefault(table, []).append((column, sql, nullable == 'YES', key == 'PRI'))
     missing = [name for name in schema.OWN if name not in built]
-    for name in ['dmangos_schema_version', *schema.OWN]:
+    for name in ['dmangos_schema_version', 'dmangos_edit', *schema.OWN]:
         built.pop(name, None)
     wanted = {t['name']: [(c['name'], c['sql'], c['null'], c['key']) for c in t['columns']] for t in schema.TABLES}
-    problems = [f'{name}: our own table, not built' for name in missing]
+    triggers = {r for r in subprocess.run(client + ['--batch', '--skip-column-names', '-e', "SELECT trigger_name FROM "
+                f"information_schema.triggers WHERE trigger_schema = '{database}'"], check=True, capture_output=True,
+                text=True).stdout.split()}
+    edits = {f'{t}_{event}_edit' for t in schema.EDITABLE for event in ('insert', 'update', 'delete')}
+    problems = [f'{name}: built or named, not both' for name in sorted(triggers ^ edits)]
+    problems += [f'{name}: our own table, not built' for name in missing]
     for name in sorted(set(built) | set(wanted)):
         if name not in built:
             problems.append(f'{name}: in schema.py, not built')
