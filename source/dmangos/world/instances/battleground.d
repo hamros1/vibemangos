@@ -40,7 +40,16 @@ enum uint spellWaitingToResurrect = 2584;
 enum Duration startDelay = 2.minutes, endDelay = 2.minutes, offlineLimit = 300.seconds;
 
 /// `mangos_string`: each battleground's "begins in 1 minute", "in 30 seconds" and "begin!" (by type).
-immutable uint[3][4] countdownStrings = [[0, 0, 0], [784, 785, 786], [602, 603, 604], [661, 662, 663]];
+immutable uint[3][battlegroundTypeCount] countdownStrings = () { // (2.4.3's arenas: one minute, thirty seconds, begun; 703 at 15 s)
+    uint[3][battlegroundTypeCount] table;
+    static if (imported!"dmangos.clientversion".isTbc)
+        table = [[0, 0, 0], [784, 785, 786], [602, 603, 604],
+        [661, 662, 663], [701, 702, 704], [701, 702, 704], [0, 0, 0], [0, 0, 0], [701, 702, 704]];
+    else
+        table = [[0, 0, 0], [784, 785, 786], [602, 603, 604],
+        [661, 662, 663]];
+    return table;
+}();
 
 /// `mangos_string` 600, 601: "The Alliance wins!", "The Horde wins!"
 enum uint stringAllianceWins = 600, stringHordeWins = 601;
@@ -85,7 +94,14 @@ enum Winner : ubyte
 enum int joinedDeserter = -2;
 
 /// The number of extra scoreboard columns of each battleground.
-immutable uint[4] extraScores = [0, 7, 2, 2];
+immutable uint[battlegroundTypeCount] extraScores = () {
+    uint[battlegroundTypeCount] table;
+    static if (imported!"dmangos.clientversion".isTbc)
+        table = [0, 7, 2, 2, 0, 0, 0, 0, 0];
+    else
+        table = [0, 7, 2, 2];
+    return table;
+}();
 
 /// A graveyard's side for `Battleground.graveyardTeams` (the team's faction id), and closed.
 enum uint teamAllianceLink = allianceTeamFaction, teamHordeLink = hordeTeamFaction, teamInvalidLink = 1;
@@ -109,7 +125,15 @@ private string chatRealmName(string realm)
 enum Duration prematureFinish = 5.minutes;
 
 /// The mark of honor spells of each battleground: a win's three marks, a loss's one.
-immutable uint[2][4] markSpells = [[0, 0], [24955, 24954], [24951, 24950], [24953, 24952]];
+immutable uint[2][battlegroundTypeCount] markSpells = () { // (2.4.3's arenas give none)
+    uint[2][battlegroundTypeCount] table;
+    static if (imported!"dmangos.clientversion".isTbc)
+        table = [[0, 0], [24955, 24954], [24951, 24950], [24953, 24952],
+        [0, 0], [0, 0], [0, 0], [0, 0], [0, 0]];
+    else
+        table = [[0, 0], [24955, 24954], [24951, 24950], [24953, 24952]];
+    return table;
+}();
 
 /**
  * The bonus honor of `units` bonus honor units (BHU) to a player of `level` in battleground `t`: each unit is what a
@@ -158,6 +182,9 @@ class BattlegroundRules
 
     /// `guid` leaves (or logs out while it runs): what it carried is dropped.
     void playerLeaving(Battleground copy, ulong guid) {}
+
+    /// `guid` came into the copy for the first time.
+    void playerArrived(Battleground copy, ulong guid) {}
 
     /// `who` used `go` (a flag, a banner); true if it was the battleground's to handle.
     bool objectUsed(Battleground copy, ulong who, GameObject go) { return false; }
@@ -440,9 +467,57 @@ final class Battleground
         this.rules = rules is null ? new BattlegroundRules : rules;
         made = env.now();
         static immutable uint[4] callToArms = [0, 283, 284, 285];
-        weekend = context.calendar.gameEvents !is null && context.calendar.gameEvents.holidayActive(callToArms[type]);
+        weekend = type < callToArms.length && context.calendar.gameEvents !is null
+            && context.calendar.gameEvents.holidayActive(callToArms[type]);
+        if (isArena(type))
+            startLeft = 1.minutes; // (an arena's countdown)
         activeEvents[eventDoors] = 0; // the doors are there, closed
         this.rules.reset(this);
+    }
+
+    /// 2.4.3: the realm holding arena team data of `realm` (this one outside a battlegroup).
+    private WorldContext realmContext(uint realm)
+    {
+        auto group = realm ? context.battlegroup : null;
+        return group is null ? context : group.homeOf(cast(ulong) realm << 32);
+    }
+
+    /// 2.4.3: the queue says what arena match this copy is: its rules told, the teams' names looked up.
+    package(dmangos.world) void matchKnown(const BattlegroundQueue.ArenaMatch m)
+    {
+        auto arena = cast(imported!"dmangos.world.instances.arena".ArenaRules) rules;
+        if (arena is null || !m.arenaType)
+            return;
+        arena.match = m;
+        foreach (i; 0 .. 2)
+            if (m.teams[i])
+                if (auto home = realmContext(m.realms[i]))
+                    if (auto team = home.guilds.arenaTeams.find(m.teams[i]))
+                        arena.names[i] = team.name;
+        checkpointDirty = true;
+    }
+
+    /**
+     * 2.4.3: a rated arena match's result for `side`'s team, written to the team's own realm (which applies it):
+     * won or lost, its rating's `change`, the opponent's rating, the players who fought.
+     */
+    package(dmangos.world) void publishArenaResult(Side side, bool won, int change, uint opponentRating,
+        uint[] players)
+    {
+        import dmangos.log : warning;
+        import dmangos.mysql : DatabaseException;
+        import dmangos.world.data.database : ArenaResultRecord;
+
+        auto arena = cast(imported!"dmangos.world.instances.arena".ArenaRules) rules;
+        auto home = realmContext(arena.match.realms[side]);
+        if (home is null)
+            return;
+        const result = ArenaResultRecord(env.settings.realmId, instance, arena.match.teams[side], won, change,
+            opponentRating, players);
+        try
+            home.database.publishArenaResult(result);
+        catch (DatabaseException error)
+            warning!"arena: could not publish the result of copy %s for team %s: %s"(instance, result.team, error.msg);
     }
 
     /// Players of `team` in the copy.
@@ -496,6 +571,7 @@ final class Battleground
         }
         members[guid] = Member(team, identity: identity);
         joinOrder_ ~= guid;
+        rules.playerArrived(this, guid);
         toTeam(team, imported!"dmangos.protocol.battleground".battlegroundPlayerJoined(guid), guid);
         if (status == BattlegroundStatus.waitLeave)
             if (auto who = memberSession(guid))
@@ -515,12 +591,13 @@ final class Battleground
         checkpointDirty = true;
         rules.playerLeaving(this, guid);
         const team = m.team;
-        if (context.battlegroup !is null && guid in inTeamRaid)
+        auto group = context.battlegroup;
+        if (group !is null && guid in inTeamRaid)
         {
             import dmangos.world.social.group : RemoveMethod;
 
             inTeamRaid.remove(guid);
-            if (auto raid = context.battlegroup.raids.of(guid))
+            if (auto raid = group.raids.of(guid))
                 raid.removeMember(guid, RemoveMethod.leave);
             if (raidLeaderOf.get(team, 0) == guid)
             {
@@ -528,7 +605,7 @@ final class Battleground
                 foreach (mate; joinOrder_)
                     if (mate in inTeamRaid && members[mate].team == team)
                     {
-                        auto raid = context.battlegroup.raids.of(mate);
+                        auto raid = group.raids.of(mate);
                         raidLeaderOf[team] = raid is null ? mate : raid.leader;
                         break;
                     }
@@ -610,6 +687,11 @@ final class Battleground
                 sayCountdown(0);
             if (said < 2 && startLeft <= 30.seconds)
                 sayCountdown(1);
+            if (said < 3 && startLeft <= 15.seconds && isArena(type))
+            {
+                said = 3;
+                message(imported!"dmangos.world.instances.arena".arenaFifteenSeconds, ChatType.CHAT_MSG_BG_SYSTEM_NEUTRAL);
+            }
             if (startLeft <= Duration.zero)
                 start();
             break;
@@ -1097,7 +1179,12 @@ final class Battleground
                     rank = c.visibleHonorRank;
             }
             rows ~= ScoreRow(guid, rank, m.killingBlows, m.honorableKills, m.deaths, m.bonusHonor,
-                m.extra[0 .. extraScores[type]].dup);
+                m.extra[0 .. extraScores[type]].dup, cast(ubyte) m.team);
+        }
+        if (auto arena = cast(imported!"dmangos.world.instances.arena".ArenaRules) rules)
+        {
+            const header = arena.scoreHeader();
+            return pvpLogData(over, winner, rows, &header);
         }
         return pvpLogData(over, winner, rows);
     }
@@ -1943,6 +2030,9 @@ final class Battlegrounds
         auto copy = copies[instance] = new Battleground(context, instance, type, rulesFor(type));
         if (durable)
             queueChanged(copy, BattlegroundStatus.waitJoin);
+        if (auto arena = cast(imported!"dmangos.world.instances.arena".ArenaRules) copy.rules)
+            context.services.call!(BattlegroundQueueHost.arenaMatch)(BattlegroundInstance(instance),
+                (BattlegroundQueue.ArenaMatch m) { copy.matchKnown(m); });
         return copy;
     }
 
@@ -1991,6 +2081,8 @@ final class Battlegrounds
 
             return new AlteracRules;
         }
+        case BattlegroundType.nagrandArena, BattlegroundType.bladesEdgeArena, BattlegroundType.ruinsOfLordaeron:
+            return new imported!"dmangos.world.instances.arena".ArenaRules;
         default:
             return new BattlegroundRules;
         }
@@ -2273,6 +2365,8 @@ final class Battlefield
     private PlayerDirectory players;
     private ServiceHost services;
     private WorldPvpFollower worldPvp;
+    import dmangos.world.social.arenahandlers : ArenaTeaming;
+    private ArenaTeaming arenaTeams; /// 2.4.3's
 
     ///
     this(Character me,
@@ -2285,8 +2379,10 @@ final class Battlefield
          InvasionFollower invasionHere,
          PlayerDirectory players,
          ServiceHost services,
-         WorldPvpFollower worldPvp)
+         WorldPvpFollower worldPvp,
+         ArenaTeaming arenaTeams = null)
     {
+        this.arenaTeams = arenaTeams;
         this.me = me;
         this.battlegrounds = battlegrounds;
         this.context = context;
@@ -2395,7 +2491,7 @@ final class Battlefield
         bool deserted;
         if (auto copy = battlegrounds.find(battleground_.instance))
         {
-            deserted = copy.deserting && !me.allowsStaff("staff.game_master") && env.settings.battlegroundCastDeserter;
+            deserted = copy.deserting && !isArena(copy.type) && !me.allowsStaff("staff.game_master") && env.settings.battlegroundCastDeserter;
             leaveTeamRaid(copy, sideOf(battleground_.team));
             copy.removed(me.player.guid);
         }
@@ -3025,7 +3121,7 @@ package(dmangos.world):
         const guid = request.battlemaster, mapId = request.mapId, desired = request.instance;
         const asGroup = request.asGroup != 0;
         const type = battlegroundOfWireId(mapId);
-        if (type == BattlegroundType.none || type !in env.worldData.battlegroundTemplates)
+        if (type == BattlegroundType.none || isArena(type) || type !in env.worldData.battlegroundTemplates)
             return;
         if (battleground_.instance && battlegroundOfMap(me.player.data.map) != BattlegroundType.none)
             return; // already in a battleground
@@ -3037,6 +3133,106 @@ package(dmangos.world):
             return sendGroupJoinedBattleground(joinedDeserter);
         services.call!(BattlegroundQueueHost.join)(BattlegroundJoin(me.player.guid, env.node,
             battlegroundTeam(), cast(ubyte) me.player.data.level, type, desired));
+    }
+
+    /**
+     * 2.4.3: queueing at an arena battlemaster for a 2v2, 3v3 or 5v5 match (`arenaSlot` 0, 1, 2): a skirmish alone or
+     * as a group, or (`rated`) as the group's arena team of that size (CMaNGOS-tbc `HandleBattlemasterJoinArena`).
+     */
+    @Handles(Opcode.CMSG_BATTLEMASTER_JOIN_ARENA, WorldState.inWorld)
+    void handleBattlemasterJoinArena(const imported!"dmangos.protocol.battleground".ClientBattlemasterJoinArena request)
+    {
+        import dmangos.world.social.arenateam : arenaTypes;
+
+        if (request.arenaSlot >= arenaTypes.length)
+            return;
+        const type = BattlegroundType.allArenas;
+        const t = type in env.worldData.battlegroundTemplates;
+        if (t is null || !levelAllowed(*t, me.player.data.level))
+            return;
+        if (battleground_.instance && battlegroundOfMap(me.player.data.map) != BattlegroundType.none)
+            return; // already in a battleground or an arena
+        if (me.npcs.interactable(request.battlemaster, NpcFlag.battlemaster) is null)
+            return;
+        const arenaType = arenaTypes[request.arenaSlot];
+        if (request.asGroup)
+            return joinArenaAsGroup(arenaType, request.arenaSlot, request.rated != 0);
+        if (request.rated)
+            return; // (the client never asks so)
+        if (!mayJoin())
+            return sendGroupJoinedBattleground(joinedDeserter);
+        services.call!(BattlegroundQueueHost.joinArena)(BattlegroundArenaJoin([me.player.guid], [env.node],
+            battlegroundTeam(), cast(ubyte) me.player.data.level, arenaType, false, 0, 0, false),
+            delegate(BattlegroundJoinResult unused) {});
+    }
+
+    /**
+     * 2.4.3: the group joins an arena queue, led by the player: no more than the size (rated: exactly it, every member
+     * in the player's team of that size, which is matched by its rating, or by its members' average when that is more
+     * than 150 below), every member online, none a Deserter.
+     */
+    private void joinArenaAsGroup(ubyte arenaType, uint slot, bool rated)
+    {
+        enum : uint { tooLarge = 721, notInTeam = 722, offlineMember = 727, memberDeserter = 731 }
+        void refuse(uint stringId)
+        {
+            if (const text = stringId in env.worldData.serverStrings)
+                me.deliver(chatPacket(ChatType.CHAT_MSG_BG_SYSTEM_NEUTRAL, Language.LANG_UNIVERSAL, 0, *text));
+        }
+
+        auto group = groups.of(me.player.guid);
+        if (group is null || group.leader != me.player.guid)
+            return;
+        if (group.members.length > arenaType || (rated && group.members.length != arenaType))
+            return refuse(tooLarge);
+        auto team = rated && arenaTeams !is null ? arenaTeams.teamOf(slot) : null;
+        if (rated && team is null)
+            return me.deliver(imported!"dmangos.protocol.arena".arenaNoTeam(arenaType));
+        ulong[] guids;
+        ushort[] nodes;
+        ulong personal;
+        foreach (ref member; group.members)
+        {
+            ushort node;
+            if (auto local = players.onlinePlayer(member.guid))
+            {
+                if (local.player is null)
+                    return refuse(offlineMember);
+                if (!local.battlefield.mayJoin())
+                    return refuse(memberDeserter);
+                node = env.node;
+            }
+            else if (auto remote = players.remotePlayer(member.guid))
+                node = remote.node;
+            else
+                return refuse(offlineMember);
+            if (rated)
+            {
+                auto m = team.member(cast(uint) member.guid);
+                if (m is null)
+                    return refuse(notInTeam);
+                personal += m.personalRating;
+            }
+            guids ~= member.guid;
+            nodes ~= node;
+        }
+        uint rating;
+        if (rated)
+        {
+            const average = cast(uint)(personal / guids.length);
+            rating = average + 150 < team.rating ? average : team.rating;
+        }
+        services.call!(BattlegroundQueueHost.joinArena)(BattlegroundArenaJoin(guids, nodes, battlegroundTeam(),
+            cast(ubyte) me.player.data.level, arenaType, rated, rated ? team.id : 0, rating, true),
+            (BattlegroundJoinResult r) {
+                enum ubyte alreadyQueued = 6, noSlot = 8;
+                if (me.player is null)
+                    return;
+                if (r.error == alreadyQueued)
+                    refuse(730);
+                else if (r.error == noSlot)
+                    refuse(732);
+            });
     }
 
     /// Accepting an invitation (`action` 1), or leaving a queue.
@@ -3053,7 +3249,11 @@ package(dmangos.world):
             enter = false;
         }
         const asked = me.player.guid;
-        services.call!(BattlegroundQueueHost.port)(BattlegroundPort(me.player.guid, env.node, type, enter),
+        static if (imported!"dmangos.clientversion".isTbc)
+            const arenaType = request.arenaType;
+        else
+            const arenaType = ubyte(0);
+        services.call!(BattlegroundQueueHost.port)(BattlegroundPort(me.player.guid, env.node, type, enter, arenaType),
             (BattlegroundEntry e) {
                 if (me.player is null || me.player.guid != asked || me.state_ != WorldState.inWorld || !e.enter)
                     return;

@@ -2266,6 +2266,8 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
 
     /// On a cluster member, guild changes made one at a time across the cluster (`GuildWriter`).
     GuildWriter guildWriter;
+    /// 2.4.3: rated arena results applied to this realm's teams.
+    imported!"dmangos.world.social.arenaresults".ArenaResults arenaResults;
 
     /// A guild's packet for its members online here whose rank has `right` (0: all).
     void guildToMembersHere(uint guild, Opcode opcode, const(ubyte)[] body_, uint right)
@@ -2971,6 +2973,8 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
         weather.poll(now);
         catalogs.poll(this, now);
         guildWriter.poll(this, now);
+        static if (imported!"dmangos.clientversion".isTbc)
+            arenaResults.poll(this, now);
         addPendingNavigation();
         checkHonorWeek(now);
         services.tick(elapsed);

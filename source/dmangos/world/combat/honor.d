@@ -625,7 +625,10 @@ final class Honor
     package(dmangos.world) void playerKilledByMe(const HonorVictim victim, uint mapId, uint instance)
     {
         import dmangos.world.character.experience : groupXpDistance;
+        import dmangos.world.instances.bgqueue : battlegroundOfMap, isArena;
 
+        if (isArena(battlegroundOfMap(mapId)))
+            return; // 2.4.3's arenas give no honor (CMaNGOS-tbc `RewardHonor`: "do not add honor in arenas")
         auto group = groups.of(me.player.guid);
         if (group is null)
             return rewardForPlayer(victim, 1);

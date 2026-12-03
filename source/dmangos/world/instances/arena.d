@@ -1,0 +1,141 @@
+/**
+ * 2.4.3's arena matches: Nagrand Arena, Blade's Edge Arena, the Ruins of Lordaeron. A match is two sides, gold (the
+ * copy's first side) and green, of any faction and any realm of the battlegroup, made by the queue
+ * (`BattlegroundQueue.updateArena`). Its countdown is a minute (701 to 704 say it), its players under Arena
+ * Preparation (32727) until the doors open; a side with nobody alive left loses (CMaNGOS-tbc
+ * `CheckArenaWinConditions`). No honor, no marks.
+ *
+ * A rated match moves both teams' ratings (`dmangos.world.social.arenateam`: Elo, K = 32) and those of the players
+ * who fought, or left before it ended: the copy writes each team's result into its own realm's database
+ * (`ArenaResultRecord`), and that realm applies it to the team (`dmangos.world.social.arenaresults`), so a team is
+ * only ever changed on its own realm.
+ */
+module dmangos.world.instances.arena;
+
+import core.time : Duration, MonoTime;
+
+import dmangos.world.instances.battleground : Battleground, BattlegroundRules, Side, Winner;
+import dmangos.world.instances.bgqueue : BattlegroundQueue, BattlegroundStatus;
+
+/// `Arena Preparation`: until the doors open.
+enum uint spellArenaPreparation = 32727;
+
+/// `mangos_string`: "One minute", "Thirty seconds", "Fifteen seconds until the Arena battle begins!", "has begun!"
+enum uint arenaOneMinute = 701, arenaThirtySeconds = 702, arenaFifteenSeconds = 703, arenaBegun = 704;
+
+/// See the module documentation.
+final class ArenaRules : BattlegroundRules
+{
+    import dmangos.world.instances.battlegroundstate : BattlegroundState;
+
+    /// The match as the queue made it (asked for when the copy is made).
+    BattlegroundQueue.ArenaMatch match;
+    /// Each side's team's name (for the scoreboard), and its rating's change once over.
+    string[2] names;
+    /// ditto
+    int[2] changes;
+    /// Rated: players who left before the end, by side (each loses as its side would have).
+    ulong[][2] deserted;
+
+    override void transferState(ref BattlegroundState state)
+    {
+        state.transfer(match.arenaType, match.rated, match.teams, match.ratings, match.realms, names, changes, deserted);
+    }
+
+    /// The doors open: Arena Preparation off.
+    override void started(Battleground copy)
+    {
+        foreach (guid, ref m; copy.members)
+            copy.removeAuraOf(guid, spellArenaPreparation);
+    }
+
+    /// Arriving before the doors open: Arena Preparation.
+    override void playerArrived(Battleground copy, ulong guid)
+    {
+        if (copy.status == BattlegroundStatus.waitJoin)
+            copy.castOn(guid, spellArenaPreparation);
+    }
+
+    override void tick(Battleground copy, Duration elapsed)
+    {
+        const w = winnerNow(copy);
+        if (w != Winner.none || bothGone(copy))
+            copy.end(w);
+    }
+
+    /// A rated match's player leaving while it is on loses with its side.
+    override void playerLeaving(Battleground copy, ulong guid)
+    {
+        if (match.rated && copy.status == BattlegroundStatus.inProgress)
+            if (auto m = guid in copy.members)
+                deserted[m.team] ~= guid;
+    }
+
+    /// The side left with nobody alive loses, while the other has someone.
+    private Winner winnerNow(Battleground copy)
+    {
+        uint[2] alive, present;
+        foreach (guid, ref m; copy.members)
+        {
+            ++present[m.team];
+            if (m.offlineSince == MonoTime.init && copy.memberAlive(guid))
+                ++alive[m.team];
+        }
+        if (!alive[Side.alliance] && present[Side.horde] && alive[Side.horde])
+            return Winner.horde;
+        if (!alive[Side.horde] && present[Side.alliance] && alive[Side.alliance])
+            return Winner.alliance;
+        return Winner.none;
+    }
+
+    private static bool bothGone(Battleground copy)
+    {
+        foreach (guid, ref m; copy.members)
+            if (m.offlineSince == MonoTime.init && copy.memberAlive(guid))
+                return false;
+        return true;
+    }
+
+    /// Over: a rated match's ratings move, each team's result written to its realm.
+    override void ending(Battleground copy, Winner winner)
+    {
+        import dmangos.world.social.arenateam : ratingLost, ratingWon;
+
+        if (!match.rated || winner == Winner.none)
+            return;
+        const w = winner == Winner.alliance ? Side.alliance : Side.horde;
+        const l = w == Side.alliance ? Side.horde : Side.alliance;
+        changes[w] = ratingWon(match.ratings[w], match.ratings[l]);
+        changes[l] = ratingLost(match.ratings[l], match.ratings[w]);
+        foreach (Side side; [Side.alliance, Side.horde])
+            copy.publishArenaResult(side, side == w, changes[side], match.ratings[side == w ? l : w],
+                participants(copy, side));
+    }
+
+    /// The players of `side` who fought: those still in it, and those who left it.
+    private uint[] participants(Battleground copy, Side side)
+    {
+        uint[] players;
+        foreach (guid, ref m; copy.members)
+            if (m.team == side)
+                players ~= cast(uint) guid;
+        foreach (guid; deserted[side])
+            players ~= cast(uint) guid;
+        return players;
+    }
+
+    /// The scoreboard's arena part: each side's team's name, its rating before and after.
+    imported!"dmangos.protocol.battleground".ArenaScoreHeader scoreHeader() const
+    {
+        import dmangos.world.social.arenateam : movedRating;
+
+        typeof(return) h;
+        foreach (i; 0 .. 2)
+        {
+            h.names[i] = names[i];
+            h.oldRatings[i] = match.ratings[i];
+            h.newRatings[i] = movedRating(match.ratings[i], changes[i]);
+        }
+        return h;
+    }
+}
