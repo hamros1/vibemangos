@@ -11,9 +11,9 @@ from dungeon_recovery import start_cluster, wait
 
 
 def run(fixture, canceled):
-    world = fixture.world_with_writable_tables("spell_template")
+    world = fixture.world_with_writable_tables("spell_override")
     # Keep the normal fishing spell and lake. The fixture's character has no equipped pole.
-    fixture.query("UPDATE spell_template SET EquippedItemClass=-1,EquippedItemSubClassMask=0 WHERE Id=7620", world)
+    fixture.query("UPDATE spell_override SET equipped_item_class=-1,equipped_item_sub_class_mask=0 WHERE id=7620", world)
     characters, names, leader, client, nodes, _ = start_cluster(fixture, new_party=True, world=world)
     x, y, z = -9400, -2250, 58.2816
     fixture.query(f"UPDATE characters SET map=0,position_x={x},position_y={y},position_z={z},orientation=0 "

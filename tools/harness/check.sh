@@ -92,14 +92,24 @@ stage "names defined twice in Character"
 python3 "$REPO/tools/harness/mixin-names.py" || { echo "FAIL: a name is defined twice in Character"; kill $servers_pid $unit_pid 2>/dev/null; exit 1; }
 db_start || exit 1
 stage "our world schema: its migrations build a database, as tools/world/schema.py says (docs/WORLD-DB-PROPOSAL.md)"
-python3 "$REPO/tools/world/schema-sql.py" --check \
+python3 -B "$REPO/tools/world/schema-sql.py" --check \
     && "$MARIADB_ROOT/usr/bin/mariadb" -S "$SOCK" -u root -e "DROP DATABASE IF EXISTS dmangos_schema_check" \
     && PATH="$MARIADB_ROOT/usr/bin:$PATH" "$REPO/tools/database.sh" migrate-world dmangos_schema_check -S "$SOCK" -u root \
         > "$H/world-schema.log" 2>&1 \
-    && python3 "$REPO/tools/world/schema-check.py" "$MARIADB_ROOT/usr/bin/mariadb" -S "$SOCK" -u root dmangos_schema_check \
+    && python3 -B "$REPO/tools/world/schema-check.py" "$MARIADB_ROOT/usr/bin/mariadb" -S "$SOCK" -u root dmangos_schema_check \
     || { cat "$H/world-schema.log" 2>/dev/null | tail -5; echo "FAIL: our world schema does not build as schema.py says"; kill $servers_pid $unit_pid 2>/dev/null; exit 1; }
-stage "our world database imported from $WORLD_DB_NAME, every table's rows counted (tools/world/import.py)"
-python3 "$REPO/tools/world/import.py" "$WORLD_DB_NAME" dmangos_import_check --replace -- "$MARIADB_ROOT/usr/bin/mariadb" \
+stage "every world statement the server can make, accepted by our database (tools/world/sql-check.py)"
+[ -d "$H/mariadb-data/tbcmangos" ] && { db_world tbcworld tbcmangos tbc || exit 1; }
+for version in "ClientTbc tbcworld" "Client1121 $WORLD_DB_NAME"; do
+    set -- $version
+    "$MARIADB_ROOT/usr/bin/mariadb" -S "$SOCK" -u root -e "USE $2" 2>/dev/null || continue
+    (cd "$REPO" && with_build_lock dmd -o- -verrors=0 -version=DumpSql -version=Have_dmangos -version=$1 -Isource -i=dmangos \
+        source/dmangos/world/main.d) 2>&1 | grep '^SQL|' > "$H/statements-$1.txt"
+    python3 -B "$REPO/tools/world/sql-check.py" "$H/statements-$1.txt" $2 -- "$MARIADB_ROOT/usr/bin/mariadb" -S "$SOCK" -u root \
+        || { echo "FAIL: our world database refuses a statement of the server's"; kill $servers_pid $unit_pid 2>/dev/null; exit 1; }
+done
+stage "our world database imported from $UPSTREAM_DB_NAME, every table's rows counted (tools/world/import.py)"
+python3 -B "$REPO/tools/world/import.py" "$UPSTREAM_DB_NAME" dmangos_import_check --replace --fixes "$WORLD_FIXES" -- "$MARIADB_ROOT/usr/bin/mariadb" \
     -S "$SOCK" -u root > "$H/world-import.log" 2>&1 \
     || { tail -10 "$H/world-import.log"; echo "FAIL: the world database does not import into our schema"; kill $servers_pid $unit_pid 2>/dev/null; exit 1; }
 if [ $mode != fast ]; then

@@ -263,7 +263,7 @@ final class EventAiData
 enum eventAiQuery = "SELECT id, creature_def_id, event_type, event_inverse_phase_mask, event_chance, event_flags, "
     ~ "event_param_1, event_param_2, event_param_3, event_param_4, event_param_5, event_param_6, action_1_type, "
     ~ "action_1_param_1, action_1_param_2, action_1_param_3, action_2_type, action_2_param_1, action_2_param_2, action_2_param_3, "
-    ~ "action_3_type, action_3_param_1, action_3_param_2, action_3_param_3 FROM creature_ai_event";
+    ~ "action_3_type, action_3_param_1, action_3_param_2, action_3_param_3 FROM creature_ai_event ORDER BY creature_def_id, position";
 
 /// An event as it stands for one creature.
 struct EventHolder

@@ -129,7 +129,7 @@ class ClusterFixture:
         self.query("; ".join(
             f"CREATE SQL SECURITY INVOKER VIEW `{schema}`.`{table}` AS SELECT * FROM `{source}`.`{table}`"
             for table in tables if table not in writable))
-        for table in writable:
+        for table in dict.fromkeys(writable):
             self.query(f"CREATE TABLE {table} LIKE `{source}`.{table}; "
                        f"INSERT INTO {table} SELECT * FROM `{source}`.{table}", world)
         return world

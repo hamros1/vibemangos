@@ -1,7 +1,7 @@
 {
 	"realm_id": 1,
 	"login_database": "127.0.0.1;3306;mangos;mangos;classicrealmd",
-	"world_database": "127.0.0.1;3306;mangos;mangos;classicmangos",
+	"world_database": "127.0.0.1;3306;mangos;mangos;classicworld",
 	"character_database": "127.0.0.1;3306;mangos;mangos;classiccharacters",
 	"mysql_library": "",
 	"data_dir": ".",

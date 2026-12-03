@@ -18,21 +18,21 @@ OPENING = 3365
 
 def run(fixture, crash_when):
     # Keep the spawns, templates and scripts, with all seven on the same floor for scripted clients.
-    world = fixture.world_with_writable_tables("creature")
+    world = fixture.world_with_writable_tables("creature_spawn")
     for offset, dwarf in enumerate(DWARVES[:-1], 1):
-        fixture.query(f"UPDATE creature SET position_x={1281.14 - offset}, position_y=-282.151, position_z=-78.1359 "
-                      f"WHERE map={MAP} AND id={dwarf}", world)
+        fixture.query(f"UPDATE creature_spawn SET x={1281.14 - offset}, y=-282.151, z=-78.1359 "
+                      f"WHERE map={MAP} AND def_id={dwarf}", world)
     characters, names, leader, client, nodes, _ = start_cluster(fixture, new_party=True, world=world)
-    creatures = fixture.query(f"SELECT id,guid,position_x,position_y,position_z FROM creature WHERE map={MAP} "
-                              f"AND id IN ({','.join(map(str, DWARVES))})", world)
+    creatures = fixture.query(f"SELECT def_id,id,x,y,z FROM creature_spawn WHERE map={MAP} "
+                              f"AND def_id IN ({','.join(map(str, DWARVES))})", world)
     spawns, visits, arrivals = {}, {}, {}
     for row in creatures.splitlines():
         entry, guid, x, y, z = row.split()
         spawns[int(entry)] = int(guid)
         visits[int(entry)] = f"worldport:{MAP}:{float(x) + 1}:{y}:{z}"
         arrivals[int(entry)] = f"worldport {MAP} {float(x) + 1} {float(y)} {float(z)}"
-    chest_spawn, x, y, z = fixture.query(f"SELECT guid,position_x,position_y,position_z FROM gameobject "
-                                        f"WHERE map={MAP} AND id={CHEST}", world).split()
+    chest_spawn, x, y, z = fixture.query(f"SELECT id,x,y,z FROM gameobject_spawn "
+                                        f"WHERE map={MAP} AND def_id={CHEST}", world).split()
     reward_room = f"worldport:{MAP}:{float(x) + 1}:{y}:{z}"
     start, resume, claim, open_chest, finish = (fixture.directory / name for name in
                                                ("challenge", "resume", "claim", "open", "finish"))

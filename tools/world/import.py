@@ -2,10 +2,11 @@
 """Builds one of our world databases from a CMaNGOS-family one (Classic-DB, TBC-DB) on the same MariaDB server
 (docs/WORLD-DB-PROPOSAL.md, step B).
 
-    tools/world/import.py SOURCE TARGET [--replace] [--dump FILE.sql[.gz]] -- MARIADB [CONNECTION OPTIONS ...]
+    tools/world/import.py SOURCE TARGET [--replace] [--dump FILE.sql[.gz]] [--fixes NAME] -- MARIADB [CONNECTION OPTIONS ...]
 
 With `--dump`, SOURCE is first made from an upstream dump (an existing SOURCE is replaced): the way an upstream release
 comes in. Without it, SOURCE is an existing database (a realm's current one).
+With `--fixes`, sql/world/fixes/NAME/*.sql are applied to TARGET afterwards, in order.
 
 TARGET is created by the migrations (`tools/database.sh migrate-world`) and filled from SOURCE, table by table, as
 tools/world/schema.py says: each column from the first of its upstream columns SOURCE has (converted where the schema
@@ -13,6 +14,7 @@ gives a conversion), or its default where SOURCE has none of them (1.12 has no h
 An existing TARGET is refused unless `--replace`, which drops it first. Each table's rows are counted against its
 upstream's: a row lost or added fails the import.
 """
+import glob
 import os
 import subprocess
 import sys
@@ -55,8 +57,8 @@ def select_list(table, source_columns, kind=None, step=None):
             names.append(c['name'])
             exprs.append(f"'{kind}'")
             continue
-        if c['name'] == 'step' and step is not None:
-            names.append('step')
+        if step is not None and c['name'] in ('step', schema.NUMBERED.get(table['name'], [None])[0]):
+            names.append(c['name'])
             exprs.append(step)
             continue
         have = [s for s in c['src'] if s in source_columns]
@@ -99,7 +101,11 @@ def main():
     args, client = sys.argv[1:split], sys.argv[split + 1:]
     replace = '--replace' in args
     args = [a for a in args if a != '--replace']
-    dump = None
+    dump = fixes = None
+    if '--fixes' in args:
+        at = args.index('--fixes')
+        fixes = args[at + 1]
+        del args[at:at + 2]
     if '--dump' in args:
         at = args.index('--dump')
         dump = args[at + 1]
@@ -124,23 +130,29 @@ def main():
         db.run(f'DROP DATABASE {quote(target)}')
     mariadb_dir = os.path.dirname(client[0])
     subprocess.run([os.path.join(REPO, 'tools', 'database.sh'), 'migrate-world', target] + client[1:], check=True,
-                   env=dict(os.environ, PATH=mariadb_dir + os.pathsep + os.environ.get('PATH', '')))
+                   env=dict(os.environ, PATH=mariadb_dir + os.pathsep + os.environ.get('PATH', '')) if mariadb_dir else None)
 
     failures = []
     for table in schema.TABLES:
         if table['name'] == 'loot':
             parts = [(up, kind, None) for up, kind in LOOT.items()]
         elif table['name'] == 'db_script':
-            parts = [(up, kind, 'ROW_NUMBER() OVER (PARTITION BY `id` ORDER BY `delay`, `priority`)')
+            parts = [(up, kind, 'ROW_NUMBER() OVER (PARTITION BY `id` ORDER BY `delay`, `priority`, `position_`)')
                      for up, kind in SCRIPTS.items()]
         else:
-            parts = [(table['upstream'], None, None)]
+            number = schema.NUMBERED.get(table['name'])
+            parts = [(table['upstream'], None, number and
+                      f'ROW_NUMBER() OVER (PARTITION BY `{number[1]}` ORDER BY '
+                      f'{quote(number[2]) + ", " if number[2] else ""}`position_`) - 1')]
         for up, kind, step in parts:
             if up not in upstream:
                 continue  # a table this version does not have (1.12's prospecting)
             names, exprs = select_list(table, upstream[up], kind, step)
+            rows = f'{quote(source)}.{quote(up)}'
+            if step:  # steps of one moment run in the order upstream's table holds them: kept as their number
+                rows = f'(SELECT u.*, @position := @position + 1 AS `position_` FROM {rows} u, (SELECT @position := 0) z) s'
             db.run(f"INSERT INTO {quote(target)}.{quote(table['name'])} ({', '.join(map(quote, names))}) "
-                   f"SELECT {', '.join(exprs)} FROM {quote(source)}.{quote(up)}")
+                   f"SELECT {', '.join(exprs)} FROM {rows}")
             want = db.value(f'SELECT COUNT(*) FROM {quote(source)}.{quote(up)}')
             where = f" WHERE {quote('source' if table['name'] == 'loot' else 'kind')} = '{kind}'" if kind else ''
             have = db.value(f"SELECT COUNT(*) FROM {quote(target)}.{quote(table['name'])}{where}")
@@ -154,6 +166,9 @@ def main():
         print('FAIL:', f)
     if failures:
         sys.exit(1)
+    if fixes:
+        for path in sorted(glob.glob(os.path.join(REPO, 'sql', 'world', 'fixes', fixes, '*.sql'))):
+            db.run(open(path).read(), target)
     rows = db.value(f"SELECT SUM(table_rows) FROM information_schema.tables WHERE table_schema = '{target}'")
     print(f'{target}: {len(schema.TABLES)} tables from {source} (about {rows} rows)')
 

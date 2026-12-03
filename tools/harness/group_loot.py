@@ -16,9 +16,9 @@ CHEST, LOOT_ID, HERBALISM, PRIZE = 1618, 8_910_001, 2366, 1214
 
 
 def world_with_chest(fixture, *other_tables):
-    world = fixture.world_with_writable_tables("gameobject", "gameobject_template", "gameobject_loot_template", *other_tables)
-    fixture.query(f"UPDATE gameobject_template SET data1 = {LOOT_ID} WHERE entry = {CHEST}; "
-                  f"INSERT INTO gameobject_loot_template (entry, item) VALUES ({LOOT_ID}, {PRIZE})", world)
+    world = fixture.world_with_writable_tables("gameobject_spawn", "gameobject_def", "loot", *other_tables)
+    fixture.query(f"UPDATE gameobject_def SET data_1 = {LOOT_ID} WHERE id = {CHEST}; "
+                  f"INSERT INTO loot (source, loot_id, item_id) VALUES ('gameobject', {LOOT_ID}, {PRIZE})", world)
     return world
 
 

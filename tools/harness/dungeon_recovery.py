@@ -152,8 +152,8 @@ def wait(flag):
 def run(fixture, new_party, active_wave):
     characters, names, leader, client, nodes, trigger_position = start_cluster(fixture, new_party)
     world_db = fixture.base["world_database"]
-    boss_guid, x, y, z = fixture.query(f"SELECT guid,position_x,position_y,position_z FROM creature WHERE id={BOSS} "
-                                      f"AND map={MAP} ORDER BY guid LIMIT 1", world_db).split()
+    boss_guid, x, y, z = fixture.query(f"SELECT id,x,y,z FROM creature_spawn WHERE def_id={BOSS} "
+                                      f"AND map={MAP} ORDER BY id LIMIT 1", world_db).split()
     boss_room = f"worldport:{MAP}:{float(x)+1}:{y}:{z}"
     boss_arrival = f"[teleport] to {float(x)+1:.1f} {float(y):.1f} {float(z):.1f};"
     arena = trigger_position(TRIGGER, MAP)
@@ -272,12 +272,12 @@ def run(fixture, new_party, active_wave):
 
 def native_fight(fixture):
     spell, entry = 133, 8889
-    world = fixture.world_with_writable_tables("creature", "spell_template")
-    creature, tx, ty, tz = fixture.query(f"SELECT guid,position_x,position_y,position_z FROM creature "
-                                         f"WHERE map={MAP} AND id={entry} ORDER BY guid LIMIT 1", world).split()
+    world = fixture.world_with_writable_tables("creature_spawn", "spell_override")
+    creature, tx, ty, tz = fixture.query(f"SELECT id,x,y,z FROM creature_spawn "
+                                         f"WHERE map={MAP} AND def_id={entry} ORDER BY id LIMIT 1", world).split()
     x, y, z = float(tx) + 1, float(ty), float(tz)
-    fixture.query(f"UPDATE creature SET spawndist=0,MovementType=0 WHERE guid={creature}; "
-                  f"UPDATE spell_template SET CastingTimeIndex=1 WHERE Id={spell}", world)
+    fixture.query(f"UPDATE creature_spawn SET wander_distance=0,movement_type=0 WHERE id={creature}; "
+                  f"UPDATE spell_override SET casting_time_index=1 WHERE id={spell}", world)
     characters, names, leader, client, nodes, _ = start_cluster(
         fixture, new_party=True, world=world, leader_appearance=(1, 8))
     enter, cast, finish = (fixture.directory / flag for flag in ("enter", "cast", "finish"))

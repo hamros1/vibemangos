@@ -105,11 +105,7 @@ and for `.npc traineradd` use `command.addtrainerspell`.
   A saved empty route makes the spawn idle. Use `.wp gait`, `.wp emote` or `.wp model` to
   customize a point, or `.wp script <point> <script-id>` to attach an existing script.
   Use `.wp add-air` for a creature whose template supports flight.
-* If you imported Classic-DB before this change, run
-  `mariadb -u root -p classicmangos < sql/gm-waypoints.sql` against the world database.
-  Run `mariadb -u root -p classicmangos < sql/gm-content.sql` for NPC spawn links.
-  The waypoint migration converts the spawn and route tables to InnoDB. Run both during maintenance,
-  then restart world workers after saving routes so they load the new paths.
+* Restart world workers after saving routes so they load the new paths.
 * Select a trainer and run `.npc traineradd <teaching-spell-id> [cost-in-copper] [required-level]`.
   Use the spell that teaches the lesson. The selected worker uses it immediately, and the other
   workers pick it up on their next catalog refresh.

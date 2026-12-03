@@ -16,22 +16,22 @@ SX, DX, Y, Z = -5134.3, -5132.3, -1202.0, 200.0
 
 
 def run(fixture, phase):
-    world = fixture.world_with_writable_tables("quest_template", "dbscripts_on_quest_start", "dbscripts_on_relay",
-                                               "creature")
-    giver = fixture.query(f"SELECT guid FROM creature WHERE id={ACTOR} ORDER BY guid LIMIT 1", world)
-    fixture.query(f"UPDATE creature SET map=0, position_x={SX}, position_y={Y}, position_z={Z} WHERE guid={giver}; "
-                  "INSERT INTO creature (guid,id,map,position_x,position_y,position_z,MovementType) "
+    world = fixture.world_with_writable_tables("quest", "db_script",
+                                               "creature_spawn")
+    giver = fixture.query(f"SELECT id FROM creature_spawn WHERE def_id={ACTOR} ORDER BY id LIMIT 1", world)
+    fixture.query(f"UPDATE creature_spawn SET map=0, x={SX}, y={Y}, z={Z} WHERE id={giver}; "
+                  "INSERT INTO creature_spawn (id,def_id,map,x,y,z,movement_type) "
                   f"VALUES ({BUDDY},{ENTRY},0,{DX},{Y},{Z},0); "
-                  f"UPDATE quest_template SET StartScript={SCRIPT} WHERE entry={QUEST}; "
-                  "INSERT INTO dbscripts_on_quest_start "
-                  "(id,delay,priority,command,datalong,search_radius,data_flags,comments) "
-                  f"VALUES ({SCRIPT},2000,0,45,{RELAY},{BUDDY},20,'Start relay on remote buddy'),"
-                  f"({SCRIPT},2000,1,1,23,0,0,'Parent emote'); "
-                  "INSERT INTO dbscripts_on_relay (id,delay,priority,command,datalong,comments) "
-                  f"VALUES ({RELAY},16000,0,1,24,'Child emote after gateway recovery')", world)
+                  f"UPDATE quest SET start_script={SCRIPT} WHERE id={QUEST}; "
+                  "INSERT INTO db_script "
+                  "(kind, step, id,delay,priority,command,data_long_1,search_radius,data_flags,comment) "
+                  f"VALUES ('quest_start', 1, {SCRIPT},2000,0,45,{RELAY},{BUDDY},20,'Start relay on remote buddy'),"
+                  f"('quest_start', 2, {SCRIPT},2000,1,1,23,0,0,'Parent emote'); "
+                  "INSERT INTO db_script (kind, step, id,delay,priority,command,data_long_1,comment) "
+                  f"VALUES ('relay', 1, {RELAY},16000,0,1,24,'Child emote after gateway recovery')", world)
     characters, names, leader, client, nodes, _ = start_cluster(fixture, new_party=True, world=world)
     sender, receiver, _ = different_workers(fixture, (SX, Y, Z), {SCRIPT: (DX, Y, Z)})
-    previous = int(fixture.query(f"SELECT PrevQuestId FROM quest_template WHERE entry={QUEST}", world))
+    previous = int(fixture.query(f"SELECT prev_quest_id FROM quest WHERE id={QUEST}", world))
     fixture.query(f"INSERT INTO character_queststatus (guid,quest,status,rewarded) VALUES ({leader},{previous},1,1); "
                   f"UPDATE characters SET map=0,position_x={SX},position_y={Y},position_z={Z} WHERE guid={leader}; "
                   f"UPDATE characters SET map=0,position_x={DX},position_y={Y},position_z={Z} WHERE guid<>{leader}",

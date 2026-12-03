@@ -18,21 +18,21 @@ DURATION = 70
 
 
 def run(fixture, phase):
-    world = fixture.world_with_writable_tables("quest_template", "dbscripts_on_quest_start", "gameobject",
-                                               "gameobject_template", "gameobject_loot_template")
-    map_id, x, y, z = fixture.query(f"SELECT map,position_x,position_y,position_z FROM creature "
-                                    f"WHERE id={ACTOR} ORDER BY guid LIMIT 1", world).split()
-    fixture.query(f"SET @lock = (SELECT data0 FROM gameobject_template WHERE entry={HERB}); "
-                  f"UPDATE gameobject_template SET data0=@lock,data1={LOOT_ID} WHERE entry={CHEST}; "
-                  f"INSERT INTO gameobject_loot_template (entry,item) VALUES ({LOOT_ID},{POTION}),({LOOT_ID},{PRIZE}); "
-                  "INSERT INTO gameobject (guid,id,map,position_x,position_y,position_z,rotation3,"
-                  f"spawntimesecsmin,spawntimesecsmax) VALUES ({SPAWN},{CHEST},{map_id},{float(x) + 3},"
+    world = fixture.world_with_writable_tables("quest", "db_script", "gameobject_spawn",
+                                               "gameobject_def", "loot")
+    map_id, x, y, z = fixture.query(f"SELECT map,x,y,z FROM creature_spawn "
+                                    f"WHERE def_id={ACTOR} ORDER BY id LIMIT 1", world).split()
+    fixture.query(f"SET @lock = (SELECT data_0 FROM gameobject_def WHERE id={HERB}); "
+                  f"UPDATE gameobject_def SET data_0=@lock,data_1={LOOT_ID} WHERE id={CHEST}; "
+                  f"INSERT INTO loot (source, loot_id,item_id) VALUES ('gameobject', {LOOT_ID},{POTION}),('gameobject', {LOOT_ID},{PRIZE}); "
+                  "INSERT INTO gameobject_spawn (id,def_id,map,x,y,z,rotation_3,"
+                  f"respawn_min_seconds,respawn_max_seconds) VALUES ({SPAWN},{CHEST},{map_id},{float(x) + 3},"
                   f"{y},{z},1,-{DURATION},-{DURATION}); "
-                  f"UPDATE quest_template SET StartScript={SCRIPT} WHERE entry={QUEST}; "
-                  "INSERT INTO dbscripts_on_quest_start (id,delay,priority,command,datalong,datalong2,comments) "
-                  f"VALUES ({SCRIPT},2000,0,9,{SPAWN},{DURATION},'Scripted chest recovery')", world)
+                  f"UPDATE quest SET start_script={SCRIPT} WHERE id={QUEST}; "
+                  "INSERT INTO db_script (kind, step, id,delay,priority,command,data_long_1,data_long_2,comment) "
+                  f"VALUES ('quest_start', 1, {SCRIPT},2000,0,9,{SPAWN},{DURATION},'Scripted chest recovery')", world)
     characters, names, leader, client, nodes, _ = start_cluster(fixture, new_party=True, world=world)
-    previous = int(fixture.query(f"SELECT PrevQuestId FROM quest_template WHERE entry={QUEST}", world))
+    previous = int(fixture.query(f"SELECT prev_quest_id FROM quest WHERE id={QUEST}", world))
     player_x = float(x) + 1
     fixture.query(f"INSERT INTO character_queststatus (guid,quest,status,rewarded) VALUES ({leader},{previous},1,1); "
                   f"UPDATE characters SET map={map_id},position_x={player_x},position_y={y},position_z={z} "

@@ -9,6 +9,7 @@ TABLES = [
     ]),
     dict(name='area_trigger_tavern', upstream='areatrigger_tavern', columns=[
         dict(name='area_trigger_id', sql='mediumint(8) unsigned', key=True, default='0', null=False, src=['id']),
+        dict(name='name', sql='text', key=False, default=None, null=True, src=['name']),
     ]),
     dict(name='area_trigger_teleport', upstream='areatrigger_teleport', columns=[
         dict(name='area_trigger_id', sql='mediumint(8) unsigned', key=True, default='0', null=False, src=['id']),
@@ -85,6 +86,8 @@ TABLES = [
         dict(name='action_3_param_1', sql='int(11)', key=False, default='0', null=False, src=['action3_param1']),
         dict(name='action_3_param_2', sql='int(11)', key=False, default='0', null=False, src=['action3_param2']),
         dict(name='action_3_param_3', sql='int(11)', key=False, default='0', null=False, src=['action3_param3']),
+        dict(name='comment', sql='varchar(255)', key=False, default="''", null=False, src=['comment']),
+        dict(name='position', sql='int(10) unsigned', key=False, default='0', null=False, src=[]),
     ]),
     dict(name='creature_ai_summon_spot', upstream='creature_ai_summons', columns=[
         dict(name='id', sql='int(10) unsigned', key=True, default=None, null=False, src=['id']),
@@ -93,6 +96,7 @@ TABLES = [
         dict(name='z', sql='float', key=False, default='0', null=False, src=['position_z']),
         dict(name='orientation', sql='float', key=False, default='0', null=False, src=['orientation']),
         dict(name='duration_seconds', sql='int(10) unsigned', key=False, default='120', null=False, src=['spawntimesecs']),
+        dict(name='comment', sql='varchar(255)', key=False, default="''", null=False, src=['comment']),
     ]),
     dict(name='creature_class_level_stats', upstream='creature_template_classlevelstats', columns=[
         dict(name='level', sql='tinyint(4)', key=True, default=None, null=False, src=['Level']),
@@ -208,6 +212,12 @@ TABLES = [
         dict(name='spell_2', sql='mediumint(8) unsigned', key=False, default='0', null=False, src=['spell2']),
         dict(name='spell_3', sql='mediumint(8) unsigned', key=False, default='0', null=False, src=['spell3']),
         dict(name='spell_4', sql='mediumint(8) unsigned', key=False, default='0', null=False, src=['spell4']),
+        dict(name='spell_5', sql='mediumint(8) unsigned', key=False, default='0', null=False, src=['spell5']),
+        dict(name='spell_6', sql='mediumint(8) unsigned', key=False, default='0', null=False, src=['spell6']),
+        dict(name='spell_7', sql='mediumint(8) unsigned', key=False, default='0', null=False, src=['spell7']),
+        dict(name='spell_8', sql='mediumint(8) unsigned', key=False, default='0', null=False, src=['spell8']),
+        dict(name='spell_9', sql='mediumint(8) unsigned', key=False, default='0', null=False, src=['spell9']),
+        dict(name='spell_10', sql='mediumint(8) unsigned', key=False, default='0', null=False, src=['spell10']),
     ]),
     dict(name='creature_def_waypoint', upstream='creature_movement_template', columns=[
         dict(name='creature_def_id', sql='mediumint(8) unsigned', key=True, default=None, null=False, src=['Entry']),
@@ -219,6 +229,7 @@ TABLES = [
         dict(name='orientation', sql='float', key=False, default='100', null=False, src=['Orientation']),
         dict(name='wait_ms', sql='int(10) unsigned', key=False, default='0', null=False, src=['WaitTime']),
         dict(name='script_id', sql='mediumint(8) unsigned', key=False, default='0', null=False, src=['ScriptId']),
+        dict(name='comment', sql='text', key=False, default=None, null=True, src=['Comment']),
     ]),
     dict(name='creature_equipment', upstream='creature_equip_template', columns=[
         dict(name='id', sql='mediumint(8) unsigned', key=True, default='0', null=False, src=['entry']),
@@ -292,6 +303,7 @@ TABLES = [
         dict(name='current_mana', sql='int(10) unsigned', key=True, default='0', null=False, src=['CurMana']),
         dict(name='spawn_flags', sql='int(10) unsigned', key=True, default='0', null=False, src=['SpawnFlags']),
         dict(name='relay_id', sql='int(10) unsigned', key=False, default='0', null=False, src=['RelayId']),
+        dict(name='name', sql='varchar(200)', key=False, default="''", null=False, src=['Name']),
     ]),
     dict(name='creature_spawn_entry', upstream='creature_spawn_entry', columns=[
         dict(name='creature_spawn_id', sql='int(10) unsigned', key=True, default='0', null=False, src=['guid']),
@@ -315,6 +327,7 @@ TABLES = [
         dict(name='orientation', sql='float', key=False, default='100', null=False, src=['Orientation']),
         dict(name='wait_ms', sql='int(10) unsigned', key=False, default='0', null=False, src=['WaitTime']),
         dict(name='script_id', sql='mediumint(8) unsigned', key=False, default='0', null=False, src=['ScriptId']),
+        dict(name='comment', sql='text', key=False, default=None, null=True, src=['Comment']),
     ]),
     dict(name='creature_spell_list', upstream='creature_spell_list', columns=[
         dict(name='id', sql='int(11)', key=True, default=None, null=False, src=['Id']),
@@ -354,11 +367,13 @@ TABLES = [
         dict(name='z', sql='float', key=False, default='0', null=False, src=['z']),
         dict(name='orientation', sql='float', key=False, default='0', null=False, src=['o']),
         dict(name='condition_id', sql='mediumint(8) unsigned', key=False, default='0', null=False, src=['condition_id']),
+        dict(name='comment', sql='varchar(255)', key=False, default="''", null=False, src=['comments']),
     ]),
     dict(name='db_script_random', upstream='dbscript_random_templates', columns=[
         dict(name='id', sql='int(10) unsigned', key=True, default=None, null=False, src=['id']),
         dict(name='type', sql='int(10) unsigned', key=True, default=None, null=False, src=['type']),
         dict(name='target_id', sql='int(11)', key=True, default='0', null=False, src=['target_id']),
+        dict(name='comment', sql='varchar(500)', key=False, default=None, null=True, src=['comments']),
     ]),
     dict(name='dmangos_world_catalog', upstream='dmangos_world_catalog', columns=[
         dict(name='catalog', sql='tinyint(3) unsigned', key=True, default=None, null=False, src=['catalog']),
@@ -493,6 +508,7 @@ TABLES = [
         dict(name='npc_text_id', sql='mediumint(8) unsigned', key=True, default='0', null=False, src=['text_id']),
         dict(name='script_id', sql='mediumint(8) unsigned', key=True, default='0', null=False, src=['script_id']),
         dict(name='condition_id', sql='mediumint(8) unsigned', key=False, default='0', null=False, src=['condition_id']),
+        dict(name='position', sql='int(10) unsigned', key=False, default='0', null=False, src=[]),
     ]),
     dict(name='gossip_menu_option', upstream='gossip_menu_option', columns=[
         dict(name='menu_id', sql='smallint(5) unsigned', key=True, default='0', null=False, src=['menu_id']),
@@ -692,6 +708,7 @@ TABLES = [
         dict(name='min_count_or_reference', sql='mediumint(9)', key=False, default='1', null=False, src=['mincountOrRef']),
         dict(name='max_count', sql='tinyint(3) unsigned', key=False, default='1', null=False, src=['maxcount']),
         dict(name='condition_id', sql='mediumint(8) unsigned', key=False, default='0', null=False, src=['condition_id']),
+        dict(name='comment', sql='varchar(300)', key=False, default=None, null=True, src=['comments']),
     ]),
     dict(name='mail_level_reward', upstream='mail_level_reward', columns=[
         dict(name='level', sql='tinyint(3) unsigned', key=True, default='0', null=False, src=['level']),
@@ -865,11 +882,13 @@ TABLES = [
         dict(name='class_mask', sql='int(10) unsigned', key=True, default=None, null=False, src=['classMask']),
         dict(name='skill', sql='smallint(5) unsigned', key=True, default=None, null=False, src=['skill']),
         dict(name='step', sql='smallint(5) unsigned', key=False, default='0', null=False, src=['step']),
+        dict(name='note', sql='varchar(255)', key=False, default=None, null=True, src=['note']),
     ]),
     dict(name='player_create_spell', upstream='playercreateinfo_spell', columns=[
         dict(name='race', sql='tinyint(3) unsigned', key=True, default='0', null=False, src=['race']),
         dict(name='class', sql='tinyint(3) unsigned', key=True, default='0', null=False, src=['class']),
         dict(name='spell', sql='mediumint(8) unsigned', key=True, default='0', null=False, src=['Spell']),
+        dict(name='note', sql='varchar(255)', key=False, default=None, null=True, src=['Note']),
     ]),
     dict(name='player_level_stats', upstream='player_levelstats', columns=[
         dict(name='race', sql='tinyint(3) unsigned', key=True, default=None, null=False, src=['race']),
@@ -897,26 +916,31 @@ TABLES = [
     dict(name='pool', upstream='pool_template', columns=[
         dict(name='id', sql='mediumint(8) unsigned', key=True, default='0', null=False, src=['entry']),
         dict(name='max_active', sql='int(10) unsigned', key=False, default='0', null=False, src=['max_limit']),
+        dict(name='description', sql='varchar(255)', key=False, default="''", null=False, src=['description']),
     ]),
     dict(name='pool_creature', upstream='pool_creature', columns=[
         dict(name='creature_spawn_id', sql='int(10) unsigned', key=True, default='0', null=False, src=['guid']),
         dict(name='pool_id', sql='mediumint(8) unsigned', key=False, default='0', null=False, src=['pool_entry']),
         dict(name='chance_percent', sql='float unsigned', key=False, default='0', null=False, src=['chance']),
+        dict(name='description', sql='varchar(255)', key=False, default="''", null=False, src=['description']),
     ]),
     dict(name='pool_creature_def', upstream='pool_creature_template', columns=[
         dict(name='creature_def_id', sql='int(10) unsigned', key=True, default='0', null=False, src=['id']),
         dict(name='pool_id', sql='mediumint(8) unsigned', key=False, default='0', null=False, src=['pool_entry']),
         dict(name='chance_percent', sql='float unsigned', key=False, default='0', null=False, src=['chance']),
+        dict(name='description', sql='varchar(255)', key=False, default="''", null=False, src=['description']),
     ]),
     dict(name='pool_gameobject', upstream='pool_gameobject', columns=[
         dict(name='gameobject_spawn_id', sql='int(10) unsigned', key=True, default='0', null=False, src=['guid']),
         dict(name='pool_id', sql='mediumint(8) unsigned', key=False, default='0', null=False, src=['pool_entry']),
         dict(name='chance_percent', sql='float unsigned', key=False, default='0', null=False, src=['chance']),
+        dict(name='description', sql='varchar(255)', key=False, default="''", null=False, src=['description']),
     ]),
     dict(name='pool_pool', upstream='pool_pool', columns=[
         dict(name='pool_id', sql='mediumint(8) unsigned', key=True, default='0', null=False, src=['pool_id']),
         dict(name='parent_pool_id', sql='mediumint(8) unsigned', key=False, default='0', null=False, src=['mother_pool']),
         dict(name='chance_percent', sql='float', key=False, default='0', null=False, src=['chance']),
+        dict(name='description', sql='varchar(255)', key=False, default="''", null=False, src=['description']),
     ]),
     dict(name='quest', upstream='quest_template', columns=[
         dict(name='id', sql='mediumint(8) unsigned', key=True, default='0', null=False, src=['entry']),
@@ -1107,6 +1131,7 @@ TABLES = [
         dict(name='y', sql='float', key=False, default='0', null=False, src=['y']),
         dict(name='z', sql='float', key=False, default='0', null=False, src=['z']),
         dict(name='orientation', sql='float', key=False, default='0', null=False, src=['o']),
+        dict(name='name', sql='varchar(50)', key=False, default="''", null=False, src=['name']),
     ]),
     dict(name='script_text', upstream='script_texts', columns=[
         dict(name='id', sql='mediumint(9)', key=True, default=None, null=False, src=['entry']),
@@ -1115,6 +1140,7 @@ TABLES = [
         dict(name='type', sql='tinyint(3) unsigned', key=False, default='0', null=False, src=['type']),
         dict(name='language', sql='tinyint(3) unsigned', key=False, default='0', null=False, src=['language']),
         dict(name='emote', sql='smallint(5) unsigned', key=False, default='0', null=False, src=['emote']),
+        dict(name='comment', sql='text', key=False, default=None, null=True, src=['comment']),
     ]),
     dict(name='script_waypoint', upstream='script_waypoint', columns=[
         dict(name='creature_def_id', sql='mediumint(8) unsigned', key=True, default=None, null=False, src=['Entry']),
@@ -1126,6 +1152,7 @@ TABLES = [
         dict(name='orientation', sql='float', key=False, default='100', null=False, src=['Orientation']),
         dict(name='wait_ms', sql='int(10) unsigned', key=False, default='0', null=False, src=['WaitTime']),
         dict(name='script_id', sql='mediumint(8) unsigned', key=False, default='0', null=False, src=['ScriptId']),
+        dict(name='comment', sql='text', key=False, default=None, null=True, src=['Comment']),
     ]),
     dict(name='server_string', upstream='mangos_string', columns=[
         dict(name='id', sql='mediumint(8) unsigned', key=True, default='0', null=False, src=['entry']),
@@ -1137,6 +1164,7 @@ TABLES = [
         dict(name='max_count', sql='int(11)', key=False, default='0', null=False, src=['MaxCount']),
         dict(name='world_state', sql='int(11)', key=False, default='0', null=False, src=['WorldState']),
         dict(name='world_state_expression', sql='int(11)', key=False, default='0', null=False, src=['WorldStateExpression']),
+        dict(name='name', sql='varchar(200)', key=False, default="''", null=False, src=['Name']),
     ]),
     dict(name='spawn_group_entry', upstream='spawn_group_entry', columns=[
         dict(name='spawn_group_id', sql='int(11)', key=True, default=None, null=False, src=['Id']),
@@ -1151,6 +1179,7 @@ TABLES = [
         dict(name='formation_spread', sql='float(11,0)', key=False, default='0', null=False, src=['FormationSpread']),
         dict(name='path_id', sql='int(11)', key=False, default=None, null=False, src=['PathId']),
         dict(name='movement_type', sql='tinyint(4)', key=False, default=None, null=False, src=['MovementType']),
+        dict(name='comment', sql='varchar(255)', key=False, default=None, null=True, src=['Comment']),
     ]),
     dict(name='spawn_group_spawn', upstream='spawn_group_spawn', columns=[
         dict(name='spawn_group_id', sql='int(11)', key=True, default=None, null=False, src=['Id']),
@@ -1180,6 +1209,7 @@ TABLES = [
     dict(name='spell_group', upstream='spell_group', columns=[
         dict(name='id', sql='mediumint(8) unsigned', key=True, default='0', null=False, src=['Id']),
         dict(name='rule', sql='smallint(5) unsigned', key=False, default='0', null=False, src=['Rule']),
+        dict(name='name', sql='varchar(200)', key=False, default="''", null=False, src=['Name']),
     ]),
     dict(name='spell_group_spell', upstream='spell_group_spell', columns=[
         dict(name='spell_group_id', sql='mediumint(8) unsigned', key=True, default='0', null=False, src=['Id']),
@@ -1420,6 +1450,7 @@ TABLES = [
         dict(name='slot', sql='tinyint(3) unsigned', key=False, default='0', null=False, src=['slot']),
         dict(name='extended_cost', sql='mediumint(8) unsigned', key=False, default='0', null=False, src=['ExtendedCost']),
         dict(name='condition_id', sql='mediumint(8) unsigned', key=False, default='0', null=False, src=['condition_id']),
+        dict(name='comment', sql='text', key=False, default=None, null=True, src=['comments']),
     ]),
     dict(name='vendor_template_item', upstream='npc_vendor_template', columns=[
         dict(name='vendor_template_id', sql='mediumint(8) unsigned', key=True, default='0', null=False, src=['entry']),
@@ -1429,6 +1460,7 @@ TABLES = [
         dict(name='slot', sql='tinyint(3) unsigned', key=False, default='0', null=False, src=['slot']),
         dict(name='extended_cost', sql='mediumint(8) unsigned', key=False, default='0', null=False, src=['ExtendedCost']),
         dict(name='condition_id', sql='mediumint(8) unsigned', key=False, default='0', null=False, src=['condition_id']),
+        dict(name='comment', sql='text', key=False, default=None, null=True, src=['comments']),
     ]),
     dict(name='waypoint_path', upstream='waypoint_path', columns=[
         dict(name='path_id', sql='int(10) unsigned', key=True, default=None, null=False, src=['PathId']),
@@ -1439,6 +1471,7 @@ TABLES = [
         dict(name='orientation', sql='float', key=False, default='100', null=False, src=['Orientation']),
         dict(name='wait_ms', sql='int(10) unsigned', key=False, default='0', null=False, src=['WaitTime']),
         dict(name='script_id', sql='mediumint(8) unsigned', key=False, default='0', null=False, src=['ScriptId']),
+        dict(name='comment', sql='text', key=False, default=None, null=True, src=['Comment']),
     ]),
     dict(name='waypoint_path_name', upstream='waypoint_path_name', columns=[
         dict(name='path_id', sql='int(10) unsigned', key=True, default='0', null=False, src=['PathId']),
@@ -1452,6 +1485,7 @@ TABLES = [
         dict(name='value_3', sql='mediumint(8) unsigned', key=False, default='0', null=False, src=['value3']),
         dict(name='value_4', sql='mediumint(8) unsigned', key=False, default='0', null=False, src=['value4']),
         dict(name='flags', sql='tinyint(3) unsigned', key=False, default='0', null=False, src=['flags']),
+        dict(name='comment', sql='varchar(500)', key=False, default=None, null=True, src=['comments']),
     ]),
     dict(name='world_state_expression', upstream='worldstate_expression', columns=[
         dict(name='id', sql='int(11)', key=True, default=None, null=False, src=['Id']),
@@ -1480,6 +1514,12 @@ TABLES = [
 
 # Columns the database numbers itself (a game master's new spawn or teleport takes the next one).
 AUTO = {('creature_spawn', 'id'), ('gameobject_spawn', 'id'), ('teleport_location', 'id')}
+
+# A column the importer numbers anew, by its table: (column, the upstream columns it counts within, what comes first).
+# A shop shows its wares by their slot; upstream leaves most slots 0 and shows them as its table holds them.
+# Of a greeting's texts with no condition the last one held shows, and a creature's rules are tried as held.
+NUMBERED = {'vendor_item': ('slot', 'entry', 'slot'), 'vendor_template_item': ('slot', 'entry', 'slot'),
+            'gossip_menu': ('position', 'entry', None), 'creature_ai_event': ('position', 'creature_id', None)}
 
 # What is looked up by something else than its key.
 INDEXES = {'creature_spawn': ['def_id', 'map'], 'gameobject_spawn': ['def_id', 'map']}

@@ -63,7 +63,7 @@ def run(fixture, abrupt=False):
     fixture.schemas.append(world_name)
     world = fixture.base["world_database"].rsplit(";", 1)[0] + ";" + world_name
     tables = fixture.query(f"SHOW TABLES FROM `{world_source}`").splitlines()
-    spawn_tables = ("gameobject", "creature")
+    spawn_tables = ("gameobject_spawn", "creature_spawn")
     fixture.query("; ".join(f"CREATE SQL SECURITY INVOKER VIEW `{world_name}`.`{table}` AS "
                             f"SELECT * FROM `{world_source}`.`{table}`" for table in tables if table not in spawn_tables))
     for table in spawn_tables:
@@ -72,7 +72,7 @@ def run(fixture, abrupt=False):
     if abrupt:
         # Both nodes must cache the old placement at startup.
         x, y, z = SIGN_START
-        sign = int(fixture.query("INSERT INTO gameobject (id,map,position_x,position_y,position_z) "
+        sign = int(fixture.query("INSERT INTO gameobject_spawn (def_id,map,x,y,z) "
                                  f"VALUES ({RECOVERY_SIGN},0,{x},{y},{z}); SELECT LAST_INSERT_ID()", world))
     ports = available_ports(5)
     world_ports, peer_ports, auth_port = ports[:2], ports[2:4], ports[4]
@@ -135,15 +135,15 @@ def run(fixture, abrupt=False):
     for spell in (MORTAR_SPELL, DOOR_SPELL, CHEER_SPELL, REBUILD_SPELL, VISUAL_CHANNEL):
         fixture.query(f"INSERT INTO character_spell (guid, spell) SELECT guid, {spell} FROM characters "
                       f"WHERE name = '{caster}'", characters)
-    before = {table: int(fixture.query(f"SELECT MAX(guid) FROM {table}", world)) for table in spawn_tables}
+    before = {table: int(fixture.query(f"SELECT MAX(id) FROM {table}", world)) for table in spawn_tables}
     client("spawner", 2, "MORTARSPAWN", f"login:{spawner}", f"cmd:.gobject spawn {MORTAR} 1",
            f"cmd:.gobject spawn {DOOR} 1", f"cmd:.npc spawn {RACER}", f"cmd:.npc spawn {GOLEM}",
            f"cmd:.npc spawn {GUARDIAN}", "drop")
     spawned = {}
-    for entry, table, high in ((MORTAR, "gameobject", 0xF110), (DOOR, "gameobject", 0xF110),
-                               (RACER, "creature", 0xF130), (GOLEM, "creature", 0xF130),
-                               (GUARDIAN, "creature", 0xF130)):
-        row = fixture.query(f"SELECT guid FROM {table} WHERE guid > {before[table]} AND id={entry}", world)
+    for entry, table, high in ((MORTAR, "gameobject_spawn", 0xF110), (DOOR, "gameobject_spawn", 0xF110),
+                               (RACER, "creature_spawn", 0xF130), (GOLEM, "creature_spawn", 0xF130),
+                               (GUARDIAN, "creature_spawn", 0xF130)):
+        row = fixture.query(f"SELECT id FROM {table} WHERE id > {before[table]} AND def_id={entry}", world)
         if not row:
             raise RuntimeError(f"the worker's GM did not spawn {table} {entry}")
         spawned[entry] = (high << 48) | (entry << 24) | int(row)
@@ -171,22 +171,22 @@ def run(fixture, abrupt=False):
                      f"[creature aura] {spawned[GUARDIAN]:#018x} ended {VISUAL_CHANNEL}"):
         if player_output.count(expected) != 1:
             raise RuntimeError(f"expected one '{expected}', got {player_output.count(expected)}")
-    npc = fixture.query(f"SELECT guid FROM creature WHERE guid > {before['creature']} AND id={NPC_CASTER}", world)
+    npc = fixture.query(f"SELECT id FROM creature_spawn WHERE id > {before['creature_spawn']} AND def_id={NPC_CASTER}", world)
     if (not npc or f"[spell go] {REBUILD_SPELL} by {int(npc)}" not in npc_output
             or npc_output.count(f"[creature aura] {spawned[GOLEM]:#018x} received {REBUILD_SPELL}") != 1):
         raise RuntimeError("the node 1 creature's channel did not reach the golem on node 2")
-    mortars = fixture.query(f"SELECT guid FROM gameobject WHERE guid > {before['gameobject']} AND id={MORTAR}", world)
+    mortars = fixture.query(f"SELECT id FROM gameobject_spawn WHERE id > {before['gameobject_spawn']} AND def_id={MORTAR}", world)
     if len(mortars.splitlines()) != 2:
         raise RuntimeError("both nodes' saved mortars should have distinct database IDs")
     local_mortar = next(int(row) for row in mortars.splitlines() if int(row) != (spawned[MORTAR] & 0xFFFFFF))
-    fixture.query(f"UPDATE gameobject SET spawntimesecsmax = 987 WHERE guid = {local_mortar}", world)
+    fixture.query(f"UPDATE gameobject_spawn SET respawn_max_seconds = 987 WHERE id = {local_mortar}", world)
     client("edit-mortar", 1, "MORTARCASTER", f"login:{caster}", "cmd:.gobject select", "cmd:.gobject rotate x 90", "drop")
     rotation, respawn = fixture.query(
-        f"SELECT rotation0, spawntimesecsmax FROM gameobject WHERE guid = {local_mortar}", world).split()
+        f"SELECT rotation_0, respawn_max_seconds FROM gameobject_spawn WHERE id = {local_mortar}", world).split()
     if not 1.5 < float(rotation) < 1.6 or int(respawn) != 987:
         raise RuntimeError("rotating the mortar must keep its ID and the rest of the saved row")
     client("delete-mortar", 1, "MORTARCASTER", f"login:{caster}", "cmd:.gobject select", "cmd:.gobject delete", "drop")
-    if fixture.query(f"SELECT guid FROM gameobject WHERE guid = {local_mortar}", world):
+    if fixture.query(f"SELECT id FROM gameobject_spawn WHERE id = {local_mortar}", world):
         raise RuntimeError("the GM's delete must remove the mortar's saved row")
 
     guardian = spawned[GUARDIAN] & 0xFFFFFF
@@ -218,7 +218,7 @@ def run(fixture, abrupt=False):
                         "cmd:.gobject info", port(0, (*target_at, 200)), "drop")
         check_sign(edited)
         position_x, position_y, position_z, rotation_x = map(float, fixture.query(
-            f"SELECT position_x,position_y,position_z,rotation0 FROM gameobject WHERE guid = {sign}", world).split())
+            f"SELECT x,y,z,rotation_0 FROM gameobject_spawn WHERE id = {sign}", world).split())
         if (position_x, position_y, position_z) != SIGN_END or not math.isclose(rotation_x, math.pi / 2, abs_tol=0.001):
             raise RuntimeError("the worker did not save the sign's new placement")
 

@@ -3079,7 +3079,13 @@ unittest
             d.player.spells ~= opening;
             d.party[0].write(Opcode.CMSG_CAST_SPELL, request.data);
             d.run(6.seconds);
-            auto claimed = chest.loot.itemInSlot(2); // first equipment slot
+            // The first piece of equipment, wherever the food and potions are among it.
+            typeof(chest.loot.itemInSlot(0)) claimed;
+            foreach (ubyte slot; 0 .. cast(ubyte) chest.loot.items.length)
+                if (auto item = chest.loot.itemInSlot(slot))
+                    if (claimed is null && item.itemId != 8766 && item.itemId != 8952 && item.itemId != 13444
+                        && item.itemId != 13446)
+                        claimed = item;
             assert(claimed !is null);
             const itemId = claimed.itemId;
             d.party[0].write(Opcode.CMSG_AUTOSTORE_LOOT_ITEM, ClientLootSlot(claimed.slot));

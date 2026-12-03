@@ -17,12 +17,12 @@ COOLDOWN = 34
 
 
 def run(fixture, phase, standing):
-    world = fixture.world_with_writable_tables("quest_template", "creature_questrelation", "dbscripts_on_quest_start",
-                                               "gameobject")
+    world = fixture.world_with_writable_tables("quest", "quest_starter_creature", "db_script",
+                                               "gameobject_spawn")
 
     def position(entry):
-        guid, *at = fixture.query(f"SELECT guid,position_x,position_y,position_z FROM creature "
-                                  f"WHERE id={entry} AND map=0 ORDER BY guid LIMIT 1", world).split()
+        guid, *at = fixture.query(f"SELECT id,x,y,z FROM creature_spawn "
+                                  f"WHERE def_id={entry} AND map=0 ORDER BY id LIMIT 1", world).split()
         return int(guid), tuple(map(float, at))
 
     giver, (sx, sy, sz) = position(ACTOR)
@@ -32,19 +32,19 @@ def run(fixture, phase, standing):
         quest, spawn = SCRIPT + index, SPAWN + index
         destinations[quest] = (x + 3, y, z)
         despawn_after = 2000 if standing else 12000
-        spawn_step = "" if standing else f"({quest},2000,0,9,{spawn},90,0,0,'Temporary native quest object'), "
+        spawn_step = "" if standing else f"('quest_start', 0, {quest},2000,0,9,{spawn},90,0,0,'Temporary native quest object'), "
         respawn = COOLDOWN if standing else -90
         fixture.query("CREATE TEMPORARY TABLE despawn_quest LIKE quest_template; "
-                      f"INSERT INTO despawn_quest SELECT * FROM quest_template WHERE entry={QUEST}; "
-                      f"UPDATE despawn_quest SET entry={quest},StartScript={quest},PrevQuestId=0,NextQuestId=0, "
-                      "NextQuestInChain=0,ExclusiveGroup=0; INSERT INTO quest_template SELECT * FROM despawn_quest; "
-                      f"INSERT INTO creature_questrelation (id,quest) VALUES ({ACTOR},{quest}); "
-                      "INSERT INTO dbscripts_on_quest_start "
-                      "(id,delay,priority,command,datalong,datalong2,search_radius,data_flags,comments) "
-                      f"VALUES {spawn_step}({quest},{despawn_after},0,40,0,0,{spawn},17,'Despawn the object'), "
-                      f"({quest},{despawn_after},1,1,23,0,0,0,'Emote after despawn'); "
-                      "INSERT INTO gameobject (guid,id,map,position_x,position_y,position_z,rotation3,"
-                      f"spawntimesecsmin,spawntimesecsmax) VALUES ({spawn},{OBJECT},0,{x + 3},{y},{z},1,{respawn},{respawn})",
+                      f"INSERT INTO despawn_quest SELECT * FROM quest WHERE id={QUEST}; "
+                      f"UPDATE despawn_quest SET id={quest},start_script={quest},prev_quest_id=0,next_quest_id=0, "
+                      "next_quest_in_chain=0,exclusive_group=0; INSERT INTO quest SELECT * FROM despawn_quest; "
+                      f"INSERT INTO quest_starter_creature (creature_def_id,quest_id) VALUES ({ACTOR},{quest}); "
+                      "INSERT INTO db_script "
+                      "(kind, step, id,delay,priority,command,data_long_1,data_long_2,search_radius,data_flags,comment) "
+                      f"VALUES {spawn_step}('quest_start', 1, {quest},{despawn_after},0,40,0,0,{spawn},17,'Despawn the object'), "
+                      f"('quest_start', 2, {quest},{despawn_after},1,1,23,0,0,0,'Emote after despawn'); "
+                      "INSERT INTO gameobject_spawn (id,def_id,map,x,y,z,rotation_3,"
+                      f"respawn_min_seconds,respawn_max_seconds) VALUES ({spawn},{OBJECT},0,{x + 3},{y},{z},1,{respawn},{respawn})",
                       world)
     characters, names, leader, client, nodes, _ = start_cluster(fixture, new_party=True, world=world)
     sender, receiver, quest = different_workers(fixture, (sx + 1, sy, sz), destinations)

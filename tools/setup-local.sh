@@ -31,7 +31,7 @@ done
 
 existing=$(sudo mariadb -NBe "
     SELECT SCHEMA_NAME FROM information_schema.SCHEMATA
-    WHERE SCHEMA_NAME IN ('classicrealmd', 'classiccharacters', 'classicmangos');
+    WHERE SCHEMA_NAME IN ('classicrealmd', 'classiccharacters', 'classicmangos', 'classicworld');
     SELECT User FROM mysql.user WHERE User='mangos' AND Host='127.0.0.1';
 ")
 if [ -n "$existing" ]; then
@@ -56,7 +56,7 @@ sudo mariadb <<SQL
 CREATE USER 'mangos'@'127.0.0.1' IDENTIFIED BY '${db_password}';
 GRANT ALL PRIVILEGES ON classicrealmd.* TO 'mangos'@'127.0.0.1';
 GRANT ALL PRIVILEGES ON classiccharacters.* TO 'mangos'@'127.0.0.1';
-GRANT ALL PRIVILEGES ON classicmangos.* TO 'mangos'@'127.0.0.1';
+GRANT ALL PRIVILEGES ON classicworld.* TO 'mangos'@'127.0.0.1';
 SQL
 
 mv -- "$config_dir"/*.json .

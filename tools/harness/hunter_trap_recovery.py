@@ -14,9 +14,9 @@ TRAP, PLANT, SPRING = 2561, 1499, 3355
 
 def run(fixture, clean):
     x, y, z = -9459.0, 97.0, 59.0
-    world = fixture.world_with_writable_tables("creature")
-    fixture.query(f"DELETE FROM creature WHERE map=0 AND position_x BETWEEN {x - 75} AND {x + 75} "
-                  f"AND position_y BETWEEN {y - 75} AND {y + 75}", world)
+    world = fixture.world_with_writable_tables("creature_spawn")
+    fixture.query(f"DELETE FROM creature_spawn WHERE map=0 AND x BETWEEN {x - 75} AND {x + 75} "
+                  f"AND y BETWEEN {y - 75} AND {y + 75}", world)
     characters, names, leader, client, nodes, _ = start_cluster(fixture, new_party=True, world=world,
                                                                leader_appearance=(3, 3))
     fixture.query(f"UPDATE characters SET map=0,position_x={x},position_y={y},position_z={z} WHERE guid={leader}",

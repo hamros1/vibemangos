@@ -21,7 +21,7 @@ def run(fixture, clean, after_summon, retry_actor_db, killed_actor, summon_commi
         writable += ["creature_spawn_data_template", "dbscripts_on_relay"]
     world = fixture.world_with_writable_tables(*writable)
     guid, map_id, x, y, z = fixture.query(
-        f"SELECT guid,map,position_x,position_y,position_z FROM creature WHERE id={ACTOR} ORDER BY guid LIMIT 1",
+        f"SELECT id,map,x,y,z FROM creature_spawn WHERE def_id={ACTOR} ORDER BY id LIMIT 1",
         world).split()
     script = 8_910_004
     checkpoint_prefix = struct.pack("<BI", QUEST_START, script).hex()
@@ -31,23 +31,23 @@ def run(fixture, clean, after_summon, retry_actor_db, killed_actor, summon_commi
     summon_ms = 36000 if summon_commit == "after" else 60000
     buddy_entry, search_radius = (SUMMON, 30) if summon_commit else (0, 0)
     fixture.query(
-        f"UPDATE quest_template SET StartScript={script} WHERE entry={QUEST}; "
-        "INSERT INTO dbscripts_on_quest_start "
-        "(id,delay,priority,command,datalong,datalong2,x,y,z,buddy_entry,search_radius,comments) "
-        f"VALUES ({script},0,0,1,66,0,0,0,0,0,0,'Recovery first step'),"
-        f"({script},{summon_delay},1,10,{SUMMON},{summon_ms},{float(x) + 4},{y},{z},0,0,'Recovery summon'),"
-        f"({script},12000,2,1,23,0,0,0,0,{buddy_entry},{search_radius},'Recovery last step')", world)
+        f"UPDATE quest SET start_script={script} WHERE id={QUEST}; "
+        "INSERT INTO db_script "
+        "(kind, step, id,delay,priority,command,data_long_1,data_long_2,x,y,z,buddy_creature_def_id,search_radius,comment) "
+        f"VALUES ('quest_start', 1, {script},0,0,1,66,0,0,0,0,0,0,'Recovery first step'),"
+        f"('quest_start', 2, {script},{summon_delay},1,10,{SUMMON},{summon_ms},{float(x) + 4},{y},{z},0,0,'Recovery summon'),"
+        f"('quest_start', 3, {script},12000,2,1,23,0,0,0,0,{buddy_entry},{search_radius},'Recovery last step')", world)
     if summon_commit:
         relay = script + 1
         relay_prefix = struct.pack("<BI", 3, relay).hex()  # DbScriptType.relay
         relay_row = f"FROM dmangos_outdoor_script WHERE realm=1 AND state LIKE '{relay_prefix}%'"
-        fixture.query(f"INSERT INTO creature_spawn_data_template (Entry,Name,RelayId) "
+        fixture.query(f"INSERT INTO creature_spawn_data_def (id,name,relay_id) "
                       f"VALUES ({relay},'Recovery summon relay',{relay}); "
-                      f"INSERT INTO dbscripts_on_relay (id,delay,command,datalong,comments) "
-                      f"VALUES ({relay},7000,1,24,'Recovery summon emote'); "
-                      f"UPDATE dbscripts_on_quest_start SET dataint4={relay} WHERE id={script} AND command=10", world)
+                      f"INSERT INTO db_script (kind, step, id,delay,command,data_long_1,comment) "
+                      f"VALUES ('relay', 1, {relay},7000,1,24,'Recovery summon emote'); "
+                      f"UPDATE db_script SET data_int_4={relay} WHERE kind = 'quest_start' AND id={script} AND command=10", world)
     characters, names, leader, client, nodes, _ = start_cluster(fixture, new_party=True, world=world)
-    previous = int(fixture.query(f"SELECT PrevQuestId FROM quest_template WHERE entry={QUEST}", world))
+    previous = int(fixture.query(f"SELECT prev_quest_id FROM quest WHERE id={QUEST}", world))
     fixture.query(f"INSERT INTO character_queststatus (guid,quest,status,rewarded) VALUES ({leader},{previous},1,1)",
                   characters)
     player_x = float(x) + 1
@@ -189,22 +189,22 @@ def run(fixture, clean, after_summon, retry_actor_db, killed_actor, summon_commi
 
 def run_credit(fixture, credit):
     fixture.base["player_save_interval"] = 2
-    world = fixture.world_with_writable_tables("quest_template", "dbscripts_on_quest_start")
+    world = fixture.world_with_writable_tables("quest", "db_script")
     guid, map_id, x, y, z = fixture.query(
-        f"SELECT guid,map,position_x,position_y,position_z FROM creature WHERE id={ACTOR} ORDER BY guid LIMIT 1",
+        f"SELECT id,map,x,y,z FROM creature_spawn WHERE def_id={ACTOR} ORDER BY id LIMIT 1",
         world).split()
     script, entry = 8_910_005, 6
     explore = credit == "explore"
     command, data = (7, QUEST) if explore else (8, entry)
-    following_step = "" if explore else f",({script},6000,2,1,23,'Credit ending emote')"
+    following_step = "" if explore else f",('quest_start', 3, {script},6000,2,1,23,'Credit ending emote')"
     fixture.query(
-        f"UPDATE quest_template SET StartScript={script}, SpecialFlags={2 if explore else 0}, "
-        f"ReqCreatureOrGOId1={0 if explore else entry}, ReqCreatureOrGOCount1={0 if explore else 2} WHERE entry={QUEST}; "
-        "INSERT INTO dbscripts_on_quest_start (id,delay,priority,command,datalong,comments) "
-        f"VALUES ({script},0,0,1,66,'Credit starting emote'),"
-        f"({script},6000,1,{command},{data},'Delayed quest credit'){following_step}", world)
+        f"UPDATE quest SET start_script={script}, special_flags={2 if explore else 0}, "
+        f"required_npc_or_gameobject_1={0 if explore else entry}, required_npc_or_gameobject_count_1={0 if explore else 2} WHERE id={QUEST}; "
+        "INSERT INTO db_script (kind, step, id,delay,priority,command,data_long_1,comment) "
+        f"VALUES ('quest_start', 1, {script},0,0,1,66,'Credit starting emote'),"
+        f"('quest_start', 2, {script},6000,1,{command},{data},'Delayed quest credit'){following_step}", world)
     characters, names, leader, client, nodes, _ = start_cluster(fixture, new_party=True, world=world)
-    previous = int(fixture.query(f"SELECT PrevQuestId FROM quest_template WHERE entry={QUEST}", world))
+    previous = int(fixture.query(f"SELECT prev_quest_id FROM quest WHERE id={QUEST}", world))
     player_x = float(x) + 1
     fixture.query(f"INSERT INTO character_queststatus (guid,quest,status,rewarded) VALUES ({leader},{previous},1,1); "
                   f"UPDATE characters SET map={map_id},position_x={player_x},position_y={y},position_z={z} "

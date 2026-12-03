@@ -5,7 +5,7 @@
 #   tools/harness/setup.sh SOURCE_DATADIR [--force]
 #
 # SOURCE_DATADIR is a MariaDB data directory with the tested client version's three databases (for 1.12:
-# classicrealmd, classiccharacters and classicmangos), for example a dev server's. It is copied as files, so the
+# classicrealmd, classiccharacters and classicmangos, CMaNGOS's world, from which ours is built), for example a dev server's. It is copied as files, so the
 # server using it must be stopped while the copy is made; the script refuses otherwise. --force replaces an
 # existing harness database.
 set -e
@@ -15,7 +15,7 @@ SRC="$(cd "$1" && pwd)"; FORCE="$2"
 [ -x "$MARIADB_ROOT/usr/sbin/mariadbd" ] || { echo "no mariadbd under MARIADB_ROOT ($MARIADB_ROOT)" >&2; exit 1; }
 [ -n "$MYSQL_LIB" ] || { echo "no libmariadb.so.3 under MARIADB_ROOT" >&2; exit 1; }
 [ -d "$CLIENT_DATA/dbc" ] || { echo "no extracted client data at CLIENT_DATA ($CLIENT_DATA)" >&2; exit 1; }
-for db in "$LOGIN_DB_NAME" "$CHARACTER_DB_NAME" "$WORLD_DB_NAME"; do
+for db in "$LOGIN_DB_NAME" "$CHARACTER_DB_NAME" "$UPSTREAM_DB_NAME"; do
     [ -d "$SRC/$db" ] || { echo "$SRC has no $db database" >&2; exit 1; }
 done
 # A data directory a running server has open cannot be copied safely.

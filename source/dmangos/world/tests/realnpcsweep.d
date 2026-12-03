@@ -116,9 +116,9 @@ NpcSpell[] npcSpells(const WorldData data)
     // EventAI: the cast action (11), its spell, its flags.
     enum eaiCast = 11, eaiRelay = 53;
     uint[][uint] relayCreatures; // relay script -> the creatures whose EventAI starts it
-    foreach (row; db.query!("SELECT creature_id, action1_type, action1_param1, action1_param3, action1_param2, "
-            ~ "action2_type, action2_param1, action2_param3, action2_param2, action3_type, action3_param1, "
-            ~ "action3_param3, action3_param2 FROM creature_ai_scripts")())
+    foreach (row; db.query!("SELECT creature_def_id, action_1_type, action_1_param_1, action_1_param_3, action_1_param_2, "
+            ~ "action_2_type, action_2_param_1, action_2_param_3, action_2_param_2, action_3_type, action_3_param_1, "
+            ~ "action_3_param_3, action_3_param_2 FROM creature_ai_event")())
         foreach (k; 0 .. 3)
         {
             const type = positive(row, 1 + 4 * k), param = positive(row, 2 + 4 * k);
@@ -129,9 +129,9 @@ NpcSpell[] npcSpells(const WorldData data)
         }
     // Spell lists: by the creatures whose `SpellList` names the list (else the entry its id is a hundred times).
     uint[][uint] listCreatures;
-    foreach (row; db.query!"SELECT Entry, SpellList FROM creature_template WHERE SpellList <> 0"())
+    foreach (row; db.query!"SELECT id, spell_list FROM creature_def WHERE spell_list <> 0"())
         listCreatures[positive(row, 1)] ~= positive(row, 0);
-    foreach (row; db.query!"SELECT Id, SpellId FROM creature_spell_list ORDER BY Id, Position"())
+    foreach (row; db.query!"SELECT id, spell_id FROM creature_spell_list ORDER BY id, position"())
     {
         const list = positive(row, 0), spell = positive(row, 1);
         if (auto who = list in listCreatures)
@@ -147,34 +147,34 @@ NpcSpell[] npcSpells(const WorldData data)
                 foreach (spell; spells)
                     add(spell, entry, "script", 0);
     // The template's (a pet's, a totem's, a charmed creature's bar).
-    foreach (row; db.query!("SELECT entry, spell1, spell2, spell3, spell4, spell5, spell6, spell7, spell8, spell9, "
-            ~ "spell10 FROM creature_template_spells")())
+    foreach (row; db.query!("SELECT creature_def_id, spell_1, spell_2, spell_3, spell_4, spell_5, spell_6, spell_7, spell_8, spell_9, "
+            ~ "spell_10 FROM creature_def_spells")())
         foreach (k; 1 .. 11)
             add(positive(row, k), positive(row, 0), "template", 0);
     // Database scripts: by the creature each runs on (its buddy, if the buddy is the source).
     {
         enum uint castTriggered = 0x02, buddyAsTarget = 0x01, reverseDirection = 0x02;
         uint[][uint] movementCreatures, questStarters, questEnders, gossipCreatures;
-        foreach (row; db.query!"SELECT Entry, ScriptId FROM creature_movement_template WHERE ScriptId <> 0"())
+        foreach (row; db.query!"SELECT creature_def_id, script_id FROM creature_def_waypoint WHERE script_id <> 0"())
             movementCreatures[positive(row, 1)] ~= positive(row, 0);
-        foreach (row; db.query!("SELECT c.id, m.ScriptId FROM creature_movement m JOIN creature c ON c.guid = m.Id "
-                ~ "WHERE m.ScriptId <> 0")())
+        foreach (row; db.query!("SELECT c.def_id, m.script_id FROM creature_spawn_waypoint m JOIN creature_spawn c ON c.id = m.creature_spawn_id "
+                ~ "WHERE m.script_id <> 0")())
             movementCreatures[positive(row, 1)] ~= positive(row, 0);
-        foreach (row; db.query!("SELECT r.id, q.StartScript FROM creature_questrelation r JOIN quest_template q "
-                ~ "ON q.entry = r.quest WHERE q.StartScript <> 0")())
+        foreach (row; db.query!("SELECT r.creature_def_id, q.start_script FROM quest_starter_creature r JOIN quest q "
+                ~ "ON q.id = r.quest_id WHERE q.start_script <> 0")())
             questStarters[positive(row, 1)] ~= positive(row, 0);
-        foreach (row; db.query!("SELECT r.id, q.CompleteScript FROM creature_involvedrelation r JOIN quest_template q "
-                ~ "ON q.entry = r.quest WHERE q.CompleteScript <> 0")())
+        foreach (row; db.query!("SELECT r.creature_def_id, q.complete_script FROM quest_finisher_creature r JOIN quest q "
+                ~ "ON q.id = r.quest_id WHERE q.complete_script <> 0")())
             questEnders[positive(row, 1)] ~= positive(row, 0);
-        foreach (row; db.query!("SELECT t.Entry, g.script_id FROM gossip_menu g JOIN creature_template t "
-                ~ "ON t.GossipMenuId = g.entry WHERE g.script_id <> 0 UNION SELECT t.Entry, o.action_script_id "
-                ~ "FROM gossip_menu_option o JOIN creature_template t ON t.GossipMenuId = o.menu_id "
+        foreach (row; db.query!("SELECT t.id, g.script_id FROM gossip_menu g JOIN creature_def t "
+                ~ "ON t.gossip_menu_id = g.menu_id WHERE g.script_id <> 0 UNION SELECT t.id, o.action_script_id "
+                ~ "FROM gossip_menu_option o JOIN creature_def t ON t.gossip_menu_id = o.menu_id "
                 ~ "WHERE o.action_script_id <> 0")())
             gossipCreatures[positive(row, 1)] ~= positive(row, 0);
-        void scripts(string table)(uint[] delegate(uint id) creaturesOf)
+        void scripts(string kind)(uint[] delegate(uint id) creaturesOf)
         {
-            foreach (row; db.query!("SELECT id, datalong, buddy_entry, data_flags, dataint, dataint2, dataint3, "
-                    ~ "dataint4 FROM " ~ table ~ " WHERE command = 15")())
+            foreach (row; db.query!("SELECT id, data_long_1, buddy_creature_def_id, data_flags, data_int_1, data_int_2, data_int_3, "
+                    ~ "data_int_4 FROM db_script WHERE kind = '" ~ kind ~ "' AND command = 15")())
             {
                 const id = positive(row, 0), buddy = positive(row, 2), flags = positive(row, 3);
                 // CMaNGOS: a buddy found is the source (unless it is the target), the two swapped by
@@ -196,16 +196,16 @@ NpcSpell[] npcSpells(const WorldData data)
             }
         }
         uint[] none(uint) { return null; }
-        scripts!"dbscripts_on_creature_movement"(id => id in movementCreatures ? movementCreatures[id] : null);
-        scripts!"dbscripts_on_creature_death"(id => [id]);
-        scripts!"dbscripts_on_quest_start"(id => id in questStarters ? questStarters[id] : null);
-        scripts!"dbscripts_on_quest_end"(id => id in questEnders ? questEnders[id] : null);
-        scripts!"dbscripts_on_gossip"(id => id in gossipCreatures ? gossipCreatures[id] : null);
-        scripts!"dbscripts_on_relay"(id => id in relayCreatures ? relayCreatures[id] : null);
-        scripts!"dbscripts_on_event"(&none);
-        scripts!"dbscripts_on_spell"(&none);
-        scripts!"dbscripts_on_go_use"(&none);
-        scripts!"dbscripts_on_go_template_use"(&none);
+        scripts!"creature_movement"(id => id in movementCreatures ? movementCreatures[id] : null);
+        scripts!"creature_death"(id => [id]);
+        scripts!"quest_start"(id => id in questStarters ? questStarters[id] : null);
+        scripts!"quest_end"(id => id in questEnders ? questEnders[id] : null);
+        scripts!"gossip"(id => id in gossipCreatures ? gossipCreatures[id] : null);
+        scripts!"relay"(id => id in relayCreatures ? relayCreatures[id] : null);
+        scripts!"event"(&none);
+        scripts!"spell"(&none);
+        scripts!"gameobject_use"(&none);
+        scripts!"gameobject_def_use"(&none);
     }
     auto spells = found.values;
     spells.sort!((a, b) => a.id < b.id);

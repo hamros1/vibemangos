@@ -15,12 +15,12 @@ TARGET = 38  # Defias Thug
 
 def run(fixture, channeled, native_enemy):
     spell = 10 if channeled else 26573  # Blizzard or Consecration
-    world = fixture.world_with_writable_tables("spell_template", "creature")
-    guid, x, y, z = fixture.query(f"SELECT guid,position_x,position_y,position_z FROM creature WHERE map=0 "
-                                  f"AND id={TARGET} ORDER BY guid LIMIT 1", world).split()
+    world = fixture.world_with_writable_tables("spell_override", "creature_spawn")
+    guid, x, y, z = fixture.query(f"SELECT id,x,y,z FROM creature_spawn WHERE map=0 "
+                                  f"AND def_id={TARGET} ORDER BY id LIMIT 1", world).split()
     x = float(x) + 1
-    fixture.query(f"UPDATE spell_template SET DurationIndex=18 WHERE Id={spell}; "
-                  f"UPDATE creature SET MovementType=0,spawndist=0 WHERE guid={guid}", world)
+    fixture.query(f"UPDATE spell_override SET duration_index=18 WHERE id={spell}; "
+                  f"UPDATE creature_spawn SET movement_type=0,wander_distance=0 WHERE id={guid}", world)
     characters, names, leader, client, nodes, _ = start_cluster(fixture, new_party=True, world=world)
     fixture.query(f"UPDATE characters SET map=0,position_x={x},position_y={y},position_z={z} WHERE guid={leader}",
                   characters)

@@ -14,9 +14,9 @@ CREATURE, LOOT = 448, 8_910_002
 
 
 def run(fixture):
-    world = fixture.world_with_writable_tables("creature", "creature_template", "creature_loot_template")
-    fixture.query(f"UPDATE creature_template SET LootId={LOOT}, MinLootGold=0, MaxLootGold=0 "
-                  f"WHERE Entry={CREATURE}; INSERT INTO creature_loot_template (entry,item) VALUES ({LOOT},{PRIZE})",
+    world = fixture.world_with_writable_tables("creature_spawn", "creature_def", "loot")
+    fixture.query(f"UPDATE creature_def SET loot_id={LOOT}, loot_min_copper=0, loot_max_copper=0 "
+                  f"WHERE id={CREATURE}; INSERT INTO loot (source, loot_id,item_id) VALUES ('creature', {LOOT},{PRIZE})",
                   world)
     characters, names, leader, client, nodes, _ = start_cluster(fixture, new_party=True, world=world)
     member = int(fixture.query(f"SELECT guid FROM characters WHERE name='{names[1]}'", characters))

@@ -38,6 +38,13 @@ PER_EFFECT = ('Effect EffectApplyAuraName EffectBasePoints EffectBaseDice Effect
               'EffectPointsPerComboPoint EffectItemType EffectImplicitTargetA1').split()
 
 
+def ours(column):
+    """The column of our `spell_override` for CMaNGOS's `column` (tools/world/schema.py); none is an empty text."""
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'world'))
+    from translate import TABLES
+    return TABLES['spell_template'][1].get(column, "''")
+
+
 def query(mysql, sql):
     out = subprocess.run(mysql + ['-B', '-N', '-e', sql], check=True, capture_output=True, text=True).stdout
     return [line.split('\t') for line in out.splitlines() if line]
@@ -82,7 +89,7 @@ class Data:
         cols = COLUMNS + [c + str(i) if not c.endswith('A1') else 'EffectImplicitTargetA' + str(i)
                           for c in PER_EFFECT for i in (1, 2, 3)]
         self.spells = {}
-        for row in query(mysql, 'SELECT %s FROM spell_template' % ', '.join(cols)):
+        for row in query(mysql, 'SELECT %s FROM spell_override' % ', '.join(ours(c) for c in cols)):
             d = dict(zip(cols, row))
             s = {k: (d[k] if k in ('SpellName', 'Rank1') else number(d[k]))
                  for k in COLUMNS}
@@ -110,8 +117,8 @@ class Data:
                     self.spell_class.setdefault(r[2], name)
         tabs = {r[0]: r[12] for r in dbc(os.path.join(dbc_dir, 'TalentTab.dbc'))[0]}
         self.talents = {}
-        learnable = {int(r[0]) for r in query(mysql, 'SELECT spell FROM npc_trainer UNION SELECT spell FROM '
-                                              'npc_trainer_template UNION SELECT Spell FROM playercreateinfo_spell')}
+        learnable = {int(r[0]) for r in query(mysql, 'SELECT spell_id FROM trainer_spell UNION SELECT spell_id FROM '
+                                              'trainer_template_spell UNION SELECT spell FROM player_create_spell')}
         for r in dbc(os.path.join(dbc_dir, 'Talent.dbc'))[0]:
             mask = tabs.get(r[1], 0)
             for spell in r[4:13]:
