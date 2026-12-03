@@ -137,7 +137,8 @@ final class Dungeons
             return env.worldDatabase.loadBattlegroundData(cast(uint) player).instance;
         auto group = world.groups.of(player);
         const heroic = heroicFor(player, mapId), key = bindKey(mapId, heroic);
-        const raid = env.clientData.maps.lookup(mapId).isRaid || heroic; // (a heroic copy locks out as a raid's does)
+        // (a heroic copy locks out as a raid's does once its first boss dies: `lockHeroicCopy`)
+        const raid = env.clientData.maps.lookup(mapId).isRaid;
         uint chosen = boundInstance(player, mapId);
         const fresh = chosen == 0;
         if (fresh)
@@ -177,11 +178,12 @@ final class Dungeons
     uint boundInstance(ulong player, uint mapId)
     {
         const heroic = heroicFor(player, mapId), key = bindKey(mapId, heroic);
-        const raid = env.clientData.maps.lookup(mapId).isRaid || heroic;
+        const raid = env.clientData.maps.lookup(mapId).isRaid;
         auto group = world.groups.of(player);
-        if (raid)
-            if (auto bound = key in playerBinds.get(player, null))
-                if (*bound in instances)
+        // its own lockout first: a raid's, a heroic copy's whose first boss died
+        if (auto bound = key in playerBinds.get(player, null))
+            if (auto state = *bound in instances)
+                if (raid || (heroic && state.resetAt))
                     return *bound;
         if (group !is null)
             if (auto bound = key in groupBinds.get(group.leader, null))
@@ -254,7 +256,8 @@ final class Dungeons
         if (group is null)
             return false;
         const mine = playerBinds.get(player, null).get(key, 0), theirs = groupBinds.get(group.leader, null).get(key, 0);
-        return mine && theirs && mine != theirs && mine in instances && theirs in instances;
+        return mine && theirs && mine != theirs && mine in instances && theirs in instances
+            && (entry.isRaid || instances[mine].resetAt); // (a heroic copy: once its first boss died)
     }
 
     /// The instances saved: their rows, binds and dead, read at start-up.
@@ -314,6 +317,30 @@ final class Dungeons
         while (t <= now)
             t += period;
         return t;
+    }
+
+    /**
+     * 2.4.3: a creature that binds (`CREATURE_EXTRA_FLAG_INSTANCE_BIND`) died in heroic copy `instance`: the copy
+     * is locked till its daily reset, and each player in it bound to it for good (CMaNGOS-tbc
+     * `DungeonMap::PermBindAllPlayers`). Before that a heroic copy resets as a normal dungeon's does.
+     */
+    package(dmangos.world) void lockHeroicCopy(uint instance, Map there)
+    {
+        import dmangos.log : info;
+
+        auto state = instance in instances;
+        if (state is null || !state.heroic || state.resetAt)
+            return;
+        state.resetAt = raidResetAt(state.mapId);
+        env.worldDatabase.saveInstance(instance, state.mapId, state.resetAt, 1);
+        const key = bindKey(state.mapId, true);
+        foreach (inhabitant; there.playersNow())
+        {
+            const player = inhabitant.character.guid;
+            playerBinds.require(player, null)[key] = instance;
+            env.worldDatabase.saveInstanceBind(false, cast(uint) player, instance, true);
+        }
+        info!"heroic instance %s of map %s locked till %s"(instance, state.mapId, state.resetAt);
     }
 
     /// When copy `instance` resets (Unix time); 0 for none (a dungeon, or not a copy known here).
@@ -939,10 +966,11 @@ final class Dungeons
             binds = player in playerBinds;
         if (binds is null)
             return;
-        foreach (mapId, id; (*binds).dup)
+        foreach (key, id; (*binds).dup)
         {
-            const entry = env.clientData.maps.lookup(mapId); // (none for a heroic bind's key: kept as a raid's is)
-            if (entry is null || entry.isRaid || !hostsDungeon(mapId))
+            const mapId = key & ~heroicBind;
+            const entry = env.clientData.maps.lookup(mapId);
+            if (entry is null || entry.isRaid || !hostsDungeon(mapId) || instanceResetAt(id)) // (a locked heroic copy too)
                 continue;
             if (auto m = instanceMaps.get(id, null))
                 if (m.population > 0)

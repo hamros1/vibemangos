@@ -75,6 +75,14 @@ final class DeadCreatures
                             instanceDeathDeadline(*state, creature));
                     }
                     world.recovery.discardDungeonFight(creature.instanceId, guid);
+                    static if (imported!"dmangos.clientversion".isTbc) // a heroic copy's first boss: locked
+                    {
+                        import dmangos.world.creatures.creature : CreatureExtraFlag;
+
+                        if (state.heroic && (creature.template_.extraFlags & CreatureExtraFlag.instanceBind))
+                            if (auto there = world.dungeons.instanceMap(creature.instanceId))
+                                world.dungeons.lockHeroicCopy(creature.instanceId, there);
+                    }
                 }
             // What the script makes of the death is a checkpoint: the death is queued already, and a crash between
             // the two writes would leave the creature dead but its encounter waiting on it (a door shut for good).
