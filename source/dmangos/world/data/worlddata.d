@@ -1040,13 +1040,16 @@ final class WorldData
                 scriptTextSounds[row.get!int(0)] = row.get!uint(5);
         }
         foreach (row; world.query!("SELECT map, " ~ (imported!"dmangos.clientversion".isTbc ? "-1, 0, 0" : "ghostEntranceMap, ghostEntranceX, ghostEntranceY")
-            ~ ", maxPlayers, reset_delay, mountAllowed FROM instance_template")()) // (2.4.3: no ghost entrances)
+            ~ ", maxPlayers, reset_delay, mountAllowed FROM instance_template")()) // (2.4.3's: from Map.dbc, below)
         {
             if (row.get!uint(6))
                 instanceMountAllowed[row.get!uint(0)] = true;
             if (row.get!uint(5))
                 instanceResetDays[row.get!uint(0)] = row.get!uint(5);
             ghostEntrances[row.get!uint(0)] = GhostEntrance(row.get!int(1), row.get!float(2), row.get!float(3));
+            static if (imported!"dmangos.clientversion".isTbc) // 2.4.3's own `Map.dbc` has them (CMaNGOS-tbc's source)
+                if (const entry = client.maps.lookup(row.get!uint(0)))
+                    ghostEntrances[row.get!uint(0)] = GhostEntrance(entry.ghostMap, entry.ghostX, entry.ghostY);
             if (row.get!uint(4))
                 instanceMaxPlayers[row.get!uint(0)] = row.get!uint(4);
         }

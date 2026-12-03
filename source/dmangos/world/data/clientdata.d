@@ -564,6 +564,8 @@ struct MapEntry
     string[8] name;
     uint linkedZone;
     uint multimapId;
+    int ghostMap = -1;    /// 2.4.3's: where a ghost who died inside is sent (its entrance's map; 1.12: none)
+    float ghostX = 0, ghostY = 0; /// ditto
     uint resetTimeRaid;   /// 2.4.3's: a raid's lockout, in seconds (1.12: none, 0)
     uint resetTimeHeroic; /// 2.4.3's: a heroic dungeon's lockout, in seconds (1.12: none, 0)
     uint expansion;  /// 2.4.3's `addon`: 1 for The Burning Crusade's maps (1.12: none, 0)
@@ -599,7 +601,7 @@ struct MapEntry
     }
 }
 
-enum mapFormat = imported!"dmangos.clientversion".isTbc ? "nxixssssssssxxxxxxxxxxxxxxxixxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxixxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxiixxi" : "nxixssssssssxxxxxxxixxxxxxxxxxxxxxxxxxixxxzzz"; ///
+enum mapFormat = imported!"dmangos.clientversion".isTbc ? "nxixssssssssxxxxxxxxxxxxxxxixxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxixxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxiffiixxi" : "nxixssssssssxxxxxxxixxxxxxxxxxxxxxxxxxixxxzzzzzz"; ///
 
 /// What kind of map a `Map.dbc` record is.
 enum MapType : uint

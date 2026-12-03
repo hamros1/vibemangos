@@ -303,9 +303,11 @@ package(dmangos.world):
         if (auto mail = deliveredMail(request.id))
         {
             // "if you read the mail, it'll only last for 3 days" (WoWWiki "Mail", 2006-11; docs/FORMULAS.md "Mail").
+            // 2.4.3 keeps it its 30 days (2.1.3; CMaNGOS-tbc `HandleMailMarkAsRead` leaves its expiry alone).
             enum long readLasts = 3 * 24 * 60 * 60;
-            if (!(mail.checked & mailRead) && mail.expireTime > env.unixTime + readLasts)
-                mail.expireTime = env.unixTime + readLasts;
+            static if (!imported!"dmangos.clientversion".isTbc)
+                if (!(mail.checked & mailRead) && mail.expireTime > env.unixTime + readLasts)
+                    mail.expireTime = env.unixTime + readLasts;
             mail.checked |= mailRead;
             env.worldDatabase.updateMail(*mail);
         }
