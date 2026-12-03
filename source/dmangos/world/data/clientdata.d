@@ -588,10 +588,10 @@ struct MapEntry
         return mapType == MapType.raid;
     }
 
-    /// Whether it is a battleground.
+    /// Whether it is a battleground (or 2.4.3's arena: its copies are made and joined as a battleground's).
     @property bool isBattleground() const pure nothrow @nogc @safe
     {
-        return mapType == MapType.battleground;
+        return mapType == MapType.battleground || mapType == MapType.arena;
     }
 
     /// Whether it is a continent: Eastern Kingdoms or Kalimdor.
@@ -610,6 +610,7 @@ enum MapType : uint
     instance = 1,
     raid = 2,
     battleground = 3,
+    arena = 4,        /// 2.4.3's arenas (`MAP_ARENA`): copies made as a battleground's are
 }
 
 /// `AreaTable.dbc`: zones and the areas inside them.
