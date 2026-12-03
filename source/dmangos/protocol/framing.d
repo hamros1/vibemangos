@@ -10,13 +10,36 @@ import std.exception : enforce;
 import dmangos.bytes;
 import dmangos.protocol.packet : ServerPacket;
 import dmangos.serialization;
-import dmangos.world.session.crypt : HeaderCrypt, serverHeaderLength;
+import dmangos.world.session.crypt : HeaderCrypt, maxServerHeaderLength, serverHeaderLength;
 import dmangos.world.session.opcodes;
 import dmangos.world.session.packets; // the other groups' types, while they move
 
 // ---------------------------------------------------------------------------
 // Framing
 // ---------------------------------------------------------------------------
+
+/**
+ * A server packet's header in `buffer`: its size (the body's and the opcode's two bytes, big-endian) and its opcode.
+ * 3.3.5a's packet over 0x7FFF bytes has a three-byte size, its first byte's high bit set (the 3.3.5a
+ * client's `WowConnection`, baaronz/decomp); 1.12's and 2.4.3's are two bytes, at most `ushort.max`.
+ */
+ubyte[] frameHeader(return ref ubyte[maxServerHeaderLength] buffer, Opcode opcode, size_t bodyLength)
+{
+    const size = bodyLength + 2;
+    static if (imported!"dmangos.clientversion".isWotlk)
+        if (size > 0x7FFF)
+        {
+            enforce!PacketException(size <= 0x7FFFFF, "packet too large");
+            buffer[0] = cast(ubyte)(0x80 | (size >> 16));
+            buffer[1 .. 3] = nativeToBigEndian(cast(ushort) size);
+            buffer[3 .. 5] = nativeToLittleEndian(cast(ushort) opcode);
+            return buffer[0 .. 5];
+        }
+    enforce!PacketException(size <= ushort.max, "packet too large");
+    buffer[0 .. 2] = nativeToBigEndian(cast(ushort) size);
+    buffer[2 .. 4] = nativeToLittleEndian(cast(ushort) opcode);
+    return buffer[0 .. 4];
+}
 
 /// Frames a server packet: the header (encrypted by `crypt` once active), then the body.
 ubyte[] encodePacket(T)(auto ref const T packet, ref HeaderCrypt crypt) if (is(typeof(T.opcode) == Opcode))
@@ -29,15 +52,12 @@ out (bytes; bytes.length >= serverHeaderLength)
 
 /// Frames a body that is already serialized, e.g. one body sent to many players.
 ubyte[] encodePacket(Opcode opcode, const(ubyte)[] body_, ref HeaderCrypt crypt)
-out (bytes; bytes.length == serverHeaderLength + body_.length)
+out (bytes; bytes.length >= serverHeaderLength + body_.length)
 {
-    enforce!PacketException(body_.length + 2 <= ushort.max, "packet too large");
-
-    ubyte[serverHeaderLength] header;
-    header[0 .. 2] = nativeToBigEndian(cast(ushort)(body_.length + 2));
-    header[2 .. 4] = nativeToLittleEndian(cast(ushort) opcode);
+    ubyte[maxServerHeaderLength] buffer;
+    auto header = frameHeader(buffer, opcode, body_.length);
     crypt.encryptHeader(header);
-    return header ~ body_;
+    return header.dup ~ body_;
 }
 
 /**
@@ -101,11 +121,8 @@ struct OutputBuffer
 /// `appendPacket` into an `OutputBuffer`.
 void appendPacket(ref OutputBuffer output, Opcode opcode, scope const(ubyte)[] body_, ref HeaderCrypt crypt)
 {
-    enforce!PacketException(body_.length + 2 <= ushort.max, "packet too large");
-
-    ubyte[serverHeaderLength] header;
-    header[0 .. 2] = nativeToBigEndian(cast(ushort)(body_.length + 2));
-    header[2 .. 4] = nativeToLittleEndian(cast(ushort) opcode);
+    ubyte[maxServerHeaderLength] buffer;
+    auto header = frameHeader(buffer, opcode, body_.length);
     crypt.encryptHeader(header);
     output.put(header[]);
     output.put(body_);
@@ -113,11 +130,8 @@ void appendPacket(ref OutputBuffer output, Opcode opcode, scope const(ubyte)[] b
 
 void appendPacket(ref ubyte[] output, Opcode opcode, scope const(ubyte)[] body_, ref HeaderCrypt crypt)
 {
-    enforce!PacketException(body_.length + 2 <= ushort.max, "packet too large");
-
-    ubyte[serverHeaderLength] header;
-    header[0 .. 2] = nativeToBigEndian(cast(ushort)(body_.length + 2));
-    header[2 .. 4] = nativeToLittleEndian(cast(ushort) opcode);
+    ubyte[maxServerHeaderLength] buffer;
+    auto header = frameHeader(buffer, opcode, body_.length);
     crypt.encryptHeader(header);
     output ~= header[];
     output ~= body_;

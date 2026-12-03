@@ -98,6 +98,7 @@ immutable ClientBuild[] supportedBuilds = [
     ClientBuild(6005, "1.12.2", 1, 12, 2),
     ClientBuild(6141, "1.12.3", 1, 12, 3),
     ClientBuild(8606, "2.4.3", 2, 4, 3),
+    ClientBuild(12340, "3.3.5", 3, 3, 5), // (its login packets are 2.4.3's: TrinityCore's `AuthSession`)
 ];
 
 /// Whether `build` speaks 2.x's login packets (`ServerLogonProofTbc`, `ServerRealmListTbc`).
@@ -385,7 +386,8 @@ out (bytes; wireSize!T == 0 || bytes.length == 1 + wireSize!T, "fixed-size packe
 unittest
 {
     static assert(versionName(5875) == "1.12.1");
-    static assert(versionName(12340) is null);
+    static assert(versionName(12340) == "3.3.5");
+    static assert(versionName(4321) is null);
 
     ServerLogonProof proof;
     proof.serverProof[] = 0xAA;

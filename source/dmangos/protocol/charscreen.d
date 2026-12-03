@@ -18,8 +18,9 @@ import dmangos.world.session.packets; // the other groups' types, while they mov
 // Character screen
 // ---------------------------------------------------------------------------
 
-/// Number of equipment entries in a character list entry (the equipment slots and the first bag slot).
-enum characterListEquipmentSlots = 20;
+/// Number of equipment entries in a character list entry: the equipment slots and the first bag slot (1.12, 2.4.3);
+/// 3.3.5a's every bag slot too, 23 (the 3.3.5a client's `RealmConnection::HandleCharEnum`, baaronz/decomp).
+enum characterListEquipmentSlots = imported!"dmangos.clientversion".isWotlk ? 23 : 20;
 
 /// The most characters a 1.12 client accepts in its list.
 enum maxCharactersPerRealm = 10;
@@ -58,6 +59,9 @@ struct CharacterEntry
     float z = 0;
     uint guildId;
     uint flags;          /// `CharacterFlags`
+    static if (imported!"dmangos.clientversion".isWotlk)
+        uint customizationFlags; /// 3.3.5a (the client's `HandleCharEnum`): a customization, faction or race change
+                                 /// asked for at login (none: 0)
     ubyte firstLogin;
     uint petDisplayId;
     uint petLevel;
