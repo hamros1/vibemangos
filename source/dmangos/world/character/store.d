@@ -2635,6 +2635,22 @@ final class CharacterStatements
         return null;
     }
 
+    /// See `WorldDatabase.accountDataTimes`.
+    uint[8] accountDataTimes(bool perCharacter, uint owner)
+    {
+        uint[8] times;
+        auto rows = perCharacter
+            ? characters.query!"SELECT type, time FROM character_account_data WHERE guid = ?"(owner)
+            : characters.query!"SELECT type, time FROM account_data WHERE account = ?"(owner);
+        foreach (row; rows)
+        {
+            const type = row.get!uint(0);
+            if (type < times.length)
+                times[type] = cast(uint) row.get!long(1);
+        }
+        return times;
+    }
+
     /// See `WorldDatabase.tickets`.
     TicketRecord[] tickets(bool all)
     {

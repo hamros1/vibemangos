@@ -57,6 +57,53 @@ private:
         deliver(imported!"dmangos.protocol.login".realmSplit(request.remaining >= 4 ? request.read!uint : 0));
     }
 
+    static if (imported!"dmangos.clientversion".isWotlk)
+    {
+        /// 3.3.5a's character screen asks when the account's settings were saved: their types 0, 2, 4 (the
+        /// client loads none of them, key bindings among them, until told: `Packet_SMSG_ACCOUNT_DATA_TIMES`).
+        @Handles(Opcode.CMSG_READY_FOR_ACCOUNT_DATA_TIMES, WorldState.characterScreen)
+        void handleReadyForAccountDataTimes()
+        {
+            enum uint accountTypes = 0x15;
+            deliver(imported!"dmangos.protocol.login".accountDataTimes(cast(uint) env.unixTime, accountTypes,
+                env.worldDatabase.accountDataTimes(false, account.id)));
+        }
+
+        /// ... and downloads those the server has newer: the account's, before a character is chosen.
+        @Handles(Opcode.CMSG_REQUEST_ACCOUNT_DATA, WorldState.characterScreen)
+        void handleRequestAccountDataAtCharacterScreen(const imported!"dmangos.protocol.session".ClientRequestAccountData request)
+        {
+            enum uint accountTypes = 0x15;
+            if (request.type >= 8 || !((1u << request.type) & accountTypes))
+                return;
+            deliver(imported!"dmangos.protocol.client".updateAccountData(request.type,
+                env.worldDatabase.accountData(false, account.id, request.type), 0,
+                env.worldDatabase.accountDataTimes(false, account.id)[request.type]));
+        }
+
+        /// ... and uploads those it has newer.
+        @Handles(Opcode.CMSG_UPDATE_ACCOUNT_DATA, WorldState.characterScreen)
+        void handleUpdateAccountDataAtCharacterScreen(const imported!"dmangos.protocol.session".ClientUpdateAccountData request)
+        {
+            import std.zlib : uncompress;
+
+            enum uint accountTypes = 0x15;
+            if (request.type >= 8 || !((1u << request.type) & accountTypes) || request.size > 0xFFFF)
+                return;
+            const(ubyte)[] data;
+            if (request.size)
+            {
+                try
+                    data = cast(const(ubyte)[]) uncompress(request.data, request.size);
+                catch (Exception e)
+                    return;
+                while (data.length && data[$ - 1] == 0)
+                    data = data[0 .. $ - 1];
+            }
+            env.worldDatabase.saveAccountData(false, account.id, request.type, env.unixTime, data);
+        }
+    }
+
     @Handles(Opcode.CMSG_CHAR_ENUM, WorldState.characterScreen)
     void handleCharEnum()
     {
@@ -469,7 +516,14 @@ mixin template CharacterLogin()
             }
             send(ServerLoginVerifyWorld(c.map, player.movement.position.x, player.movement.position.y,
                 player.movement.position.z, player.movement.position.orientation));
-            send(ServerAccountDataTimes());
+            static if (imported!"dmangos.clientversion".isWotlk)
+            {
+                enum uint perCharacterTypes = 0xEA;
+                deliver(imported!"dmangos.protocol.login".accountDataTimes(cast(uint) env.unixTime, perCharacterTypes,
+                    env.worldDatabase.accountDataTimes(true, cast(uint) player.guid)));
+            }
+            else
+                send(ServerAccountDataTimes());
             static if (imported!"dmangos.clientversion".isTbc)
                 deliver(imported!"dmangos.protocol.login".featureSystemStatus());
             send(ServerExpectedSpamRecords());

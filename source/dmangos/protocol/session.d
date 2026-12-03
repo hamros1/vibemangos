@@ -125,6 +125,8 @@ struct ClientRequestAccountData
 struct ClientUpdateAccountData
 {
     uint type;
+    static if (imported!"dmangos.clientversion".isWotlk)
+        uint time; /// 3.3.5a: when the client saved them
     uint size;
     @Remainder ubyte[] data;
 }

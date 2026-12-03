@@ -665,7 +665,7 @@ final class WorldSession : NetSession, ReusesOutput, BoundedOutput, Kickable
             logPacket(opcode, body_);
     }
 
-    private void logPacket(Opcode opcode, scope const(ubyte)[] body_)
+    private void logPacket(Opcode opcode, scope const(ubyte)[] body_, string direction = "")
     {
         import std.conv : to;
         import std.datetime.systime : Clock;
@@ -679,7 +679,7 @@ final class WorldSession : NetSession, ReusesOutput, BoundedOutput, Kickable
                 packetLog = File(buildPath(env.settings.packetLog, format!"%s-%s.log"(account.username,
                     Clock.currTime.toUnixTime)), "w");
             const name = () { try return opcode.to!string; catch (Exception) return format!"0x%03X"(cast(uint) opcode); }();
-            packetLog.writefln!"%s %s %(%02x%)"(Clock.currStdTime / 10_000, name, body_);
+            packetLog.writefln!"%s %s%s %(%02x%)"(Clock.currStdTime / 10_000, direction, name, body_);
             packetLog.flush();
         }
         catch (Exception e)
@@ -751,6 +751,12 @@ final class WorldSession : NetSession, ReusesOutput, BoundedOutput, Kickable
 package(dmangos.world):
     void handle(Opcode opcode, ref ByteReader reader)
     {
+        // `packet_log`: what the client sends too, marked "<" (as it is read: a copy of the reader).
+        if (env.settings.packetLog.length && account.username.length)
+        {
+            auto copy = reader;
+            logPacket(opcode, copy.readBytes(copy.remaining), "<");
+        }
         // Name lookups can be answered at the gateway even while the owner is changing.
         const gatewayNameQuery = state_ == WorldState.elsewhere && env.settings.cluster.gateway
             && opcode == Opcode.CMSG_NAME_QUERY;

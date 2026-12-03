@@ -360,6 +360,7 @@ enum Opcode : uint
     SMSG_RESURRECT_REQUEST = 0x15B,
     CMSG_EMOTE = 0x102,
     CMSG_REQUEST_ACCOUNT_DATA = 0x20A,
+    CMSG_READY_FOR_ACCOUNT_DATA_TIMES = 0x4FF, /// (3.3.5a's) the character screen asks for the account's times
     CMSG_UPDATE_ACCOUNT_DATA = 0x20B,
     SMSG_UPDATE_ACCOUNT_DATA = 0x20C,
     CMSG_QUEST_CONFIRM_ACCEPT = 0x19B,

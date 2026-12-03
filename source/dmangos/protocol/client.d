@@ -52,12 +52,16 @@ struct ClientZoneUpdate
 }
 
 /// `SMSG_UPDATE_ACCOUNT_DATA`: account data of `type` (`data`: its text, sent compressed).
-Packet updateAccountData(uint type, const(ubyte)[] data)
+Packet updateAccountData(uint type, const(ubyte)[] data, ulong owner = 0, uint time = 0)
 {
     import std.zlib : compress;
 
     ByteWriter w;
+    static if (imported!"dmangos.clientversion".isWotlk)
+        w.put(owner); // 3.3.5a: whose (the character's, for its own types), then the type and when it was saved
     w.put(type);
+    static if (imported!"dmangos.clientversion".isWotlk)
+        w.put(time);
     w.put(cast(uint) data.length);
     if (data.length)
         w.putBytes(compress(data));

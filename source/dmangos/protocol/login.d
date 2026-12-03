@@ -39,6 +39,26 @@ struct ServerAccountDataTimes
     ubyte[16][accountDataTypes] digests;
 }
 
+/**
+ * 3.3.5a's `SMSG_ACCOUNT_DATA_TIMES`: the server's time, a byte, the mask of the types it names, then when each was
+ * saved. The client takes it only at exactly that length, else it never loads its settings, key bindings among them
+ * (`Packet_SMSG_ACCOUNT_DATA_TIMES`, baaronz/decomp). Account-wide types 0, 2, 4 (mask 0x15); a character's 1, 3, 5,
+ * 6, 7 (0xEA).
+ */
+Packet accountDataTimes(uint now, uint mask, const uint[accountDataTypes] times)
+{
+    import dmangos.bytes : ByteWriter;
+
+    ByteWriter w;
+    w.put(now);
+    w.put(ubyte(1));
+    w.put(mask);
+    foreach (type, time; times)
+        if (mask & (1u << type))
+            w.put(time);
+    return Packet(Opcode.SMSG_ACCOUNT_DATA_TIMES, w.data.dup);
+}
+
 /// `SMSG_EXPECTED_SPAM_RECORDS`
 struct ServerExpectedSpamRecords
 {
@@ -58,6 +78,9 @@ struct ServerLoginSetTimeSpeed
     mixin ServerPacket!(Opcode.SMSG_LOGIN_SETTIMESPEED);
     uint gameTime;              /// the game time, packed into the client's date bit fields
     float speed = 0.01666667f;  /// game minutes per real second, as the client expects
+    static if (imported!"dmangos.clientversion".isWotlk)
+        uint timeZoneHours; /// 3.3.5a: and the hours of its time zone; without it the client drops the packet as
+                            /// malformed and never sets its game time (`Packet_SMSG_LOGIN_SETTIMESPEED`, baaronz/decomp)
 }
 
 /// `SMSG_TRIGGER_CINEMATIC`: the race's intro.
