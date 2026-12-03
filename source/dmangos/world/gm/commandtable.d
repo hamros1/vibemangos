@@ -450,6 +450,8 @@ immutable ChatCommand[] banCommandTable = [
     action("ip", permit("account.moderate"), "handleIpBanCommand", "<ip-address> <duration> [reason]", "Ban an IP address."),
     action("character", permit("account.moderate"), "handleBanCharacterCommand", "<character> <duration> <reason>", "Ban a character's account."),
     action("account", permit("account.moderate"), "handleAccountBannedCommand", "<account> <duration> [reason]", "Ban an account."),
+    action("list", permit("account.moderate"), "handleBanListCommand", "[accounts|ips]", "List the bans in force."),
+    action("info", permit("account.moderate"), "handleBanInfoCommand", "<account|character>", "Show an account's bans."),
 ];
 
 immutable ChatCommand[] unbanCommandTable = [

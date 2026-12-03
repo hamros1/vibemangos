@@ -28,6 +28,7 @@ The catalog shows the shorter spellings first. Existing spellings and their abbr
 | Put a player in a guild, or set its rank | `.guild addplayer <guild>`, `.guild setrank <rank>` |
 | Save a creature's spawn: where, its respawn time, wandering, movement | `.npc move`, `.npc spawntime <seconds> [max]`, `.npc wander <yards>`, `.npc movetype <idle\|random\|waypoint>` |
 | Save a creature entry's faction or model (each of its creatures as it respawns) | `.npc faction <id>`, `.npc model <display-id>` |
+| See the bans in force, or an account's history | `.ban list [accounts\|ips]`, `.ban info <account\|character>` |
 | List, start or stop game events | `.event list [active]`, `.event info <id>`, `.event start <id>`, `.event stop <id>` |
 
 On 2.4.3 also:
