@@ -505,7 +505,7 @@ package(dmangos.world):
 
     /// The client cancels the cast in progress.
     @Handles(Opcode.CMSG_CANCEL_CAST, WorldState.inWorld)
-    void handleCancelCast(const ClientSpellId request)
+    void handleCancelCast(const imported!"dmangos.protocol.spell".ClientCancelCast request)
     {
         if (me.crowdControl.charmed)
             return;
@@ -3600,7 +3600,7 @@ package(dmangos.world):
                 displayTargets.dest = [objectDestination.x, objectDestination.y, objectDestination.z];
             }
             me.map.sendToWatchers(me, spellGoPacket(me.player.guid, spell.id, displayedResults, displayTargets,
-                c.castItemGuid), true);
+                c.castItemGuid, castCount), true);
             me.classRules.spellCastScript(spell, c.targets.unit ? c.targets.unit : me.player.guid); // `OnCast`
             // A hostile spell landed on another player (a duel, world PvP): what that ends (`HOSTILE_ACTION`).
             foreach (r; results)

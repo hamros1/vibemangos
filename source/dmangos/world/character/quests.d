@@ -9,6 +9,7 @@
 module dmangos.world.character.quests;
 
 private enum isTbc = imported!"dmangos.clientversion".isTbc;
+private enum isWotlk = imported!"dmangos.clientversion".isWotlk;
 
 /// Quests a quest log holds (2.4.3: 25, CMaNGOS-tbc `MAX_QUEST_LOG_SIZE`).
 enum uint maxQuestLogSize = isTbc ? 25 : 20;
@@ -18,11 +19,25 @@ enum uint maxQuestLogSize = isTbc ? 25 : 20;
  * state in the high byte, and its timer. 2.4.3 has 4 (CMaNGOS-tbc `QuestSlotOffsets`): the quest, its state, its
  * counters (a byte each), and its timer.
  */
-enum uint questLogStride = isTbc ? 4 : 3;
-/// ditto: the word of each, from the slot's first
-enum uint questSlotQuest = 0, questSlotState = 1, questSlotCounters = isTbc ? 2 : 1, questSlotTimer = isTbc ? 3 : 2;
+enum uint questLogStride = isWotlk ? 5 : isTbc ? 4 : 3;
+/// ditto: the word of each, from the slot's first (3.3.5a's counters take two words, 16 bits each: its quest log
+/// fields, `PlayerQuestLogEntry` in the client's decompilation)
+enum uint questSlotQuest = 0, questSlotState = 1, questSlotCounters = isTbc ? 2 : 1,
+    questSlotTimer = isWotlk ? 4 : isTbc ? 3 : 2;
 /// ditto: a counter's width, and where the state's bits (complete 1, failed 2) are in its word
-enum uint questCounterBits = isTbc ? 8 : 6, questStateShift = isTbc ? 0 : 24;
+enum uint questCounterBits = isWotlk ? 16 : isTbc ? 8 : 6, questStateShift = isTbc ? 0 : 24;
+
+/// Where a slot's counter `i` is: its word, from the slot's first, and its shift in that word.
+uint questCounterWord(size_t i) pure nothrow @nogc @safe
+{
+    return cast(uint)(questSlotCounters + i * questCounterBits / 32);
+}
+
+/// ditto
+uint questCounterShift(size_t i) pure nothrow @nogc @safe
+{
+    return cast(uint)(i * questCounterBits % 32);
+}
 
 /// The update field of `slot`'s word `word` (`questSlotQuest`, ...).
 uint questLogField(uint slot, uint word) pure nothrow @nogc @safe
@@ -30,15 +45,6 @@ uint questLogField(uint slot, uint word) pure nothrow @nogc @safe
     return imported!"dmangos.world.objects.updatefields".PLAYER_QUEST_LOG_1_1 + questLogStride * slot + word;
 }
 
-/// Four counters, packed as the slot holds them.
-uint packQuestCounters(const(uint)[] counts) pure nothrow @nogc @safe
-{
-    enum uint mask = (1u << questCounterBits) - 1;
-    uint packed;
-    foreach (i, count; counts)
-        packed |= (count & mask) << (questCounterBits * i);
-    return packed;
-}
 /// A quest's objectives, reward choices, rewards and reputation rewards, at most.
 enum uint questObjectives = 4, questRewardChoices = 6, questRewards = 4, questReputations = 5;
 

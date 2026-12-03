@@ -101,8 +101,16 @@ struct ClientBuyItem
 {
     ulong vendor;
     uint item;
-    ubyte count;
-    ubyte unknown; /// always 1
+    static if (imported!"dmangos.clientversion".isWotlk)
+    {
+        uint vendorSlot; /// 3.3.5a: the item's place in the vendor's list, then the count, 32 bits
+        uint count;      /// (TrinityCore 3.3.5's `BuyItem::Read`)
+    }
+    else
+    {
+        ubyte count;
+        ubyte unknown; /// always 1
+    }
 }
 
 /// `CMSG_BUY_ITEM_IN_SLOT`: into a given bag (the player's guid for its own slots) and slot.
@@ -110,9 +118,19 @@ struct ClientBuyItemInSlot
 {
     ulong vendor;
     uint item;
-    ulong bag;
-    ubyte slot;
-    ubyte count;
+    static if (imported!"dmangos.clientversion".isWotlk)
+    {
+        uint vendorSlot; /// 3.3.5a: as `ClientBuyItem`'s; its count 32 bits
+        ulong bag;
+        ubyte slot;
+        uint count;
+    }
+    else
+    {
+        ulong bag;
+        ubyte slot;
+        ubyte count;
+    }
 }
 
 /// `CMSG_REPAIR_ITEM`; an item guid of 0 repairs everything.
@@ -300,4 +318,50 @@ struct ClientReadItem
 {
     ubyte bag;
     ubyte slot;
+}
+
+/**
+ * An item's stats and damages, as the item query sends them: 1.12's and 2.4.3's ten stat pairs and five damages;
+ * 3.3.5a's count of stats, then those (the client takes at most ten: it does not check), its scaling stats (none),
+ * and two damages (the client's `ItemStats_C::Unpack`, baaronz/decomp).
+ */
+void putItemStatsAndDamage(Details)(ref ByteWriter w, const ref Details d) pure @safe
+{
+    static if (imported!"dmangos.clientversion".isWotlk)
+    {
+        uint statCount;
+        foreach (stat; d.stats)
+            statCount += stat.type != 0 && statCount < 10;
+        w.put(statCount);
+        uint written;
+        foreach (stat; d.stats)
+            if (stat.type != 0 && written < statCount)
+            {
+                w.put(stat.type);
+                w.put(stat.value);
+                ++written;
+            }
+        w.put(0u); // scaling stat distribution
+        w.put(0u); // scaling stat value
+        foreach (damage; d.damage[0 .. 2])
+        {
+            w.put(damage.min);
+            w.put(damage.max);
+            w.put(damage.school);
+        }
+    }
+    else
+    {
+    foreach (stat; d.stats)
+    {
+        w.put(stat.type);
+        w.put(stat.value);
+    }
+    foreach (damage; d.damage)
+    {
+        w.put(damage.min);
+        w.put(damage.max);
+        w.put(damage.school);
+    }
+    }
 }

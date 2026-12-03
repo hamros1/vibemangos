@@ -16,6 +16,20 @@ module dmangos.world.session.opcodes;
  * gives some 1.12 numbers to other opcodes (the meeting stone's, `SMSG_UPDATE_AURA_DURATION`, `SMSG_SET_REST_START`,
  * `SMSG_ATTACKSWING_NOTSTANDING`): docs/VERSIONS.md lists them, to be replaced as 3.3.5's features come.
  */
+/**
+ * Whether this build's client gives `opcode` to another message (3.3.5a: the meeting stone's numbers are the raid
+ * lock extension, the mailbox and others; `SMSG_UPDATE_AURA_DURATION` is the equipment set saved, `SMSG_SET_REST_START`
+ * a quest removed: TrinityCore 3.3.5's Opcodes.h, docs/wotlk-survey/). The session neither sends nor takes them.
+ */
+bool retiredOpcode(uint opcode) pure nothrow @nogc @safe
+{
+    static if (imported!"dmangos.clientversion".isWotlk)
+        return (opcode >= 0x292 && opcode <= 0x299) || opcode == 0x2BB || opcode == 0x137 || opcode == 0x147
+            || opcode == 0x214 || opcode == 0x21E || opcode == 0x06B;
+    else
+        return false;
+}
+
 enum Opcode : uint
 {
     CMSG_WORLD_TELEPORT = 0x008,

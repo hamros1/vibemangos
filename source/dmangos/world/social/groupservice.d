@@ -314,7 +314,7 @@ final class GroupService
         case GroupOp.targetIcon:
             auto group = groups.of(c.guid);
             if (group !is null && (group.isLeader(c.guid) || group.isAssistant(c.guid)))
-                group.setTargetIcon(cast(ubyte) c.number, c.target);
+                group.setTargetIcon(cast(ubyte) c.number, c.target, c.guid);
             return;
         case GroupOp.raidConvert:
             auto group = groups.of(c.guid);

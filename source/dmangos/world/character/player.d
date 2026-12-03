@@ -1127,12 +1127,16 @@ final class Player : InventoryOwner
             if (quests.quest(q.quest) is null || (q.status != QuestState.incomplete && q.status != QuestState.failed
                 && (q.status != QuestState.complete || q.rewarded)))
                 continue;
-            import dmangos.world.character.quests : packQuestCounters, questLogField, questSlotCounters, questSlotQuest,
-                questSlotState, questSlotTimer, questStateShift;
+            import dmangos.world.character.quests : questCounterBits, questCounterShift, questCounterWord, questLogField,
+                questSlotQuest, questSlotState, questSlotTimer, questStateShift;
             values.setSlot(questLogField(slot, questSlotQuest), q.quest);
-            // The counters, and the state (in 1.12 the same word's high byte).
+            // The counters (3.3.5a's over two words), and the state (in 1.12 the same word's high byte).
             uint state = q.status == QuestState.complete ? 1 : q.status == QuestState.failed ? 2 : 0;
-            values.setSlot(questLogField(slot, questSlotCounters), packQuestCounters(q.mobCount[]));
+            foreach (i, count; q.mobCount)
+            {
+                const word = questLogField(slot, questCounterWord(i));
+                values.setSlot(word, values[word] | (count & ((1u << questCounterBits) - 1)) << questCounterShift(i));
+            }
             const stateWord = questLogField(slot, questSlotState);
             values.setSlot(stateWord, values[stateWord] | state << questStateShift);
             values.setSlot(questLogField(slot, questSlotTimer), cast(uint) q.timer); // a timed quest's end (Unix time)

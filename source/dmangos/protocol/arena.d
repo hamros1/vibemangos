@@ -55,6 +55,9 @@ Packet arenaTeamRoster(const ref ArenaTeamRecord team, const(ulong)[] guids, con
 {
     ByteWriter w;
     w.put(team.id);
+    static if (imported!"dmangos.clientversion".isWotlk)
+        w.put(ubyte(0)); // 3.3.5a: whether each member's matchmaking ratings follow (no); without it the client
+                         // reads the count as some 33 million (`Packet_SMSG_ARENA_TEAM_ROSTER`, baaronz/decomp)
     w.put(cast(uint) team.members.length);
     w.put(uint(team.type));
     foreach (i, ref m; team.members)

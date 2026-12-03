@@ -73,9 +73,200 @@ private void putRewardItems(ref ByteWriter w, const(uint)[] ids, const(uint)[] c
         }
 }
 
+/**
+ * 3.3.5a's reward tail (the details, the offer, the quest query): the title, talents, arena points and the
+ * reputations, five faction ids, five value ids (none: the value itself is the override) and five overrides
+ * (TrinityCore 3.3.5's `QuestGiverQuestDetails`, `QuestGiverOfferRewardMessage`, `QueryQuestInfoResponse`).
+ */
+private void putWotlkRewardTail(ref ByteWriter w, const ref Quest quest)
+{
+    w.put(quest.charTitleId);
+    w.put(0u); // talents
+    w.put(0u); // arena points
+    w.put(0u); // the reputation flags
+    foreach (f; quest.rewRepFaction)
+        w.put(f);
+    foreach (_; quest.rewRepValue)
+        w.put(0);
+    foreach (v; quest.rewRepValue)
+        w.put(v);
+}
+
+static if (imported!"dmangos.clientversion".isWotlk)
+{
+    /**
+     * 3.3.5a's quest dialogs, as the client reads them (baaronz/decomp `OnQuestGiverQuestDetails`,
+     * `OnQuestGiverRequestItems`, `OnQuestGiverOfferReward`; TrinityCore 3.3.5's writers): an informing unit, a
+     * launched byte, the quest's flags, the suggested players, the experience and the reward tail; counts the client
+     * bounds its arrays by, so a short packet is a crash.
+     */
+    private Packet wotlkQuestDetails(const ref Quest quest, ulong giver, bool autoLaunched, scope DisplayOf displayOf)
+    {
+        ByteWriter w;
+        w.put(giver);
+        w.put(0UL); // the informing unit (a quest shared by another player)
+        w.put(quest.id);
+        w.putCString(quest.title);
+        w.putCString(quest.details);
+        w.putCString(quest.objectives);
+        w.put(ubyte(autoLaunched));
+        w.put(quest.questFlags);
+        w.put(0u); // the players suggested
+        w.put(ubyte(0)); // start cheat
+        if (quest.questFlags & questFlagHiddenRewards)
+        {
+            w.put(0u);
+            w.put(0u);
+            w.put(0u);
+        }
+        else
+        {
+            putRewardItems(w, quest.rewChoiceItemId[], quest.rewChoiceItemCount[], displayOf);
+            putRewardItems(w, quest.rewItemId[], quest.rewItemCount[], displayOf);
+            w.put(cast(uint) quest.rewOrReqMoney);
+        }
+        w.put(0u);   // the experience (shown)
+        w.put(0u);   // honor
+        w.put(0.0f); // the honor multiplier
+        w.put(quest.rewSpell);
+        w.put(quest.rewSpellCast);
+        putWotlkRewardTail(w, quest);
+        uint emotes;
+        foreach (e; quest.detailsEmote)
+            if (e)
+                ++emotes;
+        w.put(emotes);
+        foreach (i; 0 .. emotes)
+        {
+            w.put(quest.detailsEmote[i]);
+            w.put(quest.detailsEmoteDelay[i]);
+        }
+        return Packet(Opcode.SMSG_QUESTGIVER_QUEST_DETAILS, w.data);
+    }
+
+    /// ditto
+    private Packet wotlkOfferReward(const ref Quest quest, ulong giver, bool autoLaunched, scope DisplayOf displayOf)
+    {
+        ByteWriter w;
+        w.put(giver);
+        w.put(quest.id);
+        w.putCString(quest.title);
+        w.putCString(quest.offerRewardText);
+        w.put(ubyte(autoLaunched));
+        w.put(quest.questFlags);
+        w.put(0u); // the players suggested
+        uint emotes;
+        foreach (e; quest.offerRewardEmote)
+        {
+            if (e == 0)
+                break;
+            ++emotes;
+        }
+        w.put(emotes);
+        foreach (i; 0 .. emotes)
+        {
+            w.put(quest.offerRewardEmoteDelay[i]);
+            w.put(quest.offerRewardEmote[i]);
+        }
+        putRewardItems(w, quest.rewChoiceItemId[], quest.rewChoiceItemCount[], displayOf);
+        putRewardItems(w, quest.rewItemId[], quest.rewItemCount[], displayOf);
+        w.put(cast(uint) quest.rewOrReqMoney);
+        w.put(0u);   // the experience (shown)
+        w.put(0u);   // honor
+        w.put(0.0f); // the honor multiplier
+        w.put(0u);   // (read, not used)
+        w.put(quest.rewSpell);
+        w.put(quest.rewSpellCast);
+        putWotlkRewardTail(w, quest);
+        return Packet(Opcode.SMSG_QUESTGIVER_OFFER_REWARD, w.data);
+    }
+
+    /// 3.3.5a's quest query reply (TrinityCore 3.3.5's `QueryQuestInfoResponse`; the client's `QuestCache::Unpack`
+    /// reads the texts unbounded into fixed buffers: they are cut to fit).
+    private Packet wotlkQuestQueryResponse(const ref Quest quest)
+    {
+        static string cut(string text, size_t most) { return text.length > most ? text[0 .. most] : text; }
+
+        ByteWriter w;
+        const hidden = (quest.questFlags & questFlagHiddenRewards) != 0;
+        w.put(quest.id);
+        w.put(quest.method);
+        w.put(cast(uint) quest.questLevel);
+        w.put(quest.minLevel);
+        w.put(cast(uint) quest.zoneOrSort);
+        w.put(quest.type);
+        w.put(0u); // the players suggested
+        w.put(quest.repObjectiveFaction);
+        w.put(quest.repObjectiveValue);
+        w.put(0u);
+        w.put(0u); // (the other side's objective faction and value)
+        w.put(quest.nextQuestInChain);
+        w.put(0u); // the experience difficulty
+        w.put(hidden ? 0u : cast(uint) quest.rewOrReqMoney);
+        w.put(quest.rewMoneyMaxLevel);
+        w.put(quest.rewSpell);
+        w.put(quest.rewSpellCast);
+        w.put(0u);   // honor
+        w.put(0.0f); // the honor multiplier
+        w.put(quest.srcItemId);
+        w.put(quest.questFlags);
+        w.put(quest.charTitleId);
+        w.put(0u); // the players to kill
+        w.put(0u); // talents
+        w.put(0u); // arena points
+        w.put(0u); // the reputation flags
+        foreach (i; 0 .. questRewards)
+        {
+            w.put(hidden ? 0u : quest.rewItemId[i]);
+            w.put(hidden ? 0u : quest.rewItemCount[i]);
+        }
+        foreach (i; 0 .. questRewardChoices)
+        {
+            w.put(hidden ? 0u : quest.rewChoiceItemId[i]);
+            w.put(hidden ? 0u : quest.rewChoiceItemCount[i]);
+        }
+        foreach (f; quest.rewRepFaction)
+            w.put(f);
+        foreach (_; quest.rewRepValue)
+            w.put(0);
+        foreach (v; quest.rewRepValue)
+            w.put(v);
+        w.put(quest.pointMapId);
+        w.put(quest.pointX);
+        w.put(quest.pointY);
+        w.put(quest.pointOpt);
+        w.putCString(quest.title);
+        w.putCString(cut(quest.objectives, 2047));
+        w.putCString(quest.details);
+        w.putCString(quest.endText);
+        w.putCString(""); // the completion log text
+        foreach (i; 0 .. questObjectives)
+        {
+            const target = quest.reqCreatureOrGoId[i];
+            w.put(target < 0 ? (cast(uint) -target) | 0x80000000 : cast(uint) target);
+            w.put(quest.reqCreatureOrGoCount[i]);
+            w.put(quest.reqSourceId[i]);
+            w.put(quest.reqSourceCount[i]);
+        }
+        enum wotlkItemObjectives = 6; // (3.3.5a asks six items; the data has four)
+        foreach (i; 0 .. wotlkItemObjectives)
+        {
+            w.put(i < questObjectives ? quest.reqItemId[i] : 0u);
+            w.put(i < questObjectives ? quest.reqItemCount[i] : 0u);
+        }
+        foreach (i; 0 .. questObjectives)
+            w.putCString(cut(quest.objectiveText[i], 255));
+        return Packet(Opcode.SMSG_QUEST_QUERY_RESPONSE, w.data);
+    }
+}
+
 /// `SMSG_QUESTGIVER_QUEST_DETAILS`: a quest's details, with the accept button if `activateAccept`.
 Packet questDetails(const ref Quest quest, ulong giver, bool activateAccept, scope DisplayOf displayOf)
 {
+    static if (imported!"dmangos.clientversion".isWotlk)
+        return wotlkQuestDetails(quest, giver, activateAccept, displayOf);
+    else
+    {
     ByteWriter w;
     w.put(giver);
     w.put(quest.id);
@@ -116,6 +307,7 @@ Packet questDetails(const ref Quest quest, ulong giver, bool activateAccept, sco
         w.put(quest.detailsEmoteDelay[i]);
     }
     return Packet(Opcode.SMSG_QUESTGIVER_QUEST_DETAILS, w.data);
+    }
 }
 
 /// `SMSG_QUESTGIVER_REQUEST_ITEMS`: what the ender asks for; `completable` lights its button.
@@ -130,6 +322,8 @@ Packet questRequestItems(const ref Quest quest, ulong giver, bool completable, b
     w.put(completable ? quest.completeEmoteDelay : quest.incompleteEmoteDelay);
     w.put(completable ? quest.completeEmote : quest.incompleteEmote);
     w.put(uint(closeOnCancel));
+    static if (imported!"dmangos.clientversion".isWotlk)
+        w.put(quest.questFlags); // 3.3.5a: the quest's flags (`OnQuestGiverRequestItems`; without it a crash)
     static if (isTbc)
         w.put(0u); // 2.4.3: the players suggested (CMaNGOS-tbc `SendQuestGiverRequestItems`)
     w.put(quest.rewOrReqMoney < 0 ? cast(uint) -quest.rewOrReqMoney : 0u);
@@ -153,6 +347,10 @@ Packet questRequestItems(const ref Quest quest, ulong giver, bool completable, b
 /// `SMSG_QUESTGIVER_OFFER_REWARD`: the reward the ender offers.
 Packet questOfferReward(const ref Quest quest, ulong giver, bool enableNext, scope DisplayOf displayOf)
 {
+    static if (imported!"dmangos.clientversion".isWotlk)
+        return wotlkOfferReward(quest, giver, enableNext, displayOf);
+    else
+    {
     ByteWriter w;
     w.put(giver);
     w.put(quest.id);
@@ -187,11 +385,16 @@ Packet questOfferReward(const ref Quest quest, ulong giver, bool enableNext, sco
     static if (isTbc)
         w.put(0u);    // the title rewarded
     return Packet(Opcode.SMSG_QUESTGIVER_OFFER_REWARD, w.data);
+    }
 }
 
 /// `SMSG_QUEST_QUERY_RESPONSE`: the quest as the log shows it.
 Packet questQueryResponse(const ref Quest quest)
 {
+    static if (imported!"dmangos.clientversion".isWotlk)
+        return wotlkQuestQueryResponse(quest);
+    else
+    {
     ByteWriter w;
     w.put(quest.id);
     w.put(quest.method);
@@ -247,6 +450,7 @@ Packet questQueryResponse(const ref Quest quest)
     foreach (i; 0 .. questObjectives)
         w.putCString(quest.objectiveText[i]);
     return Packet(Opcode.SMSG_QUEST_QUERY_RESPONSE, w.data);
+    }
 }
 
 /// `SMSG_QUESTGIVER_QUEST_INVALID`: the quest cannot be taken, for `reason` (`invalidAlreadyOn`, ...).

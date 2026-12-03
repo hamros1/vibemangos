@@ -358,10 +358,13 @@ Packet groupDestroyed()
 }
 
 /// `MSG_RAID_TARGET_UPDATE`: target icon `icon` is on `target` now (0: removed).
-Packet raidTargetUpdate(ubyte icon, ulong target)
+Packet raidTargetUpdate(ubyte icon, ulong target, ulong setter = 0)
 {
     ByteWriter w;
     w.put(ubyte(0)); // one change
+    static if (imported!"dmangos.clientversion".isWotlk)
+        w.put(setter); // 3.3.5a: who set it; without it the client reads past the end and hangs in its loop
+                       // (`Packet_MSG_RAID_TARGET_UPDATE`, baaronz/decomp)
     w.put(icon);
     w.put(target);
     return Packet(Opcode.MSG_RAID_TARGET_UPDATE, w.data);

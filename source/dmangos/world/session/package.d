@@ -660,6 +660,8 @@ final class WorldSession : NetSession, ReusesOutput, BoundedOutput, Kickable
      */
     private void frame(Opcode opcode, scope const(ubyte)[] body_)
     {
+        if (retiredOpcode(opcode))
+            return; // (another message in this client: `retiredOpcode`)
         appendPacket(output, opcode, body_, crypt);
         if (env.settings.packetLog.length && account.username.length)
             logPacket(opcode, body_);
@@ -751,6 +753,8 @@ final class WorldSession : NetSession, ReusesOutput, BoundedOutput, Kickable
 package(dmangos.world):
     void handle(Opcode opcode, ref ByteReader reader)
     {
+        if (retiredOpcode(opcode))
+            return; // (another message in this client, which this server does not handle: `retiredOpcode`)
         // `packet_log`: what the client sends too, marked "<" (as it is read: a copy of the reader).
         if (env.settings.packetLog.length && account.username.length)
         {

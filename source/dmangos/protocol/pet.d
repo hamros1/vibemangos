@@ -185,7 +185,11 @@ struct ClientPetRename
 struct ClientPetCastSpell
 {
     ulong guid;
+    static if (imported!"dmangos.clientversion".isWotlk)
+        ubyte castCount; /// 3.3.5a: the cast's number, then the spell and the cast flags (TrinityCore 3.3.5)
     uint spell;
+    static if (imported!"dmangos.clientversion".isWotlk)
+        ubyte castFlags;
     SpellTargets targets;
 }
 

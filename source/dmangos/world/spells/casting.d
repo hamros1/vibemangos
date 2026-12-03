@@ -18,85 +18,88 @@ import dmangos.world.combat : Fighter;
 /// `SpellCastResult` (1.12's values, and 2.4.3's: CMaNGOS-tbc `SpellDefines.h`, which inserted 24); `ok` is never sent as
 /// a failure.
 private enum isTbc = imported!"dmangos.clientversion".isTbc;
+private enum isWotlk = imported!"dmangos.clientversion".isWotlk;
 
+/// (3.3.5a renumbered every reason: its client's `SPELL_FAILED_*`, baaronz/decomp Magic/Types.h; training points and
+/// too many skills are gone, its "unknown" instead.)
 enum SpellCastResult : ubyte
 {
-    noComboPoints = isTbc ? 0x49 : 0x46, /// "That ability requires combo points"
-    equippedItemClassMainhand = isTbc ? 0x1C : 0x1A,
-    notBehind = isTbc ? 0x35 : 0x33,
-    notShapeshift = isTbc ? 0x40 : 0x3D,
-    onlyOutdoors = isTbc ? 0x58 : 0x55,
-    onlyShapeshift = isTbc ? 0x59 : 0x56,
-    onlyStealthed = isTbc ? 0x5A : 0x57,
-    targetAffectingCombat = isTbc ? 0x69 : 0x66,
-    unitNotInfront = isTbc ? 0x81 : 0x7C,
-    confused = isTbc ? 0x18 : 0x16,
-    fleeing = isTbc ? 0x20 : 0x1E,
-    pacified = isTbc ? 0x5D : 0x5A,
-    silenced = isTbc ? 0x63 : 0x60,
-    stunned = isTbc ? 0x67 : 0x64,
-    affectingCombat = isTbc ? 0x00 : 0x00,
-    alreadyAtFullHealth = isTbc ? 0x01 : 0x01,
-    alreadyAtFullPower = isTbc ? 0x03 : 0x02,
-    alreadyHaveCharm = isTbc ? 0x05 : 0x04,
-    alreadyHaveSummon = isTbc ? 0x06 : 0x05,
-    alreadyOpen = isTbc ? 0x07 : 0x06,
-    badImplicitTargets = isTbc ? 0x0A : 0x09,
-    badTargets = isTbc ? 0x0B : 0x0A,
-    casterAuraState = isTbc ? 0x14 : 0x12,
-    targetAuraState = isTbc ? 0x6A : 0x67,    /// the target lacks what the spell needs on it (Conflagrate's Immolate), or is immune
-    fizzle = isTbc ? 0x1F : 0x1D,
-    auraBounced = isTbc ? 0x08 : 0x07,        /// "A more powerful spell is already active"
-    nothingToDispel = isTbc ? 0x51 : 0x4E,
-    casterDead = isTbc ? 0x15 : 0x13,
-    chestInUse = isTbc ? 0x17 : 0x15,
-    dontReport = isTbc ? 0x19 : 0x17,
-    equippedItemClass = isTbc ? 0x1B : 0x19,
-    error = isTbc ? 0x1E : 0x1C,
-    lowCastLevel = isTbc ? 0x2E : 0x2C,
-    targetNotDead = isTbc ? 0x72 : 0x6E,
-    targetNotLooted = isTbc ? 0x74 : 0x70,
-    targetNoPockets = isTbc ? 0x76 : 0x72,
-    targetUnskinnable = isTbc ? 0x78 : 0x74,
-    highLevel = isTbc ? 0x22 : 0x20,
-    interrupted = isTbc ? 0x25 : 0x23,
-    itemNotReady = isTbc ? 0x2A : 0x28,
-    lineOfSight = isTbc ? 0x2C : 0x2A,
-    notFishable = isTbc ? 0x36 : 0x34,
-    moving = isTbc ? 0x30 : 0x2E,
-    notInfront = isTbc ? 0x39 : 0x36,
-    notKnown = isTbc ? 0x3B : 0x38,
-    notReady = isTbc ? 0x3F : 0x3C,
-    notStanding = isTbc ? 0x41 : 0x3E,
-    notTrading = isTbc ? 0x43 : 0x40,         /// "Tried to enchant a trade item, but not trading"
-    notMounted = isTbc ? 0x3C : 0x39,         /// "You are mounted"
-    notOnTaxi = isTbc ? 0x3D : 0x3A,          /// "You are in flight"
-    notWhileGhost = isTbc ? 0x45 : 0x42,
-    noPet = isTbc ? 0x4F : 0x4C,
-    lowLevel = isTbc ? 0x2D : 0x2B,
-    trainingPoints = isTbc ? 0x7E : 0x79,
-    noPower = isTbc ? 0x50 : 0x4D,
-    outOfRange = isTbc ? 0x5C : 0x59,
-    reagents = isTbc ? 0x5F : 0x5C,
-    requiresSpellFocus = isTbc ? 0x61 : 0x5E, /// "Requires %s": the spell focus id follows
-    totems = isTbc ? 0x7D : 0x78,             /// a tool missing: the spell's tools follow
-    cantBeDisenchanted = isTbc ? 0x0D : 0x0C,
-    cantCastOnTapped = isTbc ? 0x10 : 0x0E,
-    itemGone = isTbc ? 0x28 : 0x26,
-    itemNotFound = isTbc ? 0x29 : 0x27,
-    tryAgain = isTbc ? 0x7F : 0x7A,           /// "Failed attempt"
-    noChargesRemain = isTbc ? 0x47 : 0x44,
-    noAmmo = isTbc ? 0x46 : 0x43,
-    spellInProgress = isTbc ? 0x64 : 0x61,
-    targetsDead = isTbc ? 0x68 : 0x65,
-    targetEnemy = isTbc ? 0x6C : 0x69,
-    targetFriendly = isTbc ? 0x6E : 0x6B,
-    tooClose = isTbc ? 0x7A : 0x76,
-    tooManyOfItem = isTbc ? 0x7B : 0x77,
-    noEdibleCorpses = isTbc ? 0x8B : 0x86,    /// "There are no nearby corpses to eat" (Cannibalize)
-    tooManySkills = isTbc ? 0x8E : 0x89,
-    unknown = isTbc ? 0xA8 : 0x91,
-    requiresArea = isTbc ? 0x60 : 0x91, /// 2.4.3's (1.12 never sends it: there, as `unknown`)
+    noComboPoints = isWotlk ? 0x4E : isTbc ? 0x49 : 0x46, /// "That ability requires combo points"
+    equippedItemClassMainhand = isWotlk ? 0x1E : isTbc ? 0x1C : 0x1A,
+    notBehind = isWotlk ? 0x39 : isTbc ? 0x35 : 0x33,
+    notShapeshift = isWotlk ? 0x44 : isTbc ? 0x40 : 0x3D,
+    onlyOutdoors = isWotlk ? 0x5D : isTbc ? 0x58 : 0x55,
+    onlyShapeshift = isWotlk ? 0x5E : isTbc ? 0x59 : 0x56,
+    onlyStealthed = isWotlk ? 0x5F : isTbc ? 0x5A : 0x57,
+    targetAffectingCombat = isWotlk ? 0x6E : isTbc ? 0x69 : 0x66,
+    unitNotInfront = isWotlk ? 0x86 : isTbc ? 0x81 : 0x7C,
+    confused = isWotlk ? 0x1A : isTbc ? 0x18 : 0x16,
+    fleeing = isWotlk ? 0x22 : isTbc ? 0x20 : 0x1E,
+    pacified = isWotlk ? 0x62 : isTbc ? 0x5D : 0x5A,
+    silenced = isWotlk ? 0x68 : isTbc ? 0x63 : 0x60,
+    stunned = isWotlk ? 0x6C : isTbc ? 0x67 : 0x64,
+    affectingCombat = isWotlk ? 0x01 : isTbc ? 0x00 : 0x00,
+    alreadyAtFullHealth = isWotlk ? 0x02 : isTbc ? 0x01 : 0x01,
+    alreadyAtFullPower = isWotlk ? 0x04 : isTbc ? 0x03 : 0x02,
+    alreadyHaveCharm = isWotlk ? 0x06 : isTbc ? 0x05 : 0x04,
+    alreadyHaveSummon = isWotlk ? 0x07 : isTbc ? 0x06 : 0x05,
+    alreadyOpen = isWotlk ? 0x08 : isTbc ? 0x07 : 0x06,
+    badImplicitTargets = isWotlk ? 0x0B : isTbc ? 0x0A : 0x09,
+    badTargets = isWotlk ? 0x0C : isTbc ? 0x0B : 0x0A,
+    casterAuraState = isWotlk ? 0x16 : isTbc ? 0x14 : 0x12,
+    targetAuraState = isWotlk ? 0x6F : isTbc ? 0x6A : 0x67,    /// the target lacks what the spell needs on it (Conflagrate's Immolate), or is immune
+    fizzle = isWotlk ? 0x21 : isTbc ? 0x1F : 0x1D,
+    auraBounced = isWotlk ? 0x09 : isTbc ? 0x08 : 0x07,        /// "A more powerful spell is already active"
+    nothingToDispel = isWotlk ? 0x56 : isTbc ? 0x51 : 0x4E,
+    casterDead = isWotlk ? 0x17 : isTbc ? 0x15 : 0x13,
+    chestInUse = isWotlk ? 0x19 : isTbc ? 0x17 : 0x15,
+    dontReport = isWotlk ? 0x1B : isTbc ? 0x19 : 0x17,
+    equippedItemClass = isWotlk ? 0x1D : isTbc ? 0x1B : 0x19,
+    error = isWotlk ? 0x20 : isTbc ? 0x1E : 0x1C,
+    lowCastLevel = isWotlk ? 0x31 : isTbc ? 0x2E : 0x2C,
+    targetNotDead = isWotlk ? 0x77 : isTbc ? 0x72 : 0x6E,
+    targetNotLooted = isWotlk ? 0x79 : isTbc ? 0x74 : 0x70,
+    targetNoPockets = isWotlk ? 0x7B : isTbc ? 0x76 : 0x72,
+    targetUnskinnable = isWotlk ? 0x7E : isTbc ? 0x78 : 0x74,
+    highLevel = isWotlk ? 0x24 : isTbc ? 0x22 : 0x20,
+    interrupted = isWotlk ? 0x28 : isTbc ? 0x25 : 0x23,
+    itemNotReady = isWotlk ? 0x2D : isTbc ? 0x2A : 0x28,
+    lineOfSight = isWotlk ? 0x2F : isTbc ? 0x2C : 0x2A,
+    notFishable = isWotlk ? 0x3A : isTbc ? 0x36 : 0x34,
+    moving = isWotlk ? 0x33 : isTbc ? 0x30 : 0x2E,
+    notInfront = isWotlk ? 0x3D : isTbc ? 0x39 : 0x36,
+    notKnown = isWotlk ? 0x3F : isTbc ? 0x3B : 0x38,
+    notReady = isWotlk ? 0x43 : isTbc ? 0x3F : 0x3C,
+    notStanding = isWotlk ? 0x45 : isTbc ? 0x41 : 0x3E,
+    notTrading = isWotlk ? 0x47 : isTbc ? 0x43 : 0x40,         /// "Tried to enchant a trade item, but not trading"
+    notMounted = isWotlk ? 0x40 : isTbc ? 0x3C : 0x39,         /// "You are mounted"
+    notOnTaxi = isWotlk ? 0x41 : isTbc ? 0x3D : 0x3A,          /// "You are in flight"
+    notWhileGhost = isWotlk ? 0x49 : isTbc ? 0x45 : 0x42,
+    noPet = isWotlk ? 0x54 : isTbc ? 0x4F : 0x4C,
+    lowLevel = isWotlk ? 0x30 : isTbc ? 0x2D : 0x2B,
+    trainingPoints = isWotlk ? 0xBB : isTbc ? 0x7E : 0x79,
+    noPower = isWotlk ? 0x55 : isTbc ? 0x50 : 0x4D,
+    outOfRange = isWotlk ? 0x61 : isTbc ? 0x5C : 0x59,
+    reagents = isWotlk ? 0x64 : isTbc ? 0x5F : 0x5C,
+    requiresSpellFocus = isWotlk ? 0x66 : isTbc ? 0x61 : 0x5E, /// "Requires %s": the spell focus id follows
+    totems = isWotlk ? 0x83 : isTbc ? 0x7D : 0x78,             /// a tool missing: the spell's tools follow
+    cantBeDisenchanted = isWotlk ? 0x0E : isTbc ? 0x0D : 0x0C,
+    cantCastOnTapped = isWotlk ? 0x12 : isTbc ? 0x10 : 0x0E,
+    itemGone = isWotlk ? 0x2B : isTbc ? 0x28 : 0x26,
+    itemNotFound = isWotlk ? 0x2C : isTbc ? 0x29 : 0x27,
+    tryAgain = isWotlk ? 0x84 : isTbc ? 0x7F : 0x7A,           /// "Failed attempt"
+    noChargesRemain = isWotlk ? 0x4C : isTbc ? 0x47 : 0x44,
+    noAmmo = isWotlk ? 0x4B : isTbc ? 0x46 : 0x43,
+    spellInProgress = isWotlk ? 0x69 : isTbc ? 0x64 : 0x61,
+    targetsDead = isWotlk ? 0x6D : isTbc ? 0x68 : 0x65,
+    targetEnemy = isWotlk ? 0x71 : isTbc ? 0x6C : 0x69,
+    targetFriendly = isWotlk ? 0x73 : isTbc ? 0x6E : 0x6B,
+    tooClose = isWotlk ? 0x80 : isTbc ? 0x7A : 0x76,
+    tooManyOfItem = isWotlk ? 0x81 : isTbc ? 0x7B : 0x77,
+    noEdibleCorpses = isWotlk ? 0x8D : isTbc ? 0x8B : 0x86,    /// "There are no nearby corpses to eat" (Cannibalize)
+    tooManySkills = isWotlk ? 0xBB : isTbc ? 0x8E : 0x89,
+    unknown = isWotlk ? 0xBB : isTbc ? 0xA8 : 0x91,
+    requiresArea = isWotlk ? 0x65 : isTbc ? 0x60 : 0x91, /// 2.4.3's (1.12 never sends it: there, as `unknown`)
     ok = 0xFF,
 }
 
@@ -228,6 +231,10 @@ struct SpellTargets
         t.mask = r.read!TargetMask;
         if (t.mask == TargetFlags.self)
             return t;
+        static if (isWotlk)
+            return readWotlk(r, t);
+        else
+        {
         if (t.mask & (TargetFlags.unit | TargetFlags.unitEnemy | (isTbc ? targetFlagMinipet : 0)))
             t.unit = r.readPackedGuid();
         if (t.mask & (TargetFlags.gameObject | TargetFlags.locked))
@@ -245,12 +252,79 @@ struct SpellTargets
         if (t.mask & (TargetFlags.corpseAlly | TargetFlags.corpseEnemy))
             t.corpse = r.readPackedGuid();
         return t;
+        }
+    }
+
+    /**
+     * 3.3.5a's targets: one object guid for a unit, mini-pet, game object or corpse (the enemy and ally unit flags
+     * and the locked object's carry none); an item's; each location after the transport it is on (packed); a
+     * string (TrinityCore 3.3.5's `SpellCastTargets::Read`/`Write`; the survey, docs/wotlk-survey/2).
+     */
+    private static SpellTargets readWotlk(ref ByteReader r, SpellTargets t)
+    {
+        enum uint objectFlags = TargetFlags.unit | targetFlagMinipet | TargetFlags.gameObject | TargetFlags.corpseEnemy
+            | TargetFlags.corpseAlly;
+        if (t.mask & objectFlags)
+        {
+            const guid = r.readPackedGuid();
+            if (t.mask & (TargetFlags.unit | targetFlagMinipet))
+                t.unit = guid;
+            else if (t.mask & TargetFlags.gameObject)
+                t.gameObject = guid;
+            else
+                t.corpse = guid;
+        }
+        if (t.mask & (TargetFlags.item | TargetFlags.tradeItem))
+            t.item = r.readPackedGuid();
+        if (t.mask & TargetFlags.sourceLocation)
+        {
+            r.readPackedGuid(); // the transport
+            foreach (ref f; t.source)
+                f = r.read!float;
+        }
+        if (t.mask & TargetFlags.destLocation)
+        {
+            r.readPackedGuid(); // the transport
+            foreach (ref f; t.dest)
+                f = r.read!float;
+        }
+        if (t.mask & TargetFlags.string_)
+            t.text = r.readCString();
+        return t;
     }
 
     /// Writes the targets into a packet.
     void write(ref ByteWriter w) const
     {
         w.put(mask);
+        static if (isWotlk)
+        {
+            if (mask & (TargetFlags.unit | targetFlagMinipet))
+                w.putPackedGuid(unit);
+            else if (mask & TargetFlags.gameObject)
+                w.putPackedGuid(gameObject);
+            else if (mask & (TargetFlags.corpseEnemy | TargetFlags.corpseAlly))
+                w.putPackedGuid(corpse);
+            if (mask & (TargetFlags.item | TargetFlags.tradeItem))
+                w.putPackedGuid(item);
+            if (mask & TargetFlags.sourceLocation)
+            {
+                w.putPackedGuid(0); // not on a transport
+                foreach (f; source)
+                    w.put(f);
+            }
+            if (mask & TargetFlags.destLocation)
+            {
+                w.putPackedGuid(0);
+                foreach (f; dest)
+                    w.put(f);
+            }
+            if (mask & TargetFlags.string_)
+                w.putCString(text);
+            return;
+        }
+        else
+        {
         enum uint minipet = isTbc ? targetFlagMinipet : 0;
         if (mask & (TargetFlags.unit | TargetFlags.corpseEnemy | TargetFlags.gameObject | TargetFlags.locked | TargetFlags.corpseAlly
             | minipet))
@@ -272,6 +346,7 @@ struct SpellTargets
                 w.put(f);
         if (mask & TargetFlags.string_)
             w.putCString(text);
+        }
     }
 }
 

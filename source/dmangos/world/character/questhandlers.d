@@ -141,11 +141,13 @@ package(dmangos.world):
     /// Sets an objective's count in a log slot (`questCounterBits` each).
     void setSlotCounter(uint slot, uint counter, uint count)
     {
+        import dmangos.world.character.quests : questCounterShift, questCounterWord;
+
         enum uint mask = (1u << questCounterBits) - 1;
-        const index = questLogField(slot, questSlotCounters);
+        const index = questLogField(slot, questCounterWord(counter)), shift = questCounterShift(counter);
         uint value = me.player.values[index];
-        value &= ~(mask << (counter * questCounterBits));
-        value |= (count & mask) << (counter * questCounterBits);
+        value &= ~(mask << shift);
+        value |= (count & mask) << shift;
         me.player.values.setSlot(index, value);
     }
 

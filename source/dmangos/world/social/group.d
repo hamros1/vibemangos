@@ -544,16 +544,16 @@ final class Group
     }
 
     /// An icon on a target; a target has one icon at most.
-    void setTargetIcon(ubyte icon, ulong target)
+    void setTargetIcon(ubyte icon, ulong target, ulong setter = 0)
     {
         if (icon >= targetIconCount)
             return;
         if (target)
             foreach (ubyte i, ref other; targetIcons)
                 if (other == target)
-                    setTargetIcon(i, 0);
+                    setTargetIcon(i, 0, setter);
         targetIcons[icon] = target;
-        broadcast(imported!"dmangos.protocol.group".raidTargetUpdate(icon, target));
+        broadcast(imported!"dmangos.protocol.group".raidTargetUpdate(icon, target, setter));
         changed();
     }
 

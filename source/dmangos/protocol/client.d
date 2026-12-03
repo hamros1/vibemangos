@@ -16,6 +16,8 @@ import dmangos.world.session.packets; // the other groups' types
 struct ServerActionButtons
 {
     mixin ServerPacket!(Opcode.SMSG_ACTION_BUTTONS);
+    static if (imported!"dmangos.clientversion".isWotlk)
+        ubyte mode = 1; /// 3.3.5a: 1, apply them (then 144: `Packet_SMSG_ACTION_BUTTONS`, baaronz/decomp)
     uint[imported!"dmangos.world.core.defines".maxActionButtons] buttons;
 }
 

@@ -35,6 +35,8 @@ ubyte[] itemQueryResponse(uint entry, const ItemTemplate* item, const SpellData 
     w.put(item.displayId);
     w.put(d.quality);
     w.put(item.flags);
+    static if (imported!"dmangos.clientversion".isWotlk)
+        w.put(0u); // 3.3.5a: the second flags (the client's `ItemStats_C::Unpack`, baaronz/decomp)
     w.put(d.buyPrice);
     w.put(d.sellPrice);
     w.put(uint(item.inventoryType));
@@ -52,17 +54,7 @@ ubyte[] itemQueryResponse(uint entry, const ItemTemplate* item, const SpellData 
     w.put(item.maxCount);
     w.put(item.stackable);
     w.put(item.containerSlots);
-    foreach (stat; d.stats)
-    {
-        w.put(stat.type);
-        w.put(stat.value);
-    }
-    foreach (damage; d.damage)
-    {
-        w.put(damage.min);
-        w.put(damage.max);
-        w.put(damage.school);
-    }
+    imported!"dmangos.protocol.item".putItemStatsAndDamage(w, *d);
     w.put(d.armor);
     foreach (resistance; d.resistances)
         w.put(resistance);
@@ -132,6 +124,11 @@ ubyte[] itemQueryResponse(uint entry, const ItemTemplate* item, const SpellData 
         w.put(d.requiredDisenchantSkill);
         w.put(d.armorDamageModifier);
         w.put(item.duration);
+        static if (imported!"dmangos.clientversion".isWotlk)
+        {
+            w.put(0u); // 3.3.5a: its limit category
+            w.put(0u); // ... and holiday
+        }
     }
     return w.data.dup;
 }
