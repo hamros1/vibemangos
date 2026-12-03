@@ -156,7 +156,7 @@ Each is its own project. Roughly in the order players meet them:
 | daily quests | M | done |
 | titles | M | done: known and chosen, a quest's title; not yet given: the PvP ranks' (CharTitles 1–28) and arenas' |
 | heroic difficulty, binds per difficulty | L | done: the difficulty (`MSG_SET_DUNGEON_DIFFICULTY`, the group's), heroic copies with their `spawnMask` and `HeroicEntry` templates, binds per difficulty, daily lockouts, the portal's level 70, keys and quest. A heroic copy resets as a normal dungeon's until a creature that binds dies there, then it is locked till its daily reset and those inside bound to it. A difficulty change reaches the group's members on every node (the group's broadcast, and its state) |
-| arena teams, charters, queue, rating, points | L | |
+| arena teams, charters, queue, rating, points | L | teams and charters done: a charter bought from an arena organizer (80, 120, 200 gold), signed by one fewer than the team's size, turned in with its banner; the query, stats, roster, invitations (to a player on any node), leaving, removing, disbanding, a new captain, inspection; the members' team fields. The teams are kept with the guilds (one change at a time across a cluster). The rating and points rules are written (`arenateam.d`: Elo with K = 32, patch 2.2's points). Not yet: the queue, the matches, the weekly points |
 | guild bank | L | done: tabs bought and named, gold put in and taken (a rank's right and gold a day), items put in, taken (a rank's items a day per tab) and moved within the bank, each rank's rights per tab, the logs, the tabs' texts. Repairs paid from the bank's gold (the rank's repair right, its gold a day). Not yet: a move onto a different item in the bags (refused) |
 | the LFG tool | L | |
 
