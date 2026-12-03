@@ -28,7 +28,7 @@ import dmangos.world.data.clientdata : ClientData;
 import dmangos.world.core.map : Idler, Moving, PerViewer;
 import dmangos.world.cluster.replication : Replica, Replicable;
 import dmangos.vmap.math : Vector3;
-import dmangos.world.creatures.motion : fallToGround, followSpline, IdleMovement, MotionWorld, MovementGenerator, readMovement, saveMovement, WaypointStore;
+import dmangos.world.creatures.motion : fallToGround, followSpline, IdleMovement, idleMovement, MotionWorld, MovementGenerator, readMovement, saveMovement, WaypointStore;
 import dmangos.world.objects.movement : baseMoveSpeed, MovementFlags, MovementInfo, MoveType, Position;
 import dmangos.bytes : ByteReader, ByteWriter;
 import dmangos.world.objects.spline : MoveSpline, SplineFlags;
@@ -595,7 +595,7 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
         guid_ = petNumber ? makePetGuid(petNumber, spawn.guid) : makeGuid(HighGuid.unit, spawn.entry, spawn.guid);
         movement.position = Position(spawn.x, spawn.y, spawn.z, spawn.orientation);
         movement.flags = MovementFlags.walkMode; // it walks, not runs
-        generator = new IdleMovement;
+        generator = idleMovement();
         speeds[MoveType.walk] = baseMoveSpeed[MoveType.walk] * template_.speedWalk;
         speeds[MoveType.run] = baseMoveSpeed[MoveType.run] * template_.speedRun;
         values = UpdateValues(TypeId.unit);
@@ -1530,7 +1530,7 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
         expiredChannels = null;
         values.set!UNIT_NPC_FLAGS(0u);
         stopMoving(this, world);
-        generator = new IdleMovement;
+        generator = idleMovement();
         attackers = null;
         values.set!UNIT_FIELD_TARGET(0UL);
         values.set!UNIT_FIELD_FLAGS(values.get!UNIT_FIELD_FLAGS & ~UnitFlags.inCombat);

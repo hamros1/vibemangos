@@ -218,13 +218,13 @@ mixin template CreatureEvents()
     void scriptChangeMovement(uint type, int param, bool asDefault)
     {
         import dmangos.vmap.math : Vector3;
-        import dmangos.world.creatures.motion : IdleMovement, MovementGenerator, WanderMovement, WaypointMovement;
+        import dmangos.world.creatures.motion : idleMovement, MovementGenerator, WanderMovement, WaypointMovement;
 
         MovementGenerator next;
         switch (type)
         {
         case 0:
-            next = new IdleMovement;
+            next = idleMovement();
             break;
         case 1:
             next = new WanderMovement(Vector3(me.position.x, me.position.y, me.position.z), param > 0 ? param : 0,

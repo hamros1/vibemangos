@@ -590,12 +590,6 @@ final class ClusterNode : LinkOwner
         return best;
     }
 
-    /// The nodes linked to this one now.
-    ushort[] linkedPeers()
-    {
-        return links.keys;
-    }
-
     private static struct Dial
     {
         string address;

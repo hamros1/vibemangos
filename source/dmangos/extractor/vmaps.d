@@ -53,7 +53,7 @@ struct VmapReport
 /// Extracts into `<outputDir>/Buildings`, which is emptied first.
 VmapReport extractVmapData(MpqArchive[] archives, string outputDir, void delegate(string) progress = null)
 {
-    auto x = new RawExtractor(archives, buildPath(outputDir, "Buildings"));
+    auto x = RawExtractor(archives, buildPath(outputDir, "Buildings"));
     return x.run(progress);
 }
 
@@ -191,8 +191,9 @@ Vector3 fixCoords(const Vector3 v) pure nothrow @nogc @safe
     return Vector3(v.z, v.x, v.y);
 }
 
-final class RawExtractor
+struct RawExtractor
 {
+    @disable this(this); // its run state is its own
     MpqArchive[] archives;
     string directory;
     WmoDoodads[string] doodads;    // by building file name

@@ -258,12 +258,6 @@ final class TcpServer
         dials ~= Dial(host, port, session, idleTimeout);
     }
 
-    /// Number of open connections.
-    @property size_t connectionCount() const
-    {
-        return connections.length;
-    }
-
     /// Serves clients until `requestShutdown` is called.
     void run(void delegate() cooperate = null, bool delegate() beforeInput = null,
         void delegate() afterInput = null)

@@ -2682,7 +2682,7 @@ mixin template DbScriptRunner()
         {
             // `MovementType`: 0 standing, 1 wandering (so far, or as its spawn says), 2 a path round and round,
             // 4 a path there and back: path `datalong2` (0: its own), of `waypoint_path` if `datalong3` has 2.
-            import dmangos.world.creatures.motion : IdleMovement, MotionType, WanderMovement, WaypointMovement;
+            import dmangos.world.creatures.motion : idleMovement, MotionType, WanderMovement, WaypointMovement;
             import dmangos.vmap.math : Vector3;
 
             if (creature is null)
@@ -2691,7 +2691,7 @@ mixin template DbScriptRunner()
             switch (step.datalong)
             {
             case MotionType.idle:
-                creature.generator = new IdleMovement;
+                creature.generator = idleMovement();
                 return;
             case MotionType.random:
                 creature.generator = new WanderMovement(Vector3(s.x, s.y, s.z),
