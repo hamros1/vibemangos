@@ -17,6 +17,8 @@ import std.exception : enforce;
 import dmangos.bytes;
 import dmangos.hex : hexLiteral;
 
+private enum isWotlk = imported!"dmangos.clientversion".isWotlk;
+
 /// CRC of Blizzard's own signed addons.
 enum uint standardAddonCrc = 0x4C1C776D;
 
@@ -64,7 +66,15 @@ ClientAddon[] parseAddons(const(ubyte)[] block)
 
     auto entries = ByteReader(unpacked);
     ClientAddon[] addons;
-    while (!entries.empty)
+    // 3.3.5a's list is counted, and ends in the newest banned-addon list's time (the client's `GetAddOnInfoRequest`,
+    // baaronz/decomp); 1.12's and 2.4.3's run to the end.
+    size_t count = size_t.max; // 1.12 and 2.4.3: to the end
+    static if (isWotlk)
+    {
+        count = entries.read!uint;
+        enforce!PacketException(count <= maxAddonDataSize / 10, "addon data has too many addons");
+    }
+    while (addons.length < count && !entries.empty)
     {
         ClientAddon addon;
         addon.name = entries.readCString();
@@ -91,6 +101,8 @@ ubyte[] buildAddonInfo(const(ClientAddon)[] addons)
         writer.put(uint(0));
         writer.put(ubyte(0)); // no URL
     }
+    static if (isWotlk)
+        writer.put(uint(0)); // 3.3.5a: the banned addons, none (the client's `SetAddOnInfoRequest`)
     return writer.release();
 }
 
@@ -100,6 +112,8 @@ ubyte[] makeAddonBlock(const(ClientAddon)[] addons)
     import std.zlib : compress;
 
     ByteWriter entries;
+    static if (isWotlk)
+        entries.put(cast(uint) addons.length);
     foreach (ref addon; addons)
     {
         entries.putCString(addon.name);
@@ -107,6 +121,8 @@ ubyte[] makeAddonBlock(const(ClientAddon)[] addons)
         entries.put(addon.crc);
         entries.put(addon.unknown);
     }
+    static if (isWotlk)
+        entries.put(uint(0)); // the banned-addon list's time: none
     ByteWriter block;
     block.put(cast(uint) entries.length);
     block.putBytes(cast(const(ubyte)[]) compress(entries.data));
@@ -128,7 +144,7 @@ unittest
 
     const reply = buildAddonInfo(parsed);
     // Standard addon: 2, 1, 0, uint32 0, 0 (8 bytes). Custom addon: 2, 1, 1, key, uint32 0, 0 (264 bytes).
-    assert(reply.length == 8 + 264);
+    assert(reply.length == 8 + 264 + (isWotlk ? 4 : 0));
     assert(reply[0 .. 3] == [2, 1, 0] && reply[8 .. 11] == [2, 1, 1]);
     assert(reply[11 .. 11 + 256] == addonPublicKey[]);
 

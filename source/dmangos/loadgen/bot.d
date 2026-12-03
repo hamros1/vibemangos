@@ -1,5 +1,6 @@
 /**
- * One headless client of the load generator (1.12's, or 2.4.3's when built with `-version=ClientTbc`): it authenticates with a session key the
+ * One headless client of the load generator (1.12's; 2.4.3's built with `-version=ClientTbc`, 3.3.5a's with
+ * `-version=ClientWotlk`): it authenticates with a session key the
  * generator put in the login database, creates or picks its character, enters the world, and then
  * plays the part of a player: running between points, stopping, saying something now and then and
  * pinging every 30 seconds (the fastest the server allows), as the real client does. Everything the
@@ -19,7 +20,7 @@ import dmangos.crypto.hash : sha1;
 import dmangos.crypto.srp6 : sessionKeyLength;
 import dmangos.serialization : serialize;
 import dmangos.world.session.addons : ClientAddon, makeAddonBlock, standardAddonCrc;
-import dmangos.world.session.crypt : CipherState;
+import dmangos.world.session.crypt : ClientHeaderCrypt, readServerHeader, serverHeaderSize;
 import dmangos.world.objects.movement : MovementFlags, MovementInfo, Position;
 import dmangos.world.session.opcodes : AuthResponse, CharacterResponse, Opcode;
 import dmangos.world.session.packets : ClientAuthSession, ClientCharCreate, ClientPlayerLogin;
@@ -79,12 +80,11 @@ final class Bot
         BotPlan plan;
         Random rng;
         State state_ = State.challenge;
-        CipherState sending, receiving;
-        bool encrypted;
-        const(ubyte)[] headerKey_; // the headers' key: the session key (1.12), or 2.4.3's of it (`headerKey`)
+        ClientHeaderCrypt crypt;  // the headers' encryption, once the session packet is sent
         ubyte[] inbox;
-        ubyte[4] pendingHeader;   // a decrypted header whose body has not all arrived
-        bool headerDecrypted;
+        ubyte[5] pendingHeader;   // a decrypted header whose body has not all arrived
+        size_t headerDecrypted;   // its bytes decrypted so far; its length once known (`serverHeaderSize`)
+        size_t headerLength;
         ByteWriter outbox;
 
         MonoTime connectedAt, lastUpdate;
@@ -148,22 +148,32 @@ final class Bot
         size_t used;
         while (state_ != State.done)
         {
-            if (inbox.length - used < 4)
-                break;
-            if (!headerDecrypted)
+            // The header, decrypted byte by byte as it comes: its first byte says how long it is (3.3.5a: 4 or 5).
+            if (headerDecrypted == 0)
             {
-                pendingHeader = inbox[used .. used + 4];
-                if (encrypted)
-                    receiving.decrypt(pendingHeader[], headerKey_);
-                headerDecrypted = true;
+                if (inbox.length - used < 1)
+                    break;
+                pendingHeader[0] = inbox[used];
+                crypt.decryptHeader(pendingHeader[0 .. 1]);
+                headerDecrypted = 1;
+                headerLength = serverHeaderSize(pendingHeader[0]);
             }
-            const size = (pendingHeader[0] << 8 | pendingHeader[1]) - 2;
-            if (inbox.length - used < 4 + size)
+            if (headerDecrypted < headerLength)
+            {
+                if (inbox.length - used < headerLength)
+                    break;
+                pendingHeader[headerDecrypted .. headerLength] = inbox[used + headerDecrypted .. used + headerLength];
+                crypt.decryptHeader(pendingHeader[headerDecrypted .. headerLength]);
+                headerDecrypted = headerLength;
+            }
+            size_t size;
+            ushort opcode;
+            readServerHeader(pendingHeader[0 .. headerLength], size, opcode);
+            if (inbox.length - used < headerLength + size)
                 break;
-            const opcode = cast(ushort)(pendingHeader[2] | pendingHeader[3] << 8);
-            const body_ = inbox[used + 4 .. used + 4 + size];
-            used += 4 + size;
-            headerDecrypted = false;
+            const body_ = inbox[used + headerLength .. used + headerLength + size];
+            used += headerLength + size;
+            headerDecrypted = 0;
             ++stats.packetsIn;
             handle(opcode, body_, now);
         }
@@ -262,7 +272,12 @@ private:
         case Opcode.SMSG_AUTH_CHALLENGE:
             if (state_ != State.challenge)
                 return;
-            authenticate(ByteReader(body_).read!uint);
+            {
+                auto challenge = ByteReader(body_);
+                static if (imported!"dmangos.clientversion".isWotlk)
+                    challenge.read!uint; // 3.3.5a: the proof of work's zero bits, before the seed
+                authenticate(challenge.read!uint);
+            }
             state_ = State.authResponse;
             break;
         case Opcode.SMSG_AUTH_RESPONSE:
@@ -367,7 +382,7 @@ private:
         import std.bitmanip : nativeToLittleEndian;
 
         ClientAuthSession request;
-        request.build = imported!"dmangos.clientversion".isTbc ? 8606 : 5875; // the build's client (`dmangos.clientversion`)
+        request.build = imported!"dmangos.clientversion".clientBuild; // the build's client
         request.account = account;
         request.clientSeed = uniform!uint(rng);
         const uint zero = 0;
@@ -377,8 +392,7 @@ private:
         ByteWriter w;
         serialize(w, request);
         send(Opcode.CMSG_AUTH_SESSION, w.data);
-        headerKey_ = imported!"dmangos.world.session.crypt".headerKey(key);
-        encrypted = true; // everything after the session packet is encrypted, both ways
+        crypt.initialize(key); // everything after the session packet is encrypted, both ways
     }
 
     void chooseTarget()
@@ -428,8 +442,7 @@ private:
         header[2] = cast(ubyte) opcode;
         header[3] = cast(ubyte)(opcode >> 8);
         header[4] = header[5] = 0;
-        if (encrypted)
-            sending.encrypt(header[], headerKey_);
+        crypt.encryptHeader(header[]);
         outbox.putBytes(header[]);
         outbox.putBytes(body_);
         ++stats.packetsOut;

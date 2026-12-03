@@ -129,4 +129,6 @@ stage "cluster regression"
 sh "$REPO/tools/harness/regression.sh" || exit 1
 stage "a 2.4.3 client logs into the 2.4.3 world server (tools/harness/tbc-login.sh; skipped without the 2.4.3 data)"
 sh "$REPO/tools/harness/tbc-login.sh" || exit 1
+stage "a 3.3.5a client logs into the 3.3.5a world server (tools/harness/tbc-login.sh wotlk: groundwork, on the 2.4.3 data)"
+sh "$REPO/tools/harness/tbc-login.sh" wotlk || exit 1
 echo "PASS in $(( $(date +%s) - started )) s"

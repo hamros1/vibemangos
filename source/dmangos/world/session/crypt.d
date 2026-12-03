@@ -94,6 +94,109 @@ struct Arc4
 }
 
 /// RC4 against the cipher's known answer (RFC 6229's key 0x0102030405, its stream's first bytes, and at 1024).
+/**
+ * The client's half (the load generator's bots, the tests): encrypts its headers and decrypts the server's, byte by
+ * byte, as they come (a 3.3.5a server header is 4 or 5 bytes, its first byte saying which: `serverHeaderSize`).
+ */
+struct ClientHeaderCrypt
+{
+    private const(ubyte)[] key_;
+    private CipherState sending, receiving;
+    private bool enabled;
+    static if (imported!"dmangos.clientversion".isWotlk)
+        private Arc4 sendStream, receiveStream;
+
+    /// Starts with the session key `K`, as `HeaderCrypt.initialize` does on the server's side.
+    void initialize(in ubyte[sessionKeyLength] sessionKey) @safe
+    {
+        static if (imported!"dmangos.clientversion".isWotlk)
+        {
+            import std.digest.hmac : hmac;
+            import std.digest.sha : SHA1;
+
+            const ubyte[20] serverKey = sessionKey[].hmac!SHA1(wotlkServerSeed[]);
+            const ubyte[20] clientKey = sessionKey[].hmac!SHA1(wotlkClientSeed[]);
+            sendStream = Arc4(clientKey[], 1024);
+            receiveStream = Arc4(serverKey[], 1024);
+        }
+        else
+            key_ = headerKey(sessionKey).idup;
+        enabled = true;
+    }
+
+    /// Encrypts a client header in place; a no-op before `initialize`.
+    void encryptHeader(scope ubyte[] header) @safe
+    {
+        if (!enabled)
+            return;
+        static if (imported!"dmangos.clientversion".isWotlk)
+            sendStream.apply(header);
+        else
+            sending.encrypt(header, key_);
+    }
+
+    /// Decrypts the next bytes of the server's headers in place; a no-op before `initialize`.
+    void decryptHeader(scope ubyte[] bytes) @safe
+    {
+        if (!enabled)
+            return;
+        static if (imported!"dmangos.clientversion".isWotlk)
+            receiveStream.apply(bytes);
+        else
+            receiving.decrypt(bytes, key_);
+    }
+}
+
+/// A server header's length, from its first (decrypted) byte: 3.3.5a's is 5 bytes when that byte's high bit is set.
+size_t serverHeaderSize(ubyte first) pure nothrow @nogc @safe
+{
+    static if (imported!"dmangos.clientversion".isWotlk)
+        return first & 0x80 ? maxServerHeaderLength : serverHeaderLength;
+    else
+        return serverHeaderLength;
+}
+
+/// A server header's body length and opcode (`serverHeaderSize` bytes, decrypted).
+void readServerHeader(const(ubyte)[] header, out size_t bodyLength, out ushort opcode) pure nothrow @nogc @safe
+{
+    if (header.length == 5)
+    {
+        bodyLength = ((header[0] & 0x7F) << 16 | header[1] << 8 | header[2]) - 2;
+        opcode = cast(ushort)(header[3] | header[4] << 8);
+    }
+    else
+    {
+        bodyLength = (header[0] << 8 | header[1]) - 2;
+        opcode = cast(ushort)(header[2] | header[3] << 8);
+    }
+}
+
+// The two halves agree: what one encrypts, the other decrypts, in both directions.
+@safe unittest
+{
+    ubyte[sessionKeyLength] k;
+    foreach (i, ref b; k)
+        b = cast(ubyte)(i * 7 + 1);
+    HeaderCrypt server;
+    ClientHeaderCrypt client;
+    server.initialize(k);
+    client.initialize(k);
+    foreach (round; 0 .. 3)
+    {
+        ubyte[clientHeaderLength] sent = [0, 8, cast(ubyte) round, 0x01, 0, 0];
+        auto wire = sent;
+        client.encryptHeader(wire[]);
+        server.decryptHeader(wire[]);
+        assert(wire == sent);
+        ubyte[serverHeaderLength] back = [0, 6, 0xDD, cast(ubyte) round];
+        auto wireBack = back;
+        server.encryptHeader(wireBack[]);
+        client.decryptHeader(wireBack[0 .. 1]); // byte by byte, as a reader sees them
+        client.decryptHeader(wireBack[1 .. $]);
+        assert(wireBack == back);
+    }
+}
+
 @safe unittest
 {
     const ubyte[5] key = [1, 2, 3, 4, 5];

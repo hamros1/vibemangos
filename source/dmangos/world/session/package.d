@@ -340,7 +340,7 @@ final class WorldSession : NetSession, ReusesOutput, BoundedOutput, Kickable
         this.env = context;
         this.remoteAddress = remoteAddress;
         serverSeed = littleEndianToNative!uint(secureRandom!4);
-        send(ServerAuthChallenge(serverSeed));
+        send(ServerAuthChallenge(serverSeed: serverSeed)); // (by name: 3.3.5a's has a field before it)
     }
 
     /**
