@@ -127,16 +127,26 @@ def run(fixture):
     def original_invites_restored():
         if not both(" invited ["):
             return False
-        return all(fixture.log(f"battle{i}").count("copy 1 invited [") >= 2 for i in range(2))
+        # A player whose worker was lost comes back, entering the world again, and must be shown the invite again. One
+        # whose worker lived on has it on screen still; that both invites hold is what accepting them shows.
+        return all(fixture.log(f"battle{i}").count("copy 1 invited [") >= (2 if restored(account) else 1)
+                   for i, account in enumerate(accounts))
 
-    wait_for("both original invites redisplayed without a client request", original_invites_restored, 17)
+    def restored(account):
+        entered = f"'{account}' entered the world as 'Echo'"
+        return sum(path.read_text(errors="replace").count(entered) for path in fixture.directory.glob("*.log")
+                   if not path.name.startswith("battle")) >= 2
+
+    # The lost workers' players are back before this is asked, so that none passes as one whose worker lived on.
+    wait_for("a player restored on a surviving worker", lambda: any(map(restored, accounts)), 35)
+    wait_for("each restored player's invite redisplayed without a client request", original_invites_restored, 17)
     accept.touch()
     wait_for("both original clients entered Warsong Gulch", lambda: both("[new world] map 489 "), 18)
     scoreboard.touch()
     for i, process in enumerate(clients):
         code = process.wait(timeout=25)
         log = fixture.log(f"battle{i}")
-        if code or log.count(" invited [") < 2 or "[scoreboard names] ['Echo', 'Echo-" not in log:
+        if code or log.count(" invited [") < (2 if restored(accounts[i]) else 1) or "[scoreboard names] ['Echo', 'Echo-" not in log:
             raise RuntimeError(log[-5000:])
     print("PASS: one standby claimed both realms, the paused host fenced itself, and both original clients joined the same match")
 
