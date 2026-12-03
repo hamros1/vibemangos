@@ -161,6 +161,8 @@ final class BattlegroundQueue
     BattlegroundTemplate[ubyte] templates;
     /// Testing (`.debug bg`): one player of either team makes a copy.
     bool testing;
+    /// 2.4.3's arena testing (`.arena testing`): every arena match is one against one, rated teams of any rating.
+    bool arenaTesting;
 
     /// Where a player is with one of its queue slots.
     enum Stage : ubyte { queued, invited, inside }
@@ -378,6 +380,7 @@ final class BattlegroundQueue
             if (copy.arena.arenaType)
                 arena.copies ~= SavedArena.Copy(copy.instance, copy.arena);
         encode(bytes, arena);
+        encode(bytes, arenaTesting);
         return bytes;
     }
 
@@ -452,6 +455,8 @@ final class BattlegroundQueue
                 if (auto copy = c.instance in running)
                     copy.arena = c.match;
         }
+        if (bytes.length) // (saved before arena testing: off)
+            decode(bytes, arenaTesting);
         foreach (ref lost; state.lost)
             lostNodes[lost.key] = now + lost.deadline.hnsecs;
         waitTimes = state.waitTimes_;
@@ -875,6 +880,12 @@ final class BattlegroundQueue
             foreach (bracket; 0 .. bracketCount)
                 if (waiting[type][bracket][0].length || waiting[type][bracket][1].length)
                     update(cast(BattlegroundType) type, cast(ubyte) bracket);
+        refreshArenas();
+    }
+
+    /// 2.4.3: every arena queue's turn.
+    void refreshArenas()
+    {
         static if (imported!"dmangos.clientversion".isTbc)
             foreach (bracket; 0 .. bracketCount)
                 foreach (arenaType; imported!"dmangos.world.social.arenateam".arenaTypes)
@@ -1167,7 +1178,7 @@ private:
         enum q = BattlegroundType.allArenas;
         if (q !in templates)
             return;
-        const size = testing ? 1 : arenaType;
+        const size = testing || arenaTesting ? 1 : arenaType;
         Waiting[][2] byFaction;
         foreach (team; 0 .. 2)
             foreach (g; waiting[q][bracket][team])
@@ -1265,7 +1276,7 @@ private:
                     continue;
                 const diff = a.rating > b.rating ? a.rating - b.rating : b.rating - a.rating;
                 if (diff <= arenaRatingWindow || now - a.joined >= arenaRatingDiscard
-                    || now - b.joined >= arenaRatingDiscard || testing)
+                    || now - b.joined >= arenaRatingDiscard || testing || arenaTesting)
                     return [[a], [b]];
             }
         return null;
@@ -1335,6 +1346,12 @@ struct BattlegroundGroupJoin
     ubyte level;
     ubyte type;
     uint desired;
+}
+
+/// 2.4.3: `.arena testing`'s request.
+struct BattlegroundArenaTesting
+{
+    bool on;
 }
 
 /// 2.4.3: players' request to queue for an arena (`BattlegroundQueue.joinArena`).
@@ -1517,6 +1534,14 @@ struct BattlegroundQueueHost
         const e = queue.port(r.guid, r.node, cast(BattlegroundType) r.type, r.enter, r.arenaType);
         queue.durable.save(true, &queue.saveState);
         return BattlegroundEntry(e.enter, e.instance, e.team, e.type, e.requiresLiveCopy, e.arena);
+    }
+
+    /// 2.4.3: arena testing on or off (`.arena testing`); the queues matched again.
+    @Call void arenaTesting(const ref BattlegroundArenaTesting r)
+    {
+        queue.arenaTesting = r.on;
+        queue.refreshArenas();
+        queue.durable.save(true, &queue.saveState);
     }
 
     /// 2.4.3: what arena match copy `instance` is (its node asks when it makes it).

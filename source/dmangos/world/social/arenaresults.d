@@ -114,3 +114,84 @@ struct ArenaResults
         });
     }
 }
+
+/**
+ * The week's arena points (patch 2.2's rules, Blizzard's arena FAQ): a team that played at least 10 games this week
+ * earns each member who played at least 30% of them the points of its rating (`arenaPoints`: the team's, or the
+ * member's own when 150+ below); a player in several teams gets the most of them. Then every team's week begins
+ * again (`ArenaTeam::FinishWeek`). Returns the points by player (low guid).
+ */
+uint[uint] weekPoints(ArenaTeams teams)
+{
+    import std.math : ceil;
+
+    uint[uint] points;
+    foreach (team; teams.all)
+    {
+        if (team.gamesWeek >= 10)
+        {
+            const least = cast(uint) ceil(team.gamesWeek * 0.3);
+            foreach (ref m; team.members)
+            {
+                const earned = m.gamesWeek >= least ? arenaPoints(team.type, team.rating, m.personalRating) : 0;
+                if (earned > points.get(m.guid, 0))
+                    points[m.guid] = earned;
+            }
+        }
+        team.gamesWeek = 0;
+        team.winsWeek = 0;
+        foreach (ref m; team.members)
+        {
+            m.gamesWeek = 0;
+            m.winsWeek = 0;
+        }
+    }
+    return points;
+}
+
+unittest
+{
+    import dmangos.world.data.database : ArenaTeamMemberRecord, ArenaTeamRecord;
+
+    ArenaTeamRecord a, b, c;
+    a.id = 1, a.type = 5, a.rating = 1500, a.gamesWeek = 10;
+    a.members = [ArenaTeamMemberRecord(7, 3, 0, 0, 0, 1500), ArenaTeamMemberRecord(8, 2, 0, 0, 0, 1500)];
+    b.id = 2, b.type = 2, b.rating = 1500, b.gamesWeek = 12;
+    b.members = [ArenaTeamMemberRecord(7, 12, 0, 0, 0, 1500)];
+    c.id = 3, c.type = 3, c.rating = 2000, c.gamesWeek = 9;
+    c.members = [ArenaTeamMemberRecord(9, 9, 0, 0, 0, 2000)];
+    auto teams = new ArenaTeams;
+    teams.load([a, b, c]);
+    const points = weekPoints(teams);
+    assert(points[7] == 344, "the most of its teams: the 5v5's 344 over the 2v2's 261");
+    assert(points.get(8, 0) == 0, "2 of 10 games: under 30%");
+    assert(points.get(9, 0) == 0, "a team of 9 games earns nobody anything");
+    assert(teams.find(1).gamesWeek == 0 && teams.find(2).members[0].gamesWeek == 0, "the week begins again");
+}
+
+/// The week's arena points paid (`weekPoints`), as one guild change; the online players' honor read again after.
+void distributeArenaPoints(imported!"dmangos.world.core.context".WorldContext world)
+{
+    import dmangos.log : info;
+
+    size_t paid;
+    world.guildWriter.commit(world, {
+        auto teams = world.guilds.arenaTeams;
+        foreach (guid, points; weekPoints(teams))
+        {
+            auto honor = world.database.loadHonor(guid).columns;
+            honor.arenaCurrency += points;
+            world.database.saveHonor(guid, honor, null);
+            ++paid;
+        }
+        foreach (team; teams.all)
+        {
+            world.database.saveArenaTeam(team.record);
+            foreach (ref m; team.members)
+                world.database.saveArenaTeamMember(team.id, m);
+            world.guildWriter.arenaTeamChanged(world, team.id);
+        }
+    });
+    world.honorMaintained(); // the online players' points read again
+    info!"arena: the week's points paid to %s player(s)"(paid);
+}

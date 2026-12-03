@@ -237,6 +237,22 @@ final class ArenaTeaming
     package(dmangos.world) void found(const ref PetitionRecord p, const(ubyte)[] banner)
     {
         import dmangos.bytes : ByteReader;
+
+        uint[5] emblem;
+        if (banner.length >= 5 * 4)
+        {
+            auto reader = ByteReader(banner);
+            foreach (ref e; emblem)
+                e = reader.read!uint;
+        }
+        auto team = newTeam(p.name, cast(ubyte) p.type, emblem);
+        foreach (signer; p.signers)
+            addMember(team, signer);
+    }
+
+    /// A new team of `type` called `name`, this player its captain and only member.
+    private ArenaTeam newTeam(string name, ubyte type, uint[5] emblem)
+    {
         import dmangos.log : info;
         import dmangos.mysql : DatabaseException;
 
@@ -244,24 +260,94 @@ final class ArenaTeaming
         r.id = env.worldDatabase.nextArenaTeamId();
         if (!r.id)
             throw new DatabaseException("arena team ID reservation was fenced");
-        r.name = p.name;
+        r.name = name;
         r.captain = self;
-        r.type = cast(ubyte) p.type;
+        r.type = type;
         r.rating = arenaStartRating;
-        if (banner.length >= 5 * 4)
-        {
-            auto reader = ByteReader(banner);
-            foreach (ref e; r.emblem)
-                e = reader.read!uint;
-        }
+        r.emblem = emblem;
         r.rank = teams.rankOf(r.type, r.rating);
         env.worldDatabase.saveArenaTeam(r);
         auto team = new ArenaTeam(r);
         teams.put(team);
         addMember(team, self);
-        foreach (signer; p.signers)
-            addMember(team, signer);
         info!"'%s' founded %sv%s arena team %s '%s'"(player.data.name, r.type, r.type, r.id, r.name);
+        return team;
+    }
+
+    // -----------------------------------------------------------------------
+    // For game masters (`dmangos.world.gm.arena`), each run as a guild change
+    // -----------------------------------------------------------------------
+
+    /// This player founds a team of `type` called `name` without a charter; null if it may not (told why).
+    package(dmangos.world) ArenaTeam gmFound(ubyte type, string name)
+    {
+        if (!isArenaType(type) || teams.of(self, slotOf(type)) !is null || nameTaken(name) || !validName(name))
+            return null;
+        return newTeam(name, type, uint[5].init);
+    }
+
+    /// This player joins `team` (any level, no invitation).
+    package(dmangos.world) bool gmJoin(ArenaTeam team)
+    {
+        if (!addMember(team, self))
+            return false;
+        event(team, ArenaTeamEvent.joined, [player.data.name, team.name], player.guid);
+        return true;
+    }
+
+    /// Member `low` out of `team`; the captain's leaving disbands it.
+    package(dmangos.world) void gmRemove(ArenaTeam team, uint low)
+    {
+        if (low == team.captain)
+            return disband(team, player.data.name);
+        removeMember(team, low);
+    }
+
+    /// `team` disbanded.
+    package(dmangos.world) void gmDisband(ArenaTeam team)
+    {
+        disband(team, player.data.name);
+    }
+
+    /// Member `low` made `team`'s captain.
+    package(dmangos.world) void gmSetCaptain(ArenaTeam team, uint low)
+    {
+        auto m = team.member(low);
+        if (m is null)
+            return;
+        const old = team.member(team.captain);
+        team.captain = low;
+        env.worldDatabase.saveArenaTeam(team.record);
+        guild.arenaTeamChanged(team.id);
+        event(team, ArenaTeamEvent.leaderChanged, [old is null ? "" : old.name, m.name, team.name]);
+    }
+
+    /// `team` renamed to `name` (free: told if not).
+    package(dmangos.world) bool gmRename(ArenaTeam team, string name)
+    {
+        if (nameTaken(name) || !validName(name))
+            return false;
+        teams.remove(team.id);
+        team.name = name;
+        teams.put(team);
+        env.worldDatabase.saveArenaTeam(team.record);
+        guild.arenaTeamChanged(team.id);
+        return true;
+    }
+
+    /// `team`'s rating set (its members' kept), its rank among its size worked out again.
+    package(dmangos.world) void gmSetRating(ArenaTeam team, uint rating, bool members)
+    {
+        team.rating = rating;
+        team.rank = teams.rankOf(team.type, rating);
+        env.worldDatabase.saveArenaTeam(team.record);
+        if (members)
+            foreach (ref m; team.members)
+            {
+                m.personalRating = rating;
+                env.worldDatabase.saveArenaTeamMember(team.id, m);
+            }
+        guild.arenaTeamChanged(team.id);
     }
 
     /// Player `low` (here or not) joins `team`, rated as a new member; its charters and signatures of that size go.
