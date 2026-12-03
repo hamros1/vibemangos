@@ -82,6 +82,7 @@ final class Travel
     private MapDirectory maps;
 
     package(dmangos.world) Teleport teleporting; /// the teleport under way: its destination and state
+    private uint nearTeleportsUnanswered; // near teleports ordered and not yet acknowledged (each is, in order)
 
     ///
     this(Character me,
@@ -372,6 +373,7 @@ package(dmangos.world):
     /// A teleport on the same map and copy: the client acknowledges it, the others see the jump.
     private void teleportNear(Position destination)
     {
+        nearTeleportsUnanswered = teleporting == Teleport.near ? nearTeleportsUnanswered + 1 : 1;
         teleporting = Teleport.near;
         me.player.movement.position = destination;
         MovementInfo order = me.player.movement;
@@ -625,8 +627,16 @@ package(dmangos.world):
     @Handles(Opcode.MSG_MOVE_TELEPORT_ACK, WorldState.inWorld)
     void handleTeleportAck(const ClientTeleportAck ack)
     {
+        // Each teleport is acknowledged, in order (the 3.3.5a client's `OnTeleportAck` queues them, baaronz/decomp):
+        // an earlier one's answer does not end the wait for the last.
         if (teleporting != Teleport.near || ack.guid != me.player.guid)
             return;
+        if (nearTeleportsUnanswered > 1)
+        {
+            --nearTeleportsUnanswered;
+            return;
+        }
+        nearTeleportsUnanswered = 0;
         teleporting = Teleport.none;
         me.movement.resetMovementCheck();
         me.surroundings.startFallAt(me.player.position.z);

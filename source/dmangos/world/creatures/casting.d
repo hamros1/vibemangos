@@ -830,13 +830,17 @@ mixin template CreatureCasting()
 
     /// An interrupt (Kick, Pummel, Counterspell) hit it: the cast stops if it may be interrupted
     /// (`Spell::IsInterruptible`), and its school is locked for `lockMs`.
-    void interruptedBySpell(int lockMs)
+    /// An interrupt: its cast (or channel) stops if it may be interrupted; the spell it stopped (0: none).
+    uint interruptedBySpell(int lockMs)
     {
         import dmangos.world.spells.casting : isInterruptible;
 
         auto current = casting_ is null ? channelSpell : casting_;
-        if (current !is null && isInterruptible(*current))
-            interruptCast(lockMs);
+        if (current is null || !isInterruptible(*current))
+            return 0;
+        const id = current.id;
+        interruptCast(lockMs);
+        return id;
     }
 
     /// The cast stops (`SMSG_SPELL_FAILURE` around); an interrupt locks its school for `lockMs`.
@@ -941,8 +945,8 @@ mixin template CreatureCasting()
         // (`spellRangeResult`).
         auto other = world_.unit(target);
         const reach = other ? other.fighter.combatReach : 1.5f;
-        return spellRangeResult(*spell, r[0], r[1], distanceTo(target), me.fighter.combatReach, reach)
-            == SpellCastResult.ok;
+        return spellRangeResult(*spell, r[0], r[1], distanceTo(target), me.fighter.combatReach, reach,
+            imported!"dmangos.world.spells.casting".rangeFlags(*spell, lore.clientData)) == SpellCastResult.ok;
     }
 
     /// Yards to a target; infinity if it is not here.

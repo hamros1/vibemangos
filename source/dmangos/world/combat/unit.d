@@ -325,11 +325,11 @@ struct UnitRef
 
     /// An interrupt (`SPELL_EFFECT_INTERRUPT_CAST`) by `by`: its cast or channel stops if interruptible, its school
     /// locked for `lockMs`.
-    void castInterruptedBy(ulong by, int lockMs = 0)
+    uint castInterruptedBy(ulong by, int lockMs = 0)
     {
         final switch (kind)
         {
-        case UnitKind.none: return;
+        case UnitKind.none: return 0;
         case UnitKind.player: return session.castInterruptedBy(by, lockMs);
         case UnitKind.creature: return creature.ai.interruptedBySpell(lockMs);
         }

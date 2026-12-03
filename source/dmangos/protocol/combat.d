@@ -134,8 +134,8 @@ Packet periodicAuraLog(ulong target, const Aura aura, size_t i, uint amount, uin
     w.put(cast(uint) aura.type(i));
     switch (aura.type(i))
     {
-    case AuraType.periodicDamage:
-        w.put(amount);
+    case AuraType.periodicDamage, AuraType.periodicDamagePercent: // (89 read as damage: the 3.3.5a client's
+        w.put(amount);                                           // `HandlePeriodicAuraLog`, baaronz/decomp)
         w.put(schoolOnWire(aura.spell.casting.school));
         w.put(absorbed);
         w.put(0);

@@ -248,7 +248,16 @@ package(dmangos.world):
         static if (imported!"dmangos.clientversion".isTbc)
             if (result == SpellCastResult.ok)
                 return;
-        me.deliver(castResultPacket(spell, result, info, castCount));
+        // The reagent the player lacks, not merely the spell's first.
+        uint missing;
+        if (info !is null && result == SpellCastResult.reagents)
+            foreach (i, reagent; info.reagents)
+                if (reagent > 0 && me.player.inventory.count(reagent) < info.casting.reagentCount[i])
+                {
+                    missing = reagent;
+                    break;
+                }
+        me.deliver(castResultPacket(spell, result, info, castCount, missing));
     }
 
     // -----------------------------------------------------------------------
@@ -989,7 +998,7 @@ package(dmangos.world):
             if (spell.casting.startRecoveryCategory == gcdCategory && spell.casting.startRecoveryTime)
                 gcdReadyAt = env.now() + spell.casting.startRecoveryTime.msecs;
             me.map.sendToWatchers(me, spellStartPacket(me.player.guid, spell.id,
-                cast(uint) c.timer, targets, castCount), true);
+                cast(uint) c.timer, targets, castCount, c.castItemGuid), true);
         }
         if (isNextMeleeSwingSpell(*spell))
         {
@@ -2991,6 +3000,8 @@ package(dmangos.world):
         auto creature = cast(Creature) me.map.findObject(guid);
         Position at;
         float reach;
+        uint targetMoves; // its movement flags (the range's leeway when both run)
+        bool targetIsPlayer;
         if (creature !is null)
         {
             if (playerHandoff)
@@ -3001,6 +3012,7 @@ package(dmangos.world):
                 return SpellCastResult.targetFriendly;
             at = creature.position;
             reach = creature.values.get!UNIT_FIELD_COMBATREACH;
+            targetMoves = creature.movement.flags;
         }
         else if (auto other = me.melee.playerOnMap(guid))
         {
@@ -3024,6 +3036,8 @@ package(dmangos.world):
                 return SpellCastResult.targetsDead;
             at = atCorpse ? corpseAt : other.player.position;
             reach = other.player.values.get!UNIT_FIELD_COMBATREACH;
+            targetMoves = other.player.movement.flags;
+            targetIsPlayer = true;
         }
         else if (targetReplica !is null)
         {
@@ -3056,7 +3070,13 @@ package(dmangos.world):
         const distance = (p.distanceSq(at)) ^^ 0.5f;
         import dmangos.world.spells.damage : spellRangeResult;
 
-        const inRange = spellRangeResult(*spell, r[0], r[1], distance, me.player.values.get!UNIT_FIELD_COMBATREACH, reach);
+        // Both running (moving, not walking: the client's `Spell_C_GetMinMaxRange`), the maximum is longer.
+        enum uint running = MovementFlags.forward | MovementFlags.strafeLeft | MovementFlags.strafeRight
+            | MovementFlags.jumping;
+        bool runs(uint flags) { return (flags & running) && !(flags & MovementFlags.walkMode); }
+        const inRange = spellRangeResult(*spell, r[0], r[1], distance, me.player.values.get!UNIT_FIELD_COMBATREACH, reach,
+            imported!"dmangos.world.spells.casting".rangeFlags(*spell, env.clientData),
+            runs(me.player.movement.flags) && runs(targetMoves), targetIsPlayer);
         if (inRange != SpellCastResult.ok)
             return inRange;
         if (!me.map.inLineOfSight(p, at))
@@ -3579,8 +3599,8 @@ package(dmangos.world):
                 displayTargets.mask |= TargetFlags.destLocation;
                 displayTargets.dest = [objectDestination.x, objectDestination.y, objectDestination.z];
             }
-            me.map.sendToWatchers(me, spellGoPacket(me.player.guid, spell.id, displayedResults, displayTargets),
-                true);
+            me.map.sendToWatchers(me, spellGoPacket(me.player.guid, spell.id, displayedResults, displayTargets,
+                c.castItemGuid), true);
             me.classRules.spellCastScript(spell, c.targets.unit ? c.targets.unit : me.player.guid); // `OnCast`
             // A hostile spell landed on another player (a duel, world PvP): what that ends (`HOSTILE_ACTION`).
             foreach (r; results)

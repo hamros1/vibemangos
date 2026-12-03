@@ -21,7 +21,8 @@ private enum isTbc = imported!"dmangos.clientversion".isTbc;
  * `castCount` (its cast's number, from `CMSG_CAST_SPELL`), and success is not sent (CMaNGOS-tbc `SendCastResult`; see
  * `WorldSession.deliverCastResult`).
  */
-Packet castResultPacket(uint spell, SpellCastResult result, const SpellInfo* info = null, ubyte castCount = 0)
+Packet castResultPacket(uint spell, SpellCastResult result, const SpellInfo* info = null, ubyte castCount = 0,
+    uint missingReagent = 0)
 {
     ByteWriter w;
     w.put(spell);
@@ -39,6 +40,8 @@ Packet castResultPacket(uint spell, SpellCastResult result, const SpellInfo* inf
             w.put(cast(uint) info.equippedItemClass);
             w.put(cast(uint) info.equippedItemSubClassMask);
         }
+        else if (missingReagent && result == SpellCastResult.reagents)
+            w.put(missingReagent); // the one lacking (the 3.3.5a client names it: `Spell_C_HaveSpellReagents`)
         else if (info !is null && result == SpellCastResult.reagents)
         {
             foreach (i, reagent; info.reagents)
@@ -68,11 +71,16 @@ Packet petCastFailed(uint spell, SpellCastResult result, const SpellInfo* info =
     return refusal;
 }
 
-/// `SMSG_SPELL_START` (2.4.3's has the caster's `castCount` after the spell)
-Packet spellStartPacket(ulong caster, uint spell, uint castTimeMs, const ref SpellTargets targets, ubyte castCount = 0)
+/**
+ * `SMSG_SPELL_START` (2.4.3's has the caster's `castCount` after the spell). Its first guid is the item cast from
+ * (`castItem`), or the caster: the client starts the item's cooldown, not the spell's, from it (the 3.3.5a client's
+ * `OnSpellGo`, baaronz/decomp; CMaNGOS-classic writes the item there too).
+ */
+Packet spellStartPacket(ulong caster, uint spell, uint castTimeMs, const ref SpellTargets targets, ubyte castCount = 0,
+    ulong castItem = 0)
 {
     ByteWriter w;
-    w.putPackedGuid(caster);
+    w.putPackedGuid(castItem ? castItem : caster);
     w.putPackedGuid(caster);
     w.put(spell);
     static if (isTbc)
@@ -84,10 +92,11 @@ Packet spellStartPacket(ulong caster, uint spell, uint castTimeMs, const ref Spe
 }
 
 /// `SMSG_SPELL_GO`: who was hit, who missed (and how), and the targets.
-Packet spellGoPacket(ulong caster, uint spell, const(TargetResult)[] results, const ref SpellTargets targets)
+Packet spellGoPacket(ulong caster, uint spell, const(TargetResult)[] results, const ref SpellTargets targets,
+    ulong castItem = 0)
 {
     ByteWriter w;
-    w.putPackedGuid(caster);
+    w.putPackedGuid(castItem ? castItem : caster); // (the item cast from: `spellStartPacket`)
     w.putPackedGuid(caster);
     w.put(spell);
     w.put(castFlagUnknown9);

@@ -508,33 +508,59 @@ bool creatureTargetInRange(const(SpellInfo)* spell, const imported!"dmangos.worl
 {
     import dmangos.world.spells.casting : range, SpellCastResult;
 
+    import dmangos.world.spells.casting : rangeFlags;
+
     const r = range(*spell, client);
     const a = caster.position, b = target.position;
     const distance = (a.distanceSq(b)) ^^ 0.5f;
-    return spellRangeResult(*spell, r[0], r[1], distance, caster.combatReach, target.combatReach)
-        == SpellCastResult.ok;
+    return spellRangeResult(*spell, r[0], r[1], distance, caster.combatReach, target.combatReach,
+        rangeFlags(*spell, client)) == SpellCastResult.ok;
 }
 
 /**
  * Whether a caster `distance` yards from its target is in reach of `spell` (between `minRange` and `maxRange`, the
- * spell's range after the caster's modifiers), any caster's: a spell's range is measured between the two units'
- * edges, so the two combat reaches count toward the maximum and the minimum alike (a hunter's 8-yard minimum is 11
- * yards between two players: docs/FORMULAS.md, "Spell range"); a melee ability (a range of 5 at most, of the melee
- * class) reaches as far as a melee swing does, 5 yards at least. `outOfRange`, `tooClose`, or `ok`. A range of 0 at
- * another unit (Black Arrow) reaches as far as the two reaches.
+ * spell's range after the caster's modifiers), any caster's, as the client reckons it (the 3.3.5a client's
+ * `Spell_C_GetMinMaxRange`, baaronz/decomp; CMaNGOS-classic's `GetMinMaxRange` alike), by its `SpellRange.dbc` row's
+ * `rangeFlags`:
+ * $(UL
+ *   $(LI a melee row (flag 1) reaches as far as a melee swing: the two combat reaches and 4/3, 5 yards at least, its
+ *        own distances not counted;)
+ *   $(LI a ranged row (flag 2: 2.4.3's ranged weapons and hunter shots) has that melee reach and its own minimum as
+ *        its minimum, and its maximum and the two reaches as its maximum;)
+ *   $(LI any other row is measured between the units' edges: the two reaches added to its maximum, and to its minimum
+ *        if it has one (1.12's hunter shots: 8 yards, 11 between two players: docs/FORMULAS.md, "Spell range").))
+ * Both units moving and neither walking (`bothMoving`), a melee row's or a player target's maximum is 8/3 yards
+ * longer. `outOfRange`, `tooClose`, or `ok`.
  */
 imported!"dmangos.world.spells.casting".SpellCastResult spellRangeResult(const ref SpellInfo spell, float minRange,
-    float maxRange, float distance, float ownReach, float targetReach) pure nothrow @nogc @safe
+    float maxRange, float distance, float ownReach, float targetReach, uint rangeFlags = 0, bool bothMoving = false,
+    bool targetIsPlayer = false) pure nothrow @nogc @safe
 {
     import dmangos.world.spells.casting : SpellCastResult;
-    import dmangos.world.spells.ids : DamageClass;
 
-    const melee = maxRange > 0 && maxRange <= 5 && spell.casting.dmgClass == DamageClass.melee;
-    const reach = melee ? (ownReach + targetReach + 4.0f / 3 > 5 ? ownReach + targetReach + 4.0f / 3 : 5)
-        : maxRange + ownReach + targetReach;
-    if (distance > reach)
+    enum uint rangeMelee = 1, rangeRanged = 2;
+    const meleeReach = ownReach + targetReach + 4.0f / 3 > 5 ? ownReach + targetReach + 4.0f / 3 : 5;
+    float least, most;
+    if (rangeFlags & rangeMelee)
+    {
+        least = 0;
+        most = meleeReach;
+    }
+    else if (rangeFlags & rangeRanged)
+    {
+        least = meleeReach + minRange;
+        most = maxRange + ownReach + targetReach;
+    }
+    else
+    {
+        least = minRange > 0 ? minRange + ownReach + targetReach : 0;
+        most = maxRange + ownReach + targetReach;
+    }
+    if (bothMoving && ((rangeFlags & rangeMelee) || targetIsPlayer))
+        most += 8.0f / 3;
+    if (distance > most)
         return SpellCastResult.outOfRange;
-    if (minRange > 0 && distance < minRange + ownReach + targetReach)
+    if (least > 0 && distance < least)
         return SpellCastResult.tooClose;
     return SpellCastResult.ok;
 }
@@ -550,6 +576,12 @@ unittest
     assert(spellRangeResult(shot, 8, 35, 11.1f, 1.5f, 1.5f) == SpellCastResult.ok);
     assert(spellRangeResult(shot, 8, 35, 37.9f, 1.5f, 1.5f) == SpellCastResult.ok);
     assert(spellRangeResult(shot, 8, 35, 38.1f, 1.5f, 1.5f) == SpellCastResult.outOfRange);
+    // 2.4.3's ranged row (flag 2, its minimum 0): the melee reach is its minimum (5 yards between two players).
+    assert(spellRangeResult(shot, 0, 35, 4.9f, 1.5f, 1.5f, 2) == SpellCastResult.tooClose);
+    assert(spellRangeResult(shot, 0, 35, 5.1f, 1.5f, 1.5f, 2) == SpellCastResult.ok);
+    // A melee row (flag 1): a swing's reach, whatever its own distances say (Taunt's 5: not 8 yards).
+    assert(spellRangeResult(shot, 0, 5, 5.1f, 1.5f, 1.5f, 1) == SpellCastResult.outOfRange);
+    assert(spellRangeResult(shot, 0, 5, 5.1f, 1.5f, 1.5f, 1, true) == SpellCastResult.ok, "both running: 8/3 more");
 }
 
 /// Resolve a remote hit using the recipient's current combat stats and auras.

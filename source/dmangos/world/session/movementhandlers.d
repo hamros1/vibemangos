@@ -195,6 +195,20 @@ final class PlayerMovement
         me.map.objectRelocated(creature);
     }
 
+    /**
+     * The client stops moving the player (a possession begins): where it left it, the player's last move (the 3.3.5a
+     * client's `CGUnit_C::SetActiveMover`, baaronz/decomp; CMaNGOS-classic and -tbc keep it the same way).
+     */
+    @Handles(Opcode.CMSG_MOVE_NOT_ACTIVE_MOVER, WorldState.inWorld)
+    void handleMoveNotActiveMover(const imported!"dmangos.protocol.movement".ClientNotActiveMover request)
+    {
+        if (request.guid != me.player.guid)
+            return;
+        const at = request.movement.position;
+        if (env.clientData.isValidMapCoord(me.player.data.map, at.x, at.y, at.z, at.orientation))
+            me.player.movement = request.movement;
+    }
+
     /// The client says which unit it moves (as possession begins and ends): the server already knows.
     @Handles(Opcode.CMSG_SET_ACTIVE_MOVER, WorldState.inWorld)
     void handleSetActiveMover()

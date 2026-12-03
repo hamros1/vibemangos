@@ -191,11 +191,15 @@ struct UpdateData
     private ByteWriter blocks;
     private uint count;
     private bool hasTransport; // a block creates a ship or zeppelin (the header says so)
+    // Objects to forget: one block, written first. The client takes the out-of-range block only as a packet's first
+    // (the 3.3.5a client's `Packet_SMSG_UPDATE_OBJECT`, baaronz/decomp: elsewhere it is an unknown block and the rest
+    // of the packet is dropped); CMaNGOS-classic's `UpdateData::BuildPacket` writes it first too.
+    private ulong[] forgotten;
 
-    /// Number of blocks added.
+    /// Number of blocks added (the objects to forget one of them).
     @property uint blockCount() const pure nothrow @nogc @safe
     {
-        return count;
+        return count + (forgotten.length != 0);
     }
 
     /// A create block, for a viewer that sees the fields `seen` covers.
@@ -235,11 +239,7 @@ struct UpdateData
     void addOutOfRange(const(ulong)[] guids)
     in (guids.length > 0)
     {
-        blocks.put(cast(ubyte) UpdateType.outOfRangeObjects);
-        blocks.put(cast(uint) guids.length);
-        foreach (guid; guids)
-            blocks.putPackedGuid(guid);
-        ++count;
+        forgotten ~= guids;
     }
 
     /// Adds the blocks of another update.
@@ -248,18 +248,19 @@ struct UpdateData
         blocks.putBytes(other.blocks.data);
         count += other.count;
         hasTransport |= other.hasTransport;
+        forgotten ~= other.forgotten;
     }
 
     /// Whether no block has been added.
     @property bool empty() const pure nothrow @nogc @safe
     {
-        return count == 0;
+        return count == 0 && forgotten.length == 0;
     }
 
     /// Bytes of blocks so far, before compression.
     @property size_t byteSize() const pure nothrow @nogc @safe
     {
-        return blocks.length;
+        return blocks.length + (forgotten.length ? 5 + forgotten.length * 9 : 0);
     }
 
     /**
@@ -269,10 +270,17 @@ struct UpdateData
     UpdatePacket build() const
     {
         ByteWriter body_;
-        body_.put(count);
+        body_.put(blockCount);
         // Whether a block creates a transport: the 1.12 client sets a ship up from such a packet (as vmangos and
         // CMaNGOS send it); with 0, it crashed a few seconds after showing a zeppelin.
         body_.put(ubyte(hasTransport ? 1 : 0));
+        if (forgotten.length)
+        {
+            body_.put(cast(ubyte) UpdateType.outOfRangeObjects);
+            body_.put(cast(uint) forgotten.length);
+            foreach (guid; forgotten)
+                body_.putPackedGuid(guid);
+        }
         body_.putBytes(blocks.data);
         if (body_.length <= 100)
             return UpdatePacket(false, body_.data.dup);

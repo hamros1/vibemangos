@@ -242,12 +242,18 @@ in (spline.initialized)
         return Packet(Opcode.SMSG_MONSTER_MOVE, w.data);
     }
 
-    // The destination, then the offsets to it of the points between, if not tiny.
+    // The destination, then the offsets of the points between, if not tiny: 1.12's from the destination (CMaNGOS-classic;
+    // to be checked on the real client); 2.4.3's from the path's middle, between its start and its destination (the
+    // 3.3.5a client's `ReadPackedVector3` from `CGUnit_C::OnMonsterMove`, baaronz/decomp; CMaNGOS-tbc and OregonCore).
     const destination = path[$ - 2];
+    static if (imported!"dmangos.clientversion".isTbc)
+        const base = (path[0] + destination) * 0.5f;
+    else
+        const base = destination;
     uint[] offsets;
     foreach (point; path[1 .. $ - 2])
     {
-        const offset = destination - point;
+        const offset = base - point;
         if (offset.dot(offset) >= 0.5f)
             offsets ~= packXYZ(offset.x, offset.y, offset.z);
     }
@@ -289,4 +295,11 @@ struct ServerKnockBack
     float sin = 0;
     float horizontalSpeed = 0;
     float verticalSpeed = 0;
+}
+
+/// `CMSG_MOVE_NOT_ACTIVE_MOVER`: the unit the client stopped moving, and its last move.
+struct ClientNotActiveMover
+{
+    ulong guid;
+    MovementInfo movement;
 }

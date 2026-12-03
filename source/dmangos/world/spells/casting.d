@@ -391,6 +391,13 @@ float[2] range(const ref SpellInfo spell, const ClientData client)
     return [entry.minRange, entry.maxRange];
 }
 
+/// The flags of the spell's `SpellRange.dbc` row: 1 a melee range, 2 a ranged weapon's (`spellRangeResult`).
+uint rangeFlags(const ref SpellInfo spell, const ClientData client)
+{
+    const entry = client.spellRanges.lookup(spell.casting.rangeIndex);
+    return entry is null ? 0 : entry.flags;
+}
+
 /// The radius of effect `index` (yards).
 float radius(const ref SpellInfo spell, size_t index, const ClientData client)
 {
