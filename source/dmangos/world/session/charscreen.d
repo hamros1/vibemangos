@@ -205,8 +205,9 @@ private:
         void answer(ubyte result)
         {
             const renamed = result == CharNameResult.CHAR_NAME_SUCCESS;
-            // 2.4.3 confirms a rename with `RESPONSE_SUCCESS` (0) (CMaNGOS-tbc and OregonCore)
-            const shown = imported!"dmangos.clientversion".isTbc && renamed ? ubyte(0) : result;
+            // A rename is confirmed with `RESPONSE_SUCCESS` (0), in every version: any other code is a failure to the
+            // client (the 3.3.5a client's `CGlueMgr::OnCharRenameResult`, baaronz/decomp; CMaNGOS-classic and -tbc).
+            const shown = renamed ? ubyte(0) : result;
             deliver(imported!"dmangos.protocol.charscreen".charRename(shown, renamed, fullGuid, name));
         }
         const guid = lowGuid(fullGuid);
@@ -641,7 +642,7 @@ unittest
     {
         assert(createCharacter(client, "", raceHuman, classWarrior) == CHAR_NAME_NO_NAME);
         assert(createCharacter(client, "X", raceHuman, classWarrior) == CHAR_NAME_TOO_SHORT);
-        assert(createCharacter(client, "R2d2", raceHuman, classWarrior) == CHAR_NAME_MIXED_LANGUAGES);
+        assert(createCharacter(client, "R2d2", raceHuman, classWarrior) == CHAR_NAME_INVALID_CHARACTER);
         assert(createCharacter(client, "thrall", raceHuman, classWarrior) == CHAR_NAME_RESERVED);
     }
     assert(createCharacter(client, "Anduin", raceHuman, classWarrior, 7) == CharacterResponse.CHAR_CREATE_FAILED,
@@ -709,6 +710,6 @@ unittest
     assert(client.read()[0].body_[0] == CharacterResponse.CHAR_CREATE_NAME_IN_USE, "taken");
     rename("varian");
     const answer = client.read()[0];
-    assert(answer.opcode == Opcode.SMSG_CHAR_RENAME && answer.body_[0] == CharNameResult.CHAR_NAME_SUCCESS);
+    assert(answer.opcode == Opcode.SMSG_CHAR_RENAME && answer.body_[0] == 0, "RESPONSE_SUCCESS");
     assert(context.database.nameTaken("Varian") && !context.database.nameTaken("Anduin"), "renamed");
 }

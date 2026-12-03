@@ -363,6 +363,20 @@ final class GuildBanking
             cast(ubyte) g.bankTabs.length, rights, left));
     }
 
+    /// The guild's event log (2.3's guild panel): its last hundred events.
+    @Handles(Opcode.MSG_GUILD_EVENT_LOG_QUERY, WorldState.inWorld)
+    void handleEventLogQuery()
+    {
+        import std.datetime.systime : Clock;
+        import dmangos.protocol.guild : guildEventLog;
+
+        GuildMemberRecord* m;
+        auto g = mine(m);
+        if (g is null)
+            return;
+        deliver(guildEventLog(g.events, Clock.currTime.toUnixTime));
+    }
+
     @Handles(Opcode.MSG_GUILD_BANK_MONEY_WITHDRAWN, WorldState.inWorld)
     void handleMoneyWithdrawn()
     {

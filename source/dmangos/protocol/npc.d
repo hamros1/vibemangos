@@ -69,6 +69,22 @@ struct ServerGossipMessage
     @LengthPrefix!uint GossipQuestItem[] quests;
 }
 
+/**
+ * The most options, and the most quests, a gossip menu or a quest list shows: the client keeps 32 of each, and a
+ * quest list's longer one overruns it (the 3.3.5a client's `Packet_SMSG_GOSSIP_MESSAGE` and `OnQuestGiverQuestList`,
+ * baaronz/decomp; 1.12's GossipFrame.lua `NUMGOSSIPBUTTONS` = 32).
+ */
+enum maxGossipEntries = 32;
+
+/// `message` with no more options or quests than the client shows (`maxGossipEntries`).
+void capEntries(ref ServerGossipMessage message) pure nothrow @nogc @safe
+{
+    if (message.items.length > maxGossipEntries)
+        message.items = message.items[0 .. maxGossipEntries];
+    if (message.quests.length > maxGossipEntries)
+        message.quests = message.quests[0 .. maxGossipEntries];
+}
+
 /// `SMSG_GOSSIP_COMPLETE`: the gossip window closes.
 struct ServerGossipComplete
 {

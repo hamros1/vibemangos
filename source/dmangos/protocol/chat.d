@@ -73,7 +73,11 @@ Packet monsterChatPacket(ChatType type, ulong sender, string name, string text,
         w.put(cast(uint)(name.length + 1));
         w.putCString(name);
         w.put(target);
-        if (target && !imported!"dmangos.world.objects".isPlayerGuid(target))
+        // ... not for a player or a pet: the client reads no name for those (the 3.3.5a client's
+        // `CGChat::ChatMessageReceived`, baaronz/decomp; CMaNGOS-tbc's `BuildChatPacket` alike).
+        import dmangos.world.objects : HighGuid, isPlayerGuid;
+
+        if (target && !isPlayerGuid(target) && (target >> 48) != HighGuid.pet)
         {
             w.put(uint(1));
             w.putCString("");

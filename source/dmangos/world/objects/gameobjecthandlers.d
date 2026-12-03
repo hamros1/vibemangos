@@ -163,7 +163,8 @@ final class ObjectUse
     import std.random : uniform;
     import dmangos.log : info;
     import dmangos.world.data.clientdata : LockEntry;
-    import dmangos.world.objects.gameobject : GameObject, GameObjectType, goFlagLocked, goStateReady, GoLootState;
+    import dmangos.world.objects.gameobject : GameObject, GameObjectType, goFlagLocked, goStateReady,
+        GoLootState;
     import dmangos.world.character.loot : Loot, LootItem, Looter, questItems;
     import dmangos.world.session.opcodes;
     import dmangos.world.session.packets : ClientGuid;
@@ -200,11 +201,73 @@ final class ObjectUse
         if (!me.map.questSpawnVisible(me.player, go.guid))
             return false;
         const a = me.player.position, b = go.position;
-        // A fishing bobber (and a chair) may be used from a hundred yards.
-        const base = go.type == GameObjectType.fishingNode || go.type == GameObjectType.chair ? 100.0f
-            : interactionDistance;
+        // A chair from 3 yards of one of its seats (`MAX_SITCHAIRUSE_DISTANCE`, the 3.3.5a client's
+        // `CGGameObject_C_Type_Chair::CanUseNow`, baaronz/decomp).
+        if (go.type == GameObjectType.chair)
+        {
+            enum float chairReach = 3;
+            const seat = nearestSeat(go);
+            const dz = a.z - b.z;
+            return (a.x - seat[0]) ^^ 2 + (a.y - seat[1]) ^^ 2 + dz * dz <= (chairReach + more) ^^ 2;
+        }
+        // A fishing bobber may be used from a hundred yards (the client's `MAX_OBJ_INTEREST_RADIUS`).
+        const base = go.type == GameObjectType.fishingNode ? 100.0f : interactionDistance;
         const reach = base + more + go.template_.size;
         return a.distanceSq(b) <= reach * reach;
+    }
+
+    /// The chair's seat nearest the player (x, y): its slots side by side across its width (its size).
+    private float[2] nearestSeat(const GameObject go)
+    {
+        import std.math : cos, sin, PI;
+
+        const t = go.template_;
+        const slots = t.chair.slots > 0 ? t.chair.slots : 1;
+        const at = go.position;
+        const width = t.size;
+        float[2] seat = [at.x, at.y];
+        float best = float.max;
+        foreach (i; 0 .. slots)
+        {
+            const offset = slots == 1 ? 0 : (i - (slots - 1) / 2.0f) * width / slots;
+            const x = at.x + offset * cos(at.orientation + PI / 2), y = at.y + offset * sin(at.orientation + PI / 2);
+            const d = (me.player.position.x - x) ^^ 2 + (me.player.position.y - y) ^^ 2;
+            if (d < best)
+            {
+                best = d;
+                seat = [x, y];
+            }
+        }
+        return seat;
+    }
+
+    /**
+     * Whether the client lets the player use `go` (the 3.3.5a client's `CGGameObject_C_TypeBase::CanUse`,
+     * baaronz/decomp): not one hostile to the player, but a trap. (Its `GO_FLAG_INTERACT_COND` the client holds alone:
+     * the data's objects with it, the Fathom Stone among them, are used without a quest's activation.)
+     */
+    private bool clientWouldUse(const GameObject go)
+    {
+        import dmangos.world.combat.relations : ReputationRank;
+
+        if (go.type == GameObjectType.trap)
+            return true;
+        // One a unit made (a Lightwell, a portal) regards the player as its maker does, while its maker is here (the
+        // client's `CGGameObject_C::ObjectReaction`); another, by its faction.
+        if (const creator = go.values.get!OBJECT_FIELD_CREATED_BY)
+        {
+            import dmangos.world.combat.unit : UnitKind;
+
+            if (creator == me.player.guid)
+                return true;
+            auto maker = me.map.unit(creator);
+            if (maker.kind != UnitKind.none)
+                return me.npcs.reactionsWith(maker.relating())[0] > ReputationRank.hostile;
+        }
+        const faction = go.values.get!GAMEOBJECT_FACTION;
+        if (!faction)
+            return true;
+        return me.npcs.reactionsWith(faction)[0] > ReputationRank.hostile;
     }
 
     /// The client uses a game object: checked (near, usable), then used.
@@ -232,6 +295,8 @@ final class ObjectUse
         // Never for these: generic objects are used by spells, and some may not be touched.
         const flags = go.values.get!GAMEOBJECT_FLAGS;
         if (go.type == GameObjectType.generic || (flags & goFlagNoInteract) || (go.doorOrButton && (flags & goFlagLocked)))
+            return;
+        if (!clientWouldUse(go))
             return;
         me.mounting.dismountToUse(go); // by hand, off the mount unless usable mounted (`dmangos.world.character.mounting`)
         import dmangos.world.instances.alterac : AlteracRules;
@@ -434,30 +499,13 @@ final class ObjectUse
     /// A chair (`GAMEOBJECT_TYPE_CHAIR`): to the nearest of its slots, sitting at its height.
     void sitOnChair(GameObject go)
     {
-        import std.math : cos, sin, PI;
-
         enum ubyte standStateSitLowChair = 4;
         const t = go.template_;
-        const slots = t.chair.slots > 0 ? t.chair.slots : 1;
-        // The nearest slot: the slots side by side across its width (its size).
         const at = go.position;
-        const width = t.size;
-        float bestX = at.x, bestY = at.y, best = float.max;
-        foreach (i; 0 .. slots)
-        {
-            const offset = slots == 1 ? 0 : (i - (slots - 1) / 2.0f) * width / slots;
-            const x = at.x + offset * cos(at.orientation + PI / 2), y = at.y + offset * sin(at.orientation + PI / 2);
-            const d = (me.player.position.x - x) ^^ 2 + (me.player.position.y - y) ^^ 2;
-            if (d < best)
-            {
-                best = d;
-                bestX = x;
-                bestY = y;
-            }
-        }
+        const seat = nearestSeat(go);
         import dmangos.world.objects.movement : Position;
 
-        me.travel.teleportTo(me.player.data.map, Position(bestX, bestY, at.z, at.orientation)); // a teleport on the same map
+        me.travel.teleportTo(me.player.data.map, Position(seat[0], seat[1], at.z, at.orientation)); // a teleport on the same map
         const state = cast(ubyte)(standStateSitLowChair + t.chair.height);
         me.player.values.setByte!UNIT_FIELD_BYTES_1(0, state);
         me.deliver(imported!"dmangos.protocol.packet".packet(ServerStandStateUpdate(state)));
@@ -650,6 +698,7 @@ final class ObjectUse
         foreach (i, ref item; me.npcs.gossipItems)
             message.items ~= GossipMessageItem(index: cast(uint) i, icon: cast(ubyte) item.icon, coded: item.coded, message: item.message);
         message.quests = me.quests.questMenu.dup;
+        imported!"dmangos.protocol.npc".capEntries(message);
         me.send(message);
     }
 

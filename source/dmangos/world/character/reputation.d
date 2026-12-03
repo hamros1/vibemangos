@@ -211,6 +211,22 @@ final class Reputation
             makeVisible(*s);
     }
 
+    /**
+     * Whether the player may tick or clear the at-war box of list entry `listId`, as the client lets it (the 3.3.5a
+     * client's `CGReputationInfo::SetAtWar`, baaronz/decomp, and its reputation list): never war on a peace-forced
+     * faction, and no peace below -3000 (hostile and worse) or in combat.
+     */
+    bool mayToggleAtWar(int listId, bool on, bool inCombat) const
+    {
+        if (listId < 0 || listId >= reputationListSize || !states[listId].exists)
+            return false;
+        const s = &states[listId];
+        if (on)
+            return !(s.flags & FactionFlag.peaceForced);
+        enum int hostileBelow = -3000;
+        return !inCombat && standingWith(client.factions.lookup(s.faction)) >= hostileBelow;
+    }
+
     /// The client's at-war checkbox, by list id; not for factions never shown.
     void setAtWarById(int listId, bool on)
     {

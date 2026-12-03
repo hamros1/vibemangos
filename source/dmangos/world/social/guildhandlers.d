@@ -440,10 +440,10 @@ final class Guilding
             return;
         if (mirror.named(request.name) !is null)
             return result(GuildCommand.create, request.name, GuildError.nameExistsS);
-        import dmangos.world.core.names : normalizedName;
+        import dmangos.world.core.names : isValidGuildName;
 
         const name = request.name;
-        if (name.length < 2 || name.length > 24 || normalizedName(name) is null && name.length < 2)
+        if (!isValidGuildName(name))
             return result(GuildCommand.create, name, GuildError.nameInvalid);
         buyCharter(guildCharter, guildCharterCost, name, guildPetitionType);
     }
@@ -498,7 +498,7 @@ final class Guilding
         }
         else if (mirror.named(request.name) !is null)
             return result(GuildCommand.create, request.name, GuildError.nameExistsS);
-        if (request.name.length < 2 || request.name.length > 24)
+        if (!imported!"dmangos.world.core.names".isValidGuildName(request.name))
             return result(GuildCommand.create, request.name, GuildError.nameInvalid);
         env.worldDatabase.renamePetition(lowGuid(request.charter), request.name);
         me.deliver(imported!"dmangos.protocol.arena".petitionRenamed(request.charter, request.name));
@@ -1009,10 +1009,32 @@ final class Guilding
     // Texts and the tabard
     // -----------------------------------------------------------------------
 
+    // The longest texts the client keeps: the rest it cuts off (the 3.3.5a client's `Packet_SMSG_GUILD_ROSTER`,
+    // baaronz/decomp; the 1.12 and 2.4.3 FrameXML edit boxes' limits alike).
+    private enum maxGuildMotd = 128, maxGuildInfo = 500, maxGuildNote = 31;
+
+    /// `text`'s first `count` characters (UTF-8, cut between characters).
+    private static string firstCharacters(string text, size_t count)
+    {
+        import std.utf : stride, UTFException;
+
+        size_t at;
+        foreach (_; 0 .. count)
+        {
+            if (at >= text.length)
+                return text;
+            try
+                at += stride(text, at);
+            catch (UTFException)
+                return text[0 .. at];
+        }
+        return text[0 .. at > text.length ? text.length : at];
+    }
+
     @Handles(Opcode.CMSG_GUILD_MOTD, WorldState.inWorld)
     void handleGuildMotd(const ClientGuildMotd request)
     {
-        const motd = request.motd;
+        const motd = firstCharacters(request.motd, maxGuildMotd);
         auto g = current();
         if (g is null)
             return result(GuildCommand.create, "", GuildError.notInGuild);
@@ -1032,14 +1054,14 @@ final class Guilding
             return result(GuildCommand.create, "", GuildError.notInGuild);
         if (!g.hasRight(ownRank(), GuildRight.modifyInfo))
             return result(GuildCommand.create, "", GuildError.permissions);
-        g.info = request.text;
+        g.info = firstCharacters(request.text, maxGuildInfo);
         env.worldDatabase.saveGuild(g.record);
         guildChanged(g);
     }
 
     private void setNote(const ClientGuildNote request, bool officer)
     {
-        const name = request.name, note = request.note;
+        const name = request.name, note = firstCharacters(request.note, maxGuildNote);
         auto g = current();
         if (g is null)
             return result(GuildCommand.create, "", GuildError.notInGuild);

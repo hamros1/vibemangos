@@ -160,11 +160,20 @@ package(dmangos.world):
         TradeItemShown[tradeSlotCount] shown;
         foreach (ubyte i; 0 .. tradeSlotCount)
             if (auto item = owner.itemByGuid(side.items[i]))
+            {
+                enum uint wrappedFlag = 0x8; // ITEM_FLAG_WRAPPED
                 shown[i] = TradeItemShown(item.entry, item.proto.displayId, item.count,
                     item.values.get!ITEM_FIELD_GIFTCREATOR, item.values.get!ITEM_FIELD_ENCHANTMENT(0),
                     item.values.get!ITEM_FIELD_CREATOR, cast(uint) item.values.get!ITEM_FIELD_SPELL_CHARGES(0),
                     item.values[ITEM_FIELD_RANDOM_PROPERTIES_ID], item.proto.details.lockId, item.maxDurability,
                     item.durability);
+                shown[i].wrapped = (item.values.get!ITEM_FIELD_FLAGS & wrappedFlag) != 0;
+                shown[i].suffixFactor = cast(uint) item.values.get!ITEM_FIELD_PROPERTY_SEED;
+                static if (imported!"dmangos.clientversion".isTbc)
+                    foreach (g; 0 .. 3)
+                        shown[i].gems[g] = item.enchantment(
+                            imported!"dmangos.world.character.enchantments".EnchantmentSlot.socket0 + g);
+            }
         // the spell to be cast on the non-traded slot's item
         me.deliver(tradeStatusExtended(traderSide, tradeSlotCount, side.money, side.spell, shown[]));
     }

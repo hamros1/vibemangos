@@ -339,6 +339,22 @@ package(dmangos.world):
             && inSeason(quest);
     }
 
+    /// Why `quest` may not be taken (`canTake` says it may not), as the client can say it (`invalidAlreadyOn` ...).
+    uint whyNotTaken(const ref Quest quest)
+    {
+        if (questState(quest.id) != QuestState.none)
+            return invalidAlreadyOn;
+        if (!quest.daily && !quest.repeatable && questRewarded(quest.id))
+            return invalidAlreadyDone;
+        if (quest.requiredRaces && !(quest.requiredRaces & (1u << (me.player.data.race - 1))))
+            return invalidWrongRace;
+        if (me.player.data.level < quest.minLevel)
+            return invalidLowLevel;
+        if (!satisfyQuestTimed(quest))
+            return invalidOnlyOneTimed;
+        return invalidDontHaveReq;
+    }
+
     /// A quest of game events (`game_event_quest`) is given only while one of them is on.
     bool inSeason(const ref Quest quest)
     {
@@ -697,9 +713,7 @@ package(dmangos.world):
         if (!near || quest is null || !involves(giver, id, true, false))
             return;
         if (!canTake(*quest))
-        {
-            return me.deliver(questInvalid(questState(id) != QuestState.none ? invalidAlreadyOn : invalidDontHaveReq));
-        }
+            return me.deliver(questInvalid(whyNotTaken(*quest)));
         if (questSlot(0) >= maxQuestLogSize)
             return me.deliver(questLogFull());
         add(*quest, deadline);

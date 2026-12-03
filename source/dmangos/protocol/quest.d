@@ -36,6 +36,10 @@ Packet questgiverQuestList(ulong giver, string greeting, uint emoteDelay, uint e
     w.putCString(greeting);
     w.put(emoteDelay);
     w.put(emote);
+    import dmangos.protocol.npc : maxGossipEntries;
+
+    if (quests.length > maxGossipEntries) // (the client's list holds no more)
+        quests = quests[0 .. maxGossipEntries];
     w.put(cast(ubyte) quests.length);
     foreach (item; quests)
     {

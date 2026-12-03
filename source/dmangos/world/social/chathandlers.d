@@ -270,15 +270,21 @@ final class Chat
     @Handles(Opcode.CMSG_WHO, WorldState.inWorld)
     void handleWho(const ClientWho request)
     {
+        // Each with its guild's name (the mirror holds every guild of the realm, a remote player's too).
+        string guildOf(ulong guid)
+        {
+            auto g = me.guild.mirror.of(cast(uint) guid);
+            return g is null ? "" : g.name;
+        }
         WhoEntry[] candidates;
         foreach (who; players.onlinePlayers)
         {
             const p = who.character;
-            candidates ~= WhoEntry(p.data.name, "", p.data.level, p.data.classId, p.data.race, p.data.zone,
+            candidates ~= WhoEntry(p.data.name, guildOf(p.data.guid), p.data.level, p.data.classId, p.data.race, p.data.zone,
                 cast(uint) env.clientData.teamForRace(p.data.race), who.security, p.data.gender);
         }
         foreach (ref r; context.remotePlayers.all)
-            candidates ~= WhoEntry(r.entry.name, "", r.entry.level, r.entry.classId, r.entry.race, r.entry.zone,
+            candidates ~= WhoEntry(r.entry.name, guildOf(r.entry.guid), r.entry.level, r.entry.classId, r.entry.race, r.entry.zone,
                 cast(uint) env.clientData.teamForRace(r.entry.race), r.entry.security, r.entry.gender);
         const config = env.settings;
         string areaName(uint zone)

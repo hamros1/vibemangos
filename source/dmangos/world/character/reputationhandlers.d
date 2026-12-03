@@ -207,15 +207,44 @@ final class Reputations
     }
 
     /**
-     * The price discount: 10% off at honored and above with the faction of the
-     * NPC's template (`faction`); the PvP rank's 10% needs ranks, which do not exist yet.
+     * How a unit or object of `factionTemplate` (with `unitFlags`) and this player regard each other: its reaction
+     * to the player, and the player's to it (for the client's interaction rules: `Npcs.interactable`,
+     * `Objects.clientWouldUse`).
+     */
+    package(dmangos.world) imported!"dmangos.world.combat.relations".ReputationRank[2] reactionsWith(uint factionTemplate,
+        uint unitFlags = 0)
+    {
+        import dmangos.world.combat.relations : reactionTo, Relating;
+
+        return reactionsWith(Relating(unitFlags, env.clientData.factionTemplates.lookup(factionTemplate), false, 0, 0,
+            true));
+    }
+
+    /// ditto, for a unit as the relations see it.
+    package(dmangos.world) imported!"dmangos.world.combat.relations".ReputationRank[2] reactionsWith(
+        const imported!"dmangos.world.combat.relations".Relating other)
+    {
+        import dmangos.world.combat.relations : reactionTo;
+
+        const self = me.melee.relatingNow();
+        return [reactionTo(other, self, env.clientData), reactionTo(self, other, env.clientData)];
+    }
+
+    /**
+     * The price discount (buying, repairs, flights) with the faction of the NPC's template (`faction`): 1.12's 10% off
+     * at honored and above; 2.3's 5% a rank from friendly, 20% at exalted (2.3.0 patch notes, docs/VERSIONS.md; the
+     * 3.3.5a client's `CGUnit_C::GetPlayerDiscount`, baaronz/decomp, shows its costs so; CMaNGOS-tbc alike).
      */
     package(dmangos.world) float reputationPriceDiscount(uint factionTemplate)
     {
         const t = env.clientData.factionTemplates.lookup(factionTemplate);
         if (t is null || !t.faction || me.player.reputation is null)
             return 1;
-        return me.player.reputation.rankWith(t.faction) >= ReputationRank.honored ? 0.9f : 1;
+        const rank = me.player.reputation.rankWith(t.faction);
+        static if (imported!"dmangos.clientversion".isTbc)
+            return rank <= ReputationRank.neutral ? 1 : 1 - 0.05f * (rank - ReputationRank.neutral);
+        else
+            return rank >= ReputationRank.honored ? 0.9f : 1;
     }
 
     /**
@@ -263,7 +292,9 @@ package(dmangos.world):
     @Handles(Opcode.CMSG_SET_FACTION_ATWAR, WorldState.inWorld)
     void handleSetFactionAtWar(const ClientFactionFlag request)
     {
-        me.player.reputation.setAtWarById(request.id, request.flag != 0);
+        const on = request.flag != 0;
+        if (me.player.reputation.mayToggleAtWar(request.id, on, me.player.inCombat))
+            me.player.reputation.setAtWarById(request.id, on);
     }
 
     /// The player moves a faction to or from the inactive list.

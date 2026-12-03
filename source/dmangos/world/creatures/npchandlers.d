@@ -149,6 +149,18 @@ package(dmangos.world):
     // Finding the NPC the player may interact with
     // -----------------------------------------------------------------------
 
+    /// How a unit or object of `factionTemplate` and the player regard each other (`Reputations.reactionsWith`).
+    package(dmangos.world) auto reactionsWith(uint factionTemplate, uint unitFlags = 0)
+    {
+        return me.reputations.reactionsWith(factionTemplate, unitFlags);
+    }
+
+    /// ditto, for a unit as the relations see it.
+    package(dmangos.world) auto reactionsWith(const imported!"dmangos.world.combat.relations".Relating other)
+    {
+        return me.reputations.reactionsWith(other);
+    }
+
     /// The creature `guid` on the player's map, if it has one of `npcFlags` (0: any) and is close enough.
     package(dmangos.world) Npc interactable(ulong guid, uint npcFlags)
     {
@@ -163,6 +175,12 @@ package(dmangos.world):
         // The dead talk only to spirit healers and guides.
         enum uint spiritServices = NpcFlag.spiritHealer | NpcFlag.spiritGuide;
         if (me.player.deathState != DeathState.alive && !(creature.npcValues.get!UNIT_NPC_FLAGS & spiritServices))
+            return null;
+        // Not one that cannot be selected (the 3.3.5a client's `CGPlayer_C::CanInteract`, baaronz/decomp; the same flag
+        // in 1.12 and 2.4.3). (Its reactions rule, none hostile either way, is the client's alone: the data's Taelan
+        // Fordring gives "In Dreams" from a faction hostile to players, docs/RULES-AUDIT.md.)
+        enum uint notSelectable = 0x02000000; // UNIT_FLAG_NOT_SELECTABLE
+        if (creature.npcValues.get!UNIT_FIELD_FLAGS & notSelectable)
             return null;
         // Close enough: the interaction distance plus both combat reaches.
         const a = me.player.position, b = creature.position;
@@ -392,6 +410,7 @@ package(dmangos.world):
         foreach (i, ref item; gossipItems)
             message.items ~= GossipMessageItem(index: cast(uint) i, icon: cast(ubyte) item.icon, coded: item.coded, message: item.message);
         message.quests = me.quests.questMenu.dup;
+        imported!"dmangos.protocol.npc".capEntries(message);
         me.send(message);
     }
 
@@ -426,6 +445,7 @@ package(dmangos.world):
         foreach (i, ref item; gossipItems)
             message.items ~= GossipMessageItem(index: cast(uint) i, icon: cast(ubyte) item.icon, coded: item.coded, message: item.message);
         message.quests = me.quests.questMenu.dup;
+        imported!"dmangos.protocol.npc".capEntries(message);
         me.send(message);
     }
 
