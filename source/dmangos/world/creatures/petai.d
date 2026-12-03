@@ -150,6 +150,7 @@ mixin template PetBehaviour()
             if ((petCategoryCooldowns[category] -= diff) <= 0)
                 petCategoryCooldowns.remove(category);
         updateCasting(diff);
+        regenerateFocus(world, diff); // (in combat too: the rest of `regenerate` is out of it)
         // Finishing a cast can release possession (the last Black Dragon Egg).
         if (!me.alive || me.petData is null)
             return;
