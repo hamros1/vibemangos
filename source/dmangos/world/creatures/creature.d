@@ -792,6 +792,9 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
 
     /// Its auras (`dmangos.world.spells.auras`): what players' spells left on it.
     AuraSet auras;
+
+    /// Who dealt the fatal blow, available during the synchronous death scripts.
+    package(dmangos.world) ulong deathKiller;
     private struct ExpiredChannel
     {
         uint spell, deadline;

@@ -686,7 +686,7 @@ mixin template CreatureCasting()
         if (selectsTargets && !selectedChannelTarget)
             target = me.guid; // the spell selects its targets at completion
         else if (target == 0)
-            target = victim ? victim : me.guid;
+            target = !runningDeathEvent && victim ? victim : me.guid;
         auto other = spellTarget(target);
         const missiles = !triggered && isArcaneMissilesChannel(*spell);
         if (missiles && !isMissileTarget(other))
@@ -1243,7 +1243,7 @@ mixin template CreatureCasting()
         ulong[] selectedWeaponTargets;
         imported!"dmangos.world.spells.classspells".CustomValues custom;
         bool selectedChannelTarget;
-        bool castOnDeath; // a triggered cast started from the death callback (EventAI)
+        bool castOnDeath; // a cast started at the creature's death
         CreatureLore context;
         // `aimChannel`: the named creature a channel is aimed at.
         size_t channelEffect;
@@ -1300,9 +1300,9 @@ mixin template CreatureCasting()
         s.selectedWeaponTargets = selectedWeaponTargets;
         s.custom = custom;
         s.selectedChannelTarget = selectedChannelTarget;
-        // EventAI may start a triggered cast from the death callback. A living caster killed
-        // during one of its own effects still stops at that effect.
-        s.castOnDeath = !me.alive && !takeMana;
+        // Some EventAI death rows cast with ordinary flags. A cast started while alive can
+        // still be interrupted if one of its effects kills the caster.
+        s.castOnDeath = !me.alive && (!takeMana || runningDeathEvent);
         s.context = lore;
         s.channelEffect = (takeMana || permanentNamedCreatureVisual(spell.id)) && !me.meleeController
             && selectedWeaponTargets is null && s.context !is null
@@ -1438,6 +1438,7 @@ mixin template CreatureCasting()
     private bool pickTargets(ref CreatureGo s)
     {
         import dmangos.world.spells.damage : databaseSpellEffect, namedCreatureShape;
+        import dmangos.world.spells.effects : rollEffectChance;
         import dmangos.world.spells.scripttargets : namedCreatureCenter, spellCone, namedCreatureRadius,
             namedCreatureEntry, namedCreaturesInArea, nearestNamedCreature;
 
@@ -1465,9 +1466,10 @@ mixin template CreatureCasting()
             else if (namedShape == ImplicitTarget.unitScriptNearCaster)
                 if (auto nearest = nearestNamedCreature(world_, me.position, namedRange, namedEntries, me.guid, routeNamed))
                     named = [nearest];
+            const rule = lore.scriptRuntime.rule(spell.id);
             foreach (i; 0 .. 3)
             {
-                if (!spell.effect[i])
+                if (!spell.effect[i] || (world_ !is null && !rollEffectChance(world_.random, rule.effectChances[i])))
                     continue;
                 const objectShape = selectedWeaponTargets is null && context !is null
                     ? context.remoteSpells.namedGameObjectRouting(spell, i) : ImplicitTarget.none;
@@ -1673,8 +1675,9 @@ mixin template CreatureCasting()
                     const reach = namedCreatureRange(*spell, lore.clientData);
                     bool found;
                     Position at;
+                    // A location can be anchored to the caster itself when named (a firework helper).
                     if (const entries = lore.spellScriptTargets(spell.id, i))
-                        if (auto nearest = nearestNamedCreature(world_, me.position, reach, entries, me.guid, false))
+                        if (auto nearest = nearestNamedCreature(world_, me.position, reach, entries, 0, false))
                         {
                             at = nearest.position;
                             found = true;

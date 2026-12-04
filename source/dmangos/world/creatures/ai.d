@@ -370,9 +370,13 @@ final class CreatureAI : Scripted, CreatureHost, ScourgeCampHost
         }
     }
 
+    private bool runningDeathEvent;
+
     /// It died: it fights nobody any more.
     void died(Map world)
     {
+        runningDeathEvent = true;
+        scope (exit) runningDeathEvent = false;
         world_ = world;
         if (auto map = cast(imported!"dmangos.world.core.map".Map) world)
             map.trackCreatureCombat(me, false);

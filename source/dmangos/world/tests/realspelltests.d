@@ -2573,3 +2573,67 @@ unittest
     assert(aura !is null && aura.amount[0] == 3500 && aura.period[0] == 2000 && aura.maxDuration == 20_000,
         "ten ticks of a tenth, one each 2 seconds over 20");
 }
+
+/// The world data's untriggered death event casts at the corpse and gets an idle avenger's attention.
+unittest
+{
+    import dmangos.world.combat.unit : Blow, dealDamage;
+    import dmangos.world.creatures.creature : TempSpawnType;
+
+    if (!haveRealData())
+        return;
+    auto w = RealWorld.make();
+    auto player = w.character(203, "Varian", 1, 60, []);
+    auto session = player.session.inWorld;
+    auto map = session.currentMap;
+    const origin = session.player.position;
+    enum uint[4][3] tribes = [[3921, 3925, 3923, 8602], [2583, 2585, 2584, 8602], [2252, 2287, 2253, 8269]];
+    foreach (i, tribe; tribes)
+    {
+        const at = Position(origin.x + 2, origin.y + 2 + i * 2, origin.z);
+        auto dying = w.context.summonCreature(map, tribe[0], at, TempSpawnType.manual, 0, 0);
+        auto avenger = w.context.summonCreature(map, tribe[1], at, TempSpawnType.manual, 0, 0);
+        auto other = w.context.summonCreature(map, tribe[2], at, TempSpawnType.manual, 0, 0);
+        assert(dying !is null && avenger !is null && other !is null);
+        assert(!avenger.ai.inCombat);
+        dealDamage(session.unit, map.unitOf(dying), map.unitOf(dying).health, Blow.spell());
+        assert(avenger.auras.find(tribe[3]) !is null, "the world data's death event enrages its avenger");
+        assert(other.auras.find(tribe[3]) is null, "the other tribe member is unaffected");
+        assert(avenger.ai.inCombat && avenger.ai.threatOf(session.player.guid) >= 0, "the avenger attacks the killer");
+    }
+}
+
+/// The small blue rocket summons before it animates its launcher in the client's effect order.
+unittest
+{
+    import dmangos.world.objects.gameobject : GameObject, GameObjectSpawn;
+
+    if (!haveRealData())
+        return;
+    auto w = RealWorld.make();
+    auto player = w.character(203, "Varian", 1, 60, []);
+    auto session = player.session.inWorld;
+    auto map = session.currentMap;
+    const origin = session.player.position;
+    const row = GameObjectSpawn(guid: 90_901, entry: 180771, x: origin.x + 3, y: origin.y, z: origin.z);
+    auto launcher = w.context.objectFactory.make(row);
+    map.addObject(launcher);
+    w.context.update(w.now);
+
+    const launch = w.context.spellInfo(26291);
+    assert(session.spells.castSpell(launch, SpellTargets(TargetFlags.self, 0), true, 0) == SpellCastResult.ok);
+    bool atLauncher;
+    foreach (helper; map.creaturesNear(launcher.position, 1))
+        if (helper.spawn.entry == 15879)
+            atLauncher = true;
+    assert(atLauncher, "the blue rocket's helper starts at the launcher");
+    w.now += 400.msecs;
+    w.context.update(w.now);
+    bool blueRocket;
+    foreach (object; map.objectsNear(launcher.position, 6))
+        if (auto rocket = cast(GameObject) object)
+            if (rocket.spawn.entry == 180854 && rocket.position.distanceSq2d(launcher.position) < 0.01f
+                && rocket.position.z == launcher.position.z + 3)
+                blueRocket = true;
+    assert(blueRocket, "the helper fires the blue rocket directly above its launcher");
+}

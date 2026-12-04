@@ -389,3 +389,102 @@ unittest
     session.spells.castSpell(sand, SpellTargets(TargetFlags.self, 0), true, 0);
     assert(!session.hasAuraOf(23170), "the affliction gone");
 }
+
+private bool tribalDeathBuffsItsClan()
+{
+    import dmangos.bytes : floatBits;
+    import dmangos.dbc : buildDbc;
+    import dmangos.world.data.clientdata : spellRadiusFormat;
+
+    auto db = newDatabase();
+    auto context = newCreationContext(db);
+    auto player = loggedIn(context, db, 7, "Varian", here);
+    uint[spellRadiusFormat.length] radiusRow = [1, floatBits(20), 0, 0];
+    context.client.spellRadii = typeof(context.client.spellRadii).parse(buildDbc(spellRadiusFormat, [radiusRow[]]),
+        "SpellRadius.dbc");
+    auto death = cast(SpellInfo*) scripted(context, 8603, SpellEffect.dummy, "spell_tribal_death",
+        AuraType.none, ImplicitTarget.casterSource);
+    death.casting.implicitTargetB[0] = ImplicitTarget.enumUnitsScriptAoeAtSrcLoc;
+    death.casting.radiusIndex[0] = 1;
+    scripted(context, 8602, SpellEffect.applyAura, "", AuraType.modDamageDone);
+    auto dying = creatureBeside(context, 3921, 90901);
+    auto avenger = creatureBeside(context, 3925, 90902);
+    auto unrelated = creatureBeside(context, 3923, 90903);
+    dying.takeDamage(uint.max);
+    dying.ai.castFor(context.map(mapEasternKingdoms), death.id, dying.guid, true);
+    return avenger.auras.find(8602) !is null && unrelated.auras.find(8602) is null;
+}
+
+private bool silithidEggRollsItsSummons()
+{
+
+    auto db = newDatabase();
+    auto context = newCreationContext(db);
+    auto player = loggedIn(context, db, 7, "Varian", here);
+    auto map = context.map(mapEasternKingdoms);
+    map.random.seed(42);
+    enum uint common = 3503, rare = 99003;
+    creatureBeside(context, common, 90901);
+    creatureBeside(context, rare, 90902);
+    auto egg = SpellInfo(5166);
+    foreach (i; 1 .. 3)
+    {
+        egg.effect[i] = SpellEffect.summonWild;
+        egg.implicitTargetA[i] = ImplicitTarget.locationCasterDest;
+        egg.miscValue[i] = i == 1 ? common : rare;
+    }
+    context.data.spells.spells[egg.id] = egg;
+    auto session = player.session.inWorld;
+    foreach (_; 0 .. 24)
+        session.spells.castSpell(egg.id in context.data.spells.spells, SpellTargets(TargetFlags.self, 0), true, 0);
+
+    uint commonCount, rareCount;
+    foreach (creature; map.creaturesNear(here, 20))
+    {
+        commonCount += creature.spawn.entry == common;
+        rareCount += creature.spawn.entry == rare;
+    }
+    return commonCount > 10 && commonCount < 25 && rareCount < 5;
+}
+
+private bool fireworkStartsAtItsLauncher()
+{
+    import dmangos.world.data.worlddata : SpellScriptObject;
+    import dmangos.world.objects.gameobject : GameObjectSpawn, GameObjectTemplate, GameObjectType;
+
+    auto db = newDatabase();
+    auto context = newCreationContext(db);
+    auto map = context.map(mapEasternKingdoms);
+    auto player = loggedIn(context, db, 7, "Varian", here);
+    enum uint launcher = 180771, rocket = 15882;
+    auto template_ = cast() context.data.creatureTemplates[creatureInnkeeper];
+    template_.entry = rocket;
+    context.data.creatureTemplates[rocket] = template_;
+    context.data.gameObjectTemplates[launcher] = GameObjectTemplate(entry: launcher, type: GameObjectType.spellFocus);
+    const row = GameObjectSpawn(guid: 90902, entry: launcher, x: here.x + 5, y: here.y, z: here.z);
+    auto object = context.objectFactory.make(row);
+    map.addObject(object);
+    auto spell = SpellInfo(26286); // Small Red Rocket
+    spell.effect = [SpellEffect.activateObject, SpellEffect.summonWild, SpellEffect.none];
+    spell.implicitTargetA = [ImplicitTarget.gameobjectScriptNearCaster, ImplicitTarget.locationScriptNearCaster,
+        ImplicitTarget.none];
+    spell.miscValue = [1, rocket, 0];
+    context.data.spells.spells[spell.id] = spell;
+    context.data.spellScriptObjects[spell.id] = [SpellScriptObject(launcher, 0)];
+    player.session.inWorld.spells.castSpell(spell.id in context.data.spells.spells, SpellTargets(TargetFlags.self, 0), true, 0);
+    foreach (creature; map.creaturesNear(object.position, 1))
+        if (creature.spawn.entry == rocket)
+            return true;
+    return false;
+}
+
+unittest
+{
+    import std.format : format;
+
+    const tribal = tribalDeathBuffsItsClan();
+    const egg = silithidEggRollsItsSummons();
+    const firework = fireworkStartsAtItsLauncher();
+    assert(tribal && egg && firework, format!"tribal death buff: %s, silithid egg rolls: %s, firework launcher: %s"(
+        tribal, egg, firework));
+}

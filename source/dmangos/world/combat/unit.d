@@ -712,6 +712,8 @@ private void creatureDamaged(UnitRef attacker, UnitRef victim, uint damage, cons
     map.flushObjectChanges(creature);
     if (!killed)
         return;
+    creature.deathKiller = attacker ? attacker.combatGuid : blow.remotePlayer;
+    scope (exit) creature.deathKiller = 0;
     deathItems(creature, map);
     deathProcs(creature, map);
     if (creature.petOwner)

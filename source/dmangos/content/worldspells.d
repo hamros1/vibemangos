@@ -256,3 +256,86 @@ struct AshbringerItem
             it.removeAura(e.target, effect001);
     }
 }
+
+/// The surviving avenger of a tribe answers a kinsman's death. The client supplies the death spell
+/// and its area. The recipient, rage and emote mapping is from CMaNGOS, including Stromgarde's use
+/// of Vengeance (8602). Riverpaw Death has no known recipient or rage spell.
+@spell("spell_tribal_death") @spellIds(8603, 8655, 8894, 9144, 15782)
+struct TribalDeath
+{
+    private struct Response
+    {
+        uint recipient, rage;
+        bool announce;
+    }
+
+    private static Response response(uint spell)
+    {
+        switch (spell)
+        {
+        case 8603: return Response(3925, 8602);       // Thistlefur Avenger
+        case 8894: return Response(2585, 8602);       // Stromgarde Vindicator
+        case 9144: return Response(2287, 8269, true); // Crushridge Warmonger
+        case 15782: return Response(7434, 15716, true); // Frostsaber Pride Watcher
+        default: return Response.init;
+        }
+    }
+
+    void on(ref SpellContext it, const ref TargetChecked e)
+    {
+        const tribe = response(it.spellId);
+        if (e.effect != 0 || !tribe.recipient || e.target.entry != tribe.recipient || !it.health(e.target))
+            it.exclude();
+    }
+
+    void on(ref SpellContext it, const ref EffectHit e)
+    {
+        const tribe = response(it.spellId);
+        if (e.effect != 0 || !tribe.rage || e.target.entry != tribe.recipient || !it.health(e.target))
+            return;
+        it.castSpell(e.target, tribe.rage, e.target);
+        if (e.killer && !it.inCombat(e.target))
+            it.attack(e.target, e.killer);
+        if (tribe.announce)
+            it.sayBroadcast(e.target, 1151, e.caster);
+    }
+}
+
+private SpellRule[] worldSpellRules()
+{
+    SpellRule[] rules;
+    // The client has an Open Lock and two Silithid Protector summons. The latter's 75% and 1%
+    // chances are CMaNGOS estimates. The lock effect always runs.
+    rules ~= SpellRule(5166, effectChances: [100, 75, 1]);
+
+    // Root rocket spells name and animate a launcher, and spawn the helper that fires the show.
+    foreach (id; [26286u, 26291, 26292, 26294, 26295, 26304, 26325, 26327, 26328, 26329, 26333,
+            26334, 26336, 26337, 26338, 26488, 26490, 26517, 26518, 26519, 26521])
+        rules ~= SpellRule(id, usesNamedObject: true, summonAtNamedObject: true);
+    addFireworkOffsets(rules);
+    return rules;
+}
+
+private void addFireworkOffsets(ref SpellRule[] rules)
+{
+    void offset(const uint[] spells, float[3] xyz)
+    {
+        foreach (id; spells)
+            rules ~= SpellRule(id, wildObjectOffset: xyz);
+    }
+
+    // Child spell names in Spell.dbc identify the direction. CMaNGOS estimates the offsets in yards.
+    offset([26344, 26345, 26346, 26347, 26348, 26349, 26351, 26352, 26353, 26354, 26355, 26356], [0, 0, 3]);
+    offset([26301, 26305, 26309, 26313, 26317, 26321], [0, 0, 2]);
+    offset([26300, 26306, 26310, 26314, 26318, 26322], [0, 2, 5]);
+    offset([26302, 26307, 26311, 26315, 26319, 26323], [3.5f, -1, 5]);
+    offset([26303, 26308, 26312, 26316, 26320, 26324], [-3.5f, -1, 5]);
+    offset([26357, 26358, 26359, 26360, 26361, 26362], [0, 0, 8]);
+    offset([26483, 26491, 26496, 26501, 26506, 26511], [0, 0, 3]);
+    offset([26484, 26492, 26497, 26502, 26507, 26512], [0, 3, 7.5f]);
+    offset([26485, 26493, 26498, 26503, 26508, 26513], [5.5f, -1.5f, 7.5f]);
+    offset([26486, 26494, 26499, 26504, 26509, 26514], [-5.5f, -1.5f, 7.5f]);
+    offset([26487, 26495, 26500, 26505, 26510, 26515], [0, 0, 12]);
+}
+
+immutable SpellRule[] spellRules = worldSpellRules();

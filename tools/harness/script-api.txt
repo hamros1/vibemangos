@@ -354,6 +354,7 @@ dmangos.scripting.api.EffectDamage.value variable i
 dmangos.scripting.api.EffectHit struct
 dmangos.scripting.api.EffectHit.caster variable S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.EffectHit.effect variable h
+dmangos.scripting.api.EffectHit.killer variable S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.EffectHit.target variable S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.EffectHit.value variable i
 dmangos.scripting.api.EmoteReceived struct
@@ -786,12 +787,15 @@ dmangos.scripting.api.SpellLanded.target variable S7dmangos9scripting3api9Entity
 dmangos.scripting.api.SpellRule struct
 dmangos.scripting.api.SpellRule.areaOneAtRandom variable b
 dmangos.scripting.api.SpellRule.areaSeenFromCenter variable b
+dmangos.scripting.api.SpellRule.effectChances variable G3h
 dmangos.scripting.api.SpellRule.harmsFriendsAround variable b
 dmangos.scripting.api.SpellRule.keptThroughCrash variable b
 dmangos.scripting.api.SpellRule.pausesWithFight variable b
 dmangos.scripting.api.SpellRule.savedEachTick variable b
 dmangos.scripting.api.SpellRule.spell variable k
+dmangos.scripting.api.SpellRule.summonAtNamedObject variable b
 dmangos.scripting.api.SpellRule.usesNamedObject variable b
+dmangos.scripting.api.SpellRule.wildObjectOffset variable G3f
 dmangos.scripting.api.StandState enum
 dmangos.scripting.api.StandState.dead enum member = cast(ubyte)7u
 dmangos.scripting.api.StandState.kneel enum member = cast(ubyte)8u

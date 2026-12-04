@@ -2667,7 +2667,7 @@ package(dmangos.world):
         if (itemResult != SpellCastResult.ok)
             return itemResult;
         // Its spell focus near (an anvil, a forge, a fire), then reagents, then tools in the bags.
-        const focusResult = me.professions.checkSpellFocus(spell);
+        const focusResult = checkSpellFocusAndNamedObject(spell);
         if (focusResult != SpellCastResult.ok)
             return focusResult;
         if (!triggered && itemEntry == 0)
@@ -3252,6 +3252,33 @@ package(dmangos.world):
     /// Whether a target is seen by this player (a quest's spawn may not be).
     private bool questVisible(ulong guid) { return me.map.questSpawnVisible(me.player, guid); }
 
+    private SpellCastResult checkSpellFocusAndNamedObject(const(SpellInfo)* spell)
+    {
+        const result = me.professions.checkSpellFocus(spell);
+        if (result != SpellCastResult.ok || !scripts.rule(spell.id).summonAtNamedObject)
+            return result;
+        Position at;
+        return namedSummonDestination(spell, at) ? SpellCastResult.ok : SpellCastResult.requiresSpellFocus;
+    }
+
+    private bool namedSummonDestination(const(SpellInfo)* spell, out Position at)
+    {
+        foreach (i; 0 .. 3)
+        {
+            if (spell.effect[i] != SpellEffect.activateObject)
+                continue;
+            const shape = remoteSpells.namedGameObjectRouting(spell, i);
+            if (shape != ImplicitTarget.gameobjectScriptNearCaster)
+                continue;
+            Position center;
+            const objects = remoteSpells.namedGameObjectTargets(me.map, spell, i, shape, me.player.position, center,
+                &questVisible);
+            if (objects.length)
+                return me.map.positionOf(objects[0], at);
+        }
+        return false;
+    }
+
     /// The script-named creatures a cast reaches (`go`): their shape, center and those found.
     private void findNamedCreatures(ref GoState s)
     {
@@ -3288,10 +3315,19 @@ package(dmangos.world):
     /// `go`'s targets: each effect's, each hostile one's hit rolled.
     private void pickTargets(ref GoState s)
     {
+        import dmangos.world.spells.effects : rollEffectChance;
+
         findNamedCreatures(s);
+        const rule = scripts.rule(s.spell.id);
+        Position at;
+        if (rule.summonAtNamedObject && namedSummonDestination(s.spell, at))
+        {
+            s.c.targets.mask |= TargetFlags.destLocation;
+            s.c.targets.dest = [at.x, at.y, at.z];
+        }
         foreach (i; 0 .. 3)
         {
-            if (s.spell.effect[i] == 0)
+            if (s.spell.effect[i] == SpellEffect.none || !rollEffectChance(me.map.random, rule.effectChances[i]))
                 continue;
             if (s.remoteChannel !is null)
                 continue; // The channel's aura is installed on its target after the caster starts the channel.
