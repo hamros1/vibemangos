@@ -1256,7 +1256,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
             &serverTime, fill, mapTerrain, cluster.owns, gameObjectModels is null ? null :
                 new GameObjectCollision(gameObjectModels, client, &fleet.transportNow));
         created.instanceId = instance;
-        created.questSpawnPhases = data.questSpawnPhases;
+        created.sharePhases(data.questSpawnPhases, data.spawnPhaseMasks);
         created.gameObjectTemplate = (uint entry) => entry in data.gameObjectTemplates;
         created.elevatorPath = &fleet.elevatorPathOf;
         created.elevatorClock = &fleet.transportNow;

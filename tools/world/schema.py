@@ -274,6 +274,7 @@ TABLES = [
         dict(name='respawn_max_seconds', sql='int(10) unsigned', key=False, default='120', null=False, src=['spawntimesecsmax']),
         dict(name='wander_distance', sql='float', key=False, default='5', null=False, src=['spawndist']),
         dict(name='movement_type', sql='tinyint(3) unsigned', key=False, default='0', null=False, src=['MovementType']),
+        dict(name='phase_mask', sql='int(10) unsigned', key=False, default='1', null=False, src=[], since=5),
     ]),
     dict(name='creature_spawn_addon', upstream='creature_addon', columns=[
         dict(name='creature_spawn_id', sql='int(10) unsigned', key=True, default='0', null=False, src=['guid']),
@@ -489,6 +490,7 @@ TABLES = [
         dict(name='rotation_3', sql='double', key=False, default='0.00000000000000000000', null=False, src=['rotation3']),
         dict(name='respawn_min_seconds', sql='int(11)', key=False, default='0', null=False, src=['spawntimesecsmin']),
         dict(name='respawn_max_seconds', sql='int(11)', key=False, default='0', null=False, src=['spawntimesecsmax']),
+        dict(name='phase_mask', sql='int(10) unsigned', key=False, default='1', null=False, src=[], since=5),
     ]),
     dict(name='gameobject_spawn_addon', upstream='gameobject_addon', columns=[
         dict(name='gameobject_spawn_id', sql='int(10) unsigned', key=True, default='0', null=False, src=['guid']),

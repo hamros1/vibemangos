@@ -809,9 +809,8 @@ package(dmangos.world):
                     me.map.refreshVisibility(me);
                 break;
             }
-            case AuraType.modInvisibilityDetection: // what it sees changes
-                if (me.map !is null)
-                    me.map.refreshVisibility(me);
+            case AuraType.modInvisibilityDetection, AuraType.phase: // what it sees changes
+                sightChanged(aura.type(i));
                 break;
             case AuraType.modShapeshift:
                 // One form, one stance at a time: the one it was in ends first.
@@ -964,6 +963,46 @@ package(dmangos.world):
     }
 
     /// Every modifier total the player has, for a client logging in or arriving after a far teleport.
+    /**
+     * 3.3.5a: the player's phases, from its phase auras (each one's misc value its phase bits; none: the normal
+     * world's, 1). When they change, the client is told (it shows only its phases' world states) and what the
+     * player sees is worked out again.
+     */
+    /// What the player sees changes: it sees through invisibility, or (3.3.5a) its phases changed.
+    private void sightChanged(AuraType type)
+    {
+        if (type == AuraType.phase)
+            phasesChanged();
+        else if (me.map !is null)
+            me.map.refreshVisibility(me);
+    }
+
+    package(dmangos.world) void phasesChanged()
+    {
+        uint phases;
+        foreach (aura; me.player.auras.list)
+            foreach (i; 0 .. 3)
+                if (aura.type(i) == AuraType.phase)
+                    phases |= aura.misc(i);
+        if (phases == 0)
+            phases = 1;
+        if (phases == me.player.phaseMask)
+            return;
+        me.player.phaseMask = phases;
+        if (me.map is null)
+            return; // at login: `sendPhases` once in the world
+        sendPhases();
+        me.map.refreshVisibility(me);
+    }
+
+    /// 3.3.5a: tells the client the player's phases (`SMSG_PHASE_SHIFT_CHANGE`), if not the normal world's.
+    package(dmangos.world) void sendPhases(bool evenIfNormal = true)
+    {
+        static if (imported!"dmangos.clientversion".isWotlk)
+            if (evenIfNormal || me.player.phaseMask != 1)
+                me.deliver(imported!"dmangos.protocol.worldstate".phaseShiftChange(me.player.phaseMask));
+    }
+
     package(dmangos.world) void sendAllSpellMods()
     {
         foreach (type; [AuraType.addFlatModifier, AuraType.addPctModifier])
@@ -1852,6 +1891,37 @@ unittest
     assert(!db.loadPlayerSummons(7).length, "the last encounter aura was removed from the checkpoint");
     session.auras.load(true);
     assert(session.player.auras.find(blue) is null, "the old periodic save did not resurrect the dispelled aura");
+}
+
+/// 3.3.5a phasing: a player's phases are its phase auras' bits together, and the normal world's (1) with none.
+unittest
+{
+    import dmangos.world.spells.auras : makeAura;
+    import dmangos.world.objects.movement : Position;
+    import dmangos.world.spells.spellhandlers : testSpell;
+    import dmangos.world.spells.ids : AuraType, SpellEffect;
+    import dmangos.world.tests.testclient;
+
+    auto db = newDatabase();
+    auto context = newCreationContext(db);
+    enum uint second = 91201, third = 91202;
+    foreach (id, phases; [second: 2, third: 4])
+    {
+        context.data.spells.spells[id] = testSpell(id, SpellEffect.applyAura, 1, 0);
+        context.data.spells.spells.edit(id).casting.applyAuraName[0] = AuraType.phase;
+        context.data.spells.spells.edit(id).miscValue[0] = phases;
+    }
+    auto client = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f));
+    auto session = client.session.inWorld;
+    assert(session.player.phaseMask == 1, "the normal world's");
+    auto inSecond = makeAura(context.data.spells.spell(second), session.player.guid, 60, -1, true, [0, 0, 0]);
+    auto inThird = makeAura(context.data.spells.spell(third), session.player.guid, 60, -1, true, [0, 0, 0]);
+    assert(session.auras.add(inSecond) && session.player.phaseMask == 2, "the aura's phase only");
+    assert(session.auras.add(inThird) && session.player.phaseMask == (2 | 4), "both auras' phases");
+    session.auras.removeAura(inSecond);
+    assert(session.player.phaseMask == 4);
+    session.auras.removeAura(inThird);
+    assert(session.player.phaseMask == 1, "back in the normal world");
 }
 
 /// A root with `SPELL_ATTR_HEARTBEAT_RESIST` on a creature keeps its chance to break, and breaks at a heartbeat.
