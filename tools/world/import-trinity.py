@@ -8,9 +8,9 @@
 SOURCE is a TrinityCore 3.3.5 world database, only read. TARGET is ours, made from TBC-DB (import.py). In a creature
 kind, item or quest it has already, TrinityCore's values win but not what points elsewhere (KEPT); other rows it has
 are left as they are. So far: the kinds of creatures, game objects and items TARGET lacks, what those drop, sell and
-teach, the quests it lacks, and the placements on the maps where TARGET has none, in the world's usual phase,
+teach, the quests it lacks, and the placements on the maps where TARGET has none, in every phase (each with its phases),
 the conversations and spells of the creatures it lacks, and the tables of
-player levels (replaced whole: 3.3.5a's go to 80). Their paths and weapons too. Not yet: the rest of their AI, and the placements of other phases. What would point to one of those is 0. Loot, wares and quests that have a
+player levels (replaced whole: 3.3.5a's go to 80). Their paths and weapons too. Not yet: the rest of their AI, and the auras that put players in other phases. What would point to one of those is 0. Loot, wares and quests that have a
 condition are left out (they would be for everyone), as are the loot modes past the first, which scripts turn on.
 
 A loot list's number is TrinityCore's plus LOOT: the two databases number different lists alike.
@@ -79,7 +79,7 @@ OBJECT = {'id': 't.entry', 'type': 't.type', 'display_id': 't.displayId', 'name'
           **{f'data_{i}': f't.Data{i}' for i in range(24)}}
 PLACED = {'def_id': 't.id', 'map': 't.map', 'spawn_mask': 't.spawnMask', 'x': 't.position_x', 'y': 't.position_y',
           'z': 't.position_z', 'orientation': 't.orientation', 'respawn_min_seconds': 'ABS(t.spawntimesecs)',
-          'respawn_max_seconds': 'ABS(t.spawntimesecs)'}
+          'respawn_max_seconds': 'ABS(t.spawntimesecs)', 'phase_mask': 't.phaseMask'}
 
 
 # Our loot source: TrinityCore's table, and the kind of condition on its rows (ConditionMgr.h, CONDITION_SOURCE_TYPE).
@@ -814,6 +814,24 @@ def write_scripts(db, target, kind, scripts):
                f'buddy_creature_def_id, search_radius, data_flags, data_int_1, comment) VALUES ' + ', '.join(values[i:i + 2000]))
 
 
+def quest_states(column):
+    """TrinityCore's quest status mask (bits 1 << QuestStatus: 0 none, 1 complete, 3 incomplete, 5 failed,
+    6 rewarded) as our QuestPhaseState bits (1 not taken, 2 under way, 4 complete, 8 rewarded, 16 failed)."""
+    return (f'(({column} & 1) | IF({column} & 2, 4, 0) | IF({column} & 8, 2, 0) | IF({column} & 32, 16, 0) '
+            f'| IF({column} & 64, 8, 0))')
+
+
+def area_spells(db, source, target):
+    """TrinityCore's spells an area gives or allows (`spell_area`: Northrend's phases among them) for the spells TARGET
+    has no such rows of."""
+    add(db, source, target, 'area_spell', {
+        'spell': 't.spell', 'area': 't.area', 'quest_start': 't.quest_start',
+        'quest_start_states': quest_states('t.quest_start_status'), 'quest_end': 't.quest_end',
+        'quest_end_states': quest_states('t.quest_end_status'), 'aura_spell': 't.aura_spell',
+        'race_mask': 't.racemask', 'gender': 't.gender', 'automatic': 't.autocast'},
+        f'{source}.spell_area t', f't.spell NOT IN (SELECT spell FROM {target}.area_spell)')
+
+
 # The tables of levels, replaced whole by TrinityCore's (3.3.5a's go to level 80, and its experience differs from
 # 2.4.3's below 70 as well): ours, theirs, our columns from theirs.
 LEVELS = (('player_xp_for_level', 'player_xp_for_level', {'level': 'Level', 'xp_for_next_level': 'Experience'}),
@@ -1106,7 +1124,9 @@ def main():
         f'{source}.gameobject_template t LEFT JOIN {source}.gameobject_template_addon a ON a.entry = t.entry '
         f'LEFT JOIN {target}.gameobject_def d ON d.id = t.entry', 'd.id IS NULL')
     number = f'{FIRST} + ROW_NUMBER() OVER (ORDER BY t.guid)'
-    usual = 't.phaseMask & 1 AND t.map IN ({}) AND t.id IN (SELECT id FROM {}.{}_def)'
+    # Every phase's placements come, each with its phases (only a player sharing one sees it). Only those of the
+    # normal world (phase 1) are paired with ours (match_spawns): ours are all of the normal world.
+    usual = 't.phaseMask <> 0 AND t.map IN ({}) AND t.id IN (SELECT id FROM {}.{}_def)'
     only = {}
     for kind in ('creature', 'gameobject'):
         only[kind] = usual.format(where[kind], target, kind)
@@ -1141,6 +1161,7 @@ def main():
     trade(db, source, target)
     quests(db, source, target)
     gossip(db, source, target)
+    area_spells(db, source, target)
     behavior(db, source, target)
     levels(db, source, target)
     equipment(db, source, target)
@@ -1149,8 +1170,8 @@ def main():
     for table in ('added_spawn', 'added_object', 'matched_creature', 'matched_gameobject'):
         db.run(f'DROP TABLE IF EXISTS {target}.{table}')
     for kind in ('creature', 'gameobject'):
-        other = db.value(f'SELECT COUNT(*) FROM {source}.{kind} WHERE NOT phaseMask & 1 AND map IN ({where[kind] or -1})')
-        print(f'{kind}: {other} placements of other phases left out')
+        other = db.value(f'SELECT COUNT(*) FROM {target}.{kind}_spawn WHERE phase_mask <> 1')
+        print(f'{kind}: {other} placements in other phases (or more than the normal world)')
 
 
 if __name__ == '__main__':
