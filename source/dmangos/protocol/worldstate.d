@@ -104,3 +104,12 @@ unittest
     assert(weatherState(1, 0.2f) == 0 && weatherState(1, 0.3f) == 3 && weatherState(2, 0.5f) == 7);
     assert(weatherState(3, 0.9f) == 42);
 }
+
+/// `SMSG_PHASE_SHIFT_CHANGE` (3.3.5a): the player's phases, one bit each. The client keeps the number and shows only
+/// the world-state displays of its phases (`CGGameUI::SetPhaseShift`, `WorldStateUI.dbc`'s phase shift).
+Packet phaseShiftChange(uint phases)
+{
+    ByteWriter w;
+    w.put(phases);
+    return Packet(Opcode.SMSG_PHASE_SHIFT_CHANGE, w.data);
+}

@@ -55,7 +55,7 @@ def triggers(t):
                       '      ' + note.format(row['NEW'], ''), '    END IF;']
     if primary == keys:
         for c in t['columns']:
-            if not c['key']:
+            if not c['key'] and 'since' not in c:  # (a later migration's column: not in this file's table yet)
                 n = c['name']
                 body['UPDATE'].append(f'    IF NOT (OLD.`{n}` <=> NEW.`{n}`) THEN {note.format(row["NEW"], n)} END IF;')
     return ''.join(f'CREATE TRIGGER `{name}_{event.lower()}_edit` AFTER {event} ON `{name}` FOR EACH ROW\n'

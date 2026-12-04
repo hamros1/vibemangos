@@ -13,14 +13,14 @@ world/creatures/casting.d prepareCast 144
 world/creatures/casting.d targetsFor 188
 world/creatures/eventai.d act 224
 world/data/conditions.d evaluate 135
-world/data/worlddata.d load 132
+world/data/worlddata.d load 127
 world/data/worlddata.d loadSpawns 264
 world/instances/battleground.d payBattleground 145
 world/main.d run 509
 world/objects/transports.d generatePath 154
 world/social/groupservice.d run 144
 world/spells/auraapplication.d applyAura 133
-world/spells/aurahandlers.d auraEffects 210
+world/spells/aurahandlers.d auraEffects 209
 world/spells/aurahandlers.d selfTick 137
 world/spells/effects.d applyEffect 602
 world/spells/remotespells.d applyAreaDamage 296

@@ -529,6 +529,7 @@ final class WorldData
     LootStores loot;                                /// `creature_loot_template`, `reference_loot_template`
     QuestData quests;                               /// `quest_template` and who gives and takes back each
     QuestSpawnPhase[][ulong] questSpawnPhases;        /// spawn GUID without its template entry -> all required quest stages
+    uint[ulong] spawnPhaseMasks;                      /// 3.3.5a: spawn GUID without its entry -> its phases, if not just 1
     GraveyardLink[][uint] graveyards;               /// `game_graveyard_zone`, by `graveyardLinkKey`
     BattlegroundTemplate[ubyte] battlegroundTemplates;  /// `battleground_template`, by type
     BattlegroundType[uint] battlemasters;           /// `battlemaster_entry`: a creature entry's battleground
@@ -813,6 +814,7 @@ final class WorldData
         data.loadGmSpawnLinks(world);
         data.loadSpawns(world, client, spawnSeed);
         data.loadQuestSpawnPhases(world);
+        data.loadSpawnPhaseMasks(world);
         data.loadTransports(world, client); // after the game object templates
         uint[uint] combatExpressions;
         import dmangos.mysql : DatabaseException;
@@ -879,6 +881,24 @@ final class WorldData
     }
 
     /// The optional extension table is absent on unmodified Classic-DB installations.
+    /// 3.3.5a: the placements in phases other than the normal world's alone (`phase_mask`, migration 0005).
+    private void loadSpawnPhaseMasks(MySqlConnection world)
+    {
+        static if (imported!"dmangos.clientversion".isWotlk)
+        {
+            void load(string table)(HighGuid high)
+            {
+                foreach (row; world.query!("SELECT id, phase_mask FROM " ~ table ~ " WHERE phase_mask NOT IN (0, 1)")())
+                    spawnPhaseMasks[makeGuid(high, row.get!uint(0))] = row.get!uint(1);
+            }
+
+            load!"creature_spawn"(HighGuid.unit);
+            load!"gameobject_spawn"(HighGuid.gameObject);
+            if (spawnPhaseMasks.length)
+                info!"loaded %s placements in other phases"(spawnPhaseMasks.length);
+        }
+    }
+
     private void loadQuestSpawnPhases(MySqlConnection world)
     {
         import dmangos.world.core.defines : UnitFlags;

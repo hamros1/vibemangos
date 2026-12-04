@@ -708,6 +708,7 @@ enum Opcode : uint
     // 3.3.5a's only (TrinityCore 3.3.5 `Opcodes.h`): past the other clients' numbers
     CMSG_CALENDAR_GET_NUM_PENDING = 0x447,
     SMSG_CALENDAR_SEND_NUM_PENDING = 0x448,
+    SMSG_PHASE_SHIFT_CHANGE = 0x47C, /// 3.3.5a: the player's phases (one bit each)
     SMSG_ALL_ACHIEVEMENT_DATA = 0x47D,
     SMSG_EQUIPMENT_SET_LIST = 0x4BC,
     MSG_SET_RAID_DIFFICULTY = 0x4EB,

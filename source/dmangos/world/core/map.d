@@ -911,9 +911,33 @@ final class Map : MotionWorld
         return makeGuid(highGuidOf(guid), counterOf(guid));
     }
 
-    /// Quest eligibility for use as well as visibility, even before a replica has arrived.
+    /// 3.3.5a: the spawns in phases other than the normal world's alone (world data shared like `questSpawnPhases`).
+    const(uint)[ulong] spawnPhaseMasks;
+
+    /// The world data's spawns that only some players see: by quest stage, and (3.3.5a) by phase.
+    void sharePhases(const(QuestSpawnPhase[])[ulong] byQuest, const(uint)[ulong] byPhase)
+    {
+        questSpawnPhases = byQuest;
+        spawnPhaseMasks = byPhase;
+    }
+
+    /// Whether `guid` is a spawn that only some players see (by quest stage or phase).
+    private bool phasedSpawn(ulong guid) const
+    {
+        return (questSpawnPhases.length && questSpawnKey(guid) in questSpawnPhases)
+            || (spawnPhaseMasks.length && questSpawnKey(guid) in spawnPhaseMasks);
+    }
+
+    /**
+     * Whether `viewer` may see and use the spawn `guid`, even before a replica has arrived: its quest stages
+     * (`quest_spawn_phase`) allow it, and (3.3.5a) it shares one of the spawn's phases.
+     */
     bool questSpawnVisible(const Player viewer, ulong guid) const
     {
+        if (spawnPhaseMasks.length)
+            if (const phases = questSpawnKey(guid) in spawnPhaseMasks)
+                if (!(*phases & viewer.phaseMask))
+                    return false;
         if (questSpawnPhases.length)
             if (const rules = questSpawnKey(guid) in questSpawnPhases)
                 foreach (ref const rule; *rules)
@@ -2574,7 +2598,7 @@ final class Map : MotionWorld
             return;
         if (auto object = at(slot).object)
             if (object.fields.type == TypeId.gameObject
-                && (!questSpawnPhases.length || questSpawnKey(object.guid) !in questSpawnPhases))
+                && !phasedSpawn(object.guid))
                 objectCollision.update(slot, object.fields, object.position);
     }
 
@@ -3462,7 +3486,7 @@ private:
         updatePlayerSight(who, slot, eye, far, symmetric, time, gone);
         updateObjectSight(who, slot, eye, time, gone);
 
-        if (questSpawnPhases.length && at(slot).lingering.length)
+        if ((questSpawnPhases.length || spawnPhaseMasks.length) && at(slot).lingering.length)
         {
             import std.algorithm.mutation : SwapStrategy, remove;
 
@@ -3717,7 +3741,7 @@ private:
         foreach (p; at(slot).viewers.dup)
             if (!inSightOf(p, object.position)
                 || ((at(slot).replica || guid in concealedTraps
-                    || (questSpawnPhases.length && questSpawnKey(guid) in questSpawnPhases))
+                    || phasedSpawn(guid))
                     && !objectVisibleTo(slot, object, at(p).player, at(slot).replica)))
             {
                 unsee(p, slot);
@@ -4259,6 +4283,37 @@ unittest
     assert(added.length == 25 && removed.length == 25);
     owner.peerInterest(2, added, removed);
     assert(owner.replicaCount == 0);
+}
+
+/// 3.3.5a phasing: a spawn in another phase is seen only by a player who shares one of its phases, and comes into
+/// sight as soon as the player's phases change to include it.
+unittest
+{
+    import dmangos.world.objects.gameobject : GameObjectSpawn;
+    import dmangos.world.objects : HighGuid;
+
+    enum uint spawn = 143;
+    const at = Position(20, 20, 0);
+    const template_ = GameObjectTemplate(entry: 9124, type: GameObjectType.goober);
+    const row = GameObjectSpawn(guid: spawn, entry: template_.entry, x: at.x, y: at.y);
+    auto object = new GameObject(row, &template_);
+    auto map = new Map(0, MapSettings.init, () => 1000u);
+    map.spawnPhaseMasks = [makeGuid(HighGuid.gameObject, spawn): 2u];
+    auto alice = new Watcher(1, at); // the normal world's phase
+    auto bob = new Watcher(2, at);
+    bob.player.phaseMask = 2 | 1;
+    map.add(alice);
+    map.add(bob);
+    map.addObject(object);
+    assert(!map.seesObject(1, object.guid) && !map.questSpawnVisible(alice.player, object.guid), "not in her phase");
+    assert(map.seesObject(2, object.guid) && map.questSpawnVisible(bob.player, object.guid), "in one of his");
+
+    alice.player.phaseMask = 2;
+    map.refreshVisibility(alice);
+    assert(map.seesObject(1, object.guid), "seen once she is in its phase");
+    alice.player.phaseMask = 1;
+    map.refreshVisibility(alice);
+    assert(!map.seesObject(1, object.guid), "and gone when she leaves it");
 }
 
 /// Quest eligibility is evaluated on the player's node, including before a carried-over spawn arrives.

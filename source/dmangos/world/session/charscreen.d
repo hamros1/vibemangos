@@ -582,6 +582,7 @@ mixin template CharacterLogin()
         static if (imported!"dmangos.clientversion".isTbc)
             deliver(imported!"dmangos.protocol.login".unlearnSpells());
         auras.sendAllSpellMods(); // the talents' modifiers, as the client adds them to its spells
+        auras.sendPhases(false); // 3.3.5a: its phases, if its auras put it in others than the normal world's
         {
             ServerActionButtons buttons;
             buttons.buttons = player.actionButtons;
